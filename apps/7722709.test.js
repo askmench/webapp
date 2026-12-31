@@ -85,7 +85,7 @@ test('no more pages than an answer may have', () => {
 
 test('who sees a page an AI model looked up is asked as it is of a photo, and of nothing else', async () => {
   const w = W({ q: async () => [], born: { idOf: async () => 77 } }); assert.strictEqual(w.SEEN('x', 0, 'shown'), 'TRUE', 'a Mench with no such list');
-  await w.list(); const sql = w.SEEN('x', 5, 'shown'); assert.ok(sql.startsWith("(NOT (coalesce(x.bio, '') ~ '^https?://' AND EXISTS") && sql.endsWith(' OR x.creator = 5 OR shown)') && sql.includes('l.value IN (' + "'" + W.SAYS.looked + "'"));
+  await w.list(); const sql = w.SEEN('x', 5, 'shown'); assert.ok(sql.startsWith("(NOT (coalesce(x.bio, '') ~ '^https?://' AND EXISTS") && sql.endsWith(' OR x.entity_creator = 5 OR shown)') && sql.includes('l.value IN (' + "'" + W.SAYS.looked + "'"));
   assert.ok(w.NOT_A_THING('u').startsWith(" AND NOT (coalesce(u.bio, '') ~ '^https?://'"), 'nor is it found by a name');
   assert.ok(!/drop/.test(w.SEEN('x', '1; drop table y', 'shown')));
 });

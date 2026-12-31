@@ -16,7 +16,7 @@ function world(held = {}, linked = [], fail = 0) {
     if (/^SELECT DISTINCT lower/.test(sql)) return args[0].map(h => h.slice(1)).filter(h => w.held[h]).map(handle => ({ handle }));
     if (/^SELECT c\.entity_in \|\| ':'/.test(sql)) return [...w.linked.map(k => ({ k, last: 900, live: true })), ...w.left].filter(r => args[1].map(String).includes(r.k.split(':')[0]) && args[2].map(String).includes(r.k.split(':')[1]));
     if (/advisory/.test(sql)) { w.locks++; return []; }
-    if (/^SELECT creator FROM mench\.active_entities/.test(sql)) return args[0] === MENCH ? [{ creator: OWNER }] : [];      // (the owner: who wrote the entity of the home site)
+    if (/^SELECT entity_creator AS creator FROM mench\.active_entities/.test(sql)) return args[0] === MENCH ? [{ creator: OWNER }] : [];      // (the owner: who wrote the entity of the home site)
     if (sql === 'ROLLBACK') { w.undone++; return []; }
     const wrote = writes(sql, args, c => { w.wrote.push(Object.values(c)); if (c.type === ENTITY) { if (!c.replaces) w.held[c.value.split('\n')[0].slice(1).toLowerCase()] = w.next + 1; } else w.linked.push(c.entity_in + ':' + c.entity_out); return ++w.next; }); if (wrote) return wrote;
     if (/AS born/.test(sql)) return (args.find(Array.isArray) || []).map(h => String(h).replace(/^@/, '').toLowerCase()).filter(h => w.held[h]).map(h => ({ born: h, id: w.held[h], live: true }));
@@ -88,7 +88,7 @@ test('two that a change takes apart are parted once: where one was placed under 
   assert.deepStrictEqual(await registry.write(w.pool, { domain: 7, apart }), { entities: 0, links: 1, changes: 0 }); assert.deepStrictEqual(w.wrote.at(-1).slice(-1), [900], 'the link is taken back, and nothing else'); const n = w.wrote.length;
   Object.assign(of, { links: [], gone: [900] }); assert.strictEqual((await registry.write(w.pool, { domain: 7, apart })).links, 0);
   Object.assign(of, { links: [{ id: 950 }], interactions: [{ id: 900 }, { id: 950 }] }); assert.strictEqual((await registry.write(w.pool, { domain: 7, apart })).links, 0, 'somebody placed it there again'); assert.strictEqual(w.wrote.length, n);
-  const seen = []; w.pool.query = async (sql, args) => { if (/^SELECT id FROM mench\.active_links/.test(sql)) seen.push(sql); return asks(sql, args); }; await registry.write(w.pool, { domain: 7, apart: [['Kept', 'Slide', BLOCK]] }); assert.ok(seen.length && seen.every(s => s.includes('l.type = ' + BLOCK)), 'a link of another type, where one is named');
+  const seen = []; w.pool.query = async (sql, args) => { if (/^SELECT id FROM mench\.active_links/.test(sql)) seen.push(sql); return asks(sql, args); }; await registry.write(w.pool, { domain: 7, apart: [['Kept', 'Slide', BLOCK]] }); assert.ok(seen.length && seen.every(s => s.includes('l.entity_type = ' + BLOCK)), 'a link of another type, where one is named');
 });
 test('an entity Mench holds is named after another once, by a Follow that says so', async () => {
   const FOLLOW = require('./ids').FOLLOW, w = world({ history: 80, orders: 81, namedafter: 82 }), was = w.pool.query, had = [], asks = async (sql, args) => /^SELECT id FROM mench\.interactions/.test(sql) ? { rows: had.filter(x => args.includes(x[0]) && args.includes(x[1])).map(() => ({ id: 1 })) } : was(sql, args); w.pool.query = asks; w.pool.connect = async () => ({ query: asks, release() {} });

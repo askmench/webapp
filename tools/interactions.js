@@ -14,7 +14,7 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), LETTER = /** @type {Record<string, string>} */ ({ entities: 'u', intents: 'p', links: 'l', interactions: 'c' });
 const HOLE = /\u0001(\d+)\u0002/g, COL = '(?:(\\w+)\\.)?(\\w+)', VAL = '(\\$\\d+|\\u0001\\d+\\u0002|-?\\d+|\'(?:[^\']|\'\')*\')(?:::\\w+(?:\\[\\])?)?';
-const COLUMNS = new Set(['id', 'version', 'creator', 'handle', 'name', 'cover', 'bio', 'hashtag', 'body', 'type', 'entity_in', 'entity_out', 'intent_in', 'intent_out', 'num', 'value', 'time', 'entity_domain', 'entity_creator', 'entity_type', 'entity_app', 'replaces']);
+const COLUMNS = new Set(['id', 'version', 'handle', 'name', 'cover', 'bio', 'hashtag', 'body', 'entity_in', 'entity_out', 'intent_in', 'intent_out', 'num', 'value', 'time', 'entity_domain', 'entity_creator', 'entity_type', 'entity_app', 'replaces']);
 class No extends Error {}
 const no = /** @param {string} why @returns {never} */ why => { throw new No(why); };
 

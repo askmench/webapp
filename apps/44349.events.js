@@ -24,12 +24,12 @@ module.exports = ({ q, pms, born, GRANTED, Say, log = () => {}, now = Date.now }
   const conns = async me => me ? (await pms.readable(me).catch(() => [])).filter(c => c.app && c.app.born === 'GoogleCalendar') : [];
   async function held(me) {
     const list = await conns(me), t = list.length ? await at() : {}, by = new Map(list.flatMap(c => [c.id, ...(c.kin || [])].map(id => [N(id), c]))), out = { t, conns: list, cals: new Map(), makers: [...by.keys()] };
-    if (t.starts && t.calendar) for (const r of await mench.links(q, { entity_in: t.calendar, creator: out.makers, num: mench.SOME, if: 'NOT EXISTS (SELECT 1 FROM mench.active_links g WHERE g.entity_out = l.entity_out AND g.entity_in = :gone)', given: { gone: t.gone, title: t.title } }, 'l.entity_out AS id, l.creator, (SELECT x.value FROM mench.active_links x WHERE x.entity_out = l.entity_out AND x.entity_in = :title ORDER BY x.id DESC LIMIT 1) AS title')) out.cals.set(N(r.id), { title: plain(r.title), conn: by.get(N(r.creator)) });
+    if (t.starts && t.calendar) for (const r of await mench.links(q, { entity_in: t.calendar, entity_creator: out.makers, num: mench.SOME, if: 'NOT EXISTS (SELECT 1 FROM mench.active_links g WHERE g.entity_out = l.entity_out AND g.entity_in = :gone)', given: { gone: t.gone, title: t.title } }, 'l.entity_out AS id, l.entity_creator AS creator, (SELECT x.value FROM mench.active_links x WHERE x.entity_out = l.entity_out AND x.entity_in = :title ORDER BY x.id DESC LIMIT 1) AS title')) out.cals.set(N(r.id), { title: plain(r.title), conn: by.get(N(r.creator)) });
     return out;
   }
   const EVENTS = (h, me) => `FROM mench.active_links s JOIN mench.active_intents p ON p.id = s.intent_in JOIN mench.active_links o ON o.intent_in = p.id AND o.entity_in = ANY('{${[...h.cals.keys()].join(',')}}'::bigint[]) AND o.entity_out IS NULL AND o.intent_out IS NULL
     LEFT JOIN mench.active_links e ON e.intent_in = p.id AND e.entity_in = ${h.t.ends} AND e.entity_out IS NULL AND e.intent_out IS NULL
-    WHERE s.entity_in = ${h.t.starts} AND s.entity_out IS NULL AND s.intent_out IS NULL AND p.creator = ANY('{${h.makers.join(',')}}'::bigint[]) AND ${GRANTED('p', '$1', me.id)} AND NOT EXISTS (SELECT 1 FROM mench.active_links g WHERE g.intent_in = p.id AND g.entity_in = ${h.t.gone} AND g.entity_out IS NULL AND g.intent_out IS NULL)`;
+    WHERE s.entity_in = ${h.t.starts} AND s.entity_out IS NULL AND s.intent_out IS NULL AND p.entity_creator = ANY('{${h.makers.join(',')}}'::bigint[]) AND ${GRANTED('p', '$1', me.id)} AND NOT EXISTS (SELECT 1 FROM mench.active_links g WHERE g.intent_in = p.id AND g.entity_in = ${h.t.gone} AND g.entity_out IS NULL AND g.intent_out IS NULL)`;
   const LAST = `left(coalesce(e.value, s.value), 10)`;
   async function counts(me, today) {
     const h = await held(me); if (!h.cals.size) return { all: 0, upcoming: 0, past: 0 };
@@ -92,7 +92,7 @@ module.exports = ({ q, pms, born, GRANTED, Say, log = () => {}, now = Date.now }
   // Read back from Google at once, so the page shows what was saved. Gives the event's hashtag
   async function soon(c, id) {
     await pms.readSoon(c.id, KIND, id, {}, 'made on Mench', { now: true }); const t = await at();
-    const [p] = await mench.links(q, { with: { p: 'intent_in' }, entity_in: t.id, entity_out: mench.NONE, intent_out: mench.NONE, 'p.creator': [c.id, ...(c.kin || [])].map(N), if: `replace(l.value, :x, '') = :id`, given: { x: '\u2060', id } }, 'p.hashtag', 'p.id DESC', 1); return p ? p.hashtag : '';
+    const [p] = await mench.links(q, { with: { p: 'intent_in' }, entity_in: t.id, entity_out: mench.NONE, intent_out: mench.NONE, 'p.entity_creator': [c.id, ...(c.kin || [])].map(N), if: `replace(l.value, :x, '') = :id`, given: { x: '\u2060', id } }, 'p.hashtag', 'p.id DESC', 1); return p ? p.hashtag : '';
   }
   // what Google would not do is told in its own words, like what this site would not
   const told = work => async (...a) => { try { return await work(...a); } catch (e) { throw e instanceof PmsError ? new Say(e.message) : e; } };

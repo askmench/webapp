@@ -72,16 +72,16 @@ const PERSONAL = v => {
 // The three caches written from the last state of the interactions, and the next interaction number: the same statements for the file
 // and for a fork made inside this database
 const CACHES = [
-  "INSERT INTO mench.active_entities (id, version, creator, handle, name, cover, bio)",
+  "INSERT INTO mench.active_entities (id, version, entity_creator, handle, name, cover, bio)",
   "  SELECT v.entity_in, v.id, b.entity_creator, substr(v.l[1], 2), v.l[3], v.l[2], nullif(array_to_string(v.l[4:], E'\\n'), '')",
   "  FROM (SELECT DISTINCT ON (entity_in) id, entity_in, string_to_array(value, E'\\n') AS l FROM mench.interactions",
   "        WHERE num_nonnulls(entity_in, entity_out, intent_in, intent_out) = 1 AND entity_in IS NOT NULL ORDER BY entity_in, id DESC) v",
   "  JOIN mench.interactions b ON b.id = v.entity_in;",
-  "INSERT INTO mench.active_intents (id, version, creator, hashtag, body)",
+  "INSERT INTO mench.active_intents (id, version, entity_creator, hashtag, body)",
   "  SELECT v.intent_in, v.id, b.entity_creator, substr(split_part(v.value, E'\\n', 1), 2), substr(v.value, strpos(v.value, E'\\n') + 1)",
   "  FROM (SELECT DISTINCT ON (intent_in) id, intent_in, value FROM mench.interactions WHERE num_nonnulls(entity_in, entity_out, intent_in, intent_out) = 1 AND intent_in IS NOT NULL ORDER BY intent_in, id DESC) v",
   "  JOIN mench.interactions b ON b.id = v.intent_in;",
-  "INSERT INTO mench.active_links (id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value)",
+  "INSERT INTO mench.active_links (id, entity_type, entity_creator, entity_in, entity_out, intent_in, intent_out, num, value)",
   "  SELECT id, entity_type AS type, entity_creator AS creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.interactions WHERE num_nonnulls(entity_in, entity_out, intent_in, intent_out) >= 2;",
   'SELECT mench.recount();',
   "SELECT setval('mench.interactions_id_seq', (SELECT max(id) FROM mench.interactions));"];
@@ -106,20 +106,20 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     const entities = await mench.entities(q, {}, `u.id, ${BORN} AS born`);
     const sets = async (sql, args) => new Set((await q(sql, args)).map(r => S$(r.id)));
     // people: the members (under @ActiveMembers or a state of @NotificationLevel) and whoever holds an email or a phone
-    const people = await sets(`SELECT DISTINCT entity_out AS id FROM mench.active_links WHERE type = $1 AND intent_in IS NULL AND intent_out IS NULL AND entity_out IS NOT NULL
-      AND (entity_in = $2 OR entity_in IN (SELECT entity_out FROM mench.active_links WHERE entity_in = $3 AND type = $1 AND intent_in IS NULL AND intent_out IS NULL))
+    const people = await sets(`SELECT DISTINCT entity_out AS id FROM mench.active_links WHERE entity_type = $1 AND intent_in IS NULL AND intent_out IS NULL AND entity_out IS NOT NULL
+      AND (entity_in = $2 OR entity_in IN (SELECT entity_out FROM mench.active_links WHERE entity_in = $3 AND entity_type = $1 AND intent_in IS NULL AND intent_out IS NULL))
       UNION SELECT DISTINCT entity_out FROM mench.active_links WHERE entity_in = ANY($4::bigint[]) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL`, [INCLUDE, ACTIVE, NOTIFY, CONTACTS]);
     // what a fork starts without: every site but the home one, every connection a member made, every space (spaces.js)
     const domains = N(DOMAINS) || await born.idOf(q, 'Domains').catch(() => 0), connections = await born.idOf(q, 'PMSConnections').catch(() => 0);
-    const theirs = await mench.links(sets, { type: INCLUDE, entity_in: [domains, connections], entity_out: mench.SOME, alone: true }, 'DISTINCT entity_out AS id');
+    const theirs = await mench.links(sets, { entity_type: INCLUDE, entity_in: [domains, connections], entity_out: mench.SOME, alone: true }, 'DISTINCT entity_out AS id');
     for (const id of (await spaces.now()).byId.keys()) theirs.add(S$(id));
     theirs.delete(S$(HOME));
-    const siteIds = withSites ? (await mench.links(q, { type: INCLUDE, entity_in: domains, entity_out: mench.SOME, alone: true, value: { match: '[.]' } }, 'DISTINCT entity_out AS id')).map(r => S$(r.id)) : [];
+    const siteIds = withSites ? (await mench.links(q, { entity_type: INCLUDE, entity_in: domains, entity_out: mench.SOME, alone: true, value: { match: '[.]' } }, 'DISTINCT entity_out AS id')).map(r => S$(r.id)) : [];
     const site = new Set(siteIds);
     // the link types: the four kinds, and what is placed under them, two levels down
     const types = new Set(KINDS.map(S$));
     for (let front = [...types], d = 0; d < 2 && front.length; d++) {
-      const got = await mench.links(q, { type: INCLUDE, entity_in: front, entity_out: mench.SOME, alone: true }, 'DISTINCT entity_out');
+      const got = await mench.links(q, { entity_type: INCLUDE, entity_in: front, entity_out: mench.SOME, alone: true }, 'DISTINCT entity_out');
       front = got.map(r => S$(r.entity_out)).filter(x => !types.has(x)); front.forEach(x => types.add(x));
     }
     const keep = new Set([S$(HOME), ...types]);
@@ -136,7 +136,7 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     // what the platform's own lists hold (WHOLE): the code names the list and reads the rest from Mench. Only what the founder or the site made and placed there
     // (only those lists are asked for, and where each list of versions stands: under others the code names stand everybody, and every booking)
     const born$ = new Map(entities.map(u => [S$(u.id), u.born || ''])), placed = (end, ids) => q(`SELECT DISTINCT l.entity_in AS list, l.entity_out AS id FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out
-      WHERE l.type = $1 AND l.${end} = ANY($2::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.creator = ANY($3::bigint[]) AND u.creator = ANY($3::bigint[])`, [INCLUDE, ids, [founder, S$(HOME)]]);
+      WHERE l.entity_type = $1 AND l.${end} = ANY($2::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL AND l.entity_creator = ANY($3::bigint[]) AND u.entity_creator = ANY($3::bigint[])`, [INCLUDE, ids, [founder, S$(HOME)]]);
     const versions = await placed('entity_out', entities.filter(u => VERSIONS.test(u.born || '')).map(u => u.id));
     for (let front = [...keep]; front.length;) {
       const now = new Set(front), got = [...await placed('entity_in', front.filter(id => WHOLE.test(born$.get(id)))), ...versions.filter(r => now.has(S$(r.list)))];
@@ -144,8 +144,8 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     }
     // the skills the core engine works by, the loops the site keeps for itself, and every intent they lead to: open ones alone, by whoever wrote the skills
     const intents = (await q(`WITH RECURSIVE t AS (SELECT p.id FROM mench.active_intents p WHERE p.id = ANY($1::bigint[]) UNION
-        SELECT p.id FROM t JOIN mench.active_links l ON l.intent_in = t.id AND l.type = ${NEXT} AND l.entity_in IS NULL AND l.entity_out IS NULL JOIN mench.active_intents p ON p.id = l.intent_out AND p.creator IN (SELECT creator FROM mench.active_intents WHERE id = ANY($1::bigint[])))
-      SELECT t.id FROM t WHERE NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = t.id AND x.type = ANY($2::bigint[]))`, [(await skills()).map(N), LIMITS])).map(r => S$(r.id));
+        SELECT p.id FROM t JOIN mench.active_links l ON l.intent_in = t.id AND l.entity_type = ${NEXT} AND l.entity_in IS NULL AND l.entity_out IS NULL JOIN mench.active_intents p ON p.id = l.intent_out AND p.entity_creator IN (SELECT entity_creator FROM mench.active_intents WHERE id = ANY($1::bigint[])))
+      SELECT t.id FROM t WHERE NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = t.id AND x.entity_type = ANY($2::bigint[]))`, [(await skills()).map(N), LIMITS])).map(r => S$(r.id));
     for (const r of intents.length ? await mench.links(q, { intent_in: intents, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT entity_in AS id') : []) if (!people.has(S$(r.id)) && !theirs.has(S$(r.id))) keep.add(S$(r.id));      // and what they are about
     const entityIds = [...keep];
 
@@ -167,9 +167,9 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     }
     let dropped = 0;
     // between two of these entities, read from the one that stands under the other (a few lists hold everybody, and nobody stands under many); and what each of these intents says itself: laid by whoever wrote it, or changed it since
-    const links = await q(`SELECT l.id, c.time, l.type, l.creator, l.entity_in, l.entity_out, l.intent_in, l.intent_out, l.num, l.value FROM (
+    const links = await q(`SELECT l.id, c.time, l.entity_type AS type, l.entity_creator AS creator, l.entity_in, l.entity_out, l.intent_in, l.intent_out, l.num, l.value FROM (
         SELECT l.* FROM unnest($1::bigint[]) AS k(id) JOIN mench.active_links l ON l.entity_out = k.id WHERE l.entity_in = ANY($1::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL
-        UNION ALL SELECT l.* FROM mench.active_links l WHERE l.intent_in = ANY($2::bigint[]) AND l.entity_out IS NULL AND (l.entity_in = ANY($1::bigint[]) OR (l.entity_in IS NULL AND l.intent_out = ANY($2::bigint[]))) AND l.creator IN (SELECT v.entity_creator FROM mench.interactions v WHERE v.intent_in = l.intent_in AND v.entity_type = ${INTENT} AND v.entity_in IS NULL AND v.entity_out IS NULL AND v.intent_out IS NULL)
+        UNION ALL SELECT l.* FROM mench.active_links l WHERE l.intent_in = ANY($2::bigint[]) AND l.entity_out IS NULL AND (l.entity_in = ANY($1::bigint[]) OR (l.entity_in IS NULL AND l.intent_out = ANY($2::bigint[]))) AND l.entity_creator IN (SELECT v.entity_creator FROM mench.interactions v WHERE v.intent_in = l.intent_in AND v.entity_type = ${INTENT} AND v.entity_in IS NULL AND v.entity_out IS NULL AND v.intent_out IS NULL)
       ) l JOIN mench.interactions c ON c.id = l.id`, [entityIds, intents]);
     for (const l of links) {
       // a value under a private field is a link from that field (to whoever holds it); where the field is placed carries none

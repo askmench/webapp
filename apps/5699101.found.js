@@ -25,7 +25,7 @@ module.exports = ({ q, pub, born, ids, load, bring, read, finder, phone = v => v
   /** What an answer is told of it, or '' where it is not asked for any */
   async function told(me, { agent = null, intent = 0 }) {
     const { list, leads } = await at(); if (!list || !leads || !skill.has(HOW)) return '';
-    const looks = agent ? (await agents()).some(a => a.id === N(agent.id) && a.looks) : (await mench.links(q, { intent_in: N(intent), entity_in: leads, type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length > 0;
+    const looks = agent ? (await agents()).some(a => a.id === N(agent.id) && a.looks) : (await mench.links(q, { intent_in: N(intent), entity_in: leads, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length > 0;
     return looks ? skill(HOW, { most: MOST.rows, member: me.handle }) : '';
   }
   /** The rows an answer handed over, kept for whoever asked. `by`: the agent, or the model where none answered; a row that names nobody is left out */
@@ -39,7 +39,7 @@ module.exports = ({ q, pub, born, ids, load, bring, read, finder, phone = v => v
   // what answers found for this member: `answers`, or whatever still waits. `many`: how many came in, where that was settled
   async function lists(me, answers = null) {
     const { list } = await at(); if (!list || !me || me.viaKey || me.viaLoop || (answers && !answers.length)) return [];
-    const rows = await mench.links(q, { with: { p: 'intent_in', c: 'id' }, type: LISTED, entity_out: list, entity_in: N(me.id), creator: N(me.id), ...(answers ? { intent_in: answers.map(N) } : { value: mench.SOME }) }, 'l.id, l.intent_in, l.num, l.value, p.hashtag, c.time', 'l.id DESC', answers ? undefined : LISTS);
+    const rows = await mench.links(q, { with: { p: 'intent_in', c: 'id' }, entity_type: LISTED, entity_out: list, entity_in: N(me.id), entity_creator: N(me.id), ...(answers ? { intent_in: answers.map(N) } : { value: mench.SOME }) }, 'l.id, l.intent_in, l.num, l.value, p.hashtag, c.time', 'l.id DESC', answers ? undefined : LISTS);
     return rows.map(r => ({ id: N(r.id), list, answer: N(r.intent_in), h: r.hashtag, time: new Date(r.time).toISOString(), many: r.num === null ? 0 : N(r.num), ...(held(r.value) || { by: 0, rows: [] }) }));
   }
   // who found them, and which kind of lead they look for

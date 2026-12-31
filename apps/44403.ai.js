@@ -182,7 +182,7 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     const d = previewRules.refsOf(parsed, { mention: t.kinds.find(k => k.key === MENTION_KIND).types.map(x => x.id), replies: talks.ANSWERS, asking: ASKING, next: NEXT, limits: LIMITS, work: givenTo.TYPES() });
     // the entities it asks: those it names, and the writers of the intents it replies to (unless its writer chose that a reply asks only what it references)
     const refs = [...d.mentions], replied = [];
-    for (const r of d.asking.length ? await mench.intents(q, { id: d.asking }, 'DISTINCT creator') : []) if (!refs.includes(N(r.creator))) { refs.push(N(r.creator)); replied.push(N(r.creator)); }
+    for (const r of d.asking.length ? await mench.intents(q, { id: d.asking }, 'DISTINCT entity_creator AS creator') : []) if (!refs.includes(N(r.creator))) { refs.push(N(r.creator)); replied.push(N(r.creator)); }
     const inDraft = ((parsed && parsed.refs) || []).filter(r => r && r.sign === '@' && !r.creates && r.node).map(r => ({ entity_in: N(r.node.id), value: r.value || '' })), set = await harnessOf(me, { rows: inDraft }), f = await fields();      // the entities it references, in its order: what it says of a setting itself holds over its writer's own
     if (await tellsAI(refs)) return { ...blank, none: true };       // a skill asks nobody
     let followUps = true;
@@ -192,13 +192,13 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     // what it sets off that chooses as it runs (a team, a workflow, a ranking), and what it asks for besides an answer
     const flowApp = all.find(a => a.flow), runs = all.filter(a => refs.includes(a.id) && (a.team || a.flow || a.rank)).map(flag);
     if (flowApp && d.asking.length && !runs.some(x => x.handle === flowApp.handle)) {      // a reply to a workflow of its writer's sets off a run
-      const [w] = await q(`SELECT 1 AS n FROM mench.active_intents o JOIN mench.active_links k ON k.intent_in = o.id AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL WHERE o.id = ANY($1::bigint[]) AND o.creator = $2 LIMIT 1`, [d.asking, me.id, flowApp.id]);
+      const [w] = await q(`SELECT 1 AS n FROM mench.active_intents o JOIN mench.active_links k ON k.intent_in = o.id AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL WHERE o.id = ANY($1::bigint[]) AND o.entity_creator = $2 LIMIT 1`, [d.asking, me.id, flowApp.id]);
       if (w) runs.push(flag(flowApp)); }
     const more = all.filter(a => refs.includes(a.id) && (a.batch || a.sandbox || a.makes || a.asks === 'review' || a.asks === 'consensus')).map(flag);
     // which models, as wakeApps reads them
     const named = refs.length ? await asNow(await q(`SELECT u.id, u.handle, coalesce(nullif(lu.value, ''), u.name) AS name, lv.entity_in AS app FROM mench.active_links lu JOIN mench.active_entities u ON u.id = lu.entity_out JOIN mench.active_entities v ON v.id = lu.entity_in
-      JOIN mench.active_links lv ON lv.entity_out = v.id AND lv.type = $3 AND lv.intent_in IS NULL AND lv.intent_out IS NULL
-      WHERE lu.type = $3 AND lu.entity_out = ANY($1) AND lv.entity_in = ANY($2) AND ${BORN('v')} LIKE '%versions' AND lu.intent_in IS NULL AND lu.intent_out IS NULL`, [refs, all.map(a => a.id), INCLUDE]), all) : [];
+      JOIN mench.active_links lv ON lv.entity_out = v.id AND lv.entity_type = $3 AND lv.intent_in IS NULL AND lv.intent_out IS NULL
+      WHERE lu.entity_type = $3 AND lu.entity_out = ANY($1) AND lv.entity_in = ANY($2) AND ${BORN('v')} LIKE '%versions' AND lu.intent_in IS NULL AND lu.intent_out IS NULL`, [refs, all.map(a => a.id), INCLUDE]), all) : [];
     const want = new Map(), how = new Map(), unasked = [];
     const add = (appId, model, why) => { if (!want.has(appId)) want.set(appId, new Set()); want.get(appId).add(model); if (!how.has(appId + ':' + model)) how.set(appId + ':' + model, why); };
     const drop = () => { for (const v of named) if (replied.includes(N(v.id))) { const s0 = want.get(N(v.app)); if (s0) { s0.delete(String(v.name)); if (!s0.size) want.delete(N(v.app)); } } replied.length = 0; };

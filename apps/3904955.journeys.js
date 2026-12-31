@@ -60,7 +60,7 @@ async function newcomer(x) {
       took('joined'); out.at = 'published';
       const me = { id: N(u.id), handle: u.handle, name: u.name, cover: '', admin: false };
       const intent = await x.pub.publish(T.pool, T.q, { site, me, text: Sx('SayATrialOfPublishingTakenBackAtOnce22ck', "A trial of publishing, taken back at once") + '\n@' + app.handle });
-      const [held] = await mench.intents(T.q, { id: intent.id, creator: me.id, given: { app: app.id } }, 'p.hashtag, (SELECT count(*) FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = :app AND l.entity_out IS NULL) AS refs');
+      const [held] = await mench.intents(T.q, { id: intent.id, entity_creator: me.id, given: { app: app.id } }, 'p.hashtag, (SELECT count(*) FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = :app AND l.entity_out IS NULL) AS refs');
       if (!held || !held.hashtag || !N(held.refs)) throw new Error(held ? Sx('SayTheIntentWasWrittenWithoutItsReference5lcl', "the {intent} was written without its reference") : Sx('SayTheIntentWasNotOnMenchOnceItWasPublished1x3i', "the {intent} was not on {Mench} once it was published"));
       took('published'); out.at = 'done';
       const desk = x.desk({ pool: T.pool, q: T.q }), task = await desk.create(site, { id: site.id, handle: site.handle, name: site.name, admin: false }, { title: Sx('SayATrialOfATaskTakenBackAtOnce1bqt', "A trial of {a task}, taken back at once"), people: [me.handle] });
@@ -109,8 +109,8 @@ const RUN = {
     const k = await x.guests(), now = x.now() / 1000; if (!k.at || !k.list) return pass(Sx('SayNoConnectionBringsInMessages', "No {connection} brings in {messages}"));
     const rows = await x.q(`SELECT extract(epoch FROM c.time)::float8 AS came, l.sent::float8 AS sent FROM (
         SELECT intent_in, split_part(value, '.', 1)::bigint AS sent FROM mench.active_links WHERE entity_in = $1 AND intent_in IS NOT NULL AND value ~ '^[0-9]{10}[.]' AND split_part(value, '.', 1)::bigint > $3
-        UNION ALL SELECT r.intent_in, r.num FROM mench.active_links r WHERE r.type = ${REPLY} AND ${WHEN('r')} AND r.num > $3) l
-      JOIN mench.active_intents p ON p.id = l.intent_in JOIN mench.interactions c ON c.id = p.id WHERE EXISTS (SELECT 1 FROM mench.active_links g WHERE g.entity_out = p.creator AND g.entity_in = $2 AND g.intent_in IS NULL AND g.intent_out IS NULL)`, [k.at, k.list, Math.floor(now - DAY)]);
+        UNION ALL SELECT r.intent_in, r.num FROM mench.active_links r WHERE r.entity_type = ${REPLY} AND ${WHEN('r')} AND r.num > $3) l
+      JOIN mench.active_intents p ON p.id = l.intent_in JOIN mench.interactions c ON c.id = p.id WHERE EXISTS (SELECT 1 FROM mench.active_links g WHERE g.entity_out = p.entity_creator AND g.entity_in = $2 AND g.intent_in IS NULL AND g.intent_out IS NULL)`, [k.at, k.list, Math.floor(now - DAY)]);
     if (!rows.length) return pass(Sx('SayNoGuestWroteInTheLastDay', "No {guest} wrote in the last day"));
     const waits = rows.map(r => Math.max(0, N(r.came) - N(r.sent))), half = secs(middle(waits) * 1000), late = rows.filter(r => N(r.came) - N(r.sent) > 600), just = rows.filter(r => now - N(r.sent) < 21600), slow = just.filter(r => N(r.came) - N(r.sent) > 600);
     const said = Sx('SayMessagesFromGuestsInTheLastDayHalfWereHereWi33rl', "{} {messages} from {guests} in the last day: half were here within {}, and {} took more than ten minutes", rows.length, half, late.length);

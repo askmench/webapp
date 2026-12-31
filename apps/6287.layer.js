@@ -87,9 +87,9 @@ function track(pool, told) {
 // { q, home, include }: how to ask Mench, the id of @apps, and the type that places an entity under another
 function directory({ q, home, include }) {
   const read = () => made('the apps, by name', async () => {
-    const rows = await mench.entities(q, { if: '(u.id = :home OR EXISTS (SELECT 1 FROM mench.active_links l WHERE l.entity_in = :home AND l.entity_out = u.id AND l.type = :include AND l.intent_in IS NULL AND l.intent_out IS NULL))', given: { home, include } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, ${BORN('u')} AS born`, 'u.id');
+    const rows = await mench.entities(q, { if: '(u.id = :home OR EXISTS (SELECT 1 FROM mench.active_links l WHERE l.entity_in = :home AND l.entity_out = u.id AND l.entity_type = :include AND l.intent_in IS NULL AND l.intent_out IS NULL))', given: { home, include } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, ${BORN('u')} AS born`, 'u.id');
     const list = rows.map(r => ({ id: N(r.id), handle: r.handle, name: r.name, born: r.born || '' })), act = await bornAs(q, ACTING);
-    const acts = new Set((act ? await mench.links(q, { entity_in: act, type: include, alone: true }, 'l.entity_out AS id') : []).map(r => N(r.id)));
+    const acts = new Set((act ? await mench.links(q, { entity_in: act, entity_type: include, alone: true }, 'l.entity_out AS id') : []).map(r => N(r.id)));
     return { acts, born: new Map(list.filter(a => a.born).map(a => [a.born, a.id])), handle: new Map(list.map(a => [a.handle.toLowerCase(), a.id])), ids: new Set(list.map(a => a.id)), list };
   });
   // An app by a name, or by its id: its id, or 0 when that is not an app. The code names an app by the handle it was born

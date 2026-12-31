@@ -34,13 +34,13 @@ async function whole(url) {
     if (!(await born.idsOf(q, ['Profile'])).profile) await entity('Profile'); if (!(await born.idsOf(q, ['Post'])).post) await entity('Post'); born.forget();
     const can = { entity: [ID.FOLLOWINGS, ID.FOLLOWERS, ID.VIEWS, ID.MENTIONS], intent: [E.PreviousIntents, E.NextIntents, ID.VIEWS, ID.MENTIONS] };
     for (const [i, id] of can.entity.entries()) await under$(E.EntityMenuChoices, id, i + 1); for (const [i, id] of can.intent.entries()) await under$(E.IntentMenuChoices, id, i + 1);
-    for (const l of await mench.links(q, { entity_in: [ID.ENTITY_MENU, ID.INTENT_MENU, ID.ENTITY_ORDER, ID.INTENT_ORDER], type: INCLUDE, alone: true }, 'id')) await mench.takeBack(q, ENTITY, ENTITY, l.id);
+    for (const l of await mench.links(q, { entity_in: [ID.ENTITY_MENU, ID.INTENT_MENU, ID.ENTITY_ORDER, ID.INTENT_ORDER], entity_type: INCLUDE, alone: true }, 'id')) await mench.takeBack(q, ENTITY, ENTITY, l.id);
     await under$(ID.ENTITY_MENU, ID.MENTIONS, 1, 'kept'); await under$(ID.ENTITY_MENU, ID.FOLLOWERS, 2); await under$(ID.ENTITY_MENU, E.Elsewhere, 3); await under$(ID.ENTITY_ORDER, ID.FOLLOWERS, 1);
     await under$(ID.INTENT_MENU, E.NextIntents, 1); await under$(ID.INTENT_MENU, E.PreviousIntents, 2);
     const inn = await entity('Inn', E.Ann), idea = await add(E.Bo, INTENT, { v: '#Idea\nAn idea' }); await add(E.Bo, GRANT, { ui: E.Cy, pi: idea });
 
     // what the server hands it. The pages hold three of the four lists of an entity
-    const under = async id => (await mench.links(q, { with: { u: 'entity_out' }, entity_in: N(id), type: INCLUDE, alone: true }, 'u.id, u.handle, u.name', listOrder.UNDER('l'))).map(r => ({ id: N(r.id), handle: r.handle, name: r.name, cover: '', about: '' }));
+    const under = async id => (await mench.links(q, { with: { u: 'entity_out' }, entity_in: N(id), entity_type: INCLUDE, alone: true }, 'u.id, u.handle, u.name', listOrder.UNDER('l'))).map(r => ({ id: N(r.id), handle: r.handle, name: r.name, cover: '', about: '' }));
     // a site, and what its phone app can hold: three apps
     const shop = await entity('Shop'), apps = []; for (const h of ['PhoneApps', 'AppMenu', 'Tasks', 'Talks', 'Works']) apps.push(await entity(h)); for (const [i, id] of apps.slice(2).entries()) await under$(E.PhoneApps, id, i + 1);
     let pulses = 0; const menus = require('./31916')({ q, pool, under, Say, Refuse, owns: async (me, u) => N(u.id) === inn && me.id === E.Ann, moved: () => { pulses++; }, pages: {
@@ -56,9 +56,9 @@ async function whole(url) {
     });
     await test('whoever runs an entity chooses, and it is written as links from one field', async () => {
       assert.deepStrictEqual(await menus.save(site, me('Ann'), 'entity', 'Inn', { entries: [ID.FOLLOWERS, String(ID.VIEWS), ID.FOLLOWERS] }), { ok: true, own: true }); assert.deepStrictEqual(await ids('entity', inn), [true, [ID.FOLLOWERS, ID.VIEWS]]); assert.ok(pulses);
-      assert.deepStrictEqual(await live({ entity_in: E.PageMenu, entity_out: inn, type: INCLUDE, alone: true }), [[1, '@' + ID.FOLLOWERS], [2, '@' + ID.VIEWS]]); assert.deepStrictEqual((await menus.state(site, me('Ann'), 'entity', 'Inn')).entries.map(e => [e.id, e.on]).slice(0, 2), [[ID.FOLLOWERS, true], [ID.VIEWS, true]]);
+      assert.deepStrictEqual(await live({ entity_in: E.PageMenu, entity_out: inn, entity_type: INCLUDE, alone: true }), [[1, '@' + ID.FOLLOWERS], [2, '@' + ID.VIEWS]]); assert.deepStrictEqual((await menus.state(site, me('Ann'), 'entity', 'Inn')).entries.map(e => [e.id, e.on]).slice(0, 2), [[ID.FOLLOWERS, true], [ID.VIEWS, true]]);
       assert.strictEqual(await wrote(() => menus.save(site, me('Ann'), 'entity', 'Inn', { entries: [ID.FOLLOWERS, ID.VIEWS, ID.MENTIONS] })), 1, 'what says so already is left as it is'); assert.strictEqual(await wrote(() => menus.save(site, me('Ann'), 'entity', 'Inn', { entries: [ID.VIEWS] })), 3, 'one moved up, two taken back');
-      assert.deepStrictEqual(await ids('entity', inn), [true, [ID.VIEWS]]); const [last] = await mench.links(q, { entity_in: E.PageMenu, entity_out: inn }, 'creator'); assert.strictEqual(N(last.creator), E.Ann, 'as whoever chose it');
+      assert.deepStrictEqual(await ids('entity', inn), [true, [ID.VIEWS]]); const [last] = await mench.links(q, { entity_in: E.PageMenu, entity_out: inn }, 'entity_creator AS creator'); assert.strictEqual(N(last.creator), E.Ann, 'as whoever chose it');
     });
     await test('taken back, or chosen just as the default is, it is the default again', async () => {
       assert.deepStrictEqual(await menus.save(site, me('Ann'), 'entity', 'Inn', { entries: [ID.MENTIONS, ID.FOLLOWERS] }), { ok: true, own: false }); assert.deepStrictEqual(await live({ entity_in: E.PageMenu, entity_out: inn }), []);
@@ -71,15 +71,15 @@ async function whole(url) {
     });
     await test('an intent stands on that field once for each list, and its writer and whom it names as administrator choose', async () => {
       await menus.save(site, me('Bo'), 'intent', 'Idea', { entries: [ID.MENTIONS, E.NextIntents] }); assert.deepStrictEqual(await ids('intent', idea), [true, [ID.MENTIONS, E.NextIntents]]);
-      assert.deepStrictEqual(await live({ intent_in: idea, entity_out: E.PageMenu, type: LISTED_INTENT }), [[1, ID.MENTIONS], [2, E.NextIntents]]); await menus.save(site, me('Cy'), 'intent', 'Idea', { entries: [E.PreviousIntents] }); assert.deepStrictEqual(await ids('intent', idea), [true, [E.PreviousIntents]]);
+      assert.deepStrictEqual(await live({ intent_in: idea, entity_out: E.PageMenu, entity_type: LISTED_INTENT }), [[1, ID.MENTIONS], [2, E.NextIntents]]); await menus.save(site, me('Cy'), 'intent', 'Idea', { entries: [E.PreviousIntents] }); assert.deepStrictEqual(await ids('intent', idea), [true, [E.PreviousIntents]]);
       await assert.rejects(menus.save(site, me('Di'), 'intent', 'Idea', { reset: true }), Refuse); await menus.save(site, me('Di', 'maychangeintents'), 'intent', 'Idea', { reset: true }); assert.deepStrictEqual(await ids('intent', idea), [false, [E.NextIntents, E.PreviousIntents]]);
     });
     await test('the default is for whoever may change menus: it says which opens first from then on, and leaves what it does not know', async () => {
       await assert.rejects(menus.state(site, me('Di', 'maychangeentities'), 'entity', ''), e => /given that/.test(e.message)); await assert.rejects(menus.save(site, me('Ann'), 'entity', '', { entries: [ID.VIEWS] }), e => /given that/.test(e.message));
       const di = me('Di', 'maychangemenus'), s = await menus.state(site, di, 'entity', ''); assert.deepStrictEqual([s.name, s.entries.map(e => [e.id, e.on, e.count])], ['', [[ID.MENTIONS, true, undefined], [ID.FOLLOWERS, true, undefined], [ID.FOLLOWINGS, false, undefined], [ID.VIEWS, false, undefined]]]);
       await assert.rejects(menus.save(site, di, 'entity', '', { reset: true }), Say, 'there is nothing under the default'); await menus.save(site, di, 'entity', '', { entries: [ID.FOLLOWERS, ID.MENTIONS, ID.VIEWS] });
-      assert.deepStrictEqual((await mench.links(q, { entity_in: ID.ENTITY_MENU, type: INCLUDE, alone: true }, 'entity_out, num, value', listOrder.UNDER('l'))).map(r => [N(r.entity_out), N(r.num), r.value]), [[ID.VIEWS, 3, null], [E.Elsewhere, 3, null], [ID.FOLLOWERS, 1, null], [ID.MENTIONS, 2, 'kept']].sort((a, b) => a[1] - b[1]));
-      assert.deepStrictEqual(await live({ entity_in: ID.ENTITY_ORDER, type: INCLUDE, alone: true }), [], 'the older list that said which opens first says no more'); assert.deepStrictEqual((await ids('entity', inn))[0], false);
+      assert.deepStrictEqual((await mench.links(q, { entity_in: ID.ENTITY_MENU, entity_type: INCLUDE, alone: true }, 'entity_out, num, value', listOrder.UNDER('l'))).map(r => [N(r.entity_out), N(r.num), r.value]), [[ID.VIEWS, 3, null], [E.Elsewhere, 3, null], [ID.FOLLOWERS, 1, null], [ID.MENTIONS, 2, 'kept']].sort((a, b) => a[1] - b[1]));
+      assert.deepStrictEqual(await live({ entity_in: ID.ENTITY_ORDER, entity_type: INCLUDE, alone: true }), [], 'the older list that said which opens first says no more'); assert.deepStrictEqual((await ids('entity', inn))[0], false);
     });
     await test('the Entity Editor says it of the entities that stand for all of them, and of no other', async () => {
       const at = await born.idsOf(q, ['Profile', 'Post']), of = async id => { const x = await menus.said(me('Di', 'maychangemenus'), { id }); return x && [x.page, x.may, x.names.length]; };
@@ -89,7 +89,7 @@ async function whole(url) {
       assert.deepStrictEqual(await ids('phone', shop), [false, []]); assert.deepStrictEqual(await menus.saidOfPhone(me('Ann'), { handle: 'Shop' }), { may: true, on: false, page: 'phone', of: 'Shop', names: [] }); assert.strictEqual(await menus.saidOfPhone(me('Ann'), { handle: 'Inn' }), null, 'what is no site has none');
       assert.deepStrictEqual((await menus.state(site, me('Ann'), 'phone', 'Shop')).entries.map(e => [e.name, e.on]), [['Tasks', false], ['Talks', false], ['Works', false]]);
       assert.deepStrictEqual(await menus.save(site, me('Ann'), 'phone', 'Shop', { entries: [E.Works, E.Tasks] }), { ok: true, own: true }); assert.deepStrictEqual(await ids('phone', shop), [true, [E.Works, E.Tasks]]);
-      assert.deepStrictEqual(await live({ entity_in: E.AppMenu, entity_out: shop, type: INCLUDE, alone: true }), [[1, '@' + E.Works], [2, '@' + E.Tasks]]); assert.deepStrictEqual((await menus.saidOfPhone(me('Bo'), { handle: 'Shop' })), { may: false, on: true, page: 'phone', of: 'Shop', names: ['Works', 'Tasks'] });
+      assert.deepStrictEqual(await live({ entity_in: E.AppMenu, entity_out: shop, entity_type: INCLUDE, alone: true }), [[1, '@' + E.Works], [2, '@' + E.Tasks]]); assert.deepStrictEqual((await menus.saidOfPhone(me('Bo'), { handle: 'Shop' })), { may: false, on: true, page: 'phone', of: 'Shop', names: ['Works', 'Tasks'] });
       await assert.rejects(menus.save(site, me('Bo'), 'phone', 'Shop', { entries: [E.Tasks] }), Refuse); await assert.rejects(menus.save(site, me('Ann'), 'phone', 'Shop', { entries: [] }), /at least one app/); await assert.rejects(menus.save(site, me('Ann'), 'phone', 'Shop', { entries: [E.Inn] }), Say);
       assert.strictEqual(await menus.state(site, me('Di', 'maychangemenus'), 'phone', ''), null, 'and there is no default of all sites'); assert.strictEqual(await menus.save(site, me('Di', 'maychangemenus'), 'phone', '', { entries: [E.Tasks] }), null);
     });

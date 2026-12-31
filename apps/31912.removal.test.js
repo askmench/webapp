@@ -5,7 +5,7 @@
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const ID = require('../ids'), pub = require('../publish'), born = require('../born'), N = Number;
 const { ENTITY, INTENT, INCLUDE, INCLUDES_ANY, VIEWED_ANY, MENTION, NEXT, MENTIONS, IDEAS } = ID, LIMITS = [INCLUDES_ANY, VIEWED_ANY];
-const OPEN = 'NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = p.id AND x.type = ANY($L))';
+const OPEN = 'NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = p.id AND x.entity_type = ANY($L))';
 
 async function whole(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url, max: 3 }), q = async (sql, args) => (await pool.query(sql, args)).rows;
@@ -25,7 +25,7 @@ async function whole(url) {
     const message = (await write('A word between us\n;@Bob')).id, work = (await write('What to clean\n;@Team\n;@Bob')).id, said = (await write('Thanks to @Bob')).id;
     const about = await manage.removalOf(admin, 'entity', '@Bob'); assert.deepStrictEqual([about.may, about.links, about.closed], [true, 1, 2], 'the window says how many stay closed, and does not count them as taken back');
     await manage.removeEntity(site, admin, bob, { confirm: '@Bob' }); assert.deepStrictEqual([await open(message), await open(work), await open(said)], [false, false, true]);
-    assert.strictEqual((await q(`SELECT 1 FROM mench.active_entities WHERE id = $1`, [bob])).length, 0); assert.strictEqual((await q(`SELECT 1 FROM mench.active_links WHERE entity_in = $1 AND type = $2`, [bob, MENTION])).length, 0); await same();
+    assert.strictEqual((await q(`SELECT 1 FROM mench.active_entities WHERE id = $1`, [bob])).length, 0); assert.strictEqual((await q(`SELECT 1 FROM mench.active_links WHERE entity_in = $1 AND entity_type = $2`, [bob, MENTION])).length, 0); await same();
 
     /* ---- its words are changed: by whoever wrote it, by the site itself, by a program that leaves out who reads it ---- */
     assert.strictEqual(await words(message), 'A word between us\n;@' + bob); const seen = await pub.preview(q, 'A word between us, again\n;@' + bob, me, message);
@@ -41,7 +41,7 @@ async function whole(url) {
     await assert.rejects(write('For somebody who left\n;@' + bob, me, moved), e => e instanceof pub.Say && /is gone/.test(e.message)); assert.strictEqual(await open(moved), false);
 
     /* ---- whoever wrote it says who reads it: somebody else, or everybody ---- */
-    await write('A word between us\n;@Team', me, message); assert.strictEqual(await open(message), false); assert.deepStrictEqual((await q(`SELECT entity_in::int AS e FROM mench.active_links WHERE intent_in = $1 AND type = $2`, [message, INCLUDES_ANY])).map(r => r.e), [team]);
+    await write('A word between us\n;@Team', me, message); assert.strictEqual(await open(message), false); assert.deepStrictEqual((await q(`SELECT entity_in::int AS e FROM mench.active_links WHERE intent_in = $1 AND entity_type = $2`, [message, INCLUDES_ANY])).map(r => r.e), [team]);
     await write('What to clean, for everybody', me, work); assert.strictEqual(await open(work), true); await same();
 
     /* ---- one for whoever saw another intent, which is deleted ---- */

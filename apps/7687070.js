@@ -38,20 +38,20 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
 
   /* ---------- the payrolls ---------- */
   // The projects with a payroll, each with the first day of its first one
-  const started = async k => { const out = new Map(); for (const l of k.PayrollProjects ? await mench.links(q, { entity_in: k.PayrollProjects, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_out, l.value, l.creator', 'l.id') : []) if (isDay(l.value)) out.set(N(l.entity_out), l.value); return out; };
+  const started = async k => { const out = new Map(); for (const l of k.PayrollProjects ? await mench.links(q, { entity_in: k.PayrollProjects, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_out, l.value, l.entity_creator AS creator', 'l.id') : []) if (isDay(l.value)) out.set(N(l.entity_out), l.value); return out; };
   /** The payrolls of a company: those of every project under the one at its top, in the order of its projects, each { id, handle, name, cover, first, currency, code, tree: Set(its projects), people: Set(who is placed in them), rates: Map(person → an hour) }.
       A project under one with a payroll that has a payroll of its own is no part of the other */
   async function company(k, pid) {
     const p = await spaces.now(), held = await started(k); if (!p.byId.has(N(pid))) return []; const top = [N(pid), ...spaces.above(p, pid)].pop(), all = [top, ...spaces.under(p, top, true)], line = all.filter(id => held.has(id)); if (!line.length) return [];
     const of = id => [id, ...spaces.above(p, id)].find(x => held.has(x)) || 0, money = await spacesApp.money(line), rates = new Map(line.map(id => [id, new Map()]));
-    for (const l of k.PayrollHourlyRate ? await mench.links(q, { type: INCLUDE, entity_in: k.PayrollHourlyRate, entity_out: mench.SOME, alone: true, num: line }, 'l.num, l.entity_out, l.value', 'l.id') : []) { const v = amountOf(l.value); if (v !== null) rates.get(N(l.num)).set(N(l.entity_out), v); }
+    for (const l of k.PayrollHourlyRate ? await mench.links(q, { entity_type: INCLUDE, entity_in: k.PayrollHourlyRate, entity_out: mench.SOME, alone: true, num: line }, 'l.num, l.entity_out, l.value', 'l.id') : []) { const v = amountOf(l.value); if (v !== null) rates.get(N(l.num)).set(N(l.entity_out), v); }
     return line.map(id => { const t = p.byId.get(id), tree = new Set(all.filter(x => of(x) === id)), cur = money.get(id) || null;
       return { id, handle: t.handle, name: t.name, cover: t.cover, first: held.get(id), currency: cur, code: cur ? cur.code : '', tree, people: new Set([...tree].flatMap(x => [...p.byId.get(x).people.keys()])), rates: rates.get(id) }; });
   }
   // The intents that stand for payrolls of a project, each by its days: Map(first day + last day → { id, hashtag, paid: when it was marked as paid, 0, off: it was cancelled }), by who ran it then, or changed since by who did
   async function marked(k, pid) {
     const by = await spaces.ran(pid), rows = await mench.intents(q, { with: { c: 'version' }, body: mench.SOME, if: `p.id IN (SELECT a.intent_in FROM mench.active_links a WHERE a.entity_in = :payroll AND a.intent_in IS NOT NULL AND a.entity_out IS NULL AND a.intent_out IS NULL) AND EXISTS (SELECT 1 FROM mench.active_links b WHERE b.intent_in = p.id AND b.entity_in = :pid AND b.entity_out IS NULL AND b.intent_out IS NULL)
-      AND EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_in = p.id AND s.entity_in = :start AND s.entity_out IS NULL AND s.intent_out IS NULL)`, given: { payroll: k.Payroll, pid: N(pid), start: k.PayrollStart } }, 'p.id, p.version, p.creator, c.entity_creator AS hand, p.hashtag', 'p.id', 1000), list = rows.map(r => N(r.id)), out = new Map(); if (!list.length) return out;
+      AND EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_in = p.id AND s.entity_in = :start AND s.entity_out IS NULL AND s.intent_out IS NULL)`, given: { payroll: k.Payroll, pid: N(pid), start: k.PayrollStart } }, 'p.id, p.version, p.entity_creator AS creator, c.entity_creator AS hand, p.hashtag', 'p.id', 1000), list = rows.map(r => N(r.id)), out = new Map(); if (!list.length) return out;
     const day = new Map(); for (const l of await mench.links(q, { intent_in: list, entity_in: [k.PayrollStart, k.PayrollEnd], entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_in, l.value', 'l.id')) day.set(N(l.intent_in) + ':' + N(l.entity_in), String(l.value || '').trim().slice(0, 10));
     const stood = await past.spells(q, list, [k.Pending, k.Working, k.Finished, k.Cancelled].filter(Boolean));
     for (const r of rows) { const id = N(r.id), start = day.get(id + ':' + k.PayrollStart), end = day.get(id + ':' + k.PayrollEnd); if (!isDay(start) || !isDay(end) || !(by(r.creator, r.version) || by(r.hand, r.version)) || out.has(start + end)) continue;
@@ -80,7 +80,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
   /** The payrolls a member sees something of: the ones they run, the ones that pay them, and the ones they logged something for: [{ …, runs, paid }], in the order of their projects */
   async function theirs(me, k) {
     const held = await started(k), p = await spaces.now(), how = await spaces.of(me), out = [], seen = new Set(), kinds = [k.PayrollExpense, k.PayrollAdjustment].filter(Boolean);
-    const logged = new Set((held.size && kinds.length ? await mench.links(q, { with: { p: 'intent_in' }, entity_in: [...held.keys()], entity_out: mench.NONE, intent_out: mench.NONE, 'p.creator': me.id, 'p.body': mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.active_links e WHERE e.intent_in = p.id AND e.entity_in = ANY(:kinds::bigint[]) AND e.entity_out IS NULL AND e.intent_out IS NULL)', given: { kinds } }, 'DISTINCT l.entity_in AS id') : []).map(r => N(r.id)));
+    const logged = new Set((held.size && kinds.length ? await mench.links(q, { with: { p: 'intent_in' }, entity_in: [...held.keys()], entity_out: mench.NONE, intent_out: mench.NONE, 'p.entity_creator': me.id, 'p.body': mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.active_links e WHERE e.intent_in = p.id AND e.entity_in = ANY(:kinds::bigint[]) AND e.entity_out IS NULL AND e.intent_out IS NULL)', given: { kinds } }, 'DISTINCT l.entity_in AS id') : []).map(r => N(r.id)));
     for (const pid of held.keys()) { if (seen.has(pid) || !p.byId.has(pid)) continue; const co = await company(k, pid);
       for (const x of co) { seen.add(x.id); const runs = how.opens.has(x.id) && how.runs.has(x.id), paid = x.people.has(me.id) || logged.has(x.id); if (runs || paid) out.push({ ...x, runs, paid, co }); } }
     return out;
@@ -185,7 +185,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     if (!x) throw new Say(Sx('SayThisSpaceHasNoPayrollYet', "This {space} has no {payroll} yet"));
     if (what === 'end') {
       if (body.confirmed !== true) throw new Say(Sx('SayConfirmFirst', "Confirm first"));
-      await together(pool, async run => { for (const l of await mench.links(run, { entity_in: k.PayrollProjects, entity_out: t.id, type: INCLUDE, alone: true }, 'id', 'id')) await mench.takeBack(run, site.id, me.id, N(l.id)); });
+      await together(pool, async run => { for (const l of await mench.links(run, { entity_in: k.PayrollProjects, entity_out: t.id, entity_type: INCLUDE, alone: true }, 'id', 'id')) await mench.takeBack(run, site.id, me.id, N(l.id)); });
       log('[payroll] member ' + me.id + ' ended the payroll of project ' + t.id); return { ok: true };
     }
     if (what === 'rate') {
@@ -257,7 +257,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
 
   /* ---------- the staff of a space, for Spaces (apps/5734145.js) ---------- */
   // What was said by hand of who is on the staff of these spaces: Map(space + ':' + who → 'in' | 'out')
-  async function byHand(k, list) { const out = new Map(); if (k.ProjectTeamUser && list.length) for (const r of await mench.links(q, { type: INCLUDE, entity_in: k.ProjectTeamUser, entity_out: mench.SOME, alone: true, num: list }, 'l.num AS space, l.entity_out, l.value', 'l.id')) out.set(N(r.space) + ':' + N(r.entity_out), HAND.of(r.value)); return out; }
+  async function byHand(k, list) { const out = new Map(); if (k.ProjectTeamUser && list.length) for (const r of await mench.links(q, { entity_type: INCLUDE, entity_in: k.ProjectTeamUser, entity_out: mench.SOME, alone: true, num: list }, 'l.num AS space, l.entity_out, l.value', 'l.id')) out.set(N(r.space) + ':' + N(r.entity_out), HAND.of(r.value)); return out; }
   const onStaff = (t, pid, hand) => { const mark = hand.get(pid + ':' + t.id) || ''; return !!t.genie && (mark === 'in' || (t.spaces.includes(pid) && mark !== 'out')); };
   async function staffAct(site, me, k, t, u, body, removeAll, link) {
     const x = ((await portfolio.teamUsers(me, 30000)) || []).find(y => y.id === u.id), on = body.on === true || body.on === 'true'; if (!x) throw new Say(Sx('SayThatIsNotAStaffMemberYourConnectionsBroughtI4132', "That is not a staff {member} your {connections} brought in"));

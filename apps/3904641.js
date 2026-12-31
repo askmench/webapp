@@ -74,7 +74,7 @@ async function resolve(q, born, asked = {}) {
 async function list(q, born) {
   const id = await born.idOf(q, LIST).catch(() => 0);
   if (!id) return [];
-  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: id, type: INCLUDE, alone: true }, `u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.value`, listOrder.UNDER('l'));
+  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: id, entity_type: INCLUDE, alone: true }, `u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.value`, listOrder.UNDER('l'));
   return rows.map(r => { const s = says(r.value); return s ? { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about, ...s } : null; }).filter(Boolean);
 }
 

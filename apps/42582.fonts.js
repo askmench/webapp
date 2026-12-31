@@ -123,7 +123,7 @@ module.exports = ({ q }) => {
   // whose value cannot be used is kept in `left`, with why, and offered to nobody as a design.
   const catalog = () => made('the fonts and sizes', async () => {
     const sizes = await born.idOf(q, 'CSSFontSize').catch(() => 0);
-    const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: Object.values(FIELD), type: PLACED, alone: true, given: { google: GOOGLE, placed: PLACED, css_family: CSS_FAMILY, x: N(sizes) || 0 } }, `l.entity_in AS field, u.id, u.handle, u.name, (SELECT g.value FROM mench.active_links g WHERE g.entity_in = :google AND g.entity_out = u.id AND g.type = ANY(:placed) AND ${LIVE('g')} ORDER BY g.id DESC LIMIT 1) AS google, (SELECT c.value FROM mench.active_links c WHERE c.entity_in = :css_family AND c.entity_out = u.id AND c.type = ANY(:placed) AND ${LIVE('c')} ORDER BY c.id DESC LIMIT 1) AS css, (SELECT s.value FROM mench.active_links s WHERE s.entity_in = :x AND s.entity_out = u.id AND s.type = ANY(:placed) AND ${LIVE('s')} ORDER BY s.id DESC LIMIT 1) AS scale, (SELECT count(*) FROM mench.active_links m WHERE m.entity_in = u.id AND m.type = ANY(:placed) AND ${LIVE('m')}) AS chosen`, `l.entity_in, ${listOrder.UNDER('l')}`, 600);
+    const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: Object.values(FIELD), entity_type: PLACED, alone: true, given: { google: GOOGLE, placed: PLACED, css_family: CSS_FAMILY, x: N(sizes) || 0 } }, `l.entity_in AS field, u.id, u.handle, u.name, (SELECT g.value FROM mench.active_links g WHERE g.entity_in = :google AND g.entity_out = u.id AND g.entity_type = ANY(:placed) AND ${LIVE('g')} ORDER BY g.id DESC LIMIT 1) AS google, (SELECT c.value FROM mench.active_links c WHERE c.entity_in = :css_family AND c.entity_out = u.id AND c.entity_type = ANY(:placed) AND ${LIVE('c')} ORDER BY c.id DESC LIMIT 1) AS css, (SELECT s.value FROM mench.active_links s WHERE s.entity_in = :x AND s.entity_out = u.id AND s.entity_type = ANY(:placed) AND ${LIVE('s')} ORDER BY s.id DESC LIMIT 1) AS scale, (SELECT count(*) FROM mench.active_links m WHERE m.entity_in = u.id AND m.entity_type = ANY(:placed) AND ${LIVE('m')}) AS chosen`, `l.entity_in, ${listOrder.UNDER('l')}`, 600);
     const data = { head: [], body: [], size: [], by: new Map(), left: [] }, kindOf = id => Object.keys(FIELD).find(k => FIELD[k] === N(id));
     for (const r of rows) {
       const kind = kindOf(r.field), id = N(r.id), base = { id, handle: r.handle, name: r.name || r.handle, chosen: N(r.chosen) };
@@ -149,7 +149,7 @@ module.exports = ({ q }) => {
     if (!id) return none;
     const cat = await catalog();
     if (!cat.by.size) return none;
-    const under = new Set((await mench.links(q, { entity_out: id, entity_in: [...cat.by.keys()], type: PLACED, alone: true }, 'l.entity_in AS id')).map(r => N(r.id)));
+    const under = new Set((await mench.links(q, { entity_out: id, entity_in: [...cat.by.keys()], entity_type: PLACED, alone: true }, 'l.entity_in AS id')).map(r => N(r.id)));
     const pick = kind => { const o = cat[kind].find(x => under.has(x.id)); return o ? (kind === 'size' ? { handle: o.handle, name: o.name, scale: o.scale } : { handle: o.handle, name: o.name, css: o.css, href: o.href }) : null; };
     return { head: pick('head'), body: pick('body'), size: pick('size') };
   });

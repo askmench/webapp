@@ -27,8 +27,8 @@ const follows = (key, value) => { const v = String(value ?? '').trim(), by = BY.
    code calls it); `by`: whose rules hold */
 async function read(q, { of, when, does, by }) {
   if (!of || !by.length) return [];
-  const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: of, type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, 'p.creator': by.map(N) }, 'p.id, p.hashtag, p.body', 'p.id');
-  const all = [...new Map(rows.map(r => [N(r.id), r])).values()], lines = all.length ? await mench.links(q, { intent_in: all.map(r => N(r.id)), type: MENTION, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in, value', LEADS('')) : [];
+  const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: of, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, 'p.entity_creator': by.map(N) }, 'p.id, p.hashtag, p.body', 'p.id');
+  const all = [...new Map(rows.map(r => [N(r.id), r])).values()], lines = all.length ? await mench.links(q, { intent_in: all.map(r => N(r.id)), entity_type: MENTION, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in, value', LEADS('')) : [];
   return all.map(r => {
     const words = String(r.body || '').split('\n').map(l => l.trim()), from = words.findIndex(l => l && l[0] !== '@'), end = words.findIndex((l, i) => i > from && l[0] === '@'), x = { id: N(r.id), h: r.hashtag, title: words[from] || '', about: words.slice(from + 1, end < 0 ? undefined : end).filter(Boolean).join(' '), when: [], does: [], odd: [] };
     for (const l of lines) if (N(l.intent_in) === x.id) {

@@ -22,8 +22,8 @@ const url = process.env.MENCH_TEST_PG, HOME = { id: 2738, host: 'mench.com', han
 
     await test('an administrator makes an account that is nobody\'s, and a link that is on no database and in no log', async () => {
       one = await links.make(HOME, boss, { name: ' Sam\n Sample ', day: day(20), passwords: true }); assert.deepStrictEqual([one.handle, one.name, one.day, /^[A-Za-z0-9_-]{43}$/.test(one.word)], ['SamSample', 'Sam Sample', day(20), true]);
-      [sam] = await q(`SELECT id::int, creator::int, name, cover, bio FROM mench.active_entities WHERE handle = 'SamSample'`); assert.strictEqual(sam.creator, 1); assert.match(sam.bio, /made-up/);
-      assert.deepStrictEqual((await q(`SELECT entity_in::int AS id FROM mench.active_links WHERE entity_out = $1 AND type = 4230 ORDER BY 1`, [sam.id])).map(r => r.id).sort((a, b) => a - b), [2738, 4430, at.SignInLinks, at.MayKeepPasswords].sort((a, b) => a - b));
+      [sam] = await q(`SELECT id::int, entity_creator::int AS creator, name, cover, bio FROM mench.active_entities WHERE handle = 'SamSample'`); assert.strictEqual(sam.creator, 1); assert.match(sam.bio, /made-up/);
+      assert.deepStrictEqual((await q(`SELECT entity_in::int AS id FROM mench.active_links WHERE entity_out = $1 AND entity_type = 4230 ORDER BY 1`, [sam.id])).map(r => r.id).sort((a, b) => a - b), [2738, 4430, at.SignInLinks, at.MayKeepPasswords].sort((a, b) => a - b));
       assert.strictEqual((await q(`SELECT 1 FROM mench.interactions WHERE value LIKE '%' || $1 || '%'`, [one.word])).length, 0); assert.ok(!logged.some(l => l.includes(one.word)));
       assert.deepStrictEqual((await rights.given(sam.id)).powers, ['maykeeppasswords']);
     });

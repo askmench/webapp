@@ -35,7 +35,7 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, byWh
     const rows = Object.keys(ids).length ? await mench.entities(q, { id: Object.values(ids) }, `id, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS about`) : [];
     const of = h => { const r = rows.find(x => N(x.id) === ids[h]); return r ? { id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about.trim() } : null; };
     // an address is taken from Mench only where the site, or whoever may change any intent, wrote the link
-    const returns = ids.agentreturns ? (await mench.links(q, { entity_in: ids.agentreturns, type: pub.INCLUDE, alone: true, creator: await byWhom(), if: `coalesce(l.value, '') <> ''` }, 'l.entity_out AS agent, l.value', listOrder.UNDER('l')))
+    const returns = ids.agentreturns ? (await mench.links(q, { entity_in: ids.agentreturns, entity_type: pub.INCLUDE, alone: true, entity_creator: await byWhom(), if: `coalesce(l.value, '') <> ''` }, 'l.entity_out AS agent, l.value', listOrder.UNDER('l')))
       .map(r => ({ agent: N(r.agent), at: String(r.value).split(/\s+/).filter(x => /^https:\/\/[^\s]+$/.test(x)) })) : [];
     return { app: of('allaiagents'), partial: of('partialaccess'), full: of('fullaccess'), returns };
   });
@@ -48,8 +48,8 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, byWh
   async function stepsFor(about, kinds) {
     const said = new Map(); if (!kinds.length || !about.length) return said;
     const rows = await q(`SELECT DISTINCT ON (a.entity_in, k.entity_in) a.entity_in AS agent, k.entity_in AS kind, ${CARD}
-      FROM mench.active_links k JOIN mench.active_links a ON a.intent_in = k.intent_in AND a.entity_in = ANY($1) AND a.type = $3 AND a.entity_out IS NULL AND a.intent_out IS NULL JOIN mench.active_intents p ON p.id = k.intent_in
-      WHERE k.entity_in = ANY($2) AND k.type = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL AND p.creator = ANY($4) AND ${OPEN.replace('$L', '$5')}
+      FROM mench.active_links k JOIN mench.active_links a ON a.intent_in = k.intent_in AND a.entity_in = ANY($1) AND a.entity_type = $3 AND a.entity_out IS NULL AND a.intent_out IS NULL JOIN mench.active_intents p ON p.id = k.intent_in
+      WHERE k.entity_in = ANY($2) AND k.entity_type = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL AND p.entity_creator = ANY($4) AND ${OPEN.replace('$L', '$5')}
       ORDER BY a.entity_in, k.entity_in, p.id DESC`, [about, kinds, mention, await byWhom(), LIMITS]);
     const cards = await present(rows); rows.forEach((r, i) => said.set(r.agent + ':' + r.kind, cards[i])); return said;
   }

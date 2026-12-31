@@ -26,7 +26,7 @@ module.exports = ({ write, q, home, ask = async () => {}, settle = async () => {
   /** the ones somebody was asked about, as Mench has them */
   async function read(at) {
     const out = new Map(); if (!at.pmstrouble) return out;
-    for (const l of await mench.links(q, { entity_in: at.pmstrouble, entity_out: mench.SOME, type: INCLUDE, creator: home(), alone: true }, 'l.id, l.entity_out, l.value', 'l.id')) { const [since, ...says] = REPAIR.rest(l.value).split(' '); out.set(N(l.entity_out), { link: N(l.id), how: REPAIR.of(l.value) || 'wait', since: Date.parse(since) || now(), says: says.join(' ') }); }
+    for (const l of await mench.links(q, { entity_in: at.pmstrouble, entity_out: mench.SOME, entity_type: INCLUDE, entity_creator: home(), alone: true }, 'l.id, l.entity_out, l.value', 'l.id')) { const [since, ...says] = REPAIR.rest(l.value).split(' '); out.set(N(l.entity_out), { link: N(l.id), how: REPAIR.of(l.value) || 'wait', since: Date.parse(since) || now(), says: says.join(' ') }); }
     return out;
   }
   /** After a look at the connections there are: whoever has to be asked is asked, and what works again is said to. Gives how many changed */
@@ -54,7 +54,7 @@ module.exports = ({ write, q, home, ask = async () => {}, settle = async () => {
    as(work): does something as the site itself; whom(ids): the handles of members; stand(id): how a task stands */
 module.exports.tasks = ({ q, home, create, finish, as, whom, stand }) => {
   const inert = v => String(v || '').replace(/([@#])(?=[A-Za-z0-9_])/g, '$1\u200b');      // what an app answered is words: nothing in it is a reference
-  const open = async (list, conn) => { for (const r of list ? await mench.links(q, { with: { p: 'intent_in' }, entity_in: list, type: MENTION, value: conn.handle, entity_out: mench.NONE, intent_out: mench.NONE, 'p.creator': home() }, 'p.id, p.hashtag', 'l.id DESC', 5) : []) if (!['Finished', 'Cancelled'].includes(await stand(N(r.id)))) return r.hashtag; return ''; };
+  const open = async (list, conn) => { for (const r of list ? await mench.links(q, { with: { p: 'intent_in' }, entity_in: list, entity_type: MENTION, value: conn.handle, entity_out: mench.NONE, intent_out: mench.NONE, 'p.entity_creator': home() }, 'p.id, p.hashtag', 'l.id DESC', 5) : []) if (!['Finished', 'Cancelled'].includes(await stand(N(r.id)))) return r.hashtag; return ''; };
   async function ask(list, conn, { title, says, to, due = '' }) {
     const people = [...new Set(await whom(to))]; if (!list || !people.length || await open(list, conn)) return '';
     const [u] = await mench.entities(q, { id: list }, 'handle');

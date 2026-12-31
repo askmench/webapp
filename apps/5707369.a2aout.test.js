@@ -45,9 +45,9 @@ function world({ perm = 'write', never = [], mask = false, neverAnswer = [], kee
     publish: async (pool, q, { me, text, hashtag }) => { const id = ++nextId; intents.set(id, { id, hashtag: hashtag || 'R' + id, body: text, creator: me.id }); published.push({ id, hashtag: hashtag || 'R' + id, by: me.id, text }); links.push({ id: ++nextId, kind: 'reply', intent_in: id, intent_out: 100, time: new Date(clock) }); return { id, hashtag: hashtag || 'R' + id }; } };
   const q = async (sql, args) => {
     if (/SELECT DISTINCT entity_in FROM mench\.active_links l WHERE l\.intent_in = \$1/.test(sql)) return /@TripDesk/i.test(intents.get(args[0]).body) ? [{ entity_in: CONN.id }] : [];
-    if (/SELECT DISTINCT p\.id, p\.creator FROM mench\.active_links l JOIN mench\.active_intents p/.test(sql)) return replies.filter(r => r.from === args[0]).map(r => ({ id: r.id, creator: r.creator }));
+    if (/SELECT DISTINCT p\.id, p\.entity_creator AS creator FROM mench\.active_links l JOIN mench\.active_intents p/.test(sql)) return replies.filter(r => r.from === args[0]).map(r => ({ id: r.id, creator: r.creator }));
     if (/SELECT DISTINCT l\.entity_out AS id FROM mench\.active_links l JOIN mench\.active_entities u/.test(sql)) return args[1].includes(CONN.id) && args[3] === CONN.creator ? [{ id: CONN.id }] : [];
-    if (/SELECT p\.id, p\.hashtag, p\.body, p\.creator FROM mench\.active_intents p WHERE p\.id = \$1/.test(sql)) { const p = intents.get(args[0]); return p ? [{ ...p }] : []; }
+    if (/SELECT p\.id, p\.hashtag, p\.body, p\.entity_creator AS creator FROM mench\.active_intents p WHERE p\.id = \$1/.test(sql)) { const p = intents.get(args[0]); return p ? [{ ...p }] : []; }
     const wrote = writes(sql, args, c => { links.push({ id: ++nextId, creator: c.by, time: new Date(clock), ...c }); return nextId; }), standing = () => links.filter(l => !l.gone && fits(sql, args)(l)); if (wrote) return wrote;
     if (/^SELECT id FROM mench\.active_links l WHERE l\.id = \$1/.test(sql)) return standing();
     if (/^SELECT l\.id, l\.entity_in AS conn/.test(sql)) { const got = standing().map(l => ({ id: l.id, conn: l.entity_in, intent: l.intent_out, member: l.creator, num: l.num, value: l.value, domain: 2738, time: l.time })); return / LIMIT 1$/.test(sql) ? got.sort((a, b) => b.id - a.id).slice(0, 1) : got; }

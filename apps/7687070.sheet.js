@@ -84,7 +84,7 @@ const make = ({ q, pool, pub, tasks, read, accounts, log = () => {} }) => {
 
   /** What a payroll paid once, now that it is paid: finished, with a reply that says so. And where it is not paid after all, the same back. `list`: every item of its project, `h` whose word counts, `items` 7687070.items.js; how many changed */
   async function settled(site, me, k, x, b, period, { list, h, items }) {
-    const by = { id: me.id, handle: me.handle, site: site.id }, told = new Set((list.length && period.id ? await mench.links(q, { with: { p: 'intent_in' }, type: REPLY, intent_out: list.map(i => i.id), 'p.body': mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.active_links m WHERE m.intent_in = p.id AND m.intent_out = :payroll)', given: { payroll: period.id } }, 'DISTINCT l.intent_out') : []).map(l => N(l.intent_out))); let count = 0;
+    const by = { id: me.id, handle: me.handle, site: site.id }, told = new Set((list.length && period.id ? await mench.links(q, { with: { p: 'intent_in' }, entity_type: REPLY, intent_out: list.map(i => i.id), 'p.body': mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.active_links m WHERE m.intent_in = p.id AND m.intent_out = :payroll)', given: { payroll: period.id } }, 'DISTINCT l.intent_out') : []).map(l => N(l.intent_out))); let count = 0;
     const codes = await items.codes(), sum = s => sums({ [s.refs.map(e => codes.get(e)).filter(Boolean).pop() || x.code]: Math.abs(s.amount) }), leads = '\n\n#' + period.hashtag;
     for (const i of list) {
       const on = items.on(i, k, h, b), is = past.standing(i.spells, Infinity), finished = !!is && is.state === k.Finished; if (!on || on.start !== period.start) continue;

@@ -36,7 +36,7 @@ module.exports = ({ ADMINS, byWhom, HOME, LEGEND, LIMITS, OPEN, PLATFORM, ai, ca
     if (hit && Date.now() - hit.at < 20000) { if (hit.member) { if (keyUsed.size > 20000) keyUsed.clear(); keyUsed.set(hit.link, Date.now()); } return hit.member ? hit : null; }      // remembered for twenty seconds: a key revoked here stops at once (keyDrop), one whose link was taken back by hand within that time
     if (keyMemo.size > 5000) keyMemo.clear();
     const field = await keyField(), k = field ? await keys() : null;
-    const rows = field ? await mench.links(q, { entity_in: field, num: siteKey.blind(k, field, d), type: pub.INCLUDE, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_out AS member, l.value', 'l.id', 8) : [];
+    const rows = field ? await mench.links(q, { entity_in: field, num: siteKey.blind(k, field, d), entity_type: pub.INCLUDE, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_out AS member, l.value', 'l.id', 8) : [];
     for (const r of rows) {
       const v = keyOpen(r.value);
       if (v && v.d.length === d.length && crypto.timingSafeEqual(Buffer.from(v.d), Buffer.from(d))) { const out = { member: Number(r.member), link: String(r.id), scope: ['read', 'write', 'admin'].includes(v.s) ? v.s : 'read', name: String(v.n || ''), aud: typeof v.a === 'string' ? v.a : '', at: Date.now() }; keyMemo.set(d, out); keyUsed.set(out.link, Date.now()); return out; }
@@ -46,7 +46,7 @@ module.exports = ({ ADMINS, byWhom, HOME, LEGEND, LIMITS, OPEN, PLATFORM, ai, ca
   }
   async function keyList(me) {
     const field = await keyField(), out = [];
-    for (const r of field ? await mench.links(q, { with: { c: 'id' }, entity_in: field, entity_out: me.id, type: pub.INCLUDE, alone: true }, 'l.id, l.value, c.time', 'l.id DESC', 50) : []) {
+    for (const r of field ? await mench.links(q, { with: { c: 'id' }, entity_in: field, entity_out: me.id, entity_type: pub.INCLUDE, alone: true }, 'l.id, l.value, c.time', 'l.id DESC', 50) : []) {
       const v = keyOpen(r.value);
       const back = v && v.a ? oauth.parseBack(v.r) : null;
       if (v) out.push({ id: String(r.id), name: String(v.n || ''), may: v.s, ends: String(v.t || ''), time: r.time, used: keyUsed.has(String(r.id)) ? new Date(keyUsed.get(String(r.id))).toISOString() : undefined, ...(v.a ? { via: 'agent', back: back ? (back.loop ? '' : back.host) : '', returns: back ? back.shown : '' } : {}) });
@@ -73,7 +73,7 @@ module.exports = ({ ADMINS, byWhom, HOME, LEGEND, LIMITS, OPEN, PLATFORM, ai, ca
   const keyMember = (usr, k) => ({ id: Number(usr.id), handle: usr.handle, name: usr.name || '', cover: usr.cover || '', admin: ADMINS.has(Number(usr.id)) && k.scope === 'admin' && !k.aud, viaKey: true, scope: k.scope === 'admin' && k.aud ? 'write' : k.scope, keyName: k.name, keyLink: k.link });
   async function keyDrop(site, me, id) {
     const field = await keyField();
-    const [l] = field && /^\d{1,18}$/.test(String(id)) ? await mench.links(q, { id: String(id), entity_in: field, entity_out: me.id, type: pub.INCLUDE, alone: true }, 'id') : [];
+    const [l] = field && /^\d{1,18}$/.test(String(id)) ? await mench.links(q, { id: String(id), entity_in: field, entity_out: me.id, entity_type: pub.INCLUDE, alone: true }, 'id') : [];
     if (!l) throw new pub.Say(Sx('SayThatKeyIsAlreadyGone', "That key is already gone"));
     await mench.takeBack(q, site.id, me.id, l.id);
     for (const [d, v] of keyMemo) if (v.link === String(l.id)) keyMemo.delete(d);
@@ -114,7 +114,7 @@ module.exports = ({ ADMINS, byWhom, HOME, LEGEND, LIMITS, OPEN, PLATFORM, ai, ca
     const byId = new Map(rows.map(r => [Number(r.id), r])), map = new Map();
     // where each one stands in its list: Mench's order (the number on the link that places it), which the page, /api.md and the index follow
     const lists = ['apiendpoints', 'apiscopes', 'apiusecases'].map(h => ids[h]).filter(Boolean);
-    const placed = lists.length ? await mench.links(q, { entity_in: lists, type: pub.INCLUDE, entity_out: mench.SOME, alone: true }, `l.entity_out AS id, row_number() OVER (PARTITION BY l.entity_in ORDER BY ${listOrder.UNDER('l')}) AS at`) : [];
+    const placed = lists.length ? await mench.links(q, { entity_in: lists, entity_type: pub.INCLUDE, entity_out: mench.SOME, alone: true }, `l.entity_out AS id, row_number() OVER (PARTITION BY l.entity_in ORDER BY ${listOrder.UNDER('l')}) AS at`) : [];
     const at = new Map(); for (const r of placed) if (!at.has(Number(r.id))) at.set(Number(r.id), Number(r.at));
     for (const h of apiv1.NAMES) { const r = byId.get(ids[h.toLowerCase()]); if (r) map.set(h, { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.bio.trim(), on: true, at: at.get(Number(r.id)) }); }
     return k => map.get(k) || { handle: k, name: k, cover: '', about: '', on: false };
@@ -135,8 +135,8 @@ module.exports = ({ ADMINS, byWhom, HOME, LEGEND, LIMITS, OPEN, PLATFORM, ai, ca
     const ask = async (key, params = {}) => apiRun(req, site, null, apiv1.ENDPOINTS.find(e => e.key === key), { method: 'GET', params, query: new URLSearchParams(), body: {} }).catch(() => undefined);
     const born$ = (await born.intentsOf(q, [apiv1.SHOWN])).get(apiv1.SHOWN.toLowerCase()) || 0, [top] = await q(`SELECT p.id, p.hashtag FROM mench.active_intents p WHERE p.id = $1 AND ${open('p')}`, [born$, LIMITS]);
     const [[to], [gone], lists, [has]] = await Promise.all([      // (31834: Public Reply; 4228: Leads To)
-      top ? q(`SELECT a.hashtag, t.hashtag AS to FROM mench.active_links n JOIN mench.active_intents t ON t.id = n.intent_out JOIN mench.active_links r ON r.intent_out = t.id AND r.type = $3 AND r.entity_in IS NULL AND r.entity_out IS NULL JOIN mench.active_intents a ON a.id = r.intent_in
-          WHERE n.intent_in = $1 AND n.type = $4 AND n.entity_in IS NULL AND n.entity_out IS NULL AND a.creator = ANY($5::bigint[]) AND ${open('t')} AND ${open('a')} ORDER BY r.id LIMIT 1`, [top.id, LIMITS, REPLY, NEXT, who]) : [],
+      top ? q(`SELECT a.hashtag, t.hashtag AS to FROM mench.active_links n JOIN mench.active_intents t ON t.id = n.intent_out JOIN mench.active_links r ON r.intent_out = t.id AND r.entity_type = $3 AND r.entity_in IS NULL AND r.entity_out IS NULL JOIN mench.active_intents a ON a.id = r.intent_in
+          WHERE n.intent_in = $1 AND n.entity_type = $4 AND n.entity_in IS NULL AND n.entity_out IS NULL AND a.entity_creator = ANY($5::bigint[]) AND ${open('t')} AND ${open('a')} ORDER BY r.id LIMIT 1`, [top.id, LIMITS, REPLY, NEXT, who]) : [],
       mench.interactions(q, { with: { c2: 'replaces' }, entity_type: LEGEND.removal, 'c2.entity_in': mench.SOME, 'c2.entity_out': mench.SOME, 'c2.alone': true }, 'c.replaces AS id', 'c.id', 1),
       mench.entities(q, { id: [at.nextintents || 0, LEGEND.followers] }, 'id, handle'),
       q(`SELECT (SELECT count(*) FROM mench.active_links WHERE intent_in = $1 OR intent_out = $1) AS intent, (SELECT count(*) FROM mench.active_links WHERE (entity_in = $3 OR entity_out = $3) AND intent_in IS NULL AND intent_out IS NULL) AS entity,

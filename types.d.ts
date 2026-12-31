@@ -23,6 +23,8 @@ declare namespace Mench {
     entity_creator: Id;
     /** What kind of interaction it is: an entity (the type of a link, or the kinds "entity" and "intent" themselves). */
     entity_type: Id;
+    /** The app the interaction was written through: an entity under @apps, or 0. Never a permission. */
+    entity_app: Id;
     entity_in: Id | null;
     entity_out: Id | null;
     intent_in: Id | null;
@@ -33,8 +35,6 @@ declare namespace Mench {
     replaces: Id | null;
     /** The only content column. An entity's is "@handle\ncover\nname\nbio"; an intent's is "#hashtag\nbody". */
     value: string | null;
-    /** The app the interaction was written through: an entity under @apps, or 0. Never a permission. */
-    entity_app: Id;
   }
 
   /** A row of mench.active_entities: an entity as it stands now. Its id is the interaction that created it and never changes. */
@@ -42,7 +42,7 @@ declare namespace Mench {
     id: Id;
     /** The interaction that holds its current version. */
     version: Id;
-    creator: Id;
+    entity_creator: Id;
     /** Can change at any time. Code finds an entity by its id, or by the handle it was born with (born.js). */
     handle: string;
     name: string | null;
@@ -56,7 +56,7 @@ declare namespace Mench {
   interface Intent {
     id: Id;
     version: Id;
-    creator: Id;
+    entity_creator: Id;
     hashtag: string;
     /** The message, its first line the title. References are kept as ids ("@3914552"), not as handles. */
     body: string | null;
@@ -66,8 +66,8 @@ declare namespace Mench {
   /** A row of mench.active_links: a live link (its id is its interaction's). A link taken back is no longer here. */
   interface Link {
     id: Id;
-    type: Id;
-    creator: Id;
+    entity_type: Id;
+    entity_creator: Id;
     entity_in: Id | null;
     entity_out: Id | null;
     intent_in: Id | null;

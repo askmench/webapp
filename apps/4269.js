@@ -91,7 +91,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND, PH
   // @CountriesThatGetTexts only the numbers of the countries there, and never one that begins as @NumbersThatGetNoTexts says.
   const texted = often();
   const textsGo = () => made('which new numbers get a text', async () => {
-    const ids = await born.idsOf(q, ['CountriesThatGetTexts', 'NumbersThatGetNoTexts']), begins = async list => (list ? (await mench.links(q, { entity_in: list, entity_out: mench.SOME, type: pub.INCLUDE, alone: true }, 'l.value')).map(r => String(r.value || '').split(',').map(v => v.replace(/\D/g, '')).filter(Boolean)) : []);
+    const ids = await born.idsOf(q, ['CountriesThatGetTexts', 'NumbersThatGetNoTexts']), begins = async list => (list ? (await mench.links(q, { entity_in: list, entity_out: mench.SOME, entity_type: pub.INCLUDE, alone: true }, 'l.value')).map(r => String(r.value || '').split(',').map(v => v.replace(/\D/g, '')).filter(Boolean)) : []);
     const only = await begins(ids.countriesthatgettexts); return { only: only.length ? only.flat() : null, never: (await begins(ids.numbersthatgetnotexts)).flat() };
   });
   async function mayText(to) {
@@ -129,11 +129,11 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND, PH
   }
   // Signing in again ends "Unsubscribe (until I log back in)": the member is placed back under @ActiveMembers, by themselves.
   async function backAgain(id) {
-    const rows = await mench.links(q, { entity_out: id, entity_in: UNTIL_BACK, type: pub.INCLUDE, alone: true }, 'id');
+    const rows = await mench.links(q, { entity_out: id, entity_in: UNTIL_BACK, entity_type: pub.INCLUDE, alone: true }, 'id');
     if (!rows.length) return;
     await together(pool, async run => {
       for (const r of rows) await mench.takeBack(run, HOME.id, id, r.id);
-      if (!(await mench.links(run, { entity_out: id, entity_in: ACTIVE, type: pub.INCLUDE, alone: true }, '1')).length)
+      if (!(await mench.links(run, { entity_out: id, entity_in: ACTIVE, entity_type: pub.INCLUDE, alone: true }, '1')).length)
         await mench.write(run, HOME.id, id, pub.INCLUDE, { entity_in: ACTIVE, entity_out: id });
     }).then(() => { beat.at = 0; console.log('[sign-in] member ' + id + ' is back: notifications on again'); }, e => console.error('[sign-in] ' + e.message));
   }
@@ -151,7 +151,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND, PH
     if (asked && (await mench.entities(run, { named: asked }, '1')).length) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", asked));
     const handle = asked || await freeHandle(run, name);
     if (born.kept(handle)) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", handle));
-    const [pick] = await mench.links(run, { with: { u: 'entity_out' }, entity_in: ANIMALS, type: pub.INCLUDE, alone: true, 'u.cover': { match: '^fa' } }, 'u.cover', 'random()', 1);
+    const [pick] = await mench.links(run, { with: { u: 'entity_out' }, entity_in: ANIMALS, entity_type: pub.INCLUDE, alone: true, 'u.cover': { match: '^fa' } }, 'u.cover', 'random()', 1);
     const id = await add(by || GUEST, ENTITY_KIND, { value: '@' + handle + '\n' + (pick ? pick.cover : 'far fa-at') + '\n' + name + (bio ? '\n' + bio : '') });
     for (const [field, text] of contacts) await add(by || id, pub.INCLUDE, { entity_in: field, entity_out: id, value: text });
     await add(by || id, pub.INCLUDE, { entity_in: ACTIVE, entity_out: id });
@@ -183,11 +183,11 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND, PH
     const { id, handle, invitedBy, no } = await together(pool, async run => {      // nothing is written between the checks below and what they allow
       const add = async (creator, type, c) => await mench.write(run, site.id, creator, type, { entity_in: c.entity_in, entity_out: c.entity_out, num: c.num, value: c.value });
       const { id, handle } = await account(run, site, { name, handle: asked, bio, contacts: [[field, text]] });
-      if (!(await mench.links(run, { entity_in: site.id, entity_out: id, type: pub.INCLUDE, alone: true }, '1')).length) await add(id, pub.INCLUDE, { entity_in: site.id, entity_out: id });
+      if (!(await mench.links(run, { entity_in: site.id, entity_out: id, entity_type: pub.INCLUDE, alone: true }, '1')).length) await add(id, pub.INCLUDE, { entity_in: site.id, entity_out: id });
       // a new Mench: the first member to join a Mench that has no other member and no administrator is given the superpower
       // of Ideation by the site, so it has its administrator. A Mench with members never does this.
       const power = await born.idOf(q, 'SuperpowerOfIdeation');
-      if (power && !(await adminsOnMench()).length && Number((await mench.links(run, { entity_in: ACTIVE, type: pub.INCLUDE, alone: true }, 'count(*) AS n'))[0].n) === 1) {
+      if (power && !(await adminsOnMench()).length && Number((await mench.links(run, { entity_in: ACTIVE, entity_type: pub.INCLUDE, alone: true }, 'count(*) AS n'))[0].n) === 1) {
         await add(site.id, pub.INCLUDE, { entity_in: power, entity_out: id });
         console.log('[admins] member ' + id + ' is the first to join this Mench: given the superpower of Ideation by the site');
       }
@@ -196,7 +196,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND, PH
       const inv = String(body.invite || '').trim().replace(/^@/, ''), invited = /^[A-Za-z0-9]{1,55}$/.test(inv) ? await born.idOf(q, 'Invited').catch(() => 0) : 0;
       let invitedBy = '';
       if (invited) {
-        const [host] = await mench.entities(run, { named: inv, if: 'EXISTS (SELECT 1 FROM mench.active_links a WHERE a.entity_in = ANY(:x::bigint[]) AND a.entity_out = u.id AND a.type = :include AND a.intent_in IS NULL AND a.intent_out IS NULL)', given: { x: await members(), include: pub.INCLUDE } }, 'u.id, u.handle');
+        const [host] = await mench.entities(run, { named: inv, if: 'EXISTS (SELECT 1 FROM mench.active_links a WHERE a.entity_in = ANY(:x::bigint[]) AND a.entity_out = u.id AND a.entity_type = :include AND a.intent_in IS NULL AND a.intent_out IS NULL)', given: { x: await members(), include: pub.INCLUDE } }, 'u.id, u.handle');
         if (host) {
           await add(id, social.TYPE.follow, { entity_in: Number(host.id), entity_out: id, num: await social.nextNum(run, Number(host.id)), value: '@' + invited });
           await add(Number(host.id), social.TYPE.follow, { entity_in: id, entity_out: Number(host.id), num: 0 });

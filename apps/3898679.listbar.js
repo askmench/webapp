@@ -58,7 +58,7 @@ function clause({ all, none }, holds, who, at, common = []) {
 const called = (id, w) => (w.common ? `(${id} = ANY(${w.who}) OR EXISTS (SELECT 1 FROM mench.active_entities nu WHERE nu.id = ${id} AND (nu.handle ILIKE ${w.like} OR nu.name ILIKE ${w.like})))` : `${id} = ANY(${w.who})`);
 /** SQL: whether an intent `p` holds a word, for who may read it: in its hashtag, its words, who wrote it, or a name it references (which it keeps by its number). The names are asked of the links of each
     intent, which are few, and not of every link of whoever is called so */
-const intentHolds = (p, w) => `(${p}.hashtag ILIKE ${w.like} OR ${w.digits ? `regexp_replace(${p}.body, '[@#][0-9]+', '', 'g')` : p + '.body'} ILIKE ${w.like} OR ${called(p + '.creator', w)}
+const intentHolds = (p, w) => `(${p}.hashtag ILIKE ${w.like} OR ${w.digits ? `regexp_replace(${p}.body, '[@#][0-9]+', '', 'g')` : p + '.body'} ILIKE ${w.like} OR ${called(p + '.entity_creator', w)}
   OR EXISTS (SELECT 1 FROM mench.active_links nm WHERE nm.intent_in = ${p}.id AND nm.entity_in IS NOT NULL AND nm.entity_out IS NULL AND nm.intent_out IS NULL AND ${called('nm.entity_in', w)}))`;
 /** SQL: whether an entity `u` is called so; and whether the value `v` holds the word, or is the entity that is called so (@123) */
 const entityHolds = (u, w) => `(${u}.handle ILIKE ${w.like} OR ${u}.name ILIKE ${w.like} OR ${u}.id = ANY(${w.who}))`;
@@ -107,7 +107,7 @@ module.exports = ({ q, pub, idsOf, runs, led, makes, once, manage, social, field
   // The page a line stands on, and what its list takes from this member. of: '@Crew' or '#TheIntent'; list: the number of the list
   async function page(me, of, list) {
     const s = String(of || ''), name = s.slice(1), kind = s[0] === '@' ? 'entity' : 'intent'; if (!onSite(me)) throw new Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));
-    const [row] = !/^[A-Za-z0-9]{1,55}$/.test(name) ? [] : kind === 'entity' ? await mench.entities(q, { named: name }, 'u.id, u.handle, u.name, u.creator') : await mench.intents(q, { named: name, if: reads(me) }, `p.id, p.hashtag, p.creator, (${reads(null)}) AS open`);
+    const [row] = !/^[A-Za-z0-9]{1,55}$/.test(name) ? [] : kind === 'entity' ? await mench.entities(q, { named: name }, 'u.id, u.handle, u.name, u.entity_creator AS creator') : await mench.intents(q, { named: name, if: reads(me) }, `p.id, p.hashtag, p.entity_creator AS creator, (${reads(null)}) AS open`);
     if (!row) throw new Say(kind === 'entity' ? Sx('SayThatEntityNoLongerExists', "That {entity} no longer exists") : Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
     return { kind, row, L: await listOf(kind, N(list)), takes: await takes(kind, N(list), me, row) };
   }
@@ -116,7 +116,7 @@ module.exports = ({ q, pub, idsOf, runs, led, makes, once, manage, social, field
     if (!ids.length) return new Set();
     const none = mench.NONE, [where, col] = kind === 'entity' ? (L.by === 'picked' ? [{ entity_in: row.id, intent_in: ids, entity_out: none, intent_out: none }, 'intent_in'] : L.by === 'above' ? [{ entity_out: row.id, entity_in: ids, alone: true }, 'entity_in'] : [{ entity_in: row.id, entity_out: ids, alone: true }, 'entity_out'])
       : L.by === 'own' ? [{ intent_in: row.id, entity_in: ids, entity_out: none, intent_out: none }, 'entity_in'] : own(L, t.id) ? [{ intent_in: row.id, intent_out: ids, entity_in: none, entity_out: none }, 'intent_out'] : [{ intent_in: ids, intent_out: row.id, entity_in: none, entity_out: none }, 'intent_in'];
-    return new Set((await mench.links(q, { ...where, type: t.id }, 'l.' + col + ' AS id')).map(r => N(r.id)));
+    return new Set((await mench.links(q, { ...where, entity_type: t.id }, 'l.' + col + ' AS id')).map(r => N(r.id)));
   }
 
   /** What there is that is called as was typed, for the list to take: { items: [{ name, title, cover, here }], fresh }. fresh: what would be made where nothing is meant: { name, as }, its title and the handle or
@@ -125,7 +125,7 @@ module.exports = ({ q, pub, idsOf, runs, led, makes, once, manage, social, field
     const at = await page(me, of, list), t = at.takes && at.takes.types.find(x => x.id === N(type)), text = String(typed || '').replace(/\s+/g, ' ').trimStart().slice(0, 233), said = text.trim(); if (!t || !said) return { ok: true, items: [] };
     const sign = at.takes.sign, mine = N(me.id), split = /^([A-Za-z0-9]{1,55}) (.*)$/.exec(text);
     // only what they may add: their own where they place no others, and the intents whose words they may change where the line goes into those
-    const among = sign === '@' ? (t.mine ? ` AND (u.id = ANY('{${[mine, ...led(me)].map(N)}}'::bigint[]) OR u.creator = ${mine})` : '') : t.own || may(me, 'MayChangeIntents') ? '' : ` AND (p.creator = ${mine} OR EXISTS (SELECT 1 FROM mench.active_links ad WHERE ad.intent_in = p.id AND ad.type = ${GRANT} AND ad.entity_in = ${mine} AND ad.entity_out IS NULL AND ad.intent_out IS NULL))`;
+    const among = sign === '@' ? (t.mine ? ` AND (u.id = ANY('{${[mine, ...led(me)].map(N)}}'::bigint[]) OR u.entity_creator = ${mine})` : '') : t.own || may(me, 'MayChangeIntents') ? '' : ` AND (p.entity_creator = ${mine} OR EXISTS (SELECT 1 FROM mench.active_links ad WHERE ad.intent_in = p.id AND ad.entity_type = ${GRANT} AND ad.entity_in = ${mine} AND ad.entity_out IS NULL AND ad.intent_out IS NULL))`;
     const named = typed$ => at.takes.fresh ? [] : suggest(sign, typed$, me, among), [found, first] = await Promise.all([named(said), split ? named(split[1]) : []]);
     const exact = split ? first.find(x => x.name.toLowerCase() === split[1].toLowerCase()) : null, items = [...(exact ? [{ ...exact, value: split[2].trim() }] : []), ...found.filter(x => !exact || x.name !== exact.name)];
     const rows = !items.length ? [] : sign === '@' ? await mench.entities(q, { named: items.map(x => x.name) }, 'u.id, u.handle AS name') : await mench.intents(q, { named: items.map(x => x.name) }, 'p.id, p.hashtag AS name'), idOf = new Map(rows.map(r => [r.name.toLowerCase(), N(r.id)])), there = await here(at, t, [...idOf.values()]);
@@ -146,9 +146,9 @@ module.exports = ({ q, pub, idsOf, runs, led, makes, once, manage, social, field
     if (at.takes.fresh) { const done = sign === '#' ? await as('NewIdea', () => write(site, me, { text: title })) : await as('NewEntity', () => manage.createEntity(site, maker, { name: title, cover })); return { ...done, name: done.hashtag || done.handle, made: true }; }
 
     // the one that is picked, where it is there already
-    const [x] = title || !/^[A-Za-z0-9]{1,55}$/.test(name) ? [] : sign === '@' ? await mench.entities(q, { named: name }, `u.id, u.handle AS name, coalesce(nullif(u.name, ''), u.handle) AS called`) : await mench.intents(q, { named: name, if: reads(me) }, 'p.id, p.hashtag AS name, p.creator');
+    const [x] = title || !/^[A-Za-z0-9]{1,55}$/.test(name) ? [] : sign === '@' ? await mench.entities(q, { named: name }, `u.id, u.handle AS name, coalesce(nullif(u.name, ''), u.handle) AS called`) : await mench.intents(q, { named: name, if: reads(me) }, 'p.id, p.hashtag AS name, p.entity_creator AS creator');
     if (!title && !x) throw new Say(sign === '@' ? Sx('SayDoesNotExist6qwo', "@{} does not exist", name) : Sx('SayDoesNotExist966y', "#{} does not exist", name));
-    const link = async w => { const [l] = await mench.links(q, { type: t.id, ...w }, 'l.id', 'l.id DESC', 1); return l ? String(l.id) : undefined; }, none = mench.NONE;
+    const link = async w => { const [l] = await mench.links(q, { entity_type: t.id, ...w }, 'l.id', 'l.id DESC', 1); return l ? String(l.id) : undefined; }, none = mench.NONE;
     if (L.kind === 'follows') {
       if (!title && L.by === 'above' && N(row.id) === N(me.id) && PRESS[t.id]) { await social.act(site, me, { verb: PRESS[t.id], entity: x.name, on: true }); return { ok: true, name: x.name, link: await link({ entity_in: x.id, entity_out: me.id, alone: true }) }; }
       const done = await as('EntityEditor', () => manage.addLink(site, maker, { of: row.id, side: L.by, who: title || '@' + x.name, type: t.id, value: says, cover })); return { ok: true, name: done.handle, link: done.link, made: done.created || undefined };
@@ -157,12 +157,12 @@ module.exports = ({ q, pub, idsOf, runs, led, makes, once, manage, social, field
     const mine = own(L, t.id), text = mine ? { intent: page$, id: N(row.id) } : { intent: title ? '' : x.name, id: x ? N(x.id) : 0 }, names = mine ? { name: x ? x.name : '', id: x ? N(x.id) : 0, called: x && x.called } : { name: page$, id: N(row.id), called: kind === 'entity' ? row.name || row.handle : '' }, entity = t.mark.slice(-1) === '@';
     if (text.id && text.id === names.id && !entity) throw new Say(Sx('SayAnIntentCannotReferenceItself', "{An intent} cannot reference itself"));
     if (!mine && title) { const done = await as('NewIdea', () => write(site, me, { text: title + '\n' + t.mark + names.name + (says ? ' ' + says : '') })); return { ...done, name: done.hashtag, made: true, link: await link(entity ? { intent_in: done.id, entity_in: names.id } : { intent_in: done.id, intent_out: names.id }) }; }
-    if (names.id && (await mench.links(q, { type: t.id, intent_in: text.id, ...(entity ? { entity_in: names.id, entity_out: none, intent_out: none } : { intent_out: names.id, entity_in: none, entity_out: none }) }, 'l.value')).some(l => String(l.value || '').trim() === says)) throw new Say(Sx('SayIsHereAlready7a5w', "{} is here already", sign + (mine ? names.name : text.intent)));
+    if (names.id && (await mench.links(q, { entity_type: t.id, intent_in: text.id, ...(entity ? { entity_in: names.id, entity_out: none, intent_out: none } : { intent_out: names.id, entity_in: none, entity_out: none }) }, 'l.value')).some(l => String(l.value || '').trim() === says)) throw new Say(Sx('SayIsHereAlready7a5w', "{} is here already", sign + (mine ? names.name : text.intent)));
     const line = { mark: t.mark, name: names.name, value: entity ? says : '', called: names.called, ...(entity ? { entity: names.id } : { intent: names.id }) };
     if (title && entity) { const u = await manage.freshEntity(maker, title, cover); Object.assign(line, { name: await manage.handleFor(title), entity: 0, first: run => u.make(run, site) }); }
     else if (title) Object.assign(line, { name: row.open ? await tagFor(title) : pub.randomTag(), intent: 0, makes: title });      // (the hashtag of one that begins in an intent kept to some says nothing of it)
     const done = await as('IdeaEditor', () => fields.add(site, me, text.intent, line)), { id, hashtag, ...rest } = done;
-    const [l] = await mench.links(q, { with: entity ? { u: 'entity_in' } : { p: 'intent_out' }, intent_in: id, type: t.id, ...(names.id ? (entity ? { entity_in: names.id } : { intent_out: names.id }) : {}) }, `l.id, ${entity ? 'u.handle' : 'p.hashtag'} AS name`, 'l.id DESC', 1);
+    const [l] = await mench.links(q, { with: entity ? { u: 'entity_in' } : { p: 'intent_out' }, intent_in: id, entity_type: t.id, ...(names.id ? (entity ? { entity_in: names.id } : { intent_out: names.id }) : {}) }, `l.id, ${entity ? 'u.handle' : 'p.hashtag'} AS name`, 'l.id DESC', 1);
     return { ...rest, ok: true, name: mine ? (l || line).name : hashtag, made: !!title || undefined, link: l ? String(l.id) : undefined };
   }
   return { finds, takes, empties, look, add };

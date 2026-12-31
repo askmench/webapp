@@ -29,7 +29,7 @@ async function named(q, handles) {
 /** @param {Mench.Query} q @param {number[]} ids @returns {Promise<Map<number, any[]>>} */
 async function lists(q, ids) {
   const out = new Map(ids.map(id => [N(id), []]));
-  if (ids.length) for (const r of await mench.links(q, { with: { u: 'entity_out' }, entity_in: ids, type: INCLUDE, alone: true }, `l.entity_in AS list, u.id, u.handle, u.name, u.cover, u.bio, l.value, ${born.BORN('u')} AS born`, `l.entity_in, ${UNDER('l')}`)) { const at = out.get(N(r.list)); if (!at.some(x => x.id === N(r.id))) at.push(shaped({ ...r, value: r.value || '' })); }
+  if (ids.length) for (const r of await mench.links(q, { with: { u: 'entity_out' }, entity_in: ids, entity_type: INCLUDE, alone: true }, `l.entity_in AS list, u.id, u.handle, u.name, u.cover, u.bio, l.value, ${born.BORN('u')} AS born`, `l.entity_in, ${UNDER('l')}`)) { const at = out.get(N(r.list)); if (!at.some(x => x.id === N(r.id))) at.push(shaped({ ...r, value: r.value || '' })); }
   return out;
 }
 const under = async (q, id) => N(id) ? (await lists(q, [N(id)])).get(N(id)) : [];

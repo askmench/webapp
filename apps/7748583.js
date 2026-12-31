@@ -97,7 +97,7 @@ async function tree(q, { idsOf, include, apps = new Map(), tabs = new Map() }) {
       UNION ALL
       SELECT k.id, t.depth + 1, k.pos, t.path || '.' || k.pos::text, t.path, k.id = ANY($4::bigint[]), t.own, k.value FROM t CROSS JOIN LATERAL (
         SELECT l.entity_out AS id, l.value, row_number() OVER (ORDER BY ${UNDER('l')}) AS pos FROM mench.active_links l
-         WHERE l.entity_in = t.id AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY pos LIMIT ${WIDE}) k
+         WHERE l.entity_in = t.id AND l.entity_type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY pos LIMIT ${WIDE}) k
        WHERE t.depth < ${DEPTH} AND (t.own OR (t.upown AND NOT (t.id = ANY($3::bigint[])))))
     SELECT t.id, t.depth, t.pos, t.path, t.above, t.value, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about
       FROM t JOIN mench.active_entities u ON u.id = t.id ORDER BY t.depth, t.above, t.pos`, [roots, include, stops, some(OWN)]) : [];

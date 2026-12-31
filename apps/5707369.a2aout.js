@@ -66,8 +66,8 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
   async function agentsAmong(me, ids) {
     if (!me || !me.id || !ids.length) return [];
     const app = (await idsOf(q, [BORN.app]))[BORN.app]; if (!app) return [];
-    const rows = await q(`SELECT DISTINCT l.entity_out AS id FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out AND u.creator = $4
-      WHERE l.entity_in = $1 AND l.entity_out = ANY($2::bigint[]) AND l.type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL LIMIT 12`, [app, ids, INCLUDE, me.id]);
+    const rows = await q(`SELECT DISTINCT l.entity_out AS id FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out AND u.entity_creator = $4
+      WHERE l.entity_in = $1 AND l.entity_out = ANY($2::bigint[]) AND l.entity_type = $3 AND l.intent_in IS NULL AND l.intent_out IS NULL LIMIT 12`, [app, ids, INCLUDE, me.id]);
     const out = [];
     for (const { id } of rows) {
       const r = await pms.reach(N(id)).catch(() => null), adapter = r ? pms.adapterOf(r.conn) : null;
@@ -79,7 +79,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
   // The record an answer of this connection carries, when the member replies to it: the task and the context its agent gave.
   async function recordAt(me, connId, intents) {
     const list = await listOf(); if (!list || !intents.length) return null;
-    const [r] = await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: list, entity_in: connId, intent_out: intents, creator: me.id, num: [STATE.answered, STATE.asks], intent_in: mench.NONE }, 'l.id, l.entity_in AS conn, l.intent_out AS intent, l.creator AS member, l.num, l.value, c.entity_domain AS domain, c.time', 'l.id + 0 DESC', 1);
+    const [r] = await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: list, entity_in: connId, intent_out: intents, entity_creator: me.id, num: [STATE.answered, STATE.asks], intent_in: mench.NONE }, 'l.id, l.entity_in AS conn, l.intent_out AS intent, l.entity_creator AS member, l.num, l.value, c.entity_domain AS domain, c.time', 'l.id + 0 DESC', 1);
     return r ? recordOf(r) : null;
   }
   // The words of an intent for one agent, as they would be sent now.
@@ -94,13 +94,13 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
     const t = await pub.types(q), kinds = (t.kinds.find(k => k.key === 'mentions') || { types: [] }).types.map(x => x.id);
     // an edited intent asks only the agents its edit added, as apps/3467924.js does (`intent.added`, publish.js); a new intent asks all it names
     const only = intent && intent.added ? { entities: (intent.added.entities || []).map(N), intents: (intent.added.intents || []).map(N) } : null;
-    const refs = (await mench.links(q, { intent_in: intent.id, entity_in: mench.SOME, type: kinds, entity_out: mench.NONE }, 'DISTINCT entity_in')).map(r => N(r.entity_in)).filter(id => !only || only.entities.includes(id));
-    const above = (await mench.links(q, { with: { p: 'intent_out' }, intent_in: intent.id, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE }, 'DISTINCT p.id, p.creator')).filter(r => !only || only.intents.includes(N(r.id)));
+    const refs = (await mench.links(q, { intent_in: intent.id, entity_in: mench.SOME, entity_type: kinds, entity_out: mench.NONE }, 'DISTINCT entity_in')).map(r => N(r.entity_in)).filter(id => !only || only.entities.includes(id));
+    const above = (await mench.links(q, { with: { p: 'intent_out' }, intent_in: intent.id, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE }, 'DISTINCT p.id, p.entity_creator AS creator')).filter(r => !only || only.intents.includes(N(r.id)));
     const ids = [...new Set([...refs, ...above.map(r => N(r.creator))])];
     if (!ids.length) return out;
     const agents = (await agentsAmong(me, ids)).slice(0, MOST.each);
     if (!agents.length) return out;
-    const [p] = await mench.intents(q, { id: intent.id }, 'p.id, p.hashtag, p.body, p.creator');
+    const [p] = await mench.intents(q, { id: intent.id }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator');
     if (!p || N(p.creator) !== N(me.id)) return out;
     p.body = await openBody(p, me);                         // a limited intent is read only by those it is for
     if (p.body === null) return out;
@@ -172,7 +172,7 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
       if (keep === null || !list) return await fail(site, me, p, conn, 'error', rec, 'a limit an answer could not keep');
       // an answer written a moment ago by another turn of this (a restart between the intent and its record): the record follows it, and nothing is written twice
       let done = null;
-      if (rec) { const [had] = await mench.links(q, { with: { p: 'intent_in', c: 'p.id' }, intent_out: p.id, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'p.creator': conn.id, 'c.time': { from: new Date(rec.since - 1000) } }, 'p.id, p.hashtag', 'p.id', 1); if (had) done = { id: N(had.id), hashtag: had.hashtag }; }
+      if (rec) { const [had] = await mench.links(q, { with: { p: 'intent_in', c: 'p.id' }, intent_out: p.id, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'p.entity_creator': conn.id, 'c.time': { from: new Date(rec.since - 1000) } }, 'p.id, p.hashtag', 'p.id', 1); if (had) done = { id: N(had.id), hashtag: had.hashtag }; }
       if (!done) {
         // the member's masks, put back where the intent would be masked today as it was when it was sent
         const g = await guardOf(me, await spacesFor(me, p.id));
@@ -206,12 +206,12 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
   // The tasks agents are still working at, as Mench holds them: the waiting records, oldest first.
   async function waiting() {
     const list = await listOf(); if (!list) return [];
-    return (await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: list, num: STATE.waiting, entity_in: mench.SOME, intent_out: mench.SOME, intent_in: mench.NONE }, 'l.id, l.entity_in AS conn, l.intent_out AS intent, l.creator AS member, l.num, l.value, c.entity_domain AS domain, c.time', 'l.id', 200)).map(recordOf).filter(r => r.task);
+    return (await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: list, num: STATE.waiting, entity_in: mench.SOME, intent_out: mench.SOME, intent_in: mench.NONE }, 'l.id, l.entity_in AS conn, l.intent_out AS intent, l.entity_creator AS member, l.num, l.value, c.entity_domain AS domain, c.time', 'l.id', 200)).map(recordOf).filter(r => r.task);
   }
   // One waiting task looked at: 'answered', 'dropped', or '' while its agent still works. `me`: the member who asked.
   async function lookAt(site, me, run) {
     if (polling.has(run.link) || settling.has(run.conn + ':' + run.intent)) return '';      // this server is asking about it itself right now
-    const r = await pms.reach(run.conn).catch(() => null), [p] = await mench.intents(q, { id: run.intent }, 'p.id, p.hashtag, p.body, p.creator');
+    const r = await pms.reach(run.conn).catch(() => null), [p] = await mench.intents(q, { id: run.intent }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator');
     const late = now() - run.since > MOST.day;
     if (!p || N(p.creator) !== N(me.id)) return fail(site, me, { id: run.intent, hashtag: p ? p.hashtag : String(run.intent) }, { id: run.conn, handle: r ? r.conn.handle : '-' }, 'error', run, 'its intent is gone');
     if (!r || N(r.conn.creator) !== N(me.id)) return fail(site, me, p, { id: run.conn, handle: '-' }, 'error', run, 'its connection is gone');

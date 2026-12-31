@@ -56,11 +56,11 @@ module.exports = ({ q, pub, bodies, ai, log = () => {} }) => {
   // The newest answer of each model to an intent, with every idea it leads to, as `me` may read them: { answers, ideas, kinds, names } or null under two
   async function read(me, id, { among = null } = {}) {
     const kinds = await standard.kindsOf(q); if (!kinds.length) return null;
-    const rows = await q(`SELECT * FROM (SELECT DISTINCT ON (a.creator) a.id, a.hashtag, a.body, a.creator, a.version FROM mench.active_links l JOIN mench.active_intents a ON a.id = l.intent_in WHERE l.intent_out = $1 AND l.type = ${REPLY} AND l.entity_in IS NULL AND l.entity_out IS NULL AND a.body IS NOT NULL
-        AND EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_in = a.id AND s.entity_in IS NOT NULL AND s.entity_out IS NULL AND s.intent_out IS NULL AND s.value = ANY($2::text[]))${among ? ' AND a.hashtag = ANY($3::text[])' : ''} ORDER BY a.creator, a.id DESC) x ORDER BY x.id LIMIT ${MOST.answers}`, [id, [...ai.says], ...(among ? [among] : [])]); if (rows.length < 2) return null;
-    const under = await q(`WITH RECURSIVE t(id, top, d) AS (SELECT l.intent_out, l.intent_in, 1 FROM mench.active_links l WHERE l.intent_in = ANY($1::bigint[]) AND l.type = ${NEXT} AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL
-        UNION SELECT l.intent_out, t.top, t.d + 1 FROM t JOIN mench.active_links l ON l.intent_in = t.id AND l.type = ${NEXT} AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL WHERE t.d < ${standard.MOST.deep})
-      SELECT DISTINCT ON (b.id) b.id, t.top, b.hashtag, b.body, b.creator, b.version FROM t JOIN mench.active_intents b ON b.id = t.id JOIN mench.active_intents a ON a.id = t.top AND a.creator = b.creator WHERE b.body IS NOT NULL ORDER BY b.id LIMIT ${MOST.ideas}`, [rows.map(r => r.id)]);
+    const rows = await q(`SELECT * FROM (SELECT DISTINCT ON (a.entity_creator) a.id, a.hashtag, a.body, a.entity_creator AS creator, a.version FROM mench.active_links l JOIN mench.active_intents a ON a.id = l.intent_in WHERE l.intent_out = $1 AND l.entity_type = ${REPLY} AND l.entity_in IS NULL AND l.entity_out IS NULL AND a.body IS NOT NULL
+        AND EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_in = a.id AND s.entity_in IS NOT NULL AND s.entity_out IS NULL AND s.intent_out IS NULL AND s.value = ANY($2::text[]))${among ? ' AND a.hashtag = ANY($3::text[])' : ''} ORDER BY a.entity_creator, a.id DESC) x ORDER BY x.id LIMIT ${MOST.answers}`, [id, [...ai.says], ...(among ? [among] : [])]); if (rows.length < 2) return null;
+    const under = await q(`WITH RECURSIVE t(id, top, d) AS (SELECT l.intent_out, l.intent_in, 1 FROM mench.active_links l WHERE l.intent_in = ANY($1::bigint[]) AND l.entity_type = ${NEXT} AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL
+        UNION SELECT l.intent_out, t.top, t.d + 1 FROM t JOIN mench.active_links l ON l.intent_in = t.id AND l.entity_type = ${NEXT} AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL WHERE t.d < ${standard.MOST.deep})
+      SELECT DISTINCT ON (b.id) b.id, t.top, b.hashtag, b.body, b.entity_creator AS creator, b.version FROM t JOIN mench.active_intents b ON b.id = t.id JOIN mench.active_intents a ON a.id = t.top AND a.entity_creator = b.entity_creator WHERE b.body IS NOT NULL ORDER BY b.id LIMIT ${MOST.ideas}`, [rows.map(r => r.id)]);
     const open = await bodies([...rows, ...under], me), words = r => { const b = open.get(String(r.id)) ?? open.get(N(r.id)); return b === null || b === undefined ? '' : String(b); }, ids = new Set(kinds.map(k => k.id)), own = { quiet: await ai.quiet(), says: ai.says };
     const said = r => { const t = words(r), p = t ? standard.partsOf(t, ids, own) : null; return p && { r, id: N(r.id), hashtag: r.hashtag, title: t.split('\n').find(l => l.trim()) || '', kind: kinds.findIndex(k => k.id === p.kind), about: p.about, named: p.named }; };
     const answers = rows.map(said).filter(Boolean).map(a => ({ ...a, by: N(a.r.creator), ranked: kinds[a.kind].ranked, named: a.about ? [a.about] : a.named })); if (answers.length < 2) return null;
@@ -71,7 +71,7 @@ module.exports = ({ q, pub, bodies, ai, log = () => {} }) => {
   // The last lining up of an intent's answers that `me` may read: { id, hashtag, by, groups: [[an idea's id]], version } or null
   async function last(me, id) {
     const type = (await born.idsOf(q, [BORN]))[BORN.toLowerCase()]; if (!type) return null;
-    const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: type, value: String(id), entity_out: mench.NONE, intent_out: mench.NONE }, 'p.id, p.hashtag, p.body, p.creator, p.version', 'p.id DESC', 1); if (!rows.length) return null;
+    const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: type, value: String(id), entity_out: mench.NONE, intent_out: mench.NONE }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator, p.version', 'p.id DESC', 1); if (!rows.length) return null;
     const open = await bodies(rows, me), t = open.get(String(rows[0].id)) ?? open.get(N(rows[0].id)); if (!t) return null;
     return { id: N(rows[0].id), hashtag: rows[0].hashtag, by: N(rows[0].creator), groups: String(t).split('\n').map(l => l.trim().split(' ')).filter(w => w[0] === '@' + type && w.length > 2).map(w => w.slice(1).map(N)) };
   }
@@ -95,7 +95,7 @@ module.exports = ({ q, pub, bodies, ai, log = () => {} }) => {
      while no answer came since. Only for who wrote the intent, signed in on the site */
   async function lineUp(site, me, tag, ranking = async () => null) {
     if (!me || !me.id || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const [p] = await mench.intents(q, { named: String(tag || '').replace(/^#/, '') }, 'id, hashtag, body, creator');
+    const [p] = await mench.intents(q, { named: String(tag || '').replace(/^#/, '') }, 'id, hashtag, body, entity_creator AS creator');
     if (!p || N(p.creator) !== N(me.id)) throw new pub.Say(Sx('SayOnlyWhoWroteAnIntentLinesUpItsAnswers', "Only who wrote {an intent} lines up its answers"));
     const table = await ranking(p.id), got = await read(me, N(p.id), table ? { among: table.columns.map(c => c.hashtag) } : {}), had = got && await last(me, N(p.id));
     if (!got) throw new pub.Say(Sx('SayThereAreNoTwoAnswersToLineUpYet', "There are no two answers to line up yet"));

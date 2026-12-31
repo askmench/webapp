@@ -34,10 +34,10 @@ function due(homes, links, by) {
 function finder(q) {
   /** @type {Map<string, any>} */ const held = new Map(), once = (/** @type {string} */ key, /** @type {() => Promise<any>} */ work) => { if (!held.has(key)) held.set(key, work()); return held.get(key); };
   const coded = async (/** @type {any[]} */ rows) => {
-    const at = N((await idsOf(q, ['ISOCode'])).isocode), ids = rows.map(r => N(r.id)), codes = new Map(at && ids.length ? (await mench.links(q, { entity_in: at, entity_out: ids, type: INCLUDE, alone: true, value: mench.SOME }, 'l.entity_out, l.value')).map(l => [N(l.entity_out), String(l.value).split(',').map(c => (c.trim().split('-').pop() || '').toUpperCase())]) : []);
+    const at = N((await idsOf(q, ['ISOCode'])).isocode), ids = rows.map(r => N(r.id)), codes = new Map(at && ids.length ? (await mench.links(q, { entity_in: at, entity_out: ids, entity_type: INCLUDE, alone: true, value: mench.SOME }, 'l.entity_out, l.value')).map(l => [N(l.entity_out), String(l.value).split(',').map(c => (c.trim().split('-').pop() || '').toUpperCase())]) : []);
     return rows.map(r => ({ id: N(r.id), name: r.name, codes: codes.get(N(r.id)) || [] }));
   };
-  const under = (/** @type {number} */ id, /** @type {number} */ type) => once(type + ':' + id, async () => (id ? coded(await mench.links(q, { with: { u: 'entity_out' }, entity_in: id, type, alone: true }, `u.id, coalesce(nullif(u.name, ''), u.handle) AS name`, 'l.id')) : []));
+  const under = (/** @type {number} */ id, /** @type {number} */ type) => once(type + ':' + id, async () => (id ? coded(await mench.links(q, { with: { u: 'entity_out' }, entity_in: id, entity_type: type, alone: true }, `u.id, coalesce(nullif(u.name, ''), u.handle) AS name`, 'l.id')) : []));
   return (/** @type {any} */ city, /** @type {any} */ state, /** @type {any} */ country) => once([city, state, country].map(flat).join('|'), async () => {
     const land = called(await under(N((await idsOf(q, ['Countries'])).countries), INCLUDE), country), region = land && called(await under(land.id, LIES), state), town = land && called(await under((region || land).id, LIES), city); return (town || region || land || { id: 0 }).id;
   });
@@ -47,10 +47,10 @@ function finder(q) {
     @param {{ site: number, by: number, kin: number[], field: (key: string) => number, write: (work: (run: any) => Promise<any>) => Promise<any>, add: any }} c its site, itself, those made to the same account before it, its fields, and how it writes (apps/3900164.pmsimport.js) */
 async function lay(q, c, homes) {
   const all = [...new Set(homes)], keys = ['City', 'State', 'Country'].map(c.field), said = new Map(), of = finder(q), at = []; let wrote = 0; if (!all.length || keys.includes(0)) return 0;
-  for (const l of await mench.links(q, { creator: c.by, type: INCLUDE, entity_in: keys, entity_out: all, alone: true, value: mench.SOME }, 'l.entity_in, l.entity_out, l.value')) said.set(N(l.entity_out), { ...said.get(N(l.entity_out)), [N(l.entity_in)]: l.value });
+  for (const l of await mench.links(q, { entity_creator: c.by, entity_type: INCLUDE, entity_in: keys, entity_out: all, alone: true, value: mench.SOME }, 'l.entity_in, l.entity_out, l.value')) said.set(N(l.entity_out), { ...said.get(N(l.entity_out)), [N(l.entity_in)]: l.value });
   for (const id of all) { const x = said.get(id); at.push({ id, at: x ? await of(x[keys[0]], x[keys[1]], x[keys[2]]) : 0 }); }
   for (let i = 0; i < at.length; i += AT_ONCE) {
-    const some = at.slice(i, i + AT_ONCE), links = async (/** @type {any} */ run) => due(some, (await mench.links(run, { type: LIES, entity_out: some.map(h => h.id), entity_in: mench.SOME, alone: true }, 'l.id, l.entity_in, l.entity_out, l.creator', 'l.id')).map(l => ({ id: N(l.id), home: N(l.entity_out), at: N(l.entity_in), by: N(l.creator) })), [c.by, ...c.kin]);
+    const some = at.slice(i, i + AT_ONCE), links = async (/** @type {any} */ run) => due(some, (await mench.links(run, { entity_type: LIES, entity_out: some.map(h => h.id), entity_in: mench.SOME, alone: true }, 'l.id, l.entity_in, l.entity_out, l.entity_creator AS creator', 'l.id')).map(l => ({ id: N(l.id), home: N(l.entity_out), at: N(l.entity_in), by: N(l.creator) })), [c.by, ...c.kin]);
     if ((await links(q)).length) wrote += (await c.write(async run => c.add(run, c.site, c.by, (await links(run)).map(x => (x.at ? { t: LIES, a: x.at, b: x.home, d: x.old || undefined } : { t: REMOVAL, d: x.old }))))).interactions;
   }
   return wrote;

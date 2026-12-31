@@ -29,9 +29,9 @@ function app(more = {}) {
     if (/^SELECT id, handle, .* FROM mench\.active_entities u WHERE u\.id = ANY/.test(sql)) return Object.entries(P).filter(([, id]) => args[0].includes(id)).map(([handle, id]) => ({ id, handle, name: handle, cover: '' }));
     if (/SELECT name, cover, bio FROM mench\.active_entities/.test(sql)) return [{ name: 'Space', cover: '', bio: '' }];
     if (/l\.entity_in AS list/.test(sql)) return args[0].includes(CURRENCIES) ? [{ list: CURRENCIES, id: 77, handle: 'CAD', name: 'Canadian dollar', cover: '', value: 'cad ', born: 'cad' }, { list: CURRENCIES, id: 78, handle: 'PayPalPay', name: 'PayPal Pay', cover: '', value: null, born: 'paypalpay' }] : [];
-    if (/^SELECT id, entity_out FROM mench\.active_links l WHERE l\.type = 4230 /.test(sql) && args.includes(spaces.asSpace())) return args.find(Array.isArray).filter(id => (spaces.held().byId.get(id) || {}).up).map(id => ({ id: 4100 + id, entity_out: id }));
+    if (/^SELECT id, entity_out FROM mench\.active_links l WHERE l\.entity_type = 4230 /.test(sql) && args.includes(spaces.asSpace())) return args.find(Array.isArray).filter(id => (spaces.held().byId.get(id) || {}).up).map(id => ({ id: 4100 + id, entity_out: id }));
     if (/^SELECT id FROM mench\.active_links l WHERE l\.entity_in = \$1 AND l\.entity_out = \$2/.test(sql) && args[0] === ids.closedteams) return [{ id: 4200 }];
-    if (/^SELECT id, type, value FROM mench\.active_links/.test(sql)) return [{ id: 4000, value: args[1] === P.lou ? spaces.ROLE.join : spaces.ROLE.member }];
+    if (/^SELECT id, entity_type AS type, value FROM mench\.active_links/.test(sql)) return [{ id: 4000, value: args[1] === P.lou ? spaces.ROLE.join : spaces.ROLE.member }];
     return []; };
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await run(sql, args) }), release() {} }) };
   return { wrote, ...make({ pool, q: run, pub: { Say, LANGUAGES: 0 }, Refuse, idsOf: async () => ids, freeHandle: async (_, name) => name.replace(/\W/g, ''), bosses: async () => [99], isMember: async id => Object.values(P).includes(id), ...more }) };
@@ -241,7 +241,7 @@ async function whole(url) {
     is((await act('ada', { do: 'add', space: 'Company', member: 'cy', below: 'out' })).out, 1); is([await placed('cy'), (await a.one(who.ada, 'Night')).above.map(m => m.handle).includes('cy'), (await a.list(who.cy)).list.some(w => w.handle === 'Night')], [['Company'], true, true], 'out of the one under it, which they open from above');
     await act('ada', { do: 'add', space: 'Night', member: 'cy' }); await act('ada', { do: 'remove', space: 'Company', member: 'cy', confirmed: true }); is([await tree('ada'), await placed('cy')], was, 'and back as it was');
     // a place at the top of a member's own list goes when the space goes under another they open
-    const own = async h => N((await q(`SELECT count(*) AS n FROM mench.active_links WHERE type = ${IN} AND entity_in = $1 AND entity_out = $2`, [L.teamorder, who[h].id]))[0].n), had = await own('bo'); await act('bo', { do: 'move', space: 'Yours', under: 'Mine' }); is([had > 0, await own('bo')], [true, had - 1]); await act('bo', { do: 'move', space: 'Yours', under: '', before: '', confirmed: true });
+    const own = async h => N((await q(`SELECT count(*) AS n FROM mench.active_links WHERE entity_type = ${IN} AND entity_in = $1 AND entity_out = $2`, [L.teamorder, who[h].id]))[0].n), had = await own('bo'); await act('bo', { do: 'move', space: 'Yours', under: 'Mine' }); is([had > 0, await own('bo')], [true, had - 1]); await act('bo', { do: 'move', space: 'Yours', under: '', before: '', confirmed: true });
     // taken out of the company, a space is its own again; and deleted, the spaces under it go up to where it stood
     await no('bo', { do: 'move', space: 'Canada', under: '' }, /Only who runs Company/); await act('ada', { do: 'delete', space: 'Canada', confirmed: true }); is(await tree('ada'), 'Company 3\n  Night 3\n  USA 1');
     // what somebody wrote while they ran a space is the space's after they left; what they write afterwards is not

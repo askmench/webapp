@@ -24,21 +24,21 @@ const { INCLUDE, BLOCK, REMOVAL, LISTED_INTENT: LISTED } = require('./ids');
 
 /** `l` puts an intent on the list `list`, as SQL: `l` names a link, `list` is an id, a column or the place of a parameter
     @param {string} l @param {string | number} list */
-const onList = (l, list) => `${l}.type = ${LISTED} AND ${l}.entity_out = ${list}`;
+const onList = (l, list) => `${l}.entity_type = ${LISTED} AND ${l}.entity_out = ${list}`;
 /** the same of any of these lists @param {string} l @param {string} lists */
-const onLists = (l, lists) => `${l}.type = ${LISTED} AND ${l}.entity_out = ANY(${lists})`;
+const onLists = (l, lists) => `${l}.entity_type = ${LISTED} AND ${l}.entity_out = ANY(${lists})`;
 /** `l` says `what` of an entity (its entity_out) @param {string} l @param {string | number} what */
-const saysOf = (l, what) => `${l}.type = ${INCLUDE} AND ${l}.entity_in = ${what} AND ${l}.entity_out IS NOT NULL AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL`;
+const saysOf = (l, what) => `${l}.entity_type = ${INCLUDE} AND ${l}.entity_in = ${what} AND ${l}.entity_out IS NOT NULL AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL`;
 /** `l` leaves an entity (its entity_out) out of `list`, by whoever may place there. The Block somebody presses on an entity is their own, and keeps it from them alone (apps/3453406.js)
     @param {string} l @param {string | number} list */
-const leftOut = (l, list) => `${l}.type = ${BLOCK} AND ${l}.entity_in = ${list} AND ${l}.entity_out IS NOT NULL AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL AND ${l}.creator <> ${l}.entity_out`;
+const leftOut = (l, list) => `${l}.entity_type = ${BLOCK} AND ${l}.entity_in = ${list} AND ${l}.entity_out IS NOT NULL AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL AND ${l}.entity_creator <> ${l}.entity_out`;
 /** the same of any of these @param {string} l @param {string} whats */
 const saysAnyOf = (l, whats) => saysOf(l, `ANY(${whats})`);
 /** `l` says `what` for `whom`: at an intent, which stands on that list for them, or of them alone @param {string} l @param {string | number} what @param {string} whom */
 const saysFor = (l, what, whom) => `((${onList(l, what)} AND ${l}.entity_in = ${whom}) OR (${saysOf(l, what)} AND ${l}.entity_out = ${whom}))`;
 /** `l` connects two entities by a type whose value references `what`, a number: the value it has is '@' and that number
     @param {string} l @param {number} type @param {string | number} what */
-const for$ = (l, type, what) => `${l}.type = ${type} AND ${l}.value = '@' || ${what} AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL`;
+const for$ = (l, type, what) => `${l}.entity_type = ${type} AND ${l}.value = '@' || ${what} AND ${l}.intent_in IS NULL AND ${l}.intent_out IS NULL`;
 /** does this value only name the entity a link is for? @param {any} value */
 const isRef = value => /^@\d+$/.test(String(value || ''));
 /** `c`, an interaction, put an intent on one of the lists `lists`, whatever became of it since: as it is said now, or by a link that had the list as its

@@ -47,7 +47,7 @@ test('what a connection brought in is listed for who reads it, on its page and o
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); await q(read('db/schema.sql'));
     const U = {}, INCLUDE = 4230, { LOCATE_ENTITY } = require('../ids'); let last = 5000;
     const entity = async (handle, by = 1) => (U[handle] = N((await q(`SELECT mench.append(1, $1, 12274, p_value => $2) AS id`, [by, '@' + handle + '\n\n' + handle]))[0].id));
-    const link = async (above, below, by, type = INCLUDE) => q(`INSERT INTO mench.active_links(id, type, creator, entity_in, entity_out) VALUES ($1, $2, $3, $4, $5)`, [++last, type, U[by], U[above], U[below]]);
+    const link = async (above, below, by, type = INCLUDE) => q(`INSERT INTO mench.active_links(id, entity_type, entity_creator, entity_in, entity_out) VALUES ($1, $2, $3, $4, $5)`, [++last, type, U[by], U[above], U[below]]);
     for (const h of ['Owner', 'Stranger', 'Reader', 'Guesty', 'Reservations', 'Confirmed']) await entity(h);
     const GUEST = 'S0000000000000a', HOME = 'S0000000000000b', STAY = 'S0000000000000c';
     for (const h of [GUEST, HOME, STAY]) await entity(h, U.Guesty);

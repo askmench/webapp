@@ -89,22 +89,22 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   // the agents a member made: the entities they placed under the list themselves. [{ id, handle, name, cover, about, maker, makerId }]
   async function mine(me) {
     const at = await ids(); if (!me || !at[BORN.list]) return [];
-    return (await mench.links(q, { with: { u: 'entity_out' }, entity_in: at[BORN.list], type: INCLUDE, creator: me.id, 'u.creator': me.id, alone: true }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about`, 'l.id', MOST.agents))
+    return (await mench.links(q, { with: { u: 'entity_out' }, entity_in: at[BORN.list], entity_type: INCLUDE, entity_creator: me.id, 'u.entity_creator': me.id, alone: true }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about`, 'l.id', MOST.agents))
       .map(r => ({ id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, maker: me.handle, makerId: N(me.id) }));
   }
   // those others share with a space the member opens, or with one above it, each with those spaces: [{ ..., spaces: [{ id, handle, name }] }]
   async function theirs(me) {
     const at = await ids(), inSpaces = me && at[BORN.list] ? await spaces.told(me) : []; if (!inSpaces.length) return [];
-    const rows = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about, u.creator, w.handle AS maker, s.entity_out AS space FROM mench.active_links s JOIN mench.active_entities u ON u.id = s.entity_in AND u.creator = s.creator JOIN mench.active_entities w ON w.id = u.creator
-      WHERE s.entity_out = ANY($1::bigint[]) AND s.type = $2 AND s.creator <> $3 AND s.intent_in IS NULL AND s.intent_out IS NULL
-        AND EXISTS (SELECT 1 FROM mench.active_links l WHERE l.entity_in = $4 AND l.entity_out = u.id AND l.type = $2 AND l.creator = u.creator AND l.intent_in IS NULL AND l.intent_out IS NULL) ORDER BY s.id LIMIT 200`, [inSpaces.map(t => N(t.id)), INCLUDE, me.id, at[BORN.list]]), out = new Map();
+    const rows = await q(`SELECT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about, u.entity_creator AS creator, w.handle AS maker, s.entity_out AS space FROM mench.active_links s JOIN mench.active_entities u ON u.id = s.entity_in AND u.entity_creator = s.entity_creator JOIN mench.active_entities w ON w.id = u.entity_creator
+      WHERE s.entity_out = ANY($1::bigint[]) AND s.entity_type = $2 AND s.entity_creator <> $3 AND s.intent_in IS NULL AND s.intent_out IS NULL
+        AND EXISTS (SELECT 1 FROM mench.active_links l WHERE l.entity_in = $4 AND l.entity_out = u.id AND l.entity_type = $2 AND l.entity_creator = u.entity_creator AND l.intent_in IS NULL AND l.intent_out IS NULL) ORDER BY s.id LIMIT 200`, [inSpaces.map(t => N(t.id)), INCLUDE, me.id, at[BORN.list]]), out = new Map();
     for (const r of rows) { const t = inSpaces.find(x => N(x.id) === N(r.space)), a = out.get(N(r.id)) || { id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, about: r.about, maker: r.maker, makerId: N(r.creator), spaces: [] };
       a.spaces.push({ id: N(t.id), handle: t.handle, name: t.name }); out.set(a.id, a); }
     return [...out.values()].slice(0, MOST.agents);
   }
   /** Which of these entities are agents, whoever may ask them: one that stands in a group of those everybody may ask, or one a member made. A Set of ids @param {number[]} some */
   async function among(some) {
-    const [{ of }, at] = await Promise.all([store.held(), ids()]), rest = some.map(N).filter(id => !of.has(id)), made = rest.length && at[BORN.list] ? await mench.links(q, { entity_in: at[BORN.list], entity_out: rest, type: INCLUDE, alone: true }, 'DISTINCT l.entity_out AS id') : [];
+    const [{ of }, at] = await Promise.all([store.held(), ids()]), rest = some.map(N).filter(id => !of.has(id)), made = rest.length && at[BORN.list] ? await mench.links(q, { entity_in: at[BORN.list], entity_out: rest, entity_type: INCLUDE, alone: true }, 'DISTINCT l.entity_out AS id') : [];
     return new Set([...some.map(N).filter(id => of.has(id)), ...made.map(r => N(r.id))]);
   }
   // whom a member may ask: their own first, then those shared with a space of theirs, then those everybody may ask
@@ -116,12 +116,12 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
     const all = await usable(me); if (!all.length) return null;
     const named = all.find(a => (refs || []).includes(a.id)); if (named) return named;
     const [r] = await q(`SELECT m.entity_in FROM mench.active_links m WHERE m.entity_in = ANY($2::bigint[]) AND m.entity_out IS NULL AND m.intent_out IS NULL AND (m.intent_in = ANY($4::bigint[])
-      OR m.intent_in IN (SELECT l.intent_out FROM mench.active_links l WHERE l.intent_in = $1 AND l.intent_out IS NOT NULL AND l.type = ANY($3) AND l.entity_in IS NULL AND l.entity_out IS NULL)) AND ${SAID.is('m.value', 'agent')} ORDER BY m.id LIMIT 1`, [intentId, all.map(a => a.id), [REPLY], wholes]);      // (a community note asks nobody)
+      OR m.intent_in IN (SELECT l.intent_out FROM mench.active_links l WHERE l.intent_in = $1 AND l.intent_out IS NOT NULL AND l.entity_type = ANY($3) AND l.entity_in IS NULL AND l.entity_out IS NULL)) AND ${SAID.is('m.value', 'agent')} ORDER BY m.id LIMIT 1`, [intentId, all.map(a => a.id), [REPLY], wholes]);      // (a community note asks nobody)
     return r ? all.find(a => a.id === N(r.entity_in)) || null : null;
   }
   // the AI app or the version chosen to answer as an agent: by whoever asks, for themselves, else by its maker (`alone`: by this member and nobody else). 0 where nobody chose
   async function chosen(me, agent, alone = false) {
-    const at = await ids(), [l] = at[BORN.model] ? await mench.links(q, { type: INCLUDE, entity_in: at[BORN.model], alone: true, entity_out: agent.id, creator: alone ? [me.id] : [me.id, agent.makerId || me.id], num: mench.SOME, given: { me: me.id } }, 'l.num', '(l.creator = :me) DESC, l.id DESC', 1) : [];
+    const at = await ids(), [l] = at[BORN.model] ? await mench.links(q, { entity_type: INCLUDE, entity_in: at[BORN.model], alone: true, entity_out: agent.id, entity_creator: alone ? [me.id] : [me.id, agent.makerId || me.id], num: mench.SOME, given: { me: me.id } }, 'l.num', '(l.entity_creator = :me) DESC, l.id DESC', 1) : [];
     return l ? N(l.num) : 0;
   }
   /* An AI model of its own. Who may give it one: whoever made it, and of one everybody may ask whoever runs Mench. It stands in the place of a space where a connection is shared (sharedFor, apps/3900164.aimodels.js) */
@@ -130,7 +130,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   const makerPays = (agent, payer, me) => !!agent && (!agent.store || !!agent.since) && N(payer) === N(agent.makerId) && N(payer) !== N(me && me.id);
   // the most that what others ask of an agent may cost somebody who gave it one, in any 30 days, in US dollars: what they say of it, else what Mench holds for every agent. There is always one
   async function givesMost(agent, by) {
-    const at = await ids(), [l] = at[BORN.gives] ? await mench.links(q, { type: INCLUDE, entity_in: at[BORN.gives], alone: true, entity_out: agent.id, creator: N(by) }, 'l.value', 'l.id DESC', 1) : [], v = l ? Number(String(l.value || '').replace(/[$,\s]/g, '')) : 0;
+    const at = await ids(), [l] = at[BORN.gives] ? await mench.links(q, { entity_type: INCLUDE, entity_in: at[BORN.gives], alone: true, entity_out: agent.id, entity_creator: N(by) }, 'l.value', 'l.id DESC', 1) : [], v = l ? Number(String(l.value || '').replace(/[$,\s]/g, '')) : 0;
     return Number.isFinite(v) && v > 0 ? v : MOST.gives;
   }
   // who answers as an agent: what was chosen while whoever asks has it connected, else their Default AI. Null where they connected no AI app
@@ -138,12 +138,12 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   // the connections an agent may use, as its maker chose: a Set of their ids, or null for whichever its member may. Of one everybody may ask: what `me` allowed it, and their connections to the apps its intents name
   async function usesOf(agent, me = null) {
     const at = await ids(); if (!agent || (!at[BORN.uses] && !agent.store)) return null; const whose = agent.store ? N(me && me.id) : agent.makerId;
-    const rows = whose && at[BORN.uses] ? await mench.links(q, { type: INCLUDE, entity_in: at[BORN.uses], alone: true, entity_out: agent.id, creator: whose, num: mench.SOME }, 'l.num') : [], all = rows.map(r => N(r.num)), only = N(at[BORN.connections]);
+    const rows = whose && at[BORN.uses] ? await mench.links(q, { entity_type: INCLUDE, entity_in: at[BORN.uses], alone: true, entity_out: agent.id, entity_creator: whose, num: mench.SOME }, 'l.num') : [], all = rows.map(r => N(r.num)), only = N(at[BORN.connections]);
     if (agent.store) { const apps = new Set((await armed(agent, me)).names.map(x => x.id)), own = me ? await connections(me) : []; return new Set([...all.filter(id => id !== only), ...(all.includes(only) ? [] : own.filter(c => apps.has(N(c.app))).map(c => N(c.id)))]); }      // (chosen by whoever asks, those alone)
     return only && all.includes(only) ? new Set(all.filter(id => id !== only)) : null;
   }
   // whether this member chose what an agent everybody may ask may use of theirs, and nothing else
-  async function choseOf(agent, me) { const at = await ids(), only = N(at[BORN.connections]); return !!only && (await mench.links(q, { type: INCLUDE, entity_in: at[BORN.uses] || 0, alone: true, entity_out: agent.id, creator: me.id, num: only }, '1', '', 1)).length > 0; }
+  async function choseOf(agent, me) { const at = await ids(), only = N(at[BORN.connections]); return !!only && (await mench.links(q, { entity_type: INCLUDE, entity_in: at[BORN.uses] || 0, alone: true, entity_out: agent.id, entity_creator: me.id, num: only }, '1', '', 1)).length > 0; }
   /* What an agent is linked to by its intents, as they stand for this member: { own, names: [{ id, says }], skills } (apps/7694826.store.js). It opens what they name, at once and as whoever asks, and nothing they do not */
   const reach = async (agent, me = null) => (await store.linked([agent], { me: me ? me.id : 0 })).get(agent.id);
   // as its dealings with the apps are set up (apps/5699954.js): with what its intents name, and with whatever stands in a category or an industry they name
@@ -156,14 +156,14 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   // the role of an agent for whoever asks it, with where they stand, and with what its intents name that they have not connected yet, so that it says what it cannot see: '@Plaid (Plaid), …'. A category of connectors is missing while nothing in it is connected
   async function roleOf(agent, notebook, me) {
     const names = (await reach(agent, me)).names.map(x => x.id), at = names.length ? await idsOf(q, ['connectorgroups']) : {}, has = new Set(names.length ? (await connections(me)).map(c => N(c.app)) : []), empty = [...await store.within(names)].filter(([, x]) => x.links && !x.apps.some(id => has.has(id))).map(([id]) => id);
-    const rows = [...empty.length ? await mench.entities(q, { id: empty }, `handle, coalesce(nullif(name, ''), handle) AS name`) : [], ...at.connectorgroups ? await mench.links(q, { with: { u: 'entity_out' }, entity_out: names.filter(id => !has.has(id)), type: INCLUDE, alone: true, if: `EXISTS (SELECT 1 FROM mench.active_links g WHERE g.entity_in = :groups AND g.entity_out = l.entity_in AND g.type = ${INCLUDE} AND g.intent_in IS NULL AND g.intent_out IS NULL)`, given: { groups: N(at.connectorgroups) } }, `DISTINCT u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`) : []];
+    const rows = [...empty.length ? await mench.entities(q, { id: empty }, `handle, coalesce(nullif(name, ''), handle) AS name`) : [], ...at.connectorgroups ? await mench.links(q, { with: { u: 'entity_out' }, entity_out: names.filter(id => !has.has(id)), entity_type: INCLUDE, alone: true, if: `EXISTS (SELECT 1 FROM mench.active_links g WHERE g.entity_in = :groups AND g.entity_out = l.entity_in AND g.entity_type = ${INCLUDE} AND g.intent_in IS NULL AND g.intent_out IS NULL)`, given: { groups: N(at.connectorgroups) } }, `DISTINCT u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`) : []];
     return roleText({ ...agent, ...(agent.store && me ? await standing(me) : {}), missing: rows.map(called).join(', ') }, notebook, me);
   }
   // as what it is told is asked for it (apps/7723776.context.js): with whose words are its own, for whoever asks it
   const told = async (agent, me) => (agent && agent.store ? { ...agent, by: [...(await makers()).map(N), N(me.id)] } : agent);
   // the most the answers written as it may cost in 30 days, in US dollars; null where its maker set none, or, of one everybody may ask, whoever asks
   async function limitOf(agent, me = null) {
-    const at = await ids(), whose = agent && (agent.store ? N(me && me.id) : agent.makerId), [l] = whose && at[BORN.limit] ? await mench.links(q, { type: INCLUDE, entity_in: at[BORN.limit], alone: true, entity_out: agent.id, creator: whose }, 'l.value', 'l.id + 0 DESC', 1) : [], v = l ? Number(String(l.value || '').replace(/[$,\s]/g, '')) : 0;
+    const at = await ids(), whose = agent && (agent.store ? N(me && me.id) : agent.makerId), [l] = whose && at[BORN.limit] ? await mench.links(q, { entity_type: INCLUDE, entity_in: at[BORN.limit], alone: true, entity_out: agent.id, entity_creator: whose }, 'l.value', 'l.id + 0 DESC', 1) : [], v = l ? Number(String(l.value || '').replace(/[$,\s]/g, '')) : 0;
     return Number.isFinite(v) && v > 0 ? v : null;
   }
   // whether that limit is reached: { cap, spent }, or null
@@ -185,16 +185,16 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   // an agent's notebook: { on, id, hashtag, text, mine, link, from } (on: it keeps one; id 0: nothing written in it yet; from: the closed intents something in it came from)
   async function notebookOf(me, agent) {
     const at = await ids(), off = { on: false, id: 0, hashtag: '', text: '', mine: false, link: 0, from: [] }; if (!at[BORN.notebooks]) return off;
-    const [l] = await mench.links(q, { type: INCLUDE, entity_in: at[BORN.notebooks], alone: true, entity_out: agent.id, creator: me.id }, 'l.id, l.num', 'l.id + 0 DESC', 1);
+    const [l] = await mench.links(q, { entity_type: INCLUDE, entity_in: at[BORN.notebooks], alone: true, entity_out: agent.id, entity_creator: me.id }, 'l.id, l.num', 'l.id + 0 DESC', 1);
     if (!l) return agent.store && !(await mench.interactions(q, { entity_type: INCLUDE, entity_in: at[BORN.notebooks], entity_out: agent.id, entity_creator: me.id }, 'c.id', '', 1)).length ? { ...off, on: true } : off;      // (one everybody may ask keeps one until they take it back)
-    const [row] = N(l.num) ? await mench.intents(q, { id: N(l.num) }, 'id, hashtag, body, creator') : [], text = row ? await readAs(row, me) : null;
+    const [row] = N(l.num) ? await mench.intents(q, { id: N(l.num) }, 'id, hashtag, body, entity_creator AS creator') : [], text = row ? await readAs(row, me) : null;
     return text === null ? { ...off, on: true, link: N(l.id) } : { from: await madeFrom(row.id, at[BORN.notebooks]), on: true, id: N(row.id), hashtag: row.hashtag, text: wordsOf(text), mine: N(row.creator) === me.id, link: N(l.id) };
   }
   // the notebook is this intent from now on (0: on and empty; null: it keeps none): the link before it is replaced
   async function notebookSet(site, me, agent, intentId) {
     const at = await ids();
     return write(async run => {
-      const had = await mench.links(run, { type: INCLUDE, entity_in: at[BORN.notebooks], alone: true, entity_out: agent.id, creator: me.id }, 'l.id, l.num', 'l.id');
+      const had = await mench.links(run, { entity_type: INCLUDE, entity_in: at[BORN.notebooks], alone: true, entity_out: agent.id, entity_creator: me.id }, 'l.id, l.num', 'l.id');
       if (intentId === null && !had.length && agent.store && (await notebookOf(me, agent)).on) had.push({ id: await add(run, site, me.id, INCLUDE, { entity_in: at[BORN.notebooks], entity_out: agent.id }) });      // (taken back before anything was written in it)
       if (intentId === null ? !had.length : had.length === 1 && N(had[0].num || 0) === N(intentId || 0)) return 0;
       for (const l of had) await add(run, site, me.id, REMOVAL, { replaces: N(l.id) });
@@ -215,8 +215,8 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   /* The notebooks loops keep, for their writer: Map(the loop's intent → { on, books: [{ app, id, hashtag, text, mine }] }), the loops that keep one alone */
   async function loopBooks(me, intents) {
     const at = await ids(), out = new Map(); if (!me || !at[BORN.notebooks] || !intents.length) return out;
-    const rows = await mench.links(q, { type: LISTED, entity_out: at[BORN.notebooks], entity_in: me.id, creator: me.id, intent_out: intents.map(N), intent_in: mench.NONE }, 'l.id, l.intent_out, l.num, l.value', 'l.id');
-    const held = new Map((rows.some(r => N(r.num)) ? await mench.intents(q, { id: rows.map(r => N(r.num)).filter(Boolean) }, 'id, hashtag, body, creator') : []).map(p => [N(p.id), p]));
+    const rows = await mench.links(q, { entity_type: LISTED, entity_out: at[BORN.notebooks], entity_in: me.id, entity_creator: me.id, intent_out: intents.map(N), intent_in: mench.NONE }, 'l.id, l.intent_out, l.num, l.value', 'l.id');
+    const held = new Map((rows.some(r => N(r.num)) ? await mench.intents(q, { id: rows.map(r => N(r.num)).filter(Boolean) }, 'id, hashtag, body, entity_creator AS creator') : []).map(p => [N(p.id), p]));
     for (const r of rows) { const book = out.get(N(r.intent_out)) || { on: false, books: [] }, app = N(r.value); if (!app) book.on = true; else { const row = held.get(N(r.num)), text = row ? await readAs(row, me) : null; book.books = [...book.books.filter(b => b.app !== app), ...(text === null ? [] : [{ app, id: N(row.id), hashtag: row.hashtag, text: wordsOf(text), mine: N(row.creator) === me.id }])]; } out.set(N(r.intent_out), book); }
     for (const [intent, b] of out) if (!b.on) out.delete(intent);
     return out;
@@ -234,7 +234,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   async function loopSet(site, me, intent, app, to, alone = false) {
     const at = await ids(); if (!at[BORN.notebooks]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisMenchYet6g81', "{Custom Agents} is not ready on this {Mench} yet"));
     return write(async run => {
-      const had = (await mench.links(run, { type: LISTED, entity_out: at[BORN.notebooks], entity_in: me.id, creator: me.id, intent_out: N(intent), intent_in: mench.NONE }, 'l.id, l.num, l.value', 'l.id')), of = had.filter(l => (app ? N(l.value) === N(app) || (alone && N(l.value)) : to ? !N(l.value) : true));
+      const had = (await mench.links(run, { entity_type: LISTED, entity_out: at[BORN.notebooks], entity_in: me.id, entity_creator: me.id, intent_out: N(intent), intent_in: mench.NONE }, 'l.id, l.num, l.value', 'l.id')), of = had.filter(l => (app ? N(l.value) === N(app) || (alone && N(l.value)) : to ? !N(l.value) : true));
       if (app ? of.length === (to ? 1 : 0) && (!to || N(of[0].num) === N(to)) : to ? of.length === 1 : !of.length) return 0;
       for (const l of of) await add(run, site, me.id, REMOVAL, { replaces: N(l.id) });
       if (to) await mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: at[BORN.notebooks], intent_out: N(intent), num: app ? N(to) : null, value: app ? String(N(app)) : null });
@@ -277,8 +277,8 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   async function row(me, a, { conns, opens, kinds }) {
     const own = a.makerId === N(me.id) && !a.store, m = await modelOf(me, a).catch(() => null), nb = await notebookOf(me, a), does = own || !doer ? null : await doer(me, a).catch(() => null), lent = does && does.by ? does : null, gave = !!lent && lent.how === 'given', no = !own && !does && stops ? await stops(me, a).catch(() => '') : '';      // (lent: who answers with a key of somebody else's: the agent's own (`gave`), or one shared with a space of theirs)
     // its skills: their intents that name it and reference @Skill on a line of its own
-    const [c] = a.store ? [{ n: (await reach(a, me)).own.length }] : kinds.length ? await mench.links(q, { with: { p: 'intent_in' }, entity_in: a.id, entity_out: mench.NONE, intent_out: mench.NONE, 'p.creator': a.makerId, if: `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = ANY(:kinds::bigint[]) AND k.entity_out IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') = '')`, given: { kinds } }, 'count(DISTINCT p.id)::int AS n') : [];
-    const mayUse = own || a.store, uses = mayUse ? await usesOf(a, me) : null, cap = mayUse ? await limitOf(a, me) : null, shared = own && opens.length ? new Set((await mench.links(q, { entity_in: a.id, type: INCLUDE, creator: me.id, entity_out: opens.map(t => N(t.id)), alone: true }, 'entity_out')).map(r => N(r.entity_out))) : new Set();
+    const [c] = a.store ? [{ n: (await reach(a, me)).own.length }] : kinds.length ? await mench.links(q, { with: { p: 'intent_in' }, entity_in: a.id, entity_out: mench.NONE, intent_out: mench.NONE, 'p.entity_creator': a.makerId, if: `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = ANY(:kinds::bigint[]) AND k.entity_out IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') = '')`, given: { kinds } }, 'count(DISTINCT p.id)::int AS n') : [];
+    const mayUse = own || a.store, uses = mayUse ? await usesOf(a, me) : null, cap = mayUse ? await limitOf(a, me) : null, shared = own && opens.length ? new Set((await mench.links(q, { entity_in: a.id, entity_type: INCLUDE, entity_creator: me.id, entity_out: opens.map(t => N(t.id)), alone: true }, 'entity_out')).map(r => N(r.entity_out))) : new Set();
     return { handle: a.handle, name: a.name, cover: a.cover, about: a.about, model: m ? { to: m.how === 'chosen' && !gave ? m.handle : '', name: m.name, handle: m.handle } : null, ...(lent ? { lent: { name: lent.name, by: lent.by, own: gave || undefined, aday: gave ? MOST.aday : undefined } } : {}), stops: no || undefined, gives: await givesOf(me, a),
       notebook: { on: nb.on, text: nb.text, chars: nb.text.length, mine: nb.mine, intent: nb.hashtag }, intents: c ? c.n : 0,
       ...(mayUse ? { uses: uses ? conns.filter(x => uses.has(N(x.id))).map(x => x.handle) : null, limit: { cap, spent: Math.round(await paidAs(a.id, a.store ? me.id : 0).catch(() => 0) * 1e4) / 1e4 } } : {}),
@@ -294,7 +294,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   }
   /** Every agent there is, whoever may ask it: those everybody may, and those members made. For Messages, where each is somebody to talk with (apps/3541686.chats.js): [{ id, handle, name, cover }] */
   async function faces() {
-    const at = await ids(), face = a => ({ id: N(a.id), handle: a.handle, name: a.name, cover: a.cover || '' }), all = [...(await store.held()).of.values()].map(face), theirs$ = at[BORN.list] ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: at[BORN.list], type: INCLUDE, if: 'l.creator = u.creator', alone: true }, `DISTINCT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover`, '', 5000) : [];
+    const at = await ids(), face = a => ({ id: N(a.id), handle: a.handle, name: a.name, cover: a.cover || '' }), all = [...(await store.held()).of.values()].map(face), theirs$ = at[BORN.list] ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: at[BORN.list], entity_type: INCLUDE, if: 'l.entity_creator = u.entity_creator', alone: true }, `DISTINCT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover`, '', 5000) : [];
     return [...all, ...theirs$.filter(r => !all.some(a => a.id === N(r.id))).map(face)];
   }
   // what an agent is for and what somebody could ask it, for a conversation with it
@@ -306,7 +306,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   // Which of these agents a member asked in the last days (@DaysAViewIsInUse): an intent of theirs names it. One that says what an agent is (it references @Skill) asks nothing
   async function lately(me, list) {
     const kinds = await kindIds().catch(() => []); if (!me || !list.length) return new Set();
-    return new Set((await mench.links(q, { with: { c: 'intent_in' }, creator: me.id, entity_in: list, type: ID.MENTION, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: 'c.time > now() - make_interval(days => :days) AND NOT EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = l.intent_in AND k.entity_in = ANY(:kinds::bigint[]) AND k.entity_out IS NULL AND k.intent_out IS NULL)', given: { days: MOST.days, kinds } }, 'DISTINCT l.entity_in AS id')).map(r => N(r.id)));
+    return new Set((await mench.links(q, { with: { c: 'intent_in' }, entity_creator: me.id, entity_in: list, entity_type: ID.MENTION, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: 'c.time > now() - make_interval(days => :days) AND NOT EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = l.intent_in AND k.entity_in = ANY(:kinds::bigint[]) AND k.entity_out IS NULL AND k.intent_out IS NULL)', given: { days: MOST.days, kinds } }, 'DISTINCT l.entity_in AS id')).map(r => N(r.id)));
   }
   /* For Marketplace (apps/6287.js): the groups of the agents everybody may ask, and every agent this reader may ask, their own first: { groups, list: [{ id, handle, name, cover, about, group, mine, maker, used: they asked it lately }] } */
   async function shelf(me) {
@@ -317,9 +317,9 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   // it already }. `clock`: how many minutes theirs is behind UTC
   async function loopsIn(me, agent, own, clock = 0) {
     const at = await idsOf(q, ['loops']), [u] = N(at.loops) ? await mench.entities(q, { id: N(at.loops) }, 'handle') : [], out = []; if (!u || !own.length) return out;
-    for (const row of await mench.intents(q, { id: own }, 'p.id, p.hashtag, p.body, p.creator', 'p.id')) { const text = await readAs(row, me || {}), runs = text === null ? null : skills.runsAt(text, [u.handle, 'Loops']); if (!runs) continue;
+    for (const row of await mench.intents(q, { id: own }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator', 'p.id')) { const text = await readAs(row, me || {}), runs = text === null ? null : skills.runsAt(text, [u.handle, 'Loops']); if (!runs) continue;
       const x = skills.parse(text.split('\n').filter((l, i) => i !== runs.line).join('\n')), spec = cron.inUTC(runs.spec, clock); out.push({ tag: row.hashtag, name: x.name, does: [x.when, x.how].filter(Boolean).join('\n\n'), cron: spec.text, often: cron.often(spec) }); }
-    if (me && out.length) { const mine$ = await mench.intents(q, { creator: me.id, if: `EXISTS (SELECT 1 FROM mench.active_links a WHERE a.intent_in = p.id AND a.entity_in = :agent AND a.entity_out IS NULL AND a.intent_out IS NULL) AND EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = :loops AND l.entity_out IS NULL AND l.intent_out IS NULL AND coalesce(l.value, '') <> '')`, given: { agent: agent.id, loops: N(at.loops) } }, 'p.hashtag, p.body', 'p.id', 100);
+    if (me && out.length) { const mine$ = await mench.intents(q, { entity_creator: me.id, if: `EXISTS (SELECT 1 FROM mench.active_links a WHERE a.intent_in = p.id AND a.entity_in = :agent AND a.entity_out IS NULL AND a.intent_out IS NULL) AND EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = :loops AND l.entity_out IS NULL AND l.intent_out IS NULL AND coalesce(l.value, '') <> '')`, given: { agent: agent.id, loops: N(at.loops) } }, 'p.hashtag, p.body', 'p.id', 100);
       for (const x of out) x.on = (mine$.find(p => String(p.body).split('\n')[0].trim().toLowerCase() === x.name.toLowerCase()) || {}).hashtag; }
     return out;
   }
@@ -345,7 +345,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
     const at = await ids(), does = String(body && body.do || '');
     if (!at[BORN.list] || !at[BORN.model]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisMenchYet6g81', "{Custom Agents} is not ready on this {Mench} yet"));
     const toId = async typed => { const t = String(typed ?? '').replace(/^@/, '').trim(); if (!t) return 0; const id = await features.choiceId(me, t); if (!id) throw new Say(Sx('SayChooseAnAIModelYouHaveConnectedOrOneOfItsVer9xhv', "Choose {an AI model} you have connected, or one of its {versions}")); return id; };
-    const setModel = async (run, agentId, to) => { const had = await mench.links(run, { type: INCLUDE, entity_in: at[BORN.model], alone: true, entity_out: agentId, creator: me.id }, 'l.id, l.num', 'l.id');
+    const setModel = async (run, agentId, to) => { const had = await mench.links(run, { entity_type: INCLUDE, entity_in: at[BORN.model], alone: true, entity_out: agentId, entity_creator: me.id }, 'l.id, l.num', 'l.id');
       if (to ? had.length === 1 && N(had[0].num) === to : !had.length) return 0;
       for (const l of had) await add(run, site, me.id, REMOVAL, { replaces: N(l.id) });
       if (to) await add(run, site, me.id, INCLUDE, { entity_in: at[BORN.model], entity_out: agentId, num: to });
@@ -365,7 +365,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
       return { ok: true, agent: made.handle };
     }
     const any = found(await usable(me), body.agent), gives = ['gives', 'givesmost'].includes(does) && !!any && (await asGiven(any)).by.includes(N(me.id)), agent = any && (['model', 'notebook', 'intents', 'loop'].includes(does) || (any.store && ['uses', 'limit'].includes(does)) || gives) ? any : await own(me, body.agent);
-    const says = async (what, of) => await mench.links(q, { type: INCLUDE, entity_in: what, alone: true, entity_out: of, creator: me.id }, 'l.id, l.entity_in, l.entity_out, l.num, l.value', 'l.id');      // what they said of it
+    const says = async (what, of) => await mench.links(q, { entity_type: INCLUDE, entity_in: what, alone: true, entity_out: of, entity_creator: me.id }, 'l.id, l.entity_in, l.entity_out, l.num, l.value', 'l.id');      // what they said of it
     if (does === 'uses') {                                   // the connections it may use: whichever its member may, or those chosen and no others
       if (!at[BORN.uses] || !at[BORN.connections]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisMenchYet6g81', "{Custom Agents} is not ready on this {Mench} yet"));
       const want = new Set((Array.isArray(body.connections) ? body.connections : []).map(h => String(h).replace(/^@/, '').toLowerCase())), chose = body.only ? (await connections(me)).filter(c => want.has(String(c.handle).toLowerCase())) : [];
@@ -407,7 +407,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
     }
     if (does === 'remove') {
       if (!body.confirmed) return { ok: false, ask: Sx('SayRemoveTheAgentIntentsThatReferenceItAreThenA8rbp', "Remove the {agent} {}? {Intents} that reference it are then answered by nobody as it. Its {entity}, its {notebook} and the {intents} that name it stay on {Mench}.", agent.name) };
-      const n = await write(async run => { const had = await mench.links(run, { entity_in: at[BORN.list], entity_out: agent.id, type: INCLUDE, creator: me.id, alone: true }, 'id');
+      const n = await write(async run => { const had = await mench.links(run, { entity_in: at[BORN.list], entity_out: agent.id, entity_type: INCLUDE, entity_creator: me.id, alone: true }, 'id');
         for (const l of had) await add(run, site, me.id, REMOVAL, { replaces: N(l.id) }); return had.length; });
       return { ok: true, agent: agent.handle, interactions: n, removed: true };
     }

@@ -62,7 +62,7 @@ module.exports = ({ q, pub, things, freeHandle, may = { make: async () => false,
   const found = async (me, names, intents = []) => { const hits = await things.found(names.map(name => ({ name })), { me, asked: intents }); return new Map(names.map((n, i) => [n, hits[i].slice(0, MOST.found)])); };
   // The entities a member chose for names of a distillation: Map(which name → the entity's id)
   async function chosen(me, list, intent, run = q) {
-    return new Map((await mench.links(run, { with: { u: 'num' }, type: LISTED, entity_out: list, entity_in: me.id, creator: me.id, intent_out: intent, if: SAYS.at('l.value', 'chosen') }, 'l.value, l.num', 'l.id')).map(r => [N(/\d+$/.exec(String(r.value))), N(r.num)]));
+    return new Map((await mench.links(run, { with: { u: 'num' }, entity_type: LISTED, entity_out: list, entity_in: me.id, entity_creator: me.id, intent_out: intent, if: SAYS.at('l.value', 'chosen') }, 'l.value, l.num', 'l.id')).map(r => [N(/\d+$/.exec(String(r.value))), N(r.num)]));
   }
   // Each name its member ticked as an entity, in the change its intents are written in: the one they said it is, or a new one. picks: [{ n, kind, name, use: an entity's id or 0, says }]
   async function settle(run, site, me, list, intent, picks) {

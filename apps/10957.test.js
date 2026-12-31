@@ -52,7 +52,7 @@ async function onADatabase(url) {
     assert.deepStrictEqual(await o.set(site, boss, { action: E.MaySeeTasks, who: 'member' }), { ok: true, interactions: 0 }, 'as it is already');
     assert.deepStrictEqual(await o.set(site, boss, { action: E.MaySeeTasks, who: 'given' }), { ok: true, interactions: 2 });
     assert.strictEqual(await who('See', 'tasks'), 'given mayseetasks');
-    assert.deepStrictEqual((await mench.links(q, { entity_out: E.MaySeeTasks, type: INCLUDE, alone: true }, 'l.entity_in, l.num')).map(l => [Number(l.entity_in), Number(l.num)]), [[E.KeyActions, 3]], 'it stands in one list, at the place it had');
+    assert.deepStrictEqual((await mench.links(q, { entity_out: E.MaySeeTasks, entity_type: INCLUDE, alone: true }, 'l.entity_in, l.num')).map(l => [Number(l.entity_in), Number(l.num)]), [[E.KeyActions, 3]], 'it stands in one list, at the place it had');
     const rights = require('../rights')({ q, admins: new Set([E.boss]) }); await under(E.boss, E.MaySeeTasks, E.ana);
     assert.deepStrictEqual(await rights.given(E.ana), { powers: ['mayseetasks'], opens: [] }, 'and is given to a member as every key action is');
     assert.deepStrictEqual(await Promise.all([E.OpenToEveryone, E.OpenToPeople].map(id => rights.kept(q, id))), [true, true], 'who stands in one of the lists is an administrator\'s to say');

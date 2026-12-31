@@ -24,7 +24,7 @@ module.exports = ({ q, home, made, jobs, loops, now = Date.now }) => {
   async function all() {
     if (held && now() - heldAt < FRESH) return held;
     const keyOf = new Map(jobs().keys().map((/** @type {string} */ k) => [k.toLowerCase(), k])), list = (await works()).filter((/** @type {any} */ w) => keyOf.has(w.born)), at = await app(), by = new Map();
-    for (const r of at && list.length ? await mench.links(q, { with: { p: 'intent_in' }, entity_in: [at, ...list.map((/** @type {any} */ w) => w.id)], type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, 'p.creator': home() }, 'l.intent_in, l.entity_in, l.value, p.hashtag', 'l.id') : []) {
+    for (const r of at && list.length ? await mench.links(q, { with: { p: 'intent_in' }, entity_in: [at, ...list.map((/** @type {any} */ w) => w.id)], entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, 'p.entity_creator': home() }, 'l.intent_in, l.entity_in, l.value, p.hashtag', 'l.id') : []) {
       const x = by.get(N(r.intent_in)) || { intent: N(r.intent_in), hashtag: r.hashtag, every: -1, work: null }, said = String(r.value || '').trim(); by.set(x.intent, x);
       if (N(r.entity_in) !== at) x.work = x.work || list.find((/** @type {any} */ w) => w.id === N(r.entity_in)); else if (SECONDS.test(said)) x.every = N(said) * 1000;
     }
@@ -48,7 +48,7 @@ module.exports = ({ q, home, made, jobs, loops, now = Date.now }) => {
   /** the runs of one that were kept, the newest first: { at, state, said } @param {string} key @param {number} [limit] @param {number} [days] */
   async function runs(key, limit = 8, days = 3650) {
     const x = await byKey(key), states = x && await loops().runStates();
-    return !x ? [] : (await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: states.lists, intent_out: x.intent, if: 'c.time > now() - make_interval(days => :days)', given: { days } }, 'l.id, l.value, l.entity_out, c.time', 'l.id DESC', limit))
+    return !x ? [] : (await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: states.lists, intent_out: x.intent, if: 'c.time > now() - make_interval(days => :days)', given: { days } }, 'l.id, l.value, l.entity_out, c.time', 'l.id DESC', limit))
       .map(r => ({ at: r.time, ...loops().loopRead(r, states) }));
   }
   /** each of the keeper's works as it stands on this server, with what Mench says of it, in Mench's order */

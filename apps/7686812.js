@@ -83,8 +83,8 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
   // the intents that reference it that this member may change, as SQL: whoever may change any, them all; anyone else their own and those
   // that name them with _@ (a task's admins, asked again for each). $1 the entity, $2 the reference types, $3 whether any,
   // $4 the member, $5 the _@ type
-  const MINE = `($3 OR p.creator = $4 OR EXISTS (SELECT 1 FROM mench.active_links g WHERE g.intent_in = p.id AND g.type = $5 AND g.entity_in = $4 AND g.entity_out IS NULL AND g.intent_out IS NULL))`;
-  const REFS = `SELECT l.intent_in FROM mench.active_links l WHERE l.entity_in = $1 AND l.type = ANY($2) AND l.entity_out IS NULL AND l.intent_out IS NULL`;
+  const MINE = `($3 OR p.entity_creator = $4 OR EXISTS (SELECT 1 FROM mench.active_links g WHERE g.intent_in = p.id AND g.entity_type = $5 AND g.entity_in = $4 AND g.entity_out IS NULL AND g.intent_out IS NULL))`;
+  const REFS = `SELECT l.intent_in FROM mench.active_links l WHERE l.entity_in = $1 AND l.entity_type = ANY($2) AND l.entity_out IS NULL AND l.intent_out IS NULL`;
 
   // Which of these intents are a task with a day ('day': it starts or is due on one, as a booked cleaning does), and which a template
   // ('template': a task with no day, given to nobody, the kind others are made from). Whatever is neither is not named.
@@ -92,7 +92,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
     const E = await born.idsOf(q, ['todo', 'StartAfter', 'DueDate']), todo = N(E.todo) || 0, days = [E.startafter, E.duedate].map(N).filter(Boolean), out = new Map();
     if (!todo || !ids.length) return out;
     const says = new Map(ids.map(id => [N(id), new Set()]));
-    for (const l of await mench.links(q, { intent_in: ids, entity_out: mench.NONE, intent_out: mench.NONE, if: '(l.entity_in = ANY(:named::bigint[]) OR ' + given.WORKS('l') + ')', given: { named: [todo, ...days] } }, 'l.id, l.intent_in, l.entity_in, l.type, l.value'))
+    for (const l of await mench.links(q, { intent_in: ids, entity_out: mench.NONE, intent_out: mench.NONE, if: '(l.entity_in = ANY(:named::bigint[]) OR ' + given.WORKS('l') + ')', given: { named: [todo, ...days] } }, 'l.id, l.intent_in, l.entity_in, l.entity_type AS type, l.value'))
       says.get(N(l.intent_in)).add(N(l.entity_in) === todo ? 'task' : days.includes(N(l.entity_in)) ? (String(l.value || '').trim() ? 'day' : '') : given.works(l) ? 'given' : '');
     for (const [id, s] of says) if (s.has('task')) { if (s.has('day')) out.set(id, 'day'); else if (!s.has('given')) out.set(id, 'template'); }
     return out;
@@ -116,7 +116,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
     if (!(await mayEntity(me, u))) throw new Refuse(Sx('SayOnlyWhoeverMayChangeChangesTheValuesOfItsLin0gqi', "Only whoever may change @{} changes the values of its {links}", u.handle));
     const { typed, at } = await typing();
     const cut = /^\d{1,18}$/.test(String(before || '')) ? ` AND p.id < ${N(before)}` : '';
-    const rows = await q(`SELECT p.id, p.hashtag, p.body, p.creator, ${TITLE_PLAIN('p.body')} AS title FROM mench.active_intents p
+    const rows = await q(`SELECT p.id, p.hashtag, p.body, p.entity_creator AS creator, ${TITLE_PLAIN('p.body')} AS title FROM mench.active_intents p
       WHERE p.id IN (${REFS}) AND ${MINE}${cut} ORDER BY p.id DESC LIMIT ${MAY.listed + 1}`, [N(u.id), at, any$(me), me.id, GRANT]);
     const more = rows.length > MAY.listed ? String(rows[MAY.listed - 1].id) : null, page = rows.slice(0, MAY.listed);
     // an intent this member did not write, and may not change as any, is theirs to change only as a task's admin
@@ -132,7 +132,7 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
     });
     const out = { ok: true, entity: { handle: u.handle, name: u.name || '', cover: u.cover || '' }, intents, more, most: MAY.saved };
     if (!cut) {
-      const [all] = await mench.links(q, { entity_in: N(u.id), type: at, entity_out: mench.NONE, intent_out: mench.NONE }, 'count(DISTINCT l.intent_in) AS n');
+      const [all] = await mench.links(q, { entity_in: N(u.id), entity_type: at, entity_out: mench.NONE, intent_out: mench.NONE }, 'count(DISTINCT l.intent_in) AS n');
       out.total = N(all.n);                                    // every intent that references it, whoever may change it
     }
     return out;

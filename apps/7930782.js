@@ -73,7 +73,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, log = () 
     return { any: true, today, stays, pays, ties, pairs, apart, settled, aside, rules: said, sources: gives, ways, since: since || (ways.size ? 0 : year), own: since, old: since || Math.min(year, ...Object.values(first)), tags: got.tags, first, conns: got.keepers, S: new Map(stays.map(s => [s.id, s])), P: new Map(pays.map(p => [p.id, p])) };
   }
   // from which day on the stays these connections brought in are reconciled: the newest anybody said, 0 where nobody did
-  async function sinceOf(at, conns) { const [r] = conns.length ? await mench.links(q, { entity_in: at.since, entity_out: conns, type: INCLUDE, alone: true }, 'value', 'id + 0 DESC', 1) : []; return r && /^\d{4}-\d{2}-\d{2}$/.test(r.value || '') ? dayNo(r.value) : 0; }
+  async function sinceOf(at, conns) { const [r] = conns.length ? await mench.links(q, { entity_in: at.since, entity_out: conns, entity_type: INCLUDE, alone: true }, 'value', 'id + 0 DESC', 1) : []; return r && /^\d{4}-\d{2}-\d{2}$/.test(r.value || '') ? dayNo(r.value) : 0; }
   // what fits now and is not on Mench yet
   const fits = all => M.match({ stays: all.stays.filter(s => !all.settled.has(s.id)).map(s => ({ ...s, got: !s.state ? 0 : s.state.state === 'done' || s.state.with.length ? s.due : s.state.came })), pays: all.pays.filter(p => p.state !== 'aside'), apart: all.apart, known: known(all), most: SAYS.most, chance: SAYS.chance });
   const known = all => all.ties.map(t => ({ pay: all.P.get(t.pay), stay: all.S.get(t.stay) })).filter(t => t.pay && t.stay);
@@ -209,7 +209,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, log = () 
     if (body.do === 'aside' || body.do === 'back') { const p = payAt(all, body.pay), on = body.do === 'aside'; if (on && p.stays.length) throw new pub.Say(Sx('SayItIsMatchedToAReservationTakeThemApartFirst1q9s', "It is matched to {a reservation}. Take them apart first")); await write(site, me, [...marked(all.aside, p.id), ...(on ? [{ a: at.aside, b: p.id, v: note || '-' }] : [])]); return { ok: true }; }
     if (body.do === 'since') {
       const v = String(body.value ?? '').trim(); if (v && (!/^\d{4}-\d{2}-\d{2}$/.test(v) || isNaN(dayNo(v)))) throw new pub.Say(Sx('SayThatIsNotADay', "That is not a day")); const conns = [...new Set([...all.conns.values()].flat())];
-      const had = conns.length ? await mench.links(q, { entity_in: at.since, entity_out: conns, type: INCLUDE, alone: true }, 'id', 'id') : [];
+      const had = conns.length ? await mench.links(q, { entity_in: at.since, entity_out: conns, entity_type: INCLUDE, alone: true }, 'id', 'id') : [];
       await write(site, me, [...had.map(r => ({ replaces: N(r.id) })), ...(v ? conns.map(id => ({ a: at.since, b: id, v })) : [])]); return { ok: true };
     }
     throw new pub.Say(Sx('SayUnknownAction', "Unknown action"));

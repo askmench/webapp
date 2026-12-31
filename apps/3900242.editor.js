@@ -32,7 +32,7 @@ module.exports = ({ q, pub, pms, portfolio, born }) => {
   // The columns of Content: the fields and the choices of a listing that stand under @ListingContent, in Mench's order; where none does, the fields these connections take a change of
   async function contentOf(conns) {
     const { field, choice } = await E.ids(), keys = new Map([...field, ...choice].map(([k, id]) => [N(id), k])), at = await born.idOf(q, 'ListingContent').catch(() => 0);
-    const list = (at ? await mench.links(q, { entity_in: N(at), type: INCLUDE, alone: true }, 'l.entity_out AS id', UNDER('l')) : []).map(r => ({ id: N(r.id), key: keys.get(N(r.id)) })).filter(f => f.key);
+    const list = (at ? await mench.links(q, { entity_in: N(at), entity_type: INCLUDE, alone: true }, 'l.entity_out AS id', UNDER('l')) : []).map(r => ({ id: N(r.id), key: keys.get(N(r.id)) })).filter(f => f.key);
     return list.length ? list : [...new Set(conns.flatMap(c => c.fields.map(f => f.key)))].filter(k => field.get(k)).map(key => ({ id: N(field.get(key)), key }));
   }
   /* The columns of a kind at one connection, and what each of these listings holds in them: { fields: [{ id, key, is, must, ro }], held: a listing → { a column → what it says; of a list, 1 where it has it } }. `ro`: its PMS takes no

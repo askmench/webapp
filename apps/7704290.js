@@ -200,7 +200,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
   // These apps, each as the place its skills are for: whoever runs Mench says yes to what somebody else writes for one
   async function appPlaces(me, ids) {
     const runs = may(me, 'MayChangeIntents'), by = (await byWhom()).map(N);
-    return (ids.length ? await mench.entities(q, { id: ids }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, creator`) : []).map(u => ({ id: N(u.id), handle: u.handle, name: u.name, cover: u.cover, runs, runners: new Set([...by, N(u.creator)]), people: new Set(), conns: new Set(), known: true, listings: [], list: [], app: true }));
+    return (ids.length ? await mench.entities(q, { id: ids }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, entity_creator AS creator`) : []).map(u => ({ id: N(u.id), handle: u.handle, name: u.name, cover: u.cover, runs, runners: new Set([...by, N(u.creator)]), people: new Set(), conns: new Set(), known: true, listings: [], list: [], app: true }));
   }
   // Every space whose skills a member reads: their own, then the platform's. Where the platform's own is one of theirs, what the site wrote in its own name is in force there all the same
   async function placesOf(me, patience = 0) {
@@ -216,11 +216,11 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     const K = await kinds();
     if (!K.ids.length) return [];
     const { own } = await many.look(); if (!own.size) return [];
-    const rows = await mench.intents(q, { id: [...own], body: mench.SOME, if: `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = ANY(:ids::bigint[]) AND k.type = :mention AND k.entity_out IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') = '')`, given: { ids: K.ids, mention: MENTION } }, 'p.id, p.version, p.hashtag, p.body, p.creator, (SELECT c.time FROM mench.interactions c WHERE c.id = p.id) AS time', 'p.id DESC', MOST.intents);
+    const rows = await mench.intents(q, { id: [...own], body: mench.SOME, if: `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = ANY(:ids::bigint[]) AND k.entity_type = :mention AND k.entity_out IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') = '')`, given: { ids: K.ids, mention: MENTION } }, 'p.id, p.version, p.hashtag, p.body, p.entity_creator AS creator, (SELECT c.time FROM mench.interactions c WHERE c.id = p.id) AS time', 'p.id DESC', MOST.intents);
     if (!rows.length) return [];
     const by = new Map(rows.map(r => [N(r.id), { id: N(r.id), version: N(r.version), hashtag: r.hashtag, body: String(r.body || ''), creator: N(r.creator), time: r.time, names: [], mentions: [], limits: [], readers: [], limited: false, plain: [], listings: [], answers: [] }]));
-    const { yes, no } = await listsOf(); if (yes) for (const l of await mench.links(q, { type: LISTED, entity_out: [yes, no].filter(Boolean), intent_in: [...by.keys()] }, 'l.id, l.intent_in, l.entity_in, l.entity_out, l.num, l.creator', 'l.id')) by.get(N(l.intent_in)).answers.push({ id: N(l.id), space: N(l.entity_in), yes: N(l.entity_out) === yes, version: N(l.num), by: N(l.creator) });
-    for (const l of await mench.links(q, { intent_in: [...by.keys()], entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.type, l.entity_in, l.value', 'l.id')) {
+    const { yes, no } = await listsOf(); if (yes) for (const l of await mench.links(q, { entity_type: LISTED, entity_out: [yes, no].filter(Boolean), intent_in: [...by.keys()] }, 'l.id, l.intent_in, l.entity_in, l.entity_out, l.num, l.entity_creator AS creator', 'l.id')) by.get(N(l.intent_in)).answers.push({ id: N(l.id), space: N(l.entity_in), yes: N(l.entity_out) === yes, version: N(l.num), by: N(l.creator) });
+    for (const l of await mench.links(q, { intent_in: [...by.keys()], entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_type AS type, l.entity_in, l.value', 'l.id')) {
       const s = by.get(N(l.intent_in)), u = N(l.entity_in), t = N(l.type);
       if (s && u === (K.own || {}).id) s.said = true;      // (it says so by the app's own entity: the older one is a field of a profile as well)
       if (!s || K.ids.includes(u)) continue;
@@ -235,10 +235,10 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     // which of the entities it names are spaces, and which intents are a later part of a long saved reply (the first part is the skill)
     const isSpace = await spacesApp.among([...new Set([...by.values()].flatMap(s => s.names))]);
     const E = await pms.engine.ids().catch(() => null), part = E ? N(E.field.get('PartNumber')) || 0 : 0;
-    const isListing = new Set(plain.length && E ? (await mench.links(q, { entity_in: N(E.kind.get('Listings')) || 0, entity_out: plain, type: INCLUDE, alone: true }, 'entity_out AS id')).map(r => N(r.id)) : []);
+    const isListing = new Set(plain.length && E ? (await mench.links(q, { entity_in: N(E.kind.get('Listings')) || 0, entity_out: plain, entity_type: INCLUDE, alone: true }, 'entity_out AS id')).map(r => N(r.id)) : []);
     // what an AI model wrote is a suggestion, for whoever asked it: the writer of what it answered. One that only speaks of the skills in a sentence of its answer suggests none: it names them on a line of its own
     const bots = new Set((await models([...new Set([...by.values()].map(s => s.creator))])).map(m => N(m.id))), theirs = bots.size ? [...by.values()].filter(s => bots.has(s.creator)).map(s => s.id) : [], isApp = new Set((await many.apps()).map(a => a.id)), isAgent = plain.length ? await agents(plain) : new Set();
-    const askers = new Map((theirs.length ? await mench.links(q, { with: { p: 'intent_out' }, intent_in: theirs, type: ANSWERS, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_in, p.creator', 'l.id') : []).map(r => [N(r.intent_in), N(r.creator)]));
+    const askers = new Map((theirs.length ? await mench.links(q, { with: { p: 'intent_out' }, intent_in: theirs, entity_type: ANSWERS, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_in, p.entity_creator AS creator', 'l.id') : []).map(r => [N(r.intent_in), N(r.creator)]));
     for (const s of by.values()) { s.agents = s.plain.filter(id => isAgent.has(id)); s.listings = s.plain.filter(id => isListing.has(id)); s.spaces = s.names.filter(id => isSpace.has(id)); s.apps = s.plain.filter(id => isApp.has(id)); s.places = s.spaces.length || bots.has(s.creator) ? s.spaces : s.apps; if (bots.has(s.creator)) { const body = await bareOf(s.body), alone = [...body.matchAll(/^[ \t]*@(\d+)[ \t]*$/gm)].map(m => N(m[1])); Object.assign(s, { bot: true, asker: askers.get(s.id) || 0, body, mentions: s.mentions.filter(id => new RegExp('@' + id + '(?!\\d)').test(body)), refs: s.plain.filter(id => alone.includes(id)), runs: runsAt(body, [K.loopsAs, 'Loops']) }); if (!K.ids.some(id => alone.includes(id))) s.part = true; } s.part = s.part || (!!part && s.names.includes(part)); delete s.plain; }
     return [...by.values()].filter(s => !s.part);
   }
@@ -289,11 +289,11 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     // who wrote each, and the skill it stands under: one another skill leads to
     const who = new Map((mine.length ? await mench.entities(q, { id: [...new Set(mine.map(s => s.creator))] }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []).map(u => [N(u.id), u]));
     const up = new Map();
-    if (ids.length > 1) for (const [i, l] of (await mench.links(q, { type: NEXT, intent_in: ids, intent_out: ids, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_in, l.intent_out', 'l.num NULLS LAST, l.id')).entries()) if (!up.has(N(l.intent_out)) && N(l.intent_in) !== N(l.intent_out)) up.set(N(l.intent_out), { id: N(l.intent_in), place: i });
+    if (ids.length > 1) for (const [i, l] of (await mench.links(q, { entity_type: NEXT, intent_in: ids, intent_out: ids, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_in, l.intent_out', 'l.num NULLS LAST, l.id')).entries()) if (!up.has(N(l.intent_out)) && N(l.intent_in) !== N(l.intent_out)) up.set(N(l.intent_out), { id: N(l.intent_in), place: i });
     // what a connection keeps of a saved reply besides its words: its folder and its language
     const E = await pms.engine.ids().catch(() => null), fField = E ? N(E.field.get('ReplyFolder')) || 0 : 0, lField = E ? N(E.field.get('Language')) || 0 : 0, kept = new Map();
     const brought = mine.filter(s => conns.has(s.creator)).map(s => s.id);
-    if (brought.length && (fField || lField)) for (const l of await mench.links(q, { intent_in: brought, entity_in: [fField, lField].filter(Boolean), type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'intent_in, entity_in, value', 'id')) {
+    if (brought.length && (fField || lField)) for (const l of await mench.links(q, { intent_in: brought, entity_in: [fField, lField].filter(Boolean), entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'intent_in, entity_in, value', 'id')) {
       const k = kept.get(N(l.intent_in)) || {}; if (N(l.entity_in) === fField) k.folder = String(l.value).slice(0, 80); else k.language = String(l.value).slice(0, 12); kept.set(N(l.intent_in), k);
     }
     // the tags: the entities the skills reference that say what they are about, and the folders their connections kept them in
@@ -370,7 +370,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
   }
   // the yes or the no, on its list for that place, with the version they read. The last word stands alone
   const answered = (site, me, at, place, s, yes) => together(pool, async run => {
-    const had = (await mench.links(run, { type: LISTED, entity_out: [at.yes, at.no], entity_in: place, intent_in: s.id }, 'l.id', 'l.id')).map(r => N(r.id)); await mench.write(run, site.id, me.id, LISTED, { entity_in: place, entity_out: yes ? at.yes : at.no, intent_in: s.id, num: s.version, replaces: had.pop() || null });
+    const had = (await mench.links(run, { entity_type: LISTED, entity_out: [at.yes, at.no], entity_in: place, intent_in: s.id }, 'l.id', 'l.id')).map(r => N(r.id)); await mench.write(run, site.id, me.id, LISTED, { entity_in: place, entity_out: yes ? at.yes : at.no, intent_in: s.id, num: s.version, replaces: had.pop() || null });
     for (const id of had) await mench.write(run, site.id, me.id, REMOVAL, { replaces: id });
   });
   // What whoever asked says to a loop an AI model suggested. With a yes it is written as a loop of theirs: the words they read, when it runs, what it names, and whom it asks: the AI models it names, or else the one that wrote it

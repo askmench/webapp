@@ -45,7 +45,7 @@ const css = () => rules(now), of = (/** @type {string} */ name, dark = false) =>
 const mark = () => require('crypto').createHash('sha256').update(css()).digest('hex').slice(0, 6);
 /** what a site wears of its own @param {Mench.Query} q @param {number} site */
 async function worn(q, site) {
-  const ids = now.map(x => x.id).filter(id => id > 0), rows = N(site) && ids.length ? await mench.links(q, { entity_out: N(site), entity_in: ids, type: INCLUDE, alone: true }, 'l.entity_in AS id, l.value', 'l.id') : [];
+  const ids = now.map(x => x.id).filter(id => id > 0), rows = N(site) && ids.length ? await mench.links(q, { entity_out: N(site), entity_in: ids, entity_type: INCLUDE, alone: true }, 'l.entity_in AS id, l.value', 'l.id') : [];
   return now.map(x => ({ name: x.name, pair: pairOf((rows.filter(r => N(r.id) === x.id).pop() || {}).value) })).filter(/** @returns {x is { name: string, pair: Pair }} */ x => !!x.pair);
 }
 /** ...as rules: '' where it wears none @param {Mench.Query} q @param {number} site */

@@ -45,7 +45,7 @@ const N = Number;                // the longest written answer
 async function marksOf(q, ids, sign = 0) {
   const out = new Map();
   if (!ids.length) return out;
-  for (const r of await mench.links(q, { type: TYPE.mention, intent_in: ids, entity_in: sign ? [...MARKS, sign] : MARKS, intent_out: mench.NONE }, 'intent_in, entity_in, value', 'id')) {
+  for (const r of await mench.links(q, { entity_type: TYPE.mention, intent_in: ids, entity_in: sign ? [...MARKS, sign] : MARKS, intent_out: mench.NONE }, 'intent_in, entity_in, value', 'id')) {
     const m = out.get(String(r.intent_in)) || { input: null, inputs: [], required: false, pay: false, invoice: false }, u = N(r.entity_in);
     // every form the intent references is asked, together, in the order the intent names them; an intent picks one or several,
     // never both: the first of the two it names
@@ -86,7 +86,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
   async function mine(me, root, ids) {
     const out = { started: false, done: {} };
     if (!me || !ids.length) return out;
-    const rows = await mench.links(q, { with: { 'u?': 'entity_out' }, entity_in: me.id, type: [TYPE.start, TYPE.went, TYPE.skip, TYPE.choose], intent_in: ids, if: '((l.type = :choose AND l.intent_out = ANY(:ids)) OR (l.type <> :choose AND l.intent_out = :root))', given: { choose: TYPE.choose, ids, root } }, `l.type, l.intent_in, l.intent_out, ${SAID('l')} AS value, u.handle AS file`, 'l.id');
+    const rows = await mench.links(q, { with: { 'u?': 'entity_out' }, entity_in: me.id, entity_type: [TYPE.start, TYPE.went, TYPE.skip, TYPE.choose], intent_in: ids, if: '((l.entity_type = :choose AND l.intent_out = ANY(:ids)) OR (l.entity_type <> :choose AND l.intent_out = :root))', given: { choose: TYPE.choose, ids, root } }, `l.entity_type AS type, l.intent_in, l.intent_out, ${SAID('l')} AS value, u.handle AS file`, 'l.id');
     const walked = new Set();                                 // gone through from this start
     for (const r of rows) {
       const t = N(r.type), at = String(r.intent_in), d = out.done[at] || (out.done[at] = {});
@@ -107,7 +107,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       const again = per ? new Set((await mench.links(q, { entity_in: per, intent_in: rest, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(r => String(r.intent_in))) : new Set();
       for (const id of again) delete out.done[id];
       const once = rest.filter(id => !again.has(id));
-      if (once.length) for (const r of await mench.links(q, { with: { 'u?': 'entity_out' }, entity_in: me.id, type: [TYPE.went, TYPE.skip], intent_in: once, intent_out: { not: root } }, `l.type, l.intent_in, ${SAID('l')} AS value, u.handle AS file`, 'l.id')) {
+      if (once.length) for (const r of await mench.links(q, { with: { 'u?': 'entity_out' }, entity_in: me.id, entity_type: [TYPE.went, TYPE.skip], intent_in: once, intent_out: { not: root } }, `l.entity_type AS type, l.intent_in, ${SAID('l')} AS value, u.handle AS file`, 'l.id')) {
         const at = String(r.intent_in), d = out.done[at] || (out.done[at] = {});
         d.skipped = N(r.type) === TYPE.skip; d.elsewhere = true;
         const v = String(r.value || '');
@@ -130,15 +130,15 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
     if (!mayStep(me.id)) throw new Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
     const tag = s => String(s || '').replace(/^#/, '').toLowerCase();
     return together(pool, async run => {
-      const intents = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.active_intents p WHERE lower(p.hashtag) = ANY($1)`, [[...new Set([tag(body.root), tag(body.intent)])], LIMITS]);
+      const intents = await run(`SELECT p.id, p.hashtag, p.entity_creator AS creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.active_intents p WHERE lower(p.hashtag) = ANY($1)`, [[...new Set([tag(body.root), tag(body.intent)])], LIMITS]);
       const root = intents.find(p => p.hashtag.toLowerCase() === tag(body.root)), intent = intents.find(p => p.hashtag.toLowerCase() === tag(body.intent));
       if (!root || !intent) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
       for (const p of [root, intent]) if (!p.open && !p.granted && N(p.creator) !== me.id && !may(me, 'MayOpenLimitedIntents')) throw new Refuse(Sx('SayThatIntentIsNotOpenToYou', "That {intent} is not open to you"));
       const isRoot = String(root.id) === String(intent.id);
-      if (!isRoot && !(await run(`WITH RECURSIVE t(id) AS (SELECT $1::bigint UNION SELECT l.intent_out FROM t JOIN mench.active_links l ON l.intent_in = t.id AND l.type = $2 AND l.intent_out IS NOT NULL) SELECT 1 FROM t WHERE t.id = $3 LIMIT 1`, [root.id, TYPE.next, intent.id])).length) throw new Say(Sx('SayThatIntentIsNotPartOfThisTree', "That {intent} is not part of this tree"));
+      if (!isRoot && !(await run(`WITH RECURSIVE t(id) AS (SELECT $1::bigint UNION SELECT l.intent_out FROM t JOIN mench.active_links l ON l.intent_in = t.id AND l.entity_type = $2 AND l.intent_out IS NOT NULL) SELECT 1 FROM t WHERE t.id = $3 LIMIT 1`, [root.id, TYPE.next, intent.id])).length) throw new Say(Sx('SayThatIntentIsNotPartOfThisTree', "That {intent} is not part of this tree"));
       const m = (await marksOf(run, [String(intent.id)], await sign())).get(String(intent.id)) || { input: null, required: false, pay: false };
       if (m.pay && !(await onSale(run, root.id, intent.id))) throw new Say(Sx('SayThisIsNotOnSaleNow', "This is not on sale now"));
-      const kids = await run(`SELECT p.id, p.hashtag, p.creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_out WHERE l.type = $3 AND l.intent_in = $1 AND l.entity_in IS NULL AND l.entity_out IS NULL`, [intent.id, LIMITS, TYPE.next]);
+      const kids = await run(`SELECT p.id, p.hashtag, p.entity_creator AS creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_out WHERE l.entity_type = $3 AND l.intent_in = $1 AND l.entity_in IS NULL AND l.entity_out IS NULL`, [intent.id, LIMITS, TYPE.next]);
       const open = kids.filter(k => k.open || k.granted || N(k.creator) === me.id || may(me, 'MayOpenLimitedIntents'));
       let interactions = 0;
       const add = async (type, c) => { await mench.write(run, site.id, me.id, type, { entity_in: me.id, entity_out: c.entity_out, intent_in: c.intent_in, intent_out: c.intent_out, value: c.value || await noise(type) }); interactions++; };
@@ -188,10 +188,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       const skipped = kinds.length > 0 && (many ? !any : choice ? open.length > 0 && !picks.length : asksFile ? !file : !answered);
 
       // the tree is started once, at its first intent
-      if (!(await mench.links(run, { type: TYPE.start, entity_in: me.id, intent_in: root.id, intent_out: root.id }, '1', '', 1)).length) await add(TYPE.start, { intent_in: root.id, intent_out: root.id });
+      if (!(await mench.links(run, { entity_type: TYPE.start, entity_in: me.id, intent_in: root.id, intent_out: root.id }, '1', '', 1)).length) await add(TYPE.start, { intent_in: root.id, intent_out: root.id });
       // going through the intent: one link, of the type that says whether it was answered or passed. The first intent is
       // marked by Start already, and gets a link of its own only when it asked something.
-      const had = await mench.links(run, { type: [TYPE.went, TYPE.skip], entity_in: me.id, intent_in: intent.id, intent_out: root.id }, 'id, type, value, entity_out', 'id'), at = together$.AT(me.id, intent.id, root.id), were = await mench.links(run, at, 'id, entity_out, value', 'id');
+      const had = await mench.links(run, { entity_type: [TYPE.went, TYPE.skip], entity_in: me.id, intent_in: intent.id, intent_out: root.id }, 'id, entity_type AS type, value, entity_out', 'id'), at = together$.AT(me.id, intent.id, root.id), were = await mench.links(run, at, 'id, entity_out, value', 'id');
       const type = skipped ? TYPE.skip : TYPE.went, need = !isRoot || answered || !!file || skipped;
       const same = had.find(h => N(h.type) === type && String(QUIET.test(h.value || '') ? '' : h.value || '') === value && String(h.entity_out || '') === String(file ? file.id : ''));
       await gone(had.filter(h => h !== same || !need).map(h => h.id));
@@ -202,7 +202,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, IS_FILE, GRANTED = () => 'false'
       for (const [list, v] of several.rest) if (!stays.some(w => N(w.entity_out) === list)) await add(at.type, { intent_in: intent.id, intent_out: root.id, entity_out: list, value: v });
       // the picks: the ones no longer picked are taken back, the new ones written
       if (choice) {
-        const was = await mench.links(run, { type: TYPE.choose, entity_in: me.id, intent_in: intent.id, intent_out: kids.map(k => k.id) }, 'id, intent_out');
+        const was = await mench.links(run, { entity_type: TYPE.choose, entity_in: me.id, intent_in: intent.id, intent_out: kids.map(k => k.id) }, 'id, intent_out');
         const keep = new Set(picks.map(k => String(k.id)));
         await gone(was.filter(w => !keep.has(String(w.intent_out))).map(w => w.id));
         for (const k of picks) if (!was.some(w => String(w.intent_out) === String(k.id))) await add(TYPE.choose, { intent_in: intent.id, intent_out: k.id });

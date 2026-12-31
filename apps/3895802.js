@@ -63,7 +63,7 @@ module.exports = ({ q, pool, keys, ai, log = () => {}, Say }) => {
   /* ---------- the Artificial Analysis key ---------- */
   async function keyLink(run, me, at) {      // each of theirs that opens: { id, key }
     const site = await keys(), key = r => { try { return String(JSON.parse(sitekey.unlock(site, me.id, r.value)).k || ''); } catch (e) { return ''; } };
-    return (await mench.links(run, { type: FOLLOW, entity_in: at.artificialanalysis, entity_out: me.id, alone: true }, 'id, value', 'id DESC')).map(r => ({ id: r.id, key: key(r) })).filter(r => r.key);
+    return (await mench.links(run, { entity_type: FOLLOW, entity_in: at.artificialanalysis, entity_out: me.id, alone: true }, 'id, value', 'id DESC')).map(r => ({ id: r.id, key: key(r) })).filter(r => r.key);
   }
   async function keyFor(me) {
     const at = await ids(); if (!at.artificialanalysis) return null;
@@ -141,7 +141,7 @@ module.exports = ({ q, pool, keys, ai, log = () => {}, Say }) => {
     for (const v of out) v.offered = [{ handle: v.app.handle, who: v.app.who || v.app.name }, ...(routes.get(v.id) || []).filter(r => r.handle !== v.app.handle).map(r => ({ handle: r.handle, who: r.who, ids: r.ids }))];
     const entities = out.map(v => v.id), measures = ['InputPrice', 'OutputPrice', ...FACTS].map(h => [h, at[h.toLowerCase()]]).filter(x => x[1]);
     const facts = new Map();
-    if (entities.length && measures.length) for (const l of await mench.links(q, { entity_in: measures.map(x => x[1]), entity_out: entities, type: INCLUDE, alone: true }, 'l.id, l.entity_in, l.entity_out, l.value', 'l.id')) {
+    if (entities.length && measures.length) for (const l of await mench.links(q, { entity_in: measures.map(x => x[1]), entity_out: entities, entity_type: INCLUDE, alone: true }, 'l.id, l.entity_in, l.entity_out, l.value', 'l.id')) {
       const h = (measures.find(x => x[1] === N(l.entity_in)) || [])[0]; if (!h) continue;
       const f = facts.get(N(l.entity_out)) || {}; f[h] = { id: N(l.id), value: String(l.value ?? '') }; facts.set(N(l.entity_out), f);
     }
@@ -178,7 +178,7 @@ module.exports = ({ q, pool, keys, ai, log = () => {}, Say }) => {
   async function released(ids) {
     const at = await born.idsOf(q, ['ReleasedOn']), out = new Map();
     if (!at.releasedon || !ids.length) return out;
-    for (const l of await mench.links(q, { entity_in: at.releasedon, entity_out: ids, type: INCLUDE, alone: true }, 'l.entity_out, l.value', 'l.id'))
+    for (const l of await mench.links(q, { entity_in: at.releasedon, entity_out: ids, entity_type: INCLUDE, alone: true }, 'l.entity_out, l.value', 'l.id'))
       if (/^\d{4}-\d{2}-\d{2}/.test(String(l.value || ''))) out.set(N(l.entity_out), String(l.value).slice(0, 10));
     return out;
   }
@@ -199,7 +199,7 @@ module.exports = ({ q, pool, keys, ai, log = () => {}, Say }) => {
         iq: n(v, 'IntelligenceIndex'), tpt: n(v, 'TimePerTask'), cpt: n(v, 'CostPerTask'), score: parts.length ? Math.round(parts.reduce((s, x) => s + x, 0) / parts.length * 10) / 10 : null };
     }).sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || String(b.released).localeCompare(String(a.released)) || a.name.localeCompare(b.name));
     list.forEach((x, i) => { x.rank = x.score === null ? null : i + 1; });
-    const when = async h => { const id = at[h.toLowerCase()]; if (!id) return null; const [r] = await mench.links(q, { with: { c: 'id' }, entity_in: id, type: INCLUDE }, 'max(c.time) AS t'); return r && r.t ? new Date(r.t).toISOString() : null; };
+    const when = async h => { const id = at[h.toLowerCase()]; if (!id) return null; const [r] = await mench.links(q, { with: { c: 'id' }, entity_in: id, entity_type: INCLUDE }, 'max(c.time) AS t'); return r && r.t ? new Date(r.t).toISOString() : null; };
     const facts = may(me, 'MayImportFacts'), aaOn = facts ? !!(await keyFor(me)) : undefined;
     // the ones their makers shut down, the last one first: each app's lists say whose it is, a list it was taken off since among them
     const apps = await ai.apps(), were = off.size ? (await ai.writersOf([...off.keys()], apps)).filter((r, i, all) => all.findIndex(x => x.id === r.id) === i) : [], out = were.length ? await released(were.map(r => r.id)) : new Map();

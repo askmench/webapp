@@ -56,7 +56,7 @@ function cities(homes) { const by = new Map(); for (const x of homes) if (x.city
 
 /* `paces`: the stays of a member's homes (apps/3900176.js) */
 module.exports = ({ q, born, paces, now = Date.now }) => {
-  const types = async () => { const list = N(await born.idOf(q, WHOLE).catch(() => 0)), rows = list ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: list, type: INCLUDE, alone: true }, `coalesce(nullif(u.name, ''), u.handle) AS name`) : []; return rows.length ? new Set(rows.map(r => low(r.name))) : null; };
+  const types = async () => { const list = N(await born.idOf(q, WHOLE).catch(() => 0)), rows = list ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: list, entity_type: INCLUDE, alone: true }, `coalesce(nullif(u.name, ''), u.handle) AS name`) : []; return rows.length ? new Set(rows.map(r => low(r.name))) : null; };
   const kept = new Map();      // by the member: a year of nights is counted anew every few hours
   /** the homes of this member, each for itself. null while their bookings are still being read */
   async function of(me) {

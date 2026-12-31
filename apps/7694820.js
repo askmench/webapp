@@ -94,7 +94,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
 
   // A member's documents: every intent of theirs that says where it came from, the newest first, each with its parts counted and the entity it is about
   async function docs(me, k, run = q) {
-    const rows = await mench.intents(run, { creator: me.id, if: `EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = :app AND l.type = :mention AND ${DOCUMENT('l.value')} AND l.entity_out IS NULL AND l.intent_out IS NULL)`, given: { app: k.app, mention: MENTION, ext: NEXT, limits: LIMITS } }, `p.id, p.hashtag, p.body, (SELECT m.value FROM mench.active_links m WHERE m.intent_in = p.id AND m.entity_in = :app AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY m.id DESC LIMIT 1) AS source, (SELECT m.entity_in FROM mench.active_links m WHERE m.intent_in = p.id AND m.type = :mention AND m.entity_in <> :app AND m.entity_out IS NULL AND m.intent_out IS NULL AND coalesce(m.value, '') = '' ORDER BY m.id LIMIT 1) AS about, (SELECT count(*)::int FROM mench.active_links n WHERE n.intent_in = p.id AND n.type = :ext AND n.intent_out IS NOT NULL AND n.entity_in IS NULL AND n.entity_out IS NULL) AS parts, (SELECT coalesce(sum(length(b.body)), 0)::int FROM mench.active_links n JOIN mench.active_intents b ON b.id = n.intent_out WHERE n.intent_in = p.id AND n.type = :ext AND n.entity_in IS NULL AND n.entity_out IS NULL) AS chars, (SELECT x.entity_in FROM mench.active_links x WHERE x.intent_in = p.id AND x.type = ANY(:limits::bigint[]) AND x.entity_in IS NOT NULL AND x.intent_out IS NULL ORDER BY x.id LIMIT 1) AS only`, 'p.id DESC', MOST.docs);
+    const rows = await mench.intents(run, { entity_creator: me.id, if: `EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = :app AND l.entity_type = :mention AND ${DOCUMENT('l.value')} AND l.entity_out IS NULL AND l.intent_out IS NULL)`, given: { app: k.app, mention: MENTION, ext: NEXT, limits: LIMITS } }, `p.id, p.hashtag, p.body, (SELECT m.value FROM mench.active_links m WHERE m.intent_in = p.id AND m.entity_in = :app AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY m.id DESC LIMIT 1) AS source, (SELECT m.entity_in FROM mench.active_links m WHERE m.intent_in = p.id AND m.entity_type = :mention AND m.entity_in <> :app AND m.entity_out IS NULL AND m.intent_out IS NULL AND coalesce(m.value, '') = '' ORDER BY m.id LIMIT 1) AS about, (SELECT count(*)::int FROM mench.active_links n WHERE n.intent_in = p.id AND n.entity_type = :ext AND n.intent_out IS NOT NULL AND n.entity_in IS NULL AND n.entity_out IS NULL) AS parts, (SELECT coalesce(sum(length(b.body)), 0)::int FROM mench.active_links n JOIN mench.active_intents b ON b.id = n.intent_out WHERE n.intent_in = p.id AND n.entity_type = :ext AND n.entity_in IS NULL AND n.entity_out IS NULL) AS chars, (SELECT x.entity_in FROM mench.active_links x WHERE x.intent_in = p.id AND x.entity_type = ANY(:limits::bigint[]) AND x.entity_in IS NOT NULL AND x.intent_out IS NULL ORDER BY x.id LIMIT 1) AS only`, 'p.id DESC', MOST.docs);
     return rows.map(r => ({ id: N(r.id), intent: r.hashtag, title: oneLine(lib.tidy(String(r.body || '')).split('\n')[0].replace(/⁠/g, ''), MOST.title), parts: N(r.parts), chars: N(r.chars) || String(r.body || '').length, only: N(r.only) || 0, about: N(r.about) || 0, source: sourceRead(r.source) }));
   }
   async function page(site, me, { of = '' } = {}) {      // of: the entity whose Context this was opened from
@@ -110,7 +110,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
         source: r ? { kind: 'kept', name: r.name } : d.source ? { kind: d.source.kind === 'w' ? 'web' : 'file', name: d.source.name.replace(/%40/g, '@') } : null }; }) };
   }
   const count = async me => { if (!me || me.viaKey) return 0; const k = await known(); if (!k.app) return 0;
-    return N((await mench.intents(q, { creator: me.id, if: `EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = :app AND l.type = :mention AND ${DOCUMENT('l.value')} AND l.entity_out IS NULL AND l.intent_out IS NULL)`, given: { app: k.app, mention: MENTION } }, 'count(*)::int AS n'))[0].n); };
+    return N((await mench.intents(q, { entity_creator: me.id, if: `EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = :app AND l.entity_type = :mention AND ${DOCUMENT('l.value')} AND l.entity_out IS NULL AND l.intent_out IS NULL)`, given: { app: k.app, mention: MENTION } }, 'count(*)::int AS n'))[0].n); };
 
   // A page at a web address, read: { url, title, parts, chars, over }. Each step it is sent on to is checked as the first was
   async function fetched(me, typed) {
@@ -150,7 +150,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
   const cut = text => reader.partsOf(lib.tidy(text), lib).parts;
   async function dropped(site, me, id) {
     let interactions = 0; const own = { id: me.id, admin: false };
-    for (const p of await mench.intents(q, { creator: me.id, body: mench.SOME, if: '(p.id = :id OR p.id IN (SELECT n.intent_out FROM mench.active_links n WHERE n.intent_in = :id AND n.type = :ext AND n.entity_in IS NULL AND n.entity_out IS NULL))', given: { id: N(id), ext: NEXT } }, 'p.id, p.hashtag', 'p.id = :id, p.id'))
+    for (const p of await mench.intents(q, { entity_creator: me.id, body: mench.SOME, if: '(p.id = :id OR p.id IN (SELECT n.intent_out FROM mench.active_links n WHERE n.intent_in = :id AND n.entity_type = :ext AND n.entity_in IS NULL AND n.entity_out IS NULL))', given: { id: N(id), ext: NEXT } }, 'p.id, p.hashtag', 'p.id = :id, p.id'))
       interactions += (await manage.removeIntent(site, own, String(p.id), { confirm: '#' + p.hashtag })).interactions;
     return interactions;
   }
@@ -178,7 +178,7 @@ module.exports = ({ pool, q, pub, manage, outbound, LIMITS = [], pms = () => nul
   async function mine(me, k, tag, run = q) {
     const d = (await docs(me, k, run)).find(x => String(x.intent).toLowerCase() === String(tag || '').replace(/^#/, '').toLowerCase());
     if (!d || !d.source) throw new Say(Sx('SayThatIsNotADocumentYouAddedHere', "That is not a document you added here"));
-    d.leads = await mench.links(run, { with: { p: 'intent_out' }, intent_in: d.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE, 'p.creator': me.id }, 'p.id, p.hashtag, p.body', 'l.num NULLS LAST, l.id');
+    d.leads = await mench.links(run, { with: { p: 'intent_out' }, intent_in: d.id, entity_type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE, 'p.entity_creator': me.id }, 'p.id, p.hashtag, p.body', 'l.num NULLS LAST, l.id');
     return d;
   }
   // a repository of the member's, by its intent's hashtag, or null

@@ -51,14 +51,14 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, bosses
 
   // the bookings on the list now: booking id → the link that places it
   async function listed(k) {
-    return new Map((await mench.links(q, { entity_in: k.list, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'id, entity_out', 'id')).map(r => [N(r.entity_out), N(r.id)]));
+    return new Map((await mench.links(q, { entity_in: k.list, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'id, entity_out', 'id')).map(r => [N(r.entity_out), N(r.id)]));
   }
   // the task of each booking: the newest task of `me` that references the booking and @Unassigned, by booking id
   async function tasksOf(k, me, bookingIds) {
     if (!bookingIds.length || !k.todo) return new Map();
     const rows = await q(`SELECT DISTINCT ON (b.entity_in) b.entity_in AS booking, p.hashtag FROM mench.active_intents p
-        JOIN mench.active_links b ON b.intent_in = p.id AND b.type = $4 AND b.entity_in = ANY($3::bigint[]) AND b.intent_out IS NULL AND b.entity_out IS NULL
-      WHERE p.body IS NOT NULL AND ($1::bigint = 0 OR p.creator = $1)
+        JOIN mench.active_links b ON b.intent_in = p.id AND b.entity_type = $4 AND b.entity_in = ANY($3::bigint[]) AND b.intent_out IS NULL AND b.entity_out IS NULL
+      WHERE p.body IS NOT NULL AND ($1::bigint = 0 OR p.entity_creator = $1)
         AND EXISTS (SELECT 1 FROM mench.active_links u WHERE u.intent_in = p.id AND u.entity_in = $2 AND u.intent_out IS NULL AND u.entity_out IS NULL)
         AND EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = p.id AND t.entity_in = $5 AND t.intent_out IS NULL AND t.entity_out IS NULL)
       ORDER BY b.entity_in, p.id DESC`, [me ? me.id : 0, k.list, bookingIds, MENTION, k.todo]);
@@ -170,7 +170,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, bosses
     const seen = await portfolio.parked(me, { wait: 8000, also: [...on.keys()] });
     if (!seen) return { ok: true, ready: true, loading: true, rows: [], loops: await loopsOf(k) };
     const rows = [...on.keys()].map(id => seen.also.get(id)).filter(x => x && x.state === 'parked' && x.keepers.some(c => keepers.has(c)));      // (one given a unit since is no longer waiting, though the next check takes it off the list)
-    const when = new Map((await mench.links(q, { with: { c: 'id' }, id: rows.map(x => on.get(x.id)) }, 'l.entity_out, c.time, l.creator')).map(r => [N(r.entity_out), r.time]));
+    const when = new Map((await mench.links(q, { with: { c: 'id' }, id: rows.map(x => on.get(x.id)) }, 'l.entity_out, c.time, l.entity_creator AS creator')).map(r => [N(r.entity_out), r.time]));
     const tks = await tasksOf(k, null, rows.map(x => x.id)), pages = await pms.listingPages(me, 'Reservations', rows.map(x => x.id), 'Reservations').catch(() => new Map());
     const states = new Map(await Promise.all([...new Set(tks.values())].map(async tag => { const t = await tasks.one(null, me, tag).catch(() => null); return [tag, t && t.hashtag ? { state: t.state || 'Pending', people: (t.people || []).map(p => p.name || p.handle).slice(0, 3) } : null]; })));
     const out = rows.sort((a, b) => (a.in || '').localeCompare(b.in || '')).map(x => {
@@ -187,7 +187,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, bosses
     const run = N(await born.idOf(q, 'LoopRun').catch(() => 0)), kinds = N(await born.idOf(q, 'LoopViewKinds').catch(() => 0));
     const rows = await mench.intents(q, { body: mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.active_links u WHERE u.intent_in = p.id AND u.entity_in = :list AND u.intent_out IS NULL AND u.entity_out IS NULL) AND EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_in = p.id AND s.entity_in = :loops AND s.intent_out IS NULL AND s.entity_out IS NULL)', given: { list: k.list, loops: k.loops } }, 'p.id, p.hashtag, (SELECT l.value FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = :loops AND l.intent_out IS NULL AND l.entity_out IS NULL ORDER BY l.id DESC LIMIT 1) AS every', 'p.id', 5);
     return Promise.all(rows.map(async r => {
-      const [last] = run ? await mench.links(q, { with: { c: 'id', u: 'entity_out' }, intent_out: r.id, type: LISTED, if: `(l.entity_out = :run OR l.entity_out IN (SELECT k.entity_out FROM mench.active_links k WHERE k.entity_in = :kinds AND k.type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL))`, given: { run, kinds } }, 'c.time, l.value, CASE WHEN l.entity_out <> :run THEN u.name END AS state', 'l.id + 0 DESC', 1) : [];      // (how the run stands, by the name of the list its view stands on)
+      const [last] = run ? await mench.links(q, { with: { c: 'id', u: 'entity_out' }, intent_out: r.id, entity_type: LISTED, if: `(l.entity_out = :run OR l.entity_out IN (SELECT k.entity_out FROM mench.active_links k WHERE k.entity_in = :kinds AND k.entity_type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL))`, given: { run, kinds } }, 'c.time, l.value, CASE WHEN l.entity_out <> :run THEN u.name END AS state', 'l.id + 0 DESC', 1) : [];      // (how the run stands, by the name of the list its view stands on)
       return { hashtag: r.hashtag, every: r.every || '', last: last ? { time: last.time, said: [last.state, last.value].filter(Boolean).join(': ').slice(0, 300) } : null };
     }));
   }
@@ -206,7 +206,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, bosses
     const k = await ids(); if (!k.list) return 0;
     const keepers = (await portfolio.keepersOf(me)).map(N); if (!keepers.length) return 0;
     const now = await portfolio.parked(me, { wait: 3000 }); if (now) return now.rows.filter(x => x.keepers.some(c => keepers.includes(c))).length;
-    const [r] = await mench.links(q, { entity_in: k.list, type: INCLUDE, entity_out: mench.SOME, alone: true, if: 'EXISTS (SELECT 1 FROM mench.active_links c WHERE c.entity_out = l.entity_out AND c.creator = ANY(:keepers::bigint[]) AND c.intent_in IS NULL AND c.intent_out IS NULL)', given: { keepers } }, 'count(*) AS n');
+    const [r] = await mench.links(q, { entity_in: k.list, entity_type: INCLUDE, entity_out: mench.SOME, alone: true, if: 'EXISTS (SELECT 1 FROM mench.active_links c WHERE c.entity_out = l.entity_out AND c.entity_creator = ANY(:keepers::bigint[]) AND c.intent_in IS NULL AND c.intent_out IS NULL)', given: { keepers } }, 'count(*) AS n');
     return N(r.n);
   }
   return { check, loopRun, page, act, count };

@@ -150,13 +150,13 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
 
   // One task, read whole from Mench. `history`: how many of its messages to give (a task has one); `artifacts`: whether to give its answers.
   async function taskOf(me, rec, where, { history, artifacts = true } = {}) {
-    const t = await lists(), [intent] = await mench.intents(q, { id: rec.intent, creator: me.id }, 'p.id, p.hashtag, p.body');
+    const t = await lists(), [intent] = await mench.intents(q, { id: rec.intent, entity_creator: me.id }, 'p.id, p.hashtag, p.body');
     // the answers this member asked for, oldest first; and the answers that failed
-    const answers = intent ? await mench.links(q, { with: { p: 'intent_in', u: 'p.creator', c: 'p.id' }, intent_out: rec.intent, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))`, given: { me: me.id, asks: ASKS() } }, 'p.id, p.hashtag, p.body, u.handle, u.name, c.time', 'p.id', 40) : [];
-    const failures = intent && t.failed ? await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: t.failed, intent_out: rec.intent, entity_in: me.id }, 'l.value, c.time', 'l.id', 40) : [];
+    const answers = intent ? await mench.links(q, { with: { p: 'intent_in', u: 'p.entity_creator', c: 'p.id' }, intent_out: rec.intent, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))`, given: { me: me.id, asks: ASKS() } }, 'p.id, p.hashtag, p.body, u.handle, u.name, c.time', 'p.id', 40) : [];
+    const failures = intent && t.failed ? await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: t.failed, intent_out: rec.intent, entity_in: me.id }, 'l.value, c.time', 'l.id', 40) : [];
     const flow = rec.flags.includes('w');
     // the run this intent set off, where it is done or ended (apps/5706747.js)
-    const ran = flow && intent ? (await mench.links(q, { type: LISTED, entity_out: t.over, entity_in: me.id, intent_in: rec.intent }, '1', '', 1)).length > 0 : false;
+    const ran = flow && intent ? (await mench.links(q, { entity_type: LISTED, entity_out: t.over, entity_in: me.id, intent_in: rec.intent }, '1', '', 1)).length > 0 : false;
     const last = Math.max(rec.at, ...answers.map(a => new Date(a.time).getTime()), ...failures.map(f => new Date(f.time).getTime()));
     const state = stateOf({ asked: rec.asked.length, answers: answers.length, failures: failures.length, flow, ran, every: rec.flags.includes('e'), batch: rec.flags.includes('b'), removed: !intent, age: now() - rec.at, quiet: now() - last });
     const by = [...new Set(answers.map(a => a.name || a.handle))].slice(0, 6).join(', ');
@@ -171,7 +171,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
       out.artifacts = [];
       for (const a of answers) {
         // an answer is its lead and the ideas the lead leads to, each an intent of the same writer
-        const ideas = await mench.links(q, { with: { p: 'intent_out', p2: 'intent_in' }, intent_in: a.id, type: NEXT, if: 'p.creator = p2.creator' }, 'p.body', 'l.id', MOST.ideas);
+        const ideas = await mench.links(q, { with: { p: 'intent_out', p2: 'intent_in' }, intent_in: a.id, entity_type: NEXT, if: 'p.entity_creator = p2.entity_creator' }, 'p.body', 'l.id', MOST.ideas);
         const lead = spoken(await said(a.body)), rest = []; for (const i of ideas) rest.push(spoken(await said(i.body)));
         const words = [lead, ...rest].filter(Boolean).join('\n\n').slice(0, MOST.words);
         out.artifacts.push({ artifactId: String(a.id), name: (lead.split('\n')[0] || '#' + a.hashtag).slice(0, 200), description: Sx('SayAnsweredBy4uj7', "Answered by {} (@{})", a.name || a.handle, a.handle), parts: [{ text: words || '#' + a.hashtag, mediaType: 'text/plain' }],
@@ -187,9 +187,9 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
   async function tipOf(me, context) {
     const t = await lists(), [r] = t.task ? await q(ROWS + ` AND l.num = $3 ORDER BY l.id DESC LIMIT 1`, [t.task, me.id, N(context)]) : [];
     if (!r) return null;
-    const [a] = await mench.links(q, { with: { p: 'intent_in' }, intent_out: N(r.intent_out), type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))`, given: { me: me.id, asks: ASKS() } }, 'p.hashtag', 'p.id + 0 DESC', 1);
+    const [a] = await mench.links(q, { with: { p: 'intent_in' }, intent_out: N(r.intent_out), entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))`, given: { me: me.id, asks: ASKS() } }, 'p.hashtag', 'p.id + 0 DESC', 1);
     if (a) return a.hashtag;
-    const [p] = await mench.intents(q, { id: N(r.intent_out), creator: me.id }, 'hashtag');
+    const [p] = await mench.intents(q, { id: N(r.intent_out), entity_creator: me.id }, 'hashtag');
     return p ? p.hashtag : null;
   }
 

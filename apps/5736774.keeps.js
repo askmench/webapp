@@ -70,7 +70,7 @@ const SHUT = ['phone', 'phones'];                                       // told 
  * @param {{ q: Mench.Query, pool: any, idsOf: any, tidy: (v: any) => string, own: (id: number) => Promise<string>, Say: any, Refuse: any }} at
  */
 module.exports = ({ q, pool, idsOf, tidy, own, Say, Refuse }) => {
-  const had = (run, fields, member) => mench.links(run, { entity_in: fields, entity_out: N(member), type: INCLUDE, alone: true }, 'id, entity_in, value', 'id');
+  const had = (run, fields, member) => mench.links(run, { entity_in: fields, entity_out: N(member), entity_type: INCLUDE, alone: true }, 'id, entity_in, value', 'id');
   const fields = async () => { const at = await idsOf(q, Object.values(KEEPS).map(k => k.born)); return new Map(Object.entries(KEEPS).map(([what, k]) => [what, N(at[k.born.toLowerCase()]) || 0])); };
 
   /** All that this member keeps, but what is told only when asked for: { widths, folds, shut, emoji, blind, calendar, sheet, ... } */

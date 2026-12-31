@@ -52,7 +52,7 @@ test('Mench\'s answer is put together in its own order, and an entity placed sin
   assert.strictEqual(t.kids[0].kids[0].about, 'About Everyone');
   assert.strictEqual(l.asked.filter(s => /WITH RECURSIVE/.test(s)).length, 1, 'the trees are read in one question');
   const sql = l.asked.find(s => /WITH RECURSIVE/.test(s));
-  assert.ok(/l\.type = \$2 AND l\.intent_in IS NULL AND l\.intent_out IS NULL/.test(sql) && sql.includes('ORDER BY ' + require('../listorder').UNDER('l')), 'the entries are not the entities placed under it, in Mench\'s order');
+  assert.ok(/l\.entity_type = \$2 AND l\.intent_in IS NULL AND l\.intent_out IS NULL/.test(sql) && sql.includes('ORDER BY ' + require('../listorder').UNDER('l')), 'the entries are not the entities placed under it, in Mench\'s order');
   assert.ok(/t\.own OR \(t\.upown AND NOT \(t\.id = ANY\(\$3::bigint\[\]\)\)\)/.test(sql) && /t\.depth < 3/.test(sql) && /LIMIT 60/.test(sql), 'a long list of Mench is walked into, or the read has no end');
   assert.deepStrictEqual(l.asked.find(x => /WITH RECURSIVE/.test(x)) && l.args[3].slice().sort(), [10, 11, 12, 13, 20], 'the entities this file wrote are not told to the read');
 });

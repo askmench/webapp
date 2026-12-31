@@ -199,10 +199,10 @@ async function read({ q, pub, by = async () => [], log = () => {} }) {
     if (!ids.has(r.born) && mine.has(N(r.creator))) ids.set(r.born, N(r.id));
   }
   // every skill of the core engine: the ones the code reads by name, and any other one of those wrote that references what they all reference
-  const byId = new Map(want.filter(k => ids.has(k)).map(k => [ids.get(k), k])), troubles = new Map(), said = [], each = state.of.map((id, i) => `AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = $${i + 2} AND k.type = ${MENTION} AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value IS NULL)`).join(' ');
-  const rows = await q(`SELECT p.id, p.hashtag, p.version, p.body, p.creator FROM mench.active_intents p WHERE p.id = ANY($1::bigint[])${state.of.length ? ` OR (p.id IN (SELECT k.intent_in FROM mench.active_links k WHERE k.entity_in = $${state.of.length + 1}) ${each})` : ''} ORDER BY p.id`, [[...byId.keys()], ...state.of]), names = await pub.lookup(q, rows.map(r => r.body), []);
+  const byId = new Map(want.filter(k => ids.has(k)).map(k => [ids.get(k), k])), troubles = new Map(), said = [], each = state.of.map((id, i) => `AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = $${i + 2} AND k.entity_type = ${MENTION} AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value IS NULL)`).join(' ');
+  const rows = await q(`SELECT p.id, p.hashtag, p.version, p.body, p.entity_creator AS creator FROM mench.active_intents p WHERE p.id = ANY($1::bigint[])${state.of.length ? ` OR (p.id IN (SELECT k.intent_in FROM mench.active_links k WHERE k.entity_in = $${state.of.length + 1}) ${each})` : ''} ORDER BY p.id`, [[...byId.keys()], ...state.of]), names = await pub.lookup(q, rows.map(r => r.body), []);
   // of a skill whose lines stand for entities: what each of them is called today, and the handle it was born with
-  const lined = [...byId].filter(([, k]) => declared.get(k).kinds.length).map(([id]) => id), refs = new Map(lined.length ? (await mench.links(q, { with: { u: 'entity_in' }, intent_in: lined, type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, `u.id, u.handle, u.name, ${born.BORN('u')} AS born`)).map(u => [String(u.handle).toLowerCase(), { id: N(u.id), name: u.name || u.handle, born: u.born }]) : []);
+  const lined = [...byId].filter(([, k]) => declared.get(k).kinds.length).map(([id]) => id), refs = new Map(lined.length ? (await mench.links(q, { with: { u: 'entity_in' }, intent_in: lined, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, `u.id, u.handle, u.name, ${born.BORN('u')} AS born`)).map(u => [String(u.handle).toLowerCase(), { id: N(u.id), name: u.name || u.handle, born: u.born }]) : []);
   for (const [id, key] of byId) {
     const spec = declared.get(key), row = rows.find(r => N(r.id) === id), had = held.get(key);
     if (!row && spec.spared) { held.delete(key); continue; }      // somebody took it away: what it told is not offered any more
@@ -220,7 +220,7 @@ async function read({ q, pub, by = async () => [], log = () => {} }) {
     else Object.assign(had, { id, hashtag: row ? row.hashtag : had.hashtag, version, ...more });
   }
   // the others, by the entities each is about: the first line of each its reference stands on, as the intent has it. One that somebody else offered counts once one of those said yes to it as it stands (apps/7704290.js)
-  const list = N((await born.idsOf(q, ['ApprovedSkills'])).approvedskills) || 0, agreed = new Set(list && state.of.length ? (await mench.links(q, { type: LISTED, entity_out: list, entity_in: state.of[1] }, 'l.intent_in, l.num, l.creator')).filter(l => mine.has(N(l.creator))).map(l => l.intent_in + ':' + l.num) : []);
+  const list = N((await born.idsOf(q, ['ApprovedSkills'])).approvedskills) || 0, agreed = new Set(list && state.of.length ? (await mench.links(q, { entity_type: LISTED, entity_out: list, entity_in: state.of[1] }, 'l.intent_in, l.num, l.entity_creator AS creator')).filter(l => mine.has(N(l.creator))).map(l => l.intent_in + ':' + l.num) : []);
   const others = rows.filter(r => !byId.has(N(r.id)) && (mine.has(N(r.creator)) || agreed.has(r.id + ':' + r.version))), found = new Map();
   for (const r of others) {
     const words = told(r.body, t => pub.named(t, names)); if (!words || compile(words).error) continue;
@@ -326,7 +326,7 @@ async function sayAnew({ pool, q, pub, site, by = tray.by, changes, log = () => 
     // words name one is the grammar's to say: the address of a mailbox does not, though the site in it is an entity)
     const parts = [says.was, says.now].flatMap(t => Mench.tokenize(t).flatMap(l => l.segs.filter(s => s.ref))), named = (/** @type {string} */ sign) => [...new Set(parts.filter(s => s.sign === sign).map(s => s.name))], at = await born.idsOf(q, named('@')), tags = await born.intentsOf(q, named('#'));
     const byNumber = (/** @type {string} */ t) => Mench.tokenize(t).map(l => l.segs.map(s => s.ref ? s.prefix + s.sign + ((s.sign === '@' ? at[s.name.toLowerCase()] : tags.get(s.name.toLowerCase())) || s.name) : s.text).join('')).join('\n'), c = { intent, was: byNumber(says.was), now: byNumber(says.now) };
-    const id = (await born.intentsOf(q, [c.intent])).get(c.intent.toLowerCase()), [p] = id ? await mench.intents(q, { id }, 'id, body, creator, hashtag') : [], alone = !!to && !was;
+    const id = (await born.intentsOf(q, [c.intent])).get(c.intent.toLowerCase()), [p] = id ? await mench.intents(q, { id }, 'id, body, entity_creator AS creator, hashtag') : [], alone = !!to && !was;
     if (!p || ![N(site.id), N(writer), N(who(own))].includes(N(p.creator)) || (alone ? String(p.hashtag).toLowerCase() !== intent.toLowerCase() : !String(p.body).includes(c.was) || (c.now.includes(c.was) && String(p.body).includes(c.now)))) continue;      // (what is added to a sentence keeps it: said once, and not at every start)
     await pub.publish(pool, q, { site, me: { id: who(own), admin: true }, text: alone ? String(p.body) : String(p.body).split(c.was).join(c.now), edit: N(p.id), ...(to ? { hashtag: to } : {}), language: 'en', trusted: true }).then(() => { said++; }, e => log('#' + c.intent + ' was not said anew: ' + String(e && e.message).slice(0, 160)));
   }

@@ -30,8 +30,8 @@ const TYPES = () => [RUNS, WORK];
 const works = l => Number(l.type) === WORK || (Number(l.type) === RUNS && (now.line === Infinity || Number(l.id) < now.line));
 /** Whether it names them an administrator of the task @param {{ type: any, id?: any }} l */
 const runs = l => Number(l.type) === RUNS && !works(l);
-/** `works` in SQL, of a link or of an interaction: the two kinds first, which an index finds. @param {string} a the letter it goes by there @param {string} [type] the column that says its kind @returns {string} */
-const WORKS = (a, type = 'type') => '(' + a + '.' + type + ' IN (' + TYPES().join(', ') + ')' + (now.line === Infinity ? '' : ' AND (' + a + '.' + type + ' = ' + WORK + ' OR ' + a + '.id < ' + Number(now.line) + ')') + ')';
+/** `works` in SQL, of a link or of an interaction: the two kinds first, which an index finds. @param {string} a the letter it goes by there @returns {string} */
+const WORKS = a => '(' + a + '.entity_type IN (' + TYPES().join(', ') + ')' + (now.line === Infinity ? '' : ' AND (' + a + '.entity_type = ' + WORK + ' OR ' + a + '.id < ' + Number(now.line) + ')') + ')';
 
 const rx = (/** @type {string} */ s) => String(s).replace(/[^A-Za-z0-9_]/g, c => '\\' + c);
 /** An intent as it is written, with nothing in it that names its own writer as its admin: on a task it says instead that the work

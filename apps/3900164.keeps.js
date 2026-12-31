@@ -14,7 +14,7 @@ const N = Number, DAYS = require('../numbers')({ alone: ['DaysAConnectionIsKeptB
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 
 /** who keeps a connection, as SQL: whoever took it over last, else whoever made it. `c`: the connection's letter; `list`: @PMSKeeper; `home`: the site itself */
-const KEEPER = (c, list, home) => N(list) && N(home) ? `coalesce((SELECT kp.num FROM mench.active_links kp WHERE kp.entity_in = ${N(list)} AND kp.entity_out = ${c}.id AND kp.type = ${INCLUDE} AND kp.creator = ${N(home)} AND kp.num IS NOT NULL AND ${LIVE('kp')} ORDER BY kp.id DESC LIMIT 1), ${c}.creator)` : `${c}.creator`;
+const KEEPER = (c, list, home) => N(list) && N(home) ? `coalesce((SELECT kp.num FROM mench.active_links kp WHERE kp.entity_in = ${N(list)} AND kp.entity_out = ${c}.id AND kp.entity_type = ${INCLUDE} AND kp.entity_creator = ${N(home)} AND kp.num IS NOT NULL AND ${LIVE('kp')} ORDER BY kp.id DESC LIMIT 1), ${c}.entity_creator)` : `${c}.entity_creator`;
 
 /** may(id): may this member connect apps. task(connection, runners, days), settle(connection): the task that asks for it. */
 module.exports = ({ q, write, home, may, task = async () => {}, settle = async () => {}, now = Date.now, log = () => {} }) => {
@@ -22,7 +22,7 @@ module.exports = ({ q, write, home, may, task = async () => {}, settle = async (
   /** the ones nobody keeps, as Mench has them now */
   async function read(at, ids = null) {
     if (!at.keptbynobody) return new Map();
-    return new Map((await mench.links(q, { with: { ch: 'id' }, entity_in: at.keptbynobody, entity_out: ids || mench.SOME, type: INCLUDE, creator: home(), alone: true }, 'l.id, l.entity_out, ch.time', 'l.id')).map(l => [N(l.entity_out), { link: N(l.id), since: new Date(l.time).getTime() }]));
+    return new Map((await mench.links(q, { with: { ch: 'id' }, entity_in: at.keptbynobody, entity_out: ids || mench.SOME, entity_type: INCLUDE, entity_creator: home(), alone: true }, 'l.id, l.entity_out, ch.time', 'l.id')).map(l => [N(l.entity_out), { link: N(l.id), since: new Date(l.time).getTime() }]));
   }
   /** Does whoever keeps it still belong to a space it serves, and may they still connect apps? One of their own alone is theirs for as long as they may */
   async function keeps(conn) {

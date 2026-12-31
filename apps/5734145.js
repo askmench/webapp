@@ -95,7 +95,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       for (const k of kids) row(k, depth + 1); };
     for (const t of top(p, how, await sorted(me))) row(t.id, 0);
     if (reads) {
-      const mine = out.filter(w => !w.shut), often = new Map((await q(`SELECT t.id, count(*) AS n FROM unnest($1::bigint[]) t(id), LATERAL (SELECT l.creator, l.type FROM mench.active_links l WHERE l.entity_in = t.id AND l.intent_in IS NOT NULL ORDER BY l.intent_in DESC LIMIT 400) x
+      const mine = out.filter(w => !w.shut), often = new Map((await q(`SELECT t.id, count(*) AS n FROM unnest($1::bigint[]) t(id), LATERAL (SELECT l.entity_creator AS creator, l.entity_type AS type FROM mench.active_links l WHERE l.entity_in = t.id AND l.intent_in IS NOT NULL ORDER BY l.intent_in DESC LIMIT 400) x
           WHERE x.creator = $2 AND x.type = ${KEPT} GROUP BY t.id`, [mine.map(w => w.id), me.id])).map(r => [N(r.id), N(r.n)]));
       for (const w of mine) { w.reach = await reached(me, [w.id]); w.used = often.get(w.id) || 0; }
     }
@@ -225,7 +225,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
   }
   async function place(run, site, me, at, { hang, own, gone = [] }) {
     if (own.length && !at.teamorder) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
-    const had = new Map(); for (const l of hang.length ? await mench.links(run, { type: IN, value: spaces.asSpace(), entity_out: hang.map(x => x.id), entity_in: mench.SOME, alone: true }, 'id, entity_out', 'id') : []) had.set(N(l.entity_out), [...(had.get(N(l.entity_out)) || []), N(l.id)]);
+    const had = new Map(); for (const l of hang.length ? await mench.links(run, { entity_type: IN, value: spaces.asSpace(), entity_out: hang.map(x => x.id), entity_in: mench.SOME, alone: true }, 'id, entity_out', 'id') : []) had.set(N(l.entity_out), [...(had.get(N(l.entity_out)) || []), N(l.id)]);
     let n = 0;
     for (const x of hang) { const old = had.get(x.id) || [];
       for (const l of x.up ? old.slice(0, -1) : old) { await take(run, site, me, l); n++; }
@@ -264,13 +264,13 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     // An entity that exists made a space, by whoever made it or a site administrator. It keeps its name and everything it holds; who
     // is placed under it is in it from then on, which is asked once more when there are some
     if (what === 'adopt') {
-      const h = bare(body.entity), [u] = h ? await mench.entities(q, { named: h }, `id, handle, coalesce(nullif(name, ''), handle) AS name, creator`) : [];
+      const h = bare(body.entity), [u] = h ? await mench.entities(q, { named: h }, `id, handle, coalesce(nullif(name, ''), handle) AS name, entity_creator AS creator`) : [];
       if (!u) throw new Say(Sx('SayNoEntityHasTheHandle0zc6', "No {entity} has the {handle} @{}", h.slice(0, 55)));
-      const id = N(u.id), had = p.byId.get(id), listed = !!had && (await mench.links(q, { entity_in: at.workspaces, entity_out: id, type: IN, alone: true }, '1', '', 1)).length > 0;
+      const id = N(u.id), had = p.byId.get(id), listed = !!had && (await mench.links(q, { entity_in: at.workspaces, entity_out: id, entity_type: IN, alone: true }, '1', '', 1)).length > 0;
       if (id === me.id || await isMember(id)) throw new Say(Sx('SayAMemberIsNotMadeASpaceMakeASpaceAndAddThemTo0l5l', "{A member} is not made {a space}. Make {a space} and add them to it"));
       if (!how.boss && N(u.creator) !== me.id) only(Sx('SayOnlyWhoeverMadeOrAnAdministratorMakesItASpac4p34', "Only whoever made @{}, or {an administrator}, makes it {a space}", u.handle));
       if (listed) throw new Say(Sx('SayIsASpaceAlready03hz', "{} is {a space} already", u.name));
-      if (!had) { const [holds] = await mench.links(q, { entity_in: id, type: IN, entity_out: mench.SOME, alone: true, if: 'l.entity_out <> :id', given: { id } }, 'count(DISTINCT l.entity_out) AS n');
+      if (!had) { const [holds] = await mench.links(q, { entity_in: id, entity_type: IN, entity_out: mench.SOME, alone: true, if: 'l.entity_out <> :id', given: { id } }, 'count(DISTINCT l.entity_out) AS n');
         if (N(holds.n) && body.confirmed !== true) return { ok: false, ask: Sx('SayAlreadyHoldsEntitiesAsASpaceTheOnesItsMakerO0of7', "{} already holds {} {entities}. As {a space}, the ones its maker or {an administrator} placed there are its {members}.", u.name, N(holds.n)) }; }
       const mine = await sorted(me);
       await write(async run => { await add(run, site, me, IN, { entity_in: at.workspaces, entity_out: id }); if (!had && N(u.creator) !== me.id) await add(run, site, me, IN, { entity_in: id, entity_out: me.id, value: ROLE.admin }); if (!had) await settle(run, id, mine); });
@@ -306,7 +306,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       if (t.closed === (what === 'close')) return { ok: true, already: true };
       if (what === 'close' && ![...t.people.values()].includes('admin')) throw new Say(Sx('SayGiveAnAdministratorOfItsOwnFirst1g29', "Give {} {an administrator} of its own first", t.name));
       await write(async run => { if (what === 'close') return add(run, site, me, IN, { entity_in: at.closedteams, entity_out: t.id });
-        for (const l of await mench.links(run, { entity_in: at.closedteams, entity_out: t.id, type: IN, alone: true }, 'id')) await take(run, site, me, l.id); });
+        for (const l of await mench.links(run, { entity_in: at.closedteams, entity_out: t.id, entity_type: IN, alone: true }, 'id')) await take(run, site, me, l.id); });
       return done((what === 'close' ? 'closed' : 'opened') + ' space ' + t.id);
     }
     if (what === 'archive' || what === 'unarchive') {
@@ -346,7 +346,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       await write(async run => { for (const [says, to] of want) { const had = await run(`SELECT l.id, l.num FROM mench.active_links l WHERE ${saysOf('l', '$1')} AND l.entity_out = $2 ORDER BY l.id`, [says, t.id]);
         if (had.length === 1 && N(had[0].num) === to) continue; for (const l of had) await take(run, site, me, l.id); if (to) await add(run, site, me, IN, { entity_in: says, entity_out: t.id, num: to }); }
         // its time zone is the value of the link that places it under the field; another takes the place of the one before in one interaction
-        const had = zone === null ? [] : await mench.links(run, { type: IN, entity_in: at.spacetimezone, entity_out: t.id, alone: true }, 'id, value', 'id'), last = had[had.length - 1];
+        const had = zone === null ? [] : await mench.links(run, { entity_type: IN, entity_in: at.spacetimezone, entity_out: t.id, alone: true }, 'id, value', 'id'), last = had[had.length - 1];
         if (zone === null || (zone && had.length === 1 && last.value === zone)) return;
         for (const l of zone ? had.slice(0, -1) : had) await take(run, site, me, l.id); if (zone) await add(run, site, me, IN, { entity_in: at.spacetimezone, entity_out: t.id, value: zone, replaces: last ? N(last.id) : null }); });
       return done('set the currency, the language or the time zone of space ' + t.id);
@@ -392,12 +392,12 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       if (last && (out || (what === 'role' && role === 'member')) && !over) throw new Say(Sx('SayMakeSomebodyElseAnAdministratorFirstSomebody06ik', "Make somebody else {an administrator} first: somebody has to run {}", t.name));
       // what a space says of them, said anew: a role, or nothing; whoever made a space and leaves it is blocked from it, or it would be theirs again
       const say = async (run, x, value, which = () => true) => { const made = id === x.creator, out = !value && made && which !== ASKED;      // (value: a key of ROLE)
-        const old = (await mench.links(run, { entity_in: x.id, entity_out: id, type: made ? [IN, BLOCK] : IN, alone: true }, 'id, type, value', 'id')).filter(l => (!x.site || N(l.type) === BLOCK || ROLE.of(l.value)) && which(l)).map(l => N(l.id));      // (a site's own links to who signed up are not Spaces' to take)
+        const old = (await mench.links(run, { entity_in: x.id, entity_out: id, entity_type: made ? [IN, BLOCK] : IN, alone: true }, 'id, entity_type AS type, value', 'id')).filter(l => (!x.site || N(l.type) === BLOCK || ROLE.of(l.value)) && which(l)).map(l => N(l.id));      // (a site's own links to who signed up are not Spaces' to take)
         for (const l of value || out ? old.slice(0, -1) : old) await take(run, site, me, l);
         if (value || out) await add(run, site, me, out ? BLOCK : IN, { entity_in: x.id, entity_out: id, value: out ? null : ROLE[value], replaces: old[old.length - 1] || null }); };
       await write(async run => {
         // whoever made a space runs it while nobody is said to: said now, when somebody else is made an administrator, so they go on running it
-        const [mk] = !self && role === 'admin' && (what === 'add' || what === 'role') && t.people.get(t.creator) === 'admin' && t.creator !== id ? await mench.links(run, { entity_in: t.id, type: IN, entity_out: mench.SOME, alone: true }, `count(*) FILTER (WHERE ${ROLE.is('l.value', 'admin')}) AS said`) : [];
+        const [mk] = !self && role === 'admin' && (what === 'add' || what === 'role') && t.people.get(t.creator) === 'admin' && t.creator !== id ? await mench.links(run, { entity_in: t.id, entity_type: IN, entity_out: mench.SOME, alone: true }, `count(*) FILTER (WHERE ${ROLE.is('l.value', 'admin')}) AS said`) : [];
         if (mk && !N(mk.said)) await add(run, site, me, IN, { entity_in: t.id, entity_out: t.creator, value: ROLE.admin });
         if (what === 'decline') await say(run, t, null, ASKED); else if (!(has === role && what === 'add')) await say(run, t, out ? null : what === 'letin' ? 'member' : role);
         for (const x of out$) await say(run, x, null);

@@ -26,7 +26,7 @@ module.exports = ({ ADMINS, EMAIL, PHONE, can, given, holds, kept, ownContact, p
   }
   // whoever was given key actions of their own: only an administrator signs in as them, or their actions would be somebody else's
   const powers = async (me, id) => !mayAll(me) && !!(await given(id)).powers;
-  const ideationIds = async () => { const power = await born.idOf(q, 'SuperpowerOfIdeation'); return new Set(power ? (await mench.links(q, { entity_in: power, type: [pub.INCLUDE, social.TYPE.follow], entity_out: mench.SOME, alone: true }, 'entity_out')).map(r => Number(r.entity_out)) : []); };
+  const ideationIds = async () => { const power = await born.idOf(q, 'SuperpowerOfIdeation'); return new Set(power ? (await mench.links(q, { entity_in: power, entity_type: [pub.INCLUDE, social.TYPE.follow], entity_out: mench.SOME, alone: true }, 'entity_out')).map(r => Number(r.entity_out)) : []); };
   // The members one may sign in as, whose handle or name holds the search (at most 40), and how many there are in all
   async function loginAsList(me, text) {
     await loginAsMay(me);

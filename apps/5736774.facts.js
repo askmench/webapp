@@ -24,12 +24,12 @@ const N = Number, FAR = 8, SHOWN = 3;
 /** @param {Mench.Query} q @returns {Promise<{ id: number, handle: string, name: string, holds: string }[]>} */
 const fields = q => made('the fields anybody may read', async () => {
   const at = await idsOf(q, ['Facts']), list = at.facts ? await entities.under(q, N(at.facts)) : [], ids = list.map(f => f.id);
-  const types = new Map((ids.length ? await mench.links(q, { entity_in: Object.keys(KIND).map(N), entity_out: ids, type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out', 'l.id') : []).map(l => [N(l.entity_out), KIND[N(l.entity_in)]]));
+  const types = new Map((ids.length ? await mench.links(q, { entity_in: Object.keys(KIND).map(N), entity_out: ids, entity_type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out', 'l.id') : []).map(l => [N(l.entity_out), KIND[N(l.entity_in)]]));
   return list.map(f => ({ id: f.id, handle: f.handle, name: f.name, holds: [types.get(f.id) || 'text', f.value].filter(Boolean).join(' ') }));
 });
 
 // what an entity lies in, the nearest first: the nearest is what one link says of it, and the next is what that lies in
-const ABOVE = `WITH RECURSIVE up(id, far) AS (SELECT $1::bigint, 0 UNION ALL SELECT x.entity_in, up.far + 1 FROM up JOIN LATERAL (SELECT l.entity_in FROM mench.active_links l WHERE l.entity_out = up.id AND l.type = ${LOCATE_ENTITY} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id LIMIT 1) x ON true WHERE up.far < ${FAR})`;
+const ABOVE = `WITH RECURSIVE up(id, far) AS (SELECT $1::bigint, 0 UNION ALL SELECT x.entity_in, up.far + 1 FROM up JOIN LATERAL (SELECT l.entity_in FROM mench.active_links l WHERE l.entity_out = up.id AND l.entity_type = ${LOCATE_ENTITY} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id LIMIT 1) x ON true WHERE up.far < ${FAR})`;
 /** @param {Mench.Query} q @param {number} id @returns {Promise<number[]>} */
 const above = async (q, id) => (await q(`${ABOVE} SELECT id FROM up WHERE far > 0 AND id <> $1 ORDER BY far`, [id])).map(r => N(r.id));
 
@@ -37,7 +37,7 @@ const above = async (q, id) => (await q(`${ABOVE} SELECT id FROM up WHERE far > 
 async function of(q, id) {
   const list = await fields(q), place = new Map(list.map((f, i) => [f.id, i]));
   const [said, up] = await Promise.all([
-    list.length ? mench.links(q, { entity_out: id, entity_in: [...place.keys()], type: INCLUDE, alone: true, value: mench.SOME }, 'l.entity_in, l.value', 'l.id') : [],
+    list.length ? mench.links(q, { entity_out: id, entity_in: [...place.keys()], entity_type: INCLUDE, alone: true, value: mench.SOME }, 'l.entity_in, l.value', 'l.id') : [],
     q(`${ABOVE} SELECT u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM up JOIN mench.active_entities u ON u.id = up.id WHERE up.far > 0 AND up.id <> $1 ORDER BY up.far DESC`, [id])]);
   const named = [...new Set(said.flatMap(s => [...String(s.value).matchAll(/@(\d+)/g)].map(m => N(m[1]))))], by = new Map((named.length ? await mench.entities(q, { id: named }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), { handle: u.handle, name: u.name, cover: u.cover }]));
   return { where: up.slice(-SHOWN).map(u => ({ handle: u.handle, name: u.name, cover: u.cover })),
@@ -53,7 +53,7 @@ async function told(q, id) {
 
 /** @param {Mench.Query} q @param {string} u */
 async function rank(q, u) {
-  const kinds = await made('the kinds of what everybody knows', async () => { const at = await idsOf(q, ['Encyclopedia']); return at.encyclopedia ? (await mench.links(q, { entity_in: N(at.encyclopedia), type: INCLUDE, alone: true }, 'l.entity_out AS id', UNDER('l'))).map(r => N(r.id)) : []; });
-  return kinds.length ? `(SELECT min(r.num) FROM mench.active_links r WHERE r.entity_out = ${u}.id AND r.entity_in = ANY('{${kinds.join(',')}}'::bigint[]) AND r.type = ${INCLUDE} AND r.num > 0 AND r.intent_in IS NULL AND r.intent_out IS NULL)` : 'NULL::bigint';
+  const kinds = await made('the kinds of what everybody knows', async () => { const at = await idsOf(q, ['Encyclopedia']); return at.encyclopedia ? (await mench.links(q, { entity_in: N(at.encyclopedia), entity_type: INCLUDE, alone: true }, 'l.entity_out AS id', UNDER('l'))).map(r => N(r.id)) : []; });
+  return kinds.length ? `(SELECT min(r.num) FROM mench.active_links r WHERE r.entity_out = ${u}.id AND r.entity_in = ANY('{${kinds.join(',')}}'::bigint[]) AND r.entity_type = ${INCLUDE} AND r.num > 0 AND r.intent_in IS NULL AND r.intent_out IS NULL)` : 'NULL::bigint';
 }
 module.exports = { fields, above, of, told, rank };

@@ -12,17 +12,17 @@ test('a visitor sees a photo an open intent shows, and no other', () => {
   const sql = seen('x', 0);
   assert.ok(sql.includes('NOT file(x.id)'), 'an entity that is no file is not held to the rule');
   assert.ok(sql.includes("open(p, '{1,2}'::bigint[])"), 'an open intent shows it');
-  assert.ok(!sql.includes('granted(') && !/p\.creator/.test(sql), 'nothing is granted to somebody who is not signed in');
+  assert.ok(!sql.includes('granted(') && !/p\.entity_creator/.test(sql), 'nothing is granted to somebody who is not signed in');
   assert.ok(sql.includes('fs.entity_in = x.id'), 'read for the entity it is asked about');
   assert.ok(sql.includes(') AND page(x, 0) OR EXISTS (') && sql.startsWith('((') && sql.endsWith('))'), 'a page an AI model looked up is asked the same, and the whole can be denied');
 });
 test('a member sees their own, and those of the intents they may open', () => {
   const sql = seen('u', 42);
-  assert.ok(sql.includes('u.creator = 42') && sql.includes('p.creator = 42') && sql.includes('granted(p, 42)'));
+  assert.ok(sql.includes('u.entity_creator = 42') && sql.includes('p.entity_creator = 42') && sql.includes('granted(p, 42)'));
   assert.ok(!/drop|;/.test(seen('u', '1; drop table x')), 'the reader is a number and nothing else');
 });
 test('every list of entities asks it: an entity\'s page and its lists, a search, a suggestion, names, a glance', () => {
-  const entity = cut("const [u] = await mench.entities(q, { named: handle }, 'id, handle, name, cover, bio, creator')", '// Every entry is open to everyone');
+  const entity = cut("const [u] = await mench.entities(q, { named: handle }, 'id, handle, name, cover, bio, entity_creator AS creator')", '// Every entry is open to everyone');
   assert.ok(/await fileShut\(u\.id, me\)\) return null;/.test(entity), 'its page');
   for (const [list, alias] of [['LEGEND.entities', 'x'], ['LEGEND.followers', 'o'], ['K.follows', 'o']]) { const at = entity.indexOf('[' + list + ']:'); assert.ok(entity.slice(at, entity.indexOf('\n', at)).includes("${FILES('" + alias + "')}"), list + ' lists photos its reader may not see'); }
   assert.ok(/\+ \(opensAny\(me\) \? '' : ` AND \$\{FILE_SEEN\(alias, me \? me\.id : 0\)\}`\);/.test(cut('const quietEntities = ', 'const MENU_ENTRIES')), 'a search and a suggestion');

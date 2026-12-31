@@ -51,23 +51,23 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
 
   // the settings on Mench: the commission, the value of @GenieCommissionRate's newest link under @TalkToGenieAI, the same for every property (null where it says none, and then nothing is owed); and the switch, by the number of its link under @GenieBilling
   async function settings(K) {
-    const [on] = K.GenieBilling ? await mench.links(q, { with: { c: 'id' }, entity_in: K.GenieBilling, type: INCLUDE, entity_out: K.GenieAutoCharge, alone: true }, 'l.num, c.time', 'l.id DESC', 1) : [];
+    const [on] = K.GenieBilling ? await mench.links(q, { with: { c: 'id' }, entity_in: K.GenieBilling, entity_type: INCLUDE, entity_out: K.GenieAutoCharge, alone: true }, 'l.num, c.time', 'l.id DESC', 1) : [];
     // (the newest link that places it with a value: under Talk To Genie, as the registry wrote it; the site's entity is not
     // looked for by name, since a site's handle is its own to change)
-    const [c] = K.GenieCommissionRate ? await mench.links(q, { entity_out: K.GenieCommissionRate, type: INCLUDE, alone: true, if: `coalesce(value, '') <> ''` }, 'value', 'id + 0 DESC', 1) : [];
+    const [c] = K.GenieCommissionRate ? await mench.links(q, { entity_out: K.GenieCommissionRate, entity_type: INCLUDE, alone: true, if: `coalesce(value, '') <> ''` }, 'value', 'id + 0 DESC', 1) : [];
     const commission = c ? B.percentOf(c.value) : null;
     return { rates: { commission }, auto: !!on && N(on.num) === 1, since: on ? Date.parse(on.time) : 0 };
   }
   // what a company chose or wrote for itself: the newest Include from that field to it (@AutomaticBilling, @BillingDetails), and since when it stands
-  const said = async (field, of) => (field && of ? (await mench.links(q, { with: { c: 'id' }, entity_in: field, entity_out: of, type: INCLUDE, alone: true }, 'l.id, l.value, c.time', 'l.id DESC', 1))[0] : null) || null;
+  const said = async (field, of) => (field && of ? (await mench.links(q, { with: { c: 'id' }, entity_in: field, entity_out: of, entity_type: INCLUDE, alone: true }, 'l.id, l.value, c.time', 'l.id DESC', 1))[0] : null) || null;
   // the Stripe accounts that could be charged through, and the one that is, with a way to ask it: null while none is chosen
   const accounts = async () => { const out = []; for (const c of (await pms.ofApp('Stripe').catch(() => [])).filter(c => c.company)) if (await can(N(c.creator))) out.push(c); return out; };      // (made by whoever may manage the billing: rights.js)
   async function stripe(K) {
-    const [l] = K.BillingAccount ? await mench.links(q, { entity_in: K.BillingAccount, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out', 'id + 0 DESC', 1) : [], conn = l ? (await accounts()).find(c => N(c.id) === N(l.entity_out)) : null; if (!conn) return null;
+    const [l] = K.BillingAccount ? await mench.links(q, { entity_in: K.BillingAccount, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out', 'id + 0 DESC', 1) : [], conn = l ? (await accounts()).find(c => N(c.id) === N(l.entity_out)) : null; if (!conn) return null;
     try { const client = await pms.clientFor(conn.id); return { conn, client }; } catch (e) { return { conn, client: null, why: e instanceof Say ? e.message : Sx('SayItCouldNotBeOpened', "It could not be opened") }; }
   }
   const lastOf = async (sql, args) => (await q(sql, args)).pop() || null;
-  const saidOf = (what, company, sc) => mench.links(lastOf, { type: INCLUDE, entity_in: what, alone: true, entity_out: company, num: sc }, 'l.id, l.value', 'l.id');
+  const saidOf = (what, company, sc) => mench.links(lastOf, { entity_type: INCLUDE, entity_in: what, alone: true, entity_out: company, num: sc }, 'l.id, l.value', 'l.id');
   const customerOf = async (K, company, sc) => { const r = await saidOf(K.StripeCustomer, company, sc); return r ? { link: N(r.id), id: String(r.value || '') } : null; };
   const orderOf = async (K, company, sc) => { const r = await saidOf(K.BillingCards, company, sc); return r ? { link: N(r.id), list: String(r.value || '').split('\n').filter(Boolean) } : { link: 0, list: [] }; };
   const setOrder = (site, me, K, company, sc, had, list) => write(async run => { await add(run, site, me.id, INCLUDE, { entity_in: K.BillingCards, entity_out: company, num: sc, value: list.join('\n'), replaces: had.link || null }); });
@@ -86,7 +86,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
     const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: K.GenieInvoice, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = l.intent_in AND k.entity_in = :company AND k.entity_out IS NULL AND k.intent_out IS NULL)', given: { company } }, 'l.intent_in AS intent, l.value, p.hashtag, (SELECT c.time FROM mench.interactions c WHERE c.id = l.intent_in) AS made', 'l.intent_in DESC');
     // every try, in its order, with what stands right after it
     const tries = new Map(), of = new Map([[K.BillingPayment, 'state'], ...Object.entries(FACTS).map(([h, k]) => [K[h], k])]);
-    for (const l of rows.length ? await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: [...of.keys()].filter(Boolean), intent_in: rows.map(r => r.intent) }, 'l.intent_in, l.entity_out, l.value, c.time', 'l.id') : []) {
+    for (const l of rows.length ? await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: [...of.keys()].filter(Boolean), intent_in: rows.map(r => r.intent) }, 'l.intent_in, l.entity_out, l.value, c.time', 'l.id') : []) {
       const list = tries.get(N(l.intent_in)) || [], what = of.get(N(l.entity_out)); if (what === 'state') { list.push({ state: CAME.of(l.value), at: l.time }); tries.set(N(l.intent_in), list); } else if (list.length) list[list.length - 1][what] = String(l.value || ''); }
     return rows.map(r => {
       const [month, currency, amount] = String(r.value || '').trim().split(/\s+/), mine = tries.get(N(r.intent)) || [];
@@ -138,7 +138,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
   // for whoever may manage the billing: every company whose invoices are on Mench, with what is unpaid
   async function everyone(K) {
     if (!K.GenieInvoice) return [];
-    const rows = await q(`SELECT DISTINCT k.entity_in AS company FROM mench.active_links m JOIN mench.active_links k ON k.intent_in = m.intent_in AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.type = ${INCLUDES_ANY} WHERE m.entity_in = $1 AND m.intent_in IS NOT NULL AND m.entity_out IS NULL`, [K.GenieInvoice]);
+    const rows = await q(`SELECT DISTINCT k.entity_in AS company FROM mench.active_links m JOIN mench.active_links k ON k.intent_in = m.intent_in AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.entity_type = ${INCLUDES_ANY} WHERE m.entity_in = $1 AND m.intent_in IS NOT NULL AND m.entity_out IS NULL`, [K.GenieInvoice]);
     const out = [];
     for (const r of rows.slice(0, 200)) {
       const [u] = await mench.entities(q, { id: r.company }, `handle, coalesce(nullif(name, ''), handle) AS name`); if (!u) continue;
@@ -257,7 +257,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
     const cards = await st.client.cards(cus.id), c = await st.client.customer(cus.id), def = c && c.invoice_settings ? String(c.invoice_settings.default_payment_method || '') : '', order = await orderOf(K, company, sc);
     const list = [def, ...order.list, ...cards.map(k => k.id)].filter((x, i, a) => x && a.indexOf(x) === i && cards.some(k => k.id === x));
     if (!list.length) throw new Say(Sx('SayThisSpaceHasNoCardYet', "This {space} has no card yet"));
-    const tries = (await mench.links(q, { type: LISTED, entity_out: K.BillingPayment, intent_in: inv.intent }, 'count(*)::int AS n'))[0].n;
+    const tries = (await mench.links(q, { entity_type: LISTED, entity_out: K.BillingPayment, intent_in: inv.intent }, 'count(*)::int AS n'))[0].n;
     const note = (state, k, more = {}) => write(async run => { const say = (list, value) => add(run, site.id, by, LISTED, { entity_in: company, entity_out: list, intent_in: inv.intent, value }), facts = { card: k ? (k.brand + ' ' + k.last4).trim() : '', ...more };
       await say(K.BillingPayment, CAME[state]); for (const [h, what] of Object.entries(FACTS)) if (K[h] && facts[what]) await say(K[h], facts[what]); });
     // paid already, and the answer was lost on its way: Stripe knows it, and nothing is charged a second time
@@ -310,7 +310,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
     if (body.auto !== undefined) {
       if (body.auto === true && body.confirmed !== true) throw new Say(Sx('SayTurningAutomaticChargingOnHasToBeConfirmed', "Turning automatic charging on has to be confirmed"));
       await write(async run => {
-        for (const l of await mench.links(run, { entity_in: K.GenieBilling, entity_out: K.GenieAutoCharge, type: INCLUDE, alone: true }, 'id')) await add(run, site.id, me.id, REMOVAL, { replaces: N(l.id) });
+        for (const l of await mench.links(run, { entity_in: K.GenieBilling, entity_out: K.GenieAutoCharge, entity_type: INCLUDE, alone: true }, 'id')) await add(run, site.id, me.id, REMOVAL, { replaces: N(l.id) });
         await add(run, site.id, me.id, INCLUDE, { entity_in: K.GenieBilling, entity_out: K.GenieAutoCharge, num: body.auto === true ? 1 : 0 });
       });
       log('[billing] automatic charging was turned ' + (body.auto === true ? 'on' : 'off') + ' by member ' + me.id);
@@ -319,7 +319,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
     if (body.account !== undefined) {
       const c = (await accounts()).find(x => x.handle.toLowerCase() === String(body.account || '').replace(/^@/, '').toLowerCase()); if (!c || !K.BillingAccount) throw new Say(Sx('SayThatIsNotAStripeAccountYouCanChoose0nlt', "That is not {a Stripe} account you can choose"));
       if (body.confirmed !== true) throw new Say(Sx('SayChoosingTheAccountHasToBeConfirmed', "Choosing the account has to be confirmed"));
-      await write(async run => { await mench.takeBack(run, site.id, me.id, (await mench.links(run, { entity_in: K.BillingAccount, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'id')).map(l => l.id)); await add(run, site.id, me.id, INCLUDE, { entity_in: K.BillingAccount, entity_out: c.id }); });
+      await write(async run => { await mench.takeBack(run, site.id, me.id, (await mench.links(run, { entity_in: K.BillingAccount, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'id')).map(l => l.id)); await add(run, site.id, me.id, INCLUDE, { entity_in: K.BillingAccount, entity_out: c.id }); });
       log('[billing] connection ' + c.id + ' was chosen as the account every company pays into, by member ' + me.id); return { ok: true, account: c.handle };
     }
     if (body.make === true) { const r = await makeFor(site, me, await lastMonth()); return { ok: true, made: r.made }; }
@@ -347,7 +347,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
   async function due(site, K, set) {
     if (!set.auto || !K.AutomaticBilling || !K.GenieInvoice) return;
     const waits = [].concat(MAY.again), writer = N(await born.idOf(q, 'GenieBilling'));
-    for (const l of await mench.links(q, { with: { c: 'id' }, entity_in: K.AutomaticBilling, entity_out: mench.SOME, type: INCLUDE, alone: true }, 'l.entity_out, c.time', 'l.id')) {
+    for (const l of await mench.links(q, { with: { c: 'id' }, entity_in: K.AutomaticBilling, entity_out: mench.SOME, entity_type: INCLUDE, alone: true }, 'l.entity_out, c.time', 'l.id')) {
       const from = Math.max(set.since, Date.parse(l.time));
       for (const inv of await invoicesOf(K, N(l.entity_out))) {
         if (inv.state === 'paid' || Date.parse(inv.made) < from || (inv.tries && !(now() - Date.parse(inv.last) >= waits[inv.tries - 1] * 86400000))) continue;

@@ -38,7 +38,7 @@ module.exports = ({ q, write = async () => {} }) => {
   /** every model of which Mench says one of the three, by its entity @returns {Promise<Map<number, Known>>} */
   const all = () => made('the AI models that are retired', async () => {
     const at = await born.idsOf(q, FIELDS), [days, after, other] = FIELDS.map(h => N(at[h.toLowerCase()]) || 0), of = new Map(), fields = [days, after, other].filter(Boolean);
-    const rows = fields.length ? await mench.links(q, { entity_in: fields, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_in, entity_out, value', 'id') : [];
+    const rows = fields.length ? await mench.links(q, { entity_in: fields, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_in, entity_out, value', 'id') : [];
     // (whoever adds the link by hand may name the model by its handle: it is found by either)
     const named = (/** @type {any} */ v) => (NAMED.exec(String(v || '')) || ['', ''])[1].toLowerCase(), names = rows.filter(r => N(r.entity_in) === after).map(r => named(r.value)).filter(h => h && !/^\d+$/.test(h));
     const ids = new Map((names.length ? await mench.entities(q, { named: names }, 'id, lower(handle) AS h') : []).map(u => [u.h, N(u.id)]));
@@ -64,7 +64,7 @@ module.exports = ({ q, write = async () => {} }) => {
       if (day && day !== had) out.push({ id: v.id, handle: v.handle, name: v.name, model: v.model, day });
     }
     if (out.length) await write(async run => { for (const e of out) {
-      const [old] = await mench.links(run, { entity_in: field, entity_out: e.id, type: INCLUDE, alone: true }, 'id', 'id + 0 DESC', 1);
+      const [old] = await mench.links(run, { entity_in: field, entity_out: e.id, entity_type: INCLUDE, alone: true }, 'id', 'id + 0 DESC', 1);
       await mench.write(run, site.id, me.id, INCLUDE, { entity_in: field, entity_out: e.id, value: e.day, replaces: old ? old.id : null });
     } });
     return out;

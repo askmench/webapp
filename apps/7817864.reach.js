@@ -135,7 +135,7 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
   }
   // How many of each there are, and how many came in the last thirty days
   async function tally() {
-    const t = await at(), one = async what => what ? (await mench.links(q, { with: { c: 'id' }, type: INCLUDE, entity_in: what, entity_out: mench.SOME, alone: true }, `count(*)::int AS n, count(*) FILTER (WHERE c.time > now() - interval '30 days')::int AS late`))[0] : { n: 0, late: 0 };
+    const t = await at(), one = async what => what ? (await mench.links(q, { with: { c: 'id' }, entity_type: INCLUDE, entity_in: what, entity_out: mench.SOME, alone: true }, `count(*)::int AS n, count(*) FILTER (WHERE c.time > now() - interval '30 days')::int AS late`))[0] : { n: 0, late: 0 };
     return { bounced: await one(t.EmailBounced), reported: await one(t.EmailReported) };
   }
 
@@ -166,8 +166,8 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
   const textFails = async phone => { const t = await at(); const [r] = t.SignInText ? await mench.links(q, { with: { c: 'id' }, entity_in: t.SignInText, num: await printOf(PHONE, phone), alone: true, if: `c.time > now() - interval '30 days'` }, 'l.value', 'l.id DESC', 1) : []; return !!r && !arrived(r.value); };
   // The sign-in texts of the last thirty days: how many arrived, how many did not, and what Twilio said of those
   async function texts() {
-    const t = await at(), rows = t.SignInText ? await mench.links(q, { with: { c: 'id' }, type: INCLUDE, entity_in: t.SignInText, entity_out: mench.SOME, alone: true, if: `c.time > now() - interval '30 days'`, by: '1' }, 'l.value, count(*)::int AS n') : [];
-    const [s] = t.TextStopped ? await mench.links(q, { type: INCLUDE, entity_in: t.TextStopped, entity_out: mench.SOME, alone: true }, 'count(*)::int AS n') : [{ n: 0 }];
+    const t = await at(), rows = t.SignInText ? await mench.links(q, { with: { c: 'id' }, entity_type: INCLUDE, entity_in: t.SignInText, entity_out: mench.SOME, alone: true, if: `c.time > now() - interval '30 days'`, by: '1' }, 'l.value, count(*)::int AS n') : [];
+    const [s] = t.TextStopped ? await mench.links(q, { entity_type: INCLUDE, entity_in: t.TextStopped, entity_out: mench.SOME, alone: true }, 'count(*)::int AS n') : [{ n: 0 }];
     return { arrived: rows.filter(r => arrived(r.value)).reduce((a, r) => a + r.n, 0), lost: rows.filter(r => !arrived(r.value)).map(r => ({ said: r.value, n: r.n })), stopped: s.n };
   }
   return { mayWrite, standsFor: spaces.standsFor, chosen, choose, token, read, page, never, held, heldOf, gone, silent, returned, tally, textHeld, textStop, textSaid, textFate, textFails, texts, SAYS, LIST, WHY };

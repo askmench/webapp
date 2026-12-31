@@ -24,7 +24,7 @@ function fits(sql, args = [], letter = '') {
     const says = /^split_part\((\w+)\.(\w+), ' ', (\d)\) (?:IN \(([^)]*)\)|= (\$\d+|'[^']*'))$/.exec(c);
     if (says && says[1] === main) { const any = says[4] ? [...says[4].matchAll(/'([^']*)'/g)].map(x => x[1]) : [String(value(says[5]))]; return /** @param {any} r */ r => any.includes(String(r[says[2]] ?? '').split(' ')[Number(says[3]) - 1] || ''); }
     const m = /^(lower\()?(\w+)\.(\w+)\)? (IS NOT NULL|IS NULL|= ANY\(|<> ALL\(|NOT LIKE|LIKE|!~|~|=|<>|>=|<=|>|<)(?: ?(\$\d+|'[^']*'|-?\d+)(?:::\w+(?:\[\])?)?\)?)?$/.exec(c); if (!m || m[2] !== main) return null;
-    const v = m[5] === undefined ? null : value(m[5]), of = /** @param {any} r */ r => { const x = r[m[3]]; return m[1] && x ? String(x).toLowerCase() : x; };
+    const v = m[5] === undefined ? null : value(m[5]), of = /** @param {any} r */ r => { const x = r[m[3]] ?? r[m[3].replace(/^entity_(?=type$|creator$|domain$|app$)/, '')]; return m[1] && x ? String(x).toLowerCase() : x; };
     return /** @param {any} r */ r => { const x = of(r), none = x === null || x === undefined; return m[4] === 'IS NULL' ? none : m[4] === 'IS NOT NULL' ? !none : m[4] === '= ANY(' ? v.some((/** @type {any} */ y) => same(x, y)) : m[4] === '<> ALL(' ? !v.some((/** @type {any} */ y) => same(x, y)) : /LIKE|~/.test(m[4]) ? !none && !/NOT|!/.test(m[4]) === reads(m[4], v).test(x) : m[4] === '=' ? same(x, v) : m[4] === '<>' ? !none && !same(x, v) : m[4] === '>=' ? x >= v : m[4] === '<=' ? x <= v : m[4] === '>' ? x > v : x < v; }; }).filter(Boolean);
   return row => holds.every(h => /** @type {any} */ (h)(row));
 }

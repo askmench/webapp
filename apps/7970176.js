@@ -29,7 +29,7 @@ const inDollars = (cents, c) => (c && c.worth ? Math.round(cents * c.worth) : nu
 const rates = ({ q, pool, site, by, moved = async () => {}, turn, ask = outbound.call, now = Date.now }) => {
   const wanted = /** @type {Set<string>} */ (new Set()); let tried = 0, busy = /** @type {Promise<any> | null} */ (null);
   const look = () => made('what each currency is worth', async () => {
-    const at = N(await born.idOf(q, 'ExchangeRates').catch(() => 0)) || 0, rows = at ? await mench.links(q, { entity_in: at, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'id, entity_out, value', 'id + 0') : [], had = new Map(rows.map(l => [N(l.entity_out), { link: N(l.id), value: String(l.value || ''), ...rateOf(l.value) }]));
+    const at = N(await born.idOf(q, 'ExchangeRates').catch(() => 0)) || 0, rows = at ? await mench.links(q, { entity_in: at, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'id, entity_out, value', 'id + 0') : [], had = new Map(rows.map(l => [N(l.entity_out), { link: N(l.id), value: String(l.value || ''), ...rateOf(l.value) }]));
     const all = (await entities.under(q, CURRENCIES)).map(c => ({ id: c.id, code: c.value.trim().toUpperCase(), handle: c.handle, name: c.name, cover: c.cover })).filter(c => /^[A-Z]{3}$/.test(c.code));
     return { at, by: /** @type {Map<string, Currency>} */ (new Map(all.map(c => [c.code, c.code === USD ? { ...c, worth: 1, day: '' } : { ...c, ...had.get(c.id) }]))) };
   });

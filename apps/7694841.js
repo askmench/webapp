@@ -58,7 +58,7 @@ module.exports = ({ q, pool, pub, brings = async _me => ({ apps: [], other: null
   const theirs = async me => (await spaces(me)).filter(t => t.opens !== false);
   /* What a member turned on, for one key or for every app (0): { own: this key has settings of its own, on: Map(entity → the links that say so), marks } */
   async function settings(me, k, key = 0) {
-    const rows = await mench.links(q, { type: INCLUDE, entity_in: k.gives, alone: true, entity_out: me.id, creator: me.id, num: mench.SOME }, 'l.id, l.num AS entity, l.value AS key', 'l.id');
+    const rows = await mench.links(q, { entity_type: INCLUDE, entity_in: k.gives, alone: true, entity_out: me.id, entity_creator: me.id, num: mench.SOME }, 'l.id, l.num AS entity, l.value AS key', 'l.id');
     const marks = key ? rows.filter(r => N(r.key) === N(key) && N(r.entity) === k.app).map(r => N(r.id)) : [], own = marks.length > 0, on = new Map();
     for (const r of rows) if ((N(r.key) || 0) === (own ? N(key) : 0) && N(r.entity) !== k.app) on.set(N(r.entity), [...(on.get(N(r.entity)) || []), N(r.id)]);
     return { own, on, marks };
@@ -119,7 +119,7 @@ module.exports = ({ q, pool, pub, brings = async _me => ({ apps: [], other: null
     await mench.write(q, site.id, me.id, SEEN_ENTITY, { entity_in: k.app, entity_out: me.id, num: key }); return 1;
   }
   // when each key of a member last asked something: Map(key → time)
-  const askedAt = async (me, k) => new Map(k.app ? (await mench.links(q, { with: { c: 'id' }, type: SEEN_ENTITY, entity_in: k.app, entity_out: me.id, num: mench.SOME, alone: true, by: 'l.num' }, 'l.num, max(c.time) AS at')).map(r => [String(r.num), r.at]) : []);
+  const askedAt = async (me, k) => new Map(k.app ? (await mench.links(q, { with: { c: 'id' }, entity_type: SEEN_ENTITY, entity_in: k.app, entity_out: me.id, num: mench.SOME, alone: true, by: 'l.num' }, 'l.num, max(c.time) AS at')).map(r => [String(r.num), r.at]) : []);
   // which of a member's keys have asked something so far: what the page asks while it waits for the first question
   const works = async me => { onSite(me); return { ok: true, asked: [...(await askedAt(me, await known())).keys()] }; };
   // One line sent by a key that may write: it waits until its member says yes
@@ -139,7 +139,7 @@ module.exports = ({ q, pool, pub, brings = async _me => ({ apps: [], other: null
   }
   // The lines that wait for this member, the newest first: [{ id, intent, text, of: the entity each would be about }]
   async function waiting(me, k) {
-    const rows = k.app ? await mench.links(q, { with: { p: 'intent_in' }, entity_in: k.app, type: MENTION, value: { match: '^[0-9]{1,18}$' }, entity_out: mench.NONE, intent_out: mench.NONE, 'p.creator': me.id, 'p.body': mench.SOME }, 'p.id, p.hashtag, p.body, l.value', 'p.id DESC', MOST.waits) : [];
+    const rows = k.app ? await mench.links(q, { with: { p: 'intent_in' }, entity_in: k.app, entity_type: MENTION, value: { match: '^[0-9]{1,18}$' }, entity_out: mench.NONE, intent_out: mench.NONE, 'p.entity_creator': me.id, 'p.body': mench.SOME }, 'p.id, p.hashtag, p.body, l.value', 'p.id DESC', MOST.waits) : [];
     const at = new Map((await context.readEntities(rows.map(r => waitsFor(r.value)).filter(Boolean), N(me.id))).map(u => [u.id, u]));
     return rows.map(r => { const u = at.get(waitsFor(r.value)); return { id: N(r.id), intent: r.hashtag, body: r.body, text: String(r.body).split('\n')[0].replace(/\u2060/g, ''), of: u ? { id: u.id, handle: u.handle, name: u.name } : null }; });
   }
@@ -158,7 +158,7 @@ module.exports = ({ q, pool, pub, brings = async _me => ({ apps: [], other: null
     onSite(me);
     const k = await known(), [app] = k.app ? await mench.entities(q, { id: k.app }, `handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about`) : [];
     const apps = (await keys(me).catch(() => [])).map(x => ({ id: String(x.id), name: x.name, may: x.may, agent: x.via === 'agent' || undefined })), at = apps.find(x => x.id === String(key)) || null;
-    const owns = k.gives ? new Set((await mench.links(q, { type: INCLUDE, entity_in: k.gives, alone: true, entity_out: me.id, creator: me.id, num: k.app, value: mench.SOME }, 'l.value')).map(r => String(r.value))) : new Set();
+    const owns = k.gives ? new Set((await mench.links(q, { entity_type: INCLUDE, entity_in: k.gives, alone: true, entity_out: me.id, entity_creator: me.id, num: k.app, value: mench.SOME }, 'l.value')).map(r => String(r.value))) : new Set();
     const now = k.gives ? await settings(me, k, at ? N(at.id) : 0) : { own: false, on: new Map() }, all = await offered(me, k).catch(() => []);
     const at$ = await askedAt(me, k), out = await brings(me).catch(e => { log('how to connect an app could not be read: ' + String(e && e.message).slice(0, 160)); return { apps: [], other: null, loose: [] }; }), said = c => ({ id: String(c.id), name: c.name, time: c.time, asked: at$.get(String(c.id)) || undefined });
     return { ok: true, app: app || { handle: BORN.app, name: BORN.app, about: '', cover: '' }, apps: apps.map(x => ({ ...x, own: owns.has(x.id) || undefined })), at: at ? at.id : '', own: now.own || undefined,

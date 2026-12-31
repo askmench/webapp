@@ -124,23 +124,23 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
   const { Say, Refuse } = pub;
   const read = dnsReader({ Resolver, target });
   const ids = async () => { const g = await born.idsOf(q, ['ConnectingDomains', 'DomainProof', 'DomainsPerMember', 'DomainsAtMost', 'Workspaces', 'DueDate']); return { waiting: N(g.connectingdomains) || 0, proof: N(g.domainproof) || 0, per: N(g.domainspermember) || 0, most: N(g.domainsatmost) || 0, spaces: N(g.workspaces) || 0, due: N(g.duedate) || 0 }; };
-  const setting = async (id, otherwise) => { const [r] = id ? await mench.links(q, { entity_out: id, type: INCLUDE, alone: true, value: { match: '^[0-9]{1,5}$' } }, 'value', 'l.id + 0 DESC', 1) : []; return r ? N(r.value) : otherwise; };
+  const setting = async (id, otherwise) => { const [r] = id ? await mench.links(q, { entity_out: id, entity_type: INCLUDE, alone: true, value: { match: '^[0-9]{1,5}$' } }, 'value', 'l.id + 0 DESC', 1) : []; return r ? N(r.value) : otherwise; };
   const write = write$ || (work => together(pool, work));
   const add = async (run, domain, by, type, c) => await mench.write(run, N(domain), N(by), type, { entity_in: c.entity_in, entity_out: c.entity_out, intent_out: c.intent_out, num: c.num, value: c.value, replaces: c.replaces });
-  const linksAt = (run, list, site, host) => mench.links(run, { entity_in: list, entity_out: site, type: INCLUDE, alone: true, if: 'lower(l.value) = :host', given: { host } }, 'l.id, l.value', 'l.id');
+  const linksAt = (run, list, site, host) => mench.links(run, { entity_in: list, entity_out: site, entity_type: INCLUDE, alone: true, if: 'lower(l.value) = :host', given: { host } }, 'l.id, l.value', 'l.id');
 
   const kinds = async () => { const list = await entities.tree(q, 'SiteKinds', 2); return kindsIn(list, await entities.blocked(q, ((list && list.kids) || []).map(k => k.id))); };
   // Every domain on its way (or the ones on their way to `host`), the first typed first
   async function claims(host = '') {
     const k = await ids(); if (!k.waiting) return [];
-    return (await q(`SELECT l.id, l.entity_out AS site, l.creator, lower(l.value) AS host, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS since, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator AS owner,
-        EXISTS (SELECT 1 FROM mench.active_links p WHERE p.entity_in = $3 AND p.entity_out = l.entity_out AND p.type = $2 AND ${BARE('p')} AND lower(p.value) = lower(l.value)) AS proof
-      FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.type = $2 AND ${BARE('l')} AND coalesce(l.value, '') <> ''${host ? ' AND lower(l.value) = $4' : ''} ORDER BY l.id`, [k.waiting, INCLUDE, k.proof || 0, ...(host ? [host] : [])]))
+    return (await q(`SELECT l.id, l.entity_out AS site, l.entity_creator AS creator, lower(l.value) AS host, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS since, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.entity_creator AS owner,
+        EXISTS (SELECT 1 FROM mench.active_links p WHERE p.entity_in = $3 AND p.entity_out = l.entity_out AND p.entity_type = $2 AND ${BARE('p')} AND lower(p.value) = lower(l.value)) AS proof
+      FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out WHERE l.entity_in = $1 AND l.entity_type = $2 AND ${BARE('l')} AND coalesce(l.value, '') <> ''${host ? ' AND lower(l.value) = $4' : ''} ORDER BY l.id`, [k.waiting, INCLUDE, k.proof || 0, ...(host ? [host] : [])]))
       .map(r => ({ id: N(r.id), site: N(r.site), creator: N(r.creator), owner: N(r.owner), host: r.host, since: r.since, handle: r.handle, name: r.name, cover: r.cover, proof: r.proof }));
   }
   // The sites Mench gives a domain, each with whose it is: a list of their hosts, one by one
   async function listed() {
-    const all = await sites(), who = all.length ? new Map((await mench.entities(q, { id: all.map(s => N(s.id)) }, 'id, creator')).map(r => [N(r.id), N(r.creator)])) : new Map();
+    const all = await sites(), who = all.length ? new Map((await mench.entities(q, { id: all.map(s => N(s.id)) }, 'id, entity_creator AS creator')).map(r => [N(r.id), N(r.creator)])) : new Map();
     return all.map(s => ({ site: N(s.id), handle: s.handle, name: s.name || s.handle, cover: s.cover || '', owner: who.get(N(s.id)) || 0, hosts: hostsIn(s.hosts) }));
   }
   const runsAll = me => may(me, 'MayRunEverySpace'), theirs = (me, x) => !!me && (runsAll(me) || x.owner === me.id || x.creator === me.id);      // (a site is a space: whoever may run every space has them all, rights.js)
@@ -203,7 +203,7 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
   }
   // The site among the sites, with its host: written by the home site, which is who checked whose the domain is
   async function list(c) {
-    const made = await write(async run => { if ((await mench.links(run, { entity_in: SITES, entity_out: c.site, type: INCLUDE, alone: true }, 'l.value')).some(l => hostsIn(l.value).includes(c.host))) return false; await add(run, HOME.id, HOME.id, INCLUDE, { entity_in: SITES, entity_out: c.site, value: c.host }); return true; });
+    const made = await write(async run => { if ((await mench.links(run, { entity_in: SITES, entity_out: c.site, entity_type: INCLUDE, alone: true }, 'l.value')).some(l => hostsIn(l.value).includes(c.host))) return false; await add(run, HOME.id, HOME.id, INCLUDE, { entity_in: SITES, entity_out: c.site, value: c.host }); return true; });
     if (made) { forget(); log(c.host + ' is a site of Mench now: @' + c.handle); }
   }
   // It answers: no longer on its way. Its owner is told at once, and the task about it is done
@@ -263,7 +263,7 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
     if (name.length < 2) throw new Say(Sx('SayGiveYourSiteANameOfTwoLettersOrMore', "Give your {site} a name of two letters or more"));
     let cover = '';
     const pic = /^@?([A-Za-z0-9]{1,60})$/.exec(String(body.cover || '').trim());
-    if (pic) { const [f] = await mench.entities(q, { named: pic[1] }, 'cover, creator'); if (f && N(f.creator) === me.id && /^(https:\/)?\/\S+$/.test(f.cover || '')) cover = f.cover; }
+    if (pic) { const [f] = await mench.entities(q, { named: pic[1] }, 'cover, entity_creator AS creator'); if (f && N(f.creator) === me.id && /^(https:\/)?\/\S+$/.test(f.cover || '')) cover = f.cover; }
     else if (/^\p{Extended_Pictographic}/u.test(String(body.cover || '')) && String(body.cover).length <= 16) cover = String(body.cover);
     await guard(me, [name, line, intent].join('\n'));
     const made = await write(async run => {
@@ -288,7 +288,7 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
   // An entity of theirs that is there already (Kazbah, made years before kazbah.io was connected): what they made, and never a
   // person. `space`: it is a space already, as every site is; one that is not yet becomes one when its domain is connected
   async function owned(me, handle) {
-    const k = await ids(), [u] = handle ? await mench.entities(q, { named: handle, if: 'u.creator <> u.id AND (u.creator = :me OR :x)', given: { me: me.id, x: runsAll(me), spaces: k.spaces, include: INCLUDE } }, `u.id, u.handle, u.creator, u.name, EXISTS (SELECT 1 FROM mench.active_links l WHERE l.entity_in = :spaces AND l.entity_out = u.id AND l.type = :include AND ${BARE('l')}) AS space`) : [];
+    const k = await ids(), [u] = handle ? await mench.entities(q, { named: handle, if: 'u.entity_creator <> u.id AND (u.entity_creator = :me OR :x)', given: { me: me.id, x: runsAll(me), spaces: k.spaces, include: INCLUDE } }, `u.id, u.handle, u.entity_creator AS creator, u.name, EXISTS (SELECT 1 FROM mench.active_links l WHERE l.entity_in = :spaces AND l.entity_out = u.id AND l.entity_type = :include AND ${BARE('l')}) AS space`) : [];
     return u && !(await person(N(u.id)).catch(() => true)) ? { site: N(u.id), handle: u.handle, name: u.name || u.handle, owner: N(u.creator), hosts: [], space: u.space } : null;
   }
   // The task for whoever may run every space, the same day, with the answers. It is the member's own intent, private to them and
@@ -326,7 +326,7 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
     const k = await ids(), who = s || on[0];
     await write(async run => {
       for (const c of on) for (const l of [...await linksAt(run, k.waiting, c.site, c.host), ...await linksAt(run, k.proof, c.site, c.host)]) await add(run, site.id, me.id, REMOVAL, { replaces: N(l.id) });
-      if (s) for (const l of await mench.links(run, { entity_in: SITES, entity_out: s.site, type: INCLUDE, alone: true }, 'l.id, l.value')) {
+      if (s) for (const l of await mench.links(run, { entity_in: SITES, entity_out: s.site, entity_type: INCLUDE, alone: true }, 'l.id, l.value')) {
         const all = hostsIn(l.value); if (!all.includes(t.host)) continue; const left = all.filter(h => h !== t.host);
         await add(run, site.id, me.id, left.length ? INCLUDE : REMOVAL, left.length ? { entity_in: SITES, entity_out: s.site, value: left.join(' '), replaces: N(l.id) } : { replaces: N(l.id) });
       }
@@ -345,7 +345,7 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
     for (const c of on) if (theirs(me, c)) at(c, { host: c.host, on: 'way', since: c.since, mine: c.creator === me.id });
     for (const s of mine) for (const h of s.hosts) if (!on.some(c => c.host === h && c.site === s.site)) at(s, { host: h, on: 'site' });
     // and a site of theirs that has no domain now (closed, or proved by somebody else): it is all there still, and takes another
-    if (k.waiting) for (const u of await mench.entities(q, { creator: me.id, if: 'u.id IN (SELECT c.entity_out FROM mench.interactions c WHERE c.entity_in = :waiting AND c.entity_type = :include AND c.entity_creator = :me)', given: { waiting: k.waiting, include: INCLUDE, me: me.id } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.creator`, 'u.id'))
+    if (k.waiting) for (const u of await mench.entities(q, { entity_creator: me.id, if: 'u.id IN (SELECT c.entity_out FROM mench.interactions c WHERE c.entity_in = :waiting AND c.entity_type = :include AND c.entity_creator = :me)', given: { waiting: k.waiting, include: INCLUDE, me: me.id } }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, u.entity_creator AS creator`, 'u.id'))
       if (!out.has(N(u.id))) out.set(N(u.id), { handle: u.handle, name: u.name, cover: u.cover, owner: N(u.creator), hosts: [] });
     const people = new Map((out.size ? await mench.entities(q, { id: [...new Set([...out.values()].map(o => o.owner))] }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []).map(u => [N(u.id), { handle: u.handle, name: u.name }]));
     const own = on.filter(c => c.creator === me.id).length + all.filter(s => s.owner === me.id && s.site !== HOME.id).flatMap(s => s.hosts).length, per = await setting(k.per, 3);

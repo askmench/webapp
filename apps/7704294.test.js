@@ -126,7 +126,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
     if (/FROM mench\.active_entities u WHERE u\.id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ id, ...entities.get(id) }));
     if (/FROM mench\.active_entities u WHERE u\.id = \$1/.test(sql)) { const u = entities.get(Number(args[0])); return u ? [u] : []; }
     if (/SELECT id FROM mench\.active_entities u WHERE u\.handle = \$1/.test(sql)) return [...entities].filter(([, u]) => u.handle === args[0]).map(([id]) => ({ id }));
-    if (/FROM mench\.active_intents p JOIN mench\.active_entities u ON u\.id = p\.creator WHERE p\.id = ANY/.test(sql)) return args[0].filter(id => intents.has(id)).map(id => ({ ...intents.get(id), time: '2026-12-16T09:01:00Z', ...entities.get(intents.get(id).creator) }));
+    if (/FROM mench\.active_intents p JOIN mench\.active_entities u ON u\.id = p\.entity_creator WHERE p\.id = ANY/.test(sql)) return args[0].filter(id => intents.has(id)).map(id => ({ ...intents.get(id), time: '2026-12-16T09:01:00Z', ...entities.get(intents.get(id).creator) }));
     if (/SELECT intent_in, entity_in, value FROM mench\.active_links l/.test(sql)) return about();
     if (/SELECT l\.intent_in, l\.intent_out, p\.hashtag, p\.body FROM mench\.active_links l/.test(sql)) return links.filter(l => l.type === NEXT && args[0].includes(l.intent_in)).map(l => ({ intent_in: l.intent_in, intent_out: l.intent_out, ...intents.get(l.intent_out) }));
     if (/SELECT hashtag, body FROM mench\.active_intents p WHERE lower\(p\.hashtag\) = ANY/.test(sql)) return [...intents.values()].filter(p => args[0].includes(p.hashtag.toLowerCase()));

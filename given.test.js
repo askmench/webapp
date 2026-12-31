@@ -29,11 +29,11 @@ test('where Mench has no administrators of a task, a new one is given to everybo
 test('both marks put somebody on an intent: whoever is named with either reads it', () => assert.deepStrictEqual(given.TYPES(), [3453361, 7545]));
 test('_@ names an administrator of a task, and gives its work where the link is older than the entity that says so', () => {
   const [RUNS, WORK] = given.TYPES(), l = (type, id) => ({ type, id }), of = f => [l(WORK, 5), l(RUNS, 99), l(RUNS, '100'), l(RUNS), l(31835, 5)].map(f);
-  assert.deepStrictEqual([of(given.works), of(given.runs), given.WORKS('l')], [[true, true, true, true, false], Array(5).fill(false), '(l.type IN (3453361, 7545))'], 'a Mench without that entity has one kind');
+  assert.deepStrictEqual([of(given.works), of(given.runs), given.WORKS('l')], [[true, true, true, true, false], Array(5).fill(false), '(l.entity_type IN (3453361, 7545))'], 'a Mench without that entity has one kind');
   given.now.line = 100;
   try {
     assert.deepStrictEqual([of(given.works), of(given.runs)], [[true, true, false, false, false], [false, false, true, true, false]]);
-    assert.strictEqual(given.WORKS('c', 'entity_type'), '(c.entity_type IN (3453361, 7545) AND (c.entity_type = 7545 OR c.id < 100))');
+    assert.strictEqual(given.WORKS('c'), '(c.entity_type IN (3453361, 7545) AND (c.entity_type = 7545 OR c.id < 100))');
     assert.strictEqual(given.own('Clean\n@todo\n_@Cleo\n_@42', { ...me, fresh: true }), 'Clean\n@todo\n_@Cleo\n+@42', 'a new one names Cleo its administrator, and its writer has it');
     assert.strictEqual(given.own('Clean\n_@Cleo\n_@7\n_@Ana', { ...me, had: [{ handle: 'Cleo', id: 5 }, { handle: 'Dan', id: '7' }] }), 'Clean\n+@Cleo\n+@7\n_@Ana', 'an older one that is changed says +@ for whoever had it');
     assert.strictEqual(given.own('Books\n_@Cleo', { ...me, task: false, had: [{ handle: 'Cleo', id: 5 }] }), 'Books\n_@Cleo', 'of what is no task it says who runs it');
@@ -41,7 +41,7 @@ test('_@ names an administrator of a task, and gives its work where the link is 
 });
 test('Tasks asks who runs an intent (_@ alone) in one place only, of what is no task; everywhere else it asks who has the task', () => {
   const lines = fs.readFileSync(path.join(__dirname, 'apps', '3897375.js'), 'utf8').split('\n').filter(l => /\bGRANT\b/.test(l.replace(/\/\/.*$/, '')));
-  assert.deepStrictEqual(lines.map(l => /^const .*\} = ID;/.test(l) ? 'its number' : /return any && .*intent_in: intent\.id, type: GRANT, entity_in: me\.id/.test(l) ? 'may this member change what is no task' : l.trim().slice(0, 120)),
+  assert.deepStrictEqual(lines.map(l => /^const .*\} = ID;/.test(l) ? 'its number' : /return any && .*intent_in: intent\.id, entity_type: GRANT, entity_in: me\.id/.test(l) ? 'may this member change what is no task' : l.trim().slice(0, 120)),
     ['its number', 'may this member change what is no task'], 'a new line that reads _@ alone leaves out the tasks given with +@: ask given.TYPES()');
 });
 console.log(passed + ' who an intent is given to tests passed');

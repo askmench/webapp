@@ -80,7 +80,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
       if (/l\.entity_out = ANY\(\$1::bigint\[\]\) AND l\.entity_in = ANY/.test(sql)) return [{ entity_in: 70, entity_out: 31, creator: 7, value: 'Beach House' }, { entity_in: 70, entity_out: 32, creator: 8, value: 'City Loft' }];
       if (/SELECT id, handle FROM mench\.active_entities/.test(sql)) return [{ id: 31, handle: 'S0000000000000a' }, { id: 32, handle: 'S0000000000000b' }];
       if (/coalesce\(nullif\(name/.test(sql)) return [{ id: 50, name: 'Conversations' }, { id: 51, name: 'Guest Reviews' }];
-      if (/SELECT id, (hashtag, )?creator, body FROM mench\.active_intents/.test(sql)) return args[0].map(id => ({ id, hashtag: 'T' + id, creator: 7, body: 'Thread ' + id + '\n;@7\n\n[' + (id === 105 ? '→' : '←') + ' 2026-12-01 10:00 UTC · Guest · Airbnb]\nHello' }));
+      if (/SELECT id, (hashtag, )?entity_creator AS creator, body FROM mench\.active_intents/.test(sql)) return args[0].map(id => ({ id, hashtag: 'T' + id, creator: 7, body: 'Thread ' + id + '\n;@7\n\n[' + (id === 105 ? '→' : '←') + ' 2026-12-01 10:00 UTC · Guest · Airbnb]\nHello' }));
       if (/hashtag FROM mench\.active_intents/.test(sql)) return args[0].map(id => ({ id, hashtag: 'T' + id }));
       return [];
     };
@@ -144,8 +144,8 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
       if (/AS kind,/.test(sql)) return rows.map(r => ({ began: '1.1', ...r }));
       if (/k\.entity_in = \$3/.test(sql) && args[2] === 53) return [100, 101, 102].map(intent => ({ intent, u: 31 }));
       if (/k\.entity_in = \$3/.test(sql) && args[2] === 54) return [{ intent_in: 101, entity_in: 77 }, { intent_in: 102, entity_in: 78 }];      // the reservation each review is about
-      if (/l\.entity_in = ANY\(\$1::bigint\[\]\) AND l\.type = \d+ AND l\.intent_in IS NOT NULL/.test(sql)) return [{ entity_in: 77, intent_in: 100 }];      // and the conversation about the same one
-      if (/SELECT id, (hashtag, )?creator, body FROM mench\.active_intents/.test(sql)) return args[0].map(id => ({ id, hashtag: 'T' + id, creator: 7, body: 'Thread ' + id + '\n;@7\n\n[' + (id === 100 ? '→' : '←') + ' 2026-12-01 10:00 UTC · Guest · Airbnb]\nHello' }));
+      if (/l\.entity_in = ANY\(\$1::bigint\[\]\) AND l\.entity_type = \d+ AND l\.intent_in IS NOT NULL/.test(sql)) return [{ entity_in: 77, intent_in: 100 }];      // and the conversation about the same one
+      if (/SELECT id, (hashtag, )?entity_creator AS creator, body FROM mench\.active_intents/.test(sql)) return args[0].map(id => ({ id, hashtag: 'T' + id, creator: 7, body: 'Thread ' + id + '\n;@7\n\n[' + (id === 100 ? '→' : '←') + ' 2026-12-01 10:00 UTC · Guest · Airbnb]\nHello' }));
       if (/SELECT id, hashtag FROM mench\.active_intents/.test(sql)) return args[0].map(id => ({ id, hashtag: 'T' + id }));
       return [];
     };
@@ -180,7 +180,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
       if (/l\.entity_out = ANY\(\$1::bigint\[\]\) AND l\.entity_in = ANY/.test(sql)) return [{ entity_in: 70, entity_out: 31, creator: 7, value: 'Beach House' }, { entity_in: 70, entity_out: 32, creator: 7, value: 'City Loft' }];
       if (/SELECT id, handle FROM mench\.active_entities/.test(sql)) return [{ id: 31, handle: 'S0a' }, { id: 32, handle: 'S0b' }];
       if (/coalesce\(nullif\(name/.test(sql)) return [{ id: 50, name: 'Conversations' }];
-      if (/SELECT id, (hashtag, )?creator, body FROM mench\.active_intents/.test(sql)) return args[0].map(id => ({ id, hashtag: 'T' + id, creator: 7, body: 'Thread ' + id + '\n;@7\n\n[← 2026-12-01 10:00 UTC · Guest · Airbnb]\nHello' }));
+      if (/SELECT id, (hashtag, )?entity_creator AS creator, body FROM mench\.active_intents/.test(sql)) return args[0].map(id => ({ id, hashtag: 'T' + id, creator: 7, body: 'Thread ' + id + '\n;@7\n\n[← 2026-12-01 10:00 UTC · Guest · Airbnb]\nHello' }));
       if (/SELECT id, hashtag FROM mench\.active_intents/.test(sql)) return args[0].map(id => ({ id, hashtag: 'T' + id }));
       if (/l\.num, l\.value FROM mench\.active_links/.test(sql)) return links.filter(l => !l.gone && fits(sql, args)(l)).sort((a, b) => a.num - b.num);
       return [];
@@ -224,7 +224,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
       if (/AS kind,/.test(sql)) return rows.map(r => ({ began: '1.1', ...r }));
       if (/k\.entity_in = \$3/.test(sql)) return [{ intent: 100, u: 31 }, { intent: 101, u: 32 }, { intent: 104, u: 32 }, { intent: 105, u: 31 }];
       if (/SELECT id, handle FROM mench\.active_entities/.test(sql)) return [{ id: 31, handle: 'S0000000000000a' }];
-      if (/SELECT id, (hashtag, )?creator, body FROM mench\.active_intents/.test(sql)) return [100, 101, 102, 103].map(id => ({ id, hashtag: 'T' + id, creator: 7, body: 'Thread ' + id + '\n;@7\n\n[← 2026-12-01 10:00 UTC · Guest · Airbnb]\nHi' }));
+      if (/SELECT id, (hashtag, )?entity_creator AS creator, body FROM mench\.active_intents/.test(sql)) return [100, 101, 102, 103].map(id => ({ id, hashtag: 'T' + id, creator: 7, body: 'Thread ' + id + '\n;@7\n\n[← 2026-12-01 10:00 UTC · Guest · Airbnb]\nHi' }));
       return [];
     };
     let on = new Set([31]);

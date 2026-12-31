@@ -240,7 +240,7 @@ let MAY = made([], []);
 /** Read both lists, or take them as they are kept: asked of the database again only once an interaction changed one of them. @param {Mench.Query} q */
 const look = async q => { MAY = await kept('what one intent may set', async () => {
   const [one, less] = (await Promise.all([tree(q, LISTS.one), tree(q, LISTS.less)])).map(l => /** @type {(Said & { id: number })[]} */ (l ? l.kids : []));
-  const single = one.length ? (await mench.links(q, { entity_in: DATA_SINGLE, type: INCLUDE, entity_out: one.map(f => f.id), alone: true }, 'l.entity_out AS id')).map(r => Number(r.id)) : [], choices = await lists(q, single);
+  const single = one.length ? (await mench.links(q, { entity_in: DATA_SINGLE, entity_type: INCLUDE, entity_out: one.map(f => f.id), alone: true }, 'l.entity_out AS id')).map(r => Number(r.id)) : [], choices = await lists(q, single);
   return made(one.map(f => ({ ...f, kids: choices.get(f.id) })), less); }); return MAY; };
 if (/\.test\.js$/.test(process.argv[1] || '')) { const t = require('./5705434.test.json'), of = (/** @type {any[]} */ l) => l.map(([born, value = '']) => ({ born, value })); MAY = made(Object.entries(t.one).map(([born, l]) => ({ born, kids: l ? of(/** @type {any} */ (l)) : undefined })), of(t.less.map((/** @type {string} */ h) => [h]))); }
 // (a delay, a wait and an alert each stand for the number of their link: DELAYS, WAITS and SHARES, numbers.js)

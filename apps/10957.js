@@ -47,9 +47,9 @@ module.exports = ({ q, pool, home, admins, things, appOf = () => '', Say = Error
   const held = () => made('whom each thing of the site is open to', async () => {
     const all = things(), ids = await born.idsOf(q, [born.OWNER, ...Object.values(LISTS), ...new Set(all.flatMap(t => namesOf(t.kind, t.at)))]), first = [home(), N(ids[born.OWNER])], out = /** @type {Map<string, { id: number, who: string, links: { id: number, num: any }[] }>} */ (new Map());
     const list = new Map(WIDE.map(w => [N(ids[LISTS[w].toLowerCase()]) || 0, w])), at = new Map(Object.entries(ids).filter(([b]) => optional(b)).map(([b, id]) => [N(id), b])), theirs = (/** @type {any} */ id) => admins.has(N(id)) || first.includes(N(id));
-    for (const u of at.size ? await mench.entities(q, { id: [...at.keys()] }, 'id, creator') : []) if (theirs(u.creator)) out.set(/** @type {string} */ (at.get(N(u.id))), { id: N(u.id), who: 'given', links: [] }); else at.delete(N(u.id));
+    for (const u of at.size ? await mench.entities(q, { id: [...at.keys()] }, 'id, entity_creator AS creator') : []) if (theirs(u.creator)) out.set(/** @type {string} */ (at.get(N(u.id))), { id: N(u.id), who: 'given', links: [] }); else at.delete(N(u.id));
     const said = new Set();
-    for (const l of at.size ? await mench.links(q, { entity_in: [...list.keys()].filter(Boolean), entity_out: [...at.keys()], type: INCLUDE, alone: true }, 'l.id, l.entity_in, l.entity_out, l.creator, l.num', 'l.id') : []) {
+    for (const l of at.size ? await mench.links(q, { entity_in: [...list.keys()].filter(Boolean), entity_out: [...at.keys()], entity_type: INCLUDE, alone: true }, 'l.id, l.entity_in, l.entity_out, l.entity_creator AS creator, l.num', 'l.id') : []) {
       const b = /** @type {string} */ (at.get(N(l.entity_out))), one = /** @type {any} */ (out.get(b)), who = /** @type {string} */ (list.get(N(l.entity_in)));
       one.links.push({ id: N(l.id), num: l.num });
       if (!theirs(l.creator)) continue;                    // only an administrator says it, or, as it began, the site itself and whoever made it
@@ -69,7 +69,7 @@ module.exports = ({ q, pool, home, admins, things, appOf = () => '', Say = Error
       if (!had) by.set(name, { most: t.most, app }); else { had.most = widest(had.most, t.most); had.app = had.app || app; } }
     const apps = await born.idsOf(q, [...new Set([...by.values()].map(x => x.app).filter(Boolean))]), ids = [...by.keys()].map(b => /** @type {any} */ (now.get(b)).id);
     const face = new Map((ids.length ? await mench.entities(q, { id: [...ids, ...Object.values(apps)] }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\\n', 1) AS about`) : []).map(u => [N(u.id), u]));
-    const place = new Map((ids.length ? await mench.links(q, { entity_out: ids, entity_in: Object.values(await born.idsOf(q, Object.values(LISTS))), type: INCLUDE, alone: true }, 'l.entity_out AS id', UNDER('l')) : []).map((r, i) => [N(r.id), i]));
+    const place = new Map((ids.length ? await mench.links(q, { entity_out: ids, entity_in: Object.values(await born.idsOf(q, Object.values(LISTS))), entity_type: INCLUDE, alone: true }, 'l.entity_out AS id', UNDER('l')) : []).map((r, i) => [N(r.id), i]));
     return [...by].map(([b, x]) => { const one = /** @type {any} */ (now.get(b)), u = face.get(one.id), a = face.get(N(apps[x.app]));
       return u && { id: one.id, handle: u.handle, name: u.name, about: u.about, app: a ? { handle: a.handle, name: a.name, cover: a.cover } : undefined, who: ALWAYS.has(b) ? x.most : narrower(one.who, x.most), to: ALWAYS.has(b) ? [] : WIDE.slice(WIDE.indexOf(x.most)) }; })
       .filter(Boolean).sort((a, b) => WIDE.indexOf(a.who) - WIDE.indexOf(b.who) || (place.get(a.id) ?? 1e9) - (place.get(b.id) ?? 1e9));

@@ -66,7 +66,7 @@ const costOf = list => { const out = {}; for (const a of list) for (const [k, v]
 module.exports = ({ q, pub, ai, log = () => {} }) => {
   const { Say } = pub;
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
-  const titleOf = async (me, tags) => { const rows = tags.length ? await mench.intents(q, { hashtag: tags }, 'id, hashtag, body, creator') : [], out = new Map();
+  const titleOf = async (me, tags) => { const rows = tags.length ? await mench.intents(q, { hashtag: tags }, 'id, hashtag, body, entity_creator AS creator') : [], out = new Map();
     for (const r of rows) { const words = await ai.readAs(r, me); out.set(r.hashtag, { id: N(r.id), title: words === null ? '' : String(words).split('\n')[0].replace(/[@#]/g, '').trim().slice(0, MOST.title), text: words === null ? '' : wordsOf(words) }); }
     return out; };
   // The intents several models answered for this member, the newest first; or one of them, its answers side by side

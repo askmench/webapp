@@ -52,7 +52,7 @@ module.exports = ({ q, pool, fetch = globalThis.fetch }) => {
     const all = Object.entries(MENUS.EmojiGroups).filter(([key]) => key !== '_'), at = await born.idsOf(q, all.map(x => x[1]));
     return all.map(([key, handle]) => ({ key, handle, id: Number(at[handle.toLowerCase()]) || 0 })).filter(g => g.id);
   }
-  const held = async (/** @type {{ id: number }[]} */ of) => of.length ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: of.map(g => g.id), type: pub.INCLUDE, alone: true }, 'l.entity_in AS at, l.num, l.value AS edition, u.cover, u.name, u.bio', `l.entity_in, ${UNDER('l')}`) : [];
+  const held = async (/** @type {{ id: number }[]} */ of) => of.length ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: of.map(g => g.id), entity_type: pub.INCLUDE, alone: true }, 'l.entity_in AS at, l.num, l.value AS edition, u.cover, u.name, u.bio', `l.entity_in, ${UNDER('l')}`) : [];
   const json = () => made('the emoji', async () => {
     const of = await groups(), rows = (await held(of)).filter(r => EMOJI.test(r.cover || '') && !/[\s<>&"']/.test(r.cover));
     return JSON.stringify(of.map(g => ({ g: g.key, e: rows.filter(r => Number(r.at) === g.id).map(r => [r.cover, r.name || '', String(r.bio || '').toLowerCase().replace(/[,\s]+/g, ' ').trim(), r.edition || '']) })).filter(g => g.e.length));

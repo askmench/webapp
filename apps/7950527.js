@@ -34,7 +34,7 @@ let lists = /\.test\.js$/.test(process.argv[1] || '') ? held() : said([]);
 async function look(q) {
   return lists = await made('what the numbers of the left menu count', async () => {
     const ids = await born.idsOf(q, Object.keys(LISTS)), kinds = new Map(Object.entries(LISTS).filter(([h]) => ids[low(h)]).map(([h, kind]) => [N(ids[low(h)]), kind])), none = [...kinds.keys()].filter(id => !kinds.get(id));
-    const under = async list => (list.length ? (await mench.links(q, { with: { u: 'entity_out' }, entity_in: list, type: INCLUDE, alone: true }, `l.entity_in AS list, u.id, ${born.BORN('u')} AS born, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`, 'l.id')).map(r => ({ ...r, id: N(r.id), list: N(r.list) })) : []);
+    const under = async list => (list.length ? (await mench.links(q, { with: { u: 'entity_out' }, entity_in: list, entity_type: INCLUDE, alone: true }, `l.entity_in AS list, u.id, ${born.BORN('u')} AS born, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`, 'l.id')).map(r => ({ ...r, id: N(r.id), list: N(r.list) })) : []);
     const counts = [...new Map((await under([...kinds.keys()].filter(id => kinds.get(id)))).map(c => [c.id, c])).values()], apps = await under([...none, ...counts.map(c => c.id)]), last = new Map(apps.filter(a => !none.includes(a.list)).map(a => [a.born, a.list]));
     if (!counts.length && process.env.MENCH_DEV) return held();
     return said([...counts.map(c => ({ kind: kinds.get(c.list), born: c.born, handle: c.handle, name: c.name, apps: apps.filter(a => a.list === c.id && last.get(a.born) === c.id).map(a => a.born) })), { kind: '', apps: apps.filter(a => none.includes(a.list)).map(a => a.born) }]);

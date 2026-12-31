@@ -55,7 +55,7 @@ if (process.env.MENCH_TEST_PG) test('on a Mench: a line whose value changed is o
 });
 if (process.env.MENCH_TEST_PG) test('on a real database: an intent with a limit is named, and offered while # is typed, to whoever may read it and to nobody else', async () => {
   const { Pool } = require('pg'), fs = require('fs'), path = require('path'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG, max: 2 }), run = async (sql, args) => (await pool.query(sql, args)).rows, pub = require('./publish'), { GRANT, INCLUDES_ANY, MENTION, NEXT } = require('./ids');
-  const reads = (me, a) => `(NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = ${a}.id AND x.type = ${INCLUDES_ANY}) OR ${a}.creator = ${me.id} OR EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = ${a}.id AND x.type IN (${GRANT}, ${INCLUDES_ANY}) AND x.entity_in = ${me.id}))`;
+  const reads = (me, a) => `(NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = ${a}.id AND x.entity_type = ${INCLUDES_ANY}) OR ${a}.entity_creator = ${me.id} OR EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = ${a}.id AND x.entity_type IN (${GRANT}, ${INCLUDES_ANY}) AND x.entity_in = ${me.id}))`;
   try {
     await run('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await run(fs.readFileSync(path.join(__dirname, 'db', f), 'utf8'));
     const E = async (h, id = null, mark = '') => Number((await run(`SELECT mench.append(12274, 12274, 12274, p_id => $2, p_value => $1) AS id`, ['@' + h + '\n' + mark + '\n' + h, id]))[0].id), type = async (h, id, kind, mark) => { await E(h, id, mark); await run(`SELECT mench.append(12274, 12274, 4230, p_entity_in => $1, p_entity_out => $2)`, [kind, id]); };

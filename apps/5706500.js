@@ -134,7 +134,7 @@ module.exports = ({ q, idsOf, PLACED = [INCLUDE, PIN_ENTITY], log = () => {} }) 
     const U = await entities(), none = { kinds: new Set(), words: [], never: [], neverAnswer: [], entities: U, any: false };
     const ids = Object.values(U).map(u => u.id);
     if (!me || !ids.length) return none;
-    const rows = await mench.links(q, { entity_out: [me.id, ...also.map(N).filter(Boolean)], entity_in: ids, type: PLACED, alone: true }, 'l.entity_in, l.value', 'l.id');
+    const rows = await mench.links(q, { entity_out: [me.id, ...also.map(N).filter(Boolean)], entity_in: ids, entity_type: PLACED, alone: true }, 'l.entity_in, l.value', 'l.id');
     const on = k => !!U[k] && rows.some(r => N(r.entity_in) === U[k].id), list = k => U[k] ? listOf(rows.filter(r => N(r.entity_in) === U[k].id).map(r => r.value || '').join('\n')) : [];
     const out = { kinds: new Set(KINDS.filter(on)), words: list('words'), never: list('never'), neverAnswer: list('neverAnswer'), entities: U };
     out.any = out.kinds.size > 0 || out.words.length > 0 || out.never.length > 0 || out.neverAnswer.length > 0;

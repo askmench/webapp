@@ -45,7 +45,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
   // an intent `p` that bears on the member: theirs, or one that names them and that they may open. Asked of the intents the dated links
   // are on, never the other way round: a member may have written tens of thousands of intents, and the dates are few.
   // (asked each time: what stands under a space, and which mark gives a task, are read from Mench once the site is up)
-  const BEARS = me => `(p.creator = $1 OR (EXISTS (SELECT 1 FROM mench.active_links m WHERE m.intent_in = p.id AND m.entity_in = $1 AND m.type = ANY($2::bigint[]) AND m.entity_out IS NULL AND m.intent_out IS NULL) AND ((${isOpen('$3')}) OR ${GRANTED('p', '$1', me.id)})))`;
+  const BEARS = me => `(p.entity_creator = $1 OR (EXISTS (SELECT 1 FROM mench.active_links m WHERE m.intent_in = p.id AND m.entity_in = $1 AND m.entity_type = ANY($2::bigint[]) AND m.entity_out IS NULL AND m.intent_out IS NULL) AND ((${isOpen('$3')}) OR ${GRANTED('p', '$1', me.id)})))`;
   // (in the words of the index active_links_dated, which holds the links whose value is a date, by their day)
   const DATED = `l.entity_out IS NULL AND l.intent_out IS NULL AND l.value ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'`;
   // Only tasks: `only` 'tasks' keeps the events that are tasks, the intents that reference @todo, as the calendar already
@@ -73,7 +73,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
   // A member's calendar settings: { weekStart, opens, hour12, weekends, dayFrom, past, written, weekNumbers, chosen: { setting: choice } }, each by what the
   // code calls it (apps/44349.menus.js). `menu`: a menu as Mench has it now
   const setOf = async () => ((await menu('CalendarSettings')) || { kids: [] }).kids.filter(s => s.key).map(s => ({ key: s.key, choices: s.kids.filter(c => c.key !== undefined) })).filter(s => s.choices.length);
-  const mineOf = (run, me, choices) => mench.links(run, { type: INCLUDE, entity_out: me.id, creator: me.id, entity_in: choices.map(c => c.id), alone: true }, 'id, entity_in', 'id');
+  const mineOf = (run, me, choices) => mench.links(run, { entity_type: INCLUDE, entity_out: me.id, entity_creator: me.id, entity_in: choices.map(c => c.id), alone: true }, 'id, entity_in', 'id');
   async function settings(me) {
     const all = await setOf(), rows = me && all.length ? await mineOf(q, me, all.flatMap(s => s.choices)) : [], chosen = {};
     for (const s of all) { const mine = rows.map(r => N(r.entity_in)).filter(x => s.choices.some(c => c.id === x)).pop(); chosen[s.key] = (s.choices.find(c => c.id === mine) || s.choices.find(c => c.first) || s.choices[0]).key; }
@@ -125,7 +125,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
     // the intents they wrote in the range, by the day they were written
     // (an intent that was written is in the past by what it is: not shown among the upcoming)
     // (and none when only tasks are asked for: an intent written on a day is not a task on that day)
-    const wrote = (show === 'upcoming' && !mark) || only ? [] : await mench.intents(q, { with: { c: 'id' }, creator: me.id, if: 'c.time >= :from::date - 1 AND c.time < :to::date + 2', given: { from, to } }, 'p.id, c.time AS at', 'p.id DESC', 600);
+    const wrote = (show === 'upcoming' && !mark) || only ? [] : await mench.intents(q, { with: { c: 'id' }, entity_creator: me.id, if: 'c.time >= :from::date - 1 AND c.time < :to::date + 2', given: { from, to } }, 'p.id, c.time AS at', 'p.id DESC', 600);
     const ids = [...new Set([...dated.map(r => N(r.intent_in)), ...wrote.map(r => N(r.id))])];
     const cards = new Map((ids.length ? await present(await mench.intents(q, { id: ids }, CARD)) : []).map(c => [N(c.id), c]));
     const tasky = new Set(todo && ids.length ? (await mench.links(q, { intent_in: ids, entity_in: todo, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(r => N(r.intent_in)) : []);

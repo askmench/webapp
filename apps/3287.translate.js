@@ -24,10 +24,10 @@ module.exports = ({ q, pub, OPEN, LIMITS, settings, pool, log, apps, held, asked
   }
   async function translationsOf(intentId) {
     const L = await pub.languages(q);
-    const rows = await q(`SELECT t.id, t.hashtag, t.creator, cu.handle AS by, cu.name AS byname,
+    const rows = await q(`SELECT t.id, t.hashtag, t.entity_creator AS creator, cu.handle AS by, cu.name AS byname,
         (SELECT array_agg(l.entity_in) FROM mench.active_links l WHERE l.intent_in = t.id AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL) AS refs
-      FROM mench.active_links r JOIN mench.active_intents t ON t.id = r.intent_in JOIN mench.active_entities cu ON cu.id = t.creator
-      WHERE r.intent_out = $1 AND r.type = $2 AND r.entity_in IS NULL AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = t.id AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL)
+      FROM mench.active_links r JOIN mench.active_intents t ON t.id = r.intent_in JOIN mench.active_entities cu ON cu.id = t.entity_creator
+      WHERE r.intent_out = $1 AND r.entity_type = $2 AND r.entity_in IS NULL AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = t.id AND k.entity_in = $3 AND k.entity_out IS NULL AND k.intent_out IS NULL)
       ORDER BY t.id`, [intentId, REPLY, (await idsOf(q, [TRANSLATION]))[TRANSLATION] || 0]);
     return rows.map(r => { const lang = (r.refs || []).map(N).map(id => L.byId.get(id)).find(Boolean); return { hashtag: r.hashtag, by: { handle: r.by, name: r.byname || r.by }, lang: lang ? { handle: lang.handle, name: lang.name, code: lang.code } : { handle: 'English', name: Sx('SayEnglish', "{English}"), code: 'en' } }; });
   }
@@ -36,7 +36,7 @@ module.exports = ({ q, pub, OPEN, LIMITS, settings, pool, log, apps, held, asked
     const L = await pub.languages(q), want = String(body.to || '').replace(/^@/, '').toLowerCase();
     const to = [...L.byId.values()].find(x => x.handle.toLowerCase() === want || x.code === want);
     if (!to) throw new Say(Sx('SayChooseALanguageToTranslateInto', "Choose a language to translate into"));
-    const [p] = await mench.intents(q, { named: String(body.intent || '').replace(/^#/, ''), given: { limits: LIMITS } }, `p.id, p.hashtag, p.body, p.creator, (${OPEN.replace('$L', ':limits')}) AS open`);
+    const [p] = await mench.intents(q, { named: String(body.intent || '').replace(/^#/, ''), given: { limits: LIMITS } }, `p.id, p.hashtag, p.body, p.entity_creator AS creator, (${OPEN.replace('$L', ':limits')}) AS open`);
     if (!p || (!p.open && N(p.creator) !== me.id)) throw new Say(Sx('SayThatIntentDoesNotExist', "That {intent} does not exist"));
     if (!p.open) throw new Say(Sx('SayALimitedIntentIsNotTranslatedItsTranslationW04tk', "A limited {intent} is not translated: its translation would be open to everyone"));
     const had = (await translationsOf(p.id)).find(t => t.lang.handle.toLowerCase() === to.handle.toLowerCase());
@@ -67,7 +67,7 @@ module.exports = ({ q, pub, OPEN, LIMITS, settings, pool, log, apps, held, asked
     // what it may point to: what the intent itself points to (its references are its own, carried into the translation)
     const f = await fields(), quiet = [f.input, f.output, f.cached, f.wrote, f.inPrice, f.outPrice, f.cachedPrice, f.writePrice, f.image, f.video, f.imgPrice, f.vidPrice, ...f.costs].filter(Boolean).map(x => N(x.id));
     const theirs = (await mench.links(q, { intent_in: p.id, intent_out: mench.SOME, entity_out: mench.NONE }, 'intent_out')).map(r => N(r.intent_out));
-    const marksOf = new Set(await mench.links(q, { intent_in: p.id, entity_out: mench.NONE }, 'DISTINCT type').then(rs => rs.map(r => m.mark(N(r.type))).filter(Boolean)));
+    const marksOf = new Set(await mench.links(q, { intent_in: p.id, entity_out: mench.NONE }, 'DISTINCT entity_type AS type').then(rs => rs.map(r => m.mark(N(r.type))).filter(Boolean)));
     for (const id of AI_LINKS) if (m.mark(id)) marksOf.add(m.mark(id));
     const ok = { marks: marksOf, settings: new Set([...await settings(), ...quiet, ...L.ids]), intents: new Set(theirs) };
     const head = (await protocol(plan.title, ok, { left: 0 })).replace(/\n/g, ' '), said = await protocol(text, ok, { left: 40 });

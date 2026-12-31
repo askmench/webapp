@@ -38,7 +38,7 @@ module.exports = ({ q, pool, pub, born, leads, earns, homes = async () => [], me
   /** The pages of a space that are open: { join: { link, says, who } }. Only what somebody who runs it wrote turns one on */
   async function opened(id) {
     const t = await ids(), of = Object.entries(t.of).filter(x => x[1]), out = {}; if (!of.length || !id) return out; const p = await spaces.now(), s = p.byId.get(N(id)); if (!s || s.archived) return out;
-    const rows = await mench.links(q, { entity_in: of.map(x => x[1]), type: INCLUDE, entity_out: s.id, alone: true }, 'l.id, l.entity_in, l.creator, l.value', 'l.id'); if (!rows.length) return out;
+    const rows = await mench.links(q, { entity_in: of.map(x => x[1]), entity_type: INCLUDE, entity_out: s.id, alone: true }, 'l.id, l.entity_in, l.entity_creator AS creator, l.value', 'l.id'); if (!rows.length) return out;
     const ran = await spaces.ran(s.id), today = spaces.runners(p, s.id, false); for (const l of rows) if (ran(N(l.creator), N(l.id))) out[of.find(x => x[1] === N(l.entity_in))[0]] = { link: N(l.id), says: one(l.value, SAYS), who: today.has(N(l.creator)) ? N(l.creator) : [...spaces.heads(p, s.id), ...today][0] || N(l.creator) };
     return out;
   }
@@ -51,7 +51,7 @@ module.exports = ({ q, pool, pub, born, leads, earns, homes = async () => [], me
   async function siteFor(p, s) { for (let t = s; t; t = p.byId.get(t.up)) { const own = t.site ? await siteOf(t.id) : null; if (own && own.host) return own; } return null; }
   /** the address of a page of a space, for whoever gives it to somebody: superhost.example/join, or mench.com/join/@Space */
   async function addressOf(p, s, k, site) { const at = await siteFor(p, s) || site; return 'https://' + at.host + await pathOf(PAGES[k][0], N(at.id) === s.id ? '' : '/@' + s.handle); }
-  const postal = async id => { const t = await ids(), [l] = t.address ? await mench.links(q, { entity_in: t.address, entity_out: id, type: INCLUDE, alone: true, value: mench.SOME }, 'l.id, l.value', 'l.id DESC', 1) : []; return l ? { link: N(l.id), text: one(l.value) } : null; };
+  const postal = async id => { const t = await ids(), [l] = t.address ? await mench.links(q, { entity_in: t.address, entity_out: id, entity_type: INCLUDE, alone: true, value: mench.SOME }, 'l.id, l.value', 'l.id DESC', 1) : []; return l ? { link: N(l.id), text: one(l.value) } : null; };
   // what a guest says yes to. It is shown to them in these words, and kept in them
   const yesTo = s => Sx('SayYesMayEmailMeOffersForStaysInItsHomesICanSto5pg1', "Yes, {} may email me offers for stays in its homes. I can stop at any time.", s.name);
 
@@ -128,7 +128,7 @@ module.exports = ({ q, pool, pub, born, leads, earns, homes = async () => [], me
   async function mine(site, me, want = '') {
     signedIn(me); const t = await ids(); if (!Object.values(t.of).every(Boolean)) return { ok: true, ready: false }; const p = await spaces.now(), how = spaces.stand(p, me.id), its = spaces.order(p).map(id => p.byId.get(id)).filter(s => !s.archived && how.runs.has(s.id) && (how.opens.has(s.id) || how.in.has(s.id)));
     if (!its.length) return { ok: true, ready: true, spaces: [] };
-    const open = new Set((await mench.links(q, { entity_in: Object.values(t.of), type: INCLUDE, entity_out: its.map(s => s.id), alone: true }, 'l.entity_out')).map(l => N(l.entity_out))), many = new Map(); if (!low(want) && !open.size) for (const h of await homes(me).catch(() => [])) for (const id of h.at || []) many.set(N(id), (many.get(N(id)) || 0) + 1);
+    const open = new Set((await mench.links(q, { entity_in: Object.values(t.of), entity_type: INCLUDE, entity_out: its.map(s => s.id), alone: true }, 'l.entity_out')).map(l => N(l.entity_out))), many = new Map(); if (!low(want) && !open.size) for (const h of await homes(me).catch(() => [])) for (const id of h.at || []) many.set(N(id), (many.get(N(id)) || 0) + 1);
     const s = its.find(x => low(x.handle) === low(want)) || its.find(x => open.has(x.id)) || [...its].sort((a, b) => (many.get(b.id) || 0) - (many.get(a.id) || 0) || (many.size ? (b.id === N(site.id)) - (a.id === N(site.id)) || spaces.above(p, b.id).length - spaces.above(p, a.id).length : 0))[0], on = await opened(s.id), where = await postal(s.id), here = new Set(its.map(x => x.id)), hear = (await leads.listeners(me, s.id)).length, tells = await Promise.race([homesOf(me, p, s).catch(() => null), new Promise(done => setTimeout(done, SOON, null))]);      // (tells: what @Earn tells an owner today, so that whoever turns it on has read it; null while the bookings are still being read)
     return { ok: true, ready: true, space: s.handle, spaces: its.map(x => ({ h: x.handle, name: x.name, deep: spaces.above(p, x.id).filter(id => here.has(id)).length })), address: where ? where.text : '', hear, pages: await Promise.all(Object.keys(PAGES).map(async k => ({ k, name: await nameOf(t.of[k]), on: !!on[k], says: (on[k] || {}).says || '', at: await addressOf(p, s, k, site), ...(k === 'earn' ? { tells: tells && table(tells) } : {}) }))) };
   }

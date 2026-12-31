@@ -88,7 +88,7 @@ module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpac
   // an intent by its hashtag, with its words as this member (or a visitor) reads them; null where there is none, or it is not theirs to read
   async function intentAt(me, typed) {
     const tag = String(typed).trim().replace(/^#/, '').slice(0, 80);
-    const [p] = /^[A-Za-z0-9]+$/.test(tag) ? await mench.intents(q, { with: { u: 'creator' }, named: tag, body: mench.SOME }, `p.id, p.hashtag, p.body, p.creator, u.handle AS by, coalesce(nullif(u.name, ''), u.handle) AS byname`) : [];
+    const [p] = /^[A-Za-z0-9]+$/.test(tag) ? await mench.intents(q, { with: { u: 'entity_creator' }, named: tag, body: mench.SOME }, `p.id, p.hashtag, p.body, p.entity_creator AS creator, u.handle AS by, coalesce(nullif(u.name, ''), u.handle) AS byname`) : [];
     const words = p ? await ai.readAs({ id: p.id, body: p.body, creator: p.creator }, me).catch(() => null) : null; return words === null || words === undefined ? null : { ...p, text: String(words) };
   }
   // of these intents: who reads each ('everyone', 'me' alone, 'some'), and how many answers each was told to
@@ -138,7 +138,7 @@ module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpac
     if (!id || !(await ai.answeredFor(me, [id])).has(id)) return out;      // written for somebody else: what it was told is theirs
     const told = await context.toldTo(me, id), k = await known(), [l] = k.line ? await mench.links(q, { intent_in: id, entity_in: k.line, entity_out: mench.NONE, intent_out: mench.NONE }, 'value', 'id', 1) : [];
     out.line = l ? N(String(l.value || '').trim()) || 0 : 0;      // told its member's connections, in a line for each (apps/5699954.js)
-    const ids = told.filter(x => x.intent).map(x => x.intent), rows = new Map((ids.length ? await q(`SELECT p.id, p.hashtag, p.body, p.creator, w.handle AS by, coalesce(nullif(w.name, ''), w.handle) AS byname, ${READ('p.id', 2)} AS read FROM mench.active_intents p JOIN mench.active_entities w ON w.id = p.creator WHERE p.id = ANY($1::bigint[]) AND p.body IS NOT NULL`, [ids, k.read]) : []).map(r => [N(r.id), r]));
+    const ids = told.filter(x => x.intent).map(x => x.intent), rows = new Map((ids.length ? await q(`SELECT p.id, p.hashtag, p.body, p.entity_creator AS creator, w.handle AS by, coalesce(nullif(w.name, ''), w.handle) AS byname, ${READ('p.id', 2)} AS read FROM mench.active_intents p JOIN mench.active_entities w ON w.id = p.entity_creator WHERE p.id = ANY($1::bigint[]) AND p.body IS NOT NULL`, [ids, k.read]) : []).map(r => [N(r.id), r]));
     const entities = new Map((await context.readEntities(told.filter(x => x.entity).map(x => x.entity), N(me.id))).map(u => [u.id, u])), say = await about(ids, me);
     for (const x of told) {
       out.tokens += tokensOf(x.chars); if (x.cost !== null) out.cost = (out.cost || 0) + x.cost;
@@ -153,7 +153,7 @@ module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpac
   // What a model read through their connections for one answer, taken off: asked once more, and removed as the connection that wrote it. The answer stays
   async function dropRead(site, me, body) {
     onSite(me); const p = await intentAt(me, body.answer), k = await known(), theirs = p && (await ai.answeredFor(me, [N(p.id)])).has(N(p.id)) ? (await context.toldTo(me, N(p.id))).map(x => x.intent).filter(Boolean) : [];
-    const rows = theirs.length ? await q(`SELECT p.id, p.hashtag, p.creator FROM mench.active_intents p WHERE p.id = ANY($1::bigint[]) AND p.body IS NOT NULL AND ${READ('p.id', 2)} ORDER BY p.id`, [theirs, k.read]) : [], alone = await readers.limitsOf(rows.map(r => N(r.id)));
+    const rows = theirs.length ? await q(`SELECT p.id, p.hashtag, p.entity_creator AS creator FROM mench.active_intents p WHERE p.id = ANY($1::bigint[]) AND p.body IS NOT NULL AND ${READ('p.id', 2)} ORDER BY p.id`, [theirs, k.read]) : [], alone = await readers.limitsOf(rows.map(r => N(r.id)));
     const own = rows.filter(r => alone.get(N(r.id)) === ANY + ':' + N(me.id) + ':'); if (!own.length) throw new Say(Sx('SayNothingItReadIsKept', "Nothing it read is kept"));
     if (body.confirmed !== true) return { ok: false, ask: own.length === 1 ? Sx('SayRemoveTheOneThingItReadInYourAppsTheAnswerSt58aq', "Remove the one thing it read in your {apps}? The answer stays. This cannot be taken back.") : Sx('SayRemoveTheThingsItReadInYourAppsTheAnswerStay61nm', "Remove the {} things it read in your {apps}? The answer stays. This cannot be taken back.", own.length) };
     for (const r of own) await manage.removeIntent(site, { id: N(r.creator), admin: false }, String(r.id), { confirm: '#' + r.hashtag });
@@ -185,7 +185,7 @@ module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpac
   // An intent of the member's own, as they read it: { row, text, prose, Mench }
   async function ownIntent(me, tag) {
     const t = String(tag || '').replace(/^#/, '').trim();
-    const [p] = /^[A-Za-z0-9]{1,80}$/.test(t) ? await mench.intents(q, { named: t, body: mench.SOME }, 'id, hashtag, body, creator, version') : [];
+    const [p] = /^[A-Za-z0-9]{1,80}$/.test(t) ? await mench.intents(q, { named: t, body: mench.SOME }, 'id, hashtag, body, entity_creator AS creator, version') : [];
     if (!p) throw new Say(Sx('SayThereIsNoIntent3tfz', "There is no {intent} #{}", t.slice(0, 80)));
     if (N(p.creator) !== N(me.id)) throw new Say(Sx('SayOnlyTheIntentsYouWroteAreRewrittenHere', "Only the {intents} you wrote are rewritten here"));
     const words = await ai.readAs(p, me);

@@ -13,7 +13,7 @@ module.exports = ({ LEGEND, asWord, legend, q, quiet, typesNow, under }) => {
   const ever = { upto: 0, n: 0 };
   async function counted() {
     const from = { ...ever }, [r] = await q(`SELECT (SELECT max(id) FROM mench.interactions) AS upto, (SELECT count(*) FROM mench.interactions WHERE id > $1) AS since, (SELECT count(*) FROM mench.active_entities) AS entities, (SELECT count(*) FROM mench.active_intents) AS intents,
-        (SELECT json_object_agg(l.type, l.n) FROM (SELECT type, count(*) AS n FROM mench.active_links GROUP BY type) l) AS links`, [from.upto]);
+        (SELECT json_object_agg(l.type, l.n) FROM (SELECT entity_type AS type, count(*) AS n FROM mench.active_links GROUP BY entity_type) l) AS links`, [from.upto]);
     const total = from.n + N(r.since), by = new Map(Object.entries(r.links || {}).map(([type, n]) => [N(type), N(n)])); if (N(r.upto) > ever.upto) Object.assign(ever, { upto: N(r.upto), n: total });
     return { total, by, entities: N(r.entities), intents: N(r.intents), links: [...by.values()].reduce((t, n) => t + n, 0) };
   }

@@ -72,7 +72,7 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
   // the limits each of these intents carries: Map intent -> [the entities it is limited to]
   async function limitsOf(ids, run = q) { const out = new Map(); if (!ids.length) return out;
-    for (const r of await mench.links(run, { intent_in: ids, type: LIMITS, intent_out: mench.NONE }, 'intent_in, entity_in')) { const k = N(r.intent_in); if (!out.has(k)) out.set(k, []); out.get(k).push(N(r.entity_in) || 0); }
+    for (const r of await mench.links(run, { intent_in: ids, entity_type: LIMITS, intent_out: mench.NONE }, 'intent_in, entity_in')) { const k = N(r.intent_in); if (!out.has(k)) out.set(k, []); out.get(k).push(N(r.entity_in) || 0); }
     return out; }
 
   // The photos, videos and voice notes these intents show: Map(intent → Map(handle, small → { id, handle, url, kind, sealed }))
@@ -91,11 +91,11 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
     if (!p) throw new Say(Sx('SayThereIsNoIntent3tfz', "There is no {intent} #{}", tag));
     const path = scope === 'chat' ? await ai.pathUp(N(p.id)) : [N(p.id)], root = path[path.length - 1], order = [root], seen = new Set(order);
     if (scope !== 'intent') for (let i = 0; i < order.length && order.length < MOST.intents; i++) {
-      const kids = await q(`SELECT x FROM (SELECT l.intent_in AS x, l.id FROM mench.active_links l WHERE l.intent_out = $1 AND l.type = ANY($2::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL
-        UNION ALL SELECT l.intent_out AS x, l.id FROM mench.active_links l WHERE l.intent_in = $1 AND l.type = $3 AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL) k ORDER BY id`, [order[i], REPLIES, NEXT]);
+      const kids = await q(`SELECT x FROM (SELECT l.intent_in AS x, l.id FROM mench.active_links l WHERE l.intent_out = $1 AND l.entity_type = ANY($2::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL
+        UNION ALL SELECT l.intent_out AS x, l.id FROM mench.active_links l WHERE l.intent_in = $1 AND l.entity_type = $3 AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL) k ORDER BY id`, [order[i], REPLIES, NEXT]);
       for (const k of kids) { const id = N(k.x); if (!seen.has(id) && order.length < MOST.intents) { seen.add(id); order.push(id); } }
     }
-    const rows = await mench.intents(q, { with: { u: 'creator' }, id: order }, `p.id, p.hashtag, p.body, p.creator, coalesce(nullif(u.name, ''), u.handle) AS name`), by = new Map(rows.map(r => [N(r.id), r]));
+    const rows = await mench.intents(q, { with: { u: 'entity_creator' }, id: order }, `p.id, p.hashtag, p.body, p.entity_creator AS creator, coalesce(nullif(u.name, ''), u.handle) AS name`), by = new Map(rows.map(r => [N(r.id), r]));
     const lim = await limitsOf(order), forMe = await ai.answeredFor(me, order), at = await filesAt(order), shows = new Map(), parts = [], answers = []; let closed = 0, limited = false, title = '';
     for (const id of order) { const r = by.get(id), words = r ? await ai.readAs(r, me) : null; if (words === null) { if (r) closed++; continue; }
       const own = N(r.creator) === me.id, l = lim.get(id) || [], mine = forMe.has(id) && l.every(u => u === me.id);
@@ -128,7 +128,7 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
   // The context behind the answers: the intents they were told that are open to everyone, and how many were not
   async function contextOf(me, k, answers) {
     if (!k.told || !answers.length) return { open: [], closed: 0 };
-    const ids = (await mench.links(q, { type: LISTED, entity_out: k.told, creator: me.id, intent_in: answers, intent_out: mench.SOME }, 'DISTINCT l.intent_out')).map(r => N(r.intent_out));
+    const ids = (await mench.links(q, { entity_type: LISTED, entity_out: k.told, entity_creator: me.id, intent_in: answers, intent_out: mench.SOME }, 'DISTINCT l.intent_out')).map(r => N(r.intent_out));
     const lim = await limitsOf(ids), open = ids.filter(id => !(lim.get(id) || []).length);
     return { open: open.slice(0, MOST.context), closed: ids.length - open.length };
   }
@@ -179,7 +179,7 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
     const foot = N(row.version) === N(row.id) && lines.length > 1 ? lines.pop() : '';      // the last line of a copy nobody has changed since is what Share Results wrote about it, and stands at the foot
     const words = shownWith(['', ...lines.slice(1)].join('\n'), files), said = [...new Set(words.split('\n').map(l => l.trim()).filter(l => /^.{1,80}:$/.test(l)))];
     const names = said.length ? new Set((await mench.entities(q, { if: `coalesce(nullif(name, ''), handle) = ANY(:x::text[])`, given: { x: said.map(l => l.slice(0, -1)) } }, `DISTINCT coalesce(nullif(name, ''), handle) AS name`)).map(r => r.name + ':')) : new Set();      // the lines that say who wrote what follows: an entity goes by that name
-    const leads = await mench.links(q, { with: { p: 'intent_out' }, intent_in: row.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE, 'p.body': mench.SOME }, 'p.id, p.hashtag, p.body, p.creator', 'l.num NULLS LAST, l.id'), lim = await limitsOf(leads.map(r => N(r.id)));
+    const leads = await mench.links(q, { with: { p: 'intent_out' }, intent_in: row.id, entity_type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE, 'p.body': mench.SOME }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator', 'l.num NULLS LAST, l.id'), lim = await limitsOf(leads.map(r => N(r.id)));
     const title = oneLine(lines[0], MOST.title) || '#' + row.hashtag;
     return { title, by, at, site, said: foot, blocks: untitled(outsideOf.blocksOf(words, names, new Map([...files.values()].map(f => [f.id, { ...f, href: src(f) }]))), title), more: leads.filter(r => !(lim.get(N(r.id)) || []).length).map(r => ({ title: oneLine(String(r.body).split('\n')[0].replace(/[@#]\S+/g, ' '), MOST.title) || '#' + r.hashtag, href: where + '/' + r.hashtag })) };
   }
@@ -211,7 +211,7 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
   async function file(res, site, me, arg, where) {
     mayUse(me);
     const k = await ready(), as = arg('as') === 'word' ? 'word' : 'page', tz = arg('tz'), src = f => (f.sealed ? where + f.url : f.url); let d;
-    if (arg('intent')) { const c = await copyOf(me, k, arg('intent')), [row] = await mench.intents(q, { with: { c: 'version' }, id: c.id }, 'p.id, p.hashtag, p.body, p.creator, p.version, c.time'); d = await laidOut(row, { by: me.name || me.handle, at: row.time, site: site.name, where, src }); }
+    if (arg('intent')) { const c = await copyOf(me, k, arg('intent')), [row] = await mench.intents(q, { with: { c: 'version' }, id: c.id }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator, p.version, c.time'); d = await laidOut(row, { by: me.name || me.handle, at: row.time, site: site.name, where, src }); }
     else { const p = await plan(me, { from: arg('from'), scope: arg('scope'), to: { kind: 'me' } }), of = new Map([...p.src.files.values()].map(f => [f.id, { ...f, href: src(f) }])); d = { title: p.src.title, by: '', at: new Date(), site: site.name, blocks: untitled(p.fit.kept.flatMap(x => [{ kind: 'who', text: x.name }, ...outsideOf.blocksOf(x.words, undefined, of)]), p.src.title), more: [] }; }
     return send(res, d, { as, tz, where, now: as === 'page' });
   }
@@ -222,7 +222,7 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
   }
   // The copies a member shared, the newest first
   async function mine(me, k, only = 0) {
-    const rows = await mench.links(q, { with: { p: 'intent_out' }, type: LISTED, entity_out: k.copies, entity_in: me.id, creator: me.id, 'p.creator': me.id, intent_in: mench.NONE, if: '(:only = 0 OR p.id = :only)', given: { only } }, 'l.id AS link, l.value, l.num, p.id, p.hashtag, p.body, p.creator, (SELECT o.hashtag FROM mench.active_intents o WHERE o.id = l.num) AS origin', 'l.id DESC', MOST.list);
+    const rows = await mench.links(q, { with: { p: 'intent_out' }, entity_type: LISTED, entity_out: k.copies, entity_in: me.id, entity_creator: me.id, 'p.entity_creator': me.id, intent_in: mench.NONE, if: '(:only = 0 OR p.id = :only)', given: { only } }, 'l.id AS link, l.value, l.num, p.id, p.hashtag, p.body, p.entity_creator AS creator, (SELECT o.hashtag FROM mench.active_intents o WHERE o.id = l.num) AS origin', 'l.id DESC', MOST.list);
     const lim = await limitsOf(rows.map(r => N(r.id))), all = [...new Set([...lim.values()].flat())].filter(u => u && u !== me.id);
     const names = new Map(all.length ? (await mench.entities(q, { id: all }, `id, coalesce(nullif(name, ''), handle) AS name`)).map(r => [N(r.id), r.name]) : []), out = [];
     for (const r of rows) { const v = valueRead(r.value); if (!v) continue; const words = await ai.readAs(r, me);
@@ -237,7 +237,7 @@ module.exports = ({ pool, q, pub, manage, ai, spaces = async () => [], LIMITS = 
       list: list.map(x => ({ intent: x.intent, title: x.title, to: x.to, context: x.context, names: x.names, origin: x.origin, link: (links.get(x.id) || {}).token || '' })) };
   }
   const count = async me => { if (!me || me.viaKey) return 0; const k = await known(); if (!k.copies) return 0;
-    return N((await mench.links(q, { type: LISTED, entity_out: k.copies, entity_in: me.id, creator: me.id, intent_out: mench.SOME }, 'count(*)::int AS n'))[0].n); };
+    return N((await mench.links(q, { entity_type: LISTED, entity_out: k.copies, entity_in: me.id, entity_creator: me.id, intent_out: mench.SOME }, 'count(*)::int AS n'))[0].n); };
   // Take a share back: asked once more, then the copy is removed. What it was made from was never changed
   async function remove(site, me, body) {
     mayUse(me);

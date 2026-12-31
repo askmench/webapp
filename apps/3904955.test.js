@@ -196,7 +196,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
   await test('the intent a visitor is shown is one everyone may read: a limited intent is never asked for', async () => {
     const { x, asked } = world(); await health(x).run();
     const a = asked.q.find(k => /SELECT p\.hashtag FROM mench\.active_intents/.test(k.sql));
-    assert.ok(a && /NOT EXISTS \(SELECT 1 FROM mench\.active_links l WHERE l\.intent_in = p\.id AND l\.type = ANY\(\$2::bigint\[\]\)\)/.test(a.sql) && a.args[1][0] === 43513, a && a.sql);
+    assert.ok(a && /NOT EXISTS \(SELECT 1 FROM mench\.active_links l WHERE l\.intent_in = p\.id AND l\.entity_type = ANY\(\$2::bigint\[\]\)\)/.test(a.sql) && a.args[1][0] === 43513, a && a.sql);
   });
 
   await test('a page is its address answered as a page, or leading a visitor on', async () => {

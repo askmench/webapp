@@ -63,7 +63,7 @@ module.exports = ({ q, tree, cards, idsOf, apps, include, order, leads, line, se
     for (const p of intents) { const alone = opens(p).filter(o => o.alone).map(o => entities[low(o.handle)]).filter(Boolean); if (mark && alone.some(s => s.id === mark)) want.set(p, alone.filter(s => s.id !== mark)); }
     const of = [...new Set([...want.values()].flat().map(s => s.id))], lists = new Map();
     if (of.length) for (const r of await q(`SELECT x.* FROM (SELECT l.entity_in AS list, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, row_number() OVER (PARTITION BY l.entity_in ORDER BY ${order}) AS place
-        FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL AND ${seen('u', me ? N(me.id) : 0)}) x WHERE x.place <= ${SHOWS.list} ORDER BY x.list, x.place`, [of.filter(id => id !== shelf), include])) {
+        FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_out WHERE l.entity_in = ANY($1::bigint[]) AND l.entity_type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL AND ${seen('u', me ? N(me.id) : 0)}) x WHERE x.place <= ${SHOWS.list} ORDER BY x.list, x.place`, [of.filter(id => id !== shelf), include])) {
       const list = lists.get(N(r.list)) || []; if (!list.some(x => low(x.handle) === low(r.handle))) list.push({ handle: r.handle, name: r.name, cover: r.cover, about: r.about }); lists.set(N(r.list), list); }
     if (shelf && of.includes(shelf)) lists.set(shelf, (await apps(site, me)).map(a => ({ handle: a.handle, name: a.name, cover: a.cover, about: a.about, href: a.href || undefined })));
     for (const [p, all] of want) { const has = all.filter(s => (lists.get(s.id) || []).length); if (has.length) p.lists = Object.fromEntries(has.map(s => [low(s.handle), lists.get(s.id)])); }
@@ -73,7 +73,7 @@ module.exports = ({ q, tree, cards, idsOf, apps, include, order, leads, line, se
   // the documents this one is a part of: the intents that lead to the one at its top on a line of their own, as this reader may read them
   async function above(top, me) {
     if (top.closed) return [];
-    const rows = await mench.links(q, { with: { p: 'intent_in' }, intent_out: top.id, type: leads, entity_in: mench.NONE, entity_out: mench.NONE, if: line('l', 'p') }, 'DISTINCT l.intent_in AS id', 'l.intent_in', 6);
+    const rows = await mench.links(q, { with: { p: 'intent_in' }, intent_out: top.id, entity_type: leads, entity_in: mench.NONE, entity_out: mench.NONE, if: line('l', 'p') }, 'DISTINCT l.intent_in AS id', 'l.intent_in', 6);
     return rows.length ? (await cards(rows.map(r => r.id), me)).filter(c => !c.closed && c.id !== top.id).slice(0, 3).map(c => ({ hashtag: c.hashtag, title: c.title })) : [];
   }
 

@@ -42,7 +42,7 @@ module.exports = ({ q, pool, log = () => {}, changed = () => {} }) => {
     const work = async run => {
       // which are there: by their number, by what they are known by elsewhere, or by their handle
       const nums = new Map(); for (const x of all) for (const s of x.same) if (s.num && idOf(s.of)) nums.set(idOf(s.of), [...(nums.get(idOf(s.of)) || []), s.num]);
-      const known = new Map(); for (const [of, list] of nums) for (const l of await mench.links(run, { entity_in: of, num: list, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.num, l.entity_out')) known.set(of + ':' + l.num, N(l.entity_out));
+      const known = new Map(); for (const [of, list] of nums) for (const l of await mench.links(run, { entity_in: of, num: list, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.num, l.entity_out')) known.set(of + ':' + l.num, N(l.entity_out));
       const names = [...new Set(all.flatMap(x => x.handles.map(low)))], had = names.length ? await mench.entities(run, { named: names }, 'id, handle, name') : [], holder = new Map(had.map(u => [low(u.handle), u])), taken = new Set(holder.keys());
       for (const x of all) { x.is = x.id || x.same.map(s => known.get(idOf(s.of) + ':' + s.num)).find(Boolean) || (x.own && x.handles[0] && holder.has(low(x.handles[0])) ? N(holder.get(low(x.handles[0])).id) : 0); if (x.is) by.set(x.key, x.is); }
       const old = new Map((by.size ? await mench.entities(run, { id: [...new Set(by.values())] }, `id, version, handle, coalesce(name, '') AS name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio`) : []).map(u => [N(u.id), u]));
@@ -55,7 +55,7 @@ module.exports = ({ q, pool, log = () => {}, changed = () => {} }) => {
         x.now = to.handle; if (to.handle !== u.handle || to.cover !== u.cover || to.name !== u.name || to.bio !== u.bio) { taken.add(low(to.handle)); words.push({ type: ENTITY, entity_in: x.is, value: mench.entityOf(to), replaces: u.version }); } }
       await mench.writeAll(run, site.id, me.id, words);
       // where each stands, and what is said of it: what is there already is read once for all of them
-      const there = new Map(); for (const l of old.size ? await mench.links(run, { entity_out: [...old.keys()], entity_in: mench.SOME, alone: true }, 'l.id, l.entity_in, l.entity_out, l.type, l.value, l.num', 'l.id') : []) there.set([l.entity_out, l.type, l.entity_in].join(':'), l);
+      const there = new Map(); for (const l of old.size ? await mench.links(run, { entity_out: [...old.keys()], entity_in: mench.SOME, alone: true }, 'l.id, l.entity_in, l.entity_out, l.entity_type AS type, l.value, l.num', 'l.id') : []) there.set([l.entity_out, l.type, l.entity_in].join(':'), l);
       const links = []; for (const x of all) { if (x.not) continue; const put = new Set(); for (const l of [...x.same, ...x.links]) {
         const of = idOf(l.of), type = l.type ? idOf(l.type) : INCLUDE; if (!of || !type || of === x.is) { left.push([x.key, 'link ' + l.of]); continue; } const key = [x.is, type, of].join(':'); if (put.has(key)) continue; put.add(key);
         const is = there.get(key), was = is || (l.instead ? there.get([x.is, type, idOf(l.instead)].join(':')) : null); if (is && String(is.value ?? '') === l.value && N(is.num) === l.num) continue;

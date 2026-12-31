@@ -20,11 +20,11 @@ const FORM = /** @type {Record<string, number>} */ ({ text: TEXT, date: DATE, nu
 /** As SQL: what somebody answered at an intent they went through, `l` being that link: their words, or everything they gave together @param {string} l */
 const SAID = l => `coalesce((SELECT '${MARK}' || (jsonb_object_agg(CASE pt.entity_out ${Object.entries(FORM).map(([k, id]) => `WHEN ${id} THEN '${k}'`).join(' ')} END, pt.value)
   || CASE WHEN coalesce(${l}.value, '') <> '' AND left(${l}.value, 1) <> '${MARK}' THEN jsonb_build_object('sign', ${l}.value) ELSE '{}'::jsonb END)::text
-  FROM mench.active_links pt WHERE pt.type = ${LISTED} AND pt.intent_in = ${l}.intent_in AND pt.entity_in = ${l}.entity_in AND pt.intent_out = ${l}.intent_out AND pt.entity_out IN (${Object.values(FORM).join(', ')})), ${l}.value)`;
+  FROM mench.active_links pt WHERE pt.entity_type = ${LISTED} AND pt.intent_in = ${l}.intent_in AND pt.entity_in = ${l}.entity_in AND pt.intent_out = ${l}.intent_out AND pt.entity_out IN (${Object.values(FORM).join(', ')})), ${l}.value)`;
 /** As SQL: whether what somebody answered there says something, whichever part of it: `holds` says of a value whether it does @param {string} l @param {(value: string) => string} holds */
-const SAYS = (l, holds) => `(${holds(l + '.value')} OR EXISTS (SELECT 1 FROM mench.active_links pt WHERE pt.type = ${LISTED} AND pt.intent_in = ${l}.intent_in AND pt.entity_in = ${l}.entity_in AND pt.intent_out = ${l}.intent_out AND pt.entity_out IN (${Object.values(FORM).join(', ')}) AND ${holds('pt.value')}))`;
+const SAYS = (l, holds) => `(${holds(l + '.value')} OR EXISTS (SELECT 1 FROM mench.active_links pt WHERE pt.entity_type = ${LISTED} AND pt.intent_in = ${l}.intent_in AND pt.entity_in = ${l}.entity_in AND pt.intent_out = ${l}.intent_out AND pt.entity_out IN (${Object.values(FORM).join(', ')}) AND ${holds('pt.value')}))`;
 /** The links that hold them, for one member, one intent and one tree: what is asked of mench.active_links @param {any} me @param {any} intent @param {any} root */
-const AT = (me, intent, root) => ({ type: LISTED, entity_out: Object.values(FORM), entity_in: N(me), intent_in: N(intent), intent_out: N(root) });
+const AT = (me, intent, root) => ({ entity_type: LISTED, entity_out: Object.values(FORM), entity_in: N(me), intent_in: N(intent), intent_out: N(root) });
 /** What several answers are written as: { value: of the link that says the member went through, rest: [[the list it stands on, the answer], …] } @param {Record<string, any>} parts */
 const written = parts => ({ value: String(parts.sign || ''), rest: PARTS.filter(k => FORM[k] && parts[k] !== undefined && parts[k] !== null && String(parts[k]) !== '').map(k => /** @type {[number, string]} */ ([FORM[k], String(parts[k])])) });
 

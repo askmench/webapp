@@ -238,7 +238,7 @@ const RUN = {
     return shell(got, '/@' + site.handle);
   },
   async TestPagePost(x) {
-    const [p] = await mench.intents(x.q, { body: mench.SOME, hashtag: { match: '^[A-Za-z0-9_]+$' }, if: 'NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.type = ANY(:x::bigint[]))', given: { x: x.limits || [] } }, 'p.hashtag', 'p.id DESC', 1);
+    const [p] = await mench.intents(x.q, { body: mench.SOME, hashtag: { match: '^[A-Za-z0-9_]+$' }, if: 'NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_type = ANY(:x::bigint[]))', given: { x: x.limits || [] } }, 'p.hashtag', 'p.id DESC', 1);
     if (!p) return pass(Sx('SayMenchHoldsNoIntentEveryoneMayRead', "{Mench} holds no {intent} everyone may read"));
     return shell(await x.get('/' + encodeURIComponent(p.hashtag)), '/' + p.hashtag);
   },

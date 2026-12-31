@@ -106,7 +106,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
   const ready = async () => { const k = await known(); if (!k.app || !k.list) throw new Say(Sx('SayDistillIsNotSetUpOnThisMenchYet8u9g', "Distill is not set up on this {Mench} yet")); return k; };
   const mayUse = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); };
   const pressed = often(() => MOST.hour);                                 // the distillations a member asked for this hour
-  const limitedAmong = async ids => new Set(ids.length ? (await mench.links(q, { intent_in: ids, type: LIMITS }, 'DISTINCT intent_in')).map(r => N(r.intent_in)) : []);
+  const limitedAmong = async ids => new Set(ids.length ? (await mench.links(q, { intent_in: ids, entity_type: LIMITS }, 'DISTINCT intent_in')).map(r => N(r.intent_in)) : []);
 
   // What is to be read: { from, title, text, chars, cut, intents, limited, intent, url }. Only what its member may read is in it.
   async function sourceOf(me, typed, { fetch = true } = {}) {
@@ -120,11 +120,11 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
     // the conversation or the document the intent is in: from its first intent down, by what answers an intent and what an intent leads to
     const path = await ai.pathUp(N(p.id)), root = path[path.length - 1], order = [root], seen = new Set(order);
     for (let i = 0; i < order.length && order.length < MOST.intents; i++) {
-      const kids = await q(`SELECT x FROM (SELECT l.intent_in AS x, l.id FROM mench.active_links l WHERE l.intent_out = $1 AND l.type = ANY($2::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL
-        UNION ALL SELECT l.intent_out AS x, l.id FROM mench.active_links l WHERE l.intent_in = $1 AND l.type = $3 AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL) k ORDER BY id`, [order[i], REPLIES, NEXT]);
+      const kids = await q(`SELECT x FROM (SELECT l.intent_in AS x, l.id FROM mench.active_links l WHERE l.intent_out = $1 AND l.entity_type = ANY($2::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL
+        UNION ALL SELECT l.intent_out AS x, l.id FROM mench.active_links l WHERE l.intent_in = $1 AND l.entity_type = $3 AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL) k ORDER BY id`, [order[i], REPLIES, NEXT]);
       for (const k of kids) { const id = N(k.x); if (!seen.has(id) && order.length < MOST.intents) { seen.add(id); order.push(id); } }
     }
-    const rows = await mench.intents(q, { with: { u: 'creator' }, id: order }, 'p.id, p.hashtag, p.body, p.creator, u.handle'), by = new Map(rows.map(r => [N(r.id), r]));
+    const rows = await mench.intents(q, { with: { u: 'entity_creator' }, id: order }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator, u.handle'), by = new Map(rows.map(r => [N(r.id), r]));
     const lim = await limitedAmong(order), parts = []; let size = 0, cut = 0, read = 0, limited = false, title = '';
     for (const id of order) { const r = by.get(id), words = r ? await ai.readAs(r, me) : null; if (words === null) continue;       // (an intent its member may not read is not read for them)
       if (!title) title = oneLine(String(words).split('\n')[0].replace(/[@#]/g, ''), MOST.title);
@@ -148,7 +148,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
   /* The words that were pasted, or the page that was read, as a document of their member's that nobody else reads: its number. The same words are kept once. A page's document
      references the entity that page is, found by its address or written once: only looked up, so nobody sees it by this who may not read an intent that names it */
   async function readKept(run, site, me, k, src) {
-    const value = SAYS.say('source', markOf(src.parts)), [had] = await mench.links(run, { with: { p: 'intent_in' }, entity_in: k.app, type: MENTION, value, 'p.creator': me.id, 'p.body': mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in AS id', 'l.id DESC', 1);
+    const value = SAYS.say('source', markOf(src.parts)), [had] = await mench.links(run, { with: { p: 'intent_in' }, entity_in: k.app, entity_type: MENTION, value, 'p.entity_creator': me.id, 'p.body': mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in AS id', 'l.id DESC', 1);
     if (had) return N(had.id);
     const [page] = src.from === 'w' && webPages ? await webPages.write(run, site, me.id, [{ url: src.url, title: src.title }], { looked: true }) : [], day = new Date().toISOString().slice(0, 10);
     return (await knowledge.written(run, site, me, { only: me.id, title: src.title, about: page ? page.id : 0, app: k.app, value, parts: src.parts,
@@ -170,9 +170,9 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
   }
   // A member's distillations, the newest first: each with what was read, its pieces, and which of them they kept
   async function mine(me, k, only = 0) {
-    const rows = await mench.links(q, { with: { p: 'intent_out', u: 'p.creator' }, type: LISTED, entity_out: k.list, entity_in: me.id, creator: me.id, intent_in: mench.NONE, if: `(:only = 0 OR p.id = :only) AND NOT ${SAYS.at('l.value', 'chosen')}`, given: { only } }, `l.id AS link, l.value, p.id, p.hashtag, p.body, p.creator, u.handle AS by, coalesce(nullif(u.name, ''), u.handle) AS byname`, 'l.id DESC', MOST.list);
+    const rows = await mench.links(q, { with: { p: 'intent_out', u: 'p.entity_creator' }, entity_type: LISTED, entity_out: k.list, entity_in: me.id, entity_creator: me.id, intent_in: mench.NONE, if: `(:only = 0 OR p.id = :only) AND NOT ${SAYS.at('l.value', 'chosen')}`, given: { only } }, `l.id AS link, l.value, p.id, p.hashtag, p.body, p.entity_creator AS creator, u.handle AS by, coalesce(nullif(u.name, ''), u.handle) AS byname`, 'l.id DESC', MOST.list);
     if (!rows.length) return [];
-    const kept = await mench.links(q, { with: { p: 'intent_in' }, entity_in: k.app, type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, 'p.creator': me.id, if: SAYS.at('l.value', 'piece') }, 'l.value, p.hashtag');
+    const kept = await mench.links(q, { with: { p: 'intent_in' }, entity_in: k.app, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, 'p.entity_creator': me.id, if: SAYS.at('l.value', 'piece') }, 'l.value, p.hashtag');
     const keptAt = new Map(); for (const r of kept) { const m = /^@\d+ (\d+) (\d+)$/.exec(String(r.value || '')); if (m) keptAt.set(m[1] + ':' + m[2], r.hashtag); }
     const sources = rows.map(r => valueRead(r.value)), ps = sources.filter(s => s && s.intent).map(s => s.intent), names = new Map(ps.length ? (await mench.intents(q, { id: ps }, 'id, hashtag')).map(r => [N(r.id), r.hashtag]) : []);
     const out = [];
@@ -199,7 +199,7 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
       list: list.map(x => ({ intent: x.intent, title: x.title, by: x.by, source: { kind: x.source.kind, intent: x.source.intent, url: x.source.url }, pieces: x.pieces.length, kept: x.pieces.filter(p => p.kept).length })) };
   }
   const count = async me => { if (!me || me.viaKey) return 0; const k = await known(); if (!k.list) return 0;
-    return N((await mench.links(q, { type: LISTED, entity_out: k.list, entity_in: me.id, creator: me.id, intent_out: mench.SOME, if: `NOT ${SAYS.at('l.value', 'chosen')}` }, 'count(*)::int AS n'))[0].n); };
+    return N((await mench.links(q, { entity_type: LISTED, entity_out: k.list, entity_in: me.id, entity_creator: me.id, intent_out: mench.SOME, if: `NOT ${SAYS.at('l.value', 'chosen')}` }, 'count(*)::int AS n'))[0].n); };
 
   // Keep what its member ticked: each piece an intent of theirs, each name an entity, found or made, that the pieces about it reference. What is kept already is passed over.
   async function keep(site, me, body) {
@@ -230,8 +230,8 @@ module.exports = ({ pool, q, pub, ai, knowledge, about: abouts = { list: async _
     mayUse(me);
     const k = await ready(), [p] = await mench.intents(q, { named: String(body.intent || '').replace(/^#/, '') }, 'id'), [d] = p ? await mine(me, k, N(p.id)) : [];
     if (!d) throw new Say(Sx('SayThatIsNotADistillationOfYours', "That is not a distillation of yours"));
-    const doc = d.source.kind !== 'intent' && d.source.intent ? d.source.id : 0, goes = !!doc && !(await mench.links(q, { intent_out: doc, type: REPLIES, intent_in: mench.SOME, entity_in: mench.NONE }, '1', '', 1)).length
-      && !(await mench.links(q, { type: LISTED, entity_out: k.list, entity_in: me.id, creator: me.id, intent_out: mench.SOME, id: { not: d.link } }, 'value')).some(r => (valueRead(r.value) || {}).intent === doc);
+    const doc = d.source.kind !== 'intent' && d.source.intent ? d.source.id : 0, goes = !!doc && !(await mench.links(q, { intent_out: doc, entity_type: REPLIES, intent_in: mench.SOME, entity_in: mench.NONE }, '1', '', 1)).length
+      && !(await mench.links(q, { entity_type: LISTED, entity_out: k.list, entity_in: me.id, entity_creator: me.id, intent_out: mench.SOME, id: { not: d.link } }, 'value')).some(r => (valueRead(r.value) || {}).intent === doc);
     if (body.confirmed !== true) return { ok: false, ask: goes ? Sx('SayTakeOffYourListTheWordsItReadGoWithItSinceNo4z4y', "Take {} off your list? The words it read go with it, since no piece you kept leads back to them. This cannot be taken back.", d.title) : Sx('SayTakeOffYourListThePiecesYouKeptStayYoursThis5g13', "Take {} off your list? The pieces you kept stay yours. This cannot be taken back.", d.title) };
     await mench.takeBack(q, site.id, me.id, d.link);
     if (goes) await knowledge.dropped(site, me, doc);

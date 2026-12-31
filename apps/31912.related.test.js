@@ -75,7 +75,7 @@ async function whole(url) {
     const rule = await on(home, home, INTENT, { v: '#ShareASpace\nShare a space' }), loop = await on(home, me, INTENT, { v: '#EveryDay\nLook at each space' }), stray = await on(home, me, INTENT, { v: '#MyTrip\nA trip to space' }), foreign = await on(other, other, INTENT, { v: '#Stars\nThe space between' });
     const mention = await src('Mention', 'Mention'); await on(home, 12274, INCLUDE, { ui: 13550, uo: mention }); await on(home, home, mention, { pi: rule, ui: home }); await on(home, me, mention, { pi: loop, ui: app });
     const published = [], pub = { publish: async (p, run, d) => { if (d.hashtag === 'Refused') throw new Error('no'); published.push([d.edit, d.hashtag, d.text]); return { interactions: 1 }; } };
-    const born = require('../born'), rel = make({ q, pool, pub, home, realPeople: async ids => ({ human: new Set(ids.map(N).filter(i => i === ada)) }), hidden: async l => N(l.id) === secret, file: () => `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_in = ${image} AND k.entity_out = u.id AND k.type = 4230)`, saying: b => (b === 'workspaces' ? 214 : 0) });
+    const born = require('../born'), rel = make({ q, pool, pub, home, realPeople: async ids => ({ human: new Set(ids.map(N).filter(i => i === ada)) }), hidden: async l => N(l.id) === secret, file: () => `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_in = ${image} AND k.entity_out = u.id AND k.entity_type = 4230)`, saying: b => (b === 'workspaces' ? 214 : 0) });
     assert.strictEqual(await born.idOf(q, 'NamedAfter'), named);
     const row = async id => (await q(`SELECT id, handle, name, coalesce(bio, '') AS bio FROM mench.active_entities WHERE id = $1`, [id]))[0], names = g => (g ? g.rows.map(r => [r.key, r.to.name, r.to.handle]) : []);
 
@@ -101,7 +101,7 @@ async function whole(url) {
     assert.deepStrictEqual([wrote.names, wrote.texts], [3, 2]);
     assert.deepStrictEqual(await Promise.all([spaces, one, only, loose, tasks, theirs, ada].map(async id => { const r = await row(id); return [r.handle, r.name, r.bio]; })), [['Projects', 'Projects', 'The projects you belong to, each an @project and none an @OnlyThisSpace.'], ['workspace', 'Project', ''], ['OnlyThisProject', 'Only this project', 'For the members of one space'],
       ['ClosedProjects', 'Closed projects', ''], ['Jobs', 'Jobs', 'What there is to do, space by space'], ['Rocket', 'Space travel', ''], ['Ada', 'Ada', 'Lives in a small space']], 'a key nobody offered changes nothing');
-    assert.strictEqual((await q(`SELECT value FROM mench.active_links WHERE entity_in = $1 AND entity_out = $2 AND type = $3`, [tasks, only, INCLUDE]))[0].value, 'the project it is in');
+    assert.strictEqual((await q(`SELECT value FROM mench.active_links WHERE entity_in = $1 AND entity_out = $2 AND entity_type = $3`, [tasks, only, INCLUDE]))[0].value, 'the project it is in');
     assert.strictEqual((await q(`SELECT value FROM mench.active_links WHERE id = $1`, [secret]))[0].value, 'a private space');
     assert.ok((await rel.followers(spaces)).some(r => N(r.id) === loose), 'a name ticked among the doubtful follows it from now on');
     const noted = await rel.intents(pool, site, who, 'Spaces', now, keys, plan);

@@ -70,7 +70,7 @@ module.exports = ({ q, pool, under, pages, owns, Say, Refuse, moved = () => {}, 
   async function mayOf(kind, me, row) {
     if (!me || me.viaKey || me.viaLoop) return false;
     if (kind === 'entity') return N(row.id) === N(me.id) || may(me, 'MayChangeEntities') || !!(await owns(me, row));
-    return N(row.creator) === N(me.id) || may(me, 'MayChangeIntents') || (await mench.links(q, { intent_in: row.id, type: GRANT, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length > 0;      // (its writer, whoever may change any, and whom it names as its administrator)
+    return N(row.creator) === N(me.id) || may(me, 'MayChangeIntents') || (await mench.links(q, { intent_in: row.id, entity_type: GRANT, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length > 0;      // (its writer, whoever may change any, and whom it names as its administrator)
   }
 
   /** the page a name leads to, for whoever may say what it holds */
@@ -111,9 +111,9 @@ module.exports = ({ q, pool, under, pages, owns, Say, Refuse, moved = () => {}, 
     if (!name) {
       needs(me, DEFAULTS); there();
       await together(pool, async run => {
-        const had = (await mench.links(run, { entity_in: K.menu, entity_out: [...can], type: INCLUDE, alone: true }, 'l.id, l.num, l.value, l.entity_out AS entry', listOrder.UNDER('l'))).map(r => ({ link: N(r.id), num: N(r.num), entry: N(r.entry), value: r.value }));
+        const had = (await mench.links(run, { entity_in: K.menu, entity_out: [...can], entity_type: INCLUDE, alone: true }, 'l.id, l.num, l.value, l.entity_out AS entry', listOrder.UNDER('l'))).map(r => ({ link: N(r.id), num: N(r.num), entry: N(r.entry), value: r.value }));
         await lay(run, site, me, had, want, (e, num, old) => [INCLUDE, { entity_in: K.menu, entity_out: e, num, value: old && old.value }]);
-        const first = (await mench.links(run, { entity_in: K.first, type: INCLUDE, alone: true }, 'l.id')).map(r => N(r.id)); if (first.length) await mench.takeBack(run, site.id, me.id, first);      // (the menu says it from now on)
+        const first = (await mench.links(run, { entity_in: K.first, entity_type: INCLUDE, alone: true }, 'l.id')).map(r => N(r.id)); if (first.length) await mench.takeBack(run, site.id, me.id, first);      // (the menu says it from now on)
       });
       moved(); log('[menus] member ' + me.id + ' changed the default menu of every ' + kind); return { ok: true, own: false };
     }

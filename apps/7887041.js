@@ -42,7 +42,7 @@ module.exports = ({ q, CARD, present, names, ai, acts, spaces, agreements, loops
   async function asks(me) {
     if (!me || !me.id || me.viaKey) return [];
     const [work, asked] = await Promise.all([ai.workOf(me, { failed: 0, done: 0 }), acts.waiting(me)]), all = [...work.waits.filter((/** @type {any} */ x) => ['half', 'job', 'price'].includes(x.kind)), ...[...asked].map(([answer]) => ({ kind: 'act', answer }))], ids = [...new Set(all.map(x => N(x.answer)).filter(Boolean))];
-    const by = new Map((ids.length ? await mench.intents(q, { id: ids }, 'id, creator') : []).map(r => [N(r.id), N(r.creator)]));
+    const by = new Map((ids.length ? await mench.intents(q, { id: ids }, 'id, entity_creator AS creator') : []).map(r => [N(r.id), N(r.creator)]));
     return all.map(x => ({ id: N(x.answer || x.intent), by: x.answer ? by.get(N(x.answer)) || 0 : 0, kind: x.kind, ...(x.kind === 'price' ? { models: x.models, cost: x.cost } : {}) })).filter(x => x.id && (x.by || x.kind === 'price'));
   }
   /** How many things wait for a member's word: the number a left menu shows beside At Work @param {any} site @param {any} me @param {string} [day] */

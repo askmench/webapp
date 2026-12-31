@@ -37,8 +37,8 @@ const make = ({ q, pool, pub, tasks, present, currencies, log = () => {}, now = 
   async function read(k, pid, { of = 0, one = '' } = {}) {
     const kinds = [k.PayrollExpense, k.PayrollAdjustment].filter(Boolean); if (!kinds.length) return [];
     const rows = await mench.intents(q, { with: { c: 'id' }, body: mench.SOME, ...(one ? { named: one } : {}), if: `p.id IN (SELECT l.intent_in FROM mench.active_links l WHERE l.entity_in = :pid AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL)
-      AND EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = ANY(:kinds::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL)${of ? ` AND (p.creator = :of OR EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = :of AND l.type = ${FOR} AND l.entity_out IS NULL AND l.intent_out IS NULL))` : ''}`,
-      given: { pid: N(pid), kinds, of } }, 'p.id, p.version, p.hashtag, p.body, p.creator, c.time', 'p.id DESC', PAYS.read), ids = rows.map(r => N(r.id));
+      AND EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = ANY(:kinds::bigint[]) AND l.entity_out IS NULL AND l.intent_out IS NULL)${of ? ` AND (p.entity_creator = :of OR EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = :of AND l.entity_type = ${FOR} AND l.entity_out IS NULL AND l.intent_out IS NULL))` : ''}`,
+      given: { pid: N(pid), kinds, of } }, 'p.id, p.version, p.hashtag, p.body, p.entity_creator AS creator, c.time', 'p.id DESC', PAYS.read), ids = rows.map(r => N(r.id));
     const [said, stood, held] = await Promise.all([past.says(q, ids), past.spells(q, ids, [k.Pending, k.Working, k.Finished, k.Cancelled].filter(Boolean)), spaces.now()]);
     return rows.map(r => { const id = N(r.id), by = N(r.creator), refs = said.get(id), whom = refs.find(c => c.type === FOR && !held.byId.has(c.u) && !(c.gone && c.gone.at <= c.at)); return { id, hashtag: r.hashtag, by, who: whom ? whom.u : by, time: ms(r.time), row: { id: r.id, hashtag: r.hashtag, body: r.body, creator: r.creator }, refs, spells: stood.get(id) }; });
   }

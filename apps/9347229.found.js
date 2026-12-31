@@ -48,7 +48,7 @@ module.exports = ({ q, pool, pub, born, law, check, homes = async () => ({ rows:
   // the places a member's homes lie in, each once: { p, city, id, handle, name, n: how many homes }
   async function placesOf(h, me) {
     const all = [...new Set(((await homes(me).catch(() => null)) || { rows: [] }).rows.flatMap(r => (r.all || [r]).map(x => N(x.id))))], out = []; if (!all.length) return out;
-    for (const l of await mench.links(q, { with: { u: 'entity_in' }, type: LIES, entity_out: all, alone: true, by: '1, 2, 3' }, `l.entity_in AS id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, count(DISTINCT l.entity_out) AS n`, '4 DESC')) { const s = law.standing(h, [N(l.id), ...await above(q, N(l.id))]); if (s) out.push({ ...s, id: N(l.id), handle: l.handle, name: l.name, n: N(l.n) }); }
+    for (const l of await mench.links(q, { with: { u: 'entity_in' }, entity_type: LIES, entity_out: all, alone: true, by: '1, 2, 3' }, `l.entity_in AS id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, count(DISTINCT l.entity_out) AS n`, '4 DESC')) { const s = law.standing(h, [N(l.id), ...await above(q, N(l.id))]); if (s) out.push({ ...s, id: N(l.id), handle: l.handle, name: l.name, n: N(l.n) }); }
     return out;
   }
   const upOf = p => { const out = []; for (let a = p; a; a = a.above) out.push(a); return out; }, touched = (mine, r) => mine.filter(m => (r.city ? m.id === r.place : upOf(m.p).some(p => p.id === r.of))).reduce((n, m) => n + m.n, 0);
@@ -57,13 +57,13 @@ module.exports = ({ q, pool, pub, born, law, check, homes = async () => ({ rows:
   // what was proposed: [{ id, h, link, list, within, why, by, time, x: what its intent says }]
   async function proposed(h, lists) {
     const some = lists.filter(Boolean); if (!some.length) return [];
-    return (await mench.links(q, { with: { p: 'intent_in', c: 'id', u: 'p.creator' }, type: LISTED, entity_out: some, 'p.body': mench.SOME }, `l.id AS link, l.entity_out, l.intent_out, l.value, p.id, p.hashtag, p.body, c.time, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`, 'l.id DESC', 200)).map(r => ({ id: N(r.id), h: r.hashtag, link: N(r.link), list: N(r.entity_out), within: h.nodes.get(N(r.intent_out)) || null, why: r.value || '', by: { h: r.handle, name: r.name }, time: new Date(r.time).toISOString(), x: law.read(r.body, h.fields) }));
+    return (await mench.links(q, { with: { p: 'intent_in', c: 'id', u: 'p.entity_creator' }, entity_type: LISTED, entity_out: some, 'p.body': mench.SOME }, `l.id AS link, l.entity_out, l.intent_out, l.value, p.id, p.hashtag, p.body, c.time, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`, 'l.id DESC', 200)).map(r => ({ id: N(r.id), h: r.hashtag, link: N(r.link), list: N(r.entity_out), within: h.nodes.get(N(r.intent_out)) || null, why: r.value || '', by: { h: r.handle, name: r.name }, time: new Date(r.time).toISOString(), x: law.read(r.body, h.fields) }));
   }
 
   /** What an answer is told of it, or '' where it is not asked for any @param {any} me @param {{ agent?: any, intent?: number }} of */
   async function told(me, { agent = null, intent = 0 }) {
     const t = await ids(); if (!t.waits || !me || !skill.has(HOW) || !(await can(me.id, 'MayChangeIntents'))) return ''; const crew = agents();
-    const asked = agent ? !!crew && (await crew.armed(agent, me)).names.some(x => N(x.id) === t.waits) : (await mench.links(q, { intent_in: N(intent), entity_in: t.waits, type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length > 0; if (!asked) return '';
+    const asked = agent ? !!crew && (await crew.armed(agent, me)).names.some(x => N(x.id) === t.waits) : (await mench.links(q, { intent_in: N(intent), entity_in: t.waits, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length > 0; if (!asked) return '';
     const h = await law.now(), mine = await placesOf(h, me), rules = [...new Set(mine.flatMap(m => law.over(m.p, m.city || -1)))], groups = new Map(); for (const r of rules) groups.set(r.where, [...(groups.get(r.where) || []), r]);
     const say = r => '- #' + r.hashtag + ' ' + r.title + (r.value && !r.title.includes(r.value) ? ' (' + r.value + ')' : '') + (r.cite ? ' [' + r.cite + ']' : ''), acts = [...new Set(mine.flatMap(m => [...upOf(m.p).flatMap(p => p.laws), ...m.p.cities.filter(c => c.place === m.city)]))];
     const again = (await turned(h, t)).sort((a, b) => N(rules.includes(b.r)) - N(rules.includes(a.r))).slice(0, MOST.again), texts = await Promise.all(again.map(async x => { const page = await check.open(x.r.url).catch(() => ''), its = page && !page.startsWith('pdf ') ? check.part(page, x.r) : ''; return say(x.r) + (x.r.changes ? '\n  ' + x.r.changes : '') + '\n  ' + (x.r.url || '') + '\n  ' + (its ? '"""' + inert(its) + '"""' : Sx('SayItsPageCannotBeReadByAProgramOpenItYourself2vze', "Its page cannot be read by a program: open it yourself")); }));
@@ -123,7 +123,7 @@ module.exports = ({ q, pool, pub, born, law, check, homes = async () => ({ rows:
   /** What these answers of an agent handed over that still waits, for whoever may say yes to it: Map(the answer's number → { n, law: true }) @param {any} me @param {number[]} answers */
   async function shown(me, answers) {
     const t = await ids(), out = new Map(); if (!t.waits || !answers.length || !me || !(await can(me.id, 'MayChangeIntents'))) return out;
-    for (const r of await mench.links(q, { type: REPLY, intent_out: answers, entity_in: mench.NONE, entity_out: mench.NONE, by: '1', if: 'EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = l.intent_in AND ' + onList('w', t.waits) + ')' }, 'l.intent_out AS id, count(DISTINCT l.intent_in) AS n')) out.set(N(r.id), { n: N(r.n), law: true }); return out;
+    for (const r of await mench.links(q, { entity_type: REPLY, intent_out: answers, entity_in: mench.NONE, entity_out: mench.NONE, by: '1', if: 'EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = l.intent_in AND ' + onList('w', t.waits) + ')' }, 'l.intent_out AS id, count(DISTINCT l.intent_in) AS n')) out.set(N(r.id), { n: N(r.n), law: true }); return out;
   }
   return { told, keep, decide, updates, shown };
 };

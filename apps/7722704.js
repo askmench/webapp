@@ -123,7 +123,7 @@ module.exports = function browserExt(d) {
   const onSite = me => !!me && !me.viaKey && !me.viaLoop && !me.viaExtension;
   async function list(me) {
     const f = await field(); if (!f || !me) return { ok: true, total: 0, rows: [], ready: !!f };
-    const rows = await mench.links(q, { with: { c: 'id' }, entity_in: f, entity_out: me.id, type: pub.INCLUDE, alone: true }, 'l.id, l.value, c.time', 'l.id DESC', 50);
+    const rows = await mench.links(q, { with: { c: 'id' }, entity_in: f, entity_out: me.id, entity_type: pub.INCLUDE, alone: true }, 'l.id, l.value, c.time', 'l.id DESC', 50);
     const out = rows.map(r => { const v = readValue(r.value); return v ? { id: String(r.id), name: String(v.n || Sx('SayChrome', "{Chrome}")), ends: String(v.t || ''), time: r.time, used: used.has(String(r.id)) ? new Date(used.get(String(r.id))).toISOString() : undefined } : null; }).filter(Boolean);
     return { ok: true, total: out.length, most: MAY.browsers, rows: out, ready: true, version: version() };
   }
@@ -140,7 +140,7 @@ module.exports = function browserExt(d) {
   }
   async function drop(site, me, id) {
     const f = await field();
-    const [l] = f && /^\d{1,18}$/.test(String(id)) ? await mench.links(q, { id: String(id), entity_in: f, entity_out: me.id, type: pub.INCLUDE, alone: true }, 'id') : [];
+    const [l] = f && /^\d{1,18}$/.test(String(id)) ? await mench.links(q, { id: String(id), entity_in: f, entity_out: me.id, entity_type: pub.INCLUDE, alone: true }, 'id') : [];
     if (!l) throw new Say(Sx('SayThatBrowserIsAlreadyDisconnected', "That browser is already disconnected"));
     await mench.takeBack(q, site.id, me.id, l.id);
     for (const [k, v] of memo) if (v.link === String(l.id)) memo.delete(k);
@@ -154,7 +154,7 @@ module.exports = function browserExt(d) {
     if (hit && Date.now() - hit.at < 20000) return hit.member ? hit : null;
     if (memo.size > 5000) memo.clear();
     const f = await field(), k = f ? await keys() : null;
-    const rows = f ? await mench.links(q, { entity_in: f, num: siteKey.blind(k, f, dd), type: pub.INCLUDE, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_out AS member, l.value', 'l.id', 8) : [];
+    const rows = f ? await mench.links(q, { entity_in: f, num: siteKey.blind(k, f, dd), entity_type: pub.INCLUDE, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_out AS member, l.value', 'l.id', 8) : [];
     for (const r of rows) {
       const v = readValue(r.value);
       if (v && v.d.length === dd.length && crypto.timingSafeEqual(Buffer.from(v.d), Buffer.from(dd))) {

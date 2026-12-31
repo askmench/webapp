@@ -24,8 +24,8 @@ function world({ apps = [{ id: 1, handle: 'Claude', name: 'Claude', about: 'Answ
       return rows.slice(0, Number((/ LIMIT (\d+)$/.exec(sql) || [])[1] || 1000));
     }
     if (/SELECT count\(\*\)::int AS n FROM mench\.active_links/.test(sql)) return [{ n: about().length }];
-    if (/SELECT p\.id, p\.hashtag, p\.body FROM mench\.active_intents p WHERE p\.id = \$1 AND p\.creator = \$2/.test(sql)) { const p = intents.get(args[0]); return p && p.creator === args[1] && !p.gone ? [{ id: p.id, hashtag: p.hashtag, body: p.body }] : []; }
-    if (/SELECT hashtag FROM mench\.active_intents p WHERE p\.id = \$1 AND p\.creator = \$2/.test(sql)) { const p = intents.get(args[0]); return p && p.creator === args[1] ? [{ hashtag: p.hashtag }] : []; }
+    if (/SELECT p\.id, p\.hashtag, p\.body FROM mench\.active_intents p WHERE p\.id = \$1 AND p\.entity_creator = \$2/.test(sql)) { const p = intents.get(args[0]); return p && p.creator === args[1] && !p.gone ? [{ id: p.id, hashtag: p.hashtag, body: p.body }] : []; }
+    if (/SELECT hashtag FROM mench\.active_intents p WHERE p\.id = \$1 AND p\.entity_creator = \$2/.test(sql)) { const p = intents.get(args[0]); return p && p.creator === args[1] ? [{ hashtag: p.hashtag }] : []; }
     if (/SELECT p\.id, p\.hashtag, p\.body, u\.handle, u\.name, c\.time FROM mench\.active_links l JOIN mench\.active_intents p/.test(sql)) return [...intents.values()].filter(p => p.answers === args[0] && p.askedBy === args[1]).sort((a, b) => a.id - b.id).map(p => ({ id: p.id, hashtag: p.hashtag, body: p.body, handle: p.by, name: p.byName, time: p.time }));
     if (/SELECT p\.hashtag FROM mench\.active_links l JOIN mench\.active_intents p/.test(sql)) return [...intents.values()].filter(p => p.answers === args[0] && p.askedBy === args[1]).sort((a, b) => b.id - a.id).slice(0, 1).map(p => ({ hashtag: p.hashtag }));
     if (/^SELECT l\.value, c\.time/.test(sql)) return about();

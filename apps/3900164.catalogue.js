@@ -42,7 +42,7 @@ const marked = (body, effect, had) => [...String(body).split('\n').filter(l => !
 module.exports = ({ q, pool, home, asks, freeHandle, media, base = async () => '', log = () => {}, changed = () => {} }) => {
   async function allowed(me, ...actions) { if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInFirst', "Sign in first")); for (const a of actions) if (!(await asks(me, a))) throw new pub.Refuse(refused()); }
   const listOf = (v, most) => { const list = (Array.isArray(v) ? v : []).filter(x => x && typeof x === 'object'); if (list.length > most) throw new pub.Say(Sx('SayAtOnceAtMost9sel', "{} at once at most", most)); return list; };
-  const under = async (run, lists, more = {}) => (lists.length ? mench.links(run, { with: { u: 'entity_out' }, entity_in: lists, type: INCLUDE, alone: true, ...more }, 'l.entity_in AS list, u.id, u.handle, u.name', 'l.id') : []);
+  const under = async (run, lists, more = {}) => (lists.length ? mench.links(run, { with: { u: 'entity_out' }, entity_in: lists, entity_type: INCLUDE, alone: true, ...more }, 'l.entity_in AS list, u.id, u.handle, u.name', 'l.id') : []);
   // the groups of @ConnectorGroups, by the handle each has today and by the one it was born with
   async function groupsOf(run) {
     const at = await idsOf(q, ['ConnectorGroups']), rows = await under(run, [N(at.connectorgroups)].filter(Boolean)), births = rows.length ? await mench.interactions(run, { id: rows.map(r => N(r.id)) }, "id, substr(split_part(value, E'\\n', 1), 2) AS born") : [];
@@ -60,8 +60,8 @@ module.exports = ({ q, pool, home, asks, freeHandle, media, base = async () => '
   const ASKED = `id, version, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio`;
   // what Mench holds under these names, by handle and by what it is called: { id, handle, name, cover, about, by, under: where it stands, refs: how many intents name it }
   const holding = async names => (names.length ? await mench.entities(q, { if: `lower(u.handle) = ANY(:handles::text[]) OR lower(coalesce(u.name, '')) = ANY(:names::text[])`, given: { handles: names.map(n => low(letters(n))), names: names.map(low), include: INCLUDE } },
-    `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, (SELECT c.handle FROM mench.active_entities c WHERE c.id = u.creator) AS by, (SELECT count(*)::int FROM (SELECT 1 FROM mench.active_links l WHERE l.entity_in = u.id AND l.intent_in IS NOT NULL LIMIT 100) x) AS refs,
-      ARRAY(SELECT g.handle FROM mench.active_links x JOIN mench.active_entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.type = :include AND x.intent_in IS NULL AND x.intent_out IS NULL ORDER BY x.id LIMIT 6) AS under`, 'u.id', 1000) : []);
+    `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, (SELECT c.handle FROM mench.active_entities c WHERE c.id = u.entity_creator) AS by, (SELECT count(*)::int FROM (SELECT 1 FROM mench.active_links l WHERE l.entity_in = u.id AND l.intent_in IS NOT NULL LIMIT 100) x) AS refs,
+      ARRAY(SELECT g.handle FROM mench.active_links x JOIN mench.active_entities g ON g.id = x.entity_in WHERE x.entity_out = u.id AND x.entity_type = :include AND x.intent_in IS NULL AND x.intent_out IS NULL ORDER BY x.id LIMIT 6) AS under`, 'u.id', 1000) : []);
 
   // `waits`: one that a member adds in Marketplace (apps/6287.adds.js), who was asked there whether they may. The list what waits for a yes stands in: it is placed there, with its group said on the link, and in none; or 0, where they say yes themselves
   async function apps(site, me, body = {}, { waits } = {}) {
@@ -103,7 +103,7 @@ module.exports = ({ q, pool, home, asks, freeHandle, media, base = async () => '
     if (fine.length) await together(pool, async run => {
       // who has each of these hashtags: what it is called, what it says, and what it references
       const held = new Map(), look = async tags => { const ask = [...new Set(tags.map(low))].filter(t => !held.has(t)); for (const t of ask) held.set(t, null);
-        for (const p of ask.length ? await mench.intents(run, { named: ask, given: { mention: MENTION } }, `p.id, p.version, p.hashtag, coalesce(p.body, '') AS body, split_part(coalesce(p.body, ''), E'\\n', 1) AS title, ARRAY(SELECT l.entity_in FROM mench.active_links l WHERE l.intent_in = p.id AND l.type = :mention AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL) AS names`) : []) held.set(low(p.hashtag), { id: N(p.id), version: N(p.version), tag: p.hashtag, body: p.body, title: p.title, names: p.names.map(N) }); };
+        for (const p of ask.length ? await mench.intents(run, { named: ask, given: { mention: MENTION } }, `p.id, p.version, p.hashtag, coalesce(p.body, '') AS body, split_part(coalesce(p.body, ''), E'\\n', 1) AS title, ARRAY(SELECT l.entity_in FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_type = :mention AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL) AS names`) : []) held.set(low(p.hashtag), { id: N(p.id), version: N(p.version), tag: p.hashtag, body: p.body, title: p.title, names: p.names.map(N) }); };
       await look(fine.map(s => s.tag)); const twice = new Set(), seen = new Set(); for (const s of fine) { const t = low(s.tag); if (held.get(t) || seen.has(t)) twice.add(s.tag); seen.add(t); } if (twice.size) await look([...twice].flatMap(tries));
       const fresh = [], marks = new Map(), addresses = new Set((await under(run, [N(at.apps)].filter(Boolean))).map(r => low(r.handle)));      // (no intent takes the address of an app: publish.js, appNamed)
       for (const s of fine) {
@@ -115,7 +115,7 @@ module.exports = ({ q, pool, home, asks, freeHandle, media, base = async () => '
       const ids = await mench.writeAll(run, home(), home(), fresh.map(s => ({ type: INTENT, value: '#' + s.tag + '\n' + wordsOf(s, skill, s.id, effectOf(s.effect)) })));
       await mench.writeAll(run, home(), home(), ids.flatMap((id, i) => [skill, fresh[i].id, effectOf(fresh[i].effect)].filter(Boolean).map((entity_in, n) => ({ type: MENTION, entity_in, intent_in: id, num: n + 1 })))); done.made = fresh.length;
       // what using one that is there comes to: a new version of it that says so, and the link that goes with it
-      const all = [...marks.values()], old = all.some(m => m.had.length) ? new Map((await mench.links(run, { intent_in: all.filter(m => m.had.length).map(m => m.id), entity_in: effects, entity_out: mench.NONE, intent_out: mench.NONE, type: MENTION }, 'id, intent_in', 'id')).map(l => [N(l.intent_in), N(l.id)])) : new Map();
+      const all = [...marks.values()], old = all.some(m => m.had.length) ? new Map((await mench.links(run, { intent_in: all.filter(m => m.had.length).map(m => m.id), entity_in: effects, entity_out: mench.NONE, intent_out: mench.NONE, entity_type: MENTION }, 'id, intent_in', 'id')).map(l => [N(l.intent_in), N(l.id)])) : new Map();
       await mench.writeAll(run, home(), home(), all.map(m => ({ type: INTENT, intent_in: m.id, value: '#' + m.tag + '\n' + marked(m.body, m.to, m.had), replaces: m.version })));
       await mench.writeAll(run, home(), home(), all.map(m => ({ type: MENTION, entity_in: m.to, intent_in: m.id, num: 3, replaces: old.get(m.id) }))); done.marked = all.length;
     });

@@ -6,7 +6,7 @@ const INTENTS = { 100: 1, 101: 1, 102: 2, 103: 3 }, WENT = [[2, 100], [2, 100], 
 const q = async (sql, args) => {
   if (/DISTINCT ON/.test(sql)) return Object.entries(values).map(([id, value]) => ({ entity_out: id, value }));
   asked++;
-  const own = /p\.creator = \$1/.test(sql), id = args[0];
+  const own = /p\.entity_creator = \$1/.test(sql), id = args[0];
   return [{ n: new Set(WENT.filter(([m, p]) => own ? INTENTS[p] === id && m !== id : m === id && INTENTS[p] !== id).map(([m, p]) => own ? m + ':' + p : p)).size }];
 };
 const idsOf = async () => ({ points: 10, pointsdiscovering: 11, pointsdiscovered: 12 }), make = (o = {}) => of({ q, idsOf, ...o });

@@ -35,7 +35,7 @@ module.exports = ({ q, pool, pub, pms, asks = async (me, action) => may(me, acti
   const read = bornAs => made('what sites use of ' + bornAs, async () => {
     const all = (await pms.ofApp(bornAs)).filter(c => c.company), chose = new Set(all.length ? (await who()).map(N) : []), conns = all.filter(c => chose.has(N(c.creator)));
     // (a member who follows a connection is among these rows too: only a site's own entity is ever asked for, below)
-    const rows = conns.length ? (await mench.links(q, { type: FOLLOW, entity_in: conns.map(c => c.id), alone: true }, `l.id, l.entity_in AS conn, l.entity_out AS site, l.creator, coalesce(l.value, '') AS value`, 'l.id DESC'))
+    const rows = conns.length ? (await mench.links(q, { entity_type: FOLLOW, entity_in: conns.map(c => c.id), alone: true }, `l.id, l.entity_in AS conn, l.entity_out AS site, l.entity_creator AS creator, coalesce(l.value, '') AS value`, 'l.id DESC'))
       .filter(r => chose.has(N(r.creator))).map(r => ({ id: N(r.id), conn: N(r.conn), site: N(r.site), value: String(r.value).trim() })) : [];
     return { conns, rows };
   });
@@ -69,7 +69,7 @@ module.exports = ({ q, pool, pub, pms, asks = async (me, action) => may(me, acti
     let did = 'same';
     await together(pool, async run => {
       // every follow this site has at a connection of this app: it uses one at a time, so setting one takes the others back
-      const had = await mench.links(run, { type: FOLLOW, entity_in: (await read(app)).conns.map(c => c.id), entity_out: N(site.id), alone: true }, `l.id, l.entity_in AS conn, coalesce(l.value, '') AS value`, 'l.id DESC');
+      const had = await mench.links(run, { entity_type: FOLLOW, entity_in: (await read(app)).conns.map(c => c.id), entity_out: N(site.id), alone: true }, `l.id, l.entity_in AS conn, coalesce(l.value, '') AS value`, 'l.id DESC');
       const here = had.filter(l => N(l.conn) === found.id), stands = on && had.length === 1 && here.length === 1 && String(here[0].value).trim() === number;
       if (!stands) {
         for (const l of on ? had : here) { await mench.takeBack(run, N(site.id), N(me.id), N(l.id)); did = 'off'; }

@@ -94,7 +94,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     const at = await engine.ids(), kindId = at.kind.get(born), acct = await pms.keptOf(r.conn.id, 'pmsaccount');
     if (!kindId || !acct) return null;
     const blind = sitekey.blind(await keys(), kindId, r.conn.pms.id + ':' + acct.text.split('\n')[0] + ':' + recordId);
-    const [p] = await mench.links(q, { with: { p: 'intent_in' }, entity_in: kindId, type: MENTION, value: blind, creator: r.conn.id, entity_out: mench.NONE, intent_out: mench.NONE, 'p.body': mench.SOME }, 'p.id, p.hashtag', 'l.id DESC', 1);
+    const [p] = await mench.links(q, { with: { p: 'intent_in' }, entity_in: kindId, entity_type: MENTION, value: blind, entity_creator: r.conn.id, entity_out: mench.NONE, intent_out: mench.NONE, 'p.body': mench.SOME }, 'p.id, p.hashtag', 'l.id DESC', 1);
     return p ? { id: N(p.id), tag: p.hashtag } : null;
   }
   // What the first intent of a thread keeps: the other side's address, the number it runs through, and their WhatsApp id.
@@ -118,7 +118,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   async function saidIn(t) {
     const conns = [t.f.source.id, ...t.f.source.kin], rows = await engine.threadRows(q, conns, t.f.row.intent, t.f.source.id), ids = rows.filter(x => x.blind).slice(-400).map(x => x.id), said = [];
     let guest = 0;
-    if (ids.length) for (const p of await mench.intents(q, { id: ids, body: mench.SOME }, 'id, hashtag, creator, body', 'id')) {
+    if (ids.length) for (const p of await mench.intents(q, { id: ids, body: mench.SOME }, 'id, hashtag, entity_creator AS creator, body', 'id')) {
       const m = inbox.read(await inbox.opened(p)); said.push({ way: m.way, via: m.via });
       if (m.way === 'in' && !conns.includes(N(p.creator))) guest = N(p.creator);
     }

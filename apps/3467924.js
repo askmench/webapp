@@ -137,8 +137,8 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // which of these connections of others answers, and with which of its models: the AI app or the version that was chosen (`to`), where it is among them, else what the rules choose
   async function among(me, shared, to, all, ask) {
     // (what was chosen is an AI app, or one version of it: the app that lists it, and the name its maker gives the model)
-    const [of] = to && !shared.has(to) ? await q(`SELECT lv.entity_in AS app, lu.value AS model FROM mench.active_links lu JOIN mench.active_entities v ON v.id = lu.entity_in AND ${BORN('v')} LIKE '%versions' JOIN mench.active_links lv ON lv.entity_out = v.id AND lv.type = lu.type AND lv.intent_in IS NULL AND lv.intent_out IS NULL
-      WHERE lu.entity_out = $1 AND lu.type = $2 AND lu.intent_in IS NULL AND lu.intent_out IS NULL LIMIT 1`, [to, INCLUDE]) : [], id = shared.has(to) ? to : of && shared.has(N(of.app)) ? N(of.app) : 0;
+    const [of] = to && !shared.has(to) ? await q(`SELECT lv.entity_in AS app, lu.value AS model FROM mench.active_links lu JOIN mench.active_entities v ON v.id = lu.entity_in AND ${BORN('v')} LIKE '%versions' JOIN mench.active_links lv ON lv.entity_out = v.id AND lv.entity_type = lu.entity_type AND lv.intent_in IS NULL AND lv.intent_out IS NULL
+      WHERE lu.entity_out = $1 AND lu.entity_type = $2 AND lu.intent_in IS NULL AND lu.intent_out IS NULL LIMIT 1`, [to, INCLUDE]) : [], id = shared.has(to) ? to : of && shared.has(N(of.app)) ? N(of.app) : 0;
     // (where each of them failed this member a moment ago, one is asked all the same, and still the one the rules choose)
     const by = async again => { const r = route.choose((await candidates(me, await fields(), new Set(), shared, ask, again)).filter(c => c.h.shared), { weight: 'standard', est: route.estimate('standard', 0) }); return r && r.pick; }, pick = id ? null : await by() || await by(true);
     const app = all.find(a => a.id === (id || (pick ? pick.app : [...shared.keys()][0]))); if (!app) return null; const m = of && N(of.app) === id ? String(of.model || '') : pick ? pick.h.model : '', can = m && ask ? await offered(me, app, shared.get(app.id).key) : null;      // (one the key can no longer use: the app answers with the newest it can)
@@ -188,10 +188,10 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
      member's own limit or rule held back is neither: it did what they asked of it. */
   async function lately(hours = 24) {
     const [from] = await mench.interactions(q, { if: 'time > now() - make_interval(hours => :hours)', given: { hours } }, 'id', 'time', 1); if (!from) return { came: [], missed: [] };
-    const came = await q(`SELECT DISTINCT ON (k.intent_in) CASE WHEN r.intent_out >= $1 THEN extract(epoch FROM a.time - n.time)::float8 END AS after FROM mench.active_links k JOIN mench.active_links r ON r.intent_in = k.intent_in AND r.type = $3 AND r.intent_out IS NOT NULL
+    const came = await q(`SELECT DISTINCT ON (k.intent_in) CASE WHEN r.intent_out >= $1 THEN extract(epoch FROM a.time - n.time)::float8 END AS after FROM mench.active_links k JOIN mench.active_links r ON r.intent_in = k.intent_in AND r.entity_type = $3 AND r.intent_out IS NOT NULL
       JOIN mench.interactions a ON a.id = k.intent_in JOIN mench.interactions n ON n.id = r.intent_out WHERE k.id >= $1 AND k.value = ANY($2) AND k.entity_out IS NULL AND k.intent_out IS NULL`, [from.id, PAYS(), REPLY]);
     const list = (await idsOf(q, [harness.BORN.failed]).catch(() => ({})))[harness.BORN.failed];
-    const missed = list ? await mench.links(q, { with: { c: 'id' }, 'c.time': { over: new Date(Date.now() - hours * 3600000) }, if: `(l.type = ${LISTED} AND l.entity_out = :list OR l.type = ${INCLUDE} AND l.entity_in = :list AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL)`, given: { list } }, 'l.value') : [];
+    const missed = list ? await mench.links(q, { with: { c: 'id' }, 'c.time': { over: new Date(Date.now() - hours * 3600000) }, if: `(l.entity_type = ${LISTED} AND l.entity_out = :list OR l.entity_type = ${INCLUDE} AND l.entity_in = :list AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL)`, given: { list } }, 'l.value') : [];
     return { came: came.map(r => (r.after === null ? null : N(r.after))), missed: missed.map(r => ({ kind: harness.stopRead(r.value).why })).filter(m => !RULES.has(m.kind)) };
   }
   // Guardrails (apps/5706500.js): what a member set in their @AIGuardrails profile, and the masks of one answer. Read before
@@ -235,7 +235,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   const makers = () => made('what each AI maker takes', async () => {
     const B = harness.BORN, FIELD = { [B.endpoint]: 'address', [B.endpointOwn]: 'own', [B.keyPage]: 'where', [B.largestPicture]: 'inline', [B.largestQuestion]: 'total', [B.pictureKinds]: 'formats' };
     const at = new Map(Object.entries(await idsOf(q, Object.keys(FIELD))).map(([h, id]) => [N(id), FIELD[h]])), by = new Map();
-    if (at.size) for (const r of await mench.links(q, { entity_in: [...at.keys()], type: PLACED, alone: true }, 'entity_in, entity_out, value', 'id')) {
+    if (at.size) for (const r of await mench.links(q, { entity_in: [...at.keys()], entity_type: PLACED, alone: true }, 'entity_in, entity_out, value', 'id')) {
       const said = String(r.value || '').split('\n')[0].trim(), field = at.get(N(r.entity_in)), one = by.get(N(r.entity_out)) || {}; by.set(N(r.entity_out), one);
       const is = field === 'own' ? true : field === 'address' ? outbound.endpoint(said) : field === 'where' ? (/^https:\/\/[^\s"<>]+$/i.test(said) ? said : null)
         : field === 'formats' ? said.toLowerCase().split(/[\s,]+/).filter(Boolean).map(k => typeOf(k.replace(/^image\//, ''))) : numberOf(said) ? numberOf(said) * MB : null;
@@ -247,7 +247,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // the value of the link that places the app under @Batch ("50%").
   const batchOf = () => made('the batches of the AI apps', async () => {
     const id = (await idsOf(q, [harness.BORN.batch]))[harness.BORN.batch], by = new Map();
-    if (id) for (const r of await mench.links(q, { entity_in: id, type: PLACED, alone: true }, 'entity_out, value', 'id')) {
+    if (id) for (const r of await mench.links(q, { entity_in: id, entity_type: PLACED, alone: true }, 'entity_out, value', 'id')) {
       const m = /^\s*(\d{1,3}(?:\.\d+)?)\s*%/.exec(String(r.value || '')), share = m ? N(m[1]) / 100 : NaN;
       if (share > 0 && share <= 1) by.set(N(r.entity_out), share);
     }
@@ -257,7 +257,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // sandbox.
   const sandboxOf = () => made('the code sandboxes', async () => {
     const id = (await idsOf(q, [harness.BORN.sandbox]))[harness.BORN.sandbox], by = new Set();
-    if (id) for (const r of await mench.links(q, { entity_in: id, type: PLACED, alone: true }, 'entity_out')) by.add(N(r.entity_out));
+    if (id) for (const r of await mench.links(q, { entity_in: id, entity_type: PLACED, alone: true }, 'entity_out')) by.add(N(r.entity_out));
     return by;
   });
   // The list of AI commands (apps/5705434.js): the entity @AIApps holds that was born @AICommands. The entities under it are what an
@@ -277,8 +277,8 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // in an intent, the one written last
   async function listsOfOne(ids) {
     const by = new Map(ids.map(id => [id, 0])), effort = (await idsOf(q, ['aireasoningeffort'])).aireasoningeffort || 0;
-    for (const r of ids.length ? await q(`SELECT l.entity_out AS id, min(l.entity_in) AS list FROM mench.active_links l JOIN mench.active_links s ON s.entity_in = $3 AND s.entity_out = l.entity_in AND s.type = $2 AND s.intent_in IS NULL AND s.intent_out IS NULL
-        WHERE l.entity_out = ANY($1::bigint[]) AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL GROUP BY 1`, [ids, INCLUDE, SINGLE]) : []) by.set(N(r.id), N(r.list));
+    for (const r of ids.length ? await q(`SELECT l.entity_out AS id, min(l.entity_in) AS list FROM mench.active_links l JOIN mench.active_links s ON s.entity_in = $3 AND s.entity_out = l.entity_in AND s.entity_type = $2 AND s.intent_in IS NULL AND s.intent_out IS NULL
+        WHERE l.entity_out = ANY($1::bigint[]) AND l.entity_type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL GROUP BY 1`, [ids, INCLUDE, SINGLE]) : []) by.set(N(r.id), N(r.list));
     for (const [born, id] of Object.entries(await idsOf(q, Object.keys(harness.TWINS)))) if (effort && by.has(N(id))) by.set(N(id), N(effort));      // Deep Thinking and Quick Answer are two of the efforts, by an older name (TWINS)
     return by;
   }
@@ -287,7 +287,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const says = await makers(), given = (u, s) => s.address ? compatible(u.name || u.handle, s.address) : s.own ? ownAddress(u.name || u.handle) : null;
     const serves = u => { const s = says.get(N(u.id)) || {}, { address, own, ...takes } = s, svc = SERVICES[N(u.id)] || SERVICES[u.born] || given(u, s); return svc ? { ...svc, ...takes } : null; };      // how it is asked, and what Mench says it takes
     const list = await commandsId(), seen = new Set();
-    const rows = (await mench.links(q, { with: { u: 'entity_out' }, type: INCLUDE, entity_in: [AI_APPS, list].filter(Boolean), 'u.id': { not: list }, alone: true, given: { list } }, `u.id, u.handle, ${BORN('u')} AS born, u.name, u.cover, u.bio, (l.entity_in = :list) AS command`, `(l.entity_in = :list), ${listOrder.UNDER('l')}`))
+    const rows = (await mench.links(q, { with: { u: 'entity_out' }, entity_type: INCLUDE, entity_in: [AI_APPS, list].filter(Boolean), 'u.id': { not: list }, alone: true, given: { list } }, `u.id, u.handle, ${BORN('u')} AS born, u.name, u.cover, u.bio, (l.entity_in = :list) AS command`, `(l.entity_in = :list), ${listOrder.UNDER('l')}`))
       .filter(u => !seen.has(N(u.id)) && seen.add(N(u.id))), one = await listsOfOne(rows.filter(u => u.command).map(u => N(u.id)));
     const starts = new Set([harness.BORN.batch, harness.BORN.team, harness.BORN.flow, harness.BORN.sandbox, harness.BORN.rank, harness.BORN.auto, EVERY, 'defaultai', ...Object.keys(MAKES)]);      // what does something by itself, or has a flag of its own
     return rows.map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '', command: u.command === true || undefined, asks: harness.ASKS[u.born] || arenaRules.ASKS[u.born] || undefined, emails: u.born === harness.BORN.emails || undefined, beside: !!(harness.ASKS[u.born] || arenaRules.ASKS[u.born]) || u.born === harness.BORN.emails || (u.command === true && !starts.has(u.born) && N(u.id) !== ALL && !SERVICES[N(u.id)] && !SERVICES[u.born]) || undefined, of: (u.command === true && one.get(N(u.id))) || undefined, all: N(u.id) === ALL || undefined, every: u.born === EVERY || undefined, makes: MAKES[u.born] || undefined, auto: u.born === harness.BORN.auto || undefined, dflt: u.born === 'defaultai' || undefined, batch: u.born === harness.BORN.batch || undefined, team: u.born === harness.BORN.team || undefined, flow: u.born === harness.BORN.flow || undefined, sandbox: u.born === harness.BORN.sandbox || undefined, rank: u.born === harness.BORN.rank || undefined, born: u.born, service: serves(u) }));
@@ -309,24 +309,24 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   const LISTS = v => `(${BORN(v)} LIKE '%versions' OR ${BORN(v)} LIKE '%imagemodels' OR ${BORN(v)} LIKE '%videomodels')`;      // an app's lists of models, by the handles they were born with
   async function everListed(ids) {
     const out = new Map(ids.map(id => [N(id), { own: [], via: [] }])); if (!ids.length) return out;
-    for (const r of await q(`SELECT DISTINCT lv.entity_in AS app, c.entity_in AS list, c.entity_out AS id, EXISTS (SELECT 1 FROM mench.active_links l WHERE l.entity_in = c.entity_in AND l.entity_out = c.entity_out AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL) AS listed
+    for (const r of await q(`SELECT DISTINCT lv.entity_in AS app, c.entity_in AS list, c.entity_out AS id, EXISTS (SELECT 1 FROM mench.active_links l WHERE l.entity_in = c.entity_in AND l.entity_out = c.entity_out AND l.entity_type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL) AS listed
         FROM mench.active_links lv JOIN mench.active_entities v ON v.id = lv.entity_out JOIN mench.interactions c ON c.entity_in = v.id AND c.entity_type = $2 AND c.entity_out IS NOT NULL AND c.intent_in IS NULL AND c.intent_out IS NULL
-        WHERE lv.entity_in = ANY($1::bigint[]) AND lv.type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${LISTS('v')}`, [ids, INCLUDE])) out.get(N(r.app)).own.push(N(r.id));
-    for (const r of await mench.links(q, { entity_out: ids, type: ID.FOLLOW, alone: true }, 'entity_out AS app, entity_in AS id')) out.get(N(r.app)).via.push(N(r.id));
+        WHERE lv.entity_in = ANY($1::bigint[]) AND lv.entity_type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${LISTS('v')}`, [ids, INCLUDE])) out.get(N(r.app)).own.push(N(r.id));
+    for (const r of await mench.links(q, { entity_out: ids, entity_type: ID.FOLLOW, alone: true }, 'entity_out AS app, entity_in AS id')) out.get(N(r.app)).via.push(N(r.id));
     return out;
   }
   async function versionsRead(app) {
     return (await q(`SELECT u.id, u.handle, u.name, u.cover, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.active_links lv JOIN mench.active_entities v ON v.id = lv.entity_out
-      JOIN mench.active_links lu ON lu.entity_in = v.id AND lu.type = $2 AND lu.intent_in IS NULL AND lu.intent_out IS NULL JOIN mench.active_entities u ON u.id = lu.entity_out
-      WHERE lv.entity_in = $1 AND lv.type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${BORN('v')} LIKE '%versions' ORDER BY lv.id, ${listOrder.UNDER('lu')}`, [app.id, INCLUDE]))
+      JOIN mench.active_links lu ON lu.entity_in = v.id AND lu.entity_type = $2 AND lu.intent_in IS NULL AND lu.intent_out IS NULL JOIN mench.active_entities u ON u.id = lu.entity_out
+      WHERE lv.entity_in = $1 AND lv.entity_type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${BORN('v')} LIKE '%versions' ORDER BY lv.id, ${listOrder.UNDER('lu')}`, [app.id, INCLUDE]))
       .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, cover: u.cover || '', model: String(u.model || '') })).filter(v => v.model && !GENERIC(v.model));
   }
   // The models an app makes pictures or video with, as Mench lists them: the entities under its list of image or video
   // models (@GrokImageModels, @GeminiAIVideoModels...), best first, each with its model id as the value of the link that lists it.
   async function mediaRead(app, kind) {
     return (await q(`SELECT u.id, u.handle, u.name, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.active_links lv JOIN mench.active_entities v ON v.id = lv.entity_out
-      JOIN mench.active_links lu ON lu.entity_in = v.id AND lu.type = $2 AND lu.intent_in IS NULL AND lu.intent_out IS NULL JOIN mench.active_entities u ON u.id = lu.entity_out
-      WHERE lv.entity_in = $1 AND lv.type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${BORN('v')} LIKE $3 ORDER BY lv.id, ${listOrder.UNDER('lu')}`, [app.id, INCLUDE, kind === 'video' ? '%videomodels' : '%imagemodels']))
+      JOIN mench.active_links lu ON lu.entity_in = v.id AND lu.entity_type = $2 AND lu.intent_in IS NULL AND lu.intent_out IS NULL JOIN mench.active_entities u ON u.id = lu.entity_out
+      WHERE lv.entity_in = $1 AND lv.entity_type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${BORN('v')} LIKE $3 ORDER BY lv.id, ${listOrder.UNDER('lu')}`, [app.id, INCLUDE, kind === 'video' ? '%videomodels' : '%imagemodels']))
       .map(u => ({ id: N(u.id), handle: u.handle, name: u.name || u.handle, model: String(u.model || '') })).filter(v => v.model);
   }
   /* Who hears a reply to this intent, for the window of a reply, which says it before anything is written (apps/44403.page.window.js).
@@ -339,7 +339,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   async function whoHears(me, id) {
     if (!me || !me.id || me.viaKey) return null; const conns = await connections(q, me);
     const over = await talk.up(id, 60), whole = over[0] && over[0].how === 'holds' ? over[0].id : 0, at = whole || N(id), all = await apps();
-    const [p] = await mench.intents(q, { id: N(id) }, 'creator'); if (!p) return null;
+    const [p] = await mench.intents(q, { id: N(id) }, 'entity_creator AS creator'); if (!p) return null;
     const face = async ids => (ids.length ? await mench.entities(q, { id: ids }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => ({ id: N(u.id), handle: u.handle, name: u.name, cover: u.cover }));
     const plan = replying.plans([N(p.creator)], [...await writersOf([N(p.creator)], all), ...all.filter(a => a.service && a.id === N(p.creator)).map(a => ({ id: a.id, handle: a.handle, name: a.name, app: a.id, kind: 'chat', model: '', listed: true }))]);
     const theirs = await sharedFor(me, await spacesFor(me, at)), on = appId => conns.some(c => c.app === N(appId)) || theirs.has(N(appId));
@@ -348,7 +348,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const [who] = agent ? [agent] : w ? await face([w.how === 'version' ? w.as || w.id : w.app]) : [], small = u => ({ handle: u.handle, name: u.name, cover: u.cover });
     // the question: what the answer answers; or this very intent, where a person wrote it
     const asked = w ? N((over[whole ? 1 : 0] || {}).id) : N(id);
-    const rows = asked ? await mench.links(q, { with: { p: 'intent_in' }, intent_out: asked, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'p.id': { not: at }, if: 'EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))', given: { me: me.id, asks: ASKS() } }, 'DISTINCT p.creator') : [];
+    const rows = asked ? await mench.links(q, { with: { p: 'intent_in' }, intent_out: asked, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'p.id': { not: at }, if: 'EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))', given: { me: me.id, asks: ASKS() } }, 'DISTINCT p.entity_creator AS creator') : [];
     const wrote = await writersOf(rows.map(r => N(r.creator)).filter(x => x !== N(p.creator)), all), others = [];
     for (const v of wrote) if (v.kind === 'chat' && v.listed && !others.some(o => o.id === v.id) && on(v.app)) others.push(v);
     return { by: can && who ? small(who) : null, not: w && !can && who ? { ...small(who), why: agent ? await nobodySays(me, agent) : undefined } : undefined, others: (await face(others.slice(0, 12).map(o => o.id))).map(small), none: await handleOf(harness.BORN.followUpsOff), off: !(await harnessOf(me)).followUps || undefined, intents: Math.min(talks.MOST.intents, over.filter(r => r.how !== 'holds').length + 1) };
@@ -361,9 +361,9 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const of = (all || []).filter(a => a.service).map(a => a.id);
     if (!ids.length || !of.length) return [];
     const rows = (await q(`SELECT DISTINCT ON (c.entity_out, c.entity_in) c.entity_out AS id, u.handle, u.name, lv.entity_in AS app, ${BORN('v')} AS list, coalesce(nullif(c.value, ''), u.name) AS model,
-        EXISTS (SELECT 1 FROM mench.active_links lu WHERE lu.entity_in = c.entity_in AND lu.entity_out = c.entity_out AND lu.type = $3 AND lu.intent_in IS NULL AND lu.intent_out IS NULL) AS listed
+        EXISTS (SELECT 1 FROM mench.active_links lu WHERE lu.entity_in = c.entity_in AND lu.entity_out = c.entity_out AND lu.entity_type = $3 AND lu.intent_in IS NULL AND lu.intent_out IS NULL) AS listed
       FROM mench.interactions c JOIN mench.active_entities u ON u.id = c.entity_out JOIN mench.active_entities v ON v.id = c.entity_in
-      JOIN mench.active_links lv ON lv.entity_out = v.id AND lv.type = $3 AND lv.intent_in IS NULL AND lv.intent_out IS NULL
+      JOIN mench.active_links lv ON lv.entity_out = v.id AND lv.entity_type = $3 AND lv.intent_in IS NULL AND lv.intent_out IS NULL
       WHERE c.entity_type = $3 AND c.entity_out = ANY($1::bigint[]) AND lv.entity_in = ANY($2::bigint[]) AND c.intent_in IS NULL AND c.intent_out IS NULL
         AND ${LISTS('v')}
       ORDER BY c.entity_out, c.entity_in, c.id DESC`, [ids, of, INCLUDE]))
@@ -469,7 +469,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // The limits an answer must keep: every restriction on the intent that asked, written as the intent writes it. Null when one
   // of them cannot be written again, and then nothing is answered.
   async function keepOf(intentId, m) {
-    const limits = await mench.links(q, { with: { 'u?': 'entity_in', 'p?': 'intent_out' }, intent_in: intentId, type: LIMITS }, 'l.type, l.value, u.handle, p.hashtag', 'l.id');
+    const limits = await mench.links(q, { with: { 'u?': 'entity_in', 'p?': 'intent_out' }, intent_in: intentId, entity_type: LIMITS }, 'l.entity_type AS type, l.value, u.handle, p.hashtag', 'l.id');
     const keep = limits.map(l => { const mark = m.mark(N(l.type)), name = l.handle || l.hashtag; return mark && name && mark.endsWith(l.handle ? '@' : '#') ? mark + name + (l.value ? ' ' + String(l.value).replace(/\s+/g, ' ').slice(0, 400) : '') : null; });
     if (keep.includes(null) || (keep.length && !m.mark(GRANT))) return null;
     const stop = keep.length ? await spaces.stops(q, intentId) : ''; if (stop) keep.push(stop);      // a task of a space answered: the answer goes no further than the task
@@ -510,13 +510,13 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     // An edited intent asks only what the edit added: `intent.added`, the entities and intents it did not reference before
     // (publish.js). A new intent has no `added` and asks everything it references, as before.
     const only = intent && intent.added ? { entities: (intent.added.entities || []).map(N), intents: (intent.added.intents || []).map(N) } : null;
-    const every = (await mench.links(q, { intent_in: intent.id, entity_in: mench.SOME, type: kinds, entity_out: mench.NONE }, 'DISTINCT entity_in')).map(r => N(r.entity_in)), refs = every.filter(id => !only || only.entities.includes(id));
+    const every = (await mench.links(q, { intent_in: intent.id, entity_in: mench.SOME, entity_type: kinds, entity_out: mench.NONE }, 'DISTINCT entity_in')).map(r => N(r.entity_in)), refs = every.filter(id => !only || only.entities.includes(id));
     if (refs.length && !ownTurn(me, intent) && await tellsAI(every)) return [];      // a skill names an agent, a command or a model because it is about it: it asks nobody, unless it is a loop and this is its turn
     // A reply to an intent an AI wrote is asked of that AI as if it were referenced: the version that wrote it, or the app. As
     // with any reference, only when the member who replies has that AI connected with their own key. `replied`: the writers
     // the intent does not reference itself, so that every one of them that is an AI's entity is asked (apps/3467924.replies.js).
     const replied = [];
-    for (const r of await mench.links(q, { with: { p: 'intent_out' }, intent_in: intent.id, type: ASKING, entity_in: mench.NONE, entity_out: mench.NONE, if: '(:x::bigint[] IS NULL OR l.intent_out = ANY(:x::bigint[]))', given: { x: only ? only.intents : null } }, 'DISTINCT p.creator'))
+    for (const r of await mench.links(q, { with: { p: 'intent_out' }, intent_in: intent.id, entity_type: ASKING, entity_in: mench.NONE, entity_out: mench.NONE, if: '(:x::bigint[] IS NULL OR l.intent_out = ANY(:x::bigint[]))', given: { x: only ? only.intents : null } }, 'DISTINCT p.entity_creator AS creator'))
       if (!refs.includes(N(r.creator))) { refs.push(N(r.creator)); replied.push(N(r.creator)); }
     // @AIFollowUps (apps/5705434.js): where the member chose so, or the reply says so itself, it asks only what it references, as any
     // intent does. Their choices are read only where a reply is in play. (An answer asked again after a restart is the question it
@@ -530,15 +530,15 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     // a workflow made sets off none: two that answer each other would never end
     const flowApp = me.viaFlow ? null : all.find(a => a.flow), above0 = flowApp && (!only || only.intents.length) ? await flow.above(me, intent.id) : null, above = above0 && (!only || only.intents.includes(N(above0.id))) ? above0 : null;
     if (!refs.length && !above) return Object.assign([], toJob ? { toJob } : {});
-    const [p] = await mench.intents(q, { id: intent.id }, 'p.id, p.hashtag, p.body, p.creator');
+    const [p] = await mench.intents(q, { id: intent.id }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator');
     if (!p || N(p.creator) !== me.id) return [];
     p.body = await openBody(p, me);                                                  // a limited intent (a message, say) is read only by those it is for
     if (p.body === null) return [];
     // which models: an app referenced by its own entity answers with the model the member chose; a model referenced by the
     // entity that stands for it answers as that model; @AllAIAgents asks every app the member has connected
     const named = await asNow(await q(`SELECT u.id, coalesce(nullif(lu.value, ''), u.name) AS name, lv.entity_in AS app FROM mench.active_links lu JOIN mench.active_entities u ON u.id = lu.entity_out JOIN mench.active_entities v ON v.id = lu.entity_in
-      JOIN mench.active_links lv ON lv.entity_out = v.id AND lv.type = $3 AND lv.intent_in IS NULL AND lv.intent_out IS NULL
-      WHERE lu.type = $3 AND lu.entity_out = ANY($1) AND lv.entity_in = ANY($2) AND ${BORN('v')} LIKE '%versions' AND lu.intent_in IS NULL AND lu.intent_out IS NULL`, [refs, all.map(a => a.id), INCLUDE]), all);
+      JOIN mench.active_links lv ON lv.entity_out = v.id AND lv.entity_type = $3 AND lv.intent_in IS NULL AND lv.intent_out IS NULL
+      WHERE lu.entity_type = $3 AND lu.entity_out = ANY($1) AND lv.entity_in = ANY($2) AND ${BORN('v')} LIKE '%versions' AND lu.intent_in IS NULL AND lu.intent_out IS NULL`, [refs, all.map(a => a.id), INCLUDE]), all);
     const want = new Map();                                  // app id → the models asked of it: LATEST, EACH, or a model id
     const add = (appId, model) => { if (!want.has(appId)) want.set(appId, new Set()); want.get(appId).add(model); };
     const each = all.some(a => a.every && refs.includes(a.id));
@@ -772,7 +772,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       else {
         ready.splice(i, 1); unasked.push({ handle: r.app.handle, stopped: true, why: Sx('SayNotAskedItDidNotAnswerTheLastTimes6ztf', "not asked: it did not answer the last {} times", x.times) });
         const list = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed];
-        if (!(await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: list, entity_in: me.id, intent_out: p.id, num: r.app.id, value: { like: '% ' + STOPPED }, if: firstId('c') + ' > :last', given: { last: x.last } }, '1', '', 1)).length) await failedAt(site, me, p.id, r.app.id, r.h.model, STOPPED);
+        if (!(await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: list, entity_in: me.id, intent_out: p.id, num: r.app.id, value: { like: '% ' + STOPPED }, if: firstId('c') + ' > :last', given: { last: x.last } }, '1', '', 1)).length) await failedAt(site, me, p.id, r.app.id, r.h.model, STOPPED);
       }
       log('[ai] the loop #' + p.hashtag + ' of member ' + me.id + ' leaves out @' + r.app.handle + ', which did not answer the last ' + x.times + ' times (' + x.why + ')' + (to && to.pick ? ': @' + to.pick.the.handle + ' answers in its place' : ''));
     }
@@ -841,8 +841,8 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // What each model's answers took, by its last ones on Mench, whoever asked (apps/5705432.js, took): read again as the prices are, behind whoever asks
   const lately$ = { at: 0, by: new Map(), now: null };
   async function tookLately(f) {
-    if (Date.now() - lately$.at > 300000 && !lately$.now && f.input && f.output) lately$.now = q(`SELECT i.creator AS model, max(l.value) FILTER (WHERE l.entity_in = $1) AS input, max(l.value) FILTER (WHERE l.entity_in = $2) AS output
-        FROM (SELECT intent_in, entity_in, value FROM mench.active_links WHERE entity_in = ANY(ARRAY[$1, $2]::bigint[]) AND intent_in IS NOT NULL AND value ~ '^[0-9]+$' ORDER BY id DESC LIMIT 6000) l JOIN mench.active_intents i ON i.id = l.intent_in GROUP BY i.creator, l.intent_in ORDER BY l.intent_in DESC`, [N(f.input.id), N(f.output.id)])
+    if (Date.now() - lately$.at > 300000 && !lately$.now && f.input && f.output) lately$.now = q(`SELECT i.entity_creator AS model, max(l.value) FILTER (WHERE l.entity_in = $1) AS input, max(l.value) FILTER (WHERE l.entity_in = $2) AS output
+        FROM (SELECT intent_in, entity_in, value FROM mench.active_links WHERE entity_in = ANY(ARRAY[$1, $2]::bigint[]) AND intent_in IS NOT NULL AND value ~ '^[0-9]+$' ORDER BY id DESC LIMIT 6000) l JOIN mench.active_intents i ON i.id = l.intent_in GROUP BY i.entity_creator, l.intent_in ORDER BY l.intent_in DESC`, [N(f.input.id), N(f.output.id)])
       .then(rows => { lately$.by = route.took(rows.map(r => ({ ...r, model: N(r.model) })), ALLOWS.lately); }, e => log('[ai] what the last answers took could not be read: ' + (e && e.name))).finally(() => { lately$.at = Date.now(); lately$.now = null; });
     if (!lately$.at) await lately$.now; return lately$.by;
   }
@@ -904,12 +904,12 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const asks = await askedBy(p.id); if (!asks.review && !asks.consensus) return '';
     const forMe = `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = b.id AND k.entity_in = $1 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($2))`;
     const over = await talk.up(p.id, 4), at = over[1] && over[1].how === 'holds' ? 1 : 0, ids = [over[at], over[at + 1]].filter(Boolean).map(r => r.id);
-    const near = ids.length ? await q(`SELECT b.id, b.hashtag, u.handle, ${forMe} AS answer FROM mench.active_intents b JOIN mench.active_entities u ON u.id = b.creator WHERE b.id = ANY($3::bigint[])`, [me.id, ASKS(), ids]) : [], up = near.find(r => N(r.id) === ids[0]);
+    const near = ids.length ? await q(`SELECT b.id, b.hashtag, u.handle, ${forMe} AS answer FROM mench.active_intents b JOIN mench.active_entities u ON u.id = b.entity_creator WHERE b.id = ANY($3::bigint[])`, [me.id, ASKS(), ids]) : [], up = near.find(r => N(r.id) === ids[0]);
     if (!up) return '';
     if (asks.consensus) {
       const asked = (up.answer && near.find(r => N(r.id) === ids[1])) || up;
-      const rows = await q(`SELECT b.id, b.hashtag, b.body, b.creator, u.handle FROM mench.active_links r JOIN mench.active_intents b ON b.id = r.intent_in JOIN mench.active_entities u ON u.id = b.creator
-        WHERE r.intent_out = $3 AND r.type = $4 AND r.entity_in IS NULL AND r.entity_out IS NULL AND ${forMe} AND b.id <> $5 ORDER BY b.id LIMIT $6`, [me.id, ASKS(), asked.id, REPLY, p.id, arenaRules.MOST.answers]), may = await readers.tells(them, rows.map(r => r.id)), list = []; told.push(...may);
+      const rows = await q(`SELECT b.id, b.hashtag, b.body, b.entity_creator AS creator, u.handle FROM mench.active_links r JOIN mench.active_intents b ON b.id = r.intent_in JOIN mench.active_entities u ON u.id = b.entity_creator
+        WHERE r.intent_out = $3 AND r.entity_type = $4 AND r.entity_in IS NULL AND r.entity_out IS NULL AND ${forMe} AND b.id <> $5 ORDER BY b.id LIMIT $6`, [me.id, ASKS(), asked.id, REPLY, p.id, arenaRules.MOST.answers]), may = await readers.tells(them, rows.map(r => r.id)), list = []; told.push(...may);
       for (const r of rows) if (may.has(N(r.id))) { const words = await readAs(r, me); if (words !== null) list.push({ hashtag: r.hashtag, by: r.handle, text: arenaRules.wordsOf(words) }); }
       if (list.length >= 2) return arenaRules.consensusText(asked.hashtag, list);
     }
@@ -1026,7 +1026,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // (loop: a loop's run asked for them. A loop's intent published by hand is answered as any intent is, so one intent can have a run of each)
   async function cutRuns() {
     const list = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed]; if (!list) return [];
-    const rows = await mench.links(q, { with: { c: 'id', p: 'intent_out' }, type: LISTED, entity_out: list, entity_in: mench.SOME, intent_in: mench.NONE, if: '(l.value LIKE :again OR l.value LIKE :loop)', given: { again: '% ' + CUT.again, loop: '% ' + CUT.loop } }, 'l.id, l.entity_in AS member, l.intent_out AS intent, l.num AS app, l.value, c.entity_domain AS domain, c.time, p.hashtag', 'l.id', 400);
+    const rows = await mench.links(q, { with: { c: 'id', p: 'intent_out' }, entity_type: LISTED, entity_out: list, entity_in: mench.SOME, intent_in: mench.NONE, if: '(l.value LIKE :again OR l.value LIKE :loop)', given: { again: '% ' + CUT.again, loop: '% ' + CUT.loop } }, 'l.id, l.entity_in AS member, l.intent_out AS intent, l.num AS app, l.value, c.entity_domain AS domain, c.time, p.hashtag', 'l.id', 400);
     return cutGroups(rows);
   }
   // One run of them. Each intent is taken back first, so nothing is asked twice whatever happens next. Then what was cut off
@@ -1083,13 +1083,13 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const all = await apps(), face = async (appId, model) => { const a = all.find(x => x.id === N(appId)); return a ? { app: a.id, handle: a.handle, name: a.service && model && model !== '-' ? await titleOf(a, model).catch(() => a.name) : a.name, cover: a.cover || '', model } : null; };
     const asks = new Map(want.map(id => [id, []])), jobs = plans ? await job.atIntents(me, want) : new Map(), flows = plans ? await flow.atIntents(site, me, want) : new Map();
     for (const a of underWay) if (a.me.id === me.id && !(a.air && a.air.written)) for (const id of new Set([N(a.intent.id), ...job.places(a.job)].filter(x => asks.has(x)))) { const f = await face(a.app.id, a.model); if (f) asks.get(id).push({ ...f, key: keyOf(a), since: a.at, fell: !!a.fell, check: a.check || undefined }); }
-    const didNot = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed], missed = didNot ? await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: didNot, entity_in: me.id, intent_out: want, intent_in: mench.NONE, 'c.time': { over: new Date(Date.now() - ALLOWS.lost) } }, firstId('c') + ' AS id, l.intent_out AS intent, l.num AS app, l.value, c.time', '1 DESC', 600) : [];
-    const f = missed.length ? await fields() : null, came$ = missed.length ? await mench.links(q, { with: { p: 'intent_in' }, intent_out: [...new Set(missed.map(r => N(r.intent)))], type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'p.id': { over: N(missed[missed.length - 1].id) }, if: 'EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))', given: { me: me.id, asks: ASKS(), x: f.fell ? N(f.fell.id) : 0 } }, 'p.id, p.creator, l.intent_out AS intent, EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_in = p.id AND s.entity_in = :x AND s.entity_out IS NULL AND s.intent_out IS NULL) AS stands') : [];
+    const didNot = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed], missed = didNot ? await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: didNot, entity_in: me.id, intent_out: want, intent_in: mench.NONE, 'c.time': { over: new Date(Date.now() - ALLOWS.lost) } }, firstId('c') + ' AS id, l.intent_out AS intent, l.num AS app, l.value, c.time', '1 DESC', 600) : [];
+    const f = missed.length ? await fields() : null, came$ = missed.length ? await mench.links(q, { with: { p: 'intent_in' }, intent_out: [...new Set(missed.map(r => N(r.intent)))], entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'p.id': { over: N(missed[missed.length - 1].id) }, if: 'EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))', given: { me: me.id, asks: ASKS(), x: f.fell ? N(f.fell.id) : 0 } }, 'p.id, p.entity_creator AS creator, l.intent_out AS intent, EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_in = p.id AND s.entity_in = :x AND s.entity_out IS NULL AND s.intent_out IS NULL) AS stands') : [];
     const by = new Map((came$.length ? await writersOf([...new Set(came$.map(a => N(a.creator)))], all) : []).map(w => [w.id, w])), kindOf = async (appId, model) => { const a = all.find(x => x.id === N(appId)); if (a && model && model !== '-') for (const kind of ['image', 'video']) if ((await listedOn(a, kind)).some(v => cutModel(v.model) === model)) return kind; return 'chat'; };
     const came = (a, appId, kind) => a.stands || (by.has(N(a.creator)) ? by.get(N(a.creator)).app === appId && by.get(N(a.creator)).kind === kind : N(a.creator) === appId);
     // the answers that broke off and wait for its reader's word, at the intent they answer and on their own page
-    const half = await bornAs('halfanswer'), broke = half ? await q(`SELECT a.id, a.hashtag, x.at, coalesce(nullif(u.name, ''), u.handle) AS name, (SELECT c.time FROM mench.interactions c WHERE c.id = a.id) AS time FROM (SELECT unnest($1::bigint[]) AS id, unnest($1::bigint[]) AS at UNION SELECT r.intent_in, r.intent_out FROM mench.active_links r WHERE r.intent_out = ANY($1::bigint[]) AND r.type = $2 AND r.entity_in IS NULL AND r.entity_out IS NULL) x
-      JOIN mench.active_intents a ON a.id = x.id JOIN mench.active_entities u ON u.id = a.creator WHERE a.body IS NOT NULL AND EXISTS (SELECT 1 FROM mench.active_links h WHERE h.intent_in = a.id AND h.entity_in = $3 AND h.entity_out IS NULL AND h.intent_out IS NULL)
+    const half = await bornAs('halfanswer'), broke = half ? await q(`SELECT a.id, a.hashtag, x.at, coalesce(nullif(u.name, ''), u.handle) AS name, (SELECT c.time FROM mench.interactions c WHERE c.id = a.id) AS time FROM (SELECT unnest($1::bigint[]) AS id, unnest($1::bigint[]) AS at UNION SELECT r.intent_in, r.intent_out FROM mench.active_links r WHERE r.intent_out = ANY($1::bigint[]) AND r.entity_type = $2 AND r.entity_in IS NULL AND r.entity_out IS NULL) x
+      JOIN mench.active_intents a ON a.id = x.id JOIN mench.active_entities u ON u.id = a.entity_creator WHERE a.body IS NOT NULL AND EXISTS (SELECT 1 FROM mench.active_links h WHERE h.intent_in = a.id AND h.entity_in = $3 AND h.entity_out IS NULL AND h.intent_out IS NULL)
         AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = a.id AND k.entity_in = $4 AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($5)) ORDER BY a.id LIMIT 60`, [want, REPLY, half.id, me.id, ASKS()]) : [];
     for (const id of want) {
       const rows = missed.filter(r => N(r.intent) === id).slice(0, 60), after = came$.filter(a => N(a.intent) === id), lost = [], coming = stillComing(asks.get(id), rows);
@@ -1098,7 +1098,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
         if (lost.some(x => x.app === N(r.app) && x.model === model) || coming.some(x => x.app === N(r.app)) || after.some(a => N(a.id) > N(r.id) && came(a, N(r.app), kind))) continue;
         const a = await face(r.app, model); if (a) lost.push({ ...a, why, at: r.time, again: why !== CUT.again && why !== CUT.loop && !coming.some(x => x.fell) }); }
       // what waits for its writer's yes: how many it asks, and what that is taken to cost, reckoned as it was before it was published
-      const wait = rows.find(r => harness.stopRead(r.value).why === WAITS), [p] = wait ? await mench.intents(q, { id, creator: me.id }, 'body') : [];
+      const wait = rows.find(r => harness.stopRead(r.value).why === WAITS), [p] = wait ? await mench.intents(q, { id, entity_creator: me.id }, 'body') : [];
       const read = p ? await openBody({ id, body: p.body }, me) : null, pre = read ? await previewDraft(site, me, { text: pub.named(String(read), await pub.lookup(q, [read], [])) }).catch(() => null) : null;
       const waits = wait ? { models: N(harness.stopRead(wait.value).model), cost: pre ? pre.asks.reduce((t, x) => t + (x.stop ? 0 : N(x.cost) || 0), 0) : 0, at: wait.time } : undefined, list = broke.filter(x => N(x.at) === id);
       const halves = list.length ? list.map(x => ({ id: N(x.id), hashtag: x.hashtag, name: x.name, at: new Date(x.time).getTime(), here: N(x.id) === id || undefined })) : undefined;
@@ -1112,8 +1112,8 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   async function workOf(me, { failed = 7 * 86400000, done = 86400000 } = {}) {
     const out = { now: [], waits: [], failed: [], done: [] }, didNot = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed], half = await bornAs('halfanswer'), all = await apps();
     const since = async ms => N(((await mench.interactions(q, { time: { over: new Date(Date.now() - ms) } }, 'id', 'time', 1))[0] || {}).id || 0), day = await since(done);
-    const missed = didNot ? await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: didNot, entity_in: me.id, intent_in: mench.NONE, intent_out: mench.SOME, 'c.time': { over: new Date(Date.now() - failed) }, by: '1' }, 'l.intent_out AS intent, max(l.id) AS id', '2 DESC', 40) : [];
-    const broke = half ? await q(`SELECT DISTINCT r.intent_out AS intent FROM mench.active_links h JOIN mench.active_links r ON r.intent_in = h.intent_in AND r.type = $2 AND r.intent_out IS NOT NULL AND r.entity_in IS NULL AND r.entity_out IS NULL
+    const missed = didNot ? await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: didNot, entity_in: me.id, intent_in: mench.NONE, intent_out: mench.SOME, 'c.time': { over: new Date(Date.now() - failed) }, by: '1' }, 'l.intent_out AS intent, max(l.id) AS id', '2 DESC', 40) : [];
+    const broke = half ? await q(`SELECT DISTINCT r.intent_out AS intent FROM mench.active_links h JOIN mench.active_links r ON r.intent_in = h.intent_in AND r.entity_type = $2 AND r.intent_out IS NOT NULL AND r.entity_in IS NULL AND r.entity_out IS NULL
       WHERE h.entity_in = $1 AND h.entity_out IS NULL AND h.intent_out IS NULL AND h.intent_in IS NOT NULL LIMIT 200`, [half.id, REPLY]) : [];      // (of whoever they are for: `standingOn` asks whose each is)
     for (const own of [await job.work(me), await flow.work(home(), me, done)]) for (const [to, lines] of Object.entries(own)) out[to].push(...lines);
     const ofJobs = await job.stepsAmong(missed.map(r => N(r.intent)));      // (what did not come of a job is said by the job)
@@ -1124,8 +1124,8 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       for (const x of s.halves || []) out.waits.push({ kind: 'half', intent, answer: x.id, name: x.name, at: x.at });
     }
     for (const r of await batchRuns()) if (r.member === me.id) { const a = all.find(x => x.id === r.app); out.now.push({ kind: 'batch', intent: r.intent, name: a ? await titleOf(a, r.model).catch(() => a.name) : '', at: r.since }); }
-    if (day) for (const r of await q(`SELECT DISTINCT ON (a.id) a.id, a.hashtag, r.intent_out AS intent, coalesce(nullif(u.name, ''), u.handle) AS name, c.time FROM mench.active_links k JOIN mench.active_intents a ON a.id = k.intent_in JOIN mench.active_entities u ON u.id = a.creator JOIN mench.interactions c ON c.id = a.id
-        JOIN mench.active_links r ON r.intent_in = a.id AND r.type = $4 AND r.intent_out IS NOT NULL AND r.entity_in IS NULL AND r.entity_out IS NULL
+    if (day) for (const r of await q(`SELECT DISTINCT ON (a.id) a.id, a.hashtag, r.intent_out AS intent, coalesce(nullif(u.name, ''), u.handle) AS name, c.time FROM mench.active_links k JOIN mench.active_intents a ON a.id = k.intent_in JOIN mench.active_entities u ON u.id = a.entity_creator JOIN mench.interactions c ON c.id = a.id
+        JOIN mench.active_links r ON r.intent_in = a.id AND r.entity_type = $4 AND r.intent_out IS NOT NULL AND r.entity_in IS NULL AND r.entity_out IS NULL
       WHERE k.id >= $3 AND k.entity_in = $1 AND k.value = ANY($2) AND k.entity_out IS NULL AND k.intent_out IS NULL AND a.id >= $3 AND NOT EXISTS (SELECT 1 FROM mench.active_links h WHERE h.intent_in = a.id AND h.entity_in = ANY($5::bigint[]) AND h.entity_out IS NULL AND h.intent_out IS NULL) ORDER BY a.id DESC, r.id LIMIT 60`, [me.id, ASKS(), day, REPLY, [half && half.id, ...Object.values(await idsOf(q, [jobs$.BORN.job, harness.BORN.flow]))].filter(Boolean)]))      // (one that broke off waits; the plan, the steps and the end of a job are said by the job)
       out.done.push({ kind: 'answer', intent: N(r.intent), answer: N(r.id), name: r.name, at: new Date(r.time).getTime() });
     return out;
@@ -1135,11 +1135,11 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   async function settleHalf(site, me, tag, keep) {
     if (!me || !me.id || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const half = await bornAs('halfanswer'), cut = await bornAs('answercutshort'), m = await marks(), none = () => new Say(Sx('SayThatAnswerDoesNotWaitForYourWordAnyMore', "That answer does not wait for your word any more"));
-    const [p] = half && cut ? await mench.intents(q, { named: String(tag || '').replace(/^#/, ''), body: mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.active_links h WHERE h.intent_in = p.id AND h.entity_in = :half AND h.entity_out IS NULL AND h.intent_out IS NULL)', given: { half: half.id } }, 'p.id, p.hashtag, p.body, p.creator, p.version') : [];
+    const [p] = half && cut ? await mench.intents(q, { named: String(tag || '').replace(/^#/, ''), body: mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.active_links h WHERE h.intent_in = p.id AND h.entity_in = :half AND h.entity_out IS NULL AND h.intent_out IS NULL)', given: { half: half.id } }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator, p.version') : [];
     if (!p || !(await answeredFor(me, [N(p.id)])).has(N(p.id))) throw none();
-    const [r] = await mench.links(q, { intent_in: p.id, type: REPLY, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_out AS id', 'l.id', 1), asked = r ? N(r.id) : 0;
+    const [r] = await mench.links(q, { intent_in: p.id, entity_type: REPLY, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_out AS id', 'l.id', 1), asked = r ? N(r.id) : 0;
     const all = [p];      // with every idea written with it: what it leads to, by the same model, written after the question and before the answer
-    for (const x of all) for (const k of await mench.links(q, { with: { p: 'intent_out' }, intent_in: x.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE, 'p.body': mench.SOME, 'p.creator': p.creator, 'p.id': { under: p.id }, if: 'p.id > :asked', given: { asked } }, 'p.id, p.hashtag, p.body, p.creator, p.version')) if (!all.some(y => N(y.id) === N(k.id))) all.push(k);
+    for (const x of all) for (const k of await mench.links(q, { with: { p: 'intent_out' }, intent_in: x.id, entity_type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE, 'p.body': mench.SOME, 'p.entity_creator': p.creator, 'p.id': { under: p.id }, if: 'p.id > :asked', given: { asked } }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator, p.version')) if (!all.some(y => N(y.id) === N(k.id))) all.push(k);
     if (keep) {
       const now = asked ? await keepOf(asked, m) : null, grant = m.mark(GRANT), alone = m.mark(ID.INCLUDES_ANY) + me.handle; if (!now) throw none();
       const said = l => (l.trim() === alone ? now : !now.length && l.startsWith(grant) && ['asked', 'shared', 'paid'].includes(SAID.of(l.trim().split(/ +/).slice(1).join(' '))) ? [m.mark(AI_LINKS[0]) + l.slice(grant.length)] : l.startsWith('@' + half.handle + ' ') ? ['@' + cut.handle + ' ' + Sx('SayItBrokeOffBeforeItsEndThisIsAsFarAsItGoes8hls', "it broke off before its end: this is as far as it goes")] : [l]);
@@ -1159,7 +1159,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   async function checkAnswer(site, me, tag) {
     if (!me || !me.id || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const none = () => new Say(Sx('SayThatIsNotAnAnswerAnAIModelWroteForYou5t5c', "That is not an answer {an AI model} wrote for you")), all = await apps(), review = all.find(a => a.asks === 'review');
-    const [p] = await mench.intents(q, { with: { u: 'creator' }, named: String(tag || '').replace(/^#/, ''), body: mench.SOME }, 'p.id, p.hashtag, p.body, p.creator, u.handle AS by');
+    const [p] = await mench.intents(q, { with: { u: 'entity_creator' }, named: String(tag || '').replace(/^#/, ''), body: mench.SOME }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator, u.handle AS by');
     if (!p || !review || !(await answeredFor(me, [N(p.id)])).has(N(p.id))) throw none();
     const [w] = await writersOf([N(p.creator)], all); if (!w) throw none();
     if ([...underWay].some(a => a.check && a.me.id === me.id && N(a.intent.id) === N(p.id))) throw new Say(Sx('SayItIsBeingCheckedAlready', "It is being checked already"));
@@ -1177,10 +1177,10 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // The checks of an answer, as its reader may open them: [{ hashtag, title, by: { handle, name }, wrong: [{ says: the words of the answer, title, hashtag }] }]
   async function checksOf(me, id) {
     const all = await apps(), review = all.find(a => a.asks === 'review'); if (!review) return [];
-    const rows = await mench.links(q, { with: { p: 'intent_in', u: 'p.creator' }, intent_out: N(id), type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'p.body': mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :review AND k.entity_out IS NULL AND k.intent_out IS NULL)', given: { review: review.id } }, `p.id, p.hashtag, p.body, p.creator, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`, 'p.id DESC', 6); if (!rows.length) return [];
+    const rows = await mench.links(q, { with: { p: 'intent_in', u: 'p.entity_creator' }, intent_out: N(id), entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'p.body': mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :review AND k.entity_out IS NULL AND k.intent_out IS NULL)', given: { review: review.id } }, `p.id, p.hashtag, p.body, p.entity_creator AS creator, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`, 'p.id DESC', 6); if (!rows.length) return [];
     const wrote = new Set((await writersOf(rows.map(r => N(r.creator)), all)).map(w => w.id)), out = [];
     for (const r of rows.filter(x => wrote.has(N(x.creator)))) { const words = await readAs(r, me).catch(() => null); if (words === null) continue;
-      const ideas = await mench.links(q, { with: { p: 'intent_out' }, intent_in: r.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE, 'p.body': mench.SOME, 'p.creator': r.creator }, 'p.id, p.hashtag, p.body, p.creator', listOrder.LEADS('l'), 40), wrong = [];      // what it wrote itself: an intent of somebody's it leads to is what it draws on
+      const ideas = await mench.links(q, { with: { p: 'intent_out' }, intent_in: r.id, entity_type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE, 'p.body': mench.SOME, 'p.entity_creator': r.creator }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator', listOrder.LEADS('l'), 40), wrong = [];      // what it wrote itself: an intent of somebody's it leads to is what it draws on
       for (const i of ideas) { const t = await readAs(i, me).catch(() => null), says = t === null ? '' : arenaRules.quoteOf(t); if (t !== null) wrong.push({ says, title: String(t).split('\n')[0].slice(0, 200), hashtag: i.hashtag }); }
       out.push({ hashtag: r.hashtag, title: String(words).split('\n')[0].slice(0, 200), by: { handle: r.handle, name: r.name }, wrong }); }
     return out;
@@ -1188,10 +1188,10 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // Those that did not answer, asked once more by whoever wrote the intent: one question of theirs, as the intent asks it today
   async function askOnceMore(site, me, tag, sure) {      // sure: yes or no to what waits for one
     if (!me || !me.id || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const [p] = await mench.intents(q, { named: String(tag || '').replace(/^#/, '') }, 'id, hashtag, creator');
+    const [p] = await mench.intents(q, { named: String(tag || '').replace(/^#/, '') }, 'id, hashtag, entity_creator AS creator');
     if (!p || N(p.creator) !== me.id) throw new Say(Sx('SayOnlyWhoWroteAnIntentAsksItsAIModelsAgain3yt0', "Only who wrote {an intent} asks its {AI models} again"));
     if (sure !== undefined) {
-      const list = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed], rows = list ? await mench.links(q, { type: LISTED, entity_out: list, entity_in: me.id, intent_out: p.id, if: harness.WHY.at('l.value', WAITS) }, 'id') : [];
+      const list = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed], rows = list ? await mench.links(q, { entity_type: LISTED, entity_out: list, entity_in: me.id, intent_out: p.id, if: harness.WHY.at('l.value', WAITS) }, 'id') : [];
       for (const r of rows) await mench.takeBack(q, site.id, me.id, r.id);
       const out = sure === true && rows.length ? await wake(site, me, { id: N(p.id), hashtag: p.hashtag }, { sure: true }) : []; return { ok: true, asks: [...out], held: out.held || [], stopped: out.stopped || undefined };
     }
@@ -1225,7 +1225,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // of these pictures and videos, the ones an AI made: their entity was written by a version of an AI app, or by the app itself. Only those are changed or gone on from: a photo a member took is not
   async function madeIn(files) {
     if (!files.length) return [];
-    const by = new Map((await mench.entities(q, { named: files.map(f => f.handle.toLowerCase()) }, 'lower(handle) AS h, creator')).map(r => [r.h, N(r.creator)])), all = await apps(), wrote = new Set((await writersOf([...new Set(by.values())], all)).map(w => w.id).concat(all.filter(a => a.service).map(a => a.id)));
+    const by = new Map((await mench.entities(q, { named: files.map(f => f.handle.toLowerCase()) }, 'lower(handle) AS h, entity_creator AS creator')).map(r => [r.h, N(r.creator)])), all = await apps(), wrote = new Set((await writersOf([...new Set(by.values())], all)).map(w => w.id).concat(all.filter(a => a.service).map(a => a.id)));
     return files.filter(f => wrote.has(by.get(f.handle.toLowerCase())));
   }
   // the conversation an intent is in, by the links alone: the ids from the intent up to its first intent (the last of them)
@@ -1233,7 +1233,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   const readAs = async (row, me) => { const body = row ? await openBody({ id: row.id, body: row.body, creator: row.creator }, me) : null; return body === null || body === undefined ? null : pub.named(String(body), await pub.lookup(q, [body], [])).trim(); };
   // An intent an AI wrote of others for its member alone (an agent's notebook) numbers each closed intent it holds something of, on the line that says what it is
   // (`of`): it is told where every one of them may be, whoever may read the intent itself. One written before that led to them
-  const madeFrom = async (id, of = 0) => (await q(`SELECT intent_out AS id FROM mench.active_links WHERE intent_in = $1 AND type = ${NEXT} AND intent_out IS NOT NULL AND entity_in IS NULL AND entity_out IS NULL
+  const madeFrom = async (id, of = 0) => (await q(`SELECT intent_out AS id FROM mench.active_links WHERE intent_in = $1 AND entity_type = ${NEXT} AND intent_out IS NOT NULL AND entity_in IS NULL AND entity_out IS NULL
     UNION SELECT x::bigint FROM mench.active_links l CROSS JOIN LATERAL regexp_split_to_table(btrim(l.value), ' +') AS x WHERE l.intent_in = $1 AND l.entity_in = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value ~ '^[0-9 ]*[0-9][0-9 ]*$'`, [id, N(of)])).map(r => N(r.id));
   const numbersOf = ids => [...new Set(ids.map(N))].filter(Boolean).slice(-40).map(id => ' ' + id).join('');
   async function answerNow(site, me, p, app, h, { m, keep, tree: read = null, via = {} }, air) {
@@ -1863,7 +1863,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
      within 26 hours, is let go and its member told on the app. */
   async function batchRuns() {
     const list = (await idsOf(q, [harness.BORN.batchRun]))[harness.BORN.batchRun]; if (!list) return [];
-    return (await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: list, entity_in: mench.SOME, intent_out: mench.SOME, intent_in: mench.NONE }, 'l.id, l.entity_in AS member, l.intent_out AS intent, l.num AS app, l.value, c.entity_domain AS domain, c.time', 'l.id', 200))
+    return (await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: list, entity_in: mench.SOME, intent_out: mench.SOME, intent_in: mench.NONE }, 'l.id, l.entity_in AS member, l.intent_out AS intent, l.num AS app, l.value, c.entity_domain AS domain, c.time', 'l.id', 200))
       .map(r => { const v = String(r.value || ''), i = v.lastIndexOf(' '), [id, mark = '', shut = ''] = (i > 0 ? v.slice(i + 1) : '').split('~'); return { shut: !!shut, link: N(r.id), member: N(r.member), intent: N(r.intent), app: N(r.app), model: i > 0 ? v.slice(0, i) : '', id, mark, site: N(r.domain), since: new Date(r.time).getTime() }; })
       .filter(r => r.model && /^[\w-]{3,200}$/.test(r.id));
   }
@@ -1879,7 +1879,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const got = await app.service.batch.poll(h.key, run.id);
     if (got.pending) return Date.now() - run.since > 26 * 3600000 ? drop('late') : '';
     if (got.error) return drop('failed');
-    const [p] = await mench.intents(q, { id: run.intent }, 'p.id, p.hashtag, p.body, p.creator, p.version');
+    const [p] = await mench.intents(q, { id: run.intent }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator, p.version');
     if (!p || N(p.creator) !== me.id) return drop('failed');                            // the intent is gone: nothing to answer
     p.body = await openBody(p, me);
     const m = await marks(), keep = p.body === null ? null : await keepOf(p.id, m);

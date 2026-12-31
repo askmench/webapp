@@ -374,7 +374,7 @@ module.exports = ({ q, home, approvers, base = '', log = () => {}, now = Date.no
   // Every connector described on Mench: the app's number → its description, with the intent it stands in. The newest counts where an app has several
   async function look() {
     const at = N(await born.idOf(q, 'ConnectorSpeaksTo')); if (!at) return { stamp: '', by: new Map() };
-    const rows = await mench.intents(q, { with: { c: 'version' }, body: mench.SOME, if: `p.id IN (SELECT l.intent_in FROM mench.active_links l WHERE l.entity_in = :at AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL)`, given: { at } }, 'p.id, p.version, p.hashtag, p.body, p.creator, c.entity_creator AS hand', 'p.id DESC');
+    const rows = await mench.intents(q, { with: { c: 'version' }, body: mench.SOME, if: `p.id IN (SELECT l.intent_in FROM mench.active_links l WHERE l.entity_in = :at AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL)`, given: { at } }, 'p.id, p.version, p.hashtag, p.body, p.entity_creator AS creator, c.entity_creator AS hand', 'p.id DESC');
     const may = new Set([N(home()), ...(await approvers()).map(N)]), by = new Map(); if (rows.length) await M.look(q);
     for (const r of rows) {
       if (!may.has(N(r.creator)) || !may.has(N(r.hand))) continue;
@@ -396,7 +396,7 @@ module.exports = ({ q, home, approvers, base = '', log = () => {}, now = Date.no
   /** a text that is to become a description, before it is one: what it says, and what in it cannot be meant */
   const check = async text => { await M.look(q); const d = read(text, await whoIn(text)), odd = d.needs.length ? await notTyped(d.needs) : []; for (const b of odd) d.wrong.push(Sx('SayNoKeyIsTypedInThisField4c38', "no key is typed in this field: {}", b)); return d; };
   // of these fields, by birth, the ones no key is typed in: what is typed in a field is kept as a credential only where the list @PMSCredentials has it
-  const notTyped = async births => { const at = await born.idsOf(q, ['PMSCredentials', ...births]), list = N(at.pmscredentials), held = new Set((list ? await mench.links(q, { entity_in: list, type: INCLUDE, alone: true }, 'l.entity_out AS id') : []).map(r => N(r.id))); return births.filter(b => !held.has(N(at[b]))); };
+  const notTyped = async births => { const at = await born.idsOf(q, ['PMSCredentials', ...births]), list = N(at.pmscredentials), held = new Set((list ? await mench.links(q, { entity_in: list, entity_type: INCLUDE, alone: true }, 'l.entity_out AS id') : []).map(r => N(r.id))); return births.filter(b => !held.has(N(at[b]))); };
   /** why an intent is not kept that says how an app is asked, and cannot work, or '': of somebody whose word counts. What anybody else writes of one describes nothing */
   async function refusal(run, { me, text, parsed }) {
     const at = N(await born.idOf(q, 'ConnectorSpeaksTo')); if (!at || !parsed.refs.some(r => r.sign === '@' && r.node && N(r.node.id) === at) || !(await approvers()).map(N).includes(N(me.id))) return '';
@@ -405,8 +405,8 @@ module.exports = ({ q, home, approvers, base = '', log = () => {}, now = Date.no
   // the listings of some connections, each with what it holds in these fields: what an app with no listings of its own is asked about. As { at: { pms, id }, values }
   async function holding(sources, E, keys) {
     const kind = N(E.kind.get('Listings')), fields = new Map(keys.map(k => [N(E.field.get(k)), k]).filter(([id]) => id)), by = new Map(sources.map(s => [N(s.id), s])), out = new Map(); if (!kind || !fields.size || !by.size) return [];
-    for (const r of await mench.links(q, { entity_in: kind, creator: [...by.keys()], type: INCLUDE, entity_out: mench.SOME, num: mench.SOME, alone: true }, 'l.entity_out AS id, l.creator, l.value', 'l.id')) out.set(N(r.id), { at: { pms: by.get(N(r.creator)).names[0], id: String(r.value || '').split('\n')[0] }, values: {} });
-    for (const l of out.size ? await mench.links(q, { entity_in: [...fields.keys()], entity_out: [...out.keys()], creator: [...by.keys()], type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out, l.value', 'l.id') : []) out.get(N(l.entity_out)).values[fields.get(N(l.entity_in))] = String(l.value || '');
+    for (const r of await mench.links(q, { entity_in: kind, entity_creator: [...by.keys()], entity_type: INCLUDE, entity_out: mench.SOME, num: mench.SOME, alone: true }, 'l.entity_out AS id, l.entity_creator AS creator, l.value', 'l.id')) out.set(N(r.id), { at: { pms: by.get(N(r.creator)).names[0], id: String(r.value || '').split('\n')[0] }, values: {} });
+    for (const l of out.size ? await mench.links(q, { entity_in: [...fields.keys()], entity_out: [...out.keys()], entity_creator: [...by.keys()], entity_type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out, l.value', 'l.id') : []) out.get(N(l.entity_out)).values[fields.get(N(l.entity_in))] = String(l.value || '');
     return [...out.values()].filter(h => keys.some(k => h.values[k]));
   }
   return { all, adapterOf, check, refusal, forget, holding, notTyped, call };

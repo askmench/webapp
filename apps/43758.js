@@ -93,30 +93,30 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
 
   // The entities of the rules that came after the earlier platform's: what a price may be counted by, a tax, and what waits for a payment
   const rules = () => made('what an invoice is priced by', async () => { const id = await born.idsOf(q, ['PriceCountedBy', 'InvoiceTax', 'AfterPayment']), list = id.pricecountedby;
-    const by = list ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: list, type: INCLUDE, alone: true }, 'u.id, u.name') : [];
+    const by = list ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: list, entity_type: INCLUDE, alone: true }, 'u.id, u.name') : [];
     return { tax: id.invoicetax || 0, after: id.afterpayment || 0, by: new Map(by.map(u => [N(u.id), u.name])) }; });
   // The tree that starts at `root`, as far as invoices need it: its intents, what each leads to in its author's order, and
   // the marks each carries. Null when it holds no intent that starts an invoice (the usual tree: one short question).
   async function treeOf(root) {
-    const ids = (await q(`WITH RECURSIVE t(id, depth) AS (SELECT $1::bigint, 0 UNION SELECT l.intent_out, t.depth + 1 FROM t JOIN mench.active_links l ON l.intent_in = t.id AND l.type = $2 AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL WHERE t.depth < 60)
+    const ids = (await q(`WITH RECURSIVE t(id, depth) AS (SELECT $1::bigint, 0 UNION SELECT l.intent_out, t.depth + 1 FROM t JOIN mench.active_links l ON l.intent_in = t.id AND l.entity_type = $2 AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL WHERE t.depth < 60)
       SELECT DISTINCT id FROM t LIMIT ${FORM.most + 1}`, [root, TYPE.next])).map(r => String(r.id));
     if (ids.length > FORM.most) return null;
-    const starts = (await mench.links(q, { type: TYPE.mention, entity_in: INVOICE, intent_in: ids, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(r => String(r.intent_in));
+    const starts = (await mench.links(q, { entity_type: TYPE.mention, entity_in: INVOICE, intent_in: ids, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(r => String(r.intent_in));
     if (!starts.length) return null;
     const rule = await rules();
-    const rows = await mench.intents(q, { id: ids }, 'id, hashtag, creator, body');
+    const rows = await mench.intents(q, { id: ids }, 'id, hashtag, entity_creator AS creator, body');
     const names = await pub.lookup(q, rows.map(p => titleOf(p.body)));      // a title names entities and intents by id: the names they go by now
     const intents = new Map(rows.map(p => [String(p.id), { id: String(p.id), hashtag: p.hashtag, creator: N(p.creator), title: pub.named(titleOf(p.body), names), next: [], marks: new Map(), currency: '' }]));
-    for (const e of await mench.links(q, { type: TYPE.next, intent_in: ids, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'intent_in, intent_out', listOrder.LEADS(''))) {
+    for (const e of await mench.links(q, { entity_type: TYPE.next, intent_in: ids, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'intent_in, intent_out', listOrder.LEADS(''))) {
       const a = intents.get(String(e.intent_in)), b = String(e.intent_out);
       if (a && intents.has(b) && !a.next.includes(b)) a.next.push(b);
     }
-    for (const m of await mench.links(q, { type: TYPE.mention, intent_in: ids, entity_in: [INVOICE, PRICE, DUE, MIN, NO_REFUNDS, SINGLE, MULTI, NUMBER, DATE, TICKET, MAX, LEAST, STOCK, ...[rule.tax, rule.after, ...rule.by.keys()].filter(Boolean)], intent_out: mench.NONE }, 'intent_in, entity_in, value', 'id')) {
+    for (const m of await mench.links(q, { entity_type: TYPE.mention, intent_in: ids, entity_in: [INVOICE, PRICE, DUE, MIN, NO_REFUNDS, SINGLE, MULTI, NUMBER, DATE, TICKET, MAX, LEAST, STOCK, ...[rule.tax, rule.after, ...rule.by.keys()].filter(Boolean)], intent_out: mench.NONE }, 'intent_in, entity_in, value', 'id')) {
       const p = intents.get(String(m.intent_in)); if (p) p.marks.set(N(m.entity_in), String(m.value ?? '').trim());
     }
     // the currency an intent names: an entity Mench lists under @PaymentCurrency, whose place there says its code (CAD)
-    for (const c of await q(`SELECT m.intent_in, upper(btrim(c.value)) AS code FROM mench.active_links m JOIN mench.active_links c ON c.entity_in = $3 AND c.entity_out = m.entity_in AND c.type = $4 AND c.intent_in IS NULL AND c.intent_out IS NULL
-        WHERE m.type = $1 AND m.intent_in = ANY($2::bigint[]) AND m.intent_out IS NULL AND c.value ~ '^\\s*[A-Za-z]{3}\\s*$' ORDER BY m.id`, [TYPE.mention, ids, CURRENCIES, INCLUDE])) {
+    for (const c of await q(`SELECT m.intent_in, upper(btrim(c.value)) AS code FROM mench.active_links m JOIN mench.active_links c ON c.entity_in = $3 AND c.entity_out = m.entity_in AND c.entity_type = $4 AND c.intent_in IS NULL AND c.intent_out IS NULL
+        WHERE m.entity_type = $1 AND m.intent_in = ANY($2::bigint[]) AND m.intent_out IS NULL AND c.value ~ '^\\s*[A-Za-z]{3}\\s*$' ORDER BY m.id`, [TYPE.mention, ids, CURRENCIES, INCLUDE])) {
       const p = intents.get(String(c.intent_in)); if (p && !p.currency) p.currency = c.code;
     }
     return { root: String(root), intents, starts, rule };
@@ -124,7 +124,7 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
   // What this member left in the tree from this start: the intents gone through (with what was answered), passed, and picked
   async function walkOf(me, tree) {
     const ids = [...tree.intents.keys()], went = new Map(), skipped = new Set(), picks = new Map();
-    const rows = await mench.links(q, { entity_in: me.id, type: [TYPE.start, TYPE.went, TYPE.skip, TYPE.choose], intent_in: ids, if: '((type = :choose AND intent_out = ANY(:ids::bigint[])) OR (type <> :choose AND intent_out = :root))', given: { choose: TYPE.choose, ids, root: tree.root } }, `type, intent_in, intent_out, ${answers.SAID('l')} AS value`, 'id');
+    const rows = await mench.links(q, { entity_in: me.id, entity_type: [TYPE.start, TYPE.went, TYPE.skip, TYPE.choose], intent_in: ids, if: '((entity_type = :choose AND intent_out = ANY(:ids::bigint[])) OR (entity_type <> :choose AND intent_out = :root))', given: { choose: TYPE.choose, ids, root: tree.root } }, `entity_type AS type, intent_in, intent_out, ${answers.SAID('l')} AS value`, 'id');
     let started = false;
     for (const r of rows) {
       const t = N(r.type), at = String(r.intent_in);
@@ -202,11 +202,11 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
   const valueOf = v => [v.id, v.number || '', v.status || '', (v.currency || '') + ' ' + money(v.total || 0), v.print || '', v.url || '', v.left || '', v.due || '', v.lines || '', v.at || ''].join('\n');
   // the invoice this member was last sent for a part, in this tree, or null
   async function sentFor(me, tree, start) {
-    const [l] = await mench.links(q, { type: TYPE.invoice, entity_in: me.id, intent_in: start, intent_out: tree.root }, 'id, value, creator', 'id + 0 DESC', 1), v = l ? read(l) : null;
+    const [l] = await mench.links(q, { entity_type: TYPE.invoice, entity_in: me.id, intent_in: start, intent_out: tree.root }, 'id, value, entity_creator AS creator', 'id + 0 DESC', 1), v = l ? read(l) : null;
     return v ? { ...v, conn: N(l.creator) } : null;                     // conn: the PayPal connection it went out through
   }
   // Every invoice Mench holds, or the one PayPal calls by this id: { id, creator, entity_in: who owes it, intent_in: the part, intent_out: the tree, value, site }
-  const all = (id = '') => mench.interactions(q, { with: { l: 'id' }, entity_type: TYPE.invoice, 'l.type': TYPE.invoice, if: `(:x = '' OR l.value LIKE :x || '%')`, given: { x: /^[A-Z0-9-]{0,80}$/.test(id) ? id : '?' } }, 'l.id, l.creator, l.entity_in, l.intent_in, l.intent_out, l.value, c.entity_domain AS site, c.time', 'l.id DESC', 5000);
+  const all = (id = '') => mench.interactions(q, { with: { l: 'id' }, entity_type: TYPE.invoice, 'l.entity_type': TYPE.invoice, if: `(:x = '' OR l.value LIKE :x || '%')`, given: { x: /^[A-Z0-9-]{0,80}$/.test(id) ? id : '?' } }, 'l.id, l.entity_creator AS creator, l.entity_in, l.intent_in, l.intent_out, l.value, c.entity_domain AS site, c.time', 'l.id DESC', 5000);
   // at: { site, by, who, start, root }. What is written of an invoice: how it stands now, over what stood before, and a payment, once
   async function keep(at, v, replaces, paid) {
     return together(pool, async run => {
@@ -341,7 +341,7 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
   // Paid is what stands paid on every invoice their way led through; a part that came to nothing asks for nothing, and one paid back closes them again
   const shareOf = v => whole(v.status) ? 1 : over(v.status) || !N(v.total) || v.left === '' ? 0 : Math.max(0, 1 - N(v.left) / N(v.total));
   async function waiting(site, me, root) {
-    const { after } = await rules(), out = new Map(); if (!after || !(await mench.links(q, { entity_in: after, type: TYPE.mention, intent_out: mench.NONE }, '1', '', 1)).length) return out;
+    const { after } = await rules(), out = new Map(); if (!after || !(await mench.links(q, { entity_in: after, entity_type: TYPE.mention, intent_out: mench.NONE }, '1', '', 1)).length) return out;
     const tree = await treeOf(String(root)); if (!tree) return out;
     const least = new Map(), down = (id, n) => { const p = tree.intents.get(id); if (!p) return; const m = p.marks.has(after) ? Math.max(n, partIn(p.marks.get(after)) > 0 ? Math.min(100, partIn(p.marks.get(after))) : 100) : n; if (least.has(id) && least.get(id) <= m) return; least.set(id, m); for (const k of p.next) down(k, m); };
     down(tree.root, 0); if (![...least.values()].some(n => n > 0)) return out;
@@ -367,7 +367,7 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
         if (p.marks.has(PRICE) && (unit !== null || off < 0)) out.set(p.id, { ...(unit === null ? { off: -off } : unit < 0 ? { less: money(-unit) } : { price: money(unit) }), currency, per: [...rule.by].filter(([k]) => p.marks.has(k)).map(([, name]) => name), tax: own ? (own.name ? own.name + ' ' : '') + own.percent + '%' : undefined }); }
       out.set(start, { ...(out.get(start) || {}), currency, terms: { tax: tax && tax.percent ? (/%/.test(tax.name) ? tax.name : (tax.name ? tax.name + ' ' : '') + tax.percent + '%') : '', due: dueIn(m.get(DUE), day), now: partIn(m.get(MIN)) > 0 ? partIn(m.get(MIN)) + '%' : amountIn(m.get(MIN)) > 0 ? currency + ' ' + money(amountIn(m.get(MIN))) : '', final: m.has(NO_REFUNDS) } });
     }
-    const list = RULES(rule), names = (await mench.entities(q, { if: '(id = ANY(:list::bigint[]) OR id IN (SELECT entity_out FROM mench.active_links WHERE entity_in = :currencies AND type = :include AND intent_in IS NULL AND intent_out IS NULL))', given: { list, currencies: CURRENCIES, include: INCLUDE } }, 'lower(handle) AS h')).map(r => r.h);
+    const list = RULES(rule), names = (await mench.entities(q, { if: '(id = ANY(:list::bigint[]) OR id IN (SELECT entity_out FROM mench.active_links WHERE entity_in = :currencies AND entity_type = :include AND intent_in IS NULL AND intent_out IS NULL))', given: { list, currencies: CURRENCIES, include: INCLUDE } }, 'lower(handle) AS h')).map(r => r.h);
     const mine = new Set(names); return { on: out, words: t => String(t || '').split('\n').filter(l => { const at = /^\s*@([A-Za-z0-9_.]+)/.exec(l); return !at || !mine.has(at[1].toLowerCase()); }).join('\n').trim() };
   }
   // Why a step cannot be taken yet, or ''
@@ -385,7 +385,7 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
     if (!tree) return [];
     const out = [];
     for (const start of tree.starts) {
-      const [row] = await mench.links(q, { with: { c: 'id' }, type: TYPE.invoice, entity_in: me.id, intent_in: start, intent_out: tree.root }, 'l.id, l.creator, l.entity_in, l.intent_in, l.intent_out, l.value, c.entity_domain AS site, c.time', 'l.id + 0 DESC', 1);
+      const [row] = await mench.links(q, { with: { c: 'id' }, entity_type: TYPE.invoice, entity_in: me.id, intent_in: start, intent_out: tree.root }, 'l.id, l.entity_creator AS creator, l.entity_in, l.intent_in, l.intent_out, l.value, c.entity_domain AS site, c.time', 'l.id + 0 DESC', 1);
       let had = row ? read(row) : null; if (!had) continue;
       if (!whole(had.status) && !over(had.status)) had = await settle(row).catch(e => { log('[invoice] the state of ' + had.id + ' was not kept: ' + String(e && e.message).slice(0, 160)); return had; });
       if (had.status !== 'DRAFT') out.push({ intent: tree.intents.get(start).hashtag, ...shown(had, null) });
@@ -408,8 +408,8 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
   const bossOf = me => may(me, 'MayManageBilling') && !me.viaKey;
   async function theirs(me) {
     const [every, day] = await Promise.all([all(), today()]), asked = every.map(r => ({ r, v: read(r) })).filter(x => x.v), rows = asked.filter(x => x.v.status !== 'DRAFT'), boss = bossOf(me);      // (one on its way out is nobody's yet)
-    const intents = new Map((rows.length ? await mench.intents(q, { id: [...new Set(rows.map(x => String(x.r.intent_in)))] }, 'id, hashtag, creator, body') : []).map(p => [String(p.id), p]));
-    const made = new Set((await mench.entities(q, { id: [...new Set(rows.map(x => N(x.r.creator)))], creator: me.id }, 'id')).map(r => N(r.id)));
+    const intents = new Map((rows.length ? await mench.intents(q, { id: [...new Set(rows.map(x => String(x.r.intent_in)))] }, 'id, hashtag, entity_creator AS creator, body') : []).map(p => [String(p.id), p]));
+    const made = new Set((await mench.entities(q, { id: [...new Set(rows.map(x => N(x.r.creator)))], entity_creator: me.id }, 'id')).map(r => N(r.id)));
     const seen = rows.filter(x => { x.mine = N(x.r.entity_in) === N(me.id); x.p = intents.get(String(x.r.intent_in)); x.runs = boss || made.has(N(x.r.creator)) || (x.p && N(x.p.creator) === N(me.id)); x.tab = listOf(x.v, day); return x.mine || x.runs; });
     return { boss, seen, older: boss ? every.length - asked.length : 0 };
   }
@@ -429,25 +429,25 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
 
   /* ---------- the payment steps of the earlier platform ---------- */
   // Is this intent on sale in the tree that starts at `root`: does it start a part that makes an invoice there, or an intent that leads to it?
-  const onSale = async (run, root, id) => (await run(`WITH RECURSIVE down(id) AS (SELECT $5::bigint UNION SELECT l.intent_out FROM down JOIN mench.active_links l ON l.intent_in = down.id AND l.type = $2 AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL),
-      up(id) AS (SELECT $1::bigint UNION SELECT l.intent_in FROM up JOIN mench.active_links l ON l.intent_out = up.id AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL)
-    SELECT 1 FROM up JOIN down USING (id) JOIN mench.active_links m ON m.intent_in = up.id AND m.entity_in = $3 AND m.type = $4 AND m.intent_out IS NULL LIMIT 1`, [id, TYPE.next, INVOICE, TYPE.mention, root])).length > 0;
+  const onSale = async (run, root, id) => (await run(`WITH RECURSIVE down(id) AS (SELECT $5::bigint UNION SELECT l.intent_out FROM down JOIN mench.active_links l ON l.intent_in = down.id AND l.entity_type = $2 AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL),
+      up(id) AS (SELECT $1::bigint UNION SELECT l.intent_in FROM up JOIN mench.active_links l ON l.intent_out = up.id AND l.entity_type = $2 AND l.intent_in IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL)
+    SELECT 1 FROM up JOIN down USING (id) JOIN mench.active_links m ON m.intent_in = up.id AND m.entity_in = $3 AND m.entity_type = $4 AND m.intent_out IS NULL LIMIT 1`, [id, TYPE.next, INVOICE, TYPE.mention, root])).length > 0;
   // The sales that are closed: every ticket that no part that makes an invoice leads to, each with its price; the ones that have one first, the newest first. Or only how many
-  const SHUT = what => `WITH RECURSIVE sold(id) AS (SELECT intent_in FROM mench.active_links WHERE entity_in = ${INVOICE} AND type = ${TYPE.mention} AND intent_out IS NULL UNION SELECT l.intent_out FROM sold JOIN mench.active_links l ON l.intent_in = sold.id AND l.type = ${TYPE.next} AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL)
-    SELECT ${what} FROM mench.active_intents p WHERE p.body IS NOT NULL AND ($1::bigint = 0 OR p.creator = $1::bigint) AND p.id IN (SELECT intent_in FROM mench.active_links WHERE entity_in = ${TICKET} AND type = ${TYPE.mention} AND intent_out IS NULL) AND p.id NOT IN (SELECT id FROM sold)`;
+  const SHUT = what => `WITH RECURSIVE sold(id) AS (SELECT intent_in FROM mench.active_links WHERE entity_in = ${INVOICE} AND entity_type = ${TYPE.mention} AND intent_out IS NULL UNION SELECT l.intent_out FROM sold JOIN mench.active_links l ON l.intent_in = sold.id AND l.entity_type = ${TYPE.next} AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL)
+    SELECT ${what} FROM mench.active_intents p WHERE p.body IS NOT NULL AND ($1::bigint = 0 OR p.entity_creator = $1::bigint) AND p.id IN (SELECT intent_in FROM mench.active_links WHERE entity_in = ${TICKET} AND entity_type = ${TYPE.mention} AND intent_out IS NULL) AND p.id NOT IN (SELECT id FROM sold)`;
   const closedCount = async (me, boss) => N((await q(SHUT('count(*) AS n'), [boss ? 0 : me.id]))[0].n);
   async function closed(me, { before = '', per = 40 } = {}) {
     const from = /^\d{1,6}$/.test(before) ? N(before) : 0, rows = await q('SELECT * FROM (' + SHUT(`p.id, p.hashtag, p.body, (SELECT m.value FROM mench.active_links m WHERE m.intent_in = p.id AND m.entity_in = ${PRICE} AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY m.id LIMIT 1) AS price,
-      (SELECT upper(btrim(c.value)) FROM mench.active_links m JOIN mench.active_links c ON c.entity_in = ${CURRENCIES} AND c.entity_out = m.entity_in AND c.type = ${INCLUDE} AND c.intent_in IS NULL AND c.intent_out IS NULL AND c.value ~ '^\\s*[A-Za-z]{3}\\s*$' WHERE m.intent_in = p.id AND m.intent_out IS NULL ORDER BY m.id LIMIT 1) AS currency`)
+      (SELECT upper(btrim(c.value)) FROM mench.active_links m JOIN mench.active_links c ON c.entity_in = ${CURRENCIES} AND c.entity_out = m.entity_in AND c.entity_type = ${INCLUDE} AND c.intent_in IS NULL AND c.intent_out IS NULL AND c.value ~ '^\\s*[A-Za-z]{3}\\s*$' WHERE m.intent_in = p.id AND m.intent_out IS NULL ORDER BY m.id LIMIT 1) AS currency`)
       + ') x ORDER BY x.price IS NULL, x.id DESC OFFSET $2 LIMIT $3', [bossOf(me) ? 0 : me.id, from, per + 1]);
     const names = await pub.lookup(q, rows.map(r => titleOf(r.body))), page = rows.slice(0, per);
     return { rows: page.map(r => ({ sale: true, hashtag: r.hashtag, title: pub.named(titleOf(r.body), names) || '#' + r.hashtag, price: amountIn(r.price), currency: r.currency || '' })), more: rows.length > per ? String(from + per) : '' };
   }
   // Sold again, by whoever wrote it or may manage the billing: the intent starts a part that makes an invoice, as a new version of it
   async function sellAgain(site, me, tag) {
-    const [p] = await mench.intents(q, { named: String(tag || '').replace(/^#/, ''), body: mench.SOME }, 'id, hashtag, creator, body');
+    const [p] = await mench.intents(q, { named: String(tag || '').replace(/^#/, ''), body: mench.SOME }, 'id, hashtag, entity_creator AS creator, body');
     if (!p || (N(p.creator) !== N(me.id) && !bossOf(me))) throw new pub.Say(Sx('SayOnlyWhoeverWroteItOrMayManageTheBillingSells8pnk', "Only whoever wrote it, or may manage the billing, sells it again"));
-    const marks = new Map((await mench.links(q, { intent_in: p.id, type: TYPE.mention, entity_in: [TICKET, PRICE, INVOICE], intent_out: mench.NONE }, 'entity_in, value')).map(r => [N(r.entity_in), String(r.value ?? '')]));
+    const marks = new Map((await mench.links(q, { intent_in: p.id, entity_type: TYPE.mention, entity_in: [TICKET, PRICE, INVOICE], intent_out: mench.NONE }, 'entity_in, value')).map(r => [N(r.entity_in), String(r.value ?? '')]));
     if (!marks.has(TICKET) || marks.has(INVOICE)) throw new pub.Say(Sx('SayItIsOnSaleAlready', "It is on sale already"));
     if (amountIn(marks.get(PRICE)) === null) throw new pub.Say(Sx('SayItHasNoPriceAddOneToTheIntentFirstWithTheAmo336o', "It has no price. Add one to the {intent} first: @{} with the amount after it", (await mench.entities(q, { id: PRICE }, 'handle'))[0].handle));
     await pub.publish(pool, q, { site, me: { ...me, admin: bossOf(me) }, text: String(p.body).replace(/\s+$/, '') + '\n@' + INVOICE, hashtag: p.hashtag, edit: N(p.id), language: 'en' });

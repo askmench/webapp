@@ -72,10 +72,10 @@ module.exports = ({ engine }) => {
   // The changes that stand so: through one connection, of one thing, of one member. Whatever else was changed of the same things is read with them, so that what each was before is known apart
   async function open(q, at, { obj = 0, by = 0, conn = 0, states = OPEN } = {}) {
     if (!at.pmschanges) return [];
-    const some = await mench.links(q, { entity_in: at.pmschanges, type: INCLUDE, alone: true, entity_out: obj ? N(obj) : mench.SOME, ...(by ? { creator: N(by) } : {}), if: STATE.at('l.value', ...states, ...(states.includes('waiting') ? ['sent'] : [])) + (conn ? ` AND split_part(l.value, ' ', 2) = :conn` : ''), ...(conn ? { given: { conn: '@' + N(conn) } } : {}) }, 'DISTINCT l.entity_out AS obj');
+    const some = await mench.links(q, { entity_in: at.pmschanges, entity_type: INCLUDE, alone: true, entity_out: obj ? N(obj) : mench.SOME, ...(by ? { entity_creator: N(by) } : {}), if: STATE.at('l.value', ...states, ...(states.includes('waiting') ? ['sent'] : [])) + (conn ? ` AND split_part(l.value, ' ', 2) = :conn` : ''), ...(conn ? { given: { conn: '@' + N(conn) } } : {}) }, 'DISTINCT l.entity_out AS obj');
     if (!some.length) return [];
-    const objs = some.map(r => N(r.obj)), rows = await mench.links(q, { entity_in: LISTS.map(h => N(at[h.toLowerCase()])).filter(Boolean), entity_out: objs, type: INCLUDE, alone: true }, 'l.id, l.entity_in, l.entity_out, l.creator, l.value', 'l.id');
-    const tasks = states.includes('asks') ? await mench.links(q, { with: { p: 'intent_in' }, type: LISTED, entity_out: at.pmschanges, entity_in: objs }, 'l.id, l.entity_in, l.creator, l.num, p.hashtag AS task', 'l.id') : [];
+    const objs = some.map(r => N(r.obj)), rows = await mench.links(q, { entity_in: LISTS.map(h => N(at[h.toLowerCase()])).filter(Boolean), entity_out: objs, entity_type: INCLUDE, alone: true }, 'l.id, l.entity_in, l.entity_out, l.entity_creator AS creator, l.value', 'l.id');
+    const tasks = states.includes('asks') ? await mench.links(q, { with: { p: 'intent_in' }, entity_type: LISTED, entity_out: at.pmschanges, entity_in: objs }, 'l.id, l.entity_in, l.entity_creator AS creator, l.num, p.hashtag AS task', 'l.id') : [];
     return changesIn(await engine.ids(), at, [...rows, ...tasks].sort((a, b) => N(a.id) - N(b.id))).filter(ch => states.includes(ch.state) && (!conn || ch.c === N(conn)) && (!by || ch.by === N(by)));
   }
   /* Changes as they are from now on, each in the place of what stood of it: list = [{ now: a change, or nothing where there is none left to send, was: the changes it takes in }]. `still`: one that somebody changed
@@ -91,7 +91,7 @@ module.exports = ({ engine }) => {
   }
   // What was changed of a thing so far, the newest first: [{ id, at, by: { handle, name }, lines: [{ field, mark, from, words }] }]. What one member wrote in one go is one of them
   async function before(q, at, obj, most = 8) {
-    const rows = at.pmschanges ? await mench.links(q, { with: { u: 'creator', c: 'id' }, entity_in: [at.pmschanges, at.pmschangedfrom].map(N).filter(Boolean), entity_out: N(obj), type: INCLUDE, alone: true }, 'l.id, l.entity_in, l.value, l.creator, u.handle, u.name, c.time AS at', 'l.id') : [], out = [], last = new Map();
+    const rows = at.pmschanges ? await mench.links(q, { with: { u: 'entity_creator', c: 'id' }, entity_in: [at.pmschanges, at.pmschangedfrom].map(N).filter(Boolean), entity_out: N(obj), entity_type: INCLUDE, alone: true }, 'l.id, l.entity_in, l.value, l.entity_creator AS creator, u.handle, u.name, c.time AS at', 'l.id') : [], out = [], last = new Map();
     for (const r of rows) {
       const when = new Date(r.at).getTime(), now = out[out.length - 1];
       if (N(r.entity_in) !== N(at.pmschanges)) { const p = parted(r.value), line = p && last.get(N(r.creator) + ':' + p.ids[0]); if (line) line.from = p.words; continue; }

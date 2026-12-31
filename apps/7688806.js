@@ -109,12 +109,12 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, REMOVAL, holdsAll, extra
   const findEntity = async (run, ref) => {
     const s = String(ref ?? '').trim().replace(/^@/, '');
     if (!/^[A-Za-z0-9]{1,55}$/.test(s)) return null;
-    return (await mench.entities(run, { named: s }, 'id, version, handle, name, cover, bio, creator'))[0] || null;
+    return (await mench.entities(run, { named: s }, 'id, version, handle, name, cover, bio, entity_creator AS creator'))[0] || null;
   };
   const events = async () => new Set(((await pub.types(q)).kinds.find(k => k.key === 'views') || { types: [] }).types.map(t => N(t.id)));
-  const LINKS = `SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.active_links WHERE entity_in = $1
-    UNION SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.active_links WHERE entity_out = $1
-    UNION SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.active_links WHERE creator = $1`;
+  const LINKS = `SELECT id, entity_type AS type, entity_creator AS creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.active_links WHERE entity_in = $1
+    UNION SELECT id, entity_type, entity_creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.active_links WHERE entity_out = $1
+    UNION SELECT id, entity_type, entity_creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.active_links WHERE entity_creator = $1`;
   const signsIn = async (run, id) => (await mench.links(run, { entity_in: [EMAIL, PHONE], entity_out: id, alone: true }, '1', '', 1)).length > 0;
   const card = (u, extra) => ({ id: N(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '', ...extra });
 
@@ -164,7 +164,7 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, REMOVAL, holdsAll, extra
     const a = await findEntity(q, from);
     if (!a) return null;
     const counts = async u => {
-      const [r] = await q(`SELECT (SELECT count(*) FROM mench.active_intents WHERE creator = $1) AS intents, (SELECT count(*) FROM mench.active_entities WHERE creator = $1 AND id <> $1) AS made`, [N(u.id)]);
+      const [r] = await q(`SELECT (SELECT count(*) FROM mench.active_intents WHERE entity_creator = $1) AS intents, (SELECT count(*) FROM mench.active_entities WHERE entity_creator = $1 AND id <> $1) AS made`, [N(u.id)]);
       return { intents: N(r.intents), made: N(r.made) };
     };
     const aLinks = await q(LINKS, [N(a.id)]), fromCard = card(a, { links: aLinks.length, ...(await counts(a)), signsIn: await signsIn(q, N(a.id)) || undefined });
@@ -195,7 +195,7 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, REMOVAL, holdsAll, extra
       const why = await refusal(run, me, a, b, aLinks.length);
       if (why) throw new Say(why);
       const bLinks = await run(LINKS, [N(b.id)]), p = plan(a.id, b.id, aLinks, bLinks, kinds);
-      const [{ intents, made }] = await run(`SELECT (SELECT count(*) FROM mench.active_intents WHERE creator = $1) AS intents, (SELECT count(*) FROM mench.active_entities WHERE creator = $1 AND id <> $1) AS made`, [N(a.id)]);
+      const [{ intents, made }] = await run(`SELECT (SELECT count(*) FROM mench.active_intents WHERE entity_creator = $1) AS intents, (SELECT count(*) FROM mench.active_entities WHERE entity_creator = $1 AND id <> $1) AS made`, [N(a.id)]);
       let interactions = 0;
       if (p.replaces.length) interactions += await mench.takeBack(run, site.id, me.id, p.replaces);
       // the merge: @a ends, and is @b
@@ -230,12 +230,12 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, REMOVAL, holdsAll, extra
   // What says something of two entities and names @a by its number: said of @b, in the name of whoever said it, or taken back where
   // the same is said of @b already
   async function follow(run, site, me, two, a, b) {
-    const rows = await run(`WITH f AS (SELECT entity_out AS id FROM mench.active_links WHERE entity_in = $1 AND type = ${INCLUDE} AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL),
-        x AS (SELECT l.* FROM f JOIN mench.active_links l ON l.entity_in = f.id AND l.num = $2 WHERE l.type = ${INCLUDE} AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL
-          UNION ALL SELECT l.* FROM f JOIN mench.active_links l ON l.entity_out = f.id WHERE l.type = ${LISTED} AND l.num = $2)
-      SELECT x.*, EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_out = x.entity_out AND k.entity_in = x.entity_in AND k.type = x.type AND k.num = $3 AND k.creator = x.creator
+    const rows = await run(`WITH f AS (SELECT entity_out AS id FROM mench.active_links WHERE entity_in = $1 AND entity_type = ${INCLUDE} AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL),
+        x AS (SELECT l.* FROM f JOIN mench.active_links l ON l.entity_in = f.id AND l.num = $2 WHERE l.entity_type = ${INCLUDE} AND l.entity_out IS NOT NULL AND l.intent_in IS NULL AND l.intent_out IS NULL
+          UNION ALL SELECT l.* FROM f JOIN mench.active_links l ON l.entity_out = f.id WHERE l.entity_type = ${LISTED} AND l.num = $2)
+      SELECT x.*, EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_out = x.entity_out AND k.entity_in = x.entity_in AND k.entity_type = x.entity_type AND k.num = $3 AND k.entity_creator = x.entity_creator
         AND k.intent_in IS NOT DISTINCT FROM x.intent_in AND k.intent_out IS NOT DISTINCT FROM x.intent_out) AS had FROM x ORDER BY x.id`, [two, a, b]);
-    for (const l of rows) await (l.had ? mench.takeBack(run, site.id, me.id, l.id) : mench.write(run, site.id, l.creator, l.type, { entity_in: l.entity_in, entity_out: l.entity_out, intent_in: l.intent_in, intent_out: l.intent_out, num: b, value: l.value, replaces: l.id }));
+    for (const l of rows) await (l.had ? mench.takeBack(run, site.id, me.id, l.id) : mench.write(run, site.id, l.entity_creator, l.entity_type, { entity_in: l.entity_in, entity_out: l.entity_out, intent_in: l.intent_in, intent_out: l.intent_out, num: b, value: l.value, replaces: l.id }));
     return rows.length;
   }
 

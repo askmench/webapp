@@ -19,7 +19,7 @@ module.exports = ({ q, app, who, tasks, log = () => {}, now = Date.now }) => {
   async function after(site, me, failing, sure) {
     const at = await app(); if (!at) return;
     const had = new Map(), bad = new Set(failing.map(c => c.handle));
-    for (const r of await mench.links(q, { with: { p: 'intent_in' }, entity_in: at.id, type: MENTION, value: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, 'p.creator': me.id }, 'l.value, p.id, p.hashtag', 'l.id')) had.set(r.value, { id: N(r.id), tag: r.hashtag });
+    for (const r of await mench.links(q, { with: { p: 'intent_in' }, entity_in: at.id, entity_type: MENTION, value: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, 'p.entity_creator': me.id }, 'l.value, p.id, p.hashtag', 'l.id')) had.set(r.value, { id: N(r.id), tag: r.hashtag });
     const states = had.size ? await tasks.states([...had.values()].map(t => t.id)) : new Map(), stand = (/** @type {any} */ t) => states.get(t.id) || { state: 'Cancelled', at: 0 };      // (one that is no task any more is left alone)
     if (sure.length > TELLS.many) { bad.add(at.handle); sure = [{ handle: at.handle, name: '', title: Sx('SayTestCasesFailAtOnce2611', "{} {test cases} fail at once", sure.length), says: sure.map(c => c.name).join('; '), since: Math.min(...sure.map(c => c.since)) }]; }
     for (const c of sure) {

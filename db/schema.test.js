@@ -61,7 +61,7 @@ async function whole(url) {
     await assert.rejects(people.unlink(site, me, waves), e => e instanceof pub.Say && /stays under one of the four kinds of link/.test(e.message));
     assert.deepStrictEqual((({ may, links, ofType }) => ({ may, links, ofType }))(await people.removalOf(me, 'entity', 'Wave')), { may: true, links: 3, ofType: 2 }, 'its place, and the two links of it that stand');
     const went = await people.removeEntity(site, me, wave, { confirm: 'asked' });
-    assert.strictEqual(went.interactions, 4); assert.deepStrictEqual(await q('SELECT 1 FROM mench.active_entities WHERE id = $1 UNION ALL SELECT 1 FROM mench.active_links WHERE type = $1', [wave]), []);
+    assert.strictEqual(went.interactions, 4); assert.deepStrictEqual(await q('SELECT 1 FROM mench.active_entities WHERE id = $1 UNION ALL SELECT 1 FROM mench.active_links WHERE entity_type = $1', [wave]), []);
     assert.deepStrictEqual((await q('SELECT type::int, ok FROM mench.types_carried() ORDER BY 1')).filter(t => !t.ok), []);
 
     await no('23514', ada, REMOVAL); await no(/entity 999 does not exist/, ada, start, { ui: 999, pi: root }); await no(new RegExp('intent ' + b + ' does not exist'), ada, next, { pi: root, po: b }); await no(/type 999 is not an entity/, ada, 999, { pi: root, po: a });

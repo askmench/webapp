@@ -231,8 +231,8 @@ module.exports = ({ q, pms, inbox, ai, pub, log = () => {}, now = Date.now, move
     for (const connId of await holding()) {
       const st = await keptOf(connId), r = st && Object.values(st.n).some(on) ? await pms.reach(connId) : null, driver = r ? wiredOf(r.conn) : '', kind = driver ? kinds.get(threadKind(driver)) : 0; if (!kind || !Object.values(st.n).some(l => texts(l, driver))) continue;
       // the conversations something was written in lately, by what the connection wrote last: a message, which answers the first one of its thread, or that first one itself
-      const rows = await q(`SELECT p.id, p.hashtag, p.creator, p.body, t.newest, t.at FROM (SELECT CASE WHEN l.type = ${REPLY} THEN l.intent_out ELSE l.intent_in END AS head, max(l.intent_in) AS newest, max(CASE WHEN l.type = ${REPLY} THEN l.num END) AS at
-          FROM (SELECT * FROM mench.active_links WHERE creator = $1 ORDER BY id DESC LIMIT 1000) l WHERE l.intent_in IS NOT NULL AND l.entity_out IS NULL AND ((l.type = ${REPLY} AND l.num > $2 AND l.entity_in IS NULL) OR (l.type = ${MENTION} AND l.entity_in = $3 AND l.intent_out IS NULL)) GROUP BY 1) t
+      const rows = await q(`SELECT p.id, p.hashtag, p.entity_creator AS creator, p.body, t.newest, t.at FROM (SELECT CASE WHEN l.entity_type = ${REPLY} THEN l.intent_out ELSE l.intent_in END AS head, max(l.intent_in) AS newest, max(CASE WHEN l.entity_type = ${REPLY} THEN l.num END) AS at
+          FROM (SELECT * FROM mench.active_links WHERE entity_creator = $1 ORDER BY id DESC LIMIT 1000) l WHERE l.intent_in IS NOT NULL AND l.entity_out IS NULL AND ((l.entity_type = ${REPLY} AND l.num > $2 AND l.entity_in IS NULL) OR (l.entity_type = ${MENTION} AND l.entity_in = $3 AND l.intent_out IS NULL)) GROUP BY 1) t
         JOIN mench.active_intents p ON p.id = t.head WHERE p.body IS NOT NULL ORDER BY p.id`, [connId, Math.floor((now() - HOUR.fresh) / 1000), kind]);
       const lately = rows.filter(p => looked.get(N(p.id)) !== N(p.newest) && now() - N(p.at) * 1000 > LATE.after), me = { id: r.conn.creator }; if (lately.length) inbox.forget(me);
       for (const p of lately) {

@@ -82,7 +82,7 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
   }
   // the list an app keeps its versions, picture models or video models on: the entity under it born with that ending
   async function listOf(app, kind) {
-    const [l] = await mench.links(q, { with: { u: 'entity_out' }, entity_in: app.id, type: INCLUDE, alone: true, if: `${BORN('u')} LIKE :x`, given: { x: kind === 'chat' ? '%versions' : kind === 'image' ? '%imagemodels' : '%videomodels' } }, 'u.id, u.handle', 'l.id', 1);
+    const [l] = await mench.links(q, { with: { u: 'entity_out' }, entity_in: app.id, entity_type: INCLUDE, alone: true, if: `${BORN('u')} LIKE :x`, given: { x: kind === 'chat' ? '%versions' : kind === 'image' ? '%imagemodels' : '%videomodels' } }, 'u.id, u.handle', 'l.id', 1);
     return l ? { id: N(l.id), handle: l.handle } : null;
   }
   // Written under the writer lock, as the member: a list of versions (or of picture or video models) in its new order.
@@ -94,7 +94,7 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
     const routeApps = kind === 'chat' && fresh.length ? (await apps()).filter(a => a.service && a.service.open && a.id !== app.id).map(a => a.id) : [];      // the services that are routes to other makers' models
     const routePrices = routeApps.length ? (f => [f.inPrice, f.outPrice, f.cachedPrice, f.writePrice].filter(Boolean).map(x => N(x.id)))(await fields()) : [];
     return write(async run => {
-      const rows = (await mench.links(run, { with: { u: 'entity_out' }, entity_in: list.id, type: INCLUDE, alone: true }, 'l.id, l.entity_out, l.num, l.value, u.handle, u.name', listOrder.UNDER('l')))
+      const rows = (await mench.links(run, { with: { u: 'entity_out' }, entity_in: list.id, entity_type: INCLUDE, alone: true }, 'l.id, l.entity_out, l.num, l.value, u.handle, u.name', listOrder.UNDER('l')))
         .map(r => ({ ...r, model: String(r.value || r.name || '') }));
       const mute = kind === 'chat' && app.service && typeof app.service.mute === 'function' ? app.service.mute : () => false;
       const gone = rows.filter(r => r.model && mute(r.model)), stay = rows.filter(r => !gone.includes(r));
@@ -107,8 +107,8 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
       // either: that entity is taken up as this maker's version, with its id, its handle and its intents, listed here
       // under the maker's own model id, and taken off the route's list.
       const routes = kind === 'chat' && routeApps.length ? (await run(`SELECT u.id, u.handle, u.name, u.version, lu.id AS link, coalesce(nullif(lu.value, ''), u.name) AS model FROM mench.active_links lv JOIN mench.active_entities v ON v.id = lv.entity_out
-          JOIN mench.active_links lu ON lu.entity_in = v.id AND lu.type = $2 AND lu.intent_in IS NULL AND lu.intent_out IS NULL JOIN mench.active_entities u ON u.id = lu.entity_out
-        WHERE lv.entity_in = ANY($1::bigint[]) AND lv.type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${BORN('v')} LIKE '%versions' ORDER BY lu.id`, [routeApps, INCLUDE])).map(r => ({ ...r, id: N(r.id) })) : [];
+          JOIN mench.active_links lu ON lu.entity_in = v.id AND lu.entity_type = $2 AND lu.intent_in IS NULL AND lu.intent_out IS NULL JOIN mench.active_entities u ON u.id = lu.entity_out
+        WHERE lv.entity_in = ANY($1::bigint[]) AND lv.entity_type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${BORN('v')} LIKE '%versions' ORDER BY lu.id`, [routeApps, INCLUDE])).map(r => ({ ...r, id: N(r.id) })) : [];
       for (const m of todo) {
         const name = nameOf(m), base = (name.replace(/[^A-Za-z0-9]/g, '') || 'Model').slice(0, 50);
         const named = rows.concat(made).find(r => String(r.name || '').trim().toLowerCase() === name.toLowerCase());
@@ -119,7 +119,7 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
           await mench.write(run, site.id, me.id, ENTITY, { entity_in: twin.id, value: '@' + twin.handle + '\n' + cover + '\n' + name + '\n' + bio, replaces: twin.version });
           await mench.takeBack(run, site.id, me.id, twin.link);
           // the prices the route listed were the route's own (nothing, for a free one): the maker's version is priced as any new model is
-          if (routePrices.length) for (const l of await mench.links(run, { entity_in: routePrices, entity_out: twin.id, type: INCLUDE, alone: true }, 'id'))
+          if (routePrices.length) for (const l of await mench.links(run, { entity_in: routePrices, entity_out: twin.id, entity_type: INCLUDE, alone: true }, 'id'))
             await mench.takeBack(run, site.id, me.id, l.id);
           made.push({ id: twin.id, handle: twin.handle, name, model: String(m.id), created: m.created || 0, was: String(twin.model) });
           dup.push({ model: String(m.id), handle: twin.handle, why: 'route', was: String(twin.model) });

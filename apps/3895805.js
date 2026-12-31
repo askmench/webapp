@@ -123,7 +123,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
   // what the member chose for each feature: feature id → the entity it last named for them
   async function chosenBy(me, of) {
     const out = new Map(); if (!me || !of.length) return out;
-    for (const r of await mench.links(q, { type: INCLUDE, entity_in: of, alone: true, entity_out: me.id, num: mench.SOME }, 'l.entity_in AS feature, l.num AS who', 'l.id')) out.set(N(r.feature), N(r.who));
+    for (const r of await mench.links(q, { entity_type: INCLUDE, entity_in: of, alone: true, entity_out: me.id, num: mench.SOME }, 'l.entity_in AS feature, l.num AS who', 'l.id')) out.set(N(r.feature), N(r.who));
     return out;
   }
   // the member's connected AI apps, each with its versions: [{ app, conn, versions: [{ id, handle, name, model }] }]
@@ -157,12 +157,12 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
     return { ...d, app, handle: v ? v.handle : app.handle, name: v ? v.name : app.name };
   }
   // whether a member turned a feature off by hand: then not even a question of their own is answered through it (apps/3467924.js, feature)
-  async function isOff(me, born) { const feature = (await ids())[born]; return !!me && !!feature && (await mench.links(q, { type: BLOCK, entity_in: feature, entity_out: me.id, alone: true }, '1', '', 1)).length > 0; }
+  async function isOff(me, born) { const feature = (await ids())[born]; return !!me && !!feature && (await mench.links(q, { entity_type: BLOCK, entity_in: feature, entity_out: me.id, alone: true }, '1', '', 1)).length > 0; }
   // what AI Settings shows: the list, its features with what the member chose for each, and who can do them
   async function shown(me) {
     const at = await ids(); if (!me || !at[BORN.list]) return null;
     const named = async id => id ? (await mench.entities(q, { id }, `handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS about`))[0] || null : null;
-    const listed = await mench.links(q, { with: { u: 'entity_out' }, entity_in: at[BORN.list], type: INCLUDE, alone: true }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about`, 'l.num NULLS LAST, l.id');
+    const listed = await mench.links(q, { with: { u: 'entity_out' }, entity_in: at[BORN.list], entity_type: INCLUDE, alone: true }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about`, 'l.num NULLS LAST, l.id');
     const mine = new Map(Object.entries(BORN).map(([k, b]) => [at[b], k])), feats = listed.filter(u => FEATURES.some(f => at[f.handle.toLowerCase()] === N(u.id)));      // only what the code can do is offered: an entity placed under the list by hand does nothing yet
     const conns = await connectedOf(me), vmap = versionMap(conns), chosen = await chosenBy(me, feats.map(u => N(u.id)));
     const dflt = await defaultOf(me, conns), dfltId = dflt && dflt.how === 'chosen' ? (dflt.version || dflt.app.id) : 0, du = await named(at[BORN.dflt]), of = u => FEATURES.find(x => at[x.handle.toLowerCase()] === N(u.id));
@@ -205,7 +205,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
       to = at[BORN.auto] || 0; if (!to) throw new Say(Sx('SayAIFeaturesAreNotReadyOnThisMenchYet6gnn', "AI features are not ready on this {Mench} yet"));
     }
     return write(async run => {
-      const had = await mench.links(run, { type: [INCLUDE, BLOCK], entity_in: fu.id, alone: true, entity_out: me.id }, 'l.id, l.type, l.num', 'l.id'), says = off ? { type: BLOCK } : to ? { type: INCLUDE, num: to } : null;
+      const had = await mench.links(run, { entity_type: [INCLUDE, BLOCK], entity_in: fu.id, alone: true, entity_out: me.id }, 'l.id, l.entity_type AS type, l.num', 'l.id'), says = off ? { type: BLOCK } : to ? { type: INCLUDE, num: to } : null;
       if (says ? had.length === 1 && N(had[0].type) === says.type && (N(had[0].num) || 0) === to : !had.length) return { ok: true, interactions: 0, feature: fu.handle };
       for (const l of had) await add(run, site, me.id, REMOVAL, { replaces: N(l.id) });
       if (says) await add(run, site, me.id, says.type, { entity_in: N(fu.id), entity_out: me.id, num: says.num });
@@ -215,7 +215,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
   // the features there are, by name: said once, as a member connects their first AI app, since none is on until they turn it on
   async function offered() {
     const at = await ids(), of = FEATURES.map(f => at[f.handle.toLowerCase()]).filter(Boolean); if (!of.length || !at[BORN.list]) return [];
-    return (await mench.links(q, { with: { u: 'entity_out' }, entity_in: at[BORN.list], type: INCLUDE, entity_out: of, alone: true }, 'u.handle, u.name', 'l.num NULLS LAST, l.id')).map(u => ({ handle: u.handle, name: u.name || u.handle }));
+    return (await mench.links(q, { with: { u: 'entity_out' }, entity_in: at[BORN.list], entity_type: INCLUDE, entity_out: of, alone: true }, 'u.handle, u.name', 'l.num NULLS LAST, l.id')).map(u => ({ handle: u.handle, name: u.name || u.handle }));
   }
   // Who answers where a member chose `chosen` (the id of an AI app they connected, or of one of its versions) for something
   // other than a feature, as an agent's model is (apps/7694826.js): that app or version while it is connected, else their

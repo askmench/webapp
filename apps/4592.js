@@ -43,7 +43,7 @@ const MONEY = 'money';                                       // an amount in the
 async function units(q) {
   const out = new Map(), codes = new Map(), all = ((await entities.tree(q, 'NumberUnits', 2)) || {}).kids || [];
   for (const u of all) if (u.born === 'unitminutes') codes.set(u.id, 'min'); else if (u.born === 'unitmoney') codes.set(u.id, MONEY); else for (const c of u.kids || []) if (/^\s*[A-Za-z]{3}\s*$/.test(c.value)) codes.set(c.id, c.value.trim().toUpperCase());
-  if (codes.size) for (const r of await mench.links(q, { entity_in: [...codes.keys()], type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out', 'l.id')) if (!out.has(N(r.entity_out))) out.set(N(r.entity_out), codes.get(N(r.entity_in)));
+  if (codes.size) for (const r of await mench.links(q, { entity_in: [...codes.keys()], entity_type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out', 'l.id')) if (!out.has(N(r.entity_out))) out.set(N(r.entity_out), codes.get(N(r.entity_in)));
   return out;
 }
 
@@ -92,7 +92,7 @@ module.exports = ({ q, pub, made, idsOf, source, read, write, again, runs, leads
   /** @returns {Promise<Fields>} */
   const known = () => made('the fields of an intent', async () => {
     /** @type {Map<number, Field>} */ const of = new Map();
-    const under = async (/** @type {number[]} */ ids) => (ids.length ? await mench.links(q, { entity_in: ids, type: PLACED, alone: true }, 'l.entity_in AS list, l.entity_out AS id, l.value', 'l.entity_in, ' + UNDER('l')) : []).map(r => ({ list: N(r.list), id: N(r.id), value: String(r.value || '') }));
+    const under = async (/** @type {number[]} */ ids) => (ids.length ? await mench.links(q, { entity_in: ids, entity_type: PLACED, alone: true }, 'l.entity_in AS list, l.entity_out AS id, l.value', 'l.entity_in, ' + UNDER('l')) : []).map(r => ({ list: N(r.list), id: N(r.id), value: String(r.value || '') }));
     for (const r of await under(Object.keys(KIND).map(N))) if (!of.has(r.id)) of.set(r.id, { kind: KIND[r.list] });
     for (const [id, unit] of await units(q)) of.set(id, { ...(of.get(id) || { kind: 'decimal' }), unit });
     const at = await idsOf(q, ['todo', 'PMSRecordPrint', 'Loops']), forms = new Set((await under([FORMS])).map(r => r.id)), sets = await under([...forms]);
@@ -128,14 +128,14 @@ module.exports = ({ q, pub, made, idsOf, source, read, write, again, runs, leads
 
   // The words of an intent the Editor does not give this member, and which names them as its admin; of a loop, nobody but its writer
   async function ran(/** @type {any} */ site, /** @type {string} */ tag, /** @type {any} */ me, /** @type {Fields} */ F) {
-    const s = await read(site, tag, me), [p] = s ? await mench.intents(q, { id: s.id }, 'id, creator') : []; if (!s || !p || !(await runs(me, p))) return null;
+    const s = await read(site, tag, me), [p] = s ? await mench.intents(q, { id: s.id }, 'id, entity_creator AS creator') : []; if (!s || !p || !(await runs(me, p))) return null;
     return F.loops && (await mench.links(q, { intent_in: s.id, entity_in: F.loops }, '1', '', 1)).length ? null : { ...s, creator: N(p.creator) };
   }
 
   // The words of an intent, for whoever may change its lines: whom the Editor gives them, and whom it names as its admin; never what an AI model answered
   async function words(/** @type {any} */ site, /** @type {string} */ tag, /** @type {any} */ me, /** @type {Fields} */ F) {
     /** @type {any} */ const s = /^[A-Za-z0-9]{1,55}$/.test(tag) ? await source(site, tag, me) || await ran(site, tag, me, F) : null;
-    if (!s || (await models()).has(N((await mench.intents(q, { id: s.id }, 'creator'))[0].creator))) throw new Refuse(Sx('SayNotYoursToChange', "Not yours to change"));
+    if (!s || (await models()).has(N((await mench.intents(q, { id: s.id }, 'entity_creator AS creator'))[0].creator))) throw new Refuse(Sx('SayNotYoursToChange', "Not yours to change"));
     return s;
   }
   const kept = async (/** @type {any} */ id, /** @type {Fields} */ F) => !!F.print && (await mench.links(q, { intent_in: id, entity_in: F.print }, '1', '', 1)).length > 0, KEPT = () => new Say(Sx('SayTheConnectionThatBroughtThisIntentInKeepsItC94sn', "The {connection} that brought this {intent} in keeps it: change it where it came from"));

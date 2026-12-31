@@ -42,7 +42,7 @@ const people = (inOps = { 51: 'admin', 55: 'member' }) => spaces.stub([{ id: 1, 
     assert.deepStrictEqual(await k.runners({ creator: P.fay, spaces: [P.fay] }), [], 'one that is theirs alone is nobody else\'s');
   });
   await test('who keeps one is read from what the site itself wrote, and from nothing else', () => {
-    assert.strictEqual(keepsOf.KEEPER('c', 0, HOME), 'c.creator'); assert.match(keepsOf.KEEPER('c', 60, HOME), /kp\.entity_in = 60 .* kp\.creator = 2738 .* c\.creator\)$/);
+    assert.strictEqual(keepsOf.KEEPER('c', 0, HOME), 'c.entity_creator'); assert.match(keepsOf.KEEPER('c', 60, HOME), /kp\.entity_in = 60 .* kp\.entity_creator = 2738 .* c\.entity_creator\)$/);
   });
   const app = { signin: null }, conn = (id, adapter = app) => ({ id, creator: P.cal, name: 'Guesty North', pms: { name: 'Guesty', adapter } }), no = (kind, say, more = {}) => new PmsError(say, { kind, ...more });
   const watch = w => troubleOf({ ...w.more, ask: async (c, b) => w.asked.push([c.id, b.how]), settle: async c => w.ended.push(c.id) }), at = { pmstrouble: 80 };

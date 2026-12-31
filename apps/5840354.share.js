@@ -36,7 +36,7 @@ function sorted(links) {
 }
 module.exports = ({ q, spaces, told = () => {} }) => {
   // (`entry`: the number of that entity)
-  const links = (run, entry, ids) => mench.links(run, { type: pub.INCLUDE, entity_in: entry, num: ids, entity_out: mench.SOME, alone: true }, 'l.id, l.num AS space, l.entity_out AS who, l.value, (SELECT time FROM mench.interactions c WHERE c.id = l.id) AS at', 'l.id');
+  const links = (run, entry, ids) => mench.links(run, { entity_type: pub.INCLUDE, entity_in: entry, num: ids, entity_out: mench.SOME, alone: true }, 'l.id, l.num AS space, l.entity_out AS who, l.value, (SELECT time FROM mench.interactions c WHERE c.id = l.id) AS at', 'l.id');
   const may = often(() => MAY.asks), wrong = () => new pub.Say(Sx('SayThatWasNotLockedAsItShouldBeGetTheNewestMenc630d', "That was not locked as it should be. Get the newest {Mench for Chrome}"));
 
   /* What a member's browser is handed of every space they open: [{ id, handle, name, cover, runs, total, n: which key it is under (0: nothing is shared there yet), asking,
@@ -111,7 +111,7 @@ module.exports = ({ q, spaces, told = () => {} }) => {
     return { ids, log: 'keeps ' + ids.length + ' credentials in ' + where };
   }
   /* what of a member has to go when they begin their vault anew: the keys they were given, and what they asked */
-  const mineOf = (run, entry, me) => mench.links(run, { type: pub.INCLUDE, entity_in: entry, entity_out: N(me.id), num: mench.SOME, alone: true, if: `(l.value LIKE '{"k":"key"%' OR l.value LIKE '{"k":"ask"%')` }, 'l.id');
+  const mineOf = (run, entry, me) => mench.links(run, { entity_type: pub.INCLUDE, entity_in: entry, entity_out: N(me.id), num: mench.SOME, alone: true, if: `(l.value LIKE '{"k":"key"%' OR l.value LIKE '{"k":"ask"%')` }, 'l.id');
   return { shared, act, mineOf };
 };
 Object.assign(module.exports, { sorted });

@@ -13,9 +13,9 @@
      mench.entities(q, where, what, order, limit)       mench.intents(…)       mench.links(…)       mench.interactions(…)
 
      what       the columns, as SQL says them: 'id, handle'. Left out: all of them. A table's own letter stands before a column where two tables meet:
-                u an entity, p an intent, l a link, c an interaction. What an interaction says of an entity is called so: entity_type, entity_creator, entity_domain, entity_app
+                u an entity, p an intent, l a link, c an interaction. What names an entity is called so in every table: entity_type, entity_creator, and of an interaction entity_domain and entity_app too
      where      what each column is to be, all of it at once:
-                  type: 5            it is that                        entity_in: [5, 6]          it is one of these
+                  entity_type: 5     it is that                        entity_in: [5, 6]          it is one of these
                   value: SOME        it holds something               value: NONE                it holds nothing
                   num: { not: 5 }    it is not that, nor any of these: { not: [5, 6] }
                   id: { over: 5 }    more than; `from`, `under` and `upto` are the other three
@@ -42,7 +42,7 @@ const TEXT = new Set(['handle', 'hashtag', 'name', 'cover', 'bio', 'body', 'valu
 const THAN = /** @type {Record<string, string>} */ ({ over: '>', from: '>=', under: '<', upto: '<=', like: 'LIKE', unlike: 'NOT LIKE', match: '~', unmatch: '!~' });
 
 // The types of link and interaction are said in the statement itself: the indexes that hold a few types alone are found by them
-const KINDS = new Set(['type', 'entity_type']);
+const KINDS = new Set(['entity_type']);
 const kind = /** @param {any} v */ v => Number.isSafeInteger(v) ? ' = ' + v : Array.isArray(v) && v.length && v.length < 100 && v.every(Number.isSafeInteger) ? " = ANY('{" + v.join(',') + "}'::bigint[])" : '';
 // A rule with an OR of its own is held together, so that what is asked beside it is asked of all of it
 const whole = /** @param {string} v */ v => { let deep = 0; for (const [w] of v.matchAll(/[()]|\bOR\b/gi)) { if (w === '(') deep++; else if (w === ')') deep--; else if (!deep) return '(' + v + ')'; } return v; };

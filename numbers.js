@@ -65,7 +65,7 @@ function choices(list) {
 async function ask(q) {
   const at = await born.idsOf(q, [LIST, ...lists.values()]), list = at[low(LIST)] || 0, now = new Map(), lost = [], missing = [], listAt = new Map([...lists.keys()].filter(h => at[h]).map(h => [N(at[h]), h]));
   /** @type {Map<string, Choice[]>} */ const of = new Map([...lists.keys()].map(h => [h, []]));
-  for (const r of listAt.size ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: [...listAt.keys()], type: INCLUDE, alone: true }, `l.entity_in AS list, l.entity_out AS id, ${born.BORN('u')} AS born, l.value`, UNDER('l')) : []) {
+  for (const r of listAt.size ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: [...listAt.keys()], entity_type: INCLUDE, alone: true }, `l.entity_in AS list, l.entity_out AS id, ${born.BORN('u')} AS born, l.value`, UNDER('l')) : []) {
     const { said, first } = marked(r.value), n = numberOf(said), on = of.get(listAt.get(N(r.list)) || '') || [];
     if (n !== null && !on.some(x => x.id === N(r.id))) on.push({ id: N(r.id), born: low(r.born), n, ...(first ? { first } : {}) });
   }
@@ -76,7 +76,7 @@ async function ask(q) {
   }
   // (its list is asked for too: that is how the memory knows that a change of one of its lines is a change of this)
   const rows = list ? await q(`SELECT l.entity_in AS list, l.entity_out AS id, ${born.BORN('u')} AS born, l.value FROM mench.active_links g JOIN mench.active_links l ON l.entity_in = g.entity_out JOIN mench.active_entities u ON u.id = l.entity_out
-    WHERE g.entity_in = $1 AND g.type = ${INCLUDE} AND g.intent_in IS NULL AND g.intent_out IS NULL AND l.type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id`, [list]) : [];
+    WHERE g.entity_in = $1 AND g.entity_type = ${INCLUDE} AND g.intent_in IS NULL AND g.intent_out IS NULL AND l.entity_type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id`, [list]) : [];
   for (const r of rows) { const n = readOf(r.value); if (n !== null) now.set(low(r.born), n); }
   const without = [...asked.keys()].filter(h => !now.has(h));
   if (without.length) {                                        // the last Mench ever had for one that has none today

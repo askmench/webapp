@@ -41,7 +41,7 @@ module.exports = ({ q, pub, legend, idsOf, T, LIMITS, OPEN, CARD, present, readF
   async function marks(ids) {
     const said = new Map(), starts = new Set(); if (!ids.length) return { said, starts };
     const at = await idsOf(q, Object.values(BORN)), says = new Map([[N(at[BORN.open]), 'open'], [N(at[BORN.closed]), 'closed']]);
-    for (const r of await mench.links(q, { intent_in: ids, type: T.mention, entity_in: [T.startEntity, ...[...says.keys()].filter(Boolean)], entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in', 'id'))
+    for (const r of await mench.links(q, { intent_in: ids, entity_type: T.mention, entity_in: [T.startEntity, ...[...says.keys()].filter(Boolean)], entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in', 'id'))
       if (N(r.entity_in) === T.startEntity) starts.add(String(r.intent_in)); else said.set(String(r.intent_in), says.get(N(r.entity_in)));
     return { said, starts };
   }
@@ -53,7 +53,7 @@ module.exports = ({ q, pub, legend, idsOf, T, LIMITS, OPEN, CARD, present, readF
   async function of(rows, place, at, deep = 0) {
     const out = new Map(), ids = rows.map(r => r.id); if (!ids.length) return out;
     const rule = ruleOf((await legend()).tree), me = reader(), whole = place !== 'only' && place !== 'else', each = new Map();
-    for (const l of await mench.links(q, { intent_in: ids, type: T.next, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE, if: 'l.intent_out <> l.intent_in' }, 'l.intent_in, l.intent_out', `l.intent_in, ${listOrder.LEADS('l')}`)) {
+    for (const l of await mench.links(q, { intent_in: ids, entity_type: T.next, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE, if: 'l.intent_out <> l.intent_in' }, 'l.intent_in, l.intent_out', `l.intent_in, ${listOrder.LEADS('l')}`)) {
       const k = String(l.intent_in), list = each.get(k) || []; if (!list.includes(String(l.intent_out))) list.push(String(l.intent_out)); each.set(k, list); }
     const open = new Set(), lines = new Set();
     for (const r of rows) {
@@ -69,7 +69,7 @@ module.exports = ({ q, pub, legend, idsOf, T, LIMITS, OPEN, CARD, present, readF
     const read = async (set, columns) => (set.size ? mench.intents(q, { id: [...set], given: { limits: LIMITS } }, `${columns}, (${OPEN.replace('$L', ':limits')}) AS open`) : []);
     const cards = new Map((await present(await read(open, CARD), { embeds: 'else', deep: deep + 1 })).map(c => [String(c.id), c]));
     // an intent told as one line: its title, whether it says anything more (bare: it does not), and whose it is where another wrote it. One with a limit is read whole too (TITLE_PLAIN), and told only to whoever may read it (readFor)
-    const isOf = await kinds(), heads = await read(lines, `p.id, p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS body, position(E'\\n' in btrim(p.body, E' \\n\\r')) = 0 AS bare, p.creator, ${isOf.its('p.body')} AS whole`), { bodies } = await readFor(heads), wholes = heads.map(r => (bodies.get(String(r.id)) === null ? '' : String(r.whole || '')));
+    const isOf = await kinds(), heads = await read(lines, `p.id, p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS body, position(E'\\n' in btrim(p.body, E' \\n\\r')) = 0 AS bare, p.entity_creator AS creator, ${isOf.its('p.body')} AS whole`), { bodies } = await readFor(heads), wholes = heads.map(r => (bodies.get(String(r.id)) === null ? '' : String(r.whole || '')));
     const names = await pub.lookup(q, [...bodies.values()].map(b => b || '').concat(wholes), heads.map(r => r.creator)), titles = new Map(heads.map((r, i) => [String(r.id), { ...r, is: isOf(wholes[i], names) }]));
     const line = (id, by) => { const r = titles.get(id); if (!r) return null; const b = bodies.get(id); if (b === null) return { id: N(r.id), hashtag: r.hashtag, closed: true };
       const a = names.un.get(N(r.creator)) || {}; return { id: N(r.id), hashtag: r.hashtag, title: pub.named(String(b || ''), names).trim(), ...(r.is ? { is: r.is } : {}), ...(r.bare ? { bare: true } : {}), ...(N(r.creator) === by ? {} : { author: { id: N(r.creator), handle: a.handle || '', name: a.name || '', cover: a.cover || '' } }) }; };

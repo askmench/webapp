@@ -19,7 +19,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   const write = async (tag, dates, task = true) => { const id = await add(at.Ada, INTENT, { value: '#' + tag + '\n' + tag }); if (task) await add(at.Ada, MENTION, { of: id, in: at.todo }); for (const [h, v] of Object.entries(dates)) await add(at.Ada, MENTION, { of: id, in: at[h], value: v }); };
   await write('DueSoon', { StartAfter: '2026-06-08', DueDate: '2026-06-12' }); await write('DueToday', { DueDate: '2026-06-10 15:00' }); await write('Overdue', { DueDate: '2026-06-09' }); await write('MayHaveBegun', { StartAfter: '2026-06-05' }); await write('MayBegin', { StartAfter: '2026-06-20' }); await write('NoDay', {});
   await write('AStay', { StartAfter: '2026-06-01', DueDate: '2026-06-04' }, false);
-  const calendar = require('./44349')({ q, pool, LIMITS: [], OPEN: '($L)::bigint[] IS NOT NULL', GRANTED: () => 'FALSE', CARD: 'p.id, p.hashtag, p.creator', born: require('../born'), mineOpen: async () => 'TRUE',
+  const calendar = require('./44349')({ q, pool, LIMITS: [], OPEN: '($L)::bigint[] IS NOT NULL', GRANTED: () => 'FALSE', CARD: 'p.id, p.hashtag, p.entity_creator AS creator', born: require('../born'), mineOpen: async () => 'TRUE',
     present: async rows => rows.map(r => ({ id: r.id, hashtag: r.hashtag, title: r.hashtag, author: { id: N(r.creator) } })) }), ada = { id: at.Ada }, day = '2026-06-10';
   const drawn = async (...a) => (await calendar.range({ id: 1 }, ada, '2026-06-01', '2026-06-30', ...a)).items.filter(x => x.kind === 'date').map(x => x.intent.hashtag + ' ' + x.date.slice(8) + (x.over ? ' over' : '')).sort();
   try {

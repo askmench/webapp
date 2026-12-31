@@ -120,7 +120,7 @@ module.exports = ({ q, pms, pub, ours = null, beside = {}, clock = async () => (
     for (const { id } of refs) {
       let r = await pms.reach(N(id)).catch(() => null), thing = 0;
       if (!r) {      // not a connection: something one keeps. An import places what it brings in under its connection, in the connection's own name (apps/3900164.pmsimport.js); a member may place something under a connection of theirs too
-        const over = await mench.links(q, { entity_out: N(id), type: INCLUDE, if: `(l.creator = l.entity_in OR l.creator = :me) AND l.entity_in <> l.entity_out AND ${LIVE('l')}`, given: { me: N(me.id) } }, 'DISTINCT l.entity_in AS id', '', 12);
+        const over = await mench.links(q, { entity_out: N(id), entity_type: INCLUDE, if: `(l.entity_creator = l.entity_in OR l.entity_creator = :me) AND l.entity_in <> l.entity_out AND ${LIVE('l')}`, given: { me: N(me.id) } }, 'DISTINCT l.entity_in AS id', '', 12);
         for (const o of over) { r = await pms.reach(N(o.id)).catch(() => null); if (r) { thing = N(id); break; } }
       }
       if (!r || N(r.conn.creator) !== N(me.id) || (among && !among.has(N(r.conn.id)))) continue;
@@ -149,7 +149,7 @@ module.exports = ({ q, pms, pub, ours = null, beside = {}, clock = async () => (
   async function itself(me, site, { intent = 0, agent = null, consult = null } = {}) {
     if (!ours || !me || !me.id) return null;
     const all = everyAct(), kinds = [...new Set([...ours.on, ...all.flatMap(a => [a.kind, ...(a.also || [])])])], at = await born.idsOf(q, [ours.born, 'PMSActions', ...kinds]), home = await entity(at[ours.born.toLowerCase()] || 0); if (!home) return null;
-    const of = k => N(at[k.toLowerCase()]) || 0, ids = kinds.map(of).filter(Boolean), asked = new Set(intent ? (await mench.links(q, { intent_in: N(intent), type: MENTION, entity_in: [...ids, N(home.id)], entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT l.entity_in AS id')).map(r => N(r.id)) : []);
+    const of = k => N(at[k.toLowerCase()]) || 0, ids = kinds.map(of).filter(Boolean), asked = new Set(intent ? (await mench.links(q, { intent_in: N(intent), entity_type: MENTION, entity_in: [...ids, N(home.id)], entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT l.entity_in AS id')).map(r => N(r.id)) : []);
     const works = new Set(((agent && agent.names) || []).map(x => N(x.id)).filter(id => ids.includes(id))), has = a => [a.kind, ...(a.also || [])].map(of).some(id => id && (asked.has(id) || works.has(id))), own = !!(agent && agent.store);
     const acts = all.filter(a => (a.agents ? !!agent && (!a.asks || !!consult) : a.changes ? has(a) : a.any || has(a) || (!works.size && !own && ours.on.includes(a.kind))));
     return { self: true, named: asked.size > 0 || works.size > 0 || own, conn: { id: N(home.id), handle: home.handle, name: home.name, creator: N(me.id) }, own: { id: N((site && site.id) || home.id) }, at, adapter: ours, may: new Map(kinds.map(k => [k, 'write'])), things: [], acts, client: { me, site, agent, consult } };

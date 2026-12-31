@@ -56,7 +56,7 @@ module.exports = ({ q, quiet = () => '', page = () => 'false', imported = () => 
     const FIELDS = `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, left(split_part(coalesce(u.bio, ''), E'\\n', 1), 160) AS says,
       (SELECT count(*) FROM (SELECT 1 FROM mench.active_links r WHERE r.entity_in = u.id AND r.intent_in IS NOT NULL AND r.entity_out IS NULL LIMIT 99) x)::int AS intents,
       EXISTS (SELECT 1 FROM mench.active_links p WHERE p.entity_out = u.id AND p.entity_in = ANY($1::bigint[]) AND p.intent_in IS NULL AND p.intent_out IS NULL) AS person,
-      (SELECT p.entity_in FROM mench.active_links p WHERE p.entity_out = u.id AND p.entity_in = ANY($2::bigint[]) AND p.type = ${INCLUDE} AND p.intent_in IS NULL AND p.intent_out IS NULL ORDER BY p.id LIMIT 1) AS kind, ${page('u')} AS page`;
+      (SELECT p.entity_in FROM mench.active_links p WHERE p.entity_out = u.id AND p.entity_in = ANY($2::bigint[]) AND p.entity_type = ${INCLUDE} AND p.intent_in IS NULL AND p.intent_out IS NULL ORDER BY p.id LIMIT 1) AS kind, ${page('u')} AS page`;
     const read = async (from, more, named = false) => (await run(`SELECT ${FIELDS} FROM ${from}${quiet('u', me)}`, [...args, ...more])).filter(r => named || (!imported(r.handle) && !(r.page && !r.kind))).map(r => ({ id: N(r.id), handle: r.handle, name: r.name, cover: r.cover, says: r.says, named, person: !!r.person, kind: N(r.kind) || 0, intents: N(r.intents) }));
     const own = asked.length ? await read(`mench.active_entities u WHERE u.id IN (SELECT l.entity_in FROM mench.active_links l WHERE l.intent_in = ANY($3::bigint[]) AND l.entity_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL)`, [asked.map(N)], true) : [], seen = new Set(own.map(u => u.id));
     const met = (await read(`(SELECT DISTINCT e.id FROM unnest($3::text[], $4::text[]) AS n(name, handle) CROSS JOIN LATERAL (SELECT a.id FROM mench.active_entities a WHERE lower(coalesce(a.name, '')) = n.name UNION SELECT b.id FROM mench.active_entities b WHERE lower(b.handle) = n.handle) e LIMIT 600) f
@@ -106,8 +106,8 @@ module.exports = ({ q, quiet = () => '', page = () => 'false', imported = () => 
   /* In SQL, whether an entity was made by an AI model and no person has used it since: an intent of theirs names it. Such a one comes last where a
      person chooses an entity by its first letters. `says`: the values of the line that says who asked, which only an answer has */
   const unused = async (u, says) => { const of = (await kinds()).filter(k => !k.hand).map(k => k.id), list = v => `'{${[...v].map(x => '"' + String(x).replace(/["\\{}']/g, '') + '"').join(',')}}'`;
-    return !of.length ? '' : `(EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_out = ${u}.id AND k.entity_in = ANY(${list(of)}::bigint[]) AND k.type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL)
-      AND NOT EXISTS (SELECT 1 FROM mench.active_links h WHERE h.entity_out = ${u}.creator AND h.entity_in = ANY(${list(PEOPLE)}::bigint[]) AND h.intent_in IS NULL AND h.intent_out IS NULL)
+    return !of.length ? '' : `(EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_out = ${u}.id AND k.entity_in = ANY(${list(of)}::bigint[]) AND k.entity_type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM mench.active_links h WHERE h.entity_out = ${u}.entity_creator AND h.entity_in = ANY(${list(PEOPLE)}::bigint[]) AND h.intent_in IS NULL AND h.intent_out IS NULL)
       AND NOT EXISTS (SELECT 1 FROM mench.active_links r WHERE r.entity_in = ${u}.id AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL AND NOT EXISTS (SELECT 1 FROM mench.active_links a WHERE a.intent_in = r.intent_in AND a.entity_in IS NOT NULL AND a.entity_out IS NULL AND a.value = ANY(${list(says)}::text[]))))`; };
   return { kinds, found, pick, settle, unused };
 };

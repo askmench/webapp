@@ -83,7 +83,7 @@ const { INCLUDE, REMOVAL, ENTITY, FORM_SETTINGS: FORM, MENTION, REPLY, INCLUDES_
 const givenTo = require('../given');                            // the marks that put a member on a task: +@ gives it to them, _@ makes them its administrator
 // An intent belongs to the connection it is limited to, whoever wrote it first: one an earlier connection to the same account
 // brought in is taken up by the next, which changes it in place and limits it to itself.
-const OWNED = (intent, conn) => `EXISTS (SELECT 1 FROM mench.active_links o WHERE o.intent_in = ${intent} AND o.entity_in = ${conn} AND o.type = ${ONLY} AND o.entity_out IS NULL AND o.intent_out IS NULL)`;
+const OWNED = (intent, conn) => `EXISTS (SELECT 1 FROM mench.active_links o WHERE o.intent_in = ${intent} AND o.entity_in = ${conn} AND o.entity_type = ${ONLY} AND o.entity_out IS NULL AND o.intent_out IS NULL)`;
 const KEEPS = require('../numbers')({ part: 'CharactersInAnImportedPart', value: 'CharactersInAnImportedField', ops: 'MessagesWrittenInOneChange' });                                          // the most characters of a PMS's words one intent holds: what is longer goes on in a next part
 const HOURS = require('../numbers').choices('PMSUpdateSchedule');
 const WJ = '\u2060';                                         // a word joiner: nothing to the eye, and enough for the intent grammar not to read what follows an @ or a # as a name
@@ -176,7 +176,7 @@ async function addMany(run, site, by, rows) {
   if (!rows.length) return Object.assign([], { interactions: 0 });
   const dead = rows.filter(r => r.t === REMOVAL && r.d), fresh = rows.filter(r => r.t !== REMOVAL && !r.d && r.a && r.b), of = (t, x, y) => N(t) + ':' + N(x) + ':' + N(y), taken = new Map(), place = new Map(), out = [];
   if (dead.length && fresh.length) {
-    const free = new Map(); for (const l of await mench.links(run, { id: dead.map(r => r.d), entity_in: mench.SOME, entity_out: mench.SOME, alone: true }, 'id, type, entity_in, entity_out', 'id')) { const k = of(l.type, l.entity_in, l.entity_out); free.set(k, [...(free.get(k) || []), N(l.id)]); }
+    const free = new Map(); for (const l of await mench.links(run, { id: dead.map(r => r.d), entity_in: mench.SOME, entity_out: mench.SOME, alone: true }, 'id, entity_type AS type, entity_in, entity_out', 'id')) { const k = of(l.type, l.entity_in, l.entity_out); free.set(k, [...(free.get(k) || []), N(l.id)]); }
     for (const r of fresh) { const old = (free.get(of(r.t, r.a, r.b)) || []).shift(); if (old) taken.set(r, old); }
   }
   const gone$ = new Map([...taken].map(([r, old]) => [old, r])); for (const r of rows) if (!(r.t === REMOVAL && gone$.has(N(r.d)))) { place.set(r, out.length); out.push(r); }
@@ -202,7 +202,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // or without them.
   async function loopLines(run, c, intent) {
     if (!intent) return c.loop && c.loop.hashtag ? ['+#' + c.loop.hashtag] : [];
-    const rows = await mench.links(run, { with: { p: 'intent_out' }, intent_in: N(intent), type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'p.body': mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = p.id AND x.entity_in = :x AND x.entity_out IS NULL AND x.intent_out IS NULL)', given: { x: await loopsId() } }, 'DISTINCT p.hashtag');
+    const rows = await mench.links(run, { with: { p: 'intent_out' }, intent_in: N(intent), entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'p.body': mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = p.id AND x.entity_in = :x AND x.entity_out IS NULL AND x.intent_out IS NULL)', given: { x: await loopsId() } }, 'DISTINCT p.hashtag');
     return [...new Set((rows.rows || rows).map(r => '+#' + r.hashtag))];
   }
   // the lines put in an intent's head, before its body: what follows its first blank line
@@ -242,16 +242,16 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     // what this run brings in is placed under its connection, and under nothing else: the connection is what sits under
     // its site, its company and its member
     const mineAll = [...new Set([conn.id, ...others, ...kin])], holders = [N(conn.id)];
-    if (N(me && me.id) && !(await mench.links(q, { entity_in: N(me.id), entity_out: conn.id, type: INCLUDE, alone: true }, '1', '', 1)).length)
+    if (N(me && me.id) && !(await mench.links(q, { entity_in: N(me.id), entity_out: conn.id, entity_type: INCLUDE, alone: true }, '1', '', 1)).length)
       await write(run => addMany(run, site.id, N(me.id), [link(N(me.id), conn.id)]));      // a connection made before this was so: placed under its member, by the member
     // what the member's connections have placed under each of them so far: nothing is placed there twice
     const under = new Map(holders.map(h => [h, new Set()]));
-    for (const r of await mench.links(q, { entity_in: holders, creator: mineAll, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.entity_in, l.entity_out')) under.get(N(r.entity_in)).add(N(r.entity_out));
+    for (const r of await mench.links(q, { entity_in: holders, entity_creator: mineAll, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.entity_in, l.entity_out')) under.get(N(r.entity_in)).add(N(r.entity_out));
     // the connection itself sits under its site: placed there when it was made, and here for one made before that was so
-    if (!(await mench.links(q, { entity_in: site.id, entity_out: conn.id, type: INCLUDE, alone: true }, '1', '', 1)).length) await write(run => addMany(run, site.id, conn.id, [link(site.id, conn.id)]));
+    if (!(await mench.links(q, { entity_in: site.id, entity_out: conn.id, entity_type: INCLUDE, alone: true }, '1', '', 1)).length) await write(run => addMany(run, site.id, conn.id, [link(site.id, conn.id)]));
     // the member the run is made for is placed under the connection, by the connection, when the run brings in intents: an intent is
     // limited to the connection's own entity, and the site opens such an intent for the members under that entity
-    if (N(me && me.id) && (!picked || [...picked].some(b => (M.KINDS[b] || {}).as === 'intent')) && !(await mench.links(q, { entity_in: conn.id, entity_out: N(me.id), type: INCLUDE, alone: true }, '1', '', 1)).length)
+    if (N(me && me.id) && (!picked || [...picked].some(b => (M.KINDS[b] || {}).as === 'intent')) && !(await mench.links(q, { entity_in: conn.id, entity_out: N(me.id), entity_type: INCLUDE, alone: true }, '1', '', 1)).length)
       await write(run => addMany(run, site.id, conn.id, [link(conn.id, N(me.id))]));
     // `others`: the member's other connections, whose people may be the same people. `kin`: the member's earlier connections to this same account, removed since: what they brought in is taken up, not written again
     const c = { site: site.id, company: N(company) || 0, me, conn, by: conn.id, pmsId, account: String(account), mine: mineAll, kin: [...new Set(kin)].filter(id => id !== conn.id), at, k, covers, state,
@@ -283,7 +283,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   async function identOf(c, born) {
     if (c.ident.has(born)) return c.ident.get(born);
     const kindId = c.at.kind.get(born), map = new Map(), all = new Set();
-    for (const r of await mench.links(q, { entity_in: kindId, creator: c.by, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_out, l.num, l.value', 'l.id')) {
+    for (const r of await mench.links(q, { entity_in: kindId, entity_creator: c.by, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_out, l.num, l.value', 'l.id')) {
       const [pid = '', fp = ''] = String(r.value || '').split('\n');
       map.set(String(r.num), { id: N(r.entity_out), link: N(r.id), fp, pid }); all.add(N(r.entity_out));
     }
@@ -296,7 +296,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   async function elderOf(c, born) {
     if (c.elder.has(born)) return c.elder.get(born);
     const map = new Map();
-    if (c.kin.length) for (const r of await mench.links(q, { entity_in: c.at.kind.get(born), creator: c.kin, type: INCLUDE, entity_out: mench.SOME, num: mench.SOME, alone: true }, 'l.entity_out, l.num', 'l.id')) map.set(String(r.num), N(r.entity_out));
+    if (c.kin.length) for (const r of await mench.links(q, { entity_in: c.at.kind.get(born), entity_creator: c.kin, entity_type: INCLUDE, entity_out: mench.SOME, num: mench.SOME, alone: true }, 'l.entity_out, l.num', 'l.id')) map.set(String(r.num), N(r.entity_out));
     c.elder.set(born, map);
     return map;
   }
@@ -308,7 +308,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // connections holds of a kind: { connection → { blind → the object } }.
   async function heldBy(kindId, conns) {
     const by = new Map(conns.map(id => [N(id), new Map()]));
-    if (by.size && kindId) for (const r of await mench.links(q, { entity_in: kindId, creator: [...by.keys()], type: INCLUDE, entity_out: mench.SOME, num: mench.SOME, alone: true }, 'l.entity_out, l.num, l.creator', 'l.id'))
+    if (by.size && kindId) for (const r of await mench.links(q, { entity_in: kindId, entity_creator: [...by.keys()], entity_type: INCLUDE, entity_out: mench.SOME, num: mench.SOME, alone: true }, 'l.entity_out, l.num, l.entity_creator AS creator', 'l.id'))
       by.get(N(r.creator)).set(String(r.num), N(r.entity_out));
     return by;
   }
@@ -338,7 +338,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // their own list for the whole run; without this a name both meet for the first time (a channel, a status, a property
   // type, a custom field) would be written once by each. Asked only when a run is about to write a name it does not know.
   async function since(run, listId, byName, ids = null) {
-    for (const r of await mench.links(run, { with: { u: 'entity_out' }, entity_in: listId, type: INCLUDE, alone: true }, 'l.entity_out AS id, u.name', 'l.id')) {
+    for (const r of await mench.links(run, { with: { u: 'entity_out' }, entity_in: listId, entity_type: INCLUDE, alone: true }, 'l.entity_out AS id, u.name', 'l.id')) {
       const name = low(String(r.name || '').replace(/\s+/g, ' ').trim());
       if (name && !byName.has(name)) byName.set(name, N(r.id));
       if (ids) ids.add(N(r.id));
@@ -347,7 +347,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   async function optionsOf(c, choiceKey) {
     if (c.opts.has(choiceKey)) return c.opts.get(choiceKey);
     const fieldId = c.at.choice.get(choiceKey), o = { field: fieldId, byName: new Map(), ids: new Set(), mine: new Set(), made: new Set() };
-    for (const r of await mench.links(q, { with: { u: 'entity_out' }, entity_in: fieldId, type: INCLUDE, alone: true }, 'l.entity_out AS id, u.name, l.creator, u.creator AS maker', 'l.id')) {
+    for (const r of await mench.links(q, { with: { u: 'entity_out' }, entity_in: fieldId, entity_type: INCLUDE, alone: true }, 'l.entity_out AS id, u.name, l.entity_creator AS creator, u.entity_creator AS maker', 'l.id')) {
       const name = low(String(r.name || '').replace(/\s+/g, ' ').trim());
       if (name && !o.byName.has(name)) o.byName.set(name, N(r.id));
       o.ids.add(N(r.id)); if (N(r.creator) === c.by) o.mine.add(N(r.id));
@@ -399,7 +399,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (!c.cf || typeof c.cf.get !== 'function') c.cf = new Map();
     if (c.cf.has(born)) return c.cf.get(born);
     const list = c.at.kind.get(born), cf = { born, list, byId: new Map(), byName: new Map(), names: new Map(), marks: new Map(), ids: new Set(), made: new Set() };
-    if (list) for (const r of await mench.links(q, { with: { u: 'entity_out' }, entity_in: list, type: INCLUDE, alone: true }, 'l.id AS link, l.entity_out AS id, u.name, l.creator, u.creator AS maker, l.value', 'l.id')) {
+    if (list) for (const r of await mench.links(q, { with: { u: 'entity_out' }, entity_in: list, entity_type: INCLUDE, alone: true }, 'l.id AS link, l.entity_out AS id, u.name, l.entity_creator AS creator, u.entity_creator AS maker, l.value', 'l.id')) {
       const name = low(String(r.name || '').replace(/\s+/g, ' ').trim());
       if (name && !cf.byName.has(name)) cf.byName.set(name, N(r.id));
       if (N(r.maker) === c.by) cf.made.add(N(r.id));
@@ -458,18 +458,18 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
      other connections mapped to the same entity. A member can map a field to another entity: one of the same kind that a
      field of any connection is mapped to, or an entity of its own. */
   const TYPE_OF = new Map(Object.entries(M.TYPE).map(([k, v]) => [N(v), k]));
-  const marksOf = (list, connId) => mench.links(q, { with: { u: 'entity_out' }, entity_in: list, creator: connId, type: INCLUDE, alone: true }, `l.id AS link, l.entity_out AS id, l.value, u.handle, u.name, coalesce(u.cover, '') AS cover`, 'l.id');
+  const marksOf = (list, connId) => mench.links(q, { with: { u: 'entity_out' }, entity_in: list, entity_creator: connId, entity_type: INCLUDE, alone: true }, `l.id AS link, l.entity_out AS id, l.value, u.handle, u.name, coalesce(u.cover, '') AS cover`, 'l.id');
   // the records of the kind a field kind's values are held on, that this connection brought in, as SQL taking $2 (the connection), $3 (Include), $4 (the kind's list)
-  const OBJECTS = `SELECT k.entity_out FROM mench.active_links k WHERE k.entity_in = $4 AND k.creator = $2 AND k.type = $3 AND k.entity_out IS NOT NULL AND ${LIVE('k')}`;
+  const OBJECTS = `SELECT k.entity_out FROM mench.active_links k WHERE k.entity_in = $4 AND k.entity_creator = $2 AND k.entity_type = $3 AND k.entity_out IS NOT NULL AND ${LIVE('k')}`;
   async function customMap(connId, born) {
     const at = await ids(), spec = M.KINDS[born], list = at.kind.get(born), objKind = spec && spec.of ? at.kind.get(spec.of) : 0;
     if (!spec || spec.as !== 'field' || !list) return { fields: [], shared: [], choices: [] };
     const marks = await marksOf(list, connId), entities = [...new Set(marks.map(r => N(r.id)))];
-    const counts = new Map(entities.length && objKind ? (await q(`SELECT l.entity_in AS id, count(*)::int AS n FROM mench.active_links l WHERE l.entity_in = ANY($1::bigint[]) AND l.creator = $2 AND l.type = $3 AND l.value IS NOT NULL AND ${LIVE('l')}
+    const counts = new Map(entities.length && objKind ? (await q(`SELECT l.entity_in AS id, count(*)::int AS n FROM mench.active_links l WHERE l.entity_in = ANY($1::bigint[]) AND l.entity_creator = $2 AND l.entity_type = $3 AND l.value IS NOT NULL AND ${LIVE('l')}
       AND l.entity_out IN (${OBJECTS}) GROUP BY 1`, [entities, connId, INCLUDE, objKind])).map(r => [N(r.id), N(r.n)]) : []);
-    const types = new Map(entities.length ? (await mench.links(q, { entity_out: entities, entity_in: [...TYPE_OF.keys()], type: INCLUDE, alone: true }, 'l.entity_out AS id, l.entity_in AS t')).map(r => [N(r.id), TYPE_OF.get(N(r.t))]) : []);
-    const shared = entities.length ? await mench.links(q, { entity_in: list, entity_out: entities, creator: { not: connId }, type: INCLUDE, alone: true }, 'l.entity_out AS id, l.creator AS conn, l.value', 'l.id') : [];
-    const choices = await mench.links(q, { with: { u: 'entity_out' }, entity_in: list, type: INCLUDE, alone: true }, `DISTINCT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover`);
+    const types = new Map(entities.length ? (await mench.links(q, { entity_out: entities, entity_in: [...TYPE_OF.keys()], entity_type: INCLUDE, alone: true }, 'l.entity_out AS id, l.entity_in AS t')).map(r => [N(r.id), TYPE_OF.get(N(r.t))]) : []);
+    const shared = entities.length ? await mench.links(q, { entity_in: list, entity_out: entities, entity_creator: { not: connId }, entity_type: INCLUDE, alone: true }, 'l.entity_out AS id, l.entity_creator AS conn, l.value', 'l.id') : [];
+    const choices = await mench.links(q, { with: { u: 'entity_out' }, entity_in: list, entity_type: INCLUDE, alone: true }, `DISTINCT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover`);
     return {
       fields: marks.map(r => { const m = markOf(r.value); return m.id ? { id: m.id, name: m.name || r.name || r.handle, entity: { id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover }, type: types.get(N(r.id)) || 'text', values: counts.get(N(r.id)) || 0 } : null; }).filter(Boolean),
       shared: shared.map(r => ({ entity: N(r.id), conn: N(r.conn), name: markOf(r.value).name })).filter(x => x.conn),
@@ -479,19 +479,19 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // The fields of one kind that a connection has: [{ id: as its PMS knows it, entity, type }]
   async function fieldsHeld(connId, born) {
     const at = await ids(), list = at.kind.get(born), marks = list ? (await marksOf(list, connId)).map(r => ({ id: markOf(r.value).id, entity: N(r.id) })).filter(x => x.id) : [];
-    const types = new Map(marks.length ? (await mench.links(q, { entity_out: marks.map(x => x.entity), entity_in: [...TYPE_OF.keys()], type: INCLUDE, alone: true }, 'l.entity_out AS id, l.entity_in AS t')).map(r => [N(r.id), TYPE_OF.get(N(r.t))]) : []);
+    const types = new Map(marks.length ? (await mench.links(q, { entity_out: marks.map(x => x.entity), entity_in: [...TYPE_OF.keys()], entity_type: INCLUDE, alone: true }, 'l.entity_out AS id, l.entity_in AS t')).map(r => [N(r.id), TYPE_OF.get(N(r.t))]) : []);
     return marks.map(x => ({ ...x, type: types.get(x.entity) || 'text' }));
   }
   // The options of a choice (its tags, its amenities) a connection has, and which of them it says of these things: { all: [{ id, handle, name }], on: thing → Set of options }
   async function optionsHeld(connId, choiceKey, objIds) {
-    const at = await ids(), choice = at.choice.get(choiceKey), all = choice ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: choice, creator: N(connId), type: INCLUDE, alone: true }, `DISTINCT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`) : [], on = new Map();
-    if (all.length && objIds.length) for (const l of await mench.links(q, { entity_in: all.map(u => N(u.id)), entity_out: objIds.map(N), creator: N(connId), type: INCLUDE, value: mench.NONE, alone: true }, 'l.entity_in, l.entity_out')) (on.get(N(l.entity_out)) || on.set(N(l.entity_out), new Set()).get(N(l.entity_out))).add(N(l.entity_in));
+    const at = await ids(), choice = at.choice.get(choiceKey), all = choice ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: choice, entity_creator: N(connId), entity_type: INCLUDE, alone: true }, `DISTINCT u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`) : [], on = new Map();
+    if (all.length && objIds.length) for (const l of await mench.links(q, { entity_in: all.map(u => N(u.id)), entity_out: objIds.map(N), entity_creator: N(connId), entity_type: INCLUDE, value: mench.NONE, alone: true }, 'l.entity_in, l.entity_out')) (on.get(N(l.entity_out)) || on.set(N(l.entity_out), new Set()).get(N(l.entity_out))).add(N(l.entity_in));
     return { all: all.map(u => ({ id: N(u.id), handle: u.handle, name: u.name })), on };
   }
   // The entity a connection keeps a record of a kind as, by the id its PMS gave it (the first line of the link that places it under the kind). 0 when it holds none.
   async function objOf(connId, born, pmsId) {
     const at = await ids(), kindId = at.kind.get(born);
-    const [r] = kindId ? await mench.links(q, { entity_in: kindId, creator: N(connId), type: INCLUDE, num: mench.SOME, alone: true, if: `split_part(l.value, E'\\n', 1) = :x`, given: { x: String(pmsId) } }, 'l.entity_out', 'l.id DESC', 1) : [];
+    const [r] = kindId ? await mench.links(q, { entity_in: kindId, entity_creator: N(connId), entity_type: INCLUDE, num: mench.SOME, alone: true, if: `split_part(l.value, E'\\n', 1) = :x`, given: { x: String(pmsId) } }, 'l.entity_out', 'l.id DESC', 1) : [];
     return r ? N(r.entity_out) : 0;
   }
   // What a connection holds of every record of a kind, for a look that compares its PMS's list with Mench and writes nothing:
@@ -499,10 +499,10 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   async function heldOf(connId, born) {
     const at = await ids(), kindId = at.kind.get(born), out = new Map(), byObj = new Map();
     if (!kindId) return out;
-    for (const r of await mench.links(q, { entity_in: kindId, creator: N(connId), type: INCLUDE, num: mench.SOME, alone: true }, 'l.entity_out, l.value', 'l.id')) {
+    for (const r of await mench.links(q, { entity_in: kindId, entity_creator: N(connId), entity_type: INCLUDE, num: mench.SOME, alone: true }, 'l.entity_out, l.value', 'l.id')) {
       const e = { obj: N(r.entity_out), values: new Map() }; out.set(String(r.value || '').split('\n')[0], e); byObj.set(e.obj, e);
     }
-    for (const l of byObj.size ? await mench.links(q, { creator: N(connId), type: INCLUDE, value: mench.SOME, entity_in: mench.SOME, alone: true, if: `l.value <> '' AND l.entity_out IN (SELECT k.entity_out FROM mench.active_links k WHERE k.entity_in = :kindId AND k.creator = :connId AND k.type = :include AND k.num IS NOT NULL AND ${LIVE('k')})`, given: { kindId, connId: N(connId), include: INCLUDE } }, 'l.entity_in, l.entity_out, l.value') : []) {
+    for (const l of byObj.size ? await mench.links(q, { entity_creator: N(connId), entity_type: INCLUDE, value: mench.SOME, entity_in: mench.SOME, alone: true, if: `l.value <> '' AND l.entity_out IN (SELECT k.entity_out FROM mench.active_links k WHERE k.entity_in = :kindId AND k.entity_creator = :connId AND k.entity_type = :include AND k.num IS NOT NULL AND ${LIVE('k')})`, given: { kindId, connId: N(connId), include: INCLUDE } }, 'l.entity_in, l.entity_out, l.value') : []) {
       const e = byObj.get(N(l.entity_out)); if (!e) continue;
       const f = N(l.entity_in); e.values.set(f, [...(e.values.get(f) || []), String(l.value)]);
     }
@@ -515,16 +515,16 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   async function placesOf(connId, born, kinds) {
     const at = await ids(), kindId = at.kind.get(born), spec = M.KINDS[born], under = new Map(), choices = [], kin = [];
     if (!kindId || !spec || spec.as !== 'object') return () => '';
-    const reads = new Set(kinds), list = `SELECT k.entity_out FROM mench.active_links k WHERE k.entity_in = $1 AND k.creator = $2 AND k.type = $3 AND k.num IS NOT NULL AND ${LIVE('k')}`;
-    for (const r of await q(`SELECT l.entity_in, l.entity_out FROM mench.active_links l WHERE l.creator = $2 AND l.type = $3 AND l.value IS NULL AND l.entity_in IS NOT NULL AND ${LIVE('l')} AND l.entity_out IN (${list})`, [kindId, N(connId), INCLUDE])) (under.get(N(r.entity_out)) || under.set(N(r.entity_out), new Set()).get(N(r.entity_out))).add(N(r.entity_in));
+    const reads = new Set(kinds), list = `SELECT k.entity_out FROM mench.active_links k WHERE k.entity_in = $1 AND k.entity_creator = $2 AND k.entity_type = $3 AND k.num IS NOT NULL AND ${LIVE('k')}`;
+    for (const r of await q(`SELECT l.entity_in, l.entity_out FROM mench.active_links l WHERE l.entity_creator = $2 AND l.entity_type = $3 AND l.value IS NULL AND l.entity_in IS NOT NULL AND ${LIVE('l')} AND l.entity_out IN (${list})`, [kindId, N(connId), INCLUDE])) (under.get(N(r.entity_out)) || under.set(N(r.entity_out), new Set()).get(N(r.entity_out))).add(N(r.entity_in));
     for (const key of M.keysOf(born).filter(k => M.choiceOf.has(k) && at.choice.get(k) && !(M.KINDS[k] && M.KINDS[k].as === 'option' && !reads.has(k)))) {
       const byName = new Map(), all = new Set();
-      for (const r of await mench.links(q, { with: { u: 'entity_out' }, entity_in: at.choice.get(key), type: INCLUDE, alone: true }, 'l.entity_out AS id, u.name', 'l.id')) { const n = low(String(r.name || '').replace(/\s+/g, ' ').trim()); if (n && !byName.has(n)) byName.set(n, N(r.id)); all.add(N(r.id)); }
+      for (const r of await mench.links(q, { with: { u: 'entity_out' }, entity_in: at.choice.get(key), entity_type: INCLUDE, alone: true }, 'l.entity_out AS id, u.name', 'l.id')) { const n = low(String(r.name || '').replace(/\s+/g, ' ').trim()); if (n && !byName.has(n)) byName.set(n, N(r.id)); all.add(N(r.id)); }
       choices.push({ key, byName, all });
     }
     for (const target of Object.keys(spec.rel || {}).filter(t => !spec.rel[t].over && at.kind.get(t))) {
       const byId = new Map(), all = new Set();
-      for (const r of await mench.links(q, { entity_in: at.kind.get(target), creator: N(connId), type: INCLUDE, num: mench.SOME, alone: true }, 'l.entity_out, l.value', 'l.id')) { byId.set(String(r.value || '').split('\n')[0], N(r.entity_out)); all.add(N(r.entity_out)); }
+      for (const r of await mench.links(q, { entity_in: at.kind.get(target), entity_creator: N(connId), entity_type: INCLUDE, num: mench.SOME, alone: true }, 'l.entity_out, l.value', 'l.id')) { byId.set(String(r.value || '').split('\n')[0], N(r.entity_out)); all.add(N(r.entity_out)); }
       kin.push({ key: target, byId, all });
     }
     const same = (want, all, on) => [...want].every(id => on.has(id)) && ![...on].some(id => all.has(id) && !want.has(id));
@@ -558,7 +558,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   async function customCounts(connId) {
     const at = await ids(), lists = Object.keys(M.KINDS).filter(b => M.KINDS[b].as === 'field').map(b => [b, at.kind.get(b)]).filter(x => x[1]);
     if (!lists.length) return {};
-    const got = new Map((await mench.links(q, { entity_in: lists.map(x => x[1]), creator: connId, type: INCLUDE, alone: true, by: '1' }, 'l.entity_in AS list, count(*)::int AS n')).map(r => [N(r.list), N(r.n)]));
+    const got = new Map((await mench.links(q, { entity_in: lists.map(x => x[1]), entity_creator: connId, entity_type: INCLUDE, alone: true, by: '1' }, 'l.entity_in AS list, count(*)::int AS n')).map(r => [N(r.list), N(r.n)]));
     return Object.fromEntries(lists.map(([b, id]) => [b, got.get(id) || 0]));
   }
   // Map a field of one connection to another entity. `to`: an entity a field of the same kind is mapped to, or 'new' for an entity of
@@ -574,12 +574,12 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     let target = 0;
     if (to !== 'new') {
       target = N(to);
-      if (!target || !(await mench.links(q, { entity_in: list, entity_out: target, type: INCLUDE, alone: true }, '1', '', 1)).length) return { why: 'notfield' };
+      if (!target || !(await mench.links(q, { entity_in: list, entity_out: target, entity_type: INCLUDE, alone: true }, '1', '', 1)).length) return { why: 'notfield' };
       if (target === from) return { why: 'same' };
       const other = marks.find(r => N(r.id) === target && markOf(r.value).id !== String(field));
       if (other) return { why: 'taken', other: markOf(other.value).name || other.name };      // one entity, one field of a connection: its values could not be told apart
     }
-    const type = (await mench.links(q, { entity_out: from, entity_in: [...TYPE_OF.keys()], type: INCLUDE, alone: true }, 'l.entity_in AS t', '', 1))[0];
+    const type = (await mench.links(q, { entity_out: from, entity_in: [...TYPE_OF.keys()], entity_type: INCLUDE, alone: true }, 'l.entity_in AS t', '', 1))[0];
     await write(async run => {
       if (!target) {
         const handle = await freeHandle(run, spec.prefix + (camel(name) || 'Field'));
@@ -593,7 +593,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     // the values: this connection's records of the kind, a few hundred at a time
     let moved = 0;
     for (;;) {
-      const vals = await q(`SELECT l.id, l.entity_out, l.value FROM mench.active_links l WHERE l.entity_in = $1 AND l.creator = $2 AND l.type = $3 AND l.value IS NOT NULL AND ${LIVE('l')} AND l.entity_out IN (${OBJECTS}) ORDER BY l.id LIMIT 250`,
+      const vals = await q(`SELECT l.id, l.entity_out, l.value FROM mench.active_links l WHERE l.entity_in = $1 AND l.entity_creator = $2 AND l.entity_type = $3 AND l.value IS NOT NULL AND ${LIVE('l')} AND l.entity_out IN (${OBJECTS}) ORDER BY l.id LIMIT 250`,
         [from, conn, INCLUDE, objKind]);
       if (!vals.length) break;
       await write(run => addMany(run, site, conn, vals.flatMap(v => [gone(N(v.id)), link(target, N(v.entity_out), v.value)])));
@@ -633,7 +633,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   async function aboveOf(c) {
     if (c.above) return c.above;
     const all = [...(await identOf(c, 'Listings')).all], map = new Map();
-    if (all.length) for (const r of await mench.links(q, { entity_in: all, entity_out: all, creator: [c.by, ...c.kin], type: INCLUDE, value: mench.NONE, alone: true }, 'l.entity_in, l.entity_out')) if (N(r.entity_in) !== N(r.entity_out)) map.set(N(r.entity_out), [...new Set([...(map.get(N(r.entity_out)) || []), N(r.entity_in)])]);
+    if (all.length) for (const r of await mench.links(q, { entity_in: all, entity_out: all, entity_creator: [c.by, ...c.kin], entity_type: INCLUDE, value: mench.NONE, alone: true }, 'l.entity_in, l.entity_out')) if (N(r.entity_in) !== N(r.entity_out)) map.set(N(r.entity_out), [...new Set([...(map.get(N(r.entity_out)) || []), N(r.entity_in)])]);
     c.above = map;
     return map;
   }
@@ -645,7 +645,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (need.length) {
       const ls = (await identOf(c, 'Listings')).all, gs = (await identOf(c, 'Guests')).all;
       for (const id of need) c.booked.set(id, { listings: [], guests: [] });
-      for (const r of await mench.links(q, { entity_out: need, creator: [c.by, ...c.kin], type: INCLUDE, entity_in: mench.SOME, value: mench.NONE, alone: true }, 'l.entity_in, l.entity_out')) { const a = N(r.entity_in), b = c.booked.get(N(r.entity_out)); if (ls.has(a)) b.listings.push(a); else if (gs.has(a)) b.guests.push(a); }
+      for (const r of await mench.links(q, { entity_out: need, entity_creator: [c.by, ...c.kin], entity_type: INCLUDE, entity_in: mench.SOME, value: mench.NONE, alone: true }, 'l.entity_in, l.entity_out')) { const a = N(r.entity_in), b = c.booked.get(N(r.entity_out)); if (ls.has(a)) b.listings.push(a); else if (gs.has(a)) b.guests.push(a); }
     }
     const out = list.map(id => c.booked.get(id)).filter(Boolean);
     if (c.booked.size > 200000) c.booked.clear();
@@ -686,9 +686,9 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const blinds = rec => [...new Set((rec.emails || []).map(e => sitekey.email(e)).filter(realEmail))].map(e => sitekey.blind(c.k, fe, e)).concat([...new Set((rec.phones || []).map(p => sitekey.phone(p)).filter(realPhone))].map(p => sitekey.blind(c.k, fp, p)));
     for (const rec of recs) { rec.blinds = blinds(rec); for (const b of rec.blinds) if (!c.people.has(b)) asks.set(b, null); }
     if (!asks.size) return;
-    const rows = await mench.links(q, { entity_in: [fe, fp], num: [...asks.keys()], creator: c.mine, type: INCLUDE, alone: true }, 'l.entity_out AS id, l.num', 'l.id');
+    const rows = await mench.links(q, { entity_in: [fe, fp], num: [...asks.keys()], entity_creator: c.mine, entity_type: INCLUDE, alone: true }, 'l.entity_out AS id, l.num', 'l.id');
     const who = [...new Set(rows.map(r => N(r.id)))], called = new Map();
-    if (who.length) for (const r of await mench.links(q, { entity_in: fn, entity_out: who, creator: c.mine, type: INCLUDE, alone: true }, 'l.entity_out AS id, l.creator, l.value', 'l.id DESC')) {
+    if (who.length) for (const r of await mench.links(q, { entity_in: fn, entity_out: who, entity_creator: c.mine, entity_type: INCLUDE, alone: true }, 'l.entity_out AS id, l.entity_creator AS creator, l.value', 'l.id DESC')) {
       if (called.has(N(r.id))) continue;
       called.set(N(r.id), r.value || '');
     }
@@ -712,7 +712,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       const out = new Map();
       if (!checked.length) return out;
       const objs = [...new Set(recs.filter(rec => rec && !rec.unchanged && (whole || (rec.custom || []).some(x => cf.byId.has(String(x.id)) && say(x.value) !== ''))).map(rec => held.map.get(blindOf(c, kindId, String(rec.id)))).filter(Boolean).map(h => h.id))];
-      for (const l of objs.length ? await mench.links(q, { creator: c.by, type: INCLUDE, entity_in: checked, entity_out: objs, alone: true }, 'l.entity_in, l.entity_out, l.value') : []) {
+      for (const l of objs.length ? await mench.links(q, { entity_creator: c.by, entity_type: INCLUDE, entity_in: checked, entity_out: objs, alone: true }, 'l.entity_in, l.entity_out, l.value') : []) {
         const of = out.get(N(l.entity_out)) || new Map(); out.set(N(l.entity_out), of);
         of.set(N(l.entity_in), [...(of.get(N(l.entity_in)) || []), String(l.value ?? '')]);
       }
@@ -766,8 +766,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
             rows.push(...sited(c, [obj]));                      // under each holder of the run: a new object, or one met again that one of them does not hold yet
             if (t.had || t.same) {
               // what this connection holds on the object now: a value that reads the same is kept, the rest of this kind's is replaced or taken back
-              const now = await mench.links(run, { creator: c.by, type: INCLUDE, entity_in: mench.SOME, entity_out: mench.SOME, alone: true, if: '(l.entity_out = :obj OR l.entity_in = :obj)', given: { obj } }, 'l.id, l.entity_in, l.entity_out, l.value', 'l.id');
-              if (c.kin.length) for (const l of await mench.links(run, { entity_out: obj, entity_in: c.at.field.get('DeletedAt') || 0, creator: c.kin, type: INCLUDE, alone: true }, 'l.id', 'l.id')) rows.push(gone(N(l.id)));      // an earlier connection to this account marked it as deleted
+              const now = await mench.links(run, { entity_creator: c.by, entity_type: INCLUDE, entity_in: mench.SOME, entity_out: mench.SOME, alone: true, if: '(l.entity_out = :obj OR l.entity_in = :obj)', given: { obj } }, 'l.id, l.entity_in, l.entity_out, l.value', 'l.id');
+              if (c.kin.length) for (const l of await mench.links(run, { entity_out: obj, entity_in: c.at.field.get('DeletedAt') || 0, entity_creator: c.kin, entity_type: INCLUDE, alone: true }, 'l.id', 'l.id')) rows.push(gone(N(l.id)));      // an earlier connection to this account marked it as deleted
               const cf = t.rec.custom && M.CUSTOM[born] && c.at.kind.get(M.CUSTOM[born]) ? await customOf(c, M.CUSTOM[born]) : null, keep = new Set(), kindIds = new Set(c.at.kind.values());
               // one entity under two records (a guest who is also an owner): what this record does not say is left to the other
               const shared = !!t.same || now.filter(l => N(l.entity_out) === obj && kindIds.has(N(l.entity_in))).length > 1, says = new Set(want.filter(w => w.text !== undefined).map(w => w.a));
@@ -835,7 +835,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       const wrote = await c.turn(() => write(async run => {
         for (let n = todo.length - 1; n >= 0; n--) if (c.leave(born, todo[n].rec.id)) todo.splice(n, 1);
         if (!todo.length) return { interactions: 0, changed: 0, same: 0 };
-        const now = await mench.links(run, { entity_out: todo.map(t => t.obj), entity_in: types, creator: c.by, type: INCLUDE, alone: true }, 'l.id, l.entity_in, l.entity_out, l.value', 'l.id');
+        const now = await mench.links(run, { entity_out: todo.map(t => t.obj), entity_in: types, entity_creator: c.by, entity_type: INCLUDE, alone: true }, 'l.id, l.entity_in, l.entity_out, l.value', 'l.id');
         const rows = []; let changed = 0, same = 0;
         for (const t of todo) {
           const mine = now.filter(l => N(l.entity_out) === t.obj), keep = new Set(), add = [];
@@ -863,7 +863,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const names = new Map([...c.at.tie].filter(([k, id]) => id && recs.some(r => r.ties[k])).map(([k, id]) => ['@' + id, k])); if (!names.size) return;
     const { map, all } = await identOf(c, born), kindId = c.at.kind.get(born), of = id => (map.get(blindOf(c, kindId, String(id))) || {}).id;
     const wrote = await write(async run => {
-      const now = await mench.links(run, { entity_out: [...all], entity_in: [...all], creator: c.by, type: INCLUDE, value: [...names.keys()], alone: true }, 'l.id, l.entity_in AS a, l.entity_out AS b, l.value', 'l.id');
+      const now = await mench.links(run, { entity_out: [...all], entity_in: [...all], entity_creator: c.by, entity_type: INCLUDE, value: [...names.keys()], alone: true }, 'l.id, l.entity_in AS a, l.entity_out AS b, l.value', 'l.id');
       const due = tiesDue(recs, now.map(l => ({ id: N(l.id), a: N(l.a), b: N(l.b), value: l.value })), names, of, c.few);
       return { ...due, interactions: (await addMany(run, c.site, c.by, [...due.ended.map(gone), ...due.add.map(x => link(x.a, x.b, x.value))])).interactions };
     });
@@ -898,7 +898,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       row.read++;
       const want = await wanted(c, born, rec, { opt: {}, rel: {} }, c.by), mineIds = new Set(M.keysOf(born).map(k => c.at.field.get(k)).filter(Boolean));
       const wrote = await write(async run => {
-        const now = (await mench.links(run, { entity_out: c.by, creator: c.by, type: INCLUDE, entity_in: [...mineIds], alone: true }, 'l.id, l.entity_in, l.value', 'l.id'));
+        const now = (await mench.links(run, { entity_out: c.by, entity_creator: c.by, entity_type: INCLUDE, entity_in: [...mineIds], alone: true }, 'l.id, l.entity_in, l.value', 'l.id'));
         const rows = [], keep = new Set();
         for (const w of want) { const same = now.find(l => N(l.entity_in) === w.a && l.value === w.text); if (same) keep.add(N(same.id)); else rows.push(valued(c, w)); }
         for (const l of now) if (!keep.has(N(l.id))) rows.push(gone(N(l.id)));
@@ -917,11 +917,11 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   async function intentsOf(c, born, only = null) {
     if (!only && c.intents.has(born)) return c.intents.get(born);
     const map = new Map(), args = [c.at.kind.get(born), c.at.field.get('RecordPrint'), MENTION, [c.by, ...c.kin], c.by];
-    for (const r of await q(`SELECT l.intent_in AS intent, l.value AS blind, p.creator AS author, p.hashtag, ${OWNED('l.intent_in', '$5')} AS own,
-        (SELECT x.value FROM mench.active_links x WHERE x.intent_in = l.intent_in AND x.entity_in = $2 AND x.type = $3 AND x.entity_out IS NULL AND x.intent_out IS NULL ORDER BY x.id DESC LIMIT 1) AS print
+    for (const r of await q(`SELECT l.intent_in AS intent, l.value AS blind, p.entity_creator AS author, p.hashtag, ${OWNED('l.intent_in', '$5')} AS own,
+        (SELECT x.value FROM mench.active_links x WHERE x.intent_in = l.intent_in AND x.entity_in = $2 AND x.entity_type = $3 AND x.entity_out IS NULL AND x.intent_out IS NULL ORDER BY x.id DESC LIMIT 1) AS print
       FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in
-      WHERE l.entity_in = $1 AND l.type = $3 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NOT NULL AND l.creator = ANY($4::bigint[]) AND p.body IS NOT NULL${only ? ' AND l.value = ANY($6::text[])' : ''}
-      ORDER BY (l.creator = $5), l.id`, only ? [...args, [...only].map(String)] : args)) map.set(String(r.blind), { intent: N(r.intent), tag: r.hashtag, author: N(r.author), own: !!r.own, print: String(r.print || '') });      // this connection's own come last, and win
+      WHERE l.entity_in = $1 AND l.entity_type = $3 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value IS NOT NULL AND l.entity_creator = ANY($4::bigint[]) AND p.body IS NOT NULL${only ? ' AND l.value = ANY($6::text[])' : ''}
+      ORDER BY (l.entity_creator = $5), l.id`, only ? [...args, [...only].map(String)] : args)) map.set(String(r.blind), { intent: N(r.intent), tag: r.hashtag, author: N(r.author), own: !!r.own, print: String(r.print || '') });      // this connection's own come last, and win
     if (!only) c.intents.set(born, map);
     return map;
   }
@@ -935,18 +935,18 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   async function bornOf(objId) {
     const at = await ids(), kinds = [...at.kind].filter(([born]) => M.KINDS[born] && M.KINDS[born].as === 'object');
     if (!kinds.length) return null;
-    const [r] = await mench.links(q, { entity_out: N(objId), entity_in: kinds.map(([, id]) => id), type: INCLUDE, num: mench.SOME, alone: true }, 'l.entity_in', 'l.id', 1);
+    const [r] = await mench.links(q, { entity_out: N(objId), entity_in: kinds.map(([, id]) => id), entity_type: INCLUDE, num: mench.SOME, alone: true }, 'l.entity_in', 'l.id', 1);
     return r ? (kinds.find(([, id]) => id === N(r.entity_in)) || [null])[0] : null;
   }
   // The connections that keep this entity as that kind (each wrote the link that places it under the kind), and the id the PMS
   // gave it through one of them, opened from that link.
   async function keepers(objId, born) {
     const at = await ids(), kindId = at.kind.get(born);
-    return kindId ? (await mench.links(q, { entity_in: kindId, entity_out: N(objId), type: INCLUDE, num: mench.SOME, alone: true }, 'DISTINCT l.creator')).map(r => N(r.creator)) : [];
+    return kindId ? (await mench.links(q, { entity_in: kindId, entity_out: N(objId), entity_type: INCLUDE, num: mench.SOME, alone: true }, 'DISTINCT l.entity_creator AS creator')).map(r => N(r.creator)) : [];
   }
   async function pmsIdOf(connId, born, objId) {
     const at = await ids(), kindId = at.kind.get(born);
-    const [r] = kindId ? await mench.links(q, { entity_in: kindId, entity_out: N(objId), creator: N(connId), type: INCLUDE, num: mench.SOME, alone: true }, 'l.value', 'l.id + 0 DESC', 1) : [];
+    const [r] = kindId ? await mench.links(q, { entity_in: kindId, entity_out: N(objId), entity_creator: N(connId), entity_type: INCLUDE, num: mench.SOME, alone: true }, 'l.value', 'l.id + 0 DESC', 1) : [];
     if (!r) return '';
     return String(r.value || '').split('\n')[0];
   }
@@ -955,7 +955,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // The same of several things at once: thing → { field id → text }
   async function valuesHeld(connId, objIds, fieldIds) {
     const out = new Map();
-    for (const l of fieldIds.length && objIds.length ? await mench.links(q, { entity_out: objIds.map(N), entity_in: fieldIds.map(N), creator: N(connId), type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out, l.value', 'l.id DESC') : []) {
+    for (const l of fieldIds.length && objIds.length ? await mench.links(q, { entity_out: objIds.map(N), entity_in: fieldIds.map(N), entity_creator: N(connId), entity_type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out, l.value', 'l.id DESC') : []) {
       const of = out.get(N(l.entity_out)) || out.set(N(l.entity_out), new Map()).get(N(l.entity_out));
       if (!of.has(N(l.entity_in)) && l.value !== null && l.value !== '') of.set(N(l.entity_in), String(l.value));
     }
@@ -977,7 +977,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   async function holds(connId, born, handle) {
     const at = await ids(), kindId = at.kind.get(born), spec = M.KINDS[born];
     if (!spec || spec.as !== 'object' || !kindId || !handle) return null;
-    const [r] = await mench.links(q, { with: { u: 'entity_out' }, entity_in: kindId, creator: connId, type: INCLUDE, 'u.named': String(handle), alone: true }, 'l.entity_out AS obj, l.value, u.handle', 'l.id DESC', 1);
+    const [r] = await mench.links(q, { with: { u: 'entity_out' }, entity_in: kindId, entity_creator: connId, entity_type: INCLUDE, 'u.named': String(handle), alone: true }, 'l.entity_out AS obj, l.value, u.handle', 'l.id DESC', 1);
     if (!r) return null;
     const id = String(r.value || '').split('\n')[0];
     return id ? { obj: N(r.obj), handle: r.handle, id } : null;
@@ -1083,7 +1083,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
                 // its intent, added by the member, not by the connection. When the PMS changes the task and it is written again,
                 // those lines are written with it, at its end where they were, so who has it stays as it was. They are no part of
                 // its print.
-                const given = spec.task && had && part.k === 1 ? (await mench.links(run, { intent_in: had.intent, type: givenTo.TYPES(), entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, creator: { not: [c.by, ...c.kin] } }, 'l.entity_in, l.type', listOrder.LEADS('l'))).map(r => (N(r.type) === givenTo.RUNS ? '_@' : givenTo.now.mark) + N(r.entity_in)) : [];
+                const given = spec.task && had && part.k === 1 ? (await mench.links(run, { intent_in: had.intent, entity_type: givenTo.TYPES(), entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, entity_creator: { not: [c.by, ...c.kin] } }, 'l.entity_in, l.entity_type AS type', listOrder.LEADS('l'))).map(r => (N(r.type) === givenTo.RUNS ? '_@' : givenTo.now.mark) + N(r.entity_in)) : [];
                 // the loop whose run brought it in, answered by its first intent (loopLines)
                 const loops = part.k !== 1 ? [] : await loopLines(run, c, had && had.intent);
                 const lineAt = text.indexOf('\n\n'), whole$ = (lineAt < 0 ? text : text.slice(0, lineAt)) + '\n@' + printField + ' ' + print + (loops.length ? '\n' + loops.join('\n') : '') + (lineAt < 0 ? '' : text.slice(lineAt)) + (given.length ? '\n' + [...new Set(given)].join('\n') : '');
@@ -1096,7 +1096,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
               // a task's state, as the PMS gives it: the connection puts it on the list of that state, at the task, in the task. The one before is taken back
               if (spec.task && head && (wrote.made || wrote.changed)) {
                 const want = c.at.extra[low(t.rec.state || '')] || 0, stateIds = M.TASK.states.map(x => c.at.extra[low(x)]).filter(Boolean);
-                const now = await mench.links(run, { intent_out: head, intent_in: head, entity_in: c.by, type: LISTED, entity_out: stateIds }, 'l.id, l.entity_out AS state', 'l.id');
+                const now = await mench.links(run, { intent_out: head, intent_in: head, entity_in: c.by, entity_type: LISTED, entity_out: stateIds }, 'l.id, l.entity_out AS state', 'l.id');
                 const rows = now.filter(l => N(l.state) !== want).map(l => gone(N(l.id)));
                 await addMany(run, c.site, c.by, rows); wrote.interactions += rows.length;
                 if (want && want !== c.at.extra.pending && !now.some(l => N(l.state) === want)) { await mench.write(run, c.site, c.by, LISTED, { entity_in: c.by, entity_out: want, intent_in: head, intent_out: head }); wrote.interactions++; }
@@ -1121,7 +1121,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       }
     }
     // the ones Mench holds that the PMS no longer gave: counted by their first intent
-    const parts = new Set((await mench.links(q, { entity_in: c.at.field.get('PartNumber'), type: MENTION, intent_in: [...held.values()].map(h => h.intent), entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in')).map(r => N(r.intent_in)));
+    const parts = new Set((await mench.links(q, { entity_in: c.at.field.get('PartNumber'), entity_type: MENTION, intent_in: [...held.values()].map(h => h.intent), entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in')).map(r => N(r.intent_in)));
     await leftOf(c, born, row, [...held].filter(([blind, h]) => !parts.has(h.intent) && !seen.has(blind)).map(([, h]) => h.intent));
   }
 
@@ -1133,18 +1133,18 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // it, "@PMSDeletedAt 1766690400" (a second, as a message's moment is: a date there would stand in its reader's calendar). Which of these intents carry it, by this connection or an earlier one to the same account: a Set.
   async function goneMarks(c, list) {
     const f = c.at.field.get('DeletedAt'), want = [...new Set((list || []).filter(Boolean).map(N))];
-    return new Set(f && want.length ? (await mench.links(q, { intent_in: want, entity_in: f, type: MENTION, creator: [c.by, ...c.kin], entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in')).map(r => N(r.intent_in)) : []);
+    return new Set(f && want.length ? (await mench.links(q, { intent_in: want, entity_in: f, entity_type: MENTION, entity_creator: [c.by, ...c.kin], entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in')).map(r => N(r.intent_in)) : []);
   }
   // The intents a whole list left out: how many are not marked yet, and the ids they go by at the app, where a line of theirs says it
   async function leftOf(c, born, row, intents) {
     const marked = await goneMarks(c, intents), open = intents.filter(id => !marked.has(id)), f = c.at.field.get((M.KINDS[born] || {}).known || '');
     row.gone = open.length;
-    if (!c.few && f && open.length) c.lost.set(born, [...new Set((await mench.links(q, { intent_in: open, entity_in: f, type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'l.value', 'l.intent_in')).map(r => bare(r.value)).filter(Boolean))]);
+    if (!c.few && f && open.length) c.lost.set(born, [...new Set((await mench.links(q, { intent_in: open, entity_in: f, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'l.value', 'l.intent_in')).map(r => bare(r.value)).filter(Boolean))]);
   }
   // The ids, as their app gives them, of every record of one kind these connections hold that is not marked as gone
   async function idsHeld(makers, born) {
     const at = await ids(), f = at.ready && at.field.get((M.KINDS[born] || {}).known || ''); if (!f) return [];
-    return [...new Set((await mench.links(q, { entity_in: f, type: MENTION, creator: makers.map(N), entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME, if: 'NOT EXISTS (SELECT 1 FROM mench.active_links g WHERE g.intent_in = l.intent_in AND g.entity_in = :x AND g.type = :mention AND g.entity_out IS NULL AND g.intent_out IS NULL)', given: { x: at.field.get('DeletedAt') || 0, mention: MENTION } }, 'l.value')).map(r => bare(r.value)).filter(Boolean))];
+    return [...new Set((await mench.links(q, { entity_in: f, entity_type: MENTION, entity_creator: makers.map(N), entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME, if: 'NOT EXISTS (SELECT 1 FROM mench.active_links g WHERE g.intent_in = l.intent_in AND g.entity_in = :x AND g.entity_type = :mention AND g.entity_out IS NULL AND g.intent_out IS NULL)', given: { x: at.field.get('DeletedAt') || 0, mention: MENTION } }, 'l.value')).map(r => bare(r.value)).filter(Boolean))];
   }
   // Mark one record. Gives { marked: 1 where it is marked now, was: true where it was already, interactions }: neither where Mench does not hold it.
   async function markGone(c, born, id, when) {
@@ -1155,7 +1155,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       const h = (await identOf(c, born)).map.get(blind);
       if (!h || h.fp === DELETED) return { ...none, was: !!h };
       const interactions = await write(async run => {
-        const now = await mench.links(run, { entity_out: h.id, creator: c.by, type: INCLUDE, entity_in: mench.SOME, alone: true }, 'l.id, l.entity_in, l.value', 'l.id');
+        const now = await mench.links(run, { entity_out: h.id, entity_creator: c.by, entity_type: INCLUDE, entity_in: mench.SOME, alone: true }, 'l.id, l.entity_in, l.value', 'l.id');
         const of = x => now.filter(l => N(l.entity_in) === x), kinds = new Set(c.at.kind.values()), rows = [gone(h.link)];
         // someone this connection holds as something else too (a guest who is also an owner) is still there as that
         if (!now.some(l => kinds.has(N(l.entity_in)) && N(l.entity_in) !== kindId)) {
@@ -1177,7 +1177,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       const n = await lined(run, c.site, c.by, h.intent, '@' + f + ' ' + (secondOf(at) || secondOf(Date.now())), true);
       if (!spec.task) return n;
       const off = c.at.extra.cancelled, stateIds = M.TASK.states.map(x => c.at.extra[low(x)]).filter(Boolean);
-      const now = await mench.links(run, { intent_out: h.intent, intent_in: h.intent, entity_in: c.by, type: LISTED, entity_out: stateIds }, 'l.id, l.entity_out AS state', 'l.id');
+      const now = await mench.links(run, { intent_out: h.intent, intent_in: h.intent, entity_in: c.by, entity_type: LISTED, entity_out: stateIds }, 'l.id, l.entity_out AS state', 'l.id');
       const rows = now.filter(l => N(l.state) !== off).map(l => gone(N(l.id)));
       await addMany(run, c.site, c.by, rows);
       if (!off || now.some(l => N(l.state) === off)) return n + rows.length;
@@ -1228,7 +1228,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (!c.mailed) c.mailed = new Map();
     if (c.mailed.has(email)) return c.mailed.get(email);
     const fe = c.at.field.get('Email'), kindId = c.at.kind.get('PhoneBook');
-    let [r] = await mench.links(q, { entity_in: fe, num: sitekey.blind(c.k, fe, email), creator: c.mine, type: INCLUDE, alone: true }, 'l.entity_out AS id', 'l.id', 1);
+    let [r] = await mench.links(q, { entity_in: fe, num: sitekey.blind(c.k, fe, email), entity_creator: c.mine, entity_type: INCLUDE, alone: true }, 'l.entity_out AS id', 'l.id', 1);
     if (!r && kindId) {
       const id = 'mail:' + email, name = whole(String(ref.name || '').replace(/\s+/g, ' ').trim().slice(0, 80)), row = { read: 0, made: 0, matched: 0, changed: 0, same: 0, failed: 0, gone: 0, placed: 0, interactions: 0 };
       await objects(c, 'PhoneBook', row, (async function* () { yield [{ id, name, emails: [email], phones: [], fields: { FullName: name || undefined, Email: email }, options: {}, links: {} }]; })());
@@ -1252,7 +1252,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (c.phoned.has(key)) return c.phoned.get(key);
     const fp = c.at.field.get('Phone'), kindId = c.at.kind.get('PhoneBook');
     let id = 0;
-    if (real && fp) { const [r] = await mench.links(q, { entity_in: fp, num: sitekey.blind(c.k, fp, phone), creator: c.mine, type: INCLUDE, alone: true }, 'l.entity_out AS id', 'l.id', 1); id = r ? N(r.id) : 0; }
+    if (real && fp) { const [r] = await mench.links(q, { entity_in: fp, num: sitekey.blind(c.k, fp, phone), entity_creator: c.mine, entity_type: INCLUDE, alone: true }, 'l.entity_out AS id', 'l.id', 1); id = r ? N(r.id) : 0; }
     if (!id && kindId) {
       const rec = real ? 'tel:' + phone : 'wa:' + wa, b = blindOf(c, kindId, rec), name = whole(String(ref.name || '').replace(/\s+/g, ' ').trim().slice(0, 80));
       // one the connection made before, by the same id, is found again and left as it is: a name is not written over by a later message
@@ -1275,12 +1275,12 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // brought in as one intent, before threads.
   async function threadRows(run, conns, head, own = 0) {
     const at = await ids(), rows = await run(`SELECT DISTINCT ON (t.id) t.id, t.value, ${OWNED('t.id', '$6')} AS own FROM (
-        SELECT $1::bigint AS id, (SELECT m.value FROM mench.active_links m WHERE m.intent_in = $1 AND m.entity_in = $3 AND m.type = $4 AND m.entity_out IS NULL AND m.intent_out IS NULL AND m.creator = ANY($5::bigint[]) ORDER BY m.id DESC LIMIT 1) AS value
-        UNION ALL SELECT l.intent_in, l.value FROM mench.active_links l WHERE l.intent_out = $1 AND l.type = $2 AND ${listOrder.WHEN('l')} AND l.creator = ANY($5::bigint[])) t`, [N(head), REPLY, at.field.get('MessageAt'), MENTION, conns.map(N), N(own) || 0]);
+        SELECT $1::bigint AS id, (SELECT m.value FROM mench.active_links m WHERE m.intent_in = $1 AND m.entity_in = $3 AND m.entity_type = $4 AND m.entity_out IS NULL AND m.intent_out IS NULL AND m.entity_creator = ANY($5::bigint[]) ORDER BY m.id DESC LIMIT 1) AS value
+        UNION ALL SELECT l.intent_in, l.value FROM mench.active_links l WHERE l.intent_out = $1 AND l.entity_type = $2 AND ${listOrder.WHEN('l')} AND l.entity_creator = ANY($5::bigint[])) t`, [N(head), REPLY, at.field.get('MessageAt'), MENTION, conns.map(N), N(own) || 0]);
     return rows.map(r => { const v = String(r.value || '').split('.'); return { id: N(r.id), at: N(v[0]) || 0, blind: v[1] || '', own: !!r.own }; }).sort((a, b) => a.at - b.at || a.id - b.id);
   }
   // Is the first intent of a thread tagged @PMSConversationDone?
-  const doneOn = async (run, intent) => { const at = await ids(); return !!at.done && (await mench.links(run, { intent_in: N(intent), entity_in: at.done, type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length > 0; };
+  const doneOn = async (run, intent) => { const at = await ids(); return !!at.done && (await mench.links(run, { intent_in: N(intent), entity_in: at.done, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length > 0; };
   // An intent a connection brought in as it stands, with one line added to the lines that wire it, or taken out of them: "@id" or "@id value". Gives
   // the interactions written: none where it stood so already.
   async function lined(run, site, by, intent, line, on) {
@@ -1353,7 +1353,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const ops = [], done = had ? await doneOn(q, had.intent) : false;
     let head = had ? had.intent : 0, reopened = false;
     // whom the first intent names says for all of them who they are from and for: a later one names only somebody else it is for
-    const named = head ? (await mench.links(q, { intent_in: head, type: MENTION, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.NONE }, 'l.entity_in')).map(r => N(r.entity_in)) : msgs[0].toIds;
+    const named = head ? (await mench.links(q, { intent_in: head, entity_type: MENTION, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.NONE }, 'l.entity_in')).map(r => N(r.entity_in)) : msgs[0].toIds;
     const known = new Set([head ? had.author : msgs[0].by, ...named, ...Object.values(s.rel).flat()]), others = m => m.toIds.filter(t => !known.has(t));
     if (headRow) {
       const m = msgs.find(x => x.blind === headRow.blind);
@@ -1426,7 +1426,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (told('in') + told('team') + told('own') + told('lost')) log('[pms] ' + spec.one() + ' messages written for connection ' + c.by + ': ' + tally());
     // the ones Mench holds that the service no longer gave: counted by their first intent
     if (!c.few && !spec.arrives) {
-      const all = await intentsOf(c, born), parts = new Set((await mench.links(q, { entity_in: c.at.field.get('PartNumber') || 0, type: MENTION, intent_in: [...all.values()].map(h => h.intent), entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in')).map(r => N(r.intent_in)));
+      const all = await intentsOf(c, born), parts = new Set((await mench.links(q, { entity_in: c.at.field.get('PartNumber') || 0, entity_type: MENTION, intent_in: [...all.values()].map(h => h.intent), entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in')).map(r => N(r.intent_in)));
       await leftOf(c, born, row, [...all].filter(([blind, h]) => !parts.has(h.intent) && !seen.has(blind)).map(([, h]) => h.intent));
     }
   }
@@ -1440,22 +1440,22 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   async function totals(connId) {
     const at = await ids(), out = { kinds: {}, properties: 0, people: 0, reservations: 0 };
     if (!at.ready) return out;
-    const kindIds = [...at.kind].filter(([k]) => M.KINDS[k].as !== 'self'), rows = await mench.links(q, { creator: connId, entity_in: kindIds.map(x => x[1]), type: INCLUDE, entity_out: mench.SOME, alone: true, by: '1' }, 'l.entity_in AS kind, count(DISTINCT l.entity_out) AS n');
+    const kindIds = [...at.kind].filter(([k]) => M.KINDS[k].as !== 'self'), rows = await mench.links(q, { entity_creator: connId, entity_in: kindIds.map(x => x[1]), entity_type: INCLUDE, entity_out: mench.SOME, alone: true, by: '1' }, 'l.entity_in AS kind, count(DISTINCT l.entity_out) AS n');
     for (const [k, id] of kindIds) { const r = rows.find(x => N(x.kind) === id); out.kinds[k] = r ? N(r.n) : 0; }
     // a part: the records of its kind that hold any of its fields (the listings with a license)
     for (const [k, spec] of Object.entries(M.KINDS)) if (spec.as === 'part') { const fs = spec.keys.map(x => at.field.get(x)).filter(Boolean);
-      out.kinds[k] = fs.length ? N((await mench.links(q, { creator: connId, entity_in: fs, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'count(DISTINCT l.entity_out) AS n'))[0].n) : 0; }
-    const [acct] = await mench.links(q, { creator: connId, entity_out: connId, entity_in: at.field.get('AccountName'), type: INCLUDE, alone: true }, '1', '', 1);
+      out.kinds[k] = fs.length ? N((await mench.links(q, { entity_creator: connId, entity_in: fs, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'count(DISTINCT l.entity_out) AS n'))[0].n) : 0; }
+    const [acct] = await mench.links(q, { entity_creator: connId, entity_out: connId, entity_in: at.field.get('AccountName'), entity_type: INCLUDE, alone: true }, '1', '', 1);
     out.kinds.PMSAccount = acct ? 1 : 0;
     // what was brought in as intents: the intents limited to this connection that name the kind, a long one counted once (by its first part)
     const intentKinds = [...at.kind].filter(([k]) => M.KINDS[k].as === 'intent'), part = at.field.get('PartNumber') || 0;
     const posted = intentKinds.length ? await q(`SELECT l.entity_in AS kind, count(DISTINCT l.intent_in) AS n FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in
-      WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND ${OWNED('l.intent_in', '$3')} AND p.body IS NOT NULL
-        AND NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = l.intent_in AND x.entity_in = $4 AND x.type = $2 AND x.entity_out IS NULL AND x.intent_out IS NULL) GROUP BY 1`, [intentKinds.map(x => x[1]), MENTION, connId, part]) : [];
+      WHERE l.entity_in = ANY($1::bigint[]) AND l.entity_type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND ${OWNED('l.intent_in', '$3')} AND p.body IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = l.intent_in AND x.entity_in = $4 AND x.entity_type = $2 AND x.entity_out IS NULL AND x.intent_out IS NULL) GROUP BY 1`, [intentKinds.map(x => x[1]), MENTION, connId, part]) : [];
     out.intents = 0;
     for (const [k, id] of intentKinds) { const r = posted.find(x => N(x.kind) === id); out.kinds[k] = r ? N(r.n) : 0; out.intents += out.kinds[k]; }
     const people = Object.keys(M.KINDS).filter(k => M.KINDS[k].people).map(k => at.kind.get(k));
-    const [p] = await mench.links(q, { creator: connId, entity_in: people, type: INCLUDE, alone: true }, 'count(DISTINCT l.entity_out) AS n');
+    const [p] = await mench.links(q, { entity_creator: connId, entity_in: people, entity_type: INCLUDE, alone: true }, 'count(DISTINCT l.entity_out) AS n');
     out.people = N(p.n); out.properties = out.kinds.Listings || 0; out.reservations = out.kinds.Reservations || 0;
     return out;
   }
@@ -1467,8 +1467,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (!at.ready || !hs.length) return out;
     const kindIds = [...at.kind].filter(([k]) => M.KINDS[k].as === 'object');
     const rows = await q(`SELECT l.entity_in AS kind, h.id AS holder, count(DISTINCT l.entity_out) AS n FROM mench.active_links l CROSS JOIN unnest($4::bigint[]) AS h(id)
-      WHERE l.creator = $1 AND l.entity_in = ANY($2::bigint[]) AND l.type = $3 AND l.entity_out IS NOT NULL AND ${LIVE('l')}
-        AND NOT EXISTS (SELECT 1 FROM mench.active_links s WHERE s.entity_in = h.id AND s.entity_out = l.entity_out AND s.type = $3 AND ${LIVE('s')}) GROUP BY 1, 2`, [connId, kindIds.map(x => x[1]), INCLUDE, hs]);
+      WHERE l.entity_creator = $1 AND l.entity_in = ANY($2::bigint[]) AND l.entity_type = $3 AND l.entity_out IS NOT NULL AND ${LIVE('l')}
+        AND NOT EXISTS (SELECT 1 FROM mench.active_links s WHERE s.entity_in = h.id AND s.entity_out = l.entity_out AND s.entity_type = $3 AND ${LIVE('s')}) GROUP BY 1, 2`, [connId, kindIds.map(x => x[1]), INCLUDE, hs]);
     for (const [k, id] of kindIds) for (const r of rows.filter(x => N(x.kind) === id)) (out[k] = out[k] || {})[N(r.holder)] = N(r.n);
     return out;
   }
@@ -1479,14 +1479,14 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const at = await ids(), spec = M.KINDS[born], kindId = at.kind.get(born);
     if (spec && spec.as === 'intent' && kindId) return browseIntents(at, connId, mine, born, skip, holders);
     if (!spec || spec.as !== 'object' || !kindId) return { rows: [], more: false };
-    const got = await q(`SELECT l.entity_out AS id, max(l.id) AS at FROM mench.active_links l WHERE l.entity_in = $1 AND l.creator = $2 AND l.type = $3 AND l.entity_out IS NOT NULL AND ${LIVE('l')} GROUP BY 1 ORDER BY 2 DESC LIMIT $4 OFFSET $5`, [kindId, connId, INCLUDE, ROWS.records + 1, Math.max(0, N(skip) || 0)]);
+    const got = await q(`SELECT l.entity_out AS id, max(l.id) AS at FROM mench.active_links l WHERE l.entity_in = $1 AND l.entity_creator = $2 AND l.entity_type = $3 AND l.entity_out IS NOT NULL AND ${LIVE('l')} GROUP BY 1 ORDER BY 2 DESC LIMIT $4 OFFSET $5`, [kindId, connId, INCLUDE, ROWS.records + 1, Math.max(0, N(skip) || 0)]);
     const ids$ = got.slice(0, ROWS.records).map(r => N(r.id));
     if (!ids$.length) return { rows: [], more: false };
     const holds = Object.values(spec.rel || {}).some(r => r.over);      // a listing's bookings are not listed under it here: there can be thousands
-    const links = await q(`SELECT l.id, l.entity_in, l.entity_out, l.creator, l.value FROM mench.active_links l WHERE (l.entity_out = ANY($1::bigint[])${holds ? ' OR l.entity_in = ANY($1::bigint[])' : ''}) AND l.creator = ANY($2::bigint[]) AND l.type = $3 AND l.entity_in IS NOT NULL AND l.entity_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [ids$, mine, INCLUDE]);
+    const links = await q(`SELECT l.id, l.entity_in, l.entity_out, l.entity_creator AS creator, l.value FROM mench.active_links l WHERE (l.entity_out = ANY($1::bigint[])${holds ? ' OR l.entity_in = ANY($1::bigint[])' : ''}) AND l.entity_creator = ANY($2::bigint[]) AND l.entity_type = $3 AND l.entity_in IS NOT NULL AND l.entity_out IS NOT NULL AND ${LIVE('l')} ORDER BY l.id`, [ids$, mine, INCLUDE]);
     // every entity at the other end of a link, the objects of this page among them: a unit and its multi-unit are both listings, and each is shown tied to the other's name
     const others = [...new Set(links.flatMap(l => [N(l.entity_in), N(l.entity_out)]))];
-    const entities = new Map((others.length ? await mench.entities(q, { id: others }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.creator`) : []).map(u => [N(u.id), u]));
+    const entities = new Map((others.length ? await mench.entities(q, { id: others }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.entity_creator AS creator`) : []).map(u => [N(u.id), u]));
     const fieldKey = new Map([...at.field].map(([k, id]) => [id, k])), kindOf = new Map([...at.kind].map(([k, id]) => [id, k]));
     // who holds what these connections bring in: the connections themselves, and for what was brought in before that, their
     // sites. An object's place under one is said apart: it is not a choice of the object
@@ -1494,7 +1494,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     // what the objects at the other end are called: their own title fields, opened
     const far = others.filter(id => { const u = entities.get(id); return u && /^S[0-9a-f]{14}$/.test(u.handle); });      // whoever first wrote the object (an earlier connection to the same account, perhaps): what it is called is among the values these connections hold on it
     const titles = new Map(), titleFields = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => at.field.get(k));
-    if (far.length) for (const l of await mench.links(q, { entity_out: far, entity_in: titleFields, creator: mine, type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out, l.creator, l.value', 'l.id DESC')) {
+    if (far.length) for (const l of await mench.links(q, { entity_out: far, entity_in: titleFields, entity_creator: mine, entity_type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out, l.entity_creator AS creator, l.value', 'l.id DESC')) {
       const rank = titleFields.indexOf(N(l.entity_in)), had = titles.get(N(l.entity_out));
       if (had && had.rank <= rank) continue;
       if (l.value) titles.set(N(l.entity_out), { rank, text: l.value });
@@ -1531,9 +1531,9 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // part of a long one, in order), the values it carries and what it names. Rows are shaped as an object's are.
   async function browseIntents(at, connId, mine, born, skip = 0, holders = []) {
     const kindId = at.kind.get(born), part = at.field.get('PartNumber') || 0, print = at.field.get('RecordPrint') || 0;
-    const got = await q(`SELECT p.id, p.hashtag, p.creator, p.body FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in
-      WHERE l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND ${OWNED('p.id', '$3')} AND p.body IS NOT NULL
-        AND NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = l.intent_in AND x.entity_in = $4 AND x.type = $2 AND x.entity_out IS NULL AND x.intent_out IS NULL)
+    const got = await q(`SELECT p.id, p.hashtag, p.entity_creator AS creator, p.body FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in
+      WHERE l.entity_in = $1 AND l.entity_type = $2 AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL AND ${OWNED('p.id', '$3')} AND p.body IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = l.intent_in AND x.entity_in = $4 AND x.entity_type = $2 AND x.entity_out IS NULL AND x.intent_out IS NULL)
       ORDER BY p.id DESC LIMIT $5 OFFSET $6`, [kindId, MENTION, connId, part, ROWS.texts + 1, Math.max(0, N(skip) || 0)]);
     const heads = got.slice(0, ROWS.texts), ids$ = heads.map(r => N(r.id));
     if (!ids$.length) return { rows: [], more: false };
@@ -1541,15 +1541,15 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const words = async r => String(r.body || '');
     const split = text => { const at$ = text.indexOf('\n\n'), head = at$ < 0 ? text : text.slice(0, at$), body = at$ < 0 ? '' : text.slice(at$ + 2).replace(/\n@\d+\s*$/, '');      // the last line may name the language the site read it in
       return { title: head.split('\n')[0].replace(/\u2060/g, ''), body: body.replace(/\u2060/g, '').trim() }; };
-    const more = await q(`SELECT l.intent_out AS head, p.id, p.creator, p.body, (SELECT x.value FROM mench.active_links x WHERE x.intent_in = p.id AND x.entity_in = $3 AND x.type = $4 AND x.entity_out IS NULL AND x.intent_out IS NULL ORDER BY x.id DESC LIMIT 1) AS n
-      FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in WHERE l.intent_out = ANY($1::bigint[]) AND l.type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL AND ${OWNED('p.id', '$5')} AND p.body IS NOT NULL`, [ids$, REPLY, part, MENTION, connId]);
-    const links = await mench.links(q, { intent_in: ids$, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_in, l.type, l.value', listOrder.LEADS('l'));
-    const entities = new Map((await mench.entities(q, { id: [...new Set(links.map(l => N(l.entity_in)))] }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.creator`)).map(u => [N(u.id), u]));
+    const more = await q(`SELECT l.intent_out AS head, p.id, p.entity_creator AS creator, p.body, (SELECT x.value FROM mench.active_links x WHERE x.intent_in = p.id AND x.entity_in = $3 AND x.entity_type = $4 AND x.entity_out IS NULL AND x.intent_out IS NULL ORDER BY x.id DESC LIMIT 1) AS n
+      FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in WHERE l.intent_out = ANY($1::bigint[]) AND l.entity_type = $2 AND l.entity_in IS NULL AND l.entity_out IS NULL AND ${OWNED('p.id', '$5')} AND p.body IS NOT NULL`, [ids$, REPLY, part, MENTION, connId]);
+    const links = await mench.links(q, { intent_in: ids$, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_in, l.entity_type AS type, l.value', listOrder.LEADS('l'));
+    const entities = new Map((await mench.entities(q, { id: [...new Set(links.map(l => N(l.entity_in)))] }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.entity_creator AS creator`)).map(u => [N(u.id), u]));
     const fieldKey = new Map([...at.field].map(([k, id]) => [id, k])), kindOf = new Map([...at.kind].map(([k, id]) => [id, k]));
     const held = new Set([...(await mench.interactions(q, { id: mine }, 'DISTINCT entity_domain AS domain')).map(r => N(r.domain)), ...holders.map(N).filter(Boolean)]);
     // what the objects it names are called: their own title fields, opened
     const far = [...entities.values()].filter(u => /^S[0-9a-f]{14}$/.test(u.handle)).map(u => N(u.id)), titles = new Map(), titleFields = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => at.field.get(k));
-    if (far.length) for (const l of await mench.links(q, { entity_out: far, entity_in: titleFields, creator: mine, type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out, l.creator, l.value', 'l.id DESC')) {
+    if (far.length) for (const l of await mench.links(q, { entity_out: far, entity_in: titleFields, entity_creator: mine, entity_type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out, l.entity_creator AS creator, l.value', 'l.id DESC')) {
       const rank = titleFields.indexOf(N(l.entity_in)), had = titles.get(N(l.entity_out));
       if (had && had.rank <= rank) continue;
       if (l.value) titles.set(N(l.entity_out), { rank, text: l.value });
@@ -1558,7 +1558,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     for (const r of heads) {
       const id = N(r.id), first = split(await words(r)), bodies = [first.body], values = [], chosen = [], tied = [], under = [];
       if (M.KINDS[born].thread) {      // a thread: every message after the first, in the order they were sent
-        const later = (await threadRows(q, mine, id, connId)).filter(x => x.id !== id).slice(0, 400), got$ = new Map((later.length ? await mench.intents(q, { id: later.map(x => x.id), body: mench.SOME }, 'id, creator, body') : []).map(x => [N(x.id), x]));
+        const later = (await threadRows(q, mine, id, connId)).filter(x => x.id !== id).slice(0, 400), got$ = new Map((later.length ? await mench.intents(q, { id: later.map(x => x.id), body: mench.SOME }, 'id, entity_creator AS creator, body') : []).map(x => [N(x.id), x]));
         for (const x of later) if (got$.has(x.id)) bodies.push(split(await words(got$.get(x.id))).body);
       } else
       for (const m of more.filter(x => N(x.head) === id).sort((a, b) => N(a.n) - N(b.n))) bodies.push(split(await words(m)).body);
@@ -1582,7 +1582,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
 
   /* ---------- what is kept on the connection: the import under way, and what each one brought ---------- */
   const keptOf = async (connId, field) => {
-    const [l] = await mench.links(q, { entity_in: field, entity_out: connId, type: INCLUDE, alone: true }, 'l.id, l.creator, l.value, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time', 'l.id + 0 DESC', 1);
+    const [l] = await mench.links(q, { entity_in: field, entity_out: connId, entity_type: INCLUDE, alone: true }, 'l.id, l.entity_creator AS creator, l.value, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time', 'l.id + 0 DESC', 1);
     if (!l) return null;
     try { return { link: N(l.id), by: N(l.creator), time: l.time, data: JSON.parse(l.value) }; } catch (e) { return { link: N(l.id), by: N(l.creator), time: l.time, data: null }; }
   };
@@ -1590,7 +1590,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   async function mark(site, by, connId, data) {
     const at = await ids();
     await write(async run => {
-      for (const l of await mench.links(run, { entity_in: at.running, entity_out: connId, type: INCLUDE, alone: true }, 'id', 'id')) await addMany(run, site, by, [gone(N(l.id))]);
+      for (const l of await mench.links(run, { entity_in: at.running, entity_out: connId, entity_type: INCLUDE, alone: true }, 'id', 'id')) await addMany(run, site, by, [gone(N(l.id))]);
       if (data) await addMany(run, site, by, [link(at.running, connId, (JSON.stringify(data)))]);
     });
   }
@@ -1598,7 +1598,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   async function marks() {
     const at = await ids();
     if (!at.running) return [];
-    return (await mench.links(q, { entity_in: at.running, type: INCLUDE, alone: true }, 'DISTINCT l.entity_out AS id')).map(r => N(r.id));
+    return (await mench.links(q, { entity_in: at.running, entity_type: INCLUDE, alone: true }, 'DISTINCT l.entity_out AS id')).map(r => N(r.id));
   }
   // What an import brought, kept on the connection, written as the connection.
   async function report(site, connId, data) {
@@ -1610,14 +1610,14 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   async function schedules() {
     const at = await ids(), field = at.choice.get('UpdateSchedule');
     if (!field) return { field: 0, options: [] };
-    const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: field, type: INCLUDE, alone: true }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, lower(substr(split_part((SELECT bc.value FROM mench.interactions bc WHERE bc.id = u.id), E'\n', 1), 2)) AS born`, listOrder.UNDER('l'));
+    const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: field, entity_type: INCLUDE, alone: true }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, lower(substr(split_part((SELECT bc.value FROM mench.interactions bc WHERE bc.id = u.id), E'\n', 1), 2)) AS born`, listOrder.UNDER('l'));
     return { field, options: rows.filter(r => HOURS.of(r.born)).map(r => ({ id: N(r.id), born: r.born, handle: r.handle, name: r.name || r.handle, cover: r.cover, every: (HOURS.of(r.born) || 0) * 36e5 })) };
   }
   // Which option each connection is placed under, and by whom: [{ conn, option, by }].
   async function scheduled(connIds = null) {
     const s = await schedules();
     if (!s.options.length) return [];
-    return (await q(`SELECT l.id, l.entity_in AS option, l.entity_out AS conn, l.creator AS by FROM mench.active_links l WHERE l.entity_in = ANY($1::bigint[]) AND l.type = $2 AND ${LIVE('l')}${connIds ? ' AND l.entity_out = ANY($3::bigint[])' : ''} ORDER BY l.id`,
+    return (await q(`SELECT l.id, l.entity_in AS option, l.entity_out AS conn, l.entity_creator AS by FROM mench.active_links l WHERE l.entity_in = ANY($1::bigint[]) AND l.entity_type = $2 AND ${LIVE('l')}${connIds ? ' AND l.entity_out = ANY($3::bigint[])' : ''} ORDER BY l.id`,
       connIds ? [s.options.map(o => o.id), INCLUDE, connIds] : [s.options.map(o => o.id), INCLUDE])).map(r => ({ link: N(r.id), conn: N(r.conn), by: N(r.by), option: s.options.find(o => o.id === N(r.option)) }));
   }
   // Set a connection's schedule: what it was placed under before is taken back, and it is placed under the new option, as its member.
@@ -1631,8 +1631,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
   // The second of the newest message a connection holds in any of its threads; 0 when it holds none.
   async function newest(connId) {
     const at = await ids(), f = at.ready && at.field.get('MessageAt'); if (!f) return 0;
-    const [r] = await q(`SELECT greatest((SELECT max(l.num) FROM mench.active_links l WHERE l.type = $3 AND ${listOrder.WHEN('l')} AND l.creator = $1),
-      (SELECT max(split_part(m.value, '.', 1)::bigint) FROM mench.active_links m WHERE m.entity_in = $2 AND m.type = $4 AND m.creator = $1 AND m.value ~ '^[0-9]{10}[.]')) AS n`, [N(connId), f, REPLY, MENTION]);
+    const [r] = await q(`SELECT greatest((SELECT max(l.num) FROM mench.active_links l WHERE l.entity_type = $3 AND ${listOrder.WHEN('l')} AND l.entity_creator = $1),
+      (SELECT max(split_part(m.value, '.', 1)::bigint) FROM mench.active_links m WHERE m.entity_in = $2 AND m.entity_type = $4 AND m.entity_creator = $1 AND m.value ~ '^[0-9]{10}[.]')) AS n`, [N(connId), f, REPLY, MENTION]);
     return N(r && r.n) || 0;
   }
   return { idsHeld, fieldsHeld, optionsHeld, valuesHeld, customMap, customCounts, customIds, customEntities, heldOf, placesOf, objOf, remapCustom, ids, open, kind, known, has, totals, unplaced, browse, markGone, mark, marked, marks, report, lastReport, schedules, scheduled, setSchedule, weigh, fits, holds, bornOf, opens, keepers, pmsIdOf, valuesOf, threadRows, retag, doneOn, messagesOf, newest, Stop,

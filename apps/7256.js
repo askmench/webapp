@@ -8,7 +8,7 @@ const born = require('../born'), pub = require('../publish'), facts = require('.
 
 // The skills of apps are written by the site itself, by the thousand (3900164.catalogue.js), each a reference to @Skills (born @Skill) and to its app, on two lines of their own.
 // They come after what people wrote (a skill of the engine, which references @MENCH, does not), unless the hashtag or the number of one is what was typed (tier 100 and up).
-const BROUGHT = skill => (Number(skill) ? `(p.creator = ${MENCH} AND p.body LIKE E'%\\n@${Number(skill)}\\n@%' AND p.body NOT LIKE E'%\\n@${MENCH}%')` : 'false');
+const BROUGHT = skill => (Number(skill) ? `(p.entity_creator = ${MENCH} AND p.body LIKE E'%\\n@${Number(skill)}\\n@%' AND p.body NOT LIKE E'%\\n@${MENCH}%')` : 'false');
 /** Each in the tier it is ranked in: what the site brought in, under all the rest. Pure @param {any[]} rows */
 const after = rows => rows.map(r => (r.brought && Number(r.tier) < 100 ? { ...r, tier: Number(r.tier) / 100 } : r));
 const DEEP = require('../numbers')({ u: 'EntitiesASearchGoesDownTo', p: 'IntentsASearchGoesDownTo' });
@@ -81,7 +81,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     const tt = await pub.types(q), named = [];
     if (marks.length) {
       const us = await mench.entities(q, { named: marks.filter(x => x.sign === '@').map(x => x.name.toLowerCase()) }, 'id, handle, name');
-      const ps = await mench.intents(q, { named: marks.filter(x => x.sign === '#').map(x => x.name.toLowerCase()) }, 'id, hashtag, creator');
+      const ps = await mench.intents(q, { named: marks.filter(x => x.sign === '#').map(x => x.name.toLowerCase()) }, 'id, hashtag, entity_creator AS creator');
       for (const x of marks) {
         const hit = x.sign === '@' ? us.find(u => u.handle.toLowerCase() === x.name.toLowerCase()) : ps.find(p0 => p0.hashtag.toLowerCase() === x.name.toLowerCase());
         const type = (x.sign === '@' ? tt.ref['@'] : tt.ref['#']).get(x.mark);
@@ -96,10 +96,10 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     // Ids are numbers read from Mench just above; words the reader typed go in as parameters.
     const follow = (await followTypes(personal)).join(',') || '0', seen = [T.seen, T.start, T.cont].join(',');
     // each is a list read once (the people under an entity, the intents that reference it, the intents joined to an intent), not a look-up for every row
-    const under = x => `(SELECT m.entity_out FROM mench.active_links m WHERE m.entity_in = ${x} AND m.type = ANY(ARRAY[${follow}]::bigint[]) AND m.intent_in IS NULL AND m.intent_out IS NULL)`;
+    const under = x => `(SELECT m.entity_out FROM mench.active_links m WHERE m.entity_in = ${x} AND m.entity_type = ANY(ARRAY[${follow}]::bigint[]) AND m.intent_in IS NULL AND m.intent_out IS NULL)`;
     const belongs = { u: x => x.sign === '@' ? `(u.id = ${x.id} OR u.id IN ${under(x.id)})`
-        : (personal || (mine && x.owner === mine) ? `u.id IN (SELECT v.entity_in FROM mench.active_links v WHERE v.intent_in = ${x.id} AND v.entity_in IS NOT NULL AND v.type = ANY(ARRAY[${seen}]::bigint[]))` : 'false'),      // who viewed an intent is its author's to know
-      p: x => x.sign === '@' ? `(p.creator = ${x.id} OR p.creator IN ${under(x.id)} OR p.id IN (SELECT r.intent_in FROM mench.active_links r WHERE r.entity_in = ${x.id} AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL))`
+        : (personal || (mine && x.owner === mine) ? `u.id IN (SELECT v.entity_in FROM mench.active_links v WHERE v.intent_in = ${x.id} AND v.entity_in IS NOT NULL AND v.entity_type = ANY(ARRAY[${seen}]::bigint[]))` : 'false'),      // who viewed an intent is its author's to know
+      p: x => x.sign === '@' ? `(p.entity_creator = ${x.id} OR p.entity_creator IN ${under(x.id)} OR p.id IN (SELECT r.intent_in FROM mench.active_links r WHERE r.entity_in = ${x.id} AND r.intent_in IS NOT NULL AND r.entity_out IS NULL AND r.intent_out IS NULL))`
         : `(p.id = ${x.id} OR p.id IN (SELECT j.intent_out FROM mench.active_links j WHERE j.intent_in = ${x.id} AND j.intent_out IS NOT NULL AND j.entity_in IS NULL AND j.entity_out IS NULL)
             OR p.id IN (SELECT j.intent_in FROM mench.active_links j WHERE j.intent_out = ${x.id} AND j.intent_in IS NOT NULL AND j.entity_in IS NULL AND j.entity_out IS NULL))` };
     const hay = { u: `lower(u.handle || ' ' || coalesce(u.name, '') || ' ' || coalesce(u.bio, ''))`, p: `lower(p.hashtag || ' ' || coalesce(p.body, ''))` };
@@ -116,7 +116,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     };
     const like = x => x.replace(/[\\%_]/g, '\\$&') + '%', compact = words.join(''), pre = like(s), cpre = like(compact);
     const tq = words.map(w => w + ':*').join(' & '), id = /^\d{1,15}$/.test(s) ? s : null, long = compact.length >= 3;
-    const U = `u.id, u.handle, u.name, u.cover, left(coalesce(u.bio, ''), 160) AS bio, (SELECT count(*) FROM mench.active_intents c WHERE c.creator = u.id) AS intents, ${await facts.rank(q, 'u')} AS known`;      // (known: how well known it is, the smaller the better)
+    const U = `u.id, u.handle, u.name, u.cover, left(coalesce(u.bio, ''), 160) AS bio, (SELECT count(*) FROM mench.active_intents c WHERE c.entity_creator = u.id) AS intents, ${await facts.rank(q, 'u')} AS known`;      // (known: how well known it is, the smaller the better)
     const VIEWS = `coalesce((p.stats->>'${T.start}')::bigint, 0) + coalesce((p.stats->>'${T.cont}')::bigint, 0) + coalesce((p.stats->>'${T.seen}')::bigint, 0)`;
     // Each query is let give its own number on the first page; on a later one, enough to fill that page whole and one more.
     // One that gave all it was let give may have more (capped): the page says more is there.
@@ -127,7 +127,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       if (rows.length >= L) capped.u = true;
       return rows; };
     const intents = async (where, tier, args, order = `tier DESC, ${VIEWS} DESC, p.id DESC`, limit = 60, loose = false) => { const n = narrow('p', 4 + args.length, loose), L = deep ? pFrom + nP + 1 : limit;
-      const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$1')}) AS open, x.tier, x.brought, lower(${TITLE('p.body', me)}) AS low, (${OPEN.replace('$L', '$1')} OR p.creator = $2 OR $3 OR ${GRANTED('p', '$2', mine)}) AS may
+      const rows = await q(`SELECT ${CARD}, (${OPEN.replace('$L', '$1')}) AS open, x.tier, x.brought, lower(${TITLE('p.body', me)}) AS low, (${OPEN.replace('$L', '$1')} OR p.entity_creator = $2 OR $3 OR ${GRANTED('p', '$2', mine)}) AS may
       FROM (SELECT p.id, ${tier} AS tier, ${brought} AS brought FROM mench.active_intents p WHERE (${where})${n.sql}${unheard} ORDER BY brought, ${order} LIMIT ${L}) x JOIN mench.active_intents p ON p.id = x.id`, [LIMITS, mine, any, ...args, ...n.args]);
       if (rows.length >= L) capped.p = true;                  // counted before the intents this reader may not open are left out
       return rows.filter(r => r.may); };
@@ -236,7 +236,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     }
     if (!deep && !noU && appWords.length && !named.length) {
       const hidden = (await blocked(q, [APPS_HOME])).get(Number(APPS_HOME));      // (blocked from @apps, apps/6287.js)
-      const apps = await mench.links(q, { with: { u: 'entity_out' }, entity_in: APPS_HOME, type: pub.INCLUDE, alone: true }, 'u.id, u.handle, u.name, u.cover, u.bio');
+      const apps = await mench.links(q, { with: { u: 'entity_out' }, entity_in: APPS_HOME, entity_type: pub.INCLUDE, alone: true }, 'u.id, u.handle, u.name, u.cover, u.bio');
       out.apps = apps.filter(u => !hidden.has(Number(u.id)) && appWords.every(w => (u.handle + ' ' + (u.name || '')).toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, '').includes(w)))
         .sort((x, y) => (x.handle.toLowerCase() === appWords.join('') ? 0 : 1) - (y.handle.toLowerCase() === appWords.join('') ? 0 : 1) || x.handle.length - y.handle.length).slice(0, 6)
         .map(u => ({ handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: String(u.bio || '').split('\n')[0].slice(0, 200), href: '/' + u.handle.toLowerCase() }));
@@ -276,10 +276,10 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     if (digits.length >= 5) { const E = await pms.engine.ids().catch(() => null); phones = [PHONE, ...(E ? ['Phone', 'OtherPhones'].map(k => Number(E.field.get(k))).filter(Boolean) : [])]; }
     // $1 the Follow type, $2 every hidden field, $3 what connections brought in, $4 the connections this reader reads,
     // $5 what nobody searches, $6 the contact fields, $7 who may read private values, $8 the reader
-    const MAY = `l.type <> $1 AND NOT ${MARK('l.value')} AND NOT (coalesce(l.entity_in, 0) = ANY($5::bigint[])) AND NOT (l.type = ${LISTED} AND coalesce(l.entity_out, 0) = ANY($5::bigint[])) AND (l.entity_out IS NOT NULL OR l.intent_in IS NOT NULL OR l.intent_out IS NOT NULL)
+    const MAY = `l.entity_type <> $1 AND NOT ${MARK('l.value')} AND NOT (coalesce(l.entity_in, 0) = ANY($5::bigint[])) AND NOT (l.entity_type = ${LISTED} AND coalesce(l.entity_out, 0) = ANY($5::bigint[])) AND (l.entity_out IS NOT NULL OR l.intent_in IS NOT NULL OR l.intent_out IS NOT NULL)
           AND (NOT (coalesce(l.entity_in, 0) = ANY($2::bigint[]))
-            OR (l.entity_in = ANY($3::bigint[]) AND ($7::boolean OR l.creator = ANY($4::bigint[]) OR ($8::bigint > 0 AND l.creator = $8)))
-            OR (l.entity_in = ANY($6::bigint[]) AND ($7::boolean OR ($8::bigint > 0 AND (l.entity_out = $8 OR EXISTS (SELECT 1 FROM mench.active_entities o WHERE o.id = l.entity_out AND o.creator = $8))))))`;
+            OR (l.entity_in = ANY($3::bigint[]) AND ($7::boolean OR l.entity_creator = ANY($4::bigint[]) OR ($8::bigint > 0 AND l.entity_creator = $8)))
+            OR (l.entity_in = ANY($6::bigint[]) AND ($7::boolean OR ($8::bigint > 0 AND (l.entity_out = $8 OR EXISTS (SELECT 1 FROM mench.active_entities o WHERE o.id = l.entity_out AND o.entity_creator = $8))))))`;
     const args = [Number(social.TYPE.follow), hidden, imported, keepers, never, contacts, all, mine];
     const SHOWN = `l.entity_in, l.entity_out, l.intent_in, l.intent_out, coalesce(l.entity_in = ANY($3::bigint[]), false) AS imported, coalesce(l.entity_in = ANY($6::bigint[]), false) AS contact`;
     // Mench's own two connections (see slowPool): reading values never holds up the rest of the site. When both are
@@ -333,16 +333,16 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     if (!me || me.viaKey || me.viaLoop) return [];
     await privateFields(); const all = may(me, 'MayReadPrivateValues'), keepers = all ? [] : await portfolio.keepersOf(me).catch(() => []); if (!all && !keepers.length) return [];
     const titles = await titleFields().catch(() => []); if (!titles.length) return [];
-    return (await mench.links(q, { entity_in: titles, entity_out: mench.SOME, alone: true, ...(all ? {} : { creator: keepers }), if: `${SAYS('l')} AND lower(l.value) LIKE :like`, given: { like } }, 'DISTINCT l.entity_out AS id', '', most)).map(r => Number(r.id));
+    return (await mench.links(q, { entity_in: titles, entity_out: mench.SOME, alone: true, ...(all ? {} : { entity_creator: keepers }), if: `${SAYS('l')} AND lower(l.value) LIKE :like`, given: { like } }, 'DISTINCT l.entity_out AS id', '', most)).map(r => Number(r.id));
   }
   async function importedNames(rows, me, all = false) {
     const objs = rows.filter(r => IMPORTED.test(r.handle));
     if (!objs.length || !me) return;
     await privateFields();
     // who may read private values, signed in on the site, reads every connection's; anyone else, the connections they read
-    const keepers = all && !me.viaKey && !me.viaLoop ? (await mench.links(q, { entity_out: objs.map(r => Number(r.id)), alone: true }, 'DISTINCT creator')).map(r => Number(r.creator)) : await portfolio.keepersOf(me).catch(() => []);
+    const keepers = all && !me.viaKey && !me.viaLoop ? (await mench.links(q, { entity_out: objs.map(r => Number(r.id)), alone: true }, 'DISTINCT entity_creator AS creator')).map(r => Number(r.creator)) : await portfolio.keepersOf(me).catch(() => []);
     if (!keepers.length) return;
-    const titles = await titleFields(), links = await mench.links(q, { entity_out: objs.map(r => Number(r.id)), entity_in: [...titles, ...privateValues.kinds.keys()], creator: keepers, alone: true }, 'entity_in, entity_out, value');
+    const titles = await titleFields(), links = await mench.links(q, { entity_out: objs.map(r => Number(r.id)), entity_in: [...titles, ...privateValues.kinds.keys()], entity_creator: keepers, alone: true }, 'entity_in, entity_out, value');
     for (const r of objs) {
       const its = links.filter(l => Number(l.entity_out) === Number(r.id));
       const t = titles.map(f => its.find(l => Number(l.entity_in) === f && l.value)).find(Boolean), k = its.map(l => privateValues.kinds.get(Number(l.entity_in))).find(Boolean) || '';

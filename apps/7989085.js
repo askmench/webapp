@@ -17,9 +17,9 @@ const LIST = 'DiscoveryApps', PLACED = [INCLUDE, PIN], N = Number;
 /** @param {{ q: Mench.Query, closed?: (app: string) => boolean }} with$ closed: whether an app is, by the handle it was born with */
 module.exports = ({ q, closed = () => false }) => {
   /** @returns {Promise<{ id: number, born: string }[]>} the apps of the list, in its order */
-  const list = () => made('the apps a tree opens in', async () => { const at = await born.idOf(q, LIST); return !at ? [] : (await mench.links(q, { with: { u: 'entity_out' }, entity_in: at, type: PLACED, alone: true }, `u.id, ${born.BORN('u')} AS born`, listOrder.UNDER('l'))).map(r => ({ id: N(r.id), born: String(r.born) })); });
+  const list = () => made('the apps a tree opens in', async () => { const at = await born.idOf(q, LIST); return !at ? [] : (await mench.links(q, { with: { u: 'entity_out' }, entity_in: at, entity_type: PLACED, alone: true }, `u.id, ${born.BORN('u')} AS born`, listOrder.UNDER('l'))).map(r => ({ id: N(r.id), born: String(r.born) })); });
   /** @param {any} entity */
-  const chosen = entity => made('the discovery app of ' + (N(entity) || 0), async () => { const all = await list(), under = N(entity) && all.length ? await mench.links(q, { entity_out: N(entity), entity_in: all.map(a => a.id), type: PLACED, alone: true }, 'l.entity_in AS id') : []; return all.filter(a => under.some(r => N(r.id) === a.id)).map(a => a.born); });
+  const chosen = entity => made('the discovery app of ' + (N(entity) || 0), async () => { const all = await list(), under = N(entity) && all.length ? await mench.links(q, { entity_out: N(entity), entity_in: all.map(a => a.id), entity_type: PLACED, alone: true }, 'l.entity_in AS id') : []; return all.filter(a => under.some(r => N(r.id) === a.id)).map(a => a.born); });
   /** @param {any} entity */
   const of = async entity => (await chosen(entity)).find(b => !closed(b)) || '';
   /** @param {any} site @param {any} home */

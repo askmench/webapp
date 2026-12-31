@@ -43,13 +43,13 @@ module.exports = ({ q, pool, pub, reads, LIMITS = [], source, archive = async ()
 
   /* ---------- the canvas of a space ---------- */
   // What stands on the canvas of these spaces, in its order: [{ id: of the link, space, block, intent, num }]
-  const links = async (of, k, run = q) => (of.length ? await mench.links(run, { type: LISTED, entity_in: of, entity_out: k.blocks.map(b => b.id), intent_in: mench.SOME, intent_out: mench.NONE }, 'l.id, l.entity_in, l.entity_out, l.intent_in, l.num', 'l.num, l.id') : []).map(r => ({ id: N(r.id), space: N(r.entity_in), block: N(r.entity_out), intent: N(r.intent_in), num: N(r.num) || 0 }));
+  const links = async (of, k, run = q) => (of.length ? await mench.links(run, { entity_type: LISTED, entity_in: of, entity_out: k.blocks.map(b => b.id), intent_in: mench.SOME, intent_out: mench.NONE }, 'l.id, l.entity_in, l.entity_out, l.intent_in, l.num', 'l.num, l.id') : []).map(r => ({ id: N(r.id), space: N(r.entity_in), block: N(r.entity_out), intent: N(r.intent_in), num: N(r.num) || 0 }));
   // the intents a member may read, by their number: { tag, title, about, by }
   async function wordsOf(ids, me) {
-    const rows = ids.length ? await mench.intents(q, { id: [...new Set(ids)], if: reads(me) }, 'p.id, p.hashtag, p.body, p.creator') : [], names = await pub.lookup(q, rows.map(r => r.body)), wire = l => /^\s*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9]/.test(l);
+    const rows = ids.length ? await mench.intents(q, { id: [...new Set(ids)], if: reads(me) }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator') : [], names = await pub.lookup(q, rows.map(r => r.body)), wire = l => /^\s*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9]/.test(l);
     return new Map(rows.map(r => { const [title = '', ...rest] = whole(pub.named(r.body, names)).trim().split('\n'); return [N(r.id), { tag: r.hashtag, title: title.trim() || '#' + r.hashtag, about: oneLine(rest.filter(l => !wire(l)).join(' '), 200) || undefined, by: N(r.creator) }]; }));
   }
-  const keptTo = async ids => { const out = new Map(); for (const l of ids.length && LIMITS.length ? await mench.links(q, { type: LIMITS, intent_in: ids, entity_in: mench.SOME }, 'intent_in, entity_in') : []) out.set(N(l.intent_in), [...(out.get(N(l.intent_in)) || []), N(l.entity_in)]); return out; };
+  const keptTo = async ids => { const out = new Map(); for (const l of ids.length && LIMITS.length ? await mench.links(q, { entity_type: LIMITS, intent_in: ids, entity_in: mench.SOME }, 'intent_in, entity_in') : []) out.set(N(l.intent_in), [...(out.get(N(l.intent_in)) || []), N(l.entity_in)]); return out; };
 
   /** GET /api/businessmodel. `space`: whose canvas; none, and it is the one that was changed last of those they open, or the first they run. `from`: beside it the canvas of another, for what is to be brought in from there @param {any} me @param {{ space?: string, from?: string }} [at] */
   async function page(me, { space = '', from = '' } = {}) {
@@ -67,7 +67,7 @@ module.exports = ({ q, pool, pub, reads, LIMITS = [], source, archive = async ()
   // whether this member may open an intent of that canvas to the people of another space: they wrote it, or they run the space it is kept to
   const opened = (w, from, me) => w.by === N(me.id) || from.how.runs.has(from.s.id);
   // the spaces on whose canvas each of these intents stands: Map(intent → Set(space))
-  async function placesOf(ids, k, run = q) { const out = new Map(); for (const l of ids.length ? await mench.links(run, { type: LISTED, intent_in: ids, entity_out: k.blocks.map(b => b.id), entity_in: mench.SOME, intent_out: mench.NONE }, 'entity_in, intent_in') : []) out.set(N(l.intent_in), (out.get(N(l.intent_in)) || new Set()).add(N(l.entity_in))); return out; }
+  async function placesOf(ids, k, run = q) { const out = new Map(); for (const l of ids.length ? await mench.links(run, { entity_type: LISTED, intent_in: ids, entity_out: k.blocks.map(b => b.id), entity_in: mench.SOME, intent_out: mench.NONE }, 'entity_in, intent_in') : []) out.set(N(l.intent_in), (out.get(N(l.intent_in)) || new Set()).add(N(l.entity_in))); return out; }
 
   /** The canvas of a space in words, for whoever answers a question about it (plans, apps/7723776.context.js), of the intents they all may read (`tells(ids)` gives those): [{ field, value, ids }] @param {number} space @param {(ids: number[]) => Promise<Set<number>>} tells */
   async function told(space, tells) {
@@ -92,7 +92,7 @@ module.exports = ({ q, pool, pub, reads, LIMITS = [], source, archive = async ()
           await put(run, site, me, { space: at.s.id, block: block.id, num: ++num, intent: had || N((await pub.writeOne(run, { site, me: { id: me.id }, text: [l.title, '', ...keeps].join('\n') })).id) }); n++; } } });
     changed(); log('member ' + me.id + ' put ' + n + ' on the canvas of space ' + at.s.id); return { ok: true, n };
   }
-  const linkOf = async (run, at, k, block, tag) => { const [p] = await mench.intents(run, { named: low(tag) }, 'id, hashtag, creator'), its = p ? (await links([at.s.id], k, run)).filter(l => l.intent === N(p.id) && l.block === block.id) : []; if (!its.length) throw new Say(Sx('SayThatIsOnThisCanvasNoMore', "That is on this canvas no more")); return { p, its }; };
+  const linkOf = async (run, at, k, block, tag) => { const [p] = await mench.intents(run, { named: low(tag) }, 'id, hashtag, entity_creator AS creator'), its = p ? (await links([at.s.id], k, run)).filter(l => l.intent === N(p.id) && l.block === block.id) : []; if (!its.length) throw new Say(Sx('SayThatIsOnThisCanvasNoMore', "That is on this canvas no more")); return { p, its }; };
 
   /** Taken off this canvas. Where it was written here and stands on no other, it is archived with it @param {any} site @param {any} me @param {any} b */
   async function take(site, me, b) {

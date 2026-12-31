@@ -38,7 +38,7 @@ test('a limit that cannot be written again never opens the reply to more people:
 
 // the door every intent of a member's goes through
 const door = ({ rows = [], closed = [], limited = false, refs = [], people = [], reads = false, openers = [] }) => {
-  const asked = [], q = async (sql, args) => { asked.push({ sql, args }); return /AS reads/.test(sql) ? [{ id: 7, handle: 'Bob', name: 'Bob', reads }] : /SELECT p\.id, p\.creator/.test(sql) ? closed : rows; };
+  const asked = [], q = async (sql, args) => { asked.push({ sql, args }); return /AS reads/.test(sql) ? [{ id: 7, handle: 'Bob', name: 'Bob', reads }] : /SELECT p\.id, p\.entity_creator AS creator/.test(sql) ? closed : rows; };
   const pub = { types: async () => ({ byId: new Map(Object.entries(MARKS).map(([id, m]) => [Number(id), { prefix: m.slice(0, -1), sign: m.slice(-1) }])) }), parse: async () => ({ refs }), isLimited: () => limited };
   return { asked, ...make({ q, pub, LIMITS, OPEN: 'OPEN($L)', GRANTED: (a, w) => 'GRANTED(' + a + ',' + w + ')', realPeople: async () => ({ human: new Set(people) }), openers: async () => openers }) };
 };
@@ -47,7 +47,7 @@ const answers = id => ({ sign: '#', creates: false, node: { id }, as: { id: 3183
 test('a reply says who reads it where it did not say so itself', async () => {
   const d = door({ refs: [answers(50)], closed: [{ id: 50, creator: 1 }], rows: [row(ANY, 'Superhost')] });
   assert.deepStrictEqual((await d.due('Yes\n+#Plan', me)).map(x => x.line), [';@Superhost']);
-  assert.match(d.asked[0].sql, /NOT OPEN\(\$2\) AND \(p\.creator = \$3 OR \$4 OR GRANTED\(p,\$3\)\)/);      // only an intent its writer may open
+  assert.match(d.asked[0].sql, /NOT OPEN\(\$2\) AND \(p\.entity_creator = \$3 OR \$4 OR GRANTED\(p,\$3\)\)/);      // only an intent its writer may open
 });
 
 test('how many people can open a reply: whoever it is kept to, its writer and who administers the site, each once', async () => {
@@ -109,7 +109,7 @@ test('an intent names no intent that is not open to its writer, by its hashtag o
   await assert.rejects(social([{ id: 5, hashtag: 'S0a', handle: null }]).guard(me, 'Look\n#5'), /#5 is not open to you/, 'said by the number it was named by, never by its hashtag');
   await assert.rejects(social([{ id: 6, hashtag: 'Plan', handle: 'Bob' }]).guard(me, '+#Plan'), /@Bob has blocked you/);
   await social([]).guard(me, 'See #Plan, #5 and mail a#b', 77); const { sql, args } = seen[seen.length - 1];
-  assert.deepStrictEqual([args[1], args[3], args[5]], [['plan', '5'], ['5'], 77]); assert.match(sql, /p\.creator = \$1 OR OPEN\(\$5\) OR GRANTED\(p,\$1\)/); assert.match(sql, /had\.intent_in = \$6/, 'what the intent names already stays');
+  assert.deepStrictEqual([args[1], args[3], args[5]], [['plan', '5'], ['5'], 77]); assert.match(sql, /p\.entity_creator = \$1 OR OPEN\(\$5\) OR GRANTED\(p,\$1\)/); assert.match(sql, /had\.intent_in = \$6/, 'what the intent names already stays');
   const before = seen.length; await social([]).guard({ ...me, admin: true }, '#5'); await social([]).guard(me, 'No names here'); assert.strictEqual(seen.length, before);
 });
 test('a list that asks who may read an intent names it for that reader, so whoever may open it sees what it is', () => {

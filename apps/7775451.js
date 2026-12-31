@@ -88,7 +88,7 @@ module.exports = ({ q, pub, readAs, owns, write, still, limits, log = () => {} }
   /** An intent as this member reads it: { row, text, head, words, tail, mine }. Said, where there is none or it is not theirs to read */
   async function intentOf(me, tag) {
     const t = String(tag || '').replace(/^#/, '').trim();
-    const [p] = /^[A-Za-z0-9]{1,80}$/.test(t) ? await mench.intents(q, { named: t, body: mench.SOME }, 'id, hashtag, body, creator, version') : [];
+    const [p] = /^[A-Za-z0-9]{1,80}$/.test(t) ? await mench.intents(q, { named: t, body: mench.SOME }, 'id, hashtag, body, entity_creator AS creator, version') : [];
     if (!p) throw new Say(Sx('SayThereIsNoIntent3tfz', "There is no {intent} #{}", t.slice(0, 80)));
     const words = await readAs(p, me);
     if (words === null || words === undefined) throw new Say(Sx('SayThatIntentIsNotYoursToRead', "That {intent} is not yours to read"));
@@ -116,7 +116,7 @@ module.exports = ({ q, pub, readAs, owns, write, still, limits, log = () => {} }
   async function came(site, me, n, version, from) {
     const tags = [...new Set((Array.isArray(from) ? from : [from]).map(t => String(t || '').replace(/^#/, '').toLowerCase()).filter(t => /^[a-z0-9]{1,80}$/.test(t)))].slice(0, MOST.from);
     if (!version || !tags.length) return;
-    for (const r of await mench.intents(q, { named: tags, body: mench.SOME }, 'id, hashtag, body, creator', 'id'))
+    for (const r of await mench.intents(q, { named: tags, body: mench.SOME }, 'id, hashtag, body, entity_creator AS creator', 'id'))
       if (N(r.id) !== N(n.row.id) && (await readAs(r, me)) !== null) await mench.write(q, site.id, me.id, CHOSE, { entity_in: me.id, intent_in: n.row.id, intent_out: r.id, num: version });
   }
 
@@ -125,7 +125,7 @@ module.exports = ({ q, pub, readAs, owns, write, still, limits, log = () => {} }
     const n = await intentOf(me, tag); if (!n.mine) throw new Say(Sx('SayOnlyWhoeverMayChangeAnIntentReadsItsEarlierV3bfa', "Only whoever may change {an intent} reads its earlier {versions}"));
     const rows = await mench.interactions(q, { with: { 'u?': 'entity_creator', 'u2?': 'entity_app' }, intent_in: n.row.id, entity_type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, `c.id, c.time, c.value, c.entity_creator AS creator, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(nullif(u2.name, ''), u2.handle) AS app, count(*) OVER () AS all_of`, 'c.id DESC', MOST.list);
     const bodies = rows.map(r => String(r.value).split('\n').slice(1).join('\n')), names = await pub.lookup(q, bodies, []);
-    const from = await mench.links(q, { with: { p: 'intent_out', u: 'p.creator' }, type: CHOSE, intent_in: n.row.id, num: { over: 0 } }, `l.num, p.hashtag, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`, 'l.id');
+    const from = await mench.links(q, { with: { p: 'intent_out', u: 'p.entity_creator' }, entity_type: CHOSE, intent_in: n.row.id, num: { over: 0 } }, `l.num, p.hashtag, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`, 'l.id');
     const all = N(rows[0] && rows[0].all_of) || 0;
     return { ok: true, intent: n.row.hashtag, version: N(n.row.version), title: laid(n.text).words.split('\n')[0] || '#' + n.row.hashtag, more: Math.max(0, all - rows.length),
       versions: rows.map((r, i) => ({ id: N(r.id), n: all - i, at: r.time, by: { id: N(r.creator), handle: r.handle || '', name: r.name || '' }, app: r.app || '', text: String(pub.named(bodies[i], names)).trim(),

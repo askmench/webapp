@@ -34,11 +34,11 @@ function world() {
   let next = 100;
   const q = async (sql, args) => {
     const wrote = writes(sql, args, c => { if (c.replaces) links.splice(links.findIndex(l => l.id === Number(c.replaces)), 1); if (c.type !== 44395) links.push({ id: ++next, creator: c.by, ...c }); return next; }); if (wrote) return wrote;
-    if (/^SELECT p\.id, p\.version, p\.hashtag, p\.body, p\.creator FROM/.test(sql)) return [...intents.values()];
+    if (/^SELECT p\.id, p\.version, p\.hashtag, p\.body, p\.entity_creator AS creator FROM/.test(sql)) return [...intents.values()];
     if (/^SELECT intent_in, entity_in FROM/.test(sql)) return links.filter(l => l.type === ONLY);
     if (/^SELECT l\.intent_in, l\.intent_out FROM/.test(sql)) return links.filter(l => l.type === NEXT && args.some(a => Array.isArray(a) && a.includes(l.intent_out)) && args.some(a => Array.isArray(a) && a.includes(l.creator)));
     if (/^SELECT l\.intent_out, l\.intent_in FROM/.test(sql)) return links.filter(l => l.type === REPLY && args.some(a => Array.isArray(a) && a.includes(l.intent_in)) && args.some(a => Array.isArray(a) && a.includes(l.intent_out)));
-    if (/^SELECT l\.intent_in, l\.intent_out, l\.type FROM/.test(sql)) return links.filter(l => (l.type === REPLY || l.type === LISTED) && args[0].includes(l.intent_in));
+    if (/^SELECT l\.intent_in, l\.intent_out, l\.entity_type AS type FROM/.test(sql)) return links.filter(l => (l.type === REPLY || l.type === LISTED) && args[0].includes(l.intent_in));
     if (/^SELECT u\.id, u\.handle, coalesce/.test(sql)) return [31, 32].map(id => ({ ...entities.get(id), cover: '', about: 'Said of a home.' }));
     if (/^SELECT l\.entity_in, l\.entity_out, l\.value FROM/.test(sql)) return links.filter(l => l.type === INCLUDE && l.creator === 1 && args.some(a => Array.isArray(a) && a.includes(l.entity_in))).reverse();
     if (/^SELECT DISTINCT l\.entity_in, l\.entity_out FROM/.test(sql)) return links.filter(l => l.type === INCLUDE && l.creator === 1 && l.entity_out === 5);

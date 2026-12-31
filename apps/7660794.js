@@ -38,7 +38,7 @@ module.exports = ({ pool, q, born, log = () => {} }) => {
   // the fields whose values are unique per entity: whoever follows @UniquePerEntity
   const fields = () => made('the fields unique per entity', async () => {
     const id = await idOf();
-    return new Set(!id ? [] : (await mench.links(q, { type: FOLLOW, entity_in: id, entity_out: mench.SOME, alone: true }, 'entity_out')).map(r => N(r.entity_out)));
+    return new Set(!id ? [] : (await mench.links(q, { entity_type: FOLLOW, entity_in: id, entity_out: mench.SOME, alone: true }, 'entity_out')).map(r => N(r.entity_out)));
   });
 
   // Who else holds this value under this field: the id of another entity, or 0. Asked inside the write it guards.
@@ -61,7 +61,7 @@ module.exports = ({ pool, q, born, log = () => {} }) => {
   // The entities set apart: whoever blocks @UniquePerEntity (above)
   async function apart() {
     const id = await idOf();
-    return new Set(!id ? [] : (await mench.links(q, { type: BLOCK, entity_in: id, entity_out: mench.SOME, alone: true }, 'entity_out')).map(r => N(r.entity_out)));
+    return new Set(!id ? [] : (await mench.links(q, { entity_type: BLOCK, entity_in: id, entity_out: mench.SOME, alone: true }, 'entity_out')).map(r => N(r.entity_out)));
   }
   // Set these entities apart, as the administrator who said so: one Block of @UniquePerEntity by each that has none. How many were written.
   async function setApart({ domain, creator }, entities) {
@@ -71,7 +71,7 @@ module.exports = ({ pool, q, born, log = () => {} }) => {
     await together(pool, async run => {
       for (const u of ids) {
         if (u === id || !(await mench.entities(run, { id: u }, '1')).length) continue;
-        if ((await mench.links(run, { type: BLOCK, entity_in: id, entity_out: u, alone: true }, '1', '', 1)).length) continue;
+        if ((await mench.links(run, { entity_type: BLOCK, entity_in: id, entity_out: u, alone: true }, '1', '', 1)).length) continue;
         await mench.write(run, N(domain), N(creator), BLOCK, { entity_in: id, entity_out: u }); made++;
       }
     });
@@ -98,7 +98,7 @@ module.exports = ({ pool, q, born, log = () => {} }) => {
     }
     const all = [...top.keys()];
     if (!all.length) return { fields: [...named.values()], groups: [] };
-    const info = new Map((await mench.entities(q, { id: all }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, (SELECT count(*) FROM mench.active_links x WHERE x.entity_in = u.id)::int + (SELECT count(*) FROM mench.active_links x WHERE x.entity_out = u.id)::int AS links, (SELECT count(*) FROM mench.active_intents p WHERE p.creator = u.id)::int AS intents`)).map(u => [N(u.id), u]));
+    const info = new Map((await mench.entities(q, { id: all }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, (SELECT count(*) FROM mench.active_links x WHERE x.entity_in = u.id)::int + (SELECT count(*) FROM mench.active_links x WHERE x.entity_out = u.id)::int AS links, (SELECT count(*) FROM mench.active_intents p WHERE p.entity_creator = u.id)::int AS intents`)).map(u => [N(u.id), u]));
     const by = new Map();
     for (const u of all) { const g = find(u); if (!by.has(g)) by.set(g, []); by.get(g).push(u); }
     const groups = [...by.values()].map(us => {

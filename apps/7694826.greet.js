@@ -38,15 +38,15 @@ function filled(words, vals) {
 module.exports = ({ q, pool, pub, agents, makers = async () => [], tasks = async () => [], today = async () => new Date(now()).toISOString().slice(0, 10), dayOf = d => d, LIMITS = [], now = Date.now, log = () => {} }) => {
   // The agent of each site that chose one: Map(the site's id → the agent)
   const sites = () => made('the agent that welcomes on each site', async () => {
-    const field = N(await born.idOf(q, FIELD)) || 0, all = field ? (await mench.links(q, { entity_in: field, entity_out: mench.SOME, type: PLACED, alone: true }, 'l.entity_out AS id')).map(r => N(r.id)) : [], { of } = all.length ? await agents.store.held() : { of: new Map() }, some = all.filter(id => of.has(id));
-    return new Map((some.length ? await mench.links(q, { entity_in: some, entity_out: mench.SOME, type: PLACED, alone: true }, 'l.entity_in AS agent, l.entity_out AS site', 'l.id') : []).map(r => [N(r.site), of.get(N(r.agent))]));
+    const field = N(await born.idOf(q, FIELD)) || 0, all = field ? (await mench.links(q, { entity_in: field, entity_out: mench.SOME, entity_type: PLACED, alone: true }, 'l.entity_out AS id')).map(r => N(r.id)) : [], { of } = all.length ? await agents.store.held() : { of: new Map() }, some = all.filter(id => of.has(id));
+    return new Map((some.length ? await mench.links(q, { entity_in: some, entity_out: mench.SOME, entity_type: PLACED, alone: true }, 'l.entity_in AS agent, l.entity_out AS site', 'l.id') : []).map(r => [N(r.site), of.get(N(r.agent))]));
   });
   const on = async site => (site ? (await sites()).get(N(site.id)) || null : null);
   // What an agent says first, as it stands on Mench: '' where nobody wrote it any. Lines that only reference are left out, and a question is marked
   async function wordsOf(agent) {
     const at = await born.idsOf(q, [WORDS, ASK]), field = N(at[WORDS.toLowerCase()]) || 0, ask = N(at[ASK.toLowerCase()]) || 0, by = [...new Set([...(await makers()).map(N), N(agent.makerId)])].filter(Boolean); if (!field) return '';
-    const alone = (a, of) => `EXISTS (SELECT 1 FROM mench.active_links ${a} WHERE ${a}.intent_in = p.id AND ${a}.entity_in = ${of} AND ${a}.type = ${MENTION} AND ${a}.entity_out IS NULL AND ${a}.intent_out IS NULL AND coalesce(${a}.value, '') = '')`;
-    const [row] = await mench.intents(q, { creator: by, if: alone('a', ':field') + ' AND ' + alone('b', ':agent') + ' AND NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = p.id AND x.type = ANY(:limits::bigint[]))', given: { field, agent: agent.id, limits: LIMITS } }, 'p.body', 'p.id DESC', 1); if (!row) return '';
+    const alone = (a, of) => `EXISTS (SELECT 1 FROM mench.active_links ${a} WHERE ${a}.intent_in = p.id AND ${a}.entity_in = ${of} AND ${a}.entity_type = ${MENTION} AND ${a}.entity_out IS NULL AND ${a}.intent_out IS NULL AND coalesce(${a}.value, '') = '')`;
+    const [row] = await mench.intents(q, { entity_creator: by, if: alone('a', ':field') + ' AND ' + alone('b', ':agent') + ' AND NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = p.id AND x.entity_type = ANY(:limits::bigint[]))', given: { field, agent: agent.id, limits: LIMITS } }, 'p.body', 'p.id DESC', 1); if (!row) return '';
     const lines = String(row.body).replace(/\r/g, '').split('\n').slice(1).map(l => { const m = /^[ \t]*@(\d+)(?:[ \t]+(\S.*))?$/.exec(l); return !m ? l : N(m[1]) === ask && m[2] ? MARK + m[2] : [field, agent.id].includes(N(m[1])) && !m[2] ? null : l; }).filter(l => l !== null).join('\n');
     return pub.named(lines, await pub.lookup(q, [lines], [])).replace(/[\u200b\u2060]/g, '').trim();
   }
@@ -55,8 +55,8 @@ module.exports = ({ q, pool, pub, agents, makers = async () => [], tasks = async
   async function who(site, me, agent) {
     const p = await spaces.now(), how = await spaces.of(me), here = p.byId.has(N(site.id)) ? new Set([N(site.id), ...spaces.under(p, N(site.id))]) : new Set(), own = [...how.in.keys()].map(id => p.byId.get(id)).filter(t => t && !t.archived).sort((a, b) => here.has(b.id) - here.has(a.id)), day = new Date(now() - LAST * 86400000).toISOString();
     const all = (await tasks(site, me).catch(e => { log('the tasks of member ' + me.id + ' could not be read: ' + e.message); return []; })).filter(t => t.forMe), mine = all.filter(t => !t.done || String(t.stateAt ? new Date(t.stateAt).toISOString() : '') > day), open = all.filter(t => !t.done && !t.under).sort((a, b) => String(a.due || a.start || '9').localeCompare(String(b.due || b.start || '9')));
-    const at = await born.idsOf(q, ['Reservations', 'Listings', 'HomeOwners', 'Guests']), of = h => N(at[h.toLowerCase()]) || 0, stands = async list => !!list && (await mench.links(q, { entity_in: list, entity_out: me.id, type: INCLUDE, alone: true }, '1', '', 1)).length > 0;
-    const about = list => `EXISTS (SELECT 1 FROM mench.active_links r JOIN mench.active_links o ON o.entity_out = r.entity_in AND o.entity_in = ${list} AND o.type = ${INCLUDE} AND o.intent_in IS NULL AND o.intent_out IS NULL WHERE r.intent_in = p.id AND r.type = ${MENTION} AND r.entity_out IS NULL AND r.intent_out IS NULL)`;
+    const at = await born.idsOf(q, ['Reservations', 'Listings', 'HomeOwners', 'Guests']), of = h => N(at[h.toLowerCase()]) || 0, stands = async list => !!list && (await mench.links(q, { entity_in: list, entity_out: me.id, entity_type: INCLUDE, alone: true }, '1', '', 1)).length > 0;
+    const about = list => `EXISTS (SELECT 1 FROM mench.active_links r JOIN mench.active_links o ON o.entity_out = r.entity_in AND o.entity_in = ${list} AND o.entity_type = ${INCLUDE} AND o.intent_in IS NULL AND o.intent_out IS NULL WHERE r.intent_in = p.id AND r.entity_type = ${MENTION} AND r.entity_out IS NULL AND r.intent_out IS NULL)`;
     const cleans = mine.length > 0 && of('Reservations') > 0 && of('Listings') > 0 && (await mench.intents(q, { id: mine.slice(0, 200).map(t => N(t.id)), if: about(of('Reservations')) + ' AND ' + about(of('Listings')) }, '1', '', 1)).length > 0;
     const onDay = t => String(t.due || t.start || '').slice(0, 10), from = await today(site), runs = how.runs.has(N(site.id)), next = open.find(t => onDay(t) >= from) || open.find(t => !onDay(t)) || null, when = next && onDay(next);      // (what was left behind on an earlier day is not what comes next)
     const is = runs ? 'runs' : cleans ? 'cleans' : own.length || mine.length ? 'works' : await stands(of('HomeOwners')) ? 'owns' : await stands(of('Guests')) ? 'stays' : 'new';
@@ -66,7 +66,7 @@ module.exports = ({ q, pool, pub, agents, makers = async () => [], tasks = async
   const said = async (site, me, agent) => { const words = await wordsOf(agent), got = words ? filled(words, await who(site, me, agent)) : null; if (words && !got) log('what agent ' + agent.id + ' says first cannot be read: its braces do not close'); return got; };
 
   // whether this agent spoke to them already: a message of its own that is kept to them. (`run`: asked again with nobody else writing, so that it is said once)
-  const heard = async (ask, me, agent) => (await mench.links(ask, { with: { p: 'intent_in' }, entity_in: me.id, type: INCLUDES_ANY, 'p.creator': agent.id, if: 'l.entity_out IS NULL AND l.intent_out IS NULL' }, '1', '', 1)).length > 0;
+  const heard = async (ask, me, agent) => (await mench.links(ask, { with: { p: 'intent_in' }, entity_in: me.id, entity_type: INCLUDES_ANY, 'p.entity_creator': agent.id, if: 'l.entity_out IS NULL AND l.intent_out IS NULL' }, '1', '', 1)).length > 0;
   /* Somebody is signed in on this site. Answers the agent where it speaks to them for the first time now, and null where there is nothing to say: { agent, hashtag }. Asked at every page they open, so what was found once is kept */
   const known = new Map(), busy = new Map();
   async function come(site, me) {

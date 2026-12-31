@@ -56,7 +56,7 @@ const asks = (views, k) => views.some(v => v.value.split('\n').slice(1).some(lin
 /** @param {{ q: Mench.Query, pool: any, idsOf: any, Say: any }} at */
 module.exports = ({ q, pool, idsOf, Say }) => {
   const field = async () => (idsOf ? N((await idsOf(q, ['MessagesViews'])).messagesviews) || 0 : 0);
-  const rows = (/** @type {Mench.Query} */ run, /** @type {number} */ id, /** @type {any} */ me) => mench.links(run, { entity_in: id, entity_out: me.id, creator: me.id, type: INCLUDE, alone: true }, 'l.id, l.num, l.value', UNDER('l'));
+  const rows = (/** @type {Mench.Query} */ run, /** @type {number} */ id, /** @type {any} */ me) => mench.links(run, { entity_in: id, entity_out: me.id, entity_creator: me.id, entity_type: INCLUDE, alone: true }, 'l.id, l.num, l.value', UNDER('l'));
   /** The views of a member as Mench holds them, in the order they were made: [{ no, value }] @param {any} me */
   async function of(me) { const id = me ? await field() : 0; return id ? (await rows(q, id, me)).map(r => ({ no: N(r.num), value: String(r.value || '') })) : []; }
   /** One made (`no` is 0), changed, or taken away (`value` is null). Gives { ok, view: its number } @param {any} site @param {any} me @param {number} no @param {string | null} value */

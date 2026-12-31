@@ -197,7 +197,7 @@ module.exports.onMench = ({ q, write, add, home, ids, said, conns, typed, signed
   const app = r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, about: r.about || '' });
   async function standing() {
     const at = await ids(), out = new Map(), lists = Object.entries(LISTS).filter(([, b]) => at[b]); if (!lists.length) return out;
-    for (const l of await mench.links(q, { with: { u: 'entity_out' }, entity_in: lists.map(([, b]) => N(at[b])), type: INCLUDE, creator: home(), alone: true }, `l.id AS link, l.entity_in, l.num, l.value, ${born.BORN('u')} AS born, ${WORD}`, 'l.id'))
+    for (const l of await mench.links(q, { with: { u: 'entity_out' }, entity_in: lists.map(([, b]) => N(at[b])), entity_type: INCLUDE, entity_creator: home(), alone: true }, `l.id AS link, l.entity_in, l.num, l.value, ${born.BORN('u')} AS born, ${WORD}`, 'l.id'))
       out.set(N(l.id), { app: { ...app(l), born: l.born }, state: lists.find(([, b]) => N(at[b]) === N(l.entity_in))[0], link: N(l.link), since: N(l.num) * 1000, lines: String(l.value || '').split('\n') });
     return out;
   }
@@ -212,8 +212,8 @@ module.exports.onMench = ({ q, write, add, home, ids, said, conns, typed, signed
   /** what somebody picked in a task of two: true for the first, false for the second, null for neither */
   async function picked(me, tag) {
     const [p] = await mench.intents(q, { named: String(tag).replace(/^#/, '') }, 'id'); if (!p) return null;
-    const options = await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE }, 'p.id', listOrder.LEADS('l'));
-    const [pick] = options.length ? await mench.links(q, { type: CHOOSE, entity_in: me.id, intent_in: p.id, intent_out: options.map(o => N(o.id)) }, 'intent_out', 'id + 0 DESC', 1) : [];
+    const options = await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, entity_type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE }, 'p.id', listOrder.LEADS('l'));
+    const [pick] = options.length ? await mench.links(q, { entity_type: CHOOSE, entity_in: me.id, intent_in: p.id, intent_out: options.map(o => N(o.id)) }, 'intent_out', 'id + 0 DESC', 1) : [];
     return pick ? String(options[0].id) === String(pick.intent_out) : null;
   }
   // entities by their numbers: { handle, name, about } as they are today, and the handle each was born with, in the letters it was born in
@@ -225,7 +225,7 @@ module.exports.onMench = ({ q, write, add, home, ids, said, conns, typed, signed
   /** The apps somebody connected that have no connector yet, each with those connections, the first asked for first; `typed`: when somebody last typed something for one */
   async function wanted() {
     const at = await ids(), all = await conns(p => !p.adapter), by = new Map(); if (!all.length) return [];
-    const fields = at.pmscredentials ? (await mench.links(q, { entity_in: at.pmscredentials, type: INCLUDE, alone: true }, 'l.entity_out AS id')).map(r => N(r.id)) : [], when = new Map(fields.length ? (await mench.links(q, { with: { c: 'id' }, entity_in: fields, entity_out: all.map(c => c.id), type: INCLUDE, alone: true, by: 'l.entity_out' }, 'l.entity_out AS id, max(c.time) AS time')).map(r => [N(r.id), new Date(r.time).getTime()]) : []);
+    const fields = at.pmscredentials ? (await mench.links(q, { entity_in: at.pmscredentials, entity_type: INCLUDE, alone: true }, 'l.entity_out AS id')).map(r => N(r.id)) : [], when = new Map(fields.length ? (await mench.links(q, { with: { c: 'id' }, entity_in: fields, entity_out: all.map(c => c.id), entity_type: INCLUDE, alone: true, by: 'l.entity_out' }, 'l.entity_out AS id, max(c.time) AS time')).map(r => [N(r.id), new Date(r.time).getTime()]) : []);
     const of = await known([...new Set(all.map(c => c.pms.id))]); for (const c of all) { const to = of.get(c.pms.id); if (!to) continue; const w = by.get(to.id) || { app: to, conns: [] }; by.set(to.id, w); w.conns.push(Object.assign(c, { typed: Math.max(when.get(c.id) || 0, new Date(c.since).getTime() || 0) })); }
     return [...by.values()].sort((a, b) => a.conns[0].id - b.conns[0].id);
   }
@@ -240,9 +240,9 @@ module.exports.onMench = ({ q, write, add, home, ids, said, conns, typed, signed
     return { text: t, wrong: [...d.wrong, ...wrong], d, hosts: d.address ? Said.hostsOf(d) : [] };
   }
   // What is never taken of anybody by a connector that was built like this (@NeverTakenByWhatIsBuilt), whoever wrote it: the births of those fields
-  const never = async () => { const at = await ids(); return new Set(at.nevertakenbywhatisbuilt ? (await mench.links(q, { with: { u: 'entity_out' }, entity_in: at.nevertakenbywhatisbuilt, type: INCLUDE, alone: true }, born.BORN('u') + ' AS born')).map(r => low(r.born)) : []); };
+  const never = async () => { const at = await ids(); return new Set(at.nevertakenbywhatisbuilt ? (await mench.links(q, { with: { u: 'entity_out' }, entity_in: at.nevertakenbywhatisbuilt, entity_type: INCLUDE, alone: true }, born.BORN('u') + ' AS born')).map(r => low(r.born)) : []); };
   // The maker's own site of an app, where Mench has it: said by the site itself, or by whoever made this Mench
-  async function siteOf(to) { const at = await ids(), may = [home(), N(await born.idOf(q, born.OWNER))].filter(Boolean); return at.siteofitsmaker ? (await mench.links(q, { entity_in: at.siteofitsmaker, entity_out: to.id, type: INCLUDE, creator: may, alone: true }, 'l.value', 'l.id')).map(l => String(l.value || '').split('\n')[0]).join(' ') : ''; }
+  async function siteOf(to) { const at = await ids(), may = [home(), N(await born.idOf(q, born.OWNER))].filter(Boolean); return at.siteofitsmaker ? (await mench.links(q, { entity_in: at.siteofitsmaker, entity_out: to.id, entity_type: INCLUDE, entity_creator: may, alone: true }, 'l.value', 'l.id')).map(l => String(l.value || '').split('\n')[0]).join(' ') : ''; }
   const proven = Object.assign(async (d, hosts, to) => Proof.proven({ hosts, pages: d.pages, known: await siteOf(to), name: to.name, read: Proof.reader(said.call) }),
     { yes: async (to, hosts) => { const at = await ids(), owners = [...new Set(await Promise.all(String(hosts).split(/,\s*/).filter(Boolean).map(Proof.ownerOf)))].filter(Boolean); if (at.siteofitsmaker && owners.length) await write(run => add(run, { id: home() }, home(), INCLUDE, { entity_in: at.siteofitsmaker, entity_out: to.id, value: owners.join(' ') })); } });
   /** tried with what each of those who asked typed, one after another, until a key opens it */

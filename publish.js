@@ -74,7 +74,7 @@ const TITLE_PLAIN = col => `btrim(substring(left(${col}, 4000) from '(?n)^(?![ \
 const TITLE = (col, me) => {
   if (!limiter || !limiter.limits.length) return TITLE_PLAIN(col);
   const at = col.includes('.') ? col.slice(0, col.lastIndexOf('.')) : 'mench.active_intents';
-  return `CASE WHEN ${me && limiter.reads ? limiter.reads(me, at) : `NOT EXISTS (SELECT 1 FROM mench.active_links lim WHERE lim.intent_in = ${at}.id AND lim.type = ANY(ARRAY[${limiter.limits.map(Number).join(',')}]::bigint[]))`} THEN ${TITLE_PLAIN(col)} END`;
+  return `CASE WHEN ${me && limiter.reads ? limiter.reads(me, at) : `NOT EXISTS (SELECT 1 FROM mench.active_links lim WHERE lim.intent_in = ${at}.id AND lim.entity_type = ANY(ARRAY[${limiter.limits.map(Number).join(',')}]::bigint[]))`} THEN ${TITLE_PLAIN(col)} END`;
 };
 
 /* ---------- the type tree: kinds, their types, and the prefix each type is written with ---------- */
@@ -83,8 +83,8 @@ const types = q => made('the types of link', () => readTypes(q));
 async function readTypes(q) {
   // Everything a kind or a type is called comes from its entity on Mench: name, cover, the first line of its bio.
   // The order is Mench's as well: the number on the link that lists it, and among equal numbers the newest link first.
-  const heads = await mench.entities(q, { id: Object.values(KIND), given: { links: LINKS, include: INCLUDE } }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio, (SELECT row_number FROM (SELECT l.entity_out, row_number() OVER (ORDER BY ${listOrder.UNDER('l')}) FROM mench.active_links l WHERE l.entity_in = :links AND l.type = :include AND l.intent_in IS NULL AND l.intent_out IS NULL) o WHERE o.entity_out = u.id LIMIT 1) AS place`);
-  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: Object.values(KIND), type: INCLUDE, alone: true }, `l.entity_in AS kind, l.entity_out AS id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio`, listOrder.UNDER('l'));
+  const heads = await mench.entities(q, { id: Object.values(KIND), given: { links: LINKS, include: INCLUDE } }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio, (SELECT row_number FROM (SELECT l.entity_out, row_number() OVER (ORDER BY ${listOrder.UNDER('l')}) FROM mench.active_links l WHERE l.entity_in = :links AND l.entity_type = :include AND l.intent_in IS NULL AND l.intent_out IS NULL) o WHERE o.entity_out = u.id LIMIT 1) AS place`);
+  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: Object.values(KIND), entity_type: INCLUDE, alone: true }, `l.entity_in AS kind, l.entity_out AS id, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio`, listOrder.UNDER('l'));
   const kinds = Object.entries(KIND).map(([key, id]) => { const h = heads.find(x => Number(x.id) === id) || {};
     return { key, id, handle: h.handle || key, name: h.name || key, cover: h.cover || '', about: String(h.bio || '').split('\n')[0], place: Number(h.place || 99), types: [] }; })
     .sort((x, y) => x.place - y.place);
@@ -114,7 +114,7 @@ async function parse(q, text) {
   }
   const read = (handles, uids, tags, pids) => Promise.all([
     handles.length + uids.length ? mench.entities(q, { if: '(lower(handle) = ANY(:handles) OR id = ANY(:uids::bigint[]))', given: { handles, uids } }, 'id, handle, name, cover') : [],
-    tags.length + pids.length ? q(`SELECT id, hashtag, creator, ${TITLE('body')} AS title FROM mench.active_intents WHERE lower(hashtag) = ANY($1) OR id = ANY($2::bigint[])`, [tags, pids]) : []]);
+    tags.length + pids.length ? q(`SELECT id, hashtag, entity_creator AS creator, ${TITLE('body')} AS title FROM mench.active_intents WHERE lower(hashtag) = ANY($1) OR id = ANY($2::bigint[])`, [tags, pids]) : []]);
   const [us, ps] = await read([...names['@']], [...ids['@']], [...names['#']], [...ids['#']]);
   // a name nobody goes by today, that an entity or an intent had before, leads to it, as its address does
   const held = new Set([...us.map(u => '@' + u.handle.toLowerCase()), ...ps.map(p => '#' + p.hashtag.toLowerCase())]), had = await whoHad(q, ['@', '#'].flatMap(s => [...names[s]].map(n => s + n)).filter(n => !held.has(n)));
@@ -159,7 +159,7 @@ const intentTag = (text, title) => { const { words, tag } = naming.nameOf(text, 
 // The names of intents and of apps are one space: /name opens the app whose handle it is, or else the intent whose hashtag it is. So
 // no intent takes the handle of an app (an entity placed under @apps), and no app the hashtag of an intent.
 const APP_NAMED = `SELECT lower(u.handle) AS h FROM mench.active_entities u WHERE (lower(u.handle) = lower($1) OR lower(u.handle) ~ ('^' || lower($1) || '[0-9]{1,5}$'))
-  AND EXISTS (SELECT 1 FROM mench.active_links al WHERE al.entity_in = ${APPS} AND al.entity_out = u.id AND al.type = ${INCLUDE} AND al.intent_in IS NULL AND al.intent_out IS NULL)`;
+  AND EXISTS (SELECT 1 FROM mench.active_links al WHERE al.entity_in = ${APPS} AND al.entity_out = u.id AND al.entity_type = ${INCLUDE} AND al.intent_in IS NULL AND al.intent_out IS NULL)`;
 const appNamed = async (q, name) => (await q(APP_NAMED.replace(" OR lower(u.handle) ~ ('^' || lower($1) || '[0-9]{1,5}$')", ''), [name])).length > 0;
 async function freeTag(q, base) {                           // the hashtag itself if nobody has it, otherwise with the next number
   const taken = new Set((await mench.intents(q, { if: `(lower(hashtag) = lower(:base) OR lower(hashtag) ~ ('^' || lower(:base) || '[0-9]{1,5}$'))`, given: { base } }, 'lower(hashtag) AS h')).map(r => r.h));
@@ -179,7 +179,7 @@ const clean = text => String(text ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm,
 const DEFAULT_LANGUAGE = 'en', CODE = { he: 'iw', id: 'in', yi: 'ji', jv: 'jw' };      // Mench's list keeps the older codes for these four
 const languages = q => made('the languages', () => readLanguages(q));
 async function readLanguages(q) {
-  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: LANGUAGES, type: INCLUDE, alone: true }, `u.id, u.handle, u.name, lower(coalesce(l.value, '')) AS code`);
+  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: LANGUAGES, entity_type: INCLUDE, alone: true }, `u.id, u.handle, u.name, lower(coalesce(l.value, '')) AS code`);
   return { ids: new Set(rows.map(r => Number(r.id))), byId: new Map(rows.map(r => [Number(r.id), { id: Number(r.id), handle: r.handle, name: r.name || r.handle, code: r.code }])),
     byCode: new Map(rows.filter(r => r.code).map(r => [r.code, { id: Number(r.id), handle: r.handle, name: r.name || r.handle, code: r.code }])) };
 }
@@ -195,7 +195,7 @@ async function spoken(q, text, parsed, code) {
 /* ---------- an intent's reference links: the ones it has, and the one a reference asks for ---------- */
 const num = x => x === null || x === undefined ? null : Number(x);
 async function linksOf(run, intent, t) {
-  return (await mench.links(run, { intent_in: intent, type: t.refIds, entity_out: mench.NONE, if: 'num_nonnulls(entity_in, intent_out) = 1' }, 'id, type, entity_in, intent_out, num, value', listOrder.LEADS('')))
+  return (await mench.links(run, { intent_in: intent, entity_type: t.refIds, entity_out: mench.NONE, if: 'num_nonnulls(entity_in, intent_out) = 1' }, 'id, entity_type AS type, entity_in, intent_out, num, value', listOrder.LEADS('')))
     .map(l => ({ id: Number(l.id), type: Number(l.type), entity_in: num(l.entity_in), intent_out: num(l.intent_out), num: num(l.num), value: l.value }));
 }
 // What a line says after the reference it opens with, every other name in it by its number, as the text itself is kept: no rename changes what the link says
@@ -221,7 +221,7 @@ async function preview(q, text, me, edit) {
   const said = await spoken(q, text.slice(0, MOST.text), parsed);                           // an intent not in English that names no language is given its language
   if (said.added) parsed = await parse(q, said.text);
   let current = null;
-  if (edit && me) { [current] = await mench.intents(q, { id: edit }, 'id, hashtag, creator'); if (!current || (Number(current.creator) !== me.id && !(await mayChange(q, me, current.id, parsed.refs)) && !(editRules.editors && await editRules.editors(q, me, current)))) current = null; }
+  if (edit && me) { [current] = await mench.intents(q, { id: edit }, 'id, hashtag, entity_creator AS creator'); if (!current || (Number(current.creator) !== me.id && !(await mayChange(q, me, current.id, parsed.refs)) && !(editRules.editors && await editRules.editors(q, me, current)))) current = null; }
   const before = current ? await linksOf(q, Number(current.id), t) : [], held = goneReaders(parsed, before), kept = new Set(held.map(l => l.id));
   const refs = parsed.refs.map(s => {
     const want = s.creates ? null : wantOf(s, current ? Number(current.id) : 0, parsed);
@@ -341,7 +341,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     if (form) { const pollId = await born.idOf(run, 'Poll'), [poll] = pollId ? await mench.entities(run, { id: pollId }, 'handle') : []; if (poll) press = '\n@' + poll.handle; }
     if (lines.length) text = text.replace(/\s+$/, '') + press + (has ? '' : '\n@' + choice.handle) + '\n' + lines.join('\n');
   }
-  if (editRules.own && !only && /_@/.test(text)) { const [p] = edit ? await mench.intents(run, { id: edit }, 'creator') : []; text = await editRules.own(run, { text, author: p ? Number(p.creator) : Number(as) || me.id, fresh: !edit, intent: Number(edit) || 0 }); }
+  if (editRules.own && !only && /_@/.test(text)) { const [p] = edit ? await mench.intents(run, { id: edit }, 'entity_creator AS creator') : []; text = await editRules.own(run, { text, author: p ? Number(p.creator) : Number(as) || me.id, fresh: !edit, intent: Number(edit) || 0 }); }
   let parsed = await parse(run, text);
   const said = only ? { text, added: null } : await spoken(run, text, parsed, language);      // its language, referenced before it is written, when it is not English and names none
   if (said.added) { text = said.text; parsed = await parse(run, text); }
@@ -352,7 +352,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
   {
     let current = null;
     if (edit) {
-      [current] = await mench.intents(run, { id: edit }, 'id, version, hashtag, creator');
+      [current] = await mench.intents(run, { id: edit }, 'id, version, hashtag, entity_creator AS creator');
       if (!current) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
       if (Number(current.creator) !== me.id && !(await mayChange(run, me, current.id, parsed.refs)) && !trusted && !(editRules.editors && await editRules.editors(run, me, current))) throw new Say(Sx('SayOnlyItsAuthorOrWhoeverMayChangeAnyCanChangeA14el', "Only its author, or whoever may change any, can change {an intent}"));
     }
@@ -438,7 +438,7 @@ async function suggest(q, sign, text, me, { reads = 'true', names = [], among = 
   if (sign === '@') {                                       // the busiest writers ahead of the rest; then what everybody knows, the best known first (@RankOfWhatEverybodyKnows), then whoever is on Mench, then what fewer know
     const ORDER = `exact DESC, starts DESC, wrote DESC, CASE WHEN rank IS NULL THEN ${SUGGESTS.known} + 1 WHEN rank > ${SUGGESTS.known} THEN rank + 1 ELSE rank END, long`;
     // (starts: a word of its name begins so, which comes before a name that has it somewhere inside a word: Nina before Dining)
-    const find = (where, args, of = last && ' AND NOT ' + last, starts = 'false') => q(`SELECT u.handle, u.name, u.cover FROM (SELECT * FROM (SELECT u.id, u.creator, u.handle, u.name, u.cover, u.bio, lower(u.handle) = $1 AS exact, (${starts}) AS starts, length(u.handle) AS long, ${rank} AS rank, (SELECT count(*) FROM mench.active_intents p WHERE p.creator = u.id) AS wrote
+    const find = (where, args, of = last && ' AND NOT ' + last, starts = 'false') => q(`SELECT u.handle, u.name, u.cover FROM (SELECT * FROM (SELECT u.id, u.entity_creator, u.handle, u.name, u.cover, u.bio, lower(u.handle) = $1 AS exact, (${starts}) AS starts, length(u.handle) AS long, ${rank} AS rank, (SELECT count(*) FROM mench.active_intents p WHERE p.entity_creator = u.id) AS wrote
         FROM mench.active_entities u WHERE ${where}${among}) u ORDER BY ${ORDER}, handle LIMIT ${SUGGESTS.weighed}) u WHERE true${skip}${of} ORDER BY ${ORDER}, handle LIMIT ${SUGGESTS.shown}`, args);
     const called = String(text || '').trim().toLowerCase().slice(0, 120).replace(/[\\%_]/g, '\\$&'), half = Math.ceil(SUGGESTS.shown / 2), just = u => u.handle.toLowerCase() === s;
     const [begun, so] = await Promise.all([find(`lower(u.handle) LIKE $2`, [s, begins]), s ? find(`lower(coalesce(u.name, '')) LIKE $2 AND NOT lower(u.handle) = $1`, [s, called]) : []]), rows = [...begun.filter(just), ...so.slice(0, half), ...begun.filter(u => !just(u))];
@@ -446,13 +446,13 @@ async function suggest(q, sign, text, me, { reads = 'true', names = [], among = 
     if (last && rows.length < SUGGESTS.shown) rows.push(...await find(`(lower(u.handle) LIKE $2 OR lower(coalesce(u.name, '')) LIKE $3)`, [s, begins, holds], ' AND ' + last));
     return rows.filter((u, i) => rows.findIndex(x => x.handle === u.handle) === i).slice(0, SUGGESTS.shown).map(u => ({ sign: '@', name: u.handle, title: u.name || '', cover: u.cover || '' }));
   }
-  const find = (where, args, order = 'length(p.hashtag), p.hashtag') => q(`SELECT p.hashtag, ${TITLE_PLAIN('p.body')} AS title FROM (SELECT p.id, p.creator, p.hashtag, p.body, lower(p.hashtag) = $1 AS exact, ${after} AS later FROM mench.active_intents p WHERE ${where} ORDER BY exact DESC, later, ${order} LIMIT ${SUGGESTS.weighed}) p
+  const find = (where, args, order = 'length(p.hashtag), p.hashtag') => q(`SELECT p.hashtag, ${TITLE_PLAIN('p.body')} AS title FROM (SELECT p.id, p.entity_creator, p.hashtag, p.body, lower(p.hashtag) = $1 AS exact, ${after} AS later FROM mench.active_intents p WHERE ${where} ORDER BY exact DESC, later, ${order} LIMIT ${SUGGESTS.weighed}) p
       WHERE ${reads}${among} ORDER BY p.exact DESC, p.later, ${order} LIMIT ${SUGGESTS.shown}`, [s, ...args]);
   const byTitle = title => `to_tsvector('simple', mench.words(p.hashtag) || ' ' || lower(p.hashtag) || ' ' || coalesce(${TITLE_INDEXED('p.body')}, '')) @@ to_tsquery('simple', $2)
       AND lower(${title}) LIKE $3 AND NOT lower(p.hashtag) LIKE $4`, words = [named$ ? several.map(w => w + ':*').join(' & ') : s + ':*', holds, begins], more = () => rows.length < SUGGESTS.shown && (s || several.join('')).length >= 2;
   const rows = await find(`lower(p.hashtag) LIKE $2`, [begins]);
   if (more()) rows.push(...await find(byTitle(TITLE('p.body')), words));
-  if (more() && me) rows.push(...await find(`${byTitle(TITLE_PLAIN('p.body'))} AND ${TITLE('p.body')} IS NULL AND (p.creator = $5 OR p.id IN (SELECT l.intent_in FROM mench.active_links l WHERE l.entity_in = $5 AND l.type = ANY($6) AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL))`, [...words, me.id, names], 'p.id DESC'));
+  if (more() && me) rows.push(...await find(`${byTitle(TITLE_PLAIN('p.body'))} AND ${TITLE('p.body')} IS NULL AND (p.entity_creator = $5 OR p.id IN (SELECT l.intent_in FROM mench.active_links l WHERE l.entity_in = $5 AND l.entity_type = ANY($6) AND l.intent_in IS NOT NULL AND l.entity_out IS NULL AND l.intent_out IS NULL))`, [...words, me.id, names], 'p.id DESC'));
   const best = await titled(q, rows.slice(0, SUGGESTS.shown));
   return best.map(p => ({ sign: '#', name: p.hashtag, title: (p.title || '').slice(0, 80) }));
 }

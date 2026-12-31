@@ -18,7 +18,7 @@ const money = (cents, cur) => { try { return new Intl.NumberFormat('en-US', { st
 
 /* step()  the number of @GuestStayDeposit.  account(p)  the Stripe connection the guests of a space pay into.  askAt(connection)  a way to ask it.  put(site, s, x, value, num)  written as the guest, in place of what stood there */
 module.exports = ({ q, pub, step, account, askAt, put, log = () => {}, now = Date.now }) => {
-  const Say = pub.Say, busy = new Set(), kept = async (s, who) => (step() ? (await mench.links(q, { type: INCLUDE, entity_in: step(), entity_out: s.id, alone: true, creator: who }, 'l.id, l.value, l.num', 'l.id DESC', 1))[0] : null) || null;
+  const Say = pub.Say, busy = new Set(), kept = async (s, who) => (step() ? (await mench.links(q, { entity_type: INCLUDE, entity_in: step(), entity_out: s.id, alone: true, entity_creator: who }, 'l.id, l.value, l.num', 'l.id DESC', 1))[0] : null) || null;
   const heard = async does => { try { return await does(); } catch (e) { if (e && e.kind) throw new Say(String(e.message).slice(0, 300)); throw e; } };      // what Stripe says no with, said to whoever asked
   const clear = async (c, cus, but = '') => { for (const card of await c.cards(cus)) if (card.id !== but) await c.detach(card.id); };
   /* A page of Stripe's own to leave a card on: its address. `cents`, `cur`: the most that may be charged; `until`: the last day it may be, in words; `name`: how the host finds the guest at Stripe; `back`: the address of the page of the stay */
@@ -39,7 +39,7 @@ module.exports = ({ q, pub, step, account, askAt, put, log = () => {}, now = Dat
   // what was charged of the deposits of these stays, by whoever runs the space: Map(a stay → [{ cents, why, time }]), the oldest first
   async function charges(ids, runners) {
     const at = N(await born.idOf(q, 'GuestStayCharge').catch(() => 0)), out = new Map(ids.map(id => [id, []])); if (!at || !ids.length) return out;
-    for (const l of await mench.links(q, { with: { c: 'id' }, type: INCLUDE, entity_in: at, entity_out: ids, alone: true, creator: runners }, 'l.entity_out, l.num, l.value, c.time', 'l.id')) out.get(N(l.entity_out)).push({ cents: N(l.num) || 0, why: String(l.value || '').replace(/^\S+\s*/, ''), time: l.time });
+    for (const l of await mench.links(q, { with: { c: 'id' }, entity_type: INCLUDE, entity_in: at, entity_out: ids, alone: true, entity_creator: runners }, 'l.entity_out, l.num, l.value, c.time', 'l.id')) out.get(N(l.entity_out)).push({ cents: N(l.num) || 0, why: String(l.value || '').replace(/^\S+\s*/, ''), time: l.time });
     return out;
   }
   // A charge, by somebody who runs the space and confirmed it: `cents` in `cur`, and `why`, what it is for. `home`: what the guest knows the home by

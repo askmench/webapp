@@ -56,7 +56,7 @@ module.exports = ({ q, read, shelf, models, percent, esc = s => String(s) }) => 
   }
   // what Genie takes of what guests pay, and what a manager does: the newest value of a link that places each (as apps/5733853.js reads the first)
   async function rates() {
-    const ids = await born.idsOf(q, Object.values(RATES)), rows = await mench.links(q, { entity_out: Object.values(ids).map(N).filter(Boolean), type: INCLUDE, alone: true, if: `coalesce(value, '') <> ''` }, 'entity_out, value', 'id + 0 DESC');
+    const ids = await born.idsOf(q, Object.values(RATES)), rows = await mench.links(q, { entity_out: Object.values(ids).map(N).filter(Boolean), entity_type: INCLUDE, alone: true, if: `coalesce(value, '') <> ''` }, 'entity_out, value', 'id + 0 DESC');
     return Object.fromEntries(Object.entries(RATES).map(([k, h]) => [k, percent((rows.find(r => N(r.entity_out) === N(ids[low(h)])) || {}).value)]));
   }
   // what can be connected: every service Mench speaks to and every AI model, in the groups the tree names first and then the others

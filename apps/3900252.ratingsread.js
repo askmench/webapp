@@ -127,7 +127,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
     const got = await portfolio.ratingTask(me, body.tag), what = String(body.do || '');
     if (!got) throw new Say(Sx('SayThatSuggestionWasNotFoundAmongYourRatings', "That suggestion was not found among your {ratings}"));
     const { task: t, K } = got, isTask = t.state !== 'suggested' && t.state !== 'dismissed';
-    const undo = async () => { for (const l of await mench.links(q, { type: LISTED, entity_out: K.dismissed, intent_out: t.intent }, 'l.id')) await mench.takeBack(q, site.id, me.id, l.id); };
+    const undo = async () => { for (const l of await mench.links(q, { entity_type: LISTED, entity_out: K.dismissed, intent_out: t.intent }, 'l.id')) await mench.takeBack(q, site.id, me.id, l.id); };
     if (what === 'make') {
       if (!K.todo) throw new Say(Sx('SayTasksAreNotSetUpOnThisMenchYet1xbe', "{Tasks} are not set up on this {Mench} yet"));
       if (!isTask) {
@@ -157,7 +157,7 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
     if (!kind || !reason) return out;
     // the review intents taken back, by the fingerprint they carried, and the live one that carries it now
     const pairs = await q(`SELECT DISTINCT ON (o.intent_in) o.intent_in AS old, n.intent_in AS new
-      FROM mench.interactions o JOIN mench.active_links n ON n.entity_in = o.entity_in AND n.type = o.entity_type AND n.value = o.value AND n.intent_in IS NOT NULL AND n.entity_out IS NULL AND n.intent_out IS NULL
+      FROM mench.interactions o JOIN mench.active_links n ON n.entity_in = o.entity_in AND n.entity_type = o.entity_type AND n.value = o.value AND n.intent_in IS NOT NULL AND n.entity_out IS NULL AND n.intent_out IS NULL
       JOIN mench.active_intents np ON np.id = n.intent_in AND np.body IS NOT NULL
       WHERE o.entity_in = $1 AND o.entity_type = $2 AND o.intent_in IS NOT NULL AND o.entity_out IS NULL AND o.intent_out IS NULL AND o.value IS NOT NULL AND o.intent_in <> n.intent_in
         AND NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE l.id = o.id)
@@ -169,10 +169,10 @@ module.exports = ({ pool, q, pub, ai, portfolio, log = () => {}, moved = () => {
     // the reasons written on the old intents and taken back with them
     const reasons = await mench.interactions(q, { intent_in: olds, entity_in: mench.SOME, intent_out: mench.NONE, if: wasPut('c', ':list::bigint[]') + ' AND NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE l.id = c.id) AND EXISTS (SELECT 1 FROM mench.interactions v WHERE v.entity_type = :removal AND v.replaces = c.id)', given: { list: [reason], removal: REMOVAL } }, 'c.id, c.entity_domain AS domain, c.entity_creator AS creator, c.entity_in, c.intent_in, c.num, c.value', 'c.id');
     // the suggested tasks that answered them: still there, and answering nothing live
-    const tasks = marker ? await q(`SELECT DISTINCT ON (c.intent_in) c.intent_in AS task, c.intent_out AS old, c.entity_domain AS domain, p.creator, p.body FROM mench.interactions c JOIN mench.active_intents p ON p.id = c.intent_in AND p.body IS NOT NULL
+    const tasks = marker ? await q(`SELECT DISTINCT ON (c.intent_in) c.intent_in AS task, c.intent_out AS old, c.entity_domain AS domain, p.entity_creator AS creator, p.body FROM mench.interactions c JOIN mench.active_intents p ON p.id = c.intent_in AND p.body IS NOT NULL
       WHERE c.entity_type = $1 AND c.intent_out = ANY($2::bigint[]) AND c.intent_in IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE l.id = c.id)
         AND EXISTS (SELECT 1 FROM mench.active_links m WHERE m.intent_in = c.intent_in AND m.entity_in = $3 AND m.entity_out IS NULL AND m.intent_out IS NULL)
-        AND NOT EXISTS (SELECT 1 FROM mench.active_links a WHERE a.intent_in = c.intent_in AND a.type = $1 AND a.intent_out IS NOT NULL)
+        AND NOT EXISTS (SELECT 1 FROM mench.active_links a WHERE a.intent_in = c.intent_in AND a.entity_type = $1 AND a.intent_out IS NOT NULL)
       ORDER BY c.intent_in, c.id DESC`, [REPLY, olds, marker]) : [];
     const done = new Set();
     for (const r of reasons) {

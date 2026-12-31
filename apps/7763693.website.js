@@ -34,7 +34,7 @@ module.exports = ({ DEV, LEGEND, beat, pool, q, sign }) => {
   }
   async function websiteOf(uid) {
     const f = await born.idOf(q, 'VerifiedWebsite').catch(() => 0); if (!f) return '';
-    const [r] = await mench.links(q, { entity_in: f, entity_out: uid, type: pub.INCLUDE, creator: { not: uid }, alone: true }, 'value', 'id + 0 DESC', 1);
+    const [r] = await mench.links(q, { entity_in: f, entity_out: uid, entity_type: pub.INCLUDE, entity_creator: { not: uid }, alone: true }, 'value', 'id + 0 DESC', 1);
     return r ? domainOf(r.value) : '';
   }
   const checked = often(() => HOUR.checks);
@@ -42,7 +42,7 @@ module.exports = ({ DEV, LEGEND, beat, pool, q, sign }) => {
   async function website(site, me, body) {
     needs(me, 'MayVerifyWebsites');
     const f = await born.idOf(q, 'VerifiedWebsite'); if (!f) throw new pub.Say(Sx('SayWebsiteChecksAreNotSetUpOnThisMenchYet1ldv', "Website checks are not set up on this {Mench} yet"));
-    const mineNow = async run => mench.links(run, { entity_in: f, entity_out: me.id, type: pub.INCLUDE, alone: true }, 'id, value');
+    const mineNow = async run => mench.links(run, { entity_in: f, entity_out: me.id, entity_type: pub.INCLUDE, alone: true }, 'id, value');
     const write = async work => { const out = await together(pool, work);
       beat.at = 0; return out; };
     if (body.remove) return write(async run => { const had = await mineNow(run); for (const h of had) await mench.takeBack(run, site.id, me.id, h.id); return { ok: true, website: '', interactions: had.length }; });

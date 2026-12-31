@@ -18,14 +18,14 @@ const N = Number, HOUR = 3600000, WEEK = 168, DAY = 24, TURN = 8 * 60000, AGAIN 
 /** what Mench says of them: app → { link, address, way } @param {Mench.Query} q @param {number} list the entity @AppServers @param {number} home the site's own @param {number[] | null} [apps] */
 async function read(q, list, home, apps = null) {
   const out = new Map(); if (!list || (apps && !apps.length)) return out;
-  for (const l of await mench.links(q, { entity_in: list, entity_out: apps || mench.SOME, type: INCLUDE, creator: [home, N(await idOf(q, OWNER))].filter(Boolean), alone: true }, 'l.id, l.entity_out, l.value', 'l.id')) { const address = WAY.rest(l.value).trim(); if (address) out.set(N(l.entity_out), { link: N(l.id), address, way: WAY.of(l.value) }); }
+  for (const l of await mench.links(q, { entity_in: list, entity_out: apps || mench.SOME, entity_type: INCLUDE, entity_creator: [home, N(await idOf(q, OWNER))].filter(Boolean), alone: true }, 'l.id, l.entity_out, l.value', 'l.id')) { const address = WAY.rest(l.value).trim(); if (address) out.set(N(l.entity_out), { link: N(l.id), address, way: WAY.of(l.value) }); }
   return out;
 }
 
 /** adapter: apps/5707023.js. listOf(): the entity @AppServers. moved(): told that something was written */
 module.exports = ({ q, adapter, write, home, listOf, moved = () => {}, now = Date.now, atOnce = 6, sleep = ms => new Promise(r => setTimeout(r, ms)), log = () => {} }) => {
   const kept = async (list, app, was, way) => { await write(run => mench.write(run, home(), home(), INCLUDE, { entity_in: list, entity_out: app, value: WAY.say(way, was.address), replaces: was.link })); moved(); };
-  const connected = async app => { const conns = N(await idOf(q, 'PMSConnections')); return !!conns && (await mench.links(q, { entity_in: app, type: INCLUDE, alone: true, if: `EXISTS (SELECT 1 FROM mench.active_links x WHERE x.entity_in = :conns AND x.entity_out = l.entity_out AND x.type = ${INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL)`, given: { conns } }, '1', '', 1)).length > 0; };
+  const connected = async app => { const conns = N(await idOf(q, 'PMSConnections')); return !!conns && (await mench.links(q, { entity_in: app, entity_type: INCLUDE, alone: true, if: `EXISTS (SELECT 1 FROM mench.active_links x WHERE x.entity_in = :conns AND x.entity_out = l.entity_out AND x.entity_type = ${INCLUDE} AND x.intent_in IS NULL AND x.intent_out IS NULL)`, given: { conns } }, '1', '', 1)).length > 0; };
   const wayAt = async (app, address) => { for (const wait of [0, AGAIN]) { if (wait) await sleep(wait); const way = await adapter.wayIn(address).catch(e => { log('[servers] the server of entity ' + app + ' could not be asked: ' + String(e && e.message).slice(0, 160)); return ''; }); if (way) return way; } return 'shut'; };
   /** the ones whose turn it is, asked how somebody gets in; what is another than Mench says is written. Gives what it did, in words. `all`: every one, whoever's turn it is */
   async function look({ all = false } = {}) {

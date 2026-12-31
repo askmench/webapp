@@ -106,7 +106,7 @@ const instep = ({ q, fared = () => {}, write, add, engine, kinds, client, read, 
   async function provenOf(at, connId) {
     const key = N(connId), had = proven.get(key); if (had) return had;
     const E = at.pmsproofs ? await engine.ids() : null, names = E ? new Map([...E.kind].map(([k, id]) => [N(id), k])) : new Map(), out = new Map();
-    if (E) for (const l of await mench.links(q, { entity_in: at.pmsproofs, entity_out: key, type: INCLUDE, alone: true, num: mench.SOME }, 'l.id, l.num, l.value, (SELECT bc.time FROM mench.interactions bc WHERE bc.id = l.id) AS at', 'l.id')) {
+    if (E) for (const l of await mench.links(q, { entity_in: at.pmsproofs, entity_out: key, entity_type: INCLUDE, alone: true, num: mench.SOME }, 'l.id, l.num, l.value, (SELECT bc.time FROM mench.interactions bc WHERE bc.id = l.id) AS at', 'l.id')) {
       const born = names.get(N(l.num)), m = /^(\d+)\D+(\d+)(?:\D+([\d-]{10}T[\d:.]+Z))?/.exec(String(l.value || '')); if (born) out.set(born, { at: new Date(l.at).getTime(), from: m && m[3] ? new Date(m[3]).getTime() : 0, read: m ? N(m[1]) : 0, put: m ? N(m[2]) : 0, link: N(l.id) }); }
     if (proven.size > 2000) proven.clear();
     proven.set(key, out); return out;

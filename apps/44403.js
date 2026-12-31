@@ -24,7 +24,7 @@ const { INCLUDE } = require('../ids');
 const KEPT = 'NextIntentReaders', ONLY = 'OnlyThisTeam', N = Number;
 module.exports = ({ q, pool, idsOf, REMOVAL, Say, Refuse }) => {
   const known = async () => { const at = await idsOf(q, [KEPT, ONLY]); return { kept: N(at[KEPT.toLowerCase()]) || 0, only: N(at[ONLY.toLowerCase()]) || 0 }; };
-  const had = (run, k, me) => mench.links(run, { type: INCLUDE, entity_in: k.kept, alone: true, entity_out: me.id }, 'l.id, l.value', 'l.id');
+  const had = (run, k, me) => mench.links(run, { entity_type: INCLUDE, entity_in: k.kept, alone: true, entity_out: me.id }, 'l.id, l.value', 'l.id');
 
   /** What this member's next new intent starts with, as the page writes it */
   async function who(me) {

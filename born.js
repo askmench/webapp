@@ -58,7 +58,7 @@ async function idsOf(q, handles) {
   const at = turn, got = new Map(want.filter(h => known.has(h)).map(h => [h, Number(known.get(h))])), learn = (/** @type {string} */ h, /** @type {any} */ id) => { if (at === turn) known.set(h, Number(id)); got.set(h, Number(id)); };
   let missing = want.filter(h => !got.has(h) && !(keep.lacks && now - (absent.get(h) || 0) < AGAIN));
   const theirs = [...heirs].filter(([, b]) => missing.includes(b)).map(([id]) => id); if (theirs.length) for (const u of await mench.entities(q, { id: theirs }, 'id')) learn(String(heirs.get(Number(u.id))), u.id);
-  if (missing.includes(OWNER)) for (const u of await mench.entities(q, { id: MENCH }, 'creator')) learn(OWNER, u.creator);
+  if (missing.includes(OWNER)) for (const u of await mench.entities(q, { id: MENCH }, 'entity_creator AS creator')) learn(OWNER, u.creator);
   if ((missing = missing.filter(h => h !== OWNER && !got.has(h))).length) {
     const gone = new Map();
     for (const r of await q(BIRTH, [missing.map(h => '@' + h)])) { if (r.live && !got.has(r.born)) learn(r.born, r.id); else if (!r.live && !gone.has(r.born)) gone.set(r.born, Number(r.id)); }

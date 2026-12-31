@@ -104,15 +104,15 @@ async function whole(url) {
     assert.strictEqual((await q(`SELECT count(*) AS n FROM mench.active_entities WHERE id = $1`, [anna]))[0].n * 1, 0, '@anna ended');
     const [k] = await q(`SELECT handle, cover, name, stats FROM mench.active_entities WHERE id = $1`, [ana]);
     assert.deepStrictEqual([k.handle, k.cover, k.name], ['ana', '🌷', 'ana'], 'her picture, his name');
-    assert.strictEqual((await q(`SELECT creator FROM mench.active_intents WHERE id = $1`, [review]))[0].creator * 1, ana, 'her intent is @ana\'s');
-    assert.strictEqual((await q(`SELECT creator FROM mench.active_entities WHERE id = $1`, [dog]))[0].creator * 1, ana, 'the entity she made is @ana\'s');
-    assert.strictEqual((await q(`SELECT count(*) AS n FROM mench.active_links WHERE $1 IN (creator, entity_in, entity_out)`, [anna]))[0].n * 1, 0, 'no link names @anna');
+    assert.strictEqual((await q(`SELECT entity_creator AS creator FROM mench.active_intents WHERE id = $1`, [review]))[0].creator * 1, ana, 'her intent is @ana\'s');
+    assert.strictEqual((await q(`SELECT entity_creator AS creator FROM mench.active_entities WHERE id = $1`, [dog]))[0].creator * 1, ana, 'the entity she made is @ana\'s');
+    assert.strictEqual((await q(`SELECT count(*) AS n FROM mench.active_links WHERE $1 IN (entity_creator, entity_in, entity_out)`, [anna]))[0].n * 1, 0, 'no link names @anna');
     assert.strictEqual((await q(`SELECT count(*) AS n FROM mench.active_links WHERE entity_in = $1 AND entity_out = $1`, [ana]))[0].n * 1, 0, 'no link of @ana to herself');
     assert.strictEqual((await q(`SELECT count(*) AS n FROM mench.active_links WHERE entity_in = $1 AND entity_out = $2`, [Guests, ana]))[0].n * 1, 1, 'under @Guests once');
-    assert.strictEqual((await q(`SELECT count(*) AS n FROM mench.active_links WHERE type = $1 AND entity_in = $2 AND entity_out = $3`, [VIEW, ana, cy]))[0].n * 1, 2, 'both views stay');
+    assert.strictEqual((await q(`SELECT count(*) AS n FROM mench.active_links WHERE entity_type = $1 AND entity_in = $2 AND entity_out = $3`, [VIEW, ana, cy]))[0].n * 1, 2, 'both views stay');
     assert.deepStrictEqual(k.stats, { [FOLLOW]: 2, [INCLUDE]: 1, [VIEW]: 2 }, 'counted on @ana: two followers, her dog, two views');
     // what named @anna by its number names @ana, by whoever said it; what was said of @ana already stands
-    const said = async f => (await q(`SELECT entity_in::int AS i, entity_out::int AS o, creator::int AS c, num::int AS n, value AS v FROM mench.active_links WHERE (entity_in = $1 OR entity_out = $1) AND num IS NOT NULL ORDER BY entity_in, entity_out`, [f])).map(r => [r.i, r.o, r.c, r.n, r.v]);
+    const said = async f => (await q(`SELECT entity_in::int AS i, entity_out::int AS o, entity_creator::int AS c, num::int AS n, value AS v FROM mench.active_links WHERE (entity_in = $1 OR entity_out = $1) AND num IS NOT NULL ORDER BY entity_in, entity_out`, [f])).map(r => [r.i, r.o, r.c, r.n, r.v]);
     assert.deepStrictEqual(await said(Rate), [[Rate, bo, cy, ana, '30'], [Rate, cy, cy, ana, '25']]); assert.deepStrictEqual(await said(Kept), [[bo, Kept, bo, ana, null]]);
     // its handle and its id lead to @ana
     assert.deepStrictEqual([...await m.mergedInto([anna])], [[anna, ana]]);
@@ -124,7 +124,7 @@ async function whole(url) {
     assert.strictEqual(await m.preview(site, other, 'anna', 'ana'), null, '@anna is no entity any more');
     // no interaction names @anna any more; a follow of her is taken back, and her dog's link changed, as @ana's
     await assert.rejects(add(bo, FOLLOW, { ui: anna, uo: bo }), new RegExp('entity ' + anna + ' does not exist'));
-    const link = async (type, ui, uo) => N((await q(`SELECT id FROM mench.active_links WHERE type = $1 AND entity_in = $2 AND entity_out = $3`, [type, ui, uo]))[0].id), counted = async () => (await q(`SELECT stats FROM mench.active_entities WHERE id = $1`, [ana]))[0].stats;
+    const link = async (type, ui, uo) => N((await q(`SELECT id FROM mench.active_links WHERE entity_type = $1 AND entity_in = $2 AND entity_out = $3`, [type, ui, uo]))[0].id), counted = async () => (await q(`SELECT stats FROM mench.active_entities WHERE id = $1`, [ana]))[0].stats;
     await add(cy, REMOVAL, { replaces: await link(FOLLOW, ana, cy) }); assert.deepStrictEqual(await counted(), { [FOLLOW]: 1, [INCLUDE]: 1, [VIEW]: 2 });
     await add(ana, INCLUDE, { ui: ana, uo: dog, v: 'our dog', replaces: await link(INCLUDE, ana, dog) }); assert.deepStrictEqual((await q(`SELECT value FROM mench.active_links WHERE entity_out = $1`, [dog])).map(r => r.value), ['our dog']);
     // the caches come back the same from the interactions

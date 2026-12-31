@@ -44,8 +44,8 @@ module.exports = ({ q, write, changes, engine, entitiesSaid, task, send, moved, 
     const tag = String(intent || '').replace(/^#/, '').toLowerCase(); if (!me || me.viaKey || !at.pmschanges || !tag) return null;
     const ch = (await changes.open(q, at, { by: me.id, states: ['asks'] })).find(c => String(c.t || '').toLowerCase() === tag);
     const [p] = ch ? await mench.intents(q, { named: tag }, 'id') : [];
-    const options = p ? await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE }, 'p.id', listOrder.LEADS('l')) : [];
-    const [pick] = options.length ? await mench.links(q, { type: CHOOSE, entity_in: me.id, intent_in: p.id, intent_out: options.map(o => N(o.id)) }, 'intent_out', 'id + 0 DESC', 1) : [];
+    const options = p ? await mench.links(q, { with: { p: 'intent_out' }, intent_in: p.id, entity_type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE }, 'p.id', listOrder.LEADS('l')) : [];
+    const [pick] = options.length ? await mench.links(q, { entity_type: CHOOSE, entity_in: me.id, intent_in: p.id, intent_out: options.map(o => N(o.id)) }, 'intent_out', 'id + 0 DESC', 1) : [];
     if (!pick) return null;
     const mine = String(options[0].id) === String(pick.intent_out), left = chosen(ch, mine), own = { id: site.id }, conn = await conns(at, ch.c), more = Object.keys(left.set).length > 0;      // (by its place: the first of the two is their own)
     await write(run => changes.put(run, own, me.id, at, [{ now: more ? { c: ch.c, obj: ch.obj, state: 'waiting', ...left, ...(ch.k ? { k: ch.k } : {}) } : null, was: [ch] }]));

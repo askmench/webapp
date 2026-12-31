@@ -70,7 +70,7 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
   const states = (/** @type {any} */ t) => [t.waits, t.now, t.done, t.closed].filter(Boolean);
   const mine = (/** @type {any} */ me) => { if (!me || !me.id || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first")); };
   const named = async (/** @type {string} */ text) => pub.named(String(text), await pub.lookup(q, [text], []));
-  const RUN = (/** @type {any} */ t) => ({ type: LISTED, entity_out: states(t), intent_in: mench.SOME, intent_out: mench.SOME });      // the links that say how a run stands
+  const RUN = (/** @type {any} */ t) => ({ entity_type: LISTED, entity_out: states(t), intent_in: mench.SOME, intent_out: mench.SOME });      // the links that say how a run stands
 
   /* ---------- how a run stands ---------- */
   /** One step as a run finds it: { id, hashtag, title, does, waits, named, lines, strange: somebody else's hand is the last on it }. `flow`: is the workflow itself as its writer left it? */
@@ -85,9 +85,9 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
   async function read(me, id) {
     const t = await at(); if (!t.run || !me || !me.id) return null;
     const [l] = await mench.links(q, { with: { c: 'id' }, ...RUN(t), entity_in: me.id, if: '(l.id = :run OR l.num = :run)', given: { run: N(id) } }, 'l.id, l.entity_out, l.intent_in, l.intent_out, l.value, c.time', 'l.id DESC', 1), [first] = l ? await mench.interactions(q, { id }, 'entity_creator AS creator, time, entity_domain AS domain') : []; if (!l || !first) return null;
-    const open = async (/** @type {number} */ x) => { const [p] = await mench.intents(q, { id: x, body: mench.SOME }, 'id, hashtag, body, creator'), body = p ? await openBody(p, me) : null; return body === null || body === undefined ? null : { id: N(p.id), hashtag: p.hashtag, creator: N(p.creator), body: String(body), title: titleIn(await named(body)).slice(0, 200) }; };
+    const open = async (/** @type {number} */ x) => { const [p] = await mench.intents(q, { id: x, body: mench.SOME }, 'id, hashtag, body, entity_creator AS creator'), body = p ? await openBody(p, me) : null; return body === null || body === undefined ? null : { id: N(p.id), hashtag: p.hashtag, creator: N(p.creator), body: String(body), title: titleIn(await named(body)).slice(0, 200) }; };
     const w = await open(N(l.intent_out)), input = N(l.intent_in) === N(l.intent_out) ? w : await open(N(l.intent_in)); if (!w || !input) return null;
-    const steps = await stepsAs(me, w, input), came = steps.length ? await mench.links(q, { type: LISTED, entity_out: t.run, entity_in: me.id, num: N(id), intent_in: steps.map(s => s.id) }, 'id, intent_in, intent_out, value', 'id') : [];
+    const steps = await stepsAs(me, w, input), came = steps.length ? await mench.links(q, { entity_type: LISTED, entity_out: t.run, entity_in: me.id, num: N(id), intent_in: steps.map(s => s.id) }, 'id, intent_in, intent_out, value', 'id') : [];
     const ends = await works.states(came.filter((/** @type {any} */ c) => c.intent_out).map((/** @type {any} */ c) => N(c.intent_out)));
     const all = steps.map(s => { const own = came.filter((/** @type {any} */ c) => N(c.intent_in) === s.id), made = N((own.filter((/** @type {any} */ c) => c.intent_out).pop() || {}).intent_out) || 0, changed = own.filter((/** @type {any} */ c) => isRef(c.value)).map((/** @type {any} */ c) => N(String(c.value).slice(1))), yes = own.some((/** @type {any} */ c) => !c.intent_out && !c.value), task = s.does === 'task' && made ? ends.get(made) || '' : '';
       return { ...s, made, changed, yes, task, over: s.does === 'yes' ? yes : s.does === 'value' ? changed.length > 0 : s.does === 'message' ? !!made : !!made && (!s.waits || yes || task === 'Finished') }; });
@@ -106,7 +106,7 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
   /** What came of a step, in words @param {any} me @param {any} s */
   async function cameOf(me, s) {
     if (s.changed.length) { const words = (await nameOf([...new Set(s.changed)])).map((/** @type {any} */ u) => u.name).join(', '); return { title: words, words }; }
-    const [p] = s.made ? await mench.intents(q, { id: s.made, body: mench.SOME }, 'id, hashtag, body, creator') : [], body = p ? await openBody(p, me) : null, words = body === null || body === undefined ? '' : await ownWords(body);
+    const [p] = s.made ? await mench.intents(q, { id: s.made, body: mench.SOME }, 'id, hashtag, body, entity_creator AS creator') : [], body = p ? await openBody(p, me) : null, words = body === null || body === undefined ? '' : await ownWords(body);
     return { title: titleIn(words).slice(0, 200), words, tag: p && p.hashtag, by: p && N(p.creator) };
   }
   // the lines of a step, with what came of the others in the place of each reference to them. A model's words, and a program's, are words: no sign in them is a reference
@@ -136,7 +136,7 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
       const fields = new Set((await memory.made('the fields there are', () => entities.under(q, FORM_SETTINGS))).map((/** @type {any} */ u) => u.id)), sets = [];
       for (const l of text.split('\n')) { const m = /^[ \t]*@(\d+)(?:[ \t]+(.*))?$/.exec(l); if (m && fields.has(N(m[1]))) sets.push({ field: N(m[1]), to: (await named((m[2] || '').trim())).replace(/\u2060/g, '') }); }
       if (!sets.length) throw new Say(Sx('SayItNamesNoFieldAndNoValueWriteEachOnALineOfIt44nn', "It names no field and no value: write each on a line of its own, the field first"));
-      const ids = [...new Set(/** @type {number[]} */ (s.named.map((/** @type {any} */ x) => x.id)))], from = ids.length ? ids : (await mench.links(q, { intent_in: r.input.id, type: MENTION, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT entity_in', 'entity_in', 60)).map((/** @type {any} */ x) => N(x.entity_in)).filter((/** @type {number} */ id) => !fields.has(id));
+      const ids = [...new Set(/** @type {number[]} */ (s.named.map((/** @type {any} */ x) => x.id)))], from = ids.length ? ids : (await mench.links(q, { intent_in: r.input.id, entity_type: MENTION, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT entity_in', 'entity_in', 60)).map((/** @type {any} */ x) => N(x.entity_in)).filter((/** @type {number} */ id) => !fields.has(id));
       const changes = []; for (const u of await nameOf(from)) { const has = []; for (const x of sets) { const f = await works.value(site, me, u.id, x.field); if (f) has.push({ ...u, field: x.field, label: f.name, was: f.was, to: x.to, pms: f.pms }); else if (ids.length) throw new Say(Sx('SayHasNoField8yk2', "{} has no field {}", u.name, ((await nameOf([x.field]))[0] || {}).name || '')); } if (has.length === sets.length) changes.push(...has); if (changes.length > MOST.named) break; }
       if (!changes.length) throw new Say(Sx('SayItNamesNoEntityWithThatFieldAndNeitherDoesTh7i98', "It names no {entity} with that field, and neither does the {intent} that set the run off"));
       return { changes: changes.slice(0, MOST.named), pms: changes.some(c => c.pms) };
@@ -188,9 +188,9 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
   const FLOW = `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :flow AND k.entity_out IS NULL AND k.intent_out IS NULL)`;      // p is a workflow: it references @AIWorkflow. (What a run made says which step it was after @WorkflowRun)
   const row = async (/** @type {any} */ p, /** @type {any} */ me) => { const body = p ? await openBody(p, me) : null; return body === null || body === undefined ? null : { id: N(p.id), hashtag: p.hashtag, body: String(body), creator: N(p.creator) }; };
   /** Is this intent a workflow? @param {any} me @param {number} id */
-  const flowAt = async (me, id) => { const t = await at(); return t.flow ? row((await mench.intents(q, { id, body: mench.SOME, if: FLOW, given: { flow: t.flow } }, 'id, hashtag, body, creator'))[0], me) : null; };
+  const flowAt = async (me, id) => { const t = await at(); return t.flow ? row((await mench.intents(q, { id, body: mench.SOME, if: FLOW, given: { flow: t.flow } }, 'id, hashtag, body, entity_creator AS creator'))[0], me) : null; };
   /** The workflow this intent of a member's replies to, where it is theirs too @param {any} me @param {number} id */
-  const above = async (me, id) => { const t = await at(); return t.flow ? row((await mench.links(q, { with: { p: 'intent_out' }, intent_in: id, type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'p.creator': me.id, if: FLOW, given: { flow: t.flow } }, 'p.id, p.hashtag, p.body, p.creator', 'l.id', 1))[0], me) : null; };
+  const above = async (me, id) => { const t = await at(); return t.flow ? row((await mench.links(q, { with: { p: 'intent_out' }, intent_in: id, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, 'p.entity_creator': me.id, if: FLOW, given: { flow: t.flow } }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator', 'l.id', 1))[0], me) : null; };
   /** Does one of these steps do more than ask? @param {any} me @param {any} w @param {any} input */
   const acts = async (me, w, input) => (await stepsAs(me, w, input)).some(s => !['ask', 'yes'].includes(s.does));
   /** A run begins: gives its number, or 0 where this intent has one under way that this server is at @param {any} site @param {any} me @param {any} w @param {any} input @param {any} [may] */
@@ -205,7 +205,7 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
   /** What its member says of it, signed in on the site: run (a workflow), yes (go on; `words` where they changed a message), end @param {any} site @param {any} me @param {{ intent?: string, run?: any, do?: string, words?: any }} body */
   async function act(site, me, body) {
     mine(me); const none = () => new Say(Sx('SayThatIsNoWorkflowOfYours', "That is no workflow of yours"));
-    if (body.do === 'run') { const [p] = await mench.intents(q, { named: String(body.intent || '').replace(/^#/, ''), creator: me.id }, 'id'), w = p ? await flowAt(me, N(p.id)) : null; if (!w) throw none();
+    if (body.do === 'run') { const [p] = await mench.intents(q, { named: String(body.intent || '').replace(/^#/, ''), entity_creator: me.id }, 'id'), w = p ? await flowAt(me, N(p.id)) : null; if (!w) throw none();
       if (!(await stepsIn(me, w, w)).length) throw new Say(harness.flowNoneSays('AIWorkflow')); const id = await start(site, me, w, w); if (!id) throw new Say(Sx('SayItIsRunningAlready', "It is running already")); return { ok: true, run: id }; }
     const id = N(body.run), r = await read(me, id); if (!r || !['now', 'waits'].includes(r.state)) throw none();
     if (body.do === 'end') { const here = going.get(id); if (here) here.end = true; else { resting.delete(id); await stands(site, me, r, 'closed', Sx('SayYouEndedIt5hgk', "you ended it")); } return { ok: true }; }
