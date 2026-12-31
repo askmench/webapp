@@ -74,3 +74,18 @@
 @media (max-width: 690px) {
   body:has(#tabpull) .ga .gaask { padding-bottom: 24px; }
 }
+.ga .galearn { background: var(--soft); }
+.ga .galearn .gawait > p { margin: 0; }
+.ga .galearn .gawait > p > a { color: var(--blue); }
+.ga .galearn label:not(.gasure) { display: grid; gap: 4px; font-size: 14px; }
+.ga .galearn label b { color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.ga .galearn .gasure { margin-left: 0; }
+.ga .galearn .field { background: var(--bg); }
+.ga .galearn details { font-size: 14px; }
+.ga .galearn summary { color: var(--blue); cursor: pointer; }
+.ga .galearn details > p { margin: 8px 0 0; }
+.ga .galearn .galtext { line-height: 1.5; overflow-wrap: anywhere; }
+.ga .galearn .galcase { display: grid; gap: 6px; margin-top: 12px; }
+.ga .galearn .galcase .gamsg { max-width: min(620px, 92%); }
+.ga .galearn .galcase .gamsg.in { justify-self: start; background: var(--bg); color: var(--ink); border: 1px solid var(--line); }
+.ga .galearn .galcase .gamsg.out { justify-self: end; background: var(--ink); color: var(--bg); border: 0; border-bottom-left-radius: 16px; border-bottom-right-radius: 5px; }

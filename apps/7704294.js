@@ -65,6 +65,7 @@ const { rank, near } = require('./7723776.context'), { fit } = require('./772377
 const { INCLUDE, LISTED_INTENT: LISTED, NEXT } = require('../ids');      // what is said of a space, an intent on a list, and what a reading leads to
 const Wants = require('./7704294.wants');                      // what guests want, which skill answers each, and the facts
 const Rules = require('./7704294.rules');                      // the rules that beat every skill
+const Learns = require('./7704294.learns');                    // what it learns from the answers a person wrote, and which topics ask to go out alone
 
 const N = Number;
 const BORN = { app: 'GenieAI', asked: 'GenieAsked', intent: 'GenieIntent', skill: 'GenieSkillUsed', sure: 'GenieConfidence', auto: 'GenieAutoReply', aside: 'ConversationAside', feature: 'GenieGuestReplies', tells: 'GenieTells', good: 'GenieDraftWasGood', bad: 'GenieDraftWasNotGood', cost: 'AICostUSD', known: 'GenieAnsweredFromFacts', person: 'GenieWaitsForAPerson', wrong: 'NeedsCare' }, LATER = ['tells', 'good', 'bad', 'cost', 'known', 'person', 'wrong'];      // (LATER: the app works on a Mench that does not hold these yet)
@@ -177,7 +178,7 @@ const sends = (r, auto) => { if (!auto || !r.reply || r.person || r.rule) return
 
 const HOUR = require('../numbers')({ readings: 'GenieReadingsAnHour' });
 /* ---------- Mench ---------- */
-module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, byWhom, comes = async () => [], wants = null, laws = null, rules = null, past = async () => new Map(), log = () => {}, moved = () => {}, now = () => Date.now(), later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), quiet = null }) => {
+module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, byWhom, comes = async () => [], wants = null, laws = null, rules = null, past = async () => new Map(), learns = null, tell = () => {}, to = async () => '', log = () => {}, moved = () => {}, now = () => Date.now(), later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), quiet = null }) => {
   const Say = pub.Say;
   wants = wants || Wants({ q, pub, born, skills, byWhom, log, tells: () => portfolio.genieTells() });
   rules = rules || Rules({ q, pub, born, byWhom, past });
@@ -319,6 +320,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const is = w ? { entity_out: U.auto, entity_in: p.id, intent_in: N(w.id) } : { entity_in: U.auto, entity_out: p.id };
     await together(pool, async run => { const had = (await mench.links(run, w ? { entity_type: LISTED, ...is, intent_out: mench.NONE } : { entity_type: INCLUDE, ...is, alone: true }, 'l.id', 'l.id')).map(r => N(r.id)), last = on ? had.pop() : undefined;
       await mench.takeBack(run, site.id, me.id, had); if (on) await mench.write(run, site.id, me.id, w ? LISTED : INCLUDE, { ...is, value: String(sure), replaces: last }); });
+    if (w) await learned().said(site, me, p, N(w.id), on);      // (it asks no more to go out alone, or goes on asking)
     log('[genie] member ' + me.id + ' switched answering by itself ' + (on ? 'on at ' + sure : 'off') + (w ? ' about #' + w.tag : '') + ' for space ' + p.id);
     return { ok: true, auto: await autoOf(p) };
   }
@@ -420,7 +422,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
       auto: await autoOf(p), can: { set: within(me, SENDS, p), answer: within(me, WRITES, p), teach: within(me, TEACHES, p) || may(me, 'MayWriteSkills') }, skills: (await skills.forSpace(p, p.listings || [])).length,
       chats: chats.map(c => { const f = firsts.get(c.first); return { key: c.key, title: f ? one(f.asked, 90) : '', time: f ? f.time : null, turns: c.turns }; }).filter(c => c.title),
       chat: open && turnIds.length ? { key: open, ...ctx, turns: turnIds.map(id => turns.get(id)).filter(Boolean).map(({ where, ...t }) => t) } : undefined,
-      waiting: await waitingFor(me, p) };
+      waiting: await waitingFor(me, p), learned: await learned().waiting(me, p) };
   }
   // the stays of a property the chat can be about
   async function stays(me, query = {}) {
@@ -638,6 +640,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (what === 'answers') return wants.put(site, me, body);
     if (what === 'fact') return wants.fact(site, me, body);
     if (what === 'leave') return wants.leave(site, me, body);
+    if (what === 'learned' || what === 'alone') return learned().answer(site, me, body).then(r => { moved(); return r; });
     if (what === 'good' || what === 'bad') return judge(site, me, body, what);
     if (what !== 'send' && what !== 'dismiss') throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this {app} does"));
     if (pages) { const [i] = await mench.intents(q, { named: String(body.reading || '').replace(/^#/, '').slice(0, 60), body: mench.SOME }, 'id'), k = i ? (await readingsOf([N(i.id)])).get(N(i.id)) : null, done = k && await pages.act(site, me, what, k, N(i.id), body.text); if (done) return done; }      // asked on the page of a stay
@@ -683,8 +686,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   async function count(me) {
     if (!me) return 0;
     const seen = new Set();
-    for (const p of await skills.spacesOf(me)) for (const w of await waitingFor(me, p)) seen.add(w.reading);
-    return seen.size;
+    let own = 0; for (const p of await skills.spacesOf(me)) { for (const w of await waitingFor(me, p)) seen.add(w.reading); const l = await learned().waiting(me, p); own += l.skills.length + l.outs.length; }
+    return seen.size + own;
   }
   // what Genie AI made of a conversation, for Messages: its newest reading and where it stands, or null
   async function ofThread(me, tag) {
@@ -700,7 +703,9 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     return k ? { reading: k.tag, state: st.state === 'edited' ? 'sent' : st.state, current: st.message === saidOf(f.row), review: f.row.kind === REVIEWS || undefined, intent: k.intent, want: k.want, skill: k.skill, known: k.known, confidence: k.confidence, reply: k.reply, note: k.note, person: k.person, law: k.law, facts: k.facts, rule: k.rule } : null;
   }
 
+  // what it learned, and the topics that ask to go out alone (apps/7704294.learns.js)
+  const learned = () => learns || (learns = Learns({ q, pool, pub, born, skills, wants, inbox, ai, tell, page: to, log, now, genie: { lookBack, autoOf, setAuto, person, entities, withHandle, feature: BORN.feature } }));
   const readBy = me => ai.featureBy(me, BORN.feature, true);      // whose AI model reads for a member, and whether they turned that on
-  return { page, stays, known, tells, act, ask, guest, setAuto, setTell, tellsFor, autoOf, readBy, count, heard, consider, missed, ofThread, lookBack, STANDS, waitingFor, withPages, withAdds, standing, stand, reading, readingsOf, entities, wants, place, factsFor, skillsFor };
+  return { page, stays, known, tells, learn: site => learned().run(site), behind: (site, me, x) => learned().behind(site, me, x), act, ask, guest, setAuto, setTell, tellsFor, autoOf, readBy, count, heard, consider, missed, ofThread, lookBack, STANDS, waitingFor, withPages, withAdds, standing, stand, reading, readingsOf, entities, wants, place, factsFor, skillsFor };
 };
 require('../numbers').live(module.exports, { BORN, STANDS, WHERE, TELLS, OF, MOST, SURE, get FRESH() { return WAITS.fresh; }, READS, catalogue, factsText, askFor, askForReview, readAnswer, settled, stoodOn, replyOf, sends });

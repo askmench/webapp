@@ -4,7 +4,8 @@
                          stay of it. Each answer says the skill it went by, or that it is from the listing and the stay alone, how sure
                          it is and what is left for a person. Where nothing answers, it says so, with a way to add a skill. A chat is kept, and the earlier ones are a press away
        waiting for you   Genie AI's answers to guests' messages that no person has sent yet: the message, what the guest
-                         wants, the skill, the answer to change or send as it is, or to set aside
+                         wants, the skill, the answer to change or send as it is, or to set aside. Over them, for whoever runs the space, the
+                         skills it learned and suggests, and the topics it asks to answer alone (apps/7704294.learns.js)
        what guests want  the tree of what guests want, each with the skill that answers it in the space, for whoever runs the space to
                          write one, choose one it has, or take one out; and the facts its skills work with (apps/7704294.wants.js)
        how it works      who reads for the member, whether guests' messages are read by themselves (an AI feature of
@@ -24,7 +25,7 @@
     else if (ga.chat) { ga.chat = ''; ga.turns = []; }
     if (ga.listing && !r.listings.some(l => l.h === ga.listing)) { ga.listing = ''; ga.stay = ''; ga.stays = null; }
     if (ga.listing && ga.stays === null) gaStays();
-    const tab = partAt('genieai'); partNums.waiting = r.waiting.length;
+    const tab = partAt('genieai'); partNums.waiting = r.waiting.length + (r.learned ? r.learned.skills.length + r.learned.outs.length : 0);
     if (tab === 'how') gaTells();
     if (tab === 'wants') gaWants();
     const pick = r.spaces.length > 1 ? '<select class="field gaspace" data-gaspace aria-label="' + Hx('SaySpace', "{Space}") + '">' + r.spaces.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === r.space ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '';
@@ -125,7 +126,37 @@
     + gaWant(t.want) + (t.intent ? '<small>' + esc(t.intent) + '</small>' : '');
   const gaLeft = t => (t.reply && t.person ? '<p class="galeft">' + pic('GenieWaitsForAPerson') + ' <span>' + esc(t.person) + '</span></p>' : '');
   const gaTurn = t => '<div class="gaturn"><div class="gamsg in"><p>' + gaText(t.asked) + '</p></div><div class="gamsg out' + (t.reply ? '' : ' none') + '"><p>' + gaText(t.reply || t.note || '') + '</p>' + gaLeft(t) + '<div class="gameta">' + gaMeta(t) + '</div>' + gaStands(t) + lawKept(t.law) + '</div></div>';
-  function gaWaiting(r) {
+  /* What it asks whoever runs the space (apps/7704294.learns.js): a skill it learned from what guests were answered by a person, to read whole, change and approve, with the one it betters and those answers a press away; and
+     a topic it was right about often enough to answer it alone */
+  function gaLearned(r) {
+    const l = r.learned || { skills: [], outs: [] }; if (!l.skills.length && !l.outs.length) return '';
+    const field = (what, label, value, rows) => '<label><b>' + label + '</b>' + (rows ? '<textarea class="field" data-galf="' + what + '" rows="' + rows + '">' + esc(value) + '</textarea>' : '<input class="field" type="text" data-galf="' + what + '" value="' + esc(value) + '">') + '</label>';
+    return '<ul class="galist galearn">' + l.outs.map(o => '<li class="gawait" data-gaout="' + esc(o.topic) + '"><p class="gawhead"><b>' + Hx('SayMayGenieAIAnswerThisAlone81gh', "May {Genie AI} answer this alone?") + '</b></p><p>' + gaWant({ tag: o.topic, name: o.name }) + ' ' + Hx('SayInTheLastDaysOfItsAnswersAboutThisWereLooked1l5o', "In the last {} days {} of its answers about this were looked at, and at least {} of 100 were right.", n(l.days), n(o.looked), n(l.right)) + ' <a href="' + esc(urlOf('geniescorecard')) + '">' + Hx('SayReadThem', "Read them") + '</a></p>'
+        + '<label class="gasure"><span>' + Hx('SayItSendsItsAnswerToTheGuestByItselfWhenItIsAt8xbw', "It sends its answer to the {guest} by itself when it is at least") + '</span><input class="field" type="number" min="50" max="100" step="1" value="' + esc(o.sure) + '" data-gaoutsure><span>' + Hx('SaySure7c7f', "% sure") + '</span></label>'
+        + '<p class="gawgo"><button type="button" class="btn small line" data-gaoutno>' + Hx('SayGoOnAskingMe', "Go on asking me") + '</button><button type="button" class="btn small" data-gaoutyes>' + icon('check') + ' ' + Hx('SayLetItAnswer', "Let it answer") + '</button></p></li>').join('')
+      + l.skills.map(s => '<li class="gawait" data-galearned="' + esc(s.tag) + '" data-version="' + esc(s.version) + '"><p class="gawhead"><b>' + (s.was ? Hx('SayABetterSkillFromWhatYourGuestsWereAnswered5wh5', "A better {skill}, from what your {guests} were answered") : Hx('SayANewSkillFromWhatYourGuestsWereAnswered9psh', "A new {skill}, from what your {guests} were answered")) + '</b>' + gaWant(s.want) + '<small>' + esc(ago(s.time)) + '</small></p>'
+        + '<p>' + (s.guests === 1 ? Hx('Say1GuestAskedAboutThis9ain', "1 {guest} asked about this.") : Hx('SayGuestsAskedAboutThis9a94', "{} {guests} asked about this.", n(s.guests))) + (s.why ? ' ' + esc(s.why) : '') + '</p>'
+        + field('name', Hx('SayName', "Name"), s.name) + field('when', Hx('SayWhenItApplies', "When it applies"), s.when, 2) + field('how', Hx('SayWhatGenieSaysOrDoes5ey1', "What {Genie} says or does"), s.how, Math.min(14, 3 + Math.ceil(s.how.length / 90)))
+        + (s.was ? '<details><summary>' + Hx('SayTheSkillToday45t1', "The {skill} today: {}", esc(s.was.name)) + '</summary><p class="dim">' + esc(s.was.when) + '</p><p class="galtext">' + gaText(s.was.how) + '</p></details>' : '')
+        + '<details data-galcases><summary>' + Hx('SayWhatTheyAskedAndWhatTheyWereAnswered0nm8', "What they asked, and what they were answered") + '</summary><div><p class="dim">' + Hx('SayReading92hy', "Reading…") + '</p></div></details>'
+        + '<p class="gawgo"><button type="button" class="btn small line" data-galno>' + Hx('SayNotASkill', "Not {a skill}") + '</button><button type="button" class="btn small" data-galyes>' + icon('check') + ' ' + Hx('SayApprove', "Approve") + '</button></p></li>').join('') + '</ul>';
+  }
+  // the conversations it learned from, read when they are asked for
+  document.addEventListener('toggle', async e => { const d = e.target; if (!d.dataset || d.dataset.galcases === undefined || !d.open || d.dataset.read) return; d.dataset.read = '1';
+    const r = await ask('/api/genieai/learned?space=' + encodeURIComponent(ga.data.space) + '&skill=' + encodeURIComponent(d.closest('[data-galearned]').dataset.galearned)), at = d.lastElementChild; if (!at) return;
+    at.innerHTML = !r || !r.ok ? '<p class="dim">' + esc((r && r.error) || Tx('SayThatCouldNotBeReadTryAgainInAMoment8e6z', "That could not be read. Try again in a moment")) + '</p>' : r.cases.map(c => '<div class="galcase"><p class="gawhead"><b>' + esc(c.listing) + '</b><small>' + esc(ago(c.time)) + '</small><a href="' + esc(chatHref('in:' + c.thread)) + '">' + Hx('SayOpenTheConversation', "Open the {conversation}") + '</a></p><div class="gamsg in"><p>' + gaText(c.asked) + '</p></div><div class="gamsg out"><p>' + gaText(c.answered) + '</p></div></div>').join(''); }, true);
+  // what whoever runs the space says to one of them: it is gone from the list at once, and back where that is refused
+  const gaSay = (li, body, says) => void goneTell(li, { says, to: '/api/genieai', body: { ...body, space: ga.data.space } });
+  document.addEventListener('click', async e => {
+    const out = e.target.closest && e.target.closest('[data-gaout]'), li = out || (e.target.closest && e.target.closest('[data-galearned]')); if (!li || !e.target.closest('button')) return; const is = k => !!e.target.closest('[data-' + k + ']'), name = (li.querySelector('.skchip') || {}).textContent || '';
+    if (is('gaoutno')) return gaSay(li, { do: 'alone', topic: out.dataset.gaout, yes: false }, Tx('SayItGoesOnAskingYou', "It goes on asking you"));
+    if (is('gaoutyes')) { const k = Number(li.querySelector('[data-gaoutsure]').value) || 0; if (await sure(Tx('SayLetGenieAIAnswerAloneAboutThis9ku0', "Let {Genie AI} answer alone about this?"), Tx('SayLetItAnswer', "Let it answer"), Tx('SayWhenItIsAtLeastSureItsAnswerGoesToTheGuestWi7ztb', "{}: when it is at least {}% sure, its answer goes to the {guest} with nobody reading it first. What comes under a rule still waits for you, and you take this back in {Genie Scorecard}.", name.trim(), n(k)))) gaSay(li, { do: 'alone', topic: out.dataset.gaout, yes: true, sure: k, confirmed: true }, Tx('SayItAnswersTheseAloneNow', "It answers these alone now")); return; }
+    const of = { do: 'learned', skill: li.dataset.galearned, version: li.dataset.version }, val = k => li.querySelector('[data-galf="' + k + '"]').value.trim();
+    if (is('galno')) return gaSay(li, { ...of, yes: false }, Tx('SaySetAsideTheSkillStaysAsItIs6lzg', "Set aside. The {skill} stays as it is"));
+    if (is('galyes')) return gaSay(li, { ...of, yes: true, name: val('name'), when: val('when'), how: val('how') }, Tx('SayApprovedItIsInPlaceFromNowOn8j3q', "Approved. It is in place from now on"));
+  });
+  const gaWaiting = r => { const learned = gaLearned(r); return learned + (r.waiting.length || !learned ? gaDrafts(r) : ''); };
+  function gaDrafts(r) {
     if (!r.waiting.length) return '<div class="empty"><b>' + Hx('SayNothingWaitsForYou', "Nothing waits for you") + '</b>' + (r.reader && r.reader.on ? Hx('SayEachNewMessageAndReviewOfAGuestOfAListingGen7ggd', "Each new {message} and {review} of {a guest} of {a listing} {Genie} is on for is read as it arrives. An answer no person has sent yet is listed here.") : Hx('SayGenieAIReadsNoGuestMessageByItselfYetHowItWo5qhe', "{Genie AI} reads no {guest} {message} by itself yet. How it works says how to turn that on.")) + '</div>';
     return '<ul class="galist">' + r.waiting.map(w => '<li class="gawait" data-gaw="' + esc(w.reading) + '"><p class="gawhead"><b>' + esc(w.page ? [w.title, pfDay(w.in) + ' → ' + pfDay(w.out)].filter(Boolean).join(', ') : w.home ? Tx('SaySomebodyInTheHome', "Somebody in the home") : w.title) + '</b>' + (w.page ? '<i class="skchip">' + pic('YourStay') + ' ' + Hx('SayTheirPage', "Their page") + '</i>' : w.home ? '<i class="skchip">' + pic('HomeCodes') + ' ' + esc(W('HomeCodes')) + '</i>' : w.text ? '<i class="skchip">' + Hx('SayText', "Text") + '</i>' : w.review ? '<i class="skchip">' + Hx('SayReview', "{Review}") + '</i>' : '') + (w.listing ? '<i class="skchip">' + esc(w.listing) + '</i>' : '') + '<small>' + esc(w.time ? ago(w.time) : '') + '</small>' + (w.page ? '<button type="button" class="linkish gawopen" data-pfbook="' + esc(w.stay) + '">' + Hx('SayOpenTheReservation', "Open the {reservation}") + '</button>' : w.home ? '' : '<a href="' + esc(chatHref('in:' + w.thread)) + '">' + (w.review ? Hx('SayOpenTheReview', "Open the {review}") : Hx('SayOpenTheConversation', "Open the {conversation}")) + '</a>') + '</p>'
       + '<div class="gamsg in"><p>' + gaText(w.asked) + '</p></div>'
