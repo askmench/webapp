@@ -55,7 +55,7 @@ const CITY = {
   'ctax-cap': ['Add the city’s lodging tax of {v} to a short stay in {place}', 'It is the city’s own tax, charged on what the guest pays. See whether the platform collects it, and collect it yourself on direct bookings.'],
   'ctax-yes': ['Add the city’s lodging tax to a short stay in {place}', 'It is the city’s own tax, charged on what the guest pays. See whether the platform collects it, and collect it yourself on direct bookings.']
 }
-const camel = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, '').replace(/[^A-Za-z0-9]+/g, ' ').trim().split(' ').map(w => w[0].toUpperCase() + w.slice(1)).join('')
+const camel = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’'ʻ‘]/g, '').replace(/[^A-Za-z0-9]+/g, ' ').trim().split(' ').map(w => w[0].toUpperCase() + w.slice(1)).join('')
 const short = (s, n) => { let out = ''; for (const w of s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, '').split(/[^A-Za-z0-9]+/).filter(Boolean)) { const c = w[0].toUpperCase() + w.slice(1); if ((out + c).length > n) break; out += c } return out }
 const handleOf = name => { const h = camel(name); return h.length <= 50 ? h : short(name, 50) }
 const Q = new Map(QUESTIONS.map(q => [q.key, q])), A = new Map(), used = new Set(), intents = [], entities = []
