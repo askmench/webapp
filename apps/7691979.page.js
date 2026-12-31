@@ -19,7 +19,7 @@
   const tmKind = c => c.to && c.is !== 'elsewhere' ? 'moved' : !c.task && c.is === 'hidden' ? 'shut' : !c.task || c.to ? 'none' : c.is === 'cancelled' ? 'cancelled' : low(c.task.state);
   const tmSign = { cancelled: 'times', finished: 'check', moved: 'arrow-right', shut: 'lock' };
   // what is said in full, and in short where there is little room: tmFit chooses
-  const tmTwo = (full, short) => '<span>' + full + '</span><i>' + short + '</i>', tmOf = d => (d.length > 10 ? new Date(d) : new Date(d + 'T12:00:00')).getDate();
+  const tmTwo = (full, short) => '<span>' + full + '</span><b>' + short + '</b>', tmOf = d => (d.length > 10 ? new Date(d) : new Date(d + 'T12:00:00')).getDate();
   const tmMark = (kind, d) => (tmSign[kind] ? icon(tmSign[kind]) : '') + (kind === 'none' ? '–' : kind === 'shut' ? '' : tmTwo(esc(tmDay(d)), tmOf(d)));
   // one of them in its day: a press opens the task, or the reservation where there is no task
   function tmCell(c, day, at) {

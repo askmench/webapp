@@ -92,9 +92,6 @@ module.exports = {
     { handle: 'FirstWordsOfAnAgent', name: 'First words of an agent', cover: 'far fa-message-smile', under: [['ContextEnds', 34]], bio: 'What {an agent} says to somebody who logs in for the first time on {a site} it welcomes: {an intent} that references this and that {agent}, each alone on a line. What stands in double braces is filled in for whoever reads it. No {AI model} writes it, so it costs nothing.' },
     { handle: 'WhenSomebodyComesIn', name: 'Somebody Comes In', cover: 'far fa-door-open', under: [['WhatAChangeSetsOff', 19]], bio: 'Somebody who is logged in opened a page of {a site}, and its {agent} never wrote to them.' },
     { handle: 'WelcomeWhoComesIn', name: 'Welcome Whoever Comes In', cover: 'far fa-hand-wave', under: [['WhenSomebodyComesIn', 1]], bio: 'The {agent} that the {site} chose writes to them in {Messages}, once.' },
-    // the two columns of Task Mapper before its days
-    { handle: 'CheckoutColumnsIntents', name: '{Intents}', cover: 'far fa-table-columns', under: [['CheckoutColumns', 6]], bio: 'Every {intent} that a {custom field} of the {listing} names, whatever the field is called.' },
-    { handle: 'CheckoutColumnsEntities', name: '{Entities}', cover: 'far fa-table-columns', under: [['CheckoutColumns', 7]], bio: 'Every {entity} that a {custom field} of the {listing} names, whatever the field is called.' },
   ],
   // what a lead would be: the kinds of person that People has a tab for
   /** @type {any[][]} */ links: [['LeadKinds', 'TeamUsers', 2], ['LeadKinds', 'HomeOwners', 3], ['LeadKinds', 'Guests', 4],
@@ -103,9 +100,7 @@ module.exports = {
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ apart: [
     // Next and Previous (apps/31916.js) hold what these two lists of an intent held: Replies, and References (12840)
-    [ID.INTENT_MENU, ID.REPLIES], [ID.INTENT_MENU, 12840],
-    // Task Mapper says what the custom fields of a listing name in two columns, whatever the field is called
-    ['CheckoutColumns', 'CheckoutColumnsTemplate'], ['CheckoutColumns', 'workspace'], ['CheckoutColumns', 'CheckoutColumnsGivenTo']],
+    [ID.INTENT_MENU, ID.REPLIES], [ID.INTENT_MENU, 12840]],
   /** @type {any[][]} */ merged: [],
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
@@ -134,10 +129,6 @@ module.exports = {
     { intent: 'GiveEveryCheckoutItsCleaning', was: '- What a person changed stays: a title somebody gave, a task somebody cancelled.', now: '- Each stands in the {space} its {listing} names, and is given to whoever that {listing} names beside it. Where it names the {space} alone, the cleaning is nobody\'s yet, and whoever in the {space} wants it takes it.\n- What a person changed stays: a title somebody gave, the day it is due, who has it, {a task} somebody cancelled.' },
     { intent: 'GiveWorkAndSeeItDone', was: 'Every project has both of its own, and Unassigned shows what nobody has taken yet.', now: 'Every {space} has both of its own, and Unassigned shows what nobody has taken yet.\n- What nobody has taken in {a space} you are in stands in your own list too, under what you have to do. One press takes it, and from then on it is yours.' },
     { intent: 'GiveWorkAndSeeItDone', was: 'everyone in its project is told in Messages, and one press takes it.', now: 'everyone in its {space} is told in {Messages}, and one press takes it. On {a site} with {an agent} that welcomes you, that {agent} tells them by email and on their phone too, and again when {a task} nobody took starts soon.' },
-    // what a line of Task Mapper says before its days
-    { handle: 'TaskMapper', was: 'with the template of its cleanings, the {space} they go into and who gets them, a column', now: 'with every {intent} and every {entity} its {custom fields} name, a column' },
-    { handle: 'CheckoutColumns', was: 'each {listing}, the template of its cleanings, the {space} they go into, who gets them, and how many', now: 'each {listing}, every {intent} and every {entity} its {custom fields} name, and how many' },
-    { intent: 'GiveEveryCheckoutItsCleaning', was: '- A line begins with the template of the cleanings of that {listing}, the {space} they go into and who gets them, as the {listing} says in its {custom fields}.', now: '- A line begins with every {intent} and every {entity} the {custom fields} of that {listing} name, whatever the field is called: the template of its cleanings, the {space} they go into, who gets them.' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
