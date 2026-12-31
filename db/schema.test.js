@@ -40,8 +40,8 @@ async function whole(url) {
 
     // the app an interaction was written through: one that is no entity is written as none, and so is a writer that says nothing of it
     const app = await entity('Reader\nR\nReader'), via = [await add(ben, start, { ui: ben, pi: a }, app), await add(ben, start, { ui: ben, pi: root }, 999999), await add(ben, IN, { ui: field, uo: ben })];
-    assert.deepStrictEqual((await q('SELECT app::int FROM mench.interactions WHERE id = ANY($1) ORDER BY id', [via])).map(r => r.app), [app, 0, 0]);
-    await q('BEGIN; INSERT INTO mench.interactions (id, time, domain, creator, type, entity_in, entity_out, app) VALUES (1000000, now(), 12274, 12274, 4230, 12274, 4230, NULL); ROLLBACK');
+    assert.deepStrictEqual((await q('SELECT entity_app::int AS app FROM mench.interactions WHERE id = ANY($1) ORDER BY id', [via])).map(r => r.app), [app, 0, 0]);
+    await q('BEGIN; INSERT INTO mench.interactions (id, time, entity_domain, entity_creator, entity_type, entity_in, entity_out, entity_app) VALUES (1000000, now(), 12274, 12274, 4230, 12274, 4230, NULL); ROLLBACK');
 
     // an interaction is an entity, an intent, a removal, or a link of a type under one of the four kinds
     await no('MT001', ben, field, { ui: field, uo: ben });                 // an entity that is no type
@@ -65,7 +65,7 @@ async function whole(url) {
 
     await no('23514', ada, REMOVAL); await no(/entity 999 does not exist/, ada, start, { ui: 999, pi: root }); await no(new RegExp('intent ' + b + ' does not exist'), ada, next, { pi: root, po: b }); await no(/type 999 is not an entity/, ada, 999, { pi: root, po: a });
     await no('23505', S, S, { v: '@ADA\nA\nImpostor' }); await no('23514', ada, INTENT, { v: '#12345\nAll digits' }); await no('23514', S, S, { v: '@Instagram.\nx\nx' }); await no('23514', S, S, { v: '@bad_name\nx\nx' });
-    for (const change of ['UPDATE mench.interactions SET creator = 99', `UPDATE mench.interactions SET value = E'#Edited\\nIn place'`, 'UPDATE mench.interactions SET app = 12', 'DELETE FROM mench.interactions']) await assert.rejects(q(change + ' WHERE id = ' + root), /append-only/, change);
+    for (const change of ['UPDATE mench.interactions SET entity_creator = 99', `UPDATE mench.interactions SET value = E'#Edited\\nIn place'`, 'UPDATE mench.interactions SET entity_app = 12', 'DELETE FROM mench.interactions']) await assert.rejects(q(change + ' WHERE id = ' + root), /append-only/, change);
 
     // the caches, made again from the interactions alone, hold what they held
     const snap = async () => JSON.stringify(await q(`SELECT (SELECT json_agg(u ORDER BY id) FROM mench.active_entities u) AS u, (SELECT json_agg(p ORDER BY id) FROM mench.active_intents p) AS p, (SELECT json_agg(l ORDER BY id) FROM mench.active_links l) AS l`)), before = await snap();

@@ -75,7 +75,7 @@ function make() {
       if (/^SELECT l\.id, l\.entity_out, l\.creator FROM mench\.active_links/.test(sql)) return links.filter(fits(sql, args));
       if (/^SELECT l\.entity_in, l\.entity_out, l\.value, l\.creator FROM mench\.active_links/.test(sql) && args.some(a => inc(a, 3288))) return team.flatMap(m => (m.by || []).map(([field, value, creator = 77]) => ({ entity_in: field, entity_out: m.id, value, creator })));
       if (/^SELECT l\.entity_in, l\.entity_out, l\.value FROM mench\.active_links/.test(sql) && args.some(a => inc(a, 340))) return links.filter(l => l.entity_in === 340 && args.some(a => inc(a, l.creator))).reverse();
-      if (/^SELECT c\.creator AS by, c\.time AS at FROM mench\.interactions/.test(sql)) return links.filter(l => args.some(a => inc(a, l.id))).map(l => ({ by: l.creator, at: '2026-12-01' }));
+      if (/^SELECT c\.entity_creator AS by, c\.time AS at FROM mench\.interactions/.test(sql)) return links.filter(l => args.some(a => inc(a, l.id))).map(l => ({ by: l.creator, at: '2026-12-01' }));
       if (/^SELECT l\.entity_in, l\.entity_out, l\.value FROM mench\.active_links/.test(sql)) return links.filter(l => l.value !== null && inc(args[0], l.entity_in) && inc(args[1], l.entity_out) && inc(args[2], l.creator)).reverse();
       if (/l\.value IS NULL AND l\.entity_in IS NOT NULL/.test(sql)) return links.filter(l => l.value === null && inc(args[0], l.entity_out) && inc(args[1], l.creator));
       if (/l\.num IS NOT NULL/.test(sql)) return links.filter(l => l.num !== null && inc(args[0], l.entity_out) && inc(args[1], l.entity_in) && inc(args[2], l.creator));

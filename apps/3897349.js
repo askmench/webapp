@@ -57,7 +57,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
   async function trendFresh(site) {
     const list = await born.idOf(q, 'WhatMakesAnIntentTrend'), W8 = new Map((await entities.under(q, list)).map(x => [x.id, Number(x.value)]).filter(([, n]) => n > 0)), since = `c.time > now() - interval '${Number(TREND.hours)} hours'`;
     const read = async own => q(`SELECT coalesce(l.intent_out, l.intent_in) AS intent, l.type, count(*) AS n FROM mench.interactions c JOIN mench.active_links l ON l.id = c.id
-        WHERE ${since} AND l.type = ANY($1) AND ${MEANT} AND (l.intent_out IS NOT NULL OR l.intent_in IS NOT NULL)${own ? ' AND c.domain = $2' : ''} GROUP BY 1, 2`, own ? [[...W8.keys()], site.id] : [[...W8.keys()]]);
+        WHERE ${since} AND l.type = ANY($1) AND ${MEANT} AND (l.intent_out IS NOT NULL OR l.intent_in IS NOT NULL)${own ? ' AND c.entity_domain = $2' : ''} GROUP BY 1, 2`, own ? [[...W8.keys()], site.id] : [[...W8.keys()]]);
     let rows = await read(true);
     if (new Set(rows.map(r => r.intent)).size < 8) rows = await read(false);
     const score = new Map();

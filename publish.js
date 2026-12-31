@@ -44,7 +44,7 @@ async function lookup(q, texts, entityIds = []) {
     if (gone.size > 20000) gone.clear();
     for (const [sign, slot, type, others] of [['@', 'entity_in', ENTITY, 'c.entity_out IS NULL AND c.intent_in IS NULL'], ['#', 'intent_in', INTENT, 'c.entity_in IS NULL AND c.intent_out IS NULL']]) {
       const ids = asked(sign).filter(id => !(sign === '@' && un.has(id))); if (!ids.length) continue;
-      const last = new Map((await q(`SELECT DISTINCT ON (c.${slot}) c.${slot} AS id, substr(split_part(c.value, E'\\n', 1), 2) AS name FROM mench.interactions c WHERE c.${slot} = ANY($1::bigint[]) AND c.type = ${type} AND ${others} AND c.value IS NOT NULL ORDER BY c.${slot}, c.id DESC`, [ids]).catch(() => [])).map(r => [Number(r.id), r.name]));
+      const last = new Map((await q(`SELECT DISTINCT ON (c.${slot}) c.${slot} AS id, substr(split_part(c.value, E'\\n', 1), 2) AS name FROM mench.interactions c WHERE c.${slot} = ANY($1::bigint[]) AND c.entity_type = ${type} AND ${others} AND c.value IS NOT NULL ORDER BY c.${slot}, c.id DESC`, [ids]).catch(() => [])).map(r => [Number(r.id), r.name]));
       for (const id of ids) gone.set(sign + id, { until: Date.now() + 300000, name: last.get(id) || '' });
     }
   }
@@ -97,7 +97,7 @@ async function readTypes(q) {
   }
   // A sign a type wore before is read as it was, where no other type wears it today: an intent written with it, and a line this code writes, go on meaning what they meant
   const worn = [...byId.values()].filter(t => t.sign && place(t));
-  for (const r of worn.length ? await mench.interactions(q, { entity_in: worn.map(t => t.id), type: ENTITY }, `c.entity_in AS id, split_part(c.value, E'\\n', 2) AS cover`, 'c.id DESC') : []) {
+  for (const r of worn.length ? await mench.interactions(q, { entity_in: worn.map(t => t.id), entity_type: ENTITY }, `c.entity_in AS id, split_part(c.value, E'\\n', 2) AS cover`, 'c.id DESC') : []) {
     const m = SIGN.exec(r.cover), t = byId.get(Number(r.id)); if (m && t && m[2] === t.sign && !place(t).has(prefixOf(m))) place(t).set(prefixOf(m), t);
   }
   return { at: Date.now(), kinds, byId, ref, refIds: [...new Set([...ref['@'].values(), ...ref['#'].values()].map(t => t.id))] };

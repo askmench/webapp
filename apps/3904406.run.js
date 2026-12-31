@@ -124,7 +124,7 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
   }
   // One run of a loop, and its view. by: the member who runs it by hand; nobody when its time came, and the Loops app is then who started it.
   async function loopRun(loop, minute, by, o = {}) {
-    const [dom] = await mench.interactions(q, { id: loop.version }, 'domain');
+    const [dom] = await mench.interactions(q, { id: loop.version }, 'entity_domain AS domain');
     return inNameOf(loop.creator, dom ? dom.domain : 0, (site, me) => runAs(site, me, loop, minute, by, o));      // a run reads and does what its writer may, whoever started it
   }
   async function runAs(site, me, loop, minute, by, { done = null }) {      // done(): called once the run has said how it ended, where that is after this returns ({ open: true })
@@ -293,7 +293,7 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
   // the minute up to which a loop is owed nothing: when its intent was last written, or when it was last set going again
   async function loopFloor(loop) {
     const paused = Number(await born.idOf(q, 'LoopPaused').catch(() => 0));
-    const [r] = await q(`SELECT greatest((SELECT time FROM mench.interactions WHERE id = $1), (SELECT max(v.time) FROM mench.interactions p JOIN mench.interactions v ON v.replaces = p.id AND v.type = ${REMOVAL} WHERE p.intent_out = $2 AND ${wasPut('p', '$3::bigint[]')})) AS at`, [loop.version, loop.intent, [paused]]);
+    const [r] = await q(`SELECT greatest((SELECT time FROM mench.interactions WHERE id = $1), (SELECT max(v.time) FROM mench.interactions p JOIN mench.interactions v ON v.replaces = p.id AND v.entity_type = ${REMOVAL} WHERE p.intent_out = $2 AND ${wasPut('p', '$3::bigint[]')})) AS at`, [loop.version, loop.intent, [paused]]);
     return r && r.at ? Math.floor(new Date(r.at).getTime() / 60000) : 0;
   }
   const loopClock = loopClockOf({ log: line => console.log(line), error: line => console.error(line), quiet: e => quiet(e), claims, cron, loops, open: LOOP_OPEN, ready: () => !!state.ready, stopping: () => !!stopping.at,
@@ -303,7 +303,7 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
     // what became of an unfinished view is written in its place, by Loops, as the view of a run whose time came is
     writeCut: async (loop, view, { state, value }) => {
       const s = await runStates(), id = s.of[state] || 0, app = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (!s.run) throw new Error('@LoopRun is not on Mench');
-      const [dom] = await mench.interactions(q, { id: loop.version }, 'domain');
+      const [dom] = await mench.interactions(q, { id: loop.version }, 'entity_domain AS domain');
       await asApp('Loops', () => mench.write(q, dom ? Number(dom.domain) : HOME.id, app || loop.creator, LISTED, { entity_in: loop.creator, entity_out: id || s.run, intent_out: loop.intent, num: view.num, value: id ? value : loops.asWords(state, value), replaces: view.id }));
       beat.at = 0;
     },
@@ -330,7 +330,7 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
         JOIN mench.active_links k ON k.entity_out = x.id AND k.entity_in = $3 AND k.type = ${pub.INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL`, [from, to, await born.idOf(q, HAPPENS[e.born])])).map(r => Number(r.id)),
     // a server that starts looks from the loop's newest view, and a little before it: what was written while that run read is looked at again, and found done
     sinceOf: async loop => { const { lists } = await runStates(), [r] = lists.length ? await mench.links(q, { with: { c: 'id' }, intent_out: loop.intent, type: LISTED, entity_out: lists }, 'max(' + firstId('c') + ') AS id') : []; return Math.max(r && r.id ? Number(r.id) - 2000 : 0, Number(loop.version)); },
-    run: async (loop, event, works, ids) => { const [dom] = await mench.interactions(q, { id: loop.version }, 'domain');
+    run: async (loop, event, works, ids) => { const [dom] = await mench.interactions(q, { id: loop.version }, 'entity_domain AS domain');
       return asApp('Loops', () => inNameOf(loop.creator, dom ? dom.domain : 0, async (site, me) => {
         const more = []; if (await isFresh(me)) return '';
         for (const w of works) try { const r = await AT_ONCE[w.born](site, me, loop, ids); if (r) more.push(r); }

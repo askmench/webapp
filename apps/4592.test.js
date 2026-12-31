@@ -63,7 +63,7 @@ if (process.env.MENCH_TEST_PG) test('on a Mench: one line changes, by whoever wr
     assert.strictEqual((await does(ann, { field: 'duedate', was: '2027-01-02 09:30', value: '2027-01-02 09:30' })).interactions, 0, 'the same again writes nothing');
     const late = await does(ann, { field: 'DueDate', was: '2026-12-31 17:00', value: '2027-03-01' }); assert.ok(late.ok === false && late.stale && late.now.text.includes('2027-01-02 09:30'), 'it says something else by now: it is told how it stands');
     const run = await does(bo, { field: 'Price', was: '1130', value: '1,250' }); assert.deepStrictEqual([run.ok, (await rows())[5], asked[asked.length - 1]], [true, '@Price 1250', [H.Bo, true]], 'whoever runs it changes it, as themselves');
-    assert.strictEqual(N((await q('SELECT creator FROM mench.interactions WHERE intent_in = $1 ORDER BY id DESC LIMIT 1', [made.id]))[0].creator), H.Bo);
+    assert.strictEqual(N((await q('SELECT entity_creator AS creator FROM mench.interactions WHERE intent_in = $1 ORDER BY id DESC LIMIT 1', [made.id]))[0].creator), H.Bo);
     for (const who of [cy, null]) assert.ok((await does(who, { field: 'Price', was: '1250', value: '1' })).no);
     const two = await does(ann, { field: 'Site', nth: 1, was: 'https://b.example.com', value: 'https://c.example.com' }); assert.ok(two.ok); assert.deepStrictEqual((await rows()).slice(7, 9), ['@Site https://a.example.com', '@Site https://c.example.com'], 'the second of two');
     const cur = await does(ann, { field: 'CanadianDollars', to: 'USDollars' }); assert.ok(cur.ok); assert.strictEqual((await rows())[4], '@USDollars');

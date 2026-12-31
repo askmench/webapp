@@ -122,7 +122,7 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, REMOVAL, holdsAll, extra
   async function keeps(run, me, a, aCount) {
     if (N(a.id) === me.id) return Sx('SayYouAreNotMergedAwayOpenTheOtherEntityAndMerg809l', "You are not merged away: open the other {entity} and merge it into you");
     if (await holdsAll(N(a.id))) return Sx('SayHoldsTheSuperpowerOfIdeationSoItIsNotMergedA2lwc', "@{} holds the {superpower} of {Ideation}, so it is not merged away", a.handle);
-    const [k] = await mench.entities(run, { id: N(a.id), given: { a: N(a.id) } }, `EXISTS (SELECT 1 FROM mench.interactions WHERE type = :a) AS type, EXISTS (SELECT 1 FROM mench.interactions WHERE domain = :a) AS site , EXISTS (SELECT 1 FROM mench.interactions WHERE app = :a) AS app, ${born.BORN('u')} AS born`);
+    const [k] = await mench.entities(run, { id: N(a.id), given: { a: N(a.id) } }, `EXISTS (SELECT 1 FROM mench.interactions WHERE entity_type = :a) AS type, EXISTS (SELECT 1 FROM mench.interactions WHERE entity_domain = :a) AS site , EXISTS (SELECT 1 FROM mench.interactions WHERE entity_app = :a) AS app, ${born.BORN('u')} AS born`);
     if (!k) return Sx('SayThatEntityNoLongerExists', "That {entity} no longer exists");
     if (k.type) return Sx('SayIsATypeOfLinkOnMenchSoItIsNotMergedAway1hpp', "@{} is a type of {link} on {Mench}, so it is not merged away", a.handle);
     if (k.site) return Sx('SayIsASiteSoItIsNotMergedAway9k6p', "@{} is {a site}, so it is not merged away", a.handle);
@@ -131,7 +131,7 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, REMOVAL, holdsAll, extra
   }
   // What the site knows the entity merged away as: an app (interactions were written through it), an entity its code looks for by name
   async function known(a) {
-    const [k] = await mench.entities(q, { id: N(a.id), given: { a: N(a.id) } }, `EXISTS (SELECT 1 FROM mench.interactions WHERE app = :a) AS app, ${born.BORN('u')} AS born`);
+    const [k] = await mench.entities(q, { id: N(a.id), given: { a: N(a.id) } }, `EXISTS (SELECT 1 FROM mench.interactions WHERE entity_app = :a) AS app, ${born.BORN('u')} AS born`);
     const names = new Set([...codeNames(), ...(await extraNames()).map(x => String(x).toLowerCase())]);
     return { app: !!(k && k.app), code: !!(k && k.born && names.has(String(k.born).toLowerCase())) };
   }

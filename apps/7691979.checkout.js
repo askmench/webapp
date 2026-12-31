@@ -211,7 +211,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
         (SELECT r.entity_in FROM mench.active_links r WHERE r.intent_in = p.id AND ${at('r')} AND ${are('Listings')} ORDER BY r.id LIMIT 1) AS listing,
         (SELECT left(ltrim(w.value), 10) FROM mench.active_links w WHERE w.intent_in = p.id AND w.entity_in = ${id('StartAfter')} AND ${at('w')} ORDER BY w.id DESC LIMIT 1) AS day, s.entity_out AS state, s.app
       FROM t JOIN mench.active_intents p ON p.id = t.id AND p.creator = $1 AND p.body IS NOT NULL AND EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = p.id AND w.entity_in = ${id('todo')} AND ${at('w')})
-        LEFT JOIN LATERAL (SELECT l.entity_out, c.app FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id WHERE l.intent_in = p.id AND l.intent_out = p.id AND ${onLists('l', '$3::bigint[]')} ORDER BY l.id DESC LIMIT 1) s ON true
+        LEFT JOIN LATERAL (SELECT l.entity_out, c.entity_app AS app FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id WHERE l.intent_in = p.id AND l.intent_out = p.id AND ${onLists('l', '$3::bigint[]')} ORDER BY l.id DESC LIMIT 1) s ON true
       ORDER BY p.id DESC`, [me.id, from || bookings.map(N), [...states.keys()], ...(rooms ? [rooms] : [])]);
     return rows.map(r => ({ id: N(r.id), hashtag: r.hashtag, bookings: (r.bookings || []).map(N), listing: N(r.listing) || 0, day: r.day || '', state: states.get(N(r.state)) || 'Pending', open: !['Finished', 'Cancelled'].includes(states.get(N(r.state))), ours: !!id('Loops') && N(r.app) === id('Loops') }))
       .filter(t => t.bookings.length);
@@ -224,7 +224,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     const k = await idsOf(q, ['Loops', 'tasks', 'IdeaEditor', 'DueDate']), dueIn = new RegExp('^[ \\t]*@' + (N(k.duedate) || 0) + '[ \\t]+(\\S.*?)[ \\t]*$', 'm'), title = what === 'title';
     const of = title ? c => c.title : what === 'whom' ? c => givenIn(c.value) : c => (dueIn.exec(String(c.value)) || [])[1] || '';
     const [p] = await mench.intents(q, { named: tag }, 'id'), apps = (title ? [k.tasks, k.ideaeditor] : [k.loops]).map(N).filter(Boolean);
-    const had = p ? await mench.interactions(q, { type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME, if: '(c.id = :p OR c.intent_in = :p)', given: { p: p.id } }, 'c.app, ' + (title ? "split_part(c.value, E'\\n', 2) AS title" : 'c.value'), 'c.id DESC', 100) : [];
+    const had = p ? await mench.interactions(q, { entity_type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME, if: '(c.id = :p OR c.intent_in = :p)', given: { p: p.id } }, 'c.entity_app AS app, ' + (title ? "split_part(c.value, E'\\n', 2) AS title" : 'c.value'), 'c.id DESC', 100) : [];
     const first = had.findIndex((c, i) => !had[i + 1] || of(had[i + 1]) !== of(c));      // the oldest of the versions that carry it
     return first >= 0 && apps.includes(N(had[first].app)) === title;
   }

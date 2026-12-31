@@ -393,7 +393,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   // Who of the team looked at a thread, and when: each reading is a mark of its own (@ConversationRead), and what the marks before the last said stays in Mench's history. [{ who, at, upto: the second it was read at }]
   async function readsOf(me, f) {
     const k = await markIds(), who = await writersOf(me, f.ix.sources), had = new Map(); if (!k.ConversationRead) return [];
-    const rows = (await mench.interactions(q, { intent_in: f.row.intent, creator: who, value: { match: '^[1-9][0-9]{8,11}$' }, if: wasPut('c', ':list::bigint[]'), given: { list: [k.ConversationRead] } }, 'c.creator, c.time, c.value', 'c.id')).map(r => ({ who: N(r.creator), at: r.time, upto: N(r.value) }));
+    const rows = (await mench.interactions(q, { intent_in: f.row.intent, entity_creator: who, value: { match: '^[1-9][0-9]{8,11}$' }, if: wasPut('c', ':list::bigint[]'), given: { list: [k.ConversationRead] } }, 'c.entity_creator AS creator, c.time, c.value', 'c.id')).map(r => ({ who: N(r.creator), at: r.time, upto: N(r.value) }));
     for (const u of rows.length ? await mench.entities(q, { id: [...new Set(rows.map(r => r.who))] }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []) had.set(N(u.id), { handle: u.handle, name: u.name, you: N(u.id) === me.id || undefined });
     return rows.filter(r => had.has(r.who)).map(r => ({ ...r, ...had.get(r.who) }));
   }
@@ -665,7 +665,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   /* Since when a conversation is its assistant's to answer: the number of the last interaction that gave it back, or that said it was done. What was written or passed on before that is over.
      `person`: one of the team took it over since */
   async function turnOf(f) {
-    const at = await engine.ids(), [d] = at.done ? await mench.interactions(q, { intent_in: f.row.intent, entity_in: at.done, type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, 'max(c.id) AS id') : [], done = N(d && d.id) || 0, t = f.row.turn;
+    const at = await engine.ids(), [d] = at.done ? await mench.interactions(q, { intent_in: f.row.intent, entity_in: at.done, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, 'max(c.id) AS id') : [], done = N(d && d.id) || 0, t = f.row.turn;
     return { since: Math.max(done, t && t.who === 'assistant' ? t.no : 0), person: t && t.who === 'person' && t.no > done ? t.by : 0 };
   }
 

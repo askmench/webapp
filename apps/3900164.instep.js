@@ -46,7 +46,7 @@ const instep = ({ q, fared = () => {}, write, add, engine, kinds, client, read, 
   /** Is it to be looked for, and the first look since the start has not come back yet? Until it has, the clock leaves the kind alone @param {any} connId @param {any} adapter @param {string} born */
   const awaits = (connId, adapter, born) => !!(adapter && adapter.looks && adapter.looks[born]) && !standOf(connId).kinds.has(born) && now() - began < LOOKS.unseen / faster;
   /** Where the first look after a start begins: at the last thing the connection wrote, a week back at the most @param {any} id @param {number} t */
-  const lastWrote = async (id, t) => { const [c] = await mench.interactions(q, { creator: id }, 'time', 'id DESC', 1), at = c ? new Date(c.time).getTime() : 0; return Math.min(t, Math.max(at || t - 3600000, t - WEEK)); };
+  const lastWrote = async (id, t) => { const [c] = await mench.interactions(q, { entity_creator: id }, 'time', 'id DESC', 1), at = c ? new Date(c.time).getTime() : 0; return Math.min(t, Math.max(at || t - 3600000, t - WEEK)); };
 
   /** A call told of a record, and it had changed: the looks that follow have to list it (`waits`: since when), or they are not to be relied on @type {Map<string, { met: number, missed: number, waits: Map<string, number> }>} */
   const calls = new Map();

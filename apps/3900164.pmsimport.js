@@ -1488,7 +1488,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const fieldKey = new Map([...at.field].map(([k, id]) => [id, k])), kindOf = new Map([...at.kind].map(([k, id]) => [id, k]));
     // who holds what these connections bring in: the connections themselves, and for what was brought in before that, their
     // sites. An object's place under one is said apart: it is not a choice of the object
-    const sites = new Set([...mine.map(N).filter(Boolean), ...(await mench.interactions(q, { id: mine }, 'DISTINCT domain')).map(r => N(r.domain)), ...holders.map(N).filter(Boolean)]);
+    const sites = new Set([...mine.map(N).filter(Boolean), ...(await mench.interactions(q, { id: mine }, 'DISTINCT entity_domain AS domain')).map(r => N(r.domain)), ...holders.map(N).filter(Boolean)]);
     // what the objects at the other end are called: their own title fields, opened
     const far = others.filter(id => { const u = entities.get(id); return u && /^S[0-9a-f]{14}$/.test(u.handle); });      // whoever first wrote the object (an earlier connection to the same account, perhaps): what it is called is among the values these connections hold on it
     const titles = new Map(), titleFields = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => at.field.get(k));
@@ -1544,7 +1544,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const links = await mench.links(q, { intent_in: ids$, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_in, l.type, l.value', listOrder.LEADS('l'));
     const entities = new Map((await mench.entities(q, { id: [...new Set(links.map(l => N(l.entity_in)))] }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, u.creator`)).map(u => [N(u.id), u]));
     const fieldKey = new Map([...at.field].map(([k, id]) => [id, k])), kindOf = new Map([...at.kind].map(([k, id]) => [id, k]));
-    const held = new Set([...(await mench.interactions(q, { id: mine }, 'DISTINCT domain')).map(r => N(r.domain)), ...holders.map(N).filter(Boolean)]);
+    const held = new Set([...(await mench.interactions(q, { id: mine }, 'DISTINCT entity_domain AS domain')).map(r => N(r.domain)), ...holders.map(N).filter(Boolean)]);
     // what the objects it names are called: their own title fields, opened
     const far = [...entities.values()].filter(u => /^S[0-9a-f]{14}$/.test(u.handle)).map(u => N(u.id)), titles = new Map(), titleFields = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => at.field.get(k));
     if (far.length) for (const l of await mench.links(q, { entity_out: far, entity_in: titleFields, creator: mine, type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out, l.creator, l.value', 'l.id DESC')) {

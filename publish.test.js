@@ -8,8 +8,8 @@ let asked = 0;
 const q = async (sql, args) => { asked++; const ids = args[0].map(Number);
   if (/^SELECT id, hashtag/.test(sql)) return ids.filter(id => id === 20).map(id => ({ id, hashtag: 'Welcome' }));
   if (/^SELECT id, handle/.test(sql)) return ids.filter(id => id === 10).map(id => ({ id, handle: 'Ann', name: 'Ann', cover: '' }));
-  if (/c\.entity_in AS id, substr/.test(sql)) { assert.ok(/c\.type = 12274 /.test(sql)); return ids.filter(id => id === 11).map(id => ({ id, name: 'BobWas' })); }
-  if (/c\.intent_in AS id, substr/.test(sql)) { assert.ok(/c\.type = 12273 /.test(sql)); return ids.filter(id => id === 21).map(id => ({ id, name: 'OldNote' })); }
+  if (/c\.entity_in AS id, substr/.test(sql)) { assert.ok(/c\.entity_type = 12274 /.test(sql)); return ids.filter(id => id === 11).map(id => ({ id, name: 'BobWas' })); }
+  if (/c\.intent_in AS id, substr/.test(sql)) { assert.ok(/c\.entity_type = 12273 /.test(sql)); return ids.filter(id => id === 21).map(id => ({ id, name: 'OldNote' })); }
   return []; };
 
 test('a removed entity or intent says its last name, and one Mench never held stays a number', async () => {

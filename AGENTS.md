@@ -24,6 +24,7 @@ code; what follows here is only what someone changing the code needs on top of i
 One Node.js process answers for many domains; each domain is an entity on Mench.
 
 **One table is everything.** It is append-only, `mench.interactions`, and holds every entity, intent and link ever written.
+Each of its columns that names an entity begins with `entity_`, and each that names an intent with `intent_`.
 Nothing in it is updated or deleted: a change is a new interaction that names the interaction it replaces (`replaces`). What an interaction says is
 blanked for one reason only: whoever it is about asked for it (`mench.takedown()`; `apps/7663199.erase.js`, a password its owner
 deletes). Three tables are caches of it, `mench.active_entities`, `mench.active_intents` and `mench.active_links`: each holds only what stands

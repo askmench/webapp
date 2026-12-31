@@ -48,7 +48,7 @@ const namesIn = text => Mench.tokenize(String(text || '')).flatMap(ln => ln.code
 async function whoHad(q, names) {
   const want = [...new Set(names.map(n => String(n).toLowerCase()))].filter(n => /^[@#][a-z0-9]{1,119}$/.test(n)), last = new Map(); if (!want.length) return last;
   // (no ORDER BY and LIMIT here: with them the planner walks every interaction of an entity backward instead of reading the index of names)
-  for (const c of await mench.interactions(q, { type: [INTENT, ENTITY], if: `lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY(:want)`, given: { want } }, `c.id, c.entity_in, c.intent_in, lower(left(split_part(c.value, E'\\n', 1), 130)) AS name`))
+  for (const c of await mench.interactions(q, { entity_type: [INTENT, ENTITY], if: `lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY(:want)`, given: { want } }, `c.id, c.entity_in, c.intent_in, lower(left(split_part(c.value, E'\\n', 1), 130)) AS name`))
     if (!(N((last.get(c.name) || {}).id) > N(c.id))) last.set(c.name, c);
   const out = new Map([...last].map(([name, c]) => [name, N((name[0] === '@' ? c.entity_in : c.intent_in) || c.id)])), into = await mergedInto(q, [...out].filter(([name]) => name[0] === '@').map(x => x[1]));
   for (const [name, id] of out) if (name[0] === '@' && into.has(id)) out.set(name, into.get(id));
@@ -65,11 +65,11 @@ module.exports = function refnames({ q, pool, log = () => {} }) {
       if (!mine.length) continue;
       const type = sign === '@' ? ENTITY : INTENT, col = sign === '@' ? 'entity_in' : 'intent_in';
       // (the same expression as the index interactions_old_name, so the lookup is by index)
-      const hit = await mench.interactions(q, { type, if: `c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY(:mine)`, given: { mine } }, `DISTINCT coalesce(c.${col}, c.id) AS t`);
+      const hit = await mench.interactions(q, { entity_type: type, if: `c.entity_type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY(:mine)`, given: { mine } }, `DISTINCT coalesce(c.${col}, c.id) AS t`);
       const ts = hit.map(r => N(r.t));
       if (!ts.length) continue;
       const rows = await q(`SELECT coalesce(c.${col}, c.id) AS t, c.id, lower(substr(split_part(left(c.value, 200), E'\\n', 1), 2)) AS n FROM mench.interactions c
-        WHERE c.type = $2 AND (c.${col} = ANY($1::bigint[]) OR c.id = ANY($1::bigint[])) AND c.entity_out IS NULL AND c.intent_out IS NULL AND (c.value LIKE '@%' OR c.value LIKE '#%') ORDER BY c.id`, [ts, type]);
+        WHERE c.entity_type = $2 AND (c.${col} = ANY($1::bigint[]) OR c.id = ANY($1::bigint[])) AND c.entity_out IS NULL AND c.intent_out IS NULL AND (c.value LIKE '@%' OR c.value LIKE '#%') ORDER BY c.id`, [ts, type]);
       const by = new Map();
       for (const r of rows) { const t = N(r.t); if (!by.has(t)) by.set(t, []); by.get(t).push({ id: N(r.id), n: r.n }); }
       for (const [t, list] of by) list.forEach((c, i) => {
@@ -170,7 +170,7 @@ module.exports = function refnames({ q, pool, log = () => {} }) {
 
   // The renames since `last`: a new version of an entity or an intent written under another name than the version it replaces
   async function renames(last, upto) {
-    return (await mench.interactions(q, { with: { c2: 'replaces' }, id: { over: last }, type: [INTENT, ENTITY], replaces: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: `c.id <= :upto AND split_part(left(c.value, 200), E'\\n', 1) <> split_part(left(c2.value, 200), E'\\n', 1)`, given: { upto } }, `c.id, c.domain, c.creator, c.type, split_part(left(c.value, 200), E'\\n', 1) AS now, split_part(left(c2.value, 200), E'\\n', 1) AS was`, 'c.id'))
+    return (await mench.interactions(q, { with: { c2: 'replaces' }, id: { over: last }, entity_type: [INTENT, ENTITY], replaces: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: `c.id <= :upto AND split_part(left(c.value, 200), E'\\n', 1) <> split_part(left(c2.value, 200), E'\\n', 1)`, given: { upto } }, `c.id, c.entity_domain AS domain, c.entity_creator AS creator, c.entity_type AS type, split_part(left(c.value, 200), E'\\n', 1) AS now, split_part(left(c2.value, 200), E'\\n', 1) AS was`, 'c.id'))
       .filter(r => /^[@#][A-Za-z0-9]/.test(r.was) && r.was[0] === r.now[0] && r.was.toLowerCase() !== r.now.toLowerCase()).map(r => ({ id: N(r.id), domain: N(r.domain), by: N(r.creator), was: r.was, now: r.now }));
   }
   // After a rename, the texts that named the old name are written again, as whoever renamed (it follows from their edit)

@@ -69,7 +69,7 @@ async function newcomer(x) {
       const after = await theirs(); if (after && !after.done) throw new Error(Sx('SayItWasStillOpenInTheirTasksOnceItWasFinished31u9', "it was still open in their {tasks} once it was finished"));
       took('done'); out.who = me.id;
     });
-    if (out.who && (await mench.interactions(x.q, { creator: out.who }, '1', '', 1)).length) { out.at = 'joined'; delete out.joined; throw new Error(Sx('SayWhatWasTriedWasNotTakenBackItIsOnMench5n68', "what was tried was not taken back: it is on {Mench}")); }
+    if (out.who && (await mench.interactions(x.q, { entity_creator: out.who }, '1', '', 1)).length) { out.at = 'joined'; delete out.joined; throw new Error(Sx('SayWhatWasTriedWasNotTakenBackItIsOnMench5n68', "what was tried was not taken back: it is on {Mench}")); }
   } catch (e) { out.stopped = clip(e && e.message ? e.message : e, 300); }
   return out;
 }

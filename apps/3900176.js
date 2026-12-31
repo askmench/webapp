@@ -280,7 +280,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   async function catchUp(st) {
     if (!st.loaded.size || Date.now() - st.checked < 4000) return;
     st.checked = Date.now();
-    const rows = await mench.interactions(q, { creator: st.keepers, id: { over: st.last } }, 'id, entity_in, entity_out, replaces', 'id', 20001);
+    const rows = await mench.interactions(q, { entity_creator: st.keepers, id: { over: st.last } }, 'id, entity_in, entity_out, replaces', 'id', 20001);
     if (!rows.length) return;
     if (rows.length > 20000) { st.objs.clear(); st.loaded.clear(); st.progress = {}; st.last = 0; log('[portfolio] a store of ' + st.keepers.length + ' connections is read afresh: over 20,000 interactions since'); return; }
     st.last = N(rows[rows.length - 1].id);
@@ -1013,7 +1013,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     // every listing they are tied to (they own it, stayed there or clean it) and those listings' tags
     const tie = new Map(ready && o ? personTies(st).get(o.id) || [] : []); if (ready && m) for (const x of (await homesTheyClean(st))(m).sort((a, b) => listOrder.titles(titleOf(a), titleOf(b)))) if (!tie.has(x.id)) tie.set(x.id, 'cleans');
     const listings = [...tie].map(([id, how]) => { const x = st.objs.get(id); return x ? { h: x.handle, t: titleOf(x), how, where: [x.f.City, x.f.State || x.f.Country].filter(Boolean).join(', ') } : null; }).filter(Boolean);
-    const on = await peopleOn(st), tied = await tiedTo(st), g = o ? on.get(o.id) : m.on ? (await mench.interactions(q, { id: m.on }, 'c.creator AS by, c.time AS at', 'c.id DESC', 1))[0] : null, who = g ? await peopleById([g.by]) : new Map();
+    const on = await peopleOn(st), tied = await tiedTo(st), g = o ? on.get(o.id) : m.on ? (await mench.interactions(q, { id: m.on }, 'c.entity_creator AS by, c.time AS at', 'c.id DESC', 1))[0] : null, who = g ? await peopleById([g.by]) : new Map();
     const given = tasks ? await tasks.naming(me, [o && o.id, m && m.id].filter(Boolean), 60).catch(() => []) : [];
     const is = o ? { h: o.handle, k: o.kind, name: o.f.FullName || o.f.BusinessName || o.f.Company || o.f.Email || '', pic: /^https:\/\//.test(o.f.Picture || '') ? o.f.Picture : '', src: sources(r, o), g: o.kind === 'Guests' && !ready ? null : genieSays(o, on, tied) }
       : { h: m.handle, k: 'TeamUsers', name: m.name, pic: '', cover: m.cover, src: [], own: true, g: m.on ? 'on' : 'off' };
@@ -1381,7 +1381,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     const id = await genieId(), hist = new Map(), cmap = connOf(r);
     if (id) {
       const can = new Map();
-      for (const x of await mench.interactions(q, { entity_in: id, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'c.id, c.entity_out, c.creator, c.time, (SELECT v.time FROM mench.interactions v WHERE v.replaces = c.id ORDER BY v.id LIMIT 1) AS ended', 'c.id')) {
+      for (const x of await mench.interactions(q, { entity_in: id, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'c.id, c.entity_out, c.entity_creator AS creator, c.time, (SELECT v.time FROM mench.interactions v WHERE v.replaces = c.id ORDER BY v.id LIMIT 1) AS ended', 'c.id')) {
         const o = st.objs.get(N(x.entity_out)); if (!o || o.kind !== 'Listings') continue;
         const who = N(x.creator); if (!can.has(who)) can.set(who, new Set((await readerOf({ id: who }, true)).keepers));
         if (![...o.keepers].some(k => can.get(who).has(k))) continue;      // as genieOf: only a member who reads the listing turns Genie on for it

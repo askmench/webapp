@@ -100,7 +100,7 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
   const failed = async (client, full, sha) => { const said = sha && await client.call('GET', client.rp(full) + '/commits/' + encodeURIComponent(sha) + '/status').catch(() => null); return !!said && ['failure', 'error'].includes(said.state); };
   // Mench's rules as Mench has them now, as text: found by the hashtag they were born with
   async function rulesOf(site, me) {
-    const [r] = await mench.intents(q, { if: `p.id = (SELECT min(c.id) FROM mench.interactions c WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = :rules AND c.type = ${INTENT} AND c.intent_in = c.id)`, given: { rules: RULES } }, 'p.hashtag');
+    const [r] = await mench.intents(q, { if: `p.id = (SELECT min(c.id) FROM mench.interactions c WHERE c.entity_type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = :rules AND c.entity_type = ${INTENT} AND c.intent_in = c.id)`, given: { rules: RULES } }, 'p.hashtag');
     const read = r ? await documents.read(site, r.hashtag, me).catch(() => null) : null;
     return read ? documents.markdown(read, 'https://' + site.host).slice(0, 30000) : '';
   }

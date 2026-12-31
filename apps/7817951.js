@@ -57,7 +57,7 @@ module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet
   }
   // A sending, read from its link
   const read = r => { const rest = WAY.rest(r.value), by = WAY.of(r.value), state = STAND.of(rest).replace('going', ''), [first, sent, not] = STAND.rest(rest).split(' '); return { link: N(r.id), id: N(first) || N(r.id), intent: N(r.intent_in), list: N(r.entity_in), who: N(r.creator), people: N(r.num), by, state, sent: N(sent) || 0, not: N(not) || 0, at: r.time, site: N(r.site) }; };
-  const sendings = async where => { const t = await ids(); return !t.list ? [] : (await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: t.list, ...where }, 'l.id, l.creator, l.intent_in, l.entity_in, l.num, l.value, c.time, c.domain AS site', 'l.id DESC', 60)).map(read); };
+  const sendings = async where => { const t = await ids(); return !t.list ? [] : (await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: t.list, ...where }, 'l.id, l.creator, l.intent_in, l.entity_in, l.num, l.value, c.time, c.entity_domain AS site', 'l.id DESC', 60)).map(read); };
   const stand = async (o, state, sent = o.sent, not = o.not) => write([[o.who, REMOVAL, { site: o.site, replaces: o.link }], [o.who, LISTED, { site: o.site, from: o.list, to: (await ids()).list, intent: o.intent, num: o.people, value: [WAY[o.by], STAND[state || 'going'], o.id, sent, not].join(' ') }]]);
 
   /* ---------- to whom ---------- */

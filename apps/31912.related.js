@@ -81,7 +81,7 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
   const COLS = `u.id, u.version, u.handle, u.name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio`;
   // what the platform wrote: born on its own site, last written there, or named after another. A photo, a video or a sound is somebody's
   // own, and the texts of the site say their terms by reference
-  const OURS = async () => `(EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = u.id AND c.domain = ${N(home)}) OR EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = u.version AND c.domain = ${N(home)})
+  const OURS = async () => `(EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = u.id AND c.entity_domain = ${N(home)}) OR EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = u.version AND c.entity_domain = ${N(home)})
     OR EXISTS (SELECT 1 FROM mench.active_links f WHERE f.entity_out = u.id AND ${for$('f', FOLLOW, await mark())})) AND NOT ${file()} AND u.handle !~ '^Say[A-Z0-9]'`;
   // the AI models, makers and versions: under the picture of its maker, what each is said to be is the platform's own words
   const models = async () => { const ai = N(await born.idOf(q, 'AIApps').catch(() => 0)); if (!ai) return new Set();
@@ -164,7 +164,7 @@ module.exports = ({ q, pub, home, realPeople, hidden, saying, saidAs = () => [],
   // The intents that say it, among those the platform or its administrators wrote on its own site. Those that speak of the site are ticked: what
   // references it (@MENCH: a skill, a rule) or one of its apps, and About, the tree under #about. Any other may mean something else by the word, and is only offered.
   async function intentsSaying(/** @type {Words} */ w, /** @type {boolean} */ plainly) {
-    const rows = await mench.intents(q, { with: { c: 'id' }, body: { match: w.pattern }, 'c.domain': home, if: '(p.creator = :home OR p.creator IN (SELECT entity_out FROM mench.active_links WHERE entity_in = :x AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL))', given: { home, x: N(await born.idOf(q, 'SuperpowerOfIdeation')) || 0 } }, 'p.id, p.hashtag, p.body, p.creator', 'p.id', MAY.related);
+    const rows = await mench.intents(q, { with: { c: 'id' }, body: { match: w.pattern }, 'c.entity_domain': home, if: '(p.creator = :home OR p.creator IN (SELECT entity_out FROM mench.active_links WHERE entity_in = :x AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL))', given: { home, x: N(await born.idOf(q, 'SuperpowerOfIdeation')) || 0 } }, 'p.id, p.hashtag, p.body, p.creator', 'p.id', MAY.related);
     if (!rows.length) return { platform: [], other: [] };
     const top = (await born.intentsOf(q, ['about'])).get('about') || 0;
     const own = new Set((await q(`WITH RECURSIVE t(id, deep) AS (SELECT $2::bigint, 0 UNION SELECT l.intent_out, t.deep + 1 FROM t JOIN mench.active_links l ON l.intent_in = t.id AND l.type = ${NEXT} AND l.intent_out IS NOT NULL WHERE t.deep < 8)

@@ -389,7 +389,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
      any more, and the intent is read by whoever wrote it. Taken back with the rest, it would leave a message to somebody, or the work of a space, open to everyone (publish.js, goneReaders) */
   const KEEPS = side => `(l.type = ANY($2::bigint[]) AND l.intent_in IS NOT NULL AND ${side === 'intent' ? 'l.intent_out = $1 AND l.intent_in <> $1' : 'l.entity_in = $1'})`;
   // Where the entity is a type of link, the links of that type that stand go with it: no link is left without a type.
-  const OF_TYPE = `SELECT t.id FROM mench.interactions t WHERE t.type = $1 AND NOT EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = t.id)`;
+  const OF_TYPE = `SELECT t.id FROM mench.interactions t WHERE t.entity_type = $1 AND NOT EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = t.id)`;
   async function entityRemoval(run, u, me) {
     const [c] = await run(`SELECT (SELECT count(*) FROM mench.active_links l WHERE (l.entity_in = $1 OR l.entity_out = $1) AND NOT ${KEEPS('entity')}) AS links, (SELECT count(DISTINCT l.intent_in) FROM mench.active_links l WHERE ${KEEPS('entity')}) AS closed,
         (SELECT count(*) FROM mench.active_intents WHERE creator = $1) AS intents, EXISTS (SELECT 1 FROM mench.active_links d WHERE d.entity_in = $3 AND d.entity_out = $1 AND d.value ~ '[.]') AS site,

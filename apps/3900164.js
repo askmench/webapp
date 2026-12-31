@@ -241,7 +241,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   // A connection as Mench holds it: its PMS, when it was made, the site it belongs to (the domain of its own first
   // interaction) and the company it imports for (the number of its link under @PMSCompanyOf, written by whoever made it).
   // (`creator` is whoever keeps it: apps/3900164.keeps.js)
-  const KEEPS = at => KEEPER('c', at.pmskeeper, home), CONNS = at => `SELECT c.id, c.handle, c.name, coalesce(c.cover, '') AS cover, ${KEEPS(at)} AS creator, c.creator AS maker, p.entity_in AS pms, (SELECT bc.time FROM mench.interactions bc WHERE bc.id = c.id) AS since, (SELECT bc.domain FROM mench.interactions bc WHERE bc.id = c.id) AS site,
+  const KEEPS = at => KEEPER('c', at.pmskeeper, home), CONNS = at => `SELECT c.id, c.handle, c.name, coalesce(c.cover, '') AS cover, ${KEEPS(at)} AS creator, c.creator AS maker, p.entity_in AS pms, (SELECT bc.time FROM mench.interactions bc WHERE bc.id = c.id) AS since, (SELECT bc.entity_domain FROM mench.interactions bc WHERE bc.id = c.id) AS site,
       (SELECT k.num FROM mench.active_links k WHERE k.entity_in = $5 AND k.entity_out = c.id AND k.creator = ${KEEPS(at)} AND k.type = $2 AND ${LIVE('k')} ORDER BY k.id LIMIT 1) AS company,
       ARRAY(SELECT k.num FROM mench.active_links k WHERE k.entity_in = $5 AND k.entity_out = c.id AND k.creator = ${KEEPS(at)} AND k.type = $2 AND ${LIVE('k')} ORDER BY k.id) AS companies
     FROM mench.active_links l JOIN mench.active_entities c ON c.id = l.entity_out JOIN mench.active_links p ON p.entity_out = c.id AND p.entity_in = ANY($3::bigint[]) AND p.type = $2 AND ${LIVE('p')}
@@ -314,10 +314,10 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   // Of all that connections ever held of their services, on any interaction, what lies there as it reads: [{ id, whose, value }]. Whatever ever stood under @PMSCredentials is asked for, the secret of
   // their calls, the four fields a site's own services had before there were connections, and the follows of AI models that held a key then (whose value is a list of them, each `k`)
   const BEFORE = [ID.OLD_TWILIO_TOKEN, ID.OLD_TWILIO_SID, ID.OLD_PAYPAL_SECRET, ID.OLD_PAYPAL_ID];
-  const bare = async run => { const at = await ids(), asked = at.pmscredentials ? (await mench.interactions(run, { entity_in: at.pmscredentials, type: INCLUDE, entity_out: mench.SOME }, 'DISTINCT entity_out AS id')).map(r => N(r.id)) : [];
+  const bare = async run => { const at = await ids(), asked = at.pmscredentials ? (await mench.interactions(run, { entity_in: at.pmscredentials, entity_type: INCLUDE, entity_out: mench.SOME }, 'DISTINCT entity_out AS id')).map(r => N(r.id)) : [];
     const open = { value: { unlike: sitekey.LOCKED + '%', over: '' }, entity_out: mench.SOME }, what = 'id, entity_out AS whose, value';
-    return [...await mench.interactions(run, { ...open, type: INCLUDE, entity_in: [...asked, at.pmsaccesstoken, at.pmswebhook].filter(Boolean), if: `EXISTS (SELECT 1 FROM mench.interactions x WHERE x.entity_in = :list AND x.entity_out = c.entity_out AND x.type = :include)`, given: { list: at.pmsconnections || 0, include: INCLUDE } }, what),
-      ...await mench.interactions(run, { ...open, entity_in: BEFORE, type: { not: [FOLLOW] } }, what), ...await mench.interactions(run, { ...open, type: FOLLOW, if: `c.value LIKE '%"k":"%'` }, what)]; };
+    return [...await mench.interactions(run, { ...open, entity_type: INCLUDE, entity_in: [...asked, at.pmsaccesstoken, at.pmswebhook].filter(Boolean), if: `EXISTS (SELECT 1 FROM mench.interactions x WHERE x.entity_in = :list AND x.entity_out = c.entity_out AND x.entity_type = :include)`, given: { list: at.pmsconnections || 0, include: INCLUDE } }, what),
+      ...await mench.interactions(run, { ...open, entity_in: BEFORE, entity_type: { not: [FOLLOW] } }, what), ...await mench.interactions(run, { ...open, entity_type: FOLLOW, if: `c.value LIKE '%"k":"%'` }, what)]; };
   const openOf = async (run, conn, field) => {                // the latest value a connection holds under a field. Null when there is none, or none that opens
     const [l] = await mench.links(run, { entity_in: field, entity_out: conn.id, type: INCLUDE, alone: true, value: mench.SOME }, 'id, value', 'id + 0 DESC', 1), text = l ? await opened(conn.id, l.value) : null;
     return text === null ? null : { link: N(l.id), text };
@@ -610,7 +610,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   const refusedBy = e => (e instanceof PmsError ? new Say(e.kind === 'refused' ? Sx('SayThisPairMayNotReadTheAccount7kgu', "{}: this pair may not read the account", e.message) : e.message) : e);
   // the member's own connection to this very account, found by the blind index, among the connections still on the list
   const already = async (run, at, pms, me, account, but = 0) => { const blind = sitekey.blind(await keys(), at.pmsaccount, pms.id + ':' + account.id);
-    const [had] = await run(`SELECT c.handle, (SELECT bc.domain FROM mench.interactions bc WHERE bc.id = c.id) AS site FROM mench.active_links a JOIN mench.active_entities c ON c.id = a.entity_out AND ${KEEPS(at)} = $3
+    const [had] = await run(`SELECT c.handle, (SELECT bc.entity_domain FROM mench.interactions bc WHERE bc.id = c.id) AS site FROM mench.active_links a JOIN mench.active_entities c ON c.id = a.entity_out AND ${KEEPS(at)} = $3
         WHERE a.entity_in = $1 AND a.num = $2 AND a.type = $4 AND a.entity_out <> $6 AND ${LIVE('a')} AND EXISTS (SELECT 1 FROM mench.active_links l WHERE l.entity_in = $5 AND l.entity_out = c.id AND l.type = $4 AND ${LIVE('l')}) LIMIT 1`, [at.pmsaccount, blind, me.id, INCLUDE, at.pmsconnections, but]);
     return { blind, had: had || null }; };
   // what a connection is called where its member typed nothing: as its account goes, or as its app; the second one of that name by its number
@@ -748,9 +748,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const k = await keys(), first = pms.asks.find(a => creds[a.key] !== undefined) || null, blind = first ? sitekey.blind(k, first.id, pms.id + ':' + pms.asks.map(a => creds[a.key] ?? '').join('\n')) : null;
     const made = await write(async run => {
       // with nothing typed there is nothing to tell two requests apart: a member asks for an app once that way
-      const [had] = first ? await run(`SELECT c.handle, (SELECT bc.domain FROM mench.interactions bc WHERE bc.id = c.id) AS site FROM mench.active_links a JOIN mench.active_entities c ON c.id = a.entity_out AND ${KEEPS(at)} = $3
+      const [had] = first ? await run(`SELECT c.handle, (SELECT bc.entity_domain FROM mench.interactions bc WHERE bc.id = c.id) AS site FROM mench.active_links a JOIN mench.active_entities c ON c.id = a.entity_out AND ${KEEPS(at)} = $3
         WHERE a.entity_in = $1 AND a.num = $2 AND a.type = $4 AND ${LIVE('a')} AND EXISTS (SELECT 1 FROM mench.active_links l WHERE l.entity_in = $5 AND l.entity_out = c.id AND l.type = $4 AND ${LIVE('l')}) LIMIT 1`, [first.id, blind, me.id, INCLUDE, at.pmsconnections])
-        : await run(`SELECT c.handle, (SELECT bc.domain FROM mench.interactions bc WHERE bc.id = c.id) AS site FROM mench.active_links p JOIN mench.active_entities c ON c.id = p.entity_out AND ${KEEPS(at)} = $2
+        : await run(`SELECT c.handle, (SELECT bc.entity_domain FROM mench.interactions bc WHERE bc.id = c.id) AS site FROM mench.active_links p JOIN mench.active_entities c ON c.id = p.entity_out AND ${KEEPS(at)} = $2
         WHERE p.entity_in = $1 AND p.type = $3 AND ${LIVE('p')} AND EXISTS (SELECT 1 FROM mench.active_links l WHERE l.entity_in = $4 AND l.entity_out = c.id AND l.type = $3 AND ${LIVE('l')})
           AND NOT EXISTS (SELECT 1 FROM mench.active_links a WHERE a.entity_in = ANY($5::bigint[]) AND a.entity_out = c.id AND a.type = $3 AND ${LIVE('a')}) LIMIT 1`, [pms.id, me.id, INCLUDE, at.pmsconnections, pms.asks.map(a => a.id)]);
       if (had && !pms.adapter && !(on && had.handle === on.handle)) throw new Say(Sx('SayYouAreConnectingAlreadyAs2irf', "You are connecting {} already, as {}", pms.name, await onSite(had, site)));
@@ -1682,7 +1682,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     r.stop = true;
     return { ok: true, connection: conn.handle, run: brief(r) };
   }
-  const wroteSoFar = async id => N((await mench.interactions(q, { creator: id }, 'count(*) AS n'))[0].n);
+  const wroteSoFar = async id => N((await mench.interactions(q, { entity_creator: id }, 'count(*) AS n'))[0].n);
   // After a restart: an import that was under way goes on by itself. Every push to main restarts the server, so a long
   // import may be cut short many times: it goes on for as long as each go writes something, and is left to its member
   // after two goes in a row that wrote nothing (a fault that stops it at the same place each time).

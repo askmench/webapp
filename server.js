@@ -114,7 +114,9 @@ const claimsOf = require('./apps/6172865.claims');
 const claims = claimsOf({ log: line => console.log('[claims] ' + line), open: async () => {
   const { Client } = require('pg'), url = process.env.DATABASE_URL; if (!url) throw new Error('there is no database');
   const c = new Client({ connectionString: url, ssl: /render\.com/.test(url) ? { rejectUnauthorized: false } : false, connectionTimeoutMillis: 8000, keepAlive: true, application_name: 'mench claims' });
-  await c.connect(); return c; } });
+  await c.connect();
+  await c.query('SELECT pg_try_advisory_lock_shared(64168)');      // a server of before that starts again while the older names answer (db/rename.js) finds the lock it asks for taken, and leaves the database's functions as they are
+  return c; } });
 const pub = require('./publish');
 const engine = require('./skills'), core = engine.reads({ AnswerALoopWithTrueNumbers: { needs: 'email', may: 'loops', lists: { numbers: 'name, now, before?, growth?' } } });      // skills.js: every instruction the site works by is a skill on Mench, kept in memory. What a loop's agent is told is one
 pub.editWith({ check: (id, parsed) => engine.refusal(id, parsed), changed: id => { saidApps.changed(id); engine.changed(id).catch(e => console.error('[skills] not read again: ' + e.message)); } });      // a change of one that loses what the code needs is not taken; one that is taken is followed at once
@@ -244,7 +246,7 @@ async function contentPulse() {
   if (!pool) return '';
   if (Date.now() - cpMemo.at < 1500) return cpMemo.v;
   if (!cpMemo.busy) cpMemo.busy = (async () => {
-    try { const hide = [...await hiddenTypes()]; const [r] = await mench.interactions(q, { if: 'NOT (type = ANY(:x::bigint[]))', given: { x: hide.length ? hide : [0] } }, 'id', 'id DESC', 1); cpMemo.v = String(r ? r.id : 0); }
+    try { const hide = [...await hiddenTypes()]; const [r] = await mench.interactions(q, { if: 'NOT (entity_type = ANY(:x::bigint[]))', given: { x: hide.length ? hide : [0] } }, 'id', 'id DESC', 1); cpMemo.v = String(r ? r.id : 0); }
     catch (e) { /* keep the last reading */ }
     cpMemo.at = Date.now(); cpMemo.busy = null;
   })();
@@ -356,7 +358,7 @@ async function orderOf(me, handle) {
   const madeIt = Number(u.creator) === me.id && !(await leftmenu.entities(q, [leftmenu.KINDS.site, leftmenu.KINDS.space])).has(Number(u.id));
   if (!(may(me, 'MayPlaceEntities') || me.id === Number(u.id) || madeIt)) throw new pub.Say(Sx('SayOnlyWhoeverMadeItOrWhoeverMayPlaceAnyEntityP84m8', "Only @{}, whoever made it, or whoever may place any {entity} puts its list in order", u.handle));
   const types = await followTypes(true);
-  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: u.id, type: types, alone: true }, `l.id, l.type, l.num, l.entity_out, l.value, u.handle, u.name, coalesce(u.cover, '') AS cover, (SELECT c.time FROM mench.interactions c WHERE c.id = (SELECT min(f.id) FROM mench.interactions f WHERE f.type = l.type AND f.entity_in = l.entity_in AND f.entity_out = l.entity_out AND f.intent_in IS NULL AND f.intent_out IS NULL)) AS since`, listOrder.UNDER('l'), SHOWS.order + 1);
+  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: u.id, type: types, alone: true }, `l.id, l.type, l.num, l.entity_out, l.value, u.handle, u.name, coalesce(u.cover, '') AS cover, (SELECT c.time FROM mench.interactions c WHERE c.id = (SELECT min(f.id) FROM mench.interactions f WHERE f.entity_type = l.type AND f.entity_in = l.entity_in AND f.entity_out = l.entity_out AND f.intent_in IS NULL AND f.intent_out IS NULL)) AS since`, listOrder.UNDER('l'), SHOWS.order + 1);
   return { u, rows };
 }
 async function orderRead(me, handle) {
@@ -1776,7 +1778,7 @@ function saidOf() {
 }
 // Who changes an entity, besides the entity itself and whoever may change any: whoever made it, for as long as it does nothing by itself (somebody who has signed in
 // since changes their own name), and whoever runs the space it is
-const changesEntity = async (me, u) => (Number(u.creator) === Number(me.id) && !(await mench.interactions(q, { creator: u.id, id: { not: u.id } }, '1', '', 1)).length) || spacesApp.runsSpace(me, u);
+const changesEntity = async (me, u) => (Number(u.creator) === Number(me.id) && !(await mench.interactions(q, { entity_creator: u.id, id: { not: u.id } }, '1', '', 1)).length) || spacesApp.runsSpace(me, u);
 const manage = require('./apps/31912')({ powered: rights.kept, related, leftMenus: { entities: run => leftmenu.entities(run), copy: (run, o) => leftmenu.copy(run, { ...o, freeHandle }) },      // the entities that keep a left menu, and a copied site's own
   idsOf: born.idsOf, pool, q, pub, limits: LIMITS, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: changesEntity, after: (...a) => sets.after(...a), profiles, unique: uniqueOr,
   sourceOf: async id => { const [p] = await mench.intents(q, { id }, 'id, body, creator'); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
@@ -2610,7 +2612,7 @@ const ratingsRead = require('./apps/3900252.ratingsread')({ pool, q, pub, ai, po
 async function readNewRatings() {
   const reasons = await born.idOf(q, 'RatingReason'); if (!reasons) return '';
   const sites = await loadSites().catch(() => []); let n = 0;
-  for (const r of await mench.interactions(q, { type: LISTED, entity_out: reasons }, 'DISTINCT ON (creator) creator, domain', 'creator, id DESC')) {
+  for (const r of await mench.interactions(q, { entity_type: LISTED, entity_out: reasons }, 'DISTINCT ON (entity_creator) entity_creator AS creator, entity_domain AS domain', 'entity_creator, id DESC')) {
     try {
       const me = await memberAs(r.creator); if (!me) continue; const now = ratingsRead.status(me);
       if (now && now.state === 'running') continue;

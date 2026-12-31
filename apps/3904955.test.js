@@ -36,7 +36,7 @@ function world(over = {}) {
       if (/max_connections/.test(sql)) return [{ used: 12, own: 9, most: 97, size: 3 * 1073741824 }];
       if (/pg_stat_activity/.test(sql)) return [];
       if (/SELECT p\.hashtag FROM mench\.active_intents/.test(sql)) return [{ hashtag: 'HelloWorld' }];
-      if (/FROM mench\.interactions c WHERE c\.creator = \$1 LIMIT 1/.test(sql)) return [];      // nothing of a trial is left
+      if (/FROM mench\.interactions c WHERE c\.entity_creator = \$1 LIMIT 1/.test(sql)) return [];      // nothing of a trial is left
       return [{}];
     },
     get: async (p, opts = {}) => {
@@ -336,7 +336,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
   await test('an error that came again and again is named with how often it did, and an interaction that names no app with which was the last', async () => {
     let c = caseOf(await health(world({ errors: () => [{ kind: '[ratings] no key for member …', times: 9 }] }).x).run(), 'TestErrorsQuiet');
     assert.ok(!c.ok && /9 times within a day: \[ratings\] no key for member …/.test(c.says), c.says);
-    const w = world(), ask = w.x.q; w.x.q = async (sql, args) => (/WHERE c\.app = 0/.test(sql) ? [{ n: '820', none: '2', last: '7931002' }] : ask(sql, args));
+    const w = world(), ask = w.x.q; w.x.q = async (sql, args) => (/WHERE c\.entity_app = 0/.test(sql) ? [{ n: '820', none: '2', last: '7931002' }] : ask(sql, args));
     c = caseOf(await health(w.x).run(), 'TestInteractionsNameTheirApp'); assert.ok(!c.ok && /^2 of the 820 interactions/.test(c.says) && /7931002/.test(c.says), c.says);
   });
 

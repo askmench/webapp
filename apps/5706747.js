@@ -75,7 +75,7 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
   /* ---------- how a run stands ---------- */
   /** One step as a run finds it: { id, hashtag, title, does, waits, named, lines, strange: somebody else's hand is the last on it }. `flow`: is the workflow itself as its writer left it? */
   async function stepsAs(me, w, input) {
-    const k = await kinds(), list = await stepsIn(me, w, input), hands = new Map((list.length ? await mench.intents(q, { with: { c: 'version' }, id: [w.id, ...list.map((/** @type {any} */ s) => s.id)] }, 'p.id, c.creator') : []).map((/** @type {any} */ r) => [N(r.id), N(r.creator)])), names = await pub.lookup(q, list.map((/** @type {any} */ s) => s.body), []), out = [];
+    const k = await kinds(), list = await stepsIn(me, w, input), hands = new Map((list.length ? await mench.intents(q, { with: { c: 'version' }, id: [w.id, ...list.map((/** @type {any} */ s) => s.id)] }, 'p.id, c.entity_creator AS creator') : []).map((/** @type {any} */ r) => [N(r.id), N(r.creator)])), names = await pub.lookup(q, list.map((/** @type {any} */ s) => s.body), []), out = [];
     for (const s of list) { const is = readStep(s.body, k), refs = Mench.tokenize(s.body).flatMap((/** @type {any} */ ln) => ln.segs.filter((/** @type {any} */ x) => x.ref && x.sign === '@').map((/** @type {any} */ x) => N(x.name)));
       const does = is.does === 'ask' && is.waits && !(await namesAI(refs)) ? 'yes' : is.does; out.push({ id: s.id, hashtag: s.hashtag, body: s.body, title: titleIn(pub.named(is.lines.join('\n'), names)).slice(0, 200) || '#' + s.hashtag, ...is, does, strange: hands.get(s.id) !== me.id || hands.get(w.id) !== me.id }); }
     return out;
@@ -84,7 +84,7 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
       @param {any} me @param {number} id */
   async function read(me, id) {
     const t = await at(); if (!t.run || !me || !me.id) return null;
-    const [l] = await mench.links(q, { with: { c: 'id' }, ...RUN(t), entity_in: me.id, if: '(l.id = :run OR l.num = :run)', given: { run: N(id) } }, 'l.id, l.entity_out, l.intent_in, l.intent_out, l.value, c.time', 'l.id DESC', 1), [first] = l ? await mench.interactions(q, { id }, 'creator, time, domain') : []; if (!l || !first) return null;
+    const [l] = await mench.links(q, { with: { c: 'id' }, ...RUN(t), entity_in: me.id, if: '(l.id = :run OR l.num = :run)', given: { run: N(id) } }, 'l.id, l.entity_out, l.intent_in, l.intent_out, l.value, c.time', 'l.id DESC', 1), [first] = l ? await mench.interactions(q, { id }, 'entity_creator AS creator, time, entity_domain AS domain') : []; if (!l || !first) return null;
     const open = async (/** @type {number} */ x) => { const [p] = await mench.intents(q, { id: x, body: mench.SOME }, 'id, hashtag, body, creator'), body = p ? await openBody(p, me) : null; return body === null || body === undefined ? null : { id: N(p.id), hashtag: p.hashtag, creator: N(p.creator), body: String(body), title: titleIn(await named(body)).slice(0, 200) }; };
     const w = await open(N(l.intent_out)), input = N(l.intent_in) === N(l.intent_out) ? w : await open(N(l.intent_in)); if (!w || !input) return null;
     const steps = await stepsAs(me, w, input), came = steps.length ? await mench.links(q, { type: LISTED, entity_out: t.run, entity_in: me.id, num: N(id), intent_in: steps.map(s => s.id) }, 'id, intent_in, intent_out, value', 'id') : [];
@@ -248,7 +248,7 @@ module.exports = ({ q, write, idsOf, pub, Say, Refuse, claims = null, tell = nul
   /** The runs that are under way and that no server is at: what a restart left, and those whose task is done by now. [{ member, site, run }] */
   async function due() {
     const t = await at(); if (!t.run || !t.now) return [];
-    const rows = (await mench.links(q, { with: { c: 'id' }, ...RUN(t), entity_out: t.now, entity_in: mench.SOME }, 'l.entity_in AS member, coalesce(l.num, l.id) AS run, c.domain AS site', 'l.id', 500)).map((/** @type {any} */ r) => ({ member: N(r.member), run: N(r.run), site: N(r.site) })), tasks = await works.states(rows.map((/** @type {any} */ r) => resting.get(r.run)).filter(Boolean));
+    const rows = (await mench.links(q, { with: { c: 'id' }, ...RUN(t), entity_out: t.now, entity_in: mench.SOME }, 'l.entity_in AS member, coalesce(l.num, l.id) AS run, c.entity_domain AS site', 'l.id', 500)).map((/** @type {any} */ r) => ({ member: N(r.member), run: N(r.run), site: N(r.site) })), tasks = await works.states(rows.map((/** @type {any} */ r) => resting.get(r.run)).filter(Boolean));
     return rows.filter((/** @type {any} */ r) => !going.has(r.run) && !['Pending', 'Working'].includes(tasks.get(resting.get(r.run)) || ''));
   }
   /** Is a run under way here that this intent set off, or whose workflow it is? Whoever asks reads along @param {any} me @param {number} id */

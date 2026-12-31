@@ -153,7 +153,7 @@ module.exports = ({ context, pool, q, pub, keys, ai, reads = async rows => ({ bo
     const had = spent.get(me.id);
     if (had && Date.now() - had.at < 60000) return had.n;
     const [cut] = await mench.interactions(q, { if: `time > now() - interval '24 hours'` }, 'id', 'time, id', 1);
-    const [r] = cut ? await mench.interactions(q, { creator: me.id, id: { from: cut.id }, type: ANY, entity_in: me.id, intent_in: mench.SOME }, 'count(*)::int AS n') : [{ n: 0 }];
+    const [r] = cut ? await mench.interactions(q, { entity_creator: me.id, id: { from: cut.id }, entity_type: ANY, entity_in: me.id, intent_in: mench.SOME }, 'count(*)::int AS n') : [{ n: 0 }];
     if (spent.size > 5000) spent.clear();
     spent.set(me.id, { at: Date.now(), n: r.n });
     return r.n;

@@ -39,28 +39,28 @@ function joined(list, states, counts = () => true, goes = counts) {
 /** the spell something stood in at a moment, or in the end (`at`: Infinity) @param {Spell[]} list @param {number} at @param {(s: Spell) => boolean} [counts] */
 const standing = (list, at, counts = () => true) => [...list].reverse().find(s => counts(s) && s.from <= at && (s.until > at || s.until === Infinity)) || null;
 
-const gone = `(SELECT json_build_object('id', v.id, 'by', v.creator, 'at', floor(extract(epoch FROM v.time) * 1000)) FROM mench.interactions v WHERE v.replaces = c.id ORDER BY v.id LIMIT 1) AS gone`;
+const gone = `(SELECT json_build_object('id', v.id, 'by', v.entity_creator, 'at', floor(extract(epoch FROM v.time) * 1000)) FROM mench.interactions v WHERE v.replaces = c.id ORDER BY v.id LIMIT 1) AS gone`;
 /** @param {any} r @returns {Said} */
 const saidOf = r => ({ id: N(r.id), by: N(r.creator), at: ms(r.time), gone: r.gone ? { id: N(r.gone.id), by: N(r.gone.by), at: N(r.gone.at) } : null });
 
 /** @param {Mench.Query} q @param {number[]} ids @param {number[]} states @returns {Promise<Map<number, Spell[]>>} */
 async function spells(q, ids, states) {
   const out = new Map(ids.map(id => [N(id), /** @type {Spell[]} */ ([])])); if (!ids.length || !states.length) return out;
-  for (const r of await mench.interactions(q, { intent_in: ids, if: `c.intent_out = c.intent_in AND ${wasPut('c', ':states::bigint[]')}`, given: { states } }, `c.id, c.intent_in, c.creator, c.time, ${putOn('c')} AS state, ${gone}`, 'c.id')) {
+  for (const r of await mench.interactions(q, { intent_in: ids, if: `c.intent_out = c.intent_in AND ${wasPut('c', ':states::bigint[]')}`, given: { states } }, `c.id, c.intent_in, c.entity_creator AS creator, c.time, ${putOn('c')} AS state, ${gone}`, 'c.id')) {
     const s = saidOf(r), until = s.gone ? s.gone.at : Infinity; if (until > s.at) out.get(N(r.intent_in)).push({ state: N(r.state), from: s.at, until, by: s.by, id: s.id }); }      // (one written anew under another type was taken back at the very moment it was written)
   return out;
 }
 /** @param {Mench.Query} q @param {number[]} ids @param {number[]} [of] these entities alone @returns {Promise<Map<number, (Said & { type: number, u: number, v: string })[]>>} */
 async function says(q, ids, of) {
   const out = new Map(ids.map(id => [N(id), /** @type {any[]} */ ([])])); if (!ids.length) return out;
-  for (const r of await mench.interactions(q, { intent_in: ids, entity_in: of || mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, `c.id, c.intent_in, c.creator, c.time, c.type, c.entity_in, c.value, ${gone}`, 'c.id'))
+  for (const r of await mench.interactions(q, { intent_in: ids, entity_in: of || mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, `c.id, c.intent_in, c.entity_creator AS creator, c.time, c.entity_type AS type, c.entity_in, c.value, ${gone}`, 'c.id'))
     out.get(N(r.intent_in)).push({ ...saidOf(r), type: N(r.type), u: N(r.entity_in), v: String(r.value || '').trim() });
   return out;
 }
 /** What an amount set for each of these people was, whenever: Map(person → [{ …, v }]) @param {Mench.Query} q @param {number} field @param {number} space @param {number[]} people @returns {Promise<Map<number, (Said & { v: string })[]>>} */
 async function setFor(q, field, space, people) {
   const out = new Map(); if (!field || !people.length) return out;
-  for (const r of await mench.interactions(q, { type: INCLUDE, entity_in: field, entity_out: people, num: space, intent_in: mench.NONE, intent_out: mench.NONE }, `c.id, c.entity_out, c.creator, c.time, c.value, ${gone}`, 'c.id')) out.set(N(r.entity_out), [...(out.get(N(r.entity_out)) || []), { ...saidOf(r), v: String(r.value || '').trim() }]);
+  for (const r of await mench.interactions(q, { entity_type: INCLUDE, entity_in: field, entity_out: people, num: space, intent_in: mench.NONE, intent_out: mench.NONE }, `c.id, c.entity_out, c.entity_creator AS creator, c.time, c.value, ${gone}`, 'c.id')) out.set(N(r.entity_out), [...(out.get(N(r.entity_out)) || []), { ...saidOf(r), v: String(r.value || '').trim() }]);
   return out;
 }
 /** Those that counted at a moment. `hand`: whose word counts whenever it was said (who runs the project); anybody else's only where it was said before `before`, the interaction that approved it

@@ -138,7 +138,7 @@ async function whole(url) {
     /* ---- asked for by an administrator ---- */
     l = await written(q); ({ did, e } = set(l)); const kept = await holds('STAYS'); await e.ask(site, { id: l.boss, admin: true }, { entity: 'ada', confirm: 'ada' }); at += 14 * 86400000; await e.due();
     assert.deepStrictEqual([await holds('GOES'), await holds('STAYS')], [[], kept]);
-    assert.deepStrictEqual(await q(`SELECT DISTINCT creator::int AS by FROM mench.interactions WHERE type = ${REMOVAL} AND replaces = ANY(ARRAY(SELECT id FROM mench.interactions WHERE entity_in = $1 AND entity_out IS NULL AND intent_in IS NULL AND intent_out IS NULL AND value IS NULL))`, [l.ada]), [{ by: l.boss }], 'and Mench says who said it'); await same();
+    assert.deepStrictEqual(await q(`SELECT DISTINCT entity_creator::int AS by FROM mench.interactions WHERE entity_type = ${REMOVAL} AND replaces = ANY(ARRAY(SELECT id FROM mench.interactions WHERE entity_in = $1 AND entity_out IS NULL AND intent_in IS NULL AND intent_out IS NULL AND value IS NULL))`, [l.ada]), [{ by: l.boss }], 'and Mench says who said it'); await same();
 
     /* ---- cut off after any of its changes, it is whole after the next turn ---- */
     for (let n = 1, cut = true; cut; n += process.env.EVERY_STEP ? 1 : 5) {

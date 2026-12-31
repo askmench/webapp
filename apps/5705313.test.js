@@ -27,10 +27,10 @@ t('the file it makes starts the schema in an empty database and loads the intera
   require('../spaces').stub();
   const rows = {
     entities: [{ id: 2738, born: 'mench' }, { id: 4230, born: 'include' }, { id: 12274, born: 'entities' }, { id: 9001, born: 'somebody' }],
-    interactions: [{ id: 2738, time: new Date('2026-01-01'), domain: 2738, creator: 1, type: 12274, entity_in: 2738, entity_out: null, intent_in: null, intent_out: null, num: null, replaces: null, value: '@MENCH\n\nMench' },
-      { id: 4230, time: new Date('2026-01-01'), domain: 2738, creator: 1, type: 12274, entity_in: 4230, entity_out: null, intent_in: null, intent_out: null, num: null, replaces: null, value: '@Include\n\nInclude' }]
+    interactions: [{ id: 2738, time: new Date('2026-01-01'), entity_domain: 2738, entity_creator: 1, entity_type: 12274, entity_in: 2738, entity_out: null, intent_in: null, intent_out: null, num: null, replaces: null, value: '@MENCH\n\nMench' },
+      { id: 4230, time: new Date('2026-01-01'), entity_domain: 2738, entity_creator: 1, entity_type: 12274, entity_in: 4230, entity_out: null, intent_in: null, intent_out: null, num: null, replaces: null, value: '@Include\n\nInclude' }]
   };
-  const q = async sql => /FROM mench\.active_entities u$/.test(sql.trim()) ? rows.entities : /SELECT id, creator FROM mench\.interactions/.test(sql) ? [{ id: 2738, creator: 1 }, { id: 4230, creator: 1 }]
+  const q = async sql => /FROM mench\.active_entities u$/.test(sql.trim()) ? rows.entities : /SELECT id, entity_creator AS creator FROM mench\.interactions/.test(sql) ? [{ id: 2738, creator: 1 }, { id: 4230, creator: 1 }]
     : /SELECT id, version FROM mench\.active_entities/.test(sql) ? [{ id: 2738, version: 2738 }, { id: 4230, version: 4230 }] : /FROM mench\.interactions c WHERE c\.id = ANY/.test(sql) ? rows.interactions : [];
   const fork = f({ q, born: { BORN: () => "'x'", idOf: async () => 0 }, HOME: 2738, INCLUDE: 4230, FOLLOW: 1, ACTIVE: 2, NOTIFY: 3, CONTACTS: [4], SECRET: [5], KINDS: [], LIMITS: [], privateFields: async () => new Set(), hiddenTypes: async () => new Set() });
   const { sql, about } = await fork.get();
@@ -41,11 +41,11 @@ t('the file it makes starts the schema in an empty database and loads the intera
 });
 t('a connection a member made stays here, though its list comes along whole', async () => {
   require('../spaces').stub();
-  const row = (id, value) => ({ id, time: new Date('2026-01-01'), domain: 2738, creator: 1, type: 12274, entity_in: id, entity_out: null, intent_in: null, intent_out: null, num: null, replaces: null, value });
+  const row = (id, value) => ({ id, time: new Date('2026-01-01'), entity_domain: 2738, entity_creator: 1, entity_type: 12274, entity_in: id, entity_out: null, intent_in: null, intent_out: null, num: null, replaces: null, value });
   const all = { 2738: row(2738, '@MENCH\n\nMench'), 3900172: row(3900172, '@PMSConnections\n\nConnections'), 9001: row(9001, '@GuestyOfSomebody\n\nGuesty of somebody'), 9002: row(9002, '@AWord\n\nA word') }, placed = [[3900172, 9001], [3900172, 9002]];
   const q = async (sql, args = []) => { const s = sql.trim(), ids = (args.flat().map(Number));
     if (/FROM mench\.active_entities u$/.test(s)) return [{ id: 2738, born: 'mench' }, { id: 3900172, born: 'pmsconnections' }, { id: 9001, born: 'guestyofsomebody' }, { id: 9002, born: 'aword' }];
-    if (/SELECT id, creator FROM mench\.interactions/.test(s)) return Object.keys(all).map(id => ({ id, creator: 1 })); if (/SELECT id, version FROM mench\.active_entities/.test(s)) return ids.filter(id => all[id]).map(id => ({ id, version: id }));
+    if (/SELECT id, entity_creator AS creator FROM mench\.interactions/.test(s)) return Object.keys(all).map(id => ({ id, creator: 1 })); if (/SELECT id, version FROM mench\.active_entities/.test(s)) return ids.filter(id => all[id]).map(id => ({ id, version: id }));
     if (/FROM mench\.interactions c WHERE c\.id = ANY/.test(s)) return ids.filter(id => all[id]).map(id => all[id]);
     if (/^SELECT DISTINCT entity_out AS id/.test(s) && /entity_in = ANY/.test(s) && ids.includes(3900172)) return [{ id: 9001 }];      // what stands under the sites and the connections
     if (/l\.entity_in = ANY/.test(s)) return placed.filter(p => ids.includes(p[0])).map(([list, id]) => ({ list, id })); return []; };

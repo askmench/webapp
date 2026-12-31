@@ -35,7 +35,7 @@ const shelf = () => { const files = new Map(); return { files, on: () => true, p
         const older = await job.last(); assert.deepStrictEqual([older.interactions, older.blocks.map(b => b.interactions)], [all, list.map(b => b.interactions)]); store.files.set(at + 'last', kept); job.forget(); }
       const held = store.files.size; await job.turn(); assert.strictEqual(store.files.size, held + 1);      // nothing changed: only that night's list is new
       // an interaction changed by hand: its block is written anew, and the older night still opens the older one
-      await q('ALTER TABLE mench.interactions DISABLE TRIGGER interactions_guard'); await q(`UPDATE mench.interactions SET value = 'changed' WHERE type = 4230 AND entity_out = $1`, [by]); t += 86400000; const { written } = await job.copy(); assert.strictEqual(written, 1);
+      await q('ALTER TABLE mench.interactions DISABLE TRIGGER interactions_guard'); await q(`UPDATE mench.interactions SET value = 'changed' WHERE entity_type = 4230 AND entity_out = $1`, [by]); t += 86400000; const { written } = await job.copy(); assert.strictEqual(written, 1);
       // a file somebody took away is written again
       const at = copies.folder(k), gone = at + (await job.last()).blocks[1].name; store.files.delete(gone); assert.strictEqual((await job.copy()).written, 1); assert.ok(store.files.has(gone));
       // an old night is deleted with the files only it names, and what a night since names stays; a list that does not open stops it, and so does a store that deletes nothing

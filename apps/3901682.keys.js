@@ -137,7 +137,7 @@ module.exports = ({ ADMINS, byWhom, HOME, LEGEND, LIMITS, OPEN, PLATFORM, ai, ca
     const [[to], [gone], lists, [has]] = await Promise.all([      // (31834: Public Reply; 4228: Leads To)
       top ? q(`SELECT a.hashtag, t.hashtag AS to FROM mench.active_links n JOIN mench.active_intents t ON t.id = n.intent_out JOIN mench.active_links r ON r.intent_out = t.id AND r.type = $3 AND r.entity_in IS NULL AND r.entity_out IS NULL JOIN mench.active_intents a ON a.id = r.intent_in
           WHERE n.intent_in = $1 AND n.type = $4 AND n.entity_in IS NULL AND n.entity_out IS NULL AND a.creator = ANY($5::bigint[]) AND ${open('t')} AND ${open('a')} ORDER BY r.id LIMIT 1`, [top.id, LIMITS, REPLY, NEXT, who]) : [],
-      mench.interactions(q, { with: { c2: 'replaces' }, type: LEGEND.removal, 'c2.entity_in': mench.SOME, 'c2.entity_out': mench.SOME, 'c2.alone': true }, 'c.replaces AS id', 'c.id', 1),
+      mench.interactions(q, { with: { c2: 'replaces' }, entity_type: LEGEND.removal, 'c2.entity_in': mench.SOME, 'c2.entity_out': mench.SOME, 'c2.alone': true }, 'c.replaces AS id', 'c.id', 1),
       mench.entities(q, { id: [at.nextintents || 0, LEGEND.followers] }, 'id, handle'),
       q(`SELECT (SELECT count(*) FROM mench.active_links WHERE intent_in = $1 OR intent_out = $1) AS intent, (SELECT count(*) FROM mench.active_links WHERE (entity_in = $3 OR entity_out = $3) AND intent_in IS NULL AND intent_out IS NULL) AS entity,
           (SELECT count(DISTINCT l.intent_in) FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in WHERE l.entity_in = $3 AND l.entity_out IS NULL AND l.intent_out IS NULL AND ${open('p')}) AS named`, [top ? top.id : 0, LIMITS, entity])]);

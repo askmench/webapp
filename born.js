@@ -30,7 +30,7 @@ const BORN = alias => heirs.size ? `(CASE ${alias}.id ${[...heirs].map(([id, b])
 // `is` is SQL for one handle in lower case, or, with `many`, for an array of them.
 const LINE = "lower(left(split_part(bc.value, E'\\n', 1), 130))";
 const IS = (alias, is, many = false) => {
-  const own = `${alias}.id = ANY(ARRAY(SELECT bc.id FROM mench.interactions bc WHERE bc.type IN (${INTENT}, ${ENTITY}) AND ${LINE} = ${many ? `ANY(ARRAY(SELECT '@' || bh FROM unnest(${is}::text[]) bh))` : `'@' || ${is}`} AND bc.type = ${ENTITY} AND bc.entity_in = bc.id AND bc.replaces IS NULL))`;
+  const own = `${alias}.id = ANY(ARRAY(SELECT bc.id FROM mench.interactions bc WHERE bc.entity_type IN (${INTENT}, ${ENTITY}) AND ${LINE} = ${many ? `ANY(ARRAY(SELECT '@' || bh FROM unnest(${is}::text[]) bh))` : `'@' || ${is}`} AND bc.entity_type = ${ENTITY} AND bc.entity_in = bc.id AND bc.replaces IS NULL))`;
   if (!heirs.size) return `(${own})`;
   const said = [...heirs].map(([id, b]) => `(${Number(id)}, '${String(b).replace(/[^a-z0-9_]/g, '')}')`).join(', ');
   return `((${own} AND ${alias}.id NOT IN (${[...heirs.keys()].map(Number).join(', ')})) OR ${alias}.id = ANY(ARRAY(SELECT bx.id FROM (VALUES ${said}) bx(id, born) WHERE bx.born = ${many ? `ANY(${is}::text[])` : is})))`;
@@ -46,7 +46,7 @@ const OWNER = '*';
 const known = new Map(), absent = new Map(), AGAIN = 300000, keep = { lacks: false };      // lacks: the server has absences remembered; a test, whose Mench changes under it, has not
 let turn = 0;                                                    // one more with each merge: what was read before it is not kept after it
 const BIRTH = `SELECT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS born, c.id, u.id IS NOT NULL AS live FROM mench.interactions c LEFT JOIN mench.active_entities u ON u.id = c.id
-  WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.type = ${ENTITY} AND c.entity_in = c.id AND c.replaces IS NULL ORDER BY c.id`;
+  WHERE c.entity_type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.entity_type = ${ENTITY} AND c.entity_in = c.id AND c.replaces IS NULL ORDER BY c.id`;
 /**
  * @param {Mench.Query} q
  * @param {string[]} handles with or without their "@"
@@ -80,8 +80,8 @@ const firsts = new WeakMap();
  */
 async function intentsOf(q, tags) {
   const want = [...new Set(tags.map(t => '#' + String(t).replace(/^#/, '').toLowerCase()))], had = firsts.get(q) || new Map(), missing = want.filter(t => !had.has(t)); firsts.set(q, had);
-  if (missing.length) for (const r of await q(`SELECT ${LINE} AS line, min(bc.intent_in) AS id FROM mench.interactions bc WHERE bc.type IN (${INTENT}, ${ENTITY}) AND ${LINE} = ANY($1::text[])
-    AND bc.type = ${INTENT} AND bc.intent_in IS NOT NULL AND bc.entity_in IS NULL AND bc.entity_out IS NULL AND bc.intent_out IS NULL GROUP BY 1`, [missing])) had.set(String(r.line), Number(r.id));
+  if (missing.length) for (const r of await q(`SELECT ${LINE} AS line, min(bc.intent_in) AS id FROM mench.interactions bc WHERE bc.entity_type IN (${INTENT}, ${ENTITY}) AND ${LINE} = ANY($1::text[])
+    AND bc.entity_type = ${INTENT} AND bc.intent_in IS NOT NULL AND bc.entity_in IS NULL AND bc.entity_out IS NULL AND bc.intent_out IS NULL GROUP BY 1`, [missing])) had.set(String(r.line), Number(r.id));
   return new Map(want.filter(t => had.has(t)).map(t => [t.slice(1), Number(had.get(t))]));
 }
 /** what an intent born with this hashtag goes by today, '' where there is none @param {Mench.Query} q @param {string} tag @returns {Promise<string>} */
@@ -136,7 +136,7 @@ async function settle(q, { keys, apps = [] }) {
   // whoever was born with one of those handles and is no entity now (by the index of names, never by going through the merges),
   // and the merge that ended them
   const rows = want.size ? await q(`WITH b AS MATERIALIZED (SELECT c.id, lower(substr(split_part(c.value, E'\\n', 1), 2)) AS born FROM mench.interactions c
-      WHERE c.type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.type = ${ENTITY} AND c.entity_in = c.id AND NOT EXISTS (SELECT 1 FROM mench.active_entities u WHERE u.id = c.id))
+      WHERE c.entity_type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.entity_type = ${ENTITY} AND c.entity_in = c.id AND NOT EXISTS (SELECT 1 FROM mench.active_entities u WHERE u.id = c.id))
     SELECT m.entity_in AS gone, b.born FROM b JOIN mench.interactions m ON m.entity_in = b.id JOIN mench.interactions v ON v.id = m.replaces WHERE ${MERGE('m', 'v')} ORDER BY m.id`, [[...want].map(h => '@' + h)]) : [];
   for (const r of rows) {
     if (!want.has(r.born)) continue;
@@ -146,7 +146,7 @@ async function settle(q, { keys, apps = [] }) {
     if (!next.has(heir) || (isApp.has(r.born) && !isApp.has(String(next.get(heir))))) next.set(heir, r.born);
   }
   // and those the code calls by another name, where this Mench has them: each, or whoever it was merged into
-  for (const r of await mench.interactions(q, { id: called().map(([id]) => id), type: ENTITY }, 'c.id, EXISTS (SELECT 1 FROM mench.active_entities u WHERE u.id = c.id) AS live')) { const id = r.live ? Number(r.id) : await heirOf(q, Number(r.id)); if (id) next.set(id, String(called().find(([x]) => x === Number(r.id))?.[1])); }
+  for (const r of await mench.interactions(q, { id: called().map(([id]) => id), entity_type: ENTITY }, 'c.id, EXISTS (SELECT 1 FROM mench.active_entities u WHERE u.id = c.id) AS live')) { const id = r.live ? Number(r.id) : await heirOf(q, Number(r.id)); if (id) next.set(id, String(called().find(([x]) => x === Number(r.id))?.[1])); }
   heirs.clear(); for (const [id, b] of next) heirs.set(id, b);
   forget();
   return new Map(heirs);

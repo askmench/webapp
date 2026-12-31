@@ -61,7 +61,7 @@ const overall = (p = held) => new Set([...has.admins, ...p.bosses]);      // who
 const IS_SPACE = x => `${x} = ANY(${list(held.byId.keys())})`;
 // A site: the entity a domain is served as, now or ever (one whose domain was taken away still holds everyone who signed up there)
 const IS_SITE = x => N(has.domains) ? `(EXISTS (SELECT 1 FROM mench.active_links sd WHERE sd.entity_in = ${N(has.domains)} AND sd.entity_out = ${x} AND sd.value ~ '[.]')
-    OR EXISTS (SELECT 1 FROM mench.interactions sc WHERE sc.entity_out = ${x} AND sc.entity_in = ${N(has.domains)} AND sc.type = ${IN} AND sc.value ~ '[.]'))` : 'false';
+    OR EXISTS (SELECT 1 FROM mench.interactions sc WHERE sc.entity_out = ${x} AND sc.entity_in = ${N(has.domains)} AND sc.entity_type = ${IN} AND sc.value ~ '[.]'))` : 'false';
 /* The entities a member is in, as SQL for a set of ids: the spaces, and any other entity they are placed under. `w` is the member:
    an id, or the place of a parameter ('$2'). What somebody writes about themselves counts only on a space they made, or where a
    site administrator wrote it. */
@@ -226,8 +226,8 @@ const nearest = (p, id, among) => { for (let t = p.byId.get(N(id)); t; t = p.byI
 async function ran(id) {
   const p = await now(), t = p.byId.get(N(id)); if (!t) return () => false;
   const today = runners(p, id), spans = await has.q(`SELECT c.entity_out AS who, c.id AS a, (SELECT min(v.id) FROM mench.interactions v WHERE v.replaces = c.id) AS b FROM mench.interactions c
-    WHERE c.entity_in = ANY($1::bigint[]) AND c.type = ${IN} AND ${ROLE.is('c.value', 'admin')} AND c.entity_out IS NOT NULL AND ${BARE('c')}
-    UNION ALL SELECT $2::bigint, 0, (SELECT min(s.id) FROM mench.interactions s WHERE s.entity_in = $3 AND s.entity_out = $2 AND (s.type = ${BLOCK} OR (s.type = ${IN} AND ${ROLE.is('s.value', 'member', 'out')})) AND ${BARE('s')})`, [[t.id, ...(t.closed ? [] : above$(p, t.id))], t.creator, t.id]);
+    WHERE c.entity_in = ANY($1::bigint[]) AND c.entity_type = ${IN} AND ${ROLE.is('c.value', 'admin')} AND c.entity_out IS NOT NULL AND ${BARE('c')}
+    UNION ALL SELECT $2::bigint, 0, (SELECT min(s.id) FROM mench.interactions s WHERE s.entity_in = $3 AND s.entity_out = $2 AND (s.entity_type = ${BLOCK} OR (s.entity_type = ${IN} AND ${ROLE.is('s.value', 'member', 'out')})) AND ${BARE('s')})`, [[t.id, ...(t.closed ? [] : above$(p, t.id))], t.creator, t.id]);
   return (who, interaction) => today.has(N(who)) || spans.some(x => N(x.who) === N(who) && N(x.a) < N(interaction) && (!x.b || N(x.b) > N(interaction)));
 }
 /* The spaces of a member: the ones they open, and those above them, since a space follows what the spaces above it set. [{ id, handle, name, cover, runs, opens, above: [ids, nearest first] }] */

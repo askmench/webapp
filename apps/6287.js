@@ -112,7 +112,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
     const under = h => rows.filter(r => idOf(h) && Number(r.at) === idOf(h)), names = h => new Set(under(h).map(r => r.born)), takes = h => new Map(under(h).map(r => [r.born, isRef(r.value) ? Number(String(r.value).slice(1)) : 0]));
     const tabs = tabsOf(Object.keys(ROWS).map(app => [app, idOf(ROWS[app]) ? under(ROWS[app]).map(r => r.born) : typed(app)])), inRows = new Set(Object.values(ROWS).map(idOf)), bornAs = new Map(rows.filter(r => inRows.has(Number(r.at)) && (tabs.has(r.born) || tabs.has(low(keyed(r.born))))).map(r => [Number(r.id), r.born])), OLD = "lower(substr(split_part(c.value, E'\\n', 1), 2))";
     // every handle a tab had before, and has no more: a link that was given to somebody opens it by that one (page/start.js, WERE). The page knows the one an app was born with; of a part of an app it is told that one too
-    const were = bornAs.size ? await mench.interactions(q, { with: { u: 'entity_in' }, entity_in: [...bornAs.keys()], type: ENTITY, if: OLD + ' <> lower(u.handle)' }, `DISTINCT ${OLD} AS handle, c.entity_in AS id`) : [];
+    const were = bornAs.size ? await mench.interactions(q, { with: { u: 'entity_in' }, entity_in: [...bornAs.keys()], entity_type: ENTITY, if: OLD + ' <> lower(u.handle)' }, `DISTINCT ${OLD} AS handle, c.entity_in AS id`) : [];
     const any = takes(LISTS.any), seers = [...any.values()].filter(Boolean), keys = new Map((seers.length ? await mench.entities(q, { id: seers }, `u.id, ${born.BORN('u')} AS born`) : []).map(r => [Number(r.id), r.born]));
     return { group: new Map(rows.filter(r => keyOf.has(Number(r.at))).map(r => [r.born, keyOf.get(Number(r.at))])), gated: new Set(rows.filter(r => powers.includes(Number(r.at))).map(r => r.born)),
       tabs, were: new Map(were.map(r => [r.handle, bornAs.get(Number(r.id))]).filter(([h, b]) => h && b && (h !== b || keyed(b) !== b))), alone: names(LISTS.alone), any: new Map([...any].map(([b, id]) => [b, keys.get(id) || ''])), begins: names(LISTS.begins), on: { intent: takes(LISTS.intent), entity: takes(LISTS.entity) } }; }); };
@@ -167,7 +167,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   /* The views a member uses, by the handles they were born with: those they opened in the last days (@DaysAViewIsInUse). Each interaction says the app it was made through, and opening an app is an interaction of its own (View App,
      apps/3453406.js), so that says it and nothing else has to be kept. A tab is a part of the app its address leads to, which is in use with it */
   async function opened(me) {
-    const at = me ? (await mench.interactions(q, { type: SEEN_APP, creator: me.id, if: 'c.time > now() - make_interval(days => :days)', given: { days: LATELY.days } }, 'DISTINCT c.app')).map(r => Number(r.app)).filter(Boolean) : [], names = at.length ? await mench.entities(q, { id: at }, `${born.BORN('u')} AS born`) : [];
+    const at = me ? (await mench.interactions(q, { entity_type: SEEN_APP, entity_creator: me.id, if: 'c.time > now() - make_interval(days => :days)', given: { days: LATELY.days } }, 'DISTINCT c.entity_app AS app')).map(r => Number(r.app)).filter(Boolean) : [], names = at.length ? await mench.entities(q, { id: at }, `${born.BORN('u')} AS born`) : [];
     return new Set(names.flatMap(r => [r.born, overOf(r.born)]));
   }
   /* ---------- everything Mench can do ---------- */

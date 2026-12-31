@@ -335,7 +335,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
     try {
       const last = await lastMonth(), K = await ids(), gid = doneFor === last || !K.GenieInvoice ? 0 : N(await born.idOf(q, 'GenieActivated').catch(() => 0));
       if (gid) {
-        const who = (await mench.interactions(q, { entity_in: gid, type: INCLUDE, entity_out: mench.SOME }, 'DISTINCT creator')).map(r => N(r.creator)); let waiting = false;
+        const who = (await mench.interactions(q, { entity_in: gid, entity_type: INCLUDE, entity_out: mench.SOME }, 'DISTINCT entity_creator AS creator')).map(r => N(r.creator)); let waiting = false;
         for (const id of who) if ((await makeFor(site, { id }, last).catch(e => { log('[billing] invoices were not made as member ' + id + ': ' + String(e && e.message).slice(0, 160)); return { waiting: true }; })).waiting) waiting = true;
         if (!waiting) doneFor = last;
       }

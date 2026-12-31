@@ -208,7 +208,7 @@ module.exports.onMench = ({ q, write, add, home, ids, said, conns, typed, signed
   }
   const drop = async was => { if (was && was.link) await write(run => add(run, { id: home() }, home(), REMOVAL, { replaces: was.link })); };
   // how many were begun in the last day: every one ever put there says when, those that are over too
-  const today = async () => { const at = await ids(); return new Set((await mench.interactions(q, { entity_in: N(at.connectorbuilding), type: INCLUDE, creator: home(), if: 'num > :since', given: { since: Math.floor(now() / 1000) - 86400 } }, 'entity_out, num')).map(r => r.entity_out + ':' + r.num)).size; };
+  const today = async () => { const at = await ids(); return new Set((await mench.interactions(q, { entity_in: N(at.connectorbuilding), entity_type: INCLUDE, entity_creator: home(), if: 'num > :since', given: { since: Math.floor(now() / 1000) - 86400 } }, 'entity_out, num')).map(r => r.entity_out + ':' + r.num)).size; };
   /** what somebody picked in a task of two: true for the first, false for the second, null for neither */
   async function picked(me, tag) {
     const [p] = await mench.intents(q, { named: String(tag).replace(/^#/, '') }, 'id'); if (!p) return null;

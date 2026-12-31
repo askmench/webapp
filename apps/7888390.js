@@ -176,7 +176,7 @@ module.exports = ({ q, write, add, idsOf, pub, Say, Refuse, claims = null, tell 
   /** The jobs that are under way and that no server runs: what a restart left. [{ member, site, plan }] */
   async function due() {
     const t = await at(); if (!t.now) return [];
-    return (await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: t.now, entity_in: mench.SOME, intent_out: mench.SOME, intent_in: mench.NONE }, 'l.entity_in AS member, l.intent_out AS plan, c.domain AS site', 'l.id', 100)).map(r => ({ member: N(r.member), plan: N(r.plan), site: N(r.site) })).filter(r => !going.has(r.plan));
+    return (await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: t.now, entity_in: mench.SOME, intent_out: mench.SOME, intent_in: mench.NONE }, 'l.entity_in AS member, l.intent_out AS plan, c.entity_domain AS site', 'l.id', 100)).map(r => ({ member: N(r.member), plan: N(r.plan), site: N(r.site) })).filter(r => !going.has(r.plan));
   }
   /* What the commands of an intent ask of an answer, where a job is in play. What is said to a plan nobody has said yes to asks for a plan again, whatever it references; and a step, or
      the answer once every step is done, is no plan. `asked`: what the intent asks (apps/7661794.js); `command`: gives @AIJob as a command */

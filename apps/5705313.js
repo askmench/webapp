@@ -73,16 +73,16 @@ const PERSONAL = v => {
 // and for a fork made inside this database
 const CACHES = [
   "INSERT INTO mench.active_entities (id, version, creator, handle, name, cover, bio)",
-  "  SELECT v.entity_in, v.id, b.creator, substr(v.l[1], 2), v.l[3], v.l[2], nullif(array_to_string(v.l[4:], E'\\n'), '')",
+  "  SELECT v.entity_in, v.id, b.entity_creator, substr(v.l[1], 2), v.l[3], v.l[2], nullif(array_to_string(v.l[4:], E'\\n'), '')",
   "  FROM (SELECT DISTINCT ON (entity_in) id, entity_in, string_to_array(value, E'\\n') AS l FROM mench.interactions",
   "        WHERE num_nonnulls(entity_in, entity_out, intent_in, intent_out) = 1 AND entity_in IS NOT NULL ORDER BY entity_in, id DESC) v",
   "  JOIN mench.interactions b ON b.id = v.entity_in;",
   "INSERT INTO mench.active_intents (id, version, creator, hashtag, body)",
-  "  SELECT v.intent_in, v.id, b.creator, substr(split_part(v.value, E'\\n', 1), 2), substr(v.value, strpos(v.value, E'\\n') + 1)",
+  "  SELECT v.intent_in, v.id, b.entity_creator, substr(split_part(v.value, E'\\n', 1), 2), substr(v.value, strpos(v.value, E'\\n') + 1)",
   "  FROM (SELECT DISTINCT ON (intent_in) id, intent_in, value FROM mench.interactions WHERE num_nonnulls(entity_in, entity_out, intent_in, intent_out) = 1 AND intent_in IS NOT NULL ORDER BY intent_in, id DESC) v",
   "  JOIN mench.interactions b ON b.id = v.intent_in;",
   "INSERT INTO mench.active_links (id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value)",
-  "  SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.interactions WHERE num_nonnulls(entity_in, entity_out, intent_in, intent_out) >= 2;",
+  "  SELECT id, entity_type AS type, entity_creator AS creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.interactions WHERE num_nonnulls(entity_in, entity_out, intent_in, intent_out) >= 2;",
   'SELECT mench.recount();',
   "SELECT setval('mench.interactions_id_seq', (SELECT max(id) FROM mench.interactions));"];
 
@@ -92,7 +92,7 @@ const ID = require('../ids'), { NEXT, INTENT } = ID;
 // The lists a fork takes along with everything in them, by the handles they were born with: the apps of a connector group, the
 // fields of a profile a connection fills in, the tests, the menus, the words, the fonts, the prices and versions of the AI models, the lists of the numbers the site decides by (numbers.js)
 const VERSIONS = /(versions|models)$/, WHOLE = new RegExp('(apps|profile|price)$|' + VERSIONS.source + '|^(pms|test|context|menus|words|ai|connectorgroups|channels|bookingchannels|timerange|optimizecontext|leftmenuwidgets|appkinds|appindustries|numbersthatdecide|numbersthatwait|numbersofhowmany|fontsize|bodyfontstyle|headerfontstyle|interface)');
-const COLUMNS = ['id', 'time', 'domain', 'creator', 'type', 'entity_in', 'entity_out', 'intent_in', 'intent_out', 'num', 'replaces', 'value'];
+const COLUMNS = ['id', 'time', 'entity_domain', 'entity_creator', 'entity_type', 'entity_in', 'entity_out', 'intent_in', 'intent_out', 'num', 'replaces', 'value'];
 
 module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY, CONTACTS, SECRET, KINDS, LIMITS, DOMAINS = 0, GUEST = ID.GUEST, ENTITY = ID.ENTITY, privateFields, hiddenTypes, skills = () => [], sites = async () => [], email = x => x, phone = x => x, build: commit = '', log = () => {} }) => {
   const N = Number, S$ = x => String(x);
@@ -127,7 +127,7 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     for (const id of [...keep]) if ((people.has(id) || theirs.has(id)) && id !== S$(HOME)) keep.delete(id);
     for (const id of site) keep.add(id);      // the sites, with their domains: kept whoever made them
     // written by the founder, the site, or one of these entities: an entity a member made that only shares a word with the code is theirs
-    const writer = new Map((await mench.interactions(q, { id: [...keep] }, 'id, creator')).map(r => [S$(r.id), S$(r.creator)]));
+    const writer = new Map((await mench.interactions(q, { id: [...keep] }, 'id, entity_creator AS creator')).map(r => [S$(r.id), S$(r.creator)]));
     const founder = writer.get(S$(HOME));
     for (let changed = true; changed;) {
       changed = false;
@@ -169,22 +169,22 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     // between two of these entities, read from the one that stands under the other (a few lists hold everybody, and nobody stands under many); and what each of these intents says itself: laid by whoever wrote it, or changed it since
     const links = await q(`SELECT l.id, c.time, l.type, l.creator, l.entity_in, l.entity_out, l.intent_in, l.intent_out, l.num, l.value FROM (
         SELECT l.* FROM unnest($1::bigint[]) AS k(id) JOIN mench.active_links l ON l.entity_out = k.id WHERE l.entity_in = ANY($1::bigint[]) AND l.intent_in IS NULL AND l.intent_out IS NULL
-        UNION ALL SELECT l.* FROM mench.active_links l WHERE l.intent_in = ANY($2::bigint[]) AND l.entity_out IS NULL AND (l.entity_in = ANY($1::bigint[]) OR (l.entity_in IS NULL AND l.intent_out = ANY($2::bigint[]))) AND l.creator IN (SELECT v.creator FROM mench.interactions v WHERE v.intent_in = l.intent_in AND v.type = ${INTENT} AND v.entity_in IS NULL AND v.entity_out IS NULL AND v.intent_out IS NULL)
+        UNION ALL SELECT l.* FROM mench.active_links l WHERE l.intent_in = ANY($2::bigint[]) AND l.entity_out IS NULL AND (l.entity_in = ANY($1::bigint[]) OR (l.entity_in IS NULL AND l.intent_out = ANY($2::bigint[]))) AND l.creator IN (SELECT v.entity_creator FROM mench.interactions v WHERE v.intent_in = l.intent_in AND v.entity_type = ${INTENT} AND v.entity_in IS NULL AND v.entity_out IS NULL AND v.intent_out IS NULL)
       ) l JOIN mench.interactions c ON c.id = l.id`, [entityIds, intents]);
     for (const l of links) {
       // a value under a private field is a link from that field (to whoever holds it); where the field is placed carries none
       if (!keep.has(S$(l.type)) || hidden.has(S$(l.type)) || secret.has(S$(l.entity_in))) { dropped++; continue; }
       const value = N(l.type) === N(FOLLOW) && !isRef(l.value) ? null : l.value;      // what a follower keeps on a Follow (an app's key) stays here; what one is for (@NamedAfter, listed.js) goes along
       if (PERSONAL(value)) { dropped++; continue; }
-      interactions.push({ id: l.id, time: l.time, domain: HOME, creator: l.creator, type: l.type, entity_in: l.entity_in, entity_out: l.entity_out, intent_in: l.intent_in, intent_out: l.intent_out, num: l.num, replaces: null, value });
+      interactions.push({ id: l.id, time: l.time, entity_domain: HOME, entity_creator: l.creator, entity_type: l.type, entity_in: l.entity_in, entity_out: l.entity_out, intent_in: l.intent_in, intent_out: l.intent_out, num: l.num, replaces: null, value });
     }
     interactions.sort((a, b) => N(a.id) - N(b.id));
     const ids = new Set(interactions.map(c => S$(c.id)));
     for (const c of interactions) {
-      c.domain = HOME;
-      if (!keep.has(S$(c.creator))) c.creator = HOME;                // written by someone the fork does not hold: written by its home site
+      c.entity_domain = HOME;
+      if (!keep.has(S$(c.entity_creator))) c.entity_creator = HOME;                // written by someone the fork does not hold: written by its home site
       if (c.replaces !== null && !ids.has(S$(c.replaces))) c.replaces = null;   // a version that replaced one not carried over starts the entity afresh
-      if (!keep.has(S$(c.type))) c.type = c.intent_in && !c.entity_in ? INTENT : ID.ENTITY;      // an entity or an intent, by the types the code writes them with
+      if (!keep.has(S$(c.entity_type))) c.entity_type = c.intent_in && !c.entity_in ? INTENT : ID.ENTITY;      // an entity or an intent, by the types the code writes them with
     }
 
     const linkCount = interactions.filter(c => [c.entity_in, c.entity_out, c.intent_in, c.intent_out].filter(x => x !== null && x !== undefined).length >= 2).length;
@@ -272,7 +272,7 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
       await client.query('SET LOCAL statement_timeout = 0');                             // a whole schema and its first interactions take the minutes they take
       await client.query(under(schema, sfx));
       await client.query(`INSERT INTO mench.interactions_${sfx} (${COLUMNS.join(', ')}) SELECT ${COLUMNS.join(', ')} FROM json_to_recordset($1::json)
-        AS x(id bigint, time timestamptz, domain bigint, creator bigint, type bigint, entity_in bigint, entity_out bigint, intent_in bigint, intent_out bigint, num bigint, replaces bigint, value text) ORDER BY id`, [JSON.stringify(rows)]);
+        AS x(id bigint, time timestamptz, entity_domain bigint, entity_creator bigint, entity_type bigint, entity_in bigint, entity_out bigint, intent_in bigint, intent_out bigint, num bigint, replaces bigint, value text) ORDER BY id`, [JSON.stringify(rows)]);
       for (const line of under(CACHES.join('\n'), sfx).split(/;\n/)) if (line.trim()) await client.query(line);
       if ((await client.query(`SELECT 1 FROM mench.active_entities_${sfx} WHERE lower(handle) = lower($1)`, [h])).rows.length) throw Object.assign(new Error(Sx('SayIsTheHandleOfAnEntityEveryMenchStartsWithCho4yt0', "@{} is the {handle} of {an entity} every {Mench} starts with: choose another username", h)), { said: true });
       // the first member, written through the fork's own append on the site it launches on, as a sign-up writes one

@@ -38,7 +38,7 @@ module.exports = ({ q, now = () => Date.now(), log = () => {} }) => {
   // the intents the interactions after `from` are about, each by its number; null where they are too many to ask one by one
   async function since(from, upto) {
     const rows = await q(`SELECT DISTINCT x.id FROM mench.interactions c LEFT JOIN mench.interactions v ON v.id = c.replaces CROSS JOIN LATERAL (VALUES (c.intent_in), (c.intent_out), (v.intent_in), (v.intent_out)) x(id)
-      WHERE c.id > $1 AND c.id <= $2 AND c.type <> ${SEEN_INTENT} AND x.id IS NOT NULL LIMIT ${FEW + 1}`, [from, upto]);
+      WHERE c.id > $1 AND c.id <= $2 AND c.entity_type <> ${SEEN_INTENT} AND x.id IS NOT NULL LIMIT ${FEW + 1}`, [from, upto]);
     return rows.length > FEW ? null : rows.map(r => N(r.id));
   }
   // (the newest interaction is looked up before anything is read: what is written meanwhile is looked at the next time)

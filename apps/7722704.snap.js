@@ -239,7 +239,7 @@ module.exports = ({ q, pool, pub, webPages, things, spaces, bodies, ai, manage, 
     const take = async does => { try { await does(); took++; } catch (e) { kept++; } };
     for (const x of await there('active_intents', r.intents, "'#' || hashtag")) await take(() => manage.removeIntent(site, own, x.id, { confirm: x.name }));      // (one with many links asks for its name)
     for (const [id, was, now] of r.edits) await take(() => together(pool, async run => {      // (changed since: what it says now stands)
-      const [p] = await run(`SELECT p.version, c.value FROM mench.active_intents p JOIN mench.interactions c ON c.id = $2 AND c.intent_in = p.id AND c.type = ${INTENT} WHERE p.id = $1 AND p.creator = $3`, [id, was, me.id]); if (!p || N(p.version) !== now) throw new Error('changed since');
+      const [p] = await run(`SELECT p.version, c.value FROM mench.active_intents p JOIN mench.interactions c ON c.id = $2 AND c.intent_in = p.id AND c.entity_type = ${INTENT} WHERE p.id = $1 AND p.creator = $3`, [id, was, me.id]); if (!p || N(p.version) !== now) throw new Error('changed since');
       await pub.writeOne(run, { site: { id: N(site.id) }, me: { id: me.id, admin: false }, text: String(p.value).split('\n').slice(1).join('\n'), edit: id }); }));
     for (const x of await there('active_links', r.links)) await take(() => mench.takeBack(q, site.id, me.id, x.id));
     for (const x of (await there('active_entities', r.entities, "'@' || handle")).reverse()) await take(() => manage.removeEntity(site, own, x.id, { confirm: x.name }));      // (one somebody else used since stays)

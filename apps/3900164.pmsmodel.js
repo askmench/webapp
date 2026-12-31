@@ -169,11 +169,11 @@ function take({ profiles, types }) {
 async function ask(q) {
   const at = await born.idsOf(q, PROFILES), named = new Map(PROFILES.filter(p => at[p.toLowerCase()]).map(p => [Number(at[p.toLowerCase()]), p])), typed = new Map(Object.entries(TYPE).map(([k, id]) => [Number(id), k])), profiles = {}, types = {};
   // (an entity is born by the interaction whose number it has: its first line is the handle it was born with, as it was written)
-  const OF = (from, now) => `SELECT l.entity_in AS at, l.entity_out AS id, substr(split_part(b.value, E'\n', 1), 2) AS born, t.entity_in AS type, ${now} AS now FROM ${from} l JOIN mench.interactions b ON b.id = l.entity_out
-    JOIN mench.active_links t ON t.entity_out = l.entity_out AND t.entity_in = ANY($2::bigint[]) AND t.type = ${ID.INCLUDE} AND t.intent_in IS NULL AND t.intent_out IS NULL WHERE l.entity_in = ANY($1::bigint[]) AND l.type = ${ID.INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL`;
+  const OF = (from, type, now) => `SELECT l.entity_in AS at, l.entity_out AS id, substr(split_part(b.value, E'\n', 1), 2) AS born, t.entity_in AS type, ${now} AS now FROM ${from} l JOIN mench.interactions b ON b.id = l.entity_out
+    JOIN mench.active_links t ON t.entity_out = l.entity_out AND t.entity_in = ANY($2::bigint[]) AND t.type = ${ID.INCLUDE} AND t.intent_in IS NULL AND t.intent_out IS NULL WHERE l.entity_in = ANY($1::bigint[]) AND l.${type} = ${ID.INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL`;
   const args = [[...named.keys()], [...typed.keys()]];
-  for (const r of await q(OF('mench.active_links', true) + ` ORDER BY ${UNDER('l')}`, args)) { const p = named.get(Number(r.at)); if (!types[r.born]) types[r.born] = typed.get(Number(r.type)); (profiles[p] = profiles[p] || []).includes(r.born) || profiles[p].push(r.born); }
-  for (const r of await q(OF('mench.interactions', false) + ' ORDER BY l.id', args)) if (!types[r.born]) types[r.born] = typed.get(Number(r.type));
+  for (const r of await q(OF('mench.active_links', 'type', true) + ` ORDER BY ${UNDER('l')}`, args)) { const p = named.get(Number(r.at)); if (!types[r.born]) types[r.born] = typed.get(Number(r.type)); (profiles[p] = profiles[p] || []).includes(r.born) || profiles[p].push(r.born); }
+  for (const r of await q(OF('mench.interactions', 'entity_type', false) + ' ORDER BY l.id', args)) if (!types[r.born]) types[r.born] = typed.get(Number(r.type));
   return { profiles, types };
 }
 /** the key of the field born with this handle, in any case */

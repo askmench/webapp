@@ -26,7 +26,7 @@ async function keep(pool, log = () => {}) {
   const client = await pool.connect(), q = async (/** @type {string} */ sql) => (await client.query(sql)).rows, done = { functions: /** @type {string[]} */ ([]), indexes: /** @type {string[]} */ ([]) };
   try {
     await q('SET statement_timeout = 0');                    // an index of millions of rows takes the minutes it takes
-    if (!(await q('SELECT pg_try_advisory_lock(64168) AS mine'))[0].mine) return done;      // another server is at it: two that make one index stop each other
+    if (!(await q('SELECT pg_try_advisory_lock(64169) AS mine'))[0].mine) return done;      // another server is at it: two that make one index stop each other
     const [ext] = await q(`SELECT n.nspname AS at FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'pg_trgm'`), want = parts(undefined, ext ? ext.at : '');
     const now = new Map((await q(`SELECT p.proname AS name, p.prosrc AS body FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'mench'`)).map((/** @type {any} */ r) => [r.name, r.body]));
     // (mench.words is made where it is missing and never set again: two indexes are made of it, and would no longer be right)
@@ -40,7 +40,7 @@ async function keep(pool, log = () => {}) {
     // what the schema had once, and what a making again that was cut off left behind (tidy, below)
     for (const [name, whole] of held) if (ONCE.includes(name) || (!whole && /_cc(new|old)\d*$/.test(name))) { await q('DROP INDEX CONCURRENTLY IF EXISTS mench.' + name); log('the index ' + name + ' was taken away'); }
     return done;
-  } finally { await q('SELECT pg_advisory_unlock(64168)').catch(() => {}); await q('RESET statement_timeout').catch(() => {}); client.release(); }
+  } finally { await q('SELECT pg_advisory_unlock(64169)').catch(() => {}); await q('RESET statement_timeout').catch(() => {}); client.release(); }
 }
 // Every index made again, one by one, the largest first, while the site goes on: what was taken out of the caches leaves holes in them. → how many, and what they weighed before and after
 /** @param {any} pool @param {(line: string) => void} [log] */

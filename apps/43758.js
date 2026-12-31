@@ -206,7 +206,7 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
     return v ? { ...v, conn: N(l.creator) } : null;                     // conn: the PayPal connection it went out through
   }
   // Every invoice Mench holds, or the one PayPal calls by this id: { id, creator, entity_in: who owes it, intent_in: the part, intent_out: the tree, value, site }
-  const all = (id = '') => mench.interactions(q, { with: { l: 'id' }, type: TYPE.invoice, 'l.type': TYPE.invoice, if: `(:x = '' OR l.value LIKE :x || '%')`, given: { x: /^[A-Z0-9-]{0,80}$/.test(id) ? id : '?' } }, 'l.id, l.creator, l.entity_in, l.intent_in, l.intent_out, l.value, c.domain AS site, c.time', 'l.id DESC', 5000);
+  const all = (id = '') => mench.interactions(q, { with: { l: 'id' }, entity_type: TYPE.invoice, 'l.type': TYPE.invoice, if: `(:x = '' OR l.value LIKE :x || '%')`, given: { x: /^[A-Z0-9-]{0,80}$/.test(id) ? id : '?' } }, 'l.id, l.creator, l.entity_in, l.intent_in, l.intent_out, l.value, c.entity_domain AS site, c.time', 'l.id DESC', 5000);
   // at: { site, by, who, start, root }. What is written of an invoice: how it stands now, over what stood before, and a payment, once
   async function keep(at, v, replaces, paid) {
     return together(pool, async run => {
@@ -385,7 +385,7 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
     if (!tree) return [];
     const out = [];
     for (const start of tree.starts) {
-      const [row] = await mench.links(q, { with: { c: 'id' }, type: TYPE.invoice, entity_in: me.id, intent_in: start, intent_out: tree.root }, 'l.id, l.creator, l.entity_in, l.intent_in, l.intent_out, l.value, c.domain AS site, c.time', 'l.id + 0 DESC', 1);
+      const [row] = await mench.links(q, { with: { c: 'id' }, type: TYPE.invoice, entity_in: me.id, intent_in: start, intent_out: tree.root }, 'l.id, l.creator, l.entity_in, l.intent_in, l.intent_out, l.value, c.entity_domain AS site, c.time', 'l.id + 0 DESC', 1);
       let had = row ? read(row) : null; if (!had) continue;
       if (!whole(had.status) && !over(had.status)) had = await settle(row).catch(e => { log('[invoice] the state of ' + had.id + ' was not kept: ' + String(e && e.message).slice(0, 160)); return had; });
       if (had.status !== 'DRAFT') out.push({ intent: tree.intents.get(start).hashtag, ...shown(had, null) });

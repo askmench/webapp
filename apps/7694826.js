@@ -168,7 +168,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   async function notebookOf(me, agent) {
     const at = await ids(), off = { on: false, id: 0, hashtag: '', text: '', mine: false, link: 0, from: [] }; if (!at[BORN.notebooks]) return off;
     const [l] = await mench.links(q, { type: INCLUDE, entity_in: at[BORN.notebooks], alone: true, entity_out: agent.id, creator: me.id }, 'l.id, l.num', 'l.id + 0 DESC', 1);
-    if (!l) return agent.store && !(await mench.interactions(q, { type: INCLUDE, entity_in: at[BORN.notebooks], entity_out: agent.id, creator: me.id }, 'c.id', '', 1)).length ? { ...off, on: true } : off;      // (one everybody may ask keeps one until they take it back)
+    if (!l) return agent.store && !(await mench.interactions(q, { entity_type: INCLUDE, entity_in: at[BORN.notebooks], entity_out: agent.id, entity_creator: me.id }, 'c.id', '', 1)).length ? { ...off, on: true } : off;      // (one everybody may ask keeps one until they take it back)
     const [row] = N(l.num) ? await mench.intents(q, { id: N(l.num) }, 'id, hashtag, body, creator') : [], text = row ? await readAs(row, me) : null;
     return text === null ? { ...off, on: true, link: N(l.id) } : { from: await madeFrom(row.id, at[BORN.notebooks]), on: true, id: N(row.id), hashtag: row.hashtag, text: wordsOf(text), mine: N(row.creator) === me.id, link: N(l.id) };
   }

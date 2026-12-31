@@ -291,7 +291,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   async function everListed(ids) {
     const out = new Map(ids.map(id => [N(id), { own: [], via: [] }])); if (!ids.length) return out;
     for (const r of await q(`SELECT DISTINCT lv.entity_in AS app, c.entity_in AS list, c.entity_out AS id, EXISTS (SELECT 1 FROM mench.active_links l WHERE l.entity_in = c.entity_in AND l.entity_out = c.entity_out AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL) AS listed
-        FROM mench.active_links lv JOIN mench.active_entities v ON v.id = lv.entity_out JOIN mench.interactions c ON c.entity_in = v.id AND c.type = $2 AND c.entity_out IS NOT NULL AND c.intent_in IS NULL AND c.intent_out IS NULL
+        FROM mench.active_links lv JOIN mench.active_entities v ON v.id = lv.entity_out JOIN mench.interactions c ON c.entity_in = v.id AND c.entity_type = $2 AND c.entity_out IS NOT NULL AND c.intent_in IS NULL AND c.intent_out IS NULL
         WHERE lv.entity_in = ANY($1::bigint[]) AND lv.type = $2 AND lv.intent_in IS NULL AND lv.intent_out IS NULL AND ${LISTS('v')}`, [ids, INCLUDE])) out.get(N(r.app)).own.push(N(r.id));
     for (const r of await mench.links(q, { entity_out: ids, type: ID.FOLLOW, alone: true }, 'entity_out AS app, entity_in AS id')) out.get(N(r.app)).via.push(N(r.id));
     return out;
@@ -344,7 +344,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
         EXISTS (SELECT 1 FROM mench.active_links lu WHERE lu.entity_in = c.entity_in AND lu.entity_out = c.entity_out AND lu.type = $3 AND lu.intent_in IS NULL AND lu.intent_out IS NULL) AS listed
       FROM mench.interactions c JOIN mench.active_entities u ON u.id = c.entity_out JOIN mench.active_entities v ON v.id = c.entity_in
       JOIN mench.active_links lv ON lv.entity_out = v.id AND lv.type = $3 AND lv.intent_in IS NULL AND lv.intent_out IS NULL
-      WHERE c.type = $3 AND c.entity_out = ANY($1::bigint[]) AND lv.entity_in = ANY($2::bigint[]) AND c.intent_in IS NULL AND c.intent_out IS NULL
+      WHERE c.entity_type = $3 AND c.entity_out = ANY($1::bigint[]) AND lv.entity_in = ANY($2::bigint[]) AND c.intent_in IS NULL AND c.intent_out IS NULL
         AND ${LISTS('v')}
       ORDER BY c.entity_out, c.entity_in, c.id DESC`, [ids, of, INCLUDE]))
       .map(r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, app: N(r.app), kind: /imagemodels$/.test(String(r.list)) ? 'image' : /videomodels$/.test(String(r.list)) ? 'video' : 'chat', model: String(r.model || ''), listed: r.listed === true }));
@@ -1004,7 +1004,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // (loop: a loop's run asked for them. A loop's intent published by hand is answered as any intent is, so one intent can have a run of each)
   async function cutRuns() {
     const list = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed]; if (!list) return [];
-    const rows = await mench.links(q, { with: { c: 'id', p: 'intent_out' }, type: LISTED, entity_out: list, entity_in: mench.SOME, intent_in: mench.NONE, if: '(l.value LIKE :again OR l.value LIKE :loop)', given: { again: '% ' + CUT.again, loop: '% ' + CUT.loop } }, 'l.id, l.entity_in AS member, l.intent_out AS intent, l.num AS app, l.value, c.domain, c.time, p.hashtag', 'l.id', 400);
+    const rows = await mench.links(q, { with: { c: 'id', p: 'intent_out' }, type: LISTED, entity_out: list, entity_in: mench.SOME, intent_in: mench.NONE, if: '(l.value LIKE :again OR l.value LIKE :loop)', given: { again: '% ' + CUT.again, loop: '% ' + CUT.loop } }, 'l.id, l.entity_in AS member, l.intent_out AS intent, l.num AS app, l.value, c.entity_domain AS domain, c.time, p.hashtag', 'l.id', 400);
     return cutGroups(rows);
   }
   // One run of them. Each intent is taken back first, so nothing is asked twice whatever happens next. Then what was cut off
@@ -1829,7 +1829,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
      within 26 hours, is let go and its member told on the app. */
   async function batchRuns() {
     const list = (await idsOf(q, [harness.BORN.batchRun]))[harness.BORN.batchRun]; if (!list) return [];
-    return (await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: list, entity_in: mench.SOME, intent_out: mench.SOME, intent_in: mench.NONE }, 'l.id, l.entity_in AS member, l.intent_out AS intent, l.num AS app, l.value, c.domain, c.time', 'l.id', 200))
+    return (await mench.links(q, { with: { c: 'id' }, type: LISTED, entity_out: list, entity_in: mench.SOME, intent_out: mench.SOME, intent_in: mench.NONE }, 'l.id, l.entity_in AS member, l.intent_out AS intent, l.num AS app, l.value, c.entity_domain AS domain, c.time', 'l.id', 200))
       .map(r => { const v = String(r.value || ''), i = v.lastIndexOf(' '), [id, mark = '', shut = ''] = (i > 0 ? v.slice(i + 1) : '').split('~'); return { shut: !!shut, link: N(r.id), member: N(r.member), intent: N(r.intent), app: N(r.app), model: i > 0 ? v.slice(0, i) : '', id, mark, site: N(r.domain), since: new Date(r.time).getTime() }; })
       .filter(r => r.model && /^[\w-]{3,200}$/.test(r.id));
   }

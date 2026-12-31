@@ -40,7 +40,7 @@ module.exports = ({ admins, kept, pool, q, sign, given = async () => ({}), letIn
   // the link that says when a member last signed out everywhere on a site: { id, at }
   const last = async (/** @type {Mench.Query} */ ask, /** @type {number} */ id, /** @type {number} */ site) => {
     const field = await born.idOf(q, 'SignedOutEverywhere'); if (!field) return null;
-    const [r] = (await mench.links(ask, { with: { c: 'id' }, entity_in: field, entity_out: id, type: pub.INCLUDE, alone: true }, 'l.id, c.domain, c.time', 'l.id DESC')).filter(x => Number(x.domain) === Number(site));
+    const [r] = (await mench.links(ask, { with: { c: 'id' }, entity_in: field, entity_out: id, type: pub.INCLUDE, alone: true }, 'l.id, c.entity_domain AS domain, c.time', 'l.id DESC')).filter(x => Number(x.domain) === Number(site));
     return r ? { id: Number(r.id), at: new Date(r.time).getTime() } : null;
   };
   /** did this member sign out everywhere on this site since then? @param {number} id @param {{ id: number }} site @param {number} since */

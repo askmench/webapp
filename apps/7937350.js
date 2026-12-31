@@ -43,7 +43,7 @@ module.exports = ({ pool, q, media, site, base, log = () => {} }) => {
   async function squares() {
     if (!more) return [];
     const rows = await q(`SELECT u.id, u.cover, split_part(cut.value, E'\\n', 2) AS cut FROM mench.active_entities u JOIN mench.active_links l ON l.entity_out = u.id AND l.entity_in = $1 AND l.type = $2 AND l.intent_in IS NULL AND l.intent_out IS NULL
-        JOIN mench.interactions now ON now.id = u.version AND now.creator = $7 JOIN mench.interactions cut ON cut.id = now.replaces AND split_part(cut.value, E'\\n', 2) LIKE $3
+        JOIN mench.interactions now ON now.id = u.version AND now.entity_creator = $7 JOIN mench.interactions cut ON cut.id = now.replaces AND split_part(cut.value, E'\\n', 2) LIKE $3
         JOIN LATERAL (SELECT max(m.id) AS last FROM mench.active_links m WHERE m.entity_in = u.id AND m.type = $4 AND m.intent_in IS NOT NULL) s ON s.last IS NOT NULL
       WHERE u.id <> ALL($5::bigint[]) ORDER BY s.last DESC LIMIT $6`, [IMAGE, INCLUDE, '%' + CUT + '%', MENTION, [...none], MOST.turn, site]);      // (now.creator: the site copied it, and nobody gave it another picture since)
     more = rows.length > 0; return rows.map(r => ({ id: N(r.id), cover: String(r.cover), from: String(r.cut).replace(CUT, '/image/upload/c_limit,h_' + MOST.whole + ',w_' + MOST.whole + ',q_auto/') }));

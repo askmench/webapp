@@ -33,7 +33,7 @@ module.exports = ({ beat, can, keys, pool, q, spaces = require('../spaces'), tol
   const WHEN = '(SELECT time FROM mench.interactions c WHERE c.id = l.id) AS at';
   const rowsOf = (run, at, me, id) => mench.links(run, { type: pub.INCLUDE, entity_in: at.entry, entity_out: me.id, num: mench.NONE, alone: true, ...(id ? { id } : {}) }, `l.id, l.value, ${WHEN}`, 'l.id DESC');
   // every interaction of theirs that lies under the site's key, whatever became of it: one says it of its member, or had it as the type of a link of theirs once
-  const underSite = (run, at, me, what) => mench.interactions(run, { value: { like: 'v1.%' }, if: '((c.entity_in = :entry AND c.entity_out = :me) OR (c.type = :entry AND c.entity_in = :me))', given: { entry: at.entry, me: me.id } }, what);
+  const underSite = (run, at, me, what) => mench.interactions(run, { value: { like: 'v1.%' }, if: '((c.entity_in = :entry AND c.entity_out = :me) OR (c.entity_type = :entry AND c.entity_in = :me))', given: { entry: at.entry, me: me.id } }, what);
   const waysOf = async (run, at, me) => (at.way ? await mench.links(run, { entity_in: at.way, entity_out: me.id, type: pub.INCLUDE, alone: true }, `l.id, l.value, ${WHEN}`, 'l.id') : [])
     .map(r => { try { return { ...JSON.parse(r.value), id: undefined, key: JSON.parse(r.value).id, link: String(r.id), at: r.at }; } catch (e) { return null; } }).filter(Boolean);
   const fieldOf = async (run, field, me) => (field ? await mench.links(run, { entity_in: field, entity_out: me.id, type: pub.INCLUDE, alone: true }, 'l.id, l.value', 'l.id + 0 DESC', 1) : [])[0], neverOf = (run, at, me) => fieldOf(run, at.never, me), pairOf = (run, at, me) => fieldOf(run, at.pair, me);

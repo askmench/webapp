@@ -67,7 +67,7 @@ t('an entity the code calls by another name than it was born with answers to tha
 t('finding an entity by its birth asks the index of names, and never reads the birth of every entity', () => {
   born.heirs.clear();
   const one = born.IS('u', 'lower($1)'), many = born.IS('u', '$1', true);
-  for (const sql of [one, many]) { assert.ok(sql.includes('bc.type IN (12273, 12274)') && sql.includes("lower(left(split_part(bc.value, E'\\n', 1), 130))"), 'as the index interactions_old_name is written'); assert.ok(!/WHERE bc\.id = u\.id/.test(sql)); }
+  for (const sql of [one, many]) { assert.ok(sql.includes('bc.entity_type IN (12273, 12274)') && sql.includes("lower(left(split_part(bc.value, E'\\n', 1), 130))"), 'as the index interactions_old_name is written'); assert.ok(!/WHERE bc\.id = u\.id/.test(sql)); }
   born.heirs.set(20, 'skill');
   assert.ok(/NOT IN \(20\)/.test(born.IS('u', '$1')) && born.IS('u', '$1').includes("(20, 'skill')"), 'an entity that took in another answers to that birth, and no longer to its own');
   born.heirs.clear();
@@ -94,7 +94,7 @@ t('an intent the site writes once is found by the index of names, never by readi
   const seen = [], found = await born.intentsOf(async (sql, args) => { seen.push([sql, args]); return [{ line: '#supplyorderform', id: '77' }]; }, ['SupplyOrderForm', '#Other', 'other']);
   assert.deepStrictEqual([...found], [['supplyorderform', 77]]);
   assert.deepStrictEqual(seen[0][1], [['#supplyorderform', '#other']]);
-  assert.ok(seen[0][0].includes('bc.type IN (12273, 12274)') && seen[0][0].includes("lower(left(split_part(bc.value, E'\\n', 1), 130)) = ANY($1::text[])"), 'as the index interactions_old_name is written');
+  assert.ok(seen[0][0].includes('bc.entity_type IN (12273, 12274)') && seen[0][0].includes("lower(left(split_part(bc.value, E'\\n', 1), 130)) = ANY($1::text[])"), 'as the index interactions_old_name is written');
   assert.deepStrictEqual([...await born.intentsOf(async () => { throw new Error('asked for nothing'); }, [])], []);
   const asked = [], q = async (sql, [tags]) => { asked.push(tags.join(' ')); return tags.includes('#about') ? [{ line: '#about', id: '5' }] : []; };
   for (const tags of [['about'], ['About', 'notyet'], ['notyet'], ['about']]) await born.intentsOf(q, tags);

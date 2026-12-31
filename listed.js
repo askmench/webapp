@@ -43,11 +43,11 @@ const for$ = (l, type, what) => `${l}.type = ${type} AND ${l}.value = '@' || ${w
 const isRef = value => /^@\d+$/.test(String(value || ''));
 /** `c`, an interaction, put an intent on one of the lists `lists`, whatever became of it since: as it is said now, or by a link that had the list as its
     type and was not written again since @param {string} c @param {string} lists */
-const wasPut = (c, lists) => `((${onLists(c, lists)}) OR (${c}.type = ANY(${lists}) AND NOT EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = ${c}.id AND v.type = ${LISTED})))`;
+const wasPut = (c, lists) => `((${c}.entity_type = ${LISTED} AND ${c}.entity_out = ANY(${lists})) OR (${c}.entity_type = ANY(${lists}) AND NOT EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = ${c}.id AND v.entity_type = ${LISTED})))`;
 /** the list it put it on @param {string} c */
-const putOn = c => `CASE WHEN ${c}.type = ${LISTED} THEN ${c}.entity_out ELSE ${c}.type END`;
+const putOn = c => `CASE WHEN ${c}.entity_type = ${LISTED} THEN ${c}.entity_out ELSE ${c}.entity_type END`;
 /** the number by which a link came before or after others, `c` its interaction: its own, or, where it only says anew what stood there, that of the first link that did. A link is written anew
     at the moment it was written, or was given its type of today: no other names the interaction whose place it takes at the very time of that one @param {string} c */
-const firstId = c => `coalesce((WITH RECURSIVE f AS (SELECT o.id, o.replaces, o.type, o.time FROM mench.interactions o WHERE o.id = ${c}.replaces AND (o.type <> ${c}.type OR o.time = ${c}.time) AND o.type <> ${REMOVAL}
-  UNION ALL SELECT o.id, o.replaces, o.type, o.time FROM f JOIN mench.interactions o ON o.id = f.replaces AND (o.type <> f.type OR o.time = f.time) AND o.type <> ${REMOVAL}) SELECT min(f.id) FROM f), ${c}.id)`;
+const firstId = c => `coalesce((WITH RECURSIVE f AS (SELECT o.id, o.replaces, o.entity_type, o.time FROM mench.interactions o WHERE o.id = ${c}.replaces AND (o.entity_type <> ${c}.entity_type OR o.time = ${c}.time) AND o.entity_type <> ${REMOVAL}
+  UNION ALL SELECT o.id, o.replaces, o.entity_type, o.time FROM f JOIN mench.interactions o ON o.id = f.replaces AND (o.entity_type <> f.entity_type OR o.time = f.time) AND o.entity_type <> ${REMOVAL}) SELECT min(f.id) FROM f), ${c}.id)`;
 module.exports = { onList, onLists, saysOf, saysAnyOf, leftOut, saysFor, for$, isRef, wasPut, putOn, firstId };

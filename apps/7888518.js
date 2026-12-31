@@ -28,7 +28,7 @@ const laid = () => require('../tray').entities.flatMap(u => (u.under || []).filt
     @param {Mench.Query} q @returns {Promise<Color[]>} */
 async function ask(q) {
   const list = (await born.idsOf(q, [LIST]))[LIST.toLowerCase()] || 0, had = new Map();
-  for (const r of list ? await mench.interactions(q, { with: { u: 'entity_out' }, entity_in: list, type: INCLUDE, alone: true }, `c.entity_out AS id, ${born.BORN('u')} AS born, c.value`, 'c.id') : []) { const name = nameOf(r.born), pair = pairOf(r.value); if (name && pair) had.set(name, { id: N(r.id), name, pair }); }
+  for (const r of list ? await mench.interactions(q, { with: { u: 'entity_out' }, entity_in: list, entity_type: INCLUDE, alone: true }, `c.entity_out AS id, ${born.BORN('u')} AS born, c.value`, 'c.id') : []) { const name = nameOf(r.born), pair = pairOf(r.value); if (name && pair) had.set(name, { id: N(r.id), name, pair }); }
   for (const x of [...now, ...laid(), ...(process.env.MENCH_DEV ? held() : [])]) if (!had.has(x.name)) had.set(x.name, x);
   return [...had.values()];
 }

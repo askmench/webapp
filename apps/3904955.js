@@ -75,7 +75,7 @@ const RUN = {
   },
   // every interaction says through which app it was written (apps/6287.layer.js)
   async TestInteractionsNameTheirApp(x) {
-    const [r] = await mench.interactions(x.q, { if: "c.time > now() - interval '1 hour'" }, 'count(*) AS n, count(*) FILTER (WHERE c.app = 0) AS none, max(c.id) FILTER (WHERE c.app = 0) AS last');
+    const [r] = await mench.interactions(x.q, { if: "c.time > now() - interval '1 hour'" }, 'count(*) AS n, count(*) FILTER (WHERE c.entity_app = 0) AS none, max(c.id) FILTER (WHERE c.entity_app = 0) AS last');
     return N(r.none) ? fail(Sx('SayOfTheInteractionsOfTheLastHourDoNotSayThroug193t', "{} of the {} {interactions} of the last hour do not say through which {app} they were made. The last is {}", N(r.none), N(r.n), String(r.last))) : pass(Sx('SayEachOfTheInteractionsOfTheLastHourSaysThroug7b1v', "Each of the {} {interactions} of the last hour says through which {app} it was made", N(r.n)));
   },
   async TestInteractionWriter(x) {

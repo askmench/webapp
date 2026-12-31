@@ -48,7 +48,7 @@ async function blocked(q, ids) {
 /** @param {Mench.Query} q @param {number[]} ids @returns {Promise<Map<number, string[]>>} */
 async function called(q, ids) {
   const out = new Map(ids.map(id => [N(id), []]));
-  if (ids.length) for (const r of await mench.interactions(q, { entity_in: ids, type: ENTITY, entity_out: mench.NONE, intent_in: mench.NONE, value: mench.SOME }, `DISTINCT c.entity_in AS id, split_part(c.value, E'\n', 3) AS name`)) {
+  if (ids.length) for (const r of await mench.interactions(q, { entity_in: ids, entity_type: ENTITY, entity_out: mench.NONE, intent_in: mench.NONE, value: mench.SOME }, `DISTINCT c.entity_in AS id, split_part(c.value, E'\n', 3) AS name`)) {
     const at = out.get(N(r.id)), name = String(r.name || '').replace(/\s+/g, ' ').trim(); if (at && name) at.push(name); }
   return out;
 }

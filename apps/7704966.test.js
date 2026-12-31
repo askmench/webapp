@@ -247,7 +247,7 @@ async function whole(url) {
     assert.deepStrictEqual(done.refused.map(r => [r.handle, r.into]), [['boss', 'sam']]); assert.match(done.refused[0].why, /superpower of Ideation/);
     assert.deepStrictEqual((await q(`SELECT handle FROM mench.active_entities WHERE id = ANY($1::bigint[]) ORDER BY id`, [[dee, dee2, sam, sam2, sam3, boss]])).map(r => r.handle), ['boss', 'dee2', 'sam'], 'three entities ended');
     assert.deepStrictEqual((await q(`SELECT value FROM mench.active_links WHERE entity_in = $1 AND entity_out = $2`, [FIELD, dee2])).map(r => r.value), ['Dee@Example.com'], 'the kept entity holds the address once, the first written');
-    assert.strictEqual(N((await q(`SELECT creator FROM mench.interactions WHERE type = 4230 AND value LIKE '% merged into %' ORDER BY id LIMIT 1`))[0].creator), me, 'written as the member who pressed');
+    assert.strictEqual(N((await q(`SELECT entity_creator AS creator FROM mench.interactions WHERE entity_type = 4230 AND value LIKE '% merged into %' ORDER BY id LIMIT 1`))[0].creator), me, 'written as the member who pressed');
     assert.deepStrictEqual(done.left, { groups: 1, entities: 2 }, 'the boss and the entity kept still share the address');
     // set apart: the group is gone, and the app has nothing left
     const again = await a.page(site, I);

@@ -18,7 +18,7 @@ test('it says which interaction was the newest, and tells nothing at the first r
 });
 test('an intent or a reply moves it, a view does not, and neither tells anything', async () => {
   const w = world([R(100), R(105, 103), R(109, null), R(110, 110)]); await w.read(); assert.strictEqual(await w.read(), '103'); assert.strictEqual(await w.read(), '103', 'a view moved it'); assert.strictEqual(await w.read(), '110');
-  assert.deepStrictEqual(w.told, []); assert.strictEqual(w.asked[2][1][0], '105', 'the new interactions are not those written since the reading before'); assert.ok(make.ASK.includes('c.type <> 1309378'), 'View Intent is not left out');
+  assert.deepStrictEqual(w.told, []); assert.strictEqual(w.asked[2][1][0], '105', 'the new interactions are not those written since the reading before'); assert.ok(make.ASK.includes('c.entity_type <> 1309378'), 'View Intent is not left out');
 });
 test('an entity written, a link between two made, and one taken back are told', async () => {
   const w = world([R(100), R(110, 110, [[5, null, '@tasks', 5, null], [900, 5, null, null, null], [null, null, null, 900, 7]])]); await w.read(); await w.read();
