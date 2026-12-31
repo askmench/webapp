@@ -1957,7 +1957,7 @@ async function usesSaid(site, me) {
 const acts = require('./apps/5699954')({ q, pool, pms, pub, claim: claims, clock: () => zones.tell(q), log: m => console.log(m),
   beside: require('./apps/5699954.hosts')({ q, pms, Say: pub.Say, Refuse: pub.Refuse, portfolio: { forBooking: (...a) => portfolio.forBooking(...a), reservations: (...a) => portfolio.reservations(...a), reservation: (...a) => portfolio.reservation(...a), people: (...a) => portfolio.people(...a) },      // what it may propose at Guesty, PriceLabs and Twilio
     rebook: { change: (...a) => rebook.change(...a), nights: (...a) => rebook.nights(...a), held: (...a) => rebook.held(...a), form: (...a) => rebook.form(...a), may: (...a) => rebook.may(...a) }, reserve: { make: (...a) => reserve.make(...a) }, editor: { act: (...a) => listingEditor.act(...a) }, inbox: { about: (...a) => inbox.about(...a) }, messaging: { send: (...a) => messaging.send(...a), about: (...a) => messaging.about(...a), froms: (...a) => messaging.froms(...a) } }),
-  ours: require('./apps/5699954.lookin')({ portfolio: { reservations: (...a) => portfolio.reservations(...a), listings: (...a) => portfolio.listings(...a), people: (...a) => portfolio.people(...a), keepersOf: (...a) => portfolio.keepersOf(...a) },
+  ours: require('./apps/5699954.lookin')({ cleans: { today: (...a) => wayIn.today(...a) }, portfolio: { reservations: (...a) => portfolio.reservations(...a), listings: (...a) => portfolio.listings(...a), people: (...a) => portfolio.people(...a), keepersOf: (...a) => portfolio.keepersOf(...a) },
     tasks: { list: (...a) => tasks.list(...a) }, calendar: { range: (...a) => calendar.range(...a) }, earns: { table: me => earns.table(me) }, today: () => zones.today(q, 0),
     // what the page of an app says, asked at the address that page itself is made of; and what may be proposed there, carried out as the member's own press is
     more: [...require('./apps/5699954.pages')({ page: async (me, site, path, args) => (path === 'search' ? api.search(site, args.q || '', me, 'page') : (await readAt(path, site, me, k => (args[k] === undefined ? null : String(args[k])), { headers: {}, socket: {} }))[1]),
@@ -2500,6 +2500,7 @@ const follows = require('./apps/7691979.follows')({ q, pub, portfolio, tasks, id
 // Task Mapper: every checkout of the Genie listings beside its cleaning task, and the tasks that were cancelled or moved
 // (apps/7691979.js)
 const taskMapper = require('./apps/7691979')({ q, portfolio, tasks });
+const wayIn = require('./apps/7691979.wayin')({ q, born, portfolio, tasks, memberAs });      // the way into a home, for whoever cleans it today
 // Payroll (apps/7687070.js): the payrolls of a company, from what its people did and what was logged and approved. `accounts`: which of some entities have an account
 const accounts = async ids => new Set(ids.length ? (await mench.links(q, { entity_type: pub.INCLUDE, entity_in: await members(), entity_out: ids, alone: true }, 'DISTINCT entity_out AS id')).map(r => Number(r.id)) : []);      // which of some entities are members
 const payroll = require('./apps/7687070')({ q, pool, pub, spacesApp, portfolio, idsOf: born.idsOf, OPEN, LIMITS, GRANTED, present, tasks, read: (...a) => api.sourceRead(...a), accounts, log: m => console.log(m) });

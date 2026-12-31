@@ -271,6 +271,10 @@ function make() {
       link(343, 103, { value: 'Buzz #201, then call @Finn or write to keys@example.com.\nThe code is #7205.' }); link(341, 104, { value: '#CleanARoom' }); link(343, 104, { value: 'Nothing special' }); link(340, 101, { value: '@CleanSouth' }); link(340, 101, { value: '@CleanWest (#CleanARoom) @cleanwest' }); }).checkoutBook(ME);
     assert.deepStrictEqual(['House', 'Room 1', 'Home, family', 'Home, party'].map(t => book.listings.find(l => l.title === t).names), [['@CleanEast', '@Finn', '#CleanTheHouse'], ['@CleanEast', '@Finn', '#CleanARoom'], ['@CleanWest', '#CleanARoom'], []]);
   });
+  await test('what some fields say of a listing now, in the order they are asked: a unit with what its house says in a field it leaves empty, and nothing of a home that is not theirs', async () => {
+    const p = store(({ link }) => { link(345, 103, { value: 'Lockbox 1' }); link(346, 103, { value: 'The key is under the mat' }); link(345, 104, { value: 'Door 4' }); link(345, 104, { value: 'Door 5' }); }), ask = async (id, fields = [[346, 'Key'], [345, 'Code'], [347, 'Lift']]) => { const r = await p.fieldsSay(ME, id, fields.map(([id, name]) => ({ id, name }))); return [r.title, r.says.map(x => x.name + ': ' + x.says)]; };
+    assert.deepStrictEqual([await ask(104), await ask(103), await ask(101), await ask(999), await ask(104, [])], [['Room 1', ['Key: The key is under the mat', 'Code: Door 5']], ['House', ['Key: The key is under the mat', 'Code: Lockbox 1']], ['Home, family', []], ['', []], ['Room 1', []]]);
+  });
   await test('a home that is turned off at its PMS counts until its last guest has left', async () => {
     const zones = require('../zones'), real = Date.now; zones.stub({ site: 'America/Vancouver' }); Date.now = () => Date.parse('2026-12-08T20:00:00Z');
     try {

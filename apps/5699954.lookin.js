@@ -6,6 +6,7 @@
      as the member      each is asked of the function the page of its app is made of, so a model is told nothing its member could not open there
      theirs alone       it is offered where nobody but that member reads the answer: whom they host is not for everybody who reads an intent (apps/5699954.js, ours)
      never told         how somebody is reached (an email, a phone), a door code, or any field a connection brought in besides the few named here
+     told to one alone  the way into a home, to whoever cleans it, on that day (`way_in`, apps/7691979.wayin.js)
      nothing changes    there is no action here that writes. What the page of an app says besides is in apps/5699954.pages.js, and what may be changed on Mench once the member says yes in apps/5699954.doing.js (`more`)
 
    What each is for, and what it is given, is a skill of its own on Mench, as it is of every other action (`is`: the hashtag it was born with). */
@@ -22,7 +23,7 @@ const some = (rows, most = MOST.rows) => ({ found: rows.length, rows: rows.slice
 const bare = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length)));
 const KINDS = { guest: 'Guests', owner: 'HomeOwners', staff: 'TeamUsers' }, BY = { arriving: 'in', leaving: 'out', staying: 'stay', booked: 'booked' };
 
-module.exports = ({ portfolio, tasks, calendar, earns = { table: async () => [] }, more = [], today = async () => new Date().toISOString().slice(0, 10), sleep = ms => new Promise(r => setTimeout(r, ms)) }) => {
+module.exports = ({ portfolio, tasks, calendar, earns = { table: async () => [] }, cleans = { today: async () => ({ homes: [] }) }, more = [], today = async () => new Date().toISOString().slice(0, 10), sleep = ms => new Promise(r => setTimeout(r, ms)) }) => {
   // what a page of the connections says, waited for where it is being read for the first time
   async function read(ask) {
     for (let i = 0; ; i++) { const got = await ask(); if (!got || !got.loading) return got || {}; if (i > 11) refuse(Sx('SayWhatYourConnectionsHoldIsStillBeingReadAskAg8l3n', "What your {connections} hold is still being read. Ask again in a minute")); await sleep(1500); }
@@ -66,6 +67,11 @@ module.exports = ({ portfolio, tasks, calendar, earns = { table: async () => [] 
         && (!from || (t.due && dayOf(t.due.date || t.due) >= from)) && (!to || (t.due && dayOf(t.due.date || t.due) <= to)));
       const due = t => dayOf((t.due && t.due.date) || t.due) || '9999'; rows.sort((a, b) => due(a).localeCompare(due(b)));
       return { today: now, ...some(rows.map(t => bare({ title: t.title, state: t.state, due: due(t) === '9999' ? '' : due(t), late: !t.done && due(t) < warns.lateBefore(now) ? true : undefined, given_to: (t.people || []).map(p => p.name || p.handle), project: t.space && t.space.name, step_of: t.under && t.under.title, address: '/' + t.hashtag }))) };
+    } },
+    { key: 'way_in', is: 'SeeTheWayIntoAHomeYouCleanToday', kind: 'tasks', also: ['taskmapper', 'operations'], takes: ['home?'], run: async ({ me, site }, g) => {
+      const { homes = [] } = await read(() => cleans.today(site, me)), asked = g.home ? homes.filter(x => fits(g.home, x.home)) : homes;
+      if (!asked.length) refuse(homes.length ? Sx('SayThatIsNoHomeTheyCleanTodayTodayTheyClean8qox', "That is no home they clean today. Today they clean {}", homes.map(x => x.home).join(', ')) : Sx('SayTheyCleanNoHomeTodayTheWayInIsToldToWhoeverH06zk', "They clean no home today. The way in is told to whoever has the cleaning, on its day, until it is done"));
+      return { today: await today(), ...some(asked.map(x => bare({ home: x.home, clean_from: x.from, clean_until: x.until, task: '/' + x.task, way_in: x.way.map(w => w.name + ': ' + w.says), nothing_written_of_it: x.way.length ? undefined : true }))) };
     } },
     { key: 'calendar', is: 'SeeWhatTheCalendarHolds', kind: 'calendar', takes: ['from?', 'to?'], run: async ({ me, site }, g) => {
       const { now, from, to } = await between(g, 7); if (nights(from, to) > 120) refuse(Sx('SayAskForFourMonthsAtTheMost', "Ask for four months at the most")); const got = await calendar.range(site, me, from, to, 'all', now, false, '');

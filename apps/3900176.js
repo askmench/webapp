@@ -469,6 +469,14 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     return { home: id => homes.get(N(id)) || 0, sleeps: id => Math.max(0, ...lists.filter(o => homes.get(o.id) === N(id)).map(o => num(o.f.Accommodates) || 0)), zone: id => days.zone(st.objs.get(N(id))), listings: [...homes.keys()], teams: [...new Set(lists.map(o => cleanOf(st, values, o).group).filter(Boolean))],
       stays: all.filter(o => o.kind === 'Reservations' && at(o)).map(o => ({ id: o.id, home: homes.get(at(o)), in: day(o.f.CheckInDate), out: day(o.f.CheckOutDate), taken: standing.taken((o.o.ReservationStatus || [])[0]), guests: num(o.f.GuestsCount) || 0 })) };
   }
+  /* What some fields say of a listing now, for somebody who is told it and has no connection of their own (apps/7691979.wayin.js): { title, says: [{ name, says }] }, in the order of `fields` ([{ id, name }]), a unit with what its multi-unit says where it
+     says nothing itself. null while the listings are being read */
+  async function fieldsSay(me, id, fields, wait = 60000) {
+    const { st } = await begin(me); if (!st) return { title: '', says: [] }; if (!(await ensure(st, ['listings'], wait))) return null;
+    const o = st.objs.get(N(id)), p = o && parentOf(st, o), got = new Map(); if (!o) return { title: '', says: [] };
+    for (const l of fields.length ? await mench.links(q, { entity_type: INCLUDE, entity_in: fields.map(f => f.id), entity_out: [o.id, ...(p ? [p.id] : [])], entity_creator: st.keepers, value: mench.SOME, alone: true }, 'l.entity_in, l.entity_out, l.value', 'l.id DESC') : []) { const at = N(l.entity_out) + ':' + N(l.entity_in); if (!got.has(at)) got.set(at, String(l.value).trim()); }
+    return { title: titleOf(o) || o.handle, says: fields.map(f => ({ name: f.name, says: got.get(o.id + ':' + N(f.id)) || (p && got.get(p.id + ':' + N(f.id))) || '' })).filter(x => x.says) };
+  }
   /* Custom Fields. The columns: every entity the member's connections mark as one of their fields under @ListingCustomFields,
      each with what each connection's PMS calls it. The rows: every listing Genie is on for, a multi-unit before its rooms. A
      cell: the newest value Mench holds for that field on that listing, written by a connection that keeps it, with when
@@ -2231,7 +2239,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   const stats = () => ({ stores: stores.size, objects: [...stores.values()].reduce((s, x) => s + x.objs.size, 0) });
   // the connections whose imported values a member reads in the space they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, payouts, paces, ahead, takings, moneySaid, ownFields, saying, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, stays, dayBook, guestBook, room, customGrid, genieChoices, wholeOf, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, heldBy, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, payouts, paces, ahead, takings, moneySaid, ownFields, saying, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, stays, fieldsSay, dayBook, guestBook, room, customGrid, genieChoices, wholeOf, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, heldBy, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 Object.assign(module.exports, { pmsSays, theirs, owesOf, licenseCounts });
 module.exports.genie = { AT: GENIE_AT, get near() { return GENIE.near; }, list: genieList, told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests
