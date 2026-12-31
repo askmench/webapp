@@ -330,7 +330,9 @@ async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tra
  *  the site's own, and the hashtag the intent goes by from then on (`to`): the old one leads to it. A change with that alone gives it to an intent that still goes by the one it was born with, whose words stay as they are.
  *  @param {{ pool: any, q: Mench.Query, pub: any, site: { id: number }, by?: string, changes: { intent: string, was?: string, now?: string, by?: string, to?: string }[], log?: (line: string) => void }} at */
 async function sayAnew({ pool, q, pub, site, by = tray.by, changes, log = () => {} }) {
-  let said = 0; if (!changes.length) return 0;
+  let said = 0; if (!changes.length) return 0; const lines = (/** @type {string} */ t) => t.split('\n').map(l => l.trim()).filter(Boolean);
+  // what is added to words keeps them: said once, and not at every start. Whole lines are there wherever they stand in it: another change may have put one of its own between
+  const there = (/** @type {string} */ body, /** @type {{ was: string, now: string }} */ c) => { if (!c.now.includes(c.was)) return false; const added = lines(c.now.split(c.was).join('\n')), its = new Set(lines(c.now)), has = new Set(lines(body)); return body.includes(c.now) || (added.length > 0 && added.every(l => its.has(l) && has.has(l))); };
   const theirs = await born.idsOf(q, [...new Set([by, ...changes.map(c => c.by)])].filter(h => typeof h === 'string' && h)), who = h => theirs[String(h || '').toLowerCase()] || site.id, writer = who(by);
   for (const { intent, by: own = by, to, was = '', now = '' } of changes) { const says = { was, now };
     // (an intent keeps an entity or an intent it names by its number, so that is how one is looked for, and written: here each by the name it was born with. Which
@@ -338,7 +340,7 @@ async function sayAnew({ pool, q, pub, site, by = tray.by, changes, log = () => 
     const parts = [says.was, says.now].flatMap(t => Mench.tokenize(t).flatMap(l => l.segs.filter(s => s.ref))), named = (/** @type {string} */ sign) => [...new Set(parts.filter(s => s.sign === sign).map(s => s.name))], at = await born.idsOf(q, named('@')), tags = await born.intentsOf(q, named('#'));
     const byNumber = (/** @type {string} */ t) => Mench.tokenize(t).map(l => l.segs.map(s => s.ref ? s.prefix + s.sign + ((s.sign === '@' ? at[s.name.toLowerCase()] : tags.get(s.name.toLowerCase())) || s.name) : s.text).join('')).join('\n'), c = { intent, was: byNumber(says.was), now: byNumber(says.now) };
     const id = (await born.intentsOf(q, [c.intent])).get(c.intent.toLowerCase()), [p] = id ? await mench.intents(q, { id }, 'id, body, entity_creator AS creator, hashtag') : [], alone = !!to && !was;
-    if (!p || ![N(site.id), N(writer), N(who(own))].includes(N(p.creator)) || (alone ? String(p.hashtag).toLowerCase() !== intent.toLowerCase() : !String(p.body).includes(c.was) || (c.now.includes(c.was) && String(p.body).includes(c.now)))) continue;      // (what is added to a sentence keeps it: said once, and not at every start)
+    if (!p || ![N(site.id), N(writer), N(who(own))].includes(N(p.creator)) || (alone ? String(p.hashtag).toLowerCase() !== intent.toLowerCase() : !String(p.body).includes(c.was) || there(String(p.body), c))) continue;
     await pub.publish(pool, q, { site, me: { id: who(own), admin: true }, text: alone ? String(p.body) : String(p.body).split(c.was).join(c.now), edit: N(p.id), ...(to ? { hashtag: to } : {}), language: 'en', trusted: true }).then(() => { said++; }, e => log('#' + c.intent + ' was not said anew: ' + String(e && e.message).slice(0, 160)));
   }
   return said;

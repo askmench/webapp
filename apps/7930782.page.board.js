@@ -30,10 +30,11 @@
       + '<ul>' + its.map(e => { const x = b.when[e.key]; return '<li' + (e.about ? ' title="' + esc(e.about) + '"' : '') + '>' + rnPress(e.key, '<span class="rn-' + e.key + '">' + esc(e.name) + ' <i>' + Math.round(share(e)) + '%</i></span><b>' + rnWhole(x.sum, b.cur) + '</b><small>' + rnMany(x.n) + '</small>', 'rnsh') + '</li>'; }).join('') + '</ul>'
       + (b.paid.ahead ? '<p class="dim">' + (b.paid.ahead === 1 ? Hx('Say1ReservationAheadIsPaidAlready5qfw', "1 {reservation} ahead is paid already.") : Hx('SayReservationsAheadArePaidAlready3axo', "{} {reservations} ahead are paid already.", n(b.paid.ahead))) + ' ' + rnPress('paid', Hx('SayShowThem', "Show them"), 'rnlk u') + '</p>' : '') + rnAsks(b) + '</section>';
   }
-  // the tasks that ask for what is overdue (apps/7930782.tasks.js), one for each channel; or, where no loop keeps them, the way to write one that does
+  // the tasks that ask for what is overdue (apps/7930782.tasks.js), one for each channel; where none is open yet, the loop that is to make them; and where there is no such loop, the way to write one,
+  // given to its writer, so that the tasks are theirs until they name somebody else
   function rnAsks(b) {
-    const a = b.asks; if (!a || (!a.tasks.length && (a.loop || !b.when.late.n))) return '';
-    return '<p class="dim">' + (a.tasks.length ? Hx('SayTasksAskForWhatIsOverdue7d23', "{Tasks} ask for what is overdue:") + ' ' + a.tasks.map(t => '<a class="u" href="/' + esc(t.h) + '">' + esc(t.name) + '</a>').join(' · ') : '<button type="button" class="rnlk u" data-rnasks>' + Hx('SayHaveATaskMadeForEachChannelEveryMorning8890', "Have {a task} made for each {channel}, every morning") + '</button>') + '</p>';
+    const a = b.asks; if (!a || (!a.tasks.length && !b.when.late.n)) return '';
+    return '<p class="dim">' + (a.tasks.length ? Hx('SayTasksAskForWhatIsOverdue7d23', "{Tasks} ask for what is overdue:") + ' ' + a.tasks.map(t => '<a class="u" href="/' + esc(t.h) + '">' + esc(t.name) + '</a>').join(' · ') : a.loop ? Hx('SayATaskIsMadeForEachChannelTheNextTimeTheLoopR5eg8', "{A task} is made for each {channel} the next time the {loop} runs.") + ' <a class="u" href="/' + esc(a.loop) + '">' + Hx('SayOpenTheLoop', "Open the {loop}") + '</a>' : '<button type="button" class="rnlk u" data-rnasks>' + Hx('SayHaveATaskMadeForEachChannelEveryMorning8890', "Have {a task} made for each {channel}, every morning") + '</button>') + '</p>';
   }
   function rnTiles(b) {
     const top = b.listings[0], one = top && top.own.length === 1 ? top.own[0] : { cents: top && top.sum, cur: b.cur }, over = html => (b.late.n ? rnPress('late', html, 'rnlk late') : '');
@@ -105,5 +106,5 @@
   document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.rnb; if (k) rnSet({ [k]: e.target.value }); });
   document.addEventListener('click', e => {
     if (!e.target.closest) return; const at = k => e.target.closest('[data-rn' + k + ']');
-    if (at('owed')) return rnShow(at('owed').dataset.rnowed); if (at('days')) return rnDays(); if (at('how')) return rnHow(); if (at('asks')) return late('loopAdd', { says: Tx('SayHaveWhatIsOverdueCollectedATaskForEachChanne1u6r', "Have what is overdue collected: {a task} for each {channel}"), mentions: [H('PayoutTasks'), H('Reconciliation')], space: rn.board.asks.space }); if (at('by')) return rnSet({ by: at('by').dataset.rnby });
+    if (at('owed')) return rnShow(at('owed').dataset.rnowed); if (at('days')) return rnDays(); if (at('how')) return rnHow(); if (at('asks')) return late('loopAdd', { says: Tx('SayHaveWhatIsOverdueCollectedATaskForEachChanne1u6r', "Have what is overdue collected: {a task} for each {channel}"), lines: ['@' + H('PayoutTasks'), '@' + H('Reconciliation'), '+@' + ME.handle, ...(rn.board.asks.space ? [';@' + rn.board.asks.space] : [])] }); if (at('by')) return rnSet({ by: at('by').dataset.rnby });
   });

@@ -83,11 +83,11 @@ const make = ({ q, pool, pub, tasks, born, spaces, lates, read, accounts, all, O
     const to = (await mench.links(q, { intent_in: loop.intent, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: given.WORKS('l') }, 'DISTINCT l.entity_in')).map(l => N(l.entity_in)), some = await accounts(to), r = await ask(site, me, { space, to: to.filter(id => some.has(id)), loop: loop.hashtag }), tell = (list, f) => list.map(([tag, says]) => f(tag, says));
     return { trouble: r.trouble, found: [...tell(r.made, (tag, says) => Sx('SayMade9c1f', "made #{}: {}", tag, says)), ...tell(r.opened, (tag, says) => Sx('SayOpenedAgain9f3f', "opened #{} again: {}", tag, says)), ...tell(r.changed, (tag, says) => Sx('SayBroughtUpToDate563w', "brought #{} up to date: {}", tag, says)), ...tell(r.closed, (tag, name) => Sx('SayFinishedNothingOfIsOverdueAnyMore9rpy', "finished #{}: nothing of {} is overdue any more", tag, name))] };
   }
-  /** What asks for it now, for the page: { tasks: the ones that are open, each { h, name: its channel, n: 0 }, loop: whether a loop keeps them }, of what this member reads. `channels`: Map(channel's entity → its name) */
+  /** What asks for it now, for the page: { tasks: the ones that are open, each { h, name: its channel }, loop: the one that keeps them, '' where none does }, of what this member reads. `channels`: Map(channel's entity → its name) */
   async function open(me, channels) {
     const k = await ids(); if (!k.kind) return undefined; const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: k.kind, entity_out: mench.NONE, intent_out: mench.NONE, 'p.body': mench.SOME, if: `(p.entity_creator = :me OR (${OPEN.replace('$L', ':limits')}) OR ${GRANTED('p', ':me', me.id)})`, given: { me: me.id, limits: LIMITS } }, 'DISTINCT p.id, p.hashtag', 'p.id');
     const has = await names(rows.map(r => N(r.id))), is = (r, id) => has.get(N(r.id)).has(id), asks = rows.filter(r => is(r, k.todo)), stood = await tasks.states(asks.map(r => N(r.id))), of = r => [...has.get(N(r.id))].find(id => channels.has(id));
-    return { tasks: asks.filter(r => of(r) && !CLOSED.includes((stood.get(N(r.id)) || { state: 'Cancelled' }).state)).map(r => ({ h: r.hashtag, name: channels.get(of(r)) })), loop: rows.some(r => is(r, k.loops) && !is(r, k.todo)) };
+    return { tasks: asks.filter(r => of(r) && !CLOSED.includes((stood.get(N(r.id)) || { state: 'Cancelled' }).state)).map(r => ({ h: r.hashtag, name: channels.get(of(r)) })), loop: (rows.find(r => is(r, k.loops) && !is(r, k.todo)) || {}).hashtag || '' };
   }
   return { ask, loopRun, open };
 };
