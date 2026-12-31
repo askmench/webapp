@@ -40,6 +40,7 @@ const { joined } = require('./3900242');                 // which of the things 
 const zones = require('../zones');                        // what day it is where a home stands
 const M = require('./3900164.pmsmodel');
 const RT = require('./3900252.ratings');
+const { namesIn } = require('./7691979.checkout');        // what a listing's Cleaning Task Group names: its space, then whoever cleans it
 const BILL = require('./5733853.billing');                          // what a stay earns, for Genie Billing                             // the windows, the score filter and the patterns of Ratings
 const N = x => Number(x) || 0;
 const { INCLUDE, REMOVAL, REPLY, LISTED_INTENT: LISTED, EMAIL, PHONE } = require('../ids');
@@ -399,12 +400,14 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   // on a multi-unit is for all its rooms)
   const cleanOf = (st, values, o) => { const own = values.get(o.id) || {}, p = parentOf(st, o), up = p ? values.get(p.id) || {} : {};
     const v = {}; for (const k of Object.keys(CLEAN_FIELDS)) v[k] = own[k] || up[k] || ''; v.from = own.template ? 'own' : up.template ? 'multi-unit' : ''; return v; };
-  /* The homes a teammate cleans: those whose Cleaning Task Group names a space they are placed in. Of the ones Genie is on for, a room and not its house. Whoever runs a space
-     cleans none of its homes by that. Answers a function: a teammate (teamOf) → their listings */
+  /* The homes a teammate cleans: those whose Cleaning Task Group names them after its space, and, where it names nobody, a space they are placed in. Of the ones Genie
+     is on for, a room and not its house. Whoever runs a space cleans none of its homes by being there. Answers a function: a teammate (teamOf) → their listings */
   async function homesTheyClean(st) {
-    const values = await cleanValues(st, ['group']), live = liveOf(st, await genieOf(st)), all = [...st.objs.values()].filter(o => o.kind === 'Listings'), over = new Set(all.map(o => (parentOf(st, o) || {}).id)), of = new Map();
-    for (const o of all) { const space = live(o.id) && !over.has(o.id) ? low(cleanOf(st, values, o).group).replace(/^[;:_]?@/, '').split(/\s/)[0] : ''; if (space) of.set(space, [...(of.get(space) || []), o]); }
-    return m => m.places.filter(x => x.role !== 'admin').flatMap(x => of.get(low(x.handle)) || []);
+    const values = await cleanValues(st, ['group']), live = liveOf(st, await genieOf(st)), all = [...st.objs.values()].filter(o => o.kind === 'Listings'), over = new Set(all.map(o => (parentOf(st, o) || {}).id)), of = new Map(), named = new Map();
+    const put = (map, key, o) => map.set(key, [...(map.get(key) || []), o]);
+    for (const o of all) { const [space, ...who] = live(o.id) && !over.has(o.id) ? namesIn(cleanOf(st, values, o).group).map(low) : [];
+      if (who.length) for (const h of new Set(who)) put(named, h, o); else if (space) put(of, space, o); }
+    return m => [...(named.get(low(m.handle)) || []), ...m.places.filter(x => x.role !== 'admin').flatMap(x => of.get(low(x.handle)) || [])];
   }
   // Every listing Genie is on for, with its cleaning fields. null while read
   async function cleaningSetup(me, wait = 60000) {

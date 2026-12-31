@@ -146,6 +146,9 @@ function make() {
     assert.deepStrictEqual(d.listings.map(x => [x.t, x.how]), [['Home, family', 'cleans'], ['Room 1', 'cleans'], ['Theirs', 'cleans'], ['Turned off', 'cleans']]); assert.deepStrictEqual([d.tasks.map(t => t.hashtag), d.stays, d.fields], [['T1'], [], []]);
     const a = await p.person(ME, 'S' + String(701).padStart(14, '0')); assert.deepStrictEqual([a.person.own, a.account.h, a.account.email], [undefined, 'Ana', undefined]); assert.deepStrictEqual(a.listings.map(x => x.how), ['owns', 'cleans', 'cleans', 'cleans', 'cleans']); assert.deepStrictEqual(asked, [[904], [701, 901]], 'the tasks given to either');
     await assert.rejects(p.person(all, 'nobody'), /not someone your/);
+    // a listing whose field names who cleans it, after the space, is theirs alone, whether they are placed in the space or run it
+    const named = store(({ put, link }) => { put('TeamUsers', 701, 'u1', { FullName: 'A. Reyes', Email: 'ana@example.com' }); for (const [id, says] of [[101, '@CleanEast @Finn'], [103, '@CleanEast']]) link(340, id, { value: says }); }, { team: folk }), homes = async who => (await named.person(all, who)).listings.map(x => x.t);
+    assert.deepStrictEqual([await homes('finn'), await homes('dana')], [['Home, family'], ['Room 1']]);
   });
   await test('Users and Homeowners open on the ones Genie is on for where there are several, stay as they were left, and a guest follows the listing they booked', async () => {
     const world = (on, off = []) => store(({ put, link, links }) => { for (const id of [701, 702, 703]) put('TeamUsers', id, 'u' + id, {}); put('Guests', 801, 'g1', {}); put('Guests', 802, 'g2', {});

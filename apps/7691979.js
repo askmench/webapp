@@ -44,8 +44,8 @@ const N = x => Number(x) || 0;
 const low = s => String(s || '').toLowerCase();
 const MAY = require('../numbers')({ windows: 'DaysOfCheckoutsToChooseFrom' });
 const LOOK = new Set(['missing', 'twice', 'otherday', 'elsewhere', 'dropped', 'extendedopen']);
-// a task group as a listing's Cleaning Task Group names it (@CleanAtousa, or CleanAtousa), as 7691979.checkout.js reads it
-const groupHandle = v => { const h = String(v || '').trim().replace(/^[;:_]?@/, '').split(/\s/)[0]; return /^[A-Za-z0-9_]{1,60}$/.test(h) ? h : ''; };
+// the space a listing's Cleaning Task Group names, the first of its names, as 7691979.checkout.js reads it
+const groupHandle = v => C.namesIn(v)[0] || '';
 const dayOf = v => String(v || '').slice(0, 10);
 
 module.exports = ({ q, portfolio, tasks, now = Date.now }) => {

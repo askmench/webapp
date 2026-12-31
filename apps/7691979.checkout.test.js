@@ -1,6 +1,6 @@
 // Checkout cleaning sync: which checkouts need a cleaning, and when it starts and is due (apps/7691979.checkout.js)
 const assert = require('assert');
-const { plan, times, clock, addDays, managersOf } = require('./7691979.checkout');
+const { plan, times, clock, addDays, managersOf, namesIn, regiven, givenIn } = require('./7691979.checkout');
 let passed = 0;
 const t = (name, f) => { f(); passed++; console.log('ok - ' + name); };
 
@@ -68,6 +68,20 @@ t('a stay has begun once its guest could check in', () => {
   assert.strictEqual(begun(b(1), '2026-12-10 15:59'), false); assert.strictEqual(begun(b(1), '2026-12-10 16:00'), true); assert.strictEqual(begun(b(1, { in: '' }), '2026-12-10 16:00'), false);
 });
 
+t('the names of a Cleaning Task Group: the space, then whoever of it cleans', () => {
+  assert.deepStrictEqual(['@CleanAtousa @AtousaShojaei', 'CleanAtousa', ' @a, @b.c ;@D_1 ', '', 'not a name!'].map(namesIn), [['CleanAtousa', 'AtousaShojaei'], ['CleanAtousa'], ['a', 'D_1'], [], ['not', 'a']]);
+});
+t('a task says whose it is: its space, and whom it is given to', () => {
+  const had = 'Clean it\n\n@EstimatedMinutes 105\n;@CleanEast\n_@Ann\n_@Cora\n@Loft1';
+  assert.strictEqual(regiven(had, 'CleanEast', ['CleanEast', 'CleanWest'], ['Cora', 'Ann']), had, 'said already, in whatever order');
+  assert.strictEqual(regiven(had, 'CleanEast', ['CleanEast'], []), had, 'with nobody to give it to, whoever has it keeps it');
+  assert.strictEqual(regiven(had, 'CleanEast', ['CleanEast'], ['Dina']), 'Clean it\n\n@EstimatedMinutes 105\n;@CleanEast\n_@Dina\n@Loft1');
+  assert.strictEqual(regiven(had, 'CleanWest', ['CleanEast', 'CleanWest'], ['Dina']), 'Clean it\n\n@EstimatedMinutes 105\n;@CleanWest\n_@Dina\n@Loft1', 'another space takes the place of the one it was in');
+  assert.strictEqual(regiven('Clean it\n+@Ann\n@CleanEast', 'CleanEast', ['CleanEast'], ['Dina']), 'Clean it\n_@Dina\n@CleanEast');
+  assert.strictEqual(regiven('Clean it\n@Loft1', 'CleanEast', ['CleanEast'], ['Dina']), 'Clean it\n@Loft1\n;@CleanEast\n_@Dina');
+  assert.deepStrictEqual([givenIn(had), givenIn('#T\nx\n_@12\n+@7\n;@3\n@4')], ['ann cora', '12 7']);
+});
+
 const { fillTitle, standing, hoursOf, without } = require('./7691979.checkout');
 t('a title as the loop says, filled in: the hours it should take, the listing and the guest', () => {
   const x = { guest: 'Ada Lovelace', nickname: 'VASUIT R201-5658ELZ' }; assert.strictEqual(fillTitle(standing(), { ...x, hours: hoursOf(105) }), '1.75h CLEAN VASUIT R201-5658ELZ Ada Lovelace');
@@ -113,6 +127,7 @@ clocks().then(() => process.env.MENCH_TEST_PG ? whole(process.env.MENCH_TEST_PG)
 // Every kind of change to a reservation, one after the other, on a real database: what became of the cleanings, and what their people were told.
 // The reservations and Tasks are stood in for; what each task references, its day and its state are read from Mench
 async function whole(url) {
+  let memberList = [];      // (the list of members: nobody is one until the end of this test, which puts some on it)
   const { Pool } = require('pg'), fs = require('fs'), path = require('path'), pool = new Pool({ connectionString: url }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, U = {}, born = require('../born'), engine = require('../skills'); engine.stub();
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['db/schema.sql', 'db/first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', f), 'utf8')); born.forget();
@@ -127,7 +142,7 @@ async function whole(url) {
       settle: async (by, b) => { T.get(b.task).state = b.state; await say(b.task, b.state); }, edit: async (site, me, b) => { const t = T.get(b.task), same = !!b.title && t.title === b.title; Object.assign(t, b.title ? { title: b.title } : { start: b.start, due: b.due }); const [p] = await q('SELECT id FROM mench.intents WHERE hashtag = $1', [b.task]); if (b.start) { for (const l of await q('SELECT id FROM mench.links WHERE intent_in = $1 AND entity_in = $2', [p.id, U.StartAfter])) await interaction(44395, { replaces: l.id }); await interaction(31835, { ui: U.StartAfter, pi: p.id, v: b.start }); } return { interactions: same ? 0 : 1 }; },
       create: async (site, me, b) => { const tag = 'C' + (made.length + 1), id = await interaction(12273, { v: '#' + tag + '\n' + b.text.split('\n')[0] }); made.push(tag); T.set(tag, { title: b.text.split('\n')[0], state: 'Pending', start: line(b.text, 'StartAfter'), due: line(b.text, 'DueDate'), text: b.text }); for (const l of b.text.split('\n')) { const m = /^@([A-Za-z0-9]+)(?: (.*))?$/.exec(l); if (m && U[m[1]]) await interaction(31835, { ui: U[m[1]], pi: id, v: m[2] }); } return { hashtag: tag }; } };
     const S = require('./7691979.checkout')({ q, pool, bosses: async () => [], pub: { Say: Error, publish: async (p, q$, { text, edit }) => { const [i] = await q('SELECT hashtag FROM mench.intents WHERE id = $1', [edit]); T.get(i.hashtag).text = text;      // what it references now, and no longer
-          for (const h of Object.keys(B)) { const [l] = await q('SELECT id FROM mench.links WHERE intent_in = $1 AND entity_in = $2', [edit, U[h]]), on = new RegExp('^@' + h + '$', 'm').test(text); if (l && !on) await interaction(44395, { replaces: l.id }); if (!l && on) await interaction(31835, { ui: U[h], pi: edit }); } } }, read: async (site, tag) => (T.get(tag) || {}).text ? { text: T.get(tag).text } : null, tasks, present: async rows => rows.map(() => ({ hashtag: 'T', title: 'Clean it', text: 'Clean it\nAll of it\n@EstimatedMinutes 105\n@todo' })), CARD: 'p.id', idsOf: born.idsOf, members: async () => [], now: () => Date.parse('2026-12-26T18:00:00Z'),
+          for (const h of Object.keys(B)) { const [l] = await q('SELECT id FROM mench.links WHERE intent_in = $1 AND entity_in = $2', [edit, U[h]]), on = new RegExp('^@' + h + '$', 'm').test(text); if (l && !on) await interaction(44395, { replaces: l.id }); if (!l && on) await interaction(31835, { ui: U[h], pi: edit }); } } }, read: async (site, tag) => (T.get(tag) || {}).text ? { text: T.get(tag).text } : null, tasks, present: async rows => rows.map(() => ({ hashtag: 'T', title: 'Clean it', text: 'Clean it\nAll of it\n@EstimatedMinutes 105\n@todo' })), CARD: 'p.id', idsOf: born.idsOf, members: async () => memberList, now: () => Date.parse('2026-12-26T18:00:00Z'),
       portfolio: { checkouts: async (me, o) => ({ listings: L.slice(), bookings: Object.values(B).filter(b => b.listing && !b.gone && b.listing !== U.Bare || (o.also || []).includes(b.id)).map(b => ({ ...b, listing: b.listing === U.Bare ? 0 : b.listing })), home: id => (id === U.Loft3 ? U.Loft2 : id), zone: () => '', title: id => Object.keys(U).find(h => U[h] === id) || '' }) } });
     await q("INSERT INTO mench.intents(id, version, creator, hashtag, body) SELECT 1, 1, 1, 'T', 'Clean it' WHERE NOT EXISTS (SELECT 1 FROM mench.intents WHERE hashtag = 'T')").catch(() => 0);
     app = U.Loops; const go = async only => { told.length = 0; const r = await S.sync({ id: 1 }, { id: U.Ann }, { only: only && new Set(only.map(h => U[h])) }); return [['created', 'retimed', 'reopened', 'cancelled', 'left'].map(k => r[k].map(x => x.hashtag).join(' ')), told.slice(), r.adopted.map(x => x.hashtag).join(' ')]; }, state = () => [...T].map(([k, t]) => k + ' ' + t.state).join(', ');
@@ -171,6 +186,21 @@ async function whole(url) {
     // and so does one that is left for a look, unless somebody gave it its title
     T.get(old).title = 'rl Checkout Clean Loft1'; T.get(old).text += '\nSupplies: https://old.example/b'; Object.assign(B.rl, { in: '2026-12-25', taken: false }); assert.deepStrictEqual([await run(), T.get(old).title, /old\.example/.test(T.get(old).text)], [[1, 1, 0], '1.5h CLEAN Loft1 rl!', false]);
     app = U.tasks; await interaction(12273, { pi: (await q('SELECT id FROM mench.intents WHERE hashtag = $1', [old]))[0].id, v: '#' + old + '\nFirst thing in the morning' }); app = U.Loops; T.get(old).title = 'First thing in the morning'; assert.deepStrictEqual([await run(), T.get(old).title], [[0, 0, 0], 'First thing in the morning']);
+    // the field names the space and then whoever of it cleans: they have the cleaning, and the space's cleaners where it names nobody
+    for (const h of ['Members', 'Dina', 'Eli', 'Fay', 'OtherScreen']) await entity(h);
+    for (const h of ['Dina', 'Eli']) await interaction(4230, { ui: U.CleanEast, uo: U[h] }); for (const h of ['Ann', 'Cora', 'Dina', 'Eli']) await interaction(4230, { ui: U.Members, uo: U[h] }); memberList = [U.Members];
+    for (const h of Object.keys(B)) delete B[h]; for (const h of ['rn', 'ro']) await entity(h, 'Reservations'); L[0].group = '@CleanEast @Eli @Fay';
+    const given = tag => T.get(tag).text.split('\n').filter(l => l.startsWith('_@') || l.startsWith('+@')).join(' '), spaced = tag => T.get(tag).text.split('\n').filter(l => /^;?@Clean/.test(l)).join(' '), open$ = () => S.sync({ id: 1 }, { id: U.Ann }, {});
+    const before = made.length; stay('rn', 'Loft1', { in: '2027-01-06', out: '2027-01-07', guest: 31 }); const r1 = await open$(), mine = made[before];
+    assert.deepStrictEqual([given(mine), spaced(mine), r1.created.map(x => x.to).join(), r1.notes.filter(n => /Fay/.test(n)).length], ['_@Eli', '@CleanEast', 'Eli', 1], 'who is named and is no member gets nothing, and is said');
+    L[0].group = '@CleanEast @Dina'; const r2 = await open$(); assert.deepStrictEqual([given(mine), r2.regiven.filter(x => x.hashtag === mine).map(x => x.to.join() + ' ' + x.space)], ['_@Dina', ['Dina CleanEast']], 'the field changed: so has whose it is');
+    assert.strictEqual((await open$()).regiven.length, 0, 'and once is enough');
+    L[0].group = '@CleanEast'; await open$(); assert.strictEqual(given(mine), '_@Dina _@Eli', 'named nobody: the space\'s own');
+    // somebody gives it to Cora, on whatever screen: it stays theirs
+    const intent = (await q('SELECT id FROM mench.intents WHERE hashtag = $1', [mine]))[0].id; app = U.OtherScreen; await interaction(12273, { pi: intent, v: '#' + mine + '\nClean it\n_@' + U.Cora }); app = U.Loops;
+    T.get(mine).text = T.get(mine).text.replace(/^_@Dina\n_@Eli$/m, '_@Cora'); L[0].group = '@CleanEast @Dina'; const r3 = await open$(); assert.deepStrictEqual([given(mine), r3.byhand.map(x => x.hashtag).includes(mine), r3.regiven.length], ['_@Cora', true, 0]);
+    // and where it was the loop that wrote those names, the field has the last word
+    await interaction(12273, { pi: intent, v: '#' + mine + '\nClean it\n_@' + U.Eli }); T.get(mine).text = T.get(mine).text.replace(/^_@Cora$/m, '_@Eli'); await open$(); assert.strictEqual(given(mine), '_@Dina');
     passed++;
   } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }
