@@ -5,7 +5,7 @@ const mench = require('../interactions');
 const answersOf = require('./6016312.answers'), known = require('./5736774.facts'), born = require('../born'), { intentHolds, entityHolds, valueHolds } = require('./3898679.listbar'), leftmenu = require('./3904759'), listOrder = require('../listorder'), pub = require('../publish'), { may } = require('../rights');
 
 const SHOWS = require('../numbers')({ order: 'EntitiesSortedByHand' });
-module.exports = ({ context, listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu, CARD, COUNTS_ONLY, EVERY_LIST, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEGEND, LIMITS, NOISE, OPEN, PHONE, T, erasable = async () => false,
+module.exports = ({ context, listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu, CARD, COUNTS_ONLY, EVERY_LIST, EMAIL, FILE_SEEN, GRANTED, BROUGHT_IN, IMPORTED, LEGEND, LIMITS, NOISE, OPEN, PHONE, T, erasable = async () => false,
   TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue, importedNames,
   legend, linkValues, listedPrivate, lookup, merging, named, ownContact, pms, portfolio, present, privateFields, privateValues, profileCounts,
   q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, viewless, websiteOf }) => {
@@ -29,7 +29,7 @@ module.exports = ({ context, listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu
       if (!byId) { const into = (await merging.mergedInto([Number(handle)]).catch(() => new Map())).get(Number(handle)); if (into) [byId] = await mench.entities(q, { id: into }, 'handle'); }
       return byId ? { moved: byId.handle } : null;
     }
-    const [u] = await mench.entities(q, { named: handle }, 'id, handle, name, cover, bio, entity_creator AS creator');
+    await privateFields(); const [u] = await mench.entities(q, { named: handle }, `u.id, u.handle, u.name, u.cover, u.bio, u.entity_creator AS creator, ${BROUGHT_IN('u')} AS brought`);
     if (!u) { const now = await formerly('@', handle); return now ? { moved: now } : null; }      // a handle it had before: the page goes on to the one it has now
     if (mayBeShut(u) && await fileShut(u.id, me)) return null;      // a photo or a video of an intent this reader may not open, or a page looked up for one
     const typeTree = await typesNow();
@@ -41,12 +41,12 @@ module.exports = ({ context, listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu
     // there are (rest, below), and the entity's own page of such a field lists nobody to anybody else
     const shut = await listedPrivate(), SAID = `l.entity_in <> ALL('{${[...shut].join(',')}}'::bigint[])`, NOBODY = !every && shut.has(Number(u.id)) ? ' AND FALSE' : '';
     // What a connection brought in (a listing, a booking, a guest) is read by who reads that connection, its links as much as
-    // its values: which guest and which home a booking belongs to is said to nobody else. `reads`: the connections this reader
+    // its values: which guest and which home a booking belongs to is said to nobody else, whatever name somebody gave one of them since. `reads`: the connections this reader
     // reads, and the reader (what they wrote is theirs to see); null where they may read every private value
     const reads = personal ? null : me ? [mine, ...(await portfolio.keepersOf(me).catch(() => []))].map(Number) : [];
-    const READS = `'{${(reads || []).join(',')}}'::bigint[]`, KEPT = a => `(${a}.handle ~ '${IMPORTED.source}' AND ${a}.entity_creator <> ALL(${READS}))`;
+    const READS = `'{${(reads || []).join(',')}}'::bigint[]`, KEPT = a => `(${a}.entity_creator <> ALL(${READS}) AND ${BROUGHT_IN(a)})`;
     // on the page of a record kept from this reader, only the links written by what they read; anywhere else, none to or from one
-    const closed = !!reads && IMPORTED.test(u.handle) && !reads.includes(Number(u.creator));
+    const closed = !!reads && u.brought && !reads.includes(Number(u.creator));
     const TOLD = (...ends) => !reads ? '' : closed ? ` AND l.entity_creator = ANY(${READS})` : ends.length ? ` AND (l.entity_creator = ANY(${READS}) OR NOT (${ends.map(KEPT).join(' OR ')}))` : '';
     // a link is read only where the reader can open the intents on its ends: an intent with a limit keeps its links to itself
     const MAY_INTENT = col => own || any ? 'TRUE' : `(${col} IS NULL OR EXISTS (SELECT 1 FROM mench.active_intents p WHERE p.id = ${col} AND ${SEEN}))`;

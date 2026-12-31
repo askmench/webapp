@@ -53,13 +53,16 @@ test('what a connection brought in is listed for who reads it, on its page and o
     for (const h of [GUEST, HOME, STAY]) await entity(h, U.Guesty);
     // what the import writes: the booking under its kind, its home, its guest and its status, each by the connection itself
     for (const [above, below] of [['Reservations', STAY], [HOME, STAY], [GUEST, STAY], ['Confirmed', STAY], ['Guesty', HOME]]) await link(above, below, 'Guesty');
+    // one of its people was given a name and a handle since: what the connection says of her is as private as it was. A tag of the same connection is a word, and stands for everybody
+    await entity('Rosa', U.Guesty); await entity('Owners'); await entity('English'); await entity('Tags'); await entity('Seaside', U.Guesty); for (const [above, below] of [['Owners', 'Rosa'], ['English', 'Rosa'], ['Tags', 'Seaside']]) await link(above, below, 'Guesty'); await link('Owner', 'Rosa', 'Owner');
     // and the home lies in its city, which lies in its province
     await entity('Town'); await entity('Province'); await link('Town', HOME, 'Guesty', LOCATE_ENTITY); await link('Province', 'Town', 'Owner', LOCATE_ENTITY);
 
     const pub = require('../publish'), LEGEND = { entityMenu: 1, intents: 2, entities: 3, followings: 4, followers: 5, entityOrder: 6, evenEmpty: 7 };
     const entry = (id, handle) => ({ id, handle, name: handle }), menu = [entry(LEGEND.entities, 'Entities'), entry(LEGEND.followings, 'Followings'), entry(LEGEND.followers, 'Followers'), entry(pub.KIND.follows, 'Follows')];
+    const { IMPORTED, BROUGHT_IN } = require('./7256')({ q, privateValues: { connections: new Set([U.Guesty]), things: new Set([U.Reservations, U.Owners]) } });
     const none = async () => null, empty = async () => new Set(), deps = {
-      context: { tabOf: async () => 0 }, CARD: 'p.id', COUNTS_ONLY: {}, EMAIL: 0, PHONE: 0, FILE_SEEN: () => 'TRUE', GRANTED: () => 'FALSE', IMPORTED: /^S[0-9a-f]{14}$/, LEGEND, LIMITS: [1], NOISE: /(?!)/, OPEN: 'TRUE',
+      context: { tabOf: async () => 0 }, CARD: 'p.id', COUNTS_ONLY: {}, EMAIL: 0, PHONE: 0, FILE_SEEN: () => 'TRUE', GRANTED: () => 'FALSE', IMPORTED, BROUGHT_IN, LEGEND, LIMITS: [1], NOISE: /(?!)/, OPEN: 'TRUE',
       T: { start: 999 }, TITLE: () => "''", ai: { stateOf: none, retired: { said: none } }, countOf: async (sql, args) => N((await q(sql, args))[0].n), counted: q, countsOf: async () => new Map(), fileShut: async () => false, mayBeShut: () => false,
       filesAmong: async () => new Map(), formerly: none, hiddenTypes: empty, hiddenValue: () => false, importedNames: async () => {}, legend: async () => ({ perPage: 30 }), linkValues: { any: async () => false }, listedPrivate: empty,
       lookup: async () => new Map(), merging: { mergedInto: async () => new Map() }, named: x => x, ownContact: none, pms: { isPms: async () => false }, portfolio: { keepersOf: async me => me.reads || [] }, present: async x => x,
@@ -72,7 +75,8 @@ test('what a connection brought in is listed for who reads it, on its page and o
     const rows = async (of, tab, me) => { deps.profileCounts.clear(); const page = await api.entity({ id: 1 }, of, me, tab), t = page.tabs.find(x => x.key === tab); return { n: t ? t.count : 0, list: page.tab === tab ? page.rows.map(r => r.handle) : [] }; };
     for (const me of [visitor, stranger]) {
       for (const [of, tab] of [[STAY, 'Followings'], [HOME, 'Followers'], [GUEST, 'Followers'], ['Reservations', 'Followers'], ['Guesty', 'Followers'], ['Guesty', 'Entities'], ['Guesty', 'Follows']])
-        assert.deepStrictEqual(await rows(of, tab, me), { n: 0, list: [] }, (me ? 'a stranger' : 'a visitor') + ' is told nothing on ' + of + ' ' + tab);
+        assert.deepStrictEqual(await rows(of, tab, me), of === 'Guesty' && tab !== 'Followers' ? { n: 1, list: ['Seaside'] } : { n: 0, list: [] }, (me ? 'a stranger' : 'a visitor') + ' is told nothing on ' + of + ' ' + tab);
+      assert.deepStrictEqual([await rows('Rosa', 'Followings', me), await rows('Owners', 'Followers', me), await rows('English', 'Followers', me), await rows('Owner', 'Followers', me)], Array(4).fill({ n: 0, list: [] }), 'nor what it says of somebody who has a name of her own since'); assert.deepStrictEqual(await rows('Tags', 'Followers', me), { n: 1, list: ['Seaside'] });
       assert.deepStrictEqual([await rows('Town', 'Followers', me), (await api.entity({ id: 1 }, HOME, me)).where, (await api.entity({ id: 1 }, 'Town', me)).where.map(w => w.handle)], [{ n: 0, list: [] }, undefined, ['Province']], 'nor which homes lie in a city, nor where a home is');
     }
     for (const me of [reader, owner]) {
@@ -80,7 +84,8 @@ test('what a connection brought in is listed for who reads it, on its page and o
       assert.deepStrictEqual(await rows(HOME, 'Followers', me), { n: 1, list: [STAY] });
       assert.deepStrictEqual([await rows('Town', 'Followers', me), (await api.entity({ id: 1 }, HOME, me)).where.map(w => w.handle)], [{ n: 1, list: [HOME] }, ['Province', 'Town']]);
       assert.deepStrictEqual(await rows('Reservations', 'Followers', me), { n: 1, list: [STAY] });
-      assert.strictEqual((await rows('Guesty', 'Follows', me)).n, 4, 'the links the connection wrote between others');
+      assert.deepStrictEqual([(await rows('Rosa', 'Followings', me)).list.sort(), (await rows('English', 'Followers', me)).list], [['English', 'Owner', 'Owners'], ['Rosa']]);
+      assert.strictEqual((await rows('Guesty', 'Follows', me)).n, 7, 'the links the connection wrote between others');
     }
   } finally { await pool.end(); }
 });

@@ -1621,11 +1621,12 @@ pub.limitWith({ limits: LIMITS, reads: READABLE });
 // a draft), and every field and kind of the model a connection writes what it brings in by (apps/3900164.pmsmodel.js). The code
 // that needs such a value reads it where it is; no list, page or download shows it.
 const SECRET_FIELDS = new Set([EMAIL, PHONE, ID.OLD_TWILIO_TOKEN, ID.OLD_TWILIO_SID, ID.OLD_PAYPAL_SECRET, ID.OLD_PAYPAL_ID]);      // the contacts, and four fields that once held service secrets
-const privateValues = { fields: new Set(), imported: new Set(), listed: new Set(), kinds: new Map() };      // listed: what is placed under @PrivateValues itself (credentials, keys, drafts): never searched by anyone
+const privateValues = { fields: new Set(), imported: new Set(), listed: new Set(), kinds: new Map(), things: new Set(), connections: new Set() };      // listed: what is placed under @PrivateValues itself (credentials, keys, drafts): never searched by anyone. things: the kinds that are things of a connection, such as a home
 const privateFields = async () => Object.assign(privateValues, await made('the values no list shows', async () => {
   const id = await born.idOf(q, 'PrivateValues').catch(() => 0);
-  let model = [], fields = [], kinds = new Map();
-  try { const E = await pms.engine.ids(); fields = [...E.field.values()].map(Number).filter(Boolean); kinds = new Map([...E.kind].map(([k, i]) => [Number(i), k]).filter(([i]) => i)); model = [...fields, ...kinds.keys()]; } catch (e) { model = []; }
+  let model = [], fields = [], kinds = new Map(), things = [], connections = [];
+  try { const E = await pms.engine.ids(), { KINDS } = require('./apps/3900164.pmsmodel'); fields = [...E.field.values()].map(Number).filter(Boolean); kinds = new Map([...E.kind].map(([k, i]) => [Number(i), k]).filter(([i]) => i)); model = [...fields, ...kinds.keys()];
+    things = [...kinds].filter(([, k]) => (KINDS[k] || {}).as === 'object').map(([i]) => i); if (E.connections) connections = (await mench.links(q, { entity_in: E.connections, entity_type: pub.INCLUDE, entity_out: mench.SOME, alone: true }, 'DISTINCT entity_out')).map(r => Number(r.entity_out)); } catch (e) { model = []; }
   const listed = id ? (await mench.links(q, { entity_in: id, entity_type: pub.INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out')).map(r => Number(r.entity_out)) : [];
   // the fields an operator added in a PMS (the entities a connection marks under @ListingCustomFields or @ReservationCustomFields):
   // what a connection brought in, as every other field of the model, though most of them stand under @PrivateValues with the
@@ -1640,7 +1641,7 @@ const privateFields = async () => Object.assign(privateValues, await made('the v
   // whoever wrote the link, so search finds it for them. Never a value listed under @PrivateValues, nor a contact or a secret field, nor an object's
   // identity (a blind key)
   return { fields: new Set([...listed, ...model, ...custom]), imported: new Set([...fields.filter(f => !listed.includes(f)), ...custom].filter(f => !SECRET_FIELDS.has(f))),
-    kinds, listed: new Set(listed.filter(f => !custom.includes(f))) };
+    kinds, things: new Set(things), connections: new Set(connections), listed: new Set(listed.filter(f => !custom.includes(f))) };
 })).fields;
 const { isMark, MARK } = require('./apps/3541686.marks');
 // whether a link's value is kept out of lists (call privateFields() once before, in the same request): a Follow's, but where it only names what the
@@ -2090,7 +2091,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
 });
 // The context of an intent (apps/7723776.context.js): what an AI model is told of the entities and the intents it references. The one rule: every answer, what is shown
 // of it before, the Context of every entity and intent and what an app outside Mench is given are read through it
-const context = require('./apps/7723776.context')({ q, pub, idsOf: born.idsOf, readers, LIMITS, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids), isFile: async ids => new Set((await filesAmong(ids)).keys()), values: valuesFor, imported: h => IMPORTED.test(h), titles: (rows, me) => importedNames(rows, me), chosen: id => pms.engine.chosen(id),
+const context = require('./apps/7723776.context')({ q, pub, idsOf: born.idsOf, readers, LIMITS, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids), isFile: async ids => new Set((await filesAmong(ids)).keys()), values: valuesFor, imported: h => IMPORTED.test(h), broughtIn: async () => { await privateFields(); return BROUGHT_IN; }, titles: (rows, me) => importedNames(rows, me), chosen: id => pms.engine.chosen(id),
   plans: async (space, at) => [...await canvas.told(space, at.tells), ...await goals.told(space, at)],
   seen: FILE_SEEN, hidden: me => social.hidden(me), privates: () => listedPrivate(), quiet: () => ai.quietOfAnswers(), says: require('./apps/3895805.tally').SAYS, aside: () => updates.LINE.all(), log: line => console.log('[context] ' + line) });
 // the entity behind a name: what an AI model names in an answer or a ranking, and what Distill read about (apps/7880057.js)
@@ -2401,7 +2402,7 @@ async function menuSite(site, handle) {
 }
 const entityTwins = require('./apps/7268')({ pulse: () => beat.v, q, quietEntities });      // Duplicate Entities: the entities that share a name
 const portfolio = require('./apps/3900176')({ q, pool, engine: pms.engine, readable: pms.readable, Say: pub.Say, Refuse: pub.Refuse, tasks, newSpace: (site, me, body) => spacesApp.act(site, me, { ...body, do: 'new' }), mates: (me, list) => spacesApp.mates(me, list), licensing: pms.licensing, listingPages: (...a) => pms.listingPages(...a), cleaned: x => cleaned.of(x), log: m => console.log(m) });
-const { IMPORTED, importedNames, importedBy, searchReady, ...searchApp } = require('./apps/7256')({ APPS_HOME, CARD, EMAIL, GRANTED,
+const { IMPORTED, BROUGHT_IN, importedNames, importedBy, searchReady, ...searchApp } = require('./apps/7256')({ APPS_HOME, CARD, EMAIL, GRANTED,
   LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes, homeFeed, pms, pool, portfolio, present,
   privateFields, privateValues, q, quietEntities, slowPool, social, viewless }); Object.assign(api, searchApp);      // Search
 // The names that begin as was typed, for whoever may be offered them. among: SQL that keeps to some of them
@@ -2605,7 +2606,7 @@ const agree = require('./apps/7880240')({ q, pub, bodies: (rows, me) => bodiesFo
 Object.assign(api, require('./apps/5736771')({ context: contextApp, listBar, pageMenu, EVERY_LIST, agree, story: { mark: () => browserExt.story.mark(), of: (...a) => browserExt.story.of(...a) }, hadAddress, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE: invoices.INVOICE, LEGEND, LIMITS,
   NOISE, OPEN, REACH, T, TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, legend, lookup, named,
   opens: () => !!(reader.getStore() || {}).all, READABLE, present, q, quiet, readers, social, typesNow, under, viaOf }));      // Intent: the page of an intent
-Object.assign(api, require('./apps/5736774')({ context: contextApp, listBar, pageMenu, opensAll: () => !!(reader.getStore() || {}).all, HIDDEN_VALUE, READABLE, EVERY_LIST, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, IMPORTED, LEGEND, LIMITS, NOISE,
+Object.assign(api, require('./apps/5736774')({ context: contextApp, listBar, pageMenu, opensAll: () => !!(reader.getStore() || {}).all, HIDDEN_VALUE, READABLE, EVERY_LIST, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, BROUGHT_IN, IMPORTED, LEGEND, LIMITS, NOISE,
   OPEN, PHONE, T, TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue,
   importedNames, legend, linkValues, listedPrivate, lookup, merging, named, ownContact, pms, portfolio, present, privateFields,
   privateValues, profileCounts, q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, viewless, websiteOf, erasable: id => erasing.isPerson(id) }));      // Profile: the page of an entity

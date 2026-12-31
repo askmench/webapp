@@ -327,6 +327,9 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
   // What an imported object found by search is called (its title field, as the member's connections hold it), and which window
   // opens it: a listing, a booking, a person
   const PEOPLE_KINDS = ['Guests', 'TeamUsers', 'HomeOwners'], IMPORTED = /^S[0-9a-f]{14}$/;
+  // Whether a connection brought the entity `a` in, in SQL, whatever it is called today: its handle says nothing of it, or somebody gave it a name of its own since, and it is still one of the things its connection keeps (a home, an owner,
+  // a guest). What that connection says of it stays for whoever reads the connection, under any name. Once privateFields() was read
+  const of$ = list => `'{${[...list || []].join(',')}}'::bigint[]`, BROUGHT_IN = a => `(${a}.handle ~ '${IMPORTED.source}' OR (${a}.entity_creator = ANY(${of$(privateValues.connections)}) AND EXISTS (SELECT 1 FROM mench.active_links kept WHERE kept.entity_out = ${a}.id AND kept.entity_creator = ${a}.entity_creator AND kept.entity_in = ANY(${of$(privateValues.things)}))))`;
   const titleFields = async () => { const E = await pms.engine.ids(); return ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => Number(E.field.get(k))).filter(Boolean); };
   // The other way round: the ones that are called so, for whoever may read what they are called. `like`: a pattern in small letters; `most`: how many at the most
   async function importedBy(like, me, most) {
@@ -356,6 +359,6 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       (SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'pg_trgm') AS at`);
     Object.assign(searching, { ready: x.words, trgm: x.at || '', fuzzy: !!x.at && x.near, values: !!x.at && x.vals });
   }
-  return { IMPORTED, importedNames, importedBy, searchReady, search, searchGuide };
+  return { IMPORTED, BROUGHT_IN, importedNames, importedBy, searchReady, search, searchGuide };
 };
 Object.assign(module.exports, { BROUGHT, after });

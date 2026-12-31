@@ -96,14 +96,14 @@ const near = (want, name, value) => { const met = t => [...naming.keysOf(t)].fil
      files(ids)                 the photos and videos each of these intents shows: Map(id → [file])
      isFile(ids)                which of these entities are photos, videos and files: an intent shows them, and they have no context
      values(rows, them, me)     of these links, those whose value everybody of `them` may read, as they read
-     imported(handle)           did a connection bring this entity in? titles(rows, me): what those are called, for one who reads the connection
+     imported(handle)           does its handle say that a connection brought it in? broughtIn(): the same in SQL of an entity `u`, whatever it is called today. titles(rows, me): what those are called, for one who reads the connection
      chosen(id)                 what such a one stands under that a field of its chooses from a list (its currency), as the link that says it in words would be: [{ id, type, entity_in: the field, entity_out, creator, value, handle, name }]
      seen(alias, reader)        in SQL, whether an entity may be seen at all (a photo of a closed intent)
      hidden(me)                 the members this one muted or blocked
      plans(space, { me, tells }) what a project says of itself as a whole, of the intents `tells` gives back: [{ field, value, ids }]
      aside()                    the values of the other lines that bring nothing: that an update of the site changed an entity (apps/6287.updates.js)
      quiet(), says              what an answer says of itself: those entities, and the values of the line that names who asked (apps/7723776.conversation.js, own) */
-module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async () => new Map(), isFile = async () => new Set(), values = async () => [], imported = () => false, titles = async () => {}, chosen = async () => [], seen: MAY_SEE = () => 'TRUE',
+module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async () => new Map(), isFile = async () => new Set(), values = async () => [], imported = () => false, broughtIn = async () => () => 'false', titles = async () => {}, chosen = async () => [], seen: MAY_SEE = () => 'TRUE',
   hidden = async () => new Set(), quiet = async () => new Set(), privates = async () => new Set(), plans = async () => [], says = new Set(), aside = () => [], log = () => {} }) => {      // privates: the fields that hold private values. What one says of an entity is no place that entity stands under
   // What Mench says of context, read from memory: { about, kept: the types of link, ends: [[a list, its steps, does a value count]], rooms, depths: how far, as Mench names the choices }
   const known = () => made('what Mench says of context', async () => {
@@ -194,9 +194,11 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
   }
 
   /* ---------- entities ---------- */
+  // One a connection brought in stays so under a name that somebody gave it since: what is told of it is for whoever reads the connection
+  const isBrought = u => u.brought || imported(u.handle);
   // Who speaks for an entity: itself, whoever made it, and of a project whoever runs it. What they pin to it is told first, and what they correct stands
   const runnersOf = u => new Set([u.id, N(u.creator), ...(spaces.held().byId.has(u.id) ? spaces.runners(spaces.held(), u.id) : [])].filter(Boolean));
-  const readEntities = async (ids, reader = 0) => { const at = new Map((ids.length ? await mench.entities(q, { id: ids, if: MAY_SEE('u', reader) }, `u.id, u.entity_creator AS creator, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio`) : []).map(r => [N(r.id), { ...r, id: N(r.id) }])); return ids.map(id => at.get(N(id))).filter(Boolean); };
+  const readEntities = async (ids, reader = 0) => { const from = await broughtIn(), at = new Map((ids.length ? await mench.entities(q, { id: ids, if: MAY_SEE('u', reader) }, `u.id, u.entity_creator AS creator, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS bio, ${from('u')} AS brought`) : []).map(r => [N(r.id), { ...r, id: N(r.id) }])); return ids.map(id => at.get(N(id))).filter(Boolean); };
   // The entities these intents reference, in the order they name them (`most`: those most of them name first), without the site's own parts and what only is a file: [id]
   async function namedBy(ids, { most = 0 } = {}) {
     if (!ids.length) return []; await spaces.now(); const k = await known();
@@ -215,7 +217,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
   const subjects = async ids => { const list = [...new Set(ids.map(N).filter(Boolean))], [part, file] = await Promise.all([parts(list), isFile(list)]); return list.filter(id => !part.has(id) && !file.has(id)); };
   // Its fields: the links that place it under one with a value, those every reader may read, what shares words with the question first. Never an email address or a phone number
   async function fieldsOf(u, { me, them, want }) {
-    const brought = imported(u.handle), open = brought && them.open ? [] : (await facts.told(q, u.id).catch(() => [])).map(f => ({ field: oneLine(f.field, 60), value: oneLine(f.value, MOST.value) })).slice(0, MOST.fields); if (them.open) return open;      // where it is, and what anybody may read of it. Of a home, that it lies in a city is for those who read its connection
+    const brought = isBrought(u), open = brought && them.open ? [] : (await facts.told(q, u.id).catch(() => [])).map(f => ({ field: oneLine(f.field, 60), value: oneLine(f.value, MOST.value) })).slice(0, MOST.fields); if (them.open) return open;      // where it is, and what anybody may read of it. Of a home, that it lies in a city is for those who read its connection
     const rows = await q(`SELECT l.id, l.entity_type AS type, l.entity_in, l.entity_out, l.value, l.entity_creator AS creator, f.handle, coalesce(nullif(f.name, ''), f.handle) AS name FROM (SELECT * FROM mench.active_links WHERE entity_out = $1 AND entity_type = $2 AND intent_in IS NULL AND intent_out IS NULL AND coalesce(value, '') <> '' OFFSET 0) l JOIN mench.active_entities f ON f.id = l.entity_in
       WHERE NOT EXISTS (SELECT 1 FROM mench.active_links t WHERE t.entity_out = l.entity_in AND t.entity_in = ANY($3::bigint[]) AND t.entity_type = $2 AND t.intent_in IS NULL AND t.intent_out IS NULL) ORDER BY l.id LIMIT 500`, [u.id, INCLUDE, CONTACT]); if (brought) rows.push(...await chosen(u.id).catch(() => []));
     const listed = new Set((await facts.fields(q)).map(f => f.id)), out = [...open], had = new Set(), told = rows.length ? await values(rows, them, me) : [], names = told.some(r => /@\d/.test(r.value)) ? await pub.lookup(q, told.map(r => r.value), []) : null, said = v => (names ? pub.named(v, names) : v);      // (what a value names by its number is told by its handle)
@@ -230,10 +232,10 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
   const plansOf = async (u, { me, them }) => (me && spaces.held().byId.has(u.id) && opensTo(u, them) ? (await plans(u.id, { me, tells: ids => readers.tells(them, ids) }).catch(e => { log('the plans of ' + u.id + ' were not read: ' + e.message); return []; })).map(f => ({ field: oneLine(f.field, 60), value: oneLine(f.value, MOST.matched), ids: f.ids })) : []);
   // What stands under it, in Mench's order, what shares a word with the question first: { n, list }. The people of a project are for those who open it to know, and what a connection brought in for those who read that connection (`knows`)
   async function underOf(u, { me, them, want, knows }) {
-    if ((await privates()).has(u.id) || (spaces.held().byId.has(u.id) && !opensTo(u, them)) || (imported(u.handle) && !knows)) return { n: 0, list: [] };
-    const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: u.id, entity_type: INCLUDE, alone: true, entity_out: { not: u.id }, if: MAY_SEE('u', 0) }, `u.id, u.handle, u.name, coalesce(u.bio, '') AS bio, count(*) OVER () AS n`, listOrder.UNDER('l'), 400); if (!rows.length) return { n: 0, list: [] };
+    if ((await privates()).has(u.id) || (spaces.held().byId.has(u.id) && !opensTo(u, them)) || (isBrought(u) && !knows)) return { n: 0, list: [] };
+    const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: u.id, entity_type: INCLUDE, alone: true, entity_out: { not: u.id }, if: MAY_SEE('u', 0) }, `u.id, u.handle, u.name, coalesce(u.bio, '') AS bio, ${(await broughtIn())('u')} AS brought, count(*) OVER () AS n`, listOrder.UNDER('l'), 400); if (!rows.length) return { n: 0, list: [] };
     const met = r => ([...naming.keysOf(spaced(r.handle) + ' ' + (r.name || ''))].some(w => want.has(w)) ? 0 : 1), few = rows.map((r, i) => [met(r), i, r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, MOST.under).map(x => x[2]); if (knows) await titles(few, me).catch(() => {});
-    return { n: N(rows[0].n), ids: rows.map(r => N(r.id)), list: few.filter(r => r.title || !imported(r.handle)).map(r => ({ id: N(r.id), one: r.handle, 'its name': (r.title || r.name || '') !== r.handle ? oneLine(r.title || r.name, 60) : '', 'its about': imported(r.handle) ? '' : oneLine(r.bio.split('\n')[0], MOST.line) })) };
+    return { n: N(rows[0].n), ids: rows.map(r => N(r.id)), list: few.filter(r => r.title || (r.brought ? knows && !imported(r.handle) : !imported(r.handle))).map(r => ({ id: N(r.id), one: r.handle, 'its name': (r.title || r.name || '') !== r.handle ? oneLine(r.title || r.name, 60) : '', 'its about': imported(r.handle) ? '' : oneLine(r.bio.split('\n')[0], MOST.line) })) };
   }
   // The names that belong together: what its own comes from, and what is named after it
   async function kinOf(u, k) {
@@ -308,11 +310,11 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
        asker       it is who asks: their card, and the intents they wrote about themselves
        agent       it is the agent that answers: the skills its maker wrote for it; { by }: those that any of these wrote of it, as of one everybody may ask (apps/7694826.store.js) */
   async function entity(u, { me = null, them, asked = '', said = '', level = 2, room = ROOMS.usual, told = new Set(), skip = null, asker = false, agent = false, alone = false }) {      // alone: what it is and what stands under it, without the intents that name it
-    await spaces.now(); const k = await known(), brought = imported(u.handle);
+    await spaces.now(); const k = await known(), brought = isBrought(u);
     const own = naming.keysOf(spaced(u.handle) + ' ' + u.name), want = new Set([...naming.keysOf(asked)].filter(w => !own.has(w))), more = new Set([...naming.keysOf(said)].filter(w => !own.has(w) && !want.has(w))), either = more.size ? new Set([...want, ...more]) : want;      // (every one of its intents names it: the words of its own name choose none of them)
     const own$ = asker ? [] : await fieldsOf(u, { me, them, want: either }), fields = asker || brought ? own$ : [...await plansOf(u, { me, them }), ...own$], knows = brought && own$.length > 0, planned = new Set();
     let reading = false;      // a record its reader reads: told its name
-    if (brought) { const row = { id: u.id, handle: u.handle }; if (knows) await titles([row], me).catch(() => {}); reading = !them.open && !!row.title; u = { ...u, name: row.title || u.name, bio: '' }; }      // what a connection brought in has one name and one description for everybody: its own are among its fields
+    if (brought) { const row = { id: u.id, handle: u.handle }; if (knows) await titles([row], me).catch(() => {}); reading = !them.open && (!!row.title || (knows && !imported(u.handle))); u = { ...u, name: row.title || u.name, bio: '' }; }      // what a connection brought in has one name and one description for everybody: its own are among its fields
     // what a connection brought in stands under a home or a guest for who reads that connection: to everyone else it is said of nobody
     const over = asker || (brought && !reading) ? [] : await mench.links(q, { with: { u: 'entity_in' }, entity_out: u.id, entity_type: INCLUDE, alone: true, entity_in: { not: [...await privates()] }, if: `coalesce(l.value, '') = ''` }, 'u.id, u.handle, u.name', 'l.id', 60), part = await parts(over.map(r => N(r.id)));
     const say = { entity: u.handle, name: u.name !== u.handle ? oneLine(u.name, 80) : '', asks: asker, about: oneLine(u.bio, MOST.card), above: over.filter(r => !part.has(N(r.id)) && N(r.id) !== u.id && !(them.open && imported(r.handle))).slice(0, 6).map(r => '@' + r.handle).join(', '), fields: [] };
