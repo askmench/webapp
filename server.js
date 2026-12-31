@@ -2676,8 +2676,8 @@ const pageMenu = require('./apps/31916')({ q, pool, under, owns: changesEntity, 
   pages: { entity: (site, me, name) => api.entity(site, name, me, EVERY_LIST), intent: (site, me, name) => api.intent(site, name, me, EVERY_LIST),
     phone: async (site, me, name) => { const s = (await loadSites()).find(x => String(x.handle).toLowerCase() === String(name).replace(/^@/, '').toLowerCase()); return s ? { id: Number(s.id), name: s.name || '@' + s.handle, customizes: (await leftMenus.rights({ ...s, id: Number(s.id) }, me)).site } : null; } } });
 // what a phone app holds of Mench, and what was done on a phone without signal (apps/3901682.phone.js)
-const phones = require('./apps/3901682.phone')({ q, pub, born, readable: READABLE, hidden: async a => { await privateFields(); return HIDDEN_VALUE(a); }, under, tasks, talks, said: saidApps, expenses, homes, called: calledFor, files: ids => filesAmong(ids), address: cover => fileUrl(cover), menu: async site => (await pageMenu.of('phone', site.id)).entries,
-  face: async site => ({ handle: site.handle, name: site.name, logo: [site.logo, homeIs.logo].find(isPicture) || '', colors: await colors.on(q, site.id) }), message: (site, me, body) => sendMessage(site, me, body), messages: me => api.messageSql(me), log: line => console.log(line) });
+const phones = require('./apps/3901682.phone')({ q, pub, born, readable: READABLE, hidden: async a => { await privateFields(); return HIDDEN_VALUE(a); }, under, tasks, talks, said: saidApps, expenses, homes, called: calledFor, members, files: ids => filesAmong(ids), address: cover => fileUrl(cover), menu: async site => (await pageMenu.of('phone', site.id)).entries,
+  face: async site => ({ host: site.host, handle: site.handle, name: site.name, logo: [site.logo, homeIs.logo].find(isPicture) || '', colors: await colors.on(q, site.id) }), message: (site, me, body) => sendMessage(site, me, body), messages: me => api.messageSql(me), log: line => console.log(line) });
 // what several models answered to one intent, side by side, and lined up by one press (apps/7880240.js)
 const agree = require('./apps/7880240')({ q, pub, bodies: (rows, me) => bodiesFor(rows, me), ai: { quiet: () => ai.quietOfAnswers(), says: require('./apps/3895805.tally').SAYS, smallest: (...a) => ai.smallest(...a), aside: (...a) => ai.aside(...a), keeps: (...a) => ai.keeps(...a) }, log: line => console.log(line) });
 Object.assign(api, require('./apps/5736771')({ context: contextApp, listBar, pageMenu, EVERY_LIST, agree, story: { mark: () => browserExt.story.mark(), of: (...a) => browserExt.story.of(...a) }, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE: invoices.INVOICE, LEGEND, LIMITS,
@@ -3462,6 +3462,7 @@ const READS = new Map(Object.entries({
       menu: await leftMenus.ofMine(site, me).catch(e => { console.error('[menu] ' + quiet(e)); return {}; }), appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), discovers: await discoveryApps.of(me.id).catch(() => ''),
       kept: await keeps.of(me).catch(() => ({})), writes: await newIntent.who(me).catch(() => ''), autos: me.viaKey ? [] : await ai.writingFeatures(me).catch(() => []) } : me }); },
     app: (site, me, arg, rest) => rest.length === 1 ? saidApps.page(onSite(me), decodeURIComponent(rest[0]), some(arg, 'space', 'before', 'for', 'form', 'done')) : rest.length ? undefined : saidApps.offers(onSite(me)),      // an app whose page is said on Mench (apps/7938657.js); with no name behind it, what the window that makes one needs
+    'phone/site': site => phones.about(site),      // what a phone app is made with, and shows before anybody signs in (apps/3901682.phone.js)
     law: (site, me, arg) => (arg('updates') ? lawFound.updates(onSite(me), arg('place')) : genieLaw.get(site, onSite(me), arg)),      // how each place settles a question, two places side by side, the rules that hold some words (apps/9347229.js)
     legend: async (site, me, arg) => { const l = await legend(); return arg('menus') ? l : { ...l, tree: legendHeld.trees || l.tree }; },      // (a page that asks without `menus` draws its menus from whole trees)
     leadpage: (site, me, arg) => leadPages.page(site, some(arg, 'of', 'space')),      // a page of a space for whoever has no account (apps/5699101.pages.js)
@@ -3902,7 +3903,7 @@ const serve = async (req, res) => {
           const kept = sealing ? await media.takeSealed(req, at, sealing, voice, paper) : await media.take(req, at, voice), as = await fileEntity(site, me, kept);
           if (as.created) { beat.at = 0; countAnew(me); }
           console.log('[media] member ' + me.id + ' sent a ' + kept.kind + ' of ' + kept.bytes + ' bytes: ' + kept.name + (as.created ? ', written as entity ' + as.id : ', which is entity ' + as.id + ' already'));
-          return json(res, 200, { ok: true, handle: as.handle, created: as.created, url: fileUrl(kept.url), kind: kept.kind, bytes: kept.bytes, sealed: kept.sealed || undefined });
+          return json(res, 200, { ok: true, id: as.id, handle: as.handle, created: as.created, url: fileUrl(kept.url), kind: kept.kind, bytes: kept.bytes, sealed: kept.sealed || undefined });
         } catch (e) { if (e instanceof media.Refuse) return json(res, e.status, { ok: false, error: e.say }); throw e; }
       }
       if (req.method === 'POST' && url === '/api/gueststay/photo') {                   // Guest Stay: a photo its guest sends from the page of their stay, as the body of the request. Kept sealed. Who sends it is said by their link, in a header

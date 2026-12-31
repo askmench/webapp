@@ -2,7 +2,9 @@
 // What Mench is, in full: https://mench.com/about
 'use strict';
 /* A phone app (the branch `phones` of this repository) keeps a copy of a few intents and entities with the links between them, so that it opens and works without signal. It can be thrown away and made
-   again from Mench. The app knows these two addresses of the site, and beside them only those that sign somebody in and take a photo:
+   again from Mench. The app knows these three addresses of the site, and beside them only those that sign somebody in and take a photo:
+
+     GET /api/phone/site      { site, words }: what the site is called and wears, and the words of the app, for whoever has not signed in
 
      POST /api/phone/read     { mark, has: { intents: { its number: its stamp }, entities: { … } }, words }
        { same: true }         nothing differs from what the phone holds: `mark` stands for all of it
@@ -36,18 +38,18 @@ const ID = require('../ids'), { INCLUDE, INTENT, MENTION, NEXT, REPLY, INCLUDES_
 const N = Number, DAY = 86400000, low = v => String(v || '').toLowerCase();
 const MAY = require('../numbers')({ tasks: 'DaysOfTasksOnAPhone', said: 'DaysOfMessagesOnAPhone', most: 'HeldByAPhone', once: 'SentToAPhoneAtOnce', shows: 'DaysAPhoneShowsItsCopy', waits: 'DaysAPhoneMayWaitToSend', before: 'MinutesBeforeATaskIsRemindedOf', wide: 'PixelsOfAPhotoTakenInTheApp', good: 'QualityOfAPhotoTakenInTheApp' });
 // The entities the code of a phone app names, each by the handle it was born with or its number
-const NAMED = { todo: 'todo', due: 'DueDate', start: 'StartAfter', pending: 'Pending', working: 'Working', finished: 'Finished', cancelled: 'Cancelled', perstart: 'ViewPerStart', listings: 'Listings', homes: 'GenieActivated', checkout: 'PMSCheckOutDate', minfiles: 'MinFileCount', time: ID.DATA_TIME,
+const NAMED = { todo: 'todo', due: 'DueDate', start: 'StartAfter', pending: 'Pending', working: 'Working', finished: 'Finished', cancelled: 'Cancelled', perstart: 'ViewPerStart', listings: 'Listings', homes: 'GenieActivated', checkout: 'PMSCheckOutDate', minfiles: 'MinFileCount', time: ID.DATA_TIME, projects: 'Workspaces', people: ID.ACTIVE,
   image: ID.IMAGE, video: ID.VIDEO, file: ID.FILE, single: ID.SINGLE, multi: ID.MULTI, text: ID.TEXT, number: ID.NUMBER, date: ID.DATE, url: ID.URL, required: ID.REQUIRED,
   tasks: 'tasks', operations: 'Operations', messages: 'Messages', fix: 'fix', supplies: 'supplyorders', expenses: 'Expenses', inventory: 'inventory', payroll: 'payroll' };
 const TYPES = { include: INCLUDE, intent: INTENT, mention: MENTION, next: NEXT, reply: REPLY, only: ONLY, listed: LISTED, seen: SEEN_ENTITY, given: given.WORK, admin: GRANT };
 // The words the apps say themselves. Each is an entity, as every text of the site is; a phone carries a copy, and is sent them anew where one was changed
 const words = () => ({
-  signin: Sx('SaySignIn', "Sign in"), address: Sx('SayEmailOrMobileNumber', "Email or mobile number"), sendcode: Sx('SaySendMeACode', "Send me a code"), code: Sx('SayTheCodeYouWereSent', "The code you were sent"), another: Sx('SayUseAnotherAddress', "Use another address"), signout: Sx('SaySignOut', "Sign out"), leaving: Sx('SayWhatWasNotSentYetIsLostWithIt', "What was not sent yet is lost with it"),
+  signin: Sx('SaySignIn', "Sign in"), address: Sx('SayEmailOrMobileNumber', "Email or mobile number"), sendcode: Sx('SaySendMeACode', "Send me a code"), code: Sx('SayTheCodeYouWereSent', "The code you were sent"), another: Sx('SayUseAnotherAddress', "Use another address"), notyours: Sx('SayNobodyHasAnAccountWithThatAddressHereWhoever8xlp', "Nobody has an account with that address here. Whoever runs your {space} can add you"), signout: Sx('SaySignOut', "Sign out"), leaving: Sx('SayWhatWasNotSentYetIsLostWithIt', "What was not sent yet is lost with it"),
   today: Sx('SayToday', "Today"), tomorrow: Sx('SayTomorrow', "Tomorrow"), overdue: Sx('SayOverdue', "Overdue"), noday: Sx('SayNoDueDate', "No due date"), done: Sx('SayDone', "Done"), mine: Sx('SayMine', "Mine"), free: Sx('SayFree', "Free"), all: Sx('SayAll', "All"), takeit: Sx('SayTakeIt', "Take it"), letgo: Sx('SayStepOffIt', "Step off it"), nothing: Sx('SayNothingHere', "Nothing here"), nobody: Sx('SayNobodyHasItYet', "Nobody has it yet"),
-  begin: Sx('SayBegin', "Begin"), finish: Sx('SayFinish', "Finish"), pause: Sx('SayPause', "Pause"), reopen: Sx('SayOpenItAgain', "Open it again"), steps: Sx('SaySteps', "{Steps}"), updates: Sx('SayUpdates', "Updates"), details: Sx('SayDetails', "Details"), more: Sx('SayMore', "More"), less: Sx('SayLess', "Less"), stillopen: Sx('SayStillOpen1q92', "Still open: {}", '{}'), write: Sx('SayWriteSomething', "Write something"), send: Sx('SaySend', "Send"),
-  photo: Sx('SayTakeAPhoto', "Take a photo"), album: Sx('SayChoosePhotos', "Choose photos"), atleast: Sx('SayAtLeast7al4', "At least {}", '{}'), again: Sx('SayTakeItAgain', "Take it again"), use: Sx('SayUseIt', "Use it"), save: Sx('SaySave', "Save"), cancel: Sx('SayCancel', "Cancel"), choose: Sx('SayChoose', "Choose"), find: Sx('SayFind', "Find"), needed: Sx('SayStillToBeFilledIn887t', "Still to be filled in: {}", '{}'), listing: Sx('SayAListing', "{A listing}"), sent: Sx('SaySent', "Sent"),
-  offline: Sx('SayNoSignalAsOf71ug', "No signal. As of {}", '{}'), waiting: Sx('SayWaitingToBeSent22ni', "Waiting to be sent: {}", '{}'), tooold: Sx('SayThisPhoneHasHadNoSignalForDaysConnectItToSee1xll', "This phone has had no signal for {} days. Connect it to see your {tasks} again", '{}'), notsent: Sx('SayThisWasNotSaved6s0b', "This was not saved: {}", '{}'), retry: Sx('SayTryAgain', "Try again"), dismiss: Sx('SayDismiss', "Dismiss"), getting: Sx('SayGettingYourTasks', "Getting your {tasks}"),
-  starts: Sx('SayStartsAt55yl', "Starts at {}", '{}'), dueat: Sx('SayDueAt6yo8', "Due at {}", '{}'), next: Sx('SayNext', "Next"), nonext: Sx('SayNothingIsPlanned', "Nothing is planned"), website: Sx('SayOpenOnTheWebsite', "Open on the website"), you: Sx('SayYou', "You"), people: Sx('SayPeople', "People"), newmessage: Sx('SayNewMessage', "New {message}"), settings: Sx('SaySettings', "Settings"), nocamera: Sx('SayTheCameraIsOffForThisAppTurnItOnInTheSetting0pjw', "The camera is off for this {app}. Turn it on in the settings of your phone")
+  begin: Sx('SayBegin', "Begin"), finish: Sx('SayFinish', "Finish"), pause: Sx('SayPause', "Pause"), reopen: Sx('SayOpenItAgain', "Open it again"), steps: Sx('SaySteps', "{Steps}"), updates: Sx('SayUpdates', "Updates"), more: Sx('SayMore', "More"), less: Sx('SayLess', "Less"), stillopen: Sx('SayStillOpen1q92', "Still open: {}", '{}'), write: Sx('SayWriteSomething', "Write something"), send: Sx('SaySend', "Send"), edit: Sx('SayChange', "Change"), back: Sx('SayBack', "Back"),
+  photo: Sx('SayTakeAPhoto', "Take a photo"), atleast: Sx('SayAtLeast7al4', "At least {}", '{}'), use: Sx('SayUseIt', "Use it"), cancel: Sx('SayCancel', "Cancel"), choose: Sx('SayChoose', "Choose"), find: Sx('SayFind', "Find"), needed: Sx('SayStillToBeFilledIn887t', "Still to be filled in: {}", '{}'), nocamera: Sx('SayTheCameraIsOffForThisAppTurnItOnInTheSetting0pjw', "The camera is off for this {app}. Turn it on in the settings of your phone"), forcamera: Sx('SayPhotosYouTakeAreSentWithATaskAReportOrAMessa0d5f', "Photos you take are sent with {a task}, a report or {a message}"),
+  offline: Sx('SayNoSignalAsOf71ug', "No signal. As of {}", '{}'), nosignal: Sx('SayNoSignal', "No signal"), waiting: Sx('SayWaitingToBeSent22ni', "Waiting to be sent: {}", '{}'), unsent: Sx('SayNotSentYet', "Not sent yet"), tooold: Sx('SayThisPhoneHasHadNoSignalForDaysConnectItToSee1xll', "This phone has had no signal for {} days. Connect it to see your {tasks} again", '{}'), notsent: Sx('SayThisWasNotSaved6s0b', "This was not saved: {}", '{}'), retry: Sx('SayTryAgain', "Try again"), dismiss: Sx('SayDismiss', "Dismiss"), getting: Sx('SayGettingYourTasks', "Getting your {tasks}"),
+  starts: Sx('SayStartsAt55yl', "Starts at {}", '{}'), dueat: Sx('SayDueAt6yo8', "Due at {}", '{}'), next: Sx('SayNext', "Next"), nonext: Sx('SayNothingIsPlanned', "Nothing is planned"), remindertitle: Sx('SayBeforeATaskBegins', "Before {a task} begins"), website: Sx('SayOpenOnTheWebsite', "Open on the website"), you: Sx('SayYou', "You"), newmessage: Sx('SayNewMessage', "New {message}"), unread: Sx('SayUnread', "Unread"), settings: Sx('SaySettings', "Settings")
 });
 const ID$ = v => { const id = N(v); return Number.isSafeInteger(id) && id > 0 ? id : 0; }, digest = v => crypto.createHash('sha1').update(v).digest('base64url');
 
@@ -55,8 +57,8 @@ const ID$ = v => { const id = N(v); return Number.isSafeInteger(id) && id > 0 ? 
    menu(site)     the apps in the App Menu of a site, in their order: [{ id, handle, name, cover }].  under(id)  what stands under an entity, in its order.  face(site)  what a site is called and wears: { name, logo, colors }
    tasks, talks, said, expenses, homes   the apps of the site that write each of these and read them: apps/3897375.js, 3541686.own.js, 7938657.js, 7703504.js, 3900242.homes.js
    message(site, me, body)  apps/3541686.chats.js.  messages(me)  the messages of a member's chats, as a question { sql, args }.  called(me, rows)  what an entity a connection brought in is called to a member
-   files(ids)     which of these entities are files: Map(id → { url, kind }).  address(cover)  a picture as this member opens it: a sealed one from the site they are on */
-module.exports = ({ q, pub, born, readable, hidden, menu, under, face, tasks, talks, said, expenses, homes, message, messages, called, files, address = c => c, now = Date.now, log = () => {} }) => {
+   members()      the lists whoever is a member stands on.  files(ids)  which of these entities are files: Map(id → { url, kind }).  address(cover)  a picture as this member opens it: a sealed one from the site they are on */
+module.exports = ({ q, pub, born, readable, hidden, menu, under, face, tasks, talks, said, expenses, homes, message, messages, called, files, members = async () => [ID.ACTIVE], address = c => c, now = Date.now, log = () => {} }) => {
   const { Say, Refuse } = pub, keys = async () => { const at = await born.idsOf(q, Object.values(NAMED).filter(x => typeof x === 'string')); return { ...TYPES, ...Object.fromEntries(Object.entries(NAMED).map(([k, x]) => [k, typeof x === 'number' ? x : N(at[low(x)]) || 0])) }; };
   const person = me => { if (!me) throw Object.assign(new Say(Sx('SaySignInFirst', "Sign in first")), { status: 401 }); if (me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
 
@@ -83,11 +85,12 @@ module.exports = ({ q, pub, born, readable, hidden, menu, under, face, tasks, ta
     return { ids, forms, lists: Object.fromEntries(Object.entries(lists).filter(([, l]) => l.length)), homes: new Map(rows.map(x => [x.id, x])) };
   }
   async function ofTalks(me) {
-    const m = await messages(me), since = new Date(now() - MAY.said * DAY).toISOString(), chats = await q(`${m.sql} SELECT s.id FROM msgs s JOIN mench.interactions c ON c.id = s.id WHERE c.time > $${m.args.length + 1} ORDER BY s.id DESC LIMIT ${N(MAY.most)}`, [...m.args, since]);
-    const at = await talks.index(me), groups = at.rows.filter(c => c.kind === 'spaces' && c.ids).flatMap(c => [...c.ids]), late = groups.length ? await mench.interactions(q, { id: groups, 'c.time': { over: since } }, 'c.id') : [];
-    // the conversations, each by whom it is with: how far the member read, and whether something waits there
-    const rows = at.rows.filter(c => ['people', 'groups', 'spaces'].includes(c.kind) && !c.bare && c.last * 1000 > Date.parse(since)).map(c => ({ with: c.who, kind: c.kind === 'spaces' ? 'project' : 'people', top: c.top, unread: !c.read || undefined }));
-    return { ids: [...chats, ...late].map(r => N(r.id)), rows };
+    const m = await messages(me), since = new Date(now() - MAY.said * DAY).toISOString(), chats = await q(`${m.sql} SELECT s.id, s.who FROM msgs s JOIN mench.interactions c ON c.id = s.id WHERE c.time > $${m.args.length + 1} ORDER BY s.id DESC LIMIT ${N(MAY.most)}`, [...m.args, since]);
+    // the conversations, each by whom it is with: what was said there, how far the member read, and whether something waits
+    const rows = (await talks.index(me)).rows.filter(c => ['people', 'groups', 'spaces'].includes(c.kind) && !c.bare && c.last * 1000 > Date.parse(since)), said = new Map(rows.map(c => [c.key, []])), keyOf = who => [...new Set(who.map(N))].filter(id => id !== me.id).sort((x, y) => x - y).join('+');
+    for (const r of chats) { const at = said.get(keyOf(r.who)); if (at) at.push(N(r.id)); }
+    const groups = rows.filter(c => c.kind === 'spaces' && c.ids), all = groups.flatMap(c => [...c.ids]), late = new Set((all.length ? await mench.interactions(q, { id: all, 'c.time': { over: since } }, 'c.id') : []).map(r => N(r.id))); for (const c of groups) said.set(c.key, [...c.ids].map(N).filter(id => late.has(id)));
+    return { ids: [...said.values()].flat(), rows: rows.map(c => ({ with: c.who, kind: c.kind === 'spaces' ? 'project' : 'people', ids: said.get(c.key).sort((x, y) => x - y), top: c.top, unread: !c.read || undefined })) };
   }
   async function scope(site, me) {
     const [k, apps] = await Promise.all([keys(), menu(site)]), has = id => apps.some(a => a.id === id), none = { ids: [] };
@@ -97,8 +100,8 @@ module.exports = ({ q, pub, born, readable, hidden, menu, under, face, tasks, ta
 
   /* Everything of a phone, as it stands now: { intents: Map(id → row), entities: Map(id → row), … }. A row ends with its stamp.
        an intent   { id, version, creator, time, hashtag, body, links: [[id, type, entity_in, entity_out, intent_in, intent_out, num, value, time]], stamp }
-       an entity   { id, version, handle, name, cover, bio, links: [[…]], stamp } */
-  const KINDS = k => [k.image, k.video, k.listings, spaces.IN.list].filter(Boolean), ROW = 'l.id, l.type, l.entity_in, l.entity_out, l.intent_in, l.intent_out, l.num', cut = l => [N(l.id), N(l.type), N(l.entity_in) || 0, N(l.entity_out) || 0, N(l.intent_in) || 0, N(l.intent_out) || 0, l.num === null ? null : N(l.num), l.value || null, ...(l.time ? [new Date(l.time).toISOString()] : [])];
+       an entity   { id, version, handle, name, cover, bio, links: [[…]], stamp }, a home with the day its next guest leaves (`next`), a project with the zone its days are said in (`zone`) */
+  const KINDS = k => [k.image, k.video, k.listings, k.projects].filter(Boolean), ROW = 'l.id, l.type, l.entity_in, l.entity_out, l.intent_in, l.intent_out, l.num', cut = l => [N(l.id), N(l.type), N(l.entity_in) || 0, N(l.entity_out) || 0, N(l.intent_in) || 0, N(l.intent_out) || 0, l.num === null ? null : N(l.num), l.value || null, ...(l.time ? [new Date(l.time).toISOString()] : [])];
   async function whole(site, me) {
     const s = await scope(site, me), { k } = s, states = [k.pending, k.working, k.finished, k.cancelled].filter(Boolean), value = `CASE WHEN ${await hidden('l')} THEN NULL ELSE l.value END AS value`;
     const rows = s.ids.length ? await mench.intents(q, { id: s.ids, body: mench.SOME, if: readable(me) }, 'p.id, p.version, p.creator, p.hashtag, p.body, (SELECT c.time FROM mench.interactions c WHERE c.id = p.id) AS time') : [], ids = rows.map(r => N(r.id)), has = new Set(ids), by = new Map(ids.map(id => [id, []]));
@@ -108,15 +111,20 @@ module.exports = ({ q, pub, born, readable, hidden, menu, under, face, tasks, ta
     for (const l of s.tasks.length && states.length ? await mench.links(q, { intent_out: s.tasks, type: LISTED, entity_out: states }, `${ROW}, ${value}, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time`, 'l.id') : []) { const at = by.get(N(l.intent_out)); if (at && has.has(N(l.intent_in))) at.push(cut(l)); }
     const intents = new Map(rows.map(r => { const id = N(r.id), links = by.get(id); return [id, { id, version: N(r.version), creator: N(r.creator), time: new Date(r.time).toISOString(), hashtag: r.hashtag, body: r.body, links, stamp: digest(r.version + ':' + links.map(l => l[0]).join()).slice(0, 8) }]; }));
     // every entity they name, whoever wrote them, what the lists hold, and the apps
-    const want = [...new Set([me.id, N(site.id), ...s.apps.map(a => a.id), ...states, ...Object.values(s.lists).flat(), ...s.talks.flatMap(c => c.with), ...rows.map(r => N(r.creator)), ...[...by.values()].flat().flatMap(l => [l[2], l[3]])])].filter(Boolean), found = await mench.entities(q, { id: want }, `id, version, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\\n', 1) AS bio`);
-    const names = await called(me, found).catch(() => new Map()), stands = new Map(); for (const l of await mench.links(q, { entity_in: KINDS(k), entity_out: want, type: INCLUDE, alone: true }, ROW, 'l.id')) (stands.get(N(l.entity_out)) || stands.set(N(l.entity_out), []).get(N(l.entity_out))).push(cut(l));
-    const entities = new Map(found.map(u => { const id = N(u.id), home = s.homes.get(id), name = home ? home.t : names.has(id) ? names.get(id) || u.handle : u.name, bio = home ? [home.parent, home.city].filter(Boolean).join(', ') : names.has(id) ? '' : u.bio, links = stands.get(id) || [], next = (home && home.next) || undefined;
-      return [id, { id, version: N(u.version), handle: u.handle, name, cover: address(u.cover), bio, ...(next ? { next } : {}), links, stamp: digest([u.version, name, bio, next, links.map(l => l[0])].join()).slice(0, 8) }]; }));
+    const want = [...new Set([me.id, N(site.id), ...s.apps.map(a => a.id), ...Object.keys(s.forms).map(f => k[f]), ...(s.apps.some(a => a.id === k.operations) ? [k.inventory, k.payroll] : []), ...states, ...Object.values(s.lists).flat(), ...s.talks.flatMap(c => c.with), ...rows.map(r => N(r.creator)), ...[...by.values()].flat().flatMap(l => [l[2], l[3]])])].filter(Boolean), found = await mench.entities(q, { id: want }, `id, version, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\\n', 1) AS bio`);
+    // what each stands under, where that decides how it is shown: a photo, a video, a listing, a project, a person (whichever list of members they are on)
+    const names = await called(me, found).catch(() => new Map()), folk = (await members()).map(N), stands = new Map(), z = await zones.now(q); for (const l of await mench.links(q, { entity_in: [...KINDS(k), ...folk], entity_out: want, type: INCLUDE, alone: true }, ROW, 'l.id')) {
+      const own = cut(l), at = stands.get(own[3]) || stands.set(own[3], []).get(own[3]); if (folk.includes(own[2])) own[2] = k.people; if (!at.some(x => x[2] === own[2])) at.push(own); }
+    const entities = new Map(found.map(u => { const id = N(u.id), home = s.homes.get(id), name = home ? home.t : names.has(id) ? names.get(id) || u.handle : u.name, bio = home ? [home.parent, home.city].filter(Boolean).join(', ') : names.has(id) ? '' : u.bio, links = stands.get(id) || [], next = (home && home.next) || undefined, zone = links.some(l => l[2] === k.projects) ? z.of(id) : undefined;
+      return [id, { id, version: N(u.version), handle: u.handle, name, cover: address(u.cover), bio, ...(next ? { next } : {}), ...(zone ? { zone } : {}), links, stamp: digest([u.version, name, bio, next, zone, links.map(l => l[0])].join()).slice(0, 8) }]; }));
     const own = await face(site), app = { menu: s.apps.map(a => a.id), site: { id: N(site.id), ...own }, me: me.id, keys: k, lists: s.lists, forms: s.forms, may: s.may, talks: s.talks,
       numbers: { shows: MAY.shows, once: MAY.once, before: MAY.before, wide: MAY.wide, good: MAY.good, waits: MAY.waits } };
     const mark = digest(JSON.stringify(app) + [...intents.values(), ...entities.values()].map(r => r.id + r.stamp).sort().join()).slice(0, 22);
     return { intents, entities, app, mark };
   }
+
+  /** GET /api/phone/site: what an app is made with, and shows before anybody has signed in there: what the site is called and wears, and the words of the app */
+  async function about(site) { const says = words(); return { ok: true, site: { id: N(site.id), ...await face(site) }, words: says, said: digest(JSON.stringify(says)).slice(0, 8) }; }
 
   /** POST /api/phone/read */
   async function read(site, me, body = {}) {
@@ -193,6 +201,6 @@ module.exports = ({ q, pub, born, readable, hidden, menu, under, face, tasks, ta
     }
     return { ok: true, did: out };
   }
-  return { read, write, scope, whole, keys, words };
+  return { about, read, write, scope, whole, keys, words };
 };
 Object.assign(module.exports, { NAMED, TYPES, words });
