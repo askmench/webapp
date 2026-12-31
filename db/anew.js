@@ -72,13 +72,13 @@ async function anew(pool, log = () => {}, { part = PART, rest = 1, least = 100, 
     let is = await there(client);
     if (!right(is.now)) {
       if (is.anew.length && !right(is.anew)) { await q('DROP TABLE ' + ANEW, []); is.anew = []; }
-      const [{ heap, all, last }] = await q(`SELECT pg_relation_size($1::regclass) AS heap, pg_total_relation_size($1::regclass) AS all, (SELECT max(id) FROM ${T}) AS last`, [T]);
+      const [{ all, last }] = await q(`SELECT pg_total_relation_size($1::regclass) AS all, (SELECT max(id) FROM ${T}) AS last`, [T]), lacks = async () => N(all) - N((await q('SELECT pg_total_relation_size($1::regclass) AS n', [ANEW]))[0].n);      // (how much the new table lacks to be as large as the older one)
       if (!is.anew.length) { const r = await room(N(all), 'the table of interactions'); await q(sql.replace(T + ' (', ANEW + ' (').replace(/\);$/, ') WITH (autovacuum_enabled = off);'), []); await q(`COMMENT ON TABLE ${ANEW} IS '${N(last)}'`, []); log('[anew] the table of interactions is written anew beside itself, its columns in the order ' + columns.join(', ') + '. The database holds ' + Math.round(r.db / 1e6) + ' MB, its journal ' + Math.round(r.wal / 1e6) + ' MB'); }
       const since = N((await q(`SELECT obj_description($1::regclass) AS n`, [ANEW]))[0].n);      // (from the interaction with this number on, one may have been blanked after it was copied)
       // 1. filled, in the order of the numbers. Every tenth part what was copied is marked as seen by all, while it is at hand
       const COPY = `WITH b AS (INSERT INTO ${ANEW} (${LIST}) SELECT ${SAYS('c')} FROM ${T} c WHERE c.id > $1 ORDER BY c.id LIMIT ${part} RETURNING id) SELECT max(id) AS last, count(*) AS n FROM b`;
       let at = N((await q(`SELECT max(id) AS id FROM ${ANEW}`, []))[0].id), copied = 0; const from = at;
-      for (let n = 1; ; n++) { const [r] = await step(COPY, [at]); copied += N(r.n); if (N(r.n)) at = N(r.last); if (n % 10 === 0) await step('VACUUM ' + ANEW, []); if (n % 50 === 0) { await room(N(all) - N(heap), 'the rest of it'); log('[anew] copied up to ' + at + ' of ' + last + ', after ' + took()); } if (N(r.n) < part) break; }
+      for (let n = 1; ; n++) { const [r] = await step(COPY, [at]); copied += N(r.n); if (N(r.n)) at = N(r.last); if (n % 10 === 0) await step('VACUUM ' + ANEW, []); if (n % 50 === 0) { await room(await lacks(), 'the rest of it'); log('[anew] copied up to ' + at + ' of ' + last + ', after ' + took()); } if (N(r.n) < part) break; }
       if (copied > part) log('[anew] ' + copied + ' interactions are copied, from ' + from + ' to ' + at + ', after ' + took());
       // 2. its indexes, each made when it is not there
       const has = new Set(await names(client, INDEXES, ANEW));
