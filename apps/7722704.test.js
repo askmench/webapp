@@ -75,15 +75,18 @@ function unzip(buf) {
   let next = 100;
   const q = async (sql, args) => {
     const wrote = writes(sql, args, c => { if (c.replaces) links.splice(links.findIndex(l => String(l.id) === String(c.replaces)), 1); else links.push({ id: ++next, ...c, time: new Date().toISOString() }); return next; }); if (wrote) return wrote;
-    if (/FROM mench\.active_links l/.test(sql)) return links.filter(fits(sql, args)).map(l => ({ id: l.id, value: l.value, time: l.time, member: l.entity_out }));
+    if (/FROM mench\.active_links l/.test(sql)) return links.filter(fits(sql, args)).map(l => ({ ...l, member: l.entity_out }));
     if (/FROM mench\.active_entities u WHERE u\.id = \$1/.test(sql)) return entities.filter(u => u.id === Number(args[0]));
     if (/SELECT hashtag FROM mench\.active_intents p WHERE p\.id = \$1/.test(sql)) return [{ hashtag: 'HowMenchKeepsYourData' }];
     throw new Error('not in this test: ' + sql.slice(0, 60));
   };
   class Say extends Error {}
   let policyIs = 0; const born = { intentsOf: async () => new Map(policyIs ? [['privacypolicy', policyIs]] : []), idOf: async (_, h) => ({ browserconnections: 50, webpages: 51, auto: 0 })[h.toLowerCase()] || 0 };
+  // (what is said of a key is found by the memory every module shares: apps/3901691.js)
+  const SAYS = { keylastused: 62, keyname: 63, keymay: 64, keyends: 65, keyaddress: 66, keyreturnsto: 67, keysigns: 68, apiscoperead: 71, apiscopewrite: 72, apiscopeadmin: 73 }; require('../born').idsOf = async (_, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), SAYS[h.toLowerCase()]]));
+  const pool = { connect: async () => ({ query: async (sql, a) => ({ rows: /mench\./.test(sql) ? await q(sql, a) : [] }), release() {} }) };
   let said = {}; const told = [];
-  const b = ext({ q, said: async () => said, pool: null, pub: { Say, Refuse: class extends Say {}, INCLUDE: 4230, REMOVAL: 44395 }, born, keys: async () => ({ index: Buffer.alloc(32, 7) }), siteKey: require('../sitekey'), reader: { enterWith() {} },
+  const b = ext({ q, said: async () => said, pool, pub: { Say, Refuse: class extends Say {}, INCLUDE: 4230, REMOVAL: 44395 }, born, keys: async () => ({ index: Buffer.alloc(32, 7) }), reader: { enterWith() {} },
     api: { search: async (site, t) => ({ entities: [{ id: 9, handle: 'Found', name: 'Found ' + t, cover: '', bio: 'x\ny', intents: 2 }], intents: [] }) }, freeHandle: async () => 'X', apiMay: () => 0,
     vault: { list: async me => { if (me.id !== 1) throw new Say('The vault is for members who hold the superpower of Ideation'); return { ok: true, owner: 1, ways: [], rows: [] }; }, act: async (site, me, body) => ({ ok: true, ids: (body.put || []).map(() => '1') }) }, told: (site, me, what, name) => told.push(what + ' ' + name) });
   const call = (method, url, { body, cookie, bearer, fetchSite, signed } = {}) => new Promise(resolve => {
@@ -101,7 +104,7 @@ function unzip(buf) {
     const r = await call('POST', '/api/ext/pair', { body: { name: 'Chrome · Mac' }, cookie: ada, fetchSite: 'same-origin' });
     assert.strictEqual(r.code, 200); assert.ok(ext.TOKEN.test(r.data.token)); token = r.data.token;
     assert.ok(!links[0].value.includes(token) && !links[0].value.includes(token.slice(7, 20)), 'the key itself is never written');
-    assert.strictEqual(JSON.parse(links[0].value).t, token.slice(-4));
+    assert.deepStrictEqual(links.slice(1).map(l => [l.entity_in, String(l.num), l.value]), [[63, String(links[0].id), 'Chrome · Mac'], [65, String(links[0].id), token.slice(-4)]], 'what it is called and its last four characters are a link each');
     const l = await call('GET', '/api/ext/browsers', { cookie: ada }); assert.strictEqual(l.data.total, 1); assert.strictEqual(l.data.rows[0].name, 'Chrome · Mac');
   });
   await test('anyone may ask which version the site hands out, so an older one installed is told to update', async () => {

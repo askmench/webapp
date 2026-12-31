@@ -87,7 +87,14 @@ module.exports = {
     { handle: 'GuestPageOnAMap', name: 'On a Map', cover: 'far fa-map-location-dot', under: [['GuestPageFields', 6]], bio: 'A place: pressing it opens it in a map.' },
     // facts that were in one value, each a link of its own now (apps/7888390.js, server.js)
     { handle: 'WhyAJobWaits', name: 'Why a Job Waits', cover: 'far fa-hourglass-half', under: [['WhatLinksSay', 41]], bio: 'What a job waits for, such as a yes to go past what it may cost. Its plan stands here for whoever asked for it, for as long as it waits.' },
-    { handle: 'TestCasesToldAgain', name: '{Test Cases} Told Again', cover: 'far fa-envelope', under: [['PrivateValues']], bio: 'Written once {administrators} were told by email that many more {test cases} fail than at first, so nobody is told that twice. Taken back once all is well.' }
+    { handle: 'TestCasesToldAgain', name: '{Test Cases} Told Again', cover: 'far fa-envelope', under: [['PrivateValues']], bio: 'Written once {administrators} were told by email that many more {test cases} fail than at first, so nobody is told that twice. Taken back once all is well.' },
+    // what is said of a key that opens Mench for a program, for an agent or for a browser, a link each (apps/3901691.js)
+    { handle: 'KeyName', name: 'Name of a Key', cover: 'far fa-tag', under: [['PrivateValues']], bio: 'What {a member} calls a key they made for the API, {an agent} they connected, or a browser of theirs. Its number is the link that key is, and only they read it.' },
+    { handle: 'KeyMay', name: 'What a Key May Do', cover: 'far fa-user-lock', under: [['PrivateValues']], bio: 'Which of @APIScopes a key {a member} made was given: to read, to write, or whatever they may do themselves. Its number is the link that key is.' },
+    { handle: 'KeyEnds', name: 'Last Four of a Key', cover: 'far fa-asterisk', under: [['PrivateValues']], bio: 'The last four characters of a key, by which its {member} tells it from another. The key itself is kept nowhere. Its number is the link that key is.' },
+    { handle: 'KeyAddress', name: 'Address a Key Opens', cover: 'far fa-location-dot', under: [['PrivateValues']], bio: 'A key that {an agent} signed in for opens this one address of {Mench}, and nothing else. Its number is the link that key is.' },
+    { handle: 'KeyReturnsTo', name: 'Where an Agent Returns To', cover: 'far fa-arrow-turn-down-left', under: [['PrivateValues']], bio: 'Where {an agent} sent its {member} back to once they had let it in. By this {Mench} tells which agent it is, from those in @AgentReturns. Its number is the link that key is.' },
+    { handle: 'KeySigns', name: 'What a Browser Signs With', cover: 'far fa-signature', under: [['PrivateValues']], bio: 'The open half of what a connected browser signs its questions with. The other half never leaves that browser, so its key opens nothing on another computer. Its number is the link that key is.' }
   ],
   /** @type {any[][]} */ links: [
     // what Listings Here lists: what is linked by the first, and stands under the second (apps/31916.js)
@@ -99,9 +106,7 @@ module.exports = {
   /** @type {any[][]} */ blocked: [],
   /** @type {any[][]} */ apart: [
     // how long a name may be is said among the numbers now (@CharactersInAName)
-    [ID.SETTINGS, ID.NAME_MAX],
-    // a stretch of time is no entity with a picture any more (apps/3898243.js)
-    ['PicturesForNewThings', 'PictureOfTimeOnATask']
+    [ID.SETTINGS, ID.NAME_MAX]
   ],
   /** @type {any[][]} */ moved: [
   ],
@@ -158,12 +163,7 @@ module.exports = {
     { intent: 'AnswerAGuestFromOneSkill', by: '', was: 'and is empty when nothing is left for one.', now: 'and is empty when nothing is left for one. "facts" names each fact of what is known that your {reply} goes by, as it is written before its colon, and is empty where it goes by none.' },
     { handle: 'GenieSkillUsed', was: 'A reading without it found no skill that fits.', now: 'A reading without it found no {skill} that fits: it was answered from the {listing} and the stay alone, or left to a person.' },
     { handle: 'GenieWaitsForAPerson', was: 'and waits for somebody to say what is answered.', now: 'and waits for somebody to say what is answered. On its answer it says what is left for a person.' },
-    { intent: 'HaveGuestsAnsweredFromSkills', was: 'Each answer says what the guest wants, which skill it stands on and how sure it is.', now: 'Each answer says what the {guest} wants, which {skill} and which facts it goes by, and how sure it is. Open a fact, and every answer that went by it stands there.\n- Where no {skill} fits, it answers from what is known of the {listing} and the stay, and names what is left for a person.\n- A few rules beat every {skill}, such as never promising a refund. What comes under one always waits for a person.' },
-    // a stretch of time spent on a task is one link (apps/3898243.js)
-    { handle: 'TimeTracking', was: 'Every stretch of time a member spent on a task is an entity placed under @TimeTracking, written by that member: started when they set the task to Working, ended when the task leaves Working, or written whole by hand.', now: 'Each stretch of it is one link: the {task} stands on the list @TimeTracked from whoever spent the time, and the link says when it began and when it ended. It begins as they set the {task} to Working and ends as the {task} leaves Working, or is added by hand.' },
-    { handle: 'TimeTracked', was: 'What a stretch of tracked time belongs to: its task stands here for the stretch, and whoever wrote the stretch spent the time.', now: 'The {tasks} somebody spent time on. Each stands here from whoever spent it, once for each stretch, and the link says when it began and when it ended. One that says no end yet is running.' },
-    { handle: 'TimeStarted', was: 'When a stretch of tracked time began: the value of its link under @TimeStarted.', now: 'When a stretch of time began, as adding time to {a task} by hand asks it.' },
-    { handle: 'TimeEnded', was: 'When a stretch of tracked time ended: the value of its link under @TimeEnded. A stretch with none is still running.', now: 'When a stretch of time ended, as adding time to {a task} by hand asks it.' }
+    { intent: 'HaveGuestsAnsweredFromSkills', was: 'Each answer says what the guest wants, which skill it stands on and how sure it is.', now: 'Each answer says what the {guest} wants, which {skill} and which facts it goes by, and how sure it is. Open a fact, and every answer that went by it stands there.\n- Where no {skill} fits, it answers from what is known of the {listing} and the stay, and names what is left for a person.\n- A few rules beat every {skill}, such as never promising a refund. What comes under one always waits for a person.' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

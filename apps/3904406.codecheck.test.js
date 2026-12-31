@@ -68,7 +68,7 @@ const CHANGE = { says: 'The states of a loop are read from Mench', left: ['wheth
   { path: 'a.test.js', content: '// no test\n' }] };
 
 test('the code is read in the order of its files, and never the tests, the schema, the site key, who may do what or the tray', () => {
-  const files = new Map(['b.js', 'a.js', 'a.test.js', 'db/keep.js', 'tools/words.js', 'sitekey.js', 'rights.js', 'apps/10957.js', 'tray.js', 'extension/suffixes.js', 'web/styles.css', 'huge.js'].map(path => [path, { sha: path, size: path === 'huge.js' ? 2e6 : 100 }]));
+  const files = new Map(['b.js', 'a.js', 'a.test.js', 'db/keep.js', 'tools/words.js', 'sitekey.js', 'apps/3901691.js', 'rights.js', 'limits.js', 'apps/10957.js', 'tray.js', 'extension/suffixes.js', 'web/styles.css', 'huge.js'].map(path => [path, { sha: path, size: path === 'huge.js' ? 2e6 : 100 }]));
   assert.deepStrictEqual(codeOf(files).map(x => x[0]), ['a.js', 'b.js']);
 });
 

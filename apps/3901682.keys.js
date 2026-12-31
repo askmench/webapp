@@ -6,7 +6,7 @@ const { mayAll } = require('../rights');
 const crypto = require('crypto'), http = require('http');
 const { REPLY, NEXT } = require('../ids');
 const applayer = require('./6287.layer'), born = require('../born'), handover = require('./6172865.handover'), listOrder = require('../listorder'),
-  mcp = require('./7694841.mcp'), oauth = require('./7694841.oauth'), pub = require('../publish'), siteKey = require('../sitekey'), zones = require('../zones'),
+  mcp = require('./7694841.mcp'), oauth = require('./7694841.oauth'), pub = require('../publish'), theKey = require('./3901691'), zones = require('../zones'),
   agentsOf = require('./3467947'), apiv1 = require('./3901682');
 const Sx = require('../say');
 
@@ -15,52 +15,35 @@ module.exports = ({ ADMINS, byWhom, HOME, LEGEND, LIMITS, OPEN, PLATFORM, ai, ca
   readJson, state, tell, tickets }) => {
   const healthPassed = req => !!req.headers['x-mench-health'] && fromHere(req) && healthPass.delete(String(req.headers['x-mench-health']));
   /* ---------- the API: a member's keys, and the gateway that answers /api/v1 ---------- */
-  // A key is 'mench_' and 43 random characters, shown to its member once. Mench never holds it: what is written is a
-  // link that places the member under @APIKeys, as an email places them under @EmailAddress. Its number is a fingerprint
-  // of the key's digest, by which the server finds the link when the key is sent; its value, a private value, holds that
-  // digest, the name the member gave the key, what it may do, and its last four characters.
-  // Revoking a key takes back the link. Written by the member, never logged, never sent to anyone again.
-  // A connection an agent signed in for (apps/7694841.oauth.js) is such a key too, made the moment the member allowed it. Its value also
-  // holds the address it was made for (this site's /mcp: it opens nothing else) and where the agent sent the member back
-  // to, by which Mench tells whose it is (@AgentReturns). It is listed on All AI Agents, apart from the keys made by hand.
+  // A key is 'mench_' and 43 random characters, shown to its member once. Mench never holds it: a link places the member under @APIKeys, with a fingerprint by which the server finds it when the key is sent, and what is
+  // said of the key (its name, what it may do, its last four characters, the day it was last used) is a link each (3901691.js). Written by the member, never logged, never sent to anyone again.
+  // A connection an agent signed in for (apps/7694841.oauth.js) is such a key too, made the moment the member allowed it. Said of it besides are the address it was made for (this site's /mcp: it opens nothing else) and
+  // where the agent sent the member back to, by which Mench tells whose it is (@AgentReturns). It is listed on All AI Agents, apart from the keys made by hand.
   const keyMemo = new Map(), apiSeen = new Map();
-  const keyDigest = token => crypto.createHash('sha256').update(String(token)).digest('hex');
   const keyField = async () => (await born.idsOf(q, ['apikeys'])).apikeys || 0;
-  const keyOpen = value => { try { const v = JSON.parse(value); return v && typeof v.d === 'string' ? v : null; } catch (e) { return null; } };
   // when each key was last used, to the minute: what Connectors says of an agent's connection. In memory alone, and handed to the next server (apps/6172865.handover.js)
   const keyUsed = handover.map('keys', new Map());
-  // And the day of it stands on Mench, so that no server has to be asked: one link from @KeyLastUsed to the key's member, its number the link the key is, its value the day by the
-  // site's clock. Written once a day for a key, as its member. The privacy policy says that this much is kept (#PrivacyWhatWeKeep)
+  // And the day of it stands on Mench, so that no server has to be asked: by the site's clock, written once a day for a key, as its member
   const daySaid = new Map();                                 // a key's link → the day this server has said of it
-  const daysUsed = async id => { const at = await born.idOf(q, 'KeyLastUsed'); return new Map((at ? await mench.links(q, { entity_in: at, entity_out: id, entity_type: pub.INCLUDE, alone: true }, 'id, num, value', 'id') : []).map(r => [String(r.num), { link: Number(r.id), day: String(r.value || '') }])); };
   async function usedNow(k) {
     if (keyUsed.size > 20000) keyUsed.clear(); keyUsed.set(k.link, Date.now());
-    const day = await zones.today(q), at = await born.idOf(q, 'KeyLastUsed'); if (!at || daySaid.get(k.link) === day) return; daySaid.set(k.link, day);      // (said first: a hundred questions at once write one)
-    await mench.facts(q, HOME.id, k.member, [{ type: pub.INCLUDE, entity_in: at, entity_out: k.member, num: k.link, value: day }], { num: true });
+    const day = await zones.today(q); if (daySaid.get(k.link) === day) return; daySaid.set(k.link, day);      // (said first: a hundred questions at once write one)
+    await theKey.say(q, HOME.id, k.member, k.link, { day });
   }
   const uses = k => { usedNow(k).catch(e => console.error('[api] the day a key was used was not kept: ' + quiet(e))); return k; };
   const keyOwner = async token => { const k = await ownerOf(token); return k && await letIn(k.member, { link: k.link }) ? k : null; };      // (letIn: a key of a made-up account is good for as long as the link that opens it, apps/27238.link.js)
   async function ownerOf(token) {
     if (!/^mench_[A-Za-z0-9_-]{43}$/.test(String(token))) return null;
-    const d = keyDigest(token), hit = keyMemo.get(d);
+    const d = theKey.digestOf(token), hit = keyMemo.get(d);
     if (hit && Date.now() - hit.at < 20000) return hit.member ? uses(hit) : null;      // remembered for twenty seconds: a key revoked here stops at once (keyDrop), one whose link was taken back by hand within that time
     if (keyMemo.size > 5000) keyMemo.clear();
-    const field = await keyField(), k = field ? await keys() : null;
-    const rows = field ? await mench.links(q, { entity_in: field, num: siteKey.blind(k, field, d), entity_type: pub.INCLUDE, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_out AS member, l.value', 'l.id', 8) : [];
-    for (const r of rows) {
-      const v = keyOpen(r.value);
-      if (v && v.d.length === d.length && crypto.timingSafeEqual(Buffer.from(v.d), Buffer.from(d))) { const out = { member: Number(r.member), link: String(r.id), scope: ['read', 'write', 'admin'].includes(v.s) ? v.s : 'read', name: String(v.n || ''), aud: typeof v.a === 'string' ? v.a : '', at: Date.now() }; keyMemo.set(d, out); return uses(out); }
-    }
-    keyMemo.set(d, { at: Date.now() });
-    return null;
+    const field = await keyField(), k = field ? await theKey.whose(q, field, await keys(), token) : null; if (!k) { keyMemo.set(d, { at: Date.now() }); return null; }
+    const out = { member: k.member, link: String(k.id), scope: k.says.may || 'read', name: k.says.name || '', aud: k.says.address || '', at: Date.now() }; keyMemo.set(d, out); return uses(out);
   }
   async function keyList(me) {
-    const field = await keyField(), out = [], days = await daysUsed(me.id);
-    for (const r of field ? await mench.links(q, { with: { c: 'id' }, entity_in: field, entity_out: me.id, entity_type: pub.INCLUDE, alone: true }, 'l.id, l.value, c.time', 'l.id DESC', 50) : []) {
-      const v = keyOpen(r.value);
-      const back = v && v.a ? oauth.parseBack(v.r) : null;
-      if (v) out.push({ id: String(r.id), name: String(v.n || ''), may: v.s, ends: String(v.t || ''), time: r.time, used: keyUsed.has(String(r.id)) ? new Date(keyUsed.get(String(r.id))).toISOString() : (days.get(String(r.id)) || {}).day || undefined, ...(v.a ? { via: 'agent', back: back ? (back.loop ? '' : back.host) : '', returns: back ? back.shown : '' } : {}) });
-    }
+    const field = await keyField(), out = (await theKey.held(q, field, me.id)).map(({ id, time, says }) => {
+      const back = says.address ? oauth.parseBack(says.back) : null;
+      return { id, name: says.name || '', may: says.may || 'read', ends: says.ends || '', time, used: keyUsed.has(id) ? new Date(keyUsed.get(id)).toISOString() : says.day || undefined, ...(says.address ? { via: 'agent', back: back ? (back.loop ? '' : back.host) : '', returns: back ? back.shown : '' } : {}) }; });
     return { ok: true, keys: out, most: MAY.keys, admin: mayAll(me), ready: !!field };
   }
   // via: for a connection an agent signed in for, { aud: the address it is for, back: where the agent sent the member back to }
@@ -69,25 +52,22 @@ module.exports = ({ ADMINS, byWhom, HOME, LEGEND, LIMITS, OPEN, PLATFORM, ai, ca
     if (!name) throw new pub.Say(Sx('SayGiveTheKeyANameSoYouCanTellYourKeysApart1ipt', "Give the key a name, so you can tell your keys apart"));
     if (!['read', 'write', 'admin'].includes(scope) || (scope === 'admin' && (!mayAll(me) || via))) throw new pub.Say(Sx('SayAKeyMayReadOrReadAndWrite3xd6', "A key may read, or read and write"));
     const field = await keyField();
-    if (!field) throw new pub.Say(Sx('SayKeysAreNotSetUpOnThisMenchYet9g6u', "Keys are not set up on this {Mench} yet"));
+    if (!field || !await theKey.ready(q)) throw new pub.Say(Sx('SayKeysAreNotSetUpOnThisMenchYet9g6u', "Keys are not set up on this {Mench} yet"));
     const held = (await keyList(me)).keys.filter(x => (x.via === 'agent') === !!via).length;
     if (via && held >= agentsOf.MOST) throw new pub.Say(Sx('SayYouHaveConnectionsTheMostAMemberHoldsEndOneF727m', "You have {} {connections}, the most {a member} holds. End one first", agentsOf.MOST));
     if (!via && held >= MAY.keys) throw new pub.Say(Sx('SayYouHaveKeysTheMostAMemberHoldsRevokeOneFirst75e2', "You have {} keys, the most {a member} holds. Revoke one first", MAY.keys));
-    const k = await keys(), token = 'mench_' + crypto.randomBytes(32).toString('base64url'), d = keyDigest(token);
-    const id = await mench.write(q, site.id, me.id, pub.INCLUDE, { entity_in: field, entity_out: me.id, num: siteKey.blind(k, field, d), value: JSON.stringify({ d, n: name, s: scope, t: token.slice(-4), ...(via ? { a: via.aud, r: via.back } : {}) }) });
-    keyMemo.delete(d);
+    const { token, id } = await theKey.make(pool, { site: site.id, member: me.id, list: field, keys: await keys(), open: 'mench_', says: { name, may: scope, ...(via ? { address: via.aud, back: via.back } : {}) } });
+    keyMemo.delete(theKey.digestOf(token));
     console.log(via ? '[agents] member ' + me.id + ' connected an agent that may ' + scope + ' (link ' + id + ')' : '[api] member ' + me.id + ' made a key that may ' + scope + ' (link ' + id + ')');
     return { ok: true, key: token, id: String(id), name, may: scope, ends: token.slice(-4) };
   }
   // the member a key acts as, the way every endpoint is handed them
   const keyMember = (usr, k) => ({ id: Number(usr.id), handle: usr.handle, name: usr.name || '', cover: usr.cover || '', admin: ADMINS.has(Number(usr.id)) && k.scope === 'admin' && !k.aud, viaKey: true, scope: k.scope === 'admin' && k.aud ? 'write' : k.scope, keyName: k.name, keyLink: k.link });
   async function keyDrop(site, me, id) {
-    const field = await keyField();
-    const [l] = field && /^\d{1,18}$/.test(String(id)) ? await mench.links(q, { id: String(id), entity_in: field, entity_out: me.id, entity_type: pub.INCLUDE, alone: true }, 'id') : [];
-    if (!l) throw new pub.Say(Sx('SayThatKeyIsAlreadyGone', "That key is already gone"));
-    const day = (await daysUsed(me.id)).get(String(l.id)); await mench.takeBack(q, site.id, me.id, day ? [l.id, day.link] : l.id);
-    for (const [d, v] of keyMemo) if (v.link === String(l.id)) keyMemo.delete(d);
-    console.log('[api] member ' + me.id + ' revoked a key (link ' + l.id + ')');
+    const link = await theKey.drop(pool, q, { site: site.id, member: me.id, list: await keyField(), id });
+    if (!link) throw new pub.Say(Sx('SayThatKeyIsAlreadyGone', "That key is already gone"));
+    for (const [d, v] of keyMemo) if (v.link === String(link)) keyMemo.delete(d);
+    console.log('[api] member ' + me.id + ' revoked a key (link ' + link + ')');
     return { ok: true };
   }
   // How many requests an address or a key has made this minute.

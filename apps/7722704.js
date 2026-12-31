@@ -13,7 +13,8 @@
 //   a browser connection   A member signed in on the site presses Connect on the app's page (/menchforchrome), which the
 //                          extension opened with a word of its own (?pair=); the page hands the browser a key of its own
 //                          (menchx_ and 43 characters). The key is never written: its link, from @BrowserConnections to
-//                          the member, keeps a fingerprint of it (as an API key's does, apiv1.js), and Disconnect takes it back.
+//                          the member, keeps a fingerprint of it, and what it is called and signs with are links beside it, as an
+//                          API key's are (apps/3901691.js). Disconnect takes all of it back.
 //                          It opens /api/ext/ alone. It is not an API key: no other address of the site reads it, and an
 //                          API key never opens these.
 //   the vault              The member's own (apps/5840354.keep.js), handed over as they locked it and taken back the same way:
@@ -25,7 +26,7 @@ const mench = require('../interactions');
 const together = require('../together');
 const crypto = require('crypto'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 const Sx = require('../say');
-const handover = require('./6172865.handover');
+const handover = require('./6172865.handover'), theKey = require('./3901691');
 const words = require('./3901966'), terms = require('./7780728');
 const { canonical } = require('./7722709');
 
@@ -86,7 +87,7 @@ function letterOf(what, { name = '', link = '', space = '' } = {}) {
 }
 
 module.exports = function browserExt(d) {
-  const { q, pool, pub, born, keys, siteKey, reader, api, vault, webPages, shut = async () => false, letIn = async () => true, apiMay, enterApp, can = async () => false, agents = async () => 0, said = async () => ({}), log = () => {}, moved = () => {}, told = () => {} } = d;
+  const { q, pool, pub, born, keys, reader, api, vault, webPages, shut = async () => false, letIn = async () => true, apiMay, enterApp, can = async () => false, agents = async () => 0, said = async () => ({}), log = () => {}, moved = () => {}, told = () => {} } = d;
   // what those texts say today, where that is something else than the extension was written with: the text renamed, or what it
   // speaks of (a word in braces, apps/7780728.js). Each is sent whole, so that a browser that has an older one says it too
   const says = async () => { const now = await said().catch(() => ({})), out = {};
@@ -98,8 +99,6 @@ module.exports = function browserExt(d) {
   const snap = d.snap ? require('./7722704.snap')({ q, pool, pub, webPages, ...d.snap, bodies: (rows, me) => d.snap.bodies(rows, me && asReader(me)), page: (at, me) => (at ? pageOf(at, asReader(me)) : null), ids: async (...births) => { const at = await born.idsOf(q, births).catch(() => ({})); return births.map(h => Number(at[h.toLowerCase()]) || 0); }, sign: async text => crypto.createHmac('sha256', (await keys()).session).update('snap:' + text).digest('base64url'), moved, log: line => log('[snap] ' + line) }) : null;      // a page as what Mench keeps of it
   const asks = require('./7722704.asks')({ Say, can, log: line => log('[browser] ' + line) });      // an AI model that asks to sign in
   const field = async () => Number(await born.idOf(q, 'BrowserConnections').catch(() => 0)) || 0;
-  const digest = token => crypto.createHash('sha256').update(String(token)).digest('hex');
-  const readValue = v => { try { const o = JSON.parse(v); return o && typeof o.d === 'string' ? o : null; } catch (e) { return null; } };
   const memo = new Map(), used = handover.map('browsers', new Map()), counts = handover.map('browsers, this hour', new Map());      // (handed to the next server: apps/6172865.handover.js)
   // how many of something a member did this hour (or minute): false once they did `most`
   const within = (key, most, span = 3600000) => { const now = Date.now(), slot = Math.floor(now / span), had = counts.get(key);
@@ -123,49 +122,36 @@ module.exports = function browserExt(d) {
   const onSite = me => !!me && !me.viaKey && !me.viaLoop && !me.viaExtension;
   async function list(me) {
     const f = await field(); if (!f || !me) return { ok: true, total: 0, rows: [], ready: !!f };
-    const rows = await mench.links(q, { with: { c: 'id' }, entity_in: f, entity_out: me.id, entity_type: pub.INCLUDE, alone: true }, 'l.id, l.value, c.time', 'l.id DESC', 50);
-    const out = rows.map(r => { const v = readValue(r.value); return v ? { id: String(r.id), name: String(v.n || Sx('SayChrome', "{Chrome}")), ends: String(v.t || ''), time: r.time, used: used.has(String(r.id)) ? new Date(used.get(String(r.id))).toISOString() : undefined } : null; }).filter(Boolean);
+    const out = (await theKey.held(q, f, me.id)).map(({ id, time, says }) => ({ id, name: says.name || Sx('SayChrome', "{Chrome}"), ends: says.ends || '', time, used: used.has(id) ? new Date(used.get(id)).toISOString() : undefined }));
     return { ok: true, total: out.length, most: MAY.browsers, rows: out, ready: true, version: version() };
   }
   async function make(site, me, body = {}) {
     if (!onSite(me)) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));
-    const f = await field(); if (!f) throw new Say(Sx('SayBrowserConnectionsAreNotSetUpOnThisMenchYet8bvi', "Browser connections are not set up on this {Mench} yet"));
+    const f = await field(); if (!f || !await theKey.ready(q)) throw new Say(Sx('SayBrowserConnectionsAreNotSetUpOnThisMenchYet8bvi', "Browser connections are not set up on this {Mench} yet"));
     if ((await list(me)).total >= MAY.browsers) throw new Say(Sx('SayYouHaveBrowsersConnectedTheMostAMemberHoldsD1pmc', "You have {} browsers connected, the most {a member} holds. Disconnect one first", MAY.browsers));
     const signer = signerOf(body.signer); if (body.signer && !signer) throw new Say(Sx('SayThatIsNotAKeyABrowserSignsWith', "That is not a key a browser signs with"));
-    const name = oneLine(body.name, MAY.name) || Sx('SayChrome', "{Chrome}"), token = 'menchx_' + crypto.randomBytes(32).toString('base64url'), dd = digest(token), k = await keys();
-    const id = await mench.write(q, site.id, me.id, pub.INCLUDE, { entity_in: f, entity_out: me.id, num: siteKey.blind(k, f, dd), value: JSON.stringify({ d: dd, n: name, t: token.slice(-4), ...(signer ? { k: String(body.signer) } : {}) }) });
-    memo.delete(dd); moved();
+    const name = oneLine(body.name, MAY.name) || Sx('SayChrome', "{Chrome}"), { token, id } = await theKey.make(pool, { site: site.id, member: me.id, list: f, keys: await keys(), open: 'menchx_', says: { name, ...(signer ? { signs: String(body.signer) } : {}) } });
+    memo.delete(theKey.digestOf(token)); moved();
     log('[browser] member ' + me.id + ' connected a browser (link ' + id + ')'); told(site, me, 'browser', name);
     return { ok: true, token, id: String(id), name, member: { handle: me.handle, name: me.name || '', cover: me.cover || '' } };
   }
   async function drop(site, me, id) {
-    const f = await field();
-    const [l] = f && /^\d{1,18}$/.test(String(id)) ? await mench.links(q, { id: String(id), entity_in: f, entity_out: me.id, entity_type: pub.INCLUDE, alone: true }, 'id') : [];
-    if (!l) throw new Say(Sx('SayThatBrowserIsAlreadyDisconnected', "That browser is already disconnected"));
-    await mench.takeBack(q, site.id, me.id, l.id);
-    for (const [k, v] of memo) if (v.link === String(l.id)) memo.delete(k);
-    moved(); log('[browser] member ' + me.id + ' disconnected a browser (link ' + l.id + ')');
+    const link = await theKey.drop(pool, q, { site: site.id, member: me.id, list: await field(), id });
+    if (!link) throw new Say(Sx('SayThatBrowserIsAlreadyDisconnected', "That browser is already disconnected"));
+    for (const [k, v] of memo) if (v.link === String(link)) memo.delete(k);
+    moved(); log('[browser] member ' + me.id + ' disconnected a browser (link ' + link + ')');
     return { ok: true };
   }
   // The member a browser's key stands for, remembered for twenty seconds (a disconnect here forgets it at once)
   async function owner(token) {
     if (!TOKEN.test(String(token))) return null;
-    const dd = digest(token), hit = memo.get(dd);
+    const dd = theKey.digestOf(token), hit = memo.get(dd);
     if (hit && Date.now() - hit.at < 20000) return hit.member ? hit : null;
     if (memo.size > 5000) memo.clear();
-    const f = await field(), k = f ? await keys() : null;
-    const rows = f ? await mench.links(q, { entity_in: f, num: siteKey.blind(k, f, dd), entity_type: pub.INCLUDE, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_out AS member, l.value', 'l.id', 8) : [];
-    for (const r of rows) {
-      const v = readValue(r.value);
-      if (v && v.d.length === dd.length && crypto.timingSafeEqual(Buffer.from(v.d), Buffer.from(dd))) {
-        const [u] = await mench.entities(q, { id: r.member }, 'id, handle, name, cover');
-        if (!u) break;
-        const out = { member: { id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', viaExtension: true, extLink: String(r.id) }, link: String(r.id), signer: signerOf(v.k), at: Date.now() };
-        memo.set(dd, out); return out;
-      }
-    }
-    memo.set(dd, { at: Date.now() });
-    return null;
+    const f = await field(), k = f ? await theKey.whose(q, f, await keys(), token) : null, [u] = k ? await mench.entities(q, { id: k.member }, 'id, handle, name, cover') : [];
+    if (!u) { memo.set(dd, { at: Date.now() }); return null; }
+    const out = { member: { id: Number(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', viaExtension: true, extLink: String(k.id) }, link: String(k.id), signer: signerOf(k.says.signs), at: Date.now() };
+    memo.set(dd, out); return out;
   }
 
   // ---- a page: what Mench holds that it speaks of, and the page as an entity ----

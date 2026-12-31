@@ -29,8 +29,9 @@ const skill = require('../skills').reads({ CheckAPartOfTheCode: { needs: 'path, 
 
 const READS = require('../numbers')({ part: 'CharactersOfCodeInOneQuestion', usual: 'PartsOfTheCodeReadInARun', most: 'PartsOfTheCodeReadAtTheMost', once: 'PartsOfTheCodeReadAtOnce', big: ['LargestFileOfCodeInMB', 1000000] });
 const N = Number, BRANCH = 'loop/code-', RULES = '#buildmenchbytheserules', HOUR = 3600000;
-// what is never read: tests, the schema and the tools, the site key, who may read and do what (10957: whom each thing of the site is open to), a list a program makes, and the tray, which every change may add to
-const NEVER = { folders: ['db', 'tools', 'node_modules'], files: ['sitekey.js', 'rights.js', 'readers.js', '10957.js', 'tray.js', 'suffixes.js'] };
+// what is never read: tests, the schema and the tools, the site key and the keys members make (3901691), who may read and do what (10957: whom each thing of the site is open to), a list a program makes, and the tray, which
+// every change may add to
+const NEVER = { folders: ['db', 'tools', 'node_modules'], files: ['sitekey.js', '3901691.js', 'rights.js', 'readers.js', 'limits.js', '10957.js', 'tray.js', 'suffixes.js'] };
 const isRead = path => { const folders = path.split('/'), name = folders.pop(); return name.endsWith('.js') && !name.endsWith('.test.js') && !NEVER.files.includes(name) && !folders.some(f => NEVER.folders.includes(f)); };
 
 // The code in the order it is read. `files`: path → { sha, size }
