@@ -1,44 +1,48 @@
 // App 3904406 on mench.com: Loops (@Loops). Its part that works on the code (@CodeCheck). What Mench is, in full: https://mench.com/about
 //
 // A loop that references @CodeCheck does this at each run, as its writer, with what its writer connected:
-//   what      it takes the next parts of the code, in turn, and asks an AI model about each, with the writer's own key, to move
-//             onto Mench what the code holds itself and to make the code smaller. The model is told Mench's rules as
-//             Mench has them (#BuildMenchByTheseRules) and the skill #CheckAPartOfTheCode
-//   changes   it answers with passages to find and what takes their place. Each part's are a commit of their own on a new branch,
-//             with one pull request: nothing reaches the branch the site runs until its writer merges it, and GitHub tests it first
-//   the log   each part is written up by the model as a reply to the loop, with what the question took. The view of the run says
-//             which parts were read, what was changed and where, and what was left to decide
-//   limits    one pull request at a time: while one waits, no model is asked. One that fails its tests is never merged, so it is
-//             closed, its branch kept, and the run goes on. Of the files there it changes only the one it read a part of, and the
-//             tray. It never reads or changes a test or the schema; a test it writes is a new one
-// What the loop says: `@CodeCheck`, and on the same line how many parts a run reads (3 where it says none, 10 at the most). It
-// names the repository, or the GitHub connection where that reaches one repository, with Read and write. It may name an AI model;
-// else the writer's default one answers.
+//   what      it takes the parts of the code nobody has read yet, and asks an AI model about each, with the writer's own key, to move onto Mench what the code holds itself and to make the code
+//             smaller. The model is told Mench's rules as Mench has them (#BuildMenchByTheseRules) and the skill #CheckAPartOfTheCode. Which parts were read stands on Mench: each answer is on the
+//             list @CodeCheck, with the file and what the part's words add up to. Once every file was read, it goes on with the parts that changed since, the longest unread first, and with
+//             no more of them at a time than a loop reads that says no number
+//   changes   it answers with passages to find and what takes their place. Each part's are a commit of their own on a branch of that run, with one pull request. Of the files there a model
+//             changes only the one it read a part of, and the tray; it never reads or changes a test or the schema; a test it writes is a new one
+//   live      a loop that references @GoesLiveOnceTested as well puts them live by itself (settle, looked at every two minutes by JobCodeOnItsWay). Then each part's changes are looked at a second
+//             time (#LookTwiceAtAChangeToTheCode), and one that touches who may see or do something is left to a person. GitHub runs every test on each (.github/workflows/trial.yml,
+//             tools/trial.js) and leaves on the branch those with which all of them pass; these are merged. Where the tests of the live code fail then and did not before, all of it is taken
+//             back. Pause the loop, or take that reference out, and nothing more goes live
+//   or not    without that reference nothing reaches the branch the site runs until its writer merges it, and while a pull request waits no model is asked. One that failed its tests is closed
+//   the log   each part is written up by the model as a reply to the loop, with what the question took. The view of the run says which parts were read, what was changed and where, and what was
+//             left to decide; a view of its own says what went live
+// What the loop says: `@CodeCheck`, and on the same line how many parts a run reads (@PartsOfTheCodeReadInARun where it says none, @PartsOfTheCodeReadAtTheMost at the most). It names the
+// repository, or the GitHub connection where that reaches one repository, with Read and write. It may name an AI model; else the writer's default one answers.
 'use strict';
 const mench = require('../interactions');
-const vm = require('vm');
-const { INTENT, ENTITY } = require('../ids');
+const vm = require('vm'), crypto = require('crypto');
+const { INTENT, ENTITY, LISTED_INTENT: LISTED } = require('../ids');
 const { ANSWERS } = require('../readers');
 const { objectIn } = require('./5699954');
 const pub = require('../publish'), defaultBorn = require('../born');
 const { PmsError } = require('./43017');
 const Sx = require('../say');
-const skill = require('../skills').reads({ CheckAPartOfTheCode: { needs: 'path, part, parts, rules', holds: ['"says"', '"changes"', '"found"', '"left"'] } });
+const skill = require('../skills').reads({ CheckAPartOfTheCode: { needs: 'path, part, parts, rules', holds: ['"says"', '"changes"', '"found"', '"left"'] }, LookTwiceAtAChangeToTheCode: { needs: 'path, says', holds: ['"wrong"', '"change"', '"why"'] } });
 
-const READS = require('../numbers')({ part: 'CharactersOfCodeInOneQuestion', usual: 'PartsOfTheCodeReadInARun', most: 'PartsOfTheCodeReadAtTheMost', big: ['LargestFileOfCodeInMB', 1000000] });
-const N = Number, BRANCH = 'loop/code-', RULES = '#buildmenchbytheserules';
-// what is never read: tests, the schema and the tools, the site key, a list a program makes, and the tray, which every change may add to
-const NEVER = { folders: ['db', 'tools', 'node_modules'], files: ['sitekey.js', 'tray.js', 'suffixes.js'] };
+const READS = require('../numbers')({ part: 'CharactersOfCodeInOneQuestion', usual: 'PartsOfTheCodeReadInARun', most: 'PartsOfTheCodeReadAtTheMost', once: 'PartsOfTheCodeReadAtOnce', big: ['LargestFileOfCodeInMB', 1000000] });
+const N = Number, BRANCH = 'loop/code-', RULES = '#buildmenchbytheserules', HOUR = 3600000;
+// what is never read: tests, the schema and the tools, the site key and who may do what, a list a program makes, and the tray, which every change may add to
+const NEVER = { folders: ['db', 'tools', 'node_modules'], files: ['sitekey.js', 'rights.js', 'readers.js', 'tray.js', 'suffixes.js'] };
 const isRead = path => { const folders = path.split('/'), name = folders.pop(); return name.endsWith('.js') && !name.endsWith('.test.js') && !NEVER.files.includes(name) && !folders.some(f => NEVER.folders.includes(f)); };
 
-// The code in the order it is read: each file of the repository, a large one in parts. `files`: path → { sha, size }
-const partsOf = files => [...files].filter(([path, f]) => isRead(path) && f.size <= READS.big).sort((a, b) => a[0] < b[0] ? -1 : 1)
-  .flatMap(([path, f]) => { const of = Math.max(1, Math.ceil(f.size / READS.part)); return Array.from({ length: of }, (_, i) => ({ path, sha: f.sha, part: i + 1, of })); });
-// One part of a file: the lines that begin in that share of it
-function slice(words, part, of) {
-  const each = words.length / of, from = (part - 1) * each, to = part === of ? Infinity : part * each;
-  let at = 0;
-  return words.split('\n').filter(line => { const start = at; at += line.length + 1; return start >= from && start < to; }).join('\n');
+// The code in the order it is read. `files`: path → { sha, size }
+const codeOf = files => [...files].filter(([path, f]) => isRead(path) && f.size <= READS.big).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+// What some words add up to: how a part is known again
+const sum = words => parseInt(crypto.createHash('sha1').update(words).digest('hex').slice(0, 13), 16);
+// A file in parts, every line of it once. A part ends where a line says so by what it adds up to, not by its place: so what is changed in one part leaves the others as they were, and they are not
+// read again for it
+function cut(words) {
+  const out = []; let now = [], size = 0; const end = () => { if (now.length) out.push(now.join('\n')); now = []; size = 0; };
+  for (const line of words.split('\n')) { if (size && size + line.length >= READS.part) end(); now.push(line); size += line.length + 1; if (size >= READS.part * 0.75 && sum(line) % 16 === 0) end(); }
+  end(); return out;
 }
 // A model's answer as it is used, { says, changes, found, left }, or null where it cannot be read
 function answerOf(said) {
@@ -49,6 +53,8 @@ function answerOf(said) {
     : typeof c.content === 'string' ? { path: c.path, content: c.content } : null).filter(Boolean);
   return { says: line(j.says), changes, found: list(j.found), left: list(j.left) };
 }
+// What a second look says is wrong with the changes it was shown, each in one line: [] where nothing is, null where the answer cannot be read
+function wrongIn(said) { const j = objectIn(said); return j && Array.isArray(j.wrong) ? j.wrong.filter(Boolean).map(w => (N(w.change) || '?') + ': ' + String(w.why || '').replace(/\s+/g, ' ').trim().slice(0, 300)) : null; }
 // What a model may change, having read a part of `path`: passages of that file and of the tray, and a test that is not there yet.
 // A file it saw a part of is never given whole
 const mayChange = (c, path, files) => c.path === path || c.path === 'tray.js' ? c.find !== undefined
@@ -68,6 +74,13 @@ function apply(held, changes) {
     catch (e) { return { why: Sx('SayNoChangeToItWouldNoLongerRun0w55', "no change to {}: it would no longer run", c.path) }; }
   return { next };
 }
+// What looks after who may see or do something, and after what is private. A change by which one of these words stands in a file more often than before, or less, is a person's to make
+const GUARDS = /\b(?:(?:rights|readers|sitekey)\.\w+|(?:can|may[A-Z]\w*|allowed|holds|seeable|readable|refused|Refuse|lock|unlock|seal\w*|blind)(?=\()|(?:LIMITS|limits|private\w*|secret\w*|password\w*)\b)/g;
+const guards = words => { const n = {}; for (const w of String(words || '').match(GUARDS) || []) n[w] = (n[w] || 0) + 1; return JSON.stringify(Object.entries(n).sort()); };
+// The changes as they are looked at a second time: each passage as it is, with the lines around it, and as it would be
+const beside = (changes, files) => changes.map((c, i) => { const n = (i + 1) + '. ' + c.path; if (c.find === undefined) return n + ', a new file:\n' + c.content;
+  const words = files.get(c.path) || '', at = words.indexOf(c.find), lines = (s, from, to) => s.split('\n').slice(from, to).join('\n');
+  return n + '\nTHE LINES BEFORE IT:\n' + lines(words.slice(0, at), -8) + '\nTHE PASSAGE AS IT IS:\n' + c.find + '\nTHE PASSAGE AS IT WOULD BE:\n' + c.replace + '\nTHE LINES AFTER IT:\n' + lines(words.slice(at + c.find.length), 0, 8); }).join('\n\n');
 // What a part is written up as, under the loop
 const writeUp = a => [a.says || Sx('SayNothingToChangeHere5czy', "Nothing to change here."),
   ...a.found.map(x => Sx('SayStillHeldInTheCode1yrd', "Still held in the code: {}", x)),
@@ -96,8 +109,10 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
     if (!d) throw new pub.Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstTheCodeIs24ig', "connect {an AI model} with your own key first: the code is read with it"));
     return d;
   }
-  // whether GitHub says that what it ran on a commit failed. Where it cannot be asked, that is not known and nothing has failed
-  const failed = async (client, full, sha) => { const said = sha && await client.call('GET', client.rp(full) + '/commits/' + encodeURIComponent(sha) + '/status').catch(() => null); return !!said && ['failure', 'error'].includes(said.state); };
+  // what GitHub says of a commit: success, failure, error, or pending. The word of the trial counts (.github/workflows/trial.yml), whatever else looks at it
+  const wordOn = async (client, full, sha) => { const said = await client.call('GET', client.rp(full) + '/commits/' + encodeURIComponent(sha) + '/status'); return String(((said.statuses || []).find(s => s.context === 'trial') || said).state); };
+  // whether it failed. Where GitHub cannot be asked, that is not known and nothing has failed
+  const failed = async (client, full, sha) => !!sha && ['failure', 'error'].includes(await wordOn(client, full, sha).catch(() => ''));
   // Mench's rules as Mench has them now, as text: found by the hashtag they were born with
   async function rulesOf(site, me) {
     const [r] = await mench.intents(q, { if: `p.id = (SELECT min(c.id) FROM mench.interactions c WHERE c.entity_type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = :rules AND c.entity_type = ${INTENT} AND c.intent_in = c.id)`, given: { rules: RULES } }, 'p.hashtag');
@@ -105,72 +120,149 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
     return read ? documents.markdown(read, 'https://' + site.host).slice(0, 30000) : '';
   }
 
-  // One run of the loop `loop` ({ intent, hashtag }), as its writer `me` → { found, trouble }
-  async function loopRun(site, me, loop) {
-    const check = N(await born.idOf(q, 'CodeCheck')), found = [], trouble = [];
-    const { client, repo, does } = await repositoryOf(me, loop), full = repo.full_name, base = repo.default_branch;
-    const open = (await client.call('GET', client.rp(full) + '/pulls?state=open&per_page=100') || []).find(p => String((p.head && p.head.ref) || '').startsWith(BRANCH));
+  // What the loop's words name, and the lists: by the handle each was born with
+  const ids = () => born.idsOf(q, ['CodeCheck', 'GoesLiveOnceTested', 'CodeOnItsWay']);
+  // whether what this loop changes goes live by itself: it says so by a reference
+  const byItself = async (loop, live) => !!live && (await mench.links(q, { intent_in: loop.intent, entity_in: live, entity_out: mench.NONE, intent_out: mench.NONE }, 'id', '', 1)).length > 0;
+  const firstLine = s => String(s || '').split('\n')[0];
+  /* The parts of the code to be read now, `most` of them at the most. First those of a file that was not read whole yet, file by file; once there are none, the ones that changed since they were read, the longest
+     unread first. What a run read already before a restart cut it off (since its minute, `since`) counts. → { parts, words: path → the file whole } */
+  async function unread(client, full, files, loop, check, most, since) {
+    const had = new Map(), known = new Set(), first = [], later = [], words = new Map(); let lately = 0;
+    for (const l of await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: check, intent_in: loop.intent }, 'l.id, l.num, l.value, c.time', 'l.id')) {
+      had.set(l.value, { n: (had.get(l.value) || { n: 0 }).n + 1, last: N(l.id) }); known.add(l.value + ' ' + N(l.num)); if (new Date(l.time).getTime() >= since) lately++;
+    }
+    for (const [path, f] of codeOf(files)) {
+      const whole = await client.blob(full, f.sha), all = whole === null ? [] : cut(whole), was = had.get(path) || { n: 0, last: 0 };
+      const left = all.map((text, i) => ({ path, text, part: i + 1, of: all.length, mark: sum(text), last: was.last })).filter(u => !known.has(path + ' ' + u.mark));
+      if (left.length) words.set(path, whole);
+      (was.n < all.length ? first : later).push(...left);
+      if (first.length >= most) break;
+    }
+    return { parts: (first.length ? first : later.sort((a, b) => a.last - b.last)).slice(0, Math.max(0, (first.length ? most : Math.min(most, READS.usual)) - lately)), words };
+  }
+
+  // One run of the loop `loop` ({ intent, hashtag }), as its writer `me`, for the minute `since` → { found, trouble }
+  async function loopRun(site, me, loop, since = now()) {
+    const { codecheck: check, goesliveoncetested: live, codeonitsway: way } = await ids(), found = [], trouble = [], left = [];
+    const { client, repo, does } = await repositoryOf(me, loop), full = repo.full_name, base = repo.default_branch, rp = client.rp(full), alone = await byItself(loop, live);
+    const open = alone ? null : (await client.call('GET', rp + '/pulls?state=open&per_page=100') || []).find(p => String((p.head && p.head.ref) || '').startsWith(BRANCH));
     if (open && !(await failed(client, full, open.head.sha))) return { found: [Sx('SayPullRequestWaitsToBeMergedOrClosedSoNoAIMode0d5t', "pull request #{} waits to be merged or closed, so no {AI model} was asked: {}", N(open.number), String(open.html_url || ''))], trouble };
     if (open) {
-      await client.call('PATCH', client.rp(full) + '/pulls/' + N(open.number), { state: 'closed' });
+      await client.call('PATCH', rp + '/pulls/' + N(open.number), { state: 'closed' });
       found.push(Sx('SayClosedPullRequestWhichFailedItsTests1mxj', "closed pull request #{}, which failed its tests: {}", N(open.number), String(open.html_url || '')));
     }
     const model = await modelOf(me, loop), rules = await rulesOf(site, me);
     const [says] = await mench.links(q, { intent_in: loop.intent, entity_in: check, entity_out: mench.NONE, intent_out: mench.NONE }, 'value', 'id', 1);
-    // the parts read so far: the write-ups under this loop that reference @CodeCheck
-    const [{ n }] = await mench.links(q, { entity_type: ANSWERS[0], intent_out: loop.intent, if: 'EXISTS (SELECT 1 FROM mench.active_links m WHERE m.intent_in = l.intent_in AND m.entity_in = :check AND m.entity_out IS NULL AND m.intent_out IS NULL)', given: { check } }, 'count(*)::int AS n');
-    const tree = await client.tree(full, await client.head(full, base)), all = partsOf(tree.files), each = Math.min(READS.most, parseInt(says && says.value, 10) || READS.usual, all.length);
-    // each run goes on where the parts read before it ended, and begins again after the last part
-    const read = Array.from({ length: each }, (_, i) => all[(n + i) % all.length]);
-    let files = new Map();
-    for (const path of [...read.map(u => u.path), 'tray.js']) if (!files.has(path) && tree.files.has(path)) files.set(path, await client.blob(full, tree.files.get(path).sha));
+    const tree = await client.tree(full, await client.head(full, base)), { parts, words } = await unread(client, full, tree.files, loop, check, Math.min(READS.most, parseInt(says && says.value, 10) || READS.usual), since);
+    let files = words; if (parts.length && tree.files.has('tray.js')) files.set('tray.js', await client.blob(full, tree.files.get('tray.js').sha));      // path → its words, as they stand after the changes made so far
     const reply = (await types()).byId.get(ANSWERS[0]), mark = reply ? (reply.prefix || '') + reply.sign : '', [about] = await mench.entities(q, { id: check }, 'handle');
-    const answers = await Promise.all(read.map(async u => {
+    // (as many answers as Mench lets a loop ask for, however many a member may ask for in an hour)
+    const aside = (title, system, text, reshape) => ai.aside(site, me, { app: model.app.handle, model: model.model || '', title, system, text, reshape, refs: [about.handle], limits: [';@' + me.id], more: mark ? [mark + loop.hashtag] : [], may: () => true });
+    // One part asked about → { u, answer, made, says, mine: the changes that can be made }, or { u, why } where it was not
+    const read = async u => {
       let answer = null;
       try {
-        const made = await ai.aside(site, me, { app: model.app.handle, model: model.model || '', title: Sx('SayTheCodeCheckOfPartOf0hdx', "The code check of {}, part {} of {}", u.path, u.part, u.of),
-          system: skill('CheckAPartOfTheCode', { path: u.path, part: u.part, parts: u.of, rules }), text: slice(files.get(u.path) || '', u.part, u.of),
-          refs: [about.handle], limits: [';@' + me.id], more: mark ? [mark + loop.hashtag] : [], reshape: said => { answer = answerOf(said); return answer ? writeUp(answer) : ''; } });
-        return { u, answer, made };
+        const made = await aside(Sx('SayTheCodeCheckOfPartOf0hdx', "The code check of {}, part {} of {}", u.path, u.part, u.of), skill('CheckAPartOfTheCode', { path: u.path, part: u.part, parts: u.of, rules }), u.text, said => { answer = answerOf(said); return answer ? writeUp(answer) : ''; });
+        await mench.write(q, site.id, me.id, LISTED, { entity_out: check, intent_out: made.id, intent_in: loop.intent, num: u.mark, value: u.path });
+        const mine = answer.changes.filter(c => mayChange(c, u.path, tree.files)), out = { u, answer, made, says: answer.says || u.path, mine: [] };
+        if (mine.length < answer.changes.length) trouble.push(Sx('SayAChangeToAnotherFileWasLeftOut03u0', "{}: a change to another file was left out", u.path));
+        if (!mine.length) return out;
+        const done = apply(files, mine);
+        if (done.why) { trouble.push(done.why); return out; }
+        if (!alone) return { ...out, mine };
+        if (mine.some(c => c.path === u.path) && guards(files.get(u.path)) !== guards(done.next.get(u.path))) { left.push(Sx('SayAChangeThatTouchesWhoMaySeeOrDoSomethingWasN3g9z', "a change that touches who may see or do something was not made: {} (#{})", out.says, made.hashtag)); return out; }
+        let wrong = null;
+        await aside(Sx('SayASecondLookAtWhatWouldChangeInPartOf8t7i', "A second look at what would change in {}, part {} of {}", u.path, u.part, u.of), skill('LookTwiceAtAChangeToTheCode', { path: u.path, says: out.says }), beside(mine, files), said => { wrong = wrongIn(said); return wrong && (wrong.join('\n') || Sx('SayNothingIsWrongWithIt8f52', "Nothing is wrong with it.")); });
+        if (wrong.length) { left.push(Sx('SayASecondLookLeftOutAChange027j', "a second look left out a change: {} ({})", out.says, wrong[0])); return out; }
+        return { ...out, mine };
       } catch (e) {
         if (!(e instanceof pub.Say)) console.error('[loops] #' + loop.hashtag + ' did not check ' + u.path + ': ' + String(e && e.message).slice(0, 200));
         return { u, why: e instanceof pub.Say ? e.message : Sx('SayItDidNotWorkThisTime8w9g', "it did not work this time") };
       }
-    }));
-    const commits = [], left = [];      // a commit for each part whose changes can be made: what they are, what they do and the model that wrote them
-    for (const { u, answer, why, made } of answers) {
-      if (!answer) { trouble.push(Sx('SayWasNotChecked2oaq', "{} was not checked: {}", u.path, why)); continue; }
-      left.push(...answer.left);
-      const mine = answer.changes.filter(c => mayChange(c, u.path, tree.files));
-      if (mine.length < answer.changes.length) trouble.push(Sx('SayAChangeToAnotherFileWasLeftOut03u0', "{}: a change to another file was left out", u.path));
-      if (!mine.length) continue;
-      const done = apply(files, mine);
-      if (done.why) { trouble.push(done.why); continue; }
-      files = done.next; commits.push({ path: u.path, changes: mine, says: answer.says || u.path, by: (made.by && made.by.name) || model.name || model.handle });
-    }
-    const branch = BRANCH + new Date(now()).toISOString().slice(0, 16).replace(/\D/g, ''), committed = [];
+    };
+    const branch = BRANCH + new Date(since).toISOString().slice(0, 16).replace(/\D/g, ''), answers = [];
     const signed = by => ({ signs: Sx('SayRunByTheLoopOfOnMench6irm', "Run by the {loop} #{} of @{} on {Mench}", loop.hashtag, me.handle) + (by ? '\nCo-Authored-By: ' + by : '') });
-    // one commit at a time, the first making the branch: one that GitHub will not take leaves the others
-    for (const c of commits) try {
-      const commit = does('commit_changes'), planned = await commit.plan(client, { repository: full, branch, from: base, says: c.says, changes: c.changes }, signed(c.by));
-      await commit.run(client, planned.with);
-      committed.push(c);
-    } catch (e) {
-      if (!(e instanceof PmsError)) throw e;
-      trouble.push(Sx('SayTheChangeWasNotCommitted8syn', "{}: the change was not committed: {}", c.path, e.message));
+    // a few parts at a time, and what each changes is committed at once, so a restart loses no more than the parts it cuts short. The first commit makes the branch; one that GitHub will not take leaves the others
+    for (let i = 0; i < parts.length; i += READS.once) for (const a of await Promise.all(parts.slice(i, i + READS.once).map(read))) {
+      answers.push(a);
+      if (a.why) { trouble.push(Sx('SayWasNotChecked2oaq', "{} was not checked: {}", a.u.path, a.why)); continue; }
+      left.push(...a.answer.left);
+      if (!a.mine.length) continue;
+      const done = apply(files, a.mine);      // (as the files stand after the parts before it)
+      if (done.why) { trouble.push(done.why); continue; }
+      try {
+        const commit = does('commit_changes'), planned = await commit.plan(client, { repository: full, branch, from: base, says: a.says, changes: a.mine }, signed((a.made.by && a.made.by.name) || model.name || model.handle));
+        await commit.run(client, planned.with); files = done.next;
+      } catch (e) {
+        if (!(e instanceof PmsError)) throw e;
+        trouble.push(Sx('SayTheChangeWasNotCommitted8syn', "{}: the change was not committed: {}", a.u.path, e.message));
+      }
     }
-    if (committed.length) {
-      const title = committed.map(c => c.says).join('; ').slice(0, 120);
-      const body = [...committed.map(c => c.says), ...left.map(x => Sx('SayForYouToDecide0wqx', "For you to decide: {}", x))].join('\n');
-      const request = does('open_pull_request'), asked = await request.plan(client, { repository: full, from: branch, into: base, title, says: body }, signed());
-      const out = await request.run(client, asked.with);
-      found.push(Sx('SayChangedTheCodeForYouToMerge8bfj', "changed the code, for you to merge: {} {}", title, out.address || out.said));
+    // everything on the branch, what stood there before a restart as well, in one pull request
+    const made = (await client.head(full, branch).catch(e => { if (e instanceof PmsError) return ''; throw e; })) ? ((await client.call('GET', rp + '/compare/' + base + '...' + branch)).commits || []).map(c => firstLine(c.commit && c.commit.message)) : [];
+    if (made.length) {
+      const title = made.join('; ').slice(0, 120), body = [...made, ...left.map(x => Sx('SayForYouToDecide0wqx', "For you to decide: {}", x))].join('\n');
+      const request = does('open_pull_request'), asked = await request.plan(client, { repository: full, from: branch, into: base, title, says: body }, signed()), out = await request.run(client, asked.with), pull = N(String(out.address || '').split('/').pop());
+      if (alone && way && pull) await mench.write(q, site.id, me.id, LISTED, { entity_out: way, intent_out: loop.intent, num: pull });
+      found.push(alone ? Sx('SayChangedTheCodeWhatPassesEveryTestGoesLiveByI7vck', "changed the code: {}. What passes every test goes live by itself: {}", title, out.address || out.said) : Sx('SayChangedTheCodeForYouToMerge8bfj', "changed the code, for you to merge: {} {}", title, out.address || out.said));
     } else if (answers.some(a => a.answer) && !answers.some(a => a.answer && a.answer.changes.length)) found.push(Sx('SayNothingToChangeInWhatWasRead58c0', "nothing to change in what was read"));
-    const readSaid = answers.filter(a => a.answer).map(a => Sx('SayPartOf3t5e', "{}, part {} of {} (#{})", a.u.path, a.u.part, a.u.of, a.made.hashtag));
-    if (readSaid.length) found.push(Sx('SayRead3pn4', "read {}", readSaid.join(', ')));
+    const done = answers.filter(a => a.answer);
+    if (done.length > 6) found.push(Sx('SayReadPartsOfTheCodeFromTo36bx', "read {} parts of the code, from {} to {}", done.length, done[0].u.path, done[done.length - 1].u.path));
+    else if (done.length) found.push(Sx('SayRead3pn4', "read {}", done.map(a => Sx('SayPartOf3t5e', "{}, part {} of {} (#{})", a.u.path, a.u.part, a.u.of, a.made.hashtag)).join(', ')));
     found.push(...left.slice(0, 5).map(x => Sx('SayForYouToDecide0bax', "for you to decide: {}", x)));
     return { found, trouble };
   }
-  return { loopRun };
+
+  /* ---------- going live by itself ---------- */
+  // The loops whose changes are on their way, on the list @CodeOnItsWay: the number of the pull request, and the commit it went live with once it did → [{ link, intent, by, pull, sha }]
+  const waiting = async () => { const { codeonitsway: way } = await ids();
+    return way ? (await mench.links(q, { with: { p: 'intent_out' }, entity_type: LISTED, entity_out: way }, 'l.id, l.intent_out, l.num, l.value, p.entity_creator AS by', 'l.id')).map(l => ({ link: N(l.id), intent: N(l.intent_out), by: N(l.by), pull: N(l.num), sha: String(l.value || '') })) : []; };
+  // A commit that puts back every file of the commit `sha` as it was before it. → what others changed since, where that is so: then nothing is put back
+  async function putBack(client, full, base, sha, before, message) {
+    const rp = client.rp(full), was = await client.tree(full, before), is = await client.tree(full, sha), at = await client.head(full, base), today = await client.tree(full, at), of = (t, p) => (t.files.get(p) || {}).sha || '';
+    const paths = [...new Set([...was.files.keys(), ...is.files.keys()])].filter(p => of(was, p) !== of(is, p)), moved = paths.filter(p => of(today, p) !== of(is, p));
+    if (moved.length) return moved;
+    const tree = await client.call('POST', rp + '/git/trees', { base_tree: today.sha, tree: paths.map(p => ({ path: p, mode: (was.files.get(p) || is.files.get(p)).mode, type: 'blob', sha: of(was, p) || null })) });
+    const commit = await client.call('POST', rp + '/git/commits', { message, tree: tree.sha, parents: [at] });
+    await client.call('PATCH', rp + '/git/refs/heads/' + base, { sha: commit.sha, force: false });
+    return [];
+  }
+  // What became of changes that are on their way (`w`, one of waiting): merged once GitHub says that what stands on their branch passes every test (.github/workflows/trial.yml), and taken back where the
+  // live code fails tests since that it passed before. → { found, trouble } where there is something to say of it, else null
+  async function settle(site, me, loop, w) {
+    const { goesliveoncetested: live, codeonitsway: way } = await ids(), { client, repo } = await repositoryOf(me, loop), full = repo.full_name, base = repo.default_branch, rp = client.rp(full), pull = rp + '/pulls/' + w.pull;
+    const off = () => mench.takeBack(q, site.id, me.id, w.link), old = t => (now() - Date.parse(t)) / HOUR, signs = Sx('SayRunByTheLoopOfOnMench6irm', "Run by the {loop} #{} of @{} on {Mench}", loop.hashtag, me.handle);
+    if (!w.sha) {
+      const p = await client.call('GET', pull), head = String((p.head && p.head.sha) || ''), url = String(p.html_url || ''), stands = state => client.call('PATCH', pull, { state });
+      if (p.state !== 'open' || !(await byItself(loop, live))) { await off(); return null; }      // somebody merged or closed it, or it waits for somebody from now on
+      const state = await wordOn(client, full, head);
+      if (state === 'failure') { await stands('closed'); await off(); return { found: [Sx('SayNothingWentLiveNoneOfTheChangesPassesEveryTe0n21', "nothing went live: none of the changes passes every test, so pull request #{} is closed: {}", w.pull, url)], trouble: [] }; }
+      if (state === 'success') {
+        const changes = (await client.call('GET', pull + '/commits?per_page=100')).map(c => firstLine(c.commit && c.commit.message));
+        const m = await client.call('PUT', pull + '/merge', { merge_method: 'merge', sha: head, commit_title: changes.length === 1 ? changes[0] : Sx('SayChangesOfTheDailyCheckOfTheCode67gt', "{} changes of the daily check of the code", changes.length), commit_message: changes.join('\n') + '\n\n' + signs })
+          .catch(e => { if (e instanceof PmsError && e.kind === 'refused') return null; throw e; });
+        if (m && m.merged) {
+          await mench.write(q, site.id, me.id, LISTED, { entity_out: way, intent_out: loop.intent, num: w.pull, value: String(m.sha), replaces: w.link });
+          await client.call('DELETE', rp + '/git/refs/heads/' + p.head.ref).catch(() => {});      // (its commits stand on main now)
+          return { found: [Sx('SayWentLive957z', "went live: {} {}", changes.join('; '), url)], trouble: [] };
+        }
+      }
+      // no word yet, main itself failing, or what passed no longer fits on main: tried once more, at most once an hour, and a trial that runs has five
+      if (old(p.created_at) > 24) { await stands('closed'); await off(); return { found: [], trouble: [Sx('SayPullRequestCouldNotBePutLiveWithinADaySoItIs3peq', "pull request #{} could not be put live within a day, so it is closed: {}", w.pull, url)] }; }
+      if (old(p.updated_at) > (state === 'success' || state === 'error' ? 1 : 5)) { await stands('closed'); await stands('open'); }
+      return null;
+    }
+    const runs = async sha => ((await client.call('GET', rp + '/commits/' + sha + '/check-runs?per_page=100')) || {}).check_runs || [], bad = list => list.filter(r => ['failure', 'timed_out'].includes(r.conclusion)).map(r => String(r.name));
+    const c = await client.commitAt(full, w.sha), before = String((((c && c.parents) || [])[0] || {}).sha || ''), all = await runs(w.sha), age = old(c && c.committer && c.committer.date);
+    if (age < 3 && (age < 0.25 || all.some(r => r.status !== 'completed'))) return null;      // (what GitHub looks at begins one after the other: a quarter of an hour, and never more than three)
+    const now$ = bad(all), fails = now$.length ? now$.filter((n, i, list) => list.indexOf(n) === i) : [], did = fails.length ? bad(await runs(before)) : [], since = fails.filter(n => !did.includes(n));
+    if (!since.length) { await off(); return null; }
+    const moved = await putBack(client, full, base, w.sha, before, Sx('SayWhatPullRequestPutLiveIsTakenBackFailsSince85ua', "What pull request #{} put live is taken back: {} fails since", w.pull, since.join(', ')) + '\n\n' + signs);
+    await off();
+    return { found: [], trouble: [moved.length ? Sx('SayFailsSincePullRequestWentLiveAndSomebodyChan1jdm', "{} fails since pull request #{} went live, and somebody changed {} since, so it was not taken back: it has to be mended by hand", since.join(', '), w.pull, moved.slice(0, 5).join(', '))
+      : Sx('SayTakenBackFailedSincePullRequestWentLive30l0', "taken back: {} failed since pull request #{} went live", since.join(', '), w.pull)] };
+  }
+  return { loopRun, settle, waiting };
 };
-Object.assign(module.exports, { partsOf, slice, answerOf, apply, mayChange, BRANCH });
+Object.assign(module.exports, { codeOf, cut, sum, answerOf, wrongIn, apply, mayChange, guards, BRANCH });

@@ -1,0 +1,84 @@
+# https://mench.com/@3904406 Loops
+# What the daily check of the code proposes (apps/3904406.codecheck.js: a pull request from a branch loop/code-…) is tried here, on main as it is now: the changes with which every test
+# passes stay on the branch, each other one is left out (tools/trial.js), and the commit the branch ends in then says so by its status, "trial". A loop that puts its changes live by itself
+# waits for that word and merges them. Nothing here fails for good, so nobody is mailed when a proposal is no good. What Mench is, in full: https://mench.com/about
+name: trial
+on:
+  pull_request:
+    types: [opened, reopened]
+permissions:
+  contents: read
+concurrency:
+  group: trial-${{ github.head_ref }}
+  cancel-in-progress: true
+jobs:
+  try:
+    if: startsWith(github.head_ref, 'loop/') && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 300
+    outputs:
+      state: ${{ steps.all.outputs.state }}
+      on: ${{ steps.all.outputs.on }}
+      kept: ${{ steps.all.outputs.kept }}
+      of: ${{ steps.all.outputs.of }}
+    services:
+      postgres:
+        image: postgres:18          # as the live site's
+        env:
+          POSTGRES_PASSWORD: scratch
+          POSTGRES_DB: mench_scratch
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false          # what is tried here may write nothing
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26          # the version the live site runs on
+          cache: npm
+      - run: npm ci
+      - run: |
+          git config user.name "Mench" && git config user.email "noreply@mench.com"
+          node tools/trial.js try ${{ github.event.pull_request.head.sha }}
+        id: all
+        env:
+          MENCH_TEST_PG: postgres://postgres:scratch@127.0.0.1:5432/mench_scratch
+  say:          # (a job of its own, for the reason above: this one may write)
+    needs: try
+    if: needs.try.outputs.state != ''
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      statuses: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: ${{ github.head_ref }}
+      HEAD: ${{ github.event.pull_request.head.sha }}
+      STATE: ${{ needs.try.outputs.state }}
+      ON: ${{ needs.try.outputs.on }}
+      KEPT: ${{ needs.try.outputs.kept }}
+      OF: ${{ needs.try.outputs.of }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: the branch holds what passed, and says so
+        run: |
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          n=0
+          if [ "$STATE" = success ]; then
+            { git fetch -q origin main && node tools/trial.js make "$ON" $KEPT && git push -q --force origin "HEAD:refs/heads/$BRANCH" && HEAD=$(git rev-parse HEAD) && n=$(echo $KEPT | wc -w); } || STATE=error
+          fi          # (where the branch could not be made to hold what passed alone, what stands on it passed nothing)
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD" -f state="$STATE" -f context=trial -f description="$n of $OF changes pass every test" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

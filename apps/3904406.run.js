@@ -182,7 +182,7 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
       catch (e) { console.error('[models] #' + loop.hashtag + ' did not look for new models: ' + quiet(e)); run.scouted = { said: '', added: [], found: [], trouble: [Sx('SayNewModelsWereNotLookedForItDidNotWorkThisTim9uxw', "new {models} were not looked for: it did not work this time")] }; }
     // and what else a loop does by itself, by the entities its intent references
     const refs = run.why ? [] : await loopRefs(loop.intent).catch(() => []), at = refs.length ? await born.idsOf(q, WORKS.map(w => w[0])).catch(() => ({})) : {};
-    for (const [handle, work, undone] of WORKS) if (refs.includes(at[handle.toLowerCase()])) try { run.more = [...(run.more || []), await work(site, me, loop, refs)]; }
+    for (const [handle, work, undone] of WORKS) if (refs.includes(at[handle.toLowerCase()])) try { run.more = [...(run.more || []), await work(site, me, loop, refs, minute)]; }
       catch (e) { console.error('[loops] #' + loop.hashtag + ' did not do the work of @' + handle + ': ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: [e instanceof pub.Say ? e.message : undone()] }]; }
     const told = () => { for (const x of run.synced) if (!x.told && ended.has(x.handle)) x.told = ended.get(x.handle); return loops.outcome(run); };
     const says = o => '[loops] #' + loop.hashtag + ' of member ' + me.id + (byHand ? ' was run by hand by member ' + starter : ' ran') + ': ' + (o.state === 'none' ? 'nothing to add or change' : o.state === 'open' ? 'under way' : o.state === 'trouble' ? 'not done' : 'something was added or changed')
@@ -208,8 +208,23 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
     ['PaceReading', (site, me) => pace.loopRun(site, me), () => Sx('SayTheMarketWasNotReadItDidNotWorkThisTime11fu', "the market was not read: it did not work this time")],      // how booked the market of each home is, asked of its pricing tool (apps/7930787.js)
     ['NewEmojis', (site, me) => newEmojiRun(site, me), () => Sx('SayNewEmojisWereNotLookedForItDidNotWorkThisTim4evr', "new emojis were not looked for: it did not work this time")],
     ['LawCheck', async (site, me) => (lawCheck ? lawCheck.run(site, me) : { found: [], trouble: [] }), () => Sx('SayTheOfficialTextsOfTheLawWereNotLookedAtItDid5u5a', "the official texts of the law were not looked at: it did not work this time")],      // the pages the rules of Genie Law stand on (apps/9347229.check.js)
-    ['CodeCheck', (site, me, loop) => codeCheck.loopRun(site, me, loop), () => Sx('SayTheCodeWasNotCheckedItDidNotWorkThisTime5xw0', "the code was not checked: it did not work this time")]      // parts of the code read by an AI model, its changes in a pull request (apps/3904406.codecheck.js)
+    ['CodeCheck', (site, me, loop, refs, minute) => codeCheck.loopRun(site, me, loop, minute * 60000), () => Sx('SayTheCodeWasNotCheckedItDidNotWorkThisTime5xw0', "the code was not checked: it did not work this time")]      // parts of the code read by an AI model, its changes in a pull request that waits, or goes live by itself (apps/3904406.codecheck.js, codeDue)
   ];
+  // What the check of the code put on its way: merged once every test passes, and taken back where the live code fails since (apps/3904406.codecheck.js, settle). As the writer of its loop. Nothing more of a
+  // loop that is paused goes live, and what went live is still looked after
+  async function codeDue() {
+    const all = await codeCheck.waiting(), paused = await loopPaused(all.map(w => w.intent)), did = [];
+    for (const w of all) if (w.sha || !paused.has(w.intent)) {
+      const loop = (await loopNamed(w.by)).find(l => l.intent === w.intent && !l.why); if (!loop) continue;
+      const [dom] = await mench.interactions(q, { id: loop.version }, 'entity_domain AS domain'), by = Number(await born.idOf(q, 'Loops').catch(() => 0));
+      await inNameOf(loop.creator, dom ? dom.domain : 0, async (site, me) => {
+        const o = await codeCheck.settle(site, me, loop, w); if (!o) return;
+        const value = [...o.found, ...o.trouble].join('; ').slice(0, 1500); did.push('#' + loop.hashtag + ': ' + value);
+        await viewOf(site, by || me.id, me, loop, Math.floor(Date.now() / 60000), { state: o.trouble.length ? 'trouble' : 'found', value });
+      });
+    }
+    return did.join('; ');
+  }
   // Unicode's list of today, and what is new in it (apps/7755079.js)
   async function newEmojiRun(site, me) {
     if (!(await can(me.id, 'MayImportFacts').catch(() => false))) throw new pub.Say(refused());
@@ -534,5 +549,5 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
     const mine = loopClock.runs().filter(r => r.began), long = mine.filter(r => Date.now() - r.began > 1800000).map(r => ({ hashtag: r.hashtag, minutes: Math.round((Date.now() - r.began) / 60000) }));
     return { loops: all.length, paused: all.filter(l => paused.has(l.intent)).length, open: open.length, running: mine.length, waiting, long, ...loopClock.counts() };
   }
-  return { loopNamed, loopsWork, loopsDid, loopsEnd, loopLinks, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopNotebook, loopCheck, loopsStand, loopRead, runStates, viewOf, oursOf, starts };
+  return { loopNamed, loopsWork, loopsDid, loopsEnd, loopLinks, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopNotebook, loopCheck, loopsStand, loopRead, runStates, viewOf, oursOf, starts, codeDue };
 };

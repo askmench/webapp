@@ -33,6 +33,7 @@ const ACCEPTED = {
     '/^apps\\/(\\d+)\\./', '/\\.(?:closest|matches)\\(([^()]*(?:\\([^()]*\\)[^()]*)*)\\)/g', '/^  (?:async )?(?:function|const|let) ([\\w$]+)/', '/const APP_VIEWS = \\{([^}]*)\\}/', '/const OPENS = \\{([^}]*)\\}/g',      // how the page's code is written, which pageparts.js reads
     '/^#(compose|keep|lead)=/',                                     // the addresses Mench for Chrome opens the site at
     '/^free\\b/i',                                             // "Free until 2026-12-15", as the index of models writes a promotion
+    '/\\b(?:(?:rights|readers|sitekey)\\.\\w+|(?:can|may[A-Z]\\w*|allowed|holds|seeable|readable|refused|Refuse|lock|unlock|seal\\w*|blind)(?=\\()|(?:LIMITS|limits|private\\w*|secret\\w*|password\\w*)\\b)/g',      // what this code calls whatever looks after who may see or do something: no model changes how often it is asked (apps/3904406.codecheck.js)
     '/\\{\\{today(?:([+-])(\\d{1,4}))?(?::(time|seconds|ms))?\\}\\}/gi',      // a day, as an intent that describes a connector asks for one
     '/^(text|number|url|email|tel|date|time|datetime-local|month|color)$/', '/^(node_modules|\\.git|genie|coverage|extension)$/', '/mench\\.append|advisory|nextval|setval|random\\(|FOR UPDATE/'],
   born: ['/^icon[a-z0-9]/', '/^icon/', '/^@?\\s*(say|words)/i', '/(id|username|domain|scope)$/', '/(versions|models)$/', '/(versions|imagemodels|videomodels)$/', '/imagemodels$/', '/videomodels$/'],

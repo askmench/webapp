@@ -18,7 +18,8 @@ const run = (id, conclusion, s, status = 'completed') => ({ id, status, conclusi
   r = await on({ tests: () => [run(1, 'success', '10')], proof: () => [run(3, 'failure', '31')], failed: 3, log: log('ok   1 a name', 'NOT  3 the order of a menu: the page is handed no such menu', 'ok   4 a picture', '##[error]Process completed with exit code 1.') });
   assert.deepStrictEqual([r.failed, r.said], [['proof'], ['ok   tests', 'NOT  proof (failure): the run 3', '     NOT  3 the order of a menu: the page is handed no such menu']]);
   r = await on({ tests: () => [run(1, 'failure', '10')], proof: () => assert.fail('no proof begins'), failed: 1, log: log('✔ a run that could not do its work', 'FAILED: a name', '  it is another', 'ok') }); assert.deepStrictEqual([r.failed, r.said.slice(1)], [['tests'], ['     FAILED: a name', '       it is another']]);
+  r = await on({ tests: () => [run(1, 'success', '10')], proof: () => [run(4, 'success', '50'), run(3, 'cancelled', '31')] }); assert.deepStrictEqual([r.failed, r.said], [[], ['ok   tests', 'ok   proof']], 'one that waited for its turn while somebody else pushed is not the word on it');
   await assert.rejects(on({ tests: () => [] }), /not done with the tests yet/);
   assert.deepStrictEqual(why(log('a.js(2,18): error TS2554: Expected 0 arguments, but got 1.')), ['a.js(2,18): error TS2554: Expected 0 arguments, but got 1.']); assert.deepStrictEqual(why(log('npm notice', '##[error]The runner was lost')), ['##[error]The runner was lost']);
-  console.log('pushed: 5 tests passed');
+  console.log('pushed: 6 tests passed');
 })().catch(e => { console.error(e); process.exit(1); });

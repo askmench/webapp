@@ -3,7 +3,7 @@
 const assert = require('assert'), crypto = require('crypto'), test = require('node:test');
 const check = require('./3904406.codecheck'), github = require('./3303'), pub = require('../publish');
 require('../skills').stub();
-const { partsOf, slice, answerOf, apply, mayChange } = check;
+const { codeOf, cut, sum, answerOf, wrongIn, apply, mayChange, guards } = check;
 
 const hex = n => String(n).padStart(40, '0'), NOW = Date.parse('2026-12-25T22:00:00Z');
 // A stand-in for GitHub: one repository, what each commit and each branch of it holds, and everything it was sent
@@ -17,14 +17,20 @@ function pretend(files) {
     let x;
     if (u.pathname === '/user/repos') return j(u.searchParams.get('page') === '1' ? [{ id: 99, full_name: 'askmench/webapp', default_branch: 'main' }] : []);
     if (rest === '/pulls' && o.method === 'GET') return j(state.pulls.filter(p => p.state !== 'closed'));
+    if ((x = /^\/compare\/main\.\.\.(.+)$/.exec(rest))) { const all = []; for (let c = state.commits.find(y => y.sha === state.branches[x[1]]); c; c = state.commits.find(y => y.sha === c.parent)) all.unshift({ sha: c.sha, commit: { message: c.message } }); return j({ commits: all }); }
+    if ((x = /^\/pulls\/(\d+)$/.exec(rest)) && o.method === 'GET') return j(state.pulls.find(p => p.number === Number(x[1])));
+    if ((x = /^\/pulls\/(\d+)\/commits$/.exec(rest))) return j((state.left || []).map(message => ({ commit: { message } })));
+    if ((x = /^\/pulls\/(\d+)\/merge$/.exec(rest))) { if (state.unfit) return j({ message: 'Pull Request is not mergeable' }, 405); const was = state.branches.main; state.branches.main = hex(500); held.set(hex(500), state.merges || held.get(was)); state.parents = { [hex(500)]: was }; state.pulls[0].state = 'closed'; return j({ merged: true, sha: hex(500) }); }
+    if ((x = /^\/commits\/(\w+)\/check-runs$/.exec(rest))) return j({ check_runs: (state.runs || {})[x[1]] || [] });
+    if ((x = /^\/git\/commits\/(\w+)$/.exec(rest)) && o.method === 'GET') return j({ sha: x[1], committer: { date: state.at }, parents: [{ sha: (state.parents || {})[x[1]] }] });
     if ((x = /^\/pulls\/(\d+)$/.exec(rest)) && o.method === 'PATCH') { Object.assign(state.pulls.find(p => p.number === Number(x[1])), body); return j({}); }
-    if ((x = /^\/commits\/(\w+)\/status$/.exec(rest))) return j({ state: (state.status || {})[x[1]] || 'pending' });
-    if (rest === '/pulls') { const made = { number: 7, html_url: 'https://github.com/askmench/webapp/pull/7', head: { ref: body.head }, base: { ref: body.base } }; state.pulls.push(made); return j(made, 201); }
+    if ((x = /^\/commits\/(\w+)\/status$/.exec(rest))) { const s = (state.status || {})[x[1]]; return j({ state: s === 'success' ? 'failure' : s || 'pending', statuses: s ? [{ context: 'another', state: 'failure' }, { context: 'trial', state: s }] : [] }); }
+    if (rest === '/pulls') { const made = { number: 7, state: 'open', title: body.title, body: body.body, html_url: 'https://github.com/askmench/webapp/pull/7', head: { ref: body.head, sha: state.branches[body.head] }, base: { ref: body.base } }; state.pulls.push(made); return j(made, 201); }
     if ((x = /^\/git\/ref\/heads\/(.+)$/.exec(rest))) { const at = state.branches[decodeURIComponent(x[1])]; return at ? j({ object: { sha: at } }) : j({ message: 'Not Found' }, 404); }
     if ((x = /^\/git\/trees\/(.+)$/.exec(rest))) return j({ sha: x[1], tree: Object.entries(held.get(x[1])).map(([path, words]) => ({ path, mode: '100644', type: 'blob', sha: sha(words), size: Buffer.byteLength(words) })) });
     if ((x = /^\/git\/blobs\/(.+)$/.exec(rest))) return j({ content: Buffer.from(blobs.get(x[1])).toString('base64'), encoding: 'base64' });
     if (rest === '/git/trees') {
-      const made = hex(++state.n); held.set(made, { ...held.get(body.base_tree), ...Object.fromEntries(body.tree.map(f => [f.path, f.content])) }); return j({ sha: made }, 201); }
+      const made = hex(++state.n); held.set(made, { ...held.get(body.base_tree), ...Object.fromEntries(body.tree.map(f => [f.path, f.sha ? blobs.get(f.sha) : f.content])) }); for (const f of body.tree) if (f.sha === null) delete held.get(made)[f.path]; return j({ sha: made }, 201); }
     if (rest === '/git/commits') {
       if (state.refuse && state.refuse(body)) return j({ message: 'Server Error' }, 500);
       const made = hex(++state.n); held.set(made, held.get(body.tree)); state.commits.push({ sha: made, message: body.message, parent: body.parents[0] }); return j({ sha: made }, 201); }
@@ -33,22 +39,25 @@ function pretend(files) {
     return j({ message: 'Not Found' }, 404);
   };
   state.of = branch => held.get(state.branches[branch]);      // the files as a branch holds them
+  state.push = files => { held.set(hex(++state.n), files); state.branches.main = hex(state.n); };      // somebody else's push
   return state;
 }
-// A loop's run over that stand-in, with a model that answers each part with what `answers` says of it
-function setUp(files, answers, { may = 'write', before = 0, line = '' } = {}) {
-  const gh = pretend(files), asked = [], adapter = github({ fetch: gh.fetch, gap: 0, sleep: async () => {} });
-  const q = async sql => /^SELECT value FROM mench\.active_links/.test(sql) ? (line ? [{ value: line }] : []) : /count\(\*\)::int AS n/.test(sql) ? [{ n: before }]
-    : /SELECT u\.handle/.test(sql) ? [{ handle: 'CodeCheck' }, { handle: 'Claude' }] : /SELECT handle FROM/.test(sql) ? [{ handle: 'CodeCheck' }] : [];
+// A loop's run over that stand-in, with a model that answers each part with what `answers` says of it, and a second look with what `looks` does. `read`: what stands on the list of what was read,
+// [file, what the part adds up to, minutes ago]; `line`: how many the loop says a run reads; `live`: it says that its changes go live by themselves; `way`: what is on its way
+function setUp(files, answers, { may = 'write', read = [], line = '', live = false, way = [], looks = () => ({ wrong: [] }) } = {}) {
+  const gh = pretend(files), asked = [], wrote = [], gone = [], adapter = github({ fetch: gh.fetch, gap: 0, sleep: async () => {} });
+  const q = async (sql, args) => /^SELECT mench\.append\(\$1, \$2, \$3/.test(sql) ? (wrote.push(Object.fromEntries([...sql.matchAll(/p_(\w+) => \$(\d+)/g)].map(m => [m[1], args[m[2] - 1]]))), [{ id: 900 + wrote.length }]) : /^SELECT mench\.append\(/.test(sql) ? (gone.push(args[2]), [{ id: 1 }])
+    : /^SELECT l\.id, l\.num, l\.value, c\.time/.test(sql) ? read.map(([value, num, ago = 9999], i) => ({ id: 10 + i, num: String(num), value, time: new Date(NOW - ago * 60000).toISOString() })) : /^SELECT l\.id, l\.intent_out, l\.num/.test(sql) ? way
+    : /^SELECT id FROM mench\.active_links/.test(sql) ? (live ? [{ id: 1 }] : []) : /^SELECT value FROM mench\.active_links/.test(sql) ? (line ? [{ value: line }] : []) : /SELECT u\.handle/.test(sql) ? [{ handle: 'CodeCheck' }, { handle: 'Claude' }] : /SELECT handle FROM/.test(sql) ? [{ handle: 'CodeCheck' }] : [];
   const ai = {
     resolveModel: async (me, typed) => typed === 'CodeCheck' ? null : { app: { handle: 'Claude' }, model: 'claude-x', name: 'Claude X', how: typed ? 'chosen' : 'default' },
-    aside: async (site, me, o) => { asked.push(o); return { text: o.reshape(JSON.stringify(answers(o))), hashtag: 'part-' + asked.length, by: { name: 'Claude X 2' } }; }
+    aside: async (site, me, o) => { asked.push(o); const text = o.reshape(JSON.stringify((/^A second look/.test(o.title) ? looks : answers)(o))); if (!text) throw new pub.Say('an answer that could not be read'); return { text, id: 700 + asked.length, hashtag: 'part-' + asked.length, by: { name: 'Claude X 2' } }; }
   };
-  const acts = { named: async () => [{ conn: { id: 1, handle: 'MyGitHub' }, acts: adapter.acts, may: new Map([['PMSRepositories', may]]), things: [] }] };
-  const run = check({ q, ai, acts, pms: { clientFor: async () => adapter.open({ lane: 'test', token: 'gho_1' }), engine: { pmsIdOf: async () => '' } },
-    documents: { read: async () => null, markdown: () => '' }, born: { idOf: async (_, handle) => ({ CodeCheck: 9, LoopRun: 7 })[handle] }, now: () => NOW,
-    types: async () => ({ byId: new Map([[31834, { prefix: '', sign: '##' }]]) }) });
-  return { gh, asked, run: () => run.loopRun({ id: 1, host: 'mench.com' }, { id: 5, handle: 'Shervin' }, { intent: 100, hashtag: 'CheckTheCode' }) };
+  const acts = { named: async () => [{ conn: { id: 1, handle: 'MyGitHub' }, acts: adapter.acts, may: new Map([['PMSRepositories', may]]), things: [] }] }, HAS = { codecheck: 9, goesliveoncetested: 11, codeonitsway: 12 };
+  const it = check({ q, ai, acts, pms: { clientFor: async () => adapter.open({ lane: 'test', token: 'gho_1' }), engine: { pmsIdOf: async () => '' } },
+    documents: { read: async () => null, markdown: () => '' }, born: { idsOf: async (_, list) => Object.fromEntries(list.map(h => [h.toLowerCase(), HAS[h.toLowerCase()]])) }, now: () => NOW,
+    types: async () => ({ byId: new Map([[31834, { prefix: '', sign: '##' }]]) }) }), site = { id: 1, host: 'mench.com' }, me = { id: 5, handle: 'Shervin' }, loop = { intent: 100, hashtag: 'CheckTheCode' };
+  return { gh, asked, wrote, gone, run: () => it.loopRun(site, me, loop), waiting: it.waiting, settle: (sha = '') => it.settle(site, me, loop, { link: 77, intent: 100, by: 5, pull: 7, sha }) };
 }
 const nothing = { says: '', changes: [], found: [], left: [] };
 const FILES = () => ({ 'a.js': "'use strict';\nconst STATES = ['open', 'done'];\nmodule.exports = STATES;\n", 'b.js': 'module.exports = 1;\n',
@@ -58,15 +67,16 @@ const CHANGE = { says: 'The states of a loop are read from Mench', left: ['wheth
   { path: 'tray.js', find: '  entities: [\n', replace: "  entities: [\n    { handle: 'LoopStates' },\n" },
   { path: 'a.test.js', content: '// no test\n' }] };
 
-test('the code is read in parts, in the order of its files, and never the tests, the schema, the site key or the tray', () => {
-  const files = new Map(['b.js', 'a.js', 'a.test.js', 'db/keep.js', 'tools/words.js', 'sitekey.js', 'tray.js', 'extension/suffixes.js', 'web/styles.css', 'huge.js']
-    .map(path => [path, { sha: path, size: path === 'a.js' ? 90000 : path === 'huge.js' ? 2e6 : 100 }]));
-  assert.deepStrictEqual(partsOf(files).map(u => u.path + ' ' + u.part + '/' + u.of), ['a.js 1/3', 'a.js 2/3', 'a.js 3/3', 'b.js 1/1']);
+test('the code is read in the order of its files, and never the tests, the schema, the site key, who may do what or the tray', () => {
+  const files = new Map(['b.js', 'a.js', 'a.test.js', 'db/keep.js', 'tools/words.js', 'sitekey.js', 'rights.js', 'tray.js', 'extension/suffixes.js', 'web/styles.css', 'huge.js'].map(path => [path, { sha: path, size: path === 'huge.js' ? 2e6 : 100 }]));
+  assert.deepStrictEqual(codeOf(files).map(x => x[0]), ['a.js', 'b.js']);
 });
 
-test('the parts of a file hold every line of it once', () => {
-  const words = Array.from({ length: 700 }, (_, i) => 'line ' + i + ' ' + 'x'.repeat(i % 90)).join('\n') + '\n';
-  assert.strictEqual([1, 2, 3].map(i => slice(words, i, 3)).join('\n'), words);
+test('the parts of a file hold every line of it once, none is longer than one question, and what is changed in one leaves the others as they were', () => {
+  const lines = Array.from({ length: 4000 }, (_, i) => 'line ' + i + ' ' + 'x'.repeat(i % 90)), parts = cut(lines.join('\n') + '\n'), of = list => new Set(list.map(sum));
+  assert.strictEqual(parts.join('\n'), lines.join('\n') + '\n'); assert.ok(parts.length > 4 && parts.every(p => p.length < 40000), String(parts.map(p => p.length)));
+  const was = of(parts), now = cut([...lines.slice(0, 50), 'one more', ...lines.slice(50)].join('\n') + '\n'); assert.ok(now.filter(p => !was.has(sum(p))).length <= 2, 'read again: ' + now.filter(p => !was.has(sum(p))).length + ' of ' + now.length);
+  assert.deepStrictEqual(cut(''), ['']); assert.strictEqual(cut('x'.repeat(90000)).length, 1, 'a line is never cut');
 });
 
 test('an answer is read with or without a fence, and one that says no changes at all is not an answer', () => {
@@ -98,6 +108,7 @@ test('a run asks a model about each part, and puts its changes in a pull request
   const out = await t.run();
   assert.deepStrictEqual(t.asked.map(o => o.title), ['The code check of a.js, part 1 of 1', 'The code check of b.js, part 1 of 1']);
   assert.deepStrictEqual([t.asked[0].app, t.asked[0].limits, t.asked[0].more, t.asked[0].refs], ['Claude', [';@5'], ['##CheckTheCode'], ['CodeCheck']]);
+  assert.deepStrictEqual(t.wrote, [{ entity_out: 9, intent_in: 100, intent_out: 701, num: sum(FILES()['a.js']), value: 'a.js' }, { entity_out: 9, intent_in: 100, intent_out: 702, num: sum(FILES()['b.js']), value: 'b.js' }], 'which part was read stands on Mench');
   assert.strictEqual(t.gh.branches.main, hex(1), 'main is where it was');
   assert.deepStrictEqual(Object.keys(t.gh.branches), ['main', 'loop/code-202612252200']);
   assert.deepStrictEqual([t.gh.pulls[0].head.ref, t.gh.pulls[0].base.ref], ['loop/code-202612252200', 'main']);
@@ -131,15 +142,13 @@ test('a pull request of the loop whose tests fail is closed, and the run goes on
   assert.ok(t.asked.length > 0, 'the next parts are read');
 });
 
-test('each run goes on after the parts read before it, as many as the loop says, and begins again after the last', async () => {
-  const third = setUp(FILES(), () => nothing, { before: 2, line: '1' });
-  await third.run();
-  assert.deepStrictEqual(third.asked.map(o => o.title), ['The code check of a.js, part 1 of 1']);
-  const second = setUp(FILES(), () => nothing, { before: 1, line: '1' });
-  const out = await second.run();
-  assert.deepStrictEqual(second.asked.map(o => o.title), ['The code check of b.js, part 1 of 1']);
-  assert.match(out.found[0], /nothing to change/);
-  assert.ok(!second.gh.sent.some(s => s.method !== 'GET'), 'nothing is written');
+test('a run reads what was not read yet, as many parts as the loop says, and once all of it was read only what changed since, the longest unread first', async () => {
+  const files = { ...FILES(), 'c.js': 'module.exports = 3;\n', 'd.js': 'module.exports = 4;\n' }, at = p => [p, sum(files[p])], old = p => [p, 1], titles = async (read, line) => { const t = setUp(files, () => nothing, { read, line }); const out = await t.run(); return [t.asked.map(o => o.title.replace(/The code check of |, part.*/g, '')).join(' '), out.found[0], t.gh.sent.some(s => s.method !== 'GET')]; };
+  assert.deepStrictEqual((await titles([], '2'))[0], 'a.js b.js'); assert.deepStrictEqual((await titles([at('a.js')], '2'))[0], 'b.js c.js'); assert.deepStrictEqual((await titles([at('a.js'), at('b.js'), at('c.js')], '2'))[0], 'd.js', 'it does not begin again while something was never read');
+  const [read, said, sent] = await titles([at('a.js'), old('c.js'), old('b.js'), at('d.js')], '30'); assert.deepStrictEqual([read, said, sent], ['c.js b.js', 'nothing to change in what was read', false], 'and nothing is written at GitHub');
+  assert.deepStrictEqual(await titles(['a.js', 'b.js', 'c.js', 'd.js'].map(at), '30'), ['', undefined, false], 'nothing changed: no model is asked');
+  assert.deepStrictEqual((await titles(['a.js', 'b.js', 'c.js', 'd.js', 'a.js'].map(old), '30'))[0].split(' ').length, 3, 'what changed is read as many at a time as a loop reads that says no number');
+  assert.deepStrictEqual((await titles([[...at('a.js'), 0]], '2'))[0], 'b.js', 'what this run read before a restart cut it off counts');
 });
 
 test('a connection that only reads is said, and nothing is asked', async () => {
@@ -176,4 +185,48 @@ test('a commit GitHub will not take is said, and the others stand', async () => 
   assert.match(out.trouble.join(' '), /a\.js: the change was not committed/);
   assert.deepStrictEqual(t.gh.commits.map(c => c.message.split('\n')[0]), ['Two, not one']);
   assert.match(out.found[0], /changed the code, for you to merge: Two, not one http/);
+});
+
+/* ---------- going live by itself ---------- */
+const LIVE = { ...CHANGE, changes: CHANGE.changes.slice(0, 2) }, TWO = { ...nothing, says: 'Two, not one', changes: [{ path: 'b.js', find: 'exports = 1', replace: 'exports = 2' }] };
+test('a loop that says so puts its changes on their way: each is looked at twice, one found wrong and one that touches who may do something are left to a person', async () => {
+  const t = setUp({ ...FILES(), 'c.js': 'if (rights.may(me)) go();\n' }, o => o.title.includes('a.js') ? LIVE : o.title.includes('b.js') ? TWO : { ...nothing, says: 'Shorter', changes: [{ path: 'c.js', find: 'if (rights.may(me)) ', replace: '' }] },
+    { live: true, looks: o => ({ wrong: o.title.includes('b.js') ? [{ change: 1, why: 'two is not one' }] : [] }) });
+  t.gh.pulls.push({ number: 3, state: 'open', html_url: 'https://github.com/askmench/webapp/pull/3', head: { ref: check.BRANCH + '1', sha: hex(3) } });      // (one that waits holds nothing up)
+  const out = await t.run(), looks = t.asked.filter(o => /^A second look/.test(o.title));
+  assert.deepStrictEqual(looks.map(o => o.title), ['A second look at what would change in a.js, part 1 of 1', 'A second look at what would change in b.js, part 1 of 1']);
+  assert.match(looks[0].text, /^1\. a\.js\nTHE LINES BEFORE IT:\n'use strict';\n\nTHE PASSAGE AS IT IS:\nconst STATES = \['open', 'done'\];\nTHE PASSAGE AS IT WOULD BE:\nconst STATES = under\('LoopStates'\);\nTHE LINES AFTER IT:\n\nmodule/);
+  assert.deepStrictEqual(t.gh.commits.map(c => c.message.split('\n')[0]), ['The states of a loop are read from Mench']); assert.strictEqual(t.gh.branches.main, hex(1));
+  assert.deepStrictEqual(t.wrote[t.wrote.length - 1], { entity_out: 12, intent_out: 100, num: 7 }, 'that it is on its way stands on Mench');
+  assert.match(out.found.join(' '), /What passes every test goes live by itself: https.*\/pull\/7/); assert.match(out.found.join(' '), /touches who may see or do something was not made: Shorter/); assert.match(out.found.join(' '), /a second look left out a change: Two, not one \(1: two is not one\)/);
+  assert.strictEqual(guards('// it can\ncan(me)'), guards('can(me)')); assert.notStrictEqual(guards('can(me)'), guards('true')); assert.deepStrictEqual([wrongIn('{"wrong":[]}'), wrongIn('fine')], [[], null]);
+});
+
+test('nothing goes live before GitHub says that every test passes; then what is left on the branch is merged, and said', async () => {
+  const t = setUp(FILES(), () => LIVE, { live: true, way: [{ id: '77', intent_out: '100', num: '7', value: null, by: '5' }] }); assert.deepStrictEqual(await t.waiting(), [{ link: 77, intent: 100, by: 5, pull: 7, sha: '' }]);
+  const at = ago => new Date(NOW - ago * 3600000).toISOString(), pull = { number: 7, state: 'open', html_url: 'https://github.com/askmench/webapp/pull/7', head: { ref: check.BRANCH + '1', sha: hex(3) }, created_at: at(1), updated_at: at(1) }; t.gh.pulls.push(pull);
+  assert.strictEqual(await t.settle(), null); assert.ok(!t.gh.sent.some(s => s.method !== 'GET'), 'GitHub has not said yet');
+  pull.updated_at = at(6); assert.strictEqual(await t.settle(), null); assert.deepStrictEqual(t.gh.sent.filter(s => s.method === 'PATCH').map(s => s.body.state), ['closed', 'open'], 'no word in five hours: tried once more'); pull.updated_at = at(0);
+  t.gh.status = { [hex(3)]: 'success' }; t.gh.left = ['The states of a loop are read from Mench\n\nRun by', 'Two, not one']; t.gh.unfit = true; assert.strictEqual(await t.settle(), null, 'main moved on, and it no longer fits'); assert.deepStrictEqual(t.gone, []);
+  t.gh.unfit = false; const out = await t.settle(), merge = t.gh.sent.find(s => s.method === 'PUT' && s.path.endsWith('/merge')); assert.deepStrictEqual(out, { found: ['went live: The states of a loop are read from Mench; Two, not one https://github.com/askmench/webapp/pull/7'], trouble: [] });
+  assert.deepStrictEqual([merge.body.sha, merge.body.merge_method], [hex(3), 'merge']); assert.match(merge.body.commit_message, /Run by the loop #CheckTheCode of @Shervin/); assert.deepStrictEqual(t.wrote, [{ entity_out: 12, intent_out: 100, num: 7, value: hex(500), replaces: 77 }]);
+});
+
+test('where none of them passes, where somebody closed it and where the loop no longer says so, nothing goes live and nothing waits', async () => {
+  for (const [live, pull, status, says] of [[true, {}, 'failure', /none of the changes passes every test/], [true, { state: 'closed' }, 'success', null], [false, {}, 'success', null], [true, { created_at: new Date(NOW - 25 * 3600000).toISOString() }, 'pending', /could not be put live within a day/]]) {
+    const t = setUp(FILES(), () => LIVE, { live }), at = new Date(NOW).toISOString(); t.gh.pulls.push({ number: 7, state: 'open', html_url: 'x', head: { ref: check.BRANCH + '1', sha: hex(3) }, created_at: at, updated_at: at, ...pull }); t.gh.status = { [hex(3)]: status };
+    const out = await t.settle(); assert.ok(says ? says.test([...out.found, ...out.trouble].join()) : out === null, String(says)); assert.deepStrictEqual(t.gone, [77]); assert.ok(!t.gh.sent.some(s => s.method === 'PUT'));
+  }
+});
+
+test('what went live is taken back where the live code fails its tests since, file by file as it was, and never over what somebody changed after it', async () => {
+  const was = FILES(), is = { ...was, 'a.js': 'broken', 'new.test.js': 'x' }; delete is['b.js'];
+  const live = (runs, before = [], today = is) => { const t = setUp(was, () => nothing, { live: true }); t.gh.merges = is; t.gh.pulls.push({ number: 7 }); return t.gh.fetch('https://api.github.com/repos/askmench/webapp/pulls/7/merge', { method: 'PUT', body: '{}' }).then(() => { t.gh.at = new Date(NOW - 1200000).toISOString(); t.gh.runs = { [hex(500)]: runs, [hex(1)]: before }; if (today !== is) t.gh.push({ ...is, ...today }); t.gh.sent.length = 0; return t; }); };
+  const run = (name, conclusion, status = 'completed') => ({ name, conclusion, status });
+  let t = await live([run('tests', 'success'), run('proof', null, 'in_progress')]); assert.strictEqual(await t.settle(hex(500)), null); assert.deepStrictEqual(t.gone, [], 'GitHub is not done');
+  t = await live([run('tests', 'success'), run('proof', 'success')]); assert.strictEqual(await t.settle(hex(500)), null); assert.deepStrictEqual(t.gone, [77], 'all is well, and nothing waits');
+  t = await live([run('tests', 'failure')], [run('tests', 'failure')]); assert.strictEqual(await t.settle(hex(500)), null, 'it failed before as well'); assert.ok(!t.gh.sent.some(s => s.method !== 'GET'));
+  t = await live([run('tests', 'failure'), run('proof', 'success')], [run('tests', 'success')]); assert.match((await t.settle(hex(500))).trouble[0], /^taken back: tests failed since pull request #7 went live$/); assert.deepStrictEqual(t.gh.of('main'), was); assert.match(t.gh.commits[0].message, /^What pull request #7 put live is taken back: tests fails since\n\nRun by/); assert.deepStrictEqual(t.gone, [77]);
+  t = await live([run('tests', 'failure')], [], { 'a.js': 'mended' }); assert.match((await t.settle(hex(500))).trouble[0], /somebody changed a\.js since, so it was not taken back/); assert.strictEqual(t.gh.commits.length, 0);
+  t = await live([run('tests', 'failure')], [], { 'c.js': 'new' }); assert.match((await t.settle(hex(500))).trouble[0], /^taken back/); assert.deepStrictEqual(t.gh.of('main'), { ...was, 'c.js': 'new' }, 'what somebody else wrote beside it stays');
 });
