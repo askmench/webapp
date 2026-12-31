@@ -341,3 +341,15 @@ the panel before the setting is added */
 /* naming an intent at the first press of Publish */
 .naming { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .naming .tagin { margin-top: 0; }
+.wkeptsay { margin: 0 10px 0 auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.wkeptsay + .wrx { margin-left: 0; }
+.wkept { margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; }
+.wkept p { margin: 0 0 2px; font-size: 13px; color: var(--muted); }
+.wkept ul { list-style: none; margin: 0; padding: 0; max-height: 190px; overflow: auto; }
+.wkept li { display: flex; align-items: center; gap: 4px; }
+.wkept [data-kpgo] { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; padding: 7px 6px; border-radius: 8px; text-align: left; }
+.wkept [data-kpgo]:hover { background: var(--hover); }
+.wkept b { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
+.wkept small { flex: none; font-size: 13px; color: var(--muted); }
+.wkept .ins { color: var(--muted); }
+.wkept .ins .ic, .wkept .ins i { width: 13px; height: 13px; font-size: 13px; }

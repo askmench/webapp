@@ -53,7 +53,7 @@
       if (kept.error) { msg.textContent = kept.error; btn.disabled = false; return; }
       const r = await post('/api/intents', { text: fullText(words), hashtag: f.hashtag.value.trim(), edit: draft.edit, ...(options ? { options, multi: !!draft.poll.multi } : {}), ...(draft.reply && draft.pub ? { public: true } : {}), ...(many ? { sure: true } : {}) });      // public: a reply its writer made public (readers.js); sure: they have seen the price of asking so many
       if (!r.ok) { msg.textContent = r.error || Tx('SayThatWasNotPublished', "That was not published"); btn.disabled = false; return; }
-      sentOpen.clear();
+      sentOpen.clear(); kpDone();
       const saved = !!draft.edit, replied = draft.reply, was = draft.tag || '', win = $('wr'), opens = saved || replied ? '' : draft.open || ''; draft = BLANK();
       // an agent the intent names that was not sent it (apps/5707369.a2aout.js), and why: its connection may only be read, say
       const notAsked = x => (x.held || []).slice(0, 3).map(h => Tx('SayWasNotAsked712c', ". @{} was not asked: {}", String(h.handle || ''), String(h.why || ''))).join('');

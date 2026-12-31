@@ -1728,7 +1728,7 @@ const whoMay = require('./apps/10957'), openTo = whoMay({ q, pool, home: () => H
 const session = require('./apps/4269.session')({ admins: ADMINS, given: rights.of, kept, pool, q, sign, letIn: (...a) => byLink.stands(...a) });
 const quiet = e => ((e && e.name ? e.name + ': ' : '') + String((e && e.message) || e)).replace(/\S+@\S+/g, '[address]').replace(/\+?\d[\d\s().-]{6,}\d/g, '[number]').slice(0, 240);
 Object.assign(api, require('./apps/33292')({ LEGEND, asWord, legend, q, typesNow, under }));      // Stats
-const { drafts, draftSave, draftUnread } = require('./apps/44403.drafts')({ LEGEND, beat, pool, q, quiet });      // New: its drafts
+const { drafts, draftSave, draftUnread } = require('./apps/44403.drafts')({ pool, q, quiet });      // New: what a member began to write
 
 /* ---------- a new member ---------- */
 // What the earlier platform wrote when someone joined, written the same way: the entity, with a picture drawn from

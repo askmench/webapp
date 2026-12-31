@@ -140,7 +140,7 @@
     // opens with the title still to write above a reference, comes after it)
     return '<form class="write" data-write novalidate><div class="compose">' + avatar(ME) + '<div>'
       + (draft.reply ? '<p class="reto">' + icon('comment') + ' <span data-reword>' + esc(replyIs()) + '</span> <a class="tag" href="/' + esc(draft.reply) + '">#' + esc(draft.reply) + '</a></p><div class="rewho" id="rewho" hidden></div>' : '')      // (#rewho: which AI answers it, writing.js hearsSync)
-      + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="' + longest('CharactersInAnIntent') + '" placeholder="' + (draft.as ? Hx('SayWhatIsRight', "What is right") : draft.reply ? esc(replyIs()) : Hx('SayWhatDoYouWantToShare6ryh', "What do you want to share?")) + '" aria-label="' + Hx('SayText', "Text") + '" aria-autocomplete="list" aria-controls="sug">\n' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div>' + (draft.help || '')
+      + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="' + longest('CharactersInAnIntent') + '" placeholder="' + (draft.as ? Hx('SayWhatIsRight', "What is right") : draft.reply ? esc(replyIs()) : Hx('SayWhatDoYouWantToShare6ryh', "What do you want to share?")) + '" aria-label="' + Hx('SayText', "Text") + '" aria-autocomplete="list" aria-controls="sug">\n' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div><div class="wkept" id="wkept" hidden></div>' + (draft.help || '')
       + (draft.edit ? tagLine() : '')
       + '<div class="pollin" id="pollin">' + pollIn() + '</div>'
       + '<div class="upbar" id="upbar" role="status" aria-live="polite" hidden></div><div class="uppre" id="uppre"></div>'
@@ -312,8 +312,6 @@
     if (!t || !t.ok) return { error: (t && t.error) || Tx('SayThatDidNotGoThroughYourTextIsStillHereTryAga6oqy', "That did not go through. Your text is still here: try again in a moment.") };
     return { lines: [...t.handles.map(h => '@' + h), ...tags] };
   }
-  /* Drafts and scheduling. A new intent can be kept for later or given a time to be published. Both are kept on
-     Mench, read by their writer alone; the list opens under the writing bar. */
   writeOpen = windowOnce(writeOpen, o => !!(o && o.edit));    // an intent to change is read before the window opens (page/onewindow.js)
   async function writeOpen(o = {}) {
     if (!ME) return go(loginFor());
@@ -337,10 +335,10 @@
     if (!d) {
       d = document.createElement('dialog'); d.id = 'wr'; d.className = 'dlg wr'; document.body.appendChild(d);
       d.addEventListener('close', () => { spvEnd(); wfree(); if (wanchor.ro) { wanchor.ro.disconnect(); wanchor.ro = null; } d.innerHTML = ''; delete d.dataset.app; d.style.marginTop = ''; d.style.marginBottom = ''; d.style.height = ''; });      // (a window held in place for an open menu is centred again the next time)
-      // closed by its X (or Escape), never by a press beside it; with words not yet published or saved, it asks first
+      // closed by its X (or Escape), never by a press beside it. Words not yet published or saved are kept (kpLeave); where they cannot be, it asks first
       const leave = async () => {
         const ta = $('ta'), now = ta ? ta.value : '', begun = !!d.dataset.given && now === d.dataset.was, changed = draft.edit ? now !== (d.dataset.was || '') : (!!now.trim() && !begun) || !!draft.poll;      // (begun: nothing stands there but what the window was opened with)
-        if (changed && !(await sure(draft.edit ? Tx('SayCloseWithoutSaving2yf9', "Close without saving?") : Tx('SayCloseWithoutPublishing1yzy', "Close without publishing?"), Tx('SayClose', "Close"), draft.edit ? Tx('SayWhatYouChangedHereIsNotSaved0t2n', "What you changed here is not saved.") : Tx('SayWhatYouWroteHereIsLostToKeepItSaveItAsADraft4dpg', "What you wrote here is lost. To keep it, save it as {a draft} first.")))) return;
+        if (changed && !(await kpLeave()) && !(await sure(draft.edit ? Tx('SayCloseWithoutSaving2yf9', "Close without saving?") : Tx('SayCloseWithoutPublishing1yzy', "Close without publishing?"), Tx('SayClose', "Close"), draft.edit ? Tx('SayWhatYouChangedHereIsNotSaved0t2n', "What you changed here is not saved.") : Tx('SayWhatYouWroteHereCouldNotBeKeptAndIsLost7djl', "What you wrote here could not be kept, and is lost.")))) return;
         if (changed || begun) draft = BLANK();
         d.close();
       };
@@ -352,7 +350,7 @@
     { const app = draft.edit ? 'IdeaEditor' : 'NewIdea', arrives = !(d.open && d.dataset.app === app); d.dataset.app = app; if (arrives) setTimeout(() => appLoaded(app), 0); }
     const title = draft.edit ? W('IdeaEditor') + ' #' + draft.tag : draft.reply ? replyIs() : o.called || W('NewIdea');      // (called: what is written, where it is more than an intent: a new skill, a new loop)
     d.setAttribute('aria-label', title);
-    d.innerHTML = '<div class="wrhead"><h2>' + (draft.reply ? icon('comment') : pic(draft.edit ? 'IdeaEditor' : 'NewIdea', 'feather')) + '<span' + (draft.reply ? ' data-reword' : '') + '>' + esc(title) + '</span></h2><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>' + composeForm();
+    d.innerHTML = '<div class="wrhead"><h2>' + (draft.reply ? icon('comment') : pic(draft.edit ? 'IdeaEditor' : 'NewIdea', 'feather')) + '<span' + (draft.reply ? ' data-reword' : '') + '>' + esc(title) + '</span></h2><small class="wkeptsay" id="wkeptsay" role="status"></small><button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div>' + composeForm();
     if (!d.open) d.showModal();
     const ta = $('ta'); grow(ta); ta.focus(); const at = o.atStart ? 0 : ta.value.length; ta.setSelectionRange(at, at); plan();
     pickSync(aiRefs(ta.value)); hearsSync(aiRefs(ta.value));      // what Reply and Space say, where the words reference some already (an intent being changed); and who answers a reply
@@ -360,7 +358,7 @@
     { const t = $('ta'); if (t) { whoDue(); lockSync(t.value); } }
     if (ME && (LEGEND.lists || {}).spaces) spaceData().then(() => { const t = $('ta'); if (t) { whoDue(); lockSync(t.value); } }, () => {});      // the member's spaces: the button that says who reads the intent names one of them
     refData();      // the kinds of link the plus menu lists, read while the member starts to write, so they open at once
-
+    kpOpen();
   }
   document.addEventListener('click', e => {
     const r = e.target.closest('[data-reply-to]'); if (!r && !e.target.closest('[data-compose]')) return;
