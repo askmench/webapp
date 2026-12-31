@@ -41,7 +41,7 @@ module.exports = ({ q, pool, log = () => {}, changed = () => {} }) => {
     const idOf = v => (typeof v === 'string' && v.startsWith('=') ? by.get(v.slice(1)) : typeof v === 'string' && v.startsWith('@') ? N(at[low(v.slice(1))]) : N(v)) || 0, left = [];
     const work = async run => {
       // which are there: by their number, by what they are known by elsewhere, or by their handle
-      const nums = new Map(); for (const x of all) for (const s of x.same) if (s.num && idOf(s.of)) nums.set(idOf(s.of), [...(nums.get(idOf(s.of)) || []), s.num]);
+      const nums = new Map(); for (const x of all) for (const s of x.same) { if (!s.num) continue; const of = idOf(s.of); if (!of) continue; if (!nums.has(of)) nums.set(of, []); nums.get(of).push(s.num); }
       const known = new Map(); for (const [of, list] of nums) for (const l of await mench.links(run, { entity_in: of, num: list, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.num, l.entity_out')) known.set(of + ':' + l.num, N(l.entity_out));
       const names = [...new Set(all.flatMap(x => x.handles.map(low)))], had = names.length ? await mench.entities(run, { named: names }, 'id, handle, name') : [], holder = new Map(had.map(u => [low(u.handle), u])), taken = new Set(holder.keys());
       for (const x of all) { x.is = x.id || x.same.map(s => known.get(idOf(s.of) + ':' + s.num)).find(Boolean) || (x.own && x.handles[0] && holder.has(low(x.handles[0])) ? N(holder.get(low(x.handles[0])).id) : 0); if (x.is) by.set(x.key, x.is); }
