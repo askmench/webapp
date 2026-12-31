@@ -8,9 +8,9 @@ Tick the chapters you want. Or read all of it as one page: https://mench.com/doc
 
 The same few parts make very different things.
 
-[@ManyWaysOn](https://s3foundation.s3.us-west-2.amazonaws.com/m/6aa75814b5288cc8b2ec87791efb24159836afc3b38e7dec6cf0d5c7ada6c258.mp4)
+[@ManyWaysOnBefore](https://s3foundation.s3.us-west-2.amazonaws.com/m/6aa75814b5288cc8b2ec87791efb24159836afc3b38e7dec6cf0d5c7ada6c258.mp4)
 
-#SeeWhatPeopleMakeWithMench @ManyWaysOn
+#SeeWhatPeopleMakeWithMench @ManyWaysOnBefore
 
 ### Give every idea an address of its own
 
