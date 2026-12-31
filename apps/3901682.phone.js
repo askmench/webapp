@@ -51,6 +51,7 @@ const words = () => ({
   offline: Sx('SayNoSignalAsOf71ug', "No signal. As of {}", '{}'), nosignal: Sx('SayNoSignal', "No signal"), waiting: Sx('SayWaitingToBeSent22ni', "Waiting to be sent: {}", '{}'), unsent: Sx('SayNotSentYet', "Not sent yet"), tooold: Sx('SayThisPhoneHasHadNoSignalForDaysConnectItToSee1xll', "This phone has had no signal for {} days. Connect it to see your {tasks} again", '{}'), notsent: Sx('SayThisWasNotSaved6s0b', "This was not saved: {}", '{}'), retry: Sx('SayTryAgain', "Try again"), dismiss: Sx('SayDismiss', "Dismiss"), getting: Sx('SayGettingYourTasks', "Getting your {tasks}"),
   starts: Sx('SayStartsAt55yl', "Starts at {}", '{}'), dueat: Sx('SayDueAt6yo8', "Due at {}", '{}'), next: Sx('SayNext', "Next"), nonext: Sx('SayNothingIsPlanned', "Nothing is planned"), remindertitle: Sx('SayBeforeATaskBegins', "Before {a task} begins"), website: Sx('SayOpenOnTheWebsite', "Open on the website"), you: Sx('SayYou', "You"), newmessage: Sx('SayNewMessage', "New {message}"), unread: Sx('SayUnread', "Unread"), settings: Sx('SaySettings', "Settings")
 });
+const FILES = ['apple-app-site-association', 'assetlinks.json'];      // where Apple and Google look for the app of a site
 const ID$ = v => { const id = N(v); return Number.isSafeInteger(id) && id > 0 ? id : 0; }, digest = v => crypto.createHash('sha1').update(v).digest('base64url');
 
 /* q, pool, pub, born: as everywhere.  readable(me)  the words of a query for the intents (`p`) a member may open.  hidden(a)  the same for the links (`a`) whose value nobody is told
@@ -125,6 +126,16 @@ module.exports = ({ q, pub, born, readable, hidden, menu, under, face, tasks, ta
 
   /** GET /api/phone/site: what an app is made with, and shows before anybody has signed in there: what the site is called and wears, and the words of the app */
   async function about(site) { const says = words(); return { ok: true, site: { id: N(site.id), ...await face(site) }, words: says, said: digest(JSON.stringify(says)).slice(0, 8) }; }
+
+  /** What Apple and Google ask a site for, so that a link to it opens its own app on a phone that has it: `file` is what stands behind /.well-known/. Which app that is, the site says on Mench (@AppOnIPhone, @AppOnAndroid). null where it says none
+      @param {{ id: number }} site @param {string} file */
+  async function opens(site, file) {
+    const apple = file === FILES[0], field = N(await born.idOf(q, apple ? 'AppOnIPhone' : 'AppOnAndroid')) || 0, [l] = field ? await mench.links(q, { entity_in: field, entity_out: N(site.id), entity_type: INCLUDE, alone: true, value: mench.SOME }, 'l.value', 'l.id DESC', 1) : [];
+    const [app, ...prints] = String((l && l.value) || '').trim().split(/[\s,]+/).filter(Boolean); if (!app || (!apple && !prints.length)) return null;
+    if (!apple) return [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: app, sha256_cert_fingerprints: prints } }];
+    const k = await keys(), at = (await menu(site)).filter(a => [k.tasks, k.operations, k.messages].includes(a.id)).map(a => '/' + low(a.handle));      // (only the apps that are made for phones: every other page of the site stays with the browser)
+    return { applinks: { details: [{ appIDs: [app], components: at.flatMap(p => [{ '/': p }, { '/': p + '/*' }]) }] } };
+  }
 
   /** POST /api/phone/read */
   async function read(site, me, body = {}) {
@@ -201,6 +212,6 @@ module.exports = ({ q, pub, born, readable, hidden, menu, under, face, tasks, ta
     }
     return { ok: true, did: out };
   }
-  return { about, read, write, scope, whole, keys, words };
+  return { about, opens, read, write, scope, whole, keys, words };
 };
-Object.assign(module.exports, { NAMED, TYPES, words });
+Object.assign(module.exports, { NAMED, TYPES, FILES, words });
