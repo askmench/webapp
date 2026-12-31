@@ -6,12 +6,14 @@
   // What a site's home states under its name (@HomeFacts): each with its name and value as Mench gives them, leading
   // to the intent that explains it, or to the entity itself
   const heroFacts = () => (SITE.facts || []).length ? '<p class="hfacts">' + SITE.facts.map(f => '<a class="hfact" href="' + esc(f.intent ? '/' + f.intent : '/@' + f.handle) + '"><span>' + esc(f.name) + '</span><b>' + esc(f.value) + '</b></a>').join('') + '</p>' : '';
+  // The privacy policy and the terms stand under the left menu (.law, sent with the page: apps/14565.js). A phone shows no left menu, so there they stand under the title
+  const heroLaw = () => { const two = document.querySelector('.railkeep .law'); return two ? two.outerHTML : ''; };
   const grove = { path: null, grown: false, stop: null };      // where the reader is in the tree of the home page
   function groveHtml(forest) {
     const hint = ofItself('HomeTree'), more = word('LearnMore');
     return '<section class="grove' + (ME ? ' brief' : '') + '" id="grove">'
       + '<div class="hero"><div>' + siteLogo('l') + '<h2>' + esc(SITE.name) + '</h2><p>' + esc(SITE.tagline || '') + '</p>' + heroFacts()
-      + '<div class="go">' + (more && LEGEND.about ? '<a class="btn" href="' + appOn('doc', LEGEND.about) + '">' + esc(more.name) + icon('arrow-right') + '</a>' : '') + (ME ? '' : '<a class="btn line" href="' + urlOf('login') + '">' + esc(W('login')) + '</a>') + '</div></div></div>'
+      + '<div class="go">' + (more && LEGEND.about ? '<a class="btn" href="' + appOn('doc', LEGEND.about) + '">' + esc(more.name) + icon('arrow-right') + '</a>' : '') + (ME ? '' : '<a class="btn line" href="' + urlOf('login') + '">' + esc(W('login')) + '</a>') + '</div>' + heroLaw() + '</div></div>'
       + '<div class="trail" id="trail" aria-live="polite"></div>'
       + '<div class="canopy" id="canopy" role="group" aria-label="' + esc(hint || SITE.name) + '" tabindex="-1"><svg class="edges" aria-hidden="true"></svg></div>'
       + '<a class="down" href="#feed" data-down aria-label="' + esc(W('intents')) + '">' + icon('chevron-down') + '</a></section>';
@@ -153,7 +155,7 @@
   views.home = async () => {
     if (SITE.homeKind === 'genie') return late('genieHome');      // a site Mench lists under @GenieHome opens on what Genie does (apps/7970506.page.js)
     const bg = SITE.background || '';
-    const hero = '<div class="hero' + (bg ? ' lit' : '') + '"><div>' + siteLogo('l') + '<h2>' + esc(SITE.name) + '</h2><p>' + esc(SITE.tagline || '') + '</p>' + heroFacts() + '</div></div>';
+    const hero = '<div class="hero' + (bg ? ' lit' : '') + '"><div>' + siteLogo('l') + '<h2>' + esc(SITE.name) + '</h2><p>' + esc(SITE.tagline || '') + '</p>' + heroFacts() + heroLaw() + '</div></div>';
     // a site Mench lists under @HomeTree opens on its own intents as a tree; with nothing to walk it opens as any other
     const [feed, forest] = await Promise.all([get('/api/feed'), SITE.homeKind === 'tree' ? get('/api/forest').catch(() => null) : null]);
     const walk = !!forest && !!forest.roots && forest.roots.length > 0;

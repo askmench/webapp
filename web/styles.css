@@ -422,6 +422,11 @@ div.rel:hover { background: none; }
 
 /* ---------- the logo at the top of the menu leads home; on the home page it steps aside for the page's own ---------- */
 body.at-home .rail .brand { visibility: hidden; }
+/* the privacy policy and the terms, right below the left menu of Mench's own home page; under its title on a phone, which shows no left menu (apps/14565.js) */
+.law { display: none; } body.at-home .railkeep .law { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; padding: 0 12px; font-size: 12.5px; line-height: 1.35; }
+.law a { color: inherit; opacity: .92; } .law a:hover { opacity: 1; text-decoration: underline; } body.lit .railkeep .law { filter: var(--halo); }
+body.folded.at-home .railkeep .law { flex-direction: column; align-items: center; padding: 0; font-size: 10px; text-align: center; }
+@media (max-width: 690px) { .hero p.law { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 16px 0 0; font-size: 14px; } }
 .sheet { border-collapse: separate; border-spacing: 0; font-size: 14px; white-space: nowrap; }
 .sheet th, .sheet td { padding: 7px 10px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); text-align: left; vertical-align: top; background: var(--bg); }
 .sheet thead th { position: sticky; top: 0; z-index: 2; font-weight: 600; cursor: pointer; vertical-align: bottom; max-width: 150px; }

@@ -86,3 +86,4 @@ body.ink-dark .grove .down { color: #000; filter: none; }
 }
 @media (prefers-reduced-motion: reduce) { .grove .down { animation: none; } }
 @keyframes nd-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
+.grove .hero p.law { font-size: 14px; }      /* the privacy policy and the terms, on a phone (heroLaw) */
