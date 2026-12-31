@@ -2914,6 +2914,8 @@ async function start() {
     // What the server does by itself from here on is its background jobs (apps/6172865.js, and the list above start()): loops when
     // their minute comes, AI batches and agents' tasks as they come back, a month's Genie invoices once it is over, the
     // test cases by the clock. Each is set going here, counted, said in the log, and shown in Background View.
+    // what went wrong on the servers of the last day, and from here on every time something does (apps/3904955.errors.js)
+    born.idsOf(q, ['ErrorsThatCame', 'TestCases']).then(at => errors.keep({ q, pool, site: HOME.id, list: Number(at.errorsthatcame) || 0, app: Number(at.testcases) || 0, as: work => asApp('TestCases', work) })).then(n => { if (n) console.log('[errors] ' + n + ' of the last day are known here'); }).catch(failed('errors', 'what went wrong before was not read: '));
     jobs.start();
     born.idOf(q, born.OWNER).then(by => require('./apps/3898679.sharp').wear({ q, pool, site: HOME.id, by: Number(by) || 0 })).then(n => { if (n) { beat.at = 0; console.log('[icons] ' + n + ' entities wear their icon in its usual style'); } }).catch(failed('icons', 'the sharp ones were not changed: '));      // (once)
     asApp('PMSImporter', () => pms.watch()).catch(() => {});      // and the connections a member set to update by themselves are looked at every few minutes

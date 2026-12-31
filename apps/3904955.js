@@ -380,7 +380,7 @@ const RUN = {
   // an error that comes back again and again, whatever it is: the log alone would be the only one to know (3904955.errors.js)
   async TestErrorsQuiet(x) {
     const again = x.errors();
-    return again.length ? fail(again.map(e => Sx('SayTimesWithinADay9oig', "{} times within a day: {}", e.times, e.kind)).join('; ')) : pass(Sx('SayNoErrorCameAgainAndAgainSinceTheServerStarte6cf9', "No error came again and again since the server started"));
+    return again.length ? fail(again.map(e => Sx('SayTimesWithinADay9oig', "{} times within a day: {}", e.times, e.kind)).join('; ')) : pass(Sx('SayNoErrorCameAgainAndAgainWithinTheLastDay', "No error came again and again within the last day"));
   },
   async TestServerSteady(x) {
     const starts = await x.starts(), now = x.now(), code = x.code(), HOUR = 3600000;

@@ -29,9 +29,8 @@ const born = require('../born'), pub = require('../publish'), spaces = require('
 const entities = require('../entities'), skills = require('../skills'), { may, refused, theirs, mayAll } = require('../rights'), { SHAPE } = require('./7688806');
 const { ENTITY, INTENT, REMOVAL, INCLUDE, REPLY, EMAIL, PHONE, IMAGE, VIDEO, AUDIO } = require('../ids'), { sorted } = require('./5840354.share');
 
-const N = Number, DAY = 86400000, AT_ONCE = 300, FEW = 40, KNOWN = 25000, ACTION = 'MayEraseEntities', NAMES = ['AsksToBeErased', 'ToBeErased', 'StaysWhenErased', 'PMSConnections', 'PMSCompanyOf', 'SignedOutEverywhere', 'VaultEntry', 'SaysOfTwo'];
+const N = Number, DAY = 86400000, AT_ONCE = 300, FEW = 40, KNOWN = 25000, ACTION = 'MayEraseEntities', NAMES = ['AsksToBeErased', 'ToBeErased', 'ErasingRemindedOn', 'StaysWhenErased', 'PMSConnections', 'PMSCompanyOf', 'SignedOutEverywhere', 'VaultEntry', 'SaysOfTwo'];
 const MAY = require('../numbers')({ wait: 'DaysUntilErased', most: 'DaysErasingMayTake', copies: 'DaysACopyIsKept', asks: 'TimesErasingIsAskedADay', why: 'CharactersInADescription' });
-const reminded = require('./6172865.handover').map('erasing', new Map());      // a request → the day whoever may give it was last written to about it
 const BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`, NODE = a => `num_nonnulls(${a}.entity_in, ${a}.entity_out, ${a}.intent_in, ${a}.intent_out) = 1`, LIVE = a => `EXISTS (SELECT 1 FROM mench.active_links ll WHERE ll.id = ${a}.id)`;
 const ids$ = rows => rows.map(r => N(r.id)), losers = value => [...String(value || '').matchAll(/ @(\d+)/g)].map(m => N(m[1]));      // the spaces a request names after its day
 
@@ -167,6 +166,8 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, mayEr
     return { ok: true, entity: { handle: u.handle, name: u.name || '', cover: u.cover || '' }, own, needsYes: own && !may(me, ACTION), why, day: await dayOf(await ahead(w)), wait: MAY.wait, copies: MAY.copies, asked: asked ? { day: asked.day } : null, waits: w ? { day: w.day } : null, told: await reached(id), tells: (await losses(x)).filter(s => near(x.p, s.id, [...x.ids, N(me.id)]).length).map(s => '@' + s.handle), from: x.conns.filter(c => c.live && !x.own.includes(c) && c.id === N(u.creator)).map(c => '@' + c.handle)[0] || '',
       goes: { intents: live(x.intents), work: live(x.intents.filter(r => r.work)), shared: [...x.shared.values()].reduce((n, k) => n + k, 0), answers: live(x.answers), files: x.made.filter(r => r.live && r.file).length, made: x.made.filter(r => r.live && !r.file && !x.own.some(c => c.id === r.id)).length, connections: x.own.filter(c => c.live).length }, stays: x.stays };
   }
+  // nobody waits any more: when they were last spoken of is said no more either (firstToday)
+  const over = async (run, site, me, id) => { const list = (await born.idsOf(q, NAMES)).erasingremindedon, had = list ? await mench.links(run, { entity_in: list, entity_out: id, entity_type: INCLUDE, alone: true }, 'l.id') : []; if (had.length) await mench.takeBack(run, site.id, me.id, ids$(had)); };
   // how often that was asked for in a day (each time others are written to)
   const often = async (run, list, id) => { const [had] = await mench.interactions(run, { entity_in: list, entity_out: id, entity_type: INCLUDE, alone: true, if: `c.time > now() - interval '1 day'` }, 'count(*)::int AS n');
     if (had.n >= MAY.asks) throw new Say(Sx('SayThatWasAskedForTimesInADayAskAgainTomorrow0x1i', "That was asked for {} times in a day. Ask again tomorrow", had.n)); };
@@ -189,7 +190,7 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, mayEr
     const day = await dayOf(await ahead(await waiting(id))), list = await losses(x);
     await write(async run => {
       await twice(run, [at.tobeerased]); await often(run, at.tobeerased, id); const w = await waiting(id, run);
-      await mench.write(run, site.id, me.id, INCLUDE, { entity_in: at.tobeerased, entity_out: id, value: [day, ...list.map(s => '@' + s.id)].join(' '), replaces: w && w.link });      // (a yes takes the place of what was asked for)
+      await mench.write(run, site.id, me.id, INCLUDE, { entity_in: at.tobeerased, entity_out: id, value: [day, ...list.map(s => '@' + s.id)].join(' '), replaces: w && w.link }); await over(run, site, me, id);      // (a yes takes the place of what was asked for)
     });
     moved(); log('[erase] member ' + me.id + ' said that ' + (own ? 'they' : 'entity ' + id) + ' be erased on ' + day);
     await say(id, { site, subject: Sx('SayYouWillBeErasedFromOn8pef', "You will be erased from {} on {}", site.name, day), text: [Sx('SayMenchWasAskedToEraseYouItWillBeDoneOnWhoYouA3cxa', "{Mench} was asked to erase you. It will be done on {}: who you are here, what you wrote and the files you sent are blanked, and cannot be brought back.", day), TAKE_BACK(site, u), NOT_YOU()].join('\n\n') });
@@ -201,7 +202,7 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, mayEr
     const { u, own } = await subject(me, body.entity), id = N(u.id), why = String(body.why ?? '').replace(/\s+/g, ' ').trim().slice(0, MAY.why);
     if (own || !may(me, ACTION)) throw new pub.Refuse(refused());
     if (!why) throw new Say(Sx('SaySayWhySoThatTheyKnow8cla', "Say why, so that they know"));
-    const had = await write(async run => { const w = await waiting(id, run); if (w) await mench.takeBack(run, site.id, me.id, w.link); return w; });
+    const had = await write(async run => { const w = await waiting(id, run); if (w) { await mench.takeBack(run, site.id, me.id, w.link); await over(run, site, me, id); } return w; });
     if (!had) throw new Say(Sx('SayNobodyAskedForThatOrItIsDone8dqu', "Nobody asked for that, or it is done"));
     moved(); log('[erase] member ' + me.id + ' said no: entity ' + id + ' is not erased');
     await say(id, { site, subject: Sx('SayYouAreNotErasedFrom9wur', "You are not erased from {}", site.name), text: [Sx('SayYouAskedForItOnAnAdministratorSaidNoAndWhy2kp7', "You asked for it on {}. {An administrator} said no, and why:", had.day), why, Sx('SayEverythingOfYoursIsAsItWasYouCanAskAgainOnYo8514', "Everything of yours is as it was. You can ask again on your {profile}: {}", 'https://' + site.host + '/@' + u.handle)].join('\n\n') });
@@ -210,7 +211,7 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, mayEr
   /** Taken back, before a yes or before its day. body: { entity } */
   async function back(site, me, body) {
     const { u } = await subject(me, body.entity), id = N(u.id), at = await born.idsOf(q, NAMES);
-    const had = await write(async run => { const rows = await mench.links(run, { entity_in: [at.tobeerased, at.askstobeerased].filter(Boolean), entity_out: id, entity_type: INCLUDE, alone: true }, 'l.id, l.entity_in, l.value'); for (const l of rows) await mench.takeBack(run, site.id, me.id, l.id); return rows; });
+    const had = await write(async run => { const rows = await mench.links(run, { entity_in: [at.tobeerased, at.askstobeerased].filter(Boolean), entity_out: id, entity_type: INCLUDE, alone: true }, 'l.id, l.entity_in, l.value'); for (const l of rows) await mench.takeBack(run, site.id, me.id, l.id); if (rows.length) await over(run, site, me, id); return rows; });
     if (!had.length) throw new Say(Sx('SayNobodyAskedForThatOrItIsDone8dqu', "Nobody asked for that, or it is done"));
     moved(); log('[erase] member ' + me.id + ' took it back that entity ' + id + ' be erased');
     const p = await spaces.now(), list = [...new Set(had.flatMap(l => losers(l.value)))].filter(s => p.byId.has(s)).map(s => ({ id: s, handle: p.byId.get(s).handle }));
@@ -279,12 +280,17 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, mayEr
     });
     moved(); log('[erase] entity ' + id + ' is erased, as ' + (by === id ? 'they' : 'member ' + by) + ' asked: ' + sum.intents + ' intents and ' + sum.files + ' files');
   }
+  // Whether somebody's wait is spoken of for the first time today: the day stands on Mench (@ErasingRemindedOn), written before anybody is written to, so that no two servers do it both
+  async function firstToday(run, list, who, today) {
+    if (!list) return false; const [had] = await mench.links(run, { entity_in: list, entity_out: who, entity_type: INCLUDE, alone: true }, 'l.id, l.value', 'l.id + 0 DESC', 1); if (had && String(had.value) === today) return false;
+    await mench.write(run, home, home, INCLUDE, { entity_in: list, entity_out: who, value: today, replaces: had ? N(had.id) : undefined }); return true;
+  }
   // Whoever asked and waits for a yes: those who may say it are written to again each week, so that nobody is forgotten
   async function remind(at, today) {
     const [site] = await sites();
     for (const r of at.askstobeerased ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: at.askstobeerased, entity_type: INCLUDE, alone: true }, 'l.id, l.value, u.id AS who, u.handle', 'l.id') : []) {
-      const day = String(r.value).slice(0, 10), n = await since(day); if (!n || n % 7 || reminded.get(N(r.id)) === today) continue;
-      reminded.set(N(r.id), today); await after('WhenErasingWaitsForAYes', { waits: { site, id: N(r.who), handle: r.handle, day } });
+      const day = String(r.value).slice(0, 10), n = await since(day); if (!n || n % 7 || !(await write(run => firstToday(run, at.erasingremindedon, N(r.who), today)))) continue;
+      await after('WhenErasingWaitsForAYes', { waits: { site, id: N(r.who), handle: r.handle, day } });
     }
   }
   /** The job's turn: whoever's day has come */

@@ -526,6 +526,7 @@
  "FailuresThatAreToldAgain": 10,
  "TimesAsManyFailures": 3,
  "QuietMinutesOfTestCases": 40,
+ "ErrorsWrittenAnHour": 60,
  "ErrorsOfAKind": 3,
  "PeopleOnAPage": 60,
  "ReservationsOnAPage": 60,
