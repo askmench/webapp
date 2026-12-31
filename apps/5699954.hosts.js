@@ -89,27 +89,27 @@ module.exports = ({ q, portfolio, pms, rebook, reserve, editor, inbox, messaging
 
   const actions = require('../skills').actions;
   const Guesty = actions([
-    { key: 'reservation', is: 'SeeHowAReservationStands', kind: 'Reservations', takes: ['reservation'], run: async (client, g, { me, conn }) => {
+    { key: 'reservation', is: 'SeeHowAReservationStands', takes: ['reservation'], run: async (client, g, { me, conn }) => {
       const { b } = await bookingOf(me, conn, g.reservation), row = { code: b.code, guest: b.guest, listing: home(b.listing), arrives: b.in, leaves: b.out, nights: b.nights, guests: b.guests, status: b.status, channel: b.ch, total: given(b.total) ? coin(b.total, b.cur) : '' }, may = await rebook.may(me, b.h);
       if (!may.can) return bare({ ...row, can_be_changed: false, why_not: may.site ? Sx('SayItWasBookedAtAndIsChangedThere9y6y', "It was booked at {}, and is changed there", may.site) : may.why || '' });
       const f = await as(() => rebook.form(me, { booking: b.h })), m = f.now.money || {}; return bare({ ...row, arrives: f.now.in, leaves: f.now.out, nights: f.now.nights, status: f.booking.status, leaves_at: f.leaves, fare: given(m.fare) ? coin(m.fare, m.cur) : '', total: given(m.total) ? coin(m.total, m.cur) : row.total, paid: m.paid ? coin(m.paid, m.cur) : '', can_be_changed: true, other_homes: f.homes.length });
     } },
-    { key: 'nights', is: 'SeeWhatHoldsTheNightsOfAListing', kind: 'Reservations', takes: ['listing', 'first_night', 'last_night?'], run: async (client, g, { me, conn }) => {
+    { key: 'nights', is: 'SeeWhatHoldsTheNightsOfAListing', takes: ['listing', 'first_night', 'last_night?'], run: async (client, g, { me, conn }) => {
       const { l } = await listingOf(me, conn, g.listing), from = dayOf(g.first_night), last = dayOf(g.last_night) || from; if (!from || last < from) refuse(Sx('SaySayTheFirstNightAndTheLastAs20261226And2026125l3', "Say the first night and the last, as 2026-12-26 and 2026-12-28")); const to = shift(from, Math.min(MOST.nights, Math.round((Date.parse(last) - Date.parse(from)) / DAY) + 1));
       const r = await as(() => rebook.held(me, { listing: l.h, in: from, out: to })), full = new Set(r.taken.flatMap(t => { const out = []; for (let d = t.from; d < t.to; d = shift(d, 1)) out.push(d); return out; })), free = []; for (let d = from; d < to; d = shift(d, 1)) if (!full.has(d)) free.push(d);
       return bare({ listing: home(l), first_night: from, last_night: shift(to, -1), free: free.length === r.nights ? 'every night' : free.join(', ') || 'none', taken: r.taken.map(t => bare({ first_night: t.from, last_night: shift(t.to, -1), by: t.guest || t.code || (t.why === 'booked' ? 'a reservation' : 'blocked'), code: t.code, why: t.note || (t.why === 'booked' ? '' : t.why) })) });
     } },
-    { key: 'listing', is: 'SeeWhatAListingSays', kind: 'Listings', takes: ['listing'], run: async (client, g, { me, conn }) => {
+    { key: 'listing', is: 'SeeWhatAListingSays', takes: ['listing'], run: async (client, g, { me, conn }) => {
       const { l } = await listingOf(me, conn, g.listing), own = await fieldsOf(me, conn, 'Listings'), had = (await pms.engine.valuesHeld(conn.id, [l.id], own.map(f => f.id))).get(l.id) || new Map(), custom = await fieldsOf(me, conn, 'ListingCustomFields').catch(() => []);
       return bare({ listing: home(l), fields: Object.fromEntries(own.map(f => [f.name, had.get(f.id) || ''])), custom_fields: custom.map(f => f.name) });
     } },
-    { key: 'change_nights', is: 'ChangeTheNightsOfAReservationOnceApproved', kind: 'Reservations', changes: true, takes: ['reservation', 'arrives?', 'leaves?', 'price?', 'fare?', 'why'], ...change('dates', async (g, { b }) => ({ in: dayOf(g.arrives) || b.in, out: dayOf(g.leaves) || b.out, ...priced(g) }), (p, who) => Sx('SayGiveOtherNightsAt6qlj', "Give {} other nights: {} → {} at {}", who, p.then.in, p.then.out, home(p.then.listing))) },
-    { key: 'change_home', is: 'MoveAReservationToAnotherHomeOnceApproved', kind: 'Reservations', changes: true, takes: ['reservation', 'listing', 'price?', 'fare?', 'why'], ...change('home', async (g, { me, conn }) => ({ listing: (await listingOf(me, conn, g.listing)).l.h, ...priced(g) }), (p, who) => Sx('SayMoveFromTo9p05', "Move {} from {} to {}", who, home(p.was.listing), home(p.then.listing))) },
-    { key: 'late_check_out', is: 'GiveALateCheckOutOnceApproved', kind: 'Reservations', changes: true, takes: ['reservation', 'time', 'charge?', 'why'], ...change('late', async g => ({ time: line(g.time, 8), amount: given(g.charge) ? String(g.charge) : '' }), (p, who) => (p.late.amount ? Sx('SayLateCheckOutForUntilCharged18w3', "Late check-out for {}: until {}, charged {}", who, p.late.time, coin(p.late.amount, (p.was.money || {}).cur)) : Sx('SayLateCheckOutForUntil1fg1', "Late check-out for {}: until {}", who, p.late.time))) },
-    { key: 'cancel_reservation', is: 'CancelAReservationOnceApproved', kind: 'Reservations', changes: true, takes: ['reservation', 'by?', 'why'], ...change('end', async g => ({ by: low(g.by) }), (p, who) => Sx('SayCancelAt8y1u', "Cancel {}: {} at {}", who, p.was.in + ' → ' + p.was.out, home(p.was.listing))) },
-    { key: 'block_nights', is: 'BlockNightsOnceApproved', kind: 'Reservations', changes: true, takes: ['listing', 'first_night', 'last_night?', 'reason?', 'why'], ...nights(false) },
-    { key: 'open_nights', is: 'OpenBlockedNightsOnceApproved', kind: 'Reservations', changes: true, takes: ['listing', 'first_night', 'last_night?', 'why?'], ...nights(true) },
-    { key: 'make_reservation', is: 'MakeAReservationOnceApproved', kind: 'Reservations', changes: true, takes: ['listing', 'arrives', 'leaves', 'guest', 'email?', 'phone?', 'adults?', 'children?', 'fare?', 'cleaning?', 'state?'],
+    { key: 'change_nights', is: 'ChangeTheNightsOfAReservationOnceApproved', takes: ['reservation', 'arrives?', 'leaves?', 'price?', 'fare?', 'why'], ...change('dates', async (g, { b }) => ({ in: dayOf(g.arrives) || b.in, out: dayOf(g.leaves) || b.out, ...priced(g) }), (p, who) => Sx('SayGiveOtherNightsAt6qlj', "Give {} other nights: {} → {} at {}", who, p.then.in, p.then.out, home(p.then.listing))) },
+    { key: 'change_home', is: 'MoveAReservationToAnotherHomeOnceApproved', takes: ['reservation', 'listing', 'price?', 'fare?', 'why'], ...change('home', async (g, { me, conn }) => ({ listing: (await listingOf(me, conn, g.listing)).l.h, ...priced(g) }), (p, who) => Sx('SayMoveFromTo9p05', "Move {} from {} to {}", who, home(p.was.listing), home(p.then.listing))) },
+    { key: 'late_check_out', is: 'GiveALateCheckOutOnceApproved', takes: ['reservation', 'time', 'charge?', 'why'], ...change('late', async g => ({ time: line(g.time, 8), amount: given(g.charge) ? String(g.charge) : '' }), (p, who) => (p.late.amount ? Sx('SayLateCheckOutForUntilCharged18w3', "Late check-out for {}: until {}, charged {}", who, p.late.time, coin(p.late.amount, (p.was.money || {}).cur)) : Sx('SayLateCheckOutForUntil1fg1', "Late check-out for {}: until {}", who, p.late.time))) },
+    { key: 'cancel_reservation', is: 'CancelAReservationOnceApproved', takes: ['reservation', 'by?', 'why'], ...change('end', async g => ({ by: low(g.by) }), (p, who) => Sx('SayCancelAt8y1u', "Cancel {}: {} at {}", who, p.was.in + ' → ' + p.was.out, home(p.was.listing))) },
+    { key: 'block_nights', is: 'BlockNightsOnceApproved', takes: ['listing', 'first_night', 'last_night?', 'reason?', 'why'], ...nights(false) },
+    { key: 'open_nights', is: 'OpenBlockedNightsOnceApproved', takes: ['listing', 'first_night', 'last_night?', 'why?'], ...nights(true) },
+    { key: 'make_reservation', is: 'MakeAReservationOnceApproved', takes: ['listing', 'arrives', 'leaves', 'guest', 'email?', 'phone?', 'adults?', 'children?', 'fare?', 'cleaning?', 'state?'],
       plan: async (client, g, { me, site, conn }) => {
         const { P, l } = await listingOf(me, conn, g.listing), name = line(g.guest, 120); let guest = null;
         if (given(g.email) || given(g.phone)) { const [first, ...rest] = name.split(' '); guest = { first, last: rest.join(' '), email: line(g.email, 200), phone: line(g.phone, 40) }; }
@@ -119,31 +119,31 @@ module.exports = ({ q, portfolio, pms, rebook, reserve, editor, inbox, messaging
         return { on: home(l), with: want, says: Sx('SayMakeAReservationForAt6cu5', "Make {a reservation} for {} at {}: {} → {}", p.guest.name, home(l), p.in, p.out), shows: [{ path: home(l), what: 'change', lines: ['+' + stay(p), '+' + p.guest.name + ', ' + Sx('SayAdultsChildren1kz2', "{} adults, {} children", p.guests.adults, p.guests.children), '+' + p.status, ...(p.fare === null || p.fare === undefined ? [] : ['+' + Sx('SayFare58g1', "Fare {}", coin(p.fare, p.cur))]), ...p.warnings.map(w => ' ' + w)] }] };
       },
       run: async (client, w, { me, site }) => { const r = await as(() => reserve.make(site, me, { ...w, confirm: true })); return { said: Sx('SayMadeIt7flt', "{} made it: {}", r.app, r.made.code || '') }; } },
-    { key: 'answer_guest', is: 'AnswerAGuestOnceApproved', kind: 'Conversations', changes: true, takes: ['reservation', 'words'],
+    { key: 'answer_guest', is: 'AnswerAGuestOnceApproved', takes: ['reservation', 'words'],
       plan: async (client, g, { me, conn }) => {
         const { b } = await bookingOf(me, conn, g.reservation), text = String(g.words ?? '').replace(/\r/g, '').trim(); if (!text) refuse(Sx('SaySayWhatToWrite', "Say what to write"));
         const { about } = await portfolio.reservation(me, b.h), [chat] = await inbox.about(me, about); if (!chat) refuse(Sx('SayThereIsNoConversationWithYet3b1e', "There is no {conversation} with {} yet", b.guest || b.code)); const can = await as(() => messaging.about(null, me, chat.tag)); if (!can.can || !can.can.text) refuse(can.why || Sx('SayThatConversationCannotBeAnsweredFromHere', "That {conversation} cannot be answered from here")); if (can.most && text.length > can.most) refuse(Sx('SayAnAnswerIsCharactersAtMost4bva', "An answer is {} characters at most", can.most));
         const way = (can.ways || [])[0]; return { on: b.guest || b.code, with: { thread: chat.tag, text, ...(way ? { way: way.key } : {}) }, says: way ? Sx('SayWriteToBy8fna', "Write to {} by {}", b.guest || b.code, way.name) : Sx('SayWriteTo5yvr', "Write to {}", b.guest || b.code), shows: [{ path: [b.guest, b.code, home(b.listing)].filter(Boolean).join(' · '), what: 'change', lines: text.split('\n').map(x => '+' + x) }] };
       },
       run: async (client, w, { me, site }) => { await as(() => messaging.send(site, me, w)); return { said: Sx('SaySent', "Sent") }; } },
-    { key: 'change_listing', is: 'ChangeAListingOnceApproved', kind: 'Listings', changes: true, takes: ['listing', 'field', 'to'], ...field('Listings') },
-    { key: 'change_custom_field', is: 'ChangeACustomFieldOnceApproved', kind: 'ListingCustomFields', changes: true, takes: ['listing', 'field', 'to'], ...field('ListingCustomFields') }
+    { key: 'change_listing', is: 'ChangeAListingOnceApproved', takes: ['listing', 'field', 'to'], ...field('Listings') },
+    { key: 'change_custom_field', is: 'ChangeACustomFieldOnceApproved', takes: ['listing', 'field', 'to'], ...field('ListingCustomFields') }
   ]);
 
   const tool = (conn, l) => ({ connection: conn.handle, listing: l.h }), PRICE = { base: 'BasePrice', lowest: 'MinPrice', highest: 'MaxPrice' };
   const PriceLabs = actions([
-    { key: 'prices', is: 'SeeThePricesOfAListing', kind: 'Listings', takes: ['listing', 'first_night?', 'last_night?'], run: async (client, g, { me, site, conn }) => {
+    { key: 'prices', is: 'SeeThePricesOfAListing', takes: ['listing', 'first_night?', 'last_night?'], run: async (client, g, { me, site, conn }) => {
       const { l } = await listingOf(me, conn, g.listing, true), s = await as(() => pms.settings(site, me, tool(conn, l))), of = k => (s.holds.find(h => h.key === k) || {}).value, from = dayOf(g.first_night) || new Date().toISOString().slice(0, 10), last = dayOf(g.last_night) || (g.first_night ? from : shift(from, 13)), to = shift(from, Math.max(0, Math.min(MOST.nights, Math.round((Date.parse(last) - Date.parse(from)) / DAY) + 1) - 1));
       const by = await as(() => pms.nightly(me, conn.handle, l.h, from, to)); return bare({ listing: home(l), currency: by.currency || of('Currency'), base: of('BasePrice'), lowest: of('MinPrice'), highest: of('MaxPrice'), recommended_base: of('RecommendedBasePrice'), nights: (by.nights || []).map(n => bare({ night: n.day, price: n.price, shortest_stay: n.stay, demand: n.demand, booked_or_blocked: n.shut || undefined })) });
     } },
-    { key: 'change_price', is: 'ChangeABasePriceOnceApproved', kind: 'Listings', changes: true, takes: ['listing', 'base?', 'lowest?', 'highest?'],
+    { key: 'change_price', is: 'ChangeABasePriceOnceApproved', takes: ['listing', 'base?', 'lowest?', 'highest?'],
       plan: async (client, g, { me, site, conn }) => {
         const { l } = await listingOf(me, conn, g.listing, true), set = Object.fromEntries(Object.entries(PRICE).filter(([k]) => given(g[k])).map(([k, f]) => [f, String(g[k])])); if (!Object.keys(set).length) refuse(Sx('SaySayTheNewBaseLowestOrHighestPrice8nsm', "Say the new base, lowest or highest price")); const r = await as(() => pms.settings(site, me, { ...tool(conn, l), set }));
         if (!r.may) refuse(Sx('SayOnlyWhoeverMayConnectAppsSendsAChangeTo9pnt', "Only whoever may connect {apps} sends a change to {}", r.app)); if (!r.review.length) refuse(Sx('SayNothingWouldChangeAlreadyHoldsThis5eo7', "Nothing would change: {} already holds this", r.app));
         return { on: home(l), with: { ...tool(conn, l), set, seen: Object.fromEntries(r.review.map(c => [c.key, c.from])) }, says: Sx('Say1leh', "{}: {}", home(l), r.review.map(c => c.name + ' ' + (c.from || '–') + ' → ' + c.to).join(', ')), shows: [{ path: home(l), what: 'change', lines: r.review.flatMap(c => goes(c.from ? c.name + ' ' + c.from : '', c.name + ' ' + c.to)) }] };
       },
       run: async (client, w, { me, site }) => { const r = await as(() => pms.settings(site, me, { ...w, confirmed: true })); return { said: [r.took.length ? Sx('SayTookIt52ya', "{} took it", r.app) : '', ...r.kept.map(c => Sx('SayHolds1pnd', "{}: {} holds {}", c.name, r.app, c.holds || '–')), ...(r.errors || []).map(e => line(e, 200))].filter(Boolean).join('. ') }; } },
-    { key: 'change_night_prices', is: 'ChangeThePriceOfNightsOnceApproved', kind: 'Listings', changes: true, takes: ['listing', 'first_night', 'last_night?', 'percent?', 'price?', 'shortest_stay?', 'why'],
+    { key: 'change_night_prices', is: 'ChangeThePriceOfNightsOnceApproved', takes: ['listing', 'first_night', 'last_night?', 'percent?', 'price?', 'shortest_stay?', 'why'],
       plan: async (client, g, { me, site, conn }) => {
         const { l } = await listingOf(me, conn, g.listing, true), from = dayOf(g.first_night), last = dayOf(g.last_night) || from; if (!from || last < from) refuse(Sx('SaySayTheFirstNightAndTheLastAs20261226And2026125l3', "Say the first night and the last, as 2026-12-26 and 2026-12-28")); const days = Math.round((Date.parse(last) - Date.parse(from)) / DAY) + 1; if (days > MOST.nights) refuse(Sx('SayNightsAtTheMostAtOnce99h7', "{} nights at the most at once", MOST.nights));
         const stay$ = Math.round(N(g.shortest_stay) || 0), at = given(g.price) ? N(g.price) : 0, now = at ? new Map((await as(() => pms.nightly(me, conn.handle, l.h, from, last))).nights.map(n => [n.day, n.price])) : new Map(); if (given(g.price) && !(at > 0)) refuse(Sx('SayWriteAnAmountAsANumberLike4507twk', "Write an amount as a number, like 450"));
@@ -156,7 +156,7 @@ module.exports = ({ q, portfolio, pms, rebook, reserve, editor, inbox, messaging
   ]);
 
   const Twilio = actions([
-    { key: 'text', is: 'SendATextOnceApproved', kind: 'PMSTexts', changes: true, takes: ['to', 'words', 'from?'],
+    { key: 'text', is: 'SendATextOnceApproved', takes: ['to', 'words', 'from?'],
       plan: async (client, g, { me, site, conn }) => {
         const text = String(g.words ?? '').replace(/\r/g, '').trim(), asked = line(g.to, 120); if (!text) refuse(Sx('SaySayWhatToWrite', "Say what to write")); if (text.length > 1600) refuse(Sx('SayATextIs1600CharactersAtMost2li7', "A text is 1,600 characters at most"));
         let to = /^\+?[\d\s().-]{7,}$/.test(asked) ? sitekey.phone(asked) : '', name = to; if (!to) { const P = await homesOf(me), got = await portfolio.people(me, { q: asked }), p = meant((got.rows || []).filter(x => (P.person(x.h) || {}).phone), asked, x => x.name, x => [x.h, x.aka], Sx('SayNobodyCalledHasAPhoneOnMenchGiveTheNumberWit6nea', "Nobody called {} has a phone on {Mench}. Give the number, with its country code", asked || '?')); name = p.name; to = sitekey.phone(P.person(p.h).phone); }

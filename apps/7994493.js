@@ -31,7 +31,7 @@ const said = a => [a.name, a.address_line1, a.address_line2, [a.address_city, [a
 
 /** What an AI model may do with it, beside what its description looks up. Its skill is named as this file is read, so that the server reads it with all the others as it starts */
 const ACTS = require('../skills').actions([
-  { key: 'send_letter', is: 'SendALetterOnceApproved', kind: 'PMSAccount', changes: true, takes: ['name', 'street', 'unit?', 'city', 'state?', 'zip?', 'country?', 'from_name', 'from_street', 'from_unit?', 'from_city', 'from_state?', 'from_zip?', 'from_country?', 'words', 'use?'],
+  { key: 'send_letter', is: 'SendALetterOnceApproved', takes: ['name', 'street', 'unit?', 'city', 'state?', 'zip?', 'country?', 'from_name', 'from_street', 'from_unit?', 'from_city', 'from_state?', 'from_zip?', 'from_country?', 'words', 'use?'],
     plan: async (client, g) => {
       const to = addressOf(g), from = addressOf(g, 'from_'), words = String(g.words ?? '').replace(/\r/g, '').trim();
       if (!to) refuse(Sx('SaySayWhomTheLetterGoesToTheirNameTheStreetTheC5g44', "Say whom the letter goes to: their name, the street, the city, and in the United States the state in two letters and the zip"));

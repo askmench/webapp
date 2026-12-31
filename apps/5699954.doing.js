@@ -15,8 +15,8 @@
      another agent asked within the answer: the one thing here that changes nothing, and is done at once
 
    Whoever is named, is named as a person names them, and has to be somebody the member shares a project with. Words a model wrote reference nobody (`inert`). Each action is told by a skill of its own on Mench (`is`: the hashtag it was
-   born with), as every other. `kind`: the app it belongs to, by the handle it was born with; `agents`: an agent alone may do it, whatever app that is of; `soon`: an agent may do it without a press, where its member said so
-   (apps/7694826.goes.js): what is easily taken back, and no other */
+   born with), as every other, which says what it is of: an app, and @Agents where an agent alone may do it (apps/5699954.js). `asks`: it needs a way to ask another agent within the answer. `soon`: an agent may do it
+   without a press, where its member said so (apps/7694826.goes.js): what is easily taken back, and no other */
 const mench = require('../interactions'), spaces = require('../spaces'), cron = require('./3904406.cron');
 const Sx = require('../say');
 const { PmsError } = require('./43017');
@@ -89,7 +89,7 @@ module.exports = ({ q, doors, tasks, names, agents = { named: async () => [] }, 
   const readsOf = async (me, asked, of) => (given(asked) ? (low(asked) === 'me' ? me.handle : (await projectOf(me, asked)).handle) : of.reads);
 
   return require('../skills').actions([
-    { key: 'write_task', is: 'WriteATaskOnceApproved', kind: 'tasks', changes: true, soon: true, takes: ['title', 'details?', 'due?', 'for?', 'space?'],
+    { key: 'write_task', is: 'WriteATaskOnceApproved', soon: true, takes: ['title', 'details?', 'due?', 'for?', 'space?'],
       plan: async (client, g, { me }) => {
         const title = one(inert(g.title), MOST.title), details = many(g.details, 4000), due = given(g.due) ? dayOf(g.due) : ''; if (title.length < 3) refuse(Sx('SayGiveTheTaskATitle', "Give the {task} a title")); if (given(g.due) && !due) refuse(Sx('SaySayTheDayAs202612260paq', "Say the day as 2026-12-26"));
         const p = given(g.space) ? await projectOf(me, g.space) : null, who = await givenTo(me, g.for), said = await names('DueDate');
@@ -99,7 +99,7 @@ module.exports = ({ q, doors, tasks, names, agents = { named: async () => [] }, 
       },
       run: async (client, w, { me, site }) => at((await as(() => doors.task(site, me, w))).hashtag) },
 
-    { key: 'change_task', is: 'ChangeATaskOnceApproved', kind: 'tasks', changes: true, soon: true, takes: ['task', 'state?', 'for?', 'due?', 'comment?'],
+    { key: 'change_task', is: 'ChangeATaskOnceApproved', soon: true, takes: ['task', 'state?', 'for?', 'due?', 'comment?'],
       plan: async (client, g, { me, site }) => {
         const t = await taskOf(me, site, g.task), state = given(g.state) ? STATES[low(g.state)] : '', due = given(g.due) ? dayOf(g.due) : '', who = given(g.for) ? await givenTo(me, g.for) : null, comment = many(g.comment, 4000);
         if (given(g.state) && !state) refuse(Sx('SayChoosePendingWorkingFinishedOrCancelled2lfc', "Choose {Pending}, {Working}, {Finished} or {Cancelled}")); if (given(g.due) && !due) refuse(Sx('SaySayTheDayAs202612260paq', "Say the day as 2026-12-26"));
@@ -111,7 +111,7 @@ module.exports = ({ q, doors, tasks, names, agents = { named: async () => [] }, 
         if (w.people) await doors.assign(site, me, { task: w.task, people: w.people }); if (w.due) await doors.edit(site, me, { task: w.task, due: w.due }); if (w.comment) await doors.comment(site, me, { task: w.task, text: w.comment });
         if (w.state) { const r = await doors.state(site, me, { task: w.task, state: w.state }); if (r && r.ok === false) refuse(r.error || Sx('SayTheTaskWasNotChanged', "The {task} was not changed")); } return at(w.task); }) },
 
-    { key: 'write_message', is: 'WriteAMessageOnceApproved', kind: 'messages', changes: true, soon: true, takes: ['to', 'words'],
+    { key: 'write_message', is: 'WriteAMessageOnceApproved', soon: true, takes: ['to', 'words'],
       plan: async (client, g, { me }) => {
         const said = many(g.words, MOST.words); if (!said.trim()) refuse(Sx('SayWriteWhatTheMessageSays', "Write what the {message} says")); const all = await peopleOf(me), mine = await theirs(me), want = list(g.to), to = [];
         for (const w of want) { const p = mine.find(t => low(t.handle) === low(w.replace(/^@/, '')) || low(t.name) === low(w)); to.push(p || personOf(all, w)); }
@@ -120,7 +120,7 @@ module.exports = ({ q, doors, tasks, names, agents = { named: async () => [] }, 
       },
       run: async (client, w, { me, site }) => { const r = await as(() => doors.message(site, me, w)); return at(r.hashtag); } },
 
-    { key: 'add_lead', is: 'AddALeadOnceApproved', kind: 'Leads', changes: true, soon: true, takes: ['would_be', 'name?', 'place?', 'link?', 'email?', 'phone?', 'details?', 'next_step?', 'space?'],
+    { key: 'add_lead', is: 'AddALeadOnceApproved', soon: true, takes: ['would_be', 'name?', 'place?', 'link?', 'email?', 'phone?', 'details?', 'next_step?', 'space?'],
       plan: async (client, g, { me }) => {
         const kind = LEADS[low(g.would_be).replace(/\s+/g, '')]; if (!kind) refuse(Sx('SaySayWhatTheyWouldBeTeammateHomeownerOrGuest9j9h', "Say what they would be: teammate, homeowner or {guest}")); const p = given(g.space) ? await projectOf(me, g.space) : null;
         const values = Object.fromEntries(Object.entries({ name: one(g.name, 120), place: one(g.place, 200), link: one(g.link, 1000), email: one(g.email, 200), phone: one(g.phone, 60), details: many(g.details, 4000), next: dayOf(g.next_step) }).filter(([, v]) => v)); if (!['name', 'place', 'link', 'email', 'phone'].some(k => values[k])) refuse(Sx('SayWriteTheirNameOrAWayToReachThem8se3', "Write their name, or a way to reach them"));
@@ -128,21 +128,21 @@ module.exports = ({ q, doors, tasks, names, agents = { named: async () => [] }, 
       },
       run: async (client, w, { me, site }) => { const r = await as(() => doors.lead(site, me, w)); return { said: r.made ? '' : Sx('SayThatLeadWasThereAlready', "That {lead} was there already"), address: '/' + r.lead }; } },
 
-    { key: 'report', is: 'ReportSomethingOfAHomeOnceApproved', kind: 'fix', also: ['supplyorders'], changes: true, soon: true, takes: ['what', 'home', 'words', 'when?'],
+    { key: 'report', is: 'ReportSomethingOfAHomeOnceApproved', soon: true, takes: ['what', 'home', 'words', 'when?'],
       plan: async (client, g, { me }) => {
         const what = REPORTS[low(g.what)]; if (!what) refuse(Sx('SaySayWhatItIsBrokenOrSupplies63qq', "Say what it is: broken or supplies")); const said = many(g.words, 2000); if (said.trim().length < 3) refuse(Sx('SaySayWhatIsWrongOrWhatIsNeeded5fqk', "Say what is wrong, or what is needed")); const home = await homeOf(me, g.home), later = low(g.when) === 'next_checkout';
         return { on: home.t, with: { what, home: home.h, words: said, later }, says: what === 'fix' ? Sx('SayReportWhatIsBrokenIn7t34', "Report what is broken in {}", home.t) : Sx('SayOrderSuppliesFor9373', "Order supplies for {}", home.t), shows: [{ path: home.t, what: 'change', lines: plus([...said.split('\n').filter(l => l.trim()), later ? Sx('SayByTheNextCheckout', "By the next checkout") : '']) }] };
       },
       run: async (client, w, { me, site }) => { const r = await as(() => doors.report(site, me, w)); return { said: r.to ? Sx('SayItWentTo78up', "It went to {}", r.to.name) : '', address: '/' + r.hashtag }; } },
 
-    { key: 'start_loop', agents: true, is: 'StartALoopOfAnAgentOnceApproved', kind: 'loops', changes: true, takes: ['name', 'when', 'does'],
+    { key: 'start_loop', is: 'StartALoopOfAnAgentOnceApproved', takes: ['name', 'when', 'does'],
       plan: async (client, g, { me, agent }) => {
         const name = one(inert(g.name), 120), does = many(g.does, 4000), when = one(g.when, 60), spec = cron.parse(when); if (name.length < 3 || does.length < 3) refuse(Sx('SaySayWhatTheLoopIsCalledAndWhatItDoes', "Say what the {loop} is called and what it does")); if (!spec) refuse(Sx('SaySayWhenItRunsAsFiveFieldsOfCronInUTCSuchAs013f7m', "Say when it runs as five fields of cron, in UTC, such as 0 15 * * *"));
         const said = await names('Loops'); return { on: agent.name, with: { text: loopText({ name, does, when, loops: said.loops || 'Loops', agent: agent.handle, me: me.handle }) }, says: Sx('SayStartTheLoop4v6x', "Start the {loop} {}", name), shows: [{ path: name, what: 'change', lines: plus([...does.split('\n').filter(l => l.trim()), when + ' UTC']) }] };
       },
       run: async (client, w, { me, site }) => at((await as(() => doors.publish(site, me, w))).hashtag) },
 
-    { key: 'change_agent', agents: true, is: 'ChangeAnAgentOnceApproved', kind: 'customagents', changes: true, takes: ['title', 'says', 'uses?', 'skills?'],
+    { key: 'change_agent', is: 'ChangeAnAgentOnceApproved', takes: ['title', 'says', 'uses?', 'skills?'],
       plan: async (client, g, { me, agent }) => {
         const title = one(inert(g.title), 120), says = many(g.says, 6000); if (title.length < 3 || says.length < 3) refuse(Sx('SayGiveItATitleAndSayWhatTheAgentShouldDo6b20', "Give it a title, and say what the {agent} should do"));
         const asked = list(g.uses).map(u => { const [h, ...rest] = u.replace(/^@/, '').split(/[\s:]+/); return { handle: h, says: rest.join(' ') }; }), tags = list(g.skills).map(t => t.replace(/^#/, '').split(/[\s:]+/)[0]);
@@ -152,7 +152,7 @@ module.exports = ({ q, doors, tasks, names, agents = { named: async () => [] }, 
       },
       run: async (client, w, { me, site }) => at((await as(() => doors.publish(site, me, w))).hashtag) },
 
-    { key: 'begin_work', agents: true, is: 'BeginWorkThatTakesDaysOnceApproved', kind: 'tasks', changes: true, takes: ['title', 'details?', 'steps', 'follow_up?', 'space?'],
+    { key: 'begin_work', is: 'BeginWorkThatTakesDaysOnceApproved', takes: ['title', 'details?', 'steps', 'follow_up?', 'space?'],
       plan: async (client, g, { me, agent }) => {
         const title = one(inert(g.title), MOST.title), details = many(g.details, 4000), p = given(g.space) ? await projectOf(me, g.space) : null, rows = (Array.isArray(g.steps) ? g.steps : []).filter(x => x && typeof x === 'object' && one(x.title)), follow = one(g.follow_up, 60), all = await peopleOf(me), steps = [];
         if (title.length < 3) refuse(Sx('SayGiveTheTaskATitle', "Give the {task} a title")); if (rows.length < 2 || rows.length > MOST.steps) refuse(Sx('SaySplitItInto2ToTasks7pjb', "Split it into 2 to {} {tasks}", MOST.steps)); if (follow && !cron.parse(follow)) refuse(Sx('SaySayWhenItRunsAsFiveFieldsOfCronInUTCSuchAs013f7m', "Say when it runs as five fields of cron, in UTC, such as 0 15 * * *"));
@@ -165,14 +165,14 @@ module.exports = ({ q, doors, tasks, names, agents = { named: async () => [] }, 
       },
       run: async (client, w, { me, site }) => at((await as(() => doors.work(site, me, w))).hashtag) },
 
-    { key: 'keep_known', agents: true, is: 'KeepWhatIsLearnedOnceApproved', kind: 'customagents', changes: true, takes: ['about', 'title', 'says?', 'space?'],
+    { key: 'keep_known', is: 'KeepWhatIsLearnedOnceApproved', takes: ['about', 'title', 'says?', 'space?'],
       plan: async (client, g, { me }) => {
         const title = one(inert(g.title), 160), says = many(g.says, 3000); if (title.length < 3) refuse(Sx('SaySayInOneLineWhatWasLearned', "Say in one line what was learned")); if (!given(g.about)) refuse(Sx('SaySayWhatItIsAbout', "Say what it is about")); const of = await subjectOf(me, g.about), reads = await readsOf(me, g.space, of);
         return { on: of.name, with: { text: aboutText({ title, says, refs: [of.handle], reads }) }, says: Sx('SayKeepThisAt1jt2', "Keep this at {}: {}", of.name, title), shows: [{ path: of.name, what: 'change', lines: plus([title, ...says.split('\n').filter(l => l.trim()), Sx('SayReadBy8z9h', "Read by @{}", reads)]) }] };
       },
       run: async (client, w, { me, site }) => at((await as(() => doors.publish(site, me, w))).hashtag) },
 
-    { key: 'write_goal', agents: true, is: 'WriteAGoalOnceApproved', kind: 'customagents', changes: true, takes: ['title', 'results', 'about?', 'due?', 'for?', 'space?'],
+    { key: 'write_goal', is: 'WriteAGoalOnceApproved', takes: ['title', 'results', 'about?', 'due?', 'for?', 'space?'],
       plan: async (client, g, { me }) => {
         const title = one(inert(g.title), 160), about = many(g.about, 2000), due = given(g.due) ? dayOf(g.due) : '', results = (Array.isArray(g.results) ? g.results : []).filter(r => r && typeof r === 'object' && one(r.name)).map(r => ({ name: one(inert(r.name), 160), from: one(r.from, 20), to: one(r.to, 20), unit: one(r.unit, 20) }));
         if (title.length < 3) refuse(Sx('SaySayWhatTheGoalIs', "Say what the {goal} is")); if (given(g.due) && !due) refuse(Sx('SaySayTheDayAs202612260paq', "Say the day as 2026-12-26")); if (!results.length) refuse(Sx('SaySayAtLeastOneThingThatIsToBeReachedWithItsNu0j0j', "Say at least one thing that is to be reached, with its number"));
@@ -181,7 +181,7 @@ module.exports = ({ q, doors, tasks, names, agents = { named: async () => [] }, 
       },
       run: async (client, w, { me, site }) => at((await as(() => doors.goal(site, me, w))).tag) },
 
-    { key: 'write_guide', agents: true, is: 'WriteARuleOrASkillOnceApproved', kind: 'customagents', changes: true, takes: ['what', 'title', 'says', 'for?', 'space?'],
+    { key: 'write_guide', is: 'WriteARuleOrASkillOnceApproved', takes: ['what', 'title', 'says', 'for?', 'space?'],
       plan: async (client, g, { me }) => {
         const what = Object.hasOwn(GUIDES, low(g.what)) ? low(g.what) : '', title = one(inert(g.title), 160), says = many(g.says, 6000); if (!what) refuse(Sx('SaySayWhatItIsARuleOrASkill9om1', "Say what it is: {a rule} or {a skill}")); if (title.length < 3) refuse(Sx('SayGiveItATitle', "Give it a title")); const of = await subjectOf(me, g.for), reads = await readsOf(me, g.space, of), kind = GUIDES[what], said = await names(kind);
         if (of.space && !of.runs) refuse(Sx('SayOnlyWhoeverRunsSaysWhatHoldsThere1s6l', "Only whoever runs {} says what holds there", of.name));
@@ -189,7 +189,7 @@ module.exports = ({ q, doors, tasks, names, agents = { named: async () => [] }, 
       },
       run: async (client, w, { me, site }) => at((await as(() => doors.publish(site, me, w))).hashtag) },
 
-    { key: 'adopt', agents: true, is: 'TakeOnWhatOthersShareOnceApproved', kind: 'customagents', changes: true, takes: ['what', 'for?'],
+    { key: 'adopt', is: 'TakeOnWhatOthersShareOnceApproved', takes: ['what', 'for?'],
       plan: async (client, g, { me }) => {
         const typed = one(g.what, 120), of = await subjectOf(me, g.for), mine = low(of.handle) === low(me.handle); if (!mine && !(of.space && of.runs)) refuse(Sx('SayItIsTakenOnByYouOrForASpaceYouRun3x4a', "It is taken on by you, or for {a space} you run")); const [agent] = typed.startsWith('#') ? [] : (await agents.named(me, typed)).filter(a => low(a.handle) === low(typed.replace(/^@/, '')) || low(a.name) === low(typed));
         const [part] = agent ? [] : await mench.intents(q, { named: typed.replace(/^#/, '') }, 'p.id, p.hashtag, p.version'); if (!agent && !part) refuse(Sx('SayIsNotOnMench040a', "{} is not on {Mench}", typed || '?')); const called = agent ? agent.name || agent.handle : '#' + part.hashtag;
@@ -198,7 +198,7 @@ module.exports = ({ q, doors, tasks, names, agents = { named: async () => [] }, 
       run: async (client, w, { me, site }) => { if (w.agent) { await as(() => doors.adopt(site, me, { do: 'adopt', agent: w.agent, for: w.for, on: true })); return { said: '', address: '/@' + w.agent }; } const r = await as(() => doors.take(site, me, { part: w.part, for: w.for, version: w.version, on: true })); return at(r && r.loop ? r.loop : w.part); } },
 
     // another agent, asked within this answer: told what it is for, it looks into what its own intents name and says what it found (`consult`, apps/3467924.js). It changes nothing, so nothing waits for a yes
-    { key: 'ask_agent', agents: true, asks: true, is: 'AskAnotherAgent', kind: 'customagents', takes: ['agent', 'question'], run: async (client, g) => {
+    { key: 'ask_agent', asks: true, is: 'AskAnotherAgent', takes: ['agent', 'question'], run: async (client, g) => {
       const who = one(g.agent, 120).replace(/^@/, ''), what = String(g.question ?? '').trim().slice(0, 4000); if (!who || !what) refuse(Sx('SaySayWhichAgentAndWhatYouAskIt8hfk', "Say which {agent}, and what you ask it")); return client.consult(who, what); } }
   ]);
 };

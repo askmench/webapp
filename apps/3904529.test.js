@@ -156,7 +156,7 @@ const mail = (id, at, from, to, words, more = {}) => ({ id, threadId: 't1', inte
       if (u.pathname.endsWith('/messages/send')) { sent.push(JSON.parse(o.body)); return json({ id: 'sent1', threadId: 't1' }); }
       return { ok: false, status: 404, text: async () => '{}' }; }, gap: 0, sleep: async () => {} });
     const act = k => g.acts.find(a => a.key === k), c = g.open({ lane: 's', token: 't' });
-    assert.ok(act('send_email').changes && !act('search_mail').changes && !act('read_thread').changes && g.sends.PMSEmails);
+    assert.ok(act('send_email').plan && !act('search_mail').plan && !act('read_thread').plan && g.sends.PMSEmails);
     await assert.rejects(() => act('send_email').plan(c, { to: 'not an address', body: 'Hi' }), e => e instanceof PmsError && e.kind === 'asked');
     await assert.rejects(() => act('send_email').plan(c, { to: 'ann@stays.test', body: '' }), e => e instanceof PmsError && e.kind === 'asked');
     const p = await act('send_email').plan(c, { to: 'Ann Guest <ann@stays.test>', thread: 't1', body: 'Yes, 1pm works.\nSee you then.' });

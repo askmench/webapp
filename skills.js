@@ -138,7 +138,7 @@ class Missing extends Error {}
 const made = (words, more = {}) => { const t = clean(words).replace(/\r/g, ''), parts = t.split(/^-{3,}[ \t]*(?:\n|$)/m); return { words: t, whole: compile(t), told: compile(parts[0]), shown: compile(parts.slice(1).join('')), said: null, ...more }; };
 const keep = (key, words, more) => { held.set(key, made(words, more)); };
 // The skill of that name. One Mench does not hold yet (the first minute of a server that needs a new one) is read from tray.js
-const waiting = k => { const n = tray.skills.find(x => x.key.toLowerCase() === k); if (n) keep(k, terms.plain(String(n.words)).trim().replace(/@@(?=[A-Za-z0-9_])/g, '@'), { id: 0, hashtag: n.key, title: terms.plain(n.title) }); else if (process.env.MENCH_DEV && lined(k) && sumsThen()[(declared.get(k) || {}).key]) keep(k, sumsThen()[declared.get(k).key], { id: 0, hashtag: declared.get(k).key }); return held.get(k); };      // (a copy to develop on may be older than a sum: it is worked out as it was on the day it was written)
+const waiting = k => { const n = tray.skills.find(x => x.key.toLowerCase() === k); if (n) keep(k, terms.plain(String(n.words)).trim().replace(/@@(?=[A-Za-z0-9_])/g, '@'), { id: 0, hashtag: n.key, title: terms.plain(n.title), names: (n.refs || []).map(h => ({ id: 0, born: h.toLowerCase() })) }); else if (process.env.MENCH_DEV && lined(k) && sumsThen()[(declared.get(k) || {}).key]) keep(k, sumsThen()[declared.get(k).key], { id: 0, hashtag: declared.get(k).key }); return held.get(k); };      // (a copy to develop on may be older than a sum: it is worked out as it was on the day it was written)
 const sumsThen = () => require('./sums.test.json'), lined = (/** @type {string} */ k) => Object.keys((declared.get(k) || {}).sums || {}).length > 0;
 const of = key => { const k = String(key).toLowerCase(), h = held.get(k) || waiting(k); if (!h) throw new Missing('the skill #' + key + ' is not in memory: Mench does not hold it, or it was not read yet'); return h; };
 const linesOf = h => h.said || (h.said = sayings(h.words));
@@ -150,20 +150,20 @@ const linesOf = h => h.said || (h.said = sayings(h.words));
  * A list a skill may leave out is declared with a ? after its name, as a value of a list is. One the site does without where somebody removes it
  * from Mench, such as an action of an AI model, is `spared`.
  * `sums`: each number it works out, by the handle its entity was born with, and those the code knows for it.
- * @param {Record<string, { needs?: string, may?: string, lists?: Record<string, string>, holds?: string[], lines?: Record<string, string>, kinds?: string[], sums?: Record<string, string>, spared?: boolean, both?: boolean }>} specs
+ * @param {Record<string, { needs?: string, may?: string, lists?: Record<string, string>, holds?: string[], lines?: Record<string, string>, kinds?: string[], sums?: Record<string, string>, spared?: boolean, both?: boolean, act?: boolean }>} specs
  */
 function reads(specs) {
   const more = Object.keys(specs).some(k => !declared.has(k.toLowerCase()));
   for (const [key, s] of Object.entries(specs)) {
     const said = Object.entries(s.lists || {}).map(([k, v]) => ({ n: k.replace(/\?$/, ''), k, v })), lists = Object.fromEntries(said.map(x => [x.n, list(x.v)])), spare = new Set(said.filter(x => x.n !== x.k).map(x => x.n.split('.').pop() || '')), lines = Object.fromEntries(Object.entries(s.lines || {}).map(([k, v]) => [k.toLowerCase(), list(v)]));
-    declared.set(key.toLowerCase(), { key, needs: list(s.needs), may: list(s.may), lists, spare, holds: s.holds || [], lines, kinds: s.kinds || [], sums: Object.fromEntries(Object.entries(s.sums || {}).map(([k, v]) => [k.toLowerCase(), { key: k, of: list(v) }])), spared: !!s.spared, both: !!s.both });
+    declared.set(key.toLowerCase(), { key, needs: list(s.needs), may: list(s.may), lists, spare, holds: s.holds || [], lines, kinds: s.kinds || [], sums: Object.fromEntries(Object.entries(s.sums || {}).map(([k, v]) => [k.toLowerCase(), { key: k, of: list(v) }])), spared: !!s.spared, both: !!s.both, act: !!s.act });
   }
   if (more && state.ask) late();      // declared after the first reading, as the actions of a connector that is described on Mench are: read at once, and not with the next turn
   return say;
 }
 /** What an AI model may do through an app (apps/5699954.js), each told by a skill of its own (`is`: the hashtag it was born with): what it does, then a line for each thing it
- *  is given. The line of what it has to be given stays; one whose skill is removed is not offered. @template {{ is: string, takes: string[] }} A @param {A[]} acts @param {string} [may] the values its words may hold @returns {A[]} */
-const actions = (acts, may = '') => { reads(Object.fromEntries(acts.map(a => [a.is, { may, spared: true, lines: Object.fromEntries(a.takes.filter(t => !t.endsWith('?')).map(t => [t, ''])) }]))); return acts; };
+ *  is given, and which app it is of, which is what it references (say.names). The line of what it has to be given stays; one whose skill is removed is not offered. @template {{ is: string, takes: string[] }} A @param {A[]} acts @param {string} [may] the values its words may hold @returns {A[]} */
+const actions = (acts, may = '') => { reads(Object.fromEntries(acts.map(a => [a.is, { may, spared: true, act: true, lines: Object.fromEntries(a.takes.filter(t => !t.endsWith('?')).map(t => [t, ''])) }]))); return acts; };
 /** what a skill says with these values @param {string} key @param {Record<string, any>} [values] */
 function say(key, values) { return render(of(key).whole.nodes, values); }
 /** what it tells and what it shows, apart: the two sides of its line of dashes @param {string} key @param {Record<string, any>} [values] */
@@ -175,6 +175,8 @@ say.entries = (key, values) => new Map([...linesOf(of(key))].map(([k, l]) => [k,
 /** an action of an AI model, told by a skill of its own: { words: what it does, takes: Map(a thing it is given → what that means) } @param {string} key @param {string[]} takes the names of what it is given @param {Record<string, any>} [values] */
 say.action = (key, takes, values) => { const names = new Set(takes.map(t => t.replace(/\?$/, ''))), said = render(of(key).told.nodes, values).split('\n').map(l => ({ l, m: /^[ \t]*([a-z0-9_]+):[ \t]+(.+)$/.exec(l) })), its = x => !!x.m && names.has(x.m[1]);
   return { words: said.filter(x => !its(x)).map(x => x.l).join('\n').trim(), takes: new Map(said.filter(its).map(x => /** @type {[string, string]} */ ([x.m ? x.m[1] : '', x.m ? x.m[2] : '']))) }; };
+/** the entities an action's skill references, each by itself, besides what every skill does: [{ id, born }], `born` in small letters @param {string} key @returns {{ id: number, born: string }[]} */
+say.names = key => of(key).names || [];
 /** what the skill that references this entity says ('' where none does): how an entity placed in a list, such as an option of
  *  AI Edit, brings its own instruction with it, with nothing said of it in the code @param {number} id @param {Record<string, any>} [values] */
 say.about = (id, values) => { const h = abouts.get(N(id)); return h ? render(h.whole.nodes, values) : ''; };
@@ -232,6 +234,9 @@ async function read({ q, pub, by = async () => [], log = () => {} }) {
   const some = [...byId].filter(([, k]) => declared.get(k).kinds.length || lined(k)).map(([id]) => id), refs = new Map(), what = `u.id, u.handle, u.name, ${born.BORN('u')} AS born`, first = (/** @type {string} */ h) => String((refs.get(h) || {}).born || h).toLowerCase();
   const stand = (/** @type {any[]} */ us) => { for (const u of us) refs.set(String(u.handle).toLowerCase(), { id: N(u.id), name: u.name || u.handle, born: u.born }); }; if (some.length) stand(await mench.links(q, { with: { u: 'entity_in' }, intent_in: some, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, what));
   const counted = [...new Set([...declared.values()].flatMap(s => Object.values(s.sums).flatMap(x => [x.key, ...x.of])))]; if (counted.length) { const at = await born.idsOf(q, counted), is = await mench.entities(q, { id: Object.values(at).map(N).filter(Boolean) }, 'id, handle'), by = new Map(is.map(u => [N(u.id), u.handle])); for (const [h, id] of Object.entries(at)) if (by.has(N(id))) { state.today.set(h.toLowerCase(), by.get(N(id))); state.born.set(N(id), h.toLowerCase()); } }
+  // of one that says what an AI model may do: which entities it references by itself
+  const acts = [...byId].filter(([, k]) => declared.get(k).act).map(([id]) => id), about = new Map(acts.map(id => [id, []]));
+  if (acts.length) for (const l of await mench.links(q, { with: { u: 'entity_in' }, intent_in: acts, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.NONE }, `l.intent_in, u.id, ${born.BORN('u')} AS born`)) if (!state.of.includes(N(l.id))) about.get(N(l.intent_in)).push({ id: N(l.id), born: String(l.born || '').toLowerCase() });
   for (const [id, key] of byId) {
     const spec = declared.get(key), row = rows.find(r => N(r.id) === id), had = held.get(key);
     if (!row && spec.spared) { held.delete(key); continue; }      // somebody took it away: what it told is not offered any more
@@ -247,7 +252,7 @@ async function read({ q, pub, by = async () => [], log = () => {} }) {
       }
       if (!words) { if (!had && state.troubles.get(key) !== bad) log('#' + spec.key + ' cannot be read: ' + bad); continue; }
     }
-    const more = { title: row ? pub.named(String(row.body).split('\n')[0], names).trim() : had && had.title, ...(spec.kinds.length || lined(key) ? { refs, entities: null } : {}), ...(lined(key) ? { were, called: null, sums: null } : {}) };      // title: what the intent is called
+    const more = { title: row ? pub.named(String(row.body).split('\n')[0], names).trim() : had && had.title, ...(spec.kinds.length || lined(key) ? { refs, entities: null } : {}), ...(lined(key) ? { were, called: null, sums: null } : {}), ...(spec.act ? { names: about.get(id) } : {}) };      // title: what the intent is called
     if (!had || had.words !== clean(words)) { if (had) said.push(spec.key); keep(key, words, { id, hashtag: row ? row.hashtag : spec.key, version, ...more }); }
     else Object.assign(had, { id, hashtag: row ? row.hashtag : had.hashtag, version, ...more });
   }
@@ -387,17 +392,19 @@ async function sayAnew({ pool, q, pub, site, by = tray.by, changes, log = () => 
 // words mean (theirwords.js) stands in as it was on the day it was written (theirwords.test.json): what a file does hangs on it.
 // So does how a number is worked out (sums.test.json).
 const stays = new Set();
+// ...and what an action is of (apps/5699954.test.json): what its skill referenced on the day it was written, or does in the tray. The number of each stands for itself
+const standsFor = (/** @type {string} */ key) => { const said = /** @type {Record<string, string>} */ (require('./apps/5699954.test.json'))[key]; return (said ? said.split(' ') : (tray.skills.find(x => x.key === key) || { refs: [] }).refs || []).map(h => ({ id: 0, born: h.toLowerCase() })); };
 function stub() {
   const bare = v => v.replace(/\?$/, ''), line = (n, sep) => '{{if ' + n + '}}' + n + ' = {{' + n + '}}' + sep + '{{end}}';
   for (const [key, s] of declared) { if (stays.has(key)) continue;
     const lists = Object.keys(s.lists), each = n => '{{each ' + n.split('.').pop() + '}}\n' + n.split('.').pop() + ': ' + s.lists[n].map(v => line(bare(v), '; ')).join('') + '\n' + lists.filter(x => x.startsWith(n + '.') && !x.slice(n.length + 1).includes('.')).map(each).join('\n') + '\n{{end}}';
     const body = [...s.needs, ...s.may].map(n => line(bare(n), '')).concat(lists.filter(n => !n.includes('.')).map(each), s.holds.join(' ')).filter(Boolean).join('\n');
     const lines = Object.entries(s.lines).map(([n, of1]) => n + ': (' + n + ') ' + of1.map(v => line(bare(v), '; ')).join('')).join('\n');
-    keep(key, '(' + s.key + ')\n' + body + (lines ? '\n' + lines : '') + (Object.keys(s.sums).length ? '\n' + sumsThen()[s.key] : '') + (s.both ? '\n---\n(' + s.key + ', shown)\n' + body : ''));
+    keep(key, '(' + s.key + ')\n' + body + (lines ? '\n' + lines : '') + (Object.keys(s.sums).length ? '\n' + sumsThen()[s.key] : '') + (s.both ? '\n---\n(' + s.key + ', shown)\n' + body : ''), s.act ? { names: standsFor(s.key) } : {});
   }
   return held.size;
 }
-/** For a test: these words as this skill, or as the skill about an entity where a number is given. `refs`: the entities its lines stand for, { the handle in the line: [id, name] }. `stay`: stub() leaves them @param {string | number} key @param {string} words @param {Record<string, any[]>} [refs] @param {boolean} [stay] */
-const put = (key, words, refs, stay) => { if (stay) stays.add(String(key).toLowerCase()); if (typeof key === 'number') abouts.set(key, made(words)); else keep(String(key).toLowerCase(), words, refs ? { refs: new Map(Object.entries(refs).map(([h, [id, name]]) => [h.toLowerCase(), { id, name, born: h.toLowerCase() }])) } : {}); };
+/** For a test: these words as this skill, or as the skill about an entity where a number is given. `refs`: the entities its lines stand for, { the handle in the line: [id, name] }. `stay`: stub() leaves them. `names`: what it references by itself, { the handle each was born with: its id } @param {string | number} key @param {string} words @param {Record<string, any[]>} [refs] @param {boolean} [stay] @param {Record<string, number>} [names] */
+const put = (key, words, refs, stay, names) => { if (stay) stays.add(String(key).toLowerCase()); if (typeof key === 'number') abouts.set(key, made(words)); else keep(String(key).toLowerCase(), words, refs ? { refs: new Map(Object.entries(refs).map(([h, [id, name]]) => [h.toLowerCase(), { id, name, born: h.toLowerCase() }])) } : names ? { names: Object.entries(names).map(([h, id]) => ({ id, born: h.toLowerCase() })) } : {}); };
 
 module.exports = { OF, EVERY, reads, actions, say, start, read, again, touched, changed, isCore, at, all, tables, needed, refusal, health, write, sayAnew, stub, put, compile, render, sayings, wrong, told, saysOf, entitiesOf, declared, Missing };

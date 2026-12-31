@@ -9,7 +9,7 @@
      told to one alone  the way into a home, to whoever cleans it, on that day (`way_in`, apps/7691979.wayin.js)
      nothing changes    there is no action here that writes. What the page of an app says besides is in apps/5699954.pages.js, and what may be changed on Mench once the member says yes in apps/5699954.doing.js (`more`)
 
-   What each is for, and what it is given, is a skill of its own on Mench, as it is of every other action (`is`: the hashtag it was born with). */
+   What each is for, what it is given and which apps it is of is a skill of its own on Mench, as it is of every other action (`is`: the hashtag it was born with). */
 const Sx = require('../say');
 const warns = require('./7949897');
 const { PmsError } = require('./43017');
@@ -33,16 +33,16 @@ module.exports = ({ portfolio, tasks, calendar, earns = { table: async () => [] 
   const nights = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
 
   const acts = require('../skills').actions([
-    { key: 'reservations', is: 'SeeWhoArrivesAndLeaves', kind: 'Reservations', also: ['MultiCalendar', 'today'], takes: ['by?', 'from?', 'to?', 'words?', 'status?'], run: async ({ me }, g) => {
+    { key: 'reservations', is: 'SeeWhoArrivesAndLeaves', takes: ['by?', 'from?', 'to?', 'words?', 'status?'], run: async ({ me }, g) => {
       const { now, from, to } = await between(g, 7), by = Object.hasOwn(BY, String(g.by)) ? String(g.by) : 'arriving';
       const got = await read(() => portfolio.reservations(me, { view: 'list', sort: 'in', status: String(g.status || 'booked').slice(0, 60), q: String(g.words || '').slice(0, 120), [BY[by]]: from + '..' + to })), rows = got.rows || [];
       return { today: now, by, from, to, ...bare({ ...some(rows.map(b => bare({ listing: home(b.listing), guest: b.guest, arrives: b.in, leaves: b.out, nights: b.nights, guests: b.guests, status: b.status, channel: b.ch || b.src, total: b.total === null || b.total === undefined ? '' : b.total + ' ' + b.cur, code: b.code }))), found: N(got.total) || 0, left_out: Math.max(0, (N(got.total) || 0) - Math.min(rows.length, MOST.rows)) || undefined }) };
     } },
-    { key: 'listings', is: 'SeeWhichListingsThereAre', kind: 'Listings', takes: ['words?', 'all?'], run: async ({ me }, g) => {
+    { key: 'listings', is: 'SeeWhichListingsThereAre', takes: ['words?', 'all?'], run: async ({ me }, g) => {
       const all = g.all === true || g.all === 'true', got = await read(() => portfolio.listings(me)), rows = (got.listings || []).filter(l => (all || (l.active !== false && !l.gone)) && (!g.words || fits(g.words, l.t, l.full, l.where, l.type, l.ptype, l.tags, l.ch, l.parent && l.parent.t)));
       return some(rows.map(l => bare({ name: l.t, title: l.full, part_of: l.parent && l.parent.t, units: l.units || undefined, where: l.where, built: l.type, kind: l.ptype, bedrooms: l.beds, bathrooms: l.baths, sleeps: l.guests, base_price: l.price ? l.price + ' ' + l.cur : '', channels: l.ch, tags: l.tags, active: l.active === false ? false : undefined, listed: l.listed === false ? false : undefined })));
     } },
-    { key: 'free_nights', is: 'SeeWhichNightsAreFree', kind: 'Listings', also: ['MultiCalendar'], takes: ['from', 'to', 'words?'], run: async ({ me }, g) => {
+    { key: 'free_nights', is: 'SeeWhichNightsAreFree', takes: ['from', 'to', 'words?'], run: async ({ me }, g) => {
       const from = dayOf(g.from), to = dayOf(g.to) || (from && shift(from, 1)); if (!from || to <= from) refuse(Sx('SaySayFromWhichNightToWhichDayAs20261226And20266jw3', "Say from which night to which day, as 2026-12-26 and 2026-12-28"));
       const n = Math.min(nights(from, to), MOST.nights), all = Array.from({ length: n }, (_, i) => shift(from, i));
       const got = await read(() => portfolio.reservations(me, { view: 'calendar', status: 'booked', from, days: Math.max(7, n) })), rows = [];
@@ -53,33 +53,32 @@ module.exports = ({ portfolio, tasks, calendar, earns = { table: async () => [] 
       rows.sort((a, b) => b.free.length - a.free.length); const open = rows.filter(x => x.free.length);
       return { from, to, nights: n, listings: rows.length, with_a_free_night: open.length, free_every_night: rows.filter(x => x.free.length === n).length, ...some(open.map(x => x.row)) };
     } },
-    { key: 'earnings', is: 'SeeWhatTheHomesEarned', kind: 'Listings', takes: ['words?'], run: async ({ me }, g) => {
+    { key: 'earnings', is: 'SeeWhatTheHomesEarned', takes: ['words?'], run: async ({ me }, g) => {
       const rows = (await read(async () => (all => (all ? { rows: all } : { loading: true }))(await earns.table(me)))).rows || [];
       return { of: 'the last 365 nights', ...some(rows.filter(x => !g.words || fits(g.words, x.city)).map(x => bare({ city: x.city, bedrooms: x.beds, homes: x.homes, 'a night': x.rate + ' ' + x.cur, 'nights booked': x.booked + '%', 'a month, low': x.low + ' ' + x.cur, 'a month, middle': x.middle + ' ' + x.cur, 'a month, high': x.high + ' ' + x.cur }))) };
     } },
-    { key: 'people', is: 'FindSomebody', kind: 'people', takes: ['words', 'who?'], run: async ({ me }, g) => {
+    { key: 'people', is: 'FindSomebody', takes: ['words', 'who?'], run: async ({ me }, g) => {
       if (!words(g.words).length) refuse(Sx('SayWriteANameToLookFor', "Write a name to look for")); const got = await read(() => portfolio.people(me, { q: String(g.words).slice(0, 120), ...(KINDS[String(g.who)] ? { kind: KINDS[String(g.who)] } : {}) })), as = k => Object.keys(KINDS).find(x => KINDS[x] === k) || '';
       return { ...some((got.rows || []).map(p => bare({ name: p.name.includes('@') || /^[+\d][\d\s().-]{6,}$/.test(p.name) ? '' : p.name, who: as(p.k), where: p.where, reservations: p.n || undefined, listings: p.ls || undefined, tags: p.tags }))), found: N(got.total) || 0 };
     } },
-    { key: 'tasks', is: 'SeeWhatIsToBeDone', kind: 'tasks', takes: ['state?', 'words?', 'of?', 'from?', 'to?'], run: async ({ me, site }, g) => {
+    { key: 'tasks', is: 'SeeWhatIsToBeDone', takes: ['state?', 'words?', 'of?', 'from?', 'to?'], run: async ({ me, site }, g) => {
       const now = await today(), got = await tasks.list(site, me), state = String(g.state || 'open').trim().toLowerCase(), from = dayOf(g.from), to = dayOf(g.to);
       const rows = (got.tasks || []).filter(t => !t.archived && (state === 'all' || (state === 'open' ? !t.done : state === 'done' ? !!t.done : String(t.state).toLowerCase() === state)) && (!g.words || fits(g.words, t.title, t.space && t.space.name)) && (!g.of || fits(g.of, (t.people || []).map(p => [p.name, p.handle])))
         && (!from || (t.due && dayOf(t.due.date || t.due) >= from)) && (!to || (t.due && dayOf(t.due.date || t.due) <= to)));
       const due = t => dayOf((t.due && t.due.date) || t.due) || '9999'; rows.sort((a, b) => due(a).localeCompare(due(b)));
       return { today: now, ...some(rows.map(t => bare({ title: t.title, state: t.state, due: due(t) === '9999' ? '' : due(t), late: !t.done && due(t) < warns.lateBefore(now) ? true : undefined, given_to: (t.people || []).map(p => p.name || p.handle), project: t.space && t.space.name, step_of: t.under && t.under.title, address: '/' + t.hashtag }))) };
     } },
-    { key: 'way_in', is: 'SeeTheWayIntoAHomeYouCleanToday', kind: 'tasks', also: ['taskmapper', 'operations'], takes: ['home?'], run: async ({ me, site }, g) => {
+    { key: 'way_in', is: 'SeeTheWayIntoAHomeYouCleanToday', takes: ['home?'], run: async ({ me, site }, g) => {
       const { homes = [] } = await read(() => cleans.today(site, me)), asked = g.home ? homes.filter(x => fits(g.home, x.home)) : homes;
       if (!asked.length) refuse(homes.length ? Sx('SayThatIsNoHomeTheyCleanTodayTodayTheyClean8qox', "That is no home they clean today. Today they clean {}", homes.map(x => x.home).join(', ')) : Sx('SayTheyCleanNoHomeTodayTheWayInIsToldToWhoeverH06zk', "They clean no home today. The way in is told to whoever has the cleaning, on its day, until it is done"));
       return { today: await today(), ...some(asked.map(x => bare({ home: x.home, clean_from: x.from, clean_until: x.until, task: '/' + x.task, way_in: x.way.map(w => w.name + ': ' + w.says), nothing_written_of_it: x.way.length ? undefined : true }))) };
     } },
-    { key: 'calendar', is: 'SeeWhatTheCalendarHolds', kind: 'calendar', takes: ['from?', 'to?'], run: async ({ me, site }, g) => {
+    { key: 'calendar', is: 'SeeWhatTheCalendarHolds', takes: ['from?', 'to?'], run: async ({ me, site }, g) => {
       const { now, from, to } = await between(g, 7); if (nights(from, to) > 120) refuse(Sx('SayAskForFourMonthsAtTheMost', "Ask for four months at the most")); const got = await calendar.range(site, me, from, to, 'all', now, false, '');
       return { today: now, from, to, ...some(((got && got.items) || []).filter(x => x.kind !== 'posted').map(x => bare({ day: x.date, time: x.time, until: x.until, title: (x.intent && x.intent.title) || x.title, says: x.field && x.field.name, task: (x.intent && x.intent.task) || undefined, over: x.over || undefined })).sort((a, b) => (a.day + (a.time || '')).localeCompare(b.day + (b.time || '')))) };
     } }
   ]);
   // `has`: whether a connection brought in anything this member reads: without one, nothing is said of it to a model that was not asked about it
   const has = async me => [...await portfolio.keepersOf(me).catch(() => [])].length > 0;
-  // `on`: the apps it looks into where none is named, by the handles they were born with: an intent that names one of them is told at once what may be looked up
-  return { born: 'MENCH', get who() { return Sx('SayMench', "{Mench}"); }, acts, more, has, on: ['Reservations', 'Listings', 'MultiCalendar', 'people', 'tasks', 'calendar'] };
+  return { born: 'MENCH', get who() { return Sx('SayMench', "{Mench}"); }, acts, more, has };
 };

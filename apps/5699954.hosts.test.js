@@ -2,7 +2,7 @@
 // The functions behind the member's own buttons are stood in for: what is tested is what a name means, what is proposed and shown, what is never told to a model, and that nothing is confirmed before it is approved.
 'use strict';
 const assert = require('assert');
-const { PmsError } = require('./43017');
+const { PmsError } = require('./43017'), { about: of } = require('../tools/standin');
 let passed = 0; const test = async (name, run) => { try { await run(); passed++; } catch (e) { process.exitCode = 1; console.log('FAILED: ' + name + '\n  ' + String(e.stack || e.message).slice(0, 900)); } };
 class Say extends Error {} class Refuse extends Error {}
 const me = { id: 1, handle: 'Ann' }, site = { id: 2738 }, conn = { id: 10, handle: 'GuestyCanada' }, prices = { id: 20, handle: 'PriceLabsCanada' }, phone = { id: 30, handle: 'Phones' };
@@ -36,9 +36,9 @@ const no = (work, re) => assert.rejects(work, e => e instanceof PmsError && re.t
 
 (async () => {
   await test('every action has a skill of its own and a kind its member gives or keeps; a change is planned before it is run', async () => {
-    const { all } = world(); assert.deepStrictEqual(Object.entries(all).map(([k, l]) => [k, l.length, l.filter(a => a.changes).length]), [['Guesty', 13, 10], ['PriceLabs', 3, 2], ['twilio', 1, 1]]);
-    const list = Object.values(all).flat(); assert.ok(list.every(a => /^[A-Z]\w+$/.test(a.is) && typeof a.run === 'function' && !!a.changes === (typeof a.plan === 'function'))); assert.strictEqual(new Set(list.map(a => a.is)).size, list.length);
-    const M = require('./3900164.pmsmodel').KINDS; assert.ok(list.every(a => M[a.kind]), 'a permission is given for each kind');
+    const { all } = world(); assert.deepStrictEqual(Object.entries(all).map(([k, l]) => [k, l.length, l.filter(a => a.plan).length]), [['Guesty', 13, 10], ['PriceLabs', 3, 2], ['twilio', 1, 1]]);
+    const list = Object.values(all).flat(); assert.ok(list.every(a => /^[A-Z]\w+$/.test(a.is) && typeof a.run === 'function' && of(a).at(-1) === (a.plan ? 'changes' : 'reads'))); assert.strictEqual(new Set(list.map(a => a.is)).size, list.length);
+    const M = new Set(Object.keys(require('./3900164.pmsmodel').KINDS).map(k => k.toLowerCase())); assert.ok(list.every(a => of(a).filter(b => M.has(b)).length === 1), 'a permission is given for each kind');
     const tray = require('../tray').skills || [], laid = new Set(tray.map(s => s.key)); if (laid.size) for (const a of list) { const s = tray.find(x => x.key === a.is); if (!s) continue; for (const t of a.takes) assert.ok(new RegExp('^' + t.replace('?', '') + ': ', 'm').test(s.words), a.is + ' says what ' + t + ' means'); }
   });
   await test('a home, a guest and a code are found as their member names them, and a name that fits several asks which', async () => {

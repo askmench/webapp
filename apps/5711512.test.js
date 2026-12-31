@@ -74,7 +74,7 @@ const all = async pages => { const out = []; for await (const p of pages) out.pu
     const plan = await act('add_event').plan(g.client, { title: 'Lunch', start: '2026-12-25 12:00', guests: 'ann@x.co', calendar: 'space' }); assert.strictEqual(g.asked.filter(a => a.do !== 'GET').length, 0); assert.strictEqual(plan.with.cal, 'space@group.calendar.google.com');
     await act('add_event').run(g.client, plan.with); const p2 = await act('change_event').plan(g.client, { event: 'me@x.co|a', place: 'Out' }); await act('change_event').run(g.client, p2.with); const p3 = await act('remove_event').plan(g.client, { event: 'me@x.co|a' }); await act('remove_event').run(g.client, p3.with);
     const sent = g.asked.filter(a => a.do !== 'GET'); assert.deepStrictEqual(sent.map(a => [a.do, a.qs.sendUpdates]), [['POST', 'none'], ['PATCH', 'none'], ['DELETE', 'none']]); assert.deepStrictEqual(sent[1].body, { location: 'Out' });
-    assert(g.app.acts.filter(a => a.changes).length === 3 && g.app.acts.every(a => a.kind === 'PMSEvents')); await assert.rejects(act('add_event').plan(g.client, { title: 'x', start: '2026-12-25', calendar: 'Boss' }), PmsError);
+    assert(g.app.acts.filter(a => a.plan).length === 3 && g.app.acts.every(a => require('../tools/standin').about(a).includes('pmsevents'))); await assert.rejects(act('add_event').plan(g.client, { title: 'x', start: '2026-12-25', calendar: 'Boss' }), PmsError);
   });
   console.log(passed + ' Google Calendar checks passed');
 })();

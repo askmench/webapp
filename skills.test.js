@@ -47,7 +47,8 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
   const world = (intents, interactions = []) => { let asked = 0, slow = null; const q = async (sql, args) => { asked++; if (/FROM mench\.active_intents p WHERE/.test(sql) && slow) { const now = intents.filter(p => p.body !== null).map(p => ({ version: p.id, ...p })), then = slow; slow = null; await then(); return now; }
     if (/^SELECT substr\(n\.line, 2\) AS born/.test(sql)) return intents.filter(p => args[0].includes('#' + p.hashtag.toLowerCase())).map(p => ({ born: p.hashtag.toLowerCase(), id: p.id, creator: p.creator }));
     if (/FROM mench\.active_intents p WHERE/.test(sql)) return intents.filter(p => p.body !== null).map(p => ({ version: p.id, ...p }));
-    if (/ORDER BY id DESC LIMIT 40/.test(sql)) return interactions; return []; };
+    if (/ORDER BY id DESC LIMIT 40/.test(sql)) return interactions;
+    if (/FROM mench\.active_links/.test(sql) && /l\.intent_in, u\.id/.test(sql)) return intents.filter(p => args.flat().includes(p.id)).flatMap(p => [...p.body.matchAll(/^@(\d+)$/gm)].map(m => ({ intent_in: p.id, id: Number(m[1]), born: 'E' + m[1] }))); return []; };
     return { q, pub: { lookup: async () => new Map(), named: t => t }, by: async () => [1], count: () => asked, intents, during: work => { slow = work; } }; };
   await test('read by the name it was born with, only where an administrator wrote it, and again when it changes', async () => {
     const born = require('./born'), was = born.idsOf; born.idsOf = async () => ({ skill: 10, mench: 11 });
@@ -70,7 +71,8 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
     await S.read({ ...L3, q: async (sql, args) => (/JOIN mench\.active_entities u ON u\.id = l\.entity_in/.test(sql) ? whom.slice(0, 1) : /FROM mench\.active_entities u/.test(sql) && args[0].includes(71) ? whom.filter(u => args[0].includes(u.id)) : L3.q(sql, args)) });
     assert.deepStrictEqual(lines.entities('TestLines').map(l => [l.words, l.born]), [['title', 'PMSTitle'], ['city', 'PMSCity']]); S.declared.delete('testlines'); L.intents.pop();
     // one that is declared after the start, such as an action of a connector that is opened later, is read at once
-    L.intents.push({ id: 102, hashtag: 'LateAction', creator: 1, body: 'T\n\nMail it.\nto: whom\n@10\n@11' }); S.actions([{ is: 'LateAction', takes: ['to'] }]); assert.ok(!say.has('LateAction')); assert.ok(await later(() => say.has('LateAction')));
+    L.intents.push({ id: 102, hashtag: 'LateAction', creator: 1, body: 'T\n\nMail it.\nto: whom\n@10\n@11\n@71' }); S.actions([{ is: 'LateAction', takes: ['to'] }]); assert.ok(!say.has('LateAction')); assert.ok(await later(() => say.has('LateAction')));
+    assert.deepStrictEqual(say.names('LateAction'), [{ id: 71, born: 'e71' }], 'what an action is of is what its skill references, besides what every skill does'); L.intents.at(-1).body += '\n@72'; await S.changed(102); assert.deepStrictEqual(say.names('LateAction').map(x => x.id), [71, 72], 'and one more, said on Mench, counts at once');
     const line = raw => ({ raw, structural: /^[@#]/.test(raw) });
     assert.match(S.refusal(100, { lines: ['T', '', 'Hi you', '@Skill'].map(line) }), /has to keep \{\{who\}\}/, 'and a change that would lose it is not taken where it is made'); assert.strictEqual(S.refusal(100, { lines: ['T', '', 'Hey {{who}}', '@Skill'].map(line) }), ''); assert.strictEqual(S.refusal(101, { lines: ['T', '', 'x'].map(line) }), '');
     born.idsOf = was;

@@ -57,4 +57,6 @@ function remembers(asked, now) {
   const memory = require('../memory'), kept = memory({ q: asked, now }); memory.use(kept);
   return { q: kept.asks, kept, wrote: /** @param {any[]} ids */ (...ids) => { kept.changed(null); kept.touched(ids.length ? ids : null, ids); }, ends: () => { memory.use(null); } };
 }
-module.exports = { fits, writes, remembers };
+/** What an action of an AI model is of (apps/5699954.js), as its skill says it: the handles its references were born with, in small letters. A test has no Mench: apps/5699954.test.json says it @param {{ is: string }} a */
+const about = a => { const skills = require('../skills'); if (!skills.say.has(a.is)) skills.stub(); return skills.say.names(a.is).map(x => x.born); };
+module.exports = { fits, writes, remembers, about };

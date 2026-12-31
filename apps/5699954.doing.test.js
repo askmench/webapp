@@ -2,7 +2,7 @@
 // With a scratch PostgreSQL database named in MENCH_TEST_PG, who and what it names is looked up on a real one. What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const doing = require('./5699954.doing'), cron = require('./3904406.cron'), { PmsError } = require('./43017'), ID = require('../ids'), spaces = require('../spaces'), born = require('../born'), N = Number;
+const { about: of } = require('../tools/standin'), doing = require('./5699954.doing'), cron = require('./3904406.cron'), { PmsError } = require('./43017'), ID = require('../ids'), spaces = require('../spaces'), born = require('../born'), N = Number;
 let passed = 0; const test = async (name, run) => { try { await run(); passed++; } catch (e) { process.exitCode = 1; console.error('FAILED: ' + name + '\n  ' + String(e.stack || e.message).slice(0, 1500)); } };
 const refused = (run, says) => assert.rejects(run, e => e instanceof PmsError && e.kind === 'asked' && (!says || says.test(e.message)));
 
@@ -36,8 +36,8 @@ async function whole(url) {
     const act = k => acts.find(a => a.key === k), plan = (k, g) => act(k).plan({}, g, { me, site, agent }), run = (k, w) => act(k).run({}, w, { me, site });
 
     await test('each changes something and waits for a yes, but for asking another agent; what is an agent\'s own no other answer is offered', async () => {
-      assert.deepStrictEqual(acts.map(a => [a.key, !!a.changes, !!a.agents, a.kind]), [['write_task', true, false, 'tasks'], ['change_task', true, false, 'tasks'], ['write_message', true, false, 'messages'], ['add_lead', true, false, 'Leads'], ['report', true, false, 'fix'], ['start_loop', true, true, 'loops'], ['change_agent', true, true, 'customagents'], ['begin_work', true, true, 'tasks'], ...['keep_known', 'write_goal', 'write_guide', 'adopt'].map(k => [k, true, true, 'customagents']), ['ask_agent', false, true, 'customagents']]);
-      for (const a of acts) assert.ok(a.changes ? a.plan && a.run : a.run && !a.plan, a.key);
+      assert.deepStrictEqual(acts.map(a => [a.key, !!a.plan, of(a).join(' ')]), [['write_task', true, 'tasks changes'], ['change_task', true, 'tasks changes'], ['write_message', true, 'messages changes'], ['add_lead', true, 'leads changes'], ['report', true, 'fix supplyorders changes'], ['start_loop', true, 'loops customagents changes'], ['change_agent', true, 'customagents changes'], ['begin_work', true, 'tasks customagents changes'], ['keep_known', true, 'customagents changes'], ['write_goal', true, 'goals customagents changes'], ['write_guide', true, 'customagents changes'], ['adopt', true, 'customagents changes'], ['ask_agent', false, 'customagents reads']]);
+      for (const a of acts) assert.ok(a.run, a.key);
     });
     await test('a task for somebody of a project, by a day: shown line by line, and written by the member\'s own press', async () => {
       const p = await plan('write_task', { title: 'Clean #1206', details: 'Two beds\n@Dan knows', due: '2026-12-31', for: 'dan martell', space: 'superhost' }); assert.strictEqual(calls.length, 0, 'planned, nothing is done');

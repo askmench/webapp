@@ -4,7 +4,7 @@
 const assert = require('assert');
 const crypto = require('crypto');
 const github = require('./3303'), Said = require('./3900164.said');
-const { PmsError } = require('./43017');
+const { PmsError } = require('./43017'), { about: of } = require('../tools/standin');
 
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
@@ -201,8 +201,8 @@ function pretend({ expires = false } = {}) {
 
   await test('every action says what it is for, and one that changes something can only be planned and then run', () => {
     const { A, client } = pretend();
-    for (const a of A.acts) { assert.ok(a.key && a.kind === 'PMSRepositories' && Array.isArray(a.takes) && typeof a.run === 'function', a.key); assert.strictEqual(!!a.changes, typeof a.plan === 'function', a.key); }
-    assert.deepStrictEqual(A.acts.filter(a => a.changes).map(a => a.key), ['commit_changes', 'open_pull_request', 'merge_pull_request']);
+    for (const a of A.acts) { assert.ok(a.key && of(a).includes('pmsrepositories') && Array.isArray(a.takes) && typeof a.run === 'function', a.key); assert.strictEqual(of(a).at(-1), a.plan ? 'changes' : 'reads', a.key); }
+    assert.deepStrictEqual(A.acts.filter(a => a.plan).map(a => a.key), ['commit_changes', 'open_pull_request', 'merge_pull_request']);
     assert.ok(!A.acts.some(a => /delete|force/i.test(a.key)) && !Object.keys(client).some(k => /delete|force/i.test(k)), 'nothing deletes a branch or a repository, or forces a push');
     assert.ok(!A.acts.find(a => a.key === 'commit_changes').takes.some(k => /^(message|error|note|why)\??$/.test(k)), 'what an action takes is not named as something said to a person (tools/words.js)');
   });

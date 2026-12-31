@@ -24,7 +24,7 @@ const TO = { name: 'To the owner', street: '12 Elm Street', city: 'Los Angeles',
 (async () => {
   await test('its skill is named as the file is read, before Mench is asked what Lob is, so that it is among those the server reads as it starts', () => { assert.ok(early); });
   await test('what its description says is one look-up and one key; the letter stands beside it, and asks to read and write', async () => {
-    assert.deepStrictEqual(said.wrong, []); assert.deepStrictEqual([program.born, lob.born, lob.keyless, lob.hosts], ['Lob', 'Lob', false, ['api.lob.com']]); assert.deepStrictEqual([lob.sends, lob.acts.map(a => [a.key, !!a.changes, a.kind])], [{ PMSAccount: true }, [['look_up_letters', false, 'PMSAccount'], ['send_letter', true, 'PMSAccount']]]);
+    assert.deepStrictEqual(said.wrong, []); assert.deepStrictEqual([program.born, lob.born, lob.keyless, lob.hosts], ['Lob', 'Lob', false, ['api.lob.com']]); assert.deepStrictEqual([lob.sends, lob.acts.map(a => [a.key, !!a.plan, a.kind])], [{ PMSAccount: true }, [['look_up_letters', false, 'PMSAccount'], ['send_letter', true, undefined]]]);
   });
   await test('nothing is sent as it is proposed: its member reads both addresses and every word, and whether the key prints for real', async () => {
     const p = await act.plan(at('live_abc'), { ...TO, ...FROM, words: 'Hello,\n\nyour home\nis lovely.' }); assert.strictEqual(calls.length, 0);

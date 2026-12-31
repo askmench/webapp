@@ -1,8 +1,8 @@
 // What an AI model may look up by the pages of the apps (apps/5699954.pages.js). Run: node apps/5699954.pages.test.js. What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert');
-const pages = require('./5699954.pages'), { PmsError } = require('./43017');
-require('../skills').put('KnowWhatLetsSomebodyIn', 'lets somebody in: code/codes, wifi, wi-fi, lock box*');      // the words of a skill on Mench
+const { about: of } = require('../tools/standin'), pages = require('./5699954.pages'), { PmsError } = require('./43017');
+require('../skills').put('KnowWhatLetsSomebodyIn', 'lets somebody in: code/codes, wifi, wi-fi, lock box*', undefined, true);      // the words of a skill on Mench
 let passed = 0; const test = async (name, run) => { try { await run(); passed++; } catch (e) { process.exitCode = 1; console.log('FAILED: ' + name + '\n  ' + String(e.message).slice(0, 1200)); } };
 const me = { id: 1, handle: 'Ann' }, site = { id: 2738 }, asked = [], refused = (run, says) => assert.rejects(run, e => e instanceof PmsError && e.kind === 'asked' && (!says || says.test(e.message)));
 
@@ -33,8 +33,8 @@ const act = key => it.find(a => a.key === key), run = (key, given = {}) => act(k
 (async () => {
   await test('every look-up only reads, has a skill of its own, and is of an app, but for the three any answer may use', async () => {
     assert.ok(it.length >= 35); assert.strictEqual(new Set(it.map(a => a.key)).size, it.length, 'each once'); assert.strictEqual(new Set(it.map(a => a.is)).size, it.length, 'and each a skill of its own');
-    for (const a of it) { assert.ok(!a.changes && typeof a.run === 'function' && /^[A-Z]\w+$/.test(a.is) && a.kind && Array.isArray(a.takes), a.key); } assert.deepStrictEqual(it.filter(a => a.any).map(a => a.key), ['business_model', 'goals', 'search', 'read', 'skills']);
-    assert.deepStrictEqual([act('repairs').also, act('repairs').kind, act('orders').kind], [['operations'], 'fix', 'supplyorders']);
+    for (const a of it) { assert.ok(!a.plan && typeof a.run === 'function' && /^[A-Z]\w+$/.test(a.is) && of(a).length > 1 && of(a).at(-1) === 'reads' && Array.isArray(a.takes), a.key); } assert.deepStrictEqual(it.filter(a => of(a).includes('ineveryanswer')).map(a => a.key), ['business_model', 'goals', 'search', 'read', 'skills']);
+    assert.deepStrictEqual([of(act('repairs')), of(act('orders'))], [['fix', 'operations', 'reads'], ['supplyorders', 'operations', 'reads']]);
   });
   await test('what is still to come of the reservations is told as Payout Monitor says it, of a month by its check-ins: how much is overdue first, then each, and never a guest\'s name', async () => {
     const r = await run('payouts', { month: '2027-02', channel: 'Airbnb', words: '' }); assert.deepStrictEqual(last(), [1, 2738, 'reconciliation', { view: 'payouts', board: '1', by: 'Airbnb', from: '2027-02-01', to: '2027-02-28' }]);
@@ -78,7 +78,7 @@ const act = key => it.find(a => a.key === key), run = (key, given = {}) => act(k
   await test('the agent that does a piece of work is found by its words, the one that fits best first, or by its group; asked for nothing it says which groups there are', async () => {
     const list = [['CleaningPlanner', 'Cleaning Planner', 'Plans every cleaning of the week.', 'CleaningAgents'], ['LinenCounter', 'Linen Counter', 'Counts the linen each cleaner needs.', 'CleaningAgents'], ['Bookkeeper', 'Bookkeeper', 'Keeps the books of the week.', 'MoneyAgents'], ['BillPayer', 'Bill Payer', 'Pays the bills.', 'MoneyAgents']].map(([handle, name, about, group]) => ({ handle, name, about, group }));
     const at = pages({ sleep: async () => {}, page: async () => null, entity: async () => null, intent: async () => null, skills: async () => [], agents: async who => ({ groups: [{ handle: 'CleaningAgents', name: 'Cleaning' }, { handle: 'MoneyAgents', name: 'Money and books' }], list: who.id === 1 ? list : [] }) }).find(a => a.key === 'agents'), ask = async (given, who = me) => at.run({ me: who, site }, given), names = r => r.rows.map(x => x.agent);
-    assert.ok(at.agents && !at.any && !at.changes, 'only an agent is offered it'); assert.deepStrictEqual(names(await ask({ words: 'plan the week' })), ['@CleaningPlanner', '@Bookkeeper']); assert.deepStrictEqual([names(await ask({ words: 'cleaners linen' })), names(await ask({ words: 'clean linen' }))], [['@LinenCounter'], ['@LinenCounter', '@CleaningPlanner']]);
+    assert.deepStrictEqual(of(at), ['customagents', 'reads'], 'only an agent is offered it'); assert.deepStrictEqual(names(await ask({ words: 'plan the week' })), ['@CleaningPlanner', '@Bookkeeper']); assert.deepStrictEqual([names(await ask({ words: 'cleaners linen' })), names(await ask({ words: 'clean linen' }))], [['@LinenCounter'], ['@LinenCounter', '@CleaningPlanner']]);
     assert.deepStrictEqual((await ask({ words: 'books' })).rows[0], { agent: '@Bookkeeper', name: 'Bookkeeper', does: 'Keeps the books of the week.', group: 'Money and books' }); assert.deepStrictEqual([names(await ask({ group: '@CleaningAgents' })), names(await ask({ group: 'money and books' }))], [['@CleaningPlanner', '@LinenCounter'], ['@Bookkeeper', '@BillPayer']]);
     const all = await ask({}); assert.deepStrictEqual([all.found, all.groups], [4, ['Cleaning (@CleaningAgents)', 'Money and books (@MoneyAgents)']]); assert.strictEqual((await ask({ words: 'cleaning' }, { id: 9 })).found, 0);
   });
@@ -91,7 +91,7 @@ const act = key => it.find(a => a.key === key), run = (key, given = {}) => act(k
   await test('the law of a place is told rule by rule, with whose each is and where it stands, and a place that has none is said to have none', async () => {
     const got = await run('law', { place: 'Vancouver, BC', about: 'licence' }); assert.deepStrictEqual(last(), [1, 2738, 'law', { where: 'Vancouver, BC', about: 'licence' }]); assert.deepStrictEqual([got.place, got.cities_whose_own_rules_are_held, got.also_holds_there, got.information_and_no_legal_advice], ['Vancouver, British Columbia', undefined, ['Charge the GST'], true]);
     assert.deepStrictEqual(got.rows, [{ rule: 'Get the city’s licence first', says: 'The city licenses each home.', whose: 'Vancouver', section: 'Licence By-law No. 4450', enforced_by: 'City of Vancouver', official_text: 'https://vancouver.ca/x', read: 'Read on 30 December 2026', address: '/LicenseInVancouver' }]);
-    assert.strictEqual((await run('law', { place: 'BC' })).cities_whose_own_rules_are_held, 'Vancouver, Victoria'); await refused(() => run('law', { place: 'Atlantis' }), /Atlantis/); assert.strictEqual(act('law').kind, 'GenieLaw');
+    assert.strictEqual((await run('law', { place: 'BC' })).cities_whose_own_rules_are_held, 'Vancouver, Victoria'); await refused(() => run('law', { place: 'Atlantis' }), /Atlantis/); assert.strictEqual(of(act('law'))[0], 'genielaw');
   });
   await test('a skill there is already is found by its words and its app', async () => { assert.deepStrictEqual(await run('skills', { words: 'gaps', app: '@Tasks' }), { found: 1, rows: [{ skill: '#FindGaps', name: 'Find gaps gaps', says: 'Finds what is free', app: '@Tasks' }] }); });
   await test('how a business makes its living, block by block, and what it wants to reach: how far each goal is, whether it keeps up, and where each key result stands', async () => {

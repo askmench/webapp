@@ -3,7 +3,7 @@
 'use strict';
 const assert = require('assert');
 const render = require('./5700030'), Said = require('./3900164.said');
-const { PmsError } = require('./43017');
+const { PmsError } = require('./43017'), { about: of } = require('../tools/standin');
 
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
@@ -87,7 +87,7 @@ const refused = async (work, like) => { try { await work(); } catch (e) { assert
   await test('the value of an environment variable never leaves this file', async () => {
     const { client, act, A } = pretend(), all = [];
     assert.deepStrictEqual(await act('environment_names').run(client, { service: 'mench' }), { service: 'mench', names: ['DATABASE_URL', 'MENCH_SECRET'] });
-    for (const a of A.acts.filter(x => !x.changes)) all.push(await a.run(client, { service: 'mench' }));
+    for (const a of A.acts.filter(x => !x.plan)) all.push(await a.run(client, { service: 'mench' }));
     all.push(await A.holds(client), await client.envNames('srv-1'));
     assert.ok(!JSON.stringify(all).includes(SECRET) && !/the-value/.test(JSON.stringify(all)));
     assert.ok(!Object.keys(client).some(k => /env/i.test(k) && k !== 'envNames'), 'nothing of the client reads the values');
@@ -150,9 +150,9 @@ const refused = async (work, like) => { try { await work(); } catch (e) { assert
 
   await test('every action says what it is for, and one that changes something can only be planned and then run', () => {
     const { A } = pretend();
-    for (const a of A.acts) { assert.ok(a.key && a.kind === 'PMSServices' && Array.isArray(a.takes) && typeof a.run === 'function', a.key); assert.strictEqual(!!a.changes, typeof a.plan === 'function', a.key + ': a plan for a change, and for nothing else'); }
-    assert.deepStrictEqual(A.acts.filter(a => a.changes).map(a => a.key), ['deploy', 'restart', 'rollback', 'cancel_deploy', 'suspend', 'resume']);
-    assert.ok(!A.acts.some(a => /delete|create|scale|env|plan$/i.test(a.key) && a.changes), 'nothing makes, deletes or resizes, and no variable is written');
+    for (const a of A.acts) { assert.ok(a.key && of(a).includes('pmsservices') && Array.isArray(a.takes) && typeof a.run === 'function', a.key); assert.strictEqual(of(a).at(-1), a.plan ? 'changes' : 'reads', a.key + ': a plan for a change, and for nothing else'); }
+    assert.deepStrictEqual(A.acts.filter(a => a.plan).map(a => a.key), ['deploy', 'restart', 'rollback', 'cancel_deploy', 'suspend', 'resume']);
+    assert.ok(!A.acts.some(a => /delete|create|scale|env|plan$/i.test(a.key) && a.plan), 'nothing makes, deletes or resizes, and no variable is written');
     assert.ok(!Object.keys(A.open({ lane: 'x', creds: { pmsapikey: KEY } })).some(k => /delete|create|scale|update|patch/i.test(k)));
   });
 

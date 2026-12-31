@@ -156,14 +156,14 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
   const enc = s => /^[\x20-\x7e]*$/.test(s) ? s : '=?UTF-8?B?' + Buffer.from(s, 'utf8').toString('base64') + '?=';
   const told = m => { const w = wordsOf(m); return { id: String(m.id), from: headerOf(m, 'from'), to: headerOf(m, 'to'), cc: headerOf(m, 'cc') || undefined, subject: headerOf(m, 'subject'), at: stamped(m.internalDate), text: w.text.slice(0, 6000), attachments: w.files || undefined }; };
   const acts = require('../skills').actions([      // each is told by a skill of its own (`is`, the hashtag it was born with): what it does, and what each thing it is given means
-    { key: 'search_mail', is: 'FindEmailsInAMailbox', kind: 'PMSEmails', takes: ['words', 'limit?'],
+    { key: 'search_mail', is: 'FindEmailsInAMailbox', takes: ['words', 'limit?'],
       run: async (client, given) => { const words = head1(given.words).slice(0, 300), most = Math.min(25, Math.max(1, Math.round(N(given.limit)) || 10));
         const got = await client.messages(words + ' -in:drafts', most), rows = got && Array.isArray(got.messages) ? got.messages : [];
         const out = []; for (const r of rows.slice(0, most)) { const m = await client.get('/users/me/messages/' + encodeURIComponent(r.id), { format: 'metadata' }); out.push({ id: String(m.id), thread: String(m.threadId), from: headerOf(m, 'from'), to: headerOf(m, 'to'), subject: headerOf(m, 'subject'), at: stamped(m.internalDate), first_words: String(m.snippet || '').slice(0, 300) }); }
         return { found: out.length, emails: out }; } },
-    { key: 'read_thread', is: 'ReadEveryEmailOfAThread', kind: 'PMSEmails', takes: ['thread'], run: async (client, given) => { const raw = await client.thread(String(given.thread || '').trim()), msgs = (raw && Array.isArray(raw.messages) ? raw.messages : []).filter(m => !(Array.isArray(m.labelIds) && m.labelIds.includes('DRAFT')));
+    { key: 'read_thread', is: 'ReadEveryEmailOfAThread', takes: ['thread'], run: async (client, given) => { const raw = await client.thread(String(given.thread || '').trim()), msgs = (raw && Array.isArray(raw.messages) ? raw.messages : []).filter(m => !(Array.isArray(m.labelIds) && m.labelIds.includes('DRAFT')));
         return { thread: String(raw && raw.id || ''), subject: msgs[0] ? headerOf(msgs[0], 'subject') : '', emails: msgs.map(told) }; } },
-    { key: 'send_email', is: 'SendAnEmailOnceApproved', kind: 'PMSEmails', changes: true,
+    { key: 'send_email', is: 'SendAnEmailOnceApproved',
       takes: ['to', 'cc?', 'subject?', 'body', 'thread?'],
       plan: async (client, given) => {
         const to = who(given.to), cc = who(given.cc), body = String(given.body || given.text || '').replace(/\r/g, '').trim().slice(0, 20000);
