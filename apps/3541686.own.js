@@ -14,7 +14,8 @@
    The list is kept in parts (memory.js), so that only what may have changed is made again: whom they wrote with and what they asked AI models, which take longest to find, once something is written by them, to them or
    about what is theirs; what there is in each conversation, once something is written about a space of theirs too; and how each stands, once they looked at something, a rule says something else, or a snooze ends.
 
-   A chat begun by somebody the member does not follow, and is in no space with, is a request: it stands apart until they accept it, answer, or follow.
+   A chat begun by somebody the member does not follow, and is in no space with, is a request: it stands apart until they accept it, answer, or follow. So is
+   a task such a one gives them, which is not theirs until then (apps/3897375.js, strangers), and counts for nothing here either.
    Every space a member opens is a group, whether or not anything was written there yet (`bare`). What is written in one is read, and answered, by its people, by those of the spaces under it
    and by whoever opens it from above (spaces.js, groups): the group of a space above theirs shows to a member once something was written there.
    What two people of a space write to each other is read by whoever runs that space too: it is shown to them as a conversation `between` the two, where the list is of that space, or of such
@@ -98,8 +99,9 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
     // of what they did, what counts and still stands
     const loud = new Map(rows.map(c => { const s = said.get(c.key) || bare(), from = Math.max(floor, s.done, c.mine); return [c.key, c.acts.filter(x => !x.also && lv.counts.has(x.kind) && x.id > from)]; })), still = await standing(me, [...loud.values()].flat());
     for (const c of rows) {
+      const theirTask = x => x.kind === 'task' && x.by !== me.id && stranger(x.by); if (c.kind === 'people' && !c.starter && !c.mine && c.acts.length && c.acts.every(theirTask)) c.starter = c.acts[0].by;
       const top = c.acts[c.acts.length - 1], msg = Math.max(c.mine, c.theirs), asked = c.starter && !c.mine && c.starter !== me.id && c.kind !== 'spaces' && stranger(c.starter);
-      Object.assign(c, { open: loud.get(c.key).filter(x => still.has(x.id)).map(x => ({ id: x.id, of: x.intent || (x.kind === 'like' ? x.about : 0) })), asked: asked || undefined, hears: c.kind !== 'between' && c.theirs > c.mine && !asked && !(c.who.length === 1 && away.has(c.who[0])),
+      Object.assign(c, { open: loud.get(c.key).filter(x => still.has(x.id) && !theirTask(x)).map(x => ({ id: x.id, of: x.intent || (x.kind === 'like' ? x.about : 0) })), asked: asked || undefined, hears: c.kind !== 'between' && c.theirs > c.mine && !asked && !(c.who.length === 1 && away.has(c.who[0])),
         item: top && top.id > msg ? top : null, top: Math.max(msg, top ? top.id : 0), theirsTop: Math.max(c.theirs, top ? top.id : 0) });
     }
     const when = await secondsOf(rows.flatMap(c => [c.top, c.hears ? c.theirs : 0])); for (const c of rows) { c.last = when.get(c.top) || 0; c.saidAt = when.get(c.theirs) || 0; }

@@ -44,7 +44,7 @@ const N = Number;
 const asSpace = (ids = held.ids) => '@' + (N(ids.subteam) || 0);      // the value of the link that puts a space under another
 // The kinds of intent placed under the entities that say an intent goes no further. Mench's list is what counts; these
 // stand for one that holds nothing yet, as in the first seconds of a Mench that is given it: a payroll is never an ordinary intent
-const KEEPS = { OnlyThisTeam: ['todo', 'Skill', 'GenieInvoice'], OnlyWhoRunsTheTeam: ['Payroll', 'PayrollAdjustment', 'PayrollExpense'], OnlyItsPeople: [] };
+const KEEPS = { OnlyThisTeam: ['todo', 'Skill'], OnlyWhoRunsTheTeam: ['Payroll', 'PayrollAdjustment', 'PayrollExpense', 'GenieInvoice'], OnlyItsPeople: [] };
 const BORN = ['Workspaces', 'Facts', 'SubTeam', 'PMSCompanyOf', 'PMSConnections', 'ClosedTeams', 'ArchivedTasks', 'SpacesThatShowTheirPeople', 'WhoRunsReadsMessages', ...Object.entries(KEEPS).flat(2)];
 const BARE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const list = ids => `'{${[...ids].map(N).filter(Boolean).join(',')}}'::bigint[]`;

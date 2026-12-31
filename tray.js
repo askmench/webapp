@@ -181,6 +181,8 @@ module.exports = {
     { handle: 'LinesOfAPartOfYourDay', name: 'Lines of a Part of Your Day', cover: 'far fa-list', under: [['LoopLimits', 43, '5']], bio: 'How many lines each part of the email of your day shows, before it leads to all of them.' }
   ],
   /** @type {any[][]} */ links: [
+    // an invoice is read by whoever runs the company, and by nobody who only works in it (apps/5733853.js)
+    ['OnlyWhoRunsTheTeam', 'GenieInvoice'],
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
     ['AppsThatKeepThemselvesCurrent', 'sheet'],
     // the lists that say each thing by itself
@@ -196,6 +198,8 @@ module.exports = {
     ['NewNoteToNote', 3464734], ['NewNoteToNote', 44162], ['NewNoteToNote', 32304], ['NewNoteToNote', 32247]
   ],
   /** @type {any[][]} */ apart: [
+    // an invoice is read by whoever runs the company (above), and no more by everybody who works there
+    ['OnlyThisTeam', 'GenieInvoice'],
     [ID.SETTINGS, ID.NAME_MAX]
   ],
   /** @type {any[][]} */ moved: [
@@ -212,6 +216,13 @@ module.exports = {
   /** @type {any[][]} */ his: [[5704195, 'GenieAgent']],
   /** @type {Record<string, string>} */ waits: { GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
+    { intent: 'PutPeopleAndWorkTogether', was: '\n- Anybody can leave by themselves.', now: '\n- Whoever runs {a space} changes every {skill} of it and takes one out of use, makes {reservations} through the {connections} it shares, and sees its bill. The others in it see no bill.\n- Anybody can leave by themselves.' },
+    // a task a stranger gives waits for a yes (apps/3897375.js)
+    { intent: 'TurnAnIntentIntoATask', was: 'A task is always in one of these states.', now: 'One from somebody you are in no {space} with, and do not follow, is yours only once you accept it. A task is always in one of these states.' },
+    { handle: 'MessageRequests', was: 'wait here until you accept them or answer.', now: 'wait here until you accept them or answer. So does {a task} one of them gives you: it is not yours until then.' },
+    // whoever runs a company sees its bill (apps/5733853.js)
+    { intent: 'SeeWhatGenieCosts', was: 'and what was paid.', now: 'and what was paid. Whoever runs the company sees it, and nobody else who works there.' },
+    { intent: 'SeeEveryBookingAndMakeOne', was: '\n- Your booking system decides.', now: '\n- Whoever made {a connection} makes and changes {reservations} through it, and so does whoever runs {a space} it is shared with.\n- Your booking system decides.' },
     // what a guest broke is claimed from them (apps/7691979.follows.js)
     { intent: 'GiveEveryCheckoutItsCleaning', was: 'from then on they follow the reservations by themselves.', now: 'from then on they follow the {reservations} by themselves.\n- What {a guest} broke is claimed from them: where a report of Request Fix says that one did, Damage Claims makes {a task} that says who stayed there, until when to claim it, and what to send.' },
     { intent: 'HaveWhatIsBrokenInAHomeFixed', was: 'and gets its day as soon as somebody is.', now: 'and gets its day as soon as somebody is.\n- Say whether {a guest} broke it. Where Damage Claims was begun in {Task Mapper}, {a task} to claim it from them is made too.' },
@@ -235,7 +246,6 @@ module.exports = {
     { handle: 'APIEditPost', was: 'and send the whole text back.', now: 'and send the whole text back. {An intent} that is open to everyone is changed only where public is true.' },
     { intent: 'UseMenchFromAnotherApp', by: '', was: 'what you write is written as them, and is open to everyone unless the {intent} is limited.', now: 'what you write is written as them, and only they read it until they open it. Send public as true, or name in the words who reads it, only when they tell you to publish.' },
     // who is told of the people of a space (spaces.js, UNTOLD)
-    { intent: 'PutPeopleAndWorkTogether', was: '\n- Anybody can leave by themselves.', now: '\n- Who is in {a space} is read by whoever can open it, and by everybody where whoever runs it says so in its settings.\n- Anybody can leave by themselves.' },
     // how pay, the fee of Genie and what a rented home leaves are worked out is a line of a skill (sums.js)
     { intent: 'SeeWhatGenieCosts', was: 'for the part of the month Genie was on.', now: 'for the part of the month {Genie} was on. How it is worked out is {a skill} that stands over the page, a line for each step: whoever may change it there changes every month that is not over yet.' },
     { intent: 'SeeWhatARentedHomeLeaves', was: 'Rest on a month to see how it was worked out: income, less the rent, less the hydro.', now: 'Rest on a month to see how it was worked out: at first the income, less the rent, less the hydro. That is a line of {a skill} that stands over the page. Whoever may change it there, such as to take off 40 for each stay, changes every month that is shown.' },

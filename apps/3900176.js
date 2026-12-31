@@ -143,6 +143,8 @@ function genieTold({ list = [], lf = null, lo = {}, bf = null, bo = {}, guest = 
 
 // The connections a member speaks for, among those they read: the ones they made, and the ones shared with a space they run (`how`: spaces.js, of)
 const theirs = (conns, how) => conns.filter(c => c.own || how.boss || (c.spaces || []).some(w => how.runs.has(N(w))));
+// ...and the companies whose bill they see (apps/5733853.js): each they run, and those a connection of theirs imports for. Whoever only works in one is not told what it owes
+const billed = (conns, how) => new Set(conns.filter(c => c.own || how.boss || how.runs.has(N(c.company))).map(c => N(c.company)).filter(Boolean));
 
 // When a channel is quiet, a rating asks for a reset and a license ends soon is said by rules on Mench (apps/7949897.js); these are the numbers they go by, for the sentences that name one
 const warns = require('./7949897'), onChannel = warns.of('ListingChannels'), WARNS = { get quiet() { return onChannel.from('quiet'); }, get soon() { return onChannel.from('fewer'); }, get reset() { return onChannel.from('reset'); }, get license() { return warns.of('Licenses').from('renew'); } };
@@ -1430,11 +1432,11 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     }
     return { items, total: rows.length, K };
   }
-  // For Genie Billing (apps/5733853.js): every property this member reads whose listing Genie was ever on for, with each
+  // For Genie Billing (apps/5733853.js): every property of a company whose bill this member sees (billed) whose listing Genie was ever on for, with each
   // stretch it was on (a link from @GenieActivated, until it was taken back), the company of the connection that keeps it,
   // and whether a PMS keeps it or only a booking site connected straight; and the stays booked at each, before taxes. A
   // unit of a multi-unit Genie was on for earns for the multi-unit.
-  async function billingOf(me, wait = 4000, every = false) {      // null while its listings and reservations are still being read after `wait` milliseconds; `every`: whichever space the member is in
+  async function billingOf(me, wait = 4000, every = false) {      // null while its listings and reservations are still being read after `wait` milliseconds; `every`: whichever space the member is in, and whoever runs it. `closed`: how many more companies they are in
     const { r, st } = await begin(me, every);
     if (!st) return { props: [], stays: [], companies: [] };
     if (!(await ensure(st, ['listings', 'bookings'], wait))) return null;
@@ -1466,8 +1468,8 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       stays.push({ prop, in: day(o.f.CheckInDate), out: day(o.f.CheckOutDate), gross: BILL.grossOf(o.f), currency: o.f.Currency || st.objs.get(prop).f.Currency || '' });
       if (++work % 2000 === 0) await breathe();
     }
-    const companies = [...new Set(r.conns.map(c => N(c.company)).filter(Boolean))];
-    return { props, stays, companies };
+    const all = new Set(r.conns.map(c => N(c.company)).filter(Boolean)), shown = every ? all : billed(r.conns, await spaces.of(me)), own = new Set(props.filter(p => !p.company || shown.has(p.company)).map(p => p.id));
+    return { props: props.filter(p => own.has(p.id)), stays: stays.filter(x => own.has(x.prop)), companies: [...shown], closed: all.size - shown.size };
   }
   // a task suggested from one of this member's ratings, by the hashtag of its intent: { rating, task } or null
   async function ratingTask(me, tag) {
@@ -2087,20 +2089,21 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   /* ---------- what making a booking needs (apps/3900264.reserve.js) ---------- */
   // Of what a member's connections brought in, in the space they are in: every listing with the connections that keep it
   // and the owners it names; one booking opened, to make another like it; one person; and the bookings Mench holds on
-  // a listing over some nights. { none } with nothing to read, { loading } while it is still being read after `wait`.
+  // a listing over some nights. `manages`: whether they made this connection, or run a space it is shared with. { none } with nothing to read, { loading } while it is still being read after `wait`.
   async function forBooking(me, wait = 20000) {
     const { r, st } = await begin(me);
     if (!st) return { none: true };
     if (!(await ensure(st, ['listings', 'bookings', 'people'], wait))) return { loading: true, progress: progressOf(st) };
     const byHandle = (h, kinds) => { const want = low(String(h || '').replace(/^@/, '')); return want ? [...st.objs.values()].find(x => kinds.includes(x.kind) && low(x.handle) === want) || null : null; };
     const days = await daysOf(r, st), on = await genieOf(st), live = o => on.has(o.id) || !!(parentOf(st, o) && on.has(parentOf(st, o).id));      // Reservations shows the bookings of the listings Genie is on for
+    const managed = new Set(theirs(r.conns, await spaces.of(me)).flatMap(c => [N(c.id), ...(c.kin || []).map(N)]));
     const personOf = o => o ? { id: o.id, h: o.handle, kind: o.kind, name: o.f.FullName || o.f.BusinessName || '', email: o.f.Email || '', phone: o.f.Phone || '', keepers: [...o.keepers] } : null;
     const listingOf = o => { if (!o) return null; const p = parentOf(st, o); return { id: o.id, h: o.handle, t: titleOf(o), parent: p ? titleOf(p) : '', type: kindOfListing(o), active: yes(o.f.Active) !== false, genie: live(o), max: num(o.f.Accommodates), cur: o.f.Currency || '', day: days.at(o), leaves: o.f.CheckOutTime || '', comes: o.f.CheckInTime || '', keepers: [...o.keepers],
       owners: o.rel.map(id => st.objs.get(id)).filter(x => x && x.kind === 'HomeOwners').map(personOf) }; };
     // the listings whose nights a booking on this one takes: itself, its units and the multi-unit it belongs to
     const around = o => { const p = parentOf(st, o), ids = new Set([o.id]); if (p) ids.add(p.id); for (const x of st.objs.values()) if (x.kind === 'Listings' && x.id !== o.id && (parentOf(st, x) || {}).id === o.id) ids.add(x.id); return ids; };
     return {
-      names: r.names,
+      names: r.names, manages: id => managed.has(N(id)),
       listings: () => [...st.objs.values()].filter(o => o.kind === 'Listings').map(listingOf).sort((a, b) => listOrder.titles(a.t, b.t)),
       listing: h => listingOf(byHandle(h, ['Listings'])),
       person: h => personOf(byHandle(h, PEOPLE)),
@@ -2241,5 +2244,5 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   const keepersOf = async me => (await readerOf(me)).keepers;
   return { warm, keepersOf, payouts, paces, ahead, takings, moneySaid, ownFields, saying, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, stays, fieldsSay, dayBook, guestBook, room, customGrid, genieChoices, wholeOf, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, heldBy, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
-Object.assign(module.exports, { pmsSays, theirs, owesOf, licenseCounts });
+Object.assign(module.exports, { pmsSays, theirs, billed, owesOf, licenseCounts });
 module.exports.genie = { AT: GENIE_AT, get near() { return GENIE.near; }, list: genieList, told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests

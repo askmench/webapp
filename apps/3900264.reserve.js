@@ -12,9 +12,9 @@
 //                      it cost are filled in, and the nights are chosen anew
 //   an owner's stay    the owner of the listing, or their friends and family, confirmed at once and without a price
 //
-// Who may: the member who made the connection, signed in on the site (never a key, an agent or a schedule), and only
-// while the connection is given Read and write for Reservations in Connectors. That is said per connection, as for every
-// kind, and an existing connection stays at Read until its member says otherwise.
+// Who may: the member who made the connection, and whoever runs a space it is shared with, signed in on the site (never a
+// key, an agent or a schedule), and only while the connection is given Read and write for Reservations in Connectors. That
+// is said per connection, as for every kind, by whoever made it, and an existing one stays at Read until they say otherwise.
 //
 // Nothing is sent before it was read back to the member: the first call answers with what would be made (the listing, the
 // nights, the guest, the bookings Mench already holds on those nights) and sends nothing; the same call with
@@ -39,21 +39,22 @@ const TYPED = require('../numbers')({ note: 'CharactersInAValue' });      // how
 module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = Date.now, soon = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); } }) => {
   const mayMake = often(() => HOUR.bookings, { now }), making = new Set();     // bookings an hour for one member, and one at a time
 
-  // A connection as a way to make a booking: its app can (`books`), what its member gave it for Reservations, and whether
-  // this member made it. Read once for each connection a call names.
-  async function wayOf(me, connId, memo) {
+  // A connection as a way to make a booking: its app can (`books`), what its member gave it for Reservations, whether this member speaks for it
+  // (`mine`: they made it, or run a space it is shared with) and whether they made it (`own`). Read once for each connection a call names.
+  async function wayOf(me, connId, memo, P) {
     if (memo.has(connId)) return memo.get(connId);
     const r = await pms.reach(connId).catch(() => null), A = r ? pms.adapterOf(r.conn) : null;
-    const way = r && A && A.books ? { id: N(r.conn.id), handle: r.conn.handle, name: r.conn.name || r.conn.handle, app: r.conn.pms.name, books: A.books, adapter: A, mine: N(r.conn.creator) === N(me.id), perm: await pms.permOf(r.conn.id, BORN) } : null;
+    const way = r && A && A.books ? { id: N(r.conn.id), handle: r.conn.handle, name: r.conn.name || r.conn.handle, app: r.conn.pms.name, books: A.books, adapter: A, mine: P.manages(r.conn.id), own: N(r.conn.creator) === N(me.id), perm: await pms.permOf(r.conn.id, BORN) } : null;
     memo.set(connId, way);
     return way;
   }
   const usable = w => !!(w && w.mine && w.perm === 'write');
-  const waysOf = async (me, l, memo) => (await Promise.all(l.keepers.map(k => wayOf(me, k, memo)))).filter(Boolean);
+  const waysOf = async (me, l, memo, P) => (await Promise.all(l.keepers.map(k => wayOf(me, k, memo, P)))).filter(Boolean);
   // why none of a listing's connections can be used, in the member's words
   const whyNot = ways => !ways.length ? Sx('SayTheAppThisListingCameFromCannotMakeAReservat0fxp', "The app this {listing} came from cannot make {a reservation} from {Mench} yet")
+    : ways.some(w => w.mine) && !ways.some(w => w.own) ? Sx('SayReadsReservationsAndDoesNotMakeThemWhoeverMa7nhg', "{} reads {reservations} and does not make them. Whoever made that {connection} can give it {Read and write} for {Reservations} in {Connectors}", ways.find(w => w.mine).name)
     : ways.some(w => w.mine) ? Sx('SayReadsReservationsAndDoesNotMakeThemInConnect1x6s', "{} reads {reservations} and does not make them. In {Connectors}, give it {Read and write} for {Reservations}", ways.find(w => w.mine).name)
-    : Sx('SayOnlyTheMemberWhoMadeMakesAReservationThrough9j5h', "Only the {member} who made {} makes {a reservation} through it", ways[0].name);
+    : Sx('SayOnlyTheMemberWhoMadeAndWhoeverRunsASpaceItIs1x1k', "Only the {member} who made {}, and whoever runs {a space} it is shared with, makes {a reservation} through it", ways[0].name);
 
   // What the window offers. query: { from: a booking to make another like, listing: one to start on }
   async function form(me, query = {}) {
@@ -63,11 +64,11 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
     if (P.loading) return { ok: true, loading: true, progress: P.progress };
     const memo = new Map(), listings = [], blocked = new Map();
     for (const l of P.listings()) {
-      const ways = await waysOf(me, l, memo), w = ways.find(usable);
+      const ways = await waysOf(me, l, memo, P), w = ways.find(usable);
       if (w) listings.push({ h: l.h, t: l.t, parent: l.parent, type: l.type, active: l.active, genie: l.genie, max: l.max, cur: l.cur, conn: w.handle, owners: l.owners.map(o => ({ h: o.h, name: o.name || '@' + o.h })) });
       else for (const x of ways) blocked.set(x.id, x);
     }
-    const conns = [...memo.values()].filter(Boolean).map(w => ({ handle: w.handle, name: w.name, app: w.app, perm: w.perm, mine: w.mine, can: usable(w) }));
+    const conns = [...memo.values()].filter(Boolean).map(w => ({ handle: w.handle, name: w.name, app: w.app, perm: w.perm, mine: w.own, can: usable(w) }));
     listings.sort((x, y) => (y.genie - x.genie) || (y.active - x.active));      // the ones Reservations shows come first, in the order of their names
     const out = { ok: true, can: listings.length > 0, listings: listings.slice(0, 1500), connections: conns, statuses: [...new Set([...memo.values()].filter(Boolean).flatMap(w => w.books.statuses))],
       why: listings.length ? '' : whyNot([...blocked.values()]) };
@@ -84,7 +85,7 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
     if (P.none || P.loading) throw new Say(P.loading ? Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment") : Sx('SayNoConnectionOfYoursBroughtInAListing', "No {connection} of yours brought in {a listing}"));
     const kind = KINDS.includes(body.kind) ? body.kind : 'guest', l = P.listing(body.listing);
     if (!l) throw new Say(Sx('SayChooseTheListing', "Choose the {listing}"));
-    const ways = await waysOf(me, l, new Map()), way = ways.find(usable);
+    const ways = await waysOf(me, l, new Map(), P), way = ways.find(usable);
     if (!way) throw new Refuse(whyNot(ways));
     const a = String(body.in || ''), b = String(body.out || '');
     if (!DAY.test(a) || !DAY.test(b) || isNaN(Date.parse(a)) || isNaN(Date.parse(b))) throw new Say(Sx('SayChooseTheDayOfArrivalAndTheDayOfDeparture', "Choose the day of arrival and the day of departure"));

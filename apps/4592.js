@@ -38,7 +38,7 @@ const KIND = { [ID.DATA_TEXT]: 'text', [ID.DATA_DECIMAL]: 'decimal', [ID.DATA_PE
 const MONEY = 'money';                                       // an amount in the currency its intent names (@UnitMoney)
 
 /** @typedef {{ kind: string, unit?: string, hour?: boolean, of?: number, code?: string }} Field   `of`: the setting a choice answers; `code`: the three letters of a currency
-    @typedef {{ of: Map<number, Field>, names: Map<number, string>, forms: Map<number, number[]>, any: number[], print: number, loops: number, todo: number }} Fields   every field there is, by its number; the handle and the name of each setting a choice answers; the settings of each form,
+    @typedef {{ of: Map<number, Field>, names: Map<number, string>, forms: Map<number, number[]>, any: number[], print: number, loops: number, todo: number, skills: number[] }} Fields   every field there is, by its number; the handle and the name of each setting a choice answers; the settings of each form,
       and the fields offered on every intent; the field a connection keeps its record by; @Loops; and @ToDo */
 
 /** What the number of a field counts, by what it stands under (@NumberUnits): 'min' for minutes, the three letters of a currency, or MONEY
@@ -117,7 +117,7 @@ module.exports = ({ q, pub, made, idsOf, source, write, again, runs, leads, limi
     const under = async (/** @type {number[]} */ ids) => (ids.length ? await mench.links(q, { entity_in: ids, entity_type: PLACED, alone: true }, 'l.entity_in AS list, l.entity_out AS id, l.value', 'l.entity_in, ' + UNDER('l')) : []).map(r => ({ list: N(r.list), id: N(r.id), value: String(r.value || '') }));
     for (const r of await under(Object.keys(KIND).map(N))) if (!of.has(r.id)) of.set(r.id, { kind: KIND[r.list] });
     for (const [id, unit] of await units(q)) of.set(id, { ...(of.get(id) || { kind: 'decimal' }), unit });
-    const at = await idsOf(q, ['todo', 'PMSRecordPrint', 'Loops', 'FieldsToAdd']), forms = new Set((await under([FORMS])).map(r => r.id)), sets = await under([...forms]);
+    const at = await idsOf(q, ['todo', 'PMSRecordPrint', 'Loops', 'FieldsToAdd', 'Skill', 'Skills']), forms = new Set((await under([FORMS])).map(r => r.id)), sets = await under([...forms]);
     for (const s of sets) { const f = of.get(s.id); if (f && f.kind === 'date' && s.list === at.todo) f.hour = true; }
     // the settings of a form that hold no value: one of several entities stands for its answer, or it is on or off
     const single = new Set((await under([SINGLE])).map(r => r.id)), listed = new Set((await under([FORM_SETTINGS])).map(r => r.id)), rest = [...new Set(sets.map(s => s.id))].filter(id => !of.has(id) && !forms.has(id));
@@ -125,15 +125,15 @@ module.exports = ({ q, pub, made, idsOf, source, write, again, runs, leads, limi
     for (const id of rest) if (!single.has(id) && listed.has(id) && !of.has(id)) of.set(id, { kind: 'on' });
     const asks = [...new Set([...of.values()].map(f => f.of || 0).filter(Boolean))], names = new Map((asks.length ? await mench.entities(q, { id: asks }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []).map(r => [N(r.id), r.handle + ' ' + r.name]));
     /** @type {Map<number, number[]>} */ const byForm = new Map(); for (const id of forms) byForm.set(id, sets.filter(s => s.list === id).map(s => s.id));
-    return { of, names, forms: byForm, any: at.fieldstoadd ? (await under([at.fieldstoadd])).map(r => r.id) : [], print: at.pmsrecordprint || 0, loops: at.loops || 0, todo: at.todo || 0 };
+    return { of, names, forms: byForm, any: at.fieldstoadd ? (await under([at.fieldstoadd])).map(r => r.id) : [], print: at.pmsrecordprint || 0, loops: at.loops || 0, todo: at.todo || 0, skills: [at.skill, at.skills].map(N).filter(Boolean) };
   });
 
   const names = (/** @type {any} */ body, /** @type {string} */ mark, /** @type {number} */ id) => new RegExp(mark + '@' + id + '(?!\\d)').test(body);
-  /** Which of these intents, that others wrote, their reader runs, and so may change the words of: what names them as its admin and the tasks of a space they run
+  /** Which of these intents, that others wrote, their reader runs, and so may change the words of: what names them as its admin, and the tasks and the skills of a space they run
       @param {any} me @param {{ id: any, creator: any }[]} rows @param {(row: any) => any} words the words of one, as this reader is given them @returns {Promise<Set<string>>} */
   async function run(me, rows, words) {
-    const out = new Set(); if (!me || me.viaKey || !rows.length) return out; const { todo } = await known();
-    const some = rows.filter(r => N(r.creator) !== me.id && (names(words(r), '_', me.id) || !!todo && names(words(r), '', todo) && leads(me, [...String(words(r)).matchAll(/@(\d+)/g)].map(m => N(m[1])))));
+    const out = new Set(); if (!me || me.viaKey || !rows.length) return out; const { todo, skills } = await known();
+    const some = rows.filter(r => N(r.creator) !== me.id && (names(words(r), '_', me.id) || [todo, ...skills].some(id => !!id && names(words(r), '', id)) && leads(me, [...String(words(r)).matchAll(/@(\d+)/g)].map(m => N(m[1])))));
     for (const id of some.length ? await runs(me, some).catch(() => new Set()) : []) out.add(String(id));
     return out;
   }

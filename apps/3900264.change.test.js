@@ -15,13 +15,13 @@ const silent = () => new PmsError('Guesty did not answer', { kind: 'network' });
 
 /* Two homes of connection 10 and one of connection 20; a booking of our own (B1, 4 nights at Kits), one of Airbnb (B2), and one that was cancelled (B3).
    `there`: how it stands at the PMS, changed by what is sent as it would be there. `held`: the nights that are taken there, { listing: [day] } */
-function world({ perm = 'write', creator = 1, can = true, there = {}, held = {}, fail = {}, asks = { total: 1100, fare: 1000, cleaning: 90, taxes: 10 }, came = asks } = {}) {
+function world({ perm = 'write', creator = 1, runs = false, can = true, there = {}, held = {}, fail = {}, asks = { total: 1100, fare: 1000, cleaning: 90, taxes: 10 }, came = asks } = {}) {
   const sent = [], read = [], kept = [], later = [];
   const at = { in: '2027-02-10', out: '2027-02-14', listing: 'L-kits', status: 'Confirmed', guests: 2, party: { adults: 2 }, leaves: '', money: { cur: 'CAD', fare: 840, cleaning: 90, taxes: 10, total: 940, payout: 900, paid: 500, due: 440 }, ...there };
   const listings = [{ id: 101, h: 'Kits', t: 'Kits Beach Loft', parent: '', type: 'single', active: true, genie: true, max: 4, day: '2026-12-25', leaves: '11:00', comes: '16:00', keepers: [10] }, { id: 102, h: 'Gastown', t: 'Gastown Studio', parent: '', type: 'single', active: true, genie: false, max: 1, day: '2026-12-25', leaves: '', keepers: [10] },
     { id: 103, h: 'Elsewhere', t: 'Elsewhere', parent: '', type: 'single', active: true, genie: true, max: 9, day: '2026-12-25', keepers: [20] }];
   const row = (id, h, ch, status = 'Confirmed') => ({ id, h, code: 'GY-' + h, guest: 'Dana Lee', ch, status, listing: { h: 'Kits', t: 'Kits Beach Loft' }, in: at.in, out: at.out, keepers: [10] }), rows = [row(901, 'B1', 'Manual'), row(902, 'B2', 'Airbnb'), row(903, 'B3', 'Direct', 'Canceled'), { ...row(904, 'B4', 'Manual'), guest: 'Sam Next', in: '2027-02-14', out: '2027-02-16' }];
-  const P = { listings: () => listings, listing: h => listings.find(l => l.h === h) || null, booking: h => rows.find(r => r.h === h) || null, bookingBy: id => rows.find(r => r.id === id) || null, clashes: (h, a, b) => rows.filter(r => r.h === 'B4' && h === 'Kits' && r.in < b && r.out > a) };
+  const P = { manages: () => creator === 1 || runs, listings: () => listings, listing: h => listings.find(l => l.h === h) || null, booking: h => rows.find(r => r.h === h) || null, bookingBy: id => rows.find(r => r.id === id) || null, clashes: (h, a, b) => rows.filter(r => r.h === 'B4' && h === 'Kits' && r.in < b && r.out > a) };
   const go = (what, args, then) => { sent.push([what, args]); const f = fail[what]; if (f) { if (f.done) then && then(); throw f.e; } return then ? then() : undefined; };
   const changes = {
     now: async () => ({ ...at, money: at.money && { ...at.money } }),
@@ -48,6 +48,7 @@ const both = async (w, body) => { const { preview } = await w.rebook.change(site
     await assert.rejects(w.rebook.change(site, me, other({ booking: 'B2', confirm: true })), e => e instanceof Say && /came from Airbnb, and is changed there/.test(e.message));
     await assert.rejects(world({ there: { status: 'Canceled' } }).rebook.change(site, me, other()), e => e instanceof Say && /does not go ahead/.test(e.message));      // cancelled there a moment ago, and not known here yet
     assert.match((await world({ perm: 'read' }).rebook.may(me, 'B1')).why, /Read and write for Reservations/); assert.match((await world({ creator: 2 }).rebook.may(me, 'B1')).why, /Only the member who made/);
+    assert.strictEqual((await world({ creator: 2, runs: true }).rebook.may(me, 'B1')).can, true, 'whoever runs a space the connection is shared with'); assert.match((await world({ creator: 2, runs: true, perm: 'read' }).rebook.may(me, 'B1')).why, /Whoever made that connection can give it Read and write/);
     for (const c of [{ perm: 'read' }, { creator: 2 }, { can: false }]) { const x = world(c); await assert.rejects(x.rebook.change(site, me, other({ confirm: true })), e => e instanceof Refuse); assert.strictEqual(x.sent.length, 0); }
   });
 

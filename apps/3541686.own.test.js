@@ -68,6 +68,7 @@ async function whole(url) {
 
     // somebody unknown, and a chat of three
     await say('Di', 'You do not know me', { to: ['Cy'] }); is([await how('Cy', 'Di'), await how('Di', 'Cy')], ['people asks done', 'people done'], 'who the member does not follow asks first'); await append(E.Cy, FOLLOW, { ui: E.Di, uo: E.Cy }); is(await how('Cy', 'Di'), 'people waits unread', 'followed, they are no stranger');
+    await say('Di', 'Wash my car', { task: true, gives: ['Bo'] }); is([await how('Bo', 'Di'), (await open('Bo', '@Di')).request], ['people asks done', { from: 'Di' }], 'a task of somebody unknown asks first too'); await append(E.Bo, FOLLOW, { ui: E.Di, uo: E.Bo }); is(await how('Bo', 'Di'), 'people waits unread');
     await say('Ann', 'The three of us', { to: ['Bo', 'Cy'] }); is([await how('Bo', 'Ann', 'Cy'), await how('Cy', 'Ann', 'Bo')], ['groups waits unread', 'groups asks done']); await act('Bo', '@Ann+@Cy', 'done'); is([await how('Bo', 'Ann', 'Cy'), await how('Ann', 'Bo', 'Cy')], ['groups done', 'groups done']);
     is((await open('Bo', '@Cy+@Ann')).tag, '@Ann+@Cy', 'one address, in whatever order they are named');
 

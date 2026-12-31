@@ -93,6 +93,7 @@
     const term = x => { const face = '<a class="tterm" href="/@' + esc(x.handle) + '" title="@' + esc(x.handle) + '">' + coverIcon(x.cover, 'tag') + '</a>', F = fieldOf(real, x.handle); return (t.edits && F && fieldLine(face, F, x.handle, x.value, 0, true)) || face + '<b>' + esc(termSays(x)) + '</b>'; };
     const faces = list => '<span class="tfolk">' + list.map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></a>').join('') + '</span>', folk = t.people.length ? faces(t.people) : nobody() + '<span class="dim">' + Hx('SayNobodyYet', "Nobody yet") + '</span>';
     const rows = [
+      ...(t.asks ? [[Tx('SayWaitsForYourYes', "Waits for your yes"), '<span>' + Hx('SayGivesYouThisAndYouAreInNoSpaceTogetherAccept0rak', "@{} gives you this, and you are in no {space} together. Accept, and it is one of your {tasks}. Their {messages} reach you too.", esc(t.author.handle)) + '</span> ' + askBtns(t)]] : []),
       [W('TaskStatus'), stateBtn(t) + (t.stateBy ? '<small class="dim">' + Hx('SayBy9p9o', "by @{} · {}", esc(t.stateBy.handle), ago(t.stateAt)) + '</small>' : '')
         + (t.on || t.unassigned ? '' : '<small class="dim tlock">' + icon('lock') + ' ' + (t.space ? Hx('SayOnlyThePeopleItIsGivenToAndWhoeverRunsItsSpa1nti', "Only the people it is given to, and whoever runs its {space}, change its status.") : Hx('SayOnlyThePeopleItIsGivenToChangeItsStatus4hr0', "Only the people it is given to change its status.")) + '</small>')],
       ...(taskHomes(t).length ? [[Tx('SayListing', "{Listing}"), '<span class="thome">' + taskHome(t) + '</span>']] : []),
@@ -409,6 +410,12 @@
     const t = taskOf(tag), last = !!t && t.people.length === 1;
     if (!(await sure(Tx('SayLeaveThisTask8s3t', "Leave this {task}?"), Tx('SayLeave', "Leave"), !last ? '' : t.space ? Tx('SayNobodyElseHasItEveryoneInIsToldInMessagesSoT35iv', "Nobody else has it. Everyone in {} is told in {Messages}, so that somebody can take it.", t.space.name) : Tx('SayNobodyElseHasItWhoeverWroteItIsToldInMessage4q9j', "Nobody else has it. Whoever wrote it is told in {Messages}.")))) return false;
     return taskGive(tag, 'leave');
+  }
+  // One a stranger gave the reader: with a yes whoever wrote it is let in, as with a message of theirs (apps/3541686.own.js), and with a no the reader is taken off it
+  async function taskSay(tag, yes) {
+    const t = taskOf(tag); if (!t) return;
+    if (!yes) { if (!(await sure(Tx('SayDeclineThisTask9sm6', "Decline this {task}?"), Tx('SayDecline', "Decline"), Tx('SayYouAreTakenOffItWhoeverWroteItIsToldInMessag5wza', "You are taken off it. Whoever wrote it is told in {Messages}.")))) return; return taskGive(tag, 'leave'); }
+    const r = await post('/api/act', { verb: 'acceptMessages', entity: t.author.handle, on: true }).catch(() => null); toast(r && r.ok ? Tx('SayAcceptedItIsOneOfYourTasksNow17o5', "Accepted: it is one of your {tasks} now") : (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); await taskAfter();
   }
   // A task nobody has taken, taken by the reader; or one given to them, left: shown at once, and written behind it
   async function taskGive(tag, what) {

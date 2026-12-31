@@ -52,7 +52,7 @@ module.exports = ({ q, T, LIMITS, OPEN, GRANTED, READABLE, TITLE, COUNTS, opensA
       WHERE l.entity_type = $3 AND l.entity_in = $1 AND l.entity_out IS NULL AND p.body IS NOT NULL AND (${OPEN.replace('$L', '$2')} OR p.entity_creator = $1 OR $4 OR ${GRANTED('p', '$1', me.id)}) ORDER BY l.id DESC LIMIT ${lines}`, [me.id, LIMITS, T.save, opensAny(me)]); await pub.titled(q, rows);
       return { total: rows.length ? rows[0].total : 0, rows: rows.map(lineOf) }; },
     // the member's open tasks that have a due date, the soonest first
-    mytasksdue: async (site, me, { lines, tasks: mine }) => { const due = (await mine()).filter(t => t.due && !t.done).sort((a, b) => String(a.due).localeCompare(String(b.due))); return { total: due.length, rows: due.slice(0, lines).map(taskLine) }; },
+    mytasksdue: async (site, me, { lines, tasks: mine }) => { const due = (await mine()).filter(t => t.due && !t.done && !t.asks).sort((a, b) => String(a.due).localeCompare(String(b.due))); return { total: due.length, rows: due.slice(0, lines).map(taskLine) }; },
     // the member's upcoming events as the Calendar has them (apps/44349.js): every date not over yet on an intent that bears on them in the days ahead, the soonest first. An intent that says its @EventDate is one of them
     upcomingevents: async (site, me, { lines }) => { const today = await zones.today(q, N(site.id)), to = new Date(Date.parse(today) + Math.min(FOUR_MONTHS, few$(SAID.ahead)) * DAY).toISOString().slice(0, 10), r = await calendar.range(site, me, today, to, 'upcoming', today);
       const next = ((r && r.items) || []).filter(x => x.kind === 'date' && x.intent && x.date >= today).sort((x, y) => (x.date + ' ' + x.time).localeCompare(y.date + ' ' + y.time));

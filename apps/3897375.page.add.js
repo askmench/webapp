@@ -194,7 +194,8 @@
     if (am) { e.preventDefault(); const ta = $('tadd'), on = taskAddMine(ta ? ta.value : '');
       if (ta && givesMe(ta.value)) { ta.value = ta.value.replace(new RegExp('^[ \\t]*[_|+]@' + rxSafe(ME.handle) + '[ \\t]*$\\n?', 'im'), ''); tk.add.text = ta.value; }
       return taskAddSet({ me: !on }, '[data-taddme]'); }
-    const tkb = e.target.closest('[data-ttake]'), lvb = e.target.closest('[data-tleave]');
+    const tkb = e.target.closest('[data-ttake]'), lvb = e.target.closest('[data-tleave]'), say = e.target.closest('[data-tyes], [data-tno]');
+    if (say) { e.preventDefault(); return taskSay(say.dataset.tyes || say.dataset.tno, !!say.dataset.tyes); }
     if (tkb) { e.preventDefault(); if (tkb.dataset.busy) return; tkb.dataset.busy = '1'; return taskGive(tkb.dataset.ttake, 'take'); }
     if (lvb) { e.preventDefault(); return taskLeave(lvb.dataset.tleave); }
     const pv = e.target.closest('[data-tpriv]');

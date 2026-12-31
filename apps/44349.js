@@ -61,7 +61,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
     only = ONLY.includes(only) ? only : '';
     const { todo = 0, duedate = 0 } = only ? await born.idsOf(q, ['todo', 'DueDate']) : {};
     if (only && !todo) return { all: 0, upcoming: 0, past: 0 };
-    const own = todo ? await mineOpen('p.id', '$1') : '';
+    const own = todo ? await mineOpen('p.id', '$1', me) : '';
     // (only tasks: the dated links are kept to those of tasks before they are grouped, which is most of what it costs)
     const [c] = await q(`WITH d AS (SELECT l.intent_in AS id, max(left(l.value, 10)) AS last${todo ? ', max(left(l.value, 10)) FILTER (WHERE l.entity_in = $6) AS due' : ''} FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.entity_in WHERE l.intent_in IS NOT NULL AND ${DATED}${todo ? ' AND ' + taskOf('l.intent_in', '$5') : ''} GROUP BY l.intent_in)
       SELECT count(*)::int AS all, count(*) FILTER (WHERE ${todo ? '(d.due >= $7 OR d.due IS NULL AND d.last >= $4)' : 'd.last >= $4'})::int AS upcoming, count(*) FILTER (WHERE ${todo ? 'd.due < $7' : 'd.last < $4'})::int AS past FROM d JOIN mench.active_intents p ON p.id = d.id
@@ -103,7 +103,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
     if (!from && !to) { const [y, m] = today.split('-').map(Number); from = today.slice(0, 8) + '01'; to = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); }      // asked for no days: the month it is
     if (!DAY.test(from || '') || !DAY.test(to || '') || from > to) throw new Say(Sx('SayARangeIsTwoDatesTheFirstNotAfterTheSecond3mga', "A range is two dates, the first not after the second"));
     if ((new Date(to) - new Date(from)) / 86400000 > 120) throw new Say(Sx('SayACalendarReadsAtMostFourMonthsAtATime', "{A calendar} reads at most four months at a time"));
-    const { todo = 0, duedate = 0, startafter = 0 } = await born.idsOf(q, ['todo', 'DueDate', 'StartAfter']), own = only ? await mineOpen('p.id', '$1') : '';
+    const { todo = 0, duedate = 0, startafter = 0 } = await born.idsOf(q, ['todo', 'DueDate', 'StartAfter']), own = only ? await mineOpen('p.id', '$1', me) : '';
     const plain = await q(`SELECT l.id, l.intent_in, l.value, l.entity_in AS field, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in JOIN mench.active_entities u ON u.id = l.entity_in
       WHERE ${DATED} AND left(l.value, 10) >= $4 AND left(l.value, 10) <= $5 AND ${BEARS(me)}${only ? ' AND ' +
       taskOf('l.intent_in', '$6') : ''}${own ? ' AND ' + own : ''}`,

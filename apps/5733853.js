@@ -39,7 +39,7 @@ const Sx = require('../say');
 const B = require('./5733853.billing'), skills = require('../skills'), drawn = require('./5733853.pdf');
 const MAY = require('../numbers')({ details: 'CharactersOfBillingDetails', again: 'DaysUntilChargedAgain' });
 const born = require('../born'), { may, refused } = require('../rights');
-const zones = require('../zones'), CAME = require('../named')({ paid: 'BillingPaymentPaid', failed: 'BillingPaymentRefused' });      // CAME: what came of a try to charge
+const zones = require('../zones'), spaces = require('../spaces'), CAME = require('../named')({ paid: 'BillingPaymentPaid', failed: 'BillingPaymentRefused' });      // CAME: what came of a try to charge
 
 module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log = () => {}, moved = () => {}, now = Date.now }) => {
   const { Say } = pub, N = Number;
@@ -74,7 +74,9 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
   const setOrder = (site, me, K, company, sc, had, list) => write(async run => { await mench.takeBack(run, site, me.id, had.links); await mench.writeAll(run, site, me.id, list.map(value => ({ type: INCLUDE, entity_in: K.BillingCards, entity_out: company, num: sc, value }))); });
 
   const COMPANY = `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`, cleanOf = h => String(h || '').replace(/^[@#]/, '');
-  // The companies a member reads, each by its entity: those of the connections they read
+  // The companies whose bill a member sees, by their numbers: those they run, and those a connection of theirs imports for (apps/3900176.js, billed; billingOf goes by the same)
+  const billed = async me => require('./3900176').billed(await pms.readable(me).catch(() => []), await spaces.of(me));
+  // ...each by its entity, of what was read for them
   async function companiesOf(me, data) {
     const list = data.companies.length ? await mench.entities(q, { id: data.companies }, COMPANY, 'id') : [];
     return list.map(u => ({ id: N(u.id), handle: u.handle, name: u.name, cover: u.cover }));
@@ -113,7 +115,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
     const [other] = admin && query.company && !asked ? await mench.entities(q, { named: cleanOf(query.company) }, COMPANY) : [], theirs = other ? await invoicesOf(K, N(other.id)) : [];
     const book = theirs.length ? { c: { ...other, id: N(other.id) }, invoices: theirs, away: true } : shown.find(b => b.c === asked) || shown[0], co = book && book.c;
     const st = await stripe(K), sc = st && st.conn ? st.conn.id : 0, words = async of => ((await said(K.BillingDetails, of)) || {}).value || '';
-    const out = { ok: true, companies: shown.map(b => b.c), company: co || null, rates: set.rates, how: { says: B.formula(), at: skills.at(B.HOW) }, admin: admin || undefined, auto: set.auto, months: [], props: [], cards: [], invoices: [],
+    const out = { ok: true, companies: shown.map(b => b.c), closed: (!shown.length && data.closed > 0) || undefined, company: co || null, rates: set.rates, how: { says: B.formula(), at: skills.at(B.HOW) }, admin: admin || undefined, auto: set.auto, months: [], props: [], cards: [], invoices: [],
       stripe: st ? { ready: !!st.client, mode: st.client ? st.client.mode : '', why: st.why || undefined, name: st.conn.name } : null,
       accounts: admin ? (await accounts()).map(c => ({ h: c.handle, name: c.name, on: c.id === sc || undefined })) : undefined, ours: admin ? await words(K.GenieBilling) : undefined, everyone: admin ? await everyone(K) : undefined };
     if (!co) return out;
@@ -288,9 +290,9 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
     if (inv.state === 'paid') return { ok: true, paid: true };
     return charge(site, me.id, K, co.id, inv);
   }
-  // An invoice as a PDF, for whoever reads its company and whoever manages the billing: what its intent says, drawn as a page, and what was paid. query: { company, invoice: its hashtag }
+  // An invoice as a PDF, for whoever sees the bill of its company and whoever manages the billing: what its intent says, drawn as a page, and what was paid. query: { company, invoice: its hashtag }
   async function file(site, me, query = {}) {
-    const [co] = await mench.entities(q, { named: cleanOf(query.company) }, COMPANY), reads = co && (may(me, 'MayManageBilling') || (await pms.readable(me).catch(() => [])).some(c => N(c.company) === N(co.id)));
+    const [co] = await mench.entities(q, { named: cleanOf(query.company) }, COMPANY), reads = co && (may(me, 'MayManageBilling') || (await billed(me)).has(N(co.id)));
     const K = await ids(), inv = reads ? (await invoicesOf(K, N(co.id))).find(i => i.tag.toLowerCase() === cleanOf(query.invoice).toLowerCase()) : null; if (!inv) return null;
     const [p] = await mench.intents(q, { id: inv.intent }, 'body'), lines = B.linesOf(p.body), zone = (await zones.now(q)).of(N(co.id)), much = v => B.money(v, inv.currency), paid = inv.state === 'paid', seller = Sx('SayTalkToGenie6pqx', "{Talk To Genie}"), month = B.nameOf(inv.month);
     const day = t => new Intl.DateTimeFormat('en-US', { timeZone: zone, dateStyle: 'long' }).format(new Date(t)), words = async of => String(((await said(K.BillingDetails, of)) || {}).value || '').split('\n').filter(Boolean);
@@ -359,7 +361,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
   // the menu's number: the invoices of the companies this member reads that are still to be paid, read from Mench alone
   async function unpaid(me) {
     if (!me) return 0;
-    const K = await ids(), cos = [...new Set((await pms.readable(me).catch(() => [])).map(c => N(c.company)).filter(Boolean))];
+    const K = await ids(), cos = [...await billed(me)];
     let n = 0; for (const co of cos) n += (await invoicesOf(K, co)).filter(i => i.state !== 'paid').length;
     return n;
   }

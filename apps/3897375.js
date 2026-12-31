@@ -338,15 +338,26 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // Who a task is given to: the members and the agents it names with +@, or with _@ on an older one (given.js), and nobody else.
   //   named: its references that put an entity on it; folk: which of those entities are members, or agents (3897375.agents.js)
   const givenTo = (named, folk) => [...new Set(named.filter(given.works).map(x => N(x.entity_in)).filter(id => folk.has(id)))];
-  // A member's own open tasks, in SQL: `col` is a task's id, `who` the member. The same rules as the list's: given to them
-  // (givenTo), its latest state not one of those that are done, and not put away. What asks this is the calendar, for its
-  // number and for what it shows. '' until Mench holds what the app needs.
-  async function mineOpen(col, who) {
+  /* A task somebody gives this member who is in no space with them, whom they do not follow and never let in, waits for their yes, as a first message of theirs does (apps/3541686.own.js): until then it is
+     not one of theirs. It counts nowhere, stands in no calendar and on no phone, and is asked about at the top of their tasks. A yes lets in whoever wrote it, for messages too; and whoever says where a
+     task stands took it. A connection is nobody, and what it gives waits for nothing. (These writers, a Set) */
+  async function strangers(me, writers) {
+    const others = me && N(me.id) && social.welcome ? [...new Set(writers.map(N))].filter(id => id && id !== N(me.id)) : []; if (!others.length) return new Set();
+    await spaces.now(); const far = others.filter(id => !spaces.common(spaces.held(), me.id, id).length); if (!far.length) return new Set();
+    const [folk, known] = await Promise.all([mench.links(q, { entity_type: INCLUDE, entity_in: await members(), entity_out: far, alone: true }, 'entity_out'), social.welcome(me)]);
+    return new Set(folk.map(r => N(r.entity_out)).filter(id => !known.has(id)));
+  }
+  // A member's own open tasks, in SQL: `col` is a task's id, `who` the member (`me`). The same rules as the list's: given to them
+  // (givenTo), its latest state not one of those that are done, not put away, and not waiting for their yes. What asks this is the
+  // calendar, for its number and for what it shows. '' until Mench holds what the app needs.
+  async function mineOpen(col, who, me = null) {
     const k = await ids(); if (!k) return '';
+    const far = me ? [...await strangers(me, (await mench.links(q, { with: { p: 'intent_in' }, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, if: given.WORKS('l') }, 'DISTINCT p.entity_creator AS by')).map(r => r.by))] : [];
     const closed = STATES.filter(isClosed).map(s => N(k.state[s]));
     return `EXISTS (SELECT 1 FROM mench.active_links ga WHERE ga.intent_in = ${col} AND ${given.WORKS('ga')} AND ga.entity_in = ${who} AND ga.entity_out IS NULL AND ga.intent_out IS NULL)
       AND coalesce((SELECT ts.entity_out FROM mench.active_links ts WHERE ts.intent_out = ${col} AND ts.intent_in = ${col} AND ts.entity_type = ${LISTED} AND ts.entity_out = ANY(${`'{${k.stateIds.map(N).join(',')}}'::bigint[]`}) ORDER BY ts.id DESC LIMIT 1) <> ALL('{${closed.join(',')}}'::bigint[]), true)
-      ${k.archive ? `AND NOT EXISTS (SELECT 1 FROM mench.active_links tr WHERE ${onList('tr', N(k.archive))} AND tr.intent_out = ${col} AND tr.intent_in = ${col})` : ''}`;
+      ${k.archive ? `AND NOT EXISTS (SELECT 1 FROM mench.active_links tr WHERE ${onList('tr', N(k.archive))} AND tr.intent_out = ${col} AND tr.intent_in = ${col})` : ''}
+      ${far.length ? `AND NOT EXISTS (SELECT 1 FROM mench.active_intents fa WHERE fa.id = ${col} AND fa.entity_creator = ANY('{${far.join(',')}}'::bigint[]) AND NOT EXISTS (SELECT 1 FROM mench.active_links ow WHERE ow.intent_out = ${col} AND ow.intent_in = ${col} AND ow.entity_type = ${LISTED} AND ow.entity_out = ANY('{${k.stateIds.map(N).join(',')}}'::bigint[]) AND ow.entity_in = ${who}))` : ''}`;
   }
   // What each of these may do with a task, from how they stand with it (rightsOf, at the foot of this file):
   //   state   set its state, go through its steps: the people it is given to, and whoever runs its space
@@ -394,7 +405,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!rows.length) return [];
     const ids = rows.map(r => r.id), cards = new Map((await present(rows, { lean: true })).map(c => [String(c.id), c]));      // (its title, who wrote it and when)
     const refs = await mench.links(q, { intent_in: ids, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.id, l.intent_in, l.entity_type AS type, l.entity_in, l.value', listOrder.LEADS('l'));
-    const spent = await time.of(q, k.time, { task: ids });
+    const spent = await time.of(q, k.time, { task: ids }), far = await strangers(me, rows.map(r => r.creator));
     const entityIds = [...new Set([...refs.map(r => N(r.entity_in)), ...rows.map(r => N(r.creator)), ...spent.map(x => x.who)])];
     const entities = new Map((await mench.entities(q, { id: entityIds }, `id, handle, name, coalesce(cover, '') AS cover`)).map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }]));
     const people = new Set((await mench.links(q, { entity_type: INCLUDE, entity_in: await members(), entity_out: entityIds, alone: true }, 'entity_out')).map(r => N(r.entity_out))), aides = await agents.among(entityIds.filter(id => !people.has(id))), folk = new Set([...people, ...aides]);
@@ -428,6 +439,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const admins = named.filter(given.runs).map(x => N(x.entity_in));      // its administrators, who do with it what its writer does
       const stand = { who, forMe: who.includes(me.id), aided: who.some(id => aides.has(id)), mine: creator === me.id, admin: admins.includes(me.id), circle: creator === me.id || named.some(x => N(x.entity_in) === me.id) || near, priv, kept: !people.has(creator),
         leads: named.some(x => (known.get(N(x.entity_in)) || {}).runs && (!priv || lets.includes(N(x.type)))) }, can = rightsOf(stand, me);
+      // given by a stranger, in no space of the member's, and they said nothing of it yet: it waits for their yes
+      const asks = stand.forMe && far.has(creator) && !(ws && theirsOf(ws)) && !(st && N(st.by) === N(me.id));
       // the time spent on it: what is closed, in seconds, and who is on the clock now, since when
       const mineHere = spent.filter(x => String(x.task) === String(r.id)), live = mineHere.filter(x => !x.end);
       const tracked = mineHere.length ? { spent: mineHere.reduce((sum, x) => sum + time.seconds(x), 0),
@@ -435,7 +448,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       out.push({ id: N(r.id), archived: shelved.has(String(r.id)) || undefined, archivedMine: shelvedMine.has(String(r.id)) || undefined, hashtag: r.hashtag, title: c ? c.title : '', author: c ? c.author : { handle: '', name: '' }, time: c ? c.time : null,
         due, start, lead: (!!k.leads && own.some(x => N(x.type) === MENTION && N(x.entity_in) === k.leads)) || undefined, repeats: repeats.told(own, W), state: st ? st.state : 'Pending', done: isClosed(st ? st.state : 'Pending') || undefined, stateAt: st ? st.at : undefined, space: ws ? { handle: ws.handle, name: ws.name, cover: ws.cover } : null,
         people: who.map(id => entities.get(id)).filter(Boolean), admins: admins.length ? admins.map(id => entities.get(id)).filter(Boolean) : undefined, private: priv || undefined, tracked,
-        steps: counted ? [done, counted] : undefined, hidden: stp.shut.size || undefined, mine: creator === me.id, forMe: stand.forMe || undefined, aided: (creator === me.id && stand.aided) || undefined, leads: stand.leads || undefined, unassigned: !who.length || undefined,
+        steps: counted ? [done, counted] : undefined, hidden: stp.shut.size || undefined, mine: creator === me.id, forMe: (stand.forMe && !asks) || undefined, asks: asks || undefined, aided: (creator === me.id && stand.aided) || undefined, leads: stand.leads || undefined, unassigned: !who.length || undefined,
         // aided: an agent does it for them (3897375.agents.js). What the reader may do with it (rightsOf). on: sets its state; dates: says when it is due; set: changes when it may start, its space and its steps; edit: changes the intent; give: changes who it is given to; pick: may take it; shelve: puts it away
         on: can.state, dates: can.due, set: can.set, edit: can.edit, give: can.give || undefined, giveGroup: can.group || undefined, pick: can.pick || undefined, shelve: can.shelve || undefined });
     }
@@ -1194,14 +1207,18 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // The two things publishing asks of a task whenever an intent is changed by anyone, from anywhere (pub.editWith):
   // who else may change the intent, and what a change of it may not do.
   //   A task's intent is changed by its creator and by whoever runs its space, and by nobody it is only given to, however it names them (rightsOf). `named`: any other is changed by whoever it names as its admin
-  //   (_@) too, its words as well as what its fields say (apps/4592.js). But no loop: it does what it says with the rights of whoever wrote it.
+  //   (_@) too, its words as well as what its fields say (apps/4592.js), and a skill that is kept to a space by whoever runs that space (apps/7704290.js), but for those of the platform itself. But no loop: it does
+  //   what it says with the rights of whoever wrote it.
   async function adminOf(run, me, intent, named = false) { return !!me && !!intent && (await adminsOf(run, me, [intent], named)).has(N(intent.id)); }
   // ...and of many, all at once: the numbers of those
   async function adminsOf(run, me, intents, named = false) {
     const out = new Set(), k = me && intents.length ? await ids() : null; if (!k) return out;
-    const { loops } = await idsOf(q, ['loops']), is = new Map(); for (const l of await mench.links(run, { intent_in: intents.map(p => p.id), entity_in: [k.todo, loops].filter(Boolean), entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in')) is.set(N(l.intent_in), is.get(N(l.intent_in)) || N(l.entity_in) === k.todo);
-    for (const [id, s] of await standings(run, me, intents.filter(p => is.get(N(p.id))))) if (s.may.edit) out.add(id);
-    const rest = named ? intents.filter(p => !is.has(N(p.id))) : [], names = new Set(rest.length ? (await mench.links(run, { intent_in: rest.map(p => p.id), entity_type: GRANT, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(l => N(l.intent_in)) : []);
+    const { loops, skill, skills, mench: platform } = await idsOf(q, ['loops', 'Skill', 'Skills', 'MENCH']), kinds = [skill, skills].map(N).filter(Boolean), is = new Map(), has = (p, ...of) => of.some(x => !!x && !!is.get(N(p.id)) && is.get(N(p.id)).has(N(x)));
+    for (const l of await mench.links(run, { intent_in: intents.map(p => p.id), entity_in: [k.todo, loops, ...kinds].filter(Boolean), entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in')) is.set(N(l.intent_in), (is.get(N(l.intent_in)) || new Set()).add(N(l.entity_in)));
+    for (const [id, s] of await standings(run, me, intents.filter(p => has(p, k.todo)))) if (s.may.edit) out.add(id);
+    const open = named ? intents.filter(p => !has(p, k.todo, loops)) : [], kept = open.filter(p => has(p, ...kinds)); if (kept.length) await spaces.now();
+    const runs = kept.length ? [...spaces.stand(spaces.held(), me.id).runs].filter(id => id !== N(platform)) : []; for (const l of runs.length ? await mench.links(run, { intent_in: kept.map(p => p.id), entity_type: LIMITS, entity_in: runs, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in') : []) out.add(N(l.intent_in));
+    const rest = named ? open : [], names = new Set(rest.length ? (await mench.links(run, { intent_in: rest.map(p => p.id), entity_type: GRANT, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(l => N(l.intent_in)) : []);
     const by = [...new Set(rest.filter(p => names.has(N(p.id))).map(p => N(p.creator)))], folk = new Set(by.length ? (await mench.links(run, { entity_type: INCLUDE, entity_in: await members(), entity_out: by, alone: true }, 'DISTINCT entity_out')).map(l => N(l.entity_out)) : []);
     for (const p of rest) if (names.has(N(p.id)) && folk.has(N(p.creator))) out.add(N(p.id));
     return out;

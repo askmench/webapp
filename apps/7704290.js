@@ -29,6 +29,8 @@
                          said yes to it. Until then it is pending, whatever it says
        their yes         such an intent stands on the list @ApprovedSkills for that space (or on @DeclinedSkills), said by whoever
                          runs it, with the version they read as its number: changed since, it is asked for again
+       who runs it       changes every skill that is kept to the space, whoever wrote it (apps/3897375.js, adminOf), and it stands
+                         by them from then on. A no of theirs takes any out of use, one in force too, until it is changed or given a yes
        a tree            a skill that leads to another skill (#hashtag on a line of its own) is shown above it
 
    Who reads the list: the member, for the spaces they belong to. Who adds a skill: anybody in the space. One of whoever runs it is in
@@ -116,7 +118,7 @@ function compose({ name, when, how, kind, listings = [], space, want = '', facts
   return [one(name), ...(one(when) ? [one(when)] : []), '', body, '@' + kind, ...listings.map(h => '@' + h), ';@' + space, ...(want ? ['+#' + want] : [])].join('\n');
 }
 /* Whether a skill is in force for a space, and why not: fixed rules, on what its intent references and who wrote it.
-     s        { creator, version, places: [the spaces it names, or the apps where it names no space], limits: [the entities it is limited to with ;@], answers: [{ id, space, yes, version, by }]: what was said of it for a space,
+     s        { creator, version, by: who wrote that version, places: [the spaces it names, or the apps where it names no space], limits: [the entities it is limited to with ;@], answers: [{ id, space, yes, version, by }]: what was said of it for a space,
                 the newest last; bot: an AI model wrote it, for `asker` }
      p        { id, runners: Set (who runs it), wrote: (who, version) → did they run it when they wrote that (spaces.js, ran),
                 conns: Set (its connections, with the earlier ones each took up) }
@@ -127,9 +129,9 @@ function inForce(s, p) {
   const said = (s.answers || []).filter(a => N(a.space) === N(p.id) && N(a.version) === N(s.version) && ran(N(a.by), a.id)).pop();
   if (s.bot) return (named.length ? !named.includes(N(p.id)) : !p.runners.has(N(s.asker))) ? 'other' : !said ? 'writer' : said.yes ? '' : 'declined';      // an AI model suggests, and whoever its answer was kept to is no rule
   if (p.conns.has(creator)) return limits.some(id => p.conns.has(id)) ? '' : 'other';      // what one of its connections brought in, kept to that connection
-  if (named.length) { if (!named.includes(N(p.id))) return 'other'; }
+  if (named.length) { if (!named.includes(N(p.id))) return 'other'; if (said && !said.yes) return 'declined'; }
   else if (limits.some(id => id !== creator)) return 'other';                             // kept to someone else: not this space's
-  return (named.length ? ran(creator, s.version) : p.runners.has(creator)) || (said && said.yes) ? '' : said ? 'declined' : 'writer';
+  return (named.length ? ran(creator, s.version) || (!!s.by && ran(N(s.by), s.version)) : p.runners.has(creator)) || (said && said.yes) ? '' : said ? 'declined' : 'writer';
 }
 /* Which properties a skill applies to, among those Genie is on for in its space.
      named      the listings it references (ids)
@@ -217,9 +219,9 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     const K = await kinds();
     if (!K.ids.length) return [];
     const own = these || (await many.look()).own, rules = await ruleKinds(); if (!(own.size ?? own.length)) return [];
-    const rows = await mench.intents(q, these ? { id: these, body: mench.SOME } : { id: [...own], body: mench.SOME, if: `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = ANY(:ids::bigint[]) AND k.entity_type = :mention AND k.entity_out IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') = '')`, given: { ids: K.ids, mention: MENTION } }, 'p.id, p.version, p.hashtag, p.body, p.entity_creator AS creator, (SELECT c.time FROM mench.interactions c WHERE c.id = p.id) AS time', 'p.id DESC', MOST.intents);
+    const rows = await mench.intents(q, these ? { id: these, body: mench.SOME } : { id: [...own], body: mench.SOME, if: `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = ANY(:ids::bigint[]) AND k.entity_type = :mention AND k.entity_out IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') = '')`, given: { ids: K.ids, mention: MENTION } }, 'p.id, p.version, p.hashtag, p.body, p.entity_creator AS creator, (SELECT c.time FROM mench.interactions c WHERE c.id = p.id) AS time, (SELECT v.entity_creator FROM mench.interactions v WHERE v.id = p.version) AS by', 'p.id DESC', MOST.intents);
     if (!rows.length) return [];
-    const by = new Map(rows.map(r => [N(r.id), { id: N(r.id), version: N(r.version), hashtag: r.hashtag, body: String(r.body || ''), creator: N(r.creator), time: r.time, names: [], mentions: [], limits: [], readers: [], limited: false, plain: [], listings: [], answers: [] }]));
+    const by = new Map(rows.map(r => [N(r.id), { id: N(r.id), version: N(r.version), hashtag: r.hashtag, body: String(r.body || ''), creator: N(r.creator), by: N(r.by), time: r.time, names: [], mentions: [], limits: [], readers: [], limited: false, plain: [], listings: [], answers: [] }]));
     const { yes, no } = await listsOf(); if (yes) for (const l of await mench.links(q, { entity_type: LISTED, entity_out: [yes, no].filter(Boolean), intent_in: [...by.keys()] }, 'l.id, l.intent_in, l.entity_in, l.entity_out, l.num, l.entity_creator AS creator', 'l.id')) by.get(N(l.intent_in)).answers.push({ id: N(l.id), space: N(l.entity_in), yes: N(l.entity_out) === yes, version: N(l.num), by: N(l.creator) });
     for (const l of await mench.links(q, { intent_in: [...by.keys()], entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_type AS type, l.entity_in, l.value', 'l.id')) {
       const s = by.get(N(l.intent_in)), u = N(l.entity_in), t = N(l.type);
@@ -308,13 +310,16 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     const tags = [...tally].map(([key, count]) => { const u = entityOf.get(key); return { key, name: u ? u.name : key.slice(2), cover: u ? u.cover : '', folder: !u || undefined, count }; }).sort((a, b) => b.count - a.count || String(a.name).localeCompare(String(b.name)));
     // the listings of these spaces, each once
     const listed = hs => [...new Map(hs.flatMap(({ p }) => (p.listings || []).map(l => [N(l.id), l]))).values()], listings = listed(spaces.map(p => ({ p }))), byId = new Map(listings.map(l => [N(l.id), l]));
+    const led = (s, hs) => (s.bot || isLoop(s, K) ? [] : hs.filter(h => h.p.runs && !h.p.core && !h.p.self && !h.p.app && s.places.includes(h.p.id)));      // (the spaces it is kept to that this member runs: they change it, whoever wrote it)
     const skills = mine.map(s => {
       const x = parse(words.get(s.id)), hs = homes.get(s), scope = scopeOf(s.listings, listed(hs)), u = who.get(s.creator), k = kept.get(s.id), another = hs.every(h => h.p.self && h.p.id !== me.id);      // (what another member wrote for everybody)
       return { tag: s.hashtag, name: x.name, when: x.when.slice(0, MOST.when * 2), how: x.how.slice(0, MOST.how * 2), time: s.time, mine: s.creator === me.id || undefined, shared: another || undefined, took: (!another && s.creator !== me.id && hs.filter(h => !h.why && took(s, h.p)).map(h => h.p.handle)) || undefined, bot: s.bot, in: another ? [] : hs.map(h => h.p.handle), core: hs.every(h => h.p.core) || undefined,
         by: conns.has(s.creator) ? { connection: conns.get(s.creator), folder: k && k.folder || undefined, language: k && k.language || undefined } : { handle: u ? u.handle : '', name: u ? u.name : '' },
         every: scope.every || undefined, listings: scope.every ? undefined : scope.ids.map(id => byId.get(id).h), off: scope.off || undefined, limited: s.limited || undefined,
         // pending: for which spaces it waits, whether this member says yes or no there, and the version that is read
-        ...(another ? { version: s.version } : {}), ...(hs.every(h => h.why) ? { waits: hs.map(h => ({ space: h.p.handle, name: h.p.name, yours: h.p.runs || undefined, no: h.why === 'declined' || undefined, self: h.p.self })), version: s.version } : {}), under: up.has(s.id) ? tagOf.get(up.get(s.id).id) : undefined, place: up.has(s.id) ? up.get(s.id).place : undefined, tags: keysOf(s), loop: isLoop(s, K) || undefined, runs: s.runs ? { cron: s.runs.spec.text, says: cron.say(s.runs.spec), often: cron.often(s.runs.spec) } : undefined };
+        ...(another ? { version: s.version } : {}), ...(hs.every(h => h.why) ? { waits: hs.map(h => ({ space: h.p.handle, name: h.p.name, yours: h.p.runs || undefined, no: h.why === 'declined' || undefined, self: h.p.self })), version: s.version } : {}),
+        // ends: where it is in place, and this member takes it out of use
+        led: led(s, hs).length > 0 || undefined, ...(led(s, hs).some(h => !h.why) ? { ends: led(s, hs).find(h => !h.why).p.handle, version: s.version } : {}), under: up.has(s.id) ? tagOf.get(up.get(s.id).id) : undefined, place: up.has(s.id) ? up.get(s.id).place : undefined, tags: keysOf(s), loop: isLoop(s, K) || undefined, runs: s.runs ? { cron: s.runs.spec.text, says: cron.say(s.runs.spec), often: cron.often(s.runs.spec) } : undefined };
     });
     return { ok: true, ready: true, kind: { handle: K.own.handle, name: K.own.name, about: K.own.about }, loading: spaces.some(p => p.listings === null) || undefined,
       spaces: spaces.map(x => ({ handle: x.handle, name: x.name, cover: x.cover, runs: x.runs, ...(x.core ? { core: true } : {}) })),
@@ -364,10 +369,10 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     const app = (await many.apps()).find(a => a.handle.toLowerCase() === want), own = !!s && want === String(me.handle || '').toLowerCase() && (s.bot ? s.asker === me.id && !s.places.length : !s.limited), p = own ? self(me) : (await placesOf(me)).find(x => x.handle.toLowerCase() === want) || (app ? (await appPlaces(me, [app.id]))[0] : null);
     if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours")); if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsApprovesItsSkills7ufw', "Only whoever runs {} approves its {skills}", p.name));
     const why = s ? inForce(own ? { ...s, places: [me.id] } : s, p) : 'other', said = s ? s.answers.filter(a => a.space === N(p.id)) : [];
-    if (why === 'other') throw new Say(Sx('SayThatIsNoSkillOf9kq6', "That is no {skill} of {}", p.name)); if (!why && !said.some(a => a.yes && a.version === s.version)) throw new Say(Sx('SayItIsInPlaceAlreadyWhoeverWroteItRuns2ihw', "It is in place already: whoever wrote it runs {}", p.name));
+    if (why === 'other') throw new Say(Sx('SayThatIsNoSkillOf9kq6', "That is no {skill} of {}", p.name)); if (!why && body.yes && !said.some(a => a.yes && a.version === s.version)) throw new Say(Sx('SayItIsInPlaceAlreadyWhoeverWroteItRuns2ihw', "It is in place already: whoever wrote it runs {}", p.name));
     if (N(body.version) !== s.version) throw new Say(Sx('SayItWasChangedSinceYouReadItReadItOnceMore6xe0', "It was changed since you read it. Read it once more"));
     await answered(site, me, at, p.id, s, body.yes); log('[skills] member ' + me.id + ' said ' + (body.yes ? 'yes' : 'no') + ' to #' + s.hashtag + ' for space ' + p.id); if (p.core) await decided(s.id);
-    if (s.creator !== me.id && !s.bot) tell(s.creator, { title: body.yes ? Sx('SayYourSkillWasApproved', "Your {skill} was approved") : Sx('SayYourSkillWasDeclined', "Your {skill} was declined"), body: parse((await wordsOf([s])).get(s.id)).name + ' · ' + p.name, to: '/' + s.hashtag, tag: 'skill' + s.id });
+    if (s.creator !== me.id && !s.bot) tell(s.creator, { title: body.yes ? Sx('SayYourSkillWasApproved', "Your {skill} was approved") : !why ? Sx('SayYourSkillWasTakenOutOfUse', "Your {skill} was taken out of use") : Sx('SayYourSkillWasDeclined', "Your {skill} was declined"), body: parse((await wordsOf([s])).get(s.id)).name + ' · ' + p.name, to: '/' + s.hashtag, tag: 'skill' + s.id });
     return { ok: true };
   }
   /* GET /api/skills/take?part=: for whom this reader may take it on, themselves and each project they run, and who of these did: { version, name, loop, whom: [{ handle, name, you, on, again: it was changed since they read it }] } */

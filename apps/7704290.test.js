@@ -54,6 +54,11 @@ t('not in force: another space\'s, kept to someone else, or not written by whoev
   assert.deepStrictEqual([inForce({ creator: 99, version: 900, spaces: [500], limits: [500] }, left), inForce({ creator: 99, version: 1100, spaces: [500], limits: [500] }, left), inForce({ creator: 99, version: 900, spaces: [], limits: [] }, left)], ['', 'writer', 'writer']);
   assert.strictEqual(inForce({ creator: 99, spaces: [], limits: [] }, P), 'writer', 'anyone\'s open intent');
 });
+t('whoever runs a space changes a skill of it, and it stands by them; and their no takes one out of use, until it is changed', () => {
+  assert.deepStrictEqual([{ by: 7 }, { by: 99 }, { by: 98 }].map(x => inForce({ creator: 99, version: 900, spaces: [500], limits: [500], ...x }, P)), ['', 'writer', 'writer']);
+  assert.strictEqual(inForce({ creator: 99, by: 7, version: 900, spaces: [], limits: [] }, P), 'writer', 'one that is kept to no space is its writer\'s');
+  const no = (version, by = 7) => inForce({ creator: 1, version: 900, spaces: [500], limits: [500], answers: [{ id: 1000, space: 500, yes: false, version, by }] }, P); assert.deepStrictEqual([no(900), no(800), no(900, 99)], ['declined', '', '']);
+});
 t('one that somebody else wrote is in force once whoever runs the space said yes to it, as it stood then', () => {
   const s = { creator: 99, version: 900, spaces: [500], limits: [500] }, said = (yes, more) => inForce({ ...s, answers: [{ id: 1000, space: 500, yes, version: 900, by: 7, ...more }] }, P);
   assert.deepStrictEqual([said(true), said(false)], ['', 'declined']);
@@ -188,7 +193,7 @@ t('the skills a member reads: those in force in their spaces, what the spaces\' 
   assert.deepStrictEqual(by.S3d19ce333b2a7e.by, { connection: 'Guesty Canada', folder: 'Vancouver Rentals', language: 'en' });
   assert.strictEqual(by.S3d19ce333b2a7e.how, 'Unplug it for 30 seconds.');
   assert.deepStrictEqual([by.HelperIdea.waits, by.HelperIdea.version], [[{ space: 'Superhost', name: 'Superhost Management', yours: true, no: undefined, self: undefined }], 105], 'by a member who does not run the space: pending, for this one to say yes or no to as it stands');
-  assert.ok(!by.LateCheckout.waits && !('version' in by.LateCheckout) && by.LateCheckout.mine);
+  assert.ok(!by.LateCheckout.waits && by.LateCheckout.mine); assert.deepStrictEqual([by.LateCheckout, by.HelperIdea, by.S3d19ce333b2a7e, theirs].map(s => [s.led, s.ends, s.version]), [[true, 'Superhost', 101], [true, undefined, 105], [undefined, undefined, undefined], [undefined, undefined, 106]], 'of whoever runs the space to change, and to take out of use where it is in place');
   assert.strictEqual(r.kind.handle, 'Skill');
 });
 t('what Genie answers by for a space: the skills in force, each read, with the properties it applies to', async () => {
@@ -231,6 +236,10 @@ t('whoever runs a space approves a pending skill, and it is in force; declined, 
 t('a yes holds for the words that were read: one that was changed since is asked for again, and nobody says yes to words they did not see', async () => {
   const { a } = app({ said: [[105, true, 1, 90]] }); assert.ok((await a.list(ME)).skills.find(s => s.tag === 'HelperIdea').waits);
   await refused(a.decide({ id: 6 }, ME, { skill: 'HelperIdea', space: 'Superhost', version: 90, yes: true }), /changed since you read it/);
+});
+t('one in place is taken out of use by whoever runs its space, and nobody else; and put back with a yes', async () => {
+  const { a, told } = app(), site = { id: 6 }, say = (me, yes) => a.decide(site, me, { skill: 'LateCheckout', space: 'Superhost', version: 101, yes }), genie = async () => { const [p] = await a.spacesOf(ME); return (await a.forSpace(p, LISTINGS)).some(s => s.hashtag === 'LateCheckout'); }, waits = async () => (await a.list(ME)).skills.find(s => s.tag === 'LateCheckout').waits;
+  await refused(say(HELPER, false), /Only whoever runs/); assert.deepStrictEqual([await genie(), await waits()], [true, undefined]); await say(ME, false); assert.deepStrictEqual([await genie(), (await waits()).map(w => [w.space, w.no, w.yours])], [false, [['Superhost', true, true]]]); await say(ME, true); assert.deepStrictEqual([await genie(), await waits(), told.length], [true, undefined, 0]);
 });
 t('what is refused of a yes: nobody signed in, a key, a skill of another space, one in place already', async () => {
   const { a, made } = app(), ok = { skill: 'HelperIdea', space: 'Superhost', version: 105, yes: true }, no = (me, more, re) => refused(a.decide({ id: 6 }, me, { ...ok, ...more }), re);

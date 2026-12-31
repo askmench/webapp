@@ -93,7 +93,8 @@
       + (under ? '<button type="button" class="stln" data-skopen="' + esc(x.tag) + '" tabindex="-1" aria-hidden="true">' + n(count(x)) + '</button>' : '')
       + (!x.pattern && (x.shared || x.took) ? '<button type="button" class="btn small line" data-sktake="' + esc(x.tag) + '" aria-label="' + (x.took ? Hx('SayAdopted', "Adopted") : Hx('SayUseIt', "Use it")) + ': ' + name + '">' + (x.took ? Hx('SayAdopted', "Adopted") : Hx('SayUseIt', "Use it")) + '</button>' : '')
       + (x.pattern ? '<button type="button" class="btn small line" data-glfrom="' + esc(x.tag) + '" aria-label="' + Hx('SayUseIt', "Use it") + ': ' + name + '">' + Hx('SayUseIt', "Use it") + '</button>' : '')
-      + (x.edits ? '<button type="button" class="stle" data-skedit="' + esc(x.tag) + '" title="' + Hx('SayEdit', "Edit") + '" aria-label="' + Hx('SayEdit', "Edit") + ': ' + name + '">' + pic('IdeaEditor', 'feather') + '</button>' : '') + '</div>' + (how.names ? skNames(x, how.names) : '')
+      + (x.edits ? '<button type="button" class="stle" data-skedit="' + esc(x.tag) + '" title="' + Hx('SayEdit', "Edit") + '" aria-label="' + Hx('SayEdit', "Edit") + ': ' + name + '">' + pic('IdeaEditor', 'feather') + '</button>' : '')
+      + (x.ends ? '<button type="button" class="stle" data-skend="' + esc(x.tag) + '" title="' + Hx('SayTakeOutOfUse', "Take out of use") + '" aria-label="' + Hx('SayTakeOutOfUse', "Take out of use") + ': ' + name + '">' + icon('ban') + '</button>' : '') + '</div>' + (how.names ? skNames(x, how.names) : '')
       + (open ? '<ul>' + under.map(k => skLine(k, how)).join('') + '</ul>' : '') + '</li>';
   }
   // What one names that stands in Marketplace, each a way to its page there: a few, then how many more its intent names. `names`: each by its handle (GET /api/skills/of)
@@ -161,6 +162,12 @@
     if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); return stAnew(); }
     toast(!yes ? Tx('SayDeclined', "Declined") : loop ? Tx('SayApprovedItRunsFromNowOn06ga', "Approved. It runs from now on") : Tx('SayApprovedItIsInPlaceFromNowOn8j3q', "Approved. It is in place from now on")); stAnew();
   }
+  // one in place, taken out of use by whoever runs its space: it stands among the declined until it is changed, or given a yes again
+  async function skEnd(btn) {
+    const x = skAll().find(y => y.tag === btn.dataset.skend); if (!x || !(await sure(Tx('SayTakeThisSkillOutOfUse4u4k', "Take this {skill} out of use?"), Tx('SayTakeOutOfUse', "Take out of use"), Tx('SayNobodyAnswersByItAnyMoreYouFindItUnderThoseT0gsf', "Nobody answers by it any more. You find it under those that wait, among what was declined, and can approve it again there.")))) return;
+    btn.disabled = true; const r = await post('/api/skills/decide', { skill: x.tag, space: x.ends, version: x.version, yes: false }).catch(() => null); btn.disabled = false;
+    toast(r && r.ok ? Tx('SayOutOfUse', "Out of use") : (r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); stAnew();
+  }
   // what is said where there is none
   const skNone = r => empty(Tx('SayNoSkillYet', "No {skill} yet"), r.kind ? Tx('SayASkillIsAnIntentThatReferencesItsFirstLineTh8ejg', "{A skill} is {an intent} that references @{}: its first line the name, then when it applies, an empty line, and what {Genie} says or does.", r.kind.handle) : Tx('SayASkillBelongsToASpaceWhoseConnectionsBringIt8f0p', "{A skill} belongs to {a space} whose {connections} bring its {listings} in, and applies to the ones {Genie} is on for. Ask whoever runs this {space} to add you to it in {Spaces}."));
   const skNoLoop = () => '<div class="empty"><b>' + Hx('SayNoLoopsYet', "No {loops} yet") + '</b>' + Hx('SayStartOneAnIntentWithALineSuchAsAndTheAIModel0gvl', "Start one: {an intent} with a line such as {} and the {AI models} to ask.", '<code>@' + esc(H('Loops') || 'Loops') + ' 0 9 * * *</code>') + '</div>';
@@ -197,7 +204,7 @@
   }
   views.skills = () => stPage('skills'); views.loops = () => stPage('loops');
   document.addEventListener('click', e => {
-    const open = e.target.closest('[data-skopen]'), more = e.target.closest('[data-skmore]'), edit = e.target.closest('[data-skedit]'), fresh = e.target.closest('[data-sknew]'), yes = e.target.closest('[data-skyes]'), no = e.target.closest('[data-skno]'), take = e.target.closest('[data-sktake]'), took = e.target.closest('[data-sktook]');
+    const open = e.target.closest('[data-skopen]'), more = e.target.closest('[data-skmore]'), edit = e.target.closest('[data-skedit]'), fresh = e.target.closest('[data-sknew]'), yes = e.target.closest('[data-skyes]'), no = e.target.closest('[data-skno]'), end = e.target.closest('[data-skend]'), take = e.target.closest('[data-sktake]'), took = e.target.closest('[data-sktook]');
     if (open) { const t = open.dataset.skopen; if (st.open.has(t)) st.open.delete(t); else st.open.add(t); if ($('skmine')) skMineDraw(); else stDraw(); }
     else if (more) skGoOn(more);
     else if (edit) { e.preventDefault(); composer({ edit: edit.dataset.skedit }); }
@@ -205,6 +212,7 @@
     else if (take) skTake(take.dataset.sktake);
     else if (took) skTook(took.dataset.sktook, took.dataset.for, took.dataset.on === '1', { version: took.dataset.version });
     else if (yes || no) skDecide(yes || no, !!yes);
+    else if (end) { e.preventDefault(); skEnd(end); }
   });
   /* ---------- the form that adds a skill ---------- */
   const sk = { form: false, busy: false, only: [], scope: 'every', space: '', hot: -1, want: '', wants: null, draft: { name: '', when: '', how: '' } };

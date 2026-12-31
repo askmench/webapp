@@ -11,7 +11,8 @@ class Say extends Error {}
 class Refuse extends Error {}
 
 // A Mench with two listings of connection 10 (one with two owners), one of connection 20, a guest and a booking
-function world({ perm = 'write', creator = 1, books = true, refuse = null } = {}) {
+// (`runs`: this member runs a space the connections are shared with)
+function world({ perm = 'write', creator = 1, runs = false, books = true, refuse = null } = {}) {
   const sent = [], read = [], owners = [{ id: 501, h: 'Olive', kind: 'HomeOwners', name: 'Olive Owner', email: 'o@example.test', phone: '+1 604 555 0101', keepers: [10] }, { id: 502, h: 'Parviz', kind: 'HomeOwners', name: 'Parviz Partner', email: '', phone: '', keepers: [10] }];
   const listings = [
     { id: 101, h: 'Kits', t: 'Kits Beach Loft', parent: '', type: 'single', active: true, genie: true, max: 4, cur: 'CAD', day: '2026-12-25', keepers: [10], owners: [owners[0]] },      // (day: what day it is there)
@@ -19,7 +20,7 @@ function world({ perm = 'write', creator = 1, books = true, refuse = null } = {}
     { id: 103, h: 'Elsewhere', t: 'Elsewhere', parent: '', type: 'single', active: true, genie: true, max: 2, cur: 'USD', keepers: [20], owners: [] }];
   const people = [{ id: 301, h: 'Dana', kind: 'Guests', name: 'Dana Lee', email: 'd@example.test', phone: '', keepers: [10] }, { id: 302, h: 'Other', kind: 'Guests', name: 'Other Guest', email: '', phone: '', keepers: [20] }, ...owners];
   const booking = { h: 'B1', code: 'HM-1', guest: 'Dana Lee', listing: { h: 'Kits', t: 'Kits Beach Loft' }, in: '2027-02-10', out: '2027-02-14', nights: 4, guests: 2, cur: 'CAD', status: 'Confirmed', fare: 840, cleaning: 90, guestOf: people[0] };
-  const P = { names: new Map(), listings: () => listings, listing: h => listings.find(l => l.h.toLowerCase() === String(h || '').toLowerCase()) || null, person: h => people.find(p => p.h.toLowerCase() === String(h || '').replace(/^@/, '').toLowerCase()) || null,
+  const P = { names: new Map(), manages: () => creator === 1 || runs, listings: () => listings, listing: h => listings.find(l => l.h.toLowerCase() === String(h || '').toLowerCase()) || null, person: h => people.find(p => p.h.toLowerCase() === String(h || '').replace(/^@/, '').toLowerCase()) || null,
     booking: h => (h === 'B1' ? booking : null), clashes: (h, a, b) => (h === 'Kits' && a < '2027-02-14' && b > '2027-02-10' ? [{ h: 'B1', code: 'HM-1', guest: 'Dana Lee', in: '2027-02-10', out: '2027-02-14', status: 'Confirmed', listing: 'Kits Beach Loft' }] : []) };
   const adapter = id => ({ books: books && id === 10 ? { statuses: ['confirmed', 'reserved', 'awaiting_payment', 'inquiry'],
     make: async (c, want) => { sent.push(['make', want]); if (refuse) throw refuse; return { id: 'r' + sent.length, code: 'GY-' + sent.length, status: want.status }; },
@@ -42,7 +43,9 @@ const stay = (more = {}) => ({ kind: 'guest', listing: 'Kits', in: '2027-03-01',
     const read = await world({ perm: 'read' }).reserve.form(me);
     assert.strictEqual(read.can, false); assert.match(read.why, /Read and write for Reservations/);
     const theirs = await world({ creator: 2 }).reserve.form(me);
-    assert.strictEqual(theirs.can, false); assert.match(theirs.why, /Only the member who made/);
+    assert.strictEqual(theirs.can, false); assert.match(theirs.why, /Only the member who made Guesty 10, and whoever runs a space it is shared with/);
+    const led = await world({ creator: 2, runs: true }).reserve.form(me); assert.deepStrictEqual([led.can, led.listings.length, led.connections[0].mine], [true, 2, false], 'whoever runs a space it is shared with, though they did not make it');
+    assert.match((await world({ creator: 2, runs: true, perm: 'read' }).reserve.form(me)).why, /Whoever made that connection can give it Read and write/);
     const cannot = await world({ books: false }).reserve.form(me);
     assert.strictEqual(cannot.can, false); assert.match(cannot.why, /cannot make a reservation from Mench yet/);
   });

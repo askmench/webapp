@@ -12,7 +12,8 @@
      who, what and why a line of why is asked for. What it was, what it is and why are written as the member, a link each from @PMSChanges to the booking, or to the listing whose nights they are
      never twice       what got no answer is not sent again: the PMS is asked how the booking stands, and that is said
 
-   Who may: the member who made the connection, signed in on the site and never through a key, while the connection is given Read and write for Reservations. */
+   Who may: the member who made the connection, and whoever runs a space it is shared with, signed in on the site and never through a key, while the connection is given Read and write for
+   Reservations by whoever made it. */
 const often = require('../often'), standing = require('./3900264.bookings'), entities = require('../entities');
 const Sx = require('../say');
 const { made } = require('../memory');
@@ -32,14 +33,14 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
   const signed = me => { if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first")); };
   const byHand = me => { if (me.viaKey) throw new Refuse(Sx('SayAReservationIsChangedByAMemberSignedInOnTheS62g5', "{A reservation} is changed by {a member} signed in on the {site}, not through a key")); };
 
-  // the connection a booking or a listing is changed through: the member's own, given Read and write
-  async function wayOf(me, keepers) {
+  // the connection a booking or a listing is changed through: one this member speaks for, given Read and write
+  async function wayOf(me, keepers, P) {
     let why = '';
     for (const id of keepers) {
       const r = await pms.reach(id).catch(() => null), A = r ? pms.adapterOf(r.conn) : null; if (!r || !A || !A.books || !A.books.changes) continue;
       const way = { id: N(r.conn.id), site: r.conn.site, handle: r.conn.handle, name: r.conn.name || r.conn.handle, app: r.conn.pms.name, does: A.books.changes, reasons: A.books.reasons || {} };
-      if (N(r.conn.creator) !== N(me.id)) { why = why || Sx('SayOnlyTheMemberWhoMadeChangesAReservationThrou7rnh', "Only the {member} who made {} changes {a reservation} through it", way.name); continue; }
-      if (await pms.permOf(way.id, BORN) !== 'write') { why = Sx('SayReadsReservationsAndDoesNotChangeThemInConne9i9x', "{} reads {reservations} and does not change them. In {Connectors}, give it {Read and write} for {Reservations}", way.name); continue; }
+      if (!P.manages(way.id)) { why = why || Sx('SayOnlyTheMemberWhoMadeAndWhoeverRunsASpaceItIs7w6s', "Only the {member} who made {}, and whoever runs {a space} it is shared with, changes {a reservation} through it", way.name); continue; }
+      if (await pms.permOf(way.id, BORN) !== 'write') { why = N(r.conn.creator) !== N(me.id) ? Sx('SayReadsReservationsAndDoesNotChangeThemWhoever30z5', "{} reads {reservations} and does not change them. Whoever made that {connection} can give it {Read and write} for {Reservations} in {Connectors}", way.name) : Sx('SayReadsReservationsAndDoesNotChangeThemInConne9i9x', "{} reads {reservations} and does not change them. In {Connectors}, give it {Read and write} for {Reservations}", way.name); continue; }
       return { way };
     }
     return { why: why || Sx('SayTheAppThisReservationCameFromCannotChangeItF6t1a', "The app this {reservation} came from cannot change it from {Mench} yet") };
@@ -56,7 +57,7 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
     const P = await portfolio.forBooking(me, 1).catch(() => null), b = P && P.booking ? P.booking(h) : null; if (!b) return { can: false };
     if (!(await isOwn(b))) return { can: false, site: b.ch || '' };
     if (standing.stageOf(b.status) === 'off') return { can: false, past: await past(b.id) };      // (who ended it, and why)
-    const { way, why } = await wayOf(me, b.keepers); return way ? { can: true, app: way.app, past: await past(b.id) } : { can: false, why, past: await past(b.id) };
+    const { way, why } = await wayOf(me, b.keepers, P); return way ? { can: true, app: way.app, past: await past(b.id) } : { can: false, why, past: await past(b.id) };
   }
   // what was changed from here before, the newest first: [{ id, by, lines }]
   async function past(id) {
@@ -68,7 +69,7 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
     signed(me); const P = await menchSays(me), b = P.booking(h);
     if (!b) throw new Say(Sx('SayThatIsNotAReservationYourConnectionsBroughtI48c1', "That is not {a reservation} your {connections} brought in"));
     if (!(await isOwn(b))) throw new Say(Sx('SayItCameFromAndIsChangedThereWhatIsChangedHere7ygv', "It came from {}, and is changed there: what is changed here alone it writes over", b.ch || Sx('SayABookingSite27li', "a booking site")));
-    const { way, why } = await wayOf(me, b.keepers); if (!way) throw new Refuse(why);
+    const { way, why } = await wayOf(me, b.keepers, P); if (!way) throw new Refuse(why);
     const id = await engine.pmsIdOf(way.id, BORN, b.id); if (!id) throw new Say(Sx('SayTheConnectionNoLongerKeepsThis', "The {connection} no longer keeps this"));
     const client = await pms.clientFor(way.id), is = await said(way, () => way.does.now(client, id, { code: b.code }));
     if (!is || !DAY.test(is.in) || !DAY.test(is.out)) throw new Say(Sx('SayDoesNotGiveThisReservationLookThere3rbx', "{} does not give this {reservation}. Look there", way.app));
@@ -184,7 +185,7 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
   // Who holds which nights of a listing at the PMS at this moment, for whoever may change them: { nights, taken }. body: { listing, in, out: the first day after }
   async function held(me, body = {}) {
     signed(me); const P = await menchSays(me), l = P.listing(body.listing), a = String(body.in || ''), z = String(body.out || ''); if (!l) throw new Say(Sx('SayChooseTheListing', "Choose the {listing}")); if (![a, z].every(d => DAY.test(d) && !isNaN(Date.parse(d))) || nightsOf(a, z) < 1) throw new Say(Sx('SayChooseTheFirstNightAndTheDayItIsFreeAgain26gn', "Choose the first night, and the day it is free again"));
-    const { way, why } = await wayOf(me, l.keepers); if (!way) throw new Refuse(why); const id = await engine.pmsIdOf(way.id, 'Listings', l.id); if (!id) throw new Say(Sx('SayNoLongerKeepsThisListing9dna', "{} no longer keeps this {listing}", way.name));
+    const { way, why } = await wayOf(me, l.keepers, P); if (!way) throw new Refuse(why); const id = await engine.pmsIdOf(way.id, 'Listings', l.id); if (!id) throw new Say(Sx('SayNoLongerKeepsThisListing9dna', "{} no longer keeps this {listing}", way.name));
     const client = await pms.clientFor(way.id), got = await said(way, () => way.does.taken(client, id, a, z)); if (!got) throw new Say(Sx('SayDoesNotGiveTheCalendarOfThisHomeJustNow3je2', "{} does not give the {calendar} of this home just now", way.app)); return { nights: nightsOf(a, z), taken: await named(P, way, got) };
   }
   // Nights of a listing closed by hand, for every booking site at once, or opened again. body: { listing, in, out: the first day that is free again, open, reason, why, confirm }
@@ -192,7 +193,7 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
     signed(me); if (body.confirm) byHand(me);
     const P = await menchSays(me), l = P.listing(body.listing), a = String(body.in || ''), z = String(body.out || ''), open$ = !!body.open, why = line(body.why, TYPED.why); if (!l) throw new Say(Sx('SayChooseTheListing', "Choose the {listing}"));
     if (![a, z].every(d => DAY.test(d) && !isNaN(Date.parse(d)))) throw new Say(Sx('SayChooseTheFirstNightAndTheDayItIsFreeAgain26gn', "Choose the first night, and the day it is free again")); if (nightsOf(a, z) < 1) throw new Say(Sx('SayTheDayItIsFreeAgainComesAfterTheFirstNight', "The day it is free again comes after the first night")); if (nightsOf(a, z) > 730) throw new Say(Sx('SayTwoYearsAtTheMost', "Two years at the most")); if (!open$ && why.length < 3) throw new Say(Sx('SaySayInALineWhyItIsKeptWithTheChange8lop', "Say in a line why: it is kept with the change"));
-    const { way, why: no } = await wayOf(me, l.keepers); if (!way) throw new Refuse(no); const id = await engine.pmsIdOf(way.id, 'Listings', l.id); if (!id) throw new Say(Sx('SayNoLongerKeepsThisListing9dna', "{} no longer keeps this {listing}", way.name));
+    const { way, why: no } = await wayOf(me, l.keepers, P); if (!way) throw new Refuse(no); const id = await engine.pmsIdOf(way.id, 'Listings', l.id); if (!id) throw new Say(Sx('SayNoLongerKeepsThisListing9dna', "{} no longer keeps this {listing}", way.name));
     const client = await pms.clientFor(way.id), held = await said(way, () => way.does.taken(client, id, a, z)); if (!held) throw new Say(Sx('SayDoesNotGiveTheCalendarOfThisHomeJustNowNothi7ldw', "{} does not give the {calendar} of this home just now. Nothing was changed", way.app));
     // a night somebody stays, or that another rule closes, is neither blocked nor opened by hand
     const shut = held.filter(x => (open$ ? x.why !== 'hand' : x.why === 'booked' || x.why === 'owner')), some = held.filter(x => x.why === 'hand'), warnings = []; if (z <= l.day) warnings.push(Sx('SayTheseNightsAreInThePast', "These nights are in the past"));

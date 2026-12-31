@@ -53,6 +53,8 @@ function make() {
   await test('Genie is switched by whoever made the connection and whoever runs a space it is shared with, and by nobody who only reads it', async () => {
     const conns = [{ id: 11, spaces: [50] }, { id: 12, own: true, spaces: [] }, { id: 13, spaces: [51] }], may = async id => require('./3900176').theirs(conns, await spaces.of({ id })).map(c => c.id);
     assert.deepStrictEqual(await may(1), [11, 12], 'runs the space, and made the other'); assert.deepStrictEqual(await may(2), [12], 'a member of the space reads it, and switches nothing'); assert.deepStrictEqual(await may(9), [11, 12, 13], 'a site administrator');
+    // the bill of a company: whoever runs that company, or made the connection that imports for it; not whoever runs another space it is shared with
+    const bills = async id => [...require('./3900176').billed([{ id: 11, company: 50, spaces: [50, 51] }, { id: 12, company: 51, spaces: [50] }], await spaces.of({ id }))]; assert.deepStrictEqual([await bills(1), await bills(2), await bills(9)], [[50], [], [50, 51]]);
     const { p } = make(); assert.strictEqual((await p.listings(ME)).can, undefined, 'the page is told it is not theirs to switch');
   });
   // What two connections brought in, as links of a stand-in Mench: the questions the store asks of it are answered from the list
@@ -215,6 +217,7 @@ function make() {
     assert.deepStrictEqual(got.listings.map(l => l.t), ['Home, family', 'Home, party', 'House', 'Room 1', 'Turned off'], 'none of a connection of a space they do not run'); assert.deepStrictEqual([by(104).up, by(103).multi, by(103).up, by(103).street], [103, true, 0, '1 Main Street']);
     assert.deepStrictEqual(got.stays.map(s => [s.listing, s.in, s.paid]), [[101, '2026-12-24', 900.5], [104, '2026-12-05', 200], [103, '2026-12-31', null]], 'a cancelled one earns nothing'); assert.strictEqual((await p.payouts(ME, [500], { from: '2026-12-20', to: '2026-12-31' })).first.get(104), '2026-12-05', 'the first check-in of a listing, though it was before'); assert.deepStrictEqual(got.links.map(l => l.listing), [101, 102, 105], 'what stands on a multi-unit is not given: its units are rented, not the house');
     assert.strictEqual((await p.payouts({ id: 77 }, [500])).any, false, 'whoever only reads them runs nothing');
+    const books = async id => { const P = await p.forBooking({ id }, 4000); return [11, 12, 13].map(c => P.manages(c)); }; assert.deepStrictEqual([await books(1), await books(77)], [[true, true, false], [false, false, false]], 'and books through none of them');
   });
   await test('the room around a stay: the nights nothing stands on in that home, whichever of its listings they stand on, and never what this very stay blocks itself', async () => {
     const on = k => new Date(Date.now() + k * 864e5).toISOString().slice(0, 10), at = async more => { const m = await store(({ put, link }) => {
