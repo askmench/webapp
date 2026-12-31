@@ -3,6 +3,7 @@
 'use strict';
 const assert = require('assert');
 const program = require('./7994493'), Said = require('./3900164.said'), { PmsError } = require('./43017');
+const early = require('../skills').declared.has('sendaletteronceapproved');
 require('../skills').put('SendALetterOnceApproved', 'One letter.\n\nname: who it goes to');
 let passed = 0; const test = async (name, run) => { try { await run(); passed++; } catch (e) { process.exitCode = 1; console.log('FAILED: ' + name + '\n  ' + String(e.message).slice(0, 1200)); } };
 const SAYS = `Mail a letter on paper, once its member says yes
@@ -21,6 +22,7 @@ const at = key => lob.open({ lane: 'x', token: key, creds: { pmsapikey: key } })
 const TO = { name: 'To the owner', street: '12 Elm Street', city: 'Los Angeles', state: 'CA', zip: '90046' }, FROM = { from_name: 'Superhost', from_street: '9 Main Street', from_city: 'Los Angeles', from_state: 'CA', from_zip: '90001' };
 
 (async () => {
+  await test('its skill is named as the file is read, before Mench is asked what Lob is, so that it is among those the server reads as it starts', () => { assert.ok(early); });
   await test('what its description says is one look-up and one key; the letter stands beside it, and asks to read and write', async () => {
     assert.deepStrictEqual(said.wrong, []); assert.deepStrictEqual([program.born, lob.born, lob.keyless, lob.hosts], ['Lob', 'Lob', false, ['api.lob.com']]); assert.deepStrictEqual([lob.sends, lob.acts.map(a => [a.key, !!a.changes, a.kind])], [{ PMSAccount: true }, [['look_up_letters', false, 'PMSAccount'], ['send_letter', true, 'PMSAccount']]]);
   });

@@ -29,27 +29,29 @@ function addressOf(g, of = '') {
 }
 const said = a => [a.name, a.address_line1, a.address_line2, [a.address_city, [a.address_state, a.address_zip].filter(Boolean).join(' '), inUS(a) ? '' : a.address_country].filter(Boolean).join(', ')].filter(Boolean);
 
+/** What an AI model may do with it, beside what its description looks up. Its skill is named as this file is read, so that the server reads it with all the others as it starts */
+const ACTS = require('../skills').actions([
+  { key: 'send_letter', is: 'SendALetterOnceApproved', kind: 'PMSAccount', changes: true, takes: ['name', 'street', 'unit?', 'city', 'state?', 'zip?', 'country?', 'from_name', 'from_street', 'from_unit?', 'from_city', 'from_state?', 'from_zip?', 'from_country?', 'words', 'use?'],
+    plan: async (client, g) => {
+      const to = addressOf(g), from = addressOf(g, 'from_'), words = String(g.words ?? '').replace(/\r/g, '').trim();
+      if (!to) refuse(Sx('SaySayWhomTheLetterGoesToTheirNameTheStreetTheC5g44', "Say whom the letter goes to: their name, the street, the city, and in the United States the state in two letters and the zip"));
+      if (!from) refuse(Sx('SaySayWhoTheLetterIsFromYourNameTheStreetTheCit4rx7', "Say who the letter is from: your name, the street, the city, and in the United States the state in two letters and the zip"));
+      if (!inUS(to) && !inUS(from)) refuse(Sx('SayLobMailsFromTheUnitedStatesALetterToAnotherC6zmq', "{Lob} mails from the United States: a letter to another country needs a sender's address there"));
+      if (!words) refuse(Sx('SaySayWhatToWrite', "Say what to write")); if (words.length > MOST.words) refuse(Sx('SayALetterIsCharactersAtMost4oca', "A letter is {} characters at most", MOST.words));
+      const use = String(g.use || '').toLowerCase() === 'operational' ? 'operational' : 'marketing', where = to.address_city;
+      return { on: to.name, with: { to, from, words, use }, says: client.trial ? Sx('SayMailALetterWithATestKeyNothingIsPrintedOrMai938i', "Mail a letter with a test key: nothing is printed or mailed. It goes to: {}, {}", to.name, where) : Sx('SayMailALetterItGoesToLobPrintsItAndChargesYour9chk', "Mail a letter. It goes to: {}, {}. {Lob} prints it and charges your account there", to.name, where),
+        shows: [{ path: said(to).join(', '), what: 'change', lines: [Sx('SayFrom34gk', "From: {}", said(from).join(', ')), '', ...words.split('\n')].map(x => ' ' + x) }] };
+    },
+    run: async (client, w) => {
+      const r = await client.send('/letters', { description: line(w.to.name + ', ' + w.to.address_line1, 255), to: w.to, from: w.from, file: page(w.words), color: false, use_type: w.use, address_placement: 'top_first_page' }), day = /^\d{4}-\d{2}-\d{2}/.exec(String((r && r.expected_delivery_date) || ''));
+      return { said: client.trial ? Sx('SayLobTookItWithATestKeySoNothingIsMailed76sn', "{Lob} took it with a test key, so nothing is mailed") : day ? Sx('SayLobPrintsItItShouldArriveBy75ep', "{Lob} prints it. It should arrive by {}", day[0]) : Sx('SayLobPrintsItAndMailsIt', "{Lob} prints it and mails it") };
+    } }
+]);
+
 /** What Lob's description makes, with the letter @param {any} a the adapter it made (apps/3900164.said.js) */
 function on(a) {
   // whether the key prints for real. It is told apart as the connection is opened, and stands nowhere else
   const open = at => ({ ...a.open(at), trial: /^test_/.test(String((at.creds || {}).pmsapikey || '')) });
-  const acts = require('../skills').actions([
-    { key: 'send_letter', is: 'SendALetterOnceApproved', kind: 'PMSAccount', changes: true, takes: ['name', 'street', 'unit?', 'city', 'state?', 'zip?', 'country?', 'from_name', 'from_street', 'from_unit?', 'from_city', 'from_state?', 'from_zip?', 'from_country?', 'words', 'use?'],
-      plan: async (client, g) => {
-        const to = addressOf(g), from = addressOf(g, 'from_'), words = String(g.words ?? '').replace(/\r/g, '').trim();
-        if (!to) refuse(Sx('SaySayWhomTheLetterGoesToTheirNameTheStreetTheC5g44', "Say whom the letter goes to: their name, the street, the city, and in the United States the state in two letters and the zip"));
-        if (!from) refuse(Sx('SaySayWhoTheLetterIsFromYourNameTheStreetTheCit4rx7', "Say who the letter is from: your name, the street, the city, and in the United States the state in two letters and the zip"));
-        if (!inUS(to) && !inUS(from)) refuse(Sx('SayLobMailsFromTheUnitedStatesALetterToAnotherC6zmq', "{Lob} mails from the United States: a letter to another country needs a sender's address there"));
-        if (!words) refuse(Sx('SaySayWhatToWrite', "Say what to write")); if (words.length > MOST.words) refuse(Sx('SayALetterIsCharactersAtMost4oca', "A letter is {} characters at most", MOST.words));
-        const use = String(g.use || '').toLowerCase() === 'operational' ? 'operational' : 'marketing', where = to.address_city;
-        return { on: to.name, with: { to, from, words, use }, says: client.trial ? Sx('SayMailALetterWithATestKeyNothingIsPrintedOrMai938i', "Mail a letter with a test key: nothing is printed or mailed. It goes to: {}, {}", to.name, where) : Sx('SayMailALetterItGoesToLobPrintsItAndChargesYour9chk', "Mail a letter. It goes to: {}, {}. {Lob} prints it and charges your account there", to.name, where),
-          shows: [{ path: said(to).join(', '), what: 'change', lines: [Sx('SayFrom34gk', "From: {}", said(from).join(', ')), '', ...words.split('\n')].map(x => ' ' + x) }] };
-      },
-      run: async (client, w) => {
-        const r = await client.send('/letters', { description: line(w.to.name + ', ' + w.to.address_line1, 255), to: w.to, from: w.from, file: page(w.words), color: false, use_type: w.use, address_placement: 'top_first_page' }), day = /^\d{4}-\d{2}-\d{2}/.exec(String((r && r.expected_delivery_date) || ''));
-        return { said: client.trial ? Sx('SayLobTookItWithATestKeySoNothingIsMailed76sn', "{Lob} took it with a test key, so nothing is mailed") : day ? Sx('SayLobPrintsItItShouldArriveBy75ep', "{Lob} prints it. It should arrive by {}", day[0]) : Sx('SayLobPrintsItAndMailsIt', "{Lob} prints it and mails it") };
-      } }
-  ]);
-  return { ...a, born: 'Lob', open, sends: { PMSAccount: true }, acts: [...(a.acts || []), ...acts] };
+  return { ...a, born: 'Lob', open, sends: { PMSAccount: true }, acts: [...(a.acts || []), ...ACTS] };
 }
 module.exports = { born: 'Lob', kinds: [{ born: 'PMSAccount' }], before: [], on, page, addressOf };

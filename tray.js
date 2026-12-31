@@ -43,13 +43,11 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    { handle: 'IconWindowMaximize', name: 'Window', cover: 'far fa-window-maximize', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
     // how wide a member drew the columns of Editor (apps/5736774.keeps.js)
     { handle: 'EditorColumnWidths', name: 'My column widths in Editor', cover: 'far fa-table-columns', under: [['PrivateValues']], bio: 'How wide you drew the columns of Editor, so that they are the same on every device.' }
   ],
   /** @type {any[][]} */ links: [
-    // the three pages of Leads that need no account are apps, as every page is that this code draws
-    ['apps', 'Join'], ['apps', 'Earn'], ['apps', 'GuestList'], ['InputsNothing', 'Join'], ['InputsNothing', 'Earn'], ['InputsNothing', 'GuestList']],
+  ],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ apart: [],
   /** @type {any[][]} */ moved: [],
@@ -57,8 +55,6 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
-    // each field of a letter has a line of its own, as the action that mails one asks (apps/7994493.js)
-    { intent: 'SendALetterOnceApproved', was: 'from_street, from_unit, from_city, from_state, from_zip, from_country: their address, in the same way. A letter to another country than the United States has to come from an address in the United States', now: 'from_street: their number and street. A letter to another country than the United States has to come from an address in the United States\nfrom_unit: their apartment or floor\nfrom_city: their city\nfrom_state: in the United States and Canada, in two letters\nfrom_zip: their zip or postal code\nfrom_country: in two letters. Without it, US' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
