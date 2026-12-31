@@ -46,7 +46,7 @@ struct Standing: View {
 
 // MARK: one task
 struct TaskPage: View {
-    let w: World, id: Int; @State private var whole = false
+    let w: World, id: Int; @State private var whole = false; @State private var typing = false
     private func stand(_ to: String, _ step: Int? = nil, _ within: Int? = nil) { Phone.shared.did(Did(app: w.k("tasks"), type: w.k("listed"), entityOut: w.k(to), intentIn: step ?? id, intentOut: within ?? id)) }
     private func give(back: Bool) { Phone.shared.did(Did(app: w.k("tasks"), type: w.k("given"), entityIn: w.held.me, intentIn: id, takesBack: back)) }
     var body: some View { if let t = w.task(id), let p = w.intents[id] { page(t, p) } else { Color.clear.onAppear { Way.shared.back() } } }
@@ -73,14 +73,14 @@ struct TaskPage: View {
                 ForEach(w.answers[id] ?? []) { SaidRow(w: w, p: $0) }
                 Write { text, photos in Phone.shared.did(Did(app: w.k("tasks"), type: w.k("intent"), value: text, links: [Link(0, w.k("reply"), intentOut: id)], photos: photos)) }.padding(.horizontal, 16).padding(.vertical, 8)
             }.padding(.bottom, 24) }.scrollDismissesKeyboard(.interactively)
-            HStack(spacing: 10) {
+            if !typing { HStack(spacing: 10) {      // (while somebody types, the page is theirs)
                 if t.free { Button(said("takeit")) { give(back: false) }.buttonStyle(Big()).accessibilityIdentifier("take") }
                 else if can && t.closed { Button(said("reopen")) { stand("pending") }.buttonStyle(Big()) }
                 else if can && t.working { Button(said("pause")) { stand("pending") }.buttonStyle(Big(main: false)); Button(left > 0 ? said("stillopen", left) : said("finish")) { stand("finished"); Way.shared.back() }.buttonStyle(Big()).disabled(left > 0).accessibilityIdentifier("finish") }
                 else if can { if t.mine { Button(said("letgo")) { give(back: true) }.buttonStyle(Big(main: false)) }; Button(said("begin")) { stand("working") }.buttonStyle(Big()).accessibilityIdentifier("begin") }
                 else { Quiet(w.name(t.state)).padding(8) }
-            }.padding(12).background(ink("bg")).rule()
-        }.navigationTitle(t.home?.name ?? t.project?.name ?? "")
+            }.padding(12).background(ink("bg")).rule() }
+        }.navigationTitle(t.home?.name ?? t.project?.name ?? "").onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }.onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
     }
 }
 private struct StepRow: View {

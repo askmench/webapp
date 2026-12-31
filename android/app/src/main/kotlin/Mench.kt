@@ -68,6 +68,8 @@ class Held(val raw: Obj) {
     val lists: Map<Long, List<Long>> = by("lists") { it.longs() }
     val may: Map<Long, Set<String>> = by("may") { it.text().split(' ').filter(String::isNotEmpty).toSet() }
     val forms: Map<String, List<Long>> = raw["forms"].obj().mapValues { it.value.longs() }
+    /** the project whose runners read what the member and somebody else write to each other */
+    val beside: Map<Long, Long> = by("beside") { it.long() }
     val talks: List<Talk> = raw["talks"].list().map { val t = it.obj(); Talk(t["with"].longs(), t["kind"] == "project", t["ids"].longs(), t["unread"] == true) }
 }
 

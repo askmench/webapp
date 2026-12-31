@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -89,7 +90,8 @@ import java.time.LocalDateTime
             item { Write(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { text, photos -> Phone.did(Did(0, "", k("tasks"), k("intent"), value = text, links = listOf(Link(0, k("reply"), intentOut = id)), photos = photos)) } }
         }
         Rule(); val left = t.all - t.done
-        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        // (while somebody types, the page is theirs)
+        if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             if (t.free) Main(said("takeit"), Modifier.weight(1f).testTag("take")) { give(false) }
             else if (can && t.closed) Other(said("reopen"), Modifier.weight(1f)) { stand("pending") }
             else if (can && t.working) { Other(said("pause")) { stand("pending") }; Main(if (left > 0) said("stillopen", left) else said("finish"), Modifier.weight(1f).testTag("finish"), left == 0) { stand("finished"); Way.back() } }

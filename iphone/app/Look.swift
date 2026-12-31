@@ -83,7 +83,8 @@ struct Words: View {
         let parts = text.components(separatedBy: "**"), some = parts.count % 2 == 0 ? [text] : parts; var out = AttributedString()
         for (i, p) in some.enumerated() {
             var a = AttributedString(p); if i % 2 == 1 { a.inlinePresentationIntent = .stronglyEmphasized }
-            for m in p.matches(of: #/(https?:\/\/|www\.)[^\s<>"]*[^\s<>".,;:!?)\]}]/#).reversed() { if let from = AttributedString.Index(m.range.lowerBound, within: a), let to = AttributedString.Index(m.range.upperBound, within: a), let u = URL(string: m.output.0.hasPrefix("www") ? "https://" + m.output.0 : String(m.output.0)) { a[from..<to].link = u; a[from..<to].swiftUI.underlineStyle = .single } }
+            for m in p.matches(of: #/(https?:\/\/|www\.)[^\s<>"]*[^\s<>".,;:!?)\]}]/#).reversed() { if let from = AttributedString.Index(m.range.lowerBound, within: a), let to = AttributedString.Index(m.range.upperBound, within: a), let u = URL(string: m.output.0.hasPrefix("www") ? "https://" + m.output.0 : String(m.output.0)) {
+                var l = AttributedString(m.output.0.replacing(#/^https?:\/\/(www\.)?/#, with: "")); l.link = u; l.swiftUI.underlineStyle = .single; l.inlinePresentationIntent = a.inlinePresentationIntent; a.replaceSubrange(from..<to, with: l) } }      // (it is read without its https://)
             out += a
         }
         return out
@@ -101,12 +102,13 @@ extension View { func rule() -> some View { overlay(alignment: .top) { ink("line
 // MARK: days and hours, in the words of the phone
 @MainActor enum Say {
     static var now: Moment { Moment(Date(), in: .current) }
-    static func day(_ d: String) -> String {
-        let now = Date(); if d == Moment(now, in: .current).day { return said("today") }; if d == Moment(now.addingTimeInterval(86400), in: .current).day { return said("tomorrow") }
-        guard let at = Moment(day: d, hour: "12:00").date(in: .current) else { return d }; return at.formatted(d.prefix(4) == Moment(now, in: .current).day.prefix(4) ? .dateTime.weekday(.wide).day().month(.wide) : .dateTime.weekday(.wide).day().month(.wide).year())
+    static func day(_ d: String, short: Bool = false) -> String {
+        let now = Date(); for (n, word) in [(0, "today"), (1, "tomorrow"), (-1, "yesterday")] where d == Moment(now.addingTimeInterval(Double(n) * 86400), in: .current).day { return said(word) }
+        guard let at = Moment(day: d, hour: "12:00").date(in: .current) else { return d }; let f = Date.FormatStyle.dateTime.weekday(short ? .abbreviated : .wide).day().month(short ? .abbreviated : .wide)
+        return at.formatted(d.prefix(4) == Moment(now, in: .current).day.prefix(4) ? f : f.year())
     }
     static func hour(_ h: String) -> String { Moment(day: "2026-06-01", hour: h).date(in: .current)?.formatted(date: .omitted, time: .shortened) ?? h }
-    static func at(_ m: Moment) -> String { day(m.day) + (m.hour.map { ", " + hour($0) } ?? "") }
+    static func at(_ m: Moment) -> String { day(m.day, short: true) + (m.hour.map { ", " + hour($0) } ?? "") }
     /// when a task is, in one line: a day with its hours, or from one to another. Where only its beginning or its end is said, which of them it is
     static func whole(_ w: World, _ t: Todo) -> String {
         if let a = t.start, let b = t.due { return a.day == b.day ? [day(a.day), span(t)].filter { !$0.isEmpty }.joined(separator: ", ") : at(a) + " – " + at(b) }

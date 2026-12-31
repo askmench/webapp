@@ -16,8 +16,11 @@ final class WalkTest: XCTestCase {
     private func no(_ what: String) -> Never { seen("not-there"); print("walk: \(what) is not there\n" + app.debugDescription.prefix(9000)); XCTFail(what); fatalError(what) }
     private func wait(_ tag: String, _ s: Double = 20) { if !on(tag).waitForExistence(timeout: s) { no(tag) } }
     private func settled(_ what: String, _ s: Double = 30, _ ok: () -> Bool) { let till = Date(timeIntervalSinceNow: s); while !ok() { if Date() > till { no(what) }; usleep(400_000) } }
-    /// down the page until it is in front
-    private func find(_ tag: String, up: Bool = false) { var n = 0; while !(on(tag).exists && on(tag).isHittable) { if n == 16 { no(tag) }; n += 1; let page = app.scrollViews.firstMatch; if up { page.swipeDown(velocity: .slow) } else { page.swipeUp(velocity: .slow) } } }
+    /// down the page until it is in front, by a finger that stays above the keyboard
+    private func drag(up: Bool) { let at = { (y: Double) in self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.96, dy: y)) }; at(up ? 0.24 : 0.48).press(forDuration: 0.05, thenDragTo: at(up ? 0.48 : 0.24), withVelocity: .default, thenHoldForDuration: 0.1) }
+    private func find(_ tag: String, up: Bool = false) { var n = 0; while !(on(tag).exists && on(tag).isHittable) { if n == 24 { no(tag) }; n += 1; drag(up: up) } }
+    /// the keyboard is put away, as somebody does who is done typing
+    private func typed() { let b = on("typed"); if b.waitForExistence(timeout: 3) { b.tap() } }
     private func press(_ tag: String, find first: Bool = false) { if first { find(tag) } else { wait(tag) }; on(tag).tap() }
     private func type(_ tag: String, _ text: String, find first: Bool = false) { press(tag, find: first); on(tag).typeText(text) }
     private func back() { app.navigationBars.buttons.element(boundBy: 0).tap() }
@@ -34,7 +37,7 @@ final class WalkTest: XCTestCase {
         press("task 3.5h CLEAN LOFT-5"); wait("begin"); seen("task"); on("begin").tap(); wait("finish")
         press("check Wipe the counter, the stove and the sink", find: true); press("check Take out the garbage", find: true); settled("the kitchen is done with its last step") { on("check 🍳 Kitchen").value as? String == "Finished" }; seen("steps")
         find("check 🧾 Guest review", up: true); press("pick 4 stars", find: true); wait("answer ⭐ Rate the guest")
-        press("pick Damage", find: true); type("detail Damage", "A cracked glass", find: true); seen("report"); app.scrollViews.firstMatch.swipeUp(velocity: .slow); press("send 🚩 Anything to report?", find: true); wait("answer 🚩 Anything to report?")
+        press("pick Damage", find: true); type("detail Damage", "A cracked glass", find: true); seen("report"); typed(); press("send 🚩 Anything to report?", find: true); wait("answer 🚩 Anything to report?")
         find("check 🧾 Guest review", up: true); press("photo 📸 Before photos", find: true); allow(); press("shot"); wait("use"); seen("camera"); usleep(800_000); on("shot").tap(); settled("a second photo") { on("use").label.contains("2") }; on("use").tap(); settled("the camera is closed") { !on("shot").exists }; seen("photos")
         settled("what was done is on the site") { did().count >= 6 }
         let all = did(); XCTAssertEqual(Set(all.map { $0["at"] as? String ?? "" }).count, all.count); XCTAssertTrue(says("A cracked glass"))
@@ -43,18 +46,16 @@ final class WalkTest: XCTestCase {
         ask("/trial/down?is=1"); press("check Change the sheets and the duvet", find: true); type("write", "The sheets are in the wash", find: true); on("say").tap(); find("waits", up: true); seen("no-signal"); let had = did().count
         app.terminate(); app.launch(); wait("waits"); seen("still-waiting"); ask("/trial/down?is=0"); settled("what waited went out", 90) { did().count == had + 2 }
 
-        // the phone rings by itself before a task begins: the one of tomorrow is laid to begin in half an hour
-        ask("/trial/soon?task=3484813")
-
         // a report of a home, a message, and one's own page
         app.tabBars.buttons["Operations"].tap(); wait("app Request Fix"); seen("operations"); on("app Request Fix").tap(); press("send"); wait("no")
-        press("pick"); wait("one BEACH-2"); seen("which-home"); on("one BEACH-2").tap(); type("fill What is broken, or could be better?", "The kitchen tap drips"); app.scrollViews.firstMatch.swipeUp(velocity: .slow); press("pick Today", find: true); seen("form"); press("send"); settled("the report is on the site") { says("The kitchen tap drips") }
+        press("pick"); wait("one BEACH-2"); seen("which-home"); on("one BEACH-2").tap(); type("fill What is broken, or could be better?", "The kitchen tap drips"); typed(); press("pick Today", find: true); seen("form"); press("send"); settled("the report is on the site") { says("The kitchen tap drips") }
         press("app Order Supply"); press("more Shampoo", find: true); seen("supplies"); back()
         app.tabBars.buttons["Messages"].tap(); wait("talk Lena Fischer"); seen("messages"); on("talk Lena Fischer").tap(); type("write", "I am on my way"); on("say").tap(); settled("the message is on the site") { says("I am on my way") }; seen("chat")
-        ask("/trial/say?text=Drive%20safely"); settled("an answer comes by itself", 60) { app.staticTexts["Drive safely"].exists }; back()
+        ask("/trial/say?text=Drive%20safely"); settled("an answer comes by itself", 60) { app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Drive safely'")).firstMatch.exists }; back()
 
-        // what it rings for, over the Home Screen
-        XCUIDevice.shared.press(.home); let ring = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'BEACH-2'")).firstMatch; settled("the phone rings before a task", 150) { ring.exists }; seen("reminder"); ring.tap(); wait("begin"); seen("from-the-reminder")
+        // it rings by itself before a task begins: the one of tomorrow is laid to begin in half an hour
+        ask("/trial/soon?task=3484813&in=2"); app.tabBars.buttons["Tasks"].tap(); wait("task 3h CLEAN BEACH-2"); drag(up: true); settled("the phone was told of the change", 100) { !on("task 3h CLEAN BEACH-2").label.contains("11:00") }; seen("tomorrow-is-soon")
+        XCUIDevice.shared.press(.home); let ring = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'BEACH-2'")).firstMatch; settled("the phone rings before a task", 220) { ring.exists }; seen("reminder"); ring.tap(); wait("begin"); seen("from-the-reminder")
 
         // signing out: nothing of it stays
         back(); press("you"); wait("signout"); seen("you"); on("signout").tap(); let sure = app.buttons.matching(NSPredicate(format: "label == 'Sign out' AND identifier != 'signout'")).firstMatch; settled("it asks once more") { sure.exists }; sure.tap(); wait("contact", 30); seen("signed-out")

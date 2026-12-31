@@ -69,7 +69,7 @@ private struct Frame: View {
             NavigationStack(path: Binding { way.pages[id] ?? [] } set: { way.pages[id] = $0 }) {
                 VStack(spacing: 0) { Waits(w: w); if id == w.k("tasks") { Tasks(w: w) } else if id == w.k("operations") { Operations(w: w) } else { Messages(w: w) } }
                     .background(ink("bg")).navigationTitle(w.name(id)).toolbar { ToolbarItem(placement: .topBarTrailing) { Button { way.you = true } label: { Cover(w.entities[w.held.me], 32, round: true) }.accessibilityLabel(said("you")).accessibilityIdentifier("you") } }
-                    .navigationDestination(for: Page.self) { p in Group { switch p { case .task(let id): TaskPage(w: w, id: id); case .form(let app, let root): FormPage(w: w, app: app, root: root); case .chat(let with): ChatPage(w: w, with: with); case .newChat: NewChat(w: w) } }.background(ink("bg")).toolbar(.hidden, for: .tabBar).navigationBarTitleDisplayMode(.inline) }
+                    .navigationDestination(for: Page.self) { p in Group { switch p { case .task(let id): TaskPage(w: w, id: id); case .form(let app, let root): FormPage(w: w, app: app, root: root); case .chat(let with): ChatPage(w: w, with: with); case .newChat: NewChat(w: w) } }.background(ink("bg")).toolbar(.hidden, for: .tabBar).navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(said("done")) { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }.accessibilityIdentifier("typed") } } }
             }
             .tabItem { Label { Text(w.name(id)) } icon: { Image(uiImage: Icons.image(w.entities[id]?.cover ?? "")) } }.badge(id == w.k("messages") ? w.talks.filter(\.unread).count : 0).tag(id)
         } }

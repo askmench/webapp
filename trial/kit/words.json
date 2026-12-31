@@ -59,5 +59,8 @@
  "you": "You",
  "newmessage": "New message",
  "unread": "Unread",
- "settings": "Settings"
+ "settings": "Settings",
+ "yesterday": "Yesterday",
+ "readby": "Read by you and {}",
+ "readbyruns": "Read by you, {}, and whoever runs {}"
 }

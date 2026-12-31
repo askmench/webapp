@@ -32,7 +32,11 @@ struct ChatPage: View {
                     Showing(w: w, p: p).fixedSize(horizontal: true, vertical: false); Quiet(p.id < 0 ? said("unsent") : Say.ago(p.time)).padding(.horizontal, 6)
                 }.frame(maxWidth: .infinity, alignment: own ? .trailing : .leading).padding(own ? .leading : .trailing, 48)
             } }.padding(12) }.defaultScrollAnchor(.bottom).scrollDismissesKeyboard(.interactively)
-            Write { text, photos in Phone.shared.did(Did(app: w.k("messages"), type: w.k("intent"), value: text, links: ((t.project ? [] : [w.held.me]) + with).map { Link(0, w.k("only"), entityIn: $0) }, photos: photos)) }.padding(8).background(ink("bg")).rule()
+            // (who reads it is said before it is sent)
+            VStack(spacing: 0) {
+                if with.count == 1 && !t.project { let runs = w.held.beside[with[0]].map(w.name) ?? ""; HStack(spacing: 8) { Icon("fas fa-lock", 12); Text(runs.isEmpty ? said("readby", w.name(with[0])) : said("readbyruns", w.name(with[0]), runs)).font(.footnote) }.foregroundStyle(ink("muted")).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 8).accessibilityElement(children: .combine).accessibilityIdentifier("readers") }
+                Write { text, photos in Phone.shared.did(Did(app: w.k("messages"), type: w.k("intent"), value: text, links: ((t.project ? [] : [w.held.me]) + with).map { Link(0, w.k("only"), entityIn: $0) }, photos: photos)) }.padding(8)
+            }.background(ink("bg")).rule()
         }.navigationTitle(w.called(t)).onChange(of: t.unread, initial: true) { if t.unread { Phone.shared.did(Did(app: w.k("messages"), type: w.k("seen"), entityIn: with[0], entityOut: w.held.me, with: with)) } }
     }
 }

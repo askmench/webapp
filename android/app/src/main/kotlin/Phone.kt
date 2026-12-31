@@ -117,7 +117,9 @@ object Phone {
         while (true) {
             delay(20000); if (!site.signedIn) continue
             val now = try { withContext(Dispatchers.IO) { site.get("/api/pulse")["v"].toString() } } catch (e: Exception) { signal = e is Refused; continue }
-            if (now != pulse || !signal || waiting().any { it.trouble.isEmpty() }) { pulse = now; sync() }
+            // (Mench moves all day long, and mostly elsewhere: what is new is read once a minute, and at each beat while a conversation is open)
+            val due = Way.pages.lastOrNull() is Page.Chat || System.currentTimeMillis() - at >= 60000
+            if ((now != pulse && due) || !signal || waiting().any { it.trouble.isEmpty() }) { pulse = now; sync() }
         }
     }
 

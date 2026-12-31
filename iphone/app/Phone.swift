@@ -99,7 +99,9 @@ import SwiftUI
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(20)); guard site.signedIn, !Task.isCancelled else { continue }
             guard let now = try? await site.get("/api/pulse")["v"].map({ "\($0)" }) else { signal = false; continue }
-            if now != pulse || !signal || store.did().contains(where: { $0.trouble.isEmpty }) { pulse = now; await sync() }
+            // (Mench moves all day long, and mostly elsewhere: what is new is read once a minute, and at each beat while a conversation is open)
+            let way = Way.shared; var due = Date().timeIntervalSince(at) >= 60; if case .chat? = way.pages[way.app]?.last { due = true }
+            if (now != pulse && due) || !signal || store.did().contains(where: { $0.trouble.isEmpty }) { pulse = now; await sync() }
         }
     }
     /// the app is put away: the phone sends the photos that are left by itself
