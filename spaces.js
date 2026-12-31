@@ -31,7 +31,7 @@
 const mench = require('./interactions');
 const listOrder = require('./listorder');      // the one order of a list on Mench, as its followers are shown
 
-const { INCLUDE: IN, BLOCK, INCLUDES_ANY, INCLUDES_ALL } = require('./ids');
+const { INCLUDE: IN, BLOCK } = require('./ids'), limits = require('./limits');
 // what the link that places somebody in a space says of them (named.js): that they run it, that they are in it, or that they ask to be. Whoever made it and left it is blocked from it
 // (listed.js), and was once placed in it as out, which is read of the past alone (ran)
 const ROLE = require('./named')({ admin: 'TeamRolesAdministrator', member: 'TeamRolesMember', join: 'ActionAsksToJoin', out: 'ActionTakenOut' }, { was: { admin: 'admin', member: 'member', join: 'join', out: 'out' } });
@@ -107,8 +107,9 @@ async function stops(run, intent) {
   return !held.kept.length && !held.own.length && !held.folk.length ? '' : stopOf(await mench.links(run, { intent_in: intent, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.entity_type AS type, l.entity_in'));
 }
 // the same from what an intent references, for one that is being written: [{ type, entity_in }]
+const LETS = /** @type {const} */ ({ by: 'entity', out: false });      // the references that let in who is in an entity (limits.js)
 const stopOf = refs => { const p = held, names = ids => refs.some(r => ids.includes(N(r.entity_in)));
-  return !refs.some(r => [INCLUDES_ANY, INCLUDES_ALL].includes(N(r.type)) && p.byId.has(N(r.entity_in))) ? '' : names(p.own) ? p.marks.own : names(p.kept) ? p.marks.kept : names(p.folk) ? p.marks.folk : ''; };
+  return !refs.some(r => limits.of(LETS).includes(N(r.type)) && p.byId.has(N(r.entity_in))) ? '' : names(p.own) ? p.marks.own : names(p.kept) ? p.marks.kept : names(p.folk) ? p.marks.folk : ''; };
 /* How far an intent goes that references these entities: 0 to everyone its space speaks to, 1 to its people and not to who signed up on its site, 2 no further than its space
    (a task, a skill), 3 to who runs it alone (payroll) */
 const farOf = about => { const { kept, own, folk } = held, names = ids => about.some(id => ids.includes(N(id))); return names(own) ? 3 : names(kept) ? 2 : names(folk) ? 1 : 0; };

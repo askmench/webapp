@@ -35,7 +35,7 @@ const Sx = require('../say');                                  // what the serve
 const { idsOf } = require('../born');
 const answers = require('./6016312.answers');                         // an intent that asks for a signature and for other things: the signature is what the link says that its member went through, each of the others a link of its own
 
-const { MENTION, REMOVAL, WENT, GRANT, INCLUDES_ANY, INCLUDES_ALL } = require('../ids');
+const { MENTION, REMOVAL, WENT, GRANT } = require('../ids'), limits = require('../limits');
 const BORN = { app: 'Agreements', form: 'AgreementSign' };
 const N = Number;
 
@@ -182,7 +182,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', TITLE, 
   async function folder(me, { from = 0, most = 0 } = {}) {
     const k = await known(); if (!k.form || !me) return { n: 0, own: 0, rows: [] };
     const OWN_SIGN = `EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = $1 AND ${SIGNED})`;
-    const NAMES = `(EXISTS (SELECT 1 FROM mench.active_links a WHERE a.intent_in = p.id AND a.entity_in = $1 AND a.entity_type = ANY('{${MENTION},${GRANT},${INCLUDES_ANY},${INCLUDES_ALL}}'::bigint[]) AND a.entity_out IS NULL AND a.intent_out IS NULL) AND ((${IS_OPEN}) OR ${GRANTED('p', me.id)}))`;
+    const NAMES = `(EXISTS (SELECT 1 FROM mench.active_links a WHERE a.intent_in = p.id AND a.entity_in = $1 AND a.entity_type = ANY('{${[MENTION, GRANT, ...limits.of({ by: 'entity', out: false })]}}'::bigint[]) AND a.entity_out IS NULL AND a.intent_out IS NULL) AND ((${IS_OPEN}) OR ${GRANTED('p', me.id)}))`;
     const FROM = `FROM mench.active_intents p WHERE p.body IS NOT NULL AND p.id IN (SELECT s.intent_in FROM mench.active_links s WHERE s.entity_in = ${N(k.form)} AND s.entity_type = ${MENTION} AND s.intent_in IS NOT NULL AND s.intent_out IS NULL) AND (p.entity_creator = $1 OR ${OWN_SIGN} OR ${NAMES})`;
     const [c] = await q(`SELECT count(*)::int AS n, count(*) FILTER (WHERE p.entity_creator = $1)::int AS own ${FROM}`, [me.id, LIMITS]);
     if (!most || !c.n) return { n: c.n, own: c.own, rows: [] };

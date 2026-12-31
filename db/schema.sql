@@ -437,6 +437,13 @@ BEGIN
         ELSE t.entity_type = 4230 AND t.entity_in IN (32292, 31777, 13550, 4486) AND NOT mench.kinded(t.entity_out) AND mench.carried(t.entity_out) END) THEN
     RAISE EXCEPTION 'interaction % holds a type that others still have, so it stays', c.replaces USING ERRCODE = 'MT002', HINT = 'Take back the interactions of that type first';
   END IF;
+  -- what a type does to who may read an intent is said by its place on three lists (Entity Filters, Intent Filters, List Exclusions: limits.js). It is not said otherwise while a link of the type
+  -- stands: an intent that was closed by one stays as closed as it was. What the site lays by itself (tray.js) says so with mench.lays
+  IF (c.replaces IS NOT NULL OR (c.entity_type = 4230 AND c.entity_in IN (43006, 40792, 40984))) AND coalesce(current_setting('mench.bulk', true), '') <> 'on' AND coalesce(current_setting('mench.lays', true), '') <> 'on' AND EXISTS (
+      SELECT 1 FROM (SELECT x.entity_in AS list, x.entity_out AS type, x.value FROM (SELECT c.entity_type, c.entity_in, c.entity_out, c.value UNION ALL SELECT t.entity_type, t.entity_in, t.entity_out, t.value FROM mench.interactions t WHERE t.id = c.replaces) x
+        WHERE x.entity_type = 4230 AND x.entity_in IN (43006, 40792, 40984) AND x.entity_out IS NOT NULL) y GROUP BY y.list, y.type, y.value HAVING count(*) = 1 AND mench.carried(y.type)) THEN
+    RAISE EXCEPTION 'links of a type stand, so what it does to who may read stays as it is' USING ERRCODE = 'MT005', HINT = 'Entity Filters, Intent Filters and List Exclusions say what a type does. Take back its links first';
+  END IF;
   RETURN c.id;
 END $$;
 

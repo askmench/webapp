@@ -58,7 +58,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
 
   // One change to Mench: every check and every interaction inside one transaction, under the writer lock.
   async function write(work) {
-    return together(pool, work).catch(e => { throw e && e.code === 'MT003' ? new Say(Sx('SayOnlyWhoeverMadeTheFourKindsOfLinkAddsATypeOf208y', "Only whoever made the four kinds of {link} adds a type of {link} to them")) : e && e.code === 'MT002' ? new Say(Sx('SayLinksOfThatTypeStandSoItStaysUnderOneOfTheFo39gg', "{Links} of that type stand, so it stays under one of the four kinds of {link}. Take them back first")) : e; });      // (mench.append_via, db/schema.sql)
+    return together(pool, work).catch(e => { throw e && e.code === 'MT003' ? new Say(Sx('SayOnlyWhoeverMadeTheFourKindsOfLinkAddsATypeOf208y', "Only whoever made the four kinds of {link} adds a type of {link} to them")) : e && e.code === 'MT005' ? new Say(Sx('SayLinksOfThatTypeStandSoWhatItDoesToWhoMayRead5gfk', "{Links} of that type stand, so what it does to who may read stays as it is. Take them back first")) : e && e.code === 'MT002' ? new Say(Sx('SayLinksOfThatTypeStandSoItStaysUnderOneOfTheFo39gg', "{Links} of that type stand, so it stays under one of the four kinds of {link}. Take them back first")) : e; });      // (mench.append_via, db/schema.sql)
   }
   const removeAll = async (run, site, me, ids) => !ids.length ? 0
     : await mench.takeBack(run, site.id, me.id, ids);

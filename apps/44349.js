@@ -22,13 +22,13 @@
 // a member's choice is a link from the choice to them, written by them, the newest standing. With none, the one Mench marks as default, or the first.
 const mench = require('../interactions');
 const together = require('../together');
-const { INCLUDE, REMOVAL, MENTION, INCLUDES_ANY, INCLUDES_ALL } = require('../ids');
+const { INCLUDE, REMOVAL, MENTION } = require('../ids'), limits = require('../limits');
 const Sx = require('../say');
 const HOURS = require('../numbers')({ block: 'HoursShownAsOneBlock' });
 const { Say } = require('../publish'), given = require('../given'), warns = require('./7949897');      // which marks give a task; and from which day past its own one is late, as a rule on Mench says
 // Beside them stand the events of the calendars a member connected (apps/44349.events.js), counted with the rest.
 module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = async () => null, mineOpen = async () => '', events = null }) => {
-  const MARKS = () => [MENTION, INCLUDES_ANY, INCLUDES_ALL, ...given.TYPES()];          // Mention, ;@, :@, and the two that put somebody on a task (+@ gives it, _@ makes them its administrator): the ways an intent names a member
+  const MARKS = () => [MENTION, ...limits.of({ by: 'entity', out: false }), ...given.TYPES()];          // Mention, ;@, :@, and the two that put somebody on a task (+@ gives it, _@ makes them its administrator): the ways an intent names a member
   const DAY = /^\d{4}-\d{2}-\d{2}$/, N = Number;
   const isOpen = at => OPEN.replace('$L', at);
   const dateOf = v => { const m = /^(\d{4}-\d{2}-\d{2})(?:[ T]((?:[01]?\d|2[0-3]):[0-5]\d))?/.exec(String(v || '').trim()); return m ? { date: m[1], time: m[2] ? m[2].padStart(5, '0') : '' } : null; };

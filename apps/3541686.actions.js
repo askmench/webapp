@@ -27,7 +27,7 @@
    number, and nobody is told of them twice. */
 const mench = require('../interactions');
 const { may } = require('../rights');
-const { INCLUDE, FOLLOW, PAID, MENTION, INCLUDES_ANY, INCLUDES_ALL, LIKE, REMOVAL, LISTED_INTENT: LISTED } = require('../ids');
+const { INCLUDE, FOLLOW, PAID, MENTION, INCLUDES_ANY, LIKE, REMOVAL, LISTED_INTENT: LISTED } = require('../ids'), limits = require('../limits');
 const born = require('../born'), given = require('../given'), spaces = require('../spaces'), { ROLE } = spaces, { made } = require('../memory');
 // what a link said before in other words, and says again since: nothing happened that anybody is told of
 const anew = () => `EXISTS (SELECT 1 FROM mench.interactions o WHERE o.id = c.replaces AND o.entity_in = c.entity_in AND o.entity_out = c.entity_out AND ${ROLE.same('c.value', 'o.value')})`;
@@ -41,7 +41,7 @@ const KEEP = 600000;                                          // how long what w
 
 module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, menu, aiSets, stops = async () => [], runs = async () => [] }) => {
   // the references that put somebody on an intent, and the ones among them that give a task (given.js)
-  const MARKS = () => [MENTION, INCLUDES_ANY, INCLUDES_ALL, ...given.TYPES()], GIVES = given.WORKS;      // (GIVES('l'): the link gives a task; GIVES('c', 'entity_type') of an interaction)
+  const MARKS = () => [MENTION, ...limits.of({ by: 'entity', out: false }), ...given.TYPES()], GIVES = given.WORKS;      // (GIVES('l'): the link gives a task; GIVES('c', 'entity_type') of an interaction)
   const known = () => made('what Messages reads of what was done', async () => {
     const STATES = require('./3900164.pmsmodel').TASK.states, at = await born.idsOf(q, ['todo', 'DueDate', ...STATES, 'CompletedTasks', 'AgreementSign', 'PMSMessageAt', 'PMSRecordPrint', 'PMSActions', 'MessagesViews', 'AIFeatures', 'ActionsThatCount', 'FailedAnswer', 'ToBeErased', 'AsksToBeErased', 'PMSChanges', 'ToldNobodyHasIt', 'Loops']);
     const under = async id => (id ? await mench.links(q, { entity_in: id, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out AS id') : []).map(r => N(r.id));

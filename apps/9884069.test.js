@@ -20,7 +20,7 @@ is([[70, 85, 78], [70, 85, 85], [70, 85, 90], [70, 85, 60], [10, 4, 7], [70, 85,
 // Ann runs the space Homes, with Island under it; Bo and Cy are in Homes, and Di is in none
 async function whole(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url, max: 4 }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, spaces = require('../spaces'), born = require('../born'), pub = require('../publish'), zones = require('../zones');
-  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), cut = src.slice(src.indexOf('const LIMITS = ['), src.indexOf('// Who may see a file.'));      // the reading rule as server.js has it
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), cut = src.slice(src.indexOf('const limits = require('), src.indexOf('// Who may see a file.'));      // the reading rule as server.js has it
   const { GRANTED, LIMITS, OPEN, READABLE } = new Function('require', 'ID', 'NAMED', 'ALL_OF', cut + '\nreturn { GRANTED, LIMITS, OPEN, READABLE };')(name => name.endsWith('/spaces') ? spaces : require('.' + name), ID, ID.INCLUDES_ANY, ID.INCLUDES_ALL);
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8')); born.forget();

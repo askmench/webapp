@@ -45,7 +45,8 @@
 const mench = require('../interactions'), { picture } = require('./3898679.pictures');
 const { may: may$ } = require('../rights');
 const often = require('../often');
-const ID = require('../ids'), { INCLUDE, FOLLOW, ENTITY, NEXT, REPLY, CHOOSE, REQUIRED, MENTION, INCLUDES_ANY: NAMED, INCLUDES_ALL: ALL_OF, GRANT, LISTED_INTENT: LISTED } = ID;
+const ID = require('../ids'), { INCLUDE, FOLLOW, ENTITY, NEXT, REPLY, CHOOSE, REQUIRED, MENTION, INCLUDES_ANY: NAMED, GRANT, LISTED_INTENT: LISTED } = ID;
+const letsIn = require('../limits');                          // which references let somebody read an intent, as Mench says it
 const together = require('../together');
 const { made } = require('../memory'), { moment } = require('./6287.layer');
 const { ANSWERS } = require('../readers');
@@ -86,7 +87,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // with @MinFileCount and a number on its line.
   const ASK = { [ID.SINGLE]: 'single', [ID.MULTI]: 'multi', [ID.TEXT]: 'text', [ID.NUMBER]: 'number', [ID.DATE]: 'date', [ID.URL]: 'url', [ID.FILE]: 'file' };
   // the references that put a member on an intent: Mention, Includes Any, Includes All, the two that give it (given.js), Entity Notify
-  const ASSIGN = () => [MENTION, NAMED, ALL_OF, ...given.TYPES(), ID.ENTITY_NOTIFY];
+  const ASSIGN = () => [MENTION, ...letsIn.of({ by: 'entity', out: false }), ...given.TYPES(), ID.ENTITY_NOTIFY];
   const STATES = require('./3900164.pmsmodel').TASK.states;
   const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
   const tag = s => String(s || '').trim().replace(/^#/, '');

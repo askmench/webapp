@@ -336,10 +336,12 @@ An entity in a list carries its counts as an intent does: followers, following a
 
 ## Who sees what
 
+**What a type of link does to who may read is said on Mench** (`limits.js`). A type that stands under Entity Filters (`@EntityFilters2`) or Intent Filters (`@IntentFilters`) closes the intent it is in; one that also stands under List Exclusions (`@ListExclusions`) keeps out whom it names, and every other lets them in; and where the link that places it says `@AllOfThem`, it asks for all it names and not for one of them. The lock on the page, the readers of a reply, the sheet of an intent and every question about who may read (`GRANTED` in `server.js`) go by that and by no type of their own. **What a type does is not said otherwise while a link of it stands** (`mench.append_via`, code `MT005`), whoever says it: so what was closed stays closed. Only what the code lays (`tray.js`) may, which says so with `mench.lays`.
+
 | What | Who |
 |---|---|
 | A profile, its open intents, the open intents that mention it | Everyone |
-| An intent with a limit on it (`:@`, `;@`, `.@`, `,@`, `:#`, `;#`, `.#`, `,#`) | Its author, whoever runs it (`_@`), whoever its limits let in, and whoever may take `@MayOpenLimitedIntents` |
+| An intent with a limit on it (`:@`, `;@`, `.@`, `,@`, `:#`, `;#`, `.#`, `,#`: a link of a type under Entity Filters or Intent Filters, `limits.js`) | Its author, whoever runs it (`_@`), whoever its limits let in, and whoever may take `@MayOpenLimitedIntents` |
 | The other entries of a profile's menu: Ideas, Views, Players, Followings, Followers, Follows | That member, and whoever may take `@MayReadPrivateValues`. They hold what a member did and the values kept about them, so the site keeps them closed although Mench asks no superpower for them. |
 | An intent's Next, Previous and Mentions | Everyone who can open the intent. An intent there they may not open is left out where it is the one that says so, and named by its hashtag alone where this one says it |
 | An intent's Views | Its author, and whoever may take `@MayReadPrivateValues`, read all of it. Everybody else reads the types Mench does not hide, without what was said |

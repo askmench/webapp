@@ -11,7 +11,7 @@ let passed = 0; const test = async (name, f) => { try { await f(); passed++; } c
 async function whole(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), q = async (sql, args) => (await pool.query(sql, args)).rows, spaces = require('../spaces');
   // the reading rule and the size of a tree, as server.js has them
-  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), cut = src.slice(src.indexOf('const LIMITS = ['), src.indexOf('// Who may see a file.')), reach = /const REACH = `([^`]+)`/.exec(src)[1];
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), cut = src.slice(src.indexOf('const limits = require('), src.indexOf('// Who may see a file.')), reach = /const REACH = `([^`]+)`/.exec(src)[1];
   const { GRANTED, LIMITS, OPEN } = new Function('require', 'ID', 'NAMED', 'ALL_OF', cut + '\nreturn { GRANTED, LIMITS, OPEN };')(name => name.endsWith('/spaces') ? spaces : require('.' + name), ID, INCLUDES_ANY, ID.INCLUDES_ALL);
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8')); born.forget(); spaces.stub([]);

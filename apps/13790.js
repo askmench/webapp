@@ -4,7 +4,7 @@
 const mench = require('../interactions');
 const { may } = require('../rights');
 const answersOf = require('./6016312.answers'), leftmenu = require('./3904759'), listOrder = require('../listorder'), pub = require('../publish');
-const ID = require('../ids');
+const ID = require('../ids'), limits = require('../limits');
 
 const SHOWS = require('../numbers')({ rows: 'RowsInASheet', columns: 'ColumnsInASheet' });
 module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, limitedOf, lookup, named, privateFields, q, tasks,
@@ -28,10 +28,10 @@ module.exports = ({ LIMITS, T, TITLE, agreements, hiddenValue, limitedOf, lookup
     const under = g => listed.filter(r => N(r.grp) === g).map(r => N(r.id));
     const went = under(T.interactions), sites = new Set(under(T.domains)), apps = new Set(under(T.apps));
 
-    // 1. the members: the same eight limits that open or close an intent decide who is on its sheet
+    // 1. the members: the same limits that open or close an intent (limits.js) decide who is on its sheet
     const lim = await mench.links(q, { intent_in: intent, entity_type: LIMITS, entity_out: mench.NONE }, 'entity_type AS type, entity_in, intent_out');
-    const L = type => [...new Set(lim.filter(l => N(l.type) === type).map(l => N(l.entity_in ?? l.intent_out)).filter(Boolean))];
-    const allU = L(ID.INCLUDES_ALL), anyU = L(ID.INCLUDES_ANY), notAllU = L(ID.EXCLUDES_ALL), notAnyU = L(ID.EXCLUDES_ANY), anyP = L(ID.VIEWED_ANY), allP = L(ID.VIEWED_ALL), notAllP = L(ID.UNVIEWED_ALL), notAnyP = L(ID.UNVIEWED_ANY);
+    const L = (by, out, all) => { const types = limits.of({ by, out, all }); return [...new Set(lim.filter(l => types.includes(N(l.type))).map(l => N(l.entity_in ?? l.intent_out)).filter(Boolean))]; };
+    const [anyU, allU, notAnyU, notAllU, anyP, allP, notAnyP, notAllP] = ['entity', 'intent'].flatMap(by => [L(by, false, false), L(by, false, true), L(by, true, false), L(by, true, true)]);
     const intents = [...new Set([intent, ...anyP, ...allP, ...notAllP, ...notAnyP])], groups = [...new Set([...allU, ...anyU, ...notAllU, ...notAnyU])];
     const saw = new Map(), within = new Map(), put = (map, key, member, last) => { if (!map.has(key)) map.set(key, new Map()); map.get(key).set(member, last); };
     for (const r of await mench.links(q, { intent_in: intents, entity_type: went, entity_in: mench.SOME, by: '1, 2' }, 'intent_in, entity_in, max(id) AS last')) put(saw, N(r.intent_in), N(r.entity_in), N(r.last));

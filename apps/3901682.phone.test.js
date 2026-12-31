@@ -15,7 +15,7 @@ let n = 0; const is = (a, b, why) => { assert.deepStrictEqual(a, b, why); n++; }
 // Ann runs a project, Bo and Cy are in it, and Di is not. Bo has the phone
 async function whole(url) {
   const layer = require('./6287.layer'), { Pool } = require('pg'), pool = layer.track(new Pool({ connectionString: url, max: 4 })), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, spaces = require('../spaces'), born = require('../born'), pub = require('../publish'), mench = require('../interactions');
-  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), cut = src.slice(src.indexOf('const LIMITS = ['), src.indexOf('// Who may see a file.'));      // the reading rule as server.js has it
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), cut = src.slice(src.indexOf('const limits = require('), src.indexOf('// Who may see a file.'));      // the reading rule as server.js has it
   const { GRANTED, LIMITS, OPEN, READABLE } = new Function('require', 'ID', 'NAMED', 'ALL_OF', cut + '\nreturn { GRANTED, LIMITS, OPEN, READABLE };')(name => name.endsWith('/spaces') ? spaces : require('.' + name), ID, ID.INCLUDES_ANY, ID.INCLUDES_ALL);
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8')); born.forget();

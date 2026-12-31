@@ -8,11 +8,11 @@ const born = require('../born'), claimsOf = require('./6172865.claims'), mail = 
   spaces = require('../spaces'), livepages = require('./3900252.livepages'), loops = require('./3904406'),
   cron = require('./3904406.cron');
 const Sx = require('../say');
-const { may, refused } = require('../rights'), { STATS, REMOVAL, LISTED_INTENT: LISTED } = require('../ids'), { parse } = require('./7704290');
+const { may, refused } = require('../rights'), limits = require('../limits'), { STATS, REMOVAL, LISTED_INTENT: LISTED } = require('../ids'), { parse } = require('./7704290');
 const { onLists, wasPut, firstId } = require('../listed');      // an intent on a list: a run of a loop, a loop that is paused
 
 const LOOPS = require('../numbers')({ fresh: 'DaysAnAccountIsNew', most: 'LoopsOfAMember', wait: ['HoursALoopWaitsForAnAnswer', 3600000], emails: 'EmailsOfOneRun', page: 'RunsOnAPage' });
-module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, bodiesFor, bodyFor, checkout,
+module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, bodiesFor, bodyFor, checkout,
   acts, can, claims, core, documents, emoji, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords,
   payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, tell = async () => 0, pace, unassign, writeTo, ours = () => null, lawCheck = null }) => {
   const codeCheck = require('./3904406.codecheck')({ q, ai, acts, pms, documents });
@@ -72,12 +72,12 @@ module.exports = ({ ALL_OF, DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, b
   async function loopAudience(me, intent) {
     const named = await mench.links(q, { with: { u: 'entity_in' }, intent_in: intent, entity_out: mench.NONE, intent_out: mench.NONE, entity_type: LIMITS }, 'l.entity_type AS type, u.id, u.handle, u.entity_creator AS creator');
     if (!named.length) return { ids: [me.id], names: [] };
-    if (named.some(n => ![ALL_OF, NAMED].includes(Number(n.type)))) return { ids: [me.id], names: [], other: true };
+    const lets = limits.of({ by: 'entity', out: false }); if (named.some(n => !lets.includes(Number(n.type)))) return { ids: [me.id], names: [], other: true };
     const p = await spaces.now(), may = await reach.mayWrite(me), refused = named.filter(n => !may(n)).map(n => n.handle);
     if (refused.length) return { ids: [], names: named.map(n => n.handle), refused };
     const only = p.kept.length > 0 && (await mench.links(q, { intent_in: intent, entity_in: p.kept, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length > 0;
     const ids = new Set([me.id]); let all = null;
-    for (const n of named) { const who = await reach.standsFor(n.id, only); if (Number(n.type) === NAMED) for (const id of who) ids.add(id); else all = all ? new Set([...all].filter(id => who.has(id))) : who; }
+    for (const n of named) { const who = await reach.standsFor(n.id, only); if (limits.does(n.type) === 'entity') for (const id of who) ids.add(id); else all = all ? new Set([...all].filter(id => who.has(id))) : who; }
     for (const id of all || []) ids.add(id);
     return { ids: [...ids], names: named.map(n => n.handle) };
   }

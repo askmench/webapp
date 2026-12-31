@@ -5,7 +5,7 @@ const assert = require('assert'), fs = require('fs'), path = require('path');
 const spaces = require('./spaces');
 let n = 0; const test = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAILED: ' + name); throw e; } };
 // the reading rule as server.js has it
-const ID = require('./ids'), src = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'), cut = src.slice(src.indexOf('const LIMITS = ['), src.indexOf('// Who may see a file.'));
+const ID = require('./ids'), src = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8'), cut = src.slice(src.indexOf('const limits = require('), src.indexOf('// Who may see a file.'));
 const { GRANTED, READABLE } = new Function('require', 'ID', 'NAMED', 'ALL_OF', cut + '\nreturn { GRANTED, READABLE };')(name => name.endsWith('/spaces') ? spaces : require(name), ID, ID.INCLUDES_ANY, ID.INCLUDES_ALL);
 
 test('whom a reader stands with is worked out once for a question, not once for an intent', () => {

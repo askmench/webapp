@@ -24,6 +24,8 @@ const ID = {
   // an entity an intent names: spoken of, given it, told of it, or among those who read it
   MENTION: 31835, PIN: 34513, GRANT: 3453361, ENTITY_INCLUDE: 7545, ENTITY_NOTIFY: 10573,
   INCLUDES_ANY: 27984, INCLUDES_ALL: 43513, EXCLUDES_ANY: 43514, EXCLUDES_ALL: 26600, VIEWED_ANY: 40791, VIEWED_ALL: 44161, UNVIEWED_ANY: 40793, UNVIEWED_ALL: 44162,
+  // the lists that say which types close an intent, and which of those keep out (limits.js)
+  ENTITY_FILTERS: 43006, INTENT_FILTERS: 40792, EXCLUSIONS: 40984,
   // an intent another leads to, answers or warns of; and what a member does with one
   NEXT: 4228, REPLY: 31834, WARNING: 42337, SEEN_INTENT: 1309378, LISTED_INTENT: 3112531, LIKE: 42292, DISLIKE: 31840, SAVE: 12896, REPORT_INTENT: 3464734,
   START: 4235, WENT: 4559, SKIP: 31022, CHOOSE: 7712, INVOICED: 44245, PAID: 26595,

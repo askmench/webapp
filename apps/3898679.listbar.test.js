@@ -24,7 +24,7 @@ if (process.env.MENCH_TEST_PG) test('on a real database', async () => {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG, max: 4 }), q = async (sql, args) => (await pool.query(sql, args)).rows, spaces = require('../spaces'), src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const part = (from, to) => { const a = src.indexOf(from), b = src.indexOf(to, a); assert.ok(a > 0 && b > a, from); return src.slice(a, b); };
   // who reads an intent, and which values no list shows, as server.js has them
-  const { GRANTED, LIMITS, OPEN, READABLE } = new Function('require', 'ID', 'NAMED', 'ALL_OF', part('const LIMITS = [', '// Who may see a file.') + '\nreturn { GRANTED, LIMITS, OPEN, READABLE };')(name => (name.endsWith('/spaces') ? spaces : require(name.replace(/^\.\//, '../'))), ID, ID.INCLUDES_ANY, ID.INCLUDES_ALL);
+  const { GRANTED, LIMITS, OPEN, READABLE } = new Function('require', 'ID', 'NAMED', 'ALL_OF', part('const limits = require(', '// Who may see a file.') + '\nreturn { GRANTED, LIMITS, OPEN, READABLE };')(name => (name.endsWith('/spaces') ? spaces : require(name.replace(/^\.\//, '../'))), ID, ID.INCLUDES_ANY, ID.INCLUDES_ALL);
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8')); born.forget(); spaces.stub([]);
     await q(`SELECT setval(pg_get_serial_sequence('mench.interactions', 'id'), 9000000)`);      // (what is written comes after what a new Mench holds)

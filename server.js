@@ -4,7 +4,7 @@
 // and the request's host name decides whose home page loads.
 const mench = require('./interactions');
 const often = require('./often'), handover = require('./apps/6172865.handover');
-const ID = require('./ids'), { GRANT, INCLUDES_ANY: NAMED, INCLUDES_ALL: ALL_OF, FORM_SETTINGS, DATA_TYPES, APPS: APPS_HOME, CHOOSE, EMAIL, PHONE, GUEST, ACTIVE, ANIMALS, ENTITY: ENTITY_KIND, HUMANS, NOTIFY, UNTIL_BACK, LISTED_INTENT: LISTED } = ID;
+const ID = require('./ids'), { GRANT, INCLUDES_ANY: NAMED, FORM_SETTINGS, DATA_TYPES, APPS: APPS_HOME, CHOOSE, EMAIL, PHONE, GUEST, ACTIVE, ANIMALS, ENTITY: ENTITY_KIND, HUMANS, NOTIFY, UNTIL_BACK, LISTED_INTENT: LISTED } = ID;
 const together = require('./together');
 const http = require('http');
 const fs = require('fs');
@@ -152,7 +152,7 @@ const T = { seen: ID.SEEN_INTENT, next: ID.NEXT, mention: ID.MENTION, pin: ID.PI
   // the references that make an intent or an entity a column, and the apps (an app is not a column)
   interactions: ID.INTENT_FORMS, adds: ID.ADD_UP, sheetIntents: ID.SHEET_INTENTS, sheetEntities: ID.SHEET_ENTITIES, apps: ID.APPS,
   blackFont: ID.BLACK_FONT };                                        // @HomeBlackFont: a site listed under it has a bright home picture, so its menu and name are written in black
-const LIMITS = [ID.INCLUDES_ALL, ID.INCLUDES_ANY, ID.EXCLUDES_ALL, ID.EXCLUDES_ANY, ID.VIEWED_ANY, ID.VIEWED_ALL, ID.UNVIEWED_ALL, ID.UNVIEWED_ANY];   // any of these on an intent closes it to visitors who are not signed in
+const limits = require('./limits'), { LIMITS } = limits;      // the types of link that close an intent, and what each does, as Mench says it: any of these on an intent closes it to visitors who are not signed in
 // Whether an intent is open, and whom a closed one opens to, are asked of the intents a list shows, one by one, from the index of what each
 // references: OFFSET 0 has the database do that. Without it the database gathers every limit on Mench first wherever it expects
 // many intents, a third of a second to show thirty of them.
@@ -168,12 +168,13 @@ const OPEN = `NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in =
 // is in every entity it names with .@ (Excludes All). Few intents say it, and they have an index of their own (active_links_left_out): so which leave this member out is asked once for a question.
 const { SEEN_ENTITY: SEEN } = require('./ids'), { onList, saysOf, isRef } = require('./listed');      // what a link says without a type of its own
 const spaces = require('./spaces'), zones = require('./zones'), given = require('./given');      // and whom its work is given to (given.js), who reads it whatever its limits
-const LEFT_OUT = (w, id) => { const at = `(${[`gx.entity_in = ${w}`, spaces.among('gx.entity_in', w, id, 'within')].filter(Boolean).join(' OR ')})`, of = type => `SELECT gx.intent_in FROM mench.active_links gx WHERE gx.entity_type = ${type} AND gx.intent_in IS NOT NULL AND gx.entity_in IS NOT NULL AND gx.entity_out IS NULL AND gx.intent_out IS NULL`;
-  return `ARRAY(${of(ID.EXCLUDES_ANY)} AND ${at} UNION ALL ${of(ID.EXCLUDES_ALL)} GROUP BY gx.intent_in HAVING bool_and(${at}))`; };
+const ONE = /** @type {const} */ ({ by: 'entity', out: false, all: false }), EACH = /** @type {const} */ ({ by: 'entity', out: false, all: true });      // what lets in who is in one of the entities it names, and what asks for all of them
+const LEFT_OUT = (w, id) => { const at = `(${[`gx.entity_in = ${w}`, spaces.among('gx.entity_in', w, id, 'within')].filter(Boolean).join(' OR ')})`, of = all => `SELECT gx.intent_in FROM mench.active_links gx WHERE ${limits.is('gx.entity_type', { by: 'entity', out: true, all })} AND gx.intent_in IS NOT NULL AND gx.entity_in IS NOT NULL AND gx.entity_out IS NULL AND gx.intent_out IS NULL`;
+  return `ARRAY(${of(false)} AND ${at} UNION ALL ${of(true)} GROUP BY gx.intent_in, gx.entity_type HAVING bool_and(${at}))`; };
 const GRANTED = (alias, who, id = Number(who)) => { const w = typeof who === 'string' && /^[$:]\w/.test(who) ? who : Number(who) || 0; if (!w) return 'false';
   return `EXISTS (SELECT 1 FROM mench.active_links gr WHERE gr.intent_in = ${alias}.id AND gr.entity_out IS NULL AND gr.intent_out IS NULL AND ((gr.entity_type = ${given.RUNS} AND gr.entity_in = ${w}) OR (${alias}.id <> ALL(${LEFT_OUT(w, id)}) AND (
-    (gr.entity_type IN (${[given.WORK, NAMED].join(', ')}) AND gr.entity_in = ${w}) OR (gr.entity_type = ${NAMED} AND ${spaces.READS('gr.entity_in', alias, w, id)})
-    OR (gr.entity_type = ${ALL_OF} AND NOT EXISTS (SELECT 1 FROM mench.active_links ga WHERE ga.intent_in = ${alias}.id AND ga.entity_type = ${ALL_OF} AND ga.entity_out IS NULL AND ga.intent_out IS NULL AND ga.entity_in IS NOT NULL AND ga.entity_in <> ${w} AND NOT ${spaces.READS('ga.entity_in', alias, w, id)}))))) OFFSET 0)`; };
+    (${limits.is('gr.entity_type', ONE, [given.WORK])} AND gr.entity_in = ${w}) OR (${limits.is('gr.entity_type', ONE)} AND ${spaces.READS('gr.entity_in', alias, w, id)})
+    OR (${limits.is('gr.entity_type', EACH)} AND NOT EXISTS (SELECT 1 FROM mench.active_links ga WHERE ga.intent_in = ${alias}.id AND ga.entity_type = gr.entity_type AND ga.entity_out IS NULL AND ga.intent_out IS NULL AND ga.entity_in IS NOT NULL AND ga.entity_in <> ${w} AND NOT ${spaces.READS('ga.entity_in', alias, w, id)}))))) OFFSET 0)`; };
 /** Whether a reader may read an intent, as SQL over its row `a`: it is open, it is theirs, or it opens to them. A list asks this, and never whether they may open any (readFor, below) */
 const READABLE = (me, a = 'p') => `(${OPEN.replace('p.id', a + '.id').replace('$L', `'{${LIMITS}}'::bigint[]`)}${me && me.id ? ` OR ${a}.entity_creator = ${Number(me.id)} OR ${GRANTED(a, me.id)}` : ''})`;
 
@@ -192,7 +193,7 @@ const mayBeShut = u => /^(https?:\/)?\//.test(u.cover || '') || /^https?:\/\//.t
 /* ---------- the pulse: how the server and every open page know Mench has changed ---------- */
 // It moves with every interaction (apps/4341.pulse.js): what a page lists of intents is read again when it moves. What the new interactions are
 // about is told to the memory, which drops what they touch.
-const { beat, pulse, told: settled } = require('./apps/4341.pulse')({ q: ask, on: () => !!pool, naming: marks => refs.naming(marks), touched: (names, wrote) => { kept.touched(names, wrote); menuCount.touched(names && [...names, ...wrote]); engine.touched(names); }, saw: ids => kept.saw(ids), changed: about => { born.told(about); kept.changed(about); colors.look(q).catch(e => console.error('[colors] not read again: ' + e.message)); numbers.look(q).catch(e => console.error('[numbers] not read again: ' + quiet(e))); linksSay.look(q).catch(e => console.error('[named] what links say was not read again: ' + quiet(e))); menuNumbers.look(q).catch(e => console.error('[menu] what its numbers count was not read again: ' + quiet(e))); harness.look(q).catch(e => console.error('[ai] what one intent may set was not read again: ' + quiet(e))); lookApps().catch(e => console.error('[apps] not read again: ' + quiet(e))); follow(); } });
+const { beat, pulse, told: settled } = require('./apps/4341.pulse')({ q: ask, on: () => !!pool, naming: marks => refs.naming(marks), touched: (names, wrote) => { kept.touched(names, wrote); menuCount.touched(names && [...names, ...wrote]); engine.touched(names); }, saw: ids => kept.saw(ids), changed: about => { born.told(about); kept.changed(about); limits.look(q).catch(e => console.error('[limits] what a type of link does was not read again: ' + quiet(e))); colors.look(q).catch(e => console.error('[colors] not read again: ' + e.message)); numbers.look(q).catch(e => console.error('[numbers] not read again: ' + quiet(e))); linksSay.look(q).catch(e => console.error('[named] what links say was not read again: ' + quiet(e))); menuNumbers.look(q).catch(e => console.error('[menu] what its numbers count was not read again: ' + quiet(e))); harness.look(q).catch(e => console.error('[ai] what one intent may set was not read again: ' + quiet(e))); lookApps().catch(e => console.error('[apps] not read again: ' + quiet(e))); follow(); } });
 // What is read without anybody waiting for it: who is an administrator, where files are kept, which sites are spaces. Each is made of entities and the links between them, so looking at it again
 // costs nothing where none of its own changed. A request that comes with a change waits for it (fresh)
 let following = Promise.resolve();
@@ -793,7 +794,7 @@ async function legendRead() {
     lists: { forms: await listUnder(ID.FORMS), ai: await aiList(), spaces: await born.idOf(q, 'Workspaces').then(id => id ? listUnder(id) : null).then(l => l ? { ...l, items: [] } : null).catch(() => null) },
     appsOnIntent: await appsOnIntent().catch(e => { console.error('[apps] ' + e.message); return {}; }),      // a reference to one of these apps leads to it with the intent (appsOnIntent)
     about: await explained().catch(() => ''),                                         // the intent that says what Mench is, for the button of the home page that leads to it
-    limits: await pub.types(q).then(t => Object.fromEntries(['@', '#'].flatMap(sign => [...t.ref[sign]].filter(([, x]) => LIMITS.includes(x.id)).map(([prefix, x]) => [prefix + sign, Object.keys(ID).find(k => ID[k] === x.id)])))),      // the signs that say who may read an intent, each by what it asks (limitSay, page/intents.js)
+    limits: await pub.types(q).then(t => Object.fromEntries(['@', '#'].flatMap(sign => [...t.ref[sign]].filter(([, x]) => LIMITS.includes(x.id)).map(([prefix, x]) => [prefix + sign, limits.does(x.id)])))),      // the signs that say who may read an intent, each by what it asks (limitSay, page/intents.js)
     look: sheet().v,                                                                    // the stylesheet of now: a page that is open takes it when a color changed (page/shell.js, designOwn)
     // every menu, each a tree of entities on Mench read whole: the page draws a menu from its tree and types nothing of it
     // (apps/7748583.js), and finds a menu's own name there too. Where Mench cannot be read, as apps/7748583.js has them. A menu of one
@@ -2675,7 +2676,7 @@ const readJson = (req, most = 120000) => new Promise((resolve, reject) => {     
 // Mench never looks like a lost code.
 const state = { mench: false, ready: false, trouble: '', tries: 0 };
 const { loopLinks, loopsWork, loopsDid, loopsEnd, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
-  loopNow, loopPause, loopNotebook, loopCheck, loopsStand, loopRead, runStates, viewOf, oursOf, starts: loopStarts, codeDue } = require('./apps/3904406.run')({ ALL_OF, DEV, HOME,
+  loopNow, loopPause, loopNotebook, loopCheck, loopsStand, loopRead, runStates, viewOf, oursOf, starts: loopStarts, codeDue } = require('./apps/3904406.run')({ DEV, HOME,
   LEGEND, LIMITS, NAMED, acts, ai, asApp, beat, bodiesFor, bodyFor, can: rights.can, checkout, claims, core, documents, emoji, holds, inNameOf, isFresh,
   lookup, made, mayIntent, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, reach,
   realPeople, social, state, stopping, tell: (me, what) => phone.tell(me.id, what), pace, unassign, writeTo, ours: () => ownLoops, lawCheck });      // Loops: how one runs
@@ -2881,6 +2882,7 @@ async function start() {
     // what a link says by naming an entity (named.js): held before anybody can write one, and where Mench lacks one, what is laid is written first
     await linksSay.look(q).catch(failed('named', 'what links say was not read: ')); if (linksSay.state().missing.length) { await lay(); kept.forget(); await linksSay.look(q).catch(failed('named', 'what links say was not read: ')); }
     { const n = linksSay.state(); console.log('[named] ' + n.held + ' of the ' + n.asked + ' entities links say something by are read' + (n.missing.length ? '; not on Mench: @' + n.missing.join(', @') : '')); }
+    { const n = await limits.look(q); console.log('[limits] ' + n.closes + ' types of link close an intent, as Mench says: ' + n.out + ' keep out and ' + (n.closes - n.out) + ' let in, ' + n.all + ' ask for all they name'); }      // before anybody is shown an intent (limits.js)
     state.ready = true; state.trouble = '';
     console.log('[start] sign-in is open');
     await searchReady().catch(failed('search'));

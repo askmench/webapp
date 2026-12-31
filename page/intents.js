@@ -1,15 +1,15 @@
   // https://mench.com/@5736771 Intent
-  // What each limiting mark asks of a reader, in words, for the reference it stands before: by the type Mench gives that mark to. An intent's author always reads it, and so do whoever runs it (_@) and administrators.
+  // What each limiting mark asks of a reader, in words, for the reference it stands before: by what Mench says the type of that mark does (limits.js). An intent's author always reads it, and so do whoever runs it (_@) and administrators.
   function limitSay(mark, ref) {
     const you = !!ME && ref.toLowerCase() === '@' + ME.handle.toLowerCase(), who = you ? Tx('SayYou3oc4', "you ({})", ref) : ref;
-    const say = { INCLUDES_ANY: Tx('SayLockedToOnlyAnyonePlacedUnderItsAuthorAndAdm1qvy', "Locked to {}: only {}, anyone placed under {}, its author and {administrators} can read this.", who, (you ? Tx('SayYou8pmq', "you") : ref), (you ? Tx('SayYou8pmq', "you") : ref)),
-      INCLUDES_ALL: Tx('SayLockedOnlyPeoplePlacedUnderEveryEntityThisIn8e4w', "Locked: only people placed under every {entity} this {intent} names with :@, {} among them, its author and {administrators} can read it.", ref),
-      EXCLUDES_ANY: Tx('SayLockedAgainstNobodyPlacedUnderCanReadThis0098', "Locked against {}: nobody placed under {} can read this.", who, ref),
-      EXCLUDES_ALL: Tx('SayLockedNobodyPlacedUnderAllTheEntitiesThisInt57pu', "Locked: nobody placed under all the {entities} this {intent} names with .@, {} among them, can read it.", ref),
-      VIEWED_ANY: Tx('SayLockedToReadersOfOnlyPeopleWhoHaveViewedOrAn1r78', "Locked to readers of {}: only people who have viewed {}, or another {intent} named with ;#, its author and {administrators} can read this.", ref, ref),
-      VIEWED_ALL: Tx('SayLockedOnlyPeopleWhoHaveViewedEveryIntentName7666', "Locked: only people who have viewed every {intent} named with :#, {} among them, its author and {administrators} can read this.", ref),
-      UNVIEWED_ANY: Tx('SayLockedAgainstReadersOfNobodyWhoHasViewedCanR6grm', "Locked against readers of {}: nobody who has viewed {} can read this.", ref, ref),
-      UNVIEWED_ALL: Tx('SayLockedNobodyWhoHasViewedAllTheIntentsNamedWi57tt', "Locked: nobody who has viewed all the {intents} named with .#, {} among them, can read this.", ref) };
+    const say = { entity: Tx('SayLockedToOnlyAnyonePlacedUnderItsAuthorAndAdm1qvy', "Locked to {}: only {}, anyone placed under {}, its author and {administrators} can read this.", who, (you ? Tx('SayYou8pmq', "you") : ref), (you ? Tx('SayYou8pmq', "you") : ref)),
+      'entity all': Tx('SayLockedOnlyPeoplePlacedUnderEveryEntityThisIn8e4w', "Locked: only people placed under every {entity} this {intent} names with :@, {} among them, its author and {administrators} can read it.", ref),
+      'entity out': Tx('SayLockedAgainstNobodyPlacedUnderCanReadThis0098', "Locked against {}: nobody placed under {} can read this.", who, ref),
+      'entity out all': Tx('SayLockedNobodyPlacedUnderAllTheEntitiesThisInt57pu', "Locked: nobody placed under all the {entities} this {intent} names with .@, {} among them, can read it.", ref),
+      intent: Tx('SayLockedToReadersOfOnlyPeopleWhoHaveViewedOrAn1r78', "Locked to readers of {}: only people who have viewed {}, or another {intent} named with ;#, its author and {administrators} can read this.", ref, ref),
+      'intent all': Tx('SayLockedOnlyPeopleWhoHaveViewedEveryIntentName7666', "Locked: only people who have viewed every {intent} named with :#, {} among them, its author and {administrators} can read this.", ref),
+      'intent out': Tx('SayLockedAgainstReadersOfNobodyWhoHasViewedCanR6grm', "Locked against readers of {}: nobody who has viewed {} can read this.", ref, ref),
+      'intent out all': Tx('SayLockedNobodyWhoHasViewedAllTheIntentsNamedWi57tt', "Locked: nobody who has viewed all the {intents} named with .#, {} among them, can read this.", ref) };
     return say[(LEGEND.limits || {})[mark]] || '';
   }
   // A lock beside a restriction: hovering says what it asks, and a press (on a phone) shows it in a bubble beside it

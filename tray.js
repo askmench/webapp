@@ -22,6 +22,7 @@
      apart     [the entity it stands under, the entity]: two that no longer go together, taken apart where the one stands under the other still. A third: the type of the link that is taken back, where it is another (ID.BLOCK)
      merged    [the entity, the one it is from now on]: two that turned out to be one. The first ends, what names it names the other, and its address leads there (merge.js)
      moved     [the entity it stands under, the entity, the place it had, its place from now on]: one that stands at another place in a list Mench holds. Only where it stands at the one it had still
+               A fifth: what that link says from now on, as in `links`
                An entity in any of these is named by the handle it was born with, or by its number, where another was born with the same
      his       links the owner has read and said yes to, one by one: written last, in his name whatever `by` says of the rest
      waits     what the code looks for and is not to be written yet: { its handle: what it waits for }. Test Cases does not miss it, and nobody else can take the handle (born.js, kept)
@@ -92,7 +93,9 @@ module.exports = {
     { handle: 'JobSiteUpdates', name: 'Write Down Each Update', cover: 'far fa-code-commit', under: [['BackgroundJobs', 33]], bio: 'The work of the {loop} #WriteDownWhatEachUpdateChanged.' },
     { handle: 'UpdatesWrittenAtOnce', name: 'Updates Written at Once', cover: 'far fa-hashtag', under: [['IntentLimits', 41, '200']], bio: 'How many updates of the {site} are written down in one go. What is left is written a minute later.' },
     { handle: 'AppsAnUpdateNames', name: '{Apps} an Update Names', cover: 'far fa-hashtag', under: [['IntentLimits', 42, '20']], bio: 'How many {entities} an update of the {site} names at the most: the ones it changed most.' },
-    { handle: 'UpdatesShownOfAnApp', name: 'Updates Shown of {an App}', cover: 'far fa-hashtag', under: [['IntentLimits', 43, '30']], bio: 'How many of its updates the page of {an app} shows at the most. The first five are in sight.' }
+    { handle: 'UpdatesShownOfAnApp', name: 'Updates Shown of {an App}', cover: 'far fa-hashtag', under: [['IntentLimits', 43, '30']], bio: 'How many of its updates the page of {an app} shows at the most. The first five are in sight.' },
+    // what a type of link asks for that decides who may read an intent (limits.js)
+    { handle: 'AllOfThem', name: 'All of Them', cover: 'far fa-list-check', under: [['WhatLinksSay', 52]], bio: 'What a type of link asks for, of those that decide who may read {an intent}, when it goes by everything it names: with @IncludesAll {an intent} opens to who is in every {entity} it names so, and with @ExcludesAll it stays closed to who is in every one. A type that does not say this asks for one of them.' }
   ],
   /** @type {any[][]} */ links: [
     // the filters of Messages, in their order, and the channels a conversation can come by
@@ -117,7 +120,10 @@ module.exports = {
     // a view is an intent now, and is read by whom it is for; for how many days a guest waits is said by the rule #CallAGuestPendingUntilTheyAreAnswered
     ['PrivateValues', 'MessagesViews'], ['IntentLimits', 'DaysAGuestWaits']
   ],
-  /** @type {any[][]} */ moved: [],
+  /** @type {any[][]} */ moved: [
+    // which types of link ask for all they name, of those that decide who may read an intent (limits.js)
+    [ID.ENTITY_FILTERS, ID.INCLUDES_ALL, null, null, '@@AllOfThem'], [ID.ENTITY_FILTERS, ID.EXCLUDES_ALL, null, null, '@@AllOfThem'], [ID.INTENT_FILTERS, ID.VIEWED_ALL, null, null, '@@AllOfThem'], [ID.INTENT_FILTERS, ID.UNVIEWED_ALL, null, null, '@@AllOfThem']
+  ],
   /** @type {any[][]} */ merged: [
     // the tab that held every conversation is Messages itself
     ['MessagesTalks', 'Messages']
@@ -165,7 +171,11 @@ module.exports = {
     { intent: 'AnswerAGuestFromOneSkill', by: '', was: 'and is empty when nothing is left for one.', now: 'and is empty when nothing is left for one. "facts" names each fact of what is known that your {reply} goes by, as it is written before its colon, and is empty where it goes by none.' },
     { handle: 'GenieSkillUsed', was: 'A reading without it found no skill that fits.', now: 'A reading without it found no {skill} that fits: it was answered from the {listing} and the stay alone, or left to a person.' },
     { handle: 'GenieWaitsForAPerson', was: 'and waits for somebody to say what is answered.', now: 'and waits for somebody to say what is answered. On its answer it says what is left for a person.' },
-    { intent: 'HaveGuestsAnsweredFromSkills', was: 'Each answer says what the guest wants, which skill it stands on and how sure it is.', now: 'Each answer says what the {guest} wants, which {skill} and which facts it goes by, and how sure it is. Open a fact, and every answer that went by it stands there.\n- Where no {skill} fits, it answers from what is known of the {listing} and the stay, and names what is left for a person.\n- A few rules beat every {skill}, such as never promising a refund. What comes under one always waits for a person.' }
+    { intent: 'HaveGuestsAnsweredFromSkills', was: 'Each answer says what the guest wants, which skill it stands on and how sure it is.', now: 'Each answer says what the {guest} wants, which {skill} and which facts it goes by, and how sure it is. Open a fact, and every answer that went by it stands there.\n- Where no {skill} fits, it answers from what is known of the {listing} and the stay, and names what is left for a person.\n- A few rules beat every {skill}, such as never promising a refund. What comes under one always waits for a person.' },
+    // what a type of link does to who may read an intent is said by these three lists (limits.js)
+    { handle: ID.ENTITY_FILTERS, was: '{Entity} Filters', now: '{Entity} Filters\nThe types of link that decide who may read {an intent} by who somebody is. Each names {an entity}, and means who is in it. {An intent} that has one of these is closed to everybody but whoever wrote it, whoever runs it or does its work, and whom its links let in. Place a type here and it closes from then on. What a type does stays as it is while a link of it stands, so what is closed stays closed.' },
+    { handle: ID.INTENT_FILTERS, was: '{Intent} Filters', now: '{Intent} Filters\nThe types of link that close {an intent} by what somebody has viewed. Each names another {intent}. {An intent} that has one of these is closed as one with a filter of the other kind is, and having viewed the other opens it to nobody yet.' },
+    { handle: ID.EXCLUSIONS, was: 'List Exclusions', now: 'List Exclusions\nOf the types of link that decide who may read {an intent}, those that keep out whom they name. Every other one lets in.' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
