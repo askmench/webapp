@@ -3,7 +3,7 @@
 'use strict';
 const assert = require('assert'), { fits, writes } = require('../tools/standin');
 class Say extends Error {} class Refuse extends Error {}
-const FIELD = { secondmenuwidth: 1, recentemoji: 2, arenanameshidden: 3, phoneforcalls: 4, multicalendarkept: 5, foldedmenus: 6, foldedspaces: 7, editorcolumnwidths: 8, payoutdayskept: 9, payouttagkept: 10, payoutchannelkept: 11 };
+const FIELD = { secondmenuwidth: 1, recentemoji: 2, arenanameshidden: 3, phoneforcalls: 4, multicalendarkept: 5, foldedmenus: 6, foldedspaces: 7, editorcolumnwidths: 8, payoutdayskept: 9, payouttagkept: 10, payoutchannelkept: 11, sheetfieldheight: 12 };
 // a stand-in Mench: links that are written and taken back, and never changed
 function world(fields = FIELD) {
   const links = []; let id = 100;
@@ -31,6 +31,10 @@ const SITE = { id: 9 }, ME = { id: 5 }, OTHER = { id: 6 };
     assert.deepStrictEqual([w.live()[0].value, (await w.at.of(ME)).sheet], ['712=90 711=300', { 711: 300, 712: 90 }]);
     for (const bad of [{ 711: 20 }, { 711: 900 }, { 711: 'wide' }, { Title: 200 }, { 0: 200 }]) await assert.rejects(w.at.keep(SITE, ME, 'sheet', bad), Say);
     await w.at.keep(SITE, ME, 'sheet', Object.fromEntries(Array.from({ length: 210 }, (x, i) => [i + 1, 100]))); assert.strictEqual(w.live()[0].value.split(' ').length, 200, 'the last 200 that were drawn');
+  });
+  await test('the field over a sheet is as high as it was dragged, and one as small as it begins leaves no link', async () => {
+    const w = world(); await w.at.keep(SITE, ME, 'field', 412.4); assert.deepStrictEqual([w.live()[0].value, (await w.at.of(ME)).field], ['412', 412]);
+    for (const small of [0, 68, 'high', 9000]) { await w.at.keep(SITE, ME, 'field', 300); await w.at.keep(SITE, ME, 'field', small); assert.deepStrictEqual([w.live().length, (await w.at.of(ME)).field], [0, undefined]); }
   });
   await test('the menus folded are kept, each beside the left menu open and folded, and the left menu open leaves no link', async () => {
     const w = world(); await w.at.keep(SITE, ME, 'folds', { menu: true, 'tasks.wide': false, 'messages.slim': true, other: true, 'tasks.slim': 'yes' });

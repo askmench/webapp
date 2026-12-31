@@ -25,7 +25,6 @@
 .taddppl { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .tchip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; }
 .tchip:hover { background: var(--hover); }
-.av.xs { width: 20px; height: 20px; font-size: 10px; }
 .taddend { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
 .taddend .linkish { margin-right: 6px; font-size: 13px; color: var(--muted); }
 .tadddue { margin: 0; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; }

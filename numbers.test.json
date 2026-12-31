@@ -129,6 +129,7 @@
  "LevelsOfSteps": 40,
  "RowsInASheet": 1000,
  "ColumnsInASheet": 150,
+ "CellsChangedAtOnce": 500,
  "EntitiesASearchGoesDownTo": 400,
  "IntentsASearchGoesDownTo": 900,
  "DaysAddedUpAtOnce": 3660,

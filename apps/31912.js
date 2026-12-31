@@ -253,6 +253,9 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     return 1;
   }
 
+  // ...and by itself: what one cell of a sheet says (apps/13790.edit.js)
+  const setLink = (site, me, want, entity) => write(run => changeLink(run, site, me, want, entity));
+
   // Save what the editor holds. Only what changed is written: a new version of the entity, a new version of the link.
   // A rename writes the entity and nothing else: whatever references it does so by its number, and shows the name of today (apps/31912.refnames.js).
   async function saveEntity(site, me, id, body) {
@@ -522,5 +525,5 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     return out;
   }
 
-  return { menus, entityEditor, saveEntity, field, createEntity, freshEntity, handleFor: name => freeHandle(q, name), addLink, unlink, removalOf, removeEntity, removeIntent, bulk, get MOST() { return MAY.removed; }, get TYPED() { return MAY.typed; }, get MANY() { return MAY.many; } };
+  return { menus, entityEditor, saveEntity, field, createEntity, freshEntity, handleFor: name => freeHandle(q, name), addLink, setLink, unlink, removalOf, removeEntity, removeIntent, bulk, get MOST() { return MAY.removed; }, get TYPED() { return MAY.typed; }, get MANY() { return MAY.many; } };
 };

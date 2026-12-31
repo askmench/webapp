@@ -92,26 +92,11 @@ let passed = 0; const test = async (what, fn) => { try { await fn(); passed++; }
 
   // the page's side
   const src = fs.readFileSync(path.join(__dirname, '3900242.page.editor.js'), 'utf8'), cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return src.slice(i, j); };
-  const { edGrid, edCsv, edMath, edParted, edFit, edTiles } = new Function(cut('  function edFit(', '  /* Cells changed in one go') + cut('  const edMath = ', '  function edColumn(') + cut('  const edCsv = ', '  const edClip = ') + cut('  function edParted(', '  function edSays(') + ' return { edGrid, edCsv, edMath, edParted, edFit, edTiles };')();
-  await test('a table goes into a spreadsheet and comes back as it was, with its line breaks, tabs and quotation marks', () => {
-    const table = [['a', 'say "hi"', 'two\nlines'], ['', 'tab\there', '5']]; assert.deepStrictEqual(edGrid(table.map(l => l.map(edCsv).join('\t')).join('\n')), table); assert.deepStrictEqual(edGrid('1\t2\r\n3\t4\r\n'), [['1', '2'], ['3', '4']]);
-  });
-  await test('a column of numbers is set, moved by an amount or by a part of each, and one that holds none stays as it is', () => {
-    assert.deepStrictEqual([['90', '120'], ['90', '+10'], ['90', '-5'], ['90', '+10%'], ['5', '-20'], ['', '+10'], ['99.9', '−10%']].map(([v, by]) => edMath(v, by)), ['120', '100', '85', '99', '0', '', '89.91']);
-  });
+  const { edParted } = new Function(cut('  function edParted(', '  function edSays(') + ' return { edParted };')();
   await test('the window that reviews shows the words that go and come, and one that is all but new whole', () => {
     assert.deepStrictEqual(edParted('The pool is open from 7 to 22 every day of the year', 'The pool is open from 8 to 21 every day of the year'), [['', 'The pool is open from '], ['del', '7'], ['ins', '8'], ['', ' to '], ['del', '22'], ['ins', '21'], ['', ' every day of the year']]);
     assert.deepStrictEqual(edParted('one two three', 'one two three four'), [['', 'one two three'], ['ins', ' four']]); assert.deepStrictEqual(edParted('an old text of some length here', 'quite something else altogether now'), [['del', 'an old text of some length here'], ['ins', 'quite something else altogether now']]);
     const long = Array.from({ length: 1200 }, (_, i) => 'w' + i).join(' '); assert.strictEqual(edParted(long, long.replace('w600', 'x')).filter(p => p[0]).length, 2);
-  });
-  await test('what is typed or pasted is brought into the form its column holds, and what is none of that stays as it was written, for the server to say so', () => {
-    const all = (is, list) => list.map(v => edFit(is, v));
-    assert.deepStrictEqual(all('time', ['4 pm', '4:30 PM', '16:00', '11:00:00 a.m.', '12 am', '12pm', '9', 'late']), ['16:00', '16:30', '16:00', '11:00', '00:00', '12:00', '9', 'late']);
-    assert.deepStrictEqual(all('number', ['$1,234.50', ' 90 ', '90%', 'CA$120.00', '-5', '119,50', 'ninety', '3 nights', '']), ['1234.5', '90', '90', '120', '-5', '119,50', 'ninety', '3 nights', '']);
-    assert.deepStrictEqual(all('marks', ['TRUE', 'x', 'Yes', '✓', 'FALSE', '', 'no', 1, 0]), [1, 1, 1, 1, 0, 0, 0, 1, 0]); assert.deepStrictEqual(all('date', ['2027-01-31', 'Jan 5, 2027', 'soon']), ['2027-01-31', '2027-01-05', 'soon']); assert.strictEqual(edFit('words', ' two\r\nlines '), 'two\nlines');
-  });
-  await test('one cell goes into all that are chosen, a block as often as it fits them, and else once from the first of them on', () => {
-    const to = (h, w, H, W) => edTiles(h, w, H, W).map(t => t.join('')); assert.deepStrictEqual(to(1, 1, 3, 1), ['0000', '1000', '2000']); assert.deepStrictEqual(to(2, 1, 4, 1), ['0000', '1010', '2000', '3010']); assert.deepStrictEqual(to(2, 2, 1, 1), ['0000', '0101', '1010', '1111']); assert.deepStrictEqual(to(2, 1, 3, 2), ['0000', '0100', '1010', '1110']);
   });
   await test('every part the page offers is one the server knows', () => { const { PARTS } = require('./3900242.editor'); assert.deepStrictEqual(Object.keys(menus.EditorParts).filter(k => k !== '_'), Object.keys(PARTS)); });
   console.log('Editor: ' + passed + ' tests passed');

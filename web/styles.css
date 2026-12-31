@@ -81,6 +81,7 @@ body.folded, body.sheets { --rail: var(--slim); }
 .av img { width: 100%; height: 100%; object-fit: cover; }
 .av.org { border-radius: 22%; }                                 /* an organisation: square, with soft corners (.sq is an intent's badge) */
 .av.s { width: 28px; height: 28px; font-size: 11px; }
+.av.xs { width: 20px; height: 20px; font-size: 10px; }
 .av.l { width: 84px; height: 84px; font-size: 30px; border: 4px solid var(--bg); }
 .who { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
 .who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -438,18 +439,7 @@ body.at-home .rail .brand { visibility: hidden; }
 .law a { color: inherit; opacity: .92; } .law a:hover { opacity: 1; text-decoration: underline; } body.lit .railkeep .law { filter: var(--halo); }
 body.folded.at-home .railkeep .law { flex-direction: column; align-items: center; padding: 0; font-size: 10px; text-align: center; }
 @media (max-width: 690px) { .hero p.law { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 16px 0 0; font-size: 14px; } }
-.sheet { border-collapse: separate; border-spacing: 0; font-size: 14px; white-space: nowrap; }
-.sheet th, .sheet td { padding: 7px 10px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); text-align: left; vertical-align: top; background: var(--bg); }
-.sheet thead th { position: sticky; top: 0; z-index: 2; font-weight: 600; cursor: pointer; vertical-align: bottom; max-width: 150px; }
-.sheet thead th:hover { background: var(--soft); }
-.sheet thead b { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
-.sheet .ord { font-style: normal; margin-left: 4px; color: var(--blue); }
-.sheet tbody tr:hover td, .sheet tbody tr:hover th { background: var(--soft); }
-.sheet td.on { text-align: center; }
-.sheet td.dim { text-align: center; color: var(--muted); }
-.sheet .tx { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
-.sheet.full { white-space: normal; }
-.sheet.full .tx { max-width: 320px; min-width: 140px; white-space: pre-wrap; overflow: visible; }
+
 
 /* ---------- managing: Mench's dropdowns, the editor, the box that adds to a list ---------- */
 .dots { width: 34px; height: 34px; display: inline-grid; place-items: center; border-radius: 50%; color: var(--muted); font-size: 16px; }

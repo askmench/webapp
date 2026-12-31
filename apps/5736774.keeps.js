@@ -13,6 +13,7 @@
      calendar @MultiCalendarKept  what they narrowed Multi Calendar to: "pms=inactive listed=listed tags=123,456", the tags by the ids of
                                   their entities. None is its first view, the listings their PMS keeps active
      sheet    @EditorColumnWidths how wide they drew the columns of Editor, each by the number of its entity, in pixels, the last one changed at the end: "5710276=240 7703504=180"
+     field    @SheetFieldHeight   how high they drew the field over a sheet, which says all that the chosen cell holds, in pixels: "420". None is its small one
      columns  @ReviewColumnsKept  which columns the table of Reviews shows them, by the keys of @ReviewColumns: "came listing rating words". None is its first view
      phone    @PhoneForCalls      the phone that rings when they call somebody from Messages
      phones   @PhonesToTell       the phones and computers that are told while Mench is not open on them, a line for each (apps/3541686.phone.js)
@@ -63,6 +64,7 @@ const KEEPS = {
     const now = /** @type {[string, number][]} */ (Object.entries(given || {}).map(([k, w]) => [k, Math.round(N(w))])), said = new Set(now.map(x => x[0]));
     if (!now.every(([k, w]) => /^[1-9]\d{0,17}$/.test(k) && w >= 60 && w <= 700)) throw new RangeError(Sx('SayAColumnIs60To700PixelsWide428o', "A column is 60 to 700 pixels wide"));
     return [...drawnIn(had).filter(([k]) => !said.has(k)), ...now].slice(-200).map(x => x.join('=')).join(' ') || null; } },
+  field: { born: 'SheetFieldHeight', read: N, write: given => (N(given) >= 93 && N(given) <= 3000 ? String(Math.round(N(given))) : null) },
   columns: { born: 'ReviewColumnsKept', read: v => v.split(' ').filter(Boolean), write: given => [...new Set((Array.isArray(given) ? given : []).filter(k => /^[A-Za-z]{2,20}$/.test(String(k))))].slice(0, 40).join(' ') || null },
   payoutDays: { born: 'PayoutDaysKept', read: v => v, write: given => (/^(\d{1,4}|all)$/.test(String(given ?? '')) ? String(given) : null) },
   payoutTag: { born: 'PayoutTagKept', ...ENTITY$ },
