@@ -44,7 +44,13 @@ module.exports = ({ q, pool, pub, home, bosses, client, models, fetch: ask$ = gl
   async function maker(/** @type {string} */ by) {
     const h = by.replace(/[^A-Za-z0-9]/g, ''); if (!makers.has(h)) { const [u] = h ? await mench.entities(q, { named: [h] }, 'id') : []; makers.set(h, u && (await models([N(u.id)])).some(m => N(m.id) === N(u.id)) ? N(u.id) : 0); } return makers.get(h);
   }
-  const newest = async (/** @type {number} */ app) => { const [l] = await mench.links(q, { entity_in: app, entity_type: MENTION, entity_creator: home(), entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'l.value', 'l.id DESC', 1); return l ? String(l.value).split(' ').pop() || '' : ''; };
+  // the commits that stand here already, each the once it is written. One that two servers wrote at a time stands twice: the later goes
+  async function written(/** @type {number} */ app) {
+    const had = new Set(), twice = /** @type {number[]} */ ([]);
+    for (const l of await mench.links(q, { entity_in: app, entity_type: MENTION, entity_creator: home(), entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'l.intent_in AS id, l.value', 'l.id')) { const c = String(l.value).split(' ').pop() || ''; if (had.has(c)) twice.push(N(l.id)); else had.add(c); }
+    if (twice.length) await together(pool, async (/** @type {any} */ run) => { const on = await mench.links(run, { if: '(l.intent_in = ANY(:twice) OR l.intent_out = ANY(:twice))', given: { twice } }, 'l.id'), them = await mench.intents(run, { id: twice }, 'version'); await mench.takeBack(run, home(), home(), [...on.map(l => N(l.id)), ...them.map(p => N(p.version))]); log(twice.length + ' updates stood twice, and stand once now'); });
+    return had;
+  }
   async function write(/** @type {number} */ app, /** @type {any} */ c) {
     const { title, words, by } = read(c.commit.message), ids = whose(c.files, held), there = new Set((ids.length ? await mench.entities(q, { id: ids }, 'id') : []).map(r => N(r.id))), hand = await maker(by);
     const text = [inert(title) || '-', ...(words ? ['', inert(words)] : []), '', '@' + app + ' ' + String(new Date(c.commit.committer.date).toISOString()).slice(0, 16).replace('T', ' ') + ' ' + c.sha.slice(0, 8), ...ids.filter(id => there.has(id)).slice(0, MOST.names).map(id => '@' + id + ' ' + LINE.changed)].join('\n');
@@ -53,21 +59,14 @@ module.exports = ({ q, pool, pub, home, bosses, client, models, fetch: ask$ = gl
   /** The updates up to `sha`, the commit this server runs, that Mench does not hold yet, each written in its turn, the oldest first. Says how many @param {string} sha */
   async function look(sha) {
     if (!sha || whole === sha) return ''; const app = N(await born.idOf(q, APP)) || 0; if (!app || !LINE.id('changed')) return '';
-    const known = await newest(app); if (known && sha.startsWith(known)) { whole = sha; return ''; }
+    const had = await written(app); if (had.has(sha.slice(0, 8))) { whole = sha; return ''; }      // (so a server that runs an older one than another did writes nothing again)
     const ask = await asker(), list = [];
-    for (let page = 1, more = true; more; page++) { const got = await ask('/commits?sha=' + sha + '&per_page=100&page=' + page), at = known ? got.findIndex((/** @type {any} */ c) => c.sha.startsWith(known)) : -1; list.push(...(at < 0 ? got : got.slice(0, at))); more = at < 0 && got.length === 100; }
-    const next = list.filter(c => (c.parents || []).length < 2).reverse(), now = next.slice(0, MOST.once);      // (one that only joins two lines of work changed nothing itself)
+    // back to a page that has none left to write. (One that only joins two lines of work changed nothing itself, and lets some in that are older than what stands)
+    for (let page = 1, more = true; more; page++) { const got = await ask('/commits?sha=' + sha + '&per_page=100&page=' + page), left = got.filter((/** @type {any} */ c) => (c.parents || []).length < 2 && !had.has(c.sha.slice(0, 8))); list.push(...left); more = left.length > 0 && got.length === 100; }
+    const next = list.reverse(), now = next.slice(0, MOST.once);
     for (const c of now) await write(app, await ask('/commits/' + c.sha));
     if (now.length === next.length) whole = sha; log(now.length + ' updates written, ' + (next.length - now.length) + ' to go');
     return now.length ? now.length + (now.length === 1 ? ' update written' : ' updates written') : '';
-  }
-  /** Once: while the update of number `last` stands in the name of the site, all of them do, whichever AI model wrote them. They are taken back, with what hangs on them, and `look` writes each anew @param {number} last */
-  async function anew(last) {
-    const app = N(await born.idOf(q, APP)) || 0, its = { with: { p: 'intent_in' }, entity_in: app, entity_type: MENTION, entity_creator: home(), entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME, 'p.entity_creator': home() };
-    if (!app || !(await mench.links(q, { ...its, intent_in: last }, '1', '', 1)).length) return 0; const all = (await mench.links(q, its, 'DISTINCT l.intent_in AS id')).map(r => N(r.id)).sort((a, b) => a - b); whole = '';
-    // (that one last, so that what is cut short goes on at the next turn)
-    for (const list = [...all.filter(id => id !== last), last]; list.length;) { const some = list.splice(0, 60); await together(pool, async (/** @type {any} */ run) => { const on = await mench.links(run, { if: '(l.intent_in = ANY(:some) OR l.intent_out = ANY(:some))', given: { some } }, 'l.id'), them = await mench.intents(run, { id: some }, 'version'); await mench.takeBack(run, home(), home(), [...on.map(l => N(l.id)), ...them.map(p => N(p.version))]); }); }
-    log(all.length + ' updates taken back, to be written in the name of whoever made them'); return all.length;
   }
   /** What changed in one entity, the newest first: [{ hashtag, title, at }] @param {number} id */
   async function of(id) {
@@ -75,6 +74,6 @@ module.exports = ({ q, pool, pub, home, bosses, client, models, fetch: ask$ = gl
     return (await mench.links(q, { with: { p: 'intent_in' }, entity_in: id, entity_type: MENTION, entity_creator: home(), entity_out: mench.NONE, intent_out: mench.NONE, value: LINE.changed, given: { app } }, `p.hashtag, ${TITLE_PLAIN('p.body')} AS title, (SELECT s.value FROM mench.active_links s WHERE s.intent_in = l.intent_in AND s.entity_in = :app AND s.entity_creator = l.entity_creator LIMIT 1) AS made`, 'l.id DESC', MOST.shown))
       .map(r => ({ hashtag: r.hashtag, title: r.title, at: String(r.made || '').slice(0, 16).replace(' ', 'T') + 'Z' }));
   }
-  return { look, of, anew, LINE };
+  return { look, of, LINE };
 };
 Object.assign(module.exports, { read, whose, LINE });

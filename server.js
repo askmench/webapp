@@ -2831,7 +2831,7 @@ jobs.add({ key: 'JobNextCheckouts', app: 'Operations', single: true, run: () => 
 jobs.add({ key: 'JobExchangeRates', app: 'Financials', single: true, run: () => rates.read() });      // what each currency money is in is worth in US dollars (apps/7970176.js)
 jobs.add({ key: 'JobFreeTasks', app: 'tasks', single: true, run: () => freeTasks.look() });      // the tasks that start soon and that nobody took (apps/3897375.free.js)
 jobs.add({ key: 'JobCodeOnItsWay', app: 'Loops', single: true, run: () => codeDue() });      // what the daily check of the code changed goes live once every test passes (apps/3904406.codecheck.js)
-jobs.add({ key: 'JobSiteUpdates', app: 'apps', single: true, run: async () => { await updates.anew(10460533); return updates.look(process.env.RENDER_GIT_COMMIT || ''); } });      // what this update of the code changed, written on Mench (apps/6287.updates.js)
+jobs.add({ key: 'JobSiteUpdates', app: 'apps', single: true, run: () => updates.look(process.env.RENDER_GIT_COMMIT || '') });      // what this update of the code changed, written on Mench (apps/6287.updates.js)
 jobs.add({ key: 'JobTestCases', app: 'TestCases', single: true, run: () => testCasesByClock() });
 jobs.add({ key: 'JobNewRatings', app: 'Channels', single: true, run: () => readNewRatings() });
 jobs.add({ key: 'JobReviewsToCleaners', app: 'Channels', single: true, run: async () => { const did = await cleaned.look({ id: HOME.id }, memberAs); if (did) beat.at = 0; return did; } });      // each cleaning that is done is tied to whoever did it and to the guest who came next (apps/3900252.cleaned.js)
@@ -2918,7 +2918,6 @@ async function start() {
     // what went wrong on the servers of the last day, and from here on every time something does (apps/3904955.errors.js)
     born.idsOf(q, ['ErrorsThatCame', 'TestCases']).then(at => errors.keep({ q, pool, site: HOME.id, list: Number(at.errorsthatcame) || 0, app: Number(at.testcases) || 0, as: work => asApp('TestCases', work) })).then(n => { if (n) console.log('[errors] ' + n + ' of the last day are known here'); }).catch(failed('errors', 'what went wrong before was not read: '));
     jobs.start();
-    born.idOf(q, born.OWNER).then(by => require('./apps/3898679.sharp').wear({ q, pool, site: HOME.id, by: Number(by) || 0 })).then(n => { if (n) { beat.at = 0; console.log('[icons] ' + n + ' entities wear their icon in its usual style'); } }).catch(failed('icons', 'the sharp ones were not changed: '));      // (once)
     asApp('PMSImporter', () => pms.watch()).catch(() => {});      // and the connections a member set to update by themselves are looked at every few minutes
     emoji.json().then(has => has.length > 2 ? [] : emoji.look({ site: HOME, by: tray.by, log: line => console.log('[emoji] ' + line) })).then(list => { if (list.length) { beat.at = 0; console.log('[emoji] ' + list.length + ' emoji written on Mench, each under its group'); } }).catch(failed('emoji', 'the emoji were not brought in: '));      // a Mench that holds none yet: from then on a loop looks for new ones
     namesByNumber().catch(failed('refs', 'whom descriptions name was not looked through: '));      // (apps/31912.refnames.js)
