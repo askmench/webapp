@@ -16,6 +16,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - A task you write in a project is kept to that project, unless you open its lock for everyone. One in no project is open until you shut the lock: then only you, administrators and the people it names can read it.
 - Archive what you no longer want to see, and bring it back when you need it.
 - Connect Claude, ChatGPT or another agent to Mench, and it reads your tasks there and sets where each stands, as you.
+- A task can come again by itself: every Monday, on the first of the month, or 30 days after the last time. Choose it under the calendar of its due date. Once it is Finished, or Cancelled for this once, the next one is there, with the same words, people and steps, on its next day. Choose Never, and no more come.
 - See them as a list, or on a calendar by the month, the week or the day. Both are in Tasks.
 - A task about a home, such as its cleaning, names its listing right after its status, and has a button for each report that can be made of it: something to fix, supplies to order, an expense, and what is in stock where that is kept track of. Each opens its form over the task, with that home already chosen.
 
