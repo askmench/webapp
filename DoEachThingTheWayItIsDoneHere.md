@@ -178,7 +178,7 @@ What the server does by itself is a loop that Mench keeps for itself: an intent 
 
 Whenever Mench is to have a new app, page or tab.
 
-First see whether it needs code at all. An app that draws a form and lists what was written with it, or lists the intents that reference something, is said on Mench and nowhere else: https://mench.com/MakeAnAppWithoutCode says how, and https://mench.com/ShowTheSuppliesOrdered is one. What such an app cannot do yet is best added to `apps/7938657.js`, for all of them.
+First see whether it needs code at all. An app that draws a form and lists what was written with it, or lists the intents that reference something, or what whoever opens it saved or made, is said on Mench and nowhere else: https://mench.com/MakeAnAppWithoutCode says how, and https://mench.com/ShowTheSuppliesOrdered is one. What such an app cannot do yet is best added to `apps/7938657.js`, for all of them.
 
 One that does need code is three things: an entity under the one born apps (laid in `tray.js`), whose description says what the app is, its entry in `APP_VIEWS` (`page/start.js`), and its handle in `DRAWN` (`apps/6287.js`), what the code has a page or a window for. Whether it is open is Mench's to say: placed under another group of AppStoreGroups than Live it is closed to everyone, with all it does, and under a superpower it is open to whoever was given that (`rights.js`). Only an app with a page of its own (`page` in `DRAWN`) can stand in a left menu. Then give it its own files from the first day:
 
