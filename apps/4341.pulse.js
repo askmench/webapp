@@ -40,7 +40,8 @@ const ASK = `SELECT tip.last,
 /* q        asks the database
    on       is there a database to ask? (before it is connected the pulse stays as it is)
    changed  told what new interactions are about: [[entity, null, "@handle"], [entity, entity], ...], or null where that is more than can be told
-   naming   the entities whose description names one of these: (['@Projects']) → [id]
+   naming   the entities whose description names one of these: (['@Projects'], q) → [id]. It asks with the `q` it is given, the database itself: what the server remembers waits for the pulse, so a pulse
+            that asked there would wait for itself, and every page with it, for good
    touched  told what they name and who wrote them: ([id], [id]), or null where it may be anybody and anything
    saw      told who only looked at something: [id], or null where it may be anybody
    now      the clock, in milliseconds
@@ -56,7 +57,7 @@ module.exports = ({ q, on = () => true, changed = () => {}, naming = async () =>
     beat.busy = (async () => {
       try {
         const [r] = await q(ASK, [beat.last === null ? '9223372036854775807' : String(beat.last), SEEN_ONLY]);
-        const read = (r.renamed || []).length ? await naming(r.renamed).catch(() => []) : [], last = Number(r.last) || 0, about = [...(r.about || []), ...read.map(id => [id, null, null, null, null])], first = beat.last === null, lost = !first && last < beat.last;
+        const read = (r.renamed || []).length ? await naming(r.renamed, q).catch(() => []) : [], last = Number(r.last) || 0, about = [...(r.about || []), ...read.map(id => [id, null, null, null, null])], first = beat.last === null, lost = !first && last < beat.last;
         // a Mench that lost interactions, or more new ones than are looked at or told: everything may have changed
         if (!first && (lost || last - beat.last > far || about.length > MOST)) changed(null);
         else if (about.length) changed(about.flatMap(([a, b, h, va, vb]) => [...(a ? [[a, b, h]] : []), ...(va ? [[va, vb, null]] : [])]));

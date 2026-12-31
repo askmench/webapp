@@ -53,6 +53,13 @@ test('a database that does not answer leaves it as it was, and is asked again; b
   const w = world([R(100), new Error('away'), R(101)]); await w.read(); assert.strictEqual(await w.read(), '100'); assert.strictEqual(await w.read(), '101');
   const off = world([R(1)], { on: () => false }); assert.strictEqual(await off.read(), '0'); assert.strictEqual(off.asked.length, 0);
 });
+test('something that is renamed while a list is being made is asked about beside the memory, which waits for the pulse: were it asked there, both would wait for good, and every page with them', async () => {
+  const memory = require('../memory'), refs = require('./31912.refnames'); let last = 10, renamed = [], kept; const soon = n => new Promise(r => setTimeout(r, n));
+  const q = async sql => { await soon(2); return /AS renamed/.test(sql) ? [{ last, moved: last, about: [[5, null, '@new', null, null]], renamed, names: [5], wrote: [1] }] : [{ id: 1 }]; }, p = make({ q, naming: (names, ask) => refs({ q: kept.asks }).naming(names, ask), touched: (a, b) => kept.touched(a, b), changed: x => kept.changed(x) });
+  kept = memory({ q, told: () => { p.beat.at = 0; return p.told(true); } }); const list = () => kept.made('a list', async () => { await soon(5); return (await require('../interactions').entities(kept.asks, { id: 3 }, 'u.id')).length; }), answers = x => Promise.race([x, soon(3000).then(() => 'waits for good')]);
+  assert.strictEqual(await answers(list()), 1); last = 11; renamed = ['@new']; kept.forget('a list'); assert.strictEqual(await answers(list()), 1); assert.strictEqual(await answers(kept.made('another', async () => 2)), 2);
+  assert.ok(fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8').includes('naming: (names, ask) => refs.naming(names, ask)'), 'and so the server has it');
+});
 test('a server begins to listen before it reads or writes anything at its start: what it writes itself is told as well', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), start = src.slice(src.indexOf('async function start() {')), at = start.indexOf('await pulse();');
   assert.ok(at > 0 && ['await keys();', 'await engine.start(', 'await registry.write(', 'await seedWords()'].every(x => start.indexOf(x) > at));

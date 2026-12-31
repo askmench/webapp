@@ -29,8 +29,8 @@ async function whoHad(q, names) {
 }
 
 module.exports = function refnames({ q, pool, log = () => {} }) {
-  /* The entities whose picture or description names one of these, '@Projects' or '#ShareAProject': what they say changed with a rename, and no interaction says so (apps/4341.pulse.js) */
-  const naming = async names => (names.length ? (await mench.entities(q, { if: NAMING() + ` AND EXISTS (SELECT 1 FROM unnest(:names::text[]) AS m(name) WHERE strpos(lower(coalesce(u.cover, '') || E'\\n' || coalesce(u.bio, '')), lower(m.name)) > 0)`, given: { names } }, 'u.id')).map(r => N(r.id)) : []);
+  /* The entities whose picture or description names one of these, '@Projects' or '#ShareAProject': what they say changed with a rename, and no interaction says so. Asked with the way the pulse asks (apps/4341.pulse.js) */
+  const naming = async (names, ask = q) => (names.length ? (await mench.entities(ask, { if: NAMING() + ` AND EXISTS (SELECT 1 FROM unnest(:names::text[]) AS m(name) WHERE strpos(lower(coalesce(u.cover, '') || E'\\n' || coalesce(u.bio, '')), lower(m.name)) > 0)`, given: { names } }, 'u.id')).map(r => N(r.id)) : []);
 
   /* Every description that names by a name whoever goes by it, or went by it last: written again as it stands, and so with the number. More than `most` is written by nobody: how many is said,
      and a person decides */

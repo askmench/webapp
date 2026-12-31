@@ -50,7 +50,7 @@ async function whole(url) {
     const later = await put(ENTITY, '@Later\nL\nLater'); assert.deepStrictEqual([(await refs.sweep({ domain: site, by: site, most: 0 })).written, (await refs.sweep({ domain: site, by: site })).written], [0, 1]); await right('the sweep');
 
     // which entities read otherwise since a rename, by the name of what was renamed: what the server's memory is told (apps/4341.pulse.js)
-    assert.deepStrictEqual((await Promise.all([['@crew'], ['@Later', '#ShareAProject'], ['@Nowhere'], []].map(refs.naming))).map(l => l.sort((a, b) => a - b)), [[lobby, N(old.id)], [lobby, N(old.id)], [], []]);
+    assert.deepStrictEqual((await Promise.all([['@crew'], ['@Later', '#ShareAProject'], ['@Nowhere'], []].map(names => refs.naming(names)))).map(l => l.sort((a, b) => a - b)), [[lobby, N(old.id)], [lobby, N(old.id)], [], []]);
     let clock = 5000; const told = [], { pulse } = require('./4341.pulse')({ q, naming: refs.naming, changed: list => told.push(...list), now: () => clock }); await pulse(); told.length = 0;
     await again(later, ENTITY, '@Soon\nL\nLater'); await again(rule, INTENT, '#ShareIt\nShare a space'); clock += 5000; await pulse();
     assert.deepStrictEqual(told.map(x => x[0]).filter((x, i, all) => all.indexOf(x) === i).sort((a, b) => a - b), [lobby, N(old.id), later].sort((a, b) => a - b));
