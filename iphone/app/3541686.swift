@@ -1,0 +1,42 @@
+// App 3541686 on mench.com: Messages, on a phone: what is said between people, and in the group of a project. What Mench is, in full: https://mench.com/about
+import SwiftUI
+
+struct Messages: View {
+    let w: World
+    var body: some View {
+        let all = w.talks.compactMap { t in w.messages(t).last.map { (t, $0) } }.sorted { $0.1.time > $1.1.time }
+        ScrollView { LazyVStack(spacing: 0) {
+            ForEach(all, id: \.0.id) { t, p in
+                let who = p.creator == w.held.me ? said("you") + ": " : t.project || t.with.count > 1 ? (w.name(p.creator).split(separator: " ").first.map(String.init) ?? "") + ": " : "", says = w.text(p).replacingOccurrences(of: "\n", with: " ")
+                Button { Way.shared.open(.chat(t.with)) } label: { HStack(spacing: 12) {
+                    Cover(t.with.first.flatMap { w.entities[$0] }, 50, round: !t.project)
+                    VStack(alignment: .leading, spacing: 2) { HStack { Text(w.called(t)).fontWeight(t.unread ? .bold : .semibold).lineLimit(1); Spacer(); Quiet(p.id < 0 ? said("unsent") : Say.ago(p.time)) }; Text(who + (says.isEmpty ? "📷" : says)).font(.subheadline).lineLimit(1).foregroundStyle(ink(t.unread ? "ink" : "muted")) }
+                    if t.unread { Circle().fill(ink("blue")).frame(width: 11, height: 11).accessibilityLabel(said("unread")) }
+                }.padding(.horizontal, 16).padding(.vertical, 11).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("talk \(w.called(t))")
+            }
+            if all.isEmpty { Nothing(said("nothing")) }
+        } }.refreshable { await Phone.shared.sync() }.toolbar { ToolbarItem(placement: .topBarTrailing) { Button { Way.shared.open(.newChat) } label: { Icon("far fa-pen-to-square", 19) }.accessibilityLabel(said("newmessage")).accessibilityIdentifier("new") } }
+    }
+}
+
+struct ChatPage: View {
+    let w: World, with: [Int]
+    var body: some View {
+        let t = w.talks.first { Set($0.with) == Set(with) } ?? Talk(with: with, project: with.contains { w.of($0, "projects") }, ids: [], unread: false), all = w.messages(t)
+        VStack(spacing: 0) {
+            Waits(w: w)
+            ScrollView { LazyVStack(spacing: 6) { ForEach(all) { p in let own = p.creator == w.held.me, says = w.text(p)
+                VStack(alignment: own ? .trailing : .leading, spacing: 3) {
+                    if (t.project || t.with.count > 1) && !own { Quiet(w.name(p.creator)).padding(.leading, 6).padding(.top, 6) }
+                    if !says.isEmpty { Text(Words.rich(says)).tint(own ? .white : ink("blue")).textSelection(.enabled).padding(.horizontal, 14).padding(.vertical, 9).foregroundStyle(own ? .white : ink("ink")).background(ink(own ? "blue" : "soft"), in: RoundedRectangle(cornerRadius: 18)) }
+                    Showing(w: w, p: p).fixedSize(horizontal: true, vertical: false); Quiet(p.id < 0 ? said("unsent") : Say.ago(p.time)).padding(.horizontal, 6)
+                }.frame(maxWidth: .infinity, alignment: own ? .trailing : .leading).padding(own ? .leading : .trailing, 48)
+            } }.padding(12) }.defaultScrollAnchor(.bottom).scrollDismissesKeyboard(.interactively)
+            Write { text, photos in Phone.shared.did(Did(app: w.k("messages"), type: w.k("intent"), value: text, links: ((t.project ? [] : [w.held.me]) + with).map { Link(0, w.k("only"), entityIn: $0) }, photos: photos)) }.padding(8).background(ink("bg")).rule()
+        }.navigationTitle(w.called(t)).onChange(of: t.unread, initial: true) { if t.unread { Phone.shared.did(Did(app: w.k("messages"), type: w.k("seen"), entityIn: with[0], entityOut: w.held.me, with: with)) } }
+    }
+}
+struct NewChat: View {
+    let w: World
+    var body: some View { List(w.folk) { u in Button { Way.shared.back(); Way.shared.open(.chat([u.id])) } label: { HStack(spacing: 12) { Cover(u, 44, round: w.of(u.id, "people")); Text(u.name); Spacer(minLength: 0) }.contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityIdentifier("to \(u.name)").listRowBackground(ink("bg")) }.listStyle(.plain).navigationTitle(said("newmessage")) }
+}

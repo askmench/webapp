@@ -26,15 +26,15 @@ object Phone {
     val photos get() = File(context.filesDir, "photos").apply { mkdirs() }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    var world by mutableStateOf<World?>(null) private set
-    var words by mutableStateOf<Map<String, String>>(emptyMap()) private set
-    var look by mutableStateOf(Look()) private set
-    var called by mutableStateOf("") private set
-    var signed by mutableStateOf(false) private set
-    var signal by mutableStateOf(true) private set
+    var world by mutableStateOf<World?>(null); private set
+    var words by mutableStateOf<Map<String, String>>(emptyMap()); private set
+    var look by mutableStateOf(Look()); private set
+    var called by mutableStateOf(""); private set
+    var signed by mutableStateOf(false); private set
+    var signal by mutableStateOf(true); private set
     /** when the site was reached last, in milliseconds */
-    var at by mutableLongStateOf(0L) private set
-    var began by mutableStateOf(false) private set
+    var at by mutableLongStateOf(0L); private set
+    var began by mutableStateOf(false); private set
     private var last = 0L
     private var moves = 0L
 

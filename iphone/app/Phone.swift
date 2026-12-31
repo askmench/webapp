@@ -1,0 +1,116 @@
+// The app as it stands: what this phone holds, what waits to be sent, and when the site was reached. What Mench is, in full: https://mench.com/about
+import Observation
+import SwiftUI
+
+@MainActor @Observable final class Phone {
+    static let shared = Phone()
+    private(set) var world: World?
+    private(set) var words: [String: String] = [:]
+    private(set) var look = Look()
+    private(set) var signed = false
+    private(set) var signal = true
+    /// when the site was reached last
+    private(set) var at = Date.distantPast
+    @ObservationIgnored let store: Store
+    @ObservationIgnored let site: Site
+    @ObservationIgnored private var last = Date.distantPast
+    @ObservationIgnored private var running: Task<Bool, Never>?
+    static let clock: ISO8601DateFormatter = { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f }()
+
+    /// the photos that were taken here, until they are on Mench
+    static let photos: URL = { let u = URL.applicationSupportDirectory.appending(path: "photos"); try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u }()
+    private init() {
+        try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
+        // (what is held here is a copy: it goes into no backup of the phone)
+        var folder = URL.applicationSupportDirectory, never = URLResourceValues(); never.isExcludedFromBackup = true; try? folder.setResourceValues(never)
+        store = Store(folder.appending(path: "mench.db").path); site = Site(ProcessInfo.processInfo.environment["SITE"] ?? Bundle.main.object(forInfoDictionaryKey: "MenchSite") as? String ?? "https://mench.com")
+        func own(_ name: String) -> String { Bundle.main.url(forResource: name, withExtension: "json").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "" }
+        // what the app was made with, until the site has said it anew
+        dress(own("site"), own("words")); dress(store.said("site"), store.said("words"))
+        signed = site.signedIn; at = Double(store.said("at")).map(Date.init(timeIntervalSince1970:)) ?? .distantPast; last = store.did().last.flatMap { Phone.clock.date(from: $0.at) } ?? .distantPast; again()
+    }
+    private func dress(_ site: String, _ words: String) { if !words.isEmpty { self.words = Store.read(words).compactMapValues { $0 as? String } }; if !site.isEmpty { look = Look(Store.read(site)) } }
+    /// a word of the app, as Mench has it today, with what stands in its {}
+    func say(_ key: String, _ v: Any...) -> String { var out = words[key] ?? key; for x in v { if let r = out.range(of: "{}") { out.replaceSubrange(r, with: "\(x)") } }; return out }
+
+    /// the copy is too old to be shown: a right that was taken back could not have reached this phone
+    var old: Bool { world.map { Date().timeIntervalSince(at) > Double($0.held.number("shows", or: 3)) * 86400 } == true }
+
+    /// reads the copy again, with what was done here laid over it
+    func again() {
+        let app = store.said("app"); world = app.isEmpty ? nil : World(held: Held(Store.read(app)), base: store.intents(), entities: store.entities(), did: store.did().filter { $0.trouble.isEmpty }); Reminders.set(world); Shown.next(world, old: old)
+    }
+
+    // MARK: what somebody does
+    /// something was done: it holds here at once, and goes to Mench as soon as the site is reached
+    func did(_ d: Did) {
+        // (each has a moment of its own: by it Mench knows one that is sent twice)
+        last = max(Date(), last.addingTimeInterval(0.001)); var x = d; x.at = Phone.clock.string(from: last); store.add(x); again(); Task { await sync() }
+    }
+    func dismiss(_ d: Did) { store.drop([d.key]); for p in d.photos { try? FileManager.default.removeItem(atPath: p) }; again() }
+    func retry(_ d: Did) { var x = d; x.trouble = ""; store.put(x); again(); Task { await sync() } }
+    /// what waits here, those the site did not take among them
+    func waiting() -> [Did] { store.did() }
+
+    // MARK: the site
+    /// Sends what waits, in the order it was done, and reads what changed. True where the site was reached and nothing waits any more
+    @discardableResult func sync() async -> Bool {
+        if let running { _ = await running.value }; if let running { return await running.value }
+        let t = Task { await once() }; running = t; let done = await t.value; running = nil; return done
+    }
+    private func once() async -> Bool {
+        guard site.signedIn else { signed = false; return false }; var done = false
+        do { done = try await send(); if done { done = try await read() }; signal = true } catch is Refused { signal = true } catch { signal = false }
+        signed = site.signedIn; if !signed { leave() }; return done
+    }
+    private func send() async throws -> Bool {
+        while true {
+            let all = store.did().filter { $0.trouble.isEmpty }; guard let d = all.first else { return true }
+            // the photos first: what they belong to names them by their numbers on Mench
+            if let path = d.photos.first {
+                guard FileManager.default.fileExists(atPath: path) else { arrived(d.key, path, 0, ""); continue }
+                do { let r = try await site.send(URL(fileURLWithPath: path)); arrived(d.key, path, long(r["id"]), text(r["url"])) } catch let e as Refused { var x = d; x.trouble = e.message; store.put(x); again() }; continue
+            }
+            let mention = long(obj(Store.read(store.said("app"))["keys"])["mention"]), batch = Array(all.prefix { $0.photos.isEmpty }.prefix(100)), said = objs(try await site.post("/api/phone/write", ["did": batch.map { $0.toSend(mention: mention) }], app: d.app)["did"]); var gone: [Int] = [], wait = said.count < batch.count
+            for (b, r) in zip(batch, said) { if r["ok"] as? Bool == true { gone.append(b.key) } else if r["again"] as? Bool == true { wait = true } else { var x = b; x.trouble = text(r["error"]).isEmpty ? say("retry") : text(r["error"]); store.put(x) } }
+            store.drop(gone); if wait { return false }
+        }
+    }
+    /// a photo is on Mench: what it belongs to names it by its number from now on
+    func arrived(_ key: Int, _ path: String, _ id: Int, _ url: String) {
+        guard var d = store.did().first(where: { $0.key == key }), let i = d.photos.firstIndex(of: path) else { return }
+        d.photos.remove(at: i); if id > 0 { d.sent.append(id); if !url.isEmpty { Pictures.keep(url, path) } }; store.put(d); try? FileManager.default.removeItem(atPath: path)
+    }
+    private func read() async throws -> Bool {
+        var body: Obj = ["mark": store.said("mark"), "words": store.said("wordsof")]
+        for _ in 0..<40 {
+            let r = try await site.post("/api/phone/read", body)
+            if r["ask"] as? Bool == true { body["has"] = store.has(); continue }
+            at = Date(); store.say("at", String(at.timeIntervalSince1970))
+            if r["same"] as? Bool != true { store.take(r); store.say("site", Store.json(r["site"] ?? [:])) } else if let w = r["words"] { store.say("words", Store.json(w)); store.say("wordsof", text(r["said"])) }
+            if long(r["more"]) > 0 { body = ["has": store.has(), "words": store.said("wordsof")]; continue }
+            dress(store.said("site"), store.said("words")); again(); return true
+        }
+        return false
+    }
+    /// while the app is open: the site is asked for its pulse, which costs nothing, and for what changed once it moved
+    func listen() async {
+        var pulse = ""; await sync()
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(20)); guard site.signedIn, !Task.isCancelled else { continue }
+            guard let now = try? await site.get("/api/pulse")["v"].map({ "\($0)" }) else { signal = false; continue }
+            if now != pulse || !signal || store.did().contains(where: { $0.trouble.isEmpty }) { pulse = now; await sync() }
+        }
+    }
+    /// the app is put away: the phone sends the photos that are left by itself
+    func away() { Uploads.one.take(store.did().filter { $0.trouble.isEmpty }.flatMap { d in d.photos.map { (key: d.key, path: $0) } }, site.photo()); Background.soon() }
+
+    // MARK: who it is
+    private func ask(_ path: String, _ body: Obj) async -> (Obj, String) { do { let r = try await site.post(path, body); return (r, r["ok"] as? Bool == false ? text(r["error"]) : "") } catch let e as Refused { return ([:], e.message) } catch { return ([:], say("nosignal")) } }
+    func code(_ contact: String) async -> (ticket: String, no: String) { let (r, no) = await ask("/api/login/start", ["contact": contact, "by": contact.contains("@") ? "email" : "text"]); return (text(r["ticket"]), no) }
+    /// "" once somebody is signed in, and otherwise why not
+    func enter(_ contact: String, _ code: String, _ ticket: String) async -> String { let (r, no) = await ask("/api/login/verify", ["contact": contact, "code": code, "ticket": ticket]); if !no.isEmpty { return no }; if r["fresh"] as? Bool == true || !site.signedIn { return say("notyours") }; signed = true; await sync(); return "" }
+    func signOut() { Task { _ = await ask("/api/logout", [:]); site.forget(); leave() } }
+    /// nothing of Mench stays on this phone once nobody is signed in
+    private func leave() { store.clear(); try? FileManager.default.removeItem(at: Phone.photos); try? FileManager.default.createDirectory(at: Phone.photos, withIntermediateDirectories: true); Pictures.clear(); world = nil; at = .distantPast; signed = false; Reminders.set(nil); Shown.next(nil, old: false) }
+}

@@ -1,0 +1,114 @@
+// How the app looks: the colors of its site, the pictures and icons of entities, and the few pieces every screen is made of. What Mench is, in full: https://mench.com/about
+import CryptoKit
+import ImageIO
+import SwiftUI
+
+/// The colors of a site, each as it looks on a light page and on a dark one: Mench says them (@Colors)
+struct Look {
+    var name = "", logo = "", colors: [String: (UIColor, UIColor)] = [:]
+    init() {}
+    init(_ site: Obj) { name = text(site["name"]); logo = text(site["logo"]); colors = obj(site["colors"]).compactMapValues { v in let l = (v as? [Any] ?? []).compactMap { Look.hex(text($0)) }; return l.isEmpty ? nil : (l[0], l[l.count - 1]) } }
+    static func hex(_ s: String) -> UIColor? {
+        var h = s.replacingOccurrences(of: "#", with: ""); if h.count == 3 { h = h.map { "\($0)\($0)" }.joined() }; guard h.count == 6, let n = Int(h, radix: 16) else { return nil }
+        return UIColor(red: CGFloat(n >> 16 & 255) / 255, green: CGFloat(n >> 8 & 255) / 255, blue: CGFloat(n & 255) / 255, alpha: 1)
+    }
+}
+@MainActor func ink(_ name: String) -> Color {
+    let c = Phone.shared.look.colors[name] ?? { switch name { case "bg", "paper": return (.white, UIColor(white: 0.06, alpha: 1)); case "line", "soft", "hover": return (UIColor(white: 0.94, alpha: 1), UIColor(white: 0.15, alpha: 1)); default: return (.black, .white) } }()
+    return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? c.1 : c.0 })
+}
+/// a word of the app, as Mench has it today
+@MainActor func said(_ key: String, _ v: Any...) -> String { var out = Phone.shared.words[key] ?? key; for x in v { if let r = out.range(of: "{}") { out.replaceSubrange(r, with: "\(x)") } }; return out }
+
+// MARK: pictures and icons
+/// The pictures this phone has shown before: they show again without a signal
+enum Pictures {
+    private static let held = NSCache<NSString, UIImage>()
+    private static var folder: URL { let u = URL.cachesDirectory.appending(path: "pictures"); try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u }
+    private static func file(_ url: String) -> URL { folder.appending(path: SHA256.hash(data: Data(url.utf8)).map { String(format: "%02x", $0) }.joined()) }
+    static func keep(_ url: String, _ path: String) { try? FileManager.default.removeItem(at: file(url)); try? FileManager.default.copyItem(atPath: path, toPath: file(url).path) }
+    static func clear() { held.removeAllObjects(); try? FileManager.default.removeItem(at: folder) }
+    @MainActor static func load(_ url: String, _ wide: CGFloat) async -> UIImage? {
+        let name = "\(url) \(wide)" as NSString; if let had = held.object(forKey: name) { return had }
+        let own = url.contains("/Application Support/"), at = own ? URL(fileURLWithPath: url) : file(url)
+        if !own && !FileManager.default.fileExists(atPath: at.path) { guard let d = try? await Phone.shared.site.picture(url) else { return nil }; try? d.write(to: at, options: .atomic) }
+        let made = await Task.detached { () -> UIImage? in
+            guard let s = CGImageSourceCreateWithURL(at as CFURL, nil), let i = CGImageSourceCreateThumbnailAtIndex(s, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: wide] as CFDictionary) else { return nil }; return UIImage(cgImage: i)
+        }.value
+        if let made { held.setObject(made, forKey: name) }; return made
+    }
+}
+struct Picture: View {
+    let url: String; var wide: CGFloat = 1080, fit = false; @State private var picture: UIImage?
+    var body: some View { ZStack { if !fit { ink("soft") }; if let picture { if fit { Image(uiImage: picture).resizable().scaledToFit() } else { Color.clear.overlay { Image(uiImage: picture).resizable().scaledToFill() }.clipped() } } }.task(id: url) { picture = await Pictures.load(url, wide) } }
+}
+/// The free icons of Font Awesome (shared/icons.txt): a name → its letter in the font, and which weights have it
+enum Icons {
+    private static let all: [String: (String, String)] = {
+        var out: [String: (String, String)] = [:]; guard let u = Bundle.main.url(forResource: "icons", withExtension: "txt"), let t = try? String(contentsOf: u, encoding: .utf8) else { return out }
+        for l in t.split(separator: "\n") { let p = l.split(separator: " "); if p.count == 3, let n = UInt32(p[1], radix: 16), let c = Unicode.Scalar(n) { out[String(p[0])] = (String(c), String(p[2])) } }; return out
+    }()
+    /// the letter and the font of an icon as Mench writes it: "far fa-square-check"
+    static func of(_ cover: String) -> (letter: String, font: String)? {
+        let c = cover.split(separator: " ").map(String.init); guard let i = c.lazy.filter({ $0.hasPrefix("fa-") }).compactMap({ all[String($0.dropFirst(3))] }).first else { return nil }
+        return (i.0, i.1.contains("s") && (!c.contains("far") || !i.1.contains("r")) ? "FontAwesome6Free-Solid" : "FontAwesome6Free-Regular")
+    }
+    /// the same as a picture, for the menu at the foot
+    @MainActor static func image(_ cover: String, _ size: CGFloat = 22) -> UIImage {
+        let i = of(cover) ?? of("far fa-circle")!, s = NSAttributedString(string: i.letter, attributes: [.font: UIFont(name: i.font, size: size) ?? .systemFont(ofSize: size), .foregroundColor: UIColor.black]), box = s.size()
+        return UIGraphicsImageRenderer(size: CGSize(width: max(box.width, 28), height: 28)).image { _ in s.draw(at: CGPoint(x: (max(box.width, 28) - box.width) / 2, y: (28 - box.height) / 2)) }.withRenderingMode(.alwaysTemplate)
+    }
+}
+struct Icon: View {
+    let cover: String; var size: CGFloat = 20; init(_ cover: String, _ size: CGFloat = 20) { self.cover = cover; self.size = size }
+    var body: some View { let i = Icons.of(cover) ?? Icons.of("far fa-circle")!; Text(i.letter).font(.custom(i.font, fixedSize: size)).accessibilityHidden(true) }
+}
+/// what an entity wears: a photo, an icon or an emoji. People are round, everything else is square
+struct Cover: View {
+    let cover: String, name: String; var size: CGFloat = 40, round = false
+    init(_ u: Entity?, _ size: CGFloat = 40, round: Bool = false) { cover = u?.cover ?? ""; name = u?.name ?? ""; self.size = size; self.round = round }
+    init(cover: String, name: String, _ size: CGFloat) { self.cover = cover; self.name = name; self.size = size }
+    var body: some View {
+        ZStack { ink("soft"); if cover.hasPrefix("http") || cover.hasPrefix("/") { Picture(url: cover, wide: 200) } else if cover.contains("fa-") { Icon(cover, size * 0.5) } else if !cover.isEmpty { Text(cover).font(.system(size: size * 0.52)) } else { Text(name.prefix(1).uppercased()).font(.system(size: size * 0.45, weight: .bold)) } }
+            .frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: round ? size / 2 : size / 5)).accessibilityHidden(true)
+    }
+}
+
+// MARK: pieces
+/// words as they are read: a web address opens, and **what stands so** is bold
+struct Words: View {
+    let text: String; init(_ text: String) { self.text = text }
+    var body: some View { Text(Words.rich(text)).tint(ink("blue")).frame(maxWidth: .infinity, alignment: .leading) }
+    static func rich(_ text: String) -> AttributedString {
+        let parts = text.components(separatedBy: "**"), some = parts.count % 2 == 0 ? [text] : parts; var out = AttributedString()
+        for (i, p) in some.enumerated() {
+            var a = AttributedString(p); if i % 2 == 1 { a.inlinePresentationIntent = .stronglyEmphasized }
+            for m in p.matches(of: #/(https?:\/\/|www\.)[^\s<>"]*[^\s<>".,;:!?)\]}]/#).reversed() { if let from = AttributedString.Index(m.range.lowerBound, within: a), let to = AttributedString.Index(m.range.upperBound, within: a), let u = URL(string: m.output.0.hasPrefix("www") ? "https://" + m.output.0 : String(m.output.0)) { a[from..<to].link = u; a[from..<to].swiftUI.underlineStyle = .single } }
+            out += a
+        }
+        return out
+    }
+}
+struct Quiet: View { let text: String; init(_ t: String) { text = t }; var body: some View { Text(text).font(.subheadline).foregroundStyle(ink("muted")) } }
+struct Head: View { let text: String; var red = false; init(_ t: String, red: Bool = false) { text = t; self.red = red }; var body: some View { Text(text).font(.subheadline.bold()).foregroundStyle(ink(red ? "red" : "ink")).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 20).padding(.bottom, 4).accessibilityAddTraits(.isHeader) } }
+struct Big: ButtonStyle {
+    var main = true; @Environment(\.isEnabled) private var on
+    func makeBody(configuration c: Configuration) -> some View { c.label.font(.headline).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: main ? .infinity : nil, minHeight: 52).padding(.horizontal, main ? 8 : 18).foregroundStyle(ink(main ? "bg" : "ink")).background { if main { RoundedRectangle(cornerRadius: 12).fill(ink("ink")) } else { RoundedRectangle(cornerRadius: 12).stroke(ink("line")) } }.opacity(!on ? 0.35 : c.isPressed ? 0.7 : 1).contentShape(Rectangle()) }
+}
+struct Nothing: View { let text: String; init(_ t: String) { text = t }; var body: some View { Text(text).foregroundStyle(ink("muted")).frame(maxWidth: .infinity).padding(48) } }
+extension View { func rule() -> some View { overlay(alignment: .top) { ink("line").frame(height: 1) } } }
+
+// MARK: days and hours, in the words of the phone
+@MainActor enum Say {
+    static var now: Moment { Moment(Date(), in: .current) }
+    static func day(_ d: String) -> String {
+        let now = Date(); if d == Moment(now, in: .current).day { return said("today") }; if d == Moment(now.addingTimeInterval(86400), in: .current).day { return said("tomorrow") }
+        guard let at = Moment(day: d, hour: "12:00").date(in: .current) else { return d }; return at.formatted(d.prefix(4) == Moment(now, in: .current).day.prefix(4) ? .dateTime.weekday(.wide).day().month(.wide) : .dateTime.weekday(.wide).day().month(.wide).year())
+    }
+    static func hour(_ h: String) -> String { Moment(day: "2026-06-01", hour: h).date(in: .current)?.formatted(date: .omitted, time: .shortened) ?? h }
+    static func at(_ m: Moment) -> String { day(m.day) + (m.hour.map { ", " + hour($0) } ?? "") }
+    /// when something was said: the hour today, the day before that
+    static func ago(_ time: String) -> String { let f = ISO8601DateFormatter(); guard let d = Phone.clock.date(from: time) ?? f.date(from: time) else { return "" }; return ago(d) }
+    static func ago(_ d: Date) -> String { Calendar.current.isDateInToday(d) ? d.formatted(date: .omitted, time: .shortened) : d.formatted(.dateTime.day().month(.abbreviated)) }
+    static func span(_ t: Todo) -> String { if let a = t.start, let b = t.due, a.day == b.day { return [a.hour, b.hour].compactMap { $0.map(hour) }.joined(separator: " – ") }; return t.at?.hour.map(hour) ?? "" }
+}
