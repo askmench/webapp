@@ -114,9 +114,7 @@ const claimsOf = require('./apps/6172865.claims');
 const claims = claimsOf({ log: line => console.log('[claims] ' + line), open: async () => {
   const { Client } = require('pg'), url = process.env.DATABASE_URL; if (!url) throw new Error('there is no database');
   const c = new Client({ connectionString: url, ssl: /render\.com/.test(url) ? { rejectUnauthorized: false } : false, connectionTimeoutMillis: 8000, keepAlive: true, application_name: 'mench claims' });
-  await c.connect();
-  await c.query('SELECT pg_try_advisory_lock_shared(64169)');      // a server of before that starts again while the older names answer (db/rename.js) finds the lock it asks for taken, and leaves the database's functions as they are
-  return c; } });
+  await c.connect(); return c; } });
 const pub = require('./publish');
 const engine = require('./skills'), core = engine.reads({ AnswerALoopWithTrueNumbers: { needs: 'email', may: 'loops', lists: { numbers: 'name, now, before?, growth?' } } });      // skills.js: every instruction the site works by is a skill on Mench, kept in memory. What a loop's agent is told is one
 pub.editWith({ check: (id, parsed) => engine.refusal(id, parsed), changed: id => { saidApps.changed(id); engine.changed(id).catch(e => console.error('[skills] not read again: ' + e.message)); } });      // a change of one that loses what the code needs is not taken; one that is taken is followed at once
@@ -2900,9 +2898,8 @@ async function start() {
   try {
     if (!(await q(`SELECT to_regclass('mench.interactions') IS NOT NULL AS there`))[0].there) throw new Error('the database is connected but holds no Mench yet');
     state.mench = true;
-    // the tables of what is active take the names their columns have today before anything is asked of them (db/rename.js), and answer to the older ones too for a few minutes
-    const names = require('./db/rename'), said = line => console.log('[start] ' + line), older = () => names.older(pool, said).then(left => { if (left) setTimeout(older, left + 1000).unref(); }).catch(failed('start', 'the older names stay until the next start: '));
-    await names.rename(pool, said); await older();
+    // the table of interactions takes the order its columns have today: it is written anew beside itself, in the background, and put in its own place at one moment (db/anew.js)
+    const anew = ms => setTimeout(() => applayer.as(null, () => require('./db/anew').anew(pool, line => console.log(line), { stopping: () => !!stopping.at })).then(did => { if (did === 'another' || did === 'later') anew(did === 'another' ? 60000 : 600000); }).catch(e => { failed('start', 'the table of interactions was not written anew: ')(e); anew(600000); }), ms).unref(); anew(180000);
     const [last] = await mench.interactions(q, {}, 'id', 'id DESC', 1);
     console.log('[start] Mench: latest interaction ' + last.id);
     await pulse();                                           // from here on every interaction is told to what the server remembers, those this start writes too

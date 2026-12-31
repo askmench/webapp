@@ -11,6 +11,6 @@ const assert = require('assert'), fs = require('fs'), path = require('path'), to
   const c = pool(/COMMIT|ROLLBACK/); await assert.rejects(together(c, async () => 1), /refused/); assert.strictEqual(c.said[c.said.length - 1], 'released', 'the connection goes back whatever happens');
   // the lock is taken here and in the database's own functions, and nowhere else
   const by = []; for (const dir of ['.', 'apps', 'db', 'engine']) for (const f of fs.readdirSync(path.join(__dirname, dir))) if (/\.js$/.test(f) && !/\.test\.js$/.test(f) && fs.readFileSync(path.join(__dirname, dir, f), 'utf8').includes('pg_advisory_xact_lock(64167)')) by.push(path.join(dir, f));
-  assert.deepStrictEqual(by, ['together.js', 'db/rename.js'], 'write with together(pool, async run => …)');
+  assert.deepStrictEqual(by, ['together.js', 'db/anew.js'], 'write with together(pool, async run => …)');
   console.log('together: one change, all of it or none');
 })().catch(e => { console.error(e); process.exit(1); });
