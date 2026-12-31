@@ -486,6 +486,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
 
   /* ---------- a guest's message, as a connection writes it ---------- */
   // who may say where a reading stands: who reads the conversation's connection (apps/3541686.js writersOf)
+  // whose skills answer what comes in by a connection: the space it was made for, else the first of theirs that has it. A reading is counted, and goes by itself, there
+  const ownOf = (spaces, c) => (c && (spaces.find(x => x.id === N(c.company) && x.conns.has(N(c.id))) || spaces.find(x => x.conns.has(N(c.id))))) || null;
   const writersOf = (me, p, source) => [...new Set([me.id, ...(source ? [N(source.creator)] : []), ...(p ? [...p.people, ...p.runners] : [])].filter(Boolean))];
   const stand = async (site, by, readingId, head, state, message) => mench.write(q, site.id, by, LISTED, { entity_out: (await entities()).aside, entity_in: STANDS.id(state), intent_in: readingId, intent_out: head, num: message });
   const OURS = () => `l.entity_in = ANY('{${STANDS.keys().map(k => STANDS.id(k)).join(',')}}'::bigint[])`;
@@ -539,7 +541,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (!asked || !lastIntent) return 'empty';
     // a number says nothing of a booking: who writes to it is worked out as its assistant does, and where one answers there nothing is drafted
     const text = TEXTS.includes(th.kind) ? await messaging.drafting(me, head.hashtag, th.items) : null; if (text && text.none) return text.none;
-    const spaces = await skills.spacesOf(me), p = text ? spaces.find(x => x.id === text.space) : spaces.find(x => x.id === N(r.conn.company) && x.conns.has(N(r.conn.id))) || spaces.find(x => x.conns.has(N(r.conn.id)));
+    const spaces = await skills.spacesOf(me), p = text ? spaces.find(x => x.id === text.space) : ownOf(spaces, r.conn);
     if (!p) return 'no space';
     const who = writersOf(me, p, { creator: r.conn.creator }), was = (await standing([N(e.head)], who)).get(N(e.head));
     if (was && was.message === N(lastIntent.id)) return 'read before';
@@ -621,7 +623,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const [head] = await mench.intents(q, { id: N(m[1]) }, 'hashtag');
     const f = head ? await inbox.found(me, head.hashtag) : null;
     if (!f) throw new Say(Sx('SayThatConversationIsNotOneYouReadHere', "That {conversation} is not one you read here"));
-    const spaces = await skills.spacesOf(me), p = spaces.find(x => x.conns.has(N(f.source.id))) || null;
+    const spaces = await skills.spacesOf(me), p = ownOf(spaces, f.source);
     const st = (await standing([N(m[1])], writersOf(me, p, f.source))).get(N(m[1]));
     if (!st || (st.reading !== N(intent.id) && !any)) throw new Say(Sx('SayThatIsNotAnAnswerOfGenieAIsThatWaitsForYou69rn', "That is not an answer of {Genie AI}'s that waits for you"));
     return { k, head: N(m[1]), tag: head.hashtag, st, f, id: N(intent.id) };
@@ -635,6 +637,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (what === 'tell') return setTell(site, me, body);
     if (what === 'answers') return wants.put(site, me, body);
     if (what === 'fact') return wants.fact(site, me, body);
+    if (what === 'leave') return wants.leave(site, me, body);
     if (what === 'good' || what === 'bad') return judge(site, me, body, what);
     if (what !== 'send' && what !== 'dismiss') throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this {app} does"));
     if (pages) { const [i] = await mench.intents(q, { named: String(body.reading || '').replace(/^#/, '').slice(0, 60), body: mench.SOME }, 'id'), k = i ? (await readingsOf([N(i.id)])).get(N(i.id)) : null, done = k && await pages.act(site, me, what, k, N(i.id), body.text); if (done) return done; }      // asked on the page of a stay
@@ -668,7 +671,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const spaces = await skills.spacesOf(me), at = new Map(ix.rows.filter(r => r.kind === 'Conversations').map(r => [N(r.intent), r])), who = [...new Set([...spaces.flatMap(p => writersOf(me, p, null)), ...ix.sources.map(s => N(s.creator)), me.id])], out = new Map();
     for (const l of await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: U.aside, if: OURS(), 'c.time': { over: new Date(now() - days * 864e5) }, entity_creator: who, intent_in: mench.SOME }, 'l.intent_in, l.intent_out, l.entity_in AS stands, l.num, l.entity_creator AS creator, c.time', 'l.id DESC', most)) {
       const row = at.get(N(l.intent_out)), state = STANDS.of('@' + N(l.stands)), id = N(l.intent_in); if (!row || !state) continue;
-      const p = spaces.find(x => x.conns.has(N(row.source))); if (!p) continue;
+      const p = ownOf(spaces, ix.sources.find(s => N(s.id) === N(row.source))); if (!p) continue;
       (out.get(id) || out.set(id, { id, head: N(l.intent_out), message: N(l.num), home: N(row.listing) || 0, listing: ((ix.listings || new Map()).get(row.listing) || {}).name || '', space: p.id, states: [] }).get(id)).states.push({ state, at: l.time, by: N(l.creator) });
     }
     const ids = [...out.keys()], kept = await readingsOf(ids), said = new Map(), cost = new Map(); if (!ids.length) return [];
@@ -690,7 +693,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     // most conversations were never read by Genie AI: that is asked first, and nothing else is read for them
     const U = await entities();
     if (!U.aside || !(await mench.links(q, { entity_type: LISTED, entity_out: U.aside, intent_out: f.row.intent, if: OURS() }, '1', '', 1)).length) return null;
-    const spaces = await skills.spacesOf(me), p = spaces.find(x => x.conns.has(N(f.source.id))) || null;
+    const spaces = await skills.spacesOf(me), p = ownOf(spaces, f.source);
     const st = (await standing([f.row.intent], writersOf(me, p, f.source))).get(f.row.intent);
     if (!st) return null;
     const k = (await readingsOf([st.reading])).get(st.reading);

@@ -71,6 +71,12 @@ t('a saved reply is a skill of the spaces of the connection that brought it in, 
   assert.strictEqual(inForce({ creator: 10, spaces: [], limits: [] }, P), 'other', 'a connection\'s intent kept to nobody is not what it brought in');
   assert.strictEqual(inForce({ creator: 20, spaces: [], limits: [20] }, P), 'writer', 'another space\'s connection runs nothing here');
 });
+t('what comes with Genie is in force in every space with listings, and what a connection brought in in its own, until whoever runs the space leaves it out; that stands whatever becomes of its words', () => {
+  const set = { creator: 1, version: 30, spaces: [], limits: [], set: true }, reply = { creator: 10, version: 40, spaces: [], limits: [10] }, no = (s, more) => inForce({ ...s, answers: [{ id: 1000, space: 500, yes: false, version: s.version, by: 7, ...more }] }, P);
+  assert.deepStrictEqual([inForce(set, P), inForce({ ...set, creator: 2738 }, P), inForce(set, { ...P, conns: new Set() })], ['', '', 'other'], 'whoever wrote it, but in no space without a connection');
+  assert.deepStrictEqual([set, reply].map(s => [no(s), no(s, { version: 5 }), no(s, { space: 600 }), no(s, { by: 99 })]), [['declined', 'declined', '', ''], ['declined', 'declined', '', '']], 'not where another space, or somebody who does not run this one, left it out');
+  assert.strictEqual(inForce({ ...set, answers: [{ id: 1, space: 500, yes: false, version: 30, by: 7 }, { id: 2, space: 500, yes: true, version: 30, by: 1 }] }, P), '', 'and put back');
+});
 const LISTINGS = [{ id: 1, pid: 0, h: 'Sa' }, { id: 2, pid: 9, h: 'Sb' }, { id: 3, pid: 9, h: 'Sc' }, { id: 9, pid: 0, h: 'Sm' }];
 t('its scope: every property where it names none, the ones it names, and the units of a multi-unit it names', () => {
   assert.deepStrictEqual(scopeOf([], LISTINGS), { every: true, ids: [], off: 0 });
@@ -83,10 +89,10 @@ t('its scope: every property where it names none, the ones it names, and the uni
 /* ---------- Mench, as a small stand-in ---------- */
 class Say extends Error {}
 const ME = { id: 1 }, HELPER = { id: 99 };
-const BOT = 60, GUESTY = 51, SKILL = 7704290, OLD = 42496, SPACE = 500, OTHER = 600, CONN = 10, MENTION = 31835, ONLY = 27984, NEXT = 4228, PART = 801, FOLDER = 802, LANG = 803, LOOPS = 3895, PAYROLL = 777, RECRUITER = 778, MENCH = 2738, YES = 901, NO = 902, RULES = 950, KIND = 951, MONITOR = 952;
+const BOT = 60, GUESTY = 51, SKILL = 7704290, OLD = 42496, SPACE = 500, OTHER = 600, CONN = 10, MENTION = 31835, ONLY = 27984, NEXT = 4228, PART = 801, FOLDER = 802, LANG = 803, LOOPS = 3895, PAYROLL = 777, RECRUITER = 778, MENCH = 2738, YES = 901, NO = 902, RULES = 950, KIND = 951, MONITOR = 952, SET = 903001;
 // intents: id → { hashtag, body, creator }, links: [intent, type, entity, value] and [intent, NEXT, intent]
 // `said`: what was said of an intent somebody else wrote, [intent, yes or no, by, the version it was said to]
-function world({ loop = false, core = false, said = [], offers = false, old = false, crew = false, rules = false } = {}) {
+function world({ loop = false, core = false, said = [], offers = false, old = false, crew = false, rules = false, set = false } = {}) {
   const intents = new Map(), links = [], leads = [], made = [], answers = said.map(([intent, yes, by, version = intent, space = SPACE], i) => ({ id: 2000 + i, type: LISTED_INTENT, intent_in: intent, entity_in: space, entity_out: yes ? YES : NO, num: version, creator: by }));
   const add = (id, hashtag, creator, body, refs = [], next = []) => { intents.set(id, { id, version: id, hashtag, body, creator, time: '2026-12-16T09:00:00Z' }); for (const [type, entity, value = null] of refs) links.push({ intent_in: id, type, entity_in: entity, value }); for (const to of next) leads.push({ intent_in: id, intent_out: to }); };
   // written by who runs the space, for every property, and one for a property; the first leads to the second
@@ -122,7 +128,8 @@ function world({ loop = false, core = false, said = [], offers = false, old = fa
     add(401, 'PayAtOnce', 1, 'Guests pay at once\n\nAs soon as they book.\n@Skill\n@PayoutMonitor\n@PayoutRule\n;@Superhost', [[MENTION, SKILL], [MENTION, MONITOR], [MENTION, KIND], [ONLY, SPACE]]);
     add(402, 'WhenChannelsPay', 1, 'Channels pay after check-in\n\nThe day after.\n@PayoutRule', [[MENTION, KIND]]); add(404, 'PayMeFirst', 555, 'Pay me first\n\nBefore all.\n@PayoutRule', [[MENTION, KIND]]);
     add(403, 'LookAtPayouts', 1, 'Look at the payouts\n\nEvery day.\n@Skill\n@PayoutMonitor what came in\n;@Superhost', [[MENTION, SKILL], [MENTION, MONITOR, 'what came in'], [ONLY, SPACE]]);
-  }
+  }  // what comes with Genie, and what somebody else says does
+  if (set) { add(120, 'GetOnline', 1, 'Help with the wifi\nThe guest cannot connect.\n\nSend them the password.\n@Skill\n@GenieSkillSet', [[MENTION, SKILL], [MENTION, SET]]); add(121, 'NotOurs', 555, 'Give it away\n\nAll free.\n@Skill\n@GenieSkillSet', [[MENTION, SKILL], [MENTION, SET]]); }
   if (old) add(111, 'Juggling', 555, 'Juggling\n@Skills', [[MENTION, OLD]]);      // (what somebody can do, on their profile)
   const askers = { 301: 1, 302: 99, 303: 1, 305: 1 };
   const entities = new Map([[BOT, { handle: 'Claude', name: 'Claude' }], [GUESTY, { handle: 'Guesty', name: 'Guesty', creator: 1 }], [903, { handle: 'AskedWithOwnKey', name: 'Asked with a key of one\'s own' }], [LOOPS, { handle: 'Loops', name: 'Loops', cover: 'far fa-arrows-rotate' }], [PAYROLL, { handle: 'Payroll', name: 'Payroll', cover: '' }], [1, { handle: 'Shervin', name: 'Shervin' }], [99, { handle: 'helper', name: 'Helper' }], [CONN, { handle: 'GuestyCanada', name: 'Guesty Canada' }], [SKILL, { handle: 'Skill', name: 'Skills', cover: 'far fa-book-sparkles', bio: 'A skill.' }]]);
@@ -147,18 +154,18 @@ function world({ loop = false, core = false, said = [], offers = false, old = fa
   };
   return { q, intents, made, answers };
 }
-function app({ loop = false, core = false, old = false, said = [], offers = false, crew = false, rules = false, gone = new Map(), past = new Map(), runs = true, makers = null, me = ME, choices = { rows: LISTINGS.map(l => ({ ...l, t: 'Listing ' + l.id, parent: l.pid ? 'Listing 9' : '', multi: l.id === 9 || undefined })) } } = {}) {
-  const { q, made, answers, intents } = world({ loop, core, said, offers, old, crew, rules }), wrote = [], told = [], pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await q(sql, args) }), release: () => {} }) };
+function app({ loop = false, core = false, old = false, said = [], offers = false, crew = false, rules = false, gone = new Map(), past = new Map(), set = false, runs = true, makers = null, me = ME, choices = { rows: LISTINGS.map(l => ({ ...l, t: 'Listing ' + l.id, parent: l.pid ? 'Listing 9' : '', multi: l.id === 9 || undefined })) } } = {}) {
+  const { q, made, answers, intents } = world({ loop, core, said, offers, old, crew, rules, set }), wrote = [], told = [], pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await q(sql, args) }), release: () => {} }) };
   const pub = { Say, lookup: async () => new Map(), named: body => body, publish: async (pool, q2, o) => { wrote.push(o); return { hashtag: 'NewSkill', id: 900 }; } };
   require('../spaces').stub([{ id: SPACE, handle: 'Superhost', people: { 1: 'admin', 99: 'member' } }]);
   const spacesApp = { among: async ids => new Set(ids.filter(id => [SPACE, OTHER, MENCH].includes(id))), mine: async m => [{ id: SPACE, handle: 'Superhost', name: 'Superhost Management', cover: '', runs: runs && m.id === 1, runners: [runs ? 1 : 7], members: [{ id: 1, role: 'admin' }, { id: 99, role: 'member' }], connections: [{ id: CONN, kin: [11], handle: 'GuestyCanada', name: 'Guesty Canada', app: 'Guesty' }] }
       , { id: 501, handle: 'Empty', name: 'Empty', cover: '', runs: true, runners: [1], members: [], connections: [] }] };
   const pms = { engine: { ids: async () => ({ kind: new Map([['Listings', 77]]), field: new Map([['PartNumber', PART], ['ReplyFolder', FOLDER], ['Language', LANG]]) }) } };
-  const born = { idsOf: async () => ({ skill: SKILL, skills: OLD, loops: LOOPS, approvedskills: YES, declinedskills: NO, ...(core || rules ? { mench: MENCH } : {}), ...(rules ? { rulesthatareskills: RULES } : {}) }) };
+  const born = { idsOf: async () => ({ skill: SKILL, skills: OLD, loops: LOOPS, approvedskills: YES, declinedskills: NO, ...(core || rules ? { mench: MENCH } : {}), ...(rules ? { rulesthatareskills: RULES } : {}), ...(set ? { genieskillset: SET } : {}) }) };
   // what a limited intent opens to: the people placed under the space (the stand-in's members), as the site's own rule would say
   const mayOpen = async (rows, m) => new Set(rows.filter(r => [1, 99].includes(m.id) && r.hashtag !== 'NoteToAnn').map(r => String(r.id)));
   const many = { look: async () => ({ own: new Set(intents.keys()), counts: new Map([[GUESTY, 12]]), n: 12 }), apps: async () => [{ id: GUESTY, handle: 'Guesty', name: 'Guesty' }], part: async x => ({ n: 12, more: true, rows: [{ id: 900, hashtag: 'MakeAList', body: 'Make a list\n\nIt makes one in Guesty.\n@Skill\n@Guesty\n@Changes', apps: [GUESTY], effect: 'changes' }], asked: x }) };
-  const a = make({ q, pool, pub, pms, many, gone: async () => gone, past: async () => past, models: async ids => ids.filter(id => id === BOT).map(id => ({ id })), askable: async ids => (ids.includes(BOT) ? ['Claude'] : []), agents: async ids => new Set(ids.filter(id => id === RECRUITER)), bareOf: async body => body.split('\n+#')[0], tell: (id, what) => told.push([id, what.title, what.body, what.to]), page: async () => '/apps?tab=skills&status=suggested', decided: async id => told.push(['the engine', id]), spacesApp, portfolio: { genieChoices: async (m, conns) => conns.includes(CONN) ? choices : { rows: [] } }, born, mayOpen, LIMITS: [ONLY], byWhom: async () => makers || (core || rules ? [1] : []) });
+  const a = make({ q, pool, pub, pms, many, gone: async () => gone, past: async () => past, models: async ids => ids.filter(id => id === BOT).map(id => ({ id })), askable: async ids => (ids.includes(BOT) ? ['Claude'] : []), agents: async ids => new Set(ids.filter(id => id === RECRUITER)), bareOf: async body => body.split('\n+#')[0], tell: (id, what) => told.push([id, what.title, what.body, what.to]), page: async () => '/apps?tab=skills&status=suggested', decided: async id => told.push(['the engine', id]), spacesApp, portfolio: { genieChoices: async (m, conns) => conns.includes(CONN) ? choices : { rows: [] } }, born, mayOpen, LIMITS: [ONLY], byWhom: async () => makers || (core || rules || set ? [1] : []) });
   return { a, q, wrote, made, told, answers, intents };
 }
 const refused = async (p, re) => { try { await p; } catch (e) { assert.ok(e instanceof Say, 'a Say, not ' + e.message); assert.match(e.message, re); return; } assert.fail('it went through'); };
@@ -245,6 +252,16 @@ t('whoever runs a space approves a pending skill, and it is in force; declined, 
   assert.deepStrictEqual(told, [[99, 'Your skill was approved', 'Parking · Superhost Management', '/HelperIdea']]);
   await say(false); assert.deepStrictEqual([(await at())[0].no, await genie(), answers.length], [true, false, 1]);
   const helper = (await app({ said: [[105, false, 1]] }).a.list(HELPER)).skills.find(s => s.tag === 'HelperIdea'); assert.strictEqual(helper.waits[0].no, true, 'whoever wrote it reads what was said');
+});
+t('what comes with Genie is there from the first day, by whoever runs Mench alone; a space leaves it out, or a saved reply, and puts it back, and nobody is told', async () => {
+  const { a, told, answers } = app({ set: true }), at = { id: 6 }, genie = async () => { const [p] = await a.spacesOf(ME); return (await a.forSpace(p, LISTINGS)).map(s => s.hashtag + (s.set ? '*' : '')); }, out = async () => { const [p] = await a.spacesOf(ME); return (await a.leftOut(p)).map(s => [s.hashtag, s.version, s.name]); }, say = (skill, version, yes) => a.decide(at, ME, { skill, space: 'Superhost', version, yes });
+  assert.deepStrictEqual([await genie(), await out()], [['GetOnline*', 'S3d19ce333b2a7e', 'LateCheckoutRoom', 'LateCheckout'], []]);
+  const row = (await a.list(ME)).skills.find(s => s.tag === 'GetOnline'); assert.deepStrictEqual([row.set, row.in, row.waits, row.every], [true, ['Superhost'], undefined, true]); assert.ok((await a.list(ME)).skills.find(s => s.tag === 'NotOurs').shared, 'one that somebody else says comes with Genie is only what they share');
+  await say('GetOnline', 120, false); await say('S3d19ce333b2a7e', 103, false);
+  assert.deepStrictEqual([await genie(), await out()], [['LateCheckoutRoom', 'LateCheckout'], [['GetOnline', 120, 'Help with the wifi'], ['S3d19ce333b2a7e', 103, 'TV Issues']]]);
+  assert.deepStrictEqual((await a.list(ME)).skills.filter(s => s.waits && s.waits[0].no).map(s => s.tag), ['GetOnline', 'S3d19ce333b2a7e'], 'and Skills has them among what was declined');
+  await say('GetOnline', 120, true); assert.deepStrictEqual([await genie(), answers.length, told], [['GetOnline*', 'LateCheckoutRoom', 'LateCheckout'], 2, []]);
+  await refused(say('LateCheckout', 101, true), /in place already/);
 });
 t('a yes holds for the words that were read: one that was changed since is asked for again, and nobody says yes to words they did not see', async () => {
   const { a } = app({ said: [[105, true, 1, 90]] }); assert.ok((await a.list(ME)).skills.find(s => s.tag === 'HelperIdea').waits);

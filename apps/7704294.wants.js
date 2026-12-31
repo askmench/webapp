@@ -10,7 +10,7 @@
        about it             runs the space: it stands on the list @AnswersWhatAGuestWants (listed.js), the skill in intent_in, the want in intent_out, the space in entity_in
 
    Which skill answers is a rule, and never left to a model: for one want there is one skill in one home. The nearest place wins (the home itself, the multi-unit it is a
-   unit of, the whole space); there the newest; and a want with none of its own is answered by the skill of the want above it.
+   unit of, the whole space, what comes with Genie: apps/7704290.js); there the newest; and a want with none of its own is answered by the skill of the want above it.
 
    The facts. A skill that references a field, such as @LaundryPrice, is told with what that field says of this home: what Genie may tell the guest already
    (apps/3900176.js genieFacts), else the value whoever runs the space gave it, on the home, on its multi-unit or on the space (an Include from the field, with the value). One
@@ -23,7 +23,7 @@ const { MENTION, NEXT, REPLY, INCLUDE, LISTED_INTENT: LISTED } = require('../ids
 const { parse } = require('./7704290'), { rank } = require('./7723776.context'), { within, wrote, byThen, no } = require('../rights');
 const N = Number, TEACHES = 'MayTeachGenie', BORN = { wants: 'GuestWants', answers: 'AnswersWhatAGuestWants', facts: 'SkillFacts' };
 const HOLDS = require('../theirwords').of('KnowWhichFactAPlaceholderStandsFor', { which: { fact: 'a placeholder is', first: 'the first word of' } });
-const MOST = require('../numbers')({ value: 'CharactersInAFactOfASkill' }), MOST_HOMES = 500;
+const MOST = require('../numbers')({ value: 'CharactersInAFactOfASkill' }), MOST_NAMED = 500;
 
 /* ---------- the rules: pure: no database ---------- */
 /* The tree, in its order. rows: [{ id, tag, name, says }], in theirs; ups: [{ up, id }], which stands under which, the first word on each counts; `first`: the ids at the top
@@ -36,8 +36,8 @@ function treeOf(rows, ups, first = []) {
   const place = w => (first.includes(w.id) ? first.indexOf(w.id) : first.length);
   walk([...at.values()].filter(w => !w.up).sort((a, b) => place(a) - place(b)), '', 0); return out;
 }
-// how near a skill's place is to a home: 3 written for the home, 2 for the multi-unit it is a unit of, 1 for the whole space, 0 not for it. `home`: { id, pid } or null, where none is known
-const nearness = (s, home) => (s.scope && s.scope.every ? 1 : !home || !s.scope || !(s.scope.ids || []).map(N).includes(N(home.id)) ? 0 : (s.listings || []).map(N).includes(N(home.id)) ? 3 : 2);
+// how near a skill's place is to a home: 3 written for the home, 2 for the multi-unit it is a unit of, 1 for the whole space, a half where it comes with Genie, 0 not for it. `home`: { id, pid } or null, where none is known
+const nearness = (s, home) => (s.scope && s.scope.every ? (s.set ? 0.5 : 1) : !home || !s.scope || !(s.scope.ids || []).map(N).includes(N(home.id)) ? 0 : (s.listings || []).map(N).includes(N(home.id)) ? 3 : 2);
 /* Which skill answers each want in a home. skills: each with `wants`, the wants it replies to. Map(want id → { skill, from: the want it was written for, that one or one above it }) */
 function answering(tree, skills, home) {
   const own = new Map(), at = new Map(tree.map(w => [w.id, w])), out = new Map();
@@ -112,14 +112,14 @@ module.exports = ({ q, pub, born, skills, byWhom, tells = async () => [], log = 
   async function page(me, query = {}) {
     if (!me) return { signin: true };
     const p = await spaceOf(me, query.space); if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
-    const T = await tree(p), list = await linked(p, await skills.forSpace(p, p.listings || []), T), general = answering(T, list, null), byWant = new Map(), chip = s => ({ tag: s.hashtag, name: s.name, homes: s.scope.every ? undefined : (s.listings || []).length });
+    const T = await tree(p), list = await linked(p, await skills.forSpace(p, p.listings || []), T), general = answering(T, list, null), byWant = new Map(), chip = s => ({ tag: s.hashtag, name: s.name, homes: s.scope.every ? undefined : (s.listings || []).length, set: s.set, out: ends(s) }), ends = s => !!s.set || p.conns.has(N(s.creator)) || undefined;      // (out: whoever runs the space can leave it out)
     for (const s of list) for (const w of s.wants) byWant.set(w, [...(byWant.get(w) || []), s]);
     const F = await fields(), at = p.id, said = await values(p, F.map(f => f.id), null), homes = new Map(F.map(f => [f.id, new Map()])), rows = new Map((p.listings || []).map(l => [N(l.id), l]));
     if (F.length && rows.size) for (const r of await mench.links(q, { entity_type: INCLUDE, entity_in: F.map(f => f.id), entity_out: [...rows.keys()], value: mench.SOME, alone: true, if: await wrote('l', TEACHES, [...p.runners, ...p.conns], undefined, p.id) }, 'l.entity_in, l.entity_out, l.value', 'l.id DESC')) { const of = homes.get(N(r.entity_in)); if (of && !of.has(N(r.entity_out)) && String(r.value).trim()) of.set(N(r.entity_out), String(r.value).trim()); }
     return { ok: true, ready: !!(await ids()).wants, space: p.handle, can: within(me, TEACHES, p), loading: p.listings === null || undefined,
       wants: T.map(w => { const own = (byWant.get(w.id) || []).sort((a, b) => N(b.version || b.id) - N(a.version || a.id)), g = general.get(w.id);
-        return { id: w.id, tag: w.tag, name: w.name, says: w.says, depth: w.depth, group: T.some(x => x.up === w.id) || undefined, own: w.own, by: own.map(s => ({ ...chip(s), put: s.put.includes(w.id) || undefined, old: s.scope.every && g && g.skill.id !== s.id && g.from === w.id ? true : undefined })), above: g && g.from !== w.id ? chip(g.skill) : undefined }; }),
-      free: list.filter(s => !s.wants.length).map(s => ({ tag: s.hashtag, name: s.name })).sort((a, b) => a.name.localeCompare(b.name)),
+        return { id: w.id, tag: w.tag, name: w.name, says: w.says, depth: w.depth, group: T.some(x => x.up === w.id) || undefined, own: w.own, by: own.map(s => ({ ...chip(s), put: s.put.includes(w.id) || undefined, old: s.scope.every && g && g.skill.id !== s.id && g.from === w.id ? true : undefined })).filter(x => !x.set || !x.old), above: g && g.from !== w.id ? chip(g.skill) : undefined }; }),
+      left: (await skills.leftOut(p)).map(s => ({ tag: s.hashtag, name: s.name })), free: list.filter(s => !s.wants.length).map(s => ({ tag: s.hashtag, name: s.name, out: ends(s) })).sort((a, b) => a.name.localeCompare(b.name)),
       facts: F.map(f => ({ handle: f.handle, name: f.name, about: f.about, value: said.get(f.id) || '', homes: [...homes.get(f.id)].map(([id, value]) => ({ h: rows.get(id).h, t: rows.get(id).t || '', value })).sort((a, b) => listOrder.names(a.t, b.t)) })), at };
   }
   // GET /api/genieai/fits?space=&want=: the skills of the space that answer nothing yet, the nearest to what this guest wants first (a fixed rule, no AI)
@@ -143,12 +143,20 @@ module.exports = ({ q, pub, born, skills, byWhom, tells = async () => [], log = 
     log('[genie] member ' + me.id + (body.off ? ' took #' : ' put #') + s.hashtag + (body.off ? ' from #' : ' beside #') + w.tag + ' in space ' + p.id);
     return { ok: true };
   }
+  // POST { do: 'leave', space, skills: [hashtags], back }: what comes with Genie, or what a connection brought in, that Genie is to answer by no more in this space; or, with `back`, by again. Skills has them among what was declined
+  async function leave(site, me, body = {}) {
+    const p = await runs(me, body.space), want = new Set((Array.isArray(body.skills) ? body.skills : []).slice(0, MOST_NAMED).map(h => String(h).replace(/^#/, '').toLowerCase()));
+    const some = (body.back ? await skills.leftOut(p) : (await skills.forSpace(p, p.listings || [])).filter(s => s.set || p.conns.has(N(s.creator)))).filter(s => want.has(s.hashtag.toLowerCase()));
+    if (!want.size || some.length < want.size) throw new Say(Sx('SayThatIsNoSkillOfThisSpace', "That is no {skill} of this {space}"));
+    for (const s of some) await skills.decide(site, me, { space: p.handle, skill: s.hashtag, version: s.version, yes: !!body.back });
+    return { ok: true, n: some.length };
+  }
   // POST { do: 'fact', space, field, value, homes }: what a field says in every home of the space that says nothing itself, or, with `homes` (the handles of its listings), in those; empty takes it back
   async function fact(site, me, body = {}) {
     const p = await runs(me, body.space), f = (await fields()).find(x => x.handle.toLowerCase() === String(body.field || '').replace(/^@/, '').toLowerCase()), value = String(body.value ?? '').replace(/\s+/g, ' ').trim();
     if (!f) throw new Say(Sx('SayChooseAFactFromTheList', "Choose a fact from the list"));
     if (value.length > MOST.value) throw new Say(Sx('SayAFactIsCharactersAtMost27gm', "A fact is {} characters at most", MOST.value));
-    const some = Array.isArray(body.homes), want = new Set((some ? body.homes : []).slice(0, MOST_HOMES).map(h => String(h).replace(/^@/, '').toLowerCase())), at = (p.listings || []).filter(l => want.has(String(l.h).toLowerCase()));
+    const some = Array.isArray(body.homes), want = new Set((some ? body.homes : []).slice(0, MOST_NAMED).map(h => String(h).replace(/^@/, '').toLowerCase())), at = (p.listings || []).filter(l => want.has(String(l.h).toLowerCase()));
     if (some && (!want.size || at.length < want.size)) throw new Say(Sx('SayChooseAListingGenieIsOnForIn0s24', "Choose {a listing} {Genie} is on for in {}", p.name));
     const places = some ? at.map(l => N(l.id)) : [N(p.id)], had = await mench.links(q, { entity_type: INCLUDE, entity_in: f.id, entity_out: places, alone: true, if: await wrote('l', TEACHES, p.runners, undefined, p.id) }, 'l.id, l.entity_out, l.value', 'l.id DESC');
     for (const place of places) {
@@ -157,6 +165,6 @@ module.exports = ({ q, pub, born, skills, byWhom, tells = async () => [], log = 
     }
     log('[genie] member ' + me.id + ' set @' + f.handle + ' for ' + (some ? places.length + ' listings of ' : '') + 'space ' + p.id); return { ok: true };
   }
-  return { tree, linked, inWords, fields, names, values, page, fits, put, fact, ids };
+  return { tree, linked, inWords, fields, names, values, page, fits, put, leave, fact, ids };
 };
 Object.assign(module.exports, { BORN, treeOf, nearness, answering, told, filled });
