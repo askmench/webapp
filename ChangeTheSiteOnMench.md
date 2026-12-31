@@ -41,12 +41,12 @@ Each line begins with one of these, and what follows says the rest. The lines af
 - **It Is Asked At** (@ConnectorAddress): Where the app is asked. Behind it: an address that begins with https://. Every path that is named after it stands behind this address, and a key goes to no other. Where each account has an address of its own, the field it is typed in stands in it, in double braces.
 - **Its Key Is Sent As** (@ConnectorKey): How a key is sent. Behind it: a header, with its name, a colon and what it says, or a question mark with a name and what it says, which then stands behind every path. A field in double braces is what whoever connects is asked for. Basic with two of them and a colon between is written in the letters that header takes. A line for each, where there are several.
 - **It Gives a Token At** (@ConnectorToken): Where the app gives a token for what was typed. Behind it: the path, a question mark, and the form that is sent there. The token goes with every request from then on: as Authorization: Bearer, or as a line about the key says that holds token in double braces. JSON before the path sends the form as JSON. Any other line about the key goes with the asking for a token alone.
-- **A Key Is Tried At** (@ConnectorTry): What is asked to see whether a key works. Behind it: a path. The two lines after it say what in the answer tells the account from others, and what it is called.
-- **It Lists** (@ConnectorList): Something the app lists. Behind it: which kind of ours its rows are, such as Listings or Guests, and the path. In double braces, from is how many rows were read before, page the number of the page, next what the last answer said of the next page, and values what our listings hold in the field a row is found by. today is the day it is, and today-30 or today+90 one so many days before or after it, as 2027-01-31; with :time, :seconds or :ms behind it, in that form. from+1 counts the rows from one, and page-1 the pages from zero. The lines after it say how its rows are read.
+- **A Key Is Tried At** (@ConnectorTry): What is asked to see whether a key works. Behind it: a path. The two lines after it say what in the answer tells the account from others, and what it is called. Our own fields under them say the rest of the account, such as its email.
+- **It Lists** (@ConnectorList): Something the app lists. Behind it: which kind of ours its rows are, such as Listings or Guests, or what is said of a listing beside its own fields, such as Occupancy Numbers, and the path. In double braces, from is how many rows were read before, page the number of the page, next what the last answer said of the next page, and values what our listings hold in the field a row is found by. today is the day it is, and today-30 or today+90 one so many days before or after it, as 2027-01-31; with :time, :seconds or :ms behind it, in that form. from+1 counts the rows from one, and page-1 the pages from zero. The lines after it say how its rows are read.
 - **Its Rows Are In** (@ConnectorRows): Where in an answer the rows are. Behind it: what the app calls it, with a dot where it lies deeper. Without this line the answer itself is the list. Where rows stand under names of their own in place of a list, _key is the name of each.
 - **A Row Is Known By** (@ConnectorRowID): What tells one row from every other. Behind it: what the app calls it.
 - **A Row Is Called** (@ConnectorRowName): What a row is called where it is shown before it is brought in. Behind it: what the app calls it.
-- **The Next Page Is In** (@ConnectorNext): Where an answer says the next page. Behind it: what the app calls it. It holds an address, or a word that goes into the path. Link: it stands in the header of that name.
+- **The Next Page Is In** (@ConnectorNext): Where an answer says the next page. Behind it: what the app calls it. It holds an address, or a word that goes into the path. Link: it stands in the header of that name. A number is a place in a list, and -1 the last one there: -1.cursor is what the last row says of it.
 - **Minutes Between Its Readings** (@ConnectorEvery): How long lies between two readings of a list. Behind it: how many minutes.
 - **A Row Is Found By** (@ConnectorFinds): For an app that has no listings of its own: which row is about which of ours. Behind it: the fields that hold a number here, then what the app calls that number. What the row says is written on the listing that holds it.
 - **Only For** (@ConnectorWhere): Which of our listings a list is about. Behind it: a field, and what it holds, such as a city.
@@ -61,6 +61,8 @@ Each line begins with one of these, and what follows says the rest. The lines af
 - **It Is Asked For As** (@ConnectorQuestion): How whoever connects is asked for something, in the app's own words. Behind it: the field it is typed in, what the app calls it, a colon, and where it is found there.
 - **It Is Asked With** (@ConnectorAsks): What is sent with the question above it, for an app that is searched that way. Behind it: JSON on one line, with the same names in double braces as a path has. The question then takes it along. Only what looks something up can be written, or a query of GraphQL.
 - **One at a Time, for Each Of** (@ConnectorEach): For a list that is asked for one thing at a time, such as the cards of each board: each, in double braces, is that thing in the path of the list, and _each is it in every row. Behind it: the kind of a list above it, whose IDs are taken. Or a path, then where in its answer the rows are (a dash where the answer itself is the list), then what is taken of each.
+- **Its Words Mean** (@ConnectorMeans): What the words of a field are here, for an app that has words of its own for them. It stands under the line of that field. Behind it: a word of theirs, a colon and what it is here, with a comma between two, as in suspended: No, not_suspended: Yes. Any other word stands as it is.
+- **Its Keys Begin With** (@ConnectorKeyBegins): What every key of this app begins with. Behind it: the field it is typed in, then the beginning, or several with a comma between them. Anything else that is typed there is told apart before it is sent anywhere.
 
 - It need not be written by hand. Whoever connects an app that nobody connected before has it written as they do, and it is tried with their key: #SetUpAnAppForWhoeverConnectsItFirst.
 - It only reads. Nothing is changed at an app by a connector made this way.
@@ -95,7 +97,7 @@ Each line begins with one of these, and what follows says the rest. The lines af
 - **Live Updates** (@LiveUpdates): The address a PMS calls the moment something changes there, so the change is read and written here at once. Kept on the connection, with the key its calls are signed with: a private value, and locked. Its member switches it on and off.
 - **Conversation Done** (@PMSConversationDone): A conversation, an email thread or a review that a person has dealt with. Its first intent references this entity, and taking the reference away makes it pending again. Only a person sets it, in Messages: never an AI, and never anything that runs by itself. For a conversation of a member's own the member stands here, with whom it is with and the last interaction they dealt with.
 - **How Far Back** (@PMSHowFarBack): How far back a mailbox was read from when it was connected, said by the member who connected it: the number of the link that places the connection here is that many days (1, 7 or 30).
-- **Occupancy** (@PMSOccupancy): The listings your pricing tools price, read from them as they stand: how booked the next 30 days are beside their market, whether each is syncing, its tags and when it was last booked, from the least booked up, each beside the listing its PMS brought in. Read when it is opened, and never written on Mench.
+- **Occupancy** (@PMSOccupancy): The listings your pricing tools price: how booked the next 30 days are beside their market, whether each is syncing, its tags and when it was last booked, from the least booked up, each beside the listing its PMS brought in. The numbers are read once a day and kept on Mench, or at once where somebody asks.
 - **Connector Groups** (@ConnectorGroups): The groups of apps Connectors lists, in order. Each group is a list of apps of one kind, and the page shows one dropdown for each. Place another list here and it is a group too.
 - **Connector Permissions** (@ConnectorPermissions): What a connection does with each kind of thing its app holds, said by the member who made it. The connection is placed under one of these options once for each kind; the number of that link is the kind. Changed at any time from the connection in Connectors.
 - **Connector Requests** (@ConnectorRequests): The apps somebody asked for while a connector had to be approved first. Nothing is added any more: every app can be connected, and one that nobody connected before is set up as somebody does.
@@ -154,7 +156,7 @@ The city lists every business license for everyone, and renews that list once a 
 
 ### Read what PriceLabs works out for each listing
 
-PriceLabs works out what each night of a listing costs. What it holds of each listing is read once an hour, and written on the listing that your PMS brought in: its base, lowest and highest price, the base it recommends, whether it sends its prices to the PMS, and when it last did.
+PriceLabs works out what each night of a listing costs. What it holds of each listing is read once an hour, and written on the listing that your PMS brought in: its base, lowest and highest price, the base it recommends, whether it sends its prices to the PMS, and when it last did. Once a day the same list says how booked each listing is, and how booked its market.
 
 - @ConnectorSpeaksTo @PriceLabs
 - @ConnectorAddress https://api.pricelabs.co
@@ -174,6 +176,22 @@ PriceLabs works out what each night of a listing costs. What it holds of each li
 - @PMSPricesPushedAt last_date_pushed
 - @PMSPricingGroup group
 - @PMSPricingSubgroup subgroup
+
+- @ConnectorList @PMSOccupancies /v1/listings
+- @ConnectorRows listings
+- @ConnectorRowOf pms, id
+- @ConnectorRowName name
+- @ConnectorEvery 1440
+- @OccupancyNext30 occupancy_next_30, adjusted_occupancy_next_30
+- @OccupancyMarket30 market_occupancy_next_30, market_adjusted_occupancy_next_30
+- @OccupancyNext7 occupancy_next_7, adjusted_occupancy_next_7
+- @OccupancyMarket7 market_occupancy_next_7, market_adjusted_occupancy_next_7
+- @OccupancyIndex30 mpi_next_30
+- @OccupancyLastBooked last_booked_date
+- @OccupancyPickup7 booking_pickup_unique_past_7
+- @OccupancyPickup30 booking_pickup_unique_past_30
+- @PMSPricingTags tags
+- @PMSPricingHidden isHidden, not No
 - @ConnectorStep Open Account Settings, then API Details
 - @ConnectorStep Press Get PriceLabs API Key, and copy it. Connect your PMS first: prices are read onto the listings it brought in.
 
@@ -188,6 +206,7 @@ HomeBook does not exist. If it did, this is how it could be asked: its homes, th
 - @ConnectorHeader X-HomeBook-Version: 2026-11-01
 - @ConnectorKey Authorization: Bearer {{@PMSAPIKey}}
 - @ConnectorQuestion @PMSAPIKey Private key: under Settings, in API
+- @ConnectorKeyBegins @PMSAPIKey hb_
 - @ConnectorAMinute 60
 - @ConnectorTry /me
 - @ConnectorRowID account.id
@@ -233,3 +252,117 @@ HomeBook does not exist. If it did, this is how it could be asked: its homes, th
 - @ConnectorStep Press New key, and copy it
 
 #SeeAWholeConnector
+
+### Read which services run at Render
+
+Render runs websites and programs, each as a service. Which services an account has is read every half hour: what each is called and what it is, where it runs and at which address, which repository it is built from, and whether it is on. The value of an environment variable is never read.
+
+- @ConnectorSpeaksTo @Render
+- @ConnectorSaidAt https://api-docs.render.com/reference/introduction
+- @ConnectorAddress https://api.render.com/v1
+- @ConnectorKey Authorization: Bearer {{@PMSAPIKey}}
+- @ConnectorKeyBegins @PMSAPIKey rnd_
+- @ConnectorAMinute 240
+- @ConnectorTry /owners?limit=100
+- @ConnectorRowID 0.owner.id
+- @ConnectorRowName 0.owner.name
+
+- @ConnectorList @PMSServices /services?includePreviews=false&limit=100&cursor={{next?}}
+- @ConnectorNext -1.cursor
+- @ConnectorRowID service.id
+- @ConnectorRowName service.name
+- @ConnectorEvery 30
+- @PMSTitle service.name
+- @PMSServiceType service.type
+- @ConnectorMeans web_service: Web service, static_site: Static site, private_service: Private service, background_worker: Background worker, cron_job: Cron job
+- @PMSServicePlan service.serviceDetails.plan
+- @PMSRegion service.serviceDetails.region
+- @PMSRuntime service.serviceDetails.runtime, service.serviceDetails.env
+- @PMSWebAddress service.serviceDetails.url
+- @PMSRepository service.repo
+- @PMSBranch service.branch
+- @PMSAutoDeploy service.autoDeploy
+- @ConnectorMeans yes: Yes, no: No
+- @PMSActive service.suspended
+- @ConnectorMeans not_suspended: Yes, suspended: No
+- @PMSCreatedAt service.createdAt
+- @PMSUpdatedAt service.updatedAt
+
+- @ConnectorStep Open Account Settings, then API Keys
+- @ConnectorStep Press Create API Key, and copy it: Render shows it once. It opens every team you belong to. Connecting changes nothing at Render.
+
+#ReadTheServicesOfRender @Connectors
+
+### Read which repositories a GitHub account reaches
+
+GitHub keeps code in repositories. Which of them a sign-in reaches is read once an hour: what each is called and is about, who can see it, the language it is written in, the branch it opens on, and when it last changed. None of the code itself is written on Mench.
+
+- @ConnectorSpeaksTo @GitHub
+- @ConnectorSaidAt https://docs.github.com/en/rest/repos/repos
+- @ConnectorSaidAt https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps
+- @ConnectorAddress https://api.github.com
+- @ConnectorHeader X-GitHub-Api-Version: 2022-11-28
+- @ConnectorSignIn https://github.com/login/oauth/authorize?scope=repo offline_access&allow_signup=false
+- @ConnectorToken https://github.com/login/oauth/access_token?client_id={{@ClientID}}&client_secret={{@ClientSecret}}
+- @ConnectorAMinute 900
+- @ConnectorTry /user
+- @ConnectorRowID id
+- @ConnectorRowName login, name
+
+- @ConnectorList @PMSRepositories /user/repos?per_page=100&sort=pushed
+- @ConnectorNext Link
+- @ConnectorRowID id
+- @ConnectorRowName full_name
+- @ConnectorEvery 60
+- @PMSTitle full_name
+- @PMSAbout description
+- @PMSVisibility private
+- @ConnectorMeans true: Private, false: Public
+- @PMSCodeLanguage language
+- @PMSBranch default_branch
+- @PMSWebAddress html_url
+- @PMSActive archived
+- @ConnectorMeans true: No, false: Yes
+- @PMSPushedAt pushed_at
+- @PMSCreatedAt created_at
+
+- @ConnectorStep Open OAuth Apps, and press New OAuth App
+- @ConnectorStep Its homepage is your site's address, and its callback the address below. Then copy its client ID and a new client secret. To reach chosen repositories only, make a GitHub App instead, with Contents and Pull requests set to read and write.
+
+#ReadTheRepositoriesOfGitHub @Connectors
+
+### Read what was paid through Stripe
+
+Stripe takes the cards of whoever pays a business. Its account comes in with what it is called, its email, its country and its currency. Every four hours so does each payment of the last two years that was taken, less what was given back: Payout Monitor finds it again among the bookings. Of whoever paid, nothing comes in but what tells one payer from another, and no card is ever seen here.
+
+- @ConnectorSpeaksTo @Stripe
+- @ConnectorSaidAt https://docs.stripe.com/api/charges/list
+- @ConnectorAddress https://api.stripe.com
+- @ConnectorHeader Stripe-Version: 2022-11-15
+- @ConnectorKey Authorization: Bearer {{@PMSAPIKey}}
+- @ConnectorKeyBegins @PMSAPIKey sk_live_, sk_test_, rk_live_, rk_test_
+- @ConnectorAMinute 1200
+- @ConnectorTry /v1/account
+- @ConnectorRowID id
+- @ConnectorRowName settings.dashboard.display_name, business_profile.name, id
+- @PMSAccountName settings.dashboard.display_name, business_profile.name, id
+- @PMSAccountEmail email
+- @PMSAccountCurrency default_currency
+- @PMSAccountCountry country
+
+- @ConnectorList @PMSTransactions /v1/charges?limit=100&created[gte]={{today-730:seconds}}&starting_after={{next?}}
+- @ConnectorRows data
+- @ConnectorNext data.-1.id
+- @ConnectorRowID id
+- @ConnectorEvery 240
+- @PMSTransactionDate created
+- @PMSTransactionAmount amount_captured/100
+- @PMSCurrency currency
+- @PMSTransactionText description, calculated_statement_descriptor
+- @PMSTransactionDetails metadata.*
+- @PMSTransactionID id
+
+- @ConnectorStep Stay in live mode, under API keys
+- @ConnectorStep Press Create restricted key, with write on Customers, Checkout Sessions, Payment Intents and Payment Methods, and read on Charges and Refunds, and copy it: it is shown once. The secret key works too, and opens everything.
+
+#ReadThePaymentsOfStripe @Connectors

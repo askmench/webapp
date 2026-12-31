@@ -7,6 +7,7 @@ HomeBook does not exist. If it did, this is how it could be asked: its homes, th
 - @ConnectorHeader X-HomeBook-Version: 2026-11-01
 - @ConnectorKey Authorization: Bearer {{@PMSAPIKey}}
 - @ConnectorQuestion @PMSAPIKey Private key: under Settings, in API
+- @ConnectorKeyBegins @PMSAPIKey hb_
 - @ConnectorAMinute 60
 - @ConnectorTry /me
 - @ConnectorRowID account.id
