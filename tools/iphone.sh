@@ -15,7 +15,10 @@ of=(-project Mench.xcodeproj -scheme Mench -destination "id=$phone" -derivedData
 xcodebuild "${of[@]}" build-for-testing > /tmp/build.log 2>&1; made=$?
 grep -E "(error|warning): " /tmp/build.log | sed "s|$PWD/||" | sort -u | head -${LINES_OF_ERRORS:-90}; echo "built: $made"; [ $made = 0 ] || { tail -5 /tmp/build.log; exit 1; }
 wait $booted; tail -1 /tmp/boot.log; xcrun simctl install "$phone" build/made/Build/Products/Debug-iphonesimulator/Mench.app && xcrun simctl launch "$phone" "$ID" && sleep 15 && { xcrun simctl terminate "$phone" "$ID" 2> /dev/null || crash; }
-xcodebuild "${of[@]}" test-without-building > /tmp/walk.log 2>&1; walked=$?
+# while the walk goes: whether the app is stuck, and where
+(while sleep 12; do p=$(pgrep -x Mench | head -1); [ -n "$p" ] || continue; c=$(ps -o %cpu= -p "$p" | cut -d. -f1 | tr -d ' '); if [ "${c:-0}" -gt 75 ]; then echo "$(date +%T) $c%" >> /tmp/busy.log; sample "$p" 2 -mayDie -file /tmp/sample.txt > /dev/null 2>&1; fi; done) & looks=$!
+xcodebuild "${of[@]}" test-without-building > /tmp/walk.log 2>&1; walked=$?; kill $looks
+[ $walked = 0 ] || { echo "busy: $(tr '\n' ' ' < /tmp/busy.log 2> /dev/null)"; grep -m1 -A110 "main-thread" /tmp/sample.txt 2> /dev/null | cut -c1-230; }
 grep -vE "^ *t = |^$" /tmp/walk.log | tail -120 | cut -c1-400; [ $walked = 0 ] || crash; echo "walked: $walked"; tail -25 /tmp/site.log
 cd .. && tools/seen.sh /tmp/seen
 exit $walked
