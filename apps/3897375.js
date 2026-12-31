@@ -497,8 +497,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   /* Task Mapper (apps/7691979.js): the tasks that reference any of these entities (the reservations a checkout cleaning
      references), and the tasks due from `from` to `to` that reference any of `near` (the spaces and listings a
      cleaning made by hand or imported names), read lightly: no steps, no time tracked. Each with when it was written, its
-     state with who set it and when, when it starts and is due, the day it was first due (a task the checkout sync moved was
-     due another day before), the members it is given to, and the entities it references. Only those the reader may read are
+     state with who set it and when, when it starts and is due, every day it was ever due, the first one first (a task the
+     checkout sync moved was due another day before), the members it is given to, and the entities it references. Only those the reader may read are
      described; the others are given as the entities they reference alone, with no hashtag. */
   async function mapped(me, { refs = [], near = [], from = '', to = '' } = {}) {
     const k = await ids();
@@ -519,20 +519,19 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!shown.length) return { tasks: [], hidden };
     const sIds = shown.map(r => r.id), cards = new Map((await present(shown)).map(c => [String(c.id), c]));
     const states = await statesOf(q, sIds.map(String), k);
-    // the day each was first due: the oldest link to @DueDate Mench holds for it, an archived one included
-    const firstDue = new Map();
-    for (const c of await mench.interactions(q, { intent_in: sIds, entity_in: k.due, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'c.intent_in, c.value', 'c.id'))
-      if (!firstDue.has(String(c.intent_in))) firstDue.set(String(c.intent_in), String(c.value).trim());
     const entityIds = [...new Set([...refsAll.map(l => N(l.entity_in)), ...shown.map(r => N(r.creator)), ...[...states.values()].map(s => N(s.by))])].filter(Boolean);
     const entities = new Map((await mench.entities(q, { id: entityIds }, `id, handle, coalesce(nullif(name, ''), handle) AS name`)).map(u => [N(u.id), { handle: u.handle, name: u.name }]));
     const folk = new Set((await mench.links(q, { type: INCLUDE, entity_in: await members(), entity_out: entityIds, alone: true }, 'entity_out')).map(r => N(r.entity_out)));
     const when = v => { const m = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}:\d{2}))?/.exec(String(v || '').trim()); return m ? m[1] + (m[2] ? ' ' + m[2].padStart(5, '0') : '') : ''; };
+    // every day each was due: the links to @DueDate Mench holds for it, archived ones included
+    const dues = new Map(sIds.map(id => [String(id), new Set()]));
+    for (const c of await mench.interactions(q, { intent_in: sIds, entity_in: k.due, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'c.intent_in, c.value', 'c.id')) if (when(c.value)) dues.get(String(c.intent_in)).add(when(c.value).slice(0, 10));
     const tasks = shown.map(r => {
       const c = cards.get(String(r.id)) || {}, own = refsOf.get(String(r.id)) || [], st = states.get(String(r.id) + ':' + String(r.id));
       const valueOf = field => { const l = field ? own.find(x => N(x.entity_in) === N(field)) : null; return l ? when(l.value) : ''; };
       const who = givenTo(own, folk);
       return { id: N(r.id), hashtag: r.hashtag, title: c.title || '', text: String(c.text || ''), time: c.time || null, author: entities.get(N(r.creator)) || null,
-        due: valueOf(k.due), start: valueOf(k.start), firstDue: when(firstDue.get(String(r.id))), state: st ? st.state : 'Pending', closed: isClosed(st ? st.state : 'Pending'),
+        due: valueOf(k.due), start: valueOf(k.start), dues: [...dues.get(String(r.id))], state: st ? st.state : 'Pending', closed: isClosed(st ? st.state : 'Pending'),
         stateAt: st ? st.at : null, stateBy: st ? entities.get(N(st.by)) || null : null, people: who.map(id => entities.get(id)).filter(Boolean), refs: [...new Set(own.map(x => N(x.entity_in)))] };
     });
     return { tasks, hidden };

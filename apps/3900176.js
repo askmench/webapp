@@ -682,7 +682,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     for (const o of st.objs.values()) {
       if (o.kind !== 'Listings' || !live(o.id)) continue;
       const v = cleanOf(st, values, o), p = parentOf(st, o);
-      listings.set(o.id, { id: o.id, handle: o.handle, title: titleOf(o) || o.handle, parent: p ? titleOf(p) || p.handle : '', multi: parents.has(o.id), template: v.template, group: v.group, from: v.from, home: home(o.id), zone: days.zone(o) });
+      listings.set(o.id, { id: o.id, handle: o.handle, title: titleOf(o) || o.handle, parent: p ? titleOf(p) || p.handle : '', multi: parents.has(o.id), template: v.template, group: v.group, from: v.from, home: home(o.id), zone: days.zone(o), off: yes(o.f.Active) === false || undefined });
     }
     const bookings = [], under = shownUnder(st, on);
     for (const o of st.objs.values()) {
