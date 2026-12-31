@@ -73,6 +73,10 @@ async function whole(url) {
       assert.deepStrictEqual([...await m.usesOf(await its(bo, 'Turnover'), bo)], [U.MyGuesty]); assert.deepStrictEqual([...await m.usesOf(await its(bo, 'Linen'), bo)], [], 'one that names none uses none, and never whichever there is'); assert.deepStrictEqual([...await m.usesOf(await its(cy, 'Turnover'), cy)], []);
       assert.ok(!U.AgentConnections, 'and it holds where Mench has no list of what an agent may use');
     });
+    await test('an entity is an agent where it stands in one of the groups, or where a member made it one', async () => {
+      await entity('Butler', { name: 'My Butler', about: 'Mine.', by: 'Bo' }); await link(ID.INCLUDE, { ui: U.CustomAgents, uo: U.Butler }, U.Bo);
+      assert.deepStrictEqual([...await m.among([U.Tasks, U.Turnover, U.Butler, U.Bo])].sort((a, b) => a - b), [U.Turnover, U.Butler].sort((a, b) => a - b)); assert.deepStrictEqual([...await m.among([])], []);
+    });
     await test('it is told what it is for, that it is one of those everybody may ask, and what of its apps is not connected yet', async () => {
       const said = async (me, h) => m.roleOf(await its(me, h), { on: true, text: 'Asked Dan.' }, me); const a = await said(bo, 'Turnover'), b = await said(cy, 'Turnover'); for (const w of ['agent = Turnover', 'store = true', 'member = Bo', 'notebook = Asked Dan.']) assert.ok(a.includes(w), w + '\n' + a);
       assert.ok(!/missing = /.test(a) && /missing = @Guesty$/m.test(b), 'whose Guesty is connected is told of nothing missing\n' + b); assert.ok(/missing = @Plaid$/m.test(await said(bo, 'Books')));

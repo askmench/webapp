@@ -78,10 +78,10 @@ t('its scope: every property where it names none, the ones it names, and the uni
 /* ---------- Mench, as a small stand-in ---------- */
 class Say extends Error {}
 const ME = { id: 1 }, HELPER = { id: 99 };
-const BOT = 60, GUESTY = 51, SKILL = 7704290, OLD = 42496, SPACE = 500, OTHER = 600, CONN = 10, MENTION = 31835, ONLY = 27984, NEXT = 4228, PART = 801, FOLDER = 802, LANG = 803, LOOPS = 3895, PAYROLL = 777, MENCH = 2738, YES = 901, NO = 902;
+const BOT = 60, GUESTY = 51, SKILL = 7704290, OLD = 42496, SPACE = 500, OTHER = 600, CONN = 10, MENTION = 31835, ONLY = 27984, NEXT = 4228, PART = 801, FOLDER = 802, LANG = 803, LOOPS = 3895, PAYROLL = 777, RECRUITER = 778, MENCH = 2738, YES = 901, NO = 902;
 // intents: id → { hashtag, body, creator }, links: [intent, type, entity, value] and [intent, NEXT, intent]
 // `said`: what was said of an intent somebody else wrote, [intent, yes or no, by, the version it was said to]
-function world({ loop = false, core = false, said = [], offers = false, old = false } = {}) {
+function world({ loop = false, core = false, said = [], offers = false, old = false, crew = false } = {}) {
   const intents = new Map(), links = [], leads = [], made = [], answers = said.map(([intent, yes, by, version = intent, space = SPACE], i) => ({ id: 2000 + i, type: LISTED_INTENT, intent_in: intent, entity_in: space, entity_out: yes ? YES : NO, num: version, creator: by }));
   const add = (id, hashtag, creator, body, refs = [], next = []) => { intents.set(id, { id, version: id, hashtag, body, creator, time: '2026-12-16T09:00:00Z' }); for (const [type, entity, value = null] of refs) links.push({ intent_in: id, type, entity_in: entity, value }); for (const to of next) leads.push({ intent_in: id, intent_out: to }); };
   // written by who runs the space, for every property, and one for a property; the first leads to the second
@@ -99,6 +99,8 @@ function world({ loop = false, core = false, said = [], offers = false, old = fa
   add(109, 'Mention', 1, 'About skills\n@Skills are great', [[MENTION, OLD, 'are great']]);
   // a loop that is a skill as well: it runs on a schedule, is tagged Loops and Payroll, and Genie never answers a guest by it
   if (loop) add(110, 'NextPayroll', 1, 'Add the next payroll period\n@Loops 7 8 * * *\n@Payroll\n;@Shervin\n@Skill', [[MENTION, LOOPS, '7 8 * * *'], [MENTION, PAYROLL], [ONLY, 1], [MENTION, SKILL]]);
+  // what an agent of the company is told, and one that only speaks of that agent, with words behind its name
+  if (crew) { add(111, 'WhatWePay', 1, 'What we pay\n\nBy the hour, twice a month.\n@Skill\n@Recruiter\n;@Superhost', [[MENTION, SKILL], [MENTION, RECRUITER], [ONLY, SPACE]]); add(112, 'WhoToAsk', 1, 'Would you like to work here?\n\nWrite to our office.\n@Skill\n@Recruiter answers there\n;@Superhost', [[MENTION, SKILL], [MENTION, RECRUITER, 'answers there'], [ONLY, SPACE]]); }
   // what the site works by: written by an administrator, by the site in its own name, and by somebody who may not
   if (core) add(204, 'FindASkill', MENCH, 'Find a skill\n\nIt looks for one.\n@Skill\n@Skill', [[MENTION, SKILL]]);      // (what the site wrote for no space and no app)
   if (core) for (const [id, tag, by] of [[201, 'AnswerInIdeas', 1], [202, 'GoOnWithATalk', MENCH], [203, 'MyOwnRule', 555]]) add(id, tag, by, tag + '\nWhenever.\n\nSo.\n@Skill\n@MENCH', [[MENTION, SKILL], [MENTION, MENCH]]);
@@ -129,8 +131,8 @@ function world({ loop = false, core = false, said = [], offers = false, old = fa
   };
   return { q, intents, made, answers };
 }
-function app({ loop = false, core = false, old = false, said = [], offers = false, runs = true, me = ME, choices = { rows: LISTINGS.map(l => ({ ...l, t: 'Listing ' + l.id, parent: l.pid ? 'Listing 9' : '', multi: l.id === 9 || undefined })) } } = {}) {
-  const { q, made, answers, intents } = world({ loop, core, said, offers, old }), wrote = [], told = [], pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await q(sql, args) }), release: () => {} }) };
+function app({ loop = false, core = false, old = false, said = [], offers = false, crew = false, runs = true, me = ME, choices = { rows: LISTINGS.map(l => ({ ...l, t: 'Listing ' + l.id, parent: l.pid ? 'Listing 9' : '', multi: l.id === 9 || undefined })) } } = {}) {
+  const { q, made, answers, intents } = world({ loop, core, said, offers, old, crew }), wrote = [], told = [], pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await q(sql, args) }), release: () => {} }) };
   const pub = { Say, lookup: async () => new Map(), named: body => body, publish: async (pool, q2, o) => { wrote.push(o); return { hashtag: 'NewSkill', id: 900 }; } };
   require('../spaces').stub([{ id: SPACE, handle: 'Superhost', people: { 1: 'admin', 99: 'member' } }]);
   const spacesApp = { among: async ids => new Set(ids.filter(id => [SPACE, OTHER, MENCH].includes(id))), mine: async m => [{ id: SPACE, handle: 'Superhost', name: 'Superhost Management', cover: '', runs: runs && m.id === 1, runners: [runs ? 1 : 7], members: [{ id: 1, role: 'admin' }, { id: 99, role: 'member' }], connections: [{ id: CONN, kin: [11], handle: 'GuestyCanada', name: 'Guesty Canada', app: 'Guesty' }] }
@@ -140,7 +142,7 @@ function app({ loop = false, core = false, old = false, said = [], offers = fals
   // what a limited intent opens to: the people placed under the space (the stand-in's members), as the site's own rule would say
   const mayOpen = async (rows, m) => new Set(rows.filter(r => [1, 99].includes(m.id) && r.hashtag !== 'NoteToAnn').map(r => String(r.id)));
   const many = { look: async () => ({ own: new Set(intents.keys()), counts: new Map([[GUESTY, 12]]), n: 12 }), apps: async () => [{ id: GUESTY, handle: 'Guesty', name: 'Guesty' }], part: async x => ({ n: 12, more: true, rows: [{ id: 900, hashtag: 'MakeAList', body: 'Make a list\n\nIt makes one in Guesty.\n@Skill\n@Guesty\n@Changes', apps: [GUESTY], effect: 'changes' }], asked: x }) };
-  const a = make({ q, pool, pub, pms, many, models: async ids => ids.filter(id => id === BOT).map(id => ({ id })), askable: async ids => (ids.includes(BOT) ? ['Claude'] : []), bareOf: async body => body.split('\n+#')[0], tell: (id, what) => told.push([id, what.title, what.body, what.to]), page: async () => '/apps?tab=skills&status=suggested', decided: async id => told.push(['the engine', id]), spacesApp, portfolio: { genieChoices: async (m, conns) => conns.includes(CONN) ? choices : { rows: [] } }, born, mayOpen, LIMITS: [ONLY], byWhom: async () => (core ? [1] : []) });
+  const a = make({ q, pool, pub, pms, many, models: async ids => ids.filter(id => id === BOT).map(id => ({ id })), askable: async ids => (ids.includes(BOT) ? ['Claude'] : []), agents: async ids => new Set(ids.filter(id => id === RECRUITER)), bareOf: async body => body.split('\n+#')[0], tell: (id, what) => told.push([id, what.title, what.body, what.to]), page: async () => '/apps?tab=skills&status=suggested', decided: async id => told.push(['the engine', id]), spacesApp, portfolio: { genieChoices: async (m, conns) => conns.includes(CONN) ? choices : { rows: [] } }, born, mayOpen, LIMITS: [ONLY], byWhom: async () => (core ? [1] : []) });
   return { a, wrote, made, told, answers, intents };
 }
 const refused = async (p, re) => { try { await p; } catch (e) { assert.ok(e instanceof Say, 'a Say, not ' + e.message); assert.match(e.message, re); return; } assert.fail('it went through'); };
@@ -270,6 +272,11 @@ t('a loop that is a skill is listed, and Genie never answers a guest by it', asy
 });
 t('how a company pays its people is a skill of its own work too, and no guest is told of it', () => {
   const { inHouse, isLoop } = require('./7704290'), K = { loops: 5, payroll: 6 }; assert.deepStrictEqual([[5], [6], [7], []].map(names => [inHouse({ names }, K), isLoop({ names }, K)]), [[true, true], [true, false], [false, false], [false, false]]); assert.strictEqual(inHouse({ names: [6] }, { loops: 5, payroll: 0 }), false);
+});
+t('what a company tells an agent is that agent\'s: it is listed, and no guest is told of it. One that only speaks of the agent is a skill for guests like any other', async () => {
+  const { a } = app({ crew: true }), [p] = await a.spacesOf(ME), list = (await a.forSpace(p, LISTINGS)).map(s => s.hashtag), all = await a.all();
+  assert.deepStrictEqual(list, ['WhoToAsk', 'S3d19ce333b2a7e', 'LateCheckoutRoom', 'LateCheckout']); assert.deepStrictEqual(all.filter(s => s.agents.length).map(s => [s.hashtag, s.agents]), [['WhatWePay', [RECRUITER]]]);
+  const its = (await a.list(ME)).skills.find(s => s.tag === 'WhatWePay'); assert.ok(its && !its.waits, 'it stands in the space, and is in force there');
 });
 t('what an AI model writes as a skill is a suggestion: it waits for whoever runs the space it names, or else for whoever asked, however well it is written', async () => {
   const { a, made } = app({ offers: true }), waits = async me => Object.fromEntries((await a.list(me)).skills.filter(s => s.waits).map(s => [s.tag, s.waits.map(w => w.space + (w.yours ? ' yours' : '') + (w.self ? ' self' : '')).join()])), [p] = await a.spacesOf(ME);

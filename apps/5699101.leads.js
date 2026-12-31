@@ -135,7 +135,7 @@ module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], rem
     if (!me) return { signin: true }; const t = await ids(), a = t && (await agents()).find(x => low(x.handle) === low(h)); if (!a) return { ok: false, error: Sx('SayThatAgentIsNotHereAnyMore', "That {agent} is not here any more") };
     const { asks, names } = (await crew.linked([a], { me: me.id })).get(a.id), at = await born.idsOf(q, ['WebSearch', 'ConnectorGroups']), web = names.some(x => x.id === N(at.websearch)), many = new Map(); if (web) for (const x of await homes(me).catch(() => [])) if (x.city) many.set(x.city, (many.get(x.city) || 0) + 1);
     const through = !web && names.length > 0 && (await mench.links(q, { entity_out: names.map(x => x.id), type: INCLUDE, alone: true, if: `EXISTS (SELECT 1 FROM mench.active_links g WHERE g.entity_in = :groups AND g.entity_out = l.entity_in AND g.type = ${INCLUDE} AND g.intent_in IS NULL AND g.intent_out IS NULL)`, given: { groups: N(at.connectorgroups) || 0 } }, '1', '', 1)).length > 0;
-    return { ok: true, agent: { ...card(a, t), says: a.about, asks, cities: [...many].sort((x, y) => y[1] - x[1]).slice(0, 4).map(x => x[0]), once: through || undefined }, ai: await answers(me, a).catch(() => null) };
+    return { ok: true, agent: { ...card(a, t), says: a.about, asks, cities: [...many].sort((x, y) => y[1] - x[1]).slice(0, 6).map(x => x[0]), once: through || undefined }, ai: await answers(me, a).catch(() => null) };
   }
 
   /** Rows that are brought in, [{ n: which row, values }]: how many were made, how many were there already, who was left out and why, and what was left out of whom */

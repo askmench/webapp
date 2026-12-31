@@ -18,11 +18,11 @@
    Somebody who tries often is not listened to for an hour. What stands in a field that nobody sees was written by a program: it is thanked, and kept nowhere. */
 const mench = require('../interactions'), spaces = require('../spaces'), often = require('../often'), together = require('../together'), zones = require('../zones'), sitekey = require('../sitekey');
 const Sx = require('../say');
-const { INCLUDE } = require('../ids'), { like, cities } = require('./5699101.earns');
+const { INCLUDE } = require('../ids'), { like, cities, table } = require('./5699101.earns');
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^[@#]/, '').trim(), one = (s, most = 200) => String(s ?? '').replace(/\u0000/g, '').replace(/\s+/g, ' ').trim().slice(0, most);
 /** what the code calls each page → the handle it was born with, and what somebody who sends it would be */
 const PAGES = { join: ['Join', 'TeamUsers'], earn: ['Earn', 'HomeOwners'], guestlist: ['GuestList', 'Guests'] };
-const MOST = require('../numbers')({ sent: 'SentFromOneAddressAnHour', page: 'SentThroughOnePageAnHour', seen: 'EstimatesAnHour', text: 'CharactersInAnImportedField' }), SAYS = 500;
+const MOST = require('../numbers')({ sent: 'SentFromOneAddressAnHour', page: 'SentThroughOnePageAnHour', seen: 'EstimatesAnHour', text: 'CharactersInAnImportedField' }), SAYS = 500, SOON = 2000;
 const keyOf = v => Object.keys(PAGES).find(k => k === low(v) || low(PAGES[k][0]) === low(v)) || '';
 /** a sum as it is said to whoever asked: CA$2,900 */
 const money = (v, cur) => { try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(v); } catch (e) { return N(v).toLocaleString('en-US') + ' ' + cur; } };
@@ -58,7 +58,7 @@ module.exports = ({ q, pool, pub, born, leads, earns, homes = async () => [], me
   /** The homes a space looks after, each with what it earned: of those whoever runs the page reads, the ones that came in for this space, for one above it or for one under it. null while they are still being read */
   async function homesOf(me, p, s) {
     const all = await earns.of(me); if (!all) return null; const near = new Set([s.id, ...spaces.above(p, s.id), ...spaces.under(p, s.id, true)].map(N));
-    const its = new Set((await homes(me)).filter(h => (h.at || []).some(x => near.has(N(x)))).flatMap(h => (h.all || [h]).map(x => N(x.id)))); return all.filter(x => its.has(N(x.id)));
+    const its = new Set((await homes(me)).filter(h => (h.at || []).some(x => near.has(N(x)))).flatMap(h => (h.all || [h]).map(x => N(x.id)))); return all.filter(x => x.ids.some(id => its.has(N(id))));
   }
 
   /** GET /api/leadpage?of=&space=: what a page shows whoever opens it, with an account or without one */
@@ -123,13 +123,14 @@ module.exports = ({ q, pool, pub, born, leads, earns, homes = async () => [], me
 
   /* ---------- for whoever runs the space ---------- */
   const signedIn = me => { if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
-  /** GET /api/people/pages?space=: the pages of a space its reader runs, how each stands and its address. With none named: the first of theirs that has one open, else the one their homes came in for */
+  /** GET /api/people/pages?space=: the pages of a space its reader runs, how each stands and its address. With none named: the first of theirs that has one open, else the one most of their homes came in for. Of several, since what came in
+      for a space came in for the ones it is shared with above it too: the one whose site this is, or else the one furthest down */
   async function mine(site, me, want = '') {
     signedIn(me); const t = await ids(); if (!Object.values(t.of).every(Boolean)) return { ok: true, ready: false }; const p = await spaces.now(), how = spaces.stand(p, me.id), its = spaces.order(p).map(id => p.byId.get(id)).filter(s => !s.archived && how.runs.has(s.id) && (how.opens.has(s.id) || how.in.has(s.id)));
     if (!its.length) return { ok: true, ready: true, spaces: [] };
     const open = new Set((await mench.links(q, { entity_in: Object.values(t.of), type: INCLUDE, entity_out: its.map(s => s.id), alone: true }, 'l.entity_out')).map(l => N(l.entity_out))), many = new Map(); if (!low(want) && !open.size) for (const h of await homes(me).catch(() => [])) for (const id of h.at || []) many.set(N(id), (many.get(N(id)) || 0) + 1);
-    const s = its.find(x => low(x.handle) === low(want)) || its.find(x => open.has(x.id)) || [...its].sort((a, b) => (many.get(b.id) || 0) - (many.get(a.id) || 0))[0], on = await opened(s.id), where = await postal(s.id), here = new Set(its.map(x => x.id)), hear = (await leads.listeners(me, s.id)).length;
-    return { ok: true, ready: true, space: s.handle, spaces: its.map(x => ({ h: x.handle, name: x.name, deep: spaces.above(p, x.id).filter(id => here.has(id)).length })), address: where ? where.text : '', hear, pages: await Promise.all(Object.keys(PAGES).map(async k => ({ k, name: await nameOf(t.of[k]), on: !!on[k], says: (on[k] || {}).says || '', at: await addressOf(p, s, k, site) }))) };
+    const s = its.find(x => low(x.handle) === low(want)) || its.find(x => open.has(x.id)) || [...its].sort((a, b) => (many.get(b.id) || 0) - (many.get(a.id) || 0) || (many.size ? (b.id === N(site.id)) - (a.id === N(site.id)) || spaces.above(p, b.id).length - spaces.above(p, a.id).length : 0))[0], on = await opened(s.id), where = await postal(s.id), here = new Set(its.map(x => x.id)), hear = (await leads.listeners(me, s.id)).length, tells = await Promise.race([homesOf(me, p, s).catch(() => null), new Promise(done => setTimeout(done, SOON, null))]);      // (tells: what @Earn tells an owner today, so that whoever turns it on has read it; null while the bookings are still being read)
+    return { ok: true, ready: true, space: s.handle, spaces: its.map(x => ({ h: x.handle, name: x.name, deep: spaces.above(p, x.id).filter(id => here.has(id)).length })), address: where ? where.text : '', hear, pages: await Promise.all(Object.keys(PAGES).map(async k => ({ k, name: await nameOf(t.of[k]), on: !!on[k], says: (on[k] || {}).says || '', at: await addressOf(p, s, k, site), ...(k === 'earn' ? { tells: tells && table(tells) } : {}) }))) };
   }
   /** GET /api/people/pages?space=&list=1: whom an offer may go to, and what every one of them has to end with */
   async function list(site, me, want) {

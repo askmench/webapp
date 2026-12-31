@@ -3,26 +3,41 @@
 /* Of the homes somebody looks after, by the city they stand in and how many bedrooms they have: what one earned a month in the last year, what a night cost and how many nights were booked. It is what an estimate for a
    home like them rests on: the agent that makes one is told it (apps/5699954.lookin.js), and so is the page that asks an owner about their home (apps/5699101.pages.js).
 
-   A home counts where its first stay began at least LEAST.nights ago. Its nights are counted from then on, a year back at the most, and what they earned is the fare of the stay alone: no cleaning, no taxes. Where fewer
-   than LEAST.homes are alike no number is said (`few`): a stranger who asks for an estimate is never told what one home earned. The arithmetic of nights is the Pace Report's (apps/7930787.pace.js). */
-const P = require('./7930787.pace');
+   A home   is a listing of a whole home: of one of the room types under @RoomTypesOfAWholeHome, since a room in somebody's home earns far less than one. One that is listed more than once is one home, and each of its stays
+            counts once: its listings close with one another and have as many bedrooms. It counts while one of its listings is on for Genie, active and shown to guests, and where its first stay began at least LEAST.nights ago
+   earned   the fare of its stays alone, no cleaning and no taxes, over the nights it could be booked: from that first stay on, a year back at the most, without those its owner stayed there themselves, and those that another
+            listing of the same place took, as a whole house does those of its suites
+   too few  where fewer than LEAST.homes are alike, each in a place of its own, no number is said (`few`): a stranger who asks for an estimate is never told what one home earned
+
+   The arithmetic of nights is the Pace Report's (apps/7930787.pace.js). */
+const mench = require('../interactions'), P = require('./7930787.pace'), { joined } = require('./3900242'), { INCLUDE } = require('../ids');
 const LEAST = require('../numbers')({ nights: 'NightsAnEstimateRestsOn', homes: 'HomesAnEstimateRestsOn' });
-const N = Number, YEAR = 365, MONTH = YEAR / 12, KEPT = 6 * 3600000;
+const N = Number, YEAR = 365, MONTH = YEAR / 12, KEPT = 6 * 3600000, WHOLE = 'RoomTypesOfAWholeHome';
 const cityOf = where => String(where || '').split(',')[0].trim(), low = s => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const round = v => { const k = v >= 1000 ? 50 : 10; return Math.round(v / k) * k; };      // an estimate is no invoice: the next 50, or the next 10 of a small one
 
-/** Each home for itself, out of what the bookings say (paces, apps/3900176.js): [{ id, city, beds, cur, nights, sold, rate, month }] */
-function each(got) {
-  const today = P.dayNo([...got.day.values()].sort()[0] || new Date().toISOString()), unit = P.unitsOf(got, today), out = [];
-  for (const l of got.listings) { if (l.multi || l.off || l.inactive || !l.where) continue; const u = unit(l.id), from = Math.max(today - YEAR, u.since || today), nights = today - from; if (nights < LEAST.nights) continue;
-    const w = P.windowOf(P.nightsOf([u], from, today, today, false)); if (!w.sold || !w.earned) continue; const cur = (u.stays.find(s => s.cur) || {}).cur || l.cur; if (!cur) continue;
-    out.push({ id: l.id, city: cityOf(l.where), beds: l.beds === null || l.beds === undefined ? null : N(l.beds), cur, nights, sold: w.sold, rate: w.rate, month: w.earned / nights * MONTH }); }
+/** The listings of whole homes, those of one home together: [{ its: its listings, place: what stands for all that is listed of the same place }]. `whole`: the room types of a whole home, by name; null where nobody said which */
+function homesIn(got, whole = null) {
+  const rooms = got.rooms || new Map(), is = l => { const has = rooms.get(l.id) || []; return !whole || !has.length || has.some(x => whole.has(low(x))); }, at = new Map(got.listings.filter(l => !l.multi && l.where && is(l)).map(l => [l.id, l])), out = new Map();
+  const shut = got.closes.filter(l => l.kind === 'CalendarSync' && at.has(l.a) && at.has(l.b)), home = joined(shut.filter(l => at.get(l.a).beds === at.get(l.b).beds)), place = joined(shut);
+  for (const l of at.values()) { const k = home(l.id), had = out.get(k); if (had) had.its.push(l); else out.set(k, { its: [l], place: place(l.id) }); } return [...out.values()];
+}
+/** Each home for itself, out of what the bookings say (paces, apps/3900176.js): [{ ids: its listings, place, city, beds, cur, nights: how many it could be booked, sold, rate, month }] */
+function each(got, whole = null) {
+  const today = P.dayNo([...got.day.values()].sort()[0] || new Date().toISOString()), unit = P.unitsOf(got, today), hidden = got.unlisted || new Set(), out = [];
+  for (const { its, place } of homesIn(got, whole)) {
+    if (!its.some(l => !l.off && !l.inactive && !hidden.has(l.id))) continue;
+    const all = its.map(l => unit(l.id)), own = all.flatMap(u => u.stays), mine = new Set(own.map(s => s.h)), first = own.filter(s => !s.c).reduce((t, s) => Math.min(t, s.a), today);
+    const away = all.flatMap(u => u.via).filter(s => !mine.has(s.h)).map(s => ({ ...s, own: true }));      // (a night another listing took: closed, as one its owner stayed there)
+    const w = P.windowOf(P.nightsOf([{ stays: [...own, ...away] }], Math.max(today - YEAR, first), today, today, false)), { beds, where } = its[0], { cur } = own.find(s => s.cur) || its[0]; if (w.nights < LEAST.nights || !w.sold || !w.earned || !cur) continue;
+    out.push({ ids: its.map(l => l.id), place, city: cityOf(where), beds: beds === null || beds === undefined ? null : N(beds), cur, nights: w.nights, sold: w.sold, rate: w.rate, month: w.earned / w.nights * MONTH });
+  }
   return out;
 }
 const at = (list, share) => { const s = [...list].sort((a, b) => a - b), i = (s.length - 1) * share, a = Math.floor(i); return s[a] + (s[Math.min(a + 1, s.length - 1)] - s[a]) * (i - a); };
 /** Several homes as one line: { homes, low, middle, high (a month), rate, booked (percent), cur }, or { homes, few: true } where they are too few to say. In the money most of them earn */
 function summed(some) {
-  const by = new Map(); for (const x of some) by.set(x.cur, [...(by.get(x.cur) || []), x]); const list = [...by.values()].sort((a, b) => b.length - a.length)[0] || []; if (list.length < LEAST.homes) return { homes: list.length, few: true };
+  const by = new Map(); for (const x of some) by.set(x.cur, [...(by.get(x.cur) || []), x]); const list = [...by.values()].sort((a, b) => b.length - a.length)[0] || [], places = new Set(list.map(x => x.place)).size; if (places < LEAST.homes) return { homes: places, few: true };
   const months = list.map(x => x.month), nights = list.reduce((t, x) => t + x.nights, 0), sold = list.reduce((t, x) => t + x.sold, 0);
   return { homes: list.length, low: round(at(months, 0.25)), middle: round(at(months, 0.5)), high: round(at(months, 0.75)), rate: Math.round(at(list.map(x => x.rate), 0.5)), booked: Math.round(sold / nights * 100), cur: list[0].cur };
 }
@@ -40,11 +55,12 @@ function table(homes) {
 function cities(homes) { const by = new Map(); for (const x of homes) if (x.city) by.set(x.city, (by.get(x.city) || 0) + 1); return [...by].filter(([, n]) => n >= LEAST.homes).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(x => x[0]); }
 
 /* `paces`: the stays of a member's homes (apps/3900176.js) */
-module.exports = ({ paces, now = Date.now }) => {
+module.exports = ({ q, born, paces, now = Date.now }) => {
+  const types = async () => { const list = N(await born.idOf(q, WHOLE).catch(() => 0)), rows = list ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: list, type: INCLUDE, alone: true }, `coalesce(nullif(u.name, ''), u.handle) AS name`) : []; return rows.length ? new Set(rows.map(r => low(r.name))) : null; };
   const kept = new Map();      // by the member: a year of nights is counted anew every few hours
   /** the homes of this member, each for itself. null while their bookings are still being read */
   async function of(me) {
-    const had = kept.get(N(me.id)); if (had && now() - had.at < KEPT) return had.homes; const got = await paces(me, [], {}); if (!got) return null; const homes = got.none ? [] : each(got);
+    const had = kept.get(N(me.id)); if (had && now() - had.at < KEPT) return had.homes; const got = await paces(me, [], {}); if (!got) return null; const homes = got.none ? [] : each(got, await types());
     kept.set(N(me.id), { at: now(), homes }); if (kept.size > 50) kept.delete(kept.keys().next().value); return homes;
   }
   return { of, like: async (me, city, beds) => { const homes = await of(me); return homes && like(homes, city, beds); }, table: async me => { const homes = await of(me); return homes && table(homes); } };

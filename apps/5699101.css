@@ -162,6 +162,12 @@
 .lpset .lpone > span { display: grid; flex: 1; gap: 3px; min-width: 0; }
 .lpset .lpone small { color: var(--muted); font-size: 13.5px; line-height: 1.45; }
 .lpset .lmesw { margin-top: 3px; }
+.lptells summary { color: var(--blue); font-size: 14px; cursor: pointer; }
+.lptells ul { margin: 8px 0; padding: 0; list-style: none; }
+.lptells li { display: grid; grid-template-columns: 1fr auto; gap: 1px 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.lptells li:first-child { border-top: 0; }
+.lptells li small { grid-column: 2; color: var(--muted); font-size: 12.5px; text-align: right; }
+.lptells p { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .lplink { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0; }
 .lplink a { min-width: 0; color: var(--blue); overflow-wrap: anywhere; }
 .plasksay { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }

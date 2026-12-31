@@ -102,6 +102,11 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
       a.spaces.push({ id: N(t.id), handle: t.handle, name: t.name }); out.set(a.id, a); }
     return [...out.values()].slice(0, MOST.agents);
   }
+  /** Which of these entities are agents, whoever may ask them: one that stands in a group of those everybody may ask, or one a member made. A Set of ids @param {number[]} some */
+  async function among(some) {
+    const [{ of }, at] = await Promise.all([store.held(), ids()]), rest = some.map(N).filter(id => !of.has(id)), made = rest.length && at[BORN.list] ? await mench.links(q, { entity_in: at[BORN.list], entity_out: rest, type: INCLUDE, alone: true }, 'DISTINCT l.entity_out AS id') : [];
+    return new Set([...some.map(N).filter(id => of.has(id)), ...made.map(r => N(r.id))]);
+  }
   // whom a member may ask: their own first, then those shared with a space of theirs, then those everybody may ask
   const near = async me => { const [own, shared] = await Promise.all([mine(me), theirs(me)]); return [...own, ...shared]; };
   const usable = async me => { const [own, all] = me ? await Promise.all([near(me), store.held()]) : [[], { of: new Map() }]; return [...own, ...[...all.of.values()].filter(a => !own.some(x => x.id === a.id))]; };
@@ -412,7 +417,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   /* The agents that answer whoever asks them with an AI model they were given, for the menu of the New window (server.js, aiList): those whoever runs Mench made, in the order they stand in. One a member made is found in Marketplace and by
      its handle, since a model its maker gives it is no reason to stand in everybody's window. [{ id, handle, name, cover, about }] */
   const answering = async (most = 6) => { const all = models ? [...(await store.held()).of.values()].filter(a => !a.since) : [], given = all.length ? await models.given(await Promise.all(all.map(asGiven))) : new Map(); return all.filter(a => given.has(a.id)).slice(0, most).map(a => ({ id: a.id, handle: a.handle, name: a.name, cover: a.cover, about: store.short(a) })); };
-  return { shelf, one, lately, faces, ready, whyNot, says, asGiven, givesMost, makerPays, answering, store, reach, armed, onWeb, roleOf, told, near, toldOutside, offered, mine, usable, asked, chosen, modelOf, usesOf, limitOf, over, notebookOf, intentKeep, loopBooks, loopBook, loopKeep, loopAct, page, act, count };
+  return { shelf, one, lately, faces, ready, whyNot, says, asGiven, givesMost, makerPays, answering, store, reach, armed, onWeb, roleOf, told, near, toldOutside, offered, mine, usable, among, asked, chosen, modelOf, usesOf, limitOf, over, notebookOf, intentKeep, loopBooks, loopBook, loopKeep, loopAct, page, act, count };
 };
 
 module.exports = Object.assign(agentsOf, { BORN, MOST, roleText, loopText, intentOf, nameOf });
