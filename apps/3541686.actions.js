@@ -8,7 +8,7 @@
    (@ActionsThatCount, @ActionsOnlyShown): moving one from the one to the other is all it takes, and one that stands in neither is not shown
      task      gave them a task                      +@ or _@ (given.js) at an intent that references @todo
      sign      asks them to sign                     any other reference to them, where the intent asks for a signature
-     mention   named them                            any other reference to them. Not a message of a chat, nor what a connection brought in, nor what an AI feature kept
+     mention   named them                            any other reference to them. Not a message of a chat, nor what a connection brought in, nor what an AI model read for them, nor what an AI feature kept
      reply     answered an intent of theirs          or commented on a task that is theirs to do. One that names them too is told once, as this
      closed    finished or called off a task         that they wrote or do (what @CompletedTasks lists); state: set it to anything else
      handed    gave a task they wrote to another     or took it
@@ -40,10 +40,10 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, men
   // the references that put somebody on an intent, and the ones among them that give a task
   const MARKS = () => [MENTION, INCLUDES_ANY, INCLUDES_ALL, ...given.TYPES()], GIVES = () => given.TYPES();
   const known = () => made('what Messages reads of what was done', async () => {
-    const STATES = require('./3900164.pmsmodel').TASK.states, at = await born.idsOf(q, ['todo', 'DueDate', ...STATES, 'CompletedTasks', 'AgreementSign', 'PMSMessageAt', 'PMSRecordPrint', 'AIFeatures', 'ActionsThatCount', 'FailedAnswer', 'ToBeErased', 'AsksToBeErased', 'PMSChanges']);
+    const STATES = require('./3900164.pmsmodel').TASK.states, at = await born.idsOf(q, ['todo', 'DueDate', ...STATES, 'CompletedTasks', 'AgreementSign', 'PMSMessageAt', 'PMSRecordPrint', 'PMSActions', 'AIFeatures', 'ActionsThatCount', 'FailedAnswer', 'ToBeErased', 'AsksToBeErased', 'PMSChanges']);
     const under = async id => (id ? await mench.links(q, { entity_in: id, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out AS id') : []).map(r => N(r.id));
     const states = STATES.map(s => N(at[s.toLowerCase()])).filter(Boolean), done = (await under(at.completedtasks)).filter(id => states.includes(id)), [first] = at.actionsthatcount ? await mench.interactions(q, { id: at.actionsthatcount }, 'floor(extract(epoch FROM time))::bigint AS s') : [];
-    return { todo: N(at.todo) || 0, due: N(at.duedate) || 0, states, done: done.length ? done : states.slice(2), sign: N(at.agreementsign) || 0, brought: [at.pmsmessageat, at.pmsrecordprint].map(N).filter(Boolean), kept: await under(at.aifeatures),
+    return { todo: N(at.todo) || 0, due: N(at.duedate) || 0, states, done: done.length ? done : states.slice(2), sign: N(at.agreementsign) || 0, brought: [at.pmsmessageat, at.pmsrecordprint, at.pmsactions].map(N).filter(Boolean), kept: await under(at.aifeatures),
       since: N(at.actionsthatcount) || 0, sinceAt: first ? N(first.s) : 0, missed: N(at.failedanswer) || 0, erased: N(at.tobeerased) || 0, asksErased: N(at.askstobeerased) || 0, changes: N(at.pmschanges) || 0 };
   });
   /** Which kinds count as new, and which are only shown, as Mench lists them today */
