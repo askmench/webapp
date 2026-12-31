@@ -395,6 +395,10 @@ dd .tterm b { font-weight: 600; }
 .tckbody p:last-child { margin-bottom: 0; }
 .tckbody .tref { color: var(--muted); }
 .tckbody .media { margin-top: 8px; max-width: 420px; }
+.tyn { display: flex; flex: 1 1 100%; gap: 8px; margin: 6px 0 2px; }
+.tyn .btn { min-width: 64px; justify-content: center; }
+.tyn .btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.tynbar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0 0 10px; font-weight: 600; }
 .ivtask { margin: 0 0 14px; }
 .ttells { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
 .ttells .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: 0 1 auto; }

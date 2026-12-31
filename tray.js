@@ -62,7 +62,6 @@ module.exports = {
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ apart: [
     // what is kept follows every interaction (memory.js), so nothing asks after how long it is read again
-    ['IntentLimits', 'MinutesPointsAreKept'], ['GenieLimits', 'SecondsTheLawIsKept'],
   ],
   /** @type {any[][]} */ moved: [],
   /** @type {any[][]} */ merged: [],
@@ -95,6 +94,12 @@ module.exports = {
     { intent: 'ReadMenchFromMemory', by: '', was: "(and not constantly read from the database to slow the codebase down).\"",
       now: "(and not constantly read from the database to slow the codebase down).\"\nShervin, 31 December 2026: \"If a certain logic is used frequently, it needs to be cached locally but still synchronized with the {Mench} interactions\"" },
     { intent: 'KnowWhoMayChangeWhat', was: 'and lose its rights within a minute of its being taken back.', now: 'and lose its rights the moment it is taken back.' },
+    // a task that asks a yes or a no of each of its steps (apps/3897375.js), as the one list of what is left does
+    { handle: 'YesOrNo', was: 'The two answers of a question that has only two.', now: 'The two answers of a question that has only two. {A task} that names this on a line of its own asks one of them of each of its {steps}.' },
+    { intent: 'GiveWorkAndSeeItDone', was: '- Whoever has a task does the work of it:', now: '- To ask somebody what is to be done, write @\u2060YesOrNo on a line of its own in the {task} you give them. Each of its {steps} then has a Yes and a No, and the {task} opens on the ones that wait for an answer. A No takes the {step} out of the way.\n- Whoever has {a task} does the work of it:' },
+    { intent: 'WorkFromTheOneListOfWhatIsLeft', by: '', was: 'Each of its steps says what is to be done and what was decided about it.', now: 'Each of its {steps} says what is to be done, what was decided about it, and what whoever has the {task} said to it: `said` is `yes`, `no`, or missing while nobody has answered.' },
+    { intent: 'WorkFromTheOneListOfWhatIsLeft', by: '', was: '2. Build only what the member you work for said yes to. What is Working is somebody\'s already: leave it to them.', now: '2. Build only what has a yes. What has a no is over: nobody offers it again. What is Working is somebody\'s already: leave it to them.' },
+    { intent: 'WorkFromTheOneListOfWhatIsLeft', by: '', was: '5. What you find on the way and leave undone goes on the list the same day:', now: '5. What you want a yes or a no for goes on the list too, and in no list of your own: its first line says what it is, the next one or two what they get and what it costs them. Then give them https://mench.com/tasks/WorkThroughWhatIsLeft, which opens on what waits for an answer. What they answer you elsewhere you say there the same minute, in a browser where they are signed in (`POST /api/tasks/state` with `task`, `step` and `say`).\n6. What you find on the way and leave undone goes on the list the same day:' },
     // two more things that are kept: which emails and texts went out (apps/7817864.reach.js, wentOut), and the day a key was last used (apps/3901682.keys.js). The owner read both lines before they were
     { intent: 'PrivacyWhatWeKeep', was: 'All of this is kept as a list of', now: '- Emails and texts we send you: which one it was and when it went. Not what it said.\n- Keys you make for other apps: the day each was last used.\nAll of this is kept as a list of' },
     // Genie AI answers from the listing and the stay where no skill fits, leaves only the rest to a person, and says which facts it went by (apps/7704294.js)

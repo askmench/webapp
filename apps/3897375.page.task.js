@@ -27,7 +27,7 @@
     const d = taskWin(), again = d.open && low(tk.open) === low(tag);
     tk.open = tag;
     if (!again) {
-      taskMenuClose(); taskPopClose(); Object.assign(tk, { cur: null, tab: '', past: null, span: '' });
+      taskMenuClose(); taskPopClose(); Object.assign(tk, { cur: null, tab: '', past: null, span: '', only: null, now: new Set() });
       d.innerHTML = taskHead(icon('list-check'), '#' + tag) + '<p class="dim tload">' + Hx('SayOpeningTheTask9v8z', "Opening the {task}…") + '</p>';
       if (!d.open) d.showModal();
     }
@@ -118,7 +118,7 @@
     return { text: kept.join('\n').replace(/\n{3,}/g, '\n\n').trim(), alone };
   }
   function taskWords(t) {
-    const said = new Set([H('todo'), H('DueDate'), H('StartAfter'), t.space ? t.space.handle : '', ...(t.terms || []).map(x => x.handle), ...t.people.map(u => u.handle)].map(low)), w = plainWords(t.text, { said, steps: new Set((t.steps || []).map(s => low(s.hashtag))) });
+    const said = new Set([H('todo'), H('DueDate'), H('StartAfter'), H('YesOrNo'), t.space ? t.space.handle : '', ...(t.terms || []).map(x => x.handle), ...t.people.map(u => u.handle)].map(low)), w = plainWords(t.text, { said, steps: new Set((t.steps || []).map(s => low(s.hashtag))) });
     const body = rich(w.text, t.known, t.files, undefined, undefined, undefined, '', undefined, editsOf(t)), about = (t.about || []).filter(u => !u.listing && w.alone.has(low(u.handle))), html = w.text || body.media.length ? '<div class="text tdesc">' + body.html + mediaOf({ files: body.media }, body.media) + '</div>' : '';
     return !html && !about.length ? '' : '<section class="tsec tdescsec"><h3>' + Hx('SayDescription', "Description") + '</h3>' + html
       + (about.length ? '<p class="tabout">' + about.map(taskNames).join('') + '</p>' : '') + '</section>';
@@ -150,7 +150,10 @@
 
   /* The checklist: the tree the task leads to, every level of it, each under the one it belongs to. A line is a box that is checked (Finished) or not (Pending), its title, then everything it says, its photos and its
      videos, right there. A press anywhere on it checks it or takes the check off: nothing on it leads away, but a web address written in it, which opens in a new tab. When it was checked stands behind it, as Mench
-     has recorded it, with whoever checked it. A line with others under it (an area, or a task of its own) is checked by itself once all of them are, and taken off once one of them is again. */
+     has recorded it, with whoever checked it. A line with others under it (an area, or a task of its own) is checked by itself once all of them are, and taken off once one of them is again.
+
+     A task that asks a yes or a no of each step (it names @YesOrNo) has both beside every line with nothing under it, for whoever may check it. It opens on the ones that wait for an answer, under what they belong to
+     (tk.only); one that was just answered (tk.now) stays in sight, so that a press on the other takes its place. */
   function taskSteps(t) {
     const steps = t.steps || [], prog = t.progress, tags = new Set(steps.map(s => low(s.hashtag))), isOn = s => isDone(s.state), inert = html => html.replace(/<a\b(?![^>]*target="_blank")[^>]*>([\s\S]*?)<\/a>/g, '<span class="tref">$1</span>');
     // The next one to do is the first that is not done with nothing open under it, so the way through reads from the top: an area's items, the area, the next area
@@ -158,7 +161,12 @@
     const nextAt = taskClosed(t) ? -1 : steps.findIndex((s, i) => !isOn(s) && s.may && !(s.task && s.steps && s.steps[0] < s.steps[1]) && !openUnder(i));
     const words = s => { const w = plainWords(s.text, { said: new Set((s.terms || []).map(x => low(x.handle))), steps: tags }), b = rich(w.text, s.known, s.files, 'task'), html = inert(b.html).replace(/<p>\s*<\/p>/g, '').trim(), media = b.media && b.media.length ? mediaOf({ files: b.media }, b.media) : '';
       return html || media ? '<div class="tckbody text">' + html + media + '</div>' : ''; };
-    const step = (s, i) => { const on = isOn(s), kids = i + 1 < steps.length && steps[i + 1].depth > s.depth, name = s.title || '#' + s.hashtag, next = i === nextAt, can = !!s.may && !kids && (!s.ask || !!s.ask.answer || on);
+    const leaf = i => !(i + 1 < steps.length && steps[i + 1].depth > steps[i].depth), waits = i => !!t.yn && !!steps[i].may && leaf(i) && !steps[i].said && steps[i].state === 'Pending', left = steps.filter((s, i) => waits(i)).length, only = !!t.yn && (tk.only === null ? tk.only = left > 0 : tk.only), seen = new Set();
+    if (only) steps.forEach((s, i) => { if (waits(i) || tk.now.has(tansKey(s))) for (let j = i, d = s.depth + 1; j >= 0; j--) if (steps[j].depth < d) { seen.add(j); d = steps[j].depth; } });      // with every line it stands under
+    const sayOf = (s, i) => { if (!t.yn || !leaf(i)) return ''; const open = !!s.may && (s.state === 'Pending' || s.said === 'no'), way = s.task ? '' : s.in;
+      return open ? '<span class="tyn">' + menuChoices('YesOrNo').map(e => '<button type="button" class="btn small line" data-tsay="' + esc(e.key) + '" data-tof="' + esc(s.hashtag) + '" data-tin="' + esc(way) + '" aria-pressed="' + (s.said === e.key) + '">' + esc(e.name) + '</button>').join('') + '</span>'
+        : s.said ? '<small class="tyn dim" title="' + esc((s.saidBy ? '@' + s.saidBy.handle + ' · ' : '') + new Date(s.saidAt).toLocaleString()) + '">' + esc(menuSay('YesOrNo', s.said)) + '</small>' : ''; };
+    const step = (s, i) => { const on = isOn(s), kids = !leaf(i), name = s.title || '#' + s.hashtag, next = i === nextAt, can = !!s.may && !kids && (!s.ask || !!s.ask.answer || on);
       const why = kids ? Tx('SayCheckedByItselfOnceEverythingUnderItIsChecke2yoj', "Checked by itself once everything under it is checked") : !s.may ? (t.space ? Tx('SayOnlyThePeopleThisTaskIsGivenToAndWhoeverRuns7et4', "Only the people this {task} is given to, and whoever runs its {space}, change its status") : Tx('SayOnlyThePeopleThisTaskIsGivenToChangeItsStatu2pu3', "Only the people this {task} is given to change its status")) : s.ask && !s.ask.answer && !on ? Tx('SayAnswerItHereItIsCheckedOnceTheAnswerIsSent0sn4', "Answer it here: it is checked once the answer is sent") : on ? Tx('SayPressToTakeTheCheckOff', "Press to take the check off") : Tx('SayPressToCheckIt', "Press to check it");
       return '<li class="tstep tck' + (on ? ' on' : '') + (s.state === 'Cancelled' ? ' off' : '') + (kids ? ' area' : '') + (can ? ' can' : '') + (next ? ' next' : '') + '" style="--d:' + Math.min(6, s.depth - 1) + '"' + (next ? ' data-tnext' : '')
         + (can ? ' data-tck="' + esc(s.hashtag) + '"' + (s.task ? ' data-tsub="1"' : ' data-tin="' + esc(s.in) + '"') : '') + ' title="' + esc(why) + '">'
@@ -167,9 +175,11 @@
         + (s.state === 'Cancelled' ? '<small class="dim">' + esc(W('Cancelled')) + '</small>' : '')
         + (s.terms || []).map(x => '<small class="dim tterm" title="' + esc(x.name) + '">' + coverIcon(x.cover, 'tag') + esc(termSays(x)) + '</small>').join('')
         + (s.task && s.due ? '<small class="' + (!on && s.state !== 'Cancelled' && taskGroup(s) === 'past' ? 'late' : 'dim') + '">' + esc(dueLabel(s.due)) + '</small>' : '')
-        + words(s) + (s.ask ? askForm(s, on) : '') + '</div><span class="tckat">' + (on && s.at ? stepTime(s) : '') + '</span></li>'; };
+        + words(s) + (s.ask ? askForm(s, on) : '') + sayOf(s, i) + '</div><span class="tckat">' + (on && s.at ? stepTime(s) : '') + '</span></li>'; };
     return (prog ? '<div class="tbar" role="progressbar" aria-valuemin="0" aria-valuemax="' + prog[1] + '" aria-valuenow="' + prog[0] + '" aria-label="' + Hx('SayStepsDone', "{Steps} done") + '"><i style="width:' + Math.round(100 * prog[0] / prog[1]) + '%"></i></div>' : '')
-      + (steps.length ? '<ul class="tsteps">' + steps.map(step).join('') + '</ul>' : '')
+      + (t.yn ? '<p class="tynbar"><span>' + (left === 1 ? Hx('Say1StepWaitsForYourYesOrNo1nl8', "1 {step} waits for your yes or no") : left ? Hx('SayStepsWaitForYourYesOrNo8yva', "{} {steps} wait for your yes or no", left) : Hx('SayNothingWaitsForYourYesOrNo', "Nothing waits for your yes or no")) + '</span>'
+        + (left || only ? '<button type="button" class="u" data-tonly="' + (only ? '' : '1') + '">' + (only ? Hx('SayShowAllSteps', "Show all {steps}") : Hx('SayShowOnlyThese', "Show only these")) + '</button>' : '') + '</p>' : '')
+      + (steps.length ? '<ul class="tsteps">' + steps.map((s, i) => (only && !seen.has(i) ? '' : step(s, i))).join('') + '</ul>' : '')
       + (t.hidden ? '<p class="hint">' + icon('lock') + ' ' + (t.hidden === 1 ? Hx('SayOneMoreStepIsATaskYouCannotOpenItIsFinishedB8vt3', "One more {step} is {a task} you cannot open. It is finished before this {task} can be.") : Hx('SayMoreStepsAreTasksYouCannotOpenTheyAreFinishe400f', "{} more {steps} are {tasks} you cannot open. They are finished before this {task} can be.", t.hidden)) + '</p>' : '');
   }
   const stepTime = s => (s.by && s.by.handle !== ME.handle ? avatar(s.by, 'xs') : '') + '<time datetime="' + esc(s.at) + '" title="' + esc(new Date(s.at).toLocaleString() + (s.by ? ' · @' + s.by.handle : '')) + '">' + esc(stepAt(s.at)) + '</time>';
@@ -210,7 +220,8 @@
     const pick = (kind, way) => (did[kind] || []).filter(x => x[way] && !x[way === 'on' ? 'off' : 'on']), given = pick('given', 'on'), off = pick('given', 'off'), value = (x, v) => b(x.unit === 'date' ? (w => w ? whenSays(w) : v)(whenOf(v)) : termSays({ value: v, unit: x.unit })), span = (a, z) => Hx('SayTo22du', "{} to {}", b(stepAt(a)), b(stepAt(z)));
     if (h.what === 'made') return given.length ? Hx('SayWroteTheTaskAndGaveItTo0ohx', "wrote the {task} and gave it to {}", all(given.map(u))) : Hx('SayWroteTheTask86o1', "wrote the {task}");
     if (h.what === 'state') return Hx('SaySetItTo31po', "set it to {}", b(W(h.state))) + (h.spent ? ' <small class="dim">' + Hx('SayOnTheClock9cct', "{} on the clock", esc(spanOf(h.spent))) + '</small>' : '');
-    if (h.what === 'step') return h.state === 'Finished' ? Hx('SayChecked4pkj', "checked {}", step(h.step)) : h.state === 'Pending' ? Hx('SayTookTheCheckOff8x68', "took the check off {}", step(h.step)) : Hx('SaySetTo0a41', "set {} to {}", step(h.step), b(W(h.state)));
+    if (h.what === 'step') return h.state === 'Finished' ? Hx('SayChecked4pkj', "checked {}", step(h.step)) : h.state === 'Pending' && !h.was ? Hx('SayTookTheCheckOff8x68', "took the check off {}", step(h.step)) : Hx('SaySetTo0a41', "set {} to {}", step(h.step), b(W(h.state)));
+    if (h.what === 'say') return Hx('SaySaidTo17qn', "said {} to {}", b(menuSay('YesOrNo', h.say)), step(h.step));
     if (h.what === 'update') return Hx('SayWrote2ijs', "wrote {}", '<a href="/' + esc(h.tag) + '">' + Hx('SayAnUpdate72i2', "an update") + '</a>');
     if (h.what === 'shelf') return h.on ? Hx('SayPutItInTheArchive57uz', "put it in the archive") : Hx('SayBroughtItBackFromTheArchive36ru', "brought it back from the archive");
     if (h.what === 'time') { const of = h.whose ? ' ' + Hx('SayOf8utm', "of {}", u(h.whose)) : '', long = b(spanOf((Date.parse(h.end) - Date.parse(h.start)) / 1000));
@@ -348,6 +359,17 @@
     const r = await post('/api/tasks/state', tsub ? { task: tck, state } : { task: tin, step: tck, state }).catch(() => null); if (TICKS.get(key) === mark) TICKS.delete(key);
     if (!r || !r.ok) { toast((r && (r.error || (r.open && leftSay(r.open)))) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); if (tk.cur === t) taskOpen(tk.open); return; }
     tk.moved = true; if (tk.cur && tk.cur.hashtag === t.hashtag) stepsTurned(tk.cur, { tck, tin, state }, r);
+  });
+  // A yes or a no, or what was said taken back with a press on it again. The line is dressed at once, and follows what the server recorded
+  document.addEventListener('click', async e => {
+    const b = e.target.closest && e.target.closest('#tdlg [data-tsay], #tdlg [data-tonly]'), t = tk.cur; if (!b || !t) return; const { tsay, tof, tin } = b.dataset;
+    if (!tof) { tk.only = !!b.dataset.tonly; tk.now.clear(); return heldIn($('tdlg'), taskTurn); }
+    const s = t.steps.find(x => low(x.hashtag) === low(tof) && (!tin || low(x.in) === low(tin))); if (!s || s.busy) return; const was = s.said || '', say = was === tsay ? '' : tsay;
+    s.busy = true; s.said = say; tk.now.add(tansKey(s)); b.closest('.tyn').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.tsay === say)));
+    const r = await post('/api/tasks/state', tin ? { task: tin, step: tof, say } : { task: tof, say }).catch(() => null); s.busy = false;
+    if (!r || !r.ok) { s.said = was; toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
+    if (tk.cur !== t) return; if (!r || !r.ok) return heldIn($('tdlg'), taskTurn);
+    Object.assign(s, { saidBy: { handle: ME.handle, name: ME.name || ME.handle, cover: ME.cover || '' }, saidAt: r.at || new Date().toISOString() }); tk.moved = true; stepsTurned(t, { tck: tof, tin, state: r.step || r.state }, r);
   });
   // what one check did, on the task as it is held here: the line, the areas above it, how many are done, and the task itself, which opens again when a check of it is taken off
   function stepsTurned(t, { tck, tin, state }, r) {

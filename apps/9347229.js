@@ -111,7 +111,7 @@ module.exports = ({ q, born, byWhom, ai, pub, log = () => {}, today = () => new 
     for (const r of rules) r.where = nameOf(r.place);
     log('[law] ' + rules.length + ' rules of ' + places.size + ' places are read, under ' + questions.length + ' questions and ' + purposes.length + ' purposes'); return { nodes, rules, places, lands, root, law, subjects, purposes, questions, answers, names, calls, fields, lists };
   }
-  const now = () => made('the law of short-term rentals', read, { of: [] });
+  const now = async () => made('the law of short-term rentals', read, { of: [], not: await byWhom() });      // (whose word counts writes much else: what they do elsewhere is no reason to read the law again)
   const who = (h, id) => { const u = h.names.get(id); return u ? { h: u.handle, name: u.name } : null; };
   // the rules that hold in a place: its own, those of what stands above it, and those of its cities, or of the one that is asked for
   const over = (p, city = 0) => { const out = [...p.rules]; for (let a = p.above; a; a = a.above) out.push(...a.rules); return [...p.cities.filter(c => !city || c.place === city).flatMap(c => c.rules), ...out]; };

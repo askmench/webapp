@@ -35,6 +35,8 @@
 //                   Each of these is written by the
 //                   member whose check moved it. A step or task with something open under it is not Finished by hand.
 //                   A step is checked off when it is Finished; checking it off again writes Pending.
+//   a yes or a no   a task that names @YesOrNo, on a line of its own, asks it of each of its steps: whoever may set the status of one says Yes or No to it, a List Intent on @YesOrNoYes or
+//                   @YesOrNoNo from them, at the step, in the task. A No cancels the step, a Yes leaves it to be done. It is said on the site alone, never through a key
 //   its comments    the intents that answer it (Reply, Community Notes)
 // A task is private when it carries a limit, as every intent with a limit is: read only by its author and the
 // people its limits name (;@me makes it private to its author alone). Its comments carry the same limits, and the people
@@ -103,7 +105,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   // the entities this app reads, found by the handles they were born with (registry.js writes them), so renaming one moves nothing
   const ids = () => made('the entities of Tasks', async () => {
-    const want = ['todo', 'DueDate', ...STATES, 'StartAfter', 'TimeTracking', 'TimeTracked', 'TimeStarted', 'TimeEnded', 'ArchivedTasks', 'ViewPerStart', 'CompletedTasks', 'MinFileCount', 'Listings', 'TaskAdministrators'], got = await idsOf(q, want);
+    const want = ['todo', 'DueDate', ...STATES, 'StartAfter', 'TimeTracking', 'TimeTracked', 'TimeStarted', 'TimeEnded', 'ArchivedTasks', 'ViewPerStart', 'CompletedTasks', 'MinFileCount', 'Listings', 'TaskAdministrators', 'YesOrNo', 'YesOrNoYes', 'YesOrNoNo'], got = await idsOf(q, want);
     const missing = want.map(h => h.toLowerCase()).filter(h => !got[h]);
     if (missing.length) for (const r of await mench.entities(q, { named: missing, by: '1' }, 'lower(handle) AS h, min(id) AS id')) got[r.h] = Number(r.id);      // an entity written by hand is found by the handle it has today
     const k = { todo: got.todo, due: got.duedate, state: {} };
@@ -118,6 +120,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     k.perStart = got.viewperstart || 0;                             // a to-do that is done again from every start (see "its steps")
     k.homes = got.listings || 0;                                    // what the listings stand under: the one a task is for is said at its top (one)
     k.minFiles = got.minfilecount || 0;                             // how many files a step that asks for them needs at least (asksOf)
+    k.yn = got.yesorno && got.yesornoyes && got.yesornono ? { is: got.yesorno, yes: got.yesornoyes, no: got.yesornono } : null;      // a task that names the first asks a yes or a no of each of its steps
     k.time = got.timetracking && got.timetracked && got.timestarted && got.timeended ? { list: got.timetracking, link: got.timetracked, from: got.timestarted, to: got.timeended } : null;
     k.stateIds = STATES.map(s => k.state[s]);
     k.stateOf = new Map(STATES.map(s => [k.state[s], s]));
@@ -294,13 +297,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   let DONE = new Set(DONE_FIRST);
   const isClosed = s => DONE.has(s);
 
-  // The live state of each intent within each task: "task:intent" → { state, link, by }
-  async function statesOf(run, taskIds, k) {
-    const out = new Map();
-    if (taskIds.length) for (const r of await mench.links(run, { intent_out: taskIds, entity_type: LISTED, entity_out: k.stateIds }, 'l.id, l.intent_in, l.intent_out, l.entity_out AS state, l.entity_in, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS at', 'l.id'))
-      out.set(String(r.intent_out) + ':' + String(r.intent_in), { state: k.stateOf.get(N(r.state)), link: String(r.id), by: N(r.entity_in), at: r.at });
-    return out;
-  }
+  // Which of these lists each intent stands on within each task: "task:intent" → { list, by, at }. So stands the live state of each (statesOf), and what was said to a step where the task asks (saidOf)
+  const standsOn = async (run, taskIds, lists) => new Map((taskIds.length ? await mench.links(run, { intent_out: taskIds, entity_type: LISTED, entity_out: lists }, 'l.intent_in, l.intent_out, l.entity_out AS list, l.entity_in, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS at', 'l.id') : [])
+    .map(r => [String(r.intent_out) + ':' + String(r.intent_in), { list: N(r.list), by: N(r.entity_in), at: r.at }]));
+  const statesOf = async (run, taskIds, k) => new Map([...await standsOn(run, taskIds, k.stateIds)].map(([at, x]) => [at, { ...x, state: k.stateOf.get(x.list) }]));
+  const saidOf = async (run, taskIds, k) => new Map([...await standsOn(run, taskIds, [k.yn.yes, k.yn.no])].map(([at, x]) => [at, { ...x, said: x.list === k.yn.yes ? 'yes' : 'no' }]));
 
   /** Where each of these stands that is a task, and since when: Map(its number → { state: Pending, Working ..., at }) */
   async function states(ids) {
@@ -566,7 +567,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const [t] = await describe([row], me, k, known), refs = isTask ? await mench.links(q, { intent_in: row.id, entity_type: MENTION, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'entity_in, value', listOrder.LEADS('')) : [], told = refs.length ? reports(me, refs.map(r => N(r.entity_in))).catch(() => undefined) : undefined;
     // what it names that no field of its window says, such as a home and a booking: each by its name and its picture. One that a connection brought in is called nothing but what it is there ("Listing"): it is said by the
     // name its connection has for it to whoever may read that, and left out for everybody else. `listing`: it is one, which the window says at its top
-    const things = refs.filter(r => !r.value && ![k.todo, k.due, k.start].includes(N(r.entity_in)) && !known.has(N(r.entity_in))).map(r => N(r.entity_in)), it = things.length ? (await mench.entities(q, { id: things }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`)).sort((a, b) => things.indexOf(N(a.id)) - things.indexOf(N(b.id))) : [], says = it.length ? await called(me, it).catch(() => new Map()) : new Map();
+    const yn = !!k.yn && refs.some(r => !r.value && N(r.entity_in) === k.yn.is), things = refs.filter(r => !r.value && ![k.todo, k.due, k.start, k.yn && k.yn.is].includes(N(r.entity_in)) && !known.has(N(r.entity_in))).map(r => N(r.entity_in)), it = things.length ? (await mench.entities(q, { id: things }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`)).sort((a, b) => things.indexOf(N(a.id)) - things.indexOf(N(b.id))) : [], says = it.length ? await called(me, it).catch(() => new Map()) : new Map();
     const homes = new Set(it.length && k.homes ? (await mench.links(q, { entity_type: INCLUDE, entity_in: k.homes, entity_out: it.map(u => u.id), alone: true }, 'entity_out')).map(r => N(r.entity_out)) : []);
     const about = it.length ? it.map(({ id, ...u }) => ({ ...u, name: says.has(N(id)) ? says.get(N(id)) : u.name, ...(homes.has(N(id)) ? { listing: true } : {}) })).filter(u => u.name) : undefined;
     const [card] = await present([row]);
@@ -577,15 +578,15 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const stepCards = new Map((await present(stepRows)).map(c => [String(c.id), c]));
     const subIds = new Set(nest.filter(x => x.task).map(x => x.id)), subRows = stepRows.filter(r => subIds.has(String(r.id)));
     const subs = new Map((await describe(subRows, me, k, known)).map((d, i) => [String(subRows[i].id), d]));
-    const states = await statesOf(q, [...new Set([String(row.id), ...nest.map(x => x.in), ...subIds])], k);
-    const who = new Map((await mench.entities(q, { id: [...new Set([...states.values()].map(x => x.by))] }, `id, handle, name, coalesce(cover, '') AS cover`))
+    const within = [...new Set([String(row.id), ...nest.map(x => x.in), ...subIds])], states = await statesOf(q, within, k), saids = yn ? await saidOf(q, within, k) : new Map();
+    const who = new Map((await mench.entities(q, { id: [...new Set([...states.values(), ...saids.values()].map(x => x.by))] }, `id, handle, name, coalesce(cover, '') AS cover`))
       .map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }]));
     const tagOf = id => id === String(row.id) ? row.hashtag : (stepCards.get(id) || {}).hashtag || '', onOf = id => id === String(row.id) ? t.on : !!(subs.get(id) || {}).on;
     const terms = await termsList().catch(() => []);
     const stepsList = nest.map(x => {
-      const c = stepCards.get(x.id), d = x.task ? subs.get(x.id) : null, l = states.get(x.task ? x.id + ':' + x.id : x.in + ':' + x.id);
+      const c = stepCards.get(x.id), d = x.task ? subs.get(x.id) : null, at = (x.task ? x.id : x.in) + ':' + x.id, l = states.get(at), a = saids.get(at);
       return !c ? null : { hashtag: c.hashtag, title: c.title, depth: x.depth, in: tagOf(x.in), task: x.task || undefined, may: (x.task ? !!(d && d.on) : onOf(x.in)) || undefined,
-        state: l ? l.state : 'Pending', by: l ? who.get(l.by) : undefined, at: l ? l.at : undefined,
+        state: l ? l.state : 'Pending', by: l ? who.get(l.by) : undefined, at: l ? l.at : undefined, ...(a ? { said: a.said, saidBy: who.get(a.by), saidAt: a.at } : {}),
         due: d && d.due ? d.due : undefined, steps: d ? d.steps : undefined, clock: d && d.tracked && d.tracked.live.length ? { mine: !!d.tracked.mine } : undefined,
         terms: termsIn(terms, c.text),
         // its own words, photos and videos, shown in the checklist itself
@@ -639,7 +640,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     }
     // whoever runs its space, or every one, and changes who it is given to only as that: the people of its space, to choose among
     const group = t.giveGroup && t.space ? spaces.find(spaces.held(), t.space.handle) : null, groupPeople = group ? (await folkOf([group.id])).get(group.id) : undefined;
-    return { ...t, groupPeople, isTask, form, reports: await told, about, text: card.text, known: card.known, edits: card.edits, files: card.files, may: { state: t.on, dates: t.dates, set: t.set, edit: t.edit, give: !!t.give, giveGroup: !!t.giveGroup, pick: !!t.pick, time: !!t.forMe && !!k.time }, entries, stepsTime,
+    return { ...t, groupPeople, isTask, yn: yn || undefined, form, reports: await told, about, text: card.text, known: card.known, edits: card.edits, files: card.files, may: { state: t.on, dates: t.dates, set: t.set, edit: t.edit, give: !!t.give, giveGroup: !!t.giveGroup, pick: !!t.pick, time: !!t.forMe && !!k.time }, entries, stepsTime,
       stateBy: own ? who.get(own.by) : undefined, stateAt: own ? own.at : undefined, parents: parents.length ? parents : undefined,
       progress: t.steps, steps: stepsList, terms: termsIn(terms, card.text), comments };
   }
@@ -768,7 +769,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (!allowed('set', me.id, MAY.set)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     const k = await ready();
-    const want = STATES.find(s => s.toLowerCase() === String(body.state || '').toLowerCase());
+    // `say`: 'yes' or 'no' to a step of a task that asks, or '' to take back what was said. A no sets it to Cancelled, out of the way; a yes to one that is Cancelled opens it again, and changes no other status
+    const { say } = body; if (say !== undefined && me.viaKey) throw new Refuse(Sx('SayAYesOrANoIsSaidOnTheSiteByWhoeverIsAsked3b0n', "A yes or a no is said on the {site}, by whoever is asked"));
+    let want = say === 'no' ? 'Cancelled' : say === undefined ? STATES.find(s => s.toLowerCase() === String(body.state || '').toLowerCase()) : ['yes', ''].includes(say) && k.yn && 'Pending';
     if (!want) throw new Say(Sx('SayChoosePendingWorkingFinishedOrCancelled2lfc', "Choose {Pending}, {Working}, {Finished} or {Cancelled}"));
     let done = null; const said = await together(pool, async run => {
       const find = async h => (await mench.intents(run, { named: tag(h), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.entity_creator AS creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`))[0];
@@ -811,7 +814,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         }
       }
       let interactions = 0, last = 0;
+      const said = k.yn && await mench.links(run, { intent_in: node.id, intent_out: task.id, entity_type: LISTED, entity_out: [k.yn.yes, k.yn.no] }, 'l.id, l.entity_out', 'l.id');
       const stateNow = async at => { const s = (await statesOf(run, [task.id], k)).get(String(task.id) + ':' + String(at.id)); return s ? s.state : 'Pending'; };
+      if (say !== undefined && say !== 'no') { const s = await stateNow(node); if (s !== 'Cancelled') want = s; }
+      // what was said to it goes as something else is said, and a no as its status opens it again
+      for (const l of said || []) if (say === undefined ? want !== 'Cancelled' && N(l.entity_out) === k.yn.no : N(l.entity_out) !== k.yn[say]) { await mench.takeBack(run, site.id, me.id, l.id); interactions++; }
+      if (say && !said.some(l => N(l.entity_out) === k.yn[say])) { last = await mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: k.yn[say], intent_in: node.id, intent_out: task.id }); interactions++; }
       const write = async (at, s, inTask = task) => {
         const had = await mench.links(run, { intent_in: at.id, intent_out: inTask.id, entity_type: LISTED, entity_out: k.stateIds }, 'l.id, l.entity_out AS state', 'l.id');
         const now = had.length ? k.stateOf.get(N(had[had.length - 1].state)) : 'Pending';
@@ -820,7 +828,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         last = await mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: k.state[s], intent_in: at.id, intent_out: inTask.id }); interactions++;
         return true;
       };
-      const clocked = !!k.time && node === task && want === 'Working' && stand.may.time, nowIso = moment();      // (on a phone without signal it was set earlier than it is written: apps/3901682.phone.js)
+      const clocked = !!k.time && node === task && want === 'Working' && stand.may.time && say === undefined, nowIso = moment();      // (on a phone without signal it was set earlier than it is written: apps/3901682.phone.js)
       const runningOn = async id => run(`SELECT ${STRETCH(k)} AND e.id IS NULL AND t.intent_in = $1 ORDER BY p.id`, [id]);
       const mineRunning = clocked ? await runningOf(run, k, me.id) : [], elsewhere = mineRunning.filter(x => String(x.task) !== String(task.id));
       if (elsewhere.length && !body.switch) {
@@ -847,7 +855,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const named = async ids => ids.length ? (await mench.intents(run, { id: ids }, 'id, hashtag')).sort((a, b) => ids.indexOf(String(a.id)) - ids.indexOf(String(b.id))).map(r => r.hashtag) : [];
       const closed = await named(moved.closed), opened = await named(moved.opened);
       const [now] = last ? await mench.interactions(run, { id: last }, 'time') : [];      // the moment it was recorded, which its line in the checklist shows
-      return { ok: true, hashtag: task.hashtag, interactions, at: now ? now.time : undefined, state: task_state, step: node !== task ? want : undefined, left: early || undefined, tracking: since,
+      return { ok: true, hashtag: task.hashtag, interactions, at: now ? now.time : undefined, state: task_state, step: node !== task ? want : undefined, said: say, left: early || undefined, tracking: since,
         closed: closed.length ? closed : undefined, opened: opened.length ? opened : undefined };
     });
     if (done) await after('WhenTheStatusOfATaskChanges', { site, me, done, state: want });      // (a step that is checked off sets nothing off)

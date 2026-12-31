@@ -5,6 +5,7 @@
      made, changed   a version of its intent, and the references that came and went with it: whom it was given to and who was taken off it, whom it names an administrator of it, when it is due and when it may start, what it
                      pays, its space, who reads it, its steps, what it names, its title and its words
      state, step     a status that was set, on it or on one of its steps. `spent`: the time on the clocks that this stopped
+     say             a yes or a no that was said to one of its steps. The status a no gives it is not told beside it
      update          what was written under it
      time            a stretch of time that was written by hand, put right or taken away, and one that ended with no status set, because its member went on with another task
      shelf           put away, and brought back
@@ -35,7 +36,7 @@ module.exports = ({ q, pub, members, limits, spaceIds }) => {
   /** @param {{ id: any, k: any, subs: any[], fields: Map<number, string>, opens: (ids: any[]) => Promise<Map<string, { hashtag: string, title: string }>> }} x
         k: the numbers Tasks goes by; subs: its steps that are tasks themselves; fields: those whose values are told, each with what it counts; opens: which of these intents its reader may open */
   return async function log({ id, k, subs, fields, opens }) {
-    const types = (await pub.types(q)).refIds, states = k.stateIds;
+    const types = (await pub.types(q)).refIds, yn = k.yn ? [k.yn.yes, k.yn.no] : [], states = [...k.stateIds, ...yn];
     const REFS = a => `${a}.entity_out IS NULL AND ${a}.entity_type = ANY($2::bigint[]) AND num_nonnulls(${a}.entity_in, ${a}.intent_out) = 1`;
     // a status was a type of its own once: such an interaction says it by its type, unless it was written again as one on a list, with the time it had
     const STATE = `CASE WHEN c.entity_type = ${LISTED} THEN c.entity_out ELSE c.entity_type END AS state`, SET = `((c.entity_type = ${LISTED} AND c.entity_out = ANY($2::bigint[])) OR (c.entity_type = ANY($2::bigint[]) AND NOT EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = c.id AND v.entity_type = ${LISTED})))`;
@@ -60,7 +61,9 @@ module.exports = ({ q, pub, members, limits, spaceIds }) => {
       const now = saysOf(r.value); if (before) { if (now.title !== before.title) at.title = true; if (now.words !== before.words) at.words = true; } before = now;
     }
     for (const c of out) { c.did = turned(c.rows, means); if (c.what === 'made') c.did = c.did.given ? { given: c.did.given } : {}; delete c.rows; delete c.last; }
-    const stood = set.map(r => ({ id: N(r.id), time: r.time, by: N(r.creator), what: String(r.p) === String(id) ? 'state' : 'step', state: k.stateOf.get(N(r.state)), p: String(r.p) }));
+    const told = set.map(r => ({ id: N(r.id), time: r.time, by: N(r.creator), ...(yn.includes(N(r.state)) ? { what: 'say', say: N(r.state) === yn[0] ? 'yes' : 'no' } : { what: String(r.p) === String(id) ? 'state' : 'step', state: k.stateOf.get(N(r.state)) }), p: String(r.p) })), noes = told.filter(x => x.say === 'no');
+    const last = new Map(); for (const x of told) if (x.what === 'step') { if (x.state === 'Pending' && last.get(x.p) === 'Cancelled') x.was = 'Cancelled'; last.set(x.p, x.state); }      // (opened again: no check was taken off it)
+    const stood = told.filter(x => !(x.state === 'Cancelled' && noes.some(y => y.p === x.p && y.by === x.by && near(y.time, x.time))));
     out.push(...stood, ...shelf.map(r => ({ id: N(r.id), time: r.time, by: N(r.creator), what: 'shelf', on: r.on })), ...said.map(r => ({ id: N(r.id), time: r.time, by: N(r.creator), what: 'update', p: String(r.p) })));
     // the stretches of time: one that the clock wrote began when it was written, and ended with a status that was set, which then says how long it was
     const cut = spans.length ? await mench.interactions(q, { with: { 'c2?': 'replaces' }, entity_type: INCLUDE, entity_in: [k.time.from, k.time.to], entity_out: spans.map(r => r.s), alone: true }, 'c.id, c.time, c.entity_creator AS creator, c.entity_in AS f, c.entity_out AS s, c.value, c2.value AS was', 'c.id') : [];
@@ -80,9 +83,9 @@ module.exports = ({ q, pub, members, limits, spaceIds }) => {
     const face = new Map((await mench.entities(q, { id: who }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`)).map(u => [N(u.id), { handle: u.handle, name: u.name, cover: u.cover }])), nobody = { handle: '', name: '' };
     const open = await opens([...new Set(out.flatMap(c => [...(c.p && c.p !== String(id) ? [c.p] : []), ...((c.did || {}).step || []).map(x => String(x.id))]))]);
     return out.sort((a, b) => b.id - a.id).map(({ id: interaction, by, whose, p, ...c }) => {
-      if ((c.what === 'step' || c.what === 'update') && !open.has(p)) return null;
+      if (['step', 'say', 'update'].includes(c.what) && !open.has(p)) return null;
       if (c.did) { for (const [kind, list] of Object.entries(c.did)) c.did[kind] = list.map(({ id: x, ...how }) => { const u = kind === 'step' ? open.get(String(x)) : face.get(x); return u ? { ...u, ...how, ...(kind === 'field' && fields.get(x) ? { unit: fields.get(x) } : {}) } : null; }).filter(Boolean); if (!lists(c).length) delete c.did; }
-      if (c.what === 'step') c.step = open.get(p); if (c.what === 'update') c.tag = open.get(p).hashtag; if (whose && whose !== by) c.whose = face.get(whose) || nobody;
+      if (c.what === 'step' || c.what === 'say') c.step = open.get(p); if (c.what === 'update') c.tag = open.get(p).hashtag; if (whose && whose !== by) c.whose = face.get(whose) || nobody;
       return { ...c, by: face.get(by) || nobody };
     }).filter(Boolean);
   };
