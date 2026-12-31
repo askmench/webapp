@@ -72,7 +72,7 @@
   }
  },
  "TellALanguageByItsSmallWords": {
-  "words": "a text is in @English: the, and, is, are, was, were, be, been, being, of, to, in, for, on, with, at, by, from, as, that, this, it, its, an, or, but, not, have, has, had, do, does, did, will, would, can, could, should, you, your, we, our, they, their, he, she, his, her, my, me, so, if, when, what, which, who, how, there, here, about, into, than, then, them, these, those\na text is in @French: le, la, les, des, et, une, un, du, de, que, qui, pas, dans, ce, il, elle, nous, vous, je, ne, sur, avec, au, aux, se, sont, mais, ou, où, très, être, avoir, cette, ces, comme, fait, pour, est, suis, nos, votre, notre, leur, leurs, chez, aussi, alors, donc, quand\na text is in @Spanish: el, la, los, las, y, una, un, del, mi, mis, tu, le, les, de, que, por, para, se, su, al, como, más, pero, ya, este, porque, esta, cuando, muy, sobre, también, hasta, hay, donde, desde, nos, eso, ellos, esto, qué, yo, él, nada, está, están, son, ser, tiene, somos, nuestro, nuestra, usted, ustedes\na text is in @German: der, das, und, ist, nicht, ein, eine, ich, zu, von, sich, auf, für, dem, sie, auch, als, wie, nach, bei, aus, wir, oder, aber, wenn, noch, nur, sind, kann, zum, zur, über, sehr, wird, werden, haben, einen, einer, dass, mir, mich, unser, unsere, euch\na text is in @Italian: il, la, le, gli, di, da, per, tra, un, una, nel, al, ed, ci, mi, ti, è, non, che, si, se, più, anche, questo, questa, sono, ho, hanno, essere, fatto, molto, tutti, dove, quando, perché, della, del, nella, alla, sul, degli, delle, nostro, nostra, siamo\na text is in @Portuguese: os, um, uma, da, das, na, nas, por, para, não, que, se, é, mais, mas, como, foi, ao, ele, ela, seu, sua, ou, quando, muito, já, eu, também, só, pelo, pela, até, isso, entre, depois, sem, mesmo, você, essa, meu, minha, são, está, nosso, nossa\na text is in @Dutch: het, een, ik, dat, zijn, je, niet, aan, voor, maar, wat, mijn, dit, ze, zich, bij, ook, mij, uit, naar, heb, heeft, hebben, deze, nog, zal, zij, geen, omdat, iets, worden, veel, meer, moet, kan, dus, alles, onder, hier, altijd, wordt, kunnen, ons, zelf, tegen, niets, andere, onze\na text is in @Swedish: och, att, det, som, på, är, av, för, med, till, inte, ett, han, jag, sig, från, när, säger, hon, också, efter, eller, där, vid, mot, ska, skulle, kommer, får, finns, vara, hade, alla, andra, mycket, här, sedan, över, bara, blir, även, vad, vill, våra\na text is in @Danish: og, jeg, det, ikke, til, er, som, på, med, han, af, der, mig, sig, et, havde, hun, fra, dem, hvor, eller, hvad, skal, selv, alle, vil, bliver, noget, når, efter, skulle, denne, dette, også, dig, anden, hende, meget, mod, disse, hvis, nogle, blev, mange, vores\na text is in @Norwegian: og, jeg, det, ikke, til, er, som, på, med, han, av, der, meg, seg, et, hadde, hun, fra, dem, hvor, eller, hva, skal, selv, alle, vil, blir, noe, når, etter, skulle, denne, dette, også, deg, annen, henne, mye, mot, disse, hvis, noen, ble, mange, våre\na text is in @Finnish: ja, on, ei, se, että, oli, hän, mutta, ovat, kun, olen, niin, tämä, minä, sinä, mitä, kuin, myös, jos, vain, nyt, sitten, vielä, tai, joka, kanssa, mukaan, olla, ole, olisi, hänen, sen, sitä, siitä, tässä, hyvin, kaikki, koska\na text is in @Polish: nie, się, że, jest, jak, ale, tak, już, był, czy, tylko, przez, są, jego, jej, tym, może, być, dla, ten, tego, bardzo, kiedy, mnie, który, która, gdzie, też, oraz, albo\na text is in @Turkish: ve, bir, bu, için, ile, çok, ama, ben, sen, biz, var, yok, gibi, daha, kadar, sonra, değil, her, şey, olan, olarak, veya, çünkü, nasıl, neden\na text is in @Indonesian: yang, ini, itu, dengan, untuk, tidak, dari, dalam, akan, pada, juga, saya, karena, ada, mereka, sudah, atau, kami, kita, bisa, oleh, lebih, telah, anda, dia, seperti, hanya, banyak, harus, sangat, apa, bagi, saat\na text is in @Romanian: și, în, care, să, este, mai, din, pentru, că, se, ce, sau, dar, lui, sunt, prin, după, fost, dacă, acest, această, foarte, când, unde, cum\na text is in @Czech: že, jako, ale, už, tak, jsem, jsou, nebo, jeho, jen, být, když, byl, pro, při, aby, ještě, který, která, které, jejich, také, může, není\na text is in @Hungarian: az, és, hogy, nem, egy, ez, én, meg, volt, már, csak, ha, mint, van, még, vagy, azt, lesz, nagyon, itt, ott, mert, akkor, minden, amikor, amely, kell",
+  "words": "the letters are those of @Arabic: Arabic\nthe letters are those of @Urdu: Arabic, ٹ, ڈ, ڑ, ں, ے\nthe letters are those of @Farsi: Arabic, پ, چ, ژ, گ, ک, ی\nthe letters are those of @Pashto: Arabic\nthe letters are those of @Kurdish: Arabic\nthe letters are those of @Sindhi: Arabic\nthe letters are those of @Uyghur: Arabic\nthe letters are those of @Chinese: Han\nthe letters are those of @Japanese: Han, Hiragana, Katakana\nthe letters are those of @Korean: Hangul\nthe letters are those of @Russian: Cyrillic\nthe letters are those of @Ukrainian: Cyrillic\nthe letters are those of @Bulgarian: Cyrillic\nthe letters are those of @Serbian: Cyrillic\nthe letters are those of @Belarusian: Cyrillic\nthe letters are those of @Macedonian: Cyrillic\nthe letters are those of @Kazakh: Cyrillic\nthe letters are those of @Kyrgyz: Cyrillic\nthe letters are those of @Mongolian: Cyrillic\nthe letters are those of @Tajik: Cyrillic\nthe letters are those of @Tatar: Cyrillic\nthe letters are those of @Hebrew: Hebrew\nthe letters are those of @Yiddish: Hebrew\nthe letters are those of @Greek: Greek\nthe letters are those of @Thai: Thai\nthe letters are those of @Hindi: Devanagari\nthe letters are those of @Marathi: Devanagari\nthe letters are those of @Nepali: Devanagari\nthe letters are those of @Sanskrit: Devanagari\na text is in @English: the, and, is, are, was, were, be, been, being, of, to, in, for, on, with, at, by, from, as, that, this, it, its, an, or, but, not, have, has, had, do, does, did, will, would, can, could, should, you, your, we, our, they, their, he, she, his, her, my, me, so, if, when, what, which, who, how, there, here, about, into, than, then, them, these, those\na text is in @French: le, la, les, des, et, une, un, du, de, que, qui, pas, dans, ce, il, elle, nous, vous, je, ne, sur, avec, au, aux, se, sont, mais, ou, où, très, être, avoir, cette, ces, comme, fait, pour, est, suis, nos, votre, notre, leur, leurs, chez, aussi, alors, donc, quand\na text is in @Spanish: el, la, los, las, y, una, un, del, mi, mis, tu, le, les, de, que, por, para, se, su, al, como, más, pero, ya, este, porque, esta, cuando, muy, sobre, también, hasta, hay, donde, desde, nos, eso, ellos, esto, qué, yo, él, nada, está, están, son, ser, tiene, somos, nuestro, nuestra, usted, ustedes\na text is in @German: der, das, und, ist, nicht, ein, eine, ich, zu, von, sich, auf, für, dem, sie, auch, als, wie, nach, bei, aus, wir, oder, aber, wenn, noch, nur, sind, kann, zum, zur, über, sehr, wird, werden, haben, einen, einer, dass, mir, mich, unser, unsere, euch\na text is in @Italian: il, la, le, gli, di, da, per, tra, un, una, nel, al, ed, ci, mi, ti, è, non, che, si, se, più, anche, questo, questa, sono, ho, hanno, essere, fatto, molto, tutti, dove, quando, perché, della, del, nella, alla, sul, degli, delle, nostro, nostra, siamo\na text is in @Portuguese: os, um, uma, da, das, na, nas, por, para, não, que, se, é, mais, mas, como, foi, ao, ele, ela, seu, sua, ou, quando, muito, já, eu, também, só, pelo, pela, até, isso, entre, depois, sem, mesmo, você, essa, meu, minha, são, está, nosso, nossa\na text is in @Dutch: het, een, ik, dat, zijn, je, niet, aan, voor, maar, wat, mijn, dit, ze, zich, bij, ook, mij, uit, naar, heb, heeft, hebben, deze, nog, zal, zij, geen, omdat, iets, worden, veel, meer, moet, kan, dus, alles, onder, hier, altijd, wordt, kunnen, ons, zelf, tegen, niets, andere, onze\na text is in @Swedish: och, att, det, som, på, är, av, för, med, till, inte, ett, han, jag, sig, från, när, säger, hon, också, efter, eller, där, vid, mot, ska, skulle, kommer, får, finns, vara, hade, alla, andra, mycket, här, sedan, över, bara, blir, även, vad, vill, våra\na text is in @Danish: og, jeg, det, ikke, til, er, som, på, med, han, af, der, mig, sig, et, havde, hun, fra, dem, hvor, eller, hvad, skal, selv, alle, vil, bliver, noget, når, efter, skulle, denne, dette, også, dig, anden, hende, meget, mod, disse, hvis, nogle, blev, mange, vores\na text is in @Norwegian: og, jeg, det, ikke, til, er, som, på, med, han, av, der, meg, seg, et, hadde, hun, fra, dem, hvor, eller, hva, skal, selv, alle, vil, blir, noe, når, etter, skulle, denne, dette, også, deg, annen, henne, mye, mot, disse, hvis, noen, ble, mange, våre\na text is in @Finnish: ja, on, ei, se, että, oli, hän, mutta, ovat, kun, olen, niin, tämä, minä, sinä, mitä, kuin, myös, jos, vain, nyt, sitten, vielä, tai, joka, kanssa, mukaan, olla, ole, olisi, hänen, sen, sitä, siitä, tässä, hyvin, kaikki, koska\na text is in @Polish: nie, się, że, jest, jak, ale, tak, już, był, czy, tylko, przez, są, jego, jej, tym, może, być, dla, ten, tego, bardzo, kiedy, mnie, który, która, gdzie, też, oraz, albo\na text is in @Turkish: ve, bir, bu, için, ile, çok, ama, ben, sen, biz, var, yok, gibi, daha, kadar, sonra, değil, her, şey, olan, olarak, veya, çünkü, nasıl, neden\na text is in @Indonesian: yang, ini, itu, dengan, untuk, tidak, dari, dalam, akan, pada, juga, saya, karena, ada, mereka, sudah, atau, kami, kita, bisa, oleh, lebih, telah, anda, dia, seperti, hanya, banyak, harus, sangat, apa, bagi, saat\na text is in @Romanian: și, în, care, să, este, mai, din, pentru, că, se, ce, sau, dar, lui, sunt, prin, după, fost, dacă, acest, această, foarte, când, unde, cum\na text is in @Czech: že, jako, ale, už, tak, jsem, jsou, nebo, jeho, jen, být, když, byl, pro, při, aby, ještě, který, která, které, jejich, také, může, není\na text is in @Hungarian: az, és, hogy, nem, egy, ez, én, meg, volt, már, csak, ha, mint, van, még, vagy, azt, lesz, nagyon, itt, ott, mert, akkor, minden, amikor, amely, kell",
   "refs": {
    "English": [
     3504,
@@ -141,6 +141,122 @@
    "Hungarian": [
     3550,
     "Hungarian"
+   ],
+   "Arabic": [
+    3505,
+    "Arabic"
+   ],
+   "Urdu": [
+    3629,
+    "Urdu"
+   ],
+   "Farsi": [
+    3535,
+    "Farsi"
+   ],
+   "Pashto": [
+    3590,
+    "Pashto"
+   ],
+   "Kurdish": [
+    3566,
+    "Kurdish"
+   ],
+   "Sindhi": [
+    3599,
+    "Sindhi"
+   ],
+   "Uyghur": [
+    8454559,
+    "Uyghur"
+   ],
+   "Chinese": [
+    3525,
+    "Chinese"
+   ],
+   "Japanese": [
+    3559,
+    "Japanese"
+   ],
+   "Korean": [
+    3564,
+    "Korean"
+   ],
+   "Russian": [
+    3595,
+    "Russian"
+   ],
+   "Ukrainian": [
+    3628,
+    "Ukrainian"
+   ],
+   "Bulgarian": [
+    3517,
+    "Bulgarian"
+   ],
+   "Serbian": [
+    3608,
+    "Serbian"
+   ],
+   "Belarusian": [
+    3516,
+    "Belarusian"
+   ],
+   "Macedonian": [
+    3576,
+    "Macedonian"
+   ],
+   "Kazakh": [
+    3561,
+    "Kazakh"
+   ],
+   "Kyrgyz": [
+    3567,
+    "Kyrgyz"
+   ],
+   "Mongolian": [
+    3578,
+    "Mongolian"
+   ],
+   "Tajik": [
+    3618,
+    "Tajik"
+   ],
+   "Tatar": [
+    3626,
+    "Tatar"
+   ],
+   "Hebrew": [
+    3551,
+    "Hebrew"
+   ],
+   "Yiddish": [
+    3637,
+    "Yiddish"
+   ],
+   "Greek": [
+    3542,
+    "Greek"
+   ],
+   "Thai": [
+    3619,
+    "Thai"
+   ],
+   "Hindi": [
+    3549,
+    "Hindi"
+   ],
+   "Marathi": [
+    3580,
+    "Marathi"
+   ],
+   "Nepali": [
+    3584,
+    "Nepali"
+   ],
+   "Sanskrit": [
+    3598,
+    "Sanskrit"
    ]
   }
  },
@@ -266,7 +382,7 @@
   }
  },
  "TellWhoKeepsTheDNSOfADomain": {
-  "words": "DNS is kept by @DomainProvidersCloudflare: ... ns cloudflare com\nDNS is kept by @DomainProvidersGoDaddy: ... domaincontrol com\nDNS is kept by @DomainProvidersNamecheap: ... registrar servers com\nDNS is kept by @DomainProvidersAmazonRoute53: ... awsdns ...\nDNS is kept by @DomainProvidersSquarespace: ... googledomains/squarespacedns com\nDNS is kept by @DomainProvidersPorkbun: ... porkbun com\nDNS is kept by @DomainProvidersWix: ... wixdns net\nDNS is kept by @DomainProvidersHostinger: ... dns parking com, ... hostinger com\nDNS is kept by @DomainProvidersIONOS: ... ui dns com/org/de/biz\nDNS is kept by @DomainProvidersDigitalOcean: ... digitalocean com",
+  "words": "DNS is kept by @DomainProvidersCloudflare: ... ns cloudflare com\nDNS is kept by @DomainProvidersGoDaddy: ... domaincontrol com\nDNS is kept by @DomainProvidersNamecheap: ... registrar servers com\nDNS is kept by @DomainProvidersAmazonRoute53: ... awsdns ...\nDNS is kept by @DomainProvidersSquarespace: ... googledomains/squarespacedns com\nDNS is kept by @DomainProvidersPorkbun: ... porkbun com\nDNS is kept by @DomainProvidersWix: ... wixdns net\nDNS is kept by @DomainProvidersHostinger: ... dns parking com, ... hostinger com\nDNS is kept by @DomainProvidersIONOS: ... ui dns com/org/de/biz\nDNS is kept by @DomainProvidersDigitalOcean: ... digitalocean com\nin front of a site stands @DomainProvidersCloudflare: 173.245.48.0/20, 103.21.244.0/22, 103.22.200.0/22, 103.31.4.0/22, 141.101.64.0/18, 108.162.192.0/18, 190.93.240.0/20, 188.114.96.0/20, 197.234.240.0/22, 198.41.128.0/17, 162.158.0.0/15, 104.16.0.0/13, 104.24.0.0/14, 172.64.0.0/13, 131.0.72.0/22",
   "refs": {
    "DomainProvidersCloudflare": [
     7100007,

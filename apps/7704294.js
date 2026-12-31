@@ -52,7 +52,6 @@ const skill = require('../skills').reads({ KeepToTheLawOfAHome: { needs: 'rules'
   ShowGenieASkill: { needs: 'name, when, how', may: 'for this property' }
 });                                                            // what a model is told, as Mench has it
 const crypto = require('crypto');
-const lang = require('./3287');                               // which language a text is in, told with no service asked
 const { inert, REF_LINE, appliesTo } = require('./7704290'), { spoken } = require('./3541686');
 const { rank, near } = require('./7723776.context'), { fit } = require('./7723776.conversation'), { keysOf } = require('./7697939');      // the one rule of what a model is told
 const { INCLUDE, LISTED_INTENT: LISTED, NEXT } = require('../ids');      // what is said of a space, an intent on a list, and what a reading leads to
@@ -238,7 +237,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     let found = null;
     const usable = () => !!(found && found.reply && (found.skill || U.known));      // what has nothing to send is told in words, and never kept as an answer
     const made = await ai.feature(site, me, BORN.feature, { own, may: () => read(me.id, HOUR.readings), ...askFor({ space: p.name, facts, wrote, turns, asked: words, skills: cat.text, wants: wanted(cat.byNumber), rules: beat }),
-      limits, language: (words.length >= 12 && lang.detect(words)) || 'en',
+      limits, language: (words.length >= 12 && await pub.tongue(q, words)) || 'en',
       reshape: raw => { found = readAnswer(raw, cat.byNumber); if (found) { const said = found.law || []; found = settled(found, tree, answers); found.law = wrote.flatMap(w => w.law || []).filter(r => said.includes(r.tag.toLowerCase()));
           found.facts = stoodOn(found, known).map(id => byFact.get(id)).filter(Boolean); found.rule = held[found.rule - 1] || null; if (found.rule) found.person = found.person || found.rule.says; }
         // a skill it could read only the start of: its answer is for a person to check, never sure enough to go by itself

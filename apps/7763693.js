@@ -52,12 +52,10 @@ function nameFrom(host) {
 
 /* ---------- what its DNS says ---------- */
 // Who keeps the DNS of a domain, by its name servers: a line for each in the skill #TellWhoKeepsTheDNSOfADomain, which stands for one of @DomainProviders. Gives { id, name } of it, or null
-const KEEPERS = require('../theirwords').of('TellWhoKeepsTheDNSOfADomain', { which: { keeper: 'dns is kept by' } });
+const KEEPERS = require('../theirwords').of('TellWhoKeepsTheDNSOfADomain', { which: { keeper: 'dns is kept by', front: 'in front of a site stands' } });
 const providerOf = ns => { for (const n of ns || []) { const e = KEEPERS.which('keeper', n); if (e) return e; } return null; };
-// Cloudflare's own addresses (cloudflare.com/ips-v4): what a record answers while Cloudflare stands in front of it
-const CF = ['173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22'];
-const num = ip => ip.split('.').reduce((n, x) => n * 256 + N(x), 0), inRange = (ip, r) => { const [b, m] = r.split('/'), s = 2 ** (32 - N(m)); return Math.floor(num(ip) / s) === Math.floor(num(b) / s); };
-const isCloudflare = ip => net.isIPv4(ip) && CF.some(r => inRange(ip, r));
+// ...and whether an address is that company's own, which is what a record answers while it stands in front of the site: its other line there. Never where it has none
+const frontOf = ns => { const who = providerOf(ns), its = new net.BlockList(); for (const [, at, size] of (who ? KEEPERS.said('front', who.id) : '').matchAll(/([\d.]+)\/(\d+)/g)) if (net.isIPv4(at) && N(size) <= 32) its.addSubnet(at, N(size)); return ip => net.isIPv4(ip) && its.check(ip); };
 
 // Everything asked of a domain's DNS: { host, zone, root, ns, gone, failed, a, aaaa, cname, www, wwwA, txt, caa, target }.
 // `gone`: nobody has registered it, as far as the public name servers say. `failed`: they did not answer, so nothing is known.
@@ -83,12 +81,12 @@ function dnsReader({ Resolver, target, PUBLIC = ['1.1.1.1', '8.8.8.8'] }) {
 
 // What the domain needs, against what it has. Each line: { key, type, name, value, state, now }, `name` as a provider's form asks
 // for it (@ for the domain itself). state: ok, missing, wrong (now: where it leads), extra (now: the others beside it), proxy
-// (Cloudflare stands in front of it), remove. `ok`: everything is as it should be, which also proves whose domain it is.
+// (whoever keeps its DNS stands in front of it), remove. `ok`: everything is as it should be, which also proves whose domain it is.
 const MAKERS = ['letsencrypt.org', 'pki.goog'];                // who makes the certificates of a site on Render (render.com/docs/custom-domains)
 function needs(d, { target, txt = '' }) {
   const lines = [], line = (key, type, name, value, state, now) => lines.push({ key, type, name, value, state, ...(now && now.length ? { now: [...new Set(now)].slice(0, 6) } : {}) });
-  const good = new Set([target.ip, ...(d.target || [])]), sub = d.root ? '' : d.host.slice(0, -d.zone.length - 1), cf = (d.ns || []).some(n => /cloudflare\.com$/.test(n));
-  const proxied = ips => cf && ips.length > 0 && ips.every(isCloudflare) && !ips.some(x => good.has(x));
+  const good = new Set([target.ip, ...(d.target || [])]), sub = d.root ? '' : d.host.slice(0, -d.zone.length - 1), front = frontOf(d.ns);
+  const proxied = ips => ips.length > 0 && ips.every(front) && !ips.some(x => good.has(x));
   if (d.root) {
     const a = d.a || [], rest = a.filter(x => !good.has(x));
     line('a', 'A', '@', target.ip, !a.length ? 'missing' : !rest.length ? 'ok' : proxied(a) ? 'proxy' : rest.length < a.length ? 'extra' : 'wrong', rest);
@@ -376,4 +374,4 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
   }
   return { kinds, page, count, look, make, check, close, tick, claims, advance };
 };
-Object.assign(module.exports, { tidy, nameFrom, needs, ledHere, providerOf, isCloudflare, dnsReader, hostsIn, kindsIn });
+Object.assign(module.exports, { tidy, nameFrom, needs, ledHere, providerOf, frontOf, dnsReader, hostsIn, kindsIn });

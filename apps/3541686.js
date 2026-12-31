@@ -43,7 +43,6 @@ const skill = require('../skills').reads({ SummarizeAGuestConversation: { needs:
 const listOrder = require('../listorder');      // the one order of a list on Mench, as its followers are shown
 const spaces = require('../spaces');                  // who opens a space, those above it among them
 const M = require('./3900164.pmsmodel');
-const lang = require('./3287');                    // which language a text is in, told here with no service asked
 const { means } = require('../theirwords');         // what a line of a PMS's log says happened
 const bookings = require('./3900264.bookings');            // whether a stay was confirmed
 const viewsOf = require('./3541686.views');                // the views a member made for themselves
@@ -457,7 +456,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     items.sort((a, b) => a.sec - b.sec); for (const x of items) { const one = new Map(); for (const r of reads) if (r.upto >= x.sec && !one.has(r.who) && !(x.by && x.by.handle === r.handle)) one.set(r.who, { handle: r.handle, name: r.name, you: r.you, at: r.at }); x.seen = [...one.values()]; }
     // its marks, who it can be given to, what was made of it, and the language its other side writes in
     const r = f.row, tm = await staffOf(me, f.source, 2500), given = r.assigned && tm ? tm.find(t => N(t.id) === r.assigned) : null, answered = Math.max(r.readAt, ...spoken$.filter(m => m.way === 'out').map(m => m.sec)), news = r.waits && !r.read ? items.find(x => x.sec > answered && (x.type === 'act' || x.way === 'in')) : null;
-    const theirs = spoken$.filter(m => m.way === 'in').map(m => m.text).join('\n').slice(-4000), spoken = theirs.length >= 12 ? lang.detect(theirs) : null;
+    const theirs = spoken$.filter(m => m.way === 'in').map(m => m.text).join('\n').slice(-4000), spoken = theirs.length >= 12 ? await pub.tongue(q, theirs) : null;
     return { ok: true, tag: f.intent.hashtag, title: head.title, called: (titles.get(f.row.guest) || {}).text || undefined, way: wayOf(f.ix, f.row, (spoken$.filter(m => m.way !== 'note').pop() || {}).via), kind: f.row.kind, source: sourceSaid(f.source), done: !r.waits, count: all.length, time: f.row.last ? new Date(f.row.last * 1000).toISOString() : null, only: only || undefined,
       about: about.filter(opaque).map(said).filter(Boolean).slice(0, 12), items, stay: stay || undefined, fresh: news ? news.sec : undefined, older: cut - ROWS.thread > 0 ? String(cut - ROWS.thread) : '', readers: await namesOf([f.source.id, ...(f.source.spaces || [])]),
       read: !!r.read, begun: r.begun || undefined, keeps: !!K.L.begun || undefined, look: !r.readAt || r.readAt < r.last || undefined, priority: !!r.priority, starred: !!r.starred, gone: r.gone, snoozed: r.snoozed ? new Date(r.snoozeUntil).toISOString() : undefined,

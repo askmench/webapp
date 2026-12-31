@@ -69,11 +69,5 @@ const SITE = { id: 9 }, ME = { id: 5 }, OTHER = { id: 6 };
     const w = world({}); assert.strictEqual((await w.at.keep(SITE, ME, 'emoji', ['🎉'])).interactions, 0); assert.deepStrictEqual(await w.at.of(ME), {});
     await assert.rejects(world().at.keep(SITE, ME, 'constructor', 1), Say);
   });
-  await test('no page keeps in one browser what a member would miss in another', () => {
-    const page = require('../pageparts').code(), kept = [...page.matchAll(/localStorage\.setItem\(([^,]+),/g)].map(m => m[1]).filter((k, i, a) => a.indexOf(k) === i).sort();
-    // k: what store() is given, how a visitor's screen stands (the left menu folded, the theme before the page is drawn, a copy of the guide's names); REF_KEY: a copy of the names a reference completes to
-    assert.deepStrictEqual(kept, ['REF_KEY', 'k'], 'a choice of a member goes to apps/5736774.keeps.js: ' + kept.join(', '));
-    const given = [...new Set([...page.matchAll(/\bstore\('([^']+)'/g)].map(m => m[1]))].sort(); assert.deepStrictEqual(given, ['mench.fold', 'mench.guide', 'mench.theme'], 'and so does what store() is given: ' + given.join(', '));
-  });
   console.log('keeps: ' + passed + ' tests passed');
 })();

@@ -34,7 +34,7 @@ const state = (d, txt) => { const n = D.needs(d, { target, txt }); return { ok: 
   await test('what else can stand in the way: the orange cloud, an old AAAA, a list of who may make certificates', () => {
     const cf = { ns: ['ada.ns.cloudflare.com'] };
     assert.deepStrictEqual(state(dns('mybrand.com', { ...cf, a: ['104.21.3.4'], wwwA: ['172.67.1.1'], aaaa: ['2606:4700::1'] })).lines, { a: 'proxy', www: 'proxy' }, 'the AAAA is Cloudflare\'s own while it stands in front');
-    assert.ok(D.isCloudflare('104.21.3.4') && D.isCloudflare('188.114.97.3') && !D.isCloudflare(IP) && !D.isCloudflare('8.8.8.8'));
+    const theirs = D.frontOf(cf.ns); assert.deepStrictEqual(['104.21.3.4', '188.114.97.3', IP, '8.8.8.8', '2606:4700::1'].map(theirs), [true, true, false, false, false]); assert.ok(![['ns1.somewhere.net'], [], ['ns51.domaincontrol.com']].some(ns => D.frontOf(ns)('104.21.3.4')), 'nobody else stands in front with those');
     assert.deepStrictEqual(state(dns('mybrand.com', { a: [IP], www: [HOST], aaaa: ['2001:db8::1'] })).lines, { a: 'ok', www: 'ok', aaaa: 'remove' });
     const caa = state(dns('mybrand.com', { a: [IP], www: [HOST], caa: [{ critical: 0, issue: 'digicert.com' }] })); assert.strictEqual(caa.all.filter(l => l.key === 'caa').length, 2); assert.ok(!caa.ok);
     assert.ok(state(dns('mybrand.com', { a: [IP], www: [HOST], caa: [{ issue: 'letsencrypt.org' }, { issue: 'pki.goog; cansignhttpexchanges=yes' }] })).ok);

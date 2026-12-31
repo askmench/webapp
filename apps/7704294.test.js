@@ -203,7 +203,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: /mench\./.test(sql) ? await q(sql, args) : [] }), release: () => {} }) };
   const beats = [{ id: 8200, tag: 'NeverPromiseOrRefuseMoney', says: 'Never promise or refuse money.' }, { id: 8201, tag: 'NeverChargeForAServiceAnimal', says: 'Never charge for a service animal.' }]; if (out.beats) for (const r of beats) intents.set(r.id, { id: r.id, hashtag: r.tag, body: r.says, creator: 1 });
   const rules = { of: async () => (out.beats ? beats : []), among: async ids => new Map(beats.filter(r => ids.includes(r.id)).map(r => [r.id, { tag: r.tag, says: r.says }])) };
-  const a = make({ q, pool, pub: { Say }, wants, laws, rules, pms, portfolio, skills, inbox, messaging, ai, context, born: { idsOf: async (q2, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), h === out.unknown ? 0 : ID[h]]).filter(x => x[1])) },
+  const a = make({ q, pool, pub: { Say, tongue: async () => null }, wants, laws, rules, pms, portfolio, skills, inbox, messaging, ai, context, born: { idsOf: async (q2, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), h === out.unknown ? 0 : ID[h]]).filter(x => x[1])) },
     now: () => Date.parse('2026-12-16T09:01:00Z'), later: (fn, ms) => { const x = { fn, ms, off: false }; timers.push(x); return x; }, cancel: x => { x.off = true; } });
   const stands = () => links.filter(l => l.type === LISTED && l.entity_out === ID.ConversationAside).map(l => STANDS.of('@' + l.entity_in) + ' ' + l.num);
   Object.assign(out, { a, facts, asks, sent, links, intents, thread, index, timers, stands, p, skillsList, answerWith: x => { answer = x; } });

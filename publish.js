@@ -179,19 +179,22 @@ const clean = text => String(text ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm,
 // language: where its author did not, the reference is added as its last line before the intent is written, so
 // Mench holds it like any other reference. An author who references a language (English included) has said which it
 // is, and nothing is added.
-const DEFAULT_LANGUAGE = 'en', CODE = { he: 'iw', id: 'in', yi: 'ji', jv: 'jw' };      // Mench's list keeps the older codes for these four
+const DEFAULT_LANGUAGE = 'en';
+// The code a language has today: the standard gave four of them a new one, and Mench's list has the older (Hebrew was iw)
+const today = code => { try { const [c] = Intl.getCanonicalLocales(code); return /^[a-z]{2}$/.test(c) ? c : code; } catch (e) { return code; } };
 const languages = q => made('the languages', () => readLanguages(q));
 async function readLanguages(q) {
-  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: LANGUAGES, entity_type: INCLUDE, alone: true }, `u.id, u.handle, u.name, lower(coalesce(l.value, '')) AS code`);
-  return { ids: new Set(rows.map(r => Number(r.id))), byId: new Map(rows.map(r => [Number(r.id), { id: Number(r.id), handle: r.handle, name: r.name || r.handle, code: r.code }])),
-    byCode: new Map(rows.filter(r => r.code).map(r => [r.code, { id: Number(r.id), handle: r.handle, name: r.name || r.handle, code: r.code }])) };
+  const rows = (await mench.links(q, { with: { u: 'entity_out' }, entity_in: LANGUAGES, entity_type: INCLUDE, alone: true }, `u.id, u.handle, u.name, lower(coalesce(l.value, '')) AS code`)).map(r => ({ id: Number(r.id), handle: r.handle, name: r.name || r.handle, code: today(r.code) }));
+  return { ids: new Set(rows.map(r => r.id)), byId: new Map(rows.map(r => [r.id, r])), byCode: new Map(rows.filter(r => r.code).map(r => [r.code, r])) };
 }
+/** The code of the language a text is written in, or null where that cannot be told (apps/3287.js) @param {Mench.Query} q @param {string} text */
+const tongue = async (q, text) => lang.detect(text, new Map([...(await languages(q)).byId].map(([id, l]) => [id, l.code])));
 // The text as it will be written: with its language referenced, when it is not English and names none. `code` may be
 // given by whoever wrote the text (an AI says which language it answered in); otherwise the text is read (apps/3287.js).
 async function spoken(q, text, parsed, code) {
   const L = await languages(q);
   if (!L.ids.size || parsed.refs.some(r => r.sign === '@' && !r.creates && r.node && L.ids.has(r.node.id))) return { text, added: null };
-  const found = String(code || lang.detect(text) || '').toLowerCase(), to = found && found !== DEFAULT_LANGUAGE ? L.byCode.get(CODE[found] || found) : null;
+  const found = today(String(code || await tongue(q, text) || '').toLowerCase()), to = found && found !== DEFAULT_LANGUAGE ? L.byCode.get(found) : null;
   return to && text.length + to.handle.length + 2 <= MOST.text ? { text: text + '\n@' + to.handle, added: to } : { text, added: null };
 }
 
@@ -460,4 +463,4 @@ async function suggest(q, sign, text, me, { reads = 'true', names = [], among = 
   return best.map(p => ({ sign: '#', name: p.hashtag, title: (p.title || '').slice(0, 80) }));
 }
 
-module.exports = { KIND, MOST, INTENT, REMOVAL, INCLUDE, Say, Refuse, REF, PICTURE, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, randomTag, clean, lookup, named, bare, titled, types, parse, preview, publish, writeOne, appNamed, suggest, languages, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };
+module.exports = { KIND, MOST, INTENT, REMOVAL, INCLUDE, Say, Refuse, REF, PICTURE, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, randomTag, clean, lookup, named, bare, titled, types, parse, preview, publish, writeOne, appNamed, suggest, languages, tongue, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };

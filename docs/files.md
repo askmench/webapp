@@ -22,6 +22,8 @@ are its own. (`layout.test.js` fails where a file says nobody's number, and wher
 - `tray.js` what the code needs and Mench does not hold yet: entities, links, texts, skills and intents to be written once, and words of a description a change makes untrue. Usually empty. How: `#LayInTheTrayWhatTheCodeNeeds`.
 - `registry.js` writes what is in the tray, once, where Mench never held it.
 - `memory.js` what the server has read of Mench, kept: names and lists, and what is made of intents, each made once and again as soon as an interaction changes what it was made of. How: `#KeepInMemoryWhatEveryPageAsksFor`.
+- `onlymench.test.js` what may stand outside Mench at all, each with why: a copy of what it holds, a key of one device, or something on its way there. It fails where code makes a table, writes a file on the server, reads a new
+  setting of it, or keeps anything else in a browser. The rule: `#KeepEverythingInTheMenchTables`.
 - `listed.js` what a link says without a type of its own, as SQL: a field said of an entity, an intent on a list, what a list leaves out, two entities joined by a type whose value names what for; and the 54 types of link there are.
 - `limits.js` what a type of link does to who may read an intent (closes it, lets in or keeps out, asks for one or for all of what it names), as three lists of Mench say it: Entity Filters, Intent Filters and List Exclusions. `LIMITS` is the one list of the types that close, which changes in place; `limits.of({ by, out, all })` and `limits.does(type)` say the rest.
 - `named.js` what a link says by naming an entity, in place of a word typed in the code: `const ROLE = require('./named')({ admin: 'TeamRolesAdministrator' })`, then `ROLE.admin` is what the link
