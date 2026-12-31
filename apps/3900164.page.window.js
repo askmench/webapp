@@ -93,6 +93,13 @@
     const r = await post('/api/pms/take', { connection: c.handle }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     if (r.signin) location.href = r.signin; else render();
   }
+  // all of one kind that a connection brought in, deleted: how many they are is asked for first, and said with the yes
+  document.addEventListener('click', async e => {
+    const b = e.target.closest && e.target.closest('[data-pmsdrop]'), c = b && pmsSeen && pmsSeen.connections.find(x => x.handle === b.dataset.pmsdrop), k = c && c.elements.find(x => x.handle === b.dataset.kind); if (!k || b.disabled) return; b.disabled = true;
+    const ask = confirmed => post('/api/pms/drop', { connection: c.handle, kind: k.handle, confirmed }).catch(() => null), miss = r => toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); let r = await ask(); b.disabled = false; if (!r || r.error) return miss(r);
+    if (r.n && !(await sure(Tx('SayDeleteTheThatBroughtIn3nm6', "Delete the {} {} that {} brought in?", n(r.n), k.name, c.name), Tx('SayDeleteThem', "Delete them"), Tx('SayTheyLeaveMenchForGoodWithEveryWordInThemNoth8hu1', "They leave {Mench} for good, with every word in them. Nothing changes in {}.", c.pms.name)))) return;
+    if (r.n) { r = await ask(r.n); if (!r || !r.ok) return miss(r); toast(Tx('SayTheyAreBeingDeletedThatCanTakeSomeMinutes6h4m', "They are being deleted. That can take some minutes")); } render();
+  });
   // what a connection there is may do, chosen anew: every kind its app holds goes where that choice puts it
   document.addEventListener('change', async e => {
     const i = e.target; if (!i.matches || !i.matches('input[data-pmslevel]')) return; const box = i.closest('[data-pmsmay]'), c = pmsSeen && pmsSeen.connections.find(x => x.handle === box.dataset.pmsmay); if (!c) return;
