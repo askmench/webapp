@@ -120,8 +120,9 @@
   function taskWords(t) {
     const said = new Set([H('todo'), H('DueDate'), H('StartAfter'), H('YesOrNo'), t.space ? t.space.handle : '', ...(t.terms || []).map(x => x.handle), ...t.people.map(u => u.handle)].map(low)), w = plainWords(t.text, { said, steps: new Set((t.steps || []).map(s => low(s.hashtag))) });
     const body = rich(w.text, t.known, t.files, undefined, undefined, undefined, '', undefined, editsOf(t)), about = (t.about || []).filter(u => !u.listing && w.alone.has(low(u.handle))), html = w.text || body.media.length ? '<div class="text tdesc">' + body.html + mediaOf({ files: body.media }, body.media) + '</div>' : '';
-    return !html && !about.length ? '' : '<section class="tsec tdescsec"><h3>' + Hx('SayDescription', "Description") + '</h3>' + html
-      + (about.length ? '<p class="tabout">' + about.map(taskNames).join('') + '</p>' : '') + '</section>';
+    const from = t.from ? '<a class="pmschip" href="' + esc(t.from.chat ? chatHref(t.from.chat) : '/' + t.from.at) + '">' + pic('Messages', 'comment') + Hx('SayOpenTheMessage', "Open the {message}") + '</a>' : '';      // (the message it was made of: 3897375.said.js)
+    return !html && !about.length && !from ? '' : '<section class="tsec tdescsec"><h3>' + Hx('SayDescription', "Description") + '</h3>' + html
+      + (about.length || from ? '<p class="tabout">' + from + about.map(taskNames).join('') + '</p>' : '') + '</section>';
   }
 
   /* ---------- the tabs of a task ---------- */

@@ -165,6 +165,13 @@
     const op = e.target.closest('[data-topen]');
     // a task opens in its window, over the list. The press ends here: the page's own handling of links would otherwise follow it as well, and add a second step to the way back.
     if (op && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); if (tk.open.toLowerCase() !== op.dataset.topen.toLowerCase()) history.pushState(null, '', taskHref(op.dataset.topen)); return taskOpen(op.dataset.topen); }
+    const ms = e.target.closest('[data-tmsg]');      // a message becomes a task, or the task it became opens (3897375.said.js), over the conversation
+    if (ms) {
+      e.preventDefault(); if (ms.dataset.busy) return; ms.dataset.busy = '1';
+      const r = await post('/api/tasks/message', { message: ms.dataset.tmsg, thread: ms.dataset.of, before: new URLSearchParams(location.search).get('before') || '' }).catch(() => null); delete ms.dataset.busy;
+      if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+      ms.classList.add('on'); ms.title = Tx('SayOpenItsTask', "Open its {task}"); ms.setAttribute('aria-label', ms.title); return taskOver(r.hashtag);
+    }
     const add = e.target.closest('[data-tnew]');      // (from a day of the calendar, one that is due that day)
     if (add) { const f = document.querySelector('[data-tadd]'); if (f) { f.scrollIntoView({ block: 'nearest' }); $('tadd').focus(); } else { tk.focusAdd = add.dataset.tnew || true; go(listHref(tk.ws, '')); } return; }
     const who = e.target.closest('[data-taddwho]');

@@ -2457,6 +2457,9 @@ const canvas = require('./apps/9884071')({ q, pool, pub, reads: me => READABLE(m
 const leads = require('./apps/5699101.leads')({ q, pool, pub, born, mine: me => spacesApp.brief(me), homes: async me => ((await homes.of(me)) || {}).rows || [], crew: { held: () => ai.agents.store.held(), linked: (...a) => ai.agents.store.linked(...a), short: a => ai.agents.store.short(a) }, answers: async (me, a) => { const m = await ai.agents.modelOf(me, a); return m ? { h: m.handle, name: m.name } : null; }, reads: me => ({ sql: `(p.entity_creator = :me OR ${GRANTED('p', ':me', me.id)})`, given: { me: me.id } }),
   remove: (...a) => manage.removeIntent(...a), log: m => console.log(m) });
 const homes = require('./apps/3900242.homes')({ q, around: me => pms.around(me), choices: (...a) => portfolio.genieChoices(...a) });      // the homes a report may be of
+// A message that becomes a task, in one press (apps/3897375.said.js), and the task each message of a conversation became
+const saidTasks = require('./apps/3897375.said')({ q, Say: pub.Say, Refuse: pub.Refuse, tasks, thread: (...a) => inbox.thread(...a), homes, todo: () => born.idOf(q, 'todo'), bookings: () => born.idOf(q, 'Reservations'), loops: () => born.idOf(q, 'loops'), conns: me => pms.readable(me), opens: me => READABLE(me),
+  card: async (me, tag) => { const rows = await mench.intents(q, { named: tag, if: READABLE(me), given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', me.id)} AS granted`); return rows.length ? (await present(rows))[0] : null; } });
 // The pages a space has for whoever has no account, which send it leads (apps/5699101.pages.js)
 const leadPages = require('./apps/5699101.pages')({ q, pool, pub, born, leads, earns, homes: async me => ((await homes.of(me)) || {}).rows || [], memberAs, siteOf, pathOf, as: asApp, tell: what => sets.after('WhenALeadComesIn', what), log: m => console.log(m),
   mail: async (to, x) => { if (await reach.never(to)) return; await mailOut(to, { ...x, asks: true }, 'a guest'); await reach.wentOut(await memberBy(q, EMAIL, to), 'email', 'GuestList'); } });
@@ -3239,7 +3242,7 @@ const DOORS = new Map(Object.entries({
     // tasks, loops and what the server does by itself
     tasks: (site, me, body) => tasks.create(site, me, body), 'tasks/state': (site, me, body) => tasks.setState(site, me, body), 'tasks/answer': (site, me, body) => tasks.answer(site, me, body), 'tasks/comment': (site, me, body) => tasks.comment(site, me, body),
     'tasks/edit': (site, me, body) => tasks.edit(site, me, body), 'tasks/assign': (site, me, body) => tasks.assign(site, me, body), 'tasks/archive': (site, me, body) => tasks.archive(site, me, body), 'tasks/duplicate': (site, me, body) => tasks.duplicate(site, me, body),
-    'tasks/time': (site, me, body) => tasks[body.remove ? 'removeTime' : body.entry ? 'changeTime' : 'addTime'](site, me, body.remove ? { ...body, entry: body.remove } : body),
+    'tasks/message': (site, me, body) => saidTasks.make(site, me, body), 'tasks/time': (site, me, body) => tasks[body.remove ? 'removeTime' : body.entry ? 'changeTime' : 'addTime'](site, me, body.remove ? { ...body, entry: body.remove } : body),
     'loops/run': (site, me, body) => loopNow(me, body), 'loops/pause': (site, me, body) => loopPause(site, me, body), 'loops/notebook': (site, me, body) => loopNotebook(site, me, body),
     // AI models, on the member's own connection
     'ai/connect': (site, me, body) => ai.connect(site, me, body), 'ai/model': (site, me, body) => ai.setModel(site, me, body), 'ai/disconnect': (site, me, body) => ai.disconnect(site, me, body), 'ai/share': (site, me, body) => ai.share(site, me, body),
@@ -3421,7 +3424,7 @@ const READS = new Map(Object.entries({
     formsettings: () => formSettings(), writemenu: () => writeMenu(),
     readers: async (site, me, arg, rest) => { const r = await readers.to(rest.join('/'), me);      // who reads a reply to this intent, and which AI answers it: its window says both before it is published
       return { ok: true, lines: r.lines, names: r.names, n: r.n, stop: r.stop, ai: r.id ? (await ai.whoHears(me, r.id).catch(e => { console.error('[ai] who hears a reply was not read: ' + quiet(e)); return null; })) || undefined : undefined }; },
-    tasks: (site, me, arg, rest) => rest[0] ? tasks[rest[1] === 'history' ? 'history' : 'one'](site, me, decodeURIComponent(rest[0])) : tasks.list(site, me),
+    tasks: (site, me, arg, rest) => !rest[0] ? tasks.list(site, me) : rest[1] === 'history' ? tasks.history(site, me, decodeURIComponent(rest[0])) : tasks.one(site, me, decodeURIComponent(rest[0])).then(t => saidTasks.from(me, t)),
     'tasks/checkoutsetup': (site, me, arg) => arg('listing') ? listingCustom(site, me, arg('listing')) : checkoutSetup(me),      // every Genie listing and its cleaning fields (apps/7691979.checkout.js)
     // AI models
     allmodels: (site, me) => models.index(me), 'ai/shares': (site, me, arg) => toldAnyhow(ai.shares(me, arg('app'))), 'ai/models': (site, me, arg) => toldAnyhow(ai.models(me, arg('app'))), 'ai/usage': (site, me, arg) => usageOf(me, some(arg, 'range', 'from', 'to', 'tz')),
@@ -3439,7 +3442,7 @@ const READS = new Map(Object.entries({
     superpowers: async () => ({ ok: true, ...(await rights.list()), open: await openTo.list() }),      // who holds each superpower, who may take each key action (rights.js), and whom everything else is open to (apps/10957.js)
     'intents/choices': (site, me, arg) => fields.options(arg('of')),      // what a setting that is a choice can be: the currencies
     messages: (site, me, arg, rest) => { const who = decodeURIComponent(rest[0] || ''), way = some(arg, 'before', 'only');      // one conversation: a thread a connection brought in by its hashtag, and the member's own by who is in it ("@Ana+@Bo"); with neither, the chats and the talk with AI models as they were before one list held both
-      return !who ? api.conversations(site, me) : /^in:/i.test(who) ? threadIn(site, me, who.slice(3), way.before, way.only) : talks.open(site, me, who.replace(/^ai:/i, ''), way); },
+      return !who ? api.conversations(site, me) : /^in:/i.test(who) ? threadIn(site, me, who.slice(3), way.before, way.only) : talks.open(site, me, who.replace(/^ai:/i, ''), way).then(r => saidTasks.told(me, r, 'hashtag')); },
     inbox: (site, me, arg) => inbox.list(site, me, { ...some(arg, 'source', 'state', 'before', 'from', 'to', 'kind', 'listing', 'group', 'tz', 'mark', 'assignee', 'space', 'who', 'by', 'date', 'order', 'view'), ids: arg('ids') === '1' }), 'inbox/people': (site, me) => talks.near(me), 'inbox/choices': (site, me) => inbox.choices(me),      // the conversations the member's connections brought in, newest first
     'inbox/languages': (site, me) => inbox.languages(me), 'inbox/translation': (site, me, arg) => inbox.translationOf(me, some(arg, 'thread', 'to')),      // (a thread's messages as they were translated already: no AI is asked)
     'ai/writing': (site, me, arg) => ai.writingOf(me, arg('intent')),      // the answers being written at this moment, as far as each has come
@@ -3492,7 +3495,7 @@ const READS = new Map(Object.entries({
 }).flatMap(([who, list]) => Object.entries(list).map(([name, run]) => [name, { who, run }])));
 // A thread a connection brought in, with what Genie AI made of it (never waited for long: a conversation opens without it)
 async function threadIn(site, me, tag, before, only) {
-  const t = await inbox.thread(site, me, tag, before, only);
+  const t = await saidTasks.told(me, await inbox.thread(site, me, tag, before, only), 'tag');
   return t && t.ok ? { ...t, genie: (await Promise.race([genie.ofThread(me, t.tag).catch(() => null), new Promise(r => setTimeout(() => r(null), 2500))])) || undefined } : t;
 }
 // what an address reads: [status, the answer]
