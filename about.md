@@ -129,9 +129,9 @@ Mark: one character in front of @ or # that says what a link means.
 Value: the words a link carries, such as a date, a price or a caption.
 Path: intents that lead on to one another.
 Member: a person who signed in.
-App: something Mench can do. A connector and a view are entities you open, a skill and a loop are intents in place by themselves.
+App: something Mench can do. A connector and an interface are entities you open, a skill and a loop are intents in place by themselves.
 Connector: what joins Mench to a service outside it.
-View: a page or a window that shows or changes something on Mench.
+Interface: a page or a window that shows or changes something on Mench.
 Skill: something held true, and how it is done.
 Loop: work that is done again and again, by itself.
 Private value: one that is shown only to those it is for.
@@ -544,7 +544,7 @@ Ask one model, several, a team of them, or an agent of your own. All are told th
 - **AI Team** (@AITeam): Each intent this one leads to is a part: one AI answers each, and one draws them together.
 - **AI Workflow** (@AIWorkflow): The intents this one leads to are steps, done in order.
 - **Loops** (@Loops): Intents that run again and again. Reference @Loops on a line of its own, followed by when to run as five cron fields in UTC (minute, hour, day of month, month, day of week): @Loops 0 9 * * * runs every day at 9:00. Each time, the AI models the intent references answer it afresh, shown the whole tree it starts, on its writer's own keys. A loop is in place from the moment it is written: edit it to change what it does or when, or pause it on its own page. Those that Mench keeps for itself say a number of seconds instead.
-- **Agents** (@Agents): An agent does one kind of work for whoever asks it, with the connectors, the views and the skills its own intents name, and asks other agents. Write to one in Messages, or reference it in an intent or a loop: an AI model of yours answers as it, and opens what you may open. What it would change waits for your yes. Make one of your own, say what it is for, and choose what it may use and spend.
+- **Agents** (@Agents): An agent does one kind of work for whoever asks it, with the connectors, the interfaces and the skills its own intents name, and asks other agents. Write to one in Messages, or reference it in an intent or a loop: an AI model of yours answers as it, and opens what you may open. What it would change waits for your yes. Make one of your own, say what it is for, and choose what it may use and spend.
 - **Agent and Loop Notebooks** (@AgentAndLoopNotebooks): An agent or a loop can keep a notebook between its runs: what it did, what it learned, what is pending. Each answer it writes starts from the notebook and hands it back as it should stand. You can read, rewrite or clear it. A loop that references an agent uses the agent's.
 
 #UseYourContextWithAnyAIModel
@@ -727,15 +727,15 @@ What Mench connects to, the pages it shows, what it knows how to do and what it 
 What Mench connects to and what it shows are apps, and Apps holds them all, with every agent, every skill and every loop. Each kind has a tab of its own. What you search for is looked for in all of them, and each tab says how many it holds.
 
 - A connector connects a service outside Mench. Open it to add a connection. The AI models, such as ChatGPT or Claude, do the most: with a key of your own they answer, write and act for you.
-- A view shows or changes something on Mench. Open it to use it.
-- An agent does one kind of work for you, with the connectors, the views and the skills its page names. Write to it in Messages, or make one of your own.
+- An interface shows or changes something on Mench. Open it to use it.
+- An agent does one kind of work for you, with the connectors, the interfaces and the skills its page names. Write to it in Messages, or make one of your own.
 - A skill is something that can be done when it is asked for: with an app, in one of your projects, or by Mench itself.
 - A loop is a skill that repeats by itself, as often as it says.
 - Each app says how many skills it has, its loops among them, and lists them on its page. Each says whether it only reads, changes something or deletes it, so that an AI model knows which ones to ask you about first.
 - One line narrows what you look at: to what you use, to what needs you, to what is suggested and waits for a yes, to one category, and to what you type.
 - Hospitality comes first among the categories, in every tab: whatever helps to run a hotel, a motel, a vacation rental, a campground or a long stay.
 
-These views are open to you here, and #SeeWhatEachAppDoes says in full what each one does.
+These interfaces are open to you here, and #SeeWhatEachAppDoes says in full what each one does.
 
 @apps:
 
@@ -788,7 +788,7 @@ These views are open to you here, and #SeeWhatEachAppDoes says in full what each
 
 ### Choose what is in your menu
 
-What you open often belongs in your left menu. Press the three dots beside any intent or any entity, an app among them, and pin it there. Then put it in its place among your apps: carry it up or down with the mouse, or press the cog at the foot of the menu, on a phone too. What the site puts in its menu later still reaches you. While yours differs from the site's, the window of the cog has Reset to default. To be in a menu an app needs a view, something to open: a connector, a skill or a loop alone has none. An app can stand there with the intent or the entity it opens on: Documents with one intent, Tasks with one project.
+What you open often belongs in your left menu. Press the three dots beside any intent or any entity, an app among them, and pin it there. Then put it in its place among your apps: carry it up or down with the mouse, or press the cog at the foot of the menu, on a phone too. What the site puts in its menu later still reaches you. While yours differs from the site's, the window of the cog has Reset to default. To be in a menu an app needs an interface, something to open: a connector, a skill or a loop alone has none. An app can stand there with the intent or the entity it opens on: Documents with one intent, Tasks with one project.
 
 #ChooseYourMenu @LeftMenu
 
@@ -1039,7 +1039,7 @@ Every name, picture, menu and sentence on a page is an entity, read live. Rename
 
 #### Make an app without code
 
-Open Apps, choose its tab Views and press New app. Say what it is called, what each thing in it says, and who may open it, and the app is there: a form people fill in, a list of what they wrote and its columns.
+Open Apps, choose its tab Interfaces and press New app. Say what it is called, what each thing in it says, and who may open it, and the app is there: a form people fill in, a list of what they wrote and its columns.
 
 What its page shows is said in one intent. The button at the foot of the page opens it, and what you change there is what the page shows. You can also write all of it yourself:
 

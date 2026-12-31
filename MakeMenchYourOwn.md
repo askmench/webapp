@@ -9,15 +9,15 @@ What Mench connects to, the pages it shows, what it knows how to do and what it 
 What Mench connects to and what it shows are apps, and Apps holds them all, with every agent, every skill and every loop. Each kind has a tab of its own. What you search for is looked for in all of them, and each tab says how many it holds.
 
 - A connector connects a service outside Mench. Open it to add a connection. The AI models, such as ChatGPT or Claude, do the most: with a key of your own they answer, write and act for you.
-- A view shows or changes something on Mench. Open it to use it.
-- An agent does one kind of work for you, with the connectors, the views and the skills its page names. Write to it in Messages, or make one of your own.
+- An interface shows or changes something on Mench. Open it to use it.
+- An agent does one kind of work for you, with the connectors, the interfaces and the skills its page names. Write to it in Messages, or make one of your own.
 - A skill is something that can be done when it is asked for: with an app, in one of your projects, or by Mench itself.
 - A loop is a skill that repeats by itself, as often as it says.
 - Each app says how many skills it has, its loops among them, and lists them on its page. Each says whether it only reads, changes something or deletes it, so that an AI model knows which ones to ask you about first.
 - One line narrows what you look at: to what you use, to what needs you, to what is suggested and waits for a yes, to one category, and to what you type.
 - Hospitality comes first among the categories, in every tab: whatever helps to run a hotel, a motel, a vacation rental, a campground or a long stay.
 
-These views are open to you here, and #SeeWhatEachAppDoes says in full what each one does.
+These interfaces are open to you here, and #SeeWhatEachAppDoes says in full what each one does.
 
 @apps:
 
@@ -70,7 +70,7 @@ These views are open to you here, and #SeeWhatEachAppDoes says in full what each
 
 ## Choose what is in your menu
 
-What you open often belongs in your left menu. Press the three dots beside any intent or any entity, an app among them, and pin it there. Then put it in its place among your apps: carry it up or down with the mouse, or press the cog at the foot of the menu, on a phone too. What the site puts in its menu later still reaches you. While yours differs from the site's, the window of the cog has Reset to default. To be in a menu an app needs a view, something to open: a connector, a skill or a loop alone has none. An app can stand there with the intent or the entity it opens on: Documents with one intent, Tasks with one project.
+What you open often belongs in your left menu. Press the three dots beside any intent or any entity, an app among them, and pin it there. Then put it in its place among your apps: carry it up or down with the mouse, or press the cog at the foot of the menu, on a phone too. What the site puts in its menu later still reaches you. While yours differs from the site's, the window of the cog has Reset to default. To be in a menu an app needs an interface, something to open: a connector, a skill or a loop alone has none. An app can stand there with the intent or the entity it opens on: Documents with one intent, Tasks with one project.
 
 #ChooseYourMenu @LeftMenu
 

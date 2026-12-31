@@ -13,7 +13,7 @@ Every name, picture, menu and sentence on a page is an entity, read live. Rename
 
 ## Make an app without code
 
-Open Apps, choose its tab Views and press New app. Say what it is called, what each thing in it says, and who may open it, and the app is there: a form people fill in, a list of what they wrote and its columns.
+Open Apps, choose its tab Interfaces and press New app. Say what it is called, what each thing in it says, and who may open it, and the app is there: a form people fill in, a list of what they wrote and its columns.
 
 What its page shows is said in one intent. The button at the foot of the page opens it, and what you change there is what the page shows. You can also write all of it yourself:
 
