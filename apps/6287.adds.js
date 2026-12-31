@@ -1,11 +1,11 @@
 // App 6287 on mench.com: Marketplace (@Marketplace, born @apps). What members add to it, written from their own words, and what waits for a yes.
 // What Mench is, in full: https://mench.com/about
 'use strict';
-/* Whoever is signed in adds an app, a connector, an agent, a skill or a loop, by the button beside the search (apps/6287.page.adds.js). Each is made where it always was: an app by apps/7938657.js, an agent by apps/7694826.js, a skill
-   and a loop as the intents they are. Here is what those have in common:
+/* Whoever is signed in adds an app, a connector, an agent, a skill, a loop or a goal, by the button beside the search (apps/6287.page.adds.js). Each is made where it always was: an app by apps/7938657.js, an agent by apps/7694826.js, a skill
+   and a loop as the intents they are, a goal by apps/9884069.js. Here is what those have in common:
 
      draft      { kind, words, clock }: somebody says in their own words what they want, and their own AI model writes it out as what it is to be. It is put before them, to change and to add; nothing is added by this. What the
-                model is told is a skill of each kind (`skill`), so it is read and improved on Mench. It spends tokens, so: only at its member's own press, on their key and their Default AI, within their limits, and what it took
+                model is told is a skill of each kind (`skill`), so it is read and improved on Mench. The business model of a space is written out the same way (apps/9884071.page.js). It spends tokens, so: only at its member's own press, on their key and their Default AI, within their limits, and what it took
                 is written on the intent that came of it, which they alone read (apps/3467924.js, aside)
      connector  { name, site, about, group }: a service outside Mench that is not there yet. What nobody typed is read from its own page: what it says of itself, and its picture
      offer      { handle, group }: an app or an agent somebody made, offered to everybody
@@ -21,16 +21,18 @@
    A yes is to what stood there then. What its maker changes afterwards is theirs alone until it is offered and approved again (apps/7694826.store.js, apps/7938657.js). */
 const mench = require('../interactions'), together = require('../together'), often = require('../often'), cron = require('./3904406.cron'), { made } = require('../memory'), { UNDER } = require('../listorder'), { refused } = require('../rights');
 const { idsOf } = require('../born'), { INCLUDE, MENTION } = require('../ids');
-const { inert, oneLine, whole } = require('./7663199');
+const { inert, oneLine, whole } = require('./7663199'), { numberOf } = require('./9884069');
 const Sx = require('../say');
 const skill = require('../skills').reads({
   WriteASkillFromPlainWords: { needs: 'words', holds: ['"title"', '"when"', '"how"'], both: true },
   WriteALoopFromPlainWords: { needs: 'words, now', holds: ['"title"', '"does"', '"times"'], both: true },
   SetUpAnAgentFromPlainWords: { needs: 'words', lists: { groups: 'n, name, about' }, holds: ['"name"', '"about"', '"group"'], both: true },
   LayOutAnAppFromPlainWords: { needs: 'words, most fields', lists: { groups: 'n, name, about' }, holds: ['"name"', '"about"', '"title"', '"fields"', '"kind"', '"options"', '"need"', '"group"', '"misses"'], both: true },
-  FindTheServiceSomebodyMeans: { needs: 'words', lists: { groups: 'n, name, about' }, holds: ['"name"', '"site"', '"about"', '"group"'], both: true } });
-const MOST = require('../numbers')({ hour: 'WrittenFromPlainWordsAnHour', words: 'CharactersOfWhatIsWanted', fields: 'FieldsOfANewApp' });
-const LISTS = { view: 'AppKinds', connector: 'ConnectorGroups', agent: 'AgentGroups' }, TABS = { view: 'AppViews', connector: 'PMSImporter', agent: 'CustomAgents' }, WAITS = 'PendingSkills', SITE = 'SiteOfItsMaker', FIELDS = ['text', 'number', 'date', 'url', 'choice', 'several', 'listing', 'photo'];
+  FindTheServiceSomebodyMeans: { needs: 'words', lists: { groups: 'n, name, about' }, holds: ['"name"', '"site"', '"about"', '"group"'], both: true },
+  WriteAGoalFromPlainWords: { needs: 'words, now, most results', holds: ['"title"', '"why"', '"keys"', '"due"', '"guess"'], both: true },
+  WriteABusinessModelFromPlainWords: { needs: 'words', lists: { blocks: 'n, name, about' }, holds: ['"blocks"'], both: true } });
+const MOST = require('../numbers')({ hour: 'WrittenFromPlainWordsAnHour', words: 'CharactersOfWhatIsWanted', fields: 'FieldsOfANewApp', results: 'KeyResultsOfAGoal' });
+const LISTS = { view: 'AppKinds', connector: 'ConnectorGroups', agent: 'AgentGroups' }, TABS = { view: 'AppViews', connector: 'PMSImporter', agent: 'CustomAgents' }, WAITS = 'PendingSkills', SITE = 'SiteOfItsMaker', BLOCKS = 'BusinessModelBlocks', FIELDS = ['text', 'number', 'date', 'url', 'choice', 'several', 'listing', 'photo'];
 const N = Number, low = v => String(v ?? '').trim().replace(/^@/, '').toLowerCase();
 
 /* ---------- what needs no database ---------- */
@@ -42,6 +44,7 @@ function objectOf(raw) {
 // its words, in which no sign references anything: a line, and several
 const line = (v, most) => inert(oneLine(typeof v === 'string' ? v : '', most)).replace(/[.\s]+$/, m => (m.includes('…') ? '…' : '')), one = (v, most) => inert(oneLine(typeof v === 'string' ? v : '', most));
 const lines = (v, most) => inert(whole(Array.isArray(v) ? v.join('\n') : typeof v === 'string' ? v : '')).replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, most).trim();
+const dayIn = d => { const at = /^\d{4}-\d{2}-\d{2}$/.test(d) ? Date.parse(d + 'T00:00:00Z') : NaN; return Number.isFinite(at) && new Date(at).toISOString().slice(0, 10) === d ? d : ''; };      // a day there is, or ''
 const pickOf = (v, groups) => (groups[N(v) - 1] || {}).handle || '';
 /** The site of an address somebody typed or a model named, without www: '' where it is none @param {any} v */
 function siteOf(v) { let u; const s = String(v ?? '').trim(); if (!s || /\s/.test(s)) return ''; try { u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : 'https://' + s); } catch (e) { return ''; } const h = u.hostname.toLowerCase().replace(/^www\./, ''); return /^([a-z0-9-]+\.)+[a-z]{2,}$/.test(h) ? h : ''; }
@@ -54,8 +57,14 @@ const KINDS = {
     for (const f of Array.isArray(o.fields) ? o.fields : []) { const label = line(f && f.name, 60), kind = String((f && f.kind) || '').trim().toLowerCase(), options = (Array.isArray(f && f.options) ? f.options : String((f && f.options) || '').split(',')).map(x => line(String(x), 60).replace(/,/g, '')).filter(Boolean); const picks = kind === 'choice' || kind === 'several';
       if (!label || had.has(low(label)) || (kind === 'listing' && fields.some(x => x.kind === 'listing'))) continue; had.add(low(label)); fields.push({ name: label, kind: !FIELDS.includes(kind) || (picks && options.length < 2) ? 'text' : kind, options: picks && options.length > 1 ? options.join(', ') : '', optional: (f && f.need) !== true }); if (fields.length >= MOST.fields) break; }
     return { name, about: one(o.about, 300), title: line(o.title, 60), fields, misses: one(o.misses, 300), group: pickOf(o.group, groups) }; } },
-  connector: { by: 'FindTheServiceSomebodyMeans', list: 'connector', read: (o, { groups }) => { const name = line(o.name, 80); return name ? { name, site: siteOf(o.site), about: one(o.about, 300), group: pickOf(o.group, groups) } : null; } }
+  connector: { by: 'FindTheServiceSomebodyMeans', list: 'connector', read: (o, { groups }) => { const name = line(o.name, 80); return name ? { name, site: siteOf(o.site), about: one(o.about, 300), group: pickOf(o.group, groups) } : null; } },
+  goal: { by: 'WriteAGoalFromPlainWords', read: (o, { today }) => { const title = line(o.title, 160), had = new Set(), results = [], day = String(o.due || '').trim(); if (!title) return null;
+    for (const k of Array.isArray(o.keys) ? o.keys : []) { const name = line(k && k.name, 160), [from, to] = [k && k.from, k && k.to].map(numberOf); if (!name || had.has(low(name))) continue; had.add(low(name)); results.push({ name, ...(to === null ? {} : { from: from || 0, to, unit: one(k.unit, 24) }) }); if (results.length >= MOST.results) break; }
+    return { title, about: one(o.why, 600), results, due: dayIn(day) >= today ? day : '', guess: one(o.guess, 300) }; } },
+  canvas: { by: 'WriteABusinessModelFromPlainWords', list: 'canvas', read: (o, { groups }) => { const all = o.blocks && typeof o.blocks === 'object' ? o.blocks : {}, blocks = {}; for (const g of groups) { const own = [...new Set([].concat(all[g.n] || []).map(x => line(x, 160)).filter(Boolean))].slice(0, 12); if (own.length) blocks[g.handle] = own; } return Object.keys(blocks).length ? { blocks } : null; } }
 };
+// the same as its writer reads it again, on the intent that says what it took
+const saysOf = d => d.text || [d.name || d.title, d.about, ...(d.fields || []).map(f => '- ' + f.name), ...(d.results || []).map(r => '- ' + r.name + (r.to === undefined ? '' : ': ' + r.from + ' → ' + r.to + ' ' + r.unit)), ...Object.values(d.blocks || {}).flat().map(l => '- ' + l)].filter(Boolean).join('\n');
 // What a page says of whose it is: { name, about, icons: the addresses of its pictures, the best first }
 const unent = s => String(s || '').replace(/&(?:#(\d+)|#x([0-9a-f]+)|(amp|lt|gt|quot|apos|nbsp));/gi, (m, d, h, w) => { const c = d ? N(d) : h ? parseInt(h, 16) : 0; return c ? (c < 0x110000 ? String.fromCodePoint(c) : '') : { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }[w.toLowerCase()]; });
 const ICONS = ['icon', 'apple-touch-icon', 'apple-touch-icon-precomposed'];      // how a page says which of its links is its picture
@@ -79,10 +88,10 @@ function pageSays(html, at) {
 module.exports = ({ q, pool, pub, asks, once = async () => true, ai, catalogue, call, media, LIMITS = [], tell = () => {}, tellAll = async () => {}, at = async () => '', changed = () => {}, log = () => {} }) => {
   const { Say, Refuse } = pub, pressed = often(() => MOST.hour);
   const signed = me => { if (!me || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first")); };
-  const known = () => made('the lists what members add stands in', async () => { const ids = await idsOf(q, [...Object.values(LISTS), ...Object.values(TABS), WAITS, SITE, 'apps']); return Object.fromEntries(Object.entries(ids).map(([k, v]) => [k, N(v)])); });
+  const known = () => made('the lists what members add stands in', async () => { const ids = await idsOf(q, [...Object.values(LISTS), ...Object.values(TABS), WAITS, SITE, BLOCKS, 'apps']); return Object.fromEntries(Object.entries(ids).map(([k, v]) => [k, N(v)])); });
   const under = async of => (of.length ? mench.links(q, { with: { u: 'entity_out' }, entity_in: of, type: INCLUDE, alone: true }, `l.entity_in AS at, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about`, UNDER('l')) : []);
-  // the categories of a kind of thing, in Mench's order: [{ id, handle, name, about }]
-  const groupsOf = async does => { const list = (await known())[LISTS[does].toLowerCase()]; return (list ? await under([list]) : []).map(g => ({ id: N(g.id), handle: g.handle, name: g.name, about: g.about })); };
+  // the categories of a kind of thing, or the blocks of a business model, in Mench's order: [{ id, handle, name, about }]
+  const groupsOf = async does => { const list = (await known())[(does === 'canvas' ? BLOCKS : LISTS[does]).toLowerCase()]; return (list ? await under([list]) : []).map(g => ({ id: N(g.id), handle: g.handle, name: g.name, about: g.about })); };
   // where what waits is read: the tab it belongs to, narrowed to what is suggested
   const read = async does => { const ids = await known(), tab = ids[TABS[does].toLowerCase()], wait = ids[WAITS.toLowerCase()], of = new Map((await mench.entities(q, { id: [tab, wait].filter(Boolean) }, 'id, handle')).map(u => [N(u.id), low(u.handle)])); return await at() + '?tab=' + of.get(tab) + '&status=' + of.get(wait); };
   const mayAnswer = async (me, does) => !!me && !me.viaKey && !me.viaLoop && await asks(me, 'MayPlaceEntities') && (does !== 'connector' || await asks(me, 'MayApproveConnectors'));
@@ -93,9 +102,9 @@ module.exports = ({ q, pool, pub, asks, once = async () => true, ai, catalogue, 
     if (said.replace(/\s+/g, '').length < 4) throw new Say(Sx('SaySayWhatYouWantFirstInAFewWords2lu9', "Say what you want first, in a few words"));
     const who = await ai.resolve(me); if (!who) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect {an AI model} with your own key first: it is made with it"));
     const clock = N(b.clock) || 0, groups = K.list ? (await groupsOf(K.list)).map((g, i) => ({ ...g, n: i + 1 })) : [];
-    const told = skill.both(K.by, { words: said, now: new Date(Date.now() - clock * 60000).toISOString().slice(0, 16).replace('T', ' '), groups, 'most fields': MOST.fields }), [app] = await mench.entities(q, { id: (await known()).apps }, 'handle'); let got = null;
+    const now = new Date(Date.now() - clock * 60000).toISOString().slice(0, 16).replace('T', ' '), told = skill.both(K.by, { words: said, now, groups, blocks: groups, 'most fields': MOST.fields, 'most results': MOST.results }), [app] = await mench.entities(q, { id: (await known()).apps }, 'handle'); let got = null;
     const done = await ai.aside(site, me, { app: who.app.handle, model: who.model || '', may: () => pressed(me.id), system: told.system, text: told.text, limits: [';@' + me.id], refs: app ? [app.handle] : [], title: Sx('SayWrittenFromSOwnWords9pzd', "Written from {}'s own words", '@' + me.handle),
-      reshape: raw => { const o = objectOf(raw); got = o && K.read(o, { groups, clock }); return got ? got.text || [got.name, got.about, ...(got.fields || []).map(f => '- ' + f.name)].filter(Boolean).join('\n') : ''; } });
+      reshape: raw => { const o = objectOf(raw); got = o && K.read(o, { groups, clock, today: now.slice(0, 10) }); return got ? saysOf(got) : ''; } });
     log('member ' + me.id + ' had ' + b.kind + ' written from their own words'); return { ok: true, draft: got, by: { handle: done.by.handle, name: done.by.name }, cost: done.cost, intent: done.hashtag };
   }
 

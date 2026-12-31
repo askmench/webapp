@@ -1,0 +1,7 @@
+// The menus of Goals (apps/9884069.js), as Mench lists them: what the code calls each choice, and the handle its entity was born with
+// (apps/7748583.js). What Mench is, in full: https://mench.com/about
+'use strict';
+module.exports = {
+  // how a goal keeps up with its time, which narrows the dashboard as well: as far as its time, further back than that, past its day, reached, and one that says no day (paceOf)
+  GoalPaces: { _: 'names tips', track: 'GoalOnTrack', behind: 'GoalBehind', late: 'GoalLate', reached: 'GoalReached', open: 'GoalWithoutADay' }
+};

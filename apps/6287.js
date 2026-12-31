@@ -89,7 +89,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
      on, and the home page. What an app is, its description on Mench says */
   const DRAWN = {
     page: 'join earn guestlist chromeextension loginas mydata aichats credentials recentlycreated fork allmodels listings people reservations workspaces customfields ' +
-      'today geniehome taskmapper genieai domains operations financials contextserver shareresults modelarena distill knowledgesources superpowers customagents ' +
+      'today goals businessmodel geniehome taskmapper genieai domains operations financials contextserver shareresults modelarena distill knowledgesources superpowers customagents ' +
       'context duplicatecontacts channels backgroundview testcases api allaiagents firststeps feed aiusage ' +
       'whotofollow login logout stats apps search saved moderation history sourceduplicates messages tasks calendar paypalinvoice agreements ' +
       'drive listingchannels licenses homefile listingstudio directrentals multicalendar unassign expenses inventory payroll reconciliation pacereport hostreports geniebilling geniescorecard yourstay upsells pmsimporter skill loops',
@@ -171,7 +171,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
     return new Set(names.flatMap(r => [r.born, overOf(r.born)]));
   }
   /* ---------- everything Mench can do ---------- */
-  const DOES = ['connector', 'view', 'agent', 'skill', 'loop'], low = v => String(v || '').toLowerCase(), few = (v, most) => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1).trimEnd() + '…' : t; };
+  const DOES = ['connector', 'view', 'agent', 'skill', 'loop', 'goal'], low = v => String(v || '').toLowerCase(), few = (v, most) => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1).trimEnd() + '…' : t; };
   const opensHere = a => a.status !== 'live' || !!(a.href || a.open);      // a tab of another app is no app beside it
   const listed = a => !a.hidden && (a.status === undefined || a.status === 'live');      // what Marketplace lists for everyone: one that is hidden or not live yet is told an administrator alone
   const inPlace = a => !a.waits && !a.shared && (!a.does.includes('loop') || (a.ok && !a.paused));      // a skill in force, and a loop that runs at its times. What another member shares is in force for them alone
@@ -192,6 +192,8 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   // `edits`: this member may change it, as its writer or as an administrator; what a connection brought in is changed where it came from. `every`: it is for every listing (of a loop, `every` is how many seconds pass between two runs of Mench's own)
   const asSkill = me => s => ({ does: [s.runs ? 'loop' : 'skill'], ...(s.runs ? { ...s.runs, ok: true } : {}), tag: s.tag, name: s.name || '', about: few(s.when || s.how, 200), in: s.in, core: s.core, waits: s.waits, every: s.runs ? undefined : s.every, listings: s.listings, tags: s.tags.length ? s.tags : undefined, under: s.under, place: s.place, from: s.by.connection, edits: s.mine || (may(me, 'MayChangeIntents') && !s.by.connection) || undefined, shared: s.shared, by: s.shared ? s.by : undefined,
     ...(s.waits ? { when: s.when, how: s.how, by: s.by, bot: s.bot, mine: s.mine, time: s.time, version: s.version } : {}) });      // (one that waits for a yes is read whole where it is given)
+  // a goal of one of their spaces, or of their own: how far it is, how it keeps up and by when; and a pattern somebody shares, with what is to be reached in it (apps/9884069.js)
+  const asGoal = me => g => ({ does: ['goal'], tag: g.tag, name: g.title, about: few(g.about, 200), in: g.in, home: g.home, limited: g.limited, far: g.far, pace: g.pace, due: g.due, done: g.done, pattern: g.pattern, shared: g.shared, by: g.shared ? g.by : undefined, results: g.pattern ? g.results : undefined, edits: g.mine || undefined });
   const asLoop = me => l => ({ does: ['loop'], tag: l.tag, name: l.name || '', about: few(l.about, 200), says: l.says, cron: l.cron, often: l.often, next: l.next, last: l.last, paused: l.paused, state: l.state, stands: l.stands, ours: l.ours, every: l.every, ok: l.ok, limited: l.limited, shared: l.shared, by: l.shared ? l.by : undefined, tags: l.tags, edits: (!l.limited && (l.mine || mayAll(me))) || undefined });
   // One app for each entity and each intent, with everything it does
   const joined = lists => { const by = new Map(); for (const a of lists.flat()) { const key = a.tag ? '#' + low(a.tag) : '@' + low(a.handle), had = by.get(key); by.set(key, had ? { ...had, ...a, about: had.about || a.about, tags: had.tags || a.tags ? [...new Set([...(had.tags || []), ...(a.tags || [])])] : undefined, does: DOES.filter(d => had.does.includes(d) || a.does.includes(d)) } : a); } return [...by.values()]; };
@@ -219,15 +221,15 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   // GET /api/skills: what Mench knows how to do and what runs by itself, as far as this reader reads it, those that wait for a yes among them, with the spaces and the listings a skill can be written for. Not the skills of the apps, which are too many: skillsOf
   async function known(site, me) {
     if (!me) return { signin: true };
-    const here = !me.viaKey ? me : null, { short, from } = reading(), [skills, loops] = await Promise.all([here ? from('skill', () => parts.skills(here)) : null, from('loop', () => parts.loops(me))]), k = skills || {};
-    return { ok: true, short: short.size ? [...short] : undefined, loading: k.loading || undefined, spaces: k.spaces || [], listings: k.listings || [], tags: k.tags || [], kind: k.kind || undefined, intents: joined([(k.skills || []).map(asSkill(me)), (loops || []).map(asLoop(me))]) };
+    const here = !me.viaKey ? me : null, { short, from } = reading(), [skills, loops, goals] = await Promise.all([here ? from('skill', () => parts.skills(here)) : null, from('loop', () => parts.loops(me)), here && parts.goals ? from('goal', () => parts.goals(here)) : null]), k = skills || {};
+    return { ok: true, short: short.size ? [...short] : undefined, loading: k.loading || undefined, spaces: k.spaces || [], listings: k.listings || [], tags: k.tags || [], kind: k.kind || undefined, intents: joined([(k.skills || []).map(asSkill(me)), (loops || []).map(asLoop(me)), (goals || []).map(asGoal(me))]) };
   }
   /* What the left menu says beside Marketplace: how many a member uses, and how many of each kind. The connectors they are connected to, the AI models among them, whether each works or asks for them, the views they opened and the agents they
      asked lately. The skills and the loops are what is done with those, and are no part of it */
   const count = async (site, me) => { const [linked, all, agents] = await Promise.all([parts.linked(me), apps(site, me), parts.agents(me).catch(() => null)]), views = all.apps.filter(a => a.used && listed(a) && opensHere(a)).map(a => a.id), asked = ((agents && agents.list) || []).filter(a => a.used).map(a => a.id);
     return { n: new Set([...linked, ...views, ...asked]).size, made: Sx('SayAppsConnectorsAgents1sly', "{apps}: {}, {connectors}: {}, {agents}: {}", views.length, linked.size, asked.length) }; };
   // ...and beside Skills: how many they have, those of their spaces, those Mench works by and those of the apps. A loop is counted beside Loops
-  const knows = async (site, me) => { const [k, all] = await Promise.all([known(site, me), parts.counts()]); return k.intents.filter(a => inPlace(a) && !a.does.includes('loop')).length + all.n; };
+  const knows = async (site, me) => { const [k, all] = await Promise.all([known(site, me), parts.counts()]); return k.intents.filter(a => inPlace(a) && !a.does.includes('loop') && !a.does.includes('goal')).length + all.n; };
   // What a view does, in full: the intent about it among those that say what each app does (#SeeWhatEachAppDoes, in its groups). One that names several apps is about the last, on the lines that wire it
   const saidOf = async id => { const root = (await born.intentsOf(q, ['SeeWhatEachAppDoes'])).get('seewhateachappdoes'); if (!root) return null;
     const rows = await q(`WITH of AS (SELECT a.intent_out AS id FROM mench.active_links a WHERE a.type = $2 AND a.intent_out IS NOT NULL AND (a.intent_in = $1 OR a.intent_in IN (SELECT b.intent_out FROM mench.active_links b WHERE b.intent_in = $1 AND b.type = $2 AND b.intent_out IS NOT NULL)))

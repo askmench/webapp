@@ -82,6 +82,15 @@ async function whole(url) {
       const got = await src$('Heron'); assert.ok(/^@Heron \(Blue Heron\): Twelve rooms by the water$/m.test(got.text), got.text); assert.ok(/^Stands under: @Homes$/m.test(got.text) && /^Check-in: 4 pm$/m.test(got.text) && !/604/.test(got.text), 'its fields, and never a way to reach somebody: ' + got.text);
       assert.ok(/^- @Room1 \(Room 1\): Sleeps two$/m.test(got.text)); const a = got.intents.find(x => x.intent === 'Arrive'); assert.ok(/The key is in the box by the door/.test(a.words) && /Leave the lamp on/.test(a.words), 'the whole tree: ' + a.words); assert.ok(!tags(got).includes('KeyStep'), 'an intent told as part of another is not told again');
     });
+    await test('a project says its business model and its goals with it, to readers who all open it, each of their intents once', async () => {
+      const [a, b, x] = [await intent('OwnSite', 'Our own site', { to: ['Hosts'] }), await intent('Fairs', 'Fairs for homeowners', { to: ['Hosts'] }), await intent('ForStranger', 'Only for Cy', { by: 'Stranger', to: ['Cy'] })], asked = [];
+      const plans = async (space, { me: who, tells }) => { const may = await tells([a, b, x]); asked.push([space, who.id, may.size]); return space === U.Hosts ? [{ field: 'Channels in the business model', value: 'Our own site; Fairs for homeowners', ids: [a, b] }, { field: 'Goal behind its time', value: 'Fill the homes', ids: [] }] : []; };
+      const own = C({ q, pub, idsOf: born.idsOf, readers, LIMITS, bodies, values: async rows => rows.map(r => ({ ...r, value: String(r.value) })), hidden: async () => hidden, says: require('./3895805.tally').SAYS, plans }), of = async (h, o = {}) => { const [u] = await own.readEntities([U[h]], 0); return own.entity(u, { me, them: alone, ...o }); };
+      const got = await of('Hosts'); assert.ok(/^Channels in the business model: Our own site; Fairs for homeowners$/m.test(got.text) && /^Goal behind its time: Fill the homes$/m.test(got.text), got.text);
+      assert.ok(!tags(got).some(t => ['OwnSite', 'Fairs'].includes(t)) && tags(got).includes('Kept') && got.ids.includes(a) && got.ids.includes(b), 'told once: ' + tags(got)); assert.deepStrictEqual(asked, [[U.Hosts, U.Shervin, 2]], 'of the intents every reader may read');
+      for (const them of [all, { ...alone, who: [U.Shervin, U.Cy] }]) assert.ok(!/business model|Fill the homes/.test((await of('Hosts', { them })).text), 'not to somebody outside it'); assert.ok(!/business model/.test((await of('Heron')).text)); assert.strictEqual(asked.length, 1);
+      await q('DELETE FROM mench.active_links WHERE intent_in = ANY($1::bigint[])', [[a, b, x]]); await q('DELETE FROM mench.active_intents WHERE id = ANY($1::bigint[])', [[a, b, x]]);
+    });
     await test('a record a connection brought in says what it stands under to who reads it, and to nobody else', async () => {
       const HOME = 'S0000000000000e', STAY = 'S0000000000000f';
       await entity(HOME); await entity(STAY); await entity('Nights'); await link(IN, { ui: U[HOME], uo: U[STAY] }); await link(IN, { ui: U.Nights, uo: U[STAY], v: '2' }); await intent('Boiler', 'The boiler was fixed', { at: [STAY] });

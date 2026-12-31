@@ -2,9 +2,9 @@
 // (apps/7748583.js). What Mench is, in full: https://mench.com/about
 'use strict';
 module.exports = {
-  // Its tabs: what shows something of Mench, what connects a service, who does a kind of work with them, what can be done with them, and what Mench does again and again by itself (all but `views`, the apps, go by the key of the page each had: TAB_OF,
+  // Its tabs: what shows something of Mench, what connects a service, who does a kind of work with them, what can be done with them, what Mench does again and again by itself, and what is to be reached (all but `views`, the apps, go by the key of the page each had: TAB_OF,
   // page/start.js). It opens on the first
-  AppsTabs: { _: 'names', views: 'AppViews', pms: 'PMSImporter', customagents: 'CustomAgents', skills: 'Skill', loops: 'Loops' },
+  AppsTabs: { _: 'names', views: 'AppViews', pms: 'PMSImporter', customagents: 'CustomAgents', skills: 'Skill', loops: 'Loops', goals: 'Goals' },
   // how each stands, the first of what narrows a tab: every one, those in use, those that ask for their member, and what somebody or an AI model suggests, which waits for a yes
   AppStatuses: { _: 'names', all: 'AppsTabsAll', active: 'ActiveApps', attention: 'AppsNeedingAttention', suggested: 'PendingSkills' },
   // what a field of a new app can hold (apps/7938657.js, HOLDS), in the window that makes one

@@ -472,6 +472,8 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, .46); }
 .fl > span:first-child { font-weight: 500; font-size: 14px; }
 .fl small { color: var(--muted); font-size: 13px; line-height: 1.4; }
 .fl small code { font: 500 12px var(--mono); }
+.adfor { display: flex; align-items: center; gap: 9px; margin: 14px 0 6px; cursor: pointer; }
+.sortform > .adfor { margin: 6px 16px; }
 .fl textarea.field { resize: vertical; min-height: 44px; line-height: 1.45; }
 .fl .field[readonly], .fl .field[disabled] { background: var(--soft); color: var(--muted); }
 .dlg .say { margin: 0; line-height: 1.5; }

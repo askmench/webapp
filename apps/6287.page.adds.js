@@ -1,10 +1,12 @@
   /* ---------- what somebody adds to Marketplace ----------
-     The button Add opens a window for what the tab holds: an app (apps/42819.page.app.js), a connector (here), an agent (apps/7694826.page.js), and, for a skill and a loop, the window that writes an intent, with what makes it one in place.
+     The button Add opens a window for what the tab holds: an app (apps/42819.page.app.js), a connector (here), an agent (apps/7694826.page.js), a goal (apps/9884069.page.js), and, for a skill and a loop, the window that writes an intent, with what makes it one in place.
      In each of them its writer can say in their own words what they want, and their own AI model writes it out: it fills the window in, for them to read, to change and to add (apps/6287.adds.js, draft). What they said is there again with one
      press. What they add is theirs at once; for everybody it waits for whoever may say yes, who finds it here, under what is suggested. */
   const ad = { kind: '', fill: null, was: null };              // the window in front: what is written there, what takes it once it is written out, and what stood there before
   const adHint = { app: () => Tx('SaySuchAsTheSuppliersWeUseWithTheirPhoneWhatThe76cy', "Such as: the suppliers we use, with their phone, what they bring and how good they are"), agent: () => Tx('SaySuchAsSomebodyWhoReadsAContractIPasteAndSays4rp6', "Such as: somebody who reads a contract I paste and says what to watch out for"),
-    connector: () => Tx('SaySuchAsBreezewayWhichOurCleanersUse1ty9', "Such as: Breezeway, which our cleaners use") };
+    connector: () => Tx('SaySuchAsBreezewayWhichOurCleanersUse1ty9', "Such as: Breezeway, which our cleaners use"), goal: () => Tx('SaySuchAs60DirectBookingsAMonthByTheEndOfJuneWe890m', "Such as: 60 direct bookings a month by the end of June. We have 35 now"),
+    canvas: () => Tx('SaySuchAsWeLookAfterFurnishedHomesForTheirOwner6fvh', "Such as: we look after furnished homes for their owners. {Guests} book on {Airbnb} or on our {site}, and we keep 20% of each booking") };
+  const adAsks = { canvas: () => Tx('SaySayInYourOwnWordsHowTheBusinessWorks', "Say in your own words how the business works") };      // what the box asks for, where it is not simply what they want
   // who writes it out, or where a member who has connected no model does so
   const adBy = () => (ME && ME.aiApps ? '<button type="button" class="btn small line" data-adwrite>' + icon('wand-magic-sparkles') + ' ' + Hx('SayWriteItForMe', "Write it for me") + '</button>' : '');
   const adNone = () => (ME && ME.aiApps ? '' : Hx('SayWithAnAIModelConnectedYouSayItInYourOwnWords9xxm', "With {an AI model} connected, you say it in your own words and it is written out for you. {}", '<a class="u" href="' + esc(stUrl('pms', { group: (((stApps.data || {}).groups || []).find(g => g.models) || {}).handle || '' })) + '" target="_blank">' + Hx('SayConnectOne', "Connect one") + '</a>'));
@@ -12,7 +14,7 @@
   /** Over what a window asks for: a box for somebody's own words, and the press that has the rest filled in. `fill(draft)` puts what was written out in its place */
   function adSay(kind, fill) {
     Object.assign(ad, { kind, fill, was: null }); if (!(ME && ME.aiApps)) return '<p class="hint adsay">' + adNone() + '</p>';
-    return '<div class="adsay">' + fl('adwords', Tx('SaySayWhatYouWantInYourOwnWords', "Say what you want in your own words"), '<textarea class="field" id="adwords" rows="2" maxlength="4000" placeholder="' + esc(adHint[kind]()) + '"></textarea>') + '<p class="adgo">' + adBy() + adSaid + '</span></p></div>';
+    return '<div class="adsay">' + fl('adwords', adAsks[kind] ? adAsks[kind]() : Tx('SaySayWhatYouWantInYourOwnWords', "Say what you want in your own words"), '<textarea class="field" id="adwords" rows="2" maxlength="4000" placeholder="' + esc(adHint[kind]()) + '"></textarea>') + '<p class="adgo">' + adBy() + adSaid + '</span></p></div>';
   }
   /** The same in the window that writes an intent, under the intent's own words: a skill, a loop. `more`: what else stands there */
   function adHelp(kind, more = '') { Object.assign(ad, { kind, fill: adIntent, was: null }); return '<div class="adsay adhelp">' + more + '<p class="adgo">' + adBy() + adSaid + (adNone() || Hx('SaySayAboveInYourOwnWordsWhatYouWantYourAIModel4oi8', "Say above, in your own words, what you want. Your {AI model} writes it out.")) + '</span></p></div>'; }
@@ -32,7 +34,7 @@
     const r = await post('/api/apps/add', { do: 'draft', kind: at.kind, words, clock: new Date().getTimezoneOffset() }).catch(() => null); if (!said.isConnected || ad.fill !== at.fill) return; btn.disabled = false;
     if (!r || !r.ok) { said.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
     await at.fill(r.draft); if (was !== null) ad.was = was;
-    said.innerHTML = Hx('SayWroteItReadItAndChangeWhatYouLike3rre', "{} wrote it. Read it, and change what you like.", '<b>' + esc(r.by.name || r.by.handle) + '</b>') + (r.draft.misses ? ' ' + Hx('SayLeftOut41fh', "Left out: {}", esc(r.draft.misses)) : '') + (was !== null ? ' <button type="button" class="linkish" data-adback>' + Hx('SayMyOwnWordsAgain', "My own words again") + '</button>' : '');
+    said.innerHTML = Hx('SayWroteItReadItAndChangeWhatYouLike3rre', "{} wrote it. Read it, and change what you like.", '<b>' + esc(r.by.name || r.by.handle) + '</b>') + (r.draft.misses ? ' ' + Hx('SayLeftOut41fh', "Left out: {}", esc(r.draft.misses)) : '') + (r.draft.guess ? ' ' + Hx('SayCheckTheseNumbers6gpl', "Check these numbers: {}", esc(r.draft.guess)) : '') + (was !== null ? ' <button type="button" class="linkish" data-adback>' + Hx('SayMyOwnWordsAgain', "My own words again") + '</button>' : '');
   }
 
   /* ---------- a connector ---------- */

@@ -7,7 +7,8 @@
      an intent it references     with everything that one leads to, to its last intent (down). Where the intent is a reply, the intent it answers and
                               those above, up to the first, each with what it leads to (apps/7723776.conversation.js). What people referenced in those is told
                               as what the reply references itself, after its own: a follow-up knows what the question before it knew
-     an entity it references   1  its card: its name, what it is, what it stands under, and its fields
+     an entity it references   1  its card: its name, what it is, what it stands under, and its fields. Of a project whose people alone read the answer, its business
+                                 model and its goals with them (`plans`), whose intents are then not told once more on their own
                               2  the intents that reference it, each with everything it leads to, and what stands under it. That an entity
                                  wrote an intent, made it or pinned it brings nothing: only a reference does (BRINGS). What AI models
                                  answered comes after what people wrote, a few and in short; and not at all what they answered to the
@@ -98,9 +99,10 @@ const near = (want, name, value) => { const met = t => [...naming.keysOf(t)].fil
      imported(handle)           did a connection bring this entity in? titles(rows, me): what those are called, for one who reads the connection
      seen(alias, reader)        in SQL, whether an entity may be seen at all (a photo of a closed intent)
      hidden(me)                 the members this one muted or blocked
+     plans(space, { me, tells }) what a project says of itself as a whole, of the intents `tells` gives back: [{ field, value, ids }]
      quiet(), says              what an answer says of itself: those entities, and the values of the line that names who asked (apps/7723776.conversation.js, own) */
 module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async () => new Map(), isFile = async () => new Set(), values = async () => [], imported = () => false, titles = async () => {}, seen: MAY_SEE = () => 'TRUE',
-  hidden = async () => new Set(), quiet = async () => new Set(), privates = async () => new Set(), says = new Set(), log = () => {} }) => {      // privates: the fields that hold private values. What one says of an entity is no place that entity stands under
+  hidden = async () => new Set(), quiet = async () => new Set(), privates = async () => new Set(), plans = async () => [], says = new Set(), log = () => {} }) => {      // privates: the fields that hold private values. What one says of an entity is no place that entity stands under
   // What Mench says of context, read from memory: { about, kept: the types of link, ends: [[a list, its steps, does a value count]], rooms, depths: how far, as Mench names the choices }
   const known = () => made('what Mench says of context', async () => {
     const at = await idsOf(q, [...Object.values(BORN), ...DEPTHS]), id = h => N(at[h.toLowerCase()]) || 0;
@@ -220,9 +222,13 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
       had.add(key); out.push({ field: oneLine(r.name, 60), value }); if (out.length >= MOST.fields) break; }
     return out;
   }
+  // Whether everybody who reads the answer opens this project
+  const opensTo = (u, them) => !them.open && !them.far && them.who.every(w => { const s = spaces.stand(spaces.held(), w); return s.opens.has(u.id) || s.runs.has(u.id); });
+  // Its business model and its goals (apps/9884071.js, apps/9884069.js), for those who all open it
+  const plansOf = async (u, { me, them }) => (me && spaces.held().byId.has(u.id) && opensTo(u, them) ? (await plans(u.id, { me, tells: ids => readers.tells(them, ids) }).catch(e => { log('the plans of ' + u.id + ' were not read: ' + e.message); return []; })).map(f => ({ field: oneLine(f.field, 60), value: oneLine(f.value, MOST.matched), ids: f.ids })) : []);
   // What stands under it, in Mench's order, what shares a word with the question first: { n, list }. The people of a project are for those who open it to know, and what a connection brought in for those who read that connection (`knows`)
   async function underOf(u, { me, them, want, knows }) {
-    if ((await privates()).has(u.id) || (spaces.held().byId.has(u.id) && (them.open || them.far || !them.who.every(w => { const s = spaces.stand(spaces.held(), w); return s.opens.has(u.id) || s.runs.has(u.id); }))) || (imported(u.handle) && !knows)) return { n: 0, list: [] };
+    if ((await privates()).has(u.id) || (spaces.held().byId.has(u.id) && !opensTo(u, them)) || (imported(u.handle) && !knows)) return { n: 0, list: [] };
     const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: u.id, type: INCLUDE, alone: true, entity_out: { not: u.id }, if: MAY_SEE('u', 0) }, `u.id, u.handle, u.name, coalesce(u.bio, '') AS bio, count(*) OVER () AS n`, listOrder.UNDER('l'), 400); if (!rows.length) return { n: 0, list: [] };
     const met = r => ([...naming.keysOf(spaced(r.handle) + ' ' + (r.name || ''))].some(w => want.has(w)) ? 0 : 1), few = rows.map((r, i) => [met(r), i, r]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, MOST.under).map(x => x[2]); if (knows) await titles(few, me).catch(() => {});
     return { n: N(rows[0].n), ids: rows.map(r => N(r.id)), list: few.filter(r => r.title || !imported(r.handle)).map(r => ({ id: N(r.id), one: r.handle, 'its name': (r.title || r.name || '') !== r.handle ? oneLine(r.title || r.name, 60) : '', 'its about': imported(r.handle) ? '' : oneLine(r.bio.split('\n')[0], MOST.line) })) };
@@ -302,24 +308,24 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
   async function entity(u, { me = null, them, asked = '', said = '', level = 2, room = ROOMS.usual, told = new Set(), skip = null, asker = false, agent = false, alone = false }) {      // alone: what it is and what stands under it, without the intents that name it
     await spaces.now(); const k = await known(), brought = imported(u.handle);
     const own = naming.keysOf(spaced(u.handle) + ' ' + u.name), want = new Set([...naming.keysOf(asked)].filter(w => !own.has(w))), more = new Set([...naming.keysOf(said)].filter(w => !own.has(w) && !want.has(w))), either = more.size ? new Set([...want, ...more]) : want;      // (every one of its intents names it: the words of its own name choose none of them)
-    const fields = asker ? [] : await fieldsOf(u, { me, them, want: either }), knows = brought && fields.length > 0;
+    const own$ = asker ? [] : await fieldsOf(u, { me, them, want: either }), fields = asker || brought ? own$ : [...await plansOf(u, { me, them }), ...own$], knows = brought && own$.length > 0, planned = new Set();
     let reading = false;      // a record its reader reads: told its name
     if (brought) { const row = { id: u.id, handle: u.handle }; if (knows) await titles([row], me).catch(() => {}); reading = !them.open && !!row.title; u = { ...u, name: row.title || u.name, bio: '' }; }      // what a connection brought in has one name and one description for everybody: its own are among its fields
     // what a connection brought in stands under a home or a guest for who reads that connection: to everyone else it is said of nobody
     const over = asker || (brought && !reading) ? [] : await mench.links(q, { with: { u: 'entity_in' }, entity_out: u.id, type: INCLUDE, alone: true, entity_in: { not: [...await privates()] }, if: `coalesce(l.value, '') = ''` }, 'u.id, u.handle, u.name', 'l.id', 60), part = await parts(over.map(r => N(r.id)));
     const say = { entity: u.handle, name: u.name !== u.handle ? oneLine(u.name, 80) : '', asks: asker, about: oneLine(u.bio, MOST.card), above: over.filter(r => !part.has(N(r.id)) && N(r.id) !== u.id && !(them.open && imported(r.handle))).slice(0, 6).map(r => '@' + r.handle).join(', '), fields: [] };
     let left = room - say.about.length - say.above.length - 80; const chars = () => room - left;
-    for (const f of fields) { const s = f.field.length + f.value.length + 3; if (room - left + s > Math.max(1200, room * 0.4) || (skip && skip(f.field + ' ' + f.value))) continue; left -= s; say.fields.push(f); }
+    for (const f of fields) { const s = f.field.length + f.value.length + 3; if (room - left + s > Math.max(1200, room * 0.4) || (skip && skip(f.field + ' ' + f.value))) continue; left -= s; say.fields.push({ field: f.field, value: f.value }); for (const id of f.ids || []) planned.add(N(id)); }
     const entities = []; let intents = { list: [], n: 0, here: 0, ids: [], tops: [] };
     if (level > 1 && !asker) {
       const [below, kin] = await Promise.all([underOf(u, { me, them, want: either, knows }), brought ? { from: '', kin: '', n: 0 } : kinOf(u, k)]); let most = room * 0.25; say.under = [];
       for (const x of below.list) { const s = x.one.length + x['its name'].length + x['its about'].length + 8; if (s > most) break; most -= s; left -= s; say.under.push(x); } say['under count'] = say.under.length ? below.n : ''; entities.push(...(below.ids || []));
       Object.assign(say, { from: kin.from, kin: kin.n ? kin.kin : '', 'kin count': kin.n || '' }); left -= kin.from.length + kin.kin.length;
     }
-    if ((level > 1 || asker) && !alone) { intents = await intentsOf(u, { me, them, asked: [...want].join(' '), said: [...more].join(' '), room: Math.max(0, left), told, skip, asker, agent }); left -= intents.tops.reduce((t, x) => t + x.chars, 0); }
+    if ((level > 1 || asker) && !alone) { intents = await intentsOf(u, { me, them, asked: [...want].join(' '), said: [...more].join(' '), room: Math.max(0, left), told: planned.size ? new Set([...told, ...planned]) : told, skip, asker, agent }); left -= intents.tops.reduce((t, x) => t + x.chars, 0); }
     if (intents.list.length) Object.assign(say, { intents: intents.list, 'intents count': intents.n + (intents.more ? '+' : ''), 'intents here': intents.here < intents.n || intents.more ? intents.here : '' });
     const empty = !say.name && !say.about && !say.above && !say.fields.length && !(say.under || []).length && !say.from && !say.kin && !intents.list.length;      // a handle and nothing more
-    return { id: u.id, handle: u.handle, name: u.name, text: empty || (brought && !knows && !intents.list.length) ? '' : skill('ShowWhatASourceHolds', say), ids: intents.ids, tops: intents.tops, intents: intents.list, under: entities, chars: chars(), n: intents.n };
+    return { id: u.id, handle: u.handle, name: u.name, text: empty || (brought && !knows && !intents.list.length) ? '' : skill('ShowWhatASourceHolds', say), ids: [...planned, ...intents.ids], tops: intents.tops, intents: intents.list, under: entities, chars: chars(), n: intents.n };
   }
 
   /* ---------- the intent that asks ---------- */

@@ -1,4 +1,4 @@
-  /* Skills and Loops, two tabs of Marketplace (apps/7704290.js, apps/3904406.run.js; the page around them: apps/6287.page.js). A skill is something that can be done, when it is asked for: with a connector, in a space, or by Mench. A
+  /* Skills and Loops, two tabs of Marketplace (apps/7704290.js, apps/3904406.run.js; the page around them: apps/6287.page.js), and the lines of a third, Goals (apps/9884069.page.js). A skill is something that can be done, when it is asked for: with a connector, in a space, or by Mench. A
      loop is one that repeats by itself. Each is an intent, and is shown as intents are: by its title and what it says, under the one that leads to it, with no picture; it opens on its own page, where it is read, followed and changed.
 
      Each tab is one list of them. What this reader has besides the skills of the apps is read whole (skKnown): the skills of their spaces, those Mench works by, what their connections brought in, their loops, and what waits for a yes. The
@@ -12,7 +12,7 @@
   const skWrong = x => x.state === 'trouble' || x.ok === false;      // a loop that asks for its writer: a run that was not done, times that are none
   const skRuns = x => !skIsLoop(x) || (!!x.ok && !x.paused);         // a skill is in use as long as it is in place, and a loop while it runs at its times
   async function skRead() {
-    const r = await get('/api/skills'), named = new Map((r.tags || []).map(t => [t.key, t.name])), spaces = new Map((r.spaces || []).map(s => [s.handle, s.name])); r.all = r.intents || []; r.spaces = r.spaces || []; r.listings = r.listings || [];
+    const r = await get('/api/skills'), named = new Map((r.tags || []).map(t => [t.key, t.name])), spaces = new Map((r.spaces || []).map(s => [s.handle, s.name])); r.all = r.intents || []; r.spaces = r.spaces || []; r.listings = r.listings || []; r.homes = [...new Map(r.all.filter(x => x.home && !spaces.has(x.home.handle)).map(x => [x.home.handle, x.home])).values()];      // (homes: the spaces that have a goal and no skill)
     const homes = new Map(r.listings.map(l => [l.h, l.t])), by = new Map();
     for (const x of r.all) {
       x.find = low([x.name, x.tag, x.about, x.from, ...(x.in || []).map(h => spaces.get(h) || h), ...(x.tags || []).map(k => named.get(k) || k), ...(x.listings || []).map(h => homes.get(h)), ...x.does.map(stOne)].filter(Boolean).join(' '));
@@ -21,10 +21,11 @@
     Object.assign(skKnown, { data: r, at: Date.now(), who: ME ? ME.id : 0, by }); return r;
   }
   const skOf = h => (skKnown.by.get(low(h)) || {}).n || 0, skLoopsOf = x => (skKnown.by.get(low(x.handle)) || {}).loops || 0, skAll = () => (stFresh(skKnown) ? skKnown.data.all : []);
-  const skFor = x => (x.tags || []).filter(k => k[0] === '@').map(k => appShelf.get(low(k.slice(1)))).filter(Boolean), skSpacesOf = () => (stFresh(skKnown) ? skKnown.data.spaces : []);      // the apps one is about; the spaces of the reader that have skills
-  const skOne = (x, part) => (part === 'loops') === skIsLoop(x);      // whether one is listed in a tab: the loops, or the skills that are none
+  const skFor = x => (x.tags || []).filter(k => k[0] === '@').map(k => appShelf.get(low(k.slice(1)))).filter(Boolean), skSpacesOf = () => (stFresh(skKnown) ? [...skKnown.data.spaces, ...skKnown.data.homes] : []);      // the apps one is about; the spaces of the reader that have skills, or a goal
+  const skIsGoal = x => x.does.includes('goal'), skOne = (x, part) => part === (skIsGoal(x) ? 'goals' : skIsLoop(x) ? 'loops' : 'skills');      // whether one is listed in a tab: the goals, the loops, or the skills that are neither
+  const skBack = x => ['behind', 'late'].includes(x.pace);           // a goal that asks for somebody: further back than its time, or past its day
   // whether one is of a category: of one of the reader's spaces, or for an app of that category or industry. And how it stands: in place, or running; asking for somebody: a loop itself, or the app a skill is for
-  const skIn = (x, group) => !group || (x.in || []).includes(group) || skFor(x).some(a => stAt(a, group)), skIs = (x, status) => !status || (status === 'active' ? skRuns(x) : status === 'attention' ? (skIsLoop(x) ? skWrong(x) : skFor(x).some(a => a.bad)) : false);
+  const skIn = (x, group) => !group || (x.in || []).includes(group) || skFor(x).some(a => stAt(a, group)), skIs = (x, status) => !status || (status === 'active' ? (skIsGoal(x) ? !x.pattern && !x.done : skRuns(x)) : status === 'attention' ? (skIsGoal(x) ? skBack(x) : skIsLoop(x) ? skWrong(x) : skFor(x).some(a => a.bad)) : false);
   const skList = (part, { status = '', group = '', words = [] }) => skAll().filter(x => !x.waits && skOne(x, part) && skIs(x, status) && skIn(x, group) && stFits(x, words));
   // what waits for a yes, in a tab: among the skills, the loops, or those for its apps. What was declined is no part of the number
   const skWaits = (part, { group = '', words = [] }, no = false) => skAll().filter(x => x.waits && skNo(x) === no && skIn(x, group) && stFits(x, words) && (stIntents(part) ? skOne(x, part) : x.waits.some(w => { const a = appShelf.get(low(w.space)); return !!a && stIn(a, part); })));
@@ -38,7 +39,7 @@
   const skKey = what => JSON.stringify(what);
   // how many fit: the reader's own and those of the apps, which are asked for where something is typed (not known yet: undefined)
   function skCount(part, by) {
-    const own = skList(part, by).length; if (part === 'loops') return own; const what = skAskFor(by), got = what && skGot.get(skKey(what)); if (what) return got && !got.busy ? own + got.n : undefined;
+    const own = skList(part, by).length; if (part !== 'skills') return own; const what = skAskFor(by), got = what && skGot.get(skKey(what)); if (what) return got && !got.busy ? own + got.n : undefined;
     return own + ((by.words || []).length || !skOfApps(by) ? 0 : !by.group && !by.status ? stApps.data.skills || 0 : stList('', by).reduce((t, x) => t + (x.skills || 0), 0));
   }
 
@@ -78,8 +79,8 @@
   function skStand(x, { mixed, loops }) {                   // what is to be said of how it stands: whose it is where they stand mixed, what using it comes to where it says so, that it is a loop where not all of them are, what is wrong, then, of a loop, its times in the reader's own clock
     const at = (kind, text, tip) => '<span' + (kind ? ' class="' + kind + '"' : '') + (tip ? ' title="' + tip + '"' : '') + '>' + text + '</span>', loop = skIsLoop(x), homes = x.listings || [], home = h => { const l = (skKnown.data ? skKnown.data.listings : []).find(y => y.h === h); return l ? l.t : ''; };
     // whose it is: of the space, the connection or the reader themselves; and which app, connector or agent it is for
-    const names = list => list.filter(Boolean).map(a => a.name).join(', '), whose = x.shared && x.by ? Tx('SayBy6wjh', "By {}", x.by.name || x.by.handle) : !mixed ? '' : x.from || names((x.in || []).map(h => (ME && h === ME.handle ? { name: Tx('SayYours', "Yours") } : (skKnown.data ? skKnown.data.spaces : []).find(s => s.handle === h)))), of = !mixed ? '' : names(x.apps ? x.apps.map(h => appShelf.get(low(h))) : skFor(x));
-    const comes = x.effect ? menuEntry('SkillEffects', x.effect) : null;
+    const names = list => list.filter(Boolean).map(a => a.name).join(', '), whose = x.shared && x.by ? Tx('SayBy6wjh', "By {}", x.by.name || x.by.handle) : !mixed ? '' : x.from || names((x.in || []).map(h => (ME && h === ME.handle ? { name: Tx('SayYours', "Yours") } : x.home || (skKnown.data ? skKnown.data.spaces : []).find(s => s.handle === h)))), of = !mixed ? '' : names(x.apps ? x.apps.map(h => appShelf.get(low(h))) : skFor(x));
+    const comes = x.effect ? menuEntry('SkillEffects', x.effect) : null; if (skIsGoal(x)) return [whose ? at('stdo', esc(whose)) : '', ...(x.pattern ? [at('', esc((x.results || []).map(r => r.title).join(', ')))] : [at('', plainly(Math.round((x.far || 0) * 100)) + '%'), at(skBack(x) ? 'bad' : '', esc(menuSay('GoalPaces', x.pace))), x.due ? at('', Hx('SayDue7pum', "due {}", esc(pfDay(x.due.slice(0, 10))))) : ''])].join('');
     return [whose ? at('stdo', esc(whose)) : '', of ? at('stdo', esc(of)) : '', comes ? at(x.effect === 'deletes' ? 'bad' : '', coverIcon(comes.cover, 'bolt') + ' ' + esc(comes.name), esc(comes.about)) : '', loop && !loops ? at('stdo', esc(stOne('loop')), Hx('SayALoopRunsOnAScheduleGenieDoesNotAnswerGuests29lh', "{A loop} runs on a schedule: {Genie} does not answer {guests} by it")) : '',
       loop && !x.ok ? at('bad', Hx('SayNotSet', "Not set"), Hx('SayTheseAreNotFiveCronFieldsSoItDoesNotRun4z52', "These are not five cron fields, so it does not run")) : '', x.state === 'trouble' ? at('bad', x.stands ? esc(bgState(x.stands)) : Hx('SayItsLastRunWasNotDone', "Its last run was not done")) : '',
       loop && x.ok ? at('', esc(loopOften(x)), esc(x.says)) : '', x.paused ? at('', icon('pause') + ' ' + Hx('SayPaused', "Paused")) : loop && x.next ? at('', Hx('SayNextIn1iyq', "next in {}", esc(loopUntil(x.next)))) : '', loop && x.last ? at('', Hx('SayLastRan61ub', "last ran {}", esc(agoWords(x.last)))) : '',
@@ -90,6 +91,7 @@
     return '<li><div class="stl">' + (under ? '<button type="button" class="stlo" data-skopen="' + esc(x.tag) + '" aria-expanded="' + open + '" aria-label="' + Hx('SayWhatLeadsTo13qr', "What {} leads to", name) + '">' + icon('chevron-right') + '</button>' : '')
       + '<a class="stla" href="/' + esc(x.tag) + '" data-glance="' + esc(key) + '"><b>' + (x.limited ? icon('lock') + ' ' : '') + name + '</b>' + (x.about ? '<span>' + esc(x.about) + '</span>' : '') + (stand ? '<small>' + stand + '</small>' : '') + '</a>'
       + (under ? '<button type="button" class="stln" data-skopen="' + esc(x.tag) + '" tabindex="-1" aria-hidden="true">' + n(count(x)) + '</button>' : '')
+      + (x.pattern ? '<button type="button" class="btn small line" data-glfrom="' + esc(x.tag) + '" aria-label="' + Hx('SayUseIt', "Use it") + ': ' + name + '">' + Hx('SayUseIt', "Use it") + '</button>' : '')
       + (x.edits ? '<button type="button" class="stle" data-skedit="' + esc(x.tag) + '" title="' + Hx('SayEdit', "Edit") + '" aria-label="' + Hx('SayEdit', "Edit") + ': ' + name + '">' + pic('IdeaEditor', 'feather') + '</button>' : '') + '</div>'
       + (open ? '<ul>' + under.map(k => skLine(k, how)).join('') + '</ul>' : '') + '</li>';
   }
@@ -104,6 +106,7 @@
   const skTogether = 40, skFlow = by => { if (!skOfApps(by)) return []; const all = skApps(by).filter(x => x.skills), out = []; for (const of of [all.filter(stInUse), all.filter(x => !stInUse(x))]) for (let i = 0; i < of.length; i += skTogether) out.push({ app: of.slice(i, i + skTogether).map(x => x.handle).join(',') }); return out; };
   function skBody(part) {
     if (!stFresh(skKnown)) return skWait(); const by = stBy(), own = skList(part, by);
+    if (part === 'goals') return own.length ? (own.some(x => !x.pattern) && !by.words.length ? skGoalsAt() : '') + skLines([...own].sort((a, b) => !!a.pattern - !!b.pattern || !!a.done - !!b.done || skBack(b) - skBack(a) || String(a.due || '9').localeCompare(String(b.due || '9'))), true) : by.status || by.group || by.words.length ? stNone(part) : skNoGoal();
     if (part === 'loops') return own.length ? skLines(skSortLoops(own)) : by.status || by.group || by.words.length ? stNone(part) : skNoLoop();
     if (by.words.length) {                                   // those that hold the words: the reader's own, and those of the apps
       const what = skAskFor(by), got = what && skGot.get(skKey(what)), rows = got ? got.rows : [], soon = !!what && (!got || got.busy);
@@ -155,6 +158,9 @@
   // what is said where there is none
   const skNone = r => empty(Tx('SayNoSkillYet', "No {skill} yet"), r.kind ? Tx('SayASkillIsAnIntentThatReferencesItsFirstLineTh8ejg', "{A skill} is {an intent} that references @{}: its first line the name, then when it applies, an empty line, and what {Genie} says or does.", r.kind.handle) : Tx('SayASkillBelongsToASpaceWhoseConnectionsBringIt8f0p', "{A skill} belongs to {a space} whose {connections} bring its {listings} in, and applies to the ones {Genie} is on for. Ask whoever runs this {space} to add you to it in {Spaces}."));
   const skNoLoop = () => '<div class="empty"><b>' + Hx('SayNoLoopsYet', "No {loops} yet") + '</b>' + Hx('SayStartOneAnIntentWithALineSuchAsAndTheAIModel0gvl', "Start one: {an intent} with a line such as {} and the {AI models} to ask.", '<code>@' + esc(H('Loops') || 'Loops') + ' 0 9 * * *</code>') + '</div>';
+  // over the goals: where all of them stand with their numbers
+  const skGoalsAt = () => '<p class="hint pad stuse">' + icon('circle-info') + ' ' + Hx('SaySeeHowFarEachOneIsIn5huc', "See how far each one is in {}.", '<a class="u" href="' + esc(appPath('goals')) + '">' + esc(W('Goals')) + '</a>') + '</p>';
+  const skNoGoal = () => empty(Tx('SayNoGoalsYet', "No {goals} yet"), Tx('SayAddOneWhatYouWantToReachByWhenAndTheNumbersT83rd', "Add one: what you want to reach, by when, and the numbers that show how far it is."));
   // Under the line of the skills: where the form opens that writes one guests are answered by, begun from Genie AI (skBegin)
   const skOver = () => ({ under: '<div class="pf ex sk" id="skformat"></div>', ready: () => { if (sk.form) skFormOpen(); } });
   // A new skill is an intent: the window that writes one opens with what makes it a skill in place, its first line left to its writer. Where the skills of one of their spaces are looked at, it is that one's

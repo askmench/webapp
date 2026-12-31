@@ -1,0 +1,92 @@
+/* Goals (apps/9884069.page.js): how far all of them are together, and each with its key results. A bar wears how it keeps up with its time, beside the word that says it; the line across it is where its time stands */
+.gl .pcb { background: color-mix(in srgb, var(--b-of, var(--blue)) 18%, transparent); }
+.gl .pcb i { background: var(--b-of, var(--blue)); }
+.gl .behind { --b-of: var(--amber); }
+.gl .late { --b-of: var(--red); }
+.gl .reached { --b-of: var(--green); }
+.gl .open { --b-of: var(--muted); }
+.gltop { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 18px 40px; padding: 18px 16px 20px; border-bottom: 1px solid var(--line); }
+.glhero { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 6px 12px; }
+.glhero > b { font-size: 52px; font-weight: 600; line-height: 1; letter-spacing: -.02em; }
+.glhero > span:not(.pcb) { color: var(--muted); font-size: 15px; }
+.glhero .pcb { grid-column: 1 / -1; height: 10px; border-radius: 5px; }
+.glhero .pcb i { border-radius: 5px; }
+.glhero > small { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; }
+.glhero > small u { width: 2px; height: 12px; border-radius: 1px; background: var(--ink); }
+.glps { display: flex; flex-wrap: wrap; gap: 8px; }
+.glps a { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; gap: 0 8px; min-width: 92px; padding: 9px 14px 8px; border: 1px solid var(--line); border-radius: 14px; }
+.glps a:hover { background: var(--hover); }
+.glps a[aria-current] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.glps .ic, .glps i, .glpc .ic, .glpc i { color: var(--b-of, var(--blue)); }
+.glps .ic, .glps i { width: 15px; font-size: 15px; }
+.glps b { font-size: 22px; font-weight: 600; line-height: 1.1; }
+.glps span { grid-column: 1 / -1; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.glg > h2 { display: flex; align-items: center; gap: 9px; margin: 0; padding: 20px 16px 2px; font-size: 18px; }
+.glg > h2 a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.glg > h2 small { color: var(--muted); font-weight: 400; font-size: 15px; }
+.glc { display: grid; gap: 9px; padding: 18px 16px 16px; border-bottom: 1px solid var(--line); }
+.glc > header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.glc h3 { margin: 0; font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; }
+.glc h3 a:hover, .gln:hover { text-decoration: underline; text-underline-offset: 3px; }
+.glc > header b { font-size: 17px; font-weight: 600; }
+.glc > .pcb { height: 8px; border-radius: 4px; }
+.glc > .pcb i { border-radius: 4px; }
+.glm { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 0; color: var(--muted); font-size: 14px; }
+.gl .glpc { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-weight: 500; }
+.glpc .ic, .glpc i { width: 13px; font-size: 13px; }
+.glwho { display: inline-flex; gap: 4px; margin-left: auto; }
+.glab { margin: 0; max-width: 72ch; color: var(--muted); font-size: 14.5px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.glrs { display: grid; margin: 4px 0 0; padding: 0; list-style: none; }
+.glr { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(90px, 1fr) 220px 170px; align-items: center; gap: 6px 18px; min-height: 48px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.glr.tick { grid-template-columns: 18px minmax(0, 1fr); gap: 10px; }
+.glr.tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--green); cursor: pointer; }
+.glr.tick input:disabled { cursor: default; }
+.glr.tick.done .gln, .glr.out .gln { color: var(--muted); }
+.glr.out { grid-template-columns: minmax(0, 1fr) auto; }
+.glr.out .gln { text-decoration: line-through; }
+.gln { overflow-wrap: anywhere; line-height: 1.35; }
+.glv { display: flex; align-items: center; gap: 7px; min-width: 0; font-variant-numeric: tabular-nums; }
+.glv b { font-weight: 600; }
+.glv small { color: var(--muted); font-size: 14px; }
+.glv .field { width: 86px; min-height: 34px; padding: 4px 9px; border-radius: 9px; font-size: 15px; font-weight: 600; appearance: textfield; -moz-appearance: textfield; }
+.glv .field::placeholder { font-weight: 400; }
+.glv .field.busy { opacity: .5; }
+:is(.glv, .glk) .field::-webkit-inner-spin-button, :is(.glv, .glk) .field::-webkit-outer-spin-button { appearance: none; -webkit-appearance: none; margin: 0; }
+.glsa { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; }
+.glsa small { color: var(--muted); font-size: 13px; text-align: right; }
+.glline { flex: none; overflow: visible; color: var(--blue); }
+.glline polyline { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.glline circle { fill: currentColor; stroke: var(--bg); stroke-width: 2; }
+.glline rect { fill: transparent; }
+.glgo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 4px 0 0; font-size: 14.5px; }
+.glgo .linkish { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); text-decoration: none; }
+.glgo .linkish:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.glgo .linkish .ic, .glgo .linkish i { width: 11px; font-size: 11px; }
+.glg > details > summary { padding: 12px 16px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 14px; cursor: pointer; }
+.glnone { padding-top: 18px; }
+/* the window of a new one */
+dialog.dlg:has(.glk) { width: min(660px, calc(100vw - 24px)); }
+.glown, #gl_whom { display: grid; gap: 14px; }
+.glks { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
+.glks legend { padding: 0; margin-bottom: 5px; font-weight: 500; font-size: 14px; }
+.glks small { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.glks > .linkish { justify-self: start; font-size: 14px; }
+#gl_rows { display: grid; gap: 8px; }
+.glk { display: grid; grid-template-columns: minmax(0, 1fr) 78px 78px 74px 28px; align-items: center; gap: 6px; }
+.glk .field { min-width: 0; padding: 9px 10px; }
+.glk .ins { display: grid; place-items: center; height: 34px; color: var(--muted); }
+.glk .ins:hover { color: var(--ink); }
+.glk .ins .ic, .glk .ins i { width: 13px; font-size: 13px; }
+.glk .field[type=number] { appearance: textfield; -moz-appearance: textfield; }
+.gldue { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.gldue .field { width: auto; }
+@media (max-width: 690px) {
+  .gltop { grid-template-columns: minmax(0, 1fr); }
+  .glps a { flex: 1 1 88px; }
+  .glr { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 10px 0; }
+  .glr > .gln { grid-column: 1 / -1; }
+  .glr.tick > .gln, .glr.out > .gln { grid-column: auto; }
+  .glr > .pcb { grid-column: 1 / -1; }
+  .glk { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 28px; padding-bottom: 8px; }
+  .glk > :first-child { grid-column: 1 / -1; }
+}

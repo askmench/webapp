@@ -1,0 +1,65 @@
+/* Business Model (apps/9884071.page.js): the nine blocks as the canvas is drawn, what is offered in the middle, what it takes on its left, the customers on its right and the money under it; or a column each */
+.bmc { display: grid; border-bottom: 1px solid var(--line); }
+.bmb { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 14px 12px 10px; }
+.bmb header { display: flex; align-items: center; gap: 8px; min-height: 22px; }
+.bmb header .ic, .bmb header i { flex: none; width: 17px; font-size: 16px; color: var(--muted); }
+.bmb h2 { flex: 1; margin: 0; font-size: 15px; line-height: 1.25; }
+.bmb header small { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.bmq { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.bmb ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.bmb li { position: relative; display: flex; align-items: flex-start; gap: 6px; padding: 8px 10px; border-radius: 10px; background: var(--soft); font-size: 14.5px; line-height: 1.35; }
+.bmb li > a { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.bmb li > a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.bmb li[draggable] { cursor: grab; }
+.bmb li.busy { opacity: .55; overflow-wrap: anywhere; }
+.bmb li.bmkept { background: none; padding: 2px 10px; color: var(--muted); font-size: 13px; }
+.bmb li.held { opacity: .4; }
+.bmb li.after::after { content: ""; position: absolute; left: 4px; right: 4px; bottom: -4px; height: 2px; border-radius: 1px; background: var(--blue); }
+.bmb.over { background: color-mix(in srgb, var(--blue) 7%, transparent); }
+.bmo { flex: none; color: var(--muted); font-size: 12px; }
+.bmo .ic, .bmo i { width: 12px; font-size: 12px; }
+/* what can be done with one: a list of the device's own, under its three dots */
+.bmdo { position: relative; flex: none; display: grid; place-items: center; width: 22px; height: 20px; border-radius: 6px; color: var(--muted); }
+.bmdo:hover { background: var(--hover); color: var(--ink); }
+.bmdo:focus-within { outline: 2px solid var(--blue); }
+.bmdo .ic, .bmdo i { width: 14px; font-size: 14px; }
+.bmdo select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; font-size: 16px; cursor: pointer; }
+@media (hover: hover) { .bmdo { position: absolute; top: 7px; right: 6px; opacity: 0; background: var(--soft); } .bmb li:hover .bmdo, .bmdo:focus-within { opacity: 1; } }
+.bmadd { display: flex; align-items: flex-start; border: 1px solid transparent; border-radius: 10px; }
+.bmadd:hover { border-color: var(--line); }
+.bmadd:focus-within { border-color: var(--blue); }
+.bmadd textarea { flex: 1; min-width: 0; padding: 7px 0 7px 10px; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 14.5px; line-height: 1.35; resize: none; overflow: hidden; }
+.bmadd button { flex: none; width: 32px; height: 34px; color: var(--muted); }
+.bmadd:focus-within button { color: var(--blue); }
+.bmadd .ic, .bmadd i { width: 13px; font-size: 13px; }
+.bmdoes { display: inline-flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.bmone { display: inline-flex; align-items: center; gap: 8px; }
+.bmnew { margin: 0; padding: 14px 16px; border-bottom: 1px solid var(--line); background: var(--soft); font-size: 14.5px; line-height: 1.5; }
+.hint.bmfoot { padding-top: 14px; }
+@media (min-width: 861px) {
+  .bmc.canvas { grid-template-columns: repeat(10, minmax(0, 1fr)); grid-template-rows: minmax(190px, auto) minmax(190px, auto) minmax(150px, auto);
+    grid-template-areas: "partners partners activities activities offer offer relations relations segments segments" "partners partners resources resources offer offer channels channels segments segments" "costs costs costs costs costs revenue revenue revenue revenue revenue"; }
+  .canvas .bmb { border-left: 1px solid var(--line); }
+  .canvas :is(.bm-partners, .bm-costs) { border-left: 0; }
+  .canvas :is(.bm-resources, .bm-channels, .bm-costs, .bm-revenue) { border-top: 1px solid var(--line); }
+  .bm-partners { grid-area: partners; } .bm-activities { grid-area: activities; } .bm-resources { grid-area: resources; } .bm-offer { grid-area: offer; } .bm-relations { grid-area: relations; }
+  .bm-channels { grid-area: channels; } .bm-segments { grid-area: segments; } .bm-costs { grid-area: costs; } .bm-revenue { grid-area: revenue; }
+  .canvas :is(.bm-costs, .bm-revenue) ul { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .bmc.columns { grid-auto-flow: column; grid-auto-columns: minmax(216px, 1fr); min-height: 420px; overflow-x: auto; }
+  .columns .bmb { grid-area: auto; }
+  .columns .bmb + .bmb { border-left: 1px solid var(--line); }
+}
+@media (max-width: 860px) { .bmb + .bmb { border-top: 1px solid var(--line); } .bmb { padding: 16px; } .bmas { display: none; } .bmdoes { margin-left: 0; } }
+/* the windows */
+dialog.dlg:has(.bmfs, .bmits) { width: min(720px, calc(100vw - 24px)); }
+.bmall { margin: 0; font-size: 14px; }
+.bmits { display: grid; gap: 14px; }
+.bmits fieldset { display: grid; gap: 2px; margin: 0; padding: 0; border: 0; }
+.bmits legend { display: flex; align-items: center; gap: 7px; padding: 0 0 4px; font-weight: 600; font-size: 14px; }
+.bmits legend .ic, .bmits legend i { width: 15px; font-size: 14px; color: var(--muted); }
+.bmits label { display: flex; align-items: flex-start; gap: 10px; padding: 5px 0; font-size: 15px; line-height: 1.35; cursor: pointer; }
+.bmits input { flex: none; width: 17px; height: 17px; margin: 1px 0 0; accent-color: var(--blue); }
+.bmits label.here { color: var(--muted); cursor: default; }
+.bmits small { color: var(--muted); font-size: 13px; }
+.bmfs { display: grid; gap: 14px; }
+.bmfs textarea { overflow: hidden; }

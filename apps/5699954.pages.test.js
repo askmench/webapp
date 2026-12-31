@@ -18,6 +18,8 @@ let paid = { ok: false, error: 'Only whoever runs a project reads its payroll' }
   financials: () => ({ ok: true, today: '2026-12-30', n: 1, now: 0, currencies: [{ code: 'CAD', n: 1, own: { total: 40000, cleaning: 8000, taxes: 5200, owner: 20000 } }], channels: [{ name: 'Airbnb', n: 1 }], rows: [{ listing: { t: '1206' }, guest: 'Bo', code: 'HM1', in: '2027-01-02', out: '2027-01-04', nights: 2, ch: 'Airbnb', total: 40000, cur: 'CAD', cleaning: 8000 }] }),
   'sheet/Survey': () => ({ ok: true, title: 'Who joins', count: 2, columns: [{ key: 'a', title: 'Do you drive?', count: 2 }, { key: 'b', title: 'Left out', hidden: true, count: 0 }], rows: [{ name: 'Bo', c: { a: 1 } }, { name: 'Cy', c: { a: 'no' } }] }),
   search: () => ({ ok: true, entities: [{ handle: 'Guesty', name: 'Guesty', bio: 'A PMS' }], intents: [{ hashtag: 'ParkHere', title: 'Where to park', text: 'Level 2', author: { name: 'Ann' } }, { hashtag: 'S9', limited: true, title: 'Door', text: 'The door code is 4471', author: { name: 'Ann' } }] }),
+  businessmodel: a => ({ ok: true, space: { handle: a.space || 'Crew', name: 'The Crew' }, n: 3, spaces: [{ handle: 'Crew', n: 3 }, { handle: 'Town', n: 1 }, { handle: 'Bare', n: 0 }], blocks: { KeyPartners: { its: [{ tag: 'P1', title: 'Owners' }, { tag: 'P2', title: 'Cleaners', about: 'Three teams, call +1 604 555 0101' }] }, BusinessChannels: { its: [] }, RevenueStreams: { its: [{ tag: 'P3', title: '20% of each booking' }], kept: 1 } } }),
+  goals: a => ({ ok: true, today: '2026-12-31', spaces: [{ handle: 'Crew', n: 2 }, { handle: 'Bare', n: 0 }], asked: a, goals: [{ tag: 'G1', title: 'Fill the homes', about: '', space: { handle: 'Crew', name: 'The Crew' }, people: [{ name: 'Ann' }], due: '2027-03-31', far: 0.4, gone: 0.7, pace: 'behind', results: [{ title: 'Nights booked', far: 0.4, aim: { from: 50, to: 75, unit: '%', sign: '' }, now: 60 }, { title: 'The new photos', far: 0 }, { title: 'Dropped', out: true, far: 0 }] }, { tag: 'G2', title: 'Dropped too', out: true, results: [] }] }),
   payroll: () => paid, licenses: () => ({ signin: true }), inventory: () => ({ ok: true, ready: false }), pacereport: () => null
 };
 const it = pages({ sleep: async () => {},
@@ -29,7 +31,7 @@ const act = key => it.find(a => a.key === key), run = (key, given = {}) => act(k
 (async () => {
   await test('every look-up only reads, has a skill of its own, and is of an app, but for the three any answer may use', async () => {
     assert.ok(it.length >= 35); assert.strictEqual(new Set(it.map(a => a.key)).size, it.length, 'each once'); assert.strictEqual(new Set(it.map(a => a.is)).size, it.length, 'and each a skill of its own');
-    for (const a of it) { assert.ok(!a.changes && typeof a.run === 'function' && /^[A-Z]\w+$/.test(a.is) && a.kind && Array.isArray(a.takes), a.key); } assert.deepStrictEqual(it.filter(a => a.any).map(a => a.key), ['search', 'read', 'skills']);
+    for (const a of it) { assert.ok(!a.changes && typeof a.run === 'function' && /^[A-Z]\w+$/.test(a.is) && a.kind && Array.isArray(a.takes), a.key); } assert.deepStrictEqual(it.filter(a => a.any).map(a => a.key), ['business_model', 'goals', 'search', 'read', 'skills']);
     assert.deepStrictEqual([act('repairs').also, act('repairs').kind, act('orders').kind], [['operations'], 'fix', 'supplyorders']);
   });
   await test('it is asked at the address of the page itself, as the member who asks, and says each thing by what it is', async () => {
@@ -81,6 +83,11 @@ const act = key => it.find(a => a.key === key), run = (key, given = {}) => act(k
     const open = await run('lead_pages', { space: '@Crew' }); assert.deepStrictEqual(last()[3], { space: 'Crew' }); assert.deepStrictEqual([open.project, open.projects, open.guests_who_said_yes_to_offers, open.rows], ['@Crew', ['@Crew', '@Town'], 3, [{ page: 'Join Our Team', open: true, address: 'https://crew.test/join', says: 'We look after homes' }, { page: 'What Would My Home Earn?', open: false }]]);
   });
   await test('a skill there is already is found by its words and its app', async () => { assert.deepStrictEqual(await run('skills', { words: 'gaps', app: '@Tasks' }), { found: 1, rows: [{ skill: '#FindGaps', name: 'Find gaps gaps', says: 'Finds what is free', app: '@Tasks' }] }); });
+  await test('how a business makes its living, block by block, and what it wants to reach: how far each goal is, whether it keeps up, and where each key result stands', async () => {
+    const model = await run('business_model', { space: '@Town' }); assert.deepStrictEqual([last()[3], model.project, model.others_with_one, model.rows], [{ space: 'Town' }, 'The Crew', ['@Crew'], [{ block: 'KeyPartners', holds: ['Owners', 'Cleaners: Three teams, call (a phone number, not shown here)'] }, { block: 'RevenueStreams', holds: ['20% of each booking'] }]]);
+    const goals = await run('goals', {}); assert.deepStrictEqual([last()[3], goals.projects, goals.rows], [{}, ['@Crew'], [{ goal: 'Fill the homes', project: 'The Crew', so_far: '40%', of_its_time_is_over: '70%', keeps_up: 'behind', due: '2027-03-31', who: ['Ann'], key_results: [{ what: 'Nights booked', from: 50, now: 60, to_reach: 75, counted_in: '%', so_far: '40%' }, { what: 'The new photos', done: false, so_far: '0%' }], address: '/G1' }]]);
+    assert.deepStrictEqual((await run('goals', { words: 'photos' })).found, 1); assert.deepStrictEqual((await run('goals', { words: 'cleaning' })).found, 0);
+  });
   await test('of a long list as many as Mench says are told, and how many are left out', async () => { const many = pages.some(Array.from({ length: pages.MOST.rows + 5 }, (x, i) => ({ i }))); assert.deepStrictEqual([many.rows.length, many.found, many.left_out], [pages.MOST.rows, pages.MOST.rows + 5, 5]); });
   console.log(process.exitCode ? 'look-ups by the pages of the apps: some tests failed' : 'look-ups by the pages of the apps: ' + passed + ' tests passed');
 })();

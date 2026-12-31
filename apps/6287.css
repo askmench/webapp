@@ -92,8 +92,6 @@ a.app:hover .appic { transform: translateY(-2px) scale(1.04); }
 .sortform > .adsay { margin: 4px 16px 6px; }
 .sortform > .adsay .fl { margin: 0; padding: 0; }
 .adhelp { margin: 10px 0 0; }
-.adfor { display: flex; align-items: center; gap: 9px; margin: 14px 0 6px; cursor: pointer; }
-.sortform > .adfor { margin: 6px 16px; }
 .adgo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 0; }
 .adhelp .adgo:first-child { margin-top: 0; }
 .adgo .btn { display: inline-flex; align-items: center; gap: 7px; flex: none; }

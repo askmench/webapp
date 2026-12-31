@@ -308,6 +308,19 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     return new Map(are.map(id => { const s = at.get(id + ':' + id); return [id, { state: s ? s.state : STATES[0], at: s ? s.at : 0 }]; }));
   }
 
+  // The lines of a task that say who reads it, and the space it is in: what is written under it says the same
+  function carriedOf(text, byHandle) {
+    const limits = text.split('\n').filter(l => { const r = refOf(l); return !!r && LIMIT_MARKS().includes(r.mark) && !r.rest; }), at = [...handlesIn(text)].find(h => byHandle.has(h));
+    return [...limits.map(l => l.trim()), ...(at && !limits.some(l => refOf(l).handle === at) ? ['@' + byHandle.get(at).handle] : [])];
+  }
+  const carries = async (me, text) => { await ready(); return carriedOf(String(text), new Map([...(await theirSpaces(q, me)).values()].map(w => [w.handle.toLowerCase(), w]))); };
+
+  /** What stands right under each of these tasks, in its writer's order: Map(its number → [{ id, state, done, task: it is one itself }]), of the steps this member may open @param {any} me @param {any[]} of */
+  async function under(me, of) {
+    const k = await ready(), steps = of.length ? await stepsOf(q, of, me, k) : new Map(), all = await statesOf(q, [...new Set([...of.map(String), ...[...steps.values()].flatMap(o => [...o.tasks])])], k);
+    return new Map(of.map(id => { const own = steps.get(String(id)); return [N(id), ((own && own.kids.get(String(id))) || []).map(s => { const task = own.tasks.has(s), state = stepState(all, id, s, task); return { id: N(s), state, done: isClosed(state), task: task || undefined }; })]; }));
+  }
+
   /* ---------- time tracked ----------
      Every stretch of time a member spent on a task is an entity of its own, written by that member and placed under
      @TimeTracking. The task it was spent on has it on its list @TimeTracked (listed.js): from the stretch, at the task. Whose
@@ -867,7 +880,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   //                   people it is given to, and is added to it as a step. Its creator adds a step to it, and whoever
   //                   runs its space.
   // The older form is still read: title, details, due, people (handles: who it is given to), steps (a hashtag).
-  async function create(site, me, body, form = null) {      // `form`: choices the server itself gives the task (apps/3900164.js: approve or decline), never read from a page's request
+  async function create(site, me, body, form = null) {      // `form`: what the server itself gives the task, never read from a page's request: choices (apps/3900164.js: approve or decline), or the steps it begins with, written in the same change (apps/9884069.js: `leads`, handed the lines that keep them to whoever reads the task)
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (!(body.importing && may$(me, 'MayGoPastLimits')) && !allowed('made', me.id, MAY.made)) throw new Say(Sx('SayThatIsALotOfTasksAndCommentsInOneHourTryAgai588u', "That is a lot of {tasks} and comments in one hour. Try again a little later"));
     const k = await ready();
@@ -938,12 +951,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     await social.guard(me, text);
     // a hashtag of its own is chosen only by the server, for a task it writes for whoever may go past the limits; everyone else's is made
     // (a task that is also a form: its choices are written with it, as a poll's are, and whoever it is given to picks one)
-    const done = await pub.publish(pool, q, { site, me, text, hashtag: body.importing && may$(me, 'MayGoPastLimits') && body.hashtag ? String(body.hashtag) : undefined, ...(form && Array.isArray(form.options) && form.options.length ? { options: form.options, form: true } : {}) });
+    const carried = carriedOf(text, byHandle);
+    const done = await pub.publish(pool, q, { site, me, text, hashtag: body.importing && may$(me, 'MayGoPastLimits') && body.hashtag ? String(body.hashtag) : undefined, ...(form && Array.isArray(form.options) && form.options.length ? { options: form.options, form: true } : {}), ...(form && form.leads ? { first: async run => [text, ...await form.leads(run, carried)].join('\n') } : {}) });
     let interactions = done.interactions;
     // A hashtag nobody had yet was started as an intent of its own. Here it starts as a task of its own: in the space of
     // the task that names it, behind the same limits when that task is private, and given to the same people.
-    const final = text.split('\n'), limits = final.filter(l => { const r = refOf(l); return !!r && LIMIT_MARKS().includes(r.mark) && !r.rest; });
-    const inWs = [...handlesIn(text)].find(h => byHandle.has(h)), carried = [...limits.map(l => l.trim()), ...(inWs && !limits.some(l => refOf(l).handle === inWs) ? ['@' + byHandle.get(inWs).handle] : [])];
     for (const h of done.created || []) {
       const [made] = await mench.intents(q, { named: h, creator: me.id }, 'id, hashtag');
       if (!made) continue;
@@ -1316,7 +1328,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     });
   }
 
-  return { STATES, known: ids, states, list, free, mineOpen, naming, mapped, one, history, setState, answer, create, comment, edit, assign, settle, changeTime, adminOf: (me, intent) => adminOf(q, me, intent), runs: (me, intent) => adminOf(q, me, intent, true), addTime, removeTime, archive, duplicate };
+  return { STATES, known: ids, states, under, carries, list, free, mineOpen, naming, mapped, one, history, setState, answer, create, comment, edit, assign, settle, changeTime, adminOf: (me, intent) => adminOf(q, me, intent), runs: (me, intent) => adminOf(q, me, intent, true), addTime, removeTime, archive, duplicate };
 };
 /* What somebody may do with a task, from how they stand with it (the table is where `standing` is). `s`: who (it is given to), forMe (they are one
    of those), mine (they wrote it), admin (it names them an administrator of it), circle (they have it in front of them), leads (they run its space, or one above it), priv (it has a

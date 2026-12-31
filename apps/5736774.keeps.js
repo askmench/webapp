@@ -15,6 +15,7 @@
      columns  @ReviewColumnsKept  which columns the table of Reviews shows them, by the keys of @ReviewColumns: "came listing rating words". None is its first view
      phone    @PhoneForCalls      the phone that rings when they call somebody from Messages
      phones   @PhonesToTell       the phones and computers that are told while Mench is not open on them, a line for each (apps/3541686.phone.js)
+     canvas   @CanvasLayoutKept   how the blocks of a business model stand for them: "columns". None is as the canvas is drawn
      snap     @SnapWithMyAI       their own AI finds the ideas of every page they snap in Mench for Chrome: the link is there, or it is not
 
    Their entities stand under @PrivateValues: no list, search or download says what is in them. The phone, and
@@ -51,6 +52,7 @@ const KEEPS = {
     const g = given || {}, pms = ['', 'inactive'].includes(g.pms) ? g.pms : 'active', listed = ['listed', 'unlisted'].includes(g.listed) ? g.listed : '', tags = [...new Set((Array.isArray(g.tags) ? g.tags : []).map(N).filter(id => Number.isSafeInteger(id) && id > 0))].slice(0, 20);
     return [pms === 'active' ? '' : 'pms=' + pms, listed && 'listed=' + listed, tags.length ? 'tags=' + tags.join(',') : ''].filter(Boolean).join(' ') || null; } },
   columns: { born: 'ReviewColumnsKept', read: v => v.split(' ').filter(Boolean), write: given => [...new Set((Array.isArray(given) ? given : []).filter(k => /^[A-Za-z]{2,20}$/.test(String(k))))].slice(0, 40).join(' ') || null },
+  canvas: { born: 'CanvasLayoutKept', read: v => v, write: given => (given === 'columns' ? 'columns' : null) },
   phone: { born: 'PhoneForCalls', read: v => v, write: (given, had, tidy) => tidy(given) || had || null },
   phones: { born: 'PhonesToTell', read: v => v, write: (given, had) => { const now = phone$.written(given, had); if (now === undefined) throw new RangeError(Sx('SayThisBrowserGaveNoAddressItCanBeToldAt', "This browser gave no address it can be told at")); return now || null; } }
 };

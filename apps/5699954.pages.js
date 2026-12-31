@@ -26,6 +26,7 @@ const clean = v => String(v ?? '').replace(MAIL, Sx('SayAnEmailAddressNotShownHe
 const told = v => (letsIn(String(v ?? '')) ? Sx('SayItSaysHowSomebodyGetsInAndIsNotShownHere02qb', "(it says how somebody gets in, and is not shown here)") : clean(v));
 const short = (v, most = 300) => { const t = clean(v).replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most).replace(/\s+\S*$/, '') + ' …' : t; };
 const yes = v => v === true || v === 'true';
+const at = v => String(v ?? '').trim().replace(/^@/, '');
 const coin = (v, cur) => (v === null || v === undefined ? '' : N(v).toFixed(2) + (cur ? ' ' + cur : '')), cents = (v, cur) => (v === null || v === undefined ? '' : coin(N(v) / 100, cur)), purse = o => Object.entries(o || {}).map(([cur, v]) => coin(v, cur)).join(' + ');
 const home = l => (l ? (l.t || l.name || '') + (l.parent ? ' (' + (l.parent.t || l.parent) + ')' : '') : ''), day = t => (t ? new Date(t).toISOString().slice(0, 10) : '');
 const cell = c => (!c ? '' : c.t !== undefined ? c.t + (c.d ? ' ' + c.d : '') : c.w ? day(c.w) : c.n !== undefined ? c.n : c.f ? c.f.length + ' files' : c.on ? 'yes' : '');
@@ -125,6 +126,12 @@ module.exports = ({ page, entity, intent, skills, agents = async () => ({ groups
       const d = await read(me, site, 'sheet/' + encodeURIComponent(String(g.form || '').trim().replace(/^#/, ''))), cols = (d.columns || []).filter(c => !c.hidden), said = v => (v === undefined ? '' : v === 1 ? 'yes' : clean(v && v.t !== undefined ? v.t : v));
       return bare({ form: short(d.title, 140), people: d.count, asked: cols.map(c => short(c.title || c.name, 100) + ': ' + c.count + (c.sum !== undefined ? ', ' + c.sum + ' in all' : '')), ...some((d.rows || []).map(r => bare({ who: r.name, ...Object.fromEntries(cols.map(c => [short(c.title || c.name, 100), said((r.c || {})[c.key])])) }))) });
     } },
+    // of the business as a whole, so any answer may use them: how it makes its living, and what it wants to reach
+    look({ key: 'business_model', any: true, is: 'SeeHowAProjectMakesItsLiving', kind: 'businessmodel', takes: ['space?'], path: 'businessmodel', ask: g => ({ space: at(g.space) }), head: d => ({ project: d.space && d.space.name, others_with_one: (d.spaces || []).filter(s => s.n && !(d.space && s.handle === d.space.handle)).map(s => '@' + s.handle) }),
+      rows: d => Object.entries(d.blocks || {}).filter(([, b]) => b.its.length), row: ([block, b]) => ({ block, holds: b.its.map(x => short([x.title, x.about].filter(Boolean).join(': '), 260)) }) }),
+    look({ key: 'goals', any: true, is: 'SeeWhatAProjectWantsToReach', kind: 'goals', takes: ['space?', 'words?'], path: 'goals', ask: g => ({ space: at(g.space) }), head: d => ({ today: d.today, projects: (d.spaces || []).filter(s => s.n).map(s => '@' + s.handle) }), rows: d => d.goals.filter(g => !g.out),
+      row: g => ({ goal: short(g.title), why: short(g.about, 240), project: g.space && g.space.name, so_far: pct(100 * g.far), of_its_time_is_over: g.gone === null ? '' : pct(100 * g.gone), keeps_up: { track: 'yes', behind: 'behind', late: 'late', reached: 'reached' }[g.pace], due: g.due && String(g.due).slice(0, 10), who: (g.people || []).map(p => p.name),
+        key_results: g.results.filter(r => !r.out).map(r => bare({ what: short(r.title, 160), from: r.aim && r.aim.from, now: r.aim && (r.now ?? r.aim.from), to_reach: r.aim && r.aim.to, counted_in: r.aim && (r.aim.sign || r.aim.unit), done: r.done || (r.aim || r.goal ? undefined : false), so_far: pct(100 * r.far) })), address: '/' + g.tag }) }),
     // of no app: any answer may use them
     { key: 'search', any: true, is: 'FindSomethingOnMench', kind: 'search', takes: ['words'], run: async ({ me, site }, g) => {
       if (!words(g.words).length) refuse(Sx('SaySayWhatToLookFor', "Say what to look for")); const d = await read(me, site, 'search', { q: String(g.words).slice(0, 200), full: '1' });
