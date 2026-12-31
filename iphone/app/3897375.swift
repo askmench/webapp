@@ -67,7 +67,7 @@ struct TaskPage: View {
                     if t.at != nil { HStack(spacing: 9) { Icon("far fa-clock", 17); Text(Say.whole(w, t)) }.foregroundStyle(ink(late ? "red" : "ink")).accessibilityElement(children: .combine) }
                     if let h = t.home { HStack(spacing: 12) { Cover(h, 44); VStack(alignment: .leading) { Text(h.name).font(.body.weight(.semibold)); if !h.bio.isEmpty { Quiet(h.bio) } } } }
                     if t.people.isEmpty { Quiet(said("nobody")) } else { ForEach(t.people) { u in HStack(spacing: 8) { Cover(u, 30, round: true); Quiet(u.name) } } }
-                    if !about.isEmpty { Words(about).lineLimit(whole || about.count <= 260 && about.filter { $0 == "\n" }.count <= 6 ? nil : 6).textSelection(.enabled).padding(.top, 6)
+                    if !about.isEmpty { Words(about, short: !whole && (about.count > 260 || about.filter { $0 == "\n" }.count > 6)).textSelection(.enabled).padding(.top, 6)
                         if about.count > 260 || about.filter({ $0 == "\n" }).count > 6 { Button(said(whole ? "less" : "more")) { whole.toggle() }.font(.body.weight(.semibold)).accessibilityIdentifier("more") } }
                     Showing(w: w, p: p)
                 }.padding(.horizontal, 16).padding(.top, 8)

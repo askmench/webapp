@@ -188,7 +188,7 @@ final class World {
         }
     }
     private func tidy(_ lines: [String]) -> String { lines.joined(separator: "\n").replacing(#/\n{3,}/#, with: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines) }
-    func title(_ p: Intent) -> String { (lines(p).first { !blank($0) } ?? "").trimmingCharacters(in: .whitespaces) }
+    func title(_ p: Intent) -> String { plain(lines(p).first { !blank($0) } ?? "") }
     func words(_ p: Intent) -> String { tidy(Array(lines(p).drop { blank($0) }.dropFirst())) }
     func text(_ p: Intent) -> String { tidy(lines(p)) }
     /// the photos and videos it shows

@@ -25,16 +25,33 @@ final class WalkTest: XCTestCase {
     private func type(_ tag: String, _ text: String, find first: Bool = false) {
         press(tag, find: first); var n = 0      // (the page makes room for the keyboard before the cursor stands there)
         while on(tag).value(forKey: "hasKeyboardFocus") as? Bool != true { n += 1; if n == 24 { no("the cursor in " + tag) }; usleep(300_000); if n % 8 == 0 { on(tag).tap() } }
-        on(tag).typeText(text)
+        fill(tag, text)
+    }
+    /// typed until the field says it: a slow machine loses keys
+    private func fill(_ tag: String, _ text: String) {
+        let says = { let v = self.on(tag).value as? String ?? ""; return v == self.on(tag).placeholderValue ? "" : v }
+        for _ in 0..<4 { let had = says(); if !had.isEmpty { on(tag).typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: had.count)) }; on(tag).typeText(text); for _ in 0..<5 { if says() == text { return }; usleep(400_000) }; print("walk: \(tag) says \(says()) in place of \(text)") }
+        no("what was typed in " + tag)
     }
     private func back() { app.navigationBars.buttons.element(boundBy: 0).tap() }
     /// what the phone itself asks: whether it may notify, whether the camera may be used
     private func allow() { let yes = home.buttons["Allow"]; if yes.waitForExistence(timeout: 4) { yes.tap() } }
 
+    /// the widget, laid on the Home Screen as somebody lays it there. What does not go so on this phone is only said
+    private func widget() {
+        let not = { (what: String) in self.seen("widget-not"); print("walk: no \(what) among \(self.home.buttons.allElementsBoundByIndex.prefix(40).map(\.label))") }
+        XCUIDevice.shared.press(.home); let icon = home.icons["Harbour Homes"].firstMatch; guard icon.waitForExistence(timeout: 6) else { return not("icon") }; icon.press(forDuration: 1.4)
+        for name in ["Edit Home Screen", "Edit", "Add Widget"] { let b = home.buttons[name].firstMatch; guard b.waitForExistence(timeout: 8) else { return not(name) }; b.tap() }
+        let find = home.searchFields.firstMatch; guard find.waitForExistence(timeout: 12) else { return not("search") }; find.tap(); find.typeText("Harbour")
+        let own = home.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Harbour Homes' AND elementType != 1")).allElementsBoundByIndex.last { $0.isHittable }; guard let own else { return not("app in the gallery") }; own.tap()
+        sleep(2); home.swipeLeft(); sleep(1); seen("widget-gallery"); let add = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch; guard add.waitForExistence(timeout: 8) else { return not("way to add it") }; add.tap(); sleep(2)
+        XCUIDevice.shared.press(.home); sleep(3); seen("widget"); app.activate()
+    }
+
     func testADay() {
         app.launch()
         // signing in, once with a wrong code
-        wait("contact"); seen("sign-in"); type("contact", "maya@trial.example"); on("go").tap(); type("code", "111111"); on("go").tap(); wait("no"); on("code").tap(); on("code").typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "482100"); on("go").tap()
+        wait("contact"); seen("sign-in"); type("contact", "maya@trial.example"); on("go").tap(); type("code", "111111"); on("go").tap(); wait("no"); on("code").tap(); fill("code", "482100"); on("go").tap()
         wait("task 3.5h CLEAN LOFT-5", 40); allow(); seen("tasks"); press("which free"); wait("task 2h CLEAN PINE-11"); press("which mine")
 
         // a task: what it says, its steps, and what each asks
@@ -55,13 +72,13 @@ final class WalkTest: XCTestCase {
         press("pick"); wait("one BEACH-2"); seen("which-home"); on("one BEACH-2").tap(); type("fill What is broken, or could be better?", "The kitchen tap drips"); typed(); press("pick Today", find: true); seen("form"); press("send"); settled("the report is on the site") { says("The kitchen tap drips") }
         press("app Order Supply"); press("more Shampoo", find: true); seen("supplies"); back()
         app.tabBars.buttons["Messages"].tap(); wait("talk Lena Fischer"); seen("messages"); on("talk Lena Fischer").tap(); type("write", "I am on my way"); on("say").tap(); settled("the message is on the site") { says("I am on my way") }; seen("chat")
-        ask("/trial/say?text=Drive%20safely"); settled("an answer comes by itself", 60) { app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Drive safely'")).firstMatch.exists }; back()
+        ask("/trial/say?text=Drive%20**safely**"); settled("an answer comes by itself", 60) { app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Drive safely'")).firstMatch.exists }; back()
 
         // it rings by itself before a task begins: the one of tomorrow is laid to begin in half an hour
-        ask("/trial/soon?task=3484813&in=2"); app.tabBars.buttons["Tasks"].tap(); wait("task 3h CLEAN BEACH-2"); drag(up: true); settled("the phone was told of the change", 100) { !on("task 3h CLEAN BEACH-2").label.contains("11:00") }; seen("tomorrow-is-soon")
+        ask("/trial/soon?task=3484813&in=2"); app.tabBars.buttons["Tasks"].tap(); wait("task 3h CLEAN BEACH-2"); drag(up: true); settled("the phone was told of the change", 100) { !on("task 3h CLEAN BEACH-2").label.contains("4:00") }; seen("tomorrow-is-soon")
         XCUIDevice.shared.press(.home); let ring = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'BEACH-2'")).firstMatch; settled("the phone rings before a task", 220) { ring.exists }; seen("reminder"); ring.tap(); wait("begin"); seen("from-the-reminder")
 
         // signing out: nothing of it stays
-        back(); press("you"); wait("signout"); seen("you"); on("signout").tap(); let sure = app.buttons.matching(NSPredicate(format: "label == 'Sign out' AND identifier != 'signout'")).firstMatch; settled("it asks once more") { sure.exists }; sure.tap(); wait("contact", 30); seen("signed-out")
+        back(); widget(); press("you"); wait("signout"); seen("you"); on("signout").tap(); let sure = app.buttons.matching(NSPredicate(format: "label == 'Sign out' AND identifier != 'signout'")).firstMatch; settled("it asks once more") { sure.exists }; sure.tap(); wait("contact", 30); seen("signed-out")
     }
 }

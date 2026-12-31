@@ -155,7 +155,7 @@ class World(val held: Held, base: Map<Long, Intent>, val entities: Map<Long, Ent
     }.map { line ->
         REF.replace(line) { m -> val id = m.groupValues[4].toLong(); val said = if (m.groupValues[3] == "@") entities[id]?.name else intents[id]?.takeIf { it.id != p.id }?.let(::title); if (said == null) m.value else m.groupValues[1] + said }.replace("\u200b", "")
     }
-    fun title(p: Intent): String = lines(p).firstOrNull { it.isNotBlank() }?.trim() ?: ""
+    fun title(p: Intent): String = plain(lines(p).firstOrNull { it.isNotBlank() } ?: "")
     fun words(p: Intent): String = lines(p).dropWhile { it.isBlank() }.drop(1).joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trim()
     fun text(p: Intent): String = lines(p).joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trim()
     /** the photos and videos it shows */

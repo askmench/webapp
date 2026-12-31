@@ -19,6 +19,6 @@ wait $booted; tail -1 /tmp/boot.log; xcrun simctl install "$phone" build/made/Bu
 (while sleep 12; do p=$(pgrep -x Mench | head -1); [ -n "$p" ] || continue; c=$(ps -o %cpu= -p "$p" | cut -d. -f1 | tr -d ' '); if [ "${c:-0}" -gt 75 ]; then echo "$(date +%T) $c%" >> /tmp/busy.log; sample "$p" 2 -mayDie -file /tmp/sample.txt > /dev/null 2>&1; fi; done) & looks=$!
 xcodebuild "${of[@]}" test-without-building > /tmp/walk.log 2>&1; walked=$?; kill $looks
 [ $walked = 0 ] || { echo "busy: $(tr '\n' ' ' < /tmp/busy.log 2> /dev/null)"; grep -m1 -A110 "main-thread" /tmp/sample.txt 2> /dev/null | cut -c1-230; }
-grep -E " error: " /tmp/walk.log | head -4 | cut -c1-600; grep -vE "^ *t = |^$" /tmp/walk.log | tail -70 | cut -c1-300; [ $walked = 0 ] || crash; echo "walked: $walked"; tail -25 /tmp/site.log
+grep -E " error: " /tmp/walk.log | head -4 | cut -c1-600; grep -E "^walk: " /tmp/walk.log | cut -c1-1500; grep -vE "^ *t = |^$" /tmp/walk.log | tail -70 | cut -c1-300; [ $walked = 0 ] || crash; echo "walked: $walked"; tail -25 /tmp/site.log
 cd .. && tools/seen.sh /tmp/seen
 exit $walked

@@ -81,7 +81,7 @@ import java.time.LocalDateTime
                 t.home?.let { h -> Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) { Cover(h, 44.dp); Column(Modifier.padding(start = 12.dp)) { Text(h.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold); if (h.bio.isNotEmpty()) Quiet(h.bio) } } }
                 Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { if (t.people.isEmpty()) Quiet(said("nobody")) else t.people.forEach { Cover(it, 30.dp, true); Quiet(it.name) } }
                 val about = w.words(p); if (about.isNotEmpty()) { var whole by remember { mutableStateOf(false) }; val long = about.length > 260 || about.count { it == '\n' } > 6
-                    Words(about, Modifier.padding(top = 16.dp), lines = if (whole || !long) Int.MAX_VALUE else 6); if (long) Text(said(if (whole) "less" else "more"), Modifier.pressed { whole = !whole }.padding(vertical = 8.dp).testTag("more"), color = ink("blue"), fontWeight = FontWeight.SemiBold) }
+                    Words(about, Modifier.padding(top = 16.dp), short = long && !whole); if (long) Text(said(if (whole) "less" else "more"), Modifier.pressed { whole = !whole }.padding(vertical = 8.dp).testTag("more"), color = ink("blue"), fontWeight = FontWeight.SemiBold) }
                 if (w.files(p).isNotEmpty()) Shown(w, p, Modifier.padding(top = 12.dp))
             }
             if (steps.isNotEmpty()) { Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) { Text(said("steps"), Modifier.padding(end = 16.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold); Bar(t.done, t.all, Modifier.weight(1f)) }

@@ -31,9 +31,10 @@ enum Background {
     static let group = "group." + (Bundle.main.bundleIdentifier ?? "mench")
     static func next(_ w: World?, old: Bool) {
         guard let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) else { return }
-        let now = Say.now, rows: [Obj] = old ? [] : (w?.next(now) ?? []).prefix(6).map { t in ["id": t.id, "title": t.title, "at": t.at.map(Say.at) ?? "", "where": [t.home?.name ?? "", t.home?.bio ?? ""].filter { !$0.isEmpty }.joined(separator: ", "), "ends": (t.due ?? t.start)?.date(in: .current)?.timeIntervalSince1970 ?? 0] }
-        let said: Obj = ["rows": rows, "head": word("next"), "none": word(w == nil ? "signin" : "nonext")], data = Data(Store.json(said).utf8), to = folder.appending(path: "next.json")
+        let rows: [Obj] = old ? [] : (w?.next(Say.now) ?? []).prefix(6).map { t in ["id": t.id, "title": t.title, "day": t.at?.day ?? "", "hour": t.at?.hour.map(Say.hour) ?? "", "where": [t.home?.name ?? "", t.home?.bio ?? ""].filter { !$0.isEmpty }.joined(separator: ", "), "ends": (t.due ?? t.start)?.date(in: .current)?.timeIntervalSince1970 ?? 0] }
+        // (the widget takes the copy for too old by itself, to the hour: nobody may have opened the app since)
+        let days = w?.held.number("shows", or: 3) ?? 0, until = w == nil ? 0 : ((Phone.shared.at.timeIntervalSince1970 + Double(days) * 86400) / 3600).rounded(.down) * 3600
+        let shown: Obj = ["rows": rows, "head": said("next"), "none": said(w == nil ? "signin" : "nonext"), "old": said("tooold", days), "until": until, "words": ["today": said("today"), "tomorrow": said("tomorrow"), "yesterday": said("yesterday")]], data = Data(Store.json(shown).utf8), to = folder.appending(path: "next.json")
         if (try? Data(contentsOf: to)) != data { try? data.write(to: to, options: .atomic); WidgetCenter.shared.reloadAllTimelines() }
     }
-    private static func word(_ key: String) -> String { Phone.shared.words[key] ?? "" }
 }

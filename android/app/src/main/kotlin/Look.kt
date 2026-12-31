@@ -35,6 +35,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.font.FontStyle
 import java.io.File
 import java.security.MessageDigest
 import android.text.format.DateFormat
@@ -112,19 +117,23 @@ object Icons {
 }
 
 /* ---------- pieces ---------- */
-/** words as they are read: a web address opens, and **what stands so** is bold */
-@Composable fun Words(text: String, modifier: Modifier = Modifier, color: Color = LocalContentColor.current, size: TextUnit = 16.sp, lines: Int = Int.MAX_VALUE) {
-    val link = ink("blue"); val open = LocalUriHandler.current
-    val rich = remember(text, link) { buildAnnotatedString {
-        text.split("**").let { if (it.size % 2 == 0) listOf(text) else it }.forEachIndexed { i, part ->
-            pushStyle(SpanStyle(fontWeight = if (i % 2 == 1) FontWeight.Bold else null)); var at = 0
-            for (m in Regex("(https?://|www\\.)[^\\s<>\"]*[^\\s<>\".,;:!?)\\]}]").findAll(part)) {
-                append(part.substring(at, m.range.first)); pushLink(LinkAnnotation.Clickable("web", TextLinkStyles(SpanStyle(color = link, textDecoration = TextDecoration.Underline))) { open.openUri(if (m.value.startsWith("www")) "https://" + m.value else m.value) }); append(m.value.removePrefix("https://").removePrefix("http://")); pop(); at = m.range.last + 1
-            }
-            append(part.substring(at)); pop()
-        }
-    } }
-    Text(rich, modifier, color = color, fontSize = size, lineHeight = size * 1.4f, maxLines = lines, overflow = TextOverflow.Ellipsis)
+/** words as they are read, in Markdown: what leads somewhere opens. `few`: in a chat; `short`: before all of it is asked for */
+@Composable fun Words(text: String, modifier: Modifier = Modifier, color: Color = LocalContentColor.current, size: TextUnit = 16.sp, few: Boolean = false, short: Boolean = false, link: Color = ink("blue")) {
+    val all = remember(text, few, short) { paras(text, few).let { if (short) begins(it) else it } }; val open = LocalUriHandler.current; val faint = LocalContentColor.current.copy(alpha = 0.14f)
+    fun rich(bits: List<Bit>) = buildAnnotatedString { for (b in bits) {
+        pushStyle(SpanStyle(fontWeight = if (b.bold) FontWeight.Bold else null, fontStyle = if (b.slant) FontStyle.Italic else null, textDecoration = if (b.gone) TextDecoration.LineThrough else null, fontFamily = if (b.code) FontFamily.Monospace else null, background = if (b.code) faint else Color.Unspecified))
+        if (b.to.isEmpty()) append(b.says) else withLink(LinkAnnotation.Clickable("web", TextLinkStyles(SpanStyle(color = link, textDecoration = TextDecoration.Underline))) { open.openUri(if (b.to.startsWith("/")) Phone.site.address + b.to else b.to) }) { append(b.says) }; pop() } }
+    @Composable fun Line(bits: List<Bit>, m: Modifier = Modifier, big: Float = 1f, weight: FontWeight? = null) = Text(remember(bits, link, faint) { rich(bits) }, m, color, size * big, fontWeight = weight, lineHeight = size * big * 1.4f, maxLines = if (short) 6 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
+    Column(modifier) { all.forEachIndexed { i, p -> val top = Modifier.padding(top = if (i == 0) 0.dp else if (p.kind == Para.Kind.head) 12.dp else if (p.kind == Para.Kind.item) 5.dp else 2.dp); when (p.kind) {
+        Para.Kind.words -> if (p.bits.isEmpty()) Spacer(Modifier.height(8.dp)) else Line(p.bits, top)
+        Para.Kind.head -> Line(p.bits, top.semantics { heading() }, if (p.deep < 3) 1.2f else 1.06f, FontWeight.Bold)
+        Para.Kind.item -> Row(top.padding(start = 20.dp * p.deep).semantics(true) {}) { Text(p.sign, Modifier.widthIn(min = 22.dp).padding(end = 6.dp), color, size, lineHeight = size * 1.4f); Line(p.bits) }
+        Para.Kind.quote -> Line(p.bits, top.drawBehind { drawRect(faint, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), this.size.height)) }.padding(start = 12.dp))
+        Para.Kind.rule -> Box(top.padding(vertical = 8.dp).fillMaxWidth().height(1.dp).background(faint))
+        Para.Kind.code -> Text(p.bits.firstOrNull()?.says ?: "", top.padding(vertical = 4.dp).clip(RoundedCornerShape(8.dp)).background(faint).horizontalScroll(rememberScrollState()).padding(10.dp), color, size * 0.85f, fontFamily = FontFamily.Monospace, softWrap = false)
+        Para.Kind.table -> { val wide = p.rows[0].indices.map { c -> (p.rows.maxOf { r -> r[c].sumOf { it.says.length } } * 8 + 18).coerceIn(48, 220).dp }
+            Column(top.padding(vertical = 6.dp).horizontalScroll(rememberScrollState())) { p.rows.forEachIndexed { r, row -> Row(Modifier.padding(vertical = 3.dp)) { row.forEachIndexed { c, bits -> Line(bits, Modifier.width(wide[c]).padding(end = 12.dp), weight = if (r == 0) FontWeight.Bold else null) } }; if (r == 0) Box(Modifier.width(wide.reduce { a, b -> a + b }).height(1.dp).background(faint)) } } }
+    } } }
 }
 @Composable fun Quiet(text: String, modifier: Modifier = Modifier, lines: Int = 1) = Text(text, modifier, color = ink("muted"), fontSize = 14.sp, maxLines = lines, overflow = TextOverflow.Ellipsis)
 @Composable fun Head(text: String, modifier: Modifier = Modifier, color: Color = ink("ink")) = Text(text, modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 6.dp), color = color, fontSize = 15.sp, fontWeight = FontWeight.Bold)

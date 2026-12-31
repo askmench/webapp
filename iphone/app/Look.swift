@@ -77,19 +77,30 @@ struct Cover: View {
 }
 
 // MARK: pieces
-/// words as they are read: a web address opens, and **what stands so** is bold
+/// words as they are read, in Markdown: what leads somewhere opens. `few`: in a chat; `short`: before all of it is asked for
 struct Words: View {
-    let text: String; init(_ text: String) { self.text = text }
-    var body: some View { Text(Words.rich(text)).tint(ink("blue")).frame(maxWidth: .infinity, alignment: .leading) }
-    static func rich(_ text: String) -> AttributedString {
-        let parts = text.components(separatedBy: "**"), some = parts.count % 2 == 0 ? [text] : parts; var out = AttributedString()
-        for (i, p) in some.enumerated() {
-            var a = AttributedString(p); if i % 2 == 1 { a.inlinePresentationIntent = .stronglyEmphasized }
-            for m in p.matches(of: #/(https?:\/\/|www\.)[^\s<>"]*[^\s<>".,;:!?)\]}]/#).reversed() { if let from = AttributedString.Index(m.range.lowerBound, within: a), let to = AttributedString.Index(m.range.upperBound, within: a), let u = URL(string: m.output.0.hasPrefix("www") ? "https://" + m.output.0 : String(m.output.0)) {
-                var l = AttributedString(m.output.0.replacing(#/^https?:\/\/(www\.)?/#, with: "")); l.link = u; l.swiftUI.underlineStyle = .single; l.inlinePresentationIntent = a.inlinePresentationIntent; a.replaceSubrange(from..<to, with: l) } }      // (it is read without its https://)
-            out += a
+    let text: String; var few = false, short = false, link: Color?; init(_ text: String, few: Bool = false, short: Bool = false, link: Color? = nil) { self.text = text; self.few = few; self.short = short; self.link = link }
+    private static var read: [String: [Para]] = [:]      // (a page is drawn many times, and its words are read once)
+    private var all: [Para] { let key = (few ? "1" : "0") + text; if let had = Words.read[key] { return had }; let p = paras(text, few: few); if Words.read.count > 600 { Words.read = [:] }; Words.read[key] = p; return p }
+    var body: some View {
+        let some = short ? begins(all) : all
+        VStack(alignment: .leading, spacing: 0) { ForEach(some.indices, id: \.self) { i in line(some[i]).padding(.top, i == 0 ? 0 : some[i].kind == .head ? 12 : some[i].kind == .item ? 5 : 2) } }.lineLimit(short ? 6 : nil).tint(link ?? ink("blue")).frame(maxWidth: few ? nil : .infinity, alignment: .leading)
+    }
+    @ViewBuilder private func line(_ p: Para) -> some View {
+        switch p.kind {
+        case .words: if p.bits.isEmpty { Color.clear.frame(width: 1, height: 8) } else { Text(Words.rich(p.bits)) }
+        case .head: Text(Words.rich(p.bits)).font(p.deep < 3 ? .title3.bold() : .headline).accessibilityAddTraits(.isHeader)
+        case .item: HStack(alignment: .firstTextBaseline, spacing: 8) { Text(p.sign).frame(minWidth: 14, alignment: .leading); Text(Words.rich(p.bits)) }.padding(.leading, 20 * CGFloat(p.deep)).accessibilityElement(children: .combine)
+        case .quote: Text(Words.rich(p.bits)).padding(.leading, 12).overlay(alignment: .leading) { Color.gray.opacity(0.5).frame(width: 3) }
+        case .rule: Color.gray.opacity(0.4).frame(height: 1).padding(.vertical, 8)
+        case .code: ScrollView(.horizontal, showsIndicators: false) { Text(p.bits.first?.says ?? "").font(.system(.footnote, design: .monospaced)).padding(10) }.background(Color.gray.opacity(0.16), in: RoundedRectangle(cornerRadius: 8)).padding(.vertical, 4)
+        case .table: ScrollView(.horizontal, showsIndicators: false) { Grid(alignment: .topLeading, horizontalSpacing: 14, verticalSpacing: 7) { ForEach(p.rows.indices, id: \.self) { r in GridRow { ForEach(p.rows[r].indices, id: \.self) { c in Text(Words.rich(p.rows[r][c])).bold(r == 0).frame(maxWidth: 220, alignment: .leading) } }; if r == 0 { Divider().gridCellUnsizedAxes(.horizontal) } } } }.padding(.vertical, 6)
         }
-        return out
+    }
+    static func rich(_ bits: [Bit]) -> AttributedString {
+        bits.reduce(into: AttributedString()) { out, b in
+            var a = AttributedString(b.says), way: InlinePresentationIntent = []; if b.bold { way.insert(.stronglyEmphasized) }; if b.slant { way.insert(.emphasized) }; if b.gone { way.insert(.strikethrough) }; if b.code { way.insert(.code) }
+            if !way.isEmpty { a.inlinePresentationIntent = way }; if !b.to.isEmpty, let to = URL(string: b.to.hasPrefix("/") ? Phone.shared.site.address + b.to : b.to) { a.link = to; a.swiftUI.underlineStyle = .single }; out += a }
     }
 }
 struct Quiet: View { let text: String; init(_ t: String) { text = t }; var body: some View { Text(text).font(.subheadline).foregroundStyle(ink("muted")) } }

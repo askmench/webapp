@@ -32,7 +32,7 @@ private fun face(w: World, t: Talk) = t.with.firstOrNull()?.let { w.entities[it]
                     Cover(face(w, t), 50.dp, !t.project)
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) { Text(w.called(t), Modifier.weight(1f), fontSize = 17.sp, fontWeight = if (t.unread) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis); Quiet(if (p.id < 0) said("unsent") else Say.ago(p.time), Modifier.padding(start = 8.dp)) }
-                        Text((if (own) said("you") + ": " else if (t.project || t.with.size > 1) w.name(p.creator).substringBefore(' ') + ": " else "") + w.text(p).replace('\n', ' ').ifEmpty { "📷" }, color = ink(if (t.unread) "ink" else "muted"), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text((if (own) said("you") + ": " else if (t.project || t.with.size > 1) w.name(p.creator).substringBefore(' ') + ": " else "") + w.text(p).split('\n').take(4).joinToString(" ", transform = ::plain).ifEmpty { "📷" }, color = ink(if (t.unread) "ink" else "muted"), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     if (t.unread) Box(Modifier.padding(start = 10.dp).size(11.dp).clip(CircleShape).background(ink("blue")).semantics { contentDescription = Phone.say("unread") })
                 }
@@ -53,7 +53,7 @@ private fun face(w: World, t: Talk) = t.with.firstOrNull()?.let { w.entities[it]
             items(all.reversed(), { it.id }) { p -> val own = p.creator == w.held.me; val group = t.project || t.with.size > 1
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = if (own) Alignment.End else Alignment.Start) {
                     if (group && !own) Quiet(w.name(p.creator), Modifier.padding(start = 6.dp, top = 6.dp))
-                    val says = w.text(p); if (says.isNotEmpty()) Box(Modifier.widthIn(max = 310.dp).clip(RoundedCornerShape(18.dp)).background(ink(if (own) "blue" else "soft")).padding(horizontal = 14.dp, vertical = 9.dp)) { Words(says, color = if (own) androidx.compose.ui.graphics.Color.White else ink("ink")) }
+                    val says = w.text(p); if (says.isNotEmpty()) Box(Modifier.widthIn(max = 310.dp).clip(RoundedCornerShape(18.dp)).background(ink(if (own) "blue" else "soft")).padding(horizontal = 14.dp, vertical = 9.dp)) { val on = if (own) androidx.compose.ui.graphics.Color.White else ink("ink"); Words(says, color = on, few = true, link = if (own) on else ink("blue")) }
                     Shown(w, p, Modifier.padding(top = 4.dp)); Quiet(if (p.id < 0) said("unsent") else Say.ago(p.time), Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                 }
             }

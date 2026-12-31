@@ -7,7 +7,7 @@ struct Messages: View {
         let all = w.talks.compactMap { t in w.messages(t).last.map { (t, $0) } }.sorted { $0.1.time > $1.1.time }
         List {
             ForEach(all, id: \.0.id) { t, p in
-                let who = p.creator == w.held.me ? said("you") + ": " : t.project || t.with.count > 1 ? (w.name(p.creator).split(separator: " ").first.map(String.init) ?? "") + ": " : "", says = w.text(p).replacingOccurrences(of: "\n", with: " ")
+                let who = p.creator == w.held.me ? said("you") + ": " : t.project || t.with.count > 1 ? (w.name(p.creator).split(separator: " ").first.map(String.init) ?? "") + ": " : "", says = w.text(p).components(separatedBy: "\n").prefix(4).map(plain).joined(separator: " ")
                 Button { Way.shared.open(.chat(t.with)) } label: { HStack(spacing: 12) {
                     Cover(t.with.first.flatMap { w.entities[$0] }, 50, round: !t.project)
                     VStack(alignment: .leading, spacing: 2) { HStack { Text(w.called(t)).fontWeight(t.unread ? .bold : .semibold).lineLimit(1); Spacer(); Quiet(p.id < 0 ? said("unsent") : Say.ago(p.time)) }; Text(who + (says.isEmpty ? "📷" : says)).font(.subheadline).lineLimit(1).foregroundStyle(ink(t.unread ? "ink" : "muted")) }
@@ -28,7 +28,7 @@ struct ChatPage: View {
             ScrollViewReader { to in ScrollView { VStack(spacing: 6) { ForEach(all) { p in let own = p.creator == w.held.me, says = w.text(p)
                 VStack(alignment: own ? .trailing : .leading, spacing: 3) {
                     if (t.project || t.with.count > 1) && !own { Quiet(w.name(p.creator)).padding(.leading, 6).padding(.top, 6) }
-                    if !says.isEmpty { Text(Words.rich(says)).tint(own ? .white : ink("blue")).textSelection(.enabled).padding(.horizontal, 14).padding(.vertical, 9).foregroundStyle(own ? .white : ink("ink")).background(ink(own ? "blue" : "soft"), in: RoundedRectangle(cornerRadius: 18)) }
+                    if !says.isEmpty { Words(says, few: true, link: own ? .white : nil).textSelection(.enabled).padding(.horizontal, 14).padding(.vertical, 9).foregroundStyle(own ? .white : ink("ink")).background(ink(own ? "blue" : "soft"), in: RoundedRectangle(cornerRadius: 18)) }
                     Showing(w: w, p: p).fixedSize(horizontal: true, vertical: false); Quiet(p.id < 0 ? said("unsent") : Say.ago(p.time)).padding(.horizontal, 6)
                 }.frame(maxWidth: .infinity, alignment: own ? .trailing : .leading).padding(own ? .leading : .trailing, 48)
             }; Color.clear.frame(height: 1).id("end") }.padding(12) }.defaultScrollAnchor(.bottom).scrollDismissesKeyboard(.interactively)

@@ -64,17 +64,16 @@ class Widget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) { Phone.start(context); val wait = goAsync(); Phone.scope.launch { try { Phone.again() } finally { wait.finish() } } }
     companion object {
         private val rows = listOf(listOf(R.id.one, R.id.one_title, R.id.one_about), listOf(R.id.two, R.id.two_title, R.id.two_about), listOf(R.id.three, R.id.three_title, R.id.three_about))
-        fun draw(context: Context) {
-            val manager = AppWidgetManager.getInstance(context); val ids = manager.getAppWidgetIds(ComponentName(context, Widget::class.java)); if (ids.isEmpty()) return
-            val w = Phone.world?.takeIf { !Phone.old }; val next = w?.next(LocalDateTime.now())?.take(3) ?: emptyList()
-            val view = RemoteViews(context.packageName, R.layout.widget).apply {
-                setTextViewText(R.id.head, Phone.say("next")); setViewVisibility(R.id.none, if (next.isEmpty()) View.VISIBLE else View.GONE); setTextViewText(R.id.none, Phone.say(if (w == null) "signin" else "nonext"))
+        fun draw(context: Context) { val manager = AppWidgetManager.getInstance(context); val ids = manager.getAppWidgetIds(ComponentName(context, Widget::class.java)); if (ids.isNotEmpty()) { val view = view(context); ids.forEach { manager.updateAppWidget(it, view) } } }
+        fun view(context: Context): RemoteViews {
+            val all = Phone.world; val w = all?.takeIf { !Phone.old }; val next = w?.next(LocalDateTime.now())?.take(3) ?: emptyList()
+            return RemoteViews(context.packageName, R.layout.widget).apply {
+                setTextViewText(R.id.head, Phone.say("next")); setViewVisibility(R.id.none, if (next.isEmpty()) View.VISIBLE else View.GONE); setTextViewText(R.id.none, if (all == null) Phone.say("signin") else if (w == null) Phone.say("tooold", all.held.number("shows", 3)) else Phone.say("nonext"))
                 rows.forEachIndexed { i, (row, title, about) -> val t = next.getOrNull(i); setViewVisibility(row, if (t == null) View.GONE else View.VISIBLE); if (t != null) {
                     setTextViewText(title, t.title); setTextViewText(about, listOf(t.at?.let { Say.at(it) } ?: "", t.home?.bio ?: "").filter { it.isNotEmpty() }.joinToString(" · "))
                     setOnClickPendingIntent(row, PendingIntent.getActivity(context, 1000 + i, AndroidIntent(context, Main::class.java).putExtra("task", t.id).setFlags(AndroidIntent.FLAG_ACTIVITY_SINGLE_TOP or AndroidIntent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)) } }
                 setOnClickPendingIntent(R.id.all, PendingIntent.getActivity(context, 999, AndroidIntent(context, Main::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             }
-            ids.forEach { manager.updateAppWidget(it, view) }
         }
     }
 }
