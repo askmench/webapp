@@ -74,7 +74,7 @@ TX/Austin|num-both|Austin City Code c. 4-23||A platform shows a field for it, an
 TX/Austin|other-rule|Austin City Code c. 11-2||File the hotel tax report every quarter in Austin, also where the platform pays the tax~The report says what each source of bookings brought in, and what a platform paid already.|R
 TX/SanAntonio|lic-local|San Antonio City Code c. 16, art. XXII||One kind of permit for a home the owner or operator lives in ($450), another for the rest ($1,000), of which each side of a block has only so many.|R
 TX/Houston|lic-local|Houston Code c. 28||A certificate of registration, for stays of less than 30 days.|R
-TX/Houston|num-both|Houston Code c. 28||From 1 January 2027 the city has platforms take down a listing without one. {change=2027-01-01 platforms take down a listing without a number}|R
+TX/Houston|num-both|Houston Code c. 28||From 1 January 2027 on the city has platforms take down a listing without one.|R
 TX/Houston|traf-train|Houston Code c. 28||The certificate of the course is kept for the city to see.|R
 TN/Nashville|lic-local|Metro Code § 6.28.030||Four sleeping rooms at the most, to one party at a time.|R
 TN/Nashville|home-some|Metro Code § 17.16.250||A permit for a home the owner lives in goes to people, not to companies, one to a lot. In most residential zones no other new permit is given.|R
@@ -249,7 +249,7 @@ ON/Mississauga|lic-local|Short-Term Rental Accommodation Licensing By-law 0289-2
 ON/Mississauga|ins-sum|Short-Term Rental Accommodation Licensing By-law 0289-2020|$2,000,000|For each occurrence, with the city insured under it as well.|2026-12-31
 ON/Mississauga|ctax-yes|Municipal Accommodation Tax By-law||The host collects it from each guest.|2026-12-31|https://www.mississauga.ca/services-and-programs/business/licences-and-permits/short-term-accommodation-licence/short-term-rental-operator-resources/
 ON/London|home-yes|Short-Term Accommodation By-law||For stays of 28 days or less.|2026-12-31
-ON/London|lic-local|Short-Term Accommodation By-law||Before the home is advertised. A new one costs $552 and each year after that $201. {change=2027-01-01 a new licence costs $562 and each year after that $207}|2026-12-31
+ON/London|lic-local|Short-Term Accommodation By-law||Before the home is advertised. A new one costs $562 in 2027, and each year after that $207.|2026-12-31
 ON/London|num-host|Short-Term Accommodation By-law||The licence number, in all advertisements and listings.|2026-12-31
 ON/NiagaraFalls|home-some|Zoning By-law 79-200, amended by By-law 2025-032||An owner may let a home on the lot of the one they live in. Any other is a vacation rental unit, and may be let in three zones only, none of them residential.|2026-12-31
 ON/NiagaraFalls|lic-local|Owner Occupied Short Term Rental By-law; Vacation Rental Unit By-law||There is one licence for a home its owner lives in or next to, and one for a vacation rental unit. To let or advertise without it costs $1,000 a day.|2026-12-31
