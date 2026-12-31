@@ -31,7 +31,8 @@ test('no intent names a visitor, so nothing is asked for one', () => { for (cons
 
 // A company of five levels with a closed space in it, a space beside it, and a space that is also a site.
 async function whole(url) {
-  const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, admins = new Set([99]);
+  const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), named = new Map(), q = async (sql, args) => { if (args && !named.has(sql)) named.set(sql, 'q' + named.size); return (await pool.query(args ? { name: named.get(sql), text: sql, values: args } : sql)).rows; },      // (the same few questions are asked thousands of times: by a name the database reads each once)
+    N = Number, admins = new Set([99]);
   const L = { workspaces: 901, pmscompanyof: 903, pmsconnections: 904, subteam: 905, closedteams: 906, onlythisteam: 907, onlywhorunstheteam: 908, archivedtasks: 909, active: 910, domains: 911, todo: 912, payroll: 913, onlyitspeople: 914 };
   const T = { ops: 1, canada: 2, cleaning: 3, vancouver: 4, night: 5, usa: 6, other: 7, hr: 8, hrpay: 9, camp: 10, crew: 11, list: 12, shared: 13 };
   const P = { boss: 99, maya: 50, ana: 51, bo: 52, cy: 53, di: 54, eve: 55, fay: 56, gil: 57, hana: 58, ira: 59, jo: 60, kim: 61, lou: 62 }, robot = 70;

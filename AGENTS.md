@@ -139,7 +139,7 @@ npm test                 # all that is checked: every *.test.js, that no text is
 npm run pushed           # right after a push to main: waits about five minutes for what GitHub's checks say of it, and says what failed and why
 ```
 
-Name a scratch database in `MENCH_TEST_PG` for `npm test`: about fifty tests write on one, and without it they are only tried in part.
+Name a scratch database in `MENCH_TEST_PG` for `npm test`: about seventy tests write on one, and without it they are only tried in part. Two of them, with a space between, take less time.
 
 GitHub runs the same tests on every push to `main` and every pull request (`.github/workflows/tests.yml`), and then changes ten things on a new Mench to see that the site follows
 (`proof.yml`). **What fails there is mailed to the owner, and again with every push after it, whoever made that.** So whoever pushed waits for both, and mends what failed before anything
