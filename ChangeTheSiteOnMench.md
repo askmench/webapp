@@ -7,6 +7,9 @@ Every name, picture, menu and sentence on a page is an entity, read live. Rename
 - @NamedAfter what takes its name from another entity, as New Entity does from Entities. Rename Entities, and New Entity is shown to you in the new words
 - @Interface every icon it draws
 - @LeftMenu the menu at the left
+- @MenuSizes how wide it is, how close its entries stand, and how many icons a phone shows
+- @KeyboardKeys which key opens what
+- @PicturesForNewThings what something new looks like where nobody chose a picture
 - @Dropdowns what the menus on entities, intents and links offer
 
 #ChangeTheSiteOnMench

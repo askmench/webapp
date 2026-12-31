@@ -870,6 +870,7 @@ These apps are open to you here, and #SeeWhatEachAppDoes says in full what each 
 ### Choose what is in your menu
 
 What you open often belongs in your left menu. Press the three dots beside any intent or any entity, an app among them, and pin it there. Then put it in its place among your apps: carry it up or down with the mouse, or press the cog at the foot of the menu, on a phone too. What the site puts in its menu later still reaches you. While yours differs from the site's, the window of the cog has Reset to default. Only what has a page to open can be in a menu: a connector, a skill or a loop alone has none. An app can stand there with the intent or the entity it opens on: Documents with one intent, Tasks with one project.
+Under its entries stand widgets, a few lines each: what you made last, your tasks that are due, what others read most. An administrator adds one without code: a project shows its open tasks there, and a person, a list or an intent the latest it holds.
 
 #ChooseYourMenu @LeftMenu
 
@@ -1115,6 +1116,9 @@ Every name, picture, menu and sentence on a page is an entity, read live. Rename
 - @NamedAfter what takes its name from another entity, as New Entity does from Entities. Rename Entities, and New Entity is shown to you in the new words
 - @Interface every icon it draws
 - @LeftMenu the menu at the left
+- @MenuSizes how wide it is, how close its entries stand, and how many icons a phone shows
+- @KeyboardKeys which key opens what
+- @PicturesForNewThings what something new looks like where nobody chose a picture
 - @Dropdowns what the menus on entities, intents and links offer
 
 #ChangeTheSiteOnMench
