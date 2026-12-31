@@ -3,5 +3,7 @@
 'use strict';
 module.exports = {
   // how a goal keeps up with its time, which narrows the dashboard as well: as far as its time, further back than that, past its day, reached, and one that says no day (paceOf)
-  GoalPaces: { _: 'names tips', track: 'GoalOnTrack', behind: 'GoalBehind', late: 'GoalLate', reached: 'GoalReached', open: 'GoalWithoutADay' }
+  GoalPaces: { _: 'names tips', track: 'GoalOnTrack', behind: 'GoalBehind', late: 'GoalLate', reached: 'GoalReached', open: 'GoalWithoutADay' },
+  // under the three dots of a key result: other words or numbers, left out, and counted again
+  KeyResultActions: { change: 'ChangeAKeyResult', cancel: 'LeaveOutAKeyResult', back: 'CountAKeyResultAgain' }
 };

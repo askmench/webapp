@@ -472,6 +472,13 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, .46); }
 .fl > span:first-child { font-weight: 500; font-size: 14px; }
 .fl small { color: var(--muted); font-size: 13px; line-height: 1.4; }
 .fl small code { font: 500 12px var(--mono); }
+/* what can be done with one thing of a list: a list of the device's own, under its three dots, there as the pointer or the keyboard comes to it, and always for a finger */
+.dotsel { position: relative; flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--muted); }
+.dotsel:hover { background: var(--hover); color: var(--ink); }
+.dotsel:focus-within { outline: 2px solid var(--blue); }
+.dotsel .ic, .dotsel i { width: 14px; font-size: 14px; }
+.dotsel select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; font-size: 16px; cursor: pointer; }
+@media (hover: hover) { .dotsel { opacity: 0; } li:hover > .dotsel, .dotsel:focus-within { opacity: 1; } }
 .adfor { display: flex; align-items: center; gap: 9px; margin: 14px 0 6px; cursor: pointer; }
 .sortform > .adfor { margin: 6px 16px; }
 .fl textarea.field { resize: vertical; min-height: 44px; line-height: 1.45; }

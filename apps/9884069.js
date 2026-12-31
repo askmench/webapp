@@ -155,6 +155,17 @@ module.exports = ({ q, pool, pub, tasks, reads, source, guard = async () => {}, 
     await pub.publish(pool, q, { site, me, edit: N(own.id), trusted: true, first: async run => String(own.text).replace(/\s+$/, '') + '\n#' + (await pub.writeOne(run, { site, me: { id: me.id }, text: textOf(r, at.get(k.results), keeps) })).hashtag });
     return again(me, g);
   }
+  /** A key result in other words, or with other numbers. Its words are those of its intent, so it says the same wherever it stands. By whoever changes the goal, where they wrote it, or whoever wrote the goal did @param {any} site @param {any} me @param {any} b */
+  async function change(site, me, b) {
+    const k = await ready(), g = await goalFor(me, b.goal), r = g.results.find(x => low(x.tag) === low(b.result)), now = resultIn(b); if (!r || r.task || r.goal) throw new Say(Sx('SayThatKeyResultIsNoLongerThere', "That key result is no longer there")); if (!g.may.set) throw new Refuse(Sx('SayOnlyWhoeverWroteItAndWhoeverRunsItsSpaceChan5h03', "Only whoever wrote it, and whoever runs its {space}, change it"));
+    if (!now) throw new Say(Sx('SaySayWhatIsToBeReached', "Say what is to be reached")); const own = await source(site, r.tag, me), by = new Map((await mench.intents(q, { id: [g.id, own ? N(own.id) : 0] }, 'id, creator')).map(p => [N(p.id), N(p.creator)]));
+    if (!own || ![N(me.id), by.get(g.id)].includes(by.get(N(own.id)))) throw new Refuse(Sx('SaySomebodyElseWroteThatKeyResultAndOnlyTheyCha2bpr', "Somebody else wrote that key result, and only they change its words"));
+    const mark = '@' + (await handles(k.results)).get(k.results), its = l => low(l.trim().split(/\s+/)[0]) === low(mark) && l.trim()[0] === '@', [, ...rest] = String(own.text).replace(/\s+$/, '').split('\n'), line = now.aim ? [mark + ' ' + sayTarget(now.aim)] : [], at = rest.findIndex(its);
+    await pub.publish(pool, q, { site, me, edit: N(own.id), trusted: true, text: [now.title, ...(at < 0 && line.length ? ['', ...line, ...rest.filter((l, i) => i || l.trim())] : at < 0 ? rest : [...rest.slice(0, at), ...line, ...rest.slice(at + 1)])].join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() });
+    if (now.aim) await settle(site, me, g, r, farOf(now.aim, r.now)); return again(me, g);
+  }
+  // one that reached its number is finished in its goal, and open where it falls short of it
+  const settle = async (site, me, g, r, far) => { if (!r.out && !r.task && (far >= 1) !== !!r.done) await tasks.setState(site, me, { task: g.tag, step: r.tag, state: far >= 1 ? 'Finished' : 'Pending' }).catch(e => { if (!(e instanceof Say) && !(e instanceof Refuse)) throw e; }); };
   /** Where a key result stands, said by whoever has the goal, wrote it or runs its space. Reached, it is finished in its goal; short of its number again, it is open @param {any} site @param {any} me @param {any} b */
   async function say(site, me, b) {
     const k = await ready(), g = await goalFor(me, b.goal), r = g.results.find(x => low(x.tag) === low(b.result)); if (!r || !r.aim) throw new Say(Sx('SayThatKeyResultIsNoLongerThere', "That key result is no longer there"));
@@ -162,13 +173,12 @@ module.exports = ({ q, pool, pub, tasks, reads, source, guard = async () => {}, 
     const ids = await idsAt([g.tag, r.tag]), goal = ids.get(low(g.tag)), step = ids.get(low(r.tag));
     await together(pool, async run => { const had = await mench.links(run, { type: LISTED, entity_out: k.stands, intent_in: step, intent_out: goal }, 'id', 'id'), last = had.pop(); if (had.length) await mench.takeBack(run, N(site.id), N(me.id), had.map(l => N(l.id)));
       await mench.write(run, N(site.id), N(me.id), LISTED, { entity_in: N(me.id), entity_out: k.stands, intent_in: step, intent_out: goal, value: short(now), replaces: last ? N(last.id) : undefined }); });
-    const reached = farOf(r.aim, now) >= 1; if (!r.out && !r.task && reached !== !!r.done) await tasks.setState(site, me, { task: g.tag, step: r.tag, state: reached ? 'Finished' : 'Pending' }).catch(e => { if (!(e instanceof Say) && !(e instanceof Refuse)) throw e; });
-    log('member ' + me.id + ' said where a key result of goal ' + goal + ' stands'); return again(me, g);
+    await settle(site, me, g, r, farOf(r.aim, now)); log('member ' + me.id + ' said where a key result of goal ' + goal + ' stands'); return again(me, g);
   }
   const idsAt = async tags => new Map((await mench.intents(q, { named: tags.map(low) }, 'id, lower(hashtag) AS h')).map(r => [r.h, N(r.id)]));
 
-  const DOES = { add, result, say };
-  /** POST /api/goals { do: 'add' | 'result' | 'say', … } */
+  const DOES = { add, result, change, say };
+  /** POST /api/goals { do: 'add' | 'result' | 'change' | 'say', … } */
   const act = async (site, me, b) => { const f = Object.hasOwn(DOES, String((b || {}).do)) ? DOES[b.do] : null; if (!f) throw new Say(Sx('SayThatWasNotReadable', "That was not readable")); signed(me); return f(site, me, b); };
   return { page, act, read, theirs, tiles, patterns, count, told };
 };

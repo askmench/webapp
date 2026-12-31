@@ -24,13 +24,15 @@
       + at.map((q, i) => { const from = i ? (Number(at[i - 1][0]) + Number(q[0])) / 2 : 0, to = i < at.length - 1 ? (Number(q[0]) + Number(at[i + 1][0])) / 2 : W$; return '<rect x="' + from.toFixed(1) + '" y="0" width="' + Math.max(1, to - from).toFixed(1) + '" height="' + H$ + '"><title>' + esc(says[i]) + '</title></rect>'; }).join('') + '</svg>';
   }
   /* A key result: its name, how far it is, and where it stands: a number, changed in place by whoever has the goal; done or not, where it has none; as far as the goal it is itself; or, where it is a task, as that task stands */
+  const glDots = (g, r) => { const may = { change: g.may.set && !r.task && !r.goal && !r.out, cancel: g.may.say && !r.task && !r.out, back: g.may.say && !r.task && r.out }, can = menuChoices('KeyResultActions').filter(e => may[e.key]);
+    return '<span class="dotsel"' + (can.length ? '' : ' hidden') + '>' + icon('ellipsis') + '<select data-gldo="' + esc(r.tag) + '" aria-label="' + Hx('SayChangeOrLeaveItOut5ott', "Change “{}”, or leave it out", esc(r.title)) + '"><option value="">' + esc(r.title) + '</option>' + can.map(e => '<option value="' + e.key + '">' + esc(e.name) + '</option>').join('') + '</select></span>'; };
   function glResult(g, r) {
     const name = '<a class="gln" href="/' + esc(r.tag) + '" ' + (r.goal || r.task ? 'data-glopen="' + esc(r.tag) + '"' : 'data-glance="#' + esc(r.tag) + '"') + '>' + esc(r.title) + '</a>', may = g.may.say && !r.out;
-    if (r.out) return '<li class="glr out">' + name + '<small>' + esc(W('Cancelled')) + '</small></li>';
-    if (!r.aim && !r.goal) return '<li class="glr tick' + (r.done ? ' done' : '') + '"><input type="checkbox" data-gltick="' + esc(r.tag) + '" aria-label="' + esc(r.title) + '"' + (r.done ? ' checked' : '') + (may ? '' : ' disabled') + '>' + name + '</li>';
+    if (r.out) return '<li class="glr out">' + name + '<small>' + esc(W('Cancelled')) + '</small>' + glDots(g, r) + '</li>';
+    if (!r.aim && !r.goal) return '<li class="glr tick' + (r.done ? ' done' : '') + '"><input type="checkbox" data-gltick="' + esc(r.tag) + '" aria-label="' + esc(r.title) + '"' + (r.done ? ' checked' : '') + (may ? '' : ' disabled') + '>' + name + glDots(g, r) + '</li>';
     const now = r.now === null || r.now === undefined ? null : r.now;
     return '<li class="glr">' + name + glBar(r.far, r.pace, g.gone, r.title) + (!r.aim ? '<span class="glv"><b>' + glPart(r.far) + '</b></span>' : '<span class="glv">' + (may ? (r.aim.sign ? '<small>' + esc(r.aim.sign) + '</small>' : '') + '<input class="field" type="number" step="any" inputmode="decimal" data-glsay="' + esc(r.tag) + '" value="' + (now === null ? '' : now) + '" placeholder="' + r.aim.from + '" aria-label="'
-      + Hx('SayWhereItStands6ump', "{}: where it stands", esc(r.title)) + '">' : '<b>' + esc(glSay(now === null ? r.aim.from : now, r.aim)) + '</b>') + '<small>→ ' + esc(glSay(r.aim.to, r.aim)) + '</small></span>') + '<span class="glsa">' + (r.aim ? glLine(r) + '<small' + (r.by ? ' title="' + esc('@' + r.by) + '"' : '') + '>' + (r.at ? esc(agoWords(r.at)) : Hx('SayNotSaidYet', "Not said yet")) + '</small>' : '') + '</span></li>';
+      + Hx('SayWhereItStands6ump', "{}: where it stands", esc(r.title)) + '">' : '<b>' + esc(glSay(now === null ? r.aim.from : now, r.aim)) + '</b>') + '<small>→ ' + esc(glSay(r.aim.to, r.aim)) + '</small></span>') + '<span class="glsa">' + (r.aim ? glLine(r) + '<small' + (r.by ? ' title="' + esc('@' + r.by) + '"' : '') + '>' + (r.at ? esc(agoWords(r.at)) : Hx('SayNotSaidYet', "Not said yet")) + '</small>' : '') + '</span>' + glDots(g, r) + '</li>';
   }
   const glWho = g => (g.people || []).slice(0, 4).map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '" title="' + esc(u.name) + '">' + avatar(u, 's') + '</a>').join('');
   function glCard(g) {
@@ -71,7 +73,7 @@
       + (quarters.size > 1 || by ? pfPill('data-glby', Hx('SayDue', "Due"), [['', Hx('SayAnyTime', "Any time"), r.goals.length], ...[...quarters].sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => [k, esc(glQuarterSay(k)), v])], by) : '');
     return appHead('Goals', '', '<button type="button" class="btn small gladd" data-gladd>' + icon('plus') + ' ' + Hx('SayAddAGoal', "Add {a goal}") + '</button>') + (picks ? '<div class="tabbar2">' + picks + '</div>' : '') + '<div class="gl" id="gl">' + glBody() + '</div>';
   };
-  document.addEventListener('change', e => { const t = e.target; if (!t.matches) return; if (t.matches('[data-glspace]')) return go(glAt({ space: t.value, by: '', how: '' })); if (t.matches('[data-glby]')) return go(glAt({ by: t.value })); if (t.matches('[data-glsay]')) return glSaid(t); if (t.matches('[data-gltick]')) return glTicked(t); });
+  document.addEventListener('change', e => { const t = e.target; if (!t.matches) return; if (t.matches('[data-glspace]')) return go(glAt({ space: t.value, by: '', how: '' })); if (t.matches('[data-glby]')) return go(glAt({ by: t.value })); if (t.matches('[data-glsay]')) return glSaid(t); if (t.matches('[data-gltick]')) return glTicked(t); if (t.matches('[data-gldo]')) return glDoes(t); });
   const glOf = el => { const tag = el.closest('[data-gl]').dataset.gl; return glNow.r.goals.find(g => g.tag === tag); }, glNo = r => (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again");
   const glNew = g => { const i = glNow.r.goals.findIndex(x => x.tag === g.tag); if (i >= 0) glNow.r.goals[i] = g; glDraw(); };
   // where a key result stands, said by hand; and one that is done or not
@@ -81,6 +83,12 @@
     if (!a.goal) return render(); toast(a.goal.far >= 1 && g.far < 1 ? Tx('SayWellDoneAllOfItIsReached9cg9', "Well done! All of it is reached") : Tx('SaySaved', "Saved")); glNew(a.goal);
   }
   async function glTicked(box) { const g = glOf(box), a = await post('/api/tasks/state', { task: g.tag, step: box.dataset.gltick, state: box.checked ? 'Finished' : 'Pending' }).catch(() => null); if (!a || !a.ok) { box.checked = !box.checked; return toast(glNo(a)); } render(); }
+  // what stands under the three dots of a key result. One that is canceled counts for nothing, and stays to be seen
+  async function glDoes(sel) {
+    const g = glOf(sel), r = g.results.find(x => x.tag === sel.dataset.gldo), what = sel.value; sel.value = ''; if (!r || !what) return; if (what === 'change') return glMore(g, r);
+    if (what === 'cancel' && !(await sure(Tx('SayLeaveOut2qg5', "Leave out “{}”?", r.title), Tx('SayLeaveItOut', "Leave it out"), Tx('SayItCountsForNothingFromThenOnAndStaysToBeSeen5jn4', "It counts for nothing from then on, and stays to be seen. You can have it count again.")))) return;
+    const a = await post('/api/tasks/state', { task: g.tag, step: r.tag, state: what === 'cancel' ? 'Cancelled' : 'Pending' }).catch(() => null); if (!a || !a.ok) return toast(glNo(a)); render();
+  }
   document.addEventListener('click', async e => {
     const b = e.target.closest && e.target.closest('[data-gladd], [data-glfrom], [data-glopen], [data-glmore], [data-gldone]'); if (!b || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); e.stopPropagation(); const d = b.dataset;
     if (d.gladd !== undefined) return goalAdd(); if (d.glfrom) return goalAdd(d.glfrom); if (d.glopen) return late('taskOver', d.glopen); const g = glOf(b); if (d.glmore !== undefined) return glMore(g);
@@ -112,7 +120,7 @@
   });
   async function glPeople() { const at = $('gl_space'), of = at.value, box = $('gl_who'); $('gl_whom').hidden = !of; if (!of) return; const r = await get('/api/goals?who=' + plainly(of)).catch(() => null); if (!box.isConnected || at.value !== of) return;
     const own = u => low(u.handle) === low(ME.handle); box.innerHTML = [ME, ...((r && r.people) || []).filter(u => !own(u))].map(u => '<option value="' + esc(u.handle) + '">' + esc(u.name || u.handle) + '</option>').join('') + '<option value="">' + Hx('SayNobodyYet', "Nobody yet") + '</option>'; }
-  const glMore = g => { dialog(Tx('SayAddAKeyResult', "Add a key result"), pic('Goals', 'flag'), '<div id="gl_rows">' + glRow() + '</div><p class="hint">' + glHint() + '</p>' + dlgEnd(Tx('SayAddIt', "Add it")), { save: 'keyresult', goal: g.tag }); };
+  const glMore = (g, r = null) => { dialog(r ? Tx('SayChangeAKeyResult', "Change a key result") : Tx('SayAddAKeyResult', "Add a key result"), pic('Goals', 'flag'), '<div id="gl_rows" class="one">' + glRow(r ? { name: r.title, ...glAim(r.aim) } : {}) + '</div><p class="hint">' + glHint() + '</p>' + dlgEnd(r ? Tx('SaySave', "Save") : Tx('SayAddIt', "Add it")), { save: 'keyresult', goal: g.tag, ...(r ? { result: r.tag } : {}) }); };
   // (a wheel turned over a number that is typed in would change it)
   document.addEventListener('wheel', e => { const t = document.activeElement; if (t && e.target === t && t.matches('[data-glsay], [data-glk] [type=number]')) t.blur(); }, { passive: true });
   document.addEventListener('change', e => { if (e.target.id === 'gl_space') glPeople(); if (e.target.id === 'gl_all') { $('gl_own').hidden = e.target.checked; $('gl_allsay').hidden = !e.target.checked; } });
@@ -122,4 +130,4 @@
     const all = !!d.get('everybody'), r = await post('/api/goals', { do: 'add', title: d.get('title'), about: d.get('about'), results: glRows(), ...(all ? { everybody: true } : { due: d.get('due'), space: d.get('space'), who: d.get('space') ? d.get('who') : ME.handle }) }).catch(() => null); if (!r || !r.ok) return glNo(r);
     $('dlg').close(); toast(all ? Tx('SaySharedInMarketplace0trm', "Shared in {Marketplace}") : Tx('SayAdded', "Added"), '/' + r.tag, Tx('SayOpen', "Open")); if (route()[0] === 'goals') return go(all ? glAt({ space: glNow.r ? glNow.r.space : '' }) : glAt({ space: glNow.r && glNow.r.space ? d.get('space') : '', by: '', how: '' })); return late('stAnew');
   };
-  saves.keyresult = async form => { const [x] = glRows(), r = await post('/api/goals', { do: 'result', goal: form.dataset.goal, ...x }).catch(() => null); if (!r || !r.ok) return glNo(r); $('dlg').close(); toast(Tx('SayAdded', "Added")); if (r.goal) glNew(r.goal); else render(); };
+  saves.keyresult = async form => { const [x] = glRows(), of = form.dataset.result, r = await post('/api/goals', { do: of ? 'change' : 'result', goal: form.dataset.goal, ...(of ? { result: of } : {}), ...x }).catch(() => null); if (!r || !r.ok) return glNo(r); $('dlg').close(); toast(of ? Tx('SaySaved', "Saved") : Tx('SayAdded', "Added")); if (r.goal) glNew(r.goal); else render(); };

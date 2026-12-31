@@ -18,13 +18,8 @@
 .bmb.over { background: color-mix(in srgb, var(--blue) 7%, transparent); }
 .bmo { flex: none; color: var(--muted); font-size: 12px; }
 .bmo .ic, .bmo i { width: 12px; font-size: 12px; }
-/* what can be done with one: a list of the device's own, under its three dots */
-.bmdo { position: relative; flex: none; display: grid; place-items: center; width: 22px; height: 20px; border-radius: 6px; color: var(--muted); }
-.bmdo:hover { background: var(--hover); color: var(--ink); }
-.bmdo:focus-within { outline: 2px solid var(--blue); }
-.bmdo .ic, .bmdo i { width: 14px; font-size: 14px; }
-.bmdo select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; font-size: 16px; cursor: pointer; }
-@media (hover: hover) { .bmdo { position: absolute; top: 7px; right: 6px; opacity: 0; background: var(--soft); } .bmb li:hover .bmdo, .bmdo:focus-within { opacity: 1; } }
+.bmb li > .dotsel { width: 22px; height: 20px; }
+@media (hover: hover) { .bmb li > .dotsel { position: absolute; top: 7px; right: 6px; background: var(--soft); } }
 .bmadd { display: flex; align-items: flex-start; border: 1px solid transparent; border-radius: 10px; }
 .bmadd:hover { border-color: var(--line); }
 .bmadd:focus-within { border-color: var(--blue); }
