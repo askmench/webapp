@@ -154,12 +154,13 @@ function names() {
   const by = new Map(), about = new Set(); for (const [id, code] of at.sent) { const app = id.split('.')[0], text = code.toString(); for (const n of new Set(text.toLowerCase().match(/[a-z][a-z0-9_]*/g))) { const had = by.get(n); by.set(n, had === undefined || had === app ? app : ''); } for (const m of text.matchAll(/\bofItself\('(\w+)'\)/g)) about.add(m[1].toLowerCase()); }
   return (at.names = { by, about });
 }
+const GOES = [/\blongest\('(\w+)'\)/g, /\bdecides\('(\w+)'\)/g];      // how a part says a number of Mench (page/start.js)
 /** The numbers of Mench the page goes by, by the handles they were born with, as a part writes them out: longest('CharactersInAName') */
-const measures = () => [...new Set([...now().sent.values()].flatMap(code => [...code.toString().matchAll(/\blongest\('(\w+)'\)/g)].map(m => m[1])))].sort();
+const measures = () => [...new Set([...now().sent.values()].flatMap(code => GOES.flatMap(g => [...code.toString().matchAll(g)].map(m => m[1]))))].sort();
 /* What Mench says (LEGEND, legendRead in server.js), divided as the code is: { every, own }. `every` is told to every page, `own` (app → what) comes with the code of an app, since its own parts alone name it.
      words   by the handle each was born with: its handle, its name and its icon, and what it says of itself where a part asks for that. An icon is its handle and its cover, and every page has them all
      tree    the menus, in the same way
-     most    the numbers a page goes by, such as how long a name may be (longest, page/start.js)
+     most    the numbers a page goes by, such as how long a name may be (longest, page/start.js) and from which rating on a score is good (decides, there too)
      lists   what the window New offers, which comes with it (WRITING)
    A name that no part says is told to nobody. `always`: the ones every page needs though no part spells them: the rows of tabs, the apps whose page is said on Mench */
 const WRITING = '44403';

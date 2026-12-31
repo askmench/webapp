@@ -101,7 +101,7 @@
   }
   // what is said of a want: a skill for it, one taken out, a fact. It shows at once, and the wants are read again once it is written
   const gaPut = (body, says) => ({ says, stays: true, to: '/api/genieai', body: { ...body, space: ga.data.space }, yes: () => gaWants() });
-  const gaSure = v => v >= 85 ? ' good' : v >= 60 ? '' : ' warn';
+  const gaSure = v => v >= decides('PercentSureToAnswerByItself') ? ' good' : v >= decides('PercentSureThatIsLow') ? '' : ' warn';
   // what an answer stands on, a skill or the listing and the stay alone, and how sure it is; where there is none, a way to add a skill. Then what is left for a person
   const gaMeta = t => (t.reply ? (t.skill ? '<a class="skchip" href="/' + esc(t.skill.tag) + '">' + icon('book') + ' ' + esc(t.skill.name) + '</a>' : '<i class="skchip">' + pic('GenieAnsweredFromFacts') + ' ' + esc(W('GenieAnsweredFromFacts')) + '</i>') + '<i class="skchip' + gaSure(t.confidence) + '">' + Hx('SaySure1xk2', "{}% sure", n(t.confidence)) + '</i>'
       : '<i class="skchip warn">' + Hx('SayNothingAnswersThisYet', "Nothing answers this yet") + '</i><button type="button" class="linkish" data-gaskill="' + esc(t.intent || t.asked) + '" data-want="' + esc(t.want ? t.want.tag : '') + '">' + Hx('SayAddASkillForIt', "Add {a skill} for it") + '</button>')
@@ -117,7 +117,7 @@
       + '<p class="gawgo"><span class="exsay" data-gawsay role="status" hidden></span><button type="button" class="btn small line" data-gawdrop>' + Hx('SaySetAside', "Set aside") + '</button><button type="button" class="btn small" data-gawsend>' + icon('paper-plane') + ' ' + Hx('SaySendToTheGuest', "Send to the {guest}") + '</button></p></li>').join('') + '</ul>';
   }
   function gaHow(r) {
-    const p = r.spaces.find(x => x.handle === r.space) || {}, a = { on: false, sure: 85, topics: [], ...r.auto };
+    const p = r.spaces.find(x => x.handle === r.space) || {}, a = { on: false, sure: decides('PercentSureToAnswerByItself'), topics: [], ...r.auto };
     const reads = !r.reader ? '<p>' + Hx('SayNoAIModelIsConnectedWithYourOwnKeyYetSoGenie859k', "No {AI model} is connected with your own key yet, so {Genie AI} cannot answer. Connect one in {Connectors}.") + '</p>'
       : r.reader.on ? '<p><b>' + Hx('SayOn2x70', "On.") + '</b> ' + Hx('SayReadsEachNewMessageOfAGuestOfAListingGenieIs7v3l', "{} reads each new {message} of {a guest} of {a listing} {Genie} is on for, once the {guest} has stopped writing, and drafts the answer. Each {message} is one question to it, paid with your own key. Turn it off, or choose another {model}, under {AI Features} in {AI Settings}.", esc(r.reader.name)) + '</p>'
       : '<p><b>' + Hx('SayOff4w0k', "Off.") + '</b> ' + Hx('SayGenieAIReadsNoGuestMessageByItselfToStartItT0dad', "{Genie AI} reads no {guest} {message} by itself. To start it, turn on {Genie Guest Replies} under {AI Features} in {AI Settings} and choose the {model} that reads: each {message} is one question to it, paid with your own key. The chat here works either way.") + '</p>';
@@ -235,7 +235,7 @@
     if (li && e.target.closest('[data-gawsend]')) return gaAct(li, 'send');
     if (li && e.target.closest('[data-gawdrop]')) return gaAct(li, 'dismiss');
     if (e.target.closest('[data-gaautosave]')) {
-      const on = !!(document.querySelector('[data-gaauto]') || {}).checked, sureAt = Number((document.querySelector('[data-gasure]') || {}).value) || 85, say = $('gaautosay');
+      const on = !!(document.querySelector('[data-gaauto]') || {}).checked, sureAt = Number((document.querySelector('[data-gasure]') || {}).value) || decides('PercentSureToAnswerByItself'), say = $('gaautosay');
       if (on && !(await sure(Tx('SayHaveGenieAIAnswerGuestsByItself18ik', "Have {Genie AI} answer {guests} by itself?"), Tx('SayTurnItOn', "Turn it on"), gaAutoNote(sureAt)))) return;
       const done = await post('/api/genieai', { do: 'auto', space: ga.data.space, on, sure: sureAt, confirmed: on }).catch(() => null);
       if (!done || !done.ok) { if (say) { say.hidden = false; say.className = 'exsay bad'; say.textContent = (done && done.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"); } return; }

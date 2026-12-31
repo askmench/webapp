@@ -37,7 +37,7 @@ const LIVE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
 const WHY = { off: 'their notifications are off', all: 'they stopped every email', kind: 'they stopped this kind of email', one: 'they stopped the emails of this sender', nomail: 'their address takes no mail, or reported an email of ours as spam', noaddress: 'they keep no email address', nophone: 'they keep no phone number', enough: 'they got as many texts today as one gets', stop: 'their phone answered STOP' };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-const HOUR = require('../numbers')({ turned: 'EmailChoicesAnHour' });
+const HOUR = require('../numbers')({ turned: 'EmailChoicesAnHour' }), COUNTS = require('../numbers')({ days: 'DaysOfSendingCounted' }), LATELY = () => `c.time > now() - interval '24 hours' * ${COUNTS.days}`;
 /* q, pool    the database.  keys, sitekey  the site's key and what is made with it.  sign(text)  signs with it
    born       born.js.  home  the id of the home site.  menu()  the kinds of email, as the menu of Mench holds them
    memberBy(field, text)  whose address or phone it is.  as(app, work)  runs work as the doing of an app */
@@ -149,7 +149,7 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
   }
   // How many of each there are, and how many came in the last thirty days
   async function tally() {
-    const t = await at(), one = async what => what ? (await mench.links(q, { with: { c: 'id' }, entity_type: INCLUDE, entity_in: what, entity_out: mench.SOME, alone: true }, `count(*)::int AS n, count(*) FILTER (WHERE c.time > now() - interval '30 days')::int AS late`))[0] : { n: 0, late: 0 };
+    const t = await at(), one = async what => what ? (await mench.links(q, { with: { c: 'id' }, entity_type: INCLUDE, entity_in: what, entity_out: mench.SOME, alone: true }, `count(*)::int AS n, count(*) FILTER (WHERE ${LATELY()})::int AS late`))[0] : { n: 0, late: 0 };
     return { bounced: await one(t.EmailBounced), reported: await one(t.EmailReported) };
   }
 
@@ -177,10 +177,10 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
   }
   const arrived = value => twilio.means('arrived', String(value || '').split(' ')[0]);      // (as textFate writes it)
   // Is a phone one that sign-in texts do not reach? Its last one failed, within a month
-  const textFails = async phone => { const t = await at(); const [r] = t.SignInText ? await mench.links(q, { with: { c: 'id' }, entity_in: t.SignInText, num: await printOf(PHONE, phone), alone: true, if: `c.time > now() - interval '30 days'` }, 'l.value', 'l.id DESC', 1) : []; return !!r && !arrived(r.value); };
+  const textFails = async phone => { const t = await at(); const [r] = t.SignInText ? await mench.links(q, { with: { c: 'id' }, entity_in: t.SignInText, num: await printOf(PHONE, phone), alone: true, if: LATELY() }, 'l.value', 'l.id DESC', 1) : []; return !!r && !arrived(r.value); };
   // The sign-in texts of the last thirty days: how many arrived, how many did not, and what Twilio said of those
   async function texts() {
-    const t = await at(), rows = t.SignInText ? await mench.links(q, { with: { c: 'id' }, entity_type: INCLUDE, entity_in: t.SignInText, entity_out: mench.SOME, alone: true, if: `c.time > now() - interval '30 days'`, by: '1' }, 'l.value, count(*)::int AS n') : [];
+    const t = await at(), rows = t.SignInText ? await mench.links(q, { with: { c: 'id' }, entity_type: INCLUDE, entity_in: t.SignInText, entity_out: mench.SOME, alone: true, if: LATELY(), by: '1' }, 'l.value, count(*)::int AS n') : [];
     const [s] = t.TextStopped ? await mench.links(q, { entity_type: INCLUDE, entity_in: t.TextStopped, entity_out: mench.SOME, alone: true }, 'count(*)::int AS n') : [{ n: 0 }];
     return { arrived: rows.filter(r => arrived(r.value)).reduce((a, r) => a + r.n, 0), lost: rows.filter(r => !arrived(r.value)).map(r => ({ said: r.value, n: r.n })), stopped: s.n };
   }

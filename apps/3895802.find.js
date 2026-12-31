@@ -4,6 +4,7 @@
 const mench = require('../interactions'), { picture } = require('./3898679.pictures');
 const Sx = require('../say');
 const listOrder = require('../listorder');
+const DAYS = require('../numbers')({ fresh: 'DaysAModelIsNew', again: 'DaysUntilAModelIsTriedAgain' });
 const { BORN } = require('../born'), { NAMED, has, GENERIC, isSmall } = require('./3467924.makers'), { INCLUDE, ENTITY, REMOVAL } = require('../ids');
 const N = Number;
 module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf, twinAmong, PLAIN, tryIt, held, last }) => {
@@ -64,7 +65,7 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
     });
     if (offered.some(m => m.created > 0)) {
       const newest = Math.max(0, ...offered.filter(onMench).map(m => m.created || 0));
-      return fresh.filter(m => m.created > 0 && (newest ? m.created > newest : Date.now() / 1000 - m.created < 30 * 86400));
+      return fresh.filter(m => m.created > 0 && (newest ? m.created > newest : Date.now() / 1000 - m.created < DAYS.fresh * 86400));
     }
     const top = Math.max(0, ...listed.map(m => genOf(m, also)));
     return top ? fresh.filter(m => genOf(m.id, also) >= top - 0.5) : [];
@@ -152,7 +153,7 @@ module.exports = ({ q, log, pub, retired, listedOn, apps, fields, write, iconOf,
   const tried = new Map();
   async function answers(site, me, app, key, model) {
     const k = app.id + ':' + model, at = tried.get(k);
-    if (at && Date.now() - at < 7 * 86400000) return false;
+    if (at && Date.now() - at < DAYS.again * 86400000) return false;
     let r = null; try { r = await tryIt(site, me, app, key, model); } catch (e) { r = null; }
     if (r && !r.error && String(r.text || '').trim()) { tried.delete(k); return true; }
     if (tried.size > 2000) tried.clear();

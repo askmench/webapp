@@ -36,7 +36,7 @@ const N = Number;
 
 const { may, mayAll, needs } = require('../rights'), opensAny = me => may(me, 'MayOpenLimitedIntents');
 const TYPED = require('../numbers')({ why: 'CharactersInADescription' });      // how long what is typed may be: its window says the same
-const HOUR = require('../numbers')({ presses: 'LikesAndFollowsAnHour', reports: 'ReportsAnHour', seen: 'ViewsKeptAnHour', listed: 'ViewsInAListKeptAnHour' });
+const HOUR = require('../numbers')({ presses: 'LikesAndFollowsAnHour', reports: 'ReportsAnHour', seen: 'ViewsKeptAnHour', listed: 'ViewsInAListKeptAnHour' }), ONCE = require('../numbers')({ seen: 'MinutesAViewCountsOnce', listed: 'HoursAViewInAListCountsOnce' });
 module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SEEN = () => 'true', noise = async () => null }) => {      // FILE_SEEN: may this reader see this entity, where it is a file (server.js)?
   const { Say, Refuse } = pub;
   async function write(work) {                               // one change: every check and every interaction in one transaction, under the writer lock
@@ -64,7 +64,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (!looked(me.id)) return { ok: true, interactions: 0 };        // intents are seen as they scroll by, so a reader of a long list asks often
     return write(async run => {
-      const recent = `AND EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = l.id AND c.time > now() - interval '30 minutes')`;
+      const recent = `AND EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = l.id AND c.time > now() - interval '1 minute' * ${ONCE.seen})`;
       if (body.entity) {
         const [u] = await mench.entities(run, { named: String(body.entity).replace(/^@/, '') }, 'id');
         if (!u || N(u.id) === me.id) return { ok: true, interactions: 0 };
@@ -108,7 +108,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
     return write(async run => {
       let interactions = 0;
       for (const u of await mench.entities(run, { named: handles, id: { not: me.id } }, 'id')) {
-        if ((await mench.links(run, { entity_type: TYPE.listedEntity, entity_in: u.id, entity_out: me.id, alone: true, if: `EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = l.id AND c.time > now() - interval '1 day')` }, '1', '', 1)).length) continue;
+        if ((await mench.links(run, { entity_type: TYPE.listedEntity, entity_in: u.id, entity_out: me.id, alone: true, if: `EXISTS (SELECT 1 FROM mench.interactions c WHERE c.id = l.id AND c.time > now() - interval '1 hour' * ${ONCE.listed})` }, '1', '', 1)).length) continue;
         await add(run, site, me, TYPE.listedEntity, { entity_in: u.id, entity_out: me.id }); interactions++;
       }
       return { ok: true, interactions };

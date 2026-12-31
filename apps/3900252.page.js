@@ -16,8 +16,8 @@
   // The app's main number as a share of a perfect 10: at the top of the page and beside the app's entry in the menu.
   // Under that top line every rating and every average stays out of 10.
   const rtPct = v => v === null || v === undefined ? '–' : Math.round(v * 10) + '%';
-  // high, middling or low, by the number as it is written: an 8.0 is never a low one
-  const rtHigh = v => { const at = Math.round(v * 10) / 10; return at >= 9 ? 'hi' : at >= 8 ? 'mid' : 'lo'; };
+  // high, middling or low, by the number as it is written: one that reads as the lowest good enough is never a low one
+  const rtHigh = v => { const at = Math.round(v * 10) / 10; return at >= decides('RatingThatIsGood') ? 'hi' : at >= decides('RatingThatIsLow') ? 'mid' : 'lo'; };
   const rtScore = (v, cls, said = rtTen) => '<span class="rtscore' + (cls ? ' ' + cls : '') + (v === null || v === undefined ? ' none' : ' ' + rtHigh(v)) + '">' + said(v) + '</span>';
   const rtDay = t => { if (!t) return ''; try { return new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); } catch (e) { return ''; } };
   // what the guest ticked beside their scores: what pleased them, and what did not

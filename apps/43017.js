@@ -15,6 +15,7 @@
 'use strict';
 const lanes = require('./3900164.lanes');
 const crypto = require('crypto');
+const TALKS = require('../numbers')({ after: ['DaysAConversationIsReadAfterAStay', 86400000], fresh: ['DaysANewConversationIsRead', 86400000], again: ['HoursBetweenReadsOfAConversation', 3600000] });      // how long a conversation is still asked for anew, and how often
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { AIRBNB, BOOKING, VRBO } = require('../ids'), M = require('./3900164.pmsmodel');
 // What Guesty calls a thing, and what that is on Mench: the skill #KnowWhatGuestyMeans, a line for each (theirwords.js). A word that begins to be
@@ -383,8 +384,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       fields: { ReviewRating: rating, RatingOutOf: rating === undefined && !marks.length ? undefined : outOf, ReviewedAt: at, ReviewPublishedAt: when(v.createdAtGuesty), ...fields, Language: first(pick(raw, 'content', 'language_code'), pick(raw, 'body', 'locale')) },
       options: { Channels: [ch], ...(liked.length ? { ReviewLiked: liked } : {}), ...(disliked.length ? { ReviewDisliked: disliked } : {}) }, links: { Reservations: [v.reservationId], Listings: [v.listingId], Guests: [guest] } };
   }
-  // Still in play: a booking of its guest is ahead, under way, or ended within the last two weeks; or it began within the last month.
-  const convLive = (cv, at) => list(pick(cv, 'meta', 'reservations')).some(r => r && r.checkOut && new Date(r.checkOut).getTime() > at - 14 * 864e5 && !isOff(r.status)) || (cv.createdAt && new Date(cv.createdAt).getTime() > at - 30 * 864e5);
+  // Still in play: a booking of its guest is ahead, under way, or ended lately; or it began lately (TALKS).
+  const convLive = (cv, at) => list(pick(cv, 'meta', 'reservations')).some(r => r && r.checkOut && new Date(r.checkOut).getTime() > at - TALKS.after && !isOff(r.status)) || (cv.createdAt && new Date(cv.createdAt).getTime() > at - TALKS.fresh);
   // The ways a message goes that are no booking site, as Guesty's API names each; and how any way is called: a booking site by its entity
   const OWN_WAYS = { email: () => Sx('SayEmail', "Email"), sms: () => Sx('SaySMS85nh', "SMS"), whatsapp: () => Sx('SayWhatsApp7zy8', "{WhatsApp}") };
   const squeezed = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, ''), wayOf = v => { const s = squeezed(v); return Object.keys(OWN_WAYS).find(k => k === s || squeezed(OWN_WAYS[k]()) === s) || ''; };
@@ -457,7 +458,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   // missing: Mench does not hold the conversation, or Guesty says it changed since all of them were last read whole and compared
   // (`ctx.proven`), and it was not asked for since that change. Where none of it was read whole yet: since this import began (`ctx.began`), when
   // a restart cut it short and what Mench holds is its own; else two weeks back. (To ask for each that is unread there took thirteen
-  // thousand requests, most of a day.) Where its list names no times: those still in play (convLive), once in twenty hours. (A message that
+  // thousand requests, most of a day.) Where its list names no times: those still in play (convLive), once in so many hours (TALKS.again). (A message that
   // is sent now comes by itself: Guesty calls)
   const asked = new Map(), TWO_WEEKS = 14 * 864e5;
   async function* allConversations(c, ctx) {
@@ -469,7 +470,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       for (const cv of page.rows) {
         if (!cv || !cv._id) continue;
         const key = account + ':' + cv._id, before = asked.get(key) || 0, t = now();
-        if (held && await ctx.known('Conversations', cv._id) !== 'new' && !(moved ? moved.get(String(cv._id)) > before - 2000 : !ctx.began && convLive(cv, t) && before < t - 20 * 36e5)) { rows.push({ _id: cv._id, unchanged: true }); continue; }
+        if (held && await ctx.known('Conversations', cv._id) !== 'new' && !(moved ? moved.get(String(cv._id)) > before - 2000 : !ctx.began && convLive(cv, t) && before < t - TALKS.again)) { rows.push({ _id: cv._id, unchanged: true }); continue; }
         try { cv.posts = await messagesOf(c, cv._id); }
         catch (e) { if (!(e instanceof PmsError) || e.kind !== 'missing') throw e; cv.posts = []; }      // Guesty answers 404 for a conversation with no message
         read.push([key, t]); rows.push(cv);

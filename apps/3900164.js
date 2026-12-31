@@ -150,7 +150,7 @@ const HOUR = require('../numbers')({ searches: 'SearchesOfAnImportAnHour', tries
 const TYPED = require('../numbers')({ name: 'CharactersInAName' });      // how long what is typed may be: its window says the same
 const READS = require('../numbers')({ rest: 'MinutesBetweenReadsOfTheRest', grace: ['MinutesAMissedReadIsMadeUp', 60000], glance: ['MinutesBetweenLooksAtListings', 60000],
   lost: 'MissingRecordsAskedForAtOnce' });
-const ROOM = require('../numbers')({ call: ['LargestCallOfAConnectionInMB', 1048576] });
+const ROOM = require('../numbers')({ call: ['LargestCallOfAConnectionInMB', 1048576] }), MAIL = require('../numbers')({ back: ['DaysOfEmailReadBack', 86400000] });
 module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, action) => rights.may(me, action), who: whoMay, everyone = async action => false, adapters = [], task = null, settled = null, reads = { who: async () => null, write: async () => ({ error: '' }) }, errands = null, letsIn = async () => {}, tell = null, told = async () => {}, log = () => {}, now = Date.now, moved = () => {}, home = 0, every = 0, speed = 1, siteOf = async () => null, claims = undefined, spaceOrder = async () => (await spaces.now()).tops, hookBase = '', syncs = true, saidBase = '', repo = '', lends = async () => null }) => {
   const { Say, Refuse } = pub;
   const begins = often(Infinity, { now });                   // sign-ins begun an hour by one member: each may ask an app's maker for a place among its applications
@@ -1592,8 +1592,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const { kinds } = await lastKinds(at, conn), born = Object.keys(adapter.one)[0];
     if (!kinds.some(k => k.born === born)) return;                // what it looks for is a kind its member did not give it to read (a phone account read for its numbers alone)
     const client = await clientOf(own, me, at, conn), ctx = await ctxOf(conn, client, kinds), kind = adapter.kinds.find(k => k.born === born);
-    // the first look since the server started goes back to the newest email Mench holds of it (a week at the most), so a server that was down for a while misses nothing
-    const from = last || Math.max(started - 7 * 86400000, Math.min(started - 3600000, (await engine.newest(conn.id)) * 1000 || started));
+    // the first look since the server started goes back to the newest email Mench holds of it (so many days at the most, MAIL), so a server that was down for a while misses nothing
+    const from = last || Math.max(started - MAIL.back, Math.min(started - 3600000, (await engine.newest(conn.id)) * 1000 || started));
     const ids$ = await adapter.poll.changed(client, Math.floor((from - 600000) / 1000));
     mailAsked.set(conn.id, now());
     let threads = 0, interactions = 0, held = [];

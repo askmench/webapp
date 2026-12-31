@@ -35,6 +35,11 @@ const world = rows => { const ids = new Map([['numbersthatdecide', 1], ['memberl
     const q = async sql => /AS born, c\.id/.test(sql) ? [{ born: '@airesponsedelay'.slice(1), id: made.id, live: true }] : /l\.entity_in = ANY\(\$1::bigint\[\]\) AND l\.entity_type/.test(sql) ? rows.map(([born, value], i) => ({ list: 9, id: 20 + i, born: born.toLowerCase(), value })) : [];
     const r = await numbers.ask(q); assert.deepStrictEqual(r.of.get('airesponsedelay'), [{ id: 20, born: 'delay15seconds', n: 15 }, { id: 21, born: 'delay5seconds', n: 5 }], 'one added there is one more, and one with no number is none');
   });
+  await test('a page is told the numbers its own code goes by, each with the code that asks for it', () => {
+    const asks = measures().map(h => h.toLowerCase()), all = Object.fromEntries([...asks, 'intentsanhour'].map(h => [h, numbers.of(h)])), { every, own } = require('./pageparts').told({ words: {}, tree: {}, most: all });
+    assert.ok(asks.length > 15); assert.strictEqual(own.get('3900252').most.ratingthatisgood, 9, 'what one app alone asks comes with that app');
+    assert.deepStrictEqual([...Object.keys(every.most), ...[...own.values()].flatMap(x => Object.keys(x.most || {}))].sort(), [...asks].sort(), 'every one that is asked for, once; and none that is not');
+  });
   await test('every number the code asks for is one a test knows, and nothing else is', () => {
     const said = new Set(measures()); for (const f of files) for (const m of fs.readFileSync(f, 'utf8').matchAll(/require\('\.\.?\/numbers'\)\(\{([\s\S]*?)\}\)/g)) for (const h of m[1].matchAll(/'([A-Za-z0-9]+)'/g)) said.add(h[1]);
     for (const h of require('./apps/7722704.set').asked.N) said.add(h);      // (what Mench for Chrome names, read from its own files)

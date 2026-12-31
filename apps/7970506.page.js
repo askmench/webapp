@@ -4,7 +4,7 @@
 
      A request is drawn as a hotel folio: a line for each step, in the app it is done in, with the name of the person who checked, until nothing is left to do. The lines come one after the other by
      the sheet alone (--i), so a folio is whole for whoever wants no motion. A line of an app leads to that app in the menu below, and what stops at the answer to the part about that. */
-  const ghAt = { d: null, done: new Set(), pick: {}, said: {}, began: {}, path: null, share: 95, many: 400, month: 20000, watch: null, drawn: '' };      // what the page is drawn from, and what its visitor chose
+  const ghAt = { d: null, done: new Set(), pick: {}, said: {}, began: {}, path: null, share: decides('PercentAnsweredOnGenieHome'), many: decides('MessagesAMonthOnGenieHome'), month: decides('EarningsAMonthOnGenieHome'), watch: null, drawn: '' };      // what the page is drawn from, and what its visitor chose
   const ghPart = key => ghAt.d.intents.find(p => p.part === key), ghNode = tag => ghAt.d.intents.find(p => p.tag === tag), ghKids = p => p ? ghAt.d.intents.filter(x => x.up === p.tag) : [];
   const ghIs = k => ghAt.d.entities[k] || {}, ghIcon = k => '<span class="ghi">' + coverIcon(ghIs(k).cover, 'grid') + '</span>', ghCalm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ghPlain = (p, but = () => false) => p.lines.filter(l => !l[0] && !but(l[1])).map(l => '<p>' + esc(l[1]) + '</p>').join('');

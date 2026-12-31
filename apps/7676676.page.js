@@ -78,7 +78,7 @@
     : Hx('SayReadsLicensesFromWhichTakesNoChangeOfThemFro6kw5', "{} reads {licenses} from {}, which takes no change of them from {Mench}: change {a license} in {}, then {[Synchronize]}.", esc('@' + c.conn), esc(c.pms), esc(c.pms));
   function lcHead(r) {
     const pct = r.percent === null ? '–' : r.percent + '%', srcs = r.sources || [], mine = srcs.some(c => c.own && c.perm !== 'none');
-    return '<div class="rthead"><span class="rtscore big' + (r.percent === 100 ? ' hi' : r.percent >= 80 ? ' mid' : ' lo') + '">' + pct + '</span><p>'
+    return '<div class="rthead"><span class="rtscore big' + (r.percent === 100 ? ' hi' : r.percent >= decides('LicenseScoreThatIsLow') ? ' mid' : ' lo') + '">' + pct + '</span><p>'
       + Hx('SayOfTheListingsThatNeedOneHaveAValidLicenseInT2a80', "{} of the {} {listings} that need one have a valid {license} in their {PMS}.", '<b>' + n(r.licensed) + '</b>', n(r.total - r.exempt))
       + (r.exempt ? ' ' + (r.exempt === 1 ? Hx('Say1MoreIsLicenseExempt73es', "1 more is {license} exempt.") : Hx('SayMoreAreLicenseExempt0s9g', "{} more are {license} exempt.", '<b>' + n(r.exempt) + '</b>')) : '') + (r.expired ? ' ' + Hx('SayExpired6rt0', "{} expired.", '<b>' + n(r.expired) + '</b>') : '') + (r.cityno ? ' ' + Hx('SayNotValidAtTheCity54ev', "{} not valid at the city.", '<b>' + n(r.cityno) + '</b>') : '') + (r.soon ? ' ' + (r.soon === 1 ? Hx('Say1ExpiresWithinDays6z5q', "1 expires within {} days.", r.soonDays) : Hx('SayExpireWithinDays0pa9', "{} expire within {} days.", '<b>' + n(r.soon) + '</b>', r.soonDays)) : '')
       + (r.unseen ? ' ' + Hx('SayAreNotShownOnALivePageThatWasRead8td4', "{} are not shown on a live page that was read.", '<b>' + n(r.unseen) + '</b>') : '') + '</p>'

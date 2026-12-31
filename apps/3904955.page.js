@@ -9,7 +9,7 @@
     const now = Date.now(), out = [], day = new Date(); day.setHours(0, 0, 0, 0);
     for (let k = 13; k >= 0; k--) {
       const from = new Date(day); from.setDate(from.getDate() - k); const to = new Date(from); to.setDate(to.getDate() + 1); let some = 0, many = 0;
-      turns.forEach(([at, bad], i) => { const a = Math.max(at, +from), b = Math.min(i + 1 < turns.length ? turns[i + 1][0] : now, +to, now); if (bad && b > a) { some += b - a; if (bad >= 10) many += b - a; } });
+      turns.forEach(([at, bad], i) => { const a = Math.max(at, +from), b = Math.min(i + 1 < turns.length ? turns[i + 1][0] : now, +to, now); if (bad && b > a) { some += b - a; if (bad >= decides('ChecksThatAreMany')) many += b - a; } });
       const known = turns[0][0] < +to, name = from.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }), h = ms => ms < 5400000 ? Tx('SayMinutes2lp1', "{} minutes", Math.round(ms / 60000)) : Tx('SayHours4y4x', "{} hours", (ms / 3600000).toFixed(1));
       const kind = !known ? 'none' : many >= 600000 ? 'many' : some >= 600000 ? 'some' : 'fine';
       out.push('<li class="' + kind + '" title="' + esc(name + ': ' + (kind === 'none' ? Tx('SayNotLookedAtYet787o', "not looked at yet") : kind === 'fine' ? Tx('SayNothingFailed1slv', "nothing failed") : Tx('SaySomethingFailedFor3fap', "something failed for {}", h(some)) + (many >= 60000 ? ', ' + Tx('SayTenCasesOrMoreFor85f6', "ten cases or more for {}", h(many)) : ''))) + '"><i></i><small>' + from.getDate() + '</small></li>');

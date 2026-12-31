@@ -207,7 +207,7 @@
   }
   function chPickToggle(td) {
     const h = td.dataset.chcell, name = td.dataset.chname, key = h + '|' + name, on = !chx.pick.has(key);
-    if (on && chx.pick.size >= 2000) return toast(Tx('SayThatIsTheMostForOneGo', "That is the most for one go"));
+    if (on && chx.pick.size >= decides('FieldsChangedAtOnce')) return toast(Tx('SayThatIsTheMostForOneGo', "That is the most for one go"));
     chPickSet(key, h, name, on); chSelBar();
   }
   function chSelBar() {
@@ -295,7 +295,7 @@
       }
       if (!ev.target.closest('[data-chneedpick]')) return;
       // picked for the bar at the foot, to set them all at once (a listing that is not on a channel and never will be: not applicable)
-      for (const { x, it } of items) { if (chx.pick.size >= 2000) break; chPickSet(x.h + '|' + it.name, x.h, it.name, true); }
+      for (const { x, it } of items) { if (chx.pick.size >= decides('FieldsChangedAtOnce')) break; chPickSet(x.h + '|' + it.name, x.h, it.name, true); }
       end(); chSelBar(); toast(total === 1 ? Tx('Say1CellPicked04qs', "1 cell picked") : Tx('SayCellsPicked4ohi', "{} cells picked", n(total)));
     });
   }

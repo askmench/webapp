@@ -6,7 +6,7 @@ const Sx = require('../say');
 const listOrder = require('../listorder'), { ANSWERS } = require('../readers');
 const { BORN, idsOf } = require('../born'), harness = require('./5705434'), failures = require('./5706136'), guardRules = require('./5706500'), route = require('./5705432');
 const { PAYS, ASKS, SAID } = require('./3895805.tally'), { INCLUDE, PIN_ENTITY, REMOVAL, REPLY, CURRENCIES, LISTED_INTENT: LISTED } = require('../ids'), { onList, saysFor } = require('../listed');
-const HOUR = require('../numbers')({ picks: 'AnswersPickedAnHour' }), PLACED = [INCLUDE, PIN_ENTITY], N = Number, MINUTE = 60000;
+const HOUR = require('../numbers')({ picks: 'AnswersPickedAnHour' }), PICKS = require('../numbers')({ days: 'DaysAPickCounts' }), PLACED = [INCLUDE, PIN_ENTITY], N = Number, MINUTE = 60000;
 const { made } = require('../memory');
 module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, write, add, agents, guard, connections, features, versions, plainId }) => {
   const { Say, Refuse } = pub;
@@ -426,7 +426,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     if (!list) return none;
     const rows = await q(`SELECT a.entity_creator AS version, qp.hashtag FROM mench.active_links b JOIN mench.active_intents a ON a.id = b.intent_out JOIN mench.interactions c ON c.id = b.id
         LEFT JOIN mench.active_links r ON r.intent_in = a.id AND r.entity_type = $3 AND r.entity_in IS NULL AND r.entity_out IS NULL LEFT JOIN mench.active_intents qp ON qp.id = r.intent_out
-      WHERE ${onList('b', '$1')} AND b.entity_in = $2 AND b.intent_in IS NULL AND c.time >= now() - interval '180 days'`, [list, me.id, REPLY]);
+      WHERE ${onList('b', '$1')} AND b.entity_in = $2 AND b.intent_in IS NULL AND c.time >= now() - interval '1 day' * $4`, [list, me.id, REPLY, PICKS.days]);
     if (!rows.length) return none;
     const idOf = new Map();                                  // a version's entity → the candidate it is
     for (const a of (await apps()).filter(x => x.service)) for (const v of await versions(a)) idOf.set(v.id, a.id + ':' + v.model);

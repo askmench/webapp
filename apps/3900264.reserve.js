@@ -34,7 +34,7 @@ const money = v => { if (v === undefined || v === null || String(v).trim() === '
 const phoneOf = v => { const t = String(v || '').trim(), d = t.replace(/[\s().-]/g, ''); return /^\+[1-9]\d{6,14}$/.test(d) ? d : ''; };
 const one = s => String(s || '').replace(/\s+/g, ' ').trim();
 
-const HOUR = require('../numbers')({ bookings: 'ReservationsMadeAnHour' });
+const HOUR = require('../numbers')({ bookings: 'ReservationsMadeAnHour' }), STAY = require('../numbers')({ nights: 'NightsInAStay', years: 'YearsAheadAStayBegins' });
 const TYPED = require('../numbers')({ note: 'CharactersInAValue' });      // how long what is typed may be: its window says the same
 module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = Date.now, soon = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); } }) => {
   const mayMake = often(() => HOUR.bookings, { now }), making = new Set();     // bookings an hour for one member, and one at a time
@@ -91,8 +91,8 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
     if (!DAY.test(a) || !DAY.test(b) || isNaN(Date.parse(a)) || isNaN(Date.parse(b))) throw new Say(Sx('SayChooseTheDayOfArrivalAndTheDayOfDeparture', "Choose the day of arrival and the day of departure"));
     const nights = nightsOf(a, b);
     if (nights < 1) throw new Say(Sx('SayTheDayOfDepartureComesAfterTheDayOfArrival', "The day of departure comes after the day of arrival"));
-    if (nights > 365) throw new Say(Sx('SayAStayIsAYearAtTheMost', "A stay is a year at the most"));
-    if (a > new Date(now() + 3 * 366 * 86400000).toISOString().slice(0, 10)) throw new Say(Sx('SayThatArrivalIsMoreThanThreeYearsAway', "That arrival is more than three years away"));
+    if (nights > STAY.nights) throw new Say(Sx('SayAStayIsNightsAtTheMost7haj', "A stay is {} nights at the most", STAY.nights));
+    if (a > new Date(now() + STAY.years * 366 * 86400000).toISOString().slice(0, 10)) throw new Say(Sx('SayThatArrivalIsMoreThanYearsAway3imc', "That arrival is more than {} years away", STAY.years));
     const g = body.guests && typeof body.guests === 'object' ? body.guests : {}, adults = whole(g.adults ?? 1), children = whole(g.children ?? 0), infants = whole(g.infants ?? 0), pets = whole(g.pets ?? 0);
     if (adults === null || adults < 1 || children === null || infants === null || pets === null) throw new Say(Sx('SaySayHowManyStayAtLeastOneAdult23fn', "Say how many stay: at least one adult"));
     const listingId = await engine.pmsIdOf(way.id, 'Listings', l.id);

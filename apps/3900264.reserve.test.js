@@ -89,7 +89,7 @@ const stay = (more = {}) => ({ kind: 'guest', listing: 'Kits', in: '2027-03-01',
     await no(stay({ listing: 'Nowhere' }), /Choose the listing/);
     await no(stay({ out: '2027-03-01' }), /departure comes after/);
     await no(stay({ in: 'soon' }), /day of arrival/);
-    await no(stay({ out: '2028-06-01' }), /a year at the most/);
+    await no(stay({ out: '2028-06-01' }), /365 nights at the most/);
     await no(stay({ guests: { adults: 0 } }), /at least one adult/);
     await no(stay({ guest: null }), /who the guest is/);
     await no(stay({ guest: 'Other' }), /does not keep this guest/);

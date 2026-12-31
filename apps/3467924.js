@@ -99,7 +99,7 @@ const cutGroups = (rows, now = Date.now()) => {
     else run.twice = [...(run.twice || []), N(r.id)]; }
   return [...runs.values()];
 };
-const HOUR = require('../numbers')({ answers: 'AIAnswersAnHour', talks: 'AssistantAnswersAnHour' }), { numberOf } = require('../numbers');
+const HOUR = require('../numbers')({ answers: 'AIAnswersAnHour', talks: 'AssistantAnswersAnHour' }), HOLDS = require('../numbers')({ batch: ['HoursABatchIsWaitedFor', 3600000], failed: ['DaysWhatFailedIsShown', 86400000], done: ['HoursWhatIsDoneIsShown', 3600000] }), { numberOf } = require('../numbers');
 const typeOf = ext => ext ? 'image/' + String(ext).toLowerCase().replace(/^jpg$/, 'jpeg') : '';      // a kind of picture by the end of its file's name
 module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS, OPEN, GRANTED = () => 'false', readers = OPEN_TO_ALL, media, filesOf, filesAmong = async () => new Map(), context, guides = null, settings, keepFile, bodies = async rows => new Map(rows.map(r => [String(r.id), r.body])), files: filesIn = async () => new Map(), openBody = async row => row.body, acts = null, works = {}, pms = null, freeHandle, webPages = null, scores = null, admins = () => [], apart = async () => ({ met: new Set() }), log = () => {}, alert = null, answered = null, writePool = null, home = () => ({ id: 1 }), tell = null, claims = null, suggested = async () => '', byWhom = async () => [], leadsFound = null, lawFound = null, handed = null }) => {      // handed: the tasks given to agents (apps/3897375.agents.js); context: what an intent brings with it, and what an answer is told (apps/7723776.context.js); bodies, files: the words of many intents as one member reads them, and what each of them shows; webPages: the pages of the web as entities (apps/7722709.js); alert(site, me, rows): a spend alert, emailed (server.js); writePool: the connections answers are written through (below, wpool)
   const { Say, Refuse } = pub;
@@ -1124,7 +1124,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   }
   /* What AI models do for a member, for At Work (apps/7887041.js): { now, waits, failed, done }, each a line { kind, intent: the one that asked, name: the model, at } and what its
      kind needs: the answers on their way or at a maker's batch service, those that wait for the member's word, those that did not come and those that came lately */
-  async function workOf(me, { failed = 7 * 86400000, done = 86400000 } = {}) {
+  async function workOf(me, { failed = HOLDS.failed, done = HOLDS.done } = {}) {
     const out = { now: [], waits: [], failed: [], done: [] }, didNot = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed], half = await bornAs('halfanswer'), all = await apps();
     const since = async ms => N(((await mench.interactions(q, { time: { over: new Date(Date.now() - ms) } }, 'id', 'time', 1))[0] || {}).id || 0), day = await since(done);
     const missed = didNot ? await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: didNot, entity_in: me.id, intent_in: mench.NONE, intent_out: mench.SOME, 'c.time': { over: new Date(Date.now() - failed) }, by: '1' }, 'l.intent_out AS intent, max(l.id) AS id', '2 DESC', 40) : [];
@@ -1881,7 +1881,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
      (server.js, batchesDue): it asks the maker, with the member's own key, whether the batch has come back, which costs
      no tokens. When it has, the link is taken back under the writer lock, so two servers never answer one batch
      twice, and the answer is written as any answer is, at the batch's price. One that failed, or did not come back
-     within 26 hours, is let go and its member told on the app. */
+     within so many hours (HOLDS.batch), is let go and its member told on the app. */
   async function batchRuns() {
     const list = (await idsOf(q, [harness.BORN.batchRun]))[harness.BORN.batchRun]; if (!list) return [];
     return (await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: list, entity_in: mench.SOME, intent_out: mench.SOME, intent_in: mench.NONE, given: await failures.given(q) }, 'l.id, l.entity_in AS member, l.intent_out AS intent, l.num AS app, l.value, c.entity_domain AS domain, c.time, ' + failures.SAID, 'l.id', 200))
@@ -1898,7 +1898,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const h = app && app.service && app.service.batch ? await held(q, me, app.id) : null;
     if (!h) return drop('gone');
     const got = await app.service.batch.poll(h.key, run.id);
-    if (got.pending) return Date.now() - run.since > 26 * 3600000 ? drop('late') : '';
+    if (got.pending) return Date.now() - run.since > HOLDS.batch ? drop('late') : '';
     if (got.error) return drop('failed');
     const [p] = await mench.intents(q, { id: run.intent }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator, p.version');
     if (!p) return drop('failed');                            // the intent is gone: nothing to answer

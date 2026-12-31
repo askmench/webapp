@@ -22,8 +22,8 @@ const DOC = { root: 'Pitch', entities: ENTITIES, intents: [
 const src = ['7970506.page.js', '7970506.page.tries.js'].map(f => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n'), handles = { messages: 'Inbox', reservations: 'Booked' };
 function page(d) {
   const say = (key, text, ...v) => text.replace(/\{\}/g, () => v.shift()).replace(/[{}]/g, ''), low = s => String(s || '').toLowerCase();
-  return new Function('H', 'Tx', 'Hx', 'W', 'low', 'n', 'esc', 'icon', 'coverIcon', 'views', 'leaving', 'holds', 'document', 'window', 'ME', 'APP_VIEWS', 'TABS', 'menuChoices', 'let ready;' + src + '; ghAt.d = arguments[arguments.length - 1]; return { ghAt, ghFind, ghNear, ghAsk, ghStop, ghFolio, ghMost, ghPanel, ghStays, ghRates, ghSays, ghPairs, ghHour, ghTimed, ghGroups, ghNone, GH_DRAWS };')(
-    b => handles[b] || b, say, say, k => k, low, String, String, k => '[' + k + ']', () => '', {}, [], [], { querySelector: () => null, querySelectorAll: () => [], addEventListener() {} }, { matchMedia: () => ({ matches: true }) }, null, { messages: 'Messages' }, {}, () => [], d);
+  return new Function('H', 'Tx', 'Hx', 'W', 'low', 'n', 'esc', 'icon', 'coverIcon', 'views', 'leaving', 'holds', 'document', 'window', 'ME', 'APP_VIEWS', 'TABS', 'menuChoices', 'decides', 'let ready;' + src + '; ghAt.d = arguments[arguments.length - 1]; return { ghAt, ghFind, ghNear, ghAsk, ghStop, ghFolio, ghMost, ghPanel, ghStays, ghRates, ghSays, ghPairs, ghHour, ghTimed, ghGroups, ghNone, GH_DRAWS };')(
+    b => handles[b] || b, say, say, k => k, low, String, String, k => '[' + k + ']', () => '', {}, [], [], { querySelector: () => null, querySelectorAll: () => [], addEventListener() {} }, { matchMedia: () => ({ matches: true }) }, null, { messages: 'Messages' }, {}, () => [], require('../numbers').of, d);
 }
 
 (async () => {

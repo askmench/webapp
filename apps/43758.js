@@ -87,7 +87,7 @@ const upTo = marks => { const n = marks.has(TICKET) ? amountIn(marks.get(MAX)) :
 
 const alone = (held = new Set()) => ({ take: async n => !held.has(n) && !!held.add(n), free: async n => held.delete(n) });      // where one server is all there is
 
-const HOUR = require('../numbers')({ invoices: 'InvoicesAnHour' });
+const HOUR = require('../numbers')({ invoices: 'InvoicesAnHour' }), ASKED = require('../numbers')({ days: ['DaysAnInvoiceIsFollowed', 86400000] });
 module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = async () => null, emailOf = async () => '', claim = alone(), log = () => {}, today = site => zones.today(q, site ? N(site.id) : 0) }) => {      // today: the day it is where the invoice is made (zones.js)
   const maySend = often(() => HOUR.invoices, { of: { type: INVOICED, whom: 'entity_in', anew: false } });                                   // invoices an hour for one member: answers changed a few times, and no more
 
@@ -216,7 +216,7 @@ module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = asyn
   // The ones still open, asked about in turn, should a call have been missed: sixty at a time, the one asked longest ago first
   const asked = new Map();
   async function look(now = Date.now()) {
-    const open = (await all()).filter(({ v }) => v && v.status && !whole(v.status) && !over(v.status) && now - Date.parse(v.at) < 400 * 86400000);
+    const open = (await all()).filter(({ v }) => v && v.status && !whole(v.status) && !over(v.status) && now - Date.parse(v.at) < ASKED.days);
     open.sort((a, b) => (asked.get(a.v.id) || 0) - (asked.get(b.v.id) || 0)); let moved = 0;
     for (const row of open.slice(0, 60)) {
       const had = row.v, first = !asked.has(had.id); asked.set(had.id, now);
