@@ -2892,6 +2892,8 @@ async function start() {
     await searchReady().catch(failed('search'));
     if (!laid) await lay();
     await registry.join(q, laid.merged, async (from, into) => merging.into(HOME, { id: Number(await born.idOf(q, born.OWNER)), admin: true }, from, into), line => console.error('[registry] ' + line)).catch(failed('registry', 'two were not made one: '));
+    // a stretch of time that was an entity becomes one link: now, and once more when the server before this one, which writes them as they were, has gone (apps/3898243.once.js)
+    for (const ms of [0, 120000]) setTimeout(() => born.idOf(q, born.OWNER).then(by => require('./apps/3898243.once')(pool, { site: HOME.id, by: Number(by) })).then(n => { if (n) { beat.at = 0; console.log('[time] ' + n + ' stretches of time are one link each'); } }).catch(failed('time', 'not said as they are today: ')), ms).unref();
     await menuNumbers.look(q).catch(failed('menu', 'what its numbers count was not read: '));
     await seedWords().catch(failed('words', 'nothing was written: '));
     await registry.write(pool, { domain: HOME.id, creator: HOME.id, links: laid.his, log: line => console.log('[registry] ' + line) }).then(made => { if (made.links) { console.log('[registry] ' + made.links + ' links written as the owner'); beat.at = 0; } }).catch(failed('registry', 'what he said yes to was not written: '));

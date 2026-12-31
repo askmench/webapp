@@ -12,8 +12,7 @@
 //   its space        a space it references (spaces.js): a task is its people's, and of those of the spaces above it.
 //   when it is due  the value of its link to @DueDate, written in the intent as "@DueDate 2026-12-31" or, with an hour,
 //                   "@DueDate 2026-12-31 17:00". @StartAfter is written the same way: the task is not to be started before it
-//   its time        every stretch of time a member spent on it is an entity of its own, placed under @TimeTracking: see
-//                   "time tracked" below
+//   its time        it stands on the list @TimeTracked from whoever spent time on it, once for each stretch: see "time tracked" below
 //   its steps       the intents it leads to (every #hashtag it references), and the intents those lead to. A step that is a
 //                   plain intent is checked off in the task, so a template of steps is an intent like any other and every
 //                   task that references it walks the same steps with checks of its own. A step that is itself a task
@@ -56,6 +55,7 @@ const entities = require('../entities');
 
 const spaces = require('../spaces');      // which spaces there are, who is in each and what they open
 const given = require('../given');      // who has the work of an intent, +@, and who are its administrators, _@
+const time = require('./3898243');      // the time somebody spent on a task: a link for each stretch
 const { units } = require('./4592');      // what a number counts: minutes, or money in a currency
 const { onList } = require('../listed');      // an intent on a list: a task on that of its state, or put away
 // a line that is one reference to an entity, with whatever follows it: "@DueDate 2026-12-31", ";@Name"
@@ -106,7 +106,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   // the entities this app reads, found by the handles they were born with (registry.js writes them), so renaming one moves nothing
   const ids = () => made('the entities of Tasks', async () => {
-    const want = ['todo', 'DueDate', ...STATES, 'StartAfter', 'TimeTracking', 'TimeTracked', 'TimeStarted', 'TimeEnded', 'ArchivedTasks', 'ViewPerStart', 'CompletedTasks', 'MinFileCount', 'Listings', 'TaskAdministrators', 'YesOrNo', 'YesOrNoYes', 'YesOrNoNo'], got = await idsOf(q, want);
+    const want = ['todo', 'DueDate', ...STATES, 'StartAfter', 'TimeTracked', 'ArchivedTasks', 'ViewPerStart', 'CompletedTasks', 'MinFileCount', 'Listings', 'TaskAdministrators', 'YesOrNo', 'YesOrNoYes', 'YesOrNoNo'], got = await idsOf(q, want);
     const missing = want.map(h => h.toLowerCase()).filter(h => !got[h]);
     if (missing.length) for (const r of await mench.entities(q, { named: missing, by: '1' }, 'lower(handle) AS h, min(id) AS id')) got[r.h] = Number(r.id);      // an entity written by hand is found by the handle it has today
     const k = { todo: got.todo, due: got.duedate, state: {} };
@@ -122,7 +122,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     k.homes = got.listings || 0;                                    // what the listings stand under: the one a task is for is said at its top (one)
     k.minFiles = got.minfilecount || 0;                             // how many files a step that asks for them needs at least (asksOf)
     k.yn = got.yesorno && got.yesornoyes && got.yesornono ? { is: got.yesorno, yes: got.yesornoyes, no: got.yesornono } : null;      // a task that names the first asks a yes or a no of each of its steps
-    k.time = got.timetracking && got.timetracked && got.timestarted && got.timeended ? { list: got.timetracking, link: got.timetracked, from: got.timestarted, to: got.timeended } : null;
+    k.time = got.timetracked || 0;
     k.stateIds = STATES.map(s => k.state[s]);
     k.stateOf = new Map(STATES.map(s => [k.state[s], s]));
     // done: the statuses placed under @CompletedTasks (DONE) on Mench, Finished and Cancelled. Until Mench lists
@@ -324,36 +324,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   }
 
   /* ---------- time tracked ----------
-     Every stretch of time a member spent on a task is an entity of its own, written by that member and placed under
-     @TimeTracking. The task it was spent on has it on its list @TimeTracked (listed.js): from the stretch, at the task. Whose
-     it is, its writer says, and its space is the task's. When it began and when it ended are the values
-     of its links under @TimeStarted and @TimeEnded. A stretch with no end yet is running.
-     Setting a task to Working is what starts one, for the member who set it; the task leaving Working, whoever moves it,
-     ends every stretch running on it. A member has one stretch running at most. A stretch can also be written whole, by
-     hand, and taken away again by whoever wrote it (or may delete any entity): its links are removed, then the entity itself. */
-  const STRETCH = k => `p.id, p.handle, p.version, p.entity_creator AS creator, t.intent_in AS task, s.value AS start, e.value AS "end"
-      FROM mench.active_links t JOIN mench.active_entities p ON p.id = t.entity_in
-      JOIN mench.active_links s ON s.entity_type = ${INCLUDE} AND s.entity_in = ${N(k.time.from)} AND s.entity_out = p.id AND s.intent_in IS NULL AND s.intent_out IS NULL
-      LEFT JOIN mench.active_links e ON e.entity_type = ${INCLUDE} AND e.entity_in = ${N(k.time.to)} AND e.entity_out = p.id AND e.intent_in IS NULL AND e.intent_out IS NULL
-      WHERE ${onList('t', N(k.time.link))} AND t.intent_in IS NOT NULL AND t.intent_out IS NULL`;
-  const secondsOf = (start, end) => { const a = Date.parse(start), b = end ? Date.parse(end) : NaN; return isNaN(a) || isNaN(b) || b < a ? 0 : Math.round((b - a) / 1000); };
-  // every stretch on these tasks, oldest first
-  const stretchesOf = async (run, k, taskIds) => !k.time || !taskIds.length ? [] : run(`SELECT ${STRETCH(k)} AND t.intent_in = ANY($1::bigint[]) ORDER BY p.id`, [taskIds]);
-  // the stretches of one member that are still running (one at most, unless something went wrong: all are returned)
-  const runningOf = async (run, k, memberId) => !k.time ? [] : run(`SELECT ${STRETCH(k)} AND e.id IS NULL AND p.entity_creator = $1 ORDER BY p.id`, [memberId]);
-  // write one: the entity, its place under @TimeTracking, when it began (and ended), and the task
-  async function writeStretch(run, site, me, k, task, start, end) {
-    const add = async (type, c) => await mench.write(run, site.id, me.id, type, { entity_in: c.entity_in, entity_out: c.entity_out, intent_in: c.intent_in, value: c.value });
-    const handle = await freeHandle(run, 'Time ' + task.hashtag);
-    const id = await add(ENTITY, { value: '@' + handle + '\n' + picture('PictureOfTimeOnATask') + '\n' + Sx('SayTimeOn6qlt', "Time on #{}", task.hashtag) });
-    let interactions = 4;
-    await add(INCLUDE, { entity_in: k.time.list, entity_out: id });
-    await add(INCLUDE, { entity_in: k.time.from, entity_out: id, value: start });
-    if (end) { await add(INCLUDE, { entity_in: k.time.to, entity_out: id, value: end }); interactions++; }
-    await add(LISTED, { entity_in: id, entity_out: k.time.link, intent_in: task.id });
-    return { handle, interactions };
-  }
-  const endStretch = async (run, site, me, k, stretch, at) => { await mench.write(run, site.id, me.id, INCLUDE, { entity_in: k.time.to, entity_out: stretch.id, value: at }); return 1; };
+     The time somebody spent on a task is one link for each stretch of it (apps/3898243.js). Setting a task to Working is what starts one, for the member who set it; the task leaving Working, whoever moves it, ends every
+     one running on it. A member has one running at most. One can also be written whole, by hand, put right, and taken away again. */
+  const stop = async (run, site, me, k, x, at) => { await time.put(run, site.id, me.id, k.time, { ...x, end: at }, x.id); return 1; };
 
   // Who a task is given to: the members it names with +@, or with _@ on an older one (given.js), and nobody else.
   //   named: its references that put an entity on it; folk: which of those entities are members
@@ -406,8 +379,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!rows.length) return [];
     const ids = rows.map(r => r.id), cards = new Map((await present(rows)).map(c => [String(c.id), c]));
     const refs = await mench.links(q, { intent_in: ids, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.id, l.intent_in, l.entity_type AS type, l.entity_in, l.value', listOrder.LEADS('l'));
-    const spent = await stretchesOf(q, k, ids);
-    const entityIds = [...new Set([...refs.map(r => N(r.entity_in)), ...rows.map(r => N(r.creator)), ...spent.map(x => N(x.creator))])];
+    const spent = await time.of(q, k.time, { task: ids });
+    const entityIds = [...new Set([...refs.map(r => N(r.entity_in)), ...rows.map(r => N(r.creator)), ...spent.map(x => x.who)])];
     const entities = new Map((await mench.entities(q, { id: entityIds }, `id, handle, name, coalesce(cover, '') AS cover`)).map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }]));
     const people = new Set((await mench.links(q, { entity_type: INCLUDE, entity_in: await members(), entity_out: entityIds, alone: true }, 'entity_out')).map(r => N(r.entity_out)));
     const steps = await stepsOf(q, ids, me, k, true);
@@ -441,8 +414,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         leads: named.some(x => (known.get(N(x.entity_in)) || {}).runs && (!priv || LIMITS.includes(N(x.type)))) }, can = rightsOf(stand, me);
       // the time spent on it: what is closed, in seconds, and who is on the clock now, since when
       const mineHere = spent.filter(x => String(x.task) === String(r.id)), live = mineHere.filter(x => !x.end);
-      const tracked = mineHere.length ? { spent: mineHere.reduce((sum, x) => sum + secondsOf(x.start, x.end), 0),
-        live: live.map(x => ({ handle: (entities.get(N(x.creator)) || {}).handle || '', since: x.start })), mine: (live.find(x => N(x.creator) === me.id) || {}).start } : undefined;
+      const tracked = mineHere.length ? { spent: mineHere.reduce((sum, x) => sum + time.seconds(x), 0),
+        live: live.map(x => ({ handle: (entities.get(x.who) || {}).handle || '', since: x.start })), mine: (live.find(x => x.who === me.id) || {}).start } : undefined;
       out.push({ id: N(r.id), archived: shelved.has(String(r.id)) || undefined, archivedMine: shelvedMine.has(String(r.id)) || undefined, hashtag: r.hashtag, title: c ? c.title : '', author: c ? c.author : { handle: '', name: '' }, time: c ? c.time : null,
         due, start, repeats: repeats.told(own, W), state: st ? st.state : 'Pending', done: isClosed(st ? st.state : 'Pending') || undefined, stateAt: st ? st.at : undefined, space: ws ? { handle: ws.handle, name: ws.name, cover: ws.cover } : null,
         people: who.map(id => entities.get(id)).filter(Boolean), admins: admins.length ? admins.map(id => entities.get(id)).filter(Boolean) : undefined, private: priv || undefined, tracked,
@@ -621,14 +594,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const ans = await mench.intents(q, { if: 'p.id IN (SELECT l.intent_in FROM mench.active_links l WHERE l.intent_out = :row AND l.entity_type = ANY(:answers::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL) AND NOT EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = p.id AND t.entity_in = :todo AND t.entity_out IS NULL AND t.intent_out IS NULL)', given: { row: row.id, answers: ANSWERS, todo: k.todo, limits: LIMITS, me: me.id } }, `${CARD}, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`, 'p.id', 300);      // (a task that answers it is the next of one that repeats, and no update)
     const comments = (await present(ans.filter(r => may(r, me)))).map(c => ({ hashtag: c.hashtag, title: c.title, head: c.head, text: c.text, known: c.known, files: c.files, author: c.author, time: c.time }));
     // the time spent on it, stretch by stretch, the newest first
-    const stretches = await stretchesOf(q, k, [row.id]);
-    const trackers = new Map((await mench.entities(q, { id: [...new Set(stretches.map(x => N(x.creator)))] }, `id, handle, name, coalesce(cover, '') AS cover`))
+    const stretches = await time.of(q, k.time, { task: row.id });
+    const trackers = new Map((await mench.entities(q, { id: [...new Set(stretches.map(x => x.who))] }, `id, handle, name, coalesce(cover, '') AS cover`))
       .map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }]));
-    const entries = stretches.map(x => ({ entry: x.handle, by: trackers.get(N(x.creator)) || { handle: '', name: '' }, start: x.start, end: x.end || undefined, seconds: secondsOf(x.start, x.end),
-      mine: N(x.creator) === me.id || undefined, may: !!x.end && (N(x.creator) === me.id || t.leads || may$(me, 'MayRemoveEntities')) || undefined })).reverse();
+    const entries = stretches.map(x => ({ entry: String(x.id), by: trackers.get(x.who) || { handle: '', name: '' }, start: x.start, end: x.end || undefined, seconds: time.seconds(x),
+      mine: x.who === me.id || undefined, may: !!x.end && (x.who === me.id || t.leads || may$(me, 'MayRemoveIntents')) || undefined })).reverse();
     // and the time on the tasks among its steps, all the way down: what a task took with everything under it
-    const below = await stretchesOf(q, k, [...subIds]);
-    const stepsTime = below.length ? { spent: below.reduce((sum, x) => sum + secondsOf(x.start, x.end), 0), since: below.filter(x => !x.end).map(x => x.start) } : undefined;
+    const below = await time.of(q, k.time, { task: [...subIds] });
+    const stepsTime = below.length ? { spent: below.reduce((sum, x) => sum + time.seconds(x), 0), since: below.filter(x => !x.end).map(x => x.start) } : undefined;
     // a task that is a form: its choices in their order, and the one(s) this member picked
     let form;
     const marks = (await mench.links(q, { entity_in: CHOICE_MARKS, intent_in: row.id, entity_out: mench.NONE, intent_out: mench.NONE }, 'entity_in')).map(r => N(r.entity_in));
@@ -831,14 +804,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         return true;
       };
       const clocked = !!k.time && node === task && want === 'Working' && stand.may.time && say === undefined, nowIso = moment();      // (on a phone without signal it was set earlier than it is written: apps/3901682.phone.js)
-      const runningOn = async id => run(`SELECT ${STRETCH(k)} AND e.id IS NULL AND t.intent_in = $1 ORDER BY p.id`, [id]);
-      const mineRunning = clocked ? await runningOf(run, k, me.id) : [], elsewhere = mineRunning.filter(x => String(x.task) !== String(task.id));
+      const runningOn = id => time.of(run, k.time, { task: id, running: true });
+      const mineRunning = clocked ? await time.of(run, k.time, { who: me.id, running: true }) : [], elsewhere = mineRunning.filter(x => String(x.task) !== String(task.id));
       if (elsewhere.length && !body.switch) {
         const [o] = await mench.intents(run, { id: elsewhere[0].task }, 'hashtag');
         return { ok: false, busy: { hashtag: o ? o.hashtag : '', since: elsewhere[0].start } };
       }
       for (const x of elsewhere) {
-        interactions += await endStretch(run, site, me, k, x, nowIso);
+        interactions += await stop(run, site, me, k, x, nowIso);
         const [o] = await mench.intents(run, { id: x.task }, 'id, hashtag');
         if (o && !(await runningOn(o.id)).length && ((await statesOf(run, [o.id], k)).get(String(o.id) + ':' + String(o.id)) || {}).state === 'Working') await write(o, 'Pending', o);
       }
@@ -848,10 +821,10 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const task_state = await stateNow(task);
       let since;
       if (k.time) {
-        if (task_state !== 'Working') for (const x of await runningOn(task.id)) interactions += await endStretch(run, site, me, k, x, nowIso);
+        if (task_state !== 'Working') for (const x of await runningOn(task.id)) interactions += await stop(run, site, me, k, x, nowIso);
         else if (clocked) {
           const here = mineRunning.find(x => String(x.task) === String(task.id));
-          if (here) since = here.start; else { interactions += (await writeStretch(run, site, me, k, task, nowIso)).interactions; since = nowIso; }
+          if (here) since = here.start; else { await time.put(run, site.id, me.id, k.time, { who: me.id, task: task.id, start: nowIso }); interactions++; since = nowIso; }
         }
       }
       const named = async ids => ids.length ? (await mench.intents(run, { id: ids }, 'id, hashtag')).sort((a, b) => ids.indexOf(String(a.id)) - ids.indexOf(String(b.id))).map(r => r.hashtag) : [];
@@ -1292,7 +1265,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   }
 
   /* Time by hand. A stretch written whole (body: task, start, end: two moments), by a member who has the task; one put right (entry, start, end) and one taken away (entry, confirm), by whoever
-     tracked it, whoever runs the space of its task and whoever may delete any entity. What it said before stays in the history of the task */
+     tracked it, whoever runs the space of its task and whoever may take away what somebody did with an intent (@MayRemoveIntents). What it said before stays in the history of the task */
   const spanIn = body => {
     const a = Date.parse(String(body.start || '')), b = Date.parse(String(body.end || ''));
     if (isNaN(a) || isNaN(b)) throw new Say(Sx('SaySayWhenItBeganAndWhenItEnded', "Say when it began and when it ended"));
@@ -1312,35 +1285,32 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     return together(pool, async run => {
       const task = await taskFor(me, k, body.task, run), stand = await standing(run, me, task, k);
       if (!stand.may.time) throw await notYours(run, stand, Sx('SayAddTimeToIt9zrp', "add time to it"), true);
-      const done = await writeStretch(run, site, me, k, task, start, end);
-      return { ok: true, entry: done.handle, hashtag: task.hashtag, interactions: done.interactions };
+      return { ok: true, entry: String(await time.put(run, site.id, me.id, k.time, { who: me.id, task: task.id, start, end })), hashtag: task.hashtag, interactions: 1 };
     });
   }
-  // the stretch a change is of, for whoever may make it
+  // the stretch a change is of, for whoever may make it: as it stands now, where somebody said it anew since the page was opened
   async function stretchFor(run, me, k, entry) {
-    const [x] = await run(`SELECT ${STRETCH(k)} AND lower(p.handle) = lower($1) AND EXISTS (SELECT 1 FROM mench.active_links g WHERE g.entity_type = ${INCLUDE} AND g.entity_in = $2 AND g.entity_out = p.id AND g.intent_in IS NULL AND g.intent_out IS NULL)`, [handleOf(entry), k.time.list]);
+    let id = /^\d{1,15}$/.test(String(entry)) ? N(entry) : 0; for (let [r] = [{ id }]; r && N(r.id);) { id = N(r.id); [r] = await mench.interactions(run, { replaces: id }, 'id'); }
+    const [x] = await time.of(run, k.time, { id });
     if (!x) throw new Say(Sx('SayThatEntryIsAlreadyGone', "That entry is already gone"));
-    if (N(x.creator) !== me.id && !may$(me, 'MayRemoveEntities')) { const [task] = await mench.intents(run, { id: x.task }, 'id, hashtag, entity_creator AS creator'); if (!task || !(await standing(run, me, task, k)).leads) throw new Refuse(Sx('SayOnlyWhoeverTrackedThisTimeAndWhoeverRunsTheS75kj', "Only whoever tracked this time, and whoever runs the {space} of its {task}, change it")); }
+    if (x.who !== me.id && !may$(me, 'MayRemoveIntents')) { const [task] = await mench.intents(run, { id: x.task }, 'id, hashtag, entity_creator AS creator'); if (!task || !(await standing(run, me, task, k)).leads) throw new Refuse(Sx('SayOnlyWhoeverTrackedThisTimeAndWhoeverRunsTheS75kj', "Only whoever tracked this time, and whoever runs the {space} of its {task}, change it")); }
     return x;
   }
   async function changeTime(site, me, body) {
     const k = await timed(me), [start, end] = spanIn(body);
     return together(pool, async run => {
       const x = await stretchFor(run, me, k, body.entry); if (!x.end) throw new Say(Sx('SayThisClockIsRunningStopItFirstBySettingAnothe1460', "This clock is running: stop it first, by setting another status"));
-      let interactions = 0;
-      for (const l of await mench.links(run, { entity_type: INCLUDE, entity_in: [k.time.from, k.time.to], entity_out: x.id, alone: true }, 'id, entity_in, value', 'id')) { const value = N(l.entity_in) === k.time.from ? start : end; if (value === l.value) continue;
-        await mench.write(run, site.id, me.id, INCLUDE, { entity_in: l.entity_in, entity_out: x.id, value, replaces: l.id }); interactions++; }
-      return { ok: true, entry: x.handle, interactions };
+      if (x.start === start && x.end === end) return { ok: true, entry: String(x.id), interactions: 0 };
+      return { ok: true, entry: String(await time.put(run, site.id, me.id, k.time, { ...x, start, end }, x.id)), interactions: 1 };
     });
   }
-  // Its links are taken back, then the entity itself. Nothing is taken away on a bare request: the page asks first, and says that it did
+  // Nothing is taken away on a bare request: the page asks first, and says that it did
   async function removeTime(site, me, body) {
     const k = await timed(me);
     if (!body.confirm) throw new Say(Sx('SayConfirmThatThisEntryIsToBeRemoved', "Confirm that this entry is to be removed"));
     return together(pool, async run => {
-      const x = await stretchFor(run, me, k, body.entry), links = await mench.links(run, { if: '(entity_in = :u OR entity_out = :u)', given: { u: x.id } }, 'id', 'id');
-      await mench.takeBack(run, site.id, me.id, links.map(l => l.id)); await mench.takeBack(run, site.id, me.id, x.version);
-      return { ok: true, entry: x.handle, interactions: links.length + 1 };
+      const x = await stretchFor(run, me, k, body.entry); await mench.takeBack(run, site.id, me.id, x.id);
+      return { ok: true, entry: String(x.id), interactions: 1 };
     });
   }
 

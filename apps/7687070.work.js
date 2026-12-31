@@ -13,8 +13,8 @@
 
    By which payroll, where a company has several (one for each country): the one whose project the task is in, or is under. A task of another project of the company (repairs, supplies) is paid by the payroll in the
    currency of its fixed payout, and its hours by the first payroll the person has a rate in. So no work is paid twice. Work in no project of the company is not paid by it. */
-const mench = require('../interactions'), spaces = require('../spaces'), given = require('../given'), past = require('./7687070.past'), { onList, onLists } = require('../listed');
-const { INCLUDE, LISTED_INTENT: LISTED } = require('../ids'), { addDays } = require('./7687070.skill');
+const mench = require('../interactions'), spaces = require('../spaces'), given = require('../given'), past = require('./7687070.past'), time = require('./3898243'), { onList, onLists } = require('../listed');
+const { LISTED_INTENT: LISTED } = require('../ids'), { addDays } = require('./7687070.skill');
 const N = Number, cents = v => Math.round(N(v) * 100) / 100;
 const amountOf = v => { const m = /-?\d+(?:[.,]\d+)?/.exec(String(v || '').replace(/,(?=\d{3}\b)/g, '')); return m ? cents(m[0].replace(',', '.')) : null; };
 const addTo = (bag, cur, v) => { if (!cur || !v) return bag; bag[cur] = cents((bag[cur] || 0) + v); return bag; };
@@ -34,7 +34,6 @@ const make = ({ q, LIMITS, OPEN, GRANTED, present, accounts }) => {
   // the projects of the company a payroll belongs to: those under the one at its top
   const companyOf = (p, id) => { const top = [N(id), ...spaces.above(p, id)].pop(); return new Set([top, ...spaces.under(p, top, true)]); };
   const NAMED = '(SELECT 1 FROM mench.active_links s WHERE s.intent_in = p.id AND s.entity_in = ANY(:places::bigint[]) AND s.entity_out IS NULL AND s.intent_out IS NULL)', IS = 'EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = p.id AND t.entity_in = :todo AND t.entity_out IS NULL AND t.intent_out IS NULL)';
-  const END = `(SELECT x.value FROM mench.active_links x WHERE x.entity_type = ${INCLUDE} AND x.entity_in = :ended AND x.entity_out = l.entity_in AND x.intent_in IS NULL AND x.intent_out IS NULL ORDER BY x.id DESC LIMIT 1)`;
 
   /** The lines of some payrolls that follow one another. `me` who asks: the work of others is counted whether they may read it or not, and a task they may not open is told without its words. `id` which payroll, `all` those of the
       company, `book` its days (7687070.js), `periods` the newest first, `who`: what it pays this person, and nobody else.
@@ -46,9 +45,9 @@ const make = ({ q, LIMITS, OPEN, GRANTED, present, accounts }) => {
     // every task of the company that somebody finished in these days, whatever became of it since; and the time that was logged in them
     const ended = await mench.intents(q, { body: mench.SOME, if: `p.id IN (SELECT c.intent_in FROM mench.interactions c WHERE c.entity_type = ${LISTED} AND c.entity_out = :finished AND c.intent_in = c.intent_out AND c.time >= :from AND c.time < :until) AND EXISTS ${NAMED} AND ${IS}${WHOSE}`,
       given: { ...limits, places, todo: k.todo, finished: k.Finished, from: new Date(from), until: new Date(until), who: N(who) } }, WHAT(me), 'p.id', 5000);
-    const logged = !k.TimeTracked || !k.TimeStarted || !k.TimeEnded ? [] : (await mench.links(q, { with: { u: 'entity_in', p: 'intent_in' }, entity_type: LISTED, entity_out: k.TimeTracked, intent_out: mench.NONE, 'p.body': mench.SOME, ...(who ? { 'u.entity_creator': N(who) } : {}), if: `EXISTS ${NAMED} AND ${END} >= :from AND ${END} < :until`,
-      given: { places, ended: k.TimeEnded, started: k.TimeStarted, from: new Date(from).toISOString(), until: new Date(until).toISOString() } }, `l.intent_in AS task, u.entity_creator AS by, ${END} AS "end", ${END.replace(':ended', ':started')} AS start`, 'l.id', 5000))
-      .map(r => ({ task: N(r.task), by: N(r.by), at: Date.parse(r.end), h: (Date.parse(r.end) - Date.parse(r.start)) / 3600000 })).filter(r => r.h > 0 && r.h <= 24);
+    const logged = !k.TimeTracked ? [] : (await mench.links(q, { with: { p: 'intent_in' }, entity_type: LISTED, entity_out: k.TimeTracked, entity_in: who ? N(who) : mench.SOME, intent_out: mench.NONE, 'p.body': mench.SOME, if: `EXISTS ${NAMED} AND ${time.ENDED('l')} >= :from AND ${time.ENDED('l')} < :until`,
+      given: { places, from: new Date(from).toISOString(), until: new Date(until).toISOString() } }, 'l.intent_in AS task, l.entity_in AS by, l.value', 'l.id', 5000))
+      .map(r => { const s = time.said(r.value); return { task: N(r.task), by: N(r.by), at: Date.parse(s.end), h: time.seconds(s) / 3600 }; }).filter(r => r.h > 0 && r.h <= 24);
     const had = new Set(ended.map(r => N(r.id))), more = [...new Set(logged.map(s => s.task))].filter(x => !had.has(x)), rows = [...ended, ...(more.length ? await mench.intents(q, { id: more, body: mench.SOME, given: limits }, WHAT(me)) : [])], tasks = rows.map(r => N(r.id)); if (!tasks.length) return none;
     // of each: when it was finished, what it says of its payout, the project it is in (the first it names), who has it, and who worked on it
     const money = payouts(k), [stood, says] = await Promise.all([past.spells(q, tasks, [k.Pending, k.Working, k.Finished, k.Cancelled].filter(Boolean)), past.says(q, tasks, [...money.keys(), k.EstimatedMinutes].filter(Boolean))]), place = new Map(), to = new Map(), did = new Map(), put = (map, key, v) => { const l = map.get(key) || map.set(key, []).get(key); if (!l.includes(v)) l.push(v); };

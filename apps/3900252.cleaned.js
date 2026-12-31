@@ -16,7 +16,7 @@
 const mench = require('../interactions'), { INCLUDE, MENTION, LISTED_INTENT: LISTED } = require('../ids'), { onList } = require('../listed'), given = require('../given'), together = require('../together'), entities = require('../entities'), spaces = require('../spaces');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { TITLE_PLAIN, titled } = require('../publish');
-const { made } = require('../memory'), C = require('./7691979.checkout'), { groupHandle } = require('./7691979'), RT = require('./3900252.ratings');
+const { made } = require('../memory'), time = require('./3898243'), C = require('./7691979.checkout'), { groupHandle } = require('./7691979'), RT = require('./3900252.ratings');
 const N = Number, dayIn = v => (/^\s*(\d{4}-\d{2}-\d{2})/.exec(String(v || '')) || [])[1] || '', PAGE = require('../numbers')({ rows: 'ReviewsOnAPage' });
 const NONE = mench.NONE, SOME = mench.SOME, STATES = ['Pending', 'Working', 'Finished', 'Cancelled'];
 
@@ -48,7 +48,7 @@ module.exports = ({ q, pool, portfolio, members, born, engine, called = async ()
       return [{ id, given: of.filter(given.works).map(l => N(l.entity_in)), stay: next && C.begun(next, C.here(zone || undefined, now()).at) ? next.id : 0 }]; });
     // whoever has one, and what each of them did on it
     const tasks = all.map(x => x.id), folk = new Set(tasks.length ? (await mench.links(q, { entity_type: INCLUDE, entity_in: await members(), entity_out: [...new Set(all.flatMap(x => x.given))], alone: true }, 'DISTINCT l.entity_out')).map(r => N(r.entity_out)) : []);
-    const worked = grouped(!tasks.length ? [] : [...await mench.links(q, { entity_type: LISTED, intent_out: tasks, entity_out: k.states, entity_in: SOME }, 'l.intent_out AS task, l.entity_in AS who'), ...(k.time ? await mench.links(q, { with: { u: 'entity_in' }, entity_type: LISTED, entity_out: k.time, intent_in: tasks }, 'l.intent_in AS task, u.entity_creator AS who') : [])], 'task');
+    const worked = grouped(!tasks.length ? [] : [...await mench.links(q, { entity_type: LISTED, intent_out: tasks, entity_out: k.states, entity_in: SOME }, 'l.intent_out AS task, l.entity_in AS who'), ...await time.of(q, k.time, { task: tasks })], 'task');
     return { all: all.map(x => ({ id: x.id, stay: x.stay, by: didIt([...new Set(x.given)].filter(id => folk.has(id)), new Set((worked.get(x.id) || []).map(r => N(r.who)))) })), done: new Set(done), held, known: new Set(known.keys()) };
   }
 

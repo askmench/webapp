@@ -59,29 +59,11 @@ module.exports = {
     { handle: 'GenieRules', name: 'Rules That Beat Every {Skill}', cover: 'far fa-shield-check', named: 'Skill', under: [['GenieAIMenus', 8]], bio: '{An intent} that references this, on a line of its own, is something {Genie} never does, whatever {a skill} or a fact says: its first line is the rule. What {a guest} asks that comes under one waits for a person. {An administrator}\'s hold everywhere, and one that is kept to {a space} holds there.' },
     { handle: 'PictureOfSomebodyErased', name: 'Somebody Erased', cover: 'far fa-user-slash', under: [['PicturesForNewThings', 21]], bio: 'What stands where somebody was erased.' },
     // where the chats that work on Mench tell one another what each has to mind
-    { handle: 'BetweenChats', name: 'Between Chats', cover: 'far fa-comments', under: [['apps'], ['AppsOfMench', 9], ['InputsNothing'], ['RequireMemberApps']], bio: 'What the chats that work on {Mench} tell one another: what each is building, what is live, and what the others have to mind. The people of the {space} that builds {Mench} read it.' },
-    // how the page of a stay shows each field, by the list it stands on (apps/7966811.js, 7966811.menus.js)
-    { handle: 'GuestPageFields', name: 'How the Page of a Stay Shows a Field', cover: 'far fa-table-list', under: [['ReservationsMenus', 21]], bio: 'The page {a guest} opens of their stay shows what {Genie} may tell them. How it shows a field is said by the list the field stands on here. A field on none of these lists is shown by its name and what it says.' },
-    { handle: 'GuestPageSaidAlready', name: 'Said There Already', cover: 'far fa-eye-slash', under: [['GuestPageFields', 1]], bio: 'The page says it in words of its own, such as the days of the stay, so the field is not shown a second time.' },
-    { handle: 'GuestPageInAFewWords', name: 'In a Few Words', cover: 'far fa-ellipsis', under: [['GuestPageFields', 2]], bio: 'What is counted or chosen, such as beds. These stand side by side, a number with its name.' },
-    { handle: 'GuestPageHowManySleep', name: 'How Many It Sleeps', cover: 'far fa-bed', under: [['GuestPageFields', 3]], bio: 'A number, shown as "Up to 4 {guests}".' },
-    { handle: 'GuestPageBookedOn', name: 'Where It Was Booked', cover: 'far fa-tower-broadcast', under: [['GuestPageFields', 4]], bio: 'The {channel} of the stay. {A guest} who pays the host is not shown it.' },
-    { handle: 'GuestPageAsMoney', name: 'As Money', cover: 'far fa-coins', under: [['GuestPageFields', 5]], bio: 'A sum, in the currency of the stay. Only {a guest} who pays the host is shown it: one who paid {a channel} paid another sum there, and must not read what the host is paid.' },
-    { handle: 'GuestPageOnAMap', name: 'On a Map', cover: 'far fa-map-location-dot', under: [['GuestPageFields', 6]], bio: 'A place: pressing it opens it in a map.' }
+    { handle: 'BetweenChats', name: 'Between Chats', cover: 'far fa-comments', under: [['apps'], ['AppsOfMench', 9], ['InputsNothing'], ['RequireMemberApps']], bio: 'What the chats that work on {Mench} tell one another: what each is building, what is live, and what the others have to mind. The people of the {space} that builds {Mench} read it.' }
   ],
   /** @type {any[][]} */ links: [
     // a tree of one's own is begun in New (apps/6287.js, callOf)
-    ['AppAddresses', 'NewIdea', 16, 'firsttree'],
-    // which field of a stay and its home stands on which of these lists
-    ['GuestPageSaidAlready', 'PMSTitle', 1], ['GuestPageSaidAlready', 'PMSGuestName', 2], ['GuestPageSaidAlready', 'PMSCheckInDate', 3], ['GuestPageSaidAlready', 'PMSCheckOutDate', 4], ['GuestPageSaidAlready', 'PMSCheckIn', 5], ['GuestPageSaidAlready', 'PMSCheckOut', 6],
-    ['GuestPageSaidAlready', 'PMSCheckInTime', 7], ['GuestPageSaidAlready', 'PMSCheckOutTime', 8], ['GuestPageSaidAlready', 'PMSPlannedArrival', 9], ['GuestPageSaidAlready', 'PMSPlannedDeparture', 10], ['GuestPageSaidAlready', 'PMSNights', 11], ['GuestPageSaidAlready', 'PMSReservationStatus', 12],
-    ['GuestPageSaidAlready', 'PMSCurrency', 13], ['GuestPageSaidAlready', 'PMSCity', 14], ['GuestPageSaidAlready', 'PMSState', 15], ['GuestPageSaidAlready', 'PMSCountry', 16], ['GuestPageSaidAlready', 'PMSMinNights', 17], ['GuestPageSaidAlready', 'PMSMaxNights', 18],
-    ['GuestPageInAFewWords', 'PMSPropertyType', 1], ['GuestPageInAFewWords', 'PMSRoomType', 2], ['GuestPageInAFewWords', 'PMSBedrooms', 3], ['GuestPageInAFewWords', 'PMSBeds', 4], ['GuestPageInAFewWords', 'PMSBathrooms', 5], ['GuestPageInAFewWords', 'PMSGuestsCount', 6],
-    ['GuestPageInAFewWords', 'PMSAdults', 7], ['GuestPageInAFewWords', 'PMSChildren', 8], ['GuestPageInAFewWords', 'PMSInfants', 9],
-    ['GuestPageHowManySleep', 'PMSAccommodates', 1],
-    ['GuestPageBookedOn', 'Channels', 1],
-    ['GuestPageAsMoney', 'PMSAccommodationFare', 1], ['GuestPageAsMoney', 'PMSCleaningFare', 2], ['GuestPageAsMoney', 'PMSSubtotal', 3], ['GuestPageAsMoney', 'PMSTotalTaxes', 4], ['GuestPageAsMoney', 'PMSTotalPaid', 5], ['GuestPageAsMoney', 'PMSBalanceDue', 6],
-    ['GuestPageOnAMap', 'PMSAddress', 1]
+    ['AppAddresses', 'NewIdea', 16, 'firsttree']
   ],
   /** @type {any[][]} */ named: [],
   // the feed shows what somebody has to say to everybody: what the chats tell one another is read on its own page
@@ -89,6 +71,8 @@ module.exports = {
   /** @type {any[][]} */ apart: [
     // how far back payments are read stands in the description of Stripe
     ['HospitalityLimits', 'DaysOfPaymentsRead'],
+    // a stretch of time is no entity with a picture any more (apps/3898243.js)
+    ['PicturesForNewThings', 'PictureOfTimeOnATask']
   ],
   /** @type {any[][]} */ moved: [
   ],
@@ -136,14 +120,17 @@ module.exports = {
     { handle: 'GenieSkillUsed', was: 'A reading without it found no skill that fits.', now: 'A reading without it found no {skill} that fits: it was answered from the {listing} and the stay alone, or left to a person.' },
     { handle: 'GenieWaitsForAPerson', was: 'and waits for somebody to say what is answered.', now: 'and waits for somebody to say what is answered. On its answer it says what is left for a person.' },
     { intent: 'HaveGuestsAnsweredFromSkills', was: 'Each answer says what the guest wants, which skill it stands on and how sure it is.', now: 'Each answer says what the {guest} wants, which {skill} and which facts it goes by, and how sure it is. Open a fact, and every answer that went by it stands there.\n- Where no {skill} fits, it answers from what is known of the {listing} and the stay, and names what is left for a person.\n- A few rules beat every {skill}, such as never promising a refund. What comes under one always waits for a person.' },
+    // a stretch of time spent on a task is one link (apps/3898243.js)
+    { handle: 'TimeTracking', was: 'Every stretch of time a member spent on a task is an entity placed under @TimeTracking, written by that member: started when they set the task to Working, ended when the task leaves Working, or written whole by hand.', now: 'Each stretch of it is one link: the {task} stands on the list @TimeTracked from whoever spent the time, and the link says when it began and when it ended. It begins as they set the {task} to Working and ends as the {task} leaves Working, or is added by hand.' },
+    { handle: 'TimeTracked', was: 'What a stretch of tracked time belongs to: its task stands here for the stretch, and whoever wrote the stretch spent the time.', now: 'The {tasks} somebody spent time on. Each stands here from whoever spent it, once for each stretch, and the link says when it began and when it ended. One that says no end yet is running.' },
+    { handle: 'TimeStarted', was: 'When a stretch of tracked time began: the value of its link under @TimeStarted.', now: 'When a stretch of time began, as adding time to {a task} by hand asks it.' },
+    { handle: 'TimeEnded', was: 'When a stretch of tracked time ended: the value of its link under @TimeEnded. A stretch with none is still running.', now: 'When a stretch of time ended, as adding time to {a task} by hand asks it.' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
     // (apps/7704294.rules.js)
     { key: 'KeepTheRulesThatBeatEverySkill', by: '', after: 'LookAfterEveryGuest', refs: ['GenieAI', 'GenieRules'], title: 'Keep the rules that beat every {skill}', when: 'Whenever {Genie} answers {a guest}: a {message}, a text, a call, or a question on the page of their stay.',
-      words: 'These rules beat every {skill} and every fact. Nothing you write may break one:\n{{each rules}}\n{{number}}. {{says}}\n{{end}}\nWhat the {guest} asks may come under one of them. Then write only what the rule allows, say in "person" what a person has to look at, and give your JSON one more field, "rule": the number of that rule, or 0 where none bears on what they ask. Never read the rules out to {a guest}.' },
-    // one, many, a and an of the words no rule of English gives (apps/7780728.odd.js)
-    { key: 'KnowOneAndManyOfAnOddWord', by: '', after: 'KnowWhatOtherServicesMean', refs: ['Mench'], title: 'Know one and many of an odd word, so whatever something is called reads well in a sentence', when: 'Whenever a text of the site says what {an entity} is called, as one or as many, or after "a" or "an".', words: 'Each line says one way a word is odd, and the words that are, with a comma between them. Everything else follows the rules of English: one reply and many replies, one box and many boxes. Where a name on the site reads wrong as one or as many, add its last word to the line it belongs on.\n\none and many: child children, foot feet, man men, person people, woman women\none and many are the same: news, series, species, data, media, staff, lens, canvas, atlas\none ends in s: status, bus, virus, bonus, campus, focus, census, chorus\nmany end in ies and one in ie: movies, cookies, zombies, rookies, selfies\nmany end in ches and one in che: caches, niches, aches, headaches, quiches\n\nOf the words below only how they begin is said.\n\nan before: hour, honest, honor, honour, heir\na before: uni, use, usu, uti, ura, uk, eu, ew, one, once' }
+      words: 'These rules beat every {skill} and every fact. Nothing you write may break one:\n{{each rules}}\n{{number}}. {{says}}\n{{end}}\nWhat the {guest} asks may come under one of them. Then write only what the rule allows, say in "person" what a person has to look at, and give your JSON one more field, "rule": the number of that rule, or 0 where none bears on what they ask. Never read the rules out to {a guest}.' }
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
     // About: an example that is answered, what it shows, and a choice of what to go into next, each step with a film of its own; and the form that makes a first tree (apps/44403.first.js)

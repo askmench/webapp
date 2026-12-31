@@ -11,7 +11,7 @@
      shelf           put away, and brought back
 
    A change of an intent is its version and, right behind it, the links that came with it (publish.js). Each interaction has a moment of its own, so what follows a version within SOON is of that change. */
-const { INTENT, REMOVAL, INCLUDE, NEXT, LISTED_INTENT: LISTED } = require('../ids'), mench = require('../interactions'), given = require('../given'), { ANSWERS } = require('../readers');
+const { INTENT, REMOVAL, INCLUDE, NEXT, LISTED_INTENT: LISTED } = require('../ids'), mench = require('../interactions'), given = require('../given'), { ANSWERS } = require('../readers'), time = require('./3898243');
 const N = Number, SOON = 5000, ms = t => Date.parse(t), near = (a, b) => Math.abs(ms(a) - ms(b)) < SOON;      // thousandths of a second
 const REF = /^\s*[-+!?:;.,|=_~^*]{0,2}[@#]\d+(\s.*)?$/;      // a line of an intent as Mench keeps it (every name by its number) that opens with a reference
 
@@ -49,7 +49,7 @@ module.exports = ({ q, pub, members, limits, spaceIds }) => {
       k.archive ? q(`SELECT c.id, c.time, c.entity_creator AS creator, true AS on FROM mench.interactions c WHERE c.entity_type = ${LISTED} AND c.entity_out = $2 AND c.intent_out = $1
         UNION ALL SELECT c.id, c.time, c.entity_creator, false FROM mench.interactions v JOIN mench.interactions c ON c.replaces = v.id AND c.entity_type = ${REMOVAL} WHERE v.entity_type = ${LISTED} AND v.entity_out = $2 AND v.intent_out = $1`, [id, k.archive]) : [],
       mench.links(q, { intent_out: id, entity_type: ANSWERS, entity_in: mench.NONE, entity_out: mench.NONE, intent_in: mench.SOME }, 'l.id, l.entity_creator AS creator, l.intent_in AS p, (SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time'),
-      k.time ? q(`SELECT c.id, c.time, c.entity_creator AS creator, c.entity_in AS s, x.id AS gone, x.time AS "goneAt", x.entity_creator AS "goneBy" FROM mench.interactions c LEFT JOIN mench.interactions x ON x.replaces = c.id AND x.entity_type = ${REMOVAL} WHERE c.intent_in = $1 AND c.entity_type = ${LISTED} AND c.entity_out = $2 ORDER BY 1`, [id, k.time.link]) : []]);
+      k.time ? q(`SELECT c.id, c.time, c.entity_creator AS creator, c.entity_in AS who, c.value, c.replaces AS was, x.id AS gone, x.time AS "goneAt", x.entity_creator AS "goneBy" FROM mench.interactions c LEFT JOIN mench.interactions x ON x.replaces = c.id AND x.entity_type = ${REMOVAL} WHERE c.intent_in = $1 AND c.entity_type = ${LISTED} AND c.entity_out = $2 AND c.value IS NOT NULL ORDER BY 1`, [id, k.time]) : []]);
     const held = spaceIds(), named = [...new Set(refs.flatMap(r => [N(r.e), N(r.wE)]).filter(Boolean))], folk = new Set(named.length ? (await mench.links(q, { entity_type: INCLUDE, entity_in: await members(), entity_out: named, alone: true }, 'entity_out')).map(r => N(r.entity_out)) : []);
     const means = ({ type, id, e, p, value }) => p ? (type === NEXT ? [['step', p]] : []) : !e || e === k.todo ? [] : fields.has(e) ? [['field', e, value || '', true]] : given.works({ type, id }) && folk.has(e) ? [['given', e]] : given.runs({ type, id }) ? [['runs', e]]
       : [...(held.has(e) ? [['space', e]] : []), ...(limits.includes(type) ? [['reads', e]] : []), ...(held.has(e) || limits.includes(type) ? [] : [[value ? 'field' : 'names', e, value || '']])];
@@ -65,18 +65,15 @@ module.exports = ({ q, pub, members, limits, spaceIds }) => {
     const last = new Map(); for (const x of told) if (x.what === 'step') { if (x.state === 'Pending' && last.get(x.p) === 'Cancelled') x.was = 'Cancelled'; last.set(x.p, x.state); }      // (opened again: no check was taken off it)
     const stood = told.filter(x => !(x.state === 'Cancelled' && noes.some(y => y.p === x.p && y.by === x.by && near(y.time, x.time))));
     out.push(...stood, ...shelf.map(r => ({ id: N(r.id), time: r.time, by: N(r.creator), what: 'shelf', on: r.on })), ...said.map(r => ({ id: N(r.id), time: r.time, by: N(r.creator), what: 'update', p: String(r.p) })));
-    // the stretches of time: one that the clock wrote began when it was written, and ended with a status that was set, which then says how long it was
-    const cut = spans.length ? await mench.interactions(q, { with: { 'c2?': 'replaces' }, entity_type: INCLUDE, entity_in: [k.time.from, k.time.to], entity_out: spans.map(r => r.s), alone: true }, 'c.id, c.time, c.entity_creator AS creator, c.entity_in AS f, c.entity_out AS s, c.value, c2.value AS was', 'c.id') : [];
+    // the time spent on it (3898243.js): a clock says a stretch when it begins, and again when it ends, with a status that was set, which then says how long it was. One written by hand has its end from the first
+    const stretch = new Map();
     for (const s of spans) {
-      const whose = N(s.creator), span = { start: '', end: '' }, own = cut.filter(c => N(c.s) === N(s.s)), first = own.find(c => N(c.f) === k.time.from), clock = !!first && near(first.value, first.time); let had = null;
-      for (const c of own) {
-        const end = N(c.f) === k.time.to, was = { ...span }; span[end ? 'end' : 'start'] = c.value; const tells = { id: N(c.id), time: c.time, by: N(c.creator), what: 'time', whose, start: span.start, end: span.end };
-        if (c.was !== null && c.was !== undefined) { if (had && had.by === tells.by && near(had.time, c.time)) Object.assign(had, { start: span.start, end: span.end }); else out.push(had = { ...tells, how: 'changed', was }); continue; }
-        if (!end) continue;
-        if (!clock) { out.push({ ...tells, how: 'added' }); continue; }
-        const secs = Math.max(0, Math.round((ms(span.end) - ms(span.start)) / 1000)), by = stood.find(x => x.what === 'state' && x.state !== 'Working' && near(x.time, c.time)); if (by) by.spent = (by.spent || 0) + secs; else out.push({ ...tells, how: 'stopped', spent: secs });
-      }
-      if (s.gone) out.push({ id: N(s.gone), time: s.goneAt, by: N(s.goneBy), what: 'time', how: 'removed', whose, start: span.start, end: span.end });
+      const now = time.said(s.value), was = stretch.get(N(s.was)), tells = { id: N(s.id), time: s.time, by: N(s.creator), what: 'time', whose: N(s.who), ...now }; stretch.set(N(s.id), now);
+      if (now.end && was && was.end) out.push({ ...tells, how: 'changed', was });
+      else if (now.end && !was && !s.was) out.push({ ...tells, how: 'added' });
+      else if (now.end) {      // (what a stretch was before it was one link is not told: `s.was` names it, and it said nothing. That it ended is, by the status that ended it)
+        const spent = time.seconds(now), at = was ? s.time : now.end, by = stood.find(x => x.what === 'state' && x.state !== 'Working' && near(x.time, at)); if (by) by.spent = (by.spent || 0) + spent; else if (was) out.push({ ...tells, how: 'stopped', spent }); }
+      if (s.gone) out.push({ ...tells, id: N(s.gone), time: s.goneAt, by: N(s.goneBy), how: 'removed' });
     }
     // every name, and what of the rest its reader may open: a step they may not, or that is none any more to them, is left out
     const lists = c => Object.values(c.did || {}).flat(), who = [...new Set(out.flatMap(c => [c.by, c.whose, ...Object.entries(c.did || {}).flatMap(([kind, list]) => (kind === 'step' ? [] : list.map(x => x.id)))]).filter(Boolean))];
