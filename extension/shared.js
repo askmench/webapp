@@ -85,6 +85,8 @@ export function strongPassword(length = 20) {
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // An entity's picture as Mench keeps it: an address, an emoji or icon classes. Anything but an address is shown as a letter here.
+/** a handle, which leads to its entity on Mench as every handle does there (page/handles.js) @param {string} base the address of Mench @param {string} h */
+export const leads = (base, h) => (h ? '<a class="at" href="' + esc(String(base || '').replace(/\/+$/, '') + '/@' + encodeURIComponent(h)) + '" target="_blank">@' + esc(h) + '</a>' : '@');
 export function avatar(u, size = 28) {
   const cover = String((u && u.cover) || ''), name = String((u && (u.name || u.handle)) || '?');
   if (/^https:\/\/[^\s"'<>]+$/.test(cover)) return '<img class="av" data-l="' + esc(name.replace(/^@/, '').slice(0, 1).toUpperCase()) + '" src="' + esc(cover) + '" alt="" width="' + size + '" height="' + size + '" referrerpolicy="no-referrer">';

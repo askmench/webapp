@@ -1540,6 +1540,8 @@ async function sendText(to, body, site, code = true) {
   went('text', 'texts go out through the connection @' + via.conn.handle);
   return sent && sent.sid;
 }
+// Which of these names an entity goes by today that this reader may see: a page asks it of the handles it shows (page/handles.js), and an email of those it says
+const goesBy = async (named, me) => (named.length ? (await mench.entities(q, { named, ...(opensAny(me) ? {} : { if: FILE_SEEN('u', me ? me.id : 0) }) }, 'lower(u.handle) AS h')).map(u => u.h) : []);
 // Every email to a member but a sign-in code goes out here, and each can be stopped with one press. `kind`: which of @EmailsYouGet it is; `one`: who
 // sends it, where that can be stopped by itself (apps/7817864.reach.js). It says at its foot how to stop it, and in its headers how a
 // mail service's own Unsubscribe does. Gives '' when it was sent, else why it was not, in a word (reach.WHY): they keep no address,
@@ -1549,13 +1551,14 @@ async function writeTo(id, { kind, one = '', subject, text, html = '', site = HO
   const all = (await contactsOf(EMAIL, Number(id))).map(siteKey.email).filter(Boolean); let to = '';
   for (const a of all) if (!(await reach.never(a))) { to = a; break; }      // the newest of theirs that takes mail
   if (!to) return all.length ? 'nomail' : 'noaddress';
-  await mailOut(to, { subject, text, html, link: hostOf(site) + '/api/stop/' + await reach.token(Number(id), kind, one), site }, 'member ' + id + ' (' + kind + ')');
+  await mailOut(to, { subject, text, html, link: hostOf(site) + '/api/stop/' + await reach.token(Number(id), kind, one), site }, 'member ' + id + ' (' + kind + ')', Number(id));
   if (kind !== 'newsletters') await reach.wentOut(id, 'email', kind);      // (who got one of a list, its sending says: apps/7817951.js)
   return '';
 }
 // ...with the way to stop it: `link`, under the words and in the headers. Where that opens a page that asks for the address (`asks`), no mail service is told that it can press it by itself. `who`: for the log of a copy, where nothing is sent
-async function mailOut(to, { subject, text, html = '', link, asks = false, site = HOME }, who) {
-  const m = mail.stoppable({ text, html, link }); if (asks) m.headers.length = 1; if (DEV) return console.log('[dev] email for ' + who + ': ' + subject + '\n' + m.text);
+// (`reader`: the member it goes to. A handle in it that an entity goes by, and that they may see, leads there)
+async function mailOut(to, { subject, text, html = '', link, asks = false, site = HOME }, who, reader = 0) {
+  const said = mail.names(html || text), m = mail.stoppable({ ...mail.leads({ text, html }, new Set(said.length ? await goesBy(said, { id: reader }).catch(() => []) : []), hostOf(site || HOME)), link }); if (asks) m.headers.length = 1; if (DEV) return console.log('[dev] email for ' + who + ': ' + subject + '\n' + m.text);
   await sendEmail(to, subject, m.text, site || HOME, m.html, m.headers);
 }
 /* ---------- the site key, and a member's email and phone number (see sitekey.js) ---------- */
@@ -2299,7 +2302,7 @@ const fields = fieldLines({ q, pub, made, idsOf: born.idsOf, source: (...a) => a
   write: async (site, me, body, how) => { if (!mayField(me.id)) throw manyChanges(); return writeIntent(site, me, body, how); },
   again: async id => { const [c] = await present(await mench.intents(q, { id, given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open`)); return c ? { now: { title: c.title, text: c.text, known: c.known, edits: c.edits } } : {}; } });
 const merging = require('./apps/7688806')({ pool, q, pub, Refuse: pub.Refuse, born, ENTITY: ID.ENTITY, REMOVAL: pub.REMOVAL,
-  holdsAll: async id => ADMINS.has(Number(id)) || await holds(Number(id), 'SuperpowerOfIdeation').catch(() => true),
+  holdsAll: async id => ADMINS.has(Number(id)) || (await holds(Number(id), 'SuperpowerOfIdeation').catch(() => true) && await isMember(Number(id)).catch(() => true)),      // (an app that stands under it is shut to whoever has it not, and holds nothing)
   extraNames: async () => Object.keys((await legend()).words).filter(k => /^icon/.test(k)),
   uniqueFields: () => uniq.fields(), lent: id => byLink.has(id),
   // who merges: whoever may take that key action, apps and the entities the code knows by name included
@@ -3429,8 +3432,7 @@ const READS = new Map(Object.entries({
     entity: (site, me, arg, rest, req) => api.entity(site, rest.join('/'), me, arg('tab'), arg('before'), arg('type'), listAsked(arg, req)), source: (site, me, arg, rest) => api.source(site, rest.join('/'), me),
     tree: (site, me, arg, rest) => api.tree(site, rest.join('/'), me), discover: (site, me, arg, rest) => api.discover(site, rest.join('/'), me), document: (site, me, arg, rest) => documents.read(site, rest.join('/'), me), sheet: (site, me, arg, rest) => api.sheet(site, rest.join('/'), me),
     // (which of these names an entity goes by today that this reader may see: a handle that a page shows leads there, page/handles.js)
-    handles: async (site, me, arg) => { const named = String(arg('name') || '').toLowerCase().split(',').filter(h => /^[a-z0-9_]{1,55}$/.test(h)).slice(0, 100);
-      return { ok: true, handles: named.length ? (await mench.entities(q, { named, ...(opensAny(me) ? {} : { if: FILE_SEEN('u', me ? me.id : 0) }) }, 'lower(u.handle) AS h')).map(u => u.h) : [] }; },
+    handles: async (site, me, arg) => ({ ok: true, handles: await goesBy(String(arg('name') || '').toLowerCase().split(',').filter(h => /^[a-z0-9_]{1,55}$/.test(h)).slice(0, 100), me) }),
     names: (site, me, arg) => api.names(site, some(arg, 'q', 'kind'), me), glance: (site, me, arg) => api.glance(site, some(arg, 'intent', 'entity'), me), peek: (site, me, arg) => api.peek(site, some(arg, 'intent', 'entity', 'what'), me),
     mine: (site, me, arg) => social.mine(me, String(arg('ids') || '').split(',')), order: (site, me, arg, rest) => told(orderRead(me, decodeURIComponent(rest[0] || ''))),
     points: async (site, me, arg, rest) => { const [u] = rest[0] ? await mench.entities(q, { named: rest[0].replace(/^@/, '') }, 'id') : me ? [me] : [];      // (a person's alone: an AI model and a site write intents too)

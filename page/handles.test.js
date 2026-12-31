@@ -88,8 +88,8 @@ const face = h => el('a', { href: '/@' + h }, 'A'), LINK = (h, says = '@' + h) =
     const { files } = require('../pageparts'), root = path.join(__dirname, '..'); assert.deepStrictEqual(files().filter(f => f !== 'page/handles.js' && /data-leads|dataset\.leads/.test(fs.readFileSync(path.join(root, f), 'utf8'))), [], 'a press there would lead to an entity of that name');
   });
   await test('the server says which names an entity goes by today that the reader may see, a hundred at once at the most', async () => {
-    const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), from = server.indexOf('    handles: async (site, me, arg)'), cut = server.slice(from, server.indexOf('\n    names: (site', from)), asked = [];
-    const { handles } = new Function('mench', 'q', 'opensAny', 'FILE_SEEN', 'return {' + cut + '};')({ entities: async (q, where) => { asked.push(where); return where.named.filter(h => h !== 'nobody').map(h => ({ h })); } }, null, me => !!(me && me.any), (a, id) => 'seen by ' + id), say = (me, name) => handles({}, me, () => name);
+    const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), from = server.indexOf('    handles: async (site, me, arg)'), cut = server.slice(from, server.indexOf('\n    names: (site', from)), by = /const goesBy = async .*/.exec(server)[0], asked = [];
+    const { handles } = new Function('mench', 'q', 'opensAny', 'FILE_SEEN', by + '\nreturn {' + cut + '};')({ entities: async (q, where) => { asked.push(where); return where.named.filter(h => h !== 'nobody').map(h => ({ h })); } }, null, me => !!(me && me.any), (a, id) => 'seen by ' + id), say = (me, name) => handles({}, me, () => name);
     assert.deepStrictEqual(await say({ id: 7 }, 'Ana,nobody,o\'x,,Ben_2'), { ok: true, handles: ['ana', 'ben_2'] }); assert.deepStrictEqual(await say(null, ''), { ok: true, handles: [] }); await say({ id: 1, any: true }, 'ana'); await say(null, Array.from({ length: 130 }, (_, i) => 'n' + i).join(','));
     assert.deepStrictEqual(asked.map(w => [w.named.length, w.if]), [[3, 'seen by 7'], [1, undefined], [100, 'seen by 0']]);
   });

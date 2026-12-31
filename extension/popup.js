@@ -2,7 +2,7 @@
 // Mench for Chrome: the window under the toolbar button. Connected, it shows the credentials the vault keeps for the site
 // in front (fill one in, or copy its user name or password), a search through all of them, a way to add one, Snap, and Save
 // (the page in front, or what is selected on it, opened on Mench as an intent to keep in the member's context).
-import { esc, avatar, strongPassword, openPanel } from './shared.js';
+import { esc, avatar, leads, strongPassword, openPanel } from './shared.js';
 import { siteOf, fit, matchesFor } from './site.js';
 import { waits } from './again.js';
 import { Tx, Hx, ready } from './words.js';
@@ -51,7 +51,7 @@ function drawSignedOut() {
 function draw() {
   if (!state.connected) return drawSignedOut();
   const m = state.member || {};
-  $('who').innerHTML = avatar(m, 24) + '<span>@' + esc(m.handle || '') + '</span>';
+  $('who').innerHTML = avatar(m, 24) + '<span>' + leads(state.server, m.handle) + '</span>';
   const here = tab && /^https?:/.test(tab.url || '') ? tab.url : '', at = here ? siteOf(here) : null;
   const rows = state.rows, mine = here ? matchesFor(rows, here) : [];
   const w = words.trim().toLowerCase().split(/\s+/).filter(Boolean), found = w.length ? rows.filter(r => w.every(x => (r.title + ' ' + r.url + ' ' + r.username).toLowerCase().includes(x))) : rows;

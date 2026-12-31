@@ -43,8 +43,6 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    // whoever signs in by an email or a phone is one person (apps/3904955.js)
-    { handle: 'TestNobodyStandsTwice', name: 'Nobody Stands Twice', cover: 'far fa-people-arrows', under: [['TestPrivate', 20]], bio: 'Two {entities} that share an email address or {a phone number} are one person, since that is what somebody signs in by. The one is merged into the other: Merge is in the menu of each. Or they are two people who share a line, and then the one blocks {@UniquePerUser}, which says so.' },
     // two people of a space write to each other in it (spaces.js, beside)
     { handle: 'WhoRunsReadsMessages', name: 'Read by Whoever Runs the {Space}', cover: 'far fa-eye', under: [['Interface']], bio: 'What two people of {a space} write to each other in {Messages} is read by whoever runs that {space} too. The line over the box says who will read it before it is sent, and the lock of each {message} says it after. Taken away, what they write from then on is read by the two alone.' },
     // the phone apps of a site, so that its links open them (apps/3901682.phone.js)
@@ -59,16 +57,12 @@ module.exports = {
     { handle: 'GenieHomeSmallWords', name: 'Passed over', cover: 'far fa-text-size', under: [['GenieHomeMarks', 4]], bio: 'Opens the line with the small words of a question, which say nothing of what a {guest} asks. One typed on {Genie} Home is found by its other words.' }
   ],
   /** @type {any[][]} */ links: [
-    ['NotesMenus', 'OnlyItsWriterAdds', 6],
-    ['OnlyItsWriterAdds', 'Loops', 1], ['OnlyItsWriterAdds', 'Skill', 2], ['OnlyItsWriterAdds', 'Skills', 3], ['OnlyItsWriterAdds', 'AppPage', 4], ['OnlyItsWriterAdds', 'ConnectorSpeaksTo', 5]
   ],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ apart: [
     // what is kept follows every interaction (memory.js), so nothing asks after how long it is read again
     ['IntentLimits', 'MinutesPointsAreKept'], ['GenieLimits', 'SecondsTheLawIsKept'],
-    // Duplicate Contacts has nothing left to show, and is no app any more. It stays the app that what was done in it was done through
-    ...['apps', 'AppsSetUp', 'InputsNothing', 'RequireMemberApps', 'SuperpowerOfIdeation', 'MayMergeEntities', 'CountDuplicates'].map(list => [list, 'DuplicateContacts']), ['NumbersOfHowMany', 'CountDuplicates'], ['Menus', 'DuplicateContactsMenus'],
-    ...['DuplicatesOnAPage', 'DuplicatesMergedAtOnce', 'DuplicatesLeftForLater'].map(number => ['IntentLimits', number])],
+  ],
   /** @type {any[][]} */ moved: [],
   /** @type {any[][]} */ merged: [],
   /** @type {any[][]} */ his: [],
@@ -104,9 +98,6 @@ module.exports = {
     { intent: 'ShareAnIntentAnywhere', was: "A limited intent shows only the name of its site.", now: "A limited {intent} shows only the name of its site.\nEvery site that runs on this {Mench} shows it, and each tells search engines which address is its own: the one at the site it was written on." },
     // two more things that are kept: which emails and texts went out (apps/7817864.reach.js, wentOut), and the day a key was last used (apps/3901682.keys.js). The owner read both lines before they were
     { intent: 'PrivacyWhatWeKeep', was: 'All of this is kept as a list of', now: '- Emails and texts we send you: which one it was and when it went. Not what it said.\n- Keys you make for other apps: the day each was last used.\nAll of this is kept as a list of' },
-    { handle: 'SeePrivateReply', was: 'to let them read and manage it, whatever its limits.', now: 'to let them read it, change its words and manage it, whatever its limits.' },
-    { intent: 'DuplicateFinderFindWhatStandsThereTwice', by: '', was: '@DuplicateContacts the contacts that share an email, a phone or a name\n', now: '' },
-    { intent: 'DuplicateFinderFindWhatStandsThereTwice', by: '', was: '#DuplicateContactsListDuplicateContacts\n#DuplicateContactsMergeContacts\n#DuplicateContactsKeepContactsApart\n\n', now: '' },
     // Genie AI answers from the listing and the stay where no skill fits, leaves only the rest to a person, and says which facts it went by (apps/7704294.js)
     { intent: 'AnswerAGuestFromOneSkill', by: '', was: 'If none answers it, there is no skill.', now: 'If none answers it, there is no {skill}, and step 4 says what to do.' },
     { intent: 'AnswerAGuestFromOneSkill', by: '', was: '4. Say how sure you are, from 0 to 100, that this skill answers what the guest asked and that your reply says nothing beyond the skill and the facts.', now: '4. If no {skill} answers it, see whether what is known about the property and the stay does. Where it does, write the {reply} from that alone, by the same rules: in the language the {guest} writes in, short and warm, and nothing that does not stand there. Where it answers a part of what they ask, write that part, say in one short line that somebody comes back to them on the rest, and name the rest in "person". Where it answers none of it, the {reply} is empty, and "person" says what is asked: never write one that only puts them off. A refund, an exception, a change of the stay, or a price that does not stand there is always left to a person.\n5. Say how sure you are, from 0 to 100, that this {skill}, or what is known where there is none, answers what the {guest} asked, and that your {reply} says nothing beyond it.' },

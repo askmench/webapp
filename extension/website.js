@@ -7,7 +7,7 @@
 //   kept        how far it is and what was found, in this browser. Closed, it goes on from the same page the next time
 //   put         nothing is on Mench until they say so: all of it at once, or page by page in the panel of Snap (snap.js, ?kept=)
 //   again       the same pages once more, at a press or after some days. What their words come to says which are new or changed, which is free; those are read at a press
-import { api, server, account, esc, avatar } from './shared.js';
+import { api, server, account, esc, avatar, leads } from './shared.js';
 import { extract, analyze, canonical } from './read.js';
 import { belong } from './again.js';
 import { fetched, inside } from './ask.js';
@@ -208,7 +208,7 @@ async function begin() {
   if (!(await alone())) return one(Hx('SayItIsOpenInAnotherTab', "It is open in another tab"), Hx('SayGoOnThereOrCloseThatOneFirst00ie', "Go on there, or close that one first."), '<button class="pillbtn" data-do="retry">' + Hx('SayTryAgain', "Try again") + '</button>');
   const a = await account(); me = a && a.member;
   if (!a) return one(Hx('SayConnectThisBrowserToMench3hm0', "Connect this browser to {Mench}"), Hx('SayThenAWholeWebsiteCanBeReadPageByPage7xih', "Then a whole website can be read, page by page."), '<button class="pillbtn" data-do="connect">' + Hx('SayConnectToMench7nc1', "Connect to {Mench}") + '</button>');
-  if (me) $('who').innerHTML = avatar(me, 26) + '<span>@' + esc(me.handle) + '</span>'; W = { ...fresh(), ...((await box.get(KEY))[KEY] || {}) }; now = { wait: true }; draw();
+  if (me) $('who').innerHTML = avatar(me, 26) + '<span>' + leads(base, me.handle) + '</span>'; W = { ...fresh(), ...((await box.get(KEY))[KEY] || {}) }; now = { wait: true }; draw();
   try {
     look = await snap('look', { url: new URL('/', start).toString(), names: [], size: 9000 }); if (await belong(look.of)) W = fresh(); W.days = look.site.days; if (!W.mode) W.mode = look.model ? 'ai' : 'free'; if (!W.who) W.who = look.first === 'me' || look.spaces.some(s => s.handle === look.first) ? look.first : 'all';
     if (!W.name) { const r = await fetched(new URL('/', start).toString()).catch(() => null); if (r && r.status < 300) { const got = extract({ html: r.text, url: r.url }), p = analyze(got); W.name = p.website; W.icon = /^https:/.test(got.icon) ? got.icon : ''; } }

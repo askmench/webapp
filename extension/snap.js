@@ -9,7 +9,7 @@
 //   put      what they left ticked. Undo takes all of it back
 // While it is open the ideas are marked in the page itself (mark.js).
 // ?kept= shows one page of a website that was read page by page (website.js), as it is kept in this browser until its reader puts it on Mench.
-import { api, server, account, esc, avatar } from './shared.js';
+import { api, server, account, esc, avatar, leads } from './shared.js';
 import { extract, analyze } from './read.js';
 import { openTo } from './open.js';
 import { inPage, YELLOW } from './mark.js';
@@ -236,7 +236,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.menu) { 
 (async () => {
   if (KEPT || !(await chrome.tabs.getCurrent())) document.body.classList.add('beside');      // (Chrome's own panel has its own head, with its own cross)
   await ready(); base = await server(); const a = await account(); me = a && a.member; document.title = Tx('SayMench', "{Mench}"); $('home').title = Tx('SayOpenMench678a', "Open {Mench}"); $('home').querySelector('span').textContent = Tx('SayMench', "{Mench}"); $('close').setAttribute('aria-label', Tx('SayClose', "Close"));
-  $('who').innerHTML = me ? face(me, 22, true) + '<span>@' + esc(me.handle) + '</span>' : ''; $('home').onclick = e => { e.preventDefault(); chrome.tabs.create({ url: base }); }; $('close').onclick = () => window.close();
-  chrome.storage.onChanged.addListener(async c => { if (c.token) { const b = await account(); me = b && b.member; $('who').innerHTML = me ? face(me, 22, true) + '<span>@' + esc(me.handle) + '</span>' : ''; if (me) start(); } });
+  $('who').innerHTML = me ? face(me, 22, true) + '<span>' + leads(base, me.handle) + '</span>' : ''; $('home').onclick = e => { e.preventDefault(); chrome.tabs.create({ url: base }); }; $('close').onclick = () => window.close();
+  chrome.storage.onChanged.addListener(async c => { if (c.token) { const b = await account(); me = b && b.member; $('who').innerHTML = me ? face(me, 22, true) + '<span>' + leads(base, me.handle) + '</span>' : ''; if (me) start(); } });
   start();
 })();

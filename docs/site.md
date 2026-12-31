@@ -24,7 +24,7 @@ Wherever a page shows `@Handle`, a press on it opens that entity, and resting on
 - **Left as it is:** a handle on a button that does something (`.btn`, and every button that says neither of the two), in what is chosen from (`role` option, listbox or menu, a list of answers), in a field, and in a piece of code (`<pre>`).
 - **From a window** that only shows, the window closes and the page goes there. From one with something to fill in, and from a walk, the entity opens in a tab beside it, so that nothing is lost.
 - **Which words are handles** Mench says. A name that something on the page leads to is one, and of any other the page asks once (`GET /api/handles?name=ana,ben`, which gives those that an entity goes by today and this reader may see). A word nobody goes by stays a word.
-- An email that is plain text, and the extension, write a handle as text.
+- **In an email** it leads there too (`leads` in `apps/7817864.js`): an email that names an entity goes out in a written form beside its plain text, and one that names nobody as plain text alone. In the windows of Mench for Chrome a handle opens its entity in a tab (`leads` in `extension/shared.js`).
 
 ## Administrators
 

@@ -129,6 +129,11 @@ function unzip(buf) {
     const w = await import('data:text/javascript,' + encodeURIComponent(fs.readFileSync(path.join(EXT, 'words.js'), 'utf8'))); await w.ready(); delete global.chrome;
     assert.deepStrictEqual([w.Tx('SayA', 'Was {}', 1, 2), w.Hx('SayA', 'Was {}', '<i>1</i>', 2), w.Mx('SayA', 'Was {}', 1, 2), w.Tx('SayB', 'Was {}', 1), w.Hx('SayB', 'It\'s {}')], ['Now <b>1</b> of 2', 'Now &lt;b&gt;<i>1</i>&lt;/b&gt; of 2', 'Now <b>1</b> of 2', 'Was 1', 'It&#39;s ']);
   });
+  await test('a handle in its windows opens the entity on Mench', async () => {
+    const shared = fs.readFileSync(path.join(EXT, 'shared.js'), 'utf8'), line = shared.slice(shared.indexOf('export const leads'), shared.indexOf('export function avatar')), esc = /export const (esc = .*)/.exec(shared)[1], { leads } = await import('data:text/javascript,' + encodeURIComponent('const ' + esc + '\n' + line));
+    assert.deepStrictEqual([leads('https://mench.com/', 'Ana'), leads('https://mench.com', '')], ['<a class="at" href="https://mench.com/@Ana" target="_blank">@Ana</a>', '@']);
+    for (const f of ['popup.js', 'snap.js', 'website.js', 'passwords.js', 'unlock.js']) assert.ok(!/>@' \+ esc\(/.test(fs.readFileSync(path.join(EXT, f), 'utf8')), f + ' writes a handle that leads nowhere');
+  });
   await test('Save to my context: the extension opens the site with what would be kept after the #, and sends nothing itself', async () => {
     const shared = fs.readFileSync(path.join(EXT, 'shared.js'), 'utf8'), src = shared.slice(shared.indexOf('export function keepAddress'), shared.indexOf('export async function server'));
     const { keepAddress } = await import('data:text/javascript,' + encodeURIComponent(src));

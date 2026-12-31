@@ -8,7 +8,7 @@
 //                              the page of all of them, ?wait=1 asks only once it is pressed (it was just locked).
 //   ?fill=<word>               one that goes into a page once the passkey was given, for a member who wants to be asked each time
 //   ?ask=<id>                  an AI model asks to sign in (asks.js): who, where and why is said here, and the passkey is asked for each time, once it is pressed
-import { esc, avatar, server, account } from './shared.js';
+import { esc, avatar, leads, server, account } from './shared.js';
 import { newKey, printOf, wrap, unwrap, newCode, readCode, stretch, random, b64, unb64, ROUNDS } from './seal.js';
 import { askPasskey, makePasskey, lockName } from './ways.js';
 import { codeOf } from './code.js';
@@ -49,7 +49,7 @@ const wayName = () => { const os = String((navigator.userAgentData || {}).platfo
 const codeBox = code => '<div class="code">' + code.split('-').map(p => '<span>' + esc(p) + '</span>').join('') + '</div>';
 async function sheet(code) {
   const old = document.querySelector('.sheet'); if (old) old.remove(); const s = document.createElement('div'); s.className = 'sheet';
-  s.innerHTML = '<h1>' + Hx('SayTheRecoveryCodeOfMyMenchVault8pul', "The recovery code of my {Mench} {vault}") + '</h1><p>@' + esc(((await account()).member || {}).handle || '') + ' · ' + esc(new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })) + '</p>' + codeBox(code)
+  s.innerHTML = '<h1>' + Hx('SayTheRecoveryCodeOfMyMenchVault8pul', "The recovery code of my {Mench} {vault}") + '</h1><p>' + leads(await server(), ((await account()).member || {}).handle) + ' · ' + esc(new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })) + '</p>' + codeBox(code)
     + '<p>' + Hx('SayItOpensMyPasswordsWhenNoComputerOfMineCanNob1ehy', "It opens my passwords when no computer of mine can. Nobody can make another one for me, {Mench} included.") + '</p><p>' + Hx('SayToUseItOpenMenchForChromePressOpenMyPassword1dxb', "To use it: open {Mench for Chrome}, press {[Open my passwords]}, then {[Use my recovery code]}.") + '</p>';
   document.body.appendChild(s);
 }
