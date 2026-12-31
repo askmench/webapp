@@ -118,14 +118,14 @@ function taken(body) {
 // A message that came in is in the name of whoever wrote it; one that went out names whom it is for.
 function chat(raw) {
   if (!raw || !raw.id) return null;
-  const their = phoneOf(raw.their), wa = userOf(raw.wa), name = text(raw.name) || '', called = name && their ? name + ' (' + their + ')' : name || their || Sx('SaySomeoneOnWhatsApp2loc', "Someone on {WhatsApp}"), person = their || wa ? { ...(their ? { phone: their } : {}), ...(wa ? { wa } : {}), name } : null;
+  const our = phoneOf(raw.our), their = phoneOf(raw.their), wa = userOf(raw.wa), name = text(raw.name) || '', called = name && their ? name + ' (' + their + ')' : name || their || Sx('SaySomeoneOnWhatsApp2loc', "Someone on {WhatsApp}"), person = their || wa ? { ...(their ? { phone: their } : {}), ...(wa ? { wa } : {}), name } : null;
   const msgs = (Array.isArray(raw.msgs) ? raw.msgs : []).filter(m => m && m.id && m.words).map(m => {
     const side = m.side === 'out' || m.side === 'note' ? m.side : 'in';
     return { id: String(m.id), at: N(m.at) || undefined, side, from: side === 'in' ? person : m.by || null, to: side === 'out' && person ? [person] : [], lines: m.lines,
       text: '[' + [stamped(m.at), side === 'in' ? called : side === 'note' ? Sx('SayWhatsApp7zy8', "{WhatsApp}") : m.who ? Sx('SayTo22du', "{} to {}", m.who, called) : Sx('SayTo4wrm', "To {}", called), m.how || Sx('SayWhatsApp7zy8', "{WhatsApp}")].filter(Boolean).join(' · ') + ']\n' + m.words };
   });
   if (!msgs.length) return null;
-  return { id: String(raw.id), title: called, msgs, lang: 'en', stamp: String(msgs[msgs.length - 1].id), fields: { Phone: their || undefined, ViaNumber: phoneOf(raw.our) || undefined, WhatsAppUser: wa || undefined }, options: {}, links: phoneOf(raw.our) ? { PhoneNumbers: [phoneOf(raw.our)] } : {} };
+  return { id: String(raw.id), title: called, msgs, lang: 'en', stamp: String(msgs[msgs.length - 1].id), fields: { Phone: their || undefined, ViaNumber: our || undefined, WhatsAppUser: wa || undefined }, options: {}, links: our ? { PhoneNumbers: [our] } : {} };
 }
 
 // Does a call carry the signature the app secret gives its body? `raw` is the body exactly as it arrived.
@@ -175,7 +175,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, version = VERSIO
         if (!res) { if (method !== 'GET' || attempt >= 3) throw new PmsError(Sx('SayWhatsAppDidNotAnswer56c9', "{WhatsApp} did not answer"), { kind: 'network', path }); await sleep(800 * attempt); continue; }
         let j = null; try { j = got ? JSON.parse(got) : null; } catch (e) { j = null; }
         if (res.status >= 200 && res.status < 300) { if (got && j === null) throw new PmsError(Sx('SayWhatsAppAnsweredWithSomethingThatIsNotJSON28y8', "{WhatsApp} answered with something that is not JSON"), { kind: 'error', path, status: res.status }); return j; }
-        const err = j && j.error && typeof j.error === 'object' ? j.error : {}, code = N(err.code) || 0, clean = s => [tok, secret, proof].filter(Boolean).reduce((x, k) => x.split(k).join('…'), String(s || '').replace(/\s+/g, ' ').trim().slice(0, 200));
+        const err = j && j.error && typeof j.error === 'object' ? j.error : {}, code = N(err.code) || 0, clean = s => [tok, secret, proof, body?.webhook_configuration?.verify_token].filter(Boolean).reduce((x, k) => x.split(k).join('…'), String(s || '')).replace(/\s+/g, ' ').trim().slice(0, 200);
         if (res.status === 429 || [4, 80007, 130429, 131056].includes(code)) {
           lane.limited++; lane.until = Math.max(lane.until, now() + Math.min(60, 3 * attempt) * 1000);
           if (attempt >= 5 || method !== 'GET') throw new PmsError(told({ code }) || Sx('SayWhatsAppKeptRefusingForBeingAskedTooOften2xm6', "{WhatsApp} kept refusing for being asked too often"), { kind: 'busy', path, status: res.status, code });
