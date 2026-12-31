@@ -46,18 +46,7 @@ module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [...law.entities,
     // whose doing it is where Claude writes on Mench for a member, in that member's own browser (apps/6287.layer.js)
-    { handle: 'AppsThatActForAMember', name: '{Apps} That Act for {a Member}', cover: 'far fa-hand-holding-hand', named: 'apps', under: [['AppsMenus', 25]], bio: 'What {an app} listed here does on {Mench} for whoever asked it to, in that person\'s own browser, is written as that person, and names this {app}, whichever page or window of the {site} it went through.' },
-    // what a phone app holds of Mench, and what is taken from one (apps/3901682.phone.js)
-    { handle: 'PhoneLimits', name: 'Phone App Limits', cover: 'far fa-mobile-screen', under: [['NumbersThatDecide', 19]], bio: 'What a phone app keeps of {Mench} so that it works without signal, for how long, and how large a photo is that is taken in it.' },
-    { handle: 'DaysOfTasksOnAPhone', name: 'Days of {Tasks} on a Phone', cover: 'far fa-square-check', under: [['PhoneLimits', 1, '7']], bio: 'For how many days ahead a phone app holds the {tasks} of its {member}. The late ones and those without a day are always there.' },
-    { handle: 'DaysOfMessagesOnAPhone', name: 'Days of {Messages} on a Phone', cover: 'far fa-paper-plane', under: [['PhoneLimits', 2, '30']], bio: 'For how many days back a phone app holds the {messages} of its {member}.' },
-    { handle: 'HeldByAPhone', name: '{Intents} on a Phone', cover: 'far fa-hashtag', under: [['PhoneLimits', 3, '10,000']], bio: 'How many {intents} a phone app holds at the most. The {entities} these name come with them.' },
-    { handle: 'SentToAPhoneAtOnce', name: 'Sent to a Phone at Once', cover: 'far fa-arrow-down-to-line', under: [['PhoneLimits', 4, '1,000']], bio: 'How many {intents} and {entities} a phone app is sent at a time.' },
-    { handle: 'DaysAPhoneShowsItsCopy', name: 'Days a Phone Shows Its Copy', cover: 'far fa-signal-slash', under: [['PhoneLimits', 5, '3']], bio: 'For how many days a phone app that has not reached {Mench} shows what it holds. After that it shows nothing until it is connected again, so that a right that was taken back ends on the phone too.' },
-    { handle: 'DaysAPhoneMayWaitToSend', name: 'Days a Phone May Wait to Send', cover: 'far fa-arrow-up-from-line', under: [['PhoneLimits', 6, '14']], bio: 'What was done in a phone app without signal is written on {Mench} once it is connected again, as long as it is no older than this many days.' },
-    { handle: 'MinutesBeforeATaskIsRemindedOf', name: 'Minutes Before {a Task} Is Reminded Of', cover: 'far fa-alarm-clock', under: [['PhoneLimits', 7, '30']], bio: 'How many minutes before {a task} starts a phone app reminds its {member} of it, with signal or without.' },
-    { handle: 'PixelsOfAPhotoTakenInTheApp', name: 'Pixels of a Photo Taken in the App', cover: 'far fa-camera', under: [['PhoneLimits', 8, '1600']], bio: 'How many pixels the longer side of a photo has that is taken in a phone app.' },
-    { handle: 'QualityOfAPhotoTakenInTheApp', name: 'Quality of a Photo Taken in the App', cover: 'far fa-image', under: [['PhoneLimits', 9, '75']], bio: 'How fine a photo is that is taken in a phone app, from 1 to 100. The finer, the longer it takes to send.' }
+    { handle: 'AppsThatActForAMember', name: '{Apps} That Act for {a Member}', cover: 'far fa-hand-holding-hand', named: 'apps', under: [['AppsMenus', 25]], bio: 'What {an app} listed here does on {Mench} for whoever asked it to, in that person\'s own browser, is written as that person, and names this {app}, whichever page or window of the {site} it went through.' }
   ],
   /** @type {any[][]} */ links: [...law.links,
     ['apps', 'ClaudeCode'], ['AppsThatActForAMember', 'ClaudeCode', 1]
@@ -91,10 +80,6 @@ module.exports = {
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [...law.skills,
-    // (apps/3901682.phone.js)
-    { key: 'KeepOnAPhoneOnlyWhatItsMemberMayRead', by: '', after: 'LetMenchDecideWhoMay', refs: ['API'], title: 'Keep on a phone only what its {member} may read, and stop showing it once {Mench} has not been reached for days',
-      when: 'Whenever a phone app keeps something, so that it works without signal.',
-      words: 'A phone app holds a copy of a few {intents} and {entities}, with the {links} between them: what its {member} needs these days, and may read. The copy can be thrown away and made again, so {Mench} stays the one place where anything is kept. The phone keeps no setting, no list and no word that {Mench} does not hold.\nWhat is done on the phone is written on {Mench} through the same code as on the {site}, as the {member}, with the rights they have at that moment, and with the time it was done.\nA right that is taken back ends on the phone as well. A copy that has not reached {Mench} for as many days as @@DaysAPhoneShowsItsCopy says is not shown any more, and signing out takes it off the phone.' }
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [...law.intents
   ]
