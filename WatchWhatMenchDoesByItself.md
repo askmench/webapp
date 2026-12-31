@@ -7,7 +7,7 @@ What the server does with nobody asking: it runs the loops of members, brings co
 - Whoever was given that right runs one now, or pauses it. They find them among the loops in Skills too.
 - Above them stands the server itself, and how long it has been up.
 
-#WatchWhatMenchDoesByItself @BackgroundView
+#WatchWhatMenchDoesByItself #SayTheNewNameEverywhere @BackgroundView
 
 ## Run every loop when its time comes
 
@@ -171,14 +171,6 @@ The ratings that came in are read for the reasons behind them, with the member's
 - @Loops 1800
 
 #ReadEveryNewRating @JobNewRatings
-
-## Say the new name wherever the old one stood
-
-When an entity or an intent is renamed, each description and intent that keeps its old name as text says the new one, written as whoever renamed it.
-
-- @Loops 15
-
-#SayTheNewNameEverywhere @JobFollowNames
 
 ## Keep the pictures we show
 
