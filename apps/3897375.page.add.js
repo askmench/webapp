@@ -8,11 +8,11 @@
      What is chosen stands beside the words and not in them (tk.add), so it is as it was once the task is added, and the next one
      needs its title and nothing else. It belongs to the list it was chosen in: another list has choices of its own, and words
      that are still being written take theirs along. What the words say themselves (@DueDate 2026-12-31, +@Ana) counts first. */
-  const addNone = () => ({ who: [], due: '', space: '', priv: null, me: null });
-  const addChose = () => !!(tk.add.who.length || tk.add.due || (tk.add.space && !wsHere()) || tk.add.priv !== null || tk.add.me !== null);
+  const addNone = () => ({ who: [], due: '', space: '', priv: null, me: null, repeats: null });
+  const addChose = () => !!(tk.add.who.length || tk.add.due || (tk.add.space && !wsHere()) || tk.add.priv !== null || tk.add.me !== null || tk.add.repeats);
   function addHere() {
     const at = tk.ws.toLowerCase(), a = tk.add; if (a.at === at) return;
-    if (!a.text.trim()) { const { who, due, space, priv, me } = a; tk.adds.set(a.at, { who, due, space, priv, me }); Object.assign(a, tk.adds.get(at) || addNone()); }
+    if (!a.text.trim()) { const { who, due, space, priv, me, repeats } = a; tk.adds.set(a.at, { who, due, space, priv, me, repeats }); Object.assign(a, tk.adds.get(at) || addNone()); }
     a.at = at;
   }
   const saysHandle = (text, h) => new RegExp('(^|[^A-Za-z0-9_.])[;:_|+]?@' + rxSafe(h) + '(?![A-Za-z0-9_])', 'i').test(text);
@@ -42,7 +42,7 @@
         + folk.map(u => { const on = tk.add.who.some(same(u)); return '<button type="button" class="tchip" data-taddwho="' + esc(u.handle) + '" aria-pressed="' + on + '" title="' + (on ? Hx('SayGivenToPressToTakeThemOff9vmz', "Given to @{}. Press to take them off", esc(u.handle)) : Hx('SayGiveTheTaskTo9jby', "Give the {task} to @{}", esc(u.handle))) + '">' + avatar(u, 'xs') + '<span>' + esc(shortName(u, folk)) + '</span></button>'; }).join('') + '</span>' : '')
       // when it is due, whether it is private, and the button that adds it come with the first words, or with what was chosen for the
       // task before: an empty box asks for nothing
-      + (text.trim() || chose ? '<span class="taddend">' + (chose ? '<button type="button" class="linkish" data-taddnone title="' + Hx('SayStartWithNothingChosen', "Start with nothing chosen") + '">' + Hx('SayClear', "Clear") + '</button>' : '') + '<button type="button" class="tcell f-due tadddue' + (due ? '' : ' none') + '" data-tfield="due" data-task="" aria-haspopup="dialog" aria-label="' + esc(W('DueDate')) + '" title="' + esc(W('DueDate')) + '">' + pic('DueDate', 'calendar') + '<span>' + esc(due ? dueLabel(due) : W('DueDate')) + '</span></button>'
+      + (text.trim() || chose ? '<span class="taddend">' + (chose ? '<button type="button" class="linkish" data-taddnone title="' + Hx('SayStartWithNothingChosen', "Start with nothing chosen") + '">' + Hx('SayClear', "Clear") + '</button>' : '') + '<button type="button" class="tcell f-due tadddue' + (due ? '' : ' none') + '" data-tfield="due" data-task="" aria-haspopup="dialog" aria-label="' + esc(W('DueDate')) + '" title="' + esc(W('DueDate')) + '">' + pic('DueDate', 'calendar') + '<span>' + esc(due ? dueLabel(due) : W('DueDate')) + '</span>' + repIcon(tk.add) + '</button>'
         + privBtn('data-tpriv', priv, !ws ? '' : priv ? Tx('SayKeptToItsPeopleThoseOfTheSpacesAboveItWhoeve5p4g', "Kept to {}: its people, those of the {spaces} above it, whoever it names and {administrators} can read it. Press to let everyone read it.", ws.name) : Tx('SayEveryoneCanReadItPressToKeepItTo8jrr', "Everyone can read it. Press to keep it to {}.", ws.name)) + '<button class="btn small" title="' + Hx('SayAddTheTaskCtrlOrAndEnter8dpb', "Add the {task} (Ctrl or ⌘ and Enter)") + '">' + Hx('SayAdd', "Add") + '</button></span>' : '');
     if (force || html !== tk.add.row) {
       row.innerHTML = html; tk.add.row = html;
@@ -213,11 +213,11 @@
       f.dataset.busy = '1'; msg.textContent = ''; taskSugClose(); taskPopClose();
       // what was chosen is written under its words (whom it is given to with +@: given.js)
       const r = await post('/api/tasks', { text: [text, ...tk.add.who.filter(u => !saysHandle(text, u.handle)).map(u => '+@' + u.handle)].join('\n'), mine: taskAddMine(text) && !givesMe(text) || undefined,
-        due: tk.add.due || undefined, space: (here || wsMine().find(w => w.handle === tk.add.space) || {}).handle || '', private: taskAddPriv(text) }).catch(() => null);
+        due: tk.add.due || undefined, repeats: tk.add.repeats || undefined, space: (here || wsMine().find(w => w.handle === tk.add.space) || {}).handle || '', private: taskAddPriv(text) }).catch(() => null);
       delete f.dataset.busy;
       if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerYourTaskIsStillHereT2646', "That did not reach the server. Your {task} is still here: try again"); return; }
       const title = (text.split('\n').find(l => l.trim()) || '').trim();
-      addKeep(text); f.elements.text.value = ''; taskAddSync(true);      // the box is free for the next one at once, before the list is read again
+      addKeep(text); tk.add.repeats = null; f.elements.text.value = ''; taskAddSync(true);      // the box is free for the next one at once, before the list is read again
       tk.focusAdd = true; await render();
       toast(Tx('SayAdded', "Added"), taskHref(r.hashtag), title.length > 40 ? title.slice(0, 40) + '…' : title);
       return;

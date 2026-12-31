@@ -34,7 +34,7 @@ test('the listing it is for stands right after its status, with what that one be
   assert.deepStrictEqual(rows(T({ about, text })).slice(0, 3).map(r => r[0]), ['TaskStatus', 'Listing', 'workspace']); assert.deepStrictEqual(second({ reports: { home } }), ['Listing', 'LOFT-5 LOFTS @ 12 Main · with LOFT-5B · Vancouver']);
   assert.deepStrictEqual(second({ about: [{ ...loft, handle: 'Unit5b', name: 'LOFT-5B' }], reports: { home } }), ['Listing', 'LOFT-5B LOFTS @ 12 Main · with LOFT-5 · Vancouver'], 'one of two listings of a home says the other'); assert.deepStrictEqual(second(), ['Listing', 'LOFT-5'], 'whoever may ask nothing for it reads its name');
   assert.deepStrictEqual(second({ about: [stay] })[0], 'workspace', 'a task for no listing has no such row'); assert.match(top(T({ about, text })), /<a href="\/@Unit5" data-glance="@Unit5">/);
-  const words = new Function('low', 'H', 'rich', 'editsOf', 'mediaOf', 'Hx', 'esc', 'coverIcon', cut('  const taskNames = ', '  function taskHome(t) {') + cut('  const REFS_ALONE = ', '  /* ---------- the tabs of a task') + ' return taskWords;')(low, same, html => ({ html, media: [] }), same, () => '', said, same, () => '');
+  const words = new Function('menuChoices', 'low', 'H', 'rich', 'editsOf', 'mediaOf', 'Hx', 'esc', 'coverIcon', cut('  const taskNames = ', '  function taskHome(t) {') + cut('  const REFS_ALONE = ', '  /* ---------- the tabs of a task') + ' return taskWords;')(() => [], low, same, html => ({ html, media: [] }), same, () => '', said, same, () => '');
   assert.deepStrictEqual([/LOFT-5|Unit5/.test(words(T({ about, text }))), /HM123/.test(words(T({ about, text }))), words(T({ about: [loft], text: '@Unit5' }))], [false, true, '']);
 });
 

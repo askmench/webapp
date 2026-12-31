@@ -2129,6 +2129,7 @@ const sets = require('./apps/7931624')({ q, made, works: {
   EmailWhoRunsTheirSpaces: { needs: ['erasing'], does: x => erasing.emailRunners(x.erasing) },
   BringThePayrollUpToDate: { needs: ['site', 'me', 'done'], does: x => payroll.follows(x.site, x.me, Number(x.done.id)) },      // (waited for: what a payroll paid is finished by the time it says that it was paid)
   EmailWhoMayErase: { needs: ['waits'], does: x => erasing.emailWhoMay(x.waits) },
+  MakeTheNextTask: { needs: ['site', 'done', 'closed'], does: x => tasks.again(x) },      // (waited for: whoever finished it is told when it comes again)
   WelcomeWhoComesIn: { needs: ['site', 'me'], does: x => greet.come(x.site, x.me) },
   TellWhoCouldTakeIt: { needs: ['me', 'task'], does: x => { freeTasks.stepped(x.me, x.task).catch(e => console.error('[tasks] nobody was told that task ' + x.task + ' is free: ' + quiet(e))); } }      // (never waited for)
 } });
@@ -2292,6 +2293,7 @@ const tasksWith = other => require('./apps/3897375')({ pool, q, pub, LIMITS, OPE
   spaceOrder: me => spacesApp.order(me),      // the spaces at the top of a member's list, in the order they gave them in Spaces
   reports: (me, refs) => reportsOf(me, refs),      // what can be reported of the home it names
   called: (me, rows) => calledFor(me, rows),      // what that home is called to them
+  as: (...a) => inNameOf(...a),               // the next of a task that repeats is written as whoever wrote the task
   ...other });      // (other: what a trial of it is handed instead)
 const tasks = tasksWith({});
 // A task nobody has: everybody in its space is told by the agent of their site, as somebody steps off it and when it starts soon (apps/3897375.free.js)

@@ -128,7 +128,7 @@
       + '<div class="tinfo">'
       + '<span class="ts">' + (canTake(t) ? takeBtn(t) : stateBtn(t)) + '</span>'
       + (t.start ? '<span class="tsa" title="' + esc(T_FIELD.start()) + '"><span class="tkey">' + pic('StartAfter', 'clock') + '</span>' + fieldCell(t, 'start') + '</span>' : '')
-      + '<span class="td" title="' + esc(T_FIELD.due()) + '">' + (t.due || t.dates ? (t.due ? '<span class="tkey">' + pic('DueDate', 'calendar') + '</span>' : '') + fieldCell(t, 'due', late) : '') + '</span>'
+      + '<span class="td" title="' + esc(T_FIELD.due()) + '">' + (t.due || t.dates ? (t.due ? '<span class="tkey">' + pic('DueDate', 'calendar') + '</span>' : '') + fieldCell(t, 'due', late) + repIcon(t) : '') + '</span>'
       + (t.tracked ? '<span class="tti">' + timeChip(t) + '</span>' : '')
       + (t.space || t.set ? '<span class="tw">' + fieldCell(t, 'space') + '</span>' : '')
       + '</div></li>';

@@ -71,6 +71,27 @@
   const wsAbove = w => { const out = []; for (let x = w && w.under ? wsBy(w.under) : null; x && !out.includes(x); x = x.under ? wsBy(x.under) : null) out.push(x); return out; };
   const wsWithin = handle => { const low = String(handle).toLowerCase(); return new Set([low, ...(tk.data ? tk.data.spaces : []).filter(w => wsAbove(w).some(x => x.handle.toLowerCase() === low)).map(w => w.handle.toLowerCase())]); };
   const wsDeep = (w, list) => wsAbove(w).filter(x => list.includes(x)).length;
+  /* ---------- a task that repeats (3897375.repeats.js) ----------
+     It is chosen under the calendar of its due date: never, on that day of every week, on that day of every month, or so many days after it was done. The days of a week can be several, each a press */
+  const repSays = r => r.way === 'after' ? (r.of[0] === 1 ? Tx('SayTheDayAfterItIsDone', "The day after it is done") : Tx('SayDaysAfterItIsDone7jtw', "{} days after it is done", r.of[0])) : r.way === 'month' ? Tx('SayEveryMonthOnDay5dgr', "Every month on day {}", listed(r.of.map(String))) : r.of.length > 6 ? Tx('SayEveryDay', "Every day") : Tx('SayOn4p7k', "On {}", listed([1, 2, 3, 4, 5, 6, 0].filter(d => r.of.includes(d)).map(d => menuSay('DaysOfTheWeek', d))));
+  const repOffers = p => { const d = p.sel || dayOf(new Date()), all = [{ way: 'week', of: [new Date(d + 'T12:00:00').getDay()] }, { way: 'month', of: [Number(d.slice(8))] }, { way: 'after', of: [30] }], at = p.rep ? all.findIndex(r => r.way === p.rep.way && (r.way === 'after' || String(r.of) === String(p.rep.of))) : -1; if (p.rep) { if (at < 0) all.unshift(p.rep); else all[at] = p.rep; } return all; };
+  const repField = p => '<label class="tcalt"><span>' + esc(W('TaskRepeats')) + '</span><select class="field" data-trep></select></label><div class="tcal trepw" role="group" data-trepw hidden></div><label class="tcalt" data-trepn hidden><span>' + Hx('SayDays', "Days") + '</span><input class="field" type="number" inputmode="numeric" min="1" max="3650" data-trepdays></label>';
+  function repDraw(p) {
+    const s = p.el.querySelector('[data-trep]'); if (!s) return; const all = p.offers = repOffers(p), days = p.el.querySelector('[data-trepdays]'), on = !!p.rep && p.rep.way === 'after';
+    s.innerHTML = '<option value="">' + Hx('SayNever', "Never") + '</option>' + all.map((r, i) => '<option value="' + i + '"' + (r === p.rep ? ' selected' : '') + '>' + esc(repSays(r)) + '</option>').join('');
+    p.el.querySelector('[data-trepn]').hidden = !on; if (on && days !== document.activeElement) days.value = p.rep.of[0];
+    const week = p.el.querySelector('[data-trepw]'), wide = !!p.rep && p.rep.way === 'week', had = week.contains(document.activeElement) ? document.activeElement.dataset.trepday : ''; week.hidden = !wide;
+    week.innerHTML = wide ? [1, 2, 3, 4, 5, 6, 0].map(d => '<button type="button" data-trepday="' + d + '" aria-pressed="' + p.rep.of.includes(d) + '" aria-label="' + esc(menuSay('DaysOfTheWeek', d)) + '">' + esc(menuSay('DaysInShort', d).slice(0, 2)) + '</button>').join('') : '';
+    if (had && wide) week.querySelector('[data-trepday="' + had + '"]').focus();
+  }
+  // what was chosen, written: on the task, with the day the calendar proposes where it had none, or beside the words of the task being typed
+  async function repSet(p, r) {
+    const due = !p.saved && p.sel ? taskPopValue(p) : '', was = p.rep; p.rep = r; if (due) p.saved = due;
+    if (!p.tag) { tk.add.repeats = r; if (due) taskAddDue(due); else taskAddSync(true); taskPopDraw(); return taskPopPlace(); }
+    taskPopDraw(); taskPopPlace(); if (!await taskEdit({ task: p.tag, repeats: r || '', ...(due ? { due } : {}) }, true) && tk.pop === p) { p.rep = was; if (due) p.saved = ''; taskPopDraw(); }
+  }
+  const repNext = r => whenSays(whenOf(r.next.due || r.next.start));      // when the next one is due, after one was done
+  const repIcon = t => t.repeats ? '<i class="trep" title="' + esc(repSays(t.repeats)) + '">' + pic('TaskRepeats', 'arrows-rotate') + '</i>' : '';
   const taskPopValue = p => p.sel ? p.sel + (p.time ? ' ' + p.time : '') : '';
   function taskPopClose(back) {
     const p = tk.pop; if (!p) return;
@@ -101,6 +122,7 @@
     if (what === 'due' || what === 'start') {
       // the month it opens on is the one its date is in, or this one, with today chosen for a due date not set yet
       const value = tag ? t[what] || '' : addField(($('tadd') || {}).value || '', H('DueDate')) || tk.add.due, today = dayOf(new Date()), at = value ? value.slice(0, 10) : today;
+      p.rep = what !== 'due' ? null : tag ? t.repeats || null : tk.add.repeats || null; p.reps = what === 'due' && (!tag || t.set);
       p.saved = value; p.sel = value ? value.slice(0, 10) : what === 'due' ? today : ''; p.time = value.length > 10 ? value.slice(11) : '';
       p.y = Number(at.slice(0, 4)); p.m = Number(at.slice(5, 7)) - 1;
     }
@@ -143,7 +165,8 @@
       return;
     }
     // a calendar: the month (calMonth), and an hour for whoever wants one
-    if (!p.drawn) { p.drawn = true; p.el.innerHTML = '<div data-tcalgrid></div><label class="tcalt"><span>' + Hx('SayTime', "Time") + '</span><input class="field" type="time" data-ttimeof aria-label="' + Hx('SayTheHourForADateThatHasOne51jj', "The hour, for a date that has one") + '" value="' + esc(p.time) + '"></label><div class="tcalb" data-tcalbtns></div>'; }
+    if (!p.drawn) { p.drawn = true; p.el.innerHTML = '<div data-tcalgrid></div><label class="tcalt"><span>' + Hx('SayTime', "Time") + '</span><input class="field" type="time" data-ttimeof aria-label="' + Hx('SayTheHourForADateThatHasOne51jj', "The hour, for a date that has one") + '" value="' + esc(p.time) + '"></label>' + (p.reps ? repField(p) : p.rep ? '<p class="hint">' + esc(repSays(p.rep)) + '</p>' : '') + '<div class="tcalb" data-tcalbtns></div>'; }
+    repDraw(p);
     const value = taskPopValue(p); p.el.querySelector('[data-tcalgrid]').innerHTML = calMonth(p);
     p.el.querySelector('[data-tcalbtns]').innerHTML = '<button type="button" class="btn line small" data-tcalclear' + (p.saved ? '' : ' disabled') + '>' + Hx('SayClear', "Clear") + '</button><button type="button" class="btn line small" data-tcaltoday>' + Hx('SayToday', "Today") + '</button>'
       + '<button type="button" class="btn small" data-tcaldone>' + (value && value !== p.saved ? Hx('SaySet', "Set") : Hx('SayDone', "Done")) + '</button>';
@@ -172,6 +195,7 @@
       if (ok && add && tk.pop === p) { if (q) q.value = ''; p.found = null; taskPopDraw(); if (q) q.focus(); }
       return;
     }
+    const wd = e.target.closest('[data-trepday]'); if (wd) { const d = Number(wd.dataset.trepday), of = p.rep.of.includes(d) ? p.rep.of.filter(x => x !== d) : [...p.rep.of, d].sort((a, b) => a - b); if (of.length) await repSet(p, { way: 'week', of }); return; }      // (one day of the week always stays)
     const day = calPress(e, p);
     if (day === 'month') { taskPopDraw(); taskPopPlace(); return; }
     if (day) { p.sel = day; return taskPopDate(); }
@@ -191,7 +215,10 @@
     }, 150);
   }
   function taskPopChange(e) {
-    const p = tk.pop; if (!p || !e.target.matches('[data-ttimeof]')) return;
+    const p = tk.pop; if (!p) return;
+    if (e.target.matches('[data-trep]')) return void repSet(p, e.target.value === '' ? null : p.offers[Number(e.target.value)]);
+    if (e.target.matches('[data-trepdays]')) { const n0 = Math.round(Number(e.target.value)); return void (n0 >= 1 && n0 <= 3650 ? repSet(p, { way: 'after', of: [n0] }) : (e.target.value = p.rep.of[0])); }
+    if (!e.target.matches('[data-ttimeof]')) return;
     p.time = /^\d{2}:\d{2}/.test(e.target.value) ? e.target.value.slice(0, 5) : ''; p.dirty = true;
     clearTimeout(p.timer);
     if (p.sel) p.timer = setTimeout(() => { if (tk.pop === p) taskPopDate(); }, 900);      // an hour is written once it has stopped changing; on its own it waits for its day

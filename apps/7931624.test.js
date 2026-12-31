@@ -8,6 +8,7 @@ let n = 0; const test = async (name, fn) => { try { await fn(); n++; } catch (e)
 const SILENT = {
   'publish.js': 'it is the writing itself: whoever called it says what happened', 'apps/3467924.js': 'an AI model\'s own answer: an answer never asks another model',
   'apps/5699954.js': 'what a model read through a connection, kept to its member', 'apps/3287.translate.js': 'an AI model\'s translation', 'skills.js': 'what the site is told by, laid from the tray',
+  'apps/3897375.repeats.js': 'the next of a task that repeats: nobody pressed anything for it, so no AI model it names is asked',
   'apps/7686812.js': 'values alone: it refuses an edit that would name anybody else', 'apps/3453406.js': 'a report to the moderators: Messages shows it to them',
   'apps/3900164.js': 'how an app is asked, once somebody connected it first: it names nobody, and whoever waits for it, and whoever may approve one, is told by its own word (WhenAConnectorIsBuilt, WhenAConnectorIsRequested)',
   'apps/3900164.pmsimport.js': 'an import: hundreds at once, and what a guest wrote is told by its own word (WhenAGuestWrites)',

@@ -78,7 +78,7 @@ const closed = (lines, names) => lines.map(l => { const r = refOf(l); return r &
 const asSent = (sent, rows) => { const there = new Map(rows.map(r => [r.handle.toLowerCase(), r.handle])); return sent.map(h => there.get(h.toLowerCase())).filter(Boolean); };
 
 const MAY = require('../numbers')({ made: 'TasksAndCommentsAnHour', set: 'ChangesOfTasksAnHour', listed: 'TasksInAList', steps: 'StepsReadOfATask', deep: 'LevelsOfSteps', text: 'CharactersInAMessage' });
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, after, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], spaceOrder = async () => [], asked = async () => new Set(), source, read, reports = async () => undefined, called = async () => new Map(), IS_FILE = null, readers = null }) => {      // (reports: what this member can report of the home a task names; called: of some entities, what those that a connection brought in are called to this member, '' where they are not told)
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, after, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], spaceOrder = async () => [], asked = async () => new Set(), source, read, reports = async () => undefined, called = async () => new Map(), as = async () => undefined, IS_FILE = null, readers = null }) => {      // (reports: what this member can report of the home a task names; called: of some entities, what those that a connection brought in are called to this member, '' where they are not told)
   const { Say, Refuse } = pub;
   const N = Number;
   const CHOICE_MARKS = [ID.SINGLE, ID.MULTI];         // @SingleChoice and @MultipleChoice: an intent that asks to pick
@@ -417,7 +417,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     // archived can be brought back)
     const shelf = k.archive ? await mench.links(q, { entity_type: LISTED, entity_out: k.archive, intent_out: ids, if: 'l.intent_in = l.intent_out', by: 'l.intent_out', given: { x: me ? me.id : 0 } }, 'l.intent_out, bool_or(l.entity_in = :x) AS mine') : [];
     const shelved = new Set(shelf.map(r => String(r.intent_out))), shelvedMine = new Set(shelf.filter(r => r.mine).map(r => String(r.intent_out)));
-    const out = [];
+    const out = [], W = await repeats.ways();
     for (const r of rows) {
       const c = cards.get(String(r.id)), own = refs.filter(x => String(x.intent_in) === String(r.id)), creator = N(r.creator);
       // a day, with an hour when one was written: the value of the task's link to @DueDate, and to @StartAfter
@@ -444,7 +444,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const tracked = mineHere.length ? { spent: mineHere.reduce((sum, x) => sum + secondsOf(x.start, x.end), 0),
         live: live.map(x => ({ handle: (entities.get(N(x.creator)) || {}).handle || '', since: x.start })), mine: (live.find(x => N(x.creator) === me.id) || {}).start } : undefined;
       out.push({ id: N(r.id), archived: shelved.has(String(r.id)) || undefined, archivedMine: shelvedMine.has(String(r.id)) || undefined, hashtag: r.hashtag, title: c ? c.title : '', author: c ? c.author : { handle: '', name: '' }, time: c ? c.time : null,
-        due, start, state: st ? st.state : 'Pending', done: isClosed(st ? st.state : 'Pending') || undefined, stateAt: st ? st.at : undefined, space: ws ? { handle: ws.handle, name: ws.name, cover: ws.cover } : null,
+        due, start, repeats: repeats.told(own, W), state: st ? st.state : 'Pending', done: isClosed(st ? st.state : 'Pending') || undefined, stateAt: st ? st.at : undefined, space: ws ? { handle: ws.handle, name: ws.name, cover: ws.cover } : null,
         people: who.map(id => entities.get(id)).filter(Boolean), admins: admins.length ? admins.map(id => entities.get(id)).filter(Boolean) : undefined, private: priv || undefined, tracked,
         steps: counted ? [done, counted] : undefined, hidden: stp.shut.size || undefined, mine: creator === me.id, forMe: stand.forMe || undefined, leads: stand.leads || undefined, unassigned: !who.length || undefined,
         // what the reader may do with it (rightsOf). on: sets its state; dates: says when it is due; set: changes when it may start, its space and its steps; edit: changes the intent; give: changes who it is given to; pick: may take it; shelve: puts it away
@@ -618,7 +618,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const ups = await mench.intents(q, { if: 'p.id IN (SELECT l.intent_in FROM mench.active_links l WHERE l.entity_type = :ext AND l.intent_out = :row AND l.intent_in IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL) AND EXISTS (SELECT 1 FROM mench.active_links d WHERE d.intent_in = p.id AND d.entity_in = :todo AND d.entity_out IS NULL AND d.intent_out IS NULL)', given: { ext: NEXT, row: row.id, todo: k.todo, limits: LIMITS, me: me.id } }, `${CARD}, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`, 'p.id', 20);
     const parents = (await present(ups.filter(r => may(r, me)))).map(c => ({ hashtag: c.hashtag, title: c.title }));
     // the comments: every intent that answers it and that this member may open, oldest first
-    const ans = await mench.intents(q, { if: 'p.id IN (SELECT l.intent_in FROM mench.active_links l WHERE l.intent_out = :row AND l.entity_type = ANY(:answers::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL)', given: { row: row.id, answers: ANSWERS, limits: LIMITS, me: me.id } }, `${CARD}, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`, 'p.id', 300);
+    const ans = await mench.intents(q, { if: 'p.id IN (SELECT l.intent_in FROM mench.active_links l WHERE l.intent_out = :row AND l.entity_type = ANY(:answers::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL) AND NOT EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = p.id AND t.entity_in = :todo AND t.entity_out IS NULL AND t.intent_out IS NULL)', given: { row: row.id, answers: ANSWERS, todo: k.todo, limits: LIMITS, me: me.id } }, `${CARD}, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`, 'p.id', 300);      // (a task that answers it is the next of one that repeats, and no update)
     const comments = (await present(ans.filter(r => may(r, me)))).map(c => ({ hashtag: c.hashtag, title: c.title, head: c.head, text: c.text, known: c.known, files: c.files, author: c.author, time: c.time }));
     // the time spent on it, stretch by stretch, the newest first
     const stretches = await stretchesOf(q, k, [row.id]);
@@ -643,10 +643,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const group = t.giveGroup && t.space ? spaces.find(spaces.held(), t.space.handle) : null, groupPeople = group ? (await folkOf([group.id])).get(group.id) : undefined;
     return { ...t, groupPeople, isTask, yn: yn || undefined, form, reports: await told, about, text: card.text, known: card.known, edits: card.edits, files: card.files, may: { state: t.on, dates: t.dates, set: t.set, edit: t.edit, give: !!t.give, giveGroup: !!t.giveGroup, pick: !!t.pick, time: !!t.forMe && !!k.time }, entries, stepsTime,
       stateBy: own ? who.get(own.by) : undefined, stateAt: own ? own.at : undefined, parents: parents.length ? parents : undefined,
-      progress: t.steps, steps: stepsList, terms: termsIn(terms, card.text), comments };
+      progress: t.steps, steps: stepsList, terms: termsIn(terms, card.text), comments, ...(t.repeats || /(^|\s)\+#/.test(card.text || '') ? await repeats.around(row.id, k, `(${isOpen(':limits')} OR p.entity_creator = :me OR ${GRANTED('p', ':me', me.id)})`, { limits: LIMITS, me: me.id }) : {}) };
   }
 
   // What happened to a task, the whole of it, for its tab in the window (apps/3897375.log.js)
+  const repeats = require('./3897375.repeats')({ q, pool, idsOf, pub, made, ids, read, as, steps: async (run, id, me) => (await stepsOf(run, [id], me, await ready())).get(String(id)), today: async id => { const p = await spaces.now(), [at] = await mench.links(q, { intent_in: id, entity_in: [...p.byId.keys()], entity_out: mench.NONE, intent_out: mench.NONE }, 'entity_in', 'id', 1); return require('../zones').today(q, at ? N(at.entity_in) : 0); } });      // a task that repeats
   const logOf = require('./3897375.log')({ q, pub, members, limits: LIMITS, spaceIds: () => spaces.held().byId });
   async function history(site, me, wanted) {
     if (!me) return { signin: true };
@@ -859,8 +860,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       return { ok: true, hashtag: task.hashtag, interactions, at: now ? now.time : undefined, state: task_state, step: node !== task ? want : undefined, said: say, left: early || undefined, tracking: since,
         closed: closed.length ? closed : undefined, opened: opened.length ? opened : undefined };
     });
-    if (done) await after('WhenTheStatusOfATaskChanges', { site, me, done, state: want });      // (a step that is checked off sets nothing off)
-    return said;
+    const { MakeTheNextTask: next } = (done && await after('WhenTheStatusOfATaskChanges', { site, me, done, state: want, closed: isClosed(want) || undefined })) || {};      // (a step that is checked off sets nothing off)
+    return next ? { ...said, next } : said;      // next: the one that comes after it, where it repeats (3897375.repeats.js)
   }
 
   // A day as Mench keeps it on a task: "2026-12-31", or with an hour "2026-12-31 17:00". Empty stays empty.
@@ -932,6 +933,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const said = handlesIn(lines.join('\n'));
       for (const l of [...limits, ...theirs.filter(l => { const r = refOf(l); return !!r && r.mark === '' && !r.rest && byHandle.has(r.handle); })]) if (!said.has(refOf(l).handle)) { add(l.trim()); said.add(refOf(l).handle); }
     }
+    if (body.repeats) lines = (await repeats.put(lines, body.repeats, dueH, refOf)) || lines;
     // the dates, as Mench keeps them
     lines = lines.map(l => { const r = refOf(l); if (!r || r.mark || !r.rest) return l;
       return r.handle === dueH.toLowerCase() ? '@' + dueH + ' ' + dayOf(r.rest, 'due') : startH && r.handle === startH.toLowerCase() ? '@' + startH + ' ' + dayOf(r.rest, 'start') : l; });
@@ -1081,9 +1083,9 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!allowed('set', me.id, MAY.set)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     const k = await ready(), intent = await taskFor(me, k, body.task);
     let interactions = 0;
-    if (['start', 'due', 'space', 'addStep', 'title'].some(f => body[f] !== undefined)) {
+    if (['start', 'due', 'repeats', 'space', 'addStep', 'title'].some(f => body[f] !== undefined)) {
       const stand = await standing(q, me, intent, k);
-      const only = () => (stand.space ? Sx('SayOnlyWhoeverWroteThisTaskItsAdministratorsAnd3isv', "Only whoever wrote this {task}, its {administrators} and whoever runs its {space} change that") : Sx('SayOnlyWhoeverWroteThisTaskChangesThat', "Only whoever wrote this {task} changes that")), more = ['start', 'space', 'addStep'].some(f => body[f] !== undefined);
+      const only = () => (stand.space ? Sx('SayOnlyWhoeverWroteThisTaskItsAdministratorsAnd3isv', "Only whoever wrote this {task}, its {administrators} and whoever runs its {space} change that") : Sx('SayOnlyWhoeverWroteThisTaskChangesThat', "Only whoever wrote this {task} changes that")), more = ['start', 'repeats', 'space', 'addStep'].some(f => body[f] !== undefined);
       if (stand.kept) throw new Say(Sx('SayThisTaskIsKeptByTheConnectionThatBroughtItIn16u8', "This {task} is kept by the {connection} that brought it in: its dates, its {space} and its {steps} are changed where it came from"));
       if ((body.title !== undefined && !stand.may.edit) || (more && !stand.may.set)) throw new Refuse(only());
       if (!stand.may.due) throw stand.who.length ? new Refuse(Sx('SayOnlyThePeopleThisTaskIsGivenToItsCreatorAndW45wb', "Only the people this {task} is given to, its creator and whoever runs its {space} change it")) : await notYours(q, stand, Sx('SayChangeIt63cy', "change it"));
@@ -1105,6 +1107,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       };
       if (body.start !== undefined) setField(k.start, dayOf(body.start, 'start'), k.todo, k.due);
       if (body.due !== undefined) setField(k.due, dayOf(body.due, 'due'), k.start && lineOf(k.start) >= 0 ? k.start : k.todo);
+      if (body.repeats !== undefined) { const put = await repeats.put(lines, body.repeats, handles.get(k.due) || '', refOf); if (!put) throw new Say(Sx('SayChooseHowOftenItRepeats', "Choose how often it repeats")); lines = put; }
       if (body.space !== undefined) {
         const known = await theirSpaces(q, me), byHandle = new Map([...known.values()].map(w => [w.handle.toLowerCase(), w])), want = handleOf(body.space).toLowerCase(), w = byHandle.get(want);
         if (want && !theirsOf(w)) throw new Say(Sx('SayIsNotASpaceOfYours6fn0', "@{} is not {a space} of yours", handleOf(body.space)));
@@ -1341,7 +1344,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     });
   }
 
-  return { STATES, known: ids, states, under, carries, list, free, mineOpen, naming, mapped, one, history, setState, answer, create, comment, edit, assign, settle, changeTime, adminOf: (me, intent) => adminOf(q, me, intent), runs: (me, intent) => adminOf(q, me, intent, true), addTime, removeTime, archive, duplicate };
+  return { STATES, again: (...a) => repeats.next(...a), known: ids, states, under, carries, list, free, mineOpen, naming, mapped, one, history, setState, answer, create, comment, edit, assign, settle, changeTime, adminOf: (me, intent) => adminOf(q, me, intent), runs: (me, intent) => adminOf(q, me, intent, true), addTime, removeTime, archive, duplicate };
 };
 /* What somebody may do with a task, from how they stand with it (the table is where `standing` is). `s`: who (it is given to), forMe (they are one
    of those), mine (they wrote it), admin (it names them an administrator of it), circle (they have it in front of them), leads (they run its space, or one above it), priv (it has a

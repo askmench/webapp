@@ -30,7 +30,7 @@ const written = ({ words, home = null, stay = '', message }, most) => {
 };
 
 /* thread(site, me, tag, before)  a conversation a connection brought in, as its reader is told it (3541686.js)   card(me, tag)  an intent this member may open, as a card, or null   homes  3900242.homes.js
-   todo()  the entity that makes an intent a task   opens(me)  in SQL, whether the member may open the intent `p`   bookings()  what every booking a connection brought in is placed under   loops()  what makes an intent a loop, which a task may answer as well   conns(me)  the connections the member reads */
+   todo()  the entity that makes an intent a task   opens(me)  in SQL, whether the member may open the intent `p`   bookings()  what every booking a connection brought in is placed under   loops()  what makes an intent a loop, which a task may answer as well, as it may the task before it (3897375.repeats.js)   conns(me)  the connections the member reads */
 module.exports = ({ q, Say, Refuse, tasks, thread, card, homes, todo, opens, bookings, loops, conns }) => {
   /** The task each of these messages became, as far as this member may open it: { message's hashtag, small: task's hashtag } @param {any} me @param {string[]} tags */
   async function of(me, tags) {
@@ -62,7 +62,7 @@ module.exports = ({ q, Say, Refuse, tasks, thread, card, homes, todo, opens, boo
   /** Where the message a task was made of stands: the conversation of the connection that brought it in, the one with whoever wrote it, or its own page. A task, as its window is told it, with `from`: the key of that conversation (chat), or the intent's hashtag (at) @param {any} me @param {any} t */
   async function from(me, t) {
     if (!me || !t || !t.id || !/(^|\s)\+#/.test(String(t.text || ''))) return t;
-    const [m] = await mench.links(q, { with: { p: 'intent_out', u: 'p.entity_creator' }, intent_in: t.id, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `${opens(me)} AND NOT EXISTS (SELECT 1 FROM mench.active_links o WHERE o.intent_in = p.id AND o.entity_in = :x AND o.entity_type = ${MENTION})`, given: { x: (await loops()) || 0 } }, `p.hashtag, p.entity_creator AS creator, u.handle, (SELECT h.hashtag FROM mench.active_links a JOIN mench.active_intents h ON h.id = a.intent_out WHERE a.intent_in = p.id AND a.entity_type = ${REPLY} AND a.entity_in IS NULL AND a.entity_out IS NULL ORDER BY a.id LIMIT 1) AS head`, 'l.id', 1); if (!m) return t;
+    const [m] = await mench.links(q, { with: { p: 'intent_out', u: 'p.entity_creator' }, intent_in: t.id, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `${opens(me)} AND NOT EXISTS (SELECT 1 FROM mench.active_links o WHERE o.intent_in = p.id AND o.entity_in = ANY(:x::bigint[]) AND o.entity_type = ${MENTION})`, given: { x: [(await loops()) || 0, (await todo()) || 0] } }, `p.hashtag, p.entity_creator AS creator, u.handle, (SELECT h.hashtag FROM mench.active_links a JOIN mench.active_intents h ON h.id = a.intent_out WHERE a.intent_in = p.id AND a.entity_type = ${REPLY} AND a.entity_in IS NULL AND a.entity_out IS NULL ORDER BY a.id LIMIT 1) AS head`, 'l.id', 1); if (!m) return t;
     const brought = (await conns(me)).some(c => [c.id, ...(c.kin || [])].map(N).includes(N(m.creator)));
     return { ...t, from: brought ? { chat: 'in:' + (m.head || m.hashtag) } : N(m.creator) === N(me.id) ? { at: m.hashtag } : { chat: m.handle } };
   }

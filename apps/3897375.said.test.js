@@ -32,7 +32,7 @@ is(written({ words: 'Order more linen', message: 'Linen' }, 100), 'Order more li
   await assert.rejects(S.make({}, null, {}), /Sign in/); await assert.rejects(S.make({}, { id: 1 }, { message: 'Nope' }), /not there/); await assert.rejects(S.make({}, { id: 1 }, { message: 'Nope', thread: 'Head' }), /not there/); ok();
   Object.assign(mench, { entities: was.entities, links: was.links }); Object.assign(spaces, { now: was.now, told: was.told });
   // from the task back to its message: in the conversation a connection brought in, with whoever wrote it, or its own page where that is the reader
-  const back = (creator, head) => said({ q: async () => [{ hashtag: 'Smsg', creator, handle: 'Nadine', head }], opens: () => 'true', loops: async () => 9, conns: async () => [{ id: 50, kin: [51] }] }).from({ id: 1 }, { id: 8, text: 'Fix it\n+#Smsg' }).then(t => t.from);
+  const back = (creator, head) => said({ q: async () => [{ hashtag: 'Smsg', creator, handle: 'Nadine', head }], opens: () => 'true', loops: async () => 9, todo: async () => 5, conns: async () => [{ id: 50, kin: [51] }] }).from({ id: 1 }, { id: 8, text: 'Fix it\n+#Smsg' }).then(t => t.from);
   is([await back(51, 'Head'), await back(50, null), await back(2, null), await back(1, null)], [{ chat: 'in:Head' }, { chat: 'in:Smsg' }, { chat: 'Nadine' }, { at: 'Smsg' }]); is((await said({}).from({ id: 1 }, { id: 8, text: 'Fix it\n#Step' })).from, undefined); ok();
   console.log('a message that becomes a task: ' + passed + ' checks passed');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -9,6 +9,8 @@ module.exports = {
     delete: 'TaskTeamMenuDelete' },
   TaskStatus: { _: 'names', Pending: 'Pending', Working: 'Working', Finished: 'Finished', Cancelled: 'Cancelled' },
   CompletedTasks: { Pending: 'Pending', Working: 'Working', Finished: 'Finished', Cancelled: 'Cancelled' },      // which of them are done: the ones that stand there
+  // how a task comes again: a line of it names one of them, with a number after it (3897375.repeats.js)
+  TaskRepeats: { week: 'RepeatsOnDaysOfTheWeek', month: 'RepeatsOnDaysOfTheMonth', after: 'RepeatsDaysAfterItIsDone' },
   TaskDueGroups: { _: 'names', past: 'TasksOverdue', today: 'TasksDueToday', tomorrow: 'TasksDueTomorrow', week: 'TasksDueThisWeek', next: 'TasksDueNextWeek', later: 'TasksDueLater', none: 'TasksNoDueDate' },
   // the tabs of the app: the list of the tasks, which is the app itself, and the same tasks on their days (TAB_OF, page/start.js)
   TasksTabs: { tasks: 'TasksTabsList', calendar: 'calendar' },

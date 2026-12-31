@@ -78,6 +78,6 @@ test('a choice belongs to the list it was made in; words being written take thei
   assert.deepStrictEqual([go('Cleaners'), go('Garden'), go('')], [0, 0, 1]); a.tk.add.text = 'Half a ti'; assert.strictEqual(go('Cleaners'), 1);
 });
 test('what is chosen is sent with the words, and is not a line written into them', () => {
-  assert.ok(/text: \[text, \.\.\.tk\.add\.who[^\n]*'\+@' \+ u\.handle\)\]\.join\('\\n'\)/.test(add) && /due: tk\.add\.due \|\| undefined, space: \(here \|\|/.test(add) && !/taskAddLine|taskAddField/.test(add + edit + tasks));
+  assert.ok(/text: \[text, \.\.\.tk\.add\.who[^\n]*'\+@' \+ u\.handle\)\]\.join\('\\n'\)/.test(add) && /due: tk\.add\.due \|\| undefined, repeats: tk\.add\.repeats \|\| undefined, space: \(here \|\|/.test(add) && !/taskAddLine|taskAddField/.test(add + edit + tasks));
 });
 Promise.all(waits).then(() => console.log(process.exitCode ? 'a task\'s title, its calendar and the box that adds one: some tests failed' : 'a task\'s title, its calendar and the box that adds one: ' + passed + ' tests passed'));

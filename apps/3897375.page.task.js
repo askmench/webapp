@@ -94,6 +94,8 @@
       ...(t.admins ? [[Tx('SayAdministrators', "{Administrators}"), faces(t.admins)]] : []),      // whom it names with _@, who may change it and say who has it as its writer may
       ...(t.set || t.start ? [[W('StartAfter'), t.set ? fieldCell(t, 'start', false, true) : when(t.start)]] : []),
       [W('DueDate'), t.dates ? fieldCell(t, 'due', late, true) : t.due ? '<span class="twhen' + (late ? ' late' : '') + '">' + when(t.due) + '</span>' : none],
+      ...(t.repeats || t.set ? [[W('TaskRepeats'), (t.set ? '<button type="button" class="tcell trepb' + (t.repeats ? '' : ' none') + '" data-tfield="due" data-task="' + esc(t.hashtag) + '">' + (t.repeats ? esc(repSays(t.repeats)) : Hx('SayNever', "Never")) + '</button>' : '<span>' + esc(repSays(t.repeats)) + '</span>')
+        + [[t.before, Hx('SayTheOneBefore', "The one before")], [t.next, Hx('SayTheNextOne', "The next one")]].filter(([h]) => h).map(([h, says]) => '<a class="u" href="' + esc(taskHref(h)) + '" data-topen="' + esc(h) + '">' + says + '</a>').join(' ')]] : []),
       ...(t.terms || []).map(x => [x.name, term(x)]),
       ...(t.parents ? [[Tx('SayAStepOf', "{A step} of"), t.parents.map(p => '<a href="' + esc(taskHref(p.hashtag)) + '" data-topen="' + esc(p.hashtag) + '">' + icon('list-check') + esc(p.title || '#' + p.hashtag) + '</a>').join('')]] : []),
       [Tx('SayWhoReadsIt', "Who reads it"), '<span class="treads">' + (t.private ? icon('lock') + ' ' + (t.space && new RegExp(';@' + rxSafe(t.space.handle) + '(?![A-Za-z0-9_])', 'i').test(t.text || '') ? Hx('SayKeptToItsPeopleThoseOfTheSpacesAboveItWhoeve9gbd', "Kept to {}: its people, those of the {spaces} above it, whoever it names and {administrators}", esc(t.space.name)) : Hx('SayPrivateOnlyItsAuthorThePeopleItNamesAndAdmin1dhw', "Private: only its author, the people it names and {administrators}")) : Hx('SayEveryone', "Everyone")) + '</span>']];
@@ -118,7 +120,7 @@
     return { text: kept.join('\n').replace(/\n{3,}/g, '\n\n').trim(), alone };
   }
   function taskWords(t) {
-    const said = new Set([H('todo'), H('DueDate'), H('StartAfter'), H('YesOrNo'), t.space ? t.space.handle : '', ...(t.terms || []).map(x => x.handle), ...t.people.map(u => u.handle)].map(low)), w = plainWords(t.text, { said, steps: new Set((t.steps || []).map(s => low(s.hashtag))) });
+    const said = new Set([H('todo'), H('DueDate'), H('StartAfter'), ...menuChoices('TaskRepeats').map(e => e.handle), H('YesOrNo'), t.space ? t.space.handle : '', ...(t.terms || []).map(x => x.handle), ...t.people.map(u => u.handle)].map(low)), w = plainWords(t.text, { said, steps: new Set((t.steps || []).map(s => low(s.hashtag))) });
     const body = rich(w.text, t.known, t.files, undefined, undefined, undefined, '', undefined, editsOf(t)), about = (t.about || []).filter(u => !u.listing && w.alone.has(low(u.handle))), html = w.text || body.media.length ? '<div class="text tdesc">' + body.html + mediaOf({ files: body.media }, body.media) + '</div>' : '';
     const from = t.from ? '<a class="pmschip" href="' + esc(t.from.chat ? chatHref(t.from.chat) : '/' + t.from.at) + '">' + pic('Messages', 'comment') + Hx('SayOpenTheMessage', "Open the {message}") + '</a>' : '';      // (the message it was made of: 3897375.said.js)
     return !html && !about.length && !from ? '' : '<section class="tsec tdescsec"><h3>' + Hx('SayDescription', "Description") + '</h3>' + html
@@ -337,8 +339,9 @@
     }
     if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); await taskAfter(); return false; }
     if (r.left) toast(r.left === 1 ? Tx('SayItIsOneOfItsStepsIsStillOpen89zi', "It is {}. One of its {steps} is still open", W('Finished')) : Tx('SayItIsOfItsStepsAreStillOpen6cpe', "It is {}. {} of its {steps} are still open", W('Finished'), r.left));      // finished early, by whoever may
-    else if (body.state === 'Finished') { ribbons(); toast(Tx('SayWellDoneItIs9i1b', "Well done! It is {}", W('Finished'))); }
+    else if (body.state === 'Finished') { ribbons(); if (r.next) toast(Tx('SayWellDoneItComesAgain6ktd', "Well done! It comes again: {}", repNext(r)), taskHref(r.next.hashtag), Tx('SayOpenTheNextOne', "Open the next one")); else toast(Tx('SayWellDoneItIs9i1b', "Well done! It is {}", W('Finished'))); }
     // a check that was taken off opens what is above it again (apps/3897375.js)
+    else if (r.next) toast(Tx('SayItComesAgain5c7h', "It comes again: {}", repNext(r)), taskHref(r.next.hashtag), Tx('SayOpenTheNextOne', "Open the next one"));
     else if (r.opened) toast(r.opened.length === 1 ? Tx('SayIsOpenAgain78cv', "{} is open again", stepCalled(r.opened[0])) : Tx('SayOpenAgain92x3', "Open again: {}", r.opened.map(stepCalled).join(', ')));
     await taskAfter();
     return true;

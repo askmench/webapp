@@ -446,4 +446,7 @@ dd .tterm b { font-weight: 600; }
   .tmain .tlist .trow > .tinfo { display: grid; grid-template-columns: 88px 100px 104px minmax(0, 1fr) auto; grid-auto-flow: dense; }
   .tmain .tlist .trow > .tinfo > .tsa { grid-column: 2; } .tmain .tlist .trow > .tinfo > .td { grid-column: 3; } .tmain .tlist .trow > .tinfo > .tw { grid-column: 4; } .tmain .tlist .trow > .tinfo > .tti { grid-column: 5; }
 }
+/* a task that repeats: a small sign beside its due date, and in its window a press on how often, with the ones before and after it */
+.trep { display: inline-grid; place-items: center; margin-left: 2px; color: var(--muted); } .trep :is(svg, i) { width: 11px; height: 11px; font-size: 11px; }
+.trepb { max-width: 100%; } .tmeta .u[data-topen] { margin-left: 8px; font-size: 13.5px; color: var(--muted); text-decoration: underline; }
 @keyframes tbeat { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
