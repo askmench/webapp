@@ -43,6 +43,7 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    { handle: 'IconWindowMaximize', name: 'Window', cover: 'far fa-window-maximize', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
     // which listings are a whole home, for what homes earned (apps/5699101.earns.js)
     { handle: 'RoomTypesOfAWholeHome', name: 'Room Types of a Whole Home', cover: 'far fa-house-chimney', under: [['Earn', 1]], bio: '{A listing} of one of these is a whole home. What homes earned is worked out of those alone, for the page that asks an owner about theirs and for {agents} that make an estimate: a room in a home earns far less, and says nothing of one.' },
     // an agent that was given an AI model answers whoever asks it (apps/7694826.js)
@@ -70,6 +71,8 @@ module.exports = {
     { handle: 'EmailsYouGetFreeTasks', name: '{Tasks} nobody has', cover: 'far fa-hand', under: [['EmailsYouGet', 9]], bio: 'In {a space} you are in, somebody stepped off {a task}, or one starts soon and nobody took it.' }
   ],
   /** @type {any[][]} */ links: [
+    // the three pages of Leads that need no account are apps, as every page is that this code draws
+    ['apps', 'Join'], ['apps', 'Earn'], ['apps', 'GuestList'], ['InputsNothing', 'Join'], ['InputsNothing', 'Earn'], ['InputsNothing', 'GuestList'],
     ['RoomTypesOfAWholeHome', 'RoomTypeEntireHomeApt', 1],
     // the tabs of Messages say how a conversation stands, and At Work, which was one of them, is an app by itself
     ['MessagesTabs', 'MessagesPending', 1], ['MessagesTabs', 'MessagesDone', 2], ['MessagesTabs', 'MessagesSnoozed', 3], ['apps', 'AtWork'], ['AppsEveryDay', 'AtWork', 3], ['RequireMemberApps', 'AtWork'], ['InputsNothing', 'AtWork'], ['CountWhatWaitsForYou', 'AtWork', 1]
@@ -85,6 +88,8 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
+    // each field of a letter has a line of its own, as the action that mails one asks (apps/7994493.js)
+    { intent: 'SendALetterOnceApproved', was: 'from_street, from_unit, from_city, from_state, from_zip, from_country: their address, in the same way. A letter to another country than the United States has to come from an address in the United States', now: 'from_street: their number and street. A letter to another country than the United States has to come from an address in the United States\nfrom_unit: their apartment or floor\nfrom_city: their city\nfrom_state: in the United States and Canada, in two letters\nfrom_zip: their zip or postal code\nfrom_country: in two letters. Without it, US' },
     // the agent of Talk To Genie goes by the name it is called by, and answers whoever asks it with an AI model it was given (apps/7694826.js)
     { handle: 'GenieAgent', to: 'TalkToGenie' },
     { handle: 'AskedWithSharedKey', was: 'one shared with {a space}.', now: 'one shared with {a space} or given to {an agent}.' },
