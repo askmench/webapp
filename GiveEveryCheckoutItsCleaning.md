@@ -7,7 +7,8 @@ Each checkout of the days ahead with the cleaning task that belongs to it, and a
 - A home gets one cleaning a day, also where it is listed more than once.
 - Its title says how long it should take, which home it is and which guest leaves, as in 1.75h CLEAN LOFT-5 Ada Lovelace. A loop that references @CheckoutTaskTitle can say another.
 - What the listing tells its cleaner comes with it. Lines that lead to forms you no longer use are left out once the loop names their site after @CheckoutTaskLeavesOut.
-- What a person changed stays: a title somebody gave, a task somebody cancelled.
+- Each stands in the project its listing names, and is given to whoever that listing names beside it. Where it names the project alone, the cleaning is nobody's yet, and whoever in the project wants it takes it.
+- What a person changed stays: a title somebody gave, the day it is due, who has it, a task somebody cancelled.
 - What is broken, what runs short and what was paid for the home is reported from the cleaning itself, with the home already chosen.
 - Whoever did it is shown the review of the guest who comes in next, in Reviews, without that guest's name.
 - What no rule can decide is left for you, under Needs a look.
