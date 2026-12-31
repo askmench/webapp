@@ -5,7 +5,7 @@
 /* Nothing is written for it. Each line is read from where it is kept, by whoever keeps it:
      waits    what nobody but the member can decide: a change an AI model proposed through a connection (apps/5699954.js), the steps and questions an answer left to them (apps/7880038.left.js), which of two holds that cannot both (apps/3904406.holds.js), what they wrote and were to be asked about by now (apps/7723776.until.js), what a loop, an agent or somebody they work with asks them, to be answered with yes or no (apps/7756197.js), what somebody proposes for an intent or an agent of theirs (apps/7775451.offers.js), how many things wait in each app placed under @AppsThatWaitInAtWork, the skills that wait for their yes, and what their people wrote that may be worth keeping as one (apps/7704290.js, apps/7704290.keep.js), an answer that broke off, a question whose
               price waits for a yes (apps/3467924.js, workOf), somebody who asks to join a space they run (spaces.js), an agreement that names them and that they have
-              not signed (apps/7660434.js) (apps/7950527.js counts them)
+              not signed (apps/7660434.js), and a loop that asks first (apps/3904406.lines.js) (apps/7950527.js counts them)
      now      answers on their way or at a maker's batch service, loops that run, connections being brought in
      failed   an answer that did not come, a loop whose last run could not do its work
      done     an answer that came, a loop whose last run did something */
@@ -35,7 +35,7 @@ module.exports = ({ q, CARD, present, names, ai, acts, spaces, agreements, offer
     for (const s of signs || []) out.waits.push({ kind: 'sign', intent: s.intent, at: s.at });
     for (const k of WAITS_IN) { const n = N(((inApps || {}).counts || {})[k]); if (n > 0) out.waits.push({ kind: 'app', app: k, n, says: ((inApps || {}).means || {})[k] || '' }); }
     for (const c of underWay(me)) out.now.push({ kind: 'sync', connection: c.handle, at: c.at });
-    for (const r of runs || []) { const to = r.state === 'open' ? out.now : r.state === 'trouble' ? (r.fine ? null : out.failed) : ['found', 'part'].includes(r.state) && Date.now() - r.at < SHOWS.done ? out.done : null; if (to) to.push({ kind: 'loop', part: r.state === 'part' || undefined, intent: r.intent, at: r.at, said: String(r.said || '').slice(0, 400) }); }
+    for (const r of runs || []) { const to = r.state === 'waits' ? out.waits : r.state === 'open' ? out.now : r.state === 'trouble' ? (r.fine ? null : out.failed) : ['found', 'part'].includes(r.state) && Date.now() - r.at < SHOWS.done ? out.done : null; if (to) to.push({ kind: 'loop', part: r.state === 'part' || undefined, intent: r.intent, at: r.at, said: String(r.said || '').slice(0, 400) }); }
     // the intents they are about, as this member reads them, and who asks to join
     const all = Object.values(out).flat(), ids = [...new Set(all.flatMap(x => [x.intent, x.answer]).filter(Boolean))];
     const cards = new Map((ids.length ? await present(await mench.intents(q, { id: ids }, CARD), { lean: true }) : []).map((/** @type {any} */ c) => [N(c.id), { id: N(c.id), hashtag: c.hashtag, title: c.closed ? '' : c.title || '' }]));

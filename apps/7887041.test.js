@@ -36,6 +36,9 @@ test('the skills that wait for their yes, and last, counted nowhere, what may be
 });
 test('two that cannot both hold wait for the one that does', async () => {
   const line = { kind: 'holds', link: 7, why: 'Four o\'clock, or three', at: now, two: [{ hashtag: 'Four' }, { hashtag: 'Three' }] }; assert.deepStrictEqual((await make({ clashes: async () => [line] }).of({}, { id: 1 })).waits.filter(x => x.kind === 'holds'), [line]);
+});test('a loop that asks first waits for its writer', async () => {
+  const r = await make({ loops: async () => [{ intent: 3, at: now - 9 * 24 * hour, state: 'waits', said: 'would do: 1 cancelled' }] }).of({}, { id: 1 });
+  assert.deepStrictEqual(r.waits.filter(x => x.kind === 'loop').map(x => [x.intent.title, x.said]), [['Every morning', 'would do: 1 cancelled']], 'however long ago it looked');
 });
 test('what a loop asks for a yes or a no waits under the loop, and a run that did not do what they said is fine failed at nothing', async () => {
   const its = [{ hashtag: 'Red', title: 'Shall it be red?', left: { kind: 'yesno' } }], r = await make({ questions: async () => [{ kind: 'yesno', intent: 4, who: 9, at: now, its }, { kind: 'yesno', who: 40, at: now - 1, its }, { kind: 'yesno', intent: 98, who: 9, at: now, its }], loops: async () => [{ intent: 4, at: now, state: 'trouble', said: 'asked for a person', fine: true }, { intent: 3, at: now, state: 'part', said: '13 of 61 pages' }] }).of({}, { id: 1 });

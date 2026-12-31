@@ -44,7 +44,8 @@ const born = require('../born'), { CheckoutStates, CheckoutsShow } = require('./
 born.idsOf = async (q, handles) => Object.fromEntries(handles.filter(h => NUMBER.has(h)).map(h => [h.toLowerCase(), NUMBER.get(h)]));
 let looks = LOOKS, said = [];
 const links = sql => (/l\.entity_out AS id/.test(sql) ? looks.map(k => ({ id: NUMBER.get(CheckoutStates[k]) })) : /l\.intent_in, l\.intent_out/.test(sql) ? said.map(([task], i) => ({ intent_in: 5000 + i, intent_out: task })) : /l\.intent_in, l\.entity_in/.test(sql) ? said.map(([, why], i) => ({ intent_in: 5000 + i, entity_in: C.WHY.id(why) })) : []);
-const site = (listings, bookings, tasks, at, hidden = []) => make({
+const SAYS = { if: [{ key: 'goeson', op: '=', n: 0 }], by: {}, odd: [] };      // what holds for everybody: none where the same guest goes on
+const site = (listings, bookings, tasks, at, hidden = [], says = SAYS) => make({ says: async () => says,
   q: async (sql, args) => /lower\(u\.handle\) = ANY/.test(sql) ? [{ id: 900, handle: 'CleanA' }, { id: 901, handle: 'Ali' }].filter(u => args[0].includes(u.handle.toLowerCase())) : /lower\(p\.hashtag\) = ANY/.test(sql) ? [{ id: 800, hashtag: 'CADClean' }].filter(p => args[0].includes(p.hashtag.toLowerCase())) : links(sql),
   portfolio: { checkoutBook: async () => ({ listings: listings.map(l => ({ ...l })), bookings, activated: 2 }) },
   tasks: { mapped: async (me, a) => { asked = a; return { tasks, hidden }; } },
@@ -72,6 +73,10 @@ const drawn = r => Object.fromEntries(r.lines.map(l => [[l.t, ...l.also].join(' 
   assert.strictEqual(st('res13'), 'elsewhere'); assert(by.get('res13').look);
   assert.strictEqual(st('res10'), 'dropped'); assert.strictEqual(st('res11'), 'hidden'); assert.strictEqual(st('res12'), 'missing', 'today, before its cleaning time is over');
   assert.strictEqual(by.get('res1').tasks[0].text, undefined, 'a task\'s words are not sent');
+  { // what their loop asks of a stay, and how far ahead it looks, decides (apps/3904406.lines.js)
+    const own = await site(L, bookings, TASKS, SEVEN, [{ refs: [11, 101] }], { if: [{ key: 'nights', op: '>=', n: 9 }], by: { days: 30 }, odd: [] }).page({}, { id: 1 }, {}), of = h => (own.rows.find(x => x.b.h === h) || {}).state;
+    assert.deepStrictEqual([own.days, own.syncDays, of('res7')], [30, 30, 'missing'], 'as far ahead as the loop looks'); assert.deepStrictEqual(['res12', 'res2', 'res3', 'res5', 'res8', 'res10'].map(of), ['leftout', 'leftout', 'leftout', 'leftout', 'otherday', 'dropped'], 'five nights, where it asks for nine');
+    assert.strictEqual(of('res4'), 'linked', 'and one that does not ask whether the guest goes on wants a cleaning between the two stays'); }
 
   // the calendar: every task once, where it is due or was cancelled; a mark where it was due before; and a checkout with no task of its own there
   assert.deepStrictEqual(drawn(r), {

@@ -21,7 +21,8 @@
      byhand      a task made by hand or imported is there for that room that day
      done        its task is Finished
      extended    the guest stays on: there is no checkout to clean, and no open task
-     later       no task yet: the sync makes them DAYS days ahead
+     leftout     no task: the member's loop wants none after a stay like it (apps/3904406.lines.js)
+     later       no task yet: it is further ahead than the loop makes them
      notemplate  no task: the listing has no Cleaning Task Template
      past        no task, and its cleaning time is already over today
      hidden      a task is there that the member may not open
@@ -48,7 +49,7 @@ const BARE = new Set(['missing', 'later', 'notemplate', 'dropped']);
 const groupHandle = v => C.namesIn(v)[0] || '';
 const dayOf = v => String(v || '').slice(0, 10);
 
-module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
+module.exports = ({ q, portfolio, tasks, says = async () => ({}), now = Date.now }) => {
   // the states that need a look: what stands under that choice of the filter
   const looks = () => made('the checkouts that need a look', async () => {
     const states = Object.entries(STATES).filter(([k]) => k !== '_'), at = await born.idsOf(q, [SHOWS.look, ...states.map(x => x[1])]), id = N(at[low(SHOWS.look)]), under = new Set((id ? await mench.links(q, { entity_in: id, entity_type: INCLUDE, alone: true }, 'l.entity_out AS id') : []).map(r => N(r.id)));
@@ -65,16 +66,17 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     const book = await portfolio.checkoutBook(me);
     if (!book) return { ok: true, loading: true };
     if (book.none) return { ok: true, none: true };
+    const rule = await says(me), by = rule.by || {}, far = by.days || C.DAYS;      // what their loop asks of a stay before it needs a cleaning, and its own numbers
     // the days the page says it shows are the site's; each home goes by the clock where it stands
-    const span = day ? 1 : MAY.windows.includes(N(days)) ? N(days) : C.DAYS, { site: own } = await zones.now(q), ms = now(), here = C.here(own, ms, span - 1), today = day || here.today, to = day || here.end;
+    const span = day ? 1 : MAY.windows.includes(N(days)) ? N(days) : far, { site: own } = await zones.now(q), ms = now(), here = C.here(own, ms, span - 1), today = day || here.today, to = day || here.end;
     const listings = new Map(book.listings.map(l => [l.id, Object.assign(l, C.here(l.zone || own, ms, span - 1))]));
     // the task group of each, and what its custom fields name (apps/3900176.js namedIn), as Mench writes it today; a name nothing has there is said as the field has it, and marked (lost)
     const said = sign => [...new Set(book.listings.flatMap(l => (l.names || []).filter(x => x[0] === sign).map(x => low(x.slice(1)))))], groups = book.listings.map(l => low(groupHandle(l.group))).filter(Boolean), handles = [...new Set([...said('@'), ...groups])], tags = said('#');
     const held = new Map([...(handles.length ? await mench.entities(q, { named: handles }, 'id, handle') : []).map(u => [low('@' + u.handle), { id: N(u.id), name: '@' + u.handle }]), ...(tags.length ? await mench.intents(q, { named: tags }, 'id, hashtag') : []).map(p => [low('#' + p.hashtag), { id: N(p.id), name: '#' + p.hashtag }])]);
     for (const l of book.listings) l.gid = (held.get('@' + low(groupHandle(l.group))) || { id: 0 }).id;
-    // booked, and extended: the same guest goes on at that home with another reservation, as the sync sees it (7691979.checkout.js, goesOn)
+    // booked, and extended: the same guest goes on at that home with another reservation; and left out by what their loop asks of a stay. Both as the sync sees it (7691979.checkout.js, plan)
     const booked = b => b.taken !== false;
-    const homeOf = id => (listings.get(id) || {}).home || id, on = C.goesOn(book.bookings.map(b => ({ ...b, guest: b.gid, guestName: b.guest })), homeOf), extended = b => booked(b) && on.has(b.id), at = (t, b) => { const rooms = t.refs.filter(id => listings.has(id)).map(homeOf); return !rooms.length || rooms.includes(homeOf(b.listing)); };      // at: whether a task is for the home a reservation is at
+    const homeOf = id => (listings.get(id) || {}).home || id, why$ = new Map(C.plan(book.bookings.map(b => ({ ...b, guest: b.gid, guestName: b.guest })), homeOf, rule).map(x => [x.b.id, x.why])), extended = b => why$.get(b.id) === 'extended', leftOut = b => why$.get(b.id) === 'leftout', at = (t, b) => { const rooms = t.refs.filter(id => listings.has(id)).map(homeOf); return !rooms.length || rooms.includes(homeOf(b.listing)); };      // at: whether a task is for the home a reservation is at
     const byId = new Map(book.bookings.map(b => [b.id, b]));
     // the tasks: every one that references one of these reservations, and those due in the days shown that reference a listing or a task group
     const got = await tasks.mapped(me, { refs: book.bookings.map(b => b.id), near: [...new Set([...listings.keys(), ...book.listings.map(l => l.gid).filter(Boolean)])], from: C.addDays(today, -1), to: C.addDays(to, 1) });
@@ -102,11 +104,12 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
       else if (open.length > 1) state = 'twice';
       else if (open.length === 1) state = dayOf(open[0].due) && dayOf(open[0].due) !== b.out ? 'otherday' : !here(open[0]) ? 'elsewhere' : mine.length ? 'linked' : 'byhand';
       else if (all.some(t => t.state === 'Finished')) state = 'done';
+      else if (leftOut(b)) state = 'leftout';
       else if (all.length) state = 'dropped';
       else if (hiddenOf.has(b.id)) state = 'hidden';
       else if (!l.template) state = 'notemplate';
-      else if (b.out > C.addDays(l.today, C.DAYS)) state = 'later';
-      else if (l.at >= b.out + ' ' + C.DUE) state = 'past';
+      else if (b.out > C.addDays(l.today, far)) state = 'later';
+      else if (l.at >= C.times(b, by).due) state = 'past';
       else state = 'missing';
       its.push({ b, l, all, state, look: LOOK.has(state) || undefined, how: mine.length ? 'linked' : byHand.length ? 'byhand' : undefined });
     }
@@ -127,7 +130,7 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     };
     for (const r of its) for (const t of r.all) if (t.state !== 'Cancelled') stand(t, r.b, { is: r.state, look: r.look });
     for (const [id, list] of [...ofBooking].sort((x, y) => Number(booked(byId.get(y[0]))) - Number(booked(byId.get(x[0]))))) for (const t of list) {      // (a cleaning of two reservations is that of the one that stands)
-      const b = byId.get(id), same = !dayOf(t.due) || dayOf(t.due) === b.out, why = !booked(b) ? 'cancelled' : extended(b) ? 'extended' : !at(t, b) ? 'elsewhere' : same ? '' : 'moved', over = b.out < (listings.get(b.listing) || { today }).today;      // over: that guest has left, and the cleaning was put off
+      const b = byId.get(id), same = !dayOf(t.due) || dayOf(t.due) === b.out, why = !booked(b) ? 'cancelled' : extended(b) ? 'extended' : !at(t, b) ? 'elsewhere' : !same ? 'moved' : t.state === 'Cancelled' && leftOut(b) ? 'leftout' : '', over = b.out < (listings.get(b.listing) || { today }).today;      // over: that guest has left, and the cleaning was put off
       stand(t, b, t.state === 'Cancelled' ? { is: 'cancelled', why: why && whys.get(t.id) || why, look: (!why && standing.get(id) === 'dropped') || undefined } : t.closed ? { is: 'done' } : why === 'cancelled' || why === 'extended' ? { is: 'open', why, look: LOOK.has('extendedopen') || undefined } : same ? { is: 'linked' } : { is: 'otherday', look: (!over && LOOK.has('otherday')) || undefined });
     }
     for (const r of its) {
@@ -144,11 +147,11 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     const sums = { checkouts: rows.length, look: new Set(cells.filter(c => c.look).map(c => c.b.h)).size, tasks: once.filter(c => c.is !== 'cancelled').length, cancelled: once.filter(c => c.is === 'cancelled').length, withTask: rows.filter(r => r.tasks.length).length, whys: {} };
     for (const c of once) if (c.is === 'cancelled' && c.why) sums.whys[c.why] = (sums.whys[c.why] || 0) + 1;
     for (const r of rows) sums[r.state] = (sums[r.state] || 0) + 1;
-    return { ok: true, today, to, days: span, windows: MAY.windows, syncDays: C.DAYS, listings: book.listings.length, templated: book.listings.filter(l => l.template).length, activated: book.activated, sums, rows, lines: calendar, kinds: [...kinds.values()].map(k => ({ h: k.handle, name: k.name, cover: k.cover })) };
+    return { ok: true, today, to, days: span, windows: MAY.windows, syncDays: far, listings: book.listings.length, templated: book.listings.filter(l => l.template).length, activated: book.activated, sums, rows, lines: calendar, kinds: [...kinds.values()].map(k => ({ h: k.handle, name: k.name, cover: k.cover })) };
   }
   // the number beside it in the menu: the checkouts of the days the sync covers whose task needs a look
   async function count(site, me) {
-    const r = await page(site, me, { days: C.DAYS }).catch(() => null);
+    const r = await page(site, me).catch(() => null);
     return r && r.ok && !r.loading && !r.none ? r.sums.look : r && r.none ? 0 : null;
   }
   // how many of those checkouts nobody has a cleaning for, whether the sync makes one there or not: what there is to do for whoever plans the cleanings of homes that are new here (apps/7694826.finds.js)

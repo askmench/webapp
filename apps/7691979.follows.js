@@ -30,10 +30,10 @@ const GO = require('../numbers')({ starts: 'HourAnInspectionStarts', waits: 'Day
 const { MENTION, NEXT, REPLY } = require('../ids');
 
 /* ---------- pure ---------- */
-/** The inspections: what plan() says of each checkout, with the hours somebody has to look at the home in @param {any[]} bookings @param {(id: number) => any} [home] */
-function inspections(bookings, home = id => id) {
+/** The inspections: what plan() says of each checkout, by what the loop of the cleanings says, with the hours somebody has to look at the home in @param {any[]} bookings @param {(id: number) => any} [home] @param {any} [says] */
+function inspections(bookings, home = id => id, says = undefined) {
   const comes = new Map(); for (const b of bookings) if (C.booked(b) && b.listing && b.in) { const k = home(b.listing); comes.set(k, [...(comes.get(k) || []), b]); }
-  return C.plan(bookings, home).map(x => {
+  return C.plan(bookings, home, says).map(x => {
     if (!x.need) return x;
     const free = C.plusMinutes(x.start.slice(11), 60), from = zones.oclock(GO.starts), start = x.b.out + ' ' + (free > from ? free : from), last = C.addDays(x.b.out, GO.waits);
     const next = (comes.get(home(x.b.listing)) || []).filter(c => c.id !== x.b.id && c.in >= x.b.out).map(c => c.in).sort()[0], due = (next && next < last ? next : last) + ' ' + C.DUE;
@@ -73,7 +73,7 @@ const isOf = (p, its, space) => !space || its.some(s => s === space || spaces.ab
 const said = list => list.map(([head, words]) => [head(), words]), ENTRY = () => Sx('SayCheckInInstructions2u1d', "Check-in instructions:");
 const WORKS = {
   inspectiontasks: {
-    begins: 'InspectAHome', wanted: (data, had) => ({ stays: inspections(data.bookings, data.home), tasks: had }), group: l => l.lookers, template: l => l.look, minutes: l => N(l.minutes) || 0,
+    begins: 'InspectAHome', wanted: (data, had, o) => ({ stays: inspections(data.bookings, data.home, o.rule), tasks: had }), group: l => l.lookers, template: l => l.look, minutes: l => N(l.minutes) || 0,
     title: () => Sx('SayINSPECT19ju', "{} INSPECT {} {}", '{estimated_hours}', '{property_nickname}', '{guest_name}'), words: () => [],
     tells: l => said([[ENTRY, l.checkin], [() => Sx('SayInspectorInstructions96cf', "Inspector instructions:"), l.looker], [() => Sx('SayWhatToLookAt8onz', "What to look at:"), l.looks]])
   },
@@ -89,8 +89,8 @@ const WORKS = {
   }
 };
 
-/* checkout   the checkout sync (7691979.checkout.js), whose `parts` these tasks are made and changed with;  reads(me)   whether a member may read an intent, as SQL over its row p;  accounts(ids)   which of these entities are members;  tagOf(tag)   the hashtag an intent has today, by the one it was born with */
-module.exports = ({ q, pub, portfolio, tasks, idsOf, checkout, reads = () => 'true', accounts = async list => new Set(list), tagOf = async tag => tag, log = () => {}, now = Date.now }) => {
+/* checkout   the checkout sync (7691979.checkout.js), whose `parts` these tasks are made and changed with;  reads(me)   whether a member may read an intent, as SQL over its row p;  accounts(ids)   which of these entities are members;  tagOf(tag)   the hashtag an intent has today, by the one it was born with;  says(me)   what this member's loop of the cleanings asks of a stay (apps/3904406.lines.js) */
+module.exports = ({ q, pub, portfolio, tasks, idsOf, checkout, reads = () => 'true', accounts = async list => new Set(list), tagOf = async tag => tag, says = async () => undefined, log = () => {}, now = Date.now }) => {
   const { tasksOf, groupOf, templateOf, fromTemplate, sourceOf, rewrite, headsOf, cancel, handedOn, teller, duty, handsOver } = checkout.parts;
   const kindOf = async born => (await C.kindsOf(q)).find(k => k.born === born) || null;
 
@@ -121,6 +121,7 @@ module.exports = ({ q, pub, portfolio, tasks, idsOf, checkout, reads = () => 'tr
   async function keep(site, me, born, { loop = null, dry = false, only = null } = {}) {
     const W = WORKS[born], kind = await kindOf(born), report = { ok: true, homes: 0, wanted: 0, created: [], moved: [], cancelled: [], reopened: [], adopted: [], regiven: [], stoodin: [], kept: 0, skipped: [], notes: [] }; if (!W || !kind) return report;
     const o = await asked(me, loop, kind); if (o.no) { report.notes.push(o.no); return report; }
+    if (born === 'inspectiontasks') { const rule = o.rule = await says(me); if (rule && (rule.odd || []).length) { report.notes.push(Sx('SayThisLineCannotBeRead9mt6', "this line cannot be read: {}", rule.odd.join(', '))); return report; } }      // (an inspection follows the cleaning it looks at)
     const { site: own } = await zones.now(q), ms = now(), span = C.DAYS, { today, end } = C.here(own, ms, span), from = C.addDays(today, -(W.back ? W.back() : 1)), nth = t => ({ ...t, n: N(t.said) || 0 });
     const held = (await tasksOf(me, { from, kind: kind.id })).map(nth); if (only) held.push(...(await tasksOf(me, { bookings: [...only], kind: kind.id })).filter(t => !held.some(h => h.id === t.id)).map(nth));
     const data = await portfolio.checkouts(me, { from, to: C.addDays(end, 1 + GO.waits), wait: 90000, all: W.all, also: [...new Set([...(only || []), ...held.filter(t => t.open || t.ours).flatMap(t => t.bookings)])], now: !!only });

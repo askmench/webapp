@@ -5,12 +5,12 @@ module.exports = {
   CheckoutsShow: { _: 'names', '': 'CheckoutsShowEveryCheckout', look: 'CheckoutsShowNeedsALook', task: 'CheckoutsShowWithATask', none: 'CheckoutsShowNoTask',
     notemplate: 'CheckoutsShowNoTemplate', cancelled: 'CheckoutsShowCancelled' },
   CheckoutStates: { _: 'names tips', linked: 'CheckoutStatesLinked', byhand: 'CheckoutStatesMadeByHand', done: 'CheckoutStatesDone', extended: 'CheckoutStatesExtended',
-    extendedopen: 'CheckoutStatesExtendedTaskOpen', later: 'CheckoutStatesNotYet', notemplate: 'CheckoutStatesNoTemplate', past: 'CheckoutStatesAlreadyPast',
+    extendedopen: 'CheckoutStatesExtendedTaskOpen', leftout: 'CheckoutStatesLeftOut', later: 'CheckoutStatesNotYet', notemplate: 'CheckoutStatesNoTemplate', past: 'CheckoutStatesAlreadyPast',
     hidden: 'CheckoutStatesPrivateTask', missing: 'CheckoutStatesMissing', twice: 'CheckoutStatesTwoTasks', otherday: 'CheckoutStatesAnotherDay', elsewhere: 'CheckoutStatesAnotherListing',
     dropped: 'CheckoutStatesTaskCancelled' },
   // why a cleaning was cancelled, moved or set going again: the comment on it names one of them (7691979.checkout.js)
   CleaningWhys: { _: 'names', extended: 'CleaningWhysStayExtended', cancelled: 'CleaningWhysReservationCancelled', deleted: 'CleaningWhysReservationDeleted', elsewhere: 'CleaningWhysAnotherListing', another: 'CleaningWhysAnotherGuest', moved: 'CleaningWhysCheckoutMoved',
-    late: 'CleaningWhysLateCheckout', usual: 'CleaningWhysUsualTime', again: 'CleaningWhysBookedAgain' },
+    late: 'CleaningWhysLateCheckout', usual: 'CleaningWhysUsualTime', again: 'CleaningWhysBookedAgain', leftout: 'CleaningWhysNoneWanted' },
   // the columns before the days, in the order they stand in there, and the one after them
   CheckoutColumns: { _: 'names', listing: 'Listings', intents: 'CheckoutColumnsIntents', entities: 'CheckoutColumnsEntities', task: 'tasks' },
 };

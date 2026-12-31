@@ -1815,7 +1815,7 @@ body.folded .railtools .mcog { display: none; }
 .loop .lvdot { width: 8px; height: 8px; border-radius: 50%; align-self: start; margin-top: 6px; border: 1.5px solid var(--muted); box-sizing: border-box; }
 .loop .lv.found .lvdot { background: var(--green); border-color: var(--green); }
 .loop .lv.trouble .lvdot { background: var(--red); border-color: var(--red); }
-.loop .lv:is(.open, .part) .lvdot { background: var(--yellow); border-color: var(--yellow); }
+.loop .lv:is(.open, .part), .waits) .lvdot { background: var(--yellow); border-color: var(--yellow); }
 .loop .lv.error .lvdot { border-color: var(--red); }
 .loop .lv time { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .loop .lvby { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); }

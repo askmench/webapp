@@ -53,11 +53,11 @@ async function read(q, { of, when, words = new Map(), does, by, spaces = null })
     return x;
   }).filter(x => x.when.length || x.does.length || x.odd.length);
 }
-// Whether a rule holds where these are the measures: every condition, each with what the measure is ({ key, op, n, is }), or null. A measure nobody knows fits no condition, and a field nobody filled says nothing.
-// `every`: a rule that asks for nothing holds everywhere, for a kind whose rules say themselves what they are for
+// Whether these measures fit one condition. A measure nobody knows fits none, and a field nobody filled says nothing
+const fits = (c, is) => { const v = is[c.key] ?? null; return c.says !== undefined ? (low(v) === low(c.says)) === (c.op === '=') : v !== null && IS[c.op](v, c.n); };
+// Whether a rule holds where these are the measures: every condition, each with what the measure is ({ key, op, n, is }), or null. `every`: a rule that asks for nothing holds everywhere, for a kind whose rules say themselves what they are for
 function holds(rule, is, { every = false } = {}) {
   if (rule.odd.length || (!rule.when.length && !every) || !rule.does.length) return null;
-  const met = rule.when.map(c => ({ ...c, is: is[c.key] ?? null }));
-  return met.every(c => (c.says !== undefined ? (low(c.is) === low(c.says)) === (c.op === '=') : c.is !== null && IS[c.op](c.is, c.n))) ? met : null;
+  return rule.when.every(c => fits(c, is)) ? rule.when.map(c => ({ ...c, is: is[c.key] ?? null })) : null;
 }
-module.exports = { read, holds, asked, saying, follows };
+module.exports = { read, holds, fits, asked, saying, follows };

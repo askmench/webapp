@@ -8,11 +8,11 @@ let passed = 0; const tests = [], test = (what, fn) => tests.push([what, fn]);
 const b = (id, o) => ({ id, handle: 'r' + id, listing: 1, guest: id, guestName: 'Guest ' + id, in: '2026-12-20', out: '2026-12-28', taken: true, leaves: '', code: 'C' + id, ...o });
 
 test('an inspection is due when the next guest checks in, and a day after the checkout where nobody comes before', () => {
-  const of = (...list) => inspections(list).filter(x => x.need).map(x => x.start.slice(5) + ' > ' + x.due.slice(5));
+  const SAYS = { if: [{ key: 'goeson', op: '=', n: 0 }], by: {} }, of = (...list) => inspections(list, undefined, SAYS).filter(x => x.need).map(x => x.start.slice(5) + ' > ' + x.due.slice(5));
   assert.deepStrictEqual(of(b(1)), ['12-28 13:00 > 12-29 16:00']); assert.deepStrictEqual(of(b(1), b(2, { in: '2026-12-28', out: '2026-12-30' })), ['12-28 13:00 > 12-28 16:00', '12-30 13:00 > 12-31 16:00'], 'a guest comes the same day');
   assert.deepStrictEqual(of(b(1), b(2, { in: '2026-12-29', out: '2026-12-31' }))[0], '12-28 13:00 > 12-29 16:00', 'or the next'); assert.deepStrictEqual(of(b(1), b(2, { in: '2026-12-28', out: '2026-12-30', taken: false })), ['12-28 13:00 > 12-29 16:00'], 'one that was cancelled comes not');
   assert.deepStrictEqual(of(b(1, { leaves: '2 pm' }), b(2, { in: '2026-12-28', out: '2026-12-30' }))[0], '12-28 15:00 > 12-28 16:00', 'a guest who leaves late is waited for'); assert.deepStrictEqual(of(b(1), b(2, { listing: 2, in: '2026-12-28', out: '2027-01-02' }))[0], '12-28 13:00 > 12-29 16:00', 'another home is none of it');
-  assert.deepStrictEqual(inspections([b(1), b(2, { guest: 1, in: '2026-12-28', out: '2026-12-30' })]).map(x => x.need), [false, true], 'whoever goes on in another reservation leaves once');
+  assert.deepStrictEqual(inspections([b(1), b(2, { guest: 1, in: '2026-12-28', out: '2026-12-30' })], undefined, SAYS).map(x => x.need), [false, true], 'whoever goes on in another reservation leaves once');
 });
 test('a stay is cleaned every so many nights, and not in its last days', () => {
   const of = (list, every) => during(list, undefined, every).map(x => x.of.id + '.' + x.n + ' ' + x.day.slice(5)), long = (id, out, o) => b(id, { in: '2026-12-01', out, ...o });
@@ -63,7 +63,7 @@ async function whole(url) {
     for (const [tag, text] of Object.entries(templates)) await interaction(ID.INTENT, { v: '#' + tag + '\n' + text.split('\n')[0] });
     const now = () => Date.parse(settings.at), portfolio = { checkouts: async (me, o) => ({ listings: L.slice(), bookings: Object.values(B).filter(x => !x.gone || (o.also || []).includes(x.id)).map(x => ({ ...x })), home: x => x, zone: () => 'America/Vancouver', title: x => Object.keys(U).find(h => U[h] === x) || '', spaces: x => (x === U.Far ? [U.Elsewhere] : [U.InspectWest]) }) };
     const checkout = C({ duty: () => async g => (g && settings.off ? { who: [{ id: 5, handle: 'Bo', name: 'Bo' }], off: [{ id: 6, handle: 'Piran', name: 'Piran' }], next: true } : { who: g ? g.named : [], off: [], next: false }), q, pool, pub, portfolio, tasks, idsOf: born.idsOf, CARD: 'p.hashtag', present: async rows => rows.map(r => ({ hashtag: r.hashtag, title: templates[r.hashtag].split('\n')[0], text: templates[r.hashtag] })), read: async (site, tag) => ({ text: (T.get(tag) || {}).text }), members: async () => [], speaks: async () => null, after: async (what, x) => { rang.push(x.head); }, now });
-    const F = make({ q, pub, portfolio, tasks, idsOf: born.idsOf, checkout, now }), me = { id: U.Ann, handle: 'Ann' }, loop = async (tag, text) => { const p = await interaction(ID.INTENT, { v: '#' + tag + '\n' + tag }); await says(p, text); return { intent: p, hashtag: tag }; };
+    const F = make({ q, pub, portfolio, tasks, idsOf: born.idsOf, checkout, says: async () => ({ if: [{ key: 'goeson', op: '=', n: 0 }], by: {}, odd: [] }), now }), me = { id: U.Ann, handle: 'Ann' }, loop = async (tag, text) => { const p = await interaction(ID.INTENT, { v: '#' + tag + '\n' + tag }); await says(p, text); return { intent: p, hashtag: tag }; };
     app = U.Loops; const go = async (l, kind, only) => { told.length = rang.length = 0; memory.forget && memory.forget(); const r = await F.keep({ id: 1 }, me, kind, { loop: l, only: only && new Set(only.map(n => U['r' + n])) }); return Object.fromEntries(['created', 'moved', 'cancelled', 'reopened', 'adopted', 'regiven'].filter(k => r[k].length).map(k => [k, r[k].map(x => x.hashtag).join(' ')])); }, says$ = tag => T.get(tag).text.split('\n');
 
     // inspections: made, and made once

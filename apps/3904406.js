@@ -20,6 +20,8 @@
 //                       that replaces this one), so a run is one view
 //   @LoopViewsCutOff    a run whose server stopped while it ran: written in place of its unfinished view, and the run
 //                       is made again (so that minute has this view and the view of the run that was made again)
+//   @LoopViewsWaits     a run of a loop that asks first (3904406.lines.js): the words say what it would do. Its writer's yes is a run
+//                       by hand, whose view takes the place of this one
 //   @LoopRun, no words  the run looked and found nothing to add or change
 //
 // On the oldest runs the first words of a view say how the run stood ("Not done: …", "Under way: …"): they name no state, and are
@@ -31,7 +33,7 @@ const Sx = require('../say');                                  // what the serve
 const W = require('./3904406.tiewords');
 
 // how a run stands, each by the handle its entity was born with; and, for a Mench that does not hold one of them, for the turns of a job and for older runs, the words that said so
-const { found, part, trouble, error, open, cut } = require('./3904406.menus').LoopViewKinds, STATES = { found, part, trouble, error, open, cut };
+const { found, part, trouble, error, waits, open, cut } = require('./3904406.menus').LoopViewKinds, STATES = { found, part, trouble, error, waits, open, cut };
 const NOT_DONE = 'Not done: ', UNDER_WAY = 'Under way: ', BY_HAND = 'run by hand: ', CUT = NOT_DONE + 'cut off';
 // when a loop runs is five cron fields (3904406.cron.js); of one that Mench keeps for itself it is a number, how many seconds lie between two of its runs (6172865.kept.js)
 const SECONDS = /^\d{1,7}$/;
