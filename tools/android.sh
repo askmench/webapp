@@ -7,5 +7,8 @@ adb shell appops set com.mench.phone.trial SCHEDULE_EXACT_ALARM allow
 adb shell am instrument -w com.mench.phone.trial.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/walk.log | head -60
 cd - > /dev/null; mkdir -p /tmp/seen && adb pull /sdcard/Android/data/com.mench.phone.trial/files/seen /tmp > /dev/null
 adb logcat -d -s mench AndroidRuntime | tail -40; tail -25 /tmp/site.log
+# the app of each site opens too, made as small as a store gets it (made/, by .github/workflows/apps.yml). Nobody signs in there: it asks its site for nothing
+for f in made/*.apk; do [ -f "$f" ] || continue; n=$(basename "$f" .apk); id=$(node -p "require('./apps/$n/app.json').id"); adb install -r -g "$f" > /dev/null && adb logcat -c && adb shell am start -W -n "$id/com.mench.phone.Main" | grep -E "Status|TotalTime"; sleep 6; adb exec-out screencap -p > "/tmp/seen/90-$n.png"; adb logcat -d -s AndroidRuntime:E | head -20; done
+command -v convert > /dev/null || sudo apt-get install -y -qq imagemagick > /dev/null 2>&1; for f in /tmp/seen/*.png; do [ -f "$f" ] && convert "$f" -resize x1100 -quality 60 "${f%.png}.jpg" && rm "$f"; done
 tools/seen.sh /tmp/seen
 grep -q "^OK (" /tmp/walk.log

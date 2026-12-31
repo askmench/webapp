@@ -42,7 +42,7 @@ final class WalkTest: XCTestCase {
         press("check Wipe the counter, the stove and the sink", find: true); press("check Take out the garbage", find: true); settled("the kitchen is done with its last step") { on("check 🍳 Kitchen").value as? String == "Finished" }; seen("steps")
         find("check 🧾 Guest review", up: true); press("pick 4 stars", find: true); wait("answer ⭐ Rate the guest")
         press("pick Damage", find: true); type("detail Damage", "A cracked glass", find: true); seen("report"); typed(); press("send 🚩 Anything to report?", find: true); wait("answer 🚩 Anything to report?")
-        find("check 🧾 Guest review", up: true); press("photo 📸 Before photos", find: true); allow(); press("shot"); wait("use"); seen("camera"); usleep(800_000); on("shot").tap(); settled("a second photo") { on("use").label.contains("2") }; on("use").tap(); settled("the camera is closed") { !on("shot").exists }; seen("photos")
+        find("check 🧾 Guest review", up: true); press("photo 📸 Before photos", find: true); allow(); press("shot"); wait("use"); seen("camera"); usleep(800_000); on("shot").tap(); settled("a second photo") { on("use").label.contains("2") }; on("use").tap(); settled("the camera is closed") { !on("shot").exists }; seen("photos"); press("shown", find: true); usleep(1_200_000); seen("photo"); app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         settled("what was done is on the site") { did().count >= 6 }
         let all = did(); XCTAssertEqual(Set(all.map { $0["at"] as? String ?? "" }).count, all.count); XCTAssertTrue(says("A cracked glass"))
 

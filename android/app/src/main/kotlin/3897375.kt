@@ -155,7 +155,7 @@ private fun given(w: World, had: Intent, step: Long): String {
 /** the photos and videos an intent shows, those still to be sent among them */
 @Composable fun Shown(w: World, p: Intent, modifier: Modifier = Modifier) {
     val all = w.files(p).map { it.cover to w.of(it.id, "video") } + p.photos.map { it to false }; if (all.isEmpty()) return; val web = androidx.compose.ui.platform.LocalUriHandler.current
-    Row(modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { all.forEach { (url, video) -> Box(Modifier.size(if (all.size == 1) 200.dp else 110.dp).clip(RoundedCornerShape(12.dp)).pressed { if (video) web.openUri(if (url.startsWith("/")) Phone.site.address + url else url) else Way.open(Page.Photo(url)) }, contentAlignment = Alignment.Center) {
+    Row(modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { all.forEach { (url, video) -> Box(Modifier.size(if (all.size == 1) 200.dp else 110.dp).clip(RoundedCornerShape(12.dp)).testTag("shown").pressed { if (video) web.openUri(if (url.startsWith("/")) Phone.site.address + url else url) else Way.open(Page.Photo(url)) }, contentAlignment = Alignment.Center) {
         if (video) { Box(Modifier.fillMaxSize().background(ink("soft"))); Icon("fas fa-play", 28.sp) } else Picture(url, Modifier.fillMaxSize(), 700) } } }
 }
 /** something that was said on a task: who, when, their words and what they show */

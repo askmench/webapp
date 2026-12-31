@@ -5,3 +5,33 @@ The native apps of Mench for iPhone (Swift) and Android (Kotlin): one mother app
 What Mench is, in full: https://mench.com/about
 
 This branch stands by itself: nothing of it is part of the website, whose code is on `main`. It is open under Apache-2.0 (`LICENSE`), so that anybody can offer an app made of it in a store. The website's code is under AGPL-3.0.
+
+## What an app is
+
+- **It holds a copy of Mench and nothing else**: a few intents and entities with the links between them, as rows of their own, and what was done on the phone and is still to be sent, each as the interaction it will be. The copy can be thrown away and made again.
+- **Everything on its screens comes from Mench**: the apps in its menu and their order (the App Menu in Website Settings), the names, the pictures, the colors, every word it says, and the numbers it goes by, such as for how many days it shows its copy without a signal.
+- **What somebody does on it holds at once**, with a signal or without, and is written on Mench as them as soon as the site is reached.
+
+It speaks to its site alone, through the addresses that are said in `apps/3901682.phone.js` and explained in `apps/3901682.md` on `main`.
+
+## Where things are
+
+| Path | What is there |
+|---|---|
+| `iphone/app/`, `android/app/src/main/kotlin/` | The mother app in each language, file by file the same. `Mench` is what is read out of the copy, `Store` keeps the copy, `Site` speaks to the site, `Phone` is the app as it stands, `Look` how it looks, `Camera` and `Reminders` what they say. **A part of the app that is an app on Mench is named by its number**: `3897375` Tasks, `7929278` Operations, `3541686` Messages. What is changed in one language is changed in the other |
+| `apps/<name>/` | The app of one site: `app.json` (its address, its name under the icon, its name in the stores), `logo.svg` with what `tools/kit.sh` draws from it, and what `GET /api/phone/site` of that site answered: `site.json` and `words.json`. The app reads these anew from the site; they are what it shows before it has reached it |
+| `shared/` | What both languages use: the free icons of Font Awesome |
+| `trial/` | A stand-in for a site, with a made-up project. Nobody and no place in it is real |
+| `tools/` | `iphone.sh` and `android.sh` build the app and walk through a whole day on it, `kit.sh` draws an icon in all its sizes, `seen.sh` puts the screens of a walk into the log |
+
+## How it is tried
+
+Every push to this branch builds both apps on GitHub's machines and walks through them there (`.github/workflows/apps.yml`): signing in, a cleaning with its steps, photos and a report, the same without a signal, a message, a reminder that rings with the app closed, and signing out. The screens stand in the log of each job. What is read out of the copy has tests of its own: `iphone/tests/` and `android/app/src/test/`.
+
+On a computer with Xcode: `tools/iphone.sh`, or `tools/iphone.sh apps/superhost`. With the Android tools: `node trial/site.js 8787`, then in `android/` `gradle assembleDebug`, or `gradle assembleRelease -Pkit=../apps/superhost`.
+
+## An app for another site
+
+1. Its site gets an App Menu on Mench: Website Settings, App Menu. A phone shows of it what is made for phones.
+2. A folder in `apps/` with `app.json` and `logo.svg`, then `tools/kit.sh apps/<name>`, and the two files of `GET /api/phone/site`.
+3. Once it is in a store, the site says so on Mench, in App on iPhone and App on Android, and its links open the app.

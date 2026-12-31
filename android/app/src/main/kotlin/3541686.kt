@@ -59,7 +59,7 @@ private fun face(w: World, t: Talk) = t.with.firstOrNull()?.let { w.entities[it]
             }
         }
         // (who reads it is said before it is sent)
-        Rule(); with.singleOrNull()?.takeIf { !t.project }?.let { one -> val runs = w.held.beside[one]?.let(w::name).orEmpty(); Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) { Icon("fas fa-lock", 12.sp, ink("muted")); Quiet(if (runs.isEmpty()) said("readby", w.name(one)) else said("readbyruns", w.name(one), runs), Modifier.padding(start = 8.dp).testTag("readers")) } }
+        Rule(); with.singleOrNull()?.takeIf { !t.project }?.let { one -> val runs = w.held.beside[one]?.let(w::name).orEmpty(); Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) { Icon("fas fa-lock", 12.sp, ink("muted")); Quiet(if (runs.isEmpty()) said("readby", w.name(one)) else said("readbyruns", w.name(one), runs), Modifier.padding(start = 8.dp).testTag("readers"), lines = 3) } }
         Write(Modifier.navigationBarsPadding().padding(8.dp)) { text, photos -> Phone.did(Did(0, "", k("messages"), k("intent"), value = text, links = (listOf(w.held.me) + with).filter { !t.project || it != w.held.me }.distinct().map { Link(0, k("only"), entityIn = it) }, photos = photos)) }
     }
 }
