@@ -10,13 +10,13 @@
 .tmkey { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0 16px 10px; color: var(--muted); font-size: 12px; }
 .tmkey > span { display: inline-flex; align-items: center; gap: 5px; }
 .tmkey .tmk { cursor: default; }
-.tm { --tmn: 141px; --tm-template: 173px; --tm-space: 118px; --tm-who: 94px; --tmd: 50px; --tmt: 40px; }
+.tm { --tmn: 141px; --tm-intents: 173px; --tm-entities: 212px; --tmd: 50px; --tmt: 40px; }
 .tm.tmtight { --tmd: 35px; --tmt: 37px; }
 .tm.tmshort { --tmd: 17px; --tmt: 34px; }
 .tm.tmside { --tmd: 24px; }
 .tmcal { border-top: 1px solid var(--line); }
 .tmside .tmcal { overflow-x: auto; overscroll-behavior-x: contain; }
-.tmcal table { width: 100%; min-width: calc(var(--tmn) + var(--tm-template) + var(--tm-space) + var(--tm-who) + var(--tmt) + var(--tmdays) * var(--tmd)); table-layout: fixed; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+.tmcal table { width: 100%; min-width: calc(var(--tmn) + var(--tm-intents) + var(--tm-entities) + var(--tmt) + var(--tmdays) * var(--tmd)); table-layout: fixed; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
 .tmcal .tmcn { width: var(--tmn); }
 .tmcal .tmct { width: var(--tmt); }
 /* (what room is left goes to the names there, and to the days everywhere else) */
@@ -30,9 +30,10 @@
 .tmcal .tmf { padding: 0 5px 0 3px; overflow: hidden; text-align: left; text-overflow: ellipsis; }
 .tmside .tmcal .tmn { box-shadow: 1px 0 0 var(--line); }
 .tmcal .tmn div, .tmcal .tmf div { display: flex; align-items: center; gap: 4px; }
+.tmcal .tmf div { flex-wrap: wrap; gap: 1px 6px; }
 .tmcal .tmn button, .tmcal .tmf a { display: flex; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
 .tmcal .tmn button { font-weight: 600; }
-.tmcal .tmf a { font-size: 10.5px; }
+.tmcal .tmf div > * { max-width: 100%; box-sizing: border-box; font-size: 10.5px; }
 /* a name with no room is cut in its middle, then from its left: its end says which it is */
 .tmcal .tmn button > *, .tmcal .tmf a > * { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .tmcal .tmn button b, .tmcal .tmf a b { flex: none; font-weight: inherit; direction: rtl; text-align: left; }
@@ -91,7 +92,9 @@
 .tmcard .ic { width: 12px; height: 12px; fill: currentColor; }
 @media (max-width: 640px) {
   .tmcal thead th:not(.tmn) small { font-size: 9.5px; }
-  .tmtwo .tmcal .tmf a span:not(:only-child) { display: none; }
+  /* (a name is said whole, on as many lines as it takes) */
+  .tmtwo .tmcal .tmf a { display: block; white-space: normal; overflow-wrap: anywhere; }
+  .tmtwo .tmcal .tmf a > * { white-space: inherit; }
   /* the totals stand above the bar of the phone and what pulls the menu up, with nothing between them */
   body:has(#tabpull) .tmtwo .tmcal .tmend { box-shadow: 0 20px 0 var(--soft); }
 }

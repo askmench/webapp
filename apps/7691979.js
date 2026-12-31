@@ -1,8 +1,8 @@
 // App 7691979 on mench.com: Task Mapper (@TaskMapper).
-/* Task Mapper: the cleaning tasks of the days ahead on one calendar. A line for each home Genie is on for: the template of its
-   cleanings, the project they go into and who of it cleans there, then a column for each day, and where a guest leaves, the task that
-   was made for it, by the day it was made; one that was cancelled stays where it was, and one that moved says where to. So whoever runs
-   the homes sees at once how many cleanings each has, and that none is missing.
+/* Task Mapper: the cleaning tasks of the days ahead on one calendar. A line for each home Genie is on for: the intents and the
+   entities its custom fields name, then a column for each day, and where a guest leaves, the task that was made for it, by the day it
+   was made; one that was cancelled stays where it was, and one that moved says where to. So whoever runs the homes sees at once how
+   many cleanings each has, and that none is missing.
 
    What it reads, for the member who opens it, and nothing it writes:
      the checkouts   every reservation of a listing Genie is on for (apps/3900176.js checkoutBook) that is booked and checks out in
@@ -42,7 +42,7 @@ const N = x => Number(x) || 0;
 const low = s => String(s || '').toLowerCase();
 const MAY = require('../numbers')({ windows: 'DaysOfCheckoutsToChooseFrom' });
 const LOOK = new Set(['missing', 'twice', 'otherday', 'elsewhere', 'dropped', 'extendedopen']);
-// the space a listing's Cleaning Task Group names, the first of its names, as 7691979.checkout.js reads it; whoever is named after it cleans there
+// the space a listing's Cleaning Task Group names, the first of its names, as 7691979.checkout.js reads it
 const groupHandle = v => C.namesIn(v)[0] || '';
 const dayOf = v => String(v || '').slice(0, 10);
 
@@ -54,11 +54,10 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     // the days the page says it shows are the site's; each home goes by the clock where it stands
     const span = MAY.windows.includes(N(days)) ? N(days) : C.DAYS, { site: own } = await zones.now(q), ms = now(), { today, end: to } = C.here(own, ms, span - 1);
     const listings = new Map(book.listings.map(l => [l.id, Object.assign(l, C.here(l.zone || own, ms, span - 1))]));
-    // the spaces the listings name, and whoever they name of them, by handle; a name nobody has is said as it is written
-    const named = [...new Set(book.listings.flatMap(l => C.namesIn(l.group).map(low)))];
-    const known = new Map((named.length ? await mench.entities(q, { named }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => [low(u.handle), u]));
-    const whoIs = h => { const u = known.get(low(h)); return u ? { handle: u.handle, name: u.name, cover: u.cover } : { name: '@' + h }; };
-    for (const l of book.listings) l.gid = N((known.get(low(groupHandle(l.group))) || {}).id);
+    // the task group of each, and what its custom fields name (apps/3900176.js namedIn), as Mench writes it today; a name nothing has there is said as the field has it, and marked (lost)
+    const said = sign => [...new Set(book.listings.flatMap(l => (l.names || []).filter(x => x[0] === sign).map(x => low(x.slice(1)))))], groups = book.listings.map(l => low(groupHandle(l.group))).filter(Boolean), handles = [...new Set([...said('@'), ...groups])], tags = said('#');
+    const held = new Map([...(handles.length ? await mench.entities(q, { named: handles }, 'id, handle') : []).map(u => [low('@' + u.handle), { id: N(u.id), name: '@' + u.handle }]), ...(tags.length ? await mench.intents(q, { named: tags }, 'id, hashtag') : []).map(p => [low('#' + p.hashtag), { id: N(p.id), name: '#' + p.hashtag }])]);
+    for (const l of book.listings) l.gid = (held.get('@' + low(groupHandle(l.group))) || { id: 0 }).id;
     // booked, and extended: the same guest checks in again at that home on the day they check out (7691979.checkout.js, plan)
     const booked = b => b.taken !== false;
     const homeOf = id => (listings.get(id) || {}).home || id, starts = new Map(), at = (t, b) => { const rooms = t.refs.filter(id => listings.has(id)).map(homeOf); return !rooms.length || rooms.includes(homeOf(b.listing)); };      // at: whether a task is for the home a reservation is at
@@ -123,8 +122,8 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
       const mark = t && (lines.get(home).days[r.b.out] || []).find(c => c.to && c.task.hashtag === t.hashtag); if (mark) Object.assign(mark, { is: r.state, look: r.look });
       else put(home, r.b.out, { is: r.state, look: r.look, b: bookingOut(r.b), ...(t ? { task: out(t), to: dayOf(t.due) } : {}) });
     }
-    const calendar = [...lines.values()].filter(x => Object.keys(x.days).length || x.of.some(l => !l.multi)).map(({ of, days }) => { of.sort((a, b) => listOrder.titles(a.title, b.title)); const [l, ...also] = of, made = of.find(y => y.template) || of.find(y => y.group) || l, [space, ...who] = C.namesIn(made.group).map(whoIs);
-      return { h: l.handle, t: l.title, also: also.map(y => y.title), parent: l.parent, template: made.template, space, who, off: of.every(y => y.off) || undefined, days }; }).sort((a, b) => listOrder.titles(a.t, b.t));
+    const calendar = [...lines.values()].filter(x => Object.keys(x.days).length || x.of.some(l => !l.multi)).map(({ of, days }) => { of.sort((a, b) => listOrder.titles(a.title, b.title)); const [l, ...also] = of, names = [...new Map(of.flatMap(y => y.names || []).map(x => [low(x), x])).entries()].map(([k, x]) => (held.has(k) ? { name: held.get(k).name } : { name: x, lost: true }));
+      return { h: l.handle, t: l.title, also: also.map(y => y.title), parent: l.parent, names, bare: !of.some(y => y.template) || undefined, off: of.every(y => y.off) || undefined, days }; }).sort((a, b) => listOrder.titles(a.t, b.t));
 
     // what needs a look, each reservation once, and how many tasks there are in these days, and how many of them were cancelled
     const cells = calendar.flatMap(l => Object.values(l.days).flat()), once = cells.filter(c => c.task && !c.to);

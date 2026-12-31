@@ -1,6 +1,6 @@
   /* Task Mapper (apps/7691979.js): the cleaning tasks of the days ahead on one calendar. A tight line for each home Genie is on for:
-     the template of its cleanings, the project they go into and whoever of it gets them, then a column for each day, and where a
-     guest leaves, the task made for it: a link that says the day it was made. One that was cancelled stays in its day, struck
+     the intents and the entities its custom fields name, then a column for each day, and where a guest leaves, the task made for
+     it: a link that says the day it was made. One that was cancelled stays in its day, struck
      through; one that moved leaves an arrow with the day it is due now; a checkout with no task is a dash. At the end of a line
      stands how many tasks the home has, at the foot how many each day has, and in the corner all of them. Resting on one says the
      rest: how it stands, whose it is, when, and the reservation it is for. What needs a look has an amber edge. All of it is in
@@ -27,10 +27,10 @@
     return t ? '<a href="' + esc(appOn('tasks', t.hashtag)) + '" data-tmtask="' + esc(t.hashtag) + '"' + its + '>' + says + '</a>' : '<button type="button" data-pfbook="' + esc(c.b.h) + '"' + its + '>' + says + '</button>';
   }
   // which lines are shown; `but`: whatever that one choice says, to count what each of its choices leaves
-  const TM_SHOWS = { look: l => tmCells(l).some(c => c.look), task: l => tmOwn(tmCells(l), false) > 0, none: l => tmCells(l).some(c => tmKind(c) === 'none'), notemplate: l => !l.template, cancelled: l => tmOwn(tmCells(l), true) > 0 };
+  const TM_SHOWS = { look: l => tmCells(l).some(c => c.look), task: l => tmOwn(tmCells(l), false) > 0, none: l => tmCells(l).some(c => tmKind(c) === 'none'), notemplate: l => !!l.bare, cancelled: l => tmOwn(tmCells(l), true) > 0 };
   const tmOn = l => !l.off || tmCells(l).length > 0;      // among the active ones stands one its PMS has turned off since, as long as something stands on its line
   const tmFits = (l, but = '') => (but === 'pms' || !tm.pms || (tm.pms === 'active' ? tmOn(l) : !!l.off)) && (but === 'show' || !tm.show || TM_SHOWS[tm.show](l))
-    && low(tm.q).split(/\s+/).filter(Boolean).every(w => low([l.t, ...l.also, l.parent, l.template, ...[l.space, ...l.who].filter(Boolean).flatMap(u => [u.name, u.handle]), ...tmCells(l).flatMap(c => [c.b.guest, c.b.code, c.b.ch, c.task && c.task.title, c.task && c.task.hashtag])].filter(Boolean).join(' ')).includes(w));
+    && low(tm.q).split(/\s+/).filter(Boolean).every(w => low([l.t, ...l.also, l.parent, ...l.names.map(x => x.name), ...tmCells(l).flatMap(c => [c.b.guest, c.b.code, c.b.ch, c.task && c.task.title, c.task && c.task.hashtag])].filter(Boolean).join(' ')).includes(w));
   views.taskmapper = async () => {
     document.title = W('TaskMapper') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
@@ -51,11 +51,11 @@
     return pfPill('data-tmset="show"', esc(menuSay('ChannelsFilters', 'state')), menuPairs('CheckoutsShow', { '': of('show', any), ...Object.fromEntries(Object.entries(TM_SHOWS).map(([k, fit]) => [k, of('show', fit)])) }), tm.show)
       + pfPill('data-tmset="pms"', esc(menuSay('ListingsFilters', 'pms')), menuPairs('ListingsPMSStatus', { '': of('pms', any), active: of('pms', tmOn), inactive: of('pms', l => !!l.off) }).filter(x => x[0] !== 'deleted'), tm.pms, 'active')
       + pfPill('data-tmset="days"', Hx('SayDaysShown', "Days shown"), r.windows.map(d => [String(d), Hx('SayDays8xns', "{} days", d)]), String(r.days), String(r.syncDays)); };
-  // the name of a home or a template that is too long for its place is cut in its middle: its end says which it is
+  // the name of a home or an intent that is too long for its place is cut in its middle: its end says which it is
   const tmCut = t => { const at = t.length < 13 || /[^\x20-\u024f]/.test(t) ? 0 : Math.max(t.lastIndexOf(' ') + 1, t.length - 12); return at ? '<span>' + esc(t.slice(0, at)) + '</span><b><bdi>' + esc(t.slice(at)) + '</bdi></b>' : '<span>' + esc(t) + '</span>'; };
-  const tmWho = u => u.handle ? '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '"><span>' + esc(u.name) + '</span></a>' : '<em class="tmlook">' + esc(u.name) + '</em>', tmNone = '<span class="tmz">–</span>';      // (a name nobody has is no link)
-  // what a line says of its home before its days, each a link: which of them, and in which order, is Mench's (@CheckoutColumns)
-  const TM_SAYS = { template: l => { const tag = l.template.trim().replace(/^#/, '').split(/\s/)[0]; return tag ? '<a href="/' + esc(tag) + '" data-glance="#' + esc(tag) + '">' + tmCut('#' + tag) + '</a>' : tmNone; }, space: l => l.space ? tmWho(l.space) : tmNone, who: l => l.who.map(tmWho).join('') };
+  // what the custom fields of a home name, each a link; a name nothing has on Mench is none, and stands out
+  const tmNamed = x => { const at = x.name[0] === '@'; return x.lost ? '<em class="tmlook" title="' + esc(Tx('SayNothingOnMenchHasThisName7vvo', "Nothing on {Mench} has this name")) + '">' + esc(x.name) + '</em>' : '<a href="/' + esc(at ? x.name : x.name.slice(1)) + '" data-glance="' + esc(x.name) + '">' + (at ? '<span>' + esc(x.name) + '</span>' : tmCut(x.name)) + '</a>'; };
+  const TM_SAYS = { intents: '#', entities: '@' };      // the columns before the days, and what the names in each begin with: which of them stand there, and in which order, is Mench's (@CheckoutColumns)
   function tmGrid(r) {
     const lines = r.lines.map((l, i) => ({ l, i })).filter(x => tmFits(x.l)); if (!lines.length) return empty(Tx('SayNothingHere', "Nothing here"), Tx('SayNoListingFits6r0d', "No {listing} fits."));
     const days = [], says = menuPairs('CheckoutColumns').filter(([k]) => TM_SAYS[k]); for (let d = r.today; d <= r.to; d = pfShift(d, 1)) days.push(d);
@@ -64,8 +64,8 @@
     return '<div class="tmcal" style="--tmdays:' + days.length + ';--tmsays:' + says.length + '"><table><colgroup><col class="tmcn">' + says.map(([k]) => '<col style="width:var(--tm-' + k + ')">').join('') + '<col class="tmcd" span="' + days.length + '"><col class="tmct"></colgroup><thead><tr><th scope="col" class="tmn">' + esc(menuSay('CheckoutColumns', 'listing')) + ' <small>' + n(lines.length) + '</small></th>'
       + says.map(([, name]) => '<th scope="col" class="tmf">' + name + '</th>').join('')
       + days.map((d, i) => '<th scope="col" class="' + (i ? '' : 'today') + week(d) + '"><small>' + tmTwo(esc(said(d, { weekday: 'short' })), esc(said(d, !i || tmOf(d) === 1 ? { month: 'short' } : { weekday: 'narrow' }))) + '</small>' + tmTwo(esc(tmDay(d)), tmOf(d)) + '</th>').join('') + '<th scope="col" class="tmt">' + esc(menuSay('CheckoutColumns', 'task')) + '</th></tr></thead><tbody>'
-      + lines.map(({ l, i }) => '<tr' + (l.template ? '' : ' class="tmoff"') + '><th scope="row" class="tmn"><div><button type="button" data-pfone="' + esc(l.h) + '" title="' + esc([l.t, ...l.also, l.template ? '' : tmSaid({ is: 'notemplate' })].filter(Boolean).join('\n')) + '">' + tmCut(l.t) + '</button>' + (l.also.length ? '<small>+' + l.also.length + '</small>' : '') + '</div></th>'
-        + says.map(([k]) => '<td class="tmf"><div>' + TM_SAYS[k](l) + '</div></td>').join('')
+      + lines.map(({ l, i }) => '<tr' + (l.bare ? ' class="tmoff"' : '') + '><th scope="row" class="tmn"><div><button type="button" data-pfone="' + esc(l.h) + '" title="' + esc([l.t, ...l.also, l.bare ? tmSaid({ is: 'notemplate' }) : ''].filter(Boolean).join('\n')) + '">' + tmCut(l.t) + '</button>' + (l.also.length ? '<small>+' + l.also.length + '</small>' : '') + '</div></th>'
+        + says.map(([k]) => '<td class="tmf"><div>' + l.names.filter(x => x.name[0] === TM_SAYS[k]).map(tmNamed).join('') + '</div></td>').join('')
         + days.map(d => '<td class="' + week(d).trim() + '">' + (l.days[d] || []).map((c, j) => [c, j]).sort((a, b) => rank(a[0]) - rank(b[0])).map(([c, j]) => tmCell(c, d, i + ' ' + d + ' ' + j)).join('') + '</td>').join('') + sum(tmCells(l)) + '</tr>').join('')
       + '</tbody><tbody class="tmend"><tr><th scope="row" class="tmn">' + Hx('SayAllTasks', "All {tasks}") + '</th>' + says.map(() => '<td class="tmf"></td>').join('') + days.map(d => '<td class="' + week(d).trim() + '">' + (tmOwn(lines.flatMap(x => x.l.days[d] || []), false) || '') + '</td>').join('') + sum(lines.flatMap(x => tmCells(x.l))) + '</tr></tbody></table></div>';
   }

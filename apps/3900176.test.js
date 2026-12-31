@@ -73,6 +73,8 @@ function make() {
       if (/^SELECT split_part/.test(sql)) return links.filter(l => l.num !== null && l.entity_in === args[0] && inc(args[1], l.creator) && args[2].includes(l.value.split('\n')[0])).map(l => ({ id: l.value.split('\n')[0], entity_out: l.entity_out }));
       if (/SELECT id, handle FROM mench\.active_entities/.test(sql)) return args[0].map(id => ({ id, handle: names[id] || handle(id) }));
       if (/^SELECT l\.id, l\.entity_out, l\.creator FROM mench\.active_links/.test(sql)) return links.filter(fits(sql, args));
+      if (/^SELECT l\.entity_out FROM mench\.active_links/.test(sql)) return links.filter(l => inc(args.flat(), l.entity_in) && l.entity_in === 342);      // the custom fields there are
+      if (/^SELECT l\.entity_in, l\.entity_out, CASE WHEN l\.value ~/.test(sql)) return links.filter(l => [340, 341, 343].includes(l.entity_in) && String(l.value).trim()).map(l => ({ ...l, value: /[#@]/.test(l.value) ? l.value : '' })).reverse();
       if (/^SELECT l\.entity_in, l\.entity_out, l\.value, l\.creator FROM mench\.active_links/.test(sql) && args.some(a => inc(a, 3288))) return team.flatMap(m => (m.by || []).map(([field, value, creator = 77]) => ({ entity_in: field, entity_out: m.id, value, creator })));
       if (/^SELECT l\.entity_in, l\.entity_out, l\.value FROM mench\.active_links/.test(sql) && args.some(a => inc(a, 340))) return links.filter(l => l.entity_in === 340 && args.some(a => inc(a, l.creator))).reverse();
       if (/^SELECT c\.entity_creator AS by, c\.time AS at FROM mench\.interactions/.test(sql)) return links.filter(l => args.some(a => inc(a, l.id))).map(l => ({ by: l.creator, at: '2026-12-01' }));
@@ -95,7 +97,7 @@ function make() {
     link(101, 102, { value: '@' + SAME, creator: 1 }); link(105, 101, { value: '@' + SAME, creator: 66 }); link(101, 102, { value: '@' + PRICE }); link(101, 102, { value: '@' + PRICE, creator: 12 });
     link(102, 101, { value: '@' + CALENDAR }); link(101, 102, { value: '@' + CALENDAR }); link(103, 104, { value: '@' + CALENDAR }); link(106, 105, { value: '@' + CALENDAR, creator: 1 }); link(101, 105, { value: 'the same', creator: 1 });
     more({ put, link, links });
-    const engine = { ids: async () => ({ ready: true, kind: new Map(Object.entries({ ...KIND, GuestReviews: 6 })), field: new Map(Object.entries({ ...F, ReviewRating: 331, ReviewedAt: 332 })), choice: new Map(Object.entries(C)) }) };
+    const engine = { ids: async () => ({ ready: true, kind: new Map(Object.entries({ ...KIND, GuestReviews: 6, ListingCustomFields: 342 })), field: new Map(Object.entries({ ...F, ReviewRating: 331, ReviewedAt: 332 })), choice: new Map(Object.entries(C)) }) };
     const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: writes(sql, args, c => { wrote.push(c); return 9000 + wrote.length; }) || await q(sql, args || []) }), release() {} }) };
     return require('./3900176')({ q, pool, engine, cleaned, tasks, mates: async (m, near) => (near.has(50) ? team : []).map(({ by, ...x }) => x), readable: async m => [{ id: 11, handle: 'Mine', name: 'Mine', spaces: [50], app: { name: 'Guesty' }, kin: [12] }, { id: 13, handle: 'Theirs', name: 'Theirs', spaces: [51] }].filter(c => m.id !== 66 || c.id === 13), Say: class extends Error {}, Refuse: class extends Error {} });
   }
@@ -208,6 +210,11 @@ function make() {
       assert.deepStrictEqual(await p.zonesNear(ME), ['America/Vancouver', 'America/Los_Angeles'], 'offered where the time zone of a space is chosen'); assert.deepStrictEqual(await store().zonesNear(ME), [], 'and none while nothing is read');
       const plain = Object.fromEntries((await store().genieChoices(ME)).rows.map(r => [r.t, r.day])); assert.strictEqual(plain.House, undefined, 'said only where the days are asked for');
     } finally { Date.now = real; zones.stub(); }
+  });
+  await test('what the custom fields of a listing name, whatever a field is called: each intent and each entity once, the newest value alone, a unit with what its house says in a field it leaves empty, and neither a number nor an address', async () => {
+    const book = await store(({ link }) => { for (const f of [340, 341, 343]) link(342, f, { value: 'cf\nname' }); link(340, 103, { value: '@CleanEast @Finn' }); link(341, 103, { value: '#CleanTheHouse' });
+      link(343, 103, { value: 'Buzz #201, then call @Finn or write to keys@example.com.\nThe code is #7205.' }); link(341, 104, { value: '#CleanARoom' }); link(343, 104, { value: 'Nothing special' }); link(340, 101, { value: '@CleanSouth' }); link(340, 101, { value: '@CleanWest (#CleanARoom) @cleanwest' }); }).checkoutBook(ME);
+    assert.deepStrictEqual(['House', 'Room 1', 'Home, family', 'Home, party'].map(t => book.listings.find(l => l.title === t).names), [['@CleanEast', '@Finn', '#CleanTheHouse'], ['@CleanEast', '@Finn', '#CleanARoom'], ['@CleanWest', '#CleanARoom'], []]);
   });
   await test('a home that is turned off at its PMS counts until its last guest has left', async () => {
     const zones = require('../zones'), real = Date.now; zones.stub({ site: 'America/Vancouver' }); Date.now = () => Date.parse('2026-12-08T20:00:00Z');

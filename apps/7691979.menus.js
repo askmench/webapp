@@ -9,5 +9,5 @@ module.exports = {
     hidden: 'CheckoutStatesPrivateTask', missing: 'CheckoutStatesMissing', twice: 'CheckoutStatesTwoTasks', otherday: 'CheckoutStatesAnotherDay', elsewhere: 'CheckoutStatesAnotherListing',
     dropped: 'CheckoutStatesTaskCancelled' },
   // the columns before the days, in the order they stand in there, and the one after them
-  CheckoutColumns: { _: 'names', listing: 'Listings', template: 'CheckoutColumnsTemplate', space: 'workspace', who: 'CheckoutColumnsGivenTo', task: 'tasks' },
+  CheckoutColumns: { _: 'names', listing: 'Listings', intents: 'CheckoutColumnsIntents', entities: 'CheckoutColumnsEntities', task: 'tasks' },
 };

@@ -91,23 +91,20 @@ module.exports = {
     { handle: 'FirstWordsOfAnAgent', name: 'First words of an agent', cover: 'far fa-message-smile', under: [['ContextEnds', 34]], bio: 'What {an agent} says to somebody who logs in for the first time on {a site} it welcomes: {an intent} that references this and that {agent}, each alone on a line. What stands in double braces is filled in for whoever reads it. No {AI model} writes it, so it costs nothing.' },
     { handle: 'WhenSomebodyComesIn', name: 'Somebody Comes In', cover: 'far fa-door-open', under: [['WhatAChangeSetsOff', 19]], bio: 'Somebody who is logged in opened a page of {a site}, and its {agent} never wrote to them.' },
     { handle: 'WelcomeWhoComesIn', name: 'Welcome Whoever Comes In', cover: 'far fa-hand-wave', under: [['WhenSomebodyComesIn', 1]], bio: 'The {agent} that the {site} chose writes to them in {Messages}, once.' },
-    // the calendar of Task Mapper shows the lines with a cancelled task alone
-    { handle: 'CheckoutsShowCancelled', name: 'Cancelled', cover: 'far fa-filter', under: [['CheckoutsShow', 6]], named: 'Cancelled', bio: 'Every {listing} with a cleaning {task} that was cancelled in the days shown.' },
-    { handle: 'CheckoutColumnsTemplate', name: 'Template', cover: 'far fa-table-columns', under: [['CheckoutColumns', 6]], named: 'Template', bio: 'The {intent} each cleaning {task} of the {listing} is a copy of, as its {custom field} Cleaning Task Template names it.' },
-    { handle: 'CheckoutColumnsGivenTo', name: 'Given to', cover: 'far fa-table-columns', under: [['CheckoutColumns', 8]], named: 'Given to', bio: 'Who gets the cleaning {tasks} of the {listing}: whoever its {custom field} Cleaning Task Group names after the {space}. Where it names nobody, anybody in the {space} may take one.' },
+    // the two columns of Task Mapper before its days
+    { handle: 'CheckoutColumnsIntents', name: '{Intents}', cover: 'far fa-table-columns', under: [['CheckoutColumns', 6]], bio: 'Every {intent} that a {custom field} of the {listing} names, whatever the field is called.' },
+    { handle: 'CheckoutColumnsEntities', name: '{Entities}', cover: 'far fa-table-columns', under: [['CheckoutColumns', 7]], bio: 'Every {entity} that a {custom field} of the {listing} names, whatever the field is called.' },
   ],
   // what a lead would be: the kinds of person that People has a tab for
   /** @type {any[][]} */ links: [['LeadKinds', 'TeamUsers', 2], ['LeadKinds', 'HomeOwners', 3], ['LeadKinds', 'Guests', 4],
     // Genie welcomes on talktogenie.ai and superhost.management
-    ['AgentThatWelcomes', 'GenieAgent', 1], ['GenieAgent', 3585139], ['GenieAgent', 43210],
-    // the calendar of Task Mapper says the project of a listing before its days, and how many tasks it has after them
-    ['CheckoutColumns', 'workspace', 7], ['CheckoutColumns', 'tasks', 9]],
+    ['AgentThatWelcomes', 'GenieAgent', 1], ['GenieAgent', 3585139], ['GenieAgent', 43210]],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ apart: [
     // Next and Previous (apps/31916.js) hold what these two lists of an intent held: Replies, and References (12840)
     [ID.INTENT_MENU, ID.REPLIES], [ID.INTENT_MENU, 12840],
-    // the two tables of Task Mapper are one calendar, which needs none of their columns
-    ['CheckoutColumns', 'CheckoutColumnsCheckout'], ['CheckoutColumns', 'CheckoutColumnsReservation'], ['CheckoutColumns', 'CheckoutColumnsCleaningTask'], ['CheckoutColumns', 'CheckoutColumnsHowItStands'], ['TaskMapperMenus', 'ChangedTaskColumns']],
+    // Task Mapper says what the custom fields of a listing name in two columns, whatever the field is called
+    ['CheckoutColumns', 'CheckoutColumnsTemplate'], ['CheckoutColumns', 'workspace'], ['CheckoutColumns', 'CheckoutColumnsGivenTo']],
   /** @type {any[][]} */ merged: [],
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
@@ -133,13 +130,10 @@ module.exports = {
     { intent: 'GiveEveryCheckoutItsCleaning', was: '- What a person changed stays: a title somebody gave, a task somebody cancelled.', now: '- Each stands in the {space} its {listing} names, and is given to whoever that {listing} names beside it. Where it names the {space} alone, the cleaning is nobody\'s yet, and whoever in the {space} wants it takes it.\n- What a person changed stays: a title somebody gave, the day it is due, who has it, {a task} somebody cancelled.' },
     { intent: 'GiveWorkAndSeeItDone', was: 'Every project has both of its own, and Unassigned shows what nobody has taken yet.', now: 'Every {space} has both of its own, and Unassigned shows what nobody has taken yet.\n- What nobody has taken in {a space} you are in stands in your own list too, under what you have to do. One press takes it, and from then on it is yours.' },
     { intent: 'GiveWorkAndSeeItDone', was: 'everyone in its project is told in Messages, and one press takes it.', now: 'everyone in its {space} is told in {Messages}, and one press takes it. On {a site} with {an agent} that welcomes you, that {agent} tells them by email and on their phone too, and again when {a task} nobody took starts soon.' },
-    // Task Mapper is a calendar: a line a listing, a column a day
-    { handle: 'TaskMapper', was: 'Every checkout of the listings Genie is on for, beside the cleaning task made for it: the reservation and the task a press away, when the task was made, its state and its people. Below them, the cleaning tasks that were cancelled or moved, with why: the reservation was cancelled, extended or moved. What needs a look is marked.', now: 'The cleaning {tasks} of the days ahead on one calendar: a line for each {listing} {Genie} is on for, with the template of its cleanings, the {space} they go into and who gets them, a column for each day, and where {a guest} leaves, the {task} made for it, by the day it was made. One that was cancelled or moved stays in sight, with why. At the end stands how many each {listing} and each day has. What needs a look is marked.' },
-    { handle: 'CheckoutsShow', was: 'What the checkouts can be narrowed to, by how their cleaning task stands.', now: 'Which {listings} the calendar of Task Mapper shows, by how the cleaning {tasks} of their checkouts stand.' },
-    { handle: 'CheckoutsShowEveryCheckout', was: 'Every checkout', now: 'Every {listing}' },
-    { handle: 'CheckoutColumns', was: 'The columns of the checkouts and their cleaning tasks.', now: 'The columns the calendar of Task Mapper has beside its days: each {listing}, the template of its cleanings, the {space} they go into, who gets them, and how many {tasks} there are.' },
-    { handle: 'CountCheckoutsToLookAt', was: 'Checkouts to come, and cleaning tasks cancelled or moved, that need a look', now: 'Checkouts to come whose cleaning {task} needs a look' },
-    { intent: 'GiveEveryCheckoutItsCleaning', was: 'Each checkout of the days ahead with the cleaning task that belongs to it, and a mark where something needs a look: no task, two tasks, another day, another listing.\n\n- A loop keeps', now: 'The cleaning {tasks} of the next 14 days on one calendar: a line for each {listing}, a column for each day, and a mark where something needs a look: no {task}, two {tasks}, another day, another {listing}.\n\n- A line begins with the template of the cleanings of that {listing}, the {space} they go into and who gets them, as the {listing} says in its {custom fields}.\n- Each date is the day the {task} of that checkout was made. Press it to open the {task}, or rest on it for the {guest}, the time and who cleans.\n- A {task} that was cancelled stays in its day, struck through. One that moved leaves an arrow with the day it is due now.\n- At the end of a line stands how many {tasks} the {listing} has, at the foot how many each day has, and in the corner all of them.\n- {A loop} keeps' }
+    // what a line of Task Mapper says before its days
+    { handle: 'TaskMapper', was: 'with the template of its cleanings, the {space} they go into and who gets them, a column', now: 'with every {intent} and every {entity} its {custom fields} name, a column' },
+    { handle: 'CheckoutColumns', was: 'each {listing}, the template of its cleanings, the {space} they go into, who gets them, and how many', now: 'each {listing}, every {intent} and every {entity} its {custom fields} name, and how many' },
+    { intent: 'GiveEveryCheckoutItsCleaning', was: '- A line begins with the template of the cleanings of that {listing}, the {space} they go into and who gets them, as the {listing} says in its {custom fields}.', now: '- A line begins with every {intent} and every {entity} the {custom fields} of that {listing} name, whatever the field is called: the template of its cleanings, the {space} they go into, who gets them.' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

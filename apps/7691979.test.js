@@ -1,12 +1,12 @@
 // Task Mapper (apps/7691979.js): each checkout of a Genie listing beside its cleaning task, and how it stands; and the calendar of
-// the tasks: a line for each home, with the template, the space and the people of its cleanings, and a column for each day, cancelled and moved ones in it.
+// the tasks: a line for each home, with what its custom fields name, and a column for each day, cancelled and moved ones in it.
 // Run with node apps/7691979.test.js.
 'use strict';
 const assert = require('assert');
 const make = require('./7691979'), zones = require('../zones');
 zones.stub({ site: 'America/Vancouver' });
 
-const L = [{ id: 101, handle: 'R201h', title: 'R201', parent: '5658 Elizabeth', template: '#CADClean', group: '@CleanA @Ali @Nobody', home: 101 },
+const L = [{ id: 101, handle: 'R201h', title: 'R201', parent: '5658 Elizabeth', template: '#CADClean', group: '@CleanA @Ali', names: ['@CleanA', '@ali', '#CADClean', '@Nobody', '#InspectIt'], home: 101 },
   { id: 102, handle: 'R203h', title: 'R203', parent: '', template: '', group: '', home: 102 }];
 const B = (id, listing, out, extra = {}) => ({ id, h: 'res' + id, code: 'C' + id, guest: 'Guest ' + id, gid: 40 + id, in: '2026-12-10', out, status: 'confirmed', taken: true, ch: 'Airbnb', listing, ...extra });
 const bookings = [
@@ -39,7 +39,7 @@ const TASKS = [
 
 let asked = null;
 const site = (listings, bookings, tasks, at, hidden = []) => make({
-  q: async (sql, args) => /lower\(u\.handle\) = ANY/.test(sql) ? [{ id: 900, handle: 'CleanA', name: 'Clean A', cover: '✨' }, { id: 901, handle: 'Ali', name: 'Ali Ansari', cover: '' }].filter(u => args[0].includes(u.handle.toLowerCase())) : [],
+  q: async (sql, args) => /lower\(u\.handle\) = ANY/.test(sql) ? [{ id: 900, handle: 'CleanA' }, { id: 901, handle: 'Ali' }].filter(u => args[0].includes(u.handle.toLowerCase())) : /lower\(p\.hashtag\) = ANY/.test(sql) ? [{ id: 800, hashtag: 'CADClean' }].filter(p => args[0].includes(p.hashtag.toLowerCase())) : [],
   portfolio: { checkoutBook: async () => ({ listings: listings.map(l => ({ ...l })), bookings, activated: 2 }) },
   tasks: { mapped: async (me, a) => { asked = a; return { tasks, hidden }; } },
   now: () => Date.parse(at) });
@@ -73,8 +73,8 @@ const drawn = r => Object.fromEntries(r.lines.map(l => [[l.t, ...l.also].join(' 
       '12-21': ['byhand T9', 'moved T8 →12-23'], '12-22': ['otherday T8 →12-23 look'], '12-23': ['otherday T8 look'], '12-24': ['cancelled T10 look'], '12-25': ['missing - look'], '12-26': ['hidden -'], '12-27': ['elsewhere T14 look'] },
     R203: { '12-16': ['cancelled T15 elsewhere'], '12-17': ['notemplate -'], '12-27': ['elsewhere T14 →12-27 look'] } });
   assert.deepStrictEqual([r.sums.tasks, r.sums.cancelled], [5, 4], 'each task counted once: a mark of one, and a checkout without one, is none');
-  // what a line says of its home: the template of its cleanings, the space they go into, and whoever is named after it; a name nobody has is said as it is written
-  assert.deepStrictEqual(r.lines.map(l => [l.t, l.parent, l.off, l.template, l.space, l.who]), [['R201', '5658 Elizabeth', undefined, '#CADClean', { handle: 'CleanA', name: 'Clean A', cover: '✨' }, [{ handle: 'Ali', name: 'Ali Ansari', cover: '' }, { name: '@Nobody' }]], ['R203', '', undefined, '', undefined, []]]);
+  // what a line says of its home: the names its custom fields say, as Mench writes them; one nothing has there is said as the field has it, and is marked
+  assert.deepStrictEqual(r.lines.map(l => [l.t, l.parent, l.off, l.bare, l.names]), [['R201', '5658 Elizabeth', undefined, undefined, [{ name: '@CleanA' }, { name: '@Ali' }, { name: '#CADClean' }, { name: '@Nobody', lost: true }, { name: '#InspectIt', lost: true }]], ['R203', '', undefined, true, []]]);
   assert.strictEqual(r.lines[0].days['2026-12-16'][0].task.time, '2026-12-14T23:00:00Z', 'the day it was made is said');
   // needs a look, each reservation once: res2, res4, res5, res8, res10, res12, res13
   assert.strictEqual(r.sums.look, 7); assert.strictEqual(r.sums.checkouts, r.rows.length); assert.strictEqual(r.sums.withTask, 6);
@@ -92,9 +92,9 @@ const drawn = r => Object.fromEntries(r.lines.map(l => [[l.t, ...l.also].join(' 
     { '12-16': ['done T3'], '12-15': ['otherday T2'], '12-18': ['open T1 cancelled look'] });
 
   // a home that is listed twice is one line, whichever of the two a guest is at; a multi-unit has one only where something stands on it itself; one its PMS has turned off says so
-  const more = [{ id: 1, handle: 'a', title: 'Suite 10', parent: 'House', template: '', group: '', home: 1 }, { id: 2, handle: 'b', title: 'Suite 9', parent: 'House', template: '#CADClean', group: '@CleanA', home: 1 }, { id: 3, handle: 'c', title: 'House', parent: '', template: '#CADClean', group: '@CleanA', home: 3, multi: true },
+  const more = [{ id: 1, handle: 'a', title: 'Suite 10', parent: 'House', template: '', group: '', names: ['@Ali', '#cadclean'], home: 1 }, { id: 2, handle: 'b', title: 'Suite 9', parent: 'House', template: '#CADClean', group: '@CleanA', names: ['#CADClean', '@CleanA'], home: 1 }, { id: 3, handle: 'c', title: 'House', parent: '', template: '#CADClean', group: '@CleanA', home: 3, multi: true },
     { id: 4, handle: 'd', title: 'Suite 2', parent: '', template: '#CADClean', group: '@CleanA', home: 4, off: true }], at = async (b, t = []) => (await site(more, b, t, SEVEN).page({}, { id: 1 }, {}));
-  assert.deepStrictEqual((await at([])).lines.map(l => [l.t, l.also, l.template, l.off]), [['Suite 2', [], '#CADClean', true], ['Suite 9', ['Suite 10'], '#CADClean', undefined]], 'in the order of their names, numbers as numbers');
+  assert.deepStrictEqual((await at([])).lines.map(l => [l.t, l.also, l.names.map(x => x.name).join(' '), l.off]), [['Suite 2', [], '', true], ['Suite 9', ['Suite 10'], '#CADClean @CleanA @Ali', undefined]], 'in the order of their names, numbers as numbers, with what either of the two names, once');
   assert.deepStrictEqual(drawn(await at([B(11, 1, '2026-12-18'), B(12, 3, '2026-12-19')], [T(1, [11, 2], '2026-12-18')])), { 'Suite 2': {}, 'Suite 9 + Suite 10': { '12-18': ['linked T1'] }, House: { '12-19': ['missing - look'] } });
 
   // later: a checkout beyond the days the sync covers; past: today's, its cleaning time over

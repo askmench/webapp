@@ -41,6 +41,7 @@ const zones = require('../zones');                        // what day it is wher
 const M = require('./3900164.pmsmodel');
 const RT = require('./3900252.ratings');
 const { namesIn } = require('./7691979.checkout');        // what a listing's Cleaning Task Group names: its space, then whoever cleans it
+const { tokenize } = require('../engine/mench');         // which words of a text are references
 const BILL = require('./5733853.billing');                          // what a stay earns, for Genie Billing                             // the windows, the score filter and the patterns of Ratings
 const N = x => Number(x) || 0;
 const { INCLUDE, REMOVAL, REPLY, LISTED_INTENT: LISTED, EMAIL, PHONE } = require('../ids');
@@ -396,6 +397,16 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     }
     return values;
   }
+  /* What the custom fields of a listing name: every #intent and @entity written in the value of any of them, whatever the field is called, each once, as it is written there, in the order of the fields. A unit has what
+     its multi-unit says in a field it leaves empty itself. A number is no name: "#201" is a door, and "#7205" may be its code. Answers a function: a listing → ['#CleanTheHome', '@TheCleaners'] */
+  async function namedIn(st) {
+    const list = N((await engine.ids()).kind.get('ListingCustomFields')), of = new Map(); if (!list) return () => [];
+    const fields = [...new Set((await mench.links(q, { entity_in: list, type: INCLUDE, creator: st.keepers, alone: true }, 'l.entity_out', 'l.id')).map(l => N(l.entity_out)))];
+    for (const l of fields.length ? await mench.links(q, { type: INCLUDE, entity_in: fields, creator: st.keepers, alone: true, if: `trim(l.value) <> ''` }, `l.entity_in, l.entity_out, CASE WHEN l.value ~ '[#@]' THEN l.value ELSE '' END AS value`, 'l.id DESC') : []) {
+      const at = N(l.entity_out) + ':' + N(l.entity_in); if (!of.has(at)) of.set(at, tokenize(l.value).flatMap(x => x.segs).filter(s => s.ref && !/^\d+$/.test(s.name)).map(s => s.sign + s.name));
+    }
+    return o => { const p = parentOf(st, o), seen = new Set(); return fields.flatMap(f => of.get(o.id + ':' + f) || (p && of.get(p.id + ':' + f)) || []).filter(x => !seen.has(low(x)) && seen.add(low(x))); };
+  }
   // a listing's cleaning fields, a unit taking what its multi-unit says where it says nothing itself (a template set
   // on a multi-unit is for all its rooms)
   const cleanOf = (st, values, o) => { const own = values.get(o.id) || {}, p = parentOf(st, o), up = p ? values.get(p.id) || {} : {};
@@ -670,19 +681,19 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     for (const id of also.map(N)) { const o = st.objs.get(id); told.set(id, o && o.kind === 'Reservations' ? stand(o) : { id, state: 'gone' }); }
     return { rows, also: told };
   }
-  /* Task Mapper (apps/7691979.js): every listing Genie is on for, with its cleaning fields, and every reservation of those
+  /* Task Mapper (apps/7691979.js): every listing Genie is on for, with its cleaning fields and what any of its custom fields names (namedIn), and every reservation of those
      listings, whatever its status or days, each under the listing it shows under elsewhere (a room of a multi-unit before the
      multi-unit). null while the store is still being read. */
   async function checkoutBook(me, wait = 8000) {
     const { r, st } = await begin(me);
     if (!st) return { none: true, listings: [], bookings: [], activated: 0 };
     if (!(await ensure(st, ['listings', 'people', 'bookings'], wait))) return null;
-    const on = await genieOf(st), live = liveOf(st, on), values = await cleanValues(st), home = await homesOf(r, st), days = await daysOf(r, st), listings = new Map();
+    const on = await genieOf(st), live = liveOf(st, on), values = await cleanValues(st), names = await namedIn(st), home = await homesOf(r, st), days = await daysOf(r, st), listings = new Map();
     const parents = new Set(); for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (p) parents.add(p.id); }
     for (const o of st.objs.values()) {
       if (o.kind !== 'Listings' || !live(o.id)) continue;
       const v = cleanOf(st, values, o), p = parentOf(st, o);
-      listings.set(o.id, { id: o.id, handle: o.handle, title: titleOf(o) || o.handle, parent: p ? titleOf(p) || p.handle : '', multi: parents.has(o.id), template: v.template, group: v.group, from: v.from, home: home(o.id), zone: days.zone(o), off: yes(o.f.Active) === false || undefined });
+      listings.set(o.id, { id: o.id, handle: o.handle, title: titleOf(o) || o.handle, parent: p ? titleOf(p) || p.handle : '', multi: parents.has(o.id), template: v.template, group: v.group, from: v.from, home: home(o.id), zone: days.zone(o), names: names(o), off: yes(o.f.Active) === false || undefined });
     }
     const bookings = [], under = shownUnder(st, on);
     for (const o of st.objs.values()) {
