@@ -15,7 +15,8 @@
      moved     put another due date on such a task
      placed    placed them in a space                left: took them out; asks: asked to join one they run
      free      put a task in a space they are in     that nobody has. It belongs to that space's conversation
-               or was the last who had a task there  and stepped off it, or was taken off (`said`: off). Of a task that is in no space, its writer is told
+               or was the last who had a task there  and stepped off it, or was taken off (`said`: off; let: a loop did it, so that whoever wants it takes it). Of a task that is in no space, its writer is told
+               or says that it is still free         as the agent of a site does when it starts soon (`said`: still; apps/3897375.free.js)
      follow, like, paid
      trouble   an AI model stopped answering them, or its maker offers it no more (apps/3467924.misses.js)
      loop      a loop of theirs did something        loopfail: could not do its work, where the run before could (apps/3904406.run.js)
@@ -40,11 +41,11 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, men
   // the references that put somebody on an intent, and the ones among them that give a task
   const MARKS = () => [MENTION, INCLUDES_ANY, INCLUDES_ALL, ...given.TYPES()], GIVES = () => given.TYPES();
   const known = () => made('what Messages reads of what was done', async () => {
-    const STATES = require('./3900164.pmsmodel').TASK.states, at = await born.idsOf(q, ['todo', 'DueDate', ...STATES, 'CompletedTasks', 'AgreementSign', 'PMSMessageAt', 'PMSRecordPrint', 'PMSActions', 'AIFeatures', 'ActionsThatCount', 'FailedAnswer', 'ToBeErased', 'AsksToBeErased', 'PMSChanges']);
+    const STATES = require('./3900164.pmsmodel').TASK.states, at = await born.idsOf(q, ['todo', 'DueDate', ...STATES, 'CompletedTasks', 'AgreementSign', 'PMSMessageAt', 'PMSRecordPrint', 'PMSActions', 'AIFeatures', 'ActionsThatCount', 'FailedAnswer', 'ToBeErased', 'AsksToBeErased', 'PMSChanges', 'ToldNobodyHasIt', 'Loops']);
     const under = async id => (id ? await mench.links(q, { entity_in: id, type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out AS id') : []).map(r => N(r.id));
     const states = STATES.map(s => N(at[s.toLowerCase()])).filter(Boolean), done = (await under(at.completedtasks)).filter(id => states.includes(id)), [first] = at.actionsthatcount ? await mench.interactions(q, { id: at.actionsthatcount }, 'floor(extract(epoch FROM time))::bigint AS s') : [];
     return { todo: N(at.todo) || 0, due: N(at.duedate) || 0, states, done: done.length ? done : states.slice(2), sign: N(at.agreementsign) || 0, brought: [at.pmsmessageat, at.pmsrecordprint, at.pmsactions].map(N).filter(Boolean), kept: await under(at.aifeatures),
-      since: N(at.actionsthatcount) || 0, sinceAt: first ? N(first.s) : 0, missed: N(at.failedanswer) || 0, erased: N(at.tobeerased) || 0, asksErased: N(at.askstobeerased) || 0, changes: N(at.pmschanges) || 0 };
+      since: N(at.actionsthatcount) || 0, sinceAt: first ? N(first.s) : 0, missed: N(at.failedanswer) || 0, erased: N(at.tobeerased) || 0, asksErased: N(at.askstobeerased) || 0, changes: N(at.pmschanges) || 0, told: N(at.toldnobodyhasit) || 0, loops: N(at.loops) || 0 };
   });
   /** Which kinds count as new, and which are only shown, as Mench lists them today */
   const levels = async () => { const of = async h => new Set((((await menu(h)) || {}).kids || []).map(x => x.key).filter(Boolean)); return { counts: await of('ActionsThatCount'), shows: await of('ActionsOnlyShown') }; };
@@ -76,18 +77,21 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, men
     return out;
   }
   /* The tasks in these spaces that nobody has: those somebody else put there and gave to nobody as they wrote them, one line each; and those whose last member stepped off or was taken off, a
-     line each time that happens. Every interaction has a moment of its own, so what one change wrote is what the same writer wrote within a few seconds of it (`same`) */
+     line each time that happens; and those the agent of their site says are still free, a line each time it does. Every interaction has a moment of its own, so what one change wrote is what the same writer wrote within a few seconds of it (`same`) */
   const same = (a, b) => `${a}.entity_creator = ${b}.entity_creator AND ${a}.time < ${b}.time + interval '5 seconds'`;
   const freeOnes = (k, me, since, places) => { const gives = ids$(GIVES()), task = `t.entity_in = ${k.todo} AND ${AT('t')}`, holds = (a, by) => `${a}.intent_in = p.id AND ${a}.entity_type = ANY(${gives}) AND ${a}.entity_in IS NOT NULL AND ${AT(a)}${by ? ' AND ' + by : ''}`;
     return !k.todo ? [] : Promise.all([places.length ? q(`SELECT DISTINCT ON (c.intent_in) c.id, 'free' AS kind, p.creator AS line, p.creator AS by, NULL::bigint AS whom, c.intent_in AS intent, c.entity_in AS about, NULL::text AS said, c.entity_type AS how
         FROM mench.active_links t JOIN mench.active_intents p ON p.id = t.intent_in JOIN mench.interactions c ON c.intent_in = p.id AND c.entity_in = ANY($3::bigint[]) AND ${AT('c')} AND c.id > $2
         WHERE ${task} AND p.creator <> $1 AND NOT EXISTS (SELECT 1 FROM mench.interactions g JOIN mench.interactions b ON b.id = p.id WHERE ${holds('g', same('g', 'b'))}) ORDER BY c.intent_in, c.id`, [me.id, since, places]) : [],
-      q(`SELECT v.id, 'free' AS kind, v.entity_creator AS line, v.entity_creator AS by, w.entity_in AS whom, p.id AS intent, s.entity_in AS about, 'off' AS said, w.entity_type AS how
+      q(`SELECT v.id, 'free' AS kind, v.entity_creator AS line, v.entity_creator AS by, w.entity_in AS whom, p.id AS intent, s.entity_in AS about, CASE WHEN v.entity_app = ${k.loops} THEN 'let' ELSE 'off' END AS said, w.entity_type AS how
         FROM mench.active_links t JOIN mench.active_intents p ON p.id = t.intent_in LEFT JOIN LATERAL (SELECT l.entity_in FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = ANY($3::bigint[]) AND ${AT('l')} ORDER BY l.id LIMIT 1) s ON true
           JOIN mench.interactions w ON ${holds('w')} JOIN mench.interactions v ON v.replaces = w.id AND v.entity_type = ${REMOVAL} AND v.id > $2 AND v.entity_creator <> $1
         WHERE ${task} AND (s.entity_in IS NOT NULL OR p.creator = $1)
           AND NOT EXISTS (SELECT 1 FROM mench.interactions g WHERE ${holds('g', `(g.id < v.id OR ${same('g', 'v')})`)} AND NOT EXISTS (SELECT 1 FROM mench.interactions z WHERE z.replaces = g.id AND (z.id < v.id OR ${same('z', 'v')})))      -- (somebody else had it still, or was given it in the same change)
-          AND NOT EXISTS (SELECT 1 FROM mench.interactions g JOIN mench.interactions z ON z.replaces = g.id AND z.entity_type = ${REMOVAL} AND z.id > v.id AND ${same('z', 'v')} WHERE ${holds('g')})      -- (of several who were taken off at once, the last)`, [me.id, since, places])]).then(x => x.flat()); };
+          AND NOT EXISTS (SELECT 1 FROM mench.interactions g JOIN mench.interactions z ON z.replaces = g.id AND z.entity_type = ${REMOVAL} AND z.id > v.id AND ${same('z', 'v')} WHERE ${holds('g')})      -- (of several who were taken off at once, the last)`, [me.id, since, places]),
+      k.told && places.length ? q(`SELECT c.id, 'free' AS kind, c.creator AS line, c.creator AS by, NULL::bigint AS whom, c.intent_in AS intent, s.entity_in AS about, 'still' AS said, c.type AS how
+        FROM mench.active_links c JOIN LATERAL (SELECT l.entity_in FROM mench.active_links l WHERE l.intent_in = c.intent_in AND l.entity_in = ANY($2::bigint[]) AND ${AT('l')} ORDER BY l.id LIMIT 1) s ON true
+        WHERE c.type = ${LISTED} AND c.entity_out = ${k.told} AND c.id > $1 AND c.value IS NULL`, [since, places]) : []]).then(x => x.flat()); };      // (one with a value was said as somebody stepped off, which is a line already)
 
   /* What decides how a line reads, of each of these intents: { by, refs: which of the entities that matter here it references, to: whom it is limited to with ;@, more: limited otherwise too,
      told: a message of a thread, choice: a part of a question, may: this member may read it } */
@@ -122,7 +126,7 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, men
     }
     const first = await firsts(out.filter(r => r.kind !== 'moved').map(r => r.id)), told = [];      // (a date that moved is told by the interaction that says it now: each says something the one before it did not)
     for (const r of out.map(r => ({ ...r, id: first.get(r.id) || r.id })).sort((a, b) => a.id - b.id)) {
-      const once = ['task', 'sign', 'mention', 'reply', 'free'].includes(r.kind) && r.said !== 'off' ? (r.kind === 'task' ? 'task' : 'said') + r.intent + ':' + r.whom : r.kind + r.id; if (had.has(once)) continue; had.add(once);
+      const once = ['task', 'sign', 'mention', 'reply', 'free'].includes(r.kind) && !['off', 'let', 'still'].includes(r.said) ? (r.kind === 'task' ? 'task' : 'said') + r.intent + ':' + r.whom : r.kind + r.id; if (had.has(once)) continue; had.add(once);
       const { how, line, ...x } = r; told.push(x);
     }
     return told;
@@ -184,7 +188,7 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, men
       if (['reply', 'like'].includes(r.kind)) x.yours = said(r.about);
       if (['placed', 'left', 'asks', 'free'].includes(r.kind)) x.ws = t ? { handle: t.handle, name: t.name } : undefined;
       if (r.kind === 'task' || r.kind === 'free') { x.now = k.done.includes(now.get(r.intent)) ? called(now.get(r.intent)) : undefined; if (r.kind === 'task' && !held.includes(r.whom)) x.gone = true; }
-      if (r.kind === 'free') { if (r.said === 'off') x.off = r.whom === r.by ? 'self' : r.whom === me.id ? 'you' : 'other'; x.taken = held.length ? face(held[0]) || (await$(held[0])) : undefined; x.open = !held.length && !x.now || undefined; }
+      if (r.kind === 'free') { if (r.said === 'off') x.off = r.whom === r.by ? 'self' : r.whom === me.id ? 'you' : 'other'; else if (r.said === 'let' || r.said === 'still') x[r.said] = true; x.taken = held.length ? face(held[0]) || (await$(held[0])) : undefined; x.open = !held.length && !x.now || undefined; }
       if (r.kind === 'closed' || r.kind === 'state') x.state = called(r.about);
       if (r.kind === 'handed') x.whom = face(r.about);
       if (r.kind === 'moved') x.day = String(r.said || '').slice(0, 16);

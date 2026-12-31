@@ -435,6 +435,16 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     return out;
   }
 
+  /* The open tasks of these spaces that nobody has, as the list shows them: those that start or are due from one day to another ('2026-12-30'), or this one alone (`only`). One kept from the people of its space is left out,
+     and so is what a space that was put away holds. For whoever tells those people of them (3897375.free.js) */
+  async function free(places, { from = '', to = '', only = 0 } = {}) {
+    const k = await ids(), p = spaces.held(), known = new Map(places.map(id => p.byId.get(N(id))).filter(t => t && !t.archived).map(t => [t.id, { id: t.id, handle: t.handle, name: t.name, cover: t.cover }])); if (!k || !known.size) return [];
+    const has = (a, by) => `EXISTS (SELECT 1 FROM mench.active_links ${a} WHERE ${a}.intent_in = p.id AND ${a}.entity_out IS NULL AND ${a}.intent_out IS NULL AND ${by})`, limit = a => `${a}.type = ANY('{${LIMITS.map(N).join(',')}}'::bigint[])`;
+    const rows = await mench.intents(q, { ...(only ? { id: N(only) } : {}), if: `${has('t', 't.entity_in = :todo')} AND ${has('s', 's.entity_in = ANY(:places::bigint[]) AND s.type = ANY(:puts::bigint[])')} AND (NOT ${has('x', limit('x'))} OR ${has('y', limit('y') + ' AND y.entity_in = ANY(:places::bigint[])')})${only ? '' : ` AND ${has('d', 'd.entity_in = ANY(:days::bigint[]) AND left(d.value, 10) BETWEEN :from AND :to')}`}`,
+      given: { todo: k.todo, places: [...known.keys()], puts: ASSIGN(), days: [k.due, k.start].filter(Boolean), from, to } }, CARD + ', true AS open, true AS granted', 'p.id');
+    return (await describe(rows, { id: 0 }, k, known)).filter(t => t.unassigned && !t.done && !t.archived && t.space);
+  }
+
   // The member's tasks: every task that they wrote, that names them, or that is in a space of theirs (one they open, or
   // follow), and that they may open. The newest first; the page sorts them by when they are due.
   // A to-do that references @ViewPerStart and that an intent leads to is done within the tasks it is met from, so it is
@@ -1115,7 +1125,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const k = await ready(), intent = await taskFor(me, k, body.task);
     // Read and written under the writer lock, so two members who reach for one task at the same moment are
     // answered one after the other: the second is told who has it.
-    return together(pool, async run => {
+    let off = false; const out = await together(pool, async run => {
       const stand = await standing(run, me, intent, k);
       const now = stand.who.length ? await mench.entities(run, { id: stand.who }, 'id, handle') : [], nowH = now.map(u => u.handle.toLowerCase()), mine = me.handle.toLowerCase();
       // an assigned task is taken by nobody else: whoever has it hands it on, or steps off, first
@@ -1154,9 +1164,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       if (stand.priv && !sealed(lines)) { const [au] = await mench.entities(run, { id: intent.creator }, 'handle'); if (au) lines.push(';@' + au.handle); }
       const text = pub.clean(lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, ''));
       await social.guard(me, text, intent.id);
-      const done = await pub.writeOne(run, { site, me, text, edit: N(intent.id), trusted: true });      // who may make this change was settled above
+      const done = await pub.writeOne(run, { site, me, text, edit: N(intent.id), trusted: true }); off = gone.includes(mine);      // who may make this change was settled above
       return { ok: true, hashtag: intent.hashtag, interactions: done.interactions, people: found.map(f => f.handle) };
     });
+    if (off) await after('WhenSomebodyStepsOffATask', { site, me, task: N(intent.id) });      // where nobody has it any more, whoever could take it is told (3897375.free.js)
+    return out;
   }
 
   // The two things publishing asks of a task whenever an intent is changed by anyone, from anywhere (pub.editWith):
@@ -1299,7 +1311,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     });
   }
 
-  return { STATES, known: ids, states, list, mineOpen, naming, mapped, one, history, setState, answer, create, comment, edit, assign, settle, changeTime, adminOf: (me, intent) => adminOf(q, me, intent), runs: (me, intent) => adminOf(q, me, intent, true), addTime, removeTime, archive, duplicate };
+  return { STATES, known: ids, states, list, free, mineOpen, naming, mapped, one, history, setState, answer, create, comment, edit, assign, settle, changeTime, adminOf: (me, intent) => adminOf(q, me, intent), runs: (me, intent) => adminOf(q, me, intent, true), addTime, removeTime, archive, duplicate };
 };
 /* What somebody may do with a task, from how they stand with it (the table is where `standing` is). `s`: who (it is given to), forMe (they are one
    of those), mine (they wrote it), circle (they have it in front of them), leads (they run its space, or one above it), priv (it has a

@@ -2161,7 +2161,8 @@ const sets = require('./apps/7931624')({ q, made, works: {
   EmailWhoRunsTheirSpaces: { needs: ['erasing'], does: x => erasing.emailRunners(x.erasing) },
   BringThePayrollUpToDate: { needs: ['site', 'me', 'done'], does: x => payroll.follows(x.site, x.me, Number(x.done.id)) },      // (waited for: what a payroll paid is finished by the time it says that it was paid)
   EmailWhoMayErase: { needs: ['waits'], does: x => erasing.emailWhoMay(x.waits) },
-  WelcomeWhoComesIn: { needs: ['site', 'me'], does: x => greet.come(x.site, x.me) }
+  WelcomeWhoComesIn: { needs: ['site', 'me'], does: x => greet.come(x.site, x.me) },
+  TellWhoCouldTakeIt: { needs: ['me', 'task'], does: x => { freeTasks.stepped(x.me, x.task).catch(e => console.error('[tasks] nobody was told that task ' + x.task + ' is free: ' + quiet(e))); } }      // (never waited for)
 } });
 const ai = require('./apps/3467924')({ pool, q, keys, made, claims, pub, things, LIMITS, OPEN, GRANTED, readers, context, acts, pms, byWhom,
   // what a step of a workflow does in its member's name, each as they would by hand (apps/5706747.js)
@@ -2320,6 +2321,9 @@ const tasksWith = other => require('./apps/3897375')({ pool, q, pub, LIMITS, OPE
   called: (me, rows) => calledFor(me, rows),      // what that home is called to them
   ...other });      // (other: what a trial of it is handed instead)
 const tasks = tasksWith({});
+// A task nobody has: everybody in its space is told by the agent of their site, as somebody steps off it and when it starts soon (apps/3897375.free.js)
+const freeTasks = require('./apps/3897375.free')({ q, pool, idsOf: born.idsOf, tasks, agentOn: site => greet.on(site), siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s && hostsOf(s)[0] ? siteFor({ headers: { host: hostsOf(s)[0] } }) : null; },
+  email: (id, { subject, text, site }) => writeTo(id, { kind: 'free', subject, text, site }), tell: (id, what) => phone.tell(id, what), called: (me, rows) => calledFor(me, rows), as: (id, work) => reader.run({ me: { id, admin: false } }, work), at: async tag => await pathOf('tasks') + (tag ? '/' + tag : ''), log: line => console.log('[tasks] ' + line) });
 Object.assign(api, require('./apps/13790')({ LIMITS, T, TITLE, agreements, hiddenValue, limitedOf, lookup, named,
   privateFields, q, tasks, typesNow }));      // Sheet
 // Mass Edit Links (apps/7686812.js): on an entity's page, the value of every line that gives it one in the intents that reference
@@ -2866,6 +2870,7 @@ jobs.add({ key: 'JobUpsellHolds', app: 'Upsells', single: true, run: async () =>
 jobs.add({ key: 'JobErasePhotoIDs', app: 'YourStay', single: true, run: () => guestStay.tidy({ id: HOME.id }) });      // the photo IDs of guests who left are deleted, and their cards taken off (apps/7966811.js)
 jobs.add({ key: 'JobNextCheckouts', app: 'Operations', single: true, run: () => saidApps.schedule({ id: HOME.id }) });      // what was ordered for a home's next checkout gets its day once there is one (apps/7938657.js)
 jobs.add({ key: 'JobExchangeRates', app: 'Financials', single: true, run: () => rates.read() });      // what each currency money is in is worth in US dollars (apps/7970176.js)
+jobs.add({ key: 'JobFreeTasks', app: 'tasks', single: true, run: () => freeTasks.look() });      // the tasks that start soon and that nobody took (apps/3897375.free.js)
 jobs.add({ key: 'JobTestCases', app: 'TestCases', single: true, run: () => testCasesByClock() });
 jobs.add({ key: 'JobNewRatings', app: 'Channels', single: true, run: () => readNewRatings() });
 jobs.add({ key: 'JobReviewsToCleaners', app: 'Channels', single: true, run: async () => { const did = await cleaned.look({ id: HOME.id }, memberAs); if (did) beat.at = 0; return did; } });      // each cleaning that is done is tied to whoever did it and to the guest who came next (apps/3900252.cleaned.js)

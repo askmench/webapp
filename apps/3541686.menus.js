@@ -30,5 +30,5 @@ module.exports = {
   QuickReactions: { _: 'all' },      // the emoji offered first when somebody reacts to a message: whichever stand there
   DeviceKinds: { _: 'names', iphone: 'DeviceKindsIPhone', ipad: 'DeviceKindsIPad', android: 'DeviceKindsAndroid', mac: 'DeviceKindsMac', windows: 'DeviceKindsWindows', other: 'DeviceKindsOther' },
   // the emails Mench writes to a member, each of which they can stop (apps/7817864.reach.js). A sign-in code is not among them
-  EmailsYouGet: { _: 'tips', messages: 'EmailsYouGetMessages', answers: 'EmailsYouGetAnswers', loops: 'EmailsYouGetLoops', requests: 'EmailsYouGetRequests', alerts: 'EmailsYouGetAlerts', domains: 'EmailsYouGetDomains', newsletters: 'EmailsYouGetNewsletters', safety: 'EmailsYouGetSafety' },
+  EmailsYouGet: { _: 'tips', messages: 'EmailsYouGetMessages', answers: 'EmailsYouGetAnswers', loops: 'EmailsYouGetLoops', free: 'EmailsYouGetFreeTasks', requests: 'EmailsYouGetRequests', alerts: 'EmailsYouGetAlerts', domains: 'EmailsYouGetDomains', newsletters: 'EmailsYouGetNewsletters', safety: 'EmailsYouGetSafety' },
 };

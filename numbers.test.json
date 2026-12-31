@@ -651,5 +651,8 @@
  "FieldsOfANewApp": 20,
  "CharactersInTheNameOfAField": 60,
  "WordsLookedForInAList": 8,
- "CharactersLookedForInAList": 120
+ "CharactersLookedForInAList": 120,
+ "HoursBeforeAFreeTaskIsTold": [24, 3],
+ "HourMembersAreToldFrom": 8,
+ "HourMembersAreToldUntil": 20
 }
