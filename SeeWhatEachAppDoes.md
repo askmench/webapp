@@ -436,6 +436,8 @@ An agent does one kind of work for whoever asks it: it answers your guests, plan
 - Tell it how you want something done from now on, and it proposes to learn it, for you alone.
 - Some can do their work again and again: start a loop on its page with one press, and what it finds comes in Messages.
 - Choose which of your connections it may use, and the most it may cost in 30 days.
+- Where you connected no AI model, one that somebody shared with a project of yours answers you. Whoever shares it pays for it, and can read what you asked and what it said.
+- A site may have an agent that welcomes: whoever logs in there for the first time finds a message of it in Messages. Which one it is, is chosen in the Website Settings of the site.
 
 One of your own is an entity you make: a name, a picture, and what it is for.
 
