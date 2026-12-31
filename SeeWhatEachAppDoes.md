@@ -290,6 +290,14 @@ Marked as pending or as unread by hand, or snoozed until a time that came, it wa
 
 #CallAConversationPendingWhenSomebodySaidSo @MessagesPending @AttentionRules @MessagesWithPeople @MessagesWithGroups @MessagesWithAI @MessagesWithSpaces @MessagesWithApps @Conversations @PMSEmails @TextsAndCalls @WhatsAppChats
 
+##### Call a payout overdue once its time is up
+
+A payout has as many days to arrive as the rule of its channel gives it. On the last of them it is still in time. From the next day on it stands under what is overdue in Payout Monitor, in red, and is counted beside it and in Today.
+
+- @DaysPastDue >= 1
+
+#CallAPayoutOverdueOnceItsTimeIsUp @IsLate @AttentionRules @PayoutMonitor
+
 ### Put people and their work together in one project
 
 A project is a company, a crew, a client or a site: people, their tasks, and the connections they share.
@@ -1131,6 +1139,17 @@ A skill is an intent that references @Skills. Its first line says what it is for
 
 #WriteDownHowGuestsAreAnswered
 
+#### See and change the skills in play, on every page
+
+The first line over an app, and over each of its tabs, says how many skills are in play there: the ones that reference it. The rules it decides by and the loops that work on it are among them. Press the line to see them.
+
+- Each says whose it is: a project of yours, or everybody's.
+- Open one to read it, or press the pen to change it. What it says holds from then on.
+- Press New skill to write one for the app you are in. Where you run a project, it begins as one of that project.
+- A policy of yours, such as when your guests pay, is a skill too. Reference each app that is to go by it, and it stands over every one of them.
+
+#SeeTheSkillsInPlay @Skills
+
 ### See what Genie costs, and pay it
 
 What each company Genie works for owes, its cards, its invoices, and what was paid. It is a tab of Financials.
@@ -1190,8 +1209,7 @@ Log what you paid for a home, with the receipt, and once it is approved a payrol
 
 Financials holds the money of your homes, a tab for each part of it.
 
-- Upcoming says what your coming reservations bring in, all together in US dollars.
-- Payout Monitor says what your channels still owe you and how much of it is overdue, and which of your past payouts are matched to money that arrived.
+- Payout Monitor says what your reservations are still to bring in, the past ones and the ones ahead: what is overdue, what is due now and what is not due yet. It adds up what the ones ahead bring in, and shows which payouts are matched to money that arrived.
 - Pace Report says how fast your nights sell, and what to change in your prices.
 - Monthly Report says what your homes earned in a month, how full they were beside their goals, and how that was a year before.
 - Log Expense is the same as in Reports, Payroll the same as in Reports and in People, and Arbitrage the same as in Listings: what is changed in one is changed in the others.
@@ -1201,17 +1219,17 @@ Financials holds the money of your homes, a tab for each part of it.
 
 #### See what your coming reservations bring in
 
-Financials opens on Upcoming: the money of every confirmed reservation whose guest is staying now or still to arrive. They are the same that Reservations counts beside its name in the left menu.
+It is a part of Payout Monitor, on which Financials opens: the money of every confirmed reservation whose guest is staying now or still to arrive. They are the same that Reservations counts beside its name in the left menu, but for the tag or the channel you chose.
 
 - One sum says what all of them bring in, in US dollars. It is the number beside Financials in the left menu.
 - Under it stand the sums of each currency. What is not in US dollars is counted at the average market rate of the day, which is shown with its day. So the sum in US dollars is an estimate.
 - Then what each channel brings in, and its share of the whole.
-- Then every reservation, the soonest check-in first, in the currency it was booked in: its total income, what the homeowner gets of it, its cleaning fee and its taxes. The total income is the same total that Reservations shows, with the taxes in it.
-- Search the list, or keep to one channel or one currency. Press a line to open the reservation.
+- The total income is the same total that Reservations shows, with the taxes in it.
+- The list of the payouts says the same of each reservation, in the currency it was booked in: what the homeowner gets of it, its cleaning fee and its taxes.
 
 It is for whoever connected the listings, and for whoever runs a project they are shared with.
 
-#SeeWhatYourComingStaysBringIn @Upcoming
+#SeeWhatYourComingStaysBringIn @PayoutMonitor
 
 #### See what your homes earn, a month at a time
 
@@ -1220,6 +1238,7 @@ Income, how full your homes are beside the goal you set for them, what a night i
 - Add a month up by home, by city, by owner or by where the guests booked, or see twelve months one after the other. Press a city or an owner for their homes alone.
 - The goal of a home is the one in Pace Report: change it there. A home that is behind says how many nights are missing.
 - Income is what guests pay before taxes: the nights, the cleaning and the fees.
+- What became of its payouts stands under its numbers: what is paid, what is overdue, what is due now and what is not due yet, by the payment policy of your project. Press one, and Payout Monitor opens on those reservations.
 - A month that is not over stands beside what was booked of the same month by the same day last year.
 - A home that is listed twice counts once. Each currency stands on its own, and all of it together is estimated in US dollars at the average rate of the day.
 - It is for whoever connected the listings, and whoever runs a project they are shared with.
@@ -1403,29 +1422,33 @@ Nights came back late, and the ones who would have booked them have booked elsew
 
 ### See that every reservation is paid out
 
-Payout Monitor shows what your channels still owe you, and which of your past payouts are matched to money that arrived.
+Payout Monitor shows what your reservations are still to bring in, the past ones and the ones ahead, and which payouts are matched to money that arrived.
 
-- What is outstanding stands first: how much, of how many reservations and listings, and how much of it is overdue. It looks at the last 90 days, by check-in. Choose other days, a tag or a channel over it.
+- All that is still to come stands first, in one bar: how much of it is overdue, how much is due now, and how much is not due yet. It looks at the last 90 days, by check-in, and at every reservation ahead. Choose other days, a tag or a channel over it: it opens on the same the next time, on every device.
+- When a payout is due is said by skills, one for each channel. Your project can have a payment policy of its own, such as that whoever books directly pays at once: a skill that is kept to the project, which comes before the others.
+- Under it stand what is due by listing, by the days since check-in and by the days ahead, how it went day by day, and what the reservations ahead bring in.
 - It needs no bank. What your PMS has on file as paid is taken off, and so is what came into an account you connected.
 - Press a number, a listing or a column, and the list below shows the reservations it is made of.
 - Say where your money arrives: a spreadsheet of your bank transactions in the format of Tiller, through Google Drive, or your bank itself, through Plaid. What guests pay you directly is read from Stripe.
 - Every payout that fits a transaction beyond doubt is matched by itself: by the reservation ID, or by its channel, its amount and the days it was to come. So are several reservations paid in one sum, and one that is paid in parts.
 - What fits but for a fee is offered for you to confirm, all at once if you like.
 - Match the rest by hand: open a reservation to choose its transaction, or a transaction to tick the reservations it pays for, while the page adds them up.
-- Take apart what does not belong together, say that a payout was settled another way, or that a transaction is for no reservation.
-- A reservation is counted once its money should have come, so the percentage says what is missing and not what is still on its way.
+- Take apart what does not belong together, say that a payout was settled another way, or that a transaction is for no reservation. Press Select to settle several at once, for one reason.
+- Of the past payouts it says which share is reconciled. A reservation is counted there once its money should have come, so the share says what is missing and not what is still on its way.
+- The number beside it is how many payouts are overdue, and Today says the same.
 - Your transactions are shown to you and to whoever runs a project the connection is shared with, and to nobody else.
 
 #SeeThatEveryReservationIsPaidOut @PayoutMonitor
 
 #### Know when each channel pays, by these rules
 
-When the money of a reservation should have come, and where Payout Monitor looks for it, is said by these, each an intent that references @PayoutRules.
+When the money of a reservation is due, and where Payout Monitor looks for it, is said by these skills, which Monthly Report goes by too, each an intent that references @PayoutRules.
 
 - A line names each channel the rule is for.
-- A line with a number to compare, such as fewer than 28 nights, says for which reservations it holds.
-- The other lines name the entities under @PayoutTerms: whether the money comes into the bank or through Stripe, how many days after check-in or check-out it is sent, how long it may take, and how much may come off.
+- A line with a number to compare, such as fewer than 28 nights, says for which reservations it holds. So does a line that names a field you added to your reservations, with = or != and what it says, such as Yes. Where a reservation says nothing there, its listing is asked.
+- The other lines name the entities under @PayoutTerms: whether the money comes into the bank or through Stripe, how many days after the booking, after check-in or after check-out it is due, how long it may take, and how much may come off.
 - Change a number in one and the page follows. If your channel pays you once a month, let it take more days. Write one more, and it holds beside the others, once an administrator wrote it.
+- A project can have a payment policy of its own: a rule that is kept to it, with a line such as ;@ and its handle. It holds for the listings of that project once whoever runs it wrote it, and comes before these.
 
 #ReconcileByTheseRules
 
@@ -1503,6 +1526,21 @@ Their terms differ, so they are given time: up to 45 days after check-out, and u
 
 #LookForWhatOtherChannelsPayAfterCheckOut @Expedia @Agoda @Tripadvisor @RentalsUnited @PayoutIntoTheBank @Stripe @PayoutRules
 
+#### How payouts work
+
+What is still to come of a reservation is what you are to be paid for it, less what is paid already.
+
+- Not due yet: the day its money is due is still to come. A skill for its channel says which day that is: the day it was booked, or so many days after check-in or after check-out.
+- Due now: from that day on, and for as many days as the skill gives it to arrive.
+- Overdue: those days are over, and it is not here.
+- Paid is what your PMS has on file as paid, or what came into an account you connected, whichever is more. What a channel kept for itself is not missing, as long as it is no more than the skill lets come off.
+- A stay the channel pays for in parts has a part due after each of them.
+- A reservation that was canceled has nothing to come, and neither has one you said was settled another way.
+- A channel no skill speaks of is due from check-in on, and never overdue, since nobody knows by when it pays.
+- Sums in several currencies are added up at the average market rate of the day, and say that they are estimated.
+
+#KnowWhatIsOutstanding @PayoutMonitor
+
 ### Have what is broken in a home fixed
 
 Report what is broken in a home, or what could be better there, and see it through until it is done. Request Fix is a tab of Operations, and every cleaning task opens its form with the home already chosen.
@@ -1523,7 +1561,7 @@ One page to read every morning, for whoever looks after homes: Today says what t
 - On top stands what needs you: guests who wait for an answer, cleanings that are missing or that nobody has, arrivals with no unit, what is to be fixed by now, and guests who have not paid all of it. Press one, and you are where it is settled. The number beside Today in the left menu is the sum of them.
 - Who arrives, the earliest first: when they said they come, for how many nights, and whether somebody leaves that home first.
 - Who leaves, with how the cleaning after them stands, who has it, and when the next guest comes.
-- The guests who wait, with what they wrote last. What is to be fixed. And the money that is late: what a guest still has to pay, and the payouts that did not come.
+- The guests who wait, with what they wrote last. What is to be fixed. And the money that is late: what a guest still has to pay, and the payouts that are overdue, as many as Payout Monitor says.
 - Press a guest for their reservation, a home for all that is known about it, and a cleaning for its task.
 - Look at tomorrow the same way, the evening before.
 

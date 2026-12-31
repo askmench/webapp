@@ -1,28 +1,32 @@
 # See that every reservation is paid out
 
-Payout Monitor shows what your channels still owe you, and which of your past payouts are matched to money that arrived.
+Payout Monitor shows what your reservations are still to bring in, the past ones and the ones ahead, and which payouts are matched to money that arrived.
 
-- What is outstanding stands first: how much, of how many reservations and listings, and how much of it is overdue. It looks at the last 90 days, by check-in. Choose other days, a tag or a channel over it.
+- All that is still to come stands first, in one bar: how much of it is overdue, how much is due now, and how much is not due yet. It looks at the last 90 days, by check-in, and at every reservation ahead. Choose other days, a tag or a channel over it: it opens on the same the next time, on every device.
+- When a payout is due is said by skills, one for each channel. Your project can have a payment policy of its own, such as that whoever books directly pays at once: a skill that is kept to the project, which comes before the others.
+- Under it stand what is due by listing, by the days since check-in and by the days ahead, how it went day by day, and what the reservations ahead bring in.
 - It needs no bank. What your PMS has on file as paid is taken off, and so is what came into an account you connected.
 - Press a number, a listing or a column, and the list below shows the reservations it is made of.
 - Say where your money arrives: a spreadsheet of your bank transactions in the format of Tiller, through Google Drive, or your bank itself, through Plaid. What guests pay you directly is read from Stripe.
 - Every payout that fits a transaction beyond doubt is matched by itself: by the reservation ID, or by its channel, its amount and the days it was to come. So are several reservations paid in one sum, and one that is paid in parts.
 - What fits but for a fee is offered for you to confirm, all at once if you like.
 - Match the rest by hand: open a reservation to choose its transaction, or a transaction to tick the reservations it pays for, while the page adds them up.
-- Take apart what does not belong together, say that a payout was settled another way, or that a transaction is for no reservation.
-- A reservation is counted once its money should have come, so the percentage says what is missing and not what is still on its way.
+- Take apart what does not belong together, say that a payout was settled another way, or that a transaction is for no reservation. Press Select to settle several at once, for one reason.
+- Of the past payouts it says which share is reconciled. A reservation is counted there once its money should have come, so the share says what is missing and not what is still on its way.
+- The number beside it is how many payouts are overdue, and Today says the same.
 - Your transactions are shown to you and to whoever runs a project the connection is shared with, and to nobody else.
 
 #SeeThatEveryReservationIsPaidOut @PayoutMonitor
 
 ## Know when each channel pays, by these rules
 
-When the money of a reservation should have come, and where Payout Monitor looks for it, is said by these, each an intent that references @PayoutRules.
+When the money of a reservation is due, and where Payout Monitor looks for it, is said by these skills, which Monthly Report goes by too, each an intent that references @PayoutRules.
 
 - A line names each channel the rule is for.
-- A line with a number to compare, such as fewer than 28 nights, says for which reservations it holds.
-- The other lines name the entities under @PayoutTerms: whether the money comes into the bank or through Stripe, how many days after check-in or check-out it is sent, how long it may take, and how much may come off.
+- A line with a number to compare, such as fewer than 28 nights, says for which reservations it holds. So does a line that names a field you added to your reservations, with = or != and what it says, such as Yes. Where a reservation says nothing there, its listing is asked.
+- The other lines name the entities under @PayoutTerms: whether the money comes into the bank or through Stripe, how many days after the booking, after check-in or after check-out it is due, how long it may take, and how much may come off.
 - Change a number in one and the page follows. If your channel pays you once a month, let it take more days. Write one more, and it holds beside the others, once an administrator wrote it.
+- A project can have a payment policy of its own: a rule that is kept to it, with a line such as ;@ and its handle. It holds for the listings of that project once whoever runs it wrote it, and comes before these.
 
 #ReconcileByTheseRules
 
@@ -99,3 +103,18 @@ Their terms differ, so they are given time: up to 45 days after check-out, and u
 - @PayoutPercentOff 25
 
 #LookForWhatOtherChannelsPayAfterCheckOut @Expedia @Agoda @Tripadvisor @RentalsUnited @PayoutIntoTheBank @Stripe @PayoutRules
+
+## How payouts work
+
+What is still to come of a reservation is what you are to be paid for it, less what is paid already.
+
+- Not due yet: the day its money is due is still to come. A skill for its channel says which day that is: the day it was booked, or so many days after check-in or after check-out.
+- Due now: from that day on, and for as many days as the skill gives it to arrive.
+- Overdue: those days are over, and it is not here.
+- Paid is what your PMS has on file as paid, or what came into an account you connected, whichever is more. What a channel kept for itself is not missing, as long as it is no more than the skill lets come off.
+- A stay the channel pays for in parts has a part due after each of them.
+- A reservation that was canceled has nothing to come, and neither has one you said was settled another way.
+- A channel no skill speaks of is due from check-in on, and never overdue, since nobody knows by when it pays.
+- Sums in several currencies are added up at the average market rate of the day, and say that they are estimated.
+
+#KnowWhatIsOutstanding @PayoutMonitor

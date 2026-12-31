@@ -161,6 +161,14 @@ Marked as pending or as unread by hand, or snoozed until a time that came, it wa
 
 #CallAConversationPendingWhenSomebodySaidSo @MessagesPending @AttentionRules @MessagesWithPeople @MessagesWithGroups @MessagesWithAI @MessagesWithSpaces @MessagesWithApps @Conversations @PMSEmails @TextsAndCalls @WhatsAppChats
 
+#### Call a payout overdue once its time is up
+
+A payout has as many days to arrive as the rule of its channel gives it. On the last of them it is still in time. From the next day on it stands under what is overdue in Payout Monitor, in red, and is counted beside it and in Today.
+
+- @DaysPastDue >= 1
+
+#CallAPayoutOverdueOnceItsTimeIsUp @IsLate @AttentionRules @PayoutMonitor
+
 ## Put people and their work together in one project
 
 A project is a company, a crew, a client or a site: people, their tasks, and the connections they share.
