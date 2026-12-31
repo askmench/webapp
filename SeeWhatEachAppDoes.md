@@ -2317,17 +2317,6 @@ A task that is given to a project and to nobody in it waits for whoever takes it
 
 #TellAProjectWhatNobodyTook @JobFreeTasks
 
-### Make one entity of two that are the same person
-
-The same person can come in twice. Duplicate Contacts finds entities that share an email address or a phone number, and shows them in groups.
-
-- In each group the one with the most activity is kept. For each of the others you say Merge, Not a duplicate, or Later.
-- Nothing is merged until you press Merge.
-- Merged, two entities are one: what was linked to either is linked to the one that is kept, and the old name leads there.
-- It is for administrators, and for whoever was given the right to merge.
-
-#MakeOneEntityOfTwoContacts @DuplicateContacts
-
 ### Look at what was reported
 
 Any member can report an intent or an entity from its menu and say why. Each report is an intent that only the moderators can read. Moderation lists them, the newest first.
