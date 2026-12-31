@@ -166,7 +166,7 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
     // whom it leaves out reads it in no way, but for whoever runs it (server.js, LEFT_OUT): who is one of those it excludes, or all of those it excludes together
     const each = limits.split(' ').map(x => x.split(':').map(N)).filter(x => x[1]), whoIn = how => Promise.all(doing.of({ by: 'entity', out: true, all: how }).map(t => Promise.all(each.filter(x => x[0] === t).map(x => spaces.standsFor(x[1]))))), any = (await whoIn(false)).flat(), all = (await whoIn(true)).filter(l => l.length), left = w => any.some(s => s.has(w)) || all.some(l => l.every(s => s.has(w)));
     const named = [...new Set(each.filter(x => !doing.of({ by: 'entity', out: true }).includes(x[0])).map(x => x[1]))], held = spaces.held().byId, groups = named.filter(id => !held.has(id));
-    const under = groups.length ? await mench.links(run, { entity_in: groups, entity_type: spaces.IN, entity_out: mench.SOME, alone: true }, 'DISTINCT entity_out AS id', '', 2000) : [];
+    const under = groups.length ? await mench.links(run, { entity_in: groups, entity_type: spaces.IN, entity_out: mench.SOME, alone: true, if: spaces.IS_IN('l') }, 'DISTINCT l.entity_out AS id', '', 2000) : [];
     const kept = named.filter(id => held.has(id)); let people = [...(await spaces.readers(kept, { only: stop > 1, folk: stop === 1 })).keys()];
     if (stop === 3) { const run = kept.map(id => spaces.runners(spaces.held(), id)); people = people.filter(w => run.some(r => r.has(w))); }
     const may = [...new Set([...[...groups, ...work.map(N), ...under.map(r => N(r.id)), ...people].filter(w => !left(w)), ...runs.map(N)])], { human } = await realPeople([...may, N(by)]);

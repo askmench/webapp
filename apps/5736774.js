@@ -60,6 +60,8 @@ module.exports = ({ context, listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu
     if (find) await privateFields();
     const words = (p, w) => `CASE WHEN ${opensAll() ? 'true' : READABLE(me, p)} THEN ${intentHolds(p, w)} ELSE ${p}.hashtag ILIKE ${w.like} END`, ends = w => `EXISTS (SELECT 1 FROM mench.active_intents e WHERE e.id IN (l.intent_in, l.intent_out) AND ${words('e', w)})`;
     const hides = find ? HIDDEN_VALUE('l') : '', plain$ = find && mine ? `${every ? '' : `l.entity_creator = ${mine} AND `}NOT ${hides} AND l.value !~ '${NOISE.source}'` : 'false', shows = find ? `((${plain$}) OR (${hides} AND l.value !~ '${NOISE.source}' AND ${await valuesOpen(me)}))` : '', value = w => `(${shows} AND ${valueHolds('l.value', w)})`;
+    // a fact that ties two entities (apps/5736774.facts.js) is a kind of its own in the lists of both: whose capital it is, who was born there. The page of its field, @Capital, lists every link that says it: whom of, and which it names
+    const tells = await known.ties(q), itself = '@' + Number(u.id), UNDER_IT = tells.by.has(itself) ? `(l.entity_in = $1 OR (l.value = '${itself}' AND ${known.NAMES} AND l.entity_type = ${pub.INCLUDE}))` : 'l.entity_in = $1';
     // what the code knows how to list: who may see it, what it is made of ($1 the entity, $2 the entry's types, $3 the types that limit an intent), and its order. `what`: the entity or the intent in each of its rows
     const KNOWN = {
       [LEGEND.intents]: { open: true, shape: 'intents', what: ['#', 'p.id'], holds: w => words('p', w), from: `mench.active_intents p WHERE p.entity_creator = $1 AND $2::bigint[] IS NOT NULL AND ${SEEN}`, at: 'p.id' },
@@ -68,7 +70,7 @@ module.exports = ({ context, listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu
       [K.views]: { shape: 'views', what: ['#', 'coalesce(l.intent_in, l.intent_out)'], holds: w => `(${ends(w)} OR EXISTS (SELECT 1 FROM mench.active_entities o WHERE o.id IN (l.entity_in, l.entity_out) AND o.id <> $1 AND ${entityHolds('o', w)}) OR (${every ? plain$ : 'false'} AND ${answersOf.SAYS('l', v => valueHolds(v, w))}))`, types: () => kindTypes('views'), from: `mench.active_links l WHERE (l.entity_creator = $1 OR l.entity_in = $1 OR l.entity_out = $1) AND l.entity_type = ANY($2) AND $3::bigint[] IS NOT NULL AND l.entity_out IS DISTINCT FROM ${pages} AND ${MAY_INTENT('l.intent_in')} AND ${MAY_INTENT('l.intent_out')}${apart.link('l')}${TOLD()}`, at: 'l.id' },      // (what the menu of an intent's page holds is no view of it)
       [LEGEND.entities]: { shape: 'entities', what: ['@', 'x.id'], holds: w => entityHolds('x', w), from: `mench.active_entities x WHERE x.entity_creator = $1 AND x.id <> $1 AND ${ALL} AND ${FILES('x')}${apart.entity('x.id')}${reads ? ' AND NOT ' + KEPT('x') : ''}`, at: 'x.id' },
       [LEGEND.followings]: { shape: 'up', what: ['@', 'o.id'], says: true, holds: w => `(${entityHolds('o', w)} OR ${value(w)})`, some: [social.TYPE.follow], types: () => sideTypes(LEGEND.followings), from: `mench.active_links l JOIN mench.active_entities o ON o.id = l.entity_in WHERE l.entity_out = $1 AND l.entity_type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${SAID}${TOLD('o')}`, byNum: true },
-      [LEGEND.followers]: { shape: 'down', what: ['@', 'o.id'], says: true, holds: w => `(${entityHolds('o', w)} OR ${value(w)})`, some: [social.TYPE.follow], types: () => sideTypes(LEGEND.followers), from: `mench.active_links l JOIN mench.active_entities o ON o.id = l.entity_out WHERE l.entity_in = $1 AND l.entity_type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${FILES('o')}${NOBODY}${TOLD('o')}`, byNum: true },
+      [LEGEND.followers]: { shape: 'down', what: ['@', 'o.id'], says: true, holds: w => `(${entityHolds('o', w)} OR ${value(w)})`, some: [social.TYPE.follow], types: () => sideTypes(LEGEND.followers), from: `mench.active_links l JOIN mench.active_entities o ON o.id = l.entity_out WHERE ${UNDER_IT} AND l.entity_type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${FILES('o')}${NOBODY}${TOLD('o')}`, byNum: true },
       [K.follows]: { shape: 'between', what: ['@', 'o.id'], says: true, holds: w => `(${entityHolds('o', w)} OR ${entityHolds('i', w)} OR ${value(w)})`, types: () => kindTypes('follows'), from: `mench.active_links l JOIN mench.active_entities o ON o.id = l.entity_out JOIN mench.active_entities i ON i.id = l.entity_in WHERE l.entity_creator = $1 AND l.entity_type = ANY($2) AND l.entity_in <> $1 AND l.entity_out <> $1${menus ? ' AND l.entity_in <> ' + menus : ''} AND $3::bigint[] IS NOT NULL AND ${FILES('o')}${every ? '' : ' AND ' + SAID}${TOLD('o', 'i')}`, at: 'l.id' } };
     narrowed(KNOWN, await pageMenu.parts('entity'), { shut, reads: every ? 'true' : mine ? `l.entity_creator = ${Number(mine)}` : 'false' });
     // its Context, which the page asks for when it is opened (apps/7723776.js). A part of the site itself brings none
@@ -91,7 +93,9 @@ module.exports = ({ context, listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu
        reads, has a part in (memory.js, `long`), a minute at the most: on an entity with hundreds of thousands of links under it, one of them takes seconds. A page of the site waits for no number longer than WAIT */
     const own$ = own || (any && personal) ? [u.id] : [u.id, mine], many = (what, sql, args, of = own$) => made(`how many ${what} ${createHash('sha256').update(sql + JSON.stringify(args)).digest('base64')}`, () => counted(sql, args), { of, long: true, lasts: 60000 });
     const until = Date.now() + WAIT, inTime = async p => { if (!soon) return p; let t; try { return await Promise.race([p, new Promise(r => { t = setTimeout(r, Math.max(20, until - Date.now())); })]); } finally { clearTimeout(t); } };      // (undefined: not counted by then)
-    const BY_TYPE = (k, looked = '') => `SELECT l.entity_type AS type, count(*) AS n FROM ${k.from}${looked} GROUP BY 1 ORDER BY (l.entity_type = ${k.shape === 'views' ? T.start : 0}) DESC, 2 DESC`, all = rows => rows && rows.reduce((n, r) => n + Number(r.n), 0);
+    // TYPED: the kind of a link in a list, which is the fact it says, or its type
+    const ENDS = k => k.shape === 'up' || k.shape === 'down', TYPED = k => (tells.by.size && ENDS(k) ? `CASE WHEN ${tells.is('l')} THEN substr(l.value, 2)::bigint ELSE l.entity_type END` : 'l.entity_type');
+    const BY_TYPE = (k, looked = '') => `SELECT ${TYPED(k)} AS type, count(*) AS n FROM ${k.from}${looked} GROUP BY 1 ORDER BY ${k.shape === 'views' ? `(l.entity_type = ${T.start}) DESC, ` : ''}2 DESC`, all = rows => rows && rows.reduce((n, r) => n + Number(r.n), 0);
     const totals = new Map(), total = e => { if (!totals.has(e.id)) totals.set(e.id, many(e.handle, e.types.length ? BY_TYPE(KNOWN[e.id]) : `SELECT count(*) AS n FROM ${KNOWN[e.id].from}`, e.args)); return totals.get(e.id); };      // (null: not known, and the entry stands without a number)
     const counts = ctx ? { [ctx]: null } : {};
     if (!lone) {
@@ -136,7 +140,7 @@ module.exports = ({ context, listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu
       if (aiState) out.ai = aiState;
       out.social = around;
       if (people && people.human.has(Number(u.id))) out.person = true;
-      if (said && said.where.length) out.where = said.where; if (said && said.facts.length) out.facts = said.facts;      // where it is, and what anybody may read of it
+      if (said && said.where.length) out.where = said.where; if (said && said.facts.length) out.facts = said.facts; if (said && said.others.length) out.others = { list: said.others, tab: ((await pageMenu.offers('entity')).find(e => e.id === LEGEND.followers) || { handle: '' }).handle };      // where it is, and what anybody may read of it
       out.website = website || undefined;
       if (mine) out.linkValues = lv || undefined;
       if (isPms) out.pms = true;
@@ -160,25 +164,25 @@ module.exports = ({ context, listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu
     const saidAsk = restAsk && k.shape === 'up' ? mench.links(counted, { with: { u: 'entity_in' }, entity_out: u.id, entity_in: [...shut], entity_type: pub.INCLUDE, alone: true, by: '1, 2' }, `u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, count(*) AS n`, '3 DESC, 2').catch(() => null) : null;
     // the numbers beside the list, and whether any is not there yet (`late`)
     const said$ = async () => {
-      if (typesAsk) { const rows = await (cut$ || lone ? typesAsk : inTime(typesAsk)); if (rows instanceof Error) throw rows; if (rows) out.types = rows.map(r => ({ id: Number(r.type), ...(viaOf(r.type) || { name: '' }), count: Number(r.n) })); if (rows === undefined) out.late = true; }
+      if (typesAsk) { const rows = await (cut$ || lone ? typesAsk : inTime(typesAsk)); if (rows instanceof Error) throw rows; if (rows) out.types = rows.map(r => { const f = ENDS(k) && tells.by.get('@' + r.type); return { id: Number(r.type), ...(f ? { name: (k.shape === 'down' && f.id !== Number(u.id) && f.other) || f.name } : viaOf(r.type) || { name: '' }), count: Number(r.n) }; }); if (rows === undefined) out.late = true; }
       if (restAsk) { const rows = await inTime(restAsk); if (rows === undefined) out.late = true; else out.rest = [...(rows || []).map(r => ({ id: Number(r.type), name: (viaOf(r.type) || {}).name || '', count: Number(r.n) })), ...((await saidAsk) || []).map(r => ({ up: r.handle, name: r.name, count: Number(r.n) }))].filter(t => t.name); }
       if (!lone) for (const t of tabs) if (t.count === null) { const n = counts[t.id]; if (n > 0) t.count = n; else if (n !== null) out.late = true; }      // (what was counted meanwhile is said; a list that holds nothing after all is taken out with the numbers)
       return out;
     };
     if (numbers) return said$();
     const startFirst = k.shape === 'views' && !paging && !cut$ && only !== 'all' && e.types.includes(T.start) && (await q(`SELECT 1 FROM ${k.from} AND l.entity_type = ${T.start} LIMIT 1`, e.args)).length > 0;      // views open on Start when there are any
-    const pick = /^\d{1,18}$/.test(only || '') && e.types.includes(Number(only)) ? Number(only) : startFirst ? T.start : null;
+    const pick = /^\d{1,18}$/.test(only || '') && (e.types.includes(Number(only)) || (ENDS(k) && tells.by.has('@' + only))) ? Number(only) : startFirst ? T.start : null;
     out.only = pick;
     // a page of a list: by id, newest first, going on from the last one shown; a list Mench keeps in its own order goes on by position
     const skip = k.byNum && /^o\d+$/.test(before || '') ? Number(String(before).slice(1)) : 0;
-    const cut = looked + (pick ? ` AND l.entity_type = ${pick}` : '') + (!k.byNum && /^\d+$/.test(before || '') ? ` AND ${k.at} < ${before}` : '');
+    const cut = looked + (!pick ? '' : tells.by.has('@' + pick) ? ` AND l.entity_type = ${pub.INCLUDE} AND l.value = '@${pick}' AND ${known.NAMES}` : ` AND l.entity_type = ${pick}${pick === pub.INCLUDE ? ` AND NOT ${tells.is('l')}` : ''}`) + (!k.byNum && /^\d+$/.test(before || '') ? ` AND ${k.at} < ${before}` : '');
     const ORDER = k.byNum ? `ORDER BY ${added ? `(l.id = ${added}) DESC, ` : ''}${listOrder.UNDER('l')} LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY ${k.at} DESC LIMIT ${PER + 1}`;      // sorted by hand (1, 2, 3 ...), else the newest first
     const page = (rows, id) => { out.more = rows.length > PER ? (k.byNum ? 'o' + (skip + PER) : String(rows[PER - 1][id])) : null; return rows.slice(0, PER); };
     await privateFields();
     const TIME = `(SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time`, shown = r => hiddenValue(r) || NOISE.test(r.value || '') ? '' : answersOf.plain(r.value).slice(0, 400);
     const opens = await valueOpener(me), plainOf = r => NOISE.test(r.value || '') ? '' : String(r.value || '').slice(0, 400);
     // a private value this reader may read is shown, marked private; one they may not is said to be there, and kept back
-    const valueOf = r => { const priv = !!r.value && hiddenValue(r), may = priv && opens(r);
+    const valueOf = r => { if (tells.by.has(r.value) && Number(r.type) === pub.INCLUDE) return { value: r.value === itself ? '@' + r.entity_in : r.value }; const priv = !!r.value && hiddenValue(r), may = priv && opens(r);      // (what a fact is, anybody may read)
       return may ? { value: plainOf(r), private: true } : { hidden: every && priv || undefined, value: every || Number(r.creator) === mine ? shown(r) : '' }; };      // (what somebody wrote on a link themselves they read there)
     const typeOf = r => viaOf(r.type) || { name: '' }, bareOf = async rows => { const none = await leftmenu.viewless(q, 'intent', rows.map(r => r.intent).filter(Boolean)); return r => (none.has(Number(r.intent)) ? false : undefined); };      // view: false, a skill or a loop, which stands in no left menu
     if (k.shape === 'intents') {

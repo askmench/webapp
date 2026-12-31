@@ -556,6 +556,7 @@
  "AnswersOfAnAIAtOnce": 40,
  "DirectMessagesAtOnce": 40,
  "NamesFoundAtOnce": 30,
+ "NamesOfAFact": 6,
  "RowsAtAGlance": 8,
  "WidthOfAPage": 1080,
  "WidthOfAWidePage": 1280,

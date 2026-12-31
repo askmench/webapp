@@ -11,15 +11,24 @@
        handles   the handles it is to have: the first one nobody has, or the first of all with a number. `own: true`: whoever has the first of them is it
        links     [[whom it stands under, the type of the link (Include where it is empty), what the link says, its place there, whose place it takes]]
                  a link that is there and says something else is changed, one that says the same is left. `whose place it takes`: the entity it stood under by a link of that type until now
+                 what it says may be an entity, `=@Capital` or `@` and its number: a fact that ties the two (apps/5736774.facts.js). Two facts that name one and the same are two links. With no place of its own, one has that of whom it is said of: how well known it is
        anew      its name, its picture and its description are to be these, whatever it has. Without it, one that is there is given only what it lacks
        look      nothing is written: which of them are on Mench, and who has the handle each would like
 
-   Another entity is said by its number, by the handle it was born with (`@Countries`), or by its key in the same list (`=its key`). */
+   Another entity is said by its number, by the handle it was born with (`@Countries`), or by its key in the same list (`=its key`).
+
+   What a field says of many in words, or by the numbers of entities, becomes a link between each of them and the entity it names (tie):
+
+     { field, means, after, look }
+       field     the number of the field, one of the list @Facts
+       means     { what it says: the number of the entity that is it, or of several }. What names them by their numbers already, `@7 @12`, needs none
+       after     the last link gone through: some hundreds are changed at a time, and the answer says where to go on, 0 once there are none left
+       look      nothing is written: what the field says, and of how many */
 const mench = require('../interactions'), together = require('../together'), pub = require('../publish'), { refused, mayAll } = require('../rights'), { told } = require('./3900164.catalogue');
-const { idsOf } = require('../born'), { INCLUDE, ENTITY } = require('../ids');
+const { idsOf } = require('../born'), { INCLUDE, ENTITY } = require('../ids'), facts = require('./5736774.facts');
 const Sx = require('../say');
 const N = Number, low = v => String(v ?? '').toLowerCase(), line = (v, most) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, most).trim();
-const AT_ONCE = 600, LETTERS = { name: 160, about: 1500, value: 500, handle: 55 };
+const AT_ONCE = 600, NUMBERS = /^@\d+(\s+@\d+)*$/, LETTERS = { name: 160, about: 1500, value: 500, handle: 55 };
 
 /** A name as a handle: its letters and numbers, each word of it with a capital, or as it writes itself (eBay). '' where it has no letter. Pure @param {any} v */
 const handleOf = v => { const h = String(v ?? '').normalize('NFKD').replace(/[\u0300-\u036f'’ʻ`]/g, '').replace(/[ıİ]/g, 'i').replace(/[øØ]/g, 'o').replace(/[łŁ]/g, 'l').replace(/[đĐ]/g, 'd').replace(/ß/g, 'ss').replace(/[æÆ]/g, 'ae').replace(/[œŒ]/g, 'oe')
@@ -31,13 +40,14 @@ function free(wanted, taken) {
 }
 
 module.exports = ({ q, pool, log = () => {}, changed = () => {} }) => {
+  const allowed = me => { if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInFirst', "Sign in first")); if (!mayAll(me)) throw new pub.Refuse(refused()); };      // (whoever stands under a superpower is an administrator's to say, and a list may say anything)
   async function many(site, me, body = {}) {
-    if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInFirst', "Sign in first")); if (!mayAll(me)) throw new pub.Refuse(refused());      // (whoever stands under a superpower is an administrator's to say, and a list may say anything)
+    allowed(me);
     const asked = (Array.isArray(body.entities) ? body.entities : []).filter(x => x && typeof x === 'object'); if (asked.length > AT_ONCE) throw new pub.Say(Sx('SayAtOnceAtMost9sel', "{} at once at most", AT_ONCE));
     const all = asked.map((x, i) => ({ key: String(x.key ?? i), id: N(x.id) || 0, own: !!x.own, anew: !!x.anew, name: line(x.name, LETTERS.name), cover: line(x.cover, 500), about: told(x.about).slice(0, LETTERS.about), handles: (Array.isArray(x.handles) ? x.handles : [x.name]).map(handleOf).filter(Boolean),
       same: (Array.isArray(x.same) ? x.same : []).map(([of, num, value]) => ({ of, num: N(num) || 0, value: line(value, LETTERS.value) })), links: (Array.isArray(x.links) ? x.links : []).map(([of, type, value, num, instead]) => ({ of, type: type || '', value: line(value, LETTERS.value), num: N(num) || 0, instead })) }));
     // the entities named by the handle each was born with
-    const said = new Set(all.flatMap(x => [...x.same.map(s => s.of), ...x.links.flatMap(l => [l.of, l.type, l.instead])]).filter(v => typeof v === 'string' && v.startsWith('@')).map(v => v.slice(1))), at = said.size ? await idsOf(q, [...said]) : {}, by = new Map();
+    const said = new Set(all.flatMap(x => [...x.same.map(s => s.of), ...x.links.flatMap(l => [l.of, l.type, l.instead, ...(l.value.startsWith('=@') ? [l.value.slice(1)] : [])])]).filter(v => typeof v === 'string' && v.startsWith('@')).map(v => v.slice(1))), at = said.size ? await idsOf(q, [...said]) : {}, by = new Map();
     const idOf = v => (typeof v === 'string' && v.startsWith('=') ? by.get(v.slice(1)) : typeof v === 'string' && v.startsWith('@') ? N(at[low(v.slice(1))]) : N(v)) || 0, left = [];
     const work = async run => {
       // which are there: by their number, by what they are known by elsewhere, or by their handle
@@ -55,11 +65,15 @@ module.exports = ({ q, pool, log = () => {}, changed = () => {} }) => {
         x.now = to.handle; if (to.handle !== u.handle || to.cover !== u.cover || to.name !== u.name || to.bio !== u.bio) { taken.add(low(to.handle)); words.push({ type: ENTITY, entity_in: x.is, value: mench.entityOf(to), replaces: u.version }); } }
       await mench.writeAll(run, site.id, me.id, words);
       // where each stands, and what is said of it: what is there already is read once for all of them
-      const there = new Map(); for (const l of old.size ? await mench.links(run, { entity_out: [...old.keys()], entity_in: mench.SOME, alone: true }, 'l.id, l.entity_in, l.entity_out, l.entity_type AS type, l.value, l.num', 'l.id') : []) there.set([l.entity_out, l.type, l.entity_in].join(':'), l);
+      const NAMED = /^@\d+$/, there = new Map(), any = new Map(), known$ = new Map(), lists = new Set(await facts.kinds(q)), key = (one, type, of, value) => [one, type, of, ...(NAMED.test(value || '') ? [value] : [])].join(':');
+      const knows = (one, of, num) => { if (lists.has(of) && num > 0) known$.set(one, Math.min(num, known$.get(one) || num)); };
+      for (const l of old.size ? await mench.links(run, { entity_out: [...old.keys()], entity_in: mench.SOME, alone: true }, 'l.id, l.entity_in, l.entity_out, l.entity_type AS type, l.value, l.num', 'l.id') : []) { there.set(key(l.entity_out, l.type, l.entity_in, l.value), l); any.set(key(l.entity_out, l.type, l.entity_in), l); knows(N(l.entity_out), N(l.entity_in), N(l.num)); }
+      for (const x of all) if (!x.not) for (const l of x.links) knows(x.is, idOf(l.of), l.num);
       const links = []; for (const x of all) { if (x.not) continue; const put = new Set(); for (const l of [...x.same, ...x.links]) {
-        const of = idOf(l.of), type = l.type ? idOf(l.type) : INCLUDE; if (!of || !type || of === x.is) { left.push([x.key, 'link ' + l.of]); continue; } const key = [x.is, type, of].join(':'); if (put.has(key)) continue; put.add(key);
-        const is = there.get(key), was = is || (l.instead ? there.get([x.is, type, idOf(l.instead)].join(':')) : null); if (is && String(is.value ?? '') === l.value && N(is.num) === l.num) continue;
-        links.push({ type, entity_in: of, entity_out: x.is, value: l.value || undefined, num: l.num || undefined, replaces: was ? N(was.id) : undefined }); } }
+        const of = idOf(l.of), type = l.type ? idOf(l.type) : INCLUDE, what = l.value.startsWith('=@') ? idOf(l.value.slice(1)) : 1; if (!of || !type || !what || of === x.is) { left.push([x.key, 'link ' + (what ? l.of : l.value)]); continue; }
+        const value = l.value.startsWith('=@') ? '@' + what : l.value, num = l.num || (NAMED.test(value) ? known$.get(x.is) || 0 : 0), one = key(x.is, type, of, value); if (put.has(one)) continue; put.add(one);
+        const is = there.get(one), was = is || (l.instead ? any.get(key(x.is, type, idOf(l.instead))) : null); if (is && String(is.value ?? '') === value && N(is.num) === num) continue;
+        links.push({ type, entity_in: of, entity_out: x.is, value: value || undefined, num: num || undefined, replaces: was ? N(was.id) : undefined }); } }
       await mench.writeAll(run, site.id, me.id, links);
       return { ok: true, made: fresh.length, changed: words.length, links: links.length, left, entities: all.filter(x => !x.not).map(x => [x.key, x.is, x.now]) };
     };
@@ -67,6 +81,26 @@ module.exports = ({ q, pool, log = () => {}, changed = () => {} }) => {
     if (!body.look && done.made + done.changed + done.links) { changed(); log('[entities] member ' + me.id + ' brought ' + done.made + ' new ones, changed ' + done.changed + ' and wrote ' + done.links + ' links of ' + asked.length); }
     return done;
   }
-  return { many };
+  async function tie(site, me, body = {}) {
+    allowed(me); const field = N(body.field) || 0, says = '@' + field, where = { entity_in: field, entity_type: INCLUDE, entity_out: mench.SOME, value: mench.SOME, alone: true };
+    if (!(await facts.ties(q)).by.has(says)) throw new pub.Say(Sx('SayThereIsNoSuchField', "There is no such field"));
+    if (body.look) return { ok: true, says: (await mench.links(q, { ...where, by: 'l.value' }, 'l.value, count(*) AS n', '2 DESC, 1')).map(r => [r.value, N(r.n)]) };
+    const means = new Map(Object.entries(body.means || {}).map(([v, to]) => [v, [].concat(to).map(N).filter(Boolean)])), named = v => (NUMBERS.test(v) ? v.match(/\d+/g).map(N) : means.get(v) || []), rank = await facts.rank(q, 'u');
+    const done = await together(pool, async run => {
+      const rows = await mench.links(run, { ...where, with: { u: 'entity_out' }, id: { over: N(body.after) || 0 } }, `l.id, l.entity_out, l.value, ${rank} AS known`, 'l.id', AT_ONCE), ids = [...new Set(rows.flatMap(r => named(r.value)))];
+      const live = new Set((ids.length ? await mench.entities(run, { id: ids }, 'id') : []).map(u => N(u.id))), there = new Set((rows.length ? await mench.links(run, { entity_out: rows.map(r => r.entity_out), entity_in: mench.SOME, entity_type: INCLUDE, value: says, alone: true }, 'l.entity_in, l.entity_out') : []).map(l => l.entity_in + ':' + l.entity_out));
+      // the first of them takes the place of what the field said, the others stand beside it. One that names nobody, or somebody who is gone, is told
+      const links = [], gone = [], left = [];
+      for (const r of rows) {
+        const all = named(r.value), to = all.filter(id => live.has(id) && id !== N(r.entity_out)); if (!to.length || to.length < all.length) left.push([N(r.entity_out), r.value]); if (!to.length) continue;
+        const fresh = to.filter(id => { const one = id + ':' + r.entity_out; return !there.has(one) && there.add(one); }); if (!fresh.length) gone.push(N(r.id));
+        fresh.forEach((id, i) => links.push({ type: INCLUDE, entity_in: id, entity_out: r.entity_out, value: says, num: N(r.known) || undefined, replaces: i ? undefined : N(r.id) })); }
+      await mench.writeAll(run, site.id, me.id, links); if (gone.length) await mench.takeBack(run, site.id, me.id, gone);
+      return { ok: true, links: links.length, gone: gone.length, left, after: rows.length < AT_ONCE ? 0 : N(rows[rows.length - 1].id) };
+    });
+    if (done.links + done.gone) { changed(); log('[entities] member ' + me.id + ' made ' + done.links + ' links of what @' + field + ' said'); }
+    return done;
+  }
+  return { many, tie };
 };
 Object.assign(module.exports, { handleOf, free, AT_ONCE });

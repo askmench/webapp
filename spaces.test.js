@@ -33,7 +33,7 @@ test('no intent names a visitor, so nothing is asked for one', () => { for (cons
 async function whole(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url }), named = new Map(), q = async (sql, args) => { if (args && !named.has(sql)) named.set(sql, 'q' + named.size); return (await pool.query(args ? { name: named.get(sql), text: sql, values: args } : sql)).rows; },      // (the same few questions are asked thousands of times: by a name the database reads each once)
     N = Number, admins = new Set([99]);
-  const L = { workspaces: 901, pmscompanyof: 903, pmsconnections: 904, subteam: 905, closedteams: 906, onlythisteam: 907, onlywhorunstheteam: 908, archivedtasks: 909, active: 910, domains: 911, todo: 912, payroll: 913, onlyitspeople: 914 };
+  const L = { workspaces: 901, pmscompanyof: 903, pmsconnections: 904, subteam: 905, closedteams: 906, onlythisteam: 907, onlywhorunstheteam: 908, archivedtasks: 909, active: 910, domains: 911, todo: 912, payroll: 913, onlyitspeople: 914, facts: 915, birthplace: 916 };
   const T = { ops: 1, canada: 2, cleaning: 3, vancouver: 4, night: 5, usa: 6, other: 7, hr: 8, hrpay: 9, camp: 10, crew: 11, list: 12, shared: 13 };
   const P = { boss: 99, maya: 50, ana: 51, bo: 52, cy: 53, di: 54, eve: 55, fay: 56, gil: 57, hana: 58, ira: 59, jo: 60, kim: 61, lou: 62 }, robot = 70;
   let last = 1000, intent = 200;
@@ -55,6 +55,7 @@ async function whole(url) {
     await put(spaces.IN, T.camp, P.kim, null, P.kim); await put(spaces.IN, T.camp, P.lou, 'subscribed', P.lou);      // signed up on the camp's site, by their own hand
     await put(spaces.IN, T.usa, P.eve, 'join', P.eve); await put(spaces.IN, T.other, P.di, null, P.di);              // asked to join; and wrote themselves in, which counts for nothing
     await put(spaces.IN, T.canada, robot);                                                                               // an entity with no account
+    await put(spaces.IN, L.facts, L.birthplace); for (const [t, m] of [['other', 'cy'], ['list', 'lou'], ['camp', 'di'], ['ops', 'eve']]) await put(spaces.IN, T[t], P[m], '@' + L.birthplace);      // facts: who was born there is in none of them, for whoever asks below
     let beat = 0, given = [], lists = null; spaces.use({ q, idsOf: async () => L, admins, members: async () => [L.active], domains: L.domains, pulse: async () => String(beat), bosses: async () => given, here: () => lists });      // lists: what a request knows of its reader, as it begins (spaces.js, ready)
     const S = await spaces.now(), names = new Map(Object.entries(P).map(([h, i]) => [i, h])), said = ids => [...ids].map(i => names.get(i)).sort().join(' ');
     const is = (a, b, why) => { assert.deepStrictEqual(a, b, why); n++; };
@@ -128,7 +129,7 @@ async function whole(url) {
       spaces.use({ q, idsOf: async () => L, admins, members: async () => [L.active], domains: L.domains, pulse: async () => String(beat) }); await spaces.now(); }
     is(await opens(await kept(ALL, [T.canada, T.usa])), 'ana fay maya', 'in every one of the spaces named');
     is(await opens(await kept(ANY, [T.list])), 'kim', 'an entity that is no space opens to who is placed under it, as ever');
-    is(await opens(await kept(ANY, [P.lou])), 'lou', 'and a member to themselves');
+    is(await opens(await kept(ANY, [P.lou])), 'lou', 'and a member to themselves'); is(said(await spaces.standsFor(T.list)), 'kim ', 'and stands for those alone, not for who was born there');
 
     // an AI is told an intent only where everybody who reads its answer may read it (readers.js, tells): asked of every pair of these intents, against what each member opens
     { await q(`INSERT INTO mench.active_intents(id, version, entity_creator, hashtag, body) VALUES (900, 900, $1, 'Open', 'x')`, [robot]);

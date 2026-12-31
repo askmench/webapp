@@ -145,6 +145,7 @@ CREATE INDEX active_links_member    ON mench.active_links (entity_out, entity_in
 CREATE INDEX active_links_under     ON mench.active_links (entity_in, num)        WHERE entity_out IS NOT NULL;  -- everyone under an entity; find an entity by a blind index (email, API key)
 CREATE INDEX active_links_by        ON mench.active_links (entity_creator, id DESC);                         -- the links an entity made, newest first
 CREATE INDEX active_links_contact   ON mench.active_links (entity_in, value)       WHERE entity_in IN (3288, 4783) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL;  -- a member by an email or a phone number (@EmailAddress, @Phone)
+CREATE INDEX active_links_said      ON mench.active_links (value, entity_in, num)  WHERE entity_out IS NOT NULL AND value ~ '^@[0-9]+$';  -- the links that say a fact, by which one and by the entity it names, the best known first: every capital, and whose capital one is (apps/5736774.facts.js)
 CREATE INDEX active_links_left_out  ON mench.active_links (entity_in, intent_in)   WHERE entity_type IN (26600, 43514);  -- the intents that say who must not read them (Excludes All, Excludes Any)
 CREATE INDEX active_links_dated     ON mench.active_links (left(value, 10), intent_in) WHERE entity_out IS NULL AND intent_out IS NULL AND value ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}';  -- the links whose value is a date, by their day, for the calendar
 

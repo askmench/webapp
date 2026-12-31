@@ -3323,6 +3323,7 @@ const DOORS = new Map(Object.entries({
     'law/many': (site, me, body) => manyLaws(site, me, body),      // many intents of the law at once, by an administrator (apps/9347229.many.js)
     'law/decide': (site, me, body) => asApp('GenieLaw', () => lawFound.decide(site, me, body)),      // yes or no to what an agent found that changed in the law
     'entities/many': (site, me, body) => manyEntities.many(site, me, body),      // many entities at once, from a list, by an administrator
+    'entities/tie': (site, me, body) => manyEntities.tie(site, me, body),      // what a field says of many in words, as links to the entities it names
     goals: (site, me, body) => asApp('Goals', () => goals.act(site, me, body)),      // a goal with its key results, one more of those, or where one stands (apps/9884069.js)
     businessmodel: (site, me, body) => asApp('BusinessModel', () => canvas.act(site, me, body)),      // what stands in the blocks of a space, in which place, and what is brought in from another (apps/9884071.js)
     'apps/add': (site, me, body) => adds.act(site, me, body),             // something a member adds in Marketplace: written from their own words, a connector, what they offer to everybody, and a yes or a no to that (apps/6287.adds.js)
@@ -3342,9 +3343,9 @@ const DOORS = new Map(Object.entries({
    entities, signing in, a choice of who an intent is for. Or it says for itself who may, by what a connection was given (pms, which the rental apps read) */
 const appAt = path => (path.startsWith('app/') ? saidApps.bornOf(path.slice(4)) : appStore.callOf(path));      // (an app whose page is said on Mench goes by its own name behind /api/app)
 // ...and what a request with no page behind it, a script's, is the doing of: that app, or the editor a change by hand would have been made in
-const doerOf = path => appAt(path) || (path === 'intents' || path.startsWith('manage/intent') ? ID.INTENT_EDITOR : path.startsWith('manage/') || path === 'entities/many' ? ID.ENTITY_EDITOR : '');
+const doerOf = path => appAt(path) || (path === 'intents' || path.startsWith('manage/intent') ? ID.INTENT_EDITOR : path.startsWith('manage/') || path === 'entities/many' || path === 'entities/tie' ? ID.ENTITY_EDITOR : '');
 const MORE = new Set(['manage', 'keys', 'app']);                    // the doors whose address goes on: x.rest
-const BODY = { knowledgesources: () => knowledge.MOST.body, 'mydata/bring': () => myData.MOST.body, 'listings/editor': () => listingEditor.MOST.body, 'entities/many': () => 3000000, 'law/many': () => 3000000, 'pms/apps': () => 6000000, 'pms/skills': () => 3000000, 'phone/read': () => 2000000, 'phone/write': () => 2000000 };      // the ones that take more than most
+const BODY = { knowledgesources: () => knowledge.MOST.body, 'mydata/bring': () => myData.MOST.body, 'listings/editor': () => listingEditor.MOST.body, 'entities/many': () => 3000000, 'entities/tie': () => 3000000, 'law/many': () => 3000000, 'pms/apps': () => 6000000, 'pms/skills': () => 3000000, 'phone/read': () => 2000000, 'phone/write': () => 2000000 };      // the ones that take more than most
 const UNSAID = new Set(['seen', 'shown', 'drafts', 'inbox/begun']);         // written all day long: the log does not say each
 const STILL = new Set([...UNSAID, 'phone/read', 'preview', 'sendpreview', 'naming', 'keep', 'invoices', 'ai/read', 'ai/things', 'ai/hashtag']);      // ...and what is only asked for while writing: these change no number of the left menu
 // A member wrote something here: the numbers of their left menu are counted anew the next time they are asked for (apps/7950527.js), and so is what they

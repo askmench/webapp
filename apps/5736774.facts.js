@@ -6,54 +6,76 @@
    brought in. What anybody may read stands under a field of the list @Facts: how many people live in a country, how large it is, when a company began. The page of an entity shows those under its description, in the
    order of that list, and an AI model is told them. What the list says of a field is what its numbers count: km², m.
 
-     "41651653"            a number, a day, an address: whichever type of data the field stands under
-     "@3923" "@7 @12"      another entity, or several, each by its number: it is shown by its name, and leads there
+   Another entity is no value. A fact that names one is a link between the two, an Include from the one it names to the one it is said of, and what it says is the field, by its number: Ottawa, Canada, "@8453202" (@Capital).
+   So it is read from both ends: the page of Canada says that its capital is Ottawa, and that of Ottawa of what it is the capital. What a field is called there is the entity that stands both under it and in the list @FromTheOtherEnd: Capital Of.
+   A field with none is read from one end alone: two countries both say that they border on each other. Where a fact names several, each is a link of its own, in the order they were written. Its place under the one it names is
+   how well known the one it is said of is, so of the ten thousand companies of a country the best known come first. It puts nobody into a group: who was born in a city reads nothing that is kept to its people (spaces.js).
 
    Where an entity is, is said by a link of the type Locate Entity: Vancouver is in British Columbia, that in Canada, that on Earth. The page shows the last three of those. A home a connection brought in lies in its city by such a link
    too (apps/3900164.places.js), and that is told to those alone who read the connection: whoever asks here for a record of one asks for them.
 
-     fields(q)      the fields of the list, in its order: [{ id, handle, name, holds: the type of its data, and what its numbers count }]
+     fields(q)      the fields of the list, in its order: [{ id, handle, name, holds: the type of its data, and what its numbers count, other: what it is called from the other end }]
+     ties(q)        those that a link between two entities can say, by what it says: { by: Map('@8453202' → its field), is(l): SQL, that the link `l` is such a fact }
      above(q, id)   the numbers of what it lies in, the nearest first
-     of(q, id)      { where: [{ handle, name, cover }], facts: [{ handle, name, holds, value, to: [{ handle, name, cover }] }] }
+     of(q, id)      { where: [{ handle, name, cover }], facts: [{ handle, name, holds, value, to: [{ handle, name, cover }] }], others: [{ id, name, n, to }] }. others: what is said of others and names it, by its field:
+                    how many there are, and the best known of them
      told(q, id)    the same as an AI model is told it: [{ field, value }]
-     rank(q, u)     as SQL, how well known the entity `u` is, the smaller the better: its number on a list of @Encyclopedia, a million divided by how many Wikipedias write of it. Nothing for one that stands on none */
+     kinds(q)       the lists of what everybody knows, those of @Encyclopedia: their numbers
+     rank(q, u)     as SQL, how well known the entity `u` is, the smaller the better: its number on one of those lists, a million divided by how many Wikipedias write of it. Nothing for one that stands on none */
 const mench = require('../interactions'), entities = require('../entities'), { idsOf } = require('../born'), { made } = require('../memory');
+const Sx = require('../say');
 const { INCLUDE, LOCATE_ENTITY } = require('../ids'), /** @type {Record<number, string>} */ KIND = /** @type {any} */ (require('./4592')).KIND, { UNDER } = require('../listorder');
-const N = Number, FAR = 8, SHOWN = 3;
+const N = Number, FAR = 8, SHOWN = 3, CARD = `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover`, MOST = require('../numbers')({ named: 'NamesOfAFact' });
+const NAMES = "l.value ~ '^@[0-9]+$'";                      // (what a link says is an entity: said of every question for one, as it is of the index that answers them, active_links_said in db/schema.sql)
+const card = (/** @type {any} */ u) => ({ handle: u.handle, name: u.name, cover: u.cover });
 
-/** @param {Mench.Query} q @returns {Promise<{ id: number, handle: string, name: string, holds: string }[]>} */
+/** @param {Mench.Query} q @returns {Promise<{ id: number, handle: string, name: string, holds: string, other: string }[]>} */
 const fields = q => made('the fields anybody may read', async () => {
-  const at = await idsOf(q, ['Facts']), list = at.facts ? await entities.under(q, N(at.facts)) : [], ids = list.map(f => f.id);
+  const at = await idsOf(q, ['Facts', 'FromTheOtherEnd']), [list, ends] = await Promise.all([at.facts, at.fromtheotherend].map(id => (id ? entities.under(q, N(id)) : []))), ids = list.map(f => f.id);
   const types = new Map((ids.length ? await mench.links(q, { entity_in: Object.keys(KIND).map(N), entity_out: ids, entity_type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out', 'l.id') : []).map(l => [N(l.entity_out), KIND[N(l.entity_in)]]));
-  return list.map(f => ({ id: f.id, handle: f.handle, name: f.name, holds: [types.get(f.id) || 'text', f.value].filter(Boolean).join(' ') }));
+  const other = new Map((ids.length && ends.length ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: ids, entity_out: ends.map(e => e.id), entity_type: INCLUDE, alone: true }, `l.entity_in AS field, ${CARD}`, 'l.id DESC') : []).map(l => [N(l.field), l.name]));
+  return list.map(f => ({ id: f.id, handle: f.handle, name: f.name, holds: [types.get(f.id) || 'text', f.value].filter(Boolean).join(' '), other: other.get(f.id) || '' }));
 });
+/** @param {Mench.Query} q @returns {Promise<{ by: Map<string, any>, is: (l: string) => string }>} */
+async function ties(q) {
+  const by = new Map((await fields(q)).map(f => ['@' + f.id, f]));
+  return { by, is: l => (by.size ? `(${l}.entity_type = ${INCLUDE} AND coalesce(${l}.value, '') = ANY('{${[...by.keys()].join(',')}}'::text[]))` : 'false') };
+}
 
 // what an entity lies in, the nearest first: the nearest is what one link says of it, and the next is what that lies in
 const ABOVE = `WITH RECURSIVE up(id, far) AS (SELECT $1::bigint, 0 UNION ALL SELECT x.entity_in, up.far + 1 FROM up JOIN LATERAL (SELECT l.entity_in FROM mench.active_links l WHERE l.entity_out = up.id AND l.entity_type = ${LOCATE_ENTITY} AND l.intent_in IS NULL AND l.intent_out IS NULL ORDER BY l.id LIMIT 1) x ON true WHERE up.far < ${FAR})`;
 /** @param {Mench.Query} q @param {number} id @returns {Promise<number[]>} */
 const above = async (q, id) => (await q(`${ABOVE} SELECT id FROM up WHERE far > 0 AND id <> $1 ORDER BY far`, [id])).map(r => N(r.id));
 
-/** @param {Mench.Query} q @param {number} id @returns {Promise<{ where: any[], facts: any[] }>} */
+/** @param {Mench.Query} q @param {number} id @returns {Promise<{ where: any[], facts: any[], others: any[] }>} */
 async function of(q, id) {
-  const list = await fields(q), place = new Map(list.map((f, i) => [f.id, i]));
-  const [said, up] = await Promise.all([
-    list.length ? mench.links(q, { entity_out: id, entity_in: [...place.keys()], entity_type: INCLUDE, alone: true, value: mench.SOME }, 'l.entity_in, l.value', 'l.id') : [],
+  const { by } = await ties(q), list = [...by.values()], names = [...by.keys()], alone = { entity_type: INCLUDE, alone: true };
+  const [said, tied, named, up] = await Promise.all([
+    list.length ? mench.links(q, { ...alone, entity_out: id, entity_in: list.map(f => f.id), value: mench.SOME }, 'l.entity_in, l.value', 'l.id') : [],
+    list.length ? mench.links(q, { ...alone, with: { u: 'entity_in' }, entity_out: id, value: names }, `l.value, ${CARD}`, 'l.id') : [],
+    list.length ? mench.links(q, { ...alone, entity_in: id, entity_out: mench.SOME, value: names, if: NAMES, by: 'l.value' }, 'l.value, count(*) AS n') : [],
     q(`${ABOVE} SELECT u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM up JOIN mench.active_entities u ON u.id = up.id WHERE up.far > 0 AND up.id <> $1 ORDER BY up.far DESC`, [id])]);
-  const named = [...new Set(said.flatMap(s => [...String(s.value).matchAll(/@(\d+)/g)].map(m => N(m[1]))))], by = new Map((named.length ? await mench.entities(q, { id: named }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), { handle: u.handle, name: u.name, cover: u.cover }]));
-  return { where: up.slice(-SHOWN).map(u => ({ handle: u.handle, name: u.name, cover: u.cover })),
-    facts: said.map(s => ({ f: list[place.get(N(s.entity_in)) ?? 0], at: place.get(N(s.entity_in)) ?? 0, value: String(s.value) })).sort((a, b) => a.at - b.at)
-      .map(({ f, value }) => { const to = /^@\d+(\s+@\d+)*$/.test(value) ? value.split(/\s+/).map(v => by.get(N(v.slice(1)))).filter(Boolean) : null; return /** @type {any} */ ({ handle: f.handle, name: f.name, holds: f.holds, ...(to ? { value: '', to } : { value }) }); }).filter(f => f.value || f.to.length) };
+  const others = (await Promise.all(named.map(l => ({ f: by.get(l.value), n: N(l.n) })).filter(x => x.f.other).sort((a, b) => list.indexOf(a.f) - list.indexOf(b.f))
+    .map(async x => ({ id: x.f.id, name: x.f.other, n: x.n, to: (await mench.links(q, { ...alone, with: { u: 'entity_out' }, entity_in: id, value: '@' + x.f.id, if: NAMES }, CARD, UNDER('l'), MOST.named)).map(card) })))).filter(x => x.to.length);
+  // what a field says in the older form, where it names whom it is of, "@7 @12"
+  const older = said.filter(l => /^@\d+(\s+@\d+)*$/.test(l.value)).map(l => ({ f: N(l.entity_in), ids: String(l.value).match(/\d+/g) || [] })), whom = new Map((older.length ? await mench.entities(q, { id: [...new Set(older.flatMap(o => o.ids.map(N)))] }, CARD) : []).map(u => [String(u.id), card(u)]));
+  const facts = list.flatMap(f => { const is = { handle: f.handle, name: f.name, holds: f.holds }, to = [...tied.filter(l => l.value === '@' + f.id).map(card), ...older.filter(o => o.f === f.id).flatMap(o => o.ids.map(i => whom.get(i)).filter(Boolean))];
+    return [...said.filter(l => N(l.entity_in) === f.id && !/^@\d/.test(l.value)).map(l => ({ ...is, value: String(l.value) })), ...(to.length ? [{ ...is, value: '', to }] : [])]; });
+  return { where: up.slice(-SHOWN).map(card), facts, others };
 }
 
 /** @param {Mench.Query} q @param {number} id */
 async function told(q, id) {
-  const { where, facts } = await of(q, id), [l] = where.length ? await mench.entities(q, { id: LOCATE_ENTITY }, `coalesce(nullif(name, ''), handle) AS name`) : [];
-  return [...(l ? [{ field: String(l.name), value: where.map(u => '@' + u.handle).join(', ') }] : []), ...facts.map(f => ({ field: f.name, value: f.to ? f.to.map(u => '@' + u.handle).join(', ') : f.value + (f.holds.includes(' ') ? ' ' + f.holds.slice(f.holds.indexOf(' ') + 1) : '') }))];
+  const { where, facts, others } = await of(q, id), [l] = where.length ? await mench.entities(q, { id: LOCATE_ENTITY }, `coalesce(nullif(name, ''), handle) AS name`) : [], names = (/** @type {any[]} */ to) => to.map(u => '@' + u.handle).join(', ');
+  return [...(l ? [{ field: String(l.name), value: names(where) }] : []), ...facts.map(f => ({ field: f.name, value: f.to ? names(f.to) : f.value + (f.holds.includes(' ') ? ' ' + f.holds.slice(f.holds.indexOf(' ') + 1) : '') })),
+    ...others.map(o => ({ field: o.name, value: o.n > o.to.length ? Sx('SayAndMore1e7y', "{} and {} more", names(o.to), o.n - o.to.length) : names(o.to) }))];
 }
 
+/** @param {Mench.Query} q @returns {Promise<number[]>} */
+const kinds = q => made('the kinds of what everybody knows', async () => { const at = await idsOf(q, ['Encyclopedia']); return at.encyclopedia ? (await mench.links(q, { entity_in: N(at.encyclopedia), entity_type: INCLUDE, alone: true }, 'l.entity_out AS id', UNDER('l'))).map(r => N(r.id)) : []; });
 /** @param {Mench.Query} q @param {string} u */
 async function rank(q, u) {
-  const kinds = await made('the kinds of what everybody knows', async () => { const at = await idsOf(q, ['Encyclopedia']); return at.encyclopedia ? (await mench.links(q, { entity_in: N(at.encyclopedia), entity_type: INCLUDE, alone: true }, 'l.entity_out AS id', UNDER('l'))).map(r => N(r.id)) : []; });
-  return kinds.length ? `(SELECT min(r.num) FROM mench.active_links r WHERE r.entity_out = ${u}.id AND r.entity_in = ANY('{${kinds.join(',')}}'::bigint[]) AND r.entity_type = ${INCLUDE} AND r.num > 0 AND r.intent_in IS NULL AND r.intent_out IS NULL)` : 'NULL::bigint';
+  const lists = await kinds(q);
+  return lists.length ? `(SELECT min(r.num) FROM mench.active_links r WHERE r.entity_out = ${u}.id AND r.entity_in = ANY('{${lists.join(',')}}'::bigint[]) AND r.entity_type = ${INCLUDE} AND r.num > 0 AND r.intent_in IS NULL AND r.intent_out IS NULL)` : 'NULL::bigint';
 }
-module.exports = { fields, above, of, told, rank };
+module.exports = { fields, ties, above, of, told, kinds, rank, NAMES };
