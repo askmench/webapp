@@ -683,6 +683,7 @@ Everyone your booking system knows, with a tab for each kind: the people who wor
 - One search goes through all three kinds of people, and says how many fit in each.
 - Each line says what ties somebody to you: their reservations, the listings they own, stayed at or clean, and the tags of those listings.
 - Open a user to see what they log in with, their projects, the homes they clean and the tasks given to them. Their email address and phone number show only to whoever may read private values, and to whoever wrote them down.
+- What the payrolls you run pay a teammate stands in the same window: their hourly rate, what is still to be paid, and their latest payrolls with the work each pays.
 - Leads holds whoever you would like as a teammate, a homeowner or a guest next. Bring in a list from a file, or add them one by one. Say how each stands and when the next step is due: whoever is due stands first. The projects you keep them to read them, and nobody else.
 - Let them come to you, with three pages that need no account: Join Our Team, What Would My Home Earn? and Direct Guest List. Whoever runs a project turns them on under Pages, in Leads, and gives their address away. Whoever sends one stands first among your leads, and you are told at once.
 - Ask an agent in Leads to find them for you: cleaners, homes whose owner may need you, guests who may come. It answers with an AI model of yours, once or every week. Only you see whom it found, and one press brings in the ones you keep.
@@ -1172,6 +1173,7 @@ Payroll turns finished tasks into pay, for each project and each period. It is a
 - Each payroll is an intent of its project, and pending for the few days in which it is finished: whatever is approved or changed is written into it. Once it was paid, whoever runs the project marks it as paid.
 - Then every expense in it is finished as well, with a reply that says when it was paid and with which payroll.
 - You see what each pays you once its last day is over. Whoever runs the project sees what it pays everybody, from its first day, as it grows.
+- The window of a teammate in People says what they are paid, to whoever runs the project.
 - What is approved or changed after a payroll was paid counts on the next one.
 - A day begins and ends by the clock of the project.
 
@@ -1433,6 +1435,7 @@ Payout Monitor shows what your reservations are still to bring in, the past ones
 - Match the rest by hand: open a reservation to choose its transaction, or a transaction to tick the reservations it pays for, while the page adds them up.
 - Take apart what does not belong together, say that a payout was settled another way, or that a transaction is for no reservation. Press Select to settle several at once, for one reason.
 - Of the past payouts it says which share is reconciled. A reservation is counted there once its money should have come, so the share says what is missing and not what is still on its way.
+- The window of a reservation and that of a listing say what is still to come of it, wherever you open them.
 - The number beside it is how many payouts are overdue, and Today says the same.
 - Your transactions are shown to you and to whoever runs a project the connection is shared with, and to nobody else.
 

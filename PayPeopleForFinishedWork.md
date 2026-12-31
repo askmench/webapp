@@ -9,6 +9,7 @@ Payroll turns finished tasks into pay, for each project and each period. It is a
 - Each payroll is an intent of its project, and pending for the few days in which it is finished: whatever is approved or changed is written into it. Once it was paid, whoever runs the project marks it as paid.
 - Then every expense in it is finished as well, with a reply that says when it was paid and with which payroll.
 - You see what each pays you once its last day is over. Whoever runs the project sees what it pays everybody, from its first day, as it grows.
+- The window of a teammate in People says what they are paid, to whoever runs the project.
 - What is approved or changed after a payroll was paid counts on the next one.
 - A day begins and ends by the clock of the project.
 

@@ -13,6 +13,7 @@ Payout Monitor shows what your reservations are still to bring in, the past ones
 - Match the rest by hand: open a reservation to choose its transaction, or a transaction to tick the reservations it pays for, while the page adds them up.
 - Take apart what does not belong together, say that a payout was settled another way, or that a transaction is for no reservation. Press Select to settle several at once, for one reason.
 - Of the past payouts it says which share is reconciled. A reservation is counted there once its money should have come, so the share says what is missing and not what is still on its way.
+- The window of a reservation and that of a listing say what is still to come of it, wherever you open them.
 - The number beside it is how many payouts are overdue, and Today says the same.
 - Your transactions are shown to you and to whoever runs a project the connection is shared with, and to nobody else.
 
