@@ -1,5 +1,5 @@
-// Brings a branch begun before four columns of the interactions began with entity_ (and before the three tables of what is active got their names) onto today's main, with nothing but
-// its own work in it. What Mench is, in full: https://mench.com/about
+// Brings a branch begun before a column that names an entity began with entity_, in the interactions (30 December 2026) and in the three tables of what is active (31 December), onto today's
+// main, with nothing but its own work in it. What Mench is, in full: https://mench.com/about
 //
 //   git fetch origin main '+refs/heads/entity-columns-for-branches:refs/remotes/origin/entity-columns-for-branches'
 //   mkdir -p /tmp/columns && git archive origin/entity-columns-for-branches | tar -x -C /tmp/columns
@@ -17,7 +17,7 @@ if (base === tip) stop('Your branch holds nothing that main does not.');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'columns-'));
 // one state of the repository with the tables and the columns by their names of today
 const said = (commit, as) => { const to = path.join(tmp, as); fs.mkdirSync(to); execFileSync('bash', ['-c', 'git -C "$1" archive "$2" | tar -x -C "$3"', '-', repo, commit, to]); git(['init', '-q', '.'], to);
-  for (const f of ['toactive.js', 'tocolumns.js']) execFileSync('node', [path.join(__dirname, f), to], { env: { ...process.env, ACORN: acorn }, stdio: ['ignore', 'ignore', 'inherit'] }); fs.rmSync(path.join(to, '.git'), { recursive: true }); return to; };
+  for (const f of ['toactive.js', 'tocolumns.js', 'toentity.js', 'patterns.js', 'lists.js']) execFileSync('node', [path.join(__dirname, f), to, ...(f === 'lists.js' ? ['--write'] : [])], { env: { ...process.env, ACORN: acorn }, stdio: ['ignore', 'ignore', 'inherit'] }); fs.rmSync(path.join(to, '.git'), { recursive: true }); return to; };
 // each as a commit of this repository, made in an index of its own
 const tree = dir => { const env = { ...process.env, GIT_INDEX_FILE: path.join(tmp, 'index-' + path.basename(dir)), GIT_DIR: git(['rev-parse', '--absolute-git-dir']), GIT_WORK_TREE: dir }; git(['add', '-A', '-f', '.'], dir, { env }); return git(['write-tree'], dir, { env }); };
 const who = ['-c', 'user.name=' + (git(['log', '-1', '--format=%an', tip]) || 'Claude'), '-c', 'user.email=' + (git(['log', '-1', '--format=%ae', tip]) || 'noreply@anthropic.com')];
