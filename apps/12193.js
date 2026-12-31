@@ -23,6 +23,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base, scope, who, api, tokenU
   const asks = [{ key: 'clientId', born: 'ClientID' }, { key: 'clientSecret', born: 'ClientSecret', secret: true }];
   const looksRight = c => !/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(String(c.clientId || '').trim()) ? Sx('SayThatDoesNotLookLikeAGoogleClientIDItEndsInAp29hd', "That does not look like {a Google} client ID: it ends in .apps.googleusercontent.com")
     : !/^[\x21-\x7e]{10,200}$/.test(String(c.clientSecret || '').trim()) ? Sx('SayThatDoesNotLookLikeAGoogleClientSecret1ozi', "That does not look like {a Google} client secret") : '';
+  const signInAgain = () => Sx('SayGoogleNoLongerTakesThisSignInSignInWithGoogl8a09', "{Google} no longer takes this sign-in. Sign in with {Google} again");
   // Google's answer to a request for a token, or why it gave none: in its own short word, never the secret or the code.
   async function token(form) {
     let res, got = null;
@@ -30,7 +31,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base, scope, who, api, tokenU
     catch (e) { throw new PmsError(Sx('SayGoogleDidNotAnswer', "{Google} did not answer"), { kind: 'network' }); }
     if (!res.ok || !got || !got.access_token) {
       const why = got && typeof got.error === 'string' ? got.error.replace(/[^a-z_]/gi, '').slice(0, 40) : '';
-      throw new PmsError(why === 'invalid_grant' ? Sx('SayGoogleNoLongerTakesThisSignInSignInWithGoogl8a09', "{Google} no longer takes this sign-in. Sign in with {Google} again") : why === 'invalid_client' ? Sx('SayGoogleDidNotAcceptThisClientIDAndSecret3npj', "{Google} did not accept this client ID and secret") : Sx('SayGoogleGaveNoToken48xl', "{Google} gave no token ({})", why || res.status), { kind: why === 'invalid_grant' || why === 'invalid_client' ? 'pair' : 'error', status: res.status });
+      throw new PmsError(why === 'invalid_grant' ? signInAgain() : why === 'invalid_client' ? Sx('SayGoogleDidNotAcceptThisClientIDAndSecret3npj', "{Google} did not accept this client ID and secret") : Sx('SayGoogleGaveNoToken48xl', "{Google} gave no token ({})", why || res.status), { kind: why === 'invalid_grant' || why === 'invalid_client' ? 'pair' : 'error', status: res.status });
     }
     return { token: String(got.access_token), until: now() + Math.max(60, (N(got.expires_in) || 3600) - 120) * 1000, refresh: got.refresh_token ? String(got.refresh_token) : '' };
   }
@@ -67,7 +68,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base, scope, who, api, tokenU
           continue;
         }
         if (res.status >= 500 && attempt < 3 && !sending) { await sleep(900 * attempt); continue; }
-        if (res.status === 401 || res.status === 403) throw new PmsError(res.status === 401 ? Sx('SayGoogleNoLongerTakesThisSignInSignInWithGoogl8a09', "{Google} no longer takes this sign-in. Sign in with {Google} again") : Sx('SayGoogleDoesNotLetThisApplicationAskTheHasToBe57wt', "{Google} does not let this application ask {}: the {} has to be switched on for it", who, api), { kind: res.status === 401 ? 'pair' : 'refused', path, status: res.status });
+        if (res.status === 401 || res.status === 403) throw new PmsError(res.status === 401 ? signInAgain() : Sx('SayGoogleDoesNotLetThisApplicationAskTheHasToBe57wt', "{Google} does not let this application ask {}: the {} has to be switched on for it", who, api), { kind: res.status === 401 ? 'pair' : 'refused', path, status: res.status });
         throw new PmsError(Sx('SayAnswered2639', "{} answered {}", who, res.status), { kind: res.status === 404 || res.status === 410 ? 'missing' : 'error', path, status: res.status });
       }
     }
