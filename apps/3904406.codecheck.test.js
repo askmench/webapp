@@ -68,7 +68,7 @@ const CHANGE = { says: 'The states of a loop are read from Mench', left: ['wheth
   { path: 'a.test.js', content: '// no test\n' }] };
 
 test('the code is read in the order of its files, and never the tests, the schema, the site key, who may do what or the tray', () => {
-  const files = new Map(['b.js', 'a.js', 'a.test.js', 'db/keep.js', 'tools/words.js', 'sitekey.js', 'rights.js', 'tray.js', 'extension/suffixes.js', 'web/styles.css', 'huge.js'].map(path => [path, { sha: path, size: path === 'huge.js' ? 2e6 : 100 }]));
+  const files = new Map(['b.js', 'a.js', 'a.test.js', 'db/keep.js', 'tools/words.js', 'sitekey.js', 'rights.js', 'apps/10957.js', 'tray.js', 'extension/suffixes.js', 'web/styles.css', 'huge.js'].map(path => [path, { sha: path, size: path === 'huge.js' ? 2e6 : 100 }]));
   assert.deepStrictEqual(codeOf(files).map(x => x[0]), ['a.js', 'b.js']);
 });
 
@@ -188,7 +188,7 @@ test('a commit GitHub will not take is said, and the others stand', async () => 
 });
 
 /* ---------- going live by itself ---------- */
-const LIVE = { ...CHANGE, changes: CHANGE.changes.slice(0, 2) }, TWO = { ...nothing, says: 'Two, not one', changes: [{ path: 'b.js', find: 'exports = 1', replace: 'exports = 2' }] };
+const LIVE = { ...CHANGE, changes: CHANGE.changes.slice(0, 2) }, TWO = { ...nothing, says: 'Two, not one.', left: ['How many there are.'], changes: [{ path: 'b.js', find: 'exports = 1', replace: 'exports = 2' }] };
 test('a loop that says so puts its changes on their way: each is looked at twice, one found wrong and one that touches who may do something are left to a person', async () => {
   const t = setUp({ ...FILES(), 'c.js': 'if (rights.may(me)) go();\n' }, o => o.title.includes('a.js') ? LIVE : o.title.includes('b.js') ? TWO : { ...nothing, says: 'Shorter', changes: [{ path: 'c.js', find: 'if (rights.may(me)) ', replace: '' }] },
     { live: true, looks: o => ({ wrong: o.title.includes('b.js') ? [{ change: 1, why: 'two is not one' }] : [] }) });

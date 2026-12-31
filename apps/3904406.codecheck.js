@@ -29,8 +29,8 @@ const skill = require('../skills').reads({ CheckAPartOfTheCode: { needs: 'path, 
 
 const READS = require('../numbers')({ part: 'CharactersOfCodeInOneQuestion', usual: 'PartsOfTheCodeReadInARun', most: 'PartsOfTheCodeReadAtTheMost', once: 'PartsOfTheCodeReadAtOnce', big: ['LargestFileOfCodeInMB', 1000000] });
 const N = Number, BRANCH = 'loop/code-', RULES = '#buildmenchbytheserules', HOUR = 3600000;
-// what is never read: tests, the schema and the tools, the site key and who may do what, a list a program makes, and the tray, which every change may add to
-const NEVER = { folders: ['db', 'tools', 'node_modules'], files: ['sitekey.js', 'rights.js', 'readers.js', 'tray.js', 'suffixes.js'] };
+// what is never read: tests, the schema and the tools, the site key, who may read and do what (10957: whom each thing of the site is open to), a list a program makes, and the tray, which every change may add to
+const NEVER = { folders: ['db', 'tools', 'node_modules'], files: ['sitekey.js', 'rights.js', 'readers.js', '10957.js', 'tray.js', 'suffixes.js'] };
 const isRead = path => { const folders = path.split('/'), name = folders.pop(); return name.endsWith('.js') && !name.endsWith('.test.js') && !NEVER.files.includes(name) && !folders.some(f => NEVER.folders.includes(f)); };
 
 // The code in the order it is read. `files`: path → { sha, size }
@@ -53,8 +53,10 @@ function answerOf(said) {
     : typeof c.content === 'string' ? { path: c.path, content: c.content } : null).filter(Boolean);
   return { says: line(j.says), changes, found: list(j.found), left: list(j.left) };
 }
+// A line as it stands among others in one sentence
+const bare = s => String(s || '').replace(/[.\s]+$/, '');
 // What a second look says is wrong with the changes it was shown, each in one line: [] where nothing is, null where the answer cannot be read
-function wrongIn(said) { const j = objectIn(said); return j && Array.isArray(j.wrong) ? j.wrong.filter(Boolean).map(w => (N(w.change) || '?') + ': ' + String(w.why || '').replace(/\s+/g, ' ').trim().slice(0, 300)) : null; }
+function wrongIn(said) { const j = objectIn(said); return j && Array.isArray(j.wrong) ? j.wrong.filter(Boolean).map(w => (N(w.change) || '?') + ': ' + bare(String(w.why || '').replace(/\s+/g, ' ').slice(0, 300))) : null; }
 // What a model may change, having read a part of `path`: passages of that file and of the tray, and a test that is not there yet.
 // A file it saw a part of is never given whole
 const mayChange = (c, path, files) => c.path === path || c.path === 'tray.js' ? c.find !== undefined
@@ -165,7 +167,7 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
       try {
         const made = await aside(Sx('SayTheCodeCheckOfPartOf0hdx', "The code check of {}, part {} of {}", u.path, u.part, u.of), skill('CheckAPartOfTheCode', { path: u.path, part: u.part, parts: u.of, rules }), u.text, said => { answer = answerOf(said); return answer ? writeUp(answer) : ''; });
         await mench.write(q, site.id, me.id, LISTED, { entity_out: check, intent_out: made.id, intent_in: loop.intent, num: u.mark, value: u.path });
-        const mine = answer.changes.filter(c => mayChange(c, u.path, tree.files)), out = { u, answer, made, says: answer.says || u.path, mine: [] };
+        const mine = answer.changes.filter(c => mayChange(c, u.path, tree.files)), out = { u, answer, made, says: bare(answer.says) || u.path, mine: [] };
         if (mine.length < answer.changes.length) trouble.push(Sx('SayAChangeToAnotherFileWasLeftOut03u0', "{}: a change to another file was left out", u.path));
         if (!mine.length) return out;
         const done = apply(files, mine);
@@ -187,7 +189,7 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
     for (let i = 0; i < parts.length; i += READS.once) for (const a of await Promise.all(parts.slice(i, i + READS.once).map(read))) {
       answers.push(a);
       if (a.why) { trouble.push(Sx('SayWasNotChecked2oaq', "{} was not checked: {}", a.u.path, a.why)); continue; }
-      left.push(...a.answer.left);
+      left.push(...a.answer.left.map(bare));
       if (!a.mine.length) continue;
       const done = apply(files, a.mine);      // (as the files stand after the parts before it)
       if (done.why) { trouble.push(done.why); continue; }
