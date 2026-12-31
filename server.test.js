@@ -28,4 +28,9 @@ test('the port opens once what everybody asks for is in memory, and in the end w
   assert.strictEqual((server.match(/\.listen\(/g) || []).length, 2, 'the door of its own, and the port'); assert.ok(/inner\.listen\(0, '127\.0\.0\.1'/.test(server), 'nobody else reaches the first one');
   assert.ok(/setTimeout\(openDoors, DOORS_BY\); start\(\)\.finally\(openDoors\);/.test(server)); assert.ok(server.indexOf('await warmUp()') > server.indexOf('state.whole = Date.now()'));
 });
+test('it starts: every line of it runs, and nothing is asked for a line before it is there', () => {
+  const env = { ...process.env, MENCH_DEV: '1', PORT: '0' }; delete env.DATABASE_URL;      // (with no database it opens its port at once. What is handed to an app before it exists stops the start of the site, and no other test runs these lines)
+  const { stdout, stderr } = require('child_process').spawnSync(process.execPath, ['-e', "process.argv[1] = 'server.js'; const log = console.log; console.log = (...a) => { log(...a); if (/is listening/.test(a[0])) process.exit(0); }; require('./server.js')"], { cwd: __dirname, env, timeout: 60000, encoding: 'utf8' });
+  assert.match(stdout, /^Mench is listening/m, stderr.slice(0, 600));
+});
 console.log('server: ' + passed + ' tests passed');
