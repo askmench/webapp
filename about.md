@@ -131,9 +131,10 @@ Path: intents that lead on to one another.
 Member: a person who signed in.
 App: a page or a window that shows or changes something on Mench.
 Connector: what joins Mench to a service outside it.
-Marketplace: where every app, connector, agent, skill and loop stands, to use, to read and to add to.
+Marketplace: where every app, connector, agent, skill, loop and goal stands, to use, to read and to add to.
 Skill: something held true, and how it is done.
 Loop: work that is done again and again, by itself.
+Goal: what somebody wants to reach and by when, with the numbers that show how far it is.
 Private value: one that is shown only to those it is for.
 
 #LookUpTheWordsMenchUses @PrivateValues
@@ -724,15 +725,16 @@ The apps you open, the services Mench connects to, the agents you ask, what it k
 
 ### Open the apps you need
 
-Marketplace holds every app you can open, every service Mench can connect to, every agent, every skill and every loop. Each kind has a tab of its own. What you search for is looked for in all of them, and each tab says how many it holds.
+Marketplace holds every app you can open, every service Mench can connect to, every agent, every skill, every loop and every goal. Each kind has a tab of its own. What you search for is looked for in all of them, and each tab says how many it holds.
 
 - An app shows or changes something on Mench. Open it to use it.
 - A connector connects a service outside Mench. Open it to add a connection. The AI models, such as ChatGPT or Claude, do the most: with a key of your own they answer, write and act for you.
 - An agent does one kind of work for you, with the apps, the connectors and the skills its page names. Write to it in Messages, or make one of your own.
 - A skill is something that can be done when it is asked for: with a connector, in one of your projects, or by Mench itself.
 - A loop is a skill that repeats by itself, as often as it says.
+- A goal is what you want to reach and by when, with the numbers that show how far you are. Some are shared by others for you to begin with.
 - Each of them says how many skills it has, its loops among them, and lists them on its page. Each says whether it only reads, changes something or deletes it, so that an AI model knows which ones to ask you about first.
-- The button Add, beside the search, is there on every tab for one of your own: an app, a connector, an agent, a skill or a loop. Say in your own words what you want, and an AI model you connected writes it out for you to read, to change and to add. What you add is yours at once. Everybody has it once an administrator says yes.
+- The button Add, beside the search, is there on every tab for one of your own: an app, a connector, an agent, a skill, a loop or a goal. Say in your own words what you want, and an AI model you connected writes it out for you to read, to change and to add. What you add is yours at once. Everybody has it once an administrator says yes.
 - One line narrows what you look at: to what you use, to what needs you, to what is suggested and waits for a yes, to one category, and to what you type.
 - Hospitality comes first among the categories, in every tab: whatever helps to run a hotel, a motel, a vacation rental, a campground or a long stay.
 
@@ -744,6 +746,7 @@ These apps are open to you here, and #SeeWhatEachAppDoes says in full what each 
 - **AI Settings** (@AISettings): Everything about how your AI models work for you, in one place: your budgets and the limits that keep to them, which model answers, what happens when a model cannot, how long it waits before answering, and your guardrails. Under them, the tokens your AI answers took and what they cost at list price, by AI model and version, over the stretch of time you choose.
 - **All Model Versions** (@AllModelVersions): Reference it in an intent and every version of every AI model you have connected answers, each as a reply of its own, so you can compare them. @AllAIAgents asks only the latest version of each.
 - **API** (@API): Read and write Mench from your own code. Make a key, send it with a request, and everything the site does with entities and intents is yours to do: this page lists every endpoint, and /api.md says the same to any AI or bot.
+- **Business Model** (@BusinessModel): How a project makes its living, on one page: whom it serves, what it offers them, how it reaches them, what it needs for that, what comes in and what it costs. An AI model asked about that project is told it.
 - **Calendar** (@calendar): Every date on your intents and tasks, by the month, the week or the day, with the events of a calendar you connected. As a tab of Tasks it shows your tasks alone.
 - **Context** (@Context): What an AI model is told of an entity or an intent, in the very words it is told. Add to it, say what is not right in it, and see which of it a question would bring.
 - **Context Server** (@ContextServer): Claude, ChatGPT and other AI models you connect from outside Mench are given the context of whatever they name, as an AI model on Mench is told it. Of what is not open to everyone they are given only what you turn on: your own intents, a project, a line for each of your connections, for every app or for one of them. A line they send back waits until you say yes.
@@ -759,6 +762,7 @@ These apps are open to you here, and #SeeWhatEachAppDoes says in full what each 
 - **Forms** (@Forms): An intent that references @Start is a form: the tree it leads to, one intent a step, filled in from its first step to its last. Which step comes next follows what you pick, so the form changes with the tree. Open one at this address followed by its hashtag.
 - **Genie AI** (@GenieAI): The hospitality assistant of the properties Genie is on for. Chat with it about a property or a stay, as a guest would: it answers from your project's skills and from what your connections hold about the property and the reservation. It reads each new guest message about those properties, matches it to a skill and drafts the answer; a message it cannot match with confidence stays pending for a person. It answers with your own AI model and key.
 - **Genie Home** (@GenieHome): The home page of Talk To Genie: what a guest can ask and every step until it is finished, everything Genie runs, what it connects to, what it costs, and where a company starts. All it says is one tree of intents, and a site placed under this wears it as its home page.
+- **Goals** (@Goals): What a project wants to reach and by when, each with the results that show how far it is. A goal is a task: people have it, and it is due on a day.
 - **Guest Stay** (@GuestStay): Each guest opens the page of their own stay by a private link: what to do before they arrive, how to get in, the home, and Genie AI to ask. You see how far each of them is.
 - **Home** (@Home): The home page of a site: where its logo leads.
 - **Knowledge** (@Knowledge): A PDF, a file of Word, Excel or PowerPoint, a text file or a web address becomes an intent about the entity you add it to, split into parts. An AI model is told it when an intent references that entity, the parts that share words with the question first. A page from a web address is read again when you ask for it. The documents of a GitHub repository or of a folder of Google Drive you connected stay in step by themselves.
