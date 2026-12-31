@@ -194,7 +194,7 @@ const mayBeShut = u => /^(https?:\/)?\//.test(u.cover || '') || /^https?:\/\//.t
 /* ---------- the pulse: how the server and every open page know Mench has changed ---------- */
 // It moves with every interaction (apps/4341.pulse.js): what a page lists of intents is read again when it moves. What the new interactions are
 // about is told to the memory, which drops what they touch.
-const { beat, pulse } = require('./apps/4341.pulse')({ q: ask, on: () => !!pool, watched: () => menuCount.watched(), whose: ids => { menuCount.touched(ids); talks.moved(ids); }, changed: about => { born.told(about); kept.changed(about); colors.look(q).catch(e => console.error('[colors] not read again: ' + e.message)); numbers.look(q).catch(e => console.error('[numbers] not read again: ' + quiet(e))); linksSay.look(q).catch(e => console.error('[named] what links say was not read again: ' + quiet(e))); menuNumbers.look(q).catch(e => console.error('[menu] what its numbers count was not read again: ' + quiet(e))); harness.look(q).catch(e => console.error('[ai] what one intent may set was not read again: ' + quiet(e))); lookApps().catch(e => console.error('[apps] not read again: ' + quiet(e))); saidApps.now(); } });
+const { beat, pulse } = require('./apps/4341.pulse')({ q: ask, on: () => !!pool, naming: marks => refs.naming(marks), watched: () => menuCount.watched(), whose: ids => { menuCount.touched(ids); talks.moved(ids); }, changed: about => { born.told(about); kept.changed(about); colors.look(q).catch(e => console.error('[colors] not read again: ' + e.message)); numbers.look(q).catch(e => console.error('[numbers] not read again: ' + quiet(e))); linksSay.look(q).catch(e => console.error('[named] what links say was not read again: ' + quiet(e))); menuNumbers.look(q).catch(e => console.error('[menu] what its numbers count was not read again: ' + quiet(e))); harness.look(q).catch(e => console.error('[ai] what one intent may set was not read again: ' + quiet(e))); lookApps().catch(e => console.error('[apps] not read again: ' + quiet(e))); saidApps.now(); } });
 // Called before a page or an API answer is prepared: when the pulse has moved, forget what was remembered of intents.
 async function fresh() {
   const v = await pulse();
@@ -475,28 +475,17 @@ let forkApp = null;
 const forkOf = () => forkApp || (forkApp = require('./apps/5705313')({ q, pool, GUEST, ENTITY: ENTITY_KIND, sites: loadSites, email: siteKey.email, phone: siteKey.phone, born, HOME: HOME.id, INCLUDE: pub.INCLUDE, FOLLOW: social.TYPE.follow, ACTIVE, NOTIFY, CONTACTS: [EMAIL, PHONE],
   SECRET: [...SECRET_FIELDS], KINDS: [...Object.values(pub.KIND), ID.LINKS], LIMITS, DOMAINS: T.domains, privateFields, hiddenTypes, skills: async () => [...engine.all(), ...(await ownLoops.all()).map(x => x.intent)],
   build: process.env.RENDER_GIT_COMMIT ? BUILD.slice(0, 7) : '', log: line => console.log('[fork] ' + line) }));
-// Names that follow a rename (apps/31912.refnames.js). A reference written through the engine is an id and follows by itself; a
-// name kept as text, in an intent written by other code or an entity's description, is written again. At each start every intent
-// and description is looked through once, as the owner; from then on the renames written since are followed, as whoever renamed (@JobFollowNames).
+// Whom a description names is kept by number, so a rename is one interaction and every name follows by itself (apps/31912.refnames.js). At each start the ones written before that, or before anybody
+// went by the name in them, are given the number: the site's own upkeep, written in its own name.
 const refs = require('./apps/31912.refnames')({ q, pool, log: line => console.log(line) });
-const renamed = { last: 0 };
-async function namesFollow() {
+async function namesByNumber() {
   if (!pool) return;
-  const [m] = await mench.interactions(q, {}, 'id', 'id DESC', 1); renamed.last = Number(m && m.id) || 0;
-  const sh = await born.idOf(q, born.OWNER).catch(() => 0);
-  const r = await refs.sweep({ domain: HOME.id, by: Number(sh) || HOME.id });
-  if (r.written && (r.written.intents || r.written.bios)) beat.at = 0;
+  const r = await refs.sweep({ domain: HOME.id, by: HOME.id });
+  if (r.written) beat.at = 0;
   // an intent whose words name who may read it, while no link does, is read by everybody: each is said here by its number, to be put right by an edit
   const marks = [...(await pub.types(q)).byId.values()].filter(x => LIMITS.includes(x.id) && x.sign === '@' && x.prefix).map(x => '\\' + x.prefix).join('');
   const open = marks ? await mench.intents(q, { body: { match: '(^|\n)[ \t]*[' + marks + ']@[A-Za-z]' }, if: 'NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_type = ANY(:limits::bigint[]))', given: { limits: LIMITS } }, 'p.id', 'p.id', 100) : [];
   if (open.length) console.error('[refs] read by everybody, though their words name who may read them: intents ' + open.map(x => x.id).join(', '));
-}
-async function namesTick() {
-  const [m] = await mench.interactions(q, {}, 'id', 'id DESC', 1), upto = Number(m && m.id) || 0;
-  if (!renamed.last || upto <= renamed.last) return '';
-  const list = await refs.renames(renamed.last, upto); renamed.last = upto; if (!list.length) return '';
-  const w = await refs.follow(list), n = w.intents + w.bios; if (n) beat.at = 0;
-  return !n ? '' : n === 1 ? Sx('Say1TextSaysTheNewName78gu', "1 text says the new name") : Sx('SayTextsSayTheNewName8d7h', "{} texts say the new name", n);
 }
 // A model wears the icon of its AI app (apps/3900164.aimodels.js, icons): set right at each start and when an administrator saves an AI
 // app, as the owner. Nothing is written when every model has it.
@@ -700,7 +689,7 @@ const connectionsPage = async () => (await pathOf('apps')) + '/@' + (await pathO
 // in. They are written once, at the start, from the calls found in the sources. The page is then told only what has
 // changed: the texts whose entity says something else today. The server's own texts (say.js) are told the same, whenever
 // Mench moves.
-const SAYS = { want: null, keys: [], said: null, ids: new Map(), under: [], emoji: [] };
+const SAYS = { want: null, keys: [], ids: new Map(), under: [], emoji: [] };
 // The entities of the site's own texts are kept out of what people search and choose from: a search for "task" is for the
 // task app and for people, not for forty sentences that mention a task. They are found when what is typed asks for them
 // by their own handles (@Say…, @Words…), and they stay open at their addresses, under @Words, and behind Alt and a click.
@@ -725,7 +714,7 @@ async function seedWords() {
   const ids = await born.idsOf(q, all.map(w => w.handle)), root = ids[want.root.handle.toLowerCase()] || 0;
   SAYS.ids = new Map(root ? want.words.map(w => [w.handle, ids[w.handle.toLowerCase()] || 0]).filter(([, id]) => id > root) : []);
   SAYS.under = root ? [want.root, ...want.lists].map(w => ids[w.handle.toLowerCase()] || 0).filter(id => id >= root) : [];
-  SAYS.want = want; SAYS.said = null; SAYS.keys = [...new Set(want.words.flatMap(w => terms.keysIn(w.text)))]; kept.forget('the texts renamed');
+  SAYS.want = want; SAYS.keys = [...new Set(want.words.flatMap(w => terms.keysIn(w.text)))]; kept.forget('the texts renamed');
   // a text Mench holds as it was before a word of it was said by its entity is written there with the word in braces
   { const had = new Map((await mench.entities(q, { id: [...SAYS.ids.values()] }, 'id, name, bio')).map(r => [Number(r.id), r]));
     const anew = want.words.filter(w => SAYS.ids.has(w.handle) && had.has(SAYS.ids.get(w.handle)) && wording.bare(w, had.get(SAYS.ids.get(w.handle)))).map(w => ({ id: SAYS.ids.get(w.handle), name: w.name, bio: w.bio }));
@@ -1772,23 +1761,10 @@ const profiles = require('./apps/42145')({ q, pub, under, unique: uniqueOr, cont
   // a site's left menu, in its profile: whether the reader may change it, and what it holds. It is changed in the Left Menu window (apps/3904759.js), not here
   // and the menu every page of an entity, or of an intent, has where nobody chose one for it, in the profile of @Entities and of @Intents (apps/31916.js)
   menus: [{ type: () => born.idOf(q, 'DataMenuApps'), of: (run, me, u) => siteMenuSaid(me, u) }, { type: () => born.idOf(q, 'DataPageMenu'), of: (run, me, u) => pageMenu.said(me, u) }, { type: () => born.idOf(q, 'DataAppMenu'), of: (run, me, u) => pageMenu.saidOfPhone(me, u) }] });      // dynamic profiles: the fields Mench asks of an entity (a member's contact and the old service secrets are shown, never changed)
-// What takes its name from an entity, and what says it: whoever renames it is shown them, and changes them with it
-const related = require('./apps/31912.related')({ q, pool, pub, home: HOME.id, realPeople, hidden: async l => { await privateFields(); return hiddenValue(l); }, log: m => console.log('[related] ' + m),
-  saying: birth => (saidOf().get(birth) || { n: 0 }).n, saidAs: birth => [...(saidOf().get(birth) || { keys: [] }).keys], file: () => IS_FILE() });
-// the entities the texts of the site say, by birth: in how many texts, and what each is called there (apps/7780728.js)
-function saidOf() {
-  if (SAYS.said) return SAYS.said;
-  const all = SAYS.said = new Map();
-  for (const w of (SAYS.want || { words: [] }).words) {
-    const of = new Map(terms.keysIn(w.text).map(k => [k, terms.bornOf(k).toLowerCase()]));
-    for (const h of new Set(of.values())) { const s = all.get(h) || { n: 0, keys: new Set() }; s.n++; for (const [k, b] of of) if (b === h) s.keys.add(k); all.set(h, s); }
-  }
-  return all;
-}
 // Who changes an entity, besides the entity itself and whoever may change any: whoever made it, for as long as it does nothing by itself (somebody who has signed in
 // since changes their own name), and whoever runs the space it is
 const changesEntity = async (me, u) => (Number(u.creator) === Number(me.id) && !(await mench.interactions(q, { entity_creator: u.id, id: { not: u.id } }, '1', '', 1)).length) || spacesApp.runsSpace(me, u);
-const manage = require('./apps/31912')({ powered: rights.kept, related, leftMenus: { entities: run => leftmenu.entities(run), copy: (run, o) => leftmenu.copy(run, { ...o, freeHandle }) },      // the entities that keep a left menu, and a copied site's own
+const manage = require('./apps/31912')({ powered: rights.kept, leftMenus: { entities: run => leftmenu.entities(run), copy: (run, o) => leftmenu.copy(run, { ...o, freeHandle }) },      // the entities that keep a left menu, and a copied site's own
   idsOf: born.idsOf, pool, q, pub, limits: LIMITS, hidden: async l => { await privateFields(); return hiddenValue(l); }, limited: async id => id !== null && id !== undefined && (await limitedOf([id])).has(String(id)), under, legend, freeHandle, holds: id => HELD.has(id), owns: changesEntity, after: (...a) => sets.after(...a), profiles, unique: uniqueOr,
   sourceOf: async id => { const [p] = await mench.intents(q, { id }, 'id, body, entity_creator AS creator'); if (!p) return ''; const text = await bodyFor(p, readerNow()); return text === null ? '' : named(text, await lookup([text])).replace(/^\n+/, ''); } });
 const social = require('./apps/3453406')({ powered: rights.held, pool, q, pub, LIMITS, OPEN, GRANTED, FILE_SEEN, noise });      // like, save, follow, subscribe, mute, block, report
@@ -2904,7 +2880,6 @@ jobs.add({ key: 'JobFreeTasks', app: 'tasks', single: true, run: () => freeTasks
 jobs.add({ key: 'JobTestCases', app: 'TestCases', single: true, run: () => testCasesByClock() });
 jobs.add({ key: 'JobNewRatings', app: 'Channels', single: true, run: () => readNewRatings() });
 jobs.add({ key: 'JobReviewsToCleaners', app: 'Channels', single: true, run: async () => { const did = await cleaned.look({ id: HOME.id }, memberAs); if (did) beat.at = 0; return did; } });      // each cleaning that is done is tied to whoever did it and to the guest who came next (apps/3900252.cleaned.js)
-jobs.add({ key: 'JobFollowNames', run: () => namesTick() });      // each server from the newest interaction it saw at its start (apps/31912.refnames.js)
 jobs.add({ key: 'JobAdministrators', fixed: true, run: async () => { await readAdmins('a minute on'); if (state.whole) await standSpaces(); return ''; } });      // who is an administrator, and which sites are spaces: Mench says, and each server reads it
 jobs.add({ key: 'JobFileStore', fixed: true, run: async () => { await readFileStore('a minute on'); return ''; } });        // the connection that keeps files
 jobs.add({ key: 'JobHomePages', fixed: true, run: () => warmHomes() });
@@ -2987,7 +2962,7 @@ async function start() {
     jobs.start();
     asApp('PMSImporter', () => pms.watch()).catch(() => {});      // and the connections a member set to update by themselves are looked at every few minutes
     emoji.json().then(has => has.length > 2 ? [] : emoji.look({ site: HOME, by: tray.by, log: line => console.log('[emoji] ' + line) })).then(list => { if (list.length) { beat.at = 0; console.log('[emoji] ' + list.length + ' emoji written on Mench, each under its group'); } }).catch(failed('emoji', 'the emoji were not brought in: '));      // a Mench that holds none yet: from then on a loop looks for new ones
-    namesFollow().catch(failed('refs', 'names were not set to follow renames: '));      // every name kept as text follows a rename (apps/31912.refnames.js)
+    namesByNumber().catch(failed('refs', 'whom descriptions name was not looked through: '));      // (apps/31912.refnames.js)
     api.timeline(HOME, null, () => null).catch(failed('feed'));      // the feed and what is trending are read once now, so their first reader does not wait
     trending({ id: HOME.id }, new Set()).catch(() => {});
     await readFileStore('at the start').catch(failed('media', 'the connection that keeps files was not read: '));      // the AWS connection the home site uses, if it uses one
@@ -3562,7 +3537,7 @@ const READS = new Map(Object.entries({
     // what an editor opens with, and what a removal or a merge would do
     'manage/removal': (site, me, arg) => arg('entity') || arg('intent') ? manage.removalOf(me, arg('entity') ? 'entity' : 'intent', arg('entity') || arg('intent')) : undefined, 'manage/add': (site, me, arg, rest, req) => { looks(req); return told(listBar.look(onSite(me), some(arg, 'of', 'list', 'type', 'q'))); },      // what there is to add to a list, as it is typed in the line over it (apps/3898679.listbar.js)
     'manage/merge': (site, me, arg) => arg('from') ? merging.preview(site, me, arg('from'), arg('into')) : undefined,
-    manage: (site, me, arg, rest) => rest[0] === 'entity' && rest[1] ? rest[2] === 'related' ? manage.relatedTo(me, rest[1], { name: arg('name'), handle: arg('handle') }) : manage.entityEditor(me, rest[1], arg('link'), site) : rest[0] === 'linkvalues' && rest[1] ? linkValues.list(site, me, decodeURIComponent(rest[1]), arg('before')) : rest[0] === 'menu' && rest[1] ? pageMenu.state(site, me, rest[1], decodeURIComponent(rest[2] || '')) : undefined,
+    manage: (site, me, arg, rest) => rest[0] === 'entity' && rest[1] ? manage.entityEditor(me, rest[1], arg('link'), site) : rest[0] === 'linkvalues' && rest[1] ? linkValues.list(site, me, decodeURIComponent(rest[1]), arg('before')) : rest[0] === 'menu' && rest[1] ? pageMenu.state(site, me, rest[1], decodeURIComponent(rest[2] || '')) : undefined,
     // a messaging connection's numbers, what a thread can be answered with, the numbers a new text can leave from, and the phone their calls ring on
     'msg/lines': (site, me, arg) => messaging.lines(site, me, arg('connection')), 'msg/thread': (site, me, arg) => messaging.about(site, me, arg('thread')), 'msg/froms': (site, me) => messaging.froms(site, me), 'msg/phone': (site, me) => keeps.phone(me),
     // what the connections brought in (apps/3900176.js)

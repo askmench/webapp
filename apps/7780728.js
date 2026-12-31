@@ -21,8 +21,7 @@
      plain(text)                  a text as it reads where nothing was renamed
      through(thing, now)          a thing with every text in it filled: what tray.js lays
      keysIn(text)                 the keys of a text
-     bornOf(key)                  the handle the entity behind a key was born with, or '' where the code knows no such term
-     swaps(was, now)              every form of a name with what takes its place, for the names people wrote (apps/31912.related.js) */
+     bornOf(key)                  the handle the entity behind a key was born with, or '' where the code knows no such term */
 
 // A term as the texts write it, one of it, and the handle its entity was born with. `last`: that entity has a longer name, and the
 // texts say its last word. `bare`: they leave out "AI" where its name ends with it (Genie AI)
@@ -54,16 +53,12 @@ const CALLED = ['Mench', 'Genie', 'PMS', 'Ideation', 'Amazon Web Services', 'Art
 const OFTEN = new Set(['link', 'goal', 'app', 'view', 'marketplace', 'model', 'agent', 'version', 'task', 'message', 'reply', 'review', 'form', 'document', 'sheet', 'presentation', 'context', 'license', 'channel', 'calendar', 'connection', 'skill', 'handle', 'hashtag', 'interaction',
   'site', 'step', 'draft', 'feed', 'fork', 'batch', 'mention', 'follower', 'point', 'phone number', 'complex', 'service', 'tool', 'mapping', 'lead', 'teammate']);
 // Phrases in which one of these words is no term of ours: a remark, a key of the keyboard, what somebody else calls their own. One with a
-// capital is meant with it. They are left bare when a text's terms are put in braces (tools/words.js), and when what people wrote is offered in new words (apps/31912.related.js)
+// capital is meant with it. They are left bare when a text's terms are put in braces (tools/words.js)
 const PHRASES = ['voice note', 'reservation note', 'community note', 'note the answer', 'space between', 'without space', 'open source', 'source code', 'source of truth', 'at the source', 'at their source', 'Payment Intent', 'business model', 'legal entity', 'legal entities', 'Guest Review', 'Apps & Credentials', 'Security credential', 'Model Context Protocol', 'Agent Card', 'Agent Skill',
   'travel agent', 'Cleaning Task Template', 'Cleaning Task Group', 'protocol version', 'PostgreSQL version', 'invite link', 'SKILL.md', 'Google Workspace', 'custom connector', 'custom MCP server', 'booking site', 'web site', 'static site', 'in step', 'step by step', 'step off', 'steps off', 'to the point', 'point of'];
 const APART = PHRASES.map(p => new RegExp('(?<![A-Za-z0-9])' + p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + 's?(?![A-Za-z0-9])', /[A-Z]/.test(p) ? 'g' : 'gi'));
-// the same phrases as a handle or a hashtag runs them together: KeepMenchTheSourceOfTruth
-const APART_TAG = new RegExp('(?:' + PHRASES.map(p => p.split(/[^A-Za-z0-9]+/).map(w => w[0].toUpperCase() + w.slice(1)).join('')).join('|') + ')s?(?![a-z])', 'g');
 /** where a text holds such a phrase: [from, to] @param {string} text @returns {[number, number][]} */
 const apart = text => APART.flatMap(re => [...text.matchAll(re)].map(m => /** @type {[number, number]} */ ([m.index, m.index + m[0].length])));
-/** the same in a handle @param {string} tag @returns {[number, number][]} */
-const apartTag = tag => [...tag.matchAll(APART_TAG)].map(m => /** @type {[number, number]} */ ([m.index, m.index + m[0].length]));
 
 /* ---------- one and several, a and an ---------- */
 // English, for the words no rule gives. Whatever an entity is called is said by the rules alone, so a name nobody thought of reads well
@@ -137,14 +132,4 @@ const plain = (/** @type {string} */ text) => fill(text);
 const through = (x, now = {}) => typeof x === 'string' ? fill(x, now) : Array.isArray(x) ? x.map(y => through(y, now)) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, through(y, now)])) : x;
 const bornOf = (/** @type {string} */ key) => (find(parts(key).said) || { born: '' }).born;
 
-/* Every form of a name beside the same form of another, longest first: [["AI Models", "Assistants"], ["AI models", "assistants"], …]
-   with `an` where the word is said with its article. What people wrote (a name, a description, an intent) is offered in the new words by these. */
-/** @param {string} was @param {string} now @returns {[string, string][]} */
-function swaps(was, now) {
-  const pair = (/** @type {string} */ a, /** @type {string} */ b) => { const x = lastWord(a), y = lastWord(b), headA = a.slice(0, a.length - x.length), headB = b.slice(0, b.length - y.length); return [[headA + many(x), headB + many(y)], [headA + one(x), headB + one(y)]]; };
-  const out = new Map();
-  for (const [a, b] of pair(was.trim(), now.trim())) for (const form of [a, a.toLowerCase() === a ? a : worn(a.split(' ').map(w => ACRONYM.test(w) ? w : w.toLowerCase()).join(' '), a), a[0].toUpperCase() + worn(a.toLowerCase(), a).slice(1)])
-    if (!out.has(form)) out.set(form, form === a ? b : /^[A-Z][a-z]/.test(form) && / [a-z]/.test(form) ? b[0].toUpperCase() + worn('x', b).slice(1) : /^[A-Z][a-z]/.test(form) ? b : worn('x', b));
-  return /** @type {[string, string][]} */ ([...out].filter(([a, b]) => a !== b).sort((x, y) => y[0].length - x[0].length));
-}
-module.exports = { TERMS, NAMES, CALLED, LOW, OFTEN, apart, apartTag, say, fill, plain, through, reads, keysIn, bornOf, find, one, many, isMany, article, worn, swaps, KEY };
+module.exports = { TERMS, NAMES, CALLED, LOW, OFTEN, apart, say, fill, plain, through, reads, keysIn, bornOf, find, one, many, isMany, article, worn, KEY };

@@ -2,7 +2,7 @@
 // Mench itself, one interaction after another, narrowed and ordered as its reader asks, and what it weighs (db/measure.js).
 'use strict';
 const mench = require('../interactions');
-const { LISTED_INTENT: LISTED } = require('../ids');
+const { LISTED_INTENT: LISTED, ENTITY } = require('../ids');
 const born = require('../born'), { SAYS } = require('../db/keep');
 const Sx = require('../say');
 const { may } = require('../rights'), { MARK } = require('./3541686.own');      // (MARK: a member's own mark on a conversation)
@@ -164,7 +164,7 @@ module.exports = ({ INTERACTION_FIELD, LEGEND, LIMITS, SECRET_FIELDS, api, beat,
     const last = picked[PER - 1], more = picked.length > PER ? (order === 'new' || order === 'old' ? String(last.id) : (order === 'long' ? last.size : last.us) + '.' + last.id) : null;
     const whole = on.id !== undefined, CUT = whole ? 20000 : 1200;
     const rows = picked.length ? await lq(`SELECT c.id, (extract(epoch FROM c.time) * 1000000)::bigint AS us, c.entity_domain AS domain, c.entity_creator AS creator, c.entity_type AS type, c.entity_in, c.entity_out, c.intent_in, c.intent_out, c.num, c.replaces, c.entity_app AS app,
-        left(c.value, ${CUT + 1}) AS value, (c.value IS NULL) AS empty, coalesce(octet_length(c.value), 0) AS size,
+        left(c.value, ${CUT + 1}) AS value, CASE WHEN c.entity_type = ${ENTITY} THEN mench.by_name(left(c.value, ${CUT})) END AS read, (c.value IS NULL) AS empty, coalesce(octet_length(c.value), 0) AS size,
         b.id AS before, (SELECT min(v.id) FROM mench.interactions v WHERE v.replaces = c.id) AS replaced_by${whole ? `,
         (SELECT min(n.id) FROM mench.interactions n WHERE n.id > c.id) AS next` : ''}
       FROM unnest($1::bigint[]) WITH ORDINALITY x(id, place) JOIN mench.interactions c ON c.id = x.id
@@ -197,7 +197,7 @@ module.exports = ({ INTERACTION_FIELD, LEGEND, LIMITS, SECRET_FIELDS, api, beat,
       return { id: N(r.id), us: String(r.us), is, site: n(r.domain), by: n(r.creator), app: N(r.app) || 0, type: N(r.type), ui: n(r.entity_in), uo: n(r.entity_out), pi: n(r.intent_in), po: n(r.intent_out),
         num: r.num === null ? null : String(r.num), replaces: n(r.replaces), replacedBy: n(r.replaced_by), before: n(r.before), next: whole ? n(r.next) : undefined, size: N(r.size),
         value, cut: value !== undefined && r.value.length > CUT || undefined, hidden: hid || undefined, empty: r.empty && is !== 'removal' && is !== 'link' || undefined,
-        title: body ? body.title.slice(0, 200) : undefined, text: body ? body.text.slice(0, 280) : undefined };
+        title: body ? body.title.slice(0, 200) : undefined, text: body ? body.text.slice(0, 280) : value !== undefined && r.read && r.read !== value ? r.read : undefined };      // (text: of an entity whose description names others by number, all it says with the names of today)
     });
     return offer({ rows: out, more, on, order, entities, intents, types, gone, tip: Math.max(N(beat.last) || 0, ...out.map(r => r.id)) });
   }

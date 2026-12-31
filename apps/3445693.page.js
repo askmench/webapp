@@ -46,7 +46,7 @@
   const hsIntent = id => { const h = hs.intents[id]; return h ? '<a class="tag" href="/' + esc(h) + '">#' + esc(h) + '</a>' : '<span class="gone" title="' + Hx('SayThisWasRemoved', "This was removed") + '">#' + esc(hs.gone['#' + id] || id) + '</span>'; };
   const hsInteraction = id => '<a class="cid" href="' + appOn('history', id) + '">' + esc(id) + '</a>';
   // An entity interaction holds a handle, a picture, a name and a bio, one to a line.
-  const hsProfile = r => { const l = String(r.value || '').split('\n'), u = hs.entities[r.ui] || [];
+  const hsProfile = r => { const l = String(r.text || r.value || '').split('\n'), u = hs.entities[r.ui] || [];
     return r.value === undefined ? { handle: u[0] || String(r.ui), name: u[1] || '', cover: u[2] || '', bio: '' } : { handle: l[0].replace(/^@/, ''), cover: l[1] || '', name: l[2] || '', bio: l.slice(3).join('\n').trim() }; };
   // The filled places of a link, in the direction its kind reads.
   const HS_SLOTS = { follows: ['ui', 'uo', 'pi', 'po'], views: ['ui', 'pi', 'po', 'uo'], mentions: ['pi', 'ui', 'po', 'uo'], ideas: ['pi', 'po', 'ui', 'uo'] };

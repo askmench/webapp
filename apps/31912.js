@@ -44,9 +44,9 @@ const line = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice
 const N = Number;
 
 const born = require('../born'), { may, mayAll, needs, refused, theirs } = require('../rights'), spaces = require('../spaces'), linksSay = require('../named');
-module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, limits = [], hidden = async () => false, limited = async () => false, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null, unique = async () => '', after = async () => ({}), related = null, leftMenus = null }) => {
+module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, limits = [], hidden = async () => false, limited = async () => false, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null, unique = async () => '', after = async () => ({}), leftMenus = null }) => {
   const { Say, Refuse } = pub;
-  const PLACE = 'MayPlaceEntities', CHANGE = 'MayChangeEntities', follows = me => may(me, CHANGE) && may(me, 'MayChangeIntents'), personal = async (me, u) => me.id === N(u.id) || may(me, 'MayReadPrivateValues') || await owns(me, u),      // (follows: may what takes its name from another be changed with it, entities and intents both; personal: may they read its profile, whose values are private to it)
+  const PLACE = 'MayPlaceEntities', CHANGE = 'MayChangeEntities', personal = async (me, u) => me.id === N(u.id) || may(me, 'MayReadPrivateValues') || await owns(me, u),      // (personal: may they read its profile, whose values are private to it)
      BULK = { removeEntity: 'MayRemoveEntities', under: PLACE, notUnder: PLACE, removeIntent: 'MayRemoveIntents' };
   // Placed under a superpower or a key action, or taken out from under one: an administrator's alone, since it says who may do what
   // (nor is a person put into a space here, or taken out of one: that is for whoever runs the space, in Spaces)
@@ -129,8 +129,6 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     const own = me.id === N(u.id) || (!may(me, CHANGE) && await owns(me, u));
     if (!own) needs(me, CHANGE);
     const out = { entity: { id: N(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '', own, pictures: may(me, CHANGE) }, link: null };
-    // what takes its name from this one, for whoever may change those too (apps/31912.related.js)
-    if (related && follows(me)) { const r = await related.of(u); if (r.ask) out.related = r; }
     // its dynamic profile: the fields Mench asks of the members of the entities it is placed under (apps/42145.js), whose values are private to it
     if (profiles && await personal(me, u)) out.profile = profiles.shown(await profiles.of(q, me, u, site));
     if (/^\d{1,18}$/.test(String(linkId || ''))) {
@@ -146,13 +144,6 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
       if (m) out.link = { id: String(m.id), type: N(m.type), typeName: m.type_name || '', intent: m.hashtag, value: shut ? '' : await read$(m.value), hidden: shut || undefined, kept: shut };
     }
     return out;
-  }
-
-  // What would change with this entity if it were called something else: the names that come from it, and what says it in passing
-  async function relatedTo(me, ref, to) {
-    needs(me, CHANGE); needs(me, 'MayChangeIntents');
-    const u = related ? await findEntity(q, ref) : null, name = line(to.name, 400), handle = String(to.handle || '').trim().replace(/^@/, '');
-    return u ? related.plan(u, { name: name || u.name || '', handle: /^[A-Za-z0-9]{1,55}$/.test(handle) ? handle : u.handle }) : null;
   }
 
   // A new entity, written by the member who makes it: a name, and a handle, cover and description if they are given. With no
@@ -263,13 +254,11 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
   }
 
   // Save what the editor holds. Only what changed is written: a new version of the entity, a new version of the link.
-  // `also`: the keys of what was ticked among what says its name (apps/31912.related.js). Names, descriptions and links are written with it or not at
-  // all, the intents right after it, each as an edit of its own.
+  // A rename writes the entity and nothing else: whatever references it does so by its number, and shows the name of today (apps/31912.refnames.js).
   async function saveEntity(site, me, id, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (!/^\d{1,18}$/.test(String(id))) throw new Say(Sx('SayNoSuchEntity', "No such {entity}"));
     const typed = await readFields(body, (await mench.entities(q, { id: String(id) }, 'name'))[0] || null);      // (a name of one letter, as X has, stays as it is)
-    const keys = new Set((related && follows(me) && Array.isArray(body.also) ? body.also : []).slice(0, 5000).map(String)), before = keys.size ? await findEntity(q, String(id)) : null, planned = before ? await related.plan(before, typed) : null, with$ = { interactions: 0, names: 0, texts: 0, intents: 0, left: [] };
     const onIntent = !!(body.link && body.link.id) && /^\d{1,18}$/.test(String(body.link.id)) && (await mench.links(q, { id: String(body.link.id), intent_in: mench.SOME }, '1')).length > 0;
     const saved = await write(async run => {
       const [u] = await mench.entities(run, { id: String(id) }, 'id, version, handle, name, cover, bio, entity_creator AS creator');
@@ -289,14 +278,12 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
         await mench.write(run, site.id, me.id, ENTITY, { entity_in: u.id, value: valueOf(typed), replaces: u.version });
         interactions++;
       }
-      if (planned) { Object.assign(with$, await related.write(run, site, me, before, typed, keys, planned)); interactions += with$.interactions; }
       if (body.link && body.link.id && !onIntent) interactions += await changeLink(run, site, me, body.link, N(u.id));
       if (profiles && body.profile && await personal(me, u)) interactions += await profiles.save(run, site, me, u, body.profile);      // its dynamic profile, written with the rest or not at all
       return { ok: true, id: N(u.id), handle: typed.handle, interactions };
     }).catch(e => { if (e.code === '23505') throw new Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", typed.handle)); if (profiles && e instanceof profiles.Ask) return { ok: false, ask: e.list }; throw e; });
     if (!saved.ok) return saved;                                    // answers were given up: nothing is written until the member says so
     if (onIntent) saved.interactions += await changeIntentLink(site, me, body.link, saved.id);      // after the entity is saved, so the intent is written with the handle it now has
-    if (planned) { const n = await related.intents(pool, site, me, before.name || '', typed, keys, planned); saved.interactions += n.interactions; saved.also = { names: with$.names, texts: with$.texts + n.intents, left: n.left }; }
     return saved;
   }
 
@@ -534,5 +521,5 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     return out;
   }
 
-  return { menus, entityEditor, relatedTo, saveEntity, field, createEntity, freshEntity, handleFor: name => freeHandle(q, name), addLink, unlink, removalOf, removeEntity, removeIntent, bulk, get MOST() { return MAY.removed; }, get TYPED() { return MAY.typed; }, get MANY() { return MAY.many; } };
+  return { menus, entityEditor, saveEntity, field, createEntity, freshEntity, handleFor: name => freeHandle(q, name), addLink, unlink, removalOf, removeEntity, removeIntent, bulk, get MOST() { return MAY.removed; }, get TYPED() { return MAY.typed; }, get MANY() { return MAY.many; } };
 };

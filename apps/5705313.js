@@ -154,7 +154,8 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
 
     // the interactions: each entity as it was born and as it reads now, then the live links between them
     const interactions = [], now = new Map((await mench.entities(q, { id: entityIds }, 'id, version, handle, cover, name')).map(r => [S$(r.id), r])), called = new Map(Object.entries(ID.CALLED).map(([name, id]) => [S$(id), name]));
-    for (const r of await mench.interactions(q, { id: [...new Set([...entityIds, ...[...now.values()].map(u => S$(u.version))])] }, COLUMNS.join(', '), 'id')) {
+    // (whom a description names is said by name here: a fork may not hold them. Those it holds are given their number at its first start: apps/31912.refnames.js)
+    for (const r of await mench.interactions(q, { id: [...new Set([...entityIds, ...[...now.values()].map(u => S$(u.version))])] }, COLUMNS.map(k => (k === 'value' ? 'mench.by_name(value) AS value' : k)).join(', '), 'id')) {
       const id = S$(r.id), u = now.get(id);
       if (id !== S$(r.entity_in)) r.replaces = r.entity_in;          // the version it reads as now replaces the one it was born with
       // ...and that one says what the code finds it by, and what it is called now: nothing it was called on the way here

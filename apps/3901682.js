@@ -230,8 +230,7 @@ const ENDPOINTS = [
       if (!['name', 'handle', 'cover', 'about'].some(has)) throw new Fail(400, Sx('SaySendWhatChangesNameHandleCoverOrAbout4nes', "Send what changes: name, {handle}, cover or about"));
       const r = got(await c.inner('POST', '/api/manage/entity/' + enc(u.id), { name: has('name') ? c.body.name : u.name, handle: has('handle') ? handleOf(c.body.handle) : u.handle, cover: has('cover') ? str(c.body.cover) : u.coverRef || u.cover, bio: has('about') ? c.body.about : u.bio }));
       if (r.ok === false) throw new Fail(409, Sx('SayThatChangeWouldGiveUpAnswersOfThisEntitysPro1r5j', "That change would give up answers of this {entity}'s {profile}, which the {site} asks about first. Make it on the {site}"));
-      const kin = has('name') && c.body.name !== u.name && ed.related ? ed.related.names.map(x => '@' + x.handle) : [];      // the names that come from the one it had: whoever renames it may want to rename them too (apps/31912.related.js)
-      return { handle: r.handle, url: c.where + '/@' + r.handle, interactions: num(r.interactions), namedAfterIt: kin.length ? kin : undefined }; } },
+      return { handle: r.handle, url: c.where + '/@' + r.handle, interactions: num(r.interactions) }; } },
   { key: 'APIRemoveUser', group: 'write', needs: 'write', method: 'DELETE', path: '/entities/{handle}',
     params: [P.handle, P.confirm], answer: x => ({ removed: '@' + x.entity.handle, interactions: 1 + x.entity.links }),
     run: c => removal(c, 'entity', handleOf(c.params.handle)) },

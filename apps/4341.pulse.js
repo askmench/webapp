@@ -9,22 +9,25 @@
    The same question says what the interactions written since the last reading are about, where a name or a list may have changed:
    an entity written or renamed, a link between two entities made or taken back. That is told (`changed`) to what the server
    remembers of Mench's entities (memory.js), which drops what those interactions touch and keeps the rest. An intent, a reply, a
-   view, and a link that only says something was seen (SEEN_ONLY) change nothing there.
+   view, and a link that only says something was seen (SEEN_ONLY) change nothing there. An entity or an intent that goes by another name is told with every entity whose
+   description names it (`naming`): what those say changed with it, and no interaction says so (apps/31912.refnames.js).
 
    And it says whose they are: which of the members the server keeps something for (`watched`: the numbers of their left menu, apps/7950527.js)
    wrote one of the new interactions, is named in one, or wrote the intent it is about; and the same of what one takes back. */
 const FAR = 20000, MOST = 4000, EVERY = 1000;                // how many new interactions are looked at, how many of them are told one by one, and how often the database is asked
-const { SEEN_INTENT, SEEN_ENTITY, LISTED_ENTITY, SEEN_APP } = require('../ids');
+const { SEEN_INTENT, SEEN_ENTITY, LISTED_ENTITY, SEEN_APP, ENTITY, INTENT } = require('../ids');
 const SEEN_ONLY = [SEEN_ENTITY, LISTED_ENTITY, SEEN_APP];      // View Entity, an entity listed, View App (the ids apps/3453406.js writes them with), and View Intent
 
 // the one question: the newest interaction, the newest since $1 that is more than a view, what the interactions since $1 are about: [an entity, null, "@its handle"], or [an entity, an entity],
-// and which of the members $3 they are by or about
+// what goes by another name since then, by that name ('@Projects', '#ShareAProject'), and which of the members $3 they are by or about
 const ASK = `SELECT tip.last,
     (SELECT c.id FROM mench.interactions c WHERE c.id > $1::bigint AND c.entity_type <> ALL($2::bigint[]) AND c.entity_type <> ${SEEN_INTENT} ORDER BY c.id DESC LIMIT 1) AS moved,
     (SELECT json_agg(json_build_array(n.a, n.b, n.h, n.va, n.vb)) FROM (SELECT c.entity_in AS a, c.entity_out AS b, CASE WHEN c.entity_in IS NOT NULL AND c.entity_out IS NULL THEN lower(left(split_part(c.value, E'\\n', 1), 130)) END AS h, v.entity_in AS va, v.entity_out AS vb
        FROM mench.interactions c LEFT JOIN mench.interactions v ON v.id = c.replaces AND v.intent_in IS NULL AND v.intent_out IS NULL AND v.entity_type <> ALL($2::bigint[])
       WHERE c.id > $1::bigint AND c.intent_in IS NULL AND c.intent_out IS NULL AND c.entity_type <> ALL($2::bigint[]) AND (c.entity_in IS NOT NULL OR v.id IS NOT NULL)
       ORDER BY c.id LIMIT ${MOST + 1}) n) AS about,
+    (SELECT json_agg(DISTINCT split_part(left(c.value, 200), E'\\n', 1)) FROM mench.interactions c JOIN mench.interactions v ON v.id = c.replaces
+      WHERE c.id > $1::bigint AND c.entity_type IN (${ENTITY}, ${INTENT}) AND split_part(left(c.value, 200), E'\\n', 1) <> split_part(left(v.value, 200), E'\\n', 1)) AS renamed,
     (SELECT json_agg(DISTINCT w.member) FROM mench.interactions c LEFT JOIN mench.interactions v ON v.id = c.replaces CROSS JOIN LATERAL (VALUES (c.entity_creator), (c.entity_in), (c.entity_out), (v.entity_creator), (v.entity_in), (v.entity_out),
         ((SELECT p.entity_creator FROM mench.active_intents p WHERE p.id = coalesce(c.intent_in, v.intent_in))), ((SELECT p.entity_creator FROM mench.active_intents p WHERE p.id = coalesce(c.intent_out, v.intent_out)))) w(member)
       WHERE c.id > $1::bigint AND w.member = ANY($3::bigint[]) AND c.entity_type <> ALL($2::bigint[]) AND c.entity_type <> ${SEEN_INTENT}) AS whose
@@ -33,18 +36,19 @@ const ASK = `SELECT tip.last,
 /* q        asks the database
    on       is there a database to ask? (before it is connected the pulse stays as it is)
    changed  told what new interactions are about: [[entity, null, "@handle"], [entity, entity], ...], or null where that is more than can be told
+   naming   the entities whose description names one of these: (['@Projects']) → [id]
    watched  the members to look for in them: [id]; whose  told which of those they are by or about: [id], or null where it may be anybody
    now      the clock, in milliseconds
    Answers { beat, pulse }. `beat` is what was read last: setting beat.at to 0 has the next pulse() ask again at once,
    which is what the server does after a write of its own. */
-module.exports = ({ q, on = () => true, changed = () => {}, watched = () => [], whose = () => {}, now = () => Date.now(), far = FAR }) => {
+module.exports = ({ q, on = () => true, changed = () => {}, naming = async () => [], watched = () => [], whose = () => {}, now = () => Date.now(), far = FAR }) => {
   const beat = { at: 0, v: '0', busy: null, last: null };
   async function pulse() {
     if (!on() || now() - beat.at < EVERY) return beat.v;
     if (!beat.busy) beat.busy = (async () => {
       try {
         const [r] = await q(ASK, [beat.last === null ? '9223372036854775807' : String(beat.last), SEEN_ONLY, watched()]);
-        const last = Number(r.last) || 0, about = r.about || [], first = beat.last === null, lost = !first && last < beat.last;
+        const last = Number(r.last) || 0, about = [...(r.about || []), ...((r.renamed || []).length ? await naming(r.renamed).catch(() => []) : []).map(id => [id, null, null, null, null])], first = beat.last === null, lost = !first && last < beat.last;
         // a Mench that lost interactions, or more new ones than are looked at or told: everything may have changed
         if (!first && (lost || last - beat.last > far || about.length > MOST)) changed(null);
         else if (about.length) changed(about.flatMap(([a, b, h, va, vb]) => [...(a ? [[a, b, h]] : []), ...(va ? [[va, vb, null]] : [])]));

@@ -106,8 +106,6 @@
  "LinksTakenBackAtOnce": 3000,
  "LinksThatAskForTheName": 25,
  "LinksMovedByAMerge": 50000,
- "TextsFoundByARename": 3000,
- "CharactersAroundAnOldName": 46,
  "ReadersAskedOneByOne": 60,
  "OptionsInOneChoice": 400,
  "NamesSuggestedWhileTyping": 8,

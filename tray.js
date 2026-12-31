@@ -9,15 +9,15 @@
 
      entities   { handle, name, cover, bio, under: [[the handle of the entity it stands under, its place there, what that link says]], named }
                A term stands in braces in a name and a description, as in a text of the site ({space}, terms.js), and is written with the word
-               it has that day. `named`: the entity its name comes from, by the handle that one was born with (New Entity: 'users'), so that whoever renames
-               the one is shown the other
+               it has that day. `named`: the entity its name comes from, by the handle that one was born with (New Entity: 'users'). It says where a name comes from, which an AI model is
+               told beside what an entity is. A rename changes nothing but the one that is renamed
      links     [the entity it stands under, the entity, its place, what the link says]: two entities Mench holds already
                What a link says may begin with an entity: '@@Handle', by the handle it was born with. A fifth, '': the site itself writes it, and not whom `by` names
                A sixth, the number of an interaction: two that stood so before it, and were taken apart, do so again (registry.js)
      changes   { handle, was, now }: words of an entity's name or description that this change of the code makes untrue, said anew where it still says them;
                { intent, was, now }: the same of an intent the site itself or its owner wrote, such as one of About. { intent, to } alone gives it another hashtag, so that an app can have its address. An entity or an intent in one is written with one sign, @Handle or #Hashtag, by what it was born with. `by: ''` where it is what an AI
                is told: written by the site itself until the owner has read it. `to`: the handle or the hashtag it goes by from then on, alone where nothing else of an entity changes (`from`: the handle it goes by now, where that is not the one it was born with)
-     named     [the entity a name comes from, the entity]: two Mench holds already, the second named after the first from now on, so that whoever renames the one is shown the other
+     named     [the entity a name comes from, the entity]: two Mench holds already, the second named after the first from now on
      apart     [the entity it stands under, the entity]: two that no longer go together, taken apart where the one stands under the other still. A third: the type of the link that is taken back, where it is another (ID.BLOCK)
      merged    [the entity, the one it is from now on]: two that turned out to be one. The first ends, what names it names the other, and its address leads there (merge.js)
      moved     [the entity it stands under, the entity, the place it had, its place from now on]: one that stands at another place in a list Mench holds. Only where it stands at the one it had still
@@ -74,7 +74,20 @@ module.exports = {
     { handle: 'GIPHY', was: 'A library of GIFs. Connect it with the API key of an app made at developers.giphy.com and assign it to a site: GIF is in the plus of the New window there, and what a member picks is shown in the intent. The member\'s own browser searches GIPHY, as GIPHY asks, so its key is handed to the members who open the picker.', now: 'A library of GIFs: moving pictures of a few seconds, each with an address of its own.' },
     { handle: 'ClaudeCode', was: 'It works on your own plan at Claude.', now: 'It works on your own plan at Claude. What Claude does for you on {Mench} in your own browser is written as you, and names this {app}.' },
     { intent: 'ConnectAnAIAgent', was: 'The steps for each agent are in the replies to this {intent}, and on Context Server, which says by itself when one works.', now: 'An agent such as Claude Code can also work here in your own browser. What it writes there is yours, and the history names that agent as the app it was done through.\nThe steps for each agent are in the replies to this {intent}, and on Context Server, which says by itself when one works.' },
-...law.changes
+...law.changes,
+    // a rename changes the one that is renamed and nothing else (apps/31912.refnames.js)
+    { handle: 'NamedAfter', was: 'Whoever renames the one it comes from is shown each of them in the new words, and changes them together.', now: 'It says where a name comes from, and changes nothing: each of them is renamed by itself.' },
+    { handle: 'Terminology', was: 'What is named after it follows it, and is offered its new name with it.', now: 'Nothing else is renamed with it.' },
+    { intent: 'ChangeTheSiteOnMench', was: 'Rename one, and every open page says the new name. Sort', now: 'Rename one, and every open page says the new name, while nothing else is renamed with it. Sort' },
+    { intent: 'ChangeTheSiteOnMench', was: '- @NamedAfter what takes its name from another entity, as New Entity does from Entities. Rename Entities, and New Entity is shown to you in the new words\n', now: '' },
+    { intent: 'RenameWithoutBreakingALink', was: 'every place that names it follows, and its old address leads to the new one.', now: 'every place that references it shows the new name at once, and nothing else is changed. Its old address leads to the new one.' },
+    { intent: 'FollowEveryRename', by: '', was: "A reference is kept by number, so it always shows today's name. Where a name is written out in a text, the text is brought up to date when the name changes.",
+      now: 'A rename is one {interaction}, of the {entity} or the {intent} that is renamed, and nothing else is written, changed or offered with it. Whatever references it does so by its number, in {an intent}, in a description and in what {a link} says, and shows the new {handle} or {hashtag} at once. A name that says the same word, as New {Entity} does beside {Entities}, is a name of its own, and is renamed by itself.\nShervin, 31 December 2026: "If {an intent} or {entity} is renamed, only that item should be renamed, and all the references (because they reference the {intent} and {entity} ID) should immediately adopt the new handle or hashtag."' },
+    { intent: 'SayATermByItsEntity', by: '', was: 'An entity whose name comes from another follows it with @NamedAfter: New Entity follows Entities. Whoever renames the one it comes from is shown each of them in the new words, with the descriptions and the intents that say it, and changes them together.',
+      now: 'A name that says the word, as New {Entity} does beside {Entities}, is a name of its own, and is renamed by itself (https://mench.com/FollowEveryRename).' },
+    { intent: 'SayATermByItsEntity', by: '', was: '\n@NamedAfter', now: '' },
+    { intent: 'SayInBracesWhatMenchCallsAThing', by: '', was: "An entity whose name comes from another follows it, and the value of that link names the entity born NamedAfter: New Entity follows Entities. Whoever renames the one is shown every other in the new words, with the descriptions and intents that say it, and changes them together (`apps/31912.related.js`). A new entity whose name holds such a word says so in the tray: `named: 'users'`, the handle the one behind it was born with.",
+      now: "A name that says such a word, as New {Entity} does beside {Entities}, is a name of its own: a rename changes the one that is renamed and nothing else (https://mench.com/FollowEveryRename). A new {entity} whose name comes from another says so in the tray, so that {an AI model} that is told of the one hears of the other: `named: 'users'`, the handle the one behind it was born with." }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [...law.skills,

@@ -110,6 +110,7 @@ CREATE TABLE mench.active_entities (
   CONSTRAINT active_entities_handle_ok CHECK (handle ~ '^[A-Za-z0-9]{1,55}(\.[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*)?$' AND handle ~ '[A-Za-z]')
 ) WITH (fillfactor = 85);
 CREATE UNIQUE INDEX active_entities_handle ON mench.active_entities (lower(handle));
+CREATE INDEX active_entities_naming ON mench.active_entities (id) WHERE coalesce(cover, '') || E'\n' || coalesce(bio, '') ~ '(^|[\s(\["''])[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]';      -- the few whose picture or description names another: looked through when one is renamed (mench.renamed)
 
 CREATE TABLE mench.active_intents (
   id       bigint PRIMARY KEY,
@@ -169,6 +170,69 @@ END $do$;
 -- ---------------------------------------------------------------------------
 -- 3. PROJECTION: interactions -> caches
 -- ---------------------------------------------------------------------------
+-- A name is a label, and a reference is a number. The words of an intent name others by number, @2738 and #114452, and its links say which they are. The picture and the description of an
+-- entity do so too: @{2738} and #{114452}, in braces, because no link says there what is a reference and what is room #1205. So a rename is one interaction, of the one that is renamed. The
+-- cache holds what a reader sees, each under the name it goes by today, and says the new one from the moment it is written.
+
+-- What an entity ('@') or an intent ('#') goes by today: one merged into another by the other's name, one that is gone by the last it had
+CREATE FUNCTION mench.name_of(sign text, node bigint) RETURNS text LANGUAGE plpgsql STABLE AS $$
+DECLARE called text; last bigint; other bigint;
+BEGIN
+  IF sign = '#' THEN SELECT p.hashtag INTO called FROM mench.active_intents p WHERE p.id = node; ELSE SELECT u.handle INTO called FROM mench.active_entities u WHERE u.id = node; END IF;
+  IF called IS NOT NULL THEN RETURN called; END IF;
+  IF sign = '#' THEN
+    SELECT substr(split_part(c.value, E'\n', 1), 2) INTO called FROM mench.interactions c WHERE c.intent_in = node AND c.entity_in IS NULL AND c.intent_out IS NULL AND c.entity_out IS NULL AND c.value IS NOT NULL ORDER BY c.id DESC LIMIT 1;
+  ELSE
+    SELECT c.id, substr(split_part(c.value, E'\n', 1), 2) INTO last, called FROM mench.interactions c WHERE c.entity_in = node AND c.entity_out IS NULL AND c.intent_in IS NULL AND c.intent_out IS NULL ORDER BY c.id DESC LIMIT 1;
+    SELECT c.entity_out INTO other FROM mench.interactions c WHERE c.replaces = last AND c.entity_in = node AND c.entity_out <> node AND c.intent_in IS NULL AND c.intent_out IS NULL;
+    IF other IS NOT NULL THEN RETURN mench.name_of('@', other); END IF;
+  END IF;
+  RETURN coalesce(called, node::text);
+END $$;
+-- Who goes by this name, or went by it last. (All who ever did are found first and put in order then: else the planner goes through every interaction backward)
+CREATE FUNCTION mench.who_is(sign text, called text) RETURNS bigint LANGUAGE plpgsql STABLE AS $$
+DECLARE node bigint;
+BEGIN
+  IF sign = '#' THEN SELECT p.id INTO node FROM mench.active_intents p WHERE lower(p.hashtag) = lower(called); ELSE SELECT u.id INTO node FROM mench.active_entities u WHERE lower(u.handle) = lower(called); END IF;
+  IF node IS NULL THEN
+    WITH had AS MATERIALIZED (SELECT c.id, coalesce(c.entity_in, c.intent_in) AS who FROM mench.interactions c WHERE c.entity_type IN (12273, 12274) AND lower(left(split_part(c.value, E'\n', 1), 130)) = lower(sign || called))
+    SELECT had.who INTO node FROM had ORDER BY had.id DESC LIMIT 1;
+  END IF;
+  RETURN node;
+END $$;
+-- A text with each of its references by number said by the name of today, and the other way: with each name in it that anybody goes by, or went by, as a number (which words are one, engine/mench.js says)
+CREATE FUNCTION mench.by_name(t text) RETURNS text LANGUAGE plpgsql STABLE AS $$
+DECLARE r record;
+BEGIN
+  IF t ~ '[@#]\{[0-9]+\}' THEN
+    FOR r IN SELECT DISTINCT m[1] AS sign, m[2] AS node FROM regexp_matches(t, '([@#])\{([0-9]{1,18})\}', 'g') AS m LOOP
+      t := replace(t, r.sign || '{' || r.node || '}', r.sign || mench.name_of(r.sign, r.node::bigint));
+    END LOOP;
+  END IF;
+  RETURN t;
+END $$;
+CREATE FUNCTION mench.by_number(t text) RETURNS text LANGUAGE plpgsql STABLE AS $$
+DECLARE r record; node bigint;
+BEGIN
+  FOR r IN SELECT DISTINCT coalesce(m[1], m[3]) AS sign, coalesce(m[2], m[4]) AS called FROM regexp_matches(t, '(?:^|[\s(\["''])[-+!?:;.,|=_~^*]?(?:(@)([A-Za-z0-9]{1,55}(?:\.[A-Za-z0-9_]+)*)|(#)([A-Za-z0-9]{1,55}))', 'g') AS m LOOP
+    node := mench.who_is(r.sign, r.called);
+    IF node IS NOT NULL THEN
+      t := regexp_replace(t, '(^|[\s(\["''])([-+!?:;.,|=_~^*]?)' || r.sign || replace(r.called, '.', '\.') || '(?![A-Za-z0-9]' || CASE r.sign WHEN '@' THEN '|\.[A-Za-z0-9_]' ELSE '' END || ')', '\1\2' || r.sign || '{' || node || '}', 'g');
+    END IF;
+  END LOOP;
+  RETURN t;
+END $$;
+-- An entity or an intent that went by `was` goes by another name from here on: the caches of those that name it say so. Nothing is written of them. (It is looked for by its name, as a
+-- reader sees it, and not by its number: one that was merged into it is said by its name too)
+CREATE FUNCTION mench.renamed(sign text, was text) RETURNS void LANGUAGE sql AS $$
+  UPDATE mench.active_entities u SET cover = x.cover, bio = x.bio
+    FROM (SELECT e.id, mench.by_name(c.l[2]) AS cover, mench.by_name(nullif(array_to_string(c.l[4:], E'\n'), '')) AS bio
+            FROM mench.active_entities e CROSS JOIN LATERAL (SELECT string_to_array(v.value, E'\n') AS l FROM mench.interactions v WHERE v.id = e.version) c
+           WHERE coalesce(e.cover, '') || E'\n' || coalesce(e.bio, '') ~ '(^|[\s(\["''])[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]'
+             AND strpos(lower(coalesce(e.cover, '') || E'\n' || coalesce(e.bio, '')), lower(sign || was)) > 0) x
+   WHERE u.id = x.id AND (u.cover, u.bio) IS DISTINCT FROM (x.cover, x.bio);
+$$;
+
 CREATE FUNCTION mench.bump(stats jsonb, type bigint, delta int) RETURNS jsonb LANGUAGE sql IMMUTABLE AS $$
   SELECT CASE WHEN coalesce((stats ->> type::text)::bigint, 0) + delta > 0
               THEN jsonb_set(stats, ARRAY[type::text], to_jsonb(coalesce((stats ->> type::text)::bigint, 0) + delta))
@@ -199,6 +263,7 @@ DECLARE
   slots int := num_nonnulls(c.entity_in, c.entity_out, c.intent_in, c.intent_out);
   live  boolean := coalesce(current_setting('mench.bulk', true), '') <> 'on';
   lines text[];
+  was   text;                                           -- the name it went by until now
   merged boolean := false;
 BEGIN
   IF c.replaces IS NOT NULL THEN
@@ -219,7 +284,7 @@ BEGIN
     ELSIF slots = 2 AND c.intent_in IS NULL AND c.intent_out IS NULL AND c.entity_in = t.entity_in AND c.entity_out <> c.entity_in
           AND num_nonnulls(t.entity_in, t.entity_out, t.intent_in, t.intent_out) = 1 AND t.entity_in IS NOT NULL THEN
       merged := true;
-      DELETE FROM mench.active_entities WHERE id = c.entity_in;
+      DELETE FROM mench.active_entities WHERE id = c.entity_in RETURNING handle INTO was;
       UPDATE mench.active_entities SET entity_creator = c.entity_out WHERE entity_creator = c.entity_in;
       UPDATE mench.active_intents SET entity_creator = c.entity_out WHERE entity_creator = c.entity_in;
       UPDATE mench.active_links SET entity_creator = c.entity_out WHERE entity_creator = c.entity_in;
@@ -229,18 +294,23 @@ BEGIN
         UPDATE mench.active_entities SET stats = coalesce((SELECT jsonb_object_agg(x.type::text, x.n) FROM (SELECT entity_type AS type, count(*) AS n FROM mench.active_links
           WHERE entity_in = c.entity_out AND intent_in IS NULL AND intent_out IS NULL GROUP BY 1) x), '{}') WHERE id = c.entity_out;
       END IF;
+      PERFORM mench.renamed('@', was);
     END IF;
   END IF;
 
   IF slots = 1 AND c.entity_in IS NOT NULL THEN            -- value: @handle \n cover \n title \n bio...
     lines := string_to_array(c.value, E'\n');
+    SELECT handle INTO was FROM mench.active_entities WHERE id = c.entity_in;
     INSERT INTO mench.active_entities (id, version, entity_creator, handle, name, cover, bio)
-    VALUES (c.entity_in, c.id, c.entity_creator, substr(lines[1], 2), lines[3], lines[2], nullif(array_to_string(lines[4:], E'\n'), ''))
+    VALUES (c.entity_in, c.id, c.entity_creator, substr(lines[1], 2), lines[3], mench.by_name(lines[2]), mench.by_name(nullif(array_to_string(lines[4:], E'\n'), '')))
     ON CONFLICT (id) DO UPDATE SET version = excluded.version, handle = excluded.handle, name = excluded.name, cover = excluded.cover, bio = excluded.bio;
+    IF was <> substr(lines[1], 2) THEN PERFORM mench.renamed('@', was); END IF;
   ELSIF slots = 1 THEN                                   -- value: #hashtag \n message...
+    SELECT hashtag INTO was FROM mench.active_intents WHERE id = c.intent_in;
     INSERT INTO mench.active_intents (id, version, entity_creator, hashtag, body)
     VALUES (c.intent_in, c.id, c.entity_creator, substr(split_part(c.value, E'\n', 1), 2), nullif(substr(c.value, strpos(c.value, E'\n') + 1), c.value))
     ON CONFLICT (id) DO UPDATE SET version = excluded.version, hashtag = excluded.hashtag, body = excluded.body;
+    IF was <> substr(split_part(c.value, E'\n', 1), 2) THEN PERFORM mench.renamed('#', was); END IF;
   ELSIF slots >= 2 AND NOT merged AND NOT mench.rests(c.entity_type) THEN      -- a merge is an interaction, not a link of the caches
     INSERT INTO mench.active_links (id, entity_type, entity_creator, entity_in, entity_out, intent_in, intent_out, num, value)
     VALUES (c.id, c.entity_type, c.entity_creator, c.entity_in, c.entity_out, c.intent_in, c.intent_out, c.num, c.value);
@@ -312,6 +382,7 @@ CREATE FUNCTION mench.append_via(
 ) RETURNS bigint LANGUAGE plpgsql AS $$
 DECLARE
   c mench.interactions;
+  lines text[];
 BEGIN
   PERFORM pg_advisory_xact_lock(64167);                 -- one writer at a time, held until commit: interactions are numbered in the order they are written
 
@@ -325,6 +396,14 @@ BEGIN
   -- a new node points at itself, so nothing is ever patched after insert
   IF num_nonnulls(c.entity_in, c.entity_out, c.intent_in, c.intent_out) = 0 AND c.replaces IS NULL THEN
     IF left(c.value, 1) = '@' THEN c.entity_in := c.id; ELSIF left(c.value, 1) = '#' THEN c.intent_in := c.id; END IF;
+  END IF;
+
+  -- whom the picture and the description of an entity name is kept by number (a replay says what was said)
+  IF c.entity_type = 12274 AND c.value ~ E'\n' AND coalesce(current_setting('mench.bulk', true), '') <> 'on' THEN
+    lines := string_to_array(c.value, E'\n');
+    IF coalesce(lines[2], '') || E'\n' || array_to_string(lines[4:], E'\n') ~ '(^|[\s(\["''])[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]' THEN
+      c.value := array_to_string(ARRAY[lines[1], mench.by_number(lines[2]), lines[3]] || string_to_array(mench.by_number(array_to_string(lines[4:], E'\n')), E'\n'), E'\n');
+    END IF;
   END IF;
 
   -- everything a live interaction names must exist (the first interaction names itself)
@@ -482,6 +561,7 @@ END $$;
 CREATE FUNCTION mench.compare() RETURNS TABLE (cache text, held bigint, same bigint, lacks bigint, extra bigint, differ bigint) LANGUAGE plpgsql AS $$
 BEGIN
   PERFORM mench.replay();
+  UPDATE now_entities SET cover = mench.by_name(cover), bio = mench.by_name(bio) WHERE coalesce(cover, '') || E'\n' || coalesce(bio, '') ~ '[@#]\{[0-9]+\}';
   RETURN QUERY SELECT 'entities', count(u.id), count(*) FILTER (WHERE u.version = n.version AND u.entity_creator = n.creator AND u.handle = n.handle AND (u.name, u.cover, u.bio) IS NOT DISTINCT FROM (n.name, n.cover, n.bio)),
       count(*) FILTER (WHERE u.id IS NULL), count(*) FILTER (WHERE n.id IS NULL), count(*) FILTER (WHERE u.id = n.id AND NOT (u.version = n.version AND u.entity_creator = n.creator AND u.handle = n.handle AND (u.name, u.cover, u.bio) IS NOT DISTINCT FROM (n.name, n.cover, n.bio)))
     FROM mench.active_entities u FULL JOIN now_entities n ON n.id = u.id;
@@ -506,6 +586,7 @@ BEGIN
   INSERT INTO mench.active_entities (id, version, entity_creator, handle, name, cover, bio, stats) SELECT id, version, creator, handle, name, cover, bio, stats FROM now_entities ORDER BY id;
   INSERT INTO mench.active_intents (id, version, entity_creator, hashtag, body, stats) SELECT id, version, creator, hashtag, body, stats FROM now_intents ORDER BY id;
   INSERT INTO mench.active_links (id, entity_type, entity_creator, entity_in, entity_out, intent_in, intent_out, num, value) SELECT id, type, creator, entity_in, entity_out, intent_in, intent_out, num, value FROM now_links ORDER BY id;
+  UPDATE mench.active_entities SET cover = mench.by_name(cover), bio = mench.by_name(bio) WHERE coalesce(cover, '') || E'\n' || coalesce(bio, '') ~ '[@#]\{[0-9]+\}';
   RETURN (SELECT count(*) FROM mench.interactions);
 END $$;
 

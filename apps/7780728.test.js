@@ -40,11 +40,6 @@ test('one and several, for the words English has rules for and the ones it has n
   for (const [one, many] of [['space', 'spaces'], ['reply', 'replies'], ['box', 'boxes'], ['branch', 'branches'], ['person', 'people'], ['class', 'classes'], ['status', 'statuses'], ['day', 'days'], ['API', 'APIs'], ['movie', 'movies'], ['cache', 'caches'], ['series', 'series']]) {
     assert.strictEqual(terms.many(one), many); assert.strictEqual(terms.one(many), one); assert.strictEqual(terms.many(many), many); assert.strictEqual(terms.one(one), one); }
 });
-test('every form of a name beside the same form of another, for what people wrote', () => {
-  assert.deepStrictEqual(new Map(terms.swaps('Spaces', 'Projects')), new Map([['Spaces', 'Projects'], ['spaces', 'projects'], ['Space', 'Project'], ['space', 'project']]));
-  const m = new Map(terms.swaps('AI Models', 'AI Assistants')); assert.strictEqual(m.get('AI models'), 'AI assistants'); assert.strictEqual(m.get('AI Model'), 'AI Assistant');
-  assert.deepStrictEqual(terms.swaps('Note', 'Note'), []);
-});
 test('the page says a term as the server does', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'page', 'start.js'), 'utf8'), line = src.split('\n').find(l => /^ {2}function meant\(/.test(l)); assert.ok(line);
   const meant = new Function(line + '; return meant;')(), now = { space: 'project', 'a space': 'a project', 'AI models': 'assistants', '@Skill': '@Rules' };

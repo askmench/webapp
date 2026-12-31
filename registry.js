@@ -36,11 +36,17 @@ const EVER = `SELECT c.entity_in || ':' || c.entity_out AS k, max(c.id) AS last,
 const stands = (text, c) => c.now.includes(c.was) && text.includes(c.now);
 /** @param {string} text @param {{ was: string, now: string }} c */
 const anew = (text, c) => { if (stands(text, c)) return text; if (!c.was.endsWith('…')) return text.split(c.was).join(c.now); const at = text.indexOf(c.was.slice(0, -1)); return at < 0 ? text : text.slice(0, at) + c.now; };
+// Words of a description as a reader sees them: whoever they name goes by the name of today, whatever name they were typed with (mench.by_number, db/schema.sql). A description is looked through, and said
+// anew, in such words alone: else what was added to one would not be found in it at the next start, and be added again
+/** @param {Mench.Query} q @param {any[]} changes */
+const asRead = async (q, changes) => { const at = changes.flatMap(c => ['was', 'now'].filter(k => /[@#][A-Za-z0-9]/.test(c[k] || '')).map(k => ({ c, k }))); if (!at.length) return changes;
+  const rows = await q(`SELECT mench.by_name(mench.by_number(x.t)) AS t FROM unnest($1::text[]) WITH ORDINALITY AS x(t, i) ORDER BY x.i`, [at.map(x => x.c[x.k])]).catch(() => []), to = new Map(changes.map(c => [c, { ...c }]));
+  at.forEach((x, i) => { if (rows[i] && typeof rows[i].t === 'string') to.get(x.c)[x.k] = rows[i].t; }); return [...to.values()]; };
 /** @param {any} pool @param {Wanted} wanted */
-async function put(pool, { domain, creator, by = OWNER, entities = [], links = [], changes = [], named = [], apart = [], moved = [], again = false, log = () => {} }) {
-  if (!entities.length && !links.length && !changes.length && !named.length && !apart.length && !moved.length) return { entities: 0, links: 0, changes: 0 };
+async function put(pool, { domain, creator, by = OWNER, entities = [], links = [], changes: typed = [], named = [], apart = [], moved = [], again = false, log = () => {} }) {
+  if (!entities.length && !links.length && !typed.length && !named.length && !apart.length && !moved.length) return { entities: 0, links: 0, changes: 0 };
   const types = newTypes({ entities, links }); if (types.length) throw new Error('a new type of link is not laid from here: ' + types.join(', '));
-  const q = async (sql, args) => (await pool.query(sql, args)).rows, says = v => typeof v === 'string' && v.startsWith('@@') ? v.slice(2).split(' ')[0] : '';
+  const q = async (sql, args) => (await pool.query(sql, args)).rows, changes = await asRead(q, typed), says = v => typeof v === 'string' && v.startsWith('@@') ? v.slice(2).split(' ')[0] : '';
   const heldNow = async run => new Set(entities.length ? (await run(HELD(again), [[...new Set(entities.map(u => '@' + low(u.handle)))]])).map(r => r.handle) : []);
   const known = await idsOf(q, [...new Set([by, ...entities.flatMap(u => [u.handle, ...(u.named ? [u.named, 'NamedAfter'] : []), ...(u.under || []).map(x => x[0])]), ...links.flatMap(x => [x[0], x[1], says(x[3])]), ...changes.map(c => c.handle), ...named.flat(), ...(named.length ? ['NamedAfter'] : []), ...[...apart, ...moved].flatMap(x => [x[0], x[1]])].filter(h => h && typeof h === 'string'))]), ids = new Set((links.length || entities.length || named.length || apart.length || moved.length ? await mench.entities(q, { id: [...entities.flatMap(u => (u.under || []).map(x => x[0])), ...[...links, ...named, ...apart, ...moved].flatMap(x => [x[0], x[1]])].filter(x => typeof x === 'number') }, 'id') : []).map(r => N(r.id))), idOf = r => typeof r === 'number' ? (ids.has(r) ? r : 0) : known[low(r)] || 0;
   const everOf = async (run, pairs) => new Map(pairs.length ? (await run(EVER, [INCLUDE, [...new Set(pairs.map(x => x[0]))], [...new Set(pairs.map(x => x[1]))]])).map(r => [r.k, r]) : []);
