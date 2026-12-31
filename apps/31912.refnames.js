@@ -35,11 +35,12 @@ module.exports = function refnames({ q, pool, log = () => {} }) {
   /* Every description that names by a name whoever goes by it, or went by it last: written again as it stands, and so with the number. More than `most` is written by nobody: how many is said,
      and a person decides */
   async function sweep({ domain, by, most = 5000 }) {
-    const t0 = Date.now(), found = (await mench.entities(q, { with: { c: 'version' }, if: `${NAMING()} AND mench.by_number(${SAID}) <> ${SAID}` }, 'u.id', 'u.id')).map(r => N(r.id)), said = n => log('[refs] descriptions that named somebody by a name: ' + found.length + '. ' + n + ' (' + ((Date.now() - t0) / 1000).toFixed(1) + ' s)');
+    const needsNumber = `mench.by_number(${SAID}) <> ${SAID}`;
+    const t0 = Date.now(), found = (await mench.entities(q, { with: { c: 'version' }, if: `${NAMING()} AND ${needsNumber}` }, 'u.id', 'u.id')).map(r => N(r.id)), said = n => log('[refs] descriptions that named somebody by a name: ' + found.length + '. ' + n + ' (' + ((Date.now() - t0) / 1000).toFixed(1) + ' s)');
     if (!found.length || found.length > most) { if (found.length) said('Not given the number, more than ' + most); return { found: found.length, written: 0 }; }
     let written = 0;
     for (let i = 0; i < found.length; i += 100) written += await together(pool, async run => {
-      const rows = await mench.entities(run, { with: { c: 'version' }, id: found.slice(i, i + 100), if: `mench.by_number(${SAID}) <> ${SAID}` }, 'u.id, u.version, c.value', 'u.id');      // (as each stands now)
+      const rows = await mench.entities(run, { with: { c: 'version' }, id: found.slice(i, i + 100), if: needsNumber }, 'u.id, u.version, c.value', 'u.id');      // (as each stands now)
       return (await mench.writeAll(run, domain, by, rows.map(r => ({ type: ENTITY, entity_in: N(r.id), value: r.value, replaces: N(r.version) })))).length; });
     said(written + ' name them by number now');
     return { found: found.length, written };
