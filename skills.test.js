@@ -125,6 +125,17 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
     const { skills } = require('./tray'), led = new Set(skills.flatMap(n => n.leads || []));
     assert.deepStrictEqual(skills.filter(n => !n.after && !led.has(n.key)).map(n => '#' + n.key), [], "say it with `after`: the tree is https://mench.com/documents/ImproveWhatMenchTellsAIs");
   });
+  await test('a skill of the tray holds what the code reads of it, so it is in force from its first minute on', () => {
+    // what a module reads is declared as it is loaded; what an action takes only once its connection is made, so it is read from the code
+    const files = fs.readdirSync(path.join(__dirname, 'apps')).filter(f => /^\d+(\.\w+)*\.js$/.test(f) && !/\.(test|page|menus|browser)\./.test(f)).map(f => ({ f, src: fs.readFileSync(path.join(__dirname, 'apps', f), 'utf8') }));
+    for (const { f, src } of files) if (/\.reads\(/.test(src)) require('./apps/' + f);
+    const walk = n => { if (!n || typeof n.type !== 'string') return; if (n.type === 'ObjectExpression') { const at = k => (n.properties.find(p => p.key && p.key.name === k) || {}).value, is = at('is'), takes = at('takes'); if (is && takes && typeof is.value === 'string' && takes.type === 'ArrayExpression') S.actions([{ is: is.value, takes: takes.elements.map(x => String(x.value)) }]); }
+      for (const k in n) if (k !== 'loc') for (const x of [n[k]].flat()) if (x && typeof x === 'object') walk(x); };
+    for (const { src } of files) if (/\bis: '[A-Z]/.test(src) && /\btakes: \[/.test(src)) walk(acorn.parse(src, { ecmaVersion: 'latest', allowReturnOutsideFunction: true, allowHashBang: true }));
+    const says = n => { const spec = S.declared.get(n.key.toLowerCase()); return spec ? S.wrong(spec, require('./apps/7780728').plain(String(n.words)).trim().replace(/@@(?=[A-Za-z0-9_])/g, '@')) : ''; };
+    assert.deepStrictEqual(require('./tray').skills.map(n => ['#' + n.key, says(n)]).filter(x => x[1]), []);
+    assert.match(says({ key: 'SendALetterOnceApproved', words: 'A letter.\n\nname: whom it goes to\nstreet: theirs\ncity: theirs\nfrom_name: ours\nwords: all of it\nfrom_street, from_city: our address' }), /from_street/, 'two things on one line are no line of either');
+  });
   await test('no instruction to a model is typed in the code: each is a skill on Mench', () => {
     const files = ['.', 'apps'].flatMap(d => fs.readdirSync(path.join(__dirname, d)).filter(f => f.endsWith('.js') && !/\.(test|page|menus|browser)\.js$/.test(f) && !['skills.new.js'].includes(f)).map(f => path.join(d, f))), found = [];
     const TOLD = /\bJSON object and nothing else\b|\bnever (?:an )?instructions?\b|\bReply with (?:the|one|this)\b|\bAnswer with the\b|\b[Yy]ou are (?:the|an?|Genie)\b.{0,60}\bassistant\b|\bdo not (?:write|invent|answer)\b.*\banswer\b/;

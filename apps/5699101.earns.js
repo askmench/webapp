@@ -4,23 +4,24 @@
    home like them rests on: the agent that makes one is told it (apps/5699954.lookin.js), and so is the page that asks an owner about their home (apps/5699101.pages.js).
 
    A home   is a listing of a whole home: of one of the room types under @RoomTypesOfAWholeHome, since a room in somebody's home earns far less than one. One that is listed more than once is one home, and each of its stays
-            counts once: its listings close with one another and have as many bedrooms. It counts while one of its listings is on for Genie, active and shown to guests, and where its first stay began at least LEAST.nights ago
+            counts once (homesIn). It counts while one of its listings is on for Genie, active and shown to guests, and where its first stay began at least LEAST.nights ago
    earned   the fare of its stays alone, no cleaning and no taxes, over the nights it could be booked: from that first stay on, a year back at the most, without those its owner stayed there themselves, and those that another
             listing of the same place took, as a whole house does those of its suites
    too few  where fewer than LEAST.homes are alike, each in a place of its own, no number is said (`few`): a stranger who asks for an estimate is never told what one home earned
 
    The arithmetic of nights is the Pace Report's (apps/7930787.pace.js). */
-const mench = require('../interactions'), { made } = require('../memory'), P = require('./7930787.pace'), { joined } = require('./3900242'), { INCLUDE } = require('../ids');
+const mench = require('../interactions'), { made } = require('../memory'), P = require('./7930787.pace'), { joined, alike } = require('./3900242'), { INCLUDE } = require('../ids');
 const LEAST = require('../numbers')({ nights: 'NightsAnEstimateRestsOn', homes: 'HomesAnEstimateRestsOn' });
 const N = Number, YEAR = 365, MONTH = YEAR / 12, DAY = 86400000, WHOLE = 'RoomTypesOfAWholeHome';
 const cityOf = where => String(where || '').split(',')[0].trim(), low = s => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const round = v => { const k = v >= 1000 ? 50 : 10; return Math.round(v / k) * k; };      // an estimate is no invoice: the next 50, or the next 10 of a small one
 
-/** The listings of whole homes, those of one home together: [{ its: its listings, place: what stands for all that is listed of the same place }]. `whole`: the room types of a whole home, by name; null where nobody said which */
+/** The listings of whole homes, those of one home together: [{ its: its listings, the one with the most bedrooms first, place: what stands for all that is listed of the same place }]. `whole`: the room types of a whole home, by
+    name; null where nobody said which. Two that close one another are one home where they are of one size, or close with all the same others: a home that is offered with three bedrooms, and with two (alike, apps/3900242.js) */
 function homesIn(got, whole = null) {
-  const rooms = got.rooms || new Map(), is = l => { const has = rooms.get(l.id) || []; return !whole || !has.length || has.some(x => whole.has(low(x))); }, at = new Map(got.listings.filter(l => !l.multi && l.where && is(l)).map(l => [l.id, l])), out = new Map();
-  const shut = got.closes.filter(l => l.kind === 'CalendarSync' && at.has(l.a) && at.has(l.b)), home = joined(shut.filter(l => at.get(l.a).beds === at.get(l.b).beds)), place = joined(shut);
-  for (const l of at.values()) { const k = home(l.id), had = out.get(k); if (had) had.its.push(l); else out.set(k, { its: [l], place: place(l.id) }); } return [...out.values()];
+  const rooms = got.rooms || new Map(), is = l => { const has = rooms.get(l.id) || []; return !whole || !has.length || has.some(x => whole.has(low(x))); }, at = new Map(got.listings.filter(l => !l.multi && l.where && is(l)).map(l => [l.id, l]));
+  const shut = got.closes.filter(l => l.kind === 'CalendarSync' && at.has(l.a) && at.has(l.b)), place = joined(shut), more = alike([...at.values()].map(l => [l]), shut, () => null).map(x => x.homes.flat()), one = new Set(more.flat().map(l => l.id));
+  return [...more, ...[...at.values()].filter(l => !one.has(l.id)).map(l => [l])].map(its => ({ its: its.sort((a, b) => N(b.beds) - N(a.beds)), place: place(its[0].id) }));
 }
 /** Each home for itself, out of what the bookings say (paces, apps/3900176.js): [{ ids: its listings, place, city, beds, cur, nights: how many it could be booked, sold, rate, month }] */
 function each(got, whole = null) {
