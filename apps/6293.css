@@ -1,6 +1,0 @@
-.giflist { max-height: 320px; overflow-y: auto; overscroll-behavior: contain; margin-top: 8px; }
-.gifgrid { columns: 3 105px; column-gap: 6px; }
-.gifgrid button { display: block; width: 100%; margin: 0 0 6px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--hover); cursor: pointer; break-inside: avoid; }
-.gifgrid img { display: block; width: 100%; height: auto; }
-.gifgrid button:hover, .gifgrid button:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
-.gifby { margin: 8px 2px 0; font-size: 12px; font-weight: 700; color: var(--muted); }

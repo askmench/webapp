@@ -154,7 +154,7 @@
       + '<p class="wreach" id="wreach" aria-live="polite" hidden></p>'      // and who can read the intent, where it is kept to spaces (whoReach)
       // a new intent is named when it is done: its hashtag comes up under this row at the first press of Publish, and what its writer's AI suggests for it
       + (draft.edit ? '<div class="naming" id="naming" hidden><div class="refs" id="refs"></div></div>' : '<div class="naming" id="naming" hidden>' + tagLine() + '<div class="tagai" id="tagai" aria-live="polite"></div><div class="refs" id="refs"></div></div>')      // an edit is read for the entities it names too (readEdit)
-      + '<div class="emo" id="emo" hidden></div><div class="emo" id="gif" hidden></div></div></div></form>';
+      + '<div class="emo" id="emo" hidden></div></div></div></form>';
   }
   // A poll's options, under the question: two to ten, one answer or several
   const pollIn = () => !draft.poll ? '' : '<fieldset class="pollset"><legend>' + coverIcon(choiceForm(draft.poll.multi).cover, 'list-check') + ' ' + esc(choiceForm(draft.poll.multi).name) + '</legend>'

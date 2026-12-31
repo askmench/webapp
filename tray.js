@@ -60,12 +60,16 @@ module.exports = {
   /** @type {any[][]} */ links: [...law.links
   ],
   /** @type {any[][]} */ named: [],
-  /** @type {any[][]} */ apart: [],
+  /** @type {any[][]} */ apart: [
+    // no GIFs of GIPHY in the window New any more
+    ['NewNoteAdd', 'NewNoteGIF']],
   /** @type {any[][]} */ moved: [],
   /** @type {any[][]} */ merged: [],
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
-  /** @type {any[]} */ changes: [...law.changes
+  /** @type {any[]} */ changes: [
+    { handle: 'GIPHY', was: 'A library of GIFs. Connect it with the API key of an app made at developers.giphy.com and assign it to a site: GIF is in the plus of the New window there, and what a member picks is shown in the intent. The member\'s own browser searches GIPHY, as GIPHY asks, so its key is handed to the members who open the picker.', now: 'A library of GIFs: moving pictures of a few seconds, each with an address of its own.' },
+...law.changes
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [...law.skills,

@@ -1,5 +1,5 @@
 // App 3900164 on mench.com: Connectors (@Connectors, born @PMSImporter). The connection a site uses. A site's own texts, its
-// own email, its files and the GIFs of its intents each go through a connection made in Connectors, and Mench says which:
+// own email and its files each go through a connection made in Connectors, and Mench says which:
 //
 //   a site uses a connection by following it     a Follow link from the site's own entity to the connection (entity_in the
 //                                                connection, entity_out the site), written by whoever may choose it: the same
@@ -26,7 +26,7 @@ const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const PHONE = /^\+[1-9]\d{6,14}$/;
 
 // What a site's own work goes through: [what it is for, the app as its connector is born]
-const USES = { texts: 'twilio', email: 'AWS', files: 'AWS', payments: 'Paypal', gifs: 'GIPHY' };
+const USES = { texts: 'twilio', email: 'AWS', files: 'AWS', payments: 'Paypal' };
 
 module.exports = ({ q, pool, pub, pms, asks = async (me, action) => may(me, action), who, home, moved = () => {}, fresh = async () => {}, log = () => {} }) => {
   const { Say, Refuse } = pub;
@@ -62,7 +62,7 @@ module.exports = ({ q, pool, pub, pms, asks = async (me, action) => may(me, acti
     const want = String(connection || '').replace(/^@/, '').toLowerCase(); await fresh();      // a connection made a moment ago is known: it is assigned to the home space as it is made
     let found = null, app = '';
     for (const bornAs of new Set(Object.values(USES))) { const c = (await read(bornAs)).conns.find(x => x.handle.toLowerCase() === want); if (c) { found = c; app = bornAs; break; } }
-    if (!found) throw new Say(Sx('SayASiteUsesAConnectionOfTwilioAmazonWebService50wo', "{A site} uses {a connection} of {Twilio}, {Amazon Web Services}, {PayPal} or {GIPHY} that belongs to {a space}, made by whoever may choose what {a site} uses"));
+    if (!found) throw new Say(Sx('SayASiteUsesAConnectionOfTwilioAmazonWebService0z27', "{A site} uses {a connection} of {Twilio}, {Amazon Web Services} or {PayPal} that belongs to {a space}, made by whoever may choose what {a site} uses"));
     // the number texts go out from: asked of a Twilio connection alone, and nothing for any other
     const number = app === 'twilio' ? String(from || '').replace(/[\s().-]/g, '') : '';
     if (number && !PHONE.test(number)) throw new Say(Sx('SayWriteTheNumberTextsGoOutFromInFullWithItsCou6f5s', "Write the number texts go out from in full, with its country code: +17785550123"));

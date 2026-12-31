@@ -56,7 +56,7 @@ const MENUS = Object.assign({
 }, ...fs.readdirSync(__dirname).filter(f => /^\d+\.menus\.js$/.test(f)).map(f => require('./' + f)));
 // The bar of the New window (apps/44403.page.js) has several levels, and its entries do things by themselves: the code
 // knows these by the handles they were born with, and whatever else somebody places in it is referenced when it is pressed.
-const BARS = { NewNoteMenu: ['NewNoteAdd', 'NewNoteUpload', 'NewNoteToSource', 'NewNoteToNote', 'NewNoteEmoji', 'NewNoteGIF', 'NewNoteReply', 'NewNoteAIReplies', 'NewNoteWho', 'NewNoteAsAnswered', 'NewNotePublic', 'NewNoteForTeam', 'NewNoteJustMe'],
+const BARS = { NewNoteMenu: ['NewNoteAdd', 'NewNoteUpload', 'NewNoteToSource', 'NewNoteToNote', 'NewNoteEmoji', 'NewNoteReply', 'NewNoteAIReplies', 'NewNoteWho', 'NewNoteAsAnswered', 'NewNotePublic', 'NewNoteForTeam', 'NewNoteJustMe'],
   // how the AI an intent asks is to answer it, in groups small enough to choose from on a phone. A command is one because it stands under @AICommands: here is only where the window shows it
   AICommandGroups: ['CommandsOfLength', 'CommandsOfStyle', 'CommandsOfThinking', 'CommandsOfCost', 'CommandsOfTools', 'CommandsOfSeveral', 'CommandsOfMore'] };
 // lists the page reads its own way, so the reading stops at them: long ones, or ones that differ from one member to the next

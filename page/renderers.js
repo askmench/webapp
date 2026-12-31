@@ -29,9 +29,9 @@
   const isVideo = u => /\.(mp4|webm|mov)(\?|$)/i.test(u);
   /* Whoever keeps a picture learns from its address that the intent was opened, by whom it was asked for, and whatever words were put
      in the address: an AI model that a web page took over could send out what it was told that way. So a line that is the address
-     of a picture or a video loads by itself only where Mench keeps the file, or a connector made for pictures lends it
-     (LEGEND.pics, from the server). Any other waits for a press, and says whose it is. */
-  const picOurs = u => { try { const { hostname: h } = new URL(u); return h === location.hostname || (LEGEND.pics || []).some(p => p.includes('/') ? u.startsWith(p) : h === p || h.endsWith('.' + p)); } catch (e) { return false; } };
+     of a picture or a video loads by itself only where Mench keeps the file (LEGEND.pics, from the server). Any other waits for a
+     press, and says whose it is. */
+  const picOurs = u => { try { const { hostname: h } = new URL(u); return h === location.hostname || (!!LEGEND.pics && u.startsWith(LEGEND.pics)); } catch (e) { return false; } };
   const picHost = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
   const picWaits = u => '<p class="picwait"><button type="button" class="btn small line" data-picwait="' + esc(u) + '" title="' + esc(u.slice(0, 300)) + '">' + icon(isVideo(u) ? 'film' : 'image') + ' '
     + (isVideo(u) ? Hx('SayShowTheVideoFrom6oxd', "Show the video from {}", esc(picHost(u))) : Hx('SayShowThePictureFrom9fo6', "Show the picture from {}", esc(picHost(u)))) + '</button></p>';

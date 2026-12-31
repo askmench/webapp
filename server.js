@@ -798,7 +798,7 @@ async function legendRead() {
   const data = { words, said: await saidNow().catch(e => { console.error('[words] ' + e.message); return {}; }), terms: await meantNow().catch(e => { console.error('[words] ' + e.message); return {}; }), statsEvery: num(LEGEND.stats, 2000, 600000, 8000), perPage: num(LEGEND.perPage, 5, 200, 34),
     codeSeconds: num(LEGEND.codeSeconds, 60, 3600, 600), nameMax: num(LEGEND.nameMax, 20, 400, 233), nameMin: num(LEGEND.nameMin, 1, 20, 2), most: { ...LENGTHS },
     menus: await manage.menus(),
-    pics: [media.home(), ...pms.pictures].filter(Boolean),      // where a picture whose address an intent holds is loaded from by itself (page/renderers.js, picOurs)
+    pics: media.home() || undefined,      // where a picture whose address an intent holds is loaded from by itself (page/renderers.js, picOurs)
     // the left menu, as Mench lists it under @LeftMenu (apps/3904759.js). `key`: what this code calls the entry, where it has a name for it; `page`: it has a view of its own, so that a menu can lead to it
     ids: { INCLUDE: ID.INCLUDE, SINGLE: ID.SINGLE, MULTI: ID.MULTI, pays: PAYPAL_FORMS },      // the few entities the page itself tells apart (ids.js)
     leftMenu: (await leftmenu.list(q).catch(e => { console.error('[menu] ' + e.message); return []; })).map(e => ({ born: e.born, key: keyById.get(e.id) || '', handle: e.handle, name: e.name, cover: e.cover, about: e.about, href: '/' + String(e.handle).toLowerCase(),
@@ -1865,7 +1865,6 @@ const pms = require('./apps/3900164')({ errands: { create: (site, me, body, form
     require('./apps/20326')({ base: standIn('PMS_BASE_STRIPE') }),
     // the accounts a site's own email, files and payments go through (apps/19997.js, apps/6290.js)
     require('./apps/19997')({ endpoint: standIn('PMS_BASE_AWS') ? () => standIn('PMS_BASE_AWS') : undefined }), require('./apps/6290')({ base: standIn('PMS_BASE_PAYPAL'), sandbox: standIn('PMS_BASE_PAYPAL_SANDBOX') }),
-    require('./apps/6293')({ base: standIn('PMS_BASE_GIPHY') }),      // the GIFs of the New window (apps/6293.js)
     require('./apps/7964246')({ base: standIn('PMS_BASE_SAID') }),      // Claude Code, which writes down how an app is asked that somebody connects first (apps/7964246.js, apps/3900164.builds.js)
     require('./apps/5700030')({ base: standIn('PMS_BASE_RENDER') }), require('./apps/3303')({ base: standIn('PMS_BASE_GITHUB'), tokenUrl: standIn('PMS_TOKEN_GITHUB'), authUrl: standIn('PMS_AUTH_GITHUB') }),
     // AI tool apps: any MCP server a member connects by its address. Its tools are what an AI app a member asks calls through the
@@ -1937,10 +1936,8 @@ async function readFileStore(why) {
 }
 // What a site's follow of a connection is for, as the page says it: by the app the connection is of
 const USED_FOR = Object.entries(uses.USES).reduce((of, [what, app]) => ({ ...of, [app]: [...(of[app] || []), what] }), {});
-// The GIFs of the New window: offered where a GIPHY connection serves the site, and what the picker asks with (apps/6293.js)
-const gifsFor = require('./apps/6293').pickerOf({ uses, pms }), gifsOn = async site => !!site && !!((await uses.of('GIPHY', site.id).catch(() => null)) || {}).conn;
 // the site as a page is told it: with what a connection of its own, or the home site's, lets an intent hold (paypal: this domain has a PayPal connection of its own, so its PayPal forms are offered)
-const siteSaid = async site => ({ ...site, discovers: await discoveryApps.on(site.id, HOME.id).catch(() => ''), paypal: await paypalOn(site).catch(() => false), gifs: await gifsOn(site).catch(() => false) });
+const siteSaid = async site => ({ ...site, discovers: await discoveryApps.on(site.id, HOME.id).catch(() => ''), paypal: await paypalOn(site).catch(() => false) });
 // What a member connected, as the page of an app and the list of every connection draw it; `only`: to one app alone
 const connectionsAt = async (site, me, req, only = '') => ({ ...(await pms.state(site, me, only)), where: cameAt(req), loops: me ? await loopsNaming(me).catch(() => ({})) : {}, uses: await usesSaid(site, me).catch(() => null) });
 // ...with which connections a site could use, for whoever may choose one, and which this site uses now
@@ -3536,7 +3533,6 @@ const READS = new Map(Object.entries({
     contextserver: async (site, me, arg) => arg('give') ? told(ctxServer.give(site, me, { for: arg('for') || '', about: arg('about') || '', key: arg('key') || '' })) : me.viaKey ? { signin: true } : arg('works') ? ctxServer.works(me) : ctxServer.page(site, me, { key: arg('key') || 0 })      // what a key of the member is given (give=1), or the member's own page
   },
   here: {
-    gifs: site => gifsFor(site),                                            // what the GIF picker asks GIPHY with, from the member's own browser (apps/6293.js)
     mydata: (site, me) => told(myData.state(site, me)), 'mydata/chats': (site, me, arg) => told(myData.chats(me, some(arg, 'before', 'n'))), 'mydata/memory': (site, me) => told(myData.memory(site, me)), 'mydata/erase': (site, me, arg) => told(erasing.preview(me, arg('entity'))), 'mydata/chat': (site, me, arg) => told(myData.conversation(site, me, arg('intent'))),
     goals: (site, me, arg) => told(goals.page(me, some(arg, 'space', 'who', 'add', 'like'))), businessmodel: (site, me, arg) => told(canvas.page(me, some(arg, 'space', 'from'))),
     shareresults: (site, me) => shareApp.page(site, me),

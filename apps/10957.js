@@ -30,7 +30,7 @@ const narrower = (/** @type {string} */ a, /** @type {string} */ b) => (WIDE.ind
 const STEP = /** @type {Record<string, Record<string, string>>} */ ({
   Do: { preview: 'intents', sendpreview: 'intents', naming: 'intents', drafts: 'intents', new: 'intents', 'ai/read': 'intents', 'ai/things': 'intents', 'ai/hashtag': 'intents', shown: 'seen', 'login/start': 'login', 'login/verify': 'login',
     'ai/disconnect': 'ai/connect', 'pms/signin': 'pms/connect', 'pms/remove': 'pms/connect', pins: 'leftmenu' },
-  See: { legend: 'me', menucounts: 'me', widgets: 'me', fonts: 'me', mine: 'me', points: 'me', writemenu: 'me', formsettings: 'me', handle: 'me', gifs: 'me', source: 'intent', tree: 'intent', readers: 'intent', names: 'entity', handles: 'entity', glance: 'entity', peek: 'entity',
+  See: { legend: 'me', menucounts: 'me', widgets: 'me', fonts: 'me', mine: 'me', points: 'me', writemenu: 'me', formsettings: 'me', handle: 'me', source: 'intent', tree: 'intent', readers: 'intent', names: 'entity', handles: 'entity', glance: 'entity', peek: 'entity',
     order: 'entity', searchguide: 'search', suggest: 'search', numbers: 'stats', connect: 'agents', apidocs: 'keys', pins: 'leftmenu', forest: 'discover' } });
 const ALWAYS = new Set(['maydologin', 'maydologout', 'mayseeme', 'mayseeintent', 'mayseeentity']);
 /** the handle, in lower case, that the entity of a thing is born with @param {string} kind @param {string} of */
