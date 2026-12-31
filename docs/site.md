@@ -194,6 +194,7 @@ An intent is typed in Markdown and shown as it, wherever its words are shown (`r
 - **In a chat** a line is somebody's own way of writing ("# 5 is broken"): there only words and lists are read so (`few`).
 - **A title is plain words in every list** (`bare` in `publish.js`), and as it was typed on the page of the intent and in a chat (`head` of a card).
 - **What leaves Mench shows it too**: an email with an intent's words, a copy somebody shared, a Word file (`blocksOf` and `blockHtml` in `apps/7694844.outside.js`).
+- **The phone apps read it the same way**: `Markdown.swift` and `Markdown.kt` on the branch `phones`, tried with the lines of `page/markdown.test.js`. What changes here changes there.
 - **Nothing typed is ever HTML**: all of it is made safe before a mark is read, and a link leads to https, http or a page of this site alone. `page/markdown.test.js` holds it.
 
 ## A picture from another site waits for a press
