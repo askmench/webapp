@@ -107,6 +107,11 @@ extension View { func rule() -> some View { overlay(alignment: .top) { ink("line
     }
     static func hour(_ h: String) -> String { Moment(day: "2026-06-01", hour: h).date(in: .current)?.formatted(date: .omitted, time: .shortened) ?? h }
     static func at(_ m: Moment) -> String { day(m.day) + (m.hour.map { ", " + hour($0) } ?? "") }
+    /// when a task is, in one line: a day with its hours, or from one to another. Where only its beginning or its end is said, which of them it is
+    static func whole(_ w: World, _ t: Todo) -> String {
+        if let a = t.start, let b = t.due { return a.day == b.day ? [day(a.day), span(t)].filter { !$0.isEmpty }.joined(separator: ", ") : at(a) + " – " + at(b) }
+        guard let m = t.at else { return "" }; return [w.name(w.k(t.start != nil ? "start" : "due")), at(m)].filter { !$0.isEmpty }.joined(separator: ": ")
+    }
     /// when something was said: the hour today, the day before that
     static func ago(_ time: String) -> String { let f = ISO8601DateFormatter(); guard let d = Phone.clock.date(from: time) ?? f.date(from: time) else { return "" }; return ago(d) }
     static func ago(_ d: Date) -> String { Calendar.current.isDateInToday(d) ? d.formatted(date: .omitted, time: .shortened) : d.formatted(.dateTime.day().month(.abbreviated)) }

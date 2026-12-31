@@ -75,7 +75,7 @@ import java.time.LocalDateTime
             item { Column(Modifier.padding(horizontal = 16.dp)) {
                 Text(t.title, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) { State(w, t.state, 18); Text(w.name(t.state), Modifier.padding(start = 8.dp), fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
-                listOfNotNull(t.start?.let { said("starts", Say.at(it)) }, t.due?.let { said("dueat", Say.at(it)) }).forEach { Text(it, Modifier.padding(top = 4.dp), color = ink(if (w.late(t, LocalDateTime.now())) "red" else "ink"), fontSize = 16.sp) }
+                if (t.at != null) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) { val color = ink(if (w.late(t, LocalDateTime.now())) "red" else "ink"); Icon("far fa-clock", 17.sp, color); Text(Say.whole(w, t), Modifier.padding(start = 9.dp), color = color, fontSize = 16.sp) }
                 t.home?.let { h -> Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) { Cover(h, 44.dp); Column(Modifier.padding(start = 12.dp)) { Text(h.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold); if (h.bio.isNotEmpty()) Quiet(h.bio) } } }
                 Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { if (t.people.isEmpty()) Quiet(said("nobody")) else t.people.forEach { Cover(it, 30.dp, true); Quiet(it.name) } }
                 val about = w.words(p); if (about.isNotEmpty()) { var whole by remember { mutableStateOf(false) }; val long = about.length > 260 || about.count { it == '\n' } > 6

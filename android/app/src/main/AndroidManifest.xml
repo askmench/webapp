@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
-    <application android:label="${name}" android:icon="@drawable/icon" android:theme="@style/Phone" android:allowBackup="false" android:dataExtractionRules="@xml/kept" android:usesCleartextTraffic="${clear}">
+    <application android:label="${name}" android:icon="@mipmap/icon" android:theme="@style/Phone" android:allowBackup="false" android:dataExtractionRules="@xml/kept" android:usesCleartextTraffic="${clear}">
         <activity android:name=".Main" android:exported="true" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
             <!-- a link of the site opens the app: the site says so itself, in /.well-known/assetlinks.json -->

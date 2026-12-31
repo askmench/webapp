@@ -27,7 +27,7 @@ import SwiftUI
         func own(_ name: String) -> String { Bundle.main.url(forResource: name, withExtension: "json").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "" }
         // what the app was made with, until the site has said it anew
         dress(own("site"), own("words")); dress(store.said("site"), store.said("words"))
-        signed = site.signedIn; at = Double(store.said("at")).map(Date.init(timeIntervalSince1970:)) ?? .distantPast; last = store.did().last.flatMap { Phone.clock.date(from: $0.at) } ?? .distantPast; again()
+        signed = site.signedIn; at = Double(store.said("at")).map(Date.init(timeIntervalSince1970:)) ?? .distantPast; last = store.did().last.flatMap { Phone.clock.date(from: $0.at) } ?? .distantPast      // (what it holds is read by `again`, once it is there for all who ask it for a word)
     }
     private func dress(_ site: String, _ words: String) { if !words.isEmpty { self.words = Store.read(words).compactMapValues { $0 as? String } }; if !site.isEmpty { look = Look(Store.read(site)) } }
     /// a word of the app, as Mench has it today, with what stands in its {}

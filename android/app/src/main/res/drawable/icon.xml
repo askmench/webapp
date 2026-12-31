@@ -1,5 +1,0 @@
-<!-- The icon of an app whose kit brings none of its own -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item><shape><solid android:color="#FF111827" /></shape></item>
-    <item android:drawable="@drawable/mark" android:gravity="center" android:width="60dp" android:height="60dp" />
-</layer-list>

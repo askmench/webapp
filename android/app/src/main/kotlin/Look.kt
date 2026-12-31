@@ -139,6 +139,9 @@ object Say {
     fun hour(h: LocalTime): String = h.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
     fun day(d: LocalDate, today: LocalDate = LocalDate.now()): String = when (d) { today -> Phone.say("today"); today.plusDays(1) -> Phone.say("tomorrow"); else -> d.format(DateTimeFormatter.ofPattern(if (d.year == today.year) "EEEE, d MMMM" else "EEEE, d MMMM yyyy")) }
     fun at(m: Moment): String = day(m.day) + (m.hour?.let { ", " + hour(it) } ?: "")
+    /** when a task is, in one line: a day with its hours, or from one to another. Where only its beginning or its end is said, which of them it is */
+    fun whole(w: World, t: Task): String { val a = t.start; val b = t.due
+        return if (a != null && b != null) { if (a.day == b.day) listOf(day(a.day), span(t)).filter { it.isNotEmpty() }.joinToString(", ") else at(a) + " – " + at(b) } else (a ?: b)?.let { listOf(w.name(w.k(if (a != null) "start" else "due")), at(it)).filter { x -> x.isNotEmpty() }.joinToString(": ") } ?: "" }
     /** when something was said: the hour today, the day before that */
     fun ago(time: String): String = try { val t = Instant.parse(time).atZone(ZoneId.systemDefault()); if (t.toLocalDate() == LocalDate.now()) hour(t.toLocalTime()) else t.format(DateTimeFormatter.ofPattern("d MMM")) } catch (e: Exception) { "" }
     fun span(t: Task): String = listOfNotNull(t.start, t.due).let { l -> if (l.size == 2 && l[0].day == l[1].day) listOfNotNull(l[0].hour, l[1].hour).joinToString(" – ", transform = ::hour) else l.firstOrNull()?.hour?.let(::hour) ?: "" }

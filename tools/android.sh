@@ -1,6 +1,7 @@
 #!/bin/bash
 # The walk through the Android app, on the emulator that runs here, and its screens as pictures in the log (tools/seen.sh). What Mench is, in full: https://mench.com/about
 node trial/site.js 8787 > /tmp/site.log 2>&1 &
+adb reverse tcp:8787 tcp:8787      # (the machine it runs on answers for the site)
 cd android/app/build/outputs/apk && adb install -r -g debug/app-debug.apk && adb install -r androidTest/debug/app-debug-androidTest.apk
 adb shell appops set com.mench.phone.trial SCHEDULE_EXACT_ALARM allow
 adb shell am instrument -w com.mench.phone.trial.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/walk.log | head -60

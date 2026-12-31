@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -39,6 +41,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import java.time.Instant
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** A page over the menu */
@@ -115,7 +118,8 @@ class Main : ComponentActivity() {
 }
 /** what waits here, and since when there is no signal */
 @Composable fun Waits(w: World) {
-    val n = w.did.size; if (Phone.signal && n == 0) return
+    // (what goes out at once is not worth a line: one stands here where there is no signal, or where something has waited for a while)
+    val n = w.did.size; var long by remember { mutableStateOf(false) }; LaunchedEffect(n > 0) { long = false; if (n > 0) { delay(8000); long = true } }; if (Phone.signal && !(n > 0 && long)) return
     Text(listOfNotNull(if (Phone.signal) null else said("offline", Say.ago(Instant.ofEpochMilli(Phone.at).toString())), if (n > 0) said("waiting", n) else null).joinToString(". "), Modifier.fillMaxWidth().background(ink("soft")).padding(horizontal = 16.dp, vertical = 8.dp).testTag("waits"), fontSize = 14.sp)
 }
 /** the top of a page over the menu: its name, and the way back */
@@ -132,7 +136,8 @@ class Main : ComponentActivity() {
     var contact by remember { mutableStateOf("") }; var code by remember { mutableStateOf("") }; var ticket by remember { mutableStateOf("") }; var no by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }; val go = rememberCoroutineScope()
     fun next() { if (busy || (if (ticket.isEmpty()) contact else code).isBlank()) return; busy = true; no = ""; go.launch { if (ticket.isEmpty()) Phone.code(contact.trim()).let { (t, why) -> ticket = t; no = why } else no = Phone.enter(contact.trim(), code, ticket); busy = false } }
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-        if (Phone.look.logo.isNotEmpty()) Picture(Phone.look.logo, Modifier.size(84.dp).clip(RoundedCornerShape(18.dp)), 400) else Icon("far fa-anchor", 48.sp)
+        // (the picture the site wears on Mench. One that wears an icon or an emoji there shows what the app itself wears)
+        val logo = Phone.look.logo; val as_ = Modifier.size(84.dp).clip(RoundedCornerShape(18.dp)); if (logo.startsWith("http") || logo.startsWith("/")) Picture(logo, as_, 400) else Image(painterResource(R.drawable.logo), null, as_)
         Text(Phone.called, Modifier.padding(top = 18.dp, bottom = 28.dp), fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         if (ticket.isEmpty()) OutlinedTextField(contact, { contact = it }, Modifier.fillMaxWidth().testTag("contact"), label = { Text(said("address")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Go, autoCorrectEnabled = false), keyboardActions = KeyboardActions { next() }, shape = RoundedCornerShape(12.dp))
         else OutlinedTextField(code, { code = it.filter(Char::isDigit).take(8) }, Modifier.fillMaxWidth().testTag("code"), label = { Text(said("code")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Go), keyboardActions = KeyboardActions { next() }, shape = RoundedCornerShape(12.dp))

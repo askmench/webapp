@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -62,10 +63,10 @@ import kotlinx.coroutines.withContext
         Text(said("nocamera"), color = Color.White, fontSize = 17.sp, textAlign = TextAlign.Center); Spacer(Modifier.height(20.dp)); Button({ context.startActivity(AndroidIntent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }) { Text(said("settings")) }
         TextButton({ Way.back() }) { Text(said("cancel"), color = Color.White) } } }; return }
     val shot = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build() }; val view = remember { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE } }
-    var photos by remember { mutableStateOf(had) }; var busy by remember { mutableStateOf(false) }
+    var photos by remember { mutableStateOf(had) }; var busy by remember { mutableStateOf(false) }; var ready by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { val all = ProcessCameraProvider.awaitInstance(context); withContext(Dispatchers.Main) { all.unbindAll(); val preview = Preview.Builder().build().apply { surfaceProvider = view.surfaceProvider }
-        try { all.bindToLifecycle(owner, if (all.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA, preview, shot) } catch (e: Exception) { android.util.Log.w("mench", "no camera: ${e.message}") } } }
-    fun take() { if (busy || photos.size >= most) return; busy = true
+        try { all.bindToLifecycle(owner, if (all.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA, preview, shot); ready = true } catch (e: Exception) { android.util.Log.w("mench", "no camera: ${e.message}") } } }
+    fun take() { if (busy || !ready || photos.size >= most) return; busy = true
         shot.takePicture(ContextCompat.getMainExecutor(context), object : ImageCapture.OnImageCapturedCallback() {
             override fun onCaptureSuccess(image: ImageProxy) { photos = photos + Shot.keep(image); busy = false }
             override fun onError(e: ImageCaptureException) { android.util.Log.w("mench", "not taken: ${e.message}"); busy = false }
@@ -76,7 +77,7 @@ import kotlinx.coroutines.withContext
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0x88000000)).navigationBarsPadding().padding(16.dp)) {
             if (photos.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(bottom = 14.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { photos.forEach { f -> Picture(f, Modifier.size(60.dp).clip(RoundedCornerShape(8.dp)).pressed { photos = photos - f }, 200) } }
             Box(Modifier.fillMaxWidth()) {
-                Box(Modifier.align(Alignment.Center).size(76.dp).clip(CircleShape).border(4.dp, Color.White, CircleShape).padding(9.dp).clip(CircleShape).background(if (busy) Color.Gray else Color.White).pressed(::take).testTag("shot").semantics { contentDescription = Phone.say("photo") })
+                Box(Modifier.align(Alignment.Center).size(76.dp).clip(CircleShape).border(4.dp, Color.White, CircleShape).padding(9.dp).clip(CircleShape).background(if (busy || !ready) Color.Gray else Color.White).pressed(::take).testTag("shot").semantics { contentDescription = Phone.say("photo"); if (!ready) disabled() })
                 if (photos.isNotEmpty()) TextButton({ Way.back(); done(photos) }, Modifier.align(Alignment.CenterEnd).testTag("use")) { Text(said("use") + "  " + photos.size, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
             }
         }

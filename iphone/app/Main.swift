@@ -30,7 +30,7 @@ struct Viewed: Identifiable { let url: String; var id: String { url } }
 }
 
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
-    func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool { UNUserNotificationCenter.current().delegate = self; Background.known(); return true }
+    func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool { UNUserNotificationCenter.current().delegate = self; Phone.shared.again(); Background.known(); return true }
     func application(_ a: UIApplication, handleEventsForBackgroundURLSession id: String, completionHandler: @escaping () -> Void) { Uploads.one.woke = completionHandler; _ = Uploads.one.session }
     func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .sound, .list] }
     func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async { let t = r.notification.request.content.userInfo["task"] as? Int ?? 0; await MainActor.run { if t > 0 { Way.shared.address = "task:\(t)"; Way.shared.follow(Phone.shared.world) } } }
@@ -79,8 +79,9 @@ private struct Frame: View {
 }
 /// what waits here, and since when there is no signal
 struct Waits: View {
-    let w: World; private var phone: Phone { Phone.shared }
-    var body: some View { let n = w.did.count; if !phone.signal || n > 0 { Text([phone.signal ? nil : said("offline", Say.ago(phone.at)), n > 0 ? said("waiting", n) : nil].compactMap { $0 }.joined(separator: ". ")).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 8).background(ink("soft")).accessibilityIdentifier("waits") } }
+    let w: World; private var phone: Phone { Phone.shared }; @State private var long = false
+    // (what goes out at once is not worth a line: one stands here where there is no signal, or where something has waited for a while)
+    var body: some View { let n = w.did.count; ZStack { if !phone.signal || (n > 0 && long) { Text([phone.signal ? nil : said("offline", Say.ago(phone.at)), n > 0 ? said("waiting", n) : nil].compactMap { $0 }.joined(separator: ". ")).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 8).background(ink("soft")).accessibilityIdentifier("waits") } }.task(id: n > 0) { long = false; if n > 0 { try? await Task.sleep(for: .seconds(8)); long = !Task.isCancelled } } }
 }
 
 // MARK: who it is
@@ -89,7 +90,8 @@ private struct SignIn: View {
     private func next() { guard !busy, !blank(ticket.isEmpty ? contact : code) else { return }; busy = true; no = ""; Task { if ticket.isEmpty { (ticket, no) = await phone.code(contact.trimmingCharacters(in: .whitespaces)) } else { no = await phone.enter(contact.trimmingCharacters(in: .whitespaces), code, ticket) }; busy = false; typing = true } }
     var body: some View {
         ScrollView { VStack(spacing: 14) {
-            if phone.look.logo.isEmpty { Icon("far fa-anchor", 48) } else { Picture(url: phone.look.logo, wide: 400).frame(width: 84, height: 84).clipShape(RoundedRectangle(cornerRadius: 18)) }
+            // (the picture the site wears on Mench. One that wears an icon or an emoji there shows what the app itself wears)
+            ZStack { if phone.look.logo.hasPrefix("http") || phone.look.logo.hasPrefix("/") { Picture(url: phone.look.logo, wide: 400) } else { Image("Logo").resizable() } }.frame(width: 84, height: 84).clipShape(RoundedRectangle(cornerRadius: 18)).accessibilityHidden(true)
             Text(phone.look.name).font(.largeTitle.bold()).multilineTextAlignment(.center).padding(.bottom, 14)
             if ticket.isEmpty { TextField(said("address"), text: $contact).keyboardType(.emailAddress).textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.go).onSubmit(next).modifier(Boxed()).focused($typing).accessibilityIdentifier("contact") }
             else { TextField(said("code"), text: $code).keyboardType(.numberPad).textContentType(.oneTimeCode).modifier(Boxed()).focused($typing).accessibilityIdentifier("code") }
