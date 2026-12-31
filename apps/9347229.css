@@ -7,7 +7,7 @@
 .lawask textarea { flex: 1; min-width: 0; resize: vertical; }
 .lawnote { margin: 8px 0 18px; }
 .lawtry .pfchip, .lawqs .pfchip { white-space: normal; text-align: left; border-radius: 16px; }
-.lawpg .lawtabs { margin: 0 -16px 12px; padding: 10px 16px; border-block: 1px solid var(--line); }
+.lawpg .lawtabs { margin: 0 -16px 12px; }
 .lawsec { margin: 22px 0 0; }
 .lawsec h2 { margin: 0 0 4px; font-size: 17px; }
 .lawsec h2 small, .lawans h3 small, .lawpg .pfchip small { font-weight: 400; opacity: .65; }
