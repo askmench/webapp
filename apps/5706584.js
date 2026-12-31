@@ -21,7 +21,7 @@ const RANK_RULE = {
   // (where the writer chose the things before publishing, the intent references them already: they are the set, and the model that goes first only says what the intent tells of each)
   list: r => r.given ? skill.both('GatherTheFactsToRankBy', { ...sized(), asked: r.asked, others: r.asked > 1, count: r.given.length }).system : skill('ListTheThingsToRank', { ...sized(), asked: r.asked, others: r.asked > 1 }),
   rank: () => skill.both('RankTheSameThings', {}).system, sum: () => skill.both('SumUpEveryRanking', {}).system };
-module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, settings, OPEN, GRANTED, LIMITS, budgetOf, harnessOf, turnOf, guardOf, treeOf, toldFor, shapeOf,
+module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, settings, OPEN, GRANTED, LIMITS, budgetOf, harnessOf, turnOf, guardOf, treeOf, toldFor, toldAgent, shapeOf,
   askedBy, picksOf, candidates, keepOf, failedAt, titles, POLICY, answer, last, apps, held, latest, manySays, write, add, protocol, standsNow, marks,
   spacesFor, sharedFor, asked, writersOf, fields, spentSays, agents, askedOf }) => {
   const { Say } = pub;
@@ -110,7 +110,7 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
   const namesBox = async intentId => { const id = (await idsOf(q, [harness.BORN.sandbox]))[harness.BORN.sandbox]; return !!id && (await mench.links(q, { intent_in: intentId, entity_in: id, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length > 0; };
   // One step, answered in a reply to the intent that set the run off: by the AI app or the version the step names, else the one the workflow names beside @AIWorkflow, else the model the rules
   // choose for this step (by what it is and the AI commands it references). { came: the answer } or { why: in words }.   also: what it is told of the workflow and the steps before it
-  async function flowStep(site, me, { run, w, input, step, words, also, ids, says, n, may }) {
+  async function flowStep(site, me, { run, w, input, step, words, also, refs, except, ids, says, n, may }) {
     const m = await marks(), set = await harnessOf(me, input.id), f = await fields(), b = await budgetOf(me, f, set), keep = await keepOf(input.id, m); if (b.state === 'spent') return { why: await spentSays(b) };
     if (keep === null) return { why: Sx('SayThisIntentCarriesALimitAnAnswerCouldNotKeepS4i4m', "This {intent} carries a limit an answer could not keep, so nothing was asked") };
     if (!may()) return { why: manySays() };
@@ -126,14 +126,14 @@ module.exports = ({ q, readers, openBody, pub, filesOf, log, pms, pool, things, 
       app = r.pick.the; h = r.pick.h; policy = r.policy; auto = harness.autoSays(r, s.w, r.pick.name, 0, (await titles([POLICY[r.policy]]))[POLICY[r.policy]]);
     }
     const stopped = await sharedStop(h, f); if (stopped) return { why: stopped };
-    const came = await answer(site, me, input, app, h, { m, keep, via: { teamSaid: also, teamIds: ids, flow: says, run, actIntent: step, ...(auto ? { auto } : {}), fallback: set.fallback, policy, ...box } }).catch(e => { log('[ai] a step of the workflow #' + w.hashtag + ' was not answered: ' + String(e && e.message || e).slice(0, 160)); return null; });
+    const came = await answer(site, me, input, app, h, { m, keep, via: { teamSaid: also, teamIds: ids, flow: says, run, actIntent: step, stepWords: words, stepRefs: refs, stepExcept: except, ...(auto ? { auto } : {}), fallback: set.fallback, policy, ...box } }).catch(e => { log('[ai] a step of the workflow #' + w.hashtag + ' was not answered: ' + String(e && e.message || e).slice(0, 160)); return null; });
     return came ? { came } : { why: harness.flowStopSays(n) };
   }
 
   // A2A agents (apps/5707369.a2aout.js): an intent that names an agent its writer connected is sent to that agent, and what the
   // agent answers is an intent like any answer. No AI app is asked for it, and no token is spent.
   const agentsOut = pms ? require('./5707369.a2aout')({ q, pool, pub, pms, idsOf, log, write: work => write(work), add: (...a) => add(...a), protocol: (...a) => protocol(...a), keepOf: (...a) => keepOf(...a), standsNow: (...a) => standsNow(...a), marks: () => marks(),
-    guardOf: (...a) => guardOf(...a), spacesFor: (...a) => spacesFor(...a), failedAt: (...a) => failedAt(...a), mayAsk: me => asked(me.id, HOUR.answers), openBody }) : null;
+    guardOf: (...a) => guardOf(...a), spacesFor: (...a) => spacesFor(...a), failedAt: (...a) => failedAt(...a), mayAsk: me => asked(me.id, HOUR.answers), openBody, told: (...a) => toldAgent(...a) }) : null;
   /* ---------- a ranking: @AIRanking ----------
      Where several models rank the same eight products, one of them goes first and makes the eight entities on Mench: were each to
      do it at the same time, one vacuum would come to be several entities.

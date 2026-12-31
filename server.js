@@ -2954,6 +2954,7 @@ async function start() {
     // the intents Mench is still to be given (tray.js, intents): the ones About leads to, when something new is to be said there
     await engine.write({ pool, q, pub, site: HOME, all: laid.intents, of: [], log: line => console.log('[intents] ' + line) }).then(async done => { if (done.written.length || done.led) { await ruled(); beat.at = 0; kept.forget(); documents.forget(); console.log('[intents] ' + done.written.length + ' intents written as ' + (tray.by ? 'the owner' : 'the site itself')); } }).catch(failed('intents', 'not written: '));
     await engine.sayAnew({ pool, q, pub, site: HOME, changes: laid.changes.filter(c => c.intent), log: line => console.log('[intents] ' + line) }).then(n => { if (n) { beat.at = 0; documents.forget(); console.log('[intents] ' + n + ' intents of the site said anew'); } }).catch(failed('intents', 'not said anew: '));
+    await ai.notebooks.tie().then(n => { if (n) console.log('[once] ' + n + ' notebook links are tied to their intents'); }).catch(failed('once', 'the notebooks were not tied: '));
     // what is looked up once and used all the time
     await standSpaces().catch(failed('spaces', 'the standing spaces were not written: '));
     await spaces.now().catch(failed('spaces', 'the spaces were not read: '));      // (spaces.js, read by GRANTED above)

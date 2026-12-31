@@ -8,8 +8,11 @@
 //                  how its member says it may be asked at all
 //   what is sent   the words of the intent, as a reader reads them, without the mention of the agent. Nothing of the
 //                  thread above it, and nothing the member keeps for their AI apps (instructions, memory, knowledge).
-//                  The member's guardrails hold: an intent with a word they never send is not sent, and what they mask
-//                  is masked on the way out and put back in the answer
+//                  Its member may choose for each agent that it is also told what the intent names, as far as a choice of
+//                  @ContextDepth says (apps/3900164.js, toldOf): the entities it references and the intents it leads to, and of
+//                  those only what everybody who reads the answer may read.
+//                  The member's guardrails hold: an intent with a word they never send is not sent, nor is one to an agent
+//                  whose share of what it names holds one, and what they mask is masked on the way out and put back in the answer
 //   the answer     is an intent written by the connection's own entity, replying to the intent that asked, naming who asked,
 //                  and keeping every limit of that intent. The agent's words are published as words: no @ or # in them
 //                  references anything, so an agent can name nobody and write no link
@@ -55,7 +58,7 @@ function shapeOf(words, name) {
 // Why an agent did not answer, in the one word a failed answer is noted with (apps/3467924.js, AI Usage): its key, busy, empty, or an error.
 const kindOf = e => (!(e instanceof PmsError) ? 'error' : e.kind === 'pair' || e.kind === 'refused' ? 'key' : e.kind === 'busy' ? 'busy' : 'error');
 
-module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)), write, add, protocol, keepOf, standsNow, marks, guardOf, spacesFor, failedAt, mayAsk, openBody }) => {
+module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)), write, add, protocol, keepOf, standsNow, marks, guardOf, spacesFor, failedAt, mayAsk, openBody, told = async () => '' }) => {
   const Say = pub.Say;
   const settling = new Set(), polling = new Set();           // the answers being written right now (one is written once), and the waiting records this server is asking about itself
   const listOf = async () => (await idsOf(q, [BORN.asked]))[BORN.asked] || 0;
@@ -120,11 +123,20 @@ module.exports = ({ q, pool, pub, pms, idsOf, log = () => {}, now = Date.now, sl
       if (keep === null) { hold(a, Sx('SayThisIntentCarriesALimitAnAnswerCouldNotKeep01hp', "this {intent} carries a limit an answer could not keep")); continue; }
       const words = outgoing(said, a.conn.handle);
       if (!words) { hold(a, Sx('SayTheIntentSaysNothingBesideItsName4fse', "the {intent} says nothing beside its name")); continue; }
+      // what the intent names, as far as the member chose for this agent: nothing where they chose nothing
+      let named = '';
+      const level = await pms.toldOf(a.conn);
+      if (level) {
+        try { named = await told(me, p, { level, agents: agents.map(x => x.conn.id), never: g.set.never.length ? t => !!guardRules.holds(t, g.set.never) : null }); }
+        catch (e) { log('[a2a] what #' + p.hashtag + ' names was not read for member ' + me.id + ': ' + String(e && e.message || e).slice(0, 200)); hold(a, Sx('SayWhatItNamesCouldNotBeReadSendItAgainInAMomen8088', "what it names could not be read. Send it again in a moment")); continue; }
+        if (g.set.never.length && guardRules.holds(named, g.set.never)) { await failedAt(site, me, p.id, a.conn.id, a.conn.handle, g.born('never')); hold(a, Sx('SayWhatItNamesHoldsAWordYouNeverSend0c9q', "what it names holds a word you never send")); continue; }
+      }
+      const sending = named ? words + '\n\n' + Sx('SayWhatItNamesOnMench6h57', "What it names, on {Mench}:") + '\n\n' + named : words;
       if (!mayAsk(me)) { hold(a, Sx('SayThatIsALotOfQuestionsInOneHourTryAgainALittl1z02', "that is a lot of questions in one hour. Try again a little later")); continue; }
       // a reply to an answer of this agent's goes on where that answer left off
       const prior = await recordAt(me, a.conn.id, above.filter(r => N(r.creator) === N(a.conn.id)).map(r => N(r.id)));
       const at = { messageId: 'mench-' + p.id + '-' + a.conn.id, contextId: prior ? prior.context : '', taskId: prior && prior.state === STATE.asks ? prior.task : '' };
-      ask(site, me, p, a.conn, g.mask.out(words), at, g.mask.mark()).catch(e => log('[a2a] asking @' + a.conn.handle + ' for #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)));
+      ask(site, me, p, a.conn, g.mask.out(sending), at, g.mask.mark()).catch(e => log('[a2a] asking @' + a.conn.handle + ' for #' + p.hashtag + ' failed: ' + String(e && e.message || e).slice(0, 200)));
       out.push(a.conn.handle);
     }
     return out;

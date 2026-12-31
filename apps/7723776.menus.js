@@ -4,4 +4,5 @@
 module.exports = {
   WhatGuidesAI: { goal: 'Goals', rule: 'RulesThatAreSkills', skill: 'Skill', loop: 'Loops' },
   ContextReaders: { _: 'names tips', me: 'ContextReadersOnlyYou', some: 'ContextReadersLimited', all: 'ContextReadersEveryone' },
+  ContextDepth: { 1: 'ContextSources', 2: 'ContextNotes', 3: 'ContextAll' },      // how far what an intent names is followed, here: what an agent outside Mench is told (apps/5707369.a2aout.js)
 };

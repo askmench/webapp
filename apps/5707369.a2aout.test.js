@@ -31,7 +31,7 @@ test('an agent\'s words become an intent: a short first line is its title, witho
 });
 
 // A pretend Mench and a pretend agent. `agent.next` is what the agent answers a send with; `agent.later` what each look at a task finds.
-function world({ perm = 'write', never = [], mask = false, neverAnswer = [], keep = [], body = 'Which flights go to Lisbon?\n@TripDesk', replies = [] } = {}) {
+function world({ perm = 'write', never = [], mask = false, neverAnswer = [], keep = [], body = 'Which flights go to Lisbon?\n@TripDesk', replies = [], level = 0, named = '' } = {}) {
   let nextId = 9000, clock = 1765400000000;
   const TYPE = 700, CONN = { id: 52, handle: 'TripDesk', name: 'Trip Desk', creator: 1 };
   const intents = new Map([[100, { id: 100, hashtag: 'WhichFlights', body, creator: 1 }]]), links = [], published = [], failed = [], logs = [], sent = [], looked = [];
@@ -39,7 +39,8 @@ function world({ perm = 'write', never = [], mask = false, neverAnswer = [], kee
   const agent = { next: null, later: [], fail: null };
   const client = { send: async (words, at) => { sent.push({ words, at }); if (agent.fail) throw agent.fail; return agent.next; }, task: async id => { looked.push(id); const t = agent.later.shift(); if (t instanceof Error) throw t; return t || { kind: 'task', id, context: 'ctx-1', state: 'working', text: '', says: '', over: false }; } };
   const adapter = { born: 'A2AAgent', asked: 'PMSAgentSkills' };
-  const pms = { reach: async id => (id === CONN.id ? { conn: CONN, own: { id: 2738 } } : null), adapterOf: () => adapter, permOf: async () => perm, clientFor: async () => client };
+  const toldFor = [], told = async (who, p, how) => { toldFor.push(how); if (named instanceof Error) throw named; return named; };
+  const pms = { reach: async id => (id === CONN.id ? { conn: CONN, own: { id: 2738 } } : null), adapterOf: () => adapter, permOf: async () => perm, toldOf: async () => level, clientFor: async () => client };
   const idsOf = async (q, borns) => Object.fromEntries(borns.map(b => [b, b === 'a2aasked' ? TYPE : b === 'a2aagent' ? 60 : 0]));
   const pub = { Say: class Say extends Error {}, types: async () => ({ kinds: [{ key: 'mentions', types: [{ id: 31835 }] }] }), lookup: async () => ({}), named: b => b, intentTag: head => ({ base: String(head).split('\n')[0].replace(/[^A-Za-z0-9]/g, '') }), freeTag: async (q, base) => base,
     publish: async (pool, q, { me, text, hashtag }) => { const id = ++nextId; intents.set(id, { id, hashtag: hashtag || 'R' + id, body: text, creator: me.id }); published.push({ id, hashtag: hashtag || 'R' + id, by: me.id, text }); links.push({ id: ++nextId, kind: 'reply', intent_in: id, intent_out: 100, time: new Date(clock) }); return { id, hashtag: hashtag || 'R' + id }; } };
@@ -61,8 +62,8 @@ function world({ perm = 'write', never = [], mask = false, neverAnswer = [], kee
   const out = make({ q, pool: {}, pub, pms, idsOf, log: l => logs.push(l), now: () => clock, sleep: async ms => { clock += ms; }, write, add,
     protocol: async text => String(text).replace(/(^|[^A-Za-z0-9_])([-+!?:;.,|=_~^*]?[@#])(?=[A-Za-z0-9])/gm, '$1$2​'), keepOf: async () => keep, standsNow: async p => (intents.has(p.id) ? { hashtag: intents.get(p.id).hashtag, keep } : { hashtag: '', keep: [';@Shervin'] }), marks: async () => ({ mark: id => ({ 31834: '+#', 31835: '@', 3453361: '_@' })[id] || '' }),
     guardOf: async () => ({ set: { never, neverAnswer }, mask: masker(), field: k => ({ never: 'Never Send', neverAnswer: 'Never In An Answer' })[k], born: k => ({ never: 'aineversend' })[k] }), spacesFor: async () => [],
-    failedAt: async (site, me, intentId, appId, model, kind) => { failed.push([intentId, appId, model, kind]); }, mayAsk: () => allowed-- > 0, openBody: async p => p.body });
-  return { out, agent, CONN, TYPE, intents, links, published, failed, logs, sent, looked, tick: ms => { clock += ms; }, limit: k => { allowed = k; } };
+    failedAt: async (site, me, intentId, appId, model, kind) => { failed.push([intentId, appId, model, kind]); }, mayAsk: () => allowed-- > 0, openBody: async p => p.body, told });
+  return { out, agent, CONN, TYPE, intents, links, published, failed, logs, sent, looked, toldFor, tick: ms => { clock += ms; }, limit: k => { allowed = k; } };
 }
 const site = { id: 2738 }, me = { id: 1, handle: 'Shervin' }, intent = { id: 100, hashtag: 'WhichFlights' };
 const done = (text, more = {}) => ({ kind: 'task', id: 'task-1', context: 'ctx-1', state: 'completed', text, says: '', over: true, ...more });
@@ -110,6 +111,21 @@ test('an agent that may only be read, an intent with nothing to say, and a membe
   assert.deepStrictEqual([[...r], /a lot of questions in one hour/.test(r.held[0].why), w.sent.length], [[], true, 0]);
   w = world({ keep: null }); r = await w.out.wake(site, me, intent);
   assert.deepStrictEqual([[...r], /a limit an answer could not keep/.test(r.held[0].why)], [[], true]);
+});
+test('an agent is told what an intent names only as far as its member chose for it, and never a word they never send', async () => {
+  let w = world({ named: 'Not to be told' }); w.agent.next = working; await w.out.wake(site, me, intent);
+  assert.ok(await until(() => w.sent.length === 1));
+  assert.deepStrictEqual([w.sent[0].words, w.toldFor.length], ['Which flights go to Lisbon?', 0], 'nothing chosen: the words alone');
+  w = world({ level: 2, named: '@Home (the flat): write to ana@example.com', mask: true }); w.agent.next = working; await w.out.wake(site, me, intent);
+  assert.ok(await until(() => w.sent.length === 1));
+  assert.strictEqual(w.sent[0].words, 'Which flights go to Lisbon?\n\nWhat it names, on Mench:\n\n@Home (the flat): write to [email 1]', 'what is named goes under the words, masked as they are');
+  assert.deepStrictEqual(w.toldFor.map(h => [h.level, h.agents, h.never]), [[2, [52], null]]);
+  w = world({ level: 1, named: 'Passport 123', never: ['passport'] });
+  let r = await w.out.wake(site, me, intent);
+  assert.deepStrictEqual([[...r], w.sent.length, r.held.map(h => /a word you never send/.test(h.why)), w.failed], [[], 0, [true], [[100, 52, 'TripDesk', 'aineversend']]]);
+  w = world({ level: 3, named: new Error('the database is away') });
+  r = await w.out.wake(site, me, intent);
+  assert.deepStrictEqual([[...r], w.sent.length, /could not be read/.test(r.held[0].why)], [[], 0, true], 'it is not sent with less than was chosen');
 });
 test('the member\'s guardrails hold: a word never sent stops the intent, and what is masked is masked on the way out and put back', async () => {
   let w = world({ never: ['passport'], body: 'My passport is needed\n@TripDesk' }), r = await w.out.wake(site, me, intent);

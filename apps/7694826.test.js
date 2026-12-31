@@ -77,6 +77,20 @@ async function whole(url) {
     await m.loopAct(site, sh, loop, { app: 'ChatGPT', text: 'mine' }, apps); assert.deepStrictEqual([(await m.loopBook(sh, loop.id, U.ChatGPT, { among: 2 })).text, (await m.loopBook(sh, loop.id, U.ChatGPT, { among: 2 })).mine], ['mine', true]);
     await m.loopAct(site, sh, loop, { on: false }, apps); assert.strictEqual((await m.loopBooks(sh, [loop.id])).size, 0); await m.loopAct(site, sh, loop, { on: true }, apps); assert.strictEqual((await m.loopBook(sh, loop.id, U.ChatGPT, { among: 1 })).text, '', 'turned off, what was written down is let go of');
     passed++;
+    // a notebook is tied to the intent that holds it by the link itself. One written before that, by its number, is read the same and tied once
+    const ID = require('../ids'), tiedTo = async (where, args) => (await q('SELECT num, intent_out, intent_in FROM mench.active_links WHERE ' + where + ' ORDER BY id', args)).map(l => [N(l.num || 0), N(l.intent_out || 0), N(l.intent_in || 0)]);
+    const reviewer = await agent(sh), mine = async () => [await tiedTo('entity_in = $1 AND entity_out = $2 AND entity_creator = $3', [U.AgentNotebooks, reviewer.id, sh.id]), await tiedTo('entity_out = $1 AND entity_in = $2 AND entity_creator = $3', [U.AgentNotebooks, reviewer.id, sh.id])], ofLoop = id => tiedTo('entity_out = $1 AND entity_creator = $2 AND (intent_out = $3 OR intent_in = $3) AND value IS NOT NULL', [U.AgentNotebooks, sh.id, id]);
+    await does(sh, { do: 'intents', text: 'kept by me' }); const kept = (await m.notebookOf(sh, reviewer)).id; assert.ok(kept); assert.deepStrictEqual(await mine(), [[[0, 0, 0]], [[0, kept, 0]]], 'that it keeps one, and the intent tied to it: no link says a number');
+    await does(sh, { do: 'notebook', on: false }); const other = await keep(sh.id, 'Watch the price.'), old = await keep(U.ChatGPT, 'from before');
+    const write = (type, c) => q('SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_intent_out => $6, p_num => $7, p_value => $8)', [site.id, sh.id, type, c.ui, c.uo, c.po || null, c.num || null, c.v || null]);
+    await write(IN, { ui: U.AgentNotebooks, uo: reviewer.id, num: old.id }); await write(ID.LISTED_INTENT, { ui: sh.id, uo: U.AgentNotebooks, po: other.id }); await write(ID.LISTED_INTENT, { ui: sh.id, uo: U.AgentNotebooks, po: other.id, num: old.id, v: String(U.ChatGPT) });
+    const reads = async () => [(await m.notebookOf(sh, reviewer)).id, (await m.loopBooks(sh, [other.id])).get(other.id).books.map(b => [b.app, b.id])], before = await reads();
+    assert.deepStrictEqual(before, [old.id, [[U.ChatGPT, old.id]]], 'read by its number while it has no tie');
+    assert.strictEqual(await m.tie(), 2); assert.deepStrictEqual(await reads(), before, 'and the same once it has one');
+    assert.deepStrictEqual([await mine(), await ofLoop(other.id)], [[[[0, 0, 0]], [[0, old.id, 0]]], [[0, other.id, old.id]]]);
+    await does(sh, { do: 'notebook', on: false }); assert.deepStrictEqual(await mine(), [[], []], 'turned off, it is let go of');
+    assert.strictEqual(await m.tie(), 0, 'once');
+    passed++;
   } finally { spaces.use({}); born.forget(); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }
 (process.env.MENCH_TEST_PG ? whole(process.env.MENCH_TEST_PG) : Promise.resolve()).then(() => { if (!process.exitCode) console.log('customagents: ' + passed + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to write on a Mench)')); }).catch(e => { console.error('FAILED: on a real database\n', e); process.exitCode = 1; });

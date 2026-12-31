@@ -170,6 +170,8 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
+    // how much an agent elsewhere is told (apps/5707369.a2aout.js)
+    { intent: 'AskAnAgentThatLivesElsewhere', was: 'It is sent the words of your intent and nothing around them.', now: 'It is sent the words of your {intent}, and of what the {intent} names only as much as you choose on its {connection}.' },
     // whoever keeps a phone number is texted too (apps/3897375.free.js)
     { handle: 'EmailsYouGetFreeTasks', was: 'or one starts soon and nobody took it.', now: 'or one starts soon and nobody took it. Whoever keeps a phone number gets a text too.' },
     { handle: 'HourMembersAreToldUntil', was: 'is told of at once, at any hour.', now: 'is told of at once, at any hour, but by text only in between.' },

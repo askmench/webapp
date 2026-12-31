@@ -888,7 +888,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   }
   // several AI models at one intent: a team, a workflow, a ranking (apps/5706584.js)
   const { sharedStop, teamParts, teamRun, flowStep, namesBox, agentsOut, namesOf, noNames, thingsMade, rankingOf, rankingFor, rankRun } = require('./5706584')({ q, readers, openBody, pub, filesOf, log, pms, pool, things, settings, OPEN, GRANTED, LIMITS, budgetOf, harnessOf, turnOf, guardOf,
-    treeOf: (...a) => treeOf(...a), toldFor, shapeOf, askedBy, picksOf, candidates, keepOf, failedAt, titles, POLICY, answer, last, apps, held, latest,
+    treeOf: (...a) => treeOf(...a), toldFor, toldAgent, shapeOf, askedBy, picksOf, candidates, keepOf, failedAt, titles, POLICY, answer, last, apps, held, latest,
     manySays, write, add, protocol, standsNow, marks, spacesFor, sharedFor, asked, writersOf, fields, spentSays, agents: { MOST: agentRules.MOST, givesMost: (a, by) => agents.givesMost(a, by) }, askedOf });
   // What the rules are told of an intent: its words as they read, what it and its tree show, the tree it starts, the thread
   // it answers, and whether it acts through a connection. { w: { weight, why }, need, est, tree }
@@ -947,12 +947,19 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // What an intent brings of the entities it references (apps/7723776.context.js), and its member's connections in a line each: read once for the choosing
   // and for every model one intent asks. What holds a word its member never sends is left out (apps/5706500.js)
   const NOTHING = { text: '', ids: [], told: [], entities: [], intents: 0, chars: 0, line: null };
-  function toldFor(me, p, text, g, { said = '', agent = null, also = [], over = [], pays = me.id, whole = false } = {}) {      // whole: a batch, which opens nothing as it answers; said: the words of the conversation above it, and of the answers it weighs; agent: the agent that answers; also: the other intents the answer is told; over: those above it in the conversation; pays: whose key pays, who reads it too
+  function toldFor(me, p, text, g, { said = '', agent = null, also = [], over = [], except = [], pays = me.id, whole = false } = {}) {      // whole: a batch, which opens nothing as it answers; except: the entities it names that say who is asked, and not what it is about; said: the words of the conversation above it, and of the answers it weighs; agent: the agent that answers; also: the other intents the answer is told; over: those above it in the conversation; pays: whose key pays, who reads it too
     return made('what an intent brings with it: ' + [me.id, p.id, agent ? agent.id : 0, pays, said.length, whole ? 1 : 0].join(':'), async () => {
       const never = g.set.never.length ? t => !!guardRules.holds(t, g.set.never) : null, them = await readers.everyone({ id: p.id, also: [pays] });
-      const ag = await agents.told(agent, me), got = await context.of({ me, p, text, said, them, also, over, agent: ag && !whole && (await opensFor(me, p.id, { them, agent, pays })) ? { ...ag, titles: true } : ag, depth: (await harnessOf(me, p.id)).depth, skip: never }), line = agents.makerPays(agent, pays, me) ? null : await lineFor(me, { them, spaces: await spacesFor(me, p.id), agent, never });      // (what they connected is no business of whoever made an agent and pays for it)
+      const ag = await agents.told(agent, me), got = await context.of({ me, p, text, said, them, also, over, except, agent: ag && !whole && (await opensFor(me, p.id, { them, agent, pays })) ? { ...ag, titles: true } : ag, depth: (await harnessOf(me, p.id)).depth, skip: never }), line = agents.makerPays(agent, pays, me) ? null : await lineFor(me, { them, spaces: await spacesFor(me, p.id), agent, never });      // (what they connected is no business of whoever made an agent and pays for it)
       return { ...got, line, chars: got.chars + (line ? line.chars : 0) };
     }, { of: null }).catch(e => { log('[ai] what #' + p.hashtag + ' brings with it could not be read: ' + String(e && e.message).slice(0, 160)); return NOTHING; });
+  }
+  // What an intent names, as an agent outside Mench is told it (apps/5707369.a2aout.js): as far as its member chose for that agent, and only what everybody who reads the answer may read. The entities it references and the intents it leads to;
+  // nothing of the conversation, of whoever asks or of what always holds for them, and nothing of an AI model or agent it names to be asked
+  async function toldAgent(me, p, { level, agents: asks$, never }) {
+    const them = await readers.everyone({ id: p.id }), tree = await treeOf(me, p, them);
+    const named = await context.of({ me, p, them, depth: level, also: tree.ids, asker: false, except: [...asks$, ...(await apps()).map(a => a.id)], skip: never });
+    return [named.text, tree.text].filter(Boolean).join('\n\n');
   }
   // whether an agent can open an intent of its own as it answers (apps/5699954.pages.js, read): where its member alone reads the answer, and whoever pays for it, and their settings let an AI model act. A loop is told all of it at once
   const opensFor = async (me, intent, { them, agent, pays = me.id }) => !!acts && !me.viaKey && !me.viaLoop && !them.open && them.who.every(id => [N(me.id), N(pays)].includes(N(id))) && !agents.makerPays(agent, pays, me) && (await harnessOf(me, intent).catch(() => ({ actions: 'off' }))).actions !== 'off';
@@ -976,7 +983,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   const notebookFor = async (p, me, agent, pays) => { const n = await agents.notebookOf(me, agent).catch(() => null); return n && await allMay(p, { beside: n.from, pays }) ? n : null; };
   // The whole tree an intent starts, however deep: what its writer means is in the whole of it (apps/7723776.context.js). What an AI is shown, its answer may
   // tell, so an intent that not everybody who reads the answer may read (`them`: readers.js) is named by its hashtag alone
-  const treeOf = (me, p, them) => context.tree(me, p, them), TREE = require('./7723776.context').MOST;
+  const treeOf = (me, p, them, more) => context.tree(me, p, them, more), TREE = require('./7723776.context').MOST;
 
   // One answer. `tree`: the tree the intent starts, where it was read already. `via`: what the harness decided for this
   // answer (@Auto's reason, a budget that is spent) and may still decide (whether another app answers when this one cannot).
@@ -1248,7 +1255,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const names = await pub.lookup(q, [p.body], []), say = body => pub.named(String(body || ''), names).trim();
     const talk = await talkOver(me, p, them), heard = await talkTold(app, talk), threadIds = new Set([N(p.id), ...talk.ids]);      // the conversation the intent is a reply in, from its first intent on (apps/7723776.conversation.js)
     const offAsk = await job.asks(me, p.id, via, via.check ? {} : await askedBy(p.id).catch(() => ({})), async () => (await apps()).find(a => a.command && a.born === jobs$.BORN.job));      // (what is checked is an answer: what it says of itself asks nothing)
-    const tree = read || await treeOf(me, p, them);                                 // every intent this one leads on to, to the end
+    const tree = read || await treeOf(me, p, them, via.stepRefs);                   // every intent this one leads on to, to the end, and those a step of a workflow names
     spoken.asked.push(...talk.ids, ...tree.ids);
     for (const id of tree.ids) threadIds.add(id);
     // Guardrails (apps/5706500.js): an intent that holds a word its member never sends, or answers or leads to an intent that does, is
@@ -1282,7 +1289,9 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const alone = !via.rank && !via.check && !via.flow && !via.team && !via.teamSaid, hands = leadsFound && alone ? await leadsFound.told(me, { agent, intent: N(p.id) }).catch(() => '') : '';
     // and what changed in the law, where an agent that watches it answers (apps/9347229.found.js)
     const law = lawFound && alone ? await lawFound.told(me, { agent, intent: N(p.id) }).catch(e => { log('[ai] what the law is could not be told: ' + String(e && e.message).slice(0, 160)); return ''; }) : '';
-    const told = await toldFor(me, p, say(p.body), g, { said: [heard.text, arenaSaid].filter(Boolean).join('\n'), agent, also: [...talk.ids, ...tree.ids], over: talk.ids, pays: payer, whole: !!via.batch });      // the entities it references, and what Mench holds of each (apps/7723776.context.js)
+    // a step of a workflow brings what it names too: it is one more intent that stands above the answer, and its words choose with the rest
+    const step = via.flow && via.actIntent ? [via.actIntent.id] : [];
+    const told = await toldFor(me, p, say(p.body), g, { said: [heard.text, arenaSaid, via.stepWords].filter(Boolean).join('\n'), agent, also: [...talk.ids, ...tree.ids, ...step], over: [...talk.ids, ...step], except: via.stepExcept, pays: payer, whole: !!via.batch });      // the entities it references, and what Mench holds of each (apps/7723776.context.js)
     spoken.beside.push(...told.ids, ...(notebook ? notebook.from : []));
     for (const id of told.ids) threadIds.add(id);
     for (const id of via.teamIds || []) threadIds.add(id);      // a team's lead may point to each part's answer
@@ -1674,9 +1683,13 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const words = await saidIn(p.body);
     if (!words) return fail(kind === 'video' ? Sx('SaySayInTheIntentWhatTheVideoShouldShow', "Say in the {intent} what the video should show") : Sx('SaySayInTheIntentWhatThePictureShouldShow', "Say in the {intent} what the picture should show"));
     const them = await readers.everyone({ id: p.id }), tree = await treeOf(me, p, them), above = await talkOver(me, p, them), over = talks.fit(above.intents.slice(-1)).intents[0], about = over && !over.hidden ? [over.words, ...over.ideas.filter(x => !over.idea || x.hashtag === over.idea).map(x => x.words)].join('\n\n').slice(0, 1500) : '';
-    const words0 = skill('MakeWhatANoteDescribes', { words: words.slice(0, tree.text || about ? 1500 : 3000), video: kind === 'video', tree: [about, tree.text].filter(Boolean).join('\n\n') }).slice(0, 3000);      // the tree it starts goes with it, as far as a model that makes pictures takes words
+    const g = await guardOf(me, await spacesFor(me, p.id));
+    // each entity it names is told by its card: what it is and its fields. A model that draws takes few words, so nothing more is told of them, and nothing of the AI models, agents and commands it names: they say who is asked and how, not what to draw
+    const cards = await context.of({ me, p, them, over: above.ids, cards: true, depth: 1, except: (await apps()).map(a => a.id), skip: g.set.never.length ? t => !!guardRules.holds(t, g.set.never) : null })
+      .catch(e => { log('[ai] what #' + p.hashtag + ' names could not be read: ' + String(e && e.message).slice(0, 160)); return { text: '', ids: [], told: [] }; });
+    const words0 = skill('MakeWhatANoteDescribes', { words: words.slice(0, tree.text || about || cards.text ? 1500 : 3000), video: kind === 'video', tree: [about, cards.text, tree.text].filter(Boolean).join('\n\n') }).slice(0, 3000);      // what goes with it, as far as a model that makes pictures takes words
     // Guardrails (apps/5706500.js): the words a picture is made from are sent to a model too
-    const g = await guardOf(me, await spacesFor(me, p.id)), barred = g.set.never.length ? guardRules.holds(words0, g.set.never) : '';
+    const barred = g.set.never.length ? guardRules.holds(words0, g.set.never) : '';
     if (barred) { await failedAt(site, me, p.id, app.id, '', g.born('never')); last.set(k, { ok: false, at: Date.now(), error: harness.neverSays(app.service.who, barred, g.field('never')), guard: true }); return; }
     const prompt = g.mask.out(words0);
     if (!keepFile) return fail(kind === 'video' ? Sx('SayDoesNotMakeVideoHere8tgv', "{} does not make video here", app.service.who) : Sx('SayDoesNotMakePicturesHere033w', "{} does not make pictures here", app.service.who));
@@ -1691,7 +1704,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     // what it cost is counted once it is made, kept or not: the member's key paid for it
     const use = kind === 'video' ? { seconds: Math.round(N(r.seconds) * 10) / 10 } : r.used ? { ...r.used, images: 1 } : { images: 1 };
     const by = entity ? { id: entity.id, handle: entity.handle } : { id: app.id, handle: app.handle };
-    const stands = await standsNow(p, me, m, { told: { asked: [...tree.ids, ...above.ids] } }); keep = stands.keep; limited = keep.length > 0;      // under the limits the intent has now, and to the name it has now
+    const stands = await standsNow(p, me, m, { told: { asked: [...tree.ids, ...above.ids], beside: cards.ids } }); keep = stands.keep; limited = keep.length > 0;      // under the limits the intent has now, and to the name it has now
     let file = null; try { file = await keepFile(site, by, r.bytes, limited); } catch (e) { file = null; }
     if (!file) return fail(kind === 'video' ? Sx('SayTheVideoWasMadeButCouldNotBeKept', "The video was made but could not be kept") : Sx('SayThePictureWasMadeButCouldNotBeKept', "The picture was made but could not be kept"));
     let took = []; try { took = tally(f, { used: null, price: null }, [{ kind, use, price: r.model === model ? price : null }]); } catch (e) { log('[ai] what a ' + what + ' for #' + p.hashtag + ' took could not be worked out: ' + e.message); }
@@ -1706,6 +1719,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       try { done = await pub.publish(pool, q, { site, me: { id: by.id, admin: false }, text: full, hashtag: limited ? undefined : await pub.freeTag(q, base) }); }      // a limited reply is named at random, as a limited intent is: its hashtag tells nothing of its words
       catch (e) { if (!(e instanceof Say) || !e.taken || turn >= 5) throw e; }
     }
+    if (cards.told.length) await context.toldAt(site, me, done, cards.told).catch(e => log('[ai] what #' + done.hashtag + ' was told could not be noted: ' + e.message));
     last.set(k, { ok: true, at: Date.now(), intent: done.hashtag, ideas: 0, shaped: true, pictures: kind === 'image' ? 1 : undefined, videos: kind === 'video' ? 1 : undefined });
     log('[ai] @' + by.handle + ' made a ' + what + ' for #' + p.hashtag + ' as #' + done.hashtag + (limited ? ', keeping its ' + keep.length + ' limits' : '') + ', asked by member ' + me.id);
     return done;
