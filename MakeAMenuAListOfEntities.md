@@ -10,6 +10,7 @@ Whenever somebody is to choose or read from a list: a menu, tabs, a filter, the 
 4. Type no title in the page: not the menu's, not an entry's.
 5. Never place a menu under an app's own entity: what stands there often means something else (the reservations under Reservations).
 6. An entry of a dropdown (on an entity, an intent, a link) is an entity placed under that dropdown, named in `DOES` or `BORN_DOES` of `apps/31912.js`, with who may in `mayDo` (`page/managing.js`).
+7. A list on the page of an entity or an intent (what stands under it by one type of link, what one of its links says, or what is of one kind) needs no code: https://mench.com/MakeAListOfAPageWithoutCode.
 
 The trees are part of the legend (`LEGEND.tree` on the page, `(await legend()).tree` on the server), kept in memory: sort a menu on Mench, rename an entry or take one out, and every page follows within seconds.
 
