@@ -56,11 +56,11 @@
   }
   function mediaGrid(items) {
     const cell = (f, i, extra) => '<button type="button" class="mcell' + (f.kind === 'video' ? ' vid' : '') + '" data-zoom="' + i + '" aria-label="' + Hx('SayOpenOf29ba', "Open {} {} of {}", (f.kind === 'video' ? Hx('SayVideo4m90', "video") : Hx('SayPhoto793q', "photo")), (i + 1), '' + items.length + (f.says ? ': ' + esc(f.says) : '')) + '">'
-      + (f.kind === 'video' ? '<video src="' + esc(f.url) + '#t=0.1" muted playsinline preload="metadata" tabindex="-1"></video><span class="mplay">' + icon('play') + '</span>' : '<img src="' + esc(f.url) + '" alt="' + esc(f.says) + '" loading="lazy"' + (f.out ? ' referrerpolicy="no-referrer"' : '') + '>')
+      + (f.kind === 'video' ? '<video src="' + esc(f.url) + '#t=0.1" muted playsinline preload="none" tabindex="-1"></video><span class="mplay">' + icon('play') + '</span>' : '<img src="' + esc(f.url) + '" alt="' + esc(f.says) + '" loading="lazy"' + (f.out ? ' referrerpolicy="no-referrer"' : '') + '>')
       + (extra ? '<span class="mmore">+' + extra + '</span>' : '') + '</button>';
     const data = ' data-media="' + esc(JSON.stringify(items)) + '"';
     if (items.length === 1) { const f = items[0];
-      return '<figure class="media one"' + data + '>' + (f.kind === 'video' ? '<video src="' + esc(f.url) + '" controls muted playsinline preload="metadata"></video>' : cell(f, 0))
+      return '<figure class="media one"' + data + '>' + (f.kind === 'video' ? '<video src="' + esc(f.url) + '" controls muted playsinline preload="none"></video>' : cell(f, 0))
         + (f.says || f.handle ? '<figcaption>' + (f.handle ? '<a class="at" href="/@' + esc(f.handle) + '">@' + esc(f.handle) + '</a>' + (f.says ? ' ' : '') : '') + esc(f.says) + '</figcaption>' : '') + '</figure>'; }
     const shown = items.slice(0, 4);
     return '<div class="media mgrid n' + shown.length + '"' + data + '>' + shown.map((f, i) => cell(f, i, i === 3 && items.length > 4 ? items.length - 4 : 0)).join('') + '</div>';
