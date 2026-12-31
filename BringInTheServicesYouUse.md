@@ -30,6 +30,8 @@ Each line is one field here, and the name Guesty has for it. Where Guesty calls 
 
 Several names with a comma between them are tried one after another, and the first that says something is taken. A dot goes into what a field holds, and a number there is a place in a list: stay.0.guestsCount is how many come, as the first stay says it. Where a change is sent back to Guesty, it goes by the first name of the line.
 
+Which fields of a listing can be changed from here stand on the lines that begin with "a listing takes", each with what it has to hold: words, a time, a whole number or a number, and "never empty" where it cannot be left out. Take a line out, and that field is only read.
+
 A new line brings in one more field, once that field stands in the profile of what it is about. A line taken out ends it, and what it brought is taken back as each record is read next. What no name alone says is worked out by the connector: a name put together from two, the pictures, the link to each channel, the licenses.
 
 a listing has @PMSTitle: title
@@ -174,11 +176,34 @@ the account has @PMSAccountCurrency: currency
 the account has @PMSAccountTimezone: timezone
 the account has @PMSAccountCountry: companyInformation.country, companyInformation.address.country
 
+a listing takes @PMSTitle: words, never empty
+a listing takes @PMSNickname: words, never empty
+a listing takes @PMSAddress: words, never empty
+a listing takes @PMSSummary: words
+a listing takes @PMSSpace: words
+a listing takes @PMSGuestAccess: words
+a listing takes @PMSNeighborhood: words
+a listing takes @PMSGettingAround: words
+a listing takes @PMSOtherThingsToNote: words
+a listing takes @PMSHouseRules: words
+a listing takes @PMSGuestInteraction: words
+a listing takes @PMSCleaningInstructions: words
+a listing takes @PMSCheckInTime: a time, never empty
+a listing takes @PMSCheckOutTime: a time, never empty
+a listing takes @PMSAccommodates: a whole number, never empty
+a listing takes @PMSArea: a number, never empty
+a listing takes @PMSCleaningFee: a number, never empty
+a listing takes @PMSSecurityDeposit: a number, never empty
+a listing takes @PMSExtraPersonFee: a number, never empty
+a listing takes @PMSGuestsIncluded: a whole number, never empty
+a listing takes @PMSMinNights: a whole number, never empty
+a listing takes @PMSMaxNights: a whole number, never empty
+
 #KnowWhichFieldOfGuestyIsWhich @Skills @MENCH @Guesty @Connectors
 
 ### Know which field of another service fills which field here, so a name it changes is one line to correct
 
-When GitHub, Render, WhatsApp, Twilio, Google Calendar or Stripe hands something over.
+When GitHub, Render, WhatsApp, Twilio, Google Calendar or Stripe hands something over, and when a price is changed at PriceLabs.
 
 Each line is one field here, and the name the service has for it. Where the service calls it otherwise one day, write its new name on the line.
 
@@ -225,6 +250,11 @@ a Stripe account has @PMSAccountName: settings.dashboard.display_name, business_
 a Stripe account has @PMSAccountEmail: email
 a Stripe account has @PMSAccountCurrency: default_currency
 a Stripe account has @PMSAccountCountry: country
+
+a PriceLabs listing takes @PMSBasePrice: a price
+a PriceLabs listing takes @PMSMinPrice: a price
+a PriceLabs listing takes @PMSMaxPrice: a price
+a PriceLabs listing takes @PMSPriceSync: yes or no
 
 #KnowWhichFieldOfAServiceIsWhich @Skills @MENCH @Connectors @GitHub @Render @WhatsApp @twilio @GoogleCalendar @Stripe
 

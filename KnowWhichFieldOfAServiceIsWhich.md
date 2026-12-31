@@ -1,6 +1,6 @@
 # Know which field of another service fills which field here, so a name it changes is one line to correct
 
-When GitHub, Render, WhatsApp, Twilio, Google Calendar or Stripe hands something over.
+When GitHub, Render, WhatsApp, Twilio, Google Calendar or Stripe hands something over, and when a price is changed at PriceLabs.
 
 Each line is one field here, and the name the service has for it. Where the service calls it otherwise one day, write its new name on the line.
 
@@ -47,5 +47,10 @@ a Stripe account has @PMSAccountName: settings.dashboard.display_name, business_
 a Stripe account has @PMSAccountEmail: email
 a Stripe account has @PMSAccountCurrency: default_currency
 a Stripe account has @PMSAccountCountry: country
+
+a PriceLabs listing takes @PMSBasePrice: a price
+a PriceLabs listing takes @PMSMinPrice: a price
+a PriceLabs listing takes @PMSMaxPrice: a price
+a PriceLabs listing takes @PMSPriceSync: yes or no
 
 #KnowWhichFieldOfAServiceIsWhich @Skills @MENCH @Connectors @GitHub @Render @WhatsApp @twilio @GoogleCalendar @Stripe
