@@ -41,11 +41,11 @@
         + (!r.primary || r.primary.handle !== inTr.to.handle ? '<button type="button" class="btn small line" data-inprimary="' + esc(inTr.to.handle) + '">' + Hx('SayMakeItMyPrimaryLanguage', "Make it my primary language") + '</button>' : '')
         + '<button type="button" class="btn small line" data-inuntr>' + Hx('SayHideTheTranslation', "Hide the translation") + '</button></p>' : '';
     // What Genie AI made of the guest's newest message (apps/7704294.js): its answer, to put in the reply box and send as a
-    // person's own, or that no skill fits. Once it answered by itself, that is said.
+    // person's own, what is left for a person, or that nothing answers it. Once it answered by itself, that is said.
     const g = r.genie; inGenieSaid = g && g.current && g.state === 'read' ? g.reply || '' : '';
     const genie = !g ? '' : g.state === 'auto' ? '<p class="inmarks"><span class="inmark">' + pic('GenieAI', 'robot') + '<span>' + Hx('SayGenieAIAnsweredTheGuestByItself1qho', "{Genie AI} answered the {guest} by itself") + (g.skill ? Hx('SayByTheSkill4ap9', ", by the {skill} {}", esc(g.skill.name)) : '') + '</span></span></p>'
-      : g.current && g.state === 'read' ? '<section class="insum ingenie"><h3>' + pic('GenieAI', 'robot') + esc(W('GenieAI')) + (g.skill ? '<small class="dim">' + esc(g.skill.name) + ' ' + Hx('SaySure8za1', "· {}% sure", n(g.confidence)) + '</small>' : '')
-        + (g.reply ? '<button type="button" class="btn small line" data-ingenie>' + Hx('SayUseThisAnswer', "Use this answer") + '</button>' : '') + '</h3><p>' + esc(g.reply || g.note || '') + '</p>' + lawKept(g.law) + '</section>' : '';
+      : g.current && g.state === 'read' ? '<section class="insum ingenie"><h3>' + pic('GenieAI', 'robot') + esc(W('GenieAI')) + (g.reply ? '<small class="dim">' + esc(g.skill ? g.skill.name : W('GenieAnsweredFromFacts')) + ' ' + Hx('SaySure8za1', "· {}% sure", n(g.confidence)) + '</small>' : '')
+        + (g.reply ? '<button type="button" class="btn small line" data-ingenie>' + Hx('SayUseThisAnswer', "Use this answer") + '</button>' : '') + '</h3><p>' + esc(g.reply || g.note || '') + '</p>' + (g.reply && g.person ? '<p class="dim">' + pic('GenieWaitsForAPerson') + ' ' + esc(g.person) + '</p>' : '') + gaStands(g) + lawKept(g.law) + '</section>' : '';
     return (marks ? '<p class="inmarks">' + marks + '</p>' : '') + offer + shown + sum + genie;
   }
   document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('[data-ingenie]') || !inGenieSaid) return; const box = document.querySelector('form[data-insend] textarea'); if (!box) return; box.value = inGenieSaid; inDraft.text = inGenieSaid; box.focus(); box.dispatchEvent(new Event('input', { bubbles: true })); });

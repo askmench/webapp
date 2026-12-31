@@ -2,7 +2,7 @@
 'use strict';
 /* Nothing is written for it. Every reading of a guest's message says how it stood, how sure it was and what it took (lookBack, apps/7704294.js), and is added up each time somebody looks:
 
-     an answer          a reading a skill answered. One no skill answers is read, and is no answer
+     an answer          a reading with a reply, from a skill or from what is known of the home and the stay. One nothing answers is read, and is no answer
      by itself          Genie AI sent it, with nobody reading it first
      right              somebody sent it as it was written, or says that it was right. Not right: it was changed before it was sent, or set aside, or somebody says that it was not. What somebody says counts over
                         what became of it, and an answer nobody dealt with is not known to be either
@@ -19,13 +19,13 @@ const NEED = require('../numbers')({ looked: 'AnswersBeforeATopicGoesAlone', rig
 /* ---------- the rules: pure: no database ---------- */
 const BECAME = { sent: 'good', edited: 'bad', dismissed: 'bad' }, standsAs = x => (x.states[0] || {}).state || '', went = x => x.states.some(s => s.state === 'sent' || s.state === 'edited' || s.state === 'auto');
 /** was an answer right: 'good', 'bad', or '' where nobody can tell @param {any} x a line of lookBack */
-const wasRight = x => (!x.skill ? '' : x.said || BECAME[standsAs(x)] || '');
+const wasRight = x => (!x.reply ? '' : x.said || BECAME[standsAs(x)] || '');
 /** the ones that did not settle it: the next message of the conversation was about the same @param {any[]} list @returns {Set<number>} */
 function askedAgain(list) { const last = new Map(), out = new Set(); for (const x of [...list].sort((a, b) => a.id - b.id)) { const had = last.get(x.head); if (had && had.want && x.want && had.want.tag === x.want.tag && went(had)) out.add(had.id); last.set(x.head, x); } return out; }
 /** Readings added up: { read, answers, alone, looked, right, again, sure (of a hundred, on average), cost, priced: how many say what they took } @param {any[]} list @param {Set<number>} again */
 function tally(list, again) {
   const out = { read: list.length, answers: 0, alone: 0, looked: 0, right: 0, again: 0, sure: 0, cost: 0, priced: 0 };
-  for (const x of list) { if (x.cost !== null) { out.cost += x.cost; out.priced++; } if (!x.skill) continue; const was = wasRight(x); out.answers++; out.sure += x.confidence; if (x.states.some(s => s.state === 'auto')) out.alone++; if (was) out.looked++; if (was === 'good') out.right++; if (again.has(x.id)) out.again++; }
+  for (const x of list) { if (x.cost !== null) { out.cost += x.cost; out.priced++; } if (!x.reply) continue; const was = wasRight(x); out.answers++; out.sure += x.confidence; if (x.states.some(s => s.state === 'auto')) out.alone++; if (was) out.looked++; if (was === 'good') out.right++; if (again.has(x.id)) out.again++; }
   return { ...out, sure: out.answers ? Math.round(out.sure / out.answers) : 0, cost: Math.round(out.cost * 1e6) / 1e6 };
 }
 /** may a topic go out alone: 'ready', 'few' (too few were looked at), 'poor' (too few of those were right) or 'none' (nothing can answer it) @param {any} t @param {boolean} skill */
@@ -33,7 +33,7 @@ const fit = (t, skill) => (!skill ? 'none' : t.looked < NEED.looked ? 'few' : t.
 /** How right it was by how sure it said it was, by tens, the surest first: [{ from, to, answers, looked, right }], those with an answer alone @param {any[]} list */
 function bySure(list) {
   const out = [90, 80, 70, 60, 50, 0].map(from => ({ from, to: from === 90 ? 100 : from ? from + 9 : 49, answers: 0, looked: 0, right: 0 }));
-  for (const x of list) if (x.skill) { const b = out.find(o => x.confidence >= o.from), was = wasRight(x); b.answers++; if (was) b.looked++; if (was === 'good') b.right++; }
+  for (const x of list) if (x.reply) { const b = out.find(o => x.confidence >= o.from), was = wasRight(x); b.answers++; if (was) b.looked++; if (was === 'good') b.right++; }
   return out.filter(b => b.answers);
 }
 
@@ -56,7 +56,7 @@ module.exports = ({ q, pub, genie, skills }) => {
       const one = rows.find(r => r.w.tag.toLowerCase() === String(topic).replace(/^#/, '').toLowerCase()), of = topic === '-' ? other : one ? one.of : null; if (!of) throw new Say(Sx('SayChooseWhatTheGuestWantsFromTheList', "Choose what the {guest} wants from the list"));
       const some = of.slice(0, SHOWN), heads = new Map((some.length ? await mench.intents(q, { id: [...new Set(some.map(x => x.head))] }, 'id, hashtag') : []).map(h => [N(h.id), h.hashtag]));
       return { ...out, topic: { ...(one ? line(one) : { tag: '-', name: '', skill: null, goes: 0, fit: 'none', ...tally(of, again) }), more: of.length - some.length,
-        list: some.map(x => ({ reading: x.tag, time: x.time, thread: heads.get(x.head) || '', listing: x.listing, asked: x.asked, intent: x.intent, skill: x.skill, confidence: x.confidence, reply: x.skill ? x.reply : '', note: x.skill ? '' : x.reply, became: standsAs(x) === 'read' ? '' : genie.STANDS.name(standsAs(x)), said: x.said, again: again.has(x.id) || undefined, cost: x.cost })) } };
+        list: some.map(x => ({ reading: x.tag, time: x.time, thread: heads.get(x.head) || '', listing: x.listing, asked: x.asked, intent: x.intent, skill: x.skill, known: x.known, confidence: x.confidence, reply: x.reply || '', note: x.note || '', became: standsAs(x) === 'read' ? '' : genie.STANDS.name(standsAs(x)), said: x.said, again: again.has(x.id) || undefined, cost: x.cost })) } };
     }
     return { ...out, all: tally(list, again), topics: rows.map(line), other: other.length ? tally(other, again) : undefined, sure: bySure(list) };
   }

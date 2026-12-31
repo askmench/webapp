@@ -8,7 +8,7 @@
                  (@NeededOfEveryHome), and of none that stands under @NotNeededOfAHome. Said of one home, its value the field, that holds there alone
      missing     what is asked of a home and nobody said, with the way to say it: here, where the connection may be written to
      two things  a home that is listed twice, whose listings do not say the same of what is one for both: a field somebody added, or one under @SaidOnceOfAHome. Only listings of one size are compared
-     asked       what guests wrote that Genie AI had no skill for (lookBack, apps/7704294.js)
+     asked       what guests wrote that Genie AI had no answer to, or an answer to only a part of it (lookBack, apps/7704294.js)
      looked over a person says that all of it is right (@LookedOver, the day as its number). That holds for so many days (@DaysAHomeFileStaysFresh)
 
    Who: whoever may change the settings of the listings, as in the Editor. */
@@ -54,7 +54,7 @@ module.exports = ({ q, pool, pub, portfolio, editor, genie, skills, fixes, born 
       const all = new Map(), from = new Map(); for (const x of listings) for (const [k, v] of x.says) if (!all.has(k)) { all.set(k, v); from.set(k, x.from.get(k) || x); }
       const its = new Set([...of$, ...ups].map(x => x.id)), looks = marks(at.looked).filter(m => its.has(m.listing)).pop(), day = looks ? dayOf(looks.num) : '';
       return { key: l.id, l, up: byId.get(l.up), also: of$.slice(1).map(x => x.t), ids: its, listings, says: all, from, not: new Set(marks(at.needless).filter(m => its.has(m.listing)).map(m => fields.find(f => '@' + f.no === m.value)).filter(Boolean).map(f => f.id)), differs: listings.length > 1 ? differ(listings, once) : [],
-        looked: day ? { day, by: looks.by, old: since(day, today) > SAYS.fresh || undefined } : null, asks: asked === null ? null : asked.filter(a => !a.skill && its.has(a.home)), fixes: open.filter(x => x.about.some(id => its.has(id))) };
+        looked: day ? { day, by: looks.by, old: since(day, today) > SAYS.fresh || undefined } : null, asks: asked === null ? null : asked.filter(a => (!a.reply || (a.known && a.person)) && its.has(a.home)), fixes: open.filter(x => x.about.some(id => its.has(id))) };
     });
     weigh(homes, fields, SAYS.share); return { at, today, fields, homes, conns: parts[1].connections, of, waits: asked === null };
   }

@@ -21,7 +21,7 @@ t('a fact stands in its place in a skill\'s words, one that says nothing is name
   const facts = new Map([[1, '10 dollars'], [2, 'Ana Lima'], [3, '4 pm']]), names = new Map([['laundryprice', { id: 1, name: 'Laundry Price' }], ['bagsfrom', { id: 4, name: 'Bags From' }]]);
   const holds = w => ({ guest_first: { id: 2, first: true }, checkin_time: { id: 3 }, balance_due: { id: 9 } })[w] || null;
   assert.deepStrictEqual(filled('Hi {{ guest_first }}, a load is @LaundryPrice. Bags from @BagsFrom, in from {{checkin_time}}, {{balance_due}} due, {{other}}. Write to a@laundryprice.com or @Somebody.', { facts, names, holds }),
-    { how: 'Hi Ana, a load is 10 dollars. Bags from (Bags From: not known for this home), in from 4 pm, {{balance_due}} due, {{other}}. Write to a@laundryprice.com or @Somebody.', missing: ['Bags From'] });
+    { how: 'Hi Ana, a load is 10 dollars. Bags from (Bags From: not known for this home), in from 4 pm, {{balance_due}} due, {{other}}. Write to a@laundryprice.com or @Somebody.', missing: ['Bags From'], used: [[1, '10 dollars'], [2, 'Ana'], [3, '4 pm']] });
 });
 
 /* ---------- Mench, as a small stand-in ---------- */
