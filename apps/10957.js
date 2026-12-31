@@ -24,8 +24,9 @@
 const Sx = require('../say');
 const mench = require('../interactions'), together = require('../together'), born = require('../born'), { made } = require('../memory'), { UNDER } = require('../listorder'), { mayAll } = require('../rights');
 const { INCLUDE } = require('../ids');
-const N = Number, WIDE = ['anyone', 'member', 'here', 'person', 'given'];      // from the widest to the narrowest
+const N = Number;
 const LISTS = /** @type {Record<string, string>} */ ({ anyone: 'OpenToEveryone', member: 'OpenToMembers', here: 'OpenToMembersHere', person: 'OpenToPeople', given: 'KeyActions' });
+const WIDE = Object.keys(LISTS);      // from the widest to the narrowest
 const narrower = (/** @type {string} */ a, /** @type {string} */ b) => (WIDE.indexOf(a) > WIDE.indexOf(b) ? a : b), widest = (/** @type {string} */ a, /** @type {string} */ b) => (WIDE.indexOf(a) < WIDE.indexOf(b) ? a : b);
 const STEP = /** @type {Record<string, Record<string, string>>} */ ({
   Do: { preview: 'intents', sendpreview: 'intents', naming: 'intents', drafts: 'intents', new: 'intents', 'ai/read': 'intents', 'ai/things': 'intents', 'ai/hashtag': 'intents', shown: 'seen', 'login/start': 'login', 'login/verify': 'login',
@@ -85,7 +86,7 @@ module.exports = ({ q, pool, home, admins, things, appOf = () => '', Say = Error
     const to = N(await born.idOf(q, LISTS[who])); if (!to) throw new Say(Sx('SayThatWasNotReadable', "That was not readable"));
     await together(pool, async (/** @type {Mench.Query} */ run) => {
       if (found[1].links.length) await mench.takeBack(run, site.id, me.id, found[1].links.map(l => l.id));
-      await mench.write(run, site.id, me.id, INCLUDE, { entity_in: to, entity_out: one.id, num: (found[1].links.find(l => l.num !== null && l.num !== undefined) || {}).num });
+      await mench.write(run, site.id, me.id, INCLUDE, { entity_in: to, entity_out: one.id, num: found[1].links.find(l => l.num !== null && l.num !== undefined)?.num });
     });
     log('member ' + me.id + ' opened @' + one.handle + ' to ' + who + ' (it was open to ' + one.who + ')');
     return { ok: true, interactions: found[1].links.length + 1 };
