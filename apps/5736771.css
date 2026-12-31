@@ -18,3 +18,6 @@
 .upc.locked .uav { height: 40px; justify-content: center; color: var(--muted); }
 .upc.locked .uav::after { top: 34px; }
 .upmore { display: flex; align-items: center; gap: 10px; padding: 10px 16px 6px 26px; color: var(--blue); font-size: 14px; }
+.fvadd { margin: 6px 0 0; }
+.fvadd .linkish { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
+.fvadd .linkish.busy { opacity: .5; pointer-events: none; }

@@ -25,7 +25,9 @@
    of that line and no other (`only`, publish.js): an old intent whose words and links differ keeps both as they are. What a connection keeps is not changed here: the next reading of its app would put it back. Nor is what an AI model answered: what it took stands in
    it, and a member's total is the sum of that.
 
-   A new line, which names an entity or another intent, is written the same way and by the same people (`add`): from the line over each list of an intent's page (apps/3898679.listbar.js). */
+   A new line, which names an entity or another intent, is written the same way and by the same people (`add`): from the line over each list of an intent's page (apps/3898679.listbar.js).
+   So is a field the intent does not have yet (`change` with `adds`). Which it could have (`lacks`): the settings of the forms it references, and after them those offered on every intent (@FieldsToAdd), in the
+   order of Mench. Its line stands behind the last one that gives a field or names a form. */
 const mench = require('../interactions'), { may, mayAll } = require('../rights');
 const Sx = require('../say');
 const Mench = require('../engine/mench.js'), entities = require('../entities');
@@ -36,7 +38,8 @@ const KIND = { [ID.DATA_TEXT]: 'text', [ID.DATA_DECIMAL]: 'decimal', [ID.DATA_PE
 const MONEY = 'money';                                       // an amount in the currency its intent names (@UnitMoney)
 
 /** @typedef {{ kind: string, unit?: string, hour?: boolean, of?: number, code?: string }} Field   `of`: the setting a choice answers; `code`: the three letters of a currency
-    @typedef {{ of: Map<number, Field>, names: Map<number, string>, print: number, loops: number, todo: number }} Fields   every field there is, by its number; the handle and the name of each setting a choice answers; the field a connection keeps its record by; @Loops; and @ToDo */
+    @typedef {{ of: Map<number, Field>, names: Map<number, string>, forms: Map<number, number[]>, any: number[], print: number, loops: number, todo: number }} Fields   every field there is, by its number; the handle and the name of each setting a choice answers; the settings of each form,
+      and the fields offered on every intent; the field a connection keeps its record by; @Loops; and @ToDo */
 
 /** What the number of a field counts, by what it stands under (@NumberUnits): 'min' for minutes, the three letters of a currency, or MONEY
     @param {Mench.Query} q @returns {Promise<Map<number, string>>} */
@@ -86,6 +89,18 @@ function told(F, body, edits = false) {
   }
   return out;
 }
+/** What the lines of an intent's words give a value or name, as `told` reads them: the numbers of the fields, a choice with the setting it answers @param {Fields} F @param {any} body @returns {Set<number>} */
+function given(F, body) { /** @type {Set<number>} */ const out = new Set(); for (const m of String(body || '').matchAll(/^[ \t]*@(\d+)(?=[ \t\r]|$)/gm)) { const id = N(m[1]), f = F.of.get(id); if (f) { out.add(id); if (f.of) out.add(f.of); } } return out; }
+/** The fields the words of an intent lack: the settings of the forms they reference, then those offered on every intent, each once @param {Fields} F @param {any} body the words as Mench keeps them @returns {number[]} */
+function lacking(F, body) {
+  const has = given(F, body), refs = new Set([...String(body || '').matchAll(/(?<![A-Za-z0-9_@#])@(\d+)/g)].map(m => N(m[1])));
+  return [...new Set([...[...F.forms].filter(([form]) => refs.has(form)).flatMap(([, sets]) => sets), ...F.any])].filter(id => !has.has(id) && (F.names.has(id) || (!!F.of.get(id) && F.of.get(id)?.kind !== 'one')));
+}
+/** Where a new field goes in the words of an intent: behind the last line that gives a field or names a form alone, else at their end @param {Fields} F @param {any} body @returns {number} */
+function besides(F, body) {
+  const rows = String(body || '').replace(/\r/g, '').replace(/^\n+|\s+$/g, '').split('\n'), last = rows.map(r => { const m = /^[ \t]*@(\d+)(?:[ \t]+(\S.*))?$/.exec(r); return !!m && (F.of.has(N(m[1])) || (!m[2] && F.forms.has(N(m[1])))); }).lastIndexOf(true);
+  return last < 0 ? rows.length : last + 1;
+}
 /** The words of an intent without one of their lines @param {string[]} rows @param {number} at */
 const without = (rows, at) => [...rows.slice(0, at), ...rows.slice(at + 1)].join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '');
 
@@ -102,14 +117,15 @@ module.exports = ({ q, pub, made, idsOf, source, write, again, runs, leads, limi
     const under = async (/** @type {number[]} */ ids) => (ids.length ? await mench.links(q, { entity_in: ids, entity_type: PLACED, alone: true }, 'l.entity_in AS list, l.entity_out AS id, l.value', 'l.entity_in, ' + UNDER('l')) : []).map(r => ({ list: N(r.list), id: N(r.id), value: String(r.value || '') }));
     for (const r of await under(Object.keys(KIND).map(N))) if (!of.has(r.id)) of.set(r.id, { kind: KIND[r.list] });
     for (const [id, unit] of await units(q)) of.set(id, { ...(of.get(id) || { kind: 'decimal' }), unit });
-    const at = await idsOf(q, ['todo', 'PMSRecordPrint', 'Loops']), forms = new Set((await under([FORMS])).map(r => r.id)), sets = await under([...forms]);
+    const at = await idsOf(q, ['todo', 'PMSRecordPrint', 'Loops', 'FieldsToAdd']), forms = new Set((await under([FORMS])).map(r => r.id)), sets = await under([...forms]);
     for (const s of sets) { const f = of.get(s.id); if (f && f.kind === 'date' && s.list === at.todo) f.hour = true; }
     // the settings of a form that hold no value: one of several entities stands for its answer, or it is on or off
     const single = new Set((await under([SINGLE])).map(r => r.id)), listed = new Set((await under([FORM_SETTINGS])).map(r => r.id)), rest = [...new Set(sets.map(s => s.id))].filter(id => !of.has(id) && !forms.has(id));
     for (const o of await under(rest.filter(id => single.has(id)))) if (!of.has(o.id) && !forms.has(o.id)) of.set(o.id, { kind: 'one', of: o.list, code: /^\s*[A-Za-z]{3}\s*$/.test(o.value) ? o.value.trim().toUpperCase() : undefined });
     for (const id of rest) if (!single.has(id) && listed.has(id) && !of.has(id)) of.set(id, { kind: 'on' });
     const asks = [...new Set([...of.values()].map(f => f.of || 0).filter(Boolean))], names = new Map((asks.length ? await mench.entities(q, { id: asks }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []).map(r => [N(r.id), r.handle + ' ' + r.name]));
-    return { of, names, print: at.pmsrecordprint || 0, loops: at.loops || 0, todo: at.todo || 0 };
+    /** @type {Map<number, number[]>} */ const byForm = new Map(); for (const id of forms) byForm.set(id, sets.filter(s => s.list === id).map(s => s.id));
+    return { of, names, forms: byForm, any: at.fieldstoadd ? (await under([at.fieldstoadd])).map(r => r.id) : [], print: at.pmsrecordprint || 0, loops: at.loops || 0, todo: at.todo || 0 };
   });
 
   const names = (/** @type {any} */ body, /** @type {string} */ mark, /** @type {number} */ id) => new RegExp(mark + '@' + id + '(?!\\d)').test(body);
@@ -156,16 +172,27 @@ module.exports = ({ q, pub, made, idsOf, source, write, again, runs, leads, limi
 
   /** A line more in an intent, under everything it says: `;@NightCrew`, `#TheNextOne`, `@DueDate 2027-01-05`. It adds its link, and no other link of the intent moves.
       line: { mark: the sign it is written with, name: the handle or the hashtag, entity or intent: its number, value }. Of something new: `makes`, the title of the intent that begins under that hashtag;
-      or `first`, which makes the entity in the same change and gives back { id, handle }
+      or `first`, which makes the entity in the same change and gives back { id, handle }. `at`: the row it stands on, where that is not the last
       @param {any} site @param {any} me @param {string} tag @param {any} line */
   async function add(site, me, tag, line) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const F = await known(), s = await words(site, String(tag ?? '').replace(/^#/, ''), me); if (await kept(s.id, F)) throw KEPT();
     const f = line.entity ? F.of.get(N(line.entity)) : null, given = clean(line.value), /** @type {{ value?: string, no?: string }} */ got = f ? fits(f, given, line.called || line.name) : { value: given }; if (got.no) throw new Say(got.no);
     const t = await pub.types(q); if (Mench.tokenize(' ' + got.value)[0].segs.some((/** @type {any} */ x) => x.ref && !!t.ref[x.sign] && t.ref[x.sign].has(x.prefix))) throw new Say(Sx('SayAValueHereCannotNameAnEntityOrAnIntentChange3e7t', "A value here cannot name {an entity} or {an intent}: \"{}\". Change that line in the {Editor}", String(got.value).slice(0, 80)));
-    const text = (/** @type {string} */ name) => String(s.text).replace(/\r/g, '').replace(/\s+$/, '') + '\n' + line.mark + name + (got.value ? ' ' + got.value : ''), only = { entities: line.entity ? [N(line.entity)] : [], intents: line.intent ? [N(line.intent)] : [], makes: line.makes ? { [line.name.toLowerCase()]: line.makes } : {}, adds: true };
+    const rows = String(s.text).replace(/\r/g, '').replace(/\s+$/, '').split('\n'), at = line.at === undefined ? rows.length : line.at, text = (/** @type {string} */ name) => [...rows.slice(0, at), line.mark + name + (got.value ? ' ' + got.value : ''), ...rows.slice(at)].join('\n'), only = { entities: line.entity ? [N(line.entity)] : [], intents: line.intent ? [N(line.intent)] : [], makes: line.makes ? { [line.name.toLowerCase()]: line.makes } : {}, adds: true };
     const done = await write(site, me, { text: text(line.name), edit: String(s.id) }, { only, ...(line.first ? { first: async run => { const u = await line.first(run); only.entities.push(N(u.id)); return text(u.handle); } } : {}) });
     return { ...done, id: s.id, hashtag: s.hashtag };
+  }
+
+  /** The fields an intent does not have yet and could, for whoever may change its lines: { handle, name, cover, about, kind }, `kind` as the page is told of a field that is there (`told`)
+      @param {any} site @param {any} me @param {string} tag */
+  async function lacks(site, me, tag) {
+    if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
+    const F = await known(), s = await words(site, String(tag ?? '').replace(/^#/, ''), me); if (await kept(s.id, F)) throw KEPT();
+    const body = (await mench.intents(q, { id: s.id }, 'body'))[0].body, ids = lacking(F, body), code = [...String(body).matchAll(/^[ \t]*@(\d+)[ \t\r]*$/gm)].map(m => (F.of.get(N(m[1])) || {}).code).find(Boolean) || '';
+    const at = new Map((ids.length ? await mench.entities(q, { id: ids }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover, split_part(coalesce(bio, ''), E'\n', 1) AS about`) : []).map(r => [N(r.id), r]));
+    const says = (/** @type {number} */ id) => { const f = F.of.get(id); if (!f) return 'one ' + F.names.get(id); const unit = f.unit === MONEY ? code : f.unit; return f.kind + (f.hour ? ' hour' : unit ? ' ' + unit : ''); };
+    return { ok: true, fields: ids.filter(id => at.has(id)).map(id => { const { id: no, ...r } = /** @type {any} */ (at.get(id)); return { ...r, kind: says(id) }; }) };
   }
 
   /** One line of an intent changed. body: { intent, field, nth, was } name the line: the intent's hashtag, the handle its line opens with, which of the lines of that field it is, and what it said. And one of
@@ -173,6 +200,7 @@ module.exports = ({ q, pub, made, idsOf, source, write, again, runs, leads, limi
         gone: true              the line is taken out; what comes back says where it stood (`at`)
         to: 'USDollars'         another choice of the same setting in its place
         on: 12                  a line that was taken out, back where it stood
+      Or { intent, field, adds: true, value }: a field the intent does not have yet, with its value; of a choice, `field` is the one that is chosen
       @param {any} site @param {any} me @param {any} body */
   async function change(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
@@ -180,6 +208,11 @@ module.exports = ({ q, pub, made, idsOf, source, write, again, runs, leads, limi
     const entity = async (/** @type {any} */ h) => { const [u] = /^@?[A-Za-z0-9]{1,55}$/.test(String(h ?? '')) ? await mench.entities(q, { named: String(h).replace(/^@/, '') }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []; return u ? { id: N(u.id), handle: u.handle, name: u.name, f: F.of.get(N(u.id)) } : null; };
     const u = await entity(body.field), f = u && u.f; if (!u || !f) throw new Say(Sx('SayIsNoFieldWhoseValueCanBeChangedHereOpenTheEd4mva', "@{} is no field whose value can be changed here. Open the {Editor}", String(body.field || '').replace(/^@/, '').slice(0, 55)));
     if (await kept(s.id, F)) throw KEPT();
+    if (body.adds === true) {
+      const said = (await mench.intents(q, { id: s.id }, 'body'))[0].body, bare = f.kind === 'one' || f.kind === 'on'; if (given(F, said).has(f.of || u.id)) return { ok: false, stale: true, error: Sx('SayItWasChangedMeanwhileThisIsHowItStandsNow93i7', "It was changed meanwhile. This is how it stands now"), ...(await again(s.id)) };
+      if (!bare && !clean(body.value)) throw new Say(Sx('SayNothingWasChanged', "Nothing was changed"));
+      const done = await add(site, me, s.hashtag, { mark: '@', name: u.handle, called: u.name, entity: u.id, value: bare ? '' : body.value, at: besides(F, said) }); return { ok: true, interactions: done.interactions || 0, hashtag: s.hashtag, ...(await again(s.id)) };
+    }
     const t = await pub.types(q), typed = (/** @type {string} */ sign, /** @type {string} */ prefix) => !!t.ref[sign] && t.ref[sign].has(prefix), rows = String(s.text).replace(/\r/g, '').split('\n');
     /** @type {string} */ let text; let at = -1; const only = [u.id];
     if (body.on !== undefined) {
@@ -209,6 +242,6 @@ module.exports = ({ q, pub, made, idsOf, source, write, again, runs, leads, limi
     const done = await write(site, me, { text, edit: String(s.id) }, { only });
     return { ok: true, interactions: done.interactions || 0, hashtag: s.hashtag, ...(body.gone === true ? { at } : {}), ...(await again(s.id)) };
   }
-  return { known, run, theirs, options, change, writes, add };
+  return { known, run, theirs, options, change, writes, add, lacks, lacking: async (/** @type {any} */ body) => lacking(await known(), body).length > 0 };
 };
-Object.assign(module.exports, { KIND, MONEY, units, fits, told, without, web });
+Object.assign(module.exports, { KIND, MONEY, units, fits, told, without, web, lacking, besides });

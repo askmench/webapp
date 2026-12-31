@@ -150,12 +150,15 @@ module.exports = {
     { handle: 'MayDoForms', name: 'Send {a form} with no account', cover: 'far fa-pen', under: [['OpenToEveryone', 27]], named: 'Forms', bio: 'By the link of a home, and only {a form} that says so: its first {intent} references {No Login Needed}. So many an hour come from one address, and through the link of one home.' },
     { handle: 'FormsFromOneAddressAnHour', name: '{Forms} Sent From One Address an Hour', cover: 'far fa-hashtag', under: [['HospitalityLimits', 131, '20']], named: 'Forms', bio: 'How many {forms} that need no account may come from one address on the internet in an hour. Phones on one network often share an address.' },
     { handle: 'FormsForOneHomeAnHour', name: '{Forms} Sent for One Home an Hour', cover: 'far fa-hashtag', under: [['HospitalityLimits', 132, '30']], named: 'Forms', bio: 'How many {forms} that need no account may come by the link of one home in an hour, all together.' },
+    // a field added to an intent on its own page (apps/4592.js, apps/31911.page.js)
+    { handle: 'FieldsToAdd', name: 'Fields to Add', cover: 'far fa-plus', under: [['NotesMenus', 7]], bio: 'What Add a field offers on the page of every {intent}, to whoever may change it. The settings of the forms an {intent} references come before these, such as the due date of {a task}. Place a field here to offer it everywhere, or take one out.' }
   ],
   /** @type {any[][]} */ links: [
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
     ['AppsThatKeepThemselvesCurrent', 'sheet'],
     // the lists that say each thing by itself
-    ['SaidOneByOne', 'AppAddresses', 1], ['SaidOneByOne', 'AgentReturns', 2], ['SaidOneByOne', 'SiteOfItsMaker', 3], ['SaidOneByOne', 'PicturesFromElsewhere', 4], ['SaidOneByOne', 'RulesThatAreSkills', 5], ['SaidOneByOne', 'ConnectorAddress', 6], ['SaidOneByOne', 'ISOCode', 7]
+    ['SaidOneByOne', 'AppAddresses', 1], ['SaidOneByOne', 'AgentReturns', 2], ['SaidOneByOne', 'SiteOfItsMaker', 3], ['SaidOneByOne', 'PicturesFromElsewhere', 4], ['SaidOneByOne', 'RulesThatAreSkills', 5], ['SaidOneByOne', 'ConnectorAddress', 6], ['SaidOneByOne', 'ISOCode', 7],
+    ['FieldsToAdd', 'DueDate', 1], ['FieldsToAdd', 'StartAfter', 2], ['FieldsToAdd', 'EstimatedMinutes', 3], ['FieldsToAdd', 'PaymentAmount', 4], ['FieldsToAdd', 'PaymentCurrency', 5]
   ],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ blocked: [
@@ -334,7 +337,8 @@ module.exports = {
     { intent: 'AskAnAgentOrMakeOneOfYourOwn', was: 'Whoever shares it pays for it, and can read what you asked and what it said.', now: 'Whoever shares it pays for it, and can read what you asked and what it said.\n- Some {agents} need no {AI model} of yours at all, since somebody else pays for what they answer. Their page says who, who can then read what you asked and what it said, and how many answers you get a day. Choose {a model} of your own for one, and nobody else pays or reads.' },
     { intent: 'AskAnAgentOrMakeOneOfYourOwn', was: 'until you offer it again.', now: 'until you offer it again.\n- With the {superpower} @SuperpowerOfAgentFunding you can give it {an AI model} of yours on its page, and whoever asks it needs none of their own. You pay, up to the amount you set for 30 days. You can read what they ask, and see how much it answered.' },
     { intent: 'PayOnlyForTheAIYouUse', was: 'and you pay its maker.', now: 'and you pay its maker. Some {agents} need none, since somebody else pays for what they answer.' },
-    { intent: 'PrivacyWhoElseSeesIt', was: 'Where somebody shares their AI model with a project of yours, what you ask it goes to its maker too, and whoever shares it can read what you asked and what it answered.', now: 'Where somebody else pays for the {AI model} that answers you, such as the maker of {an agent} or whoever shares theirs with {a space} of yours, what you ask goes to the maker of that model too, and whoever pays can read what you asked and what it answered.' }
+    { intent: 'PrivacyWhoElseSeesIt', was: 'Where somebody shares their AI model with a project of yours, what you ask it goes to its maker too, and whoever shares it can read what you asked and what it answered.', now: 'Where somebody else pays for the {AI model} that answers you, such as the maker of {an agent} or whoever shares theirs with {a space} of yours, what you ask goes to the maker of that model too, and whoever pays can read what you asked and what it answered.' },
+    { intent: 'ChangeAValueWhereItStands', was: 'Only that line changes, and the version before it is kept.', now: 'Only that line changes, and the version before it is kept. A field that is not there yet, such as a due date, is added there too: "Add a field", under the words, offers what the forms of the {intent} ask for, and what every {intent} can have (@FieldsToAdd).' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

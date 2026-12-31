@@ -5,6 +5,11 @@ const assert = require('assert'), make = require('./4592'), { fits, told, withou
 let passed = 0; const waiting = [], test = (name, fn) => waiting.push([name, fn]);
 const got = (kind, v, was, more) => { const r = fits({ kind, ...more }, v, 'It', was); return r.no ? '! ' + r.no : r.value; };
 
+test('a field that is not there yet: which, and where its line goes', () => {
+  const { lacking, besides } = make, F = { of: new Map([[1, { kind: 'date' }], [2, { kind: 'decimal' }], [3, { kind: 'one', of: 9 }], [4, { kind: 'one', of: 9 }], [5, { kind: 'on' }]]), names: new Map([[9, 'Currency Currency']]), forms: new Map([[7, [1, 5, 9]], [8, [2]]]), any: [1, 2, 9] };
+  assert.deepStrictEqual(['Hello', '@7', '@7\n@1 2027-01-01\n@4', 'Before @7 and @8', '@7\n@5\n@1 2027-01-01\n@2 5\n@3'].map(b => lacking(F, b)), [[1, 2, 9], [1, 5, 9, 2], [5, 2], [1, 5, 9, 2], []]);
+  assert.deepStrictEqual(['Hello', 'Hello\n@7\nMore words\n#12', 'Hello\n@7\n@2 5\nMore words', '\nHello\n@1 2027-01-01\n\n#12\n', '@7 what it is\nHello'].map(b => besides(F, b)), [1, 2, 3, 2, 2]);
+});
 test('a web address is taken as people type it, and what is none is told', () => {
   const { web } = make;
   assert.deepStrictEqual(['instagram.com/ana', 'www.example.com', 'Example.com/@ana?x=1', '//example.com', 'example.com:8080/a', 'https://example.com/a', 'http://10.0.0.1/a', 'm\u00fcnchen.de/x', 'https://ana@example.com/'].map(web),
@@ -104,6 +109,15 @@ if (process.env.MENCH_TEST_PG) test('on a Mench: one line changes, by whoever wr
     const boss = { id: H.Cy, admin: true }, said = await pub.writeOne(q, { site, me: { id: H.Model }, text: 'Go by train\n@Price 3\n_@Ann' }), answer = [await of(said.id)];
     assert.deepStrictEqual([(await fields.theirs(boss, answer, r => r.body, new Set())).size, (await fields.theirs(ann, answer, r => r.body, new Set())).size, (await fields.theirs(boss, [row], r => r.body, new Set())).size], [0, 0, 1]);
     assert.ok(/Not yours/.test((await fields.change(site, boss, { intent: said.hashtag, field: 'Price', nth: 0, was: '3', value: '1' }).catch(e => e)).message));
+    // a field an intent does not have yet: what its forms ask first, then what is offered on every intent, and its line stands beside the others
+    await E('FieldsToAdd'); for (const [h, num] of [['Site', 1], ['Minutes', 2], ['Currency', 3]]) await under(H.FieldsToAdd, H[h], null, num);
+    const roof = await pub.writeOne(q, { site, me: ann, text: 'Mend the roof\n\n@ToDo\n@Minutes 60\nBefore it rains.\n#' + tag }), adds = (me, body) => fields.change(site, me, { intent: roof.hashtag, adds: true, ...body }).then(r => r, e => ({ no: e.message })), list = me => fields.lacks(site, me, '#' + roof.hashtag).then(r => r.fields.map(f => f.handle + ': ' + f.kind), e => e.message);
+    assert.deepStrictEqual(await list(ann), ['DueDate: date hour', 'Site: url', 'Currency: one Currency Currency']); assert.ok(/Not yours/.test(await list(cy)) && /Sign in/.test(await list(null)) && /Not yours/.test((await adds(cy, { field: 'DueDate', value: '2027-02-01' })).no));
+    const due = await adds(ann, { field: 'DueDate', value: '2027-02-01 10:00' }); assert.deepStrictEqual([due.ok, due.interactions], [true, 2], 'the words, and the one link that says it');
+    assert.ok((await adds(ann, { field: 'DueDate', value: '2027-02-02' })).stale, 'it has one by now: it is told how it stands'); for (const [field, value] of [['Site', ''], ['Site', 'roof'], ['Site', '@Ann'], ['Ann', '1']]) assert.ok((await adds(ann, { field, value })).no, field + ' ' + value);
+    assert.ok((await adds(ann, { field: 'Site', value: 'example.com/roof' })).ok && (await adds(ann, { field: 'CanadianDollars' })).ok); assert.ok((await adds(ann, { field: 'USDollars' })).stale, 'one choice of a setting');
+    assert.deepStrictEqual((await words(roof.id)).split('\n'), ['Mend the roof', '', '@ToDo', '@Minutes 60', '@DueDate 2027-02-01 10:00', '@Site https://example.com/roof', '@CanadianDollars', 'Before it rains.', '#' + (await of(roof.id)).body.match(/#(\d+)$/)[1]]);
+    assert.deepStrictEqual([await list(ann), await fields.lacking((await of(roof.id)).body), await fields.lacking((await of(made.id)).body)], [[], false, false]);
     assert.deepStrictEqual((await q('SELECT * FROM mench.compare()')).filter(r => N(r.held) !== N(r.same)), []);
   } finally { pub.editWith({ editors: null }); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 });

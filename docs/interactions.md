@@ -327,6 +327,8 @@ Which entity is a field, and what it holds, is said on Mench by where it stands:
 
 `POST /api/intents/field { intent, field, nth, was, and one of value, gone: true, to, on }` changes one line (`change` in `apps/4592.js` says what each is). `GET /api/intents/choices?of=Currency` is what a choice can be.
 
+**A field that is not there yet** is added on the page of the intent: Add a field, under its words, for whoever may change it. It offers the settings of the forms the intent references, and after them what stands under `@FieldsToAdd`, each once, in the order of Mench, and none the intent has. The one that is picked opens in its place as a value that is changed does, and is written on a line of its own behind the last one that gives a field or names a form. `GET /api/intents/lacks?of=Hashtag` is what it can have, and `POST /api/intents/field { intent, field, adds: true, value }` adds one (of a choice, `field` is the one that is chosen).
+
 ## Many at once
 
 On any page that lists entities or intents whoever may change, place or delete them has a **Select** button at the foot of the window. While selecting, a press on a row picks it (a second lets it go, "All on this page" picks every row), and one action is chosen for all of them. What can be chosen is read from Mench: the entries of `@EntityMassUpdates` for entities and `@IntentMassUpdates` for intents that this code can carry out, in Mench's order and under Mench's names, followed by the removals and the unlinking of the dropdowns.
