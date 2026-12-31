@@ -46,7 +46,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, log = () 
   }
 
   /* Everything this member looks after, weighed: { any, today, stays, pays, ties, apart, settled, aside, rules, sources, ways, since, own, tags }; null while it is still being read. `since`: the first day that is counted,
-     `own` where a member said it.
+     `own` where a member said it. Where nobody did and nothing is connected it is the first day of this year, and that of the last one for as long as what is still owed is looked for in it (SAYS.days). `old`: the first day
+     what is still owed is looked for at all, before the days the overview is of.
      A stay: { id, h, code, l (its listing), ch, name, a, z, due, fee, terms, by (the day its money should have come), is: 'done' | 'open' | 'coming' | 'before' | 'nowhere', state } */
   async function read(me, at, { wait } = {}) {
     const [got, conns] = await Promise.all([portfolio.takings(me, [at.settled, at.aside], [...at.ways.keys()], { wait }), pms.overview(me)]);
@@ -62,14 +63,14 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, log = () 
     const pairs = new Map(); for (const t of got.ties) { const k = t.pay + ' ' + t.stay; pairs.set(k, [...(pairs.get(k) || []), { ...t, how: at.ways.get(t.value) }]); }      // (the last word on two that belong together, or do not, holds)
     const last = [...pairs.values()].map(l => l[l.length - 1]), ties = last.filter(t => t.how !== 'apart'), apart = new Set(last.filter(t => t.how === 'apart').map(t => t.pay + ' ' + t.stay)), marks = of => { const m = new Map(); for (const l of got.links) if (l.of === of) m.set(l.on, l); return m; };
     const settled = marks(at.settled), aside = marks(at.aside), stands = M.stand({ stays, pays, ties }), ways = new Set(pays.map(p => p.via));      // (a source that brought in nothing yet says nothing of what did not come)
-    const first = Object.fromEntries([...ways].map(v => [v, Math.min(...pays.filter(p => p.via === v).map(p => p.day))])), since = await sinceOf(at, [...new Set([...got.keepers.values()].flat())]), year = dayNo(dayOf(today).slice(0, 4) + '-01-01');
+    const first = Object.fromEntries([...ways].map(v => [v, Math.min(...pays.filter(p => p.via === v).map(p => p.day))])), since = await sinceOf(at, [...new Set([...got.keepers.values()].flat())]), year = dayNo(dayOf(today - SAYS.days).slice(0, 4) + '-01-01');
     for (const s of stays) {
       const own = ways.size ? s.terms.filter(t => ways.has(t.via)) : s.terms, st = stands.stays.get(s.id); s.state = st || null; s.by = own.length ? Math.max(...own.map(t => t.to)) : null; s.sent = own.length ? Math.min(...own.map(t => t.sent)) : s.a;
-      const covered = ways.size ? own.every(t => t.sent >= first[t.via]) : s.a >= year; s.counts = s.by !== null && s.by <= today && covered && (!since || s.a >= since);
+      const covered = ways.size ? own.every(t => t.sent >= first[t.via]) : s.a >= (since || year); s.counts = s.by !== null && s.by <= today && covered && (!since || s.a >= since);
       s.is = settled.has(s.id) || (st && st.state === 'done') ? 'done' : s.by === null ? 'nowhere' : s.by > today ? 'coming' : s.counts ? 'open' : 'before';
     }
     for (const p of pays) { const st = stands.pays.get(p.id); p.state = aside.has(p.id) ? 'aside' : st ? st.state : 'open'; p.over = st ? st.over : 0; p.stays = st ? st.stays : []; }
-    return { any: true, today, stays, pays, ties, pairs, apart, settled, aside, rules: said, sources: gives, ways, since: since || (ways.size ? 0 : year), own: since, tags: got.tags, first, conns: got.keepers, S: new Map(stays.map(s => [s.id, s])), P: new Map(pays.map(p => [p.id, p])) };
+    return { any: true, today, stays, pays, ties, pairs, apart, settled, aside, rules: said, sources: gives, ways, since: since || (ways.size ? 0 : year), own: since, old: since || Math.min(year, ...Object.values(first)), tags: got.tags, first, conns: got.keepers, S: new Map(stays.map(s => [s.id, s])), P: new Map(pays.map(p => [p.id, p])) };
   }
   // from which day on the stays these connections brought in are reconciled: the newest anybody said, 0 where nobody did
   async function sinceOf(at, conns) { const [r] = conns.length ? await mench.links(q, { entity_in: at.since, entity_out: conns, type: INCLUDE, alone: true }, 'value', 'id + 0 DESC', 1) : []; return r && /^\d{4}-\d{2}-\d{2}$/.test(r.value || '') ? dayNo(r.value) : 0; }
@@ -100,8 +101,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, log = () 
      listings with one `tag`, a unit having those of its building too, and `by` one channel. Sums in several currencies are added up at the average market rate (apps/7970176.js) */
   async function overview(all, f) {
     const stays = all.stays.filter(s => !s.l.off), day = v => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') && dayNo(v)) || 0, from = day(f.from), days = f.days === 'all' ? 'all' : Math.min(9999, Math.round(N(f.days))) || SAYS.days, by = await rates.of([...new Set(stays.map(s => s.cur))]);
-    const seen = B.overview(stays, { today: all.today, days, from, to: from && day(f.to), since: all.own, tag: line(f.tag), by: line(f.by), tagsOf: s => [...(all.tags.get(s.on) || []), ...(all.tags.get(s.up) || [])], worth: c => (by.get(c) || {}).worth || 0, most: SAYS.rows });
-    return { ...seen, board: { ...seen.board, from: dayOf(seen.board.from), to: dayOf(seen.board.to), days: from ? '' : String(days) } };
+    const seen = B.overview(stays, { today: all.today, days, from, to: from && day(f.to), since: all.own, old: all.old, tag: line(f.tag), by: line(f.by), tagsOf: s => [...(all.tags.get(s.on) || []), ...(all.tags.get(s.up) || [])], worth: c => (by.get(c) || {}).worth || 0, most: SAYS.rows });
+    const { before, ...board } = seen.board, dates = x => ({ from: dayOf(x.from), to: dayOf(x.to) }); return { ...seen, board: { ...board, ...dates(board), before: { ...before, ...dates(before) }, days: from ? '' : String(days) } };
   }
 
   /* GET /api/reconciliation: how it all stands, and the rows of one view, so many at a time (`skip`). ?board=1: with what is still owed over it. ?owed=late: in place of the view, the stays something is owed of, all of

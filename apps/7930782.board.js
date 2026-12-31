@@ -32,16 +32,17 @@ function columns(from, to) { const step = Math.max(1, Math.ceil((to - from + 1) 
 /* The stays that began in some days, weighed: { its: what is owed of each, before: the same of the ones that began before, board: what is shown of them }
      today, days, from, to    the days: from one to another, or so many back from today, or 'all' of them
      since                    nothing that began before this day is looked at
+     old                      and nothing that began before this one is counted among the older ones, which began before the days looked at
      tag, by                  of the listings with one tag alone, and of one channel
      tagsOf(stay)             the tags of its listing
      worth(cur)               what one of a currency is worth in US dollars, 0 where nobody knows: sums in several are added up in the one most of it is in
      most                     how many listings are told of each order: `listings` begins with the ones the most is owed of, and `many` says which of them have the most stays, by their place in it
    In the board, `homes` is how many listings something is owed of, `of` how many had a stay that should have been paid by now, and `lacks` the currencies nobody knows the rate of */
-function overview(stays, { today, days = 'all', from = 0, to = 0, since = 0, tag = '', by = '', tagsOf = () => [], worth = () => 0, most = 100 }) {
+function overview(stays, { today, days = 'all', from = 0, to = 0, since = 0, old = 0, tag = '', by = '', tagsOf = () => [], worth = () => 0, most = 100 }) {
   stays = stays.filter(s => s.a >= since);
   const z = to && to < today ? to : today, first = stays.reduce((a, s) => Math.min(a, s.a), z), a = Math.min(z, from || (days === 'all' ? first : z - days + 1)), on = s => s.a >= a && s.a <= z;
   const tagged = s => !tag || tagsOf(s).some(t => low(t) === low(tag)), booked = s => !by || low(s.name) === low(by), fits = s => tagged(s) && booked(s);
-  const all = stays.map(s => owed(s, today)).filter(Boolean), near = all.filter(o => on(o.s)), its = near.filter(o => fits(o.s)), before = all.filter(o => o.s.a < a && fits(o.s)), late = list => list.filter(o => o.late > 0);
+  const all = stays.map(s => owed(s, today)).filter(Boolean), near = all.filter(o => on(o.s)), its = near.filter(o => fits(o.s)), before = all.filter(o => o.s.a < a && o.s.a >= old && fits(o.s)), late = list => list.filter(o => o.late > 0);
   // money by its currency, the most of it first; and all of it in one, the currency most of what is owed is in
   const money = (list, cur, cents) => group(list, cur).map(([cur, its]) => ({ cur, cents: sum(its, cents) })).sort((x, y) => y.cents * (worth(y.cur) || 1) - x.cents * (worth(x.cur) || 1)), own = list => money(list, o => o.s.cur, o => o.cents);
   const { cur } = own(its)[0] || own(all)[0] || money(stays, s => s.cur, s => s.due)[0] || { cur: '' }, rate = c => (c === cur ? 1 : worth(c) && worth(cur) ? worth(c) / worth(cur) : 0), total = list => Math.round(sum(list, o => o.cents * rate(o.s.cur)));
@@ -52,7 +53,7 @@ function overview(stays, { today, days = 'all', from = 0, to = 0, since = 0, tag
   const tags = group(near.filter(o => booked(o.s)).flatMap(o => [...new Set(tagsOf(o.s))]), t => t).map(([name, list]) => ({ name, n: list.length })), channels = group(near.filter(o => tagged(o.s)), o => o.s.name).map(([name, list]) => ({ name, n: list.length, sum: total(list) }));
   if (tag && !tags.some(x => low(x.name) === low(tag))) tags.push({ name: tag, n: 0 }); if (by && !channels.some(x => low(x.name) === low(by))) channels.push({ name: by, n: 0, sum: 0 });
   return { its, before, board: {
-    from: a, to: z, cur, sum: total(its), own: own(its), n: its.length, late: { n: late(its).length, sum: total(late(its)) }, before: { n: before.length, sum: total(before) }, lacks: [...new Set([...its, ...before].map(o => o.s.cur))].filter(c => !rate(c)),
+    from: a, to: z, cur, sum: total(its), own: own(its), n: its.length, late: { n: late(its).length, sum: total(late(its)) }, before: { n: before.length, sum: total(before), from: Math.max(old, first), to: a - 1 }, lacks: [...new Set([...its, ...before].map(o => o.s.cur))].filter(c => !rate(c)),
     homes: homes.length, of: new Set(stays.filter(s => !s.off && on(s) && fits(s) && begins(s) <= today).map(s => s.on)).size, listings, many: many.map(x => listings.indexOf(x)),
     ages: columns(today - z, today - a).map(x => { const list = its.filter(o => o.age >= x.from && o.age <= x.to); return { ...x, n: list.length, sum: total(list), late: total(late(list)) }; }),
     channels: channels.sort((x, y) => y.sum - x.sum || y.n - x.n), tags: tags.sort((x, y) => titles(x.name, y.name)) } };
