@@ -1081,7 +1081,8 @@ async function linkSays(site, u, url) {
   return Promise.race([sharecard.link(site, to, hostOf(site)).then(l => pitch || page ? { ...l, ...(pitch || page) } : l), new Promise(done => setTimeout(done, 1500, null))]);
 }
 // Work with no page behind it (a loop's minute, a connection's update, the month's invoices) is the doing of its app
-const asApp = async (born, work) => applayer.as(pool ? await appDir.find(born).catch(() => 0) : 0, work);
+// (a run of a loop is Loops' whoever pressed it, and also where an app does that for its member)
+const asApp = async (born, work) => applayer.as(pool ? await appDir.find(born).catch(() => 0) : 0, work, born === 'Loops');
 // A page the server draws itself (Logout, JSON) is an app like the rest: a member who opens it has loaded it, which
 // is a view of the app, and of the intent it was opened on. Never in the way of the page: a view that cannot be written is
 // left out, and the log says so.
@@ -3883,7 +3884,9 @@ const serve = async (req, res) => {
       // Which app this request is the doing of (apps/6287.layer.js). A page says the app in front of its member (a window over a page
       // is the window's), or its address does; a request made with a key is the API's, or the app its ticket carries. It is
       // an intent on what gets written, never a permission: what the member may do is decided below as it always was.
-      applayer.enter(viaKey ? req.menchApp || await appDir.find('API').catch(() => 0) : await appDir.ofRequest(req, PAGE_APPS).catch(() => 0) || await appDir.find(doerOf(url.slice(5).split('?')[0])).catch(() => 0));
+      // One that acts for its member (Claude Code, in the member's own browser) is named by all that its request does.
+      const through = viaKey ? req.menchApp || await appDir.find('API').catch(() => 0) : await appDir.ofRequest(req, PAGE_APPS).catch(() => 0) || await appDir.find(doerOf(url.slice(5).split('?')[0])).catch(() => 0);
+      res.once('close', applayer.enter(through, !viaKey && await appDir.acts(through).catch(() => false)));
       if (url.startsWith('/api/ext/')) return browserExt.handle(req, res, site, me, url, u, { json, readJson });      // Mench for Chrome: a browser's own key, or the site's cookie on the app's page (apps/7722704.js)
       if (req.method === 'POST' && url === '/api/media') {                             // a photo or a video: the file itself is the body of the request
         const refuse = (code, error) => { req.resume(); return json(res, code, { ok: false, error }); };

@@ -45,9 +45,8 @@ const law = require('./apps/9347229.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [...law.entities,
-    // the line over each list on the page of an entity and of an intent (apps/3898679.listbar.js)
-    { handle: 'NamesLookedForInAList', name: 'Names Looked for in a List', cover: 'far fa-magnifying-glass', under: [['IntentLimits', 60, '1000']], bio: 'How many {entities} that a word of a search in one list is found in are looked for at once. Where more are called so, each name in the list is read for the word instead.' },
-    { handle: 'EntriesReadNameByName', name: 'Entries Read Name by Name', cover: 'far fa-list-ol', under: [['IntentLimits', 61, '20000']], bio: 'How long a list may be to have each name in it read for a word that many {entities} are called by. In a longer one that word is looked for in what the entries say, and not in whom they name.' },
+    // whose doing it is where Claude writes on Mench for a member, in that member's own browser (apps/6287.layer.js)
+    { handle: 'AppsThatActForAMember', name: '{Apps} That Act for {a Member}', cover: 'far fa-hand-holding-hand', named: 'apps', under: [['AppsMenus', 25]], bio: 'What {an app} listed here does on {Mench} for whoever asked it to, in that person\'s own browser, is written as that person, and names this {app}, whichever page or window of the {site} it went through.' },
     // what a phone app holds of Mench, and what is taken from one (apps/3901682.phone.js)
     { handle: 'PhoneLimits', name: 'Phone App Limits', cover: 'far fa-mobile-screen', under: [['NumbersThatDecide', 19]], bio: 'What a phone app keeps of {Mench} so that it works without signal, for how long, and how large a photo is that is taken in it.' },
     { handle: 'DaysOfTasksOnAPhone', name: 'Days of {Tasks} on a Phone', cover: 'far fa-square-check', under: [['PhoneLimits', 1, '7']], bio: 'For how many days ahead a phone app holds the {tasks} of its {member}. The late ones and those without a day are always there.' },
@@ -60,7 +59,8 @@ module.exports = {
     { handle: 'PixelsOfAPhotoTakenInTheApp', name: 'Pixels of a Photo Taken in the App', cover: 'far fa-camera', under: [['PhoneLimits', 8, '1600']], bio: 'How many pixels the longer side of a photo has that is taken in a phone app.' },
     { handle: 'QualityOfAPhotoTakenInTheApp', name: 'Quality of a Photo Taken in the App', cover: 'far fa-image', under: [['PhoneLimits', 9, '75']], bio: 'How fine a photo is that is taken in a phone app, from 1 to 100. The finer, the longer it takes to send.' }
   ],
-  /** @type {any[][]} */ links: [...law.links
+  /** @type {any[][]} */ links: [...law.links,
+    ['apps', 'ClaudeCode'], ['AppsThatActForAMember', 'ClaudeCode', 1]
   ],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ apart: [
@@ -72,6 +72,8 @@ module.exports = {
   /** @type {Record<string, string>} */ waits: { WhoRunsReadsMessages: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
     { handle: 'GIPHY', was: 'A library of GIFs. Connect it with the API key of an app made at developers.giphy.com and assign it to a site: GIF is in the plus of the New window there, and what a member picks is shown in the intent. The member\'s own browser searches GIPHY, as GIPHY asks, so its key is handed to the members who open the picker.', now: 'A library of GIFs: moving pictures of a few seconds, each with an address of its own.' },
+    { handle: 'ClaudeCode', was: 'It works on your own plan at Claude.', now: 'It works on your own plan at Claude. What Claude does for you on {Mench} in your own browser is written as you, and names this {app}.' },
+    { intent: 'ConnectAnAIAgent', was: 'The steps for each agent are in the replies to this {intent}, and on Context Server, which says by itself when one works.', now: 'An agent such as Claude Code can also work here in your own browser. What it writes there is yours, and the history names that agent as the app it was done through.\nThe steps for each agent are in the replies to this {intent}, and on Context Server, which says by itself when one works.' },
 ...law.changes
   ],
   /** @type {Record<string, string>} */ texts: {},

@@ -158,6 +158,11 @@ live database.
   (`layout.test.js`).
 - After the push, wait for GitHub's checks (`npm run pushed`). After the deploy, read the start of the server's log for errors, and open what you changed.
 
+## What you do on mench.com for somebody
+
+What an AI agent writes on mench.com in the browser of whoever asked for it is written as that person. **Send the header `x-mench-app: ClaudeCode` with every such request**, and the history names
+Claude Code as the app it was done through (`@AppsThatActForAMember`; `docs/site.md`, "Apps: everything runs through one"). Another agent names itself, once its entity stands in that list.
+
 ## Never
 
 - **Never commit a secret**: a key, a token, a password, a database address. This repository is public. The server has

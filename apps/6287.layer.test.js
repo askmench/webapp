@@ -93,6 +93,20 @@ const tick = ms => new Promise(done => setTimeout(done, ms));
     assert.deepStrictEqual(sent.map(x => x[1]), ["SELECT mench.append_at('2026-12-31T17:00:00.000Z', 5, $1, $2, $3)", "SELECT mench.append_at('2026-12-31T17:00:00.000Z', NULL, $1, $2, $3)"]); assert.ok(left[0] > at && L.moment() > at, 'what it leaves running is of now');
   });
 
+  await test('a request of an app that acts for its member is all its doing, whichever window it goes through, until it is answered', async () => {
+    const { pool, sent } = fakePool(), later = []; L.track(pool); let done = () => {};
+    await (async () => {
+      await tick(1); done = L.enter(70, true); assert.strictEqual(L.now(), 70);
+      await L.as(5, async () => { assert.strictEqual(L.now(), 70, 'the window an intent is written in'); await pool.query('SELECT mench.append(1, 2, 3)'); await L.as(6, () => pool.query('SELECT mench.append(1, 2, 3)')); });
+      await L.as(9, async () => { assert.strictEqual(L.now(), 9, 'a run of a loop'); await L.as(5, async () => assert.strictEqual(L.now(), 5)); }, true);
+      await L.as(null, async () => assert.strictEqual(L.now(), 0));
+      L.as(5, () => setTimeout(() => later.push(L.now()), 6)); setTimeout(() => later.push(L.now()), 6);
+    })();
+    done(); await tick(12); assert.deepStrictEqual(later, [5, 70], 'what it leaves running is of the app it belongs to');
+    assert.deepStrictEqual(sent.map(x => x[1]), ['SELECT mench.append_via(70, 1, 2, 3)', 'SELECT mench.append_via(70, 1, 2, 3)']);
+    await (async () => { await tick(1); L.enter(70); await L.as(5, async () => assert.strictEqual(L.now(), 5, 'any other app is the page in front and nothing more')); })();
+  });
+
   // Mench's apps: @apps (10) lists Home, Listings, the app born ListingChannels and called Channels today, and the one born Channels and called Ratings
   const rows = [{ id: 10, handle: 'apps', name: 'Apps', born: 'apps' }, { id: 11, handle: 'Home', name: 'Home', born: 'home' }, { id: 12, handle: 'Listings', name: 'Listings', born: 'listings' },
     { id: 13, handle: 'Channels', name: 'Channels', born: 'listingchannels' }, { id: 14, handle: 'Ratings', name: 'Ratings', born: 'channels' }, { id: 15, handle: 'Post', name: 'Post', born: 'intent' }, { id: 16, handle: 'Profile', name: 'Profile', born: 'profile' }];
@@ -107,6 +121,11 @@ const tick = ms => new Promise(done => setTimeout(done, ms));
     assert.strictEqual(await dir.find('channels', true), 13, 'an address names it by the handle it has today');
     assert.strictEqual(await dir.find('14'), 14);
     for (const no of ['', null, undefined, 'Shervin', '999', '12; x', 'listings/1']) assert.strictEqual(await dir.find(no), 0);
+  });
+  await test('which of them act for a member is a list on Mench', async () => {
+    assert.strictEqual(await dir.acts(14), false, 'before Mench holds that list none does');
+    const q = async (sql, args) => (/ AS live\b/.test(sql) ? [{ born: 'appsthatactforamember', id: 30, live: true }] : /l\.entity_out AS id/.test(sql) ? (args.includes(30) ? [{ id: 14 }] : []) : rows), these = L.directory({ q, home: 10, include: 4230 });
+    assert.deepStrictEqual(await Promise.all([14, '14', 12, 0, null].map(these.acts)), [true, true, false, false, false]);
   });
   await test('the app of a request: what its page says, or else the page it came from', async () => {
     const req = (app, referer) => ({ headers: { ...(app === undefined ? {} : { 'x-mench-app': app }), ...(referer ? { referer } : {}) } });
