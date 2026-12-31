@@ -38,7 +38,7 @@ Type words to find what holds them all. "Quotes" find the exact words side by si
 
 Messages holds one conversation for each person, group, AI model, project and guest you have to do with. It shows what was said and what was done, in the order it happened: messages, replies, mentions, tasks, payments and follows.
 What asks for you waits under Pending until you answer it or mark it done. A lock says who can read something, and an eye who looked at it and when.
-Press Tell this device in At Work, the other tab of Messages, and your phone or computer tells you while Mench is closed. An iPhone needs Mench on its Home Screen first.
+Press Tell this device in @AtWork, and your phone or computer tells you while Mench is closed. An iPhone needs Mench on its Home Screen first.
 
 #HearWhatConcernsYou @Messages
 
@@ -62,6 +62,6 @@ Paste the address of an intent into a message, and it shows the intent's title, 
 
 ## Choose what Mench emails you
 
-Every email says at its foot how to stop it, and one press does. The foot of At Work, a tab of Messages, lists what else Mench writes to you about, each to stop or to get again. Only a sign-in code always comes, because you asked for it.
+Every email says at its foot how to stop it, and one press does. The foot of @AtWork lists what else Mench writes to you about, each to stop or to get again. Only a sign-in code always comes, because you asked for it.
 
 #ChooseWhatMenchEmailsYou @Messages

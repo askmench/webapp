@@ -49,15 +49,16 @@ Messages holds one conversation for each person, group, AI model, agent, project
 - A lock beside a message or an action says who can read it. An eye says who looked at it, and when.
 - What you write in a conversation is read only by whoever is in it. What everyone can read is answered on its own page.
 - Every project of yours is a group. What you write there is read by whoever is in it and in the projects under it, and it waits for each of them until they have seen it, or, if it names them, until they answer.
-- Your teammates are listed beside the conversations and in New message, one press from a chat.
+- Press New message and your teammates are offered, one press from a chat.
 - So are the agents. Write to one as you would to a person: it goes on from what you said last, says what it found, and what it would change waits there for your yes.
-- Choose a project over the list and you see what belongs to it: its group and those of the projects under it, the people in them, and the guests of its connections.
+- Choose a project under Filters and you see what belongs to it: its group and those of the projects under it, the people in them, and the guests of its connections.
 - A chat with members is made of intents only the people in it can read. Name an AI model there, and it answers in the chat.
 - A conversation of a connection shows once you let Mench read it. Let Mench write too, and your answer goes out through the service itself, the way the other side last wrote.
 - A guest's conversation shows the booking too: made, moved or called off, the check-in, the check-out and the review.
-- What asks for you is Pending: a guest or a member who spoke last, a task you were given, a review. It is done once you answer it, or say it is done. You can mark it unread again, snooze it, flag it, star it, or give it to somebody.
+- Messages opens on Pending, which is what asks for you: a guest or a member who spoke last, a task you were given, a review. It goes to Done once you answer it, or say it is done, and to Snoozed until the time you choose. You can mark it unread again, flag it, star it, or give it to somebody.
 - Two lists say which actions make a conversation new and which only show in it: @ActionsThatCount and @ActionsOnlyShown. An administrator moves an action from one to the other.
-- Narrow the list by whom you talk with, day, property, kind, or who has it, and group it the same ways. Choose several conversations to change them at once.
+- Filters narrows the list by project, whom you talk with, day, listing, kind, or who has it, and groups it the same ways. Choose several conversations to change them at once.
+- Press the plus beside the tabs to make a view of your own: a name, and what it shows, such as one project or what is unread. It is a tab from then on, on every device, for you alone.
 - A phone number you connected through Twilio is answered here: you write texts, and a call rings your own phone first, so nobody sees your number.
 - An assistant can answer a number by itself: texts, WhatsApp, and calls nobody picks up. Genie AI does, with the skills of your project, or an agent you made. It says that it is a machine, and writes to nobody first.
 - It knows a guest by their number: which home, and which days. How to get in, the address and what was paid wait until they gave the code of their reservation, and are never said aloud on a call.
@@ -68,7 +69,7 @@ Messages holds one conversation for each person, group, AI model, agent, project
 
 ## See what others did, and what waits for you
 
-What others did stands in Messages, in your conversation with each of them. What is being done for you stands in its other tab. Both are read from what is on Mench already.
+What others did stands in Messages, in your conversation with each of them. What is being done for you stands in an app of its own, @AtWork. Both are read from what is on Mench already.
 
 - At Work says what is being done for you, and what waits for your word: a change an AI model proposes, a plan or a step of a workflow to say yes to, an answer that broke off, somebody who asks to join a project you run, an agreement to sign. You answer most of them right there.
 - What did not work stands there too, with why, and what to do about it.

@@ -179,7 +179,7 @@ Type words to find what holds them all. "Quotes" find the exact words side by si
 
 Messages holds one conversation for each person, group, AI model, project and guest you have to do with. It shows what was said and what was done, in the order it happened: messages, replies, mentions, tasks, payments and follows.
 What asks for you waits under Pending until you answer it or mark it done. A lock says who can read something, and an eye who looked at it and when.
-Press Tell this device in At Work, the other tab of Messages, and your phone or computer tells you while Mench is closed. An iPhone needs Mench on its Home Screen first.
+Press Tell this device in @AtWork, and your phone or computer tells you while Mench is closed. An iPhone needs Mench on its Home Screen first.
 
 #HearWhatConcernsYou @Messages
 
@@ -203,7 +203,7 @@ Paste the address of an intent into a message, and it shows the intent's title, 
 
 ### Choose what Mench emails you
 
-Every email says at its foot how to stop it, and one press does. The foot of At Work, a tab of Messages, lists what else Mench writes to you about, each to stop or to get again. Only a sign-in code always comes, because you asked for it.
+Every email says at its foot how to stop it, and one press does. The foot of @AtWork lists what else Mench writes to you about, each to stop or to get again. Only a sign-in code always comes, because you asked for it.
 
 #ChooseWhatMenchEmailsYou @Messages
 
@@ -499,7 +499,7 @@ Anthropic, ChatGPT, Grok, Muse and OpenRouter search. Gemini AI opens only the p
 
 The words of an answer stand under your intent as the AI model writes them. One that breaks off goes on from its own last word. Where it cannot, the half is for you alone to read: publish it as it stands, or drop it.
 Where an AI model did not answer, its place says why and what to do, and one press asks it again. When the same one fails twice in a row you are told once, and your loops pass it by until it answers again.
-Whatever is on its way, and whatever waits for your word, stands in one list: At Work, in Messages.
+Whatever is on its way, and whatever waits for your word, stands in one list, @AtWork.
 
 #ReadAnAnswerWhileItIsWritten @Messages
 
@@ -746,6 +746,7 @@ These apps are open to you here, and #SeeWhatEachAppDoes says in full what each 
 - **AI Settings** (@AISettings): Everything about how your AI models work for you, in one place: your budgets and the limits that keep to them, which model answers, what happens when a model cannot, how long it waits before answering, and your guardrails. Under them, the tokens your AI answers took and what they cost at list price, by AI model and version, over the stretch of time you choose.
 - **All Model Versions** (@AllModelVersions): Reference it in an intent and every version of every AI model you have connected answers, each as a reply of its own, so you can compare them. @AllAIAgents asks only the latest version of each.
 - **API** (@API): Read and write Mench from your own code. Make a key, send it with a request, and everything the site does with entities and intents is yours to do: this page lists every endpoint, and /api.md says the same to any AI or bot.
+- **At Work** (@AtWork): What waits for your word, what is being done for you, what did not work and what is done: questions to AI models, loops, connections, and people who wait for you.
 - **Business Model** (@BusinessModel): How a project makes its living, on one page: whom it serves, what it offers them, how it reaches them, what it needs for that, what comes in and what it costs. An AI model asked about that project is told it.
 - **Calendar** (@calendar): Every date on your intents and tasks, by the month, the week or the day, with the events of a calendar you connected. As a tab of Tasks it shows your tasks alone.
 - **Context** (@Context): What an AI model is told of an entity or an intent, in the very words it is told. Add to it, say what is not right in it, and see which of it a question would bring.
