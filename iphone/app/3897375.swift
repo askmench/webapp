@@ -51,7 +51,7 @@ struct Standing: View {
 
 // MARK: one task
 struct TaskPage: View {
-    let w: World, id: Int; @State private var whole = false; @State private var typing = false
+    let w: World, id: Int; @State private var whole = false; @State private var typing = false; @State private var wrote = 0
     private func stand(_ to: String, _ step: Int? = nil, _ within: Int? = nil) { Phone.shared.did(Did(app: w.k("tasks"), type: w.k("listed"), entityOut: w.k(to), intentIn: step ?? id, intentOut: within ?? id)) }
     private func give(back: Bool) { Phone.shared.did(Did(app: w.k("tasks"), type: w.k("given"), entityIn: w.held.me, intentIn: id, takesBack: back)) }
     var body: some View { if let t = w.task(id), let p = w.intents[id] { page(t, p) } else { Color.clear.onAppear { Way.shared.back() } } }
@@ -60,7 +60,7 @@ struct TaskPage: View {
         VStack(spacing: 0) {
             Waits(w: w)
             // (all of it is there at once, so that what somebody typed stays while they look elsewhere on it)
-            ScrollView { VStack(alignment: .leading, spacing: 0) {
+            ScrollViewReader { to in ScrollView { VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(t.title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
                     HStack(spacing: 8) { Standing(w: w, state: t.state, size: 18).accessibilityHidden(true); Text(w.name(t.state)).font(.body.weight(.semibold)) }
@@ -77,8 +77,9 @@ struct TaskPage: View {
                 }
                 Text(said("updates")).font(.title3.bold()).padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 6)
                 ForEach(w.answers[id] ?? []) { SaidRow(w: w, p: $0) }
-                Write { text, photos in Phone.shared.did(Did(app: w.k("tasks"), type: w.k("intent"), value: text, links: [Link(0, w.k("reply"), intentOut: id)], photos: photos)) }.padding(.horizontal, 16).padding(.vertical, 8)
-            }.padding(.bottom, typing ? 72 : 24) }.scrollDismissesKeyboard(.interactively)
+                Write { text, photos in Phone.shared.did(Did(app: w.k("tasks"), type: w.k("intent"), value: text, links: [Link(0, w.k("reply"), intentOut: id)], photos: photos)); wrote += 1 }.padding(.horizontal, 16).padding(.vertical, 8)
+                Color.clear.frame(height: typing ? 60 : 24).id("end")
+            } }.scrollDismissesKeyboard(.interactively).onChange(of: wrote) { withAnimation { to.scrollTo("end", anchor: .bottom) } } }      // (what was written stands above the field, which stays in front)
             if !typing { HStack(spacing: 10) {      // (while somebody types, the page is theirs)
                 if t.free { Button(said("takeit")) { give(back: false) }.buttonStyle(Big()).accessibilityIdentifier("take") }
                 else if can && t.closed { Button(said("reopen")) { stand("pending") }.buttonStyle(Big()) }

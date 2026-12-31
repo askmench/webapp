@@ -119,7 +119,8 @@ class Main : ComponentActivity() {
 /** what waits here, and since when there is no signal */
 @Composable fun Waits(w: World) {
     // (what goes out at once is not worth a line: one stands here where there is no signal, or where something has waited for a while)
-    val n = w.did.size; var long by remember { mutableStateOf(false) }; LaunchedEffect(n > 0) { long = false; if (n > 0) { delay(8000); long = true } }; if (Phone.signal && !(n > 0 && long)) return
+    val n = w.did.size; var long by remember { mutableStateOf(false) }; LaunchedEffect(n > 0) { long = false; if (n > 0) { delay(8000); long = true } }
+    Phone.refused.lastOrNull()?.let { d -> Text(said("notsent", d.trouble), Modifier.fillMaxWidth().background(ink("red")).pressed { Way.open(Page.You) }.padding(horizontal = 16.dp, vertical = 8.dp).testTag("refused"), Color.White, 14.sp) }; if (Phone.signal && !(n > 0 && long)) return
     Text(listOfNotNull(if (Phone.signal) null else said("offline", Say.ago(Instant.ofEpochMilli(Phone.at).toString())), if (n > 0) said("waiting", n) else null).joinToString(". "), Modifier.fillMaxWidth().background(ink("soft")).padding(horizontal = 16.dp, vertical = 8.dp).testTag("waits"), fontSize = 14.sp)
 }
 /** the top of a page over the menu: its name, and the way back */
@@ -150,16 +151,18 @@ class Main : ComponentActivity() {
 /** where the privacy policy is read, before and after somebody has signed in */
 @Composable private fun Policy() { val web = LocalUriHandler.current; val at = Phone.look.policy; if (at.isNotEmpty()) TextButton({ web.openUri(Phone.site.address + "/" + at) }, Modifier.padding(top = 10.dp)) { Text(said("privacy"), color = ink("muted"), fontSize = 15.sp) } }
 @Composable private fun You(w: World) {
+    var erase by remember { mutableStateOf<Pair<String, String>?>(null) }; val scope = rememberCoroutineScope(); fun erasing(press: String = "") { scope.launch { erase = Phone.erasing(press) } }
     val web = LocalUriHandler.current; var sure by remember { mutableStateOf(false) }; val waits = remember(w) { Phone.waiting() }; val me = w.entities[w.held.me]
     Column(Modifier.fillMaxSize()) { Top(said("you")); Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) { Cover(me, 60.dp, true); Column(Modifier.padding(start = 14.dp)) { Text(me?.name ?: "", fontSize = 22.sp, fontWeight = FontWeight.Bold); Quiet("@" + (me?.handle ?: "")) } }
         if (waits.isNotEmpty()) { Text(said("waiting", waits.size), Modifier.padding(top = 12.dp), fontWeight = FontWeight.Bold); waits.forEach { d -> Boxed {
-            Text(called(w, d), fontWeight = FontWeight.SemiBold); Quiet(Say.ago(d.at)); if (d.trouble.isNotEmpty()) { Text(said("notsent", d.trouble), Modifier.padding(top = 6.dp), color = ink("red")); Row { TextButton({ Phone.retry(d) }) { Text(said("retry"), color = ink("blue")) }; TextButton({ Phone.dismiss(d) }) { Text(said("dismiss"), color = ink("red")) } } }
+            Text(called(w, d), fontWeight = FontWeight.SemiBold); Quiet(Say.ago(d.at)); if (d.trouble.isNotEmpty()) { Text(said("notsent", d.trouble), Modifier.padding(top = 6.dp), color = ink("red")); Row { TextButton({ Phone.retry(d) }) { Text(said("retry"), color = ink("blue")) }; TextButton({ Phone.dismiss(d) }, Modifier.testTag("dismiss")) { Text(said("dismiss"), color = ink("red")) } } }
         } } }
         Other(said("website"), Modifier.fillMaxWidth().padding(top = 12.dp)) { web.openUri(Phone.site.address) }
         Other(said("signout"), Modifier.fillMaxWidth().testTag("signout")) { sure = true }
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { Policy() }
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { Policy(); if (Phone.has("erase")) TextButton({ erasing() }, Modifier.testTag("erase")) { Text(said("erase"), color = ink("muted"), fontSize = 15.sp) } }
     } }
+    erase?.let { (says, press) -> AlertDialog({ erase = null }, { if (press.isNotEmpty()) TextButton({ erasing(press) }, Modifier.testTag("erase it")) { Text(said(press), color = ink(if (press == "erase") "red" else "blue")) } }, dismissButton = { TextButton({ erase = null }, Modifier.testTag("leave it")) { Text(said(if (press == "erase") "cancel" else "back"), color = ink("ink")) } }, title = { Text(said("erase")) }, text = { Text(says) }, containerColor = ink("bg")) }
     if (sure) AlertDialog({ sure = false }, { TextButton({ sure = false; Way.pages.clear(); Phone.signOut() }, Modifier.testTag("sure")) { Text(said("signout"), color = ink("red")) } }, dismissButton = { TextButton({ sure = false }) { Text(said("cancel"), color = ink("ink")) } }, title = { Text(said("signout")) }, text = if (waits.isEmpty()) null else ({ Text(said("leaving")) }), containerColor = ink("bg"))
 }
 /** what something that waits here is about */

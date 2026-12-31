@@ -27,6 +27,8 @@ object Phone {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     var world by mutableStateOf<World?>(null); private set
+    /** what somebody did and the site did not take */
+    var refused by mutableStateOf(emptyList<Did>()); private set
     var words by mutableStateOf<Map<String, String>>(emptyMap()); private set
     var look by mutableStateOf(Look()); private set
     var called by mutableStateOf(""); private set
@@ -63,7 +65,7 @@ object Phone {
     /** reads the copy again, with what was done here laid over it */
     suspend fun again() = shown {
         val made = withContext(Dispatchers.Default) { val app = store.said("app"); if (app.isEmpty()) null else World(Held(Json.read(app).obj()), store.intents(), store.entities(), store.did().filter { it.trouble.isEmpty() }) }
-        world = made; if (made != null) Reminders.set(context, made); Widget.draw(context)
+        refused = store.did().filter { it.trouble.isNotEmpty() }; world = made; if (made != null) Reminders.set(context, made); Widget.draw(context)
     }
 
     /* ---------- what somebody does ---------- */
@@ -134,6 +136,16 @@ object Phone {
         if (no.isNotEmpty()) no else if (r["fresh"] == true || !site.signedIn) say("notyours") else { signed = true; sync(); "" }
     }
     private suspend fun ask(what: () -> Obj): Pair<Obj, String> = try { withContext(Dispatchers.IO) { what() }.let { r -> r to if (r["ok"] == false) r["error"].text() else "" } } catch (e: Refused) { emptyMap<String, Any?>() to (e.message ?: "") } catch (e: IOException) { emptyMap<String, Any?>() to say("nosignal") }
+    /** What stands about erasing whoever is signed in: what is said of it, and the word that asks for it or takes it back ("" for none). `press`: the one that was pressed. The site decides it (apps/7663199.erase.js) */
+    suspend fun erasing(press: String = ""): Pair<String, String> {
+        val own = world?.let { it.entities[it.held.me]?.handle } ?: ""; val at = "@$own"; val day = { v: Any? -> v.text().let { d -> try { Say.day(java.time.LocalDate.parse(d)) } catch (e: Exception) { d } } }
+        if (press.isNotEmpty()) ask { site.post("/api/mydata/erase", mapOf("entity" to own) + if (press == "eraseback") "back" to true else "confirm" to own) }.second.let { if (it.isNotEmpty()) return it to "" }
+        val (r, no) = ask { site.get("/api/mydata/erase?entity=$own") }; if (no.isNotEmpty()) return no to ""
+        r["asked"].obj()["day"]?.let { return say("eraseday", at, day(it)) to "eraseback" }; r["waits"].obj()["day"]?.let { return say("erasewaits", day(it)) to "eraseback" }
+        val why = r["why"].list().map { it.text() }; if (why.isNotEmpty()) return (listOf(say("erasefirst")) + why).joinToString("\n") to ""
+        return (if (r["needsYes"] == true) say("erasesays", r["wait"].long(), at) else say("erasenow", at, day(r["day"]))) to "erase"
+    }
+    fun has(word: String) = word in words
     fun signOut() { scope.launch { withContext(Dispatchers.IO) { try { site.post("/api/logout", emptyMap()) } catch (e: Exception) { } }; site.forget(); leave() } }
     /** nothing of Mench stays on this phone once nobody is signed in */
     private suspend fun leave() = shown { withContext(Dispatchers.IO) { store.clear(); photos.deleteRecursively(); Pictures.clear() }; world = null; at = 0; signed = false; Reminders.clear(context); Widget.draw(context) }

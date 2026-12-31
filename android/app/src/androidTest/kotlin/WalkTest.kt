@@ -42,6 +42,7 @@ class WalkTest {
     private fun wait(tag: String, ms: Long = 15000) = rule.waitUntilAtLeastOneExists(hasTestTag(tag), ms)
     private fun find(tag: String) { on(tag).performScrollTo(); rule.waitForIdle() }
     private fun settled(what: String, ms: Long = 20000, ok: () -> Boolean) { try { rule.waitUntil(ms) { ok() } } catch (e: Throwable) { seen("not-$what"); throw AssertionError(what, e) } }
+    private fun dark(on: Boolean) { inst.uiAutomation.executeShellCommand("cmd uimode night " + if (on) "yes" else "no").close(); Thread.sleep(2500) }
     private fun did() = ask("/trial/did").list().map { it.obj() }
 
     @Test fun aDay() {
@@ -69,14 +70,19 @@ class WalkTest {
         on("pick").performClick(); wait("one BEACH-2"); seen("which-home"); on("one BEACH-2").performClick(); on("fill What is broken, or could be better?").performScrollTo().performTextInput("The kitchen tap drips"); on("pick Today").performScrollTo().performClick(); seen("form"); on("send").performClick(); settled("the report is on the site") { did().any { d -> d["links"].list().any { it.obj()["value"] == "The kitchen tap drips" } } }
         on("app Order Supply").performClick(); wait("more Shampoo"); on("more Shampoo").performScrollTo().performClick(); seen("supplies"); rule.runOnUiThread { Way.back() }
         on("menu Messages").performClick(); wait("talk Lena Fischer"); seen("messages"); on("talk Lena Fischer").performClick(); wait("write"); on("write").performTextInput("I am on my way"); on("say").performClick(); settled("the message is on the site") { did().any { it["value"] == "I am on my way" } }; seen("chat")
-        ask("/trial/say?text=Drive%20**safely**"); settled("an answer comes by itself", 60000) { rule.onAllNodesWithText("Drive safely").fetchSemanticsNodes().isNotEmpty() }; rule.runOnUiThread { Way.back() }
+        ask("/trial/say?text=Drive%20**safely**"); settled("an answer comes by itself", 60000) { rule.onAllNodesWithText("Drive safely").fetchSemanticsNodes().isNotEmpty() }; seen("answer")
+        on("write").performTextInput("refuse me"); on("say").performClick(); wait("refused"); on("refused").performClick(); wait("dismiss"); seen("refused"); on("dismiss").performClick(); settled("nothing is left of it") { Phone.refused.isEmpty() }; while (Way.pages.isNotEmpty()) { rule.runOnUiThread { Way.back() }; rule.waitForIdle() }
+
+        // a task that is free is theirs with one press
+        val before = did().size; on("menu Tasks").performClick(); wait("which free"); on("which free").performClick(); wait("task 2h CLEAN PINE-11"); on("task 2h CLEAN PINE-11").performClick(); wait("take"); on("take").performClick(); wait("begin"); settled("the site knows whose it is") { did().size == before + 1 }; rule.runOnUiThread { Way.back() }; wait("task 2h CLEAN PINE-11")
 
         // it rings by itself before a task begins: the one of tomorrow is laid to begin in half an hour. Then signing out: nothing of it stays
         ask("/trial/soon?task=3484813&in=1"); runBlocking { withContext(Dispatchers.Main) { Phone.sync() } }; assertEquals(1, Phone.world!!.reminders(java.time.Instant.now(), java.time.ZoneId.systemDefault()).count { it.task == 3484813L })
         val phone = UiDevice.getInstance(inst); phone.pressHome(); phone.openNotification(); if (phone.wait(Until.hasObject(By.textContains("BEACH-2")), 200000) != true) { shot("not-ringing"); throw AssertionError("the phone rings before a task") }; Thread.sleep(1500); shot("reminder")
-        phone.findObject(By.textContains("BEACH-2")).click(); wait("begin"); seen("from-the-reminder"); while (Way.pages.isNotEmpty()) { rule.runOnUiThread { Way.back() }; rule.waitForIdle() }
+        phone.findObject(By.textContains("BEACH-2")).click(); wait("begin"); seen("from-the-reminder"); dark(true); wait("begin"); seen("dark-task"); while (Way.pages.isNotEmpty()) { rule.runOnUiThread { Way.back() }; rule.waitForIdle() }
+        wait("tasks"); seen("dark"); dark(false)
         rule.runOnUiThread { val v = Widget.view(inst.targetContext).apply(inst.targetContext, FrameLayout(inst.targetContext)); val wide = 1000; v.measure(View.MeasureSpec.makeMeasureSpec(wide, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(560, View.MeasureSpec.EXACTLY)); v.layout(0, 0, wide, 560)
             val b = Bitmap.createBitmap(wide, 560, Bitmap.Config.ARGB_8888); v.draw(Canvas(b)); File(File(inst.targetContext.getExternalFilesDir(null), "seen"), "80-widget.jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 80, it) } }
-        on("you").performClick(); wait("signout"); seen("you"); on("signout").performClick(); wait("sure"); on("sure").performClick(); wait("contact", 30000); assertNull(Phone.world); assertTrue(Phone.store.intents().isEmpty())
+        on("you").performClick(); wait("signout"); seen("you"); on("erase").performScrollTo().performClick(); wait("erase it"); seen("erase"); on("erase it").performClick(); settled("it was asked for") { rule.onAllNodesWithText("Take it back").fetchSemanticsNodes().isNotEmpty() }; seen("erase-asked"); on("erase it").performClick(); settled("it was taken back") { rule.onAllNodesWithText("Take it back").fetchSemanticsNodes().isEmpty() }; on("leave it").performClick(); on("signout").performClick(); wait("sure"); on("sure").performClick(); wait("contact", 30000); assertNull(Phone.world); assertTrue(Phone.store.intents().isEmpty())
     }
 }

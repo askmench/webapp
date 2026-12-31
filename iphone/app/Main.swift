@@ -80,12 +80,21 @@ private struct Frame: View {
     }
 }
 /// over the menu it lies by itself, and on a page it is a line of it
-private struct Over: ViewModifier { let floats: Bool; func body(content: Content) -> some View { if floats { content.foregroundStyle(ink("bg")).multilineTextAlignment(.center).padding(.horizontal, 18).padding(.vertical, 10).background(ink("ink"), in: Capsule()).padding(.horizontal, 16).padding(.bottom, 10) } else { content.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 8).background(ink("soft")) } } }
+private struct Over: ViewModifier {
+    let floats: Bool; var on = ""
+    func body(content: Content) -> some View {
+        if floats { content.foregroundStyle(on.isEmpty ? ink("bg") : .white).multilineTextAlignment(.center).padding(.horizontal, 18).padding(.vertical, 10).background(ink(on.isEmpty ? "ink" : on), in: RoundedRectangle(cornerRadius: 20)).padding(.horizontal, 16).padding(.bottom, 10) }
+        else { content.foregroundStyle(on.isEmpty ? ink("ink") : .white).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 8).background(ink(on.isEmpty ? "soft" : on)) }
+    }
+}
 /// what waits here, and since when there is no signal
 struct Waits: View {
     let w: World; var floats = false; private var phone: Phone { Phone.shared }; @State private var long = false
     // (what goes out at once is not worth a line: one stands here where there is no signal, or where something has waited for a while)
-    var body: some View { let n = w.did.count; ZStack { if !phone.signal || (n > 0 && long) { Text([phone.signal ? nil : said("offline", Say.ago(phone.at)), n > 0 ? said("waiting", n) : nil].compactMap { $0 }.joined(separator: ". ")).font(.subheadline).modifier(Over(floats: floats)).accessibilityIdentifier("waits") } }.task(id: n > 0) { long = false; if n > 0 { try? await Task.sleep(for: .seconds(8)); long = !Task.isCancelled } } }
+    var body: some View { let n = w.did.count; VStack(spacing: 0) {
+        if let d = phone.refused.last { Button { Way.shared.you = true } label: { Text(said("notsent", d.trouble)).font(.subheadline).multilineTextAlignment(.leading).modifier(Over(floats: floats, on: "red")) }.buttonStyle(.plain).accessibilityIdentifier("refused") }
+        if !phone.signal || (n > 0 && long) { Text([phone.signal ? nil : said("offline", Say.ago(phone.at)), n > 0 ? said("waiting", n) : nil].compactMap { $0 }.joined(separator: ". ")).font(.subheadline).modifier(Over(floats: floats)).accessibilityIdentifier("waits") }
+    }.task(id: n > 0) { long = false; if n > 0 { try? await Task.sleep(for: .seconds(8)); long = !Task.isCancelled } } }
 }
 
 // MARK: who it is
@@ -114,15 +123,18 @@ private struct Policy: View {
 struct Boxed: ViewModifier { func body(content: Content) -> some View { content.padding(14).background { RoundedRectangle(cornerRadius: 12).stroke(ink("line")) } } }
 
 private struct You: View {
-    let w: World; private var phone: Phone { Phone.shared }; @State private var sure = false; @Environment(\.openURL) private var open; @Environment(\.dismiss) private var close
+    let w: World; private var phone: Phone { Phone.shared }; @State private var sure = false; @State private var erase: (says: String, press: String)?; @Environment(\.openURL) private var open; @Environment(\.dismiss) private var close
+    private func erasing(_ press: String = "") { Task { let now = await phone.erasing(press); if !press.isEmpty { try? await Task.sleep(for: .milliseconds(600)) }; erase = now } }      // (the window that was pressed closes before the next one opens)
     var body: some View {
         let me = w.entities[w.held.me], waits = phone.waiting()
         NavigationStack { ScrollView { VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 14) { Cover(me, 60, round: true); VStack(alignment: .leading) { Text(me?.name ?? "").font(.title2.bold()); Quiet("@" + (me?.handle ?? "")) } }
             if !waits.isEmpty { Text(said("waiting", waits.count)).font(.headline).padding(.top, 10); ForEach(waits) { d in VStack(alignment: .leading, spacing: 6) {
-                Text(called(w, d)).font(.body.weight(.semibold)); Quiet(Say.ago(d.at)); if !d.trouble.isEmpty { Text(said("notsent", d.trouble)).foregroundStyle(ink("red")); HStack(spacing: 20) { Button(said("retry")) { phone.retry(d) }; Button(said("dismiss"), role: .destructive) { phone.dismiss(d) } } } }.frame(maxWidth: .infinity, alignment: .leading).modifier(Boxed()) } }
+                Text(called(w, d)).font(.body.weight(.semibold)); Quiet(Say.ago(d.at)); if !d.trouble.isEmpty { Text(said("notsent", d.trouble)).foregroundStyle(ink("red")); HStack(spacing: 20) { Button(said("retry")) { phone.retry(d) }; Button(said("dismiss"), role: .destructive) { phone.dismiss(d) }.accessibilityIdentifier("dismiss") } } }.frame(maxWidth: .infinity, alignment: .leading).modifier(Boxed()) } }
             Button(said("website")) { open(URL(string: phone.site.address)!) }.buttonStyle(Big(main: false)).padding(.top, 10); Button(said("signout")) { sure = true }.buttonStyle(Big(main: false)).accessibilityIdentifier("signout"); Policy()
+            if phone.words["erase"] != nil { Button(said("erase")) { erasing() }.font(.subheadline).foregroundStyle(ink("muted")).frame(maxWidth: .infinity).accessibilityIdentifier("erase") }
         }.frame(maxWidth: .infinity, alignment: .leading).padding(16) }.background(ink("bg")).navigationTitle(said("you")).navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .topBarLeading) { Button { close() } label: { Icon("far fa-xmark", 18) }.accessibilityLabel(said("back")).accessibilityIdentifier("close") } } }
+        .alert(said("erase"), isPresented: Binding { erase != nil } set: { if !$0 { erase = nil } }, presenting: erase) { e in if !e.press.isEmpty { Button(said(e.press), role: e.press == "erase" ? .destructive : nil) { erasing(e.press) } }; Button(said(e.press == "erase" ? "cancel" : "back"), role: .cancel) {} } message: { Text($0.says) }
         .foregroundStyle(ink("ink")).confirmationDialog(said("signout"), isPresented: $sure, titleVisibility: .visible) { Button(said("signout"), role: .destructive) { close(); Way.shared.pages = [:]; phone.signOut() }; Button(said("cancel"), role: .cancel) {} } message: { if !waits.isEmpty { Text(said("leaving")) } }
     }
     /// what something that waits here is about

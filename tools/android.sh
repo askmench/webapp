@@ -4,6 +4,7 @@ node trial/site.js 8787 > /tmp/site.log 2>&1 &
 adb reverse tcp:8787 tcp:8787      # (the machine it runs on answers for the site)
 cd android/app/build/outputs/apk && adb install -r -g debug/app-debug.apk && adb install -r androidTest/debug/app-debug-androidTest.apk
 adb shell appops set com.mench.phone.trial SCHEDULE_EXACT_ALARM allow
+adb shell settings put global hide_error_dialogs 1      # (the emulator is slow, and its own Home Screen is said not to respond: that window would lie over every picture)
 adb shell am instrument -w com.mench.phone.trial.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/walk.log | head -60
 cd - > /dev/null; mkdir -p /tmp/seen && adb pull /sdcard/Android/data/com.mench.phone.trial/files/seen /tmp > /dev/null
 adb logcat -d -s mench AndroidRuntime | tail -40; tail -25 /tmp/site.log

@@ -5,6 +5,8 @@ import SwiftUI
 @MainActor @Observable final class Phone {
     static let shared = Phone()
     private(set) var world: World?
+    /// what somebody did and the site did not take
+    private(set) var refused: [Did] = []
     private(set) var words: [String: String] = [:]
     private(set) var look = Look()
     private(set) var signed = false
@@ -38,7 +40,7 @@ import SwiftUI
 
     /// reads the copy again, with what was done here laid over it
     func again() {
-        let app = store.said("app"); world = app.isEmpty ? nil : World(held: Held(Store.read(app)), base: store.intents(), entities: store.entities(), did: store.did().filter { $0.trouble.isEmpty }); Reminders.set(world); Shown.next(world, old: old)
+        let app = store.said("app"); world = app.isEmpty ? nil : World(held: Held(Store.read(app)), base: store.intents(), entities: store.entities(), did: store.did().filter { $0.trouble.isEmpty }); refused = store.did().filter { !$0.trouble.isEmpty }; Reminders.set(world); Shown.next(world, old: old)
     }
 
     // MARK: what somebody does
@@ -108,10 +110,19 @@ import SwiftUI
     func away() { Uploads.one.take(store.did().filter { $0.trouble.isEmpty }.flatMap { d in d.photos.map { (key: d.key, path: $0) } }, site.photo()); Background.soon() }
 
     // MARK: who it is
-    private func ask(_ path: String, _ body: Obj) async -> (Obj, String) { do { let r = try await site.post(path, body); return (r, r["ok"] as? Bool == false ? text(r["error"]) : "") } catch let e as Refused { return ([:], e.message) } catch { return ([:], say("nosignal")) } }
+    private func ask(_ path: String, _ body: Obj? = nil) async -> (Obj, String) { do { let r = try await body == nil ? site.get(path) : site.post(path, body!); return (r, r["ok"] as? Bool == false ? text(r["error"]) : "") } catch let e as Refused { return ([:], e.message) } catch { return ([:], say("nosignal")) } }
     func code(_ contact: String) async -> (ticket: String, no: String) { let (r, no) = await ask("/api/login/start", ["contact": contact, "by": contact.contains("@") ? "email" : "text"]); return (text(r["ticket"]), no) }
     /// "" once somebody is signed in, and otherwise why not
     func enter(_ contact: String, _ code: String, _ ticket: String) async -> String { let (r, no) = await ask("/api/login/verify", ["contact": contact, "code": code, "ticket": ticket]); if !no.isEmpty { return no }; if r["fresh"] as? Bool == true || !site.signedIn { return say("notyours") }; signed = true; await sync(); return "" }
+    /// What stands about erasing whoever is signed in: what is said of it, and the word that asks for it or takes it back ("" for none). `press`: the one that was pressed. The site decides it (apps/7663199.erase.js)
+    func erasing(_ press: String = "") async -> (says: String, press: String) {
+        let own = world.flatMap { $0.entities[$0.held.me]?.handle } ?? "", at = "@" + own, day = { (o: Any?) in Say.day(text(o)) }
+        if !press.isEmpty { let (_, no) = await ask("/api/mydata/erase", press == "eraseback" ? ["entity": own, "back": true] : ["entity": own, "confirm": own]); if !no.isEmpty { return (no, "") } }
+        let (r, no) = await ask("/api/mydata/erase?entity=" + own); if !no.isEmpty { return (no, "") }
+        if let given = r["asked"] as? Obj { return (say("eraseday", at, day(given["day"])), "eraseback") }; if let asked = r["waits"] as? Obj { return (say("erasewaits", day(asked["day"])), "eraseback") }
+        let why = (r["why"] as? [Any] ?? []).map(text); if !why.isEmpty { return (([say("erasefirst")] + why).joined(separator: "\n"), "") }
+        return (r["needsYes"] as? Bool == true ? say("erasesays", long(r["wait"]), at) : say("erasenow", at, day(r["day"])), "erase")
+    }
     func signOut() { Task { _ = await ask("/api/logout", [:]); site.forget(); leave() } }
     /// nothing of Mench stays on this phone once nobody is signed in
     private func leave() { store.clear(); try? FileManager.default.removeItem(at: Phone.photos); try? FileManager.default.createDirectory(at: Phone.photos, withIntermediateDirectories: true); Pictures.clear(); world = nil; at = .distantPast; signed = false; Reminders.set(nil); Shown.next(nil, old: false) }

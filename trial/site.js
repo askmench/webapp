@@ -4,7 +4,7 @@
 const fs = require('fs'), http = require('http'), path = require('path'), crypto = require('crypto');
 const at = f => path.join(__dirname, f), hash = v => crypto.createHash('sha1').update(JSON.stringify(v)).digest('hex').slice(0, 8), days = n => { const d = new Date(); d.setDate(d.getDate() + n); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-'); };
 const world = JSON.parse(fs.readFileSync(at('mench.json'), 'utf8').replace(/<<(-?\d+)>>/g, (_, n) => days(Number(n))).replace(/<<time>>/g, new Date(Date.now() - 3 * 3600000).toISOString())), kit = { site: JSON.parse(fs.readFileSync(at('kit/site.json'), 'utf8')), words: JSON.parse(fs.readFileSync(at('kit/words.json'), 'utf8')) };
-const K = world.keys, intents = new Map(world.intents.map(p => [p.id, p])), entities = new Map(world.entities.map(u => [u.id, u])), files = new Map(), did = []; let next = 9000000, down = false, moves = 1;
+const K = world.keys, intents = new Map(world.intents.map(p => [p.id, p])), entities = new Map(world.entities.map(u => [u.id, u])), files = new Map(), did = []; let next = 9000000, down = false, moves = 1, asked = '';
 const app = () => Object.fromEntries(['menu', 'me', 'keys', 'lists', 'forms', 'may', 'talks', 'beside', 'numbers'].map(k => [k, world[k]])), stamped = r => ({ ...r, stamp: hash({ ...r, stamp: 0 }) });
 function read({ mark, has, words }) {
   const all = { intents: [...intents.values()].map(stamped), entities: [...entities.values()].map(stamped) }, now = hash([app(), all]), said = hash(kit.words), out = { ok: true, at: new Date().toISOString(), ...(words === said ? {} : { words: kit.words, said }) };
@@ -43,6 +43,7 @@ http.createServer((req, res) => {
     if (p.startsWith('/uploads/')) { const f = files.get(p) || (fs.existsSync(at('.' + p)) && fs.readFileSync(at('.' + p))); if (!f) return json(404, {}); res.writeHead(200, { 'content-type': 'image/jpeg' }); return res.end(f); }
     if (!me) return json(401, { ok: false, error: 'Sign in first' });
     if (p === '/api/media') { const id = ++next, where = '/uploads/s' + id + '.jpg'; files.set(where, raw); entities.set(id, { id, version: id, handle: 'Photo' + id, name: 'Photo ' + id, cover: where, bio: '', links: [[++next, K.include, K.image, id, 0, 0, null, null]] }); return json(200, { ok: true, id, handle: 'Photo' + id, url: where }); }
+    if (p === '/api/mydata/erase') { if (req.method === 'POST') { asked = body.back ? '' : days(0); return json(200, { ok: true }); } return json(200, { ok: true, own: true, needsYes: true, why: [], day: days(14), wait: 14, asked: null, waits: asked ? { day: asked } : null }); }
     if (p === '/api/phone/read') return json(200, read(body)); if (p === '/api/phone/write') return json(200, { ok: true, did: body.did.map(write) });
     json(404, { error: 'No such address' });
   });

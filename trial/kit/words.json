@@ -63,5 +63,12 @@
  "settings": "Settings",
  "yesterday": "Yesterday",
  "readby": "Read by you and {}",
- "readbyruns": "Read by you, {}, and whoever runs {}"
+ "readbyruns": "Read by you, {}, and whoever runs {}",
+ "erase": "Ask to be erased",
+ "erasesays": "An administrator has to confirm it first, and cannot refuse it. Within {} days of that, what {} is and wrote here is blanked. Until then it can be taken back, and after it never.",
+ "erasenow": "What {} is and wrote here is blanked on {}. Until then it can be taken back, and after it never.",
+ "erasewaits": "On {}, you asked to be erased. An administrator has to confirm it first, and cannot refuse it. You are emailed the day.",
+ "eraseday": "{} will be erased on {}.",
+ "eraseback": "Take it back",
+ "erasefirst": "This has to be settled first:"
 }
