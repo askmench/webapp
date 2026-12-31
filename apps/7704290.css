@@ -29,3 +29,6 @@
 .skcard h3 .stle { margin: -5px -8px 0 0; }
 .skoff { margin: 4px 0 24px; }
 .skoff summary { padding: 8px 16px; color: var(--muted); cursor: pointer; }
+/* ...and in the line over an app that says which are in play there (page/inview.js) */
+#skplay .stls { border-top: 0; }
+.skplayf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0; padding: 12px 16px; font-size: 14px; }

@@ -1,6 +1,6 @@
 // Rules (apps/7949897.rules.js): an intent read into what it asks and what follows, and where it holds
 'use strict';
-const assert = require('assert'), rules = require('./7949897.rules');
+const assert = require('assert'), rules = require('./7949897.rules'), { MENTION } = require('../ids');
 let passed = 0; const test = async (what, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + what + '\n', e); process.exitCode = 1; } };
 const WHEN = new Map([[1, 'behind'], [2, 'next30']]), DOES = new Map([[3, 'base'], [4, 'sync'], [5, 'look']]);
 // a Mench of a few intents: { id, body, creator, lines: [[entity, value]] }
@@ -29,6 +29,21 @@ const read = (...intents) => rules.read(world(intents), { of: 9, when: WHEN, doe
   await test('only those of whom the caller names, and an intent that names the kind and no line of it is none', async () => {
     assert.deepStrictEqual((await read({ id: 1, creator: 8, body: 'A', lines: [[1, '> 1'], [3, '-1%']] }, { id: 2, creator: 7, body: 'About the rules', lines: [[9, null]] }, { id: 3, creator: 7, body: 'B', lines: [[1, '> 1'], [5, null]] })).map(r => [r.id, r.does]), [[3, [{ key: 'look' }]]]);
     assert.deepStrictEqual(await rules.read(async () => { throw new Error('asked'); }, { of: 0, when: WHEN, does: DOES, by: [7] }), []);
+  });
+  await test('a field that holds words is asked what it says, or does not say, and one nobody filled says nothing', () => {
+    assert.deepStrictEqual(['= Yes', '!= Yes', '≠ no', '=', '>= 3', 'Yes'].map(v => rules.saying('k', v)), [{ key: 'k', op: '=', says: 'Yes' }, { key: 'k', op: '!=', says: 'Yes' }, { key: 'k', op: '!=', says: 'no' }, null, null, null]);
+    const rule = c => ({ when: [c], does: [{ key: 'base', by: -1 }], odd: [] }), at = (c, v) => !!rules.holds(rule(c), { k: v }), is = rules.saying('k', '= Yes'), not = rules.saying('k', '!= Yes');
+    assert.deepStrictEqual([['yes ', at(is, 'yes ')], ['No', at(is, 'No')], [undefined, at(is)], ['Yes', at(not, 'Yes')], ['No', at(not, 'No')], [undefined, at(not)]].map(x => x[1]), [true, false, false, false, true, true]);
+  });
+  await test('a rule that asks for nothing holds everywhere only where its kind says what it is for', () => {
+    const bare = { when: [], does: [{ key: 'base', by: -1 }], odd: [] }; assert.deepStrictEqual([rules.holds(bare, {}), rules.holds(bare, {}, { every: true }), rules.holds({ ...bare, odd: [{ id: 1 }] }, {}, { every: true })], [null, [], null]);
+  });
+  await test('a rule that names a space is of that space alone, where whoever runs it wrote it', async () => {
+    const its = [{ id: 21, creator: 7, version: 1, body: 'For everybody', lines: [[1, '> 1'], [5, null]] }, { id: 22, creator: 8, version: 2, body: 'Of the space 40', lines: [[1, '> 1'], [5, null], [40, null, 99]] }, { id: 23, creator: 9, version: 3, body: 'Somebody else about the space 40', lines: [[1, '> 1'], [5, null], [40, null]] },
+      { id: 24, creator: 9, version: 4, body: 'Somebody else for everybody', lines: [[1, '> 1'], [5, null]] }, { id: 25, creator: 7, version: 5, body: 'By whoever may change any', lines: [[1, '> 1'], [5, null], [41, null]] }];
+    const q = async sql => (/FROM mench\.active_links l JOIN/.test(sql) ? its.map(p => ({ id: String(p.id), hashtag: 'R' + p.id, body: p.body, version: String(p.version), creator: String(p.creator) })) : its.flatMap(p => p.lines.map(([entity, value, type]) => ({ intent_in: String(p.id), entity_in: String(entity), value, type: String(type || MENTION) }))));
+    const spaces = { now: async () => ({ byId: new Map([[40, {}], [41, {}]]) }), ran: async id => who => id === 40 && who === 8 }, got = await rules.read(q, { of: 9, when: WHEN, does: DOES, by: [7], spaces });
+    assert.deepStrictEqual(got.map(r => [r.id, r.spaces, r.does.length]), [[21, [], 1], [22, [40], 1], [25, [41], 1]]);
   });
   console.log('rules: ' + passed + ' tests passed');
 })();

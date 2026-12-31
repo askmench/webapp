@@ -3,7 +3,7 @@
 'use strict';
 const assert = require('assert'), { fits, writes } = require('../tools/standin');
 class Say extends Error {} class Refuse extends Error {}
-const FIELD = { secondmenuwidth: 1, recentemoji: 2, arenanameshidden: 3, phoneforcalls: 4, multicalendarkept: 5, foldedmenus: 6, foldedspaces: 7, editorcolumnwidths: 8 };
+const FIELD = { secondmenuwidth: 1, recentemoji: 2, arenanameshidden: 3, phoneforcalls: 4, multicalendarkept: 5, foldedmenus: 6, foldedspaces: 7, editorcolumnwidths: 8, payoutdayskept: 9, payouttagkept: 10, payoutchannelkept: 11 };
 // a stand-in Mench: links that are written and taken back, and never changed
 function world(fields = FIELD) {
   const links = []; let id = 100;
@@ -51,6 +51,11 @@ const SITE = { id: 9 }, ME = { id: 5 }, OTHER = { id: 6 };
     const w = world(); assert.strictEqual((await w.at.keep(SITE, ME, 'blind', true)).interactions, 1); assert.strictEqual((await w.at.keep(SITE, ME, 'blind', true)).interactions, 0);
     assert.strictEqual((await w.at.of(ME)).blind, true); assert.strictEqual((await w.at.of(OTHER)).blind, undefined, 'each for themselves');
     await w.at.keep(SITE, ME, 'blind', false); assert.deepStrictEqual([(await w.at.of(ME)).blind, w.live().length], [undefined, 0]);
+  });
+  await test('what is looked at in Payout Monitor is kept as a link for each: the days as they are said, a tag and a channel by their entities, and nothing for what everybody opens on', async () => {
+    const w = world(); await w.at.keep(SITE, ME, 'payoutDays', '180'); await w.at.keep(SITE, ME, 'payoutTag', '7892113'); await w.at.keep(SITE, ME, 'payoutChannel', 19976); assert.deepStrictEqual(w.live().map(l => l.value), ['180', '@7892113', '@19976']);
+    const { payoutDays, payoutTag, payoutChannel } = await w.at.of(ME); assert.deepStrictEqual([payoutDays, payoutTag, payoutChannel], ['180', '7892113', '19976']); await w.at.keep(SITE, ME, 'payoutDays', 'all'); assert.strictEqual((await w.at.of(ME)).payoutDays, 'all');
+    for (const [what, given] of [['payoutDays', ''], ['payoutTag', 'North'], ['payoutChannel', '']]) await w.at.keep(SITE, ME, what, given); assert.strictEqual(w.live().length, 0, 'and none for what is no number of an entity');
   });
   await test('what Multi Calendar is narrowed to is kept by the entities of its tags, and its first view leaves no link', async () => {
     const w = world(); await w.at.keep(SITE, ME, 'calendar', { pms: '', listed: 'unlisted', tags: [411, 412, 411, 'x', -3] });

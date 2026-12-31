@@ -586,8 +586,6 @@ body.lit .trail { filter: var(--halo); }
 .write .ins.up { display: inline-grid; place-items: center; }
 .write .ins.up svg, .write .ins.up i { width: 17px; height: 17px; font-size: 17px; }
 .write.over .ta { outline: 2px dashed var(--blue); outline-offset: 4px; border-radius: 8px; }
-.upbar { margin: 8px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; }
-.upbar.bad { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }
 
 /* a photo or a video is an entity on Mench: what an intent says about it is its caption, and its own profile shows it large */
 figure.media { margin-left: 0; margin-right: 0; }
@@ -1840,12 +1838,17 @@ body.folded .wdg { display: none; }
 .mydata .warn { margin: 0 0 8px; font-weight: 400; }
 .mydata .btn.small svg, .mydata .btn.small i { width: 12px; height: 12px; font-size: 12px; }
 .sent .day, .say .day { white-space: nowrap; }
-/* The loops that work on the app in front */
-.loopbar { display: flex; gap: 8px; align-items: baseline; margin: 0 16px 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); font-size: 13.5px; color: var(--muted); }
-.head + .loopbar, .apptabs + .loopbar { margin-top: 12px; }
-.loopbar > i, .loopbar > svg, .loopbar > img { flex: none; }
-.loopbar a { color: var(--ink); font-weight: 600; }
-.loopbar small { color: var(--muted); font-size: 12.5px; }
+/* The skills in play in the app in front: a line that opens on them */
+.skbar { margin: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); overflow: hidden; }
+.skbar > button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 40px; padding: 8px 14px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; line-height: 1.35; text-align: start; cursor: pointer; }
+.skbar > button:hover { background: var(--hover); }
+.skbar > button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; border-radius: 11px; }
+.skbar > button > :is(i, svg, img) { flex: none; width: 14px; height: 14px; font-size: 14px; color: var(--muted); }
+.skbar > button > :last-child { width: 11px; height: 11px; margin-inline-start: auto; font-size: 11px; transition: rotate .15s; }
+.skbar > button[aria-expanded="true"] > :last-child { rotate: 180deg; }
+.skbars b { font-weight: 650; }
+.skbars span { margin-inline-start: 6px; color: var(--muted); }
+#skplay { border-top: 1px solid var(--line); background: var(--bg); max-height: min(62vh, 620px); overflow-y: auto; }
 .pfchip.on { border-color: var(--ink); font-weight: 600; }
 .prpt .repst { vertical-align: 2px; }
 .exdo { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -1954,15 +1957,6 @@ dialog.dlg:has(.pcwin) { width: min(740px, calc(100vw - 24px)); max-width: none;
   .pch { display: none; }
 }
 
-/* Upcoming, the first tab of Financials: one sum, then three tables whose amounts stand under one another: the currencies, the channels and the reservations. A line is a grid: what it is of, then a column for
-   each amount, all of them as wide. On a page that is not so wide what is said of a reservation stands in one column; on a phone the amounts stand under it, each with its name */
-.pf.up { container-type: inline-size; --amount: 124px; --gap: 20px; }
-.up .rthead p { color: var(--ink); }
-.up .rthead b { font-weight: 600; font-size: 15px; }
-.up .rthead small { display: block; color: var(--muted); font-size: 13px; }
-.up .rthead small a { color: inherit; }
-.up .rthead small a:hover { text-decoration: underline; }
-.upbar { margin-top: 20px; border-top: 1px solid var(--line); scroll-margin-top: 110px; }
 .tdnone { margin: 0; padding: 0 16px; color: var(--muted); font-size: 14px; }
 .tdnone a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .tdchip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 2px 9px; border-radius: 999px; background: var(--soft); color: var(--muted); font-size: 12.5px; line-height: 1.5; }

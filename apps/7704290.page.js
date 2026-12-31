@@ -164,13 +164,18 @@
   // Under the line of the skills: where the form opens that writes one guests are answered by, begun from Genie AI (skBegin)
   const skOver = () => ({ under: '<div class="pf ex sk" id="skformat"></div>', ready: () => { if (sk.form) skFormOpen(); } });
   // A new skill is an intent: the window that writes one opens with what makes it a skill in place, its first line left to its writer. Where the skills of one of their spaces are looked at, it is that one's
-  const skAdd = () => { const space = skSpaces().find(s => s.handle === st.group); composer({ fresh: true, atStart: true, called: Tx('SayNewSkill', "New {skill}"), help: adHelp('skill'), text: '\n@' + H('Skill') + (space ? '\n;@' + space.handle : '') }); };
+  const skWrite = (space, app) => composer({ fresh: true, atStart: true, called: Tx('SayNewSkill', "New {skill}"), help: adHelp('skill'), text: '\n@' + H('Skill') + (app ? '\n@' + app : '') + (space ? '\n;@' + space : '') }), skAdd = () => skWrite((skSpaces().find(s => s.handle === st.group) || {}).handle);
+  /* The skills in play in the app in front, as the line over what it shows opens on them (skillBar, page/inview.js): a line for each, with whose it is; then the way to write one more, begun as a skill for this app and, where the
+     reader runs one, kept to a space of theirs: the one the first of these is of, or the only one; and the way to what Marketplace says of the app. `r`: { rows, runs } (GET /api/skills/of), `app`: the handle it was born with */
+  const skPlay = (r, app) => { const of = r.rows.find(x => x.home && r.runs.some(s => s.handle === x.home.handle)), space = of ? of.home.handle : (r.runs[0] || {}).handle || '';
+    return skLines(r.rows, true) + '<p class="skplayf"><button type="button" class="btn small line" data-sknew="' + esc(H(app)) + '" data-space="' + esc(space) + '">' + icon('plus') + ' ' + Hx('SayNewSkill', "New {skill}") + '</button><a class="u" href="' + esc(appOn('apps', '@' + H(app))) + '">' + Hx('SayIn8hig', "{} in {}", esc(W(app)), esc(W('apps'))) + '</a></p>'; };
   views.skills = () => stPage('skills'); views.loops = () => stPage('loops');
   document.addEventListener('click', e => {
-    const open = e.target.closest('[data-skopen]'), more = e.target.closest('[data-skmore]'), edit = e.target.closest('[data-skedit]'), yes = e.target.closest('[data-skyes]'), no = e.target.closest('[data-skno]');
+    const open = e.target.closest('[data-skopen]'), more = e.target.closest('[data-skmore]'), edit = e.target.closest('[data-skedit]'), fresh = e.target.closest('[data-sknew]'), yes = e.target.closest('[data-skyes]'), no = e.target.closest('[data-skno]');
     if (open) { const t = open.dataset.skopen; if (st.open.has(t)) st.open.delete(t); else st.open.add(t); if ($('skmine')) skMineDraw(); else stDraw(); }
     else if (more) skGoOn(more);
     else if (edit) { e.preventDefault(); composer({ edit: edit.dataset.skedit }); }
+    else if (fresh) skWrite(fresh.dataset.space, fresh.dataset.sknew);
     else if (yes || no) skDecide(yes || no, !!yes);
   });
   /* ---------- the form that adds a skill ---------- */

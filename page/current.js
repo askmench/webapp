@@ -5,7 +5,7 @@
      place. Nothing is touched while someone is typing, pressing or selecting, and a list the reader lengthened with
      "Show more" is not pulled from under them: they are offered the latest instead. The site's own name and pictures and
      the signed-in member's name are read again the same way. */
-  const QUIET = new Set(['login', 'join', 'earn', 'guestlist', 'explore', 'stats', 'backgroundview', 'history', 'feed', 'api', 'agents', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'homefile', 'listingstudio', 'geniescorecard', 'gueststay', 'upsells', 'directrentals', 'mapping', 'listingeditor', 'listingtags', 'inventory', 'expenses', 'upcoming', 'reconciliation', 'hostreports', 'today', 'taskmapper', 'customfields', 'pms', 'skills', 'loops']);      // the lists before the last are read again by their own filters and switches: a sync writes often, and a whole list should not be read again each time; Duplicate Contacts is being looked over, and reads the next groups when its button is pressed    // pages someone types on, and the three that already keep themselves current
+  const QUIET = new Set(['login', 'join', 'earn', 'guestlist', 'explore', 'stats', 'backgroundview', 'history', 'feed', 'api', 'agents', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'homefile', 'listingstudio', 'geniescorecard', 'gueststay', 'upsells', 'directrentals', 'mapping', 'listingeditor', 'listingtags', 'inventory', 'expenses', 'reconciliation', 'hostreports', 'today', 'taskmapper', 'customfields', 'pms', 'skills', 'loops']);      // the lists before the last are read again by their own filters and switches: a sync writes often, and a whole list should not be read again each time; Duplicate Contacts is being looked over, and reads the next groups when its button is pressed    // pages someone types on, and the three that already keep themselves current
   let pulseSeen = window.MENCH_PULSE || '', stale = false, syncing = false, pressed = false, siteSeen = JSON.stringify(window.MENCH_SITE || null);
   document.addEventListener('pointerdown', () => { pressed = true; }, true);
   for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { pressed = false; }, true);
@@ -14,7 +14,7 @@
     const like = () => focus ? [...main.querySelectorAll('a, button')].filter(x => keyOf(x) === focus) : [], nth = like().indexOf(on);
     let key = '', top = 0;
     if (y > 0) for (const el of main.querySelectorAll('[data-go]')) { const r = el.getBoundingClientRect(); if (r.bottom > 60) { key = el.dataset.go; top = r.top; break; } }
-    main.innerHTML = html; loopBar(appPage, turn); tabsDrawn();
+    main.innerHTML = html; skillBar(route()[0], turn); tabsDrawn();
     if (key) { const now = [...main.querySelectorAll('[data-go]')].find(el => el.dataset.go === key); if (now) window.scrollBy(0, now.getBoundingClientRect().top - top); }   // the row being read stays where it was
     if (nth >= 0) { const now = like(), a = now[nth] || now[0]; if (a) a.focus({ preventScroll: true }); }
   }

@@ -17,6 +17,8 @@
      phone    @PhoneForCalls      the phone that rings when they call somebody from Messages
      phones   @PhonesToTell       the phones and computers that are told while Mench is not open on them, a line for each (apps/3541686.phone.js)
      canvas   @CanvasLayoutKept   how the blocks of a business model stand for them: "columns". None is as the canvas is drawn
+     payoutDays, payoutTag, payoutChannel   @PayoutDaysKept, @PayoutTagKept, @PayoutChannelKept   what they look at in Payout Monitor: how many days back, "180" or "all"; the listings with one tag; and the reservations of one
+                                  channel, each by the number of its entity: "@7892113". None is what it opens on for everybody
      snap     @SnapWithMyAI       their own AI finds the ideas of every page they snap in Mench for Chrome: the link is there, or it is not
 
    Their entities stand under @PrivateValues: no list, search or download says what is in them. The phone, and
@@ -35,6 +37,9 @@ const isEmoji = e => typeof e === 'string' && e.length <= 16 && /\p{Extended_Pic
 
 // what Multi Calendar is narrowed to, as the page has it
 const narrowed = v => { const m = Object.fromEntries(String(v || '').split(' ').map(x => x.split('='))); return { pms: m.pms ?? 'active', listed: m.listed || '', tags: String(m.tags || '').split(',').map(N).filter(Boolean) }; };
+
+// an entity they chose, by its number, which a rename does not change
+const ENTITY$ = { read: (/** @type {string} */ v) => v.replace(/^@/, ''), write: (/** @type {any} */ given) => (/^[1-9]\d{0,17}$/.test(String(given ?? '')) ? '@' + given : null) };
 
 /**
  * read: a value as the page has it. write: what the member gave, as a value ('' is a link with none), or null for no link at all
@@ -59,6 +64,9 @@ const KEEPS = {
     if (!now.every(([k, w]) => /^[1-9]\d{0,17}$/.test(k) && w >= 60 && w <= 700)) throw new RangeError(Sx('SayAColumnIs60To700PixelsWide428o', "A column is 60 to 700 pixels wide"));
     return [...drawnIn(had).filter(([k]) => !said.has(k)), ...now].slice(-200).map(x => x.join('=')).join(' ') || null; } },
   columns: { born: 'ReviewColumnsKept', read: v => v.split(' ').filter(Boolean), write: given => [...new Set((Array.isArray(given) ? given : []).filter(k => /^[A-Za-z]{2,20}$/.test(String(k))))].slice(0, 40).join(' ') || null },
+  payoutDays: { born: 'PayoutDaysKept', read: v => v, write: given => (/^(\d{1,4}|all)$/.test(String(given ?? '')) ? String(given) : null) },
+  payoutTag: { born: 'PayoutTagKept', ...ENTITY$ },
+  payoutChannel: { born: 'PayoutChannelKept', ...ENTITY$ },
   canvas: { born: 'CanvasLayoutKept', read: v => v, write: given => (given === 'columns' ? 'columns' : null) },
   phone: { born: 'PhoneForCalls', read: v => v, write: (given, had, tidy) => tidy(given) || had || null },
   phones: { born: 'PhonesToTell', read: v => v, write: (given, had) => { const now = phone$.written(given, had); if (now === undefined) throw new RangeError(Sx('SayThisBrowserGaveNoAddressItCanBeToldAt', "This browser gave no address it can be told at")); return now || null; } }

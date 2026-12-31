@@ -10,7 +10,7 @@
                 fix      reports of something broken that are due by that day (Fix)
                 more     what guests asked for beside their stay that waits for an answer, and nights that were agreed to and are not in the calendar yet (Upsells)
                 owed     guests who arrive, or are staying, and have not paid all of it: those who pay the host themselves, as whoever booked directly does
-     payouts  what should have come by now and did not (Payout Monitor), where an account is connected that would say so. They are said with the money that is late, and are not in that sum: none of them is of today
+     payouts  what is overdue in Payout Monitor (apps/7930782.js): the number beside it, over as many days back as it opens on. They are said with the money that is late, and are not in that sum: none of them is of today
      late     what another app was still reading: said, and never taken for nothing */
 const { LOOK } = require('./7691979');
 const NEEDS = ['guests', 'cleans', 'units', 'fix', 'owed', 'more'], N = Number;
@@ -28,7 +28,7 @@ const needsOf = ({ arrivals = [], departures = [], staying = [], guests = 0, fix
 const sum = (/** @type {Record<string, any>} */ needs) => NEEDS.reduce((n, k) => n + (N(needs[k]) || 0), 0);
 
 /* `portfolio`: the reservations of a day (dayBook); `cleanings`: Task Mapper (7691979.js); `inbox`: Messages (3541686.js); `genie`: Genie AI, how many answers it has ready; `fixes`: { app, open }: Fix, an app whose page is said on Mench, by the handle it was born with, and what is open in it for a member (apps/7938657.js);
-   `payouts`: what is late in Payout Monitor, and of which channels the guests pay the host themselves (7930782.js, late, direct); `stays`: when guests come and go, by what they said on
+   `payouts`: what is overdue in Payout Monitor, and of which channels the guests pay the host themselves (7930782.js, late, direct); `stays`: when guests come and go, by what they said on
    the page of their stay and by what was agreed with them (7966811.js, arrivals; 7970737.js, hours), and `asks`: how many things they asked for beside it that wait for a member (7970737.js, count) */
 /** @param {any} at */
 module.exports = ({ portfolio, cleanings, inbox, genie, fixes, payouts, stays }) => {
@@ -48,7 +48,7 @@ module.exports = ({ portfolio, cleanings, inbox, genie, fixes, payouts, stays })
     const [r, drafts, money] = await Promise.all([read(site, me, now), now ? soon(genie.count(me)) : 0, now ? soon(payouts.late(me, { most: SHOWS.lines })) : { n: 0 }]); if (!r) return { ok: true, loading: true }; if (r.none) return { ok: true, none: true };
     return { ok: true, which, day: r.day, homes: r.homes, taken: r.taken, on: r.on, arrivals: r.arrivals, departures: r.departures, staying: r.staying, needs: r.needs, total: r.total, drafts: drafts || 0,
       guests: (r.waits || []).slice(0, SHOWS.lines).map((/** @type {any} */ t) => ({ tag: t.tag, title: t.title, home: t.listing ? t.listing.name : '', time: t.time, says: t.last && t.last.text ? t.last.text : '' })),
-      fix: now ? (r.fix || []).slice(0, SHOWS.lines) : [], fixes: (r.fix || []).length, fixIn: fixes.app, payouts: { n: (money && money.n) || 0, sums: (money && money.sums) || [], rows: (money && money.rows) || [], none: (money && money.none) || undefined }, late: r.late || money === null || undefined };
+      fix: now ? (r.fix || []).slice(0, SHOWS.lines) : [], fixes: (r.fix || []).length, fixIn: fixes.app, payouts: { n: (money && money.n) || 0, sums: (money && money.sums) || [], rows: (money && money.rows) || [], days: (money && money.days) || undefined }, late: r.late || money === null || undefined };
   }
   /** The number beside it: what needs this member today. null while the reservations are still being read @param {any} site @param {any} me */
   async function count(site, me) { const r = me && await soon(read(site, me, true), 9000); return r ? r.total || 0 : null; }

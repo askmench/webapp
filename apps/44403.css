@@ -335,3 +335,6 @@ the panel before the setting is added */
 .wdrop .wwho { flex: 0 1 auto; min-width: 0; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }      /* the readers of the intent a reply answers, beside Same as the intent */
 .wdrop .wopen.on > span:not(.wic):not(.wsel):not(.wmore) { flex-shrink: 0; }
 .wdrop .wopen .wwho { flex: 1 1 0; max-width: none; text-align: right; }      /* the spaces a public intent is for, as far as the line has room beside its name */
+/* how the files that are on their way stand */
+.upbar { margin: 8px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; }
+.upbar.bad { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }

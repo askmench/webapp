@@ -280,8 +280,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   }
   // Every connection a member may read, with what each is given, for the line an AI is told of them (apps/5699954.js, lineFor). Nothing of a credential, an account or an
   // address is read here: the name the member gave it, the service, the spaces it imports for, and the permission on each
-  // kind. [{ id, handle, name, creator, own, spaces, ready, adapter, kinds: Map(born → 'none' | 'read' | 'write'), names: Map(born → name) }]
-  async function overview(me) {
+  // kind. [{ id, handle, name, creator, own, spaces, ready, adapter, kinds: Map(born → 'none' | 'read' | 'write'), names: Map(born → name) }]. `of`: each that is to bring in this kind says too what it still
+  // `waits` for (waitsFor), and what is `wrong` with it, as its line in Connectors does
+  async function overview(me, { of = '' } = {}) {
     const at = await ids();
     if (!me || !at.pmsconnections) return [];
     const all = await pmss(at), named = await kindsNamed(at), names = new Map(named.map(u => [kindBorn(u), u.name || u.handle])), out = [];
@@ -289,9 +290,14 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     for (const c of list) {
       const adapter = (c.pms && c.pms.adapter) || null, perms = (adapter && said.get(c.id)) || new Map();
       out.push({ id: c.id, handle: c.handle, name: c.name, creator: c.creator, own: c.creator === me.id, spaces: (c.spaces || []).filter(w => w !== c.creator), ready: !!(adapter && c.company), service: c.pms ? c.pms.name : '', app: c.pms ? c.pms.id : 0, adapter,
-        kinds: new Map([...perms].map(([born, v]) => [born, v.perm])), names });
+        kinds: new Map([...perms].map(([born, v]) => [born, v.perm])), names, ...(of && (perms.get(of) || { perm: 'none' }).perm !== 'none' ? { waits: await waitsFor(at, c), wrong: trouble.says(c) } : {}) });
     }
     return out;
+  }
+  // What has to be done before anything comes in through a connection, by whoever made it: 'signin', to sign in at its app's maker; 'finish', to give an answer that is missing; '' where nothing has
+  async function waitsFor(at, c) {
+    const adapter = c.pms && c.pms.adapter; if (!adapter || !at.pmsaccount || await openOf(q, c, at.pmsaccount)) return ''; if (!adapter.signin || adapter.signin.some) return 'finish';
+    const asks = c.pms.asks.filter(a => !a.optional && !a.set).map(a => N(a.id)), had = new Set((asks.length ? await mench.links(q, { entity_in: asks, entity_out: c.id, entity_type: INCLUDE, alone: true }, 'entity_in') : []).map(r => N(r.entity_in))); return asks.every(id => had.has(id)) ? 'signin' : 'finish';
   }
   // The PMS connections a pricing tool's connection writes on: every connection still on the list that imports for the
   // same company through an adapter that makes its own objects, whoever in the company made it. Each with its PMS, the

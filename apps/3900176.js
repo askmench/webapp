@@ -2129,12 +2129,10 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     const { st, live, mine, any } = got, today = day(on) || await siteDay(), genie = await genieOf(st), its = aheadNow(st, live, today).filter(o => o.rel.some(id => mine.has(id)));
     return { any, today, stays: its.map(o => { const b = bookingRow(st, o, genie), at = bookedOn(mine, o); return { ...b, id: o.id, who: guestIn(st, o), cur: String(b.cur || at.f.Currency || '').toUpperCase(), owner: num(o.f.OwnerRevenue), cleaning: num(o.f.CleaningFare), taxes: num(o.f.TotalTaxes) }; }) };
   }
-  /* For Payout Monitor (apps/7930782.js): those listings; every stay on one of them the host is to be paid for (`due`: what its PMS says of it, `fee`: what it says the channel keeps, `paid`: what it says was paid), one that
-     was called off only where something was paid for it; what came into the accounts this member connected, or runs a space of; what is linked to either under `entities`; and what ties a transaction to a stay: an Include
-     link whose value names one of `ways`. Money is in cents. `channels`: every channel there is, by its entity, with the key apps/3900264.bookings.js knows it by */
-  const cents = v => { const x = num(v); return x === null ? 0 : Math.round(x * 100); }, cameIn = (o, may) => o.kind === 'PMSTransactions' && !o.gone && may(o) && !!day(o.f.TransactionDate) && cents(o.f.TransactionAmount) > 0;
-  /** Whether these listings are there (`any`), and whether anything came into the accounts this member connected, or runs a space of (`some`): what is asked before every stay there ever was is gone through for it. null while it is being read */
-  async function tookIn(me, { wait } = {}) { const got = await settable(me, ['listings', 'bookings', 'transactions'], wait); if (!got || got.none || !got.any) return got && { any: false, some: false }; const { may } = await sets(me, got.r); for (const o of got.st.objs.values()) if (cameIn(o, may)) return { any: true, some: true }; return { any: true, some: false }; }
+  /* For Payout Monitor (apps/7930782.js): those listings; every stay on one of them the host is to be paid for (`due`: what its PMS says of it, `fee`: what it says the channel keeps, `paid`: what it says was paid; and as Reservations
+     shows them its `guest`, and what it comes to, `total`, with what of that is the homeowner's, the cleaning fee and the taxes), one that was called off only where something was paid for it; what came into the accounts this member connected, or runs a space of; what is linked to either under `entities`; and what ties a transaction to a stay: an Include
+     link whose value names one of `ways`. Money is in cents. `channels`: every channel there is, by its entity, with the key apps/3900264.bookings.js knows it by; `tagIds`: the entity of each tag, by its name; `zones`: the clock of each listing */
+  const cents = v => { const x = num(v); return x === null ? 0 : Math.round(x * 100); }, said$ = x => (x === null || x === undefined ? null : Math.round(x * 100)), cameIn = (o, may) => o.kind === 'PMSTransactions' && !o.gone && may(o) && !!day(o.f.TransactionDate) && cents(o.f.TransactionAmount) > 0;
   async function takings(me, entities, ways, { wait } = {}) {
     const got = await settable(me, ['listings', 'bookings', 'transactions'], wait); if (!got || got.none) return got && { ...got, stays: [], came: [], ties: [], links: [], conns: [] };
     const { st, r, live, mine, ...said } = got, { may } = await sets(me, r), days = await daysOf(r, st), stays = [], came = [], channels = await channelKeys(st);
@@ -2142,11 +2140,32 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       if (o.kind === 'PMSTransactions') { if (cameIn(o, may)) { const f = o.f, d = day(f.TransactionDate), c = cents(f.TransactionAmount); came.push({ id: o.id, h: o.handle, from: N([...o.keepers][0]), day: d, cents: c, cur: String(f.Currency || '').toUpperCase(), text: f.TransactionText || '', details: f.TransactionDetails || '', acct: f.TransactionAccount || '', category: f.TransactionCategory || '', tags: f.TransactionTags || '', code: f.TransactionReservation || '', place: f.TransactionProperty || '', by: f.TransactionPayer || '', tid: f.TransactionID || '' }); } continue; }
       if (o.kind !== 'Reservations') continue; const due = cents(o.f.HostPayout), a = day(o.f.CheckInDate), at = due > 0 && a && bookedOn(mine, o); if (!at) continue;
       const word = (o.o.ReservationStatus || [])[0], off = standing.stageOf(word) === 'off', paid = cents(o.f.TotalPaid), back = cents(o.f.TotalRefunded); if (off ? !(paid - back > 0) : !standing.wasSure(word)) continue;
-      const z = day(o.f.CheckOutDate) || a, ch = (o.o.Channels || [])[0] || ''; stays.push({ id: o.id, h: o.handle, on: at.id, code: o.f.ConfirmationCode || '', a, z, b: day(o.f.BookedAt) || day(o.f.ConfirmedAt) || a, due, fee: cents(o.f.HostServiceFee), paid, back, cur: String(o.f.Currency || at.f.Currency || '').toUpperCase(), ch, key: standing.siteOf(ch), off: off || undefined });
+      const z = day(o.f.CheckOutDate) || a, ch = (o.o.Channels || [])[0] || ''; stays.push({ id: o.id, h: o.handle, on: at.id, code: o.f.ConfirmationCode || '', a, z, b: day(o.f.BookedAt) || day(o.f.ConfirmedAt) || a, due, fee: cents(o.f.HostServiceFee), paid, back, cur: String(o.f.Currency || at.f.Currency || '').toUpperCase(), ch, key: standing.siteOf(ch), off: off || undefined,
+        guest: o.f.GuestName || ((o.rel.map(id => st.objs.get(id)).find(y => y && y.kind === 'Guests') || { f: {} }).f.FullName) || '', total: said$(totalOf(o.f)), owner: said$(num(o.f.OwnerRevenue)), cleaning: said$(num(o.f.CleaningFare)), taxes: said$(num(o.f.TotalTaxes)) });
     }
     const isStay = o => o.kind === 'Reservations' && o.rel.some(id => mine.has(id)), ties = came.length ? (await linksOn(st, came.map(x => x.id), isStay, ways, true)).map(l => ({ id: l.id, pay: l.of, stay: l.o.id, value: l.value, by: l.by, at: l.at })) : [];
     const links = (await linksOn(st, entities, o => isStay(o) || (o.kind === 'PMSTransactions' && may(o)))).map(l => ({ id: l.id, of: l.of, on: l.o.id, num: l.num, value: l.value, by: l.by, at: l.at }));
-    return { ...said, stays, came, ties, links, channels, conns: r.conns.filter(c => c.own || may({ keepers: new Set([N(c.id)]) })), today: [...mine.values()].map(o => days.at(o)).sort()[0] || '', keepers: new Map([...mine.values()].map(o => [o.id, [...o.keepers]])), tags: new Map([...mine.values()].map(o => [o.id, o.o.ListingTags || []])) };
+    return { ...said, stays, came, ties, links, channels, conns: r.conns.filter(c => c.own || may({ keepers: new Set([N(c.id)]) })), today: [...mine.values()].map(o => days.at(o)).sort()[0] || '', keepers: new Map([...mine.values()].map(o => [o.id, [...o.keepers]])), tags: new Map([...mine.values()].map(o => [o.id, o.o.ListingTags || []])),
+      tagIds: new Map([...await optionsOf(st, await engine.ids())].filter(([, x]) => x.choice === 'ListingTags').map(([id, x]) => [low(x.name), id])), zones: new Map([...mine.values()].map(o => [o.id, days.zone(o)])) };
+  }
+  /* The fields that operators added to reservations in their PMS, as a rule may ask for them (apps/7949897.rules.js): Map(the entity of one → what the code calls it). And what such fields say of these reservations or
+     listings: Map(entity → Map(field → its value)) */
+  const ownFields = () => made('the fields operators added to reservations', async () => { const list = N((await engine.ids()).kind.get('ReservationCustomFields')); return new Map((list ? await mench.links(q, { entity_in: list, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'DISTINCT entity_out AS id') : []).map(r => [N(r.id), 'field ' + r.id])); });
+  async function saying(me, fields, ids) {
+    const { st } = await begin(me), out = new Map(); if (!st || !fields.length || !ids.length) return out;
+    for (const l of await mench.links(q, { entity_in: fields, entity_out: ids, entity_creator: st.keepers, entity_type: INCLUDE, value: mench.SOME, alone: true }, 'l.entity_in, l.entity_out, l.value', 'l.id')) (out.get(N(l.entity_out)) || out.set(N(l.entity_out), new Map()).get(N(l.entity_out))).set(N(l.entity_in), String(l.value));
+    return out;
+  }
+  /* What the PMS of these stays ever said of their money, for the chart of Payout Monitor: Map(stay → [{ at: when, says: { due, paid, back } }], the oldest first), each time only what it said anew, in cents. Read from the interactions themselves, which hold every word
+     there was, each until another took its place. Where two connections say a field of a stay, the one that placed it counts, as in readObjects */
+  async function moneySaid(me, stays) {
+    const { st } = await begin(me), E = await engine.ids(), as = new Map(Object.entries({ HostPayout: 'due', TotalPaid: 'paid', TotalRefunded: 'back' }).map(([k, v]) => [N(E.field.get(k)), v]).filter(x => x[0])), out = new Map(), held = new Map(); if (!st || !stays.length || !as.size) return out;
+    for (const r of await mench.interactions(q, { entity_type: INCLUDE, entity_in: [...as.keys()], entity_out: stays, entity_creator: st.keepers, alone: true }, 'c.id, c.replaces, c.entity_in, c.entity_out, c.entity_creator AS creator, c.value, c.time', 'c.id')) {
+      const o = st.objs.get(N(r.entity_out)); if (!o) continue; const k = o.id + ':' + r.entity_in, stand = (held.get(k) || []).filter(x => x.id !== N(r.replaces)); stand.push({ id: N(r.id), by: N(r.creator), v: cents(r.value) }); held.set(k, stand);
+      const at = new Date(r.time).getTime(), list = out.get(o.id) || out.set(o.id, []).get(o.id), last = list[list.length - 1], says = { [as.get(N(r.entity_in))]: (stand.filter(x => x.by === o.by).pop() || stand[stand.length - 1]).v };
+      if (last && last.at === at) Object.assign(last.says, says); else list.push({ at, says });
+    }
+    return out;
   }
   /* For Mappings (apps/3900242.js): those listings; `links`, what members tied to one of them, and every price and calendar that
      ties one Genie is on for to another listing, whoever wrote it; `ends`, the listings at the
@@ -2162,7 +2181,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   const stats = () => ({ stores: stores.size, objects: [...stores.values()].reduce((s, x) => s + x.objs.size, 0) });
   // the connections whose imported values a member reads in the space they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, payouts, paces, ahead, takings, tookIn, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, stays, dayBook, room, customGrid, genieChoices, wholeOf, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, payouts, paces, ahead, takings, moneySaid, ownFields, saying, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, stays, dayBook, room, customGrid, genieChoices, wholeOf, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 Object.assign(module.exports, { pmsSays, theirs, owesOf, licenseCounts });
 module.exports.genie = { AT: GENIE_AT, get near() { return GENIE.near; }, list: genieList, told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests

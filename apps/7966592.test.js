@@ -32,7 +32,7 @@ const month = (stays, ym = '2026-12', keyOf = undefined, more) => R.beside(R.hom
     assert.deepStrictEqual([month(last).over, month(last).was.get('*').nights, month(last, '2026-11').over, month(last, '2026-11').was.get('*').nights], [false, 2, true, 2]);
   });
   const portfolio = stays => ({ paces: async (me, of, o) => { assert.deepStrictEqual([of, o.money], [[77], true]); return stays && got(stays); } }), pub = { Refuse: class extends Error {} }, RATES = new Map([['USD', { worth: 1, day: '' }], ['CAD', { worth: .7, day: '2026-12-16' }]]);
-  const app = (stays, of = () => 50, worth = RATES) => R({ pub, portfolio: portfolio(stays), goals: { linked: async () => [77], goalsIn: async () => of }, rates: { of: async () => worth } }), me = { id: 1 };
+  const app = (stays, of = () => 50, worth = RATES, stood = async () => null) => R({ pub, portfolio: portfolio(stays), goals: { linked: async () => [77], goalsIn: async () => of }, rates: { of: async () => worth }, payouts: { stood } }), me = { id: 1 };
   await test('the page by home, city, owner, channel and month, each beside last year, what brings in most first', async () => {
     const stays = [S(1, '2026-12-01', '2026-12-05'), S(5, '2026-12-01', '2026-12-11', { ch: 'Vrbo' }), S(3, '2026-12-13', '2026-12-14', { cur: 'USD' }), S(1, '2025-12-01', '2025-12-03', { b: '2025-10-01' })], r = await app(stays).page(me, {});
     assert.deepStrictEqual([r.view, r.ym, r.prev, r.next, r.over, r.total.income, r.total.usd, r.was.income, r.mixed, r.rated, r.lacks], ['homes', '2026-12', '2026-11', '2027-01', false, { CAD: 1680, USD: 120 }, 1296, { CAD: 240 }, true, '2026-12-16', []]);
@@ -45,6 +45,11 @@ const month = (stays, ym = '2026-12', keyOf = undefined, more) => R.beside(R.hom
   await test('one city or one owner alone, by any way it is added up', async () => {
     const stays = [S(1, '2026-12-01', '2026-12-05'), S(3, '2026-12-13', '2026-12-14'), S(5, '2026-12-01', '2026-12-11')], a = await app(stays).page(me, { owner: '@ann' }), t = await app(stays).page(me, { city: 'tofino', view: 'channels' });
     assert.deepStrictEqual([a.of, a.rows.map(x => x.name), a.total.nights], [{ owner: { h: 'Ann', name: 'Ann' } }, ['Loft', 'Cabin'], 5]); assert.deepStrictEqual([t.of, t.rows.map(x => [x.name, x.nights])], [{ city: 'Tofino' }, [['Airbnb', 1]]]); assert.deepStrictEqual((await app(stays).page(me, { owner: 'nobody' })).rows, []);
+  });
+  await test('what became of the payouts of the month is what Payout Monitor says of the reservations that begin in it, and of the same homes where one city or one owner is looked at', async () => {
+    const asked = [], stood = async (who, how) => { asked.push([who.id, how.from, how.to, [1, 3, 5].filter(how.fits)]); return { n: 3, cur: 'CAD', there: 61000, mixed: true, lacks: [], when: { late: { sum: 30000 }, now: { sum: 0 }, later: { sum: 70000 } } }; }, stays = [S(1, '2026-12-01', '2026-12-05'), S(3, '2026-12-13', '2026-12-14')];
+    assert.deepStrictEqual((await app(stays, undefined, undefined, stood).page(me, {})).payouts, { n: 3, cur: 'CAD', from: '2026-12-01', to: '2026-12-31', mixed: true, lacks: [], sums: { late: 30000, now: 0, later: 70000, paid: 61000 } }); await app(stays, undefined, undefined, stood).page(me, { month: '2026-02', city: 'tofino' });
+    assert.deepStrictEqual(asked, [[1, '2026-12-01', '2026-12-31', [1, 3, 5]], [1, '2026-02-01', '2026-02-28', [3]]]); assert.strictEqual((await app(stays, undefined, undefined, async () => { throw new Error('still being read'); }).page(me, {})).payouts, undefined, 'the month is shown all the same');
   });
   await test('the goal is that of each home, weighed by its nights where several are added up, with the nights that are missing to it', async () => {
     const stays = [S(1, '2026-12-01', '2026-12-11'), S(3, '2026-12-13', '2026-12-31')], asked = [], of = ids => { asked.push(ids); return ids.includes(3) ? 90 : 40; }, r = await app(stays, of).page(me, {}), by = Object.fromEntries(r.rows.map(x => [x.name, [x.open, x.nights, x.goal, x.short, x.left]]));

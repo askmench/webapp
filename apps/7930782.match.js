@@ -17,18 +17,20 @@
    A sum is only taken for true where so few were tried that one would seldom fit by chance (`chance`, of a hundred). Where money fits but for what may have come off, or fits late, a person decides. */
 const N = Number, sum = (list, f) => { let t = 0; for (const x of list) t += f(x); return t; };
 
-/* What a payout rule says (apps/7949897.rules.js), as this file reads it: its channels, where the money comes in (`via`), how many days after check-in or check-out it is sent, how many days it may take, how much
-   may come off, and how many days lie between its parts */
+/* What a payout rule says (apps/7949897.rules.js), as this file reads it: its channels, where the money comes in (`via`; one that does not say it leaves it open), how many days after it was booked, after check-in or after
+   check-out it is sent, how many days it may take, how much may come off, and how many days lie between its parts */
 function ruleOf(r) {
   const to = k => { const d = r.does.find(x => x.key === k); return d ? d.to ?? 0 : null; };
-  return { ...r, ch: new Set(r.does.filter(d => d.key.startsWith('ch ')).map(d => d.key.slice(3))), via: ['bank', 'stripe'].filter(k => r.does.some(d => d.key === k)), in: to('in'), out: to('out'), arrives: to('arrives') || 0, less: Math.min(99, to('less') || 0), every: to('every') || 0 };
+  const said = ['bank', 'stripe'].filter(k => r.does.some(d => d.key === k));
+  return { ...r, ch: new Set(r.does.filter(d => d.key.startsWith('ch ')).map(d => d.key.slice(3))), via: said.length ? said : ['bank', 'stripe'], booked: to('booked'), in: to('in'), out: to('out'), arrives: to('arrives') || 0, less: Math.min(99, to('less') || 0), every: to('every') || 0 };
 }
-/* When the money of a stay may come, by the rules that hold for it: [{ rule, via, sent, from, to, less, parts, every }]. What goes through Stripe can be charged from the day the stay was booked */
+/* When the money of a stay may come, by the rules that hold for it: [{ rule, via, sent, from, to, less, parts, every }]. What goes through Stripe can be charged from the day the stay was booked. `says`: what its own fields
+   say, which a rule may ask for */
 function termsFor(s, rules, holds) {
   const out = [];
   for (const r of rules) {
-    if (!r.ch.has(s.ch) || (r.in === null && r.out === null) || !holds(r, { nights: s.nights })) continue;
-    const sent = r.in !== null ? s.a + r.in : s.z + r.out, parts = r.every ? Math.max(1, Math.ceil(s.nights / r.every)) : 1, to = sent + (parts - 1) * r.every + r.arrives;
+    if (!r.ch.has(s.ch) || (r.booked === null && r.in === null && r.out === null) || !holds(r, { nights: s.nights, ...s.says }, { every: true })) continue;
+    const sent = r.booked !== null ? s.b + r.booked : r.in !== null ? s.a + r.in : s.z + r.out, parts = r.every ? Math.max(1, Math.ceil(s.nights / r.every)) : 1, to = sent + (parts - 1) * r.every + r.arrives;
     for (const via of r.via) out.push({ rule: r.h, via, sent, from: (via === 'stripe' ? Math.min(s.b, sent) : sent) - 1, to, less: r.less, parts, every: r.every });
   }
   return out;
@@ -37,18 +39,18 @@ function termsFor(s, rules, holds) {
 const pair = (p, s) => p.id + ' ' + s.id, left = s => s.due - (s.got || 0);
 // what a stay asks for once its channel has kept its part, where a rule lets something come off; null where it keeps none
 const net = (s, t) => t.less && s.fee > 0 && !s.got && s.fee * 100 <= s.due * t.less ? left(s) - s.fee : null;
-/* Which currency an account keeps, where its bank does not say it: that of the stays its payments are matched to, once at least three agree and nearly none differs */
-function currencies(ties) {
+/* Which currency an account keeps, where its bank does not say it: that of the stays its payments are matched to, once so many agree (`agree`), which are at least so many of a hundred (`share`) */
+function currencies(ties, { agree = 3, share = 90 } = {}) {
   const seen = new Map(), out = new Map();
   for (const { pay, stay } of ties) if (!pay.cur && pay.acct && stay.cur) { const m = seen.get(pay.acct) || seen.set(pay.acct, new Map()).get(pay.acct); m.set(stay.cur, (m.get(stay.cur) || 0) + 1); }
-  for (const [acct, m] of seen) { const [cur, n] = [...m].sort((a, b) => b[1] - a[1])[0], all = sum([...m.values()], x => x); if (n >= 3 && n * 10 >= all * 9) out.set(acct, cur); }
+  for (const [acct, m] of seen) { const [cur, n] = [...m].sort((a, b) => b[1] - a[1])[0], all = sum([...m.values()], x => x); if (n >= agree && n * 100 >= all * share) out.set(acct, cur); }
   return out;
 }
-/* The term by which this payment may be this stay's, or null. `late`: how many days after its time it is still looked at */
-const fitter = ({ apart, curs, late = 0 }) => (p, s) => {
+/* The term by which this payment may be this stay's, or null. `late` and `early`: how many days after its time, and before it, it is still looked at */
+const fitter = ({ apart, curs, late = 0, early = 0 }) => (p, s) => {
   if ((p.via !== 'stripe' && p.who !== s.ch) || (p.on && p.on !== s.on && p.on !== s.up) || apart.has(pair(p, s))) return null;
   const cur = p.cur || curs.get(p.acct); if (cur && s.cur && cur !== s.cur) return null;
-  return s.terms.find(t => t.via === p.via && p.day >= t.from - (late ? 3 : 0) && p.day <= t.to + late) || null;
+  return s.terms.find(t => t.via === p.via && p.day >= t.from - early && p.day <= t.to + late) || null;
 };
 
 /** how many sets of k there are among n */
@@ -92,14 +94,14 @@ function together(p, stays, { most, chance, all = false, first = 2, term, must =
 
 /* Everything that fits, among the stays and the payments nothing is tied to yet: { ties: [{ pay, stay, how }], near: [{ pay, stays, off }] }. `ties` are beyond doubt. `near` fit but for a fee that is the same
    part of every price, as a payment processor's is, and wait for a person; `off` is that part, of a hundred. `known`: what is tied already ({ pay, stay }), `apart`: the pairs somebody took apart, which are
-   not matched by themselves again */
-function match({ stays, pays, apart = new Set(), known = [], most = 6, chance = 1 }) {
+   not matched by themselves again. `fee`: how much of a price such a fee may be, of a hundred; `certain`: when the currency of an account is (currencies) */
+function match({ stays, pays, apart = new Set(), known = [], most = 6, chance = 1, fee: feeMost = 5, certain = {} }) {
   stays = stays.map(s => ({ ...s }));
   const ties = [], used = new Set(known.map(t => t.pay.id)), full = new Set(), fee = new Set(), byId = new Map(stays.map(s => [s.id, s])), sorted = [...pays].sort((a, b) => a.day - b.day || a.id - b.id), ways = { bank: sorted.filter(p => p.via === 'bank'), stripe: sorted.filter(p => p.via === 'stripe') };
   const tie = (pay, stay, how) => { ties.push({ pay, stay, how }); used.add(pay.id); if (how === 'code') stay.got = Math.min(stay.due, (stay.got || 0) + pay.cents); if (how !== 'code' || left(stay) <= 0) full.add(stay.id); };
   for (const s of stays) if (left(s) <= 0) full.add(s.id);
   for (const p of sorted) if (!used.has(p.id)) for (const id of p.names || []) { const s = byId.get(id); if (s && !apart.has(pair(p, s))) tie(p, s, 'code'); }
-  const term = fitter({ apart, curs: currencies([...known, ...ties]) }), openStays = () => stays.filter(s => !full.has(s.id) && s.terms.length);
+  const term = fitter({ apart, curs: currencies([...known, ...ties], certain) }), openStays = () => stays.filter(s => !full.has(s.id) && s.terms.length);
   // the payments nothing is tied to that came in the days of this term
   const from = (list, day) => { let a = 0, z = list.length; while (a < z) { const m = (a + z) >> 1; if (list[m].day < day) a = m + 1; else z = m; } return a; };
   const within = t => { const list = ways[t.via], out = []; for (let i = from(list, t.from); i < list.length && list[i].day <= t.to; i++) if (!used.has(list[i].id)) out.push(list[i]); return out; };
@@ -150,7 +152,7 @@ function match({ stays, pays, apart = new Set(), known = [], most = 6, chance = 
      it keeps: what fits then fits to the cent */
   const cents = set => sum(set, x => x.s.due);
   function feeOf(ch) {
-    const tries = [], put = (p, set) => { const off = (sum(set, x => x.c) - p.cents) / cents(set); if (off >= 0 && off <= .05) tries.push({ p, set, off }); };
+    const tries = [], put = (p, set) => { const off = (sum(set, x => x.c) - p.cents) / cents(set); if (off >= 0 && off * 100 <= feeMost) tries.push({ p, set, off }); };
     for (const p of ways.bank) if (!used.has(p.id) && p.who === ch) {
       const pool = around(p).map(s => ({ s, t: term(p, s) })).filter(x => x.t && x.t.less).map(x => ({ ...x, c: net(x.s, x.t) ?? left(x.s) }));
       for (const cur of new Set(pool.map(x => x.s.cur))) {
@@ -193,9 +195,9 @@ function stand({ stays, pays, ties }) {
 }
 
 /* What may be the money of one stay, for a person to choose from, the likeliest first: [{ pays: [payment], stays: [stay], off, late, why }]: the same amount, perhaps late; the same but for what came off; a
-   payment it adds up to with others. `late`: how many days after its time a payment is still offered */
-function offers(s, { stays, pays, apart = new Set(), curs = new Map(), most = 6, late = 60, first = 6 }) {
-  const term = fitter({ apart, curs, late }), out = [];
+   payment it adds up to with others. `late` and `early`: how many days after its time, and before it, a payment is still offered */
+function offers(s, { stays, pays, apart = new Set(), curs = new Map(), most = 6, late = 60, early = 3, first = 6 }) {
+  const term = fitter({ apart, curs, late, early }), out = [];
   for (const p of pays) {
     const t = term(p, s); if (!t) continue; const x = weigh(p, s, t); if (x) out.push({ pays: [p], stays: [s], ...x });
     else if (p.via === 'bank' && p.cents > left(s)) for (const set of together(p, stays.filter(x => x === s || !x.got), { most, chance: 100, all: true, first: 2, term, must: s }).sets) out.push({ pays: [p], stays: set, off: 0, late: Math.max(0, p.day - t.to), why: 'together', far: 1 + set.length / 100 });
@@ -204,8 +206,8 @@ function offers(s, { stays, pays, apart = new Set(), curs = new Map(), most = 6,
 }
 const weigh = (p, s, t) => { const off = left(s) - p.cents, late = Math.max(0, p.day - t.to), n = net(s, t); return !off || p.cents === n ? { off, late, why: 'same', far: late / 1000 } : off > 0 && off * 100 <= left(s) * t.less ? { off, late, why: 'less', far: 2 + Math.abs(off - s.fee) / left(s) + late / 1000 } : null; };
 /* What one payment may be for, the likeliest first: [{ stays, off, late, why }] */
-function uses(p, { stays, apart = new Set(), curs = new Map(), most = 6, late = 60, first = 4 }) {
-  const term = fitter({ apart, curs, late }), its = stays.map(s => ({ s, t: term(p, s) })).filter(x => x.t), out = its.flatMap(({ s, t }) => { const x = weigh(p, s, t); return x ? [{ stays: [s], ...x }] : []; });
+function uses(p, { stays, apart = new Set(), curs = new Map(), most = 6, late = 60, early = 3, first = 4 }) {
+  const term = fitter({ apart, curs, late, early }), its = stays.map(s => ({ s, t: term(p, s) })).filter(x => x.t), out = its.flatMap(({ s, t }) => { const x = weigh(p, s, t); return x ? [{ stays: [s], ...x }] : []; });
   if (p.via === 'bank') for (const set of together(p, its.map(x => x.s).filter(s => !s.got), { most, chance: 100, all: true, first, term }).sets) out.push({ stays: set, off: 0, late: 0, why: 'together', far: 1 + set.length / 100 });
   return out.sort((a, b) => a.far - b.far).slice(0, first).map(({ far, ...o }) => o);
 }

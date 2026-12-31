@@ -5,6 +5,7 @@
     "CountTestCasesFailed": { "name": "Test cases that failed at the last run", "apps": "TestCases" },
     "CountListingChanges": { "name": "Changes of listings on their way to the PMS, or not taken by it", "apps": "ListingEditor" },
     "CountGoalsBehind": { "name": "Goals that are behind, or past their day", "apps": "Goals" },
+    "CountPayoutsReconciled": { "name": "Payouts that are overdue", "apps": "Reconciliation" },
     "CountWhatNeedsYouToday": { "name": "What needs you today: guests who wait, cleanings to sort out, arrivals with no unit, what is to be fixed by now, and guests who have not paid all of it", "apps": "Today" }
   },
   "NumbersOfHowMany": {
@@ -46,7 +47,6 @@
     "CountCustomAgents": { "name": "Agents you made", "apps": "CustomAgents" },
     "CountDomains": { "name": "Your own domains, live or on their way", "apps": "Domains" },
     "CountExpenses": { "name": "Your expenses, or everybody's where you run the space", "apps": "Expenses" },
-    "CountPayoutsReconciled": { "name": "Past payouts that are reconciled", "apps": "Reconciliation" },
     "CountUpcomingIncome": { "name": "What your upcoming and current reservations bring in, in US dollars, estimated", "apps": "Financials" },
     "CountItemsInStock": { "name": "Items that are kept track of in the homes you look after", "apps": "Inventory" },
     "CountListingsRented": { "name": "Listings you look after that are rented from a landlord", "apps": "DirectRentals" },

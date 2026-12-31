@@ -34,20 +34,32 @@
   // page at once, with a mark that it is coming, so a press is answered before the server is
   let drawnPage = '';                                       // empty until the first drawing, which leaves what the server sent with the page in place
   let turn = 0, read = '', grown = false;                   // read: what the server answered for the page on screen; grown: its list was lengthened with "Show more"
-  /* The loops that work on the app in front: a loop works on an app when its intent references the app's entity, or an entity that
-     does the app's work in a loop (@NewModels, for All Models). A bar under the app's head names each, how often it runs
-     and when next, and leads to it. Asked again once a minute at the most. */
-  const loopsOn = new Map();                                // app → { at, loops }
-  async function loopBar(app, mine) {
-    if (!ME || !app || PAGE_APPS.home === app || document.querySelector('#stbody, #main .apx')) return;      // (Apps lists the loops itself, and the page of an app the ones it works with)
-    let got = loopsOn.get(app);
-    if (!got || Date.now() - got.at > 60000) { const r = await ask('/api/loops/of?app=' + encodeURIComponent(app)); got = { at: Date.now(), loops: (r && r.loops) || [] }; loopsOn.set(app, got); }
-    const main = $('main'); if (mine !== turn || !got.loops.length || !main || main.querySelector('.loopbar')) return;
-    const bar = document.createElement('div'); bar.className = 'loopbar'; bar.setAttribute('role', 'note');
-    bar.innerHTML = pic('Loops', 'clock-rotate-left') + '<span>' + (got.loops.length === 1 ? Hx('SayALoopWorksOnThisApp8o57', "{A loop} works on this {app}:") : Hx('SayLoopsWorkOnThisApp3mz4', "{} {loops} work on this {app}:", n(got.loops.length))) + ' '
-      + got.loops.map(l => '<a href="/' + esc(l.hashtag) + '">' + esc(l.title || '#' + l.hashtag) + '</a> <small>' + esc([l.says, l.paused ? Tx('SayPaused', "Paused") : l.next ? Tx('SayIn2tg4', "in {}", loopUntil(l.next)) : ''].filter(Boolean).join(' · ')) + '</small>').join(', ') + '</span>';
-    const head = main.querySelector('.head + .apptabs') || main.querySelector('.head'); if (head) head.after(bar); else main.prepend(bar);
+  /* The skills in play in what is open: in the app in front, in the one it is a tab of, and in the part of it that is open. A skill is in play in every app it references, and a loop, which is counted among them, in what it works on
+     (GET /api/skills/of, apps/6287.js). The first line under the head and the tabs says how many there are. A press opens it on the skills themselves, each as Marketplace shows one, with whose it is and a way to change it (skPlay,
+     apps/7704290.page.js). How many is asked as the page begins to load, so that the line is there with it, and again once a minute at the most. A page that lists skills by itself has no such line, nor has one of an entity or
+     of an intent, which shows what references it, and what is shown with nothing around it. */
+  const plays = new Map(), NO_PLAYS = new Set(['home', 'entity', 'intent', 'apps', 'skills', 'loops', 'login', 'logout', 'join']);      // plays: what is open → { of, app, at: when it was asked, got: the answer on its way, n, loops, waits, open: the reader opened the line, rows: what it opened on }
+  function playsIn(name) {
+    if (!ME || NO_PLAYS.has(name) || !appOf(name)) return null;
+    const app = appOf(name), over = overOf(name), tab = over ? tabsOf(over).find(e => e.key === name) : partsOf(name).find(e => e.key === partAt(name)), of = [...new Set([app, over && appOf(over), tab && '@' + tab.handle])].filter(Boolean).join(','), had = plays.get(of);
+    if (had && Date.now() - had.at < 60000) return had; const it = { n: 0, ...had, of, app, at: Date.now() }; plays.set(of, it);
+    it.got = ask('/api/skills/of?at=' + plainly(of)).then(r => { if (r && r.ok) Object.assign(it, { n: r.n, loops: r.loops, waits: r.waits }); }); return it;
   }
+  async function skillBar(name, mine) {
+    const it = playsIn(name); if (!it) return;
+    const draw = () => {
+      const main = $('main'), head = main && (main.querySelector('.head + .apptabs') || main.querySelector('.head')), had = main && main.querySelector('.skbar'); if (mine !== turn || !head || main.querySelector('#stbody, .apx')) return; if (!it.n) { if (had) had.remove(); return; }
+      const says = '<b>' + (it.n === 1 ? Hx('Say1SkillInPlay4e8v', "1 {skill} in play") : Hx('SaySkillsInPlay0cpb', "{} {skills} in play", n(it.n))) + '</b>' + (it.loops && it.loops < it.n ? ' <span>' + (it.loops === 1 ? Hx('SayOneOfThemALoop7637', "one of them {a loop}") : Hx('SayOfThemLoops3guq', "{} of them {loops}", n(it.loops))) + '</span>' : '') + (it.waits ? ' <span class="wait">' + (it.waits === 1 ? Hx('SayOneMoreWaitsForYourYes1ln1', "one more waits for your yes") : Hx('SayMoreWaitForYourYes2mxb', "{} more wait for your yes", n(it.waits))) + '</span>' : '');
+      if (had) had.querySelector('.skbars').innerHTML = says; else { head.insertAdjacentHTML('afterend', '<section class="skbar"><button type="button" data-skplay aria-expanded="false" aria-controls="skplay">' + pic('Skill', 'bolt') + '<span class="skbars">' + says + '</span>' + icon('chevron-down') + '</button><div id="skplay" hidden></div></section>'); if (it.open) playOpen(it); }
+    };
+    draw(); await it.got; draw();
+  }
+  async function playOpen(it) {
+    const bar = document.querySelector('.skbar'), box = $('skplay'); if (!bar || !box) return; bar.querySelector('[data-skplay]').setAttribute('aria-expanded', !!it.open); box.hidden = !it.open; if (!it.open) return;
+    if (!it.rows) box.innerHTML = '<p class="hint pad" role="status">' + icon('spinner') + ' ' + Hx('SayLoading', "Loading") + '</p>'; else box.innerHTML = await late('skPlay', it.rows, it.app);
+    const r = await ask('/api/skills/of?list=1&at=' + plainly(it.of)); if (r && r.ok) it.rows = r; const html = r && r.ok ? await late('skPlay', r, it.app) : it.rows ? '' : '<p class="hint pad">' + Hx('SayThatDidNotLoad', "That did not load") + '</p>'; if (html && box.isConnected) box.innerHTML = html;
+  }
+  document.addEventListener('click', e => { if (!e.target.closest('[data-skplay]')) return; const it = playsIn(route()[0]); if (it) { it.open = !it.open; playOpen(it); } });
   // The bar at the very top while a page is read: when the reader goes somewhere, a page or a tab of one. It shows after a
   // tenth of a second, so a page that comes at once shows none, and fills and fades when the page is drawn. A page drawn
   // again as Mench moves shows none.
@@ -76,6 +88,7 @@
     const on = STAYS.has(name) && /\D/.test(arg || '') ? '' : String(arg || '').split(/[?#]/)[0];
     { const at = name + ':' + on.toLowerCase();
       if (at !== render.at) { render.at = at; appLoaded(appPage, name === 'entity' && on ? { entity: on } : (name === 'intent' || ON_AN_INTENT.has(name)) && /^[A-Za-z0-9]{1,55}$/.test(on) ? { intent: on } : null); } }
+    playsIn(name);                                            // how many skills are in play in it: asked beside what the page shows
     if (mine > 1 || !pulseSeen) ask('/api/pulse').then(p => { if (p && mine === turn) pulseSeen = p.v; });       // read as the page starts to load, so a change made meanwhile is not missed (the first page came with it)
     clearInterval(live); live = 0; ready = null;
     leaving.forEach(f => f());                                // (a tree stops listening when its page is left or drawn again)
@@ -93,7 +106,7 @@
       if (heard === said) heard = null;
       if (mine !== turn) return;
       $('main').innerHTML = html; read = said.join('\n'); grown = false; drawnPage = page;
-      loopBar(appPage, mine); tabsDrawn();
+      skillBar(name, mine); tabsDrawn();
       if (ready) ready();
       watchMore();
       if (location.hash.length > 1) { const part = document.getElementById(location.hash.slice(1)); if (part) part.scrollIntoView({ block: 'start' }); }   // an address that names a part of the page goes to that part

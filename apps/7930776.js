@@ -1,4 +1,4 @@
-// App 7930776 on mench.com: Financials (@Financials). The first of its tabs, Upcoming (@Upcoming): what the reservations ahead bring in. What Mench is, in full: https://mench.com/about
+// App 7930776 on mench.com: Financials (@Financials): what the reservations ahead bring in, added up for Payout Monitor (apps/7930782.board.js), an AI model and the left menu. What Mench is, in full: https://mench.com/about
 'use strict';
 /* The reservations are the ones Reservations counts beside its name in the left menu, by the same rule (aheadNow, apps/3900176.js): confirmed, of a listing Genie is on for, with a guest who is staying
    now or still to arrive. Of each there are four amounts, in the currency it was booked in, as its PMS says them: what the whole stay comes to with its taxes (the total Reservations shows), what its

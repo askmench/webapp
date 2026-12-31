@@ -76,6 +76,13 @@ const answers = (under, olds = [], used = []) => async (sql, args) => /^SELECT i
     const [bot] = (await known(me, { skills: async () => ({ skills: [{ ...waits, tag: 'Weekly', every: true, bot: true, runs: { cron: '0 9 * * 1', says: 'Every Mon at 09:00 UTC', often: { kind: 'weekly' } } }] }), loops: async () => [] })).intents; assert.deepStrictEqual([bot.does, bot.cron, bot.often.kind, bot.ok, bot.every, bot.bot], [['loop'], '0 9 * * 1', 'weekly', true, undefined, true], 'a loop an AI model suggests says when it would run');
     assert.deepStrictEqual(await known(null), { signin: true });
   });
+  await test('over an app stands how many skills are in play in it: those of the reader\'s spaces first when they are listed, the loops that work on it among them, and none that waits, is paused or is asked for through a key', async () => {
+    let of; const core = { ...SKILL, tag: 'WhenChannelsPay', in: ['MENCH'], core: true, mine: undefined }, waits = { ...SKILL, tag: 'Offered', waits: [{ space: 'Crew', yours: true }] }, spaces = [{ handle: 'Crew', name: 'The Crew', runs: true }, { handle: 'MENCH', name: 'MENCH', runs: true, core: true }];
+    const { s } = made({ inPlay: async (who, ids) => { of = [who.id, ids]; return { skills: [core, SKILL, waits], spaces }; }, loops: async (who, handles) => [{ tag: 'Daily', name: 'Daily', ok: true, mine: true, tags: handles.map(h => '@' + h) }, { tag: 'Weekly', name: 'Weekly', ok: true, paused: true, mine: true }] }); await s.lookApps();
+    const few = await s.inPlay({}, me, { at: 'tasks,history,tasks,,@,<b>' }); assert.deepStrictEqual([few, of], [{ ok: true, n: 3, loops: 1, waits: 1 }, [5, [23, 22]]], 'an app, and the one it is a tab of');
+    const all = await s.inPlay({}, me, { at: 'tasks', list: '1' }); assert.deepStrictEqual([all.rows.map(x => [x.tag, (x.home || {}).name]), all.runs], [[['LateCheckout', 'The Crew'], ['Daily', undefined], ['WhenChannelsPay', 'MENCH']], [{ handle: 'Crew', name: 'The Crew' }]]);
+    for (const [who, at] of [[null, 'tasks'], [{ ...me, viaKey: true }, 'tasks'], [me, ''], [me, 'Nobody']]) assert.deepStrictEqual(await s.inPlay({}, who, { at }), { ok: true, n: 0 });
+  });
   await test('an intent is changed by its writer and by an administrator; what a connection brought in, and what this reader may not open, is not', async () => {
     const edits = async who => (await known(who)).intents.filter(x => x.edits).map(x => x.tag);
     assert.deepStrictEqual(await edits(me), ['latecheckout']); assert.deepStrictEqual(await edits(admin), ['latecheckout', 'Shared']);

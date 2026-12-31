@@ -8,6 +8,15 @@
 .rp .rpch { font-weight: 600; font-variant-numeric: tabular-nums; }
 .rp .rpch.up { color: var(--green); }
 .rp .rpch.down { color: var(--red); }
+.rppaid { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; padding: 12px 16px; font-size: 13.5px; }
+.rppaid > span:first-child { margin-right: 4px; color: var(--muted); }
+.rppaid > span:first-child a { color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+.rppaid .pfchip::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--green); }
+.rppaid .pay-late::before { background: var(--red); }
+.rppaid .pay-now::before { background: var(--amber); }
+.rppaid .pay-later::before { background: var(--chart1); }
+.rppaid .pfchip b { font-variant-numeric: tabular-nums; }
+.rppaid span.pfchip { cursor: default; }
 .rp .rptable .rp-income { font-weight: 600; }
 .rpfull { display: inline-grid; grid-template-columns: 38px minmax(60px, 110px); align-items: center; gap: 8px; }
 .rpfull .pcb { margin: 0; }

@@ -182,6 +182,16 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   const viewKinds = () => made('the categories of the views', async () => {
     const kinds = await underBorn('AppKinds'), of = new Map();
     for (const k of kinds) for (const a of await under([Number(k.id)])) if (!of.has(Number(a.id))) of.set(Number(a.id), k.handle); return { list: kinds.map(k => ({ handle: k.handle, name: k.name, views: true })), of }; });
+  /** GET /api/skills/of?at=Born,Born,@Handle: how many skills are in play in what is open: an app, the app it is a tab of, each by the handle it was born with, and a part of one by the one it goes by. A skill is in play in what it
+      references by itself, a rule in the app it works in, and a loop, which is counted among them, in what it works on: { n, loops, waits: how many wait for this member's yes }. With ?list=1 the skills themselves, those of the
+      reader's own spaces first, each with whose it is (`home`), and the spaces the reader runs, for which a new one may be written */
+  async function inPlay(site, me, { at = '', list = '' }) {
+    const said = String(at || '').split(',').slice(0, 4).filter(h => /^@?[A-Za-z0-9]{1,60}$/.test(h)); if (!me || me.viaKey || !said.length) return { ok: true, n: 0 };
+    const byName = said.filter(h => h[0] === '@').map(h => h.slice(1)), ids = [...new Set([...await Promise.all(said.filter(h => h[0] !== '@').map(h => born.typedOf(q, h))), ...(byName.length ? await mench.entities(q, { named: byName }, 'id') : []).map(u => u.id)].map(Number).filter(Boolean))]; if (!ids.length) return { ok: true, n: 0 };
+    const [r, loops] = await Promise.all([parts.inPlay(me, ids), mench.entities(q, { id: ids }, 'handle').then(us => parts.loops(me, us.map(u => u.handle)))]), of = new Map((r.spaces || []).map(s => [s.handle, s])), first = x => (x.core || x.ours ? 2 : x.in && x.in.length ? 0 : 1);
+    const all = joined([r.skills.map(asSkill(me)), loops.map(asLoop(me))]), on = all.filter(inPlace), out = { ok: true, n: on.length, loops: on.filter(x => x.does.includes('loop')).length || undefined, waits: all.filter(x => x.waits && x.waits.some(w => w.yours && !w.no)).length || undefined }; if (!list) return out;
+    return { ...out, rows: on.map((x, i) => ({ x, i })).sort((a, b) => first(a.x) - first(b.x) || a.i - b.i).map(({ x }) => ({ ...x, home: x.home || (x.in && of.has(x.in[0]) ? { handle: x.in[0], name: of.get(x.in[0]).name } : undefined) })), runs: (r.spaces || []).filter(s => s.runs && !s.core).map(s => ({ handle: s.handle, name: s.name })) };
+  }
   /* The industries (@AppIndustries), each with what stands under it, in its order: categories of either kind, and single apps. One goes across the tabs, so whoever works in it finds the connectors, the views, the skills and
      the loops for it together: [{ handle, name, holds: [handle] }] */
   const industries = () => made('the industries of the apps', async () => {
@@ -276,5 +286,5 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   }
   // the apps the page draws something of: not one that is a row of tabs, or nothing but the address of a tab of an entity's page (Community, Up), and not the two the server answers itself
   const screens = () => [...SCREENS.keys()].filter(b => !ROWS[b] && !/\?tab=/.test(APP_OPEN[b] || '') && !['logout', 'json'].includes(b));
-  return { appsOnIntent, opensOn, drawn, screens, howOf, hasPage, windowOf, overOf, placeOf, hadAddress, shutTo, lookApps, tabsNow, views, apps, store, known, skillsOf, one, count, knows };
+  return { appsOnIntent, opensOn, drawn, screens, howOf, hasPage, windowOf, overOf, placeOf, hadAddress, shutTo, lookApps, tabsNow, views, apps, store, known, skillsOf, inPlay, one, count, knows };
 };

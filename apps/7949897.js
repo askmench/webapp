@@ -19,7 +19,7 @@
    So whoever changes the number in a rule, adds a line to one or takes one away changes what is called late, or pending (apps/3541686.own.js, 3541686.js), at once. With no rule about a thing nothing is said of it.
    Whose rules hold: the site's own and an administrator's. */
 const rules = require('./7949897.rules'), born = require('../born'), { made } = require('../memory'), MENUS = require('./7748583').MENUS;
-const ABOUT = ['tasks', 'InvoiceDueDate', 'BackgroundJobs', 'ListingChannels', 'Channels', 'Licenses', 'MessagesWithPeople', 'MessagesWithGroups', 'MessagesWithAI', 'MessagesWithSpaces', 'MessagesWithApps', 'Conversations', 'GuestReviews', 'PMSEmails', 'PMSTexts', 'PMSWhatsApp'], KIND = 'AttentionRules';
+const ABOUT = ['tasks', 'InvoiceDueDate', 'Reconciliation', 'BackgroundJobs', 'ListingChannels', 'Channels', 'Licenses', 'MessagesWithPeople', 'MessagesWithGroups', 'MessagesWithAI', 'MessagesWithSpaces', 'MessagesWithApps', 'Conversations', 'GuestReviews', 'PMSEmails', 'PMSTexts', 'PMSWhatsApp'], KIND = 'AttentionRules';
 const listed = (/** @type {string} */ m) => Object.entries(MENUS[m]).filter(([k]) => k !== '_');
 /** @typedef {{ h: string, title: string, of: string[], when: { key: string, op: string, n: number }[], does: { key: string }[], odd: any[] }} Rule */
 /** @type {{ all: Rule[] | null, ask: null | (() => Promise<Rule[]>), changed: () => void }} */

@@ -40,6 +40,10 @@
 
    The app shows them with the loops, and those that are pending on a tab of their own (apps/7704290.page.js, drawn as Apps is: apps/6287.page.js).
 
+   In play. A skill is in play in every app it references by itself, and over what an app shows stands how many there are, its loops among them (inPlay, apps/6287.js; page/inview.js). What the site itself decides by is
+   said by rules (apps/7949897.rules.js), and a rule is a skill as well: an intent that references one of the kinds of rules under @RulesThatAreSkills. The link of a kind names the apps its rules work in, and a kind
+   that names none has rules that name their app themselves. A rule is in force by what its kind says of who writes them.
+
    The core engine works by skills as well (skills.js): what Mench tells an AI, and the rules it is built by, are skills of the
    space @MENCH, the platform itself. Every member reads them, after their own; an administrator changes them, as any
    intent. They name a space that runs no property, so Genie answers no guest by them, and they are not counted beside the app's
@@ -55,7 +59,7 @@
 
    A loop is a skill too when it references @Skill. Genie answers guests by the skills of a space, and a loop is work the
    site runs on a schedule, never something to say to a guest: Genie leaves out every skill that references @Loops, and as
-   well what says how people are paid and what names an agent, since that is told to the agent alone (forSpace, inHouse).
+   well what says how people are paid, what names an agent, since that is told to the agent alone, and the rules an app decides by (forSpace, inHouse).
    Each is listed like any other, under its tags. */
 'use strict';
 const mench = require('../interactions');
@@ -68,6 +72,7 @@ const cron = require('./3904406.cron');                        // when a loop ru
 
 const N = Number;
 const BORN = ['Skill', 'Skills'];                              // the entities a skill references, by the handles they were born with: the app's own first
+const RULES = 'RulesThatAreSkills';                            // the kinds of rules whose intents are skills as well, each with the apps they work in
 const SAID = { yes: 'ApprovedSkills', no: 'DeclinedSkills' };      // the lists whoever runs a space puts a skill on that somebody else wrote for it
 const { MENTION, NEXT, INCLUDES_ANY: ONLY, INCLUDE, LISTED_INTENT: LISTED, REMOVAL } = require('../ids'), { ANSWERS } = require('../readers');             // a reference to an entity; an intent leading to another; ;@ (Includes Any); an intent on a list
 const MOST = require('../numbers')({ name: 'CharactersInTheNameOfASkill', when: 'CharactersInWhenASkillApplies', how: 'CharactersInHowASkillAnswers', listings: 'ListingsOfOneSkill',
@@ -138,8 +143,8 @@ function scopeOf(named, listings) {
 }
 // is it a loop as well as a skill? (it references @Loops): never what Genie tells a guest
 const isLoop = (s, K) => !!(K && K.loops) && (s.names || []).includes(N(K.loops));
-// is it for the company's own work: a loop, how its people are paid (it references @Payroll, apps/7687070.skill.js), or how an agent works (it names one on a line of its own, apps/7694826.md)? What a guest is told never comes from one
-const inHouse = (s, K) => isLoop(s, K) || (!!(K && K.payroll) && (s.names || []).includes(N(K.payroll))) || (s.agents || []).length > 0;
+// is it for the company's own work: a loop, how its people are paid (it references @Payroll, apps/7687070.skill.js), how an agent works (it names one on a line of its own, apps/7694826.md), or a rule an app decides by, such as when each channel pays (ruleKinds)? What a guest is told never comes from one
+const inHouse = (s, K) => isLoop(s, K) || (!!(K && K.payroll) && (s.names || []).includes(N(K.payroll))) || (s.agents || []).length > 0 || !!s.rule;
 /* A skill's tags: the entities its words reference (a save or a like by a member is no reference) that say what it is about. Not the entities it is limited to, the spaces it
    belongs to, the properties it is for, or a field a connection writes a value in (its folder, its language, its part).
      s        { names, limits, spaces, listings }
@@ -164,6 +169,8 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     const [loops] = at.loops ? await mench.entities(q, { id: at.loops }, 'handle') : [];
     return { ids, loops: N(at.loops) || 0, loopsAs: loops ? loops.handle : 'Loops', payroll: N(at.payroll) || 0, own: own ? { id: N(own.id), handle: own.handle, name: own.name, cover: own.cover, about: own.about } : null };
   });
+  /** The kinds of rules that are skills too: Map(the entity its rules reference → the apps they work in, none where each names its own) */
+  const ruleKinds = () => made('the kinds of rules that are skills', async () => { const list = N((await born.idsOf(q, [RULES]))[RULES.toLowerCase()]) || 0; return new Map((list ? await mench.links(q, { entity_in: list, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out, value') : []).map(r => [N(r.entity_out), (String(r.value || '').match(/@\d+/g) || []).map(h => N(h.slice(1)))])); });
   // The spaces a member belongs to whose connections bring in a property Genie is on for, each with who runs it and its connections:
   // [{ id, handle, name, cover, runs (this member does), runners: Set, conns: Set, list: [its connections] }]. What is not whole, while the listings are read, is not kept
   const spacesOf = (me, patience = 0) => made('the spaces Genie is on for, of ' + me.id + (patience ? ', as far as they are known' : ''), async () => {
@@ -205,17 +212,18 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
   /* Every intent that is a skill, but for those of the apps, as Mench holds it, with what it references: [{ id, hashtag, body, creator, time,
      names: [every entity it references], limits: [the entities it is limited to with ;@], limited (it carries a limit),
      listings: [the listings it references plainly], agents: [the agents it is for], spaces, apps: [the spaces and the apps it references], places: [those it is for: its spaces, or the apps where it names none. What an AI model suggests is for whoever asked, whatever app it is about],
-     bot, asker }], newest first. Nothing is opened here: who may read which is the caller's to say. */
-  async function all() {
+     bot, asker }], newest first. Nothing is opened here: who may read which is the caller's to say. `these`: of these intents alone, whatever makes them skills, the rules among them (`rule`) */
+  async function all(these = null) {
     const K = await kinds();
     if (!K.ids.length) return [];
-    const { own } = await many.look(); if (!own.size) return [];
-    const rows = await mench.intents(q, { id: [...own], body: mench.SOME, if: `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = ANY(:ids::bigint[]) AND k.entity_type = :mention AND k.entity_out IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') = '')`, given: { ids: K.ids, mention: MENTION } }, 'p.id, p.version, p.hashtag, p.body, p.entity_creator AS creator, (SELECT c.time FROM mench.interactions c WHERE c.id = p.id) AS time', 'p.id DESC', MOST.intents);
+    const own = these || (await many.look()).own, rules = await ruleKinds(); if (!(own.size ?? own.length)) return [];
+    const rows = await mench.intents(q, these ? { id: these, body: mench.SOME } : { id: [...own], body: mench.SOME, if: `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = ANY(:ids::bigint[]) AND k.entity_type = :mention AND k.entity_out IS NULL AND k.intent_out IS NULL AND coalesce(k.value, '') = '')`, given: { ids: K.ids, mention: MENTION } }, 'p.id, p.version, p.hashtag, p.body, p.entity_creator AS creator, (SELECT c.time FROM mench.interactions c WHERE c.id = p.id) AS time', 'p.id DESC', MOST.intents);
     if (!rows.length) return [];
     const by = new Map(rows.map(r => [N(r.id), { id: N(r.id), version: N(r.version), hashtag: r.hashtag, body: String(r.body || ''), creator: N(r.creator), time: r.time, names: [], mentions: [], limits: [], readers: [], limited: false, plain: [], listings: [], answers: [] }]));
     const { yes, no } = await listsOf(); if (yes) for (const l of await mench.links(q, { entity_type: LISTED, entity_out: [yes, no].filter(Boolean), intent_in: [...by.keys()] }, 'l.id, l.intent_in, l.entity_in, l.entity_out, l.num, l.entity_creator AS creator', 'l.id')) by.get(N(l.intent_in)).answers.push({ id: N(l.id), space: N(l.entity_in), yes: N(l.entity_out) === yes, version: N(l.num), by: N(l.creator) });
     for (const l of await mench.links(q, { intent_in: [...by.keys()], entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_type AS type, l.entity_in, l.value', 'l.id')) {
       const s = by.get(N(l.intent_in)), u = N(l.entity_in), t = N(l.type);
+      if (s && rules.has(u) && t === MENTION && !(l.value || '')) s.rule = true;
       if (s && u === (K.own || {}).id) s.said = true;      // (it says so by the app's own entity: the older one is a field of a profile as well)
       if (!s || K.ids.includes(u)) continue;
       if (!s.names.includes(u)) s.names.push(u);
@@ -255,15 +263,16 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
      works by. Each says the spaces it stands in (`in`), the skill that leads to it (`under`) and its place there,
      and, where it is in force in none of them, for which it waits (`waits`). With them the spaces, the listings
      Genie is on for in each, and the tags, most used first */
-  async function list(me, patience = 0) {
+  async function list(me, patience = 0, these = null) {      // (these: of these intents alone)
     if (!me) return { signin: true };
     const K = await kinds();
     if (!K.own) return { ok: true, ready: false, spaces: [], listings: [], skills: [], tags: [] };
-    const spaces = await placesOf(me, patience), every = spaces.length ? await all() : [], homes = new Map(), ours = new Set((await byWhom()).map(N)), mine$ = s => s.creator === me.id || (!!s.bot && s.asker === me.id);
+    const spaces = await placesOf(me, patience), every = spaces.length ? await all(these) : [], homes = new Map(), ours = new Set((await byWhom()).map(N)), mine$ = s => s.creator === me.id || (!!s.bot && s.asker === me.id);
     const forApps = every.filter(s => s.places === s.apps && s.apps.length), apps = await appPlaces(me, [...new Set(forApps.flatMap(s => s.apps))]);
     // What stands in a space: what is in force there, and what is pending: whatever its own people wrote, an AI model or the site itself, that whoever runs it has not said yes to. What somebody offers the platform itself, or an app, is told whoever runs that, and them
-    // What the site itself wrote for no space and no app says what can be done with Mench itself: it is in place there, and waits for nobody
-    const [site] = await coreSpace(me), its = s => !!site && !s.bot && !s.limited && !s.places.length && s.creator === site.id; for (const s of every) if (its(s)) homes.set(s, [{ p: site, why: '' }]);
+    // What the site itself wrote for no space and no app says what can be done with Mench itself: it is in place there, and waits for nobody. A rule of a kind the site goes by holds for everybody, whichever of those who may change any
+    // intent wrote it
+    const [site] = await coreSpace(me), its = s => !!site && !s.bot && !s.limited && (s.rule ? !s.spaces.length && ours.has(s.creator) : !s.places.length && s.creator === site.id); for (const s of every) if (its(s)) homes.set(s, [{ p: site, why: '' }]);
     const offered = (s, p) => mine$(s) || (p.core || p.app ? p.runs : p.people.has(s.creator) || ours.has(s.creator) || (!!s.bot && p.runs));
     for (const p of [...spaces, ...apps]) for (const s of p.app ? forApps : every) {
       if (s.runs || its(s) || (p.core && !s.spaces.includes(p.id))) continue;
@@ -391,7 +400,15 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
   }
   /** How many skills each app has in place: { counts: Map(its number → how many), n: of all of them } */
   const counts = async () => { const { counts: of, n } = await many.look(); return { counts: of, n }; };
+  /** The skills in play in these apps, as `list` gives them, for this member: what references one of them by itself and is a skill, and the rules of a kind that works in one, or that name one
+      @param {any} me @param {number[]} apps */
+  async function inPlay(me, apps) {
+    const K = await kinds(), of = await ruleKinds(), theirs = [...of].filter(x => x[1].some(id => apps.includes(id))).map(x => x[0]); if (!me || !K.ids.length || !apps.length) return { spaces: [], skills: [] };
+    const named = async at => (at.length ? await mench.links(q, { entity_in: at, entity_type: MENTION, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: "coalesce(l.value, '') = ''" }, 'DISTINCT l.intent_in AS id', '', 2000) : []).map(r => N(r.id)), [about, rules] = await Promise.all([named(apps), named(theirs)]);
+    const skill = about.length ? (await mench.links(q, { intent_in: about, entity_in: [...K.ids, ...of.keys()], entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, if: "coalesce(l.value, '') = ''" }, 'DISTINCT l.intent_in AS id')).map(r => N(r.id)) : [], ids = [...new Set([...skill, ...rules])];
+    return ids.length ? list(me, 1200, ids) : { spaces: [], skills: [] };
+  }
 
-  return { list, add, decide, suggested, kinds, all, forSpace, spacesOf, some, counts };
+  return { list, add, decide, suggested, kinds, all, forSpace, spacesOf, some, counts, inPlay };
 };
 Object.assign(module.exports, { BORN, MOST, REF_LINE, parse, runsAt, inert, compose, inForce, scopeOf, appliesTo, tagsOf, isLoop, inHouse });
