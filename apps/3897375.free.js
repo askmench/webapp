@@ -1,4 +1,4 @@
-// App 3897375 on mench.com: Tasks (@tasks). A task nobody has: whoever could take it is told by the agent of their site.
+// App 3897375 on mench.com: Tasks (@tasks). A task nobody has, and one that changed by itself: whoever could take it, or has it, is told by the agent of their site.
 // What Mench is, in full: https://mench.com/about
 'use strict';
 /* A task of a space that is given to nobody waits for whoever of the space takes it (3897375.js). Everybody placed in that space is told of it, in the name of the agent that welcomes on their site: the nearest site,
@@ -9,7 +9,10 @@
                 (@HoursBeforeAFreeTaskIsTold, "24, 3": a day before, and again three hours before), and it is said only between two hours of the day there (@HourMembersAreToldFrom, @HourMembersAreToldUntil):
                 what falls into the night waits for the morning. One that has begun is counted from the hour it is due; one that is past that is told of no more
 
-   Told is: an email of a kind of its own (@EmailsYouGetFreeTasks), which anybody can stop, a notification on the phone or computer they chose, and a line in the group of the space in Messages, with a button to take it.
+     changed    a task somebody has was cancelled, or is to be done at another time, because what it is about changed: a cleaning follows its reservation (7691979.checkout.js). The agent said under it what happened and why.
+                Whoever has it is told the same outside Mench: an email of a kind of its own (@EmailsYouGetYourTasks) and a notification, with how to step off it where it is still to be done
+
+   Told is, of a task nobody has: an email of a kind of its own (@EmailsYouGetFreeTasks), which anybody can stop, a notification on the phone or computer they chose, and a line in the group of the space in Messages, with a button to take it.
    That it was told stands on Mench: the task on the list @ToldNobodyHasIt, by the agent, once for each time. So every server knows it, Messages reads its line from it (3541686.actions.js), and what was said to
    everybody at once when somebody stepped off, which its value says, is not said again until the next of those hours comes.
 
@@ -41,13 +44,17 @@ function when({ start = '', due = '' }) {
 /* q, pool, idsOf      ask the database, write, and find an entity by the handle it was born with
    tasks               free(spaces, { from, to, only }): the open tasks of these spaces that nobody has; comment(): an update under one
    agentOn, siteOf     the agent that welcomes on a site, and a site by its number, with the host its links lead to
-   email, tell         email(member, { subject, text, site }) → '' or why it was not sent; tell(member, { title, body, to, tag }): their phone
+   email, tell         email(member, { kind, subject, text, site }) → '' or why it was not sent; tell(member, { title, body, to, tag }): their phone
    called              called(me, entities): what the homes a connection brought in are called to a member (server.js, calledFor)
    as                  as(member, work): what `work` reads meanwhile it reads as them. A task of a space is closed to everybody else, the server's own code too, so it is read as one of those who are told of it
    at                  the address of a task: at(hashtag) → '/tasks/…' */
 module.exports = ({ q, pool, idsOf, tasks, agentOn, siteOf, email, tell, called = async () => new Map(), as = (who, work) => work(), at = async tag => '/' + tag, now = Date.now, log = () => {} }) => {
   /** Who speaks in a space, and from which site: the nearest that chose an agent, from the space upwards. null where none did @param {any} p @param {number} id */
   async function voice(p, id) { for (const x of [N(id), ...spaces.above(p, id)]) { const agent = await agentOn({ id: x }), site = agent ? await siteOf(x) : null; if (site) return { agent, site }; } return null; }
+  // the agent as whoever writes under a task, and who says what became of a task of a space by itself, and from which site: { site, who }, or null
+  const asMember = a => ({ id: a.id, handle: a.handle, name: a.name, admin: false });
+  /** @param {string} handle the space's */
+  async function speaks(handle) { const p = await spaces.now(), space = handle ? spaces.find(p, handle) : null, v = space ? await voice(p, space.id) : null; return v ? { site: v.site, who: asMember(v.agent) } : null; }
   const list = async () => { const got = await idsOf(q, ['ToldNobodyHasIt', STEPPED, 'Listings', 'Reservations']); return { told: N(got.toldnobodyhasit) || 0, stepped: N(got[STEPPED.toLowerCase()]) || 0, homes: N(got.listings) || 0, stays: N(got.reservations) || 0 }; };
   // that these were told of, written by the agent: an interaction each, so that Messages has a line for each
   const wrote = async (v, ids, value = null) => { const k = await list(); if (k.told) await together(pool, run => mench.writeAll(run, v.site.id, v.agent.id, ids.map(id => ({ type: LISTED, entity_in: v.agent.id, entity_out: k.told, intent_in: id, intent_out: id, value })))); };
@@ -68,7 +75,7 @@ module.exports = ({ q, pool, idsOf, tasks, agentOn, siteOf, email, tell, called 
     const text = [opens, '', ...lines, all.length > 1 ? Sx('SayIfYouCanDoOneOpenItAndPressTakeItWhoeverIsFi6b5w', "If you can do one, open it and press {[Take it]}. Whoever is first has it.") : Sx('SayIfYouCanDoItOpenItAndPressTakeItWhoeverIsFir1812', "If you can do it, open it and press {[Take it]}. Whoever is first has it."), '', v.agent.name].join('\n');
     const body = off || all.length < 2 ? [first, when(all[0])].filter(Boolean).join('\n') : all.map(t => said.get(t.id)).join('\n').slice(0, 300), to = await at(all.length < 2 ? all[0].hashtag : ''); let emails = 0;
     for (const id of people) {
-      try { if (!(await email(id, { subject, text, site: v.site }))) emails++; } catch (e) { log('member ' + id + ' was not emailed that a task is free: ' + String((e && e.message) || e).replace(/\S+@\S+\.\S+/g, '…').slice(0, 160)); }
+      try { if (!(await email(id, { kind: 'free', subject, text, site: v.site }))) emails++; } catch (e) { log('member ' + id + ' was not emailed that a task is free: ' + String((e && e.message) || e).replace(/\S+@\S+\.\S+/g, '…').slice(0, 160)); }
       await Promise.resolve(tell(id, { title: off ? Sx('SaySteppedOffATask5gqy', "{} stepped off {a task}", off.name) : all.length > 1 ? Sx('SayTasksNobodyHasTakenYet3wa6', "{} {tasks} nobody has taken yet", all.length) : Sx('SayNobodyHasTakenThisTaskYet', "Nobody has taken this {task} yet"), body, to, tag: 'free' + (all.length < 2 ? all[0].id : 's' + space) })).catch(() => {});
     }
     return { people: people.length, emails };
@@ -82,7 +89,7 @@ module.exports = ({ q, pool, idsOf, tasks, agentOn, siteOf, email, tell, called 
     const [t] = await read(p, space.id, { only: task }); if (!t) return '';
     const off = { id: N(me.id), name: one(me.name) || '@' + me.handle }, k = await list();
     await wrote(v, [t.id], k.stepped ? '@' + k.stepped : null);
-    await tasks.comment(v.site, { id: v.agent.id, handle: v.agent.handle, name: v.agent.name, admin: false }, { task: t.hashtag, text: Sx('SaySteppedOffSoNobodyHasThisNowWhoeverInTakesIt3aus', "{} stepped off, so nobody has this now. Whoever in {} takes it first has it.", off.name, space.name) }, true).catch(e => log('it was not said under task ' + t.id + ' that somebody stepped off: ' + ((e && e.message) || e)));
+    await tasks.comment(v.site, asMember(v.agent), { task: t.hashtag, text: Sx('SaySteppedOffSoNobodyHasThisNowWhoeverInTakesIt3aus', "{} stepped off, so nobody has this now. Whoever in {} takes it first has it.", off.name, space.name) }, true).catch(e => log('it was not said under task ' + t.id + ' that somebody stepped off: ' + ((e && e.message) || e)));
     const did = await telling(p, space.id, v, [t], off); log('somebody stepped off task ' + t.id + ': ' + did.emails + ' of ' + did.people + ' people of space ' + space.id + ' were emailed'); return space.name;
   }
   /** The tasks that start soon and that nobody took: what every few minutes is looked for. Gives what it did, in words, '' where there was nothing to say */
@@ -100,6 +107,18 @@ module.exports = ({ q, pool, idsOf, tasks, agentOn, siteOf, email, tell, called 
       const did = await telling(p, space, v, its); n += its.length; log(its.length + ' tasks of space ' + space + ' start soon and nobody took them: ' + did.emails + ' of ' + did.people + ' people were emailed'); }
     return n ? Sx('SayToldOfThatNobodyHasTaken2qpb', "told {} of {} that nobody has taken", [...by.keys()].map(id => p.byId.get(id).name).join(', '), n === 1 ? Sx('Say1Task5avy', "1 {task}") : Sx('SayTasks3pk6', "{} {tasks}", n)) : '';
   }
-  return { stepped, look, voice };
+  /** Whoever has a task that was cancelled, or is to be done at another time, is told so outside Mench. `task`: as it is now ({ id, hashtag, title, space, people, start, due }); `head`: what happened, in a few words; `words`: what was said under it, which names no guest;
+      `stays`: whether it is still to be done @param {any} x @returns {Promise<{ people: number, emails: number }>} */
+  async function changed({ site, me, task, head, words, stays = true }) {
+    const had = (task.people || []).map(u => u.handle), people = had.length ? (await mench.entities(q, { named: had }, 'id')).map(u => N(u.id)) : []; if (!people.length) return { people: 0, emails: 0 };
+    const v = await speaks(task.space ? task.space.handle : '').catch(() => null), from = v ? v.site : site, name = (await names([{ ...task, id: N(task.id) }], [...people, N(me.id)])).get(N(task.id)), to = await at(task.hashtag); let emails = 0;
+    const text = [words, '', name, ...[when(task)].filter(Boolean), 'https://' + from.host + to, ...(stays ? ['', Sx('SayIfThatDoesNotSuitYouOpenItAndPressStepOffSom9wqj', "If that does not suit you, open it and press {[Step off]}. Somebody else can take it then.")] : []), ...(v ? ['', v.who.name] : [])].join('\n');
+    for (const id of people) {
+      try { if (!(await email(id, { kind: 'yours', subject: head + ': ' + name, text, site: from }))) emails++; } catch (e) { log('member ' + id + ' was not emailed that a task of theirs changed: ' + String((e && e.message) || e).replace(/\S+@\S+\.\S+/g, '…').slice(0, 160)); }
+      await Promise.resolve(tell(id, { title: head, body: [name, ...(stays ? [when(task)] : [])].filter(Boolean).join('\n'), to, tag: 'task' + N(task.id) })).catch(() => {});
+    }
+    log('task ' + N(task.id) + ' changed by itself: ' + emails + ' of ' + people.length + ' people who have it were emailed'); return { people: people.length, emails };
+  }
+  return { stepped, look, voice, speaks, changed };
 };
 Object.assign(module.exports, { dueSince, calls, when, STEPPED });

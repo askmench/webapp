@@ -58,16 +58,14 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     const said = sign => [...new Set(book.listings.flatMap(l => (l.names || []).filter(x => x[0] === sign).map(x => low(x.slice(1)))))], groups = book.listings.map(l => low(groupHandle(l.group))).filter(Boolean), handles = [...new Set([...said('@'), ...groups])], tags = said('#');
     const held = new Map([...(handles.length ? await mench.entities(q, { named: handles }, 'id, handle') : []).map(u => [low('@' + u.handle), { id: N(u.id), name: '@' + u.handle }]), ...(tags.length ? await mench.intents(q, { named: tags }, 'id, hashtag') : []).map(p => [low('#' + p.hashtag), { id: N(p.id), name: '#' + p.hashtag }])]);
     for (const l of book.listings) l.gid = (held.get('@' + low(groupHandle(l.group))) || { id: 0 }).id;
-    // booked, and extended: the same guest checks in again at that home on the day they check out (7691979.checkout.js, plan)
+    // booked, and extended: the same guest goes on at that home with another reservation, as the sync sees it (7691979.checkout.js, goesOn)
     const booked = b => b.taken !== false;
-    const homeOf = id => (listings.get(id) || {}).home || id, starts = new Map(), at = (t, b) => { const rooms = t.refs.filter(id => listings.has(id)).map(homeOf); return !rooms.length || rooms.includes(homeOf(b.listing)); };      // at: whether a task is for the home a reservation is at
-     for (const b of book.bookings) if (booked(b) && b.gid) { const key = homeOf(b.listing) + ' ' + b.gid + ' ' + b.in; starts.set(key, [...(starts.get(key) || []), b.id]); }
-    const extended = b => booked(b) && !!b.gid && (starts.get(homeOf(b.listing) + ' ' + b.gid + ' ' + b.out) || []).some(id => id !== b.id);
+    const homeOf = id => (listings.get(id) || {}).home || id, on = C.goesOn(book.bookings.map(b => ({ ...b, guest: b.gid, guestName: b.guest })), homeOf), extended = b => booked(b) && on.has(b.id), at = (t, b) => { const rooms = t.refs.filter(id => listings.has(id)).map(homeOf); return !rooms.length || rooms.includes(homeOf(b.listing)); };      // at: whether a task is for the home a reservation is at
     const byId = new Map(book.bookings.map(b => [b.id, b]));
     // the tasks: every one that references one of these reservations, and those due in the days shown that reference a listing or a task group
     const got = await tasks.mapped(me, { refs: book.bookings.map(b => b.id), near: [...new Set([...listings.keys(), ...book.listings.map(l => l.gid).filter(Boolean)])], from: C.addDays(today, -1), to: C.addDays(to, 1) });
     const ofBooking = new Map(), hiddenOf = new Set();
-    for (const t of got.tasks) for (const id of t.refs) if (byId.has(id)) ofBooking.set(id, [...(ofBooking.get(id) || []), t]);
+    for (const t of got.tasks) if (t.start) for (const id of t.refs) if (byId.has(id)) ofBooking.set(id, [...(ofBooking.get(id) || []), t]);      // (one that says no start is about something else, such as a payment in dispute)
     for (const h of got.hidden) for (const id of h.refs) if (byId.has(id)) hiddenOf.add(id);
     const linked = new Set([...ofBooking.values()].flat().map(t => t.id));
     const out = t => ({ hashtag: t.hashtag, title: t.title, time: t.time, author: t.author, due: t.due, start: t.start, state: t.state, stateAt: t.stateAt, stateBy: t.stateBy, people: t.people });
@@ -81,7 +79,7 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
       const here = t => at(t, b), all$ = (ofBooking.get(b.id) || []).slice().sort((x, y) => y.id - x.id);
       const mine = all$.some(here) ? all$.filter(here) : all$.filter(t => !t.closed);      // (one that references two reservations is the cleaning of the one at its own home, and one of a home its guest has left counts while it is open)
       // a task made by hand or imported for that room that day, where none references the reservation
-      const byHand = mine.length ? [] : got.tasks.filter(t => !linked.has(t.id) && dayOf(t.due) === b.out && !t.closed
+      const byHand = mine.length ? [] : got.tasks.filter(t => !linked.has(t.id) && !t.refs.some(id => byId.has(id)) && dayOf(t.due) === b.out && !t.closed
         && (t.refs.includes(b.listing) || (l.gid && t.refs.includes(l.gid) && l.title && low(t.title + '\n' + t.text).includes(low(l.title)))));
       const all = mine.length ? mine : byHand, open = all.filter(t => !t.closed), ext = extended(b);
       let state;

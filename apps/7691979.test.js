@@ -35,6 +35,7 @@ const TASKS = [
   T(14, [13, 101, 900], '2026-12-27'),
   T(15, [1, 102, 900], '2026-12-16', CANCELLED),      // the room its guest was moved out of
   T(16, [3, 101, 900], '2026-12-17', CANCELLED),      // the same, and its guest waits for a room
+  T(17, [12, 101], '2026-12-15', { title: 'A payment in dispute', start: '' }),      // about the stay, and no cleaning
   T(13, [900], '2026-12-21', { text: 'another room' })];      // in the group that day, naming another room: no match
 
 let asked = null;
@@ -82,7 +83,7 @@ const drawn = r => Object.fromEntries(r.lines.map(l => [[l.t, ...l.also].join(' 
   // a stay that grows: under the same reservation its task moves along, and leaves a mark; under a second one the first task is cancelled, and the second has its own
   const grown = async (b, t) => drawn(await site(L.slice(0, 1), b, t, SEVEN).page({}, { id: 1 }, {})).R201;
   assert.deepStrictEqual(await grown([B(1, 101, '2026-12-20')], [T(1, [1, 101], '2026-12-20', { dues: ['2026-12-17', '2026-12-18', '2026-12-20'] })]), { '12-20': ['linked T1'], '12-17': ['moved T1 →12-20'], '12-18': ['moved T1 →12-20'] });
-  assert.deepStrictEqual(await grown([B(1, 101, '2026-12-17', { gid: 50 }), B(2, 101, '2026-12-20', { gid: 50, in: '2026-12-17' })], [T(1, [1, 101], '2026-12-17', CANCELLED), T(2, [2, 101], '2026-12-20')]), { '12-20': ['linked T2'], '12-17': ['cancelled T1 extended'] });
+  for (const [a, c] of [[{ gid: 50 }, { gid: 50 }], [{ guest: 'Ada Lovelace' }, { guest: 'ADA LOVELACE' }]]) assert.deepStrictEqual(await grown([B(1, 101, '2026-12-17', a), B(2, 101, '2026-12-20', { ...c, in: '2026-12-17' })], [T(1, [1, 101], '2026-12-17', CANCELLED), T(2, [2, 101], '2026-12-20')]), { '12-20': ['linked T2'], '12-17': ['cancelled T1 extended'] }, 'the same guest, by their number or by first and last name');
   // one guest cancels and another takes the days: both tasks stand in that day
   assert.deepStrictEqual(await grown([B(1, 101, '2026-12-18', { taken: false }), B(2, 101, '2026-12-18')], [T(1, [1, 101], '2026-12-18', CANCELLED), T(2, [2, 101], '2026-12-18')]), { '12-18': ['linked T2', 'cancelled T1 cancelled'] });
   // ... or the task goes on for the other: it is that of the one that stands, and nothing to look at

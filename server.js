@@ -2138,6 +2138,7 @@ const sets = require('./apps/7931624')({ q, made, works: {
   EmailWhoMayErase: { needs: ['waits'], does: x => erasing.emailWhoMay(x.waits) },
   MakeTheNextTask: { needs: ['site', 'done', 'closed'], does: x => tasks.again(x) },      // (waited for: whoever finished it is told when it comes again)
   WelcomeWhoComesIn: { needs: ['site', 'me'], does: x => greet.come(x.site, x.me) },
+  TellWhoHasIt: { needs: ['site', 'me', 'task', 'head', 'words'], does: x => { freeTasks.changed(x).catch(e => console.error('[tasks] nobody was told that task ' + x.task.id + ' changed: ' + quiet(e))); } },      // (never waited for)
   TellWhoCouldTakeIt: { needs: ['me', 'task'], does: x => { freeTasks.stepped(x.me, x.task).catch(e => console.error('[tasks] nobody was told that task ' + x.task + ' is free: ' + quiet(e))); } }      // (never waited for)
 } });
 const ai = require('./apps/3467924')({ pool, q, keys, made, claims, pub, things, LIMITS, OPEN, GRANTED, readers, context, acts, pms, byWhom, apart: me => social.apart(me),
@@ -2303,9 +2304,9 @@ const tasksWith = other => require('./apps/3897375')({ pool, q, pub, LIMITS, OPE
   as: (...a) => inNameOf(...a),               // the next of a task that repeats is written as whoever wrote the task
   ...other });      // (other: what a trial of it is handed instead)
 const tasks = tasksWith({});
-// A task nobody has: everybody in its space is told by the agent of their site, as somebody steps off it and when it starts soon (apps/3897375.free.js)
+// A task nobody has: everybody in its space is told by the agent of their site, as somebody steps off it and when it starts soon. One that changed by itself: whoever has it is told (apps/3897375.free.js)
 const freeTasks = require('./apps/3897375.free')({ q, pool, idsOf: born.idsOf, tasks, agentOn: site => greet.on(site), siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s && hostsOf(s)[0] ? siteFor({ headers: { host: hostsOf(s)[0] } }) : null; },
-  email: (id, { subject, text, site }) => writeTo(id, { kind: 'free', subject, text, site }), tell: (id, what) => phone.tell(id, what), called: (me, rows) => calledFor(me, rows), as: (id, work) => reader.run({ me: { id, admin: false } }, work), at: async tag => await pathOf('tasks') + (tag ? '/' + tag : ''), log: line => console.log('[tasks] ' + line) });
+  email: (id, m) => writeTo(id, m), tell: (id, what) => phone.tell(id, what), called: (me, rows) => calledFor(me, rows), as: (id, work) => reader.run({ me: { id, admin: false } }, work), at: async tag => await pathOf('tasks') + (tag ? '/' + tag : ''), log: line => console.log('[tasks] ' + line) });
 Object.assign(api, require('./apps/13790')({ LIMITS, T, TITLE, agreements, hiddenValue, limitedOf, lookup, named,
   privateFields, q, tasks, typesNow, asks: ids => discover.marksOf(ids), edits: { pool, manage, asks: ids => discover.marksOf(ids) } }));      // Sheet
 // Mass Edit Links (apps/7686812.js): on an entity's page, the value of every line that gives it one in the intents that reference
@@ -2455,7 +2456,7 @@ async function domainLook(me, typed) { if (!mayLook('domain:' + me.id)) return {
 async function domainKinds() {
   return Promise.all((await domains.kinds()).map(async ({ apps, out, ...k }) => ({ ...k, menu: (await leftMenus.first(apps.map(a => a.id), out)).map(({ name, cover }) => ({ name, cover })) })));
 }
-const checkout = require('./apps/7691979.checkout')({ q, pool, pub, portfolio, tasks, present, CARD, idsOf: born.idsOf, read: (...a) => api.sourceRead(...a), members, log: m => console.log(m) });
+const checkout = require('./apps/7691979.checkout')({ q, pool, pub, portfolio, tasks, present, CARD, idsOf: born.idsOf, read: (...a) => api.sourceRead(...a), members, speaks: space => freeTasks.speaks(space), after: (...a) => sets.after(...a), log: m => console.log(m) });
 // Task Mapper: every checkout of the Genie listings beside its cleaning task, and the tasks that were cancelled or moved
 // (apps/7691979.js)
 const taskMapper = require('./apps/7691979')({ q, portfolio, tasks });

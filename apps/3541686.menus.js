@@ -32,5 +32,5 @@ module.exports = {
   MessagesSnooze: { _: 'values', at: 'MessagesSnoozeCustom' },      // the others: for so many hours
   QuickReactions: { _: 'all' },      // the emoji offered first when somebody reacts to a message: whichever stand there
   // the emails Mench writes to a member, each of which they can stop (apps/7817864.reach.js). A sign-in code is not among them
-  EmailsYouGet: { _: 'tips', messages: 'EmailsYouGetMessages', answers: 'EmailsYouGetAnswers', loops: 'EmailsYouGetLoops', free: 'EmailsYouGetFreeTasks', requests: 'EmailsYouGetRequests', alerts: 'EmailsYouGetAlerts', domains: 'EmailsYouGetDomains', newsletters: 'EmailsYouGetNewsletters', safety: 'EmailsYouGetSafety', leads: 'EmailsYouGetLeads' },
+  EmailsYouGet: { _: 'tips', messages: 'EmailsYouGetMessages', answers: 'EmailsYouGetAnswers', loops: 'EmailsYouGetLoops', free: 'EmailsYouGetFreeTasks', yours: 'EmailsYouGetYourTasks', requests: 'EmailsYouGetRequests', alerts: 'EmailsYouGetAlerts', domains: 'EmailsYouGetDomains', newsletters: 'EmailsYouGetNewsletters', safety: 'EmailsYouGetSafety', leads: 'EmailsYouGetLeads' },
 };
