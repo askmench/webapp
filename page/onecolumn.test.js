@@ -3,7 +3,7 @@
 // Run: node page/onecolumn.test.js What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), css = require('../pageparts').styles().replace(/\/\*[\s\S]*?\*\//g, ''), shell = read('page/shell.js');
+const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), css = require('../pageparts').styles().replace(/\/\*[\s\S]*?\*\//g, '');
 const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({ of: m[1].trim(), says: m[2] }));
 let passed = 0; const test = (what, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + what + '\n', e.message); process.exitCode = 1; } };
 
@@ -12,15 +12,17 @@ test('a page is one column beside the menu, as wide as Mench says and no wider, 
   for (const r of rules) if (/(^|\s)(#main|\.main)$/.test(r.of)) assert.ok(!/max-width|(^|[\s;])width: \d/.test(r.says), r.of + ' { ' + r.says + ' }');
   assert.deepStrictEqual(['--page', '--wider'].map(name => (css.match(new RegExp('(^|[\\s;{])' + name + ': \\d+px;', 'g')) || []).length), [1, 1], 'the server finds no place for the two widths (apps/3898679.sizes.js)');
 });
+// how wide the page of an app is, is Mench's to say (@AppsAsWideAsTheWindow, @AppsWithAWiderPage and @AppsThatAreASheet): here as it said so
+const said = require('../apps/6287')({ ai: {} }).tabsNow();
 test('every page that has more room is a page there is, and is of one kind', () => {
-  const views = new Set([...read('page/start.js').matchAll(/const APP_VIEWS = \{([^}]*)\}/g)].flatMap(m => [...m[1].matchAll(/(\w+):/g)].map(x => x[1])).concat('home')), wider = ['WIDE', 'FULL', 'SHEETS'].flatMap(k => new RegExp('\\b' + k + ' = new Set\\(\\[([^\\]]*)\\]\\)').exec(shell)[1].split(', ').map(x => x.slice(1, -1)));
+  const views = new Set([...read('page/start.js').matchAll(/const (?:APP_VIEWS|PART_VIEWS) = \{([^}]*)\}/g)].flatMap(m => [...m[1].matchAll(/\w+: '(\w+)'/g)].map(x => x[1].toLowerCase())).concat('home')), wider = [...said.wide, ...said.full, ...said.sheets];
   assert.deepStrictEqual(wider.filter(v => !views.has(v)), []); assert.strictEqual(new Set(wider).size, wider.length);
 });
 test('two tabs stand on the line of the name, and what begins something new right beside the name', () => {
   const src = read('page/renderers.js'), from = src.indexOf('  const appHead = '), code = src.slice(from, src.indexOf('};', src.indexOf("return '<div class=\"head'", from)) + 2);
   const head = (n, sheet) => new Function('APP_VIEWS', 'overOf', 'tabRow', 'SHEETS', 'tabsOf', 'pic', 'esc', 'W', code + ' return appHead("Tasks", "<i>more</i>", "<b>new</b>");')({ tasks: 'Tasks' }, () => '', () => n ? '<nav>tabs</nav>' : '', new Set(sheet ? ['tasks'] : []), () => Array(n), () => '', String, String);
   assert.strictEqual(head(2), '<div class="head few"><h1><span class="apn">Tasks</span><b>new</b></h1><nav>tabs</nav></div><div class="tabbar2"><i>more</i></div>'); assert.match(head(3), /^<div class="head"><h1>.*<\/h1><\/div><nav>tabs<\/nav>/); assert.match(head(2, true), /^<div class="head one">/); assert.strictEqual(head(0), '<div class="head"><h1><span class="apn">Tasks</span><i>more</i><b>new</b></h1></div>');
-  for (const v of ['tasks', 'calendar']) assert.ok(/ FULL = new Set\(\[([^\]]*)\]\)/.exec(shell)[1].includes("'" + v + "'"), v + ' has columns, so it has all the width there is');
+  for (const v of ['tasks', 'calendar']) assert.ok(said.full.includes(v), v + ' has columns, so it has all the width there is');
 });
 test('one thing to a line: only small squares and the short fields of a form stand as many to a line as fit', () => {
   // the answers of several models are compared, each in a column of its own. Genie Home is a page of its own making (apps/7970506.page.js)

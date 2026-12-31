@@ -100,6 +100,7 @@ module.exports = ({ q, pool, LIMITS, OPEN, GRANTED, CARD, present, born, menu = 
     if (!me) return null;
     only = ONLY.includes(only) ? only : '';
     show = SHOWS.includes(show) ? show : 'all'; today = dayOf(today);
+    if (!from && !to) { const [y, m] = today.split('-').map(Number); from = today.slice(0, 8) + '01'; to = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); }      // asked for no days: the month it is
     if (!DAY.test(from || '') || !DAY.test(to || '') || from > to) throw new Say(Sx('SayARangeIsTwoDatesTheFirstNotAfterTheSecond3mga', "A range is two dates, the first not after the second"));
     if ((new Date(to) - new Date(from)) / 86400000 > 120) throw new Say(Sx('SayACalendarReadsAtMostFourMonthsAtATime', "{A calendar} reads at most four months at a time"));
     const { todo = 0, duedate = 0, startafter = 0 } = await born.idsOf(q, ['todo', 'DueDate', 'StartAfter']), own = only ? await mineOpen('p.id', '$1') : '';

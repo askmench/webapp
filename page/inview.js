@@ -87,7 +87,7 @@
     appPage = appOf(name);
     const on = STAYS.has(name) && /\D/.test(arg || '') ? '' : String(arg || '').split(/[?#]/)[0];
     { const at = name + ':' + on.toLowerCase();
-      if (at !== render.at) { render.at = at; appLoaded(appPage, name === 'entity' && on ? { entity: on } : (name === 'intent' || ON_AN_INTENT.has(name)) && /^[A-Za-z0-9]{1,55}$/.test(on) ? { intent: on } : null); } }
+      if (at !== render.at) { render.at = at; appLoaded(appPage, name === 'entity' && on ? { entity: on } : (name === 'intent' || onAnIntent(name)) && /^[A-Za-z0-9]{1,55}$/.test(on) ? { intent: on } : null); } }
     playsIn(name);                                            // how many skills are in play in it: asked beside what the page shows
     if (mine > 1 || !pulseSeen) ask('/api/pulse').then(p => { if (p && mine === turn) pulseSeen = p.v; });       // read as the page starts to load, so a change made meanwhile is not missed (the first page came with it)
     clearInterval(live); live = 0; ready = null;

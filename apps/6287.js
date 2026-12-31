@@ -19,7 +19,7 @@ const { MENTION, NEXT, FOLLOW, BLOCK, ENTITY, SEEN_APP } = require('../ids'), LA
 const { INPUTS_NOTHING, INPUTS_ENTITY, INPUTS_INTENT, INPUTS_TWO_INTENTS, INPUTS_BOTH, INPUTS_EITHER } = require('../ids');
 const Sx = require('../say');
 const { opens, refused, may, mayAll } = require('../rights'), { MENUS, KEYS, ROWS, WHOLE } = require('./7748583');
-const { for$, isRef, leftOut } = require('../listed'), code = require('./6287.code');
+const { for$, isRef, leftOut } = require('../listed'), code = require('./6287.code'), pageparts = require('../pageparts');
 
 module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null }) => {      // parts: what the other functions of an app are read from; said: the apps whose page is said on Mench (apps/7938657.js)
   // An app that is hidden from everybody but an administrator is blocked from @apps, as whatever a list leaves out is: `u` names the app
@@ -87,16 +87,10 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
     return out;
   }
   /* What this code draws, by the handle an app was born with. `page`: a page at the app's own handle, in Marketplace and in any menu, or
-     a tab of the app in whose row of tabs it stands. `inside`: a window, or a page of the intent or the entity it is opened
-     on, and the home page. What an app is, its description on Mench says */
-  const DRAWN = {
-    page: 'join earn guestlist chromeextension loginas mydata aichats credentials fork allmodels listings people reservations workspaces customfields ' +
-      'today goals businessmodel geniehome taskmapper genieai domains operations financials contextserver shareresults modelarena distill knowledgesources superpowers customagents ' +
-      'context channels backgroundview testcases api allaiagents firststeps feed aiusage ' +
-      'whotofollow login logout stats apps search history sourceduplicates messages atwork tasks calendar paypalinvoice agreements ' +
-      'drive listingchannels licenses homefile listingstudio directrentals multicalendar unassign expenses inventory payroll reconciliation pacereport hostreports geniebilling geniescorecard yourstay upsells pmsimporter skill loops',
-    inside: 'post profile newidea newsource ideaeditor sourceeditor home media json doc up community tree slide treemap sheet forms presentation' };
-  const SCREENS = new Map(Object.entries(DRAWN).flatMap(([how, list]) => list.split(' ').map(b => [b, how])));
+     a tab of the app in whose row of tabs it stands: every page there is (APP_VIEWS in page/start.js, read by pageparts.js), and Log Out, which the server answers. `inside`: a window, or a page of the intent or the entity it is opened
+     on (APP_OPEN, but for Tasks and Domains, which open on nothing too), the home page, and what keeps the files. What an app is, its description on Mench says */
+  const INSIDE = new Set([...Object.keys(APP_OPEN).filter(b => !['tasks', 'domains'].includes(b)), 'home', 'media']);
+  const SCREENS = new Map([...[...pageparts.pages(), 'logout'].filter(b => !INSIDE.has(b)).map(b => [b, 'page']), ...[...INSIDE].map(b => [b, 'inside'])]);
   // An app this code draws nothing of has a page all the same where an intent on Mench says what it shows (apps/7938657.js), a tab where its entity stands among the tabs of another
   const howOf = b => { const how = SCREENS.get(b) || (sayings().has(b) ? 'page' : undefined); return how === 'page' && overOf(b) ? 'tab' : how; }, drawn = () => [...SCREENS.keys(), ...[...sayings().keys()].filter(b => !SCREENS.has(b))];
   /* Whether an app is open is Mench's to say as well. One this code draws is live, unless it was placed in another group of @AppStoreGroups (ready to build, waiting, to retire):
@@ -104,10 +98,17 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
      of, and stands in no group, is no app of this Mench. Read when an interaction changes any of it, and kept: every menu asks */
   const GROUPS = new Map(Object.entries(MENUS.AppStoreGroups).filter(([k]) => k !== '_').map(([k, b]) => [b.toLowerCase(), k]));
   // what else Mench says of an app by listing it: the tabs that are apps by themselves too, those that are there only while they have something (or for whoever has the key action their link names), the apps an intent that names them begins (its button Start
-  // opens the app, where it leads nowhere further), those that open on an intent or on an entity, and those that are in another app now, which their link names
-  const LISTS = { alone: 'TabsThatStandAlone', any: 'TabsWhileThereAreAny', begins: 'AppsAnIntentBegins', intent: 'AppsThatOpenOnAnIntent', entity: 'AppsThatOpenOnAnEntity', became: 'AppsThatBecameAnother' };
+  // opens the app, where it leads nowhere further), those that open on an intent or on an entity, and those that are in another app now, which their link names. How the page of an app is (FULL, WIDE, SHEETS, STAYS and CURRENT in page/start.js).
+  // And which addresses of the API are its own (`calls`: "inbox msg phone", beside the one called as the app was born), and what its page reads first where that is not the one called so (`reads`)
+  const LISTS = { alone: 'TabsThatStandAlone', any: 'TabsWhileThereAreAny', begins: 'AppsAnIntentBegins', intent: 'AppsThatOpenOnAnIntent', entity: 'AppsThatOpenOnAnEntity', became: 'AppsThatBecameAnother', full: 'AppsAsWideAsTheWindow', wide: 'AppsWithAWiderPage', sheets: 'AppsThatAreASheet', stays: 'AppsThatStayOnTheirPage', current: 'AppsThatKeepThemselvesCurrent', calls: 'AppAddresses', reads: 'AppPageReads' };
   const typed = app => Object.keys(KEYS[ROWS[app].toLowerCase()] || {});
-  let stand = { group: new Map(), gated: new Set(), tabs: tabsOf(Object.keys(ROWS).map(app => [app, typed(app)])), were: new Map(), alone: new Set(), any: new Map(), begins: new Set(), became: new Map(), on: { intent: new Map(), entity: new Map() } };
+  // how the page of each app is, and which addresses are whose: nothing before Mench is read, and in a test, which has no database, what Mench said on the day this was written. `under`: what stands on a list, [{ born, value }]
+  const HELD = /\.test\.js$/.test(process.argv[1] || '') ? require('./6287.test.json') : {}, onDay = h => (Array.isArray(HELD[h]) ? HELD[h].map(b => ({ born: b })) : Object.entries(HELD[h] || {}).map(([b, value]) => ({ born: b, value })));
+  function opening(under = onDay) {
+    const all = h => new Set(under(h).map(r => r.born)); return { full: all(LISTS.full), wide: all(LISTS.wide), sheets: all(LISTS.sheets), stays: all(LISTS.stays), current: all(LISTS.current),
+      reads: new Map(under(LISTS.reads).filter(r => r.value).map(r => [r.born, String(r.value).trim()])), calls: new Map(under(LISTS.calls).flatMap(r => String(r.value || '').split(/[\s,]+/).filter(Boolean).map(path => [path, r.born]))) };
+  }
+  let stand = { group: new Map(), gated: new Set(), tabs: tabsOf(Object.keys(ROWS).map(app => [app, typed(app)])), were: new Map(), alone: new Set(), any: new Map(), begins: new Set(), became: new Map(), on: { intent: new Map(), entity: new Map() }, ...opening() };
   const lookApps = async () => { stand = await made('where each app stands', async () => {
     const ids = await born.idsOf(q, [...GROUPS.keys(), ...Object.values(ROWS), ...Object.values(LISTS)]), idOf = h => Number(ids[h.toLowerCase()]) || 0, keyOf = new Map([...GROUPS].filter(([b]) => ids[b]).map(([b, k]) => [Number(ids[b]), k])), powers = (await mench.entities(q, { if: `${born.BORN('u')} LIKE 'superpowerof%'` }, 'u.id')).map(r => Number(r.id));
     const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: [...new Set([...keyOf.keys(), ...powers, ...[...Object.values(ROWS), ...Object.values(LISTS)].map(idOf)])].filter(Boolean), entity_type: pub.INCLUDE, alone: true }, `${born.BORN('u')} AS born, u.id, l.entity_in AS at, l.value`, listOrder.UNDER('l'));
@@ -117,12 +118,17 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
     const were = bornAs.size ? await mench.interactions(q, { with: { u: 'entity_in' }, entity_in: [...bornAs.keys()], entity_type: ENTITY, if: OLD + ' <> lower(u.handle)' }, `DISTINCT ${OLD} AS handle, c.entity_in AS id`) : [];
     const any = takes(LISTS.any), seers = [...any.values()].filter(Boolean), keys = new Map((seers.length ? await mench.entities(q, { id: seers }, `u.id, ${born.BORN('u')} AS born`) : []).map(r => [Number(r.id), r.born]));
     return { group: new Map(rows.filter(r => keyOf.has(Number(r.at))).map(r => [r.born, keyOf.get(Number(r.at))])), gated: new Set(rows.filter(r => powers.includes(Number(r.at))).map(r => r.born)),
-      tabs, were: new Map(were.map(r => [r.handle, bornAs.get(Number(r.id))]).filter(([h, b]) => h && b && (h !== b || keyed(b) !== b))), alone: names(LISTS.alone), any: new Map([...any].map(([b, id]) => [b, keys.get(id) || ''])), begins: names(LISTS.begins), became: takes(LISTS.became), on: { intent: takes(LISTS.intent), entity: takes(LISTS.entity) } }; }); };
+      tabs, were: new Map(were.map(r => [r.handle, bornAs.get(Number(r.id))]).filter(([h, b]) => h && b && (h !== b || keyed(b) !== b))), alone: names(LISTS.alone), any: new Map([...any].map(([b, id]) => [b, keys.get(id) || ''])), begins: names(LISTS.begins), became: takes(LISTS.became), on: { intent: takes(LISTS.intent), entity: takes(LISTS.entity) },
+      ...opening(under) }; }); };
   /** what the page is told of it, with every other name: the menu of tabs of each app, those whose tabs are parts of one page (`whole`), and which tabs stand alone or only while they have something (`sees`: the key action that sees one
       always), and which tab a handle of before was (`were`). A tab that is no app goes by the word this code has for it */
   const keyed = b => Object.values(ROWS).map(menu => (KEYS[menu.toLowerCase()] || {})[b]).find(Boolean) || b;
-  const tabsNow = () => ({ rows: ROWS, whole: WHOLE, alone: [...stand.alone], any: [...stand.any.keys()].map(keyed), sees: Object.fromEntries([...stand.any].filter(x => x[1]).map(([b, by]) => [keyed(b), by])), were: Object.fromEntries([...stand.were].map(([h, b]) => [h, keyed(b)])) });
+  const tabsNow = () => ({ ...Object.fromEntries(['full', 'wide', 'sheets', 'stays', 'current'].map(k => [k, [...stand[k]].map(keyed)])), rows: ROWS, whole: WHOLE, alone: [...stand.alone], any: [...stand.any.keys()].map(keyed), sees: Object.fromEntries([...stand.any].filter(x => x[1]).map(([b, by]) => [keyed(b), by])), were: Object.fromEntries([...stand.were].map(([h, b]) => [h, keyed(b)])) });
   const isOpen = b => (stand.group.get(b) || 'live') === 'live';
+  /* The app an address of the API is the doing of, by the handle it was born with: what Mench says of the address, or of its first word, else the app that was born with that word. '' for one that is no single app's.
+     FREE: what every app lives by, the way in and out and to what was set wrong, what a connection's own permissions open, what a phone app begins with, and the steps that go on while their app is closed: closing an app closes none of these, whatever Mench says */
+  const FREE = new Set(['login', 'logout', 'me', 'apps', 'manage', 'intents', 'intent', 'entity', 'search', 'tree', 'context', 'pms', 'loginas/back', 'tasks/checkoutsync', 'tasks/checkoutsetup', 'phone/site', 'phone/read', 'phone/write']);
+  const callOf = path => { const first = path.split('/')[0]; return (FREE.has(path) || FREE.has(first) ? [] : [stand.calls.get(path), stand.calls.get(first), first]).find(b => b && (SCREENS.has(b) || sayings().has(b))) || ''; }, readsOf = b => stand.reads.get(b) || '';
   // why an app is shut to somebody, in words, or ''. Whoever is not signed in is told to sign in, where they come to
   const shutTo = (me, b) => (!b ? '' : !isOpen(b) ? Sx('SayThisAppIsClosedForNow', "This {app} is closed for now") : me && stand.gated.has(b) && !opens(me, b) ? refused() : '');
   // whether this code draws a page for an app, by the handle it was born with; `alone`: one of its own, which a menu can lead to, and no tab of another app
@@ -290,5 +296,5 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   }
   // the apps the page draws something of: not one that is a row of tabs, or nothing but the address of a tab of an entity's page (Community, Up), and not the two the server answers itself
   const screens = () => [...SCREENS.keys()].filter(b => !ROWS[b] && !/\?tab=/.test(APP_OPEN[b] || '') && !['logout', 'json'].includes(b));
-  return { appsOnIntent, opensOn, drawn, screens, howOf, hasPage, windowOf, overOf, placeOf, hadAddress, shutTo, lookApps, tabsNow, views, apps, store, known, skillsOf, inPlay, one, count, knows };
+  return { appsOnIntent, opensOn, drawn, screens, howOf, hasPage, windowOf, overOf, placeOf, hadAddress, shutTo, callOf, readsOf, lookApps, tabsNow, views, apps, store, known, skillsOf, inPlay, one, count, knows };
 };

@@ -338,3 +338,6 @@ the panel before the setting is added */
 /* how the files that are on their way stand */
 .upbar { margin: 8px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; }
 .upbar.bad { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }
+/* naming an intent at the first press of Publish */
+.naming { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.naming .tagin { margin-top: 0; }

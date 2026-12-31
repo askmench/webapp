@@ -124,9 +124,10 @@ function map(root = __dirname) {
      sent(id)     one app's own, as /app.<id>.js. Its last line says that it has come, and hands over what others call of it. A script of an app that its page asks for by itself is <id>.browser
      said()       what a page is told as it is sent (PARTS in page/bring.js): the map, with the version of each app's code and styles (`v`), and which apps have styles of their own (`css`). A page asks for each by its version, so a browser keeps it until it says something else
      shared()     the version of what every page shares
-     viewOf(born) the view that stands for an app, by the handle its entity was born with (APP_VIEWS in page/start.js)
+     viewOf(born) the view that stands for an app, by the handle its entity was born with (APP_VIEWS in page/start.js), or for a part of one (PART_VIEWS)
+     pages()      the apps a page is drawn of, by the handles their entities were born with
      address(id)  where the page asks for an app's own code: by the version it knows, so a browser keeps it for as long as that app's code stays as it is. (…, 'css') its styles: the server says the colors of now after it */
-let made = /** @type {{ mark: string, sent: Map<string, Buffer>, views: Map<string, string>, code: string, names?: { by: Map<string, string>, about: Set<string> }, said: { v: Record<string, string>, css: string[] } & ReturnType<typeof map> } | null} */ (null);
+let made = /** @type {{ mark: string, sent: Map<string, Buffer>, views: Map<string, string>, pages: string[], code: string, names?: { by: Map<string, string>, about: Set<string> }, said: { v: Record<string, string>, css: string[] } & ReturnType<typeof map> } | null} */ (null);
 /** @returns {NonNullable<typeof made>} */
 function now() {
   if (made && !process.env.MENCH_DEV) return made;
@@ -138,14 +139,14 @@ function now() {
     keep(id, !id ? text : BEGINS + text + "came('" + id + "', { " + does.join(', ') + ' });\n');
   }
   for (const f of scripts()) { const id = f.slice(5, -3); keep(id, bare(read(f)) + "came('" + id + "', {});\n"); }
-  const views = new Map([...(/const APP_VIEWS = \{([^}]*)\}/.exec(read('page/start.js')) || ['', ''])[1].matchAll(/(\w+): '(\w+)'/g)].map(m => [m[2].toLowerCase(), m[1]]));
-  const { '': code, ...rest } = v; return (made = { mark, sent, views, code, said: { v: rest, css: [...own], ...its } });
+  const names = (/** @type {string} */ list) => [...(new RegExp('const ' + list + ' = \\{([^}]*)\\}').exec(read('page/start.js')) || ['', ''])[1].matchAll(/(\w+): '(\w+)'/g)].map(m => /** @type {[string, string]} */ ([m[2].toLowerCase(), m[1]])), paged = names('APP_VIEWS'), views = new Map([...paged, ...names('PART_VIEWS')]);
+  const { '': code, ...rest } = v; return (made = { mark, sent, views, pages: paged.map(([b]) => b), code, said: { v: rest, css: [...own], ...its } });
 }
 const BEGINS = "'use strict'; ";      // the first words of an app's code, on the line its first part begins on
 /** `words`: what the app names of Mench and no other does (told), as the server writes it: at the beginning, on the first line, so every line stays where it was @param {string} [id] @param {Buffer} [words] */
 const sent = (id = '', words) => { const all = /** @type {Buffer} */ (now().sent.get(id)); return words && all ? Buffer.concat([Buffer.from(BEGINS), words, all.subarray(BEGINS.length)]) : all; };
 const said = () => now().said, shared = () => now().code;
-const viewOf = (/** @type {string} */ born) => now().views.get(String(born).toLowerCase());
+const viewOf = (/** @type {string} */ born) => now().views.get(String(born).toLowerCase()), pages = () => now().pages;
 const address = (/** @type {string} */ id, kind = 'js') => '/app.' + id + '.' + kind + '?v=' + said().v[id];
 // Who says each name in the code, in lower case, read once: `by` name → '' where a shared part does or the parts of several apps, the id of the app whose parts alone do. `about`: the ones a part asks what they say of themselves (ofItself, page/start.js)
 function names() {
@@ -170,7 +171,7 @@ function told(data, always = []) {
 /* The two as a browser reads them: a script every page asks for, and the first words of an app's code (tell in page/start.js). tools/proof.js reads them back */
 const asCode = { every: (/** @type {any} */ x) => 'window.MENCH_WORDS = ' + JSON.stringify(x) + ';\n', own: (/** @type {any} */ x) => 'tell(' + JSON.stringify(x) + '); ' };
 
-module.exports = { OPEN, CLOSE, files, read, code, appOf, apps, partsOf, scripts, styled, sheetOf, styles, version, map, bare, bareCss, sent, said, shared, viewOf, address, names, told, asCode, parts, where, sentAt };
+module.exports = { OPEN, CLOSE, files, read, code, appOf, apps, partsOf, scripts, styled, sheetOf, styles, version, map, bare, bareCss, sent, said, shared, viewOf, pages, address, names, told, asCode, parts, where, sentAt };
 
 if (require.main === module) {
   const arg = process.argv[2] || '', all = parts();

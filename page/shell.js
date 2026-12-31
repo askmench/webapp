@@ -5,8 +5,6 @@
   // is shown as it is written now: each field, with what it holds, an entity (@) or an intent
   const WAS = { tasks: { ws: '@', task: '' }, spaces: { space: '@' }, history: { entity: '@', intent: '' }, loops: { loop: '' }, payroll: { space: '@' }, geniebilling: { company: '@' }, mydata: { chat: '' }, distill: { of: '@' }, knowledgesources: { of: '@' }, domains: { from: '' }, agreements: { by: '@' }, pms: { add: '@' }, backgroundview: { job: '@' } };
   const WAS_TABS = new Set(['payroll', 'skills']);          // the apps that had tabs of their own, before they were one
-  // The page of these stays the page it is, whichever entity or intent it is opened on: a list that shows another part of itself, or opens one of its lines
-  const STAYS = new Set(['tasks', 'spaces', 'history', 'expenses', 'payroll', 'geniebilling', 'mydata', 'backgroundview']);
   function route() {
     const path = decodeURIComponent(location.pathname).replace(/^\/+|\/+$/g, '');
     const asks = new URLSearchParams(location.search), was = asks.get('team') || asks.get('project');      // a link written before Spaces had its name asks for a space by one of these
@@ -57,11 +55,9 @@
     return ((ME.kept || {}).folds || {})[k]; }
   const foldKeep = (k, f) => ME ? keepSoon('folds', { ...((ME.kept || {}).folds || {}), [k]: f }, 400) : store('mench.fold', f ? '1' : '0');
   const folded = () => !!foldKept('menu');
-  /* A page is one column beside the menu, and what is left of the window stays free at its right (web/styles.css). These have more. WIDE: a list with a menu of its own beside it. FULL, all that the menu
-     leaves: a home page, tasks, whose lines have columns, a month, and what has a column for each day, each field or each block. A sheet, the Editor of Listings and that of an intent, has the window from left to right: there the menu is its icons whatever is kept, as on
-     a small screen, and opens over the page */
-  const WIDE = new Set(['messages']), FULL = new Set(['home', 'geniehome', 'tasks', 'calendar', 'multicalendar', 'customfields', 'businessmodel']);
-  const SHEETS = new Set(['sheet', 'listingeditor']), railSlim = () => innerWidth <= 960 || document.body.classList.contains('sheets');
+  /* A page is one column beside the menu, and what is left of the window stays free at its right (web/styles.css). Which apps have more is Mench's to say (WIDE, FULL and SHEETS, page/start.js). A sheet, the Editor of Listings and that of
+     an intent, has the window from left to right: there the menu is its icons whatever is kept, as on a small screen, and opens over the page */
+  const railSlim = () => innerWidth <= 960 || document.body.classList.contains('sheets');
   /* Appearance is a field of every member's profile: Device (the default), Light or Dark. The page wears the member's
      choice; choosing in the Entity Editor shows it at once, and Save keeps it. A visitor's page is as their device is set.
      The choice is also kept in this browser, so the next visit opens in it before anything loads. */

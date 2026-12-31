@@ -4,8 +4,8 @@
      content again, and if the server now answers differently it shows the new reading in place. The reader keeps their
      place. Nothing is touched while someone is typing, pressing or selecting, and a list the reader lengthened with
      "Show more" is not pulled from under them: they are offered the latest instead. The site's own name and pictures and
-     the signed-in member's name are read again the same way. */
-  const QUIET = new Set(['login', 'join', 'earn', 'guestlist', 'explore', 'stats', 'backgroundview', 'history', 'feed', 'api', 'agents', 'listings', 'people', 'reservations', 'channels', 'listingchannels', 'multicalendar', 'licenses', 'homefile', 'listingstudio', 'geniescorecard', 'gueststay', 'upsells', 'directrentals', 'mapping', 'listingeditor', 'listingtags', 'inventory', 'expenses', 'reconciliation', 'hostreports', 'today', 'taskmapper', 'customfields', 'pms', 'skills', 'loops']);      // the lists before the last are read again by their own filters and switches: a sync writes often, and a whole list should not be read again each time; Duplicate Contacts is being looked over, and reads the next groups when its button is pressed    // pages someone types on, and the three that already keep themselves current
+     the signed-in member's name are read again the same way. Which apps are left as they stand is Mench's to say (CURRENT, page/start.js): a page somebody types on, and a list its own filters and switches read again, since
+     a sync writes often, and a whole list should not be read again each time. */
   let pulseSeen = window.MENCH_PULSE || '', stale = false, syncing = false, pressed = false, siteSeen = JSON.stringify(window.MENCH_SITE || null);
   document.addEventListener('pointerdown', () => { pressed = true; }, true);
   for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { pressed = false; }, true);
@@ -54,7 +54,7 @@
       }
       if (me && JSON.stringify(me.entity || null) !== JSON.stringify(ME)) { ME = me.entity || null; frame = true; }      // signed out elsewhere, or renamed
       if (frame) { menuDraw(name); backdrop(onPicture(name)); }
-      if (QUIET.has(name) || (name === 'apps' && !arg)) { stale = false; if (renamed && name !== 'explore') render(); else if (frame) document.title = SITE.name; return; }      // (the page of one app is drawn again, the whole store is not)
+      if (CURRENT.has(name) || (name === 'apps' && !arg)) { stale = false; if (renamed && name !== 'explore') render(); else if (frame) document.title = SITE.name; return; }      // (the page of one app is drawn again, the whole store is not)
       // a box someone is typing in (the one that adds to a list) and an open dropdown are not pulled from under them: the next beat tries again
       // (Spaces draws only what changed, and keeps what is typed and where the caret is, so nothing there has to wait: apps/5734145.page.js)
       if (shown || holds.some(f => f()) || (name !== 'spaces' && document.activeElement && (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || document.activeElement.isContentEditable) && ($('main').contains(document.activeElement) || ($('tdlg') && $('tdlg').contains(document.activeElement))))) return;

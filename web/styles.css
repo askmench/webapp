@@ -759,9 +759,6 @@ dialog.sheet .btn.danger { background: var(--red); color: #fff; border-color: va
 .hsay.yes { color: var(--green); }
 .hsay.no { color: var(--red); }
 
-/* naming an intent at the first press of Publish */
-.naming { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-.naming .tagin { margin-top: 0; }
 .compose .row > #pub { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 38px; }      /* Publish carries the hashtag, which may be long */
 .write .row { flex-wrap: wrap; row-gap: 8px; }
 .write .row #pub { margin-left: auto; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

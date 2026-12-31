@@ -30,7 +30,7 @@ const ACCEPTED = {
   own: ['/^(0|none)$/i', '/\\{(Followers|Followings)\\}/', '/^  const views = \\{/', '/^(say|tray)\\.js$/',
     '/^@?personal$/i', '/^last (\\d{1,4})$/', '/,\\s*default$/i', '/^remove/',      // keys the code gives a thing, and reads again
     "r.state === 'not mapped'", "item.event === 'made on Mench'", "got.how === 'no reply in time'", '/^status 5\\d\\d$/', '/texts/',
-    '/^apps\\/(\\d+)\\./', '/\\.(?:closest|matches)\\(([^()]*(?:\\([^()]*\\)[^()]*)*)\\)/g', '/^  (?:async )?(?:function|const|let) ([\\w$]+)/', '/const APP_VIEWS = \\{([^}]*)\\}/', '/const OPENS = \\{([^}]*)\\}/g',      // how the page's code is written, which pageparts.js reads
+    '/^apps\\/(\\d+)\\./', '/\\.(?:closest|matches)\\(([^()]*(?:\\([^()]*\\)[^()]*)*)\\)/g', '/^  (?:async )?(?:function|const|let) ([\\w$]+)/', '/const OPENS = \\{([^}]*)\\}/g',      // how the page's code is written, which pageparts.js reads
     '/^#(compose|keep|lead)=/',                                     // the addresses Mench for Chrome opens the site at
     '/^free\\b/i',                                             // "Free until 2026-12-15", as the index of models writes a promotion
     '/\\b(?:(?:rights|readers|sitekey)\\.\\w+|(?:can|may[A-Z]\\w*|allowed|holds|seeable|readable|refused|Refuse|lock|unlock|seal\\w*|blind)(?=\\()|(?:LIMITS|limits|private\\w*|secret\\w*|password\\w*)\\b)/g',      // what this code calls whatever looks after who may see or do something: no model changes how often it is asked (apps/3904406.codecheck.js)
