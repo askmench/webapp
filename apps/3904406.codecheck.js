@@ -111,10 +111,10 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
     if (!d) throw new pub.Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstTheCodeIs24ig', "connect {an AI model} with your own key first: the code is read with it"));
     return d;
   }
-  // what GitHub says of a commit: success, failure, error, or pending. The word of the trial counts (.github/workflows/trial.yml), whatever else looks at it
-  const wordOn = async (client, full, sha) => { const said = await client.call('GET', client.rp(full) + '/commits/' + encodeURIComponent(sha) + '/status'); return String(((said.statuses || []).find(s => s.context === 'trial') || said).state); };
+  // what GitHub says of a commit: { state: success, failure, error, or pending; out: how many changes were left out of it }. The word of the trial counts (.github/workflows/trial.yml), whatever else looks at it
+  const wordOn = async (client, full, sha) => { const said = await client.call('GET', client.rp(full) + '/commits/' + encodeURIComponent(sha) + '/status'), s = (said.statuses || []).find(x => x.context === 'trial') || said, n = /^(\d+) of (\d+)/.exec(String(s.description || '')); return { state: String(s.state), out: n ? n[2] - n[1] : 0 }; };
   // whether it failed. Where GitHub cannot be asked, that is not known and nothing has failed
-  const failed = async (client, full, sha) => !!sha && ['failure', 'error'].includes(await wordOn(client, full, sha).catch(() => ''));
+  const failed = async (client, full, sha) => !!sha && ['failure', 'error'].includes((await wordOn(client, full, sha).catch(() => ({}))).state);
   // Mench's rules as Mench has them now, as text: found by the hashtag they were born with
   async function rulesOf(site, me) {
     const [r] = await mench.intents(q, { if: `p.id = (SELECT min(c.id) FROM mench.interactions c WHERE c.entity_type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = :rules AND c.entity_type = ${INTENT} AND c.intent_in = c.id)`, given: { rules: RULES } }, 'p.hashtag');
@@ -238,7 +238,7 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
     if (!w.sha) {
       const p = await client.call('GET', pull), head = String((p.head && p.head.sha) || ''), url = String(p.html_url || ''), stands = state => client.call('PATCH', pull, { state });
       if (p.state !== 'open' || !(await byItself(loop, live))) { await off(); return null; }      // somebody merged or closed it, or it waits for somebody from now on
-      const state = await wordOn(client, full, head);
+      const { state, out } = await wordOn(client, full, head);
       if (state === 'failure') { await stands('closed'); await off(); return { found: [Sx('SayNothingWentLiveNoneOfTheChangesPassesEveryTe0n21', "nothing went live: none of the changes passes every test, so pull request #{} is closed: {}", w.pull, url)], trouble: [] }; }
       if (state === 'success') {
         const changes = (await client.call('GET', pull + '/commits?per_page=100')).map(c => firstLine(c.commit && c.commit.message));
@@ -247,7 +247,7 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
         if (m && m.merged) {
           await mench.write(q, site.id, me.id, LISTED, { entity_out: way, intent_out: loop.intent, num: w.pull, value: String(m.sha), replaces: w.link });
           await client.call('DELETE', rp + '/git/refs/heads/' + p.head.ref).catch(() => {});      // (its commits stand on main now)
-          return { found: [Sx('SayWentLive957z', "went live: {} {}", url, changes.join('; '))], trouble: [] };
+          return { found: [...(out ? [Sx('SayChangesLeftOutSinceATestFailsWithThemOrTheCo2suu', "changes left out, since a test fails with them or the code has moved on: {}", out)] : []), Sx('SayWentLive957z', "went live: {} {}", url, changes.join('; '))], trouble: [] };
         }
       }
       // no word yet, main itself failing, or what passed no longer fits on main: tried once more, at most once an hour, and a trial that runs has five

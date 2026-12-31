@@ -24,7 +24,7 @@ function pretend(files) {
     if ((x = /^\/commits\/(\w+)\/check-runs$/.exec(rest))) return j({ check_runs: (state.runs || {})[x[1]] || [] });
     if ((x = /^\/git\/commits\/(\w+)$/.exec(rest)) && o.method === 'GET') return j({ sha: x[1], committer: { date: state.at }, parents: [{ sha: (state.parents || {})[x[1]] }] });
     if ((x = /^\/pulls\/(\d+)$/.exec(rest)) && o.method === 'PATCH') { Object.assign(state.pulls.find(p => p.number === Number(x[1])), body); return j({}); }
-    if ((x = /^\/commits\/(\w+)\/status$/.exec(rest))) { const s = (state.status || {})[x[1]]; return j({ state: s === 'success' ? 'failure' : s || 'pending', statuses: s ? [{ context: 'another', state: 'failure' }, { context: 'trial', state: s }] : [] }); }
+    if ((x = /^\/commits\/(\w+)\/status$/.exec(rest))) { const s = (state.status || {})[x[1]]; return j({ state: s === 'success' ? 'failure' : s || 'pending', statuses: s ? [{ context: 'another', state: 'failure' }, { context: 'trial', state: s, description: state.told || '' }] : [] }); }
     if (rest === '/pulls') { const made = { number: 7, state: 'open', title: body.title, body: body.body, html_url: 'https://github.com/askmench/webapp/pull/7', head: { ref: body.head, sha: state.branches[body.head] }, base: { ref: body.base } }; state.pulls.push(made); return j(made, 201); }
     if ((x = /^\/git\/ref\/heads\/(.+)$/.exec(rest))) { const at = state.branches[decodeURIComponent(x[1])]; return at ? j({ object: { sha: at } }) : j({ message: 'Not Found' }, 404); }
     if ((x = /^\/git\/trees\/(.+)$/.exec(rest))) return j({ sha: x[1], tree: Object.entries(held.get(x[1])).map(([path, words]) => ({ path, mode: '100644', type: 'blob', sha: sha(words), size: Buffer.byteLength(words) })) });
@@ -208,7 +208,7 @@ test('nothing goes live before GitHub says that every test passes; then what is 
   assert.strictEqual(await t.settle(), null); assert.ok(!t.gh.sent.some(s => s.method !== 'GET'), 'GitHub has not said yet');
   pull.updated_at = at(6); assert.strictEqual(await t.settle(), null); assert.deepStrictEqual(t.gh.sent.filter(s => s.method === 'PATCH').map(s => s.body.state), ['closed', 'open'], 'no word in five hours: tried once more'); pull.updated_at = at(0);
   t.gh.status = { [hex(3)]: 'success' }; t.gh.left = ['The states of a loop are read from Mench\n\nRun by', 'Two, not one']; t.gh.unfit = true; assert.strictEqual(await t.settle(), null, 'main moved on, and it no longer fits'); assert.deepStrictEqual(t.gone, []);
-  t.gh.unfit = false; const out = await t.settle(), merge = t.gh.sent.find(s => s.method === 'PUT' && s.path.endsWith('/merge')); assert.deepStrictEqual(out, { found: ['went live: https://github.com/askmench/webapp/pull/7 The states of a loop are read from Mench; Two, not one'], trouble: [] });
+  t.gh.unfit = false; t.gh.told = '2 of 5 changes pass every test'; const out = await t.settle(), merge = t.gh.sent.find(s => s.method === 'PUT' && s.path.endsWith('/merge')); assert.deepStrictEqual(out, { found: ['changes left out, since a test fails with them or the code has moved on: 3', 'went live: https://github.com/askmench/webapp/pull/7 The states of a loop are read from Mench; Two, not one'], trouble: [] });
   assert.deepStrictEqual([merge.body.sha, merge.body.merge_method], [hex(3), 'merge']); assert.match(merge.body.commit_message, /Run by the loop #CheckTheCode of @Shervin/); assert.deepStrictEqual(t.wrote, [{ entity_out: 12, intent_out: 100, num: 7, value: hex(500), replaces: 77 }]);
 });
 
