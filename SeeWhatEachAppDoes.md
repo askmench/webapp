@@ -142,7 +142,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - A task is Cancelled (red), Pending (gray), Working (orange) or Finished (green). Working starts your clock, on one task at a time, and the time adds up for each person.
 - Its checklist is the intents it leads to, as deep as you like. Each line is checked with a press, and says when it was checked, and by whom. Once nothing on it is open, you are asked to set the task to Finished. An administrator can do so before that, and what is left on it stays open.
 - Whoever has a task does the work of it: they go through its checklist, set its status, say when it is due, and can step off it. What it says, what it pays, how long it should take, who reads it and who has it are changed by whoever wrote it, and by whoever runs its project or a project above that one.
-- When the last one who had a task steps off it, everyone in its project is told in Messages, and one press takes it.
+- When the last one who had a task steps off it, everyone in its project is told in Messages, and one press takes it. On a site with an agent that welcomes you, that agent tells them by email and on their phone too, and again when a task nobody took starts soon.
 - A task you write in a project is kept to that project, unless you open its lock for everyone. One in no project is open until you shut the lock: then only you, administrators and the people it names can read it.
 - Archive what you no longer want to see, and bring it back when you need it.
 - Connect Claude, ChatGPT or another agent to Mench, and it reads your tasks there and sets where each stands, as you.
@@ -2279,6 +2279,14 @@ A guest finds a home as it was cleaned last. So the server looks for every clean
 - @Loops 3600
 
 #BringEachReviewToWhoeverCleaned @JobReviewsToCleaners
+
+#### Tell a project of the tasks nobody took
+
+A task that is given to a project and to nobody in it waits for whoever takes it. When one starts soon and nobody has, the agent of the site tells everybody in that project: by email, on the phone or computer they chose, and in Messages, with a button to take it. @HoursBeforeAFreeTaskIsTold says how long before, and nobody is told at night. It is the same agent that welcomes them on that site. Where the site chose none, nobody is told.
+
+- @Loops 300
+
+#TellAProjectWhatNobodyTook @JobFreeTasks
 
 ### Make one entity of two that are the same person
 
