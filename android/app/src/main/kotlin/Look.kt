@@ -46,10 +46,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** The colors of a site, each as it looks on a light page and on a dark one: Mench says them (@Colors) */
-data class Look(val name: String = "", val logo: String = "", val colors: Map<String, Pair<Color, Color>> = emptyMap()) {
+data class Look(val name: String = "", val logo: String = "", val colors: Map<String, Pair<Color, Color>> = emptyMap(), val policy: String = "") {
     fun of(name: String, dark: Boolean): Color = colors[name]?.let { if (dark) it.second else it.first } ?: when (name) { "bg", "paper" -> if (dark) Color(0xFF101214) else Color.White; "line", "soft", "hover" -> if (dark) Color(0xFF24272B) else Color(0xFFF0F1F3); else -> if (dark) Color.White else Color.Black }
     companion object {
-        fun of(site: Obj) = Look(site["name"].text(), site["logo"].text(), site["colors"].obj().mapNotNull { (k, v) -> val l = v.list().mapNotNull { hex(it.text()) }; if (l.isEmpty()) null else k to (l[0] to l.last()) }.toMap())
+        fun of(site: Obj) = Look(site["name"].text(), site["logo"].text(), site["colors"].obj().mapNotNull { (k, v) -> val l = v.list().mapNotNull { hex(it.text()) }; if (l.isEmpty()) null else k to (l[0] to l.last()) }.toMap(), site["policy"].text())
         fun hex(s: String): Color? { val h = s.removePrefix("#").let { if (it.length == 3) it.map { c -> "$c$c" }.joinToString("") else it }; return h.toLongOrNull(16)?.takeIf { h.length == 6 }?.let { Color(0xFF000000 or it) } }
     }
 }

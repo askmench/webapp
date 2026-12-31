@@ -5,9 +5,9 @@ import SwiftUI
 
 /// The colors of a site, each as it looks on a light page and on a dark one: Mench says them (@Colors)
 struct Look {
-    var name = "", logo = "", colors: [String: (UIColor, UIColor)] = [:]
+    var name = "", logo = "", policy = "", colors: [String: (UIColor, UIColor)] = [:]
     init() {}
-    init(_ site: Obj) { name = text(site["name"]); logo = text(site["logo"]); colors = obj(site["colors"]).compactMapValues { v in let l = (v as? [Any] ?? []).compactMap { Look.hex(text($0)) }; return l.isEmpty ? nil : (l[0], l[l.count - 1]) } }
+    init(_ site: Obj) { name = text(site["name"]); logo = text(site["logo"]); policy = text(site["policy"]); colors = obj(site["colors"]).compactMapValues { v in let l = (v as? [Any] ?? []).compactMap { Look.hex(text($0)) }; return l.isEmpty ? nil : (l[0], l[l.count - 1]) } }
     static func hex(_ s: String) -> UIColor? {
         var h = s.replacingOccurrences(of: "#", with: ""); if h.count == 3 { h = h.map { "\($0)\($0)" }.joined() }; guard h.count == 6, let n = Int(h, radix: 16) else { return nil }
         return UIColor(red: CGFloat(n >> 16 & 255) / 255, green: CGFloat(n >> 8 & 255) / 255, blue: CGFloat(n & 255) / 255, alpha: 1)
@@ -53,8 +53,10 @@ enum Icons {
         let c = cover.split(separator: " ").map(String.init); guard let i = c.lazy.filter({ $0.hasPrefix("fa-") }).compactMap({ all[String($0.dropFirst(3))] }).first else { return nil }
         return (i.0, i.1.contains("s") && (!c.contains("far") || !i.1.contains("r")) ? "FontAwesome6Free-Solid" : "FontAwesome6Free-Regular")
     }
-    /// the same as a picture, for the menu at the foot
-    @MainActor static func image(_ cover: String, _ size: CGFloat = 22) -> UIImage {
+    /// the same as a picture, for the menu at the foot. Drawn once: another picture of the same icon would be a change of the menu
+    @MainActor private static var drawn: [String: UIImage] = [:]
+    @MainActor static func image(_ cover: String) -> UIImage { if let had = drawn[cover] { return had }; let made = draw(cover, 22); drawn[cover] = made; return made }
+    @MainActor private static func draw(_ cover: String, _ size: CGFloat) -> UIImage {
         let i = of(cover) ?? of("far fa-circle")!, s = NSAttributedString(string: i.letter, attributes: [.font: UIFont(name: i.font, size: size) ?? .systemFont(ofSize: size), .foregroundColor: UIColor.black]), box = s.size()
         return UIGraphicsImageRenderer(size: CGSize(width: max(box.width, 28), height: 28)).image { _ in s.draw(at: CGPoint(x: (max(box.width, 28) - box.width) / 2, y: (28 - box.height) / 2)) }.withRenderingMode(.alwaysTemplate)
     }

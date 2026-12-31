@@ -22,7 +22,11 @@ final class WalkTest: XCTestCase {
     /// the keyboard is put away, as somebody does who is done typing
     private func typed() { let b = on("typed"); if b.waitForExistence(timeout: 3) { b.tap() } }
     private func press(_ tag: String, find first: Bool = false) { if first { find(tag) } else { wait(tag) }; on(tag).tap() }
-    private func type(_ tag: String, _ text: String, find first: Bool = false) { press(tag, find: first); on(tag).typeText(text) }
+    private func type(_ tag: String, _ text: String, find first: Bool = false) {
+        press(tag, find: first); var n = 0      // (the page makes room for the keyboard before the cursor stands there)
+        while on(tag).value(forKey: "hasKeyboardFocus") as? Bool != true { n += 1; if n == 24 { no("the cursor in " + tag) }; usleep(300_000); if n % 8 == 0 { on(tag).tap() } }
+        on(tag).typeText(text)
+    }
     private func back() { app.navigationBars.buttons.element(boundBy: 0).tap() }
     /// what the phone itself asks: whether it may notify, whether the camera may be used
     private func allow() { let yes = home.buttons["Allow"]; if yes.waitForExistence(timeout: 4) { yes.tap() } }

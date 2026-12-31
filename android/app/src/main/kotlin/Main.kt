@@ -144,8 +144,11 @@ class Main : ComponentActivity() {
         if (no.isNotEmpty()) Text(no, Modifier.fillMaxWidth().padding(top = 10.dp).testTag("no"), color = ink("red"))
         Main(said(if (ticket.isEmpty()) "sendcode" else "signin"), Modifier.fillMaxWidth().padding(top = 16.dp).testTag("go"), !busy) { next() }
         if (ticket.isNotEmpty()) TextButton({ ticket = ""; code = ""; no = "" }, Modifier.padding(top = 8.dp)) { Text(said("another"), color = ink("blue")) }
+        Policy()
     }
 }
+/** where the privacy policy is read, before and after somebody has signed in */
+@Composable private fun Policy() { val web = LocalUriHandler.current; val at = Phone.look.policy; if (at.isNotEmpty()) TextButton({ web.openUri(Phone.site.address + "/" + at) }, Modifier.padding(top = 10.dp)) { Text(said("privacy"), color = ink("muted"), fontSize = 15.sp) } }
 @Composable private fun You(w: World) {
     val web = LocalUriHandler.current; var sure by remember { mutableStateOf(false) }; val waits = remember(w) { Phone.waiting() }; val me = w.entities[w.held.me]
     Column(Modifier.fillMaxSize()) { Top(said("you")); Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), Arrangement.spacedBy(12.dp)) {
@@ -155,6 +158,7 @@ class Main : ComponentActivity() {
         } } }
         Other(said("website"), Modifier.fillMaxWidth().padding(top = 12.dp)) { web.openUri(Phone.site.address) }
         Other(said("signout"), Modifier.fillMaxWidth().testTag("signout")) { sure = true }
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { Policy() }
     } }
     if (sure) AlertDialog({ sure = false }, { TextButton({ sure = false; Way.pages.clear(); Phone.signOut() }, Modifier.testTag("sure")) { Text(said("signout"), color = ink("red")) } }, dismissButton = { TextButton({ sure = false }) { Text(said("cancel"), color = ink("ink")) } }, title = { Text(said("signout")) }, text = if (waits.isEmpty()) null else ({ Text(said("leaving")) }), containerColor = ink("bg"))
 }

@@ -19,7 +19,7 @@ struct Camera: View {
                     if !photos.isEmpty { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { ForEach(photos, id: \.self) { f in Button { photos.removeAll { $0 == f } } label: { Picture(url: f, wide: 200).frame(width: 60, height: 60).clipShape(RoundedRectangle(cornerRadius: 8)) }.accessibilityLabel(said("dismiss")) } }.padding(.horizontal, 16) } }
                     ZStack {
                         Button(action: take) { Circle().fill(busy ? .gray : .white).padding(8).overlay(Circle().stroke(.white, lineWidth: 4)).frame(width: 76, height: 76) }.accessibilityLabel(said("photo")).accessibilityIdentifier("shot")
-                        if !photos.isEmpty { HStack { Spacer(); Button { close(); shots.done(photos) } label: { Text(said("use") + "  \(photos.count)").font(.headline).padding(12) }.accessibilityIdentifier("use") } }
+                        if !photos.isEmpty { HStack { Spacer(); Button { close(); shots.done(photos) } label: { Text(said("use") + "  \(photos.count)").font(.headline).padding(12) }.accessibilityIdentifier("use").disabled(busy) } }
                     }.padding(.horizontal, 16)
                 }.padding(.bottom, 16)
             }

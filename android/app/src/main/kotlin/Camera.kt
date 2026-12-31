@@ -78,7 +78,8 @@ import kotlinx.coroutines.withContext
             if (photos.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(bottom = 14.dp).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) { photos.forEach { f -> Picture(f, Modifier.size(60.dp).clip(RoundedCornerShape(8.dp)).pressed { photos = photos - f }, 200) } }
             Box(Modifier.fillMaxWidth()) {
                 Box(Modifier.align(Alignment.Center).size(76.dp).clip(CircleShape).border(4.dp, Color.White, CircleShape).padding(9.dp).clip(CircleShape).background(if (busy || !ready) Color.Gray else Color.White).pressed(::take).testTag("shot").semantics { contentDescription = Phone.say("photo"); if (!ready) disabled() })
-                if (photos.isNotEmpty()) TextButton({ Way.back(); done(photos) }, Modifier.align(Alignment.CenterEnd).testTag("use")) { Text(said("use") + "  " + photos.size, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+                // (a photo that is still being made is one of them)
+                if (photos.isNotEmpty()) TextButton({ Way.back(); done(photos) }, Modifier.align(Alignment.CenterEnd).testTag("use"), enabled = !busy) { Text(said("use") + "  " + photos.size, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
             }
         }
     }

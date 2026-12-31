@@ -68,7 +68,7 @@ private struct Frame: View {
     private var menu: [Int] { let made = ["tasks", "operations", "messages"].map(w.k); return w.held.menu.filter(made.contains) }
     var body: some View {
         TabView(selection: $way.app) { ForEach(menu, id: \.self) { id in
-            NavigationStack(path: Binding { way.pages[id] ?? [] } set: { way.pages[id] = $0 }) {
+            NavigationStack(path: Binding { way.pages[id] ?? [] } set: { if $0 != way.pages[id] ?? [] { way.pages[id] = $0 } }) {
                 VStack(spacing: 0) { Waits(w: w); if id == w.k("tasks") { Tasks(w: w) } else if id == w.k("operations") { Operations(w: w) } else { Messages(w: w) } }
                     .background(ink("bg")).navigationTitle(w.name(id)).toolbar { ToolbarItem(placement: .topBarTrailing) { Button { way.you = true } label: { Cover(w.entities[w.held.me], 32, round: true) }.accessibilityLabel(said("you")).accessibilityIdentifier("you") } }
                     .navigationDestination(for: Page.self) { p in Group { switch p { case .task(let id): TaskPage(w: w, id: id); case .form(let app, let root): FormPage(w: w, app: app, root: root); case .chat(let with): ChatPage(w: w, with: with); case .newChat: NewChat(w: w) } }.background(ink("bg")).toolbar(.hidden, for: .tabBar).navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(said("done")) { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }.accessibilityIdentifier("typed") } } }
@@ -100,8 +100,14 @@ private struct SignIn: View {
             if !no.isEmpty { Text(no).foregroundStyle(ink("red")).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("no") }
             Button(said(ticket.isEmpty ? "sendcode" : "signin"), action: next).buttonStyle(Big()).disabled(busy).accessibilityIdentifier("go")
             if !ticket.isEmpty { Button(said("another")) { ticket = ""; code = ""; no = "" }.padding(.top, 6) }
+            Policy()
         }.padding(24).padding(.top, 90) }.scrollBounceBehavior(.basedOnSize)
     }
+}
+/// where the privacy policy is read, before and after somebody has signed in
+private struct Policy: View {
+    @Environment(\.openURL) private var open
+    var body: some View { let at = Phone.shared.look.policy; if !at.isEmpty { Button(said("privacy")) { open(URL(string: Phone.shared.site.address + "/" + at)!) }.font(.subheadline).foregroundStyle(ink("muted")).frame(maxWidth: .infinity).padding(.top, 10) } }
 }
 struct Boxed: ViewModifier { func body(content: Content) -> some View { content.padding(14).background { RoundedRectangle(cornerRadius: 12).stroke(ink("line")) } } }
 
@@ -113,7 +119,7 @@ private struct You: View {
             HStack(spacing: 14) { Cover(me, 60, round: true); VStack(alignment: .leading) { Text(me?.name ?? "").font(.title2.bold()); Quiet("@" + (me?.handle ?? "")) } }
             if !waits.isEmpty { Text(said("waiting", waits.count)).font(.headline).padding(.top, 10); ForEach(waits) { d in VStack(alignment: .leading, spacing: 6) {
                 Text(called(w, d)).font(.body.weight(.semibold)); Quiet(Say.ago(d.at)); if !d.trouble.isEmpty { Text(said("notsent", d.trouble)).foregroundStyle(ink("red")); HStack(spacing: 20) { Button(said("retry")) { phone.retry(d) }; Button(said("dismiss"), role: .destructive) { phone.dismiss(d) } } } }.frame(maxWidth: .infinity, alignment: .leading).modifier(Boxed()) } }
-            Button(said("website")) { open(URL(string: phone.site.address)!) }.buttonStyle(Big(main: false)).padding(.top, 10); Button(said("signout")) { sure = true }.buttonStyle(Big(main: false)).accessibilityIdentifier("signout")
+            Button(said("website")) { open(URL(string: phone.site.address)!) }.buttonStyle(Big(main: false)).padding(.top, 10); Button(said("signout")) { sure = true }.buttonStyle(Big(main: false)).accessibilityIdentifier("signout"); Policy()
         }.frame(maxWidth: .infinity, alignment: .leading).padding(16) }.background(ink("bg")).navigationTitle(said("you")).navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .topBarLeading) { Button { close() } label: { Icon("far fa-xmark", 18) }.accessibilityLabel(said("back")).accessibilityIdentifier("close") } } }
         .foregroundStyle(ink("ink")).confirmationDialog(said("signout"), isPresented: $sure, titleVisibility: .visible) { Button(said("signout"), role: .destructive) { close(); Way.shared.pages = [:]; phone.signOut() }; Button(said("cancel"), role: .cancel) {} } message: { if !waits.isEmpty { Text(said("leaving")) } }
     }
