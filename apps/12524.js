@@ -228,15 +228,17 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
   // fingerprint that says nothing about it (seal.js, fileName and fileKey). Only the server opens it, for a member who may
   // read an intent that shows it. `paper`: it may be a PDF as well.
   async function takeSealed(req, base, sealing, voice, paper) {
+    return takePrivate(req, base, sealing, voice, false, paper);
+  }
+  async function takePrivate(req, base, sealing, voice, data, paper) {
     if (!isOn()) throw new Refuse(Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"), 503);
-    return store(await receive(req, voice, false, paper), base, sealing);
+    if (!sealing) throw new Refuse(Sx('SayTheFileCouldNotBeKeptTryAgain61r9', "The file could not be kept. Try again"), 500);
+    return store(await receive(req, voice, data, paper), base, sealing);
   }
   // The file of an import, sent as the body of a request: kept sealed or not at all, and named by a fingerprint that says
   // nothing about it. Only the server opens it, for the member whose import it is (apps/7663199.js, fileMay).
   async function takeData(req, base, sealing) {
-    if (!isOn()) throw new Refuse(Sx('SayUploadsAreNotSetUpOnThisServer', "Uploads are not set up on this server"), 503);
-    if (!sealing) throw new Refuse(Sx('SayTheFileCouldNotBeKeptTryAgain61r9', "The file could not be kept. Try again"), 500);
-    return store(await receive(req, false, true), base, sealing);
+    return takePrivate(req, base, sealing, false, true, false);
   }
   const ivAt = block => { const iv = Buffer.alloc(16); iv.writeBigUInt64BE(BigInt(block), 8); return iv; };      // AES-CTR's counter at a 16-byte block
   // A voice note as sound alone, with its length written in (a recording made in a page carries none, so a player cannot
@@ -260,7 +262,8 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
         if (kind === 'photo') { const raw = await fs.promises.readFile(tmp), clean = CLEAN[ext] ? CLEAN[ext](raw) : raw; if (clean !== raw) await fs.promises.writeFile(tmp, clean); size = clean.length; }
         const sha = await hashOf(tmp), blind = sealing.name(sha), name = 's' + blind + '.' + ext;
         sealedTmp = tmp + '.sealed';
-        await new Promise((resolve, reject) => fs.createReadStream(tmp).pipe(crypto.createCipheriv('aes-256-ctr', sealing.key(blind), ivAt(0))).pipe(fs.createWriteStream(sealedTmp, { mode: 0o600 })).on('finish', resolve).on('error', reject));
+        const cipher = crypto.createCipheriv('aes-256-ctr', sealing.key(blind), ivAt(0));
+        await require('stream/promises').pipeline(fs.createReadStream(tmp), cipher, fs.createWriteStream(sealedTmp, { mode: 0o600 }));
         await keep(sealedTmp, name, 'application/octet-stream', size);
         return { ok: true, url: base + '/' + name, kind, type, bytes: size, name, sha: blind, sealed: true, wide: 0, high: 0 };
       } catch (e) {
