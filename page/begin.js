@@ -22,7 +22,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (live) beat(); sync(); });
   window.addEventListener('popstate', () => { const d = $('dlg'); if (d && d.open) d.close(); backs.forEach(f => f()); render(); });
 
-  const fromSnap = () => { if (/^#(compose|keep)=/.test(location.hash)) late('snapFromHash'); };      // an intent started by Mench for Chrome (apps/7722704.page.snap.js)
+  const fromSnap = () => { if (/^#(compose|keep|lead)=/.test(location.hash)) late('snapFromHash'); };      // an intent started by Mench for Chrome (apps/7722704.page.snap.js)
   window.addEventListener('hashchange', fromSnap);
   // The page is drawn once it knows who is reading. Drawn before, a member-only page showed the sign-in screen for a
   // moment to someone who was signed in. If the answer does not come, it is drawn for a visitor.

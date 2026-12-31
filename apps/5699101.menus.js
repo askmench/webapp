@@ -10,8 +10,12 @@ module.exports = {
   PersonSections: { _: 'names', account: 'PersonSectionsTheirAccount', genie: 'GenieUserActivated', listings: 'PersonSectionsListingsTheyAreLinkedTo', bookings: 'PersonSectionsBookings',
     tasks: 'PersonSectionsTasksGivenToThem', owns: 'PersonSectionsListingsTheyOwn' },
   // Leads (apps/5699101.leads.js): what one would be, how it stands, which of them are shown, and what is asked of one
-  LeadKinds: { '': 'LeadKindsAll', TeamUsers: 'TeamUsers', HomeOwners: 'HomeOwners', Guests: 'Guests' },
+  LeadKinds: { _: 'names', '': 'LeadKindsAll', TeamUsers: 'TeamUsers', HomeOwners: 'HomeOwners', Guests: 'Guests' },
   LeadStages: { _: 'names', new: 'LeadNew', contacted: 'LeadContacted', talks: 'LeadInConversation', won: 'LeadWon', lost: 'LeadNotNow' },
   LeadsShown: { open: 'LeadsShownOpen', all: 'LeadsShownAll' },
-  LeadFields: { _: 'names', name: 'LeadName', email: 'LeadEmail', phone: 'LeadPhone', place: 'LeadPlace', link: 'LeadLink', next: 'LeadNextStep', details: 'LeadDetails' }
+  LeadFields: { _: 'names', name: 'LeadName', email: 'LeadEmail', phone: 'LeadPhone', place: 'LeadPlace', link: 'LeadLink', next: 'LeadNextStep', details: 'LeadDetails' },
+  // the pages a space has for whoever has no account (apps/5699101.pages.js)
+  LeadPages: { _: 'names tips', join: 'Join', earn: 'Earn', guestlist: 'GuestList' },
+  // how often an agent is asked: once, or as a loop does (apps/5699101.page.agents.js)
+  AskedHowOften: { once: 'AskedOnce', day: 'AskedEveryDay', week: 'AskedEveryWeek' }
 };

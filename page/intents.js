@@ -362,6 +362,9 @@
     if (route()[0] === 'intent') render(); return true;
   }
   document.addEventListener('click', async e => { const b = e.target.closest('[data-aicheck]'); if (!b) return; e.preventDefault(); e.stopPropagation(); b.disabled = true; if (!(await checkAsk(b.dataset.aicheck))) b.disabled = false; });
+  // whom an answer to its reader found: they wait on Leads until whoever asked brings them in (apps/5699101.found.js)
+  const foundOf = p => !p.found ? '' : '<p class="foundl">' + pic('Leads', 'bullseye') + (p.found.n ? '<span>' + (p.found.n === 1 ? Hx('SayItFound1LeadOnlyYouSeeThis77l5', "It found 1 {lead}. Only you see this.") : Hx('SayItFoundLeadsOnlyYouSeeThis7oxh', "It found {} {leads}. Only you see this.", n(p.found.n))) + '</span><a class="btn small" href="' + urlOf('people') + '?tab=' + encodeURIComponent(low(H('Leads'))) + '&found=' + encodeURIComponent(p.hashtag) + '">' + Hx('SayLookAtThem', "Look at them") + '</a>'
+    : '<span>' + (p.found.many === 1 ? Hx('Say1LeadCameInFromHereOnlyYouSeeThis91ur', "1 {lead} came in from here. Only you see this.") : Hx('SayLeadsCameInFromHereOnlyYouSeeThis5kvz', "{} {leads} came in from here. Only you see this.", n(p.found.many || 0))) + '</span>') + '</p>';
   const askedOf = p => !p.asked || !p.asked.length ? '' : '<div class="asked" data-asked="' + Number(p.id) + '">' + p.asked.map(askedRow).join('') + '</div>';
   document.addEventListener('click', async e => {
     const b = e.target.closest('.asked [data-askdo]');
@@ -394,7 +397,7 @@
       + (p.why ? '<div class="ctx why">' + pic('WhyThisPost', 'circle-question') + '<span>' + esc(p.why) + '</span>' + (p.fewer ? '<button type="button" class="linkish" data-fewer="' + esc(p.hashtag) + '">' + esc(W('ShowFewer')) + '</button>' : '') + '</div>' : '')
       + (p.hidden ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the entity
       + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p) + (p.pinned ? ' ' + Hx('SayPinned6pov', "· Pinned") : '') + (p.limited ? ' ' + Hx('SayLimited02lo', "· Limited") : '') + '</span></div>'
-      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + isSay(p) + titleOf(p, true) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SayPrivateOnlyItsAuthorThePeopleItNamesAndAdmin4fb0', "Private: only its author, the people it names and {administrators} can read it.") + '</p>' : body.html) + '</div>' + body.media + pollOf(p) + askedOf(p) + offerOf(p) + quotesOf(p)
+      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + isSay(p) + titleOf(p, true) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SayPrivateOnlyItsAuthorThePeopleItNamesAndAdmin4fb0', "Private: only its author, the people it names and {administrators} can read it.") + '</p>' : body.html) + '</div>' + body.media + pollOf(p) + askedOf(p) + foundOf(p) + offerOf(p) + quotesOf(p)
       + (bare === true || p.locked ? '' : actsOf(p))
       + '</div></article>';
   }

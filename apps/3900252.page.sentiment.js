@@ -43,7 +43,7 @@
   /* The chart is drawn in shares of its own size, so it is as wide as the page makes it, and the width of a line and the size of a word stay the same. A stretch nobody rated is passed over; a point with nobody
      on either side of it is a dot. What a stretch says is read off beside it, for every line at once (rvSays), with the arrow keys too; and all of it stands in a table under it */
   function rvTrend(t) {
-    const lines = rvLines(t), all = lines.flatMap(l => l.points.map(p => p[0])).filter(v => v !== null), low$ = Math.min(9, Math.max(0, Math.floor(Math.min(...all)))), last = t.starts.length - 1, x = i => i / last * 100, y = v => (10 - v) / (10 - low$) * 100;
+    const lines = rvLines(t), all = lines.flatMap(l => l.points.map(p => p[0])).filter(v => v !== null), least = Math.min(9, Math.max(0, Math.floor(Math.min(...all)))), low$ = 10 - least > 5 ? least - least % 2 : least, last = t.starts.length - 1, x = i => i / last * 100, y = v => (10 - v) / (10 - low$) * 100;
     const ticks = Array.from({ length: 10 - low$ + 1 }, (_, i) => low$ + i).filter(v => 10 - low$ <= 5 || (10 - v) % 2 === 0), every = Math.max(1, Math.ceil(t.starts.length / 8));
     const path = l => { let d = '', open = false; l.points.forEach(([v], i) => { if (v === null) return; d += (open ? 'L' : 'M') + x(i).toFixed(2) + ' ' + y(v).toFixed(2); open = true; }); return d; }, lone = l => l.points.filter(p => p[0] !== null).length === 1 ? l.points.map(([v], i) => v === null ? '' : '<i class="rvdot ' + l.cls + '" style="left:' + x(i).toFixed(2) + '%;top:' + y(v).toFixed(2) + '%"></i>').join('') : '';
     const draw = [...lines].sort((a, b) => b.off - a.off || (a.key === '') - (b.key === ''));      // (the lines that are not asked for lie under the others)

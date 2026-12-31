@@ -303,7 +303,7 @@
     $('intentbtn').setAttribute('aria-label', bigName);
     $('intentbtn').title = ME ? bigName + ' (N)' : '';      // the key that does the same
     $('intentbtn').hidden = (!ME && name === 'login') || !big;
-    document.body.classList.toggle('bare', (name === 'login' && !ME) || (name === 'gueststay' && (/^#S/.test(location.hash) || ['preview', 'back'].some(k => new URLSearchParams(location.search).has(k)))));      // the sign-in page stands alone, and so does the page of a stay as its guest sees it: no menu, no tabs
+    document.body.classList.toggle('bare', (['login', 'join', 'earn', 'guestlist'].includes(name) && !ME) || (name === 'gueststay' && (/^#S/.test(location.hash) || ['preview', 'back'].some(k => new URLSearchParams(location.search).has(k)))));      // the sign-in page stands alone, and so do the pages a space has for visitors and the page of a stay as its guest sees it: no menu, no tabs
     let ub = $('memberbtn');                                   // the second button: a new entity, in a window
     // The New Entity button is every signed-in member's. An app Mench places under a superpower is its holders' alone.
     const second = button('admin'), makes = !!ME && !!second && opensTo(second);

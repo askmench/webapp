@@ -37,5 +37,18 @@
     try { sessionStorage.setItem('menchKeep', raw); } catch (e) { return; }
     if (ME) keepWaiting(); else go(loginFor());
   }
-  const snapFromHash = () => { composeFromHash(); keepFromHash(); };
-  const snapWaiting = () => { composeWaiting(); keepWaiting(); };
+  /* Save to Leads: /#lead= carries the same of a page that is about somebody to be won, and the window of a new lead opens with it (apps/5699101.page.leads.js), to read, change and add: its title as who they are, its address, and
+     what was selected as the details. An email address and a phone number that stand in what was selected go into their own fields. Signed out, it waits in this tab as well. */
+  const leadOf = k => { const said = String(k.s || ''), first = re => (re.exec(said) || [''])[0].trim(), email = first(/[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[a-z]{2,}/i), phone = first(/(?:\+\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b|\+\d[\d\s().-]{7,16}\d/);
+    return { name: String(k.t || '').replace(/\s+/g, ' ').trim().slice(0, 120), link: String(k.u || ''), email, phone, details: [email, phone].filter(Boolean).reduce((t, x) => t.split(x).join('…'), said || String(k.d || '')).trim().slice(0, 2000) }; };      // (what is known of how to reach them stands in its field alone: the details are read by whoever they ask)
+  function leadWaiting() {
+    let k = null; try { k = JSON.parse(sessionStorage.getItem('menchLead') || 'null'); if (!k || !ME) return; sessionStorage.removeItem('menchLead'); } catch (e) { return; }
+    if (typeof k === 'object') setTimeout(() => late('plNew', leadOf(k)), 60);
+  }
+  function leadFromHash() {
+    const m = /^#lead=([\s\S]*)$/.exec(location.hash); if (!m) return; let raw = ''; try { raw = decodeURIComponent(m[1]); } catch (e) { return; }
+    history.replaceState(history.state, '', location.pathname + location.search); if (!raw.trim() || raw.length > 40000) return; try { sessionStorage.setItem('menchLead', raw); } catch (e) { return; }
+    if (ME) leadWaiting(); else go(loginFor());
+  }
+  const snapFromHash = () => { composeFromHash(); keepFromHash(); leadFromHash(); };
+  const snapWaiting = () => { composeWaiting(); keepWaiting(); leadWaiting(); };

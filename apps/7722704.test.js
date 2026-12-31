@@ -137,6 +137,9 @@ function unzip(buf) {
     const k = JSON.parse(decodeURIComponent(a.split('#keep=')[1]));
     assert.deepStrictEqual([k.u, k.t, k.d, k.s.length], ['https://example.com/a?b=1#c', 'A title', 'About it', 9000]);
     assert.deepStrictEqual(JSON.parse(decodeURIComponent(keepAddress('https://x.test', {}).split('#keep=')[1])), { u: '', t: '', s: '', d: '' });
+    const lead = keepAddress('https://x.test', { url: 'https://homes.test/1', title: 'Three beds', text: 'Call Ana (604) 555-0142, ana@homes.test. Free from 2027-01-05 10:00' }, 'lead'); assert.ok(lead.startsWith('https://x.test/#lead=')); assert.ok(keepAddress('https://x.test', {}, 'other').startsWith('https://x.test/#keep='));
+    const page = fs.readFileSync(path.join(__dirname, '7722704.page.snap.js'), 'utf8'), leadOf = new Function(page.slice(page.indexOf('  const leadOf = '), page.indexOf('  function leadWaiting')) + 'return leadOf;')(), of = leadOf(JSON.parse(decodeURIComponent(lead.split('#lead=')[1])));
+    assert.deepStrictEqual([of.name, of.link, of.email, of.phone, of.details], ['Three beds', 'https://homes.test/1', 'ana@homes.test', '(604) 555-0142', 'Call Ana …, …. Free from 2027-01-05 10:00'], 'an address and a number that stand in what was selected go into their own fields'); assert.deepStrictEqual([leadOf({ s: '$2,950 from 2027-01-05 10:00 to 12:00' }).phone, leadOf({ s: 'or +44 7990 579 001' }).phone, leadOf({ d: 'Says of itself' }).details], ['', '+44 7990 579 001', 'Says of itself']);
     const m = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
     assert.ok(!m.permissions.includes('tabs') && !m.permissions.includes('clipboardRead'), 'it asks for no new permission');
   });

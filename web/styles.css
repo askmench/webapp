@@ -1240,6 +1240,9 @@ button.pmschip { cursor: pointer; }
 .poll.busy { opacity: .6; pointer-events: none; }
 /* What an AI app proposed through a connection, on the answer that carries it (apps/5699954.js): approved or declined by its member */
 .asked { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 4px; }
+.foundl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 4px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.foundl > span { flex: 1; min-width: 180px; }
+.foundl > :is(.ic, i) { width: 18px; height: 18px; fill: currentColor; }
 .ask { border: 1px solid var(--line); border-left: 3px solid var(--blue); border-radius: 10px; padding: 10px 12px; background: var(--soft); }
 .ask.done { border-left-color: var(--green); }
 .ask.refused { border-left-color: var(--red); }

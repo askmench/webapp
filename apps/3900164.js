@@ -108,6 +108,9 @@ function coverage(rows, most = 300) {
 }
 
 /* Whether the report of a run is written. Of one the clock started that changed nothing and went well it is not (`quiet`), unless the last one there is says that it failed: that would go on being what is known of the connection. `last`: what that one says */
+/** What a connection may do with a kind its member was not asked about: nothing, but where its app brings nothing in and its account is all there is. That one was connected to be looked at, and what would
+    change something there waits for a yes of its member each time (apps/5699954.js). `asked`: whether there is a kind to be asked about; `changes`: whether something can be changed there. Pure */
+const unasked = (kinds, born, asked, changes) => (born === 'PMSAccount' && !asked && kinds.some(k => k.born === born) ? (changes ? 'write' : 'read') : 'none');
 const reported = (run, quiet, last) => !quiet || !!run.interactions || run.state !== 'done' || run.kinds.some(k => k.state !== 'done') || (last || {}).state === 'failed';
 
 /* ---------- what is changed here of what a PMS keeps ---------- */
@@ -2222,8 +2225,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     for (const rec of recs || []) if (rec && rec.id) instep.touch(id, born, rec.id);
     return writeOne(r.at, r.conn, r.me, born, recs, kinds);
   }
-  // What a connection's member said it may do with one kind: 'none', 'read' or 'write' (read and write).
-  const permOf = async (connId, born) => { const r = await reach(connId); if (!r) return 'none'; const p = (await permsOf(r.at, r.conn)).get(born); return p ? p.perm : 'none'; };
+  // What a connection's member said it may do with one kind: 'none', 'read' or 'write' (read and write)
+  const permOf = async (connId, born) => { const r = await reach(connId); if (!r) return 'none'; const p = (await permsOf(r.at, r.conn)).get(born), ad = r.conn.pms && r.conn.pms.adapter; return p ? p.perm : ad ? unasked(ad.kinds, born, offers(ad).length > 0, mayChange(ad, born)) : 'none'; };
   // The value a connection keeps under one of this file's lists, and a way to replace it: what apps/3541686.messaging.js keeps
   // of the numbers answered on Mench. `by` writes it (the member who switched something); `num` is a blind index to find it by.
   const keptOf = async (connId, list) => { const at = await ids(); return at[list] ? openOf(q, { id: N(connId) }, at[list]) : null; };
@@ -2914,5 +2917,5 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, bare, shut, holding, foundBy, busy, hookBase, note: note$, notesOf, notesFor, underWayOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;
-Object.assign(module.exports, { merged, marksIn, reported });
+Object.assign(module.exports, { merged, marksIn, reported, unasked });
 module.exports.LISTS = LISTS;

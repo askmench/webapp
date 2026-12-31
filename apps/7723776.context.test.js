@@ -173,6 +173,8 @@ async function whole(url) {
       // somebody outside Mench, answered for a project: those everyone may read, and those kept to that project. What its maker keeps to themselves is not said to them
       await intent('ButlerHouse', 'Late arrivals ring the bell', { at: ['Skill', 'Butler'], to: ['Hosts'] }); await intent('ButlerMine', 'We may give up to a tenth off', { at: ['Skill', 'Butler'], to: ['Shervin'] });
       const out = async spaces => (await c.intentsOf(u, { me, them: { who: [U.Shervin], spaces }, asked: '', room: 9000, told: new Set(), agent: true })).list.map(x => x.intent).sort(); assert.deepStrictEqual([await out([U.Hosts]), await out([])], [['ButlerHouse', 'ButlerSkill'], ['ButlerSkill']]);
+      // somebody else who may ask it: the skills its maker wrote for everyone, and never the ones kept to the maker
+      const other = { id: U.Stranger, handle: 'Stranger', name: 'Stranger' }, theirs = await c.entity(u, { me: other, them: { who: [U.Stranger], spaces: [] }, agent: true }); assert.deepStrictEqual(tags(theirs), ['ButlerSkill']);
     });
     await test('one everybody may ask is told what whoever runs Mench wrote of it, and for one member what that member did; what its lines say for its page alone it is not told', async () => {
       await entity('YouCouldAsk'); await entity('Porter', 'The Porter', 'Carries bags'); born.forget(); const lines = w => w.map(x => (/^@(\w+)(.*)$/.exec(x) ? '@' + x.slice(1) : x)).join('\n');

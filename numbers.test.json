@@ -473,6 +473,9 @@
  "LeadsBroughtInAtOnce": 100,
  "LeadsInOneList": 5000,
  "LeadsAddedAnHour": 6000,
+ "LeadsOfAnAnswer": 20,
+ "HomesAnEstimateRestsOn": 3,
+ "NightsAnEstimateRestsOn": 60,
  "LargestListInMB": 10,
  "MessagesWrittenInOneChange": 10,
  "DaysReadAheadInACalendar": 365,
@@ -654,5 +657,9 @@
  "CharactersLookedForInAList": 120,
  "HoursBeforeAFreeTaskIsTold": [24, 3],
  "HourMembersAreToldFrom": 8,
- "HourMembersAreToldUntil": 20
+ "HourMembersAreToldUntil": 20,
+ "SentFromOneAddressAnHour": 6,
+ "SentThroughOnePageAnHour": 60,
+ "EstimatesAnHour": 40,
+ "CharactersInALetter": 3000
 }

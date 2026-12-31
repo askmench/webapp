@@ -100,7 +100,7 @@ const cutGroups = (rows, now = Date.now()) => {
 };
 const HOUR = require('../numbers')({ answers: 'AIAnswersAnHour', talks: 'AssistantAnswersAnHour' }), { numberOf } = require('../numbers');
 const typeOf = ext => ext ? 'image/' + String(ext).toLowerCase().replace(/^jpg$/, 'jpeg') : '';      // a kind of picture by the end of its file's name
-module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS, OPEN, GRANTED = () => 'false', readers = OPEN_TO_ALL, media, filesOf, filesAmong = async () => new Map(), context, settings, keepFile, bodies = async rows => new Map(rows.map(r => [String(r.id), r.body])), files: filesIn = async () => new Map(), openBody = async row => row.body, acts = null, works = {}, pms = null, freeHandle, webPages = null, scores = null, admins = () => [], log = () => {}, alert = null, answered = null, writePool = null, home = () => ({ id: 1 }), tell = null, claims = null, suggested = async () => '', byWhom = async () => [] }) => {      // context: what an intent brings with it, and what an answer is told (apps/7723776.context.js); bodies, files: the words of many intents as one member reads them, and what each of them shows; webPages: the pages of the web as entities (apps/7722709.js); alert(site, me, rows): a spend alert, emailed (server.js); writePool: the connections answers are written through (below, wpool)
+module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS, OPEN, GRANTED = () => 'false', readers = OPEN_TO_ALL, media, filesOf, filesAmong = async () => new Map(), context, settings, keepFile, bodies = async rows => new Map(rows.map(r => [String(r.id), r.body])), files: filesIn = async () => new Map(), openBody = async row => row.body, acts = null, works = {}, pms = null, freeHandle, webPages = null, scores = null, admins = () => [], log = () => {}, alert = null, answered = null, writePool = null, home = () => ({ id: 1 }), tell = null, claims = null, suggested = async () => '', byWhom = async () => [], leadsFound = null }) => {      // context: what an intent brings with it, and what an answer is told (apps/7723776.context.js); bodies, files: the words of many intents as one member reads them, and what each of them shows; webPages: the pages of the web as entities (apps/7722709.js); alert(site, me, rows): a spend alert, emailed (server.js); writePool: the connections answers are written through (below, wpool)
   const { Say, Refuse } = pub;
   // AI Features (apps/3895805.js): what a member's connected AI does for them by itself, each an entity under @AIFeatures that says
   // of the member who does it for them
@@ -1252,12 +1252,14 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     // a run of a loop whose writer turned its notebook on: this app is told what it wrote down on the last one, where no agent's notebook is told (apps/7694826.js)
     const noted = me.viaLoop && me.loopTag && String(p.hashtag).toLowerCase() === String(me.loopTag).toLowerCase() && !(notebook && notebook.on) && !via.rank && !via.flow && !via.team && !via.teamSaid ? await agents.loopBook(me, p.id, app.id, { among: via.together ? via.together.size : 0, standsFor: [...(via.tried || [])][0] }).catch(() => null) : null;
     const book = noted && noted.on ? { ...noted, text: never(noted.text) ? '' : noted.text } : null;
+    // whom it finds is handed over beside its answer, where an agent that looks for leads answers, or the intent names them (apps/5699101.found.js)
+    const hands = leadsFound && !via.rank && !via.check && !via.flow && !via.team && !via.teamSaid ? await leadsFound.told(me, { agent, intent: N(p.id) }).catch(() => '') : '';
     const told = await toldFor(me, p, say(p.body), g, { said: [heard.text, arenaSaid].filter(Boolean).join('\n'), agent, also: [...talk.ids, ...tree.ids], over: talk.ids, pays: payer });      // the entities it references, and what Mench holds of each (apps/7723776.context.js)
     spoken.beside.push(...told.ids, ...(notebook ? notebook.from : []));
     for (const id of told.ids) threadIds.add(id);
     for (const id of via.teamIds || []) threadIds.add(id);      // a team's lead may point to each part's answer
     const question = skill('ShowANoteWithWhatItReferences', { role, review: arenaSaid, intent: p.hashtag, by: via.check ? via.check.by : '', member: me.handle, words: say(via.check ? talks.own(p.body, { quiet: await quietOfAnswers(), says: SAYS }) : p.body).slice(0, 8000), thread: heard.say(seenAgain.said), tree: tree.text, together: via.teamSaid || '',
-      loop: [me.loopTold, book ? agentRules.loopText(book) : ''].filter(Boolean).join('\n\n'),      // a loop's run: Mench's numbers where its writer may read them, and what Mench does with the answer (server.js, loopRun)
+      loop: [me.loopTold, book ? agentRules.loopText(book) : '', hands].filter(Boolean).join('\n\n'),      // a loop's run: Mench's numbers where its writer may read them, and what Mench does with the answer (server.js, loopRun)
       files: shown.said.map(x => '- ' + x).join('\n'), 'tree shows': tree.files.length > 0, entities: told.text, connections: told.line ? told.line.text : '' });
     // The apps its writer connected, when the intent names one (apps/5699954.js): the model may read through the connection at once,
     // in rounds, and propose what would change something, which its member approves on the answer. Only for an intent a person
@@ -1404,7 +1406,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     let held = '';
     if (g.set.neverAnswer.length) {
       held = guardRules.holds(webpages.placed(standard.wordsOf(plan)), g.set.neverAnswer);
-      if (held) { plan = { ...plan, kind: null, title: harness.heldTitle(await called()), summary: harness.heldSays(held, g.field('neverAnswer')), writing: '', entities: [], ideas: [], pictures: [], videos: [] }; log('[ai] an answer of @' + app.handle + ' to #' + p.hashtag + ' was held back for member ' + me.id + ': it holds a word they never want in one'); }
+      if (held) { plan = { ...plan, kind: null, title: harness.heldTitle(await called()), summary: harness.heldSays(held, g.field('neverAnswer')), writing: '', entities: [], ideas: [], pictures: [], videos: [], leads: [] }; log('[ai] an answer of @' + app.handle + ' to #' + p.hashtag + ' was held back for member ' + me.id + ': it holds a word they never want in one'); }
     }
 
     // from here on the answer is written: to the intent as it stands now, under the limits it has now
@@ -1459,6 +1461,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     // The pages of the web the answer stands on (apps/7722709.js). An intent of it that cites one references it there, or under its title, and one
     // Mench does not hold yet is written as an entity in the same change
     const pages = held ? [] : (got.pages || []).length ? got.pages : webpages.stands(got.text, got.opened || []), standsOn = new Set();
+    for (const x of plan.leads || []) { const [from] = webpages.cited(Object.values(x).join('\n')); for (const k of Object.keys(x)) x[k] = webpages.placed(x[k]); if (!x.link && from && pages[from - 1]) x.link = pages[from - 1].url; }      // (the page it has one from is where that one was found)
     const withPages = full => async run => { const cites = webpages.cited(full), at = new Map((webPages ? await webPages.write(run, site, by.id, cites.map(n => pages[n - 1]).filter(Boolean), { looked: true }) : []).map(x => [x.url, x.handle]));
       return webpages.placed(full, n => { const x = pages[n - 1]; return !x ? '' : at.has(x.url) ? '@' + at.get(x.url) : x.url; }); };
     const writeOne = async (title, text, is, tail, more) => {      // is: the lines that say what it is and what it names (standard.linesOf)
@@ -1599,6 +1602,8 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     // an agent that keeps a notebook: the one this answer handed back stands from now on, kept as an intent by the version that wrote it
     if (book && plan.notebook) agents.loopKeep(site, me, { id: N(p.id), hashtag: p.hashtag }, app.id, webpages.placed(plan.notebook), { app, h, model: h.model }, { was: book.text, among: via.together ? via.together.size : 0 }).catch(e => log('[ai] the notebook of loop #' + p.hashtag + ' was not kept: ' + String(e && e.message).slice(0, 160)));
     if (agent && notebook && notebook.on && plan.notebook) agents.intentKeep(site, me, agent, webpages.placed(plan.notebook), { app, h, model: h.model }, { had: notebook.from, id: p.id, closed: limited }).catch(e => log('[ai] the notebook of @' + agent.handle + ' was not kept: ' + String(e && e.message).slice(0, 160)));
+    // whom it found waits for whoever asked, and nobody else is told of them (apps/5699101.found.js)
+    if (hands && !half && (plan.leads || []).length) await leadsFound.keep(site, me, { answer: N(done.id), by: agent ? agent.id : by.id, rows: plan.leads }).catch(e => log('[ai] whom #' + done.hashtag + ' found could not be kept: ' + String(e && e.message).slice(0, 160)));
     // @AIAnswerNotifications: where the member chose so, one email for an intent of theirs that is answered: the first answer to stand. Not
     // a run of a loop, a part of a team or a workflow, or a ranking. Never waited for by the answer.
     if (chose.email && answered && !me.viaLoop && !via.check && !via.rank && !via.flow && !via.team && (via.end || (!via.teamSaid && await firstToStand(me, p.id, done.id).catch(() => true))))

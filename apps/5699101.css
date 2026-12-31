@@ -84,3 +84,85 @@
 .plpre small { color: var(--muted); overflow-wrap: anywhere; }
 .plwhy { gap: 4px; max-height: 30vh; overflow: auto; color: var(--muted); font-size: 14px; }
 @media (max-width: 640px) { .plform { grid-template-columns: minmax(0, 1fr); } .pfpl:has(.plstage) { flex-wrap: wrap; padding-bottom: 10px; } .pfpl:has(.plstage) .pfp { flex: 1 1 100%; padding-bottom: 4px; } .plstage { margin: 0 0 0 68px; } .pfpl .plnext { align-self: start; margin-top: 3px; } }
+/* The agents that find leads, whom they found, and the window that shows them */
+.plask { align-items: center; margin: 0; padding: 12px 16px 4px; }
+@media (min-width: 700px) { .plask { flex-wrap: wrap; overflow: visible; } }
+.plasks { flex: none; color: var(--muted); font-size: 13px; }
+.plask .pfchip { display: inline-flex; align-items: center; gap: 6px; }
+.plask .pfchip :is(.ic, i) { width: 14px; height: 14px; fill: currentColor; font-size: 13px; }
+.plag { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--soft); }
+.plag :is(.ic, i) { width: 18px; height: 18px; fill: currentColor; font-size: 17px; }
+.plcrew { display: grid; gap: 8px; max-width: 1000px; padding: 8px 16px 48px; }
+.plcrew h2 { margin: 0; font-size: 20px; }
+.plcrew h3 { margin: 16px 0 2px; color: var(--muted); font-size: 14px; }
+.plcrew p { margin: 0; color: var(--muted); line-height: 1.5; }
+.plcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 10px; }
+.plcard { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.plcard:hover { border-color: var(--ink); background: var(--soft); }
+.plcard:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.plcard > span:last-child { display: grid; gap: 3px; min-width: 0; }
+.plcard small { color: var(--muted); font-size: 13px; line-height: 1.45; }
+.plfound { display: grid; gap: 8px; margin: 0; padding: 14px 16px 2px; list-style: none; }
+.plfound li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
+.plfound li > span:nth-child(2) { display: grid; flex: 1; min-width: 170px; }
+.plfound small { color: var(--muted); }
+.plolder { padding: 6px 16px 2px; }
+.plolder summary { color: var(--muted); font-size: 14px; cursor: pointer; }
+.plolder .plfound { padding: 8px 0 0; }
+.plrows { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.plrows li { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.plrows input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--ink); }
+.plrows label { display: grid; flex: 1; gap: 2px; min-width: 0; overflow-wrap: anywhere; cursor: pointer; }
+.plrows small { color: var(--muted); line-height: 1.45; }
+.plrows .plthere { color: var(--ink); font-weight: 600; }
+.plrows .btn { flex: none; max-width: 40%; }
+.plrows .btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 560px) { .plrows li { flex-wrap: wrap; } .plrows .btn { margin-left: 30px; max-width: calc(100% - 30px); } }
+/* The pages a space has for whoever has no account: one column, and nothing beside it */
+.lp { box-sizing: border-box; max-width: 600px; margin: 0 auto; padding: 28px 20px 64px; }
+.lp > header { margin: 0 0 40px; font-weight: 600; }
+.lp > header, .lp > header a { display: flex; align-items: center; gap: 10px; color: var(--ink); }
+.lp h1 { margin: 0; font-size: clamp(28px, 7vw, 38px); line-height: 1.12; letter-spacing: -.02em; text-wrap: balance; }
+.lp h2 { margin: 0; font-size: 21px; line-height: 1.25; text-wrap: balance; }
+.lp .lpsays { margin: 12px 0 30px; color: var(--muted); font-size: 18px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.lp .lpform { display: grid; gap: 18px; }
+.lp .fl { margin: 0; }
+.lp .lptwo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }
+.lp .lppick { display: flex; flex-wrap: wrap; gap: 8px; }
+.lp .lppick button { flex: 1 1 auto; min-width: 48px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+.lp .lppick button:hover { border-color: var(--ink); }
+.lp .lppick button:is([aria-checked="true"], [aria-pressed="true"]) { border-color: var(--ink); background: var(--ink); color: var(--bg); font-weight: 600; }
+.lp .lppick button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.lp .lpdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.lp .lpdays button { min-width: 0; padding: 0; }
+#lpset:focus { outline: none; }
+.lp .btn.big { justify-content: center; width: 100%; min-height: 50px; font-size: 16px; }
+.lp .lpyes { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; line-height: 1.45; cursor: pointer; }
+.lp .lpyes input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--ink); }
+.lp .lphid { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.lp .lpgot { margin: 26px 0 34px; padding: 22px 22px 20px; border: 1px solid var(--line); border-radius: 20px; background: var(--soft); }
+.lp .lpgot p { margin: 0; line-height: 1.55; }
+.lp .lpgot small { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.lp .lpsum { display: grid; gap: 2px; margin: 0 0 14px; }
+.lp .lpsum span { color: var(--muted); }
+.lp .lpsum b { font-size: clamp(28px, 8vw, 40px); line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.lp .lpfacts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 16px 0; padding: 0; list-style: none; color: var(--muted); }
+.lp .lpfacts b { margin-right: 6px; color: var(--ink); font-size: 18px; font-variant-numeric: tabular-nums; }
+.lp > footer { margin: 40px 0 0; padding: 18px 0 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.lp > footer p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.lp > footer a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.lpdone { padding: 24px 0 12px; }
+.lpdone > :is(.ic, i) { width: 44px; height: 44px; margin: 0 0 18px; color: var(--green); fill: var(--green); font-size: 44px; }
+.lpdone p { margin: 12px 0 0; color: var(--muted); font-size: 18px; line-height: 1.5; }
+@media (max-width: 480px) { .lp { padding-top: 20px; } .lp > header { margin-bottom: 28px; } .lp .lptwo { grid-template-columns: minmax(0, 1fr); } .lp .lppick button { min-width: 40px; padding: 0 6px; } }
+/* and the window that turns them on */
+.lpset { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.lpset > li { display: grid; gap: 10px; padding: 16px 0; border-top: 1px solid var(--line); }
+.lpset .lpone { display: flex; align-items: flex-start; gap: 16px; }
+.lpset .lpone > span { display: grid; flex: 1; gap: 3px; min-width: 0; }
+.lpset .lpone small { color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.lpset .lmesw { margin-top: 3px; }
+.lplink { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0; }
+.lplink a { min-width: 0; color: var(--blue); overflow-wrap: anywhere; }
+.plasksay { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.plasksay .pfchip { white-space: normal; text-align: left; border-radius: 14px; }

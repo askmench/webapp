@@ -24,6 +24,8 @@ for (const value of ['Loft', 'House', 'Vancouver', 'Example St', 'airbnb2', 'CAD
 assert.ok(got.every(f => Object.keys(f).join() === 'path,filled' && Number.isInteger(f.filled)));
 // a reading the clock started that found nothing new is not written, unless the one before it failed: what is known of the connection would go on being that
 { const run = (o = {}) => ({ state: 'done', interactions: 0, kinds: [{ state: 'done' }], ...o }), same = require('./3900164').reported; assert.deepStrictEqual([same(run(), true, null), same(run(), true, { state: 'done' }), same(run(), false, null), same(run(), true, { state: 'failed' }), same(run({ interactions: 2 }), true, null), same(run({ state: 'failed' }), true, null), same(run({ kinds: [{ state: 'failed' }] }), true, null)], [false, false, true, true, true, true, true]); }
+// an app that only answers questions has no kind anybody is asked about: it may be looked at, and changed where it takes a change. Of any other, what was not said is none
+{ const { unasked } = require('./3900164'), of = [{ born: 'PMSAccount' }]; assert.deepStrictEqual([unasked(of, 'PMSAccount', false, false), unasked(of, 'PMSAccount', false, true), unasked(of, 'Listings', false, true), unasked([...of, { born: 'Listings' }], 'PMSAccount', true, true), unasked([{ born: 'PMSTexts' }], 'PMSAccount', false, false)], ['read', 'write', 'none', 'none', 'none']); }
 // the fullest fields come first
 assert.ok(got[0].filled >= got[got.length - 1].filled);
 // a list of plain values (tags) is counted as values, and nothing at all gives nothing
