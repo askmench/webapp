@@ -1145,10 +1145,11 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   // What Ratings keeps on Mench besides the ratings: the patterns, each an entity under @RatingPatterns; the marker of a
   // suggested task; the lists a reason and a suggestion set aside stand on (listed.js); and what makes an intent a task
   async function ratingIds() {
-    const got = await born.idsOf(q, ['RatingPatterns', 'RatingTask', 'RatingReason', 'RatingTaskDismissed', 'todo', 'Pending', 'Working', 'Finished', 'Cancelled']);
+    const got = await born.idsOf(q, ['ReviewCategories', 'RatingPatterns', 'RatingTask', 'RatingReason', 'RatingTaskDismissed', 'todo', 'Pending', 'Working', 'Finished', 'Cancelled']);
     const list = got.ratingpatterns ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: got.ratingpatterns, entity_type: INCLUDE, alone: true }, `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover, coalesce(u.bio, '') AS about, ${born.BORN('u')} AS born`, listOrder.UNDER('l')) : [];
+    const rated = got.reviewcategories ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: got.reviewcategories, entity_type: INCLUDE, alone: true }, `u.id, coalesce(nullif(u.name, ''), u.handle) AS name`, listOrder.UNDER('l')) : [];      // what a guest rates beside the whole stay
     const patterns = list.map(u => ({ id: N(u.id), handle: u.handle, name: u.name, cover: u.cover, about: u.about, key: RT.keyOf(u.born) }));
-    return { marker: N(got.ratingtask), reason: N(got.ratingreason), dismissed: N(got.ratingtaskdismissed), todo: N(got.todo), patterns, byId: new Map(patterns.map(x => [x.id, x])), byKey: new Map(patterns.map(x => [x.key, x])),
+    return { marker: N(got.ratingtask), reason: N(got.ratingreason), dismissed: N(got.ratingtaskdismissed), todo: N(got.todo), rated: new Map(rated.map(u => [N(u.id), u.name])), patterns, byId: new Map(patterns.map(x => [x.id, x])), byKey: new Map(patterns.map(x => [x.key, x])),
       states: new Map(['Pending', 'Working', 'Finished', 'Cancelled'].map(k => [N(got[k.toLowerCase()]), k]).filter(x => x[0])) };
   }
   // What was read of these ratings: the reasons each is mapped to, and the tasks suggested from it, by the rating's intent
@@ -1173,7 +1174,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   // Every rating these connections brought in, the latest first
   const ratingRows = st => made('the ratings the connections ' + st.key + ' brought in, beside their ' + [...st.loaded].sort().join(' and '), async () => {
     const E = await engine.ids(), kind = N(E.kind.get('GuestReviews')), rating = N(E.field.get('ReviewRating')), when = N(E.field.get('ReviewedAt')), came = N(E.field.get('ReviewPublishedAt')), rows = [];
-    const subs = new Map(SE.CATEGORIES.map(k => [N(E.field.get('Rating' + k)), k]).filter(x => x[0])), K = await ratingIds(), skip = new Set([rating, kind, N(E.field.get('RatingOutOf')), N(E.field.get('MessageAt')), N(E.field.get('Language'))]);
+    const K = await ratingIds(), skip = new Set([rating, kind, N(E.field.get('RatingOutOf')), N(E.field.get('MessageAt')), N(E.field.get('Language'))]);
     if (kind && rating) {
       const opts = await optionsOf(E), keeps = new Set(st.keepers);
       const got = await q(`SELECT DISTINCT ON (r.intent_in) r.intent_in AS intent, r.value, p.hashtag, p.entity_creator AS creator, left(p.body, 2400) AS body, (SELECT c.time FROM mench.interactions c WHERE c.id = r.intent_in) AS time,
@@ -1191,7 +1192,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
         for (const [id, v] of r.names || []) {
           const u = N(id), o = st.objs.get(u);
           if (u === when || (came && u === came)) { const t = Date.parse(v); if (Number.isFinite(t)) row[u === when ? 'wrote' : 'came'] = t; }
-          else if (subs.has(u)) { const x = num(v); if (x !== null) row.sub[subs.get(u)] = x; }
+          else if (K.rated.has(u)) { const x = num(v); if (x !== null) row.sub[u] = x; }
           else if (skip.has(u)) continue;
           else if (keeps.has(u)) row.keeper = row.keeper || u;
           else if (opts.has(u) && opts.get(u).choice === 'Channels') row.site = row.site || opts.get(u).name;
@@ -1294,7 +1295,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     if (tab === 'ratings') {
       // A score, a pattern or "with a task" narrows what is shown, and every review keeps the number it has: so the ones that still count are seen among those that fit. In another order than by when they came,
       // and where days were chosen, only the ones that count are shown
-      const score = RT.scoreOf(query), pat = K.byKey.get(low(query.pattern)) || null, feel = query.feel === 'praised' ? 1 : query.feel === 'lacking' ? -1 : 0, todo = query.todo === '1', sort = SE.SORTS.includes(query.sort) ? query.sort : '', place = new Map(scope.map((x, i) => [x, i + 1]));
+      const score = RT.scoreOf(query), pat = K.byKey.get(low(query.pattern)) || null, feel = query.feel === 'praised' ? 1 : query.feel === 'lacking' ? -1 : 0, todo = query.todo === '1', sort = SE.SORTS.includes(query.sort) || K.rated.has(N(query.sort)) ? query.sort : '', place = new Map(scope.map((x, i) => [x, i + 1]));
       const held = (query.inwindow === '1' || sort || asked ? now : scope).filter(x => RT.scoreFits(x.value, score) && (!pat || x.reasons.some(z => z.p === pat.id && (!feel || z.feel === feel))) && (!todo || x.tasks.some(t => t.state === 'suggested'))), fit = sort ? SE.sorted(held, sort, query.turn === '1') : held;
       const skip = Math.max(0, Math.floor(N(query.skip))), page = query.all === '1' ? fit : fit.slice(skip, skip + ROWS.reviews);
       const untied = tied ? { reservation: scope.filter(x => !tiesOf(st, x).b).length, guest: scope.filter(x => !tiesOf(st, x).g).length } : undefined;
@@ -1372,7 +1373,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       if (isRead(x) || items.length >= most) continue;
       const c = conns.get(x.keeper), o = st.objs.get(x.listing), p = propertyOf(st, x.listing), { b, g } = tiesOf(st, x); if (!c) continue;
       // what a task suggested from it references, by id, as the rating itself does: its property, its reservation, its guest, and the connection it is limited to
-      items.push({ intent: x.intent, tag: x.tag, value: x.value, site: x.site, words: x.words, sub: x.sub, place: (p && titleOf(p)) || (o && titleOf(o)) || '', limit: x.keeper, about: [o && o.id, b && b.id, g && g.id].filter(Boolean), had: x.tasks.length });
+      items.push({ intent: x.intent, tag: x.tag, value: x.value, site: x.site, words: x.words, sub: Object.fromEntries([...K.rated].filter(([id]) => x.sub[id] !== undefined).map(([id, name]) => [name, x.sub[id]])), place: (p && titleOf(p)) || (o && titleOf(o)) || '', limit: x.keeper, about: [o && o.id, b && b.id, g && g.id].filter(Boolean), had: x.tasks.length });
     }
     return { items, total: rows.length, K };
   }

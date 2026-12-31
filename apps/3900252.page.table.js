@@ -3,7 +3,7 @@
      column. The latest that count stand over a line that says so; in another order, or where days were chosen, only the ones that count are here. On a phone each is a block of its own. */
   const RV_FIRST = ['came', 'wrote', 'listing', 'code', 'rating', 'words'];      // what it says where nobody chose
   const rvKept = () => { const kept = ((ME && ME.kept) || {}).columns || []; return kept.length ? kept : RV_FIRST; };
-  const rvCols = () => { const has = new Set([...rvKept(), ...(RT_SORTS.includes(rt.q.sort) ? [rt.q.sort] : [])]); return menuChoices('ReviewColumns').filter(e => has.has(e.key)); };      // (what they are in the order of is said, chosen or not)
+  const rvCols = () => { const has = new Set([...rvKept(), ...(rt.q.sort ? [rt.q.sort] : [])]); return menuChoices('ReviewColumns').filter(e => has.has(e.key)); };      // (what they are in the order of is said, chosen or not)
   const rvNone = '<span class="dim">–</span>', rvTime = t => t ? '<span title="' + esc(new Date(t).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })) + '">' + esc(rtDay(t)) + '</span>' : rvNone;
   // what a column says of a review, as HTML; and what it says in a file
   const rvSay = {
@@ -23,8 +23,8 @@
   }
   // the headings: one that can put them in order says which way it does, and pressed again it turns them round
   function rvHead(cols) {
-    const q = rt.q, first = q.by === 'written' ? 'wrote' : 'came', now = q.sort || first, time = k => k === 'came' || k === 'wrote';
-    return '<thead><tr><th scope="col" class="num rvnum"><span aria-hidden="true">#</span><span class="vh">' + Hx('SayNumber', "Number") + '</span></th>' + cols.map(e => { const k = e.key, can = RT_SORTS.includes(k), on = can && now === k, turn = on && !q.turn ? '1' : '', up = !!q.turn === time(k);
+    const q = rt.q, first = q.by === 'written' ? 'wrote' : 'came', now = q.sort || first, time = k => k === 'came' || k === 'wrote', sorts = rtSorts();
+    return '<thead><tr><th scope="col" class="num rvnum"><span aria-hidden="true">#</span><span class="vh">' + Hx('SayNumber', "Number") + '</span></th>' + cols.map(e => { const k = e.key, can = sorts.includes(k), on = can && now === k, turn = on && !q.turn ? '1' : '', up = !!q.turn === time(k);
       return '<th scope="col"' + (rvSay[k] && k !== 'rating' ? '' : ' class="num"') + (on ? ' aria-sort="' + (up ? 'ascending' : 'descending') + '"' : '') + '>' + (can ? '<a data-keep href="' + rtHref({ ...q, sort: k === first && !turn ? '' : k, turn, skip: '' }) + '">' + esc(e.name) + (on ? (up ? ' ↑' : ' ↓') : '') + '</a>' : esc(e.name)) + '</th>'; }).join('') + '</tr></thead>';
   }
   // the table's own line: a rating, what lies behind it, those with a suggested task; and the way out of it, as a file, and which columns there are

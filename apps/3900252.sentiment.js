@@ -6,7 +6,7 @@
 
    A review as it comes here:
      value      the rating of the whole stay, out of 10
-     sub        what else its site asks for, each out of 10: { Cleanliness: 9, Location: 10 }. Airbnb asks for some of CATEGORIES, Booking.com for others
+     sub        what else its site asks for, each out of 10, by the number of its field: { 7123: 9, 7127: 10 }. Which fields count is Mench's (@ReviewCategories). Airbnb asks for some of them, Booking.com for others
      wrote      when the guest wrote it, and `came`, when their PMS received it from the booking site, 0 where that was not brought in. Instants, as numbers
      at         which of the two it is ranked by (received)
      site       the booking site
@@ -16,8 +16,6 @@
    least half as many reviews: fewer would say more about who happened to write than about the homes. */
 const COUNTS = require('../numbers')({ arrive: 'DaysAReviewTakesToArrive', judged: 'ReviewsAListingIsJudgedBy', worst: 'WorstReviewsShown', lowest: 'LowestListingsShown' });
 const DAY = 86400000, N = Number;
-/** what a guest rates beside the whole stay, as the fields of a review are called (@ReviewCategories says their names and their order) */
-const CATEGORIES = ['Cleanliness', 'Accuracy', 'CheckIn', 'Communication', 'Location', 'Value', 'Comfort', 'Facilities', 'Staff'];
 /** @typedef {{ value: number, sub: Record<string, number>, at: number, wrote: number, came?: number, site?: string, reasons?: { p: number, feel: number }[], intent?: number }} Review */
 /** @typedef {{ size?: number, from?: Date | number | null, to?: Date | number | null }} Span */
 
@@ -39,9 +37,9 @@ const says = (/** @type {number} */ before, /** @type {number} */ on) => before 
 
 /** Each category: how many rated it, what it comes to, what it was in the span before, and which sites asked for it. The best first @param {Review[]} on @param {Review[]} [before] */
 function categories(on, before = []) {
-  const sum = (/** @type {Review[]} */ rows) => { const m = new Map(CATEGORIES.map(k => [k, { n: 0, sum: 0, sites: new Set() }])); for (const x of rows) for (const [k, t] of m) { const v = x.sub[k]; if (v === undefined) continue; t.n++; t.sum += v; t.sites.add(x.site || ''); } return m; };
+  const sum = (/** @type {Review[]} */ rows) => { const m = new Map(); for (const x of rows) for (const [k, v] of Object.entries(x.sub)) { const t = m.get(k) || { n: 0, sum: 0, sites: new Set() }; t.n++; t.sum += v; t.sites.add(x.site || ''); m.set(k, t); } return m; };
   const now = sum(on), was = sum(before);
-  return CATEGORIES.filter(k => /** @type {any} */ (now.get(k)).n).map(k => { const t = /** @type {any} */ (now.get(k)), w = /** @type {any} */ (was.get(k)); return { key: k, n: t.n, rating: /** @type {number} */ (mean(t.sum, t.n)), was: says(w.n, t.n) ? mean(w.sum, w.n) : null, sites: [...t.sites] }; })
+  return [...now].map(([k, t]) => { const w = was.get(k) || { n: 0, sum: 0 }; return { key: k, n: t.n, rating: /** @type {number} */ (mean(t.sum, t.n)), was: says(w.n, t.n) ? mean(w.sum, w.n) : null, sites: [...t.sites] }; })
     .sort((a, b) => b.rating - a.rating || b.n - a.n);
 }
 
@@ -67,9 +65,9 @@ function trend(on, { unit = '', tz = 'UTC' } = {}) {
   let by = UNITS.includes(unit) ? unit : unitFor((last - first) / DAY), starts = /** @type {string[]} */ ([]);
   for (;;) { const end = startOf(day(last), by); starts = [startOf(day(first), by)]; while (starts[starts.length - 1] < end && starts.length <= POINTS) starts.push(startOf(starts[0], by, starts.length)); if (starts.length <= POINTS || by === 'quarter') break; by = UNITS[UNITS.indexOf(by) + 1]; }
   const place = new Map(starts.map((s, i) => [s, i])), line = () => starts.map(() => [0, 0]), whole = line(), of = /** @type {Record<string, number[][]>} */ ({});
-  for (const x of on) { const i = place.get(startOf(day(x.at), by)); if (i === undefined) continue; whole[i][0] += x.value; whole[i][1]++; for (const k of CATEGORIES) { const v = x.sub[k]; if (v === undefined) continue; const l = of[k] || (of[k] = line()); l[i][0] += v; l[i][1]++; } }
+  for (const x of on) { const i = place.get(startOf(day(x.at), by)); if (i === undefined) continue; whole[i][0] += x.value; whole[i][1]++; for (const [k, v] of Object.entries(x.sub)) { const l = of[k] || (of[k] = line()); l[i][0] += v; l[i][1]++; } }
   const said = (/** @type {number[][]} */ l) => l.map(([sum, n]) => [mean(sum, n), n]);
-  return { unit: by, starts, whole: said(whole), of: Object.fromEntries(CATEGORIES.filter(k => of[k]).map(k => [k, said(of[k])])) };
+  return { unit: by, starts, whole: said(whole), of: Object.fromEntries(Object.entries(of).map(([k, l]) => [k, said(l)])) };
 }
 
 /* ---------- what they write about, and where to look first ---------- */
@@ -93,6 +91,6 @@ function sorted(rows, by, turn = false) {
   const time = by === 'came' || by === 'wrote', of = (/** @type {any} */ x) => (time ? (by === 'came' ? x.came || x.wrote : x.wrote) : by === 'rating' ? x.value : x.sub[by]), way = (time ? -1 : 1) * (turn ? -1 : 1);
   return [...rows].sort((a, b) => { const p = of(a), q = of(b); return (p === undefined ? 1 : 0) - (q === undefined ? 1 : 0) || (p === undefined ? 0 : (p - q) * way) || b.at - a.at; });
 }
-const SORTS = ['came', 'wrote', 'rating', ...CATEGORIES];
+const SORTS = ['came', 'wrote', 'rating'];      // beside whatever they rated
 
-module.exports = { CATEGORIES, SORTS, UNITS, average, received, split, says, categories, dayOn, startOf, unitFor, trend, written, worst, lowest, sorted };
+module.exports = { SORTS, UNITS, average, received, split, says, categories, dayOn, startOf, unitFor, trend, written, worst, lowest, sorted };

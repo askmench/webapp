@@ -1,8 +1,8 @@
   /* ---------- Reviews: the tab Sentiment ---------- */
   /* How guests feel about their stays, over whatever the line under the tabs says: four numbers; what they rate, the best first, and how each of it moves; what they write about; how their ratings spread; the
      reviews to read first; and the homes they rate lowest. The server adds all of it up (3900252.sentiment.js). Every number and every bar leads to the reviews behind it, in the table.
-     A category keeps its color whatever else is shown. Eight colors can be told apart; the ninth line is drawn in ink, and broken. */
-  const RV_HUE = { Cleanliness: 1, Accuracy: 2, CheckIn: 3, Communication: 4, Location: 5, Value: 6, Comfort: 7, Facilities: 8, Staff: 9 };
+     A category has the color of its place in @ReviewCategories, and keeps it whatever else is shown. Eight colors can be told apart; the ninth line, and any after it, is drawn in ink, and broken. */
+  const rvHue = k => 'c' + Math.min(9, rtRated().indexOf(k) + 1);
   const rvSection = (title, about, inside, more = '') => '<section class="rvsec"><header><div><h3>' + title + '</h3>' + (about ? '<p class="hint">' + about + '</p>' : '') + '</div>' + more + '</header>' + inside + '</section>';
   // how far a number moved against the stretch before, as long: an arrow and by how much, and in words for whoever cannot see it
   function rvGap(now, was) {
@@ -35,7 +35,7 @@
   const rvAt = (day, unit, full) => { const t = new Date(day + 'T12:00:00'), y = t.getFullYear();
     return unit === 'week' ? (full ? Tx('SayWeekOf007j', "Week of {}", t.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })) : t.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))
       : unit === 'month' ? t.toLocaleDateString(undefined, { month: full ? 'long' : 'short', ...(full || t.getMonth() === 0 ? { year: 'numeric' } : {}) }) : Tx('SayQ23jl', "Q{} {}", Math.floor(t.getMonth() / 3) + 1, y); };
-  const rvLines = t => [{ key: '', name: Tx('SayWholeStay', "Whole stay"), points: t.whole }, ...menuChoices('ReviewCategories').filter(e => t.of[e.key]).map(e => ({ key: e.key, name: e.name, points: t.of[e.key] }))].map(l => ({ ...l, cls: l.key ? 'c' + RV_HUE[l.key] : 'all', off: rt.only.size > 0 && !rt.only.has(l.key || 'all') }));
+  const rvLines = t => [{ key: '', name: Tx('SayWholeStay', "Whole stay"), points: t.whole }, ...menuChoices('ReviewCategories').filter(e => t.of[e.key]).map(e => ({ key: e.key, name: e.name, points: t.of[e.key] }))].map(l => ({ ...l, cls: l.key ? rvHue(l.key) : 'all', off: rt.only.size > 0 && !rt.only.has(l.key || 'all') }));
   function rvMoves(r) {
     const t = r.trend; if (t.starts.length < 2) return '';
     return rvSection(Hx('SayHowItMoves', "How it moves"), Hx('SayTheAverageOfEachStretchPressANameToSeeThatLi5u79', "The average of each stretch. Press a name to see that line alone, and another to compare."), '<div data-rvtrend>' + rvTrend(t) + '</div>', pfPill('data-rvunit', esc(W('ReviewTrendBy')), menuPairs('ReviewTrendBy').map(([k, name]) => [k, name]), t.unit, t.unit));

@@ -75,7 +75,7 @@ const Sx = require('../say');                                  // what the serve
 const listOrder = require('../listorder');      // the one order of a list on Mench, as its followers are shown
 const entities = require('../entities');
 const crypto = require('crypto');
-const M = require('./3900164.pmsmodel');
+const M = require('./3900164.pmsmodel'), theirs = require('../theirwords');
 const { idsOf } = require('../born');
 const spaces = require('../spaces');                    // which spaces there are
 const N = Number;
@@ -98,8 +98,8 @@ const say = v => v === null || v === undefined ? '' : typeof v === 'boolean' ? (
   : Array.isArray(v) ? v.map(say).filter(Boolean).join(', ') : typeof v === 'object' ? '' : whole(String(v).replace(/\r/g, '').replace(/\u0000/g, '').trim().slice(0, KEEPS.value));
 const hash = s => crypto.createHash('sha256').update(String(s)).digest('hex').slice(0, 16);
 const names = list => [...new Map((Array.isArray(list) ? list : []).map(n => whole(String(n ?? '').replace(/\s+/g, ' ').trim().slice(0, 80)).trim()).filter(Boolean).map(n => [low(n), n])).values()];
-// an address a booking site stands in for a guest with, or one that is nobody's: never a reason to call two people one
-const realEmail = e => !!e && !/@(guest\.airbnb\.com|guest\.booking\.com|.*\bhomeaway\.com|.*\bvrbo\.com|.*expediapartnercentral\.com|.*\.guesty\.com|example\.(com|org|net)|.*\binvalid)$/i.test(e) && !/^(no-?reply|no-?email|none|unknown|test|null|na|n\/a)@/i.test(e) && !/relay|noreply/i.test(e);
+// an address a booking site stands in for a guest with, or one that is nobody's, is never a reason to call two people one: which are, a line of #KnowWhatOtherServicesMean says (theirwords.js), and with no such line none is
+const realEmail = e => !!e && theirs.says('nobody') && !theirs.means('nobody', low(e).replace('@', ' at ').replace(/[^\p{L}\p{N}]+/gu, ' '), true);
 const realPhone = p => !!p && !/^\+?(\d)\1+$/.test(p) && !/^\+?1?(0{7,}|1234567890|5555555555)$/.test(p);
 // Two names that can be one person's: the same first and last word, or one inside the other. No name on one side passes.
 function sameName(a, b) {

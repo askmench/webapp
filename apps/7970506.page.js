@@ -53,11 +53,11 @@
     ghMark();
   }
   /* A question in a visitor's own words: the requests closest to it, the closest first, each as [its hashtag, how close]. What is typed is held against every way a request is asked, its title and
-     what the line of @GenieHomeHears lists, one after a comma each: by how many of its words are known there, the rare ones counting more, and by the ways of asking that stand in it whole */
-  const GH_SMALL = 'a an the is are am was were be been to of in on at it its i im ive we were you your my our me us they them he she his her do does did done can could would will should have has had for and or with there theres this that these what whats how where when who which why please any some if so just go get got want need like know think tell say let see still really now here than then too also very about apartment house home place flat unit building hi hey possible okay ok thing something somebody someone one out pm oclock today tomorrow more';
+     what the line of @GenieHomeHears lists, one after a comma each: by how many of its words are known there, the rare ones counting more, and by the ways of asking that stand in it whole. The words
+     @GenieHomeSmallWords lists say nothing of what is asked, and are passed over */
   const ghCut = s => (String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f’']/g, '').match(/[a-z0-9]+/g) || []).map(w => w.length < 4 ? w : w.replace(/(?:ing|ed|es|s)$/, '').replace(/e$/, '').replace(/([^aeiou])y$/, '$1i'));
   function ghNear(text) {
-    const small = new Set(ghCut(GH_SMALL)), typed = ghCut(text), said = [...new Set(typed.filter(w => !small.has(w) && !/^\d/.test(w)))];
+    const small = new Set(ghCut(ghAt.d.intents.map(p => p.small || '').join(' '))), typed = ghCut(text), said = [...new Set(typed.filter(w => !small.has(w) && !/^\d/.test(w)))];
     const known = ghAsks().map(p => { const ways = [p.title, ...(p.hears || '').split(',')].map(ghCut).filter(w => w.length); return { p, ways, asked: new Set(ways.flat()), wrote: new Set(ghCut(ghAsk(p).says)) }; });
     const of = said.map(w => { const n = known.filter(k => k.asked.has(w) || k.wrote.has(w)).length; return [w, n ? Math.log(1 + known.length / n) : Math.log(1 + known.length) * 0.65]; }), all = of.reduce((v, x) => v + x[1], 0) || 1;
     const whole = way => { let i = 0; for (const w of typed) if (w === way[i]) i++; return i === way.length && (i > 1 || typed.length === 1) ? way.reduce((v, w) => v + (small.has(w) ? 0.06 : 0.1), 0) : 0; };

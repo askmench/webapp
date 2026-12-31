@@ -919,35 +919,6 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     return { at, conn, own: { id: conn.site } };
   }
 
-  // What a connection's listings say of licensing, read straight from its PMS and answered to the member who asks, one who
-  // may connect apps, signed in on the site. Every listing in full, every path whose name speaks of a license, a permit, a
-  // regulation, a registration or compliance, with its value, and how many listings hold each. Nothing is written or logged. A
-  // list of objects that name their channel (integrations: airbnb2, bookingCom...) is shown by it.
-  const LICENSE_WORDS = /licen[cs]|permit|regulat|registr|complian|legal/i;
-  async function licenseFields(site, me, handle, most = 400) {
-    rights.needs(me && !me.viaKey ? me : null, 'MayConnectApps');
-    const { at, conn } = await mine(me, handle);
-    const c = await clientOf(site, me, at, conn), paths = new Map(), rows = [];
-    const keyOf = k => /^[0-9a-f]{24}$/i.test(k) ? '{id}' : /^\d+$/.test(k) ? '{n}' : String(k).slice(0, 60);
-    const walk = (v, path, hits, depth) => {
-      if (v === null || v === undefined || depth > 7) return;
-      if (Array.isArray(v)) { v.slice(0, 40).forEach(x => walk(x, path + '[' + (x && typeof x === 'object' && typeof x.platform === 'string' ? x.platform : '') + ']', hits, depth + 1)); return; }
-      if (typeof v !== 'object') return;
-      for (const [k, x] of Object.entries(v)) {
-        const p = path ? path + '.' + keyOf(k) : keyOf(k);
-        if (LICENSE_WORDS.test(k)) { hits.push({ path: p, value: x === null || x === undefined ? null : typeof x === 'object' ? JSON.stringify(x).slice(0, 1500) : String(x).slice(0, 500) }); continue; }
-        walk(x, p, hits, depth + 1);
-      }
-    };
-    let n = 0;
-    for await (const page of c.pages('/listings', {}, { size: 100, most })) for (const l of page.rows) {
-      n++; const hits = []; walk(l, '', hits, 0);
-      for (const h of hits) paths.set(h.path, (paths.get(h.path) || 0) + (h.value === null || h.value === '' || h.value === '[]' || h.value === '{}' ? 0 : 1));
-      if (hits.length) rows.push({ id: l._id, nickname: l.nickname || l.title || '', active: l.active, listed: l.isListed, hits });
-    }
-    return { ok: true, connection: conn.handle, read: n, paths: [...paths].map(([path, filled]) => ({ path, filled })).sort((a, b) => b.filled - a.filled || a.path.localeCompare(b.path)), rows };
-  }
-
   // The connection's token: the one kept on Mench while it lasts, otherwise a new one for its credentials,
   // kept in the old one's place. `renew` is the same without looking at what is kept, for a token the PMS stopped taking.
   const asking = new Map();                                   // one request for a token at a time for a connection: a pair has few a day
@@ -2914,7 +2885,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   // What this site says of itself to whoever signs its members in: the document at the address that is its client ID there (apps/5707023.signin.js)
   const clientDocument = async () => { const c = await clientOfSite(); return { client_id: c.id, ...c.about }; };
   return { isPms, around, linked, clientDocument, keysGo: Said.KEYS, refusal: said.refusal, bringing: what => adapters.filter(a => a.kinds.some(k => k.born === what)).map(a => a.born),
-    customFields, tryKeys, takeOver, pace, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, licensing, listingPages, editing, waitsOf, letGo, recordAll, reread, licenseFields, shareWith, catalog, shelf, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, pricesOf, marketOf, nightly, nights, health, profileOf, loop, record, sendWaiting, whichStands, changedTo, changed: changed$, live, hook, readSoon, builds: () => builds.turn(), again: async (site, me, body) => { const { conn } = await mine(me, body.connection); if (!conn.pms || conn.pms.adapter) return { ok: true }; await builds.again(conn.pms.id); return { ok: true }; }, building: builds, readable, overview, engine, signin, oauthBack, startedAt,
+    customFields, tryKeys, takeOver, pace, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, licensing, listingPages, editing, waitsOf, letGo, recordAll, reread, shareWith, catalog, shelf, state, decide, connect, remove, permit, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, pricesOf, marketOf, nightly, nights, health, profileOf, loop, record, sendWaiting, whichStands, changedTo, changed: changed$, live, hook, readSoon, builds: () => builds.turn(), again: async (site, me, body) => { const { conn } = await mine(me, body.connection); if (!conn.pms || conn.pms.adapter) return { ok: true }; await builds.again(conn.pms.id); return { ok: true }; }, building: builds, readable, overview, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, stand, onHome, take, permOf, keptOf, keep: keep$, bare, shut, holding, foundBy, busy, hookBase, note: note$, notesOf, notesFor, underWayOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;

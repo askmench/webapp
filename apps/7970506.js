@@ -7,15 +7,16 @@
 
    How a branch of it is drawn is said by an entity its intent references on a line of its own, one of those under @GenieHomeParts (PARTS). Its name is what the
    bar at the top calls that part of the page. A branch that references none is drawn as words.
-   A line that opens with an entity, "@Messages Yes, for $184.", is one step done in that app. Three entities mean more than an app does (MARKS): @GenieHomeSigned opens
-   the line of the person who checked, @GenieHomeHears lists further words by which a question typed on the page is found, and @GenieHomeTry says what there is to try:
+   A line that opens with an entity, "@Messages Yes, for $184.", is one step done in that app. Four entities mean more than an app does (MARKS): @GenieHomeSigned opens
+   the line of the person who checked, @GenieHomeHears lists further words by which a question typed on the page is found, @GenieHomeSmallWords the words of a question
+   that say nothing of what is asked, and @GenieHomeTry says what there is to try:
    every line under it is what it is tried with (apps/7970506.page.tries.js), in its order. */
 const mench = require('../interactions');
 const born = require('../born'), { INCLUDE } = require('../ids');
 const ROOT = 'GenieFinishesTheJob', N = Number, low = (/** @type {any} */ s) => String(s || '').toLowerCase();
 /** @type {Record<string, string>} */ const PARTS = { requests: 'GenieHomeRequests', checked: 'GenieHomeChecked', menu: 'GenieHomeMenu', rules: 'GenieHomeRules', connects: 'GenieHomeConnections', price: 'GenieHomePrice',
   who: 'GenieHomeFor', start: 'GenieHomeStart', asks: 'GenieHomeQuestions', tree: 'GenieHomeTree', signup: 'GenieHomeSignUp' };
-/** @type {Record<string, string>} */ const MARKS = { signed: 'GenieHomeSigned', hears: 'GenieHomeHears', tries: 'GenieHomeTry' };
+/** @type {Record<string, string>} */ const MARKS = { signed: 'GenieHomeSigned', hears: 'GenieHomeHears', small: 'GenieHomeSmallWords', tries: 'GenieHomeTry' };
 /** @type {Record<string, string>} */ const RATES = { share: 'GenieCommissionRate', manager: 'TypicalPropertyManagerFee' };
 const LINE = /^[ \t]*@([A-Za-z0-9_.]+)(?:[ \t]+(\S.*))?$/, LEADS = /^\s*(?:#[A-Za-z0-9_]+\s*)*$/;      // (LEADS: a line that only says which intents come under this one, or nothing)
 
@@ -28,7 +29,7 @@ function drawn(doc, now) {
       if (LEADS.test(line)) continue;
       const m = LINE.exec(line), at = m && doc.entities[low(m[1])] ? low(m[1]) : '', key = at && now.get(at);
       const says = at ? String((m && m[2]) || '').trim() : line.trim();
-      if (key && PARTS[key]) out.part = key; else if (key === 'hears') out.hears = low(says); else if (key === 'tries') out.tries = { says, lines: [] }; else (out.tries || out).lines.push([key === 'signed' ? '!' : at, says]);
+      if (key && PARTS[key]) out.part = key; else if (key === 'hears' || key === 'small') out[key] = low(says); else if (key === 'tries') out.tries = { says, lines: [] }; else (out.tries || out).lines.push([key === 'signed' ? '!' : at, says]);
     }
     return out;
   });

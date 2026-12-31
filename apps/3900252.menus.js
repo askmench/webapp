@@ -12,11 +12,11 @@ module.exports = {
   ReviewFilters: { _: 'tips', tag: 'ReviewFiltersTags', status: 'ReviewFiltersStatus', listing: 'ReviewFiltersListings', channel: 'ReviewFiltersChannels', connection: 'ReviewFiltersConnections', cleaner: 'ReviewFiltersCleaners', date: 'ReviewFiltersDate' },
   ReviewsOfWhichListings: { _: 'names tips', '': 'ReviewsOfWhichListingsGenie', listed: 'ReviewsOfWhichListingsListed', every: 'ReviewsOfWhichListingsEvery' },
   ReviewDates: { _: 'names tips', '': 'ReviewDatesPublished', written: 'ReviewDatesWritten' },
-  // what a site asks for beside the whole stay, by the keys of apps/3900252.sentiment.js, and the stretches they are charted over
-  ReviewCategories: { _: 'names', Cleanliness: 'PMSRatingCleanliness', Accuracy: 'PMSRatingAccuracy', CheckIn: 'PMSRatingCheckIn', Communication: 'PMSRatingCommunication', Location: 'PMSRatingLocation', Value: 'PMSRatingValue', Comfort: 'PMSRatingComfort', Facilities: 'PMSRatingFacilities', Staff: 'PMSRatingStaff' },
+  // what a site asks for beside the whole stay: whichever fields of a review stand there, each by its number, so another one is counted, charted and named once it is placed there. And the stretches they are charted over
+  ReviewCategories: { _: 'names all' },
   ReviewTrendBy: { week: 'ReviewTrendByWeek', month: 'ReviewTrendByMonth', quarter: 'ReviewTrendByQuarter' },
-  ReviewColumns: { _: 'names tips', came: 'ReviewColumnsPublished', wrote: 'ReviewColumnsWritten', listing: 'ReviewColumnsListing', code: 'ReviewColumnsCode', rating: 'ReviewColumnsRating', words: 'ReviewColumnsWords', channel: 'ReviewColumnsChannel', guest: 'ReviewColumnsGuest',
-    Cleanliness: 'PMSRatingCleanliness', Accuracy: 'PMSRatingAccuracy', CheckIn: 'PMSRatingCheckIn', Communication: 'PMSRatingCommunication', Location: 'PMSRatingLocation', Value: 'PMSRatingValue', Comfort: 'PMSRatingComfort', Facilities: 'PMSRatingFacilities', Staff: 'PMSRatingStaff', why: 'ReviewColumnsWhy', cleaned: 'ReviewColumnsCleaned', task: 'ReviewColumnsTask' },
+  ReviewColumns: { _: 'names tips all', came: 'ReviewColumnsPublished', wrote: 'ReviewColumnsWritten', listing: 'ReviewColumnsListing', code: 'ReviewColumnsCode', rating: 'ReviewColumnsRating', words: 'ReviewColumnsWords', channel: 'ReviewColumnsChannel', guest: 'ReviewColumnsGuest',
+    why: 'ReviewColumnsWhy', cleaned: 'ReviewColumnsCleaned', task: 'ReviewColumnsTask' },
   RatingsPatternColumns: { pattern: 'RatingsPatternColumnsPattern', lacking: 'RatingsPatternColumnsFoundLacking', latest: 'RatingsPatternColumnsAmongTheLatest',
     average: 'RatingsPatternColumnsTheirAverage', praised: 'RatingsPatternColumnsPraised', suggested: 'RatingsPatternColumnsSuggestedTasks',
     made: 'RatingsPatternColumnsTasksMade', done: 'RatingsPatternColumnsDone' },

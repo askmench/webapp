@@ -20,19 +20,17 @@
      placed       those marks said as what they stand for, each page once in a line
    And what does: of (a page by its address), write (pages found or written, within one change), SEEN (who sees one, as SQL) */
 const mench = require('../interactions');
-const { INCLUDE, ENTITY } = require('../ids');
+const { INCLUDE, ENTITY } = require('../ids'), { means } = require('../theirwords');
 const N = Number, SAYS = require('../named')({ looked: 'LookedUpByAnAIModel' }), OPEN = (/** @type {string} */ col) => `(${col} IS NULL OR NOT ${SAYS.is(col)})`;      // a page only a model looked up, and one a person brought on
 const MOST = require('../numbers')({ address: 'CharactersInTheAddressOfAWebPage', name: 'CharactersInTheNameOfAWebPage', about: 'CharactersAboutAWebPage', pages: 'WebPagesCitedInAnAnswer',
   end: 'WebPagesNamedAfterAnAnswer', stands: 'WebPagesBehindAnAnswer' });      // pages: of one answer; end: those it cites in words that are not kept, named after the others; stands: those it does not cite itself
 
-// what says nothing of the page itself, only of how somebody came to it
-const TRACKING = /^(utm_[a-z]+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|_ga|_gl|ref_src|si)$/i;
-/** @param {any} address */
+/** An address as it is kept: without the place on the page, and without what only says how somebody came to it (utm_source, fbclid: a line of #KnowWhatOtherServicesMean, theirwords.js) @param {any} address */
 function canonical(address) {
   let u; try { u = new URL(String(address || '').trim()); } catch (e) { return ''; }
   if (!/^https?:$/.test(u.protocol) || !u.hostname || u.username || u.password) return '';
   u.hash = ''; u.hostname = u.hostname.toLowerCase();
-  for (const k of [...u.searchParams.keys()]) if (TRACKING.test(k)) u.searchParams.delete(k);
+  for (const k of [...u.searchParams.keys()]) if (means('came', k, true)) u.searchParams.delete(k);
   const out = u.toString().replace(/\?$/, '');
   return out.length <= MOST.address ? out : '';
 }

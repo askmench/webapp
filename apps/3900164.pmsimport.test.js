@@ -52,6 +52,8 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     assert.ok(sameName('John Smith', 'john  SMITH') && sameName('John Smith', 'John A. Smith') && sameName('José García', 'Jose Garcia') && sameName('Smith', 'John Smith') && sameName('', 'Anyone'));
     assert.ok(!sameName('John Smith', 'Jane Smith') && !sameName('John Smith', 'John Jones'));
     assert.ok(realEmail('a@stays.test') && !realEmail('abc123@guest.airbnb.com') && !realEmail('x@guest.booking.com') && !realEmail('noreply@host.com') && !realEmail('no-email@x.com') && !realEmail('a@example.com') && !realEmail(null));
+    assert.deepStrictEqual(['a@messages.homeaway.com', 'ab.c@m.expediapartnercentral.com', 'x@reply.guesty.com', 'qr5t@privaterelay.appleid.com', 'n/a@host.com', 'no_reply+7@host.com', 'x@host.invalid', 'NULL@host.com', 'x@mail-relay.host.com'].filter(realEmail), [], 'one a booking site or a mail service stands in with, and one that is nobody\'s');
+    assert.deepStrictEqual(['nora@vrbo-fans.com', 'test.kitchen@host.com', 'nonna@host.com', 'at@host.com', 'maria.invalida@host.com', 'guest@airbnb-lover.com'].filter(e => !realEmail(e)), [], 'a word inside a name says nothing');
     assert.ok(realPhone('+16045551234') && !realPhone('+10000000000') && !realPhone('+1111111111') && !realPhone(''));
   });
 

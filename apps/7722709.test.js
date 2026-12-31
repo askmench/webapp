@@ -6,6 +6,7 @@ const mark = (text, found, looked) => { const r = W.marked(text, found || [], lo
 
 test('an address is kept without what only says how somebody came to it', () => {
   assert.strictEqual(W.canonical('https://WWW.Example.com/a?utm_source=openai&id=3#top'), 'https://www.example.com/a?id=3');
+  assert.strictEqual(W.canonical('https://example.com/a?UTM_Campaign=x&fbclid=1&_ga=2&mc_eid=3&ref_src=tw&gl=us&ga=4&utm=5&ref=6&single=7'), 'https://example.com/a?gl=us&ga=4&utm=5&ref=6&single=7', 'what only says how somebody came to it goes, and nothing else');
   for (const no of ['ftp://example.com/x', 'https://user:pw@example.com/', 'javascript:alert(1)', '', 'https://example.com/' + 'x'.repeat(2100)]) assert.strictEqual(W.canonical(no), '', no);
 });
 

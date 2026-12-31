@@ -14,7 +14,8 @@
      tips    the page says what each choice says of itself, so it is sent the page
      values  a choice the code has no key for goes by the value of the link that places it: "3 hours" by 3, "Mondays" by 1. So another one, placed there
              on Mench with a number, is offered with no change to the code. ", default" after it: the one that holds where nothing was chosen
-     all     its choices are whichever entities stand there, each by its number: the code knows none of them (the companies that keep a domain's DNS, the emoji offered first)
+     all     its choices are whichever entities stand there, each by its number: the code knows none of them (the companies that keep a domain's DNS, the emoji offered first), or only some, by the keys it names
+             (the columns of Reviews, where what guests rate stands too)
      server  it is no menu of a page but a rule the server keeps (apps/7766231.js): the page is not sent it
    An app's own menus are in apps/<its id>.menus.js; what stands here belongs to several apps, or to none. */
 const mench = require('../interactions');

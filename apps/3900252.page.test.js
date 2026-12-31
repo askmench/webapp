@@ -4,7 +4,7 @@
 const assert = require('assert'), fs = require('fs'), path = require('path');
 let passed = 0; const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } };
 const read = f => fs.readFileSync(path.join(__dirname, f), 'utf8'), say = (h, t, ...v) => t.replace(/\{\}/g, () => v.shift());
-const lists = { ReviewCategories: ['Cleanliness', 'Location', 'Staff'], ReviewColumns: ['came', 'wrote', 'listing', 'rating', 'words', 'Cleanliness'], ReviewTrendBy: ['week', 'month', 'quarter'] };
+const lists = { ReviewCategories: ['Cleanliness', 'Accuracy', 'CheckIn', 'Communication', 'Location', 'Value', 'Comfort', 'Facilities', 'Staff'], ReviewColumns: ['came', 'wrote', 'listing', 'rating', 'words', 'Cleanliness'], ReviewTrendBy: ['week', 'month', 'quarter'] };
 // what the page shares, stood in for: whatever these parts call and no test here is about does nothing
 const has = { say, esc: x => String(x ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;'), n: String, low: x => String(x).toLowerCase(), W: x => x, Tx: say, Hx: say, urlOf: v => '/' + v, icon: x => '<' + x + '>', pfPill: () => '', ME: { kept: {} }, views: {}, saves: {}, windowOnce: f => f, dayOf: d => d.toISOString().slice(0, 10),
   menuChoices: l => (lists[l] || []).map(key => ({ key, name: key, about: '', cover: '' })), menuPairs: l => (lists[l] || []).map(k => [k, k]), menuSay: (l, k) => k, document: { addEventListener() {} } };

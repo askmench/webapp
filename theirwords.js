@@ -17,6 +17,7 @@ const MAY = { way: 'how a model is run', whole: 'an answer is sent whole or not 
   unproven: 'an address to send from is not proven', beyond: 'a sign-in does not reach that', quoted: 'the mail before begins', person: 'a page asks for a person', five: 'a rating is out of 5', ten: 'a rating is out of 10',
   machine: 'a file is for a machine', others: 'a folder is no reading', gemini: 'an activity is with Gemini', asked: 'an activity is a question', other: 'an activity is no question',
   wanted: 'a booking is asked for', booked: 'a booking is made', dates: 'the dates of a booking change', guests: 'how many guests come changes', status: 'the status of a booking changes', hush: 'no reply is needed', silent: 'a message has no words', robot: 'a machine sent it', hidden: 'a caller hides their number', stands: 'a license stands',
+  nobody: 'an address says nothing of whose it is', came: 'a part of an address says how somebody came',
   looks: 'an address only looks for something', finished: 'a task is finished', dropped: 'a task is off', begun: 'a task is under way' };
 const skill = require('./skills').reads({ [KEY]: { lines: Object.fromEntries(Object.values(MEANS).map(k => [k, ''])) } });
 /** In a test, which has no database, the words of a skill stand in as they were on the day each was written @param {string} key @param {() => { words: string, refs?: Record<string, any[]> }} [words] where a file of its own has them */
@@ -30,6 +31,8 @@ function means(what, text, whole = false) {
   if (!read.at.has(key)) read.at.set(key, phrases.pattern(phrases.listOf(said && skill.line(KEY, { ...MEANS, ...MAY }[what])), whole ? 'whole' : 'any'));
   const re = read.at.get(key); return !!re && re.test(phrases.flat(text));
 }
+/** Does the skill have that line? For what is safer left alone where nothing is said of it @param {keyof typeof MEANS | keyof typeof MAY} what */
+const says = what => skill.has(KEY) && !!skill.line(KEY, { ...MEANS, ...MAY }[what]);
 /** The phrases of a line as they are written, for what reads them where this file is not (a browser) @param {keyof typeof MEANS | keyof typeof MAY} what @returns {string[]} */
 const wordsOf = what => skill.has(KEY) ? phrases.listOf(skill.line(KEY, { ...MEANS, ...MAY }[what])) : [];
 /**
@@ -65,4 +68,4 @@ function of(key, { means: must = {}, may = {}, which: kinds }, test) {
     said: (kind, who) => (all(kind).find(its(who)) || { words: '' }).words
   };
 }
-module.exports = { means, wordsOf, of, stand, KEY };
+module.exports = { means, says, wordsOf, of, stand, KEY };
