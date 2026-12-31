@@ -153,7 +153,7 @@ day; what several apps share is in `docs/`.
 | 33292 | **Stats** `@stats`<br>an app | `33292.js` how many interactions are active, and the parts of that number: nodes and links, each by what it is; how many are archived, and how many both make<br>`33292.page.js` the same as a page, in one column<br>`33292.css` its styles<br>tests: `33292.test.js` |
 | 3895642 | **Who to Follow** `@WhoToFollow`<br>a hidden app | `3895642.js` the entities a member does not follow yet, best first<br>`3895642.page.js` its part of the page<br>`3895642.css` its styles |
 | 42819 | **New Entity** `@NewEntity`, born `@newsource`<br>a hidden app | `42819.page.js` the window a new entity is made in<br>`42819.page.app.js` the window a new app is made in, without code, for whoever may (`@MayMakeApps`)<br>`42819.css` its styles |
-| 44335 | **Tree Map** `@TreeMap`<br>a hidden app, and an entry of an intent's dropdown | `44335.page.js` the window that shows the whole tree of an intent<br>`44335.css` its styles |
+| 44335 | **Tree Map** `@TreeMap`<br>a hidden app, and an entry of an intent's dropdown | `44335.page.js` the window that shows the whole tree of an intent<br>`44335.page.build.js` the builder in that window: parts written, pasted, moved, what each asks, a check of what would trip a reader, and Publish<br>`44335.js` the tree as its builder has it, and a whole draft written as one<br>`44335.css` their styles<br>`44335.test.js`<br>`44335.md` |
 
 ## The other entities with files here
 

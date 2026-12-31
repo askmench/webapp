@@ -1,6 +1,7 @@
   /* Tree Map: the whole tree of an intent in one window, every intent it leads to, nested as the author ordered them. An intent reached from two
      places sits under the first and is named again where it is reached once more. A press on an intent opens it. */
   async function treeMap(tag, entry) {
+    tbdHead = entry;
     const d = dialog(entry.name, coverIcon(entry.cover, 'circle'), '<p class="say dim">' + Hx('SayReadingTheTree0b5u', "Reading the tree…") + '</p>' + dlgEnd(''), {});
     d.classList.add('wide');
     const t = await get('/api/tree/' + encodeURIComponent(tag));
@@ -22,7 +23,7 @@
     d.querySelector('form').innerHTML = '<h2>' + coverIcon(entry.cover, 'circle') + '<span>' + esc(entry.name) + '</span></h2>'
       + '<p class="say">' + Hx('SayDeepStartingAt28xb', "{}, {} deep, starting at {}.", '' + n(t.count) + (t.count === 1 ? ' ' + Hx('SayIntent7tbu', "{intent}") : ' ' + Hx('SayIntents4ffu', "{intents}")), '' + (deepest + 1) + (deepest ? ' ' + Hx('SayLevels8jb1', "levels") : ' ' + Hx('SayLevel5bp8', "level")), '<b>#' + esc(t.root) + '</b>')
       + (t.steps ? ' ' + Hx('SayAReaderGoesThrough8ah2', "A reader goes through {}.", '' + (t.steps[0] === t.steps[1] ? n(t.steps[0]) : Hx('SayAtLeastAndAtMost8von', "at least {} and at most {}", (n(t.steps[0])), (n(t.steps[1])))) + (t.steps[1] === 1 ? ' ' + Hx('SayIntent7tbu', "{intent}") : ' ' + Hx('SayIntents4ffu', "{intents}")) + (t.choices && t.choices[1] ? ' ' + Hx('SayAndMakesAtTheIntentsMarkedWithWhatTheyChoose836e', "and makes {}, at the {intents} marked with what they choose by", '' + (t.choices[0] === t.choices[1] ? n(t.choices[0]) : Hx('SayTo22du', "{} to {}", (n(t.choices[0])), (n(t.choices[1])))) + (t.choices[1] === 1 ? ' ' + Hx('SayChoice4ead', "choice") : ' ' + Hx('SayChoices7624', "choices"))) : '')) : '') + (t.more ? ' ' + Hx('SayOnlyTheFirstAreShown13ki', "Only the first {} are shown.", n(t.count)) : '') + '</p>'
-      + '<p class="treebtns"><button type="button" class="btn line small" data-tree-all="1">' + Hx('SayOpenAll', "Open all") + '</button><button type="button" class="btn line small" data-tree-all="0">' + Hx('SayCloseAll', "Close all") + '</button></p>'
+      + '<p class="treebtns">' + (ME && root && !root.closed && (given('MayChangeIntents') || root.author.handle === ME.handle) ? '<button type="button" class="btn small" data-tree-build="' + esc(t.root) + '">' + Hx('SayBuild', "Build") + '</button>' : '') + '<button type="button" class="btn line small" data-tree-all="1">' + Hx('SayOpenAll', "Open all") + '</button><button type="button" class="btn line small" data-tree-all="0">' + Hx('SayCloseAll', "Close all") + '</button></p>'
       + '<ul class="tree" role="tree">' + (root ? node(root) : '') + '</ul>' + dlgEnd('');
   }
   document.addEventListener('click', e => {

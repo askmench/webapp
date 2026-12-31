@@ -438,6 +438,15 @@ async function publish(pool, q, { site, me, text, hashtag, edit, language, optio
   if (edit && editRules.changed) editRules.changed(Number(edit));
   return out;
 }
+// Several intents written as one: `work(write, run)` writes each with `write`, which takes what writeOne takes, and may read in the same
+// transaction with `run`. All of them stand or none does, and each change of one that was there is heard once they do
+async function publishTogether(pool, work) {
+  const edits = [];
+  const out = await together(pool, async run => { edits.length = 0; return work(async x => { const r = await writeOne(run, x); if (x.edit) edits.push(Number(x.edit)); return r; }, run); })
+    .catch(e => { throw e.code === '23505' ? taken(Sx('SayThatHashtagIsTakenChooseAnother7yzm', "That {hashtag} is taken. Choose another")) : e; });
+  if (editRules.changed) edits.forEach(id => editRules.changed(id));
+  return out;
+}
 
 const SUGGESTS = require('./numbers')({ shown: 'NamesSuggestedWhileTyping', weighed: 'NamesWeighedWhileTyping', known: 'RankOfWhatEverybodyKnows' });
 /* ---------- suggestions while typing @ or # ---------- */
@@ -473,4 +482,4 @@ async function suggest(q, sign, text, me, { reads = 'true', names = [], among = 
   return best.map(p => ({ sign: '#', name: p.hashtag, title: (p.title || '').slice(0, 80) }));
 }
 
-module.exports = { inert: Mench.inert, namesIn, KIND, MOST, INTENT, REMOVAL, INCLUDE, Say, Refuse, REF, PICTURE, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, randomTag, clean, lookup, named, bare, titled, types, parse, preview, publish, writeOne, appNamed, suggest, languages, tongue, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };
+module.exports = { inert: Mench.inert, namesIn, KIND, MOST, INTENT, REMOVAL, INCLUDE, Say, Refuse, REF, PICTURE, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, randomTag, clean, lookup, named, bare, titled, types, parse, preview, publish, publishTogether, writeOne, appNamed, suggest, languages, tongue, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };

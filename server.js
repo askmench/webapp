@@ -2304,6 +2304,7 @@ const drive = require('./apps/5990204')({ pool, q, pub, LIMITS, OPEN, GRANTED, F
 const IS_FILE = () => `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_in = ANY('{${Object.values(FILE_KIND).join(',')}}') AND k.entity_out = u.id AND k.entity_type = ${pub.INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL)`;
 const { createdBy } = require('./apps/5736954')({ IS_FILE, ownWords, q });      // Recently Created
 const discover = require('./apps/44328')({ pool, q, pub, LIMITS, OPEN, GRANTED, IS_FILE, noise, perStart: () => born.idOf(q, 'ViewPerStart'), sign: () => agreements.formId(), signature: body => agreements.compose(body), onSale: (run, root, id) => invoices.onSale(run, root, id) });      // walking a tree: start, next, skip, choose; once, or once per start
+const treeBuild = require('./apps/44335')({ q, pub, idsOf: born.idsOf, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), bodiesFor, forms: async () => ((await listUnder(ID.FORMS)) || { items: [] }).items, asks: discover.ASKS, within: (...a) => readers.within(...a), write: writeTogether });      // a tree read with what each intent asks, and a draft of it written as one
 // the task manager: tasks are intents that reference @todo, their states links of the four types under @TaskStatus
 // (apps/3897375.js) AI Usage over a stretch of time: a member's own numbers, added up over the range the page asks for by their
 // own clock. The choices are Mench's (@TimeRange, apps/3904641.js), and the page is answered with them, so it writes none of them
@@ -3360,6 +3361,7 @@ const DOORS = new Map(Object.entries({
     'msg/call': async (site, me, body) => { const done = await messaging.call(site, me, body); if (done && done.ok) await keeps.keep(site, me, 'phone', body.my).catch(e => console.error('[msg] the phone for calls was not kept: ' + quiet(e))); return done; }, 'msg/line': (site, me, body) => messaging.line(site, me, body)
   },
   here: {
+    'treemap/publish': (site, me, body) => asApp('TreeMap', () => treeBuild.publish(site, me, body)),      // a tree built in Tree Map, its draft written as one
     keys: keysDo, connect: agentAnswered, pins: (site, me, body) => leftMenus.pin(site, me, body),      // an intent, an entity or an app, pinned in the member's own left menu or unpinned
     leftmenu: async (site, me, body) => { const at = await menuSite(site, body.site); return body.as ? leftMenus.seen(at, me, body) : leftMenus.save(at, me, body); },      // a left menu, saved or reset: a member's own, a space's or a site's; or, with `as`, what somebody would have with it
     'media/lock': (site, me, body) => locking.lock(site, me, body.files),
@@ -3564,6 +3566,7 @@ const READS = new Map(Object.entries({
     contextserver: async (site, me, arg) => arg('give') ? told(ctxServer.give(site, me, { for: arg('for') || '', about: arg('about') || '', key: arg('key') || '' })) : me.viaKey ? { signin: true } : arg('works') ? ctxServer.works(me) : ctxServer.page(site, me, { key: arg('key') || 0 })      // what a key of the member is given (give=1), or the member's own page
   },
   here: {
+    'treemap/build': (site, me, arg) => told(treeBuild.page(site, me, arg('intent') || '')),      // a tree as its builder has it (apps/44335.js)
     mydata: (site, me) => told(myData.state(site, me)), 'mydata/chats': (site, me, arg) => told(myData.chats(me, some(arg, 'before', 'n'))), 'mydata/memory': (site, me) => told(myData.memory(site, me)), 'mydata/erase': (site, me, arg) => told(erasing.preview(me, arg('entity'))), 'mydata/chat': (site, me, arg) => told(myData.conversation(site, me, arg('intent'))),
     goals: (site, me, arg) => told(goals.page(me, some(arg, 'space', 'who', 'add', 'like'))), businessmodel: (site, me, arg) => told(canvas.page(me, some(arg, 'space', 'from'))),
     shareresults: (site, me) => shareApp.page(site, me),
@@ -3669,6 +3672,35 @@ async function writeIntent(site, me, body, how = {}) {
   return { ok: true, ...done };
 }
 const firstTree = require('./apps/44403.first')({ q, write: writeIntent, one: pub.writeOne, Say: pub.Say });
+/* Several intents of one member written as one, or none of them (the tree builder, apps/44335.js), each by the rules of one written
+   alone. `checks` are their words as they will be, with the number of the one each changes: what is asked of them is asked first,
+   and the hour has room for all of them or none is written. `work(write, run)` writes each with write(text, { edit, hashtag }) in
+   one transaction, and what follows each is done once all of them stand */
+async function writeTogether(site, me, checks, work) {
+  const fresh = await isFresh(me);
+  for (const { text, edit } of checks) {
+    const no = await paypalRefused(site, text); if (no) throw new pub.Say(no);
+    if (fresh && pub.namesIn(text, '@').size > MAY.freshNamed) throw new pub.Say(Sx('SayANewAccountNamesEntitiesInAnIntentAtMostForI2the', "A new account names {} {entities} in {an intent} at most, for its first {} days", MAY.freshNamed, MAY.freshDays));
+    await social.guard(me, text, edit);
+    await loopCheck(me, text, edit);
+  }
+  const news = checks.filter(c => !c.edit).length;
+  if (!may(me, 'MayGoPastLimits') && !mayIntent(me.id, MAY.intents - checks.length + 1, checks.length)) throw tell(429, Sx('SayThisWritesIntentsAndAnHourHoldsAtMostPublish8wg8', "This writes {} {intents}, and an hour holds {} at most. Publish some of it first, or try again a little later", checks.length, MAY.intents));
+  if (fresh && news && !freshDid(me.id + ':intent', MAY.freshIntents - news + 1, news)) throw tell(429, Sx('SayANewAccountWritesIntentsAnHourAtMostForItsFi55r6', "A new account writes {} {intents} an hour at most, for its first {} days. Try again a little later", MAY.freshIntents, MAY.freshDays));
+  /** @type {any[]} */ let written = [];
+  const out = await pub.publishTogether(pool, (one, run) => {
+    written = [];
+    return work(async (text, { edit = null, hashtag } = {}) => {
+      const kept = edit ? [] : await readers.due(text, me, run);      // a reply that does not say who reads it, as with one written alone
+      const r = await one({ site, me, text: kept.length ? text.replace(/\s+$/, '') + '\n' + kept.map(x => x.line).join('\n') : text, hashtag, edit });
+      written.push({ ...r, edit });
+      return { ...r, edit };
+    }, run);
+  });
+  beat.at = 0;
+  for (const done of written) await sets.after(done.edit ? 'WhenAnIntentIsChanged' : 'WhenAnIntentIsWritten', { site, me, done, sure: false });
+  return out;
+}
 // a direct message to one or more members: an intent limited to them and its writer
 async function sendMessage(site, me, body) {
   if (!mayMessage(me.id)) throw tell(429, Sx('SayThatIsALotOfMessagesInOneHourTryAgainALittle403v', "That is a lot of {messages} in one hour. Try again a little later"));

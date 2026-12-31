@@ -785,5 +785,7 @@
   "TimesABusyWebsiteIsAskedAgain": 3,
   "IdeasUnderOnePartOfAWebsite": 400,
   "WebsitePagesNotedAnHour": 3000,
-  "WebsitesLookedAtInOneGo": 20
+  "WebsitesLookedAtInOneGo": 20,
+  "ChoicesOnOnePage": 12,
+  "IntentsInOneDraft": 200
 }
