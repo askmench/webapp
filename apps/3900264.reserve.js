@@ -68,7 +68,7 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
     }
     const conns = [...memo.values()].filter(Boolean).map(w => ({ handle: w.handle, name: w.name, app: w.app, perm: w.perm, mine: w.mine, can: usable(w) }));
     listings.sort((x, y) => (y.genie - x.genie) || (y.active - x.active));      // the ones Reservations shows come first, in the order of their names
-    const out = { ok: true, can: listings.length > 0, listings: listings.slice(0, 1500), connections: conns, statuses: ['confirmed', 'reserved', 'awaiting_payment', 'inquiry'],
+    const out = { ok: true, can: listings.length > 0, listings: listings.slice(0, 1500), connections: conns, statuses: [...new Set([...memo.values()].filter(Boolean).flatMap(w => w.books.statuses))],
       why: listings.length ? '' : whyNot([...blocked.values()]) };
     const src = query.from ? P.booking(query.from) : null;
     if (src) out.from = { h: src.h, code: src.code, guest: src.guest, listing: src.listing ? src.listing.h : '', in: src.in, out: src.out, nights: src.nights, guests: src.guests, cur: src.cur, fare: src.fare, cleaning: src.cleaning,
@@ -120,7 +120,7 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
     const seen = { kind, listing: { h: l.h, t: l.t, parent: l.parent }, connection: { handle: way.handle, name: way.name, app: way.app }, in: a, out: b, nights, guests: { adults, children, infants, pets }, guest: shown, cur: l.cur };
     if (kind === 'guest') {
       if (!shown) throw new Say(Sx('SaySayWhoTheGuestIs', "Say who the {guest} is"));
-      const status = way.books.statuses.includes(body.status) ? body.status : 'confirmed', fare = money(body.fare), cleaning = money(body.cleaning), skip = body.skip && typeof body.skip === 'object' ? { calendar: !!body.skip.calendar, terms: !!body.skip.terms } : {};
+      const status = way.books.statuses.includes(body.status) ? body.status : way.books.statuses[0], fare = money(body.fare), cleaning = money(body.cleaning), skip = body.skip && typeof body.skip === 'object' ? { calendar: !!body.skip.calendar, terms: !!body.skip.terms } : {};
       if (Number.isNaN(fare) || Number.isNaN(cleaning)) throw new Say(Sx('SayWriteAnAmountAsANumberLike4507twk', "Write an amount as a number, like 450"));
       Object.assign(want, { status, source: 'Mench', skip, ...(fare !== null ? { fare } : {}), ...(cleaning !== null ? { cleaning } : {}) });
       Object.assign(seen, { status, fare, cleaning, skip });

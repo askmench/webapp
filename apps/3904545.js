@@ -39,6 +39,7 @@
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { PmsError } = require('./43017');
+const fieldsOf = require('./3900164.theirfields'), F = fieldsOf(fieldsOf.REST, { takes: 'a PriceLabs listing takes' });      // which of its fields can be changed from Mench
 const N = Number;
 
 /* ---------- PriceLabs' answers ---------- */
@@ -172,9 +173,9 @@ function on(a) {
   // is how the key is tried. It has no name of its own.
   const account = async client => ({ id: client.ring, name: '', raw: { listings: (await client.listings()).length } });
 
-  // What a member may change from Mench, by the model's keys: what each is, and how PriceLabs calls it.
+  // What a member may change from Mench, by the model's keys: what each is, a line for each in #KnowWhichFieldOfAServiceIsWhich, and how PriceLabs calls it.
   const settings = {
-    fields: [{ key: 'BasePrice', is: 'price' }, { key: 'MinPrice', is: 'price' }, { key: 'MaxPrice', is: 'price' }, { key: 'PriceSync', is: 'flag' }].map(f => ({ ...f, as: a.calls('Listings', f.key) })).filter(f => f.as),
+    get fields() { return F.takes('takes').map(f => ({ ...f, as: a.calls('Listings', f.key) })).filter(f => f.as); },
     // the listing as PriceLabs holds it right now, in the one shape, or null when it no longer has it
     read: async (client, id) => { const at = whereOf(id); if (!at) return null; return listing(await client.one(at)); },
     // `what`: { base, min, max, push_enabled }, only the ones that change

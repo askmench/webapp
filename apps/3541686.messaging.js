@@ -144,7 +144,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   // A text that was sent is looked at again a little later: when it did not arrive, the thread says so.
   function follow(connId, our, their, sid) {
     for (const ms of [20000, 150000].map(x => x * pace)) later(async () => {
-      try { const client = await pms.clientFor(connId), m = await client.message(sid); if (m && (m.status === 'failed' || m.status === 'undelivered')) await writeTwilio(connId, our, their, { texts: [m] }); }
+      try { const client = await pms.clientFor(connId), m = await client.message(sid); if (m && T.means('lost', m.status)) await writeTwilio(connId, our, their, { texts: [m] }); }
       catch (e) { /* the next look at the account tells it */ }
     }, ms);
   }
@@ -192,7 +192,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       const m = await ask(() => client.send({ from: our, to: their, body: text }).catch(e => { if (N(e && e.code) === 21610) reach.textStop(r.conn.id, their).catch(() => {}); throw e; }));
       if (!m || !m.sid) throw new Say(Sx('SayTwilioDidNotSayItTookTheText', "{Twilio} did not say it took the text"));
       await reach.textStop(r.conn.id, their, false).catch(() => {});      // it went: a STOP noted before is over
-      await writeTwilio(r.conn.id, our, their, { texts: [{ ...m, direction: 'outbound-api', from: our, to: their, body: text, date_sent: m.date_sent || new Date(now()).toUTCString(), status: m.status === 'failed' || m.status === 'undelivered' ? m.status : 'sent' }] }, me.id);
+      await writeTwilio(r.conn.id, our, their, { texts: [{ ...m, direction: 'outbound-api', from: our, to: their, body: text, date_sent: m.date_sent || new Date(now()).toUTCString(), status: T.means('lost', m.status) ? m.status : 'sent' }] }, me.id);
       follow(r.conn.id, our, their, m.sid);
       log('[msg] member ' + me.id + ' sent a text through connection ' + r.conn.id);
       const head = await headOf(r, 'PMSTexts', our + '|' + their);
@@ -252,10 +252,10 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     const c = await ask(() => client.ring({ from: our, first: my, then: to }));
     if (!c || !c.sid) throw new Say(Sx('SayTwilioDidNotSayItPlacedTheCall', "{Twilio} did not say it placed the call"));
     // told in the thread when it has ended: the leg that rang the other side is the call, written in the name of whoever made it
-    const connId = t.r.conn.id, by = me.id, look = async () => { const legs = await client.legsOf(c.sid), done = legs.filter(l => ['completed', 'busy', 'failed', 'no-answer', 'canceled'].includes(l.status)); if (!done.length) return (await client.callBy(c.sid) || {}).status;
+    const connId = t.r.conn.id, by = me.id, look = async () => { const legs = await client.legsOf(c.sid), done = legs.filter(l => T.means('over', l.status)); if (!done.length) return (await client.callBy(c.sid) || {}).status;
       await writeTwilio(connId, our, their, { calls: done.map(l => ({ ...l, way: 'out', first: c.sid, from: our, to: their })) }, by); moved(); return 'written'; };
     let ended = false;
-    for (const ms of [45000, 180000, 600000, 1800000, 3900000].map(x => x * pace)) later(async () => { if (ended) return; try { const s = await look(); if (s === 'written' || ['completed', 'busy', 'failed', 'no-answer', 'canceled'].includes(s)) ended = true; } catch (e) { /* the next look at the account tells it */ } }, ms);
+    for (const ms of [45000, 180000, 600000, 1800000, 3900000].map(x => x * pace)) later(async () => { if (ended) return; try { const s = await look(); if (s === 'written' || T.means('over', s)) ended = true; } catch (e) { /* the next look at the account tells it */ } }, ms);
     log('[msg] member ' + me.id + ' placed a call through connection ' + connId);
     return { ok: true, thread: String(body.thread).replace(/^#/, ''), state: String(c.status || 'queued') };
   }
@@ -441,7 +441,6 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   const stat = new Map();                                    // connection → { calls, last, written } while the server runs
   const counted = connId => { const s = stat.get(connId) || { calls: 0, last: 0, written: 0 }; if (stat.size > 2000) stat.clear(); stat.set(connId, s); s.calls++; s.last = now(); return s; };
   const NO = (status = 404) => ({ status, type: 'text/plain; charset=utf-8', body: '' });
-  const ENDED = new Set(['completed', 'busy', 'failed', 'no-answer', 'canceled']);
   const PARTS = new Set(['sms', 'fate', 'voice', 'screen', 'take', 'dial', 'talk', 'wait']);
   async function hooked(token, part, method, headers, raw, query, search = '') {
     if (!/^[0-9a-f]{48}$/.test(String(token || ''))) return NO();
@@ -480,7 +479,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     // whoever picks up hears first what it is, and presses a key to take it (asked on their side of the call, while the caller still hears it ring)
     if (part === 'screen') { const of = assistant.serves(r.conn), [co] = await mench.entities(q, { id: of.includes(N(query && query.for)) ? N(query.for) : of[0] || 0 }, 'name, handle'), name = (co && (co.name || co.handle)) || ''; return TWIML(T.key(hookAt(token, 'take'), query && query.danger ? Sx('SayUrgentSomebodyOnThePhoneForSaysThereIsDanger5n2p', "Urgent. Somebody on the phone for {} says there is danger. Press any key to take the call.", name) : Sx('SayACallForPressAnyKeyToTakeIt233i', "A call for {}. Press any key to take it.", name))); }
     if (part === 'take') return TWIML('');
-    const l = lineOf(st, our), sid = String(P.CallSid || ''), ears = assistant.calls(l), over = ENDED.has(String(P.CallStatus || ''));      // (over: whoever called has hung up)
+    const l = lineOf(st, our), sid = String(P.CallSid || ''), ears = assistant.calls(l), over = T.means('over', P.CallStatus);      // (over: whoever called has hung up)
     if (part === 'talk') return TWIML(await assistant.talk(connId, token, our, their, sid, String(P.SpeechResult || ''), query || {}, over));
     if (part === 'wait') return TWIML(await assistant.goOn(connId, token, our, their, sid, query || {}));
     if (part === 'voice') {
@@ -489,7 +488,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       return TWIML(T.ring(l.voiceTo, { to: hookAt(token, 'dial'), screen: ears ? hookAt(token, 'screen') + '?for=' + (await assistant.answersFor(r.conn, l)) : '', seconds: RINGS.seconds }));
     }
     // dial: how the passing on came out. (whoever picked up and pressed no key was connected to nobody: Twilio says so beside the status)
-    const how = String(P.DialCallStatus || ''), took = P.DialBridged === undefined ? how === 'completed' || how === 'answered' : P.DialBridged === 'true', secs = N(P.DialCallDuration) || 0, again = !!(query && query.again);
+    const how = String(P.DialCallStatus || ''), took = P.DialBridged === undefined ? T.means('taken', how) : P.DialBridged === 'true', secs = N(P.DialCallDuration) || 0, again = !!(query && query.again);
     const wrote = !sid || !our || !their || (again && !took) ? Promise.resolve() : new Promise(done => later(() => writeTwilio(connId, our, their, { calls: [{ sid, direction: 'inbound', from: their, to: our, status: 'completed', start_time: new Date(now() - secs * 1000).toUTCString(), duration: secs, way: 'in', legs: [{ status: took ? 'completed' : how === 'completed' ? 'no-answer' : how || 'no-answer', duration: took ? Math.max(1, secs) : 0 }] }] })
       .then(res => { if (res && res.interactions) { s.written++; moved(); } }, e => log('[msg] a call for connection ' + connId + ' was not written: ' + String(e && e.message).slice(0, 160))).then(done), 0));
     if (took || over) return TWIML(T.hangup());

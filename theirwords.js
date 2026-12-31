@@ -18,7 +18,7 @@ const MAY = { way: 'how a model is run', whole: 'an answer is sent whole or not 
   machine: 'a file is for a machine', others: 'a folder is no reading', gemini: 'an activity is with Gemini', asked: 'an activity is a question', other: 'an activity is no question',
   wanted: 'a booking is asked for', booked: 'a booking is made', dates: 'the dates of a booking change', guests: 'how many guests come changes', status: 'the status of a booking changes', hush: 'no reply is needed', silent: 'a message has no words', robot: 'a machine sent it', hidden: 'a caller hides their number', stands: 'a license stands',
   nobody: 'an address says nothing of whose it is', came: 'a part of an address says how somebody came',
-  looks: 'an address only looks for something', finished: 'a task is finished', dropped: 'a task is off', begun: 'a task is under way' };
+  looks: 'an address only looks for something', deployed: 'a deploy is over', mark: 'a Google event is a mark of its own', written: 'a Google calendar can be written to', finished: 'a task is finished', dropped: 'a task is off', begun: 'a task is under way' };
 const skill = require('./skills').reads({ [KEY]: { lines: Object.fromEntries(Object.values(MEANS).map(k => [k, ''])) } });
 /** In a test, which has no database, the words of a skill stand in as they were on the day each was written @param {string} key @param {() => { words: string, refs?: Record<string, any[]> }} [words] where a file of its own has them */
 const stand = (key, words = () => require('./theirwords.test.json')[key]) => { const t = /\.test\.js$/.test(process.argv[1] || '') ? words() : null; if (t) require('./skills').put(key, t.words, t.refs, true); };

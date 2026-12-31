@@ -20,16 +20,19 @@ const { AIRBNB, BOOKING, VRBO } = require('../ids'), M = require('./3900164.pmsm
 // What Guesty calls a thing, and what that is on Mench: the skill #KnowWhatGuestyMeans, a line for each (theirwords.js). A word that begins to be
 // said otherwise is added there. No list of Guesty's words is typed here: only the names of its lines
 const G = require('../theirwords').of('KnowWhatGuestyMeans', {
-  which: { channel: 'booked through', built: 'a listing is', status: 'a reservation is', rated: 'a guest rates', closed: 'a night is closed by' },
-  means: { booked: 'a night is booked', finished: 'a task is finished', off: 'a task is called off', working: 'a task is under way',
+  which: { channel: 'booked through', built: 'a listing is', status: 'a reservation is', rated: 'a guest rates', closed: 'a night is closed by', shut: 'a night is closed for', state: 'a reservation is made as', ended: 'a reservation is ended by', call: 'a call is about' },
+  means: { booked: 'a night is booked', itself: 'a night is closed by a rule', gone: 'a call says that it is gone', folio: 'a call is about money alone', refused: 'a call it may refuse to make', finished: 'a task is finished', off: 'a task is called off', working: 'a task is under way',
     guest: 'a message is from the guest', host: 'a message is from the host', alone: 'a message is for the host alone', log: 'a message is a line of the log',
     number: 'a field holds a number', date: 'a field holds a date', booking: 'a field belongs to a reservation',
     exempt: 'a license form asks for an exemption', first: 'a license form asks for the first name', last: 'a license form asks for the last name', reg: 'a license form asks for a registration',
     ends: 'a license form asks for its last day', address: 'a license form asks for an address', license: 'a license form asks for its number' },
   may: { yes: 'a field holds yes or no' } }, () => require('./43017.words.test.json'));
 // Which name of Guesty's fills which field here: the skill #KnowWhichFieldOfGuestyIsWhich, a line for each (apps/3900164.theirfields.js). What is typed below is only what no name alone says
-const F = require('./3900164.theirfields')('KnowWhichFieldOfGuestyIsWhich', { listing: 'a listing has', reservation: 'a reservation has', person: 'somebody has', address: 'their address has', owner: 'an owner has', team: 'a colleague has', guest: 'a guest has', task: 'a task has', complex: 'a complex has', account: 'the account has' });
+const F = require('./3900164.theirfields')('KnowWhichFieldOfGuestyIsWhich', { listing: 'a listing has', takes: 'a listing takes', reservation: 'a reservation has', person: 'somebody has', address: 'their address has', owner: 'an owner has', team: 'a colleague has', guest: 'a guest has', task: 'a task has', complex: 'a complex has', account: 'the account has' });
 const PAGE_OF = { [AIRBNB]: 'airbnb', [BOOKING]: 'booking', [VRBO]: 'vrbo' };      // the booking sites whose page of a listing is known by its id there
+const MENU = require('./3900264.menus');      // what a person chooses from when a booking is made or ended and a night is closed
+/** What Guesty calls each choice of a menu, by the key the code has for it: only those that stand on a line of that kind @param {string} kind @param {Record<string, string>} menu @returns {Record<string, string>} */
+const called = (kind, menu) => Object.fromEntries(Object.entries(menu).filter(([k]) => k !== '_').map(([k, born]) => [k, G.said(kind, born)]).filter(([, word]) => word));
 const CLOSED = Object.fromEntries(Object.entries(require('./7664904.menus').MultiCalendarBlocks).filter(([k]) => k !== '_').map(([k, born]) => [String(born).toLowerCase(), k]));      // why a night is closed, by the entity that says it
 
 const BASE = 'https://open-api.guesty.com/v1', TOKEN_URL = 'https://open-api.guesty.com/oauth2/token';
@@ -629,11 +632,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   };
 
   /* ---------- both ways: what Mench changes at Guesty, and what Guesty tells Mench ---------- */
-  // What may be changed at Guesty from Mench. For a listing: the fields his own sheet has changed there for years (title,
-  // summary, check-in and check-out time, occupancy, size, cleaning fee, deposit, shortest and longest stay), the rest
-  // of its public description and what its cleaners are told, which Guesty's API lists, two more of its fees, and its address. [what it is, whether it must hold something]; where it sits in Guesty's listing is where it is read (F)
-  const LISTING_WRITES = { Title: ['words', true], Nickname: ['words', true], Address: ['words', true], Summary: ['words'], Space: ['words'], GuestAccess: ['words'], Neighborhood: ['words'], Transit: ['words'], ListingNotes: ['words'], HouseRules: ['words'], GuestInteraction: ['words'], CleaningInstructions: ['words'],
-    CheckInTime: ['time', true], CheckOutTime: ['time', true], Accommodates: ['whole', true], Area: ['number', true], CleaningFee: ['number', true], SecurityDeposit: ['number', true], ExtraPersonFee: ['number', true], GuestsIncluded: ['whole', true], MinNights: ['whole', true], MaxNights: ['whole', true] };
+  // What may be changed at Guesty from Mench is what a listing takes there: a line for each field in #KnowWhichFieldOfGuestyIsWhich, with what it has to hold (F.takes). Where it sits in Guesty's listing is where it is read
   /* An address is changed by itself, since Guesty keeps it with its place on the map and takes neither without the other. It is asked where the new words are, so the pin follows them, and what else the address says (the unit, the
      floor) stays. What is shown of it before a booking follows where it was the same address, and stays where it was another */
   async function moves(c, id, full) {
@@ -656,12 +655,12 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     return out;
   };
   const writes = { Listings: {
-    fields: Object.entries(LISTING_WRITES).map(([key, [is, must]]) => ({ key, is, must: !!must })),
+    get fields() { return F.takes('takes'); },
     // set: { a field's key → its new value, as text }; an empty description is taken back. What Guesty holds afterwards is read again (`read`), never assumed
     send: async (c, id, { Address, ...set }) => {
-      const body = {};
+      const body = {}, takes = new Map(F.takes('takes').map(f => [f.key, f.is]));
       if (Address) await moves(c, id, Address);      // (first: where Guesty finds no such place, nothing of the change is sent)
-      for (const [key, v] of Object.entries(set)) { const w = LISTING_WRITES[key], at = w && F.name('listing', key); if (at) put(body, at, w[0] === 'words' || w[0] === 'time' ? String(v) : N(v)); }
+      for (const [key, v] of Object.entries(set)) { const is = takes.get(key), at = is && F.name('listing', key); if (at) put(body, at, is === 'words' || is === 'time' ? String(v) : N(v)); }
       if (Object.keys(body).length) await c.send('PUT', '/listings/' + encodeURIComponent(id), body);
     },
     read: oneListing, reads: someListings },
@@ -777,7 +776,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       ...(w.guestId ? { guestId: String(w.guestId) } : w.guest ? { guest: guestOf(w.guest) } : {}) };
   };
   const books = {
-    born: 'Reservations', statuses: ['confirmed', 'reserved', 'awaiting_payment', 'inquiry'], owners: 'HomeOwners', guests: 'Guests',
+    born: 'Reservations', get statuses() { return Object.keys(called('state', MENU.NewReservationStates)); }, owners: 'HomeOwners', guests: 'Guests',
     // A guest's booking. want: { listing, in, out, status, adults, children, infants, pets, guestId | guest: { first, last, email, phone },
     // fare, cleaning, skip: { calendar, terms }, source }. Gives { id, code, status } as Guesty made it.
     async make(c, want) {
@@ -785,7 +784,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       if (!body.guestId && !body.guest) throw new PmsError(Sx('SayGuestyWasNotToldWhoTheGuestIs', "{Guesty} was not told who the {guest} is"), { kind: 'error' });
       if (!books.statuses.includes(want.status)) throw new PmsError(Sx('SayGuestyDoesNotMakeAReservationInThatState', "{Guesty} does not make {a reservation} in that state"), { kind: 'error' });
       const fare = want.fare === undefined || want.fare === null || want.fare === '' ? null : N(want.fare), cleaning = want.cleaning === undefined || want.cleaning === null || want.cleaning === '' ? null : N(want.cleaning), skip = want.skip || {};
-      return madeOf(await c.send('POST', '/reservations-v3', { ...body, status: want.status, source: String(want.source || 'Mench').slice(0, 50),
+      return madeOf(await c.send('POST', '/reservations-v3', { ...body, status: called('state', MENU.NewReservationStates)[want.status], source: String(want.source || 'Mench').slice(0, 50),
         ...(fare !== null && fare >= 0 ? { accommodationFare: fare } : {}), ...(cleaning !== null && cleaning >= 0 ? { cleaningFee: cleaning } : {}),
         ...(skip.calendar ? { ignoreCalendar: true } : {}), ...(skip.terms ? { ignoreTerms: true, ignoreBlocks: true } : {}) }, { plain401: true }));
     },
@@ -801,8 +800,8 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     },
   };
   // and one of one's own given other nights or another home, ended or charged for more, and nights closed by hand (apps/43017.change.js). `reasons`: what Guesty calls each reason a night is closed for
-  books.changes = require('./43017.change')({ one: one.Reservations, status: statusOf, closed: closedBy, booked: letter => G.means('booked', letter) });
-  books.reasons = { maintenance: 'Maintenance', owner: 'Owner block', hold: 'Do not sell', emergency: 'Emergency out of order', other: 'Other' };
+  books.changes = require('./43017.change')({ one: one.Reservations, status: statusOf, closed: closedBy, booked: letter => G.means('booked', letter), itself: letter => G.means('itself', letter), enders: () => called('ended', MENU.ReservationChangeBy) });
+  Object.defineProperty(books, 'reasons', { enumerable: true, get: () => called('shut', MENU.BlockReasons) });
   // What Guesty holds in one listing's custom fields at this moment, by each of its two routes, and the fields its account
   // defines (a value set in Guesty did not reach Mench; the audit reads Guesty as an import does and says where each value
   // is). A route that does not answer is named with why, never passed over.
@@ -821,12 +820,12 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   } };
   // Guesty's calls (webhooks). Subscribed through its API for one address, signed with a key of that address's own
   // (Guesty sends them through Svix: the id, the time and the body, signed with HMAC-SHA256 under the key after "whsec_").
-  const HOOK_EVENTS = ['reservation.created.v2', 'reservation.updated.v2', 'reservation.messageReceived', 'reservation.messageSent', 'guest.created', 'guest.updated', 'guest.deleted', 'listing.new', 'listing.updated', 'listing.removed', 'task.created', 'task.updated', 'task.deleted', 'guest-folio.created', 'guest-folio.updated', 'listing.calendar.updated'];
-  // Guesty has begun to end the calendar's call: an account that is refused it is subscribed to the others, and its blocked nights go on being read every hour
-  const ENDING = new Set(['listing.calendar.updated']);
-  const subscribe = async (c, method, path, url) => { try { return await c.send(method, path, { url, events: HOOK_EVENTS }); } catch (e) { if (!(e instanceof PmsError) || (e.status !== 400 && e.status !== 422)) throw e; return c.send(method, path, { url, events: HOOK_EVENTS.filter(x => !ENDING.has(x)) }); } };
+  // Which it is asked for, and what each is about, are lines of #KnowWhatGuestyMeans. It has begun to end one of them (the calendar's): an account that is refused it is subscribed to the others, and its
+  // blocked nights go on being read every hour
+  const eventsOf = l => l.words.split(',').map(w => w.trim()).filter(Boolean), events = () => G.all('call').flatMap(eventsOf), aboutOf = e => (G.all('call').find(l => eventsOf(l).includes(e)) || { born: '' }).born;      // (named there as Guesty writes them)
+  const subscribe = async (c, method, path, url) => { try { return await c.send(method, path, { url, events: events() }); } catch (e) { if (!(e instanceof PmsError) || (e.status !== 400 && e.status !== 422)) throw e; return c.send(method, path, { url, events: events().filter(x => !G.means('refused', x)) }); } };
   const hooks = {
-    events: HOOK_EVENTS,
+    get events() { return events(); },
     // subscribe an address: a subscription it already has is kept and given these events. Gives its id and the key its calls are signed with
     on: async (c, url) => {
       const had = arr(await c.get('/webhooks')).find(w => w && w.url === url);
@@ -841,7 +840,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     again: async (c, id, url, same) => {
       const had = arr(await c.get('/webhooks')).find(w => w && String(first(w._id, w.id)) === String(id));
       if (!had || had.url !== url) return had ? null : false;
-      if (!same && !HOOK_EVENTS.every(e => list(had.events).includes(e))) await subscribe(c, 'PUT', '/webhooks/' + encodeURIComponent(id), url);
+      if (!same && !events().every(e => list(had.events).includes(e))) await subscribe(c, 'PUT', '/webhooks/' + encodeURIComponent(id), url);
       return true;
     },
     off: async (c, id) => { try { await c.send('DELETE', '/webhooks/' + encodeURIComponent(id)); } catch (e) { if (!(e instanceof PmsError) || e.kind !== 'missing') throw e; } },
@@ -857,22 +856,21 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
     // names nothing readable gives none, and says `why` in a word where that is as it should be.
     route: b => {
       const e = String((b && b.event) || ''), d = (b && b.data && typeof b.data === 'object' ? b.data : {}), rv = (b && b.reservation && typeof b.reservation === 'object' ? b.reservation : {}), out = [];
-      const of = (o, ...more) => first(o && typeof o === 'object' ? first(o._id, o.id) : text(o), ...more);
-      if (/^reservation\.(created|updated)\.v2$|^reservation\.(new|updated)$|^guest-folio\.|^payments?\.|^reservation\.payments\./.test(e)) { const res = first(d.reservationId, b && b.reservationId, rv._id, rv.id); if (res) out.push({ born: 'Reservations', id: String(res), hint: { code: text(first(d.confirmationCode, rv.confirmationCode)), createdAt: text(first(d.createdAt, rv.createdAt)) } });
-        if (res && /^reservation\.(created|updated|new)/.test(e)) out.push(...calendarsOf(d, rv)); }
-      else if (/^reservation\.message(Received|Sent)$/.test(e)) {
+      const of = (o, ...more) => first(o && typeof o === 'object' ? first(o._id, o.id) : text(o), ...more), about = aboutOf(e), gone = G.means('gone', e) ? { gone: true } : {};
+      if (about === 'reservations') { const res = first(d.reservationId, b && b.reservationId, rv._id, rv.id); if (res) out.push({ born: 'Reservations', id: String(res), hint: { code: text(first(d.confirmationCode, rv.confirmationCode)), createdAt: text(first(d.createdAt, rv.createdAt)) } });
+        if (res && !G.means('folio', e)) out.push(...calendarsOf(d, rv)); }
+      else if (about === 'conversations') {
         // the owners' inbox calls by the same name as the guests' (Guesty's guide): what is said with an owner is not brought in
         const cv = (b && b.conversation && typeof b.conversation === 'object' ? b.conversation : {}), id = first(cv._id, cv.id), booked = bookedIn(cv), guest = guestIn(cv);
         if (/owner/i.test(String(cv.conversationWith || ''))) { out.why = 'owner'; return out; }
         const res = first(b && b.reservationId, d.reservationId, rv._id, rv.id, pick(b, 'message', 'reservationId'), booked[0] && first(booked[0]._id, booked[0].id));
         if (id || res) out.push({ born: 'Conversations', id: id ? String(id) : '', hint: { reservation: res ? String(res) : '', guest, ...(id ? { said: briefly(cv) } : {}) } });
       }
-      else if (/^guest\.(created|updated|deleted)$/.test(e)) { const id = of(b.guest, d.guestId, d._id, b.guestId); if (id) out.push({ born: 'Guests', id: String(id), ...(e === 'guest.deleted' ? { gone: true } : {}) }); }
+      else if (about === 'guests') { const id = of(b.guest, d.guestId, d._id, b.guestId); if (id) out.push({ born: 'Guests', id: String(id), ...gone }); }
       // nights opened, closed or priced anew by hand or by a pricing tool: many in a row for one listing, so its calendar is read once they have passed
-      else if (e === 'listing.calendar.updated') { for (const l of ids(...list(b.calendar).map(x => x && first(x.listingId, idOf(x.listing))), idOf(b.listing), d.listingId).slice(0, 20)) out.push({ born: 'PMSBlocks', id: l, wait: 20000 }); }
-      else if (/^listing\.(new|updated)$/.test(e)) { const id = of(b.listing, d.listingId, d._id, b.listingId); if (id) out.push({ born: 'Listings', id: String(id) }, { born: 'PMSLicenses', id: String(id) }); }
-      else if (e === 'listing.removed') { const id = of(b.listing, d.listingId, d._id, b.listingId); if (id) out.push({ born: 'Listings', id: String(id), gone: true }); }
-      else if (/^task\.(created|updated|deleted)$/.test(e)) { const id = of(b.task, d.taskId, d._id, b.taskId); if (id) out.push({ born: 'PMSTasks', id: String(id), ...(e === 'task.deleted' ? { gone: true } : {}) }); }
+      else if (about === 'pmsblocks') { for (const l of ids(...list(b.calendar).map(x => x && first(x.listingId, idOf(x.listing))), idOf(b.listing), d.listingId).slice(0, 20)) out.push({ born: 'PMSBlocks', id: l, wait: 20000 }); }
+      else if (about === 'listings') { const id = of(b.listing, d.listingId, d._id, b.listingId); if (id) out.push({ born: 'Listings', id: String(id), ...gone }, ...(gone.gone ? [] : [{ born: 'PMSLicenses', id: String(id) }])); }
+      else if (about === 'pmstasks') { const id = of(b.task, d.taskId, d._id, b.taskId); if (id) out.push({ born: 'PMSTasks', id: String(id), ...gone }); }
       return out;
     }
   };

@@ -29,6 +29,7 @@ const Sx = require('../say');
 const colors = require('./7888518');
 const spaces = require('../spaces'), together = require('../together'), often = require('../often'), { means } = require('../theirwords'), { INCLUDE, LISTED_INTENT: LISTED } = require('../ids'), { onList, saysOf } = require('../listed');
 const { REMOVAL, EMAIL, PHONE, SENT_EMAIL, SENT_SMS } = require('../ids');
+const twilio = require('./42935');      // what became of a text, by Twilio's own words
 const N = Number;
 const SAYS = ['EmailStopped', 'EmailBounced', 'EmailReported', 'TextStopped', 'SignInText'], LIST = 'EmailsYouGet';
 const LIVE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
@@ -165,13 +166,13 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
   // What became of a sign-in text, once it is settled. `code`: Twilio's own number for what went wrong
   const told = new Set();
   async function textFate(conn, { sid, to, status, code = '' }) {
-    const tel = sitekey.phone(to), t = await at(); if (!tel || !['delivered', 'undelivered', 'failed'].includes(status) || told.has(sid)) return;
+    const tel = sitekey.phone(to), t = await at(); if (!tel || (!twilio.means('arrived', status) && !twilio.means('lost', status)) || told.has(sid)) return;
     if (told.size > 2000) told.clear(); told.add(sid);
     if (String(code) === '21610') await textStop(conn, tel, true);
     if (t.SignInText) await write([[t.twilio || home, INCLUDE, { from: t.SignInText, to: (await memberBy(PHONE, tel)) || home, num: await printOf(PHONE, tel), value: status + (code ? ' ' + String(code).replace(/\D/g, '').slice(0, 6) : '') }]]);
-    if (status !== 'delivered') log('[text] a sign-in text did not arrive: ' + status + (code ? ' (Twilio ' + code + ')' : ''));
+    if (twilio.means('lost', status)) log('[text] a sign-in text did not arrive: ' + status + (code ? ' (Twilio ' + code + ')' : ''));
   }
-  const arrived = value => String(value || '').split(' ')[0] === 'delivered';      // (as textFate writes it)
+  const arrived = value => twilio.means('arrived', String(value || '').split(' ')[0]);      // (as textFate writes it)
   // Is a phone one that sign-in texts do not reach? Its last one failed, within a month
   const textFails = async phone => { const t = await at(); const [r] = t.SignInText ? await mench.links(q, { with: { c: 'id' }, entity_in: t.SignInText, num: await printOf(PHONE, phone), alone: true, if: `c.time > now() - interval '30 days'` }, 'l.value', 'l.id DESC', 1) : []; return !!r && !arrived(r.value); };
   // The sign-in texts of the last thirty days: how many arrived, how many did not, and what Twilio said of those

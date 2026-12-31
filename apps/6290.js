@@ -35,7 +35,10 @@ const Sx = require('../say');                                  // what the serve
 const crypto = require('crypto'), zlib = require('zlib');
 const { PmsError } = require('./43017');
 
-const EVENTS = ['INVOICING.INVOICE.PAID', 'INVOICING.INVOICE.REFUNDED', 'INVOICING.INVOICE.CANCELLED', 'INVOICING.INVOICE.UPDATED'];
+// What PayPal means by its own words: the skill #KnowWhatPayPalMeans, a line for each (theirwords.js): how an invoice stands (apps/43758.js), and which calls it is asked to make when one changes, by their
+// names as PayPal writes them
+const P = require('../theirwords').of('KnowWhatPayPalMeans', { which: { state: 'an invoice is', call: 'a call is about' } });
+const events = () => P.all('call').flatMap(l => l.words.split(',').map(w => w.trim()).filter(Boolean));
 const LIVE = 'https://api-m.paypal.com', SANDBOX = 'https://api-m.sandbox.paypal.com';
 const N = Number;
 const waitAtMost = ms => typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined;
@@ -113,7 +116,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = LIVE, sandbox = SANDBO
       async remove(id) { const path = '/v2/invoicing/invoices/' + encodeURIComponent(id), r = await call('DELETE', path); return r.status === 204 || r.status === 200 || r.status === 404; } };
     // Where PayPal calls when an invoice changes
     const webhooks = {
-      async on(url) { const r = await call('POST', '/v1/notifications/webhooks', { url, event_types: EVENTS.map(name => ({ name })) }); const id = r.status === 201 || r.status === 200 ? idIn(r.json) : ''; if (!id) mute(r, '/v1/notifications/webhooks'); return id; },
+      async on(url) { const r = await call('POST', '/v1/notifications/webhooks', { url, event_types: events().map(name => ({ name })) }); const id = r.status === 201 || r.status === 200 ? idIn(r.json) : ''; if (!id) mute(r, '/v1/notifications/webhooks'); return id; },
       async off(id) { const path = '/v1/notifications/webhooks/' + encodeURIComponent(id), r = await call('DELETE', path); if (![200, 204, 404].includes(r.status)) mute(r, path); return true; } };
     return { me, invoices, webhooks, mode: () => k.m === 'sandbox' ? 'sandbox' : 'live', app: () => text(k.a),
       spent: () => ({ requests: lane.made, limited: lane.limited }), ring: crypto.createHash('sha256').update('paypal:' + String(k.a || '') + ':' + String(k.m || '')).digest('hex').slice(0, 32) };
@@ -134,7 +137,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = LIVE, sandbox = SANDBO
     if (!certs.has(url)) { const r = await send(url, {}); if (!r || r.status !== 200 || !/-----BEGIN (CERTIFICATE|PUBLIC KEY)-----/.test(r.body)) return ''; if (certs.size > 50) certs.clear(); certs.set(url, r.body); }
     return certs.get(url);
   }
-  const hooks = { events: EVENTS, always: true,                // `always`: switched on by itself for every connection
+  const hooks = { get events() { return events(); }, always: true,                // `always`: switched on by itself for every connection
     on: async (client, url) => ({ id: await client.webhooks.on(url), secret: '' }), off: (client, id) => client.webhooks.off(id),
     async signed(secret, headers, raw, { id = '' } = {}) {
       const h = k => String(headers['paypal-' + k] || '').slice(0, 2000), sent = h('transmission-id'), at = h('transmission-time'), sig = h('transmission-sig'), cert = sent && at && sig ? await certOf(h('cert-url')) : ''; if (!cert) return '';
@@ -147,3 +150,4 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = LIVE, sandbox = SANDBO
   const kinds = [{ born: 'PMSAccount', read: async (c, ctx) => ({ total: 1, exact: true, sample: [ctx.account.raw] }), pull: async function* (c, ctx) { yield [ctx.account.raw]; }, shape: accountOf }];
   return { born: 'Paypal', get who() { return Sx('SayPayPal02lz', "{PayPal}"); }, get steps() { return [Sx('SayChooseLiveThenPressCreateApp3s3p', "Choose Live, then press Create App"), Sx('SayOpenThatAppWithInvoicingOnAndCopyItsClientID55fp', "Open that app, with Invoicing on, and copy its client ID and its secret.")]; }, asks, looksRight, issue, open, account, kinds, hooks, pace: { PMSAccount: 1440 } };      /* its account read once a day */
 };
+module.exports.P = P;

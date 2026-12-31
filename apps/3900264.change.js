@@ -150,7 +150,7 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
       const tell = async work => { try { return await said(way, work); } catch (e) { if (!e.silent) throw e; silent = true; return null; } };      // no answer: asked below how it stands
       if (what === 'dates') after = await tell(() => way.does.dates(client, id, { in: then.in, out: then.out, terms }));
       else if (what === 'home') after = await tell(() => way.does.home(client, id, { listing: then.listing, terms }));
-      else if (what === 'end') await tell(() => way.does.end(client, id, { asked, by: ['GUEST', 'OWNER', 'HOST'].includes(body.by) ? body.by : 'TEAM_MEMBER', why }));
+      else if (what === 'end') await tell(() => way.does.end(client, id, { asked, by: String(body.by || '').toLowerCase(), why }));
       else await tell(() => way.does.leaves(client, id, { time: extra.time }));
       if (silent) {
         const s = await way.does.now(client, id, { code: b.code }).catch(() => null), is2 = s && (what === 'end' ? s.status !== is.status : what === 'late' ? s.leaves === extra.time : s.in === then.in && s.out === then.out && (what !== 'home' || s.listing === then.listing));

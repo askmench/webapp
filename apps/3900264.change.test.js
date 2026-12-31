@@ -118,8 +118,8 @@ const both = async (w, body) => { const { preview } = await w.rebook.change(site
   await test('ended: said that nothing is given back, and an inquiry is closed', async () => {
     const w = world(), body = { booking: 'B1', do: 'end', by: 'GUEST', why: 'They are ill' }, { preview: p } = await w.rebook.change(site, me, body);
     assert.ok(p.warnings.some(x => /CAD 500.00 was paid/.test(x))); await w.rebook.change(site, me, { ...body, confirm: true });
-    assert.deepStrictEqual([w.sent, w.kept[0][2]], [[['end', { asked: false, by: 'GUEST', why: 'They are ill' }]], ['Status: Confirmed → Canceled', 'Why: They are ill']]);
-    const i = world({ there: { status: 'Inquiry', money: null } }); await both(i, { ...body, by: 'anybody' }); assert.deepStrictEqual(i.sent[0], ['end', { asked: true, by: 'TEAM_MEMBER', why: 'They are ill' }]);
+    assert.deepStrictEqual([w.sent, w.kept[0][2]], [[['end', { asked: false, by: 'guest', why: 'They are ill' }]], ['Status: Confirmed → Canceled', 'Why: They are ill']]);
+    const i = world({ there: { status: 'Inquiry', money: null } }); await both(i, { ...body, by: 'anybody' }); assert.deepStrictEqual(i.sent[0], ['end', { asked: true, by: 'anybody', why: 'They are ill' }]);
   });
 
   await test('no answer: it is not sent again, but asked how it stands', async () => {
@@ -153,7 +153,7 @@ const both = async (w, body) => { const { preview } = await w.rebook.change(site
 
   /* ---------- what Guesty is asked and told (43017.change.js) ---------- */
   const guesty = (answers = {}) => { const said = [], c = { get: async (path, params) => { said.push(['GET', path, params]); return answers[path] || answers.get || {}; }, send: async (how, path, body) => { said.push([how, path, body]); return answers.sent || {}; } };
-    return { c, said, G: Guesty({ one: async () => ({ _id: 'r1', status: 'confirmed', checkInDateLocalized: '2027-02-10', checkOutDateLocalized: '2027-02-13', guestsCount: 2, money: { currency: 'CAD', fareAccommodationAdjusted: 840, fareCleaning: 90, totalTaxes: 10, subTotalPrice: 930, hostPayout: 900, totalPaid: 500 } }), status: s => ({ confirmed: 'Confirmed' }[s] || s), closed: k => ({ m: 'hand', sr: 'around' }[k]), booked: k => k === 'b' }) }; };
+    return { c, said, G: Guesty({ one: async () => ({ _id: 'r1', status: 'confirmed', checkInDateLocalized: '2027-02-10', checkOutDateLocalized: '2027-02-13', guestsCount: 2, money: { currency: 'CAD', fareAccommodationAdjusted: 840, fareCleaning: 90, totalTaxes: 10, subTotalPrice: 930, hostPayout: 900, totalPaid: 500 } }), status: s => ({ confirmed: 'Confirmed' }[s] || s), closed: k => ({ m: 'hand', sr: 'around' }[k]), booked: k => k === 'b', itself: k => ['an', 'bw', 'a'].includes(k), enders: () => ({ us: 'TEAM_MEMBER', guest: 'GUEST' }) }) }; };
   await test('Guesty: a booking as it stands now, by its list, and by its search where it was changed a moment ago', async () => {
     const ask = async (out, minutes, more = {}) => { const { c, said, G } = guesty({ '/reservations-v3/search': { results: [{ _id: 'other' }, { _id: 'r1', status: 'confirmed', checkInDateLocalized: '2027-02-10', checkOutDateLocalized: out, unitId: 'u1', lastUpdatedAt: new Date(Date.now() - minutes * 60000).toISOString(), ...more }] } }); return { is: await G.now(c, 'r1'), said }; };
     const a = await ask('2027-02-16', 1, { plannedDeparture: '12:00' });
@@ -168,7 +168,7 @@ const both = async (w, body) => { const { preview } = await w.rebook.change(site
     assert.strictEqual(await guesty({ get: { status: 200 } }).G.taken(guesty().c, 'L1', '2027-02-13', '2027-02-18'), null);
   });
   await test('Guesty: what it is told, and that its calendar is never passed over', async () => {
-    const { c, said, G } = guesty(), all = async () => { await G.dates(c, 'r1', { in: '2027-02-10', out: '2027-02-16', terms: true }); await G.home(c, 'r1', { listing: 'L2' }); await G.end(c, 'r1', { by: 'GUEST', why: 'Ill' }); await G.end(c, 'r1', { asked: true, why: 'x' }); await G.fare(c, 'r1', { by: -160.004, why: 'Agreed' });
+    const { c, said, G } = guesty(), all = async () => { await G.dates(c, 'r1', { in: '2027-02-10', out: '2027-02-16', terms: true }); await G.home(c, 'r1', { listing: 'L2' }); await G.end(c, 'r1', { by: 'guest', why: 'Ill' }); await G.end(c, 'r1', { asked: true, why: 'x' }); await G.fare(c, 'r1', { by: -160.004, why: 'Agreed' });
       await G.leaves(c, 'r1', { time: '14:00' }); await G.charge(c, 'r1', { title: 'Late', amount: 50, why: 'Flight', day: '2027-02-14' }); await G.nights(c, 'L1', { from: '2027-03-10', to: '2027-03-13', reason: 'Maintenance', why: 'Floor' }); await G.nights(c, 'L1', { from: '2027-03-10', to: '2027-03-11', open: true }); }; await all();
     assert.deepStrictEqual(said, [['PUT', '/reservations-v3/r1/dates', { checkInDateLocalized: '2027-02-10', checkOutDateLocalized: '2027-02-16', ignoreCalendar: false, ignoreTerms: true, ignoreBlocks: true }], ['PUT', '/reservations-v3/r1/relocate', { listingId: 'L2', ignoreCalendar: false }],
       ['PUT', '/reservations-v3/r1/status', { status: 'canceled', canceledBy: 'GUEST', cancellationReason: 'Ill', cancellationNote: 'Ill' }], ['PUT', '/reservations-v3/r1/status', { status: 'closed' }], ['POST', '/price-adjustments/manual-total-amount', { reservationId: 'r1', priceAdjustments: [{ amount: -160, normalType: 'AF', description: 'Agreed' }] }],

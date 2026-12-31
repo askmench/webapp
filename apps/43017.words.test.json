@@ -1,5 +1,5 @@
 {
- "words": "booked through @PMSChannelDirect: direct, website, websitebookings, website bookings, booking engine, bookingengine, be, guesty website, guestywebsite\nbooked through @PMSChannelManual: manual\nbooked through @Airbnb: ... airbnb* ...\nbooked through @Bookingcom: ... booking* ...\nbooked through @VRBO: ... homeaway* ..., ... home away* ..., ... vrbo* ...\nbooked through @Expedia: ... expedia* ...\nbooked through @Tripadvisor: ... tripadvisor* ..., ... trip advisor* ...\nbooked through @RentalsUnited: ... rentals united* ..., ... rentalsunited* ...\nbooked through @Agoda: ... agoda* ...\nbooked through @ChannelGoogle: ... google* ...\n\na listing is @PMSListingTypeSingle: single\na listing is @PMSListingTypeMulti: mtl\na listing is @PMSListingTypeSub: mtl child\n\na reservation is @PMSReservationCanceled: canceled, cancelled\n\na guest rates @PMSRatingCleanliness: ... clean* ...\na guest rates @PMSRatingAccuracy: ... accura* ...\na guest rates @PMSRatingCheckIn: ... check in ..., ... checkin* ...\na guest rates @PMSRatingCommunication: ... communic* ...\na guest rates @PMSRatingLocation: ... location* ...\na guest rates @PMSRatingValue: ... value* ...\na guest rates @PMSRatingComfort: ... comfort* ...\na guest rates @PMSRatingFacilities: ... facilit* ...\na guest rates @PMSRatingStaff: ... staff* ..., ... service* ...\n\na night is closed by @MultiCalendarBlocksLinkedListing: sr\na night is closed by @MultiCalendarBlocksByHand: m\na night is closed by @MultiCalendarBlocksAroundAStay: pt\na night is closed by @MultiCalendarBlocksOwnersStay: o\na night is closed by @MultiCalendarBlocksImported: ic\na night is closed by @MultiCalendarBlocksYearlyLimit: abl\na night is closed by @MultiCalendarBlocksClosed: bd\na night is booked: b\n\na task is finished: completed, done, finished\na task is called off: canceled, cancelled\na task is under way: in progress, inprogress, started, working\n\na message is from the guest: guest\na message is from the host: host, user\na message is for the host alone: note\na message is a line of the log: log\n\na field holds a number: number\na field holds a date: date\na field holds yes or no: boolean, bool, checkbox, yes/no\na field belongs to a reservation: reserv*\n\na license form asks for an exemption: ... exempt* ...\na license form asks for the first name: ... f name, ... fname\na license form asks for the last name: ... l name, ... lname\na license form asks for a registration: ... reg num, ... regnum\na license form asks for its last day: ... expir* ...\na license form asks for an address: ... street/unit/u num/number, ... zip* ..., ... postal* ..., ... street name ..., ... approval* ...\na license form asks for its number: ... num/number, ... license number ..., ... lic num ...",
+ "words": "booked through @PMSChannelDirect: direct, website, websitebookings, website bookings, booking engine, bookingengine, be, guesty website, guestywebsite\nbooked through @PMSChannelManual: manual\nbooked through @Airbnb: ... airbnb* ...\nbooked through @Bookingcom: ... booking* ...\nbooked through @VRBO: ... homeaway* ..., ... home away* ..., ... vrbo* ...\nbooked through @Expedia: ... expedia* ...\nbooked through @Tripadvisor: ... tripadvisor* ..., ... trip advisor* ...\nbooked through @RentalsUnited: ... rentals united* ..., ... rentalsunited* ...\nbooked through @Agoda: ... agoda* ...\nbooked through @ChannelGoogle: ... google* ...\n\na listing is @PMSListingTypeSingle: single\na listing is @PMSListingTypeMulti: mtl\na listing is @PMSListingTypeSub: mtl child\n\na reservation is @PMSReservationCanceled: canceled, cancelled\n\na guest rates @PMSRatingCleanliness: ... clean* ...\na guest rates @PMSRatingAccuracy: ... accura* ...\na guest rates @PMSRatingCheckIn: ... check in ..., ... checkin* ...\na guest rates @PMSRatingCommunication: ... communic* ...\na guest rates @PMSRatingLocation: ... location* ...\na guest rates @PMSRatingValue: ... value* ...\na guest rates @PMSRatingComfort: ... comfort* ...\na guest rates @PMSRatingFacilities: ... facilit* ...\na guest rates @PMSRatingStaff: ... staff* ..., ... service* ...\n\na night is closed by @MultiCalendarBlocksLinkedListing: sr\na night is closed by @MultiCalendarBlocksByHand: m\na night is closed by @MultiCalendarBlocksAroundAStay: pt\na night is closed by @MultiCalendarBlocksOwnersStay: o\na night is closed by @MultiCalendarBlocksImported: ic\na night is closed by @MultiCalendarBlocksYearlyLimit: abl\na night is closed by @MultiCalendarBlocksClosed: bd\na night is booked: b\n\na task is finished: completed, done, finished\na task is called off: canceled, cancelled\na task is under way: in progress, inprogress, started, working\n\na message is from the guest: guest\na message is from the host: host, user\na message is for the host alone: note\na message is a line of the log: log\n\na field holds a number: number\na field holds a date: date\na field holds yes or no: boolean, bool, checkbox, yes/no\na field belongs to a reservation: reserv*\n\na license form asks for an exemption: ... exempt* ...\na license form asks for the first name: ... f name, ... fname\na license form asks for the last name: ... l name, ... lname\na license form asks for a registration: ... reg num, ... regnum\na license form asks for its last day: ... expir* ...\na license form asks for an address: ... street/unit/u num/number, ... zip* ..., ... postal* ..., ... street name ..., ... approval* ...\na license form asks for its number: ... num/number, ... license number ..., ... lic num ...\n\na night is closed by a rule: an, bw, a\n\na night is closed for @BlockReasonsMaintenance: Maintenance\na night is closed for @BlockReasonsOwner: Owner block\na night is closed for @BlockReasonsHold: Do not sell\na night is closed for @BlockReasonsEmergency: Emergency out of order\na night is closed for @BlockReasonsOther: Other\n\na reservation is made as @NewReservationStatesConfirmed: confirmed\na reservation is made as @NewReservationStatesReservedHoldsTheNights: reserved\na reservation is made as @NewReservationStatesAwaitingPayment: awaiting_payment\na reservation is made as @NewReservationStatesInquiryHoldsNoNights: inquiry\n\na reservation is ended by @ReservationChangeByUs: TEAM_MEMBER\na reservation is ended by @ReservationChangeByTheGuest: GUEST\na reservation is ended by @ReservationChangeByTheOwner: OWNER\n\na call is about @Reservations: reservation.created.v2, reservation.updated.v2, guest-folio.created, guest-folio.updated\na call is about @Conversations: reservation.messageReceived, reservation.messageSent\na call is about @Guests: guest.created, guest.updated, guest.deleted\na call is about @Listings: listing.new, listing.updated, listing.removed\na call is about @PMSTasks: task.created, task.updated, task.deleted\na call is about @PMSBlocks: listing.calendar.updated\na call is about money alone: guest folio created/updated\na call says that it is gone: guest deleted, listing removed, task deleted\na call it may refuse to make: listing calendar updated",
  "refs": {
   "PMSChannelDirect": [
    3901135,
@@ -120,6 +120,78 @@
   "MultiCalendarBlocksClosed": [
    17,
    "Closed"
+  ],
+  "BlockReasonsMaintenance": [
+   5711355,
+   "BlockReasonsMaintenance"
+  ],
+  "BlockReasonsOwner": [
+   5711356,
+   "BlockReasonsOwner"
+  ],
+  "BlockReasonsHold": [
+   5711357,
+   "BlockReasonsHold"
+  ],
+  "BlockReasonsEmergency": [
+   5711358,
+   "BlockReasonsEmergency"
+  ],
+  "BlockReasonsOther": [
+   5711359,
+   "BlockReasonsOther"
+  ],
+  "NewReservationStatesConfirmed": [
+   5711360,
+   "NewReservationStatesConfirmed"
+  ],
+  "NewReservationStatesReservedHoldsTheNights": [
+   5711361,
+   "NewReservationStatesReservedHoldsTheNights"
+  ],
+  "NewReservationStatesAwaitingPayment": [
+   5711362,
+   "NewReservationStatesAwaitingPayment"
+  ],
+  "NewReservationStatesInquiryHoldsNoNights": [
+   5711363,
+   "NewReservationStatesInquiryHoldsNoNights"
+  ],
+  "ReservationChangeByUs": [
+   5711364,
+   "ReservationChangeByUs"
+  ],
+  "ReservationChangeByTheGuest": [
+   5711365,
+   "ReservationChangeByTheGuest"
+  ],
+  "ReservationChangeByTheOwner": [
+   5711366,
+   "ReservationChangeByTheOwner"
+  ],
+  "Reservations": [
+   5711367,
+   "Reservations"
+  ],
+  "Conversations": [
+   5711368,
+   "Conversations"
+  ],
+  "Guests": [
+   5711369,
+   "Guests"
+  ],
+  "Listings": [
+   5711370,
+   "Listings"
+  ],
+  "PMSTasks": [
+   5711371,
+   "PMSTasks"
+  ],
+  "PMSBlocks": [
+   5711372,
+   "PMSBlocks"
   ]
  }
 }

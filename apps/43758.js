@@ -80,7 +80,7 @@ const titleOf = body => { const l = String(body || '').replace(/​/g, '').split
 const plain = (t, other = '') => String(t || '').replace(/[\u{1F000}-\u{1FAFF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{E0020}-\u{E007F}\uFE0F\u200D\u20E3]/gu, '').replace(/\s+/g, ' ').trim() || other;
 // How an invoice stands, by PayPal's own word for it: a line for each in the skill #KnowWhatPayPalMeans, which stands for one of @InvoiceStates (43758.menus.js has what the code calls
 // each). A word on no line: it was sent, and is not paid yet. `whole`: it is paid in full, part of it given back or not. `over`: nothing more is owed on it
-const P = require('../theirwords').of('KnowWhatPayPalMeans', { which: { state: 'an invoice is' } }), STATES = new Map(Object.entries(require('./43758.menus').InvoiceStates).map(([key, handle]) => [handle.toLowerCase(), key]));
+const { P } = require('./6290'), STATES = new Map(Object.entries(require('./43758.menus').InvoiceStates).map(([key, handle]) => [handle.toLowerCase(), key]));
 const stateOf = word => { const e = P.which('state', word); return (e && STATES.get(e.born)) || 'sent'; }, whole = word => ['paid', 'partback'].includes(stateOf(word)), over = word => ['refunded', 'cancelled'].includes(stateOf(word));
 // how many of a priced intent one member may take: more than one is asked for as a number
 const upTo = marks => { const n = marks.has(TICKET) ? amountIn(marks.get(MAX)) : null; return n !== null && n > 1 ? Math.min(Math.floor(n), 999) : 1; };

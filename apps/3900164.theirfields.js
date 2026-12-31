@@ -14,6 +14,7 @@
      F.read('listing', raw, { … })         …each value taken through a function of its own first: by the key of its field, by the type of its data (date, decimal, url), or `any`
      F.name('listing', 'Title')            the first name the service has for it: where a change of it is sent
      F.asks('listing')                     the outermost of all their names: what the service is asked for
+     F.takes('takes')                      which fields a service takes a change of, [{ key, is, must }], each by what its line says it has to hold: a listing takes @CheckInTime: a time, never empty
 
    How the lines are read and kept is theirwords.js's. The services with a few fields each share one skill, REST. */
 const words = require('../theirwords'), M = require('./3900164.pmsmodel');
@@ -23,6 +24,9 @@ const inside = (/** @type {any} */ v, /** @type {string[]} */ path) => path.redu
 // what a field holds, as a value: words, a number, yes or no, or a list of words. Anything else is none
 const plain = (/** @type {any} */ v) => (Array.isArray(v) ? v.flat().filter(x => typeof x === 'string' && x.trim()).map(x => x.trim()) : v && typeof v === 'object' ? undefined : v);
 const says = (/** @type {any} */ v) => v !== undefined && v !== null && !Number.isNaN(v) && (typeof v === 'string' ? v.trim() !== '' : !Array.isArray(v) || v.length > 0);
+
+// what a line of `takes` says a field has to hold, and what whoever checks a change calls that (3900164.js)
+/** @type {Record<string, string>} */ const HOLDS = { words: 'words', 'a time': 'time', 'a whole number': 'whole', 'a number': 'number', 'a price': 'price', 'yes or no': 'flag' }, FULL = 'never empty';
 
 /** @type {Record<string, Record<string, string>>} */ const known = {};      // by skill: every kind of line some file reads in it, which it has to keep
 /** @param {string} skill the hashtag it was born with @param {Record<string, string>} kinds what the code calls a kind of record, and the words its lines begin with
@@ -42,6 +46,8 @@ const fields = (skill, kinds, test = () => require('./3900164.theirfields.test.j
     }
     return out;
   }
-  return { read, name: (/** @type {string} */ kind, /** @type {string} */ key) => ((lines(kind).find(l => l.key === key) || { names: [[]] }).names[0]).join('.'), asks: (/** @type {string} */ kind) => [...new Set(lines(kind).flatMap(l => l.names.map(n => n[0])))] };
+  /** @param {string} kind @returns {{ key: string, is: string, must: boolean }[]} */
+  const takes = kind => lines(kind).map(({ key, names }) => { const said = names.map(n => n.join('.').toLowerCase()); return { key, is: said.map(w => HOLDS[w]).find(Boolean) || '', must: said.includes(FULL) }; }).filter(f => f.is);
+  return { read, takes, name: (/** @type {string} */ kind, /** @type {string} */ key) => ((lines(kind).find(l => l.key === key) || { names: [[]] }).names[0]).join('.'), asks: (/** @type {string} */ kind) => [...new Set(lines(kind).flatMap(l => l.names.map(n => n[0])))] };
 };
 module.exports = Object.assign(fields, { REST });

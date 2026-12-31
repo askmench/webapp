@@ -13,7 +13,7 @@
   async function pfcOpen(h) {
     const r = await ask('/api/reservations/change?booking=' + encodeURIComponent(h));
     if (!r || !r.ok) return dialog(pfcTitle(), icon('calendar'), '<p class="hint">' + esc((r && r.error) || Tx('SayThatCouldNotBeReadJustNowTryAgain8lfy', "That could not be read just now. Try again.")) + '</p>' + dlgEnd());
-    pfc.form = r; pfc.seen = null; pfc.d = { do: 'dates', in: r.now.in, out: r.now.out, listing: '', price: 'app', amount: '', time: '', by: 'TEAM_MEMBER', terms: false, why: '' };
+    pfc.form = r; pfc.seen = null; pfc.d = { do: 'dates', in: r.now.in, out: r.now.out, listing: '', price: 'app', amount: '', time: '', by: 'us', terms: false, why: '' };
     pfcDraw();
   }
   function pfcDraw(err) {

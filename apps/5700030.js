@@ -52,7 +52,7 @@
 const lanes = require('./3900164.lanes');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const crypto = require('crypto');
-const { PmsError } = require('./43017');
+const { PmsError } = require('./43017'), { means } = require('../theirwords');
 
 const BASE = 'https://api.render.com/v1';
 const N = Number;
@@ -99,7 +99,6 @@ function domain(d) {
   if (!d || typeof d !== 'object' || !text(d.name)) return null;
   return { id: text(d.id) || '', name: String(d.name).trim().toLowerCase(), root: d.domainType === 'apex', verified: d.verificationStatus === 'verified', goesTo: text(d.redirectForName) || '', created: when(d.createdAt) || '' };
 }
-const DONE = new Set(['live', 'deactivated', 'build_failed', 'update_failed', 'canceled', 'pre_deploy_failed']);      // a deploy that is over, however it ended
 
 module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep = ms => new Promise(r => setTimeout(r, ms)), now = Date.now } = {}) => {
   const laneFor = lanes({ gap, sleep, now });                // one for each key (apps/3900164.lanes.js)
@@ -240,7 +239,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 250, sleep
       run: async (client, w) => { const d = deploy(await client.rollback(w.id, w.deploy)); return { said: d ? Sx('SayRenderStartedDeploy9o75', "{Render} started deploy {}: {}", d.id, d.status || '–') : Sx('SayRenderIsRollingItBack', "{Render} is rolling it back") }; } },
     { key: 'cancel_deploy', is: 'StopADeployOnceApproved', kind: 'PMSServices', changes: true, takes: ['service', 'deploy?'], plan: async (client, given) => { const s = await found(client, given), all = await client.deploys(s.id, 20), d = given.deploy ? all.find(x => x.id === String(given.deploy).trim()) : all[0];
         if (!d) throw new PmsError(Sx('SayThatIsNotOneOfTheNewestDeploysOf68tu', "That is not one of the newest deploys of {}", s.name), { kind: 'missing' });
-        if (DONE.has(d.status)) throw new PmsError(Sx('SayDeployOfIsOver9uh4', "Deploy {} of {} is over: {}", d.id, s.name, d.status), { kind: 'asked' });
+        if (means('deployed', d.status, true)) throw new PmsError(Sx('SayDeployOfIsOver9uh4', "Deploy {} of {} is over: {}", d.id, s.name, d.status), { kind: 'asked' });
         return { on: s.name, with: { id: s.id, deploy: d.id }, says: Sx('SayCancelDeployOfWhichIsUnderWay7h14', "Cancel deploy {} of {}, which is under way", d.id, s.name) }; },
       run: async (client, w) => { const d = deploy(await client.cancel(w.id, w.deploy)); return { said: d ? Sx('SayRenderSaysTheDeployIs5vr1', "{Render} says the deploy is {}", d.status || '–') : Sx('SayRenderCancelledTheDeploy', "{Render} cancelled the deploy") }; } },
     { key: 'suspend', is: 'SuspendAServiceOnceApproved', kind: 'PMSServices', changes: true, takes: ['service'], plan: async (client, given) => { const s = await found(client, given); if (s.suspended === 'suspended') throw new PmsError(Sx('SayIsSuspendedAlready4z9x', "{} is suspended already", s.name), { kind: 'asked' }); return { on: s.name, with: { id: s.id }, says: Sx('SaySuspendItStopsAnsweringUntilItIsResumed51ab', "Suspend {}: it stops answering until it is resumed", s.name) }; },

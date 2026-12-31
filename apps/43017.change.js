@@ -17,7 +17,6 @@ const { first, pick, list } = { first: (...vs) => vs.find(v => v !== undefined &
 const num = v => { const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v; return typeof n === 'number' && Number.isFinite(n) ? n : null; }, cents = n => Math.round(n * 100) / 100;
 const at = id => encodeURIComponent(id), before = day => new Date(Date.parse(day + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10);
 const AFTER = 15 * 60000;                                     // for how long after a booking was changed Guesty's list may be behind
-const BY_ITSELF = new Set(['an', 'bw', 'a']);                 // what Guesty works out from the day it is asked on (too soon, too far ahead) and from a multi-unit's units: nobody's night
 
 /** What a booking or a quote costs, in the parts a person compares; null where it says none */
 function money(m) {
@@ -27,8 +26,9 @@ function money(m) {
   return { cur: String(m.currency || ''), fare, cleaning, taxes, total: whole !== null ? whole : sub !== null ? cents(sub + (taxes || 0)) : cents((fare || 0) + (cleaning || 0) + (taxes || 0)), payout: num(m.hostPayout), paid: num(m.totalPaid), due: num(m.balanceDue) };
 }
 
-/** `one`: a booking read on its own, with its money. `status`: how it stands, as it is called here. `closed`: why a night is closed, by the letter Guesty says it with; `booked`: does that letter say a booking? */
-module.exports = ({ one, status, closed, booked }) => {
+/** `one`: a booking read on its own, with its money. `status`: how it stands, as it is called here. `closed`: why a night is closed, by the letter Guesty says it with; `booked`: does that letter say a booking? `itself`: or what Guesty works out from the
+    day it is asked on (too soon, too far ahead) and from a multi-unit's units, which is nobody's night? `enders`: what Guesty calls whoever ends a booking, by the key each has here */
+module.exports = ({ one, status, closed, booked, itself = () => false, enders = () => ({}) }) => {
   const terms = w => (w.terms ? { ignoreTerms: true, ignoreBlocks: true } : {});
   return {
     // A booking as Guesty holds it at this moment. It gives one in two places: the list with its money, which Mench is kept by and which is a moment behind, and its search, which is not, and which can still
@@ -47,8 +47,8 @@ module.exports = ({ one, status, closed, booked }) => {
       const held = of.blocks && typeof of.blocks === 'object' ? of.blocks : {}, days = of.calendar.filter(x => x && typeof x.date === 'string' && x.date >= from && x.date < to), whose = b => String(first(b.reservationId, pick(b, 'reservation', '_id'), pick(b, 'reservation', 'id')) || '');
       const out = [];
       for (const x of days) {
-        const named = list(x.blockIds).map(i => held[i]).filter(b => b && typeof b === 'object' && !BY_ITSELF.has(b.type)), by = named.filter(b => !own || whose(b) !== String(own)), said = new Set(named.map(b => b.type));
-        const bare = Object.entries(x.blocks || {}).filter(([k, on]) => on === true && !BY_ITSELF.has(k) && !said.has(k)).map(([k]) => k), b = by[0], k = b ? b.type : bare[0];
+        const named = list(x.blockIds).map(i => held[i]).filter(b => b && typeof b === 'object' && !itself(b.type)), by = named.filter(b => !own || whose(b) !== String(own)), said = new Set(named.map(b => b.type));
+        const bare = Object.entries(x.blocks || {}).filter(([k, on]) => on === true && !itself(k) && !said.has(k)).map(([k]) => k), b = by[0], k = b ? b.type : bare[0];
         if (k) out.push({ day: x.date, why: booked(k) ? 'booked' : closed(k) || 'closed', booking: b ? whose(b) : '', note: (b && typeof b.note === 'string' && b.note.replace(/\s+/g, ' ').trim().slice(0, 200)) || '' });
       }
       return days.length ? out : null;
@@ -63,7 +63,7 @@ module.exports = ({ one, status, closed, booked }) => {
     // Each of these gives the booking's money as Guesty answers it, where it does
     dates: async (c, id, w) => money(pick(await c.send('PUT', '/reservations-v3/' + at(id) + '/dates', { checkInDateLocalized: w.in, checkOutDateLocalized: w.out, ignoreCalendar: false, ...terms(w) }, { plain401: true, once: true }), 'money')),
     home: async (c, id, w) => money(pick(await c.send('PUT', '/reservations-v3/' + at(id) + '/relocate', { listingId: String(w.listing), ignoreCalendar: false, ...terms(w) }, { plain401: true, once: true }), 'money')),
-    end: async (c, id, w) => { await c.send('PUT', '/reservations-v3/' + at(id) + '/status', { status: w.asked ? 'closed' : 'canceled', ...(w.asked ? {} : { canceledBy: w.by || 'TEAM_MEMBER', cancellationReason: w.why, cancellationNote: w.why }) }, { plain401: true, once: true }); },
+    end: async (c, id, w) => { await c.send('PUT', '/reservations-v3/' + at(id) + '/status', { status: w.asked ? 'closed' : 'canceled', ...(w.asked ? {} : { canceledBy: enders()[w.by] || enders().us, cancellationReason: w.why, cancellationNote: w.why }) }, { plain401: true, once: true }); },
     // so much more (or less, below zero) on its fare: what Guesty worked out, brought to what was agreed
     fare: async (c, id, w) => { await c.send('POST', '/price-adjustments/manual-total-amount', { reservationId: String(id), priceAdjustments: [{ amount: cents(w.by), normalType: 'AF', description: w.why }] }, { plain401: true }); },
     // the hour it is left at, and what that costs: two requests, the one that can be sent again first

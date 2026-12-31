@@ -66,8 +66,9 @@ const isCode = body => {
   if (said !== own.said) own = { said, re: new RegExp('^\\s*' + said.split('\u0001').map(t => t.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('.{1,80}?') + '\\s*$', 's') };
   return CODE.test(body) || (said.includes('\u0001') && own.re.test(body));
 };
-const ENDED = new Set(['completed', 'busy', 'failed', 'no-answer', 'canceled']);
-const LOST = new Set(['failed', 'undelivered']), UNSENT = new Set(['scheduled', 'canceled']);
+// How a call ended and what became of a text, by Twilio's own words for it: the skill #KnowWhatTwilioMeans, a line for each (theirwords.js)
+const { means } = require('../theirwords').of('KnowWhatTwilioMeans', { which: {}, means: { over: 'a call is over', taken: 'a call was answered', busy: 'the line was busy', silent: 'nobody answered a call', off: 'a call was called off', failed: 'a call failed',
+  arrived: 'a text arrived', lost: 'a text did not arrive', unsent: 'a text was not sent' } });
 
 // Which name of its own fills which field here: the skill #KnowWhichFieldOfAServiceIsWhich, a line for each (apps/3900164.theirfields.js)
 const fieldsOf = require('./3900164.theirfields'), F = fieldsOf(fieldsOf.REST, { number: 'a Twilio number has' });
@@ -97,7 +98,7 @@ function gather(messages, calls) {
   const all = (calls || []).filter(c => c && c.sid), bySid = new Map(all.map(c => [c.sid, c])), legs = new Map();
   for (const c of all) if (c.parent_call_sid) { if (!legs.has(c.parent_call_sid)) legs.set(c.parent_call_sid, []); legs.get(c.parent_call_sid).push(c); }
   for (const c of all) {
-    if (!ENDED.has(c.status)) continue;                       // still ringing or talking: told when it has ended
+    if (!means('over', c.status)) continue;                       // still ringing or talking: told when it has ended
     if (c.parent_call_sid) {
       const first = bySid.get(c.parent_call_sid);
       if (!first || first.direction === 'inbound') continue;  // the leg that forwarded a call that came in: the call itself tells it
@@ -116,21 +117,21 @@ function gather(messages, calls) {
 // What a call came to, in a few words.
 function callWords(c) {
   if (c.way === 'in') {
-    const legs = Array.isArray(c.legs) ? c.legs : [], taken = legs.filter(l => l.status === 'completed' && N(l.duration) > 0).sort((a, b) => N(b.duration) - N(a.duration))[0];
+    const legs = Array.isArray(c.legs) ? c.legs : [], taken = legs.filter(l => means('taken', l.status) && N(l.duration) > 0).sort((a, b) => N(b.duration) - N(a.duration))[0];
     if (legs.length) return taken ? Sx('SayCallAnswered0c9i', "Call answered, {}", lasted(taken.duration)) : Sx('SayMissedCall', "Missed call");
-    return c.status === 'completed' ? Sx('SayCall351t', "Call, {}", lasted(c.duration)) : c.status === 'busy' ? Sx('SayCallTheLineWasBusy4wiz', "Call: the line was busy") : c.status === 'failed' ? Sx('SayCallFailed', "Call failed") : Sx('SayMissedCall', "Missed call");
+    return means('taken', c.status) ? Sx('SayCall351t', "Call, {}", lasted(c.duration)) : means('busy', c.status) ? Sx('SayCallTheLineWasBusy4wiz', "Call: the line was busy") : means('failed', c.status) ? Sx('SayCallFailed', "Call failed") : Sx('SayMissedCall', "Missed call");
   }
-  return c.status === 'completed' ? Sx('SayCall351t', "Call, {}", lasted(c.duration)) : c.status === 'busy' ? Sx('SayCallTheirLineWasBusy776z', "Call: their line was busy") : c.status === 'no-answer' ? Sx('SayCallNoAnswer08xl', "Call: no answer") : c.status === 'canceled' ? Sx('SayCallCanceled', "Call canceled") : Sx('SayCallFailed', "Call failed");
+  return means('taken', c.status) ? Sx('SayCall351t', "Call, {}", lasted(c.duration)) : means('busy', c.status) ? Sx('SayCallTheirLineWasBusy776z', "Call: their line was busy") : means('silent', c.status) ? Sx('SayCallNoAnswer08xl', "Call: no answer") : means('off', c.status) ? Sx('SayCallCanceled', "Call canceled") : Sx('SayCallFailed', "Call failed");
 }
 // One text as a message of its thread, and, when it did not arrive, the note that says so. `their` is the other side's
 // address. `all`: a text a person sent from Mench is kept whatever it opens with.
 function textOf(m, their, all = false) {
   const inbound = m.direction === 'inbound', at = when(m.date_sent) || when(m.date_created), media = N(m.num_media) || 0, body = String(m.body ?? '').replace(/\r/g, '').trim(), tel = phoneOf(their);
-  if (!m.sid || (!inbound && (UNSENT.has(m.status) || (!all && isCode(body))))) return [];
+  if (!m.sid || (!inbound && (means('unsent', m.status) || (!all && isCode(body))))) return [];
   const how = channel(their) || (media ? Sx('SayPictureMessage', "Picture {message}") : Sx('SayText', "Text"));
   const out = [{ id: String(m.sid), at: at || undefined, side: inbound ? 'in' : 'out', from: inbound && tel ? { phone: tel } : null, to: !inbound && tel ? [{ phone: tel }] : [],
     text: '[' + [stamped(at), inbound ? their : Sx('SayTo4wrm', "To {}", their), how].filter(Boolean).join(' · ') + ']\n' + (body || Sx('SayNoWords4xjg', "(no words)")) + (!media ? '' : '\n' + (media === 1 ? Sx('Say1PictureOrFile8qwm', "(1 picture or file)") : Sx('SayPicturesOrFiles3e86', "({} pictures or files)", media))) }];
-  if (!inbound && LOST.has(m.status)) out.push({ id: m.sid + ':x', at: at || undefined, side: 'note', from: null, to: [],
+  if (!inbound && means('lost', m.status)) out.push({ id: m.sid + ':x', at: at || undefined, side: 'note', from: null, to: [],
     text: '[' + [stamped(at), Sx('SayTwilio', "{Twilio}"), Sx('SayNotDelivered', "Not delivered")].filter(Boolean).join(' · ') + ']\n' + (m.error_code ? Sx('SayThisDidNotReachTwilioError13mv', "This did not reach {} ({Twilio} error {}).", their, String(m.error_code).replace(/[^0-9]/g, '').slice(0, 8)) : Sx('SayThisDidNotReach8oc4', "This did not reach {}.", their)) });
   return out;
 }
@@ -157,7 +158,7 @@ function thread(raw) {
 // (not how many it holds: the stretch of time that is looked at moves on, and with it how many of them are in view)
 const stampOf = raw => { const all = [...(raw.texts || []), ...(raw.calls || [])]; if (!all.length) return '';
   const t = x => when(x.date_sent) || when(x.start_time) || when(x.date_created), n = all.reduce((a, b) => (t(b) > t(a) || (t(b) === t(a) && String(b.sid) > String(a.sid)) ? b : a));
-  return String(n.sid) + ':' + String(n.status || '') + ':' + all.filter(x => LOST.has(x.status)).length; };
+  return String(n.sid) + ':' + String(n.status || '') + ':' + all.filter(x => means('lost', x.status)).length; };
 
 // What Twilio signs a call to Mench with. `url` is the whole address it called, as it was given to Twilio; `params` the
 // names and values it posted ({ name: value } or [[name, value]]). The same value posted twice counts once.
@@ -338,3 +339,4 @@ module.exports.callOf = callOf;
 module.exports.xml = xml;
 Object.assign(module.exports, { say, hangup, goOn, listen, ring: ringing, key });      // what Twilio is told to do with a call
 module.exports.CODE = CODE;
+module.exports.means = means;      // what Twilio says of a call or a text

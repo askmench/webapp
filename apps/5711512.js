@@ -24,7 +24,7 @@
 //   POST | PATCH | DELETE /calendars/{id}/events[/{event}]   ?sendUpdates=all|none. A day without a clock is { date }, its end the day after the last
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const { PmsError } = require('./43017'), google = require('./12193');
+const { PmsError } = require('./43017'), google = require('./12193'), { means } = require('../theirwords');
 // Which name of its own fills which field here: the skill #KnowWhichFieldOfAServiceIsWhich, a line for each (apps/3900164.theirfields.js)
 const fieldsOf = require('./3900164.theirfields'), F = fieldsOf(fieldsOf.REST, { event: 'a Google event has', calendar: 'a Google calendar has' });
 const LOOKS = require('../numbers')({ ahead: 'DaysReadAheadInACalendar', repeats: 'DaysReadAheadOfWhatRepeats' });
@@ -65,7 +65,7 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
   }
   const idOf = x => x.cal + '|' + x.ev.id, self = ev => (ev.attendees || []).find(a => a && a.self) || {};
   // Is it no event of theirs: removed, declined, a mark Google keeps for itself, or what repeats rather than one of its days; and is it a far day of one that repeats
-  const past = ev => ev.status === 'cancelled' || self(ev).responseStatus === 'declined' || ['workingLocation', 'birthday'].includes(ev.eventType) || !!ev.recurrence;
+  const past = ev => ev.status === 'cancelled' || self(ev).responseStatus === 'declined' || means('mark', ev.eventType, true) || !!ev.recurrence;
   const far = ev => !!ev.recurringEventId && at(ev.start) > new Date(now() + LOOKS.repeats * DAY).toISOString().slice(0, 10);
   const iso = ms => new Date(ms).toISOString(), window$ = ctx => ({ timeMin: iso(N(ctx && ctx.since) || now() - 30 * DAY), timeMax: iso(now() + LOOKS.ahead * DAY) });
   async function* everything(c, ctx) { for (const cal of (await c.calendars()).filter(x => x.shown)) for await (const rows of c.events(cal, window$(ctx))) { const mine = rows.filter(x => !past(x.ev) && !far(x.ev)); if (mine.length) yield mine; } }
@@ -115,7 +115,7 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
   }
   // What an AI app may do through the connection (apps/5699954.js): find events at once, and propose one, which is made only once the member approves it
   const told = x => { const r = event(x) || {}, f = r.fields || {}; return { id: idOf(x), title: r.title, starts: f.EventStarts, ends: f.EventEnds, place: f.EventPlace, guests: f.EventGuests, words: (r.text || '').slice(0, 1500) || undefined }; };
-  const calendarFor = async (client, name) => { const all = (await client.calendars()).filter(c => ['owner', 'writer'].includes(c.role)), want = line(name).toLowerCase(), c = want ? all.find(x => x.id.toLowerCase() === want || x.name.toLowerCase() === want) : all[0]; if (!c) throw new PmsError(want ? Sx('SayThereIsNoCalendarOfThatNameToWriteIn', "There is no calendar of that name to write in") : Sx('SayThisAccountHasNoCalendarToWriteIn', "This account has no calendar to write in"), { kind: 'missing' }); return c; };
+  const calendarFor = async (client, name) => { const all = (await client.calendars()).filter(c => means('written', c.role, true)), want = line(name).toLowerCase(), c = want ? all.find(x => x.id.toLowerCase() === want || x.name.toLowerCase() === want) : all[0]; if (!c) throw new PmsError(want ? Sx('SayThereIsNoCalendarOfThatNameToWriteIn', "There is no calendar of that name to write in") : Sx('SayThisAccountHasNoCalendarToWriteIn', "This account has no calendar to write in"), { kind: 'missing' }); return c; };
   const lines = (g, cal) => [[Sx('SayCalendar', "Calendar"), cal], [Sx('SayStarts', "Starts"), g.start], [Sx('SayEnds', "Ends"), g.end], [Sx('SayPlace', "Place"), g.place], [Sx('SayGuests', "{Guests}"), g.guests === undefined ? '' : people(g.guests).join(', ')]].filter(x => x[1]).map(x => x[0] + ': ' + x[1]).concat(g.words ? ['', ...String(g.words).split('\n')] : []);
   const given$ = g => Object.fromEntries(['title', 'start', 'end', 'place', 'words', 'guests'].filter(k => g[k] !== undefined && g[k] !== null && g[k] !== '').map(k => [k, Array.isArray(g[k]) ? g[k].join(', ') : String(g[k])]));
   const acts = require('../skills').actions([      // each is told by a skill of its own (`is`, the hashtag it was born with): what it does, and what each thing it is given means

@@ -25,7 +25,7 @@ module.exports = {
   // a reservation of one's own, changed (3900264.change.js): what, at which price, who ends it, and what is shown of it before it is done; and why nights are blocked
   ReservationChanges: { dates: 'ReservationChangesNights', home: 'ReservationChangesHome', late: 'ReservationChangesLateCheckOut', end: 'ReservationChangesEnd' },
   ReservationChangePrices: { app: 'ReservationChangePricesAnew', same: 'ReservationChangePricesTheSame', set: 'ReservationChangePricesAnother' },
-  ReservationChangeBy: { TEAM_MEMBER: 'ReservationChangeByUs', GUEST: 'ReservationChangeByTheGuest', OWNER: 'ReservationChangeByTheOwner' },
+  ReservationChangeBy: { us: 'ReservationChangeByUs', guest: 'ReservationChangeByTheGuest', owner: 'ReservationChangeByTheOwner' },
   ReservationChangeColumns: { now: 'ReservationChangeColumnsNow', then: 'ReservationChangeColumnsThen' },
   ReservationChangeReview: { nights: 'NewReservationReviewNights', listing: 'NewReservationReviewListing', leaves: 'ReservationChangeReviewLeaves', charge: 'ReservationChangeReviewCharge', fare: 'ReservationChangeReviewFare',
     cleaning: 'ReservationChangeReviewCleaning', taxes: 'ReservationChangeReviewTaxes', total: 'ReservationChangeReviewTotal', state: 'NewReservationReviewState', reason: 'ReservationChangeReviewReason', why: 'ReservationChangeReviewWhy', through: 'NewReservationReviewThrough' },
