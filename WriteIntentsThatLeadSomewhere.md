@@ -37,7 +37,7 @@ A plain # leads on to an intent, and a plain @ names an entity. One character in
 
 @Mentions:
 
-- **Mention** (@Mention): An intent names an entity with a plain @handle.
+- **Mention** (@Mention): An intent names an entity with a plain @Handle.
 - **Locate** (@Locate)
 - **Admin Entity** (@AdminEntity): An intent names an entity with _@ to let them read and manage it, whatever its limits.
 - **Block Entity** (@BlockEntity): An administrator blocked an entity from the platform. Hidden.

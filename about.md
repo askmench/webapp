@@ -101,7 +101,7 @@ History shows them one by one, to whoever was given that action.
 
 ### Rename anything without breaking a link
 
-A name is a label. Mench keeps every reference by number, so when an entity or an intent is renamed, every place that names it follows, and its old address leads to the new one. The number is an address too: mench.com/@2738 opens @MENCH.
+A name is a label. Mench keeps every reference by number, so when an entity or an intent is renamed, every place that references it shows the new name at once, and nothing else is changed. Its old address leads to the new one. The number is an address too: mench.com/@2738 opens @MENCH.
 
 #RenameWithoutBreakingALink
 
@@ -246,7 +246,7 @@ A plain # leads on to an intent, and a plain @ names an entity. One character in
 
 @Mentions:
 
-- **Mention** (@Mention): An intent names an entity with a plain @handle.
+- **Mention** (@Mention): An intent names an entity with a plain @Handle.
 - **Locate** (@Locate)
 - **Admin Entity** (@AdminEntity): An intent names an entity with _@ to let them read and manage it, whatever its limits.
 - **Block Entity** (@BlockEntity): An administrator blocked an entity from the platform. Hidden.
@@ -355,7 +355,7 @@ Reference a model on a line of its own, and its newest version answers. Referenc
 - **Auto** (@Auto): Reference it in an intent and one model answers: the one fixed rules choose among the AI models you have connected, by what the intent needs, what each model costs and scores, and your budget. Choosing spends no tokens, and the answer says which model was chosen and why. Set how it chooses in AI Settings.
 - **Top Models** (@TopModels): Referenced in an intent, it has the latest version of every AI model you connected answer.
 - **AI Commands** (@AICommands): What an intent references beside its AI models to change how they answer it. Each command is an entity: reference one in an intent and the AI models you asked answer that way, for that intent alone. No word of an intent does this: only these references do.
-- **All Model Versions** (@AllModelVersions): Reference it in an intent and every version of every AI model you have connected answers, each as a reply of its own, so you can compare them. @AllAIAgents asks only the latest version of each.
+- **All Model Versions** (@AllModelVersions): Reference it in an intent and every version of every AI model you have connected answers, each as a reply of its own, so you can compare them. @TopModels asks only the latest version of each.
 - **All Photo Models** (@AllPhotoModels): Reference it in an intent that says what to show, and every AI model you have connected that makes pictures makes one, each as a reply of its own, with your own key.
 - **All Video Models** (@AllVideoModels): Reference it in an intent that says what to show, and every AI model you have connected that makes video makes one, each as a reply of its own, with your own key. A video takes a few minutes and costs more than a picture.
 
@@ -541,7 +541,7 @@ Ask one model, several, a team of them, or an agent of your own. All are told th
 @ContextRun:
 
 - **Auto** (@Auto): Reference it in an intent and one model answers: the one fixed rules choose among the AI models you have connected, by what the intent needs, what each model costs and scores, and your budget. Choosing spends no tokens, and the answer says which model was chosen and why. Set how it chooses in AI Settings.
-- **All Model Versions** (@AllModelVersions): Reference it in an intent and every version of every AI model you have connected answers, each as a reply of its own, so you can compare them. @AllAIAgents asks only the latest version of each.
+- **All Model Versions** (@AllModelVersions): Reference it in an intent and every version of every AI model you have connected answers, each as a reply of its own, so you can compare them. @TopModels asks only the latest version of each.
 - **AI Team** (@AITeam): Each intent this one leads to is a part: one AI answers each, and one draws them together.
 - **AI Workflow** (@AIWorkflow): The intents this one leads to are steps, done in order.
 - **Loops** (@Loops): Intents that run again and again. Reference @Loops on a line of its own, followed by when to run as five cron fields in UTC (minute, hour, day of month, month, day of week): @Loops 0 9 * * * runs every day at 9:00. Each time, the AI models the intent references answer it afresh, shown the whole tree it starts, on its writer's own keys. A loop is in place from the moment it is written: edit it to change what it does or when, or pause it on its own page. Those that Mench keeps for itself say a number of seconds instead.
@@ -677,7 +677,7 @@ Drive holds all of it, and its plus adds any of these.
 - **Documents** (@Documents): An intent and every intent it leads to, as one document with its tree beside it.
 - **Presentation** (@presentation): An intent's whole tree as slides, one intent a slide, to step through with the arrow keys or a swipe.
 - **Agreements** (@Agreements): The intents of yours that ask for a signature, with every signature collected on each, and the agreements you signed yourself. An intent asks for a signature by referencing @AgreementSign.
-- **Entities** (@Entities): An entity: one @handle, which can be a person, a group, a file, an app or a setting. Also the type of every interaction that writes or changes an entity.
+- **Entities** (@Entities): An entity: one @Handle, which can be a person, a group, a file, an app or a setting. Also the type of every interaction that writes or changes an entity.
 - **Intents** (@Intents): An intent: one #hashtag, written by one entity. Also the type of every interaction that writes or changes an intent.
 - **Uploads** (@Uploads): The kinds of file that can be uploaded: images, videos, sound, and PDFs as receipts.
 - **Credentials** (@Credentials): Your credentials vault: what you sign in with elsewhere, each one locked in your own browser with a key that only you have. They open in Mench for Chrome, which fills them in where you sign in and brings them over from Apple Passwords, Chrome, LastPass or Bitwarden. For members who were given it, as Superpowers says.
@@ -747,7 +747,7 @@ These apps are open to you here, and #SeeWhatEachAppDoes says in full what each 
 - **Alabama Short-Term Rental Law** (@AlabamaRentalLaw): The law of short-term rentals in Alabama: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **Alaska Short-Term Rental Law** (@AlaskaRentalLaw): The law of short-term rentals in Alaska: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **Alberta Short-Term Rental Law** (@AlbertaRentalLaw): The law of short-term rentals in Alberta: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
-- **All Model Versions** (@AllModelVersions): Reference it in an intent and every version of every AI model you have connected answers, each as a reply of its own, so you can compare them. @AllAIAgents asks only the latest version of each.
+- **All Model Versions** (@AllModelVersions): Reference it in an intent and every version of every AI model you have connected answers, each as a reply of its own, so you can compare them. @TopModels asks only the latest version of each.
 - **API** (@API): Read and write Mench from your own code. Make a key, send it with a request, and everything the site does with entities and intents is yours to do: this page lists every endpoint, and /api.md says the same to any AI or bot.
 - **Arizona Short-Term Rental Law** (@ArizonaRentalLaw): The law of short-term rentals in Arizona: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **Arkansas Short-Term Rental Law** (@ArkansasRentalLaw): The law of short-term rentals in Arkansas: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
@@ -845,7 +845,7 @@ These apps are open to you here, and #SeeWhatEachAppDoes says in full what each 
 - **Stats** (@stats): Mench in numbers: how many interactions are active, how many are archived, and how many of the active ones are nodes and links.
 - **Superpowers** (@Superpowers): Who holds each superpower, and every key action of the site with who may take it.
 - **Task Mapper** (@TaskMapper): The cleaning tasks of the days ahead on one calendar: a line for each listing Genie is on for, with every intent and every entity its custom fields name, a column for each day, and where a guest leaves, the task made for it, by the day it was made. One that was cancelled or moved stays in sight, with why. At the end stands how many each listing and each day has. What needs a look is marked.
-- **Tasks** (@tasks): Your tasks: every intent that references @todo and you, or a project of yours, by when it is due. Open one for its steps, its comments and its history. See them as a list, or on a calendar.
+- **Tasks** (@tasks): Your tasks: every intent that references @ToDo and you, or a project of yours, by when it is due. Open one for its steps, its comments and its history. See them as a list, or on a calendar.
 - **Tennessee Short-Term Rental Law** (@TennesseeRentalLaw): The law of short-term rentals in Tennessee: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **Texas Short-Term Rental Law** (@TexasRentalLaw): The law of short-term rentals in Texas: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **Today** (@Today): What needs you this morning, on one page: who arrives and who leaves, which cleans are done and which nobody has, the guests who wait for an answer, what is to be fixed, and the money that is late. It is of the listings of your projects, by the clock where each home stands.
@@ -1103,7 +1103,7 @@ Fork hands you everything a new Mench begins with as one file, and the code is o
 
 ### Change the site on Mench, not in its code
 
-Every name, picture, menu and sentence on a page is an entity, read live. Rename one, and every open page says the new name. Sort a list, and the menu stands in that order.
+Every name, picture, menu and sentence on a page is an entity, read live. Rename one, and every open page says the new name, while nothing else is renamed with it. Sort a list, and the menu stands in that order.
 - @Menus every menu, app by app
 - @Words every sentence the site says
 - @Terminology the words Mench calls things by. Rename one, and every sentence that says it follows

@@ -1,6 +1,6 @@
 # Change the site on Mench, not in its code
 
-Every name, picture, menu and sentence on a page is an entity, read live. Rename one, and every open page says the new name. Sort a list, and the menu stands in that order.
+Every name, picture, menu and sentence on a page is an entity, read live. Rename one, and every open page says the new name, while nothing else is renamed with it. Sort a list, and the menu stands in that order.
 - @Menus every menu, app by app
 - @Words every sentence the site says
 - @Terminology the words Mench calls things by. Rename one, and every sentence that says it follows

@@ -12,7 +12,7 @@ The words Mench speaks in are entities, listed under @Terminology, and so is eve
 - Never put a sentence together from a name (`W('X').toLowerCase()`): write the sentence, with the term in it. What a sentence is handed is a word too: `W(t.state)` says a state by its name, and a key of the code is never shown.
 - What the server writes itself is a text too: the description of an entity it makes, the title of an intent, the lines of an email, what a loop did. So is a name or a description laid in `tray.js`, which is written with the word of that day.
 
-An entity whose name comes from another follows it, and the value of that link names the entity born NamedAfter: New Entity follows Entities. Whoever renames the one is shown every other in the new words, with the descriptions and intents that say it, and changes them together (`apps/31912.related.js`). A new entity whose name holds such a word says so in the tray: `named: 'users'`, the handle the one behind it was born with.
+A name that says such a word, as New Entity does beside Entities, is a name of its own: a rename changes the one that is renamed and nothing else (https://mench.com/FollowEveryRename). A new entity whose name comes from another says so in the tray, so that an AI model that is told of the one hears of the other: `named: 'users'`, the handle the one behind it was born with.
 The word is left out where it is plain without it. An intent is what everything here is, so the button says New, a dropdown Delete, and a line "Only you can read this". It is said where a reader would otherwise ask what is meant: "2 intents", "That intent does not exist".
 
 #SayInBracesWhatMenchCallsAThing @Skills @MENCH @Terminology @Words

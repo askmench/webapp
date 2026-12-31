@@ -27,7 +27,7 @@ Reference a model on a line of its own, and its newest version answers. Referenc
 - **Auto** (@Auto): Reference it in an intent and one model answers: the one fixed rules choose among the AI models you have connected, by what the intent needs, what each model costs and scores, and your budget. Choosing spends no tokens, and the answer says which model was chosen and why. Set how it chooses in AI Settings.
 - **Top Models** (@TopModels): Referenced in an intent, it has the latest version of every AI model you connected answer.
 - **AI Commands** (@AICommands): What an intent references beside its AI models to change how they answer it. Each command is an entity: reference one in an intent and the AI models you asked answer that way, for that intent alone. No word of an intent does this: only these references do.
-- **All Model Versions** (@AllModelVersions): Reference it in an intent and every version of every AI model you have connected answers, each as a reply of its own, so you can compare them. @AllAIAgents asks only the latest version of each.
+- **All Model Versions** (@AllModelVersions): Reference it in an intent and every version of every AI model you have connected answers, each as a reply of its own, so you can compare them. @TopModels asks only the latest version of each.
 - **All Photo Models** (@AllPhotoModels): Reference it in an intent that says what to show, and every AI model you have connected that makes pictures makes one, each as a reply of its own, with your own key.
 - **All Video Models** (@AllVideoModels): Reference it in an intent that says what to show, and every AI model you have connected that makes video makes one, each as a reply of its own, with your own key. A video takes a few minutes and costs more than a picture.
 
