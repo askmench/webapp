@@ -41,6 +41,7 @@ async function whole(url) {
     // the app an interaction was written through: one that is no entity is written as none, and so is a writer that says nothing of it
     const app = await entity('Reader\nR\nReader'), via = [await add(ben, start, { ui: ben, pi: a }, app), await add(ben, start, { ui: ben, pi: root }, 999999), await add(ben, IN, { ui: field, uo: ben })];
     assert.deepStrictEqual((await q('SELECT entity_app::int AS app FROM mench.interactions WHERE id = ANY($1) ORDER BY id', [via])).map(r => r.app), [app, 0, 0]);
+    const late = (await one(`SELECT mench.append_at('2026-12-01T10:00:00Z', $1, 12274, $2, $3, p_entity_in => $2, p_intent_in => $4) AS id`, app, ben, start, a)).id; assert.deepStrictEqual(await one('SELECT time, entity_app::int AS app, id > $2 AS later FROM mench.interactions WHERE id = $1', late, via[2]), { time: new Date('2026-12-01T10:00:00Z'), app, later: true }, 'what was done before it could be written says when it was done, and stands where it was written');
     await q('BEGIN; INSERT INTO mench.interactions (id, time, entity_domain, entity_creator, entity_type, entity_in, entity_out, entity_app) VALUES (1000000, now(), 12274, 12274, 4230, 12274, 4230, NULL); ROLLBACK');
 
     // an interaction is an entity, an intent, a removal, or a link of a type under one of the four kinds

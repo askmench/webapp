@@ -43,11 +43,15 @@ function rules(of, over = false) {
 // (a page drawn before Mench was read has what its reader's own browser draws with: no page waits for a color, and none fails for one)
 const css = () => rules(now), of = (/** @type {string} */ name, dark = false) => { const c = now.find(x => x.name === name); return c ? (dark && c.pair[1]) || c.pair[0] : name === 'bg' ? 'Canvas' : 'CanvasText'; };
 const mark = () => require('crypto').createHash('sha256').update(css()).digest('hex').slice(0, 6);
-/** what a site wears of its own, as rules: '' where it wears none @param {Mench.Query} q @param {number} site */
-async function own(q, site) {
+/** what a site wears of its own @param {Mench.Query} q @param {number} site */
+async function worn(q, site) {
   const ids = now.map(x => x.id).filter(id => id > 0), rows = N(site) && ids.length ? await mench.links(q, { entity_out: N(site), entity_in: ids, type: INCLUDE, alone: true }, 'l.entity_in AS id, l.value', 'l.id') : [];
-  return rules(now.map(x => ({ name: x.name, pair: pairOf((rows.filter(r => N(r.id) === x.id).pop() || {}).value) })).filter(/** @returns {x is { name: string, pair: Pair }} */ x => !!x.pair), true);
+  return now.map(x => ({ name: x.name, pair: pairOf((rows.filter(r => N(r.id) === x.id).pop() || {}).value) })).filter(/** @returns {x is { name: string, pair: Pair }} */ x => !!x.pair);
 }
+/** ...as rules: '' where it wears none @param {Mench.Query} q @param {number} site */
+const own = async (q, site) => rules(await worn(q, site), true);
+/** every color as a site is drawn in it, for a phone app, which knows no sheet (apps/3901682.phone.js): { blue: ['#1f6bff', '#5b93ff'] } @param {Mench.Query} q @param {number} site @returns {Promise<Record<string, Pair>>} */
+const on = async (q, site) => Object.fromEntries([...now, ...await worn(q, site)].map(x => [x.name, x.pair]));
 /** the sheet with its colors, at the place it keeps for them @param {string} sheet */
 const dress = sheet => sheet.replace('/*{{colors}}*/', () => css());
-module.exports = { LIST, look, ask, css, of, mark, own, dress, rules, pairOf, nameOf, all: () => now };
+module.exports = { LIST, look, ask, css, of, mark, own, on, dress, rules, pairOf, nameOf, all: () => now };

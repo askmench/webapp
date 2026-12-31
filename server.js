@@ -2674,6 +2674,9 @@ const COUNTS_ONLY = '\u0000counts', EVERY_LIST = '\u0000every';                 
 const pageMenu = require('./apps/31916')({ q, pool, under, owns: changesEntity, Say: pub.Say, Refuse: pub.Refuse, moved: () => { beat.at = 0; }, log: line => console.log(line),
   pages: { entity: (site, me, name) => api.entity(site, name, me, EVERY_LIST), intent: (site, me, name) => api.intent(site, name, me, EVERY_LIST),
     phone: async (site, me, name) => { const s = (await loadSites()).find(x => String(x.handle).toLowerCase() === String(name).replace(/^@/, '').toLowerCase()); return s ? { id: Number(s.id), name: s.name || '@' + s.handle, customizes: (await leftMenus.rights({ ...s, id: Number(s.id) }, me)).site } : null; } } });
+// what a phone app holds of Mench, and what was done on a phone without signal (apps/3901682.phone.js)
+const phones = require('./apps/3901682.phone')({ q, pub, born, readable: READABLE, hidden: async a => { await privateFields(); return HIDDEN_VALUE(a); }, under, tasks, talks, said: saidApps, expenses, homes, called: calledFor, files: ids => filesAmong(ids), address: fileUrl, menu: async site => (await pageMenu.of('phone', site.id)).entries,
+  face: async site => ({ handle: site.handle, name: site.name, logo: [site.logo, homeIs.logo].find(isPicture) || '', colors: await colors.on(q, site.id) }), message: (site, me, body) => sendMessage(site, me, body), messages: me => api.messageSql(me), log: line => console.log(line) });
 // what several models answered to one intent, side by side, and lined up by one press (apps/7880240.js)
 const agree = require('./apps/7880240')({ q, pub, bodies: (rows, me) => bodiesFor(rows, me), ai: { quiet: () => ai.quietOfAnswers(), says: require('./apps/3895805.tally').SAYS, smallest: (...a) => ai.smallest(...a), aside: (...a) => ai.aside(...a), keeps: (...a) => ai.keeps(...a) }, log: line => console.log(line) });
 Object.assign(api, require('./apps/5736771')({ context: contextApp, listBar, pageMenu, EVERY_LIST, agree, story: { mark: () => browserExt.story.mark(), of: (...a) => browserExt.story.of(...a) }, APPS_HOME, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE: invoices.INVOICE, LEGEND, LIMITS,
@@ -3341,6 +3344,7 @@ const DOORS = new Map(Object.entries({
     spaces: async (site, me, body) => {                                    // a space made, renamed, deleted, joined, left; who is in it; its place in the tree; a connection shared with it (pms); the space a person works in (payroll)
       const r = body.do === 'staff' ? await payroll.act(site, me, { do: 'staff', space: body.space, person: body.person, on: body.on, confirmed: body.confirmed }) : ['share', 'unshare', 'place'].includes(body.do) ? await pms.shareWith(site, me, body) : await spacesApp.act(site, me, body);
       return body.list === true && r && r.ok ? { ...r, now: await spacesApp.list(me) } : r; },      // (Spaces asks for the list with the answer, and draws one)
+    'phone/read': (site, me, body) => phones.read(site, me, body), 'phone/write': (site, me, body) => phones.write(site, me, body),      // what a phone app holds, and what was done in it (apps/3901682.phone.js)
     'domains/make': (site, me, body) => domains.make(site, me, body), 'domains/close': (site, me, body) => domains.close(site, me, body),
     'domains/check': (site, me, body) => { if (!mayLook('domain:' + me.id)) throw new pub.Say(Sx('SayTooManySearchesTryAgainInAMinute97oz', "Too many searches. Try again in a minute")); return domains.check(me, body); },
     'calendar/settings': (site, me, body) => calendar.choose(site, me, body), 'tasks/checkoutsync': checkoutSync,
@@ -3401,9 +3405,9 @@ const appAt = path => (path.startsWith('app/') ? saidApps.bornOf(path.slice(4)) 
 // ...and what a request with no page behind it, a script's, is the doing of: that app, or the editor a change by hand would have been made in
 const doerOf = path => appAt(path) || (path === 'intents' || path.startsWith('manage/intent') ? ID.INTENT_EDITOR : path.startsWith('manage/') || path === 'entities/many' ? ID.ENTITY_EDITOR : '');
 const MORE = new Set(['manage', 'keys', 'app']);                    // the doors whose address goes on: x.rest
-const BODY = { knowledgesources: () => knowledge.MOST.body, 'mydata/bring': () => myData.MOST.body, 'listings/editor': () => listingEditor.MOST.body, 'entities/many': () => 3000000, 'law/many': () => 3000000, 'pms/apps': () => 6000000, 'pms/skills': () => 3000000 };      // the ones that take more than most
+const BODY = { knowledgesources: () => knowledge.MOST.body, 'mydata/bring': () => myData.MOST.body, 'listings/editor': () => listingEditor.MOST.body, 'entities/many': () => 3000000, 'law/many': () => 3000000, 'pms/apps': () => 6000000, 'pms/skills': () => 3000000, 'phone/read': () => 2000000, 'phone/write': () => 2000000 };      // the ones that take more than most
 const UNSAID = new Set(['seen', 'shown', 'drafts']);         // written all day long: the log does not say each
-const STILL = new Set([...UNSAID, 'preview', 'sendpreview', 'naming', 'keep', 'invoices', 'ai/read', 'ai/things', 'ai/hashtag']);      // ...and what is only asked for while writing: these change no number of the left menu
+const STILL = new Set([...UNSAID, 'phone/read', 'preview', 'sendpreview', 'naming', 'keep', 'invoices', 'ai/read', 'ai/things', 'ai/hashtag']);      // ...and what is only asked for while writing: these change no number of the left menu
 // A member wrote something here: the numbers of their left menu are counted anew the next time they are asked for (apps/7950527.js), and so is what they
 // are read from. (What a program writes with a key of theirs, or a loop, is heard with the pulse: it may be a thousand things in a row)
 function countAnew(me) { if (me.viaKey || me.viaLoop) return; menuCount.wrote(me); talks.forget(me); skills.forget(me); portfolio.look(); }

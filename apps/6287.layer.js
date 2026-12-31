@@ -14,6 +14,8 @@
 //      (db/schema.sql), so each interaction says the app it was written through. No writer has to remember to say it and none
 //      can forget: it is done where statements leave for the database (track), whatever module wrote them. What no app
 //      started is the server's own doing (stands): its start, the words of the site, a timer. So no interaction is without one.
+//      What was done before it could be written, on a phone without signal, carries the moment it was done as well
+//      (`when`, apps/3901682.phone.js): it leaves as `mench.append_at(<moment>, <app>, ...)`, until that piece of work has ended.
 //
 //   3. The directory: the entities placed under @apps, and @apps itself (the app that lists them), found by the handle
 //      each was born with or the one it has today.
@@ -38,13 +40,17 @@ const as = (app, work) => hand.run({ app: app === null ? 0 : idOf(app) || own },
 // the rest of what is running now (a request, once it is known which app it came from) is that app's
 const enter = app => hand.enterWith({ app: idOf(app) || own });
 const now = () => { const s = hand.getStore(); return s ? s.app : own; };
+// run `work` as what was done in an app at a moment that has passed ('2026-12-31T17:00:00.000Z'). What it leaves running after its end is of now, as everything else is
+const when = async (at, app, work) => { const held = { app: idOf(app) || own, at: new Date(at).toISOString() }; try { return await hand.run(held, work); } finally { held.at = ''; } };
+// the moment of what is being done: that one, or now
+const moment = () => { const s = hand.getStore(); return (s && s.at) || new Date().toISOString(); };
 
 /* ---------- 2. the stamp ---------- */
 const CALL = /\bmench\.append\s*\(/g;
 // a statement as it leaves: each append in it names the app. One that already goes through append_via is left as it is.
-function stamp(text, app) {
+function stamp(text, app, at = '') {
   const id = idOf(app);
-  return id && typeof text === 'string' && text.includes('mench.append') ? text.replace(CALL, 'mench.append_via(' + id + ', ') : text;
+  return (id || at) && typeof text === 'string' && text.includes('mench.append') ? text.replace(CALL, at ? "mench.append_at('" + at + "', " + (id || 'NULL') + ', ' : 'mench.append_via(' + id + ', ') : text;
 }
 const MARK = Symbol('mench.app');
 let wrote = () => {};                                       // told of every statement that is not a reading (memory.js: what a page has read before it writes is read again after)
@@ -52,11 +58,11 @@ function through(target) {                                  // a pool, or a conn
   if (!target || target[MARK]) return target;
   const send = target.query.bind(target);
   target.query = (text, ...rest) => {
-    const app = now(), says = typeof text === 'string' ? text : text && text.text || '';
+    const app = now(), at = (hand.getStore() || {}).at, says = typeof text === 'string' ? text : text && text.text || '';
     if (!/^\s*(SELECT|WITH)\b/.test(says) || says.includes('mench.append')) wrote();
-    if (app) {
-      if (typeof text === 'string') text = stamp(text, app);
-      else if (text && typeof text.text === 'string' && Object.getPrototypeOf(text) === Object.prototype) text = { ...text, text: stamp(text.text, app) };
+    if (app || at) {
+      if (typeof text === 'string') text = stamp(text, app, at);
+      else if (text && typeof text.text === 'string' && Object.getPrototypeOf(text) === Object.prototype) text = { ...text, text: stamp(text.text, app, at) };
     }
     return send(text, ...rest);
   };
@@ -105,4 +111,4 @@ function directory({ q, home, include }) {
   return { read, find, ofRequest };
 }
 
-module.exports = { as, enter, now, stands, stamp, track, through, directory };
+module.exports = { as, enter, now, when, moment, stands, stamp, track, through, directory };

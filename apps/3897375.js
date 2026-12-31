@@ -45,7 +45,7 @@ const { may: may$ } = require('../rights');
 const often = require('../often');
 const ID = require('../ids'), { INCLUDE, FOLLOW, ENTITY, NEXT, REPLY, CHOOSE, REQUIRED, MENTION, INCLUDES_ANY: NAMED, INCLUDES_ALL: ALL_OF, GRANT, LISTED_INTENT: LISTED } = ID;
 const together = require('../together');
-const { made } = require('../memory');
+const { made } = require('../memory'), { moment } = require('./6287.layer');
 const { ANSWERS } = require('../readers');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const listOrder = require('../listorder');      // the one order of a list on Mench, as its followers are shown
@@ -820,7 +820,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         last = await mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: k.state[s], intent_in: at.id, intent_out: inTask.id }); interactions++;
         return true;
       };
-      const clocked = !!k.time && node === task && want === 'Working' && stand.may.time, nowIso = new Date().toISOString();
+      const clocked = !!k.time && node === task && want === 'Working' && stand.may.time, nowIso = moment();      // (on a phone without signal it was set earlier than it is written: apps/3901682.phone.js)
       const runningOn = async id => run(`SELECT ${STRETCH(k)} AND e.id IS NULL AND t.intent_in = $1 ORDER BY p.id`, [id]);
       const mineRunning = clocked ? await runningOf(run, k, me.id) : [], elsewhere = mineRunning.filter(x => String(x.task) !== String(task.id));
       if (elsewhere.length && !body.switch) {

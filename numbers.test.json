@@ -677,5 +677,14 @@
  "RulesGenieIsToldOfAPlace": 14,
  "SecondsTheLawIsKept": 20,
  "LawPagesLookedAtInARun": 160,
- "DaysBetweenLooksAtALawPage": 7
+ "DaysBetweenLooksAtALawPage": 7,
+  "DaysOfTasksOnAPhone": 7,
+  "DaysOfMessagesOnAPhone": 30,
+  "HeldByAPhone": 10000,
+  "SentToAPhoneAtOnce": 1000,
+  "DaysAPhoneShowsItsCopy": 3,
+  "DaysAPhoneMayWaitToSend": 14,
+  "MinutesBeforeATaskIsRemindedOf": 30,
+  "PixelsOfAPhotoTakenInTheApp": 1600,
+  "QualityOfAPhotoTakenInTheApp": 75
 }

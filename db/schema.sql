@@ -298,6 +298,10 @@ $$;
 --                    app it was written through: an entity under @apps. The server sends every append this way, with the app
 --                    in hand (apps/6287.layer.js). append() itself is append_via() with no app, so a caller that names none
 --                    writes an interaction whose app is 0.
+--
+-- At a moment:       append_at(moment, app, domain, creator, type, ...) is append_via() for what was done before it could be
+--                    written, such as on a phone without signal (apps/3901682.phone.js). Its time says when it was done, its id
+--                    stands where it was written.
 CREATE FUNCTION mench.append_via(
   p_app     bigint,
   p_domain  bigint, p_creator bigint, p_type bigint,
@@ -366,6 +370,17 @@ CREATE FUNCTION mench.append(
 ) RETURNS bigint LANGUAGE plpgsql AS $$
 BEGIN
   RETURN mench.append_via(NULL, p_domain, p_creator, p_type, p_entity_in, p_entity_out, p_intent_in, p_intent_out, p_num, p_value, p_replaces, p_id, p_time);
+END $$;
+
+CREATE FUNCTION mench.append_at(
+  p_moment  timestamptz, p_app bigint,
+  p_domain  bigint, p_creator bigint, p_type bigint,
+  p_entity_in bigint DEFAULT NULL, p_entity_out bigint DEFAULT NULL,
+  p_intent_in bigint DEFAULT NULL, p_intent_out bigint DEFAULT NULL,
+  p_num     bigint DEFAULT NULL, p_value    text   DEFAULT NULL, p_replaces bigint DEFAULT NULL
+) RETURNS bigint LANGUAGE plpgsql AS $$
+BEGIN
+  RETURN mench.append_via(p_app, p_domain, p_creator, p_type, p_entity_in, p_entity_out, p_intent_in, p_intent_out, p_num, p_value, p_replaces, NULL, p_moment);
 END $$;
 
 -- Remove content: an interaction that is the receipt says who took it down and why, then the value is blanked.

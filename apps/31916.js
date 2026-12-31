@@ -17,7 +17,7 @@
 
    The App Menu of a site is kept and changed the same way, as a third kind, `phone`: which apps its phone app holds, in their order, the first of them the one it opens on. It is said of the
    site by the field @AppMenu, and what it can hold stands under @PhoneApps. There is no default: a site that says nothing has no phone app. Whoever runs the site changes it, in Website Settings
-   (`saidOfPhone`), and a phone reads it with everything else it holds (apps/7694841.phone.js).
+   (`saidOfPhone`), and a phone reads it with everything else it holds (apps/3901682.phone.js).
 
    One page's own is the whole of its menu. Taken back, or chosen just as the default is, the page has the default again, whatever that becomes.
 

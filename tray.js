@@ -45,16 +45,19 @@ const law = require('./apps/9347229.tray.json');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [...law.entities,
-    // how wide a member drew the columns of Editor (apps/5736774.keeps.js)
-    { handle: 'EditorColumnWidths', name: 'My column widths in Editor', cover: 'far fa-table-columns', under: [['PrivateValues']], bio: 'How wide you drew the columns of Editor, so that they are the same on every device.' },
-    // the App Menu of a site: which apps its phone app holds (apps/31916.js)
-    { handle: 'PhoneApps', name: 'What an App Menu Can Hold', cover: 'far fa-list-check', under: [['SitesMenus', 5]], bio: 'The apps the phone app of a site can hold. The window of its App Menu offers them in this order.' },
-    { handle: 'DataAppMenu', name: 'Menu of a Phone App', cover: 'far fa-list-check', under: [[ID.DATA_TYPES, 15]], bio: 'A data type: the field says which apps the phone app of a site holds, and opens the window that changes it.' },
-    { handle: 'AppMenu', name: 'App Menu', cover: 'far fa-mobile-screen', under: [['WebsiteSettings'], [ID.FORM_SETTINGS], ['DataAppMenu']], bio: 'The apps in the phone app of this site, in this order. It opens on the first. A site with none has no phone app.' }
+    // what a phone app holds of Mench, and what is taken from one (apps/3901682.phone.js)
+    { handle: 'PhoneLimits', name: 'Phone App Limits', cover: 'far fa-mobile-screen', under: [['NumbersThatDecide', 19]], bio: 'What a phone app keeps of {Mench} so that it works without signal, for how long, and how large a photo is that is taken in it.' },
+    { handle: 'DaysOfTasksOnAPhone', name: 'Days of {Tasks} on a Phone', cover: 'far fa-square-check', under: [['PhoneLimits', 1, '7']], bio: 'For how many days ahead a phone app holds the {tasks} of its {member}. The late ones and those without a day are always there.' },
+    { handle: 'DaysOfMessagesOnAPhone', name: 'Days of {Messages} on a Phone', cover: 'far fa-paper-plane', under: [['PhoneLimits', 2, '30']], bio: 'For how many days back a phone app holds the {messages} of its {member}.' },
+    { handle: 'HeldByAPhone', name: '{Intents} on a Phone', cover: 'far fa-hashtag', under: [['PhoneLimits', 3, '10,000']], bio: 'How many {intents} a phone app holds at the most. The {entities} these name come with them.' },
+    { handle: 'SentToAPhoneAtOnce', name: 'Sent to a Phone at Once', cover: 'far fa-arrow-down-to-line', under: [['PhoneLimits', 4, '1,000']], bio: 'How many {intents} and {entities} a phone app is sent at a time.' },
+    { handle: 'DaysAPhoneShowsItsCopy', name: 'Days a Phone Shows Its Copy', cover: 'far fa-signal-slash', under: [['PhoneLimits', 5, '3']], bio: 'For how many days a phone app that has not reached {Mench} shows what it holds. After that it shows nothing until it is connected again, so that a right that was taken back ends on the phone too.' },
+    { handle: 'DaysAPhoneMayWaitToSend', name: 'Days a Phone May Wait to Send', cover: 'far fa-arrow-up-from-line', under: [['PhoneLimits', 6, '14']], bio: 'What was done in a phone app without signal is written on {Mench} once it is connected again, as long as it is no older than this many days.' },
+    { handle: 'MinutesBeforeATaskIsRemindedOf', name: 'Minutes Before {a Task} Is Reminded Of', cover: 'far fa-alarm-clock', under: [['PhoneLimits', 7, '30']], bio: 'How many minutes before {a task} starts a phone app reminds its {member} of it, with signal or without.' },
+    { handle: 'PixelsOfAPhotoTakenInTheApp', name: 'Pixels of a Photo Taken in the App', cover: 'far fa-camera', under: [['PhoneLimits', 8, '1600']], bio: 'How many pixels the longer side of a photo has that is taken in a phone app.' },
+    { handle: 'QualityOfAPhotoTakenInTheApp', name: 'Quality of a Photo Taken in the App', cover: 'far fa-image', under: [['PhoneLimits', 9, '75']], bio: 'How fine a photo is that is taken in a phone app, from 1 to 100. The finer, the longer it takes to send.' }
   ],
-  /** @type {any[][]} */ links: [...law.links,
-    // Tasks, Operations, Messages, Today, Genie AI, Reservations, Listings, Reviews, Financials, People, Feed, Slide, Search, Saved, Calendar
-    ...[3897375, 7929278, 3541686, 7970729, 7704294, 3900264, 3900242, 3900252, 7930776, 5699101, 3897349, 44172, 7256, 3895562, 44349].map((id, i) => ['PhoneApps', id, i + 1])
+  /** @type {any[][]} */ links: [...law.links
   ],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ apart: [],
@@ -65,7 +68,11 @@ module.exports = {
   /** @type {any[]} */ changes: [...law.changes
   ],
   /** @type {Record<string, string>} */ texts: {},
-  /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [...law.skills
+  /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [...law.skills,
+    // (apps/3901682.phone.js)
+    { key: 'KeepOnAPhoneOnlyWhatItsMemberMayRead', by: '', after: 'LetMenchDecideWhoMay', refs: ['API'], title: 'Keep on a phone only what its {member} may read, and stop showing it once {Mench} has not been reached for days',
+      when: 'Whenever a phone app keeps something, so that it works without signal.',
+      words: 'A phone app holds a copy of a few {intents} and {entities}, with the {links} between them: what its {member} needs these days, and may read. The copy can be thrown away and made again, so {Mench} stays the one place where anything is kept. The phone keeps no setting, no list and no word that {Mench} does not hold.\nWhat is done on the phone is written on {Mench} through the same code as on the {site}, as the {member}, with the rights they have at that moment, and with the time it was done.\nA right that is taken back ends on the phone as well. A copy that has not reached {Mench} for as many days as @@DaysAPhoneShowsItsCopy says is not shown any more, and signing out takes it off the phone.' }
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [...law.intents
   ]

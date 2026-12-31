@@ -31,9 +31,9 @@ function fits(sql, args = [], letter = '') {
 const FIELDS = ['entity_in', 'entity_out', 'intent_in', 'intent_out', 'num', 'value', 'replaces'];
 /** @param {string} sql @param {any[]} [args] @param {(interaction: any) => any} [each] @returns {any[] | null} */
 function writes(sql, args = [], each = () => 1) {
-  if (!/\bmench\.append(?:_via)?\(/.test(sql)) return null;
-  const via = /append_via\(/.test(sql) ? 1 : 0, at = /** @param {string} x */ x => (/^\$\d+$/.test(x) ? args[Number(x.slice(1)) - 1] : /^null$/i.test(x) ? null : Number(x));
-  const [site, by, type] = (/** @type {RegExpExecArray} */ (/append(?:_via)?\(([^)]*)/.exec(sql)))[1].split(', ').slice(via, via + 3), interaction = /** @param {any} says @param {any} [t] */ (says, t = at(type)) => ({ site: at(site), by: at(by), type: t, ...says });
+  if (!/\bmench\.append(?:_via|_at)?\(/.test(sql)) return null;
+  const via = /append_at\(/.test(sql) ? 2 : /append_via\(/.test(sql) ? 1 : 0, at = /** @param {string} x */ x => (/^\$\d+$/.test(x) ? args[Number(x.slice(1)) - 1] : /^null$/i.test(x) ? null : Number(x));
+  const [site, by, type] = (/** @type {RegExpExecArray} */ (/append(?:_via|_at)?\(([^)]*)/.exec(sql)))[1].split(', ').slice(via, via + 3), interaction = /** @param {any} says @param {any} [t] */ (says, t = at(type)) => ({ site: at(site), by: at(by), type: t, ...says });
   if (/jsonb_to_recordset/.test(sql)) return [{ ids: JSON.parse(args[2]).map((/** @type {any} */ c) => each(interaction(Object.fromEntries(FIELDS.filter(k => c[k] !== undefined && c[k] !== null).map(k => [k, c[k]])), c.type))) }];
   const list = /unnest\((\$\d+)/.exec(sql); if (list) { const ids = at(list[1]); for (const id of ids) each(interaction({ replaces: id })); return [{ n: ids.length }]; }
   return [{ id: each(interaction(Object.fromEntries([...sql.matchAll(/p_(\w+) => (\$?\w+)/g)].map(m => [m[1], at(m[2])])))) }];

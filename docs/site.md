@@ -373,6 +373,8 @@ The two menus are Mench's as well (`apps/31916.js`). A profile's is `@EntityMenu
 | Intent | `@Follows` Follows | Who follows its hashtag, for its author and whoever may read private values |
 | Both | `@Context` Context | What an AI model is told of it (`apps/7723776.md`) |
 
+**The App Menu of a site** is a third menu of the same kind (`KINDS.phone` in `apps/31916.js`): which apps the phone app of that site holds, in which order. Each is an Include from `@AppMenu` to the site, whose value is the app and whose `num` its place, and `@PhoneApps` lists what can be chosen. It is changed in the window of Website Settings, by whoever may change the left menu of that site. A site with none has no phone app, and what a phone keeps follows it (`apps/3901682.md`).
+
 **Two of a kind are linked in two directions**, and each has a list of its own. For entities the link says which stands above the other. For intents it depends on what the link says: one that leads to another comes before it, and one that answers another, notes something on it, copies it or waits for it comes after it.
 
 An entry is asked for by its handle (`/@handle?tab=Followers`, `/hashtag?links=NextIntents`), or by its name, and the types inside it are offered as filters. The entry that opens first is the first that holds something. Until the default was saved in its own window once, `@EntityLoadingOrder` and `@IntentLoadingOrder` say which comes first; saving it takes back what stands there.
