@@ -2057,6 +2057,8 @@ async function genieTests(me, fresh, going) {
 }
 // a service outside is asked at most once in five minutes, however often the app is opened
 const outside = async (what, ask) => { const had = askedOutside.get(what); if (had && Date.now() - had.at < 300000) return had.said; const said = await ask(); askedOutside.set(what, { at: Date.now(), said }); return said; };
+// what waits for somebody's word before it is written on Mench (`waits`, tray.js) is missing on purpose, and no test counts it
+const onPurpose = new Set(Object.keys(tray.waits).map(w => w.toLowerCase()));
 const healthOf = require('./apps/3904955'), testWorld = {
   now: Date.now, started: STARTED, q, get state() { return state; }, keys: () => keys().catch(() => null), get: healthGet,
   // where the site key is read from: the setting, or made for this run alone
@@ -2066,12 +2068,12 @@ const healthOf = require('./apps/3904955'), testWorld = {
   shared: async () => ({ groups: (await uniq.overlaps()).groups, apart: (await uniq.apart()).size }),      // who shares an email or a phone with somebody else
   privates: async () => ({ id: await born.idOf(q, 'PrivateValues').catch(() => 0), fields: (await privateFields()).size }),
   words: () => ({ want: SAYS.want ? SAYS.want.words.length : 0, held: SAYS.ids.size, lists: SAYS.want ? SAYS.want.lists.length : 0 }),
-  skills: () => engine.health(), lacking: () => born.lacking().filter(h => !whoMay.optional(h) && !Object.keys(tray.waits).some(w => w.toLowerCase() === h)),
+  skills: () => engine.health(), lacking: () => born.lacking().filter(h => !whoMay.optional(h) && !onPurpose.has(h)),
   // (an icon is the cover of the entity born @Icon and its name; the magnifying glass alone was born @IconMagnifier, as page/icons.js has it)
   icons: async () => { const born = name => name === 'search' ? 'IconMagnifier' : 'Icon' + name.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(''), code = pageparts.code();
     const w = (await legend()).words, want = [...new Set([...code.matchAll(/\bicon\('([a-z][a-z0-9-]*)'/g)].map(m => born(m[1].replace(/-on$/, ''))))]; return { want: want.length, missing: want.filter(h => !w[h.toLowerCase()]) }; },
   names: async () => { const w = (await legend()).words, want = Object.keys(WORDS), said = [...new Set(SAYS.keys.map(terms.bornOf).filter(Boolean))], held = await born.idsOf(q, said);
-    return { want: want.length, missing: want.filter(k => !w[k.toLowerCase()]), terms: said.length, bare: said.filter(h => !held[h.toLowerCase()]) }; },      // terms: the entities the texts say their words by (apps/7780728.js)
+    return { want: want.length, missing: want.filter(k => !w[k.toLowerCase()] && !onPurpose.has(k.toLowerCase())), terms: said.length, bare: said.filter(h => !held[h.toLowerCase()]) }; },      // terms: the entities the texts say their words by (apps/7780728.js)
   types: async () => { const want = [...new Set(Object.values(T).filter(v => Number.isInteger(v) && v > 0))], had = new Set((await mench.entities(q, { id: want }, 'id')).map(r => Number(r.id))); return { want: want.length, missing: Object.entries(T).filter(([, v]) => Number.isInteger(v) && v > 0 && !had.has(v)).map(([k, v]) => k + ' (' + v + ')'),
     loose: (await q(`SELECT t.type, u.handle FROM mench.types_carried() t LEFT JOIN mench.active_entities u ON u.id = t.type WHERE NOT t.ok`)).map(r => (r.handle ? '@' + r.handle : Sx('SayType9p9h', "type {}", r.type))) }; },
   menu: () => leftmenu.list(q), menuNumbers: () => menuCount.lacks(drawn().filter(b => hasPage(b))),

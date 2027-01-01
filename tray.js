@@ -134,15 +134,10 @@ module.exports = {
     ['FoundAsItIsTyped', 'Cities', 7], ['FoundAsItIsTyped', 'Landmarks', 8], ['FoundAsItIsTyped', 'NaturalPlaces', 9], ['FoundAsItIsTyped', 'Place', 10], ['FoundAsItIsTyped', 'Thing', 11], ['FoundAsItIsTyped', 'RankedThings', 12], ['FoundAsItIsTyped', 'Universities', 13],
     ['FoundAsItIsTyped', 'Airlines', 14], ['FoundAsItIsTyped', 'Airports', 15], ['FoundAsItIsTyped', 'NewsOutlets', 16], ['FoundAsItIsTyped', 'PublicServices', 17], ['FoundAsItIsTyped', 'SportsTeams', 18], ['FoundAsItIsTyped', 'SportsLeagues', 19], ['FoundAsItIsTyped', 'Musicians', 20],
     ['FoundAsItIsTyped', 'KnownPeople', 21], ['FoundAsItIsTyped', 'Devices', 22], ['FoundAsItIsTyped', 'Vehicles', 23], ['FoundAsItIsTyped', 'Technologies', 24], ['FoundAsItIsTyped', 'Games', 25], ['FoundAsItIsTyped', 'Holidays', 26],
-    // the first and the last day off are days, as every field of a day is (apps/11662710.js)
-    [ID.DATA_DATE, 'FirstDayOff'], [ID.DATA_DATE, 'LastDayOff'],
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
     ['AppsThatKeepThemselvesCurrent', 'sheet'],
   ],
-  /** @type {any[][]} */ named: [
-    // the list of Entities was born @users
-    ['users', 'FoundAsItIsTyped']
-  ],
+  /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ blocked: [
     // the plus menu of New offers the marks there is a use for. What does no more than a plain name, and what a press writes by itself, is read as ever where it is typed, and not offered
     ['NewNoteToSource', 3484644], ['NewNoteToSource', 3464720], ['NewNoteToSource', 41949], ['NewNoteToSource', 26600], ['NewNoteToSource', 10573], ['NewNoteToSource', 26599],
