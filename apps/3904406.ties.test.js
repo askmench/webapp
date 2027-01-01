@@ -73,6 +73,8 @@ async function whole(url) {
     // what is done to the same as another is asked of nobody either, once it is known what such names begin with
     for (const [tag, title] of [['Get1', 'Get a refund'], ['Get2', 'Get a phone'], ['Get3', 'Get a tent']]) await intent('MENCH', tag, title + '\n\n@' + H.Reads, [names$('Reads')]); says = () => '1:1\n2:2\n3:2'; await run(); await intent('MENCH', 'Get4', 'Get refunds\n\n@' + H.Reads, [names$('Reads')]); await intent('MENCH', 'Get5', 'Refund\n\n@' + H.Changes, [names$('Changes')]); await intent('MENCH', 'Get6', 'Get the sun\n\n@' + H.Reads, [names$('Reads')]); asked.length = 0; says = () => '1:0'; await run();
     is([asked, (await list('works')).slice(-3)], [['1: Get the sun'], ['Get4 Invoices Loops', 'Get5 Invoices Loops', 'Get6 Model']]);
+    // and what was of a kind that is none any more is looked at once more
+    { const [l] = await q('SELECT id FROM mench.active_links WHERE entity_in = $1 AND entity_out = $2', [H.KindsOfThings, H.Pings]); await require('../interactions').takeBack(q, 12274, 12274, [N(l.id)]); forget(); asked.length = 0; says = () => '1:2'; await run(); is([asked, (await list('works')).filter(l => /^Ping /.test(l))], [['1: Ping'], ['Ping Contacts Model']]); }
 
     // tasks: the home their words name, and what is behind them
     for (const [tag, title, links$] of [['FixTap', 'Fix the tap at Loft', []], ['CleanBath', 'Clean the bathroom', [names$('Loft')]], ['BuyTV', 'Buy a TV', []]]) { await intent('Ann', tag, title + '\n\n@' + H.todo, [names$('todo'), ...links$]); todo.push({ id: P[tag], title, time: '2026-07-04T10:00:00Z' }); }
