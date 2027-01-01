@@ -5,7 +5,7 @@
    links that Mench has for anything:
 
      taken on     a Follow: the person or the project follows the agent
-     left out     a Block from the person or the project to a part, an intent, whose value names the agent: they are answered without it
+     left out     the part, an intent, stands on the list of what is blocked (@Block, listed.js) for the person or the project, and the value of that link names the agent: they are answered without it
      changed      an intent of their own that says it is right in the place of the part (!#part) and references the agent. A project's is kept to that project, and written by whoever runs it
 
    An agent can follow another agent too: it was begun from it. It goes by whatever that one goes by, and leaves out or changes any part of it in the same way, by the intents and the links of whoever made it.
@@ -17,7 +17,7 @@
    they saw (keep). */
 const mench = require('../interactions'), { made } = require('../memory'), spaces = require('../spaces'), limits = require('../limits'), together = require('../together');
 const Sx = require('../say');
-const { kindIn } = require('./7723776.guides'), { FOLLOW, BLOCK, MENTION, WARNING } = require('../ids');
+const { kindIn } = require('./7723776.guides'), { FOLLOW, BLOCK, MENTION, WARNING, LISTED_INTENT: LISTED } = require('../ids');
 const N = Number, MOST = require('../numbers')({ far: 'AgentsOneIsBegunFrom' }), NONE = Object.freeze({ project: 0, off: new Set(), swaps: new Map(), more: [], aside: new Set(), from: [], by: new Set() });
 
 /* q, pool        the database
@@ -25,7 +25,7 @@ const N = Number, MOST = require('../numbers')({ far: 'AgentsOneIsBegunFrom' }),
    kinds()        what makes an intent a goal, a rule, a skill or a loop (apps/7723776.guides.js)
    own(ids)       the intents each of these agents goes by, by whoever speaks for it: Map(id → [ids]) */
 module.exports = ({ q, pool, among, speaks, kinds, own = async () => new Map(), Say, Refuse }) => {
-  const isOf = id => '@' + N(id);      // a Block that leaves a part out of an agent names it
+  const isOf = id => '@' + N(id);      // what leaves a part out of an agent names it
   // the version of a part that was seen by whoever put theirs in its place: the number of the link, where they said that they keep theirs; else theirs was written after it (a number below the part's own is the place of the line among others)
   const seenOf = (l, version) => (N(l.num) >= N(l.intent_out) ? N(l.num) : version);
   /** The agents this one was begun from, the nearest first: [ids] @param {number} id */
@@ -49,7 +49,7 @@ module.exports = ({ q, pool, among, speaks, kinds, own = async () => new Map(), 
     const found = (await mench.links(q, { with: { p: 'intent_in' }, entity_in: line, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, 'p.entity_creator': writers, if: `coalesce(l.value, '') = '' AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = l.intent_in AND k.entity_in = ANY(:all::bigint[]) AND k.entity_type = ${MENTION} AND k.entity_out IS NULL AND k.intent_out IS NULL OFFSET 0)`, given: { all } }, 'DISTINCT p.id, p.version, p.body, p.entity_creator AS creator', 'p.id')).map(r => ({ id: N(r.id), version: N(r.version), creator: N(r.creator), kind: (kindIn(r.body, k) || {}).kind })).filter(r => r.kind);
     const ids = found.map(r => r.id), [{ kept }, against, off, follows] = await Promise.all([limits.whom(q, ids),
       ids.length ? mench.links(q, { entity_type: WARNING, intent_in: ids, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.id, l.intent_in, l.intent_out, l.num', 'l.id') : [],
-      mench.links(q, { entity_type: BLOCK, entity_in: [N(me.id), ...open], intent_out: mench.SOME, entity_out: mench.NONE, intent_in: mench.NONE, value: line.map(isOf) }, 'l.id, l.entity_in, l.intent_out', 'l.id'), taken(agent.id)]);
+      mench.links(q, { entity_type: LISTED, entity_out: BLOCK, entity_in: [N(me.id), ...open], intent_out: mench.SOME, intent_in: mench.NONE, value: line.map(isOf) }, 'l.id, l.entity_in, l.intent_out', 'l.id'), taken(agent.id)]);
     const place = new Map(against.map(l => [N(l.intent_in), l])), mine = new Set([N(me.id), ...open]);
     // whose each is: a project's, where whoever runs it wrote it and kept it to that; else its writer's own
     const rows = found.map(r => { const in$ = (kept.get(r.id) || []).filter(id => p.byId.has(id)), s = in$.find(id => how.opens.has(id) && spaces.runners(p, id).has(r.creator)), l = place.get(r.id); return { id: r.id, version: r.version, kind: r.kind, at: s || (r.creator === N(me.id) ? N(me.id) : 0), part: l ? N(l.intent_out) : 0, seen: l ? seenOf(l, r.version) : 0, link: l ? N(l.id) : 0 }; }).filter(r => r.at);
@@ -70,7 +70,7 @@ module.exports = ({ q, pool, among, speaks, kinds, own = async () => new Map(), 
   }
   // what the maker of an agent left out and changed of the ones it was begun from
   async function base(agent, line) {
-    const by = (await speaks(agent.id)).map(N), k = await kinds(), off = (await mench.links(q, { entity_type: BLOCK, entity_in: N(agent.id), intent_out: mench.SOME, entity_out: mench.NONE, intent_in: mench.NONE }, 'l.intent_out')).map(l => N(l.intent_out));
+    const by = (await speaks(agent.id)).map(N), k = await kinds(), off = (await mench.links(q, { entity_type: LISTED, entity_out: BLOCK, entity_in: N(agent.id), intent_out: mench.SOME, intent_in: mench.NONE }, 'l.intent_out')).map(l => N(l.intent_out));
     const found = (await mench.links(q, { with: { p: 'intent_in' }, entity_in: N(agent.id), entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, 'p.entity_creator': by, if: `coalesce(l.value, '') = ''` }, 'DISTINCT p.id, p.version, p.body', 'p.id')).map(r => ({ id: N(r.id), version: N(r.version), kind: (kindIn(r.body, k) || {}).kind })).filter(r => r.kind), of = new Map(found.map(r => [r.id, r]));
     const rows = found.length ? (await mench.links(q, { entity_type: WARNING, intent_in: [...of.keys()], intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_in, l.intent_out, l.num', 'l.id')).map(l => ({ ...of.get(N(l.intent_in)), at: N(agent.id), part: N(l.intent_out), seen: seenOf(l, of.get(N(l.intent_in)).version) })) : []; return { off, rows };
   }
@@ -83,7 +83,7 @@ module.exports = ({ q, pool, among, speaks, kinds, own = async () => new Map(), 
   }
   // one link of these ends and this value stands from now on, or none: 1 where that took a change
   const stands = (site, me, type, ends, value, on) => together(pool, async run => {
-    const had = (await mench.links(run, { entity_type: type, entity_in: mench.SOME, ...ends, ...(ends.intent_out ? { entity_out: mench.NONE, intent_in: mench.NONE } : { alone: true }), if: `coalesce(l.value, '') = :said`, given: { said: value || '' } }, 'l.id', 'l.id')).map(l => N(l.id)); if (on ? had.length === 1 : !had.length) return 0;
+    const had = (await mench.links(run, { entity_type: type, entity_in: mench.SOME, ...ends, ...(ends.intent_out ? { intent_in: mench.NONE } : { alone: true }), if: `coalesce(l.value, '') = :said`, given: { said: value || '' } }, 'l.id', 'l.id')).map(l => N(l.id)); if (on ? had.length === 1 : !had.length) return 0;
     if (on && !had.length) await mench.write(run, site.id, me.id, type, { ...ends, value }); else await mench.takeBack(run, site.id, me.id, on ? had.slice(1) : had); return 1; });
   /** Takes an agent on for somebody, or no longer @param {any} site @param {any} me @param {{ id: number }} agent @param {string} handle @param {boolean} on */
   async function adopt(site, me, agent, handle, on) { const w = await whom(me, handle); return stands(site, me, FOLLOW, { entity_in: N(agent.id), entity_out: w.id }, null, on); }
@@ -91,7 +91,7 @@ module.exports = ({ q, pool, among, speaks, kinds, own = async () => new Map(), 
   async function leave(site, me, agent, handle, part, out) {
     const w = await whom(me, handle), [l] = await mench.intents(q, { id: N(part) }, 'id, body, entity_creator AS creator'), kind = l ? (kindIn(l.body, await kinds()) || {}).kind : null; if (!l) throw new Say(Sx('SayThatPartIsNoLongerThere', "That part is no longer there"));
     if (kind === 'rule' && N(l.creator) !== N(me.id)) throw new Say(Sx('SayARuleFromAboveAlwaysHolds', "{A rule} from above always holds"));
-    return stands(site, me, BLOCK, { entity_in: w.id, intent_out: N(part) }, isOf(agent.id), out);
+    return stands(site, me, LISTED, { entity_in: w.id, entity_out: BLOCK, intent_out: N(part) }, isOf(agent.id), out);
   }
   /** Theirs stays in the place of a part that was changed since: they saw that version of it @param {number} ownId @param {number} part */
   async function keep(site, me, ownId, part) {
