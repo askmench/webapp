@@ -11,7 +11,7 @@
                      it is written     by Claude Code where somebody who may approve connectors has it connected (7964246.js), which leaves it on a branch of its own; else by an AI model of whoever asked, on their own key,
                                        that looks up what the maker of the app wrote for programs; or, where they have none, by one of whoever lets theirs do that for others (@BuildAppsForOthers, in AI Settings). They are told by the skills #WriteDownHowAnAppIsAsked and #PutAConnectorRight
                      it is understood  every name in it has to be one a description is made of (`take`). What is published is what was understood of it, said again, and no other word of whoever wrote it
-                     it is proven      whose address a key would go to (3900164.proof.js)
+                     it is proven      whose address a key would go to (3900164.proof.js). An app that is open to everyone gets none, so nothing is asked about its address
                      it is tried       with the key of whoever asked, by the server (3900164.trial.js). What does not work goes back to be put right; what never works is left out
      to look at    @ConnectorDrafted leads to an app whose text waits for somebody: `key`, for a key that opens it, which whoever asked types again; `signin`, for the first of them to sign in there, after which it is tried;
                    or #ATask, for the yes of somebody who may approve connectors to an address that nothing proves
@@ -121,7 +121,7 @@ module.exports = ({ standing, wanted, today, put, drop, take, say, proven, tryOu
       right = null; const t = await take(text, w.app, w);
       if (!t.d.app && !t.d.lists.length && !t.d.address) { if (best) break; return over(text || Sx('SayNothingCameBack7c8g', "Nothing came back.")); }      // plain sentences: why it cannot be done this way
       if (t.wrong.length) { lost = t.wrong[0]; right = { wrong: t.wrong }; continue; }
-      const sure = await proven(t.d, t.hosts, w.app);
+      const sure = t.d.needs.length ? await proven(t.d, t.hosts, w.app) : { ok: true, not: [] };
       if (!sure.ok) { const same = held && held.not.join() === sure.not.join(); held = { d: t.d, text, not: sure.not }; if (same) break; right = { hosts: sure.not, web: true }; continue; }      // (looked up again, and still that address: it is asked about)
       held = null; at(job, 'try'); const r = await tryOut(t.d, w, conn);
       if (r.key === 'signin') return done(w, b, t.d, text, { signs: true });
@@ -269,9 +269,9 @@ module.exports.onMench = ({ q, write, add, home, ids, said, conns, typed, signed
     read: async branch => { const r = await said.call('https://raw.githubusercontent.com/' + repo + '/refs/heads/' + branch + '/' + FILE, { raw: true, whole: true, most: 400000 }); if (r.status !== 200 && r.status !== 404) throw new Error('GitHub answered ' + (r.status || 'nothing')); return r.status === 200 ? String(r.text || '') : ''; } };
   // whose AI model writes: of those who asked, the first who has one that looks things up. Where none has, of whoever lets theirs do it for others, on their own key (@BuildAppsForOthers, which they turn on in AI Settings):
   // `by`, who that is. What it wrote and took is kept for whoever's model it is alone
-  const FOR = 'buildappsforothers', model = { who: async w => {
-    for (const c of w.conns) { const r = await reads.who({ id: c.creator }).catch(() => null); if (r) return { me: { id: c.creator }, conn: c, name: r.name, cost: r.cost }; }
-    for (const id of reads.others ? await reads.others(FOR).catch(() => []) : []) { const r = await reads.who({ id }, { as: FOR }).catch(() => null), [u] = r ? await mench.entities(q, { id }, 'handle') : []; if (u) return { me: { id }, name: r.name, cost: r.cost, as: FOR, by: u.handle }; } return null; },
+  const FOR = 'buildappsforothers', member = async (id, r) => (r ? (await mench.entities(q, { id }, 'handle')).map(u => ({ id, handle: u.handle }))[0] : null), model = { who: async w => {      // (with their handle: by it what was written is kept to them)
+    for (const c of w.conns) { const r = await reads.who({ id: c.creator }).catch(() => null), me = await member(c.creator, r); if (me) return { me, conn: c, name: r.name, cost: r.cost }; }
+    for (const id of reads.others ? await reads.others(FOR).catch(() => []) : []) { const r = await reads.who({ id }, { as: FOR }).catch(() => null), me = await member(id, r); if (me) return { me, name: r.name, cost: r.cost, as: FOR, by: me.handle }; } return null; },
     write: (x, { system, text, web, app: to }) => reads.write(x.me, { title: Sx('SayHowIsAskedWrittenDown4t8a', "How {} is asked, written down", to.name), system, text, web, as: x.as }) };
   /** What a brief is made of: what whoever asked needs, the lines of a description, what a list may hold, our fields, what a key is typed in, and which of it they typed, and descriptions there are, each name by its birth */
   async function brief(w) {

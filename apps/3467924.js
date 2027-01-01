@@ -151,7 +151,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   const features = featuresOf({ q, idsOf, write: work => write(work), add: (...a) => add(...a), apps: () => apps(), connections: me => connections(q, me), versions: app => versions(app), auto: (me, share) => autoPick(me, share, { ask: false }), looks: me => lookerOf(me), did: (me, ids) => didBy(me, ids), REMOVAL, Say, Refuse });
   // the line that limits an intent to one member (;@Handle, as a private intent is written), or '' on a Mench that has no such
   // type of link: what an AI made of a member's draft is never kept where others could read it
-  const forAlone = async me => { const mark = (await marks()).mark(ID.INCLUDES_ANY); return mark ? mark + me.handle : ''; };
+  const forAlone = async me => { const mark = me && me.handle ? (await marks()).mark(ID.INCLUDES_ANY) : ''; return mark ? mark + me.handle : ''; };      // ('' where it cannot be said whose it is: then nothing is asked, and nothing stands open to everyone)
   // what a new connection says of the member's default AI: { name (Default AI's own), now: { handle, name }, mine (this app is it), first (it became so by being the first) }
   async function defaultSays(me, app) {
     const d = await features.defaultOf(me).catch(() => null), [u] = await mench.entities(q, { id: (await idsOf(q, ['defaultai'])).defaultai || 0 }, 'name, handle');
