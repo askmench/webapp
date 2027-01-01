@@ -10,6 +10,14 @@
 .tmkey { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0 16px 10px; color: var(--muted); font-size: 12px; }
 .tmkey > span { display: inline-flex; align-items: center; gap: 5px; }
 .tmkey .tmk { cursor: default; }
+/* what else follows a stay: each kind with what it comes to, and the press that begins it. In the calendar it is its picture alone */
+#tmworks:not(:empty) { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 8px; padding: 0 16px 12px; }
+.tmwork { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; line-height: 1.45; }
+.tmwork > i, .tmwork > img { flex: none; margin-top: 3px; color: var(--muted); }
+.tmwork > div { flex: 1 1 auto; min-width: 0; }
+.tmwork p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+.tmwork .btn { flex: none; }
+.tmk.tmw { min-width: 0; }
 .tm { --tmn: 141px; --tm-intents: 173px; --tm-entities: 212px; --tmd: 50px; --tmt: 40px; }
 .tm.tmtight { --tmd: 35px; --tmt: 37px; }
 .tm.tmshort { --tmd: 17px; --tmt: 34px; }

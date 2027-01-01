@@ -6,7 +6,8 @@
      @CleanedBeforeTheStay      for a reservation: this cleaning was the last before that guest came in
 
    link     writes both, for the cleanings one member gave: once an hour, for everyone who gives any (the loop #BringEachReviewToWhoeverCleaned). Nobody is asked anything, and no AI model either.
-            a cleaning        a task that names a home and a reservation, in a space that cleans: a Cleaning Task Group of the homes of whoever wrote it. So a repair or a refund that names a reservation is none
+            a cleaning        a task that names a home and a reservation, in a space that cleans: a Cleaning Task Group of the homes of whoever wrote it. So a repair or a refund that names a reservation is none, and neither is what else
+                              follows a stay (7691979.checkout.js, kindsOf), such as an inspection or a cleaning while the guest stays on
             done              its status is Finished. One that is opened again takes both links back until it is done anew
             who did it        whoever has it, and of several those who worked on it: set its status, checked a line of its checklist or have time on it. Where several have it and none of them did, nobody is said to: it is not known who it was until
                               it is given to them alone
@@ -40,10 +41,10 @@ module.exports = ({ q, pool, portfolio, members, born, engine, called = async ()
     const book = await portfolio.stays(me); if (!book) return null;
     const teams = new Set((await mench.entities(q, { named: book.teams.map(groupHandle).filter(Boolean) }, 'id')).map(u => N(u.id))), byHome = new Map(), known = new Map(book.stays.map(s => [s.id, s]));
     for (const s of book.stays) { const l = byHome.get(s.home); if (l) l.push(s); else byHome.set(s.home, [s]); }
-    const sorted = new Map(), staysAt = home => { if (!sorted.has(home)) sorted.set(home, (byHome.get(home) || []).sort((a, b) => (a.in < b.in ? -1 : a.in > b.in ? 1 : a.id - b.id))); return sorted.get(home); };      // (the few homes that were cleaned, of all there are)
+    const others = new Set((await C.kindsOf(q)).map(x => x.id)), sorted = new Map(), staysAt = home => { if (!sorted.has(home)) sorted.set(home, (byHome.get(home) || []).sort((a, b) => (a.in < b.in ? -1 : a.in > b.in ? 1 : a.id - b.id))); return sorted.get(home); };      // (the few homes that were cleaned, of all there are)
     const says = grouped(await mench.links(q, { intent_in: done, entity_in: SOME, entity_out: NONE, intent_out: NONE }, 'l.id, l.intent_in, l.entity_type AS type, l.entity_in, l.value', 'l.id'), 'intent_in');
     const all = done.flatMap(id => { const of = says.get(id) || [], names = of.filter(l => N(l.type) === MENTION && !l.value).map(l => N(l.entity_in)), has = e => of.some(l => N(l.entity_in) === e), own = names.filter(x => known.has(x)), said = f => dayIn((of.find(l => N(l.entity_in) === f) || {}).value);
-      const place = names.map(x => [x, book.home(x)]).find(x => x[1]) || [0, (known.get(own[0]) || {}).home]; if (!has(k.todo) || !own.length || !place[1] || !of.some(l => teams.has(N(l.entity_in)))) return [];
+      const place = names.map(x => [x, book.home(x)]).find(x => x[1]) || [0, (known.get(own[0]) || {}).home]; if (!has(k.todo) || !own.length || !place[1] || of.some(l => others.has(N(l.entity_in))) || !of.some(l => teams.has(N(l.entity_in)))) return [];
       const day = said(k.start) || said(k.due) || known.get(own[0]).out, next = nextStay(staysAt(place[1]), { day, own }), zone = book.zone(place[0]);
       return [{ id, given: of.filter(given.works).map(l => N(l.entity_in)), stay: next && C.begun(next, C.here(zone || undefined, now()).at) ? next.id : 0 }]; });
     // whoever has one, and what each of them did on it

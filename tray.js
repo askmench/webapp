@@ -45,6 +45,14 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // what follows a stay besides the cleaning of its checkout (apps/7691979.follows.js)
+    { handle: 'WorkThatFollowsAStay', name: 'Work That Follows a Stay', cover: 'far fa-list-check', under: [['TaskMapperMenus']], bio: 'What is to be done around a stay besides the cleaning of its checkout. {A loop} that references one of these keeps its {tasks} in step with the {reservations}: it makes them, moves them and cancels them, and asks no {AI model}. Each {task} references it too, which is how it is known.' },
+    { handle: 'InspectionTasks', name: 'Inspections', cover: 'far fa-clipboard-check', under: [['WorkThatFollowsAStay', 1], ['WhenAReservationChanges', 2]], bio: 'Somebody looks at each home once it was cleaned, before the next {guest} is in. Who goes, and with which checklist, a {listing} says in its fields Inspection Task Group and Inspection Task Template, and otherwise the {loop}.' },
+    { handle: 'LongStayCleanings', name: 'Cleanings During Long Stays', cover: 'far fa-broom', under: [['WorkThatFollowsAStay', 2], ['WhenAReservationChanges', 3]], bio: 'A home is cleaned while its {guest} stays on, every two weeks or as often as the {loop} says, and not in the last week. It goes to whoever cleans after the checkout.' },
+    { handle: 'HourAnInspectionStarts', name: 'Hour an Inspection Starts', cover: 'far fa-clipboard-check', under: [['HospitalityLimits', 82, '13']], bio: 'When somebody may look at a home after its cleaning, as an hour of the day: 13 is 13:00. Where the {guest} leaves later than a cleaning starts, it is an hour after they left.' },
+    { handle: 'DaysAnInspectionMayWait', name: 'Days an Inspection May Wait', cover: 'far fa-clipboard-check', under: [['HospitalityLimits', 83, '1']], bio: 'How many days after a checkout its inspection is due, where no {guest} comes before. Where one does, it is due when they check in.' },
+    { handle: 'NightsBetweenCleaningsOfAStay', name: 'Nights Between Cleanings of a Stay', cover: 'far fa-broom', under: [['HospitalityLimits', 84, '14']], bio: 'How often a home is cleaned while its {guest} stays on, where the {loop} does not say another number.' },
+    { handle: 'NightsWithNoCleaningBeforeCheckout', name: 'Nights With No Cleaning Before Checkout', cover: 'far fa-broom', under: [['HospitalityLimits', 85, '7']], bio: 'How long before a {guest} leaves their home is cleaned no more while they stay. The cleaning after they left comes soon enough.' },
     // that no payout comes of a reservation, as a payout rule says it, and how its payout stands then (apps/7930782.board.js)
     { handle: 'NoPayoutComes', name: 'No payout comes', cover: 'far fa-ban', under: [['PayoutTerms', 9]], bio: 'Nothing is to come of {a reservation} this holds for, from the day the rule names on. It is not counted as owed any more.' },
     { handle: 'PayoutStandsNothingToCome', name: 'Nothing to come', cover: 'far fa-ban', under: [['PayoutStands', 5]], bio: 'A payout rule says that none comes, such as of a stay that ended before it got a home.' },
@@ -178,6 +186,9 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
+    // Task Mapper also begins and shows what else follows a stay (apps/7691979.follows.js)
+    { intent: 'GiveEveryCheckoutItsCleaning', was: '- When a reservation is cancelled, its cleaning is cancelled too.', now: '- When {a reservation} is cancelled, its cleaning is cancelled too.\n- Inspections and cleanings during long stays work the same way. Each has a line over the calendar that says how many {tasks} it would make. Press Begin, say who goes, and from then on they follow the {reservations} by themselves.' },
+    { handle: ID.INTENT_FILTERS, was: 'These say when, as @' + ID.ENTITY_FILTERS + ' say who, and where', now: 'These say when, as those that name {an entity} say who, and where' },
     // a payout rule may say that none comes, and be for what stands where reservations wait for a home (apps/7930782.match.js); and nobody is offered the loop that makes tasks of what is overdue
     { handle: 'PayoutRules', was: 'and the others say when and where the money comes in. What', now: 'and the others say when and where the money comes in, or that none comes. What' },
     { handle: 'PayoutTerms', was: 'When and where the money of a channel comes in.', now: 'When and where the money of {a channel} comes in, or that none comes.' },
@@ -356,6 +367,14 @@ module.exports = {
       words: 'One thing that others share, taken on by this member for themselves or for {a space} they run. Nothing is copied: what its maker improves is theirs as well, and they let go of it with one press. {A loop} runs on their own keys from then on, so say what it costs. Read it before you propose it, and say in your answer what it does and why it fits them.\n\nwhat: the handle of the {agent}, or the hashtag of the {rule}, the {skill} or the {loop}, with its # or @\nfor: me, or one of the {spaces} they run, by name' },
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    // the checklist of an inspection where a listing names none (apps/7691979.follows.js): the site's own, for whoever looks at a home to change
+    { key: 'InspectAHome', by: '', title: 'Inspect a home after its cleaning', words: 'Look at the home as the next {guest} will find it. Take a photo of whatever is not right, and report what is broken.', refs: ['todo'], leads: ['InspectTheBeds', 'InspectTheBathrooms', 'InspectTheKitchen', 'InspectTheFloors', 'TryWhatHasToWork', 'TryTheWayIn'] },
+    { key: 'InspectTheBeds', by: '', title: 'Beds', words: 'Made, with fresh linen, no hair and no stains. Spare linen is where it belongs.' },
+    { key: 'InspectTheBathrooms', by: '', title: 'Bathrooms', words: 'Dry and without hair. Towels, soap and toilet paper are there, and the drains run.' },
+    { key: 'InspectTheKitchen', by: '', title: 'Kitchen', words: 'Dishes clean and put away. Fridge, oven and bins are empty.' },
+    { key: 'InspectTheFloors', by: '', title: 'Floors, windows and corners', words: 'Nothing under the beds and the sofa. No smell, and no fingerprints on the glass.' },
+    { key: 'TryWhatHasToWork', by: '', title: 'Heat, lights, TV and Wi-Fi', words: 'Switch each of them on once.' },
+    { key: 'TryTheWayIn', by: '', title: 'The way in', words: 'Use the code or the key a {guest} is given, and leave it as they will find it.' },
     // what never had a home is owed nothing once its stay is over (apps/7930782.match.js, neverOf)
     { key: 'ExpectNothingForAStayWithoutAHome', title: 'Expect nothing for a stay that never got a home', refs: ['PayoutRules'], by: '', after: 'ReconcileByTheseRules',
       words: '{A reservation} on {a listing} that is no home waits there for one. If its stay is over and it still stands there, nobody stayed, so nothing is owed for it.\n\n@@WaitingListings\n@@PayoutDaysAfterCheckOut 1\n@@NoPayoutComes' },

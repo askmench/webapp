@@ -2495,6 +2495,8 @@ async function domainKinds() {
   return Promise.all((await domains.kinds()).map(async ({ apps, out, ...k }) => ({ ...k, menu: (await leftMenus.first(apps.map(a => a.id), out)).map(({ name, cover }) => ({ name, cover })) })));
 }
 const checkout = require('./apps/7691979.checkout')({ q, pool, pub, portfolio, tasks, present, CARD, idsOf: born.idsOf, read: (...a) => api.sourceRead(...a), members, speaks: space => freeTasks.speaks(space), after: (...a) => sets.after(...a), log: m => console.log(m) });
+// and what else follows a stay, by a loop that references one of the works under @WorkThatFollowsAStay (apps/7691979.follows.js)
+const follows = require('./apps/7691979.follows')({ q, pub, portfolio, tasks, idsOf: born.idsOf, checkout, reads: me => READABLE(me), tagOf: tag => born.tagOf(q, tag), accounts: async ids => (await realPeople(ids)).human, log: m => console.log(m) });
 // Task Mapper: every checkout of the Genie listings beside its cleaning task, and the tasks that were cancelled or moved
 // (apps/7691979.js)
 const taskMapper = require('./apps/7691979')({ q, portfolio, tasks });
@@ -2738,7 +2740,7 @@ const readJson = (req, most = 120000) => new Promise((resolve, reject) => {     
 const state = { mench: false, ready: false, trouble: '', tries: 0 };
 const { loopLinks, loopsWork, loopsDid, loopsEnd, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
   loopNow, loopPause, loopLimit, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts: loopStarts, codeDue } = require('./apps/3904406.run')({ DEV, HOME, steps: (me, ids) => tasks.under(me, ids), goals: me => goals.read(me),
-  LEGEND, LIMITS, NAMED, READABLE, acts, ai, asApp, beat, bodiesFor, bodyFor, can: rights.can, checkout, claims, core, documents, emoji, holds, inNameOf, isFresh,
+  LEGEND, LIMITS, NAMED, READABLE, acts, ai, asApp, beat, bodiesFor, bodyFor, can: rights.can, checkout, follows, claims, core, documents, emoji, holds, inNameOf, isFresh,
   lookup, made, mayIntent, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, reach,
   realPeople, social, state, stopping, tell: (me, what) => phone.tell(me.id, what), pace, unassign, payouts: reconcile, disputes, writeTo, ours: () => ownLoops, lawCheck });      // Loops: how one runs
 // Settings that became Mench values:
@@ -3566,7 +3568,7 @@ const READS = new Map(Object.entries({
     'reservations/one': async (site, me, arg) => { const { about, ...got } = await portfolio.reservation(me, arg('booking')); return about ? { ...got, chats: await inbox.about(me, about).catch(() => []), change: await rebook.may(me, arg('booking')).catch(() => undefined) } : got; },      // with its guest's conversations, to open in Messages
     channels: async (site, me, arg) => { const asked = some(arg, 'tab', 'tag', 'status', 'listing', 'property', 'channel', 'connection', 'cleaner', 'by', 'window', 'range', 'from', 'to', 'tz', 'each', 'unit', 'min', 'max', 'below', 'pattern', 'feel', 'todo', 'sort', 'turn', 'inwindow', 'skip', 'all'), r = await portfolio.ratings(me, asked), own = r.none || r.empty ? await cleaned.mine(site, me, asked) : null; return own && (r.none || (own.rolling || {}).total) ? own : { ...r, reading: ratingsRead.status(me) || undefined }; }, 'channels/one': (site, me, arg) => portfolio.ratings(me, some(arg, 'rating', 'window')),
     listingchannels: (site, me, arg) => portfolio.exposure(me, some(arg, 'day')), licenses: (site, me, arg) => portfolio.licenses(me, some(arg, 'day')), 'licenses/holders': (site, me, arg) => portfolio.licenseHolders(me, some(arg, 'q', 'listing')),
-    multicalendar: (site, me, arg) => portfolio.reservations(me, { view: 'calendar', status: 'booked', every: true, ...some(arg, 'from', 'days') }), taskmapper: (site, me, arg) => taskMapper.page(site, me, some(arg, 'days')), today: (site, me, arg) => todayApp.page(site, me, some(arg, 'day')),
+    multicalendar: (site, me, arg) => portfolio.reservations(me, { view: 'calendar', status: 'booked', every: true, ...some(arg, 'from', 'days') }), taskmapper: async (site, me, arg) => (!me || !arg('more') ? taskMapper.page(site, me, some(arg, 'days')) : { ok: true, works: await follows.look(site, me) }), today: (site, me, arg) => todayApp.page(site, me, some(arg, 'day')),
     customfields: (site, me) => { if (me.viaKey) throw tell(401, Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); return portfolio.customGrid(me); }      // (values a connection brought in, door codes among them: read by a member signed in on the site, as search reads them)
   }
 }).flatMap(([who, list]) => Object.entries(list).map(([name, run]) => [name, { who, run }])));

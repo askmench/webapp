@@ -45,6 +45,7 @@
      its title      as the loop says it, with the hours it should take, this listing and this guest, unless somebody gave it another
      left out       a line of the listing's instructions that leads to an address the loop names after @CheckoutTaskLeavesOut, such as a form nobody reads any
                     more: in a new task, and taken out of the open ones
+     other work     that follows a stay is no cleaning of a checkout, though it names the same reservation: what references one of the kinds under @WorkThatFollowsAStay, such as an inspection, is kept in step by 7691979.follows.js
    `only`: what a change of a few reservations calls for (they changed just now, 3904406.starts.js): the same, for the listings they
    are and were at, and nobody else's.
    A task the run did not make (written by hand, imported) is left as it is. A finished or cancelled task is not reopened.
@@ -55,6 +56,7 @@ const Sx = require('../say');
 const zones = require('../zones');
 const skill = require('../skills').reads({ ReportTheCheckoutCleanings: { needs: 'said', may: 'title, renamed', lists: { created: 'intent?, listing, day, start?, to?', retimed: 'intent?, listing, day, start?, why?', cancelled: 'intent?, listing, day, why?', adopted: 'intent?, listing, day', already: 'intent?, listing, day', skipped: 'listing, day, why?' } } });      // what an agent is told after a sync, as Mench has it
 const N = Number;
+const { made } = require('../memory'), entities = require('../entities');
 const { MENTION, INCLUDE, INTENT } = require('../ids'), given = require('../given');      // (given: how a task says who has it)
 const REF_LINE = /^\s*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]+(\s+\S.*)?$/;      // a line that only references (with a value after it, as @FixedPayoutCAD 40)
 const AHEAD = require('../numbers')({ days: 'DaysAheadForCleanings', starts: 'HourACleaningStarts', due: 'HourACleaningIsDue' });      // days: how far ahead the sync makes tasks, from today
@@ -73,6 +75,8 @@ function clock(v) {
 // whether the guest of a stay could be in by now: check-in is when a cleaning is due
 const begun = (b, nowAt) => !!b.in && b.in + ' ' + DUE() <= nowAt;
 const plusMinutes = (hm, k) => { const [h, m] = hm.split(':').map(N), t = Math.min(23 * 60 + 59, h * 60 + m + k); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+/** The kinds of work that follow a stay besides the cleaning of its checkout, as Mench lists them: a task of one references it, and is not taken for that cleaning @param {any} q @returns {Promise<{ id: number, born: string, handle: string, name: string, cover: string, about: string }[]>} */
+const kindsOf = q => made('the work that follows a stay', async () => ((await entities.tree(q, 'WorkThatFollowsAStay')) || { kids: [] }).kids.map(u => ({ id: N(u.id), born: u.born, handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || '' })));
 // What a listing's Cleaning Task Group names, in its order: the space its cleanings go into, then whoever of it cleans this one (@CleanAtousa @AtousaShojaei)
 const namesIn = value => String(value || '').split(/[\s,]+/).map(w => w.replace(/^[;:_+]?@/, '')).filter(h => /^[A-Za-z0-9_]{1,60}$/.test(h));
 // a line that is one reference to an entity and nothing else: its mark, and whom
@@ -218,19 +222,20 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
   }
 
   /* The cleanings this member wrote for these reservations, the newest first: what each references (its reservations, its listing), its day, its state, and
-     whether this sync was the one to say that state. A cleaning says when it starts, or how long it takes; what else names a reservation, such as a payment in dispute or a unit to be given, is none. `from`: every one from that day on that references a reservation, `rooms`: and one of these listings */
+     whether this sync was the one to say that state. A cleaning says when it starts, or how long it takes; what else names a reservation, such as a payment in dispute or a unit to be given, is none. `from`: every one from that day on that references a reservation, `rooms`: and one of these listings.
+     `kind`: those of another work that follows a stay, by its number (kindsOf), each with what stands behind its name (`said`) */
   const STATES = ['Pending', 'Working', 'Finished', 'Cancelled'];
-  async function tasksOf(me, { bookings = [], from = '', rooms = null }) {
-    const k = await idsOf(q, ['todo', 'StartAfter', 'EstimatedMinutes', 'Listings', 'Reservations', 'Loops', ...STATES]), id = h => N(k[h.toLowerCase()]) || 0, states = new Map(STATES.map(h => [id(h), h]));
+  async function tasksOf(me, { bookings = [], from = '', rooms = null, kind = 0 }) {
+    const others = (await kindsOf(q)).map(x => x.id), its = ids => `EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = p.id AND w.entity_in IN (${ids.join(', ')}) AND ${at('w')})`, k = await idsOf(q, ['todo', 'StartAfter', 'EstimatedMinutes', 'Listings', 'Reservations', 'Loops', ...STATES]), id = h => N(k[h.toLowerCase()]) || 0, states = new Map(STATES.map(h => [id(h), h]));
     const at = l => `${l}.entity_type = ${MENTION} AND ${l}.entity_out IS NULL AND ${l}.intent_out IS NULL`, are = kind => `EXISTS (SELECT 1 FROM mench.active_links o WHERE o.entity_in = ${id(kind)} AND o.entity_out = r.entity_in AND o.entity_type = ${INCLUDE} AND o.intent_in IS NULL AND o.intent_out IS NULL)`;
     const rows = await q(`WITH t AS (SELECT DISTINCT w.intent_in AS id FROM mench.active_links w WHERE w.intent_in IS NOT NULL AND ${at('w')} AND (${from ? `w.entity_in = ${id('StartAfter')} AND left(ltrim(w.value), 10) >= $2${rooms ? ` AND EXISTS (SELECT 1 FROM mench.active_links m WHERE m.intent_in = w.intent_in AND m.entity_in = ANY($4::bigint[]) AND ${at('m')})` : ''}` : 'w.entity_in = ANY($2::bigint[])'}))
       SELECT p.id, p.hashtag, (SELECT array_agg(DISTINCT r.entity_in) FROM mench.active_links r WHERE r.intent_in = p.id AND ${at('r')} AND ${are('Reservations')}) AS bookings,
         (SELECT r.entity_in FROM mench.active_links r WHERE r.intent_in = p.id AND ${at('r')} AND ${are('Listings')} ORDER BY r.id LIMIT 1) AS listing,
-        (SELECT left(ltrim(w.value), 10) FROM mench.active_links w WHERE w.intent_in = p.id AND w.entity_in = ${id('StartAfter')} AND ${at('w')} ORDER BY w.id DESC LIMIT 1) AS day, s.entity_out AS state, s.app
-      FROM t JOIN mench.active_intents p ON p.id = t.id AND p.entity_creator = $1 AND p.body IS NOT NULL AND EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = p.id AND w.entity_in = ${id('todo')} AND ${at('w')}) AND EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = p.id AND w.entity_in IN (${id('StartAfter')}, ${id('EstimatedMinutes')}) AND ${at('w')})
+        (SELECT left(ltrim(w.value), 10) FROM mench.active_links w WHERE w.intent_in = p.id AND w.entity_in = ${id('StartAfter')} AND ${at('w')} ORDER BY w.id DESC LIMIT 1) AS day, ${kind ? `(SELECT w.value FROM mench.active_links w WHERE w.intent_in = p.id AND w.entity_in = ${N(kind)} AND ${at('w')} ORDER BY w.id LIMIT 1)` : 'NULL'} AS said, s.entity_out AS state, s.app
+      FROM t JOIN mench.active_intents p ON p.id = t.id AND p.entity_creator = $1 AND p.body IS NOT NULL AND EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = p.id AND w.entity_in = ${id('todo')} AND ${at('w')}) AND EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = p.id AND w.entity_in IN (${id('StartAfter')}, ${id('EstimatedMinutes')}) AND ${at('w')})${kind ? ' AND ' + its([N(kind)]) : others.length ? ' AND NOT ' + its(others) : ''}
         LEFT JOIN LATERAL (SELECT l.entity_out, c.entity_app AS app FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id WHERE l.intent_in = p.id AND l.intent_out = p.id AND ${onLists('l', '$3::bigint[]')} ORDER BY l.id DESC LIMIT 1) s ON true
       ORDER BY p.id DESC`, [me.id, from || bookings.map(N), [...states.keys()], ...(rooms ? [rooms] : [])]);
-    return rows.map(r => ({ id: N(r.id), hashtag: r.hashtag, bookings: (r.bookings || []).map(N), listing: N(r.listing) || 0, day: r.day || '', state: states.get(N(r.state)) || 'Pending', open: !['Finished', 'Cancelled'].includes(states.get(N(r.state))), ours: !!id('Loops') && N(r.app) === id('Loops') }))
+    return rows.map(r => ({ id: N(r.id), hashtag: r.hashtag, bookings: (r.bookings || []).map(N), listing: N(r.listing) || 0, day: r.day || '', said: kind ? String(r.said || '').trim() : undefined, state: states.get(N(r.state)) || 'Pending', open: !['Finished', 'Cancelled'].includes(states.get(N(r.state))), ours: !!id('Loops') && N(r.app) === id('Loops') }))
       .filter(t => t.bookings.length);
   }
 
@@ -257,6 +262,13 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     const said = await q(`SELECT max(c.time) AS at FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id JOIN mench.active_links o ON o.entity_out = l.entity_in AND o.entity_in = ANY($2::bigint[]) AND ${bare('o')} WHERE l.entity_out = $1 AND ${bare('l')} GROUP BY o.entity_in`, [b.id, lists]);
     return !said.length || begun(b, here(zone, Math.min(...said.map(r => new Date(r.at).getTime()))).at);
   }
+
+  // what became of a task, said under it by the agent of its space's site. `head`: the same in a few words, where whoever has it is told as well; `stays`: it is still to be done, so they read how to leave it
+  const teller = (site, me, dry, notes) => async (task, words, head = '', stays = true) => {
+    if (dry) return; const v = await speaks(task.space ? task.space.handle : '').catch(() => null), has = !!head && (task.people || []).length > 0;
+    try { await tasks.comment(v ? v.site : site, v ? v.who : me, { task: task.hashtag, text: [words, has && stays ? stepsOff() : ''].filter(Boolean).join(' ') }, !!v); } catch (e) { notes.push(Sx('SayItsPeopleWereNotTold3da0', "#{}: its people were not told ({})", task.hashtag, String(e.message || e).slice(0, 80))); }
+    if (has) await after('WhenACleaningFollowsItsStay', { site, me, task, head, words, stays });
+  };
 
   async function sync(site, me, { days = AHEAD.days, dry = false, loop = '', only = null } = {}) {
     if (!me) throw new pub.Say(Sx('SaySignInFirst', "Sign in first"));
@@ -297,12 +309,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     const format = String((lp && lp.title) || '').trim() || standing(), sites = String((lp && lp.sites) || '').toLowerCase().split(/[\s,]+/).map(s => s.replace(/^(https?:\/\/)?(www\.)?/, '').replace(/\/.*$/, '')).filter(Boolean);
     report.title = format;
     const titleOf = (x, l, minutes) => plain(fillTitle(format, { ...namesOf(x, l), hours: hoursOf(minutes) }));
-    // what became of a task, said under it by the agent of its space's site. `head`: the same in a few words, where whoever has it is told as well; `stays`: it is still to be done, so they read how to leave it
-    const tell = async (task, words, head = '', stays = true) => {
-      if (dry) return; const v = await speaks(task.space ? task.space.handle : '').catch(() => null), has = !!head && (task.people || []).length > 0;
-      try { await tasks.comment(v ? v.site : site, v ? v.who : me, { task: task.hashtag, text: [words, has && stays ? stepsOff() : ''].filter(Boolean).join(' ') }, !!v); } catch (e) { report.notes.push(Sx('SayItsPeopleWereNotTold3da0', "#{}: its people were not told ({})", task.hashtag, String(e.message || e).slice(0, 80))); }
-      if (has) await after('WhenACleaningFollowsItsStay', { site, me, task, head, words, stays });
-    };
+    const tell = teller(site, me, dry, report.notes);
     const one = async t => { const c = await tasks.one(site, me, t.hashtag).catch(() => null); return c && c.hashtag && !c.locked ? c : null; };
     // a title, written on a task: whether it changed anything. One that comes out as the task said it already names nothing again, and is not counted
     const entitle = async (tag, title) => dry || (await tasks.edit(site, me, { task: tag, title })).interactions > 0;
@@ -454,6 +461,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
   const toldOf = r => { const of = x => ({ intent: x.hashtag, listing: x.listing, day: x.day, start: x.start, why: x.why });
     return skill('ReportTheCheckoutCleanings', { said: said(r), title: r.title, renamed: (r.retitled || []).map(x => '#' + x.hashtag).join(', '), created: r.created.map(x => ({ ...of(x), to: x.to.map(h => '@' + h).join(', ') })), retimed: [...r.retimed, ...(r.reopened || []).map(x => ({ ...x, why: Sx('SayBookedAgain39oj', "booked again") }))].map(of),
       cancelled: r.cancelled.map(of), adopted: (r.adopted || []).map(of), already: r.already.map(of), skipped: r.skipped.map(of) }); };
-  return { sync, said, did, toldOf, byHand };
+  // (parts: what a task is made of and how it is changed, for the other work that follows a stay, 7691979.follows.js)
+  return { sync, said, did, toldOf, byHand, parts: { tasksOf, groupOf, templateOf, fromTemplate, sourceOf, rewrite, headsOf, cancel, handedOn, teller } };
 };
-require('../numbers').live(module.exports, { namesIn, regiven, givenIn, sameGuest, goesOn, plan, match, begun, times, clock, here, addDays, fillTitle, fillNames, without, hoursOf, standing, get DAYS() { return AHEAD.days; }, get DUE() { return DUE(); } });
+require('../numbers').live(module.exports, { namesIn, regiven, givenIn, sameGuest, goesOn, plan, match, begun, booked, times, clock, here, addDays, plusMinutes, dayName, plain, fillTitle, fillNames, without, hoursOf, standing, kindsOf, get DAYS() { return AHEAD.days; }, get DUE() { return DUE(); }, get START() { return START(); } });

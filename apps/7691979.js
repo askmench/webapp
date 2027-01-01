@@ -31,6 +31,7 @@
      elsewhere   its open task is for another home than the one its guest is at          needs a look
      dropped     its only task was cancelled, though the checkout still needs a cleaning  needs a look
      extendedopen the guest stays on, but a task is still open                           needs a look
+   What else follows a stay (@WorkThatFollowsAStay, 7691979.follows.js), such as an inspection, stands in the calendar too, on the day it begins, with the picture of its kind: it is no cleaning, and is counted among none.
    In the calendar a task may stand in three ways more: cancelled, open (though its reservation was cancelled, or its guest stays on), and
    moved, on a day it was due before. */
 'use strict';
@@ -64,9 +65,10 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
     const byId = new Map(book.bookings.map(b => [b.id, b]));
     // the tasks: every one that references one of these reservations, and those due in the days shown that reference a listing or a task group
     const got = await tasks.mapped(me, { refs: book.bookings.map(b => b.id), near: [...new Set([...listings.keys(), ...book.listings.map(l => l.gid).filter(Boolean)])], from: C.addDays(today, -1), to: C.addDays(to, 1) });
-    const ofBooking = new Map(), hiddenOf = new Set();
+    const kinds = new Map((await C.kindsOf(q)).map(k => [k.id, k])), kindOf = refs => refs.map(id => kinds.get(id)).find(Boolean), works = got.tasks.filter(t => kindOf(t.refs));
+    const ofBooking = new Map(), hiddenOf = new Set(); got.tasks = got.tasks.filter(t => !kindOf(t.refs));
     for (const t of got.tasks) if (t.start) for (const id of t.refs) if (byId.has(id)) ofBooking.set(id, [...(ofBooking.get(id) || []), t]);      // (one that says no start is about something else, such as a payment in dispute)
-    for (const h of got.hidden) for (const id of h.refs) if (byId.has(id)) hiddenOf.add(id);
+    for (const h of got.hidden) if (!kindOf(h.refs)) for (const id of h.refs) if (byId.has(id)) hiddenOf.add(id);
     const linked = new Set([...ofBooking.values()].flat().map(t => t.id));
     const out = t => ({ hashtag: t.hashtag, title: t.title, time: t.time, author: t.author, due: t.due, start: t.start, state: t.state, stateAt: t.stateAt, stateBy: t.stateBy, people: t.people });
     const bookingOut = b => ({ h: b.h, code: b.code, guest: b.guest, ch: b.ch, in: b.in, out: b.out, status: b.status });
@@ -120,14 +122,15 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
       const mark = t && (lines.get(home).days[r.b.out] || []).find(c => c.to && c.task.hashtag === t.hashtag); if (mark) Object.assign(mark, { is: r.state, look: r.look });
       else put(home, r.b.out, { is: r.state, look: r.look, b: bookingOut(r.b), ...(t ? { task: out(t), to: dayOf(t.due) } : {}) });
     }
+    for (const t of works) { const b = t.refs.map(id => byId.get(id)).find(Boolean), home = t.refs.filter(id => listings.has(id)).map(homeOf)[0] || (b && homeOf(b.listing)); if (b && home && t.start && t.state !== 'Cancelled') put(home, dayOf(t.start), { task: out(t), b: bookingOut(b), is: t.closed ? 'done' : 'linked', kind: kindOf(t.refs).handle }); }
     const calendar = [...lines.values()].filter(x => Object.keys(x.days).length || x.of.some(l => !l.multi)).map(({ of, days }) => { of.sort((a, b) => listOrder.titles(a.title, b.title)); const [l, ...also] = of, names = [...new Map(of.flatMap(y => y.names || []).map(x => [low(x), x])).entries()].map(([k, x]) => (held.has(k) ? { name: held.get(k).name } : { name: x, lost: true }));
       return { h: l.handle, t: l.title, also: also.map(y => y.title), parent: l.parent, names, bare: !of.some(y => y.template) || undefined, off: of.every(y => y.off) || undefined, days }; }).sort((a, b) => listOrder.titles(a.t, b.t));
 
     // what needs a look, each reservation once, and how many tasks there are in these days, and how many of them were cancelled
-    const cells = calendar.flatMap(l => Object.values(l.days).flat()), once = cells.filter(c => c.task && !c.to);
+    const cells = calendar.flatMap(l => Object.values(l.days).flat()), once = cells.filter(c => c.task && !c.to && !c.kind);
     const sums = { checkouts: rows.length, look: new Set(cells.filter(c => c.look).map(c => c.b.h)).size, tasks: once.filter(c => c.is !== 'cancelled').length, cancelled: once.filter(c => c.is === 'cancelled').length, withTask: rows.filter(r => r.tasks.length).length };
     for (const r of rows) sums[r.state] = (sums[r.state] || 0) + 1;
-    return { ok: true, today, to, days: span, windows: MAY.windows, syncDays: C.DAYS, listings: book.listings.length, templated: book.listings.filter(l => l.template).length, activated: book.activated, sums, rows, lines: calendar };
+    return { ok: true, today, to, days: span, windows: MAY.windows, syncDays: C.DAYS, listings: book.listings.length, templated: book.listings.filter(l => l.template).length, activated: book.activated, sums, rows, lines: calendar, kinds: [...kinds.values()].map(k => ({ h: k.handle, name: k.name, cover: k.cover })) };
   }
   // the number beside it in the menu: the checkouts of the days the sync covers whose task needs a look
   async function count(site, me) {

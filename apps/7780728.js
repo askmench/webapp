@@ -55,7 +55,7 @@ const OFTEN = new Set(['link', 'goal', 'alert', 'rule', 'app', 'view', 'marketpl
 // Phrases in which one of these words is no term of ours: a remark, a key of the keyboard, what somebody else calls their own. One with a
 // capital is meant with it. They are left bare when a text's terms are put in braces (tools/words.js)
 const PHRASES = ['voice note', 'reservation note', 'community note', 'note the answer', 'space between', 'without space', 'open source', 'source code', 'source of truth', 'at the source', 'at their source', 'Payment Intent', 'business model', 'legal entity', 'legal entities', 'Guest Review', 'Apps & Credentials', 'Security credential', 'Model Context Protocol', 'Agent Card', 'Agent Skill',
-  'travel agent', 'Cleaning Task Template', 'Cleaning Task Group', 'protocol version', 'PostgreSQL version', 'invite link', 'SKILL.md', 'Google Workspace', 'custom connector', 'custom MCP server', 'booking site', 'web site', 'static site', 'in step', 'step by step', 'to the point', 'point of'];
+  'travel agent', 'Cleaning Task Template', 'Cleaning Task Group', 'Inspection Task Template', 'Inspection Task Group', 'protocol version', 'PostgreSQL version', 'invite link', 'SKILL.md', 'Google Workspace', 'custom connector', 'custom MCP server', 'booking site', 'web site', 'static site', 'in step', 'step by step', 'to the point', 'point of'];
 const APART = PHRASES.map(p => new RegExp('(?<![A-Za-z0-9])' + p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + 's?(?![A-Za-z0-9])', /[A-Z]/.test(p) ? 'g' : 'gi'));
 /** where a text holds such a phrase: [from, to] @param {string} text @returns {[number, number][]} */
 const apart = text => APART.flatMap(re => [...text.matchAll(re)].map(m => /** @type {[number, number]} */ ([m.index, m.index + m[0].length])));

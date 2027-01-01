@@ -13,7 +13,7 @@ const { onLists, wasPut, firstId } = require('../listed');      // an intent on 
 const UPDATE = require('../named')({ changed: 'ChangedByAnUpdate' });      // (6287.updates.js)
 
 const LOOPS = require('../numbers')({ fresh: 'DaysAnAccountIsNew', most: 'LoopsOfAMember', wait: ['HoursALoopWaitsForAnAnswer', 3600000], emails: 'EmailsOfOneRun', page: 'RunsOnAPage' });
-module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat, bodiesFor, bodyFor, checkout,
+module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat, bodiesFor, bodyFor, checkout, follows,
   acts, can, claims, core, documents, emoji, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords,
   payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, tell = async () => 0, pace, unassign, payouts, disputes, writeTo, ours = () => null, lawCheck = null, steps = async () => new Map(), goals = async () => [] }) => {
   const codeCheck = require('./3904406.codecheck')({ q, ai, acts, pms, documents });
@@ -207,11 +207,15 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     await settle();                                              // all of them may have ended while the view was being written
     return { asked: run.asked, value: o.value, state: o.state, open: !closed };      // open: it goes on after this, and says so itself when it ends (done)
   }
+  // The work that follows a stay besides its cleaning (apps/7691979.follows.js), for whoever may have a loop make tasks for the homes: at the loop's times, or for the reservations that changed
+  const followed = async (site, me, loop, work, ids = null) => { if (!(await can(me.id, 'MaySyncCleanings').catch(() => false))) throw new pub.Say(refused()); return follows.loopRun(site, me, loop, work, ids && new Set(ids)); };
   // What a loop does by itself where its intent references one of these: [the entity, by its birth, what is done, what is said where it could not be]. Each
   // gives back { found, trouble }
   const WORKS = [
     ['PayrollNextPeriod', (site, me, loop, refs) => payroll.loopRun(site, me, loop, refs), () => Sx('SayNoPayrollPeriodWasAddedItDidNotWorkThisTime6jlv', "no {payroll} period was added: it did not work this time")],      // the period that has begun, for each space its writer runs (apps/7687070.js)
     ['Unassigned', (site, me, loop) => unassign.loopRun(site, me, loop), () => Sx('SayTheUnassignedReservationsWereNotCheckedItDid6py7', "the unassigned {reservations} were not checked: it did not work this time")],      // the reservations parked on a multi-unit, read again from their PMS, with a task for each (apps/7703989.js)
+    ['InspectionTasks', (site, me, loop) => followed(site, me, loop, 'inspectiontasks'), () => Sx('SayTheInspectionsWereNotKeptInStepItDidNotWorkT5qb0', "the inspections were not kept in step: it did not work this time")],      // somebody looks at each home once it was cleaned
+    ['LongStayCleanings', (site, me, loop) => followed(site, me, loop, 'longstaycleanings'), () => Sx('SayTheCleaningsOfLongStaysWereNotKeptInStepItDi9o2u', "the cleanings of long stays were not kept in step: it did not work this time")],      // a home is cleaned while its guest stays on
     ['PayoutTasks', (site, me, loop, refs) => payouts.loopRun(site, me, loop, refs), () => Sx('SayThePayoutsThatAreOverdueWereNotAskedForItDid0vjd', "the payouts that are overdue were not asked for: it did not work this time")],      // a task for each channel whose payouts are overdue (apps/7930782.tasks.js)
     ['DisputeTasks', (site, me, loop, refs) => disputes.loopRun(site, me, loop, refs), () => Sx('SayTheDisputesAtStripeWereNotLookedAtItDidNotWo3uzk', "the disputes at {Stripe} were not looked at: it did not work this time")],      // a task for each payment somebody disputes at their bank (apps/20326.disputes.js)
     ['LiveRatings', (site, me) => liveRatingsRun(site, me), () => Sx('SayTheLivePagesWereNotReadItDidNotWorkThisTime3qa4', "the live pages were not read: it did not work this time")],
@@ -343,8 +347,10 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
   const HAPPENS = { whenareservationchanges: 'Reservations' };
   const AT_ONCE = {
     checkoutcleaningsync: async (site, me, loop, ids) => { if (!(await can(me.id, 'MaySyncCleanings').catch(() => false))) return null;
-      const r = await checkout.sync(site, me, { loop: loop.hashtag, only: ids && new Set(ids) }), did = checkout.did(r); return did ? { found: [did], trouble: r.notes.slice(0, 3) } : null; }
+      const r = await checkout.sync(site, me, { loop: loop.hashtag, only: ids && new Set(ids) }), did = checkout.did(r); return did ? { found: [did], trouble: r.notes.slice(0, 3) } : null; },
+    inspectiontasks: (site, me, loop, ids) => soon(site, me, loop, 'inspectiontasks', ids), longstaycleanings: (site, me, loop, ids) => soon(site, me, loop, 'longstaycleanings', ids)
   };
+  const soon = async (site, me, loop, work, ids) => { if (!(await can(me.id, 'MaySyncCleanings').catch(() => false))) return null; const r = await followed(site, me, loop, work, ids); return r.found.length ? r : null; };
   const happens = () => made('what starts a loop besides its times', async () => ((await entities.tree(q, 'Loops', 2)) || { kids: [] }).kids.filter(e => HAPPENS[e.born]).map(e => ({ ...e, works: (e.kids || []).filter(w => AT_ONCE[w.born]) })));
   const happenedIds = async () => (await happens().catch(() => [])).map(e => Number(e.id));
   // what a loop that references these starts by, as a page names it

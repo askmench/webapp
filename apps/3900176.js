@@ -373,10 +373,12 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
      days, its status and the time the guest said they will leave. Values read are those the connections that keep the
      listing wrote. null while the store is still being read. */
   const CLEAN_FIELDS = { template: 'CustomFieldCleaningTaskTemplate', group: 'CustomFieldCleaningTaskGroup', checkin: 'CustomFieldInstructionsCheckin', cleaner: 'CustomFieldInstructionsCleaner' };
+  // and what an inspection of it needs (apps/7691979.follows.js)
+  const LOOK_FIELDS = { look: 'CustomFieldInspectionTaskTemplate', lookers: 'CustomFieldInspectionTaskGroup', looker: 'CustomFieldInstructionsInspector', looks: 'CustomFieldInstructionsInspectorChecklist', minutes: 'CustomFieldInspectionBudgetMinutes' }, EVERY_FIELD = { ...CLEAN_FIELDS, ...LOOK_FIELDS };
   // the cleaning fields of every listing of a store, by listing id: what the connections that keep it wrote. `some`: these fields alone
   async function cleanValues(st, some = Object.keys(CLEAN_FIELDS)) {
-    const ids = await born.idsOf(q, some.map(k => CLEAN_FIELDS[k])).catch(() => ({}));
-    const byField = new Map(some.map(k => [N(ids[low(CLEAN_FIELDS[k])]), k]).filter(x => x[0]));
+    const ids = await born.idsOf(q, some.map(k => EVERY_FIELD[k])).catch(() => ({}));
+    const byField = new Map(some.map(k => [N(ids[low(EVERY_FIELD[k])]), k]).filter(x => x[0]));
     const values = new Map();
     if (byField.size) for (const l of await mench.links(q, { entity_type: INCLUDE, entity_in: [...byField.keys()], entity_creator: st.keepers, value: mench.SOME, alone: true }, 'l.entity_in, l.entity_out, l.value', 'l.id DESC')) {
       const o = st.objs.get(N(l.entity_out)); if (!o || o.kind !== 'Listings') continue;
@@ -399,7 +401,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   // a listing's cleaning fields, a unit taking what its multi-unit says where it says nothing itself (a template set
   // on a multi-unit is for all its rooms)
   const cleanOf = (st, values, o) => { const own = values.get(o.id) || {}, p = parentOf(st, o), up = p ? values.get(p.id) || {} : {};
-    const v = {}; for (const k of Object.keys(CLEAN_FIELDS)) v[k] = own[k] || up[k] || ''; v.from = own.template ? 'own' : up.template ? 'multi-unit' : ''; return v; };
+    const v = {}; for (const k of Object.keys(EVERY_FIELD)) v[k] = own[k] || up[k] || ''; v.from = own.template ? 'own' : up.template ? 'multi-unit' : ''; return v; };
   /* The homes a teammate cleans: those whose Cleaning Task Group names them after its space, and, where it names nobody, a space they are placed in. Of the ones Genie
      is on for, a room and not its house. Whoever runs a space cleans none of its homes by being there. Answers a function: a teammate (teamOf) → their listings */
   async function homesTheyClean(st) {
@@ -424,6 +426,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     }
     return { listings: out.sort((a, b) => (a.parent || a.title).localeCompare(b.parent || b.title) || (a.multi ? -1 : b.multi ? 1 : 0) || a.title.localeCompare(b.title)) };
   }
+  // For the tasks that follow a stay (apps/7691979.checkout.js, 7691979.follows.js): the listings that name a Cleaning Task Template, each with what it says to a cleaner and to an inspector, and their stays. `spaces(id)`: those a listing is shared with.
   // `also`: reservations told of wherever they stand, with the listing they are at now (0: none with a template). One its PMS has deleted is `gone`,
   // and one these connections do not hold is left out. `now`: what the connections wrote until this moment is read first
   // The newest value of some fields the store does not keep, of these objects alone: Map(id → { field: value })
@@ -434,13 +437,13 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   }
   async function checkouts(me, { from, to, wait = 60000, also = [], now = false } = {}) {
     const { r, st } = await begin(me);
-    if (!st) return { listings: [], bookings: [], title: () => '', home: id => id, zone: () => '' };
+    if (!st) return { listings: [], bookings: [], title: () => '', home: id => id, zone: () => '', spaces: () => [] };
     if (!(await ensure(st, ['listings', 'people', 'bookings'], wait))) return null;
-    const E = await engine.ids(), values = await cleanValues(st), days = await daysOf(r, st);
+    const E = await engine.ids(), values = await cleanValues(st, Object.keys(EVERY_FIELD)), days = await daysOf(r, st);
     const listings = [];
     const parents = new Set(); for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (p) parents.add(p.id); }
     for (const o of st.objs.values()) { if (o.kind !== 'Listings') continue; const v = cleanOf(st, values, o); if (!v.template) continue;
-      listings.push({ id: o.id, handle: o.handle, title: titleOf(o) || o.handle, nickname: o.f.Nickname || '', template: v.template, group: v.group, checkin: v.checkin, cleaner: v.cleaner, from: v.from, multi: parents.has(o.id) }); }
+      listings.push({ id: o.id, handle: o.handle, title: titleOf(o) || o.handle, nickname: o.f.Nickname || '', template: v.template, group: v.group, checkin: v.checkin, cleaner: v.cleaner, look: v.look, lookers: v.lookers, looker: v.looker, looks: v.looks, minutes: v.minutes, from: v.from, multi: parents.has(o.id) }); }
     const on = new Set(listings.map(l => l.id)), first = (() => { const d = new Date(from + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
     const stays = [], asked = new Set(also.map(N));
     for (const id of asked) if (st.lost.has(id)) stays.push({ id, handle: st.handles.get(id) || '', listing: 0, guest: 0, guestName: '', in: '', out: '', taken: false, gone: true, code: '' });
@@ -454,7 +457,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     }
     // the time each guest said they will leave
     const said = await fieldsOf(st, stays.map(b => b.id), ['PlannedDeparture']); if (said.size) for (const b of stays) b.leaves = (said.get(b.id).PlannedDeparture || '').trim();
-    return { listings, bookings: stays, home: await homesOf(r, st), title: id => { const o = st.objs.get(N(id)); return o ? titleOf(o) || o.handle : ''; }, zone: id => days.zone(st.objs.get(N(id))) };
+    return { listings, bookings: stays, home: await homesOf(r, st), title: id => { const o = st.objs.get(N(id)); return o ? titleOf(o) || o.handle : ''; }, zone: id => days.zone(st.objs.get(N(id))), spaces: id => { const o = st.objs.get(N(id)); return o ? [...new Set(sharedWith(r, o))] : []; } };
   }
   /* Every stay at the home it is at, for what follows one from another (apps/3900252.cleaned.js) and for whoever gets a home ready (apps/3900242.homes.js, comes): { stays: [{ id, home, in, out, taken, guests }], home: a listing → the one that stands for the home it is, or 0 for one that is none
      (a building with units), sleeps: a home → how many it takes, 0 where that is not said, zone: a listing → its time zone, listings: the homes by their number, teams: the Cleaning Task Groups the listings name }. A stay that is held on a building is at no home yet. null while they are being read */
