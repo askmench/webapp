@@ -37,6 +37,8 @@ object Phone {
     /** when the site was reached last, in milliseconds */
     var at by mutableLongStateOf(0L); private set
     var began by mutableStateOf(false); private set
+    /** what keeps this phone from ringing before a task, where something does (Reminders.mute) */
+    var mute by mutableStateOf(""); private set
     private var last = 0L
     private var moves = 0L
 
@@ -65,7 +67,7 @@ object Phone {
     /** reads the copy again, with what was done here laid over it */
     suspend fun again() = shown {
         val made = withContext(Dispatchers.Default) { val app = store.said("app"); if (app.isEmpty()) null else World(Held(Json.read(app).obj()), store.intents(), store.entities(), store.did().filter { it.trouble.isEmpty() }) }
-        refused = store.did().filter { it.trouble.isNotEmpty() }; world = made; if (made != null) Reminders.set(context, made); Widget.draw(context)
+        refused = store.did().filter { it.trouble.isNotEmpty() }; world = made; if (made != null) Reminders.set(context, made); mute = Reminders.mute(context); Widget.draw(context)
     }
 
     /* ---------- what somebody does ---------- */
@@ -118,7 +120,7 @@ object Phone {
     }
     /** while the app is open: the site is asked for its pulse, which costs nothing, and for what changed once it moved */
     suspend fun listen() = shown {
-        var pulse = ""; sync()
+        var pulse = ""; again(); sync()
         while (true) {
             delay(20000); if (!site.signedIn) continue
             val now = try { withContext(Dispatchers.IO) { site.get("/api/pulse")["v"].toString() } } catch (e: Exception) { signal = e is Refused; continue }

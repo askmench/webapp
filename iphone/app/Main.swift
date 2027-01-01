@@ -56,7 +56,7 @@ struct Whole: View {
             } else if phone.signed { VStack(spacing: 16) { ProgressView(); Text(said(phone.signal ? "getting" : "nosignal")).foregroundStyle(ink("muted")) } } else { SignIn() }
         }
         .foregroundStyle(ink("ink")).tint(ink("blue"))
-        .task(id: phase == .active && phone.signed) { if phase == .active && phone.signed { await phone.listen() } }
+        .task(id: phase == .active && phone.signed) { if phase == .active && phone.signed { await Reminders.look(); await phone.listen() } }
         .onChange(of: phone.world == nil) { way.follow(phone.world) }
         .fullScreenCover(item: $way.shots) { Camera(shots: $0) }
         .fullScreenCover(item: $way.viewed) { v in ZStack { Color.black.ignoresSafeArea(); Picture(url: v.url, wide: 2400, fit: true) }.onTapGesture { way.viewed = nil }.accessibilityAddTraits(.isButton) }

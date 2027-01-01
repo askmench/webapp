@@ -17,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -27,8 +28,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 /* ---------- the list ---------- */
 @Composable fun Tasks(w: World) {
@@ -81,6 +84,8 @@ import java.time.LocalDateTime
                 Text(t.title, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) { State(w, t.state, 18); Text(w.name(t.state), Modifier.padding(start = 8.dp), fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
                 if (t.at != null) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) { val color = ink(if (w.late(t, LocalDateTime.now())) "red" else "ink"); Icon("far fa-clock", 17.sp, color); Text(Say.whole(w, t), Modifier.padding(start = 9.dp), color = color, fontSize = 16.sp) }
+                // (where the phone will not ring for it, or not in time, that is said here, and pressing it leads to where it is changed)
+                if (Phone.has(Phone.mute) && w.reminders(Instant.now(), ZoneId.systemDefault()).any { it.task == id }) { val context = LocalContext.current; Text(said(Phone.mute), Modifier.pressed { Reminders.settings(context) }.padding(top = 4.dp).testTag("mute"), ink("blue"), 14.sp) }
                 t.home?.let { h -> Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) { Cover(h, 44.dp); Column(Modifier.padding(start = 12.dp)) { Text(h.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold); if (h.bio.isNotEmpty()) Quiet(h.bio) } } }
                 if (!t.closed) w.held.ahead[id]?.let { a -> Row(Modifier.padding(top = 12.dp).semantics(true) {}.testTag("ahead")) { Icon("fas fa-user-group", 15.sp, ink("ink"), Modifier.padding(top = 4.dp)); Column(Modifier.padding(start = 9.dp)) { Quiet(said("nextguests")); Text(Say.ahead(a), fontSize = 16.sp) } } }
                 Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { if (t.people.isEmpty()) Quiet(said("nobody")) else t.people.forEach { Cover(it, 30.dp, true); Quiet(it.name) } }

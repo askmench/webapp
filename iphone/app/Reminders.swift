@@ -12,6 +12,8 @@ import WidgetKit
         let all = w?.reminders(Date(), here: .current) ?? []; if all == had { return }; had = all; let c = UNUserNotificationCenter.current(); c.removeAllPendingNotificationRequests(); if w == nil { c.removeAllDeliveredNotifications() }
         for r in all { c.add(UNNotificationRequest(identifier: "task \(r.task)", content: content(r), trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, r.at.timeIntervalSinceNow), repeats: false))) }
     }
+    /// what keeps this phone from ringing: the word that says so
+    static func look() async { Phone.shared.mute = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied ? "remindersoff" : "" }
     static func content(_ r: Reminder) -> UNNotificationContent {
         let n = UNMutableNotificationContent(); n.title = r.title; n.body = [said(r.start ? "starts" : "dueat", Say.hour(r.hour)), r.home].filter { !$0.isEmpty }.joined(separator: " · "); n.sound = .default; n.interruptionLevel = .timeSensitive; n.userInfo = ["task": r.task]; return n
     }

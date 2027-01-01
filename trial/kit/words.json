@@ -40,6 +40,8 @@
  "find": "Find",
  "needed": "Still to be filled in: {}",
  "nocamera": "The camera is off for this app. Turn it on in the settings of your phone",
+ "remindersoff": "Reminders are off for this app. Turn them on in the settings of your phone",
+ "reminderslate": "Reminders may come late. Let this app set alarms, and they come on time",
  "forcamera": "Photos you take are sent with a task, a report or a message",
  "offline": "No signal. As of {}",
  "nosignal": "No signal",

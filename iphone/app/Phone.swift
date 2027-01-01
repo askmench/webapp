@@ -7,6 +7,8 @@ import SwiftUI
     private(set) var world: World?
     /// what somebody did and the site did not take
     private(set) var refused: [Did] = []
+    /// what keeps this phone from ringing before a task, where something does (Reminders.look)
+    var mute = ""
     private(set) var words: [String: String] = [:]
     private(set) var look = Look()
     private(set) var signed = false
