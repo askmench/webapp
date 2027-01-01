@@ -54,6 +54,7 @@
 .cbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 16px 10px; }
 .cbar .ctitle { padding: 0; margin: 0; }
 .cbar .cviews { margin-left: auto; }
+.cbar .pfsum, .cbar .cnav { margin: 0; }
 .cchip.gone, .cline.gone { opacity: .42; }
 .cchip.gone { filter: grayscale(1); }
 .cagenda li.gone { opacity: .45; }
@@ -119,9 +120,23 @@ a.cblock:hover { filter: brightness(.95); }
   .cwn { padding-top: 4px; font-size: 10px; }
   .ctgrid { grid-template-columns: 40px repeat(var(--cols, 7), minmax(0, 1fr)); }
   .cthead { padding: 4px 0; } .cthead b { font-size: 15px; min-width: 26px; height: 26px; } .cthour { padding: 3px 4px 0 0; font-size: 10px; }
-  .ctgrid:not(.cdayv) .cchip { font-size: 0; height: 6px; padding: 0; border-radius: 3px; } .ctgrid:not(.cdayv) .cchip > * { display: none; } .ctgrid:not(.cdayv) .cposted { display: none; }
   .cline { grid-template-columns: auto minmax(0, 1fr); } .cline small { display: none; }
-  .ctgrid:not(.cdayv) .cblock { padding: 0; } .ctgrid:not(.cdayv) .cblock > :not(.cbh), .ctgrid:not(.cdayv) .cbh b { display: none; } .ctgrid:not(.cdayv) .cbh { position: absolute; inset: 0; align-items: center; justify-content: center; font-size: 13px; }      /* (a day is as wide as a finger: a block is pressed whole, and one of several says how many and leads to its day) */
+  /* what stands over the days takes two short lines: the days and what is still to come, then the way to other days and the three views */
+  .cbar { gap: 4px 8px; padding: 6px 12px; } .cbar .ctitle { flex: 1 1 150px; min-width: 0; overflow: hidden; font-size: 17px; white-space: nowrap; text-overflow: ellipsis; }
+  .cbar .pfsum { order: 1; font-size: 12.5px; } .cbar .cnav { order: 2; } .cbar .cstep { order: 3; } .cbar .cviews { order: 4; } .cbar :is(.btn.small, .pfchip) { height: 30px; min-height: 0; padding: 0 10px; } .cbar :is(.cstep, .cviews.pfchips) { gap: 4px; }
+  /* the whole week on the screen (calFit in 44349.page.js): the grid is as high as what is over it (--from) and the bar at the foot leave it, and the skills in play stand under it */
+  #main:has(> .cfit) { display: flex; flex-direction: column; } #main:has(> .cfit) > .skbar { order: 1; } .main:has(> #main > .cfit) { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+  .ctgrid.cfit { flex: none; grid-template-columns: 27px repeat(var(--cols, 7), minmax(0, 1fr)); height: calc(100vh - var(--from, 184px) - 57px); height: calc(100svh - var(--from, 184px) - 57px - env(safe-area-inset-bottom)); min-height: 420px; }
+  .cfit .cthead { flex-direction: row; justify-content: center; gap: 2px; padding: 2px 0; } .cfit .cthead small { font-size: 10px; } .cfit .cthead b { min-width: 21px; height: 21px; font-size: 12.5px; }
+  .cfit .cthour { padding: 2px 3px 0 0; font-size: 9.5px; line-height: 1; } .cfit .ctcell { gap: 1px; min-height: 0; padding: 1px; overflow: hidden; } .cfit .ctcell.now::after { height: 2px; }
+  .cfit .cchip, .cfit .cblock > span { display: -webkit-box; flex: none; padding: 0 2px; border-radius: 3px; font-size: 9.5px; line-height: 1.16; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: var(--l, 2); }
+  .cfit .cchip > *, .cfit .cposted { display: none; } .cfit .cmore { flex: none; padding: 0 2px; font-size: 10px; line-height: 1.1; }
+  .cfit .cblock { margin: 0 0 1px calc(100% / var(--of, 1) * var(--k, 0) + 1px); width: calc(100% / var(--of, 1) * var(--w, 1) - 2px); padding: 1px 0 0 1px; border-left-width: 2px; border-radius: 3px; } .cfit .cblock b { font-size: 9px; line-height: 1.22; } .cfit .cthin:not(.many) b, .cfit .cthin .cbh b { display: none; }
+  /* written downwards: as far as the block is high, and in two lines where it is wide enough */
+  .cfit .cup > :is(span, .cchip) { display: block; width: 2.32em; max-width: 100%; padding: 1px 0; writing-mode: vertical-rl; } .cfit .cup > span { flex: 1 1 0; min-height: 0; }
+  /* several of the very same hours: side by side under their number, as many as fit. Each is narrower than a finger, so a press anywhere in there leads to the day */
+  .cfit .many { flex-flow: row wrap; align-content: flex-start; } .cfit .cbh { position: static; z-index: 4; flex: 0 0 100%; justify-content: flex-start; gap: 3px; font-size: 9px; line-height: 1.22; } .cfit .cbh::after { content: ''; position: absolute; inset: 0; }
+  .cfit .many > .cchip { flex: 1 1 100%; margin: 0; padding-inline: 1px; } .cfit .many.cup > .cchip { flex: 1 1 1.16em; width: auto; max-width: 2.32em; height: calc(100% - 1.3em); margin-bottom: 1em; }
 }
 
 @media (max-width: 690px) { .ctcorner, .cthead { top: 107px; } }

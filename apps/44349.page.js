@@ -47,7 +47,7 @@
     const weekend = d => d.getDay() === 0 || d.getDay() === 6;
     const isoWeek = d => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const k = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - k); const y = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y) / 86400000 + 1) / 7); };
     const days = Array.from({ length: count }, (_, i) => dayAt(shift(from, i))).filter(d => set.weekends || view === 'day' || !weekend(d));
-    const cols = view === 'day' ? 1 : set.weekends ? 7 : 5;
+    const cols = view === 'day' ? 1 : set.weekends ? 7 : 5, small = innerWidth <= 700, fit = small && view === 'week';      // (fit: the week of a phone, which is on the screen whole: calFit)
     // where a box of the week or the day stands: the rows of its grid are quarters of an hour (calBoxes), under the days and what lasts a whole day; and beside which others
     const spot = (a, z, c, b, more = '') => ' style="grid-area:' + (3 + a) + '/' + (2 + c) + '/' + (3 + z) + (b && b.of > 1 ? ';--k:' + b.lane + ';--of:' + b.of + ';--w:' + b.wide : '') + more + '"';
     let title, body;
@@ -68,23 +68,27 @@
       body = '<div class="cgrid" role="grid" aria-label="' + esc(title) + '" style="--cols:' + cols + (wk ? ';--wk:28px' : '') + '">' + heads + cells.join('') + '</div>' + calAgenda(pick, sel);
     } else {
       const d0 = days[0], dN = days[days.length - 1];
-      title = view === 'day' ? d0.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
-        : d0.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d0.getFullYear() === dN.getFullYear() ? {} : { year: 'numeric' }) }) + ' – '
-          + (d0.getMonth() === dN.getMonth() ? dN.getDate() + ', ' + dN.getFullYear() : dN.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }));
-      const start = set.dayFrom, hours = Array.from({ length: 24 - start }, (_, i) => start + i);
+      const year = { year: 'numeric' }, short = { month: 'short', day: 'numeric' }, spelled = (d, o) => d.toLocaleDateString(undefined, o);      // (a phone has no room for the year, nor for a day in full)
+      title = view === 'day' ? spelled(d0, small ? { weekday: 'short', ...short } : { weekday: 'long', month: 'long', day: 'numeric', ...year })
+        : spelled(d0, { ...short, ...(small || d0.getFullYear() === dN.getFullYear() ? {} : year) }) + ' – ' + (d0.getMonth() === dN.getMonth() ? dN.getDate() + (small ? '' : ', ' + dN.getFullYear()) : spelled(dN, { ...short, ...(small ? {} : year) }));
+      // the hours: from the one the member's day starts at to the end of it; on a phone to eight in the evening, and as much later as something is there
+      const timed = days.flatMap(d => (byDay.get(ymd(d)) || { dates: [] }).dates).filter(x => x.time), late = x => (x.until ? Math.ceil(Number(x.until.slice(0, 2)) + Number(x.until.slice(3)) / 60) : Number(x.time.slice(0, 2)) + 1);
+      const start = set.dayFrom, end = fit ? Math.min(24, Math.max(20, start + 4, days.some(d => ymd(d) === today) ? new Date().getHours() + 1 : 0, ...timed.map(late))) : 24, hours = Array.from({ length: end - start }, (_, i) => start + i);
       const head = '<div class="ctcorner"></div>' + days.map(d => { const key = ymd(d); return '<a class="cthead' + (key === today ? ' today' : '') + '" data-keep href="' + esc(at({ v: 'day', d: key })) + '"><small>' + esc(d.toLocaleDateString(undefined, { weekday: 'short' })) + '</small><b>' + d.getDate() + '</b></a>'; }).join('');
+      const more = d => (fit ? '<a class="cmore" data-keep hidden href="' + esc(at({ v: 'day', d: ymd(d) })) + '"></a>' : '');      // (how many more there are than a phone has room for)
       const allDay = '<div class="cthour">' + Hx('SayAllDay', "All day") + '</div>' + days.map(d => { const v = byDay.get(ymd(d)) || { dates: [], posted: [] };
-        return '<div class="ctcell callday">' + v.dates.filter(x => !x.time).map(x => chip(x)).join('') + (v.posted.length ? '<span class="cposted' + dim({ over: true }) + '">' + Hx('SayWritten2opw', "{} written", v.posted.length) + '</span>' : '') + '</div>'; }).join('');
+        return '<div class="ctcell callday">' + v.dates.filter(x => !x.time).map(x => chip(x)).join('') + more(d) + (v.posted.length ? '<span class="cposted' + dim({ over: true }) + '">' + Hx('SayWritten2opw', "{} written", v.posted.length) + '</span>' : '') + '</div>'; }).join('');
       const boxes = days.map(d => calBoxes((byDay.get(ymd(d)) || { dates: [] }).dates, start, x => kindOf(x) + dim(x)));
-      const rows = hours.map((h, i) => '<div class="cthour"' + spot(i * 4, i * 4 + 4, -1) + '>' + esc(hourName(h)) + '</div>' + days.map((d, c) => { const b = boxes[c].find(b => b.hour === h), now = ymd(d) === today && new Date().getHours() === h;
-        return '<div class="ctcell' + (now ? ' now" data-calnow="' + h : '') + '"' + spot(i * 4, i * 4 + 4, c, b, now ? ';--at:' + calAt() : '') + '>' + (b ? b.items.map(x => view === 'day' ? calLine(x) : chip(x)).join('') : '') + '</div>'; }).join('')
+      const rows = hours.map((h, i) => '<div class="cthour"' + spot(i * 4, i * 4 + 4, -1) + '>' + esc(fit ? brief(pad(h) + ':00') : hourName(h)) + '</div>' + days.map((d, c) => { const b = boxes[c].find(b => b.hour === h), now = ymd(d) === today && new Date().getHours() === h;
+        return '<div class="ctcell' + (now ? ' now" data-calnow="' + h : '') + '"' + spot(i * 4, i * 4 + 4, c, b, now ? ';--at:' + calAt() : '') + '>' + (b ? b.items.map(x => view === 'day' ? calLine(x) : chip(x)).join('') + more(d) : '') + '</div>'; }).join('')
         + boxes.map((bs, c) => bs.filter(b => b.hour === undefined && Math.floor(b.a / 4) === i).map(b => calBlock(b, c)).join('')).join('')).join('');
-      body = '<div class="ctgrid' + (view === 'day' ? ' cdayv' : '') + '" role="grid" aria-label="' + esc(title) + '" style="--cols:' + days.length + '">' + head + allDay + rows + '</div>';
+      body = '<div class="ctgrid' + (view === 'day' ? ' cdayv' : fit ? ' cfit' : '') + '" role="grid" aria-label="' + esc(title) + '" style="--cols:' + days.length + (fit ? ';grid-template-rows:auto var(--whole,120px) repeat(' + hours.length * 4 + ',minmax(0,1fr))' : '') + '">' + head + allDay + rows + '</div>';
+      if (fit) ready = calFit;
     }
     // one block over its hours: of one task or event, the whole of it to be pressed; of several with the very same hours, a line for each, and their number, which leads to the day
     function calBlock(b, c) {
-      const x = b.items[0], many = b.items.length > 1, lines = Math.floor(((b.z - b.a) * 11 - 6) / 16) - 1, where = spot(b.a, b.z, c, b, lines > 0 ? ';--l:' + lines : ''), is = 'cblock' + kindOf(x) + dim(x), hrs = esc(b.wide < b.of && (view !== 'day' || innerWidth < 700) ? inBrief(x) : span(x));      // (lines: how many of its title there is room for, under its hours)
-      return !many ? '<a class="' + is + (lines > 0 ? '' : ' low') + '"' + where + link(x) + '><b>' + hrs + '</b><span>' + named(x.intent) + '</span></a>'
+      const x = b.items[0], many = b.items.length > 1, lines = Math.floor(((b.z - b.a) * 11 - 6) / 16) - 1, where = spot(b.a, b.z, c, b, lines > 0 && !fit ? ';--l:' + lines : ''), is = 'cblock' + kindOf(x) + dim(x), hrs = esc(fit || (b.wide < b.of && (view !== 'day' || small)) ? inBrief(x) : span(x));      // (lines: how many of its title there is room for, under its hours)
+      return !many ? '<a class="' + is + (lines > 0 || fit ? '' : ' low') + '"' + where + link(x) + '><b>' + hrs + '</b><span>' + named(x.intent) + '</span></a>'
         : '<div class="' + is + ' many"' + where + '><a class="cbh" data-keep href="' + esc(at({ v: 'day', d: ymd(days[c]) })) + '"><b>' + hrs + '</b> <i>' + n(b.items.length) + '</i></a>' + b.items.map(x => chip(x, true)).join('') + '</div>';
     }
     function calLine(x) {
@@ -107,7 +111,7 @@
     const does = '<span class="cnav">' + (alone ? adds : '') + '<button type="button" class="btn line small" data-calset aria-expanded="' + !!cal.open + '" aria-label="' + esc(W('CalendarSettings')) + '" title="' + esc(W('CalendarSettings')) + '">' + icon('gear') + '</button></span>';
     const go$ = (d, name, ic) => '<a class="btn line small" data-keep href="' + esc(at({ d })) + '" aria-label="' + name + '" title="' + name + '">' + icon(ic) + '</a>', views_ = chips('cviews', 'CalendarViews', menuPairs('CalendarViews').map(([v, name]) => '<a data-keep class="pfchip' + pressed(v === view) + ' href="' + esc(at({ v, d: focus })) + '">' + name + '</a>'));
     cal.connected = !!r.connected;
-    return (alone ? appHead('calendar', does) + '<div class="tabbar2">' + kinds + sum + '</div>' : appHead('calendar', sum + does, adds)) + (cal.open ? calSettings() : '') + '<div class="cbar"><h2 class="ctitle">' + esc(title) + '</h2><span class="cstep">' + go$(step(-1), Hx('SayEarlier', "Earlier"), 'chevron-left') + '<a class="btn line small" data-keep href="' + esc(at({ d: today })) + '">' + Hx('SayToday', "Today") + '</a>' + go$(step(1), Hx('SayLater', "Later"), 'chevron-right') + '</span>' + views_ + '</div>' + body;
+    return (alone ? appHead('calendar', does) + '<div class="tabbar2">' + kinds + sum + '</div>' : appHead('calendar', '', adds)) + (cal.open ? calSettings() : '') + '<div class="cbar"><h2 class="ctitle">' + esc(title) + '</h2><span class="cstep">' + go$(step(-1), Hx('SayEarlier', "Earlier"), 'chevron-left') + '<a class="btn line small" data-keep href="' + esc(at({ d: today })) + '">' + Hx('SayToday', "Today") + '</a>' + go$(step(1), Hx('SayLater', "Later"), 'chevron-right') + '</span>' + (alone ? '' : sum) + views_ + (alone ? '' : does) + '</div>' + body;
   };
   // What has an hour, of one day, as boxes on a grid whose rows are quarters of an hour from the hour `first` on. What has a start and an end is a box over its hours (`same` says what else has to be alike for
   // two of the very same hours to share it); what has one hour alone is in the box of that hour. a and z: the rows it begins and ends at, two of them at the least. Boxes at the same time stand side by side:
@@ -126,6 +130,22 @@
     if (beside.length) shut();
     return all;
   }
+  /* On a phone the whole week is on the screen: its grid is as high as what the page leaves it (--from), what has no hour has up to two fifths of that, and the title of everything is written as far as there is
+     room. What is higher than it is wide is written downwards, in two lines at the most; a day with more than fit says how many more, and that leads to the day. Measured once it is drawn, and again as the phone is turned */
+  function calFit() {
+    const g = document.querySelector('.cfit'); if (!g) return;
+    const one = g.querySelector('.cchip, .cblock > span'), LINE = (one && parseFloat(getComputedStyle(one).lineHeight)) || 11, chips = c => c.getElementsByClassName('cchip'), cells = [...g.getElementsByClassName('ctcell')].filter(c => chips(c).length), whole = cells.filter(c => c.matches('.callday')), most = Math.max(0, ...whole.map(c => chips(c).length));
+    g.style.setProperty('--from', Math.ceil(g.getBoundingClientRect().top + scrollY) + 'px');
+    g.style.setProperty('--whole', Math.round(Math.min(most ? most * (3 * LINE + 1) + 4 : 16, (g.clientHeight - g.firstElementChild.offsetHeight) * (cells.length > whole.length || g.querySelector('.cblock') ? .4 : .7))) + 'px');
+    const fits = (room, each) => Math.max(0, Math.floor(room / each + .08)), rooms = cells.map(c => c.clientHeight - 2), blocks = [...g.getElementsByClassName('cblock')].map(b => [b, b.offsetWidth, b.offsetHeight]);
+    cells.forEach((c, i) => {
+      const all = [...chips(c)], least = c.matches('.callday') ? 2 : 1, more = c.querySelector('.cmore'); let lines = Math.min(4, fits(rooms[i] / all.length - 1, LINE)), shown = all.length;      // (the name of a day's task in one short line says nothing)
+      if (lines < least) { lines = least; shown = Math.min(all.length, fits(rooms[i] + 1 - LINE, lines * LINE + 1)); }
+      c.style.setProperty('--l', lines); all.forEach((x, k) => { x.hidden = k >= shown; }); more.hidden = shown === all.length; more.textContent = '+' + n(all.length - shown); more.setAttribute('aria-label', Tx('SayMore4ihj', "{} more", n(all.length - shown)));
+    });
+    for (const [b, w, h] of blocks) { b.classList.toggle('cup', h > w * 1.2); b.classList.toggle('cthin', w < 36); b.style.setProperty('--l', Math.max(1, fits(h - (w < 36 ? 2 : LINE + 2), LINE))); }
+  }
+  let calWas = innerWidth <= 700; window.addEventListener('resize', () => { const now = innerWidth <= 700, other = now !== calWas; calWas = now; if (other && route()[0] === 'calendar') render(); else calFit(); });
   // The line of now stands where the minute is in the box of its hour, and moves on while the page is open
   const calAt = () => Math.round(new Date().getMinutes() / 0.6);
   setInterval(() => { const b = !document.hidden && document.querySelector('[data-calnow]'); if (!b) return; if (Number(b.dataset.calnow) === new Date().getHours()) b.style.setProperty('--at', calAt()); else if (route()[0] === 'calendar') render(); }, 60000);
