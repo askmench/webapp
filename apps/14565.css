@@ -87,3 +87,34 @@ body.ink-dark .grove .down { color: #000; filter: none; }
 @media (prefers-reduced-motion: reduce) { .grove .down { animation: none; } }
 @keyframes nd-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(5px); } }
 .grove .hero p.law { font-size: 14px; }      /* the privacy policy and the terms, on a phone (heroLaw) */
+
+/* ---------- a home page that opens on covers (a site Mench lists under @HomeCovers; the covers themselves: web/styles.css) ----------
+   The name of the site is a line over them, with its buttons at the end of it, so that they are what fills the screen */
+.cvhero > div { flex: 1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 18px; max-width: 1352px; padding-bottom: 18px; }
+.cvhero .av.logo { grid-row: span 2; align-self: center; }
+.cvhero h2 { align-self: end; margin: 0; font-size: 46px; line-height: 1; }
+.cvhero p { align-self: start; margin-top: 5px; font-size: 17px; line-height: 1.3; grid-column: 2; }
+.cvhero .go { grid-column: 3; grid-row: 1 / span 2; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.cvhero .go .btn { min-height: 42px; background: #fff; color: #000; box-shadow: 0 2px 14px rgba(0, 0, 0, .25); }
+.cvhero .go .btn.line { background: rgba(0, 0, 0, .28); color: #fff; border-color: rgba(255, 255, 255, .55); box-shadow: none; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.cvhome { max-width: 1352px; padding: 16px 16px 28px; } body.lit .cvhome { padding-top: 0; }
+.grove.under { min-height: 76vh; min-height: 76svh; margin-top: 12px; }
+@media (min-width: 961px), (max-width: 690px) { .cvhero .go a.btn.line { display: none; } }      /* the menu beside it has the same button, and so has the bar at the foot of a phone */
+@media (max-width: 860px) {
+  .cvhero > div { grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; }
+  .cvhero h2 { font-size: 38px; }
+  .cvhero .go { grid-column: 1 / -1; grid-row: auto; justify-content: flex-start; margin-top: 16px; }
+  .cvhero .hfacts, .cvhero .law { grid-column: 1 / -1; }
+}
+/* the window that chooses them: a line each, carried by its grip */
+.cvw ol, .cvw ul { list-style: none; margin: 0 -8px; padding: 0; } .cvw ol:focus { outline: 0; }
+.cvw li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 4px 6px 26px; border-radius: 10px; background: var(--bg); } .cvw li:hover { background: var(--hover); }
+.cvw li.hint { padding-left: 8px; min-height: 0; background: none; }
+.cvwp { flex: none; display: grid; place-items: center; width: 36px; height: 48px; border-radius: 6px; overflow: hidden; background: var(--night); color: var(--yellow); font-size: 14px; } .cvwp img { width: 100%; height: 100%; object-fit: cover; }
+.cvwt { flex: 1; min-width: 0; text-align: left; } .cvwt b { display: block; font-weight: 600; line-height: 1.25; } .cvwt small { display: block; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cvgrip { position: absolute; left: 4px; top: 0; width: 20px; height: 100%; color: var(--muted); cursor: grab; touch-action: none; }
+.cvgrip::before { content: ""; position: absolute; left: 6px; top: 50%; width: 8px; height: 12px; margin-top: -6px; background: radial-gradient(circle, currentColor 1px, transparent 1.3px) 0 0 / 4px 4px; }
+.cvw li.dragging { z-index: 2; box-shadow: 0 0 0 1px var(--line), 0 6px 18px rgba(0, 0, 0, .18); cursor: grabbing; } .cvw.cvdrag, .cvw.cvdrag * { cursor: grabbing; }
+.cvw .cvf li { padding: 0; } .cvw .cvf button { flex: 1; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 12px 6px 8px; border-radius: 10px; } .cvw .cvf button > .ic { width: 15px; height: 15px; }
+.cvw .fl { margin: 14px 0 10px; } .cvw li.cvnew { animation: cv-new 1.6s ease-out; } @keyframes cv-new { from { background: color-mix(in srgb, var(--yellow) 34%, var(--bg)); } } .cvw .tdots { margin-right: 2px; }
+@media (pointer: coarse) { .cvw ol li { padding-left: 40px; } .cvgrip { left: 0; width: 38px; } .cvgrip::before { left: 15px; } }

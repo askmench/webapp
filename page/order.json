@@ -25,7 +25,7 @@
  "apps/3897375.page.add.js",
  "page/meant.js",
  "page/markdown.js",
- "page/intents.js",
+ "page/intents.js", "page/covers.js",
   "page/job.js",
   "page/workflow.js",
  "page/agree.js",

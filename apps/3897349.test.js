@@ -25,12 +25,23 @@ async function whole(url) {
     await q('SELECT mench.recount()');      // (how often each is liked and limited is counted with it, which writing many at once leaves for the end)
     const OPEN = 'NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = p.id AND x.entity_type = ANY($L))', T = { mention: ID.MENTION, next: ID.NEXT, start: ID.START, startEntity: ID.START, cont: ID.WENT, seen: ID.SEEN_INTENT, agree: ID.LIKE, save: ID.SAVE, reply: ID.REPLY, pin: ID.PIN };
     const words = Object.fromEntries(['Feed', 'ForYou', 'Trending', 'Following'].map(h => [h.toLowerCase(), { id: U[h], handle: h, name: h, cover: '', about: '' }]));
-    const make = () => require('./3897349')({ CARD: 'p.id, p.hashtag, p.body, p.entity_creator AS creator', HOME: { id: 1 }, LIMITS: [ID.INCLUDES_ANY, ID.VIEWED_ANY], OPEN, T, TITLE: c => c, legend: async () => ({ words, perPage: 50 }), present: async rows => rows.map(r => ({ id: N(r.id), hashtag: r.hashtag, title: '', author: { id: N(r.creator), handle: '' } })), q,
+    const make = (more = {}) => require('./3897349')({ ...more, CARD: 'p.id, p.hashtag, p.body, p.entity_creator AS creator', HOME: { id: 1 }, LIMITS: [ID.INCLUDES_ANY, ID.VIEWED_ANY], OPEN, T, TITLE: c => c, legend: async () => ({ words, perPage: 50 }), present: async rows => rows.map(r => ({ id: N(r.id), hashtag: r.hashtag, title: '', author: { id: N(r.creator), handle: '' } })), q,
       social: { TYPE: { follow: ID.FOLLOW, repost: ID.PIN, fewer: 0 }, hidden: async () => new Set(), FOLLOWS_IT: require('./3453406').FOLLOWS_IT, REPOSTED: l => `${l}.entity_type = ${ID.PIN}` }, under: async () => [] });
     const read = async (app, tab) => app.timeline({ id: 1, name: 'Mench' }, null, k => ({ tab, seed: '7' })[k]), tags = r => r.intents.map(x => x.hashtag).sort();
     const app = make(), trend = await read(app, 'Trending');
     assert.deepStrictEqual(tags(await read(app, 'ForYou')), ['OfTheCrew', 'Said', 'SaidToo'], 'nor what its own writer leads to');
     assert.deepStrictEqual(tags(trend), ['OfTheCrew', 'Quiet', 'Said', 'SaidToo', 'Steps', 'Topic']);
     assert.deepStrictEqual(trend.tags.map(t => [t.hashtag, t.count]), [['Topic', 2]], 'steps of tasks, and what a skill, a loop or a limited intent leads to, are counted by nobody');
+    // a site that opens on trees it chose: whoever is not signed in begins with these, and reads on under them once enough people wrote lately
+    const numbers = require('../numbers'), until = n => numbers.use({ now: new Map([['hoursthatmakeatrend', 24], ['worthofanintentonthemove', 12], ['writersuntilastrangerreadson', n], ['daysastrangerreadsback', 30]]), lost: [], missing: [] }), was = until(2), chosen = [{ hashtag: 'Said', title: 'Said' }], site = { id: 1, name: 'Mench', covers: true };
+    try {
+      const as = (people, seed = '8') => make({ covers: { of: async () => chosen }, people: async ids => new Set(ids.filter(id => people.includes(id))) }).timeline(site, null, k => ({ tab: 'ForYou', seed })[k]), all = await as([U.Ann, U.Bob, U.Crew]);
+      assert.deepStrictEqual([all.covers, tags(all), all.tabs.map(t => t.key)], [chosen, ['OfTheCrew', 'SaidToo'], ['foryou', 'following', 'trending']], 'a tree that stands over the list is not in it as well');
+      const few = await as([U.Bob], '10'); assert.deepStrictEqual([few.covers, few.intents, few.more, few.tabs.map(t => t.key)], [chosen, [], null, ['foryou']], 'one writer is not enough, and there is nothing to choose from'); until(1); assert.deepStrictEqual(tags(await as([U.Bob], '9')), ['SaidToo'], 'and nothing of whoever is no member');
+      const old = make({ covers: { of: async () => chosen }, people: async ids => new Set(ids) }), now = Date.now; Date.now = () => now() + 31 * 86400000; try { assert.deepStrictEqual((await old.timeline(site, null, k => ({ tab: 'ForYou', seed: '11' })[k])).intents, [], 'nor is what is a month old'); } finally { Date.now = now; }
+      assert.strictEqual((await make({ covers: { of: async () => chosen } }).timeline({ ...site, covers: false }, null, k => ({ tab: 'ForYou', seed: '12' })[k])).covers, undefined, 'any other site has none');
+      for (const [t, num] of [['Said', 2], ['Quiet', 1], ['Kept', 3]]) await q('SELECT mench.append(1, 1, $1, p_entity_in => $2, p_intent_out => $3, p_num => $4)', [ID.PIN, U.Ann, P[t], num]);
+      const home = await make().feed({ id: U.Ann, covers: true }); assert.deepStrictEqual([home.intents.map(x => x.hashtag), home.more], [['Quiet', 'Said'], null], 'its home page opens on what it pins, in the order it was given, and on nothing else');
+    } finally { numbers.use(was); }
   } finally { await pool.end(); }
 }

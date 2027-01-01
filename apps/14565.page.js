@@ -9,14 +9,15 @@
   // The privacy policy and the terms stand under the left menu (.law, sent with the page: apps/14565.js). A phone shows no left menu, so there they stand under the title
   const heroLaw = () => { const two = document.querySelector('.railkeep .law'); return two ? two.outerHTML : ''; };
   const grove = { path: null, grown: false, stop: null };      // where the reader is in the tree of the home page
-  function groveHtml(forest) {
-    const hint = ofItself('HomeTree'), more = word('LearnMore');
-    return '<section class="grove' + (ME ? ' brief' : '') + '" id="grove">'
-      + '<div class="hero"><div>' + siteLogo('l') + '<h2>' + esc(SITE.name) + '</h2><p>' + esc(SITE.tagline || '') + '</p>' + heroFacts()
-      + '<div class="go">' + (more && LEGEND.about ? '<a class="btn" href="' + appOn('slide', LEGEND.about) + '">' + esc(more.name) + icon('arrow-right') + '</a>' : '') + (ME ? '' : '<a class="btn line" href="' + urlOf('login') + '">' + esc(W('login')) + '</a>') + '</div>' + heroLaw() + '</div></div>'
+  const heroGo = (more$ = '') => { const more = word('LearnMore'); return '<div class="go">' + (more && LEGEND.about ? '<a class="btn" href="' + appOn('slide', LEGEND.about) + '">' + esc(more.name) + icon('arrow-right') + '</a>' : '') + (ME ? '' : '<a class="btn line" href="' + urlOf('login') + '">' + esc(W('login')) + '</a>') + more$ + '</div>'; };
+  const heroSays = (go = '') => siteLogo('l') + '<h2>' + esc(SITE.name) + '</h2><p>' + esc(SITE.tagline || '') + '</p>' + heroFacts() + go + heroLaw();
+  // `under`: the covers stand over it, with the words of the site, and it is the same trees to look into
+  function groveHtml(forest, under = false) {
+    const hint = ofItself('HomeTree');
+    return '<section class="grove' + (ME || under ? ' brief' : '') + (under ? ' under' : '') + '" id="grove">' + (under ? '' : '<div class="hero"><div>' + heroSays(heroGo()) + '</div></div>')
       + '<div class="trail" id="trail" aria-live="polite"></div>'
       + '<div class="canopy" id="canopy" role="group" aria-label="' + esc(hint || SITE.name) + '" tabindex="-1"><svg class="edges" aria-hidden="true"></svg></div>'
-      + '<a class="down" href="#feed" data-down aria-label="' + esc(W('intents')) + '">' + icon('chevron-down') + '</a></section>';
+      + (under ? '' : '<a class="down" href="#feed" data-down aria-label="' + esc(W('intents')) + '">' + icon('chevron-down') + '</a>') + '</section>';
   }
   function groveStart(forest, sec, grove) {
     const box = sec && sec.querySelector('.canopy'), trail = sec && sec.querySelector('.trail'), svg = box && box.querySelector('svg');
@@ -154,13 +155,42 @@
   }
   views.home = async () => {
     if (SITE.homeKind === 'genie') return late('genieHome');      // a site Mench lists under @GenieHome opens on what Genie does (apps/7970506.page.js)
-    const bg = SITE.background || '';
-    const hero = '<div class="hero' + (bg ? ' lit' : '') + '"><div>' + siteLogo('l') + '<h2>' + esc(SITE.name) + '</h2><p>' + esc(SITE.tagline || '') + '</p>' + heroFacts() + heroLaw() + '</div></div>';
+    const bg = SITE.background || '', lit = bg ? ' lit' : '';
     // a site Mench lists under @HomeTree opens on its own intents as a tree; with nothing to walk it opens as any other
-    const [feed, forest] = await Promise.all([get('/api/feed'), SITE.homeKind === 'tree' ? get('/api/forest').catch(() => null) : null]);
+    const [feed, forest, chosen] = await Promise.all([SITE.covers ? null : get('/api/feed'), SITE.homeKind === 'tree' ? get('/api/forest').catch(() => null) : null, SITE.covers ? earlyTake('/api/covers').then(r => r || get('/api/covers')) : null]);
     const walk = !!forest && !!forest.roots && forest.roots.length > 0;
     if (walk) ready = () => groveStart(forest, $('grove'), grove);
+    // one it lists under @HomeCovers opens on the trees it chose, as covers, and on nothing else
+    if (chosen) return '<div class="hero cvhero' + lit + '"><div>' + heroSays(heroGo(given('MayPlaceEntities') ? '<button type="button" class="btn line" data-cvpick>' + icon('pen') + Hx('SayChooseWhatStandsHere', "Choose what stands here") + '</button>' : '')) + '</div></div><section class="cvhome" id="covers">'
+      + (chosen.covers.length ? coverList(chosen.covers) : empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayTheTreesThatAreChosenForThisPageStandHere249s', "The trees that are chosen for this page stand here."))) + '</section>' + (walk ? groveHtml(forest, true) : '');
+    const hero = '<div class="hero' + lit + '"><div>' + heroSays() + '</div></div>';
     return (walk ? groveHtml(forest) : hero) + '<div class="sheet" id="feed">' + (feed.intents.length ? feed.intents.map(homeCard).join('') : empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayIntentsThatStartASequenceOnWillAppearHere700z', "{Intents} that start a sequence on {} will appear here.", SITE.name))) + '</div>'
       + (feed.more ? moreAt('/api/feed?before=' + feed.more, 'feed', true) : '');
   };
   leaving.push(() => { if (grove.stop) grove.stop(); });
+
+  /* The window over the covers: which trees the home page of this site opens on, and in which order. It is there for whoever may place any entity. A row is carried by its grip, or moved with the arrow keys; what is typed over them
+     is looked for among the intents everybody can read, and a press puts one on the page, last. Nothing changes before Save. */
+  coversOpen = windowOnce(coversOpen);                      // it reads the covers before it opens (page/onewindow.js)
+  async function coversOpen() {
+    const lost = () => Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), r = await ask('/api/covers').catch(() => null); if (!r || !r.ok) return toast((r && r.error) || lost());
+    let list = r.covers.map(c => ({ hashtag: c.hashtag, title: c.title, pic: c.pic })), turn$ = 0; const was = list.map(c => c.hashtag).join(), dirty = () => list.map(c => c.hashtag).join() !== was, d = document.createElement('dialog'); d.className = 'dlg cvw'; d.setAttribute('aria-label', Tx('SayChooseWhatStandsHere', "Choose what stands here"));
+    const face = c => '<span class="cvwp">' + (c.pic && c.pic.kind === 'photo' ? '<img src="' + esc(c.pic.url) + '" alt="" loading="lazy">' : icon(c.pic ? 'play' : 'hashtag')) + '</span><span class="cvwt"><b>' + esc(c.title) + '</b><small>#' + esc(c.hashtag) + '</small></span>';
+    const row = c => '<li data-cvof="' + esc(c.hashtag) + '"><button type="button" class="cvgrip" data-cvgrip aria-label="' + Hx('SayMoveDragItOrPressTheUpOrDownArrowKey6fj1', "Move {}: drag it, or press the up or down arrow key", esc(c.title)) + '"></button>' + face(c) + '<button type="button" class="tdots" data-cvoff aria-label="' + Hx('SayTakeOffThePage74rq', "Take {} off the page", esc(c.title)) + '">' + icon('times') + '</button></li>';
+    const draw = () => { d.querySelector('.cvl').innerHTML = list.map(row).join(''); d.querySelector('[type=submit]').disabled = !dirty() || !list.length; };
+    d.innerHTML = '<form novalidate><h2>' + Hx('SayChooseWhatStandsHere', "Choose what stands here") + '</h2><p class="say">' + Hx('SayTheHomePageOfOpensOnTheseTreesInThisOrderAnd8grg', "The home page of {} opens on these trees, in this order, and so does {Feed} for whoever is not signed in. Each shows its own picture, or the shape of its tree.", '<b>' + esc(SITE.name) + '</b>') + '</p>'
+      + fl('cvfind', Tx('SayAddOne', "Add one"), '<input class="field" id="cvfind" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + Hx('SayItsTitleOrItsHashtag5qig', "Its title or its #{hashtag}") + '">') + '<ul class="cvf" hidden></ul><ol class="cvl" tabindex="-1" autofocus></ol>' + dlgEnd(Tx('SaySave', "Save")) + '</form>';
+    document.body.appendChild(d); draw(); const f = d.querySelector('form'), found = d.querySelector('.cvf'), box = d.querySelector('#cvfind'), hits = new Map();
+    const leave = async () => { if (dirty() && !(await sure(Tx('SayCloseWithoutSaving2yf9', "Close without saving?"), Tx('SayClose', "Close"), Tx('SayWhatYouChangedHereIsNotSaved0t2n', "What you changed here is not saved.")))) return; d.close(); };
+    const look = async () => { const typed = box.value.trim(), mine = ++turn$, r = typed.length < 2 ? null : await ask('/api/covers/find?q=' + plainly(typed)).catch(() => null); if (mine !== turn$ || !d.isConnected) return;
+      hits.clear(); for (const c of (r && r.found) || []) if (!list.some(x => x.hashtag === c.hashtag)) hits.set(c.hashtag, c); found.hidden = typed.length < 2;
+      found.innerHTML = hits.size ? [...hits.values()].map(c => '<li><button type="button" data-cvon="' + esc(c.hashtag) + '">' + face(c) + icon('plus') + '</button></li>').join('') : found.hidden ? '' : '<li class="hint">' + Hx('SayNoIntentEverybodyCanReadHasThat', "No {intent} everybody can read has that") + '</li>'; };
+    rowSorter(d, { rows: '.cvl > li', grip: '[data-cvgrip]', held: 'cvdrag', box: () => d, moved: () => { list = [...d.querySelectorAll('.cvl > li')].map(li => list.find(c => c.hashtag === li.dataset.cvof)); d.querySelector('[type=submit]').disabled = !dirty(); } });
+    let wait = 0; box.addEventListener('input', () => { clearTimeout(wait); wait = setTimeout(look, 220); });
+    d.addEventListener('click', e => { if (e.target.closest('[data-close]')) return leave(); sayIn(f, '');
+      const off = e.target.closest('[data-cvoff]'), on = e.target.closest('[data-cvon]'); if (off) { list = list.filter(c => c.hashtag !== off.closest('li').dataset.cvof); draw(); } else if (on) { list.push(hits.get(on.dataset.cvon)); box.value = ''; look(); draw(); const last = d.querySelector('.cvl').lastElementChild; last.classList.add('cvnew'); last.scrollIntoView({ block: 'nearest' }); box.focus({ preventScroll: true }); } });
+    f.addEventListener('submit', async e => { e.preventDefault(); if (!dirty() || !list.length) return; const go = d.querySelector('[type=submit]'); go.disabled = true;
+      const done = await post('/api/covers', { order: list.map(c => c.hashtag), off: r.covers.map(c => c.hashtag).filter(h => !list.some(c => c.hashtag === h)) }).catch(() => null); if (!done || !done.ok) { go.disabled = false; return sayIn(f, (done && done.error) || lost()); } d.close(); toast(Tx('SaySaved', "Saved")); render(); });
+    d.addEventListener('cancel', e => { if (e.target === d) { e.preventDefault(); leave(); } }); d.addEventListener('close', () => d.remove()); d.showModal();
+  }
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-cvpick]')) { e.preventDefault(); coversOpen(); } });

@@ -1089,6 +1089,34 @@ body.folded .railtools button { padding: 12px; }
 .hgo { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 6px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; background: var(--ink); color: var(--bg); }
 .hgo .ic { width: 12px; height: 12px; }
 
+/* The trees a site chose for whoever comes to it, each as a cover (page/covers.js): on its home page, and first in the Feed of whoever is not signed in. One is a picture with its words on it, and the whole of it is one press.
+   How many stand to a line goes by the room there is, not by the window: one on a phone, two in the column of the Feed, four on a home page */
+.cvall { container-type: inline-size; }
+.covers { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+@container (min-width: 500px) { .covers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (min-width: 880px) { .covers { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } }
+.cover { position: relative; isolation: isolate; container-type: inline-size; display: flex; flex-direction: column; justify-content: flex-end; aspect-ratio: 3 / 4; border-radius: 18px; overflow: hidden; background: var(--night); color: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 26px rgba(0, 0, 0, .2); }
+.cvpic { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }      /* (of a picture that is taller than its cover, the upper part: the words lie on the lower) */
+.cover:not(.grown)::before { content: ""; position: absolute; inset: 34% 0 0; z-index: -1; background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .46) 36%, rgba(0, 0, 0, .84) 76%); }      /* dark enough under the words for white ones on a white picture */
+.cvt { display: grid; gap: 10px; padding: 16px; }
+.cvt b { font: 700 22px/1.15 var(--head); text-wrap: balance; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.cvs { display: none; font-size: 15px; line-height: 1.38; opacity: .88; overflow: hidden; }
+.cvb { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+.cvby { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; }
+.cvby > span { display: flex; align-items: center; gap: 6px; } .cvby .av { flex: none; width: 18px; height: 18px; font-size: 9px; } .cvby > span > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cvby small { display: block; font-size: 12.5px; opacity: .82; }
+.cvgo { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 999px; background: var(--yellow); color: #000; font-weight: 700; font-size: 14px; }
+.cvgo .ic { width: 11px; height: 11px; }
+.cover:hover .cvgo { background: #fff; }
+.cover:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; border-radius: 18px; }
+@container (min-width: 300px) { .cvt { gap: 9px; padding: 20px; } .cvt b { font-size: 27px; } .cvs { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } .cvby { font-size: 14px; } .cvgo { height: 40px; padding: 0 18px; font-size: 15px; } }      /* a large one has room for a line of what it is */
+/* the shape of a tree, where it has no picture of its own: gold squares that grow out of the first, which wears the sign of an intent */
+.cvart { background: radial-gradient(90% 46% at 50% 34%, color-mix(in srgb, var(--night) 66%, var(--sky)) 0%, var(--night) 100%); }
+.cvart .cvln { fill: none; stroke: var(--yellow); stroke-width: 1.6; stroke-linecap: round; }
+.cvart rect { fill: var(--yellow); } .cvart .cvr { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--yellow) 70%, transparent)); }
+.cvart text { font: 700 20px/1 var(--mono); fill: #000; }
+@media (prefers-reduced-motion: no-preference) { .cover .cvpic { transition: transform .5s ease; } .cover:hover .cvpic { transform: scale(1.03); } }
+
 /* the sign-in page on its own: no menu, no tabs; one box and one button, centred */
 body.bare .rail, body.bare .tabbar, body.bare .mhead { display: none; }
 body.bare .shell { display: block; }

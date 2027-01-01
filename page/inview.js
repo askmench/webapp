@@ -5,7 +5,7 @@
      per intent). Leaving the screen pauses them; a video the reader paused stays paused. Asked for less motion, the videos
      wait for a press, and the view is still written. A message from someone else counts the same way, while the page is in
      front: that view is the read receipt its sender sees. The reader's own messages write none. The videos of a document play
-     as its part is read, and no view is written for it. No video asks for anything of its file before it is nearly on screen:
+     as its part is read, and no view is written for it, nor for a cover (page/covers.js). No video asks for anything of its file before it is nearly on screen:
      a document can hold fifty. */
   const inView = (() => {
     const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches, told = new Map();
@@ -27,7 +27,7 @@
     document.addEventListener('pause', e => { const v = e.target; if (v.tagName === 'VIDEO') { if (v.dataset.auto) delete v.dataset.auto; else if (!v.ended && document.contains(v)) v.dataset.held = '1'; } }, true);
     document.addEventListener('play', e => { const v = e.target; if (v.tagName === 'VIDEO') delete v.dataset.held; }, true);
     const near = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { near.unobserve(e.target); e.target.preload = 'metadata'; } }), { rootMargin: '1200px 0px' });
-    const SEL = 'article.intent[data-go], .now[data-view], li.msg[data-mid], section[data-dintentof]', each = (root, sel, act) => { if (root.matches && root.matches(sel)) act(root); if (root.querySelectorAll) root.querySelectorAll(sel).forEach(act); };
+    const SEL = 'article.intent[data-go], .now[data-view], li.msg[data-mid], section[data-dintentof], a.cover', each = (root, sel, act) => { if (root.matches && root.matches(sel)) act(root); if (root.querySelectorAll) root.querySelectorAll(sel).forEach(act); };
     const watch = root => { each(root, SEL, x => io.observe(x)); each(root, 'video[preload=none]', v => near.observe(v)); };
     new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) watch(n); }))).observe(document.body, { childList: true, subtree: true });
     watch(document.body);

@@ -45,6 +45,12 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // a home page that opens on trees as covers (apps/14565.covers.js), how many it holds, and when whoever is not signed in reads on under them (apps/3897349.js)
+    { handle: 'HomeCovers', name: 'Home Covers', cover: 'far fa-images', under: [['HomePageTheme']], bio: '{A site} listed here opens on the trees it pins, each as a cover with its picture, and so does {Feed} for whoever is not signed in.' },
+    { handle: 'CoversOnAHomePage', name: 'Covers on a Home Page', cover: 'far fa-images', under: [['PageLimits', 140, '12']], bio: 'How many trees {a site} can open on, each as a cover.' },
+    { handle: 'CharactersUnderACover', name: 'Characters Under the Title of a Cover', cover: 'far fa-images', under: [['PageLimits', 141, '110']], bio: 'How long the line may be that a cover says of its tree.' },
+    { handle: 'WritersUntilAStrangerReadsOn', name: 'Writers Until a Stranger Reads On', cover: 'far fa-images', under: [['IntentLimits', 94, '10']], bio: 'How many people have to have written lately before {Feed} goes on under the covers of {a site} for whoever is not signed in. Until then it shows the covers alone.' },
+    { handle: 'DaysAStrangerReadsBack', name: 'Days a Stranger Reads Back', cover: 'far fa-images', under: [['IntentLimits', 95, '30']], bio: 'How many days old {an intent} may be to stand under the covers of {a site} in {Feed}, for whoever is not signed in.' },
     // what one run of a loop that ties what belongs together may take of its member's key (apps/3904406.ties.js)
     { handle: 'DollarsOfARunOfLinks', name: 'Dollars of One Run That Ties', cover: 'far fa-dollar-sign', under: [['LoopLimits', 53, '0.15']], bio: 'How many US dollars one run of {a loop} that ties what belongs together takes of the key of its {member}. What is left then has its turn in the next run.' },
     // icons the pages draw where one of several is chosen, and one of a key result that takes its number by itself (page/icons.js)
@@ -75,8 +81,6 @@ module.exports = {
     { handle: 'MinutesBetweenLooksAtAPayment', name: 'Minutes Between Looks at a Payment', cover: 'far fa-clock', under: [['AgentLimits', 46, '10']], bio: 'How many minutes lie between two times {Stripe} is asked how one payment for {an agent} stands.' },
   ],
   /** @type {any[][]} */ links: [
-    // a sheet is for whoever wrote its intent (apps/13790.js)
-    ['RequireMemberApps', 'sheet'],
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
     ['AppsThatKeepThemselvesCurrent', 'sheet'],
   ],
@@ -100,8 +104,8 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { HomeCodeAsksGenie: 'the owner reads what the privacy policy is to say of a question asked by the code of a home first (apps/11542291.md)', ...Object.fromEntries(['AgentPrice', 'AgentPaidInto', 'AgentPayments', 'AgentPaidUntil'].map(h => [h, 'the owner reads what whoever pays for an agent and whoever is paid agree to first (apps/7694826.md)'])) },
   /** @type {any[]} */ changes: [
-    // whoever is not signed in is shown the apps that open to them (apps/6287.js)
-    { intent: 'OpenTheAppsYouNeed', was: '- An app shows or changes something on Mench. Open it to use it.', now: '- {An app} shows or changes something on {Mench}. Open it to use it. Without an account you see the {apps} that open to everyone, and how many more open once you sign in.' },
+    // whoever is not signed in begins with the trees the site chose (apps/3897349.js)
+    { intent: 'SeeFirstWhatYouMayLike', was: '- An intent you had at least half on your screen counts as seen, once in half an hour.', now: '- {An intent} you had at least half on your screen counts as seen, once in half an hour.\n- Without an account you begin with the trees the site chose, each as a cover. What people wrote lately comes after them.' },
     // the kind of thing a skill of an app works on is answered by its number, by an AI model that thinks first (apps/3904406.ties.js)
     { intent: 'SayWhatEachSkillWorksOn', by: '', was: 'it is none.\n\nAnswer with one line for each, in their order, and nothing else: its number, a colon, what it is done to in one word, an equals sign, and the kind by its name above, or none. Such as 12: van = Vehicles', now: 'the answer is 0.\n\nAnswer with one line for each, in their order, and nothing else: its number, a colon, and the number of the kind. Such as 12:4' },
     // what About says of Link Map, of a question with every view on it and of an article that many write (apps/11716750.js, apps/11716751.js, apps/44348.articles.js)
@@ -190,6 +194,7 @@ module.exports = {
       words: 'What somebody changes stands on the screen the moment they press: on its line, in its window, and in every number that counts it. The server is told behind that, and nobody waits for its answer.\n\n- What the server refuses is put back as it was, with the reason. Words go back into the box they were written in.\n- Where the server was not reached, it is told again by itself. The server does each thing once, however often it arrives. Only what leaves for another service, such as an answer to a guest or a payment, is told once.\n- What is read from the server never takes back what was changed after the reading began.\n- A page waits only for what nobody can know before the server answers: whether a code is right, what a payment comes to, what {an AI model} says, what another service took. It says that it is waiting.\n\nOne shared part does it, `page/atonce.js`. `docs/site.md` says which of its ways is for what, under What is changed shows at once.\nShervin, 31 December 2026: "The UI should be instantly changed, and then it should try to sync the database in the background to that in a way that makes the interaction a lot more responsive and instantaneous."' },
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    { key: 'OpenASiteOnTreesYouChoose', after: 'OpenASiteAndDecideWhoMay', refs: ['HomeCovers'], title: 'Open a site on trees you choose, each as a cover', words: 'The home page of {a site} can open on trees you choose, each as a cover: its picture, its title, who made it, how many people went through it, and a button that begins it. Whoever is not signed in finds them at the top of {Feed} too.\n\n- To give {a site} this home, place it under @@HomeCovers. Taken out of there it has the one before.\n- Press Choose what stands here, over the covers. Add a tree by its title, drag it to its place, or take one off. That is for {members} who were given it, as {Superpowers} says.\n- A cover shows the picture or the film that the first {intent} of its tree shows. Where there is none, it shows how the tree branches.\n- Listed under @@HomeTree as well, the site shows the same trees under the covers, to look into from the first {intent} to the last.' },
     { key: 'BeginTheTasksOfAgents', by: '', after: 'WatchWhatMenchDoesByItself', title: 'Begin the {tasks} that {agents} were given', words: '{A task} that was given to {an agent} is begun by it once its day has come and everything under it is done. Most are begun the moment that happens. This looks for those that were not: one that was not to be started before today, and one the site was updated in the middle of.\n\n@@Loops 600\n@@JobTasksOfAgents\n@@tasks' },
   ]
 };

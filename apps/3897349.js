@@ -4,11 +4,12 @@
 const mench = require('../interactions');
 const born = require('../born'), entities = require('../entities'), listOrder = require('../listorder'), pub = require('../publish'), { ANSWERS } = require('../readers');
 const { PIN_ENTITY } = require('../ids'), limits = require('../limits');
-const TREND = require('../numbers')({ hours: 'HoursThatMakeATrend', moving: 'WorthOfAnIntentOnTheMove' }), TWO_MINUTES = 120000;
+const TREND = require('../numbers')({ hours: 'HoursThatMakeATrend', moving: 'WorthOfAnIntentOnTheMove', writers: 'WritersUntilAStrangerReadsOn', days: 'DaysAStrangerReadsBack' }), TWO_MINUTES = 120000;
 const Sx = require('../say');
 const { made } = require('../memory');
 
-module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, social, under }) => {
+/* covers: the trees a site opens on (apps/14565.covers.js); people: which of these entities are members */
+module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, social, under, covers = { of: async () => [] }, people = async () => new Set() }) => {
   // The words a member muted (@MutedWords, a field of their profile): words, #hashtags and @handles, separated by commas.
   const mutedOf = async uid => (!uid ? [] : made('the words ' + uid + ' muted', async () => {
     const f = await born.idOf(q, 'MutedWords').catch(() => 0);
@@ -96,9 +97,11 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
   // The network's own home (mench.com) also shows every open intent that starts a sequence.
   // A home feed: the intents the site pins, the intents those lead to, and on the home site the intents that mention @start,
   // newest first. That last list goes on in batches: `more` is where the next batch starts, and `before` asks for it.
+  // A site that opens on covers opens on what it pins alone, in the order it was given
   async function feed(site, before) {
     const paging = /^\d{1,18}$/.test(before || ''), BATCH = (await legend()).perPage;      // a batch is as long as Mench says a page is (@ItemsPerPage)
-    const pinned = await q(`SELECT ${CARD}, true AS pinned FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_out WHERE l.entity_type = $1 AND l.entity_in = $2 AND ${OPEN.replace('$L', '$3')} ORDER BY l.id DESC LIMIT 10`, [T.pin, site.id, LIMITS]);
+    const pinned = await q(`SELECT ${CARD}, true AS pinned FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_out WHERE l.entity_type = $1 AND l.entity_in = $2 AND ${OPEN.replace('$L', '$3')} ORDER BY ${site.covers ? listOrder.UNDER('l') : 'l.id DESC'} LIMIT ${site.covers ? BATCH : 10}`, [T.pin, site.id, LIMITS]);
+    if (site.covers) return { intents: await present(pinned), more: null };
     const led = pinned.length ? await q(`SELECT ${CARD} FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_out WHERE l.entity_type = $1 AND l.intent_in = ANY($2) AND ${OPEN.replace('$L', '$3')} ORDER BY l.intent_in, ${listOrder.LEADS('l')} LIMIT 40`, [T.next, pinned.map(x => x.id), LIMITS]) : [];
     const top = [...pinned, ...led].map(x => x.id);
     const started = site.id !== HOME.id ? [] : await q(`SELECT ${CARD} FROM mench.active_intents p
@@ -175,6 +178,10 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
       return out({ intents: cards.filter(c => !isMuted(c, mutedF)), more: rows.length > PER ? String(rows[PER - 1].feed_at) : null });
     }
 
+    // Whoever is not signed in begins with the trees the site chose for them, as covers. What people wrote comes after those once enough people do, and of that only what is new: until then a stranger finds what was meant for them, and not
+    // what a few left standing here, a guest list of two years ago or what an AI model said of its own work. And there is nothing else to choose from: who somebody follows is theirs, and what moves is the work of the same few
+    const chosen = !me && site.covers ? await covers.of(site) : null;
+
     // every intent that may be shown, with what its score is made of. Reading them all takes a moment, so it is done
     // apart from any reader: the first one waits for it, after that readers are given the list there is while it is read again.
     // It is asked of all of them at once. Whom an intent is for is counted with it (`stats`: a link from an entity at it), and what it answers, follows or waits for is laid beside all of them. Asked of one after
@@ -191,8 +198,10 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
         if (r.media) worth *= 1.2; if (r.starts) worth *= 1.15; if (N(r.len) < 40 && !r.media) worth *= 0.7;
         return { id: N(r.id), by: N(r.creator), at: N(r.at), views, worth };
       }), { behind: true, lasts: TWO_MINUTES });
+    const since = Date.now() / 1000 - TREND.days * 86400, fresh$ = chosen ? pool.filter(x => x.at > since) : [], who = fresh$.length ? await people([...new Set(fresh$.map(x => x.by))]) : new Set(), from = !chosen ? pool : who.size < TREND.writers ? [] : fresh$.filter(x => who.has(x.by));
+    if (chosen && !from.length) return out({ covers: chosen, intents: [], more: null, tabs: tabs.filter(t => t.key === 'foryou') });
     const seed = /^\d{1,9}$/.test(arg('seed') || '') ? N(arg('seed')) : 1 + Math.floor(Math.random() * 999999998);
-    const key = (me ? me.id : 0) + ':' + seed, at = Math.max(0, Math.min(2000, N(/^\d{1,5}$/.test(arg('before') || '') ? arg('before') : 0)));
+    const key = (me ? me.id : chosen ? 'on ' + site.id : 0) + ':' + seed, at = Math.max(0, Math.min(2000, N(/^\d{1,5}$/.test(arg('before') || '') ? arg('before') : 0)));
     let order = (feedOrders.get(key) || {}).ids;
     if (!order || (!at && !arg('keep'))) {      // a reading asked for again (keep=) is given as it was
       // chance, the same for one intent through one reading: a number from 0 to 1 out of the seed and the intent
@@ -220,7 +229,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
         for (const r of d) seen.add(N(r.intent));
       }
       const now = Date.now() / 1000, scored = [], fresh = [];
-      for (const x of pool) {
+      for (const x of from) {
         if (hiddenFrom.has(x.by) || (me && x.by === me.id) || fewer.has(x.id)) continue;
         const age = Math.max(0, now - x.at) / 3600, newness = Math.pow(1 + age / 48, -1.1);
         let s = (0.4 + x.worth) * (0.15 + 0.85 * newness);
@@ -261,7 +270,7 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     await whyOf(cards, whys, { me, site, follows, tags });
     if (me) for (const c of cards) c.fewer = true;      // each carries Show fewer like this
     const mutedY = await mutedOf(mine0);
-    return out({ intents: cards.filter(c => !isMuted(c, mutedY)), more: at + PER < order.length ? String(at + PER) : null, seed, fewer: !!me });
+    return out({ covers: chosen && !at ? chosen : undefined, intents: cards.filter(c => !isMuted(c, mutedY) && !(chosen || []).some(x => x.hashtag === c.hashtag)), more: at + PER < order.length ? String(at + PER) : null, seed, fewer: !!me });
   }
   return { trending, timeline, feed };
 };

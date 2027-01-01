@@ -892,5 +892,9 @@
   "MillisecondsAServerMayBeHeld": 5000,
   "MillisecondsAServerMayBeHeldOnAverage": 250,
   "ChecksThatAreMany": 10,
-  "LinksRemovedWithAConnection": 500000
+  "LinksRemovedWithAConnection": 500000,
+  "CoversOnAHomePage": 12,
+  "CharactersUnderACover": 110,
+  "WritersUntilAStrangerReadsOn": 10,
+  "DaysAStrangerReadsBack": 30
 }

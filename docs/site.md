@@ -99,6 +99,13 @@ A site's home page is its name, its words, its background and the intents it pin
 
 A reader who asked their device for less motion gets the tree standing still.
 
+`@HomeCovers` opens a site on the trees it pins, each as a cover (`apps/14565.covers.js`, drawn by `page/covers.js`): its picture, its title, who made it, how many people began it, and the button that begins it in Slide. They stand in the order of the number on each pin. Listed under `@HomeTree` too, the site shows the same trees below the covers, to look into.
+
+- **Choose them.** Whoever may place any entity has a button over the covers that opens them in a window: add one by its title, drag it to its place, take it off. `POST /api/covers { order, off }` writes it; what the site pins beside these stays, behind them. `@CoversOnAHomePage` says how many there can be.
+- **The picture** is the first photo or film the intent itself shows. A film plays without its sound while it is in view. One that shows none wears the shape of its tree: how it branches (`shapeOf`), as gold squares that grow out of the first (`coverTree`).
+- **Whoever is not signed in** reads them: one that is kept to some is no cover. How many people began it is counted once for each, and where it is nobody nothing is said.
+- The Feed of whoever is not signed in begins with the same covers (`apps/3897349.md`).
+
 `@GenieHome` opens a site on what Genie does: one tree of intents, `#GenieFinishesTheJob`, told part by part, with something to try in each and a card to sign up on. Its intents are changed like any other, and the page says them anew. How it is drawn: `apps/7970506.md`.
 
 ## Fonts and the size of the text
