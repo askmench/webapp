@@ -46,8 +46,6 @@ module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
     // which choice holds until somebody chooses another (entities.js, usual), and which app a site's own texts, email, files and payments go through (apps/3900164.siteuses.js)
-    // a loop or an intent of an agent that names nothing of what it works with (apps/3904955.js)
-    { handle: 'TestWhatWorksIsTied', name: 'What Works Names What It Needs', cover: 'far fa-diagram-project', under: [['TestInteractions', 14]], bio: 'Every {loop} {Mench} keeps and every {intent} of {an agent} names the {apps}, the {connectors} and the {agents} it works with, each with what for. So whoever reads one sees what it needs, and every {app} shows which {skills}, {loops}, {goals} and {agents} work on it.' },
     // a task that repeats (apps/3897375.repeats.js)
     // an answer of Genie AI's that no skill gave, and what it never does (apps/7704294.js, apps/7704294.rules.js)
     { handle: 'GenieAnsweredFromFacts', name: 'From the {Listing} and the Stay', cover: 'far fa-house-circle-check', under: [['WhatLinksSay', 17]], bio: 'No {skill} answers what {a guest} asked, and what is known of the {listing} and the stay does: {Genie} wrote the answer from that alone.' },
@@ -61,6 +59,8 @@ module.exports = {
     { handle: 'TestCasesToldAgain', name: '{Test Cases} Told Again', cover: 'far fa-envelope', under: [['PrivateValues']], bio: 'Written once {administrators} were told by email that many more {test cases} fail than at first, so nobody is told that twice. Taken back once all is well.' }
   ],
   /** @type {any[][]} */ links: [
+    // a loop or an intent of an agent that names nothing of what it works with (apps/3904955.js)
+    ['TestChain', 'TestWhatWorksIsTied', 14],
     // what is known of whom an agent found is as private as who they are (apps/5699101.who.js)
     ['PrivateValues', 'LeadPlace'], ['PrivateValues', 'LeadLink'], ['PrivateValues', 'LeadNextStep'], ['PrivateValues', 'LeadDetails']
   ],
@@ -92,9 +92,6 @@ module.exports = {
     // what guests tick beside their scores on Airbnb (apps/3900252.sentiment.js)
     { intent: 'LearnFromEveryRating', was: 'what they rate best and lowest and how each of it moves, what they write about,', now: 'what they rate best and lowest and how each of it moves, what they ticked beside their scores on {Airbnb}, what they write about,' },
     // how an app opens is said on Mench, and no more in three lists of the code (apps/6287.js)
-    // over an app stands what is in play there, each kind by its number (page/inview.js)
-    { intent: 'OpenTheAppsYouNeed', was: '- The page of an app says what changed in it, update by update,', now: '- Everything here leads to what it works with, and back. The page of {an app} names the {connectors} it reads from, and the {skills}, {loops}, {goals} and {agents} that work on it. The page of {a connector} names the {apps} that work with it.\n- The page of an app says what changed in it, update by update,' },
-    { intent: 'SeeTheSkillsInPlay', was: 'The first line over an app, and over each of its tabs, says how many skills are in play there: the ones that reference it. The rules it decides by and the loops that work on it are among them. Press the line to see them.\n\n- Each says whose it is: a project of yours, or everybody\'s.', now: 'The first line over {an app}, and over each of its tabs, says how many {skills}, {loops} and {goals} are in play there, which are the ones that reference it, and how many {agents} work with it. The rules it decides by are {skills} too. Press the line to see them all.\n\n- Each says whose it is, {a space} of yours or everybody\'s, and which {apps} and {connectors} it names. Press one of those to see what else works with it.' },
     // a task that repeats (apps/3897375.repeats.js)
     // what is named after another is not renamed with it (apps/31912.refnames.js), and this list said so still
     { intent: 'ChangeTheSiteOnMench', was: '@NamedAfter what takes its name from another entity, as New Entity does from Entities. Rename Entities, and New Entity is shown to you in the new words\n', now: '' },

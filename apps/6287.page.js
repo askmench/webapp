@@ -202,7 +202,8 @@
     if (stLinks(x)) appPage = 'PMSImporter'; document.title = stName(x) + ' | ' + SITE.name;      // (what is done with a connection is written as done in Connectors)
     if (does('view') && (x.href || x.open || x.tab)) { appShelf.set(low(x.handle), x); go.push('<a class="btn" href="' + esc(stTo(x) || '/@' + x.handle) + '"' + (x.open && (x.inputs || !x.href) ? ' data-appgo="' + esc(x.handle) + '"' : '') + '>' + Hx('SayOpen', "Open") + '</a>'); }
     if (stLinks(x)) await late('cnApp', r, go, sec, start); const after = does('agent') ? await late('agApp', r, go, sec) : null;      // (of an agent, how it answers its reader stands under its skills)
-    if (r.says) sec(Hx('SayWhatItDoes', "What it does"), '<div class="text apxt">' + rich(r.says.text, r.says.known, r.says.files, 'home').html + '</div>');
+    const named = new Set((r.works || []).map(w => low(w.handle)));      // (what it works with stands by itself below)
+    if (r.says) sec(Hx('SayWhatItDoes', "What it does"), '<div class="text apxt">' + rich(r.says.text.split('\n').filter(l => !named.has(low((/^@(\w+) ./.exec(l) || [])[1] || ''))).join('\n'), r.says.known, r.says.files, 'home').html + '</div>');
     if (r.works) sec(Hx('SayWhatItWorksWith', "What it works with"), await late('agWith', r.works), r.works.length);
     if (r.serves) sec(Hx('SayAppsThatWorkWithIt', "{Apps} that work with it"), await late('agWith', r.serves), r.serves.length);
     if (loops.length) sec(esc(menuSay('AppsTabs', 'loops')), skLines(skSortLoops(loops)), loops.length);
