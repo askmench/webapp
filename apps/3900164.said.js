@@ -23,9 +23,10 @@
                                               the last answer said of the next page; {{values}}: what the listings here hold in the field of @ConnectorFinds, as many at a time as an address holds; {{today}}, {{today-30}},
                                               {{today+90}}: a day, as 2027-01-31, or as {{today-30:time}}, {{today-30:seconds}} and {{today-30:ms}} say it. What whoever connects typed can stand in a path too
      @ConnectorAsks { "size": 100, "start": "{{next?}}" }      what is sent with the question above it, as JSON: it is then asked with POST. Only a search, or a query of GraphQL
-     @ConnectorEach /teams data id            for a list that is asked for one thing at a time: what is asked first, where its rows are (- where the answer is the rows), and what of each goes in {{each}}. Or
-                                              @ConnectorEach @AppBoards: the ids of a list above it. Two such lines go one inside the other: {{each1}}, {{each2}}
-     @ConnectorRows items                     where in the answer the rows are. Without it, the answer is the rows
+     @ConnectorEach /teams data id            for a list that is asked for one thing at a time: what is asked first, where its rows are (- where the answer is the rows), and what of each goes in {{each}} (- where each is
+                                              nothing but that, as in a list of bare numbers). Or @ConnectorEach @AppBoards: the ids of a list above it. A number at the end: the first so many of them, and no more. Two such
+                                              lines go one inside the other: {{each1}}, {{each2}}
+     @ConnectorRows items                     where in the answer the rows are. Without it, the answer is the rows. A dot where the answer is one thing and no list, and items. where that one thing lies there
      @ConnectorRowID id                       what tells one row from another, and
      @ConnectorRowName name                   what it is called
      @ConnectorRowOf pms, id                  for an app that prices the listings of a booking system: what it calls that system, and the number the listing has there. Nothing new is made of such a row: it is
@@ -121,7 +122,7 @@ function read(body, who) {
     const key = part ? '' : M.keyBorn(u.born), kind = part || key ? '' : kindOf(u.born);
     if (!part && !key && !kind) { if (rest) no(ln, Sx('SayThisIsNoPartOfAConnectorNoFieldAndNoKind53vu', "this is no part of {a connector}, no field and no kind")); continue; }
     if (!at) { no(ln, Sx('SayThisBelongsUnderAList430e', "this belongs under a list")); continue; }
-    if (part === 'each') { const [path, rows, id] = rest.split(/\s+/); (at.each = at.each || []).push(named.length ? { kind: kindOf(named[0].born) } : { path, rows: rows && id && rows !== '-' ? namesIn(rows) : null, id: namesIn(id || rows || '') }); continue; }
+    if (part === 'each') { const [path, rows, id, many] = rest.split(/\s+/), most = Math.floor(N(named.length ? path : many)) || 0; (at.each = at.each || []).push({ ...(named.length ? { kind: kindOf(named[0].born) } : { path, rows: rows && id && rows !== '-' ? namesIn(rows) : null, id: namesIn(id || rows || '') }), ...(most > 0 ? { most } : {}) }); continue; }
     if (part === 'means') { const f = (at.fields || [])[at.fields.length - 1], said = Object.fromEntries(rest.split(',').map(x => /^\s*(.+?)\s*:\s*(.+?)\s*$/.exec(x)).filter(Boolean).map(m => [m[1], m[2]])); if (f && Object.keys(said).length) f.means = { ...f.means, ...said }; else no(ln, Sx('SayAWordOfTheirsStandsUnderAFieldWithAColonAndW5jm5', "a word of theirs stands under a field, with a colon and what it is here behind it")); continue; }
     if (part === 'every') at.every = Math.max(0, Math.round(N(rest)) || 0); else if (part === 'finds') at.finds = { fields: named.map(x => M.keyBorn(x.born)).filter(Boolean), names: namesIn(rest) };
     else if (part === 'where' || part === 'unknown') { const field = named.length ? M.keyBorn(named[0].born) : ''; if (field && rest) at[part] = { field, says: rest }; else no(ln, Sx('SayItNamesOneOfOurFieldsAndWhatStandsThere64j1', "it names one of our fields, and what stands there")); }
@@ -250,7 +251,7 @@ function lines(d, at, app, { of = () => false } = {}) {
   const asked = x => { if (x.body) add('connectorasks', braces(x.body)); }, holds = f => { out.push('@' + at(field(f.key)) + ' ' + names(f.names, f.not)); if (f.means) add('connectormeans', words(Object.entries(f.means).map(m => m.join(': ')).join(', '), 600)); };
   if (d.tries) { add('connectortry', braces(d.tries.path)); asked(d.tries); if (d.tries.id) add('connectorrowid', names(d.tries.id)); if (d.tries.name) add('connectorrowname', names(d.tries.name)); d.tries.fields.forEach(holds); }
   for (const l of d.lists) {
-    add('connectorlist', A(l.kind.toLowerCase()), braces(l.path)); asked(l); for (const e of l.each || []) add('connectoreach', ...(e.kind ? [A(e.kind.toLowerCase())] : [braces(e.path), e.rows ? names(e.rows) : '-', names(e.id)]));
+    add('connectorlist', A(l.kind.toLowerCase()), braces(l.path)); asked(l); for (const e of l.each || []) add('connectoreach', ...(e.kind ? [A(e.kind.toLowerCase())] : [braces(e.path), e.rows ? names(e.rows) : '-', names(e.id)]), e.most);
     if (l.rows && l.rows.length) add('connectorrows', names(l.rows)); if (l.id) add('connectorrowid', names(l.id)); if (l.name) add('connectorrowname', names(l.name)); if (l.of) add('connectorrowof', names(l.of)); if (l.next && l.next.length) add('connectornext', names(l.next)); if (l.every) add('connectorevery', l.every);
     if (l.finds) add('connectorfinds', ...l.finds.fields.map(k => '@' + at(field(k))), names(l.finds.names)); if (l.where) add('connectorwhere', '@' + at(field(l.where.field)), words(l.where.says, 200)); if (l.unknown) add('connectorunknown', '@' + at(field(l.unknown.field)), words(l.unknown.says, 200));
     l.fields.forEach(holds); for (const t of l.ties) out.push('@' + at(t.kind.toLowerCase()) + ' ' + names(t.names));
@@ -304,7 +305,7 @@ function adapter(d, app, { call = outbound.call, sleep = ms => new Promise(r => 
         const s = sentWith(d, creds, held), url = behind(/^https:/.test(path) ? path : addressOf(root, path, { ...creds, ...vals, ' now': now() }), s.ask);
         if (new URL(url).host !== own) throw new PmsError(Sx('SaySentUsOnToAnotherAddressAndAKeyGoesNowhereEl0y6t', "{} sent us on to another address, and a key goes nowhere else", who), { kind: 'error' });
         await lane.enter(); const r = await call(url, { method, headers: { ...s.headers, ...headers }, ...(form ? { form } : body === undefined ? {} : { body }), raw: true, ms: 60000, most: ANSWER }), h = r.headers || {};
-        if (r.status >= 200 && r.status < 300 && (!read || (r.data !== null && r.data !== undefined))) return r;
+        if (r.status >= 200 && r.status < 300 && (!read || (r.data !== null && r.data !== undefined) || String(r.text || '').trim() === 'null')) return r;      // (some say null of what is gone)
         if (r.status === 401 && d.token && renew && !renewed) { renewed = true; held = await renew(); continue; }
         // asked too often. Some say it as they say that something is not allowed, beside how long that lasts
         if (r.status === 429 || (r.status === 403 && (N(h['retry-after']) > 0 || h['x-ratelimit-remaining'] === '0' || means('busy', saidBy(r.data, creds))))) {
@@ -326,7 +327,7 @@ function adapter(d, app, { call = outbound.call, sleep = ms => new Promise(r => 
   async function* turnsOf(client, l, given = {}, most = MOST.pages) {
     const vals = { from: 0, page: 1, next: '', ...given }, linked = l.next && l.next[0].length === 1 && l.next[0][0].toLowerCase() === 'link', counts = COUNTS.test(l.path + (l.body || '')); let path = l.path, was = '';
     for (let n = 0; n < most; n++) {
-      const r = await client.seek(l, vals, path), at = l.rows ? inside(r.data, l.rows[0]) : r.data, rows = Array.isArray(at) ? at : at && typeof at === 'object' && l.rows && Object.values(at).length && Object.values(at).every(x => x && typeof x === 'object' && !Array.isArray(x)) ? Object.entries(at).map(([k, x]) => ({ _key: k, ...x })) : at === null || (at === undefined && n > 0) ? [] : at;
+      const r = await client.seek(l, vals, path), way = l.rows ? l.rows[0] : [], one = way.length > 1 && !way[way.length - 1], at = inside(r.data, one ? way.filter(Boolean) : way), rows = Array.isArray(at) ? at : one && at && typeof at === 'object' ? [at] : at && typeof at === 'object' && l.rows && Object.values(at).length && Object.values(at).every(x => x && typeof x === 'object' && !Array.isArray(x)) ? Object.entries(at).map(([k, x]) => ({ _key: k, ...x })) : at === null || (at === undefined && n > 0) ? [] : at;
       if (!Array.isArray(rows)) throw new PmsError(Sx('SayAnsweredWithNoListWhereItsDescriptionSaysOne48ff', "{} answered with no list where its description says one is", who), { kind: 'error', path: String(l.path).split('?')[0], shape: shapeOf(r.data, 60) });
       const now$ = rows.length ? JSON.stringify(rows[0]).slice(0, 2000) : ''; if (!rows.length || now$ === was) return; was = now$;
       yield given.each === undefined ? rows : rows.map(x => (x && typeof x === 'object' ? { ...x, _each: given.each } : x));
@@ -341,8 +342,8 @@ function adapter(d, app, { call = outbound.call, sleep = ms => new Promise(r => 
   async function eachOf(client, l, many) {
     let all = [{}]; const most = many + 1;
     for (const [i, e] of (l.each || []).entries()) {
-      const next = []; for (const had of all) { if (next.length >= most) break; const from = e.kind ? d.lists.find(x => x.kind === e.kind) : e, key = e.kind ? 'list ' + e.kind : e.path + '\n' + JSON.stringify(had);
-        if (!client.had.has(key)) { const ids = [], far = many <= 3 ? 1 : MOST.pages; for await (const rows of e.kind ? pages(client, from, {}, far) : turnsOf(client, from, had, far)) { for (const r of rows) { const id = word(first(r, from.id)); if (id && !ids.includes(id)) ids.push(id); } if (ids.length >= most) break; } client.had.set(key, ids); }
+      const next = []; for (const had of all) { if (next.length >= most) break; const from = e.kind ? d.lists.find(x => x.kind === e.kind) : e, cap = Math.min(most, e.most || most), key = (e.kind ? 'list ' + e.kind : e.path + '\n' + JSON.stringify(had)) + '\n' + cap;
+        if (!client.had.has(key)) { const ids = [], far = many <= 3 ? 1 : MOST.pages; for await (const rows of e.kind ? pages(client, from, {}, far) : turnsOf(client, from, had, far)) { for (const r of rows) { const id = word(r && typeof r === 'object' ? first(r, from.id) : r); if (id && !ids.includes(id)) ids.push(id); } if (ids.length >= cap) break; } client.had.set(key, ids.slice(0, cap)); }
         for (const id of client.had.get(key)) { next.push({ ...had, each: id, ['each' + (i + 1)]: id }); if (next.length >= most) break; } }
       all = next;
     }
