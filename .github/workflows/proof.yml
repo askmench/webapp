@@ -3,7 +3,7 @@
 # picture, a number, a color, who may do a thing, a rule, how often a loop runs, and an app that did not exist. The site has to follow each of them, and as it is
 # changed back, while the same server runs on: what Mench is made of stands on Mench, and not in this code (tools/proof.js).
 # Then somebody new joins another one, which begins with the site of Talk To Genie as well: they connect a made-up Guesty, wait until all it holds is in, and open every page, while nobody else is
-# shown any of it (tools/newcustomer.js).
+# shown any of it (tools/newcustomer.js). The build they were served by is what the Mench of Talk To Genie runs from then on.
 # What Mench is, in full: https://mench.com/about
 name: proof
 on:
@@ -21,6 +21,8 @@ jobs:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    outputs:
+      build: ${{ steps.load.outputs.build }}
     services:
       postgres:
         image: postgres:18          # as the live site's
@@ -41,7 +43,8 @@ jobs:
           node-version: 26          # the version the live site runs on
           cache: npm
       - run: npm ci
-      - name: load what mench.com gives out, once it runs this code      # (what is pushed goes live together, live.yml: twenty minutes are waited for it, and then the one that is there is taken)
+      - id: load
+        name: load what mench.com gives out, once it runs this code      # (what is pushed goes live together, live.yml: twenty minutes are waited for it, and then the one that is there is taken)
         run: |
           holds() { [ -n "$1" ] && git fetch -q --depth=200 origin main && git merge-base --is-ancestor "$COMMIT" "$1"; }          # (whether that build has this push in it)
           for i in $(seq 1 80); do holds "$(curl -fsSI https://mench.com/healthz 2>/dev/null | tr -d '\r' | sed -n 's/^x-build: //p')" && break; sleep 15; done
@@ -52,6 +55,7 @@ jobs:
           if [ "$BUILD" != "${COMMIT:0:7}" ] && holds "$BUILD"; then
             git checkout -q "$BUILD"; npm ci --silent; echo "mench.com runs $BUILD by now, which holds this push too: that one is tried"
           fi
+          echo "build=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f /tmp/mench.sql > /dev/null
       - name: start it as a host does, where nothing stands in for what is not there      # (on a developer's machine, as below, a test's own numbers do)
         run: |
@@ -81,3 +85,14 @@ jobs:
       - name: what the site said
         if: failure()
         run: tail -n 60 /tmp/site.log | cut -c1-300
+  # The Mench of Talk To Genie builds the branch `proven` (apps/3585139.render.yaml), so what fails above never reaches its customers. This job alone may write here, and runs nothing of the code
+  proven:
+    needs: proof
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/proven" -f sha="$BUILD" --jq '"proven is at " + .object.sha'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ needs.proof.outputs.build }}

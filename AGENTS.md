@@ -156,6 +156,7 @@ live database.
 - **What is on `main` is live within a quarter of an hour.** The host builds the branch `live`, and GitHub moves that up to `main` after a push, fifteen minutes after it last did at the earliest (`tools/live.js`): so what many push
   goes live together and the site restarts once for all of it, and in a quiet hour a push goes live at once. What cannot wait, a repair of what is broken, is put live by hand: `git push origin origin/main:live`. Nothing but a
   commit of `main` is ever pushed to `live`. (Which branch is built is said on Render, under Settings, Build & Deploy. While `main` stands there, each push goes live by itself.)
+  A third branch, `proven`, moves to what the second check passed on, and the Mench of Talk To Genie runs that (`apps/3585139.render.yaml`).
 - **Several people and agents push to `main` every day.** Fetch and rebase on `origin/main` right before pushing, and
   run the tests again after the rebase.
 - Say in the commit what changed for someone who uses the site, and who asked for it and when. A commit an AI wrote

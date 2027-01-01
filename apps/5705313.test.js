@@ -32,6 +32,11 @@ t('a host is told the whole of it in one file: the database is filled before the
     assert.deepStrictEqual(says('startCommand'), ['node tools/begin.js' + from + ' && node server.js'], file); assert.deepStrictEqual(says('healthCheckPath'), ['/healthz']); assert.deepStrictEqual(says('ipAllowList'), ['[]']);
     assert.deepStrictEqual(says('key'), ['DATABASE_URL', 'MENCH_SITE_KEY'], 'a server has these two settings'); assert.deepStrictEqual([says('property'), says('generateValue'), says('value'), says('sync')], [['connectionString'], ['true'], [], []], 'and neither stands in the file'); }
 });
+t('the Mench of Talk To Genie runs what a new customer was served by, and nothing else: the branch its plan names is moved once the whole check passed, by a job that runs none of the code', () => {
+  const fs = require('fs'), path = require('path'), read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), plan = read('apps/3585139.render.yaml'), check = read('.github/workflows/proof.yml'), [first, then] = check.split(/^  proven:$/m);
+  assert.deepStrictEqual([/^ +branch: (\S+)/m.exec(plan)[1], /^ +autoDeployTrigger: (\S+)/m.exec(plan)[1]], ['proven', 'commit']); assert.match(then, /^\s+needs: proof$/m); assert.match(then, /git\/refs\/heads\/proven/);
+  assert.ok(!/contents: write/.test(first) && !/actions\/checkout|node |npm /.test(then)); assert.match(first, /node tools\/newcustomer\.js/); assert.match(first, /build=\$\(git rev-parse HEAD\)/);
+});
 t('the file it makes starts the schema in an empty database and loads the interactions in one go', async () => {
   // a Mench of three entities and one link between them, read the way the module reads one
   require('../spaces').stub();

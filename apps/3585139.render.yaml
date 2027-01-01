@@ -1,6 +1,7 @@
 # https://mench.com/@3585139 Talk To Genie
 # The Mench of Talk To Genie at Render, with a database of its own: the same code as mench.com's, and its own customers. What Mench is, in full: https://mench.com/about
-# It is render.yaml with two things said otherwise: the file it is filled from brings the site @TalkToGenieAI along, and it is as strong as what it holds asks for.
+# It is render.yaml with three things said otherwise: the file it is filled from brings the site @TalkToGenieAI along, it is as strong as what it holds asks for, and it goes on with each build that
+# a new customer was served by, from joining to the last page: GitHub tries that after every push, and moves the branch `proven` there (.github/workflows/proof.yml).
 services:
   - type: web
     name: genie-server
@@ -8,11 +9,11 @@ services:
     plan: 2c-4g
     region: oregon
     repo: https://github.com/askmench/webapp
-    branch: main
+    branch: proven
     buildCommand: npm ci --omit=dev
     startCommand: node tools/begin.js "https://mench.com/fork.sql?site=TalkToGenieAI" && node server.js
     healthCheckPath: /healthz
-    autoDeployTrigger: checksPass      # a change goes live here once GitHub's tests have passed
+    autoDeployTrigger: commit
     envVars:
       - key: DATABASE_URL
         fromDatabase:
