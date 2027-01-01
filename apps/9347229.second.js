@@ -48,7 +48,7 @@ module.exports = ({ q, born, law, check, ai, now = Date.now, log = () => {} }) =
     if (!model) throw new pub.Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstTheLawIsR5jlh', "connect {an AI model} with your own key first: the law is read with it"));
     // the official pages, each opened once and one of a site at a time. A rule whose page a program could not read stands on the list of those from now on, and comes off it where that works again
     const shows = await check.pages(list, (texts, r) => check.shown(texts, r, MOST.shown));
-    const close = async r => { if (!shut.has(r.id)) shut.set(r.id, { id: N(await mench.write(q, site.id, me.id, LISTED, { intent_in: r.id, entity_out: away, value: day })), time: now() }); }, parts = /** @type {{ r: any, text: string }[]} */ ([]);
+    const close = async (r, why = '') => { if (!shut.has(r.id)) shut.set(r.id, { id: N(await mench.write(q, site.id, me.id, LISTED, { intent_in: r.id, entity_out: away, value: (day + ' ' + why).trim() })), time: now() }); }, parts = /** @type {{ r: any, text: string }[]} */ ([]);
     for (const r of list) { const text = shows.get(r.id) || ''; if (!text) await close(r); else if (shut.has(r.id)) { await mench.takeBack(q, site.id, me.id, [shut.get(r.id).id]); shut.delete(r.id); } if (text || opens) parts.push({ r, text }); }
     const types = await pub.types(q), reply = types.byId.get(ANSWERS[0]), mark = reply ? (reply.prefix || '') + reply.sign : '', [about] = await mench.entities(q, { id: its }, 'handle'), rows = /** @type {any[]} */ ([]), trouble = []; let cost = 0, by = '';
     const ask = async some => {
@@ -59,7 +59,7 @@ module.exports = ({ q, born, law, check, ai, now = Date.now, log = () => {} }) =
         const [u] = await mench.entities(q, { named: made.by.handle }, 'id'), who = N(u.id); cost += N(made.cost) || 0; by = made.by.name || made.by.handle;
         for (const x of said || []) {
           if (open || !x.unread) await mench.write(q, site.id, who, LISTED, { intent_in: x.r.id, entity_out: twice, value: x.unread ? day + ' ' + x.unread : day, replaces: had.has(x.r.id) ? had.get(x.r.id).id : undefined });
-          if (x.unread) await close(x.r); else await mench.takeBack(q, site.id, who, flagged(x.r)); if (x.other) await mench.write(q, site.id, who, LISTED, { intent_in: x.r.id, entity_out: changed, value: x.other });
+          if (x.unread) await close(x.r, x.unread); else await mench.takeBack(q, site.id, who, flagged(x.r)); if (x.other) await mench.write(q, site.id, who, LISTED, { intent_in: x.r.id, entity_out: changed, value: x.other });
         }
         rows.push(...(said || []));
       } catch (e) { if (!(e instanceof pub.Say)) log('[law] rules were not held beside their pages: ' + String(e && e.message).slice(0, 200)); trouble.push(e instanceof pub.Say ? e.message : Sx('SayItDidNotWorkThisTime8w9g', "it did not work this time")); }
