@@ -3,7 +3,7 @@
 'use strict';
 module.exports = {
   TaskMenu: { _: 'names', edit: 'TaskMenuEditTask', duplicate: 'TaskMenuDuplicate', pin: 'PinToLeftMenu', unpin: 'UnpinFromLeftMenu', copyHashtag: 'CopyHashtag', leave: 'TaskMenuStepOffThisTask', space: 'workspace',
-    people: 'TaskMenuGivenTo', due: 'DueDate', unarchive: 'TaskMenuBringBack', archive: 'TaskMenuArchive', delete: 'TaskMenuDelete' },
+    people: 'TaskMenuGivenTo', due: 'DueDate', until: 'TaskMenuAskUntilDone', unarchive: 'TaskMenuBringBack', archive: 'TaskMenuArchive', delete: 'TaskMenuDelete' },
   // (the menu of a space, here and in Spaces; adding a space under one and moving one are Spaces' alone)
   TaskTeamMenu: { edit: 'TaskTeamMenuEdit', add: 'TeamMenuAddUnder', move: 'TeamMenuMoveUnder', duplicate: 'TaskTeamMenuDuplicate', pin: 'PinToLeftMenu', unpin: 'UnpinFromLeftMenu', copyHandle: 'CopyHandle', unarchive: 'TaskTeamMenuBringBack', archive: 'TaskTeamMenuArchive',
     delete: 'TaskTeamMenuDelete' },

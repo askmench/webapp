@@ -12,7 +12,8 @@
      another agent asked within the answer: the one thing here that changes nothing, and is done at once
 
    Whoever is named, is named as a person names them, and has to be somebody the member shares a project with. Words a model wrote reference nobody (`inert`). Each action is told by a skill of its own on Mench (`is`: the hashtag it was
-   born with), as every other. `kind`: the app it belongs to, by the handle it was born with; `agents`: an agent alone may do it, whatever app that is of */
+   born with), as every other. `kind`: the app it belongs to, by the handle it was born with; `agents`: an agent alone may do it, whatever app that is of; `soon`: an agent may do it without a press, where its member said so
+   (apps/7694826.goes.js): what is easily taken back, and no other */
 const mench = require('../interactions'), spaces = require('../spaces'), cron = require('./3904406.cron');
 const Sx = require('../say');
 const { PmsError } = require('./43017');
@@ -64,7 +65,7 @@ module.exports = ({ q, doors, tasks, names, homes = { of: async () => ({ rows: [
   const at = tag => ({ said: '', address: '/' + tag });
 
   return require('../skills').actions([
-    { key: 'write_task', is: 'WriteATaskOnceApproved', kind: 'tasks', changes: true, takes: ['title', 'details?', 'due?', 'for?', 'space?'],
+    { key: 'write_task', is: 'WriteATaskOnceApproved', kind: 'tasks', changes: true, soon: true, takes: ['title', 'details?', 'due?', 'for?', 'space?'],
       plan: async (client, g, { me }) => {
         const title = one(inert(g.title), MOST.title), details = many(g.details, 4000), due = given(g.due) ? dayOf(g.due) : ''; if (title.length < 3) refuse(Sx('SayGiveTheTaskATitle', "Give the {task} a title")); if (given(g.due) && !due) refuse(Sx('SaySayTheDayAs202612260paq', "Say the day as 2026-12-26"));
         const p = given(g.space) ? await projectOf(me, g.space) : null, who = await givenTo(me, g.for), said = await names('DueDate');
@@ -74,7 +75,7 @@ module.exports = ({ q, doors, tasks, names, homes = { of: async () => ({ rows: [
       },
       run: async (client, w, { me, site }) => at((await as(() => doors.task(site, me, w))).hashtag) },
 
-    { key: 'change_task', is: 'ChangeATaskOnceApproved', kind: 'tasks', changes: true, takes: ['task', 'state?', 'for?', 'due?', 'comment?'],
+    { key: 'change_task', is: 'ChangeATaskOnceApproved', kind: 'tasks', changes: true, soon: true, takes: ['task', 'state?', 'for?', 'due?', 'comment?'],
       plan: async (client, g, { me, site }) => {
         const t = await taskOf(me, site, g.task), state = given(g.state) ? STATES[low(g.state)] : '', due = given(g.due) ? dayOf(g.due) : '', who = given(g.for) ? await givenTo(me, g.for) : null, comment = many(g.comment, 4000);
         if (given(g.state) && !state) refuse(Sx('SayChoosePendingWorkingFinishedOrCancelled2lfc', "Choose {Pending}, {Working}, {Finished} or {Cancelled}")); if (given(g.due) && !due) refuse(Sx('SaySayTheDayAs202612260paq', "Say the day as 2026-12-26"));
@@ -86,7 +87,7 @@ module.exports = ({ q, doors, tasks, names, homes = { of: async () => ({ rows: [
         if (w.people) await doors.assign(site, me, { task: w.task, people: w.people }); if (w.due) await doors.edit(site, me, { task: w.task, due: w.due }); if (w.comment) await doors.comment(site, me, { task: w.task, text: w.comment });
         if (w.state) { const r = await doors.state(site, me, { task: w.task, state: w.state }); if (r && r.ok === false) refuse(r.error || Sx('SayTheTaskWasNotChanged', "The {task} was not changed")); } return at(w.task); }) },
 
-    { key: 'write_message', is: 'WriteAMessageOnceApproved', kind: 'messages', changes: true, takes: ['to', 'words'],
+    { key: 'write_message', is: 'WriteAMessageOnceApproved', kind: 'messages', changes: true, soon: true, takes: ['to', 'words'],
       plan: async (client, g, { me }) => {
         const said = many(g.words, MOST.words); if (!said.trim()) refuse(Sx('SayWriteWhatTheMessageSays', "Write what the {message} says")); const all = await peopleOf(me), mine = await theirs(me), want = list(g.to), to = [];
         for (const w of want) { const p = mine.find(t => low(t.handle) === low(w.replace(/^@/, '')) || low(t.name) === low(w)); to.push(p || personOf(all, w)); }
@@ -95,7 +96,7 @@ module.exports = ({ q, doors, tasks, names, homes = { of: async () => ({ rows: [
       },
       run: async (client, w, { me, site }) => { const r = await as(() => doors.message(site, me, w)); return at(r.hashtag); } },
 
-    { key: 'add_lead', is: 'AddALeadOnceApproved', kind: 'Leads', changes: true, takes: ['would_be', 'name?', 'place?', 'link?', 'email?', 'phone?', 'details?', 'next_step?', 'space?'],
+    { key: 'add_lead', is: 'AddALeadOnceApproved', kind: 'Leads', changes: true, soon: true, takes: ['would_be', 'name?', 'place?', 'link?', 'email?', 'phone?', 'details?', 'next_step?', 'space?'],
       plan: async (client, g, { me }) => {
         const kind = LEADS[low(g.would_be).replace(/\s+/g, '')]; if (!kind) refuse(Sx('SaySayWhatTheyWouldBeTeammateHomeownerOrGuest9j9h', "Say what they would be: teammate, homeowner or {guest}")); const p = given(g.space) ? await projectOf(me, g.space) : null;
         const values = Object.fromEntries(Object.entries({ name: one(g.name, 120), place: one(g.place, 200), link: one(g.link, 1000), email: one(g.email, 200), phone: one(g.phone, 60), details: many(g.details, 4000), next: dayOf(g.next_step) }).filter(([, v]) => v)); if (!['name', 'place', 'link', 'email', 'phone'].some(k => values[k])) refuse(Sx('SayWriteTheirNameOrAWayToReachThem8se3', "Write their name, or a way to reach them"));
@@ -103,7 +104,7 @@ module.exports = ({ q, doors, tasks, names, homes = { of: async () => ({ rows: [
       },
       run: async (client, w, { me, site }) => { const r = await as(() => doors.lead(site, me, w)); return { said: r.made ? '' : Sx('SayThatLeadWasThereAlready', "That {lead} was there already"), address: '/' + r.lead }; } },
 
-    { key: 'report', is: 'ReportSomethingOfAHomeOnceApproved', kind: 'fix', also: ['supplyorders'], changes: true, takes: ['what', 'home', 'words', 'when?'],
+    { key: 'report', is: 'ReportSomethingOfAHomeOnceApproved', kind: 'fix', also: ['supplyorders'], changes: true, soon: true, takes: ['what', 'home', 'words', 'when?'],
       plan: async (client, g, { me }) => {
         const what = REPORTS[low(g.what)]; if (!what) refuse(Sx('SaySayWhatItIsBrokenOrSupplies63qq', "Say what it is: broken or supplies")); const said = many(g.words, 2000); if (said.trim().length < 3) refuse(Sx('SaySayWhatIsWrongOrWhatIsNeeded5fqk', "Say what is wrong, or what is needed")); const home = await homeOf(me, g.home), later = low(g.when) === 'next_checkout';
         return { on: home.t, with: { what, home: home.h, words: said, later }, says: what === 'fix' ? Sx('SayReportWhatIsBrokenIn7t34', "Report what is broken in {}", home.t) : Sx('SayOrderSuppliesFor9373', "Order supplies for {}", home.t), shows: [{ path: home.t, what: 'change', lines: plus([...said.split('\n').filter(l => l.trim()), later ? Sx('SayByTheNextCheckout', "By the next checkout") : '']) }] };

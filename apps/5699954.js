@@ -49,13 +49,14 @@ const { PmsError } = require('./43017');
 const skill = require('../skills').reads({
   TellAnAIYourConnections: { needs: 'member', may: 'outside, alone, more, keys', lists: { connections: 'connection, name?, service, space?, waiting, only brings in, of another, reads, nothing to change?, proposes, held, reads or proposes?, nothing' } },
   ActThroughAConnection: { needs: 'member, connections, may open', may: 'several, most actions, most rounds, most opened, day, hour, zone', holds: ['"actions"', '"do"', '"on"', '"with"', '"open"'] },
-  ShowWhatAConnectionHolds: { needs: 'connection, failed, holds', may: 'service, member, read only', lists: { actions: 'action, changes, does', 'actions.takes': 'what, optional, means' } },
+  ShowWhatAConnectionHolds: { needs: 'connection, failed, holds', may: 'service, member, read only, short count', lists: { actions: 'action, changes, does', 'actions.takes': 'what, optional, means', 'short?': 'one, changes?' } },
   KeepTheWebAndAppsApart: { lines: { 'web first': 'member', 'apps first': 'member' } },
   SayWhatAnActionCameTo: { lines: { 'found so far': 'dropped?', 'one action': 'round?, action, connection, given?', 'act again': '', 'last round': '', 'cut short': 'most?', 'not reached': '', 'not read': 'why', 'open already': '', 'none to open': 'member?, name, others?', 'opened enough': 'most?', 'not opened': '',
-    'open it first': 'name', 'not named': 'member?, name, others', 'read only': 'member?', 'no such action': 'others', 'proposed enough': 'most?', proposed: 'member?', 'not done': '', 'tool failed': '', 'tool silent': '', 'tool untold': '', 'tool takes more': 'others' } }
+    'open it first': 'name', 'not named': 'member?, name, others', 'read only': 'member?', 'no such action': 'others', 'proposed enough': 'most?', proposed: 'member?', 'done at once': 'member?', 'not done': '', 'tool failed': '', 'tool silent': '', 'tool untold': '', 'tool takes more': 'others' } }
 });
 const came = (as, values) => skill.line('SayWhatAnActionCameTo', as, values), problem = (as, values) => JSON.stringify({ problem: came(as, values) });
 
+const naming = require('./7697939');
 const { inert, oneLine } = require('./7663199');          // a text made safe to stand in an intent: no sign in it references anything
 const born = require('../born'), { INCLUDE, MENTION } = require('../ids');
 const LIST = 'pmsactions', SAYS = require('../named')({ read: 'ReadThroughAConnection' }, { marks: true }), N = Number;            // what the reference of what was read says, before the action it was read with
@@ -63,7 +64,7 @@ const keeping = require('./5699954.kept'), { STANDS, PART } = keeping, { given }
 const tellsOf = a => (a && a.is && skill.has(a.is) ? N(skill.held(a.is).id) || 0 : 0);      // the intent that tells an AI what this action does
 const MOST = require('../numbers')({ rounds: 'RoundsOfActionsInAnAnswer', each: 'ActionsInOneRound', found: 'CharactersFoundByAnAction', kept: 'CharactersKeptOfAllActions',
   proposals: 'ChangesProposedInAnAnswer', shown: 'LinesShownOfAChange', line: 'ConnectionsNamedToAModel', open: 'ConnectionsAnAnswerKnows',
-  opened: 'ConnectionsOpenedInAnAnswer' });      // how far one answer may go before it has to answer
+  opened: 'ConnectionsOpenedInAnAnswer', whole: 'ActionsToldInFull' });      // how far one answer may go before it has to answer
 
 // The JSON object a model's reply holds, or null: with or without a fence around it.
 function objectIn(raw) {
@@ -233,7 +234,7 @@ module.exports = ({ q, pool, pms, pub, ours = null, beside = {}, clock = async (
 
   // One answer's dealings with the connections its intent names: what the model is told, what it asked for and found, and
   // what it proposed. `signs` is said on what it proposes at a service that keeps a message (a commit, a pull request).
-  async function acting(me, intent, { model = '', signs = '', readOnly = false, open = null, among = null, site = null, alone = false, everybody = false, agent = null, consult = null, within = null, web = false } = {}) {      // web: the agent that answers works with the web, and may look things up there      // agent: who answers, with the entities its intents name (`names`); consult: how it asks another agent; within: the answer it is asked in, where it is that other one      // everybody: this intent is read by everybody, and so is its answer      // site: where they asked it; alone: only Mench itself, and none of their connections (a loop)      // among: the connections it may use, where an agent answers whose maker chose them      // readOnly: its member's AI Settings say an AI reads through a connection and proposes nothing (@AIActions)
+  async function acting(me, intent, { model = '', signs = '', readOnly = false, open = null, among = null, site = null, alone = false, everybody = false, agent = null, consult = null, within = null, web = false, asked = '' } = {}) {      // asked: the words of the question: what has to do with them is told in full      // web: the agent that answers works with the web, and may look things up there      // agent: who answers, with the entities its intents name (`names`); consult: how it asks another agent; within: the answer it is asked in, where it is that other one      // everybody: this intent is read by everybody, and so is its answer      // site: where they asked it; alone: only Mench itself, and none of their connections (a loop)      // among: the connections it may use, where an agent answers whose maker chose them      // readOnly: its member's AI Settings say an AI reads through a connection and proposes nothing (@AIActions)
     // open: their AI Settings tell every answer their connections (@AIConnectionsLine), so a model may open one the intent does not
     // name: { reads } says whether this intent is its writer's alone to read. Only then: an answer others read is never built on
     // what a model chose to read through a connection its writer did not name
@@ -242,18 +243,25 @@ module.exports = ({ q, pool, pms, pub, ours = null, beside = {}, clock = async (
     // (Mench itself: told at once where the intent names one of its apps, and to be opened where the member has something there; a loop has to name it)
     const us = open && open.reads && (!among || (agent && agent.names)) ? await itself(me, site, { intent: intent.id, agent, consult }).catch(() => null) : null; if (us && us.acts.length) { if (us.named && !web) conns.unshift(us); else if (web || (!alone && !among && await ours.has(me))) others.unshift(us); }      // (an agent that works with the web has that open first, and may open Mench in its place: the two are never read in one answer)
     if (!conns.length && !others.length) return null;
-    const offer = c => offered(c).filter(a => (!readOnly || !a.changes) && !(everybody && ofGuests.has(a)));      // what it may do through a connection: what the connection is given and, read only, nothing that changes anything
+    // how far an agent may go in the app an action is of, as its member said (apps/7694826.goes.js): 'ask' where nothing is said
+    const goes = (c, a) => (!agent || !agent.goes || !agent.goes.size ? 'ask' : agent.goes.get(c.self ? N(c.at[a.kind.toLowerCase()]) : c.app) || 'ask');
+    const offer = c => offered(c).filter(a => (!readOnly || !a.changes) && !(a.changes && ['look', 'draft'].includes(goes(c, a))) && !(everybody && ofGuests.has(a)));      // what it may do through a connection: what the connection is given and, read only, nothing that changes anything
     const told = [], found = [], proposed = within ? within.parts.proposed : [], reads = within ? within.parts.reads : [];
+    // Of Mench itself, which can be asked dozens of things, those are told in full that share words with the question, some of them; the others in a line each, by what they are called and what they are given. A model asks for the words
+    // of one where the line does not say enough (`how`)
+    const titleOf = a => plain((a.is && skill.has(a.is) ? skill.held(a.is).title : '') || a.key.replace(/_/g, ' '));
+    const inFull = (c, can) => { if (!c.self || can.length <= MOST.whole) return can; const want = naming.keysOf(asked), score = a => { const t = naming.keysOf(titleOf(a) + ' ' + a.key.replace(/_/g, ' ')), w = naming.keysOf((told1(c, a) || {}).does || ''); return [...want].reduce((n, k) => n + (t.has(k) ? 2 : w.has(k) ? 1 : 0), 0); };
+      return can.map((a, i) => ({ a, i, n: score(a) })).filter(x => x.n > 1).sort((x, y) => y.n - x.n || x.i - y.i).slice(0, MOST.whole).map(x => x.a); };
     // what a model is told of one connection: what it holds, and what may be done through it
     const describe = async c => {
-      if (!c.acts) c.acts = await actsNow(c);
+      if (!c.acts) c.acts = await actsNow(c); if (!c.self && agent && agent.goes && agent.goes.size && c.app === undefined) c.app = N(await born.idOf(q, c.adapter.born).catch(() => 0)) || 0;
       const of = { connection: c.conn.handle, service: c.adapter.whoIn || c.adapter.who, member: me.handle };
       if (everybody && !c.failed && (c.acts || []).some(a => ofGuests.has(a))) c.failed = held(c);
       if (c.failed) return skill('ShowWhatAConnectionHolds', { ...of, failed: String(c.failed).slice(0, 300) });
       let holds = [];
       try { holds = c.adapter.holds ? await c.adapter.holds(await pms.clientFor(c.conn.id), { only: c.only || [] }) : []; } catch (e) { holds = [came('not read', { why: e instanceof PmsError || e instanceof Say ? e.message : came('not reached') })]; }
-      const can = offer(c);
-      return skill('ShowWhatAConnectionHolds', { ...of, holds: holds.map(h => '  ' + h).join('\n'), actions: can.map(a => told1(c, a)), 'read only': (c.acts || []).some(a => a.changes) && !can.some(a => a.changes) });
+      const can = offer(c), full = inFull(c, can), rest = can.filter(a => !full.includes(a));
+      return skill('ShowWhatAConnectionHolds', { ...of, holds: holds.map(h => '  ' + h).join('\n'), actions: full.map(a => told1(c, a)), ...(rest.length ? { 'short count': rest.length, short: rest.map(a => ({ one: a.key + '(' + (Array.isArray(a.takes) ? a.takes : Object.keys(a.takes || {})).join(', ') + '): ' + titleOf(a), changes: !!a.changes })) } : {}), 'read only': (c.acts || []).some(a => a.changes) && !can.some(a => a.changes) });
     };
     for (const c of conns) told.push(await describe(c));
     const listed = l => l.map(c => '@' + c.conn.handle).join(', ');
@@ -290,6 +298,10 @@ module.exports = ({ q, pool, pms, pub, ours = null, beside = {}, clock = async (
             found.push({ ...note, on: o.conn.handle, found: await describe(o).catch(() => came('not opened')) });
             continue;
           }
+          if (w.do === 'how' && c) {                          // what some of its actions do and take, in full
+            const want = String(w.with.what || '').split(/[\s,;]+/).map(x => x.toLowerCase()).filter(Boolean), list = offer(c).filter(a => want.includes(a.key)).map(a => { const t = told1(c, a); return { action: t.action, does: t.does, with: Object.fromEntries(t.takes.map(x => [x.what + (x.optional ? '?' : ''), x.means])) }; });
+            found.push({ ...note, found: list.length ? cut(list) : problem('no such action', { others: offer(c).map(a => a.key).join(', ') }) }); continue;
+          }
           if (!c) { const shut = others.find(x => x.conn.handle.toLowerCase() === w.on);
             found.push({ ...note, found: shut ? problem('open it first', { name: shut.conn.handle }) : problem('not named', { member: me.handle, name: w.on || '', others: listed(conns) }) }); continue; }
           if (!act) { const known = (c.acts || []).find(a => a.key === w.do); found.push({ ...note, found: known && everybody && ofGuests.has(known) ? JSON.stringify({ problem: held(c) }) : known ? problem('read only', { member: me.handle }) : problem('no such action', { others: offer(c).map(a => a.key).join(', ') }) }); continue; }
@@ -298,8 +310,8 @@ module.exports = ({ q, pool, pms, pub, ours = null, beside = {}, clock = async (
             if (!act.changes) { const got = { ...note, read: c, found: cut(await act.run(client, w.with, { me, site, conn: c.conn, agent })) }; found.push(got); reads.push(got); continue; }
             if (proposed.length >= MOST.proposals) { found.push({ ...note, found: problem('proposed enough', { most: MOST.proposals }) }); continue; }
             const plan = await act.plan(client, w.with, { signs, me, site, conn: c.conn, agent });
-            proposed.push({ conn: c.self ? N(me.id) : c.conn.id, own: c.own, app: c.adapter.born, who: c.adapter.who, on: String(plan.on || '').slice(0, 200), handle: c.conn.handle, act: act.key, says: String(plan.says || '').replace(/\s+/g, ' ').trim().slice(0, 400), shows: (Array.isArray(plan.shows) ? plan.shows : []).slice(0, 12).map(s => ({ path: String(s.path || '').slice(0, 300), what: String(s.what || ''), lines: (Array.isArray(s.lines) ? s.lines : []).slice(0, MOST.shown).map(l => String(l).slice(0, 320)) })), with: plan.with, tells: tellsOf(act) });
-            found.push({ ...note, found: JSON.stringify({ proposed: plan.says, mind: came('proposed', { member: me.handle }) }) });
+            proposed.push({ conn: c.self ? N(me.id) : c.conn.id, own: c.own, app: c.adapter.born, who: c.adapter.who, on: String(plan.on || '').slice(0, 200), handle: c.conn.handle, act: act.key, says: String(plan.says || '').replace(/\s+/g, ' ').trim().slice(0, 400), shows: (Array.isArray(plan.shows) ? plan.shows : []).slice(0, 12).map(s => ({ path: String(s.path || '').slice(0, 300), what: String(s.what || ''), lines: (Array.isArray(s.lines) ? s.lines : []).slice(0, MOST.shown).map(l => String(l).slice(0, 320)) })), with: plan.with, tells: tellsOf(act), now: !!c.self && !!act.soon && !me.viaKey && goes(c, act) === 'do' });
+            found.push({ ...note, found: JSON.stringify({ proposed: plan.says, mind: came(proposed[proposed.length - 1].now ? 'done at once' : 'proposed', { member: me.handle }) }) });
           } catch (e) {
             if (!(e instanceof PmsError)) log('[acts] ' + act.key + ' through connection ' + c.conn.id + ' failed: ' + kindOf(e));
             found.push({ ...note, found: e instanceof PmsError ? JSON.stringify({ problem: e.said ? Sx('SaySaid3pxy', "{} ({} said: {})", e.message, c.adapter.who, String(e.said).slice(0, 200)) : e.message }) : problem('not done') });
@@ -326,13 +338,14 @@ module.exports = ({ q, pool, pms, pub, ours = null, beside = {}, clock = async (
       async lines() { if (!proposed.length) return []; const u = await listEntity(conns[0].at); return u ? proposed.map(p => '@' + u.handle + ' ' + plain(p.says)) : []; },
       // The proposals kept, once the answer that carries them is published: written by the model, at that answer
       async keep(by, answer) {
-        let n = 0;
+        let n = 0; const soon = [];
         for (const p of proposed) {
           n++;
-          try { await kept.keep(N(p.own.id), N(by.id), { answer: N(answer.id), conn: N(p.conn), n, says: p.says, tells: p.tells, tool: p.act, about: p.on, with: p.with, changes: p.shows }); }
+          try { await kept.keep(N(p.own.id), N(by.id), { answer: N(answer.id), conn: N(p.conn), n, says: p.says, tells: p.tells, tool: p.act, about: p.on, with: p.with, changes: p.shows }); if (p.now) soon.push(n); }
           catch (e) { log('[acts] a proposal of intent ' + answer.id + ' was not kept: ' + kindOf(e)); }
         }
         if (n) log('[acts] ' + n + (n === 1 ? ' proposal is' : ' proposals are') + ' kept for member ' + me.id + ' on intent ' + answer.id + ', by entity ' + by.id);
+        for (const i of soon) await decide(me, { intent: answer.id, n: i, approve: true, site, itself: N(agent ? agent.id : by.id) }).catch(e => log('[acts] what was to be done at once on intent ' + answer.id + ' was not: ' + kindOf(e)));
         return n;
       }
     };
@@ -369,7 +382,7 @@ module.exports = ({ q, pool, pms, pub, ours = null, beside = {}, clock = async (
     return new Map(ids.map(id => [id, (all.get(id) || []).filter(x => x.can)]).filter(([, list]) => list.length));
   }
   // The member who asked approves or declines one proposal of an answer. Approved, it is carried out now.
-  async function decide(me, { intent, n, approve, site = null }) {
+  async function decide(me, { intent, n, approve, site = null, itself: agent = 0 }) {      // itself: the agent that carries it out without a press, as this member said it may
     if (!me || !me.id) throw new Say(Sx('SaySignInFirst', "Sign in first"));
     const find = async () => { for (const p of await kept.of([N(intent)])) if (p.n === N(n)) { const r = await placeOf(p.conn, me); if (r) return { p, r }; } throw new Say(Sx('SayThatProposalIsNotThere', "That proposal is not there")); };
     const { p: first } = await find(); if (!(await claim.take(nameOf(first)))) throw new Say(Sx('SayThisProposalIsBeingCarriedOutRightNow', "This proposal is being carried out right now"));
@@ -384,7 +397,7 @@ module.exports = ({ q, pool, pms, pub, ours = null, beside = {}, clock = async (
       if (!act) throw new Say(Sx('SayThisCanNoLongerBeDoneFromHere', "This can no longer be done from here"));
       if (!r.self && (await pms.permOf(r.conn.id, act.kind)) !== 'write') throw new Say(Sx('SayThisConnectionReadsAndDoesNotChangeAnythingI3mbj', "This {connection} reads and does not change anything. In {Connectors}, give it {Read and write} for this, then approve again"));
       const client = r.self ? { me, site } : await pms.clientFor(r.conn.id); let state = 'done', said = '';
-      await kept.stand(r.own.id, me.id, p, 'approved');
+      await kept.stand(r.own.id, agent || me.id, p, 'approved');
       try { const did = await act.run(client, given(p.with), { me, site, conn: r.conn }); said = [did && did.said, did && did.address].filter(Boolean).join(' '); }
       catch (e) {
         // one that got no answer may have been taken all the same: it is not sent again, and the member is told to look
@@ -392,11 +405,18 @@ module.exports = ({ q, pool, pms, pub, ours = null, beside = {}, clock = async (
         state = 'refused'; said = e.kind === 'network' ? unknown(whoOf(r)) : e.message + (e.said ? ' (' + String(e.said).slice(0, 200) + ')' : '');
       }
       await kept.stand(r.own.id, r.conn.id, p, state, said.slice(0, 600));
-      log('[acts] member ' + me.id + ' approved proposal ' + p.n + ' of intent ' + p.answer + ' (' + act.key + ' through connection ' + r.conn.id + '): ' + (state === 'done' ? 'carried out' : 'not taken'));
+      log('[acts] ' + (agent ? 'agent ' + agent + ' did at once, for member ' + me.id + ',' : 'member ' + me.id + ' approved') + ' proposal ' + p.n + ' of intent ' + p.answer + ' (' + act.key + ' through connection ' + r.conn.id + '): ' + (state === 'done' ? 'carried out' : 'not taken'));
       return { ok: true, state, stands: STANDS.name(state), said };
     } finally { await claim.free(nameOf(first)).catch(() => {}); }
   }
-  return { acting, asked, waiting, decide, named, lineFor, listOf, openable, Say, LIST };
+  /* What an agent can change, for the page where its member says how far it may go: [{ id, handle, name, cover, outside }], the apps of Mench its intents name and then the services of the connections it may use, each once
+     `uses`: those connections, by id */
+  async function changes(me, agent, uses) {
+    const out = new Map(), us = await itself(me, null, { agent }).catch(() => null), add = (id, outside) => { if (id && !out.has(id)) out.set(id, outside); }; for (const a of (us && us.acts) || []) if (a.changes && !a.agents) add(N(us.at[a.kind.toLowerCase()]), false);
+    for (const c of uses && uses.size ? await openable(me, new Set(), uses).catch(() => []) : []) if ((c.own && c.adapter.actsFor ? [...c.may.values()] : actsOf(c.adapter).filter(a => a.changes).map(a => c.may.get(a.kind))).includes('write')) add(N(await born.idOf(q, c.adapter.born).catch(() => 0)), true);
+    const of = new Map((out.size ? await mench.entities(q, { id: [...out.keys()] }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), u])); return [...out].filter(([id]) => of.has(id)).map(([id, outside]) => ({ id, handle: of.get(id).handle, name: of.get(id).name, cover: of.get(id).cover, outside }));
+  }
+  return { acting, asked, waiting, decide, changes, named, lineFor, listOf, openable, Say, LIST };
 };
 module.exports.objectIn = objectIn;
 module.exports.wantsOf = wantsOf;

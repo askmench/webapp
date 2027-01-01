@@ -2694,7 +2694,7 @@ const readJson = (req, most = 120000) => new Promise((resolve, reject) => {     
 // Mench never looks like a lost code.
 const state = { mench: false, ready: false, trouble: '', tries: 0 };
 const { loopLinks, loopsWork, loopsDid, loopsEnd, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
-  loopNow, loopPause, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts: loopStarts, codeDue } = require('./apps/3904406.run')({ DEV, HOME,
+  loopNow, loopPause, loopLimit, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts: loopStarts, codeDue } = require('./apps/3904406.run')({ DEV, HOME, steps: (me, ids) => tasks.under(me, ids), goals: me => goals.read(me),
   LEGEND, LIMITS, NAMED, acts, ai, asApp, beat, bodiesFor, bodyFor, can: rights.can, checkout, claims, core, documents, emoji, holds, inNameOf, isFresh,
   lookup, made, mayIntent, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, reach,
   realPeople, social, state, stopping, tell: (me, what) => phone.tell(me.id, what), pace, unassign, payouts: reconcile, disputes, writeTo, ours: () => ownLoops, lawCheck });      // Loops: how one runs
@@ -3277,7 +3277,7 @@ const DOORS = new Map(Object.entries({
     tasks: (site, me, body) => tasks.create(site, me, body), 'tasks/state': (site, me, body) => tasks.setState(site, me, body), 'tasks/answer': (site, me, body) => tasks.answer(site, me, body), 'tasks/comment': (site, me, body) => tasks.comment(site, me, body),
     'tasks/edit': (site, me, body) => tasks.edit(site, me, body), 'tasks/assign': (site, me, body) => tasks.assign(site, me, body), 'tasks/archive': (site, me, body) => tasks.archive(site, me, body), 'tasks/duplicate': (site, me, body) => tasks.duplicate(site, me, body),
     'tasks/message': (site, me, body) => saidTasks.make(site, me, body), 'tasks/time': (site, me, body) => tasks[body.remove ? 'removeTime' : body.entry ? 'changeTime' : 'addTime'](site, me, body.remove ? { ...body, entry: body.remove } : body),
-    'loops/run': (site, me, body) => loopNow(me, body), 'loops/pause': (site, me, body) => loopPause(site, me, body), 'loops/notebook': (site, me, body) => loopNotebook(site, me, body),
+    'loops/run': (site, me, body) => loopNow(me, body), 'loops/pause': (site, me, body) => loopPause(site, me, body), 'loops/limit': (site, me, body) => loopLimit(site, me, body), 'loops/notebook': (site, me, body) => loopNotebook(site, me, body),
     // AI models, on the member's own connection
     'ai/connect': (site, me, body) => ai.connect(site, me, body), 'ai/model': (site, me, body) => ai.setModel(site, me, body), 'ai/disconnect': (site, me, body) => ai.disconnect(site, me, body), 'ai/share': (site, me, body) => ai.share(site, me, body),
     'ai/feature': async (site, me, body) => ({ ...(await ai.setFeature(site, me, body)), autos: await ai.writingFeatures(me).catch(() => undefined) }), 'ai/limit': (site, me, body) => ai.setLimit(site, me, body), 'ai/best': (site, me, body) => ai.pickBest(site, me, body), 'ai/translate': (site, me, body) => ai.translate(site, me, body),

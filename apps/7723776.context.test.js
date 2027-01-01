@@ -24,6 +24,12 @@ Intents {{if asks}}they wrote of themselves{{else}}about it{{end}}, {{intents co
 {{each intents}}
 - #{{intent}} by @{{by}}{{if runs}}, who runs it{{end}}{{if when}}, {{when}}{{end}}{{if part of}}, a part of #{{part of}}{{end}}{{if against}}, which says that #{{against}} is not right{{end}}: {{words}}
 {{end}}
+{{end}}
+{{if titles count}}
+Its other intents by their titles, {{titles count}} of them:
+{{each titles}}
+- {{one}}
+{{end}}
 {{end}}`;
 
 (async () => {
@@ -208,6 +214,10 @@ async function whole(url) {
       const [u] = await c.readEntities([U.Steward]), of = async (asked, room, id = U.Shervin) => (await c.intentsOf(u, { me: { ...me, id }, them: { ...alone, who: [id] }, asked, room, told: new Set(), agent: { by: [U.MENCH, id] } })), tagsOf = r => r.list.map(x => x.intent);
       assert.deepStrictEqual(tagsOf(await of('¿Quién viene?', 2300)), ['StewardIs', 'StewardGuests', 'StewardMoney'], 'no word of the question is one of theirs'); assert.deepStrictEqual(tagsOf(await of('Who winds the clocks and counts the silver?', 3000)), ['StewardIs', 'StewardMoney', 'StewardGuests', 'WindIt']);
       assert.deepStrictEqual(tagsOf(await of('¿Quién viene?', 2300, U.Bo)), ['StewardIs', 'StewardForBo', 'StewardGuests'], 'what a member wrote of it for themselves comes right after what it is'); const all = await of('', 9000); assert.ok(all.list.length === 3 && /Wind the clocks/.test(all.list.map(x => x.words).join()), 'where there is room it is told whole');
+      await intent('StewardDogs', long('Walk the dogs', 110), at); await intent('StewardRoof', long('Look at the roof', 110), at);
+      const titled = async asked => (await c.intentsOf(u, { me, them: alone, asked, room: 9000, told: new Set(), agent: { by: [U.MENCH, me.id], titles: true } })), t = await titled('clocks'); assert.deepStrictEqual([tagsOf(t), t.titles.map(x => x.one.split(':')[0]).sort()], [['StewardIs', 'WindIt'], ['#AirIt', '#PolishIt', '#StewardDogs', '#StewardGuests', '#StewardMoney', '#StewardRoof']], 'what it can open itself is told by its title, but what it is and what the question is about');
+      assert.ok(t.titles.every(x => x.one.length < 260) && (await titled('¿Quién viene?')).titles.length === 7); const [ux] = [await c.entity(u, { me, them: alone, asked: 'clocks', agent: { by: [U.MENCH, me.id], titles: true } })]; assert.ok(/#AirIt: Air the attic/.test(ux.text) && !/#AirIt: Air the attic in June and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on and so on/.test(ux.text), ux.text);
+      for (const t of ['StewardDogs', 'StewardRoof']) { await q('DELETE FROM mench.active_links WHERE intent_in = $1', [P[t]]); await q('DELETE FROM mench.active_intents WHERE id = $1', [P[t]]); }
       const r = await of('clocks', 3000); assert.deepStrictEqual([r.n, r.here, r.list.find(x => x.intent === 'WindIt')['part of']], [6, 4, 'StewardIs']);
     });
     await test('somebody outside is told of an entity what those who speak for it wrote for everyone, each a word of its own', async () => {

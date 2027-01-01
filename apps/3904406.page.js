@@ -116,6 +116,20 @@
     else if (other && other.why === 'model') box.innerHTML = '<p class="dim">' + Hx('SayWrittenByAnAIModelSoItNeverRuns0umf', "Written by {an AI model}, so it never runs") + '</p>';
     box.hidden = !box.innerHTML;
   }
+  // when it ends by itself (apps/3904406.ends.js): what it works toward, each with how far that is, and the most all its runs together may cost, with what they did
+  function loopUntil$(l, tag) {
+    const e = l.ends; if (!e || !l.ok) return ''; const said = t => '<a class="u" href="/' + esc(t.tag) + '" data-glance="#' + esc(t.tag) + '">' + esc(t.title) + '</a> <span class="dim">(' + (t.done ? Hx('SayDone', "Done") : t.past ? Hx('SayItsDayIsPast1bth', "its day is past") : t.goal ? plainly(Math.round((t.far || 0) * 100)) + '%' : Hx('SayNotDoneYet0j7w', "not done yet")) + ')</span>';
+    return '<div class="lends">' + (e.towards.length ? '<p>' + icon('flag') + ' ' + Hx('SayItEndsOnceThisIsDone1c45', "It ends once this is done: {}", e.towards.map(said).join(', ')) + '</p>' : '')
+      + '<form data-loopmost="' + tag + '"><label for="loopmost">' + Hx('SayMayCostInAll', "May cost in all") + '</label><span class="dim">' + Hx('SayUS91jn', "US$") + '</span><input class="field" id="loopmost" name="most" type="number" min="0" step="0.01" inputmode="decimal" value="' + (e.most || '') + '" placeholder="' + Hx('SayNoLimit', "No limit") + '"><span class="dim">' + Hx('SaySoFar8eco', "{} so far", esc(cxCost(e.spent || 0) || '$0')) + '</span><button class="btn small line">' + Hx('SaySave', "Save") + '</button></form></div>';
+  }
+  document.addEventListener('submit', async e => {
+    const f = e.target.matches && e.target.matches('form[data-loopmost]') ? e.target : null; if (!f) return; e.preventDefault(); const btn = f.querySelector('button'); if (btn.disabled) return; btn.disabled = true;
+    const r = await post('/api/loops/limit', { hashtag: f.dataset.loopmost, most: f.elements.most.value }).catch(() => null); btn.disabled = false; if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    toast(r.interactions ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed")); loopFill();
+  });
+  // A loop begun from what it works toward, a goal or a task: it leads to that, so it ends once that is done. `who`: whom it asks how far it is, their handles; `space`: the one it is kept to
+  const loopFor = ({ tag, title, who = [], space = '' }) => loopAdd({ says: who.length ? Tx('SayAskHowFarThisIsUntilItIsDone04av', "Ask {} how far this is, until it is done: {}", who.map(h => '@' + h).join(', '), title) : Tx('SaySeeToThisUntilItIsDone8eef', "See to this until it is done: {}", title), lines: ['@' + H('DefaultAI'), '#' + tag, ...(space ? [space] : [...(ME ? [ME.handle] : []), ...who]).map(h => ';@' + h)] });      // (read by whoever is in that space, else by its writer and whom it asks: what it says names a task or a goal that may be kept to a few)
+  document.addEventListener('click', e => { const b = e.target.closest('[data-loopfor]'); if (!b) return; e.preventDefault(); loopFor(JSON.parse(b.dataset.loopfor)); });
   function loopPanel(l) {
     const tag = esc(l.hashtag), views = '<section class="lviews" data-lviews>' + loopViewsHTML(l, '', l.views, l.more, l.count) + '</section>'; if (l.ours) return bgStands(l) + views;
     const when = '<p class="lwhen">' + pic('Loops', 'arrows-rotate') + (l.ok ? '<b title="' + esc(l.cron) + '">' + esc(loopOften(l)) + '</b>' + (l.starts || []).map(e => '<a class="lstart" href="/@' + esc(e.handle) + '" data-glance="@' + esc(e.handle) + '">' + coverIcon(e.cover, 'bolt') + '<span>' + esc(e.name) + '</span></a>').join('')
@@ -126,5 +140,5 @@
     const asks = '<p class="lasks">' + (l.asks.length ? l.asks.map(a => '<a class="lask" href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + avatar(a, 's') + '<span>' + esc(a.name) + '</span></a>').join('') : '<span class="dim">' + Hx('SayItReferencesNoAIModelSoARunAsksNobody5qki', "It references no {AI model}, so a run asks nobody.") + '</span>') + '</p>';
     const book = !l.notebook || !l.asks.length ? '' : '<p class="lbook"><button type="button" class="lmesw" role="switch" aria-checked="' + !!l.notebook.on + '" data-loopbookon="' + tag + '" aria-label="' + Hx('SayKeepsANotebookBetweenItsRuns7qey', "{} keeps {a notebook} between its runs", esc(l.title || '#' + l.hashtag)) + '"><i></i></button><span>' + icon('book') + ' ' + (l.notebook.on ? Hx('SayItKeepsANotebookEachRunGoesOnFromTheLastOne65uj', "It keeps {a notebook}: each run goes on from the last one.") : Hx('SayNoNotebookEachRunStartsAfreshWithOneItIsTold5ekg', "No {notebook}: each run starts afresh. With one, it is told what it wrote down on the last run, for a few more tokens.")) + '</span>'
       + l.notebook.books.map((b, i) => '<button type="button" class="btn small line" data-loopbook="' + tag + '" data-i="' + i + '">' + esc(b.app.name) + (b.mine ? ' <small class="dim">' + Hx('SayYourWords3c38', "your words") + '</small>' : '') + '</button>').join('') + '</p>';
-    return when + does + asks + book + views;
+    return when + does + asks + loopUntil$(l, tag) + book + views;
   }

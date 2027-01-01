@@ -18,3 +18,8 @@
 /* how often a new loop runs, chosen under its words */
 .lwhow { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
 .lwhow .field { width: auto; flex: 0 1 auto; }
+/* when one ends by itself: what it works toward, and the most it may cost */
+.lends { margin: 8px 0; font-size: 14px; }
+.lends p { margin: 0 0 8px; }
+.lends form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.lends .field { width: 110px; flex: none; }

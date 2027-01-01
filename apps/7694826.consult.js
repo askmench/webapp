@@ -25,7 +25,7 @@ module.exports = ({ me, agent, agents, acts, acting, through, told, notebook, pa
     if (n >= MOST.asked) refuse(Sx('SayOtherAgentsWereAskedAlreadyTheMostInOneAnswe3p5v', "{} other {agents} were asked already, the most in one answer", MOST.asked)); n++;
     const stop = await past(who); if (stop) refuse(stop);
     const book = await notebook(who), role = [await agents.roleOf(who, book && { ...book, on: false }, me), skill('AnswerAnotherAgent', { by: agent ? agent.handle : me.handle, member: me.handle })].join('\n\n'), word = never(role + '\n' + words); if (word) refuse(Sx('SayThatHoldsAWordItsMemberNeverSends', "That holds a word its {member} never sends"));
-    const got = await told(who, words), its = await acts.acting(me, acting.intent, { ...acting.how, among: await agents.usesOf(who, me), agent: await agents.armed(who, me), consult: null, within: through() });
+    const got = await told(who, words), its = await acts.acting(me, acting.intent, { ...acting.how, among: await agents.usesOf(who, me), agent: await agents.armed(who, me), consult: null, asked: words, within: through() });
     const asks = question({ role, words, entities: got.text, connections: '' }); let answer = null;
     for (;;) {
       answer = await ask([rules, its && masks.out(its.rules)].filter(Boolean).join('\n\n'), [{ text: masks.out(asks), cache: !!its }, ...(its ? its.turns(t => masks.out(t)) : [])], !!its);

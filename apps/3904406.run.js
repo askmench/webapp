@@ -15,8 +15,11 @@ const UPDATE = require('../named')({ changed: 'ChangedByAnUpdate' });      // (6
 const LOOPS = require('../numbers')({ fresh: 'DaysAnAccountIsNew', most: 'LoopsOfAMember', wait: ['HoursALoopWaitsForAnAnswer', 3600000], emails: 'EmailsOfOneRun', page: 'RunsOnAPage' });
 module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, bodiesFor, bodyFor, checkout,
   acts, can, claims, core, documents, emoji, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords,
-  payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, tell = async () => 0, pace, unassign, payouts, disputes, writeTo, ours = () => null, lawCheck = null }) => {
+  payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, tell = async () => 0, pace, unassign, payouts, disputes, writeTo, ours = () => null, lawCheck = null, steps = async () => new Map(), goals = async () => [] }) => {
   const codeCheck = require('./3904406.codecheck')({ q, ai, acts, pms, documents });
+  // when one ends by itself (apps/3904406.ends.js)
+  const ends = require('./3904406.ends')({ q, born, under: steps, goals, Say: pub.Say, spent: intent => ai.paidFor(intent),
+    titles: async ids => { const rows = await mench.intents(q, { id: ids }, 'id, hashtag, body'), names = await lookup(rows.map(r => String(r.body || '').split('\n')[0])); return new Map(rows.map(r => [Number(r.id), { tag: r.hashtag, title: parse(named(String(r.body || '').split('\n')[0], names)).name }])); } });
   const loopSpec = value => cron.parse(String(value || '').trim().split(/\s+/).slice(0, 5).join(' '));
   // Every intent that references @Loops, a loop or not. What is no loop of a member says why: `skill` (an instruction the site works by, about
   // loops), `model` (an AI model wrote it), `ours` (Mench keeps it for itself: 6172865.kept.js, which `ours()` gives), `update` (an update of the site, which names @Loops as an app it changed)
@@ -144,6 +147,10 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, bodiesFor
     // its server stops meanwhile, that view is what tells the next server the run was cut off (loopsDue). A run by hand
     // leaves none: who pressed it is there to press again.
     let marker = 0;
+    // one whose work is done, or that cost what its writer set, ends here: Loops pauses it, its view says why, and its writer is told once
+    if (!byHand) { const over = require('./3904406.ends').why(await ends.of(me, loop.intent).catch(e => { console.error('[loops] how #' + loop.hashtag + ' ends was not read: ' + quiet(e)); return {}; })), list = over ? Number(await born.idOf(q, 'LoopPaused').catch(() => 0)) : 0;
+      if (list) { if (!(await loopPaused([loop.intent])).has(loop.intent)) await mench.write(q, site.id, starter, LISTED, { entity_in: me.id, entity_out: list, intent_out: loop.intent }); await write({ state: 'found', value: over }); console.log('[loops] #' + loop.hashtag + ' of member ' + me.id + ' ended by itself');
+        Promise.resolve(tell(me, { title: Sx('SayALoopOfYoursEnded', "{A loop} of yours ended"), body: '#' + loop.hashtag + ': ' + over, to: '/' + loop.hashtag, tag: 'l' + loop.intent })).catch(() => {}); return { asked: [], value: over, state: 'found' }; } }
     // a new account's loops wait, as its own intents are held back for its first days
     if (!byHand && await isFresh(me)) {
       run.why = Sx('SayANewAccountsLoopsStartAfterItsFirstDays98nu', "a new account's {loops} start after its first {} days", LOOPS.fresh);
@@ -451,11 +458,11 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, bodiesFor
       const [p] = await mench.intents(q, { with: { u: 'entity_creator' }, id: loop.intent }, 'p.id, p.body, p.entity_creator AS creator, u.handle, u.name, u.cover'); if (!p) return null;
       const mine = loop.creator === me.id, body = await bodyFor({ id: p.id, body: p.body, creator: p.creator }, me);      // a limited loop this reader may not open is listed by its hashtag alone
       const refs = await loopRefs(loop.intent), conns = await connsOf(refs);
-      const [seen, count, models] = await Promise.all([loopViews(loop.intent, { limit: 6 }), loopCount(loop.intent), ai.modelsAmong(refs).catch(() => [])]), stop = paused.get(loop.intent);
+      const [seen, count, models, end] = await Promise.all([loopViews(loop.intent, { limit: 6 }), loopCount(loop.intent), ai.modelsAmong(refs).catch(() => []), mine && only ? ends.of(me, loop.intent).catch(() => null) : null]), stop = paused.get(loop.intent);
       const next = loop.spec && !stop ? cron.next(loop.spec, new Date()) : null;
       const head = body === null ? '' : String(body || '').split('\n')[0].slice(0, 600);      // its whole first line: the page shows the title in full
       return { hashtag: loop.hashtag, title: head ? named(head, await lookup([head])) : '', limited: body === null || undefined, mine, author: { handle: p.handle, name: p.name, cover: p.cover || '' },
-        cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: !!loop.spec, says: loop.spec ? cron.say(loop.spec) : '', often: loop.spec ? cron.often(loop.spec) : null, next: next ? next.getTime() : null, paused: stop ? { by: stop.by, at: stop.at } : undefined, starts: loop.spec ? startsBy(events, refs) : [],
+        cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: !!loop.spec, says: loop.spec ? cron.say(loop.spec) : '', often: loop.spec ? cron.often(loop.spec) : null, next: next ? next.getTime() : null, paused: stop ? { by: stop.by, at: stop.at } : undefined, starts: loop.spec ? startsBy(events, refs) : [], ends: end ? { towards: end.towards.map(({ id, ...t }) => t), most: end.most, spent: end.spent } : undefined,
         // who it asks: the models it names first (a loop that references @ClaudeOpus55 is answered as that model), then the agents
         // (apps/7694826.js), the AI apps, the connections, and New Models
         asks: [...models, ...agents.filter(a => refs.includes(a.id)), ...bots.filter(b => !b.beside && refs.includes(b.id)), ...conns, ...(scout && refs.includes(Number(scout.id)) ? [scout] : [])].map(b => ({ handle: b.handle, name: b.name, cover: b.cover })), views: seen.views, more: seen.more, count,
@@ -530,6 +537,11 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, bodiesFor
     if (want !== !!now) { beat.at = 0; console.log('[loops] #' + loop.hashtag + ' was ' + (want ? 'paused' : 'set going again') + ' by member ' + me.id); }
     return { ok: true, paused: want };
   }
+  // the most one of its writer's may cost, all its runs together: { hashtag, most }
+  async function loopLimit(site, me, body) {
+    const loop = (await loopLinks(me.id)).find(l => l.hashtag.toLowerCase() === String(body.hashtag || '').replace(/^#/, '').toLowerCase()); if (!loop) throw new pub.Say(Sx('SayThatLoopWasNotFoundAmongYours', "That {loop} was not found among yours"));
+    const interactions = await ends.set(site, me, loop.intent, body.most); beat.at = 0; return { ok: true, interactions };
+  }
   // an intent that is being published with an @Loops line: the line must say when, and a member keeps thirty loops at most. `edit`: the intent it is a new version of
   async function loopCheck(me, text, edit) {
     const id = await born.idOf(q, 'Loops').catch(() => 0); if (!id) return;
@@ -558,5 +570,5 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, bodiesFor
     const mine = loopClock.runs().filter(r => r.began), long = mine.filter(r => Date.now() - r.began > 1800000).map(r => ({ hashtag: r.hashtag, minutes: Math.round((Date.now() - r.began) / 60000) }));
     return { loops: all.length, paused: all.filter(l => paused.has(l.intent)).length, open: open.length, running: mine.length, waiting, long, ...loopClock.counts() };
   }
-  return { loopNamed, loopsWork, loopsDid, loopsEnd, loopLinks, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts, codeDue };
+  return { loopNamed, loopsWork, loopsDid, loopsEnd, loopLinks, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopLimit, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts, codeDue };
 };

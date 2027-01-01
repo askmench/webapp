@@ -25,3 +25,16 @@
 .agboth h3 { margin: 0 0 6px; font-size: 14px; }
 .agcmp { margin: 0 0 10px; padding: 10px 12px; max-height: 46vh; overflow: auto; border-radius: 12px; background: var(--soft); font: inherit; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 620px) { .agboth { grid-template-columns: minmax(0, 1fr); } .agcmp { max-height: 28vh; } }
+/* how far an agent may go, a choice for each app it can change something in */
+.agf { align-items: flex-start; }
+.agf .agl { padding-top: 11px; }
+.agfs { flex: 1 1 260px; min-width: 0; max-width: 440px; display: grid; gap: 8px; }
+.agfx { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.agfx > span { min-width: 0; }
+.agfx .field { width: auto; }
+/* what disagrees among the rules and skills of an agent */
+.agdis { margin: 0; padding: 0 18px 0 38px; max-height: 60vh; overflow: auto; font-size: 14px; }
+.agdis li { padding: 10px 0; }
+.agdis li + li { border-top: 1px solid var(--line); }
+.agdis ~ .hint { padding-bottom: 16px; }
+.agdis p { margin: 0 0 4px; }
