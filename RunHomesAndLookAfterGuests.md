@@ -869,6 +869,8 @@ Payout Monitor shows what your reservations are still to bring in, the past ones
 
 - All that is still to come stands first, in one bar: how much of it is overdue, how much is due now, and how much is not due yet. It looks at the last 90 days, by check-in, and at every reservation ahead. Choose other days, a tag or a channel over it: it opens on the same the next time, on every device.
 - When a payout is due is said by skills, one for each channel. Your project can have a payment policy of its own, such as that whoever books directly pays at once: a skill that is kept to the project, which comes before the others.
+- A reservation whose stay ended before it got a home is no longer counted. Under the numbers it says how many those are, by which skill, and shows them.
+- Say from which day on reservations are counted where you choose the days. What began before it is counted nowhere any more.
 - Under it stand what is due by listing, by the days since check-in and by the days ahead, how it went day by day, and what the reservations ahead bring in.
 - It needs no bank. What your PMS has on file as paid is taken off, and so is what came into an account you connected.
 - Press a number, a listing or a column, and the list below shows the reservations it is made of.
@@ -879,7 +881,7 @@ Payout Monitor shows what your reservations are still to bring in, the past ones
 - Take apart what does not belong together, say that a payout was settled another way, or that a transaction is for no reservation. Press Select to settle several at once, for one reason.
 - Of the past payouts it says which share is reconciled. A reservation is counted there once its money should have come, so the share says what is missing and not what is still on its way.
 - The window of a reservation and that of a listing say what is still to come of it, wherever you open them.
-- A loop that references @PayoutTasks keeps one task for each channel whose payouts are overdue: it names them, is brought up to date each time the loop runs, and is finished once nothing is overdue any more. Payout Monitor links to those tasks, and begins such a loop for you.
+- A loop that references @PayoutTasks keeps one task for each channel whose payouts are overdue: it names them, is brought up to date each time the loop runs, and is finished once nothing is overdue any more. Payout Monitor links to those tasks.
 - A loop that references @DisputeTasks makes a task of each payment somebody disputes at their bank: why, which reservation it was for, and by when Stripe has to have your answer. The task then says how the bank decided. Payout Monitor begins such a loop for you once Stripe is connected.
 - The number beside it is how many payouts are overdue, and Today says the same.
 - Your transactions are shown to you and to whoever runs a project the connection is shared with, and to nobody else.
@@ -897,9 +899,9 @@ Payout Monitor shows what your reservations are still to bring in, the past ones
 
 When the money of a reservation is due, and where Payout Monitor looks for it, is said by these skills, which Monthly Report goes by too, each an intent that references @PayoutRules.
 
-- A line names each channel the rule is for.
+- A line names each channel the rule is for. One that names @WaitingListings is for the reservations that still wait there for a home.
 - A line with a number to compare, such as fewer than 28 nights, says for which reservations it holds. So does a line that names a field you added to your reservations, with = or != and what it says, such as Yes. Where a reservation says nothing there, its listing is asked.
-- The other lines name the entities under @PayoutTerms: whether the money comes into the bank or through Stripe, how many days after the booking, after check-in or after check-out it is due, how long it may take, and how much may come off.
+- The other lines name the entities under @PayoutTerms: whether the money comes into the bank or through Stripe, how many days after the booking, after check-in or after check-out it is due, how long it may take, and how much may come off; or that no payout comes.
 - Change a number in one and the page follows. If your channel pays you once a month, let it take more days. Write one more, and it holds beside the others, once an administrator wrote it.
 - A project can have a payment policy of its own: a rule that is kept to it, with a line such as ;@ and its handle. It holds for the listings of that project once whoever runs it wrote it, and comes before these.
 
@@ -979,6 +981,14 @@ Their terms differ, so they are given time: up to 45 days after check-out, and u
 
 #LookForWhatOtherChannelsPayAfterCheckOut @Expedia @Agoda @Tripadvisor @RentalsUnited @PayoutIntoTheBank @Stripe @PayoutRules
 
+#### Expect nothing for a stay that never got a home
+
+A reservation on a listing that is no home waits there for one. If its stay is over and it still stands there, nobody stayed, so nothing is owed for it.
+
+- @PayoutDaysAfterCheckOut 1
+
+#ExpectNothingForAStayWithoutAHome @WaitingListings @NoPayoutComes @PayoutRules
+
 ### How payouts work
 
 What is still to come of a reservation is what you are to be paid for it, less what is paid already.
@@ -988,7 +998,7 @@ What is still to come of a reservation is what you are to be paid for it, less w
 - Overdue: those days are over, and it is not here.
 - Paid is what your PMS has on file as paid, or what came into an account you connected, whichever is more. What a channel kept for itself is not missing, as long as it is no more than the skill lets come off.
 - A stay the channel pays for in parts has a part due after each of them.
-- A reservation that was canceled has nothing to come, and neither has one you said was settled another way.
+- A reservation that was canceled has nothing to come, and neither has one you said was settled another way, nor one whose stay ended before it got a home.
 - A channel no skill speaks of is due from check-in on, and never overdue, since nobody knows by when it pays.
 - Sums in several currencies are added up at the average market rate of the day, and say that they are estimated.
 
