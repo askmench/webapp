@@ -4,7 +4,7 @@
      photo of what was bought, or both (apps/12524.page.js); once the home is picked it says which payroll that is, in which currency, who approves it, and what the amount does to it. Who logs it is fixed; whom it is for is
      chosen only by whoever may log for others, who may also leave the home out and say which payroll it goes on. What it asks it asks in the words of the tree of intents it is on Mench (apps/6016312.trees.js), where the reader may
      read one. */
-  const ex = { home: null, to: null, who: '', amount: '', words: '', busy: false, space: '', any: false, own: [], most: 1, asks: null };
+  const ex = { home: null, to: null, who: '', amount: '', words: '', busy: false, space: '', any: false, own: [], most: 1, asks: null, from: '' };
   // a question of the form as its tree asks it, or in the site's own words where this reader may read none; and what is said under it
   // (there is a tree for each country: that of the one that pays for the home, or, while none is picked, what all of them say)
   const exTree = part => { const all = ex.asks || [], at = ex.to && ex.to.space ? all.filter(f => f.kept.includes(ex.to.space.handle)) : all, said = (at.length ? at : all).map(f => f[part]).filter(Boolean); return said.length && said.every(q => q.t === said[0].t) ? said[0] : null; };
@@ -33,7 +33,7 @@
   /* ---------- the form, in a window ---------- */
   async function exOpen(home = null) {
     const [r, is] = await Promise.all([get('/api/expenses?view=form').catch(() => null), home ? homeIs(home) : null]); if (!r || !r.ok || !r.can) return toast((r && r.error) || (r && r.ok ? Tx('SayNoListingIsOpenToYouForThisYetAskWhoeverRuns5cg2', "No {listing} is open to you for this yet. Ask whoever runs your {space}") : Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")));
-    Object.assign(ex, { home: is, to: null, who: '', amount: '', words: '', any: !!r.any, cur: r.cur || '', own: r.own || [], space: ((r.own || [])[0] || {}).handle || '', most: r.files, asks: r.asks || null });
+    Object.assign(ex, { home: is, from: (home && home.from) || '', to: null, who: '', amount: '', words: '', any: !!r.any, cur: r.cur || '', own: r.own || [], space: ((r.own || [])[0] || {}).handle || '', most: r.files, asks: r.asks || null });
     const d = dialog(W('Expenses'), pic('Expenses', 'receipt'), '<div class="ex" tabindex="-1" autofocus>' + exForm() + '</div>' + repEnd(Hx('SayLogThisExpense', "Log this {expense}")), { exgo: 1 }); dlgApp('Expenses');
     d.addEventListener('close', () => { photosGone('ex'); Object.assign(ex, { home: null, to: null }); }, { once: true }); if (ex.home || ex.any) exWhere(); if (!ex.home) hpFocus(d);
   }
@@ -74,7 +74,7 @@
     if (ex.busy) return; const v = exValue(), words = ex.words.trim(), had = form.querySelectorAll('[data-photos="ex"] .phone').length;
     const miss = !ex.home && !(ex.any && ex.to && !ex.to.none) ? Tx('SayChooseTheListingItWasFor', "Choose the {listing} it was for") : !v ? Tx('SayWriteTheAmountSuchAs245097r5', "Write the amount, such as 24.50") : !words ? Tx('SaySayWhatItWasFor', "Say what it was for") : !had && !(v < 0 && ex.any) ? Tx('SayAddTheReceiptAPhotoOfWhatYouBoughtOrBoth3qq3', "Add the receipt, a photo of what you bought, or both") : ''; if (miss) return exSay(miss);
     ex.busy = true; const end = repBusy(form); if (photosIn('ex').length < had) end.waits(); await photosThere('ex');
-    const done = await post('/api/expenses', { listing: ex.home ? ex.home.h : undefined, space: ex.home ? undefined : ex.to.space.handle, amount: ex.amount, words, person: ex.who || undefined, files: photosIn('ex') }).catch(() => null); ex.busy = false; end();
+    const done = await post('/api/expenses', { listing: ex.home ? ex.home.h : undefined, from: (ex.home && ex.from) || undefined, space: ex.home ? undefined : ex.to.space.handle, amount: ex.amount, words, person: ex.who || undefined, files: photosIn('ex') }).catch(() => null); ex.busy = false; end();
     if (!done || !done.ok) return exSay((done && done.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
     repSent(form, done.waits ? Tx('SayLoggedApprovesIt035h', "Logged. {} approves it", anyOf(done.for)) : Tx('SayLoggedItIsOnThePayrollOf2uap', "Logged. It is on the {payroll} of {}", done.space.name), done.hashtag);
   }

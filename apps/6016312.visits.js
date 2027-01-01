@@ -7,7 +7,8 @@
      shown           what the page where the home is booked shows everybody: its title and its picture. Not what the team calls it, nor who stays there, nor whether anybody does
      the stay        the one the link names, where it is one of that home; else, where the form is for whoever is in the home, the one that is on at that moment (here, apps/3900242.homes.js). Other forms, such as an order, name one
                      only where the link does, as it does in a cleaning (apps/7691979.checkout.js)
-     what comes of it   is what the app makes of it (add, apps/7938657.js): a task for whoever takes care of the home, which names the stay. It is written as whoever is signed in; with no account as the connection that brought the home
+     what comes of it   is what the app makes of it (add, apps/7938657.js): a task for whoever takes care of the home, which names the stay. Where the link itself names the stay, as it does in a cleaning, it answers that
+                     cleaning too (apps/7938657.from.js). It is written as whoever is signed in; with no account as the connection that brought the home
                      in, and never as the guest: the link of a home is everybody's who was in it, a cleaner's too. A line under it says that it came so
      photos          are sealed as they arrive, and written as that connection's. They open for whoever reads the task
      how often       so many an hour from one address (@FormsFromOneAddressAnHour), and for one home (@FormsForOneHomeAnHour)
@@ -28,9 +29,9 @@ function forHomesOf(body, opens) {
 /** What a link says a form is about, a home and a stay, as an address of the API holds it ("@A,@B") or a page sends it (['@A', '@B']): their handles, or their numbers @param {any} on @returns {string[]} */
 const named = on => [].concat(on || []).flatMap(x => String(x).split(',')).map(x => x.trim().replace(/^@/, '')).filter(x => /^[A-Za-z0-9_.]{1,80}$/.test(x)).slice(0, 2);
 
-/* `pms.reach(connection)`: who made it (apps/3900164.js); `portfolio.genieFacts`: what may be told of a home and a stay (apps/3900176.js); `homes`: apps/3900242.homes.js; `forms`: apps/6016312.trees.js; `said`: apps/7938657.js;
+/* `pms.reach(connection)`: who made it (apps/3900164.js); `portfolio.genieFacts`: what may be told of a home and a stay (apps/3900176.js); `homes`: apps/3900242.homes.js; `forms`: apps/6016312.trees.js; `said`: apps/7938657.js; `work`: apps/7938657.from.js;
    `formerly(sign, handle)`: what goes by that handle no more, as it is called today */
-module.exports = ({ q, born, pub, pms, portfolio, homes, forms, said, formerly = async () => null, now = Date.now, log = () => {} }) => {
+module.exports = ({ q, born, pub, pms, portfolio, homes, forms, said, work = { cleaning: async () => null }, formerly = async () => null, now = Date.now, log = () => {} }) => {
   const { Say } = pub, sends = often(() => MOST.sent, { now }), through = often(() => MOST.home, { now }), brings = often(() => MOST.sent * pages.FILES, { now });      // (as many photos as so many forms hold)
   const unknown = () => new Say(Sx('SayThisLinkNamesNoHomeWeKnowOpenItAgainAsItWasG8mdv', "This link names no home we know. Open it again as it was given to you")), reading = () => new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
   const tooMany = () => Object.assign(new Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later")), { status: 429 });
@@ -87,9 +88,10 @@ module.exports = ({ q, born, pub, pms, portfolio, homes, forms, said, formerly =
     const form = await formAt(body.form), on = named(body.on); if (!form || !form.f || !form.f.homes || !(form.for || me)) throw new Say(me ? Sx('SayThisAppHasNoFormToFillIn', "This {app} has no {form} to fill in") : Sx('SaySignInFirst', "Sign in first"));
     const u = await entityAt(on[0]), own = me && u ? await homes.one(me, u.handle, { next: true }) : null, x = own || !form.for ? null : await homeAt(u, form); if (x === undefined) throw reading(); if (!x && !own) throw unknown();
     const stay = await stayAt(own ? me : x.me, own || x.home, on[1], form), step = form.f.steps.find(s => s.kind === 'pick' && s.list === form.f.genie), told = h => ({ form: form.tag, given: { ...(body.given && typeof body.given === 'object' ? body.given : {}), [step.hashtag]: h } }), also = stay ? [stay.h] : [];
-    if (own) return said.add(site, me, form.x.key, told(own.h), null, { also });
+    const at = stay && on[1] ? await work.cleaning(stay.id) : null, answers = at ? { answers: at.tag } : {};      // a link that names its stay stands in the work that follows that stay: what is sent by it answers that task
+    if (own) return said.add(site, me, form.x.key, told(own.h), null, { also, ...answers });
     if (!sends(from) || !through(x.home.id)) throw tooMany(); const [by] = await mench.entities(q, { id: me ? me.id : x.me.conn }, 'id, handle');
-    const done = await said.add(site, x.me, form.x.key, told(x.home.h), { id: N(by.id), handle: by.handle }, { also, says: me ? '' : Sx('SaySentWithNoAccountThroughTheLinkOfThisListing6wt3', "Sent with no account, through the link of this {listing}.") });
+    const done = await said.add(site, x.me, form.x.key, told(x.home.h), { id: N(by.id), handle: by.handle }, { also, ...answers, says: me ? '' : Sx('SaySentWithNoAccountThroughTheLinkOfThisListing6wt3', "Sent with no account, through the link of this {listing}.") });
     log('[forms] #' + form.tag + ' was sent for entity ' + x.home.id + ' by its link' + (stay ? ', about a stay' : '')); return { ok: true, hashtag: me ? done.hashtag : undefined, says: done.to ? Sx('SayKnowsAboutItNow19ag', "{} knows about it now.", done.to.name) : '' };
   }
   /** A photo or a video for such a form, as the body of a request (server.js). `keep(who)` takes it in, sealed, and writes it as that entity's @param {any} body { form, on } @param {string} from @param {(who: number) => Promise<any>} keep */

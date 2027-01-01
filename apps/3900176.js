@@ -535,18 +535,19 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
     .reduce((out, x) => out.toLowerCase().includes(x.toLowerCase()) ? out : out ? out + ', ' + x : x, '');
   /* `active`: only those that are active at their PMS, or whose last guest has not left yet. `finds`, the entities of fields a listing is found by besides (apps/3900242.homes.js): each row then says as well its city, its currency, the connections
      that keep it (`by`) and what those fields hold (`more`), a room's multi-unit's where it says nothing itself. Those words are for the search alone, and are never sent to a page. `teams`: and whom its Cleaning Task Group names
-     (`team`): the handle of the space that cleans it, then whoever of it does; and whether it is no home, but a listing where reservations wait for one (`waits`). */
+     (`team`): the handle of the space that cleans it, then whoever of it does; and whether it is no home, but a listing where reservations wait for one (`waits`). `next`: each with the day its next guest checks out (`next`), the first such day
+     after today (`later`), what day it is there (`day`) and its time zone (`zone`). */
   async function genieChoices(me, conns = null, { next = false, active = false, finds = null, ties = false, teams = false } = {}) {
     const { r, st } = await begin(me);
     if (!st) return { none: true, rows: [] };
     if (!(await ensure(st, ['listings'], 8000))) return null;
-    const booked = next || active ? await ensure(st, ['bookings'], next ? 6000 : 0) : false, ends = new Map(), days = next || booked ? await daysOf(r, st) : null;
+    const booked = next || active ? await ensure(st, ['bookings'], next ? 6000 : 0) : false, ends = new Map(), after = new Map(), days = next || booked ? await daysOf(r, st) : null;
     if (booked) {
-      const sooner = (id, z) => { const was = ends.get(id); if (!was || z < was) ends.set(id, z); };
+      const sooner = (id, z, today) => { const was = ends.get(id); if (!was || z < was) ends.set(id, z); if (z > today && !(after.get(id) <= z)) after.set(id, z); };      // (after: the first that is not today's)
       for (const o of st.objs.values()) {
         if (o.kind !== 'Reservations' || !standing.taken((o.o.ReservationStatus || [])[0])) continue;
         const z = day(o.f.CheckOutDate); if (!z) continue;
-        for (const id of o.rel || []) { const x = st.objs.get(id); if (!x || x.kind !== 'Listings' || z < days.at(x)) continue; sooner(x.id, z); const p = parentOf(st, x); if (p) sooner(p.id, z); }
+        for (const id of o.rel || []) { const x = st.objs.get(id); if (!x || x.kind !== 'Listings' || z < days.at(x)) continue; sooner(x.id, z, days.at(x)); const p = parentOf(st, x); if (p) sooner(p.id, z, days.at(x)); }
       }
     }
     const live = liveOf(st, await genieOf(st)), want = conns && conns.length ? new Set(conns.map(N)) : null, parents = new Set();
@@ -556,7 +557,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
     const clean = teams && lists.length ? await cleanValues(st, ['group']) : null, waits = clean ? await waitsAt() : () => false;
     const rows = lists.map(o => { const p = parentOf(st, o);
       return { id: o.id, pid: p ? p.id : 0, h: o.handle, t: titleOf(o) || o.handle, nick: o.f.Nickname || '', title: o.f.Title || '', address: placeOf(o.f),      // (id, pid: the listing's own entity and its multi-unit's, for what is kept by them: a skill's scope, apps/7704290.js)
-        parent: p ? titleOf(p) || p.handle : '', multi: parents.has(o.id) || undefined, ...(next && booked ? { next: ends.get(o.id) || '' } : {}), ...(next ? { day: days.at(o) } : {}),
+        parent: p ? titleOf(p) || p.handle : '', multi: parents.has(o.id) || undefined, ...(next && booked ? { next: ends.get(o.id) || '', later: after.get(o.id) || '' } : {}), ...(next ? { day: days.at(o), zone: days.zone(o) } : {}),
         ...(finds ? { city: o.f.City || (p && p.f.City) || '', state: o.f.State || (p && p.f.State) || '', cur: o.f.Currency || (p && p.f.Currency) || '', by: [...(o.keepers || [])].map(N), more: finds.map(f => more.get(o.id + ':' + N(f)) || (p && more.get(p.id + ':' + N(f))) || '').filter(Boolean) } : {}), ...(clean ? { team: namesIn(cleanOf(st, clean, o).group).map(low), ...(waits(o) ? { waits: true } : {}) } : {}) }; });      // (day: what day it is there)
     const cmp = (a, b) => listOrder.titles(String(a), String(b));
     rows.sort((a, b) => cmp(a.parent || a.t, b.parent || b.t) || (a.multi ? -1 : b.multi ? 1 : 0) || cmp(a.t, b.t));

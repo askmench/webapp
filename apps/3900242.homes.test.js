@@ -14,6 +14,10 @@ const LIST = ROWS.map(r => ({ ...r, words: wordsOf(r) })), found = typed => find
     assert.deepStrictEqual(['vawest', '1168 pendrell', 'pendrell 201', '201 - 1168 Pendrell St', '2508', 'abbott 2508', '35 ave', '2131 r1', 'sfroom', 'san fran'].map(found), [['L1'], ['L1'], ['L1'], ['L1'], ['L2'], ['L2'], ['L3'], ['L3'], ['L3'], ['L3']]);
     assert.deepStrictEqual([found(''), found('vancouver').sort(), found('pendrell abbott')], [['L1', 'L2', 'L3'], ['L1', 'L2'], []]);
   });
+  await test('the next checkout of a home: on the day a guest leaves, from the hour a cleaning starts there, it is the one after', () => {
+    const numbers = require('../numbers'), had = numbers.use({ now: new Map([['houracleaningstarts', 11]]), lost: [], missing: [] }), h = { day: '2027-01-03', next: '2027-01-03', later: '2027-01-09', zone: 'America/Vancouver' }, at = t => Date.parse('2027-01-03T' + t + ':00Z');
+    try { assert.deepStrictEqual([make.nextOut(h, at('16:00')), make.nextOut(h, at('19:00')), make.nextOut({ ...h, later: '' }, at('23:00')), make.nextOut({ ...h, day: '2027-01-02' }, at('23:00')), make.nextOut({ next: '2027-01-03' }, at('23:00')), make.nextOut({})], ['2027-01-03', '2027-01-09', '', '2027-01-03', '2027-01-03', undefined]); } finally { numbers.use(had); }
+  });
   await test('a long word may have one letter wrong, and a number none', () => { assert.deepStrictEqual(['pendrel', 'pendrlel', 'pendrill', 'abbot', '1169 pendrell', '2132'].map(found), [['L1'], ['L1'], ['L1'], ['L2'], [], []]); assert.deepStrictEqual([near('street', 'stret'), near('avenue', 'aveneu'), near('main', 'mein'), near('abbott', 'pender')], [true, true, true, false]); });
   await test('a door code, a lockbox and a password beside the address find nothing', () => assert.deepStrictEqual(['4417', '9002', 'lockbox', 'sunshine22', 'sunshine', 'password', 'guest', 'wi'].map(found), [[], [], [], [], [], [], [], []]));
   await test('of a longer text only the address is taken, and nothing where it shares fewer than two words with the one that is known', () => {

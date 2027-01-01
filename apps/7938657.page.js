@@ -22,13 +22,13 @@
   }
   // Intents it shows whole, as any other list does: the rest loads by itself as its end comes near (page/lists.js)
   const sapWhole = (key, r) => (r.intents.length ? '<div class="sapwhole">' + listOf(r) + (r.more ? moreAt('/api/app/' + key + '?before=' + r.more) : '') + '</div>' : sapNone());
-  /* The form of such an app, in a window over whatever page it is opened from. `home`: the one it is about ({ h, t }), where that is known already; `many`: how many of some things, by the handle of each, such as what is short there */
+  /* The form of such an app, in a window over whatever page it is opened from. `home`: the one it is about ({ h, t }), where that is known already, with the task it is opened from (`from`), which what is sent then answers; `many`: how many of some things, by the handle of each, such as what is short there */
   async function sapOpen(key, home = null, many = null) {
     const s = sapOf(key), [r, is] = await Promise.all([get('/api/app/' + key + '?form=1' + (s.space === undefined ? '' : '&space=' + encodeURIComponent(s.space))).catch(() => null), home ? homeIs(home, true) : null]);
     if (!r || !r.ok || !r.form || !r.mayFill) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    Object.assign(s, { data: { ...(s.data || {}), ...r }, space: r.space, given: {}, to: null, home: is }); if (s.home) s.given[r.homes] = s.home.h; for (const x of many ? r.form : []) for (const h of x.of || []) if (many[h] > 0) s.given[x.hashtag] = many[h];
+    Object.assign(s, { data: { ...(s.data || {}), ...r }, space: r.space, given: {}, to: null, home: is, from: (home && home.from) || '' }); if (s.home) s.given[r.homes] = s.home.h; for (const x of many ? r.form : []) for (const h of x.of || []) if (many[h] > 0) s.given[x.hashtag] = many[h];
     const d = dialog(r.name, coverIcon(r.cover, 'plus'), '<div class="ex sap sapwin" data-sap="' + esc(key) + '" tabindex="-1" autofocus>' + sapForm(s, r) + '</div>' + repEnd(Hx('SaySendIt', "Send it"), sapCount(s)), { sapgo: key }); dlgApp(key);
-    d.addEventListener('close', () => { for (const x of sapPhotosOf(s)) photosGone(sapPhotos(s, x)); Object.assign(s, { given: {}, home: null, to: null }); }, { once: true });
+    d.addEventListener('close', () => { for (const x of sapPhotosOf(s)) photosGone(sapPhotos(s, x)); Object.assign(s, { given: {}, home: null, to: null, from: '' }); }, { once: true });
     if (s.home) sapTo(s); else hpFocus(d);
   }
   document.addEventListener('photoschange', e => { const s = sapAt(e.target); if (s) sapSay(s); });
@@ -96,7 +96,7 @@
   async function sapSend(s, form) {
     if (s.busy) return; s.busy = true; const files = sapPhotosOf(s), given = { ...s.given }, end = repBusy(form);
     for (const x of files) { if (photosIn(sapPhotos(s, x)).length < form.querySelectorAll('[data-photos="' + CSS.escape(sapPhotos(s, x)) + '"] .phone').length) end.waits(); await photosThere(sapPhotos(s, x)); given[x.hashtag] = photosIn(sapPhotos(s, x)); }
-    const done = await post('/api/app/' + s.key, { space: s.space, given }).catch(() => null); s.busy = false; end();
+    const done = await post('/api/app/' + s.key, { space: s.space, given, from: s.from || undefined }).catch(() => null); s.busy = false; end();
     if (!done || !done.ok) return sapSay(s, (done && done.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     repSent(form, done.to ? Tx('SaySentTo8q3g', "Sent to {}", done.to.name) : Tx('SaySent', "Sent"), done.hashtag);
   }

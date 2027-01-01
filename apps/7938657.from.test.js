@@ -1,0 +1,23 @@
+// The work a report of a home is made from (apps/7938657.from.js), on a real database: the task somebody sends from, the cleaning of a stay, and who did it. Run: MENCH_TEST_PG=… node --test apps/7938657.from.test.js
+// What Mench is, in full: https://mench.com/about
+'use strict';
+const test = require('node:test'), assert = require('node:assert'), ID = require('../ids');
+
+if (process.env.MENCH_TEST_PG) test('on a real database: a task is one the member may open, a stay\'s work is its cleaning before whatever else follows it, and none that was cancelled', async () => {
+  const { Pool } = require('pg'), fs = require('fs'), path = require('path'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG.split(/\s+/)[0], max: 3, options: '-c mench.bulk=on' }), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, U = {}, P = {}, born = require('../born');
+  const add = async (by, type, c) => N((await q(`SELECT mench.append(1, $1, $2, p_entity_in => $3, p_entity_out => $4, p_intent_in => $5, p_intent_out => $6, p_value => $7) AS id`, [by, type, c.ui || null, c.uo || null, c.pi || null, c.po || null, c.v || null]))[0].id);
+  const entity = async (h, under = []) => { U[h] = await add(1, ID.ENTITY, { v: '@' + h + '\n\n' + h }); for (const u of under) await add(1, ID.INCLUDE, { ui: U[u], uo: U[h] }); return U[h]; };
+  // an intent with what it names, and whom it is given to
+  const task = async (tag, names, to = []) => { const id = P[tag] = await add(U.Ann, ID.INTENT, { v: '#' + tag + '\n' + tag + '\n' + names.map(n => '@' + U[n]).join('\n') }); for (const n of names) await add(U.Ann, ID.MENTION, { ui: U[n], pi: id }); for (const n of to) await add(U.Ann, ID.ENTITY_INCLUDE, { ui: U[n], pi: id }); return id; };
+  try {
+    await q('DROP SCHEMA IF EXISTS mench CASCADE'); await q(fs.readFileSync(path.join(__dirname, '..', 'db/schema.sql'), 'utf8')); born.forget(); require('../memory').forget && require('../memory').forget();
+    for (const h of ['Ann', 'Dana', 'todo', 'StartAfter', 'Reservations', 'Cancelled', 'WorkThatFollowsAStay', 'Home1']) await entity(h); await entity('Inspection', ['WorkThatFollowsAStay']); await entity('Stay1', ['Reservations']); await entity('Stay2', ['Reservations']);
+    await task('Clean1', ['Home1', 'Stay1', 'todo', 'StartAfter'], ['Dana']); await task('Inspect1', ['Home1', 'Stay1', 'todo', 'StartAfter', 'Inspection']); await task('Fix1', ['Home1', 'Stay1', 'todo']); await task('Note1', ['Home1', 'Stay1']);
+    const gone = await task('Clean2', ['Home1', 'Stay2', 'todo', 'StartAfter']); await add(U.Ann, ID.LISTED_INTENT, { pi: gone, po: gone, uo: U.Cancelled });
+    const from = require('./7938657.from')({ q, born, opens: me => (me.id === U.Ann ? 'true' : 'false') }), ann = { id: U.Ann }, dana = { id: U.Dana };
+    assert.deepStrictEqual(await from.cleaning(U.Stay1), { id: P.Clean1, tag: 'Clean1' }, 'the cleaning, though the inspection was written after it'); assert.deepStrictEqual([await from.cleaning(U.Stay2), await from.cleaning(0)], [null, null]);
+    const t = await from.task(ann, '#fix1'); assert.deepStrictEqual([t.id, t.tag, t.stay, t.about.includes(U.Home1)], [P.Fix1, 'Fix1', 'Stay1', true]);
+    assert.deepStrictEqual([await from.task(dana, 'Fix1'), await from.task(ann, 'Note1'), await from.task(ann, 'No such'), await from.task(null, 'Fix1')], [null, null, null, null], 'none they may not open, none that is no task');
+    assert.deepStrictEqual([await from.doers(P.Clean1), await from.doers(P.Fix1)], [['Dana'], []]);
+  } finally { await pool.end(); }
+});

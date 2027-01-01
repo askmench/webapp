@@ -14,8 +14,8 @@
 
    What is typed need not be whole or exact: "35 ave" finds 2131 35th Avenue, and a word of five letters or more may have one wrong. */
 const mench = require('../interactions'), entities = require('../entities'), spaces = require('../spaces'), zones = require('../zones'), { made } = require('../memory'), { homesOf, headsOf } = /** @type {any} */ (require('./3900242'));
-const N = Number, LIST = 'ListingsAreFoundBy', HOURS = require('../numbers')({ due: 'HourACleaningIsDue' }), MOST = require('../numbers')({ names: 'NamesSuggestedWhileTyping' }), SOON = 400, LATE = 2500;      // how long names that were found wait for the homes, in milliseconds, and how long nothing but homes is waited for
-/** @typedef {{ id: number, h: string, t: string, parent: string, city: string, cur: string, at: number[], team: string[][], own?: boolean, waits?: boolean, day?: string, next?: string, words: { w: string, n: number }[], also: string[], all: { id: number, h: string, t: string }[] }} Home */
+const N = Number, LIST = 'ListingsAreFoundBy', HOURS = require('../numbers')({ due: 'HourACleaningIsDue', starts: 'HourACleaningStarts' }), MOST = require('../numbers')({ names: 'NamesSuggestedWhileTyping' }), SOON = 400, LATE = 2500;      // how long names that were found wait for the homes, in milliseconds, and how long nothing but homes is waited for
+/** @typedef {{ id: number, h: string, t: string, parent: string, city: string, cur: string, at: number[], team: string[][], own?: boolean, waits?: boolean, day?: string, next?: string, later?: string, zone?: string, words: { w: string, n: number }[], also: string[], all: { id: number, h: string, t: string }[] }} Home */
 
 /* ---------- pure ---------- */
 /** a text as the words and the numbers in it, "35th Ave" as 35, th and ave @param {any} text @returns {string[]} */
@@ -53,12 +53,16 @@ function find(list, typed, most) {
 const wordsOf = r => { const out = new Map(), put = (/** @type {string[]} */ list, /** @type {number} */ n) => { for (const w of list) if (!((out.get(w) || 0) >= n)) out.set(w, n); };
   put(split(r.t + ' ' + (r.nick || '')), 3); put(split(r.address), 2); put((r.more || []).flatMap((/** @type {string} */ x) => addressIn(x, r.address)), 2); put(split(r.parent), 2); put(split(r.title), 1); return [...out].map(([w, n]) => ({ w, n })); };
 
+/** The day "at the next checkout" means for a home: the day its next guest leaves. On such a day that holds until a cleaning starts there (@HourACleaningStarts): from then on whoever is in the home is there for that
+    checkout, and the next one is the one after. '' where none is booked, undefined while the stays are still being read @param {{ day?: string, next?: string, later?: string, zone?: string }} home @param {number} [now] */
+const nextOut = (home, now = Date.now()) => (home.next && home.next === home.day && home.later !== undefined && zones.timeIn(home.zone || undefined, now) >= zones.oclock(HOURS.starts) ? home.later : home.next);
+
 /** The homes some listings are: each one listing, or all that are mapped as the same arbitrage. Multi-units are left out, save as the name of such a home. A home that is listed more than once is found by the words of
     each, and its next guest checks out when the first of theirs does @param {any[]} rows @param {{ a: number, b: number }[]} ties @returns {any[]} */
 function asOne(rows, ties) {
   return homesOf(rows.map((/** @type {any} */ r) => ({ ...r, up: r.pid || 0 })), ties).filter((/** @type {any[]} */ of) => of.length > 1 || !of[0].multi).map((/** @type {any[]} */ of) => {
-    const [first, ...rest] = [...headsOf(of)].sort((a, b) => Number(!!a.multi) - Number(!!b.multi)), next = of.map(x => x.next).filter(Boolean).sort()[0], words = new Map(); for (const { w, n } of of.flatMap(x => x.words)) if (!((words.get(w) || 0) >= n)) words.set(w, n);
-    return { ...first, cur: first.cur || (of.find(x => x.cur) || {}).cur || '', ...(first.next === undefined ? {} : { next: next || '' }), words: [...words].map(([w, n]) => ({ w, n })), at: [...new Set(of.flatMap(x => x.at))], team: of.flatMap(x => x.team || []), own: of.some(x => x.own) || undefined, waits: of.every(x => x.waits) || undefined, also: (rest.length ? rest : of.filter(x => x !== first)).map(x => x.t), all: of.map(({ id, h, t }) => ({ id, h, t })) };
+    const [first, ...rest] = [...headsOf(of)].sort((a, b) => Number(!!a.multi) - Number(!!b.multi)), next = of.map(x => x.next).filter(Boolean).sort()[0], later = of.map(x => x.later).filter(Boolean).sort()[0], words = new Map(); for (const { w, n } of of.flatMap(x => x.words)) if (!((words.get(w) || 0) >= n)) words.set(w, n);
+    return { ...first, cur: first.cur || (of.find(x => x.cur) || {}).cur || '', ...(first.next === undefined ? {} : { next: next || '', later: later || '' }), words: [...words].map(([w, n]) => ({ w, n })), at: [...new Set(of.flatMap(x => x.at))], team: of.flatMap(x => x.team || []), own: of.some(x => x.own) || undefined, waits: of.every(x => x.waits) || undefined, also: (rest.length ? rest : of.filter(x => x !== first)).map(x => x.t), all: of.map(({ id, h, t }) => ({ id, h, t })) };
   });
 }
 
@@ -77,7 +81,7 @@ module.exports = ({ q, around, choices, stays = async () => null }) => {
     for (const c of conns) by.set(c.creator, [...(by.get(c.creator) || []), c]);
     for (const [keeper, list] of by) {      // (read as whoever keeps the connections: the member may read none of what they brought in)
       const got = await choices({ id: keeper }, list.flatMap((/** @type {any} */ c) => [c.id, ...(c.kin || [])]), { next, active: true, finds, ties: true, teams: true }); if (!got) return null; if (next && !got.checkouts) checkouts = false; ties.push(...(got.ties || []));
-      for (const r of got.rows) if (!out.has(r.id)) out.set(r.id, { id: r.id, h: r.h, t: r.t, pid: r.pid, multi: !!r.multi, parent: r.parent || '', city: r.city || '', cur: String(r.cur || '').toUpperCase(), ...(next ? { day: r.day, next: r.next } : {}), words: wordsOf(r), team: [r.team || []], own: keeper === N(me.id), waits: !!r.waits,
+      for (const r of got.rows) if (!out.has(r.id)) out.set(r.id, { id: r.id, h: r.h, t: r.t, pid: r.pid, multi: !!r.multi, parent: r.parent || '', city: r.city || '', cur: String(r.cur || '').toUpperCase(), ...(next ? { day: r.day, next: r.next, later: r.later, zone: r.zone } : {}), words: wordsOf(r), team: [r.team || []], own: keeper === N(me.id), waits: !!r.waits,
         // the projects its connections are shared with, the nearest to its people first
         at: [...new Set(list.filter((/** @type {any} */ c) => [c.id, ...(c.kin || [])].some(id => (r.by || []).includes(N(id)))).flatMap((/** @type {any} */ c) => c.spaces || []).map(N))].filter(id => theirs.has(id)).sort((a, b) => spaces.level(p, b) - spaces.level(p, a)) });
     }
@@ -103,7 +107,7 @@ module.exports = ({ q, around, choices, stays = async () => null }) => {
     }
     return got.rows.filter(x => out.has(x));
   }
-  const shown = (/** @type {Home} */ { h, t, parent, city, day, next, also }) => ({ h, t, parent: parent || undefined, city: city || undefined, also: also.length ? also : undefined, day, next });
+  const shown = (/** @type {Home} */ { h, t, parent, city, day, next, later, zone, also }) => ({ h, t, parent: parent || undefined, city: city || undefined, also: also.length ? also : undefined, day, next: nextOut({ day, next, later, zone }) });      // (next: what a report that waits for the next checkout waits for)
   /** the one of this handle, or of exactly this nickname, whichever of its listings that is @param {any} me @param {any} what @param {{ next?: boolean }} [how] @returns {Promise<Home | null>} */
   async function one(me, what, how) { const want = String(what || '').replace(/^@/, '').trim().toLowerCase(), got = want ? await of(me, how) : null; return (got && (got.rows.find(x => x.all.some(y => y.h.toLowerCase() === want)) || got.rows.find(x => x.all.some(y => y.t.trim().toLowerCase() === want)))) || null; }
   /** the one that some entities are about, by their numbers: what a task names, such as the listing it cleans @param {any} me @param {number[]} ids @returns {Promise<Home | null>} */
@@ -175,4 +179,4 @@ module.exports = ({ q, around, choices, stays = async () => null }) => {
   }
   return { of, offered, beside, one, among, called, comes, ahead, here, page, goesTo, shown };
 };
-Object.assign(module.exports, { split, addressIn, near, fits, find, wordsOf, asOne });
+Object.assign(module.exports, { split, addressIn, near, fits, find, wordsOf, asOne, nextOut });
