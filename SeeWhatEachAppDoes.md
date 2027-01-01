@@ -688,6 +688,7 @@ Context shows what an AI model is told when an intent references something, in t
 - What guides AI there has a place of its own: the goals, the rules, the skills and the loops of a home, a city, a person, a project or an agent. Press + beside one of the four and add yours.
 - Remember That adds a line about an entity: for you alone, for a project, or for everyone. A file, a web page or a conversation can be added too.
 - That's Not Right writes a correction. From then on models are told the correction in place of what it corrects.
+- All there is to know of an app stands at one address: the address of its entity with .md after it, such as mench.com/@tasks.md. What it does, what it goes by and what was decided about it, what is open on it, what changed last. Open it, copy it, and give it to any AI. What is kept to you stands in it only while you are signed in, and says so.
 - Optimize Context has a model of yours shorten, sum up or mend what you wrote. You see every change before it is kept.
 - A model is told only what everybody who will read its answer may read.
 
@@ -2462,6 +2463,7 @@ Everything that happens on Mench is an interaction: who did what, when, on which
 - Open one to see all it holds. A private value and the words of a limited intent are never shown there.
 - The menu of any entity, intent or link opens its own history.
 - New ones come in at the top while you look.
+- You can also ask an AI model what happened: what changed in a project this week, or who gave a task to whom. It reads the interactions that you may know of, and says who did what and when. For that, nobody needs the right to read all of them.
 
 #ReadEveryChangeEverMade @history
 
