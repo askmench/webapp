@@ -19,8 +19,8 @@ test('who is in a space is asked of spaces.js and nowhere else, so what a member
   // a check that reads the links itself knows the people placed in one space, and nobody of the spaces above it
   const files = ['.', 'apps'].flatMap(d => fs.readdirSync(path.join(__dirname, d)).filter(f => /\.js$/.test(f) && !/\.test\.js$/.test(f)).map(f => path.join(d, f))), own = /value(?: IN \(| = |: \[?)'(?:member|admin)'|\bROLE\b/;
   const asks = files.filter(f => !['spaces.js', 'named.js'].includes(f) && own.test(fs.readFileSync(path.join(__dirname, f), 'utf8')));
-  // Messages tells a member of the link that placed them; Spaces counts the administrators it is about to change; Connectors writes the standing spaces. Who makes an agent together is said as who runs a space is, and no agent is a space
-  assert.deepStrictEqual(asks.sort(), ['apps/3541686.actions.js', 'apps/3900164.js', 'apps/5734145.js', 'apps/7694826.makers.js'], 'ask spaces.js (of, readers, runners) in these: ' + asks.join(', '));
+  // Messages tells a member of the link that placed them; Spaces counts the administrators it is about to change; Connectors writes the standing spaces. Who makes an agent together is said as who runs a space is, and no agent is a space. What happened tells which place a link gave somebody, also one that is long gone
+  assert.deepStrictEqual(asks.sort(), ['apps/3445693.told.js', 'apps/3541686.actions.js', 'apps/3900164.js', 'apps/5734145.js', 'apps/7694826.makers.js'], 'ask spaces.js (of, readers, runners) in these: ' + asks.join(', '));
 });
 test('no intent names a visitor, so nothing is asked for one', () => { for (const who of [0, null, undefined, '']) assert.strictEqual(GRANTED('p', who), 'false'); });
 

@@ -68,12 +68,18 @@ module.exports = {
     // a task that repeats (apps/3897375.repeats.js)
     // what no AI model is told of an entity (apps/7723776.context.js)
     { handle: 'FieldsNoAIIsTold', name: 'Fields No {AI Model} Is Told', cover: 'far fa-eye-slash', under: [['MENCHPlatform']], named: 'AIApps', bio: 'The lists whose fields {an AI model} is not told when {an intent} references {an entity}: how the website of {a space} looks, and what it is connected to. Place a list here, and its fields are left out of every answer. Take it away, and they are told again.' },
+    // what an AI model is told of what happened (apps/3445693.told.js)
+    { handle: 'InteractionsLookedThrough', name: 'Interactions Looked Through', cover: 'far fa-clock-rotate-left', under: [['ActionLimits', 29, '3000']], bio: 'How many {interactions}, the newest first, are looked through at the most when {an AI model} is asked what happened. Where there were more, it says so, and whoever asks can name a day or who did it.' },
+    { handle: 'ChangesAlikeToldOneByOne', name: 'Changes Alike Told One by One', cover: 'far fa-layer-group', under: [['ActionLimits', 30, '3']], bio: 'Of what one person did alike to many things at once, such as putting a hundred homes into {a space}, this many are told one by one. The rest is one line that says how many they were.' },
+    { handle: 'CharactersToldOfAChange', name: 'Characters Told of a Change', cover: 'far fa-text-width', under: [['ActionLimits', 31, '300']], bio: 'How much {an AI model} is told of what a change took away and of what it put there, when it looks up what happened.' },
     { handle: 'PictureOfSomebodyErased', name: 'Somebody Erased', cover: 'far fa-user-slash', under: [['PicturesForNewThings', 21]], bio: 'What stands where somebody was erased.' },
 
   ],
   /** @type {any[][]} */ links: [
     // the settings of a website are told to no AI model (apps/7723776.context.js)
     ['FieldsNoAIIsTold', 'WebsiteSettings'], ['FieldsNoAIIsTold', 'WebsiteIntegrations'],
+    // what happened may be looked up whatever is asked about, so a model is told that it is there (apps/3445693.told.js)
+    ['LookedIntoFirst', 'history'],
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
     ['AppsThatKeepThemselvesCurrent', 'sheet'],
   ],
@@ -95,6 +101,8 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    // an AI model looks there too (apps/3445693.told.js)
+    { intent: 'ReadEveryChangeEverMade', was: '- New ones come in at the top while you look.', now: '- New ones come in at the top while you look.\n- You can also ask {an AI model} what happened: what changed in {a space} this week, or who gave {a task} to whom. It reads the {interactions} that you may know of, and says who did what and when. For that, nobody needs the right to read all of them.' },
     // what an AI model is told of a project: what the projects under it hold as well, and of one that holds a key what any other is told (apps/7723776.context.js)
     { handle: 'ContextEnds', was: 'With the word any, a link with a value counts too.', now: 'With the word any, a link with a value counts too. {A connection} is the last step there is: what stands under a key is whom it serves, and no part of {Mench}.' },
     { handle: 'ProjectContext', was: 'is told to the {AI models} of every {member} who asks about it, by the same limits that say who reads it.', now: 'is told to the {AI models} of every {member} who asks about it, by the same limits that say who reads it. What the {spaces} under it hold is told with it, as far as there is room.' },
@@ -179,6 +187,9 @@ module.exports = {
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
+    // what happened, looked up by an AI model (apps/3445693.told.js)
+    { key: 'SeeWhatHappened', by: '', after: 'LookIntoMench', refs: ['history', 'InEveryAnswer', 'Reads'], title: 'See who did what on {Mench}, and when', when: 'When whoever asks wants to know what changed, who did something or when, since when something is so, or how it came to be as it is.',
+      words: 'Every change on {Mench} is kept, with who made it and when. This reads them, the newest first: who came into {a space} and who left it, what {a task} was set to, whom it was given to, and what was written, called something else, moved or put away.\n\nSay of each thing who did it and when, by the clock that is named, and give its address where there is one. Nothing is told that whoever asks may not read, and nothing that somebody only looked at. Where nothing is found, say so, and guess nothing. What {a connection} brings in by itself, such as reservations and what guests write, is left out, and has other look-ups.\n\nof: what it is about: {a space}, a home, somebody or anything else by its name or its handle, or one {intent} or {task} by its address. With {a space} come the {spaces} under it\nby: who did it, by their name, or "me". With nothing in "of" and "by", it is what the people of their {spaces} did since yesterday\nfrom: the first day, such as 2027-01-31\nto: the last day\nwords: words it has to have in it' },
 
 
     // what is changed shows at once (page/atonce.js, docs/site.md)

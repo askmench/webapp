@@ -10,6 +10,7 @@
      nothing changes    there is no action here that writes. What the page of an app says besides is in apps/5699954.pages.js, and what may be changed on Mench once the member says yes in apps/5699954.doing.js (`more`)
 
    What each is for, what it is given and which apps it is of is a skill of its own on Mench, as it is of every other action (`is`: the hashtag it was born with). */
+const spaces = require('../spaces');
 const Sx = require('../say');
 const warns = require('./7949897');
 const { PmsError } = require('./43017');
@@ -80,8 +81,8 @@ module.exports = ({ portfolio, tasks, calendar, earns = { table: async () => [] 
       return { today: now, from, to, ...some(((got && got.items) || []).filter(x => x.kind !== 'posted').map(x => bare({ day: x.date, time: x.time, until: x.until, title: (x.intent && x.intent.title) || x.title, says: x.field && x.field.name, task: (x.intent && x.intent.task) || undefined, over: x.over || undefined })).sort((a, b) => (a.day + (a.time || '')).localeCompare(b.day + (b.time || '')))) };
     } }
   ]);
-  // `has`: whether a connection brought in anything this member reads: without one, nothing is said of it to a model that was not asked about it
-  const has = async me => [...await portfolio.keepersOf(me).catch(() => [])].length > 0;
+  // `has`: whether there is anything here for this member: a project they are in, or what a connection brought in. Without either, nothing is said of it to a model that was not asked about it
+  const has = async me => ((await spaces.of(me).catch(() => null)) || { in: new Map() }).in.size > 0 || [...await portfolio.keepersOf(me).catch(() => [])].length > 0;
   return { born: 'MENCH', get who() { return Sx('SayMench', "{Mench}"); }, acts, more, has };
 };
 module.exports.booking = booking;

@@ -102,7 +102,7 @@ test('a link says one thing: no two facts are packed into its value', () => {
 });
 test('and no value is read in pieces', () => {
   const MAY = {
-    'the words of an intent or an entity, line by line, as every version holds them': ['server.js', 'skills.js', 'apps/3467924.js', 'apps/3897375.log.js', 'apps/3900164.aimodels.js', 'apps/3900164.said.js', 'apps/5705313.js', 'apps/7694826.store.js', 'apps/7722704.snap.js', 'apps/7775451.js', 'apps/3904406.js'],
+    'the words of an intent or an entity, line by line, as every version holds them': ['server.js', 'skills.js', 'apps/3445693.told.js', 'apps/3467924.js', 'apps/3897375.log.js', 'apps/3900164.aimodels.js', 'apps/3900164.said.js', 'apps/5705313.js', 'apps/7694826.store.js', 'apps/7722704.snap.js', 'apps/7775451.js', 'apps/3904406.js'],
     'a line of a text, as somebody typed it: a view of Messages, when a loop runs, whom a listing says it is cleaned by, words that are masked, the days somebody is paid on, how the numbers of a country begin': ['apps/3541686.views.js', 'apps/3904406.run.js', 'apps/7691979.checkout.js', 'apps/5706500.js', 'apps/7687070.skill.js', 'apps/4269.js'],
     'an amount of money with its currency, or a stretch of time from one moment to another': ['apps/43758.kept.js', 'apps/5733853.js', 'apps/7970737.js', 'apps/3898243.js'],
     'the letters ISO has for a province, CA-BC, of which the province is the last': ['apps/3900164.places.js', 'apps/9347229.js'],

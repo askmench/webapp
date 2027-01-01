@@ -1982,6 +1982,8 @@ async function usesSaid(site, me) {
   }
   return out;
 }
+// What a model may mean by a name: the projects, the people, the tasks, the homes and the agents of whoever asks (apps/5699954.named.js)
+const theirOwn = { tasks: { list: (...a) => tasks.list(...a) }, agents: { named: (me, words) => ai.agents.named(me, words) }, homes: { of: me => homes.of(me), offered: (me, got) => homes.offered(me, got) } };
 // AI actions: an AI app a member asks in an intent acts through the connections that intent names. It reads at once, and what would
 // change something waits on the answer for that member to approve it, signed in on the site (apps/5699954.js).
 const acts = require('./apps/5699954')({ q, pool, pms, pub, claim: claims, clock: () => zones.tell(q), log: m => console.log(m),
@@ -1995,9 +1997,11 @@ const acts = require('./apps/5699954')({ q, pool, pms, pub, claim: claims, clock
       intent: async (me, site, tag) => { const read = await documents.read(site, tag, me); return read && !read.intents[0].closed ? { text: documents.markdown(read, 'https://' + HOME.host), open: read.intents.every(p => p.closed || !p.limited) } : null; },
       skills: async (me, site, { words, app }) => { const at = app ? Number((await mench.entities(q, { named: app }, 'id'))[0]?.id) || 0 : 0, r = await skills.some({ words, of: app ? [at] : null }); return r.rows.map(s => ({ tag: s.tag, name: s.name, about: [s.when, s.how].filter(Boolean).join(' '), app: s.apps[0] })); },
       agents: me => ai.agents.shelf(me) }),
-    ...require('./apps/5699954.doing')({ q, Say: pub.Say, Refuse: pub.Refuse, tasks: { list: (...a) => tasks.list(...a) },
-      names: (...a) => namesNow(...a), agents: { named: (me, words) => ai.agents.named(me, words) },
-      doors: { task: (...a) => tasks.create(...a), state: (...a) => tasks.setState(...a), assign: (...a) => tasks.assign(...a), edit: (...a) => tasks.edit(...a), comment: (...a) => tasks.comment(...a), message: (...a) => sendMessage(...a), lead: (...a) => leads.act(...a), report: (site, me, w) => saidApps.report(site, me, w.what, { home: w.home, words: w.words, later: w.later }), publish: (...a) => writeIntent(...a), work: (...a) => agentTasks.start(...a), goal: (...a) => goals.act(...a), adopt: (...a) => ai.agents.act(...a), take: (...a) => skills.take(...a) }, homes: { of: me => homes.of(me), offered: (me, got) => homes.offered(me, got) } })] }) });      // what an AI model may look up on Mench itself, as its member, and what it may propose there
+    // what happened: who did what and when, read from the interactions themselves
+    ...require('./apps/3445693.told')({ q, pub, readers, named: require('./apps/5699954.named')({ q, ...theirOwn }), bodies: (rows, me) => bodiesFor(rows, me), about: () => context.known(), numbers: () => tasks.known(), all: me => rights.may(me, 'MayReadHistory'),
+      hidden: async () => { await privateFields(); return hiddenValue; }, imported: h => IMPORTED.test(h), titles: (rows, me) => importedNames(rows, me), people: async ids => (await realPeople(ids)).human }).acts(),
+    ...require('./apps/5699954.doing')({ q, Say: pub.Say, Refuse: pub.Refuse, ...theirOwn, names: (...a) => namesNow(...a),
+      doors: { task: (...a) => tasks.create(...a), state: (...a) => tasks.setState(...a), assign: (...a) => tasks.assign(...a), edit: (...a) => tasks.edit(...a), comment: (...a) => tasks.comment(...a), message: (...a) => sendMessage(...a), lead: (...a) => leads.act(...a), report: (site, me, w) => saidApps.report(site, me, w.what, { home: w.home, words: w.words, later: w.later }), publish: (...a) => writeIntent(...a), work: (...a) => agentTasks.start(...a), goal: (...a) => goals.act(...a), adopt: (...a) => ai.agents.act(...a), take: (...a) => skills.take(...a) } })] }) });      // what an AI model may look up on Mench itself, as its member, and what it may propose there
 // This site as an agent other agents call, by the A2A protocol: a message is an intent written as the member whose key came with it,
 // and its task is that intent (apps/5707369.a2a.js).
 const a2a = a2aOf({ q, pub, idsOf: born.idsOf, log: m => console.log(m) });
