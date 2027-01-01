@@ -378,8 +378,9 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
     const d = await of(handle), t = await at(); if (!d || !me || !t.finished || !givesWork(d, t) || (await opens(d, me)) === null) return []; const w = which(d, await form(d), me); if (!w) return []; still(w, t, true);
     const rows = await mench.intents(q, w, 'p.id, p.hashtag, p.body', 'p.id DESC', 2000), when = new Map(); if (!rows.length) return [];
     for (const l of await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: t.finished, intent_in: rows.map(r => N(r.id)), if: 'l.intent_out = l.intent_in' }, 'l.intent_in, c.time', 'l.id')) when.set(N(l.intent_in), new Date(l.time).getTime());
-    const names = await pub.lookup(q, rows.map(r => r.body), []), inside = x => { const day = zones.dayIn(zone, x); return day >= from && day <= to; };
-    return rows.filter(r => when.has(N(r.id)) && inside(when.get(N(r.id)))).map(r => ({ hashtag: r.hashtag, title: pub.named(String(r.body || ''), names).split('\n')[0].trim(), at: new Date(when.get(N(r.id))).toISOString() })).sort((a, b) => b.at.localeCompare(a.at));
+    const names = await pub.lookup(q, rows.map(r => r.body), []), inside = x => { const day = zones.dayIn(zone, x); return day >= from && day <= to; }, some = rows.filter(r => when.has(N(r.id)) && inside(when.get(N(r.id)))), about = new Map(some.map(r => [N(r.id), /** @type {number[]} */ ([])]));
+    for (const l of some.length ? await mench.links(q, { entity_type: MENTION, intent_in: [...about.keys()], entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.NONE }, 'l.intent_in, l.entity_in', 'l.id') : []) /** @type {number[]} */ (about.get(N(l.intent_in))).push(N(l.entity_in));
+    return some.map(r => ({ hashtag: r.hashtag, title: pub.named(String(r.body || ''), names).split('\n')[0].trim(), at: new Date(when.get(N(r.id))).toISOString(), about: about.get(N(r.id)) })).sort((a, b) => b.at.localeCompare(a.at));
   }
 
   /* ---------- a new one ---------- */

@@ -151,7 +151,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     const [dom] = await mench.interactions(q, { id: loop.version }, 'entity_domain AS domain');
     return inNameOf(loop.creator, dom ? dom.domain : 0, (site, me) => runAs(site, me, loop, minute, by, o));      // a run reads and does what its writer may, whoever started it
   }
-  async function runAs(site, me, loop, minute, by, { done = null }) {      // done(): called once the run has said how it ended, where that is after this returns ({ open: true })
+  async function runAs(site, me, loop, minute, by, { done = null, rest = null }) {      // done(): called once the run has said how it ended, where that is after this returns ({ open: true }). rest: what is left of a run that a restart cut off while its connections were being updated (loops.restOf): these are updated once more, and nothing else is done again
     const byHand = !!by, states = await runStates();
     // the views so far that say how a run stands or ended (one that says a run was cut off and is made again does not): a
     // minute is run once, whatever restarts in it, and not once a view of a later minute stands: another server made this
@@ -166,13 +166,13 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     // A run whose time came says at once that it has begun: its view is under way, with no words, until its end replaces it. If
     // its server stops meanwhile, that view is what tells the next server the run was cut off (loopsDue). A run by hand
     // leaves none: who pressed it is there to press again.
-    let marker = 0;
-    if (!byHand) { const over = await endsNow(site, me, loop, starter); if (over) { await write({ state: 'found', value: over }); return { asked: [], value: over, state: 'found' }; } }
+    let marker = rest ? await write(loops.goesOn(rest)) : 0; if (rest && rest.did) run.did = [rest.did];
+    if (!byHand && !rest) { const over = await endsNow(site, me, loop, starter); if (over) { await write({ state: 'found', value: over }); return { asked: [], value: over, state: 'found' }; } }
     // a new account's loops wait, as its own intents are held back for its first days
-    if (!byHand && await isFresh(me)) {
+    if (!byHand && !rest && await isFresh(me)) {
       run.why = Sx('SayANewAccountsLoopsStartAfterItsFirstDays98nu', "a new account's {loops} start after its first {} days", LOOPS.fresh);
       if (was && Number(was.creator) === starter) return null;      // it is not run at all while it waits, and that is said once, not every time its time comes: the one view Loops wrote of it says so
-    } else try {
+    } else if (!rest) try {
       if (!byHand) marker = await write(loops.STARTED);
       // What the agent is told, by its writer's authority: Mench's numbers only where the writer holds the superpower of
       // Ideation, since an agent may read no more than the member it answers for.
@@ -199,14 +199,14 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     } catch (e) { run.why = Sx('SayItCouldNotBeRun0nh6', "it could not be run"); console.error('[loops] #' + loop.hashtag + ' was not run: ' + quiet(e)); }
     // a loop that names connections of its writer (Connectors) updates each. An update takes time: each says how it ended, and the view is settled when the last one has
     const ended = new Map(); let settle = () => {};
-    if (!run.why || run.asked.length) try { run.synced = await pms.loop(site, me, await loopRefs(loop.intent), (handle, said, told) => { ended.set(handle, told || { state: 'done' }); return settle(); }, { id: loop.intent, hashtag: loop.hashtag }); }
+    if (!run.why || run.asked.length) try { run.synced = await pms.loop(site, me, rest ? (await mench.entities(q, { named: rest.names }, 'id')).map(u => Number(u.id)) : await loopRefs(loop.intent), (handle, said, told) => { ended.set(handle, told || { state: 'done' }); return settle(); }, { id: loop.intent, hashtag: loop.hashtag }); }
       catch (e) { console.error('[loops] the connections of #' + loop.hashtag + ' were not updated: ' + quiet(e)); }
     // a loop that references @NewModels asks each AI app its writer connected which models their key can use, and adds the new
     // ones
-    if (!run.why) try { const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)); if (nm && (await loopRefs(loop.intent)).includes(nm)) run.scouted = await newModelsRun(site, me, loop); }
+    if (!run.why && !rest) try { const nm = Number(await born.idOf(q, 'NewModels').catch(() => 0)); if (nm && (await loopRefs(loop.intent)).includes(nm)) run.scouted = await newModelsRun(site, me, loop); }
       catch (e) { console.error('[models] #' + loop.hashtag + ' did not look for new models: ' + quiet(e)); run.scouted = { said: '', added: [], found: [], trouble: [Sx('SayNewModelsWereNotLookedForItDidNotWorkThisTim9uxw', "new {models} were not looked for: it did not work this time")] }; }
     // and what else a loop does by itself, by the entities its intent references
-    const refs = run.why ? [] : await loopRefs(loop.intent).catch(() => []), at = refs.length ? await born.idsOf(q, WORKS.map(w => w[0])).catch(() => ({})) : {};
+    const refs = run.why || rest ? [] : await loopRefs(loop.intent).catch(() => []), at = refs.length ? await born.idsOf(q, WORKS.map(w => w[0])).catch(() => ({})) : {};
     for (const [handle, work, undone] of WORKS) if (refs.includes(at[handle.toLowerCase()])) try { run.more = [...(run.more || []), await work(site, me, loop, refs, minute, was ? Number(was.num) : 0)]; }
       catch (e) { console.error('[loops] #' + loop.hashtag + ' did not do the work of @' + handle + ': ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: [e instanceof pub.Say ? e.message : undone()] }]; }
     const told = () => { for (const x of run.synced) if (!x.told && ended.has(x.handle)) x.told = ended.get(x.handle); return loops.outcome(run); };

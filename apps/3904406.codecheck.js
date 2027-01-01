@@ -129,6 +129,8 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
   // whether what this loop changes goes live by itself: it says so by a reference
   const byItself = async (loop, live) => !!live && (await mench.links(q, { intent_in: loop.intent, entity_in: live, entity_out: mench.NONE, intent_out: mench.NONE }, 'id', '', 1)).length > 0;
   const firstLine = s => String(s || '').split('\n')[0];
+  // whose work a commit is, at its foot: the loop, by its address. At GitHub @somebody is somebody else, so nobody is named there by a sign
+  const ranBy = (site, loop) => Sx('SayRunByTheLoopOnMench6ipz', "Run by the {loop} {} on {Mench}", 'https://' + site.host + '/' + loop.hashtag);
   /* The parts of the code to be read now, `most` of them at the most. First those of a file that was not read whole yet, file by file; once there are none, the ones that changed since they were read, the longest
      unread first. What a run read already before a restart cut it off (since its minute, `since`) counts. → { parts, words: path → the file whole } */
   async function unread(client, full, files, loop, check, most, since) {
@@ -186,7 +188,7 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
       }
     };
     const branch = BRANCH + new Date(since).toISOString().slice(0, 16).replace(/\D/g, ''), answers = [];
-    const signed = by => ({ signs: Sx('SayRunByTheLoopOfOnMench6irm', "Run by the {loop} #{} of @{} on {Mench}", loop.hashtag, me.handle) + (by ? '\nCo-Authored-By: ' + by + ' <noreply@' + site.host + '>' : '') });
+    const signed = by => ({ signs: ranBy(site, loop) + (by ? '\nCo-Authored-By: ' + by + ' <noreply@' + site.host + '>' : '') });
     // a few parts at a time, and what each changes is committed at once, so a restart loses no more than the parts it cuts short. The first commit makes the branch; one that GitHub will not take leaves the others
     for (let i = 0; i < parts.length; i += READS.once) for (const a of await Promise.all(parts.slice(i, i + READS.once).map(read))) {
       answers.push(a);
@@ -236,7 +238,7 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
   // live code fails tests since that it passed before. → { found, trouble } where there is something to say of it, else null
   async function settle(site, me, loop, w) {
     const { goesliveoncetested: live, codeonitsway: way } = await ids(), { client, repo } = await repositoryOf(me, loop), full = repo.full_name, base = repo.default_branch, rp = client.rp(full), pull = rp + '/pulls/' + w.pull;
-    const off = () => mench.takeBack(q, site.id, me.id, w.link), old = t => (now() - Date.parse(t)) / HOUR, signs = Sx('SayRunByTheLoopOfOnMench6irm', "Run by the {loop} #{} of @{} on {Mench}", loop.hashtag, me.handle);
+    const off = () => mench.takeBack(q, site.id, me.id, w.link), old = t => (now() - Date.parse(t)) / HOUR, signs = ranBy(site, loop);
     if (!w.sha) {
       const p = await client.call('GET', pull), head = String((p.head && p.head.sha) || ''), url = String(p.html_url || ''), stands = state => client.call('PATCH', pull, { state });
       if (p.state !== 'open' || !(await byItself(loop, live))) { await off(); return null; }      // somebody merged or closed it, or it waits for somebody from now on

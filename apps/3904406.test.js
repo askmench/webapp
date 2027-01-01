@@ -108,12 +108,15 @@ test('a run says it has begun, and what became of one that was cut off (12 Decem
 });
 
 test('a run cut off after its first view is closed with what it had done, and what was not seen', () => {
-  assert.deepStrictEqual(loops.cutLate({ state: 'open', value: 'asked @Claude; updating @GuestyCanada @GuestyUSA' }), { state: 'found',
-    value: 'asked @Claude. Not done: @GuestyCanada @GuestyUSA: the server stopped while they were being updated (a deploy or a restart), so how that ended was not seen here. The update is taken up again by itself' });
-  assert.deepStrictEqual(loops.cutLate({ value: 'Under way: updating @GuestyCanada' }), { state: 'none', value: '@GuestyCanada: the server stopped while it was being updated (a deploy or a restart), so how that ended was not seen here. The update is taken up again by itself' }, 'one written before 22 December too');
+  const two = { state: 'open', value: 'asked @Claude; updating @GuestyCanada @GuestyUSA' };
+  assert.deepStrictEqual([loops.restOf(two), loops.restOf({ value: 'Under way: updating @GuestyCanada' })], [{ did: 'asked @Claude', names: ['GuestyCanada', 'GuestyUSA'] }, { did: '', names: ['GuestyCanada'] }], 'what it was updating is updated once more, and nobody is asked again');
+  assert.deepStrictEqual([loops.goesOn(loops.restOf(two)), loops.cutOn(loops.restOf(two)).state], [two, 'cut'], 'the view of what goes on reads as the one that was cut off did, so it is known again where that is cut off too');
+  assert.deepStrictEqual(loops.cutLate(two), { state: 'found', value: 'asked @Claude. Not done: the update of @GuestyCanada @GuestyUSA did not come to its end: the server stopped each time. The next run updates it again' });
+  assert.strictEqual(loops.cutLate({ value: 'Under way: updating @GuestyCanada' }).state, 'trouble', 'one that did nothing else did not do its work');
   // an email that had gone out: said by the run at once, and never sent a second time
   const sent = loops.soFar({ asked: ['Claude'], did: ['emailed 7 members of @SuperpowerOfIdeation: We are updating our rules'] });
   assert.deepStrictEqual(sent, { state: 'open', value: 'asked @Claude; emailed 7 members of @SuperpowerOfIdeation: We are updating our rules' });
+  assert.strictEqual(loops.restOf(sent), null);
   assert.deepStrictEqual(loops.cutLate(sent), { state: 'found', value: 'asked @Claude; emailed 7 members of @SuperpowerOfIdeation: We are updating our rules. Not done: the server stopped before this run had ended (a deploy or a restart). What it had done is not done a second time' });
   for (const v of [loops.cutLate(sent), loops.cutLate({ state: 'open', value: 'updating @X' })]) assert.ok(!loops.isCut(v) && !loops.isStarted(v) && v.state !== 'open', 'it is how that minute ended');
   assert.deepStrictEqual([loops.isStarted(loops.STARTED), loops.isStarted(sent), loops.isStarted({ value: null })], [true, false, false]);

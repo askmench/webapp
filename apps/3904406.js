@@ -45,6 +45,8 @@ const isCut = v => read(v.value, v.state).cut === true;
 const isStarted = v => { const r = read(v.value, v.state); return r.state === 'open' && (!r.said || r.said === 'started'); };      // still at its first view: nothing it does was seen to be done
 const N = v => Number(v) || 0, at$ = hs => hs.map(h => '@' + h).join(' ');
 const askedSaid = hs => Sx('SayAsked1kxs', "asked {}", at$(hs)), updating = who => Sx('SayUpdating7w2b', "updating {}", who);
+// what a view says while its run goes on: what was done, and the connections still being updated
+const underWay = (did, names = []) => [...did, ...(names.length ? [updating(at$(names))] : [])].join('; ');
 
 // What one run came to. run: { asked: [handles of the AI apps that were asked],
 //   synced: [{ handle, started, said, sent, told: { state, made, changed, intents, interactions, failed, bad: [kinds], error }, lost }],
@@ -60,7 +62,7 @@ function outcome(run) {
     if (!s.started) { if (sent) found.push('@' + s.handle + ': ' + sent); trouble.push(s.said || Sx('SayWasNotUpdated2q04', "{} was not updated", '@' + s.handle)); continue; }
     if (!s.told) {
       if (sent) found.push('@' + s.handle + ': ' + sent);
-      if (s.lost) trouble.push(Sx('SayDidNotSayHowItsUpdateEnded3uak', "{} did not say how its update ended", '@' + s.handle)); else open.push('@' + s.handle);
+      if (s.lost) trouble.push(Sx('SayDidNotSayHowItsUpdateEnded3uak', "{} did not say how its update ended", '@' + s.handle)); else open.push(s.handle);
       continue;
     }
     const t = s.told, bad = (t.bad || []).slice(0, 6);
@@ -80,7 +82,7 @@ function outcome(run) {
   if (!asked.length && !synced.length && !scouted && !(run.more || []).length && !run.why && !(run.did || []).length && !(asked.held || []).some(h => h.stopped)) trouble.push(run.stopped ? Sx('SayNobodyWasAskedOneOfItsWritersOwnRulesKeepsTh4kuh', "nobody was asked: one of its writer's own rules keeps this {intent} from every {AI model}")
     : Sx('SayNobodyWasAskedNoAIModelThisIntentReferencesI9apf', "nobody was asked: no {AI model} this {intent} references is connected with its writer's key, and it names no {connection} of its writer"));
   const cut = s => s.length > 1500 ? s.slice(0, 1499) + '…' : s;
-  if (open.length) return { state: 'open', found, trouble, value: cut([...found, updating(open.join(' '))].join('; ')) };
+  if (open.length) return { state: 'open', found, trouble, value: cut(underWay(found, open)) };
   if (!found.length && !trouble.length) return { state: 'none', found, trouble, value: null };
   if (!found.length) return { state: 'trouble', found, trouble, value: cut(trouble.join('; ')) };
   return { state: 'found', found, trouble, value: cut(trouble.length ? Sx('SayNotDone0hfn', "{}. Not done: {}", found.join('; '), trouble.join('; ')) : found.join('; ')) };
@@ -108,21 +110,26 @@ function read(value, state = '') {
 // A run cut off after its first view. It had said what it had done so far: "asked @Claude; updating @GuestyCanada"
 // (its connections were still being updated when the server stopped), or "asked @Claude; emailed 7 members: …"
 // (the email had gone out and the run had not ended). It is not made again: the AI apps would answer twice and the email
-// would go out twice. An update that was cut short is taken up again by Connectors itself. What is written in place of the
-// unfinished view keeps what the run had done, and says what was not seen or not done.
-function cutLate(v) {
+// would go out twice. Its connections alone are updated once more (restOf), so that the run says how that ended, whatever restarts.
+/** What is left of an unfinished view: what the run had done, and the connections it was still updating; null where it was updating none @returns {{ did: string, names: string[] } | null} */
+function restOf(v) {
   // (the connections still being updated are the last thing an unfinished view names: "…; updating @A @B", see outcome)
-  const parts = read(v.value, v.state).said.split('; '), tail = parts[parts.length - 1] || '', names = (/(@\S+(?: @\S+)*)$/.exec(tail) || [])[1] || '', up = !!names && [updating(names), 'updating ' + names].includes(tail);
-  const did = (up ? parts.slice(0, -1) : parts).join('; ').trim(), who = up ? names : '';
-  const lost = !who ? Sx('SayTheServerStoppedBeforeThisRunHadEndedADeploy48hs', "the server stopped before this run had ended (a deploy or a restart). What it had done is not done a second time")
-    : who.includes(' ') ? Sx('SayTheServerStoppedWhileTheyWereBeingUpdatedADe6gqf', "{}: the server stopped while they were being updated (a deploy or a restart), so how that ended was not seen here. The update is taken up again by itself", who)
-    : Sx('SayTheServerStoppedWhileItWasBeingUpdatedADeplo5jpd', "{}: the server stopped while it was being updated (a deploy or a restart), so how that ended was not seen here. The update is taken up again by itself", who);
+  const parts = read(v.value, v.state).said.split('; '), tail = parts[parts.length - 1] || '', names = (/(@\S+(?: @\S+)*)$/.exec(tail) || [])[1] || '';
+  return names && [updating(names), 'updating ' + names].includes(tail) ? { did: parts.slice(0, -1).join('; ').trim(), names: names.split(' ').map(h => h.slice(1)) } : null;
+}
+// what stands in place of the unfinished view while its connections are updated once more; and the first view of that
+const cutOn = rest => ({ state: 'cut', value: Sx('SayTheServerStoppedDuringTheUpdateOfADeployOrAR3d9p', "the server stopped during the update of {} (a deploy or a restart). That update is begun again", at$(rest.names)) });
+const goesOn = rest => ({ state: 'open', value: underWay(rest.did ? [rest.did] : [], rest.names) });
+// What is written in its place where it does not go on: what the run had done, and what was not seen or not done.
+function cutLate(v) {
+  const rest = restOf(v), did = rest ? rest.did : read(v.value, v.state).said.trim();
+  const lost = !rest ? Sx('SayTheServerStoppedBeforeThisRunHadEndedADeploy48hs', "the server stopped before this run had ended (a deploy or a restart). What it had done is not done a second time")
+    : Sx('SayTheUpdateOfDidNotComeToItsEndTheServerStoppe3c5k', "the update of {} did not come to its end: the server stopped each time. The next run updates it again", at$(rest.names));
   const out = did ? Sx('SayNotDone0hfn', "{}. Not done: {}", did, lost) : lost;
-  // (an update that goes on by itself is no trouble: what it finds stands on the connection)
-  return { state: did ? 'found' : who ? 'none' : 'trouble', value: out.length > 1500 ? out.slice(0, 1499) + '…' : out };
+  return { state: did ? 'found' : 'trouble', value: out.length > 1500 ? out.slice(0, 1499) + '…' : out };
 }
 // what a run that goes on says it has done so far: its view until its end replaces it (see cutLate)
-const soFar = run => ({ state: 'open', value: [...((run.asked || []).length ? [askedSaid(run.asked)] : []), ...(run.did || [])].join('; ') });
+const soFar = run => ({ state: 'open', value: underWay([...((run.asked || []).length ? [askedSaid(run.asked)] : []), ...(run.did || [])]) });
 
 // Which references make a loop a loop of an app. The app's own entity does, and so does an entity that does the app's work
 // inside a loop. @PaceReading reads the market for Pace Report, and @NewModels fills All Models. The loop that imports new models is not made to
@@ -135,4 +142,4 @@ const about = app => [String(app), ...(WORKS_FOR[String(app).toLowerCase()] || [
 /** the same the other way: the apps whose work these entities do, by the handles all of them were born with @type {(births: string[]) => string[]} */
 const worksFor = births => { const of = new Set(births.map(b => b.toLowerCase())); return Object.keys(WORKS_FOR).filter(app => WORKS_FOR[app].some(b => of.has(b.toLowerCase()))); };
 
-module.exports = { STATES, SECONDS, BY_HAND, CUT, STARTED, asWords, cutOff, leftCut, cutLate, soFar, isCut, isStarted, outcome, read, about, worksFor };
+module.exports = { STATES, SECONDS, BY_HAND, CUT, STARTED, asWords, cutOff, leftCut, cutLate, restOf, cutOn, goesOn, soFar, isCut, isStarted, outcome, read, about, worksFor };

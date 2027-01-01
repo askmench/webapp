@@ -50,11 +50,11 @@ function world({ list = LOOPS() } = {}) {
     s.clock = clockOf({ now: () => w.now, log: line => w.logs.push(name + ' ' + line), claims, cron, loops, open: 190, stopping: () => s.stop,
       loopsOf: async () => w.list, lastOf: L.lastOf, pausedOf: async () => w.paused, floorOf: async loop => { w.floored = (w.floored || 0) + 1; return w.floors.get(loop.intent) || 0; }, cutsOf: L.cutsOf,
       writeCut: async (loop, view, value) => { L.write(loop.intent, view.num, value, view.id); },
-      run: async (loop, minute, { done }) => {
+      run: async (loop, minute, { done, rest }) => {
         const last = (await L.lastOf([loop.intent])).get(loop.intent);
         if (last && last.num >= minute) return null;
-        const first = L.write(loop.intent, minute, loops.STARTED);
-        s.began.push(loop.hashtag + ' ' + (minute - M0));
+        const first = L.write(loop.intent, minute, rest ? loops.goesOn(rest) : loops.STARTED);
+        s.began.push(loop.hashtag + ' ' + (minute - M0) + (rest ? ' goes on: ' + rest.names.join(' ') : ''));
         if (slow) await new Promise(go => s.gates.push(go));       // the work: ends when the test lets it
         if (s.dead) return new Promise(() => {});                  // a server that stopped writes nothing more
         L.write(loop.intent, minute, s.says ? { state: 'found', value: s.says } : null, first);
@@ -159,21 +159,24 @@ const test = async (name, f) => { try { await f(); passed++; } catch (e) { conso
     assert.deepStrictEqual(last.began, ['Morning ' + (2 + 24 * 60)], 'it runs again when its time next comes');
   });
 
-  await test('a run cut off while its connections were being updated is closed with what it had done, and is not made again', async () => {
-    const w = world({ list: [LOOPS()[0]] }), b = w.server('b');
+  await test('a run cut off while its connections were being updated goes on with those, asks nobody again, and says how it ended', async () => {
+    const w = world({ list: [LOOPS()[0]] }), b = w.server('b'), two = { state: 'open', value: 'asked @Claude; updating @GuestyCanada @GuestyUSA' }; b.says = 'asked @Claude; @GuestyCanada: 12 changed';
     // the server before this one asked @Claude, began two updates, said so, and stopped: its view is under way, its claim is free
-    w.L.write(1, M0 + 2, { state: 'open', value: 'asked @Claude; updating @GuestyCanada @GuestyUSA' });
-    w.at(M0 + 3); await b.look();
-    assert.strictEqual(await b.settle(), 'closed #Morning, cut off after it had done its part');
-    assert.deepStrictEqual(b.began, [], 'the AI apps are not asked a second time');
-    assert.deepStrictEqual(w.L.of(1), [(M0 + 2) + ': (found) asked @Claude. Not done: @GuestyCanada @GuestyUSA: the server stopped while they were being updated (a deploy or a restart), so how that ended was not seen here. The update is taken up again by itself']);
-    assert.ok(w.logs.some(l => /#Morning: its run of .* was cut off after its first part was done.*not run again/.test(l)));
+    w.L.write(1, M0 + 2, two);
+    w.at(M0 + 3); await b.look(); await b.settle();
+    assert.deepStrictEqual(b.began, ['Morning 2 goes on: GuestyCanada GuestyUSA'], 'what it was updating, and nothing else of the run');
+    assert.deepStrictEqual(w.L.of(1), [(M0 + 2) + ': ' + told(loops.cutOn(loops.restOf(two))), (M0 + 2) + ': (found) asked @Claude; @GuestyCanada: 12 changed'], 'how it ended stands on the loop');
+    assert.ok(w.logs.some(l => /#Morning: its run of .* was cut off, the server running it stopped: what it was updating is updated again/.test(l)));
+    // one that every restart cuts short is closed, with what it had done
+    const often = world({ list: [LOOPS()[0]] }), begins = async minute => { const s = often.server('s' + minute, { slow: true }); often.at(M0 + minute); await s.look(); await until(() => s.began.length === 1); s.die(); };
+    often.L.write(1, M0 + 2, two); await begins(3); await begins(4); const last = often.server('last'); often.at(M0 + 5); await last.look();
+    assert.strictEqual(await last.settle(), 'closed #Morning, cut off after it had done its part'); assert.deepStrictEqual(last.began, []); assert.strictEqual(often.L.of(1).length, 3); assert.match(often.L.of(1)[2], /\(found\) asked @Claude\. Not done: the update of @GuestyCanada @GuestyUSA did not come to its end/);
     // a run whose email had gone out says so at once (loopRun): cut off after that, nobody is written to twice
     // (loops.soFar, and what is written in its place: 3904406.test.js)
-    w.at(M0 + 4); await b.look(); await b.clock.idle();
-    assert.deepStrictEqual(b.began, []); assert.strictEqual(w.L.of(1).length, 1);
-    w.at(M0 + 2 + 24 * 60); await b.look(); await b.clock.idle();
-    assert.deepStrictEqual(b.began, ['Morning ' + (2 + 24 * 60)], 'it runs again when its time next comes');
+    const c = world({ list: [LOOPS()[0]] }), d = c.server('d'); c.L.write(1, M0 + 2, loops.soFar({ asked: ['Claude'], did: ['emailed 7 members'] })); c.at(M0 + 3); await d.look();
+    assert.strictEqual(await d.settle(), 'closed #Morning, cut off after it had done its part'); assert.deepStrictEqual(d.began, []); assert.strictEqual(c.L.of(1).length, 1); assert.ok(c.logs.some(l => /was cut off after its first part was done.*not run again/.test(l)));
+    c.at(M0 + 2 + 24 * 60); await d.look(); await d.clock.idle();
+    assert.deepStrictEqual(d.began, ['Morning ' + (2 + 24 * 60)], 'it runs again when its time next comes');
   });
 
   await test('a run that goes on after it returns keeps its claim until it says it has ended, and is not taken for cut off', async () => {

@@ -47,7 +47,7 @@ const took = ms => (ms < 1000 ? Sx('SayMs502x', "{} ms", Math.max(0, Math.round(
 //   floorOf(loop)        → the minute up to which the loop is owed nothing
 //   cutsOf(loop, num)    → how many times the run of that minute was already found cut off
 //   writeCut(loop, view, { state, value })  writes what became of an unfinished view, in its place
-//   run(loop, minute, { done })  makes the run → null (not made: another server had), or { open } (open: it goes on after
+//   run(loop, minute, { done, rest })  makes the run, or what is left of one that was cut off (rest, as loops.restOf says it) → null (not made: another server had), or { open } (open: it goes on after
 //                        this returns, and calls done() when it ends)
 module.exports = ({ now = Date.now, log = () => {}, error = null, quiet = e => String((e && e.message) || e).slice(0, 240), claims, cron, loops, open: OPEN = 190,
   ready = () => true, stopping = () => false, loopsOf, lastOf, pausedOf = async () => new Map(), floorOf = async () => 0, cutsOf, writeCut, run }) => {
@@ -89,32 +89,31 @@ module.exports = ({ now = Date.now, log = () => {}, error = null, quiet = e => S
         if (stopping()) continue;                            // the server was asked to stop: nothing is begun now, and the next server finds it owed
         const key = keyOf(loop.intent);
         if (!(await claims.take(key))) continue;             // it is being run now, here or on another server
-        let keep = false, owed = found, again = 0;
+        let keep = false, owed = found, again = 0, rest = null;
         try {
           const mine = runs.get(loop.intent); if (mine) mine.began = now();
           if (open) {
             // under way, and nobody has it. Looked at once more now that it is ours: its server may just have ended it
             const fresh = (await lastOf([loop.intent])).get(loop.intent);
             if (!fresh || fresh.id !== v.id) continue;
-            if (!loops.isStarted(v)) {
-              // Past its first view: what the loop asks was asked (its connections were being updated when the server
-              // stopped, or its email had gone out). Asking again would have every AI answer twice and the email go out
-              // twice, and an update is taken up again by Connectors itself: the view is closed with what the run had
-              // done, and the run is not made again.
+            // Past its first view: what the loop asks was asked (its connections were being updated when the server stopped, or its email had gone out). Asking again would have every AI answer twice and the
+            // email go out twice, so that is not done again. What it was still updating is, and the run says how that ended: updating twice does no harm.
+            rest = loops.isStarted(v) ? null : loops.restOf(v);
+            const cut = Number(await cutsOf(loop, v.num)) || 0, left = cut >= CLOCK.again;
+            if (!loops.isStarted(v) && (!rest || left)) {
               await writeCut(loop, v, loops.cutLate(v));
               state.cut++; state.did.push(Sx('SayClosedCutOffAfterItHadDoneItsPart0lcv', "closed #{}, cut off after it had done its part", loop.hashtag));
-              log('[loops] #' + loop.hashtag + ': its run of ' + at(v.num) + ' was cut off after its first part was done, the server running it stopped: not run again (what it asks was asked), and an update that was cut short goes on by itself');
+              log('[loops] #' + loop.hashtag + ': its run of ' + at(v.num) + ' was cut off after its first part was done, the server running it stopped: not run again (what it asks was asked)');
               continue;
             }
-            const cut = Number(await cutsOf(loop, v.num)) || 0, left = cut >= CLOCK.again;
             // what became of the unfinished view is written in its place, as the view of a run whose time came is
-            await writeCut(loop, v, left ? loops.leftCut(cut + 1) : loops.cutOff());
+            await writeCut(loop, v, left ? loops.leftCut(cut + 1) : rest ? loops.cutOn(rest) : loops.cutOff());
             state.cut++;
-            log('[loops] #' + loop.hashtag + ': its run of ' + at(v.num) + ' was cut off, the server running it stopped' + (left ? ' (' + (cut + 1) + ' times for that minute): left until its next time' : ': run again now'));
+            log('[loops] #' + loop.hashtag + ': its run of ' + at(v.num) + ' was cut off, the server running it stopped' + (left ? ' (' + (cut + 1) + ' times for that minute): left until its next time' : rest ? ': what it was updating is updated again' : ': run again now'));
             if (left) { state.did.push(Sx('SayLeftAfterItWasCutOffTimes8kwp', "left #{} after it was cut off {} times", loop.hashtag, cut + 1)); continue; }
             owed = v.num; again = cut + 1;
           }
-          const began = now(), r = await run(loop, owed, { done: () => { claims.free(key).catch(() => {}); } });
+          const began = now(), r = await run(loop, owed, { done: () => { claims.free(key).catch(() => {}); }, rest });
           keep = !!(r && r.open);                              // it goes on (a connection being updated): the claim is its own to free when it ends
           if (!r) continue;
           // what the turn of @JobLoops that comes after says: which loop, and how long its run took (the turn itself only reports it)
