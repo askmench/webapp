@@ -47,8 +47,9 @@ t('the file it makes starts the schema in an empty database and loads the intera
   };
   const q = async sql => /FROM mench\.active_entities u$/.test(sql.trim()) ? rows.entities : /SELECT id, entity_creator AS creator FROM mench\.interactions/.test(sql) ? [{ id: 2738, creator: 1 }, { id: 4230, creator: 1 }]
     : /SELECT id, version FROM mench\.active_entities/.test(sql) ? [{ id: 2738, version: 2738 }, { id: 4230, version: 4230 }] : /FROM mench\.interactions c WHERE c\.id = ANY/.test(sql) ? rows.interactions : [];
-  const fork = f({ q, born: { BORN: () => "'x'", idsOf: async () => ({}), idOf: async () => 0 }, HOME: 2738, INCLUDE: 4230, FOLLOW: 1, ACTIVE: 2, NOTIFY: 3, CONTACTS: [4], SECRET: [5], KINDS: [], LIMITS: [], privateFields: async () => new Set(), hiddenTypes: async () => new Set() });
-  const { sql, about } = await fork.get();
+  let asked = 0, behind = 0; const fork = f({ q: async (...a) => { asked++; return q(...a); }, behind: work => { behind++; return work(); }, born: { BORN: () => "'x'", idsOf: async () => ({}), idOf: async () => 0 }, HOME: 2738, INCLUDE: 4230, FOLLOW: 1, ACTIVE: 2, NOTIFY: 3, CONTACTS: [4], SECRET: [5], KINDS: [], LIMITS: [], privateFields: async () => new Set(), hiddenTypes: async () => new Set() });
+  const looked = fork.about(); assert.match(looked.file, /^mench-basic-\d{4}-\d\d-\d\d\.sql$/); assert.deepStrictEqual([looked.made, asked, behind], [undefined, 0, 0], 'whoever looks at the page has no file made');
+  const { sql, about } = await fork.get(); assert.deepStrictEqual([fork.about().entities, fork.about().file, behind], [2, looked.file, 1], 'and whoever downloads it does, as work nobody else waits for');
   assert.ok(sql.includes('CREATE SCHEMA mench;') && sql.includes('COPY mench.interactions') && /\nCOMMIT;\n$/.test(sql));
   assert.ok(sql.indexOf('CREATE SCHEMA') < sql.indexOf('COPY mench.interactions') && sql.indexOf('\\.') < sql.indexOf('INSERT INTO mench.active_entities'));
   assert.ok(sql.includes('@Include') && !sql.includes('somebody'), 'an entity the code does not name is not in it');

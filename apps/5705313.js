@@ -24,10 +24,10 @@
 //                versions between are left out: the earlier platform once let two entities hold one handle while it moved from one to the other, which a replay
 //                of every version would refuse. The caches are written from the last state, not replayed.
 //
-// The file is made from Mench as it is, at most once in six hours, and kept until then: GET /fork.sql gives it,
-// /api/fork says what is in it.
+// The file is made from Mench as it is, for whoever asks for it (GET /fork.sql), and given out again for half an hour. That takes the database a quarter of a minute and more, so it is done as work
+// nobody waits for does it (`behind`, server.js), and whoever only looks at the page starts none: /api/fork says what the last one held, where one was made.
 'use strict';
-const mench = require('../interactions'), { made } = require('../memory'), { picture } = require('./3898679.pictures');
+const mench = require('../interactions'), { made, apart } = require('../memory'), { picture } = require('./3898679.pictures');
 const { under } = require('../db/keep');                      // the schema under a postfix
 const { isRef } = require('../listed');
 const fs = require('fs'), path = require('path');
@@ -110,8 +110,8 @@ const MARKS = ['GenieLaw', 'GuestWants', 'GenieRules', 'AppPage'], SKILL = 'Skil
 const OF_A_SITE = ['GenieFinishesTheJob', 'PrivacyPolicy', 'TermsofService'], MENU = 'SiteLeftMenus';
 const COLUMNS = ['id', 'time', 'entity_domain', 'entity_creator', 'entity_type', 'entity_in', 'entity_out', 'intent_in', 'intent_out', 'num', 'replaces', 'value'];
 
-module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY, CONTACTS, SECRET, KINDS, LIMITS, DOMAINS = 0, GUEST = ID.GUEST, ENTITY = ID.ENTITY, privateFields, hiddenTypes, skills = () => [], makers = async () => [], sites = async () => [], email = x => x, phone = x => x, build: commit = '', log = () => {} }) => {
-  const N = Number, S$ = x => String(x); let coded = null;      // (coded: what the code names, read from its files once: it does not change while it runs)
+module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY, CONTACTS, SECRET, KINDS, LIMITS, DOMAINS = 0, GUEST = ID.GUEST, ENTITY = ID.ENTITY, privateFields, hiddenTypes, skills = () => [], makers = async () => [], sites = async () => [], email = x => x, phone = x => x, build: commit = '', behind = work => work(), log = () => {} }) => {
+  const N = Number, S$ = x => String(x); let coded = null, last = null;      // (coded: what the code names, read from its files once: it does not change while it runs; last: what the basic file held that was made last)
 
   /* The intents an app reads by a mark (MARKS), those the agents everybody may ask are told, and the skills that answer one of them by replying to it: what whoever runs Mench wrote. `agents`: the ids of these agents; `own`: sites that
      go along, each with what its home page and its footer say and every intent it wrote itself. Whether one is open to everyone is looked at with the skills, in `basic` */
@@ -230,9 +230,8 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
 
   async function make(site = null) {
     const t0 = Date.now(), b = await basic(site ? [N(site.id)] : [], true), interactions = b.interactions, dropped = b.left;
-    const day = new Date().toISOString().slice(0, 10);
-    const about = { made: new Date().toISOString(), day, build: commit || undefined, entities: b.entities, intents: b.intents, links: b.links, interactions: interactions.length, left: dropped,
-      people: b.people, ...(site ? { site: site.handle } : {}), file: 'mench-' + (site ? site.handle.toLowerCase() : 'basic') + '-' + day + '.sql' };
+    const about = { made: new Date().toISOString(), build: commit || undefined, entities: b.entities, intents: b.intents, links: b.links, interactions: interactions.length, left: dropped,
+      people: b.people, ...(site ? { site: site.handle } : {}), file: fileOf(site) };
     const schema = fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8');
     const head = [
       Sx('SayABasicMenchTheSchemaAndTheEntitiesTheCodeNee45ur', "A basic {Mench}: the schema and the {entities} the code needs, to start {a Mench} of your own on an empty {PostgreSQL} database."),
@@ -246,13 +245,14 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
     parts.push(Buffer.from(['\\.', '-- the three caches, from the last state of the interactions (mench.rebuild() replays them, which this needs no more), and the next interaction number', ...CACHES, 'COMMIT;', ''].join('\n')));
     const sql = Buffer.concat(parts); about.bytes = sql.length;
     log('the basic Mench' + (site ? ' with @' + site.handle : '') + ': ' + about.entities + ' entities, ' + about.intents + ' intents, ' + about.links + ' links (' + dropped + ' left out), ' + Math.round(about.bytes / 1024) + ' KB, in ' + (Date.now() - t0) + ' ms');
-    return { sql, about };
+    if (!site) last = about; return { sql, about };
   }
 
-  // The file as it was last made, while a new one is made where anything was written since. `of`: the handle of a site of this Mench that is to go along; null where there is none of that name
+  const fileOf = site => 'mench-' + (site ? site.handle.toLowerCase() : 'basic') + '-' + new Date().toISOString().slice(0, 10) + '.sql', LASTS = 1800000;
+  // The file, one that was made within the half hour or a new one. `of`: the handle of a site of this Mench that is to go along; null where there is none of that name
   async function get(of = '') {
     const want = String(of || '').replace(/^@/, '').toLowerCase(), site = want ? (await sites()).find(x => N(x.id) !== N(HOME) && String(x.handle).toLowerCase() === want) : null; if (want && !site) return null;
-    return made('the basic Mench, as a file' + (site ? ', with site ' + site.id : ''), () => make(site), { behind: true });
+    return made('the basic Mench, as a file' + (site ? ', with site ' + site.id : ''), () => behind(() => apart(() => make(site))), { names: () => [], lasts: LASTS });
   }
   /* ---------- a fork inside this database ----------
      "Update the fork app to allow for a new postfix to be added, which is going to be a required postfix ... recreate all
@@ -332,6 +332,6 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
       return say(Sx('SayTheForkWasNotMadeAndNothingWasLeftBehind7eri', "The {fork} was not made, and nothing was left behind: {}", (String(err.message).slice(0, 200))));
     } finally { client.release(); }
   }
-  return { get, about: async of => { const f = await get(of); return f && f.about; }, inside, forks, under, domains: async () => (await sites()).flatMap(x => String(x.hosts || '').split(/[\s,]+/).filter(Boolean).map(hst => ({ host: hst, site: x.name }))) };
+  return { get, about: () => ({ file: fileOf(), ...last }), inside, forks, under, domains: async () => (await sites()).flatMap(x => String(x.hosts || '').split(/[\s,]+/).filter(Boolean).map(hst => ({ host: hst, site: x.name }))) };
 };
 Object.assign(module.exports, { namesInCode, PERSONAL, cell, WHOLE });

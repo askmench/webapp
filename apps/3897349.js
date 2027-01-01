@@ -40,9 +40,11 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
   const trending = async (site, hiddenFrom) => filterTrend(await made('what trends on site ' + site.id, () => trendFresh(site), { behind: true, lasts: TWO_MINUTES }), hiddenFrom);
   // What counts, and how much one of each is worth, is a list on Mench (@WhatMakesAnIntentTrend): the types of link under it, each with a number
   async function trendFresh(site) {
-    const list = await born.idOf(q, 'WhatMakesAnIntentTrend'), W8 = new Map((await entities.under(q, list)).map(x => [x.id, Number(x.value)]).filter(([, n]) => n > 0)), since = `c.time > now() - interval '${Number(TREND.hours)} hours'`;
-    const read = async own => q(`SELECT coalesce(l.intent_out, l.intent_in) AS intent, l.entity_type AS type, count(*) AS n FROM mench.interactions c JOIN mench.active_links l ON l.id = c.id
-        WHERE ${since} AND l.entity_type = ANY($1) AND ${MEANT} AND (l.intent_out IS NOT NULL OR l.intent_in IS NOT NULL)${own ? ' AND c.entity_domain = $2' : ''} GROUP BY 1, 2`, own ? [[...W8.keys()], site.id] : [[...W8.keys()]]);
+    const list = await born.idOf(q, 'WhatMakesAnIntentTrend'), W8 = new Map((await entities.under(q, list)).map(x => [x.id, Number(x.value)]).filter(([, n]) => n > 0));
+    // interactions are numbered as they are written, so those of these hours begin at the first of them: only what stands from there on is read, and of an import of a hundred thousand nothing else
+    const [first] = await mench.interactions(q, { if: `c.time > now() - interval '${Number(TREND.hours)} hours'` }, 'c.id', 'c.time, c.id', 1); if (!first) return { intents: [], tags: [] };
+    const read = async own => q(`SELECT coalesce(l.intent_out, l.intent_in) AS intent, l.entity_type AS type, count(*) AS n FROM mench.active_links l${own ? ' JOIN mench.interactions c ON c.id = l.id AND c.entity_domain = $3' : ''}
+        WHERE l.id >= $2 AND l.entity_type = ANY($1) AND ${MEANT} AND (l.intent_out IS NOT NULL OR l.intent_in IS NOT NULL) GROUP BY 1, 2`, [[...W8.keys()], first.id, ...(own ? [site.id] : [])]);
     let rows = await read(true);
     if (new Set(rows.map(r => r.intent)).size < 8) rows = await read(false);
     const score = new Map();
@@ -52,10 +54,13 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     const ok = score.size ? await q(`SELECT p.id, p.entity_creator AS creator FROM mench.active_intents p WHERE p.id = ANY($3) AND p.body IS NOT NULL AND ${IS_OPEN('p', '$1')} AND ${TELLS('p', '$4')}
         AND NOT EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_in = p.id AND r.intent_out IS NOT NULL AND r.entity_type = ANY($2))`, [LIMITS, REPLIES, [...score.keys()], out]) : [];
     const intents = ok.map(r => ({ id: Number(r.id), by: Number(r.creator), n: score.get(Number(r.id)) })).sort((a, b) => b.n - a.n || b.id - a.id).slice(0, 400);
-    // the hashtags referenced most, by intents anybody can read: what somebody wrote for a few does not show in a number either
-    const tags = await q(`SELECT p.hashtag, ${TITLE('p.body')} AS title, count(DISTINCT l.intent_in) AS n FROM mench.interactions c JOIN mench.active_links l ON l.id = c.id JOIN mench.active_intents p ON p.id = l.intent_out JOIN mench.active_intents b ON b.id = l.intent_in
-        WHERE ${since} AND l.entity_out IS NULL AND l.intent_in <> l.intent_out AND ${['p', 'b'].map(x => IS_OPEN(x, '$1') + ' AND ' + TELLS(x, '$2')).join(' AND ')}
-        GROUP BY 1, 2 HAVING count(DISTINCT l.intent_in) > 1 ORDER BY 3 DESC, 1 LIMIT 8`, [LIMITS, out]).catch(e => { console.error('[trending] the hashtags were not read: ' + (e && e.message)); return []; });
+    // the hashtags referenced most, by intents anybody can read: what somebody wrote for a few does not show in a number either. (Which were referenced twice at all is asked first: most of what is written in a day
+    // is referenced once, or is a message to a guest, and who may read each took the database nine seconds)
+    const tags = await q(`WITH t AS MATERIALIZED (SELECT DISTINCT l.intent_out AS p, l.intent_in AS b FROM mench.active_links l WHERE l.id >= $3 AND l.entity_out IS NULL AND l.intent_in IS NOT NULL AND l.intent_out IS NOT NULL AND l.intent_in <> l.intent_out),
+          twice AS MATERIALIZED (SELECT t.p FROM t GROUP BY 1 HAVING count(*) > 1)
+        SELECT p.hashtag, ${TITLE('p.body')} AS title, count(*) AS n FROM twice JOIN mench.active_intents p ON p.id = twice.p JOIN t ON t.p = twice.p JOIN mench.active_intents b ON b.id = t.b
+        WHERE ${['p', 'b'].map(x => IS_OPEN(x, '$1') + ' AND ' + TELLS(x, '$2')).join(' AND ')}
+        GROUP BY 1, 2 HAVING count(*) > 1 ORDER BY 3 DESC, 1 LIMIT 8`, [LIMITS, out, first.id]).catch(e => { console.error('[trending] the hashtags were not read: ' + (e && e.message)); return []; });
     return { intents, tags: tags.map(t => ({ hashtag: t.hashtag, title: t.title || '', count: Number(t.n) })) };
   }
   function filterTrend(m, hiddenFrom) {

@@ -24,9 +24,9 @@ const errors = require('./apps/3904955.errors')(), sayError = console.error;
 console.error = (...said) => { sayError.apply(console, said); errors.heard(...said); };
 
 /* ---------- the database ---------- */
-let pool = null, firstPool = null, pagePool = null, ownPool = null, workPool = null, countPool = null, slowPool = null, answerPool = null;
+let pool = null, firstPool = null, pagePool = null, ownPool = null, workPool = null, behindPool = null, countPool = null, slowPool = null, answerPool = null;
 const COUNT_MOST = 4000;                                     // how long a count on a page may take, in milliseconds
-const reading = new (require('node:async_hooks').AsyncLocalStorage)();      // what the work in hand answers, where it only reads (GET): 'first', 'page' or 'own' (laneOf, below), and '' where it is no such thing
+const reading = new (require('node:async_hooks').AsyncLocalStorage)();      // what the work in hand answers, where it only reads (GET): 'first', 'page' or 'own' (laneOf, below), 'behind' for what nobody waits for, and '' where it is no such thing
 if (process.env.DATABASE_URL) {
   const { Pool } = require('pg');
   const url = process.env.DATABASE_URL, ssl = /render\.com/.test(url) ? { rejectUnauthorized: false } : false;
@@ -35,6 +35,9 @@ if (process.env.DATABASE_URL) {
   // And where a server stops with its whole machine, as one does at each update, the database is not told: what it was asked went on, and the answer waited a quarter of an hour for
   // somebody to take it. So PostgreSQL looks every ten seconds whether whoever asked is there, and lets go of a connection nobody has answered on for a minute or two.
   const options = '-c jit=off -c client_connection_check_interval=10000 -c tcp_user_timeout=60000 -c tcp_keepalives_idle=60 -c tcp_keepalives_interval=20 -c tcp_keepalives_count=3';
+  // To a question that reads much PostgreSQL gives two helpers of its own, and two such questions at once take every processor the database has: whoever opened a page then waited four seconds for what takes a fifth of one.
+  // So what nobody waits for is answered with no helpers: each question of it takes one processor, and the others are there for the pages.
+  const alone = options + ' -c max_parallel_workers_per_gather=0';
   // No question runs without a limit. What is written, and what works by itself, has five minutes: the longest there was took ten
   // seconds. And a change that was begun and is left open for two lets go of what it holds, Mench's one writer first. What
   // needs longer says so itself (making an index, db/keep.js; reading all of Mench, apps/3445693.js; a fork,
@@ -58,13 +61,16 @@ if (process.env.DATABASE_URL) {
   firstPool = heard(new Pool({ connectionString: url, max: 3, ssl, options, ...open, statement_timeout: 30000, connectionTimeoutMillis: 30000 }));
   applayer.track(firstPool);
   // And what this server asks itself, once it is started, has four: Mench Tests opens two hundred pages in half a minute, right after every update, and nobody is to wait behind that.
-  ownPool = heard(new Pool({ connectionString: url, max: 4, ssl, options, ...open, statement_timeout: 30000, connectionTimeoutMillis: 30000 }));
+  ownPool = heard(new Pool({ connectionString: url, max: 4, ssl, options: alone, ...open, statement_timeout: 30000, connectionTimeoutMillis: 30000 }));
   applayer.track(ownPool);
   // What is read by whoever writes, and by what works by itself, has six more. All who write wait for Mench's one writer lock and hold a connection meanwhile. Where
   // the one who has the lock (together.js) then asked for something through those same connections, it waited for the others and they for it, until the database
   // ended it two minutes later, and nobody could write meanwhile. So no question waits behind who writes.
-  workPool = heard(new Pool({ connectionString: url, max: 6, ssl, options, ...open, statement_timeout: 300000, connectionTimeoutMillis: 120000 }));
+  workPool = heard(new Pool({ connectionString: url, max: 6, ssl, options: alone, ...open, statement_timeout: 300000, connectionTimeoutMillis: 120000 }));
   applayer.track(workPool);
+  // What is made again behind whoever asked (memory.js, `behind`), and what takes long and is asked for seldom, such as the file of the app Fork, has two: they are handed out as they were meanwhile, so nobody waits for them
+  behindPool = heard(new Pool({ connectionString: url, max: 2, ssl, options: alone, ...open, statement_timeout: 120000, connectionTimeoutMillis: 120000 }));
+  applayer.track(behindPool);
   // and its counts through four more, each stopped after four seconds (counted, below)
   countPool = heard(new Pool({ connectionString: url, max: 4, ssl, options, statement_timeout: COUNT_MOST, connectionTimeoutMillis: 30000 }));
   // One page reads Mench itself, the one large table, narrowed however its reader asks (see interactions, below). It does so
@@ -78,8 +84,9 @@ if (process.env.DATABASE_URL) {
   applayer.track(answerPool);
 }
 const asking = (sql, args) => { const { took } = reader.getStore() || {}; return took ? took.asks(sql, args) : () => {}; };      // one more question of a page whose time was asked for (apps/6172865.timed.js)
+const behind = work => reading.run('behind', work);          // work nobody waits for: what it reads goes through two connections of its own
 const asOne = a => (Array.isArray(a) && a.length > 50 && a.every(Number.isSafeInteger) ? '{' + a.join(',') + '}' : a);      // (a long list of numbers as the database reads it: left to its driver each is quoted by itself, and some lists have thirty thousand)
-const ask = async (sql, args = []) => { const at = Date.now(), via = applayer.writes(sql) ? pool : { first: firstPool, page: pagePool, own: ownPool }[reading.getStore()] || workPool, line = via.idleCount || via.totalCount < via.options.max ? 0 : via.waitingCount + 1;
+const ask = async (sql, args = []) => { const at = Date.now(), via = applayer.writes(sql) ? pool : { first: firstPool, page: pagePool, own: ownPool, behind: behindPool }[reading.getStore()] || workPool, line = via.idleCount || via.totalCount < via.options.max ? 0 : via.waitingCount + 1;
   const had = asking(sql, args);
   try { return (await via.query(sql, args.map(asOne))).rows; } finally { had(); if (Date.now() - at > 3000) slow(sql, Date.now() - at, line); } };      // the database itself; line: its place among the questions that waited for a connection
 // A count on a page. Nothing on a page needs it to be read, and on an entity with a great deal under it one can take minutes:
@@ -115,7 +122,7 @@ const harness = require('./apps/5705434');               // the harness as Mench
 const colors = require('./apps/7888518');                           // the colors it is drawn in, the same way
 const firstPictures = require('./apps/3898679.pictures');           // what something new looks like where nobody chose a picture
 const warns = require('./apps/7949897');                             // what is late, what ends soon and what asks to be looked at, by rules on Mench
-const memory = require('./memory'), kept = memory.use(memory({ q: ask, told: () => settled(applayer.mine()), aside: work => (reading.getStore() === 'first' ? reading.run('page', work) : work()), log: line => console.log('[memory] ' + line) })), { made } = memory, q = kept.asks;
+const memory = require('./memory'), kept = memory.use(memory({ q: ask, told: () => settled(applayer.mine()), aside: behind, log: line => console.log('[memory] ' + line) })), { made } = memory, q = kept.asks;
 const emoji = require('./apps/7755079')({ q, pool });      // every emoji, an entity under its group
 const { iconFor } = require('./apps/3898679.iconfor');           // an icon for a thing by its name, where no emoji is called that
 // Claims (apps/6172865.claims.js): what this server is doing that no other may do meanwhile (a loop being run, a background job that is
@@ -483,9 +490,9 @@ const menuCount = menuNumbers({
   pin: async (site, me, { of }) => { const kind = of[0] === '@' ? 'entity' : 'intent', x = await findFor(kind, of.replace('@', ''), me); return x && pinCount(kind, x.id); },      // a pin of the member's menu, where they may read it
 }, { pulse: () => beat.v });
 // The fork (apps/5705313.js): one file with the schema and the basic entities, for anyone to start a Mench of their own from. Made
-// from Mench when first asked for, at most once in six hours; nothing of anyone is in it.
+// from Mench when it is asked for, and given out again for half an hour; nothing of anyone is in it.
 let forkApp = null;
-const forkOf = () => forkApp || (forkApp = require('./apps/5705313')({ q, pool, GUEST, ENTITY: ENTITY_KIND, sites: loadSites, email: siteKey.email, phone: siteKey.phone, born, HOME: HOME.id, INCLUDE: pub.INCLUDE, FOLLOW: social.TYPE.follow, ACTIVE, NOTIFY, CONTACTS: [EMAIL, PHONE],
+const forkOf = () => forkApp || (forkApp = require('./apps/5705313')({ q, pool, behind, GUEST, ENTITY: ENTITY_KIND, sites: loadSites, email: siteKey.email, phone: siteKey.phone, born, HOME: HOME.id, INCLUDE: pub.INCLUDE, FOLLOW: social.TYPE.follow, ACTIVE, NOTIFY, CONTACTS: [EMAIL, PHONE],
   SECRET: [...SECRET_FIELDS], KINDS: [...Object.values(pub.KIND), ID.LINKS], LIMITS, DOMAINS: T.domains, privateFields, hiddenTypes, skills: async () => [...engine.all(), ...(await ownLoops.all()).map(x => x.intent)], makers: () => byWhom(),
   build: process.env.RENDER_GIT_COMMIT ? BUILD.slice(0, 7) : '', log: line => console.log('[fork] ' + line) }));
 // Whom a description names is kept by number, so a rename is one interaction and every name follows by itself (apps/31912.refnames.js). At each start the ones written before that, or before anybody
@@ -3590,9 +3597,8 @@ const READS = new Map(Object.entries({
     menucounts: async (site, me, arg) => onSite(me) ? menuCount.read(site, me, arg('for'), arg('day'), { said: arg('said') || '' }) : { counts: {} },      // the left menu's numbers, for the entries the page drew
     widgets: (site, me) => widgets.of(site, me), fonts: () => fonts.offered(), testcases: (site, me, arg) => testCases(me, arg('fresh') === '1', arg('going') === '1'), genietests: (site, me, arg) => genieTests(me, arg('fresh') === '1', arg('going') === '1'), background: (site, me) => backgroundOf(me),
     fork: async (site, me) => {                                           // what the basic Mench holds, and where the code is. Whoever may make a fork inside this database is also told the forks it holds and the domains one can launch on
-      try { const inside = rights.may(me, 'MayMakeForks') && !me.viaKey ? { forks: await forkOf().forks(), domains: await forkOf().domains() } : {};
-        return { ok: true, ...(await forkOf().about()), ...inside, repo: whoseCode.REPO, download: '/fork.sql', home: HOME.id }; }
-      catch (e) { console.error('[fork] the basic Mench was not made: ' + quiet(e)); throw tell(503, Sx('SayTheBasicMenchCouldNotBeMadeJustNowTryAgainIn078t', "The basic {Mench} could not be made just now. Try again in a minute")); }
+      const inside = rights.may(me, 'MayMakeForks') && !me.viaKey ? { forks: await forkOf().forks(), domains: await forkOf().domains() } : {};
+      return { ok: true, ...forkOf().about(), ...inside, repo: whoseCode.REPO, download: '/fork.sql', home: HOME.id };
     },
     // entities and intents
     timeline: (site, me, arg) => api.timeline(site, me, arg), feed: (site, me, arg) => homeFeed(site, arg('before')), tofollow: (site, me, arg) => api.tofollow(site, me, /^\d{1,3}$/.test(arg('at')) ? Number(arg('at')) : undefined),
@@ -3728,7 +3734,7 @@ async function signingIn(work, res) {
 }
 const editOf = body => (/^\d{1,18}$/.test(String(body.edit || '')) ? String(body.edit) : null);
 // the names in an intent that have no @ before them, found while it is written, by a rule (apps/44403.names.js)
-const namesMeant = require('./apps/44403.names')({ q, pool, pub, homes: async me => ((await homes.of(me)) || { rows: [] }).rows, room: async me => ((await isFresh(me)) ? MAY.freshNamed : Infinity), things, parts: async ids => { const [of, inner] = await Promise.all([context.parts(ids), innerIds()]); return new Set(ids.filter(id => of.has(id) || inner.has(id))); }, people: async ids => (await realPeople(ids)).human, languages: async () => (await pub.languages(q)).ids, connections: async () => privateValues.connections, idsOf: born.idsOf, log: m => console.log(m) });
+const namesMeant = require('./apps/44403.names')({ q, pool, pub, behind, homes: async me => ((await homes.of(me)) || { rows: [] }).rows, room: async me => ((await isFresh(me)) ? MAY.freshNamed : Infinity), things, parts: async ids => { const [of, inner] = await Promise.all([context.parts(ids), innerIds()]); return new Set(ids.filter(id => of.has(id) || inner.has(id))); }, people: async ids => (await realPeople(ids)).human, languages: async () => (await pub.languages(q)).ids, connections: async () => privateValues.connections, idsOf: born.idsOf, log: m => console.log(m) });
 // what a text would publish
 async function previewIntent(site, me, body) {
   const edit = editOf(body), pv = await pub.preview(q, body.text, me, edit), no = await social.shut(me, body.text, edit);

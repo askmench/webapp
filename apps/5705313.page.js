@@ -21,8 +21,7 @@
     document.title = W('fork') + ' | ' + SITE.name;
     const r = await get('/api/fork').catch(() => null);
     const code = t => '<pre class="forkcode"><code>' + esc(t) + '</code></pre>', file = r && r.ok ? r.file : 'mench-basic.sql';
-    const facts = r && r.ok ? '<p class="hint">' + Hx('SayEntitiesAndLinksInInteractionsKBMadeFromThis8pi7', "{} {entities} and {} {links}, in {} {interactions} ({} KB). Made from this {Mench} {}, again at most every six hours.", r.entities.toLocaleString(), r.links.toLocaleString(), r.interactions.toLocaleString(), Math.round(r.bytes / 1024).toLocaleString(), ago(r.made)) + '</p>'
-      : '<p class="err">' + esc((r && r.error) || Tx('SayTheBasicMenchCouldNotBeMadeJustNowTryAgainIn078t', "The basic {Mench} could not be made just now. Try again in a minute")) + '</p>';
+    const facts = '<p class="hint">' + Hx('SayItIsMadeFromThisMenchAsYouAskForItWhichTakes8q7e', "It is made from this {Mench} as you ask for it, which takes about half a minute.") + (r && r.made ? ' ' + Hx('SayTheLastOneWasMadeAndHoldsEntitiesAndLinksInI057u', "The last one was made {}, and holds {} {entities} and {} {links}, in {} {interactions} ({} KB).", ago(r.made), r.entities.toLocaleString(), r.links.toLocaleString(), r.interactions.toLocaleString(), Math.round(r.bytes / 1024).toLocaleString()) : '') + '</p>';
     // A fork inside this database: an administrator names a postfix, the domain it launches on and its first administrator,
     // and four tables are made under that postfix beside this Mench's own.
     const inside = !(r && r.domains) ? '' : '<section class="forkin"><h2>' + Hx('SayAForkInsideThisDatabase', "{A fork} inside this database") + '</h2>'

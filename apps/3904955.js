@@ -458,10 +458,11 @@ const ROWS = {
 const journeys = require('./3904955.journeys');               // what people come here to do, gone through from end to end
 Object.assign(RUN, journeys.RUN, require('./3904955.protocol').RUN, require('./3904955.access').RUN, require('./3904955.domains').RUN);
 Object.assign(ROWS, require('./3904955.domains').ROWS);
+// atOnce: how many are looked at side by side. each: how long one may take, in milliseconds: a page has five seconds to answer (healthGet, server.js), and what is asked of the database itself takes one processor of it alone, so it is given longer.
 // again: how many cases that did not pass are asked a second time (more than that failing is no moment's hold-up, and none
 // is asked again). within: how long the second asking of all of them may take. under: the entity whose groups and cases are
 // checked, by the handle it was born with; cases: how each of them is checked.
-module.exports = (x, { keep = 20000, each = 6000, atOnce = 5, again = 10, within: second = 25000, under: top = 'TestCases', cases = RUN } = {}) => {
+module.exports = (x, { keep = 20000, each = 15000, atOnce = 3, again = 10, within: second = 45000, under: top = 'TestCases', cases = RUN } = {}) => {
   const CHECK = new Map(Object.entries(cases).map(([born, check]) => [born.toLowerCase(), check]));
   const kept = { run: null, tail: null };                    // the last run, and how far the interaction has been checked since the start
   let under = null;                                          // a run that is going on: a second reader waits for it

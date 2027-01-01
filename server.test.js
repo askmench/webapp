@@ -17,10 +17,10 @@ test('the database lets go of a server that is gone, with what it was asked', ()
 });
 test('what reads never waits behind who writes, each of whom holds a connection until the writer lock is theirs, and every connection that ends is heard', () => {
   const said = [], via = name => ({ idleCount: 1, options: {}, query: async () => { said.push(name); return { rows: [] }; } }), made = /const ask = (async \(sql, args = \[\]\) => \{[^\n]*\n[^\n]*\n[^\n]*\} \});/.exec(server); assert.ok(made, 'ask, as server.js has it'); let lane = '';
-  const ask = new Function('pool', 'firstPool', 'pagePool', 'ownPool', 'workPool', 'reading', 'applayer', 'asking', 'asOne', 'slow', 'return ' + made[1])(via('who writes'), via('what comes first'), via('a page'), via('the site itself'), via('work'), { getStore: () => lane }, require('./apps/6287.layer'), () => () => {}, a => a, () => {});
+  const ask = new Function('pool', 'firstPool', 'pagePool', 'ownPool', 'workPool', 'behindPool', 'reading', 'applayer', 'asking', 'asOne', 'slow', 'return ' + made[1])(via('who writes'), via('what comes first'), via('a page'), via('the site itself'), via('work'), via('behind'), { getStore: () => lane }, require('./apps/6287.layer'), () => () => {}, a => a, () => {});
   for (lane of ['page', '']) for (const sql of ['SELECT 1', ' WITH x AS (SELECT 1) SELECT * FROM x', 'SELECT mench.append($1)', 'WITH x AS (SELECT 1) SELECT mench.append(x.a) FROM x', 'SELECT mench.takedown($1)', 'INSERT INTO x VALUES (1)']) ask(sql);
   assert.deepStrictEqual(said, ['a page', 'a page', ...Array(4).fill('who writes'), 'work', 'work', ...Array(4).fill('who writes')]);
-  said.length = 0; for (lane of ['first', 'own', undefined]) for (const sql of ['SELECT 1', 'SELECT mench.append($1)']) ask(sql); assert.deepStrictEqual(said, ['what comes first', 'who writes', 'the site itself', 'who writes', 'work', 'who writes']);
+  said.length = 0; for (lane of ['first', 'own', 'behind', undefined]) for (const sql of ['SELECT 1', 'SELECT mench.append($1)']) ask(sql); assert.deepStrictEqual(said, ['what comes first', 'who writes', 'the site itself', 'who writes', 'behind', 'who writes', 'work', 'who writes']);
   assert.deepStrictEqual([...server.matchAll(/(.{6})new Pool\(/g)].map(m => m[1]).filter(x => x !== 'heard('), [], 'a connection in use that the database ends, and nobody hears, ends the server');
 });
 test('what a page waits for before it draws anything stands behind no other question, and nobody behind what the site asks itself (31 December 2026: a page stayed black for 22 seconds)', () => {
@@ -29,6 +29,10 @@ test('what a page waits for before it draws anything stands behind no other ques
   for (const url of ['/api/tasks', '/api/menucounts?for=tasks', '/api/meetings', '/fork.sql', '/about.md', '/manifest.webmanifest', '/app.js']) assert.strictEqual(of(url), 'page', url);
   const own = { headers: { 'x-mench-health': 'its own word' } }; assert.deepStrictEqual([of('/api/tasks', own), of('/', own)], ['page', 'first'], 'while it starts nobody waits'); state.warm = 1;
   assert.deepStrictEqual([of('/api/tasks', own), of('/', own), of('/api/tasks', { headers: { 'x-mench-health': 'somebody\'s' } }), of('/api/tasks', { method: 'POST' }), of('/', { method: 'HEAD' })], ['own', 'own', 'page', '', 'first']);
+});
+test('a question nobody waits for takes one processor of the database: what is made again behind a page, what the site asks itself and what works by itself (1 January 2027: a page waited four seconds for what takes a fifth of one)', () => {
+  assert.match(server, /const alone = options \+ ' -c max_parallel_workers_per_gather=0';/); const given = Object.fromEntries([...server.matchAll(/(\w+Pool) = heard\(new Pool\(\{([^}]*)\}\)/g)].map(m => [m[1], /options: alone\b/.test(m[2])]));
+  assert.deepStrictEqual([given.ownPool, given.workPool, given.behindPool, given.firstPool, given.pagePool], [true, true, true, false, false]); assert.match(server, /memory\.use\(memory\(\{[^\n]*aside: behind,/); assert.match(server, /const behind = work => reading\.run\('behind', work\);/);
 });
 test('the newest link between two entities is found among the few there are, never by walking Mench back from its end', () => {
   const P = /`(SELECT(?:[^`$]|\$(?!\{)|\$\{[^}]*\})*?FROM mench\.active_links(?:[^`$]|\$(?!\{)|\$\{[^}]*\})*?ORDER BY (?:\w+\.)?id(?: \+ 0)?) DESC LIMIT 1`/g, wrong = [];
