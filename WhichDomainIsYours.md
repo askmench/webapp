@@ -2,4 +2,4 @@
 
 Such as mybrand.com. Everything else can be changed later.
 
-#WhichDomainIsYours @TextAnswer @Required
+#WhichDomainIsYours @TextAnswer +@SiteDomainAsked @Required

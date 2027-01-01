@@ -501,7 +501,7 @@ An intent that references @AgreementSign asks its readers for a signature. Agree
 
 For teams that run short-term rentals. Reservations, guests, messages and reviews come in from your booking system, a checkout becomes a cleaning task, and Genie AI drafts answers to guests from the skills of your project. It is told of a listing and of a stay what that guest may know, and what you write about them for everyone to read.
 
-#LookAfterYourGuests @Reservations @Listings @Reviews @GenieAI @PayrollReports
+#LookAfterYourGuests @Reservations @Listings @Reviews @GenieAI @Payrolls
 
 ### Sell something, and see it paid
 
@@ -779,17 +779,17 @@ Your website, under your own name and look, running on Mench. A few questions ab
 
 Such as mybrand.com. Everything else can be changed later.
 
-#WhichDomainIsYours @TextAnswer @Required
+#WhichDomainIsYours @TextAnswer +@SiteDomainAsked @Required
 
 #### What is your site called?
 
 Leave it empty to have it named after its domain.
 
-#TheNameOfYourSite @TextAnswer
+#TheNameOfYourSite @TextAnswer +@SiteNameAsked
 
 #### What is it, in one line?
 
-#YourSiteInOneLine @TextAnswer
+#YourSiteInOneLine @TextAnswer +@SiteLineAsked
 
 #### What is your site for?
 
@@ -817,7 +817,7 @@ It starts with your intents and nothing else.
 
 It is published as yours and stands at the top of your site. Leave it empty to start without one.
 
-#TheFirstIntentOfYourSite @TextAnswer
+#TheFirstIntentOfYourSite @TextAnswer +@SiteFirstIntentAsked
 
 ### Share one Mench with every site
 

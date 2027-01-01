@@ -2,4 +2,4 @@
 
 Leave it empty to have it named after its domain.
 
-#TheNameOfYourSite @TextAnswer
+#TheNameOfYourSite @TextAnswer +@SiteNameAsked

@@ -254,17 +254,17 @@ Your website, under your own name and look, running on Mench. A few questions ab
 
 Such as mybrand.com. Everything else can be changed later.
 
-#WhichDomainIsYours @TextAnswer @Required
+#WhichDomainIsYours @TextAnswer +@SiteDomainAsked @Required
 
 ### What is your site called?
 
 Leave it empty to have it named after its domain.
 
-#TheNameOfYourSite @TextAnswer
+#TheNameOfYourSite @TextAnswer +@SiteNameAsked
 
 ### What is it, in one line?
 
-#YourSiteInOneLine @TextAnswer
+#YourSiteInOneLine @TextAnswer +@SiteLineAsked
 
 ### What is your site for?
 
@@ -292,7 +292,7 @@ It starts with your intents and nothing else.
 
 It is published as yours and stands at the top of your site. Leave it empty to start without one.
 
-#TheFirstIntentOfYourSite @TextAnswer
+#TheFirstIntentOfYourSite @TextAnswer +@SiteFirstIntentAsked
 
 ## Share one Mench with every site
 

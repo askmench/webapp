@@ -608,7 +608,7 @@ Payroll turns finished tasks into pay, for each project and each period. It is a
 - @tasks the work that is finished, and what it pays
 - @LogExpense what somebody paid for a home themselves
 
-#PayPeopleForFinishedWork @PayrollReports
+#PayPeopleForFinishedWork @Payrolls
 
 ## Know what every home has in stock
 
@@ -636,7 +636,7 @@ Log what you paid for a home, with the receipt, and once it is approved a payrol
 - You log what is yours. Whoever was given the right to log for others chooses whom it is for, and can leave the listing out.
 - Whoever runs the project sees everybody's, and approves or declines each right there.
 
-- @PayrollReports where it is paid back
+- @Payrolls where it is paid back
 
 #BePaidBackWhatYouPaidForAHome @LogExpense
 

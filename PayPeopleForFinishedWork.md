@@ -16,4 +16,4 @@ Payroll turns finished tasks into pay, for each project and each period. It is a
 - @tasks the work that is finished, and what it pays
 - @LogExpense what somebody paid for a home themselves
 
-#PayPeopleForFinishedWork @PayrollReports
+#PayPeopleForFinishedWork @Payrolls
