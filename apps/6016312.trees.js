@@ -20,6 +20,7 @@
      Expenses: { to: 'expenses',                 the address of its app that takes it (/api/expenses)
        with: { do: 'log' },                      what is always sent with it
        kept: 'space',                            the part that says which space the form is kept to, where that decides something: a form of Superhost Canada takes no expense of a home that is paid for in the USA
+       stay: 'stay',                             the part that takes the stay its link names (apps/6016312.visits.js)
        then: 'exWalked',                         what the page does with the answer, where that is more than saying it was sent: a function of the app's part (late, page/bring.js), given what was sent and what came back
        moments: true,                            a day and a time of it is sent as the moment it is by the clock of whoever fills it in. Left out: as it was typed
        zero: true,                               where something is counted, 0 is an answer and not what is left out

@@ -50,7 +50,7 @@
    are and were at, and nobody else's.
    A task the run did not make (written by hand, imported) is left as it is. A finished or cancelled task is not reopened.
    `dry`: what would be done, nothing written. */
-const mench = require('../interactions');
+const mench = require('../interactions'), Mench = require('../engine/mench');
 const { onLists } = require('../listed');
 const Sx = require('../say');
 const zones = require('../zones');
@@ -102,15 +102,15 @@ function regiven(text, space, spaces, people, heads = new Set()) {
   if (!named) out.push(...people.map(h => given.now.mark + h));
   return out.join('\n').replace(/\n{3,}/g, '\n\n');
 }
-// words a PMS field holds, written into a task so that none of them becomes a reference: a sign before a name keeps a zero-width space after it
-const plain = v => String(v || '').replace(/\r/g, '').replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​').trim();
+// words a PMS field holds, written into a task so that none of them becomes a reference: a sign before a name keeps a zero-width space after it. One in a web address names nobody, and stays as it is, or the address would lead nowhere
+const plain = v => Mench.inert(String(v || '').replace(/\r/g, '')).trim();
 const dayName = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 // A cleaning task's title. The loop that runs the sync references @CheckoutTaskTitle followed by the title; without it, this: "1.75h CLEAN LOFT-5 Ada Lovelace".
 // Each {name} is filled in; one it does not know is left as written.
 const standing = () => Sx('SayCLEAN8zuq', "{} CLEAN {} {}", '{estimated_hours}', '{property_nickname}', '{guest_name}');
 const hoursOf = minutes => (minutes > 0 ? Math.round(minutes / 60 * 100) / 100 + 'h' : '');
 const nameFor = (k, x) => ({ guest_name: x.guest, guest_first_name: String(x.guest || '').split(/\s+/)[0], property_nickname: x.nickname, property_title: x.title, listing_nickname: x.nickname, listing_title: x.title,
-  checkout_date: x.day ? dayName(x.day) : '', confirmation_code: x.code, estimated_hours: x.hours })[k.toLowerCase()];
+  checkout_date: x.day ? dayName(x.day) : '', confirmation_code: x.code, reservation: x.stay, estimated_hours: x.hours })[k.toLowerCase()];      // (reservation: the handle of the stay, for the link of a form: /slide/ReportAnIssue/@TheHome/@{reservation}, apps/6016312.visits.js)
 const fillTitle = (format, x) => String(format || standing()).replace(/\{\s*([a-z_]+)\s*\}/gi, (all, k) => { const v = nameFor(k, x); return v === undefined ? all : String(v || ''); }).replace(/\s+/g, ' ').trim();
 // The same names in the check-in and cleaner instructions a PMS keeps for a listing, which the PMS fills in when it sends them:
 // 75 of 77 cleanings told their cleaner to open "…?p={listing_nickname}". In a web address the name is
@@ -205,7 +205,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     for (const ln of lines.slice(t.text.split('\n')[0].trim() === t.title.trim() ? 1 : 0)) (REF_LINE.test(ln) ? refs : words).push(ln);
     return { words, refs, steps: refs.filter(x => /^\s*#[A-Za-z0-9]+\s*$/.test(x)).map(x => x.trim()) };
   }
-  const namesOf = (x, l) => ({ guest: x.b.guestName || Sx('SayGuest', "{Guest}"), nickname: l.nickname || l.title, title: l.title, day: x.b.out, code: x.b.code });      // what a {name} stands for in this cleaning
+  const namesOf = (x, l) => ({ guest: x.b.guestName || Sx('SayGuest', "{Guest}"), nickname: l.nickname || l.title, title: l.title, day: x.b.out, code: x.b.code, stay: x.b.handle });      // what a {name} stands for in this cleaning
   const heads = () => [Sx('SayCheckInInstructions2u1d', "Check-in instructions:"), Sx('SayCleanerInstructions27sl', "Cleaner instructions:")];
   const instructionsOf = (l, names, sites) => heads().flatMap((head, i) => { const said = plain(without(fillNames([l.checkin, l.cleaner][i], names), sites)); return said ? ['', head, said] : []; });
   // the words of a cleaning that goes on for another stay: its reservation in place of the ones it was for, and its confirmation code in the addresses of its instructions

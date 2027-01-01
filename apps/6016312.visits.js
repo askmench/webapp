@@ -5,13 +5,14 @@
      no account      where the first intent of the form says so: @NoLoginNeeded @SuperhostManagement, no login needed for the homes of that space and of those under it. Then whoever has the link of one of them fills it in, signed in
                      or not. Any other form waits for them to sign in, and the same link goes on from there
      shown           what the page where the home is booked shows everybody: its title and its picture. Not what the team calls it, nor who stays there, nor whether anybody does
-     the stay        the one the link names, where it is one of that home; else whoever is there at that moment (here, apps/3900242.homes.js)
-     what comes of it   is what the app makes of it (add, apps/7938657.js): a task for whoever takes care of the home, which names the stay. It is written as whoever is signed in. With no account it is written as the guest only where the link
-                     names their stay, since that link was given to them; the link of a home is everybody's who was in it, a cleaner's too, so what comes by it is written as the connection that brought the home in. A line under it says so
-     photos          are sealed as they arrive, and written as the same. They open for whoever reads the task
+     the stay        the one the link names, where it is one of that home; else, where the form is for whoever is in the home, the one that is on at that moment (here, apps/3900242.homes.js). Other forms, such as an order, name one
+                     only where the link does, as it does in a cleaning (apps/7691979.checkout.js)
+     what comes of it   is what the app makes of it (add, apps/7938657.js): a task for whoever takes care of the home, which names the stay. It is written as whoever is signed in; with no account as the connection that brought the home
+                     in, and never as the guest: the link of a home is everybody's who was in it, a cleaner's too. A line under it says that it came so
+     photos          are sealed as they arrive, and written as that connection's. They open for whoever reads the task
      how often       so many an hour from one address (@FormsFromOneAddressAnHour), and for one home (@FormsForOneHomeAnHour)
 
-   Whoever looks after the home and is signed in sends it as they do on the page of the app, with the stay named too. */
+   Whoever looks after the home and is signed in sends any of these forms as they do on the page of its app, with the stay named too. */
 const mench = require('../interactions'), spaces = require('../spaces'), often = require('../often'), Mench = require('../engine/mench.js'), pages = require('./7938657');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { INCLUDE } = require('../ids');
@@ -57,38 +58,35 @@ module.exports = ({ q, born, pub, pms, portfolio, homes, forms, said, formerly =
     const me = u ? await keeperOf(u) : null, got = me ? await homes.of(me, { next: true }) : { rows: [] }; if (!got) return undefined;
     const home = got.rows.find(x => x.all.some(y => N(y.id) === N(u.id))), p = home ? await spaces.now() : null, near = new Set(home ? home.at.flatMap(id => [N(id), ...spaces.above(p, id)]) : []); return form.for.some(id => near.has(id)) ? { u, home, me } : null;
   }
-  /** The stay it is about: { h, in, out, who: its guest's entity }, the one the link names where that is one of this home; else, without `who`, that of whoever is there now. null where there is none @param {{ home: any, me: any }} x @param {string} [link] */
-  async function stayAt({ home, me }, link) {
-    const its = async h => { const facts = h ? await portfolio.genieFacts(me, { reservation: h }) : null, { stay, listing } = facts || {}; return stay && stay.booked && listing && home.all.some(y => N(y.id) === N(listing.id)) ? { h: stay.h, in: stay.in, out: stay.out, who: N(stay.who) } : null; };
-    const u = link ? await entityAt(link) : null, asked = u && await its(u.handle); if (asked) return asked;
-    const id = await homes.here(me, home, now()), [r] = id ? await mench.entities(q, { id }, 'handle') : [], stays = r ? await its(r.handle) : null; return stays && { ...stays, who: 0 };
-  }
+  /** The stay it is about, { h, in, out }, read with the rights of `me`: the one the link names or, of a form for whoever is in the home, the one that is on now */
+  const stayAt = async (me, home, link, form) => (link || form.for ? homes.here(me, home, { is: link || '', only: !form.for, now: now() }) : null);
   const sent = (form, on) => ({ to: 'forms', with: { form: form.tag, on } });
 
   /** GET /api/discover/<hashtag>?on=@TheHome,@TheReservation: a walk as its link opens it. `data`: the tree as this reader may go through it (walkable, server.js), or null. What it adds: `on`, the home that is filled in, for whoever looks after it with the days of the stay; `visit`, where it is sent
       by whoever has the link; `lost`, where the link names no home it is for; `wait`, while the listings are still being read. { signin } for a form that waits for them to sign in @param {any} me @param {string} tag @param {any} link @param {any} data */
   async function opened(me, tag, link, data) {
     const on = named(link); if (!data) return !me && await formAt(tag) ? { signin: true } : null; const form = await formAt(data.root); if (!form) return data;
-    const u = await entityAt(on[0]), own = me && u && data.app && data.app.homes ? await homes.one(me, u.handle, { next: true }) : null; if (own && !form.for) return { ...data, on: homes.shown(own) };
-    if (!form.for) return data; const x = await homeAt(u, form); if (own) { const there = x ? await stayAt(x, on[1]) : null; return { ...data, on: { ...homes.shown(own), stay: there ? { in: there.in, out: there.out } : undefined }, app: { ...data.app, ...sent(form, on) } }; }
+    const u = await entityAt(on[0]), own = me && u && data.app && data.app.homes ? await homes.one(me, u.handle, { next: true }) : null;
+    if (own) { const stay = await stayAt(me, own, on[1], form), key = form.x.coded && form.x.coded.stay; return { ...data, on: { ...homes.shown(own), stay: stay ? { in: stay.in, out: stay.out } : undefined }, app: { ...data.app, ...(form.f ? sent(form, on) : stay && key ? { with: { ...data.app.with, [key]: stay.h } } : {}) } }; }
+    if (!form.for) return data; const x = await homeAt(u, form);
     if (x === undefined) return { ...data, wait: true }; if (!x) return me ? data : { ...data, lost: true };
     const [app, facts, policy] = await Promise.all([forms.walk(null, form.root), portfolio.genieFacts(x.me, { listing: x.u.handle }), born.tagOf(q, 'PrivacyPolicy').catch(() => '')]), { title = '', photo = '' } = (facts && facts.listing) || {};
     return { ...data, sends: undefined, visit: true, policy, on: { h: x.u.handle, t: title, photo }, app: { ...app, href: undefined, steps: Object.fromEntries(Object.entries(app.steps).map(([t, { day, out, ...s }]) => [t, s])), ...sent(form, on) } };      // (and not on which day the next guest leaves)
   }
   /** POST /api/forms { form, on: what its link names, given: { a step's hashtag: what was filled in there } } @param {any} site @param {any} me @param {any} body @param {string} from the address it came from */
   async function send(site, me, body = {}, from = '') {
-    const form = await formAt(body.form), on = named(body.on); if (!form || !form.for) throw new Say(me ? Sx('SayThisAppHasNoFormToFillIn', "This {app} has no {form} to fill in") : Sx('SaySignInFirst', "Sign in first"));
-    const u = await entityAt(on[0]), x = await homeAt(u, form), own = me && u ? await homes.one(me, u.handle, { next: true }) : null; if (x === undefined) throw reading(); if (!x && !own) throw unknown();
-    const there = x ? await stayAt(x, on[1]) : null, step = form.f.steps.find(s => s.kind === 'pick' && s.list === form.f.genie), told = h => ({ form: form.tag, given: { ...(body.given && typeof body.given === 'object' ? body.given : {}), [step.hashtag]: h } }), also = there ? [there.h] : [];
+    const form = await formAt(body.form), on = named(body.on); if (!form || !form.f || !form.f.homes || !(form.for || me)) throw new Say(me ? Sx('SayThisAppHasNoFormToFillIn', "This {app} has no {form} to fill in") : Sx('SaySignInFirst', "Sign in first"));
+    const u = await entityAt(on[0]), own = me && u ? await homes.one(me, u.handle, { next: true }) : null, x = own || !form.for ? null : await homeAt(u, form); if (x === undefined) throw reading(); if (!x && !own) throw unknown();
+    const stay = await stayAt(own ? me : x.me, own || x.home, on[1], form), step = form.f.steps.find(s => s.kind === 'pick' && s.list === form.f.genie), told = h => ({ form: form.tag, given: { ...(body.given && typeof body.given === 'object' ? body.given : {}), [step.hashtag]: h } }), also = stay ? [stay.h] : [];
     if (own) return said.add(site, me, form.x.key, told(own.h), null, { also });
-    if (!sends(from) || !through(x.home.id)) throw tooMany(); const [by] = await mench.entities(q, { id: me ? me.id : (there && there.who) || x.me.conn }, 'id, handle');
+    if (!sends(from) || !through(x.home.id)) throw tooMany(); const [by] = await mench.entities(q, { id: me ? me.id : x.me.conn }, 'id, handle');
     const done = await said.add(site, x.me, form.x.key, told(x.home.h), { id: N(by.id), handle: by.handle }, { also, says: me ? '' : Sx('SaySentWithNoAccountThroughTheLinkOfThisListing6wt3', "Sent with no account, through the link of this {listing}.") });
-    log('[forms] #' + form.tag + ' was sent for entity ' + x.home.id + ' by its link' + (there ? ', while somebody stays there' : '')); return { ok: true, hashtag: me ? done.hashtag : undefined, says: done.to ? Sx('SayKnowsAboutItNow19ag', "{} knows about it now.", done.to.name) : '' };
+    log('[forms] #' + form.tag + ' was sent for entity ' + x.home.id + ' by its link' + (stay ? ', about a stay' : '')); return { ok: true, hashtag: me ? done.hashtag : undefined, says: done.to ? Sx('SayKnowsAboutItNow19ag', "{} knows about it now.", done.to.name) : '' };
   }
   /** A photo or a video for such a form, as the body of a request (server.js). `keep(who)` takes it in, sealed, and writes it as that entity's @param {any} body { form, on } @param {string} from @param {(who: number) => Promise<any>} keep */
   async function photo(body, from, keep) {
     const form = await formAt(body.form), on = named(body.on), x = form && form.for ? await homeAt(await entityAt(on[0]), form) : null; if (x === undefined) throw reading(); if (!x) throw unknown(); if (!brings(from)) throw tooMany();
-    const there = await stayAt(x, on[1]), kept = await keep((there && there.who) || x.me.conn); return { ok: true, handle: kept.handle, kind: kept.kind };
+    const kept = await keep(x.me.conn); return { ok: true, handle: kept.handle, kind: kept.kind };
   }
   return { opened, send, photo, keeper: async id => { const [u] = await mench.entities(q, { id: N(id) }, 'id, entity_creator AS creator'); return u ? keeperOf(u) : null; } };
 };

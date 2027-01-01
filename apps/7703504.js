@@ -58,7 +58,7 @@ module.exports = ({ q, pub, payroll, homes, kinds = async () => [IMAGE], files =
       people: any ? [...x.people].filter(id => id !== me.id).map(id => who.get(id)).filter(Boolean).sort((a, z) => a.name.localeCompare(z.name)) : undefined };
   }
 
-  /** POST /api/expenses { listing, space, amount, words, files, person }: one is logged, below 0 what is taken off. { do: 'decide', space, item, to }: one is approved or declined */
+  /** POST /api/expenses { listing, stay, space, amount, words, files, person }: one is logged, below 0 what is taken off. { do: 'decide', space, item, to }: one is approved or declined */
   async function act(site, me, body = {}) {
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
     const k = await known(); if (!k) throw notYet();
@@ -75,7 +75,8 @@ module.exports = ({ q, pub, payroll, homes, kinds = async () => [IMAGE], files =
     let who = { id: me.id, handle: me.handle, name: me.name || me.handle };
     if (low(body.person) && low(body.person) !== low(me.handle)) { if (!any) throw new Say(Sx('SayAnExpenseIsLoggedForYourself', "{An expense} is logged for yourself")); const [u] = x.people.size ? await mench.entities(q, { named: low(body.person), id: [...x.people] }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []; if (!u) throw new Say(Sx('SayThatPersonIsNotInThisSpace', "That person is not in this {space}")); who = { id: N(u.id), handle: u.handle, name: u.name }; }
     const b = await payroll.bookOf(k, x), { start, end, pay } = b.on(b.today), says = off ? Sx('SayItIsTakenOffTheNextPayrollOf4lm5', "It is taken off the next {payroll} of {}.", inert(who.name)) : Sx('SayItIsAddedToTheNextPayrollOf3ez2', "It is added to the next {payroll} of {}.", inert(who.name));
-    const done = await payroll.items.add(site, me, k, { project: x, who, amount, back: !off, words, says, about: home ? home.t : '', refs: [...(home ? [home.h] : []), ...sent.map(h => own.get(h))], due: pay });
+    const stay = home && low(body.stay) ? await homes.here(me, home, { is: low(body.stay), only: true }) : null;      // (the stay it was for, where the link of the form names one of this home)
+    const done = await payroll.items.add(site, me, k, { project: x, who, amount, back: !off, words, says, about: home ? home.t : '', refs: [...(home ? [home.h] : []), ...(stay ? [stay.h] : []), ...sent.map(h => own.get(h))], due: pay });
     if (!done.waits) payroll.soon(site, me, k, x, await payroll.company(k, x.id));      // (approved as it was written: it is on the payroll already)
     log('[expenses] member ' + me.id + ' logged one for project ' + x.id + ': #' + done.hashtag); return { ...done, says, amount, currency: x.code, space: { handle: x.handle, name: x.name }, period: { start, end, pay } };
   }

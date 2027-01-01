@@ -102,7 +102,7 @@ t('a line that leads to a site the loop leaves out is left out, with the heading
   assert.strictEqual(of('Cleaner instructions:\nMind the cat.\n' + old), 'Cleaner instructions:\nMind the cat.', 'what else it says stays'); assert.strictEqual(of(old), '');
   const kept = 'Guide: https://notforms.example/a, https://example.com/?to=forms.example\n\n\n\nMail forms.example'; assert.strictEqual(of(kept), kept, 'another site, or no link at all, and nothing about the text is changed'); assert.strictEqual(of('At https://www.forms.example/a'), ''); assert.strictEqual(of(old, []), old, 'with none named nothing is left out');
 });
-const { fillNames } = require('./7691979.checkout');
+const { fillNames, plain } = require('./7691979.checkout');
 t('the names a PMS leaves open in its instructions, filled in for this cleaning', () => {
   const x = { guest: 'Ada Lovelace', nickname: 'VASUIT R201-5658ELZ', title: 'A suite & more', day: '2026-12-22', code: 'HM123ABC' };
   assert.strictEqual(fillNames('Report: https://forms.example/a?i={confirmation_code}&p={listing_nickname}', x), 'Report: https://forms.example/a?i=HM123ABC&p=VASUIT%20R201-5658ELZ', 'as an address takes it');
@@ -110,6 +110,7 @@ t('the names a PMS leaves open in its instructions, filled in for this cleaning'
   assert.strictEqual(fillNames('Door {door_code}, {confirmation_code}', { ...x, code: '' }), 'Door {door_code}, {confirmation_code}', 'one it does not know, or has nothing for, stays as it was written');
   assert.strictEqual(fillNames(fillNames('p={listing_nickname}', x), x), 'p=VASUIT R201-5658ELZ', 'filled once: a second time changes nothing');
   assert.ok(!/@Ada/.test(fillNames('Hello {guest_name}', { ...x, guest: '@Ada' })), 'a name never becomes a reference');
+  const link = fillNames('Broken? https://our.example/slide/ReportAnIssue/@Home5/@{reservation}#now, or ask @Ann', { ...x, stay: 'Stay7' }); assert.strictEqual(plain(link), 'Broken? https://our.example/slide/ReportAnIssue/@Home5/@Stay7#now, or ask @\u200bAnn', 'the link of a form names the stay, and a web address stays whole');
 });
 // The sync itself, only looking: which checkouts it would make a task for, at homes that stand in three time zones
 const zones = require('../zones');

@@ -2,5 +2,5 @@
 // What Mench is, in full: https://mench.com/about
 'use strict';
 module.exports = {
-  Expenses: { to: 'expenses', kept: 'space' }
+  Expenses: { to: 'expenses', kept: 'space', stay: 'stay' }
 };

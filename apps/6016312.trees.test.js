@@ -13,7 +13,7 @@ test('each part of what is sent is answered at the step that adds to its entity,
 });
 test('every form of an app with code says which address takes it, and nothing that stands on Mench', () => {
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-  for (const [key, x] of Object.entries(F.CODED)) { assert.ok(new RegExp("[ {']" + x.to.replace('/', '\\/') + "'?: (?:(?:async )?\\(site, me, body|\\w+,)").test(server), key + ' is sent to /api/' + x.to + ', which nothing answers'); assert.deepStrictEqual(Object.keys(x).filter(k => !['to', 'with', 'kept', 'then', 'made', 'moments', 'zero'].includes(k)), [], key + ': what an answer becomes, and which app it goes to, stands on Mench (@WhereAnswersGo)'); }
+  for (const [key, x] of Object.entries(F.CODED)) { assert.ok(new RegExp("[ {']" + x.to.replace('/', '\\/') + "'?: (?:(?:async )?\\(site, me, body|\\w+,)").test(server), key + ' is sent to /api/' + x.to + ', which nothing answers'); assert.deepStrictEqual(Object.keys(x).filter(k => !['to', 'with', 'kept', 'stay', 'then', 'made', 'moments', 'zero'].includes(k)), [], key + ': what an answer becomes, and which app it goes to, stands on Mench (@WhereAnswersGo)'); }
 });
 
 if (process.env.MENCH_TEST_PG) test('on a real database: a tree is a form where its first intent references @Start and the app, by the hand of an administrator; whoever reads that intent is asked in its words, and nobody else', async () => {

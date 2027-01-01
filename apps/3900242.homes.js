@@ -12,7 +12,7 @@
      offered   of all these, those a member may pick from: the homes their own projects clean. What names a home besides, such as a task they were given there, leads to it whoever cleans it
 
    What is typed need not be whole or exact: "35 ave" finds 2131 35th Avenue, and a word of five letters or more may have one wrong. */
-const entities = require('../entities'), spaces = require('../spaces'), zones = require('../zones'), { made } = require('../memory'), { homesOf, headsOf } = /** @type {any} */ (require('./3900242'));
+const mench = require('../interactions'), entities = require('../entities'), spaces = require('../spaces'), zones = require('../zones'), { made } = require('../memory'), { homesOf, headsOf } = /** @type {any} */ (require('./3900242'));
 const N = Number, LIST = 'ListingsAreFoundBy', HOURS = require('../numbers')({ due: 'HourACleaningIsDue' });
 /** @typedef {{ id: number, h: string, t: string, parent: string, city: string, cur: string, at: number[], team: string[][], own?: boolean, waits?: boolean, day?: string, next?: string, words: { w: string, n: number }[], also: string[], all: { id: number, h: string, t: string }[] }} Home */
 
@@ -119,16 +119,19 @@ module.exports = ({ q, around, choices, stays = async () => null }) => {
     for (const [keeper, conns] of by) { const book = await made('every stay at the homes ' + keeper + ' keeps', () => stays({ id: keeper }), { of: conns, lasts: got => (got ? Infinity : 0) }); if (book) books.push(book); }
     return books;
   }
-  /** Who is in a home now, by the clock there: the number of their stay, 0 where nobody is. On a day one guest leaves and another comes, it is whoever leaves until the cleaning between them is due, and whoever comes from then on. undefined while the
-      stays are still being read @param {any} me @param {Home} home @param {number} [now] @returns {Promise<number | undefined>} */
-  async function here(me, home, now = Date.now()) {
-    const books = await booksOf(me); if (!books.length) return undefined;
+  /** The stay that something in a home is about: { id, h: its handle, in, out }. It is the one `is` names, by its handle, where that is a stay at this home; else, unless only a named one counts (`only`), whoever's is on now, by the clock there. On a
+      day one guest leaves and another comes, that is whoever leaves until the cleaning between them is due, and whoever comes from then on. null where there is none, undefined while the stays are still being read
+      @param {any} me @param {Home} home @param {{ is?: string, only?: boolean, now?: number }} [about] @returns {Promise<{ id: number, h: string, in: string, out: string } | null | undefined>} */
+  async function here(me, home, { is = '', only = false, now = Date.now() } = {}) {
+    const books = await booksOf(me), [said] = is ? await mench.entities(q, { named: is.replace(/^@/, '').toLowerCase() }, 'id') : []; if (!books.length) return undefined;
     for (const book of books) {
       const at = home.all.map(x => book.home(x.id)).find(Boolean), zone = book.zone(home.id) || undefined, today = zones.dayIn(zone, now); if (!at) continue;
-      const theirs = book.stays.filter((/** @type {any} */ s) => s.home === at && s.taken && s.in && s.in <= today && s.out >= today), find = (/** @type {(s: any) => boolean} */ is) => theirs.find(is), goes = find(s => s.in < today && s.out === today), comes = find(s => s.in === today && s.out > today);
-      const one = find(s => s.in < today && s.out > today) || (goes && comes ? (zones.timeIn(zone, now) < zones.oclock(HOURS.due) ? goes : comes) : goes || comes || theirs[0]); return one ? N(one.id) : 0;
+      const its = book.stays.filter((/** @type {any} */ s) => s.home === at && s.taken && s.in && s.out), own = said && its.find((/** @type {any} */ s) => N(s.id) === N(said.id)), on = its.filter((/** @type {any} */ s) => s.in <= today && s.out >= today);
+      const find = (/** @type {(s: any) => boolean} */ one) => on.find(one), goes = find(s => s.in < today && s.out === today), comes = find(s => s.in === today && s.out > today);
+      const stay = own || (only ? null : find(s => s.in < today && s.out > today) || (goes && comes ? (zones.timeIn(zone, now) < zones.oclock(HOURS.due) ? goes : comes) : goes || comes || on[0])), [r] = stay ? await mench.entities(q, { id: N(stay.id) }, 'handle') : [];
+      return r ? { id: N(stay.id), h: r.handle, in: stay.in, out: stay.out } : null;
     }
-    return 0;
+    return null;
   }
   /** the same of several at once, such as every task a phone takes along (apps/3901682.phone.js): what the stays are read for once @param {any} me @param {{ ids: number[], day?: string }[]} asks
       @returns {Promise<({ in?: string, out?: string, guests?: number, sleeps?: number } | undefined)[]>} */

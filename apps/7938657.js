@@ -73,7 +73,7 @@ const oneOf = name => { const at = name.lastIndexOf(' ') + 1; return name.slice(
 // a name as a handle or a hashtag: its words run together, each with a capital, without accents
 const camel = v => String(v || '').normalize('NFKD').replace(/[\u0300-\u036f'’]/g, '').split(/[^A-Za-z0-9]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('');
 // a member's words as they are put into an intent: a sign before a name is kept apart from it, so that none of them is a reference
-const inert = v => String(v || '').replace(/[ \t]+/g, ' ').trim().replace(/([@#])(?=[A-Za-z0-9_])/g, '$1​');
+const inert = v => Mench.inert(String(v || '').replace(/[ \t]+/g, ' ').trim());
 /** What a member wrote of something that is to be done, as a title and what stands under it @param {any} v @returns {{ title: string, rest: string[] }} */
 function titled(v) {
   const lines = String(v || '').split('\n').map(inert).filter(Boolean), [top = '', ...rest] = lines; if (top.length <= LONG) return { title: top, rest };
