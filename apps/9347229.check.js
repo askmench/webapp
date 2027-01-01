@@ -13,6 +13,7 @@
                   the run says so. Who writes the rule anew takes it off: what counts is a change that is newer than the rule
      not read     some sites turn programs away, build their pages in the browser, or say all of a code on a page of files. A rule one of whose pages could not be read, or does not hold its section, stands on the list
                   @LawPageNotOpened until a program can read it: an AI model looks at those (apps/9347229.second.js). The page of Genie Law says how many they are (updates, apps/9347229.found.js), and the log which sites
+     as it goes   what a run saw of a rule is written at once, so that a restart in the middle of it loses nothing
      its day      a rule that says when something in it changes (@LawChanges) stands on @LawPageChanged from that day on, and the run says so. Written anew after that day, it is off it again
 
    No AI model is asked, and nothing is written about a page that stayed as it was: a run in which nothing changed says nothing. */
@@ -38,7 +39,7 @@ const textsIn = v => (typeof v === 'string' ? v : v && typeof v === 'object' ? O
 const rx = v => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // the words of a rule a page that speaks of it holds too: the long ones, and its numbers
 const wordsIn = says => [...new Set(String(says || '').toLowerCase().match(/\p{L}{5,}|\d[\d,.]*\d|\d/gu) || [])], near = (/** @type {string} */ text, /** @type {string[]} */ words) => { const t = text.toLowerCase(); return words.reduce((n, w) => n + (t.includes(w) ? 1 : 0), 0); };
-const LONG = 40000;      // what is read of one section at the most
+const LONG = 40000, SIDE = 24;      // what is read of one section at the most, and how many sites are open side by side
 /** Every section a rule stands on, as it is cited: what a semicolon parts, and the numbers of a list, as in "ss. 151 and 8" @param {any} cite @returns {string[]} */
 const sectionsOf = cite => String(cite || '').split(';').flatMap(c => { const m = /^(.*?(?:§§|\b(?:ss|arts)\.)\s*)(\S.*)$/.exec(c.trim()); return m ? m[2].split(/,\s*|\s+(?:and|to)\s+/).filter(x => /\d/.test(x)).map(x => m[1] + x) : c.trim() || []; });
 /** The number of a section @param {string} cite */
@@ -100,11 +101,11 @@ module.exports = ({ q, born, law, fetcher = fetch, words = takeWords, wait = (/*
   }
   /** What a page says, in the turn of its site @param {string} url @returns {Promise<string>} */
   const open = url => { const site = new URL(url).host, mine = (turns.get(site) || Promise.resolve()).then(() => look(url)); turns.set(site, mine.then(() => wait(MOST.pause))); return mine; };
-  /** What is made of the pages of some rules, each page opened once and let go of as soon as no rule needs it, twelve sites side by side: Map(a rule's id → what `use` says of a text for each of its pages)
+  /** What is made of the pages of some rules, each page opened once and let go of as soon as no rule needs it, many sites side by side: Map(a rule's id → what `use` says of a text for each of its pages)
       @param {any[]} rules @param {(texts: string[], r: any) => any} use @returns {Promise<Map<number, any>>} */
   async function pages(rules, use) {
     const got = new Map(), of = new Map(), sites = new Map(), out = new Map(); for (const r of rules) for (const u of pagesOf(r)) { if (!of.has(u)) { of.set(u, []); sites.set(new URL(u).host, [...(sites.get(new URL(u).host) || []), u]); } of.get(u).push(r); }
-    const queue = [...sites.values()]; await Promise.all(Array.from({ length: 12 }, async () => { for (let some = queue.shift(); some; some = queue.shift()) for (const u of some) {
+    const queue = [...sites.values()]; await Promise.all(Array.from({ length: SIDE }, async () => { for (let some = queue.shift(); some; some = queue.shift()) for (const u of some) {
       got.set(u, await open(u)); for (const r of of.get(u)) { const its = pagesOf(r); if (!out.has(r.id) && its.every(x => got.has(x))) out.set(r.id, use(its.map(x => got.get(x)), r)); }
       for (const x of new Set(of.get(u).flatMap(pagesOf))) if (got.has(x) && of.get(x).every(r => out.has(r.id))) got.delete(x);
     } })); return out;
@@ -116,13 +117,12 @@ module.exports = ({ q, born, law, fetcher = fetch, words = takeWords, wait = (/*
     const first = [...of].filter(([u]) => due(u, day, MOST.days)).slice(0, MOST.pages), today = first.flatMap(([, rules]) => rules), ids = today.map(r => r.id), was = new Map((ids.length ? await mench.links(q, { if: onList('l', seen) + ' AND l.intent_in = ANY(:ids::bigint[])', given: { ids } }, 'l.id, l.intent_in, l.value', 'l.id') : []).map(l => [N(l.intent_in), { id: N(l.id), mark: l.value }]));
     const shut = new Map(shutAt && ids.length ? (await mench.links(q, { if: onList('l', shutAt) + ' AND l.intent_in = ANY(:ids::bigint[])', given: { ids } }, 'l.id, l.intent_in', 'l.id')).map(l => [N(l.intent_in), N(l.id)]) : []), stamp = new Date(day * DAY).toISOString().slice(0, 10);
     const opened = async (r, is) => { if (is && shut.has(r.id)) await mench.takeBack(q, site.id, me.id, [shut.get(r.id)]); else if (!is && shutAt && !shut.has(r.id)) await mench.write(q, site.id, me.id, LISTED, { intent_in: r.id, entity_out: shutAt, value: stamp }); };
-    const its = await pages(today, (texts, r) => ({ part: partOf(texts, r), file: texts.some(isFile) })), read = r => (its.get(r.id) || {}).part || '', other = []; for (const r of today) await opened(r, !!read(r) && !its.get(r.id).file);
-    const mark = r => markOf(read(r)), known = r => was.has(r.id) && was.get(r.id).mark.startsWith(CUT), new$ = today.filter(r => read(r) && (!was.has(r.id) || was.get(r.id).mark !== mark(r))), again = await pages(new$.filter(known), (texts, r) => markOf(partOf(texts, r)));
-    for (const r of new$) {
-      if (known(r)) { if (again.get(r.id) !== mark(r)) continue; other.push(r); }
-      await mench.write(q, site.id, me.id, LISTED, { intent_in: r.id, entity_out: seen, value: mark(r), replaces: was.has(r.id) ? was.get(r.id).id : undefined }); if (known(r)) await mench.write(q, site.id, me.id, LISTED, { intent_in: r.id, entity_out: changed });
-    }
-    const looked = today.filter(read).length, come = await law.dueFor(stamp), told = new Map((come.length ? await mench.links(q, { if: onList('l', changed) + ' AND l.intent_in = ANY(:ids::bigint[])', given: { ids: come.map(r => r.id) } }, 'l.id, l.intent_in', 'l.id') : []).map(l => [N(l.intent_in), N(l.id)])), turned = come.filter(r => !((told.get(r.id) || 0) > r.version));
+    const known = r => was.has(r.id) && was.get(r.id).mark.startsWith(CUT), see = (r, mark) => mench.write(q, site.id, me.id, LISTED, { intent_in: r.id, entity_out: seen, value: mark, replaces: was.has(r.id) ? was.get(r.id).id : undefined }), anew = /** @type {[any, string][]} */ ([]), other = /** @type {any[]} */ ([]); let looked = 0;
+    // what was seen of a rule is written as soon as its pages are read, one rule after the other, so that a restart in the middle of a run loses none of it; one that reads otherwise waits for its second look
+    let doing = Promise.resolve(), failed = /** @type {any} */ (null); const keep = async (r, text, file) => { await opened(r, !!text && !file); if (!text) return; looked++; const mark = markOf(text); if (was.has(r.id) && was.get(r.id).mark === mark) return; if (known(r)) anew.push([r, mark]); else await see(r, mark); };
+    await pages(today, (texts, r) => { const text = partOf(texts, r), file = texts.some(isFile); doing = doing.then(() => keep(r, text, file)).catch(e => { failed = failed || e; }); }); await doing; if (failed) throw failed;
+    const again = await pages(anew.map(([r]) => r), (texts, r) => markOf(partOf(texts, r))); for (const [r, mark] of anew) if (again.get(r.id) === mark) { other.push(r); await see(r, mark); await mench.write(q, site.id, me.id, LISTED, { intent_in: r.id, entity_out: changed }); }
+    const come = await law.dueFor(stamp), told = new Map((come.length ? await mench.links(q, { if: onList('l', changed) + ' AND l.intent_in = ANY(:ids::bigint[])', given: { ids: come.map(r => r.id) } }, 'l.id, l.intent_in', 'l.id') : []).map(l => [N(l.intent_in), N(l.id)])), turned = come.filter(r => !((told.get(r.id) || 0) > r.version));
     for (const r of turned) await mench.write(q, site.id, me.id, LISTED, { intent_in: r.id, entity_out: changed, value: r.changes.slice(0, 10) });
     log('[law] the official text of ' + looked + ' rules was looked at, ' + other.length + ' of them stand on one that changed, the day of ' + turned.length + ' has come, and ' + (today.length - looked) + ' could not be read' + why());
     const found = []; if (other.length) found.push(Sx('SayTheTextChangedUnderTheseRulesWhichAreToBeRea2c9x', "the text changed under these rules, which are to be read again: {}", other.slice(0, 30).map(r => '#' + r.hashtag).join(' ')));

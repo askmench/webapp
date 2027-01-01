@@ -62,8 +62,6 @@ module.exports = {
     // a task that repeats (apps/3897375.repeats.js)
     { handle: 'PictureOfSomebodyErased', name: 'Somebody Erased', cover: 'far fa-user-slash', under: [['PicturesForNewThings', 21]], bio: 'What stands where somebody was erased.' },
 
-    // where a program reads a rule of the law (apps/9347229.check.js)
-    { handle: 'LawPageForPrograms', name: 'Official Text for Programs', cover: 'far fa-file-lines', under: [['LawFields', 15]], bio: 'An address at which a program reads the official text {a rule} stands on: one for each of its sections where each has a page of its own, or the text behind a page that builds itself in the browser. People open the official text itself.' },
     { handle: 'LinesOfAPartOfYourDay', name: 'Lines of a Part of Your Day', cover: 'far fa-list', under: [['LoopLimits', 43, '5']], bio: 'How many lines each part of the email of your day shows, before it leads to all of them.' },
     // an article that many write together (apps/44348.articles.js)
     { handle: 'WrittenTogether', name: 'Article', cover: 'far fa-feather', under: [['PostType', 41]], bio: 'An {intent} that references @WrittenTogether, and on the next line what it is about, is an article that many write: short {intents}, each with the page that says so, and each put right by itself. {Documents} shows it whole.' },
@@ -119,8 +117,6 @@ module.exports = {
     { handle: 'TasksTabs', was: 'and the same {tasks} on {a calendar}.', now: 'the same {tasks} on {a calendar}, and how much everybody has to do.' },
     // Day Plan leaves out whoever is off that day, as Workload says (apps/11663436.js)
     { intent: 'PlanWhoGoesWhereOnADay', was: '- Press Plan this day, and say who works.', now: '- Press Plan this day, and say who works. Whoever is off, as Workload has it, is not ticked, and what they have goes to somebody else.' },
-    // a program reads a PDF as well (apps/9347229.check.js)
-    { handle: 'LawPageNotOpened', was: 'turns programs away, is a file, or does not show them the section.', now: 'turns programs away, is a scan, or does not show them the section.' },
     // what is kept of a text that was sent (apps/7817864.reach.js). Read by the owner before it went up: #KeepThePrivacyPolicyTrue
     { intent: 'PrivacyWhatWeKeep', was: '- Emails and texts we send you: which one it was and when it went. Not what it said.', now: '- Emails and texts we send you: which one it was, when it went and, for a text, whether it arrived. Not what it said.' },
     // what is switched on for a phone number is said of the number itself (apps/3541686.lines.js)
