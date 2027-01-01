@@ -151,6 +151,8 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - In the list, the status is changed with one press, and so are its people and its project where you may change them. The day it is due is changed in the task or from its three dots: administrators change it right in the list, and so does whoever they let. What you change shows at once, and is saved behind it. Tick several tasks, and you change them together.
 - A task is Cancelled (red), Pending (gray), Working (orange) or Finished (green). Working starts your clock, on one task at a time, and the time adds up for each person.
 - Its checklist is the intents it leads to, as deep as you like. Each line is checked with a press, and says when it was checked, and by whom. Once nothing on it is open, you are asked to set the task to Finished. An administrator can do so before that, and what is left on it stays open.
+- Give a task to an agent as you would to a person: choose it where you choose who does it. It begins at once, or once the steps under it are done, and answers beneath the task. When all of it is done it finishes the task itself. Where it needs something first, it says what and from whom: reply, and it goes on.
+- Work that takes days needs one yes. Tell an agent what you want to reach, and it proposes the whole of it: every task, who or which agent does it, by when, and what comes after what. Each agent begins when its turn comes, people are reminded as often as you choose, and you are told when it is done.
 - To ask somebody what is to be done, write @YesOrNo on a line of its own in the task you give them. Each of its steps then has a Yes and a No, and the task opens on the ones that wait for an answer. A No takes the step out of the way.
 - Whoever has a task does the work of it: they go through its checklist, set its status, say when it is due, and can leave it. What it says, what it pays, how long it should take, who reads it and who has it are changed by whoever wrote it, by whoever it names as its administrator with _@ before their name, and by whoever runs its project or a project above that one. Nobody else takes a task from somebody who has it.
 - When the last one who had a task leaves it, everyone in its project is told in Messages, and one press takes it. On a site with an agent that welcomes you, that agent tells them by email and on their phone too, and again when a task nobody took starts soon.
@@ -570,9 +572,13 @@ An agent does one kind of work for whoever asks it: it answers your guests, plan
 - It is told what bears on your question in full, and the titles of the rest, which it opens where it needs them. So an answer costs less.
 - It keeps a notebook for you, so that it goes on where it stood. You can read it and rewrite it.
 - Tell it how you want something done from now on, and it proposes to learn it, for you alone.
+- What one agent learns, all of them know. A guest says that the heater is loud: it proposes to keep that at the home, and with your yes the agents for repairs, cleanings and messages are told it too, and so is everybody who works on that home.
+- It proposes goals, rules and skills in your own words, and what others share that fits you. You say yes or no to each.
+- Give it a task, or work that takes days: it splits that into tasks for people and other agents, and sees to it until it is done.
 - Some can do their work again and again: start a loop on its page with one press, and what it finds comes in Messages.
 - Choose which of your connections it may use, and the most it may cost in 30 days.
 - Where you connected no AI model, one that somebody shared with a project of yours answers you. Whoever shares it pays for it, and can read what you asked and what it said.
+- New here? Tell Genie about your business. It asks a few questions, one at a time, and then proposes the agents, goals, rules, skills and loops that fit, for you to say yes or no to.
 - A site may have an agent that welcomes: whoever logs in there for the first time finds a message of it in Messages. Which one it is, is chosen in the Website Settings of the site.
 
 One of your own is an entity you make: a name, a picture, and what it is for.
@@ -2208,7 +2214,7 @@ Bring your conversations from ChatGPT, Claude, Grok or Gemini, and take what you
 - Choose the same files again, and it goes on where it stopped. Nothing is written twice.
 - Go on with an old conversation here, with any AI model you connected.
 - Download everything of yours, for another AI service or as one document.
-- Ask to be erased, from the dropdown of your own profile. An administrator confirms it first, and cannot refuse it. Who you are, what you wrote and what you sent are blanked on the day you are told then. Until that day you can take it back. Whoever runs a project you wrote for is told of it as soon as the day is set, so that they can keep what they still need.
+- Ask to be erased, from the dropdown of your own profile. An administrator confirms it first, and cannot refuse it. If nobody does, it goes ahead by itself. Who you are, what you wrote and what you sent are blanked on the day you are told then. Until that day you can take it back. Whoever runs a project you wrote for is told of it as soon as the day is set, so that they can keep what they still need.
 - No AI model is asked, so it costs nothing.
 
 #BringYourHistoryFromOtherAI @MyData
@@ -2446,7 +2452,7 @@ Part of it is read back to prove that it opens, and what the pages read is compa
 
 #### Erase who asked for it once their day has come
 
-Once the day of somebody who asked to be erased has come, what they are and wrote here is blanked. Where somebody still waits for an administrator to say yes, whoever may say it is written to again each week.
+Once the day of somebody who asked to be erased has come, what they are and wrote here is blanked. Where somebody still waits for an administrator to confirm it, whoever may is written to again each week. Where nobody confirms it, it goes ahead by itself, and they are told the day.
 
 - @Loops 3600
 
@@ -2611,6 +2617,14 @@ Once a month is over, the report of it in @GuestCare goes to the group of each p
 - @Loops 3600
 
 #SendTheGuestReportOfEachMonth @JobGuestReports
+
+#### Begin the tasks that agents were given
+
+A task that was given to an agent is begun by it once its day has come and everything under it is done. Most are begun the moment that happens. This looks for those that were not: one that was not to be started before today, and one the site was updated in the middle of.
+
+- @Loops 600
+
+#BeginTheTasksOfAgents @JobTasksOfAgents
 
 ### Look at what was reported
 

@@ -12,9 +12,13 @@ An agent does one kind of work for whoever asks it: it answers your guests, plan
 - It is told what bears on your question in full, and the titles of the rest, which it opens where it needs them. So an answer costs less.
 - It keeps a notebook for you, so that it goes on where it stood. You can read it and rewrite it.
 - Tell it how you want something done from now on, and it proposes to learn it, for you alone.
+- What one agent learns, all of them know. A guest says that the heater is loud: it proposes to keep that at the home, and with your yes the agents for repairs, cleanings and messages are told it too, and so is everybody who works on that home.
+- It proposes goals, rules and skills in your own words, and what others share that fits you. You say yes or no to each.
+- Give it a task, or work that takes days: it splits that into tasks for people and other agents, and sees to it until it is done.
 - Some can do their work again and again: start a loop on its page with one press, and what it finds comes in Messages.
 - Choose which of your connections it may use, and the most it may cost in 30 days.
 - Where you connected no AI model, one that somebody shared with a project of yours answers you. Whoever shares it pays for it, and can read what you asked and what it said.
+- New here? Tell Genie about your business. It asks a few questions, one at a time, and then proposes the agents, goals, rules, skills and loops that fit, for you to say yes or no to.
 - A site may have an agent that welcomes: whoever logs in there for the first time finds a message of it in Messages. Which one it is, is chosen in the Website Settings of the site.
 
 One of your own is an entity you make: a name, a picture, and what it is for.

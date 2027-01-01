@@ -150,7 +150,7 @@ Part of it is read back to prove that it opens, and what the pages read is compa
 
 ### Erase who asked for it once their day has come
 
-Once the day of somebody who asked to be erased has come, what they are and wrote here is blanked. Where somebody still waits for an administrator to say yes, whoever may say it is written to again each week.
+Once the day of somebody who asked to be erased has come, what they are and wrote here is blanked. Where somebody still waits for an administrator to confirm it, whoever may is written to again each week. Where nobody confirms it, it goes ahead by itself, and they are told the day.
 
 - @Loops 3600
 
@@ -315,6 +315,14 @@ Once a month is over, the report of it in @GuestCare goes to the group of each p
 - @Loops 3600
 
 #SendTheGuestReportOfEachMonth @JobGuestReports
+
+### Begin the tasks that agents were given
+
+A task that was given to an agent is begun by it once its day has come and everything under it is done. Most are begun the moment that happens. This looks for those that were not: one that was not to be started before today, and one the site was updated in the middle of.
+
+- @Loops 600
+
+#BeginTheTasksOfAgents @JobTasksOfAgents
 
 ## Look at what was reported
 
