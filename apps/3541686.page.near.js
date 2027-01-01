@@ -14,7 +14,7 @@
   function nearFind() {
     const at = $('chatnear'), form = at && at.closest('form'), r = nearAt.r; if (!at || form.hidden || !r) return;
     const { before, word } = nearTyped(), fits = u => !word || (u.name + ' ' + u.handle).toLowerCase().split(/[\s_]+/).some(w => w.startsWith(word)), have = new Set(before.toLowerCase().split(/[\s,]+/).map(h => h.replace(/^@/, '')));
-    const people = r.people.filter(u => fits(u) && !have.has(u.handle.toLowerCase())), html = people.map(nearMate).join('') + (before.trim() ? '' : r.spaces.filter(fits).map(nearSpace).join('') + (r.agents || []).filter(a => (word ? fits(a) : a.top)).slice(0, 40).map(nearAgent).join(''));      // (a message is for people, or for one space, or for one agent)
+    const people = r.people.filter(u => fits(u) && !have.has(u.handle.toLowerCase())), html = people.map(nearMate).join('') + (before.trim() ? '' : r.spaces.filter(fits).map(nearSpace).join('')) + (r.agents || []).filter(a => (word ? fits(a) : a.top) && !have.has(a.handle.toLowerCase())).slice(0, 40).map(nearAgent).join('');      // (a message is for people and agents, one or several, or for one space)
     if (at.said !== html) at.innerHTML = at.said = html;
   }
   document.addEventListener('input', e => { if (e.target.id === 'chatto') nearFind(); });

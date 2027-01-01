@@ -7,6 +7,8 @@ module.exports = {
   AppsTabs: { _: 'names', views: 'AppViews', pms: 'PMSImporter', customagents: 'CustomAgents', skills: 'Skill', loops: 'Loops', goals: 'Goals', rules: 'RulesThatAreSkills' },
   // how each stands, the first of what narrows a tab: every one, those in use, those that ask for their member, and what somebody or an AI model suggests, which waits for a yes
   AppStatuses: { _: 'names', all: 'AppsTabsAll', active: 'ActiveApps', attention: 'AppsNeedingAttention', suggested: 'PendingSkills' },
+  // in which order the agents stand, where it is not by their groups
+  AgentsOrder: { _: 'names', '': 'AgentsOrderByGroup', taken: 'AgentsOrderMostAdopted', right: 'AgentsOrderMostOftenRight', reached: 'AgentsOrderMostGoalsReached', answers: 'AgentsOrderMostAsked' },
   // what a field of a new app can hold (apps/7938657.js, HOLDS), in the window that makes one
   AppAsks: { _: 'tips', text: 'AppAsksText', number: 'AppAsksNumber', date: 'AppAsksDate', url: 'AppAsksWebAddress', choice: 'AppAsksChoice', several: 'AppAsksSeveral', listing: 'AppAsksListing', photo: 'AppAsksPhoto' },
   // what the page of an app says of each, a line for each fact, and the same lines whatever it does

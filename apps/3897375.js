@@ -78,7 +78,7 @@ const closed = (lines, names) => lines.map(l => { const r = refOf(l); return r &
 const asSent = (sent, rows) => { const there = new Map(rows.map(r => [r.handle.toLowerCase(), r.handle])); return sent.map(h => there.get(h.toLowerCase())).filter(Boolean); };
 
 const MAY = require('../numbers')({ made: 'TasksAndCommentsAnHour', set: 'ChangesOfTasksAnHour', listed: 'TasksInAList', steps: 'StepsReadOfATask', deep: 'LevelsOfSteps', text: 'CharactersInAMessage' });
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, after, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], spaceOrder = async () => [], asked = async () => new Set(), source, read, reports = async () => undefined, buys = async () => false, comes = async () => undefined, called = async () => new Map(), as = async () => undefined, IS_FILE = null, readers = null, agents = { among: async () => new Set(), named: async () => [], near: async () => [] } }) => {      // (reports: what this member can report of the home a task names; comes: who comes next to that home; called: of some entities, what those that a connection brought in are called to this member, '' where they are not told)
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, after, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], besides = async () => false, spaceOrder = async () => [], asked = async () => new Set(), source, read, reports = async () => undefined, buys = async () => false, comes = async () => undefined, called = async () => new Map(), as = async () => undefined, IS_FILE = null, readers = null, agents = { among: async () => new Set(), named: async () => [], near: async () => [] } }) => {      // (reports: what this member can report of the home a task names; comes: who comes next to that home; called: of some entities, what those that a connection brought in are called to this member, '' where they are not told)
   const { Say, Refuse } = pub;
   const N = Number;
   const CHOICE_MARKS = [ID.SINGLE, ID.MULTI];         // @SingleChoice and @MultipleChoice: an intent that asks to pick
@@ -1212,7 +1212,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // The two things publishing asks of a task whenever an intent is changed by anyone, from anywhere (pub.editWith):
   // who else may change the intent, and what a change of it may not do.
   //   A task's intent is changed by its creator and by whoever runs its space, and by nobody it is only given to, however it names them (rightsOf). `named`: any other is changed by whoever it names as its admin
-  //   (_@) too, its words as well as what its fields say (apps/4592.js), and a skill that is kept to a space by whoever runs that space (apps/7704290.js), but for those of the platform itself. But no loop: it does
+  //   (_@) too, its words as well as what its fields say (apps/4592.js), and a skill that is kept to a space by whoever runs that space (apps/7704290.js), but for those of the platform itself;
+  //   and what guides an agent by whoever makes that with its writer (`besides`, apps/7694826.makers.js). But no loop: it does
   //   what it says with the rights of whoever wrote it.
   async function adminOf(run, me, intent, named = false) { return !!me && !!intent && (await adminsOf(run, me, [intent], named)).has(N(intent.id)); }
   // ...and of many, all at once: the numbers of those
@@ -1226,6 +1227,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const rest = named ? open : [], names = new Set(rest.length ? (await mench.links(run, { intent_in: rest.map(p => p.id), entity_type: GRANT, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(l => N(l.intent_in)) : []);
     const by = [...new Set(rest.filter(p => names.has(N(p.id))).map(p => N(p.creator)))], folk = new Set(by.length ? (await mench.links(run, { entity_type: INCLUDE, entity_in: await members(), entity_out: by, alone: true }, 'DISTINCT entity_out')).map(l => N(l.entity_out)) : []);
     for (const p of rest) if (names.has(N(p.id)) && folk.has(N(p.creator))) out.add(N(p.id));
+    for (const p of open) if (!out.has(N(p.id)) && (await besides(run, me, p))) out.add(N(p.id));
     return out;
   }
   //   And whoever changes it, who the task is given to stays as it is unless its creator makes the change, or whoever runs its space (or it was given to nobody). And nobody but its writer makes it act in the

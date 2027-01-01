@@ -38,3 +38,14 @@
 .agdis li + li { border-top: 1px solid var(--line); }
 .agdis ~ .hint { padding-bottom: 16px; }
 .agdis p { margin: 0 0 4px; }
+/* who makes an agent, and what others propose for it */
+.agmk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 4px; }
+.agmk .field { flex: 1 1 200px; max-width: 300px; }
+.agprs { list-style: none; margin: 0; padding: 0 16px; }
+.agprs li { padding: 10px 0; }
+.agprs li + li { border-top: 1px solid var(--line); }
+/* what came of an agent, in numbers */
+.agres { list-style: none; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 28px; margin: 0; padding: 0 16px; }
+.agres li { display: grid; max-width: 220px; }
+.agres b { font-size: 22px; line-height: 1.25; }
+.agres span { color: var(--muted); font-size: 13px; }

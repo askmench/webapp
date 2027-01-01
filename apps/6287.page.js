@@ -17,7 +17,7 @@
   const stLinks = x => x.does.includes('connector'), stKey = x => x.tag ? '#' + x.tag : '@' + x.handle, stOn = x => appOn('apps', '@' + x.handle), stName = x => x.name || stKey(x);
   const stOne = d => (d === 'connector' ? Tx('SayConnector', "{Connector}") : d === 'view' ? Tx('SayApp', "{App}") : d === 'agent' ? Tx('SayAgent', "{Agent}") : d === 'skill' ? Tx('SaySkill', "{Skill}") : d === 'goal' ? Tx('SayGoal', "{Goal}") : Tx('SayLoop', "{Loop}"));      // what something that does this is called: what its tab is, said of one
   const stApps = { data: null, at: 0, who: 0 };              // the apps, as they were read last, when, and for whom
-  const st = { part: '', status: '', group: '', q: '', open: new Set(), shown: 0, holds: false, wait: 0 };      // the tab, what narrows it, what stands open in it, and how many are drawn; holds: the page is opened from a tab of its own, so what narrows it stays
+  const st = { part: '', status: '', group: '', order: '', q: '', open: new Set(), shown: 0, holds: false, wait: 0 };      // the tab, what narrows it, what stands open in it, and how many are drawn; holds: the page is opened from a tab of its own, so what narrows it stays
   const stFresh = s => !!s.data && s.who === (ME ? ME.id : 0), stBatch = 60;
   async function stRead() {
     const r = await get('/api/apps'), group = new Map((r.groups || []).map(g => [g.handle, g.name])), trades = (r.groups || []).filter(g => g.holds).map(g => [g.handle, new Set(g.holds)]); r.all = r.apps || [];
@@ -39,6 +39,7 @@
   function stSort(list) {
     const words = stWords(), says = x => low(stName(x)), rank = x => !words.length ? 0 : says(x).startsWith(words[0]) ? 0 : says(x).split(/[^\p{L}\p{N}]+/u).some(w => w.startsWith(words[0])) ? 1 : words.every(w => says(x).includes(w)) ? 2 : 3;
     const ai = (stApps.data.groups.find(g => g.models) || {}).handle, use = x => (x.bad ? 0 : stInUse(x) ? 1 : x.does.includes('view') ? 2 : ai && x.group === ai ? 3 : 4), much = x => (x.does.includes('view') ? 0 : -stSkills(x));
+    if (st.order && st.part === 'customagents') return list.map((x, i) => [rank(x), -(x[st.order] || 0), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map(a => a[3]);      // (the agents by what came of them: @AgentsOrder)
     const trade = stApps.data.groups.find(g => g.holds && g.handle === st.group), place = x => (trade ? trade.holds.findIndex(h => h === x.group || h === x.handle) : 0);
     return list.map((x, i) => [rank(x), use(x), place(x), much(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || a[4] - b[4]).map(a => a[5]);
   }
@@ -62,7 +63,8 @@
   // How something may stand, beside every one, each with how many do. What is suggested is there while there is any, or while it is what is looked at
   function stPicks(part) {
     const stands = menuChoices('AppStatuses').filter(e => e.key !== 'all').map(e => [e.key, e.name, stCount(part, { ...stBy(), status: e.key })]).filter(([key, , k]) => key !== 'suggested' || k || st.status === key);
-    return (!ME ? '' : stPick('status', Hx('SayHowItStands', "How it stands"), esc(menuSay('AppStatuses', 'all')), [{ of: stands }])) + stPick('group', Hx('SayCategory', "Category"), Hx('SayAllCategories', "All categories"), stGroups(part));
+    return (!ME ? '' : stPick('status', Hx('SayHowItStands', "How it stands"), esc(menuSay('AppStatuses', 'all')), [{ of: stands }])) + stPick('group', Hx('SayCategory', "Category"), Hx('SayAllCategories', "All categories"), stGroups(part))
+      + (part === 'customagents' ? stPick('order', Hx('SayInWhichOrder', "In which order"), esc(menuSay('AgentsOrder', '')), [{ of: menuChoices('AgentsOrder').filter(e => e.key).map(e => [e.key, e.name]) }]) : '');
   }
   const stSay = part => (part === 'views' ? Hx('SaySearchApps', "Search {apps}") : part === 'customagents' ? Hx('SaySearchAgents', "Search {agents}") : part === 'skills' ? Hx('SaySearchSkills', "Search {skills}") : part === 'loops' ? Hx('SaySearchLoops', "Search {loops}") : part === 'goals' ? Hx('SaySearchGoals', "Search {goals}") : part === 'rules' ? Hx('SaySearchRules', "Search {rules}") : Hx('SaySearchConnectors', "Search {connectors}"));
   const stBar = part => '<div class="cnbar"><div class="cnpicks" id="stpicks">' + stPicks(part) + '</div><label class="appqin">' + pic('Search', 'search') + '<input id="appq" type="search" placeholder="' + stSay(part) + '" aria-label="' + stSay(part) + '" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"></label>' + stAdd(part) + '</div>';
@@ -82,11 +84,14 @@
   const stMark = x => { const at = (kind, inner, say) => '<span class="appbd ' + kind + '" title="' + say + '" aria-label="' + say + '">' + inner + '</span>';
     return x.bad ? at('no', '!', Hx('SayAConnectionToItNeedsYou', "{A connection} to it needs you")) : x.building ? at('', icon('clock'), Hx('SayBeingConnected', "Being connected")) : x.waits ? at('', icon('clock'), Hx('SayWaitsForAYes', "Waits for a yes")) : x.n ? at('yes', x.n > 1 ? n(x.n) : icon('check'), x.n > 1 ? Hx('SayConnections8lre', "{} {connections}", n(x.n)) : Hx('SayConnected', "Connected")) : ''; };
   const stMany = k => (k === 1 ? Hx('Say1Skill5q76', "1 {skill}") : Hx('SaySkills1hvu', "{} {skills}", n(k)));
+  // what came of an agent, of one kind, as its square says it (apps/7694826.results.js)
+  const stCame = (x, what) => (x[what] === undefined ? '' : what === 'taken' ? Hx('SayAdoptedBy5fjv', "adopted by {}", n(x.taken)) : what === 'right' ? Hx('SayTakenAsWritten2hyw', "{}% taken as written", n(x.right)) : what === 'reached' ? (x.reached === 1 ? Hx('Say1GoalReached5s1y', "1 {goal} reached") : Hx('SayGoalsReached9bfp', "{} {goals} reached", n(x.reached))) : x.answers === 1 ? Hx('Say1Answer4hl9', "1 answer") : Hx('SayAnswers0bff', "{} answers", n(x.answers)));
   function stTile(x) {
     const agent = !!ME && x.does.includes('agent'), side = agent ? [appOn('messages', '@' + x.handle), 'comment', Hx('SayMessage662d', "Message {}", esc(stName(x)))] : [stOn(x), 'circle-info', Hx('SayAbout6ryy', "About {}", esc(stName(x)))];
     const view = x.does.includes('view') && !(stLinks(x) && st.part === 'pms'), to = !view ? stOn(x) : x.href || (x.open ? '/@' + x.handle : ''), asks = view && x.open && (x.inputs || !x.href), k = stSkills(x);
     const flags = stApps.data && stApps.data.admin && view ? [x.power ? Tx('SayNeeds6mqw', "Needs {}", x.power) : '', x.scheduled ? Tx('SayRunsOnASchedule', "Runs on a schedule") : ''].filter(Boolean).join(' · ') : '';
-    const inside = '<span class="appic">' + stPic(x) + '</span>' + stMark(x) + '<b>' + esc(stName(x)) + '</b>' + (k || x.taken ? '<small>' + [k ? stMany(k) : '', x.taken ? Hx('SayAdoptedBy5fjv', "adopted by {}", n(x.taken)) : ''].filter(Boolean).join(' · ') + '</small>' : ''), more = (asks ? ' data-appgo="' + esc(x.handle) + '"' : '') + (flags ? ' title="' + esc(flags) + '"' : '');
+    const says = st.part === 'customagents' && st.order ? stCame(x, st.order) : [k ? stMany(k) : '', stCame(x, 'taken')].filter(Boolean).join(' · ');      // (in an order of their own, what puts each where it stands)
+    const inside = '<span class="appic">' + stPic(x) + '</span>' + stMark(x) + '<b>' + esc(stName(x)) + '</b>' + (says ? '<small>' + says + '</small>' : ''), more = (asks ? ' data-appgo="' + esc(x.handle) + '"' : '') + (flags ? ' title="' + esc(flags) + '"' : '');
     return '<div class="appx">' + (to ? '<a class="app" href="' + esc(to) + '" data-glance="' + esc(stKey(x)) + '"' + more + '>' + inside + '</a>' : '<div class="app off" tabindex="0" data-glance="' + esc(stKey(x)) + '"' + more + '>' + inside + '</div>')
       + '<a class="appi' + (view || agent ? ' on' : '') + '" href="' + esc(side[0]) + '" title="' + side[2] + '" aria-label="' + side[2] + '">' + icon(side[1]) + '</a></div>';
   }
@@ -106,7 +111,7 @@
   // What stands under the line: what is suggested, the skills or the loops, or the apps
   function stBody() {
     const { part, status } = st; if (status === 'suggested') { const added = adSuggested(part), others = skWaits(part, stBy()).length + skWaits(part, stBy(), true).length; return added + (added && !others ? '' : skSuggested(part)); } if (stIntents(part)) return skBody(part);
-    const list = stSort(stList(part, stBy())); if (part === 'customagents' && list.length && !st.group && !st.status && !stWords().length) return stUse(part) + stCrews(); return stUse(part) + (list.length ? stSquares(list) : stNone(part)) + (list.length > Math.max(stBatch, st.shown) ? '' : stKeptBack(part));
+    const list = stSort(stList(part, stBy())); if (part === 'customagents' && list.length && !st.group && !st.status && !st.order && !stWords().length) return stUse(part) + stCrews(); return stUse(part) + (list.length ? stSquares(list) : stNone(part)) + (list.length > Math.max(stBatch, st.shown) ? '' : stKeptBack(part));
   }
   // Nothing of it: what would be there, and where else what is typed is found
   function stNone(part) {
@@ -146,27 +151,27 @@
   const stAnew = async () => { const who = ME ? ME.id : 0; await Promise.all([stRead().catch(() => null), ME ? skRead().catch(() => null) : null]); if ((ME ? ME.id : 0) !== who || !$('stbody')) return; skGot.clear(); await skLook(); stDraw(); };      // read again, and drawn once all of it is here
 
   /* ---------- its address, and what is kept ---------- */
-  const stHandle = (what, v) => (!v ? '' : what === 'status' ? (menuEntry('AppStatuses', v) || {}).handle || v : v);
-  function stUrl(part, { status = '', group = '' }) {
-    const e = partsOf('apps').find(x => x.key === part) || {}, more = [['status', stHandle('status', status)], ['category', group]].filter(x => x[1]).map(([k, v]) => k + '=' + plainly(low(v))).join('&'), to = partUrl('apps', e); return to + (more ? (to.includes('?') ? '&' : '?') + more : '');
+  const stHandle = (what, v) => (!v ? '' : what === 'group' ? v : (menuEntry(what === 'status' ? 'AppStatuses' : 'AgentsOrder', v) || {}).handle || v);
+  function stUrl(part, { status = '', group = '', order = '' }) {
+    const e = partsOf('apps').find(x => x.key === part) || {}, more = [['status', stHandle('status', status)], ['category', group], ['order', part === 'customagents' ? stHandle('order', order) : '']].filter(x => x[1]).map(([k, v]) => k + '=' + plainly(low(v))).join('&'), to = partUrl('apps', e); return to + (more ? (to.includes('?') ? '&' : '?') + more : '');
   }
   // What narrows it, as an address says it, or as one did before: how something stands was a tab of its own, so were the agents, which are a category of the connectors, and the loops were one of Skills
   function stAsked(asks) {
     const tab = low(asks.get('view') || asks.get('tab') || ''), at = h => menuChoices('AppStatuses').find(e => e.key !== 'all' && [e.handle, e.key].some(v => low(v) === low(h))), said = asks.get('status'), of = low(asks.get('category') || asks.get('group') || ''), ai = (stApps.data.groups.find(g => g.models) || {}).handle, known = [...skSpacesOf(), ...stApps.data.groups].map(g => g.handle);
     const old = tab === 'agentapps' || (location.hash === '#aimodels' && ai);
-    return { status: (at(said || tab) || {}).key || '', group: known.find(h => low(h) === (of || (old ? low(ai) : ''))) || '', part: old ? 'pms' : asks.get('view') && tab === low(H('Loops')) ? 'loops' : '' };
+    return { order: (menuChoices('AgentsOrder').find(e => e.key && [e.handle, e.key].some(v => low(v) === low(asks.get('order')))) || {}).key || '', status: (at(said || tab) || {}).key || '', group: known.find(h => low(h) === (of || (old ? low(ai) : ''))) || '', part: old ? 'pms' : asks.get('view') && tab === low(H('Loops')) ? 'loops' : '' };
   }
-  const ST_KEPT = ['q', 'status', 'group', 'shown'], stKeep = () => history.replaceState({ ...history.state, st: { ...Object.fromEntries(ST_KEPT.map(k => [k, st[k]])), open: [...st.open], y: window.scrollY } }, '');      // what the reader typed, chose and opened, and how far down they were, goes with the entry of the tab's history they leave: coming back they find it, and arriving anew they do not
+  const ST_KEPT = ['q', 'status', 'group', 'order', 'shown'], stKeep = () => history.replaceState({ ...history.state, st: { ...Object.fromEntries(ST_KEPT.map(k => [k, st[k]])), open: [...st.open], y: window.scrollY } }, '');      // what the reader typed, chose and opened, and how far down they were, goes with the entry of the tab's history they leave: coming back they find it, and arriving anew they do not
   // (on the page of one app, what is typed is looked for among its skills: skMine, apps/7704290.page.js)
   narrows(['apps', 'pms', 'customagents', 'skills', 'loops', 'goals'], { in: st, redraw: () => { if (onApp()) return skMineAsk(); st.shown = 0; history.replaceState(history.state, '', stUrl(st.part, st)); stDraw(); skLook(); }, keys: { q: { when: () => !!($('stbody') || $('skmine')), get: () => (onApp() ? skMine.q : st.q), set: v => { if (onApp()) skMine.q = v; else st.q = v; } },
     status: { own: true, when: () => !onApp(), says: v => Tx('SayHowItStands', "How it stands") + ': ' + menuSay('AppStatuses', v) }, category: { own: true, as: 'group', when: () => !onApp(), says: v => Tx('SayCategory', "Category") + ': ' + ([...stApps.data.groups, ...skSpacesOf()].find(g => g.handle === v) || { name: v }).name } } });
   async function stPage(part) {
     if (!ME && stIntents(part)) return signInFirst();
-    const asks = new URLSearchParams(location.search), kept = (history.state || {}).st, holds = st.holds; st.holds = false; if (!kept && !holds) Object.assign(st, { q: typedAt(), status: '', group: '', open: new Set() }); if (!kept) st.shown = 0;
+    const asks = new URLSearchParams(location.search), kept = (history.state || {}).st, holds = st.holds; st.holds = false; if (!kept && !holds) Object.assign(st, { q: typedAt(), status: '', group: '', order: '', open: new Set() }); if (!kept) st.shown = 0;
     const had = stFresh(stApps), old = Date.now() - stApps.at, soon = ME && !stFresh(skKnown) ? skRead().catch(() => null) : null; if (!had) await stRead(); if (soon && (stIntents(part) || ['view', 'tab', 'status', 'category'].some(k => asks.get(k)))) await soon;
-    if (kept) Object.assign(st, kept, { open: new Set(kept.open) }); else { const said = stAsked(asks); Object.assign(st, { status: said.status || st.status, group: said.group || st.group }); if (said.part) part = said.part; }
+    if (kept) Object.assign(st, kept, { open: new Set(kept.open) }); else { const said = stAsked(asks); Object.assign(st, { status: said.status || st.status, group: said.group || st.group, order: said.order || st.order }); if (said.part) part = said.part; }
     st.part = part; if (st.group && !stCount(part, { group: st.group })) st.group = ''; if (!ME) st.status = '';
-    const to = stUrl(part, st); if (['tab', 'status', 'category', 'group', 'view'].some(k => asks.get(k)) || st.status || st.group) { for (const k of ['tab', 'status', 'category', 'group', 'view']) asks.delete(k); history.replaceState(history.state, '', to + (String(asks) ? (to.includes('?') ? '&' : '?') + asks : '')); }
+    const to = stUrl(part, st); if (['tab', 'status', 'category', 'group', 'order', 'view'].some(k => asks.get(k)) || st.status || st.group || st.order) { for (const k of ['tab', 'status', 'category', 'group', 'order', 'view']) asks.delete(k); history.replaceState(history.state, '', to + (String(asks) ? (to.includes('?') ? '&' : '?') + asks : '')); }
     const its = { extra: '', over: '', ready: () => {}, ...(part === 'skills' ? skOver() : part === 'pms' && ME ? await late('cnOver', asks) : {}) }; stNums(); const tab = partsOf('apps').find(e => e.key === part);
     document.title = (tab ? tab.name : W('apps')) + ' | ' + SITE.name;
     ready = () => {

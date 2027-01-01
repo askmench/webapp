@@ -8,7 +8,7 @@
      dropdown is about: every interaction that names that entity or that intent, or the interaction of that link, shown whole. */
   const TOGGLES = new Set(['subscribe', 'mute', 'block', 'reportEntity', 'reportIntent']);      // the entries that are a link of the member's own: on, or off
   const MANY = ['MayChangeEntities', 'MayPlaceEntities', 'MayRemoveEntities', 'MayChangeIntents', 'MayRemoveIntents'];      // what the Mass Editor does to many at once: whoever may do one of them has it, and the server asks for each
-  const mayDo = (does, c) => does === 'copyHandle' ? !!c.entity : does === 'copyHashtag' ? !!c.intent : does.startsWith('walk:') ? !!c.intent && !!c.walk : !!ME && (      // (walk: Slide and Discover, on an intent that a walk starts at)
+  const mayDo = (does, c) => does === 'copyHandle' ? !!c.entity : does === 'copyHashtag' ? !!c.intent : does === 'skillFile' ? !!c.intent && !!c.skill : does.startsWith('walk:') ? !!c.intent && !!c.walk : !!ME && (      // (walk: Slide and Discover, on an intent that a walk starts at; skillFile: a skill, for any AI agent elsewhere)
     does === 'inviteLink' || does === 'downloadData' || does === 'leaveEverywhere' ? !!c.entity && !!c.own && !!c.page :      // on a member's own profile: their invite link, their data, and signing out, on every device of theirs
     does === 'verifyWebsite' ? !!c.entity && !!c.own && !!c.page && given('MayVerifyWebsites') :      // ...and proving that a website is theirs, for whoever may
     does === 'sortFollowers' ? !!c.entity && !!c.sortable                            // the server says so on the profile: 2 to 34 follow it, and this member may
@@ -30,6 +30,8 @@
     : does === 'aiEdit' ? !!c.intent && !!ME.aiApps && !ME.viaKey                       // AI Edit: a member who connected an AI app, on any intent they can open (the server asks again)
     : does === 'checkAnswer' ? !!c.intent && !!c.told && !!ME.aiApps && !ME.viaKey      // Check This Answer: on an answer an AI model wrote for this reader (the server asks again)
     : does === 'versions' ? !!c.intent && !!c.mine && !!c.edited && !ME.viaKey           // Versions: whoever wrote it, on an intent that was changed since
+    : does === 'askPage' ? (!!c.intent || (!!c.entity && !c.own)) && !ME.viaKey      // Ask This Page: of whatever somebody can open, answered by an AI model of theirs (apps/7723776.page.ask.js)
+    : does === 'propose' ? !!c.intent && !c.mine && !c.runs && !given('MayChangeIntents') && !ME.viaKey      // Propose a Change: whoever reads an intent and may not change it (the server asks again)
     : does === 'pageMenu' ? (!!c.entity || !!c.intent) && !!c.page && !!c.cm && !ME.viaKey      // Customize Menu: on the page of an entity or an intent, for whoever may say which lists it shows (the server says who, and asks again)
     : does === 'pin' || does === 'unpin' ? (!!c.intent || !!c.entity) && !c.own && !ME.viaKey && pinCan(c) === does      // Pin to Left Menu, or out of it: whoever may change their own, on any intent and any entity but themselves, whose profile is in the menu anyway (page/leftmenupins.js; the server asks again)
     : does === 'reportIntent' ? !!c.intent && !c.mine : does === 'reportEntity' ? !!c.entity && !c.own

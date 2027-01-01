@@ -153,6 +153,6 @@ module.exports = ({ q, pub, readAs, owns, write, still, limits, log = () => {} }
     if (body.intent && !body.do) return list(me, body.intent);
     throw new Say(Sx('SayThatWasNotReadable', "That was not readable"));
   }
-  return { act, intentOf, save, list, back };
+  return { act, intentOf, save, list, back, owns };
 };
 Object.assign(module.exports, { CHOSE, MOST, LINE, laid, join, refsOf, masked, unwrapped, read, revived });

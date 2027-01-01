@@ -46,3 +46,12 @@
 .skt > span { flex: 1; min-width: 0; }
 .skt small { display: block; }
 .skt .bad { color: var(--red); }
+/* a skill as the file SKILL.md: brought in and taken out (apps/7704290.page.files.js) */
+.skfo { max-height: 46vh; overflow: auto; margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.skfb { display: flex; flex-wrap: wrap; gap: 8px; }
+.skfn { margin: 0 0 14px; padding-left: 18px; color: var(--muted); font-size: 14px; }
+.skfp { margin: 0 0 10px; }
+.skfp summary { cursor: pointer; padding: 6px 0; }
+.skfp textarea { width: 100%; }
+/* the skills that moved a goal for everyone */
+.skmv { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; }

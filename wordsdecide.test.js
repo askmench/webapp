@@ -39,7 +39,8 @@ const ACCEPTED = {
     '/^(text|number|url|email|tel|date|time|datetime-local|month|color)$/', '/^(node_modules|\\.git|genie|coverage|extension)$/', '/mench\\.append|advisory|nextval|setval|random\\(|FOR UPDATE/'],
   born: ['/^icon[a-z0-9]/', '/^icon/', '/^@?\\s*(say|words)/i', '/(id|username|domain|scope)$/', '/(versions|models)$/', '/(versions|imagemodels|videomodels)$/', '/imagemodels$/', '/videomodels$/'],
   old: ['/^nobody was asked/', '/^new models were not looked for/', '/^@\\S+ was not updated: /', '/^@\\S+ (updated|stopped|failed): (\\d+) new, (\\d+) changed(?:, (\\d+) gone)?/', '/^no new model/', '/taken off its list|index: [1-9]\\d* facts written/'],
-  sent: ['/FontAwesomeKitConfig\\s*=\\s*(\\{[^;]*\\});/',      // what Font Awesome calls the settings of a kit
+  sent: ['/^skill\\.md$/i', '/^license/i', '/\\.(zip|skill)$/i', '/^https:\\/\\/(?:www\\.)?github\\.com\\/([\\w.-]+)\\/([\\w.-]+)(?:\\/(blob|tree|raw)\\/([^/]+)(?:\\/(.+?))?)?\\/?$/i',      // the files of a skill as its open format calls them (https://agentskills.io), and where GitHub keeps one
+   '/FontAwesomeKitConfig\\s*=\\s*(\\{[^;]*\\});/',      // what Font Awesome calls the settings of a kit
     '/_tool_result$/', '/^models\\//', '/\\/v1beta$/', '/SUCCESS$/',      // how an AI maker writes a block of an answer, a model's address, its own, and a job that is done
     '/\\.(md|mdx|markdown|mdown|txt|rst|adoc|asciidoc|org|textile)$|(^|\\/)readme$/i', '/<(div|blockquote)[^>]*class="[^"]*gmail_(quote|attr)[^"]*"[\\s\\S]*$/i',      // the kinds of file that hold words, and what Gmail calls a quoted mail in a page
     '/throttl|too many|rate exceeded|sending rate/i', '/quota|SendingPaused|AccountSuspended/i',      // Amazon and Twilio, asked to send faster or more than they let

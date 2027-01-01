@@ -8,17 +8,18 @@
                        what stands between the two decides nothing ("70 to 85 %" is the same). A step with no such line is done or it is not. One that is a goal itself is as far as that goal is
      where it stands   the key result stands on the list @WhereAResultStands (listed.js) within its goal: a link by whoever says it, its value the number. A number said anew takes the place of the one before, so every one
                        that was ever said is on Mench, with who said it and when
-     a pattern         an intent that references @Goals and leads to key results, and is no task: what somebody shares in Marketplace for others to begin with. It is nobody's to do, and has no day
+     a pattern         an intent that references @Goals and leads to key results, and is no task: a goal for everyone, which somebody shares in Marketplace. It is nobody's to do, and has no day. Whoever joins it has a goal of their own, and how all of
+                       them are getting on is counted together (apps/9884069.joined.js)
      what it is of     besides its space a goal can be of anything: an agent, a home, a city, each named on a line of its own (`of`). Whoever answers as that agent, or a question about that home, is told it with how far it is (told)
 
    How far a key result is: what part of the way from the one number to the other it has made, never less than none and never more than all of it. One that reached its number is Finished in its goal, as any step is, and open again
    where it falls short later; one somebody set to Finished is reached, and one that is Cancelled counts for nothing. A goal is as far as its key results are on average.
    Behind is a goal that is further back than the part of its time that is gone, by more points than @PointsBehindAGoalMayBe says; late is one whose day is over. Its time begins on the day it says it starts, or the day it was written. */
 const mench = require('../interactions'), listOrder = require('../listorder'), spaces = require('../spaces'), zones = require('../zones'), together = require('../together'), often = require('../often'), { made } = require('../memory');
-const { idsOf } = require('../born'), { NEXT, MENTION, INTENT, LISTED_INTENT: LISTED } = require('../ids');
+const { idsOf } = require('../born'), { NEXT, MENTION, INTENT, CHOOSE, LISTED_INTENT: LISTED } = require('../ids');
 const { inert, oneLine, whole } = require('./7663199'), { aloneIn } = require('./10430366');
 const Sx = require('../say');
-const MOST = require('../numbers')({ name: 'CharactersInAName', about: 'CharactersInADescription', unit: 'CharactersInAUnit', results: 'KeyResultsOfAGoal', behind: 'PointsBehindAGoalMayBe', hour: 'GoalChangesAnHour' });
+const MOST = require('../numbers')({ name: 'CharactersInAName', about: 'CharactersInADescription', unit: 'CharactersInAUnit', results: 'KeyResultsOfAGoal', behind: 'PointsBehindAGoalMayBe', hour: 'GoalChangesAnHour', days: 'DaysOfAGoalForEveryone' });
 const N = Number, DAY = 86400000, READ = 200, low = v => String(v ?? '').trim().replace(/^[@#]/, '').toLowerCase();
 
 /* ---------- what needs no database ---------- */
@@ -50,8 +51,9 @@ const wire = l => /^\s*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9]/.test(l), partsOf = 
    reads(me)   SQL that is true of an intent `p` this member may read
    source      the words of an intent as its writer has them: (site, hashtag, me) → { id, text }
    guard       whether a member may name what a text names
+   goes(who)   the skills, open to everybody, that people and spaces go by: Map(who → [intent]);  skills(ids, me): these skills, as this member may read them: [{ id, tag, title, took }]
    changed()   something was written: what is kept of it elsewhere is read anew */
-module.exports = ({ q, pool, pub, tasks, reads, source, guard = async () => {}, changed = () => {}, log = () => {} }) => {
+module.exports = ({ q, pool, pub, tasks, reads, source, guard = async () => {}, goes = async () => new Map(), skills = async () => [], changed = () => {}, log = () => {} }) => {
   const { Say, Refuse } = pub, wrote = often(() => MOST.hour, { of: { type: INTENT, app: 'Goals' } });
   const signed = me => { if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first")); if (!wrote(me.id)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later")); };
   const known = () => made('the entities of Goals', async () => { const ids = await idsOf(q, ['Goals', 'KeyResults', 'WhereAResultStands', 'todo']), k = { goals: N(ids.goals), results: N(ids.keyresults), stands: N(ids.wherearesultstands), todo: N(ids.todo) }; return Object.values(k).every(Boolean) ? k : null; });
@@ -85,8 +87,10 @@ module.exports = ({ q, pool, pub, tasks, reads, source, guard = async () => {}, 
   const aimed = () => made('what goals are of', async () => { const k = await known(); return new Set(!k ? [] : (await q(`SELECT DISTINCT a.entity_in AS id FROM mench.active_links g JOIN mench.active_links a ON a.intent_in = g.intent_in AND a.entity_in IS NOT NULL AND a.entity_out IS NULL AND a.intent_out IS NULL WHERE g.entity_in = $1 AND g.entity_type = ${MENTION} AND g.intent_in IS NOT NULL AND g.entity_out IS NULL AND g.intent_out IS NULL AND coalesce(g.value, '') = ''`, [k.goals])).map(r => N(r.id))); }, { of: [] });
 
   /** GET /api/goals: the dashboard. `space`: of that one and of those under it, else of all. `who`: the people of a space, whom a goal of it can be given to. `add`: what the window of a new one needs alone, with the pattern it is begun with (`like`)
-   *  @param {any} me @param {{ space?: string, who?: string, add?: any, like?: string }} [at] */
-  async function page(me, { space = '', who = '', add: fresh = '', like = '' } = {}) {
+   *  `join`: for whom this member may join a goal for everyone
+   *  @param {any} me @param {{ space?: string, who?: string, add?: any, like?: string, join?: string }} [at] */
+  async function page(me, { space = '', who = '', add: fresh = '', like = '', join: for$ = '' } = {}) {
+    if (for$) return whom(me, for$);
     if (!me) return { signin: true }; const k = await known(); if (!k) return { ok: true, ready: false, spaces: [], goals: [] };
     const p = await spaces.now(), how = await spaces.of(me), open = id => how.opens.has(id) || how.runs.has(id);
     if (who) { const s = spaces.find(p, who); if (!s || !open(s.id)) throw new Refuse(Sx('SayIsNotASpaceOfYours6fn0', "@{} is not {a space} of yours", low(who))); return { ok: true, people: await folk(p, s.id) }; }
@@ -100,6 +104,7 @@ module.exports = ({ q, pool, pub, tasks, reads, source, guard = async () => {}, 
   async function folk(p, id) { const ids = [...spaces.everyone(p, id).keys()], by = new Map((ids.length ? await mench.entities(q, { id: ids }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), { handle: u.handle, name: u.name, cover: u.cover }])); return ids.map(x => by.get(x)).filter(Boolean); }
 
   /* ---------- in Marketplace ---------- */
+  const joined = require('./9884069.joined')({ q, known, targets, numberOf, farOf, states: ids => tasks.states(ids), goes });      // who joined each goal for everyone, and how far they are
   // The patterns: what somebody shares for others to begin with, the newest first, each with its key results
   async function patterns(me) {
     const k = await known(); if (!k) return []; const on = (h, e) => `EXISTS (SELECT 1 FROM mench.active_links ${h} WHERE ${h}.intent_in = p.id AND ${h}.entity_in = :${e} AND ${h}.entity_out IS NULL AND ${h}.intent_out IS NULL`;
@@ -108,7 +113,10 @@ module.exports = ({ q, pool, pub, tasks, reads, source, guard = async () => {}, 
     const leads = await mench.links(q, { entity_type: NEXT, intent_in: ids, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_in, l.intent_out', listOrder.LEADS('l')), steps = [...new Set(leads.map(l => N(l.intent_out)))];
     const open = new Set((steps.length ? await mench.intents(q, { id: steps, if: reads(me) }, 'p.id') : []).map(r => N(r.id))), [words, aims] = await Promise.all([wordsOf([...ids, ...open]), targets([...open], k)]);
     const by = new Map((await mench.entities(q, { id: [...new Set(ids.map(id => (words.get(id) || {}).by).filter(Boolean))] }, `id, handle, coalesce(nullif(name, ''), handle) AS name`)).map(u => [N(u.id), { handle: u.handle, name: u.name }]));
-    return ids.map(id => { const w = words.get(id); return { id, writer: w.by, of: w.alone.filter(x => x !== k.goals), tag: w.tag, title: w.title, about: w.about, pattern: true, shared: !me || w.by !== N(me.id) || undefined, mine: (me && w.by === N(me.id)) || undefined, by: by.get(w.by), results: leads.filter(l => N(l.intent_in) === id && open.has(N(l.intent_out))).map(l => ({ title: words.get(N(l.intent_out)).title, aim: aims.get(N(l.intent_out)) || null })) }; });
+    // who joined each, all together, and the skills that moved it most; where nobody can say yet, those it leads to itself
+    const came = await joined.of(ids).catch(e => { log('who joined the goals was not counted: ' + e.message); return new Map(); }), own = id => leads.filter(l => N(l.intent_in) === id && !aims.has(N(l.intent_out))).map(l => ({ id: N(l.intent_out) })), use = new Map(ids.map(id => { const c = came.get(id); return [id, c && c.skills.length ? c.skills : own(id)]; })), at = new Map((await skills([...new Set([...use.values()].flat().map(s => s.id))], me).catch(e => { log('the skills of the goals were not read: ' + e.message); return []; })).map(s => [s.id, s]));
+    const told = id => { const c = came.get(id), list = use.get(id).filter(s => at.has(s.id)).map(({ id: x, ...s }) => { const { id: no, ...is } = at.get(x); return { ...is, ...s }; }); return { ...(c ? { joined: c.joined, reached: c.reached || undefined, far: c.far } : {}), skills: list.length ? list : undefined }; };
+    return ids.map(id => { const w = words.get(id); return { id, writer: w.by, of: w.alone.filter(x => x !== k.goals), tag: w.tag, title: w.title, about: w.about, pattern: true, shared: !me || w.by !== N(me.id) || undefined, mine: (me && w.by === N(me.id)) || undefined, by: by.get(w.by), ...told(id), results: leads.filter(l => N(l.intent_in) === id && open.has(N(l.intent_out)) && (aims.has(N(l.intent_out)) || !at.has(N(l.intent_out)))).map(l => ({ title: words.get(N(l.intent_out)).title, aim: aims.get(N(l.intent_out)) || null })) }; });
   }
   /** What the tab Goals of Marketplace lists: the member's, by the space each is of, then the patterns @param {any} me */
   const tiles = async me => { const [own, shared] = await Promise.all([me ? read(me).then(all => theirs(me, all)) : [], patterns(me)]); return [...own.map(tile), ...shared.map(({ id, writer, of, ...g }) => g)]; };
@@ -160,7 +168,25 @@ module.exports = ({ q, pool, pub, tasks, reads, source, guard = async () => {}, 
     }
     const person = low(b.who), done = await tasks.create(site, me, { text: text + (person && person !== low(me.handle) ? '\n+@' + String(b.who).replace(/^@/, '') : ''), mine: person === low(me.handle), due: b.due, space: b.space || '', private: b.space ? undefined : true },
       { leads: async (run, keeps) => { const its = []; for (const r of results) its.push('#' + (await pub.writeOne(run, { site, me: { id: me.id }, text: textOf(r, at.get(k.results), keeping(keeps)) })).hashtag); return its; } });
-    changed(); return { ok: true, tag: done.hashtag };
+    changed(); const like = low(b.like) ? (await patterns(me)).find(g => low(g.tag) === low(b.like)) : null; if (like) await cameFrom(site, me, done.hashtag, like.id);      // (begun with one for everyone, and changed first)
+    return { ok: true, tag: done.hashtag };
+  }
+  // where a goal came from: the one for everyone that it was begun with
+  async function cameFrom(site, me, tag, from) { const [now] = await mench.intents(q, { named: tag }, 'id, version'); if (now) await mench.write(q, N(site.id), N(me.id), CHOOSE, { entity_in: N(me.id), intent_in: N(now.id), intent_out: from, num: N(now.version) }); log('member ' + me.id + ' joined goal ' + from); changed(); }
+  // the goals of this member that were begun from one for everyone and are not over
+  async function begun(me, id) { const from = await mench.links(q, { entity_type: CHOOSE, intent_out: id, intent_in: mench.SOME, entity_in: N(me.id), num: { over: 0 } }, 'DISTINCT l.intent_in AS id'); return from.length ? (await read(me)).filter(g => from.some(r => N(r.id) === g.id) && !g.done && !g.out) : []; }
+  /** For whom this member may join a goal for everyone, themselves and each space they run, and for whom they did: { title, whom: [{ handle, name, you, goal: the one they have }] } @param {any} me @param {string} tag */
+  async function whom(me, tag) {
+    if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first")); const like = (await patterns(me)).find(g => low(g.tag) === low(tag)); if (!like) throw new Say(Sx('SayThatGoalIsNoLongerThereOrIsNotOpenToYou5d5m', "That {goal} is no longer there, or is not open to you"));
+    const p = await spaces.now(), { runs } = await spaces.of(me), has = await begun(me, like.id), goal = id => (has.find(g => (id ? g.home === id : !g.home)) || {}).tag;
+    return { ok: true, title: like.title, days: MOST.days, whom: [{ handle: me.handle, name: me.name || me.handle, you: true, goal: goal(0) }, ...spaces.order(p).filter(id => runs.has(id) && !p.byId.get(id).archived).map(id => ({ handle: p.byId.get(id).handle, name: p.byId.get(id).name, goal: goal(id) }))] };
+  }
+  /** A goal for everyone, joined by this member for themselves or for a space they run: a goal of their own with its words and its key results, which says where it came from @param {any} site @param {any} me @param {any} b { goal, for: a space, or '' for themselves } */
+  async function join(site, me, b) {
+    const like = (await patterns(me)).find(g => low(g.tag) === low(b.goal)), p = await spaces.now(), to = low(b.for) ? spaces.find(p, low(b.for)) : null; if (!like) throw new Say(Sx('SayThatGoalIsNoLongerThereOrIsNotOpenToYou5d5m', "That {goal} is no longer there, or is not open to you")); if (low(b.for) && low(b.for) !== low(me.handle) && (!to || !(await spaces.of(me)).runs.has(to.id))) throw new Refuse(Sx('SayOnlyWhoeverRunsASpaceJoinsAGoalForIt', "Only whoever runs {a space} joins {a goal} for it"));
+    const has = (await begun(me, like.id)).find(g => (to ? g.home === to.id : !g.home)); if (has) return { ok: true, tag: has.tag, again: true };
+    const made$ = await add(site, me, { title: like.title, about: like.about, due: await zones.today(q, to ? to.id : 0, Date.now() + MOST.days * DAY), space: to ? to.handle : '', results: like.results.map(r => ({ name: r.title, ...(r.aim ? { from: String(r.aim.from), to: String(r.aim.to), unit: r.aim.sign || r.aim.unit } : {}) })) });
+    await cameFrom(site, me, made$.tag, like.id); return made$;
   }
   const goalFor = async (me, tag) => { const [g] = low(tag) ? await read(me, low(tag)) : []; if (!g) throw new Say(Sx('SayThatGoalIsNoLongerThereOrIsNotOpenToYou5d5m', "That {goal} is no longer there, or is not open to you")); return g; };
   const again = async (me, g) => { changed(); const [now] = await read(me, g.tag); return { ok: true, goal: now ? (await named([now]))[0] : null }; };
@@ -195,8 +221,8 @@ module.exports = ({ q, pool, pub, tasks, reads, source, guard = async () => {}, 
   }
   const idsAt = async tags => new Map((await mench.intents(q, { named: tags.map(low) }, 'id, lower(hashtag) AS h')).map(r => [r.h, N(r.id)]));
 
-  const DOES = { add, result, change, say };
-  /** POST /api/goals { do: 'add' | 'result' | 'change' | 'say', … } */
+  const DOES = { add, join, result, change, say };
+  /** POST /api/goals { do: 'add' | 'join' | 'result' | 'change' | 'say', … } */
   const act = async (site, me, b) => { const f = Object.hasOwn(DOES, String((b || {}).do)) ? DOES[b.do] : null; if (!f) throw new Say(Sx('SayThatWasNotReadable', "That was not readable")); signed(me); return f(site, me, b); };
   return { page, act, read, theirs, tiles, aims, patterns, count, told };
 };

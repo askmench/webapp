@@ -64,9 +64,9 @@ function asked(text) {
 }
 
 /**
- * @param {any} at `versions`: apps/7775451.js, made; `tree`: an intent and the intents it leads to on lines of their own; `under`: what stands under an entity
+ * @param {any} at `versions`: apps/7775451.js, made; `offers`: what others propose (apps/7775451.offers.js); `tree`: an intent and the intents it leads to on lines of their own; `under`: what stands under an entity
  */
-module.exports = ({ q, ai, pub, under, versions, tree, readers, log = () => {} }) => {
+module.exports = ({ q, ai, pub, under, versions, tree, readers, offers: proposed = { words: async () => null, among: async () => new Map() }, log = () => {} }) => {
   const { Say } = pub;
   const known = () => made('the entities of AI Edit', async () => { const at = await idsOf(q, [BORN.app, BORN.skill]), id = N(at.aiedit) || 0; const [u] = id ? await mench.entities(q, { id }, `handle, coalesce(nullif(name, ''), handle) AS name`) : []; return { app: id, skill: N(at.skill) || 0, handle: u ? u.handle : '', name: u ? u.name : '' }; });
   const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayAIEditIsNotSetUpOnThisMenchYet597k', "{AI Edit} is not set up on this {Mench} yet")); return k; };
@@ -134,7 +134,7 @@ module.exports = ({ q, ai, pub, under, versions, tree, readers, log = () => {} }
     for (const t of to) {
       const n = await versions.intentOf(me, t.hashtag).catch(() => null); if (!n || !n.mine) continue;
       const [by] = await mench.entities(q, { id: r.row.creator }, `handle, coalesce(nullif(name, ''), handle) AS name`);
-      return { ...(await open(site, me, { intent: t.hashtag })), offered: { intent: r.row.hashtag, by: by || { handle: '', name: '' }, text: V.revived(r.words, V.refsOf(n.words)) } };
+      const its = await proposed.words(r.row.id, r.text); return { ...(await open(site, me, { intent: t.hashtag })), offered: { intent: r.row.hashtag, by: by || { handle: '', name: '' }, text: its !== null ? its : V.revived(r.words, V.refsOf(n.words)) } };      // (what a person proposes may name more than the intent does now: whoever says yes to it reads it first)
     }
     throw new Say(Sx('SayThatIsNoVersionOfAnIntentOfYours', "That is no {version} of {an intent} of yours"));
   }

@@ -21,14 +21,14 @@ const N = Number, BORN = 'RulesThatAreSkills', HOME = 'MENCH';
 const ALONE = /^[ \t]*@(\d+)[ \t\r]*$/gm, aloneIn = body => [...new Set([...String(body || '').matchAll(ALONE)].map(m => N(m[1])))];
 
 /* Whether a rule holds for what is asked, and how far from above it comes: 0 Mench's, 1 an agent's, 2 a project's, 3 the asker's own; -1 where it does not. Pure
-     r    { creator, about: [what it is for], kept: [the entities it is kept to], took: [who took it on] }
-     at   { me, home: @MENCH, agents: Set (who answers, and the agents it was begun from), by: Set (who speaks for those), of: Set (the entities the question is of), asked: Set (the projects it is asked in, with those above them),
+     r    { creator, version, about: [what it is for], kept: [the entities it is kept to], took: [who took it on] }
+     at   { me, home: @MENCH, agents: Set (who answers, and the agents it was begun from), by: Set (who speaks for those), wrote: Map (who else wrote for the one that answers → the last interaction of theirs that is its own, apps/7694826.makers.js), of: Set (the entities the question is of), asked: Set (the projects it is asked in, with those above them),
             opens: Map (each project the asker opens → a Set of who runs it), ours: Set (who runs Mench), isSpace(id) } */
 function holds(r, at) {
   const named = r.about.filter(id => id !== at.home), projects = [...new Set([...named, ...r.kept])].filter(id => at.isSpace(id)), rest = named.filter(id => !at.isSpace(id) && id !== at.me), its = rest.some(id => at.agents.has(id));
   if ((rest.length && !its && !rest.some(id => at.of.has(id))) || (r.not || []).some(id => at.asked.has(id) || at.of.has(id))) return -1;
   const open = !r.kept.length && !projects.length; if (open && at.ours.has(r.creator) && (r.about.includes(at.home) || (rest.length && !its))) return 0;
-  if (its && !projects.length && at.by.has(r.creator)) return 1;
+  if (its && !projects.length && (at.by.has(r.creator) || (!!at.wrote && r.version <= (at.wrote.get(r.creator) || 0)))) return 1;
   for (const p of projects) { const runs = at.opens.get(p); if (runs && runs.has(r.creator) && (at.asked.has(p) || at.of.has(p) || (rest.length > 0 && !at.asked.size))) return 2; }
   if ((r.took || []).some(id => at.asked.has(id))) return 2; if ((r.took || []).includes(at.me)) return 3;
   return r.creator === at.me && (!projects.length || projects.some(p => at.asked.has(p) || at.of.has(p))) ? 3 : -1;
@@ -61,7 +61,7 @@ module.exports = ({ q, pub, born, ours = async () => [], tells = async () => new
   }
   /* Those that hold for one answer, from above: [{ id, tag, says, level }]
        me, them    who asks (or null), and everybody who reads the answer
-       agent       the agent that answers: { id, from: [the ones it was begun from], by: [who speaks for them] }
+       agent       the agent that answers: { id, from: [the ones it was begun from], by: [who speaks for them], wrote }
        of          the entities the question is of: [ids], the projects it is asked in among them
        only        those alone that are for this entity, for what is told of it by itself */
   async function of({ me = null, them = { open: true }, agent = null, of: names = [], only = 0 }) {
@@ -69,7 +69,7 @@ module.exports = ({ q, pub, born, ours = async () => [], tells = async () => new
     const { home } = await at$(), p = await spaces.now(), stand = me ? spaces.stand(p, N(me.id)) : { opens: new Set(), runs: new Set() }, isSpace = id => p.byId.has(id), asked = names.map(N).filter(isSpace), theirs = [...new Set([me ? N(me.id) : 0, ...asked.flatMap(id => [id, ...spaces.above(p, id)]).filter(id => stand.opens.has(id))])].filter(Boolean);
     const took = new Map(); for (const x of theirs.length ? await taken(theirs) : []) if (x.stands) took.set(x.id, [...(took.get(x.id) || []), x.who]);
     const rows = every.map(r => (took.has(r.id) ? { ...r, took: took.get(r.id) } : r)).filter(r => !only || r.about.includes(N(only)) || r.kept.includes(N(only)) || (r.took || []).includes(N(only))); if (!rows.length) return [];
-    const at = { me: me ? N(me.id) : 0, home, agents: new Set(agent ? [agent.id, ...(agent.from || [])].map(N) : []), by: new Set(((agent && agent.by) || []).map(N)), of: new Set(names.map(N)), asked: new Set(asked.flatMap(id => [id, ...spaces.above(p, id)])), opens: new Map([...new Set([...stand.opens, ...stand.runs])].map(id => [id, new Set(spaces.runners(p, id))])), ours: new Set((await ours()).map(N)), isSpace };
+    const at = { me: me ? N(me.id) : 0, home, agents: new Set(agent ? [agent.id, ...(agent.from || [])].map(N) : []), by: new Set(((agent && agent.by) || []).map(N)), wrote: agent && agent.wrote, of: new Set(names.map(N)), asked: new Set(asked.flatMap(id => [id, ...spaces.above(p, id)])), opens: new Map([...new Set([...stand.opens, ...stand.runs])].map(id => [id, new Set(spaces.runners(p, id))])), ours: new Set((await ours()).map(N)), isSpace };
     const held = rows.map(r => ({ id: r.id, tag: r.tag, says: r.says, level: holds(r, at), mine: !!me && r.creator === N(me.id) })).filter(r => r.level >= 0), may = held.some(r => !r.mine) ? await tells(them, held.filter(r => !r.mine).map(r => r.id)) : new Set();
     return held.filter(r => r.mine || may.has(r.id)).sort((a, b) => a.level - b.level || a.id - b.id).slice(0, MOST.rules).map(({ mine, ...r }) => r);
   }

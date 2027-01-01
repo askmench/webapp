@@ -101,8 +101,8 @@
     glTell(g, r, x => Object.assign(x, { out: what === 'cancel' || undefined, done: undefined }), { body: { task: g.tag, step: r.tag, state: what === 'cancel' ? 'Cancelled' : 'Pending' } });
   }
   document.addEventListener('click', async e => {
-    const b = e.target.closest && e.target.closest('[data-gladd], [data-glfrom], [data-glopen], [data-glmore], [data-gldone]'); if (!b || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); e.stopPropagation(); const d = b.dataset;
-    if (d.gladd !== undefined) return goalAdd(); if (d.glfrom) return goalAdd(d.glfrom); if (d.glopen) return late('taskOver', d.glopen); const g = glOf(b); if (d.glmore !== undefined) return glMore(g);
+    const b = e.target.closest && e.target.closest('[data-gladd], [data-gljoin], [data-gljoined], [data-glfrom], [data-glopen], [data-glmore], [data-gldone]'); if (!b || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); e.stopPropagation(); const d = b.dataset;
+    if (d.gladd !== undefined) return goalAdd(); if (d.gljoin) return glJoin(d.gljoin); if (d.gljoined) return glJoined(d.gljoined, d.for, b); if (d.glfrom) return goalAdd(d.glfrom); if (d.glopen) return late('taskOver', d.glopen); const g = glOf(b); if (d.glmore !== undefined) return glMore(g);
     glTell(g, null, x => { x.done = true; x.state = 'Finished'; }, { body: { task: g.tag, state: 'Finished' } }); toast(Tx('SayWellDoneItIs9i1b', "Well done! It is {}", W('Finished')));
   });
 
@@ -117,6 +117,14 @@
   const glFull = () => { const more = document.querySelector('#dlg [data-glone]'); if (more) more.hidden = document.querySelectorAll('#dlg [data-glk]').length >= glNow.most; };
   // the last days of the quarter somebody is in and of the next three, one press each
   const glEnds = today => { const [y, m] = today.split('-').map(Number), first = Math.floor((m - 1) / 3); return [0, 1, 2, 3].map(i => dayOf(new Date(y, (first + i + 1) * 3, 0))).filter(d => d > today); };
+  // A goal for everyone is joined with a press, for oneself or for a space one runs: where there is oneself alone, at once. How everybody who joined is getting on is counted together (apps/9884069.joined.js)
+  async function glJoin(tag) {
+    if (!ME) return go(loginFor()); const r = await get('/api/goals?join=' + plainly(tag)).catch(() => null); if (!r || !r.ok) return toast(glNo(r)); if (r.whom.length < 2 && !r.whom[0].goal) return glJoined(tag, '');
+    dialog(r.title, pic('Goals', 'flag'), '<p class="hint">' + Hx('SayYouGetAGoalOfYourOwnWithTheSameNumbersDueInD9ohe', "You get {a goal} of your own with the same numbers, due in {} days. How you are getting on counts with everybody who joined, and nobody is told that it is you.", n(r.days)) + '</p><ul class="gljo">' + r.whom.map(x => '<li><b>' + esc(x.you ? Tx('SayYou', "You") : x.name) + '</b>' + (x.goal ? '<button type="button" class="btn small line" data-glopen="' + esc(x.goal) + '">' + Hx('SayOpen', "Open") + '</button>' : '<button type="button" class="btn small" data-gljoined="' + esc(tag) + '" data-for="' + esc(x.you ? '' : x.handle) + '">' + Hx('SayJoin', "Join") + '</button>') + '</li>').join('') + '</ul><p><button type="button" class="linkish" data-glfrom="' + esc(tag) + '">' + Hx('SayChangeItFirst', "Change it first") + '</button></p>' + dlgEnd(''));
+  }
+  async function glJoined(tag, whose, b = null) {
+    if (b) b.disabled = true; const r = await post('/api/goals', { do: 'join', goal: tag, for: whose }).catch(() => null); if (!r || !r.ok) { if (b) b.disabled = false; return toast(glNo(r)); } const d = $('dlg'); if (d && d.open) d.close(); toast(r.again ? Tx('SayYouJoinedItAlready', "You joined it already") : Tx('SayJoined', "Joined"), '/' + r.tag, '#' + r.tag); go(appPath('goals'));
+  }
   /** `from`: the hashtag of one that somebody shares, to begin with */
   const goalAdd = windowOnce(async (from = '', of = null) => {      // of: what it is a goal of, where that is known: a space, or an agent, a home or anything else: { handle, name, space }
     const r = await get('/api/goals?add=1' + (from ? '&like=' + plainly(from) : '')).catch(() => null); if (!r || !r.ok) return toast(glNo(r)); const like = r.like || null, own = !like && await late('adSay', 'goal', glFill), here = of ? (of.space ? of.handle : '') : route()[0] === 'goals' && glNow.r ? glNow.r.space : ''; glNow.most = r.most;
@@ -127,7 +135,7 @@
       + fl('gl_space', Tx('SaySpace', "{Space}"), '<select class="field" id="gl_space" name="space"><option value="">' + Hx('SayNoneOnlyYouSeeIt4d4p', "None, only you see it") + '</option>' + r.spaces.map(s => '<option value="' + esc(s.handle) + '"' + (low(s.handle) === low(here) ? ' selected' : '') + '>' + ' '.repeat(Math.max(0, s.level - 1)) + esc(s.name) + '</option>').join('') + '</select>')
       + '<div id="gl_whom"' + (here ? '' : ' hidden') + '>' + fl('gl_who', Tx('SayWhoSeesToIt', "Who sees to it"), '<select class="field" id="gl_who" name="who"></select>') + '</div></div>'
       + (like ? '' : '<label class="adfor"><input type="checkbox" id="gl_all" name="everybody" value="1"><span>' + Hx('SayShareItWithEverybody', "Share it with everybody") + '</span></label><p class="hint" id="gl_allsay" hidden>' + Hx('SayItStandsInMarketplaceForAnybodyToBeginWithAn05b9', "It stands in {Marketplace} for anybody to begin with, and is nobody's {task}. It has your name on it.") + '</p>')
-      + dlgEnd(Tx('SayAddTheGoal', "Add the {goal}")), { save: 'newgoal', ...(of ? { of: of.handle, again: '1' } : {}) }); glFull(); if (here) glPeople();
+      + dlgEnd(Tx('SayAddTheGoal', "Add the {goal}")), { save: 'newgoal', ...(like ? { like: like.tag } : {}), ...(of ? { of: of.handle, again: '1' } : {}) }); glFull(); if (here) glPeople();
   });
   async function glPeople() { const at = $('gl_space'), of = at.value, box = $('gl_who'); $('gl_whom').hidden = !of; if (!of) return; const r = await get('/api/goals?who=' + plainly(of)).catch(() => null); if (!box.isConnected || at.value !== of) return;
     const own = u => low(u.handle) === low(ME.handle); box.innerHTML = [ME, ...((r && r.people) || []).filter(u => !own(u))].map(u => '<option value="' + esc(u.handle) + '">' + esc(u.name || u.handle) + '</option>').join('') + '<option value="">' + Hx('SayNobodyYet', "Nobody yet") + '</option>'; }
@@ -138,7 +146,7 @@
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-glone], [data-glout], [data-glday]'); if (!b) return; e.preventDefault(); const d = $('dlg'); d.dataset.dirty = '1';
     if (b.dataset.glday) { $('gl_due').value = b.dataset.glday; return; } if (b.dataset.glone !== undefined) { $('gl_rows').insertAdjacentHTML('beforeend', glRow({}, ' ')); $('gl_rows').lastElementChild.querySelector('input').focus(); } else if (d.querySelectorAll('[data-glk]').length > 1) b.closest('[data-glk]').remove(); else b.closest('[data-glk]').querySelectorAll('input').forEach(i => { i.value = ''; }); glFull(); });
   saves.newgoal = async (form, d) => {
-    const all = !!d.get('everybody'), r = await post('/api/goals', { do: 'add', title: d.get('title'), about: d.get('about'), results: glRows(), of: form.dataset.of || undefined, ...(all ? { everybody: true } : { due: d.get('due'), space: d.get('space'), who: d.get('space') ? d.get('who') : ME.handle }) }).catch(() => null); if (!r || !r.ok) return glNo(r);
+    const all = !!d.get('everybody'), r = await post('/api/goals', { do: 'add', title: d.get('title'), about: d.get('about'), results: glRows(), of: form.dataset.of || undefined, like: form.dataset.like || undefined, ...(all ? { everybody: true } : { due: d.get('due'), space: d.get('space'), who: d.get('space') ? d.get('who') : ME.handle }) }).catch(() => null); if (!r || !r.ok) return glNo(r);
     $('dlg').close(); toast(all ? Tx('SaySharedInMarketplace0trm', "Shared in {Marketplace}") : Tx('SayAdded', "Added"), '/' + r.tag, Tx('SayOpen', "Open")); if (route()[0] === 'goals') return go(all ? glAt({ space: glNow.r ? glNow.r.space : '' }) : glAt({ space: glNow.r && glNow.r.space ? d.get('space') : '', by: '', how: '' })); return form.dataset.again ? render() : late('stAnew');
   };
   saves.keyresult = async form => { const [x] = glRows(), of = form.dataset.result, r = await post('/api/goals', { do: of ? 'change' : 'result', goal: form.dataset.goal, ...(of ? { result: of } : {}), ...x }).catch(() => null); if (!r || !r.ok) return glNo(r); $('dlg').close(); toast(of ? Tx('SaySaved', "Saved") : Tx('SayAdded', "Added")); if (r.goal) glNew(r.goal); else render(); };
