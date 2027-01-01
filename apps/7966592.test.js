@@ -1,7 +1,7 @@
 // Reports (apps/7966592.js): a month of the homes, added up beside their goals and last year. What Mench is, in full: https://mench.com/about
 // Run: node apps/7966592.test.js
 'use strict';
-const assert = require('assert'), R = require('./7966592'), P = require('./7930787.pace');
+const assert = require('assert'), R = require('./7966592'), P = require('./7930787.pace'); require('../skills').stub();
 let passed = 0; const test = (name, fn) => Promise.resolve().then(fn).then(() => { passed++; }, e => { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; });
 
 // two homes of Ann, one of them listed twice, and a building of two units whose owner is Bob; the 16th of December 2026
@@ -32,7 +32,7 @@ const month = (stays, ym = '2026-12', keyOf = undefined, more) => R.beside(R.hom
     assert.deepStrictEqual([month(last).over, month(last).was.get('*').nights, month(last, '2026-11').over, month(last, '2026-11').was.get('*').nights], [false, 2, true, 2]);
   });
   const portfolio = stays => ({ paces: async (me, of, o) => { assert.deepStrictEqual([of, o.money], [[77], true]); return stays && got(stays); } }), pub = { Refuse: class extends Error {} }, RATES = new Map([['USD', { worth: 1, day: '' }], ['CAD', { worth: .7, day: '2026-12-16' }]]);
-  const app = (stays, of = () => 50, worth = RATES, stood = async () => null) => R({ pub, portfolio: portfolio(stays), goals: { linked: async () => [77], goalsIn: async () => of }, rates: { of: async () => worth }, payouts: { stood } }), me = { id: 1 };
+  const app = (stays, of = () => 50, worth = RATES, stood = async () => null) => R({ q: async () => [], born: { idsOf: async () => ({}) }, pub, portfolio: portfolio(stays), goals: { linked: async () => [77], goalsIn: async () => of }, rates: { of: async () => worth }, payouts: { stood } }), me = { id: 1 };
   await test('the page by home, city, owner, channel and month, each beside last year, what brings in most first', async () => {
     const stays = [S(1, '2026-12-01', '2026-12-05'), S(5, '2026-12-01', '2026-12-11', { ch: 'Vrbo' }), S(3, '2026-12-13', '2026-12-14', { cur: 'USD' }), S(1, '2025-12-01', '2025-12-03', { b: '2025-10-01' })], r = await app(stays).page(me, {});
     assert.deepStrictEqual([r.view, r.ym, r.prev, r.next, r.over, r.total.income, r.total.usd, r.was.income, r.mixed, r.rated, r.lacks], ['homes', '2026-12', '2026-11', '2027-01', false, { CAD: 1680, USD: 120 }, 1296, { CAD: 240 }, true, '2026-12-16', []]);

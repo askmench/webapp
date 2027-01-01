@@ -58,31 +58,19 @@ module.exports = {
     { handle: 'PayoutStandsNothingToCome', name: 'Nothing to come', cover: 'far fa-ban', under: [['PayoutStands', 5]], bio: 'A payout rule says that none comes, such as of a stay that ended before it got a home.' },
     // (apps/3897375.free.js)
     { handle: 'TextsAboutFreeTasksADay', name: 'Texts About Free {Tasks} a Day', cover: 'far fa-comment-sms', under: [['HospitalityLimits', 85, '4']], bio: 'How many texts a day one {member} gets at the most that {a task} is free: somebody left it, or it starts soon and nobody took it. None goes out at night.' },
-    // Alerts (apps/11267321.js): what one can be about, how it arrives, what a question is answered with, and the numbers it goes by
-    { handle: 'AlertsMenus', name: 'Alerts', cover: 'far fa-bell-exclamation', under: [['Menus', 60]], named: 'Alerts', bio: 'What can be chosen in {Alerts}.' },
-    { handle: 'AlertsAbout', name: 'What {an Alert} Is About', cover: 'far fa-bell-exclamation', under: [['AlertsMenus', 1]], named: 'Alerts', bio: 'What happens in the homes of {a space} that somebody can hear of.' },
-    { handle: 'AlertNotPaid', name: 'A booking is not paid', cover: 'far fa-credit-card', under: [['AlertsAbout', 1]], bio: 'Their card was declined, or nobody paid by the time the booking gives. Where you can end it from here, you are asked whether its nights are to be free again.' },
-    { handle: 'AlertPayoutLate', name: 'A payout is late', cover: 'far fa-money-bill-transfer', under: [['AlertsAbout', 2]], bio: 'A {channel} should have paid you for a stay by now, as your payment policy says, and did not.' },
-    { handle: 'AlertRatingFalls', name: 'The {rating} of a home is low', cover: 'far fa-star-half-stroke', under: [['AlertsAbout', 3]], bio: 'Its latest {reviews}, from all {channels} together, are under the number you say.' },
-    { handle: 'AlertGuestNeedsCare', name: '{A guest} writes that something is wrong', cover: 'far fa-heart-pulse', under: [['AlertsAbout', 4]], bio: 'No heating, a door that does not open, a home that is not clean: whatever {Genie AI} finds in their {messages}.' },
-    { handle: 'AlertAnswerWaits', name: 'An answer waits for your yes', cover: 'far fa-comment-dots', under: [['AlertsAbout', 5]], bio: '{Genie AI} wrote an answer to {a guest}, and sends nothing by itself. In {Slack} you answer with Yes, No or other words.' },
-    { handle: 'AlertWays', name: 'How {an Alert} Arrives', cover: 'far fa-paper-plane', under: [['AlertsMenus', 2]], named: 'Alerts', bio: 'The ways somebody hears of it.' },
-    { handle: 'AlertByEmail', name: 'Email', cover: 'far fa-envelope', under: [['AlertWays', 1]], bio: 'To the address they have on {Mench}.' },
-    { handle: 'AlertOnAPhone', name: '{Notification}', cover: 'far fa-mobile', under: [['AlertWays', 2]], bio: 'On the phones and computers they chose in {At Work}.' },
-    { handle: 'AlertByText', name: 'Text', cover: 'far fa-message', under: [['AlertWays', 3]], bio: 'To the phone number they have on {Mench}.' },
-    { handle: 'AlertInSlack', name: 'Slack', cover: 'far fa-hashtag', under: [['AlertWays', 4]], bio: 'In a channel you choose, where a question is answered with a press.' },
-    { handle: 'AlertAnswers', name: 'What {an Alert} Is Answered With', cover: 'far fa-circle-check', under: [['AlertsMenus', 3]], named: 'Alerts', bio: 'The buttons under an answer that waits, in {Slack}.' },
-    { handle: 'AlertYes', name: 'Yes', cover: 'far fa-check', under: [['AlertAnswers', 1]], bio: 'It goes out as it stands.' },
-    { handle: 'AlertNo', name: 'No', cover: 'far fa-xmark', under: [['AlertAnswers', 2]], bio: 'It is left out, and nothing is sent.' },
-    { handle: 'AlertChange', name: 'Change', cover: 'far fa-pen', under: [['AlertAnswers', 3]], bio: 'Write what goes out instead.' },
-    { handle: 'RatingAnAlertBeginsUnder', name: '{Rating} {an Alert} Begins Under', cover: 'far fa-hashtag', under: [['HospitalityLimits', 170, '8']], named: 'Alerts', bio: 'Under how many of 10 {an alert} calls the {rating} of a home low, where whoever writes it says no other number.' },
-    { handle: 'ReviewsAnAlertNeeds', name: '{Reviews} {an Alert} Needs', cover: 'far fa-hashtag', under: [['HospitalityLimits', 171, '3']], named: 'Alerts', bio: 'How many {reviews} a home has to have before {an alert} calls its {rating} low.' },
-    { handle: 'ThingsInOneAlert', name: 'Things in One {Alert}', cover: 'far fa-hashtag', under: [['HospitalityLimits', 172, '10']], named: 'Alerts', bio: 'How many {an alert} names at once. The others are counted.' },
-    { handle: 'DaysUntilAnAlertIsSaidAgain', name: 'Days until {an Alert} Is Said Again', cover: 'far fa-hashtag', under: [['HospitalityLimits', 173, '30']], named: 'Alerts', bio: 'After how many days {an alert} says again that the {rating} of a home is low, where it still is.' },
-    { handle: 'MinutesBetweenLooksOfAnAlert', name: 'Minutes between Looks of {an Alert}', cover: 'far fa-hashtag', under: [['HospitalityLimits', 174, '10']], named: 'Alerts', bio: 'How often payments and {ratings} are looked at for {an alert}. What {guests} write is looked at every time.' },
-    { handle: 'AlertsOfASpace', name: '{Alerts} of {a Space}', cover: 'far fa-hashtag', under: [['HospitalityLimits', 175, '40']], named: 'Alerts', bio: 'How many {alerts} {a space} may have.' },
-    { handle: 'EmailsYouGetTold', name: 'Alerts of {a space}', cover: 'far fa-bell-exclamation', under: [['EmailsYouGet', 12]], bio: 'What happens in the homes of {a space} that names you in {an alert}: a booking nobody paid for, a payout that is late, a low {rating}, {a guest} who needs somebody.' },
-    { handle: 'JobAlerts', name: 'Tell Whoever {an Alert} Names', cover: 'far fa-bell-exclamation', under: [['BackgroundJobs', 38]], bio: 'The work of the {loop} #TellWhoeverAnAlertNames.' },
+    // Monthly Report, by channel and by lease (apps/7966592.left.js): what is left of a month, the numbers that rests on, and what is typed of a home
+    { handle: 'ReportViewsByLease', name: 'By lease', cover: 'far fa-file-signature', under: [['ReportViews', 5]], bio: 'A line for each home you rent from {a landlord}, and how many nights pay for it. The units of {a multi-unit} stand under it.' },
+    { handle: 'ReportLeft', name: 'What Is Left of a Month', cover: 'far fa-scale-balanced', under: [['FinancialsMenus', 8]], bio: 'What {Monthly Report} says by {channel} and by lease, after each thing that is taken off.' },
+    { handle: 'LeftAfterCosts', name: 'What is left', cover: 'far fa-scale-balanced', under: [['ReportLeft', 1], ['WorkedOutNumbers', 17]], bio: 'What is left of what {guests} pay for a month, once the {channel}, the cleaning and the home are paid.' },
+    { handle: 'LeftOfANight', name: 'A night', cover: 'far fa-moon', under: [['ReportLeft', 2], ['WorkedOutNumbers', 18]], bio: 'What is left for each night that was sold.' },
+    { handle: 'NightsToBreakEven', name: 'Breaks even at', cover: 'far fa-equals', under: [['ReportLeft', 3], ['WorkedOutNumbers', 19]], bio: 'How many nights of a month have to be sold to pay for the home, at what a night of that month leaves for it.' },
+    { handle: 'PaidByGuests', name: 'Paid by {guests}', cover: 'far fa-coins', under: [['WorkedOutNumbers', 13]], bio: 'What {guests} pay for the nights of a month, before taxes and before their {channel} takes its part.' },
+    { handle: 'KeptByTheChannel', name: 'Kept by the {channel}', cover: 'far fa-tower-broadcast', under: [['WorkedOutNumbers', 14]], bio: 'What the {channel} keeps of it, as the {PMS} says.' },
+    { handle: 'CleaningCosts', name: 'Cleaning', cover: 'far fa-broom', under: [['WorkedOutNumbers', 15]], bio: 'What the cleanings of a month cost. Until you say what one costs, it is what {guests} paid for it.' },
+    { handle: 'NightsSold', name: 'Nights Sold', cover: 'far fa-bed', under: [['WorkedOutNumbers', 16]], bio: 'How many nights of a month were sold.' },
+    { handle: 'ReportCosts', name: 'What a Home Costs', cover: 'far fa-coins', under: [['FinancialsMenus', 9]], bio: 'What you can say that a home costs, in {Monthly Report}.' },
+    { handle: 'HomeCostStaff', name: 'Monthly Staff', cover: 'far fa-user-tie', under: [['ReportCosts', 3], ['PrivateValues']], bio: 'What the people who work in {a listing} cost each month, in the currency of the {listing}.' },
+    { handle: 'HomeCostCleaning', name: 'One Cleaning', cover: 'far fa-broom', under: [['ReportCosts', 4], ['PrivateValues']], bio: 'What one cleaning of {a listing} costs, in the currency of the {listing}.' },
     // who is in a space is told to whoever opens it, and to everybody where it stands here (spaces.js)
     { handle: 'SpacesThatShowTheirPeople', name: '{Spaces} That Show Who Is in Them', cover: 'far fa-users-viewfinder', named: 'Workspaces', bio: 'Everybody may see who is in {a space} that stands here. Of any other only whoever opens it reads the list of its {members}. Whoever runs {a space} says so in its settings.' },
     // how pay, the fee of Genie and what a rented home leaves are worked out: the numbers the lines of three skills name (sums.js)
@@ -109,7 +97,6 @@ module.exports = {
     // the second button under the left menu, which an administrator alone has until somebody is given it (page/shell.js)
     { handle: 'MayUseNewEntityButton', name: 'Use the {New Entity} Button', cover: 'far fa-circle-plus', under: [['KeyActions', 42]], bio: 'The button {New Entity} under the {left menu}, and in the whole menu of a phone, with the key U. Everybody else makes {entities} all the same, where they need one: by a name nobody has yet, or with a photo or a file.' },
     // what a guest wrote in an app of somebody else's, answered by Genie AI through the API (apps/7704294.js, guest)
-    { handle: 'APIGuestMessage', name: 'Have {Genie AI} answer {a guest}', cover: 'far fa-comment-dots', under: [['APIEndpoints', 28]], bio: 'Send what {a guest} wrote in {an app} of your own, and what you know of the home and the stay. You get back what the {guest} wants, an answer written from the {skills} of your {space} and from those facts, how sure it is, and the {tasks} it makes. {Genie AI} asks the {AI model} of the {member} the key belongs to, and sends nothing to anybody: whether the answer goes out is for your {app} to decide.' },
     // an AI model of whoever allows it builds new apps for members who have connected none (apps/3895805.js, apps/3900164.builds.js)
     { handle: 'BuildAppsForOthers', name: 'Build New {Apps} for Others', cover: 'far fa-hand-holding-heart', under: [['AIFeatures', 4, '90']], bio: 'Somebody who has connected no {AI model} connects {an app} nobody had connected before. Yours finds out how it is asked, on your key, for a few dollars at the most. What they typed is never shown to it.' },
     // which choice holds until somebody chooses another (entities.js, usual), and which app a site's own texts, email, files and payments go through (apps/3900164.siteuses.js)
@@ -169,8 +156,8 @@ module.exports = {
     { handle: 'FormsForOneHomeAnHour', name: '{Forms} Sent for One Home an Hour', cover: 'far fa-hashtag', under: [['HospitalityLimits', 132, '30']], named: 'Forms', bio: 'How many {forms} that need no account may come by the link of one home in an hour, all together.' },
   ],
   /** @type {any[][]} */ links: [
-    // Alerts, an app by itself
-    ['apps', 'Alerts'], ['AppsProperties', 'Alerts'], ['RequireMemberApps', 'Alerts'], ['AppsWithoutANumber', 'Alerts'], ['AppsThatKeepThemselvesCurrent', 'Alerts'],
+    // what a home costs, as Arbitrage has it too (apps/7966592.left.js)
+    ['ReportCosts', 'DirectRentalRent', 1], ['ReportCosts', 'DirectRentalHydro', 2],
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
     ['AppsThatKeepThemselvesCurrent', 'sheet'],
     // the lists that say each thing by itself
@@ -186,6 +173,7 @@ module.exports = {
     [ID.SETTINGS, ID.NAME_MAX]
   ],
   /** @type {any[][]} */ moved: [
+    ['ReportViews', 'ReportViewsByMonth', 5, 6],
     // as what whoever sends one of these pages comes in (apps/5699101.pages.js, would)
     ['LeadPages', 'Join', 1, 1, '@@TeamUsers'], ['LeadPages', 'Earn', 2, 2, '@@HomeOwners'], ['LeadPages', 'GuestList', 3, 3, '@@Guests'],
     // which of them holds where nothing was chosen is a link of its own (entities.js, usual), and no word behind these four any more
@@ -221,9 +209,8 @@ module.exports = {
     { handle: 'APIReply', was: 'Whoever can read the {intent} can read the {reply}: everyone, or where the {intent} is limited its readers alone.', now: 'Only the {member} the key belongs to reads it, until they open it, unless public is true or its words name who reads it.' },
     { handle: 'APIEditPost', was: 'and send the whole text back.', now: 'and send the whole text back. {An intent} that is open to everyone is changed only where public is true.' },
     { intent: 'UseMenchFromAnotherApp', by: '', was: 'what you write is written as them, and is open to everyone unless the {intent} is limited.', now: 'what you write is written as them, and only they read it until they open it. Send public as true, or name in the words who reads it, only when they tell you to publish.' },
-    // Slack is connected, and what it says where a key is not taken (apps/20307.js)
-    { handle: 'Slack', was: 'An AI model you ask reads channels, members and messages as threads, and can send messages and alerts to a channel.', now: '{An AI model} you ask can look up its channels and what was written in them. {Alerts} says there what happens in your homes, and asks what waits for a yes.' },
-    { intent: 'KnowWhatOtherServicesMean', by: '', was: 'unauthorized client, incorrect client credentials', now: 'unauthorized client, incorrect client credentials, invalid auth, not authed, account inactive, token revoked' },
+    // what a month leaves, by channel and by lease (apps/7966592.left.js)
+    { intent: 'SeeWhatYourHomesEarn', was: '- Income is what guests pay before taxes: the nights, the cleaning and the fees.', now: '- Income is what {guests} pay before taxes: the nights, the cleaning and the fees.\n- By {channel} it says what each one really leaves: what {guests} pay, less what the {channel} keeps, the cleaning, and the rent, hydro and staff of the home, shared out by the nights. By lease it says the same of each home you rent, and how many nights have to be sold to pay for it. Press the pen beside a home to say what it costs. How it is worked out is {a skill} that stands over the numbers, and a change there holds for every month.' },
     // who is told of the people of a space (spaces.js, UNTOLD)
     { intent: 'PutPeopleAndWorkTogether', was: '\n- Anybody can leave by themselves.', now: '\n- Who is in {a space} is read by whoever can open it, and by everybody where whoever runs it says so in its settings.\n- Anybody can leave by themselves.' },
     // how pay, the fee of Genie and what a rented home leaves are worked out is a line of a skill (sums.js)
@@ -241,7 +228,6 @@ module.exports = {
     { intent: 'LimitAnIntentToAGroup', was: 'nobody who read all of them', now: 'nobody who read all of them\nThe first four say who, the last four say when. Where you use both, both have to fit. {An intent} that says only who must not read it, or only when, opens to every other {member}, and to nobody who is not signed in, who may be the very person you leave out.' },
     { intent: 'KnowWhoOpensALimitedIntent', was: 'and the members of a group it names. Nobody else', now: 'and the {members} of a group it names. Where it says only who must not read it, that is every other {member}. Nobody else' },
     // where nothing answers what a guest asks, the app that asked is told so (apps/7704294.js, guest)
-    { handle: 'APIGuestMessage', was: 'how sure it is, and the {tasks} it makes.', now: 'how sure it is, and the {tasks} it makes. Where neither holds what the {guest} asks there is no answer, and {a task} says what is left for a person.' },
     // which homes the form of a report offers (apps/3900242.homes.js)
     { intent: 'ReportWhatYourHomesNeed', was: 'The first four open over every cleaning task too, with its home already chosen.', now: 'The first four open over every cleaning {task} too, with its home already chosen.\n- You choose from the homes your {space} cleans, as their {listings} say, and from those of the same cities that name no {space} yet. Whoever is in the {space} the {listings} came in for chooses from all of them.' },
     // a list of bare numbers, each asked for at an address of its own (apps/3900164.said.js)
@@ -363,6 +349,8 @@ module.exports = {
       words: "- @@IncomeOfAStay = @@PMSSubtotal, or @@PMSAccommodationFare + @@PMSCleaningFare, or @@PMSTotalPaid − @@PMSTotalTaxes\n- @@IncomeOfAMonth = @@IncomeOfAStay × @@NightsInThatMonth ÷ @@PMSNights\n- @@GenieFeeOfAMonth = @@IncomeOfAMonth × @@PartOfTheMonthWithGenie × @@GenieCommissionRate\n\nThe first line says what a stay brings in. What stands after \"or\" counts where the {PMS} does not say what stands before it. The second line gives each month the nights that fall in it. The third is the fee of one {listing}, in the currency its stays were paid in, to the cent.\n\nChange a line, and it holds for every month that is not over yet. {An invoice} that was sent stays as it is." },
     { key: 'WorkOutWhatARentedHomeLeaves', by: '', after: 'AnswerAsAnAgent', refs: ['DirectRentals'], title: "Work out what a rented home leaves in a month", when: "When {Arbitrage} says what a month left.",
       words: "- @@LeftOfARentedHome = @@OwnerPayoutsOfAMonth − @@DirectRentalRent − @@DirectRentalHydro\n\nWhat is not written beside a home counts as 0. Change the line, and every month that is shown follows it. It can name @@CheckInsOfAMonth too: with − 40 × @@CheckInsOfAMonth at its end, 40 is taken off for each stay, such as for its laundry." },
+    { key: 'WorkOutWhatAMonthLeaves', by: '', after: 'AnswerAsAnAgent', refs: ['HostReports'], title: 'Work out what a month leaves, by {channel} and by lease', when: 'When {Monthly Report} says what is left of what {guests} paid.',
+      words: '- @@LeftAfterCosts = @@PaidByGuests − @@KeptByTheChannel − @@CleaningCosts − @@DirectRentalRent − @@DirectRentalHydro − @@HomeCostStaff\n- @@LeftOfANight = @@LeftAfterCosts ÷ @@NightsSold\n- @@NightsToBreakEven = (@@DirectRentalRent + @@DirectRentalHydro + @@HomeCostStaff) ÷ ((@@PaidByGuests − @@KeptByTheChannel − @@CleaningCosts) ÷ @@NightsSold)\n\nThe first line is a month of one {channel}, or of one home you rent. What nobody said of a home counts as 0. Among {channels}, the rent, the hydro and the staff of a home are shared out by the nights each of them sold in it. The last line says how many nights pay for a home: what it costs, divided by what one night leaves for it.\n\nChange a line, and every month that is shown follows it. A line can name the numbers that stand in it now, in any order, with + − × ÷, brackets and numbers of your own between them.' },
     // a rule of how Mench is built (skillBar and linkedLine, page/inview.js)
     { key: 'SayWhatIsLinkedInOneLine', by: '', after: 'MakeEveryScreenBehaveTheSame', refs: ['Skill', 'MENCH', 'Interface'],
       title: 'Say in one line which {skills}, {loops} and {goals} {an app} has, and to {administrators} alone', when: 'Whenever a page tells its reader that {a skill}, {a loop} or {a goal} has to do with what it shows.',
@@ -394,28 +382,6 @@ module.exports = {
     // what never had a home is owed nothing once its stay is over (apps/7930782.match.js, neverOf)
     { key: 'ExpectNothingForAStayWithoutAHome', title: 'Expect nothing for a stay that never got a home', refs: ['PayoutRules'], by: '', after: 'ReconcileByTheseRules',
       words: '{A reservation} on {a listing} that is no home waits there for one. If its stay is over and it still stands there, nobody stayed, so nothing is owed for it.\n\n@@WaitingListings\n@@PayoutDaysAfterCheckOut 1\n@@NoPayoutComes' },
-    // Alerts, for About; the loop that says them; and how Slack is asked (apps/11267321.js, apps/20307.js)
-    { key: 'HearOfWhatHappensInYourHomes', after: 'SeeWhatEachAppDoes', refs: ['Alerts'], title: 'Hear of what happens in your homes, and answer where you are',
-      words: 'In {Alerts}, whoever runs {a space} says who hears of what, and how.\n\n- **What**: a booking nobody paid for, a payout that is late, a home whose {rating} is low, {a guest} who writes that something is wrong, or an answer of {Genie AI} that waits for a yes.\n- **Who**: anybody in the {space}. What a stay earns is said to those who run the {space} alone.\n- **How**: by email, by {a notification}, by text, or in a channel in {Slack}.\n- In {Slack}, an answer that waits comes with what the {guest} wrote and three buttons: Yes sends it, No leaves it, and Change lets you write another. A booking nobody paid for asks whether its nights are to be free again. Whoever presses needs the same email address on {Mench}, and it is done as them.\n- Each thing is said once. Press Try it to see how {an alert} arrives.\n- To use {Slack}, connect it in {Connectors} and share the {connection} with your {space}.' },
-    { key: 'TellWhoeverAnAlertNames', by: '', after: 'WatchWhatMenchDoesByItself', title: 'Tell whoever {an alert} names what happened', words: 'What {guests} write and answers that wait are looked at every two minutes, payments and {ratings} every ten. What is new since {an alert} last spoke is said to whoever it names, by email, as {a notification}, by text or in {Slack}, and never twice. {Alerts} are written in @@Alerts.\n\n@@Loops 120\n@@JobAlerts' },
-    { key: 'AskInSlackWhatWaits', by: '', title: 'Ask in Slack what waits for a yes, and look up what was written there', refs: ['PMSImporter'],
-      words: `Whoever connects it makes an app of their own at Slack, from a page where everything is filled in. {Alerts} writes in its channels and asks there what waits for a yes.
-
-@@ConnectorSpeaksTo @@Slack
-@@ConnectorSaidAt https://docs.slack.dev/apis/web-api/
-@@ConnectorAddress https://slack.com/api
-@@ConnectorKey Authorization: Bearer {{@@PMSAPIKey}}
-@@ConnectorKeyBegins @@PMSAPIKey xoxb-
-@@ConnectorQuestion @@PMSAPIKey Bot token: under OAuth & Permissions, once the app is installed. It begins with xoxb-
-@@ConnectorAMinute 50
-@@ConnectorTry /auth.test
-@@ConnectorRowID team_id
-@@ConnectorRowName team
-@@ConnectorLookUp /conversations.list?exclude_archived=true&types=public_channel&limit=200 The channels there are: what each is called, its id and what it is for
-@@ConnectorLookUp /conversations.history?channel={{channel}}&limit={{many?}} What was written last in a channel the app was added to. channel: its id. many: how many, 100 at the most
-@@ConnectorStep Open https://mench.com/api/slack/new, and press Create. Everything is filled in
-@@ConnectorStep Press Install to Workspace, then Allow
-@@ConnectorStep Copy the Bot User OAuth Token under OAuth & Permissions, and the Signing Secret under Basic Information` },
     // (apps/3897375.agents.js)
     { key: 'BeginTheTasksOfAgents', by: '', after: 'WatchWhatMenchDoesByItself', title: 'Begin the {tasks} that {agents} were given', words: '{A task} that was given to {an agent} is begun by it once its day has come and everything under it is done. Most are begun the moment that happens. This looks for those that were not: one that was not to be started before today, and one the site was updated in the middle of.\n\n@@Loops 600\n@@JobTasksOfAgents' },
     // what the three pages ask whoever has no account, a question each (apps/5699101.forms.js): a question several of them ask is one intent

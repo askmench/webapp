@@ -14,10 +14,12 @@
      the payouts        what became of the money of the reservations that begin in the month, by the skills that say when each channel pays: what is paid, what is overdue, what is due and what is not due yet, all in one currency.
                         Payout Monitor weighs them (stood, apps/7930782.js), as it does on its own page. Of a city or an owner they are those of the same homes
 
+     what is left       of what guests pay once the channel, the cleaning and the home are paid, by channel and by lease (apps/7966592.left.js)
+
    A home that is listed twice is one. Each currency is added up on its own; `usd` is all of it in US dollars at the average rate of the day (apps/7970176.js), an estimate, by which the lines are put in order. Only the listings Genie is
    on for, for whoever may change their settings, as in Pace Report. */
 const Sx = require('../say');
-const P = require('./7930787.pace'), B = require('./5733853.billing'), MENU = require('./7966592.menus'), { titles } = require('../listorder'), { inDollars } = require('./7970176');
+const LEFT = require('./7966592.left'), P = require('./7930787.pace'), B = require('./5733853.billing'), MENU = require('./7966592.menus'), { titles } = require('../listorder'), { inDollars } = require('./7970176');
 const VIEWS = Object.keys(MENU.ReportViews).filter(k => k !== '_'), isMonth = v => /^20\d{2}-(0[1-9]|1[0-2])$/.test(String(v || '')), low = s => String(s ?? '').trim().toLowerCase().replace(/^@/, '');
 const put = (o, c, v) => { if (v) o[c] = (o[c] || 0) + v; }, cents = o => Object.fromEntries(Object.entries(o).map(([c, v]) => [c, Math.round(v * 100) / 100]).filter(x => x[1]));
 const blank = () => ({ stays: 0, nights: 0, open: 0, aim: 0, left: 0, slept: 0, income: {}, clean: {}, tax: {}, fare: {}, priced: {} });
@@ -62,36 +64,38 @@ function beside(homes, ym, today, keyOf) {
 const ownerOf = h => ({ key: h.owners.map(o => o.h).sort().join(' '), name: h.owners.map(o => o.name).join(', '), owners: h.owners });
 
 /* `goals`: Pace Report (apps/7930787.js), which knows what a home is to reach; `rates`: what a currency is worth (apps/7970176.js); `payouts`: Payout Monitor (apps/7930782.js) */
-module.exports = ({ pub, portfolio, goals, rates, payouts }) => {
+module.exports = ({ q, pool, born, pub, portfolio, goals, rates, payouts, log }) => {
+  const left = LEFT({ q, pool, born, pub, dollars, log, read: (me, wait) => read(me, wait) });
   // what became of the payouts of a month's reservations, of these homes: { n, cur, from, to, mixed, lacks, sums }; undefined where that is not known within a few seconds
   async function paidOf(me, ym, homes) {
     const from = ym + '-01', to = P.dayOf(P.dayNo(B.addMonth(ym, 1) + '-01') - 1), ids = homes && new Set(homes.flatMap(h => h.ids));
     const r = await Promise.race([payouts.stood(me, { from, to, fits: id => !ids || ids.has(id) }).catch(() => null), new Promise(done => { const t = setTimeout(() => done(null), 5000); if (t.unref) t.unref(); })]);
     return r ? { n: r.n, cur: r.cur, from, to, mixed: r.mixed, lacks: r.lacks, sums: { late: r.when.late.sum, now: r.when.now.sum, later: r.when.later.sum, paid: r.there } } : undefined;
   }
-  /** The homes a member looks after, and what day it is there: { today, homes, worth }, or what the page says where there are none to show @param {any} me @param {number} [wait] */
+  /** The homes a member looks after, and what day it is there: { today, homes, worth, and what was typed of them (at, tops, conns) }, or what the page says where there are none to show @param {any} me @param {number} [wait] */
   async function read(me, wait) {
     if (!me || me.viaKey) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));
-    const got = await portfolio.paces(me, await goals.linked(), { wait, money: true }); if (!got) return { not: { ok: true, ready: true, loading: true } }; if (got.none || !got.any) return { not: { ok: true, ready: true, none: !!got.none, may: false } };
-    const today = P.dayNo([...got.day.values()].sort()[0] || new Date().toISOString()), goalOf = await goals.goalsIn(got), homes = homesOf(got, today).map(h => ({ ...h, goal: goalOf(h.ids) }));
-    return { today, homes, worth: await rates.of([...new Set(got.stays.map(s => s.cur).filter(Boolean))]) };
+    const at = await left.ids(), got = await portfolio.paces(me, [...await goals.linked(), ...Object.values(at)], { wait, money: true }); if (!got) return { not: { ok: true, ready: true, loading: true } }; if (got.none || !got.any) return { not: { ok: true, ready: true, none: !!got.none, may: false } };
+    const today = P.dayNo([...got.day.values()].sort()[0] || new Date().toISOString()), goalOf = await goals.goalsIn(got), tops = new Map(got.listings.filter(l => l.multi).map(l => [l.id, l])), homes = (await left.costed(got, at, homesOf(got, today), tops)).map(h => ({ ...h, goal: goalOf(h.ids) }));
+    return { today, homes, at, tops, conns: [...new Set([...(got.keepers || new Map()).values()].flat())], worth: await rates.of([...new Set(got.stays.map(s => s.cur).filter(Boolean))]) };
   }
   const monthAt = (ym, today) => isMonth(ym) ? ym : P.dayOf(today).slice(0, 7);
 
-  // GET /api/hostreports?month=2026-12&view=homes|cities|owners|channels|months. ?city= or ?owner= : the homes of one city, or of one owner, alone
+  // GET /api/hostreports?month=2026-12&view=homes|cities|owners|channels|leases|months. ?city= or ?owner= : the homes of one city, or of one owner, alone
   const KEYS = { homes: h => h.key, cities: h => h.city || '?', owners: h => ownerOf(h).key, channels: (h, s) => s ? s.ch || '?' : '', months: () => '' };
   async function page(me, { month = '', view = '', city = '', owner = '' } = {}) {
-    const { not, today, homes: all, worth } = await read(me); if (not) return not;
+    const { not, today, homes: all, worth, tops } = await read(me); if (not) return not;
     const homes = all.filter(h => (!city || low(h.city) === low(city)) && (!owner || h.owners.some(o => low(o.h) === low(owner)))), of = city ? { city: (homes[0] || { city }).city } : owner ? { owner: homes.flatMap(h => h.owners).find(o => low(o.h) === low(owner)) || { h: low(owner), name: '@' + low(owner) } } : undefined;
-    const v = VIEWS.includes(view) ? view : VIEWS[0], x = beside(homes, monthAt(month, today), today, KEYS[v]), by = new Map(homes.map(h => [KEYS[v](h), h])), usd = r => ({ ...r, usd: dollars(r.income, worth) }), was = r => usd(r || blankRow());
+    const ym = monthAt(month, today), rest = view === 'leases' || view === 'channels' ? left.page(view, homes, ym, { today, worth, tops }) : undefined; if (view === 'leases') return { ok: true, ready: true, may: true, view, of, ym, prev: B.addMonth(ym, -1), next: B.addMonth(ym, 1), over: ym < P.dayOf(today).slice(0, 7), left: rest };
+    const v = VIEWS.includes(view) ? view : VIEWS[0], x = beside(homes, ym, today, KEYS[v]), by = new Map(homes.map(h => [KEYS[v](h), h])), usd = r => ({ ...r, usd: dollars(r.income, worth) }), was = r => usd(r || blankRow());
     const there = new Set(v === 'cities' || v === 'owners' ? [...tally(homes, x.ym, { at: today, today, keyOf: KEYS.homes })].filter(([, r]) => r.open || r.stays).map(([k]) => k) : []), many = k => homes.filter(h => KEYS[v](h) === k && there.has(h.key) && !h.l.multi).length;      // (a home that is listed no more has no part in the month)
     const says = { homes: k => ({ h: by.get(k).l.h, name: by.get(k).l.t }), cities: k => ({ name: k === '?' ? '' : k, homes: many(k) }), owners: k => ({ ...ownerOf(by.get(k)), homes: many(k) }), channels: k => ({ name: k === '?' ? '' : k }) }[v];
     const rows = v === 'months' ? Array.from({ length: 12 }, (_, i) => B.addMonth(x.ym, -i)).map(m => { const y = m === x.ym ? x : beside(homes, m, today); return { key: m, ...usd(y.now.get('*')), was: was(y.was.get('*')) }; })
       : [...x.now].filter(([k, r]) => k !== '*' && (v !== 'channels' ? r.open || r.stays : k)).map(([k, r]) => ({ key: k, ...says(k), ...usd(r), ...(v === 'channels' ? { nights: r.slept } : {}), was: was(x.was.get(k)) })).sort(most);
     const paid = await paidOf(me, x.ym, of && homes), used = [...new Set(rows.flatMap(r => Object.keys(r.income)))], day = used.map(c => (worth.get(c) || {}).day).filter(Boolean).sort().pop() || '';
-    return { ok: true, ready: true, may: true, view: v, of, ym: x.ym, prev: x.prev, next: x.next, over: x.over, total: usd(x.now.get('*')), was: was(x.was.get('*')), payouts: paid, mixed: used.some(c => c !== 'USD') || undefined, rated: day, lacks: used.filter(c => dollars({ [c]: 1 }, worth) === null), rows };
+    return { ok: true, ready: true, may: true, view: v, of, ym: x.ym, prev: x.prev, next: x.next, over: x.over, total: usd(x.now.get('*')), was: was(x.was.get('*')), payouts: paid, mixed: used.some(c => c !== 'USD') || undefined, rated: day, lacks: used.filter(c => dollars({ [c]: 1 }, worth) === null), rows, left: rest };
   }
   const blankRow = () => ({ stays: 0, nights: 0, open: 0, goal: 0, short: 0, left: 0, slept: 0, income: {}, clean: {}, tax: {}, rate: {} });
-  return { read, monthAt, page };
+  return { read, monthAt, page, act: left.act };
 };
 Object.assign(module.exports, { homesOf, tally, beside, ownerOf, dollars });

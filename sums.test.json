@@ -1,5 +1,6 @@
 {
  "WorkOutWhatGenieCosts": "- @IncomeOfAStay = @PMSSubtotal, or @PMSAccommodationFare + @PMSCleaningFare, or @PMSTotalPaid − @PMSTotalTaxes\n- @IncomeOfAMonth = @IncomeOfAStay × @NightsInThatMonth ÷ @PMSNights\n- @GenieFeeOfAMonth = @IncomeOfAMonth × @PartOfTheMonthWithGenie × @GenieCommissionRate",
+ "WorkOutWhatAMonthLeaves": "- @LeftAfterCosts = @PaidByGuests − @KeptByTheChannel − @CleaningCosts − @DirectRentalRent − @DirectRentalHydro − @HomeCostStaff\n- @LeftOfANight = @LeftAfterCosts ÷ @NightsSold\n- @NightsToBreakEven = (@DirectRentalRent + @DirectRentalHydro + @HomeCostStaff) ÷ ((@PaidByGuests − @KeptByTheChannel − @CleaningCosts) ÷ @NightsSold)",
  "WorkOutWhatARentedHomeLeaves": "- @LeftOfARentedHome = @OwnerPayoutsOfAMonth − @DirectRentalRent − @DirectRentalHydro",
  "WorkOutWhatWorkPays": "- @PayOfATask = @PayoutOfATask ÷ @PeoplePaidForATask\n- @PayOfHours = @HoursLogged × @PayrollHourlyRate\n- @PayOfAPerson = @TasksOfAPayroll + @HoursOfAPayroll + @ExpensesOfAPayroll + @BesidesOfAPayroll − @TakenOffAPayroll"
 }
