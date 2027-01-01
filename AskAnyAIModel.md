@@ -135,7 +135,7 @@ You can write in the same parts. Name one of these alone on a line, and what you
 - **Against** (@ReasonAgainst): One reason that speaks against it.
 - **Step** (@StepToTake): One thing to do, in its order.
 - **Fact** (@Fact): What is so, and how we know.
-- **Open Question** (@OpenQuestion): What nobody could find out, or only whoever asks can say.
+- **Open Question** (@OpenQuestion): What nobody could find out, or only whoever asks can say. In an intent of somebody in a project that names the project too, it is what is still open there, until a decision answers it.
 
 #ReadEveryAnswerInTheSameParts
 

@@ -359,7 +359,7 @@ You can write in the same parts. Name one of these alone on a line, and what you
 - **Against** (@ReasonAgainst): One reason that speaks against it.
 - **Step** (@StepToTake): One thing to do, in its order.
 - **Fact** (@Fact): What is so, and how we know.
-- **Open Question** (@OpenQuestion): What nobody could find out, or only whoever asks can say.
+- **Open Question** (@OpenQuestion): What nobody could find out, or only whoever asks can say. In an intent of somebody in a project that names the project too, it is what is still open there, until a decision answers it.
 
 #ReadEveryAnswerInTheSameParts
 
@@ -555,6 +555,18 @@ The menu of an intent you wrote sends it to a project you run or a list you made
 Connect your Google Calendar, and its events stand in Calendar beside every other date that concerns you. Add one, change it or remove it there, and Google Calendar has it at once. What changes in Google Calendar shows here within a minute or so.
 
 #KeepYourGoogleCalendarHere @calendar @GoogleCalendar
+
+### Keep what was decided, and what is still open
+
+Much is decided in a message, in an answer of an AI model or in passing, and nobody finds it again a month later. Keep it in the project it is about.
+
+- Open the menu of an intent, a message or an answer, and press Mark as Decided, or Mark as Still Open. Whoever runs a project says what it decided. What is still open, anybody in it says.
+- It is kept as an intent of yours that names the project and leads back to where it was said. Only whoever may read the project reads it. Where what you pressed is long, you write the one line that says it.
+- The window of a project lists both. Press Decide beside what is still open, and say what was decided.
+- To decide anew, press Mark as Decided on the decision that stands. The new one takes its place, and the old one stays, with its date.
+- Every AI model that is asked about the project, or about one under it, is told first what was decided, and then what is still open. What an AI model writes is never a decision: a person says so.
+
+#KeepWhatWasDecided @Projects
 
 ## Make Mench your own
 

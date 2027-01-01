@@ -45,6 +45,8 @@ Search finds people, places, apps and intents while you type.
 
 - It looks at names first, then at titles, then at descriptions and the words of intents, then at the values on links: a listing by its nickname, a task by its date, an invoice by its amount. The result says where your word was found.
 - An @ in front looks at entities alone, and a # at intents alone. A number opens whatever has that number.
+- It knows what something is called besides: NYC and Big Apple lead to New York City, Persian to Farsi, YVR to the airport of Vancouver.
+- Ask by the links, beside the box, asks what a word cannot say: which guests of this week come from where Spanish is spoken, which homes have an airport within 10 km, in which countries Spanish is official. Choose a list and what has to be said of each, and the answer says of every one why it is there. An AI model that answers you asks the same way.
 - When almost nothing is found, names spelled nearly the same are offered.
 - An intent with a limit is found only by whoever wrote it and by administrators. An email or a phone number finds somebody only for themselves, for whoever made their entity, and for administrators. A password or a key is found by nobody.
 - What you type is kept in no address and in no log.
@@ -697,6 +699,7 @@ Context shows what an AI model is told when an intent references something, in t
 - Every intent has this tab: its own words and all it leads to. For an entity, open @Context and look it up there: it shows the intents that reference it, and about how many tokens they come to.
 - An intent is part of the context of an entity when it references that entity, whoever wrote it. Under each one stand the entities it references, and a press on one opens its context.
 - The context of a project holds what the projects under it hold as well, for whoever opens them. Where there is not room for all of it, its own comes first, but for what shares words with the question.
+- What a project decided is told before the rest of it, and then what is still open there. What the projects above it decided holds there too.
 - For an answer you asked for, it shows what that model was told, and what it read in the apps you connected. What it read is kept and limited to you, and you can remove it, or choose in AI Settings that nothing is kept.
 - What guides AI there has a place of its own: the goals, the rules, the skills and the loops of a home, a city, a person, a project or an agent. Press + beside one of the four and add yours.
 - Remember That adds a line about an entity: for you alone, for a project, or for everyone. A file, a web page or a conversation can be added too.

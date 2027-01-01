@@ -17,5 +17,3 @@ Where the list comes out empty, write `nothingFits() || empty(…)`. It gives a 
 A search box in a window that closes needs none of this. `page/narrow.test.js` lists those, and fails for any other page with a search box that says nothing.
 
 #KeepASearchInTheAddress @Skills @MENCH @Interface
-
-Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.
