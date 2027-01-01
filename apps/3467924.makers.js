@@ -451,14 +451,15 @@ const SERVICES = {
       if (opts.cache) parts.forEach((p, i) => { if (p.cache && content[i]) content[i].cache_control = { type: 'ephemeral' }; });
       const sys = () => { const rules = web ? system + '\n\n' + web : system; return opts.cache ? [{ type: 'text', text: rules, cache_control: { type: 'ephemeral' } }] : rules; };
       const messages = [{ role: 'user', content }], sum = { input: 0, output: 0, searches: 0, cached: 0, wrote: 0, runs: 0 };
-      let r = null, blocks = [], container = '', effort = opts.effort || '', room = opts.most || ALLOWS.room, looked = false;      // looked: it searched the web or read a page of it
+      let r = null, blocks = [], container = '', effort = opts.effort || '', quick = !!opts.quick, room = opts.most || ALLOWS.room, looked = false;      // looked: it searched the web or read a page of it. quick: it answers without thinking first
       for (let turn = 0; turn < (tools().length ? WEB.turns : 1); turn++) {
         // what its member chose (harness.asking): the room for the answer, how long it is waited for, and how hard it is asked to
         // think (output_config.effort). A model that takes no such choice refuses the request: it is asked again without it
-        const plain = () => ({ model, max_tokens: room, system: sys(), messages, ...(tools().length ? { tools: tools() } : {}), ...(container ? { container } : {}), ...(effort ? { output_config: { effort } } : {}) });
+        const plain = () => ({ model, max_tokens: room, system: sys(), messages, ...(tools().length ? { tools: tools() } : {}), ...(container ? { container } : {}), ...(quick ? { thinking: { type: 'disabled' } } : {}), ...(effort ? { output_config: { effort } } : {}) });
         const send = () => askLong(base('AI_BASE_CLAUDE', 'https://api.anthropic.com/v1') + '/messages', { headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01' }, ms: opts.ms, shape: 'claude', hears: opts.hears, plain: plain(), body: { ...plain(), stream: true } });
         r = await send();
         if (roomy(r) && room > ALLOWS.small) { room = ALLOWS.small; r = await send(); }
+        if (r.status === 400 && quick) { quick = false; r = await send(); }      // (a model that always thinks)
         if (r.status === 400 && effort) { effort = ''; r = await send(); }
         if (r.status === 400 && web && !turn && !troubleOf(400, r.data)) { web = ''; r = await send(); }      // a model that looks nothing up: asked again without it
         const u = (r.data && r.data.usage) || {};           // input_tokens leaves out what was written to or read from the cache: all three are input

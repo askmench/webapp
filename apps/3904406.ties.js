@@ -39,9 +39,9 @@ module.exports = ({ q, pool, born, ai, things, engine, portfolio, tasks, home, r
   const each = async (c, list, work) => { const left = [...list]; await Promise.all(Array.from({ length: TIES.once }, async () => { while (left.length && !over(c)) await work(left.shift()); })); };
   let busy = false;                                            // (one run at a time)
   /** One question to the AI model of the run, answered a line each: Map, or null where it gave none. Three that gave none end the run */
-  async function ask(c, key, text, says = {}) {
+  async function ask(c, key, text, says = {}, quick = false) {
     if (!c.model) { c.why = Sx('SayConnectAnAIModelWithYourOwnKeyFirstSomeLinks15qe', "connect {an AI model} with your own key first: some links are found with it"); return null; }
-    const r = await ai.converse(c.site, c.me, { app: c.model.app.handle, model: c.model.model || '', work: c.loop, system: skill(key, says), text });
+    const r = await ai.converse(c.site, c.me, { app: c.model.app.handle, model: c.model.model || '', work: c.loop, quick, system: skill(key, says), text });
     if (r.error) { if (r.rest || r.gone || r.guard || ++c.missed >= 3) c.why = r.error; return null; }
     c.by = r.by; c.cost += N(r.cost) || 0; c.took.push(r.lines || []); c.asked++; const got = W.pairs(r.text); if (!got.size && ++c.missed >= 3) c.why = Sx('SayTheAIModelsAnswersCouldNotBeReadThreeTimesOv9x9j', "The {AI model}'s answers could not be read three times over"); return got.size ? got : null;
   }
@@ -128,7 +128,7 @@ module.exports = ({ q, pool, born, ai, things, engine, portfolio, tasks, home, r
       for (const r of await q(`SELECT DISTINCT ON (t.title) t.title, t.kind FROM (SELECT lower(left(btrim(split_part(p.body, E'\\n', 1)), 90)) AS title, l.entity_in AS kind FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in WHERE ${stands('l', '$2')} AND p.entity_creator = $3) t WHERE t.title = ANY($4::text[])`, [list, newest, c.k.site, [...by.keys()].filter(t => !known.has(t))])) known.set(r.title, r.kind ? kinds.findIndex(k => k.id === N(r.kind)) + 1 : 0);
       const met = [...by.keys()].filter(t => known.has(t)); if (met.length) await write(c.k.app, met.map(t => [t, known.get(t)]));
       await each(c, W.parts([...by.keys()].filter(t => !known.has(t)), t => t.length + 6, { chars: TIES.chars, most: TIES.names }), async some => {
-        const got = await ask(c, 'SayWhatEachSkillWorksOn', some.map((t, i) => (i + 1) + ': ' + t).join('\n'), says); if (!got) return;
+        const got = await ask(c, 'SayWhatEachSkillWorksOn', some.map((t, i) => (i + 1) + ': ' + t).join('\n'), says, true); if (!got) return;
         const pairs = some.map((t, i) => [t, got.has(String(i + 1)) ? W.pick(got.get(String(i + 1)), kinds.length) : -1]).filter(([, k]) => k >= 0); for (const [t, k] of pairs) known.set(t, k); await write(c.by.id, pairs); });
     }
     return n;
