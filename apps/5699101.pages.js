@@ -69,7 +69,7 @@ module.exports = ({ q, pool, pub, born, leads, earns, forms = { anybody: async (
   });
   // what was answered to the questions the code knows nothing of, each under its question; and the first that has to be answered and was not
   function others(tree, more) {
-    const by = new Map((Array.isArray(more) ? more : []).slice(0, 60).map(x => [low(x && x.h), [].concat((x && x.v) ?? []).slice(0, 60).map(v => one(v, MOST.text)).filter(Boolean).join(', ')])), lines = [];
+    const by = new Map((Array.isArray(more) ? more : Object.entries(more && typeof more === 'object' ? more : {}).map(([h, v]) => ({ h, v }))).slice(0, 60).map(x => [low(x && x.h), [].concat((x && x.v) ?? []).slice(0, 60).map(v => one(v, MOST.text)).filter(Boolean).join(', ')])), lines = [];
     for (const s of tree ? tree.steps : []) { if (s.part) continue; const v = by.get(low(s.h)) || ''; if (s.need && !v) throw new pub.Say(Sx('SayAnswerThisOneToo72ch', "Answer this one too: {}", s.t)); if (v) lines.push(s.t + (/[?!.:]$/.test(s.t) ? ' ' : ': ') + v); }
     return lines;
   }

@@ -4,14 +4,15 @@
 /* A phone app (the branch `phones` of this repository) keeps a copy of a few intents and entities with the links between them, so that it opens and works without signal. It can be thrown away and made
    again from Mench. The app knows these three addresses of the site, and beside them only those that sign somebody in and take a photo:
 
-     GET /api/phone/site      { site, words }: what the site is called and wears, and the words of the app, for whoever has not signed in
+     GET /api/phone/site      { site, words }: what the site is called and wears, and the words of the app, for whoever has not signed in. `doors`: the pages of the site that need no account, such as the one of whoever would like to work with it.
+                              `joins`: somebody new says their name in the app and has an account, as on a site whose home page shows what Genie does. Anywhere else the app says to ask whoever runs the project
 
      POST /api/phone/read     { mark, has: { intents: { its number: its stamp }, entities: { … } }, words }
        { same: true }         nothing differs from what the phone holds: `mark` stands for all of it
        { ask: true }          something does, and the phone did not say what it holds: it asks again, with `has`
        { intents, entities }  each that the phone lacks, or holds as it stood before, whole: with its links, and a stamp of how it stands. At most SentToAPhoneAtOnce of them: `more` says that there are others
        { gone }               those it holds and is to hold no longer: they are over, or are not for this member any more
-       { menu, site, me, keys, numbers, lists, may, words }      what the app goes by. `keys`: the numbers of the entities its code names. `lists`: what stands under a list, for this member, in its order. `may`: what they may do with a task. `beside`: with whom
+       { menu, site, me, keys, numbers, lists, may, words }      what the app goes by. `keys`: the numbers of the entities its code names. `lists`: what stands under a list, for this member, in its order, and who is in each of their projects. `may`: what they may do with a task. `beside`: with whom
                               they share a project, and which: whoever runs it reads what the two write to each other. `ahead`: who comes next to the home of a task: { in, out, guests }, or { sleeps } where nobody is booked
 
      POST /api/phone/write    { did: [ … ] }, each an interaction as it would stand on Mench, with the moment it was made on the phone (`at`) and the app it was made in
@@ -19,8 +20,10 @@
        a task taken, or let go      { type: +@, entity_in: the member, intent_in: the task }, and with `replaces` the link that is taken back
        a day                  { type: Mention, entity_in: @DueDate, intent_in: the task, value }
        a conversation read    { type: View Entity, entity_in: whom it is with, entity_out: the member }
+       a guest's that is done { type: Mention, entity_in: @PMSConversationDone, intent_in: the first intent of it }, and with `replaces` pending again. An answer to a guest is an intent made in Messages that answers that first intent
        an intent              { type: Intent, value: its words, links: [ … ] }: the links it will have. A reply names what it answers, a message whom it is for (;@), a photo is a mention, and what was answered at a step is a link
-                              to that step with the answer as its value, or to the choice that was picked
+                              to that step with the answer as its value, or to the choice that was picked. One made in Tasks that answers nothing is a new task: a mention of its project, of the home it is for and of @DueDate
+                              with the day, and +@ whoever has it
 
    Nothing is written here. Each goes to what writes it for the site's own pages, as the member, with every right and limit that holds there, and carries the moment it was made (`when`, apps/6287.layer.js). The same member at the
    same moment is the same interaction: one that was sent twice is written once. Where somebody else changed the same thing after that moment, theirs stands, and the phone is told.
@@ -29,6 +32,8 @@
      Tasks          the open tasks they have, may take, wrote or run, that are due within DaysOfTasksOnAPhone or have no day, those done since yesterday, and with each its steps and what was said on it
      Operations     the forms of its tabs, with the lists they pick from
      Messages       what was said in DaysOfMessagesOnAPhone in their chats with people and in the groups of their projects, and their teammates on this site, to write to
+     any other      a page that is made on the site as it is asked for (3901682.pages.js), which a phone keeps as it was shown last. `pages` says which apps have one, `holds` which pages are read ahead, each with a mark of how it
+                    stands: the conversations with guests that wait, for whoever reads those, and `guests` how many they are
    and every entity these name. How many altogether: HeldByAPhone. Nothing else is told, and nothing the member may not read on the site.
 
    A phone that has not heard from here for DaysAPhoneShowsItsCopy shows its copy no longer: a right that was taken back cannot reach it (#LetAPhoneKeepWhatItNeeds) */
@@ -41,7 +46,7 @@ const MAY = require('../numbers')({ tasks: 'DaysOfTasksOnAPhone', said: 'DaysOfM
 // The entities the code of a phone app names, each by the handle it was born with or its number
 const NAMED = { todo: 'todo', due: 'DueDate', start: 'StartAfter', pending: 'Pending', working: 'Working', finished: 'Finished', cancelled: 'Cancelled', perstart: 'ViewPerStart', listings: 'Listings', homes: 'GenieActivated', checkout: 'PMSCheckOutDate', minfiles: 'MinFileCount', time: ID.DATA_TIME, projects: 'Workspaces', people: ID.ACTIVE,
   image: ID.IMAGE, video: ID.VIDEO, file: ID.FILE, single: ID.SINGLE, multi: ID.MULTI, text: ID.TEXT, number: ID.NUMBER, date: ID.DATE, url: ID.URL, required: ID.REQUIRED,
-  tasks: 'tasks', operations: 'Operations', messages: 'Messages', mytasks: 'MyTasks', unassigned: 'UnassignedTasks', fix: 'fix', supplies: 'supplyorders', expenses: 'Expenses', inventory: 'inventory', payroll: 'payroll' };
+  done: 'PMSConversationDone', tasks: 'tasks', operations: 'Operations', messages: 'Messages', mytasks: 'MyTasks', unassigned: 'UnassignedTasks', fix: 'fix', supplies: 'supplyorders', expenses: 'Expenses', inventory: 'inventory', payroll: 'payroll' };
 const TYPES = { include: INCLUDE, intent: INTENT, mention: MENTION, next: NEXT, reply: REPLY, only: ONLY, listed: LISTED, seen: SEEN_ENTITY, given: given.WORK, admin: GRANT };
 // The words the apps say themselves. Each is an entity, as every text of the site is; a phone carries a copy, and is sent them anew where one was changed
 const words = () => ({
@@ -52,6 +57,11 @@ const words = () => ({
   offline: Sx('SayNoSignalAsOf71ug', "No signal. As of {}", '{}'), nosignal: Sx('SayNoSignal', "No signal"), waiting: Sx('SayWaitingToBeSent22ni', "Waiting to be sent: {}", '{}'), unsent: Sx('SayNotSentYet', "Not sent yet"), tooold: Sx('SayThisPhoneHasHadNoSignalForDaysConnectItToSee1xll', "This phone has had no signal for {} days. Connect it to see your {tasks} again", '{}'), notsent: Sx('SayThisWasNotSaved6s0b', "This was not saved: {}", '{}'), retry: Sx('SayTryAgain', "Try again"), dismiss: Sx('SayDismiss', "Dismiss"), getting: Sx('SayGettingYourTasks', "Getting your {tasks}"),
   starts: Sx('SayStartsAt55yl', "Starts at {}", '{}'), dueat: Sx('SayDueAt6yo8', "Due at {}", '{}'), next: Sx('SayNext', "Next"), nonext: Sx('SayNothingIsPlanned', "Nothing is planned"), remindertitle: Sx('SayBeforeATaskBegins', "Before {a task} begins"), website: Sx('SayOpenOnTheWebsite', "Open on the website"), privacy: Sx('SayPrivacyPolicy', "Privacy policy"), you: Sx('SayYou', "You"), newmessage: Sx('SayNewMessage', "New {message}"), readby: Sx('SayReadByYouAnd2gj3', "Read by you and {}", '{}'), readbyruns: Sx('SayReadByYouAndWhoeverRuns6aw5', "Read by you, {}, and whoever runs {}", '{}', '{}'), unread: Sx('SayUnread', "Unread"), settings: Sx('SaySettings', "Settings"),
   nextguests: Sx('SayNextGuests', "Next {guests}"), guest: Sx('Say1Guest8u8q', "1 {guest}"), guests: Sx('SayGuests4wwl', "{} {guests}", '{}'), someguests: Sx('SayGuests', "{Guests}"), fromto: Sx('SayFromTo4q98', "from {} to {}", '{}', '{}'), nobooking: Sx('SayNobodyIsBookedAfterThisYet2i83', "Nobody is booked after this yet."), sleeps: Sx('SayItSleeps8xvj', "It sleeps {}.", '{}'),
+  // a new task, in the words of the window the site has for it (apps/3897375.page.add.js)
+  newtask: Sx('SayNewTask', "New {task}"), whattodo: Sx('SayWhatIsToBeDone45f9', "What is to be done?"), whichhome: Sx('SayWhichListing91mx', "Which {listing}?"), project: Sx('SaySpace', "{Space}"), givento: Sx('SayGivenTo', "Given to"), duewhen: Sx('SayWhenIsItDue16pz', "When is it due?"), photos: Sx('SayPhotos', "Photos"), add: Sx('SayAdd', "Add"), none: Sx('SayNone', "None"), day: Sx('SayDay', "Day"), hour: Sx('SayTime', "Time"), onlypeople: Sx('SayOnlyThePeopleOf8aqy', "Only the people of {}", '{}'), onlyyou: Sx('SayOnlyYouAndWhoeverItNames', "Only you and whoever it names"),
+  // the pages of the other apps, and the conversations with guests (3901682.pages.js)
+  yourname: Sx('SayYourName', "Your name"), confirmed: Sx('SayIsConfirmedTellUsWhoYouAreAndYourAccountIsRe42j6', "{} is confirmed. Tell us who you are and your account is ready.", '{}'),
+  team: Sx('SayTeammates', "{Teammates}"), markdone: Sx('SayMarkAsDone', "Mark as done"), markpending: Sx('SayMarkAsPending', "Mark as pending"), earlier: Sx('SayEarlier', "Earlier"), yes: Sx('SayYes', "Yes"), noaccount: Sx('SayNoAccountYet2gib', "No account yet?"),
   // asking to be erased, in the words of the site (apps/7663199.page.erase.js)
   erase: Sx('SayAskToBeErased', "Ask to be erased"), erasesays: Sx('SayAnAdministratorConfirmsItFirstAndCannotRefus0r75', "{An administrator} confirms it first, and cannot refuse it. Within {} days of that, what {} is and wrote here is blanked. If nobody confirms it, it goes ahead by itself. Until it is done it can be taken back, and after it never.", '{}', '{}'), erasenow: Sx('SayWhatIsAndWroteHereIsBlankedOnUntilThenItCanB21xs', "What {} is and wrote here is blanked on {}. Until then it can be taken back, and after it never.", '{}', '{}'),
   erasewaits: Sx('SayOnYouAskedToBeErasedAnAdministratorConfirmsI0lfo', "On {}, you asked to be erased. {An administrator} confirms it first, and cannot refuse it. If nobody does, it goes ahead by itself. You are emailed the day.", '{}'), eraseday: Sx('SayWillBeErasedOn7n07', "{} will be erased on {}.", '{}', '{}'), eraseback: Sx('SayTakeItBack', "Take it back"), erasefirst: Sx('SayThisHasToBeSettledFirst6sbe', "This has to be settled first:")
@@ -63,8 +73,9 @@ const ID$ = v => { const id = N(v); return Number.isSafeInteger(id) && id > 0 ? 
    menu(site)     the apps in the App Menu of a site, in their order: [{ id, handle, name, cover }].  under(id)  what stands under an entity, in its order.  face(site)  what a site is called and wears, and where its privacy policy is read: { name, logo, colors, policy }
    tasks, talks, said, expenses, homes   the apps of the site that write each of these and read them: apps/3897375.js, 3541686.own.js, 7938657.js, 7703504.js, 3900242.homes.js
    message(site, me, body)  apps/3541686.chats.js.  messages(me)  the messages of a member's chats, as a question { sql, args }.  called(me, rows)  what an entity a connection brought in is called to a member
+   pages()        the pages of the apps a phone has no part of its own for (3901682.pages.js).  guests(site, me)  how many guests wait for an answer of theirs, and the pages of those.  answer(site, me, { tag, text, moment })  an answer to one.  settle(site, me, { thread, done })  whether one is done
    members()      the lists whoever is a member stands on.  files(ids)  which of these entities are files: Map(id → { url, kind }).  address(cover)  a picture as this member opens it: a sealed one from the site they are on */
-module.exports = ({ q, pub, born, readable, hidden, menu, under, face, tasks, talks, said, expenses, homes, message, messages, called, files, members = async () => [ID.ACTIVE], address = c => c, now = Date.now, log = () => {} }) => {
+module.exports = ({ q, pub, born, readable, hidden, menu, under, face, tasks, talks, said, expenses, homes, message, messages, called, files, pages = () => null, guests = async () => null, answer = async () => ({ ok: false }), settle = async () => ({ ok: false }), members = async () => [ID.ACTIVE], address = c => c, now = Date.now, log = () => {} }) => {
   const { Say, Refuse } = pub, keys = async () => { const at = await born.idsOf(q, Object.values(NAMED).filter(x => typeof x === 'string')); return { ...TYPES, ...Object.fromEntries(Object.entries(NAMED).map(([k, x]) => [k, typeof x === 'number' ? x : N(at[low(x)]) || 0])) }; };
   const person = me => { if (!me) throw Object.assign(new Say(Sx('SaySignInFirst', "Sign in first")), { status: 401 }); if (me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
 
@@ -73,12 +84,14 @@ module.exports = ({ q, pub, born, readable, hidden, menu, under, face, tasks, ta
   const down = async (me, roots) => (roots.length ? await q(`WITH RECURSIVE w(id, deep) AS (SELECT unnest($1::bigint[]), 0 UNION SELECT l.intent_out, w.deep + 1 FROM w JOIN mench.active_links l ON l.intent_in = w.id AND l.entity_type = ${NEXT} AND l.intent_out IS NOT NULL AND l.entity_in IS NULL AND l.entity_out IS NULL WHERE w.deep < 12)
     SELECT DISTINCT p.id FROM w JOIN mench.active_intents p ON p.id = w.id WHERE ${readable(me)} LIMIT ${N(MAY.most)}`, [roots]) : []).map(r => N(r.id));
   async function ofTasks(site, me) {
-    const { tasks: all = [] } = await tasks.list(site, me), z = await zones.now(q), last = zones.dayIn(z.site, now() + MAY.tasks * DAY), day = t => String(t.due || t.start || '').slice(0, 10), rank = t => (t.forMe ? 0 : t.pick ? 1 : 2);
+    const { tasks: all = [], spaces: known = [] } = await tasks.list(site, me), near = await spaces.now(), here = new Set([N(site.id), ...spaces.under(near, N(site.id), true)]), own = known.filter(w => (w.member || w.follows) && !w.archived), z = await zones.now(q), last = zones.dayIn(z.site, now() + MAY.tasks * DAY), day = t => String(t.due || t.start || '').slice(0, 10), rank = t => (t.forMe ? 0 : t.pick ? 1 : 2);
     const open = all.filter(t => !t.archived && (t.done ? t.forMe && t.stateAt && now() - Date.parse(t.stateAt) < DAY : (t.forMe || t.pick || t.leads || t.mine) && (!day(t) || day(t) <= last))).sort((a, b) => rank(a) - rank(b) || (day(a) || '9').localeCompare(day(b) || '9') || b.id - a.id).slice(0, Math.floor(MAY.most / 10));
     const ids = open.map(t => t.id), replies = ids.length ? await mench.intents(q, { if: `p.id IN (SELECT l.intent_in FROM mench.active_links l WHERE l.intent_out = ANY(:ids::bigint[]) AND l.entity_type = ANY(:answers::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL) AND ${readable(me)}`, given: { ids, answers: ANSWERS } }, 'p.id', 'p.id DESC', MAY.once) : [];
     // what the member may do with each: set its state, take it, say when it is due, give it to somebody
     const may = Object.fromEntries(open.map(t => [t.id, [t.forMe && 'mine', t.on && 'state', t.pick && 'take', t.dates && 'due'].filter(Boolean).join(' ')]));
-    return { ids: [...ids, ...await down(me, ids), ...replies.map(r => N(r.id))], tasks: ids, may };
+    // a new task stands in one of their projects: of this site, where they have one here. It is given to anybody in it
+    const projects = (own.some(w => here.has(N(w.id))) ? own.filter(w => here.has(N(w.id))) : own).map(w => N(w.id)), crew = Object.fromEntries(projects.map(id => [id, [...spaces.everyone(near, id).keys()].map(N).slice(0, MAY.once)]));
+    return { ids: [...ids, ...await down(me, ids), ...replies.map(r => N(r.id))], tasks: ids, may, projects, crew };
   }
   async function ofForms(me, k) {
     const forms = {}, roots = [], lists = {};
@@ -101,7 +114,7 @@ module.exports = ({ q, pub, born, readable, hidden, menu, under, face, tasks, ta
   async function scope(site, me) {
     const [k, apps] = await Promise.all([keys(), menu(site)]), has = id => apps.some(a => a.id === id), none = { ids: [] };
     const [t, f, m] = await Promise.all([ofTasks(site, me), has(k.operations) || has(k.tasks) ? ofForms(me, k) : none, has(k.messages) ? ofTalks(me) : none]);
-    return { k, apps, may: t.may, forms: f.forms || {}, lists: f.lists || {}, homes: f.homes || new Map(), talks: m.rows || [], tasks: t.tasks, ids: [...new Set([...t.ids, ...f.ids, ...m.ids])].slice(0, MAY.most) };
+    return { k, apps, may: t.may, forms: f.forms || {}, lists: { ...f.lists, ...(t.projects.length && k.projects ? { ...t.crew, [k.projects]: t.projects } : {}) }, homes: f.homes || new Map(), talks: m.rows || [], tasks: t.tasks, ids: [...new Set([...t.ids, ...f.ids, ...m.ids])].slice(0, MAY.most) };
   }
 
   /* Everything of a phone, as it stands now: { intents: Map(id → row), entities: Map(id → row), … }. A row ends with its stamp.
@@ -131,14 +144,15 @@ module.exports = ({ q, pub, born, readable, hidden, menu, under, face, tasks, ta
       const own = cut(l), at = stands.get(own[3]) || stands.set(own[3], []).get(own[3]); if (folk.includes(own[2])) own[2] = k.people; if (!at.some(x => x[2] === own[2])) at.push(own); }
     const entities = new Map(found.map(u => { const id = N(u.id), home = s.homes.get(id), name = home ? home.t : names.has(id) ? names.get(id) || u.handle : u.name, bio = home ? [home.parent, home.city].filter(Boolean).join(', ') : names.has(id) ? '' : u.bio, links = stands.get(id) || [], next = (home && home.next) || undefined, zone = links.some(l => l[2] === k.projects) ? z.of(id) : undefined;
       return [id, { id, version: N(u.version), handle: u.handle, name, cover: address(u.cover), bio, ...(next ? { next } : {}), ...(zone ? { zone } : {}), links, stamp: digest([u.version, name, bio, next, zone, links.map(l => l[0])].join()).slice(0, 8) }]; }));
-    const own = await face(site), app = { menu: s.apps.map(a => a.id), site: { id: N(site.id), ...own }, me: me.id, keys: k, lists: s.lists, forms: s.forms, may: s.may, talks: s.talks, beside, ahead,
+    const all$ = pages(), waits = s.apps.some(a => a.id === k.messages) ? await guests(site, me).catch(() => null) : null;
+    const own = await face(site), app = { menu: s.apps.map(a => a.id), pages: all$ ? [...s.apps.map(a => a.id), ...(s.apps.some(a => a.id === k.operations) ? [k.inventory, k.payroll] : [])].filter(id => id && all$.has(id) && ![k.tasks, k.operations, k.messages].includes(id)) : [], guests: waits ? waits.n : undefined, holds: waits ? waits.holds.map(([tag, how]) => [k.messages + (tag ? '?thread=' + tag : ''), how]) : undefined, site: { id: N(site.id), ...own }, me: me.id, keys: k, lists: s.lists, forms: s.forms, may: s.may, talks: s.talks, beside, ahead,
       numbers: { shows: MAY.shows, once: MAY.once, before: MAY.before, wide: MAY.wide, good: MAY.good, waits: MAY.waits } };
     const mark = digest(JSON.stringify(app) + [...intents.values(), ...entities.values()].map(r => r.id + r.stamp).sort().join()).slice(0, 22);
     return { intents, entities, app, mark };
   }
 
   /** GET /api/phone/site: what an app is made with, and shows before anybody has signed in there: what the site is called and wears, and the words of the app */
-  async function about(site) { const says = words(); return { ok: true, site: { id: N(site.id), ...await face(site) }, words: says, said: digest(JSON.stringify(says)).slice(0, 8) }; }
+  async function about(site) { const says = words(), all = pages(), doors = all ? await all.doors(site).catch(() => []) : []; return { ok: true, site: { id: N(site.id), ...await face(site), ...(doors.length ? { doors } : {}) }, words: says, said: digest(JSON.stringify(says)).slice(0, 8) }; }
 
   /** What Apple and Google ask a site for, so that a link to it opens its own app on a phone that has it: `file` is what stands behind /.well-known/. Which app that is, the site says on Mench (@AppOnIPhone, @AppOnAndroid). null where it says none
       @param {{ id: number }} site @param {string} file */
@@ -179,19 +193,27 @@ module.exports = ({ q, pub, born, readable, hidden, menu, under, face, tasks, ta
     }
     return out;
   }
-  async function intent(site, me, x, k) {
+  async function intent(site, me, x, k, moment) {
     const l = await linksOf(x), words$ = String(x.value || ''), app = ID$(x.app);
     for (const key of ['fix', 'supplies']) if (app && app === k[key]) { const d = await said.of(NAMED[key]), f = d && await said.form(d); if (!f) throw new Say(Sx('SayThisAppHasNoFormToFillIn', "This {app} has no {form} to fill in")); return said.add(site, me, NAMED[key], { given: await filled(me, f, l) }); }
     if (app && app === k.expenses) {      // the amount is the number that was written, and the rest its words
       const asks = new Map((l.steps.length ? await mench.links(q, { intent_in: l.steps.map(s => s.step), entity_in: ID.NUMBER, entity_type: MENTION }, 'l.intent_in') : []).map(r => [N(r.intent_in), true])), [home] = [...l.picked.keys()];
       return expenses.act(site, me, { do: 'log', amount: (l.steps.find(s => asks.has(s.step)) || {}).value, words: l.steps.filter(s => !asks.has(s.step) && s.value).map(s => s.value).join('. ') || words$, listing: home ? (await handles([home]))[0] : '', files: await handles(l.files) }); }
     if (l.people.length) return message(site, me, { to: (await handles(l.people.filter(id => id !== me.id))), text: words$, files: await handles(l.files), reply: l.replies.length ? await tagOf(l.replies[0]) : '' });
+    if (!l.replies.length && app && app === k.tasks) return task(site, me, x, words$, l, k);
+    if (l.replies.length && app && app === k.messages) return answer(site, me, { tag: await tagOf(l.replies[0]), text: words$, moment });
     if (!l.replies.length) throw new Say(Sx('SayItSaysNeitherWhomItIsForNorWhatItAnswers', "It says neither whom it is for nor what it answers"));
-    const task = await tagOf(l.replies[0]);
+    const about = await tagOf(l.replies[0]);
     if (l.steps.length) {      // the answer to a step of a task: the first is the step, any other a choice that was picked there
       const [first, ...picks] = l.steps, tags = await Promise.all(picks.map(p => tagOf(p.step)));
-      return tasks.answer(site, me, { task, step: await tagOf(first.step), files: await handles(l.files), value: first.value, picks: tags, details: Object.fromEntries(picks.map((p, i) => [tags[i], p.value])) }); }
-    return tasks.comment(site, me, { task, text: [words$, ...(await handles(l.files)).map(h => '@' + h)].filter(Boolean).join('\n') });
+      return tasks.answer(site, me, { task: about, step: await tagOf(first.step), files: await handles(l.files), value: first.value, picks: tags, details: Object.fromEntries(picks.map((p, i) => [tags[i], p.value])) }); }
+    return tasks.comment(site, me, { task: about, text: [words$, ...(await handles(l.files)).map(h => '@' + h)].filter(Boolean).join('\n') });
+  }
+  /** A new task, as its links say it: the project it stands in, whoever has it, its day, and what else it is about, such as a home. Kept to the people of its project, as the site begins one @param {any} site @param {any} me @param {any} x @param {string} words$ @param {any} l @param {any} k */
+  async function task(site, me, x, words$, l, k) {
+    const p = await spaces.now(), links = Array.isArray(x.links) ? x.links : [], names = [...l.picked.keys()].filter(id => id !== k.due), [space] = names.filter(id => p.byId.has(id)), has = links.filter(n => N(n.type) === given.WORK && ID$(n.entity_in)).map(n => ID$(n.entity_in)).slice(0, 30);
+    const due = links.find(n => N(n.type) === MENTION && ID$(n.entity_in) === k.due), lines = [...(await handles([...names.filter(id => !p.byId.has(id)), ...l.files])).map(h => '@' + h), ...(await handles(has)).map(h => given.now.mark + h)];
+    return tasks.create(site, me, { text: [words$, ...(lines.length ? ['', ...lines] : [])].join('\n'), due: due ? String(due.value || '') : undefined, space: space ? (await handles([space]))[0] : '', private: true });
   }
   /* One of them, handed to what writes it. `moment`: when it was made */
   async function one(site, me, x, k, moment) {
@@ -203,7 +225,8 @@ module.exports = ({ q, pub, born, readable, hidden, menu, under, face, tasks, ta
     if (given.TYPES().includes(type) && ID$(x.entity_in) === me.id) return tasks.assign(site, me, { task: await tagOf(ID$(x.intent_in)), ...(x.replaces ? { leave: true } : { take: true }) });
     if (type === MENTION && ID$(x.entity_in) === k.due) return tasks.edit(site, me, { task: await tagOf(ID$(x.intent_in)), due: String(x.value || '') });
     if (type === SEEN_ENTITY && ID$(x.entity_out) === me.id) { const who = [].concat(x.with || x.entity_in).map(ID$).filter(Boolean); await talks.act(site, me, (await handles(who)).map(h => '@' + h).join('+'), 'read'); return { ok: true }; }
-    if (type === INTENT) return intent(site, me, x, k);
+    if (type === MENTION && k.done && ID$(x.entity_in) === k.done) return settle(site, me, { thread: await tagOf(ID$(x.intent_in)), done: !x.replaces });
+    if (type === INTENT) return intent(site, me, x, k, moment);
     throw new Say(Sx('SayThisAppIsTooOldForThatBringItUpToDate03gt', "This {app} is too old for that. Bring it up to date"));
   }
   const wrote = async (me, at) => { const [r] = await mench.interactions(q, { time: at, entity_creator: me.id }, 'id', '', 1); return r ? N(r.id) : 0; };

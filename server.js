@@ -2809,7 +2809,25 @@ const pageMenu = require('./apps/31916')({ q, pool, under, types: pub.types, own
     phone: async (site, me, name) => { const s = (await loadSites()).find(x => String(x.handle).toLowerCase() === String(name).replace(/^@/, '').toLowerCase()); return s ? { id: Number(s.id), name: s.name || '@' + s.handle, customizes: (await leftMenus.rights({ ...s, id: Number(s.id) }, me)).site } : null; } } });
 // what a phone app holds of Mench, and what was done on a phone without signal (apps/3901682.phone.js)
 const phoneOf = require('./apps/3901682.phone'), phones = phoneOf({ q, pub, born, readable: READABLE, hidden: async a => { await privateFields(); return HIDDEN_VALUE(a); }, under, tasks, talks, said: saidApps, expenses, homes, called: calledFor, members, files: ids => filesAmong(ids), address: cover => fileUrl(cover), menu: async site => (await pageMenu.of('phone', site.id)).entries,
-  face: async site => ({ host: site.host, handle: site.handle, name: site.name, logo: site.logo, colors: await colors.on(q, site.id), policy: await born.tagOf(q, 'PrivacyPolicy') }), message: (site, me, body) => sendMessage(site, me, body), messages: me => api.messageSql(me), log: line => console.log(line) });
+  face: async site => ({ host: site.host, handle: site.handle, name: site.name, logo: site.logo, colors: await colors.on(q, site.id), policy: await born.tagOf(q, 'PrivacyPolicy'), joins: site.homeKind === 'genie' || undefined }), message: (site, me, body) => sendMessage(site, me, body), messages: me => api.messageSql(me), log: line => console.log(line),
+  pages: () => phonePages, guests: guestsOnPhone, answer: answerOnPhone, settle: (site, me, body) => inbox.mark(site, me, body) });
+// and the pages it shows of every other app, each made of what that app answers the site's own pages (apps/3901682.pages.js)
+const phonePages = require('./apps/3901682.pages')({ pub, log: line => console.error(line), more: { inventory: me => inventory.forms(me), agent: site => greet.on(site), lead: (site, body, from) => leadPages.send(site, body, from) },
+  read: async (path, site, me, args) => { const [is, out] = await readAt(path, site, me, k => (args[k] === undefined || args[k] === null ? null : String(args[k])), { headers: { host: site.host || '' }, url: '/api/' + path }); return is === 200 ? out : { ok: false, error: (out && out.error) || '' }; },
+  menu: async list => ((await treeOf(list)) || { kids: [] }).kids.filter(e => e.key !== undefined).map(e => ({ key: e.key, id: e.id, name: e.name, cover: e.cover, about: e.about })), called: async h => { const id = Number(await born.idOf(q, h).catch(() => 0)), [u] = id ? await mench.entities(q, { id }, `id, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []; return u ? { id, name: u.name, cover: u.cover } : { id: 0, name: '', cover: '' }; },
+  numberOf: async tag => { const [p] = await mench.intents(q, { named: String(tag || '').replace(/^#/, '') }, 'id'); return p ? Number(p.id) : 0; }, numbersOf: async tags => new Map(tags.length ? (await mench.intents(q, { named: tags }, 'id, hashtag')).map(p => [p.hashtag, Number(p.id)]) : []) });
+/** The guests whose conversations a member reads: how many wait, and the pages of those a phone reads ahead, each with a mark of how it stands. null for whoever reads none */
+async function guestsOnPhone(site, me) {
+  const r = await inbox.list(site, me, { kind: 'Conversations', state: 'pending' }); if (!r || !r.ok || !(r.pending + r.done + r.snoozed)) return null; const mark = x => crypto.createHash('sha1').update(JSON.stringify(x)).digest('base64url').slice(0, 10), rows = r.threads.map(t => [t.tag, mark([t.time, t.read, t.done, t.priority])]);
+  return { n: r.pending, holds: [['', mark(rows)], ...rows] };
+}
+/** An answer to a guest that was written on a phone at `moment`, perhaps without a signal: it goes out as one from the site does, with what Genie AI wrote where that was sent. Where something was said there since, it does not, and whoever wrote it is told */
+async function answerOnPhone(site, me, { tag, text, moment }) {
+  const t = await inbox.thread(site, me, tag), since = ((t && t.items) || []).filter(x => x.type === 'msg' && x.way !== 'note' && x.sec * 1000 > moment + 1000);
+  if (since.length) return { ok: false, later: true, error: Sx('SaySomethingWasSaidInThisConversationAfterYouWr1zyf', "Something was said in this {conversation} after you wrote this. Read it, and send yours again if it still fits") };
+  const g = await genie.ofThread(me, tag).catch(() => null), done = g && g.state === 'read' && g.current ? await genie.act(site, me, { do: 'send', reading: g.reading, text }) : await messaging.send(site, me, { thread: tag, text });
+  if (done && done.ok) inbox.act(site, me, { thread: tag, do: 'read' }).catch(() => {}); return done;      // (answering a conversation has read it)
+}
 // what several models answered to one intent, side by side, and lined up by one press (apps/7880240.js)
 const agree = require('./apps/7880240')({ q, pool, pub, bodies: (rows, me) => bodiesFor(rows, me), ai: { quiet: () => ai.quietOfAnswers(), says: require('./apps/3895805.tally').SAYS, smallest: (...a) => ai.smallest(...a), aside: (...a) => ai.aside(...a), keeps: (...a) => ai.keeps(...a) }, log: line => console.log(line) });
 // a question with every view on it, who holds which and why (apps/11716751.js)
@@ -3508,6 +3526,7 @@ const DOORS = new Map(Object.entries({
     'login/link': (site, me, body, x) => (body.go === true ? signingIn(() => byLink.enter(site, body), x.res) : byLink.look(site, body)),      // a link to a made-up account: whom it opens, and once that is pressed, signed in as them
     new: (site, me, body) => newIntent.choose(site, me, body.who),      // who may read their last new intent: where the next one begins
     order: (site, me, body) => orderSave(site, me, body),                 // an administrator puts the entities under one in an order
+    'phone/page': (site, me, body, x) => phonePages.pages(site, me, body, x.from),      // what a phone app shows of an app it has no part of its own for (apps/3901682.pages.js)
     leadpage: (site, me, body, x) => leadPages.send(site, body, x.from),      // what somebody with no account sends a space through one of its pages
     forms: (site, me, body, x) => visits.send(site, me, body, x.from),      // a form that is opened by the link of a home, and needs no account (apps/6016312.visits.js)
     gueststay: (site, me, body, x) => guestStay.guest(site, body, x.from, async () => whereAsked(x.req) + '/' + String(((await legend()).words.yourstay || {}).handle || 'GuestStay').toLowerCase()),      // the page of one stay, by the word in its guest's link

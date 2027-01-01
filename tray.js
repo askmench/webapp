@@ -273,29 +273,8 @@ module.exports = {
     { intent: 'AnswerEveryoneFromOneInbox', was: 'A green one says that it became one, and opens it.', now: 'A green one says that it became one, and opens it.\n- The three dots beside {a message} or an answer keep it as what {a space} decided, or as what is still open there.\n- Over the box where you ask {an AI model} stands what it goes by: you, {a space}, a home. Press one away and it is told nothing of it from then on, add another, or ask off the record.' },
     // Genie AI answers from the listing and the stay where no skill fits, leaves only the rest to a person, and says which facts it went by (apps/7704294.js)
     { handle: 'GenieSkillUsed', was: 'A reading without it found no skill that fits.', now: 'A reading without it found no {skill} that fits: it was answered from the {listing} and the stay alone, or left to a person.' },
-    // whoever may only confirms that somebody is erased (apps/7663199.erase.js)
-    { handle: 'AsksToBeErased', was: 'waits for an administrator to say yes or no, with the day they asked.', now: 'waits for {an administrator} to confirm it, with the day they asked.' },
-    { handle: 'ToBeErased', was: 'Whoever asked to be erased and was told yes, with', now: 'Whoever is to be erased, once it was confirmed, with' },
-    { handle: 'MayEraseEntities', was: 'Say yes or no to whoever asks to be erased, here or by email. After a yes, what', now: 'Confirm that whoever asked for it is erased, here or by email. Nobody can refuse it. After that, what' },
-    { handle: 'EmailWhoMayErase', was: 'An email to everybody who may say yes or no to it, as', now: 'An email to everybody who may confirm it, as' },
-    { handle: 'ActionErasingWaits', was: 'waits for a yes or a no, from you or anybody else who may say it. It waits until one of you did,', now: 'waits until you or anybody else who may confirms it,' },
-    { handle: 'WhenErasingWaitsForAYes', was: 'waits for an administrator to say yes or no. It', now: 'waits for {an administrator} to confirm it. It' },
-    { handle: 'SuperpowerOfErasingOnRequest', was: 'Say yes or no to whoever asks to be erased. After a yes, what', now: 'Confirm that whoever asked for it is erased. Nobody can refuse it. After that, what' },
-    // and where nobody confirms it, it goes ahead by itself
-    { handle: 'ActionErasingWaits', was: 'or until they take it back.', now: 'or until they take it back. If nobody confirms it, it goes ahead by itself.' },
-    { handle: 'DaysErasingMayTake', was: 'Where an administrator says yes late, the days they can still take it back are fewer.', now: 'Where {an administrator} confirms it late, the days they can still take it back are fewer. Where nobody confirms it, it goes ahead by itself and is done by then.' },
-    { handle: 'DaysUntilErased', was: 'How many days after the yes of an administrator somebody who asked for it is erased. Until then', now: 'How many days after {an administrator} confirmed it somebody who asked for it is erased. Where nobody confirms it, they are told that many days before. Until then' },
-    { intent: 'EraseWhoAskedForIt', was: 'Where somebody still waits for an administrator to say yes, whoever may say it is written to again each week.', now: 'Where somebody still waits for {an administrator} to confirm it, whoever may is written to again each week. Where nobody confirms it, it goes ahead by itself, and they are told the day.' },
-    { intent: 'BringYourHistoryFromOtherAI', was: 'An administrator says yes first, and who you are,', now: '{An administrator} confirms it first, and cannot refuse it. Who you are,' },
-    { intent: 'BringYourHistoryFromOtherAI', was: 'confirms it first, and cannot refuse it. Who you are,', now: 'confirms it first, and cannot refuse it. If nobody does, it goes ahead by itself. Who you are,' },
     // what whoever builds Mench asked for in their chats, out of an export of Claude (apps/7663199.asked.js)
     { intent: 'BringYourHistoryFromOtherAI', was: '- Choose the same files again, and it goes on where it stopped.', now: '- Whoever builds {Mench} in chats with {Claude} is offered what they asked for there, chat by chat. What they tick stands in {What You Asked}, in their own words.\n- Choose the same files again, and it goes on where it stopped.' },
-    // (read by the owner before it goes up: #KeepThePrivacyPolicyTrue)
-    { intent: 'PrivacyYourChoices', was: 'An administrator confirms it first, or tells you why not. Two weeks after that', now: '{An administrator} confirms it first, and cannot refuse it. Two weeks after that' },
-    { intent: 'PrivacyYourChoices', was: 'It is done within 30 days of your asking.', now: 'It is done within 30 days of your asking. If nobody confirms it within 30 days, it happens by itself.' },
-    // what a phone app keeps (apps/3901682.phone.js)
-    { intent: 'PrivacyPolicy', was: 'This covers mench.com, the other sites that run on Mench, and Mench for Chrome, our browser extension.', now: 'This covers mench.com, the other sites that run on {Mench}, our phone apps, and {Mench} for {Chrome}, our browser extension.' },
-    { intent: 'PrivacyWhatWeKeep', was: 'We use cookies only to keep you signed in.', now: 'We use cookies only to keep you signed in.\nOur phone apps keep a copy of your {tasks}, your {messages} and what they need for them on your phone, so that they work without signal. The copy is deleted when you sign out, and after 3 days without contact the app stops showing it. A photo you take in the app says when it was taken, and never where.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
