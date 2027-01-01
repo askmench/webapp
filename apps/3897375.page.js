@@ -9,7 +9,8 @@
   // first: whether each task was closed when the page first read it. A task closed since then stays in the list of what
   // is to do, checked and struck through, so a press takes the check back; one taken back stays among the done ones the
   // same way. Loading the page again is what lets them go.
-  const tk = { sel: new Set(), mass: { panel: '', busy: '', found: null, last: '' }, view: '', ws: '', data: null, cur: null, open: '', tab: '', past: null, span: '', moved: false, draft: new Map(), menu: null, pop: null, first: new Map(), add: { text: '', row: '', at: '', who: [], due: '', space: null, priv: null, me: null }, adds: new Map(), side: { open: false, at: '', top: 0, sum: new Map() }, at: '', said: [], drawn: null };      // at, said: which of its lists is drawn, and the answer it was drawn from; drawn: its head and each of its rows, as they are on the page; open: the task its window is on, tab, past, span: which of its tabs, what happened to it, and which stretch of its time is being changed (3897375.page.task.js); add: the task being written, its words and what is chosen for it (3897375.page.add.js), and in which list. me: whether it is given to its writer, and priv: whether it is kept from everyone else (null: as the list has it). adds: what was chosen in the lists before. side: the menu beside the tasks, which is folded into one button on a phone (open: until something in it is pressed)
+  // base, own: the list and the task in the window as the server gave them, of which data and cur are made (3897375.page.atonce.js)
+  const tk = { sel: new Set(), mass: { panel: '', found: null, last: '' }, view: '', ws: '', base: null, data: null, own: null, cur: null, soon: 0, open: '', tab: '', past: null, span: '', moved: false, draft: new Map(), menu: null, pop: null, first: new Map(), add: { text: '', row: '', at: '', who: [], due: '', space: null, priv: null, me: null }, adds: new Map(), back: null, side: { open: false, at: '', top: 0, sum: new Map() } };      // open: the task its window is on, tab, past, span: which of its tabs, what happened to it, and which stretch of its time is being changed (3897375.page.task.js); add: the task being written, its words and what is chosen for it (3897375.page.add.js), and in which list. me: whether it is given to its writer, and priv: whether it is kept from everyone else (null: as the list has it). adds: what was chosen in the lists before, back: one that was refused, for its window to open on. side: the menu beside the tasks, which is folded into one button on a phone (open: until something in it is pressed)
   // A task is done when its status is one of the statuses placed under @CompletedTasks (DONE) on Mench: Finished and
   // Cancelled, in the order they stand in there. Until Mench lists them, those two.
   const doneStates = () => { const s = menuChoices('CompletedTasks').map(e => e.key); return s.length ? s : ['Finished', 'Cancelled']; };
@@ -114,13 +115,21 @@
     const key = b.dataset.tgroup, shut = !taskShut.has(key); if (shut) taskShut.add(key); else taskShut.delete(key);
     const g = b.closest('.tgroup'); g.classList.toggle('shut', shut); g.querySelector('.tlist').hidden = shut; b.setAttribute('aria-expanded', String(!shut));
   });
+  /* A row is made once for what it says, and has a mark by which the page knows that it still says that (data-v; drawIn, page/atonce.js): with every press the list is drawn again, and all but one of its rows read as
+     they did (tasksTake). `rowsFor`: what they all depend on, beside what each says; `brief`: the tasks by their keys, while a row is said by its key and its mark alone, since most are on the page already */
+  const rowsMade = new WeakMap(), rows$ = { for: '', brief: null, n: 0 };
   function taskRow(t) {
+    const by = rows$.for + tk.sel.has(t.hashtag); let had = rowsMade.get(t); if (!had || had.by !== by) rowsMade.set(t, had = { by, v: ++rows$.n, html: '' });
+    if (rows$.brief) { const key = 't/' + t.hashtag; rows$.brief.set(key, () => had.html = (!(t.tracked && t.tracked.live.length) && had.html) || rowMade(t, had.v)); return '<li data-key="' + esc(key) + '" data-v="' + had.v + '"></li>'; }      // (a clock that runs says another time each second)
+    return had.html = had.html || rowMade(t, had.v);
+  }
+  function rowMade(t, v) {
     const done = taskClosed(t), late = !done && taskGroup(t) === 'past';      // done: its status is one DONE lists
     // two lines: its check, the title, a pen for whoever may change it, how far its checklist is at the far right, and its ⋯ on the first; who it is given to, the status (a task is done by its status
     // alone), then the dates, the time and the space on the second, under the title, in one line and all but the faces gray. At the left stands its check alone: a press beside the title chooses it, and the whole
     // line is marked (apps/3897375.page.mass.js). A press anywhere else on it opens it
     const sel = tk.sel.has(t.hashtag);
-    return '<li class="trow' + (t.state === 'Finished' ? ' fin' : t.state === 'Cancelled' ? ' off' : '') + (sel ? ' sel' : '') + '" data-task="' + esc(t.hashtag) + '">'
+    return '<li class="trow' + (t.state === 'Finished' ? ' fin' : t.state === 'Cancelled' ? ' off' : '') + (sel ? ' sel' : '') + '" data-key="t/' + esc(t.hashtag) + '" data-v="' + v + '" data-task="' + esc(t.hashtag) + '">'
       + '<label class="tselw"><input type="checkbox" data-tsel="' + esc(t.hashtag) + '"' + (sel ? ' checked' : '') + ' aria-label="' + Hx('SaySelect5hj3', "Select {}", esc(t.title || '#' + t.hashtag)) + '"></label>'
       + '<span class="tt"><span class="tline"><a class="tname" href="' + esc(taskHref(t.hashtag)) + '" data-topen="' + esc(t.hashtag) + '">' + esc(t.title || '#' + t.hashtag) + '</a>' + taskPen(t) + '</span>'
         + (t.steps ? '<small class="tprog' + (t.steps[0] === t.steps[1] ? ' all' : '') + '" title="' + Hx('SayStepsDone', "{Steps} done") + '">' + icon('list-check') + t.steps[0] + '/' + t.steps[1] + '</small>' : '')
@@ -171,8 +180,8 @@
   function sideOpen(on) { tk.side.open = on; const nav = document.querySelector('.tside'), b = document.querySelector('[data-tstog]'); if (nav) nav.classList.toggle('open', on); if (b) b.setAttribute('aria-expanded', String(on)); }
   document.addEventListener('click', e => { const in$ = e.target.closest('.tside'); if (e.target.closest('[data-tstog]')) sideOpen(!tk.side.open); else if (tk.side.open && (!in$ || e.target.closest('a'))) sideOpen(false); });
   document.addEventListener('keydown', e => { if (e.key !== 'Escape' || !tk.side.open || document.querySelector('dialog[open]')) return; sideOpen(false); const b = document.querySelector('[data-tstog]'); if (b) b.focus(); });
-  // `over`: to be laid over what is drawn already (soonLay), so a row that says what it said is named and not written again
-  function tasksHtml(r, over) {
+  function tasksHtml(r) {
+    rows$.for = [tk.ws, tk.view, dayOf(new Date()), kit, LEGEND.mark, LEGEND.late, given('MayChangeDatesInTheList'), ''].join('|');
     const ws = tk.ws.toLowerCase(), inside = ws ? wsWithin(ws) : null, inWs = t => !ws || (!!t.space && inside.has(t.space.handle.toLowerCase())), closed = tk.view === 'done', shelf = tk.view === 'archived', free = tk.view === 'free';
     // Archived: tasks put away, and every task of a space put away. They leave My Tasks and DONE for a list of their own,
     // which, like DONE, is offered only once it holds something.
@@ -206,7 +215,7 @@
       }) + '</div>'
       + '<div class="twshd"><h2><a href="' + esc(urlOf('spaces')) + '">' + esc(W('Workspaces')) + '</a></h2>'
       + '<button type="button" class="twsplus" data-twsnew title="' + Hx('SayNewSpace', "New {space}") + '" aria-label="' + Hx('SayNewSpace', "New {space}") + '">' + icon('plus') + Hx('SayNew', "New") + '</button></div>'
-      + '<ul class="wstree tstree" aria-label="' + esc(W('Workspaces')) + '"></ul>'
+      + '<ul class="wstree tstree" data-own aria-label="' + esc(W('Workspaces')) + '"></ul>'
       + others.map(w => '<div class="tsrow">' + tasksGo(w) + '</div>').join('')
       + '</nav>';
     // a space is an entity: its name and its picture (an emoji or a photo) are changed where any entity's are
@@ -224,11 +233,10 @@
     const now = mine ? '<div class="tnow" role="status"><i class="tdot"></i><span>' + Hx('SayYourClockIsRunningOn', "Your clock is running on") + ' <a href="' + esc(taskHref(mine.hashtag)) + '" data-topen="' + esc(mine.hashtag) + '">' + esc(mine.title || '#' + mine.hashtag) + '</a></span>'
       + '<span class="ttime live tmine" data-tclock data-base="0" data-since="' + esc(mine.tracked.mine) + '"><b>' + clockOf(spentNow(0, [mine.tracked.mine])) + '</b></span>' + stateBtn(mine, mine.hashtag) + '</div>' : '';
     // Each group opens and closes at its heading, and stays as it was left while the page is open; what the box at the top keeps is seen to once they are on the page (taskSift)
-    const rows$ = tk.rows = new Map(), had = over && tk.drawn ? tk.drawn.rows : rows$, row = t => { const says = taskRow(t), same = had.get(t.hashtag) === says; rows$.set(t.hashtag, says); return same ? '<li class="trow" data-task="' + esc(t.hashtag) + '" data-same></li>' : says; };
     const section = (key, label, list) => {
-      const rows = list.map(row); if (!rows.length) return '';
+      const rows = list.map(taskRow); if (!rows.length) return '';
       const shut = taskShut.has(key);
-      return '<section class="tgroup g-' + key + (shut ? ' shut' : '') + '" aria-labelledby="tg-' + key + '"><h2 id="tg-' + key + '">'
+      return '<section class="tgroup g-' + key + (shut ? ' shut' : '') + '" data-key="g/' + key + '" aria-labelledby="tg-' + key + '"><h2 id="tg-' + key + '">'
         + '<button type="button" data-tgroup="' + key + '" aria-expanded="' + !shut + '">' + icon('chevron-down') + '<b>' + esc(label) + '</b> <span>' + rows.length + '</span></button>'
         // the check of a group chooses every task in it, in every view (apps/3897375.page.mass.js). It stands behind the name of the group, and not over the checks of its tasks
         + '<label class="tselw tgsel"><input type="checkbox" data-tgsel="' + key + '" aria-label="' + Hx('SaySelectAllIn9doj', "Select all in {}", esc(label)) + '" title="' + Hx('SaySelectAllIn9doj', "Select all in {}", esc(label)) + '"></label></h2><ul class="tlist"' + (shut ? ' hidden' : '') + '>' + rows.join('') + '</ul></section>';
@@ -244,39 +252,33 @@
       : shelf ? empty(Tx('SayNothingArchived', "Nothing archived"), Tx('SayATaskOrASpacePutAwayShowsHereAndCanBeBrought6n48', "{A task} or {a space} put away shows here, and can be brought back.")) : closed ? empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayATaskShowsHereOnceItIsSetToFinishedOrCancell45sr', "{A task} shows here once it is set to {Finished} or {Cancelled}, the latest first."))
       : all.length ? empty(Tx('SayNothingLeftToDo', "Nothing left to do"), Tx('SayEveryTaskHereIsDoneTheyAreUnder1y8u', "Every {task} here is done: {}. They are under {}.", doneStates().map(W).join(', '), W('CompletedTasks')))
       : cur ? empty(Tx('SayNoTasksInYet9ood', "No {tasks} in {} yet", cur.name), Tx('SayPressNewTaskToWriteTheFirst6au7', "Press New {task} to write the first.")) : empty(Tx('SayNoTasksYet', "No {tasks} yet"), Tx('SayWhatYouHaveToDoShowsHereAsSoonAsATaskIsGiven8gyi', "What you have to do shows here, as soon as {a task} is given to you."));
-    return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + bar + wsHead + now + (shown.length || pool.length || asked.length ? columns + groups + '<div data-tnone hidden></div>' : none) + (r.more ? '<p class="hint pad">' + Hx('SayYour500NewestTasksAreShown45n1', "Your 500 newest {tasks} are shown.") + '</p>' : '') + '<div class="tmass" id="tmass" hidden></div></div></div>';
+    return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + bar + wsHead + now + (shown.length || pool.length || asked.length ? columns + groups + '<div data-tnone data-own hidden></div>' : none) + (r.more ? '<p class="hint pad">' + Hx('SayYour500NewestTasksAreShown45n1', "Your 500 newest {tasks} are shown.") + '</p>' : '') + '<div class="tmass" id="tmass" data-own hidden></div></div></div>';
   }
+  // the list the address names, and the task that is open over it
+  function tasksAt(arg) { const { entity, intent } = onOf(arg), view = new URLSearchParams(location.search).get('view'); document.title = W('tasks') + ' | ' + SITE.name; tk.ws = entity; tk.view = ['done', 'archived', 'free'].includes(view) ? view : ''; return intent; }      // free: the tasks nobody has taken
+  // and its window with it: opened over the list, or shut where the address names none
+  function tasksWin(open) { const d = $('tdlg'), up = !!d && d.open; if (open) { if (!up || low(tk.open) !== low(open)) taskOpen(open); } else if (up) d.close(); }
   async function tasksView(arg) {
     if (!ME) return signInFirst();
-    document.title = W('tasks') + ' | ' + SITE.name;
-    taskMenuClose(); taskSugClose();
-    taskPopClose();
-    const { entity, intent: open } = onOf(arg), view = new URLSearchParams(location.search).get('view');
-    tk.ws = entity; tk.view = ['done', 'archived', 'free'].includes(view) ? view : '';      // free: the tasks nobody has taken
-    // Gone to from another page, or from another of its lists, it shows what was read last at once, and reads it again behind that (soonRead)
-    const at = tk.ws + ' ' + tk.view, held = !syncing && !!tk.data && tk.data.of === ME.id && (drawnPage !== 'tasks/' || tk.at !== at), from = (heard || []).length, n0 = ws.n, [r, t] = held ? [tk.data] : await Promise.all([tasksRead(), get('/api/spaces').catch(() => null)]);
-    tk.at = at; if (heard && held) heard.push(...tk.said); else if (heard) tk.said = heard.slice(from);      // (word for word, as it is compared with what is read next)
+    taskMenuClose(); taskSugClose(); taskPopClose();
+    const open = tasksAt(arg), n0 = ws.n, [{ r, at }, t] = await Promise.all([readBehind('tasks', '/api/tasks'), readBehind('tasks', '/api/spaces').catch(() => ({}))]);
     if (!r || r.preparing) return appHead('tasks') + empty(Tx('SayTasksAreBeingPrepared', "{Tasks} are being prepared"), Tx('SayTryAgainInAMinute2ogv', "Try again in a minute."));
     for (const t of r.tasks) if (!tk.first.has(t.hashtag)) tk.first.set(t.hashtag, taskClosed(t));
     // a space that was renamed, or is no longer one of theirs: the whole list in its place
     if (tk.ws && !r.spaces.some(w => w.handle.toLowerCase() === tk.ws.toLowerCase())) { tk.ws = ''; history.replaceState(null, '', open ? taskHref(open) : listHref('', tk.view)); }
-    tk.data = r; ws.sel.clear(); if (!held && (!wsSeen || !ws.busy)) spacesTake(t, wsSeen ? n0 : ws.n); tasksTree();
+    ws.sel.clear(); if (!wsSeen || !ws.busy) spacesTake(t.r, wsSeen ? n0 : ws.n); tasksTake(r, at);
     const side = sideKeep();
-    ready = () => {
-      tk.drawn = { head: tk.head, rows: tk.rows }; side(); taskSift(); massSync();
-      const d = $('tdlg'), up = !!d && d.open; if (open) { if (!up || low(tk.open) !== low(open)) taskOpen(open); } else if (up) d.close();
-      if (held) soonRead();
-    };
-    return tasksPage(r);
+    ready = () => { side(); tasksDrawn(); tasksWin(open); };
+    return appHead('tasks', '', taskNew()) + tasksHtml(tk.data);
   }
-  const tasksPage = r => (tk.head = appHead('tasks', '', taskNew())) + tasksHtml(r);
-  // every task and every space of theirs as the server has them now, with what was changed here meanwhile over it (3897375.page.soon.js); of: whose they are
-  async function tasksRead() {
-    const read = Date.now(), r = await get('/api/tasks'); if (!r || !r.tasks) return r;
-    for (const t of r.tasks) { t.read = read; soonOver(t); } r.of = ME.id; return r;
+  // Another list of the same tasks, or one of them opened or shut, is drawn at once from what is here: every list is one part of the same reading, which goes on being read again as Mench moves
+  function tasksBeside(arg, mine, page) {
+    if (!ME || !tk.base || !document.querySelector('#main > .tasks')) return false; taskMenuClose(); taskSugClose(); taskPopClose();
+    const open = tasksAt(arg); if (tk.ws && !wsBy(tk.ws)) return false; const side = sideKeep(); drawnPage = page; tasksShow(); side(); tasksWin(open); return true;
   }
 
-  views.tasks = tasksView; views.tasks.patch = () => tasksLay(); holds.push(() => !!(tk.menu || tk.pop || $('tadd')));      // (with a menu of a task open, or the window of a new one, the page is not drawn again under it)
+  // (read again, it draws what changed in place, with what was changed here since the reading began laid over it: page/current.js. With a menu of a task open, or the window of a new one, it is not drawn again under that)
+  views.tasks = tasksView; Object.assign(tasksView, { beside: tasksBeside, patch: () => { if (!document.querySelector('#main > .tasks')) return false; tasksShow(); return true; }, lays: true }); holds.push(() => !!(tk.menu || tk.pop || $('tadd')));
   // as a spreadsheet: every task the page lists, in its order (page/astable.js)
   asTable.tasks = () => { const tags = [...new Set([...document.querySelectorAll('#main [data-task]')].map(x => x.dataset.task))], list = tk.data ? tags.map(h => tk.data.tasks.find(t => t.hashtag === h)).filter(Boolean) : [], of = k => menuSay('TasksSelected', k);
     return !list.length ? [] : [{ name: W('tasks'), rows: async () => list, cols: [[Tx('SayTask', "{Task}"), t => t.title || '#' + t.hashtag], [of('state'), t => menuSay('TaskStatus', t.state)], [Tx('SayStart', "Start"), t => t.start ? (t.start.length > 10 ? { at: t.start.replace(' ', 'T') } : { day: t.start }) : ''], [of('due'), t => t.due ? (t.due.length > 10 ? { at: t.due.replace(' ', 'T') } : { day: t.due }) : ''], [of('people'), t => (t.people || []).map(p => p.name || p.handle)], [of('space'), t => t.space && t.space.name],

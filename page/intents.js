@@ -492,15 +492,26 @@
     + '<span class="actg">' + pressBtn('save', false, 'bookmark', null, W('Save'), 'data-intent="' + esc(p.hashtag) + '"') + countOf(p, 'saves', p.counts.saves, W('Save'), seesViews(p) ? '?links=' + encodeURIComponent(H('Views')) + '#links' : '') + '</span>'
     + '</div>';
   // a number under an intent: a press opens the first eight of what it counts
-  const countOf = (p, what, count, name, tail, its = '') => peekBtn({ intent: p.hashtag, what, name, href: tail ? '/' + p.hashtag + tail : '' }, its + '<b data-n="' + what + '">' + num(count) + '</b>', Tx('SaySeeWho83zk', "{} {}. See who", n(count), name));
+  const countOf = (p, what, count, name, tail, its = '') => peekBtn({ intent: p.hashtag, what, name, href: tail ? '/' + p.hashtag + tail : '' }, its + '<b data-n="' + what + '" data-count="' + (Number(count) || 0) + '">' + num(count) + '</b>', Tx('SaySeeWho83zk', "{} {}. See who", n(count), name));
   const ACT_ICON = { like: 'heart', save: 'bookmark' };
   function setPressed(btn, on, count) {
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     const ic = ACT_ICON[btn.dataset.act];
     if (ic) btn.innerHTML = icon(ic + (on ? '-on' : ''));
-    const shown = count !== undefined && btn.parentElement ? btn.parentElement.querySelector('[data-n]') : null;      // the number beside it, which opens who they are
-    if (shown) shown.textContent = num(count);
+    if (count !== undefined && btn.parentElement) numTo(btn.parentElement.querySelector('[data-n]'), count);      // the number beside it, which opens who they are
   }
+  const numTo = (el, count) => { if (el) { el.dataset.count = count; el.textContent = num(count); } }, isPressed = b => b.getAttribute('aria-pressed') === 'true';
+  /* What somebody says of an intent or an entity with one press (likes it, keeps it, shares it, follows it) shows at once, on every button of the page that says so, and the number beside it goes with it (atOnce, page/atonce.js).
+     `count`: as the server counts it, once it has said so; until then it is counted on from the one that stands there */
+  const pressesOf = (verb, of) => [...document.querySelectorAll(verb === 'repost' ? '[data-repost]' : '[data-act="' + verb + '"]')].filter(b => low(b.dataset.repost || b.dataset.intent || b.dataset.entity) === low(of));
+  function actShow(verb, of, on, count) {
+    for (const b of pressesOf(verb, of)) {
+      const d = Number(on) - Number(isPressed(b)), at = verb === 'followIntent' ? b : b.parentElement && b.parentElement.querySelector(verb === 'repost' ? '[data-n="reposts"]' : '[data-n]'), now = count !== undefined ? count : Math.max(0, (Number(at && at.dataset.count) || 0) + d);
+      if (verb === 'followIntent') b.outerHTML = tagFollowBtn(b.dataset.intent, on, now); else if (verb === 'repost') { b.setAttribute('aria-pressed', String(on)); numTo(at, now + (count === undefined ? 0 : Number(b.dataset.quotes) || 0)); } else if (b.dataset.intent) setPressed(b, on, now);
+      else { const alone = b.closest('.fsteps') || b.hasAttribute('data-inrow'); b.setAttribute('aria-pressed', String(on)); b.innerHTML = alone && on ? icon('check') : (on ? icon('check') : '') + esc(W('Follow')); b.classList.toggle('line', !!on); }
+    }
+  }
+  const actTell = (verb, what, on, yes) => { const of = what.intent || what.entity; return atOnce({ on: 'act/' + verb + '/' + low(of), part: 'is', quiet: true, show: is => actShow(verb, of, is ? on : !on), to: '/api/act', body: { verb, ...what, on }, yes: r => { actShow(verb, of, r.on, r.count); if (yes) yes(r); } }); };
   // Once a page is drawn, a signed-in member's own likes and saves are marked on it.
   async function decorate() {
     for (const el of document.querySelectorAll('#main .poll[data-pid]:not([data-painted])')) { el.setAttribute('data-painted', ''); pollPaint(el); }
@@ -509,7 +520,7 @@
     for (const el of polls) { el.setAttribute('data-seen', ''); pollPaint(el); }
     if (!rows.length && !polls.length) return;
     for (const r of rows) r.setAttribute('data-seen', '');
-    const mine = await ask('/api/mine?ids=' + [...new Set([...rows, ...polls].map(r => r.dataset.pid))].join(','));
+    const began = Date.now(), mine = await ask('/api/mine?ids=' + [...new Set([...rows, ...polls].map(r => r.dataset.pid))].join(','));
     if (!mine) return;
     for (const r of rows) for (const [verb, list] of [['like', mine.liked], ['save', mine.saved]]) {
       const b = r.querySelector('[data-act="' + verb + '"]');
@@ -520,6 +531,7 @@
       el.dataset.was = JSON.stringify(picks); el.classList.add('shown');
       for (const b of el.querySelectorAll('[data-pick]')) b.setAttribute('aria-pressed', String(picks.includes(b.dataset.pick)));
       pollPaint(el); }
+    shownOver(began);
   }
   // Taking something back is asked first, in a sheet at the foot of the window: the question, a button that does it, and
   // a way out. Answers true only for the button; Escape, the backdrop and Cancel all mean no.
@@ -547,11 +559,8 @@
       if (does === 'quote') return composer({ text: '\n#' + tag, atStart: true });
       const was = b.getAttribute('aria-pressed') === 'true';
       if (was && !(await sure(Tx('SayUndoYourRepostOf0gty', "Undo your repost of #{}?", tag), Tx('SayUndoRepost', "Undo repost"), Tx('SayItLeavesTheFollowingOfThePeopleWhoFollowYouY6cde', "It leaves the {Following} of the people who follow you. You can repost it again at any time.")))) return;
-      const r = await post('/api/act', { verb: 'repost', intent: tag, on: !was }).catch(() => null);
-      if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-      b.setAttribute('aria-pressed', String(r.on));
-      const n = b.parentElement && b.parentElement.querySelector('[data-n="reposts"]'); if (n) n.textContent = num(r.count + (Number(b.dataset.quotes) || 0));
-      return toast(r.on ? Tx('SayRepostedToThePeopleWhoFollowYou', "Reposted to the people who follow you") : Tx('SayRepostUndone', "Repost undone"));
+      actTell('repost', { intent: tag }, !was);
+      return toast(!was ? Tx('SayRepostedToThePeopleWhoFollowYou', "Reposted to the people who follow you") : Tx('SayRepostUndone', "Repost undone"));
     }
     if (!btn) { if (rpMenu && !e.target.closest('.rpmenu')) rpClose(); return; }
     e.preventDefault(); e.stopPropagation();
@@ -581,15 +590,9 @@
     const picks = multi ? [...el.querySelectorAll('[data-pick][aria-pressed="true"]')].map(b => b.dataset.pick) : [opt.dataset.pick];
     if (!multi && was.length === 1 && was[0] === picks[0]) return;
     if (!picks.length) return toast(Tx('SayPickAtLeastOne', "Pick at least one"));
-    el.classList.add('busy');
-    const r = await post('/api/step', { root: el.dataset.poll, intent: el.dataset.poll, picks }).catch(() => null);
-    el.classList.remove('busy');
-    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatVoteDidNotReachTheServerTryAgain8rpr', "That vote did not reach the server. Try again"));
-    for (const b of el.querySelectorAll('[data-pick]')) { const t = b.dataset.pick, v = Number(b.dataset.votes) || 0; b.dataset.votes = v + (picks.includes(t) ? 1 : 0) - (was.includes(t) ? 1 : 0); b.setAttribute('aria-pressed', String(picks.includes(t))); }
-    if (!was.length) el.dataset.voters = (Number(el.dataset.voters) || 0) + 1;
-    el.dataset.was = JSON.stringify(picks); el.classList.add('shown');
-    const v = el.querySelector('[data-pvote]'); if (v) v.hidden = true;
-    pollPaint(el);
+    const vote$ = to => { const from = JSON.parse(el.dataset.was || '[]'); for (const b of el.querySelectorAll('[data-pick]')) { const t = b.dataset.pick; b.dataset.votes = (Number(b.dataset.votes) || 0) + Number(to.includes(t)) - Number(from.includes(t)); b.setAttribute('aria-pressed', String(to.includes(t))); }
+      el.dataset.voters = (Number(el.dataset.voters) || 0) + Number(!!to.length) - Number(!!from.length); el.dataset.was = JSON.stringify(to); el.classList.toggle('shown', !!to.length); const v = el.querySelector('[data-pvote]'); if (v) v.hidden = true; pollPaint(el); };
+    atOnce({ on: 'poll/' + el.dataset.poll, show: is => vote$(is ? picks : was), to: '/api/step', body: { root: el.dataset.poll, intent: el.dataset.poll, picks }, no: r => { if (!r) toast(Tx('SayThatVoteDidNotReachTheServerTryAgain8rpr', "That vote did not reach the server. Try again")); return !r; } });
   }, true);
   // Following a #hashtag as one follows a person: the intents that reference it come into Following
   document.addEventListener('click', async e => {
@@ -599,31 +602,27 @@
     if (!ME) return go(loginFor());
     const tag = (f || u).dataset.fewer || (f || u).dataset.unfewer;
     if (u && !(await sure(Tx('SayShowMoreLikeAgain0nwr', "Show more like #{} again?", tag), Tx('SayShowAgain', "Show again"), Tx('SayItCanComeBackIntoYourForYouAndItsAuthorCount5uni', "It can come back into your {For You}, and its author counts as before.")))) return;
-    const r = await post('/api/act', { verb: 'fewer', intent: tag, on: !!f }).catch(() => null);
-    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    if (f) { const art = f.closest('article.intent'); if (art) art.outerHTML = '<div class="fewer" role="status">' + pic('ShowFewer', 'eye-slash') + '<span>' + Hx('SayFewerLikeThisFromNowOn2yw7', "Fewer like this from now on.") + '</span><button type="button" class="linkish" data-unfewer="' + esc(tag) + '">' + Hx('SayUndo', "Undo") + '</button></div>'; }
-    else { const n = u.closest('.fewer'); if (n) n.innerHTML = '<span>' + Hx('SayItCanShowAgain9wzn', "It can show again.") + '</span>'; }
+    const was = f ? f.closest('article.intent') : u.closest('.fewer'), now = document.createElement('div'); now.className = 'fewer'; now.setAttribute('role', 'status');
+    now.innerHTML = f ? pic('ShowFewer', 'eye-slash') + '<span>' + Hx('SayFewerLikeThisFromNowOn2yw7', "Fewer like this from now on.") + '</span><button type="button" class="linkish" data-unfewer="' + esc(tag) + '">' + Hx('SayUndo', "Undo") + '</button>' : '<span>' + Hx('SayItCanShowAgain9wzn', "It can show again.") + '</span>';
+    atOnce({ on: 'act/fewer/' + low(tag), quiet: true, show: is => { const [from, to] = is ? [was, now] : [now, was]; if (from && from.isConnected) from.replaceWith(to); }, to: '/api/act', body: { verb: 'fewer', intent: tag, on: !!f } });
   }, true);
   const checkMark = ok => '<span class="fck' + (ok ? ' on' : '') + '" aria-label="' + (ok ? Hx('SayDone', "Done") : Hx('SayNotDoneYet', "Not done yet")) + '">' + icon(ok ? 'circle-check' : 'circle') + '</span>';
-  const tagFollowBtn = (tag, on, count) => '<button type="button" class="btn small tagf' + (on ? ' line' : '') + '" data-act="followIntent" data-intent="' + esc(tag) + '" aria-pressed="' + !!on + '" title="' + esc(count + (count === 1 ? ' ' + Tx('SayFollows3db3', "follows") : ' ' + Tx('SayFollow0ioo', "follow")) + ' ' + Tx('SayIntentsThatReferenceItComeIntoYourFollowing2y43', "#{}. {Intents} that reference it come into your {Following}", tag)) + '">'
+  const tagFollowBtn = (tag, on, count) => '<button type="button" class="btn small tagf' + (on ? ' line' : '') + '" data-act="followIntent" data-count="' + (Number(count) || 0) + '" data-intent="' + esc(tag) + '" aria-pressed="' + !!on + '" title="' + esc(count + (count === 1 ? ' ' + Tx('SayFollows3db3', "follows") : ' ' + Tx('SayFollow0ioo', "follow")) + ' ' + Tx('SayIntentsThatReferenceItComeIntoYourFollowing2y43', "#{}. {Intents} that reference it come into your {Following}", tag)) + '">'
     + (on ? icon('check') : '') + esc(W('Follow')) + (count ? ' <b data-n="followIntent">' + num(count) + '</b>' : '') + '</button>';
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
     e.preventDefault(); e.stopPropagation();
     if (!ME) return go(loginFor());
-    if (b.disabled) return;
-    const verb = b.dataset.act, was = b.getAttribute('aria-pressed') === 'true';
+    const verb = b.dataset.act, was = isPressed(b);
     if (was && UNDO[verb] && b.dataset.entity && !(await sure(UNDO[verb] + ' @' + b.dataset.entity + '?', UNDO[verb], Tx('SayYouCanFollowAgainAtAnyTime32yg', "You can follow again at any time.")))) return;
     if (was && verb === 'followIntent' && !(await sure(Tx('SayUnfollow7t40', "Unfollow #{}?", b.dataset.intent), Tx('SayUnfollow', "Unfollow"), Tx('SayTheIntentsThatReferenceItLeaveYourFollowingY09c3', "The {intents} that reference it leave your {Following}. You can follow it again at any time.")))) return;
-    b.disabled = true;
-    try {
-      const r = await post('/api/act', { verb, intent: b.dataset.intent, entity: b.dataset.entity, on: !was });
-      if (!r.ok) return toast(r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
-      if (verb === 'followIntent') { b.outerHTML = tagFollowBtn(b.dataset.intent, r.on, r.count); stepDone(); }
-      else if (b.dataset.intent) setPressed(b, r.on, r.count); else if (b.closest('.fsteps') || b.hasAttribute('data-inrow')) { b.setAttribute('aria-pressed', r.on ? 'true' : 'false'); b.innerHTML = r.on ? icon('check') : esc(W('Follow')); b.classList.toggle('line', !!r.on); stepDone(); sugAgain(); } else { render(); sugAgain(); }      // a press on an entity redraws the profile: the count, the button, what the menu offers
-      if (verb === 'follow' && r.on && b.hasAttribute('data-ai')) late('aiOpen', b.dataset.entity, true);      // a follow keeps no key: a window offers a connection of its own, named, which unfollowing leaves be
-    } catch (err) { toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); } finally { b.disabled = false; }
+    // once it is written the numbers are the server's own, and the page of an entity is read again behind the press: what its menu offers follows from it
+    const { intent, entity } = b.dataset, alone = b.closest('.fsteps') || b.hasAttribute('data-inrow'), ai = b.hasAttribute('data-ai'), here = location.pathname;
+    actTell(verb, intent ? { intent } : { entity }, !was, r => {
+      if (verb === 'followIntent') stepDone(); else if (!intent) { if (alone) stepDone(); else if (location.pathname === here) render(); sugAgain(); }
+      if (verb === 'follow' && r.on && ai) late('aiOpen', entity, true);      // a follow keeps no key: a window offers a connection of its own, named, which unfollowing leaves be
+    });
   }, true);
   // Who may open the list of every view of an intent, with its type, which is the entry Mench's intent menu calls @Views: its author, and whoever may read private values
   const seesViews = p => !!ME && (ME.id === p.author.id || given('MayReadPrivateValues'));

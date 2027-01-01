@@ -96,7 +96,7 @@ follows is only which rules there are, so that you know what to look for:
 - **Speak in words Mench holds, and call each thing by one name** (`#SpeakInTheWordsOfMench`): `#MakeEveryTextAnEntity`, `#CallThingsByOneName`, `#LetAReferenceDecideAndNeverAWord`, `#FindWhatIsThereBeforeMovingARule`, `#LeaveEnglishUnsaid`, `#ShowAnIntentAsItWasWritten`.
 - **Spend AI tokens with care, and only the member's own** (`#SpendAITokensWithCare`): `#LetMembersBringTheirOwnAI`, `#SpendNoTokenARuleCanSave`, `#WriteOnEachAnswerWhatItTook`, `#KeepOneEntityForOneModel`.
 - **Keep secrets secret, and every other setting on Mench** (`#KeepSecretsSecret`): `#KeepTwoSettingsOnTheServer`, `#ShowAPrivateValueToNobodyElse`, `#NeverPutASecretInTheCode`, `#NeverShareTheDatabase`.
-- **Make every screen behave the same way, so what is learned once holds everywhere** (`#MakeEveryScreenBehaveTheSame`): `#ConfirmBeforeTakingAnythingBack`, `#CloseAWindowByItsX`, `#OpenOneWindowAtATime`, `#ShowOrganisationsSquareAndPeopleRound`, `#LetAListGoOnByItself`, `#KeepEveryPageInOneColumn`, `#LetEveryHandleLeadToItsEntity`, `#GiveEveryAppOneKindOfAddress`, `#PinOnlyAppsToALeftMenu`, `#SayWhatIsLinkedInOneLine`.
+- **Make every screen behave the same way, so what is learned once holds everywhere** (`#MakeEveryScreenBehaveTheSame`): `#ConfirmBeforeTakingAnythingBack`, `#CloseAWindowByItsX`, `#OpenOneWindowAtATime`, `#ShowAChangeAtOnce`, `#ShowOrganisationsSquareAndPeopleRound`, `#LetAListGoOnByItself`, `#KeepEveryPageInOneColumn`, `#LetEveryHandleLeadToItsEntity`, `#GiveEveryAppOneKindOfAddress`, `#PinOnlyAppsToALeftMenu`, `#SayWhatIsLinkedInOneLine`.
 - **Keep the code small, plain and tested, so anyone can follow it** (`#KeepTheCodeSmallAndPlain`): `#MakeTheCodeAsSmallAsItCanBe`, `#NameAnAppsFilesByItsNumber`, `#AddNoFrameworkAndNoBuildStep`, `#TestEveryChangeBesideWhatItTests`, `#PushKnowingItIsLive`.
 
 ## How each thing is done here
@@ -126,6 +126,7 @@ follows is only which rules there are, so that you know what to look for:
 | what an app does changes | `#SayWhatAnAppDoesInAnIntent` |
 | what is kept, sent or shown of a person | `#KeepThePrivacyPolicyTrue` |
 | what a page shows or does | `#ChangeAPageInItsPart` |
+| a press that changes something | `#ShowAChangeAtOnce` |
 | a link to an app, or an app opened on something | `#WriteAnAddressByItsApp` |
 | a search box, a filter, or a list that can come out empty | `#KeepASearchInTheAddress` |
 | a window over the page | `#OpenAWindowOverAPage` |

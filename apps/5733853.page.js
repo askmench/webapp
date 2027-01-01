@@ -90,9 +90,10 @@
   };
   const gbLost = r => (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), gbPost = async (at, body) => { const r = await post('/api/geniebilling/' + at, body).catch(() => null); return r && r.ok ? r : { ok: false, error: gbLost(r) }; };
   // charging by itself each month, turned on by a company for its own cards: asked once more, and right after its first card was added
-  async function gbAutomatic(company, on) {
+  async function gbAutomatic(company, on, b) {
     if (on && !(await sure(Tx('SayChargeEachMonthsInvoiceByItself28k6', "Charge each month's {invoice} by itself?"), Tx('SayTurnItOn', "Turn it on"), Tx('SayOnTheFirstOfEachMonthTheInvoiceForTheMonthBe9sgq', "On the first of each month the {invoice} for the month before is charged to your default card, and to the next one where that is refused. It is {}% of what your {listings} earned before taxes. You can turn it off here at any time.", (gb.data && gb.data.rates.commission) || 0), true))) return;
-    const r = await gbPost('automatic', { company, on, confirmed: on }); toast(r.ok ? (on ? Tx('SayInvoicesArePaidByThemselvesFromNowOn', "{Invoices} are paid by themselves from now on") : Tx('SayYouPayEachInvoiceYourselfFromNowOn', "You pay each {invoice} yourself from now on")) : r.error); if (r.ok) render();
+    const c = { to: '/api/geniebilling/automatic', body: { company, on, confirmed: on }, says: on ? Tx('SayInvoicesArePaidByThemselvesFromNowOn', "{Invoices} are paid by themselves from now on") : Tx('SayYouPayEachInvoiceYourselfFromNowOn', "You pay each {invoice} yourself from now on") };
+    if (b) return void flipTell(b, c); toast(c.says); atOnce({ on: 'automatic/' + company, part: 'on', ...c, yes: pageAgain });
   }
   // what stands beside a name on the invoices, written in a window
   function gbWrite(of) {
@@ -111,7 +112,7 @@
     const at = k => e.target.closest('[data-gb' + k + ']'), co = box.dataset.gbco, btn = e.target.closest('button'), send = async (path, body, done) => { btn.disabled = true; const r = await gbPost(path, body); if (!r.ok) { btn.disabled = false; return toast(r.error); } toast(done(r)); render(); };
     if (at('add')) { btn.disabled = true; const r = await gbPost('card/start', { company: co }); if (!r.url) { btn.disabled = false; return toast(r.error); } location.href = r.url; return; }      // Stripe's own page, where the card is entered
     if (at('pay')) return gbPay(co, btn.dataset.gbpay, btn);
-    if (at('automatic')) return gbAutomatic(co, btn.getAttribute('aria-checked') !== 'true');
+    if (at('automatic')) return gbAutomatic(co, btn.getAttribute('aria-checked') !== 'true', btn);
     if (at('details')) return gbWrite(btn.dataset.gbdetails);
     if (at('card')) {
       const what = btn.dataset.do;      // taking a card away is asked once more
@@ -128,7 +129,5 @@
     const box = e.target.closest && e.target.closest('[data-gbauto]'); if (!box) return;
     const on = box.checked;      // turning it on moves money by itself each month: asked once more
     if (on && !(await sure(Tx('SayChargeInvoicesByThemselves7jfr', "Charge {invoices} by themselves?"), Tx('SayTurnItOn', "Turn it on"), Tx('SayTheInvoicesOfEverySpaceThatTurnedItOnForItse1gob', "The {invoices} of every {space} that turned it on for itself are charged to its cards as soon as they are made, with no one pressing {[Pay now]}."), true))) { box.checked = false; return; }
-    box.disabled = true; const r = await gbPost('admin', { auto: on, confirmed: on });
-    if (!r.ok) { box.disabled = false; box.checked = !on; return toast(r.error); }
-    toast(on ? Tx('SayAutomaticChargingIsOn', "Automatic charging is on") : Tx('SayAutomaticChargingIsOff', "Automatic charging is off")); render();
+    flipTell(box, { to: '/api/geniebilling/admin', body: { auto: on, confirmed: on }, says: on ? Tx('SayAutomaticChargingIsOn', "Automatic charging is on") : Tx('SayAutomaticChargingIsOff', "Automatic charging is off") });
   });

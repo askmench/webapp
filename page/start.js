@@ -163,11 +163,12 @@
   // Whatever is written on a page may change a number of the left menu: they are asked for at once (page/menucount.js), but where the answer says that it changed none (STILL, server.js)
   // What is sent has a name of its own. Where no answer came, by a broken connection or an update of the site, the same thing sent again goes by the same name: the server does it once and gives the answer it had (once.js)
   const unheard = new Map();
+  const wroteLast = { at: 0 };                              // when something was written here last
   const post = async (path, body, how) => {
     const words = JSON.stringify(body || {}), what = path + ' ' + words, sent = unheard.get(what) || { name: [...crypto.getRandomValues(new Uint8Array(9))].map(b => b.toString(36).padStart(2, '0')).join(''), n: 0 };
     sent.n++; unheard.delete(what); unheard.set(what, sent); if (unheard.size > 40) unheard.delete(unheard.keys().next().value);
     const got = await fetch(path, { method: 'POST', headers: asked({ 'content-type': 'application/json', 'x-mench-once': sent.name + '.' + sent.n }), body: words, ...how }), r = await got.json();
-    unheard.delete(what); if (!got.headers.get('x-mench-still')) menuNums(); return r;
+    unheard.delete(what); if (!got.headers.get('x-mench-still')) { wroteLast.at = Date.now(); setTimeout(menuNums); } return r;      // (the numbers of the left menu are asked for once whoever wrote this knows that it was written)
   };
   /* What a member keeps for themselves (apps/5736774.keeps.js) is with them on every device. The page has it at once; the server is told a moment after the last
      change, or as the page is left. `say`: a choice that did not get there is told */
@@ -195,14 +196,12 @@
   // it opened on (an intent, an entity) is a view of that too, once a visit. A visitor's loads are not written: a view has a viewer.
   const appLoaded = (app, on) => { if (ME && app) post('/api/seen', { ...(on || {}), app, load: true }).catch(() => {}); };
   let heard = null;                                        // while a view is being read: what the server answered, so two readings can be compared
-  const get = async path => {
+  const readText = async path => {                         // ('null': there is no such thing)
     const [to, typed] = question(path), r = await fetch(to, { headers: asked({ accept: 'application/json', ...typed }) });
-    if (r.status === 404) { if (heard) heard.push(path + ' 404'); return null; }
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || Tx('SayTheServerDidNotAnswer', "The server did not answer"));
-    const text = await r.text();
-    if (heard) heard.push(path + ' ' + text);
-    return JSON.parse(text);
+    if (!r.ok && r.status !== 404) throw new Error((await r.json().catch(() => ({}))).error || Tx('SayTheServerDidNotAnswer', "The server did not answer"));
+    const text = r.ok ? await r.text() : 'null'; if (heard) heard.push(path + ' ' + text); return text;
   };
+  const get = async path => JSON.parse(await readText(path));
   // The address a profile is read at, from the page's own address (views.entity) or from a link's. (soon: without the numbers that take long to count, which the page asks for once it is drawn)
   const entityPath = (handle, sp) => '/api/entity/' + encodeURIComponent(handle) + '?tab=' + encodeURIComponent(sp.get('tab') || '') + (/^(\d+|all)$/.test(sp.get('type') || '') ? '&type=' + sp.get('type') : '') + '&soon=1';
   // A profile asked early: as the pointer comes to rest on a link to one, or a finger touches it, so the page that opens

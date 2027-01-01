@@ -87,10 +87,7 @@
       + (x.was ? side(Hx('SayAsTheRuleStands', "As the rule stands"), x.was) : '<div><small>' + Hx('SayThereIsNoRuleOfItYet', "There is no rule of it yet") + '</small><p>' + Hx('SayItBecomesPartOf279s', "It becomes part of: {}", esc(x.part || '')) + '</p></div>') + side(Hx('SayAsItWouldRead', "As it would read"), x) + '</div><p class="lawgo">' + (x.url ? '<a class="u" href="' + esc(x.url) + '" target="_blank" rel="noopener">' + Hx('SayTheOfficialPage', "The official page") + ' ' + icon('arrow-up-right-from-square') + '</a> ' : '') + '<a class="u" href="/' + esc(x.h) + '">' + Hx('SayChangeItsWordsFirst', "Change its words first") + '</a></p>'
       + '<p class="lawgo"><button type="button" class="btn small" data-lawyes="' + esc(x.h) + '">' + icon('check') + ' ' + Hx('SayYesWriteIt43tk', "Yes, write it") + '</button> <button type="button" class="btn small line" data-lawno="' + esc(x.h) + '">' + Hx('SayNoLeaveIt4c8j', "No, leave it") + '</button></p></article>';
   }
-  async function lawDecide(b, yes) {
-    const same = b.dataset.lawsame; if (law.busy) return; law.busy = b.disabled = true; const r = await post('/api/law/decide', same ? { rule: same, same: true } : { proposal: yes ? b.dataset.lawyes : b.dataset.lawno, yes }).catch(() => null); law.busy = false; if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    toast(yes ? Tx('SayTheRuleIsWritten', "The rule is written") : Tx('SayItIsLeftAsItWas', "It is left as it was")); await lawAskNews(); lawDraw();
-  }
+  const lawDecide = (b, yes) => void goneTell(b.closest('.lawturn, .lawagain'), { stays: true, to: '/api/law/decide', body: b.dataset.lawsame ? { rule: b.dataset.lawsame, same: true } : { proposal: yes ? b.dataset.lawyes : b.dataset.lawno, yes }, says: yes ? Tx('SayTheRuleIsWritten', "The rule is written") : Tx('SayItIsLeftAsItWas', "It is left as it was"), yes: () => lawAskNews().then(lawDraw) });
   const lawDraw = () => { const at = $('lawrest'); if (at) at.innerHTML = lawRest(lawIs()); };
   // what is looked at, read: words are looked for among the rules of the place. Nothing any more, and its rules stand there again
   async function lawLook(draw) {

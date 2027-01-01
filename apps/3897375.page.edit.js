@@ -3,7 +3,7 @@
   function dotsMenu(btn, items) {
     taskMenuClose(); taskPopClose();
     const menu = document.createElement('div');
-    menu.className = 'ddmenu tsmenu'; menu.setAttribute('role', 'menu');
+    menu.className = 'ddmenu tsmenu'; menu.dataset.float = ''; menu.setAttribute('role', 'menu');
     menu.innerHTML = items.filter(Boolean).map(([key, ic, label, bad]) => '<button type="button" role="menuitem" data-tdo="' + key + '"' + (bad ? ' class="bad"' : '') + '>' + ic + '<span>' + esc(label) + '</span></button>').join('');
     document.body.appendChild(menu);
     const r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
@@ -15,18 +15,19 @@
   }
   async function dotsDo(what, m) {
     if (m.tag) {
-      const t = taskOf(m.tag), tag = m.tag;
-      if (what === 'edit') return composer({ edit: tag });
-      if (what === 'copyHashtag') return copyText('#' + tag);
-      if (what === 'pin' || what === 'unpin') return pinDo(what, { intent: tag });
+      const t = taskOf(m.tag); let tag = m.tag;
       if (what === 'leave') return taskLeave(tag);
       if (['space', 'people', 'due'].includes(what)) {            // a field with nothing in it is not shown on the row: it shows while it is being set
         const cell = taskCell(what, tag); if (cell.matches('[data-tfield]')) cell.parentElement.classList.add('show');
         return taskPop(cell, what, tag);
       }
-      if (what === 'until' && t) return late('loopFor', { tag: t.hashtag, title: t.title, who: (t.people || []).filter(u => !ME || u.handle !== ME.handle).map(u => u.handle), space: t.space ? (t.space.handle || t.space) : '' });
-      if (what === 'duplicate') { const r = await post('/api/tasks/duplicate', { task: tag }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); toast(Tx('SayDuplicated', "Duplicated"), taskHref(r.hashtag), '#' + r.hashtag); return taskAfter(); }
-      if (what === 'archive' || what === 'unarchive') { const on = what === 'archive', r = await soonDo([[tag, soonSet(t, { on })]], () => post('/api/tasks/archive', { task: tag, on }, KEEP)); return toast(!r || !r.ok ? (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again") : on ? Tx('SayArchived', "Archived") : Tx('SayBackInItsList', "Back in its list")); }
+      if (what === 'duplicate') { if (t) taskWrite({ title: t.title, due: t.due, start: t.start, repeats: t.repeats, space: t.space, people: t.people, private: t.private, forMe: t.forMe, on: t.on, unassigned: t.unassigned, steps: t.steps && [0, t.steps[1]] }, { to: '/api/tasks/duplicate', body: () => ({ task: tagNow(tag) }), yes: r => toast(Tx('SayDuplicated', "Duplicated"), taskHref(r.hashtag), '#' + r.hashtag) }); return; }
+      if (what === 'archive' || what === 'unarchive') { toast(what === 'archive' ? Tx('SayArchived', "Archived") : Tx('SayBackInItsList', "Back in its list")); return taskShelve(tag, what === 'archive'); }
+      tag = await tagSoon(tag); if (!tag) return;      // (the rest asks for its hashtag, which one that is being written does not have yet)
+      if (what === 'edit') return composer({ edit: tag });
+      if (what === 'until' && t) return late('loopFor', { tag, title: t.title, who: (t.people || []).filter(u => !ME || u.handle !== ME.handle).map(u => u.handle), space: t.space ? (t.space.handle || t.space) : '' });
+      if (what === 'copyHashtag') return copyText('#' + tag);
+      if (what === 'pin' || what === 'unpin') return pinDo(what, { intent: tag });
       if (what === 'delete') return act('removeIntent', { k: 'intent', intent: tag, mine: !!(t && t.mine) });
     }
     if (m.space) return spacesDo(what, m.space);
@@ -44,7 +45,7 @@
   function taskMenu(btn) {
     taskMenuClose(); taskPopClose();
     const menu = document.createElement('div'), now = btn.dataset.now, mine = btn.dataset.mine === '1';
-    menu.className = 'ddmenu tsmenu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', W('TaskStatus'));
+    menu.className = 'ddmenu tsmenu'; menu.dataset.float = ''; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', W('TaskStatus'));
     // Working starts their clock and every other state stops it: the menu says which it would do
     const t = taskOf(btn.dataset.tstate), early = t && t.start && Date.parse(t.start.replace(' ', 'T')) > Date.now() ? dueLabel(t.start).toLowerCase() : '';
     const note = s => s === 'Working' ? (mine ? Tx('SayYourClockIsRunning5711', "your clock is running") : early ? Tx('SayStartsYourClockThoughItIsToStartAfter8dwi', "starts your clock, though it is to start after {}", early) : Tx('SayStartsYourClock1ug6', "starts your clock")) : mine || now === 'Working' ? Tx('SayStopsTheClock7ui6', "stops the clock") : '';
@@ -62,7 +63,7 @@
      it with a search of every member, or a calendar. A choice is written at once (the task is an intent, and the change is
      an edit of its lines), and the people and the calendar stay open for the next one. On the box that adds a task the
      calendar chooses the day of the task being written. */
-  const taskOf = tag => { const low = String(tag || '').toLowerCase(); return !low ? null : (tk.cur && tk.cur.hashtag.toLowerCase() === low ? tk.cur : (tk.data ? tk.data.tasks : []).find(x => x.hashtag.toLowerCase() === low)) || null; };
+  const taskOf = tag => { const it = isTask(tagNow(tag)); return !tag ? null : tk.cur && it(tk.cur) ? tk.cur : (tk.data ? tk.data.tasks : []).find(it) || null; };
   const wsMine = () => (tk.data ? tk.data.spaces : []).filter(w => w.member || w.follows);
   const wsBy = handle => (tk.data ? tk.data.spaces : []).find(w => w.handle.toLowerCase() === String(handle || '').toLowerCase()) || null;
   /* The spaces stand under each other here as they do in Spaces, and come in that order. wsAbove: the ones above one, nearest
@@ -85,10 +86,10 @@
     if (had && wide) week.querySelector('[data-trepday="' + had + '"]').focus();
   }
   // what was chosen, written: on the task, with the day the calendar proposes where it had none, or beside the words of the task being typed
-  async function repSet(p, r) {
-    const due = !p.saved && p.sel ? taskPopValue(p) : '', was = p.rep; p.rep = r; if (due) p.saved = due;
-    if (!p.tag) { tk.add.repeats = r; if (due) taskAddDue(due); else taskAddSync(true); taskPopDraw(); return taskPopPlace(); }
-    taskPopDraw(); taskPopPlace(); if (!await taskEdit({ task: p.tag, repeats: r || '', ...(due ? { due } : {}) }) && tk.pop === p) { p.rep = was; if (due) p.saved = ''; taskPopDraw(); }
+  function repSet(p, r) {
+    const due = !p.saved && p.sel ? taskPopValue(p) : ''; p.rep = r; if (due) p.saved = due;
+    if (p.tag) return void taskEdit({ task: p.tag, repeats: r || '', ...(due ? { due } : {}) });
+    tk.add.repeats = r; if (due) taskAddDue(due); else taskAddSync(true); taskPopDraw(); taskPopPlace();
   }
   const repNext = r => whenSays(whenOf(r.next.due || r.next.start));      // when the next one is due, after one was done
   const repIcon = t => t.repeats ? '<i class="trep" title="' + esc(repSays(t.repeats)) + '">' + pic('TaskRepeats', 'arrows-rotate') + '</i>' : '';
@@ -102,15 +103,9 @@
   }
   function taskPopPlace() {
     const p = tk.pop; if (!p || !p.btn || !p.btn.isConnected) return;
-    const r = p.btn.getBoundingClientRect(), w = p.el.offsetWidth, h = p.el.offsetHeight;
+    const r = p.btn.getBoundingClientRect(), w = p.el.offsetWidth, h = p.el.offsetHeight; if (!r.width) return;      // (a field that was just emptied is out of sight: the calendar stays where it stood)
     p.el.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
     p.el.style.top = Math.max(8, r.bottom + h + 8 > innerHeight && r.top - h - 6 > 0 ? r.top - h - 6 : Math.min(r.bottom + 6, innerHeight - h - 8)) + 'px';
-  }
-  // what is chosen in it shows at once, so the field it belongs to is drawn anew under it, or stands elsewhere: it is tied to it again, and says what it is now
-  function taskPopTie() {
-    const p = tk.pop; if (!p || !p.tag) return;
-    p.btn = (p.btn.isConnected && p.btn) || (p.host === document.body ? taskCell(p.what, p.tag) : p.host.querySelector('[data-tfield="' + p.what + '"][data-task="' + CSS.escape(p.tag) + '"]')) || p.btn;
-    p.btn.setAttribute('aria-expanded', 'true'); taskPopDraw(); taskPopPlace();
   }
   // where a field of a task stands in the list: the field, or the ⋯ of the task where no press on its row changes it
   const taskCell = (what, tag) => { const row = document.querySelector('.tmain .trow[data-task="' + CSS.escape(tag) + '"]'); return row && (row.querySelector('[data-tfield="' + what + '"]') || row.querySelector('[data-trowmenu]')); };
@@ -122,17 +117,13 @@
     const t = tag ? taskOf(tag) : null;
     if (tag && !t) return;
     const el = document.createElement('div');
-    el.className = (what === 'space' ? 'ddmenu ' : '') + 'tpop p-' + what; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', T_FIELD[what]());
+    el.className = (what === 'space' ? 'ddmenu ' : '') + 'tpop p-' + what; el.dataset.float = ''; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', T_FIELD[what]());
     host.appendChild(el);
-    const p = tk.pop = { el, btn, host, what, tag, busy: false, timer: 0, drawn: false };
+    const p = tk.pop = { el, btn, host, what, tag, timer: 0, drawn: false };
     btn.setAttribute('aria-expanded', 'true');
     if (what === 'people') p.found = null;
     if (what === 'due' || what === 'start') {
-      // the month it opens on is the one its date is in, or this one, with today chosen for a due date not set yet
-      const value = tag ? t[what] || '' : addField(($('tadd') || {}).value || '', H('DueDate')) || tk.add.due, today = dayOf(new Date()), at = value ? value.slice(0, 10) : today;
-      p.rep = what !== 'due' ? null : tag ? t.repeats || null : tk.add.repeats || null; p.reps = what === 'due' && (!tag || t.set);
-      p.saved = value; p.sel = value ? value.slice(0, 10) : what === 'due' ? today : ''; p.time = value.length > 10 ? value.slice(11) : '';
-      p.y = Number(at.slice(0, 4)); p.m = Number(at.slice(5, 7)) - 1;
+      p.reps = what === 'due' && (!tag || t.set); popDay(p, t);
     }
     el.addEventListener('click', taskPopClick);
     el.addEventListener('input', taskPopInput);
@@ -140,6 +131,11 @@
     taskPopDraw(); taskPopPlace();
     const first = el.querySelector('[data-tfocus]') || el.querySelector('button:not([disabled]), input');
     if (first) first.focus({ preventScroll: true });
+  }
+  // the day the calendar stands on: of the task, or of the one being written. The month it opens on is the one that day is in, or this one, with today chosen for a due date not set yet
+  function popDay(p, t) {
+    const value = t ? t[p.what] || '' : addField(($('tadd') || {}).value || '', H('DueDate')) || tk.add.due, today = dayOf(new Date()), at = value ? value.slice(0, 10) : today;
+    Object.assign(p, { rep: p.what !== 'due' ? null : (t || tk.add).repeats || null, saved: value, sel: value ? value.slice(0, 10) : p.what === 'due' ? today : '', time: value.length > 10 ? value.slice(11) : '', y: Number(at.slice(0, 4)), m: Number(at.slice(5, 7)) - 1 });
   }
   const tpPerson = u => avatar(u, 's') + '<span><b>' + esc(u.name || u.handle) + '</b><small>@' + esc(u.handle) + '</small></span>';
   function taskPopDraw() {
@@ -182,29 +178,23 @@
       + '<button type="button" class="btn small" data-tcaldone>' + (value && value !== p.saved ? Hx('SaySet', "Set") : Hx('SayDone', "Done")) + '</button>';
   }
   // the date as the calendar now has it, written: on the task, or into the words of the task being typed
-  async function taskPopDate(close) {
+  function taskPopDate(close) {
     const p = tk.pop; if (!p) return;
     const value = taskPopValue(p), was = p.saved;
-    p.dirty = false; clearTimeout(p.timer);
-    if (!p.tag) { taskAddDue(value); p.saved = value; return close ? taskPopClose(true) : taskPopDraw(); }
-    if (value === was) return close ? taskPopClose(true) : taskPopDraw();
-    p.saved = value; taskPopDraw();
-    if (close) taskPopClose(true);
-    const ok = await taskEdit({ task: p.tag, [p.what]: value });
-    if (!ok && tk.pop === p) { p.saved = was; taskPopDraw(); }
+    p.dirty = false; clearTimeout(p.timer); p.saved = value; if (!p.tag) taskAddDue(value);
+    if (close) taskPopClose(true); else taskPopDraw(); if (p.tag && value !== was) taskEdit({ task: p.tag, [p.what]: value });
   }
-  async function taskPopClick(e) {
+  // somebody who is offered, as they are drawn: whoever was found by name, the people of the space, whoever is on a task here, the reader
+  const popWho = (h, found) => [...(found || []), ...(tk.cur && tk.cur.groupPeople || []), meNow()].find(isWho(h)) || addPerson(h) || { handle: h, name: h, cover: '' };
+  function taskPopClick(e) {
     const p = tk.pop; if (!p) return;
     e.stopPropagation();
     const t = p.tag ? taskOf(p.tag) : null, ws = e.target.closest('[data-tpws]');
-    if (ws) { const tag = p.tag, to = ws.dataset.tpws; taskPopClose(true); if ((t.space ? t.space.handle : '').toLowerCase() !== to.toLowerCase()) await taskEdit({ task: tag, space: to }); return; }
+    if (ws) { const tag = p.tag, to = ws.dataset.tpws; taskPopClose(true); if (low(t.space && t.space.handle) !== low(to)) taskEdit({ task: tag, space: to }); return; }
     const rm = e.target.closest('[data-tprm]'), add = e.target.closest('[data-tpadd]');
-    if ((rm || add) && t) {
-      const now = t.people.map(u => u.handle), q = p.el.querySelector('[data-tpq]'), does = taskEdit({ task: p.tag, people: rm ? now.filter(h => h.toLowerCase() !== rm.dataset.tprm.toLowerCase()) : [...now, add.dataset.tpadd] });
-      if (add && tk.pop === p) { if (q) q.value = ''; p.found = null; taskPopDraw(); if (q) q.focus(); }
-      return void await does;
-    }
-    const wd = e.target.closest('[data-trepday]'); if (wd) { const d = Number(wd.dataset.trepday), of = p.rep.of.includes(d) ? p.rep.of.filter(x => x !== d) : [...p.rep.of, d].sort((a, b) => a - b); if (of.length) await repSet(p, { way: 'week', of }); return; }      // (one day of the week always stays)
+    if (rm && t) return void taskEdit({ task: p.tag, off: rm.dataset.tprm });
+    if (add && t) { const q = p.el.querySelector('[data-tpq]'), on = popWho(add.dataset.tpadd, p.found); if (q) q.value = ''; p.found = null; taskEdit({ task: p.tag, on }); if (q) q.focus(); return; }
+    const wd = e.target.closest('[data-trepday]'); if (wd) { const d = Number(wd.dataset.trepday), of = p.rep.of.includes(d) ? p.rep.of.filter(x => x !== d) : [...p.rep.of, d].sort((a, b) => a - b); if (of.length) repSet(p, { way: 'week', of }); return; }      // (one day of the week always stays)
     const day = calPress(e, p);
     if (day === 'month') { taskPopDraw(); taskPopPlace(); return; }
     if (day) { p.sel = day; return taskPopDate(); }
@@ -232,11 +222,6 @@
     clearTimeout(p.timer);
     if (p.sel) p.timer = setTimeout(() => { if (tk.pop === p) taskPopDate(); }, 900);      // an hour is written once it has stopped changing; on its own it waits for its day
     taskPopDraw();
-  }
-  // a field of a task as it was chosen: shown at once, and written behind it (3897375.page.soon.js). The popover it was chosen in stays
-  async function taskEdit(body) {
-    const t = taskOf(body.task), write = () => post('/api/tasks/edit', body, KEEP), r = t ? await soonDo([[t.hashtag, soonSet(t, body)]], write) : await write().catch(() => null), ok = !!r && r.ok;
-    toast(ok ? Tx('SaySaved', "Saved") : (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); if (!t) await taskAfter(); return ok;
   }
   document.addEventListener('scroll', () => { if (tk.pop) taskPopPlace(); }, { capture: true, passive: true });
 

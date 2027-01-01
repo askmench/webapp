@@ -420,6 +420,9 @@ code.dim { font: 400 12.5px/1.6 var(--mono); }
 /* offered when Mench has changed under a list the reader lengthened: one press shows the latest */
 .fresh { position: fixed; top: 14px; left: var(--mid); transform: translateX(-50%); z-index: 20; padding: 9px 18px; border: 0; border-radius: 999px; background: var(--blue); color: #fff; font: 600 14px/1.2 var(--font); cursor: pointer; box-shadow: 0 4px 16px rgba(0, 0, 0, .22); }
 @media (max-width: 690px) { .fresh { top: 60px; } }
+/* what is saved by itself says so where everything that was done is said (page/atonce.js), and leaves the place to whatever else is said there */
+.toast.onway { pointer-events: none; animation: toastin .2s ease-out; } body:has(> .toast:not(.way, .onway)) > .onway { display: none; }
+@media (prefers-reduced-motion: reduce) { .toast.onway { animation: none; } }
 
 /* ---------- search ---------- */
 .field::-webkit-search-cancel-button { cursor: pointer; }
@@ -545,6 +548,7 @@ dialog.dlg.wide { width: min(860px, calc(100vw - 24px)); }
 .reply .err { grid-column: 2 / -1; margin: 0; color: var(--red); font-weight: 500; }
 .reply .replyto { grid-column: 2 / -1; margin: -2px 0 0; font-size: 13px; }      /* who a reply to a limited intent is for */
 .reply .replyto .ic, .reply .replyto i { width: 12px; height: 12px; font-size: 12px; vertical-align: -1px; }
+.replied { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 10px; align-items: center; margin: 0; padding: 10px 16px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; } .replied > span { white-space: pre-wrap; } .replied small .ic, .replied small i { width: 11px; height: 11px; font-size: 11px; vertical-align: -1px; }      /* a reply just written, while it is sent */
 .replyin { margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--line); color: var(--muted); }
 .ddmenu [aria-checked="true"] > i, .ddmenu [aria-checked="true"] > .ic { color: var(--green); }
 @media (max-width: 520px) { .reply { grid-template-columns: minmax(0, 1fr) auto; } .reply > .av { display: none; } .reply .replyto, .reply .err { grid-column: 1 / -1; } }
@@ -1619,7 +1623,7 @@ body.lit #tabbar .mnum.new { background: #fff; color: #000; }
 @media (max-width: 600px) {
   .head h1 > span:not([class]) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .head h1 > .btn, .head h1 > .btns, .head h1 > .dd { flex: 0 0 auto; }
-  .head h1 > .btn:has(+ .btn) > :is(i, svg) + span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }      /* two buttons beside a title: the first shows its icon alone */
+  .head h1 > .btn:not(:last-child) > :is(i, svg) + span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }      /* two buttons beside a title: the first shows its icon alone. (Said with :has, a phone worked out the styles of the whole page anew with every menu that came or went) */
 }
 
 /* Ratings: the rolling average, its four tabs, the list of ratings and the three roll-ups */

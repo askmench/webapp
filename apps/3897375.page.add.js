@@ -33,12 +33,14 @@
   const taskNewOpen = windowOnce(async (day = '') => {
     if (!ME) return go(loginFor());
     if (route()[0] !== 'tasks') Object.assign(tk, { ws: '', view: '' });
-    if (!tk.data) { const r = await tasksRead().catch(() => null); if (r && r.spaces && !tk.data) tk.data = r; }
-    addHere(); const was = addNow(); if (day) tk.add.due = day; Object.assign(tk.add, { text: '', row: '', done: false });
+    if (!tk.data) { const at = Date.now(), r = await get('/api/tasks').catch(() => null); if (r && r.spaces && !tk.data) tasksTake(r, at); }
+    addHere(); const was = addNow(), back = tk.back; tk.back = null; if (day) tk.add.due = day; Object.assign(tk.add, { text: '', row: '', done: false }, back && back.chose);
     const d = dialog(Tx('SayNewTask', "New {task}"), pic('tasks', 'square-check'), taskNewBody(), { save: 'newtask', tadd: '' }); dlgApp('tasks');
     d.addEventListener('close', () => { taskSugClose(); taskPopClose(); if (!tk.add.done) Object.assign(tk.add, was); else if (day && tk.add.due === day) tk.add.due = was.due; }, { once: true });
-    taskAddSync(true);
+    if (back) { $('tadd').value = back.text; d.dataset.dirty = '1'; sayIn(d.querySelector('form'), back.why); } taskAddSync(true);
   });
+  // One that was refused: its window is open again with all that was written and chosen for it. Where another window is open by then, or something is being written, its words wait for the next press on New task
+  function taskNewBack(was) { tk.back = was; if (document.querySelector('dialog[open]') || writing()) toast(was.why); else taskNewOpen(); }
   function taskAddSync(force) {
     const ta = $('tadd'), row = ta && ta.form.querySelector('[data-taddrow]');
     if (!row) return;
@@ -155,35 +157,32 @@
     // a choice picked in a task that is a form: written as a pick in a poll is, and what it decided is said
     const pickB = e.target.closest('[data-tpick]');
     if (pickB) {
-      const box = pickB.closest('[data-tform]'), tag = box.dataset.tform, multi = box.dataset.multi === '1';
-      const now = [...box.querySelectorAll('[data-tpick][aria-pressed="true"]')].map(b => b.dataset.tpick), one = pickB.dataset.tpick;
-      const picks = multi ? (now.includes(one) ? now.filter(x => x !== one) : [...now, one]) : [one];
-      box.querySelectorAll('button').forEach(b => { b.disabled = true; });
-      const r = await post('/api/step', { root: tag, intent: tag, picks }).catch(() => null);
-      if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatChoiceWasNotKeptTryAgain4vza', "That choice was not kept. Try again")); box.querySelectorAll('button').forEach(b => { b.disabled = false; }); return; }
-      // (about the address the keys to an app go to: apps/3900164.builds.js)
-      toast(r.decided ? (r.decided.decision === 'used' ? Tx('SayTheKeysToGoThereAndItIsBeingConnected56ik', "The keys to {} go there, and it is being connected", r.decided.app) : Tx('SayIsNotConnected9ghs', "{} is not connected", r.decided.app)) : r.stands ? (r.stands.mine ? Tx('SayYoursStandsItIsSentTo0rqb', "Yours stands: it is sent to {}", r.stands.pms) : Tx('SayWhatHoldsStands2g4j', "What {} holds stands", r.stands.pms)) : Tx('SayYourChoiceIsKept', "Your choice is kept"));
-      return taskOpen(tag);
+      const box = pickB.closest('[data-tform]'), tag = box.dataset.tform, one = pickB.dataset.tpick, had = ((tk.cur || {}).form || { options: [] }).options.filter(o => o.picked).map(o => o.hashtag), picks = box.dataset.multi !== '1' ? [one] : had.includes(one) ? had.filter(x => x !== one) : [...had, one];
+      return void taskDo(tag, 'form', {}, { to: '/api/step', body: { root: tag, intent: tag, picks }, lay(r, kind) { if (kind === 'task' && r.form && isTask(tag)(r)) for (const o of r.form.options) o.picked = picks.includes(o.hashtag); },
+        no: r => { toast((r && r.error) || Tx('SayThatChoiceWasNotKeptTryAgain4vza', "That choice was not kept. Try again")); return true; }, yes: r => {
+          // (about the address the keys to an app go to: apps/3900164.builds.js)
+          toast(r.decided ? (r.decided.decision === 'used' ? Tx('SayTheKeysToGoThereAndItIsBeingConnected56ik', "The keys to {} go there, and it is being connected", r.decided.app) : Tx('SayIsNotConnected9ghs', "{} is not connected", r.decided.app)) : r.stands ? (r.stands.mine ? Tx('SayYoursStandsItIsSentTo0rqb', "Yours stands: it is sent to {}", r.stands.pms) : Tx('SayWhatHoldsStands2g4j', "What {} holds stands", r.stands.pms)) : Tx('SayYourChoiceIsKept', "Your choice is kept"));
+          taskAfter(); } });
     }
     const st = e.target.closest('[data-tstate]'), item = e.target.closest('.tsmenu [data-tset]');
     if (item && tk.menu) {
       e.preventDefault();
       const tag = tk.menu.tag, s = item.dataset.tset, was = tk.menu.btn.dataset.now, mine = tk.menu.btn.dataset.mine === '1';
       taskMenuClose(true);
-      if (s !== was || (s === 'Working' && !mine)) await taskSet({ task: tag, state: s });      // Working again, on a task someone else set to it, starts this member's own clock
+      if (s !== was || (s === 'Working' && !mine)) taskSet({ task: tag, state: s });      // Working again, on a task someone else set to it, starts this member's own clock
       return;
     }
     if (st) { e.preventDefault(); return tk.menu && tk.menu.btn === st ? taskMenuClose() : taskMenu(st); }
     if (tk.menu && !e.target.closest('.tsmenu')) taskMenuClose();
     const op = e.target.closest('[data-topen]'), row = !op && e.target.closest('.tmain .trow[data-task]'), opens = op ? op.dataset.topen : row && !e.target.closest('a, button, input, label') && !String(window.getSelection()) ? row.dataset.task : '';
     // a task opens in its window, over the list: by its title, and by a press on its row that is on nothing else. The press ends here: the page's own handling of links would otherwise follow it as well, and add a second step to the way back.
-    if (opens && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); if (low(tk.open) !== low(opens)) history.pushState(null, '', taskHref(opens)); return taskOpen(opens); }
+    if (opens && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); const tag = tagNow(opens); if (low(tk.open) !== low(tag)) history.pushState(null, '', taskHref(tag)); return taskOpen(tag); }
     const ms = e.target.closest('[data-tmsg]');      // a message becomes a task, or the task it became opens (3897375.said.js), over the conversation
     if (ms) {
-      e.preventDefault(); if (ms.dataset.busy) return; ms.dataset.busy = '1';
+      e.preventDefault(); if (ms.dataset.busy) return; ms.dataset.busy = '1'; const had = ms.classList.contains('on'); ms.classList.add('on');
       const r = await post('/api/tasks/message', { message: ms.dataset.tmsg, thread: ms.dataset.of, before: new URLSearchParams(location.search).get('before') || '' }).catch(() => null); delete ms.dataset.busy;
-      if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-      ms.classList.add('on'); ms.title = Tx('SayOpenItsTask', "Open its {task}"); ms.setAttribute('aria-label', ms.title); return taskOver(r.hashtag);
+      if (!r || !r.ok) { ms.classList.toggle('on', had); return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
+      ms.title = Tx('SayOpenItsTask', "Open its {task}"); ms.setAttribute('aria-label', ms.title); return taskOver(r.hashtag);
     }
     const add = e.target.closest('[data-tnew]');
     if (add) { e.preventDefault(); return taskNewOpen(add.dataset.tnew); }
@@ -196,7 +195,7 @@
       return taskAddSet({ me: !on }, '[data-taddme]'); }
     const tkb = e.target.closest('[data-ttake]'), lvb = e.target.closest('[data-tleave]'), say = e.target.closest('[data-tyes], [data-tno]');
     if (say) { e.preventDefault(); return taskSay(say.dataset.tyes || say.dataset.tno, !!say.dataset.tyes); }
-    if (tkb) { e.preventDefault(); if (tkb.dataset.busy) return; tkb.dataset.busy = '1'; return taskGive(tkb.dataset.ttake, 'take'); }
+    if (tkb) { e.preventDefault(); return taskGive(tkb.dataset.ttake, 'take'); }
     if (lvb) { e.preventDefault(); return taskLeave(lvb.dataset.tleave); }
     const pv = e.target.closest('[data-tpriv]');
     if (pv) { e.preventDefault(); return taskAddSet({ priv: !taskAddPriv(tk.add.text) }, '[data-tpriv]'); }
@@ -212,45 +211,38 @@
     if (trm) {
       e.preventDefault();
       if (!(await sure(Tx('SayRemoveThisEntry4ggw', "Remove this entry?"), Tx('SayRemove', "Remove"), Tx('SayItsTimeIsTakenOffTheTaskMenchKeepsAHistoryOf4e14', "Its time is taken off the {task}. {Mench} keeps a history of it.")))) return;
-      const r = await post('/api/tasks/time', { remove: trm.dataset.ttimerm, confirm: true }).catch(() => null);
-      if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-      return taskAfter();
+      const entry = trm.dataset.ttimerm, was = tk.cur && (tk.cur.entries || []).find(x => x.entry === entry); if (was) taskTimed(tk.open, { entry, remove: true }, was); return;
     }
   });
-  // the window's Add: what was chosen is written under its words (whom it is given to with +@: given.js)
+  // The window's Add: the task stands in its list and the window is gone, both at once. What was chosen is written under its words (whom it is given to with +@: given.js). Refused, the window is open again as it was left, and says why
   saves.newtask = async form => {
-    const text = form.elements.text.value.replace(/\s+$/, ''), at = tk.add.space === null ? wsHere() : wsMine().find(w => w.handle === tk.add.space);
+    const text = form.elements.text.value.replace(/\s+$/, ''), chose = addNow(), at = (chose.space === null ? wsHere() : wsMine().find(w => w.handle === chose.space)) || null;
     if (!text.trim()) { form.elements.text.focus(); return Tx('SayWriteWhatIsToBeDone', "Write what is to be done"); }
     taskSugClose(); taskPopClose();
-    const r = await post('/api/tasks', { text: [text, ...tk.add.who.filter(u => !saysHandle(text, u.handle)).map(u => '+@' + u.handle)].join('\n'), mine: taskAddMine(text) && !givesMe(text) || undefined,
-      due: tk.add.due || undefined, repeats: tk.add.repeats || undefined, space: (at || {}).handle || '', private: taskAddPriv(text) }).catch(() => null);
-    if (!r || !r.ok) { $('dlg').dataset.dirty = '1'; return (r && r.error) || Tx('SayThatDidNotReachTheServerYourTaskIsStillHereT2646', "That did not reach the server. Your {task} is still here: try again"); }
-    const title = (text.split('\n').find(l => l.trim()) || '').trim();
+    const mine = taskAddMine(text), ws = addIn(text), title = (text.split('\n').find(l => l.trim()) || '').trim(), body = { text: [text, ...chose.who.filter(u => !saysHandle(text, u.handle)).map(u => '+@' + u.handle)].join('\n'), mine: (mine && !givesMe(text)) || undefined,
+      due: chose.due || undefined, repeats: chose.repeats || undefined, space: at ? at.handle : '', private: taskAddPriv(text) };
+    const said = [...text.matchAll(/(?:^|[^A-Za-z0-9_.])[+|_]@([A-Za-z0-9_]+)/g)].map(m => addPerson(m[1])).filter(Boolean), folk = [...new Map([...(mine ? [meNow()] : []), ...said, ...chose.who].map(u => [low(u.handle), u])).values()], none = !folk.length || undefined, leads = (ws && ws.runs) || undefined;
     addKeep(text); Object.assign(tk.add, { repeats: null, done: true }); $('dlg').close();
-    toast(Tx('SayAdded', "Added"), taskHref(r.hashtag), title.length > 40 ? title.slice(0, 40) + '…' : title); await render();
+    taskWrite({ title, due: addField(text, H('DueDate')) || chose.due, start: addField(text, H('StartAfter')), repeats: body.repeats, space: ws ? { handle: ws.handle, name: ws.name, cover: ws.cover } : null, private: body.private || undefined, people: folk, forMe: mine || undefined, leads, on: mine || !!leads, unassigned: none, pick: none }, { to: '/api/tasks', body,
+      yes: r => toast(Tx('SayAdded', "Added"), taskHref(r.hashtag), title.length > 40 ? title.slice(0, 40) + '…' : title), back: why => taskNewBack({ text, why, chose: { ...chose, space: body.space, me: mine } }) });
   };
-  document.addEventListener('submit', async e => {
+  document.addEventListener('submit', e => {
     const f = e.target;
     // time by hand: a day, and when it began and ended (data-ttimeadd); or both moments of a stretch there is, put right (data-ttimefix), where one that was not touched keeps its seconds
     if (f.matches('[data-ttimeadd], [data-ttimefix]')) {
       e.preventDefault();
-      const fix = f.dataset.ttimefix, was = (f.dataset.was || '').split(' '), msg = f.querySelector('[data-msg]'), btn = f.querySelector('.btn:not([type="button"])'), day = fix ? '' : f.elements.day.value + 'T', [a, b] = ['from', 'to'].map((k, i) => { const v = f.elements[k]; return !v.value ? null : fix && v.value === v.defaultValue ? new Date(was[i]) : new Date(day + v.value); });
+      const fix = f.dataset.ttimefix, was = (f.dataset.was || '').split(' '), msg = f.querySelector('[data-msg]'), day = fix ? '' : f.elements.day.value + 'T', [a, b] = ['from', 'to'].map((k, i) => { const v = f.elements[k]; return !v.value ? null : fix && v.value === v.defaultValue ? new Date(was[i]) : new Date(day + v.value); });
       if (!a || !b || isNaN(a) || isNaN(b)) { msg.textContent = Tx('SayGiveTheDayAndWhenItBeganAndEnded77ew', "Give the day, and when it began and ended"); return; }
       if (!(b > a)) { msg.textContent = Tx('SayItHasToEndAfterItBegan', "It has to end after it began"); return; }
-      btn.disabled = true; msg.textContent = '';
-      const r = await post('/api/tasks/time', { ...(fix ? { entry: fix } : { task: f.dataset.ttimeadd }), start: a.toISOString(), end: b.toISOString() }).catch(() => null);
-      btn.disabled = false; if (r && r.ok) tk.span = '';
-      if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return; }
-      return taskAfter();
+      const old = fix && tk.cur && (tk.cur.entries || []).find(x => x.entry === fix); tk.span = ''; for (const k of fix ? [] : ['from', 'to']) f.elements[k].value = '';
+      return void taskTimed(fix ? tk.open : f.dataset.ttimeadd, { entry: fix, start: a.toISOString(), end: b.toISOString() }, old, toast);
     }
     if (f.matches('[data-tcomment]')) {
       e.preventDefault();
-      const msg = f.querySelector('[data-msg]'), text = f.text.value.trim(), tag = f.dataset.tcomment, t = tk.cur;
+      const msg = f.querySelector('[data-msg]'), text = f.text.value.trim(), tag = f.dataset.tcomment;
       if (!text) { msg.textContent = Tx('SayWriteAnUpdateFirst', "Write an update first"); return; }
-      // it stands under the task at once, and is written behind it. Where it is not, it is in the box again
-      const c = { hashtag: tag, title: '', text, known: [], author: soonMe(), time: new Date().toISOString() }, draw = () => { if (tk.cur === t) heldIn($('tdlg'), taskTurn); }; t.comments.push(c); tk.draft.delete(low(tag)); draw();
-      const r = await post('/api/tasks/comment', { task: tag, text }, KEEP).catch(() => null); if (r && r.ok) { toast(Tx('SaySaved', "Saved")); if (tk.cur === t) await taskOpen(tag); return; }
-      t.comments = t.comments.filter(x => x !== c); tk.draft.set(low(tag), [text, tk.draft.get(low(tag))].filter(Boolean).join('\n')); draw(); toast((r && r.error) || Tx('SayThatDidNotReachTheServerYourUpdateIsStillHer6uwy', "That did not reach the server. Your update is still here: try again")); return;
+      msg.textContent = ''; tk.draft.delete(low(tag)); f.text.value = '';
+      return void taskWrote(tag, text, why => { if (!tk.draft.get(low(tag))) tk.draft.set(low(tag), text); const now = document.querySelector('#tdlg [data-tcomment]'); if (!now || low(now.dataset.tcomment) !== low(tag)) return toast(why); if (!now.text.value.trim()) now.text.value = text; now.querySelector('[data-msg]').textContent = why; });
     }
   });
   document.addEventListener('keydown', e => { if (e.target.matches('[data-tcomment] textarea') && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.target.form.requestSubmit(); } });

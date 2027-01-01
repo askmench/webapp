@@ -3,7 +3,7 @@
      a task, which is what it is (taskOver, apps/3897375.page.task.js).
 
      In Marketplace it is a tab: the goals of whoever reads it, and those somebody shares for others to begin with (skBody, apps/7704290.page.js). The window of a new goal is one for both (goalAdd). */
-  const glNow = { r: null, most: 0 };                              // what the server said last, and how many key results a goal may have
+  const glNow = { base: null, at: 0, r: null, most: 0 };          // what the server said last, and when it was asked; the same with what was changed here since; and how many key results a goal may have
   const glAsk = name => new URLSearchParams(location.search).get(name) || '';
   const glAt = ({ space = (glNow.r || {}).space || '', by = glAsk('by'), how = glAsk('how') } = {}) => { const more = Object.entries({ by, how }).filter(x => x[1]).map(([k, v]) => k + '=' + plainly(v)).join('&'); return appPath('goals') + (space ? '/@' + space : '') + (more ? '?' + more : ''); };
   const glQuarter = day => (day ? day.slice(0, 4) + '-' + Math.ceil(Number(day.slice(5, 7)) / 3) : 'none'), glQuarterSay = k => (k === 'none' ? menuSay('GoalPaces', 'open') : Tx('SayQ23jl', "Q{} {}", k.slice(5), k.slice(0, 4)));
@@ -37,7 +37,7 @@
   const glWho = g => (g.people || []).slice(0, 4).map(u => '<a href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '" title="' + esc(u.name) + '">' + avatar(u, 's') + '</a>').join('');
   function glCard(g) {
     const many = g.results.filter(r => !r.out).length, all = g.far >= 1 && !g.done && !g.out && many;
-    return '<article class="glc" data-gl="' + esc(g.tag) + '"><header><h3><a href="/' + esc(g.tag) + '" data-glopen="' + esc(g.tag) + '">' + esc(g.title) + '</a></h3><b>' + glPart(g.far) + '</b></header>' + glBar(g.far, g.pace, g.gone, '')
+    return '<article class="glc" data-key="g/' + esc(g.tag) + '" data-gl="' + esc(g.tag) + '"><header><h3><a href="/' + esc(g.tag) + '" data-glopen="' + esc(g.tag) + '">' + esc(g.title) + '</a></h3><b>' + glPart(g.far) + '</b></header>' + glBar(g.far, g.pace, g.gone, '')
       + '<p class="glm">' + (g.out ? '<span class="glpc">' + esc(W('Cancelled')) + '</span>' : glPace(g.pace)) + (g.due ? '<span>' + Hx('SayDue7pum', "due {}", esc(dueLabel(g.due.slice(0, 10)))) + '</span>' : '') + (g.of || []).map(u => '<a class="u" href="/@' + esc(u.handle) + '" data-glance="@' + esc(u.handle) + '">' + esc(u.name) + '</a>').join('') + '<span class="glwho">' + glWho(g) + '</span></p>' + (g.about ? '<p class="glab">' + esc(g.about) + '</p>' : '')
       + (g.results.length ? '<ul class="glrs">' + g.results.map(r => glResult(g, r)).join('') + '</ul>' : '<p class="hint">' + Hx('SayNothingSaysYetHowYouWillKnowItIsReached7kki', "Nothing says yet how you will know it is reached.") + '</p>')
       + (ME && !g.out && !g.done || all && g.may.say || g.may.set && !g.out && g.results.length < glNow.most ? '<p class="glgo">' + (all && g.may.say ? '<button type="button" class="btn small" data-gldone>' + icon('check') + ' ' + Hx('SayItIsReached', "It is reached") + '</button>' : '') + (g.may.set && !g.out && g.results.length < glNow.most ? '<button type="button" class="linkish" data-glmore>' + icon('plus') + ' ' + Hx('SayAddAKeyResult', "Add a key result") + '</button>' : '')
@@ -63,37 +63,47 @@
   }
   // Drawn anew, it keeps what somebody types, and where they are
   function glDraw() {
-    const box = $('gl'), on = document.activeElement, own = x => x.dataset.glsay || x.dataset.gltick, key = box && box.contains(on) ? own(on) : '', home = key && on.closest('[data-gl]').dataset.gl, typed = key ? on.value : ''; if (!box) return; box.innerHTML = glBody();
+    const box = $('gl'), on = document.activeElement, own = x => x.dataset.glsay || x.dataset.gltick, key = box && box.contains(on) ? own(on) : '', home = key && on.closest('[data-gl]').dataset.gl, typed = key ? on.value : ''; if (!box) return; drawIn(box, glBody());
     const now = key && [...box.querySelectorAll('[data-glsay], [data-gltick]')].find(x => own(x) === key && x.closest('[data-gl]').dataset.gl === home); if (now) { if (now.dataset.glsay) now.value = typed; now.focus({ preventScroll: true }); }
   }
   views.goals = async arg => {
     if (overOf('goals')) return late('stPage', 'goals'); document.title = W('Goals') + ' | ' + SITE.name; if (!ME) return signInFirst();
-    const r = await get('/api/goals?space=' + plainly(onOf(arg).entity)).catch(() => null); if (!r || !r.ok) return appHead('Goals') + empty((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), '');
-    Object.assign(glNow, { r, most: r.most }); const by = glAsk('by'), quarters = new Map(); for (const g of r.goals) { const k = glQuarter(g.due); quarters.set(k, (quarters.get(k) || 0) + 1); } if (by && !quarters.has(by)) quarters.set(by, 0);
+    const { r: base, at } = await readBehind('goals', '/api/goals?space=' + plainly(onOf(arg).entity)).catch(() => ({})), r = base && base.ok ? glTake(base, at) : base; if (!r || !r.ok) return appHead('Goals') + empty((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), '');
+    glNow.most = r.most; const by = glAsk('by'), quarters = new Map(); for (const g of r.goals) { const k = glQuarter(g.due); quarters.set(k, (quarters.get(k) || 0) + 1); } if (by && !quarters.has(by)) quarters.set(by, 0);
     const picks = (r.spaces.length ? pfPill('data-glspace', Hx('SaySpace', "{Space}"), [['', Hx('SayAll', "All"), r.all], ...r.spaces.map(s => [s.handle, ' '.repeat(Math.max(0, s.level - 1)) + esc(s.name), s.n])], r.space) : '')
       + (quarters.size > 1 || by ? pfPill('data-glby', Hx('SayDue', "Due"), [['', Hx('SayAnyTime', "Any time"), r.goals.length], ...[...quarters].sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => [k, esc(glQuarterSay(k)), v])], by) : '');
     return appHead('Goals', '', '<button type="button" class="btn small gladd" data-gladd>' + icon('plus') + ' ' + Hx('SayAddAGoal', "Add {a goal}") + '</button>') + (picks ? '<div class="tabbar2">' + picks + '</div>' : '') + '<div class="gl" id="gl">' + glBody() + '</div>';
   };
+  views.goals.lays = true;      // (what was changed here is laid over what it reads: page/current.js)
   document.addEventListener('change', e => { const t = e.target; if (!t.matches) return; if (t.matches('[data-glspace]')) return go(glAt({ space: t.value, by: '', how: '' })); if (t.matches('[data-glby]')) return go(glAt({ by: t.value })); if (t.matches('[data-glsay]')) return glSaid(t); if (t.matches('[data-gltick]')) return glTicked(t); if (t.matches('[data-gldo]')) return glDoes(t); });
   const glOf = el => { const tag = el.closest('[data-gl]').dataset.gl; return glNow.r.goals.find(g => g.tag === tag); }, glNo = r => (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again");
-  const glNew = g => { const i = glNow.r.goals.findIndex(x => x.tag === g.tag); if (i >= 0) glNow.r.goals[i] = g; glDraw(); };
-  // where a key result stands, said by hand; and one that is done or not
-  async function glSaid(box) {
-    const g = glOf(box), r = g.results.find(x => x.tag === box.dataset.glsay), back = () => { box.value = r.now === null || r.now === undefined ? '' : r.now; }; if (box.value === '') return back(); box.classList.add('busy');
-    const a = await post('/api/goals', { do: 'say', goal: g.tag, result: r.tag, value: box.value }).catch(() => null); box.classList.remove('busy'); if (!a || !a.ok) { back(); return toast(glNo(a)); }
-    if (!a.goal) return render(); toast(a.goal.far >= 1 && g.far < 1 ? Tx('SayWellDoneAllOfItIsReached9cg9', "Well done! All of it is reached") : Tx('SaySaved', "Saved")); glNew(a.goal);
+  const glNew = g => { const i = glNow.base.goals.findIndex(x => x.tag === g.tag); if (i >= 0) glNow.base.goals[i] = g; glShow(); };
+  /* What is changed of a goal shows at once, and the server is told behind it (atOnce, page/atonce.js). How far a key result is, and its goal with it, follows as the server reckons it (farOf, apps/9884069.js). Whether it keeps up
+     with its time says the server */
+  const glTake = (base, at) => { Object.assign(glNow, { base, at }); return glNow.r = laid('goals', structuredClone(base), at); }, glShow = () => { if (!glNow.base) return; glTake(glNow.base, glNow.at); glDraw(); };
+  const glFar = (t, now) => (now === null || now === undefined ? 0 : t.to === t.from ? Number(now >= t.to) : Math.max(0, Math.min(1, (now - t.from) / (t.to - t.from))));
+  function glCount(g) {
+    const pace = (x, far) => (far >= 1 ? 'reached' : x.pace === 'reached' ? g.gone === null || g.gone === undefined ? 'open' : g.gone >= 1 ? 'late' : 'track' : x.pace), its = g.results.filter(r => !r.out);
+    for (const r of its) { if (!r.goal) r.far = r.done ? 1 : r.aim ? glFar(r.aim, r.now) : 0; if (r.aim || r.goal) r.pace = pace(r, r.far); } g.far = g.done && !g.out ? 1 : its.length ? glMean(its.map(r => r.far)) : 0; g.pace = pace(g, g.far); return g;
   }
-  async function glTicked(box) { const g = glOf(box), a = await post('/api/tasks/state', { task: g.tag, step: box.dataset.gltick, state: box.checked ? 'Finished' : 'Pending' }).catch(() => null); if (!a || !a.ok) { box.checked = !box.checked; return toast(glNo(a)); } render(); }
+  const glTell = (g, r, does, c) => atOnce({ on: 'task/' + low(g.tag), part: 'goal/' + (r ? low(r.tag) : ''), show: glShow, to: '/api/tasks/state', lay(x, kind) { const t = kind === 'goals' && x.goals.find(y => y.tag === g.tag), its = t && r ? t.results.find(y => y.tag === r.tag) : null; if (t && (!r || its)) { does(its || t); glCount(t); } }, ...c });
+  // where a key result stands, said by hand; and one that is done or not
+  function glSaid(box) {
+    const g = glOf(box), r = g.results.find(x => x.tag === box.dataset.glsay), value = box.value; if (value === '') { box.value = r.now === null || r.now === undefined ? '' : r.now; return; }
+    glTell(g, r, x => Object.assign(x, { now: Number(value), at: new Date().toISOString(), by: ME.handle }), { quiet: true, to: '/api/goals', body: { do: 'say', goal: g.tag, result: r.tag, value }, yes: a => { if (a.goal) glNew(a.goal); } });
+    const now = glNow.r.goals.find(x => x.tag === g.tag); toast(now && now.far >= 1 && g.far < 1 ? Tx('SayWellDoneAllOfItIsReached9cg9', "Well done! All of it is reached") : Tx('SaySaved', "Saved"));
+  }
+  const glTicked = box => { const g = glOf(box), r = g.results.find(x => x.tag === box.dataset.gltick), done = box.checked; glTell(g, r, x => { x.done = done || undefined; }, { body: { task: g.tag, step: r.tag, state: done ? 'Finished' : 'Pending' } }); };
   // what stands under the three dots of a key result. One that is canceled counts for nothing, and stays to be seen
   async function glDoes(sel) {
     const g = glOf(sel), r = g.results.find(x => x.tag === sel.dataset.gldo), what = sel.value; sel.value = ''; if (!r || !what) return; if (what === 'change') return glMore(g, r);
     if (what === 'cancel' && !(await sure(Tx('SayLeaveOut2qg5', "Leave out “{}”?", r.title), Tx('SayLeaveItOut', "Leave it out"), Tx('SayItCountsForNothingFromThenOnAndStaysToBeSeen5jn4', "It counts for nothing from then on, and stays to be seen. You can have it count again.")))) return;
-    const a = await post('/api/tasks/state', { task: g.tag, step: r.tag, state: what === 'cancel' ? 'Cancelled' : 'Pending' }).catch(() => null); if (!a || !a.ok) return toast(glNo(a)); render();
+    glTell(g, r, x => Object.assign(x, { out: what === 'cancel' || undefined, done: undefined }), { body: { task: g.tag, step: r.tag, state: what === 'cancel' ? 'Cancelled' : 'Pending' } });
   }
   document.addEventListener('click', async e => {
     const b = e.target.closest && e.target.closest('[data-gladd], [data-glfrom], [data-glopen], [data-glmore], [data-gldone]'); if (!b || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); e.stopPropagation(); const d = b.dataset;
     if (d.gladd !== undefined) return goalAdd(); if (d.glfrom) return goalAdd(d.glfrom); if (d.glopen) return late('taskOver', d.glopen); const g = glOf(b); if (d.glmore !== undefined) return glMore(g);
-    b.disabled = true; const a = await post('/api/tasks/state', { task: g.tag, state: 'Finished' }).catch(() => null); if (!a || !a.ok) { b.disabled = false; return toast(glNo(a)); } toast(Tx('SayWellDoneItIs9i1b', "Well done! It is {}", W('Finished'))); render();
+    glTell(g, null, x => { x.done = true; x.state = 'Finished'; }, { body: { task: g.tag, state: 'Finished' } }); toast(Tx('SayWellDoneItIs9i1b', "Well done! It is {}", W('Finished')));
   });
 
   /* ---------- the window of a new goal, and of one more key result ---------- */

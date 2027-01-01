@@ -18,7 +18,6 @@
 .dr-landlord textarea.field:focus { position: absolute; top: 0; right: 0; z-index: 3; width: 260px; height: 120px; overflow: auto; line-height: 1.4; white-space: pre-wrap; }
 .drv .drwho { display: block; overflow: hidden; line-height: 32px; text-overflow: ellipsis; white-space: nowrap; }
 .drv .drwho .pflink { font-size: inherit; }
-.drv .field.saving { opacity: .6; }
 .drv .field.saved { border-color: var(--green); }
 .drv .field.bad { border-color: var(--red); }
 /* all of them added up, at the end */

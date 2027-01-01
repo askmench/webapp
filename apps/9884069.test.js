@@ -11,6 +11,12 @@ for (const t of [{ from: 70, to: 85, unit: '%', sign: '' }, { from: 5, to: -3, u
 is([[70, 85, 78], [70, 85, 85], [70, 85, 90], [70, 85, 60], [10, 4, 7], [70, 85, null], [5, 5, 5], [5, 5, 4]].map(([from, to, now]) => Math.round(G.farOf({ from, to }, now) * 100)), [53, 100, 100, 0, 50, 0, 100, 0], 'down as well as up, never less than none nor more than all');
 { const at = (far, today, more = {}) => { const p = G.paceOf({ far, begins: '2027-01-01', due: '2027-04-11', ...more }, today, 10); return [p.pace, p.gone === null ? null : Math.round(p.gone * 100)]; };
   is([at(0, '2027-01-01'), at(0.45, '2027-02-20'), at(0.39, '2027-02-20'), at(0.9, '2027-04-12'), at(1, '2027-04-20'), at(0.2, '2027-03-01', { done: true }), at(0.2, '2027-03-01', { due: '' }), at(0.2, '2027-04-11 17:00', { due: '2027-04-11 17:00' })], [['track', 0], ['track', 50], ['behind', 50], ['late', 100], ['reached', 100], ['reached', 59], ['open', null], ['behind', 100]]); }
+// what the page reckons as somebody types, before it is asked here
+{ const page = fs.readFileSync(path.join(__dirname, '9884069.page.js'), 'utf8'), cut = (a, b) => page.slice(page.indexOf(a), page.indexOf(b)), { glFar, glCount } = new Function('const ' + cut('glMean = ', '\n\n  /* ---------- a goal') + cut('  const glFar = ', '  const glTell = ') + 'return { glFar, glCount };')(), nums = [-3, 0, 2.5, 5, 40, 85];
+  for (const from of nums) for (const to of nums) for (const now of [...nums, null]) assert.strictEqual(glFar({ from, to }, now), G.farOf({ from, to }, now), [from, to, now].join()); n++;
+  const g = { done: false, gone: 0.5, pace: 'behind', results: [{ aim: { from: 0, to: 40 }, now: 30, pace: 'behind' }, { done: true }, { out: true, done: true }, { goal: true, far: 0.25, pace: 'late' }] };
+  is([glCount(structuredClone(g)), glCount({ ...structuredClone(g), done: true }), glCount({ ...g, results: [{ done: true }] }), glCount({ ...g, results: [] })].map(x => [Math.round(x.far * 1000), x.pace]), [[667, 'behind'], [1000, 'reached'], [1000, 'reached'], [0, 'behind']], 'one that is canceled counts for nothing, and a goal in a goal is as far as that one is');
+  is(glCount({ ...structuredClone(g), pace: 'reached', results: [{ done: false }] }).pace, 'track', 'opened again, it keeps up with its time until the server says otherwise'); }
 
 (async () => {
   if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG);

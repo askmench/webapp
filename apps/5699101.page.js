@@ -83,16 +83,14 @@
     return '<div class="pfbulk"><span>' + (s.total === 1 ? Hx('Say1Person17jk', "1 person") : Hx('SayPeople4zq0', "{} people", '<b>' + n(s.total) + '</b>')) + '</span>' + bulk + pfMate() + '</div><ul class="pfps">' + s.rows.map(row).join('') + '</ul>'
       + (s.more ? '<p class="pfmore"><button type="button" class="btn small line" data-pfpmore>' + Hx('SayShowMore', "Show more") + '</button></p>' : '');
   }
-  async function pfPeopleGenie(body, count, on, busy) {
+  async function pfPeopleGenie(body, count, on, b) {      // b: what was pressed, the switch of one or the button for all that are shown
     if (!count) return;
     if (!on && !(await sure(count === 1 ? Tx('SayTurnGenieOffForThisPerson2brc', "Turn {Genie} off for this person?") : Tx('SayTurnGenieOffForPeople0amw', "Turn {Genie} off for {} people?", n(count)), Tx('SayTurnOff', "Turn off"), Tx('SayTheyAreNoLongerEnrolledInGenieUntilItIsTurne78fb', "They are no longer enrolled in {Genie} until it is turned on again.")))) return;
     if (on && count > 1 && !(await sure(Tx('SayTurnGenieOnForPeople82v2', "Turn {Genie} on for {} people?", n(count)), Tx('SayTurnOn', "Turn on")))) return;
-    if (busy) busy.disabled = true;
-    const r = await post('/api/people/genie', { on, confirmed: !on, ...body }).catch(() => null);
-    if (!r || !r.ok) { if (busy) busy.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    toast(on ? Tx('SayGenieIsOnFor3oby', "{Genie} is on for {}", r.changed === 1 ? Tx('Say1Person17jk', "1 person") : Tx('SayPeople4zq0', "{} people", n(r.changed))) : Tx('SayGenieIsOffFor7hhn', "{Genie} is off for {}", r.changed === 1 ? Tx('Say1Person17jk', "1 person") : Tx('SayPeople4zq0', "{} people", n(r.changed))));
-    if ($('pfplist')) pfPeopleLoad(false);
-    return r;
+    const said = k => (on ? Tx('SayGenieIsOnFor3oby', "{Genie} is on for {}", k === 1 ? Tx('Say1Person17jk', "1 person") : Tx('SayPeople4zq0', "{} people", n(k))) : Tx('SayGenieIsOffFor7hhn', "{Genie} is off for {}", k === 1 ? Tx('Say1Person17jk', "1 person") : Tx('SayPeople4zq0', "{} people", n(k))));
+    const c = { stays: true, to: '/api/people/genie', body: { on, confirmed: !on, ...body }, yes: r => { toast(said(r.changed)); if ($('pfplist')) pfPeopleLoad(false); } };
+    if (b.getAttribute('role') === 'switch') return void flipTell(b, { ...c, beside: () => { const t = b.dataset.in && b.querySelector('span'); if (t) t.textContent = standsAs(b) ? Tx('SayOnGenie2rd9', "On {Genie}") : Tx('SayNotOnGenie31xk', "Not on {Genie}"); } });
+    const all = [...document.querySelectorAll('#pfplist [data-pfpgenie]')].filter(x => standsAs(x) !== on); goneTell(b, { ...c, beside: is => { for (const x of all) standTo(x, is === on); } });
   }
   async function pfPeopleLoad(more) {
     if (pf.p.kind === 'Leads') { if (!more) plOthers(); return plLoad(more); }
@@ -136,8 +134,7 @@
     if (view) { pf.p.views[pf.p.kind] = view.dataset.pfpview; return pfPeopleLoad(false); }
     if (clear) { pf.p.source = ''; return pfPeopleLoad(false); }
     if (bulk) { const on = bulk.dataset.pfpbulk === 'on'; return pfPeopleGenie({ filter: { q: pf.p.q, kind: pf.p.kind, views: pfPeopleViews(), source: pf.p.source } }, on ? pf.p.bulk.on : pf.p.bulk.off, on, bulk); }
-    if (sw) { e.preventDefault(); e.stopPropagation(); const on = sw.getAttribute('aria-checked') !== 'true', r = await pfPeopleGenie({ people: [sw.dataset.pfpgenie] }, 1, on, sw);
-      if (r && sw.dataset.in) { sw.disabled = false; sw.setAttribute('aria-checked', String(on)); const t = sw.querySelector('span'); if (t) t.textContent = on ? Tx('SayOnGenie2rd9', "On {Genie}") : Tx('SayNotOnGenie31xk', "Not on {Genie}"); } return; }
+    if (sw) { e.preventDefault(); e.stopPropagation(); return pfPeopleGenie({ people: [sw.dataset.pfpgenie] }, 1, sw.getAttribute('aria-checked') !== 'true', sw); }
   });
   document.addEventListener('click', e => {
     const more = e.target.closest('[data-pfpmore]'), one = e.target.closest('[data-pfperson]'), mate = e.target.closest('[data-pfmate]');

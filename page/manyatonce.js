@@ -107,21 +107,19 @@
     const r = await get('/api/readers/' + encodeURIComponent(form.dataset.reply)).catch(() => null), h = r && r.ai; if (!h || !h.by || h.off || !form.isConnected) return;
     const p = document.createElement('p'); p.className = 'hint replyto'; p.textContent = Tx('SayAnswersYourReply3g71', "{} answers your {reply}.", h.by.name); form.appendChild(p); });
   document.addEventListener('input', e => { const t = e.target; if (t.matches && t.matches('.reply textarea')) { t.style.height = 'auto'; t.style.height = Math.min(240, t.scrollHeight + 2) + 'px'; } });
-  document.addEventListener('submit', async e => {
+  // It stands under the box at once, which is free for the next one. Refused, its words are back in the box, with why
+  document.addEventListener('submit', e => {
     const form = e.target.closest('[data-reply]');
     if (!form) return;
     e.preventDefault();
-    const text = form.text.value.trim(), btn = form.querySelector('[type=submit]'), say = t => { const p = form.querySelector('.err'); p.textContent = t; p.hidden = !t; };
-    if (!text || btn.disabled) return;
-    btn.disabled = true; say('');
-    try {
-      const mark = ((word('PublicReply') || {}).cover || '').trim();
-      const r = await post('/api/intents', { text: text + '\n' + (/^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : '+#') + form.dataset.reply });
-      if (!r.ok) { btn.disabled = false; return say(r.error || Tx('SayThatDidNotGoThrough', "That did not go through")); }
-      toast(replyWord(r.limited) + ': #' + r.hashtag);
-      if ((r.asks || []).length) return go('/' + r.hashtag);      // an AI answers it: its own page opens, with the conversation above it and the answer coming in under it
-      history.replaceState(null, '', '/' + form.dataset.reply + '?links=' + encodeURIComponent(H('NextIntents')) + '#links');
-      render();
-    } catch (err) { btn.disabled = false; say(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
+    const of = form.dataset.reply, box = form.text, text = box.value.trim(), mark = ((word('PublicReply') || {}).cover || '').trim(), line = document.createElement('p'), grown = () => box.dispatchEvent(new Event('input', { bubbles: true })); if (!text) return;
+    line.className = 'replied'; line.innerHTML = avatar(ME) + '<span>' + esc(text) + ' <small class="dim">' + icon('clock') + ' ' + Hx('SaySending5hyx', "Sending…") + '</small></span>'; box.value = ''; grown(); sayIn(form, '');
+    atOnce({ on: 'intent/' + of, quiet: true, to: '/api/intents', body: { text: text + '\n' + (/^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : '+#') + of }, show: is => { if (is) form.after(line); else line.remove(); },
+      no: r => { if (!form.isConnected) return false; if (!box.value.trim()) { box.value = text; grown(); } sayIn(form, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return true; },
+      yes: r => {
+        line.querySelector('small').remove(); toast(replyWord(r.limited) + ': #' + r.hashtag); if (!form.isConnected || untold('intent/' + of) || box.value.trim()) return;      // (they went on, or write the next one)
+        if ((r.asks || []).length) return go('/' + r.hashtag);      // an AI answers it: its own page opens, with the conversation above it and the answer coming in under it
+        history.replaceState(null, '', '/' + of + '?links=' + encodeURIComponent(H('NextIntents')) + '#links'); render();
+      } });
   });
 

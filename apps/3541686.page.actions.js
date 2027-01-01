@@ -57,7 +57,7 @@
   const seenSays = list => list.map(v => v.you ? Tx('SayYouLookedAtThisOn8kjd', "You looked at this on {}", whenAt(v.at)) : Tx('SayLookedAtThisOn9low', "{} looked at this on {}", v.name, whenAt(v.at))).join('\n');
   // when an item was, who looked at it and who can read it. `lead`: what stands before the time, such as the way a message came
   const itemEnd = (x, at, href, lead = '') => { const when = esc(at ? new Date(at).toLocaleString() : ''), said = esc(lead) + (at ? hourAt(at) : '');
-    return '<span class="mend">' + (x.lock ? bub('mlock' + (x.lock.open ? ' open' : ''), x.lock.open ? 'unlock' : 'lock', lockSays(x.lock)) : '') + (x.seen && x.seen.length ? bub('meye', 'eye', seenSays(x.seen)) : '') + (href ? '<a class="msgwhen" href="' + esc(href) + '" title="' + when + '">' + said + '</a>' : '<span class="msgwhen" title="' + when + '">' + said + '</span>') + '</span>'; };
+    return '<span class="mend">' + (x.waits ? bub('mlock', 'clock', Tx('SaySending5hyx', "Sending…")) : x.lock ? bub('mlock' + (x.lock.open ? ' open' : ''), x.lock.open ? 'unlock' : 'lock', lockSays(x.lock)) : '') + (x.seen && x.seen.length ? bub('meye', 'eye', seenSays(x.seen)) : '') + (href ? '<a class="msgwhen" href="' + esc(href) + '" title="' + when + '">' + said + '</a>' : '<span class="msgwhen" title="' + when + '">' + said + '</span>') + '</span>'; };
 
   // One action between the messages: its line, the words it brought, and what can be done about it where it stands
   function actLine(x, hidden) {
@@ -70,17 +70,18 @@
       + (x.gone ? ' <span class="dim">' + Hx('SayTakenBackSince258y', "(taken back since)") + '</span>' : '') + '</span>' + itemEnd(x, x.at, of ? '' : href) + '</span>' + (words ? '<span class="mactw">' + esc(words) + '</span>' : '') + (does ? '<span class="mactb">' + does + '</span>' : '') + '</li>';
   }
   /* The items of a conversation, the oldest first: a heading for each day, a line where what is new begins, and several actions of one kind by one side, one after
-     another in a day, folded into the last of them. `msg` draws a message; `fresh`: the number of the first new item, or (of a guest's) the second it was sent */
-  function itemsHtml(items, msg, fresh) {
+     another in a day, folded into the last of them. `msg` draws a message; `fresh`: the number of the first new item, or (of a guest's) the second it was sent. Each is a line with a key and a mark of its own
+     (talkLine, 3541686.page.atonce.js), so that as one comes, or changes, the others are not drawn again and a run that was opened stays open */
+  function itemsHtml(items, msg, fresh, how = '') {
     let day = '', html = '', news = false; const now = new Date(), key = x => x.type === 'act' && !x.open ? x.kind + ':' + (x.mine ? 'me' : (x.by || {}).handle || '') : '';
     const dayOf = t => { const d = new Date(t), back = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5); return back === 0 ? W('MessagesToday') : back === 1 ? W('MessagesYesterday') : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) }); };
     for (let i = 0; i < items.length;) {
       const x = items[i], on = x.time || x.at, d = on ? dayOf(on) : day; if (d !== day) { day = d; html += '<li class="mday"><span>' + esc(d) + '</span></li>'; }
       if (fresh && !news && Number(x.id || x.sec) >= Number(fresh)) { news = true; html += '<li class="mnew"><span>' + Hx('SayNew', "New") + '</span></li>'; }
-      if (x.type !== 'act') { html += msg(x); i++; continue; }
+      if (x.type !== 'act') { html += talkLine('m/' + (wroteAs.get(nameOf(x)) || nameOf(x)), madeOnce(x, how, () => msg(x))); i++; continue; }
       let j = i + 1; while (j < items.length && key(x) && key(items[j]) === key(x) && dayOf(items[j].at) === day && !(fresh && !news && Number(items[j].id || items[j].sec) >= Number(fresh))) j++;
-      const run = items.slice(i, j); if (run.length > longest('ActionsInARowBeforeTheyFold')) html += '<li class="mact mfold"><button type="button" class="linkbtn" data-mfold="' + (run.length - 1) + '" aria-expanded="false">' + Hx('SayMoreLikeTheOneBelow92wv', "{} more like the one below", n(run.length - 1)) + '</button></li>';
-      html += run.map((y, k) => actLine(y, run.length > longest('ActionsInARowBeforeTheyFold') && k < run.length - 1)).join(''); i = j;
+      const run = items.slice(i, j), actKey = y => y.kind + '/' + (y.id || y.tag || ''); if (run.length > longest('ActionsInARowBeforeTheyFold')) html += talkLine('f/' + actKey(run[0]), '<li class="mact mfold"><button type="button" class="linkbtn" data-mfold="' + (run.length - 1) + '" aria-expanded="false">' + Hx('SayMoreLikeTheOneBelow92wv', "{} more like the one below", n(run.length - 1)) + '</button></li>');
+      html += run.map((y, k) => { const hidden = run.length > longest('ActionsInARowBeforeTheyFold') && k < run.length - 1; return talkLine('a/' + actKey(y), madeOnce(y, how + hidden, () => actLine(y, hidden))); }).join(''); i = j;
     }
     return html;
   }

@@ -73,9 +73,9 @@
       + '<small class="dim">' + Hx('SayConnectionsPaymentsDeletionsAndSignaturesAlw7eq1', "{Connections}, payments, deletions and signatures always ask you first.") + '</small></div></div>';
   }
   document.addEventListener('change', async e => {
-    const sel = e.target.closest && e.target.closest('[data-aggoes]'), a = ag.data; if (!sel || !a) return; const to = sel.value, back = () => { sel.value = sel.dataset.was; };
-    if (to === 'do' && !(await sure(Tx('SayLetDoThisWithoutAsking9djm', "Let {} do this without asking?", a.name), Tx('SayLetIt', "Let it"), Tx('SayWhatItWouldProposeThereIsDoneAtOnceAsYouAndI0anu', "What it would propose there is done at once, as you, and its answer says so. What {a guest} or a page writes can mislead it, so choose this for what you can take back.")))) return back();
-    sel.disabled = true; const r = await agSend({ do: 'goes', agent: a.handle, app: sel.dataset.aggoes, to }); sel.disabled = false; if (!r) return back(); sel.dataset.was = to; toast(W('Updated'));
+    const sel = e.target.closest && e.target.closest('[data-aggoes]'), a = ag.data; if (!sel || !a) return; const to = sel.value;
+    if (to === 'do' && !(await sure(Tx('SayLetDoThisWithoutAsking9djm', "Let {} do this without asking?", a.name), Tx('SayLetIt', "Let it"), Tx('SayWhatItWouldProposeThereIsDoneAtOnceAsYouAndI0anu', "What it would propose there is done at once, as you, and its answer says so. What {a guest} or a page writes can mislead it, so choose this for what you can take back.")))) { sel.value = sel.dataset.was; return; }
+    flipTell(sel, agSays({ do: 'goes', agent: a.handle, app: sel.dataset.aggoes, to }));
   });
   // the connections it may use: whichever its member has, or those ticked and no others. One everybody may ask has those to the apps its intents name, until its member ticks others
   function agUses(a) {
@@ -121,6 +121,8 @@
     if (from) { $('agname').value = Tx('SayOf0d97', "{} of {}", from.name, ME.name || ME.handle).slice(0, r.most.name); $('agabout').value = from.about || ''; }
     if (!d.open) d.showModal();
   }
+  // ...and what shows at once as it is pressed or chosen, with the page read again behind it
+  const agSays = (body, says = W('Updated')) => ({ stays: true, to: '/api/customagents', body, says, yes: () => agAgain() });
   const agSend = async body => { const r = await post('/api/customagents', body).catch(() => null); if (!r || (!r.ok && !r.ask)) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return null; } return r; };
   const agAgain = async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); };
   function agWindow() { let d = $('agndlg'); if (d) return d; d = document.createElement('dialog'); d.id = 'agndlg'; d.className = 'dlg wr cxtdlg'; document.body.appendChild(d); d.addEventListener('close', () => { d.innerHTML = ''; }); d.addEventListener('click', e => { if (e.target.closest('[data-close]')) d.close(); }); return d; }
@@ -153,22 +155,22 @@
     { const st = e.target.closest('[data-agloop]'); if (st) { if (st.disabled) return; st.disabled = true; const r = await agSend({ do: 'loop', agent: st.dataset.agof, loop: st.dataset.agloop, clock: new Date().getTimezoneOffset() }); if (r) toast(Tx('SayItRunsFromNowOnAndWhatItFindsComesInMessages3hwy', "It runs from now on, and what it finds comes in {Messages}")); return agAgain(); } }
     { const ed = e.target.closest('[data-agedit]'); if (ed) { e.preventDefault(); return act('editEntity', { k: 'entity', entity: ed.dataset.agedit }); } }      // its name, its picture and what it is for: the entity editor, as for any entity
     // an AI model of theirs for whoever asks it, or no longer
-    { const b = e.target.closest('[data-aggive]'), a = ag.data; if (a && b) { const on = b.getAttribute('aria-pressed') !== 'true', m = a.gives.models.find(x => x.handle === b.dataset.aggive); if (b.disabled) return;
+    { const b = e.target.closest('[data-aggive]'), a = ag.data; if (a && b) { const on = b.getAttribute('aria-pressed') !== 'true', m = a.gives.models.find(x => x.handle === b.dataset.aggive);
       if (!(await (on ? sure(Tx('SayAnswerWhoeverAsksWithYour5ax1', "Answer whoever asks {} with your {}?", a.name, m.name), Tx('SayYesIPay7nax', "Yes, I pay"), Tx('SayItCostsYouUpToUSInAny30DaysAndYouCanReadWhat8uzw', "It costs you up to US${} in any 30 days, and you can read what they ask and what it answers.", n(a.gives.cap)), true)
         : sure(a.gives.models.filter(x => x.on).length > 1 ? Tx('SayAnswerOthersWithYourNoMore4u9q', "Answer others with your {} no more?", m.name) : Tx('SayAnswerOthersWithYourNoMoreWhoeverHasNoAIMode1iv3', "Answer others with your {} no more? Whoever has no {AI model} of their own is then not answered by {}.", m.name, a.name), Tx('SayRemove', "Remove"))))) return;
-      b.disabled = true; const r = await agSend({ do: 'gives', agent: a.handle, model: m.handle, on }); if (r) toast(W('Updated')); return agAgain(); } }
+      return void flipTell(b, agSays({ do: 'gives', agent: a.handle, model: m.handle, on })); } }
     const save = e.target.closest('[data-agusesave]'), off = e.target.closest('[data-agspaceoff]');
     if (ag.data && save) { const box = save.closest('[data-aguses]'); save.disabled = true;
       const r = await agSend({ do: 'uses', agent: box.dataset.aguses, only: box.querySelector('[data-agonly]').checked, connections: [...box.querySelectorAll('[data-aguse]:checked')].map(x => x.dataset.aguse) }); if (r) { ag.open = ''; toast(r.interactions ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed")); } return agAgain(); }
     if (ag.data && off) { if (!(await sure(Tx('SayShareItNoMoreWithThatSpaceItsMembersCanThenN9x6j', "Share it no more with that {space}? Its {members} can then no longer ask it."), Tx('SayRemove', "Remove")))) return;
-      off.disabled = true; await agSend({ do: 'space', agent: off.dataset.agof, space: off.dataset.agspaceoff, on: false }); return agAgain(); }
+      return void goneTell(off.parentElement, agSays({ do: 'space', agent: off.dataset.agof, space: off.dataset.agspaceoff, on: false })); }
     const all = e.target.closest('[data-agoffer]'); if (ag.data && all) { const group = all.closest('.agr').querySelector('[data-agall]').value; if (!group) return toast(Tx('SayChooseACategory', "Choose a category")); all.disabled = true; await adOffer(all.dataset.agoffer, group); return agAgain(); }
     const nb = e.target.closest('[data-agnb]'), notes = e.target.closest('[data-agnotes]'), rm = e.target.closest('[data-agremove]');
     if (!ag.data || !(nb || notes || rm)) return;
     e.preventDefault();
     const a = ag.data;
     if (notes) return agNotes(a);
-    if (nb) { if (nb.disabled) return; nb.disabled = true; const r = await agSend({ do: 'notebook', agent: a.handle, on: !a.notebook.on }); if (r) toast(a.notebook.on ? Tx('SayItKeepsNoNotebookNow', "It keeps no {notebook} now") : Tx('SayItKeepsANotebookFromItsNextAnswer', "It keeps {a notebook} from its next answer")); return agAgain(); }
+    if (nb) { const on = !standsAs(nb); return void flipTell(nb, agSays({ do: 'notebook', agent: a.handle, on }, on ? Tx('SayItKeepsANotebookFromItsNextAnswer', "It keeps {a notebook} from its next answer") : Tx('SayItKeepsNoNotebookNow', "It keeps no {notebook} now"))); }
     if (rm) { const first = await agSend({ do: 'remove', agent: a.handle }); if (!first) return;
       if (first.ask && !(await sure(first.ask, Tx('SayRemove', "Remove")))) return;
       const r = first.ask ? await agSend({ do: 'remove', agent: a.handle, confirmed: true }) : first; if (r && r.ok) { toast(Tx('SayIsRemoved588l', "{} is removed", a.name)); return go(urlOf('customagents')); } }
@@ -178,11 +180,9 @@
     if (only) { const box = only.closest('[data-aguses]'); ag.open = box.dataset.aguses; box.querySelector('.agcs').hidden = !only.checked; return; }
     if (space && space.value) { const t = ag.data && ag.data.opens.find(x => x.handle === space.value);
       if (!t || !(await sure(Tx('SayLetTheMembersOfAskThisAgent44sd', "Let the {members} of {} ask this {agent}?", t.name), Tx('SayShareIt', "Share it"), Tx('SayEachOfThemIsAnsweredWithAnAIModelOfTheirOwnO52tq', "Each of them is answered with {an AI model} of their own, or with one shared with the {space}. Of its {context} they are told only what the readers of the answer may read.")))) { space.value = ''; return; }
-      space.disabled = true; await agSend({ do: 'space', agent: space.dataset.agspace, space: t.handle, on: true }); return agAgain(); }
+      return void flipTell(space, agSays({ do: 'space', agent: space.dataset.agspace, space: t.handle, on: true })); }
     const sel = e.target.closest && e.target.closest('[data-agmodel]'); if (!sel) return;
-    sel.disabled = true; const r = await agSend({ do: 'model', agent: sel.dataset.agmodel, to: sel.value });
-    if (r) toast(W('Updated')); else sel.value = sel.dataset.was;
-    return agAgain();
+    flipTell(sel, agSays({ do: 'model', agent: sel.dataset.agmodel, to: sel.value }));
   });
   document.addEventListener('submit', async e => {
     const lim = e.target.matches && e.target.matches('form[data-aglimit], form[data-aggmost]') ? e.target : null;

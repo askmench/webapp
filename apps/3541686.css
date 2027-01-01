@@ -38,7 +38,6 @@
 .chatf i { position: absolute; inset: auto 0 0; font-size: 11px; text-align: center; background: rgba(0,0,0,.5); color: #fff; font-style: normal; }
 .chatf button { position: absolute; top: 2px; right: 2px; border: 0; border-radius: 50%; width: 20px; height: 20px; padding: 0; background: rgba(0,0,0,.6); color: #fff; display: grid; place-items: center; cursor: pointer; }
 .chatf button .ic { width: 10px; height: 10px; fill: currentColor; }
-@media (max-width: 690px) { .chatsend { bottom: calc(52px + env(safe-area-inset-bottom)); } }      /* above the tab bar */
 .msgtask { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 4px; padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink); font-size: 12px; font-weight: 700; }
 .msgtask svg, .msgtask i { width: 12px; height: 12px; font-size: 12px; }
 .mmain { min-width: 0; display: flex; flex-direction: column; }
@@ -101,6 +100,7 @@
 @media (max-width: 690px) { .inhead { position: static; } .inreply { flex-wrap: wrap; } }
 /* a thread of texts, calls or chat messages is answered from here: the words, then what it is sent through and the buttons */
 .insend { margin: auto 0 0; padding: 10px 16px 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; position: sticky; bottom: 0; background: var(--bg); }
+@media (max-width: 690px) { .chatsend, .insend { bottom: calc(52px + env(safe-area-inset-bottom)); } }      /* above the tab bar */
 .insend textarea.field { resize: vertical; min-height: 46px; max-height: 40vh; }
 .insendrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .insway { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }

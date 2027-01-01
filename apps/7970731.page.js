@@ -51,13 +51,12 @@
   }
   const hfDraw = () => { const box = document.querySelector('[data-hflist]'); if (box) box.innerHTML = hfList(); }; narrows('homefile', { in: hf, redraw: hfDraw, keys: { q: { when: () => !onOf(route()[1]).entity && hfView() !== 'questions' } } });
   document.addEventListener('input', e => { if (e.target.matches && e.target.matches('[data-hffind]')) { hf.q = e.target.value; hfDraw(); } });
-  const hfDo = async (b, body) => { if (b) b.disabled = true; const r = await post('/api/homefile', body); if (!r || !r.ok) { if (b) b.disabled = false; toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return false; } await render(); return true; };
-  document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('[data-hfneed]'); if (s) hfDo(s, { do: 'need', field: s.dataset.hfneed, is: s.value }); });
+  document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('[data-hfneed]'); if (s) flipTell(s, { to: '/api/homefile', body: { do: 'need', field: s.dataset.hfneed, is: s.value } }); });
   document.addEventListener('click', e => {
     const at = s => e.target.closest && e.target.closest(s), home = () => (document.querySelector('[data-hfhome]') || { dataset: {} }).dataset.hfhome, field = i => hf.data.fields[Number(i)].h; let b;
     if ((b = at('[data-hfall]'))) { hf.all.add(b.dataset.hfall); document.querySelector('[data-hflist]').innerHTML = hfList(); } else if ((b = at('[data-hflong]')) && !String(getSelection())) b.toggleAttribute('data-whole');
-    else if ((b = at('[data-hfno]'))) hfDo(b, { do: 'needless', home: home(), field: field(b.dataset.hfno), on: true }); else if ((b = at('[data-hfyes]'))) hfDo(b, { do: 'needless', home: home(), field: field(b.dataset.hfyes), on: false });
-    else if ((b = at('[data-hflooked]'))) hfDo(b, { do: 'looked', home: home(), on: !!b.dataset.hflooked });
+    else if ((b = at('[data-hfno], [data-hfyes]'))) { const no = b.dataset.hfno !== undefined; goneTell(no ? b.closest('li') : b, { to: '/api/homefile', body: { do: 'needless', home: home(), field: field(no ? b.dataset.hfno : b.dataset.hfyes), on: no } }); }
+    else if ((b = at('[data-hflooked]'))) goneTell(b, { to: '/api/homefile', body: { do: 'looked', home: home(), on: !!b.dataset.hflooked } });
   });
   // what was missing is written: it goes to the PMS the way every change of a listing does (Editor), and stands here as soon as it is on its way
   document.addEventListener('submit', async e => {

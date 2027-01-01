@@ -96,12 +96,12 @@ module.exports = (readers, { pulse = () => '', now = () => Date.now(), ready = R
       Object.assign(x, { from, took: now() - from, v: Number.isFinite(n) && n >= 0 ? Math.round(n) : null, made });
     }
     for (let i = 0; i < LANES; i++) (async () => { while (queue.length) await queue.shift()(); })();
-    // one that takes long keeps no other waiting: it is given as it was, or not yet, and `again` says when to ask once more
+    // one that takes long keeps no other waiting: it is given as it was, or not yet (`late` names it), and `again` says when to ask once more
     const all = Promise.all(each.map(({ x }) => x.run)); let late;
     if (whole) await all; else { await Promise.race([all, new Promise(r => { late = setTimeout(r, ready); })]); clearTimeout(late); }
-    const v = lists.v + listed().length, words = () => ({ ...Object.fromEntries(listed().map(k => [k, Sx('SayWhatThisAppListsForYou', "What this {app} lists for you")])), ...Object.fromEntries([...lists.of].map(([k, c]) => [k, c.name])) });
+    const late$ = want.filter(([, a]) => nums.get(a.id).x.run).map(([k]) => k), v = lists.v + listed().length, words = () => ({ ...Object.fromEntries(listed().map(k => [k, Sx('SayWhatThisAppListsForYou', "What this {app} lists for you")])), ...Object.fromEntries([...lists.of].map(([k, c]) => [k, c.name])) });
     return { counts: Object.fromEntries(want.map(([k, a]) => [k, nums.get(a.id).x.v]).filter(([, v]) => v !== undefined)), made: Object.fromEntries(want.map(([k, a]) => [k, nums.get(a.id).x.made]).filter(([, m]) => m)), kinds: Object.fromEntries(want.map(([k, a]) => [k, a.kind])), ...(said === v ? {} : { said: v, means: words() }),
-      mark: mark(me.id), again: Math.round(Math.max(READY * 2, Math.min(MINUTE, ...each.map(({ a, x }) => x.run ? (now() - x.began) / 2 : due(m, a, x) - now())))) };
+      late: late$.length ? late$ : undefined, mark: mark(me.id), again: Math.round(Math.max(READY * 2, Math.min(MINUTE, ...each.map(({ a, x }) => x.run ? (now() - x.began) / 2 : due(m, a, x) - now())))) };
   }
   // what stands in the lists and this server cannot count, and of these pages the ones that say neither what their number is nor that they have none
   const lacks = pages => ({ counts: lists.counts.size, unknown: [...lists.counts.values()].filter(c => !how.has(c.born)).map(c => c.handle), silent: pages.filter(p => !number(p) && !lists.none.has(p)) });

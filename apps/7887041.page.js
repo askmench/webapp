@@ -16,7 +16,7 @@
       : state === 'now' ? ['robot', x.kind === 'check' ? Hx('SayIsCheckingThisAnswer3ulz', "{} is checking this answer…", name) : Hx('SayIsAnswering5qcj', "{} is answering…", name), to(x.intent)]
       : state === 'failed' ? ['triangle-exclamation', aiMissed(x), to(x.intent), x.again ? '<p><button type="button" class="btn small line" data-aiagain="' + esc(x.intent.hashtag) + '">' + Hx('SayAskAgain', "Ask again") + '</button></p>' : '']
       : ['robot', Hx('SayAnswered6ay1', "{} answered", name), to(x.answer)];
-    return '<li><a href="' + esc(href) + '"><span class="nic">' + (ic[0] === '<' ? ic : icon(ic)) + '</span><span class="nmid"><span>' + says + '</span>' + (about ? '<span class="ntext">' + titled(about) + '</span>' : '') + '</span><span class="dim nwhen">' + (x.at ? ago(x.at) : '') + '</span></a>' + (more ? '<div class="wkmore">' + more + '</div>' : '') + '</li>';
+    return '<li data-wk="' + esc([state, x.kind, x.space ? x.space.handle : '', (x.who || x.intent || x.answer || {}).handle || (x.intent || x.answer || {}).hashtag || x.app || ''].join('/')) + '"><a href="' + esc(href) + '"><span class="nic">' + (ic[0] === '<' ? ic : icon(ic)) + '</span><span class="nmid"><span>' + says + '</span>' + (about ? '<span class="ntext">' + titled(about) + '</span>' : '') + '</span><span class="dim nwhen">' + (x.at ? ago(x.at) : '') + '</span></a>' + (more ? '<div class="wkmore">' + more + '</div>' : '') + '</li>';
   }
   views.atwork = async () => {
     document.title = W('AtWork') + ' | ' + SITE.name; if (!ME) return signInFirst();
@@ -58,7 +58,5 @@
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-workjoin]'); if (!b) return;
     e.preventDefault(); const no = b.dataset.workjoin === 'decline'; if (no && !(await sure(Tx('SayDecline6tyl', "Decline {}?", b.dataset.name), Tx('SayDecline', "Decline")))) return;
-    b.disabled = true; const r = await post('/api/spaces', { do: b.dataset.workjoin, space: b.dataset.space, member: b.dataset.who, ...(no ? { confirmed: true } : {}) }).catch(() => null);
-    if (!r || !r.ok) { b.disabled = false; return toast((r && (r.error || r.ask)) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    render();
+    goneTell(b.closest('[data-wk]') || b.parentElement, { to: '/api/spaces', body: { do: b.dataset.workjoin, space: b.dataset.space, member: b.dataset.who, ...(no ? { confirmed: true } : {}) }, no: r => { if (r && !r.error && r.ask) toast(r.ask); return !!(r && !r.error && r.ask); } });
   });

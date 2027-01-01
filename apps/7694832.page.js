@@ -48,9 +48,7 @@
     if (open) { if (open.disabled) return; open.disabled = true; const r = await get('/api/modelarena?intent=' + encodeURIComponent(open.dataset.maopen)).catch(() => null);
       if (!r || !r.ok || !r.one) { open.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
       ma.one = r.one; await maAgain(); return window.scrollTo(0, 0); }
-    if (best) { if (best.disabled) return; best.disabled = true; const r = await post('/api/ai/best', { intent: best.dataset.mabest }).catch(() => null);
-      if (!r || !r.ok) { best.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
-      return maAgain(); }
+    if (best) return void chooseTell(best, $('main').querySelectorAll('[data-mabest]'), { back: true, stays: true, to: '/api/ai/best', body: { intent: best.dataset.mabest }, yes: () => maAgain() });
     // a review of one answer, or a consensus of them all: a reply its member writes and publishes, with the command referenced. Nothing is asked until then
     const cmd = review ? ma.data.commands.review : ma.data.commands.consensus; if (!cmd) return;
     return composer({ text: '\n+#' + (review ? review.dataset.mareview : consensus.dataset.maconsensus) + '\n@' + cmd.handle, atStart: true });

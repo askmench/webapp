@@ -25,7 +25,7 @@
       box.textContent = [r.password, r.notes].filter(Boolean).join('\n'); box.hidden = false; b.textContent = Tx('SayHide', "Hide");
       setTimeout(() => { if (!box.hidden) { box.hidden = true; box.textContent = ''; b.textContent = Tx('SayShow', "Show"); } }, 30000); return; }
     if (e.target.closest('[data-vdrop]')) { if (!(await sure(Tx('SayRemoveFromYourVault18sc', "Remove {} from your {vault}?", x.title), Tx('SayRemoveIt', "Remove it"), Tx('SayItCannotBeBroughtBackFromHere85p8', "It cannot be brought back from here.")))) return;
-      const r = await vaultSend({ remove: x.id }); if (r) { vaultPaint(r); toast(Tx('SayRemovedFromYourVault', "Removed from your {vault}")); } }
+      goneTell(li, { stays: true, to: '/api/vault', body: { remove: x.id }, says: Tx('SayRemovedFromYourVault', "Removed from your {vault}"), yes: r => vaultPaint(r) }); }
   });
   // the ones that fit what is typed; where none does, that is said (page/narrow.js). In Drive too, whose folder Credentials this is
   function vaultFit() {

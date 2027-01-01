@@ -63,7 +63,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   });
   await test('one that takes long keeps no other waiting: the page is told when to ask again, and At Work waits for all of them', async () => {
     let go; const mc = menucount({ CountIntentsSaved: async () => 3, CountTasksOpen: () => new Promise(r => { go = () => r(7); }) }, { ready: 25 }), first = await mc.read(site, me, 'saved,tasks', day);
-    assert.deepStrictEqual(first.counts, { saved: 3 }); assert.ok(first.again >= 240 && first.again < 5000, String(first.again)); const whole = mc.read(site, me, 'saved,tasks', day, { whole: true }); go();
+    assert.deepStrictEqual([first.counts, first.late], [{ saved: 3 }, ['tasks']], 'the one that is still being counted is said to be'); assert.ok(first.again >= 240 && first.again < 5000, String(first.again)); const whole = mc.read(site, me, 'saved,tasks', day, { whole: true }); go();
     assert.deepStrictEqual((await whole).counts, { saved: 3, tasks: 7 }); assert.ok((await mc.read(site, me, 'saved,tasks', day)).again > 50000, 'nothing is due, and the page is told to ask at once');
   });
   await test('the quickest are counted first, so that a number that takes long is not waited for by the one that was pressed', async () => {
@@ -85,7 +85,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     const names = (code, from) => [...code.slice(code.indexOf(from), code.indexOf(']', code.indexOf(from))).matchAll(/'([^']+)'/g)].map(m => m[1]), still = [...names(server, 'const UNSAID = new Set(['), ...names(server, 'const STILL = new Set([')];      // (each is a door: doors.test.js)
     assert.ok(still.length > 8 && !still.some(k => ['act', 'react', 'intents', 'messages', 'tasks', 'spaces', 'manage', 'leftmenu', 'pins', 'vault'].includes(k)));
     assert.ok(/!STILL\.has\(door\.name\)[^\n]*countAnew\(me\)/.test(server) && /function countAnew\(me\) \{[^\n]* menuCount\.wrote\(me\);/.test(server));
-    const page = fs.readFileSync(path.join(__dirname, '..', 'page', 'start.js'), 'utf8'); assert.ok(/if \(STILL\.has\(door\.name\)\) res\.setHeader\('x-mench-still', '1'\);/.test(server) && /if \(!got\.headers\.get\('x-mench-still'\)\) menuNums\(\);/.test(page), 'the answer says that nothing changed a number, and the page asks for its numbers after everything else it writes');
+    const page = fs.readFileSync(path.join(__dirname, '..', 'page', 'start.js'), 'utf8'); assert.ok(/if \(STILL\.has\(door\.name\)\) res\.setHeader\('x-mench-still', '1'\);/.test(server) && /if \(!got\.headers\.get\('x-mench-still'\)\) \{[^}]* setTimeout\(menuNums\); \}/.test(page), 'the answer says that nothing changed a number, and the page asks for its numbers after everything else it writes');
   });
   await test('read from Mench: an app shows the number it was placed under last, and a number placed in the other list as well is of that one', async () => {
     const E = { 1: 'NumbersThatWait', 2: 'NumbersOfHowMany', 3: 'AppsWithoutANumber', 10: 'CountTasksOpen', 11: 'CountIntentsSaved', 12: 'CountSunnyDays', 20: 'Tasks', 21: 'Saved', 22: 'Stats' }, of = [[2, 10, 99], [1, 10, 100], [2, 11, 101], [2, 12, 102], [10, 20, 103], [11, 21, 104], [12, 21, 105], [3, 22, 106]];

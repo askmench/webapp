@@ -10,12 +10,16 @@
     e.preventDefault();
     if (open) { const l = of(open.dataset.loopbook), b = l && l.notebook.books[Number(open.dataset.i)]; return b ? late('agBook', { name: (l.title || '#' + l.hashtag) + ', ' + b.app.name, text: b.text, form: 'data-loopnsave="' + esc(l.hashtag) + '" data-app="' + esc(b.app.handle) + '"',
       hint: Hx('SayWhatItReportedWhatItLearnedWhatIsPendingYour7lot', "What it reported, what it learned, what is pending. Your words stand until its next run, which starts from them. Emptied, it starts again from nothing.") }) : undefined; }
-    const l = of(sw.dataset.loopbookon), on = !!(l && l.notebook.on); if (!l || sw.disabled) return;
+    const l = of(sw.dataset.loopbookon), on = !!(l && l.notebook.on); if (!l) return;
     if (on && l.notebook.books.length && !(await sure(Tx('SayTurnTheNotebookOffWhatItWroteDownIsLetGoOf0ybn', "Turn the {notebook} off? What it wrote down is let go of."), Tx('SayTurnItOff', "Turn it off")))) return;
-    sw.disabled = true; const r = await post('/api/loops/notebook', { hashtag: l.hashtag, on: !on }).catch(() => null);
-    if (!r || !r.ok) { sw.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    toast(on ? Tx('SayItKeepsNoNotebookNow', "It keeps no {notebook} now") : Tx('SayItKeepsANotebookFromItsNextRun', "It keeps {a notebook} from its next run")); loopFill();
+    toast(on ? Tx('SayItKeepsNoNotebookNow', "It keeps no {notebook} now") : Tx('SayItKeepsANotebookFromItsNextRun', "It keeps {a notebook} from its next run"));
+    loopTell(l, { notebook: { ...l.notebook, on: !on } }, { to: '/api/loops/notebook', body: { hashtag: l.hashtag, on: !on }, yes: loopFill });
   });
+  // What is changed of the loop on the page shows at once (atOnce, page/atonce.js). Its history is drawn by its own code (loopViewsLoad) and stays as it is
+  function loopTell(l, now, c) {
+    const [part] = Object.keys(now), was = { [part]: l[part], woken: l.woken };
+    return atOnce({ on: 'loop/' + l.hashtag, part, show: is => { Object.assign(l, is ? now : was); const box = $('loopat'); if (box && (loopsNow.loops || []).includes(l)) drawIn(box, loopsNow.html = loopPanel(l)); }, ...c });
+  }
   document.addEventListener('submit', async e => {
     const f = e.target.matches && e.target.matches('form[data-loopnsave]') ? e.target : null; if (!f) return;
     e.preventDefault(); const btn = f.querySelector('button.btn:not(.line)'), msg = f.querySelector('[data-msg]'); if (btn.disabled) return; btn.disabled = true; msg.textContent = '';
@@ -69,10 +73,8 @@
     const tag = (stop || go).dataset.looppause || (stop || go).dataset.loopgo;
     // pausing stops something that runs, so it is asked once more; setting it going again is not
     if (stop && !(await sure(Tx('SayPause982m', "Pause #{}?", tag), Tx('SayPauseIt', "Pause it"), Tx('SayItWillNotRunWhenItsTimeComesUntilYouResumeIt8yjt', "It will not run when its time comes until you resume it. Running it by hand still works, and its runs stay listed.")))) return;
-    (stop || go).disabled = true;
-    const r = await post('/api/loops/pause', { hashtag: tag, pause: !!stop }).catch(() => null);
-    if (!r || !r.ok) { (stop || go).disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    toast(stop ? Tx('SayPaused', "Paused") : Tx('SayItRunsOnItsTimesAgain', "It runs on its times again")); loopFill(); beat();
+    const l = (loopsNow.loops || []).find(x => x.hashtag === tag); if (!l) return; toast(stop ? Tx('SayPaused', "Paused") : Tx('SayItRunsOnItsTimesAgain', "It runs on its times again"));
+    loopTell(l, { paused: stop ? { at: new Date().toISOString(), by: ME.handle } : undefined, woken: !stop }, { to: '/api/loops/pause', body: { hashtag: tag, pause: !!stop }, yes: () => { loopFill(); beat(); } });
   });
   /* A new loop: an intent with what makes it one in place, its first line left to its writer. It is a skill, it says when it runs, and it asks their default AI model. How often it runs is chosen under the words, by the clock of whoever
      writes it (@LoopTimes): the line of the loop says it in UTC, as every loop's does, and is written anew with each choice (loopSpec), or, where their AI model wrote it out, the choice follows the line (loopWhenIs). Another app begins one that does a work of its own: `says` is its first line, and `lines` what stands under its times in place of that model: what it references, whom it is given to, whom it is kept to; `at` is when it runs */
@@ -113,7 +115,7 @@
   async function loopFill() {
     const box = $('loopat'); if (!box) return;
     const tag = box.dataset.loop, r = await get('/api/loops?of=' + encodeURIComponent(tag)).catch(() => null), l = r && (r.loops || [])[0], other = r && (r.others || [])[0]; if (!box.isConnected || !r) return;
-    if (l) { loopsNow = { app: r.app || null, open: {}, asked: loopsNow.asked, loops: [l], tag, html: '' }; box.innerHTML = loopsNow.html = loopPanel(l); if (l.views[0]) loopViewsLoad(box, 'auto'); }      // (its history opens on the runs that said something)
+    if (l) { loopsNow = { app: r.app || null, open: {}, asked: loopsNow.asked, loops: [l], tag, html: '' }; drawIn(box, loopsNow.html = loopPanel(l)); if (l.views[0]) loopViewsLoad(box, 'auto'); }      // (its history opens on the runs that said something)
     else if (other && other.why === 'model') box.innerHTML = '<p class="dim">' + Hx('SayWrittenByAnAIModelSoItNeverRuns0umf', "Written by {an AI model}, so it never runs") + '</p>';
     box.hidden = !box.innerHTML;
   }
@@ -132,10 +134,10 @@
   const loopFor = ({ tag, title, who = [], space = '' }) => loopAdd({ says: who.length ? Tx('SayAskHowFarThisIsUntilItIsDone04av', "Ask {} how far this is, until it is done: {}", who.map(h => '@' + h).join(', '), title) : Tx('SaySeeToThisUntilItIsDone8eef', "See to this until it is done: {}", title), lines: ['@' + H('DefaultAI'), '#' + tag, ...(space ? [space] : [...(ME ? [ME.handle] : []), ...who]).map(h => ';@' + h)] });      // (read by whoever is in that space, else by its writer and whom it asks: what it says names a task or a goal that may be kept to a few)
   document.addEventListener('click', e => { const b = e.target.closest('[data-loopfor]'); if (!b) return; e.preventDefault(); loopFor(JSON.parse(b.dataset.loopfor)); });
   function loopPanel(l) {
-    const tag = esc(l.hashtag), views = '<section class="lviews" data-lviews>' + loopViewsHTML(l, '', l.views, l.more, l.count) + '</section>'; if (l.ours) return bgStands(l) + views;
+    const tag = esc(l.hashtag), views = '<section class="lviews" data-lviews data-own>' + loopViewsHTML(l, '', l.views, l.more, l.count) + '</section>'; if (l.ours) return bgStands(l) + views;
     const when = '<p class="lwhen">' + pic('Loops', 'arrows-rotate') + (l.ok ? (l.cron ? '<b title="' + esc(l.cron) + '">' + esc(loopOften(l)) + '</b>' : '') + (l.starts || []).map(e => '<a class="lstart" href="/@' + esc(e.handle) + '" data-glance="@' + esc(e.handle) + '">' + coverIcon(e.cover, 'bolt') + '<span>' + esc(e.name) + '</span></a>').join('')
           + (l.paused ? '<span class="lpaused">' + icon('pause') + '<span>' + Hx('SayPausedByItDoesNotRunUntilItIsResumed65uz', "Paused {} by {}: it does not run until it is resumed", esc(loopWhen(l.paused.at)), '<a href="/@' + esc(l.paused.by) + '">@' + esc(l.paused.by) + '</a>') + '</span></span>'
-            : l.next ? '<span class="dim">' + Hx('SayNext6klq', "Next: {}", esc(loopWhen(l.next))) + ' (' + Hx('SayIn2tg4', "in {}", esc(loopUntil(l.next))) + ')</span>' : l.cron ? '<span class="dim">' + Hx('SayItHasNoNextTime', "It has no next time") + '</span>' : '')
+            : l.next ? '<span class="dim">' + Hx('SayNext6klq', "Next: {}", esc(loopWhen(l.next))) + ' (' + Hx('SayIn2tg4', "in {}", esc(loopUntil(l.next))) + ')</span>' : l.cron && !l.woken ? '<span class="dim">' + Hx('SayItHasNoNextTime', "It has no next time") + '</span>' : '')
         : '<code>' + esc(l.cron) + '</code><span class="bad">' + Hx('SayItSaysNeitherWhenItRunsAsFiveCronFieldsNorWh0vgg', "It says neither when it runs, as five cron fields, nor what starts it, so it does not run") + '</span>') + '</p>';
     const does = !l.ok ? '' : '<p class="lbtns"><button type="button" class="btn small" data-looprun="' + tag + '">' + pic('RunLoopNow', 'play') + '<span>' + esc(W('RunLoopNow')) + '</span></button>' + (l.paused ? '<button type="button" class="btn small line" data-loopgo="' + tag + '">' + pic('ResumeLoop', 'play') + '<span>' + esc(W('ResumeLoop')) + '</span></button>' : '<button type="button" class="btn small line" data-looppause="' + tag + '">' + pic('PauseLoop', 'pause') + '<span>' + esc(W('PauseLoop')) + '</span></button>') + '</p>';
     const asks = '<p class="lasks">' + (l.asks.length ? l.asks.map(a => '<a class="lask" href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + avatar(a, 's') + '<span>' + esc(a.name) + '</span></a>').join('') : '<span class="dim">' + Hx('SayItReferencesNoAIModelSoARunAsksNobody5qki', "It references no {AI model}, so a run asks nobody.") + '</span>') + '</p>';

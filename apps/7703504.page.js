@@ -85,8 +85,6 @@
   document.addEventListener('click', async e => {
     if (!e.target.closest) return; const says = e.target.closest('[data-exsays]');
     if (e.target.closest('[data-exsign]')) { e.preventDefault(); const a = $('examt'), t = a.value.trim().replace(/[\u2212\u2013\u2014]/g, '-'); a.value = ex.amount = t.startsWith('-') ? t.slice(1) : '-' + t; $('exdoes').innerHTML = exDoes(); return a.focus(); }
-    if (!says) return; e.preventDefault(); const row = says.closest('tr'), all = [...row.querySelectorAll('[data-exsays]')]; for (const b of all) b.disabled = true;
-    const r = await post('/api/expenses', { do: 'decide', space: says.dataset.exspace, item: says.dataset.item, to: says.dataset.exsays }).catch(() => null);
-    if (!r || !r.ok) { for (const b of all) b.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); } toast(says.dataset.exsays === 'approve' ? Tx('SayApproved', "Approved") : Tx('SayDeclined', "Declined")); render();
+    if (!says) return; e.preventDefault(); goneTell(says.parentElement, { to: '/api/expenses', body: { do: 'decide', space: says.dataset.exspace, item: says.dataset.item, to: says.dataset.exsays }, says: says.dataset.exsays === 'approve' ? Tx('SayApproved', "Approved") : Tx('SayDeclined', "Declined") });
   });
   document.addEventListener('submit', e => { if (e.target.dataset && e.target.dataset.exgo) { e.preventDefault(); exSubmit(e.target); } });

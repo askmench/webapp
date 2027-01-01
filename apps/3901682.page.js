@@ -21,10 +21,8 @@
     if (done) { apiFresh = null; return render(); }
     if (drop) {
       if (!(await sure(drop.dataset.ask, drop.dataset.word))) return;
-      const r = await post('/api/keys/' + encodeURIComponent(drop.dataset.keydrop) + '/remove', {}).catch(() => null);
-      if (!r || !r.ok) return toast((r && r.error) || drop.dataset.failed);
-      if (apiFresh && apiFresh.id === drop.dataset.keydrop) apiFresh = null;
-      return render();
+      const id = drop.dataset.keydrop, { failed } = drop.dataset;
+      return void goneTell(drop.closest('li') || drop, { to: '/api/keys/' + encodeURIComponent(id) + '/remove', body: {}, yes: () => { if (apiFresh && apiFresh.id === id) apiFresh = null; }, no: r => { toast((r && r.error) || failed); return true; } });
     }
   });
 

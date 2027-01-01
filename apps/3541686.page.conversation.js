@@ -9,14 +9,14 @@
     const staff = r.staff && r.staff.length > 1 ? '<label class="inassign" title="' + esc(W('MessagesAssignTo')) + '">' + pic('MessagesAssignTo', 'user') + '<select data-inassign="' + tag + '" aria-label="' + esc(W('MessagesAssignTo')) + '"><option value="">' + (r.assigned ? Hx('SayNoOne', "No one") : esc(W('MessagesAssignTo'))) + '</option>'
       + r.staff.map(t => '<option value="' + esc(t.handle) + '"' + (r.assigned && r.assigned.handle === t.handle ? ' selected' : '') + '>' + esc(t.name) + (t.job ? ' · ' + esc(t.job) : '') + '</option>').join('') + '</select></label>' : '';
     const item = ({ key: k, name, cover }) => k === 'read' ? btn(r.read ? 'unread' : 'read', r.read, r.read ? 'eye' : 'eye-slash', cover, r.read ? Tx('SayMarkAsUnread', "Mark as unread") : Tx('SayMarkAsRead', "Mark as read"))
-      : k === 'snooze' ? '<span class="indrop"><button type="button" class="inact' + (r.snoozed ? ' on' : '') + '" data-indrop="snooze" aria-haspopup="true" aria-expanded="false" title="' + esc(r.snoozed ? Tx('SaySnoozedUntil3mhs', "Snoozed until {}", whenSaid(r.snoozed)) : name) + '" aria-label="' + esc(name) + '">' + coverIcon(cover, 'clock') + '</button><div class="indropmenu" role="menu" hidden>'
+      : k === 'snooze' ? '<span class="indrop"><button type="button" class="inact' + (r.snoozed ? ' on' : '') + '" data-indrop="snooze" aria-haspopup="true" aria-expanded="' + (chatState.drop === 'snooze') + '" title="' + esc(r.snoozed ? Tx('SaySnoozedUntil3mhs', "Snoozed until {}", whenSaid(r.snoozed)) : name) + '" aria-label="' + esc(name) + '">' + coverIcon(cover, 'clock') + '</button><div class="indropmenu" role="menu"' + (chatState.drop === 'snooze' ? '' : ' hidden') + '>'
           + (r.snoozed ? '<button type="button" role="menuitem" data-inact="unsnooze" data-tag="' + tag + '"><b>' + Hx('SayEndTheSnooze', "End the snooze") + '</b><small>' + Hx('SaySnoozedUntil3mhs', "Snoozed until {}", esc(whenSaid(r.snoozed))) + '</small></button>' : '')
           + menuPairs('MessagesSnooze').map(([hours, said]) => Number(hours) > 0 ? '<button type="button" role="menuitem" data-insnooze="' + hours + '" data-tag="' + tag + '"><span>' + said + '</span><small>' + esc(whenSaid(new Date(Date.now() + hours * 36e5).toISOString())) + '</small></button>'
             : '<form class="insnoozeat" data-insnoozeat="' + tag + '"><label><span>' + said + '</span><input type="datetime-local" name="at" required min="' + esc(new Date(Date.now() - new Date().getTimezoneOffset() * 6e4 + 6e4).toISOString().slice(0, 16)) + '"></label><button class="btn small">' + esc(W('MessagesSnooze')) + '</button></form>').join('') + '</div></span>'
       : k === 'priority' ? btn(r.priority ? 'unpriority' : 'priority', r.priority, 'flag', cover, r.priority ? Tx('SayNotAPriority', "Not a priority") : name)
       : k === 'star' ? btn(r.starred ? 'unstar' : 'star', r.starred, 'star', cover, r.starred ? Tx('SayUnstar', "Unstar") : name)
       : k === 'done' ? (over => '<button type="button" class="inact indoneb' + (over ? ' on' : '') + '" data-indone="' + tag + '" data-on="' + (over ? '0' : '1') + '" aria-pressed="' + over + '" title="' + esc(over ? Tx('SayMarkAsPending', "Mark as pending") : name) + '" aria-label="' + esc(over ? Tx('SayMarkAsPending', "Mark as pending") : name) + '">' + coverIcon(cover, 'check') + '</button>')(!!r.done && !r.snoozed)
-      : '<span class="indrop"><button type="button" class="inact" data-indrop="more" aria-haspopup="true" aria-expanded="false" title="' + esc(name) + '" aria-label="' + esc(name) + '">' + coverIcon(cover, 'bars') + '</button><div class="indropmenu wide" role="menu" hidden>'
+      : '<span class="indrop"><button type="button" class="inact" data-indrop="more" aria-haspopup="true" aria-expanded="' + (chatState.drop === 'more') + '" title="' + esc(name) + '" aria-label="' + esc(name) + '">' + coverIcon(cover, 'bars') + '</button><div class="indropmenu wide" role="menu"' + (chatState.drop === 'more' ? '' : ' hidden') + '>'
           + menuChoices('MessagesOnly').map(e => '<button type="button" role="menuitemradio" aria-checked="' + (chatState.only === e.key) + '" data-inonly="' + e.key + '">' + (chatState.only === e.key ? icon('check') : coverIcon(e.cover, 'circle')) + '<span>' + esc(e.name) + '</span></button>').join('')
           + (r.own ? '' : '<button type="button" role="menuitem" data-insum="' + tag + '">' + pic('MessagesSummarize', 'list-check') + '<span>' + esc(W('MessagesSummarize')) + '</span></button>'
           + '<form class="intrform" data-intr="' + tag + '"><span>' + pic('MessagesTranslate', 'comment') + esc(W('MessagesTranslate')) + '</span><select name="to" aria-label="' + esc(W('MessagesTranslate')) + '">'
@@ -51,11 +51,7 @@
   document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('[data-ingenie]') || !inGenieSaid) return; const box = document.querySelector('form[data-insend] textarea'); if (!box) return; box.value = inGenieSaid; box.focus(); box.dispatchEvent(new Event('input', { bubbles: true })); });
   const langName = code => { try { return new Intl.DisplayNames([navigator.language || 'en'], { type: 'language' }).of(code) || code; } catch (e) { return code; } };
   // read, said as soon as a conversation shows, and in the list beside it. One the member just marked unread stays so until they open it again
-  async function inMarkRead(tag) {
-    if (chatState.hold === tag) return;
-    const row = msgSide.rows.get(tag); if (row && row.read === false) { row.read = true; sideDraw(true); }
-    await post('/api/inbox/act', { thread: tag, do: 'read' }).catch(() => null);
-  }
+  const inMarkRead = tag => { if (chatState.hold !== tag) talkMark([tag], 'read'); };
   // every language, with the member's primary one first, once
   async function inLanguages() { if (!inLangs.got) inLangs.got = await get('/api/inbox/languages').catch(() => null); return inLangs.got; }
   async function inTranslate(tag, to) {
@@ -64,15 +60,15 @@
     inTr.busy = false;
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     Object.assign(inTr, { key: 'in:' + tag, to: r.to, map: r.messages || {} });
-    toast(r.made ? Tx('SayTranslatedInto5d2s', "Translated into {}", r.to.name) : Tx('SayShownIn9e0l', "Shown in {}", r.to.name)); render();
+    toast(r.made ? Tx('SayTranslatedInto5d2s', "Translated into {}", r.to.name) : Tx('SayShownIn9e0l', "Shown in {}", r.to.name)); talkDraw();
   }
   document.addEventListener('click', async e => {
     if (!e.target.closest) return;
     const t = e.target, drop = t.closest('[data-indrop]');
     // a menu opens under its button, and closes on a press anywhere else
-    for (const m of document.querySelectorAll('.indropmenu:not([hidden])')) if (!m.parentElement.contains(t)) { m.hidden = true; const b = m.parentElement.querySelector('[data-indrop]'); if (b) b.setAttribute('aria-expanded', 'false'); }
+    for (const m of document.querySelectorAll('.indropmenu:not([hidden])')) if (!m.parentElement.contains(t)) { m.hidden = true; chatState.drop = ''; const b = m.parentElement.querySelector('[data-indrop]'); if (b) b.setAttribute('aria-expanded', 'false'); }
     if (drop) {
-      e.preventDefault(); const m = drop.parentElement.querySelector('.indropmenu'), open = m.hidden; m.hidden = !open; drop.setAttribute('aria-expanded', String(open));
+      e.preventDefault(); const m = drop.parentElement.querySelector('.indropmenu'), open = m.hidden; m.hidden = !open; chatState.drop = open ? drop.dataset.indrop : ''; drop.setAttribute('aria-expanded', String(open));
       if (open && drop.dataset.indrop === 'more') {      // the languages, the member's primary one first
         const sel = m.querySelector('select[name=to]'), L = await inLanguages();
         if (sel && L && L.languages && sel.options.length < 2) { const first = (L.primary || {}).handle || sel.value || 'English'; sel.innerHTML = L.languages.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === first ? ' selected' : '') + '>' + esc(x.name) + '</option>').join(''); }
@@ -80,8 +76,8 @@
       return;
     }
     const act = t.closest('[data-inact]:not(.indoneb)'), snooze = t.closest('[data-insnooze]'), sum = t.closest('[data-insum]'), to = t.closest('[data-intrto]'), untr = t.closest('[data-inuntr]');
-    if (untr) { e.preventDefault(); Object.assign(inTr, { to: null, map: {} }); return render(); }
-    const only = t.closest('[data-inonly]'); if (only) { e.preventDefault(); chatState.only = only.dataset.inonly; return render(); }
+    if (untr) { e.preventDefault(); Object.assign(inTr, { to: null, map: {} }); chatState.drop = ''; return talkDraw(); }
+    const only = t.closest('[data-inonly]'); if (only) { e.preventDefault(); chatState.only = only.dataset.inonly; chatState.drop = ''; talkDraw(); return render(); }      // (of what is here already at once, and then of all that was said)
     const prim = t.closest('[data-inprimary]');
     if (prim) { e.preventDefault(); prim.disabled = true; const r = await post('/api/inbox/primary', { language: prim.dataset.inprimary }).catch(() => null);
       if (!r || !r.ok) { prim.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
@@ -95,43 +91,20 @@
       return render();
     }
     if (!act && !snooze) return;
-    e.preventDefault(); const b = act || snooze; if (b.disabled) return; b.disabled = true;
-    const tag = b.dataset.tag, what = act ? act.dataset.inact : 'snooze';
-    const r = await post('/api/inbox/act', { thread: tag, do: what, ...(snooze ? { hours: Number(snooze.dataset.insnooze) } : {}) }).catch(() => null);
-    b.disabled = false;
-    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    inAfter(tag, what, snooze ? new Date(Date.now() + Number(snooze.dataset.insnooze) * 36e5).toISOString() : '');
+    e.preventDefault(); inDo((act || snooze).dataset.tag, act ? act.dataset.inact : 'snooze', snooze ? new Date(Date.now() + Number(snooze.dataset.insnooze) * 36e5).toISOString() : undefined);
   });
-  // what a mark changes in the list beside, at once, then the conversation drawn again
-  function inAfter(tag, what, until) {
-    const row = msgSide.rows.get(tag); chatState.hold = what === 'unread' ? tag : '';
-    if (row) {
-      if (what === 'read' || what === 'unread') row.read = what === 'read'; if (what === 'unread' || what === 'unsnooze') rowTo(tag, 'pending'); if (what === 'snooze') rowTo(tag, 'snoozed', until);
-      if (what === 'priority' || what === 'unpriority') row.priority = what === 'priority';
-      if (what === 'star' || what === 'unstar') row.starred = what === 'star';
-    }
-    toast(menuSay('MessagesDid', what, until ? whenSaid(until) : ''));
-    render();
-  }
+  // A mark over a conversation: it shows at once, over it and in the list beside it, and what was done is said (3541686.page.atonce.js). `x`: until when it is snoozed, or who it is given to
+  function inDo(tag, what, x) { chatState.hold = what === 'unread' ? tag : ''; chatState.drop = ''; talkMark([tag], what, x); toast(menuSay('MessagesDid', what, what === 'snooze' ? whenSaid(x) : '')); }
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches) return;
     if (f.matches('[data-insnoozeat]')) {
-      e.preventDefault(); const at = f.elements.at.value, until = at ? new Date(at).toISOString() : '', b = f.querySelector('button'); if (!until || b.disabled) return; b.disabled = true;
-      const r = await post('/api/inbox/act', { thread: f.dataset.insnoozeat, do: 'snooze', until }).catch(() => null);
-      b.disabled = false;
-      if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-      return inAfter(f.dataset.insnoozeat, 'snooze', until);
+      e.preventDefault(); const at = f.elements.at.value; if (at) inDo(f.dataset.insnoozeat, 'snooze', new Date(at).toISOString()); return;
     }
     if (f.matches('[data-intr]')) { e.preventDefault(); return inTranslate(f.dataset.intr, f.elements.to.value); }
   });
-  document.addEventListener('change', async e => {
+  document.addEventListener('change', e => {
     const sel = e.target.closest && e.target.closest('[data-inassign]'); if (!sel) return;
-    sel.disabled = true;
-    const what = sel.value ? 'assign' : 'unassign', r = await post('/api/inbox/act', { thread: sel.dataset.inassign, do: what, to: sel.value }).catch(() => null);
-    sel.disabled = false;
-    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    const row = msgSide.rows.get(sel.dataset.inassign); if (row) row.assigned = sel.value ? { handle: sel.value, name: sel.options[sel.selectedIndex].textContent.split(' · ')[0] } : undefined;
-    inAfter(sel.dataset.inassign, what, '');
+    inDo(sel.dataset.inassign, sel.value ? 'assign' : 'unassign', sel.value ? { handle: sel.value, name: sel.options[sel.selectedIndex].textContent.split(' · ')[0] } : undefined);
   });
   // which day, said for a stay: "Tue, Dec 30"
   const stayDay = t => new Date(t).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
@@ -139,34 +112,31 @@
   const staySays = s => { if (!s || !s.sure) return ''; const now = Date.now(), a = Date.parse(s.in), z = Date.parse(s.out), who = s.guests > 1 ? ', ' + Tx('SayGuests4wwl', "{} {guests}", n(s.guests)) : '';
     return now < a ? Tx('SayArrivesLeaves7wzq', "Arrives {}, leaves {}", stayDay(s.in), stayDay(s.out)) + who : now < z ? Tx('SayStayingUntil6edv', "Staying until {}", stayDay(s.out)) + who : Tx('SayLeft2nst', "Left {}", stayDay(s.out)); };
   // a conversation starts at its end, and what was being shown or written in the one before is left behind
-  const talkAt = key => { if (chatState.key === key) return; if (chatState.key) begunKeep(chatState.key); Object.assign(chatState, { key, bottom: true, files: [], reply: null, only: '', hold: '' }); };
+  const talkAt = key => { if (chatState.key === key) return; if (chatState.key) begunKeep(chatState.key); Object.assign(chatState, { key, bottom: true, files: [], reply: null, only: '', hold: '', drop: '', crew: false, looked: '' }); };
   const backBtn = () => '<a class="btn line small mback" href="' + esc(listUrl()) + '" aria-label="' + Hx('SayAllYourConversations', "All your {conversations}") + '">' + icon('arrow-left') + '</a>';
   const older = (r, key, before) => (r.older ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '?before=' + esc(r.older) + '">' + Hx('SayEarlier', "Earlier") + '</a></p>' : '') + (before ? '<p class="chatolder"><a class="btn line small" href="' + esc(chatHref(key)) + '">' + Hx('SayTheLatest', "The latest") + '</a></p>' : '');
-  async function inThreadPage(tag) {
-    const before = new URLSearchParams(location.search).get('before') || '', only = chatState.key === 'in:' + tag ? chatState.only : '';
-    const r = await get('/api/messages/' + encodeURIComponent('in:' + tag) + '?' + new URLSearchParams({ ...(/^\d{1,6}$/.test(before) ? { before } : {}), ...(only ? { only } : {}) }));
-    if (r && r.view) { setTimeout(() => go(viewUrl(r.view))); return ''; }      // (the hashtag of a view: that tab)
+  /* One a connection brought in, read: what was said in it, how it can be answered, and the words of it in the language it is shown in. A thread of texts, calls or chat messages is answered from here, through the number it
+     runs through; a conversation a PMS brought in is answered too, sent through that PMS the way the guest last wrote, or another way chosen here. Both are asked for side by side, but where its row in the list says that it
+     is of a kind nobody answers from here. (`how`: get, or ask where it is read ahead) */
+  async function inThreadRead(tag, before, only, how) {
+    const answers = kind => ['PMSTexts', 'PMSWhatsApp', 'Conversations'].includes(kind), asks = () => how('/api/msg/thread?thread=' + encodeURIComponent(tag)).catch(() => null), row = msgSide.rows.get(tag), soon = !row || answers(row.kind) ? asks() : null;
+    const r = await how('/api/messages/' + encodeURIComponent('in:' + tag) + '?' + new URLSearchParams({ ...(/^\d{1,6}$/.test(before) ? { before } : {}), ...(only ? { only } : {}) }));
+    if (r && r.view) return { view: r.view };      // (the hashtag of a view: that tab)
     if (!r || !r.ok) {
-      const who = await get('/api/messages/' + encodeURIComponent(tag)).catch(() => null); if (who && who.ok) return talkPage(tag);      // (a chat, by an address from before a person stood there with their @)
-      return '<div class="chathead">' + backBtn() + '</div>' + empty(Tx('SayThatConversationCannotBeOpened', "That {conversation} cannot be opened"), Tx('SayItIsNotAmongTheConversationsYourConnectionsB83b1', "It is not among the {conversations} your {connections} brought in."));
+      const who = how === get && await get('/api/messages/' + encodeURIComponent(tag)).catch(() => null); if (who && who.ok) return ownRead(tag, before, only, how);      // (a chat, by an address from before a person stood there with their @)
+      return { says: '<div class="chathead">' + backBtn() + '</div>' + empty(Tx('SayThatConversationCannotBeOpened', "That {conversation} cannot be opened"), Tx('SayItIsNotAmongTheConversationsYourConnectionsB83b1', "It is not among the {conversations} your {connections} brought in.")) };
     }
-    document.title = (r.called || r.title) + ' | ' + W('Messages');
-    const key = 'in:' + r.tag; chatSaid(key); talkAt(key);
-    const look = !r.read || r.look; if (chatState.hold !== r.tag) r.read = true;      // (shown, it is read: said below as soon as it is on the page)
-    // a thread of texts, calls or chat messages is answered from here, through the number it runs through
-    // (a conversation a PMS brought in is answered too, sent through that PMS the way the guest last wrote, or another way chosen
-    // here)
-    const a = r.kind === 'PMSTexts' || r.kind === 'PMSWhatsApp' || r.kind === 'Conversations' ? await get('/api/msg/thread?thread=' + encodeURIComponent(r.tag)).catch(() => null) : null, can = (a && a.ok && a.can) || {};
-    begunTake(key, r); if (inWay.key !== key) { inWay.key = key; inWay.way = ''; }
-    const ways = (a && a.ways) || [], wayNow = ways.some(w => w.key === inWay.way) ? inWay.way : ways.length ? ways[0].key : '';
-    // opened: read, said once, as soon as it shows
-    ready = () => { if (chatState.bottom) chatToEnd(); if (look) inMarkRead(r.tag); if (!inLangs.got) inLanguages().then(() => { const sel = document.querySelector('.intrform select'); if (sel && sel.options.length < 2 && inLangs.got && inLangs.got.languages) { const first = (r.primary || {}).handle || 'English'; sel.innerHTML = inLangs.got.languages.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === first ? ' selected' : '') + '>' + esc(x.name) + '</option>').join(''); } }); };
-    if (inTr.key !== key) Object.assign(inTr, { key, to: null, map: {}, busy: false });
-    else if (inTr.to) { const again = await get('/api/inbox/translation?thread=' + encodeURIComponent(r.tag) + '&to=' + encodeURIComponent(inTr.to.handle)).catch(() => null); if (again && again.ok) inTr.map = again.messages || {}; }
-    const tr = inTr.to ? inTr.map : {}, lock = { who: [Tx('SayWhoeverMade2r0l', "whoever made {}", (r.readers || [])[0] || r.source.name)], in: (r.readers || []).slice(1) };
+    const key = 'in:' + r.tag, [a, again] = await Promise.all([answers(r.kind) ? soon || asks() : null, inTr.key === key && inTr.to ? how('/api/inbox/translation?thread=' + encodeURIComponent(r.tag) + '&to=' + encodeURIComponent(inTr.to.handle)).catch(() => null) : null]);
+    if (again && again.ok && inTr.key === key && inTr.to) inTr.map = again.messages || {};
+    const lock = { who: [Tx('SayWhoeverMade2r0l', "whoever made {}", (r.readers || [])[0] || r.source.name)], in: (r.readers || []).slice(1) };      // who can read it, said at each of its lines
+    return { key, r: { ...r, a, lock, items: r.items.map(x => (x.type === 'act' ? { ...x, lock } : x)) }, before, only, html: inThreadHtml };
+  }
+  function inThreadHtml(r, { key, before }) {
+    const a = r.a, can = (a && a.ok && a.can) || {}, ways = (a && a.ways) || [], wayNow = ways.some(w => w.key === inWay.way) ? inWay.way : ways.length ? ways[0].key : '';
+    const tr = inTr.key === key && inTr.to ? inTr.map : {}, lock = r.lock;
     // (a message here is not reported as seen, as one of a chat is: whoever opened the conversation read it, and that is what its eye says)
     const msg = m => '<li class="msg' + (m.way === 'out' ? ' own' : m.way === 'note' ? ' note' : '') + '" data-inmid="' + esc(m.tag) + '"><div class="bubble"><b class="msgby">' + (m.by ? '<a href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + esc(m.by.name || m.who) + '</a>' : esc((m.way === 'in' && r.called) || m.who || r.source.name)) + '</b>'
-      + '<p class="intext">' + esc(m.text) + '</p>' + (tr[m.tag] && tr[m.tag] !== m.text ? '<p class="intrans" lang="' + esc(inTr.to.code || '') + '">' + icon('comment') + '<span>' + esc(tr[m.tag]) + '</span></p>' : '') + itemEnd({ ...m, lock }, m.time, '/' + m.tag, m.via ? m.via + ' · ' : '') + '</div><span class="msgacts">' + workBtn(m, r.tag) + '</span></li>';
+      + '<p class="intext">' + esc(m.text) + '</p>' + (tr[m.tag] && tr[m.tag] !== m.text ? '<p class="intrans" lang="' + esc(inTr.to.code || '') + '">' + icon('comment') + '<span>' + esc(tr[m.tag]) + '</span></p>' : '') + itemEnd({ ...m, lock }, m.time, m.soon ? '' : '/' + m.tag, m.via ? m.via + ' · ' : '') + '</div>' + (m.soon ? '' : '<span class="msgacts">' + workBtn(m, r.tag) + '</span>') + '</li>';
     const stay = staySays(r.stay);
     return '<div class="chathead inhead">' + backBtn() + '<a class="chatav insign" href="/@' + esc(r.source.handle) + '" data-glance="@' + esc(r.source.handle) + '">' + srcFace(r, r.source, 'comment') + '</a><div><b>' + esc(r.called || r.title) + '</b><small class="dim">' + [stay, srcSays(r, r.source)].filter(Boolean).map(esc).join(' · ') + '</small></div>'
       + inMenu(r) + '</div>' + inAside(r)
@@ -175,9 +145,9 @@
  + inKnown(a && a.known)
         + (a && a.member ? '<a class="pmschip" href="/@' + esc(a.member.handle) + '" data-glance="@' + esc(a.member.handle) + '">' + coverIcon(a.member.cover, 'user') + Hx('SayOnMench55dy', "On {Mench}: {}", '<b>' + esc(a.member.name) + '</b>') + '</a>' : '') + '</p>' : '')
       + older(r, key, before)
-      + (r.items.length ? '<ol class="msgs">' + itemsHtml(r.items.map(x => x.type === 'act' ? { ...x, lock } : x), msg, r.fresh) + '</ol>' : '<p class="dim chatfirst">' + Hx('SayNothingHasBeenSaidInItYet59wn', "Nothing has been said in it yet.") + '</p>')
+      + (r.items.length ? '<ol class="msgs">' + itemsHtml(r.items, msg, r.fresh, inTr.key === key && inTr.to ? inTr.to.handle + Object.keys(tr).length : '') + '</ol>' : '<p class="dim chatfirst">' + Hx('SayNothingHasBeenSaidInItYet59wn', "Nothing has been said in it yet.") + '</p>')
       + inTurn(r.tag, a && a.assistant)
-      + (can.text ? '<form class="insend" data-insend="' + esc(r.tag) + '"><textarea class="field" name="text" rows="2" maxlength="' + esc(a.most || 1600) + '" placeholder="' + (r.kind === 'PMSWhatsApp' ? Hx('SayWriteAWhatsAppMessage2249', "Write {a WhatsApp} {message}") : r.kind === 'Conversations' ? Hx('SayWriteAnAnswer', "Write an answer") : Hx('SayWriteAText', "Write a text")) + '" aria-label="' + Hx('SayYourAnswer', "Your answer") + '" required>' + esc(chatDraft.get(key) || '') + '</textarea>'
+      + (can.text ? '<form class="insend" data-insend="' + esc(r.tag) + '"><textarea class="field" name="text" rows="2" data-own maxlength="' + esc(a.most || 1600) + '" placeholder="' + (r.kind === 'PMSWhatsApp' ? Hx('SayWriteAWhatsAppMessage2249', "Write {a WhatsApp} {message}") : r.kind === 'Conversations' ? Hx('SayWriteAnAnswer', "Write an answer") : Hx('SayWriteAText', "Write a text")) + '" aria-label="' + Hx('SayYourAnswer', "Your answer") + '" required>' + esc(chatDraft.get(key) || '') + '</textarea>'
           + '<div class="insendrow"><span class="dim">' + icon('lock') + ' ' + Hx('SaySentThroughAndWrittenHereAsYourIntentReadOnl1gch', "Sent through {} and written here as your {intent}, read only by the {members} of this {connection}.", '<b>' + esc(a.through || r.source.name) + '</b>') + '</span>'
           + (ways.length > 1 ? '<label class="insway"><span class="dim">' + Hx('SaySendBy', "Send by") + '</span><select name="way" class="field" aria-label="' + Hx('SaySendBy', "Send by") + '">' + ways.map(w => '<option value="' + esc(w.key) + '"' + (w.key === wayNow ? ' selected' : '') + '>' + esc(w.name) + '</option>').join('') + '</select></label>' : '')
           + (can.call ? '<button type="button" class="btn small line" data-incall="' + esc(r.tag) + '" data-with="' + esc(a.with || '') + '">' + pic('PMSCall', 'microphone') + '<span>' + esc(W('PMSCall')) + '</span></button>' : '')
@@ -202,15 +172,8 @@
   document.addEventListener('keydown', e => { const box = e.target; if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && box && box.matches && box.matches('form[data-insend] textarea')) { e.preventDefault(); box.form.requestSubmit(); } });
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches) return;
-    if (f.matches('form[data-insend]')) {                    // an answer: sent through the thread's own number, then the thread is read again
-      e.preventDefault();
-      const btn = f.querySelector('button[type=submit]'), text = f.text.value.trim(); if (btn.disabled || !text) return;
-      btn.disabled = true;
-      const r = await post('/api/msg/send', { thread: f.dataset.insend, text, way: f.way ? f.way.value : undefined }).catch(() => null);
-      btn.disabled = false;
-      if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-      f.text.value = ''; begunSent('in:' + f.dataset.insend); chatState.bottom = true; if (document.activeElement) document.activeElement.blur();
-      return render();
+    if (f.matches('form[data-insend]')) {                    // an answer: it stands there at once, and is sent through the thread's own number behind that
+      e.preventDefault(); const text = f.text.value.trim(); if (text) answerTo(f.dataset.insend, text, f.way ? f.way.value : undefined); return;
     }
     if (f.matches('form[data-innew]')) {                     // a new text: through one of the numbers of a phone connection
       e.preventDefault();
@@ -259,41 +222,32 @@
         + dlgEnd(W('PMSSendMessage')), { innew: '1' });
     }
   });
-  // The list read again in place after a choice above it: only the list and its counts, never the conversation beside it
+  // The list read again in place after a choice above it: only the list and its counts, never the conversation beside it. Another list than the one that stood there is there at once where it was read on this page before
   async function msgRedraw() {
-    const mine = msgSide.turn = (msgSide.turn || 0) + 1, fresh = msgSide.sig !== inSig();
+    const mine = msgSide.turn = (msgSide.turn || 0) + 1, fresh = msgSide.sig !== inSig(), asked = Date.now(), had = fresh && listKept();
     const side = document.querySelector('#main .mside'), into = side && side.querySelector('.inlist');
-    if (into && fresh) into.classList.add('reading');
+    if (side && had) { side.scrollTop = 0; sideDraw(true, true); } else if (into && fresh) into.classList.add('reading');
     const box = await ask(inboxUrl());
     if (mine !== msgSide.turn) return;
     if (into) into.classList.remove('reading');
     if (!box || !box.threads) return toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    sideTake(box); menuPaint();
-    if (fresh && side) side.scrollTop = 0;
-    sideDraw(true, true);
+    sideTake(box, asked); menuPaint();
+    if (fresh && side && !had) side.scrollTop = 0;
+    sideDraw(true, !had);
   }
   const toolsDraw = () => { const top = document.querySelector('#main .mside .intop'); if (top) toolsInto(top); };
   // a filter is chosen over the list
   document.addEventListener('change', e => {
     const t = e.target; if (!t.closest || !t.closest('#main .mside .intop')) return;
-    if (t.matches('select[data-inmanysnooze]')) { if (t.value) inMany('snooze', { hours: Number(t.value) }); return; }
+    if (t.matches('select[data-inmanysnooze]')) { if (t.value) inMany('snooze', new Date(Date.now() + Number(t.value) * 36e5).toISOString()); return; }
     const k = t.dataset.infilter; if (!k) return; chatState[k] = t.value;
     if (k === 'date' && t.value === 'between' && !chatState.from) { const d = new Date(); chatState.from = ymdOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 29)); chatState.to = ymdOf(d); }
     msgRedraw();
   });
-  // the conversation menu's marks for every conversation picked, a hundred at a time
-  async function inMany(what, extra) {
-    const tags = [...chatState.picked]; if (!tags.length) return;
-    for (const b of document.querySelectorAll('#main .inpickbar button, #main .inpickbar select')) b.disabled = true;
-    let made = 0;
-    for (let i = 0; i < tags.length; i += 100) {
-      const r = await post('/api/inbox/act', { threads: tags.slice(i, i + 100), do: what, ...extra }).catch(() => null);
-      if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); break; }
-      made += Math.min(100, tags.length - i);
-    }
-    toast(Tx('SayConversationsMarked1vkb', "{} {conversations} marked", n(made)));
-    chatState.picked.clear(); chatState.pick = false;
-    return msgRedraw();
+  // one mark for every conversation picked: they show it at once, and the server is told of a hundred at a time. `says`: what was done, for the foot of the page
+  function inMany(what, x, says) {
+    const tags = [...chatState.picked]; if (!tags.length) return; for (let i = 0; i < tags.length; i += 100) talkMark(tags.slice(i, i + 100), what, x);
+    chatState.picked.clear(); chatState.pick = false; msgSoon(true); toast(says || Tx('SayConversationsMarked1vkb', "{} {conversations} marked", n(tags.length)));
   }
   // A conversation picked, or let go: a press on its box, or on the row while picking (shift picks every row between)
   function pickRow(tag, on, shift) {
@@ -329,7 +283,7 @@
     if (t.closest('[data-inpanel]')) { chatState.panel = !chatState.panel; return toolsDraw(); }
     if (off) { const plain = plainList(), k = off.dataset.inoff; for (const x of k === 'date' ? [k, 'from', 'to'] : [k]) chatState[x] = plain[x]; return msgRedraw(); }
     if (t.closest('[data-inclear]')) { Object.assign(chatState, plainList()); return msgRedraw(); }
-    const many = t.closest('[data-inmany]'); if (many) return inMany(many.dataset.inmany, {});
+    const many = t.closest('[data-inmany]'); if (many) return inMany(many.dataset.inmany);
     if (t.closest('[data-inpickmode]')) { chatState.pick = !chatState.pick; if (!chatState.pick) chatState.picked.clear(); return sideDraw(true, true); }
     if (t.closest('[data-inunpick]')) { chatState.picked.clear(); return sideDraw(true, true); }
     if (box) { e.stopPropagation(); return pickRow(box.dataset.inpick, box.checked, e.shiftKey); }
@@ -338,44 +292,26 @@
     const all = t.closest('[data-inpickall]'); if (all) return pickMany({}, true, all);
     const mark = t.closest('[data-inmark]');
     if (mark) {
-      const on = mark.dataset.inmark === '1', tags = [...chatState.picked], many = tags.length;
-      if (!many || mark.disabled) return;
+      const on = mark.dataset.inmark === '1', many = chatState.picked.size;
+      if (!many) return;
       // many at once is said again before it is done: a second press does it
       if (many > longest('ConversationsMarkedAtOnePress') && !mark.dataset.armed) { mark.dataset.armed = '1'; mark.querySelector('span').textContent = on ? Tx('SayPressAgainToMarkAsDone6w6g', "Press again to mark {} as done", n(many)) : Tx('SayPressAgainToMarkAsPending9xbo', "Press again to mark {} as pending", n(many)); return; }
-      for (const b of document.querySelectorAll('#main .inpickbar button')) b.disabled = true;
-      let made = 0;
-      for (let i = 0; i < tags.length; i += 100) {
-        const r = await post('/api/inbox/done', { threads: tags.slice(i, i + 100), done: on }).catch(() => null);
-        if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); break; }
-        made += Math.min(100, tags.length - i); mark.querySelector('span').textContent = n(made) + ' / ' + n(many);
-      }
-      toast(on ? Tx('SayMarkedAsDone1yrz', "{} marked as done", n(made)) : Tx('SayMarkedAsPending4vrr', "{} marked as pending", n(made)));
-      chatState.picked.clear(); chatState.pick = false;
-      return msgRedraw();
+      return inMany(on ? 'done' : 'pending', undefined, on ? Tx('SayMarkedAsDone1yrz', "{} marked as done", n(many)) : Tx('SayMarkedAsPending4vrr', "{} marked as pending", n(many)));
     }
     if (done) {
-      e.preventDefault(); if (done.disabled) return; done.disabled = true;
-      const on = done.dataset.on === '1', r = await post('/api/inbox/done', { thread: done.dataset.indone, done: on }).catch(() => null);
-      if (!r || !r.ok) { done.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-      toast(on ? Tx('SayMarkedAsDone', "Marked as done") : Tx('SayPendingAgain', "Pending again"));
-      rowTo(done.dataset.indone, on ? 'done' : 'pending'); sideDraw(true, true);      // shown at once: its row leaves the list it was in, and the numbers follow
-      return;
+      e.preventDefault(); const on = done.dataset.on === '1'; talkMark([done.dataset.indone], on ? 'done' : 'pending'); return toast(on ? Tx('SayMarkedAsDone', "Marked as done") : Tx('SayPendingAgain', "Pending again"));
     }
     if (more) return sideMore(more);
   });
   // Done, said over a conversation: the next one that waits opens in its place, and on a phone the list. The word can be taken back for as long as it stands at the foot of the page
-  document.addEventListener('click', async e => {
-    const over = e.target.closest && e.target.closest('#main .mmain .indoneb[data-indone]'); if (!over || over.disabled) return;
-    over.disabled = true;
-    const on = over.dataset.on === '1', tag = over.dataset.indone, r = await post('/api/inbox/done', { thread: tag, done: on }).catch(() => null);
-    if (!r || !r.ok) { over.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    const row = msgSide.rows.get(tag), order = [...msgSide.rows.keys()], at = order.indexOf(tag), next = on && chatState.state === 'pending' && at >= 0 ? order[at + 1] || order[at - 1] || '' : null;
-    if (row && on) row.read = true; rowTo(tag, on ? 'done' : 'pending'); sideDraw(true, true);
-    if (!on) { toast(Tx('SayPendingAgain', "Pending again")); return render(); }
+  document.addEventListener('click', e => {
+    const over = e.target.closest && e.target.closest('#main .mmain .indoneb[data-indone]'); if (!over) return; e.preventDefault();
+    const on = over.dataset.on === '1', tag = over.dataset.indone, order = [...msgSide.rows.keys()], at = order.indexOf(tag), next = on && chatState.state === 'pending' && at >= 0 ? order[at + 1] || order[at - 1] || '' : null;
+    talkMark([tag], on ? 'done' : 'pending'); if (!on) return toast(Tx('SayPendingAgain', "Pending again"));
     const side = document.querySelector('#main .mside'), beside = side && getComputedStyle(side).display !== 'none', here = location.pathname;
-    toast(Tx('SayMarkedAsDone', "Marked as done"), async () => { const back = await post('/api/inbox/done', { thread: tag, done: false }).catch(() => null); if (!back || !back.ok) return toast(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); toast(Tx('SayPendingAgain', "Pending again")); msgRedraw(); if (decodeURIComponent(location.pathname) === decodeURIComponent(here)) render(); else go(here); }, Tx('SayUndo', "Undo"));
+    toast(Tx('SayMarkedAsDone', "Marked as done"), () => { talkMark([tag], 'pending'); toast(Tx('SayPendingAgain', "Pending again")); if (decodeURIComponent(location.pathname) !== decodeURIComponent(here)) go(here); }, Tx('SayUndo', "Undo"));
     if (!beside) return go(listUrl());
-    return next ? go(tagHref(next)) : next === '' ? go(listUrl()) : render();
+    if (next !== null) go(next ? tagHref(next) : listUrl());
   });
   // what an AI model's answer says of itself (what it took, how it was answered), folded under its words; without the counts a member chose not to be shown (AI Settings)
   const howSays = how => { const hides = new Set(ME.hides || []), list = (how || []).filter(([h]) => !hides.has(h.toLowerCase())); return !list.length ? '' : '<details class="mhow"><summary>' + Hx('SayHowItWasAnswered', "How it was answered") + '</summary><p>' + list.map(([, name, says]) => '<span>' + esc(name) + ' <b>' + esc(says) + '</b></span>').join('') + '</p></details>'; };
@@ -387,14 +323,13 @@
   const chatAtIt = (r, now = Date.now()) => { const last = r.items[r.items.length - 1]; return r.kind === 'ai' && !!r.connected && !!last && !!last.mine && !last.price && !last.runs && now - Date.parse(last.time) < longest('MinutesAnAnswerMayTake') * 60000; };
   /* A conversation of the member's own, with a person, a few people, an AI model, a space or an app: what was said in bubbles, the reader's own on the right, and what was done between
      them (apps/3541686.page.actions.js). The box at its end always writes to them in private; an intent anyone can read is answered on its own page. */
-  async function talkPage(who) {
-    const before = new URLSearchParams(location.search).get('before') || '', only = chatState.key.toLowerCase() === who.toLowerCase() ? chatState.only : '';
-    const r = await get('/api/messages/' + who.split('+').map(encodeURIComponent).join('+') + '?' + new URLSearchParams({ ...(/^\d{1,18}$/.test(before) ? { before } : {}), ...(only ? { only } : {}) }));
-    if (!r || !r.ok) return '<div class="chathead">' + backBtn() + '</div>' + empty(Tx('SayThatChatCannotBeOpened', "That chat cannot be opened"), r && r.missing ? Tx('SayIsNotOnMench0yjo', "@{} is not on {Mench}.", (r.missing.join(', @'))) : Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
-    const key = r.tag.replace(/@/g, ''), group = r.with.length > 1, ai = r.kind === 'ai', self = r.kind === 'self', one = r.with[0] || ME, handle = esc(one.handle), many = group || r.space, beside = r.between;      // (beside: what others wrote to each other, read by whoever runs their space)
-    document.title = r.title + ' | ' + W('Messages');
-    talkAt(key); begunTake(key, r); chatSaid(key); const look = !!r.tag && (!r.read || r.look); if (chatState.hold !== r.tag) r.read = true;
-    ready = () => { const box = $('chatbox'), brought = chatBrought(); if (box) { box.value = chatDraft.get(key) || brought; chatGrow(box); if (box.value && !chatDraft.get(key)) { chatDraft.set(key, box.value); box.focus(); } } drawChatFiles(); longFit(); if (chatState.bottom) chatToEnd(); if (look) inMarkRead(r.tag); };
+  async function ownRead(who, before, only, how) {
+    const r = await how('/api/messages/' + who.split('+').map(encodeURIComponent).join('+') + '?' + new URLSearchParams({ ...(/^\d{1,18}$/.test(before) ? { before } : {}), ...(only ? { only } : {}) }));
+    if (!r || !r.ok) return { says: '<div class="chathead">' + backBtn() + '</div>' + empty(Tx('SayThatChatCannotBeOpened', "That chat cannot be opened"), r && r.missing ? Tx('SayIsNotOnMench0yjo', "@{} is not on {Mench}.", (r.missing.join(', @'))) : Tx('SayTryAgainInAMoment4vj6', "Try again in a moment.")) };
+    return { key: r.tag.replace(/@/g, ''), r, before, only, html: ownHtml };
+  }
+  function ownHtml(r, { key, before, only }) {
+    const group = r.with.length > 1, ai = r.kind === 'ai', self = r.kind === 'self', one = r.with[0] || ME, handle = esc(one.handle), many = group || r.space, beside = r.between;      // (beside: what others wrote to each other, read by whoever runs their space)
     const msg = m => {
       const drop = m.answers ? new Set(['+#' + m.answers.hashtag.toLowerCase()]) : null;      // the line that names the message it answers is shown as the quote above it
       const body = rich((m.title && !(drop && drop.has(m.title.toLowerCase())) ? (m.head || m.title) + '\n' : '') + String(m.text || ''), m.known, m.files, ai || m.task ? 'task' : 'chat', drop);      // (with an AI model, and of a task, the lines that only wire an intent are left out: its ideas, the intent it answers. The intent itself has them all)
@@ -405,8 +340,8 @@
         + (m.closed ? '<p class="dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</p>' : (m.task ? '<a class="msgtask" href="' + esc(appOn('tasks', m.hashtag)) + '">' + pic('tasks', 'list-check') + esc(W('todo')) + '</a>' : '') + (ai ? '<div class="mlong">' : '') + body.html + mediaOf({ files: body.media }, body.media) + (ai ? '</div><button type="button" class="linkbtn mall" data-mall hidden>' + Hx('SayShowAllOfIt', "Show all of it") + '</button>' + howSays(m.how) : ''))
         + (m.runs ? '<p class="mruns">' + pic('Loops', 'arrows-rotate') + '<span>' + esc(loopOften(m.runs)) + '</span></p>' : '')      // (a loop says when it runs in words, as its own page does)
         + (m.asked && m.asked.length ? askedOf({ id: m.id, asked: m.asked }) : '') + foundOf(m) + (m.half ? '<p class="mword">' + Hx('SayItBrokeOffBeforeItsEndOnlyYouReadWhatCameOfI3gk4', "It broke off before its end. Only you read what came of it.") + '</p><p class="mwordb">' + halfBtns(m.hashtag) + '</p>' : '') + (m.price ? '<p class="mword">' + aiMany(m.price.models, m.price.cost) + '</p><p class="mwordb">' + sureBtns(m.hashtag) + '</p>' : '')
-        + itemEnd(m, m.time, '/' + m.hashtag) + reactsOf(m.reactions) + '</div>'
-        + (m.closed || ai || beside ? '' : '<span class="msgacts">' + (m.task ? '' : workBtn(m)) + '<button type="button" data-mreply aria-label="' + Hx('SayAnswerThisMessage', "Answer this {message}") + '" title="' + Hx('SayAnswerThisMessage', "Answer this {message}") + '">' + icon('comment') + '</button><button type="button" data-mreact aria-haspopup="menu" aria-label="' + Hx('SayReactWithAnEmoji', "React with an emoji") + '" title="' + Hx('SayReactWithAnEmoji', "React with an emoji") + '">' + icon('face-smile') + '</button></span>')
+        + itemEnd(m, m.time, m.soon ? '' : '/' + m.hashtag) + reactsOf(m.reactions) + '</div>'
+        + (m.closed || ai || beside || m.soon ? '' : '<span class="msgacts">' + (m.task ? '' : workBtn(m)) + '<button type="button" data-mreply aria-label="' + Hx('SayAnswerThisMessage', "Answer this {message}") + '" title="' + Hx('SayAnswerThisMessage', "Answer this {message}") + '">' + icon('comment') + '</button><button type="button" data-mreact aria-haspopup="menu" aria-label="' + Hx('SayReactWithAnEmoji', "React with an emoji") + '" title="' + Hx('SayReactWithAnEmoji', "React with an emoji") + '">' + icon('face-smile') + '</button></span>')
         + '</li>';
     };
     // a request: said above the chat, with the two answers to it
@@ -415,18 +350,18 @@
     const says = self ? Hx('SayWhatOnlyYouAndAdministratorsCanRead', "What only you and {administrators} can read") : beside ? Hx('SayYouReadThisBecauseYouRunTheySeeThatYouLooked5iz5', "You read this because you run {}. They see that you looked at it", esc(beside.name)) : group ? Hx('SayOnlyYouThesePeopleAndAdministratorsCanReadWh4ayd', "Only you, these {} people and {administrators} can read what is written here", r.with.length) : r.app ? Hx('SayWhatItDidForYouByItself', "What it did for you by itself") : ai ? Hx('SayWhatYouAskedWhatItAnsweredAndWhatItDid3yad', "What you asked @{}, what it answered, and what it did", handle) : r.space ? (r.space.reads === 1 ? Hx('SayOnlyYouAreInThisSpaceSoFar', "Only you are in this {space} so far") : Hx('SayReadByThePeopleInThisSpaceAndInThoseUnderIt5n2m', "Read by the {} people in this {space} and in those under it", n(r.space.reads))) : '@' + handle;
     const faces = (self ? [ME] : r.with).slice(0, 4).map(u => '<a href="' + (r.agent ? esc(appOn('apps', '@' + u.handle)) : '/@' + esc(u.handle)) + '" data-glance="@' + esc(u.handle) + '">' + avatar(u) + '</a>').join('');      // (the page of an agent in Marketplace says what it is linked to)
     // who is in the space, one press away from each: shown under the head at a press
-    const crew = r.space && r.space.people && r.space.people.length ? '<button type="button" class="btn small line ncrewb" data-ncrew aria-expanded="false">' + icon('user') + '<span>' + n(r.space.people.length) + '</span></button>' : '';
+    const crew = r.space && r.space.people && r.space.people.length ? '<button type="button" class="btn small line ncrewb" data-ncrew aria-expanded="' + !!chatState.crew + '">' + icon('user') + '<span>' + n(r.space.people.length) + '</span></button>' : '';
     const box = beside ? '<p class="dim chatfirst">' + r.with.map(u => '<a class="btn small line" href="' + esc(chatHref(u.handle)) + '">' + avatar(u, 's') + '<span>' + Hx('SayWriteTo5yvr', "Write to {}", esc(u.name)) + '</span></a>').join(' ') + '</p>'
       : r.space && !r.space.writes ? '<p class="dim chatfirst">' + Hx('SayOnlyWhoeverIsInThisSpaceWritesHere69qa', "Only whoever is in this {space} writes here.") + '</p>'
       : r.app ? '<p class="dim chatfirst">' + Hx('SayNobodyReadsWhatWouldBeWrittenHereWorksByItse5m4u', "Nobody reads what would be written here: {} works by itself. Change what it does in {}.", esc(one.name), '<a class="at" href="/' + handle + '">' + esc(one.name) + '</a>') + '</p>'
       : r.agent && r.stops ? '<p class="note dim chatfirst">' + icon('clock') + '<span>' + esc(r.stops) + ' <a class="at" href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a></span></p>'
       : r.agent && !r.connected ? '<p class="note dim chatfirst">' + icon('lock') + '<span>' + Hx('SayAnswersYouHereOnceThereIsAnAIModelForItOneOf48gr', "{} answers you here once there is {an AI model} for it: one of your own, connected in {}, or one that whoever runs your {space} shares with it.", esc(one.name), '<a class="at" href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') + '</span>' + '</p>'
       : ai && !r.connected ? '<p class="note dim chatfirst">' + icon('lock') + ' ' + Hx('SayFollowAndConnectYourOwnKeyToAskItHere0u96', "Follow @{} and connect your own key to ask it here.", handle) + ' <a class="at" href="/@' + handle + '">@' + handle + '</a></p>'
-      : '<form class="chatsend" data-chatsend="' + esc(key || ME.handle) + '"><div id="chatre" class="chatre"' + (chatState.reply ? '' : ' hidden') + '>' + chatReHtml() + '</div>' + whoReads(r, key) + '<div id="chatfiles" class="chatfiles"></div><div class="chatrow"><label class="btn line small chatadd" title="' + Hx('SayAPhotoOrAVideo', "A photo or a video") + '" aria-label="' + Hx('SayAddAPhotoOrAVideo', "Add a photo or a video") + '">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>'
-        + '<textarea id="chatbox" rows="1" placeholder="' + (ai ? Hx('SayAskPrivately2bo6', "Ask @{}, privately", handle) : r.shares || r.space ? Hx('SayWriteTo5yvr', "Write to {}", esc(r.title)) : Hx('SayWriteToPrivately1080', "Write to {}, privately", esc(self ? Tx('SayYourself60d3', "yourself") : r.title))) + '" aria-label="' + Hx('SayAMessageTo8mcq', "{A message} to {}", esc(self ? Tx('SayYourself60d3', "yourself") : r.title)) + '"></textarea><button class="btn small">' + Hx('SaySend', "Send") + '</button></div>' + (r.lent ? '<p class="chatwho">' + icon('lock') + '<span>' + Hx('SayAnsweredWithWhichPaysForWhoeverPaysCanReadIt14dh', "Answered with {}, which {} pays for. Whoever pays can read it too.", esc(r.lent.name), '<b>' + esc(r.lent.by) + '</b>') + '</span></p>' : '') + '<p class="dim" data-msg aria-live="polite"></p></form>';
+      : '<form class="chatsend" data-chatsend="' + esc(key || ME.handle) + '"><div id="chatre" class="chatre"' + (chatState.reply ? '' : ' hidden') + '>' + chatReHtml() + '</div>' + whoReads(r, key) + '<div id="chatfiles" class="chatfiles" data-own></div><div class="chatrow"><label class="btn line small chatadd" title="' + Hx('SayAPhotoOrAVideo', "A photo or a video") + '" aria-label="' + Hx('SayAddAPhotoOrAVideo', "Add a photo or a video") + '">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>'
+        + '<textarea id="chatbox" rows="1" data-own placeholder="' + (ai ? Hx('SayAskPrivately2bo6', "Ask @{}, privately", handle) : r.shares || r.space ? Hx('SayWriteTo5yvr', "Write to {}", esc(r.title)) : Hx('SayWriteToPrivately1080', "Write to {}, privately", esc(self ? Tx('SayYourself60d3', "yourself") : r.title))) + '" aria-label="' + Hx('SayAMessageTo8mcq', "{A message} to {}", esc(self ? Tx('SayYourself60d3', "yourself") : r.title)) + '"></textarea><button class="btn small">' + Hx('SaySend', "Send") + '</button></div>' + (r.lent ? '<p class="chatwho">' + icon('lock') + '<span>' + Hx('SayAnsweredWithWhichPaysForWhoeverPaysCanReadIt14dh', "Answered with {}, which {} pays for. Whoever pays can read it too.", esc(r.lent.name), '<b>' + esc(r.lent.by) + '</b>') + '</span></p>' : '') + '<p class="dim" data-msg data-own aria-live="polite"></p></form>';
     // what somebody could begin with, one press each, until they have written something here
     const begin = r.agent && r.agent.asks.length && r.connected && !only && !before && !r.items.some(x => x.mine) ? Hx('SayYouCouldAsk0ahd', "You could ask:") + '<span class="chatbegin">' + r.agent.asks.map(t => '<button type="button" class="btn small line" data-chatsay="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</span>' : '';
-    return '<div class="chathead inhead">' + backBtn() + faces + '<div><b>' + (self ? Hx('SayIntentsToYourself', "{Intents} to yourself") : esc(r.title)) + (r.agent ? ' <i class="aitag">' + Hx('SayAgent', "{Agent}") + '</i>' : ai ? ' <i class="aitag">' + Hx('SayAI7ibg', "AI") + '</i>' : '') + '</b><small class="dim">' + (r.agent && r.agent.about ? esc(r.agent.about) : says) + '</small></div>' + crew + (self || beside ? '' : inMenu(r)) + '</div>' + (crew ? '<ul class="nlist ncrew" hidden>' + r.space.people.map(u => nearRow(u, [u.in, u.runs ? Tx('SayRunsIt8f7a', "runs it") : ''].filter(Boolean).join(' · '))).join('') + '</ul>' : '') + (self || beside ? '' : inAside(r)) + asking + older(r, key, before)
+    return '<div class="chathead inhead">' + backBtn() + faces + '<div><b>' + (self ? Hx('SayIntentsToYourself', "{Intents} to yourself") : esc(r.title)) + (r.agent ? ' <i class="aitag">' + Hx('SayAgent', "{Agent}") + '</i>' : ai ? ' <i class="aitag">' + Hx('SayAI7ibg', "AI") + '</i>' : '') + '</b><small class="dim">' + (r.agent && r.agent.about ? esc(r.agent.about) : says) + '</small></div>' + crew + (self || beside ? '' : inMenu(r)) + '</div>' + (crew ? '<ul class="nlist ncrew"' + (chatState.crew ? '' : ' hidden') + '>' + r.space.people.map(u => nearRow(u, [u.in, u.runs ? Tx('SayRunsIt8f7a', "runs it") : ''].filter(Boolean).join(' · '))).join('') + '</ul>' : '') + (self || beside ? '' : inAside(r)) + asking + older(r, key, before)
       + (r.items.length ? '<ol class="msgs">' + itemsHtml(r.items, msg, r.fresh) + '</ol>' + (chatAtIt(r) ? '<p class="dim chatfirst" role="status">' + Hx('SayIsAnswering5qcj', "{} is answering…", esc(one.name)) + '</p>' : begin ? '<p class="dim chatfirst">' + begin + '</p>' : '') : '<p class="dim chatfirst">' + (only ? Hx('SayNothingOfThatKindBetweenYouYet3aes', "Nothing of that kind between you yet.") : begin ? begin : ai ? Hx('SayNothingYetAskSomething398w', "Nothing yet. Ask @{} something.", handle) : Hx('SayNothingHereYetWriteTheFirstMessage54s0', "Nothing here yet. Write the first {message}.")) + '</p>')
       + box;
   }
@@ -440,27 +375,22 @@
     return '<p class="chatwho">' + icon('lock') + '<span>' + Hx('SayReadByYouAndWhoeverRuns6aw5', "Read by you, {}, and whoever runs {}", who, where) + (at.runs.length ? ': ' + esc(listed(at.runs)) : '. ' + Hx('SayTodayThatIsNobodyElse', "Today that is nobody else")) + '</span></p>';
   }
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-chatsay]'), box = b && $('chatbox'); if (!box) return; box.value = b.dataset.chatsay; begunSay(chatState.key, box.value); chatGrow(box); box.focus(); });      // one of the questions an agent offers: put in the box, to be sent or changed
-  document.addEventListener('change', e => { if (!e.target.matches || !e.target.matches('[data-chatwhere]')) return; chatWhere.set(chatState.key, e.target.value); render(); });
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ncrew]'); if (!b) return; const list = document.querySelector('#main .mmain .ncrew'), open = list.hidden; list.hidden = !open; b.setAttribute('aria-expanded', String(open)); });
+  document.addEventListener('change', e => { if (!e.target.matches || !e.target.matches('[data-chatwhere]')) return; chatWhere.set(chatState.key, e.target.value); talkDraw(); });
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ncrew]'); if (!b) return; const list = document.querySelector('#main .mmain .ncrew'), open = chatState.crew = list.hidden; list.hidden = !open; b.setAttribute('aria-expanded', String(open)); });
   // The reactions under a message: each emoji with how many gave it; the reader's own is marked, and a press takes it back
   const reactsOf = list => !list || !list.length ? '<span class="msgre" data-msgre hidden></span>' : '<span class="msgre" data-msgre>' + list.map(x => '<button type="button" data-mre="' + esc(x.emoji) + '" aria-pressed="' + !!x.mine + '" title="' + (x.mine ? Hx('SayTakeYourReactionBack', "Take your reaction back") : Hx('SayReactWithThisToo', "React with this too")) + '">' + esc(x.emoji) + (x.count > 1 ? '<i>' + x.count + '</i>' : '') + '</button>').join('') + '</span>';
   const chatReHtml = () => chatState.reply ? '<span>' + icon('comment') + ' ' + Hx('SayAnswering3rh9', "Answering {}: {}", '<b>' + esc(chatState.reply.by) + '</b>', esc(chatState.reply.text)) + '</span><button type="button" data-mreoff aria-label="' + Hx('SayDoNotAnswerThatMessage', "Do not answer that {message}") + '">' + icon('times') + '</button>' : '';
   let reMenu = null;
   const reClose = () => { if (reMenu) { reMenu.remove(); reMenu = null; } };
-  async function reactTo(li, emoji) {
-    const r = await post('/api/react', { intent: li.dataset.mid, emoji }).catch(() => null);
-    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    const at = li.querySelector('[data-msgre]'); if (at) at.outerHTML = reactsOf(r.reactions);
-  }
   document.addEventListener('click', async e => {
     const t = e.target;
     const asks = t.closest('[data-chatasks]'); if (asks) { chatState.source = chatState.source === '~requests' ? '' : '~requests'; return msgRedraw(); }
-    const pick = t.closest('.remenu [data-e]'); if (pick && reMenu) { const li = reMenu.li; reClose(); return reactTo(li, pick.dataset.e); }
+    const pick = t.closest('.remenu [data-e]'); if (pick && reMenu) { const tag = reMenu.tag; reClose(); return reactTo(tag, pick.dataset.e); }
     if (reMenu && !t.closest('.remenu')) reClose();
     const li = t.closest('li.msg');
-    if (t.closest('[data-mre]') && li) return reactTo(li, t.closest('[data-mre]').dataset.mre);
+    if (t.closest('[data-mre]') && li) return reactTo(li.dataset.mid, t.closest('[data-mre]').dataset.mre);
     if (t.closest('[data-mreact]') && li) {
-      const b = t.closest('[data-mreact]'), menu = document.createElement('div'); menu.className = 'remenu'; menu.setAttribute('role', 'menu'); menu.li = li;
+      const b = t.closest('[data-mreact]'), menu = document.createElement('div'); menu.className = 'remenu'; menu.setAttribute('role', 'menu'); menu.tag = li.dataset.mid;
       menu.innerHTML = menuChoices('QuickReactions').map(e => esc(e.cover)).map(x => '<button type="button" role="menuitem" data-e="' + x + '">' + x + '</button>').join('');
       document.body.appendChild(menu);
       const r = b.getBoundingClientRect(), w = menu.offsetWidth; menu.style.left = Math.max(8, Math.min(r.left - w / 2, innerWidth - w - 8)) + 'px'; menu.style.top = Math.max(8, r.top - menu.offsetHeight - 6) + 'px';
@@ -469,14 +399,13 @@
     if (t.closest('[data-mreply]') && li) { chatState.reply = { tag: li.dataset.mid, by: li.dataset.mby, text: li.dataset.msnip }; const at = $('chatre'); if (at) { at.innerHTML = chatReHtml(); at.hidden = false; } const box = $('chatbox'); if (box) box.focus(); return; }
     if (t.closest('[data-mreoff]')) { chatState.reply = null; const at = $('chatre'); if (at) { at.innerHTML = ''; at.hidden = true; } return; }
     const goq = t.closest('[data-mgo]'); if (goq) { const to = document.querySelector('li.msg[data-mid="' + CSS.escape(goq.dataset.mgo) + '"]'); if (to) { to.scrollIntoView({ block: 'center', behavior: 'smooth' }); to.classList.add('flash'); setTimeout(() => to.classList.remove('flash'), 1400); } else go('/' + goq.dataset.mgo); return; }
-    const acc = t.closest('[data-maccept]'); if (acc) { const r = await post('/api/act', { verb: 'acceptMessages', entity: acc.dataset.maccept, on: true }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); chatState.source = ''; msgRedraw(); toast(Tx('SayAcceptedItIsWithYourMessagesNow6tok', "Accepted: it is with your {messages} now")); return render(); }
-    const blk = t.closest('[data-mblock]'); if (blk) { if (!(await sure(Tx('SayBlock5gbh', "Block @{}?", blk.dataset.mblock), Tx('SayBlock', "Block"), Tx('SayNeitherOfYouWillSeeOrReachTheOtherYouCanUnbl42zv', "Neither of you will see or reach the other. You can unblock them from their {profile}.")))) return;
-      const r = await post('/api/act', { verb: 'block', entity: blk.dataset.mblock, on: true }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); chatState.source = ''; msgRedraw(); go(listUrl()); return; }
+    const acc = t.closest('[data-maccept]'), blk = t.closest('[data-mblock]'), who = (acc || blk || { dataset: {} }).dataset[acc ? 'maccept' : 'mblock']; if (!who) return;
+    if (blk && !(await sure(Tx('SayBlock5gbh', "Block @{}?", who), Tx('SayBlock', "Block"), Tx('SayNeitherOfYouWillSeeOrReachTheOtherYouCanUnbl42zv', "Neither of you will see or reach the other. You can unblock them from their {profile}.")))) return;
+    talkAnswered(talk.t ? talk.t.r.tag : '@' + who, who, !!acc); chatState.source = ''; if (acc) toast(Tx('SayAcceptedItIsWithYourMessagesNow6tok', "Accepted: it is with your {messages} now")); msgRedraw(); if (blk) go(listUrl());
   });
   const chatGrow = box => { box.style.height = 'auto'; box.style.height = Math.min(220, box.scrollHeight + 2) + 'px'; };
   function drawChatFiles() {
-    const at = $('chatfiles'); if (!at) return;
-    at.innerHTML = chatState.files.map((f, i) => '<span class="chatf">' + (f.kind === 'video' ? icon('film') : f.kind === 'audio' ? icon('microphone') : '<img src="' + esc(f.url) + '" alt="">') + (f.busy ? '<i>' + Math.round(f.busy * 100) + '%</i>' : '') + '<button type="button" data-chatunf="' + i + '" aria-label="' + Hx('SayTakeItOut', "Take it out") + '">' + icon('times') + '</button></span>').join('');
+    const at = $('chatfiles'), html = chatState.files.map((f, i) => '<span class="chatf">' + (f.kind === 'video' ? icon('film') : f.kind === 'audio' ? icon('microphone') : '<img src="' + esc(f.url) + '" alt="">') + (f.busy ? '<i>' + Math.round(f.busy * 100) + '%</i>' : '') + '<button type="button" data-chatunf="' + i + '" aria-label="' + Hx('SayTakeItOut', "Take it out") + '">' + icon('times') + '</button></span>').join(''); if (at && at.said !== html) at.innerHTML = at.said = html;
   }
   // whether the reader is at the end of the conversation, as its column scrolls, or on a phone the page. Whoever is there stays there as a picture comes that makes it longer
   document.addEventListener('scroll', e => { reClose(); if (route()[0] === 'messages' && e.target === (talkBox() || document)) chatState.bottom = chatAtEnd(); }, { capture: true, passive: true });
@@ -503,32 +432,18 @@
     if (!handles.length) { $('chattosay').textContent = Tx('SayNameOnePersonOrSeveralForAGroupHandleAnother2hw1', "Name one person, or several for a group: @{handle}, @another"); return; }
     go(chatHref(handles.sort((a, b) => a.localeCompare(b)).join('+')));
   });
-  document.addEventListener('change', async e => {
+  // Photos and videos go on their way as they are picked, one after another. A message may be sent before they arrived: it stands in its conversation, and waits for them (`sent`, writeTo)
+  document.addEventListener('change', e => {
     if (e.target.id !== 'chatfile') return;
-    const files = [...e.target.files]; e.target.value = '';
-    for (const file of files) {
-      const kind = /^video\//.test(file.type) ? 'video' : 'photo', item = { kind, url: kind === 'photo' ? URL.createObjectURL(file) : '', busy: 0.01 };
-      chatState.files.push(item); drawChatFiles();
-      const r = await sendFile(await smaller(file), part => { item.busy = Math.max(0.01, part); drawChatFiles(); }, true);
-      item.busy = 0;
-      if (!r.ok) { chatState.files.splice(chatState.files.indexOf(item), 1); toast(r.error || Tx('SayThatFileCouldNotBeSent', "That file could not be sent")); }
-      else { item.handle = r.handle; item.url = item.url || r.url; }
-      drawChatFiles();
-    }
+    const its = [...e.target.files].map(file => ({ file, kind: /^video\//.test(file.type) ? 'video' : 'photo', url: URL.createObjectURL(file), busy: 0.01 })); e.target.value = '';
+    chatState.files.push(...its); drawChatFiles(); its.reduce((before, item) => item.sent = before.then(() => chatFile(item)), Promise.resolve());
   });
+  async function chatFile(item) {
+    const r = await sendFile(await smaller(item.file), part => { item.busy = Math.max(0.01, part); drawChatFiles(); }, true).catch(() => ({})), i = chatState.files.indexOf(item); item.busy = 0;
+    if (r.ok) item.handle = r.handle; else { if (i >= 0) chatState.files.splice(i, 1); toast(r.error || Tx('SayThatFileCouldNotBeSent', "That file could not be sent")); } drawChatFiles();
+  }
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches('[data-chatsend]')) return;
     e.preventDefault();
-    const box = $('chatbox'), btn = f.querySelector('button.btn:not(.chatadd)'), say = f.querySelector('[data-msg]');
-    if (btn.disabled) return;
-    if (chatState.files.some(x => x.busy)) { say.textContent = Tx('SayWaitForTheFilesToFinishSending', "Wait for the files to finish sending"); return; }
-    const text = box.value, files = chatState.files.filter(x => x.handle).map(x => x.handle);
-    if (!text.trim() && !files.length) return;
-    btn.disabled = true; say.textContent = '';
-    try {
-      const r = await post('/api/messages', { to: f.dataset.chatsend.split('+').filter(Boolean).length ? f.dataset.chatsend.split('+') : [ME.handle], text, files, reply: chatState.reply ? chatState.reply.tag : undefined, space: (f.querySelector('[data-chatwhere]') || {}).value });
-      if (!r.ok) { say.textContent = r.error || Tx('SayThatDidNotGoThrough', "That did not go through"); return; }
-      box.value = ''; begunSent(chatState.key); chatState.files = []; chatState.bottom = true; chatState.reply = null;
-      render();
-    } catch (err) { say.textContent = Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); } finally { btn.disabled = false; }
+    const box = $('chatbox'); f.querySelector('[data-msg]').textContent = ''; if (box.value.trim() || chatState.files.length) writeTo(f.dataset.chatsend.split('+').filter(Boolean), box.value, (f.querySelector('[data-chatwhere]') || {}).value);
   });

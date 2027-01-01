@@ -13,25 +13,24 @@ test('beside one another the two columns scroll by themselves, and the page does
   assert.ok(!/\.mside \{[^}]*position: sticky/.test(css), 'the list goes along with the page\'s scrolling'); assert.ok(/\.inhead \{ position: sticky; top: 0;/.test(css), 'the head of a conversation stands at the top of its column');
 });
 
-// A list made of the few things the code asks of one. Its HTML is written here as "tag=what it says|...", with the end of the list after a slash
+// A list made of the few things the code asks of one. The HTML of a row is written here as "tag=what it says", and msgSide.more says whether there is more of it
 function lists() {
-  const made = [], row = (tag, says) => { const li = { dataset: { intag: tag }, outerHTML: tag + '=' + says, remove() { const all = li.of.children; all.splice(all.indexOf(li), 1); } }; made.push(li); return li; };
-  const box = html => { const [rows, more] = html.split('/'), ul = { children: [], insertBefore(li, before) { const all = ul.children; if (li.of) { const i = li.of.children.indexOf(li); if (i >= 0) li.of.children.splice(i, 1); } all.splice(before ? all.indexOf(before) : all.length, 0, li); li.of = ul; } };
-    for (const r of rows.split('|')) ul.insertBefore(row(...r.split('=')), null);
-    const el = { ul, end: null, append(x) { el.end = x; x.of = el; }, querySelector: q => q === 'ul.chats' ? ul : el.end }; if (more) el.append({ dataset: { inmore: more }, remove() { this.of.end = null; } }); return el; };
-  const document = { createElement: () => ({ set innerHTML(html) { Object.assign(this, box(html)); } }) };
-  const { rowsInto, rowsSaid } = vm.runInNewContext(cut('  const rowsSaid = ', '  // the row of the open conversation is marked') + ';({ rowsInto, rowsSaid })', { document, Map, Set });
-  return { box, rowsInto, rowsSaid, says: el => el.ul.children.map(li => li.outerHTML).join('|') };
+  const row = html => { const [tag] = html.split('='), li = { dataset: { intag: tag }, outerHTML: html, remove() { const all = li.of.children; all.splice(all.indexOf(li), 1); } }; return li; }, msgSide = { more: '' };
+  const box = (rows, more) => { const ul = { children: [], insertBefore(li, before) { const all = ul.children; if (li.of) { const i = li.of.children.indexOf(li); if (i >= 0) li.of.children.splice(i, 1); } all.splice(before ? all.indexOf(before) : all.length, 0, li); li.of = ul; } };
+    for (const html of rows) ul.insertBefore(row(html), null); const el = { ul, end: null, insertAdjacentHTML(where, html) { el.end = { dataset: { inmore: html }, remove() { el.end = null; } }; }, querySelector: q => (q === 'ul.chats' ? ul : el.end) }; if (more) el.insertAdjacentHTML('beforeend', more); return el; };
+  const document = { createElement: () => ({ set innerHTML(html) { this.children = html.split('|').filter(Boolean).map(row); } }) };
+  const code = vm.runInNewContext(cut('  const rowsSaid = ', '  // the row of the open conversation is marked') + ';({ rowsInto, rowsSaid })', { document, Map, Set, msgSide, sideEnd: () => msgSide.more }), pairs = rows => rows.map(html => [html.split('=')[0], html + '|']);
+  return { box, rowsInto: (el, rows, more = '') => { msgSide.more = more; code.rowsInto(el, pairs(rows)); }, rowsSaid: (el, rows) => code.rowsSaid(el.ul.children, pairs(rows)), says: el => el.ul.children.map(li => li.outerHTML).join('|') };
 }
 
 test('a list drawn again keeps every row that reads the same, and draws only the others', () => {
-  const l = lists(), on = l.box('ana=hi|bo=yes|cy=no/50'); l.rowsSaid(on.ul.children); const [ana, bo, cy] = on.ul.children, end = on.end;
+  const l = lists(), on = l.box(['ana=hi', 'bo=yes', 'cy=no'], '50'); l.rowsSaid(on, ['ana=hi', 'bo=yes', 'cy=no']); const [ana, bo, cy] = on.ul.children, end = on.end;
   ana.outerHTML = 'ana=hi, with a letter for her picture, which is gone';      // what became of a row on the page is no reason to draw it again
-  l.rowsInto(on, 'ana=hi|bo=yes, read|cy=no/50');
+  l.rowsInto(on, ['ana=hi', 'bo=yes, read', 'cy=no'], '50');
   assert.strictEqual(on.ul.children[0], ana, 'a row that says the same was drawn again'); assert.strictEqual(on.ul.children[2], cy); assert.notStrictEqual(on.ul.children[1], bo, 'a row that says something else was left as it was'); assert.strictEqual(on.end, end, 'the end of the list was drawn again while it may be reading on');
-  l.rowsInto(on, 'bo=yes, read|dee=new|ana=hi/90');
+  l.rowsInto(on, ['bo=yes, read', 'dee=new', 'ana=hi'], '90');
   assert.strictEqual(l.says(on).replace(/, with[^|]*/, ''), 'bo=yes, read|dee=new|ana=hi', 'the order, what came and what went'); assert.strictEqual(on.ul.children[2], ana, 'a row that moved was drawn again'); assert.strictEqual(on.end.dataset.inmore, '90');
-  l.rowsInto(on, 'bo=yes, read|dee=new|ana=hi'); assert.strictEqual(on.end, null, 'the list was read to its end, and still offers more');
+  l.rowsInto(on, ['bo=yes, read', 'dee=new', 'ana=hi']); assert.strictEqual(on.end, null, 'the list was read to its end, and still offers more');
 });
 
 test('a question an agent\'s page brought is put in the box once, and until it is answered the conversation says who is at it', () => {
@@ -44,30 +43,35 @@ test('a question an agent\'s page brought is put in the box once, and until it i
 });
 
 // Messages with its list on the page, and what is asked of it as a conversation is opened
-function messages({ at = '/messages/@Ana', before = '', list = true, me = { handle: 'me' }, other = false, now = '', filtered = false } = {}) {
+function messages({ at = '/messages/@Ana', before = '', list = true, me = { handle: 'me' }, other = false, now = '', filtered = false, had = [], fails = false } = {}) {
   const did = [], right = { html: 'what was open', scrollTop: 300, set innerHTML(v) { did.push('column: ' + v); this.html = v; }, get innerHTML() { return this.html; } }, side = { scrollTop: 640 };
   const cols = { classList: { toggle: (k, on) => did.push(k + ' ' + on) }, querySelector: q => q === '.mmain' ? right : q === '.mside' ? side : list ? { set innerHTML(v) { did.push('THE LIST DRAWN'); } } : null };
   const box = { ME: me, SITE: { name: 'Mench' }, W: x => x, Hx: (h, t) => t, Tx: (h, t) => t, empty: (a, b) => a + b, turn: 1, drawnPage: 'messages/@ana', document: { title: '', querySelector: () => cols }, window: { scrollTo: () => did.push('THE PAGE SCROLLED') },
     msgSide: { at, before, y: 90 }, chatState: { bottom: false }, tabTo: () => other, inSig: () => (filtered ? 'another list' : undefined), tabsInto: () => did.push('tabs drawn'), chatKey: a => (a ? a.replace(/^@/, '') : ''), chatHref: k => '/messages/@' + k, beforeAt: () => now, rowMark: () => did.push('marked'), msgRedraw: () => did.push('list read again'), msgNone: () => 'none open',
-    talkBox: () => right, threadOf: async k => 'talk with ' + k, ready: () => did.push('shown'), watchMore: () => {} };
-  vm.createContext(box); vm.runInContext(cut('  function msgOpen(', '  // Messages read again as Mench moves') + ';this.msgOpen = msgOpen;', box);
+    talkBox: () => right, ready: () => did.push('shown'), watchMore: () => {}, toast: t => did.push('said: ' + t), talk: { t: { key: 'Ana' }, on: 'Ana', drawn: '' }, talkKept: k => (had.includes(k) ? { key: k, old: true } : null), talkRead: async k => { did.push('asked for ' + k); if (fails) throw new Error('No answer'); return { key: k }; },
+    talkOpens: t => { box.talk.t = t; return 'talk with ' + t.key + (t.old ? ', as it was' : ''); }, talkSoon: (into, k) => { box.talkInto(into, 'who ' + k + ' is', k); box.talk.t = null; }, talkDraw: () => did.push('drawn where it differs: ' + box.talk.t.key) };
+  box.document = { title: '', querySelector: q => (q === '#main .mcols .mmain' ? right : cols) }; vm.createContext(box); vm.runInContext(cut('  function msgOpen(', '  // Messages read again as Mench moves') + ';this.msgOpen = msgOpen;', box);
   return { box, did, right, side, open: arg => box.msgOpen(arg, 1, 'messages/' + (arg || '').toLowerCase()) };
 }
 
-test('another conversation: its row is marked and its column is drawn, and neither the list nor the page moves', async () => {
+test('another conversation: its row is marked and its column says who it is with, and neither the list nor the page moves', async () => {
   const m = messages(); await m.open('@Bo');
-  assert.deepStrictEqual(m.did.filter(x => !/pageload/.test(x)), ['marked', 'open true', 'column: talk with Bo', 'shown']); assert.ok(m.did.some(x => /pageload/.test(x)), 'nothing says that it is on its way'); assert.strictEqual(m.side.scrollTop, 640);
-  assert.strictEqual(m.box.drawnPage, 'messages/@bo'); const back = messages({ filtered: true }); await back.open('@Bo'); assert.ok(back.did.includes('list read again'), 'its address says other filters, by the way back to them');
+  assert.deepStrictEqual(m.did, ['marked', 'open true', 'column: who Bo is', 'asked for Bo', 'drawn where it differs: Bo', 'shown']); assert.strictEqual(m.side.scrollTop, 640); assert.strictEqual(m.box.drawnPage, 'messages/@bo'); const back = messages({ filtered: true }); await back.open('@Bo'); assert.ok(back.did.includes('list read again'), 'its address says other filters, by the way back to them');
 });
 
-test('the open one once something was done in it: it stands until it is read again, where it was being read, and the list reads what was done', async () => {
+test('one that was read on this page before stands there with the press, and is read again behind it; what cannot be read leaves it', async () => {
+  const m = messages({ had: ['Bo'] }), was = m.open('@Bo'); assert.deepStrictEqual(m.did, ['marked', 'open true', 'column: talk with Bo, as it was', 'shown', 'asked for Bo'], 'before the server has answered'); await was; assert.deepStrictEqual(m.did.slice(5), ['drawn where it differs: Bo', 'shown']);
+  const none = messages({ had: ['Bo'], fails: true }); await none.open('@Bo'); assert.ok(none.did.some(x => /^said: That did not load/.test(x)) && none.right.html === 'talk with Bo, as it was'); const first = messages({ fails: true }); await first.open('@Bo'); assert.ok(/^That did not load/.test(first.right.html), 'one that was never read says that it could not be');
+});
+
+test('the open one once more: it stands until it is read again, where it was being read, and the list is read again', async () => {
   const m = messages(); await m.open('@Ana');
-  assert.deepStrictEqual(m.did, ['marked', 'open true', 'list read again', 'column: talk with Ana', 'shown']); assert.deepStrictEqual([m.right.scrollTop, m.box.chatState.bottom, m.side.scrollTop], [300, false, 640]);
-  const older = messages({ now: '4200' }); await older.open('@Ana'); assert.strictEqual(older.box.chatState.bottom, true, 'what was said earlier is read from its end'); assert.ok(older.did.some(x => /pageload/.test(x)));
+  assert.deepStrictEqual(m.did, ['marked', 'open true', 'list read again', 'asked for Ana', 'drawn where it differs: Ana', 'shown']); assert.deepStrictEqual([m.right.scrollTop, m.box.chatState.bottom, m.side.scrollTop], [300, false, 640]);
+  const older = messages({ now: '4200', had: ['Ana'] }); await older.open('@Ana'); assert.strictEqual(older.box.chatState.bottom, true, 'what was said earlier is read from its end'); assert.ok(older.did.includes('column: who Ana is'), 'and is not what was said last');
 });
 
 test('one chosen while another loads takes its place', async () => {
-  const m = messages(); const first = m.open('@Bo'); m.box.turn = 2; await first; assert.ok(!m.did.includes('column: talk with Bo'));
+  const m = messages(); const first = m.open('@Bo'); m.box.turn = 2; await first; assert.ok(!m.did.some(x => /drawn where/.test(x)) && m.box.talk.t === null);
 });
 
 test('the page is drawn whole where its list is not on it, and for a visitor', () => {

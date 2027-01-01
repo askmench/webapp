@@ -108,7 +108,7 @@
   document.addEventListener('click', async e => {
     const x = e.target.closest('[data-drvx]');
     if (x) { if (!(await sure(Tx('SayTakeThisOutOfYourDrive1dtv', "Take this out of your {Drive}?"), Tx('SayTakeItOut', "Take it out"), Tx('SayTheIntentIsNotChangedOpenItThisWayAgainAndIt5ofs', "The {intent} is not changed. Open it this way again and it is kept again.")))) return;
-      const r = await post('/api/drive/remove', { id: x.dataset.drvx }).catch(() => null); if (r && r.ok) render(); return; }
+      return void goneTell(x.closest('li'), { to: '/api/drive/remove', body: { id: x.dataset.drvx } }); }
     const m = e.target.closest('[data-drvmore]');
     if (m) { m.disabled = true; const r = await get('/api/drive?n=40&before=' + encodeURIComponent(m.dataset.drvmore) + (drv.tab ? '&tab=' + encodeURIComponent(drv.tab) : '')).catch(() => null);
       if (!r || !r.rows) { m.disabled = false; return; }

@@ -250,12 +250,8 @@
       e.preventDefault(); const what = task.dataset.do, one = task.closest('[data-rtone]');
       // setting a suggestion aside takes it away, so it is asked once more; it can be brought back
       if (what === 'dismiss' && !(await sure(Tx('SayDismissThisSuggestedTask2wsx', "Dismiss this suggested {task}?"), Tx('SayDismissIt', "Dismiss it"), Tx('SayItStaysWithItsRatingMarkedAsDismissedAndCanB0vmc', "It stays with its {rating}, marked as dismissed, and can be brought back.")))) return;
-      task.disabled = true;
-      const r = await post('/api/channels/task', { tag: task.dataset.rttask, do: what }).catch(() => null);
-      if (!r || !r.ok) { task.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-      toast(what === 'make' ? Tx('SayItIsATaskNowGivenToYou3iq5', "It is {a task} now, given to you") : what === 'dismiss' ? Tx('SayDismissed', "Dismissed") : Tx('SayBroughtBack', "Brought back"), what === 'make' ? '/' + r.tag : undefined, what === 'make' ? Tx('SayOpenTheTask', "Open the {task}") : undefined);
-      if (one) await rtOpen(one.dataset.rtone);
-      if (route()[0] === 'channels') render();
+      const make = what === 'make'; goneTell(task.parentElement, { to: '/api/channels/task', body: { tag: task.dataset.rttask, do: what }, says: make ? '' : what === 'dismiss' ? Tx('SayDismissed', "Dismissed") : Tx('SayBroughtBack', "Brought back"),
+        yes: r => { if (make) toast(Tx('SayItIsATaskNowGivenToYou3iq5', "It is {a task} now, given to you"), '/' + r.tag, Tx('SayOpenTheTask', "Open the {task}")); if (one && one.isConnected) rtOpen(one.dataset.rtone); } });
     }
   });
 

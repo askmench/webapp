@@ -15,19 +15,11 @@
     Object.assign(chatState, to.view || chatState.view ? narrow() : {}, to); return true;
   }
   // What came with the list says the number of each tab, and what each view is. One that was asked for by its number alone is narrowed as it says from here on. One that is none of theirs is no tab: what is pending stands there
+  const viewNums = box => { for (const [k, count] of Object.entries(box.tabs || {})) partNums[k] = count; for (const v of box.views || []) partNums['view' + v.no] = v.gone ? NaN : v.count; };
   function viewsTake(box) {
-    for (const [k, count] of Object.entries(box.tabs || {})) partNums[k] = count; for (const v of box.views || []) partNums['view' + v.no] = v.gone ? NaN : v.count;
-    if (!chatState.view || !box.views) return; const was = openView(), v = box.views.find(x => x.no === chatState.view);
+    viewNums(box); if (!chatState.view || !box.views) return; const was = openView(), v = box.views.find(x => x.no === chatState.view);
     if (v && was && JSON.stringify(asMade(was)) === JSON.stringify(asMade(v))) return;
     Object.assign(chatState, v ? asMade(v) : { ...narrow(), state: 'pending', view: 0 }); if (was) setTimeout(msgRedraw); else if (v) { narrowTake('messages', true); if (narrowIs('messages')) { msgSide.sig = ''; setTimeout(() => { msgSide.sig = ''; msgRedraw(); }); } } if (!v && !msgSide.at) history.replaceState(history.state, '', urlOf('messages'));      // (changed or taken away on another device meanwhile: the list is read as it is now)
-  }
-  // A conversation stands elsewhere now, said at once: its row leaves the list, but where the list holds every one, and the tabs count it where it is
-  function rowTo(tag, state, until) {
-    const row = msgSide.rows.get(tag), bx = msgSide.box || {}, was = !row ? '' : row.snoozed ? 'snoozed' : row.done ? 'done' : 'pending', v = openView(); if (!row) return;
-    Object.assign(row, { done: state !== 'pending', snoozed: until }); if (was === state) return;
-    for (const [k, by] of [[was, -1], [state, 1]]) if (bx.tabs) partNums[k] = bx.tabs[k] = Math.max(0, (bx.tabs[k] || 0) + by);
-    if (chatState.state === 'all' || chatState.state === state) return;
-    msgSide.rows.delete(tag); bx.matching = Math.max(0, (bx.matching || 0) - 1); if (v && !v.gone && !inFilters()) partNums['view' + v.no] = v.count = Math.max(0, v.count - 1);
   }
   /* Asked by the row of tabs as it is drawn (tabRow, page/renderers.js): which of the three is open, and what stands after them. While the page is on its way from another one, what its address says is the open one */
   const tabNow = () => (String(drawnPage || '').startsWith('messages/') ? chatState : tabAsked()), tabBtn = (what, ic, says) => '<button type="button" class="tabact" ' + what + ' title="' + says + '" aria-label="' + says + '">' + icon(ic) + '</button>';
@@ -63,6 +55,5 @@
     const b = e.target.closest && e.target.closest('[data-viewnew], [data-viewpen], [data-viewoff]'); if (!b) return; e.preventDefault();
     if (!b.dataset.viewoff) return viewAsk(Number(b.dataset.viewpen) || 0, b.dataset.viewnew === 'now');
     const no = Number(b.dataset.viewoff), v = viewsHad().find(x => x.no === no); if (!v || !(await sure(Tx('SayRemoveTheView8qhr', "Remove the view {}?", v.name), Tx('SayRemove', "Remove"), v.share ? Tx('SayItIsATabOfEverybodyInAndGoesForAllOfThemItsC9t2d', "It is a tab of everybody in {}, and goes for all of them. Its {conversations} stay where they are.", v.share.name) : Tx('SayItsConversationsStayWhereTheyAre34xs', "Its {conversations} stay where they are.")))) return;
-    const r = await post('/api/inbox/view', { view: no, remove: true, confirmed: true }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    $('dlg').close(); msgSide.box.views = viewsHad().filter(x => x.no !== no); go(urlOf('messages'));
+    $('dlg').close(); atOnce({ on: 'view/' + no, show: () => msgSoon(), lay: (r, kind) => { if (kind === 'inbox' && r.box.views) r.box.views = r.box.views.filter(x => x.no !== no); }, to: '/api/inbox/view', body: { view: no, remove: true, confirmed: true } }); go(urlOf('messages'));
   });

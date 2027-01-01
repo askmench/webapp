@@ -1303,7 +1303,7 @@ const api = {
   // who a member takes messages from without being asked: the entities they follow, and the ones they accepted
   welcomeFrom: me => social.welcome(me),
   // A reaction in a chat: a like (Vote Up) from a member on a message they can read, whose value is an emoji. The same emoji
-  // again takes it back; another replaces it.
+  // again takes it back; another replaces it. `on`: it is theirs from now on, and said twice it still is (a page that did not hear the answer says it again).
   async react(site, me, body) {
     const type = T.agree, emoji = String(body.emoji || '').trim();
     if (emoji && (emoji.length > 16 || !/\p{Extended_Pictographic}/u.test(emoji) || /[\u2063\s<>&"']/.test(emoji))) throw new pub.Say(Sx('SayAReactionIsOneEmoji', "A reaction is one emoji"));
@@ -1311,7 +1311,7 @@ const api = {
       const [p] = await mench.intents(run, { named: String(body.intent || '').replace(/^#/, ''), given: { limits: LIMITS } }, `p.id, p.entity_creator AS creator, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', me.id)} AS granted`);
       if (!p || (!p.open && !p.granted && Number(p.creator) !== me.id)) throw new pub.Say(Sx('SayThatMessageIsNotOpenToYou', "That {message} is not open to you"));
       const had = await mench.links(run, { entity_type: type, entity_in: me.id, intent_out: p.id, entity_out: mench.NONE, intent_in: mench.NONE }, 'id, value');
-      const same = emoji && had.some(h => emojiOf(h.value) === emoji);
+      const same = emoji && had.some(h => emojiOf(h.value) === emoji); if (same && body.on && had.length === 1) return p;
       for (const h of had) await mench.takeBack(run, site.id, me.id, h.id);
       if (emoji && !same) await mench.write(run, site.id, me.id, type, { entity_in: me.id, intent_out: p.id, value: emoji });
       return p;

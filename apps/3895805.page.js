@@ -238,13 +238,9 @@
     go(urlOf('usage') + '?from=' + from + '&to=' + to, true);
   });
   // AI Usage: the star on an answer picks it as the best its question was given (@BestAnswer); pressed again, it is taken back
-  document.addEventListener('click', async e => {
-    const b = e.target.closest('[data-aibest]'); if (!b || b.disabled) return;
-    e.preventDefault(); b.disabled = true;
-    const r = await post('/api/ai/best', { intent: b.dataset.aibest }).catch(() => null);
-    b.disabled = false;
-    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
-    render();
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-aibest]'); if (!b) return;
+    e.preventDefault(); chooseTell(b, b.closest('ul').querySelectorAll('[data-aibest]'), { back: true, to: '/api/ai/best', body: { intent: b.dataset.aibest } });
   });
   // AI Usage: the member's own editor, opened on the profile the button names (the AI Harness)
   document.addEventListener('click', e => { const b = e.target.closest('[data-uharness]'); if (!b || !ME) return; e.preventDefault(); act('editEntity', { k: 'entity', entity: ME.handle, own: true, open: b.dataset.uharness }); });

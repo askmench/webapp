@@ -29,7 +29,6 @@
 .ivnow { display: inline-flex; align-items: center; gap: 3px; }
 .ivnow .field, .ivsh .field { width: 58px; padding: 6px 4px; text-align: center; font-variant-numeric: tabular-nums; }
 .ivn.short .ivnow .field, .ivn.short .ivnow > b { color: var(--red); font-weight: 700; }
-.ivn .field.saving { opacity: .6; }
 .ivn .field.saved { border-color: var(--green); }
 .ivn .field.bad { border-color: var(--red); }
 .ivstep { flex: none; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 50%; background: none; color: var(--ink); font-size: 17px; line-height: 1; cursor: pointer; }

@@ -35,7 +35,7 @@ function targetOf(value) {
 }
 /** The same as such a line says it @param {{ from: number, to: number, unit?: string, sign?: string }} t */
 const sayTarget = t => (t.sign ? t.sign + (/[A-Za-z]$/.test(t.sign) ? ' ' : '') : '') + short(t.from) + ' → ' + short(t.to) + (t.unit ? ' ' + t.unit : '');
-/** How far a number is on the way of a key result, from 0 to 1 @param {{ from: number, to: number }} t @param {number | null} now */
+/** How far a number is on the way of a key result, from 0 to 1, as the page reckons it too while somebody types (glFar, 9884069.page.js) @param {{ from: number, to: number }} t @param {number | null} now */
 const farOf = (t, now) => (now === null || now === undefined ? 0 : t.to === t.from ? (now >= t.to ? 1 : 0) : Math.max(0, Math.min(1, (now - t.from) / (t.to - t.from))));
 /** How a goal keeps up with its time: { pace, gone: what part of its time is over, from 0 to 1, or null }. The days are "2026-12-31" @param {{ far: number, done?: boolean, begins: string, due: string }} g @param {string} today @param {number} points */
 function paceOf(g, today, points) {

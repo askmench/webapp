@@ -68,10 +68,8 @@
       if (OPENS[does]) return await late(OPENS[does], String(c.entity || c.intent).replace(/^[@#]/, ''), entry, c);
       if (does === 'subscribe' || does === 'mute' || does === 'block') {
         if (does === 'subscribe' && c.rel && c.rel.subscribe && !(await sure(Tx('SayUnsubscribeFrom9boh', "Unsubscribe from @{}?", c.entity), Tx('SayUnsubscribe', "Unsubscribe")))) return;
-        const r = await post('/api/act', { verb: does, entity: c.entity, on: !(c.rel && c.rel[does]) });
-        if (!r.ok) return toast(r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
-        toast(doName(does) + (r.on ? Tx('SayOn2fag', ": on") : Tx('SayOff27kt', ": off")));
-        return render();
+        const on = !(c.rel && c.rel[does]), here = location.pathname; toast(doName(does) + (on ? Tx('SayOn2fag', ": on") : Tx('SayOff27kt', ": off")));
+        return actTell(does, { entity: c.entity }, on, () => { if (location.pathname === here) render(); });      // (what follows from it, such as who is hidden, is read again once it is so)
       }
       if (does === 'reportIntent' || does === 'reportEntity') return dialog(doName(does), coverIcon(doEntry(does).cover, 'circle'),
         '<p class="say">' + Hx('SayThisGoesToTheModeratorsOfAsAnIntentOfYoursTh7mxo', "This goes to the moderators of {}, as {an intent} of yours that only they and you can open.", esc(SITE.name)) + '</p>'

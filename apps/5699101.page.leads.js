@@ -35,7 +35,7 @@
   }
   const plRow = x => '<li class="pfpl"><button type="button" class="pfp" data-pllead="' + esc(x.h) + '">' + pfFace(x.name) + '<span class="pfm"><b>' + esc(x.name) + '</b><small>' + esc([plKind(x.kind), x.place, x.phone, x.email, x.link && plSite(x.link), x.hears && (x.hears.k === 'yes' ? Tx('SaySaidYesToOffers', "Said yes to offers") : Tx('SayWantsNoOffers', "Wants no offers"))].filter(Boolean).join(' · ')) + '</small>' + (x.details ? '<small>' + esc(x.details.replace(/\n+/g, ' · ')) + '</small>' : '') + '</span>'
     + (x.next ? '<span class="plnext' + (x.due ? ' due' : '') + '" title="' + esc(menuSay('LeadFields', 'next')) + '">' + icon('calendar-day') + esc(pfDay(x.next)) + '</span>' : '<span></span>') + '</button>' + plStage(x, 'data-plstage="' + esc(x.h) + '" aria-label="' + esc(Tx('SayStageOf4t5p', "Stage of {}", x.name)) + '"') + '</li>';
-  const plStage = (x, more) => '<select class="plstage" data-now="' + esc(x.stage) + '" ' + more + '>' + menuOpts('LeadStages', x.stage) + '</select>';
+  const plStage = (x, more) => '<select class="plstage" data-was="' + esc(x.stage) + '" ' + more + '>' + menuOpts('LeadStages', x.stage) + '</select>';
 
   /* ---------- one of them ---------- */
   const PL_IS = { email: 'type="email" inputmode="email" autocapitalize="off" spellcheck="false" maxlength="254"', phone: 'type="tel" inputmode="tel" maxlength="60"', link: 'type="url" inputmode="url" maxlength="' + longest('CharactersInTheAddressOfAWebPage') + '"', next: 'type="date"' };
@@ -164,7 +164,7 @@
   });
   document.addEventListener('change', async e => {
     const t = e.target, at = pl.list; if (t.dataset && t.dataset.plshow !== undefined) { pl.stage = t.value; return void plLoad(false); }
-    if (t.dataset && t.dataset.plstage) { t.disabled = true; const r = await plSend({ do: 'stage', leads: [t.dataset.plstage], stage: t.value }); t.disabled = false; if (!r.ok) { t.value = t.dataset.now; return toast(r.error); } t.dataset.now = t.value; return void plLoad(false); }
+    if (t.dataset && t.dataset.plstage) return void flipTell(t, { stays: true, to: '/api/people/leads', body: { do: 'stage', leads: [t.dataset.plstage], stage: t.value }, yes: () => plLoad(false) });
     if (!at || !t.closest || !t.closest('.plwin')) return; if (t.id === 'pl_kind') sayIn(t.form, ''); if (t.id === 'pl_file') { if (t.files[0]) plRead(t.files[0], t.files[0].name); } else if (t.id === 'pl_sheet') { plSheet(at, Number(t.value)); plDraw(); }
     else if (t.dataset.plas) { const i = Number(t.dataset.plas), k = t.value; at.map = at.map.map((x, c) => (c === i ? k : x === k && !PL_JOINS[k] ? '' : x)); plDraw(); const again = document.querySelector('[data-plas="' + i + '"]'); if (again) again.focus(); }
   });

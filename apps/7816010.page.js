@@ -59,18 +59,16 @@
       + (others.length ? ' <span class="vh">' + Hx('SayMappedTo', "Mapped to") + ' </span>' + others.map(e => '<button type="button" class="pflink" data-pfone="' + esc(e.h) + '">' + esc(e.t) + '</button>').join(', ') : '') + '</small>' + off + '</div>' + drTerms(field) + drChart(x, x.h) + '</li>';
   }
   const drSumsHTML = r => drSums(r).map(s => '<li class="drr"><div class="drt"><p><b>' + Hx('SayAllTogether24jw', "All {} together", n(s.count)) + '</b></p><small>' + esc(s.cur) + '</small></div>' + drTerms(k => k === 'landlord' ? '' : '<b title="' + esc(drMoney(s[k], s.cur)) + '">' + esc(drNum(s[k])) + '</b>') + drChart(s, ':' + s.cur) + '</li>').join('');
-  // What was typed is saved as its field is left. The charts that count it are drawn again; the fields stay as they are, so the next one can be written meanwhile
-  async function drSave(el) {
+  // one of the terms of a line is another one now. What a month leaves with it says the server; until it has, the part of it that is this very term is taken as it is now (r.how: `by`, what one of it adds: 1 or -1)
+  function drTerm(x, what, v) { const i = drHow().findIndex(p => p.of === 'directrental' + what), by = (drHow()[i] || {}).by, part = drCents(by * (v || 0)) || 0; x[what] = v; if (by) for (const m of x.months) if (!m.none) { m.net = drCents(m.net + part - m.parts[i]); m.parts = m.parts.map((p, k) => (k === i ? part : p)); } }
+  // What was typed counts as its field is left: the charts that count it are drawn again at once, and the fields stay as they are, so the next one can be written. What the server refuses stays in its field, marked, and counts no more
+  function drSave(el) {
     const at = el.dataset.drset.lastIndexOf(':'), h = el.dataset.drset.slice(0, at), what = el.dataset.drset.slice(at + 1), x = dr.data && dr.data.rows.find(y => y.h === h); if (!x) return;
-    const typed = el.value; el.classList.remove('bad'); el.classList.add('saving');
-    const r = await post('/api/directrentals', { do: 'set', listing: h, what, value: typed }).catch(() => null);
-    el.classList.remove('saving');
-    if (!r || !r.ok) { el.classList.add('bad'); return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    if (what === 'landlord') x.landlord = typed.trim(); else { x[what] = typed.trim() ? Number(typed.replace(/[\s,$]/g, '')) : null; if (el.value === typed) el.value = drTyped(x[what]); }
-    el.classList.add('saved'); setTimeout(() => el.classList.remove('saved'), 1400);
-    if (what === 'landlord') return; const got = await ask('/api/directrentals?day=' + pfToday()).catch(() => null), now = got && got.ok && got.rows && got.rows.find(y => y.h === h); if (!now || !dr.data) return; dr.data = got;      // (what it leaves now, as the server works it out)
-    const row = el.closest('.drr'), box = row && row.querySelector('.drms'), sums = document.querySelector('.drl.sums'); if (box) box.outerHTML = drChart(now, h);
-    if (sums) sums.innerHTML = drSumsHTML(dr.data);
+    const typed = el.value, was = x[what], now = what === 'landlord' ? typed.trim() : typed.trim() ? Number(typed.replace(/[\s,$]/g, '')) : null, words = what === 'landlord'; el.classList.remove('bad');
+    const draws = () => { const y = !words && dr.data && dr.data.rows.find(z => z.h === h), row = y && el.closest('.drr'), box = row && row.querySelector('.drms'), sums = y && document.querySelector('.drl.sums'); if (box) box.outerHTML = drChart(y, h); if (sums) sums.innerHTML = drSumsHTML(dr.data); };
+    atOnce({ on: 'rental/' + h, part: what, to: '/api/directrentals', body: { do: 'set', listing: h, what, value: typed }, no: () => { el.classList.add('bad'); return false; },
+      show: is => { const y = dr.data && dr.data.rows.find(z => z.h === h); if (y) drTerm(y, what, is && !Number.isNaN(now) ? now : was); if (!words && is && el.value === typed && !Number.isNaN(now)) el.value = drTyped(now); draws(); },
+      yes: () => { el.classList.add('saved'); setTimeout(() => el.classList.remove('saved'), 1400); const began = Date.now(); if (!words) ask('/api/directrentals?day=' + pfToday()).then(r => { if (r && r.ok && r.rows && dr.data && !changedSince(began)) { dr.data = r; draws(); } }, () => {}); } });      // (what it leaves now, as the server works it out)
   }
   // how a month was worked out, beside it: each thing that was added or taken away
   function drTip(cell) {

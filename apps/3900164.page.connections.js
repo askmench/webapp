@@ -195,18 +195,13 @@
     pmsOpened.set(key, set);
   }, true);
   // a kind ticked or unticked in a preview: remembered while the page is open, and the sum under the list follows
-  document.addEventListener('change', async e => {
+  document.addEventListener('change', e => {
     const pick = e.target;
     if (pick.matches && pick.matches('input[data-pmslive]')) {      // live updates: the PMS is given this connection's address to call, or told to stop
-      pick.disabled = true;
-      const r = await post('/api/pms/live', { connection: pick.dataset.pmslive, on: pick.checked }).catch(() => null);
-      if (!r || !r.ok) toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-      return render();
+      return void flipTell(pick, { to: '/api/pms/live', body: { connection: pick.dataset.pmslive, on: pick.checked } });
     }
     if (pick.matches && pick.matches('select[data-pmsevery]')) {      // the schedule of a connection: written on Mench as it is chosen
-      const r = await post('/api/pms/schedule', { connection: pick.dataset.pmsevery, every: pick.value }).catch(() => null);
-      if (!r || !r.ok) { toast((r && r.error) || Tx('SayTheScheduleWasNotSet', "The schedule was not set")); return render(); }
-      toast(r.every ? Tx('SayNowUpdatesByItself3la3', "@{} now updates by itself", pick.dataset.pmsevery) : Tx('SayIsUpdatedOnlyWhenYouAsk6mhk', "@{} is updated only when you ask", pick.dataset.pmsevery)); return render();
+      const of = pick.dataset.pmsevery; return void flipTell(pick, { to: '/api/pms/schedule', body: { connection: of, every: pick.value }, yes: r => toast(r.every ? Tx('SayNowUpdatesByItself3la3', "@{} now updates by itself", of) : Tx('SayIsUpdatedOnlyWhenYouAsk6mhk', "@{} is updated only when you ask", of)) });
     }
     const i = e.target; if (!i.matches || !i.matches('input[data-pmstick]')) return;
     const key = i.dataset.pmstick.toLowerCase(), set = pmsOff.get(key) || new Set(), r = pmsKept.get(key);

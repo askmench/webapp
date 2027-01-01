@@ -100,13 +100,14 @@
   const ivBehind = () => { if (route()[0] === 'inventory' && iv.data && iv.view === 'listings') ivDraw(); else if (route()[0] === 'inventory') render(); };
   const ivTell = (box, text) => { const p = box.querySelector('.err'); if (p) { p.textContent = text || ''; p.hidden = !text; } };
   const ivPost = async body => { const r = await post('/api/inventory', body).catch(() => null); return r && r.ok ? r : { ok: false, error: (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again") }; };
-  async function ivSave(el) {
+  // A number counts as it is left: how many there are, whether that is too few, and who counted them. What the server refuses stays in its field, marked, and counts no more
+  function ivSave(el) {
     const box = el.closest('[data-ivwin]'), row = el.closest('[data-ivn]'), x = ivHome(box.dataset.ivwin), i = x && x.items.find(o => o.i === row.dataset.ivn), what = el.dataset.ivset, typed = el.value.trim(); if (!i) return;
-    clearTimeout(iv.soon.get(el)); el.classList.remove('bad'); el.classList.add('saving'); ivTell(box, '');
-    const r = await ivPost({ do: 'set', listing: x.h, item: i.i, what, value: typed }); el.classList.remove('saving');
-    if (!r.ok) { el.classList.add('bad'); return ivTell(box, r.error); }
-    i[what] = typed === '' ? null : Number(typed.replace(/[\s,]/g, '')); if (what === 'now') { i.at = i.now === null ? undefined : new Date().toISOString(); i.by = ME.name || ME.handle; const s = row.querySelector('small'); if (s) s.textContent = i.at ? Tx('SayCountedBy6i2v', "counted {} by {}", pfDay(pfToday()), i.by) : Tx('SayNotCountedYet045f', "not counted yet"); }
-    row.classList.toggle('short', !!ivShort(i)); el.classList.add('saved'); setTimeout(() => el.classList.remove('saved'), 1200);
+    clearTimeout(iv.soon.get(el)); el.classList.remove('bad'); ivTell(box, ''); const was = { ...i }, now = typed === '' ? null : Number(typed.replace(/[\s,]/g, '')), small = row.querySelector('small'), said = small && small.textContent;
+    atOnce({ on: 'inventory/' + x.h, part: what + '/' + i.i, to: '/api/inventory', body: { do: 'set', listing: x.h, item: i.i, what, value: typed }, no: r => { el.classList.add('bad'); ivTell(box, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return true; },
+      yes: () => { el.classList.add('saved'); setTimeout(() => el.classList.remove('saved'), 1200); }, show: is => {
+        if (is && Number.isNaN(now)) return; i[what] = is ? now : was[what]; if (what === 'now') { Object.assign(i, is ? { at: now === null ? undefined : new Date().toISOString(), by: ME.name || ME.handle } : { at: was.at, by: was.by }); if (small) small.textContent = !is ? said : i.at ? Tx('SayCountedBy6i2v', "counted {} by {}", pfDay(pfToday()), i.by) : Tx('SayNotCountedYet045f', "not counted yet"); }
+        row.classList.toggle('short', !!ivShort(i)); } });
   }
   // one more or one fewer: the number moves at once, and is saved a moment after the last press
   function ivStep(b) {
@@ -123,8 +124,8 @@
   async function ivTake(box, item) {
     const x = ivHome(box.dataset.ivwin), it = ivItem(item);
     if (!(await sure(Tx('SayTakeOutOf6zo0', "Take {} out of {}?", it.name, x.t), Tx('SayTakeOff', "Take off"), Tx('SayItIsNoLongerCountedThereWhatWasCountedSoFarS8yts', "It is no longer counted there. What was counted so far stays on {Mench}.")))) return;
-    const r = await ivPost({ do: 'untrack', item, listings: [x.h], confirmed: true }); if (!r.ok) return ivTell(box, r.error);
-    x.items = x.items.filter(i => i.i !== item); box.querySelector('[data-ivlines]').innerHTML = ivLines(x);
+    const was = x.items; atOnce({ on: 'inventory/' + x.h, to: '/api/inventory', body: { do: 'untrack', item, listings: [x.h], confirmed: true }, no: r => { ivTell(box, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return true; },
+      show: is => { x.items = is ? was.filter(i => i.i !== item) : was; const at = box.querySelector('[data-ivlines]'); if (at) at.innerHTML = ivLines(x); } });
   }
 
   /* ---------- choosing listings, in the windows below ---------- */

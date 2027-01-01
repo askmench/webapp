@@ -229,12 +229,13 @@
     // taking overrides back is asked once more
     const back = cells.filter(c => { const e = ((byH.get(c.h) || {}).cell || {})[c.name] || {}; return e.na === 'set' || e.forced; }).length;
     if (to === 'auto' && back && !(await sure(back === 1 ? Tx('SayTakeBack1Override1n0r', "Take back 1 override?") : Tx('SayTakeBackOverrides3zl6', "Take back {} overrides?", n(back)), Tx('SayTakeThemBack', "Take them back"), Tx('SayThoseCellsGoBackToWhatEachChannelsRuleSaysOf3a52', "Those cells go back to what each {channel}'s rule says of the {listing}.")))) return;
-    btn.disabled = true;
-    const got = await post('/api/listingchannels', { do: 'cells', cells: cells.map(c => ({ listing: c.h, channel: chOf(c.name).id })), set: to, confirmed: to === 'auto' }).catch(() => null);
-    if (!got || !got.ok) { btn.disabled = false; return toast((got && got.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    const said = to === 'na' ? Tx('SaySetToNotApplicable', "Set to not applicable") : to === 'counts' ? Tx('SaySetToApplicable', "Set to applicable") : Tx('SayBackToAutomatic', "Back to automatic");
-    toast(said + ' · ' + (got.changedCells === 1 ? Tx('Say1CellChanged6win', "1 cell changed") : Tx('SayCellsChanged8h92', "{} cells changed", n(got.changedCells || 0))));
-    chx.pick.clear(); chReload();
+    // what is set by hand stands in the cells at once. What follows from it, such as the score, comes with the next reading, and so does what a cell is once it is left to its channel's rule
+    const said = to === 'na' ? Tx('SaySetToNotApplicable', "Set to not applicable") : to === 'counts' ? Tx('SaySetToApplicable', "Set to applicable") : Tx('SayBackToAutomatic', "Back to automatic"), was = new Map();
+    const set = e => (to === 'na' ? { ...e, na: 'set', counts: undefined, forced: undefined } : to === 'counts' ? { ...e, na: undefined, counts: true, forced: true } : e);
+    chx.pick.clear(); toast(said);
+    atOnce({ on: 'channels', to: '/api/listingchannels', body: { do: 'cells', cells: cells.map(c => ({ listing: c.h, channel: chOf(c.name).id })), set: to, confirmed: to === 'auto' },
+      show: is => { if (!chx.data || !$('chlist')) return; const at = new Map([...chx.data.rows, ...(chx.data.tucked || [])].map(x => [x.h, x])); for (const c of cells) { const x = at.get(c.h), k = c.h + '|' + c.name; if (!x || !x.cell) continue; if (!was.has(k)) was.set(k, x.cell[c.name]); x.cell[c.name] = is ? set(was.get(k) || {}) : was.get(k); } chDraw(); },
+      yes: got => { toast(said + ' · ' + (got.changedCells === 1 ? Tx('Say1CellChanged6win', "1 cell changed") : Tx('SayCellsChanged8h92', "{} cells changed", n(got.changedCells || 0)))); chReload(); } });
   }
   // What a number of what needs attention stands for: "When you click on it, I want a pop-up modal to show up and show all
   // those listings with the item that needs attention." For a channel's number, the listings shown that need attention on
@@ -306,10 +307,7 @@
     // unticking deactivates a channel's stats: asked once, and once confirmed while the page is open, the next ones go
     // ahead without asking
     if (!on && !chx.offOk) { if (!(await sure(Tx('SayDeactivateStatsFor6nz8', "Deactivate stats for {}?", chName(name)), Tx('SayDeactivateStats', "Deactivate stats"), Tx('SayListingsMissingFromNoLongerCountAgainstTheSc4zx1', "{Listings} missing from {} no longer count against the score, and nothing in its column counts. Tick it again any time. Other {channels} you untick from now on are deactivated without asking.", chName(name))))) { box.checked = true; return; } chx.offOk = true; }
-    box.disabled = true;
-    const got = await post('/api/listingchannels', { do: 'activate', channel: Number(box.dataset.chon), on, confirmed: !on }).catch(() => null);
-    if (!got || !got.ok) { box.disabled = false; box.checked = !on; return toast((got && got.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    toast(on ? Tx('SayStatsActivatedFor6pa1', "Stats activated for {}", chName(name)) : Tx('SayStatsDeactivatedFor5n9f', "Stats deactivated for {}", chName(name))); chReload();
+    flipTell(box, { stays: true, to: '/api/listingchannels', body: { do: 'activate', channel: Number(box.dataset.chon), on, confirmed: !on }, yes: () => chReload(), says: on ? Tx('SayStatsActivatedFor6pa1', "Stats activated for {}", chName(name)) : Tx('SayStatsDeactivatedFor5n9f', "Stats deactivated for {}", chName(name)) });
   });
   document.addEventListener('input', e => { if (e.target.id === 'chq') { chx.q = e.target.value; clearTimeout(chx.timer); chx.timer = setTimeout(chDraw, 120); } });
   document.addEventListener('click', e => {

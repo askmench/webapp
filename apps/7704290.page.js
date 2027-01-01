@@ -158,9 +158,9 @@
   async function skDecide(btn, yes) {
     const x = skAll().find(y => y.tag === btn.dataset.skof), space = yes ? btn.dataset.skyes : btn.dataset.skno, w = x && x.waits && x.waits.find(y => y.space === space), loop = !!x && skIsLoop(x); if (!w) return;
     if (!yes && !(await sure(loop ? Tx('SayDeclineThisLoop89cw', "Decline this {loop}?") : Tx('SayDeclineThisSkill1dmn', "Decline this {skill}?"), Tx('SayDecline', "Decline"), loop ? Tx('SayItDoesNotRunYouFindItHereAmongWhatWasDecline7ey0', "It does not run. You find it here, among what was declined.") : Tx('SayItIsNotUsedWhoeverWroteItSeesThatAndCanChang50jg', "It is not used. Whoever wrote it sees that, and can change it to ask again.")))) return;
-    btn.disabled = true; const r = await post('/api/skills/decide', { skill: x.tag, space, version: x.version, yes }).catch(() => null); btn.disabled = false;
-    if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); return stAnew(); }
-    toast(!yes ? Tx('SayDeclined', "Declined") : loop ? Tx('SayApprovedItRunsFromNowOn06ga', "Approved. It runs from now on") : Tx('SayApprovedItIsInPlaceFromNowOn8j3q', "Approved. It is in place from now on")); stAnew();
+    const were = x.waits, now = yes ? were.filter(y => y !== w) : were.map(y => (y === w ? { ...w, no: true } : y));
+    atOnce({ on: 'skill/' + x.tag, show: is => { x.waits = is ? now : were; if ($('stbody')) stDraw(); }, to: '/api/skills/decide', body: { skill: x.tag, space, version: x.version, yes }, yes: stAnew, no: () => { stAnew(); return false; } });
+    return toast(!yes ? Tx('SayDeclined', "Declined") : loop ? Tx('SayApprovedItRunsFromNowOn06ga', "Approved. It runs from now on") : Tx('SayApprovedItIsInPlaceFromNowOn8j3q', "Approved. It is in place from now on"));
   }
   // one in place, taken out of use by whoever runs its space: it stands among the declined until it is changed, or given a yes again
   async function skEnd(btn) {
@@ -189,14 +189,16 @@
     return part('skills', r.rows.filter(x => !skIsLoop(x) && !skIsGoal(x))) + part('loops', r.rows.filter(skIsLoop)) + part('goals', r.rows.filter(skIsGoal))
       + (crew.length ? head(Hx('SayAgentsThatWorkWithIt', "{Agents} that work with it"), crew.length) + '<p class="skn">' + crew.slice(0, 12).map(a => skChip(a, a.says)).join('') + (crew.length > 12 ? '<a href="' + here + '">' + Hx('SayShowAll3ddl', "Show all {}", n(crew.length)) + '</a>' : '') + '</p>' : '') + '<p class="skplayf"><button type="button" class="btn small line" data-sknew="' + esc(H(app)) + '" data-space="' + esc(space) + '">' + icon('plus') + ' ' + Hx('SayNewSkill', "New {skill}") + '</button><a class="u" href="' + here + '">' + Hx('SayIn8hig', "{} in {}", esc(W(app)), esc(W('apps'))) + '</a></p>'; };
   /* A skill or a rule somebody shares, taken on with a press, for its reader or for a project they run: a switch for each. Nothing is copied. A loop runs as whoever begins it: it becomes one of theirs, which goes by the one that is shared. Where there is one
-     switch alone, the press is enough */
+     switch alone, the press is enough. It shows at once, and the server is told behind it; only a loop is waited for, since the press leads to the one it becomes */
+  const skUsed = (tag, on) => { for (const b of document.querySelectorAll('[data-sktake="' + CSS.escape(tag) + '"]')) { const says = on ? Tx('SayAdopted', "Adopted") : Tx('SayUseIt', "Use it"), name = (b.getAttribute('aria-label') || '').split(': ').slice(1).join(': '); b.textContent = says; if (name) b.setAttribute('aria-label', says + ': ' + name); } };      // the button it is adopted by, wherever the page has one
+  const skTells = (tag, whose, on, version) => ({ to: '/api/skills/take', body: { part: tag, for: whose, on, version: Number(version) }, says: on ? Tx('SayAdopted', "Adopted") : Tx('SayLetGoOf', "Let go of"), stays: !!$('stbody'), yes: () => { skKnown.at = 0; if ($('stbody')) stAnew(); } });
   async function skTake(tag, again = false) {
     const r = await get('/api/skills/take?part=' + plainly(tag)).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); const w = $('sktakes') || document.createElement('dialog');
-    if (!again && !r.whom[0].on && (r.loop || r.whom.length < 2)) return skTook(tag, '', true, r);
+    if (!again && !r.whom[0].on && (r.loop || r.whom.length < 2)) return r.loop ? skTook(tag, '', true, r) : void tellAt({ ...skTells(tag, '', true, r.version), on: 'adopt/' + tag, part: 'is', show: is => skUsed(tag, is) });
     if (!w.id) { w.id = 'sktakes'; w.className = 'dlg wr cxtdlg'; document.body.appendChild(w); w.addEventListener('click', e => { if (e.target.closest('[data-close]')) w.close(); }); } w.setAttribute('aria-label', r.name);
     w.innerHTML = '<div class="sortform"><div class="dhead"><b>' + esc(r.name) + '</b><button type="button" class="tdots" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></div><p class="hint">' + Hx('SayNothingIsCopiedWhatWhoeverWroteItChangesLate6yz2', "Nothing is copied. What whoever wrote it changes later waits for your yes, unless they run {Mench} or the {space} themselves.") + '</p>'
       + r.whom.map(x => '<div class="skt"><span><b>' + esc(x.you ? Tx('SayYou', "You") : x.name) + '</b>' + (x.again ? '<small class="bad">' + Hx('SayItChangedSinceYouReadIt', "It changed since you read it") + '</small>' : '') + '</span>' + (x.again ? '<a class="btn small line" href="/' + esc(tag) + '">' + Hx('SayRead', "Read") + '</a><button type="button" class="btn small" data-sktook="' + esc(tag) + '" data-for="' + esc(x.handle) + '" data-version="' + r.version + '" data-on="1">' + Hx('SayApprove', "Approve") + '</button>' : '')
-        + '<button type="button" class="lmesw" role="switch" aria-checked="' + !!x.on + '" data-sktook="' + esc(tag) + '" data-for="' + esc(x.handle) + '" data-version="' + r.version + '"' + (x.on ? '' : ' data-on="1"') + ' aria-label="' + esc(x.you ? Tx('SayYou', "You") : x.name) + '"><i></i></button></div>').join('') + '</div>'; if (!w.open) w.showModal();
+        + '<button type="button" class="lmesw" role="switch" aria-checked="' + !!x.on + '" data-sktook="' + esc(tag) + '" data-for="' + esc(x.handle) + '" data-version="' + r.version + '" aria-label="' + esc(x.you ? Tx('SayYou', "You") : x.name) + '"><i></i></button></div>').join('') + '</div>'; if (!w.open) w.showModal();
   }
   async function skTook(tag, whose, on, { version, loop }) {
     const r = await post('/api/skills/take', { part: tag, for: whose, on, version: Number(version) }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); skKnown.at = 0;
@@ -210,7 +212,8 @@
     else if (edit) { e.preventDefault(); composer({ edit: edit.dataset.skedit }); }
     else if (fresh) skWrite(fresh.dataset.space, fresh.dataset.sknew);
     else if (take) skTake(take.dataset.sktake);
-    else if (took) skTook(took.dataset.sktook, took.dataset.for, took.dataset.on === '1', { version: took.dataset.version });
+    else if (took && took.dataset.on) skTook(took.dataset.sktook, took.dataset.for, true, { version: took.dataset.version });      // (it was changed since they read it: the yes to what it says now)
+    else if (took) { const { sktook: tag, for: whose, version } = took.dataset; flipTell(took, { ...skTells(tag, whose, !standsAs(took), version), beside: () => skUsed(tag, [...$('sktakes').querySelectorAll('[role="switch"]')].some(standsAs)) }); }
     else if (yes || no) skDecide(yes || no, !!yes);
     else if (end) { e.preventDefault(); skEnd(end); }
   });

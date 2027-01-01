@@ -127,18 +127,11 @@
   };
   let pmsMoving = false;
   const pmsHere = () => onApp() || !!document.querySelector('.pmsc');
-  document.addEventListener('change', async e => {
+  document.addEventListener('change', e => {
     const sel = e.target.closest && e.target.closest('select[data-pmsperm]'); if (!sel) return;
     const box = sel.closest('[data-pmsperms]'), handle = box && box.dataset.pmsperms; if (!handle) return;
-    const was = [...sel.options].find(o => o.defaultSelected), row = sel.closest('.pmselr');
-    sel.disabled = true;
-    const r = await post('/api/pms/permit', { connection: handle, set: { [sel.dataset.pmsperm]: sel.value } }).catch(() => null);
-    sel.disabled = false;
-    if (!r || !r.ok) { if (was) sel.value = was.value; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    for (const o of sel.options) o.defaultSelected = o.value === sel.value;
-    if (row) row.classList.toggle('off', sel.value === 'none');
-    toast(sel.value === 'none' ? Tx('SayIsNoLongerSyncedWhatWasBroughtInStays8oes', "{} is no longer synced. What was brought in stays", sel.getAttribute('aria-label')) : sel.value === 'write' ? Tx('SayReadAndWhatYouChangeHereIsSent7dij', "{}: read, and what you change here is sent", sel.getAttribute('aria-label')) : Tx('SayReadAndKeptInStep1dc3', "{}: read, and kept in step", sel.getAttribute('aria-label')));
-    if (pmsHere()) render();
+    const row = sel.closest('.pmselr'), to = sel.value;
+    flipTell(sel, { stays: true, to: '/api/pms/permit', body: { connection: handle, set: { [sel.dataset.pmsperm]: to } }, yes: () => { if (pmsHere()) pageAgain(); }, beside: () => { if (row) row.classList.toggle('off', sel.value === 'none'); }, says: to === 'none' ? Tx('SayIsNoLongerSyncedWhatWasBroughtInStays8oes', "{} is no longer synced. What was brought in stays", sel.getAttribute('aria-label')) : to === 'write' ? Tx('SayReadAndWhatYouChangeHereIsSent7dij', "{}: read, and what you change here is sent", sel.getAttribute('aria-label')) : Tx('SayReadAndKeptInStep1dc3', "{}: read, and kept in step", sel.getAttribute('aria-label')) });
   });
   document.addEventListener('change', async e => {      // how much an agent is told of what an intent names (pmsTold, apps/3900164.page.js)
     const sel = e.target.closest && e.target.closest('select[data-pmstold]'); if (!sel) return;

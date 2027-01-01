@@ -4,10 +4,9 @@
      can be done with them: their status set, a due date set or removed, people put on them or taken off, the space they are in set
      or removed, and all of them archived (in Archived: brought back). Shift with a press chooses every row between two.
 
-     Nothing here is a new way to change a task. Each chosen task is changed by the same request its own row sends
-     (/api/tasks/state, /api/tasks/edit, /api/tasks/archive), one after the other, so every rule of who may change what holds for each task
-     by itself: a task the member may not change is left as it was and counted, and the others are changed. Taking
-     something off many tasks at once is confirmed in a second step. */
+     Nothing here is a new way to change a task. Each chosen task is changed as its own row changes it (3897375.page.atonce.js), all of them
+     at once, so every rule of who may change what holds for each task by itself: a task the member may not change is put back as it was and
+     counted, and the others stay changed. Taking something off many tasks at once is confirmed in a second step. */
   const massTasks = () => (tk.data ? tk.data.tasks : []).filter(t => tk.sel.has(t.hashtag));
   const massRows = () => [...document.querySelectorAll('.tmain .trow[data-task]')].filter(li => !li.hidden && !li.closest('[hidden]'));
   const massMark = (li, on) => { li.classList.toggle('sel', on); const c = li.querySelector('[data-tsel]'); if (c) c.checked = on; if (on) tk.sel.add(li.dataset.task); else tk.sel.delete(li.dataset.task); };
@@ -16,28 +15,28 @@
   const massGroupRows = g => [...g.querySelectorAll('.tlist > .trow[data-task]')].filter(li => !li.hidden);
   function massGroups() {
     for (const c of document.querySelectorAll('.tmain [data-tgsel]')) { const rows = massGroupRows(c.closest('.tgroup')), k = rows.filter(li => tk.sel.has(li.dataset.task)).length;
-      c.checked = !!rows.length && k === rows.length; c.indeterminate = k > 0 && k < rows.length; c.disabled = !!tk.mass.busy; }
+      c.checked = !!rows.length && k === rows.length; c.indeterminate = k > 0 && k < rows.length; }
   }
   // the bar as the selection now stands: drawn again after every press and every time the list is
   function massSync() {
     const bar = $('tmass'), m = tk.mass;
-    if (!bar) { tk.sel.clear(); m.panel = ''; return; }
+    if (!bar) { tk.sel.clear(); m.panel = ''; return; } if (!tk.sel.size && bar.hidden) return;
     // a task that is no longer in the list shown (archived, done, another space's list) is no longer chosen
     const here = new Set([...document.querySelectorAll('.tmain .trow[data-task]')].map(li => li.dataset.task));
     for (const tag of [...tk.sel]) if (!here.has(tag)) tk.sel.delete(tag);
     const list = massTasks(), count = list.length;
     massGroups();
-    if (!count && !m.busy) { m.panel = ''; m.found = null; bar.hidden = true; bar.innerHTML = ''; return; }
-    const shelf = tk.view === 'archived', off = m.busy ? ' disabled' : '', may = { state: t => t.on, due: t => t.dates, people: t => t.give || t.pick, space: t => t.set, archive: t => t.shelve, unarchive: t => t.shelve };      // (what at least one of them lets its reader change)
-    const btn = (key, ic, label) => '<button type="button" class="tmb" data-tmass="' + key + '"' + (['state', 'due', 'people', 'space'].includes(key) ? ' aria-haspopup="dialog" aria-expanded="' + (m.panel === key) + '"' : '') + ' aria-label="' + esc(label) + '" title="' + esc(label) + '"' + off + '>' + ic + '<span>' + esc(label) + '</span></button>';
+    if (!count) { m.panel = ''; m.found = null; bar.hidden = true; bar.innerHTML = ''; return; }
+    const shelf = tk.view === 'archived', may = { state: t => t.on, due: t => t.dates, people: t => t.give || t.pick, space: t => t.set, archive: t => t.shelve, unarchive: t => t.shelve };      // (what at least one of them lets its reader change)
+    const btn = (key, ic, label) => '<button type="button" class="tmb" data-tmass="' + key + '"' + (['state', 'due', 'people', 'space'].includes(key) ? ' aria-haspopup="dialog" aria-expanded="' + (m.panel === key) + '"' : '') + ' aria-label="' + esc(label) + '" title="' + esc(label) + '">' + ic + '<span>' + esc(label) + '</span></button>';
     bar.hidden = false;
-    bar.innerHTML = '<div class="tmpanel" data-tmpanel role="dialog"' + (m.panel && !m.busy ? '' : ' hidden') + '></div>'
+    bar.innerHTML = '<div class="tmpanel" data-tmpanel role="dialog"' + (m.panel ? '' : ' hidden') + '></div>'
       + '<div class="tmbar" role="toolbar" aria-label="' + esc(W('TasksSelected')) + '">'
-      + '<b class="tmn" aria-live="polite">' + (m.busy ? esc(m.busy) : count === 1 ? Hx('Say1Selected32kp', "1 selected") : Hx('SaySelected4dip', "{} selected", n(count))) + '</b>'
+      + '<b class="tmn" aria-live="polite">' + (count === 1 ? Hx('Say1Selected32kp', "1 selected") : Hx('SaySelected4dip', "{} selected", n(count))) + '</b>'
       + menuChoices('TasksSelected').filter(x => list.some(may[x.key]) && (x.key === 'unarchive' ? shelf : x.key === 'archive' ? !shelf : true)).map(x => btn(x.key, coverIcon(x.cover, 'circle-info'), x.name)).join('')
-      + '<button type="button" class="tmb tmall" data-tmassall' + off + '>' + Hx('SaySelectAll', "Select all") + '</button>'
-      + '<button type="button" class="tmb tmx" data-tmassclear aria-label="' + Hx('SayClearTheSelection', "Clear the selection") + '" title="' + Hx('SayClearTheSelection', "Clear the selection") + '"' + off + '>' + (icon('times') || '×') + '</button></div>';
-    if (m.panel && !m.busy) massPanel();
+      + '<button type="button" class="tmb tmall" data-tmassall>' + Hx('SaySelectAll', "Select all") + '</button>'
+      + '<button type="button" class="tmb tmx" data-tmassclear aria-label="' + Hx('SayClearTheSelection', "Clear the selection") + '" title="' + Hx('SayClearTheSelection', "Clear the selection") + '">' + (icon('times') || '×') + '</button></div>';
+    if (m.panel) massPanel();
   }
   // what one of the fields offers, above the bar
   function massPanel() {
@@ -90,24 +89,13 @@
           : m.found && typed ? '<p class="hint">' + Hx('SayNobodyNewByThatName7zn1', "Nobody new by that name.") + '</p>' : '');
     }
   }
-  /* One change, on every chosen task. `plan(t)` says what is asked for that task: null when it already is as wanted, or
-     the body of the request. All of them show at once (3897375.page.soon.js), and are sent one after the other (each is a write under the one lock): the bar says
-     how far it is, and at the end how many changed and, for the rest, which are as they were again, why not, in the server's own words: it alone knows
-     (a task a connection brought in keeps its dates and its space, whoever asks). Whoever goes on to another page meanwhile leaves none of them behind. */
-  async function massRun(plan, url) {
-    const m = tk.mass, list = massTasks(); if (m.busy || !list.length) return;
-    const jobs = [], not = new Map(), no = why => not.set(why, (not.get(why) || 0) + 1);
-    for (const t of list) { const body = plan(t); if (body) jobs.push(body); }
-    if (!jobs.length) return toast(Tx('SayTheyAreThatWayAlready', "They are that way already"));
-    let ok = 0; m.busy = Tx('SayChangingOf1wih', "Changing {} of {}…", 1, jobs.length); const of = soonShow(jobs.map(b => [b.task, b.state === 'Finished' && soonLeft(taskOf(b.task)) ? {} : soonSet(taskOf(b.task), b)]));
-    for (const [i, body] of jobs.entries()) {
-      m.busy = Tx('SayChangingOf1wih', "Changing {} of {}…", i + 1, jobs.length); massSync();
-      const r = await post(url || '/api/tasks/edit', body, KEEP).catch(() => null), did = !!r && r.ok; soonSaid([of[i]], did);
-      if (did) ok++; else no((r && (r.error || (r.open && leftSay(r.open)))) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    }
-    m.busy = '';
-    const bad = [...not.values()].reduce((a, b) => a + b, 0), why = [...not.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0])[0];
-    massSync(); soonRead();
+  /* One change, on every chosen task. `each(t, quiet)` changes that one, or gives null where it already is as wanted. All of them show at once, and are told side by side behind that; at the end it is said how many changed
+     and, for the rest, why not, in the server's own words: it alone knows (a task a connection brought in keeps its dates and its space, whoever asks). Those are back as they were by then */
+  async function massRun(each) {
+    const list = massTasks(), not = new Map(); if (!list.length) return;
+    const quiet = { quiet: true, show: on => on || tasksSoon(), no: r => { const why = (r && (r.error || (r.open && leftSay(r.open)))) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); not.set(why, (not.get(why) || 0) + 1); return true; } };
+    const all = list.map(t => each(t, quiet)).filter(Boolean); if (!all.length) return toast(Tx('SayTheyAreThatWayAlready', "They are that way already"));
+    tasksShow(); massSync(); const ok = (await Promise.all(all)).filter(Boolean).length, bad = all.length - ok, why = [...not.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0])[0];
     toast(!bad ? (ok === 1 ? Tx('Say1TaskChanged3gyn', "1 {task} changed") : Tx('SayTasksChanged19k5', "{} {tasks} changed", n(ok))) : !ok ? (bad === 1 ? Tx('SayNotChanged6wvn', "Not changed: {}", why) : Tx('SayNoneOfTheChanged1wht', "None of the {} changed: {}", n(bad), why)) : Tx('SayChangedNot68cg', "{} changed, {} not: {}", n(ok), n(bad), why));
   }
   const massHas = (t, h) => t.people.some(u => u.handle.toLowerCase() === String(h).toLowerCase());
@@ -115,43 +103,42 @@
     const list = massTasks(), m = tk.mass, k = list.length;
     if (what === 'state') { const called = arg === 'Cancelled' ? list.filter(t => t.state !== arg).length : 0;      // called off: asked once more, as whatever takes something back is
       if (called > 1 && !(await sure(Tx('SaySetTasksTo1zu4', "Set {} {tasks} to {}?", n(called), W('Cancelled')), W('Cancelled')))) return;
-      m.panel = ''; return massRun(t => t.state === arg ? null : { task: t.hashtag, state: arg }, '/api/tasks/state'); }
+      m.panel = ''; return massRun((t, quiet) => t.state === arg ? null : taskSet({ task: t.hashtag, state: arg }, quiet)); }
     if (what === 'due') { const el = document.querySelector('#tmass [data-tmpanel]'), d = el && el.querySelector('[data-tmdate]').value, h = el && el.querySelector('[data-tmtime]').value;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '')) return toast(Tx('SayChooseADayFirst', "Choose a day first"));
       const value = d + (/^\d{2}:\d{2}/.test(h || '') ? ' ' + h.slice(0, 5) : ''); m.panel = '';
-      return massRun(t => t.due === value ? null : { task: t.hashtag, due: value }); }
+      return massRun((t, quiet) => t.due === value ? null : taskEdit({ task: t.hashtag, due: value }, quiet)); }
     if (what === 'duenone') { const had = list.filter(t => t.due).length;
       if (!(await sure(had === 1 ? Tx('SayRemoveTheDueDateOf1Task8500', "Remove the due date of 1 {task}?") : Tx('SayRemoveTheDueDateOfTasks2296', "Remove the due date of {} {tasks}?", n(had)), Tx('SayRemove', "Remove")))) return;
-      m.panel = ''; return massRun(t => !t.due ? null : { task: t.hashtag, due: '' }); }
-    if (what === 'add') { m.found = null; return massRun(t => massHas(t, arg) ? null : { task: t.hashtag, people: [...t.people.map(u => u.handle), arg] }); }
+      m.panel = ''; return massRun((t, quiet) => !t.due ? null : taskEdit({ task: t.hashtag, due: '' }, quiet)); }
+    if (what === 'add') { const on = popWho(arg, m.found); m.found = null; return massRun((t, quiet) => massHas(t, arg) ? null : taskEdit({ task: t.hashtag, on }, quiet)); }
     if (what === 'rm') { const had = list.filter(t => massHas(t, arg)).length;
       if (had > 1 && !(await sure(Tx('SayTakeOffTasks6dll', "Take @{} off {} {tasks}?", arg, n(had)), Tx('SayTakeOff', "Take off")))) return;
-      return massRun(t => !massHas(t, arg) ? null : { task: t.hashtag, people: t.people.map(u => u.handle).filter(x => x.toLowerCase() !== arg.toLowerCase()) }); }
+      return massRun((t, quiet) => !massHas(t, arg) ? null : taskEdit({ task: t.hashtag, off: arg }, quiet)); }
     if (what === 'nobody') { const had = list.filter(t => t.people.length).length;
       if (!(await sure(had === 1 ? Tx('SayTakeEveryoneOff1Task73wc', "Take everyone off 1 {task}?") : Tx('SayTakeEveryoneOffTasks5urs', "Take everyone off {} {tasks}?", n(had)), Tx('SayTakeOff', "Take off"), Tx('SayATaskGivenToNobodyWaitsUnderUnassignedForSom6jht', "{A task} given to nobody waits under {Unassigned} for someone of its {space} to take it.")))) return;
-      return massRun(t => !t.people.length ? null : { task: t.hashtag, people: [] }); }
+      return massRun((t, quiet) => !t.people.length ? null : taskEdit({ task: t.hashtag, folk: [] }, quiet)); }
     if (what === 'space') { const to = String(arg || ''), same = t => (t.space ? t.space.handle : '').toLowerCase() === to.toLowerCase();
       if (!to) { const had = list.filter(t => t.space).length; if (!had) return toast(Tx('SayTheyAreThatWayAlready', "They are that way already"));
         if (!(await sure(had === 1 ? Tx('SayTake1TaskOutOfItsSpace6pv9', "Take 1 {task} out of its {space}?") : Tx('SayTakeTasksOutOfTheirSpace2y37', "Take {} {tasks} out of their {space}?", n(had)), Tx('SayTakeOut', "Take out")))) return; }
-      m.panel = ''; return massRun(t => same(t) ? null : { task: t.hashtag, space: to }); }
+      m.panel = ''; return massRun((t, quiet) => same(t) ? null : taskEdit({ task: t.hashtag, space: to }, quiet)); }
     if (what === 'archive' || what === 'unarchive') { const on = what === 'archive';
       if (on && !(await sure(k === 1 ? Tx('SayArchive1Task4ijs', "Archive 1 {task}?") : Tx('SayArchiveTasks4dtz', "Archive {} {tasks}?", n(k)), Tx('SayArchive', "Archive"), Tx('SayTheyLeaveTheseListsForWhereTheyCanBeBroughtB1hwq', "They leave these lists for {}, where they can be brought back.", W('ArchivedTasks') || Tx('SayArchived', "Archived"))))) return;
-      m.panel = ''; return massRun(t => !!t.archived === on ? null : { task: t.hashtag, on }, '/api/tasks/archive'); }
+      m.panel = ''; return massRun((t, quiet) => !!t.archived === on ? null : taskShelve(t.hashtag, on, quiet)); }
   }
   document.addEventListener('click', e => {
     const gc = e.target.closest('[data-tgsel]');
-    if (gc) { if (tk.mass.busy) return e.preventDefault(); for (const li of massGroupRows(gc.closest('.tgroup'))) massMark(li, gc.checked); return massSync(); }
+    if (gc) { for (const li of massGroupRows(gc.closest('.tgroup'))) massMark(li, gc.checked); return massSync(); }
     const c = e.target.closest('[data-tsel]');
     if (c) {      // a check: the row is chosen or let go; with Shift, every row from the one pressed before to this one
-      const li = c.closest('.trow'), m = tk.mass; if (!li || m.busy) { if (m.busy) e.preventDefault(); return; }
+      const li = c.closest('.trow'), m = tk.mass; if (!li) return;
       const rows = massRows(), a = rows.findIndex(x => x.dataset.task === m.last), b = rows.indexOf(li);
       if (e.shiftKey && a >= 0 && b >= 0 && a !== b) for (const x of rows.slice(Math.min(a, b), Math.max(a, b) + 1)) massMark(x, c.checked);
       else massMark(li, c.checked);
       m.last = li.dataset.task; return massSync();
     }
     const bar = e.target.closest('#tmass'), m = tk.mass;
-    if (!bar) { if (m.panel && !m.busy && !e.target.closest('dialog')) { m.panel = ''; m.found = null; massSync(); } return; }
-    if (m.busy) return;
+    if (!bar) { if (m.panel && !e.target.closest('dialog')) { m.panel = ''; m.found = null; massSync(); } return; }
     const top = e.target.closest('[data-tmass]'), act1 = e.target.closest('[data-tmdo]'), ws = e.target.closest('[data-tmws]'), state = e.target.closest('[data-tmstate]'), add = e.target.closest('[data-tmadd]'), rm = e.target.closest('[data-tmrm]');
     if (e.target.closest('[data-tmassclear]')) { for (const li of document.querySelectorAll('.tmain .trow.sel')) massMark(li, false); tk.sel.clear(); return massSync(); }
     if (e.target.closest('[data-tmassall]')) { for (const li of massRows()) massMark(li, true); return massSync(); }
@@ -182,7 +169,7 @@
   });
   document.addEventListener('keydown', e => {
     const m = tk.mass;
-    if (e.key !== 'Escape' || !m.panel || m.busy || document.querySelector('dialog[open]')) return;
+    if (e.key !== 'Escape' || !m.panel || document.querySelector('dialog[open]')) return;
     e.preventDefault(); const key = m.panel; m.panel = ''; m.found = null; massSync();
     const b = document.querySelector('#tmass [data-tmass="' + key + '"]'); if (b) b.focus();
   });

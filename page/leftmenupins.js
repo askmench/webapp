@@ -21,8 +21,14 @@
     for (const a of document.querySelectorAll('#nav [data-k], #tabstrip [data-k]')) { const k = a.dataset.k.toLowerCase(); if (k !== low && !k.startsWith(low + ' ')) continue;
       a.scrollIntoView({ block: 'nearest', inline: 'nearest' }); a.classList.add('justpinned'); setTimeout(() => a.classList.remove('justpinned'), 2600); }
   }
-  async function pinDo(does, c, num) {
-    const what = c.intent ? '#' + String(c.intent).replace(/^#/, '') : '@' + String(c.entity).replace(/^@/, ''), on = does === 'pin';
+  /* What is taken out is gone at once, and so is it back as that is taken back (`back`: the entry, and where it stood). Of what is pinned anew the page has no entry to show: the server gives it */
+  async function pinDo(does, c, num, back) {
+    const what = c.intent ? '#' + String(c.intent).replace(/^#/, '') : '@' + String(c.entity).replace(/^@/, ''), on = does === 'pin', was = ME.menu, list = (was && was.list) || [], at = on ? -1 : list.findIndex(x => low(menuKey(x)) === low(what)), entry = at < 0 ? null : list[at];
+    if (entry || back) {
+      const now = on ? [...list.slice(0, back.at), back.entry, ...list.slice(back.at)] : list.filter(x => x !== entry), name = (entry || back.entry).name || what; let nth;
+      atOnce({ on: 'menu', quiet: true, show: is => menuTaken(is ? { ...was, list: now } : was, is && on && what), to: '/api/pins', body: on ? { add: what, num } : { remove: what }, yes: r => { nth = r.num ?? undefined; menuTaken(r.menu); } });
+      return toast(on ? Tx('SayIsInYourLeftMenu1br8', "{} is in your {left menu}", name) : Tx('SayIsOutOfYourLeftMenu5qwx', "{} is out of your {left menu}", name), on ? () => late('menuEdit') : () => pinDo('pin', c, nth, { entry, at }), on ? Tx('SaySortTheMenu', "Sort the menu") : Tx('SayUndo', "Undo"));
+    }
     const r = await post('/api/pins', on ? { add: what, num } : { remove: what }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     menuTaken(r.menu, on && what);
     if (on) toast(Tx('SayIsInYourLeftMenu1br8', "{} is in your {left menu}", r.name), () => late('menuEdit'), Tx('SaySortTheMenu', "Sort the menu"));

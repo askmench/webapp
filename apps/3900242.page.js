@@ -79,16 +79,16 @@
   narrows('listings', { in: pf.l, redraw: pfListDraw, keys: { q: {}, tag: { says: v => menuSay('ListingsFilters', 'tag') + ': ' + (pf.l.data.listings.flatMap(x => x.tags).find(t => low(t) === v) || v) },
     genie: { base: () => (pf.l.data ? (pf.l.data.listings.some(x => x.genie) ? 'on' : 'off') : undefined), set: v => { pf.l.genie = v; pf.l.opened = true; }, get: () => pf.l.genie, says: PK_KEYS.genie.says }, pms: { says: PK_KEYS.pms.says },
     listed: { says: v => menuSay('ListingsFilters', 'listed') + ': ' + menuSay('ListingsListed', v) }, src: { says: v => menuSay('ListingsFilters', 'src') + ': ' + v } } });
-  async function pfGenie(handles, on, busy) {
+  // Genie on or off for these. They stand so at once, in the list and in every number over it
+  async function pfGenie(handles, on) {
     if (!handles.length) return;
     if (!on && !(await sure(handles.length === 1 ? Tx('SayTurnGenieOffForThisListing3x4j', "Turn {Genie} off for this {listing}?") : Tx('SayTurnGenieOffForListings8o67', "Turn {Genie} off for {} {listings}?", n(handles.length)), Tx('SayTurnOff', "Turn off"), Tx('SayGenieStopsWorkingOnUntilItIsTurnedOnAgain6ath', "{Genie} stops working on {} until it is turned on again.", handles.length === 1 ? Tx('SayIt0208', "it") : Tx('SayThem5n8j', "them"))))) return;
     if (on && handles.length > 1 && !(await sure(Tx('SayTurnGenieOnForListings40vn', "Turn {Genie} on for {} {listings}?", n(handles.length)), Tx('SayTurnOn', "Turn on")))) return;
-    if (busy) busy.disabled = true;
-    const r = await post('/api/listings/genie', { on, listings: handles, confirmed: !on }).catch(() => null);
-    if (!r || !r.ok) { if (busy) busy.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    toast(on ? Tx('SayGenieIsOnFor3oby', "{Genie} is on for {}", r.changed === 1 ? Tx('Say1Listing25u1', "1 {listing}") : Tx('SayListings8f6b', "{} {listings}", n(r.changed))) : Tx('SayGenieIsOffFor7hhn', "{Genie} is off for {}", r.changed === 1 ? Tx('Say1Listing25u1', "1 {listing}") : Tx('SayListings8f6b', "{} {listings}", n(r.changed))));
-    const again = await ask('/api/listings');
-    if (again && again.listings) { pf.l.data = again; pfListDraw(); }
+    const some = handles.length === 1 ? Tx('Say1Listing25u1', "1 {listing}") : Tx('SayListings8f6b', "{} {listings}", n(handles.length)), its = new Set(handles), was = new Map();
+    toast(on ? Tx('SayGenieIsOnFor3oby', "{Genie} is on for {}", some) : Tx('SayGenieIsOffFor7hhn', "{Genie} is off for {}", some));
+    atOnce({ on: handles.map(h => 'listing/' + h), part: 'genie', to: '/api/listings/genie', body: { on, listings: handles, confirmed: !on },
+      show: is => { for (const x of pf.l.data.listings) if (its.has(x.h)) { if (!was.has(x.h)) was.set(x.h, x.genie); x.genie = is ? (on ? was.get(x.h) || {} : null) : was.get(x.h); } if ($('pflist')) pfListDraw(); },
+      yes: () => { const began = Date.now(); ask('/api/listings').then(r => { if (!r || !r.listings || changedSince(began)) return; pf.l.data = r; if ($('pflist')) pfListDraw(); }); } });
   }
   document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.pflsel; if (!k || !pf.l.data) return; pf.l[k] = e.target.value; pfListDraw(); });
   document.addEventListener('input', e => {
@@ -99,8 +99,8 @@
     if (!t || !pf.l.data) return;
     const s = pf.l, d = t.dataset;
     if (d.pflclear !== undefined) Object.assign(s, { tag: '', genie: '', src: '', pms: '', listed: '' });
-    else if (d.pfgenie !== undefined) { const x = s.data.listings.find(y => y.h === d.pfgenie); if (x) pfGenie([x.h], !x.genie, t); return; }
-    else if (d.pfbulk !== undefined) { const on = d.pfbulk === 'on', list = s.data.listings.filter(x => pfListFit(x)).filter(x => !x.gone && (on ? !x.genie : x.genie && !x.genie.via)).map(x => x.h); pfGenie(list, on, t); return; }
+    else if (d.pfgenie !== undefined) { const x = s.data.listings.find(y => y.h === d.pfgenie); if (x) pfGenie([x.h], !x.genie); return; }
+    else if (d.pfbulk !== undefined) { const on = d.pfbulk === 'on', list = s.data.listings.filter(x => pfListFit(x)).filter(x => !x.gone && (on ? !x.genie : x.genie && !x.genie.via)).map(x => x.h); pfGenie(list, on); return; }
     pfListDraw();
   });
   pfListingOpen = windowOnce(pfListingOpen);                // read before its window opens (page/onewindow.js)

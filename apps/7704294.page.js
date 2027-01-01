@@ -99,11 +99,8 @@
     const of = list => list.map(s => '<option value="' + esc(s.tag) + '">' + esc(s.name) + '</option>').join('');
     sel.insertAdjacentHTML('beforeend', (r.near.length ? '<optgroup label="' + Hx('SayTheNearest', "The nearest") + '">' + of(r.near) + '</optgroup>' : '') + (r.rest.length ? '<optgroup label="' + Hx('SayAllOthers', "All others") + '">' + of(r.rest) + '</optgroup>' : ''));
   }
-  async function gaPut(body, done) {
-    const r = await post('/api/genieai', { ...body, space: ga.data.space }).catch(() => null);
-    if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); return false; }
-    toast(done); await gaWants(); return true;
-  }
+  // what is said of a want: a skill for it, one taken out, a fact. It shows at once, and the wants are read again once it is written
+  const gaPut = (body, says) => ({ says, stays: true, to: '/api/genieai', body: { ...body, space: ga.data.space }, yes: () => gaWants() });
   const gaSure = v => v >= 85 ? ' good' : v >= 60 ? '' : ' warn';
   // what an answer stands on, a skill or the listing and the stay alone, and how sure it is; where there is none, a way to add a skill. Then what is left for a person
   const gaMeta = t => (t.reply ? (t.skill ? '<a class="skchip" href="/' + esc(t.skill.tag) + '">' + icon('book') + ' ' + esc(t.skill.name) + '</a>' : '<i class="skchip">' + pic('GenieAnsweredFromFacts') + ' ' + esc(W('GenieAnsweredFromFacts')) + '</i>') + '<i class="skchip' + gaSure(t.confidence) + '">' + Hx('SaySure1xk2', "{}% sure", n(t.confidence)) + '</i>'
@@ -157,17 +154,11 @@
         : '<i class="skchip">' + esc((tiers.find(t => t[0] === f.tier) || tiers[0])[1]) + '</i>') + '</li>';
     now.innerHTML = '<ul class="gatells">' + r.fields.map(row).join('') + '</ul>' + (r.can ? '' : '<p class="dim">' + Hx('SayOnlyWhoeverRunsTheSpaceChangesThis13hy', "Only whoever runs the {space} changes this.") + '</p>');
   }
-  // who is told a custom field, changed: said to the server at once; telling anyone who asks is confirmed first
+  // who is told a custom field, changed; telling anyone who asks is confirmed first
   async function gaTell(sel) {
     const field = sel.dataset.gatell, was = sel.dataset.was || 'off', tier = sel.value, li = sel.closest('li'), name = ((li && li.querySelector('b')) || {}).textContent || '';
-    if (tier === was) return;
     if (tier === 'anyone' && !(await sure(Tx('SayTellToAnyoneWhoAsks49o0', "Tell {} to anyone who asks?", name), Tx('SayTellAnyone', "Tell anyone"), Tx('SayWhoeverWritesAboutAListingOfThisSpaceBookedO0oum', "Whoever writes about {a listing} of this {space}, booked or not, can be told what this field holds for it.")))) { sel.value = was; return; }
-    sel.disabled = true;
-    const done = await post('/api/genieai', { do: 'tell', space: ga.data.space, field, tier, confirmed: tier === 'anyone' }).catch(() => null);
-    sel.disabled = false;
-    if (!done || !done.ok) { sel.value = was; toast((done && done.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); return; }
-    sel.dataset.was = tier;
-    toast(tier === 'off' ? Tx('SayGenieAINoLongerTellsIt6jkl', "{Genie AI} no longer tells it") : Tx('SayGenieAITellsItNow2w2b', "{Genie AI} tells it now"));
+    flipTell(sel, { stays: true, to: '/api/genieai', body: { do: 'tell', space: ga.data.space, field, tier, confirmed: tier === 'anyone' }, says: tier === 'off' ? Tx('SayGenieAINoLongerTellsIt6jkl', "{Genie AI} no longer tells it") : Tx('SayGenieAITellsItNow2w2b', "{Genie AI} tells it now") });
   }
   function gaFind(typed) {
     const r = ga.data, words = low(typed).split(/\s+/).filter(Boolean);
@@ -202,15 +193,14 @@
     const t = $('gatext'); if (t) { t.value = ''; t.focus(); }
     if (box && box.lastElementChild) box.lastElementChild.scrollIntoView({ block: 'nearest' });
   }
-  async function gaAct(li, what) {
+  // the answer to a guest goes out, or is set aside: its line is gone at once. Refused, it is there again, with why. One that goes to a guest is sent once, and never again by itself
+  function gaAct(li, what) {
     const say = li.querySelector('[data-gawsay]'), box = li.querySelector('[data-gawtext]'), text = box ? box.value.trim() : '';
     const tell = (words, bad) => { if (say) { say.hidden = !words; say.className = 'exsay' + (bad ? ' bad' : ''); say.textContent = words; } };
     if (what === 'send' && !text) return tell(Tx('SayWriteTheAnswerFirst', "Write the answer first"), true);
-    li.querySelectorAll('button').forEach(b => { b.disabled = true; });
-    const done = await post('/api/genieai', { do: what, reading: li.dataset.gaw, text }).catch(() => null);
-    if (!done || !done.ok) { li.querySelectorAll('button').forEach(b => { b.disabled = false; }); return tell((done && done.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"), true); }
-    toast(what === 'send' ? Tx('SaySentToTheGuest', "Sent to the {guest}") : Tx('SaySetAside', "Set aside"));
-    render();
+    const send = what === 'send'; tell('');
+    goneTell(li, { to: '/api/genieai', body: { do: what, reading: li.dataset.gaw, text }, again: !send, says: send ? '' : Tx('SaySetAside', "Set aside"), yes: () => { if (send) toast(Tx('SaySentToTheGuest', "Sent to the {guest}")); },
+      no: r => { tell((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"), true); return true; } });
   }
   document.addEventListener('input', e => {
     if (!e.target.closest || !e.target.closest('.pf.ga')) return;
@@ -240,7 +230,7 @@
     // a rule of this space alone: its words go on the first line
     if (e.target.closest('[data-garule]')) return composer({ fresh: true, atStart: true, called: W('GenieRules'), text: '\n@' + H('GenieRules') + '\n;@' + ga.data.space });
     const un = e.target.closest('[data-gaunput]');
-    if (un) { un.disabled = true; if (!(await gaPut({ do: 'answers', want: un.dataset.want, skill: un.dataset.gaunput, off: true }, Tx('SayTakenOut', "Taken out")))) un.disabled = false; return; }
+    if (un) return void goneTell(un.parentElement, gaPut({ do: 'answers', want: un.dataset.want, skill: un.dataset.gaunput, off: true }, Tx('SayTakenOut', "Taken out")));
     const li = e.target.closest('[data-gaw]');
     if (li && e.target.closest('[data-gawsend]')) return gaAct(li, 'send');
     if (li && e.target.closest('[data-gawdrop]')) return gaAct(li, 'dismiss');
@@ -260,8 +250,8 @@
     if (e.target.matches('[data-gaspace]')) { Object.assign(ga, { space: e.target.value, listing: '', stay: '', stays: null, chat: '', turns: [], text: '' }); render(); }
     else if (e.target.matches('[data-gastay]')) { ga.stay = e.target.value; const known = $('gaknown'); if (known && known.open) gaKnown(); }
     else if (e.target.matches('[data-gatell]')) gaTell(e.target);
-    else if (e.target.matches('[data-gaput]')) { const s = e.target; if (s.value) { s.disabled = true; gaPut({ do: 'answers', want: s.dataset.gaput, skill: s.value }, Tx('SayGenieAIAnswersByItNow640o', "{Genie AI} answers by it now")).then(ok => { if (!ok) { s.disabled = false; s.value = ''; } }); } }
-    else if (e.target.matches('[data-gafact]')) { const f = e.target; if (f.value.trim() !== f.dataset.was) gaPut({ do: 'fact', field: f.dataset.gafact, value: f.value }, Tx('SaySaved', "Saved")).then(ok => { if (!ok) f.value = f.dataset.was; }); }
+    else if (e.target.matches('[data-gaput]')) { const s = e.target; if (s.value) flipTell(s, gaPut({ do: 'answers', want: s.dataset.gaput, skill: s.value }, Tx('SayGenieAIAnswersByItNow640o', "{Genie AI} answers by it now"))); }
+    else if (e.target.matches('[data-gafact]')) flipTell(e.target, gaPut({ do: 'fact', field: e.target.dataset.gafact, value: e.target.value }, Tx('SaySaved', "Saved")));
   });
   for (const on of ['focusin', 'pointerdown']) document.addEventListener(on, e => { if (e.target.matches && e.target.matches('[data-gaput]')) gaFill(e.target); });
   document.addEventListener('submit', e => { if (e.target.id === 'gaask') { e.preventDefault(); gaAsk(); } });

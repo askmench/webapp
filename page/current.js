@@ -56,14 +56,15 @@
       if (frame) { menuDraw(name); backdrop(onPicture(name)); }
       if (CURRENT.has(name) || (name === 'apps' && !arg)) { stale = false; if (renamed && name !== 'explore') render(); else if (frame) document.title = SITE.name; return; }      // (the page of one app is drawn again, the whole store is not)
       // a box someone is typing in (the one that adds to a list) and an open dropdown are not pulled from under them: the next beat tries again
-      // (Spaces draws only what changed, and keeps what is typed and where the caret is, so nothing there has to wait: apps/5734145.page.js)
-      if (shown || holds.some(f => f()) || (name !== 'spaces' && document.activeElement && (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || document.activeElement.isContentEditable) && ($('main').contains(document.activeElement) || ($('tdlg') && $('tdlg').contains(document.activeElement))))) return;
-      const kept = ready, said = heard = [];
+      // (Spaces and Messages draw only what changed, and keep what is typed and where the caret is, so nothing there has to wait: an answer shows while the next message is being written. apps/5734145.page.js, apps/3541686.page.atonce.js)
+      if (shown || holds.some(f => f()) || (!['spaces', 'messages'].includes(name) && document.activeElement && (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || document.activeElement.isContentEditable) && ($('main').contains(document.activeElement) || ($('tdlg') && $('tdlg').contains(document.activeElement))))) return;
+      const kept = ready, said = heard = [], began = Date.now();
       ready = null;
       let html, after;
       try { html = await (await viewAt(name))(arg); } finally { after = ready; ready = kept; if (heard === said) heard = null; }
       if (mine !== turn) return;                               // the reader moved on meanwhile, and that page was read fresh
       stale = false;
+      if (!(views[name] && views[name].lays) && changedSince(began)) { stale = true; return; }      // (something was changed here that this reading may not know of: a page that does not lay it over what it reads, page/atonce.js, waits for the next one)
       if (said.join('\n') === read && !frame) return;          // the server answers as before: leave the page alone
       if (pressed || holds.some(f => f()) || window.getSelection().toString()) { stale = true; return; }      // (something was taken in hand while the page was read)
       if (grown && window.scrollY > 400) return offer();        // deep in a list that has grown: offer the latest; at its top, simply show it
@@ -73,6 +74,7 @@
       watchMore();
     } catch (e) { /* the next beat tries again */ } finally { syncing = false; }
   }
+  function syncNow() { stale = true; if (syncing) setTimeout(syncNow, 200); else sync(); }      // now, and not with the next beat
   setInterval(sync, 5000);
   window.addEventListener('pageshow', async e => {
     if (!e.persisted) return;

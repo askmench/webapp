@@ -21,7 +21,7 @@
     const f = dayAt(focus), first = new Date(f.getFullYear(), f.getMonth(), 1);
     const from = view === 'month' ? weekOf(ymd(first)) : view === 'week' ? weekOf(focus) : focus;
     const count = view === 'month' ? 42 : view === 'week' ? 7 : 1, to = shift(from, count - 1);
-    const r = await get('/api/calendar?from=' + from + '&to=' + to + '&show=' + show + '&today=' + today + '&mark=1' + (only ? '&only=' + only : ''));
+    const { r } = await readBehind('calendar', '/api/calendar?from=' + from + '&to=' + to + '&show=' + show + '&today=' + today + '&mark=1' + (only ? '&only=' + only : ''));
     if (!r || !r.items) return appHead('calendar') + empty(Tx('SayTheCalendarCouldNotBeRead', "The {calendar} could not be read"), (r && r.error) || Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     // the member's own settings: read again only when they change the days asked for (the day weeks start on, or the view it opens on)
     if (r.settings && JSON.stringify(r.settings) !== JSON.stringify(set)) { const again = r.settings.weekStart !== set.weekStart || (!sp.get('v') && r.settings.opens !== view); cal.set = set = r.settings; if (again) return views.calendar(); }
@@ -159,14 +159,12 @@
       + (given('MayConnectApps') && !cal.connected ? ' ' + Hx('SayConnectYourGoogleCalendarInAndItsEventsShowH5g8t', "Connect your {Google Calendar} in {}, and its events show here.", '<a class="u" href="' + urlOf('pms') + '">' + esc(W(APP_VIEWS.pms)) + '</a>') : '') + '</p></section>';
   }
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-calset]'); if (!b) return; e.preventDefault(); cal.open = !cal.open; render(); });
-  document.addEventListener('change', async e => {
-    const s = e.target.closest && e.target.closest('[data-calsetting]'); if (!s) return;
-    s.disabled = true;
-    const r = await post('/api/calendar/settings', { setting: s.dataset.calsetting, choice: s.value }).catch(() => null);
-    s.disabled = false;
-    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    cal.set = r.settings; toast(Tx('SaySaved', "Saved"));
-    // the view it opens on is the view now, unless one was asked for
-    if (s.dataset.calsetting === 'opens') { const a = new URLSearchParams(location.search); a.delete('v'); history.replaceState(null, '', location.pathname + '?' + a); }
-    render();
+  document.addEventListener('change', e => {
+    const s = e.target.closest && e.target.closest('[data-calsetting]'); if (!s) return; const opens = s.dataset.calsetting === 'opens';
+    flipTell(s, { says: Tx('SaySaved', "Saved"), stays: true, to: '/api/calendar/settings', body: { setting: s.dataset.calsetting, choice: s.value }, yes: r => {
+      cal.set = r.settings; if (route()[0] !== 'calendar') return;
+      // the view it opens on is the view now, unless one was asked for
+      if (opens) { const a = new URLSearchParams(location.search); a.delete('v'); history.replaceState(null, '', location.pathname + '?' + a); }
+      render();
+    } });
   });

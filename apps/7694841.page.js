@@ -65,8 +65,8 @@
   // what is not open to everyone, for an app outside Mench: asked once more as it is turned on, never as it is turned off
   async function cvGive(handle, b) {
     const g = cv.data.gives.find(x => x.handle === handle), say = g && (g.line ? Tx('SayALineForEachServiceYouConnectedNeverAPasswor6yu9', "A line for each service you connected. Never a password or a key.") : Tx('SayThatIncludesIntentsNotEveryoneCanReadAnAppOu2zr4', "That includes {intents} not everyone can read. An app outside {Mench} is not run by {Mench}: what it does with them is its own.")); if (!g) return;
-    if (!g.on && !(await sure(Tx('SayGiveConnectedApps2hov', "Give connected apps {}?", g.name), Tx('SayGiveIt', "Give it"), say))) { if (b.matches('select')) b.value = ''; return; }
-    b.disabled = true; const r = await cvSend({ do: 'set', of: g.handle, on: !g.on }); if (!r.ok) { b.disabled = false; return toast(r.error); } cv.tried = null; return cvAgain();
+    if ((b.matches('select') || !standsAs(b)) && !(await sure(Tx('SayGiveConnectedApps2hov', "Give connected apps {}?", g.name), Tx('SayGiveIt', "Give it"), say))) { if (b.matches('select')) b.value = ''; return; }
+    flipTell(b, { stays: true, to: '/api/contextserver', body: { do: 'set', of: g.handle, on: b.matches('select') || !standsAs(b), key: cv.key }, yes: () => { cv.tried = null; cvAgain(); } });
   }
   document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('[data-cvmore]'); if (s && s.value && cv.data) cvGive(s.value, s); });
   document.addEventListener('click', async e => {

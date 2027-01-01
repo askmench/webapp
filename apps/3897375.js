@@ -770,6 +770,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // is on one clock at a time: setting a second task to Working is answered with `busy` and the task they are on, and
   // nothing is written, until they say `switch`: then that stretch ends, its task goes back to Pending (unless someone
   // else is still on its clock), and this one starts.
+  //
+  // The page shows all of this as somebody presses, before it is asked here (3897375.page.atonce.js, which follows `follow` and `assign` too): whoever changes one of these rules changes it there as well.
   async function setState(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (!allowed('set', me.id, MAY.set)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));

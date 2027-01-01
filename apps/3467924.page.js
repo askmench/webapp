@@ -89,13 +89,12 @@
     } catch (err) { msg.textContent = Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); go.disabled = false; go.textContent = was; }
   });
   // Default AI, set with one press wherever an AI connection is shown (the window above, Connectors): the same setting as in AI Settings
-  document.addEventListener('click', async e => {
-    const b = e.target.closest('[data-aidefault]'); if (!b || b.disabled) return;
-    e.preventDefault(); b.disabled = true;
-    const r = await post('/api/ai/feature', { feature: b.dataset.aidfof || 'DefaultAI', to: b.dataset.aidefault }).catch(() => null);
-    if (!r || !r.ok) { b.disabled = false; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    toast(Tx('SayIsNowYourDefaultAIModel44lg', "@{} is now your default {AI model}", b.dataset.aidefault));
-    const line = b.closest('.aidfnow'); if (line) line.innerHTML = icon('star') + ' <span>' + Hx('SayIsNowYourDefaultAIModel05pz', "@{} is now your default {AI model}.", esc(b.dataset.aidefault)) + '</span>'; else render();
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-aidefault]'); if (!b) return;
+    e.preventDefault(); const to = b.dataset.aidefault, feature = b.dataset.aidfof || 'DefaultAI', line = b.closest('.aidfnow'), was = line && line.innerHTML;
+    toast(Tx('SayIsNowYourDefaultAIModel44lg', "@{} is now your default {AI model}", to));
+    atOnce({ on: 'aifeature/' + feature, part: 'to', to: '/api/ai/feature', body: { feature, to }, yes: () => { if (!line) pageAgain(); },
+      show: is => { if (line) line.innerHTML = is ? icon('star') + ' <span>' + Hx('SayIsNowYourDefaultAIModel05pz', "@{} is now your default {AI model}.", esc(to)) + '</span>' : was; else b.hidden = is; } });
   });
   document.addEventListener('click', async e => {
     const open = e.target.closest('[data-aiopen]'), rm = e.target.closest('[data-airemove]'), pick = e.target.closest('[data-aimodel]');
@@ -122,14 +121,9 @@
 
   // the AI connection window: share the connection with a space, or stop. Stopping is asked once more first.
   document.addEventListener('click', async e => {
-    const b = e.target.closest('[data-aishare-ws]'); if (!b || b.disabled) return;
+    const b = e.target.closest('[data-aishare-ws]'); if (!b) return;
     e.preventDefault();
     const on = b.getAttribute('aria-pressed') !== 'true';
     if (!on && !(await sure(Tx('SayStopSharingThisKeyWith9684', "Stop sharing this key with {}?", b.innerText.trim()), Tx('SayStopSharing', "Stop sharing"), Tx('SayItsPeopleAreNoLongerAnsweredWithYourKeyWhatI27xe', "Its people are no longer answered with your key. What it paid for so far stays on your {}.", W('AIUsage'))))) return;
-    b.disabled = true;
-    const r = await post('/api/ai/share', { app: b.dataset.app, space: b.dataset.aishareWs, on }).catch(() => null);
-    b.disabled = false;
-    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
-    b.setAttribute('aria-pressed', r.on ? 'true' : 'false');
-    toast(r.on ? Tx('SaySharedWith6c4p', "Shared with @{}", r.space) : Tx('SayNoLongerSharedWith0zz8', "No longer shared with @{}", r.space));
+    const space = b.dataset.aishareWs; flipTell(b, { stays: true, to: '/api/ai/share', body: { app: b.dataset.app, space, on }, says: on ? Tx('SaySharedWith6c4p', "Shared with @{}", space) : Tx('SayNoLongerSharedWith0zz8', "No longer shared with @{}", space) });
   });

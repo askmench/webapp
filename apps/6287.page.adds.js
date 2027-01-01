@@ -82,8 +82,7 @@
   async function adAnswer(btn, yes) {
     const x = appShelf.get(low(btn.dataset.adyes || btn.dataset.adno)), card = btn.closest('.adcard'), group = (card.querySelector('[data-adgroup]') || {}).value; if (!x || !x.waits) return;
     if (!yes && !(await sure(Tx('SayDecline6tyl', "Decline {}?", stName(x)), Tx('SayDecline', "Decline"), Tx('SayItStaysWithWhoeverAddedItWhoIsToldAndCanOffe0stb', "It stays with whoever added it, who is told and can offer it again.")))) return;
-    card.querySelectorAll('button').forEach(b => { b.disabled = true; }); const r = await post('/api/apps/add', { do: 'answer', handle: x.handle, yes, group, seen: x.waits.seen }).catch(() => null);
-    toast(!r || !r.ok ? (r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again") : yes ? Tx('SayEverybodyHasNow6ybr', "Everybody has {} now", r.name) : Tx('SayDeclined', "Declined")); stAnew();
+    goneTell(card, { stays: true, to: '/api/apps/add', body: { do: 'answer', handle: x.handle, yes, group, seen: x.waits.seen }, says: yes ? Tx('SayEverybodyHasNow6ybr', "Everybody has {} now", stName(x)) : Tx('SayDeclined', "Declined"), yes: stAnew });
   }
   // An agent or an app of one's own, for everybody: chosen as it is made, or later on its page
   const adFor = (id, groups, yes) => '<label class="adfor"><input type="checkbox" id="' + id + '_for" data-adfor="' + id + '"><span>' + Hx('SayShareItWithEverybody', "Share it with everybody") + '</span></label>'

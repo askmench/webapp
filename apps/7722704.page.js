@@ -87,9 +87,7 @@
     if (start) { start.disabled = true; const r = await mfcAsk('start'); if (!r || !r.ok) { start.disabled = false; toast(Tx('SayMenchForChromeDidNotAnswerOpenItFromTheToolb83im', "{Mench for Chrome} did not answer. Open it from the toolbar and press {[Connect]}.")); } return; }
     if (drop) {
       if (!(await sure(Tx('SayDisconnect8skx', "Disconnect {}?", drop.dataset.name), Tx('SayDisconnect', "Disconnect"), Tx('SayMenchForChromeStopsWorkingInThatBrowserUntil3yoo', "{Mench for Chrome} stops working in that browser until it is connected again. Nothing in your {vault} changes.")))) return;
-      const r = await post('/api/ext/forget', { id: drop.dataset.mfcdrop }).catch(() => null);
-      if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-      toast(Tx('SayDisconnected', "Disconnected")); render();
+      goneTell(drop.closest('li') || drop, { to: '/api/ext/forget', body: { id: drop.dataset.mfcdrop }, says: Tx('SayDisconnected', "Disconnected") });
     }
   });
   /* A story (apps/7722704.story.js): under the intent that references it, what several articles say, side by side. A line for each idea, a column for each outlet, so that

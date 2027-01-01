@@ -11,9 +11,9 @@
     if (d) return d;
     d = document.createElement('dialog'); d.id = 'tdlg'; d.className = 'dlg wr tdlg'; document.body.appendChild(d);
     d.addEventListener('close', () => {
-      const moved = tk.moved; Object.assign(tk, { open: '', cur: null, moved: false }); taskMenuClose(); taskPopClose(); d.innerHTML = '';
+      const moved = tk.moved; Object.assign(tk, { open: '', own: null, cur: null, moved: false }); taskMenuClose(); taskPopClose(); d.innerHTML = '';
       const [app, on] = route(); if (app === 'tasks' && onOf(on).intent) history.replaceState(null, '', listHref(onOf(on).entity, tk.view));
-      if (moved) taskAfter();                                  // what was checked in it shows in what stands behind it
+      if (moved) tasksTold();                                  // what was checked in it shows in what stands behind it
     });
     d.addEventListener('mousedown', e => { d.dataset.down = e.target === d ? '1' : ''; });
     d.addEventListener('click', e => {
@@ -23,45 +23,41 @@
     });
     return d;
   }
+  // It opens at once, on what the list says of the task, and the rest of it comes as it is read
   async function taskOpen(tag) {
     const d = taskWin(), again = d.open && low(tk.open) === low(tag);
     tk.open = tag;
     if (!again) {
-      taskMenuClose(); taskPopClose(); Object.assign(tk, { cur: null, tab: '', past: null, span: '', only: null, now: new Set() });
-      d.innerHTML = taskHead(icon('list-check'), '#' + tag) + '<p class="dim tload">' + Hx('SayOpeningTheTask9v8z', "Opening the {task}…") + '</p>';
-      if (!d.open) d.showModal();
+      taskMenuClose(); taskPopClose(); Object.assign(tk, { own: null, cur: null, tab: '', past: null, span: '', only: null, now: new Set() }); const soon = taskNow();
+      d.innerHTML = soon ? taskPanel(soon, tag) : taskHead(icon('list-check'), '#' + tag) + '<p class="dim tload">' + Hx('SayOpeningTheTask9v8z', "Opening the {task}…") + '</p>';
+      if (!d.open) d.showModal(); d.scrollTop = 0;
     }
-    const read = Date.now(), t = await ask('/api/tasks/' + encodeURIComponent(tag));
-    if (tk.open !== tag || !d.open) return;
-    if (t && t.hashtag && !t.locked) { t.read = read; soonOver(t); }      // (what was changed here meanwhile: 3897375.page.soon.js)
-    // a line checked while this was being read: the check stands, though the answer was made before it (two lines pressed one
-    // after the other lost the second check for a moment, and a press to put it back took it off)
-    for (const s of (t && t.steps) || []) { const p = TICKS.get(tansKey(s)); if (p) { s.state = p.on ? 'Finished' : 'Pending'; s.at = p.on ? s.at || p.at : undefined; } }
-    tk.cur = t && t.hashtag && !t.locked ? t : null;
-    taskDraw(t, tag, again); if (tk.tab === 'history') taskPast();
+    const named = await tagSoon(tag); if (tk.open !== tag) return; if (named !== tag) { if (!named) return d.close(); tk.open = tag = named; if (route()[0] === 'tasks') history.replaceState(null, '', taskHref(tag)); }
+    const at = Date.now(), t = await ask('/api/tasks/' + encodeURIComponent(tag));
+    if (tk.open !== tag || !d.open || (again && (!t || (tk.own && tk.own.at > at)))) return;      // (one that did not come, or comes after a later one, changes nothing)
+    tk.own = t && t.hashtag && !t.locked && !t.preparing ? { r: t, at } : null; tk.cur = null; tasksMake();
+    taskDraw(tk.cur || t, tag, again); if (tk.tab === 'history') taskPast();
   }
-  // The window as the task now stands. What is typed in it, where it was scrolled to and a field being changed over it stay
-  // Drawn anew, the window keeps the focus on what it was on, which is found again by what that element is for (its data, but for how it stands now, or its step's)
+  // The window as the task now stands. What is typed in it, where it was scrolled to and a field being changed over it stay (drawIn, page/atonce.js)
+  // Drawn anew, the window keeps the focus on what it was on, which is found again by what that element is for (its data, or its step's)
   function heldIn(d, draw) {
     const el = document.activeElement, on = el && d.contains(el) && [el, el.closest('[data-tck]')].find(x => x && Object.keys(x.dataset).length);
-    const at = on && [...on.attributes].filter(a => a.name.startsWith('data-') && !['data-now', 'data-mine'].includes(a.name)).map(a => '[' + CSS.escape(a.name) + '="' + CSS.escape(a.value) + '"]').join('') + (on === el ? '' : ' .tckbox'); draw();
+    const at = on && [...on.attributes].filter(a => a.name.startsWith('data-')).map(a => '[' + CSS.escape(a.name) + '="' + CSS.escape(a.value) + '"]').join('') + (on === el ? '' : ' .tckbox'); draw();
     const now = at && document.activeElement !== el && d.querySelector(at); if (now) now.focus({ preventScroll: true });
   }
   function taskDraw(t, tag, again) {
-    const d = $('tdlg'), box = d.querySelector('[data-tcomment] textarea'), typing = box && document.activeElement === box, at = d.scrollTop, pop = tk.pop && tk.pop.host === d ? tk.pop.el : null;
-    const draw = () => { d.innerHTML = taskPanel(t, tag); }; if (again) heldIn(d, draw); else draw(); if (pop) d.appendChild(pop); d.style.setProperty('--headh', d.querySelector('.wrhead').offsetHeight + 'px');      // (the tabs stay in sight right under the title, however many lines that takes)
-    if (typing) { const ta = d.querySelector('[data-tcomment] textarea'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }
-    taskPopTie(); d.scrollTop = again ? at : 0; if (!again && t && t.forMe && t.state === 'Working') toNext(d);
+    const d = $('tdlg'); heldIn(d, () => drawIn(d, taskPanel(t, tag))); d.style.setProperty('--headh', d.querySelector('.wrhead').offsetHeight + 'px');      // (the tabs stay in sight right under the title, however many lines that takes)
+    if (!again && t && t.forMe && t.state === 'Working') toNext(d);
   }
   // Whoever works on a task is led to what is next on its checklist. Its words stand above that, and its title and its tabs stay in sight
   const toNext = (d, behavior = 'auto') => { const nx = d.querySelector('[data-tnext]'); if (nx) nx.scrollIntoView({ block: 'center', behavior }); };
   // A task opened over a page that is no list of tasks (a day of the Calendar, a report of Inventory): in its window, and the page behind it stays, at its address
   function taskOver(tag) {
-    if (!tk.data) tasksRead().then(r => { if (r && r.spaces && !tk.data) tk.data = r; }).catch(() => {});      // the spaces and the people its fields offer
+    if (!tk.base) { const at = Date.now(); ask('/api/tasks').then(r => { if (r && r.spaces && !tk.base) tasksTake(r, at); }); }      // the spaces and the people its fields offer
     return taskOpen(tag);
   }
   // what others do shows in an open window as it happens, but not under somebody who presses, writes or selects there
-  overs.push(() => { const d = $('tdlg'), on = document.activeElement; if (!d || !d.open || !tk.cur || tk.menu || tk.pop || TICKS.size || String(window.getSelection()) || (d.contains(on) && /^(INPUT|SELECT|TEXTAREA)$/.test(on.tagName) && !on.matches('.tckbox, [data-tcomment] textarea'))) return; taskOpen(tk.open); });
+  overs.push(() => { const d = $('tdlg'), on = document.activeElement; if (!d || !d.open || !tk.cur || tk.menu || tk.pop || String(window.getSelection()) || (d.contains(on) && /^(INPUT|SELECT|TEXTAREA)$/.test(on.tagName) && !on.matches('.tckbox, [data-tcomment] textarea'))) return; taskOpen(tk.open); });
 
   const taskHead = (ic, title, more = '') => '<div class="wrhead"><h2>' + ic + '<span>' + esc(title) + '</span></h2><span class="tends">' + more + '<button type="button" class="wrx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button></span></div>';
   const closeOnly = (title, line) => taskHead(icon('list-check'), title) + '<div class="tbody">' + empty(title, line) + '</div>';
@@ -72,7 +68,7 @@
     if (t.preparing) return closeOnly(Tx('SayTasksAreBeingPrepared', "{Tasks} are being prepared"), Tx('SayTryAgainInAMinute2ogv', "Try again in a minute."));
     return taskHead(stateIcon(t.state), t.title || '#' + t.hashtag, taskPen(t)) + '<div class="tbody fvin" data-fvin="' + esc(t.hashtag) + '">'
       + (t.isTask ? '' : '<p class="sample">' + icon('lock') + ' ' + Hx('SayDoesNotReferenceSoItIsNotATask5prk', "#{} does not reference @{}, so it is not {a task}.", esc(t.hashtag), (esc(H('todo')))) + '</p>')
-      + taskTop(t) + ivInTask(t) + taskChoices(t) + taskWords(t) + reportsIn(t) + '<div data-ttabbed>' + taskTabbed(t) + '</div></div>';
+      + taskTop(t) + ivInTask(t) + taskChoices(t) + taskWords(t) + reportsIn(t) + '<div data-ttabbed>' + (t.coming ? '<p class="dim tload' + (t.progress ? ' long' : '') + '" role="status">' + Hx('SayOpeningTheTask9v8z', "Opening the {task}…") + '</p>' : taskTabbed(t)) + '</div></div>';
   }
   // What is said of it, each a field that is changed with a press by whoever may change it
   // what it names, by its name and its picture: the listing it is for at its top, with what that one belongs to where its reader may ask something for it (apps/3900242.homes.js), and the rest under its words
@@ -104,11 +100,11 @@
       ...(t.admins ? [[Tx('SayAdministrators', "{Administrators}"), faces(t.admins)]] : []),      // whom it names with _@, who may change it and say who has it as its writer may
       ...(t.set || t.start ? [[W('StartAfter'), t.set ? fieldCell(t, 'start', false, true) : when(t.start)]] : []),
       [W('DueDate'), t.dates ? fieldCell(t, 'due', late, true) : t.due ? '<span class="twhen' + (late ? ' late' : '') + '">' + when(t.due) + '</span>' : none],
-      ...(t.repeats || t.set ? [[W('TaskRepeats'), (t.set ? '<button type="button" class="tcell trepb' + (t.repeats ? '' : ' none') + '" data-tfield="due" data-task="' + esc(t.hashtag) + '">' + (t.repeats ? esc(repSays(t.repeats)) : Hx('SayNever', "Never")) + '</button>' : '<span>' + esc(repSays(t.repeats)) + '</span>')
+      ...(t.repeats || t.set ? [[W('TaskRepeats'), (t.set ? '<button type="button" class="tcell trepb wide' + (t.repeats ? '' : ' none') + '" data-tfield="due" data-task="' + esc(t.hashtag) + '">' + (t.repeats ? esc(repSays(t.repeats)) : Hx('SayNever', "Never")) + '</button>' : '<span>' + esc(repSays(t.repeats)) + '</span>')
         + [[t.before, Hx('SayTheOneBefore', "The one before")], [t.next, Hx('SayTheNextOne', "The next one")]].filter(([h]) => h).map(([h, says]) => '<a class="u" href="' + esc(taskHref(h)) + '" data-topen="' + esc(h) + '">' + says + '</a>').join(' ')]] : []),
       ...(t.terms || []).map(x => [x.name, term(x)]),
       ...(t.parents ? [[Tx('SayAStepOf', "{A step} of"), t.parents.map(p => '<a href="' + esc(taskHref(p.hashtag)) + '" data-topen="' + esc(p.hashtag) + '">' + icon('list-check') + esc(p.title || '#' + p.hashtag) + '</a>').join('')]] : []),
-      [Tx('SayWhoReadsIt', "Who reads it"), '<span class="treads">' + (t.private ? icon('lock') + ' ' + (t.space && new RegExp(';@' + rxSafe(t.space.handle) + '(?![A-Za-z0-9_])', 'i').test(t.text || '') ? Hx('SayKeptToItsPeopleThoseOfTheSpacesAboveItWhoeve9gbd', "Kept to {}: its people, those of the {spaces} above it, whoever it names and {administrators}", esc(t.space.name)) : Hx('SayPrivateOnlyItsAuthorThePeopleItNamesAndAdmin1dhw', "Private: only its author, the people it names and {administrators}")) : Hx('SayEveryone', "Everyone")) + '</span>']];
+      [Tx('SayWhoReadsIt', "Who reads it"), '<span class="treads">' + (t.private && t.coming ? icon('lock') + ' …' : t.private ? icon('lock') + ' ' + (t.space && new RegExp(';@' + rxSafe(t.space.handle) + '(?![A-Za-z0-9_])', 'i').test(t.text || '') ? Hx('SayKeptToItsPeopleThoseOfTheSpacesAboveItWhoeve9gbd', "Kept to {}: its people, those of the {spaces} above it, whoever it names and {administrators}", esc(t.space.name)) : Hx('SayPrivateOnlyItsAuthorThePeopleItNamesAndAdmin1dhw', "Private: only its author, the people it names and {administrators}")) : Hx('SayEveryone', "Everyone")) + '</span>']];
     return '<dl class="tmeta">' + rows.map(([k, v]) => '<div><dt>' + esc(k) + '</dt><dd>' + v + '</dd></div>').join('') + '</dl>';
   }
   // a task that is also a form: its choices, picked here; what was picked, and by whom, shows on each
@@ -150,7 +146,7 @@
   // the tabs alone, drawn again: as one is chosen, and as a line of the checklist is checked. The window does not shrink under it, so its tabs stay where they were pressed
   function taskTurn() {
     const box = document.querySelector('#tdlg [data-ttabbed]'); if (!box || !tk.cur) return; const tall = box.querySelector('.ttabp').offsetHeight;
-    box.innerHTML = taskTabbed(tk.cur); box.querySelector('.ttabp').style.minHeight = Math.min(tall, innerHeight * 0.6) + 'px';
+    drawIn(box, taskTabbed(tk.cur)); box.querySelector('.ttabp').style.minHeight = Math.min(tall, innerHeight * 0.6) + 'px';
   }
   document.addEventListener('click', e => { const b = e.target.closest('#tdlg [data-ttab]'); if (!b) return; tk.tab = b.dataset.ttab; tk.span = ''; taskTurn(); const on = document.querySelector('#tdlg [data-ttab="' + CSS.escape(tk.tab) + '"]'); if (on) on.focus({ preventScroll: true }); if (tk.tab === 'history') taskPast(); });
   document.addEventListener('keydown', e => { const b = e.target.closest && e.target.closest('#tdlg [data-ttab]'), to = b && (e.key === 'ArrowRight' ? b.nextElementSibling : e.key === 'ArrowLeft' ? b.previousElementSibling : null); if (to) { e.preventDefault(); to.click(); } });
@@ -159,7 +155,7 @@
     const done = !!t.progress && t.progress[0] === t.progress[1], go = (state, says) => '<div class="tfoot"><p>' + says + '</p><button type="button" class="btn s-' + state.toLowerCase() + '" data-tgo="' + state + '">' + stateIcon(state) + ' ' + esc(W(state)) + '</button></div>';
     return !t.on || taskClosed(t) || !t.isTask ? '' : done ? go('Finished', '<b>' + Hx('SayEverythingOnTheChecklistIsDone88wy', "Everything on the checklist is done.") + '</b> ' + Hx('SaySetTheTaskToToCompleteIt1u1z', "Set the {task} to {} to complete it.", esc(W('Finished')))) : t.forMe && t.state === 'Pending' && t.may.time ? go('Working', Hx('SayYourClockStartsAsYouSetItTo84l4', "Your clock starts as you set it to {}.", esc(W('Working')))) : '';
   }
-  document.addEventListener('click', async e => { const b = e.target.closest('#tdlg [data-tgo]'); if (!b || !tk.cur || b.disabled) return; b.disabled = true; const does = taskSet({ task: tk.cur.hashtag, state: b.dataset.tgo }); if (b.dataset.tgo === 'Working' && tk.cur.state === 'Working') toNext($('tdlg'), 'smooth'); await does; b.disabled = false; });
+  document.addEventListener('click', async e => { const b = e.target.closest('#tdlg [data-tgo]'); if (!b || !tk.cur) return; const state = b.dataset.tgo; if (await taskSet({ task: tk.cur.hashtag, state }) && state === 'Working') toNext($('tdlg'), 'smooth'); });
 
   /* The checklist: the tree the task leads to, every level of it, each under the one it belongs to. A line is a box that is checked (Finished) or not (Pending), its title, then everything it says, its photos and its
      videos, right there. A press anywhere on it checks it or takes the check off: nothing on it leads away, but a web address written in it, which opens in a new tab. When it was checked stands behind it, as Mench
@@ -199,7 +195,7 @@
 
   // What was written about it since it was given: whoever reads the task reads these, and writes one
   function taskSays(t) {
-    const one = c => '<li class="tcom"><a href="/@' + esc(c.author.handle) + '" aria-label="' + esc(c.author.name) + '">' + avatar(c.author, 's') + '</a><div><div class="who"><b>' + esc(c.author.name || c.author.handle) + '</b><span><a href="/' + esc(c.hashtag) + '" title="' + esc(new Date(c.time).toLocaleString()) + '">' + esc(stepAt(c.time)) + '</a></span></div>'
+    const one = c => '<li class="tcom"><a href="/@' + esc(c.author.handle) + '" aria-label="' + esc(c.author.name) + '">' + avatar(c.author, 's') + '</a><div><div class="who"><b>' + esc(c.author.name || c.author.handle) + '</b><span>' + (c.hashtag ? '<a href="/' + esc(c.hashtag) + '" title="' + esc(new Date(c.time).toLocaleString()) + '">' : '<a>') + esc(stepAt(c.time)) + '</a></span></div>'
       + '<div class="text">' + (() => { const b = rich((c.title ? (c.head || c.title) + '\n' : '') + (c.text || ''), c.known, c.files, 'task'); return b.html + mediaOf({ files: b.media }, b.media); })() + '</div></div></li>';
     return (t.comments.length ? '<ul class="tcoms">' + t.comments.map(one).join('') + '</ul>' : '<p class="dim">' + Hx('SayNoUpdatesYet0ifo', "No updates yet.") + '</p>')
       + '<form class="tcomform" data-tcomment="' + esc(t.hashtag) + '"><textarea class="field" name="text" rows="2" maxlength="' + longest('CharactersInAMessage') + '" placeholder="' + Hx('SayWriteAnUpdate', "Write an update") + '" aria-label="' + Hx('SayAnUpdateOnThisTask', "An update on this {task}") + '">' + esc(tk.draft.get(low(t.hashtag)) || '') + '</textarea><button class="btn small">' + Hx('SaySend', "Send") + '</button>'
@@ -251,9 +247,10 @@
   }
 
   /* ---------- a task, changed in its window ---------- */
-  // Once something was changed: the page behind it is read again, and so is the window
+  // Something was changed that these pages did not change themselves: the list is read again, or the page a window stands over, and the window with it
   async function taskAfter() {
-    const on = route()[0], d = $('tdlg'); if (['tasks', 'calendar', 'messages', 'goals'].includes(on) || document.querySelector('#main [data-rep]')) await render();      // (messages: a task taken from a conversation; the lists of Operations, over which one is opened: taskOver)
+    const on = route()[0], d = $('tdlg'), at = Date.now(), r = on === 'tasks' && tk.base ? await ask('/api/tasks') : null; if (r && r.tasks) { if (tk.base.at < at) tasksTake(r, at); tasksShow(); }
+    else if (['tasks', 'calendar', 'messages', 'goals'].includes(on) || document.querySelector('#main [data-rep]')) await render();      // (messages: a task taken from a conversation; the lists of Operations, over which one is opened: taskOver)
     if (tk.open && d && d.open) await taskOpen(tk.open);
   }
   const leftSay = n => (n === 1 ? Tx('SayOneOfItsStepsIsStillOpenATaskIsFinishedAfter6fup', "One of its {steps} is still open. {A task} is finished after its {steps}") : Tx('SayOfItsStepsAreStillOpenATaskIsFinishedAfterIt4wih', "{} of its {steps} are still open. {A task} is finished after its {steps}", n));
@@ -261,14 +258,16 @@
   // What the step asks comes with it from the server (s.ask); what is chosen, written and sent waits here, by task and step,
   // until it is sent, so the window can be drawn again meanwhile. Sent, it is one comment on the task, and the step is checked
   // (apps/3897375.js, answer).
-  const TANS = new Map(), TICKS = new Map();      // TICKS: the lines checked or unchecked here whose answer is not back yet
+  const TANS = new Map();
   const tansKey = s => String(s.in || '') + ':' + String(s.hashtag).toLowerCase();
   const tansOf = key => { if (!TANS.has(key)) TANS.set(key, { files: [], picks: [], details: {}, value: '', busy: 0 }); return TANS.get(key); };
   const tansNeed = a => a.inputs.includes('file') ? Math.max(a.required ? 1 : 0, a.min || 0) : 0;
+  // whether something it asks for is still missing: the server says what, and until then nothing is taken for answered
+  const tansLacks = (a, st) => st.files.length < tansNeed(a) || (!!a.required && a.inputs.some(x => (x === 'single' || x === 'multi' ? !st.picks.length : x !== 'file' && !st.value.trim()))) || (a.options || []).some(o => o.required && st.picks.includes(o.hashtag) && !(st.details[o.hashtag] || '').trim());
   const tansCount = (n, need) => need > 1 ? Tx('SayOfAtLeastPhotos1xkh', "{} of at least {} photos", n, need) : need === 1 ? (n ? Tx('SaySent7mhp', "{} sent", n) : Tx('SayAPhotoOrAVideoIsNeeded', "A photo or a video is needed")) : n ? Tx('SaySent7mhp', "{} sent", n) : '';
   function askForm(s, on) {
     const a = s.ask;
-    if (a.answer) return '<p class="tansd">' + icon('check') + ' ' + Hx('SayAnsweredBy372r', "Answered by {}", '<b>' + esc((a.answer.by && (a.answer.by.name || a.answer.by.handle)) || '') + '</b>') + ' · <a href="/' + esc(a.answer.comment) + '" target="_blank" rel="noopener">' + Hx('SaySeeTheAnswer', "See the answer") + '</a></p>';
+    if (a.answer) return '<p class="tansd">' + icon('check') + ' ' + Hx('SayAnsweredBy372r', "Answered by {}", '<b>' + esc((a.answer.by && (a.answer.by.name || a.answer.by.handle)) || '') + '</b>') + (a.answer.comment ? ' · <a href="/' + esc(a.answer.comment) + '" target="_blank" rel="noopener">' + Hx('SaySeeTheAnswer', "See the answer") + '</a>' : '') + '</p>';
     if (on || !s.may) return '';
     const st = tansOf(tansKey(s)), need = tansNeed(a), pick = a.inputs.includes('multi') ? 'multi' : a.inputs.includes('single') ? 'single' : '', written = a.inputs.find(x => x === 'text' || x === 'number' || x === 'date' || x === 'url');
     let h = '<form class="tans" data-tans="' + esc(s.hashtag) + '" data-tanin="' + esc(s.in) + '" data-need="' + need + '" novalidate>';
@@ -326,72 +325,29 @@
     e.preventDefault();
     const key = String(f.dataset.tanin) + ':' + String(f.dataset.tans).toLowerCase(), st = tansOf(key), err = f.querySelector('[data-tanserr]'), btn = f.querySelector('button[type="submit"]');
     if (st.busy) { st.want = true; err.classList.add('soon'); err.textContent = Tx('SayItGoesAsSoonAsThePhotosAreThere', "It goes as soon as the photos are there"); return; }
-    btn.disabled = true; err.textContent = ''; err.classList.remove('soon');
-    const details = {}; for (const h of st.picks) if (st.details[h]) details[h] = st.details[h];
-    const r = await post('/api/tasks/answer', { task: f.dataset.tanin, step: f.dataset.tans, files: st.files.map(x => x.handle), picks: st.picks, details, value: st.value }).catch(() => null);
-    if (!r || !r.ok) { err.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); btn.disabled = false; return; }
-    for (const x of st.files) if (x.url) URL.revokeObjectURL(x.url);
-    TANS.delete(key);
-    toast(Tx('SaySentAndTheStepIsChecked2rn7', "Sent, and the {step} is checked"));
-    await taskAfter();
+    const details = {}; for (const h of st.picks) if (st.details[h]) details[h] = st.details[h]; err.textContent = ''; err.classList.remove('soon');
+    const say = why => { const at = document.querySelector('#tdlg form.tans[data-tans="' + CSS.escape(f.dataset.tans) + '"] [data-tanserr]'); if (at) at.textContent = why; else toast(why); }, s = tk.cur && (tk.cur.steps || []).find(x => tansKey(x) === key), whole = !!s && !tansLacks(s.ask, st); if (whole) toast(Tx('SaySentAndTheStepIsChecked2rn7', "Sent, and the {step} is checked")); else btn.disabled = true;
+    if (await taskAnswer(f.dataset.tanin, f.dataset.tans, { files: st.files.map(x => x.handle), picks: st.picks, details, value: st.value }, say, whole)) { for (const x of st.files) if (x.url) URL.revokeObjectURL(x.url); TANS.delete(key); } btn.disabled = false;
   });
-  // The status of a task set, from the list or its window: shown at once, and written behind it (3897375.page.soon.js). What is known to come first does: its steps, and the clock of another task
-  async function taskSet(body) {
-    const t = taskOf(body.task), first = (left, says, tag) => { toast(says || leftSay(left)); if (tag && !tk.open && route()[0] === 'tasks') { history.pushState(null, '', taskHref(tag)); taskOpen(tag); } return false; };
-    if (t && body.state === 'Finished' && soonLeft(t)) return first(soonLeft(t), '', t.hashtag);
-    const other = t && body.state === 'Working' ? soonBusy(t) : null; if (other) { if (!(await taskBusy({ hashtag: other.hashtag, since: other.tracked.mine }))) return false; body = { ...body, switch: true }; }
-    const write = async () => { const r = await post('/api/tasks/state', body, KEEP); return !r || !r.busy ? r : await taskBusy(r.busy) ? post('/api/tasks/state', { ...body, switch: true }, KEEP) : { stays: true }; };      // (their clock runs on another task: one at a time, so they choose)
-    const r = t ? await soonDo([[t.hashtag, soonSet(t, body)], ...(other ? [[other.hashtag, soonStops(other)]] : [])], write) : await write().catch(() => null);
-    if (r && r.stays) return false;
-    if (r && r.open) return first(r.open, r.error, r.hashtag);
-    if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return false; }
-    if (r.left) toast(r.left === 1 ? Tx('SayItIsOneOfItsStepsIsStillOpen89zi', "It is {}. One of its {steps} is still open", W('Finished')) : Tx('SayItIsOfItsStepsAreStillOpen6cpe', "It is {}. {} of its {steps} are still open", W('Finished'), r.left));      // finished early, by whoever may
-    else if (body.state === 'Finished') { ribbons(); if (r.next) toast(Tx('SayWellDoneItComesAgain6ktd', "Well done! It comes again: {}", repNext(r)), taskHref(r.next.hashtag), Tx('SayOpenTheNextOne', "Open the next one")); else toast(Tx('SayWellDoneItIs9i1b', "Well done! It is {}", W('Finished'))); }
-    // a check that was taken off opens what is above it again (apps/3897375.js)
-    else if (r.next) toast(Tx('SayItComesAgain5c7h', "It comes again: {}", repNext(r)), taskHref(r.next.hashtag), Tx('SayOpenTheNextOne', "Open the next one"));
-    else if (r.opened) toast(r.opened.length === 1 ? Tx('SayIsOpenAgain78cv', "{} is open again", stepCalled(r.opened[0])) : Tx('SayOpenAgain92x3', "Open again: {}", r.opened.map(stepCalled).join(', ')));
-    else toast(Tx('SaySaved', "Saved"));
-    if (!t) await taskAfter();
-    return true;
-  }
   const stepCalled = h => { const c = tk.cur, s = c && (low(c.hashtag) === low(h) ? c : (c.steps || []).find(x => low(x.hashtag) === low(h))); return s && s.title ? s.title : '#' + h; };
-  /* A line of the checklist checked, or its check taken off: Finished or Pending, nothing between. A press anywhere on the line does it, but on a web address, a photo or a video, which do what they do. The box turns
-     at once; the time beside it is the one Mench recorded, and stands there as soon as it did. What is above the line follows it by the same answer, so nothing is read again for a check. */
-  document.addEventListener('click', async e => {
+  /* A line of the checklist checked, or its check taken off: Finished or Pending, nothing between. A press anywhere on the line does it, but on a web address, a photo or a video, which do what they do. What is above the
+     line follows it, and the time beside it is that of the press until the next reading says the one Mench recorded (stepDo, 3897375.page.atonce.js) */
+  document.addEventListener('click', e => {
     const li = e.target.closest && e.target.closest('#tdlg li.tck[data-tck]'); if (!li) return;
     const box = li.querySelector('.tckbox'), t = tk.cur; if (!box || box.disabled || !t) return;
     if (e.target !== box) {
       if (e.target.closest('a, button, video, audio, input, select, textarea, figure')) return;
       if (window.getSelection && String(window.getSelection()).length) return;      // words being selected, to copy
-      if (li.dataset.busy) return;
-      box.checked = !box.checked;
-    } else if (li.dataset.busy) { e.preventDefault(); return; }
-    const on = box.checked, { tck, tin = '', tsub } = li.dataset, state = on ? 'Finished' : 'Pending', key = tin + ':' + low(tck), mark = { on, at: new Date().toISOString() };
-    li.dataset.busy = '1'; li.classList.toggle('on', on); li.querySelector('.tckat').innerHTML = '<small>' + Hx('SaySaving9f5e', "Saving…") + '</small>'; TICKS.set(key, mark);
-    const r = await post('/api/tasks/state', tsub ? { task: tck, state } : { task: tin, step: tck, state }).catch(() => null); if (TICKS.get(key) === mark) TICKS.delete(key);
-    if (!r || !r.ok) { toast((r && (r.error || (r.open && leftSay(r.open)))) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); if (tk.cur === t) taskOpen(tk.open); return; }
-    tk.moved = true; if (tk.cur && tk.cur.hashtag === t.hashtag) stepsTurned(tk.cur, { tck, tin, state }, r);
+    }
+    const state = li.classList.contains('on') ? 'Pending' : 'Finished', { tck, tin = '', tsub } = li.dataset, p = t.progress, had = !!p && p[0] === p[1]; stepDo({ tag: tck, tin, sub: !!tsub, state });
+    const d = $('tdlg'), now = tk.cur && tk.cur.progress, nx = state === 'Finished' && (now && now[0] === now[1] && !had ? d.querySelector('.tfoot') : d.querySelector('[data-tnext]')); if (nx) nx.scrollIntoView({ block: 'nearest', behavior: 'smooth' });      // the next thing to do stays in sight
   });
-  // A yes or a no, or what was said taken back with a press on it again. The line is dressed at once, and follows what the server recorded
-  document.addEventListener('click', async e => {
+  // A yes or a no, or what was said taken back with a press on it again
+  document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('#tdlg [data-tsay], #tdlg [data-tonly]'), t = tk.cur; if (!b || !t) return; const { tsay, tof, tin } = b.dataset;
     if (!tof) { tk.only = !!b.dataset.tonly; tk.now.clear(); return heldIn($('tdlg'), taskTurn); }
-    const s = t.steps.find(x => low(x.hashtag) === low(tof) && (!tin || low(x.in) === low(tin))); if (!s || s.busy) return; const was = s.said || '', say = was === tsay ? '' : tsay;
-    s.busy = true; s.said = say; tk.now.add(tansKey(s)); b.closest('.tyn').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.tsay === say)));
-    const r = await post('/api/tasks/state', tin ? { task: tin, step: tof, say } : { task: tof, say }).catch(() => null); s.busy = false;
-    if (!r || !r.ok) { s.said = was; toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    if (tk.cur !== t) return; if (!r || !r.ok) return heldIn($('tdlg'), taskTurn);
-    Object.assign(s, { saidBy: { handle: ME.handle, name: ME.name || ME.handle, cover: ME.cover || '' }, saidAt: r.at || new Date().toISOString() }); tk.moved = true; stepsTurned(t, { tck: tof, tin, state: r.step || r.state }, r);
+    const s = t.steps.find(x => low(x.hashtag) === low(tof) && (!tin || low(x.in) === low(tin))); if (!s) return; tk.now.add(tansKey(s)); stepDo({ tag: tof, tin, sub: !!s.task, say: (s.said || '') === tsay ? '' : tsay });
   });
-  // what one check did, on the task as it is held here: the line, the areas above it, how many are done, and the task itself, which opens again when a check of it is taken off
-  function stepsTurned(t, { tck, tin, state }, r) {
-    const to = new Map([...(r.closed || []).map(h => [low(h), 'Finished']), ...(r.opened || []).map(h => [low(h), 'Pending']), [low(tck), state]]), at = r.at || new Date().toISOString(), had = t.progress && t.progress[0] === t.progress[1];
-    for (const s of t.steps) { const now = to.get(low(s.hashtag)); if (!now || now === s.state || (tin && !s.task && low(s.in) !== low(tin))) continue; if (t.progress && low(s.in) === low(t.hashtag)) t.progress[0] += (isDone(now) ? 1 : 0) - (isDone(s.state) ? 1 : 0); Object.assign(s, { state: now, at, by: { handle: ME.handle, name: ME.name || ME.handle, cover: ME.cover || '' } }); }
-    const d = $('tdlg');
-    if (to.has(low(t.hashtag))) { toast(Tx('SayIsOpenAgain78cv', "{} is open again", stepCalled(t.hashtag))); taskOpen(t.hashtag); return; }
-    heldIn(d, taskTurn);
-    const all = t.progress && t.progress[0] === t.progress[1], nx = all && !had ? d.querySelector('.tfoot') : d.querySelector('[data-tnext]'); if (nx && state === 'Finished') nx.scrollIntoView({ block: 'nearest', behavior: 'smooth' });      // the next thing to do stays in sight
-  }
   /* A task is finished: ribbons, shot up from both lower corners, turn as they fall for three seconds. None for whoever asks for less motion. In the top layer, so that they fly over an open window too */
   function ribbons() {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -413,17 +369,8 @@
   }
   // One a stranger gave the reader: with a yes whoever wrote it is let in, as with a message of theirs (apps/3541686.own.js), and with a no the reader is taken off it
   async function taskSay(tag, yes) {
-    const t = taskOf(tag); if (!t) return;
-    if (!yes) { if (!(await sure(Tx('SayDeclineThisTask9sm6', "Decline this {task}?"), Tx('SayDecline', "Decline"), Tx('SayYouAreTakenOffItWhoeverWroteItIsToldInMessag5wza', "You are taken off it. Whoever wrote it is told in {Messages}.")))) return; return taskGive(tag, 'leave'); }
-    const r = await post('/api/act', { verb: 'acceptMessages', entity: t.author.handle, on: true }).catch(() => null); toast(r && r.ok ? Tx('SayAcceptedItIsOneOfYourTasksNow17o5', "Accepted: it is one of your {tasks} now") : (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); await taskAfter();
-  }
-  // A task nobody has taken, taken by the reader; or one given to them, left: shown at once, and written behind it
-  async function taskGive(tag, what) {
-    const t = taskOf(tag), write = () => post('/api/tasks/assign', { task: tag, [what]: true }, KEEP), r = t ? await soonDo([[t.hashtag, soonSet(t, { people: what === 'take' ? [ME.handle] : t.people.map(u => u.handle).filter(h => low(h) !== low(ME.handle)) })]], write) : await write().catch(() => null);
-    if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); if (!t) await taskAfter(); return false; }
-    toast(what === 'take' ? Tx('SayItIsYoursNow', "It is yours now") : Tx('SayYouLeftThisTask', "You left this {task}"));
-    if (!t) await taskAfter();
-    return true;
+    const t = taskOf(tag); if (!t) return; if (yes) return taskLetIn(tag, t.author.handle);
+    if (await sure(Tx('SayDeclineThisTask9sm6', "Decline this {task}?"), Tx('SayDecline', "Decline"), Tx('SayYouAreTakenOffItWhoeverWroteItIsToldInMessag5wza', "You are taken off it. Whoever wrote it is told in {Messages}."))) return taskGive(tag, 'leave');
   }
   // One clock at a time. A member whose clock runs on another task chooses: move over to this one (the other goes back
   // to Pending), or stay on the other and leave this one as it was.
