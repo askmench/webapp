@@ -52,8 +52,6 @@ module.exports = {
     { handle: 'MaySeeHomeCodes', name: 'See the codes of the homes', cover: 'far fa-qrcode', under: [['OpenToPeople', 91]], named: 'HomeCodes', bio: 'The code of every home they look after, to be printed.' },
     { handle: 'MayDoHomeCodes', name: 'Scan the code of a home', cover: 'far fa-qrcode', under: [['OpenToEveryone', 28]], named: 'HomeCodes', bio: 'It opens the page of that home by the address in its code, with no account.' },
     { handle: 'MayDoHomeCodesSet', name: 'Make a new code for a home', cover: 'far fa-qrcode', under: [['OpenToPeople', 92]], named: 'HomeCodes', bio: 'The code that hangs there stops working. Only for whoever runs the {space} of that home.' },
-    // the apps whose tabs stand on the line of their name, as those of an app with two tabs do by themselves (BESIDE, page/start.js; appHead, page/renderers.js)
-    { handle: 'AppsWithTabsBesideTheirName', name: '{Apps} With Tabs Beside Their Name', cover: 'far fa-window-maximize', named: 'AppViews', under: [['AppsMenus', 36]], bio: 'The tabs of {an app} listed here stand on the line of its name, and what begins something new right beside the name. So do those of any {app} with two tabs at the most. Where they do not fit there, they have a line of their own under it.' },
     // the left menu is pressed through every night in Safari on an iPhone (tools/iphone.js)
     { handle: 'DaysWithoutAnIPhone', name: 'Days Without an iPhone', cover: 'far fa-calendar-xmark', under: [['ServerLimits', 40, '7']], bio: 'How many days the {left menu} may go untried on an iPhone before {Test Cases} calls it a failure.' },
     // at which widths of a window the left menu changes its form, and how far any size may go (apps/3898679.sizes.js)
@@ -171,7 +169,6 @@ module.exports = {
     // QR Codes, a tab of Listings; and what the page of a home shows, each as a guest reads it
     ['apps', 'HomeCodes'], ['ListingsTabs', 'HomeCodes', 12], ['TabsThatStandAlone', 'HomeCodes'], ['AppsThatKeepThemselvesCurrent', 'HomeCodes'], ['AppsWithoutANumber', 'HomeCodes'], ['AppsProperties', 'HomeCodes', 22],
     ['HomeCodeShows', 'PMSCheckOutTime', 1, 'Check-out'], ['HomeCodeShows', 'CustomFieldInstructionsCheckout', 2, 'Before you leave'], ['HomeCodeShows', 'CustomFieldWifiAdditionalInformation', 3, 'Wi-Fi'], ['HomeCodeShows', 'CustomFieldLaundryInformation', 4, 'Laundry'], ['HomeCodeShows', 'CustomFieldPoolInformation', 5, 'Pool'], ['HomeCodeShows', 'CustomFieldGymInformation', 6, 'Gym'], ['HomeCodeShows', 'PMSGettingAround', 7], ['HomeCodeShows', 'CustomFieldInstructionsHouseRules', 8, 'House rules'], ['HomeCodeShows', 'PMSHouseRules', 9, 'House rules'],
-    ['AppsWithTabsBesideTheirName', 'Messages', 1],
     // which apps have a list for a widget, and the ones everybody finds among the widgets of the Left Menu Editor, each off until it is turned on
     ['AppWidgetReads', 'Reservations', 1, 'reservations/next'], ['AppWidgetReads', 'Channels', 2, 'channels/newest'], ['AppWidgetReads', 'Messages', 3, 'inbox/waiting'], ['AppWidgetReads', 'Workspaces', 4, 'spaces'], ['AppWidgetReads', 'Goals', 5, 'goals'],
     ['AppWidgetReads', 'Loops', 6, 'loops'], ['AppWidgetReads', 'Drive', 7, 'drive'], ['AppWidgetReads', 'feed', 8, 'timeline'], ['AppWidgetReads', 'Expenses', 9, 'expenses'], ['AppWidgetReads', 'CustomAgents', 10, 'customagents'], ['AppWidgetReads', 'Domains', 11, 'domains'],
@@ -206,8 +203,6 @@ module.exports = {
   /** @type {any[]} */ changes: [
     // what is switched on for a phone number is said of the number itself (apps/3541686.lines.js)
     { handle: 'PMSLines', was: 'Kept on the connection as a private value, with the address its service calls and what each number answered at before, so that it can be given back.', now: 'What is switched on for a number is said of the number itself, each thing by itself, and so is where it answered before, so that it can be given back. On the {connection} stands the address its service calls, as {a private value}.' },
-    // New message is the plus beside the name of Messages (apps/3541686.page.js)
-    { intent: 'AnswerEveryoneFromOneInbox', was: 'Press New message and your teammates are offered, one press from a chat.', now: 'Press New {message}, the plus beside the name, and your teammates are offered, one press from a chat.' },
     // (an app with a page of its own has a list for it where Mench says one: apps/7661211.js)
     { handle: 'LeftMenuWidgets', was: 'its open tasks. An intent', now: 'its open {tasks}, of {an app} what @AppWidgetReads says. {An intent}' },
     { intent: 'ChooseYourMenu', was: 'what others read most. An administrator adds one without code:', now: 'what others read most. {An app} can be one too: {Reservations} says who arrives next, {Reviews} shows the newest, and {Messages} what waits for you. Each is turned on or off where you change your menu. {An administrator} adds one without code:' },
