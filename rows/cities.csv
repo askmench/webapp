@@ -147,9 +147,9 @@ CA/LagunaBeach||Laguna Beach|https://www.lagunabeachcity.net/government/departme
 CA/Monterey|||https://www.monterey.gov/your_city_hall/departments/community_development/code_compliance.php|||
 CA/PacificGrove|PacificGroveCA|Pacific Grove|https://www.cityofpacificgrove.gov/our_city/departments/administrative_services/business_taxes,_license___resources/short-term_rental_program/index.php|||
 CA/SantaRosa||Santa Rosa|https://www.srcity.org/3643/Apply-for-or-Renew-a-Short-Term-Rental-S|||
-CA/SonomaCounty||Sonoma County|https://permit.sonomacounty.gov/vacationrentals||Sonoma County|county
+CA/SonomaCounty||Sonoma County|https://permit.sonomacounty.gov/vacationrentals||County of Sonoma|county
 CA/Ventura|||https://www.cityofventura.ca.gov/1565/Short-Term-Vacation-Rentals|||
-CA/PlacerCounty||Placer County|https://www.placer.ca.gov/6109/Short-Term-Rental-Program|North Lake Tahoe|Placer County|county
+CA/PlacerCounty||Placer County|https://www.placer.ca.gov/6109/Short-Term-Rental-Program|North Lake Tahoe|County of Placer|county
 CA/MountainView||Mountain View|https://www.mountainview.gov/our-city/departments/finance-and-administrative-services/billing/short-term-rentals|||
 CA/Berkeley|||https://berkeleyca.gov/city-services/livable-neighborhoods/short-term-rentals|||
 CA/Sunnyvale|||https://www.sunnyvale.ca.gov/business-and-development/your-business-center/short-term-rentals|||
@@ -159,20 +159,20 @@ CA/MorroBay||Morro Bay|https://www.morrobayca.gov/1085/Short-Term-Vacation-Renta
 CA/SanClemente|SanClementeCA|San Clemente|https://www.sanclemente.gov/288/Short-Term-Lodging-Units-STLU|||
 FL/StAugustine||St. Augustine|https://www.citystaug.com/830/Short-Term-Rentals|Saint Augustine||
 FL/PompanoBeach||Pompano Beach|https://www.pompanobeachfl.gov/government/code-compliance/short-term-rentals-code|||
-FL/WaltonCounty|WaltonCountyFL|Walton County|https://www.mywaltonfl.gov/1386/Office-of-Short-Term-Vacation-Rental-Reg|30A;Santa Rosa Beach|Walton County|county
-FL/CollierCounty||Collier County|https://www.collier.gov/Resident-Resources/Leisure-and-Community/Short-Term-Vacation-Rental-Registration||Collier County|county
+FL/WaltonCounty|WaltonCountyFL|Walton County|https://www.mywaltonfl.gov/1386/Office-of-Short-Term-Vacation-Rental-Reg|30A;Santa Rosa Beach|County of Walton, Florida|county
+FL/CollierCounty||Collier County|https://www.collier.gov/Resident-Resources/Leisure-and-Community/Short-Term-Vacation-Rental-Registration||County of Collier|county
 FL/HallandaleBeach|HallandaleBeachFL|Hallandale Beach|https://www.cohb.org/1134/Vacation-Rentals|||
-CO/SummitCounty|SummitCountyCO|Summit County|https://www.summitcountyco.gov/services/community_development/short_term_rentals/str_regulations.php||Summit County|county
+CO/SummitCounty|SummitCountyCO|Summit County|https://www.summitcountyco.gov/services/community_development/short_term_rentals/str_regulations.php||County of Summit, Colorado|county
 CO/Durango|DurangoCO||https://www.durangoco.gov/800/Vacation-Rental-Information|||
 CO/Telluride|||https://telluride.gov/740/Short-Term-Rental-Licenses||Town of Telluride|town
 CO/EstesPark||Estes Park|https://estespark.colorado.gov/vacationhomelicensing||Town of Estes Park|town
 CO/GoldenColorado|GoldenCO|Golden|https://www.cityofgolden.gov/business/land_use_development/short_term_rentals.php||City of Golden, Colorado|
 CO/Salida|||https://www.cityofsalida.com/clerk/page/short-term-rentals|||
 CO/ManitouSprings||Manitou Springs|https://www.manitouspringsco.gov/450/Short-Term-Rental-Operations|||
-CO/LarimerCounty||Larimer County|https://www.larimer.gov/planning/short-term-rentals||Larimer County|county
-UT/SaltLakeCity||Salt Lake City|https://www.slc.gov/Finance/short-term-rentals/|SLC|Salt Lake City|
+CO/LarimerCounty||Larimer County|https://www.larimer.gov/planning/short-term-rentals||County of Larimer|county
+UT/SaltLakeCity||Salt Lake City|https://www.slc.gov/Finance/short-term-rentals/|SLC|Salt Lake City Corporation|
 UT/Springdale|SpringdaleUT|Springdale|https://www.springdale.utah.gov/490/Transient-Lodging||Town of Springdale|town
-TN/SevierCounty|SevierCountyTN|Sevier County|https://www.seviercountytn.gov/news_detail_T2_R68.php|Smoky Mountains|Sevier County|county
+TN/SevierCounty|SevierCountyTN|Sevier County|https://www.seviercountytn.gov/news_detail_T2_R68.php|Smoky Mountains|County of Sevier, Tennessee|county
 SC/IsleOfPalms||Isle of Palms|https://www.isleofpalms.gov/building-and-planning/rental-licenses|||
 SC/FollyBeach||Folly Beach|https://cityoffollybeach.com/departments/short-term_rentals.php|||
 SC/NorthMyrtleBeach|NorthMyrtleBeachSC|North Myrtle Beach|https://www.nmb.us/833/Short-term-Rentals|||
@@ -185,16 +185,16 @@ TX/ElPaso||El Paso|https://www.elpasotexas.gov/str|||
 TX/Irving|IrvingTX||https://www.irvingtx.gov/str|||
 AZ/ParadiseValley||Paradise Valley|https://www.paradisevalleyaz.gov/767/Apply-for-a-Short-Term-Rental-Permit||Town of Paradise Valley|town
 AZ/Tempe|||https://www.tempe.gov/government/fire-medical-rescue/fire-prevention/short-term-rentals|||
-AZ/LakeHavasuCity|LakeHavasuCityAZ|Lake Havasu City|https://www.lhcaz.gov/172/Vacation-Rentals|Lake Havasu|Lake Havasu City|
+AZ/LakeHavasuCity|LakeHavasuCityAZ|Lake Havasu City|https://www.lhcaz.gov/172/Vacation-Rentals|Lake Havasu|City of Lake Havasu City|
 AZ/GlendaleArizona|GlendaleAZ|Glendale|https://www.glendaleaz.gov/Business/Licensing-Sales-Tax/Vacation-and-Short-Term-Rentals||City of Glendale, Arizona|
 MT/Whitefish|||https://www.cityofwhitefish.gov/187/Short-Term-Rental|||
 OR/Seaside|SeasideOR||https://www.cityofseaside.us/223/Transient-Room-Taxes|||
 OR/HoodRiver||Hood River|https://cityofhoodriver.gov/planning/short-term-rentals/|||
 OR/SalemOregon|Salem|Salem|https://www.cityofsalem.net/business/business-resources/licenses/short-term-rental-license||City of Salem, Oregon|
 WA/Bellingham|||https://cob.org/services/planning/development/short-term-rentals|||
-WA/ChelanCounty||Chelan County|https://www.co.chelan.wa.us/community-development/pages/short-term-rentals|Lake Chelan|Chelan County|county
+WA/ChelanCounty||Chelan County|https://www.co.chelan.wa.us/community-development/pages/short-term-rentals|Lake Chelan|County of Chelan|county
 WA/VancouverWashington|VancouverWA|Vancouver, Washington|https://www.cityofvancouver.us/government/community-development/short-term-rentals-str/||City of Vancouver, Washington|
-WA/SanJuanCounty|SanJuanCountyWA|San Juan County|https://www.sanjuancountywa.gov/1770/Vacation-Rental-Moratorium|San Juan Islands;Friday Harbor;Orcas Island;Lopez Island|San Juan County|county
+WA/SanJuanCounty|SanJuanCountyWA|San Juan County|https://www.sanjuancountywa.gov/1770/Vacation-Rental-Moratorium|San Juan Islands;Friday Harbor;Orcas Island;Lopez Island|County of San Juan, Washington|county
 WA/WallaWalla|WallaWallaWA|Walla Walla|https://www.wallawallawa.gov/government/community-development/short-term-rental-faq|||
 MI/TraverseCity|TraverseCityMI|Traverse City|https://www.traversecitymi.gov/services/residential-and-short-term-rentals/|||
 MI/SouthHaven||South Haven|https://www.southhavenmi.gov/building_services/short-term_rental_registration.php|||
@@ -240,16 +240,16 @@ ON/TinyTownship|TinyON|Tiny|https://www.tiny.ca/services/municipal-law-enforceme
 ON/NorthernBrucePeninsula||Northern Bruce Peninsula|https://www.northbrucepeninsula.ca/develop/short-term-accommodations/|Tobermory;Lion's Head|Municipality of Northern Bruce Peninsula|
 ON/Orillia|OrilliaON||https://www.orillia.ca/build-and-invest/permits-and-inspections/short-term-rental-accommodation-licences/|||
 MD/Annapolis|||https://www.annapolis.gov/1792/Short-Term-Rental-Portal-Citizen-Self-Se|||
-VA/ArlingtonCounty|ArlingtonVA|Arlington County|https://www.arlingtonva.us/Government/Departments/CMO/Constituent-Services-CSO/Short-Term-Rentals-in-Arlington-County|Arlington, Virginia|Arlington County|county
-MD/MontgomeryCounty|MontgomeryCountyMD|Montgomery County|https://www.montgomerycountymd.gov/department-permitting-services/about-us/divisions/zoning-division/short-term-rentals-air-bnb|Bethesda;Silver Spring|Montgomery County, Maryland|county
+VA/ArlingtonCounty|ArlingtonVA|Arlington County|https://www.arlingtonva.us/Government/Departments/CMO/Constituent-Services-CSO/Short-Term-Rentals-in-Arlington-County|Arlington, Virginia|County of Arlington|county
+MD/MontgomeryCounty|MontgomeryCountyMD|Montgomery County|https://www.montgomerycountymd.gov/department-permitting-services/about-us/divisions/zoning-division/short-term-rentals-air-bnb|Bethesda;Silver Spring|County of Montgomery, Maryland|county
 MD/Baltimore|||https://www.baltimorecity.gov/dhcd/our-work/permit-inspections/property-registration/short-term-rentals|||
 AL/HuntsvilleAlabama|Huntsville|Huntsville|https://www.huntsvilleal.gov/business/licensing-permits/short-term-rentals/||City of Huntsville, Alabama|
 AL/GulfShores||Gulf Shores|https://www.gulfshoresal.gov/1941/Required-Rental-Agreements-for-Vacation-|||
 GA/AthensGeorgia|AthensGA|Athens|https://www.accgov.com/11113/Short-Term-Rentals-STRs|Athens-Clarke County|Unified Government of Athens-Clarke County|
-GA/GlynnCounty||Glynn County|https://www.glynncounty.org/government/departments/licensing-compliance/short-term-rental-certificates|St. Simons Island;Sea Island|Glynn County|county
+GA/GlynnCounty||Glynn County|https://www.glynncounty.org/government/departments/licensing-compliance/short-term-rental-certificates|St. Simons Island;Sea Island|County of Glynn|county
 NM/Ruidoso|||https://www.ruidoso-nm.gov/short-term-rentals||Village of Ruidoso|
-LA/JeffersonParish||Jefferson Parish|https://www.jeffparish.gov/212/Hotel-Motel-Short-Term-Rental-Permits-an|Metairie;Kenner|Jefferson Parish|parish
-NV/WashoeCounty||Washoe County|https://www.washoecounty.gov/csd/planning_and_development/short_term_rentals/index.php|Incline Village;Crystal Bay|Washoe County|county
+LA/JeffersonParish||Jefferson Parish|https://www.jeffparish.gov/212/Hotel-Motel-Short-Term-Rental-Permits-an|Metairie;Kenner|Parish of Jefferson|parish
+NV/WashoeCounty||Washoe County|https://www.washoecounty.gov/csd/planning_and_development/short_term_rentals/index.php|Incline Village;Crystal Bay|County of Washoe|county
 OR/NewportOregon|NewportOR|Newport|https://www.newportoregon.gov/government/departments/community_development/short_term_rentals.php||City of Newport, Oregon|
 ON/Ramara|||https://www.ramara.ca/business-and-development/short-term-rental-accommodations/|Lagoon City|Township of Ramara|
 ON/Innisfil|InnisfilON||https://www.innisfil.ca/resident-services/by-law-enforcement/short-term-accommodations||Town of Innisfil|
