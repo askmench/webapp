@@ -5,7 +5,7 @@ const mench = require('../interactions');
 const { mayAll } = require('../rights');
 const crypto = require('crypto'), http = require('http');
 const { REPLY, NEXT } = require('../ids');
-const applayer = require('./6287.layer'), born = require('../born'), handover = require('./6172865.handover'), listOrder = require('../listorder'),
+const applayer = require('./6287.layer'), born = require('../born'), listOrder = require('../listorder'),
   mcp = require('./7694841.mcp'), oauth = require('./7694841.oauth'), pub = require('../publish'), theKey = require('./3901691'), zones = require('../zones'),
   agentsOf = require('./3467947'), apiv1 = require('./3901682');
 const Sx = require('../say');
@@ -21,9 +21,9 @@ module.exports = ({ ADMINS, byWhom, HOME, LEGEND, LIMITS, OPEN, PLATFORM, ai, ca
   // where the agent sent the member back to, by which Mench tells whose it is (@AgentReturns). It is listed on All AI Agents, apart from the keys made by hand.
   const keyMemo = new Map(), apiSeen = new Map();
   const keyField = async () => (await born.idsOf(q, ['apikeys'])).apikeys || 0;
-  // when each key was last used, to the minute: what Connectors says of an agent's connection. In memory alone, and handed to the next server (apps/6172865.handover.js)
-  const keyUsed = handover.map('keys', new Map());
-  // And the day of it stands on Mench, so that no server has to be asked: by the site's clock, written once a day for a key, as its member
+  // when each key was last used, to the minute, as this server saw it: what Connectors says of an agent's connection
+  const keyUsed = new Map();
+  // And the day of it stands on Mench, which is what is said after an update of the site, until the key is used again: by the site's clock, written once a day for a key, as its member
   const daySaid = new Map();                                 // a key's link → the day this server has said of it
   async function usedNow(k) {
     if (keyUsed.size > 20000) keyUsed.clear(); keyUsed.set(k.link, Date.now());

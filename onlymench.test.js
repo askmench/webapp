@@ -33,7 +33,7 @@ test('the server keeps no file: what is uploaded lies in a folder of the moment 
 
 test('the server has two settings. What else it is told, its host says of itself, or a test or a copy of the site', () => {
   const SETTINGS = ['DATABASE_URL', 'MENCH_SITE_KEY'], HOST = ['PORT', 'RENDER', 'RENDER_EXTERNAL_HOSTNAME', 'RENDER_GIT_COMMIT', 'RENDER_GIT_REPO_SLUG', 'RENDER_INSTANCE_ID', 'RENDER_SERVICE_ID'];
-  const TRIED = ['AI_BASE_ENDPOINTS', 'DOMAINS_STAND_IN', 'KNOWLEDGE_STAND_IN', 'MENCH_DEV', 'MENCH_HANDOVER', 'MENCH_NEW_SITE_KEY', 'MENCH_SEARCH_TIMES', 'MODELS_AA_PRO_URL', 'MODELS_AA_URL', 'MODELS_ARENA_URL', 'RATES_BASE', 'REGISTRY_WAIT_MS', 'VERIFY_STUB'];
+  const TRIED = ['AI_BASE_ENDPOINTS', 'DOMAINS_STAND_IN', 'KNOWLEDGE_STAND_IN', 'MENCH_DEV', 'MENCH_NEW_SITE_KEY', 'MENCH_SEARCH_TIMES', 'MODELS_AA_PRO_URL', 'MODELS_AA_URL', 'MODELS_ARENA_URL', 'RATES_BASE', 'REGISTRY_WAIT_MS', 'VERIFY_STUB'];
   only(all(SERVER, /\bprocess\.env\.([A-Za-z_][A-Za-z0-9_]*)/g).map(x => x.m[1]), [...SETTINGS, ...HOST, ...TRIED], 'a setting on the server (https://mench.com/KeepTwoSettingsOnTheServer)');
 });
 

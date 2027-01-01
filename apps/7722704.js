@@ -26,7 +26,7 @@ const mench = require('../interactions');
 const together = require('../together');
 const crypto = require('crypto'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 const Sx = require('../say');
-const handover = require('./6172865.handover'), theKey = require('./3901691');
+const often = require('../often'), theKey = require('./3901691'), { ENTITY } = require('../ids');
 const words = require('./3901966'), terms = require('./7780728');
 const { canonical } = require('./7722709');
 
@@ -99,19 +99,16 @@ module.exports = function browserExt(d) {
   const snap = d.snap ? require('./7722704.snap')({ q, pool, pub, webPages, ...d.snap, bodies: (rows, me) => d.snap.bodies(rows, me && asReader(me)), page: (at, me) => (at ? pageOf(at, asReader(me)) : null), ids: async (...births) => { const at = await born.idsOf(q, births).catch(() => ({})); return births.map(h => Number(at[h.toLowerCase()]) || 0); }, sign: async text => crypto.createHmac('sha256', (await keys()).session).update('snap:' + text).digest('base64url'), moved, log: line => log('[snap] ' + line) }) : null;      // a page as what Mench keeps of it
   const asks = require('./7722704.asks')({ Say, can, log: line => log('[browser] ' + line) });      // an AI model that asks to sign in
   const field = async () => Number(await born.idOf(q, 'BrowserConnections').catch(() => 0)) || 0;
-  const memo = new Map(), used = handover.map('browsers', new Map()), counts = handover.map('browsers, this hour', new Map());      // (handed to the next server: apps/6172865.handover.js)
-  // how many of something a member did this hour (or minute): false once they did `most`
-  const within = (key, most, span = 3600000) => { const now = Date.now(), slot = Math.floor(now / span), had = counts.get(key);
-    if (counts.size > 20000) counts.clear();
-    const n = had && had.slot === slot ? had.n : 0; if (n >= most) return false; counts.set(key, { slot, n: n + 1 }); return true; };
+  const memo = new Map(), used = new Map(), begun = Date.now();      // used: when each browser last asked this server for something. It is written nowhere, since the privacy policy says it of keys alone
+  const mayAdd = often(() => MAY.pages, { of: { type: ENTITY, app: 'MenchForChrome', anew: false } });      // pages of the web a member adds in an hour
 
   // ---- a question signed by the browser it comes from ----
   // A browser signs each with a key it made when it was connected and cannot hand out (extension/shared.js): the address, the moment and a word
   // used once. So its key on Mench, copied to another computer, opens nothing there. One connected before that signs nothing, and its vault stays shut.
   const signerOf = text => { try { const k = crypto.createPublicKey({ key: Buffer.from(String(text || ''), 'base64url'), format: 'der', type: 'spki' }); return k.asymmetricKeyType === 'ec' && k.asymmetricKeyDetails.namedCurve === 'prime256v1' ? k : null; } catch (e) { return null; } };
-  const SIGNED = /^(\d{13})\.([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{86})$/, usedOnce = handover.map('browsers, signed', new Map());      // the words used, until their moment is long gone
+  const SIGNED = /^(\d{13})\.([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]{86})$/, usedOnce = new Map();      // the words used, until their moment is long gone
   function signs(who, req) {
-    const m = SIGNED.exec(String(req.headers['x-mench-signed'] || '')), now = Date.now(); if (!m) return 'none'; if (Math.abs(now - Number(m[1])) > MAY.clock) return 'clock';
+    const m = SIGNED.exec(String(req.headers['x-mench-signed'] || '')), now = Date.now(); if (!m) return 'none'; if (Math.abs(now - Number(m[1])) > MAY.clock || Number(m[1]) < begun) return 'clock';      // (signed before this server was there: the one before it may have taken that word, so the browser is told the time and signs once more)
     const word = who.link + '.' + m[2]; if (usedOnce.has(word)) return 'none';
     if (!crypto.verify('sha256', Buffer.from(req.method + ' ' + req.url + '\n' + m[1] + '\n' + m[2]), { key: who.signer, dsaEncoding: 'ieee-p1363' }, Buffer.from(m[3], 'base64url'))) return 'none';
     if (usedOnce.size > 20000) for (const [w, at] of usedOnce) if (now - at > 2 * MAY.clock) usedOnce.delete(w);
@@ -178,7 +175,7 @@ module.exports = function browserExt(d) {
     if (!await webPages.list()) throw new Say(Sx('SayWebPagesAreNotSetUpOnThisMenchYet9st4', "Web pages are not set up on this {Mench} yet"));
     const want = [body.page, ...(Array.isArray(body.refs) ? body.refs.slice(0, MAY.refs) : [])].filter(x => x && canonical(x.url));
     if (!want.length) throw new Say(Sx('SayThatIsNotTheAddressOfAPage', "That is not the address of a page"));
-    const may = () => { if (!within('entity ' + me.id, MAY.pages)) throw new Say(Sx('SayThatIsALotOfPagesInOneHourTryAgainALittleLat6zpd', "That is a lot of pages in one hour. Try again a little later")); };
+    const may = () => { if (!mayAdd(me.id)) throw new Say(Sx('SayThatIsALotOfPagesInOneHourTryAgainALittleLat6zpd', "That is a lot of pages in one hour. Try again a little later")); };
     const out = (await together(pool, run => webPages.write(run, site, me.id, want, { may }))).map(({ url, handle, name, created }) => ({ url, handle, name, created }));      // one page, one entity, whoever snaps it at once
     const made = out.filter(x => x.created).length; if (made) { moved(); log('[browser] member ' + me.id + ' brought ' + made + ' web page' + (made > 1 ? 's' : '') + ' on as entities'); }
     return { ok: true, page: out[0], refs: out.slice(1) };

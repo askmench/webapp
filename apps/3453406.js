@@ -41,7 +41,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
   async function write(work) {                               // one change: every check and every interaction in one transaction, under the writer lock
     return together(pool, work);
   }
-  const mayPress = often(() => HOUR.presses), reported = often(() => HOUR.reports);         // presses and reports an hour for one member
+  const mayPress = often(() => HOUR.presses, { of: { type: [...new Set([...Object.values(ON_INTENT), ...Object.values(ON_ENTITY)])], anew: false } }), reported = often(() => HOUR.reports, { of: { type: [TYPE.reportEntity, TYPE.reportIntent] } });         // presses and reports an hour for one member
 
   // a hidden type carries a random value, so its hash cannot be matched against a guess (see noise in server.js)
   const add = async (run, site, me, type, c) => mench.write(run, site.id, me.id, type, { ...c, value: await noise(type), num: type === TYPE.follow && c.entity_out ? await nextNum(run, c.entity_in) : null });
@@ -58,7 +58,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
   // the entity seen (as Follow does); View Intent is the member on the intent. Opening the same one again within half an hour
   // is the same visit and writes nothing. A member's own profile is not a view. Never refused: a view that cannot be
   // written (no such page, an intent behind a limit, too many in an hour) is simply not written.
-  const looked = often(() => HOUR.seen);
+  const looked = often(() => HOUR.seen, { of: { type: [TYPE.seenEntity, TYPE.seenIntent, TYPE.listedEntity, TYPE.seenApp] } });
   async function seen(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (!looked(me.id)) return { ok: true, interactions: 0 };        // intents are seen as they scroll by, so a reader of a long list asks often

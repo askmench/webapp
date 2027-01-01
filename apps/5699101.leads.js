@@ -19,7 +19,7 @@
 const mench = require('../interactions'), spaces = require('../spaces'), sitekey = require('../sitekey'), often = require('../often'), together = require('../together'), zones = require('../zones');
 const Sx = require('../say');
 const { dayOf } = require('./20144');
-const { MENTION, INCLUDE, LISTED_INTENT: LISTED, INCLUDES_ANY } = require('../ids'), who = require('./5699101.who'), { made } = require('../memory'), { UNDER } = require('../listorder');
+const { MENTION, INCLUDE, INTENT, LISTED_INTENT: LISTED, INCLUDES_ANY } = require('../ids'), who = require('./5699101.who'), { made } = require('../memory'), { UNDER } = require('../listorder');
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^[@#]/, '').trim(), one = s => String(s ?? '').replace(/\u0000/g, '').replace(/\s+/g, ' ').trim();
 
 // what the code calls each thing, and the handle it was born with
@@ -66,7 +66,7 @@ function finder(there) {
 /* `reads`: whose intents a member may read, as SQL for the intent p with the values it takes; `mine`: the spaces they open, lightly (apps/5734145.js, brief); `homes`: the homes they look after (apps/3900242.homes.js); `remove`: an intent taken back (apps/31912.js);
    `crew`: the agents everybody may ask, and what the intents of each say (apps/7694826.store.js); `answers`: the AI model that answers a member as one of them, or null */
 module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], remove, crew = { held: async () => ({ of: new Map() }), linked: async () => new Map(), short: a => a.about }, answers = async () => null, now = Date.now, log = () => {} }) => {
-  const adds = often(() => MOST.hour, { now }), HOLDS = 8000, kept = new Map();      // what a member reads, held for a moment: the numbers of the tabs, the filters and each letter of a search go by it
+  const adds = often(() => MOST.hour, { now, of: { type: INTENT, app: 'People', anew: false } }), HOLDS = 8000, kept = new Map();      // what a member reads, held for a moment: the numbers of the tabs, the filters and each letter of a search go by it
   const signedIn = me => { if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
   // every entity a lead is written with, by the handle it was born with: its number, and what it goes by today. Null until Mench holds them all
   let names = null;

@@ -54,7 +54,7 @@
 const mench = require('../interactions'), warns = require('./7949897'), answers = require('./6016312.answers');
 const { may } = require('../rights');
 const often = require('../often');
-const ID = require('../ids'), { INVOICE, PRICE, CURRENCIES, DUE, LEAST_NOW: MIN, NO_REFUNDS, SINGLE, MULTI, NUMBER, DATE, TICKET, MOST_EACH: MAX, LEAST_EACH: LEAST, STOCK, INCLUDE, REMOVAL } = ID;
+const ID = require('../ids'), { INVOICE, PRICE, CURRENCIES, DUE, LEAST_NOW: MIN, NO_REFUNDS, SINGLE, MULTI, NUMBER, DATE, TICKET, MOST_EACH: MAX, LEAST_EACH: LEAST, STOCK, INCLUDE, REMOVAL, INVOICED } = ID;
 const together = require('../together');
 const pub = require('../publish');                            // a title's ids, named
 const Sx = require('../say');
@@ -89,7 +89,7 @@ const alone = (held = new Set()) => ({ take: async n => !held.has(n) && !!held.a
 
 const HOUR = require('../numbers')({ invoices: 'InvoicesAnHour' });
 module.exports = ({ q, pool, bills, connFor = async () => null, clientFor = async () => null, emailOf = async () => '', claim = alone(), log = () => {}, today = site => zones.today(q, site ? N(site.id) : 0) }) => {      // today: the day it is where the invoice is made (zones.js)
-  const maySend = often(() => HOUR.invoices);                                   // invoices an hour for one member: answers changed a few times, and no more
+  const maySend = often(() => HOUR.invoices, { of: { type: INVOICED, whom: 'entity_in', anew: false } });                                   // invoices an hour for one member: answers changed a few times, and no more
 
   // The entities of the rules that came after the earlier platform's: what a price may be counted by, a tax, and what waits for a payment
   const rules = () => made('what an invoice is priced by', async () => { const id = await born.idsOf(q, ['PriceCountedBy', 'InvoiceTax', 'AfterPayment']), list = id.pricecountedby;

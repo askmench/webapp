@@ -14,7 +14,7 @@
    where it falls short later; one somebody set to Finished is reached, and one that is Cancelled counts for nothing. A goal is as far as its key results are on average.
    Behind is a goal that is further back than the part of its time that is gone, by more points than @PointsBehindAGoalMayBe says; late is one whose day is over. Its time begins on the day it says it starts, or the day it was written. */
 const mench = require('../interactions'), listOrder = require('../listorder'), spaces = require('../spaces'), zones = require('../zones'), together = require('../together'), often = require('../often'), { made } = require('../memory');
-const { idsOf } = require('../born'), { NEXT, MENTION, LISTED_INTENT: LISTED } = require('../ids');
+const { idsOf } = require('../born'), { NEXT, MENTION, INTENT, LISTED_INTENT: LISTED } = require('../ids');
 const { inert, oneLine, whole } = require('./7663199');
 const Sx = require('../say');
 const MOST = require('../numbers')({ name: 'CharactersInAName', about: 'CharactersInADescription', unit: 'CharactersInAUnit', results: 'KeyResultsOfAGoal', behind: 'PointsBehindAGoalMayBe', hour: 'GoalChangesAnHour' });
@@ -51,7 +51,7 @@ const wire = l => /^\s*[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9]/.test(l), partsOf = 
    guard       whether a member may name what a text names
    changed()   something was written: what is kept of it elsewhere is read anew */
 module.exports = ({ q, pool, pub, tasks, reads, source, guard = async () => {}, changed = () => {}, log = () => {} }) => {
-  const { Say, Refuse } = pub, wrote = often(() => MOST.hour);
+  const { Say, Refuse } = pub, wrote = often(() => MOST.hour, { of: { type: INTENT, app: 'Goals' } });
   const signed = me => { if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first")); if (!wrote(me.id)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later")); };
   const known = () => made('the entities of Goals', async () => { const ids = await idsOf(q, ['Goals', 'KeyResults', 'WhereAResultStands', 'todo']), k = { goals: N(ids.goals), results: N(ids.keyresults), stands: N(ids.wherearesultstands), todo: N(ids.todo) }; return Object.values(k).every(Boolean) ? k : null; });
   const ready = async () => { const k = await known(); if (!k) throw new Say(Sx('SayGoalsAreBeingPreparedTryAgainInAMinute29di', "{Goals} are being prepared. Try again in a minute")); return k; };

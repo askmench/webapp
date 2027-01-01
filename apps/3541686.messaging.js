@@ -40,7 +40,7 @@ const W = require('./20382');
 const { PmsError } = require('./43017');
 const Assistant = require('./3541686.assistant');              // what answers a number by itself
 const N = Number;
-const { MENTION, PHONE: MEMBER_PHONE } = require('../ids');                 // (MEMBER_PHONE: the field a member's own number is kept under: what they sign in with)
+const { MENTION, INTENT, PHONE: MEMBER_PHONE } = require('../ids');                 // (MEMBER_PHONE: the field a member's own number is kept under: what they sign in with)
 const LIST = 'pmslines';
 const RINGS = require('../numbers')({ seconds: 'SecondsACallRings' });
 const TWIML = body => ({ status: 200, type: 'text/xml; charset=utf-8', body: '<?xml version="1.0" encoding="UTF-8"?><Response>' + body + '</Response>' });
@@ -51,7 +51,7 @@ const HOUR = require('../numbers')({ genie: 'GenieAnswersAnHour', genieEach: 'Ge
 module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, pms, inbox, ai, reach = { textHeld: async () => false, textStop: async () => {}, textSaid: async () => {}, textFate: async () => {} }, admins = new Set(), log = () => {}, now = Date.now, moved = () => {}, hookBase = '', wait = 4000, pace = 1, later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), sleep = ms => new Promise(r => { const t = setTimeout(() => r(null), ms); if (t.unref) t.unref(); }), tell = async () => 0, homes = () => ({}) }) => {
   const { Say, Refuse } = pub;
   const engine = pms.engine;
-  const sent = often(Infinity, { now }), rung = often(Infinity, { now }), switched = often(Infinity, { now });      // what one member sent, rang and switched this hour
+  const sent = often(Infinity, { now, of: { type: INTENT, app: 'Messages', anew: false } }), rung = often(Infinity, { now }), switched = often(Infinity, { now });      // what one member sent, rang and switched this hour
   const said = e => new Say(e.message + (e.said ? ': ' + e.said : ''));
   const person = me => { if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first")); if (me.viaKey) throw new Refuse(Sx('SayOnlyAPersonSignedInOnTheSiteDoesThisItCannot0m3c', "Only a person signed in on the {site} does this: it cannot be done through an API key")); };
   const base = () => String(hookBase).replace(/\/+$/, '');

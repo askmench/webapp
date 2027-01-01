@@ -13,7 +13,7 @@
 
    An AI model that is asked about a space is told its canvas with it (told; apps/7723776.context.js), and an agent looks it up (apps/5699954.pages.js), so its answers fit the business. */
 const mench = require('../interactions'), spaces = require('../spaces'), entities = require('../entities'), together = require('../together'), often = require('../often'), { made } = require('../memory');
-const { idsOf } = require('../born'), { LISTED_INTENT: LISTED } = require('../ids');
+const { idsOf } = require('../born'), { INTENT, LISTED_INTENT: LISTED } = require('../ids');
 const { inert, oneLine, whole } = require('./7663199');
 const Sx = require('../say');
 const MOST = require('../numbers')({ block: 'IntentsInABlock', hour: 'CanvasChangesAnHour' });
@@ -34,7 +34,7 @@ function linesOf(text, most = 60) {
    source      the words of an intent as its writer has them: (site, hashtag, me) → { id, text }
    archive     (site, me, id, hashtag) archives an intent, where that member may */
 module.exports = ({ q, pool, pub, reads, LIMITS = [], source, archive = async () => {}, changed = () => {}, log = () => {} }) => {
-  const { Say, Refuse } = pub, wrote = often(() => MOST.hour);
+  const { Say, Refuse } = pub, wrote = often(() => MOST.hour, { of: { type: INTENT, app: 'BusinessModel' } });
   const known = () => made('the blocks of a business model', async () => { const t = await entities.tree(q, LIST), ids = await idsOf(q, [APP]); return t && t.kids && t.kids.length ? { app: N(ids[APP.toLowerCase()]) || 0, blocks: t.kids.map(u => ({ id: N(u.id), handle: u.handle, name: u.name, about: u.about })) } : null; });
   const ready = async () => { const k = await known(); if (!k) throw new Say(Sx('SayBusinessModelIsBeingPreparedTryAgainInAMinut151m', "{Business Model} is being prepared. Try again in a minute")); return k; };
   const nowhere = h => new Refuse(Sx('SayIsNotASpaceOfYours6fn0', "@{} is not {a space} of yours", low(h)));

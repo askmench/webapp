@@ -3,7 +3,7 @@
 // One server answers for many domains. Each domain is an entity on Mench (mench.com is @MENCH),
 // and the request's host name decides whose home page loads.
 const mench = require('./interactions');
-const often = require('./often'), handover = require('./apps/6172865.handover');
+const often = require('./often');
 const ID = require('./ids'), { GRANT, INCLUDES_ANY: NAMED, FORM_SETTINGS, DATA_TYPES, APPS: APPS_HOME, CHOOSE, EMAIL, PHONE, GUEST, ACTIVE, ANIMALS, ENTITY: ENTITY_KIND, HUMANS, NOTIFY, UNTIL_BACK, LISTED_INTENT: LISTED } = ID;
 const together = require('./together');
 const http = require('http');
@@ -606,7 +606,7 @@ const MAY = require('./numbers')({ intents: 'IntentsAnHour', messages: 'Messages
 const PAGED = require('./numbers')(Object.fromEntries(pageparts.measures().map(h => [h.toLowerCase(), h]))), paged = () => Object.fromEntries(Object.keys(PAGED).flatMap(k => { try { return [[k, PAGED[k]]]; } catch (e) { return []; } }));
 // New accounts: for its first three days an account intents, messages and names people less in an hour than it may
 // later, so a new account cannot be used to flood the site. Whoever may go past the limits is not held to it.
-const joinedAt = new Map(), freshDid = often();
+const joinedAt = new Map(), freshDid = often(Infinity, { of: [{ type: ID.INTENT, not: ['Messages'], anew: false, as: id => id + ':intent' }, { type: ID.INTENT, app: 'Messages', anew: false, as: id => id + ':message' }, { type: ID.ENTITY, anew: false, as: id => id + ':entity' }] });
 async function isFresh(me) {
   if (!me || may(me, 'MayGoPastLimits')) return false;
   if (await byLink.has(me.id)) return true;                  // a made-up account that a link opens is always a new one: whoever has the link writes as it
@@ -2191,7 +2191,7 @@ function mayLook(ip, now = Date.now()) {
   return ++l.n <= MAY.looks;
 }
 // Intents an hour for one member. Messages have a limit of their own: a conversation goes faster than writing intents. So have the fields of an intent, each of which is changed with a press or two
-const mayIntent = often(() => MAY.intents), mayMessage = often(() => MAY.messages), mayField = often(() => MAY.fields);
+const ELSEWHERE = ['Messages', 'tasks', 'People', 'Goals', 'BusinessModel', 'Loops', 'BackgroundView', 'ClaudeCode'], mayIntent = often(() => MAY.intents, { of: { type: ID.INTENT, not: ELSEWHERE, anew: false } }), mayMessage = often(() => MAY.messages, { of: { type: ID.INTENT, app: 'Messages', anew: false } }), mayField = often(() => MAY.fields, { of: { type: ID.INTENT, not: ELSEWHERE, anew: true } });      // (ELSEWHERE: the apps whose intents have a count of their own, or are nobody's own hand)
 const media = require('./apps/12524.js')({ log: line => console.log(line), store: () => fileStore });      // photos and videos: checked, cleaned, named by their hash, kept in S3
 const copies = require('./apps/7880109')({ pool, store: media.apart, keys, compare: async run => ({ ...await require('./db/measure').compare(run), open: await readers.opened(run).catch(e => { console.error('[copies] what a deletion opened was not looked for: ' + quiet(e)); }) }), log: line => console.log(line), code: () => BUILD });      // a locked copy of all of Mench, every night, in that bucket
 const mayUpload = often(() => MAY.files);                               // files a member sends in an hour
@@ -2532,11 +2532,6 @@ const unassign = require('./apps/7703989')({ q, pool, pub, pms, spacesApp, portf
    that first, through a door of its own that nobody else can reach, and opens its port after (openDoors): until then the server
    before it answers everybody. */
 const WARM = 25000, DOORS_BY = 45000;                          // the longest this may take, and when the port opens whatever happened
-// What only the server that still answers knows, and Mench does not hold, is asked of it before this one answers (apps/6172865.handover.js). On a developer's machine, only where an address is given
-async function takeOver() {
-  const from = DEV ? process.env.MENCH_HANDOVER : hostOf(HOME); if (!from) return;
-  const had = await handover.ask(from + '/api/handover', sign); console.log('[handover] ' + (had.length ? 'taken over: ' + had.join(', ') : 'the server before had nothing to give'));
-}
 async function warmUp() {
   Promise.all([fontFiles.begin(), iconFiles.begin()]).then(([f, i]) => console.log('[fonts] the fonts are ' + (f ? 'here' : 'not here') + ', and the icons are ' + (i ? 'here' : 'not here')));
   const inner = http.createServer(answer); await new Promise((done, fail) => { inner.once('error', fail); inner.listen(0, '127.0.0.1', done); });
@@ -2664,7 +2659,7 @@ async function sendSealed(req, res, name, own = false) {
   got.stream.on('error', () => res.destroy());
   return got.stream.pipe(res);
 }
-const mayEdit = often(() => MAY.changes);                                 // a member's own changes by hand in an hour (their profile, their intents removed), as for intents
+const mayEdit = often(() => MAY.changes, { of: { type: ID.ENTITY, anew: true } });                                 // a member's own changes by hand in an hour (their profile, their intents removed), as for intents
 const readRaw = (req, most = 512000) => new Promise((resolve, reject) => {        // a body as it was sent, for a call whose signature is over its exact bytes: 512 KB at most, or what its address takes
   if (req.destroyed) return reject(new Error('Cut off'));
   let size = 0; const parts = [];
@@ -2892,6 +2887,8 @@ async function start() {
     if (!laid) await lay();
     await registry.join(q, laid.merged, async (from, into) => merging.into(HOME, { id: Number(await born.idOf(q, born.OWNER)), admin: true }, from, into), line => console.error('[registry] ' + line)).catch(failed('registry', 'two were not made one: '));
     await menuNumbers.look(q).catch(failed('menu', 'what its numbers count was not read: '));
+    // what everybody did within the hour, by which it is said how often they may do it again (often.js), and once more for what was still written by the server before this one
+    for (const ms of [0, 120000]) setTimeout(() => often.look(q, born.idsOf).then(n => { if (n) console.log('[often] what ' + n + ' did within the hour is known from Mench'); }).catch(failed('often', 'what was done within the hour was not read: ')), ms);
     // whom a lead is about is an entity of their own (apps/5699101.who.js): written now for the ones that have none yet, and once more for what the server before this one wrote meanwhile
     for (const ms of [0, 120000]) setTimeout(() => leads.settle(HOME).then(r => { if (r && (r.written || r.gone)) { beat.at = 0; console.log('[leads] ' + r.written + ' of them are about somebody now, and ' + r.gone + ' whom no lead is about are gone'); } }).catch(failed('leads', 'whom they are about was not written: ')), ms);
     await seedWords().catch(failed('words', 'nothing was written: '));
@@ -2927,7 +2924,7 @@ async function start() {
     // the start is whole: said once, and kept on Mench as a turn of @JobServerStart, so that a server which starts again and again on the same code is known
     if (!state.whole) { state.whole = Date.now(); const m = vitals.memory();
       jobs.said('JobServerStart', Sx('SayStartedWholeAfterSUsingOfMB3w1h', "started, whole after {} s, using {} of {} MB ({}, {})", Math.round((state.whole - STARTED) / 1000), Math.round(m.used / 1048576), Math.round(m.most / 1048576), BUILD.slice(0, 7), SERVER), { ms: state.whole - STARTED }).catch(() => {}); }
-    if (!state.warm) { const over = takeOver().catch(failed('handover', 'the server before gave nothing: ')); await warmUp().catch(failed('start', 'what everybody asks for was not read ahead: ')); await over; }
+    if (!state.warm) await warmUp().catch(failed('start', 'what everybody asks for was not read ahead: '));
   } catch (e) {
     console.error('[start] ' + e.message);
     if (state.ready) { jobs.start();                         // a start that stumbled after sign-in opened still does its work by itself, and says so where the jobs are read
@@ -3695,7 +3692,6 @@ const serve = async (req, res) => {
     // on another device (apps/7950527.js), so the numbers of their left menu follow everywhere
     if (url === '/api/pulse') { const me = pool && /mench_session=/.test(req.headers.cookie || '') ? await session.who(req, await siteFor(req)) : null;
       return json(res, 200, { v: beat.v, l: pool && state.mench ? ((await legend().catch(() => null)) || {}).mark || '' : '', n: me ? menuCount.mark(me.id) : 0 }); }
-    if (url === '/api/handover') return pool && await handover.holds(req.headers[handover.HEADER], sign) ? json(res, 200, handover.give()) : json(res, 404, { error: Sx('SayNotFound', "Not found") });      // the server that is about to take this one's place asks what only this one knows (apps/6172865.handover.js)
     const site = await siteFor(req);
     if (site && pool && state.mench && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.menu = await leftMenus.ofSite(site).catch(e => { console.error('[menu] ' + quiet(e)); return {}; });      // the left menu of this site, where it has one of its own
     if (site && pool && state.mench && !/\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(u.pathname)) site.design = await fonts.pieces(site.id).then(async d => ({ ...d, colors: await made('the colors of ' + site.id, () => colors.own(q, site.id)) })).catch(() => null);                                 // the fonts and the size this site chose in its own profile

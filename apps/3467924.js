@@ -31,7 +31,7 @@ const { BORN, idsOf } = require('../born');                      // entities thi
 const stream = require('./3467924.stream');                            // an answer read while its maker writes it
 const { costOf, tally, SAID, PAYS, ASKS, SAYS } = require('./3895805.tally');          // what an answer took and what that cost, and the lines that say who asked and who paid
 const webpages = require('./7722709');                        // the pages of the web an answer cites, each an entity it references
-const misses = require('./3467924.misses'), handover = require('./6172865.handover');      // which AI models have stopped answering a member; and what the next server is told
+const misses = require('./3467924.misses');      // which AI models have stopped answering a member
 const retirement = require('./3895802.retired');      // the models their makers shut down, and who answers in their place
 const standard = require('./7880038'), { AI_LINKS } = standard;                      // what an answer is made of: the one standard for every model
 const arenaRules = require('./7694832');      // Model Arena: what a model is told when an intent asks for a review or a consensus
@@ -216,8 +216,10 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // What one use of a version cost in US dollars: as its service said, or at Mench's prices. Null where it has no price there
   const costNow = async (f, id, u, app = 0) => { if (!u || !f || !f.usd) return null; if (u.cost !== undefined) return u.cost;
     const p = await priceOf(f, id), s = u.searches ? await priceOf(f, app) : null, c = p && p.currency === N(f.usd.id) ? costOf(p, { ...u, searches: 0 }) : null; return c === null ? null : c + (s && s.search ? s.search * u.searches : 0); };
-  const last = handover.map('answers', new Map());      // member:app → how the latest answer went, for the member's own eyes. In memory alone, and handed to the next server (apps/6172865.handover.js)
-  const asked = often();                                     // answers an hour for one member
+  const last = new Map();                                    // member:app → how the latest answer went that this server asked for, for the member's own eyes. How the ones before it went is read from Mench (wentWrong, apps/3900164.aimodels.js)
+  // answers an hour for one member: each intent that was answered counts once, by whichever models
+  const asked = often(Infinity, { of: q => q(`SELECT k.entity_in AS who, extract(epoch FROM min(c.time)) * 1000 AS at FROM mench.interactions c JOIN mench.active_links k ON k.id = c.id JOIN mench.active_links r ON r.intent_in = k.intent_in AND r.entity_type = ${REPLY} AND r.intent_out IS NOT NULL
+    WHERE c.time > now() - interval '1 hour' AND k.entity_in IS NOT NULL AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($1) GROUP BY k.entity_in, r.intent_out ORDER BY 2`, [ASKS()]) });
   const tries = often();                                     // keys tried an hour for one member: a wrong key is not guessed at
   const picking = often();                                   // answers picked as the best, or let go, an hour for one member
   // An intent is one question, however many models it is asked of. The limit is 60 questions an hour for one member, and
@@ -379,7 +381,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     return Promise.all(named.map(async v => { if (!off.has(N(v.id))) return v; const to = (await versions(all.find(a => a.id === N(v.app)))).find(x => x.id === off.get(N(v.id))); return { ...v, name: to ? to.model : LATEST, gone: true, by: to ? to.name : '' }; }));
   }
   // a member's connections to AI models: made, tried, shared with a space, ended (Connectors)
-  const { offered, latest, add, connections, held, spacesAmong, spacesFor, sharedFor, givenTo, shares, share, billedOf, peopleLines, payerOf, stoppedFor,
+  const { offered, latest, add, connections, held, spacesAmong, spacesFor, sharedFor, givenTo, shares, share, billedOf, peopleLines, payerOf, stoppedFor, wentWrong,
     state, tryIt, stateOf, write, connect, models, setModel, disconnect, plainId, twinAmong, routeFollows, offeredBy, PLAIN, iconOf, icons, modelsAmong, modelsUnder,
     broughtBy, titleOf, twinOf, modelEntity } = require('./3900164.aimodels')({ q, log, home, pool, keys, freeHandle, readers, filesAmong, pub, versions, apps, writersOf, features, last, fields: (...a) => fields(...a), costNow, failedAt,
     tries, defaultSays, listedOn, retired, treeOf: (...a) => treeOf(...a), talk: { read: (...a) => talk.read(...a) } });
@@ -861,7 +863,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       const app = all.find(a => a.id === c.app);
       if (!app || !app.service || skip.has(app.id)) continue;
       if (!c.shared && past(lim.apps, each ? each.apps : null, app.id)) continue;
-      const l = last.get(me.id + ':' + app.id);
+      const l = last.get(me.id + ':' + app.id) || (again ? null : await wentWrong(me, app, c.model));
       if (!again && l && !l.ok && l.trouble && Date.now() - l.at < 600000) continue;
       const can = await offered(me, app, c.key, ask), vs = (await versions(app)).filter(v => !can || has(can, v.model));
       // a key whose models Mench does not list answers with the one its member chose; a service Mench does not mirror offers that one beside the versions that have answered

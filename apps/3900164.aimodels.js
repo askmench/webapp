@@ -164,7 +164,8 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
     return { stopped: misses.stopped(rows, came, keys), late };
   }, { of: [me.id], lasts: 60000 }).catch(e => { log('[ai] what has stopped answering member ' + me.id + ' could not be read: ' + String(e && e.message).slice(0, 160)); return NOTHING; }));
   // How the last answer of an app went wrong, as Mench has it: { ok, at, error, told: which kind of trouble, whose entity says what to do }, or null. used: when it last answered
-  function wentWrong({ stopped, late }, app, model, used) {
+  async function wentWrong(me, app, model, used) {
+    const { stopped, late } = await missedOf(me); if (used === undefined && (stopped.length || late.size)) used = (await usedAt(me)).get(app.id);
     const stop = misses.among(stopped, app.id, model), x = stop || late.get(app.id); if (!x || (!stop && used && new Date(used).getTime() > x.at)) return null;
     return { ok: false, at: x.at, told: x.why, ...(['credit', 'busy', 'key'].includes(x.why) ? { trouble: x.why } : {}), error: stop ? Sx('SayDidNotAnswerTheLastTimesItWasAsked0z1m', "{} did not answer the last {} times it was asked", app.service.who, stop.times) : Sx('SayDidNotAnswerTheLastTimeItWasAsked5we4', "{} did not answer the last time it was asked", app.service.who) };
   }
@@ -184,7 +185,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
       // the connection as its member sees it: its entity, since when, when the app last answered them. Never its key
       out.connection = { handle: c.handle, name: c.name, cover: c.cover, since: c.since, used: used || undefined };      // when the app last answered them: their one connection to it
     } }
-    const k = me.id + ':' + app.id, how = out.connected && !last.has(k) ? wentWrong(await missedOf(me), app, out.model, out.connection.used) : null; if (how) last.set(k, how);      // what this server has not seen itself, as Mench has it
+    const k = me.id + ':' + app.id, how = out.connected && !last.has(k) ? await wentWrong(me, app, out.model, out.connection.used) : null; if (how) last.set(k, how);      // what this server has not seen itself, as Mench has it
     const l = last.get(k); if (l) out.last = l;
     if (l && !l.ok && l.trouble && out.connected) again(me, app, out.model).catch(() => {});
     return out;
@@ -482,7 +483,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
       return { id: N(id), handle };
     });
   }
-  return { offered, latest, add, connections, held, spacesAmong, spacesFor, sharedFor, givenTo, shares, share, billedOf, peopleLines, payerOf, stoppedFor,
+  return { offered, latest, add, connections, held, spacesAmong, spacesFor, sharedFor, givenTo, shares, share, billedOf, peopleLines, payerOf, stoppedFor, wentWrong,
     state, tryIt, stateOf, write, connect, models, setModel, disconnect, plainId, twinAmong, routeFollows, offeredBy, PLAIN, iconOf, icons, modelsAmong, modelsUnder,
     broughtBy, titleOf, twinOf, modelEntity };
 };

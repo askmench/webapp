@@ -44,7 +44,7 @@
 const mench = require('../interactions'), { picture } = require('./3898679.pictures');
 const { may: may$ } = require('../rights');
 const often = require('../often');
-const ID = require('../ids'), { INCLUDE, FOLLOW, ENTITY, NEXT, REPLY, CHOOSE, REQUIRED, MENTION, INCLUDES_ANY: NAMED, GRANT, LISTED_INTENT: LISTED } = ID;
+const ID = require('../ids'), { INCLUDE, FOLLOW, ENTITY, INTENT, NEXT, REPLY, CHOOSE, REQUIRED, MENTION, INCLUDES_ANY: NAMED, GRANT, LISTED_INTENT: LISTED } = ID;
 const letsIn = require('../limits');                          // which references let somebody read an intent, as Mench says it
 const together = require('../together');
 const { made } = require('../memory'), { moment } = require('./6287.layer');
@@ -151,7 +151,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   };
 
   // Limits on how fast one member writes: comments and new tasks, and states set
-  const logs = { made: often(), set: often() }, allowed = (kind, id, most) => logs[kind](id, most);
+  const logs = { made: often(Infinity, { of: { type: INTENT, app: 'tasks', anew: false } }), set: often(Infinity, { of: { type: LISTED, app: 'tasks' } }) }, allowed = (kind, id, most) => logs[kind](id, most);
 
   // Every space (spaces.js), and how this member stands with each: `member`, they open it, so its tasks are theirs to see, take
   // and write; `follows`, one they follow, whose open tasks they are shown and may take too
