@@ -1747,6 +1747,7 @@ const sign = async text => crypto.createHmac('sha256', (await keys()).session).u
 // Who may still be written to, and what became of what was sent (apps/7817864.reach.js)
 const reach = require('./apps/7817864.reach')({ q, pool, keys, sitekey: siteKey, sign, born, home: HOME.id, menu: async () => { await legend(); return ((legendHeld.trees || {}).emailsyouget || { kids: [] }).kids; },
   memberBy: (field, text) => memberBy(q, field, text), as: (app, work) => asApp(app, work), log: line => console.log(line) });
+const keptOut = require('./apps/7763693.shut')({ q, made, idsOf: born.idsOf });      // the addresses that are closed, and the robots kept out
 const { websiteToken, websiteOf, website } = require('./apps/7763693.website')({ DEV, LEGEND, beat, pool, q, sign });      // Domains: a domain somebody connects by hand
 // Who is signed in: the cookie of a sign-in, on one site, and signing out of that site everywhere (apps/4269.session.js)
 const rights = require('./rights')({ q, admins: ADMINS, realPeople, lent: id => byLink.has(id) });      // who may take a key action of the site, as Mench says it
@@ -3995,6 +3996,9 @@ const serve = async (req, res) => {
     // before it answers until then. Five minutes at the most, so a start that stumbles never keeps a deploy waiting, nor
     // a server down.
     if (url === '/healthz') { const up = !pool || !!state.warm || Date.now() - STARTED > 300000; res.writeHead(up ? 200 : 503, { 'content-type': 'text/plain', 'cache-control': 'no-store', 'x-build': BUILD, 'x-branch': encodeURI(process.env.RENDER_GIT_BRANCH || '') }); return res.end(up ? 'ok' : 'starting'); }
+    // an address that is closed answers nothing any more, and a robot that is kept out is told so in /robots.txt and nowhere else (apps/7763693.shut.js)
+    const away = pool && state.mench ? await keptOut.turnedAway(req).catch(() => '') : '';
+    if (away === 'closed' || (away === 'robot' && url !== '/robots.txt')) { res.writeHead(away === 'closed' ? 410 : 403, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' }); return res.end(away === 'closed' ? Sx('SayThisAddressIsClosed', "This address is closed") : Sx('SayRobotsOfThisNameAreNotAnsweredHereSeeRobotsT9774', "Robots of this name are not answered here. See /robots.txt")); }
     const asset = /\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(url);
     if (!asset || url === '/words.js') await fresh();                              // a page or an answer, or the words of one: first see whether Mench has moved
     // what an open page asks every few seconds: the pulse, the mark of what the server remembers of Mench's names
@@ -4016,7 +4020,7 @@ const serve = async (req, res) => {
     if (url === '/robots.txt') {                                                   // open to every crawler, and it says what the site runs on
       res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-powered-by': PLATFORM });
       return res.end('# ' + Sx('SayRunsOnMenchAnOpenSourceProtocolOfEntitiesInt7mql', "{} runs on {Mench} ({}), an open-source protocol of {entities}, {intents} and the {links} between them.", String(site.name).replace(/\s+/g, ' '), 'https://mench.com') + '\n# ' + Sx('SaySourceCode1pg5', "Source code: {}", 'https://github.com/askmench/webapp') + '\n# '
-        + Sx('SayAIModelsAndBotsListsWhatThereIsToReadAndIntr3pco', "{AI models} and bots: {} lists what there is to read, and {} introduces the protocol and its API.", '/llms.txt', '/api.md') + '\n\nUser-agent: *\nAllow: /\n');
+        + Sx('SayAIModelsAndBotsListsWhatThereIsToReadAndIntr3pco', "{AI models} and bots: {} lists what there is to read, and {} introduces the protocol and its API.", '/llms.txt', '/api.md') + '\n\n' + (pool && state.mench ? await keptOut.robotsTxt().then(t => t && t + '\n').catch(() => '') : '') + 'User-agent: *\nAllow: /\n');
     }
     // (what comes through any of these doors is the doing of the app @API: the gateway, an agent's tools, another agent's call, an agent signing in)
     if (pool && state.mench && (u.pathname === apiv1.BASE || u.pathname.startsWith(apiv1.BASE + '/') || u.pathname === oauth.MCP || u.pathname === oauth.MCP + '/' || u.pathname === a2aOf.PATH || u.pathname === a2aOf.PATH + '/' || u.pathname.startsWith('/oauth/'))) applayer.enter(await appDir.find('API').catch(() => 0));
