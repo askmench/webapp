@@ -7,7 +7,7 @@
     + (x.id ? '<button type="button" class="tieoff" data-tieoff="' + Number(x.id) + '" title="' + Hx('SayNotRight', "Not right") + '" aria-label="' + Hx('SayNotRight', "Not right") + '">' + icon('times') + '</button>' : '') + '</span>').join('') + (t.n > t.of.length ? ' ' + Hx('SayAndMore9k2r', "and {} more", n(t.n - t.of.length)) : '') + '</p>').join('') + '</div>';
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-tieoff]'); if (!b) return; e.preventDefault(); const tie = b.closest('.tie'), says = [tie.parentElement.querySelector('a.dim'), tie].map(x => x.textContent.trim()).join(' ');
-    if (await sure(Tx('SayTakeOffThisLink84g3', "Take off this {link}: {}?", says), Tx('SayTakeOff', "Take off"), Tx('SayNothingMakesItAgainAndTheAIModelThatLooksFor8zgu', "Nothing makes it again, and {the AI model} that looks for such {links} is told that it was not right."))) goneTell(tie, { to: '/api/ties', body: { link: Number(b.dataset.tieoff) }, says: Tx('SayTakenOff', "Taken off") });
+    if (await sure(Tx('SayTakeOffThisLink84g3', "Take off this {link}: {}?", says), Tx('SayTakeOff', "Take off"), Tx('SayNothingMakesItAgainAndTheAIModelThatLooksFor8zgu', "Nothing makes it again, and the {AI model} that looks for such {links} is told that it was not right."))) goneTell(tie, { to: '/api/ties', body: { link: Number(b.dataset.tieoff) }, says: Tx('SayTakenOff', "Taken off") });
   });
   views.intent = async tag => {
     const sp = new URLSearchParams(location.search), lk = /^[A-Za-z0-9]{1,55}$/.test(sp.get('links') || '') ? sp.get('links') : '', asks = lbAsks('intent', tag, lk, typedAt());      // (the words its list is searched for, and what was added to it just now: apps/3898679.page.js)

@@ -67,8 +67,8 @@ const LIST = 'LeftMenu', WIDGETS = 'LeftMenuWidgets', KINDS = { site: 'SiteLeftM
 // what a link of a menu says beside the app that opens it, by an entity: it only says where an entry of the menu underneath stands (`sorted`), or it is a widget (`foot`)
 const SORTED = 'LeftMenuSorted', marks = async run => { const at = await born.idsOf(run, [SORTED, WIDGETS]).catch(() => ({})); return { sorted: N(at[SORTED.toLowerCase()]) || 0, foot: N(at[WIDGETS.toLowerCase()]) || 0 }; };
 const numOf = r => r.num === null || r.num === undefined ? null : N(r.num), namedIn = l => [...String(l.value || '').matchAll(/@(\d{1,18})(?!\d)/g)].map(m => N(m[1]));
-// whether a link of a menu is a widget's. One that was written before its link could say so names nothing, and stands where the widgets do
-const isWidgets = (l, { foot }) => (!!foot && namedIn(l).includes(foot)) || numOf(l) >= WIDGETS_FROM;
+// whether a link of a menu is a widget's: it says so
+const isWidgets = (l, { foot }) => !!foot && namedIn(l).includes(foot);
 /* The parts around every menu, each a place that holds one app: the member's own profile, shown under their own name; the big button, for a
    member (New) and for a visitor (Log in); the second button (New Entity), for every member who may open its app; and what folds the menu */
 const FRAME = { profile: 'LeftMenuFrameProfile', button: 'LeftMenuFrameButton', visitor: 'LeftMenuFrameVisitorsButton', admin: 'LeftMenuFrameSecondButton', fold: 'LeftMenuFrameFold' };
