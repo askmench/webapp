@@ -9,6 +9,6 @@ Log what you paid for a home, with the receipt, and once it is approved a payrol
 - You log what is yours. Whoever was given the right to log for others chooses whom it is for, and can leave the listing out.
 - Whoever runs the project sees everybody's, and approves or declines each right there.
 
-- @Payroll where it is paid back
+- @PayrollReports where it is paid back
 
 #BePaidBackWhatYouPaidForAHome @LogExpense

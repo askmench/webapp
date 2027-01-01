@@ -464,7 +464,7 @@ Operations has a tab for each of the five things there are to report. Each repor
 - A new one is written in a window. The first four open over every cleaning task too, with its home already chosen.
 - Open one of yours to see who has it, what was said about it, and when it was done.
 
-#ReportWhatYourHomesNeed @Operations
+#ReportWhatYourHomesNeed @Reports
 
 ### Set goals with numbers, and see how far each one is
 
@@ -1281,7 +1281,7 @@ Payroll turns finished tasks into pay, for each project and each period. It is a
 - @tasks the work that is finished, and what it pays
 - @LogExpense what somebody paid for a home themselves
 
-#PayPeopleForFinishedWork @Payroll
+#PayPeopleForFinishedWork @PayrollReports
 
 ### Know what every home has in stock
 
@@ -1309,7 +1309,7 @@ Log what you paid for a home, with the receipt, and once it is approved a payrol
 - You log what is yours. Whoever was given the right to log for others chooses whom it is for, and can leave the listing out.
 - Whoever runs the project sees everybody's, and approves or declines each right there.
 
-- @Payroll where it is paid back
+- @PayrollReports where it is paid back
 
 #BePaidBackWhatYouPaidForAHome @LogExpense
 

@@ -501,7 +501,7 @@ An intent that references @AgreementSign asks its readers for a signature. Agree
 
 For teams that run short-term rentals. Reservations, guests, messages and reviews come in from your booking system, a checkout becomes a cleaning task, and Genie AI drafts answers to guests from the skills of your project. It is told of a listing and of a stay what that guest may know, and what you write about them for everyone to read.
 
-#LookAfterYourGuests @Reservations @Listings @Reviews @GenieAI @Payroll
+#LookAfterYourGuests @Reservations @Listings @Reviews @GenieAI @PayrollReports
 
 ### Sell something, and see it paid
 
@@ -633,7 +633,6 @@ These apps are open to you here, and #SeeWhatEachAppDoes says in full what each 
 - **Ohio Short-Term Rental Law** (@OhioRentalLaw): The law of short-term rentals in Ohio: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **Oklahoma Short-Term Rental Law** (@OklahomaRentalLaw): The law of short-term rentals in Oklahoma: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **Ontario Short-Term Rental Law** (@OntarioRentalLaw): The law of short-term rentals in Ontario: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
-- **Operations** (@Operations): What is reported about the homes you look after, a tab for each kind: something to fix, supplies to order, an expense, what a home has in stock, and what people are paid. Each report is an intent, kept to whoever takes care of it, and pending until it is done.
 - **Oregon Short-Term Rental Law** (@OregonRentalLaw): The law of short-term rentals in Oregon: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **PayPal Invoice** (@PayPalInvoice): An intent that references it sends the reader a PayPal invoice for the amount it names.
 - **Pennsylvania Short-Term Rental Law** (@PennsylvaniaRentalLaw): The law of short-term rentals in Pennsylvania: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
@@ -642,6 +641,7 @@ These apps are open to you here, and #SeeWhatEachAppDoes says in full what each 
 - **Prince Edward Island Short-Term Rental Law** (@PrinceEdwardIslandRentalLaw): The law of short-term rentals in Prince Edward Island: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **Projects** (@Projects): The projects you belong to: a company, a crew or a client, and your personal one. A project has members, and the connections that belong to it are read by all of them. A project can belong to another project, and you can belong to as many as you like. Make a new one, or ask to join one. The projects a connection belongs to are chosen when you connect it, and changed on its row in Marketplace. Tasks belong to a project too. Every site with a domain is a project, and what an administrator shares with the home site's project is used by the whole platform.
 - **Quebec Short-Term Rental Law** (@QuebecRentalLaw): The law of short-term rentals in Quebec: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
+- **Reports** (@Reports): What is reported about the homes you look after, a tab for each kind: something to fix, supplies to order, an expense, what a home has in stock, and what people are paid. Each report is an intent, kept to whoever takes care of it, and pending until it is done.
 - **Reservations** (@Reservations): Every booking and inquiry a PMS holds, whatever its status.
 - **Reviews** (@Reviews): All the ratings from booking sites a PMS account is connected to, such as Airbnb, Booking.com and Vrbo.
 - **Rhode Island Short-Term Rental Law** (@RhodeIslandRentalLaw): The law of short-term rentals in Rhode Island: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
