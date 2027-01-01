@@ -112,6 +112,7 @@
   function ctxWas(w, tag) {
     const intents = w.entities.reduce((t, x) => t + x.intents.length, 0) + w.more;
     return '<p class="dim">' + Hx('SayWasToldIntentsOfEntitiesAboutTokens177o', "{} was told {} {intents} of {} {entities}, about {} tokens{}.", '<a class="u" href="/' + esc(tag) + '">#' + esc(tag) + '</a>', n(intents), n(w.entities.length), cxTokens(w.tokens), w.cost ? ', ' + cxCost(w.cost) : '') + (w.line ? ' ' + Hx('SayAndOfYourConnectionsALineEach7xb9', "And {} of your {connections}, a line each.", n(w.line)) : '') + '</p>'
+      + (w.by ? '<p class="dim">' + Hx('SayItWentByWhatThesePeopleWrote4j91', "It went by what these people wrote: {}.", w.by.map(x => '<a class="u" href="/@' + esc(x.handle) + '">' + esc(x.mine ? Tx('SayYou8pmq', "you") : x.name) + '</a> (' + n(x.n) + ')').join(', ')) + '</p>' : '')
       + w.entities.map(s => '<h3 class="ctxsh">' + (s.handle ? '<a href="' + ctxAt('@' + s.handle) + '">' + coverIcon(s.cover, 'user') + ' ' + esc(s.name || s.handle) + '</a>' : '') + '</h3>' + (s.intents.length ? '<ul class="ctxl">' + s.intents.map(r => ctxRow({ ...r, text: r.title }, false)).join('') + '</ul>' : '<p class="hint">' + Hx('SayWhatItIsAndNoIntentOfIt2fgk', "What it is, and no {intent} of it.") + '</p>')).join('')
       + ctxRead(w, tag) + (w.more ? '<p class="hint">' + Hx('SayMoreWereRemovedSinceOrAreNoLongerYoursToRead5mag', "{} more were removed since, or are no longer yours to read.", n(w.more)) + '</p>' : '');
   }

@@ -9,11 +9,11 @@
     const at = (text, kind) => '<span' + (kind ? ' class="' + kind + '"' : '') + '>' + text + '</span>', back = ['behind', 'late'].includes(x.pace);
     return [x.kept ? at(x.kept.map(h => '<b>' + esc(guName(h)) + '</b>').join(', ')) : x.limited && x.mine ? at(icon('lock') + ' ' + Hx('SayOnlyYou', "Only you")) : '', kind === 'loop' ? at(x.ok === false ? Hx('SayNotSet', "Not set") : esc(loopOften(x)), x.ok === false ? 'bad' : '') : '',
       kind === 'goal' && x.pace ? at(Math.round((x.far || 0) * 100) + '%') + at(esc(menuSay('GoalPaces', x.pace)), back ? 'bad' : '') + (x.due ? at(Hx('SayDue7pum', "due {}", esc(ctxDay(x.due.slice(0, 10) + 'T12:00')))) : '') : '',
-      x.by && x.by.handle ? at(Hx('SayBy0l3o', "by {}", esc(x.by.name || x.by.handle))) : ''].filter(Boolean).join('');
+      x.by && x.by.handle ? at(x.also ? Hx('SayByImprovedBy5nwn', "by {}, improved by {}", esc(x.by.name || x.by.handle), esc(x.also.map(w => w.name || w.handle).join(', '))) : Hx('SayBy0l3o', "by {}", esc(x.by.name || x.by.handle))) : '', x.was ? at(Hx('SayInPlaceOfBy23bs', "in place of “{}” by {}", esc(x.was.title), esc(x.was.by.name || x.was.by.handle))) : '', x.newer ? at(Hx('SayTheOriginalChangedSince', "The original changed since"), 'bad') : '', x.off ? at(Hx('SayOff', "Off"), 'bad') : '', x.again ? at(Hx('SayItChangedSinceYouReadIt', "It changed since you read it"), 'bad') : ''].filter(Boolean).join('');
   }
   const guNames = new Map(), guName = h => guNames.get(low(h)) || '@' + h;      // the projects a line may be kept to, by their names
   function guLine(x, kind, how) {
-    const kids = x.kids || [], open = guOpen.has(x.tag), stand = guStand(x, kind), side = how.side ? how.side(x, kind) : '';
+    const kids = x.kids || [], open = guOpen.has(x.tag), stand = guStand(x, kind), side = how.side ? how.side(x, kind) : x.took && ME ? '<button type="button" class="btn small line" data-sktake="' + esc(x.tag) + '">' + Hx('SayAdopted', "Adopted") + '</button>' : '';
     return '<li><div class="gul' + (x.off ? ' off' : '') + '">' + (kids.length ? '<button type="button" class="guo" data-guopen="' + esc(x.tag) + '" aria-expanded="' + open + '" aria-label="' + Hx('SayWhatLeadsTo13qr', "What {} leads to", esc(x.title)) + '">' + icon('chevron-right') + '</button>' : '<i class="guo" aria-hidden="true"></i>')
       + '<a class="gua" href="/' + esc(x.tag) + '" data-glance="#' + esc(x.tag) + '"><b>' + esc(x.title) + '</b>' + (x.about ? '<span>' + esc(x.about) + '</span>' : '') + (stand ? '<small>' + stand + '</small>' : '') + '</a>' + (kids.length ? '<span class="gun" aria-hidden="true">' + n(guCount(kids)) + '</span>' : '') + side + '</div>'
       + (kids.length ? '<ul' + (open ? '' : ' hidden') + '>' + kids.map(k => guLine(k, kind, how)).join('') + '</ul>' : '') + '</li>';
@@ -26,8 +26,8 @@
       return '<section class="gug"><h3 class="guh" title="' + esc(String(e.about || '').split('\n')[0]) + '">' + coverIcon(e.cover, 'circle-dot') + '<span>' + esc(e.name) + '</span>' + (list.length ? '<b>' + n(list.length) + '</b>' : '') + (may ? '<button type="button" class="tdots" data-guadd="' + esc(e.key) + '" title="' + Hx('SayAdd', "Add") + '" aria-label="' + Hx('SayAdd', "Add") + ': ' + esc(e.name) + '">' + icon('plus') + '</button>' : '') + '</h3>'
         + (list.length ? '<ul class="guls' + (list.some(x => (x.kids || []).length) ? '' : ' flat') + '">' + list.map(x => guLine(x, e.key, how)).join('') + '</ul>' : '') + '</section>'; }).join('') + '</div>';
   }
-  // Whom a new one is kept to: a project's to its people; one of an agent of the reader's own to nobody, so that whoever may ask it is answered by it; any other to the reader alone, who can choose in the window
-  const guKeeps = of => (of.space ? ['\n;@' + of.handle] : of.agent === 'own' ? ['\n@' + of.handle] : ['\n@' + of.handle, '\n;@' + ME.handle]);
+  // Whom a new one is kept to: a project's to its people, and one for a project's own version of an agent (`whose`) too; one of an agent of the reader's own to nobody, so that whoever may ask it is answered by it; any other to the reader alone, who can choose in the window
+  const guKeeps = of => (of.space ? ['\n;@' + of.handle] : of.agent === 'own' ? ['\n@' + of.handle] : ['\n@' + of.handle, '\n;@' + (of.whose || ME.handle)]);
   async function guAdd(kind, of) {
     if (kind === 'goal') return late('goalAdd', '', of); const lines = guKeeps(of);
     if (kind === 'loop') return late('loopAdd', { lines: [...(of.agent ? [] : ['@' + H('DefaultAI')]), ...lines.map(l => l.trim())] });

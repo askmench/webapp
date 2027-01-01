@@ -8,7 +8,7 @@ let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; }
 
 // Shervin (1) runs Mench; Bo (2) runs the Club (500), where Cy (3) works; the Yard (501) stands under it; a stranger (9). Turnover (70) is an agent of everybody's, Scout (71) one Bo made; House (80) a home; Paris (81) a city
 const ME = 1, BO = 2, CY = 3, STRANGER = 9, CLUB = 500, YARD = 501, TURNOVER = 70, SCOUT = 71, HOUSE = 80, PARIS = 81, RULES = 40, PAY = 41, MENCH = 2738, APP = 60;
-const at = (o = {}) => ({ me: CY, home: MENCH, agent: 0, by: new Set(), of: new Set(), asked: new Set(), opens: new Map([[CLUB, new Set([1, BO])], [YARD, new Set([1, BO])]]), ours: new Set([ME]), isSpace: id => id === CLUB || id === YARD, ...o });
+const at = (o = {}) => ({ me: CY, home: MENCH, agents: new Set(), by: new Set(), of: new Set(), asked: new Set(), opens: new Map([[CLUB, new Set([1, BO])], [YARD, new Set([1, BO])]]), ours: new Set([ME]), isSpace: id => id === CLUB || id === YARD, ...o });
 const rule = (creator, about = [], kept = []) => ({ creator, about, kept });
 
 (async () => {
@@ -22,8 +22,8 @@ const rule = (creator, about = [], kept = []) => ({ creator, about, kept });
     assert.strictEqual(Rules.holds(rule(ME, [MENCH], [ME]), at()), -1, 'kept to its writer it is for nobody else');
   });
   await test('one of an agent is for everybody it answers, by whoever speaks for it, and by anybody else for themselves', () => {
-    const asks = at({ agent: TURNOVER, by: new Set([ME]) }); assert.strictEqual(Rules.holds(rule(ME, [TURNOVER]), asks), 1); assert.strictEqual(Rules.holds(rule(ME, [TURNOVER]), at({ agent: SCOUT, by: new Set([BO]) })), -1, 'another agent answers');
-    assert.strictEqual(Rules.holds(rule(BO, [SCOUT]), at({ agent: SCOUT, by: new Set([BO]) })), 1, 'of one a member made, its maker'); assert.strictEqual(Rules.holds(rule(CY, [TURNOVER]), asks), 3, 'their own'); assert.strictEqual(Rules.holds(rule(STRANGER, [TURNOVER]), asks), -1);
+    const asks = at({ agents: new Set([TURNOVER]), by: new Set([ME]) }); assert.strictEqual(Rules.holds(rule(ME, [TURNOVER]), asks), 1); assert.strictEqual(Rules.holds(rule(ME, [TURNOVER]), at({ agents: new Set([SCOUT]), by: new Set([BO]) })), -1, 'another agent answers');
+    assert.strictEqual(Rules.holds(rule(BO, [SCOUT]), at({ agents: new Set([SCOUT]), by: new Set([BO]) })), 1, 'of one a member made, its maker'); assert.strictEqual(Rules.holds(rule(CY, [TURNOVER]), asks), 3, 'their own'); assert.strictEqual(Rules.holds(rule(STRANGER, [TURNOVER]), asks), -1);
   });
   await test('one of a project is for whoever opens it, in what is asked there, by whoever runs it, and in those under it', () => {
     const there = at({ asked: new Set([CLUB]), of: new Set([CLUB]) }); assert.strictEqual(Rules.holds(rule(BO, [], [CLUB]), there), 2); assert.strictEqual(Rules.holds(rule(BO, [CLUB]), there), 2, 'named, and open to everyone');
@@ -33,7 +33,7 @@ const rule = (creator, about = [], kept = []) => ({ creator, about, kept });
   });
   await test('one of a project that names a home or an agent is for what is asked of that, though the question names no project', () => {
     const home = rule(BO, [HOUSE], [CLUB]); assert.strictEqual(Rules.holds(home, at({ of: new Set([HOUSE]) })), 2); assert.strictEqual(Rules.holds(home, at()), -1); assert.strictEqual(Rules.holds(home, at({ of: new Set([HOUSE]), asked: new Set([777]) })), -1, 'asked in another project');
-    assert.strictEqual(Rules.holds(rule(BO, [TURNOVER], [CLUB]), at({ agent: TURNOVER, by: new Set([ME]) })), 2); assert.strictEqual(Rules.holds(home, at({ me: STRANGER, opens: new Map(), of: new Set([HOUSE]) })), -1);
+    assert.strictEqual(Rules.holds(rule(BO, [TURNOVER], [CLUB]), at({ agents: new Set([TURNOVER]), by: new Set([ME]) })), 2); assert.strictEqual(Rules.holds(home, at({ me: STRANGER, opens: new Map(), of: new Set([HOUSE]) })), -1);
   });
 
   // on a Mench that stands in: seven intents that reference the rules, and one of a kind an app decides by

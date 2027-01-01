@@ -273,7 +273,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     // What the site itself wrote for no space and no app says what can be done with Mench itself: it is in place there, and waits for nobody. A rule of a kind the site goes by holds for everybody, whichever of those who may change any
     // intent wrote it
     const [site] = await coreSpace(me), its = s => !!site && !s.bot && !s.limited && (s.rule ? !s.spaces.length && ours.has(s.creator) : !s.places.length && s.creator === site.id); for (const s of every) if (its(s)) homes.set(s, [{ p: site, why: '' }]);
-    const offered = (s, p) => mine$(s) || (p.core || p.app ? p.runs : p.people.has(s.creator) || ours.has(s.creator) || (!!s.bot && p.runs));
+    const took = (s, p) => s.answers.filter(a => a.space === N(p.id) && p.runners.has(a.by)).some((a, i, all) => i === all.length - 1 && a.yes), offered = (s, p) => mine$(s) || (p.core || p.app ? p.runs : p.people.has(s.creator) || ours.has(s.creator) || (!!s.bot && p.runs) || (p.runs && took(s, p)));      // (took: they took it on once, and it was changed since)
     for (const p of [...spaces, ...apps]) for (const s of p.app ? forApps : every) {
       if (s.runs || its(s) || (p.core && !s.spaces.includes(p.id))) continue;
       const why = p.app && s.limited && !s.bot ? (s.apps.includes(p.id) ? '' : 'other') : inForce(s, p);      // (one for an app that is kept to some is theirs: it asks nobody)
@@ -283,7 +283,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     const alone = !spaces.some(p => p.runs && !p.core), theirs = s => (s.bot ? s.asker === me.id && (!!s.runs || (alone && !s.places.length)) : alone && s.creator === me.id && !s.places.length);
     for (const s of every) if (theirs(s) && !homes.has(s)) { const p = self(me), why = inForce(s.bot ? { ...s, places: [me.id] } : s, p); if (why ? s.bot : !s.runs) homes.set(s, [{ p, why }]); }
     // what other members wrote for everybody, for no space and no app: there to be found, each with whose it is, and in force for nobody but its writer
-    const shared = every.filter(s => s.said && !homes.has(s) && !s.bot && !s.limited && !s.runs && !s.places.length && s.creator !== me.id && !ours.has(s.creator)); for (const s of shared) homes.set(s, [{ p: self({ id: s.creator }), why: '' }]);
+    const shared = every.filter(s => s.said && !homes.has(s) && !s.bot && !s.limited && !s.runs && !s.places.length && s.creator !== me.id && !ours.has(s.creator)); for (const s of shared) { const p = self(me), on = took(s, p); homes.set(s, [on ? { p, why: inForce(s, p) } : { p: self({ id: s.creator }), why: '' }]); }      // (or for whoever took it on, apps/7704290.taken.js)
     // What this member may read of it: their own, what is open to everyone, what names them or a group they are placed under, and what one of
     // the space's connections brought in (they read that connection: it is their space's)
     const cand = [...homes.keys()], opened = cand.length ? await mayOpen(cand.filter(s => s.limited && s.creator !== me.id), me) : new Set();
@@ -310,11 +310,11 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     const listed = hs => [...new Map(hs.flatMap(({ p }) => (p.listings || []).map(l => [N(l.id), l]))).values()], listings = listed(spaces.map(p => ({ p }))), byId = new Map(listings.map(l => [N(l.id), l]));
     const skills = mine.map(s => {
       const x = parse(words.get(s.id)), hs = homes.get(s), scope = scopeOf(s.listings, listed(hs)), u = who.get(s.creator), k = kept.get(s.id), another = hs.every(h => h.p.self && h.p.id !== me.id);      // (what another member wrote for everybody)
-      return { tag: s.hashtag, name: x.name, when: x.when.slice(0, MOST.when * 2), how: x.how.slice(0, MOST.how * 2), time: s.time, mine: s.creator === me.id || undefined, shared: another || undefined, bot: s.bot, in: another ? [] : hs.map(h => h.p.handle), core: hs.every(h => h.p.core) || undefined,
+      return { tag: s.hashtag, name: x.name, when: x.when.slice(0, MOST.when * 2), how: x.how.slice(0, MOST.how * 2), time: s.time, mine: s.creator === me.id || undefined, shared: another || undefined, took: (!another && s.creator !== me.id && hs.filter(h => !h.why && took(s, h.p)).map(h => h.p.handle)) || undefined, bot: s.bot, in: another ? [] : hs.map(h => h.p.handle), core: hs.every(h => h.p.core) || undefined,
         by: conns.has(s.creator) ? { connection: conns.get(s.creator), folder: k && k.folder || undefined, language: k && k.language || undefined } : { handle: u ? u.handle : '', name: u ? u.name : '' },
         every: scope.every || undefined, listings: scope.every ? undefined : scope.ids.map(id => byId.get(id).h), off: scope.off || undefined, limited: s.limited || undefined,
         // pending: for which spaces it waits, whether this member says yes or no there, and the version that is read
-        ...(hs.every(h => h.why) ? { waits: hs.map(h => ({ space: h.p.handle, name: h.p.name, yours: h.p.runs || undefined, no: h.why === 'declined' || undefined, self: h.p.self })), version: s.version } : {}), under: up.has(s.id) ? tagOf.get(up.get(s.id).id) : undefined, place: up.has(s.id) ? up.get(s.id).place : undefined, tags: keysOf(s), loop: isLoop(s, K) || undefined, runs: s.runs ? { cron: s.runs.spec.text, says: cron.say(s.runs.spec), often: cron.often(s.runs.spec) } : undefined };
+        ...(another ? { version: s.version } : {}), ...(hs.every(h => h.why) ? { waits: hs.map(h => ({ space: h.p.handle, name: h.p.name, yours: h.p.runs || undefined, no: h.why === 'declined' || undefined, self: h.p.self })), version: s.version } : {}), under: up.has(s.id) ? tagOf.get(up.get(s.id).id) : undefined, place: up.has(s.id) ? up.get(s.id).place : undefined, tags: keysOf(s), loop: isLoop(s, K) || undefined, runs: s.runs ? { cron: s.runs.spec.text, says: cron.say(s.runs.spec), often: cron.often(s.runs.spec) } : undefined };
     });
     return { ok: true, ready: true, kind: { handle: K.own.handle, name: K.own.name, about: K.own.about }, loading: spaces.some(p => p.listings === null) || undefined,
       spaces: spaces.map(x => ({ handle: x.handle, name: x.name, cover: x.cover, runs: x.runs, ...(x.core ? { core: true } : {}) })),
@@ -361,7 +361,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     if (me.viaKey || me.viaLoop) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteApprovesASkill', "Only a person signed in on the {site} approves {a skill}"));
     const at = await listsOf(); if (!at.yes || !at.no) throw new Say(Sx('SaySkillsAreNotReadyOnThisSiteYet', "{Skills} are not ready on this {site} yet"));
     const bare = (v, sign) => String(v || '').replace(new RegExp('^' + sign), '').toLowerCase(), want = bare(body.space, '@'), tag = bare(body.skill, '#'), s = (await all()).find(x => x.hashtag.toLowerCase() === tag); if (s && s.runs) return decideLoop(site, me, s, body, at);
-    const app = (await many.apps()).find(a => a.handle.toLowerCase() === want), own = !!s && !!s.bot && s.asker === me.id && !s.places.length && want === String(me.handle || '').toLowerCase(), p = own ? self(me) : (await placesOf(me)).find(x => x.handle.toLowerCase() === want) || (app ? (await appPlaces(me, [app.id]))[0] : null);
+    const app = (await many.apps()).find(a => a.handle.toLowerCase() === want), own = !!s && want === String(me.handle || '').toLowerCase() && (s.bot ? s.asker === me.id && !s.places.length : !s.limited), p = own ? self(me) : (await placesOf(me)).find(x => x.handle.toLowerCase() === want) || (app ? (await appPlaces(me, [app.id]))[0] : null);
     if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours")); if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsApprovesItsSkills7ufw', "Only whoever runs {} approves its {skills}", p.name));
     const why = s ? inForce(own ? { ...s, places: [me.id] } : s, p) : 'other', said = s ? s.answers.filter(a => a.space === N(p.id)) : [];
     if (why === 'other') throw new Say(Sx('SayThatIsNoSkillOf9kq6', "That is no {skill} of {}", p.name)); if (!why && !said.some(a => a.yes && a.version === s.version)) throw new Say(Sx('SayItIsInPlaceAlreadyWhoeverWroteItRuns2ihw', "It is in place already: whoever wrote it runs {}", p.name));
@@ -369,6 +369,31 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     await answered(site, me, at, p.id, s, body.yes); log('[skills] member ' + me.id + ' said ' + (body.yes ? 'yes' : 'no') + ' to #' + s.hashtag + ' for space ' + p.id); if (p.core) await decided(s.id);
     if (s.creator !== me.id && !s.bot) tell(s.creator, { title: body.yes ? Sx('SayYourSkillWasApproved', "Your {skill} was approved") : Sx('SayYourSkillWasDeclined', "Your {skill} was declined"), body: parse((await wordsOf([s])).get(s.id)).name + ' · ' + p.name, to: '/' + s.hashtag, tag: 'skill' + s.id });
     return { ok: true };
+  }
+  /* GET /api/skills/take?part=: for whom this reader may take it on, themselves and each project they run, and who of these did: { version, name, loop, whom: [{ handle, name, you, on, again: it was changed since they read it }] } */
+  async function takes(me, part) {
+    if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first")); const s = await shared(me, part), p = await spaces.now(), how = spaces.stand(p, me.id), runs = spaces.order(p).filter(id => how.runs.has(id) && !p.byId.get(id).archived), last = id => s.answers.filter(a => a.space === id).pop();
+    const at = id => { const a = last(id); return { on: !!a && a.yes, again: (!!a && a.yes && a.version !== s.version) || undefined }; };
+    return { ok: true, version: s.version, name: parse((await wordsOf([s])).get(s.id)).name, loop: isLoop(s, await kinds()) || undefined, whom: [{ handle: me.handle, name: me.name || me.handle, you: true, ...at(me.id) }, ...runs.map(id => ({ handle: p.byId.get(id).handle, name: p.byId.get(id).name, ...at(id) }))] };
+  }
+  // a skill, a rule or a loop this member may read, whoever wrote it, and that nobody has to say yes to first
+  async function shared(me, part) {
+    const [x] = await mench.intents(q, { named: String(part || '').replace(/^#/, '') }, 'id'), s = x ? (await all([N(x.id)]))[0] : null; if (!s || s.bot || (s.limited && s.creator !== me.id && !(await mayOpen([s], me)).has(String(s.id)))) throw new Say(Sx('SayThatIsNotThereToBeTakenOn', "That is not there to be taken on")); return s;
+  }
+  /* POST /api/skills/take { part, for, version, on }: a skill, a rule or a loop somebody shares, taken on by a member for themselves (`for` empty) or for a project they run, or let go of (apps/7704290.taken.js). Nothing is copied: it is their yes to it, with
+     the version they read. A loop runs as whoever began it, so of one they begin a loop of their own, which leads to it: what its writer makes of it is what runs */
+  async function take(site, me, body = {}) {
+    if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first")); if (me.viaKey || me.viaLoop) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteApprovesASkill', "Only a person signed in on the {site} approves {a skill}"));
+    const at = await listsOf(), h = String(body.for || '').replace(/^@/, '').toLowerCase(), held = await spaces.now(), t = h && h !== String(me.handle || '').toLowerCase() ? spaces.find(held, h) : null, s = await shared(me, body.part), K = await kinds();
+    if (!at.yes || !at.no) throw new Say(Sx('SaySkillsAreNotReadyOnThisSiteYet', "{Skills} are not ready on this {site} yet")); if (h && !t && h !== String(me.handle || '').toLowerCase()) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
+    if (t && !spaces.runners(held, t.id).has(me.id)) throw new Say(Sx('SayOnlyWhoeverRunsThatSpaceDecidesThisForIt', "Only whoever runs that {space} decides this for it"));
+    if (isLoop(s, K)) {
+      const text = (await wordsOf([s])).get(s.id), runs = runsAt(text, [K.loopsAs, 'Loops']), asks = [...await askable(s.names), ...(await mench.entities(q, { id: s.agents }, 'handle')).map(u => u.handle)]; if (!runs) throw new Say(Sx('SayThatIsNotThereToBeTakenOn', "That is not there to be taken on"));
+      const done = await pub.publish(pool, q, { site, me: { id: me.id }, text: [parse(text).name, '', '#' + s.hashtag, '', '@' + K.loopsAs + ' ' + runs.spec.text, ...asks.map(a => '@' + a), ';@' + (t ? t.handle : me.handle)].join('\n') }); log('[skills] member ' + me.id + ' began #' + done.hashtag + ', which goes by the loop #' + s.hashtag); return { ok: true, loop: done.hashtag };
+    }
+    const place = t ? t.id : me.id; if (body.on && body.version && N(body.version) !== s.version) throw new Say(Sx('SayItWasChangedSinceYouReadItReadItOnceMore6xe0', "It was changed since you read it. Read it once more"));
+    if (body.on) await answered(site, me, at, place, s, true); else await together(pool, async run => { for (const l of await mench.links(run, { entity_type: LISTED, entity_out: at.yes, entity_in: place, intent_in: s.id }, 'l.id')) await mench.write(run, site.id, me.id, REMOVAL, { replaces: N(l.id) }); });
+    log('[skills] member ' + me.id + (body.on ? ' took on #' : ' let go of #') + s.hashtag + ' for ' + place); return { ok: true };
   }
   // the yes or the no, on its list for that place, with the version they read. The last word stands alone
   const answered = (site, me, at, place, s, yes) => together(pool, async run => {
@@ -409,6 +434,6 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     return ids.length ? list(me, 60, ids) : { spaces: [], skills: [] };      // (it waits for no listing: which ones a skill names is not said here)
   }
 
-  return { list, add, decide, suggested, kinds, all, forSpace, spacesOf, some, counts, inPlay };
+  return { list, add, decide, take, takes, suggested, kinds, all, forSpace, spacesOf, some, counts, inPlay };
 };
 Object.assign(module.exports, { BORN, MOST, REF_LINE, parse, runsAt, inert, compose, inForce, scopeOf, appliesTo, tagsOf, isLoop, inHouse });

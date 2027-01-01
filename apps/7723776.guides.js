@@ -13,7 +13,7 @@
    Read for the page of an entity (the tab Context) and for that of an agent (apps/7694826.js), for one reader: only what they may read, each with who wrote it. Nothing here decides what an AI model is told: that is the context's (apps/7723776.context.js). */
 'use strict';
 const mench = require('../interactions'), { made } = require('../memory'), spaces = require('../spaces');
-const { MENTION, INCLUDE, NEXT } = require('../ids'), { parse } = require('./7704290'), { UNDER, LEADS } = require('../listorder'), cron = require('./3904406.cron');
+const { MENTION, INCLUDE, NEXT, INTENT } = require('../ids'), { parse } = require('./7704290'), { UNDER, LEADS } = require('../listorder'), cron = require('./3904406.cron');
 const MOST = require('../numbers')({ each: 'GuidesShownOfAnEntity', about: 'CharactersInATitleInContext' });
 const N = Number, BORN = { goal: ['Goals'], rule: ['RulesThatAreSkills'], loop: ['Loops'], skill: ['Skill', 'Skills'] }, KINDS = Object.keys(BORN);
 // a line that only references an entity, with what stands behind it
@@ -27,8 +27,9 @@ const short = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim();
 
 /* q, pub, born     the database, the names, an entity by the handle it was born with
    bodies(rows, me) the words of these intents as one member may read them: Map(id → words, or null) (server.js)
-   limits           the types of link that keep an intent to some;  goals(me): the goals a member reads, each with how far it is (apps/9884069.js) */
-module.exports = ({ q, pub, born, bodies, LIMITS = [], goals = async () => [] }) => {
+   limits           the types of link that keep an intent to some;  goals(me): the goals a member reads, each with how far it is (apps/9884069.js);
+   taken(who): what a person or a project took on of what others share (apps/7704290.taken.js) */
+module.exports = ({ q, pub, born, bodies, LIMITS = [], goals = async () => [], taken = async () => [] }) => {
   /** What makes an intent each of the four: { goal: [ids], rule, loop, skill } */
   const kinds = () => made('what guides an AI model, by the entities that say so', async () => {
     const at = await born.idsOf(q, KINDS.flatMap(k => BORN[k])), out = Object.fromEntries(KINDS.map(k => [k, BORN[k].map(h => N(at[h.toLowerCase()]) || 0).filter(Boolean)])), rules = out.rule[0];
@@ -41,22 +42,26 @@ module.exports = ({ q, pub, born, bodies, LIMITS = [], goals = async () => [] })
     return { kids, rows: all.size ? await mench.intents(q, { id: [...all], body: mench.SOME }, 'id, version, hashtag, body, entity_creator AS creator') : [] };
   }
   /* What guides an AI model where this entity is concerned, for one reader: { goal: [row], rule, skill, loop }, the newest first, and the rules in the order they were written.
-       row    { id, version, tag, title, about: when it applies, by: { handle, name, cover }, creator, mine, kept: [the projects it is kept to], limited, often: when a loop runs, far, pace, due: how far a goal is, kids: [row] of what it leads to }
+       row    { id, version, tag, title, about: when it applies, by: { handle, name, cover }, also: [whoever else improved it], creator, mine, kept: [the projects it is kept to], limited, often: when a loop runs, far, pace, due: how far a goal is, took: they took it on, and did not write it, again: it was changed since and waits for a yes once more,
+              kids: [row] of what it leads to }
        only   whose: a test of one, { creator, version, kept } → boolean
        deep   how many steps down what each skill leads to is given too */
   async function of(u, me, { only = null, deep = 0 } = {}) {
     const k = await kinds(), ids = KINDS.flatMap(x => k[x]), out = Object.fromEntries(KINDS.map(x => [x, []])); if (!ids.length || !u) return out; const p = await spaces.now(), types = p.byId.has(N(u.id)) ? [MENTION, ...LIMITS] : [MENTION];
-    const found = (await mench.links(q, { entity_in: u.id, entity_type: types, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: `coalesce(l.value, '') = '' AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = l.intent_in AND k.entity_in = ANY(:ids::bigint[]) AND k.entity_type = ${MENTION} AND k.entity_out IS NULL AND k.intent_out IS NULL OFFSET 0)`, given: { ids } }, 'DISTINCT l.intent_in AS id', 'l.intent_in DESC', MOST.each)).map(r => N(r.id)); if (!found.length) return out;
+    const found = (await mench.links(q, { entity_in: u.id, entity_type: types, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: `coalesce(l.value, '') = '' AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = l.intent_in AND k.entity_in = ANY(:ids::bigint[]) AND k.entity_type = ${MENTION} AND k.entity_out IS NULL AND k.intent_out IS NULL OFFSET 0)`, given: { ids } }, 'DISTINCT l.intent_in AS id', 'l.intent_in DESC', MOST.each)).map(r => N(r.id)), took = new Map(only ? [] : (await taken([u.id])).map(x => [x.id, x])); for (const id of took.keys()) if (!found.includes(id)) found.push(id); else took.delete(id); if (!found.length) return out;
     const [rows, limits] = await Promise.all([mench.intents(q, { id: found, body: mench.SOME }, 'id, version, hashtag, body, entity_creator AS creator', 'id DESC'), mench.links(q, { intent_in: found, entity_type: LIMITS, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in')]), kept = new Map();
     for (const l of limits) kept.set(N(l.intent_in), [...(kept.get(N(l.intent_in)) || []), N(l.entity_in)]);
     const what = new Map(rows.map(r => [N(r.id), kindIn(r.body, k)]).filter(x => x[1])), its = rows.filter(r => what.has(N(r.id)) && (!only || only({ creator: N(r.creator), version: N(r.version), kept: kept.get(N(r.id)) || [] }))), down = await below(its.filter(r => what.get(N(r.id)).kind === 'skill').map(r => N(r.id)), deep), every = [...its, ...down.rows], words = every.length ? await bodies(every, me) : new Map(), said = id => words.get(id) ?? words.get(String(id));
-    const who = new Map((every.length ? await mench.entities(q, { id: [...new Set(every.map(r => N(r.creator)))] }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(w => [N(w.id), { handle: w.handle, name: w.name, cover: w.cover }]));
-    const row = (r, x) => ({ id: N(r.id), version: N(r.version), tag: r.hashtag, title: x.name, about: short(x.when || x.how, MOST.about), by: who.get(N(r.creator)) || { handle: '', name: '', cover: '' }, creator: N(r.creator), mine: (!!me && N(r.creator) === N(me.id)) || undefined });
+    // and whoever changed one they did not write: its versions say so
+    const also = new Map(); for (const x of every.length ? await mench.interactions(q, { entity_type: INTENT, intent_in: every.map(r => N(r.id)) }, 'DISTINCT c.intent_in AS id, c.entity_creator AS who') : []) also.set(N(x.id), [...(also.get(N(x.id)) || []), N(x.who)]);
+    const who = new Map((every.length ? await mench.entities(q, { id: [...new Set([...every.map(r => N(r.creator)), ...[...also.values()].flat()])] }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(w => [N(w.id), { handle: w.handle, name: w.name, cover: w.cover }]));
+    const others = r => { const list = (also.get(N(r.id)) || []).filter(id => id !== N(r.creator) && who.has(id)).map(id => who.get(id)); return list.length ? list.map(w => ({ handle: w.handle, name: w.name })) : undefined; };
+    const row = (r, x) => ({ id: N(r.id), version: N(r.version), tag: r.hashtag, title: x.name, about: short(x.when || x.how, MOST.about), by: who.get(N(r.creator)) || { handle: '', name: '', cover: '' }, also: others(r), creator: N(r.creator), mine: (!!me && N(r.creator) === N(me.id)) || undefined });
     const met = new Set(its.map(r => N(r.id))), under = new Map(down.rows.map(r => [N(r.id), r])), leads = id => { const out = []; for (const k of down.kids.get(id) || []) { const r = under.get(k), text = r && !met.has(k) ? said(k) : null; if (text === null || text === undefined) continue; met.add(k); const kids = leads(k); out.push({ ...row(r, parse(text)), kids: kids.length ? kids : undefined }); } return out; };
     const far = new Map(me && its.some(r => what.get(N(r.id)).kind === 'goal') ? (await goals(me).catch(() => [])).map(g => [g.id, g]) : []);
     for (const r of its) {
       const id = N(r.id), text = said(id); if (text === null || text === undefined) continue; const { kind, times } = what.get(id), spec = times ? cron.parse(times) : null, g = far.get(id), on = (kept.get(id) || []).filter(s => p.byId.has(s)), kids = kind === 'skill' ? leads(id) : [];
-      out[kind].push({ ...row(r, parse(text)), kids: kids.length ? kids : undefined, kept: on.length ? on.map(s => p.byId.get(s).handle) : undefined, limited: kept.has(id) || undefined,
+      out[kind].push({ ...row(r, parse(text)), kids: kids.length ? kids : undefined, kept: on.length ? on.map(s => p.byId.get(s).handle) : undefined, limited: kept.has(id) || undefined, took: took.has(id) || undefined, again: (took.has(id) && !took.get(id).stands) || undefined,
         ...(kind === 'loop' ? { cron: times, often: spec ? cron.often(spec) : undefined, ok: !!spec } : {}), ...(g ? { far: g.far, pace: g.pace, due: g.due, done: g.done || undefined } : {}) });
     }
     out.rule.reverse(); return out;

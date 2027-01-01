@@ -78,3 +78,6 @@ button.guo:hover { background: var(--hover); color: var(--ink); }
 .gul.off .gua { opacity: .55; }
 @media (prefers-reduced-motion: reduce) { .guo svg, .guo i { transition: none; } }
 @media (max-width: 520px) { .guls ul { margin-left: 8px; } }
+.gul > .lmesw { margin: 13px 8px 0 4px; }
+.gul > .tdots { flex: none; margin-top: 4px; }
+.gul > span.tdots { display: grid; place-items: center; color: var(--muted); }

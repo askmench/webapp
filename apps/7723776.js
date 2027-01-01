@@ -28,7 +28,7 @@ const skill = require('../skills').reads({ RewriteContextAsAsked: { needs: 'to d
 const { idsOf, typedOf } = require('../born');
 const { inert, oneLine, whole } = require('./7663199');        // a text made safe to stand in an intent: no sign in it references anything
 
-const { INCLUDES_ANY: ANY } = require('../ids');
+const { INCLUDES_ANY: ANY, MENTION } = require('../ids');
 const N = Number, WJ = '\u2060';
 const BORN = { app: 'Context', optimize: 'OptimizeContext', line: 'AIConnectionsLine', read: 'PMSActions' };
 const MOST = require('../numbers')({ hour: 'ContextsRewrittenAnHour', text: 'CharactersShownOfAnIntentInContext', title: 'CharactersInATitleInContext', whole: 'CharactersOfAWholeContext',
@@ -140,15 +140,19 @@ module.exports = ({ pool, q, pub, ai, context, guides = null, manage, under, rea
     const told = await context.toldTo(me, id), k = await known(), [l] = k.line ? await mench.links(q, { intent_in: id, entity_in: k.line, entity_out: mench.NONE, intent_out: mench.NONE }, 'value', 'id', 1) : [];
     out.line = l ? N(String(l.value || '').trim()) || 0 : 0;      // told its member's connections, in a line for each (apps/5699954.js)
     const ids = told.filter(x => x.intent).map(x => x.intent), rows = new Map((ids.length ? await q(`SELECT p.id, p.hashtag, p.body, p.entity_creator AS creator, w.handle AS by, coalesce(nullif(w.name, ''), w.handle) AS byname, ${READ('p.id', 2)} AS read FROM mench.active_intents p JOIN mench.active_entities w ON w.id = p.entity_creator WHERE p.id = ANY($1::bigint[]) AND p.body IS NOT NULL`, [ids, k.read]) : []).map(r => [N(r.id), r]));
+    // whose skills, rules, goals and loops it went by: who wrote each, with how many, whoever asked last
+    const k4 = guides ? Object.values(await guides.kinds()).flat() : [], led = new Set(ids.length && k4.length ? (await mench.links(q, { intent_in: ids, entity_in: k4, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT l.intent_in AS id')).map(r => N(r.id)) : []), wrote = new Map();
     const entities = new Map((await context.readEntities(told.filter(x => x.entity).map(x => x.entity), N(me.id))).map(u => [u.id, u])), say = await about(ids, me);
     for (const x of told) {
       out.tokens += tokensOf(x.chars); if (x.cost !== null) out.cost = (out.cost || 0) + x.cost;
       if (x.entity) { const u = entities.get(x.entity); out.entities.push({ ...(u ? { handle: u.handle, name: u.name, cover: u.cover } : { handle: '', name: '' }), tokens: tokensOf(x.chars), intents: [] }); continue; }
       const r = rows.get(x.intent), words = r ? await ai.readAs(r, me).catch(() => null) : null; if (words === null || words === undefined) { out.more++; continue; }
       if (r.read) { out.read.push({ intent: r.hashtag, title: titleOf(words), by: r.by, name: r.byname, tokens: tokensOf(x.chars) }); continue; }
+      if (led.has(x.intent)) { const w = wrote.get(r.by) || { handle: r.by, name: r.byname, mine: N(r.creator) === N(me.id) || undefined, n: 0 }; w.n++; wrote.set(r.by, w); }
       if (!out.entities.length) out.entities.push({ handle: '', name: '', tokens: 0, intents: [] });
       out.entities[out.entities.length - 1].intents.push({ intent: r.hashtag, title: titleOf(words), by: r.by, mine: N(r.creator) === N(me.id), tokens: tokensOf(x.chars), ...say(x.intent) });
     }
+    if (wrote.size) out.by = [...wrote.values()].sort((a, b) => !!a.mine - !!b.mine || b.n - a.n);
     return out;
   }
   // What a model read through their connections for one answer, taken off: asked once more, and removed as the connection that wrote it. The answer stays

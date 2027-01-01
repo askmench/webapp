@@ -2505,3 +2505,8 @@ body.lit .ghpitch > p { filter: var(--halo); }
   body.at-home:has(.gh) .mhead { display: block; } .ghpitch > p { font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) { .gh *, .gh *::before { animation: none !important; transition: none !important; } }
+/* a window something is made, changed or chosen in: an agent, a skill somebody shares */
+dialog.cxtdlg textarea.field { width: 100%; resize: vertical; }
+dialog.cxtdlg .dlgbtns { margin: 0; }
+dialog.cxtdlg .fl { padding: 0 18px; }
+dialog.cxtdlg .fl small { display: block; }

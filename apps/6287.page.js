@@ -86,7 +86,7 @@
     const agent = !!ME && x.does.includes('agent'), side = agent ? [appOn('messages', '@' + x.handle), 'comment', Hx('SayMessage662d', "Message {}", esc(stName(x)))] : [stOn(x), 'circle-info', Hx('SayAbout6ryy', "About {}", esc(stName(x)))];
     const view = x.does.includes('view') && !(stLinks(x) && st.part === 'pms'), to = !view ? stOn(x) : x.href || (x.open ? '/@' + x.handle : ''), asks = view && x.open && (x.inputs || !x.href), k = stSkills(x);
     const flags = stApps.data && stApps.data.admin && view ? [x.power ? Tx('SayNeeds6mqw', "Needs {}", x.power) : '', x.scheduled ? Tx('SayRunsOnASchedule', "Runs on a schedule") : ''].filter(Boolean).join(' · ') : '';
-    const inside = '<span class="appic">' + stPic(x) + '</span>' + stMark(x) + '<b>' + esc(stName(x)) + '</b>' + (k ? '<small>' + stMany(k) + '</small>' : ''), more = (asks ? ' data-appgo="' + esc(x.handle) + '"' : '') + (flags ? ' title="' + esc(flags) + '"' : '');
+    const inside = '<span class="appic">' + stPic(x) + '</span>' + stMark(x) + '<b>' + esc(stName(x)) + '</b>' + (k || x.taken ? '<small>' + [k ? stMany(k) : '', x.taken ? Hx('SayAdoptedBy5fjv', "adopted by {}", n(x.taken)) : ''].filter(Boolean).join(' · ') + '</small>' : ''), more = (asks ? ' data-appgo="' + esc(x.handle) + '"' : '') + (flags ? ' title="' + esc(flags) + '"' : '');
     return '<div class="appx">' + (to ? '<a class="app" href="' + esc(to) + '" data-glance="' + esc(stKey(x)) + '"' + more + '>' + inside + '</a>' : '<div class="app off" tabindex="0" data-glance="' + esc(stKey(x)) + '"' + more + '>' + inside + '</div>')
       + '<a class="appi' + (view || agent ? ' on' : '') + '" href="' + esc(side[0]) + '" title="' + side[2] + '" aria-label="' + side[2] + '">' + icon(side[1]) + '</a></div>';
   }
@@ -97,7 +97,7 @@
   // The agents stand in their groups, the reader's own first, as Mench lists them; where something is typed, or one group is chosen, in one list
   function stCrews() {
     const all = stList('customagents'), sec = (g, title, line) => { const of = all.filter(x => (g ? x.group === g : !x.group)); return of.length ? stSec(title, n(of.length), '<div class="shelf">' + of.map(stTile).join('') + '</div>', { line }) : ''; };
-    return sec('', Hx('SayYourOwn', "Your own"), '') + stApps.data.groups.filter(g => g.agents).map(g => sec(g.handle, esc(g.name), esc(g.about || ''))).join('');
+    const took = all.filter(x => x.adopted && x.group); return sec('', Hx('SayYourOwn', "Your own"), '') + (took.length ? stSec(Hx('SayAdopted', "Adopted"), n(took.length), '<div class="shelf">' + took.map(stTile).join('') + '</div>', { line: Hx('SayYouTookTheseOnOrASpaceOfYoursDid12ot', "You took these on, or {a space} of yours did.") }) : '') + stApps.data.groups.filter(g => g.agents).map(g => sec(g.handle, esc(g.name), esc(g.about || ''))).join('');
   }
   const stSec = (title, count, body, { line = '' } = {}) => '<section class="stsec"><h2 class="sec"><span>' + title + '</span><b>' + count + '</b></h2>' + (line ? '<p class="hint pad">' + line + '</p>' : '') + body + '</section>';
   // More of a list is drawn as its end comes near (AUTO_MORE, page/lists.js): `at` says how far it is drawn, so that each press is seen to have done something
