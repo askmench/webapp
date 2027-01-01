@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -20,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -146,8 +149,8 @@ private fun given(w: World, had: Intent, step: Long): String {
 
 /* ---------- pieces that forms and messages have too ---------- */
 @Composable fun Choices(options: List<Option>, one: Boolean, g: Given, tag: String, set: (Given) -> Unit) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, ink("line"), RoundedCornerShape(12.dp))) {
-    options.forEachIndexed { i, o -> val on = o.id in g.picked; if (i > 0) Rule()
-        Row(Modifier.fillMaxWidth().pressed { set(g.copy(picked = if (one) listOf(o.id) else if (on) g.picked - o.id else g.picked + o.id)) }.padding(horizontal = 14.dp, vertical = 12.dp).testTag("pick ${o.title}"), verticalAlignment = Alignment.CenterVertically) {
+    options.forEachIndexed { i, o -> val on = o.id in g.picked; if (i > 0) Rule(); val press = { set(g.copy(picked = if (one) listOf(o.id) else if (on) g.picked - o.id else g.picked + o.id)) }
+        Row(Modifier.fillMaxWidth().then(if (one) Modifier.selectable(on, role = Role.RadioButton, onClick = press) else Modifier.toggleable(on, role = Role.Checkbox) { press() }).padding(horizontal = 14.dp, vertical = 12.dp).testTag("pick ${o.title}"), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (on) (if (one) "far fa-circle-dot" else "fas fa-square-check") else if (one) "far fa-circle" else "far fa-square", 20.sp, ink(if (on) "blue" else "muted")); Column(Modifier.padding(start = 12.dp)) { Text(o.title, fontSize = 16.sp); if (o.words.isNotEmpty()) Quiet(o.words, lines = 3) }
         }
         if (on && o.asks) Filled("text", g.details[o.id] ?: "", said("write"), Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp).testTag("detail ${o.title}")) { v -> set(g.copy(details = g.details + (o.id to v))) }

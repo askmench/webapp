@@ -42,6 +42,8 @@ class WalkTest {
     private fun on(tag: String) = rule.onNodeWithTag(tag)
     private fun wait(tag: String, ms: Long = 15000) = rule.waitUntilAtLeastOneExists(hasTestTag(tag), ms)
     private fun find(tag: String) { on(tag).performScrollTo(); rule.waitForIdle() }
+    // (what somebody typed brings the keyboard, which moves the page a moment later)
+    private fun pick(tag: String) { repeat(6) { Thread.sleep(500); find(tag); on(tag).performClick(); rule.waitForIdle(); if (rule.onAllNodes(hasTestTag(tag) and isSelected()).fetchSemanticsNodes().isNotEmpty()) return }; throw AssertionError("$tag is chosen") }
     private fun settled(what: String, ms: Long = 20000, ok: () -> Boolean) { try { rule.waitUntil(ms) { ok() } } catch (e: Throwable) { seen("not-$what"); throw AssertionError(what, e) } }
     private fun dark(on: Boolean) { inst.uiAutomation.executeShellCommand("cmd uimode night " + if (on) "yes" else "no").close(); Thread.sleep(2500) }
     private fun did() = ask("/trial/did").list().map { it.obj() }
@@ -68,7 +70,7 @@ class WalkTest {
 
         // a report of a home, a message, and one's own page
         while (Way.pages.isNotEmpty()) { rule.runOnUiThread { Way.back() }; rule.waitForIdle() }; on("menu Operations").performClick(); wait("app Request Fix"); seen("operations"); on("app Request Fix").performClick(); wait("send"); on("send").performClick(); wait("no")
-        on("pick").performClick(); wait("one BEACH-2"); seen("which-home"); on("one BEACH-2").performClick(); on("fill What is broken, or could be better?").performScrollTo().performTextInput("The kitchen tap drips"); on("pick Today").performScrollTo().performClick(); seen("form"); on("send").performClick(); settled("the report is on the site") { did().any { d -> d["links"].list().any { it.obj()["value"] == "The kitchen tap drips" } } }
+        on("pick").performClick(); wait("one BEACH-2"); seen("which-home"); on("one BEACH-2").performClick(); on("fill What is broken, or could be better?").performScrollTo().performTextInput("The kitchen tap drips"); pick("pick Today"); seen("form"); on("send").performClick(); settled("the report is on the site") { did().any { d -> d["links"].list().any { it.obj()["value"] == "The kitchen tap drips" } } }
         on("app Order Supply").performClick(); wait("more Shampoo"); on("more Shampoo").performScrollTo().performClick(); seen("supplies"); rule.runOnUiThread { Way.back() }
         on("menu Messages").performClick(); wait("talk Lena Fischer"); seen("messages"); on("talk Lena Fischer").performClick(); wait("write"); on("write").performTextInput("I am on my way"); on("say").performClick(); settled("the message is on the site") { did().any { it["value"] == "I am on my way" } }; seen("chat")
         ask("/trial/say?text=Drive%20**safely**"); settled("an answer comes by itself", 60000) { rule.onAllNodesWithText("Drive safely").fetchSemanticsNodes().isNotEmpty() }; seen("answer")
