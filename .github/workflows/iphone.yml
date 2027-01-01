@@ -1,0 +1,82 @@
+# https://mench.com/@3904759 Left Menu
+# Every night the left menu is pressed through in Safari on an iPhone, as Apple's simulator draws it: on a new Mench, started from the file mench.com gives out, by its first person (tools/iphone.js).
+# What did not work is a line each of this run, which Test Cases reads (@TestMenuOnAnIPhone), and so tells whoever runs the site. What Mench is, in full: https://mench.com/about
+name: iphone
+on:
+  schedule:
+    - cron: '23 10 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: iphone
+jobs:
+  iphone:
+    runs-on: macos-latest          # with an Xcode 26 as its own. Safari's driver finds no simulator of a later one
+    timeout-minutes: 75
+    env:
+      DATABASE_URL: postgres://runner@127.0.0.1:5432/mench_new
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26          # the version the live site runs on
+          cache: npm
+      - name: an iPhone that answers, and a new Mench for it      # (where one of them does not start, nothing is said of the menu: that is no fault of it, and nobody is written to. Test Cases counts the nights)
+        id: ready
+        continue-on-error: true
+        timeout-minutes: 35
+        run: |
+          echo "::group::an iPhone, switched on"      # (the newest there is, of the newest iOS before 27. Its first start takes a minute or two)
+          UDID=$(xcrun simctl list devices available -j | node -e '
+            const all = JSON.parse(require("fs").readFileSync(0, "utf8")).devices, of = k => (/iOS-(\d+)-(\d+)/.exec(k) || []).slice(1).map(Number);
+            const [last] = Object.keys(all).filter(k => of(k).length && of(k)[0] < 27 && all[k].some(d => /^iPhone/.test(d.name))).sort((a, b) => of(b)[0] - of(a)[0] || of(b)[1] - of(a)[1]);
+            const d = all[last].filter(d => /^iPhone \d+$/.test(d.name)).pop() || all[last].find(d => /^iPhone/.test(d.name)); console.error(last, d.name); console.log(d.udid);')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
+          xcrun simctl spawn "$UDID" defaults write com.apple.WebInspector RemoteAutomationEnabled -bool true
+          xcrun simctl spawn "$UDID" defaults write com.apple.WebInspector IsEnabled -bool true
+          echo "::endgroup::"; echo "::group::a database"
+          brew install --quiet postgresql@18
+          export PATH="$(brew --prefix postgresql@18)/bin:$PATH"
+          brew services start postgresql@18
+          for i in $(seq 1 60); do pg_isready -q -h 127.0.0.1 && break; sleep 1; done
+          createdb -h 127.0.0.1 mench_new
+          echo "::endgroup::"; echo "::group::a new Mench, and a site on it"      # (with the code mench.com runs, whose words that file is in)
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 10 -o /tmp/mench.sql https://mench.com/fork.sql
+          sed -n '1,5p' /tmp/mench.sql
+          BUILD=$(head -c 2000 /tmp/mench.sql | grep -o 'from build [0-9a-f]*' | cut -d' ' -f3 || true)
+          cp tools/iphone.js /tmp/; if [ -n "$BUILD" ]; then git checkout -q "$BUILD"; fi; cp /tmp/iphone.js tools/
+          npm ci --silent
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f /tmp/mench.sql > /dev/null
+          MENCH_DEV=1 MENCH_SITE_KEY=$(head -c 32 /dev/urandom | base64) PORT=3000 nohup node server.js > /tmp/site.log 2>&1 &
+          for i in $(seq 1 120); do grep -q "is listening on port" /tmp/site.log && break; sleep 1; done
+          grep -q "is listening on port" /tmp/site.log
+          echo "::endgroup::"; echo "::group::Safari on the iPhone"
+          sudo safaridriver --enable
+          xcrun simctl openurl "$UDID" http://127.0.0.1:3000/about || true      # (it may say that it took too long, and opens all the same)
+          sleep 30
+          nohup safaridriver -p 4444 > /tmp/driver.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:4444/status 2>/dev/null | grep -q '"ready":true' && break; sleep 1; done
+          node tools/iphone.js begin http://127.0.0.1:4444 "$UDID"
+          echo "::endgroup::"
+      - name: press through the left menu
+        if: steps.ready.outcome == 'success'
+        timeout-minutes: 30
+        run: node tools/iphone.js press http://127.0.0.1:3000 /tmp/site.log
+      - name: what the iPhone showed
+        if: failure() || steps.ready.outcome != 'success'
+        run: |
+          mkdir -p "$TMPDIR/iphone"; xcrun simctl io "$UDID" screenshot "$TMPDIR/iphone/last.png" || true
+          tail -n 40 /tmp/site.log | cut -c1-300 || true; tail -n 20 /tmp/driver.log || true; echo "SHOWN=$TMPDIR/iphone" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        if: failure() || steps.ready.outcome != 'success'
+        with:
+          name: what-the-iphone-showed
+          path: ${{ env.SHOWN }}
+          retention-days: 14

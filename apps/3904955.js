@@ -51,7 +51,7 @@ const list = (items, most = 8) => items.length > most ? Sx('SayAndMore1e7y', "{}
 const pass = says => ({ ok: true, says: clip(says) }), fail = says => ({ ok: false, says: clip(says, 600) });
 const pause = (x, ms) => (x.wait ? x.wait(ms) : new Promise(done => setTimeout(done, ms)));      // (a test hands in a wait of its own)
 const size = n => (n >= 1073741824 ? Sx('SayGB4jsp', "{} GB", (n / 1073741824).toFixed(1)) : Sx('SayMB2heh', "{} MB", Math.round(n / 1048576)));
-const LASTS = require('../numbers')({ start: ['MinutesAStartMayTake', 60000] });                                        // how long a server may take to start before what waits for its start is a failure
+const LASTS = require('../numbers')({ start: ['MinutesAStartMayTake', 60000], tried: ['DaysWithoutAnIPhone', 86400000] });                                        // how long a server may take to start before what waits for its start is a failure
 // the background jobs as they stand, read once in a run
 const jobsOf = (x, m) => (m.jobs = m.jobs || Promise.resolve().then(() => (x.jobs ? x.jobs() : [])));
 // A case is given a few seconds: one that does not come back is a failure of its own, said as one.
@@ -276,6 +276,15 @@ const RUN = {
     return bad.length ? fail(bad.join('; ')) : pass(mcp.status === 401 ? Sx('SayMcpAsksAnAgentToSignAMemberInAndBothDocument01g3', "/mcp asks {an agent} to sign {a member} in, and both documents of {} are served", (site.host || Sx('SayThisSite8caw', "this {site}"))) : Sx('SayMcpAnswersAndBothDocumentsOfAreServed9m2h', "/mcp answers, and both documents of {} are served", (site.host || Sx('SayThisSite8caw', "this {site}"))));
   },
 
+  // Pressed through by GitHub every night (tools/iphone.js). A night on which the iPhone did not answer is no fault of the menu, and neither is GitHub where it is not heard; that nothing was tried for days is one
+  async TestMenuOnAnIPhone(x) {
+    let n = null; try { n = await x.iphone(); } catch (e) { return pass(Sx('SayGitHubDidNotSayHowTheLastNightWent6dy8', "{GitHub} did not say how the last night went: {}", (e && e.message))); }
+    if (!n) return pass(Sx('SayTriedEveryNightWhereTheCodeOfMenchIsKeptAndT1bui', "Tried every night where the code of {Mench} is kept, and this {site} runs its own"));
+    const { last } = n, day = t => new Date(t).toISOString().slice(0, 10), from = last ? last.at : n.since; if (!from) return pass(Sx('SayNoNightHasTriedItYet', "No night has tried it yet"));
+    if (last && !last.ok) return fail(Sx('SayOnItDidNotDoAsItShouldWhatTheIPhoneShowed8jej', "On {} it did not do as it should: {}. What the iPhone showed: {}", day(from), last.says, last.page));
+    if (x.now() - new Date(from).getTime() > LASTS.tried) return fail(Sx('SayItWasNotTriedSinceAsTheIPhoneDidNotAnswer6d0y', "It was not tried since {}, as the iPhone did not answer: {}", day(from), n.page));
+    return pass(last ? Sx('SayOnEverythingAFingerDoesWithItWorked5dkr', "On {} everything a finger does with it worked", day(from)) : Sx('SayNoNightHasTriedItYet', "No night has tried it yet"));
+  },
   async TestEmailGoes(x) {
     const e = await x.email();
     if (!e.set) return fail(Sx('SayNoAmazonWebServicesConnectionServesThisSiteS0gd9', "No {Amazon Web Services} {connection} serves this {site}, so no sign-in code and no {message} can be emailed: connect one in {Connectors} and set the {site} to use it"));
@@ -528,4 +537,6 @@ module.exports = (x, { keep = 20000, each = 6000, atOnce = 5, again = 10, within
   const brief = r => ({ ok: true, at: r.at, total: r.total, passed: r.passed, failed: r.failed, healthy: r.healthy, groups: r.groups.map(g => ({ handle: g.handle, name: g.name, cover: g.cover, passed: g.passed, failed: g.failed })) });
   return { run, last, brief };
 };
-Object.assign(module.exports, { RUN, ROWS, shell, within, trial: journeys.trial });
+// the nightly run of GitHub that presses through the left menu (.github/workflows/iphone.yml), and the tool that says how it went
+const IPHONE = { file: 'iphone.yml', tool: 'tools/iphone.js' };
+Object.assign(module.exports, { RUN, ROWS, IPHONE, shell, within, trial: journeys.trial });

@@ -45,6 +45,8 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // the left menu is pressed through every night in Safari on an iPhone (tools/iphone.js)
+    { handle: 'DaysWithoutAnIPhone', name: 'Days Without an iPhone', cover: 'far fa-calendar-xmark', under: [['ServerLimits', 40, '7']], bio: 'How many days the {left menu} may go untried on an iPhone before {Test Cases} calls it a failure.' },
     // at which widths of a window the left menu changes its form, and how far any size may go (apps/3898679.sizes.js)
     { handle: 'WidthOfAPhone', name: 'Width of a Phone in Pixels', cover: 'far fa-mobile-screen-button', under: [['MenuSizes', 11, '690']], bio: 'In a window no wider than this, the {left menu} is the bar at its foot.' },
     { handle: 'WidthOfATablet', name: 'Width of a Tablet in Pixels', cover: 'far fa-tablet-screen-button', under: [['MenuSizes', 12, '960']], bio: 'In a window no wider than this, and wider than a phone, the {left menu} is its icons, and opens over the page.' },

@@ -9,9 +9,19 @@ is(read('Tasks can ask\n\nA task asks a yes\nor a no.\n\n- A No takes the step\n
 const none = { by: '', chat: '', steps: [] }; is([read('One line'), read('Fixed: a thing\n\nNote: this stays'), read('')], [{ title: 'One line', words: '', ...none }, { title: 'Fixed: a thing', words: 'Note: this stays', ...none }, { title: '', words: '', ...none }]);
 // whose files it changed: the one it changed most first, and nothing of a test, a guide or the tray
 is(whose([{ filename: 'apps/7.js', changes: 3 }, { filename: 'read.js', changes: 9 }, { filename: 'apps/7.page.js', changes: 8 }, { filename: 'apps/9.test.js', changes: 90 }, { filename: 'apps/9.md', changes: 90 }, { filename: 'tray.js', changes: 90 }, { filename: 'gone.js', changes: 5 }, { filename: 'apps/8.css' }], new Map([['read.js', '11'], ['tray.js', '4341']])), [7, 11, 8]);
-is([whose(undefined, new Map()), Object.keys(rest)], [[], ['LINE']]);
-
-(async () => { if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG); console.log('the updates of the site: ' + n + ' tests passed'); })().catch(e => { console.error(e); process.exit(1); });
+is([whose(undefined, new Map()), Object.keys(rest)], [[], ['LINE', 'REPO']]);
+// what the last night said that tried something: a night speaks by the lines that name its tool, and one that left none is passed over
+async function nightly() {
+  const run = (id, conclusion = 'success') => ({ id, conclusion, created_at: '2026-12-3' + id + 'T10:23:00Z', html_url: 'https://gh/' + id }), T = 'tools/it.js', line = (annotation_level, title, message, path = T) => ({ annotation_level, title, message, path });
+  const night = async (runs, said = {}) => { const asked = [], it = require('./6287.updates')({ q: async () => [], pool: null, pub: null, home: () => 1, bosses: async () => [], client: async () => null, models: async () => [], fetch: async url => { const p = url.replace('https://api.github.com/repos/askmench/webapp', ''), id = N((/\/(?:runs|check-runs)\/(\d+)/.exec(p) || [])[1]); asked.push(p);
+      const got = /\/jobs$/.test(p) ? { jobs: [{ id: id + 70 }] } : /annotations$/.test(p) ? said[id - 70] || [] : { workflow_runs: runs }; return { ok: got !== 'none', status: 502, json: async () => got }; } }); const r = await it.nights('it.yml', T, 5); return [r.last && [r.last.at.slice(8, 10), r.last.ok, r.last.says, r.last.page.slice(-1)], r.since.slice(8, 10), r.page.slice(-1), asked.length, asked[0]]; };
+  const first = '/actions/workflows/it.yml/runs?branch=main&event=schedule&status=completed&per_page=5', well = [line('notice', 'It', 'All 7 work')], quit = line('failure', '', 'Process completed with exit code 1.', '.github');
+  is(await night([run(1), run(0)], { 1: well }), [['31', true, '', '1'], '30', '1', 3, first]); is(await night([]), [null, '', '', 1, first]);
+  is(await night([run(1, 'failure'), run(0)], { 1: [line('failure', 'The bar stands at the foot', 'it does\n not'), line('warning', 'x', 'y', '.github'), quit], 0: well }), [['31', false, 'The bar stands at the foot: it does not', '1'], '30', '1', 3, first]);
+  is(await night([run(1), run(0)], { 0: well }), [['30', true, '', '0'], '30', '1', 5, first], 'a night on which nothing was ready said nothing'); is((await night([run(1, 'failure')], { 1: [quit] })).slice(0, 3), [null, '31', '1'], 'nor did one that was cut off');
+  await assert.rejects(night([run(1)], { 1: 'none' }), /502/, 'and where GitHub does not say, it is not guessed'); n++;
+}
+(async () => { await nightly(); if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG); console.log('the updates of the site: ' + n + ' tests passed'); })().catch(e => { console.error(e); process.exit(1); });
 async function whole(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url, max: 3 }), q = async (sql, args) => (await pool.query(sql, args)).rows;
   try {

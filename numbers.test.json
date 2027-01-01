@@ -544,6 +544,7 @@
  "CharactersInASignature": 120,
  "CharactersOfADrawnSignature": 4400,
  "MinutesAStartMayTake": 10,
+ "DaysWithoutAnIPhone": 7,
  "MinutesBeforeAFailureIsTold": 3,
  "MinutesBeforeAFailureIsCheckedAgain": 5,
  "MinutesBeforeAllIsWell": 60,

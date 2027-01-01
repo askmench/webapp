@@ -2094,6 +2094,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
     path: apiv1.BASE + (e.path === '/' ? '' : e.path) + (e.key === 'APISearch' ? '?q=mench' : ''), needs: e.needs }; }); },
   sites: async () => (await loadSites()).map(s => ({ handle: s.handle, name: s.name || s.handle, cover: s.cover || '', about: '', host: hostsOf(s)[0] })),
   // the services outside: each is asked whether it is there, and nothing is sent through it
+  iphone: () => (process.env.RENDER_GIT_REPO_SLUG === updates.REPO ? outside('how the left menu did on an iPhone', () => updates.nights(healthOf.IPHONE.file, healthOf.IPHONE.tool)) : null),
   email: () => outside('email', async () => {
     const via = await awsOf(HOME.id).catch(() => null), by = via ? via.conn.handle : '';
     if (!via) return { set: false };

@@ -1,0 +1,102 @@
+// https://mench.com/@3904759 Left Menu
+// The left menu, pressed through in Safari on an iPhone. What Mench is, in full: https://mench.com/about
+//
+//   node tools/iphone.js begin <the address of a driver> [the number of a simulator]      a session with Safari on that iPhone, kept for the next line
+//   node tools/iphone.js press <the address of a site> <a file its log is written to>      a new Mench (the app Fork) that nobody joined yet: its first person signs up, and so becomes its administrator
+//
+// What a person does with the menu on a phone is done here with a finger, on the screen of an iPhone as Apple's simulator draws it: the bar at the foot, its strip moved sideways, a page opened from it, the whole menu
+// pulled up, and the window that changes it. GitHub does this every night (.github/workflows/iphone.yml), and Test Cases says what did not work (@TestMenuOnAnIPhone). Safari is spoken to as every browser can be, by
+// the WebDriver of the W3C, so the same runs in Chrome: node tools/iphone.js begin http://127.0.0.1:9515 chrome
+'use strict';
+const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf', WAIT = 20000, sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// What the driver says where the iPhone, and not the page, is what is missing (the W3C's own codes). It is no fault of the menu: nothing more is tried, and nothing is said of it
+const GONE = new Set(['invalid session id', 'session not created', 'no such window']), gone = e => Object.assign(e, { gone: true });
+
+/** A browser, by the address of its driver and the session that was begun there @param {{ at: string, id?: string, is?: any }} held @param {any} [wants] what it has to be, where no session was begun yet */
+async function browser({ at, id, is }, wants) {
+  const ask = async (method, path, body) => { let x; try { x = await (await fetch(at + path, { method, headers: { 'content-type': 'application/json' }, body: method === 'POST' ? JSON.stringify(body || {}) : undefined, signal: AbortSignal.timeout(180000) })).json(); } catch (e) { throw gone(new Error('the iPhone does not answer: ' + e.message)); }
+    if (x.value && x.value.error) { const e = new Error(x.value.error + ': ' + String(x.value.message).split('\n')[0]); throw GONE.has(x.value.error) ? gone(e) : e; } return x.value; };
+  if (!id) ({ sessionId: id, capabilities: is } = await ask('POST', '/session', { capabilities: { alwaysMatch: wants } }));
+  const on = (method, path, body) => ask(method, '/session/' + id + path, body);
+  const run = (js, ...args) => on('POST', '/execute/sync', { script: js, args });
+  /** what `js` says, once it says something */
+  const until = async (what, js, ...args) => { const t0 = Date.now(); for (let last = null; ;) { try { const v = await run(js, ...args); if (v) return v; last = null; } catch (e) { if (e.gone) throw e; last = e; } if (Date.now() - t0 > WAIT) throw new Error(what + (last ? ' (' + last.message + ')' : '')); await sleep(200); } };
+  // one finger: down at the first place, over the others, and up. Where the browser takes one of them for no place on its screen the finger is lifted, so that the next one begins anew
+  const finger = async (places, ms = 0) => { const [a, ...rest] = places.map(p => ({ x: Math.round(p.x), y: Math.round(p.y) }));
+    await on('POST', '/actions', { actions: [{ type: 'pointer', id: 'finger', parameters: { pointerType: 'touch' }, actions: [{ type: 'pointerMove', duration: 0, origin: 'viewport', ...a }, { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 60 }, ...rest.map(p => ({ type: 'pointerMove', duration: ms / rest.length, origin: 'viewport', ...p })), { type: 'pointerUp', button: 0 }] }] }).catch(async e => { await on('DELETE', '/actions').catch(() => {}); throw e; }); };
+  return { at, id, is, run, until, finger, go: url => on('POST', '/url', { url }), cookie: (name, value) => on('POST', '/cookie', { cookie: { name, value, path: '/', httpOnly: true, secure: false } }), picture: () => on('GET', '/screenshot'), end: () => on('DELETE', '') };
+}
+
+// what is read of the page as it stands. `menu`: the bar and its strip; each entry by where it leads, and how much of it is in sight
+const READS = {
+  // the first of these that is in sight, brought into the middle of what it scrolls in where it is not
+  box: `const all = [...document.querySelectorAll(arguments[0])].filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && !e.disabled), e = all[0]; if (!e) return null; let r = e.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) { e.scrollIntoView({ block: 'center' }); r = e.getBoundingClientRect(); }
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, left: r.left, right: r.right, top: r.top, bottom: r.bottom, tall: innerHeight, says: (e.closest('li') || e).textContent.trim() };`,
+  bar: `const bar = document.getElementById('tabbar'), strip = document.getElementById('tabstrip'); if (!bar || !strip || !strip.children.length) return null;
+    const b = bar.getBoundingClientRect(), s = strip.getBoundingClientRect(), side = e => e.getBoundingClientRect().left, view = window.visualViewport ? visualViewport.height : innerHeight, seen = e => { const r = e.getBoundingClientRect(); return Math.max(0, Math.min(r.right, s.right, innerWidth) - Math.max(r.left, s.left)) / r.width; };
+    return { foot: Math.round(view - b.bottom), wide: innerWidth, over: document.documentElement.scrollWidth - innerWidth, from: s.left, always: [...bar.children].filter(e => e !== strip && e.offsetWidth).sort((a, b) => side(a) - side(b)).map(e => ({ own: /^\\/@/.test(e.getAttribute('href')), makes: e.hasAttribute('data-compose'), left: side(e), right: e.getBoundingClientRect().right, w: e.getBoundingClientRect().width })), moved: strip.scrollLeft,
+      room: strip.scrollWidth - strip.clientWidth, icons: [...strip.querySelectorAll('a')].map(e => ({ href: e.getAttribute('href'), w: e.getBoundingClientRect().width, seen: Math.round(seen(e) * 100) / 100, x: e.getBoundingClientRect().left + e.offsetWidth / 2, y: e.getBoundingClientRect().top + e.offsetHeight / 2, here: e.getAttribute('aria-current') === 'page' })) };`,
+  sheet: `const s = document.getElementById('msheet'), w = document.getElementById('mswrap'); if (!s || !w || !w.classList.contains('on')) return null; const r = s.getBoundingClientRect(); if (Math.abs(r.bottom - innerHeight) > innerHeight / 3 || getComputedStyle(s).visibility === 'hidden') return null;
+    return { top: r.top, left: r.left, right: r.right, wide: innerWidth, rows: [...s.querySelectorAll('.mslist a')].map(e => { const b = e.getBoundingClientRect(); return { href: e.getAttribute('href'), name: e.textContent.trim(), x: b.left + b.width / 2, y: b.top + b.height / 2 }; }) };`,
+  page: "const m = document.getElementById('main'); return location.pathname === arguments[0] && m && m.firstElementChild && !m.querySelector('.pageload') ? { at: location.pathname, over: document.documentElement.scrollWidth - innerWidth } : null;"
+};
+
+/** What is done, one after the other. Each gives what it found, in a few words, or throws what is wrong @param {any} b @param {string} base */
+const steps = (b, base) => {
+  let own = null;      // the menu a new member is given, as it stood before anything was changed
+  const need = (ok, wrong) => { if (!ok) throw new Error(wrong); }, bar = () => b.until('there is no bar at the foot with the entries of the menu', READS.bar), box = async (what, css) => b.until('there is no ' + what, READS.box, css), tap = async (what, css) => b.finger([await box(what, css)]);
+  const sheet = () => b.until('the whole menu did not come up', READS.sheet), gone = () => b.until('the whole menu did not go away', "return !document.querySelector('#mswrap.on')"), dialog = () => b.until('no window opened', "return !!document.querySelector('dialog[open]')"), shut = () => b.until('the window stayed open', "return !document.querySelector('dialog[open]')");
+  return [
+    { what: 'The bar stands at the foot: the apps from the left, then your own page, and New at the far right, each as wide as the next', does: async () => { const m = await bar(), [you, make] = m.always; own = own || m.icons.map(i => i.href);
+      need(Math.abs(m.foot) <= 2, 'the bar stands ' + m.foot + ' pixels from the foot of the screen'); need(m.always.length === 2 && you.own && make.makes, 'beside the apps stand not your own page and New, in this order, but ' + m.always.length + ' things: ' + JSON.stringify(m.always)); need(m.from < you.left, 'the apps do not begin at the left');
+      need(make.right <= m.wide, 'New is cut off'); const wide = [...m.icons, ...m.always].map(i => i.w), most = Math.max(...wide), least = Math.min(...wide); need(most - least < 2, 'one is ' + least + ' pixels wide and another ' + most); need(m.over <= 0, 'the page runs ' + m.over + ' pixels past the edge of the screen'); return m.icons.length + ' apps'; } },
+    { what: 'The last app in sight is cut in half, and a finger moves the strip to the others', does: async () => { const m = await bar(), cut = m.icons.find(i => i.seen > 0 && i.seen < .98); if (m.room <= 0) return 'all of them fit'; need(cut && cut.seen > .25 && cut.seen < .8, 'of the last app in sight ' + Math.round((cut ? cut.seen : 1) * 100) + '% shows');
+      const y = m.icons[0].y, x = m.always[0].left - 30; await b.finger([{ x, y }, { x: x - 90, y }, { x: x - 180, y }], 300); await sleep(700); const now = await bar(); need(now.moved > m.moved, 'the strip did not move under the finger'); return Math.round(cut.seen * 100) + '% of it shows, and the strip moved ' + Math.round(now.moved) + ' pixels'; } },
+    { what: 'A press on an app opens its page and marks it', does: async () => { const m = await bar(), to = m.icons.find(i => i.seen > .98 && !i.here && /^\/[a-z]/.test(i.href)); need(to, 'no app is whole in sight'); await b.finger([to]); const p = await b.until(to.href + ' did not open', READS.page, to.href); need(p.over <= 0, to.href + ' runs ' + p.over + ' pixels past the edge of the screen');
+      await b.until(to.href + ' is not marked in the bar', "return !!document.querySelector('#tabstrip a[aria-current=page][href=\"' + arguments[0] + '\"]')", to.href); return to.href; } },
+    { what: 'The handle on the bar brings up the whole menu, every app by its name', does: async () => { const had = (await bar()).icons.length; await tap('handle on the bar', '#tabpull'); const s = await sheet(); need(s.rows.length >= had, 'it lists ' + s.rows.length + ' entries, and the bar has ' + had); need(s.rows.every(r => r.name), 'an entry has no name'); need(s.left >= -1 && s.right <= s.wide + 1, 'it is wider than the screen');
+      const to = s.rows.find(r => /^\/[a-z]/.test(r.href) && r.y > s.top); await sleep(500); const again = (await sheet()).rows.find(r => r.href === to.href); await b.finger([again]); await b.until(to.href + ' did not open from it', READS.page, to.href); await gone(); return s.rows.length + ' entries, and ' + to.href + ' opened from it'; } },
+    { what: 'A finger pulls it up from the bar, and down again', does: async () => { const at = await box('bar', '#tabbar'), x = at.x; await b.finger([{ x, y: at.top + 12 }, { x, y: at.top - 120 }, { x, y: at.top - 320 }], 260); await sheet(); await sleep(500); const grab = await box('handle of the whole menu', '#msheet .msgrab'); const foot = Math.min(grab.y + 380, grab.tall - 8); await b.finger([grab, { x: grab.x, y: (grab.y + foot) / 2 }, { x: grab.x, y: foot }], 260); await gone(); await sleep(500); return 'up and down'; } },      // (right after a pull a press on the handle is taken for its end)
+    { what: 'In the window of the Left Menu an app is put in and the menu saved, and Reset to default takes it out', does: async () => { const was = own || (await bar()).icons.map(i => i.href), open = async () => { await tap('handle on the bar', '#tabpull'); await sheet(); await sleep(500); await tap('button that changes the menu', '#msheet .msgear'); await dialog(); await sleep(600); };
+      await open(); await tap('button that adds to the menu', 'dialog[open] .lmmore'); await sleep(700); const add = await box('app to put in', 'dialog[open] .lma [data-lmadd][aria-pressed="false"]'); await sleep(300); await tap('app to put in', 'dialog[open] .lma [data-lmadd][aria-pressed="false"]'); await sleep(500);
+      need(await b.run("const r = document.querySelector('dialog[open]').getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1"), 'the window is wider than the screen'); await tap('button Save', 'dialog[open] [data-lmsave]'); await shut();
+      const now = await b.until(add.says + ' is not in the bar', "const a = [...document.querySelectorAll('#tabstrip a')].map(e => e.getAttribute('href')); return a.length > arguments[0] ? a : null", was.length); await sleep(500);
+      await open(); await tap('button Reset to default', 'dialog[open] [data-lmreset]'); await tap('question whether you are sure', 'dialog.sheet[open] [data-yes]'); await shut(); await b.until('the menu is not as it was', "return JSON.stringify([...document.querySelectorAll('#tabstrip a')].map(e => e.getAttribute('href'))) === arguments[0]", JSON.stringify(was));
+      return now.filter(h => !was.includes(h)).join(' ') + ' in, and out again'; } },
+    { what: 'The next page begins with the menu, and no page runs past the edge of the screen', does: async () => { for (const at of ['/marketplace', '/tasks', '/messages']) { await b.go(base + at); const p = await b.until(at + ' did not open', "const m = document.getElementById('main'); return m && m.firstElementChild && !m.querySelector('.pageload') ? { over: document.documentElement.scrollWidth - innerWidth } : null"); need(p.over <= 0, at + ' runs ' + p.over + ' pixels past the edge of the screen'); await bar(); }
+      need(await b.run("try { return !!localStorage.getItem('mench.me') } catch (e) { return false }"), 'the browser keeps nothing for the next page to begin from'); return 'three pages'; } }
+  ];
+};
+/** Does them (or `all`) and says of each what it found. One that fails is done once more, on the page opened anew: what was held up for a moment is not broken, and only what fails twice is. Where the iPhone stops answering it
+    throws, and nothing is said of the menu. `failed` is told of each time, while the page still shows it @param {any} b @param {string} base */
+async function press(b, base, { log = () => {}, all = steps(b, base), failed = async () => {} } = {}) {
+  const out = [];
+  for (const [i, s] of all.entries()) {
+    const r = { n: i + 1, what: s.what, ok: false, says: '' }, first = []; out.push(r);
+    while (!r.ok && first.length < 2) try { r.says = (await s.does() || '') + (first.length ? ' (the second time. The first: ' + first[0] + ')' : ''); r.ok = true; } catch (e) {
+      if (e.gone) throw e; first.push(r.says = e.message); await failed(r, first.length).catch(() => {}); await b.go(base + '/marketplace').catch(x => { if (x.gone) throw x; }); }
+    log((r.ok ? 'ok   ' : 'NOT  ') + r.n + ' ' + r.what + ': ' + r.says);
+  }
+  return out;
+}
+/** What is said of the menu, as GitHub keeps it with the run: one line for each step that failed, or one that all of them work. Test Cases finds them by the file they name (nights in apps/6287.updates.js), so a run that
+    says neither tried nothing @param {{ what: string, ok: boolean, says: string }[]} done */
+const told = done => { const safe = t => String(t).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A'), line = (how, title, says) => '::' + how + ' file=tools/iphone.js,title=' + safe(title).replace(/:/g, '%3A').replace(/,/g, '%2C') + '::' + safe(says), wrong = done.filter(r => !r.ok);
+  return wrong.length ? wrong.map(r => line('error', r.what, r.says)) : [line('notice', 'The left menu on an iPhone', 'All ' + done.length + ' work')]; };
+module.exports = { browser, steps, press, told, READS, ELEMENT };
+
+/* ---------- by itself ---------- */
+// The session is begun by itself, so that a night on which the simulator does not answer is told from one on which the menu does not do as it should
+if (require.main === module) (async () => {
+  const fs = require('fs'), os = require('os'), path = require('path'), [does, one, two] = process.argv.slice(2), HELD = path.join(os.tmpdir(), 'mench.iphone.json'), OUT = path.join(os.tmpdir(), 'iphone');
+  if (does === 'begin' && one) {
+    const wants = two === 'chrome' ? { browserName: 'chrome', 'goog:chromeOptions': { args: ['--headless=new', '--no-sandbox'], mobileEmulation: { deviceMetrics: { width: 390, height: 844, pixelRatio: 2, touch: true, mobile: true } } } } : { browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, ...(two ? { 'safari:deviceUDID': two } : {}) };
+    for (let i = 1; ; i++) try { const { at, id, is } = await browser({ at: one }, wants); fs.writeFileSync(HELD, JSON.stringify({ at, id, is })); return console.log('In ' + [is.browserName, is.browserVersion, is.platformName, is['safari:deviceName']].filter(Boolean).join(' ') + '.'); } catch (e) { console.log('No session: ' + e.message); if (i === 4) throw e; await sleep(20000); }
+  }
+  if (does !== 'press' || !two) { console.error('node tools/iphone.js begin <the address of a driver> [a simulator], then node tools/iphone.js press <the address of a site> <the file its log is written to>'); process.exit(1); }
+  const b = await browser(JSON.parse(fs.readFileSync(HELD, 'utf8'))), first = process.env.MENCH_COOKIE ? { cookie: process.env.MENCH_COOKIE } : (await require('./proof').people(one, two).join('first@example.com', 'First Person', 'FirstPerson')).head, [name, value] = first.cookie.split(/=(.*)/s); fs.mkdirSync(OUT, { recursive: true });
+  await b.go(one + '/about'); await b.cookie(name, value); await b.go(one + '/marketplace');
+  const done = await press(b, one, { log: l => console.log(l), failed: async (r, time) => fs.writeFileSync(path.join(OUT, r.n + '.' + time + '.png'), Buffer.from(await b.picture(), 'base64')) }); await b.end().catch(() => {});
+  for (const l of told(done)) console.log(l); process.exit(done.every(r => r.ok) ? 0 : 1);
+})().catch(e => { console.error(e.message); process.exit(e.gone && process.argv[2] === 'press' ? 0 : 1); });

@@ -73,12 +73,22 @@ module.exports = ({ q, pool, pub, home, bosses, client, models, fetch: ask$ = gl
     if (now.length === next.length) whole = sha; log(now.length + ' updates written, ' + (next.length - now.length) + ' to go');
     return now.length ? now.length + (now.length === 1 ? ' update written' : ' updates written') : '';
   }
+  /** What the last night said that tried something: { last: { at, ok, says, page } or null, since: the day of the oldest that was looked at, page: the newest }. A night speaks through the lines its tool leaves with the run (annotations that
+      name the tool's file): what did not work, each with its title, or that all of it does. One that left none tried nothing, and the one before it is asked @param {string} file its workflow @param {string} tool @param {number} [back] how many are looked at */
+  async function nights(file, tool, back = 10) {
+    const ask = await asker(), runs = ((await ask('/actions/workflows/' + file + '/runs?branch=main&event=schedule&status=completed&per_page=' + back)) || {}).workflow_runs || [];
+    for (const r of runs) for (const job of ((await ask('/actions/runs/' + r.id + '/jobs')) || {}).jobs || []) {
+      const lines = ((await ask('/check-runs/' + job.id + '/annotations')) || []).filter((/** @type {any} */ a) => a.path === tool), wrong = lines.filter((/** @type {any} */ a) => a.annotation_level === 'failure'); if (!lines.length) continue;
+      return { last: { at: r.created_at, ok: !wrong.length, page: r.html_url, says: wrong.map((/** @type {any} */ a) => (a.title + ': ' + a.message).replace(/\s+/g, ' ').slice(0, 200)).slice(0, 3).join('; ') }, since: runs[runs.length - 1].created_at, page: runs[0].html_url };
+    }
+    return { last: null, since: runs.length ? runs[runs.length - 1].created_at : '', page: runs.length ? runs[0].html_url : '' };
+  }
   /** What changed in one entity, the newest first: [{ hashtag, title, at }] @param {number} id */
   async function of(id) {
     const app = N(await born.idOf(q, APP)) || 0; if (!app || !LINE.id('changed')) return [];
     return (await mench.links(q, { with: { p: 'intent_in' }, entity_in: id, entity_type: MENTION, entity_creator: home(), entity_out: mench.NONE, intent_out: mench.NONE, value: LINE.changed, given: { app } }, `p.hashtag, ${TITLE_PLAIN('p.body')} AS title, (SELECT s.value FROM mench.active_links s WHERE s.intent_in = l.intent_in AND s.entity_in = :app AND s.entity_creator = l.entity_creator LIMIT 1) AS made`, 'l.id DESC', MOST.shown))
       .map(r => ({ hashtag: r.hashtag, title: r.title, at: String(r.made || '').slice(0, 16).replace(' ', 'T') + 'Z' }));
   }
-  return { look, of, LINE };
+  return { look, of, nights, LINE, REPO };
 };
-Object.assign(module.exports, { read, whose, LINE });
+Object.assign(module.exports, { read, whose, LINE, REPO });
