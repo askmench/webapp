@@ -44,6 +44,11 @@ jobs:
           for i in $(seq 1 18); do curl -fsS https://mench.com/fork.sql 2>/dev/null | head -c 2000 | grep -q "from build ${COMMIT:0:7}" && break; sleep 10; done
           curl -fsS --retry 5 --retry-all-errors --retry-delay 10 -o /tmp/mench.sql https://mench.com/fork.sql
           sed -n '1,5p' /tmp/mench.sql
+          # Where somebody pushed again meanwhile, mench.com runs that code, and what it gives out is in words this one may not know yet. So what is tried then is the code it runs
+          BUILD=$(head -c 2000 /tmp/mench.sql | grep -o 'from build [0-9a-f]*' | cut -d' ' -f3 || true)
+          if [ -n "$BUILD" ] && [ "$BUILD" != "${COMMIT:0:7}" ] && git fetch -q --depth=100 origin main && git merge-base --is-ancestor "$COMMIT" "$BUILD"; then
+            git checkout -q "$BUILD"; npm ci --silent; echo "mench.com runs $BUILD by now, which holds this push too: that one is tried"
+          fi
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f /tmp/mench.sql > /dev/null
       - name: start it as a host does, where nothing stands in for what is not there      # (on a developer's machine, as below, a test's own numbers do)
         run: |
