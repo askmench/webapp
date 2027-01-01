@@ -6,7 +6,7 @@ Any number of sites share one Mench. These apps open one, let people in, and say
 
 ## Put a site of your own on a domain you own
 
-Type a domain you own, and a site of yours opens there.
+Type a domain you own, and a site of yours opens there. It is a project too, so a new one is for members who were given it, as Superpowers says.
 
 - Mench reads who keeps the domain, says in plain words what to set there, and watches until it points here. The certificate comes by itself.
 - Say what the site is for, and it starts with the menu such a site needs. You see it as it will open while you answer.
@@ -61,6 +61,7 @@ Fork hands you a new Mench as one file: its apps, its menus, its words and its t
 - Nobody's data is in it: no member, no project, no key, no private value, and nothing a member wrote for themself.
 - Let Render do it: one press there makes the database, fills it and starts the code, in an account of your own. Or load the file into an empty database yourself and run the code, which is open.
 - The first person to join is its administrator. As long as no email goes out from it, the code they join with stands in the log of its server.
+- Whoever signs up there starts projects and connects apps by themselves, until its administrator keeps that to some in Superpowers.
 - From then on it is yours, and goes its own way.
 
 #TakeACopyToStartYourOwn @fork

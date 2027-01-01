@@ -332,6 +332,7 @@ A payout has as many days to arrive as the rule of its channel gives it. On the 
 A project is a company, a crew, a client or a site: people, their tasks, and the connections they share.
 
 - Projects stand in a tree, up to five levels deep. You find them in the app Projects and in the first tab of People: the same page in both.
+- New ones are started by members who were given it, as Superpowers says.
 - Whoever runs a project runs every project under it. They rename it, add people and take them out, let in who asks, and sort what is in it. A member sees all of it, and changes nothing about the project itself.
 - An intent kept to a project is read by its people, by those of the projects above it, and by those of the projects under it, unless it says only this project.
 - A connection can belong to several projects, and their people read what it brings in.
@@ -580,7 +581,7 @@ An agent does one kind of work for whoever asks it: it answers your guests, plan
 - Adopt it with one press, for yourself or for a project you run. Nothing is copied: what its maker improves is yours the same day. Switch a part off, or put your own in its place. When the original of a part you changed gets better, you see both and keep one.
 - Each part says who wrote it and who improved it, and what an answer was told says whose skills it went by.
 - Its page says what it works with and what for: the apps, the connections, the skills, and the other agents it asks. Each is a link on Mench, so it can be followed from either side.
-- It looks things up at once. Ask for numbers, such as which channel leaves the most, and it draws them as a chart. What it would change it proposes, and nothing happens before you press yes. Or say for each app how far it may go: it only looks, it drafts, it asks first, or it does it at once. What goes out through a connection, a payment, a deletion and a signature always ask you.
+- It looks things up at once. Ask for numbers, such as which channel leaves the most, and it draws them as a chart. Ask for numbers, such as which channel leaves the most, and it draws them as a chart. Ask for numbers, such as which channel leaves the most, and it draws them as a chart. What it would change it proposes, and nothing happens before you press yes. Or say for each app how far it may go: it only looks, it drafts, it asks first, or it does it at once. What goes out through a connection, a payment, a deletion and a signature always ask you.
 - Press Find what disagrees, and an AI model of yours names the rules and skills of an agent that cannot both be kept, with the case in which they clash.
 - It is told what bears on your question in full, and the titles of the rest, which it opens where it needs them. So an answer costs less.
 - It keeps a notebook for you, so that it goes on where it stood. You can read it and rewrite it.
@@ -1869,7 +1870,7 @@ A site can open on a page that shows what Genie does and lets a visitor try it, 
 
 - A visitor picks a request of a guest, or types one, and sees every step of it until nothing is left to do.
 - They try each app of the menu, choose a rule and see the answer change, look for the services they use, and see what Genie would cost them.
-- They sign up on the page: the name of their company, their email, the code that comes there, and their name. The company becomes their first project, and they go on to where their booking system is connected.
+- They sign up on the page: the name of their company, their email, the code that comes there, and their name. The company becomes their first project. Whoever was given it, as Superpowers says, goes on to connect their booking system.
 - Change an intent of the tree and the page says it anew. Lead a part of it to another one and that one is on the page too.
 - To give a site this home, place it under @GenieHome. Taken out of there it has the one before.
 
@@ -1921,7 +1922,7 @@ What you connect stays yours: your account, your key, and your say in what Mench
 
 ### Connect a service, and decide what Mench may do there
 
-Connectors, in Marketplace, holds every service Mench can be connected to, by kind: booking systems, pricing, messages, email and calendars, payments, code and more. Open one to add a connection, an entity you give a name, and to see the ones you have.
+Connectors, in Marketplace, holds every service Mench can be connected to, by kind: booking systems, pricing, messages, email and calendars, payments, code and more. Open one to add a connection, an entity you give a name, and to see the ones you have. Adding one is for members who were given it, as Superpowers says. AI models are connected by everybody, each with a key of their own.
 
 - For each kind of thing it holds, you say what Mench may do: nothing, read, or read and write. Connecting by itself changes nothing at the service.
 - Each of them can be connected. One that nobody connected before takes 10 to 15 minutes: an AI model of yours finds out how it is asked, on your own key, it is tried with what you pasted, and you are emailed once it is connected. Where you have connected none, one of somebody who lets theirs do this for others is asked, at no cost to you.
@@ -2275,7 +2276,7 @@ Any number of sites share one Mench. These apps open one, let people in, and say
 
 ### Put a site of your own on a domain you own
 
-Type a domain you own, and a site of yours opens there.
+Type a domain you own, and a site of yours opens there. It is a project too, so a new one is for members who were given it, as Superpowers says.
 
 - Mench reads who keeps the domain, says in plain words what to set there, and watches until it points here. The certificate comes by itself.
 - Say what the site is for, and it starts with the menu such a site needs. You see it as it will open while you answer.
@@ -2330,6 +2331,7 @@ Fork hands you a new Mench as one file: its apps, its menus, its words and its t
 - Nobody's data is in it: no member, no project, no key, no private value, and nothing a member wrote for themself.
 - Let Render do it: one press there makes the database, fills it and starts the code, in an account of your own. Or load the file into an empty database yourself and run the code, which is open.
 - The first person to join is its administrator. As long as no email goes out from it, the code they join with stands in the log of its server.
+- Whoever signs up there starts projects and connects apps by themselves, until its administrator keeps that to some in Superpowers.
 - From then on it is yours, and goes its own way.
 
 #TakeACopyToStartYourOwn @fork

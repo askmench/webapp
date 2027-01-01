@@ -1,6 +1,6 @@
 # Connect a service, and decide what Mench may do there
 
-Connectors, in Marketplace, holds every service Mench can be connected to, by kind: booking systems, pricing, messages, email and calendars, payments, code and more. Open one to add a connection, an entity you give a name, and to see the ones you have.
+Connectors, in Marketplace, holds every service Mench can be connected to, by kind: booking systems, pricing, messages, email and calendars, payments, code and more. Open one to add a connection, an entity you give a name, and to see the ones you have. Adding one is for members who were given it, as Superpowers says. AI models are connected by everybody, each with a key of their own.
 
 - For each kind of thing it holds, you say what Mench may do: nothing, read, or read and write. Connecting by itself changes nothing at the service.
 - Each of them can be connected. One that nobody connected before takes 10 to 15 minutes: an AI model of yours finds out how it is asked, on your own key, it is tried with what you pasted, and you are emailed once it is connected. Where you have connected none, one of somebody who lets theirs do this for others is asked, at no cost to you.

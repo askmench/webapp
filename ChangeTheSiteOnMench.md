@@ -15,7 +15,7 @@ Every name, picture, menu and sentence on a page is an entity, read live. Rename
 
 ## Make an app without code
 
-Open Marketplace and press Add on its first tab, Apps. Say what it is called, what each thing in it says, and who may open it, and the app is there: a form people fill in, a list of what they wrote and its columns. Or say in your own words what you want, and an AI model of yours fills all of that in for you to read and to change.
+Making apps is for members who were given it, as Superpowers says. Open Marketplace and press Add on its first tab, Apps. Say what it is called, what each thing in it says, and who may open it, and the app is there: a form people fill in, a list of what they wrote and its columns. Or say in your own words what you want, and an AI model of yours fills all of that in for you to read and to change.
 
 Kept to a project of yours, it is there at once. For everybody it stands in Marketplace once an administrator says yes, and until then it is yours.
 
