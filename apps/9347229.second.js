@@ -63,8 +63,9 @@ module.exports = ({ q, born, law, check, ai, now = Date.now, log = () => {} }) =
         const [u] = await mench.entities(q, { named: made.by.handle }, 'id'), who = N(u.id); cost += N(made.cost) || 0; by.add(made.by.name || made.by.handle);
         for (const x of said || []) {
           if (open && x.unread && k + 1 < models.length && !silent(x.r)) { left.push({ r: x.r, text: '' }); continue; }
-          rows.push(x); if (open || !x.unread) await mench.write(q, site.id, who, LISTED, { intent_in: x.r.id, entity_out: twice, value: x.unread ? day + ' ' + x.unread : day, replaces: had.has(x.r.id) ? had.get(x.r.id).id : undefined });
-          if (x.unread) await close(x.r, x.unread); else await mench.takeBack(q, site.id, who, flagged(x.r)); if (x.other) await mench.write(q, site.id, who, LISTED, { intent_in: x.r.id, entity_out: changed, value: x.other });
+          // (that its page says nothing is written before that it was read: one that was put on the list after its last reading has its turn at once)
+          rows.push(x); if (x.unread) await close(x.r, x.unread); if (open || !x.unread) await mench.write(q, site.id, who, LISTED, { intent_in: x.r.id, entity_out: twice, value: x.unread ? day + ' ' + x.unread : day, replaces: had.has(x.r.id) ? had.get(x.r.id).id : undefined });
+          if (!x.unread) await mench.takeBack(q, site.id, who, flagged(x.r)); if (x.other) await mench.write(q, site.id, who, LISTED, { intent_in: x.r.id, entity_out: changed, value: x.other });
         }
       } catch (e) { if (!(e instanceof pub.Say)) log('[law] rules were not held beside their pages: ' + String(e && e.message).slice(0, 200)); trouble.push(e instanceof pub.Say ? e.message : Sx('SayItDidNotWorkThisTime8w9g', "it did not work this time")); }
       return left;
