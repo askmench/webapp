@@ -1153,9 +1153,10 @@ body.lit .railtools button:hover, body.lit .railtools button:focus-visible { bac
   .head.few h1 > .btn { width: 32px; padding: 0; justify-content: center; } .head.few h1 > .btn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }      /* on a phone it is its plus alone */
   .head.few:has(.apptabs > a:nth-of-type(4)) .apptabs { padding-left: 5px; }      /* (on a line of their own, which begins where the name does) */
 }
-/* three tabs and more take more of that line: the buttons are their icons sooner, the second one first */
-@media (max-width: 1060px) { .head.few:has(.apptabs > a:nth-of-type(3)) h1 > .btn ~ .btn { width: 32px; padding: 0; justify-content: center; } .head.few:has(.apptabs > a:nth-of-type(3)) h1 > .btn ~ .btn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
-@media (max-width: 800px) { .head.few:has(.apptabs > a:nth-of-type(3)) h1 > .btn { width: 32px; padding: 0; justify-content: center; } .head.few:has(.apptabs > a:nth-of-type(3)) h1 > .btn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+/* three tabs and more take more of that line: they stand closer in a narrower window, and the buttons are their icons sooner, the second one first. Measured with the widest letters a site here is set in */
+@media (min-width: 691px) and (max-width: 1100px) { .head.few:has(.apptabs > a:nth-of-type(3)) .apptabs a { padding-inline: 11px; } }
+@media (max-width: 1100px) { .head.few:has(.apptabs > a:nth-of-type(3)) h1 > .btn ~ .btn { width: 32px; padding: 0; justify-content: center; } .head.few:has(.apptabs > a:nth-of-type(3)) h1 > .btn ~ .btn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@media (max-width: 830px) { .head.few:has(.apptabs > a:nth-of-type(3)) h1 > .btn { width: 32px; padding: 0; justify-content: center; } .head.few:has(.apptabs > a:nth-of-type(3)) h1 > .btn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 /* on a phone three of them, and no more, stand there too, closer to each other: the first alone says its number, and on a narrow one the name goes without its icon */
 @media (max-width: 560px) {
   .head.few:has(.apptabs > a:nth-of-type(3):last-of-type) { flex-wrap: nowrap; }
@@ -1165,7 +1166,8 @@ body.lit .railtools button:hover, body.lit .railtools button:focus-visible { bac
   .head.few:has(.apptabs > a:nth-of-type(3):last-of-type) .apptabs a { padding-inline: 7px; font-size: 14px; }
   .head.few:has(.apptabs > a:nth-of-type(3):last-of-type) .apptabs a:not(:first-of-type) i { display: none; }
 }
-@media (max-width: 385px) { .head.few:has(.apptabs > a:nth-of-type(3):last-of-type) .apn > * { display: none; } }
+@media (max-width: 410px) { .head.few:has(.apptabs > a:nth-of-type(3):last-of-type) .apn > * { display: none; } }
+@media (max-width: 380px) { .head.few:has(.apptabs > a:nth-of-type(3):last-of-type) .apptabs a { padding-inline: 5px; font-size: 13.5px; } }
 
 /* A sheet, the Editor of Listings and that of an intent (SHEETS, page/shell.js): what stands over it keeps its height, on one line where it can, and the sheet has all the rest and scrolls within itself */
 body.sheets .shell { min-height: 0; }
