@@ -683,7 +683,7 @@ Every listing your connections brought in, with its size, its price, where it is
 
 - Narrow them by name, city, tag, connection, or whether Genie is on. Turn Genie on or off for one, or for all that are shown.
 - A building with several units is one line, with its units under it.
-- Open a listing from wherever it is named, and its window shows everything that is kept about it.
+- Open a listing from wherever it is named, and its window shows everything that is kept about it, and who belongs to it: its owner, its landlord, and whoever holds its license.
 - Mappings says which listings belong together: one that takes its prices from another, two listings of one home, homes under one lease, and calendars that close each other's nights. Some of it is read from the services you connected, and the rest you say yourself.
 - Editor changes many listings at once, as a spreadsheet does, over the whole screen: what each is called and says of itself, a checklist of its amenities and tags, and its custom fields. Press a cell to see all it holds and to change it, in the cell or in the field over the sheet, which you make as large as you want. Paste it into as many others as you like, or change a whole column. What you changed waits for you until you press Save, which says how many changes it sends to your booking system. It stays up to date by itself: what somebody else changes, here or in your booking system, shows about a second after it is on Mench.
 - Whoever made the connection changes its listings in Editor. An administrator can let others do it too, in Superpowers: they change the listings of the projects they are in.
@@ -718,6 +718,7 @@ Each listing with its license, as your booking system holds it: who holds it, th
 - A column each for Airbnb, Vrbo and Booking.com says whether the live page shows the numbers, shows only some of them, or shows none.
 - See at one press what has no license, what expires soon, what has expired, and what guests cannot see.
 - For a home in Vancouver, the city itself says whether its license stands, its last day and who holds it. Connect City of Vancouver Licenses in Connectors: there is nothing to paste.
+- Where your booking system does not say who holds one, it is whoever you tied to the home among License Holders, in People.
 - Change a number here, and it is sent to your booking system, where your connection may write. No number is kept here alone.
 
 - @Guesty the license each home says
@@ -731,6 +732,7 @@ For the homes you rent from a landlord: the rent, the hydro, the deposit, how to
 
 - Choose which of your listings are rented. Listings that are mapped as one rental are chosen together and are one line, with one rent and one hydro.
 - Each is one line: what it costs on the left, and on the right the last six months, with what a month left on average at the end. The last line adds them all up. Rest on a month to see how it was worked out: income, less the rent, less the hydro.
+- A landlord you tied to a home in People stands on its line, and a press on their name says how to reach them. Whoever you wrote there yourself comes into Landlords with one press.
 - The income of a month is the owner's payout of every confirmed reservation that checks in that month.
 - Only whoever made the connection, and whoever runs a project it is shared with, sees any of this and changes it.
 
@@ -741,15 +743,16 @@ For the homes you rent from a landlord: the rent, the hydro, the deposit, how to
 
 ### Know every guest, owner and colleague
 
-Everyone your booking system knows, with a tab for each kind: the people who work in it, homeowners and guests. Your teammates who have an account on Mench stand beside the people who work in it, also those your booking system does not know.
+Everyone your booking system knows, with a tab for each kind: the people who work in it, homeowners and guests. Landlords and license holders, whom no booking system names, have a tab each too. Your teammates who have an account on Mench stand beside the people who work in it, also those your booking system does not know.
 
 - It opens on Users. Before that tab stands Projects, to look after people by the project they are in: all that the app Projects does, with the number it has in your left menu.
-- One search goes through all three kinds of people, and says how many fit in each.
+- One search goes through every kind of people, and says how many fit in each.
 - Somebody with an account shows with the photo and the name of their own entity, before what your booking system has. Press the pen beside their handle to change either right there, if you may change entities.
 - Each line says what ties somebody to you: their reservations, the listings they own, stayed at or clean, and the tags of those listings.
 - Open a user to see what they log in with, their projects, the homes they clean and the tasks given to them. Their email address and phone number show only to whoever may read private values, and to whoever wrote them down.
 - What the payrolls you run pay a teammate stands in the same window: their hourly rate, what is still to be paid, and their latest payrolls with the work each pays.
-- Leads holds whoever you would like as a teammate, a homeowner or a guest next. Bring in a list from a file, or add them one by one. Say how each stands and when the next step is due: whoever is due stands first. Until it is done, that step stands in Tasks, Calendar and Today too. Finish it there, and that person waits for the next one. Whom you won stands in the tab of what they became, with all that is known of them. The projects you keep them to read them, and nobody else.
+- Leads holds whoever you would like as a user, a homeowner, a guest or a landlord next. Bring in a list from a file, or add them one by one. Say how each stands and when the next step is due: whoever is due stands first. Until it is done, that step stands in Tasks, Calendar and Today too. Finish it there, and that person waits for the next one. Whom you won stands in the tab of what they became, with all that is known of them. The projects you keep them to read them, and nobody else.
+- Whoever is a landlord, a license holder, a homeowner or a guest of yours already is added in that tab: one by one, from a list, or with one press the ones your listings name. Tick the homes that are theirs, and each of those homes names them too.
 - Let them come to you, with three pages that need no account: Join Our Team, What Would My Home Earn? and Direct Guest List. Whoever runs a project turns them on under Pages, in Leads, and gives their address away. Whoever sends one stands first among your leads, and you are told at once. What each page asks is an intent for each question: say it in other words, leave one out, or add your own.
 - The stages of a lead are yours to change: place another under @LeadStages, such as a visit to the home, and put them in the order you work in.
 - Ask an agent in Leads to find them for you: cleaners, homes whose owner may need you, guests who may come. It answers with an AI model of yours, once or every week. Only you see whom it found, and one press brings in the ones you keep.
