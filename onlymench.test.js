@@ -39,7 +39,7 @@ test('the server has two settings. What else it is told, its host says of itself
 
 test('a page keeps nothing in its browser that a member would miss in another', () => {
   const MAY = {
-    'mench.fold': 'a copy: how the left menu stood, so that the page is drawn that way at once', 'mench.theme': 'a copy: light or dark, before the page is drawn', 'mench.guide': 'a copy of the names of the Style Guide', REF_KEY: 'a copy of the names a reference completes to',
+    'mench.me': 'a copy: who is signed in here and their menu, for this very sign-in alone, so that a page stands at once while the server is busy', 'mench.fold': 'a copy: how the left menu stood, so that the page is drawn that way at once', 'mench.theme': 'a copy: light or dark, before the page is drawn', 'mench.guide': 'a copy of the names of the Style Guide', REF_KEY: 'a copy of the names a reference completes to',
     'mench.walk': 'on its way: how far a visitor went through a tree and what they answered, until they sign in from it (apps/44328.page.js)',
     'mench.invite': 'on its way: whom somebody was invited by, until they are signed in', 'mench.stay': 'on its way: the address of a stay, while its guest pays elsewhere',
     menchCompose: 'on its way: what another program hands to the window New', menchKeep: 'on its way: what the extension hands to be kept', menchLead: 'on its way: what the extension hands to Leads'

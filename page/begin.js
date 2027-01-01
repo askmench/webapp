@@ -20,11 +20,17 @@
     y0 = null;
   }, { passive: true });
   document.addEventListener('error', e => { const img = e.target; if (img.tagName === 'IMG' && img.dataset.letter) img.replaceWith(img.dataset.letter); }, true);   // a picture that is gone
-  document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (live) beat(); sync(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) return meKeep(); if (live) beat(); sync(); });
   window.addEventListener('popstate', () => { const d = $('dlg'); if (d && d.open) d.close(); backs.forEach(f => f()); render(); });
 
   const fromSnap = () => { if (/^#(compose|keep|lead)=/.test(location.hash)) late('snapFromHash'); };      // an intent started by Mench for Chrome (apps/7722704.page.snap.js)
   window.addEventListener('hashchange', fromSnap);
-  // The page is drawn once it knows who is reading. Drawn before, a member-only page showed the sign-in screen for a
-  // moment to someone who was signed in. If the answer does not come, it is drawn for a visitor.
-  (window.MENCH_ME || get('/api/me')).then(r => { ME = (r && r.entity) || null; }, () => {}).then(() => { render(); fromSnap(); });
+  /* The page is drawn once it knows who is reading: drawn before, a member-only page showed the sign-in screen for a moment to someone who was signed in. Whether anybody is signed in, the page is told as it is sent
+     (MENCH_FOR), and of a member the browser keeps what the server last said of this very sign-in. So the page and the menu stand at once, also in the minute after an update of the site, when who is reading was said
+     twenty seconds later. What the server says then takes its place: all of it is drawn again where nobody or somebody else is signed in, and else the menu, and the next beat (sync, page/current.js) reads what the page shows once
+     more. Where no answer came, or they changed something themselves while it was on its way, the next beat asks. If no answer comes and nothing was kept, the page is drawn for a visitor. */
+  { const was = meKept(), begin = () => { render(); fromSnap(); }, said = () => JSON.stringify(ME), sure = !!was || window.MENCH_FOR === 'nobody'; if (sure) { ME = was; begin(); } const had = said();
+    (window.MENCH_ME || get('/api/me')).catch(() => null).then(r => { const now = (r && r.entity) || null;
+      if (!sure) { ME = now; if (r) meKeep(); return begin(); }
+      if (r && JSON.stringify(now) === said()) return; stale = true; if (!r || said() !== had) return;
+      const other = !now || !ME || now.id !== ME.id; ME = now; meKeep(); if (other) render(); else menuDraw(route()[0]); }); }

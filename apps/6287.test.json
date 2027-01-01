@@ -100,5 +100,18 @@
 "messages": "inbox",
 "atwork": "work",
 "financials": "reconciliation?board=1"
+},
+"AppWidgetReads": {
+"reservations": "reservations/next",
+"channels": "channels/newest",
+"messages": "inbox/waiting",
+"workspaces": "spaces list",
+"goals": "goals goals",
+"loops": "loops loops",
+"drive": "drive",
+"feed": "timeline intents",
+"expenses": "expenses",
+"customagents": "customagents agents",
+"domains": "domains sites"
 }
 }

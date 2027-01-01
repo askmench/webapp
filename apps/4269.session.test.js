@@ -45,6 +45,10 @@ function world({ field = 900, now = 1800000000000 } = {}) {
     const w = world(), b = await w.browser(7, HOME); assert.deepStrictEqual([await w.s.knows(b, 7), await w.s.knows(b, 8), await w.s.knows(undefined, 7), await w.s.knows({ headers: {} }, 7)], [true, false, false, false]);
     const only = { headers: { cookie: b.headers.cookie.replace(/mench_session=[^;]*; /, '') } }; assert.strictEqual(await w.s.knows(only, 7), true); assert.strictEqual(await w.s.who(only, HOME), null); assert.strictEqual(await w.s.knows({ headers: { cookie: only.headers.cookie.replace('mench_known=7', 'mench_known=8') } }, 8), false);
   });
+  await test('a page is told which sign-in it is for by a mark that is another for each, and that says nothing of the sign-in itself', async () => {
+    const w = world(), one = await w.browser(7, HOME); w.now += 1000; const two = await w.browser(7, HOME), m = w.s.mark(one); assert.ok(/^[\w-]{16}$/.test(m), m); assert.deepStrictEqual([w.s.mark(one), w.s.mark(two) !== m, w.s.mark({ headers: {} }), w.s.mark(undefined)], [m, true, '', '']);
+    assert.ok(!one.headers.cookie.includes(m)); assert.strictEqual(await w.s.who({ headers: { cookie: 'mench_session=' + m } }, HOME), null, 'it opens nothing');
+  });
   await test('a Mench that does not hold the entity yet ends no session, and says so', async () => { const w = world({ field: 0 }), b = await w.browser(7, HOME); assert.strictEqual(await w.s.everywhere(HOME, { id: 7 }), false); assert.ok(await w.s.who(b, HOME)); });
   console.log('sessions: ' + passed + ' tests passed');
 })();

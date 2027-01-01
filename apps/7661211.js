@@ -6,7 +6,8 @@
      nine that the code reads     by the handle each was born with (READS, and DRAWN: three that their own app draws). The title of one leads to the app that stands under it, or to itself where it is an app
      a space                      its open tasks, and those of the spaces under it. Its title leads to them in Tasks
      an app without code          what its page lists (apps/7938657.js)
-     an app with code             the same as the one of the nine whose title leads to it. The page of any other is drawn by its own code, and is no list this can read: the Left Menu Editor says so (`able`)
+     an app with code             the same as the one of the nine whose title leads to it, and else the list that is read where @AppWidgetReads says: an address of the API ("inbox/waiting"). The lines are its `rows`, or what @AppWidgetLists calls them
+                                  ("loops"). It is asked for as its reader, and told how many lines are wanted (`n`). The page of any other is drawn by its own code, and is no list this can read: the Left Menu Editor says so (`able`)
      anything else                the list its own page opens on: of somebody what they wrote, of a list what stands under it, of an intent what answers it and what it leads to
 
    So a new one needs no code: place a project, a person, a list, an app or an intent there, and turn it on in the Left Menu Editor. The latest come first, as on the page they are from, and each line is read as its
@@ -21,16 +22,18 @@ const UPDATE = require('../named')({ changed: 'ChangedByAnUpdate' });      // (a
 const N = Number, DAY = 86400000, FOUR_MONTHS = 120;            // (the most a calendar reads at once: apps/44349.js)
 const DRAWN = new Set(['aichats', 'recentlycreated', 'whotofollow']);      // apps/5992479.page.js, page/menufoot.js, apps/3895642.page.js: the server says here that they are there, and how they are called
 const few = n => Math.min(50, Math.max(1, Math.round(N(n)) || 1));      // (from one line to fifty, whatever its link says: a slip of the hand makes no menu without an end)
-/** One line of a list, as a page has it: an intent by its title, an entity by its name and its picture. Null for one the reader is not shown the words of */
-const lineOf = x => !x || x.locked || x.closed ? null : x.hashtag ? { href: '/' + x.hashtag, title: x.title || '#' + x.hashtag } : x.handle ? { href: '/@' + x.handle, title: x.name || x.handle, cover: x.cover || '', handle: x.handle } : null;
+const linesOr = n => few(n || SAID.lines);
+/** One line of a list, as a page has it: an intent by its title, an entity by its name and its picture, and what an app says of something itself ({ line: 1, title, sub, count, day or at: when, and where it leads: `chat`, a conversation, or `opens`
+    and `h`, a window of the app }). Null for one the reader is not shown the words of */
+const lineOf = x => !x || x.locked || x.closed ? null : x.line ? x : x.title && x.tag ? { href: '/' + x.tag, title: x.title } : x.hashtag ? { href: '/' + x.hashtag, title: x.title || '#' + x.hashtag } : x.handle ? { href: '/@' + x.handle, title: x.name || x.handle, cover: x.cover || '', handle: x.handle } : null;
 /** some work, three at a time, in its order: a menu asks for several widgets at once, and leaves the database to others too */
 async function inTurn(all, work) { const out = [], todo = all.map((x, i) => [x, i]), next = async () => { for (let t; (t = todo.shift());) out[t[1]] = await work(t[0]); }; await Promise.all([next(), next(), next()]); return out; }
 
 /* What the server hands over: `widgetsOf`: the widgets a member has on a site (apps/3904759.js); `lists`: { entity, intent }: a page, asked for the names of its lists alone (COUNTS) or for one of them; `said`: the apps without code;
-   `placeOf`: the address of an app, by the handle it was born with, and '' for what has no page of its own; the rest is how each of the nine is read */
-module.exports = ({ q, T, LIMITS, OPEN, GRANTED, READABLE, TITLE, COUNTS, opensAny, widgetsOf, lists, said, placeOf, tasks, calendar, zones, spent, log = m => console.error(m) }) => {
+   `placeOf`: the address of an app, by the handle it was born with, and '' for what has no page of its own; `apps`: { says: of one with code, the address @AppWidgetReads says and how the list in its answer is called, read: what an address of the API answers a member }; the rest is how each of the nine is read */
+module.exports = ({ q, T, LIMITS, OPEN, GRANTED, READABLE, TITLE, COUNTS, opensAny, widgetsOf, lists, said, apps, placeOf, tasks, calendar, zones, spent, log = m => console.error(m) }) => {
   // how many lines one shows, by the handle it was born with, for the page that draws it itself; and what its link says of one that is asked for here
-  const linesOf = w => few((w && w.lines) || SAID.lines), lines = async b => linesOf((await menus.widgets(q)).find(w => w.born === b));
+  const linesOf = w => linesOr(w && w.lines), lines = async b => linesOf((await menus.widgets(q)).find(w => w.born === b));
   // the app the title of each leads to: what stands under it. { a widget's number: the handle that app was born with }
   const leads = () => made('what the titles of the widgets lead to', async () => { const all = (await menus.widgets(q)).filter(w => READS[w.born]), out = new Map();
     for (const r of all.length ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: all.map(w => w.id), entity_type: INCLUDE, alone: true }, `l.entity_in AS at, ${born.BORN('u')} AS born`, UNDER('l')) : []) if (!out.has(N(r.at))) out.set(N(r.at), r.born); return out; });
@@ -76,6 +79,11 @@ module.exports = ({ q, T, LIMITS, OPEN, GRANTED, READABLE, TITLE, COUNTS, opensA
     const got = await lists[kind](site, name, me, tab.key, '', '', { alone: true }), l = (got && got.list) || got || {}, all = [...(l.intents || []), ...(l.rows || [])].map(lineOf).filter(Boolean);
     return { total: tab.count || 0, rows: all.filter((x, i) => all.findIndex(y => y.href === x.href) === i).slice(0, lines) };
   }
+  // the list an app with code has for its widget, where Mench says one
+  async function ofApp(says, site, me, { lines }) {
+    const [path, name] = says, got = await apps.read(path, site, me, lines), all = got && Array.isArray(got[name]) ? got[name] : [];
+    return { total: N(got && got.total) || 0, rows: all.map(lineOf).filter(Boolean).slice(0, lines) };
+  }
   // Where the title of one leads, and what reads its lines: null for an app whose page is no list this can read
   async function other(w) {
     if (READS[w.born]) { const to = (await leads()).get(w.id); return { href: to ? await placeOf(to) : '', read: READS[w.born] }; }
@@ -83,7 +91,7 @@ module.exports = ({ q, T, LIMITS, OPEN, GRANTED, READABLE, TITLE, COUNTS, opensA
     const p = await spaces.now(), t = p.byId.get(w.id); if (t) return { href: (await placeOf('tasks')) + '/@' + w.handle, read: (site, me, at) => ofSpace(p, t, me, at) };
     const href = await placeOf(w.born); if (!href) return { href: '/@' + w.handle, read: (site, me, at) => ofPage('entity', w.handle, site, me, at) };
     if (said.has(w.born)) return { href, read: (site, me, at) => said.latest(me, w.born, at.lines) };
-    const to = await leads(), twin = (await menus.widgets(q)).find(x => READS[x.born] && to.get(x.id) === w.born); return twin ? { href, read: READS[twin.born] } : null;
+    const to = await leads(), twin = (await menus.widgets(q)).find(x => READS[x.born] && to.get(x.id) === w.born), says = apps.says(w.born); return twin ? { href, read: READS[twin.born] } : says ? { href, read: (site, me, at) => ofApp(says, site, me, at) } : null;
   }
   /** Whether there is anything a widget of this can show @param {any} w one of apps/3904759.js @returns {Promise<boolean>} */
   const able = async w => DRAWN.has(w.born) || !!(await other(w));
@@ -102,7 +110,7 @@ module.exports = ({ q, T, LIMITS, OPEN, GRANTED, READABLE, TITLE, COUNTS, opensA
   return { of, lines, able };
 };
 module.exports.READS = ['trendingposts', 'recentlyviewed', 'recentlysaved', 'mytasksdue', 'upcomingevents', 'aispend'];
-module.exports.DRAWN = DRAWN;
+Object.assign(module.exports, { DRAWN, linesOr });
 /* The intents that are widgets, as whoever chooses among them (`eyes`) and whoever has the menu (`me`) may both read them. `hands`: whose intents the site works by. An update of the site names the list too, as
    what it changed, and is no widget */
 module.exports.placed = ({ q, READABLE, TITLE, hands, cover }) => async (me, eyes = me) => {

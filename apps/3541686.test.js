@@ -119,9 +119,10 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     r = await inbox.list(site, me, { ids: true, state: 'all' });
     assert.deepStrictEqual(r.tags, ['T100', 'T101', 'T105', 'T102', 'T103', 'T104']);
     assert.strictEqual(r.threads, undefined);
-    // the left menu's number: every pending one, of every source
+    // the left menu's number: every pending one, of every source; and its widget, the newest of them
     assert.strictEqual(await inbox.pending(me), 3);
     assert.strictEqual(await inbox.pending(null), null);
+    const some = await inbox.waiting(me, 2); assert.deepStrictEqual([some.total, some.rows.map(x => [x.line, x.chat, x.at])], [3, [[1, 'T100', new Date((NOW - 600) * 1000).toISOString()], [1, 'T101', new Date((NOW - DAY) * 1000).toISOString()]]], 'as many as the number says, and as many lines as are wanted'); assert.ok(some.rows.every(x => x.title && typeof x.sub === 'string'));
   });
 
   // Whom a guest is called by, where they write, and what narrows the list to that
@@ -162,6 +163,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     const me = { id: 1 }, site = { id: 1 }, list = async o => { const r = await inbox.list(site, me, o); return [r.threads.map(t => t.tag), r]; };
     let [tags, r] = await list({}); assert.deepStrictEqual(tags, ['@Ana', 'T100'], 'a new review makes the conversation about the stay new, and is no row of its own'); assert.deepStrictEqual([r.pending, r.done, r.requests], [2, 2, 1]); assert.deepStrictEqual(r.threads[1].last, { act: { kind: 'review', said: '' } });
     assert.deepStrictEqual(r.sources.map(s => [s.handle, s.pending, s.done]), [['~people', 1, 0], ['~ai', 0, 1], ['~spaces', 0, 0], ['~between', 0, 1], ['G', 1, 1]]); assert.strictEqual(await inbox.pending(me), 2);
+    { const w = await inbox.waiting(me, 8); assert.deepStrictEqual([w.total, w.rows.map(x => x.chat)], [2, ['@Ana', 'T100']], 'a widget of the left menu lists what waits, their own and a connection\'s, in one order'); }
     assert.deepStrictEqual((await list({ state: 'all' }))[0], ['@Robo', '@Ana', 'T100', 'T102', '@Harbour', '@Pier'], 'a review of a stay with no conversation stands by itself, and the groups nothing was written in yet last, in the order of the spaces');
     assert.deepStrictEqual([(await list({ state: 'done' }))[0], (await list({ state: 'all' }))[1].bare, (await list({ state: 'all', source: '~between' }))[0]], [['@Robo', 'T102'], 2, ['@Bo+@Cy+@Pier']], 'such a group is not done, and what others write to each other shows where it is asked for');
     // one space: what stands in its view, and how many each would show

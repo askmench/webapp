@@ -386,6 +386,12 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   }
   // does a conversation stand in the view of a space (3541686.own.js, viewOf): one of the member's own as it says, and one a connection brought in where that connection is shared with a space in it
   const inView = (s, view) => (s.spaces || []).some(id => view.ids.has(N(id))), holds = (r, view) => !view || (r.own ? view.holds(r) : r.shared.some(id => view.ids.has(id)));
+  /** What waits for this member, the newest first, as a widget of the left menu says it (apps/7661211.js): { total, rows: whom each is with and the newest of it } of `most` lines. null while it is not known which properties Genie is on for */
+  async function waiting(me, most) {
+    const [ix, mine] = await Promise.all([index(me), ownRows(me)]); if (ix.waiting) return null; const all = [...ix.rows.filter(r => !r.folded), ...mine].filter(waits).sort((a, b) => b.last - a.last || b.no - a.no), some = all.slice(0, most), its = some.filter(r => r.own);
+    const [told, dressed] = await Promise.all([dress(me, ix, some.filter(r => !r.own), () => null), its.length ? own().dress(me, its) : []]), cards = new Map([...told, ...its.map((r, i) => [r.key, dressed[i]])]);
+    return { total: all.length, rows: some.map(r => cards.get(r.own ? r.key : r.intent)).filter(Boolean).map(t => { const last = t.last || {}; return { line: 1, chat: t.tag, title: t.called || t.title, sub: t.begun || last.text || (last.act && last.act.said) || '', at: t.time || undefined }; }) };
+  }
   // how many conversations wait for this member: every pending one, of every kind (the left menu's number for Messages)
   async function pending(me) { if (!me) return null; const [ix, mine] = await Promise.all([index(me), ownRows(me)]); return ix.waiting ? null : [...ix.rows.filter(r => !r.folded), ...mine].filter(waits).length; }      // no number while it is not known which properties Genie is on for
 
@@ -702,6 +708,6 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const tags = new Map((hit.length ? await mench.intents(q, { id: hit.map(x => x.r.intent) }, 'id, hashtag') : []).map(p => [N(p.id), p.hashtag]));
     return hit.map(({ r, names }) => ({ tag: tags.get(r.intent), time: r.last ? new Date(r.last * 1000).toISOString() : null, names, done: !r.waits })).filter(x => x.tag);
   }
-  return { list, choices, view, pending, thread, mark, act, begin, summarize, translate, translationOf, languages, setPrimary, primaryOf, index, read, found, about, opened: open, turnOf };
+  return { list, choices, view, pending, waiting, thread, mark, act, begin, summarize, translate, translationOf, languages, setPrimary, primaryOf, index, read, found, about, opened: open, turnOf };
 };
 Object.assign(module.exports, { read, endOf, happened, spoken });

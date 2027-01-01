@@ -2055,6 +2055,18 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   // The confirmed reservations that check out in the future: every guest staying now and every guest still to arrive, of the listings Genie is on for. A guest checking out today has
   // left by this reckoning, as a night count has it; a stay checked in is still a confirmed one. What Reservations counts, and what Financials adds up
   const aheadNow = (st, live, today) => [...st.objs.values()].filter(o => o.kind === 'Reservations' && day(o.f.CheckOutDate) > today && standing.sure((o.o.ReservationStatus || [])[0]) && o.rel.some(live));
+  /* For the widgets of the left menu (apps/7661211.js), of the listings Genie is on for: the confirmed stays that begin from today on, the soonest first, and the reviews that came in last. `most` lines of each, or null while what they are
+     of is still being read */
+  async function nextStays(me, most) {
+    const { st } = await begin(me); if (!st) return { none: true, rows: [] }; if (!(await ensure(st, ['listings', 'bookings']))) return null;
+    const on = await genieOf(st), today = await siteDay(), under = shownUnder(st, on), its = aheadNow(st, liveOf(st, on), today).map(o => ({ o, a: day(o.f.CheckInDate) })).filter(x => x.a >= today).sort((x, y) => x.a.localeCompare(y.a) || x.o.id - y.o.id);
+    return { rows: its.slice(0, most).map(({ o }) => { const b = bookingRow(st, o, on, under); return { line: 1, opens: 'booking', h: b.h, title: b.guest || b.code || b.h, sub: b.listing ? b.listing.t : '', day: b.in }; }) };
+  }
+  async function newestReviews(me, most) {
+    const { st } = await begin(me); if (!st) return { none: true, rows: [] }; if (!(await ensure(st, ['listings', 'bookings', 'people']))) return null;
+    const live = liveOf(st, await genieOf(st)), its = (await ratingRows(st)).filter(x => x.listing && live(x.listing)).slice(0, most);      // (the latest stands first)
+    return { rows: its.map(x => { const { b, g } = tiesOf(st, x), o = propertyOf(st, x.listing); return { line: 1, opens: 'rating', h: x.tag, title: (g && g.f.FullName) || (b && b.f.GuestName) || x.site, sub: o ? titleOf(o) : '', count: x.value }; }) };
+  }
   // The main count of an app, for the number beside it in the left menu (apps/7950527.js): null while it is still being read
   async function counts(me, what, opts = {}) {
     const { st } = await begin(me);
@@ -2250,7 +2262,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   const stats = () => ({ stores: stores.size, objects: [...stores.values()].reduce((s, x) => s + x.objs.size, 0) });
   // the connections whose imported values a member reads in the space they are in, and which kind each imported object is
   const keepersOf = async me => (await readerOf(me)).keepers;
-  return { warm, keepersOf, payouts, paces, ahead, takings, moneySaid, ownFields, saying, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, stays, fieldsSay, dayBook, guestBook, room, customGrid, genieChoices, wholeOf, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingTask, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, heldBy, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, keepersOf, payouts, paces, ahead, takings, moneySaid, ownFields, saying, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, stays, fieldsSay, dayBook, guestBook, room, customGrid, genieChoices, wholeOf, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, ratingTask, nextStays, newestReviews, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, heldBy, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 Object.assign(module.exports, { pmsSays, theirs, billed, owesOf, licenseCounts });
 module.exports.genie = { AT: GENIE_AT, get near() { return GENIE.near; }, list: genieList, told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests

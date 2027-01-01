@@ -48,6 +48,9 @@
   let chromeAt = '', chromeMenu = { drawn: false, fold: null, foot: null, now: [], std: [] };      // what Mench's list of the menu says of its fold and its foot, as last drawn
   const store = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* a browser that keeps nothing: the choice lasts the visit */ } };
   const stored = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  // Who is signed in here and their menu, as the server last said it, so that the next page begins from it (begin.js). It is kept for this very sign-in alone (MENCH_FOR), and a page nobody is signed in on throws it away
+  const meKeep = () => store('mench.me', ME && /^[\w-]{16}$/.test(window.MENCH_FOR || '') ? JSON.stringify({ for: window.MENCH_FOR, entity: ME }) : null);
+  function meKept() { if (window.MENCH_FOR === 'nobody') { store('mench.me', null); return null; } try { const k = JSON.parse(stored('mench.me')); return k && k.for && k.for === window.MENCH_FOR && k.entity && k.entity.id ? k.entity : null; } catch (e) { return null; } }
   let foldsHere = true;                                                    // whether this browser may still keep some from before they went with the member
   function foldKept(k) {
     if (!ME) return k === 'menu' ? stored('mench.fold') === '1' : undefined;
@@ -57,7 +60,7 @@
   const folded = () => !!foldKept('menu');
   /* A page is one column beside the menu, and what is left of the window stays free at its right (web/styles.css). Which apps have more is Mench's to say (WIDE, FULL and SHEETS, page/start.js). A sheet, the Editor of Listings and that of
      an intent, has the window from left to right: there the menu is its icons whatever is kept, as on a small screen, and opens over the page */
-  const railSlim = () => innerWidth <= 960 || document.body.classList.contains('sheets');
+  const railSlim = () => screenIs() !== 'wide' || document.body.classList.contains('sheets');
   /* Appearance is a field of every member's profile: Device (the default), Light or Dark. The page wears the member's
      choice; choosing in the Entity Editor shows it at once, and Save keeps it. A visitor's page is as their device is set.
      The choice is also kept in this browser, so the next visit opens in it before anything loads. */
@@ -132,7 +135,7 @@
     if (railSlim()) return railOverSet(!railOver);
     const f = !document.body.classList.contains('folded'); foldKeep('menu', f); document.body.classList.toggle('folded', f); tools(); if (!f) sugDraw(); fold2Fit(); railFit();
   });
-  /* On a tablet (691 to 960px), and beside a sheet, the menu is its icons, and one press on its arrow opens the whole of it over the page:
+  /* On a tablet, and beside a sheet, the menu is its icons, and one press on its arrow opens the whole of it over the page:
      every entry with its name and number, New, New Entity and Minimize Menu always in view. Its icons stay where they
      are; the page is dimmed and waits. A press beside it, Escape, Minimize Menu or going somewhere closes it. */
   let railOver = false, railBack = () => {};
@@ -173,7 +176,7 @@
      and always beside a first menu that is its icons; the reader's own choice is kept for each of the two, so folding or
      opening the first shows the second as they last had it that way. */
   const railWide = () => !railSlim() && !(folded() && !(chromeMenu.drawn && !chromeMenu.fold));
-  const railOpen = () => railOver || railWide(), railDraw = () => document.body.classList.toggle('folded', innerWidth > 690 && !railOpen());
+  const railOpen = () => railOver || railWide(), railDraw = () => document.body.classList.toggle('folded', !onPhone() && !railOpen());
   const fold2At = kind => kind + (railWide() ? '.wide' : '.slim');
   // The second menu's width: dragged by its edge, or moved with the arrow keys there, and kept on the member's profile
   // (@SecondMenuWidth), one width for each app.
@@ -215,7 +218,7 @@
   }, true);
   // the second menu of the page open, shown as it is kept for the first menu's way now, or as it fits: after the first is folded or opened, and as the window changes
   function fold2Fit() { const box = document.querySelector('.tasks, .mcols'), kind = !box ? '' : box.classList.contains('tasks') ? 'tasks' : 'messages'; if (kind && box.classList.contains('f2') !== fold2(kind)) fold2Set(kind, fold2(kind), false); }
-  addEventListener('resize', () => { if (railOver && (!railSlim() || innerWidth <= 690)) railOverSet(false); const f = document.body.classList.contains('folded'); railDraw(); if (f !== document.body.classList.contains('folded')) tools(); fold2Fit(); });
+  addEventListener('resize', () => { if (railOver && (!railSlim() || onPhone())) railOverSet(false); const f = document.body.classList.contains('folded'); railDraw(); if (f !== document.body.classList.contains('folded')) tools(); fold2Fit(); });
   // The first stop of the Tab key: past the menu, to the page, which would take one press for every entry
   function skipLink() {
     if (document.querySelector('.skip')) return;

@@ -24,9 +24,9 @@ const errors = require('./apps/3904955.errors')(), sayError = console.error;
 console.error = (...said) => { sayError.apply(console, said); errors.heard(...said); };
 
 /* ---------- the database ---------- */
-let pool = null, pagePool = null, workPool = null, countPool = null, slowPool = null, answerPool = null;
+let pool = null, firstPool = null, pagePool = null, ownPool = null, workPool = null, countPool = null, slowPool = null, answerPool = null;
 const COUNT_MOST = 4000;                                     // how long a count on a page may take, in milliseconds
-const reading = new (require('node:async_hooks').AsyncLocalStorage)();      // whether the work in hand answers a page that only reads (GET)
+const reading = new (require('node:async_hooks').AsyncLocalStorage)();      // what the work in hand answers, where it only reads (GET): 'first', 'page' or 'own' (laneOf, below), and '' where it is no such thing
 if (process.env.DATABASE_URL) {
   const { Pool } = require('pg');
   const url = process.env.DATABASE_URL, ssl = /render\.com/.test(url) ? { rejectUnauthorized: false } : false;
@@ -53,6 +53,13 @@ if (process.env.DATABASE_URL) {
   // another's.
   pagePool = heard(new Pool({ connectionString: url, max: 6, ssl, options, ...open, statement_timeout: 30000, connectionTimeoutMillis: 30000 }));
   applayer.track(pagePool);
+  // What a page waits for before it can draw anything has three of its own: the page itself, who is reading it, the site, what things are called and the pulse, each a few short questions.
+  // In the minute after an update of the site every open page asks for all it shows at once. Who was reading stood in line behind that, and a page stayed black for twenty seconds.
+  firstPool = heard(new Pool({ connectionString: url, max: 3, ssl, options, ...open, statement_timeout: 30000, connectionTimeoutMillis: 30000 }));
+  applayer.track(firstPool);
+  // And what this server asks itself, once it is started, has four: Test Cases opens two hundred pages in half a minute, right after every update, and nobody is to wait behind that.
+  ownPool = heard(new Pool({ connectionString: url, max: 4, ssl, options, ...open, statement_timeout: 30000, connectionTimeoutMillis: 30000 }));
+  applayer.track(ownPool);
   // What is read by whoever writes, and by what works by itself, has six more. All who write wait for Mench's one writer lock and hold a connection meanwhile. Where
   // the one who has the lock (together.js) then asked for something through those same connections, it waited for the others and they for it, until the database
   // ended it two minutes later, and nobody could write meanwhile. So no question waits behind who writes.
@@ -72,7 +79,7 @@ if (process.env.DATABASE_URL) {
 }
 const asking = (sql, args) => { const { took } = reader.getStore() || {}; return took ? took.asks(sql, args) : () => {}; };      // one more question of a page whose time was asked for (apps/6172865.timed.js)
 const asOne = a => (Array.isArray(a) && a.length > 50 && a.every(Number.isSafeInteger) ? '{' + a.join(',') + '}' : a);      // (a long list of numbers as the database reads it: left to its driver each is quoted by itself, and some lists have thirty thousand)
-const ask = async (sql, args = []) => { const at = Date.now(), via = applayer.writes(sql) ? pool : reading.getStore() ? pagePool : workPool, line = via.idleCount || via.totalCount < via.options.max ? 0 : via.waitingCount + 1;
+const ask = async (sql, args = []) => { const at = Date.now(), via = applayer.writes(sql) ? pool : { first: firstPool, page: pagePool, own: ownPool }[reading.getStore()] || workPool, line = via.idleCount || via.totalCount < via.options.max ? 0 : via.waitingCount + 1;
   const had = asking(sql, args);
   try { return (await via.query(sql, args.map(asOne))).rows; } finally { had(); if (Date.now() - at > 3000) slow(sql, Date.now() - at, line); } };      // the database itself; line: its place among the questions that waited for a connection
 // A count on a page. Nothing on a page needs it to be read, and on an entity with a great deal under it one can take minutes:
@@ -109,7 +116,7 @@ const harness = require('./apps/5705434');               // the harness as Mench
 const colors = require('./apps/7888518');                           // the colors it is drawn in, the same way
 const firstPictures = require('./apps/3898679.pictures');           // what something new looks like where nobody chose a picture
 const warns = require('./apps/7949897');                             // what is late, what ends soon and what asks to be looked at, by rules on Mench
-const memory = require('./memory'), kept = memory.use(memory({ q: ask, told: () => settled(applayer.mine()), log: line => console.log('[memory] ' + line) })), { made } = memory, q = kept.asks;
+const memory = require('./memory'), kept = memory.use(memory({ q: ask, told: () => settled(applayer.mine()), aside: work => (reading.getStore() === 'first' ? reading.run('page', work) : work()), log: line => console.log('[memory] ' + line) })), { made } = memory, q = kept.asks;
 const emoji = require('./apps/7755079')({ q, pool });      // every emoji, an entity under its group
 const { iconFor } = require('./apps/3898679.iconfor');           // an icon for a thing by its name, where no emoji is called that
 // Claims (apps/6172865.claims.js): what this server is doing that no other may do meanwhile (a loop being run, a background job that is
@@ -2680,7 +2687,8 @@ Object.assign(api, require('./apps/5736774')({ listBar, pageMenu, opensAll: () =
   importedNames, legend, linkValues, listedPrivate, lookup, merging, named, ownContact, pms, portfolio, present, privateFields,
   privateValues, q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, viewless, websiteOf, erasable: id => erasing.isPerson(id) }));      // Profile: the page of an entity
 // Left Menu Widgets: what each widget under a left menu shows (apps/7661211.js)
-const widgets = require('./apps/7661211')({ q, T, LIMITS, OPEN, GRANTED, READABLE, TITLE, COUNTS: COUNTS_ONLY, opensAny, widgetsOf: (site, me) => leftMenus.widgetsOf(site, me), lists: { entity: (...a) => api.entity(...a), intent: (...a) => api.intent(...a) }, said: { has: b => saidApps.now().has(b), latest: (...a) => saidApps.latest(...a) },
+const { linesOr } = require('./apps/7661211'), widgets = require('./apps/7661211')({ q, T, LIMITS, OPEN, GRANTED, READABLE, TITLE, COUNTS: COUNTS_ONLY, opensAny, widgetsOf: (site, me) => leftMenus.widgetsOf(site, me), lists: { entity: (...a) => api.entity(...a), intent: (...a) => api.intent(...a) }, said: { has: b => saidApps.now().has(b), latest: (...a) => saidApps.latest(...a) },
+  apps: { says: b => appStore.listsOf(b), read: async (path, site, me, n) => { const u = new URL(path, 'http://x/'), [status, out] = await readAt(u.pathname.slice(1), site, me, k => (k === 'n' ? String(n) : u.searchParams.get(k)), { headers: {}, socket: {} }); return status === 200 ? out : null; } },
   placeOf: async b => (b && hasPage(b) ? pathOf(b) : ''), tasks, calendar, zones, spent: (me, o) => ai.spent(me, o) });
 Object.assign(api, require('./apps/3895642')({ T, ai, followTypes, members, q, social, lines: () => widgets.lines('whotofollow') }));      // Who to Follow
 // A file's address as a page reads it: an encrypted one (a file of a limited intent) is read from the site the reader is on (its address on Mench names
@@ -3482,9 +3490,10 @@ const looks = req => { if (!mayLook(callerOf(req))) throw tell(429, Sx('SayTooMa
 const READS = new Map(Object.entries({
   anyone: {
     // the site, and who is reading it
-    me: async (site, me, arg, rest, req) => { const loginAs = !me || me.viaKey ? undefined : (await backOf(site, req, me).catch(() => null)) || undefined; return ({ entity: me ? { ...me, loginAs, welcomed: loginAs ? undefined : await welcomed(site, me), aiApps: (await ai.mine(me).catch(() => [])).length, hides: await ai.hiddenCounts(me).catch(() => undefined),
-      menu: await leftMenus.ofMine(site, me).catch(e => { console.error('[menu] ' + quiet(e)); return {}; }), appearance: await appearanceOf(me.id).catch(() => ''), design: await fonts.pieces(me.id).catch(() => null), discovers: await discoveryApps.of(me.id).catch(() => ''),
-      kept: await keeps.of(me).catch(() => ({})), writes: await newIntent.who(me).catch(() => ''), autos: me.viaKey ? [] : await ai.writingFeatures(me).catch(() => []) } : me }); },
+    me: async (site, me, arg, rest, req) => { if (!me) return { entity: me }; const loginAs = me.viaKey ? undefined : (await backOf(site, req, me).catch(() => null)) || undefined;
+      const said = { welcomed: loginAs ? undefined : welcomed(site, me), aiApps: ai.mine(me).then(l => l.length, () => 0), hides: ai.hiddenCounts(me).catch(() => undefined), menu: leftMenus.ofMine(site, me).catch(e => { console.error('[menu] ' + quiet(e)); return {}; }), appearance: appearanceOf(me.id).catch(() => ''),
+        design: fonts.pieces(me.id).catch(() => null), discovers: discoveryApps.of(me.id).catch(() => ''), kept: keeps.of(me).catch(() => ({})), writes: newIntent.who(me).catch(() => ''), autos: me.viaKey ? [] : ai.writingFeatures(me).catch(() => []) };
+      const at = Object.keys(said), got = await Promise.all(Object.values(said)); return { entity: { ...me, loginAs, ...Object.fromEntries(at.map((k, i) => [k, got[i]])) } }; },      // (all asked at once: every page waits for it)
     app: (site, me, arg, rest) => rest.length === 1 ? saidApps.page(onSite(me), decodeURIComponent(rest[0]), some(arg, 'space', 'before', 'for', 'form', 'done')) : rest.length ? undefined : saidApps.offers(onSite(me)),      // an app whose page is said on Mench (apps/7938657.js); with no name behind it, what the window that makes one needs
     'phone/site': site => phones.about(site),      // what a phone app is made with, and shows before anybody signs in (apps/3901682.phone.js)
     law: (site, me, arg) => (arg('updates') ? lawFound.updates(onSite(me), arg('place')) : genieLaw.get(site, onSite(me), arg)),      // how each place settles a question, two places side by side, the rules that hold some words (apps/9347229.js)
@@ -3548,6 +3557,8 @@ const READS = new Map(Object.entries({
     'intents/lacks': (site, me, arg) => told(fields.lacks(site, me, arg('of'))),      // the fields an intent does not have yet, for whoever may give it one (apps/4592.js)
     messages: (site, me, arg, rest) => { const who = decodeURIComponent(rest[0] || ''), way = some(arg, 'before', 'only');      // one conversation: a thread a connection brought in by its hashtag, and the member's own by who is in it ("@Ana+@Bo"); with neither, the chats and the talk with AI models as they were before one list held both
       return !who ? api.conversations(site, me) : /^in:/i.test(who) ? threadIn(site, me, who.slice(3), way.before, way.only) : talks.open(site, me, who.replace(/^ai:/i, ''), way).then(r => saidTasks.told(me, r, 'hashtag')); },
+    'inbox/waiting': async (site, me, arg) => ({ ok: true, ...((await inbox.waiting(me, linesOr(arg('n')))) || { loading: true, rows: [] }) }), 'reservations/next': async (site, me, arg) => ({ ok: true, ...((await portfolio.nextStays(me, linesOr(arg('n')))) || { loading: true, rows: [] }) }),      // (what three apps list as a widget of a left menu: @AppWidgetReads)
+    'channels/newest': async (site, me, arg) => { const n = linesOr(arg('n')), r = await portfolio.newestReviews(me, n), own = r && r.none ? await cleaned.mine(site, me, {}) : null; return { ok: true, ...(own ? { rows: (own.rows || []).slice(0, n).map(x => ({ line: 1, title: x.listing.t, at: x.at || undefined, count: x.rating })) } : r || { loading: true, rows: [] }) }; },      // (for whoever reads no connection: of the stays they cleaned for)
     inbox: (site, me, arg) => inbox.list(site, me, { ...some(arg, 'source', 'state', 'before', 'from', 'to', 'kind', 'listing', 'group', 'tz', 'mark', 'assignee', 'space', 'who', 'by', 'date', 'order', 'view'), ids: arg('ids') === '1' }), 'inbox/people': (site, me) => talks.near(me), 'inbox/choices': (site, me) => inbox.choices(me),      // the conversations the member's connections brought in, newest first
     'inbox/languages': (site, me) => inbox.languages(me), 'inbox/translation': (site, me, arg) => inbox.translationOf(me, some(arg, 'thread', 'to')),      // (a thread's messages as they were translated already: no AI is asked)
     'ai/writing': (site, me, arg) => ai.writingOf(me, arg('intent')),      // the answers being written at this moment, as far as each has come
@@ -4102,11 +4113,11 @@ const serve = async (req, res) => {
         }
         if (html) {                                                                   // the page itself: filled for this site, then compressed
           // the fonts and the size the reader chose, or the site's own, are in the page from its first moment
-          const reader = pool && state.mench && /mench_session=/.test(req.headers.cookie || '') ? await session.who(req, site).catch(() => null) : null;
+          const known = pool && state.mench && (/mench_session=/.test(req.headers.cookie || '') ? await session.who(req, site).then(me => ({ me }), () => null) : { me: null }), reader = known ? known.me : null;      // (null: it could not be asked)
           const looks = fontsOf.head(fontsOf.resolve(site.design, reader ? await fonts.pieces(reader.id).catch(() => null) : null));
           // what a link to this page says where it is pasted (apps/7763693.sharecard.js). A member's own page needs none of it: the page names itself once it is drawn
           const says = pool && state.mench && !reader ? await linkSays(site, u, url).catch(e => { console.error('[link] what a link says was not read: ' + quiet(e)); return null; }) : null;
-          const fillIn = { early: earlyOf(u, told), name: esc(site.name), title: esc(says && says.title !== site.name ? says.title + ' | ' + site.name : site.name), says: esc(says ? says.title : site.name), about: esc(says ? says.about : site.tagline || site.name), card: says ? sharecard.head(says, site, esc) : '',
+          const fillIn = { early: earlyOf(u, told), who: reader ? session.mark(req) : known ? 'nobody' : '', name: esc(site.name), title: esc(says && says.title !== site.name ? says.title + ' | ' + site.name : site.name), says: esc(says ? says.title : site.name), about: esc(says ? says.about : site.tagline || site.name), card: says ? sharecard.head(says, site, esc) : '',
             icon: esc(tabIcon(site)), touch: esc(isPicture(site.logo) ? sharecard.icon(site, 180) : homeIs.logo),
             site: JSON.stringify(await siteSaid(site)).replace(/</g, '\\u003c'), legend: told ? '<script src="/words.js?v=' + told.every.v + '"></script>\n' : '', mark: told ? told.of.mark : '', v: iconsV(), sheet: sheet().v, bg: colors.of('bg'), bgdark: colors.of('bg', true), design: looks, pulse: beat.v, code: pageparts.shared(), parts: told ? told.parts : JSON.stringify(pageparts.said()), first: codeOf(u, told, site), law: pool && state.mench ? await homePage.law(site).catch(e => { console.error('[home] the links to the policy and the terms were not read: ' + quiet(e)); return ''; }) : '', home: esc(Sx('SayHome', "Home")), menu: esc(Sx('SayMainMenu', "Main menu")) };
           let page$ = data.toString('utf8').replace(/\{\{([a-z]+)\}\}/g, (all, key) => key in fillIn ? fillIn[key] : all);
@@ -4130,7 +4141,12 @@ const serve = async (req, res) => {
 };
 // The passkey of a member's vault belongs to the address vault.<this site> (apps/5840354.md): no page is ever shown there, since one that was could ask for it
 const atVault = req => String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase().startsWith('vault.');
-const answer = (req, res) => atVault(req) ? void res.writeHead(404).end() : reading.run(req.method === 'GET' || req.method === 'HEAD', () => req.method === 'GET' ? kept.page(() => serve(req, res)) : serve(req, res));
+// Which connections what a request reads goes through (the pools, at the top): 'first' for what every page waits for, which is the page itself and what it asks before it draws anything, 'own' for what this server
+// asks itself once it is started, 'page' for the rest. What changes something reads as work does
+const BEFORE = new Set(['/api/me', '/api/pulse', '/api/legend', '/site.json', '/words.js']);
+const laneOf = req => { if (req.method !== 'GET' && req.method !== 'HEAD') return ''; const path = String(req.url || '').split('?')[0];
+  return state.warm && healthPass.has(String(req.headers['x-mench-health'] || '')) ? 'own' : BEFORE.has(path) || !/^\/api\/|\.[a-z0-9]{2,11}$/i.test(path) ? 'first' : 'page'; };
+const answer = (req, res) => atVault(req) ? void res.writeHead(404).end() : reading.run(laneOf(req), () => req.method === 'GET' ? kept.page(() => serve(req, res)) : serve(req, res));
 // Its port is opened once, and last: when the start is done and what everybody asks for is in memory (warmUp), when a start could not be
 // done (it says so, and is tried again), or after three quarters of a minute whatever happened
 let doors = null;

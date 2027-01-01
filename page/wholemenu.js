@@ -8,7 +8,7 @@
      it, Escape, or going somewhere puts it away. The bar stays in reach all the while. A visitor's bar is the button that
      signs in, and has no handle. */
   const whole = { open: false, hits: [], turn: 0, late: 0, id: null, on: false, y: 0, x: 0, from: 0, at: 0, went: 0, seen: 0, moved: 0, bar: false, back: () => {} };
-  const wholeCan = () => !!ME && innerWidth <= 690 && !!$('nav').children.length;
+  const wholeCan = () => !!ME && onPhone() && !!$('nav').children.length;
   // An Android phone's own Back closes what was opened over the page before it leaves the page
   const backCloses = shut => { if (!window.CloseWatcher) return () => {}; const w = new CloseWatcher(); w.onclose = shut; return () => { w.onclose = null; w.destroy(); }; };
   function wholeHandle() {                                   // the handle, there while the bar holds a member's menu; the menu drawn again while it is up
@@ -102,4 +102,4 @@
     if (on('#tabpull')) wholeSet(!whole.open, e.detail === 0); else if (on('.msgrab, .msshade')) wholeSet(false, e.detail === 0);
     else if (whole.open && on('#msheet a, #msheet [data-newentity], #msheet [data-mymenu], #tabbar a, #tabbar button')) setTimeout(() => wholeSet(false));      // it goes somewhere: the menu has done its work
   }, true);
-  addEventListener('popstate', () => { if (whole.open) wholeSet(false); }); addEventListener('resize', () => { if (whole.open && innerWidth > 690) wholeSet(false); });
+  addEventListener('popstate', () => { if (whole.open) wholeSet(false); }); addEventListener('resize', () => { if (whole.open && !onPhone()) wholeSet(false); });

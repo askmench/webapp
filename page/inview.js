@@ -86,6 +86,8 @@
     void i.offsetWidth; b.classList.add('done'); i.style.width = '100%';
     setTimeout(() => { if (!b.classList.contains('on')) { b.classList.remove('done'); i.style.width = ''; } }, 500);
   }
+  // what stands on a page until what it shows is there: the row of its tabs, where it has one, and a circle that turns
+  const waitFor = name => (ME && tabRow(name) ? appHead(APP_VIEWS[name]) : '') + '<div class="pageload" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>';
   async function render() {
     const [name, arg] = route(), mine = ++turn, said = heard = [];
     closeDd();
@@ -106,7 +108,8 @@
     const page = name + '/' + on.toLowerCase();
     // Messages draws a conversation beside its list by itself, and the list stays as it is (apps/3541686.page.js). It says false where the page has to be drawn whole
     if (views[name] && views[name].beside && drawnPage.startsWith(name + '/')) { heard = null; narrowTake(name); const own = views[name].beside(arg, mine, page); if (own) return own; heard = said; }
-    if (drawnPage && page !== drawnPage && $('main')) { $('main').innerHTML = (ME && tabRow(name) ? appHead(APP_VIEWS[name]) : '') + '<div class="pageload" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>'; tabsDrawn(); }      // (a tab that is pressed is the open one at once, and its page follows)
+    if (drawnPage && page !== drawnPage && $('main')) { $('main').innerHTML = waitFor(name); tabsDrawn(); }      // (a tab that is pressed is the open one at once, and its page follows)
+    else if (!drawnPage) setTimeout(() => { if (mine === turn && !drawnPage && !$('main').firstChild) { $('main').innerHTML = waitFor(name); tabsDrawn(); } }, 250);      // (the first page of a visit, where what it shows is a while on its way)
     const where = location.pathname + location.search, going = where !== render.where;      // the reader went somewhere: a page, or a tab of it
     if (going) pageBar(true);
     try {

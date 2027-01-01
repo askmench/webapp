@@ -10,9 +10,13 @@
      --fs. Sizes are written here plainly, in pixels: the server does the multiplying. */
   --head: var(--font); --fs: 1;
   /* The sizes Mench says (apps/3898679.sizes.js): what is written here is what they were on the day each came, and the server puts today's in its place. The left menu open and minimized, how high an entry
-     of it is with text of 15px, for a pointer and for a finger, the icons a phone's bar shows, the lists in Tasks and in Messages, and a page at the most (body, below) */
-  --menu: 225px; --slim: 76px; --entry: 25; --entry-finger: 29; --icons: 6.5; --in-tasks: 241px; --in-messages: 365px; --page: 1080px; --wider: 1280px;
+     of it is with text of 15px, for a pointer and for a finger, the icons a phone's bar shows, the lists in Tasks and in Messages, a page at the most (body, below), and the widths of a window at which the left
+     menu is the bar at the foot and at which it is its icons. No var() says those two: a sheet writes them as they are here, (max-width: 690px) and (min-width: 691px), and is sent with today's */
+  --menu: 225px; --slim: 76px; --entry: 25; --entry-finger: 29; --icons: 6.5; --in-tasks: 241px; --in-messages: 365px; --page: 1080px; --wider: 1280px; --phone: 690px; --tablet: 960px; --screen: wide;
 }
+/* which of the three a window is, for the code of the page (screenIs, page/start.js) */
+@media (max-width: 960px) { :root { --screen: tablet; } }
+@media (max-width: 690px) { :root { --screen: phone; } }
 h1, h2, h3, h4, .text .t { font-family: var(--head); }
 /* Light, dark, or as the device is set (the default): a choice the reader makes from the menu, kept in this browser */
 :root { color-scheme: light dark; }
@@ -786,8 +790,8 @@ dialog.sheet .btn.danger { background: var(--red); color: #fff; border-color: va
 .sugg h2 a { display: flex; align-items: center; gap: 7px; color: inherit; }
 .sugg ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
 .sugg li { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.sugg li a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 4px; border-radius: 10px; color: inherit; }
-.sugg li a:hover { background: var(--hover); }
+.sugg li a, .sugg li .mline { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 4px; border-radius: 10px; color: inherit; text-align: left; }
+.sugg li a:hover, .sugg li .mline:hover { background: var(--hover); }
 .sugg .av { width: 28px; height: 28px; font-size: 12px; flex: none; }
 .sugg li span:last-child { display: grid; min-width: 0; }
 .sugg b { font-size: 13.5px; }
@@ -1740,10 +1744,10 @@ p.pad:not(.hint) { padding-left: 16px; padding-right: 16px; }
 .recent h2 a { flex: 1; min-width: 0; }      /* the title, on one line: how many there are, and its name */
 .recent h2 a > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent h2 .tdots { flex: none; margin: -6px -3px -6px 0; }      /* a plus, where a widget has one, at the far right: it ends where the menu's numbers do, and makes its title no taller than the others */
-.recent li a { padding: 4px 6px 4px 4px; gap: 7px; }      /* a line's number ends there too */
-.recent li a > span:not(.av) { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
-.recent li a > span > small { display: block; }      /* what is said of it, under it */
-.recent li a > b { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }
+.recent li a, .recent li .mline { padding: 4px 6px 4px 4px; gap: 7px; }      /* a line's number ends there too */
+.recent li a > span:not(.av), .recent li .mline > span:not(.av) { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.recent li a > span > small, .recent li .mline > span > small { display: block; }      /* what is said of it, under it */
+.recent li a > b, .recent li .mline > b { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }
 .recent .av { width: 20px; height: 20px; font-size: 10px; }
 .head .hnum { margin-left: 10px; font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
 

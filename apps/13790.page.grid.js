@@ -25,7 +25,7 @@
        live           how it follows Mench while it is open (below), where it does
        words          one, all(k), none, nohit: how the window of a column calls the lines;  app, pic: whose window that is */
   const gr = { on: null, want: null, all: [], rows: [], cols: [], wide: [], left: [], at: null, to: null, open: null, bar: null, drag: null, seen: null, turn: 0, late: false, line: new Map(), wides: {}, first: 0, tall: 0, sort: -1, dir: 1 };
-  const grTouch = () => matchMedia('(pointer: coarse)').matches, GR = { LOW: 68, high: () => grTouch() ? 36 : 29, first: () => innerWidth < 690 ? 132 : 200, line: 8, side: 6 };      // LOW: the field, small; line, side: how many lines and columns are drawn beyond what is in sight
+  const grTouch = () => matchMedia('(pointer: coarse)').matches, GR = { LOW: 68, high: () => grTouch() ? 36 : 29, first: () => onPhone() ? 132 : 200, line: 8, side: 6 };      // LOW: the field, small; line, side: how many lines and columns are drawn beyond what is in sight
   const GR_LOOKS = { now: ' ednow', way: ' edway', off: ' edoff', over: ' edover' }, grTick = v => '<i class="edk' + (v ? ' on' : '') + '" data-edk></i>';      // changed and not saved, on its way, not taken, and longer than it may be
   // the column a sheet is in the order of, as its address keeps it (page/narrow.js): `-` before it, from the last to the first. Asked for before its columns are there, it waits for them (`want`)
   const grSort = on => ({ wide: null, get: () => (gr.on === on() && gr.sort >= 0 && gr.all[gr.sort] ? (gr.dir < 0 ? '-' : '') + grKey(gr.all[gr.sort]) : gr.want || ''), set: v => { gr.want = v; } });
@@ -104,13 +104,13 @@
     if (!gr.open) { grPlace(f, s.y, s.x, s.y, s.x); f.setAttribute('aria-label', [c.name, on.t(r), c.is === 'marks' ? yes(v) : String(v) || Tx('SayEmpty4l69', "empty"), ...says].join(', ')); } grTall();
   }
   /* ---------- how large the field is ---------- */
-  const grMost = () => Math.max(GR.LOW, Math.round(innerHeight * (innerWidth < 690 ? .45 : .7))), grLarge = () => gr.tall > GR.LOW + 24;
+  const grMost = () => Math.max(GR.LOW, Math.round(innerHeight * (onPhone() ? .45 : .7))), grLarge = () => gr.tall > GR.LOW + 24;
   function grTall(h) {      // h: as high as this from now on; left out, it is drawn as high as it is. Nothing is chosen, or ticks alone: one line that says so
     const box = $('edfield'), big = box && box.querySelector('[data-edbig]'); if (!box) return; if (h !== undefined) gr.tall = Math.max(GR.LOW, Math.min(grMost(), Math.round(h))); const s = grSpan();
     box.classList.toggle('none', !s); box.classList.toggle('ticks', !!s && s.c.is === 'marks'); box.classList.toggle('large', grLarge()); box.style.setProperty('--edb', Math.min(grMost(), Math.max(GR.LOW, gr.tall)) + 'px');
     const says = grLarge() ? Tx('SayMakeTheFieldSmaller', "Make the field smaller") : Tx('SayMakeTheFieldLarger', "Make the field larger"); if (big.dataset.says !== says) { big.dataset.says = says; big.title = says + ' ' + Tx('SayCtrlShiftU2v1p', "(Ctrl+Shift+U)"); big.setAttribute('aria-label', says); big.setAttribute('aria-expanded', String(grLarge())); big.innerHTML = icon(grLarge() ? 'chevron-up' : 'chevron-down'); }
   }
-  function grBig() { const to = grLarge() ? 0 : Math.round(innerHeight * (innerWidth < 690 ? .36 : .5)); grTall(to); keepSoon('field', grLarge() ? gr.tall : 0); grBody(); grSel(); const s = grSpan(); if (s) grSeen(s.y, s.x); if (grLarge() && s && !$('edfx').readOnly && !grTouch()) $('edfx').focus({ preventScroll: true }); }
+  function grBig() { const to = grLarge() ? 0 : Math.round(innerHeight * (onPhone() ? .36 : .5)); grTall(to); keepSoon('field', grLarge() ? gr.tall : 0); grBody(); grSel(); const s = grSpan(); if (s) grSeen(s.y, s.x); if (grLarge() && s && !$('edfx').readOnly && !grTouch()) $('edfx').focus({ preventScroll: true }); }
   /* ---------- changing a cell ---------- */
   // what was typed or pasted, as its column holds it: a time of day as 16:00, an amount without its sign, a day as 2027-01-31, a tick as 1 or 0
   function grFit(is, text) {

@@ -45,6 +45,14 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // at which widths of a window the left menu changes its form, and how far any size may go (apps/3898679.sizes.js)
+    { handle: 'WidthOfAPhone', name: 'Width of a Phone in Pixels', cover: 'far fa-mobile-screen-button', under: [['MenuSizes', 11, '690']], bio: 'In a window no wider than this, the {left menu} is the bar at its foot.' },
+    { handle: 'WidthOfATablet', name: 'Width of a Tablet in Pixels', cover: 'far fa-tablet-screen-button', under: [['MenuSizes', 12, '960']], bio: 'In a window no wider than this, and wider than a phone, the {left menu} is its icons, and opens over the page.' },
+    { handle: 'LeastOfEachSize', name: 'Smallest a Size May Be, in Percent', cover: 'far fa-arrow-down-short-wide', under: [['MenuSizes', 13, '50']], bio: 'No size of a menu and no width of a page goes below this share of what it was first written as. A slip of the hand, 22 in place of 225, then leaves a page on which it can be put right.' },
+    { handle: 'MostOfEachSize', name: 'Largest a Size May Be, in Percent', cover: 'far fa-arrow-up-wide-short', under: [['MenuSizes', 14, '200']], bio: 'No size of a menu and no width of a page goes beyond this share of what it was first written as. A slip of the hand, 2250 in place of 225, then leaves a page on which it can be put right.' },
+    // what an app with a page of its own shows as a widget of a left menu (apps/7661211.js)
+    { handle: 'AppWidgetReads', name: 'What the Widget of an App Lists', cover: 'far fa-rectangle-list', under: [['AppsMenus', 34]], bio: 'What {an app} listed here shows as {a widget} of {a left menu}: an address of the {API}, whose answer holds the list. Each line of it is {an intent}, {an entity} or a line the {app} makes. {An app} made without code needs no place here: it shows the latest of its list.' },
+    { handle: 'AppWidgetLists', name: 'How the List of a Widget Is Called', cover: 'far fa-rectangle-list', under: [['AppsMenus', 35]], bio: 'How the list of {an app} under @AppWidgetReads is called in the answer of its address, where it is not called rows.' },
     // what a city says of an address, for whoever weighs a home for rent (RentalListingWatcher): each is a connector that is said on Mench alone (apps/3900164.said.js), open to everyone
     { handle: 'VancouverBuildings', name: 'City of Vancouver Buildings', cover: 'far fa-city', under: [['PropertyConnectors', 40], ['PublicConnectors', 40], ['AppsForHospitality', 48]], bio: 'What the city says of an address in Vancouver: what stands there, its zoning and its age, which company rents its homes out, and whether its owner was told to put something right. Useful before you rent a home there. Nothing to sign in to and no key to paste.' },
     { handle: 'NewYorkBuildings', name: 'New York City Buildings', cover: 'far fa-city', under: [['PropertyConnectors', 41], ['PublicConnectors', 41], ['AppsForHospitality', 49]], bio: 'The two lists New York City keeps of its buildings: the ones it takes to be lawful for short stays, and the ones where none may be registered. Useful before you rent a home there. Nothing to sign in to and no key to paste.' },
@@ -188,6 +196,11 @@ module.exports = {
     { handle: 'LinesOfAPartOfYourDay', name: 'Lines of a Part of Your Day', cover: 'far fa-list', under: [['LoopLimits', 43, '5']], bio: 'How many lines each part of the email of your day shows, before it leads to all of them.' }
   ],
   /** @type {any[][]} */ links: [
+    // which apps have a list for a widget, and the ones everybody finds among the widgets of the Left Menu Editor, each off until it is turned on
+    ['AppWidgetReads', 'Reservations', 1, 'reservations/next'], ['AppWidgetReads', 'Channels', 2, 'channels/newest'], ['AppWidgetReads', 'Messages', 3, 'inbox/waiting'], ['AppWidgetReads', 'Workspaces', 4, 'spaces'], ['AppWidgetReads', 'Goals', 5, 'goals'],
+    ['AppWidgetReads', 'Loops', 6, 'loops'], ['AppWidgetReads', 'Drive', 7, 'drive'], ['AppWidgetReads', 'feed', 8, 'timeline'], ['AppWidgetReads', 'Expenses', 9, 'expenses'], ['AppWidgetReads', 'CustomAgents', 10, 'customagents'], ['AppWidgetReads', 'Domains', 11, 'domains'],
+    ['AppWidgetLists', 'Workspaces', 1, 'list'], ['AppWidgetLists', 'Goals', 2, 'goals'], ['AppWidgetLists', 'Loops', 3, 'loops'], ['AppWidgetLists', 'feed', 4, 'intents'], ['AppWidgetLists', 'CustomAgents', 5, 'agents'], ['AppWidgetLists', 'Domains', 6, 'sites'],
+    ['LeftMenuWidgets', 'Reservations', 10], ['LeftMenuWidgets', 'Channels', 11], ['LeftMenuWidgets', 'Messages', 12], ['LeftMenuWidgets', 'Workspaces', 13], ['LeftMenuWidgets', 'Goals', 14], ['LeftMenuWidgets', 'Loops', 15], ['LeftMenuWidgets', 'Drive', 16], ['LeftMenuWidgets', 'feed', 17],
     // what is switched on for a phone number is said of the number, and shown to nobody else (apps/3541686.lines.js)
     ['PrivateValues', 'PhoneAnsweredHereTextsAnsweredOnMench'], ['PrivateValues', 'PhoneAnsweredHereCallsAnsweredOnMench'], ['PrivateValues', 'PhoneAnsweredHereAnsweredOnMench'], ['PrivateValues', 'PMSAssistant'],
     // the fields there are already that hold several things of one (apps/3900164.several.js)
@@ -219,6 +232,11 @@ module.exports = {
   /** @type {any[][]} */ his: [[5704195, 'GenieAgent']],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    // (an app with a page of its own has a list for it where Mench says one: apps/7661211.js)
+    { handle: 'LeftMenuWidgets', was: 'its open tasks. An intent', now: 'its open {tasks}, of {an app} what @AppWidgetReads says. {An intent}' },
+    { intent: 'ChooseYourMenu', was: 'what others read most. An administrator adds one without code:', now: 'what others read most. {An app} can be one too: {Reservations} says who arrives next, {Reviews} shows the newest, and {Messages} what waits for you. Each is turned on or off where you change your menu. {An administrator} adds one without code:' },
+    // (the widths at which it changes its form stand in that list too: apps/3898679.sizes.js)
+    { handle: 'MenuSizes', was: 'and how much its widgets show.', now: 'how much its {widgets} show, in how wide a window it is its icons or the bar of a phone, and how far any of these may go.' },
     // an agent that looks for homes to rent checks each address with the city, and says what it would leave
     { intent: 'RentalListingWatcherPickTheHomesWorthACall', by: '', was: '- Say the rent, the bedrooms,', now: '- Check each address before you call a home good. Look up what the law of its city asks of short stays, and who may offer them. Where the city keeps a list of buildings, look the address up in it, and say what it says and which list that is. A home where short stays are forbidden counts for longer stays alone.\n- Look up what homes of its size earned with us in that city, and say what this rent would leave of it. Where that is not known, say so.\n- Say the rent, the bedrooms,' },
     { intent: 'RentalListingWatcherPickTheHomesWorthACall', by: '', was: 'homes for rent in the United States, and for how long', now: 'homes for rent in the United States, and for how long\n@GenieLaw what the law of a city asks of short stays\n@VancouverBuildings what Vancouver says of a building\n@NewYorkBuildings in which buildings of New York City short stays are lawful, and in which they are not\n@ChicagoBuildings which buildings of Chicago keep short stays out' },

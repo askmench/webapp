@@ -35,6 +35,8 @@
   // What an app's own parts alone name comes at the beginning of its code (told in pageparts.js): its words, its menus. What the page knows already stays: it may have read it anew since
   const tell = own => { for (const k of Object.keys(own)) LEGEND[k] = { ...own[k], ...LEGEND[k] }; };
   const word = handle => (LEGEND.words || {})[String(handle).toLowerCase()] || menuNode(handle);      // (an entry of a menu is named by its tree, below)
+  // Which of three this window is: 'phone', 'tablet' or 'wide'. The sheet says it, at the widths Mench has for the first two (@WidthOfAPhone, @WidthOfATablet: apps/3898679.sizes.js)
+  const screenIs = () => getComputedStyle(document.documentElement).getPropertyValue('--screen').trim(), onPhone = () => screenIs() === 'phone';
   const W = handle => (word(handle) || {}).name || handle;   // the name Mench gives it; its handle when Mench does not have it
   const ofItself = handle => (word(handle) || {}).about || '';      // what it says of itself: the first line of its description. Of a name written out here, since the page is told it of no other
   // A menu of several levels is a tree of entities on Mench (apps/7748583.js). LEGEND.tree holds each tree whole, as Mench

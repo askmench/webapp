@@ -53,9 +53,9 @@ const intents = /** @param {string} sql @returns {boolean} */ sql => {
 };
 
 /**
- * @param {{ q: Mench.Query, now?: () => number, every?: number, told?: () => any, log?: (line: string) => void }} at
+ * @param {{ q: Mench.Query, now?: () => number, every?: number, told?: () => any, aside?: (work: () => Promise<any>) => Promise<any>, log?: (line: string) => void }} at      aside: runs what is made behind whoever asked, which is no longer their own doing (server.js: it goes through no connection they wait for)
  */
-const memory = ({ q, now = Date.now, every = EVERY, told = () => {}, log = () => {} }) => {
+const memory = ({ q, now = Date.now, every = EVERY, told = () => {}, aside = work => work(), log = () => {} }) => {
   /** @type {Map<string, any>} */ const held = new Map();
   /** @type {Map<string, any>} */ const things = new Map();
   const reading = new AsyncLocalStorage(), counts = { asked: 0, read: 0, dropped: 0, made: 0 };
@@ -140,7 +140,7 @@ const memory = ({ q, now = Date.now, every = EVERY, told = () => {}, log = () =>
     const run = wait => { const by = { from: new Map(), near: of ? new Set() : null, intents: !!how, how: !!how, wait, over: false }, began = now(); m.heard = []; m.looked = false; m.tried = began;
       return m.busy = reading.run(by, async () => make()).finally(() => { by.over = true; }).then(value => { const ids = typeof of === 'function' ? of(value) : of; if (by.near) for (const id of not || []) by.near.delete(Number(id)); const brief = long && now() - began <= LONG; counts.made++; turn++;
         Object.assign(m, { value, brief, behind: behind && !brief, ends: lasts === null ? null : typeof lasts === 'function' ? lasts(value) : lasts, seen: eyes ? new Set([...eyes].map(Number)) : null, rev: m.rev + 1, from: by.from, near: ids && !brief ? by.near : null, whose: idsIn([...(ids || [])], new Set()), intents: by.intents, turn: 0, at: now(), took: now() - began, next: Math.min(...[...by.from.keys()].filter(x => x.from).map(x => Math.min(x.next, x.ends === null ? Infinity : x.at + x.ends))) }); m.stale = (m.intents && m.heard.some(x => drops(m, x))) || (!!m.seen && m.looked); }).finally(() => { m.busy = null; if (!m.rev && things.get(key) === m) things.delete(key); }); };
-    const soon = () => { if (!m.busy) run(true).catch(e => log(key + ' was not made again: ' + String(e && e.message).slice(0, 160))); };
+    const soon = () => { if (!m.busy) aside(() => run(true)).catch(e => log(key + ' was not made again: ' + String(e && e.message).slice(0, 160))); };
     m.again = () => { if (now() - m.tried >= m.took * RESTS) soon(); }; m.used = t; if (t - m.fed > 60000) { m.fed = t; for (const [h] of m.from) h.used = t; }
     if (m.rev && m.ends !== 0 && whole(m)) { const old = t - m.at; if (old > every || (m.behind && m.ends !== null && old > m.ends)) soon(); if (m.behind || m.ends === null || old <= m.ends) return give(m); m.stale = true; turn++; }
     if (m.rev && m.ends !== 0 && m.behind) { m.again(); return give(m); }

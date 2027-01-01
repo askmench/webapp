@@ -99,14 +99,15 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   const GROUPS = new Map(Object.entries(MENUS.AppStoreGroups).filter(([k]) => k !== '_').map(([k, b]) => [b.toLowerCase(), k]));
   // what else Mench says of an app by listing it: the tabs that are apps by themselves too, those that are there only while they have something (or for whoever has the key action their link names), the apps an intent that names them begins (its button Start
   // opens the app, where it leads nowhere further), those that open on an intent or on an entity, and those that are in another app now, which their link names. How the page of an app is (FULL, WIDE, SHEETS, STAYS and CURRENT in page/start.js).
-  // And which addresses of the API are its own (`calls`: a link for each, beside the one called as the app was born), and what its page reads first where that is not the one called so (`reads`)
-  const LISTS = { alone: 'TabsThatStandAlone', any: 'TabsWhileThereAreAny', begins: 'AppsAnIntentBegins', intent: 'AppsThatOpenOnAnIntent', entity: 'AppsThatOpenOnAnEntity', became: 'AppsThatBecameAnother', full: 'AppsAsWideAsTheWindow', wide: 'AppsWithAWiderPage', sheets: 'AppsThatAreASheet', stays: 'AppsThatStayOnTheirPage', current: 'AppsThatKeepThemselvesCurrent', calls: 'AppAddresses', reads: 'AppPageReads' };
+  // And which addresses of the API are its own (`calls`: a link for each, beside the one called as the app was born), what its page reads first where that is not the one called so (`reads`), and what it lists as a widget of a
+  // left menu (`lists`, and `rows`: how that list is called in the answer. apps/7661211.js)
+  const LISTS = { alone: 'TabsThatStandAlone', any: 'TabsWhileThereAreAny', begins: 'AppsAnIntentBegins', intent: 'AppsThatOpenOnAnIntent', entity: 'AppsThatOpenOnAnEntity', became: 'AppsThatBecameAnother', full: 'AppsAsWideAsTheWindow', wide: 'AppsWithAWiderPage', sheets: 'AppsThatAreASheet', stays: 'AppsThatStayOnTheirPage', current: 'AppsThatKeepThemselvesCurrent', calls: 'AppAddresses', reads: 'AppPageReads', lists: 'AppWidgetReads', rows: 'AppWidgetLists' };
   const typed = app => Object.keys(KEYS[ROWS[app].toLowerCase()] || {});
   // how the page of each app is, and which addresses are whose: nothing before Mench is read, and in a test, which has no database, what Mench said on the day this was written. `under`: what stands on a list, [{ born, value }]
   const HELD = /\.test\.js$/.test(process.argv[1] || '') ? require('./6287.test.json') : {}, onDay = h => (Array.isArray(HELD[h]) ? HELD[h].map(b => ({ born: b })) : Object.entries(HELD[h] || {}).flatMap(([b, says]) => [says].flat().map(value => ({ born: b, value }))));
   function opening(under = onDay) {
     const all = h => new Set(under(h).map(r => r.born)); return { full: all(LISTS.full), wide: all(LISTS.wide), sheets: all(LISTS.sheets), stays: all(LISTS.stays), current: all(LISTS.current),
-      reads: new Map(under(LISTS.reads).filter(r => r.value).map(r => [r.born, String(r.value).trim()])), calls: new Map(under(LISTS.calls).filter(r => r.value).map(r => [String(r.value).trim(), r.born])) };
+      ...Object.fromEntries(['reads', 'lists', 'rows'].map(k => [k, new Map(under(LISTS[k]).filter(r => r.value).map(r => [r.born, String(r.value).trim()]))])), calls: new Map(under(LISTS.calls).filter(r => r.value).map(r => [String(r.value).trim(), r.born])) };
   }
   let stand = { group: new Map(), gated: new Set(), tabs: tabsOf(Object.keys(ROWS).map(app => [app, typed(app)])), were: new Map(), alone: new Set(), any: new Map(), begins: new Set(), became: new Map(), on: { intent: new Map(), entity: new Map() }, ...opening() };
   const lookApps = async () => { stand = await made('where each app stands', async () => {
@@ -128,7 +129,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   /* The app an address of the API is the doing of, by the handle it was born with: what Mench says of the address, or of its first word, else the app that was born with that word. '' for one that is no single app's.
      FREE: what every app lives by, the way in and out and to what was set wrong, what a connection's own permissions open, what a phone app begins with, and the steps that go on while their app is closed: closing an app closes none of these, whatever Mench says */
   const FREE = new Set(['login', 'logout', 'me', 'apps', 'manage', 'intents', 'intent', 'entity', 'search', 'tree', 'context', 'pms', 'loginas/back', 'tasks/checkoutsync', 'tasks/checkoutsetup', 'phone/site', 'phone/read', 'phone/write']);
-  const callOf = path => { const first = path.split('/')[0]; return (FREE.has(path) || FREE.has(first) ? [] : [stand.calls.get(path), stand.calls.get(first), first]).find(b => b && (SCREENS.has(b) || sayings().has(b))) || ''; }, readsOf = b => stand.reads.get(b) || '';
+  const callOf = path => { const first = path.split('/')[0]; return (FREE.has(path) || FREE.has(first) ? [] : [stand.calls.get(path), stand.calls.get(first), first]).find(b => b && (SCREENS.has(b) || sayings().has(b))) || ''; }, readsOf = b => stand.reads.get(b) || '', listsOf = b => stand.lists.has(b) ? [stand.lists.get(b), stand.rows.get(b) || 'rows'] : null;
   // why an app is shut to somebody, in words, or ''. Whoever is not signed in is told to sign in, where they come to
   const shutTo = (me, b) => (!b ? '' : !isOpen(b) ? Sx('SayThisAppIsClosedForNow', "This {app} is closed for now") : me && stand.gated.has(b) && !opens(me, b) ? refused() : '');
   // whether this code draws a page for an app, by the handle it was born with; `alone`: one of its own, which a menu can lead to, and no tab of another app
@@ -304,5 +305,5 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   }
   // the apps the page draws something of: not one that is a row of tabs, or nothing but the address of a tab of an entity's page (Community, Up), and not the two the server answers itself
   const screens = () => [...SCREENS.keys()].filter(b => !ROWS[b] && !/\?tab=/.test(APP_OPEN[b] || '') && !['logout', 'json'].includes(b));
-  return { appsOnIntent, opensOn, drawn, screens, howOf, hasPage, windowOf, overOf, placeOf, hadAddress, shutTo, callOf, readsOf, lookApps, tabsNow, views, apps, store, known, skillsOf, inPlay, one, count, knows };
+  return { appsOnIntent, opensOn, drawn, screens, howOf, hasPage, windowOf, overOf, placeOf, hadAddress, shutTo, callOf, readsOf, listsOf, lookApps, tabsNow, views, apps, store, known, skillsOf, inPlay, one, count, knows };
 };

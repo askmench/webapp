@@ -86,7 +86,7 @@
     box.innerHTML = lb.items.map(opt).join('') + (says ? lbTip((m.t.name ? '<b>' + esc(m.t.name) + '</b> · ' : '') + says) : ''); box.hidden = false; form.q.setAttribute('aria-expanded', 'true');
     if (it) form.q.setAttribute('aria-activedescendant', 'lbs' + lb.at); else form.q.removeAttribute('aria-activedescendant');
     // as high as there is room for between the head of the page and the foot of the window, or the keyboard of a phone; and a line that is low in the window goes up as far as its names need
-    const on = box.querySelector('[aria-selected=true]'), seen = (window.visualViewport || {}).height || innerHeight, head = innerWidth <= 690 ? 120 : 70; box.style.maxHeight = Math.max(170, Math.min(580, seen - head - form.offsetHeight - 14)) + 'px';
+    const on = box.querySelector('[aria-selected=true]'), seen = (window.visualViewport || {}).height || innerHeight, head = onPhone() ? 120 : 70; box.style.maxHeight = Math.max(170, Math.min(580, seen - head - form.offsetHeight - 14)) + 'px';
     const over = box.getBoundingClientRect().bottom + 14 - seen, room = form.getBoundingClientRect().top - head;
     if (on) box.scrollTop = Math.max(Math.min(box.scrollTop, on.offsetTop - 4), on.offsetTop + on.offsetHeight + 52 - box.clientHeight);      // (what is picked stands clear of the sentence under the names)
     if (over > 0 && room > 0) window.scrollBy({ top: Math.min(over, room), behavior: 'smooth' });
@@ -115,7 +115,7 @@
   }
   // Once the page is drawn: the line has the caret again and the sign it had, so that one can be added after the other (not on a phone, whose keyboard would cover the list), and what was added lights up
   function lbReady() {
-    const form = lbForm(); if (!form) return; const hand = innerWidth <= 690 ? '' : lbHand; lbHand = '';
+    const form = lbForm(); if (!form) return; const hand = onPhone() ? '' : lbHand; lbHand = '';
     if (hand) { form.q.focus({ preventScroll: true }); if (hand !== ' ') { form.q.value = hand; lbStands(form); } }
     if (lbNew && lbNew.lit) { lbNew.lit = false; const row = document.querySelector('#lblist > :not(.chips, .more, .empty)'); if (row) { row.classList.add('lblit'); setTimeout(() => row.classList.remove('lblit'), 2600); } }
   }
@@ -152,7 +152,7 @@
   document.addEventListener('input', e => { const form = e.target.closest && e.target.closest('[data-lbar]'); if (form) lbTyped(form); });
   document.addEventListener('focusin', e => {
     const form = e.target.id === 'lbq' && e.target.closest('[data-lbar]'); if (!form) return; if (lbMode(form) && form.querySelector('.sug').hidden) lbSuggest(form);
-    if (innerWidth <= 690 && form.getBoundingClientRect().top > 200) setTimeout(() => form.isConnected && form.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80);      // (on a phone it goes up, so that what it finds is seen over the keyboard)
+    if (onPhone() && form.getBoundingClientRect().top > 200) setTimeout(() => form.isConnected && form.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80);      // (on a phone it goes up, so that what it finds is seen over the keyboard)
   });
   document.addEventListener('focusout', e => { const form = e.target.closest && e.target.closest('[data-lbar]'); if (form && !form.contains(e.relatedTarget)) lbShut(form); });
   document.addEventListener('keydown', e => {

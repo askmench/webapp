@@ -25,8 +25,8 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   });
 
   await test('a member has it on a phone and nowhere else; a visitor\'s bar stays the button that signs in', () => {
-    const can = (ME, w, n = 5) => vm.runInNewContext(line('wholeCan') + ';wholeCan()', { ME, innerWidth: w, $: () => ({ children: { length: n } }) });
-    assert.deepStrictEqual([can({ id: 1 }, 390), can({ id: 1 }, 690), can({ id: 1 }, 691), can(null, 390), can({ id: 1 }, 390, 0)], [true, true, false, false, false]);
+    const can = (ME, phone, n = 5) => vm.runInNewContext(line('wholeCan') + ';wholeCan()', { ME, onPhone: () => phone, $: () => ({ children: { length: n } }) });
+    assert.deepStrictEqual([can({ id: 1 }, true), can({ id: 1 }, false), can(null, true), can({ id: 1 }, true, 0)], [true, false, false, false]);
   });
 
   await test('the field finds places: apps, people, spaces and listings, then intents, and none of the site\'s own words', async () => {

@@ -58,6 +58,8 @@ module.exports = ({ admins, kept, pool, q, sign, given = async () => ({}), letIn
       return { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin, ...(admin ? {} : await given(id)) };
     } catch (e) { console.error('[session] ' + /** @type {any} */ (e).message); return null; }
   }
+  /** What tells this sign-in from any other, and opens nothing. A page is sent with it, so that it begins from what the browser kept of this very sign-in (page/begin.js) @param {any} req */
+  const mark = req => { const m = SESSION.exec(cookiesOf(req)); return m ? crypto.createHash('sha256').update('a page of ' + m[1] + '.' + m[6]).digest('base64url').slice(0, 16) : ''; };
   /** Signed out of this site on every device, this one too. One link for each site: a new one takes the place of the one before
    * @param {{ id: number }} site @param {{ id: number }} me */
   async function everywhere(site, me) {
@@ -66,5 +68,5 @@ module.exports = ({ admins, kept, pool, q, sign, given = async () => ({}), letIn
       await mench.write(run, site.id, me.id, pub.INCLUDE, { entity_in: field, entity_out: me.id, replaces: was && was.id }); });
     return true;
   }
-  return { begin, known, knows, who, over, everywhere, out: [gone('mench_session'), gone('mench_back')] };
+  return { begin, known, knows, who, mark, over, everywhere, out: [gone('mench_session'), gone('mench_back')] };
 };

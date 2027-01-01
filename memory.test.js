@@ -102,6 +102,10 @@ test('what takes long is handed out as it was while it is made anew, and rests t
   w.t += 6000; assert.strictEqual(await w.made(how), 1); await w.rest(); assert.strictEqual(await w.made(how), 2); assert.strictEqual(w.asked, 2);
   const outer = () => w.kept.made('of it', async () => '<' + await w.made(how) + '>'); assert.strictEqual(await outer(), '<2>'); w.n = 3; w.news = [9]; w.t += 7000; assert.strictEqual(await outer(), '<2>'); await w.rest(); assert.strictEqual(await outer(), '<3>', 'what is made of it has it made anew, and follows');
 });
+test('what is made anew behind whoever asked is no doing of theirs: it is run aside, and what they wait for is not', async () => {
+  const at = new (require('async_hooks').AsyncLocalStorage)(), by = []; let t = 1e6; const kept = memory({ now: () => t, q: async () => [], aside: work => at.run('behind', work) }), list = () => kept.made('list', async () => { by.push(at.getStore()); return by.length; }, { behind: true });
+  await at.run('a page', async () => { assert.strictEqual(await list(), 1); t += 400000; assert.strictEqual(await list(), 1); }); await new Promise(r => setTimeout(r, 5)); assert.deepStrictEqual(by, ['a page', 'behind']); assert.strictEqual(await list(), 2);
+});
 test('where it says so, what is quickly made follows anything that is written, and only what takes long goes by what it is about, and is handed out as it was', async () => {
   const w = liked(), how = { of: [42], long: true }; assert.strictEqual(await w.made(how), 1); w.n = 2; assert.strictEqual(await w.made(how), 1, 'nothing was written'); w.news = [999]; assert.strictEqual(await w.made(how), 2, 'whatever it was'); w.kept.touched([999]); assert.strictEqual(w.kept.counts().things, 0, 'and nothing is remembered of it');
   w.slow = 900; w.n = 3; assert.deepStrictEqual(await Promise.all([w.made(how), w.made(how)]), [3, 3]); assert.strictEqual(w.asked, 3, 'whoever comes meanwhile waits for the same'); w.n = 4; w.news = [999]; assert.strictEqual(await w.made(how), 3, 'it has nothing to do with that'); assert.strictEqual(w.asked, 3);

@@ -16,11 +16,19 @@ test('the database lets go of a server that is gone, with what it was asked', ()
   for (const m of server.matchAll(/new Pool\(\{([^}]*)\}\)/g)) assert.ok(/\boptions\b/.test(m[1]), 'this pool does not say so: ' + m[1].trim());
 });
 test('what reads never waits behind who writes, each of whom holds a connection until the writer lock is theirs, and every connection that ends is heard', () => {
-  const said = [], via = name => ({ idleCount: 1, options: {}, query: async () => { said.push(name); return { rows: [] }; } }), made = /const ask = (async \(sql, args = \[\]\) => \{[^\n]*\n[^\n]*\n[^\n]*\} \});/.exec(server); assert.ok(made, 'ask, as server.js has it'); let page = false;
-  const ask = new Function('pool', 'pagePool', 'workPool', 'reading', 'applayer', 'asking', 'asOne', 'slow', 'return ' + made[1])(via('who writes'), via('a page'), via('work'), { getStore: () => page }, require('./apps/6287.layer'), () => () => {}, a => a, () => {});
-  for (page of [true, false]) for (const sql of ['SELECT 1', ' WITH x AS (SELECT 1) SELECT * FROM x', 'SELECT mench.append($1)', 'WITH x AS (SELECT 1) SELECT mench.append(x.a) FROM x', 'SELECT mench.takedown($1)', 'INSERT INTO x VALUES (1)']) ask(sql);
+  const said = [], via = name => ({ idleCount: 1, options: {}, query: async () => { said.push(name); return { rows: [] }; } }), made = /const ask = (async \(sql, args = \[\]\) => \{[^\n]*\n[^\n]*\n[^\n]*\} \});/.exec(server); assert.ok(made, 'ask, as server.js has it'); let lane = '';
+  const ask = new Function('pool', 'firstPool', 'pagePool', 'ownPool', 'workPool', 'reading', 'applayer', 'asking', 'asOne', 'slow', 'return ' + made[1])(via('who writes'), via('what comes first'), via('a page'), via('the site itself'), via('work'), { getStore: () => lane }, require('./apps/6287.layer'), () => () => {}, a => a, () => {});
+  for (lane of ['page', '']) for (const sql of ['SELECT 1', ' WITH x AS (SELECT 1) SELECT * FROM x', 'SELECT mench.append($1)', 'WITH x AS (SELECT 1) SELECT mench.append(x.a) FROM x', 'SELECT mench.takedown($1)', 'INSERT INTO x VALUES (1)']) ask(sql);
   assert.deepStrictEqual(said, ['a page', 'a page', ...Array(4).fill('who writes'), 'work', 'work', ...Array(4).fill('who writes')]);
+  said.length = 0; for (lane of ['first', 'own', undefined]) for (const sql of ['SELECT 1', 'SELECT mench.append($1)']) ask(sql); assert.deepStrictEqual(said, ['what comes first', 'who writes', 'the site itself', 'who writes', 'work', 'who writes']);
   assert.deepStrictEqual([...server.matchAll(/(.{6})new Pool\(/g)].map(m => m[1]).filter(x => x !== 'heard('), [], 'a connection in use that the database ends, and nobody hears, ends the server');
+});
+test('what a page waits for before it draws anything stands behind no other question, and nobody behind what the site asks itself (31 December 2026: a page stayed black for 22 seconds)', () => {
+  const at = server.indexOf('const BEFORE = new Set('), src = server.slice(at, server.indexOf('\nconst answer = ', at)), state = { warm: 0 }, lane = new Function('state', 'healthPass', src + '\nreturn laneOf;')(state, new Set(['its own word'])), of = (url, more = {}) => lane({ method: 'GET', url, headers: {}, ...more });
+  for (const url of ['/', '/tasks', '/@Ann?tab=Followers', '/S0123', '/documents/about', '/api', '/api/me', '/site.json?x=1', '/api/pulse', '/api/legend?menus=1', '/words.js?v=1']) assert.strictEqual(of(url), 'first', url);
+  for (const url of ['/api/tasks', '/api/menucounts?for=tasks', '/api/meetings', '/fork.sql', '/about.md', '/manifest.webmanifest', '/app.js']) assert.strictEqual(of(url), 'page', url);
+  const own = { headers: { 'x-mench-health': 'its own word' } }; assert.deepStrictEqual([of('/api/tasks', own), of('/', own)], ['page', 'first'], 'while it starts nobody waits'); state.warm = 1;
+  assert.deepStrictEqual([of('/api/tasks', own), of('/', own), of('/api/tasks', { headers: { 'x-mench-health': 'somebody\'s' } }), of('/api/tasks', { method: 'POST' }), of('/', { method: 'HEAD' })], ['own', 'own', 'page', '', 'first']);
 });
 test('the newest link between two entities is found among the few there are, never by walking Mench back from its end', () => {
   const P = /`(SELECT(?:[^`$]|\$(?!\{)|\$\{[^}]*\})*?FROM mench\.active_links(?:[^`$]|\$(?!\{)|\$\{[^}]*\})*?ORDER BY (?:\w+\.)?id(?: \+ 0)?) DESC LIMIT 1`/g, wrong = [];
