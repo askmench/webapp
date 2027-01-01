@@ -67,7 +67,7 @@ module.exports = ({ q, pool, log = () => {}, changed = () => {} }) => {
       await mench.writeAll(run, site.id, me.id, words);
       // where each stands, and what is said of it: what is there already is read once for all of them
       const NAMED = /^@\d+$/, there = new Map(), any = new Map(), known$ = new Map(), lists = new Set(await facts.kinds(q)), each = await oneByOne.lists(q), key = (one, type, of, value) => [one, type, of, ...(NAMED.test(value || '') || (value && each.has(N(of))) ? [value] : [])].join(':');
-      for (const x of all) x.links = x.links.flatMap(l => (l.value && each.has(idOf(l.of)) && !l.value.startsWith('=@') ? oneByOne.parts(l.value) : [l.value]).map((value, i) => ({ ...l, value, instead: i ? undefined : l.instead })));
+      for (const x of all) x.links = x.links.flatMap(l => (l.value && each.has(idOf(l.of)) && !l.value.startsWith('=@') ? oneByOne.parts(l.value, each.get(idOf(l.of))) : [l.value]).map((value, i) => ({ ...l, value, instead: i ? undefined : l.instead })));
       const knows = (one, of, num) => { if (lists.has(of) && num > 0) known$.set(one, Math.min(num, known$.get(one) || num)); };
       for (const l of old.size ? await mench.links(run, { entity_out: [...old.keys()], entity_in: mench.SOME, alone: true }, 'l.id, l.entity_in, l.entity_out, l.entity_type AS type, l.value, l.num', 'l.id') : []) { there.set(key(l.entity_out, l.type, l.entity_in, l.value), l); any.set(key(l.entity_out, l.type, l.entity_in), l); knows(N(l.entity_out), N(l.entity_in), N(l.num)); }
       for (const x of all) if (!x.not) for (const l of x.links) knows(x.is, idOf(l.of), l.num);

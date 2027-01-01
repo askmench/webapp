@@ -251,7 +251,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     if (value && (value ?? '') !== (l.value ?? '')) { const no = await unique(run, N(l.entity_in), N(l.entity_out), value); if (no) throw new Say(no); }      // a value no two entities may share (apps/7660794.js)
     // what it says now is a fact that names an entity: it ties the two of them (addLink, below)
     const ties = type === INCLUDE && !kept ? await facts.typed(run, N(l.entity_in), value, N(l.entity_out)) : null; if (ties) for (const [of] of ties) await placing(run, me, of, l.entity_out);
-    const all = ties || (type === INCLUDE && !kept && value && (await oneByOne.lists(run)).has(N(l.entity_in)) ? oneByOne.parts(value) : [value]).map(says => [l.entity_in, says, num]);      // (several things typed on one link, in a list that says each by itself: onebyone.js)
+    const ones = type === INCLUDE && !kept && value ? (await oneByOne.lists(run)).get(N(l.entity_in)) : undefined, all = ties || (ones !== undefined ? oneByOne.parts(value, ones) : [value]).map(says => [l.entity_in, says, num]);      // (several things typed on one link, in a list that says each by itself: onebyone.js)
     await mench.writeAll(run, site.id, me.id, all.map(([of, says, at], i) => ({ type, entity_in: of, entity_out: l.entity_out, num: at, value: says, replaces: i ? undefined : l.id })));
     return all.length;
   }
@@ -337,7 +337,7 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
       if (value) { const no = await unique(run, N(upper.id), N(lower.id), value); if (no) throw new Say(no); }      // a value no two entities may share (apps/7660794.js)
       // a fact that names an entity ties the two of them, whichever way it was typed (apps/5736774.facts.js). One may stand under another by several, and by one that is none
       // So may it in a list that says several things of one entity, each by itself (onebyone.js)
-      const ties = type === INCLUDE ? await facts.typed(run, N(upper.id), value, N(lower.id)) : null, tells = (await facts.ties(run)).by, says$ = await kept$(run, value), each = type === INCLUDE && !ties && !!says$ && (await oneByOne.lists(run)).has(N(upper.id)), want = ties || (each ? oneByOne.parts(says$) : [says$]).map(says => [N(upper.id), says, typedNum === '' ? null : typedNum]);
+      const ties = type === INCLUDE ? await facts.typed(run, N(upper.id), value, N(lower.id)) : null, tells = (await facts.ties(run)).by, says$ = await kept$(run, value), mark = type === INCLUDE && !ties && says$ ? (await oneByOne.lists(run)).get(N(upper.id)) : undefined, each = mark !== undefined, want = ties || (each ? oneByOne.parts(says$, mark) : [says$]).map(says => [N(upper.id), says, typedNum === '' ? null : typedNum]);
       const there = await mench.links(run, { entity_in: want.map(x => x[0]), entity_out: lower.id, entity_type: type, alone: true }, 'entity_in, value'), fresh$ = want.filter(([of, says]) => !there.some(l => N(l.entity_in) === of && (ties || each || tells.has(l.value) ? l.value === says : true)));
       if (!fresh$.length) throw new Say(Sx('SayIsAlreadyUnderWithThatType8na3', "@{} is already under @{} with that type", lower.handle, upper.handle));
       if (ties) for (const [of] of fresh$) await placing(run, me, of, lower.id);

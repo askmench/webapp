@@ -45,6 +45,8 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // the chat of Claude that builds the connectors (apps/6287.updates.js)
+    { handle: 'ConnectorsChat', name: 'Connectors Chat', cover: 'far fa-comments', under: [['ClaudeChats']], bio: 'The chat in which Claude builds {Connectors}: what comes in from other {apps} and goes back to them, and how {Mench} sends emails, texts and calls.' },
     // what a host does first, where the home page shows what Genie does (apps/3901319.js)
     { handle: 'FirstStepsOfAHost', name: 'The first steps of a host', cover: 'far fa-shoe-prints', named: 'FirstSteps', under: [['FirstStepsMenus', 2]], bio: 'What {First Steps} lists for whoever runs short-term rentals, on {a site} whose home page shows what {Genie} does. Each is ticked once {Mench} says it is done, and the next one is said where it is done.' },
     { handle: 'HostStepCompany', name: 'Name your company', cover: 'far fa-building', under: [['FirstStepsOfAHost', 1]], bio: 'It is your first {space}, and holds everything that follows.' },
@@ -270,6 +272,8 @@ module.exports = {
   /** @type {any[][]} */ his: [[5704195, 'GenieAgent']],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    // the one list says what stands between two things that are typed together (onebyone.js)
+    { handle: 'SaidOneByOne', was: 'Several typed at once are taken one by one.', now: 'Several typed at once are taken one by one: what the {link} that places a list here says is the mark between two of them, a comma, or ↵ where each has a line of its own. Where it says nothing, a blank or a comma parts them.' },
     { handle: 'FirstSteps', was: 'Where a new member starts: ', now: 'Where a new {member} starts. A host, on {a site} whose home page shows what {Genie} does: name a company, connect its booking system, switch {Genie} on home by home, connect {an AI model}, and let {Genie} write the answers. Everybody else: ' },
     { intent: 'ConnectAServiceAndSetItsLimits', was: '- Removing a connection takes its keys away. What it brought in stays.', now: '- Removing {a connection} takes its keys away. What it brought in stays, unless you say that it goes too: its {listings}, {reservations}, {guests} and {messages} then leave {Mench} in the background. What another {connection} brought in as well, and what you and others wrote yourselves, stays.' },
     // a number the page decides by is read there by its handle (decides, page/start.js)
