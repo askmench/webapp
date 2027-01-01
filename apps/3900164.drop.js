@@ -6,24 +6,27 @@
      which   a kind whose records are intents of their own and no conversation (drops), of a connection its member made, once it reads that kind no more: or what is deleted would be read in again
      asked   with how many there are, because nothing brings them back. That it was asked is said on the connection until none is left (@LeftToDelete, whose number is the kind), so a server that
              restarts goes on with it
-     how     a few at a time. Nobody else writes on Mench while one change is being written (append_via, db/schema.sql), so each is kept as short as SLICE says, one intent to begin with, and after it
-             comes a rest several times as long. Whatever ties them is taken back and they themselves, in one change, so nothing of them opens on the way; then what their words said, in every version, is
-             blanked (mench.takedown), as what somebody wrote who is erased (7663199.erase.js)
+     first   what puts them in the lists people have (@ToDo), one link of each and many at a time, of everything that was asked for: whoever had them to do has them no more within minutes, and not once
+             the last of them is gone
+     how     then they themselves, a few at a time. Nobody else writes on Mench while one change is being written (append_via, db/schema.sql), so each is kept as short as SLICE says, one intent to begin
+             with, and after it comes a rest several times as long. Whatever ties them is taken back and they themselves, in one change, so nothing of them opens on the way; then what their words said, in
+             every version, is blanked (mench.takedown), as what somebody wrote who is erased (7663199.erase.js)
+     by whom every server that runs, and while the site is updated that is more than one: what one of them found may be gone once it comes to it. So nothing is left only where none is found
      ended   where somebody takes back what says so on the connection: what is left then stays
      stays   what somebody else wrote there, and what keeps an intent of theirs closed
      last    the project the connection made for its tasks goes with the last of them, unless somebody put something there */
-const mench = require('../interactions'), spaces = require('../spaces'), M = require('./3900164.pmsmodel');
+const mench = require('../interactions'), { idsOf } = require('../born'), spaces = require('../spaces'), M = require('./3900164.pmsmodel');
 const { INCLUDE, MENTION, REMOVAL } = require('../ids'), { LIMITS } = require('../limits');
-const N = Number, FEW = 40, SLICE = 150, REST = 4, WORDS = "'[^[:space:]][[:space:]]+[[:alpha:]]'";      // FEW: intents in one change, at most. SLICE: how long one may take, in milliseconds. REST: how many times as long is rested after it. WORDS: a value that says something in words, and is no number, day or key
+const N = Number, FEW = 40, MANY = 400, SLICE = 150, REST = 4, WORDS = "'[^[:space:]][[:space:]]+[[:alpha:]]'";      // FEW: intents in one change, at most. MANY: links in one, where each goes alone. SLICE: how long one may take, in milliseconds. REST: how many times as long is rested after it. WORDS: a value that says something in words, and is no number, day or key
 
-/** What is left of something is done so many at a time that no change takes longer than SLICE, one to begin with, and with a rest several times as long after each. `one(most)`: does up to so many, and gives how many it did and how long the change took; 0 once
-    nothing is left. `on`: whether it is still asked for. Gives how many were done, and whether it was called off
+/** What is left of something is done so many at a time that no change takes longer than SLICE, one to begin with, and with a rest several times as long after each. `one(most)`: does up to so many, and gives how many it found and how long the change took; 0 once
+    none is found, which is when nothing is left. `on`: whether it is still asked for. Gives whether it was called off
     @param {(most: number) => Promise<[number, number]>} one @param {{ on?: () => Promise<boolean>, rest: (ms: number) => Promise<any>, few?: number }} how */
 async function gently(one, { on = async () => true, rest, few = FEW }) {
-  for (let n = 0, most = 1; ;) {
-    if (!(await on())) return { n, off: true };
-    const [did, ms] = await one(most); if (!did) return { n, off: false };
-    const took = Math.max(1, ms); n += did; most = Math.max(1, Math.min(few, most * 2, Math.floor(did * SLICE / took))); await rest(Math.max(20, took * REST));
+  for (let most = 1; ;) {
+    if (!(await on())) return true;
+    const [found, ms] = await one(most); if (!found) return false;
+    const took = Math.max(1, ms); most = Math.max(1, Math.min(few, most * 2, Math.floor(found * SLICE / took))); await rest(Math.max(20, took * REST));
   }
 }
 /** Whether what a connection brings in of a kind can be deleted by itself @param {string} born */
@@ -38,8 +41,8 @@ module.exports = ({ q, write, at, kinds, makers, over = () => {}, rest = ms => n
 
   /** What is being deleted: Map(connection → the kinds, by their births) */
   async function under() {
-    const left = await list(), born = new Map([...await kinds()].map(([k, id]) => [N(id), k])), out = /** @type {Map<number, Set<string>>} */ (new Map());
-    for (const l of left ? await mench.links(q, { entity_in: left, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.entity_out, l.num') : []) { const k = born.get(N(l.num)); if (k) out.set(N(l.entity_out), (out.get(N(l.entity_out)) || new Set()).add(k)); }
+    const born = new Map([...await kinds()].map(([k, id]) => [N(id), k])), out = /** @type {Map<number, Set<string>>} */ (new Map());
+    for (const l of await marks()) { const k = born.get(N(l.num)); if (k) out.set(N(l.conn), (out.get(N(l.conn)) || new Set()).add(k)); }
     return out;
   }
   /** How many there are to delete @param {number} conn @param {string} born */
@@ -50,6 +53,20 @@ module.exports = ({ q, write, at, kinds, makers, over = () => {}, rest = ms => n
     go().catch(e => log('[pms] what connection ' + conn + ' is to have deleted waits: ' + String(e && e.message).slice(0, 160)));
   }
 
+  /** What says that it was asked for: the links on Mench @returns {Promise<any[]>} */
+  const marks = async () => { const left = await list(); return left ? mench.links(q, { entity_in: left, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_out AS conn, l.entity_creator AS by, l.num', 'l.id') : []; };
+  /** What was asked for and can be done: the link that says so, whose it is, and of which kind */
+  async function asked() {
+    const born = new Map([...await kinds()].map(([k, id]) => [N(id), k])), out = [];
+    for (const l of await marks()) { const k = born.get(N(l.num)), m = k && drops(k) ? await makers(N(l.conn)) : null; if (k && m) out.push({ link: N(l.id), conn: N(l.conn), by: N(l.by), kind: N(l.num), k, ...m }); }
+    return out;
+  }
+  /** The next of the links that put them in the lists people have @param {{ k: string, kind: number, all: number[] }} a */
+  async function listing({ k, kind, all }) {
+    const { task, names = [] } = /** @type {any} */ (M.KINDS)[k], lists = Object.values(await idsOf(q, [...(task ? [M.TASK.todo] : []), ...names])).map(N).filter(Boolean);
+    return async (/** @type {number} */ most) => !lists.length ? [] : (await mench.links(q, { entity_in: lists, entity_creator: all, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE,
+      if: `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = l.intent_in AND k.entity_in = :kind AND k.entity_type = ${MENTION})`, given: { kind } }, 'l.id', 'l.id DESC', most)).map(l => N(l.id));
+  }
   /** A few of them, in one change @param {number} site @param {number} by @param {number[]} some @param {number[]} all */
   const few = (site, by, some, all) => write(async run => {
     const rows = await mench.intents(run, { id: some }, 'id, version');
@@ -68,19 +85,19 @@ module.exports = ({ q, write, at, kinds, makers, over = () => {}, rest = ms => n
   }
 
   let busy = /** @type {Promise<number> | null} */ (null);
-  /** Whatever was asked for and is not done, until nothing is left. Gives how many were deleted */
+  /** Whatever was asked for and is not done, until nothing is left. Gives how many were deleted here */
   const go = () => busy || (busy = (async () => {
-    const left = await list(), born = new Map([...await kinds()].map(([k, id]) => [N(id), k])); let n = 0;
-    for (const l of left ? await mench.links(q, { entity_in: left, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_out AS conn, l.entity_creator AS by, l.num', 'l.id') : []) {
-      const m = await makers(N(l.conn)), kind = N(l.num), k = born.get(kind); if (!m || !k || !drops(k)) continue;
-      const { n: of, off } = await gently(async most => { const some = await theirs(kind, m.all, most); if (!some.length) return [0, 0]; const began = now(); return [await few(m.site, N(l.by), some, m.all), now() - began]; },
-        { on: async () => (await mench.links(q, { id: N(l.id) }, 'id')).length > 0, rest });
-      n += of; if (off) { log('[pms] ' + of + ' ' + k + ' that connection ' + N(l.conn) + ' brought in were deleted, and the rest stays: it was called off'); continue; }
-      if (/** @type {any} */ (M.KINDS)[k].task) await project(m.site, N(l.by), m.all);
-      await write(run => mench.takeBack(run, m.site, N(l.by), l.id)); over(N(l.conn));
-      log('[pms] ' + of + ' ' + k + ' that connection ' + N(l.conn) + ' brought in were deleted, as member ' + N(l.by) + ' asked');
+    /** So many of what `next` finds, done @param {(most: number) => Promise<number[]>} next @param {(ids: number[]) => Promise<any>} does @returns {(most: number) => Promise<[number, number]>} */
+    const each = (next, does) => async most => { const ids = await next(most), began = now(); if (ids.length) await does(ids); return [ids.length, now() - began]; }, said = async () => (await marks()).map(l => N(l.id));
+    for (let n = 0; ;) {
+      const were = String(await said()), on = async () => String(await said()) === were, all = await asked(); if (!all.length) return n;      // (on: what is asked for is what it was. Whatever is asked for meanwhile leaves the lists first, too)
+      let off = false; for (const a of all) off = off || await gently(each(await listing(a), ids => write(async run => mench.takeBack(run, a.site, a.by, (await mench.links(run, { id: ids }, 'l.id')).map(l => l.id)))), { on, rest, few: MANY }); if (off) continue;
+      const [a] = all; let of = 0; off = await gently(each(most => theirs(a.kind, a.all, most), async ids => { of += await few(a.site, a.by, ids, a.all); }), { on, rest }); n += of;
+      if (off && (await asked()).some(x => x.conn === a.conn && x.kind === a.kind)) continue;
+      const some = (await theirs(a.kind, a.all, 1)).length; log('[pms] ' + of + ' ' + a.k + ' that connection ' + a.conn + ' brought in were deleted here, ' + (some ? 'and the rest stays: it was called off' : 'and none is left, as member ' + a.by + ' asked')); if (off) continue;
+      if (/** @type {any} */ (M.KINDS)[a.k].task) await project(a.site, a.by, a.all);
+      await write(run => mench.takeBack(run, a.site, a.by, a.link)); over(a.conn);
     }
-    return n;
   })().finally(() => { busy = null; }));
   return { ask, count, go, under };
 };
