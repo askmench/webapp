@@ -152,6 +152,8 @@ How many, how often, how long, how large, after how many days: such a number is 
 4. A sentence that says the number is given it: `Sx('', "At most {} {intents} an hour", MAY.intents)`.
 5. A field that somebody types in takes as many characters as the server keeps: `maxlength="' + longest('CharactersInAName') + '"`, by the handle the number was born with. A page is told the numbers its own parts name, and no others.
 
+6. A number that is worked out from others, such as what somebody is paid, is a line of a skill, in which each number is an entity under @WorkedOutNumbers (`sums.js`). Say which ones the code knows where it is read, `skills.reads({ WorkOutWhatWorkPays: { sums: { PayOfHours: 'HoursLogged, PayrollHourlyRate' } } })`, and ask for it: `pays.sum('WorkOutWhatWorkPays', 'PayOfHours', { HoursLogged: 2, PayrollHourlyRate: 25 })`. What was settled before is asked for as it was worked out then (`{ at }`). Its lines stand in `sums.test.json` too: a test has no Mench.
+
 What stays in the code is what is no decision: a type's number, a day in milliseconds, what another service or a standard fixes, how the program goes about its own work.
 
 #GiveANumberThatDecidesItsEntity @Skills @MENCH @NumbersThatDecide

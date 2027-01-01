@@ -2,7 +2,7 @@
 
 What each company Genie works for owes, its cards, its invoices, and what was paid. It is a tab of Financials.
 
-- The fee is a share of what the stays of a listing earned, for the part of the month Genie was on.
+- The fee is a share of what the stays of a listing earned, for the part of the month Genie was on. How it is worked out is a skill that stands over the page, a line for each step: whoever may change it there changes every month that is not over yet.
 - Three months stand side by side: the last one, which is final, this one, and the next as far as it is booked.
 - Cards are kept by Stripe, and Mench never sees a number. Add several, and say in which order they are tried.
 - Turn automatic billing on, and each month's invoice is charged to your first card by itself, and to the next one where that is refused. Turn it off again whenever you like.

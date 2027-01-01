@@ -3,7 +3,7 @@
 Payroll turns finished tasks into pay, for each project and each period. It is a tab of Reports, of Financials and of People.
 
 - A skill says how often people are paid and by when, such as twice a month. It holds for its project and for every project under it, so two countries can each have a payroll of their own, each in its currency, made by one skill.
-- A task with a fixed payout pays it once it is finished. One without pays the time that was logged on it, at your hourly rate.
+- A task with a fixed payout pays it once it is finished. One without pays the time that was logged on it, at your hourly rate. How all of it is added up is a skill that stands over the page: whoever may change it there changes every payroll that is still open.
 - What you paid for a home, and logged with Log Expense, is paid back once it was approved. What else is paid or taken off, once or every time, such as a rent, stands beside it.
 - A loop makes each payroll as soon as its days are over, one for every project that has its own: who is in it, their hours, what they are paid back, and what it comes to. Whoever runs the project can make one sooner.
 - Each payroll is an intent of its project, and pending for the few days in which it is finished: whatever is approved or changed is written into it. Once it was paid, whoever runs the project marks it as paid.

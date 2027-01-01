@@ -58,7 +58,7 @@ Each listing with its license, as your booking system holds it: who holds it, th
 For the homes you rent from a landlord: the rent, the hydro, the deposit, how to reach the landlord, and what each month leaves. It is a tab of Listings and of Financials.
 
 - Choose which of your listings are rented. Listings that are mapped as one rental are chosen together and are one line, with one rent and one hydro.
-- Each is one line: what it costs on the left, and on the right the last six months, with what a month left on average at the end. The last line adds them all up. Rest on a month to see how it was worked out: income, less the rent, less the hydro.
+- Each is one line: what it costs on the left, and on the right the last six months, with what a month left on average at the end. The last line adds them all up. Rest on a month to see how it was worked out: at first the income, less the rent, less the hydro. That is a line of a skill that stands over the page. Whoever may change it there, such as to take off 40 for each stay, changes every month that is shown.
 - A landlord you tied to a home in People stands on its line, and a press on their name says how to reach them. Whoever you wrote there yourself comes into Landlords with one press.
 - The income of a month is the owner's payout of every confirmed reservation that checks in that month.
 - Only whoever made the connection, and whoever runs a project it is shared with, sees any of this and changes it.
@@ -582,7 +582,7 @@ The first line over an app, and over each of its tabs, says how many skills, loo
 
 What each company Genie works for owes, its cards, its invoices, and what was paid. It is a tab of Financials.
 
-- The fee is a share of what the stays of a listing earned, for the part of the month Genie was on.
+- The fee is a share of what the stays of a listing earned, for the part of the month Genie was on. How it is worked out is a skill that stands over the page, a line for each step: whoever may change it there changes every month that is not over yet.
 - Three months stand side by side: the last one, which is final, this one, and the next as far as it is booked.
 - Cards are kept by Stripe, and Mench never sees a number. Add several, and say in which order they are tried.
 - Turn automatic billing on, and each month's invoice is charged to your first card by itself, and to the next one where that is refused. Turn it off again whenever you like.
@@ -598,7 +598,7 @@ What each company Genie works for owes, its cards, its invoices, and what was pa
 Payroll turns finished tasks into pay, for each project and each period. It is a tab of Reports, of Financials and of People.
 
 - A skill says how often people are paid and by when, such as twice a month. It holds for its project and for every project under it, so two countries can each have a payroll of their own, each in its currency, made by one skill.
-- A task with a fixed payout pays it once it is finished. One without pays the time that was logged on it, at your hourly rate.
+- A task with a fixed payout pays it once it is finished. One without pays the time that was logged on it, at your hourly rate. How all of it is added up is a skill that stands over the page: whoever may change it there changes every payroll that is still open.
 - What you paid for a home, and logged with Log Expense, is paid back once it was approved. What else is paid or taken off, once or every time, such as a rent, stands beside it.
 - A loop makes each payroll as soon as its days are over, one for every project that has its own: who is in it, their hours, what they are paid back, and what it comes to. Whoever runs the project can make one sooner.
 - Each payroll is an intent of its project, and pending for the few days in which it is finished: whatever is approved or changed is written into it. Once it was paid, whoever runs the project marks it as paid.
