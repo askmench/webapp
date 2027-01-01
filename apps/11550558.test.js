@@ -15,9 +15,9 @@ function world(over = {}) {
     q: async (sql, args) => { w.asked.push(sql); return /entity_type = ANY|PMS/.test(sql) ? [] : /array_agg\(DISTINCT r\.entity_in\) AS refs/.test(sql) ? TASKS.filter(t => t.refs.some(r => args[0].includes(r))) : /FROM mench\.active_entities/.test(sql) ? [{ id: 51, handle: 'Eva' }, { id: 52, handle: 'Leo' }].filter(u => JSON.stringify(args).toLowerCase().includes('"' + u.handle.toLowerCase() + '"') || JSON.stringify(args).includes(String(u.id))) : []; },
     tasks: { states: async ids => new Map(ids.map(id => [id, { state: STATE.get(id) || 'Pending' }])) },
     portfolio: { stays: async () => ({ stays: STAYS.map(b => ({ ...b, home: LIST.find(l => l.id === b.listing).home })) }), checkoutBook: async () => ({ listings: LIST, bookings: STAYS }), checkouts: async () => ({ bookings: STAYS }),
-      teamUsers: async () => [{ id: 60, handle: 'Sam', name: 'Sam', genie: true }], people: async () => ({ rows: [{ h: 'Olga', name: 'Olga', ls: 1 }] }) },
+      people: async () => ({ rows: [{ h: 'Olga', name: 'Olga', ls: 1 }] }) },
     cleanings: { page: async () => ({ days: 14, sums: { checkouts: 3 }, rows: [] }) }, unhoused: async () => [], spaces: async () => ({ byId: new Map([[5, { id: 5, handle: 'CleanVan', people: new Map([[51, 'member'], [52, 'member'], [1, 'admin']]) }]]) }),
-    reachable: async () => true, runs: async () => false, onlyIn: async () => true, homesOf: async () => ['L1'], pathsOf: async born => born.map(b => ({ path: '/' + b, data: '/api/' + b })),
+    people: async () => [{ id: 60, handle: 'Sam', name: 'Sam' }, { id: 51, handle: 'Eva', name: 'Eva' }], reachable: async () => true, runs: async () => false, onlyIn: async () => true, homesOf: async () => ['L1'], pathsOf: async born => born.map(b => ({ path: '/' + b, data: '/api/' + b })),
     as: async (m, who, path) => { w.as.push([who, path, m.host]); return path === '/api/tasks' ? json({ tasks: (mine[who] || []).map(hashtag => ({ hashtag })) }) : path === '/api/listings' ? json({ listings: [{ h: 'L1' }] }) : json({ ok: true, rows: [] }); },
     get: async () => page, sources: async () => [{ id: 99, handle: 'Guesty', updates: true, checked: new Date(T0 - 600000).toISOString() }], changed: async () => STAYS.map(b => ({ code: b.code, in: b.in, out: b.out, sure: true, at: T0 - 7200000 })), homesThere: async () => ({ n: 3, lacks: 0 }),
     waiting: async () => [], guestPage: async () => ({ word: 'S11.abcD' }), openStay: async word => word === 'S11.abcD', loops: async () => [{ hashtag: 'Clean', trouble: false }], payrolls: async () => [{ hashtag: 'P1', sum: 100, said: 100 }], fee: async () => ({ month: 'December', homes: 2, rate: 2.5, sum: 10, said: 10.01 }), agents: async () => [{ handle: 'Concierge', stands: true }], ...over };
@@ -53,7 +53,7 @@ const one = async (h, change = () => {}, over = {}) => { const w = world(over); 
   });
   await test('who cannot sign in is named, and whoever a home names that nobody is fails it', async () => {
     assert.ok(/@Leo/.test((await one('GenieCleanersCanSignIn', () => {}, { reachable: async id => id !== 52 })).says)); const ghost = await one('GenieCleanersCanSignIn', w => { w.LIST[0].group = '@CleanVan @Ghost'; }); assert.ok(!ghost.ok && /@ghost/.test(ghost.says), ghost.says);
-    for (const h of ['GenieOwnersCanSignIn', 'GenieTeamCanSignIn']) assert.ok((await one(h, () => {}, { reachable: async () => false })).waits, h);
+    const t = await one('GenieTeamCanSignIn', () => {}, { reachable: async () => false }); assert.ok(t.waits && /Sam @Sam/.test(t.says) && !/Eva/.test(t.says), 'whoever cleans has a test of their own: ' + t.says);
   });
   await test('what the homes earn, shown to a cleaner, and a home of somebody else, shown to a homeowner, fail', async () => {
     const as = async (m, who, path) => (path === '/api/reservations' ? json({ rows: [{ listing: { h: 'L9' } }] }) : path === '/api/listings' ? json({ listings: [{ h: 'L1' }] }) : json({ tasks: [] }));

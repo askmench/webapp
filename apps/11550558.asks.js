@@ -31,6 +31,9 @@ module.exports = x => {
     /** what this server answers somebody who asks for it at the address of their company */
     as: async (m, who, path) => { const me = await person(who); return me ? x.get(path, { me, host: m.host }) : null; },
     reachable: async who => { const u = await entity(who), w = u && await x.ways(N(u.id)); return !!w && w.emails.length + w.phones.length > 0; },
+    /** whoever is in the space of the company or one below it, as Mench knows them, and no agent: [{ id, handle, name }] */
+    people: async m => { const shape = await x.spaces.now(), top = N(m.home.id), { of } = await x.agents.held(), all = [...new Set([top, ...x.spaces.under(shape, top, true).map(N)].flatMap(id => [...((shape.byId.get(id) || {}).people || new Map()).keys()].map(N)))].filter(id => !of.has(id));
+      return all.length ? (await mench.entities(q, { id: all }, 'id, handle, name')).map(u => ({ id: N(u.id), handle: u.handle, name: u.name })) : []; },
     runs: async id => { const s = await x.spaces.of({ id }); return s.boss || s.runs.size > 0; },
     /** whether every space somebody is in is one of these, and they run none */
     onlyIn: async (id, among) => { const s = await x.spaces.of({ id }); return !s.boss && !s.runs.size && [...s.in.keys()].every(t => among.has(t)); },
@@ -62,8 +65,9 @@ module.exports = x => {
     /** the fee of the month that is going on, in each currency: what it says, and what its homes come to */
     fee: async me => { const r = (await x.get('/api/geniebilling', { me })).data, m = r && (r.months || []).find(m => m.when === 'this'); if (!m || !Object.keys(m.totals || {}).length) return null; const off = Object.entries(m.totals).map(([cur, t]) => ({ cur, said: N(t.fee), sum: (r.props || []).reduce((n, p) => n + (N((p.fee || {})[cur]) || 0), 0) })).sort((a, b) => Math.abs(b.said - b.sum) - Math.abs(a.said - a.sum))[0];
       return { month: m.name, homes: (r.props || []).length, rate: r.rates && r.rates.commission, ...off }; },
-    /** the agents that stand under the one that welcomes, and whether an intent says how each works */
-    agents: async m => { const all = (await x.agents.held()).of, count = await x.agents.counts(), kids = m.agents.length ? await mench.links(q, { entity_in: m.agents, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'DISTINCT entity_out') : []; return kids.map(l => all.get(N(l.entity_out))).filter(Boolean).map(a => ({ handle: a.handle, stands: (count.get(N(a.id)) || 0) > 0 })); }
+    /** the agents the one that welcomes works with, by what its intents name: each by itself, or the group of agents it stands in. And whether an intent says how each works */
+    agents: async m => { const { of } = await x.agents.held(), map = await x.agents.every(), named = [...new Set(m.agents.flatMap(a => ((map.get(a) || {}).names || []).map(n => n.id)))], groups = await x.agents.within(named), its = new Set([...named, ...[...groups.values()].filter(g => g.agents).flatMap(g => g.apps)].filter(id => of.has(id) && !m.agents.includes(id)));
+      return [...its].map(id => ({ handle: of.get(id).handle, stands: ((map.get(id) || {}).own || []).length > 0 })); }
   };
 };
 module.exports.DAY = DAY;

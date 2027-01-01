@@ -38,8 +38,9 @@ const RUN = {
     return bare.length ? fail(Sx('SayTheseAppsSayNothingOfWhatTheyAre1h6v', "These {apps} say nothing of what they are: {}", list(bare.map(a => '@' + a.handle)))) : pass(Sx('SayEachOfTheAppsWithAPageSaysWhatItIs1o5q', "Each of the {} {apps} with a page says what it is", apps.length));
   },
   // what was written last is found by the words it begins with, and an entity by its name
+  // (one whose first line names an entity or an intent is found by what it names, and not by the sign before it)
   async TestSearchFinds(x) {
-    const f = await x.get('/api/v1/feed', { api: true }), p = f.data && (f.data.intents || []).find(i => String(i.title || '').split(/\s+/).length > 3), site = await x.site(), off = [];
+    const f = await x.get('/api/v1/feed', { api: true }), p = f.data && (f.data.intents || []).find(i => String(i.title || '').split(/\s+/).length > 3 && !/[@#]/.test(i.title)), site = await x.site(), off = [];
     const find = async (words, is) => { const g = await x.get('/api/search?q=' + encodeURIComponent(words)); if (g.status !== 200 || !JSON.stringify(g.data || '').toLowerCase().includes('"' + String(is).toLowerCase() + '"')) off.push(words); return g.ms || 0; };
     const ms = [await find(site.name || site.handle, site.handle), ...(p ? [await find(String(p.title).split(/\s+/).slice(0, 6).join(' '), p.hashtag)] : [])];
     return off.length ? fail(Sx('SaySearchedForAndNotAmongWhatWasFound8q0v', "Searched for, and not among what was found: {}", list(off))) : pass(Sx('SayAnEntityWasFoundByItsNameAndTheNewestIntentO70uf', "{An entity} was found by its name and the newest {intent} of the {feed} by its first words, in {} ms at most", Math.max(...ms)));

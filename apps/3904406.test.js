@@ -110,7 +110,7 @@ test('a run says it has begun, and what became of one that was cut off (12 Decem
 test('a run cut off after its first view is closed with what it had done, and what was not seen', () => {
   assert.deepStrictEqual(loops.cutLate({ state: 'open', value: 'asked @Claude; updating @GuestyCanada @GuestyUSA' }), { state: 'found',
     value: 'asked @Claude. Not done: @GuestyCanada @GuestyUSA: the server stopped while they were being updated (a deploy or a restart), so how that ended was not seen here. The update is taken up again by itself' });
-  assert.deepStrictEqual(loops.cutLate({ value: 'Under way: updating @GuestyCanada' }), { state: 'trouble', value: '@GuestyCanada: the server stopped while it was being updated (a deploy or a restart), so how that ended was not seen here. The update is taken up again by itself' }, 'one written before 22 December too');
+  assert.deepStrictEqual(loops.cutLate({ value: 'Under way: updating @GuestyCanada' }), { state: 'none', value: '@GuestyCanada: the server stopped while it was being updated (a deploy or a restart), so how that ended was not seen here. The update is taken up again by itself' }, 'one written before 22 December too');
   // an email that had gone out: said by the run at once, and never sent a second time
   const sent = loops.soFar({ asked: ['Claude'], did: ['emailed 7 members of @SuperpowerOfIdeation: We are updating our rules'] });
   assert.deepStrictEqual(sent, { state: 'open', value: 'asked @Claude; emailed 7 members of @SuperpowerOfIdeation: We are updating our rules' });

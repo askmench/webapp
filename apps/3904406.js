@@ -118,7 +118,8 @@ function cutLate(v) {
     : who.includes(' ') ? Sx('SayTheServerStoppedWhileTheyWereBeingUpdatedADe6gqf', "{}: the server stopped while they were being updated (a deploy or a restart), so how that ended was not seen here. The update is taken up again by itself", who)
     : Sx('SayTheServerStoppedWhileItWasBeingUpdatedADeplo5jpd', "{}: the server stopped while it was being updated (a deploy or a restart), so how that ended was not seen here. The update is taken up again by itself", who);
   const out = did ? Sx('SayNotDone0hfn', "{}. Not done: {}", did, lost) : lost;
-  return { state: did ? 'found' : 'trouble', value: out.length > 1500 ? out.slice(0, 1499) + '…' : out };
+  // (an update that goes on by itself is no trouble: what it finds stands on the connection)
+  return { state: did ? 'found' : who ? 'none' : 'trouble', value: out.length > 1500 ? out.slice(0, 1499) + '…' : out };
 }
 // what a run that goes on says it has done so far: its view until its end replaces it (see cutLate)
 const soFar = run => ({ state: 'open', value: [...((run.asked || []).length ? [askedSaid(run.asked)] : []), ...(run.did || [])].join('; ') });
