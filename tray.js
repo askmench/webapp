@@ -204,6 +204,8 @@ module.exports = {
   /** @type {any[][]} */ his: [[5704195, 'GenieAgent']],
   /** @type {Record<string, string>} */ waits: { HomeCodeAsksGenie: 'the owner reads what the privacy policy is to say of a question asked by the code of a home first (apps/11542291.md)', },
   /** @type {any[]} */ changes: [
+    // what was decided of the line of the name of Messages (@AppsWithTabsBesideTheirName)
+    { intent: 'KeepMessagesToWhatWaits', by: '', was: '- What narrows the list stands under Filters.', now: '- On the line of its name stand the plus that begins {a message}, right beside the name, and pending, done and snoozed at the far end, as {Tasks} has its own. On a phone too.\n- What narrows the list stands under Filters.' },
     // what is kept of a text that was sent (apps/7817864.reach.js). Read by the owner before it went up: #KeepThePrivacyPolicyTrue
     { intent: 'PrivacyWhatWeKeep', was: '- Emails and texts we send you: which one it was and when it went. Not what it said.', now: '- Emails and texts we send you: which one it was, when it went and, for a text, whether it arrived. Not what it said.' },
     // what is switched on for a phone number is said of the number itself (apps/3541686.lines.js)
