@@ -2985,12 +2985,13 @@ function codeOf(u, told, site) {
 const BUILD = String(process.env.RENDER_GIT_COMMIT || Date.now().toString(36)).replace(/[^A-Za-z0-9]/g, '').slice(0, 12);
 // A cover may be a reference to an entity that stands for a photo ("@Image0ba0…"). Wherever an answer carries such a cover,
 // it leaves with the picture's address in its place and the reference beside it (coverRef), so every page draws it as it
-// draws any picture. Answers with no such cover, which is nearly all of them, are sent as they are.
+// draws any picture. Answers with no such cover, which is nearly all of them, are sent as they are. Whoever stands in an answer several times, such as
+// somebody in three spaces, is one object there, and may be in another answer at that very moment: so each is kept with the reference it was found with.
 const coverMemo = new Map();
 function coversIn(x, found, depth = 0) {
   if (!x || typeof x !== 'object' || depth > 12) return found;
   if (Array.isArray(x)) { for (const v of x) coversIn(v, found, depth + 1); return found; }
-  for (const k in x) { const v = x[k]; if (k === 'cover') { if (typeof v === 'string' && v.charCodeAt(0) === 64 && /^@[A-Za-z0-9]{1,55}$/.test(v)) found.push(x); } else if (v && typeof v === 'object') coversIn(v, found, depth + 1); }
+  for (const k in x) { const v = x[k]; if (k === 'cover') { if (typeof v === 'string' && v.charCodeAt(0) === 64 && /^@[A-Za-z0-9]{1,55}$/.test(v)) found.push([x, v]); } else if (v && typeof v === 'object') coversIn(v, found, depth + 1); }
   return found;
 }
 async function coverUrls(handles) {
@@ -3024,7 +3025,7 @@ const json = (res, code, body) => {
   };
   const held = code === 200 ? coversIn(body, []) : [];
   if (!held.length) return send();
-  coverUrls([...new Set(held.map(o => o.cover.slice(1).toLowerCase()))]).then(() => { for (const o of held) { const url = (coverMemo.get(o.cover.slice(1).toLowerCase()) || {}).url; o.coverRef = o.cover; o.cover = url || ''; } }).catch(() => {}).then(send);
+  coverUrls([...new Set(held.map(([, ref]) => ref.slice(1).toLowerCase()))]).then(() => { for (const [o, ref] of held) { o.coverRef = ref; o.cover = (coverMemo.get(ref.slice(1).toLowerCase()) || {}).url || ''; } }).catch(() => {}).then(send);
 };
 // The gateway calls the site's own addresses, on this same server, as the member a key belongs to. Who that is travels
 // as a ticket: a random word kept here for a few seconds, taken once, and only from a request that came from this
@@ -3506,7 +3507,7 @@ const READS = new Map(Object.entries({
     // a messaging connection's numbers, what a thread can be answered with, the numbers a new text can leave from, and the phone their calls ring on
     'msg/lines': (site, me, arg) => messaging.lines(site, me, arg('connection')), 'msg/thread': (site, me, arg) => messaging.about(site, me, arg('thread')), 'msg/froms': (site, me) => messaging.froms(site, me), 'msg/phone': (site, me) => keeps.phone(me),
     // what the connections brought in (apps/3900176.js)
-    listings: (site, me) => portfolio.listings(me), 'listings/one': (site, me, arg) => portfolio.listing(me, arg('listing')), people: async (site, me, arg) => { const [r, open] = await Promise.all([portfolio.people(me, some(arg, 'q', 'kind', 'skip', 'genie', 'views', 'source')), leads.count(me, arg('q') || '').catch(e => { console.error('[leads] not counted: ' + quiet(e)); return null; })]); if (r.kinds && open !== null) r.kinds.push({ kind: 'Leads', n: open }); return r; }, 'people/leads': (site, me, arg) => leads.page(me, some(arg, 'q', 'kind', 'stage', 'skip', 'view', 'lead', 'agent', 'found')), 'people/pages': (site, me, arg) => (arg('list') ? leadPages.list(site, me, arg('space')) : leadPages.mine(site, me, arg('space'))), 'people/one': (site, me, arg) => portfolio.person(me, arg('person')),
+    listings: (site, me) => portfolio.listings(me), 'listings/one': (site, me, arg) => portfolio.listing(me, arg('listing')), people: async (site, me, arg) => { const [r, open] = await Promise.all([portfolio.people(me, some(arg, 'q', 'kind', 'skip', 'upto', 'genie', 'views', 'source')), leads.count(me, arg('q') || '').catch(e => { console.error('[leads] not counted: ' + quiet(e)); return null; })]); if (r.kinds && open !== null) r.kinds.push({ kind: 'Leads', n: open }); return r; }, 'people/leads': (site, me, arg) => leads.page(me, some(arg, 'q', 'kind', 'stage', 'skip', 'view', 'lead', 'agent', 'found')), 'people/pages': (site, me, arg) => (arg('list') ? leadPages.list(site, me, arg('space')) : leadPages.mine(site, me, arg('space'))), 'people/one': (site, me, arg) => portfolio.person(me, arg('person')),
     reservations: (site, me, arg) => portfolio.reservations(me, some(arg, 'view', 'in', 'out', 'stay', 'booked', 'nights', 'guests', 'min', 'max', 'per', 'status', 'channel', 'listing', 'q', 'sort', 'skip', 'from', 'days')), 'reservations/new': (site, me, arg) => reserve.form(me, some(arg, 'from', 'listing')),
     'reservations/change': (site, me, arg) => rebook.form(me, some(arg, 'booking')),
     'reservations/one': async (site, me, arg) => { const { about, ...got } = await portfolio.reservation(me, arg('booking')); return about ? { ...got, chats: await inbox.about(me, about).catch(() => []), change: await rebook.may(me, arg('booking')).catch(() => undefined) } : got; },      // with its guest's conversations, to open in Messages

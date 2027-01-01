@@ -45,4 +45,15 @@ test('it starts: every line of it runs, and nothing is asked for a line before i
   const { stdout, stderr } = require('child_process').spawnSync(process.execPath, ['-e', "process.argv[1] = 'server.js'; const log = console.log; console.log = (...a) => { log(...a); if (/is listening/.test(a[0])) process.exit(0); }; require('./server.js')"], { cwd: __dirname, env, timeout: 60000, encoding: 'utf8' });
   assert.match(stdout, /^Mench is listening/m, stderr.slice(0, 600));
 });
-console.log('server: ' + passed + ' tests passed');
+// whoever stands in an answer several times, such as somebody in three spaces, is one object there, and what is kept in memory may be in two answers at once
+(async () => {
+  const name = 'a photo by reference is there for everybody in an answer, however often they stand in it, and whoever else is told of them at that moment', cut = (a, b) => { const i = server.indexOf(a), j = server.indexOf(b, i); assert.ok(i > 0 && j > i, a); return server.slice(i, j); };
+  try {
+    let asked = 0; const entities = async (q, { named }) => { asked++; await new Promise(r => setTimeout(r, 5)); return named.filter(h => h !== 'gone').map(h => ({ h, cover: 'https://x.test/' + h + '.png' })); };
+    const answer = new Function('mench', 'q', cut('const coverMemo = new Map();', '// Sent small:') + 'return (body, code = 200) => new Promise(sent => { const send = () => sent(JSON.parse(JSON.stringify(body))); ' + cut('  const held = code === 200', '\n};') + ' });')({ entities });
+    const ana = { handle: 'Ana', cover: '@ImageA' }, bo = { handle: 'Bo', cover: 'far fa-deer' }, body = () => ({ spaces: [{ members: [ana, bo] }, { members: [ana] }, { members: [ana] }], gone: { cover: '@Gone' }, cover: '' });
+    for (const got of [...await Promise.all([answer(body()), answer(body())]), await answer(body())]) { assert.deepStrictEqual(got.spaces.flatMap(w => w.members).map(m => [m.handle, m.cover, m.coverRef]), [['Ana', 'https://x.test/imagea.png', '@ImageA'], ['Bo', 'far fa-deer', undefined], ['Ana', 'https://x.test/imagea.png', '@ImageA'], ['Ana', 'https://x.test/imagea.png', '@ImageA']]); assert.deepStrictEqual(got.gone, { cover: '', coverRef: '@Gone' }); }
+    assert.ok(asked <= 3); assert.strictEqual((await answer({ cover: '@ImageA' }, 404)).cover, '@ImageA'); passed++;
+  } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; }
+  console.log('server: ' + passed + ' tests passed');
+})();

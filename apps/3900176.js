@@ -858,20 +858,23 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     return { ok: true, changed: on ? rows.length : picked.length, interactions: rows.length, on };
   }
 
-  // People: everyone the connections brought in of the three kinds, searched by name, email, phone and company. Sixty a page
+  /* The picture somebody stands here with: the photo or the emoji their account wears on Mench, then a photo that what the PMS brought in of them was given on Mench (`worn`), then the one the PMS has. The icon an
+     account begins with (apps/4269.js) says nothing of them, so it comes last. Whoever changes somebody's picture on Mench sees it here */
+  const faceOf = (o, own, worn) => [own && !/^[\w -]*\bfa-/.test(own.cover) && own.cover, worn && /^(https:\/\/|@)/.test(worn.cover) && worn.cover, /^https:\/\//.test(o.f.Picture || '') && o.f.Picture, own && own.cover].find(Boolean) || '';
+  // People: everyone the connections brought in of the three kinds, searched by name, email, phone and company. Sixty a page, or as many as a list that was lengthened holds already (`upto`)
   async function people(me, query = {}) {
     const { r, st } = await begin(me);
     const kinds = PEOPLE.map(k => ({ kind: k, n: 0 }));
     if (!st) return { ok: true, none: true, rows: [], total: 0, kinds };
     if (!(await ensure(st, ['people', 'listings', 'bookings']))) return waiting(st);
-    const on = await peopleOn(st), team = await teamOf(me, r, st), fit = await peopleFit(r, st, query, on, kinds, team), skip = Math.max(0, N(query.skip)), page = fit.list.slice(skip, skip + ROWS.people);
-    const bookings = bookedBy(st), ties = personTies(st), homes = page.some(x => x.mate || team.same.has(x.o.id)) ? await homesTheyClean(st) : () => [];
-    const rows = page.map(({ o, name, mate, says }) => { if (mate) return { h: mate.handle, k: mate.kind || 'TeamUsers', name, sub: [mate.lead ? '' : '@' + mate.handle, mate.email, mate.phone].filter(Boolean).join(' · '), pic: '', cover: mate.cover, where: mate.where || '', src: [], g: says, own: true, ls: homes(mate).length, tags: mate.spaces.slice(0, 4) };
+    const on = await peopleOn(st), team = await teamOf(me, r, st), fit = await peopleFit(r, st, query, on, kinds, team), skip = Math.max(0, N(query.skip)), many = Math.max(ROWS.people, Math.min(ROWS.people * 10, N(query.upto) || 0)), page = fit.list.slice(skip, skip + many);
+    const bookings = bookedBy(st), ties = personTies(st), homes = page.some(x => x.mate || team.same.has(x.o.id)) ? await homesTheyClean(st) : () => [], worn = await peopleById(page.map(x => x.o && x.o.id));
+    const rows = page.map(({ o, name, mate, says }) => { if (mate) return { h: mate.handle, at: mate.lead ? undefined : mate.handle, k: mate.kind || 'TeamUsers', name, sub: [mate.lead ? '' : '@' + mate.handle, mate.email, mate.phone].filter(Boolean).join(' · '), cover: mate.cover, where: mate.where || '', src: [], g: says, own: true, ls: homes(mate).length, tags: mate.spaces.slice(0, 4) };
       const own = team.same.get(o.id), ls = [...new Set([...(ties.get(o.id) || new Map()).keys(), ...(own ? homes(own).map(l => l.id) : [])])];
-      return { h: o.handle, k: o.kind, name, sub: [own && '@' + own.handle, o.f.JobTitle || o.f.Company, o.f.Email, o.f.Phone].filter(Boolean).filter(x => x !== name).join(' · ').slice(0, 160),
-        pic: /^https:\/\//.test(o.f.Picture || '') ? o.f.Picture : '', where: [o.f.City, o.f.Country].filter(Boolean).join(', '), n: bookings ? (bookings.get(o.id) || 0) : undefined, src: sources(r, o),
+      return { h: o.handle, at: own && own.handle, k: o.kind, name, aka: own && o.f.FullName && o.f.FullName !== name ? o.f.FullName : undefined, sub: [own && '@' + own.handle, own && o.f.FullName, o.f.JobTitle || o.f.Company, o.f.Email, o.f.Phone].filter(Boolean).filter(x => x !== name).join(' · ').slice(0, 200),
+        cover: faceOf(o, own, worn.get(o.id)), where: [o.f.City, o.f.Country].filter(Boolean).join(', '), n: bookings ? (bookings.get(o.id) || 0) : undefined, src: sources(r, o),
         g: genieSays(o, on, fit.tied), ls: ls.length, tags: tagsOf(st, ls).slice(0, 4) }; });
-    return { ok: true, rows, total: fit.list.length, more: fit.list.length > skip + ROWS.people, skip, kinds, genie: fit.genie, view: fit.view, sources: fit.sources, bulk: fit.bulk, enrolled: ENROLLED, can: !!(await entityGenieId()) && (await sets(me, r)).any };
+    return { ok: true, rows, total: fit.list.length, more: fit.list.length > skip + many, skip, kinds, genie: fit.genie, view: fit.view, sources: fit.sources, bulk: fit.bulk, enrolled: ENROLLED, can: !!(await entityGenieId()) && (await sets(me, r)).any };
   }
   /* The teammates who have an account on Mench: the people of the spaces the staff's connections are shared with, and of the ones above and under those (apps/5734145.js, mates). One whom a PMS has
      among its staff too, by the same email address or phone number, or by the same name, stands there once, as the PMS has them, with the handle of the account: `same`, Map(staff → account). `alone` are
@@ -915,8 +918,8 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     const isOn = x => x === 'auto' || x === 'on';
     for (const o of st.objs.values()) {
       if (!here(o)) continue;
-      const f = o.f, name = f.FullName || f.BusinessName || f.Company || f.Email || f.Phone || '', own = same.get(o.id) || {};
-      if (asked.length) { const hay = words([f.FullName, f.BusinessName, f.Company, f.Email, f.Phone, digits(f.Phone), f.JobTitle, own.handle, own.email, own.phone, digits(own.phone)].filter(Boolean).join(' ')).join(' '); if (!asked.every(w => hay.includes(w))) continue; }
+      const f = o.f, own = same.get(o.id) || {}, name = own.name || f.FullName || f.BusinessName || f.Company || f.Email || f.Phone || '';      // (who has an account goes by the name they have on Mench, and is found by the one their PMS has too)
+      if (asked.length) { const hay = words([own.name, f.FullName, f.BusinessName, f.Company, f.Email, f.Phone, digits(f.Phone), f.JobTitle, own.handle, own.email, own.phone, digits(own.phone)].filter(Boolean).join(' ')).join(' '); if (!asked.every(w => hay.includes(w))) continue; }
       const g = views.get(o.kind), says = genieSays(o, on, tied), hs = handlesOf(r, o);
       // each filter's counts leave out only that filter, so a choice says how many it would show
       const okKind = !want || o.kind === want, okG = !g || (g === 'on' ? isOn(says) : !isOn(says)), okSrc = !src || hs.some(h => low(h) === src);
@@ -1028,8 +1031,8 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     const listings = [...tie].map(([id, how]) => { const x = st.objs.get(id); return x ? { h: x.handle, t: titleOf(x), how, where: [x.f.City, x.f.State || x.f.Country].filter(Boolean).join(', ') } : null; }).filter(Boolean);
     const on = await peopleOn(st), tied = await tiedTo(st), g = o ? on.get(o.id) : m.on ? (await mench.interactions(q, { id: m.on }, 'c.entity_creator AS by, c.time AS at', 'c.id DESC', 1))[0] : null, who = g ? await peopleById([g.by]) : new Map();
     const given = tasks ? await tasks.naming(me, [o && o.id, m && m.id].filter(Boolean), 60).catch(() => []) : [];
-    const is = o ? { h: o.handle, k: o.kind, name: o.f.FullName || o.f.BusinessName || o.f.Company || o.f.Email || '', pic: /^https:\/\//.test(o.f.Picture || '') ? o.f.Picture : '', src: sources(r, o), g: o.kind === 'Guests' && !ready ? null : genieSays(o, on, tied) }
-      : { h: m.handle, k: m.kind || 'TeamUsers', name: m.name, pic: '', cover: m.cover, src: [], own: true, g: m.kind === 'Guests' ? 'away' : m.on ? 'on' : 'off', lead: m.lead };
+    const is = o ? { h: o.handle, k: o.kind, name: (m && m.name) || o.f.FullName || o.f.BusinessName || o.f.Company || o.f.Email || '', cover: faceOf(o, m, (await peopleById([o.id])).get(o.id)), src: sources(r, o), g: o.kind === 'Guests' && !ready ? null : genieSays(o, on, tied) }
+      : { h: m.handle, k: m.kind || 'TeamUsers', name: m.name, cover: m.cover, src: [], own: true, g: m.kind === 'Guests' ? 'away' : m.on ? 'on' : 'off', lead: m.lead };
     return { ok: true, person: { ...is, gby: g ? who.get(N(g.by)) || null : null, gat: g ? g.at : null },
       account: m && !m.lead ? { h: m.handle, email: m.email, phone: m.phone, places: m.places.map(x => ({ h: x.handle, name: x.name, role: x.role })) } : undefined, fields, stays, staysReady: ready, owns, listings, tags: tagsOf(st, [...tie.keys()]), tasks: given.map(t => ({ hashtag: t.hashtag, title: t.title, state: t.state, done: t.done, due: t.due || '', space: t.space ? t.space.name : '' })) };
   }

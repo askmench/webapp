@@ -5,11 +5,12 @@
   views.people = async () => {
     document.title = W('People') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
+    const long = $('pfplist') && pf.p.kind === partAt('people') ? pf.p.rows.length : 0;      // (drawn again, as once somebody in it was changed, a list that was lengthened stays as long)
     pf.p.kind = partAt('people'); pf.p.seq++; if (pf.p.kind === 'Leads') return plPage();      // (apps/5699101.page.leads.js: they are no records of a PMS)
-    const r = await get(pfPeopleUrl(0)); if (r && r.none) for (const k of r.kinds) partNums[k.kind] = k.n;
+    const r = await get(pfPeopleUrl(0, long)); if (r && r.none) for (const k of r.kinds) partNums[k.kind] = k.n;
     if (r && r.loading) return pfLoading('People', 'people', r);
     if (!r || r.none) return pfNone('People');
-    pfPeopleTake(r, false, 0); return pfPeopleFrame(pfPeopleFilters(), pfPeopleList());
+    pfPeopleTake(r, false, Math.max(0, Math.ceil(r.rows.length / 60) * 60 - 60)); return pfPeopleFrame(pfPeopleFilters(), pfPeopleList());
   };
   // what every tab stands in: the search, the line of filters under it, and the list
   function pfPeopleFrame(line, list) {
@@ -24,7 +25,7 @@
     source: { when: () => !pfpLeads(), says: v => menuSay('PeopleFilters', 'source') + ': ' + ((pf.p.sources.find(c => c.handle === v) || {}).name || v) },
     kind: { get: () => pl.kind, set: v => { pl.kind = v; }, when: pfpLeads, is: v => !!menuEntry('LeadKinds', v), says: v => plKind(v) },
     stage: { get: () => pl.stage, set: v => { pl.stage = v; }, base: 'open', wide: 'all', when: pfpLeads, is: v => !!(menuEntry('LeadsShown', v) || menuEntry('LeadStages', v)), says: v => Tx('SayStage', "Stage") + ': ' + (menuSay('LeadsShown', v) || menuSay('LeadStages', v)) } } });
-  const pfPeopleUrl = skip => '/api/people?q=' + encodeURIComponent(pf.p.q) + '&kind=' + encodeURIComponent(pf.p.kind) + '&views=' + encodeURIComponent(pfPeopleViews()) + '&source=' + encodeURIComponent(pf.p.source) + '&skip=' + skip;
+  const pfPeopleUrl = (skip, upto = 0) => '/api/people?q=' + encodeURIComponent(pf.p.q) + '&kind=' + encodeURIComponent(pf.p.kind) + '&views=' + encodeURIComponent(pfPeopleViews()) + '&source=' + encodeURIComponent(pf.p.source) + '&skip=' + skip + (upto > 60 ? '&upto=' + upto : '');
   const pfPeopleViews = () => Object.entries(pf.p.views).map(([k, v]) => k + ':' + v).join(',');
   // (which of a tab's people are shown is the server's to say the first time; from then on it stays as it was, whatever is switched)
   const pfPeopleTake = (r, more, skip) => { for (const k of r.kinds) partNums[k.kind] = k.n;
@@ -47,7 +48,11 @@
       + (s.sources.length > 1 || s.source ? pfPill('data-pfpsel="source"', esc(menuSay('PeopleFilters', 'source')), [['', Hx('SayEveryConnection', "Every {connection}")], ...s.sources.map(c => [c.handle, esc(c.name), c.n])], s.source) : '')
       + (s.source ? '<button type="button" class="pfchip clear" data-pfpclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div>';
   }
-  const pfFace = (name, pic, cover) => pic ? '<img class="pfface" src="' + esc(pic) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="pfface" aria-hidden="true">' + (cover ? coverIcon(cover, 'user') : esc((String(name || '?').trim()[0] || '?').toUpperCase())) + '</span>';
+  // somebody's photo, the emoji or the icon they stand with, or the first letter of their name
+  const pfFace = (name, cover) => /^https:\/\//.test(cover || '') ? '<img class="pfface" src="' + esc(cover) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="pfface" aria-hidden="true">' + (cover ? coverIcon(cover, 'user') : esc((String(name || '?').trim()[0] || '?').toUpperCase())) + '</span>';
+  // whoever may change somebody's entity opens its editor from here: by the pen beside its handle on their row, and in their window. Once it is saved the list is read again, with what is new
+  const pfMayEdit = h => given('MayChangeEntities') || (!!ME && low(h) === low(ME.handle));
+  const pfPen = h => !pfMayEdit(h) ? '' : '<button type="button" class="pfpen" data-pfedit="' + esc(h) + '" aria-haspopup="dialog" title="' + Hx('SayEdit3e9f', "Edit @{}", esc(h)) + '" aria-label="' + Hx('SayEdit3e9f', "Edit @{}", esc(h)) + '">' + coverIcon(entryOf('entity', 'editEntity').cover, 'pen') + '</button>';
   // the lines of a list in the window: the first of them, and the rest once they are asked for
   const pfLines = (lines, first = 6) => '<ul class="pftk">' + lines.slice(0, first).join('') + '</ul>' + (lines.length > first ? '<details class="pffold"><summary>' + Hx('SayMore4ihj', "{} more", n(lines.length - first)) + '</summary><ul class="pftk">' + lines.slice(first).join('') + '</ul></details>' : '');
   // what a teammate logs in with, for whoever may read it, and the spaces they are in, each with their role
@@ -67,11 +72,12 @@
     const bulk = s.can && (s.bulk.on || s.bulk.off) ? '<span class="pfpbulk">' + '<button type="button" class="btn small" data-pfpbulk="on"' + (s.bulk.on ? '' : ' disabled') + '>' + pic('GenieUserActivated', 'user-check') + '<span>' + Hx('SayTurnGenieOnFor48ly', "Turn {Genie} on for {}", n(s.bulk.on)) + '</span></button>'
       + '<button type="button" class="btn small line" data-pfpbulk="off"' + (s.bulk.off ? '' : ' disabled') + '><span>' + Hx('SayTurnGenieOffFor60v7', "Turn {Genie} off for {}", n(s.bulk.off)) + '</span></button></span>' : '';
     const ties = x => [x.n ? (x.n === 1 ? Tx('Say1Reservation63da', "1 {reservation}") : Tx('SayReservations8a6i', "{} {reservations}", n(x.n))) : '', x.ls ? (x.ls === 1 ? Tx('Say1Listing25u1', "1 {listing}") : Tx('SayListings8f6b', "{} {listings}", n(x.ls))) : ''].filter(Boolean).join(' · ');
-    const row = x => { const t = ties(x);
-      return '<li class="pfpl' + (x.g === 'on' || x.g === 'auto' ? ' on' : '') + '"><button type="button" class="pfp" aria-haspopup="dialog" data-pfperson="' + esc(x.h) + '">' + pfFace(x.name, x.pic, x.cover)
-        + '<span class="pfm"><b>' + esc(x.name || Tx('SayNoName', "No name")) + '</b><small>' + esc(x.sub || x.where || '') + '</small>'
+    // (a press anywhere on a row opens the person, but for what does something else there: their handle, its pen, and Genie's switch)
+    const row = x => { const t = ties(x), sub = esc(x.sub || x.where || '');
+      return '<li class="pfpl' + (x.g === 'on' || x.g === 'auto' ? ' on' : '') + '"><div class="pfp">' + pfFace(x.name, x.cover)
+        + '<span class="pfm"><b><button type="button" class="pfopen" aria-haspopup="dialog" data-pfperson="' + esc(x.h) + '">' + esc(x.name || Tx('SayNoName', "No name")) + '</button></b><small>' + (x.at ? sub.replace('@' + x.at, h => h + pfPen(x.at)) : sub) + '</small>'
         + (t || x.tags.length ? '<small class="pfties">' + esc(t) + x.tags.map(g => '<span class="pftag">' + esc(g) + '</span>').join('') + '</small>' : '') + '</span>'
-        + (x.n ? '<span class="pfnum" title="' + Hx('SayReservations', "{Reservations}") + '">' + icon('calendar') + n(x.n) + '</span>' : '') + '</button>'
+        + (x.n ? '<span class="pfnum" title="' + Hx('SayReservations', "{Reservations}") + '">' + icon('calendar') + n(x.n) + '</span>' : '') + '</div>'
         + (x.g === 'on' || x.g === 'off' ? (s.can ? '<button type="button" class="pfsw" role="switch" aria-checked="' + (x.g === 'on') + '" data-pfpgenie="' + esc(x.h) + '" title="' + esc(says[x.g]) + '" aria-label="' + esc(Tx('SayGenieFor2pwj', "{Genie} for {}", x.name || x.h) + ': ' + says[x.g]) + '"><i></i><span>' + Hx('SayGenie', "{Genie}") + '</span></button>' : '<span class="pfgen">' + esc(says[x.g]) + '</span>')
           : x.g === 'auto' ? '<span class="pfgen on" title="' + esc(says.auto) + '">' + icon('check') + Hx('SayGuest', "{Guest}") + '</span>' : '<span class="pfgen"></span>') + '</li>'; };
     return '<div class="pfbulk"><span>' + Hx('SayPeople4zq0', "{} people", '<b>' + n(s.total) + '</b>') + '</span>' + bulk + pfMate() + '</div><ul class="pfps">' + s.rows.map(row).join('') + '</ul>'
@@ -103,10 +109,10 @@
     const r = await ask('/api/people/one?person=' + encodeURIComponent(h));
     if (!r || !r.ok || !r.person) return dialog(Tx('SayNotFound', "Not found"), '', '<p class="hint">' + esc((r && r.error) || Tx('SayThatPersonCouldNotBeOpened9ztd', "That person could not be opened.")) + '</p>');
     if (r.person.lead) return void plOpen(r.person.lead);      // whom a member won: all that is known of them stands in their lead
-    const p = r.person, sec = (title, body) => '<section class="pfsec"><h3>' + title + '</h3>' + body + '</section>';
+    const p = r.person, at = r.account ? r.account.h : p.h, sec = (title, body) => '<section class="pfsec"><h3>' + title + '</h3>' + body + '</section>';
     const open = t => !t.done, tasks = r.tasks.slice().sort((a, b) => (open(b) - open(a)) || (open(a) ? String(a.due || '9').localeCompare(String(b.due || '9')) : String(b.due).localeCompare(String(a.due))));
-    dialog(p.name || Tx('SayNoName', "No name"), '', pfX() + '<div class="pfwho">' + pfFace(p.name, p.pic, p.cover) + '<div><span class="pfkind">' + pic(p.k, PF_KIND[p.k] || 'user') + esc(pfKindName(p.k)) + '</span><small class="dim">' + esc(p.src.join(', ')) + '</small></div></div>'
-      + (p.own ? '' : '<p class="pfbtns">' + pfEditBtn(p.h) + '</p>')
+    dialog(p.name || Tx('SayNoName', "No name"), '', pfX() + '<div class="pfwho">' + pfFace(p.name, p.cover) + '<div><span class="pfkind">' + pic(p.k, PF_KIND[p.k] || 'user') + esc(pfKindName(p.k)) + '</span><small class="dim">' + esc(p.src.join(', ')) + '</small></div></div>'
+      + (pfMayEdit(at) ? '<p class="pfbtns">' + pfEditBtn(at) + '</p>' : '')      // (their own entity, where they have an account, and not what a PMS brought in of them)
       // the parts are Mench's (@PersonSections, apps/7748583.js), in the order of its followers; what the person's profile holds stands after the listings
       + menuCells('PersonSections', { account: r.account ? sec(esc(menuSay('PersonSections', 'account')), pfAccount(r.account)) : '', pay: r.account ? '<section class="pfsec" id="prbox" data-prbox="' + esc(r.account.h) + '" hidden></section>' : '', genie: p.g ? sec(esc(menuSay('PersonSections', 'genie')), p.g === 'auto' ? '<p class="hint">' + Hx('SayOnAsAGuestEveryGuestOfAGenieListingIsEnrolle715o', "On, as {a guest}: every {guest} of {a Genie} {listing} is enrolled.") + '</p>'
         : p.g === 'away' ? '<p class="hint">' + Hx('SayOffGenieIsOnForNoListingThisGuestBookedSoItD0p4w', "Off: {Genie} is on for no {listing} this {guest} booked, so it does not write to them.") + '</p>'

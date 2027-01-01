@@ -9,6 +9,17 @@
 /* People: a row with Genie's switch beside it, what the person is tied to, and the mass switch */
 .pfpl { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
 .pfpl .pfp { flex: 1; min-width: 0; border-bottom: 0; }
+/* a press anywhere on a row opens the person; their handle and the pen beside it lie over that, each a press of its own */
+.pfpl > .pfp { position: relative; }
+.pfopen { display: block; max-width: 100%; padding: 0; border: 0; overflow: hidden; background: none; color: inherit; font: inherit; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.pfopen::after { content: ''; position: absolute; inset: 0; }
+.pfopen:focus-visible { outline: none; } .pfopen:focus-visible::after { outline: 2px solid var(--blue); outline-offset: -2px; }
+.pfp .at, .pfpen { position: relative; z-index: 1; }
+.pfm small:has(> .pfpen) { margin-block: -7px; padding-block: 7px; }      /* (room for a finger, which the line would cut off) */
+.pfpen { display: inline-grid; place-items: center; width: 20px; height: 20px; margin: -2px -1px -2px 2px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); vertical-align: middle; cursor: pointer; }
+.pfpen::after { content: ''; position: absolute; inset: -6px -8px; }
+.pfpen:hover { background: var(--line); color: var(--ink); } .pfpen:focus-visible { outline: 2px solid var(--blue); }
+.pfpen :is(svg, i) { width: 13px; height: 13px; font-size: 13px; line-height: 13px; fill: currentColor; }
 .pfpl > .pfsw, .pfpl > .pfgen { flex: none; width: 92px; margin-right: 12px; }
 .pfgen { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; }
 .pfgen.on { color: var(--ink); }
