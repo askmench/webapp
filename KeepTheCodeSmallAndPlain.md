@@ -39,11 +39,11 @@ A test lies beside the file it tests. All of them run before a change is pushed 
 
 #TestEveryChangeBesideWhatItTests @Skills @MENCH @TestCases
 
-## Push a change knowing that it goes live at once, and that others push too
+## Push a change knowing that it goes live by itself, and that others push too
 
 Before a change is pushed.
 
-The main branch is the live site: a push builds it and restarts it. Several people and agents push to it every day, so fetch what they pushed first, put your change on top of it, and run the tests again. Say in the commit what changed for whoever uses the site, who asked for it and when, and which AI wrote it. Afterwards wait for what the checks on GitHub say of it (`npm run pushed` waits for them), and mend what failed before anything else: every push after it fails too, whoever made it, and each failure is mailed to the owner. Read the server's log, and open what you changed. Never rewrite the history of the main branch.
+What is on the main branch goes live by itself within a quarter of an hour, together with what others pushed, so that the site restarts once for all of it. What cannot wait, a repair of what is broken, is put live by hand: `git push origin origin/main:live`. Several people and agents push to the main branch every day, so fetch what they pushed first, put your change on top of it, and run the tests again. Say in the commit what changed for whoever uses the site, who asked for it and when, and which AI wrote it. Afterwards wait for what the checks on GitHub say of it (`npm run pushed` waits for them), and mend what failed before anything else: every push after it fails too, whoever made it, and each failure is mailed to the owner. Read the server's log, and open what you changed. Never rewrite the history of the main branch.
 
 #PushKnowingItIsLive @Skills @MENCH @GitHub
 
