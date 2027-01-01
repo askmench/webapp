@@ -259,7 +259,7 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
 
   /* ---------- the page ---------- */
   const shownList = ({ rows, intents, more }) => (intents ? { shape: 'intents', intents, more } : { rows, more });
-  const shownStep = ({ id, list, in: _, adds, into, ...s }) => ({ ...s, ...(s.options ? { options: s.options.map(({ id: x, adds: __, into: ___, ...o }) => o) } : {}) }), heads = list => list.map(c => ({ key: c.key, name: c.name, how: c.how }));
+  const shownStep = ({ id, list, in: _, adds, into, ...s }) => ({ ...s, ...(s.kind === 'number' && into ? { of: into.map(x => x.h) } : {}), ...(s.options ? { options: s.options.map(({ id: x, adds: __, into: ___, ...o }) => o) } : {}) }), heads = list => list.map(c => ({ key: c.key, name: c.name, how: c.how }));
   /** What a form asks this member: its steps, what can be picked at each, and the spaces it can be for. The page of its app draws it whole; walked on Mench it is one intent at a time (apps/6016312.trees.js)
       @param {any} me @param {any} d whose form it is: { form, app, goes, limits }, and `from`: what the lists that are the member's own hold, by the number of their entity @param {any} [space] the one that was chosen */
   async function asks(me, d, space) {

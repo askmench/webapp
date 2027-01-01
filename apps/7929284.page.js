@@ -82,13 +82,16 @@
       + (x.may ? '<button type="button" class="pfx" data-ivout aria-label="' + esc(Tx('SayTakeOut8d51', "Take {} out", it.name)) + '" title="' + esc(Tx('SayTakeOut8d51', "Take {} out", it.name)) + '">' + icon('times') + '</button>' : '') + '</li>';
   }
   const ivLines = x => x.items.length ? '<ul class="ivns">' + [...x.items].sort((a, b) => ivItem(a.i).name.localeCompare(ivItem(b.i).name)).map(i => ivLine(x, i)).join('') + '</ul>' : '<p class="dim pad">' + Hx('SayNothingIsKeptTrackOfHereYet4reg', "Nothing is kept track of here yet.") + '</p>';
+  // what is short in a home, as an order of supplies that only has to be sent (sapOpen, apps/7938657.page.js)
+  const ivOrder = x => { const many = Object.fromEntries(x.items.map(i => [i.i, Math.ceil(ivShort(i))]).filter(i => i[1] > 0)); return !Object.keys(many).length ? '' : '<button type="button" class="btn line" data-report="supplyorders" data-home="' + esc(JSON.stringify({ h: x.h, t: x.t })) + '" data-many="' + esc(JSON.stringify(many)) + '">' + Hx('SayOrderWhatIsShort', "Order what is short") + '</button>'; };
   function ivOpen(h) {
     const x = ivHome(h); if (!x) return;
     const left = iv.data.items.filter(i => !x.items.some(o => o.i === i.h));
     const d = dialog(x.t, pic('Inventory'), '<div class="ivwin" data-ivwin="' + esc(h) + '"><p class="ivhead"><span>' + esc(menuSay('InventoryColumns', 'now')) + '</span><span>' + esc(menuSay('InventoryColumns', 'should')) + '</span></p><div data-ivlines>' + ivLines(x) + '</div>'
       + (x.may ? '<div class="ivadd"><input class="field" type="text" list="ivknown" maxlength="' + longest('CharactersInTheNameOfAnItem') + '" autocomplete="off" data-ivaddname placeholder="' + esc(Tx('SayAddAnItemSuchAsBathTowels0zxi', "Add an item, such as Bath towels")) + '" aria-label="' + esc(Tx('SayAddAnItemSuchAsBathTowels0zxi', "Add an item, such as Bath towels")) + '"><datalist id="ivknown">' + left.map(i => '<option value="' + esc(i.name) + '">').join('') + '</datalist>'
         + '<input class="field ivq" type="text" inputmode="decimal" maxlength="9" autocomplete="off" data-ivaddshould placeholder="' + esc(menuSay('InventoryColumns', 'should')) + '" aria-label="' + esc(menuSay('InventoryColumns', 'should')) + '"><button type="button" class="btn small" data-ivadd>' + Hx('SayAdd', "Add") + '</button></div>' : '') + '<p class="err" role="alert" hidden></p>'
-      + '<div class="dlgbtns">' + (x.may && x.items.length ? '<button type="button" class="btn line" data-ivask="' + esc(h) + '">' + Hx('SayAskForACheck', "Ask for a check") + '</button>' : '') + (x.check && x.items.length ? '<button type="button" class="btn line" data-report="inventory" data-home="' + esc(JSON.stringify({ h: x.h, t: x.t })) + '">' + Hx('SayCheckIt', "Check it") + '</button>' : '') + '<button type="button" class="btn" data-close>' + Hx('SayDone', "Done") + '</button></div></div>');
+      + '<div class="dlgbtns">' + (x.may && x.items.length ? '<button type="button" class="btn line" data-ivask="' + esc(h) + '">' + Hx('SayAskForACheck', "Ask for a check") + '</button>' : '') + (x.check && x.items.length ? '<button type="button" class="btn line" data-report="inventory" data-home="' + esc(JSON.stringify({ h: x.h, t: x.t })) + '">' + Hx('SayCheckIt', "Check it") + '</button>' : '') + '<span data-ivorder>' + ivOrder(x) + '</span>'
+      + '<button type="button" class="btn" data-close>' + Hx('SayDone', "Done") + '</button></div></div>');
     dlgApp('Inventory');
     // each number is saved as it is left, so nothing here waits to be saved when the window closes
     const box = d.querySelector('.ivwin'); for (const kind of ['input', 'change']) box.addEventListener(kind, e => { e.stopPropagation(); if (kind === 'change' && e.target.dataset.ivset) ivSave(e.target); });
@@ -107,7 +110,7 @@
     atOnce({ on: 'inventory/' + x.h, part: what + '/' + i.i, to: '/api/inventory', body: { do: 'set', listing: x.h, item: i.i, what, value: typed }, no: r => { el.classList.add('bad'); ivTell(box, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return true; },
       yes: () => { el.classList.add('saved'); setTimeout(() => el.classList.remove('saved'), 1200); }, show: is => {
         if (is && Number.isNaN(now)) return; i[what] = is ? now : was[what]; if (what === 'now') { Object.assign(i, is ? { at: now === null ? undefined : new Date().toISOString(), by: ME.name || ME.handle } : { at: was.at, by: was.by }); if (small) small.textContent = !is ? said : i.at ? Tx('SayCountedBy6i2v', "counted {} by {}", pfDay(pfToday()), i.by) : Tx('SayNotCountedYet045f', "not counted yet"); }
-        row.classList.toggle('short', !!ivShort(i)); } });
+        row.classList.toggle('short', !!ivShort(i)); const at = box.querySelector('[data-ivorder]'); if (at) at.innerHTML = ivOrder(x); } });
   }
   // one more or one fewer: the number moves at once, and is saved a moment after the last press
   function ivStep(b) {

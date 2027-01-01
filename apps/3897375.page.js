@@ -20,6 +20,8 @@
   const reportsIn = t => { const can = t.reports ? menuChoices('TaskReports').filter(e => t.reports.may.includes(e.key)) : []; return can.length ? '<p class="ttells" role="group" aria-label="' + esc(W('TaskReports')) + '">' + can.map(e => '<a class="btn line small" data-report="' + esc(e.key) + '" data-home="' + esc(JSON.stringify(t.reports.home)) + '" href="' + esc(appOn(e.key, '', { p: t.reports.home.h })) + '">' + coverIcon(e.cover, 'plus') + ' ' + esc(e.name) + '</a>').join('') + '</p>' : ''; };
   // one that asks for a check of Inventory has the button that opens its form (apps/7929284.page.js)
   const ivInTask = t => ivIsReport(t) && t.on && !taskClosed(t) ? '<p class="ivtask"><button type="button" class="btn" data-ivcount="' + esc(t.hashtag) + '">' + pic('InventoryReport', 'list-check') + ' ' + Hx('SayCheckInventory', "Check {inventory}") + '</button></p>' : '';
+  // an order of supplies has the button that fills the cart of a shop with it (apps/7703601.page.js)
+  const buysIn = t => t.buys && !taskClosed(t) ? '<p class="ivtask"><button type="button" class="btn" data-suopen="' + esc(t.hashtag) + '">' + pic('SupplyOrders', 'grid') + ' ' + Hx('SayOrderItAtAShop', "Order it at a shop") + '</button></p>' : '';
   // which group a task is in, by the reader's own calendar: a week runs Monday to Sunday; tomorrow is its own group even
   // when it is the Monday of next week
   function taskGroup(t) {

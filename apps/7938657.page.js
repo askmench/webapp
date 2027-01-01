@@ -22,11 +22,11 @@
   }
   // Intents it shows whole, as any other list does: the rest loads by itself as its end comes near (page/lists.js)
   const sapWhole = (key, r) => (r.intents.length ? '<div class="sapwhole">' + listOf(r) + (r.more ? moreAt('/api/app/' + key + '?before=' + r.more) : '') + '</div>' : sapNone());
-  /* The form of such an app, in a window over whatever page it is opened from. `home`: the one it is about ({ h, t }), where that is known already */
-  async function sapOpen(key, home = null) {
+  /* The form of such an app, in a window over whatever page it is opened from. `home`: the one it is about ({ h, t }), where that is known already; `many`: how many of some things, by the handle of each, such as what is short there */
+  async function sapOpen(key, home = null, many = null) {
     const s = sapOf(key), [r, is] = await Promise.all([get('/api/app/' + key + '?form=1' + (s.space === undefined ? '' : '&space=' + encodeURIComponent(s.space))).catch(() => null), home ? homeIs(home, true) : null]);
     if (!r || !r.ok || !r.form || !r.mayFill) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    Object.assign(s, { data: { ...(s.data || {}), ...r }, space: r.space, given: {}, to: null, home: is }); if (s.home) s.given[r.homes] = s.home.h;
+    Object.assign(s, { data: { ...(s.data || {}), ...r }, space: r.space, given: {}, to: null, home: is }); if (s.home) s.given[r.homes] = s.home.h; for (const x of many ? r.form : []) for (const h of x.of || []) if (many[h] > 0) s.given[x.hashtag] = many[h];
     const d = dialog(r.name, coverIcon(r.cover, 'plus'), '<div class="ex sap sapwin" data-sap="' + esc(key) + '" tabindex="-1" autofocus>' + sapForm(s, r) + '</div>' + repEnd(Hx('SaySendIt', "Send it"), sapCount(s)), { sapgo: key }); dlgApp(key);
     d.addEventListener('close', () => { for (const x of sapPhotosOf(s)) photosGone(sapPhotos(s, x)); Object.assign(s, { given: {}, home: null, to: null }); }, { once: true });
     if (s.home) sapTo(s); else hpFocus(d);

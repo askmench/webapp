@@ -19,7 +19,7 @@
   const repState = key => ({ t: W(key), s: key }), repChip = c => '<span class="repst s-' + esc(low(c.s)) + '">' + esc(c.t) + '</span>';      // how one stands, by the handle its state was born with
 
   /* ---------- the windows ---------- */
-  const reportOpen = windowOnce(async (key, home = null) => key === 'expenses' ? late('exOpen', home) : key === 'inventory' ? late('ckOpen', home) : key === 'payroll' ? late('pyOpen') : sapOpen(key, home));
+  const reportOpen = windowOnce(async (key, home = null, many = null) => key === 'expenses' ? late('exOpen', home) : key === 'inventory' ? late('ckOpen', home) : key === 'payroll' ? late('pyOpen') : sapOpen(key, home, many));
   let repWas = '';
   const repNamed = (key, can) => { const p = new URLSearchParams(location.search).get('p') || ''; if (!p || !can || repWas === key + p) return; repWas = key + p; ready = () => reportOpen(key, { h: p }); };      // (once: not again as the page is drawn again)
   // the foot of a window, which stays in sight however long its form is: what is missing, what was filled in, and its two buttons
@@ -36,5 +36,5 @@
   }
   document.addEventListener('click', e => {
     if (!e.target.closest || e.metaKey || e.ctrlKey || e.shiftKey) return; const b = e.target.closest('[data-report]'), t = e.target.closest('[data-reptask]'); if (!b && !t) return; e.preventDefault(); e.stopPropagation();
-    if (t) late('taskOver', t.dataset.reptask); else reportOpen(b.dataset.report, b.dataset.home ? JSON.parse(b.dataset.home) : null);
+    if (t) late('taskOver', t.dataset.reptask); else reportOpen(b.dataset.report, b.dataset.home ? JSON.parse(b.dataset.home) : null, b.dataset.many ? JSON.parse(b.dataset.many) : null);
   }, true);

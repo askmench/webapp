@@ -68,7 +68,7 @@
     if (t.preparing) return closeOnly(Tx('SayTasksAreBeingPrepared', "{Tasks} are being prepared"), Tx('SayTryAgainInAMinute2ogv', "Try again in a minute."));
     return taskHead(stateIcon(t.state), t.title || '#' + t.hashtag, taskPen(t)) + '<div class="tbody fvin" data-fvin="' + esc(t.hashtag) + '">'
       + (t.isTask ? '' : '<p class="sample">' + icon('lock') + ' ' + Hx('SayDoesNotReferenceSoItIsNotATask5prk', "#{} does not reference @{}, so it is not {a task}.", esc(t.hashtag), (esc(H('todo')))) + '</p>')
-      + taskTop(t) + ivInTask(t) + taskChoices(t) + taskWords(t) + reportsIn(t) + '<div data-ttabbed>' + (t.coming ? '<p class="dim tload' + (t.progress ? ' long' : '') + '" role="status">' + Hx('SayOpeningTheTask9v8z', "Opening the {task}…") + '</p>' : taskTabbed(t)) + '</div></div>';
+      + taskTop(t) + ivInTask(t) + buysIn(t) + taskChoices(t) + taskWords(t) + reportsIn(t) + '<div data-ttabbed>' + (t.coming ? '<p class="dim tload' + (t.progress ? ' long' : '') + '" role="status">' + Hx('SayOpeningTheTask9v8z', "Opening the {task}…") + '</p>' : taskTabbed(t)) + '</div></div>';
   }
   // What is said of it, each a field that is changed with a press by whoever may change it
   // what it names, by its name and its picture: the listing it is for at its top, with what that one belongs to where its reader may ask something for it (apps/3900242.homes.js), and the rest under its words
