@@ -97,6 +97,7 @@ body.folded, body.sheets { --rail: var(--slim); }
 .text .t { font-weight: 500; }
 .text a.tag, .text a.at { font-weight: 500; }
 .text a.at, .text a.tag { color: var(--blue); -webkit-touch-callout: none; }      /* a reference reads exactly as it is written, mark and sign included; held on a phone, it opens its card (glance.js) */
+.text a.ownw { font-weight: inherit; }      /* words of their writer's that are the link (page/meant.js) */
 .text a.ref:hover { text-decoration: underline; }
 /* A handle leads to its entity wherever it stands (page/handles.js): it reads as the words around it do, and is underlined under the pointer */
 [data-leads] { cursor: pointer; -webkit-touch-callout: none; } [data-leads]:hover { text-decoration: underline; } .toast a[data-leads] { margin: 0; font-weight: inherit; text-decoration: none; } .toast a[data-leads]:hover { text-decoration: underline; }
@@ -1466,6 +1467,11 @@ li.msg { position: relative; }
 :is(.pfchip[aria-pressed="true"], a.pfchip[aria-current]) { background: var(--ink); border-color: var(--ink); color: var(--bg); }
 .pfchip i:not([class]) { font-style: normal; opacity: .62; }
 .pfchip .ic, .pfkind .ic, .pfsw .ic, .btn .ic { width: 13px; height: 13px; fill: currentColor; flex: none; }
+/* the names in what is being written that have no @ (page/meant.js) */
+.meant { display: grid; gap: 8px; margin: 2px 0 12px; } .meant p { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; margin: 0; font-size: 13.5px; }
+.meant .mnc { max-width: 100%; padding: 3px 10px 3px 8px; } .mnc > span { overflow: hidden; text-overflow: ellipsis; } .mnc small { color: var(--muted); font-size: 12px; } .meant .mnc[aria-pressed="true"] { background: var(--hover); border-color: transparent; color: var(--ink); } .mnc[aria-pressed="true"] > .ic { color: var(--blue); }
+.mnq { display: inline-flex; align-items: center; gap: 2px; min-width: 0; max-width: 100%; } .mnq .mnc { min-width: 0; flex: 0 1 auto; }
+.mnx { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; } .mnx:hover { background: var(--hover); color: var(--ink); } .mnx .ic { width: 11px; height: 11px; }
 .pfchip.clear { border-style: dashed; color: var(--muted); }
 /* the filters of Listings, a group to a row under its own name */
 .pfsum { margin-left: auto; font-size: 14px; font-weight: 400; color: var(--muted); }

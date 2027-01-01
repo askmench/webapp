@@ -45,13 +45,12 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    // the names in an intent with no @ before them, found while it is written (apps/44403.names.js): which kinds of entity are found so, what a member said no to, and the numbers of the rule
+    // the names offered in the other boxes somebody writes in, and how many words stay words (apps/44403.names.js)
+    { handle: 'MayDoNames', name: 'Have the names in their words found', cover: 'far fa-at', under: [['OpenToPeople', 120]], named: 'FoundAsItIsTyped', bio: 'While they write {an intent}, {a reply} or {a task}, and say which words stay words.' },
+    { handle: 'WordsAMemberKeeps', name: 'Words {a Member} Keeps', cover: 'far fa-at', under: [['MemberLimits', 96, '500']], bio: 'How many words stay words for one {member}, who said no to {an entity} for them.' },
+    { handle: 'FoundByTwoWordsOrMore', name: 'Found by Two Words or More', cover: 'far fa-at', named: 'FoundAsItIsTyped', bio: 'The kinds of {entities} that are found as somebody types their name only where it has two words or more. One word that is the name of a band or of somebody known is nearly always just that word: Thursday.' },
+    { handle: 'TimesBetterKnownToBeMeant', name: 'Times Better Known to Be Meant', cover: 'far fa-at', under: [['IntentLimits', 74, '3']], bio: 'How many times as well known as the next one by that name {an entity} has to be for its name to be taken as it. Otherwise whoever writes is asked once.' },
     { handle: 'FoundAsItIsTyped', name: 'Found as It Is Typed', cover: 'far fa-at', named: 'users', bio: 'The kinds of {entities} whose names are found in {an intent} while it is written, with no @ before them: companies, places, and whatever else has a name of its own. Place a kind here, and its names are offered. Take it away, and each of them has to be typed with an @. A link that says 2 counts the lists under it too.' },
-    { handle: 'WordsThatStayWords', name: 'Words That Stay Words', cover: 'far fa-at', under: [['PrivateValues']], named: 'FoundAsItIsTyped', bio: 'The words you said no to when {Mench} offered {an entity} for them. It does not offer one for them again.' },
-    { handle: 'NamesFoundInAnIntent', name: 'Names Found in {an Intent}', cover: 'far fa-at', under: [['IntentLimits', 70, '12']], bio: 'How many names with no @ are offered at once while {an intent} is written.' },
-    { handle: 'ShareOfCapitalsInAName', name: 'Share of Capitals in a Name', cover: 'far fa-at', under: [['IntentLimits', 71, '60']], bio: 'A word that has a capital in the middle of a sentence so many times out of a hundred is a name, and not a word like any other.' },
-    { handle: 'TimesAWordIsSeen', name: 'Times a Word Is Seen', cover: 'far fa-at', under: [['IntentLimits', 72, '4']], bio: 'How often a word has to stand in the middle of a sentence on {Mench} before how it is written there says anything of it.' },
-    { handle: 'IntentsReadForWords', name: '{Intents} Read for Words', cover: 'far fa-at', under: [['IntentLimits', 73, '20000']], bio: 'How many of the newest {intents} are read, once a day, to know which words are names.' },
     { handle: 'FirstDayOff', name: 'First Day Off', cover: 'far fa-umbrella-beach', under: [[ID.DATA_DATE]], named: 'Workload', bio: 'The first of the days somebody is off.' },
     { handle: 'LastDayOff', name: 'Last Day Off', cover: 'far fa-umbrella-beach', under: [[ID.DATA_DATE]], named: 'Workload', bio: 'The last of the days somebody is off.' },
     // what a guest broke is claimed from them (apps/7691979.follows.js)
@@ -69,11 +68,7 @@ module.exports = {
     { handle: 'MinutesBetweenLooksAtAPayment', name: 'Minutes Between Looks at a Payment', cover: 'far fa-clock', under: [['AgentLimits', 46, '10']], bio: 'How many minutes lie between two times {Stripe} is asked how one payment for {an agent} stands.' },
   ],
   /** @type {any[][]} */ links: [
-    // whose names are found as they are typed (apps/44403.names.js).
-    ['FoundAsItIsTyped', 'Companies', 1], ['FoundAsItIsTyped', 'ForProfitIncorporation', 2], ['FoundAsItIsTyped', 'NonProfitOrganization', 3], ['FoundAsItIsTyped', 'ConnectorGroups', 4, '2'], ['FoundAsItIsTyped', 'Countries', 5], ['FoundAsItIsTyped', 'Provinces', 6],
-    ['FoundAsItIsTyped', 'Cities', 7], ['FoundAsItIsTyped', 'Landmarks', 8], ['FoundAsItIsTyped', 'NaturalPlaces', 9], ['FoundAsItIsTyped', 'Place', 10], ['FoundAsItIsTyped', 'Thing', 11], ['FoundAsItIsTyped', 'RankedThings', 12], ['FoundAsItIsTyped', 'Universities', 13],
-    ['FoundAsItIsTyped', 'Airlines', 14], ['FoundAsItIsTyped', 'Airports', 15], ['FoundAsItIsTyped', 'NewsOutlets', 16], ['FoundAsItIsTyped', 'PublicServices', 17], ['FoundAsItIsTyped', 'SportsTeams', 18], ['FoundAsItIsTyped', 'SportsLeagues', 19], ['FoundAsItIsTyped', 'Musicians', 20],
-    ['FoundAsItIsTyped', 'KnownPeople', 21], ['FoundAsItIsTyped', 'Devices', 22], ['FoundAsItIsTyped', 'Vehicles', 23], ['FoundAsItIsTyped', 'Technologies', 24], ['FoundAsItIsTyped', 'Games', 25], ['FoundAsItIsTyped', 'Holidays', 26],
+    ['FoundByTwoWordsOrMore', 'Musicians', 1], ['FoundByTwoWordsOrMore', 'KnownPeople', 2],
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
     ['AppsThatKeepThemselvesCurrent', 'sheet'],
   ],
@@ -95,11 +90,12 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { HomeCodeAsksGenie: 'the owner reads what the privacy policy is to say of a question asked by the code of a home first (apps/11542291.md)', ...Object.fromEntries(['AgentPrice', 'AgentPaidInto', 'AgentPayments', 'AgentPaidUntil'].map(h => [h, 'the owner reads what whoever pays for an agent and whoever is paid agree to first (apps/7694826.md)'])) },
   /** @type {any[]} */ changes: [
+    { intent: 'WriteAnIntentInOneWindow', was: '- The plus adds a photo, a video, a GIF or an emoji,', now: '- You can leave the @ out. A name that is on {Mench}, such as {Airbnb} or Vancouver, becomes a link, and your words stay as you wrote them. Where it could be more than one thing, or somebody would be told of it, you are asked once.\n- The plus adds a photo, a video, a GIF or an emoji,' },
+    { intent: 'GiveWorkAndSeeItDone', was: '- A message becomes a', now: '- Write what a home is called, such as LOFT-5, in {a task} of {a space} that has it, and the {task} is about that home: it shows who comes next there.\n- A message becomes a' },
     // what About says of Link Map, of a question with every view on it and of an article that many write (apps/11716750.js, apps/11716751.js, apps/44348.articles.js)
     { intent: 'SeeAllThatIsLinked', was: 'Whoever made or runs one chooses which of these lists its page shows.', now: 'Choose {Link Map} in its three dots, and it stands in the middle with all of this around it, each with the reason why. Whoever made or runs one chooses which of these lists its page shows.' },
     { intent: 'GatherPeopleAroundWhatMatters', was: 'Open {an intent} to everyone, or only to the group you name.', now: 'Open {an intent} to everyone, or only to the group you name.\nWhere people see a question differently, reference {@EverySide} in it. The views on it then stand side by side, each with who holds it and why.' },
     { intent: 'GiveEveryIdeaAnAddress', was: 'Link to it, answer it and build on it, years later.', now: 'Link to it, answer it and build on it, years later.\nMany can write about one thing: the article about a city, a law or a company is made of short {intents}, each with the page that says so and with who wrote it. Anyone puts a part right or adds one.' },
-    { handle: 'TasksTabs', was: 'and the same {tasks} on {a calendar}.', now: 'the same {tasks} on {a calendar}, and how much everybody has to do.' },
     // Day Plan leaves out whoever is off that day, as Workload says (apps/11663436.js)
     { intent: 'PlanWhoGoesWhereOnADay', was: '- Press Plan this day, and say who works.', now: '- Press Plan this day, and say who works. Whoever is off, as Workload has it, is not ticked, and what they have goes to somebody else.' },
     // what is kept of a text that was sent (apps/7817864.reach.js). Read by the owner before it went up: #KeepThePrivacyPolicyTrue

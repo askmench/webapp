@@ -6,7 +6,7 @@ const page = require('../pageparts').code(), cut = (from, to) => { const a = pag
 const low = v => String(v || '').toLowerCase(), same = String, said = (h, w, ...v) => { let i = 0; return w.replace(/\{\}/g, () => v[i++]).replace(/\{(\w[\w ]*)\}/g, '$1'); };
 
 test('the words of a task leave out what is said at its top and what its checklist shows, and name a home by its name', () => {
-  const plain = new Function('low', cut('  const REFS_ALONE = ', '  function taskWords(t) {') + ' return plainWords;')(low), said$ = new Set(['todo', 'duedate', 'startafter', 'homes', 'fixedpayout', 'bo']), steps = new Set(['kitchen', 'windowsshut']);
+  const plain = new Function('low', cut('  const MEANT = ', '  function meantSaid(') + cut('  const REFS_ALONE = ', '  function taskWords(t) {') + ' return plainWords;')(low), said$ = new Set(['todo', 'duedate', 'startafter', 'homes', 'fixedpayout', 'bo']), steps = new Set(['kitchen', 'windowsshut']);
   const w = plain('The code is 4821.\n\n#Kitchen\n#Kitchen #WindowsShut\nBring #Kitchen towels\n@Unit5 @Booking7\n+@Bo\n;@Homes\n@Bo\n@FixedPayout 85\n@DueDate 2026-12-31\n@ToDo\n+#TheLoop\n#AnotherIntent\nAsk @Bo first\n@Parking 12', { said: said$, steps });
   assert.strictEqual(w.text, 'The code is 4821.\n\nBring #Kitchen towels\n#AnotherIntent\nAsk @Bo first\n@Parking 12'); assert.deepStrictEqual([...w.alone], ['unit5', 'booking7']);
   assert.strictEqual(plain('@todo\n;@Homes', { said: said$, steps }).text, '', 'one with no words has no description');
@@ -40,7 +40,7 @@ test('the listing it is for stands right after its status, with what that one be
   assert.deepStrictEqual(second({ about: [stay] })[0], 'workspace', 'a task for no listing has no such row'); assert.match(top(T({ about, text })), /<a href="\/@Unit5" data-glance="@Unit5">/);
   const ahead = x => rows(T({ about, text, ahead: x }))[2]; assert.deepStrictEqual([ahead({ in: '2027-01-08', out: '2027-01-12', guests: 4 }), ahead({ in: '2027-01-08', out: '2027-01-12', guests: 1 })[1], ahead({ sleeps: 6 })[1], ahead({ sleeps: 0 })[1], ahead()[0]],
     [['Next guests', '4 guests , from on 2027-01-08 to on 2027-01-12'], '1 guest , from on 2027-01-08 to on 2027-01-12', 'Nobody is booked after this yet. It sleeps 6.', 'Nobody is booked after this yet.', 'workspace'], 'and under it for how many it is got ready');
-  const words = new Function('menuChoices', 'low', 'H', 'rich', 'editsOf', 'mediaOf', 'Hx', 'esc', 'coverIcon', cut('  const taskNames = ', '  function taskHome(t) {') + cut('  const REFS_ALONE = ', '  /* ---------- the tabs of a task') + ' return taskWords;')(() => [], low, same, html => ({ html, media: [] }), same, () => '', said, same, () => '');
+  const words = new Function('menuChoices', 'low', 'H', 'rich', 'editsOf', 'mediaOf', 'Hx', 'esc', 'coverIcon', cut('  const taskNames = ', '  function taskHome(t) {') + cut('  const MEANT = ', '  function meantSaid(') + cut('  const REFS_ALONE = ', '  /* ---------- the tabs of a task') + ' return taskWords;')(() => [], low, same, html => ({ html, media: [] }), same, () => '', said, same, () => '');
   assert.deepStrictEqual([/LOFT-5|Unit5/.test(words(T({ about, text }))), /HM123/.test(words(T({ about, text }))), words(T({ about: [loft], text: '@Unit5' }))], [false, true, '']);
 });
 

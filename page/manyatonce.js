@@ -101,20 +101,21 @@
     const kept = !!(p.readers && p.readers.length), word = esc(replyWord(kept));      // (who reads it comes with the intent: readers.js)
     return '<form class="reply" id="reply" data-reply="' + esc(p.hashtag) + '">' + avatar(ME) + '<textarea class="field" name="text" rows="1" maxlength="' + longest('CharactersInAnIntent') + '" placeholder="' + word + '" aria-label="' + word + '"></textarea>'
       + '<button class="btn small" type="submit">' + word + '</button><p class="err" role="alert" hidden></p>'
+      + '<div class="meant replyto" data-meant data-own hidden></div>'
       + (kept ? '<p class="hint replyto">' + icon('lock') + ' ' + (p.readers.every(whoAny) ? Hx('SayYourReplyIsReadByOnlyAsThisIntentIs7ze9', "Your {reply} is read by {} only, as this {intent} is.", esc(whoList(p.readers.map(x => x.name)))) : Hx('SayYourReplyIsReadByAsThisIntentIs11lm', "Your {reply} is read by {}, as this {intent} is.", esc(readersSay(p.readers)))) + (!p.reads ? '' : ' ' + (p.reads === 1 ? Hx('SayThatIsOnlyYou59au', "That is only you.") : Hx('SayThatIsPeople9peb', "That is {} people.", n(p.reads)))) + '</p>' : '') + '</form>'; };
   // which AI answers what is written here, as the reply window says it (writing.js, hearsSync): asked once, when the box is pressed
   document.addEventListener('focusin', async e => { const form = e.target.matches && e.target.matches('.reply textarea') && e.target.closest('[data-reply]'); if (!form || form.dataset.heard) return; form.dataset.heard = '1';
     const r = await get('/api/readers/' + encodeURIComponent(form.dataset.reply)).catch(() => null), h = r && r.ai; if (!h || !h.by || h.off || !form.isConnected) return;
     const p = document.createElement('p'); p.className = 'hint replyto'; p.textContent = Tx('SayAnswersYourReply3g71', "{} answers your {reply}.", h.by.name); form.appendChild(p); });
-  document.addEventListener('input', e => { const t = e.target; if (t.matches && t.matches('.reply textarea')) { t.style.height = 'auto'; t.style.height = Math.min(240, t.scrollHeight + 2) + 'px'; } });
+  document.addEventListener('input', e => { const t = e.target; if (t.matches && t.matches('.reply textarea')) { t.style.height = 'auto'; t.style.height = Math.min(240, t.scrollHeight + 2) + 'px'; meantSoon(t); } });      // (and the names in it that have no @: page/meant.js)
   // It stands under the box at once, which is free for the next one. Refused, its words are back in the box, with why
   document.addEventListener('submit', e => {
     const form = e.target.closest('[data-reply]');
     if (!form) return;
     e.preventDefault();
-    const of = form.dataset.reply, box = form.text, text = box.value.trim(), mark = ((word('PublicReply') || {}).cover || '').trim(), line = document.createElement('p'), grown = () => box.dispatchEvent(new Event('input', { bubbles: true })); if (!text) return;
+    const of = form.dataset.reply, box = form.text, text = box.value.trim(), mark = ((word('PublicReply') || {}).cover || '').trim(), line = document.createElement('p'), named = meantLines(box), grown = () => box.dispatchEvent(new Event('input', { bubbles: true })); if (!text) return;
     line.className = 'replysent'; line.innerHTML = avatar(ME) + '<span>' + esc(text) + ' <small class="dim">' + icon('clock') + ' ' + Hx('SaySending5hyx', "Sending…") + '</small></span>'; box.value = ''; grown(); sayIn(form, '');
-    atOnce({ on: 'intent/' + of, quiet: true, to: '/api/intents', body: { text: text + '\n' + (/^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : '+#') + of }, show: is => { if (is) form.after(line); else line.remove(); },
+    atOnce({ on: 'intent/' + of, quiet: true, to: '/api/intents', body: { text: [text, ...named].join('\n') + '\n' + (/^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : '+#') + of }, show: is => { if (is) form.after(line); else line.remove(); },
       no: r => { if (!form.isConnected) return false; if (!box.value.trim()) { box.value = text; grown(); } sayIn(form, (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return true; },
       yes: r => {
         line.querySelector('small').remove(); toast(replyWord(r.limited) + ': #' + r.hashtag); if (!form.isConnected || untold('intent/' + of) || box.value.trim()) return;      // (they went on, or write the next one)

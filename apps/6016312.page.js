@@ -18,7 +18,7 @@
     const KIND = Object.fromEntries(menuChoices('FormAnswers').map(e => [e.key, e.name]));
     const top = head(W('Forms'), true, '<a class="btn line small" href="/' + esc(d.root) + '">#' + esc(d.root) + '</a>');
     if (!d.form) return top + '<div class="empty">' + icon('list-check') + '<b>' + Hx('SayDoesNotStartAForm9n4y', "#{} does not start {a form}", esc(d.root)) + '</b>' + Hx('SayAFormBeginsAtAnIntentThatReferencesStartAddT548v', "{A form} begins at {an intent} that references {@Start}. Add that reference to this {intent} and it becomes one.") + '</div>';
-    const body = rich(first.text, first.known, first.files);
+    const body = rich(meantText(first), first.known, first.files);
     const added = p => { const into = ((d.app && d.app.steps[p.hashtag]) || {}).into; return into ? ' · ' + Hx('SayAddedTo2gtu', "added to {}", into.map(u => '<a class="at" href="/@' + esc(u.h) + '">' + esc(u.t) + '</a>').join(', ')) : ''; };
     const row = p => { const got = d.done && d.done[p.hashtag];
       return '<li' + (got ? ' class="got"' : '') + '><span class="fmk">' + (got ? icon('check') : '') + '</span><a class="fmt" href="/' + esc(p.hashtag) + '">' + esc(p.title || '#' + p.hashtag) + '</a>'

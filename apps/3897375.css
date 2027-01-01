@@ -202,7 +202,7 @@ dd .tterm b { font-weight: 600; }
 .tcom { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; }
 .tcom .text { margin-top: 2px; }
 .tcomform { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
-.tcomform .hint, .tcomform .err { grid-column: 1 / -1; }
+.tcomform .hint, .tcomform .err, .tcomform .meant { grid-column: 1 / -1; margin: 0; }
 .tcomform .err:empty { display: none; }
 .thist { display: grid; gap: 10px; }
 .thist li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 10px; align-items: start; font-size: 14px; line-height: 1.45; }

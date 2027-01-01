@@ -198,7 +198,7 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, men
     for (const r of has) (hands.get(N(r.intent_in)) || hands.set(N(r.intent_in), []).get(N(r.intent_in))).push(N(r.entity_in));
     const states = await people([...new Set([...now.values()])]), face = id => { const u = names.get(id); return u ? { handle: u.handle, name: u.name, cover: u.cover } : undefined; }, called = id => { const u = states.get(id) || names.get(id); return u ? u.name : ''; };
     // an intent by its title, and what follows it in plain words: the lines that only name whom it is for or what it is of are left out
-    const words = t => String(t || '').split('\n').filter(l => l.trim() && !/^\s*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9_]+(\s\S*)?\s*$/.test(l)).join(' ').replace(/\s+/g, ' ').trim();
+    const words = t => String(t || '').split('\n').filter(l => l.trim() && !/^\s*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9_]+(\s(\S*|"[^"]*"))?\s*$/.test(l)).join(' ').replace(/\s+/g, ' ').trim();
     const said = id => { const c = card.get(id); return c ? { hashtag: c.hashtag, title: c.title || '', words: c.closed ? undefined : words(c.text).slice(0, SHOWS.words) || undefined, closed: !!c.closed || undefined } : undefined; };
     return list.map(r => { const x = { id: r.id, kind: r.kind, at: at.get(r.id) || null, mine: r.by === me.id || undefined, by: face(r.by), to: r.whom && r.whom !== me.id ? face(r.whom) : undefined, intent: r.intent ? said(r.intent) : undefined }, t = of.get(r.about), held = hands.get(r.intent) || [];
       if (['reply', 'like'].includes(r.kind)) x.yours = said(r.about);

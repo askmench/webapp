@@ -97,6 +97,6 @@ test('a press on New opens the window, which begins with nothing written; closed
   for (const f of [tasks, edit]) assert.ok(!/data-tadd\b|id="tadd"/.test(f), 'the list itself has no box'); assert.ok(/data-tnew\]'\);\s+if \(add\) \{ e\.preventDefault\(\); return taskNewOpen\(add\.dataset\.tnew\); \}/.test(add));
 });
 test('what is chosen is sent with the words, and is not a line written into them', () => {
-  assert.ok(/text: \[text, \.\.\.chose\.who[^\n]*'\+@' \+ u\.handle\)\]\.join\('\\n'\)/.test(add) && /due: chose\.due \|\| undefined, repeats: chose\.repeats \|\| undefined, space: at \? at\.handle : ''/.test(add) && !/taskAddLine|taskAddField/.test(add + edit + tasks));
+  assert.ok(/text: \[text, \.\.\.meantLines\(form\.elements\.text\), \.\.\.chose\.who[^\n]*'\+@' \+ u\.handle\)\]\.join\('\\n'\)/.test(add) && /due: chose\.due \|\| undefined, repeats: chose\.repeats \|\| undefined, space: at \? at\.handle : ''/.test(add) && !/taskAddLine|taskAddField/.test(add + edit + tasks));
 });
 Promise.all(waits).then(() => console.log(process.exitCode ? 'a task\'s title, its calendar and the window that adds one: some tests failed' : 'a task\'s title, its calendar and the window that adds one: ' + passed + ' tests passed'));

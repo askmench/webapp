@@ -23,7 +23,7 @@
     pres.n = slides.length; pres.i = Math.min(pres.i, Math.max(0, pres.n - 1));
     return head(W('presentation'), true, '<a class="btn line small" href="/' + esc(t.root) + '">#' + esc(t.root) + '</a>')
       + '<div class="pres" id="pres"><div class="presbar"><i id="presat" style="width:' + (pres.n > 1 ? pres.i / (pres.n - 1) * 100 : 100) + '%"></i></div>'
-      + slides.map((p, j) => { const body = rich(p.text, p.known, p.files);
+      + slides.map((p, j) => { const body = rich(meantText(p), p.known, p.files);
           return '<section class="psl' + (j ? '' : ' first') + '"' + (j === pres.i ? '' : ' hidden') + ' aria-label="' + Hx('SaySlideOf7rd7', "Slide {} of {}", j + 1, slides.length) + '"><h2>' + esc(p.title || '#' + p.hashtag) + '</h2><div class="text">' + body.html + '</div>' + mediaOf(p, body.media) + '<p class="pslf"><a class="dim" href="/' + esc(p.hashtag) + '">#' + esc(p.hashtag) + '</a></p></section>'; }).join('')
       + '<div class="presnav"><button type="button" class="btn line" data-pnav="-1"' + (pres.i === 0 ? ' disabled' : '') + ' aria-label="' + Hx('SayPreviousSlide', "Previous slide") + '">' + icon('chevron-left') + '</button><span id="presn" class="dim">' + (pres.i + 1) + ' / ' + pres.n + '</span><button type="button" class="btn" data-pnav="1"' + (pres.i >= pres.n - 1 ? ' disabled' : '') + ' aria-label="' + Hx('SayNextSlide', "Next slide") + '">' + icon('chevron-right') + '</button>'
       + '<button type="button" class="btn line small" data-pfull>' + Hx('SayFullScreen', "Full screen") + '</button></div>'

@@ -46,7 +46,7 @@ const MOST = require('../numbers')({ intents: 'IntentsSharedAtOnce', each: 'Char
 
 /* ---------- what needs no database ---------- */
 // An intent's words as they are copied: an answer without its accounting, and no line that is only a reference (what it replies to, whom it is limited to, what it leads to)
-const shownWords = text => wordsOf(text).split('\n').filter(l => !/^[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]+$/.test(l.trim())).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+const shownWords = text => wordsOf(text).split('\n').filter(l => !/^[^\sA-Za-z0-9@#]{0,2}[@#][A-Za-z0-9_]+(?: "[^"]*")?$/.test(l.trim())).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 // The same with the files the intent shows, each marked where it stands; one it names inside a sentence stands under the words
 const shownWith = (text, files) => { const m = marked(text, files); return [shownWords(m.text), ...m.left.map(mark)].filter(Boolean).join('\n'); };
 // The parts that fit one intent, in their order: { kept, over }

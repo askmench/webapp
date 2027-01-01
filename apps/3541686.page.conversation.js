@@ -333,7 +333,7 @@
     const msg = m => {
       const drop = m.answers ? new Set(['+#' + m.answers.hashtag.toLowerCase()]) : null;      // the line that names the message it answers is shown as the quote above it
       const body = rich((m.title && !(drop && drop.has(m.title.toLowerCase())) ? (m.head || m.title) + '\n' : '') + String(m.text || ''), m.known, m.files, ai || m.how || m.task ? 'task' : 'chat', drop);      // (with an AI model, and of a task, the lines that only wire an intent are left out: its ideas, the intent it answers. The intent itself has them all)
-      const snip = [m.title || '', ...String(m.text || '').split('\n')].filter(l => !/^\s*[;+][@#]/.test(l)).join(' ').replace(/\s+/g, ' ').trim().slice(0, longest('CharactersOfAQuotedMessage')), named = (many || ai) && !m.mine;
+      const snip = [m.title || '', ...String(m.text || '').split('\n')].filter(l => !/^\s*[;+][@#]/.test(l) && !MEANT.test(l.trim())).join(' ').replace(/\s+/g, ' ').trim().slice(0, longest('CharactersOfAQuotedMessage')), named = (many || ai) && !m.mine;
       return '<li class="msg' + (m.mine ? ' own' : '') + '" data-mid="' + esc(m.hashtag) + '" data-mby="' + esc(m.by.name || m.by.handle) + '" data-msnip="' + esc(snip || Tx('SayAPhotoOrAVideo', "A photo or a video")) + '">' + (named ? '<a class="msgav" href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + avatar(m.by) + '</a>' : '')
         + '<div class="bubble">' + (named ? '<b class="msgby">' + esc(m.by.name || m.by.handle) + '</b>' : '')
         + (m.answers && !m.answers.near ? '<button type="button" class="msgq" data-mgo="' + esc(m.answers.hashtag) + '"><b>' + esc(m.answers.name) + '</b><span>' + esc(m.answers.text) + '</span></button>' : '')

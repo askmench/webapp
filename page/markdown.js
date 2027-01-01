@@ -16,7 +16,7 @@
     const held = [], hold = html => '\u0001' + (held.push(html) - 1) + '\u0002';
     let s = String(line).replace(/[\u0001\u0002]/g, '').replace(/(`+)([^`]|[^`].*?[^`])\1(?!`)/g, (all, sign, says) => hold('<code class="mkc">' + esc(says.trim() || says) + '</code>'))
       .replace(/\\([\\`*_~[\]()#>.|-])/g, (all, c) => hold(esc(c)))
-      .replace(/!?\[([^\][\n]{1,400})\]\(((?:https?:\/\/|\/(?!\/))[^\s()<>"]*(?:\([^\s()<>"]*\)[^\s()<>"]*)*)(?:[ \t]+"[^"]*")?\)/gi, (all, says, to) => hold('<a class="web" href="' + esc(to) + '"' + (to[0] === '/' ? '' : ' rel="noopener nofollow" target="_blank"') + '>' + markPairs(esc(says)) + '</a>'));
+      .replace(/!?\[([^\][\n]{1,400})\]\(((?:https?:\/\/|\/(?!\/))[^\s()<>"]*(?:\([^\s()<>"]*\)[^\s()<>"]*)*)(?:[ \t]+"[^"]*")?\)/gi, (all, says, to) => hold('<a class="' + (/^\/@[A-Za-z0-9]+$/.test(to) ? 'at ref ownw' : 'web') + '" href="' + esc(to) + '"' + (to[0] === '/' ? '' : ' rel="noopener nofollow" target="_blank"') + '>' + markPairs(esc(says)) + '</a>'));
     s = markPairs(draw(esc(s)).replace(/<(a|button)\b[^>]*>[^]*?<\/\1>/g, m => hold(m)));
     for (let i = 0; i < 9 && s.includes('\u0001'); i++) s = s.replace(MARK_PUT, (all, n) => held[n] ?? '');
     return s;

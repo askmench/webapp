@@ -49,7 +49,7 @@
   });
   // An intent's title as it is shown: its references drawn as they are in its words. `loads`: with the link that loads an app it names
   const titleOf = (p, loads) => { if (!p.title && MEDIA.test(String(p.text || '').split('\n')[0].trim())) return '';      // it begins with a picture, which stands where a title would
-    const t = p.title || '#' + p.hashtag; return p.title ? markWords(markless(p.head || t), x => refsIn(x, p.known ? refsOf(p.known) : null, loads ? p.hashtag : '')) : esc(t); };
+    const t = p.title || '#' + p.hashtag; return p.title ? markWords(markless(meantSaid(p.head || t, p.text, p.known ? refsOf(p.known) : null)[0]), x => refsIn(x, p.known ? refsOf(p.known) : null, loads ? p.hashtag : '')) : esc(t); };
   // Where a long intent is cut for its preview: never inside a reference to an entity or an intent, nor inside an address or what a pair of marks stands around. The cut moves
   // to just before the reference, or just after it when before would leave too little, and then back to the end of a line or a
   // word where one is near. { text, cut }: the words shown and whether any were left out.
@@ -88,8 +88,8 @@
   const kept = (map, key, v, most) => { if (map.size >= most && !map.has(key)) map.delete(map.keys().next().value); map.set(key, v); return v; };      // remembered while the page is open, the oldest forgotten first
   const moreBtn = () => '<button type="button" class="linkish pmore" data-pmore>' + Hx('SayShowMore', "Show more") + '</button>';
   function bodyDraw(b) {
-    const { p, keep, said } = b, E = embedsOf(b), drop = keep ? isDrop(p, new Set(said || [])) : dropOf(p), own = E && E.how !== 'steps' ? embLines(p.text, E) : null, words = own ? own.words : p.text, short = b.whole ? { text: p.text, cut: false } : shortOf(words, b.most);
-    if (!short.cut) { const all = rich(p.text, p.known, p.files, undefined, drop, E, p.hashtag, undefined, editsOf(p)); return { html: all.html, media: mediaOf(p, all.media) }; }
+    const { p, keep, said } = b, E = embedsOf(b), drop = keep ? isDrop(p, new Set(said || [])) : dropOf(p), text = meantText(p), own = E && E.how !== 'steps' ? embLines(text, E) : null, words = own ? own.words : text, short = b.whole ? { text, cut: false } : shortOf(words, b.most);
+    if (!short.cut) { const all = rich(text, p.known, p.files, undefined, drop, E, p.hashtag, undefined, editsOf(p)); return { html: all.html, media: mediaOf(p, all.media) }; }
     const shown = new Set(), top = rich(short.text, p.known, p.files, undefined, drop, E && { ...E, part: true }, p.hashtag, shown, editsOf(p)), rest = own && own.lines ? rich(own.lines, p.known, [], undefined, drop, E, p.hashtag, shown).html : '';
     return { html: top.html + moreBtn() + rest, media: mediaOf(p, top.media) };
   }
@@ -146,7 +146,7 @@
     const tag = String(e.hashtag).toLowerCase(), key = embKey(E.at, tag);
     if (e.closed) return '<p class="embl lock">' + icon('lock') + ' ' + Hx('SayIsOpenToSomeMembersOnly8bor', "#{} is open to some {members} only.", esc(e.hashtag)) + '</p>';
     if (e.time) embKeep(tag, e);
-    const got = embGot.get(tag), full = e.time ? e : got && got.c.title === e.title ? got.c : null, open = embStands(key, E.how === 'open') && !!full, who = (full || e).author, bare = (full || e).is ? !!(full || e).is.bare : full ? !String(full.text || '').trim() && !(full.files || []).length : !!e.bare;
+    const got = embGot.get(tag), full = e.time ? e : got && got.c.title === e.title ? got.c : null, open = embStands(key, E.how === 'open') && !!full, who = (full || e).author, bare = (full || e).is ? !!(full || e).is.bare : full ? !String(meantText(full) || '').trim() && !(full.files || []).length : !!e.bare;
     const head = (bare ? '<span class="embt" aria-hidden="true"></span>' : embTurn(e.hashtag, !open)) + '<p class="embl"><span class="embn">' + isSay(full || e) + (open && full.title ? titleOf(full) : esc((full || e).title || '#' + e.hashtag)) + '</span>'
       + (who && E.by && who.id !== E.by ? '<span class="embby">' + avatar(who, 's') + '<span>' + esc(who.name || who.handle) + '</span></span>' : '') + '<span class="embr">' + (line || '<a class="tag ref" href="/' + esc(e.hashtag) + '">#' + esc(e.hashtag) + '</a>') + '</span></p>' + (E.pick ? E.pick(e) : '');
     const at = '" data-emb="' + esc(key) + '" data-of="' + esc(e.hashtag) + '"><div class="embh">' + head + '</div>';
@@ -211,7 +211,7 @@
     const hides = ME && Array.isArray(ME.hides) && ME.hides.length ? new Set(ME.hides) : null;
     const shut = () => { if (open) { out.push(open.is === 'item' ? markList(open.its) : '<blockquote class="mkq">' + open.its.join('') + '</blockquote>'); open = null; } };
     const flush = () => { shut(); if (group.length) { out.push(mediaBlock(group)); group = []; } };
-    const rows = String(text || '').split('\n'); if (edits && real) turnedIn(edits, rows, real);
+    const rows = String(meantSaid('', text, real)[1] || '').split('\n'); if (edits && real) turnedIn(edits, rows, real);      // (the words an entity stands for, each as its link: page/meant.js)
     const few = minimal === 'chat', blocks = markBlocks(rows, few), words = s => markWords(s, x => webIn(refsIn(x, real, minimal ? '' : at)));
     for (const [row, line] of rows.entries()) {
       const b = blocks.get(row); if (b) { if (b.from === row) { flush(); const its = rows.slice(b.from, b.to + 1); out.push(b.is === 'code' ? markCode(its, words) : markTable(its, words)); } continue; }
@@ -222,8 +222,8 @@
       if (!t && group.length) continue;                      // a blank line between two of them keeps them together
       if (drop && drop.has(t.toLowerCase())) { if (drop.list && t.toLowerCase() === drop.at) { flush(); out.push(drop.list); drop.list = ''; } continue; }     // shown otherwise: a quoted intent beneath the words, a poll's options as the poll, what it names as a list
       // a home page leaves out every line that is only references, with no words of its own around them
-      if (minimal === 'home') { if (ONLY_NAMES.test(t)) continue; if (!t && (!out.length || /^<p>\s*<\/p>$/.test(out[out.length - 1]))) continue; }
-      else if (minimal === 'chat' ? /^;@[A-Za-z0-9_]+$/.test(t) : minimal && (/^[+\-!?:;.,|=_~^*][@#][A-Za-z0-9]/.test(t) || ONLY_NAMES.test(t) || (minimal === 'task' && dueLine().test(t)))) continue;      // a chat leaves out only the lines that say who it is for; a task, the lines its fields show as well
+      if (minimal === 'home') { if (ONLY_NAMES.test(t) || MEANT.test(t)) continue; if (!t && (!out.length || /^<p>\s*<\/p>$/.test(out[out.length - 1]))) continue; }
+      else if (minimal === 'chat' ? /^;@[A-Za-z0-9_]+$/.test(t) : minimal && (/^[+\-!?:;.,|=_~^*][@#][A-Za-z0-9]/.test(t) || ONLY_NAMES.test(t) || MEANT.test(t) || (minimal === 'task' && dueLine().test(t)))) continue;      // a chat leaves out only the lines that say who it is for; a task, the lines its fields show as well
       const k = t ? markOf(line, few) : null, on = open && (k ? k.is === open.is : open.is === 'item' && t && /^[ \t]{2,}/.test(line)); if (!on) flush();      // on: one more entry, one more line of the quote, or a line that stands in under its entry
       if (E && !minimal && E.how === 'steps' && /^#[A-Za-z0-9]/.test(t)) { if (firstIn < 0) { firstIn = out.length; out.push(embSteps(E)); } continue; }      // (a plain # that begins a line leads on to a step)
       if (E && !minimal && E.p.more && embAlone(t, E) && !E.map.has(embName(t))) continue;

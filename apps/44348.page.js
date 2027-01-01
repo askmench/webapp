@@ -21,7 +21,7 @@
       if (words.length) { const text = words.join('\n').replace(/^\n+|\s+$/g, ''), own = files.filter(f => f.handle && new RegExp('^\\s*@' + f.handle + '(\\s|$)', 'im').test(text)); own.forEach(f => shown.add(f)); if (text) out.push('<div class="text">' + rich(text, p.known, own).html + '</div>'); words = []; }
       if (rows.length) { out.push('<ul class="dlist">' + rows.join('') + '</ul>'); rows = []; }
       if (chips.length) { out.push('<p class="drefs">' + chips.join('') + '</p>'); chips = []; } };
-    for (const line of String(p.text || '').split('\n')) {
+    for (const line of String(meantText(p) || '').split('\n')) {
       const t = line.trim(), m = /^@([A-Za-z0-9_.]+)(?:\s+(\S[\s\S]*))?$/.exec(t), s = m && known.has('@' + m[1]) && !isFile.has(docKey(m[1])) ? d.entities[docKey(m[1])] : null;
       if (leads.has(docKey(t))) continue;                    // it stands below, under a heading of its own
       if (!s) { if (!t && (chips.length || rows.length)) continue; if (chips.length || rows.length) flush(); words.push(line); continue; }

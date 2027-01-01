@@ -49,6 +49,7 @@
       // what the writer ticked of the reading of their intent is referenced in it, each on a line of its own (readIt)
       const add = draft.reply ? { lines: [] } : await readLines();
       if (add.error) { msg.textContent = add.error; btn.disabled = false; return; }
+      add.lines.push(...meantLines($('ta')).filter(l => !add.lines.some(x => low(x) === low(l.split(' ')[0]))));      // and the names in the words that have no @, as they are ticked (page/meant.js)
       const kept = await sealFiles(add.lines.length ? String(f.text.value).replace(/\s+$/, '') + '\n' + add.lines.join('\n') : f.text.value), words = kept.text;
       if (kept.error) { msg.textContent = kept.error; btn.disabled = false; return; }
       const r = await post('/api/intents', { text: fullText(words), hashtag: f.hashtag.value.trim(), edit: draft.edit, ...(options ? { options, multi: !!draft.poll.multi } : {}), ...(draft.reply && draft.pub ? { public: true } : {}), ...(many ? { sure: true } : {}) });      // public: a reply its writer made public (readers.js); sure: they have seen the price of asking so many

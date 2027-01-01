@@ -47,7 +47,7 @@ function outgoing(said, handle) {
   const self = new RegExp('(^|[^A-Za-z0-9_])[-+!?:;.,|=_~^*]?@' + String(handle).replace(/[^A-Za-z0-9_]/g, '') + '(?![A-Za-z0-9_])', 'gi');
   const first = new RegExp('^[ \\t]*[-+!?:;.,|=_~^*]?@' + String(handle).replace(/[^A-Za-z0-9_]/g, '') + '(?![A-Za-z0-9_])[ \\t]*[,:]?[ \\t]*', 'i');      // "@Agent, find me…" is sent as "find me…"
   return String(said || '').replace(/\r\n?/g, '\n').split('\n').map(l => l.replace(first, '').replace(self, '$1').replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+$/, ''))
-    .filter(l => !/^[ \t]*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9_]{1,60}[ \t]*$/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    .filter(l => !/^[ \t]*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9_]{1,60}[ \t]*(?:"[^"]*")?[ \t]*$/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 // An agent's words as an intent: a title and the rest. A first line short enough to be a title is one, without the marks of
 // a heading. Otherwise the intent is titled by who answered, and the words follow whole.

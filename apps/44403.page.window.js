@@ -140,7 +140,7 @@
     // opens with the title still to write above a reference, comes after it)
     return '<form class="write" data-write novalidate><div class="compose">' + avatar(ME) + '<div>'
       + (draft.reply ? '<p class="reto">' + icon('comment') + ' <span data-reword>' + esc(replyIs()) + '</span> <a class="tag" href="/' + esc(draft.reply) + '">#' + esc(draft.reply) + '</a></p><div class="rewho" id="rewho" hidden></div>' : '')      // (#rewho: which AI answers it, writing.js hearsSync)
-      + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="' + longest('CharactersInAnIntent') + '" placeholder="' + (draft.as ? Hx('SayWhatIsRight', "What is right") : draft.reply ? esc(replyIs()) : Hx('SayWhatDoYouWantToShare6ryh', "What do you want to share?")) + '" aria-label="' + Hx('SayText', "Text") + '" aria-autocomplete="list" aria-controls="sug">\n' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div><div class="wkept" id="wkept" hidden></div>' + (draft.help || '')
+      + '<div class="ta"><textarea id="ta" name="text" rows="4" maxlength="' + longest('CharactersInAnIntent') + '" placeholder="' + (draft.as ? Hx('SayWhatIsRight', "What is right") : draft.reply ? esc(replyIs()) : Hx('SayWhatDoYouWantToShare6ryh', "What do you want to share?")) + '" aria-label="' + Hx('SayText', "Text") + '" aria-autocomplete="list" aria-controls="sug">\n' + esc(draft.text) + '</textarea><ul class="sug" id="sug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div><div class="meant" data-meant data-own hidden></div><div class="wkept" id="wkept" hidden></div>' + (draft.help || '')
       + (draft.edit ? tagLine() : '')
       + '<div class="pollin" id="pollin">' + pollIn() + '</div>'
       + '<div class="upbar" id="upbar" role="status" aria-live="polite" hidden></div><div class="uppre" id="uppre"></div>'
@@ -292,7 +292,7 @@
     if (!r || !r.ok || r.none) { box.innerHTML = ''; return; }
     if (!r.things.length && !r.intents.length) { box.innerHTML = '<p class="hint">' + Hx('SayReadYourIntentAndFoundNothingMoreToReference55tr', "{} read your {intent} and found nothing more to reference.", '<b>' + esc(r.by.name) + '</b>') + '</p>'; return; }
     // what the words reference by now, since they were read a moment ago: a thing among it is not offered again; and with the ranking (@AIRanking) among it, every thing named is ticked
-    const now = new Set([...($('ta') ? $('ta').value : '').matchAll(/@([A-Za-z0-9]+)/g)].map(m => m[1].toLowerCase())), set = r.things.length > 1 && now.has(String(r.rank || '').toLowerCase());
+    const now = new Set([...[$('ta') ? $('ta').value : '', ...meantLines($('ta'))].join('\n').matchAll(/@([A-Za-z0-9]+)/g)].map(m => m[1].toLowerCase())), set = r.things.length > 1 && now.has(String(r.rank || '').toLowerCase());
     const on = t => set || !!(t.found && t.found.thing);      // a thing Mench holds is referenced
     const row = (t, i) => '<label class="refrow"><input type="checkbox" data-refthing="' + i + '"' + (on(t) ? ' checked' : '') + '><span class="refwho"><b>@' + esc(t.handle) + '</b><span>' + esc(t.name) + (t.facts ? ' · ' + esc(t.facts) : '') + '</span></span>'
       + '<i class="' + (t.found ? 'refon' : 'refnew') + '">' + (t.found ? Hx('SayOnMench3uok', "On {Mench}") : Hx('SayNewEntity', "New {entity}")) + '</i></label>';

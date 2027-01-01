@@ -2665,6 +2665,7 @@ async function warmUp() {
   await Promise.race([Promise.all(work), new Promise(done => setTimeout(done, WARM))]).catch(e => console.error('[start] ' + quiet(e)));
   inner.close(); if (inner.closeAllConnections) inner.closeAllConnections();
   state.warm = Date.now(); console.log('[start] warm after ' + ((state.warm - STARTED) / 1000).toFixed(1) + ' s: whoever comes now waits for nothing the start left unread');
+  namesMeant.usage();                                      // how each word is written on Mench, read behind everybody (apps/44403.names.js)
 }
 // bookings made at a PMS from the Reservations app: a new one, one like another, an owner's stay (apps/3900264.reserve.js)
 const reserve = require('./apps/3900264.reserve')({ pms, engine: pms.engine, portfolio, Say: pub.Say, Refuse: pub.Refuse, log: m => console.log(m) });
@@ -3465,6 +3466,7 @@ const DOORS = new Map(Object.entries({
     'geniebilling/automatic': (site, me, body) => stripe(genieBilling.automatic(site, me, body)), 'geniebilling/details': (site, me, body) => genieBilling.details(site, me, body), 'geniebilling/pay': (site, me, body) => stripe(genieBilling.pay(site, me, body)), 'geniebilling/admin': (site, me, body) => stripe(genieBilling.admin(site, me, body))
   },
   person: {
+    names: (site, me, body) => namesMeant.act(site, me, body),      // the names with no @ in what is being written, and the words that stay words (apps/44403.names.js)
     contextserver: (site, me, body, x) => ctxServer.act(site, me, body, whereOf(x.req)), shareresults: (site, me, body) => shareApp.act(site, me, body), context: (site, me, body) => contextApp.act(site, me, body),
     aiedit: (site, me, body) => aiEdit.act(site, me, body), versions: (site, me, body) => versions.act(site, me, body), offers: (site, me, body) => proposals.act(site, me, body), articles: (site, me, body) => articles.act(site, me, body), everyside: (site, me, body) => everySide.act(site, me, body), distill: (site, me, body) => distillApp.act(site, me, body), knowledgesources: (site, me, body) => knowledge.act(site, me, body),
     mydata: (site, me, body) => (body.begin ? myData.begin(site, me, body.begin) : body.have ? myData.have(site, me, body.have) : body.remove ? myData.remove(site, me, body.remove) : { ok: false, error: Sx('SayThatWasNotReadable', "That was not readable") }),
@@ -3495,7 +3497,7 @@ const doerOf = path => appAt(path) || (path === 'intents' || path.startsWith('ma
 const MORE = new Set(['manage', 'keys', 'app']);                    // the doors whose address goes on: x.rest
 const BODY = { knowledgesources: () => knowledge.MOST.body, 'mydata/bring': () => myData.MOST.body, 'listings/editor': () => listingEditor.MOST.body, 'entities/many': () => 3000000, 'entities/tie': () => 3000000, 'law/many': () => 3000000, 'pms/apps': () => 6000000, 'pms/skills': () => 3000000, 'phone/read': () => 2000000, 'phone/write': () => 2000000 };      // the ones that take more than most
 const UNSAID = new Set(['seen', 'shown', 'drafts', 'inbox/begun']);         // written all day long: the log does not say each
-const STILL = new Set([...UNSAID, 'phone/read', 'preview', 'sendpreview', 'naming', 'keep', 'invoices', 'ai/read', 'ai/things', 'ai/hashtag']);      // ...and what is only asked for while writing: these change no number of the left menu
+const STILL = new Set([...UNSAID, 'phone/read', 'preview', 'sendpreview', 'naming', 'names', 'keep', 'invoices', 'ai/read', 'ai/things', 'ai/hashtag']);      // ...and what is only asked for while writing: these change no number of the left menu
 // A member wrote something here: the numbers of their left menu are counted anew the next time they are asked for (apps/7950527.js), and so is what they
 // are read from. (What a program writes with a key of theirs, or a loop, is heard with the pulse: it may be a thousand things in a row)
 function countAnew(me) { if (me.viaKey || me.viaLoop) return; menuCount.wrote(me); }
@@ -3696,7 +3698,7 @@ async function signingIn(work, res) {
 }
 const editOf = body => (/^\d{1,18}$/.test(String(body.edit || '')) ? String(body.edit) : null);
 // the names in an intent that have no @ before them, found while it is written, by a rule (apps/44403.names.js)
-const namesMeant = require('./apps/44403.names')({ q, things, parts: ids => context.parts(ids), people: async ids => (await realPeople(ids)).human, languages: async () => (await pub.languages(q)).ids, connections: async () => privateValues.connections, idsOf: born.idsOf, log: m => console.log(m) });
+const namesMeant = require('./apps/44403.names')({ q, pool, pub, homes: async me => ((await homes.of(me)) || { rows: [] }).rows, room: async me => ((await isFresh(me)) ? MAY.freshNamed : Infinity), things, parts: async ids => { const [of, inner] = await Promise.all([context.parts(ids), innerIds()]); return new Set(ids.filter(id => of.has(id) || inner.has(id))); }, people: async ids => (await realPeople(ids)).human, languages: async () => (await pub.languages(q)).ids, connections: async () => privateValues.connections, idsOf: born.idsOf, log: m => console.log(m) });
 // what a text would publish
 async function previewIntent(site, me, body) {
   const edit = editOf(body), pv = await pub.preview(q, body.text, me, edit), no = await social.shut(me, body.text, edit);
@@ -3704,7 +3706,7 @@ async function previewIntent(site, me, body) {
   const files = await filesAmong(pv.refs.filter(x => x.sign === '@' && x.id).map(x => Number(x.id)));
   for (const x of pv.refs) { const f = x.sign === '@' && x.id ? files.get(Number(x.id)) : null; if (f) x.file = { url: f.url, kind: f.kind }; }      // a reference to a photo or a video: shown as one
   pv.problems = [...(pv.problems || []), ...commandRules.missing(pv.refs, (await formSettings().catch(() => ({ ai: [] }))).ai || [])];      // an AI command that takes a value and has none
-  if (body.names === true) pv.names = await namesMeant.found(me, String(body.text || ''), pv.refs.filter(x => x.sign === '@' && x.id).map(x => Number(x.id))).catch(e => { console.log('[new] the names in an intent were not looked up: ' + quiet(e)); return []; });
+  if (body.names === true) pv.names = await namesMeant.found(me, String(body.text || ''), pv.refs.filter(x => x.sign === '@' && x.id).map(x => Number(x.id)), pv.refs.filter(x => x.sign === '@' && x.id && limits.lets().includes(x.as)).map(x => Number(x.id))).catch(e => { console.log('[new] the names in an intent were not looked up: ' + quiet(e)); return []; });
   return { ok: true, ...pv };
 }
 // an intent published, or changed (body.edit). `how.formed`: a form of the site put its lines together, and nobody typed whom it names (apps/7938657.js). `how.only`: one line of it alone was changed, which speaks of these entities (apps/4592.js): it names nobody anew, and has a limit of its own. `how.settled`: who may make this change was settled by whoever asks

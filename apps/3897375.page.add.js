@@ -28,7 +28,7 @@
   // the shortest name of somebody that nobody beside them goes by too: the first, all of it, or their handle
   const shortName = (u, all) => [x => (x.name || x.handle).split(' ')[0], x => x.name || x.handle].map(f => [f(u), all.filter(x => f(x) === f(u)).length]).filter(([, k]) => k < 2).map(([s]) => s)[0] || '@' + u.handle;
   const taskNewBody = () => '<div class="ta"><textarea class="field tin" id="tadd" name="text" rows="2" maxlength="' + longest('CharactersInAMessage') + '" placeholder="' + Hx('SayWhatIsToBeDone', "What is to be done") + '" aria-label="' + Hx('SayANewTaskItsTitleOnTheFirstLineThenAnythingEl0lgn', "A new {task}: its title on the first line, then anything else about it. +@ gives it to someone, _@ makes them {an administrator} of it, # names {a step}") + '" aria-autocomplete="list" aria-controls="tsug" autocomplete="off"></textarea>'
-    + '<ul class="sug" id="tsug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div><dl class="tmeta taddrow" data-taddrow></dl>' + dlgEnd(Tx('SayAddTask', "Add {task}"));
+    + '<ul class="sug" id="tsug" role="listbox" aria-label="' + Hx('SaySuggestions', "Suggestions") + '" hidden></ul></div><div class="meant" data-meant data-own hidden></div><dl class="tmeta taddrow" data-taddrow></dl>' + dlgEnd(Tx('SayAddTask', "Add {task}"));
   // `day`: the one it is due, where it was asked for on a day of the calendar: that task's, and not kept for the next. Over another page than Tasks it is a task of the member's own, and the spaces and the people it offers are asked for first
   const taskNewOpen = windowOnce(async (day = '') => {
     if (!ME) return go(loginFor());
@@ -37,7 +37,7 @@
     addHere(); const was = addNow(), back = tk.back; tk.back = null; if (day) tk.add.due = day; Object.assign(tk.add, { text: '', row: '', done: false }, back && back.chose);
     const d = dialog(Tx('SayNewTask', "New {task}"), pic('tasks', 'square-check'), taskNewBody(), { save: 'newtask', tadd: '' }); dlgApp('tasks');
     d.addEventListener('close', () => { taskSugClose(); taskPopClose(); if (!tk.add.done) Object.assign(tk.add, was); else if (day && tk.add.due === day) tk.add.due = was.due; }, { once: true });
-    if (back) { $('tadd').value = back.text; d.dataset.dirty = '1'; sayIn(d.querySelector('form'), back.why); } taskAddSync(true);
+    if (back) { $('tadd').value = back.text; d.dataset.dirty = '1'; sayIn(d.querySelector('form'), back.why); taskMeant($('tadd')); } taskAddSync(true);
   });
   // One that was refused: its window is open again with all that was written and chosen for it. Where another window is open by then, or something is being written, its words wait for the next press on New task
   function taskNewBack(was) { tk.back = was; if (document.querySelector('dialog[open]') || writing()) toast(was.why); else taskNewOpen(); }
@@ -70,7 +70,7 @@
   const givesMe = text => !!ME && new RegExp('(^|[^A-Za-z0-9_.])[_|+]@' + rxSafe(ME.handle) + '(?![A-Za-z0-9_])', 'i').test(text);
   const taskAddMine = text => givesMe(text) || (tk.add.me === null ? !tk.ws && tk.view !== 'free' : tk.add.me);
   // something chosen under the box: drawn, and what was pressed keeps the focus
-  function taskAddSet(change, at = '') { Object.assign(tk.add, change); taskAddSync(true); const el = at && document.querySelector('[data-taddrow] ' + at); if (el) el.focus({ preventScroll: true }); }
+  function taskAddSet(change, at = '') { Object.assign(tk.add, change); taskAddSync(true); if ('space' in change || 'priv' in change) taskMeant($('tadd')); const el = at && document.querySelector('[data-taddrow] ' + at); if (el) el.focus({ preventScroll: true }); }
   const addPerson = h => { const low = String(h).toLowerCase(), all = tk.data ? [...tk.add.who, ...tk.data.spaces.flatMap(w => w.members || []), ...tk.data.tasks.flatMap(t => t.people), ...(tk.data.agents || [])] : tk.add.who; return all.find(u => u.handle.toLowerCase() === low) || null; };
   // what the words of a task that was added said, chosen for the next one as if it had been pressed: who has it, when it is due, its space
   function addKeep(text) {
@@ -121,7 +121,9 @@
     ta.setRangeText(i.name + ' ', tsg.from, ta.selectionStart, 'end');
     taskSugClose(); ta.focus(); taskAddSync();
   }
-  document.addEventListener('input', e => { if (e.target.id === 'tadd') { taskAddSync(); taskSugSoon(e.target); } });
+  // (and the names in its words that have no @, page/meant.js: a home too, where the task is kept to a space that has it)
+  const taskMeant = ta => meantSoon(ta, () => { const w = addIn(ta.value); return { space: w && taskAddPriv(ta.value) ? w.handle : '' }; });
+  document.addEventListener('input', e => { if (e.target.id === 'tadd') { taskAddSync(); taskSugSoon(e.target); taskMeant(e.target); } });
   document.addEventListener('keyup', e => { if (e.target.id === 'tadd' && /^(Arrow(Left|Right)|Home|End)$/.test(e.key)) taskSugSoon(e.target); });
   document.addEventListener('mousedown', e => { const li = e.target.closest('#tsug [role=option]'); if (li) { e.preventDefault(); taskSugPick(Number(li.dataset.k)); } });
   document.addEventListener('keydown', e => {
@@ -219,7 +221,7 @@
     const text = form.elements.text.value.replace(/\s+$/, ''), chose = addNow(), at = (chose.space === null ? wsHere() : wsMine().find(w => w.handle === chose.space)) || null;
     if (!text.trim()) { form.elements.text.focus(); return Tx('SayWriteWhatIsToBeDone', "Write what is to be done"); }
     taskSugClose(); taskPopClose();
-    const mine = taskAddMine(text), ws = addIn(text), title = (text.split('\n').find(l => l.trim()) || '').trim(), body = { text: [text, ...chose.who.filter(u => !saysHandle(text, u.handle)).map(u => '+@' + u.handle)].join('\n'), mine: (mine && !givesMe(text)) || undefined,
+    const mine = taskAddMine(text), ws = addIn(text), title = (text.split('\n').find(l => l.trim()) || '').trim(), body = { text: [text, ...meantLines(form.elements.text), ...chose.who.filter(u => !saysHandle(text, u.handle)).map(u => '+@' + u.handle)].join('\n'), mine: (mine && !givesMe(text)) || undefined,
       due: chose.due || undefined, repeats: chose.repeats || undefined, space: at ? at.handle : '', private: taskAddPriv(text) };
     const said = [...text.matchAll(/(?:^|[^A-Za-z0-9_.])[+|_]@([A-Za-z0-9_]+)/g)].map(m => addPerson(m[1])).filter(Boolean), folk = [...new Map([...(mine ? [meNow()] : []), ...said, ...chose.who].map(u => [low(u.handle), u])).values()], none = !folk.length || undefined, leads = (ws && ws.runs) || undefined;
     addKeep(text); Object.assign(tk.add, { repeats: null, done: true }); $('dlg').close();
@@ -239,12 +241,12 @@
     }
     if (f.matches('[data-tcomment]')) {
       e.preventDefault();
-      const msg = f.querySelector('[data-msg]'), text = f.text.value.trim(), tag = f.dataset.tcomment;
+      const msg = f.querySelector('[data-msg]'), text = f.text.value.trim(), names = meantLines(f.text), tag = f.dataset.tcomment;
       if (!text) { msg.textContent = Tx('SayWriteAnUpdateFirst', "Write an update first"); return; }
-      msg.textContent = ''; tk.draft.delete(low(tag)); f.text.value = '';
-      return void taskWrote(tag, text, why => { if (!tk.draft.get(low(tag))) tk.draft.set(low(tag), text); const now = document.querySelector('#tdlg [data-tcomment]'); if (!now || low(now.dataset.tcomment) !== low(tag)) return toast(why); if (!now.text.value.trim()) now.text.value = text; now.querySelector('[data-msg]').textContent = why; });
+      msg.textContent = ''; tk.draft.delete(low(tag)); f.text.value = ''; meantSoon(f.text);
+      return void taskWrote(tag, [text, ...names].join('\n'), why => { if (!tk.draft.get(low(tag))) tk.draft.set(low(tag), text); const now = document.querySelector('#tdlg [data-tcomment]'); if (!now || low(now.dataset.tcomment) !== low(tag)) return toast(why); if (!now.text.value.trim()) now.text.value = text; now.querySelector('[data-msg]').textContent = why; });
     }
   });
   document.addEventListener('keydown', e => { if (e.target.matches('[data-tcomment] textarea') && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.target.form.requestSubmit(); } });
-  document.addEventListener('input', e => { if (e.target.matches('[data-tcomment] textarea')) tk.draft.set(e.target.form.dataset.tcomment.toLowerCase(), e.target.value); });
+  document.addEventListener('input', e => { if (!e.target.matches('[data-tcomment] textarea')) return; const t = tk.cur; tk.draft.set(e.target.form.dataset.tcomment.toLowerCase(), e.target.value); meantSoon(e.target, () => ({ space: t && t.private && t.space ? t.space.handle : '' })); });
 

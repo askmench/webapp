@@ -130,6 +130,8 @@
  "ShareOfCapitalsInAName": 60,
  "TimesAWordIsSeen": 4,
  "IntentsReadForWords": 20000,
+ "WordsAMemberKeeps": 500,
+ "TimesBetterKnownToBeMeant": 3,
  "NamesSuggestedWhileTyping": 8,
  "WordsLookedForInAList": 8,
  "CharactersLookedForInAList": 120,

@@ -45,14 +45,14 @@
     const c = $('count'); if (c) c.textContent = ta.value.length > longest('CharactersInAnIntent') * 0.75 ? n(ta.value.length) + ' / ' + n(longest('CharactersInAnIntent')) : '';
     if (!ta.value.trim()) { planSeq++; setsHold(); box.innerHTML = ''; spvEnd(); spvButton(); setsSync(); upPreview([]); $('tag').placeholder = tagNone(false); lockSeen = []; lockSync(''); return; }
     const mine = ++planSeq;
-    let r; try { r = await post('/api/preview', { text: fullText(ta.value), edit: draft.edit }); } catch (e) { return; }
+    let r; try { r = await post('/api/preview', { text: fullText(ta.value), edit: draft.edit, names: true }); } catch (e) { return; }
     if (mine !== planSeq || !$('plan')) return;
     if (!r.ok) { setsHold(); box.innerHTML = '<p class="warn">' + esc(r.error || Tx('SayThePreviewDidNotLoad', "The preview did not load")) + '</p>'; return; }
     $('tag').placeholder = r.hashtag || tagNone(r.refs.some(x => x.limit));
     lockSeen = r.refs.filter(x => x.limit).map(x => ({ mark: x.prefix + x.sign + x.name, type: x.type, name: x.sign === '@' ? x.title || x.name : '' })); lockSync(ta.value);
-    upPreview(r.refs);
-    const made = new Set(r.refs.filter(x => x.creates).map(x => x.name.toLowerCase())).size, links = r.refs.length;
-    const added = r.refs.filter(x => x.state === 'new').length, gone = r.removes.length, lk = k => '<b>' + (k === 1 ? Hx('Say1Link0ilm', "1 {link}") : Hx('SayLinks0a8w', "{} {links}", k)) + '</b>', nw = k => '<b>' + (k === 1 ? Hx('Say1New0w0l', "1 new") : Hx('SayNew704c', "{} new", k)) + '</b>';
+    upPreview(r.refs); meantTake(ta, r.names || []);      // (and the names in the words that have no @: page/meant.js)
+    const made = new Set(r.refs.filter(x => x.creates).map(x => x.name.toLowerCase())).size, links = r.refs.length + meantLines(ta).length;
+    const added = r.refs.filter(x => x.state === 'new').length + (r.editing ? meantLines(ta).length : 0), gone = r.removes.length, lk = k => '<b>' + (k === 1 ? Hx('Say1Link0ilm', "1 {link}") : Hx('SayLinks0a8w', "{} {links}", k)) + '</b>', nw = k => '<b>' + (k === 1 ? Hx('Say1New0w0l', "1 new") : Hx('SayNew704c', "{} new", k)) + '</b>';
     const line = r.editing ? (added && gone ? Hx('SaySavingWritesANewVersionOfTheIntentAddsAndRem8jdd', "Saving writes a new {version} of the {intent}, adds {} and removes {}.", lk(added), lk(gone)) : added ? Hx('SaySavingWritesANewVersionOfTheIntentAndAdds5x76', "Saving writes a new {version} of the {intent} and adds {}.", lk(added))
         : gone ? Hx('SaySavingWritesANewVersionOfTheIntentAndRemoves4z9v', "Saving writes a new {version} of the {intent} and removes {}.", lk(gone)) : Hx('SaySavingWritesANewVersionOfTheIntentAndLeavesI3pne', "Saving writes a new {version} of the {intent} and leaves its {} as they are.", lk(links)))
       : links && made ? Mx('SayPublishingWrites1IntentAndToMenchAndStarts54ka', "Publishing writes <b>1 {intent}</b> and {} to {Mench}, and starts {}.", lk(links), nw(made)) : links ? Mx('SayPublishingWrites1IntentAndToMench9zo0', "Publishing writes <b>1 {intent}</b> and {} to {Mench}.", lk(links)) : made ? Mx('SayPublishingWrites1IntentToMenchAndStarts8cgm', "Publishing writes <b>1 {intent}</b> to {Mench}, and starts {}.", nw(made)) : Mx('SayPublishingWrites1IntentToMench2oni', "Publishing writes <b>1 {intent}</b> to {Mench}.");
@@ -62,7 +62,7 @@
       + (x.value ? '<br><span class="val">' + esc(x.value) + '</span>' : x.title && x.title !== x.name ? '<br><span class="dim">' + esc(x.title) + '</span>' : '') + '</div>'
       + (x.id ? '<code class="dim" title="' + Hx('SayHowMenchStoresIt5okk', "How {Mench} stores it") + '">' + esc(x.sign + x.id) + '</code>' : '') + '</li>';
     setsHold();                                              // a form's settings stand inside its line of the list: kept aside while the list is written again
-    box.innerHTML = '<p class="sum">' + line + '</p>' + (links || r.removes.length ? '<ul class="refl">' + r.refs.map(x => item(x)).join('') + r.removes.map(x => item(x, true)).join('') + '</ul>' : '')
+    box.innerHTML = '<p class="sum">' + line + '</p>' + (r.refs.length || r.removes.length ? '<ul class="refl">' + r.refs.map(x => item(x)).join('') + r.removes.map(x => item(x, true)).join('') + '</ul>' : '')
       + (ME && !draft.edit ? spvLine() : '')      // what an AI model it asks would be told, before it is published (apps/7724804.js)
       + r.problems.map(p => '<p class="warn">' + esc(p) + '</p>').join('')
       + (r.language ? '<p class="hint" data-lang>' + Hx('SayThisReadsAsSoIsReferencedWhenItIsPublishedIf9tzn', "This reads as {}, so {} is referenced when it is published. If that is wrong, reference the right language yourself, or {@English}.", esc(r.language.name), '<b>@' + esc(r.language.handle) + '</b>') + '</p>' : '')
