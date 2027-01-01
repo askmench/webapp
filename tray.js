@@ -45,6 +45,8 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // what one run of a loop that ties what belongs together may take of its member's key (apps/3904406.ties.js)
+    { handle: 'DollarsOfARunOfLinks', name: 'Dollars of One Run That Ties', cover: 'far fa-dollar-sign', under: [['LoopLimits', 53, '0.15']], bio: 'How many US dollars one run of {a loop} that ties what belongs together takes of the key of its {member}. What is left then has its turn in the next run.' },
     // icons the pages draw where one of several is chosen, and one of a key result that takes its number by itself (page/icons.js)
     { handle: 'IconBolt', name: 'Done by itself', cover: 'far fa-bolt', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
     { handle: 'IconWrench', name: 'To be mended', cover: 'far fa-wrench', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
@@ -103,8 +105,8 @@ module.exports = {
   /** @type {any[][]} */ moved: [
     // which of them holds where nothing was chosen is a link of its own (entities.js, usual), and no word behind these four any more
     ['TimeRange', 'RangeLast30Days', 4, 4, 'last 30'], ['CalendarDayStartsAt', 'CalendarDayFrom7', 3, 3, '7'], ['CalendarOpensOn', 'CalendarOpensWeek', 2, 2, ''], ['ContextDepth', 'ContextNotes', 2, 2, '24000'],
-    // as many names as a model sorts well in one question, without thinking first (apps/3904406.ties.js)
-    ['LoopLimits', 'NamesInAQuestionOnLinks', 48, 48, '200']
+    // how many names a model is shown in one question on links (apps/3904406.ties.js)
+    ['LoopLimits', 'NamesInAQuestionOnLinks', 48, 48, '400']
   ],
   /** @type {any[][]} */ merged: [
   ],
@@ -112,8 +114,8 @@ module.exports = {
   /** @type {Record<string, string>} */ waits: { HomeCodeAsksGenie: 'the owner reads what the privacy policy is to say of a question asked by the code of a home first (apps/11542291.md)', ...Object.fromEntries(['AgentPrice', 'AgentPaidInto', 'AgentPayments', 'AgentPaidUntil'].map(h => [h, 'the owner reads what whoever pays for an agent and whoever is paid agree to first (apps/7694826.md)'])) },
   /** @type {any[]} */ changes: [
     { intent: 'ReachWhatYouSetOutToReach', was: '- Type the new number where the key result stands, and the', now: '- Many numbers fill themselves, with nothing to type: choose what it counts, such as your cancellation rate, your occupancy or your average {rating}. The key result begins where your bookings stand today, and is read again each day. Of a {goal} of {a space} these are the homes of that {space}, and everybody who reads the {goal} sees the number.\n- Type any other number where the key result stands, and the' },
-    // a kind is named in the answer, and what the skill is done to before it (apps/3904406.ties.js)
-    { intent: 'SayWhatEachSkillWorksOn', by: '', was: 'the answer is 0.\n\nAnswer with one line for each, in their order, and nothing else: its number, a colon, and the number of the kind. Such as 12:4', now: 'it is none.\n\nAnswer with one line for each, in their order, and nothing else: its number, a colon, what it is done to in one word, an equals sign, and the kind by its name above, or none. Such as 12: van = Vehicles' },
+    // the kind of thing a skill of an app works on is answered by its number, by an AI model that thinks first (apps/3904406.ties.js)
+    { intent: 'SayWhatEachSkillWorksOn', by: '', was: 'it is none.\n\nAnswer with one line for each, in their order, and nothing else: its number, a colon, what it is done to in one word, an equals sign, and the kind by its name above, or none. Such as 12: van = Vehicles', now: 'the answer is 0.\n\nAnswer with one line for each, in their order, and nothing else: its number, a colon, and the number of the kind. Such as 12:4' },
     // what About says of Link Map, of a question with every view on it and of an article that many write (apps/11716750.js, apps/11716751.js, apps/44348.articles.js)
     { intent: 'SeeAllThatIsLinked', was: 'Whoever made or runs one chooses which of these lists its page shows.', now: 'Choose {Link Map} in its three dots, and it stands in the middle with all of this around it, each with the reason why. Whoever made or runs one chooses which of these lists its page shows.' },
     { intent: 'GatherPeopleAroundWhatMatters', was: 'Open {an intent} to everyone, or only to the group you name.', now: 'Open {an intent} to everyone, or only to the group you name.\nWhere people see a question differently, reference {@EverySide} in it. The views on it then stand side by side, each with who holds it and why.' },

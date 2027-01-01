@@ -23,9 +23,9 @@ const Sx = require('../say');                                  // what the serve
 const W = require('./3904406.tiewords'), facts = require('./5736774.facts'), { KIND } = require('./4592'), RT = require('./3900252.ratings'), talk = require('./3541686'), { inert } = require('./7663199');      // (inert: no sign in what somebody wrote references anything)
 const { INCLUDE, MENTION, NEXT, REPLY, LISTED_INTENT: LISTED, SINGLE, MULTI, TEXT, DATE, NUMBER, URL: ADDRESS, FILE, FILE_AND_TEXT } = require('../ids');
 const skill = require('../skills').reads({ SayWhatEachSkillWorksOn: { needs: 'kinds' }, FindWhereAGuestFirstSaidIt: {}, FindTheHomeATaskNames: { needs: 'homes' }, FindWhatIsBehindATask: {}, NameWhatEachIsAbout: {}, FindTheTaskThatDoesAStep: { needs: 'tasks' } });
-const TIES = require('../numbers')({ least: 'ConversationsOfATemplate', once: 'QuestionsOnLinksAtOnce', names: 'NamesInAQuestionOnLinks', chars: 'CharactersInAQuestionOnLinks', run: ['MinutesOfARunOfLinks', 60000], back: 'DaysBeforeATask', again: 'DaysOfMessagesReadAgain' });
+const TIES = require('../numbers')({ least: 'ConversationsOfATemplate', once: 'QuestionsOnLinksAtOnce', names: 'NamesInAQuestionOnLinks', chars: 'CharactersInAQuestionOnLinks', run: ['MinutesOfARunOfLinks', 60000], back: 'DaysBeforeATask', again: 'DaysOfMessagesReadAgain', dollars: 'DollarsOfARunOfLinks' });
 const N = Number, DAY = 86400000, NONE = mench.NONE, SOME = mench.SOME, LISTS = { template: 'SentFromTemplate', works: 'WorksOn', first: 'FirstSaidIn', about: 'IsAbout', same: 'SameQuestion', cause: 'CauseOfATask', does: 'DoneByATask' }, ALIKE = 0.6, AT_ONCE = 250, OLDER = '2026-12-01';
-const AGAIN = [11973327, 12041965];                            // (the links of skills that an AI model gave by numbers it mistook: looked at once more, and then this line goes)
+const AGAIN = [11973327, 12080000];                            // (the links of skills that an AI model gave without thinking first, and mistook for one another: looked at once more, and then this line goes)
 const breathe = () => new Promise(r => setImmediate(r)), long = lines => lines.filter(l => W.letters(l) >= 12);      // (the lines of a message that say something)
 const day = v => String(v || '').slice(0, 10), line = (v, most) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, most), titleOf = body => line(String(body || '').split('\n').find(l => l.trim() && !/^[^\w]{0,2}[@#]\w+/.test(l.trim())) || '', 200);
 const plain = (body, most) => line(String(body || '').split('\n').filter(l => !/^\s*[^\w\s]{0,2}[@#]\w+(\s+(\S+|"[^"]*"))?\s*$/.test(l)).join(' '), most);      // the words of an intent, without the lines that only reference something
@@ -35,14 +35,14 @@ const sentAt = body => { const m = /\[[←→•]?\s*(\d{4}-\d\d-\d\d) (\d\d:\d\
 module.exports = ({ q, pool, born, ai, things, engine, portfolio, tasks, home, readable, limits, stopping = () => false, now = Date.now, log = () => {} }) => {
   const idsOf = async () => { const at = await born.idsOf(q, ['WhatBelongsTogether', 'Loops', 'PMSObjects', 'KindsOfThings', 'AppThings', 'Listings', 'Reads', 'Changes', 'Deletes', 'Decision', 'StepToTake', 'OpenQuestion', 'todo', 'MENCH', ...Object.values(LISTS)]), id = h => N(at[h.toLowerCase()]) || 0;
     return { its: id('WhatBelongsTogether'), app: id('Loops'), kinds: id('PMSObjects'), things: id('KindsOfThings'), other: id('AppThings'), homes: id('Listings'), does$: ['Reads', 'Changes', 'Deletes'].map(id).filter(Boolean), steps: ['Decision', 'StepToTake', 'OpenQuestion'].map(id).filter(Boolean), todo: id('todo'), site: id('MENCH'), ...Object.fromEntries(Object.entries(LISTS).map(([k, h]) => [k, id(h)])) }; };
-  const over = c => !!c.why || stopping() || now() > c.until, lacks = (p, list) => `NOT EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = ${p}.id AND ${onList('w', list)})`, bare = l => `${l}.entity_out IS NULL AND ${l}.intent_out IS NULL`;
+  const over = c => !!c.why || stopping() || now() > c.until || c.cost >= TIES.dollars, lacks = (p, list) => `NOT EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = ${p}.id AND ${onList('w', list)})`, bare = l => `${l}.entity_out IS NULL AND ${l}.intent_out IS NULL`;
   /** Each of a list, so many at a time, until the run is over */
   const each = async (c, list, work) => { const left = [...list]; await Promise.all(Array.from({ length: TIES.once }, async () => { while (left.length && !over(c)) await work(left.shift()); })); };
   let busy = false;                                            // (one run at a time)
   /** One question to the AI model of the run, answered a line each: Map, or null where it gave none. Three that gave none end the run */
-  async function ask(c, key, text, says = {}, quick = false) {
+  async function ask(c, key, text, says = {}) {
     if (!c.model) { c.why = Sx('SayConnectAnAIModelWithYourOwnKeyFirstSomeLinks15qe', "connect {an AI model} with your own key first: some links are found with it"); return null; }
-    const r = await ai.converse(c.site, c.me, { app: c.model.app.handle, model: c.model.model || '', work: c.loop, quick, system: skill(key, says), text });
+    const r = await ai.converse(c.site, c.me, { app: c.model.app.handle, model: c.model.model || '', work: c.loop, system: skill(key, says), text });
     if (r.error) { if (r.rest || r.gone || r.guard || ++c.missed >= 3) c.why = r.error; return null; }
     c.by = r.by; c.cost += N(r.cost) || 0; c.took.push(r.lines || []); c.asked++; const got = W.pairs(r.text); if (!got.size && ++c.missed >= 3) c.why = Sx('SayTheAIModelsAnswersCouldNotBeReadThreeTimesOv9x9j', "The {AI model}'s answers could not be read three times over"); return got.size ? got : null;
   }
@@ -116,21 +116,25 @@ module.exports = ({ q, pool, born, ai, things, engine, portfolio, tasks, home, r
   /** The kinds of things it can be: what connections bring in, but for the one that holds whatever is none of the others, and what else apps have (@KindsOfThings). Each with what its description says it covers */
   const kindsOf = async c => (await Promise.all([c.k.kinds, c.k.things].map(id => entities.under(q, id)))).flat().filter(k => k.id !== c.k.other).map(k => ({ id: k.id, name: k.name, about: line(String(k.about || '').split(/(?<=\.)\s/)[0], 140) }));
   async function skills(c) {
-    const list = c.k.works, kinds = await kindsOf(c), known = new Map(); let n = 0, after = 0, seen = 0; if (!kinds.length || !c.k.does$.length) return 0;
+    const list = c.k.works, kinds = await kindsOf(c), at = new Map(kinds.map((k, i) => [k.id, i + 1])), known = new Map(); let n = 0, after = 0, seen = 0, does = null; if (!kinds.length || !c.k.does$.length) return 0;
     // what was of no kind is looked at once more where a kind is newer than that: it may be of this one
-    const newest = Math.max(...kinds.map(k => k.id)), stands = (l, at) => `${onList(l, '$1')} AND (${l}.entity_in IS NOT NULL OR ${l}.id > ${at}) AND ${l}.id NOT BETWEEN ${AGAIN[0]} AND ${AGAIN[1]}`, named = W.naming(kinds.map(k => k.name)), called = W.called(kinds.map(k => k.name)), says = { kinds: kinds.map((k, i) => called[i] + (k.about ? ': ' + k.about : '')).join('\n') };
+    const newest = Math.max(...kinds.map(k => k.id)), stands = (l, at) => `${onList(l, '$1')} AND (${l}.entity_in IS NOT NULL OR ${l}.id > ${at}) AND ${l}.id NOT BETWEEN ${AGAIN[0]} AND ${AGAIN[1]}`, named = W.naming(kinds.map(k => k.name)), says = { kinds: kinds.map((k, i) => (i + 1) + ': ' + k.name + (k.about ? ': ' + k.about : '')).join('\n') };
+    const said = kinds.map(k => new Set(W.words(k.name + ' ' + k.about))), few = new Map(); for (const s of said) for (const w of s) few.set(w, (few.get(w) || 0) + 1); const fits = r => !!said[at.get(r.kind) - 1] && W.thing(r.title, does).split(' ').some(w => said[at.get(r.kind) - 1].has(w) && few.get(w) <= 2);
+    // what the skills that are tied already are done to: another that is done to the same works on the same, and nobody is asked of it
+    const heard = async () => { const all = await q(`SELECT left(btrim(split_part(p.body, E'\\n', 1)), 90) AS title, min(l.entity_in) AS kind FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in WHERE ${stands('l', '$2')} AND p.entity_creator = $3 GROUP BY 1`, [list, newest, c.k.site]); does = W.doing(all.map(r => r.title));
+      for (let i = 0; i < all.length; i += 4000) { for (const r of all.slice(i, i + 4000)) { const t = W.thing(r.title, does); if (!known.get(t)) known.set(t, at.get(N(r.kind)) || 0); } await breathe(); } };
     while (!over(c) && seen < c.most) {
-      const rows = (await q(`SELECT p.id, p.body, (SELECT w.id FROM mench.active_links w WHERE w.intent_in = p.id AND ${onList('w', '$1')} LIMIT 1) AS was, (SELECT w.entity_in FROM mench.active_links w WHERE w.intent_in = p.id AND ${onList('w', '$1')} LIMIT 1) AS kind FROM mench.active_intents p WHERE p.id > $2 AND p.entity_creator = $3 AND EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_in = p.id AND r.entity_in = ANY($4::bigint[]) AND r.entity_type = ${MENTION} AND ${bare('r')})
+      const rows = (await q(`SELECT p.id, p.body, w.id AS was, w.entity_in AS kind FROM mench.active_intents p LEFT JOIN LATERAL (SELECT w.id, w.entity_in FROM mench.active_links w WHERE w.intent_in = p.id AND ${onList('w', '$1')} LIMIT 1) w ON true WHERE p.id > $2 AND p.entity_creator = $3 AND EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_in = p.id AND r.entity_in = ANY($4::bigint[]) AND r.entity_type = ${MENTION} AND ${bare('r')})
         AND NOT EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = p.id AND ${stands('w', '$5')}) ORDER BY p.id LIMIT $6`, [list, after, c.k.site, c.k.does$, newest, Math.min(4000, c.most - seen)])).map(r => ({ id: N(r.id), title: line(titleOf(r.body), 90), was: N(r.was) || undefined, kind: N(r.kind) })); if (!rows.length) break; after = rows[rows.length - 1].id; seen += rows.length;
-      const by = new Map(); for (const r of rows) { const l = by.get(r.title.toLowerCase()); if (l) l.push(r); else by.set(r.title.toLowerCase(), [r]); }
+      if (!does) await heard();
+      const by = new Map(); for (const r of rows) { const t = W.thing(r.title, does), l = by.get(t); if (l) l.push(r); else by.set(t, [r]); }
       const write = async (who, pairs) => { n += await put(c, who, pairs.flatMap(([t, k]) => by.get(t).filter(r => who !== c.k.app || !k || kinds[k - 1].id !== r.kind).map(r => ({ entity_out: list, intent_in: r.id, entity_in: k ? kinds[k - 1].id : undefined, replaces: r.was })))); };
-      // one whose name holds the name of one kind alone is of that kind: "List contacts". And one that goes by the name of another works on the same: what stands there already is asked of nobody
-      for (const [t, all] of by) if (!known.has(t)) { const k = named(all[0].title); if (k) known.set(t, k); }
-      for (const r of await q(`SELECT DISTINCT ON (t.title) t.title, t.kind FROM (SELECT lower(left(btrim(split_part(p.body, E'\\n', 1)), 90)) AS title, l.entity_in AS kind FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in WHERE ${stands('l', '$2')} AND p.entity_creator = $3) t WHERE t.title = ANY($4::text[])`, [list, newest, c.k.site, [...by.keys()].filter(t => !known.has(t))])) known.set(r.title, r.kind ? kinds.findIndex(k => k.id === N(r.kind)) + 1 : 0);
+      // one whose name holds the name of one kind alone is of that kind: "List contacts"
+      for (const [t, all] of by) if (!known.has(t)) { const k = named(all[0].title) || at.get((all.find(fits) || {}).kind); if (k) known.set(t, k); }
       const met = [...by.keys()].filter(t => known.has(t)); if (met.length) await write(c.k.app, met.map(t => [t, known.get(t)]));
-      await each(c, W.parts([...by.keys()].filter(t => !known.has(t)), t => t.length + 6, { chars: TIES.chars, most: TIES.names }), async some => {
-        const got = await ask(c, 'SayWhatEachSkillWorksOn', some.map((t, i) => (i + 1) + ': ' + t).join('\n'), says, true); if (!got) return;
-        const pairs = some.map((t, i) => [t, got.has(String(i + 1)) ? W.which(got.get(String(i + 1)), called) : -1]).filter(([, k]) => k >= 0); for (const [t, k] of pairs) known.set(t, k); await write(c.by.id, pairs); });
+      await each(c, W.parts([...by.keys()].filter(t => !known.has(t)), t => by.get(t)[0].title.length + 6, { chars: TIES.chars, most: TIES.names }), async some => {
+        const got = await ask(c, 'SayWhatEachSkillWorksOn', some.map((t, i) => (i + 1) + ': ' + by.get(t)[0].title).join('\n'), says); if (!got) return;
+        const pairs = some.map((t, i) => [t, got.has(String(i + 1)) ? W.pick(got.get(String(i + 1)), kinds.length) : -1]).filter(([, k]) => k >= 0); for (const [t, k] of pairs) known.set(t, k); await write(c.by.id, pairs); });
     }
     return n;
   }
