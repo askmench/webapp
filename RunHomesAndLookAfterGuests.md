@@ -134,7 +134,7 @@ Every rating your guests left, on every channel, out of 10. The number in the me
 - Reviews opens on how your guests feel about their stays: the average, what they rate best and lowest and how each of it moves, what they ticked beside their scores on Airbnb, what they write about, how their ratings spread, the worst reviews, and the listings they rate lowest. Press any of it to see the reviews behind it.
 - Count over the latest 10, 100 or 1,000, or over the days you choose. The numbers stand beside what they were just before.
 - Filters narrows every tab at once: to listings with the tags you tick, to some listings, channels or connections, or to whoever cleaned.
-- Ratings holds every review in a table: when it was published and when it was written, its listing, its confirmation code, its rating and what the guest wrote. Choose the columns, press a heading to put it in another order, and download it for a spreadsheet.
+- Ratings holds every review in a table: when it was published and when it was written, its listing, its confirmation code, its rating and what the guest wrote. Choose the columns, and press a heading to put it in another order.
 - Listings shows how each listing does on each channel.
 - An AI model of yours reads what guests wrote, once you ask it to, and ties each rating to what lies behind it: cleaning, check-in, noise and more.
 - For every rating under 10 it suggests what to do. One press makes a suggestion into a task.

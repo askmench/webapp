@@ -431,16 +431,6 @@ Open an intent as a sheet, and everybody who went through it has a row. What the
 
 #ReadEveryAnswerInOneSheet @sheet
 
-#### Save any table as a spreadsheet
-
-Press Spreadsheet beside the name of an app that shows a table or a list: reservations, listings, people, payouts, tasks, a report. Tick the columns you want, and you have a file that Excel, Numbers and Google Sheets open.
-
-- It holds all of the list as you filtered it, and not only what you scrolled to.
-- Amounts, shares and days stay what they are, so you add up and sort right away.
-- The file is made in your browser. Nothing is sent anywhere.
-
-#SaveAnyTableAsASpreadsheet @sheet
-
 ### Show a tree of intents as slides
 
 Open an intent as a presentation, and each intent of its tree is a slide, with its words, its photos and its videos.
@@ -590,7 +580,7 @@ An agent does one kind of work for whoever asks it: it answers your guests, plan
 - Adopt it with one press, for yourself or for a project you run. Nothing is copied: what its maker improves is yours the same day. Switch a part off, or put your own in its place. When the original of a part you changed gets better, you see both and keep one.
 - Each part says who wrote it and who improved it, and what an answer was told says whose skills it went by.
 - Its page says what it works with and what for: the apps, the connections, the skills, and the other agents it asks. Each is a link on Mench, so it can be followed from either side.
-- It looks things up at once. Ask for numbers, such as which channel leaves the most, and it draws them as a chart, with a button under it that saves them as a spreadsheet. What it would change it proposes, and nothing happens before you press yes. Or say for each app how far it may go: it only looks, it drafts, it asks first, or it does it at once. What goes out through a connection, a payment, a deletion and a signature always ask you.
+- It looks things up at once. Ask for numbers, such as which channel leaves the most, and it draws them as a chart. What it would change it proposes, and nothing happens before you press yes. Or say for each app how far it may go: it only looks, it drafts, it asks first, or it does it at once. What goes out through a connection, a payment, a deletion and a signature always ask you.
 - Press Find what disagrees, and an AI model of yours names the rules and skills of an agent that cannot both be kept, with the case in which they clash.
 - It is told what bears on your question in full, and the titles of the rest, which it opens where it needs them. So an answer costs less.
 - It keeps a notebook for you, so that it goes on where it stood. You can read it and rewrite it.
@@ -843,7 +833,7 @@ Every rating your guests left, on every channel, out of 10. The number in the me
 - Reviews opens on how your guests feel about their stays: the average, what they rate best and lowest and how each of it moves, what they ticked beside their scores on Airbnb, what they write about, how their ratings spread, the worst reviews, and the listings they rate lowest. Press any of it to see the reviews behind it.
 - Count over the latest 10, 100 or 1,000, or over the days you choose. The numbers stand beside what they were just before.
 - Filters narrows every tab at once: to listings with the tags you tick, to some listings, channels or connections, or to whoever cleaned.
-- Ratings holds every review in a table: when it was published and when it was written, its listing, its confirmation code, its rating and what the guest wrote. Choose the columns, press a heading to put it in another order, and download it for a spreadsheet.
+- Ratings holds every review in a table: when it was published and when it was written, its listing, its confirmation code, its rating and what the guest wrote. Choose the columns, and press a heading to put it in another order.
 - Listings shows how each listing does on each channel.
 - An AI model of yours reads what guests wrote, once you ask it to, and ties each rating to what lies behind it: cleaning, check-in, noise and more.
 - For every rating under 10 it suggests what to do. One press makes a suggestion into a task.
