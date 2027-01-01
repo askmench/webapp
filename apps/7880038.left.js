@@ -4,7 +4,7 @@
    under the answer, on its own page and in At Work, where those of the last @DaysAStepWaits days wait until they have:
 
      a step       becomes a task by one press, which answers it as a task answers the message it was made of (apps/3897375.said.js). It is one already where a loop found the task that does it (@DoneByATask, apps/3904406.ties.js)
-     a question   is answered by a reply, and the AI model that asked is told it as it is told any
+     a question   is answered by a reply, and the AI model that asked is told it as it is told any. What a project decided about it answers it too (apps/7880042.js), and asks no model anything
      either       is not needed, and stands on the list @NotNeeded for them
 
    Nothing else is written for it. What an AI job plans is that job's (apps/7888390.js): its steps are done by the AI model, and its yes is given there.
@@ -15,7 +15,7 @@
 const mench = require('../interactions'), { onList } = require('../listed'), { ANSWERS } = require('../readers');
 const Sx = require('../say');
 const { MENTION, NEXT, LISTED_INTENT: LISTED } = require('../ids');
-const N = Number, BORN = { step: 'StepToTake', question: 'OpenQuestion', no: 'NotNeeded', does: 'DoneByATask', job: 'AIJob' }, SHOWS = require('../numbers')({ days: ['DaysAStepWaits', 86400000], most: 'LinesOfWorkAtOnce' });
+const N = Number, BORN = { step: 'StepToTake', question: 'OpenQuestion', no: 'NotNeeded', does: 'DoneByATask', job: 'AIJob', decided: 'Decision' }, SHOWS = require('../numbers')({ days: ['DaysAStepWaits', 86400000], most: 'LinesOfWorkAtOnce' });
 const bare = l => `${l}.entity_type = ${MENTION} AND ${l}.entity_out IS NULL AND ${l}.intent_out IS NULL`;
 
 /* answeredFor(me, ids)  which of these an AI model wrote for this member (apps/3467924.js)    tasksOf(me, hashtags)  the task each became (apps/3897375.said.js)    readable(id)  SQL, whether that member may read the intent p    titled(rows)  the names in their titles */
@@ -33,7 +33,7 @@ module.exports = ({ q, born, answeredFor, tasksOf, readable, titled, TITLE = 'p.
     const out = new Map(); if (!me || !me.id || me.viaKey || !ids.length) return out; const k = await at(), kinds = [k.step, k.question].filter(Boolean); if (!kinds.length) return out;
     const rows = await mench.links(q, { with: { p: 'intent_in' }, intent_in: ids.map(N), entity_in: kinds, if: bare('l') }, 'l.intent_in AS id, l.entity_in AS kind, p.hashtag AS tag'), mine = await heads(me, [...new Set(rows.map(r => N(r.id)))], k), some = rows.filter(r => mine.has(N(r.id))); if (!some.length) return out;
     const list = some.map(r => N(r.id)), [made, ties, nos, said] = await Promise.all([tasksOf(me, some.map(r => r.tag)), k.does ? mench.links(q, { with: { p: 'intent_out' }, intent_in: list, if: `${onList('l', k.does)} AND ${readable(me.id)}` }, 'l.intent_in AS id, p.hashtag AS tag', 'l.id') : [],
-      k.no ? mench.links(q, { intent_in: list, entity_in: me.id, if: onList('l', k.no) }, 'l.intent_in AS id') : [], mench.links(q, { with: { p: 'intent_in' }, intent_out: list, entity_type: ANSWERS, entity_in: mench.NONE, entity_out: mench.NONE, 'p.entity_creator': me.id }, 'l.intent_out AS id, p.hashtag AS tag', 'l.id')]);
+      k.no ? mench.links(q, { intent_in: list, entity_in: me.id, if: onList('l', k.no) }, 'l.intent_in AS id') : [], mench.links(q, { with: { p: 'intent_in' }, intent_out: list, entity_type: [...ANSWERS, NEXT], entity_in: mench.NONE, entity_out: mench.NONE, 'p.entity_creator': me.id, if: `(l.entity_type <> ${NEXT} OR EXISTS (SELECT 1 FROM mench.active_links d WHERE d.intent_in = l.intent_in AND d.entity_in = ${k.decided} AND ${bare('d')}))` }, 'l.intent_out AS id, p.hashtag AS tag', 'l.id')]);
     const tied = new Map(ties.map(r => [N(r.id), r.tag])), no = new Set(nos.map(r => N(r.id))), answers = new Map(said.map(r => [N(r.id), r.tag]));
     for (const r of some) { const id = N(r.id), task = made[String(r.tag).toLowerCase()] || tied.get(id); out.set(id, { kind: N(r.kind) === k.question ? 'question' : 'step', head: mine.get(id), task: task || undefined, said: (!task && answers.get(id)) || undefined, no: no.has(id) || undefined }); }
     return out;

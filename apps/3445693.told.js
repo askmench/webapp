@@ -12,6 +12,8 @@
                       What a private field says is told to nobody, and that it was changed only to whoever may read all of the history
    Left out           what somebody looked at, saved, liked or muted: no change of anything, and nobody else's to know. And what a connection brings in by itself (bookings, prices, what guests write), which has pages and look-ups of its own and would
                       bury what people did: it is told where somebody asks of one intent, or of whoever wrote it
+   One pile apart     what was done to intents and what was done to entities are looked through each by itself: whoever brings a thousand facts about cities in one hour does not bury what happened to the tasks. And where nothing is named that it is
+                      about, of the links between entities only those at a project are told: a fact of the world is no news of anybody's day
    Not read one by one what was done to many at once, such as three hundred places tied to their countries: it is one line that says how many, with the first of them */
 const mench = require('../interactions'), born = require('../born'), spaces = require('../spaces'), given = require('../given'), zones = require('../zones'), { ANSWERS } = require('../readers');
 const Sx = require('../say');
@@ -47,12 +49,13 @@ function gathered(rows, most) {
    named                what a name means to this member (apps/5699954.named.js)
    clock                the day and the time of a moment by the clock of a project: (project, ms) → { day, time, zone } */
 module.exports = ({ q, pub, readers, bodies, about, numbers, hidden = async () => () => false, all = () => false, imported = () => false, titles = async () => {}, people = async () => new Set(), named, clock = async (space, at) => { const z = await zones.now(q), zone = space ? z.of(space) : z.site; return { zone, day: zones.dayIn(zone, at), time: zones.timeIn(zone, at) }; } }) => {
-  /* Which interactions these are, the newest first and as many as Mench says: [id]. `on`: entities; `in`: intents; `by`: who wrote them. One that took something back stands where that stood */
-  async function found({ on = [], within = [], by = [], from = null, to = null, but = 0 }, types, lists) {
+  /* Which interactions these are, the newest first and as many as Mench says: [id]. `on`: entities; `within`: intents; `by`: who wrote them; `but`: the app whose own are left out; `at`: of the links between two entities, only those at one of these. One that
+     took something back stands where that stood */
+  async function found({ on = [], within = [], by = [], from = null, to = null, but = 0, at: places = null }, types, lists) {
     // (the numbers of interactions rise with their time: the lowest of the first that were written since says where to begin, so that nobody's whole history is gone through for one day of it)
     const [first] = from === null ? [] : await q('SELECT min(x.id) AS id FROM (SELECT c.id FROM mench.interactions c WHERE c.time >= $1 ORDER BY c.time, c.id LIMIT 1000) x', [new Date(from)]); if (first && !first.id) return [];
     const args = [], put = v => '$' + args.push(v), T = put(types), L = put(lists), who = by.length ? put(by) : '', since = from === null ? '' : put(new Date(from)), until = to === null ? '' : put(new Date(to));
-    const tells = a => `(${a}.entity_type = ANY(${T}::bigint[]) OR (${a}.entity_type = ${LISTED} AND ${a}.entity_out = ANY(${L}::bigint[])))`, when = (since ? ` AND c.id >= ${put(first.id)} AND c.time >= ${since}` : '') + (until ? ` AND c.time < ${until}` : '') + (but ? ` AND c.entity_app <> ${put(but)}` : ''), end = ` ORDER BY c.id DESC LIMIT ${MOST.read}`, his = who ? ` AND c.entity_creator = ANY(${who}::bigint[])` : '';
+    const near = places ? put(places) : '', tells = a => `(${a}.entity_type = ANY(${T}::bigint[])${near ? ` AND (${a}.entity_type <> ALL('{${BETWEEN}}'::bigint[]) OR ${a}.entity_in = ANY(${near}::bigint[]) OR ${a}.entity_out = ANY(${near}::bigint[]))` : ''} OR (${a}.entity_type = ${LISTED} AND ${a}.entity_out = ANY(${L}::bigint[])))`, when = (since ? ` AND c.id >= ${put(first.id)} AND c.time >= ${since}` : '') + (until ? ` AND c.time < ${until}` : '') + (but ? ` AND c.entity_app <> ${put(but)}` : ''), end = ` ORDER BY c.id DESC LIMIT ${MOST.read}`, his = who ? ` AND c.entity_creator = ANY(${who}::bigint[])` : '';
     const at = [...(on.length ? [a => `${a}.entity_in = ANY(${put(on)}::bigint[])`, a => `${a}.entity_out = ANY(${put(on)}::bigint[]) AND ${a}.entity_type <> ${LISTED}`] : []), ...(within.length ? [a => `${a}.intent_in = ANY(${put(within)}::bigint[])`, a => `${a}.intent_out = ANY(${put(within)}::bigint[])`] : [])];
     const ask = at.length ? at.flatMap(w => [`(SELECT c.id FROM mench.interactions c WHERE ${w('c')} AND ${tells('c')}${when}${his}${end})`, `(SELECT c.id FROM mench.interactions v JOIN mench.interactions c ON c.replaces = v.id AND c.entity_type = ${REMOVAL} WHERE ${w('v')} AND ${tells('v')}${when}${his}${end})`])
       : [`(SELECT c.id FROM mench.interactions c WHERE c.entity_creator = ANY(${who}::bigint[]) AND ${tells('c')}${when}${end})`, `(SELECT c.id FROM mench.interactions c JOIN mench.interactions v ON v.id = c.replaces WHERE c.entity_creator = ANY(${who}::bigint[]) AND c.entity_type = ${REMOVAL} AND ${tells('v')}${when}${end})`];
@@ -63,7 +66,7 @@ module.exports = ({ q, pub, readers, bodies, about, numbers, hidden = async () =
   /* What happened, for this member: { time_zone, since, until, found, rows, older_ones_not_read } */
   async function happened(me, site, g) {
     await spaces.now(); const held = spaces.held(), mine = await spaces.of(me), opens = id => mine.opens.has(id) || mine.runs.has(id), every = all(me), k = (await numbers()) || {}, types = await pub.types(q), hides = await hidden(), of = about ? await about() : { about: [], kept: [] };
-    const yes = k.yn ? [k.yn.yes, k.yn.no] : [], lists = [...(k.stateIds || []), ...yes, ...(k.archive ? [k.archive] : [])].filter(Boolean), tells = [ENTITY, INTENT, ...BETWEEN, ...types.refIds];
+    const yes = k.yn ? [k.yn.yes, k.yn.no] : [], lists = [...(k.stateIds || []), ...yes, ...(k.archive ? [k.archive] : [])].filter(Boolean);
     // what it is about, and whose doing it was
     const asked = one(g.of, 200), subject = asked ? await what(asked) : null, person = one(g.by, 120), by = person ? [await whoever(person)] : [];
     async function whoever(typed) { const want = low(typed.replace(/^@/, '')); if (want === 'me' || want === low(me.handle)) return N(me.id); const mates = await named.peopleOf(me), just = mates.find(u => low(u.handle) === want || low(u.name) === want); if (just) return just.id;
@@ -78,7 +81,8 @@ module.exports = ({ q, pub, readers, bodies, about, numbers, hidden = async () =
     const z = await clock(space, Date.now()), zone = z.zone, start = d => zones.startOf(d, zone), one$ = d => (day(d) ? day(d) : ''), since = one$(g.from) || (subject || by.length ? '' : new Date(Date.parse(z.day) - 86400000).toISOString().slice(0, 10)), until = one$(g.to);
     if (!subject && !by.length) by.push(...(await named.peopleOf(me)).map(u => N(u.id)));
     const person$ = near.length === 1 && !space && (await people(near)).has(near[0]), its = near.length && !person$ ? (await mench.links(q, { entity_in: near, entity_type: [...of.about, ...of.kept], intent_in: mench.SOME, by: 'l.intent_in' }, 'l.intent_in AS id', 'l.intent_in DESC', MOST.read)).map(r => N(r.id)) : [];
-    const ids = await found({ on: near, within: subject && subject.intent ? [subject.intent] : its, by, from: since ? start(since) : null, to: until ? start(next(until)) : null, but: by.length && person || (subject && subject.intent) ? 0 : await born.idOf(q, 'PMSImporter').catch(() => 0) }, tells, lists), rows = await read(ids);
+    const asks = { on: near, within: subject && subject.intent ? [subject.intent] : its, by, from: since ? start(since) : null, to: until ? start(next(until)) : null, but: by.length && person || (subject && subject.intent) ? 0 : await born.idOf(q, 'PMSImporter').catch(() => 0), at: subject ? null : [...held.byId.keys()] };
+    const piles = await Promise.all([found(asks, [INTENT, ...types.refIds], lists), found(asks, [ENTITY, ...BETWEEN], [])]), rows = await read([...new Set(piles.flat())]);
 
     // one change: what one person wrote in one moment about one thing
     const acts = [], last = new Map();
@@ -133,7 +137,7 @@ module.exports = ({ q, pub, readers, bodies, about, numbers, hidden = async () =
       if (g.words && !fits(g.words, Object.values(line).flat().filter(v => typeof v === 'string').join(' '))) continue; told.push({ at: a.at, kind: [a.by, a.app, Object.keys(line)].join(), line });
     }
     const out = gathered(told, MOST.alike);
-    return { ...bare({ time_zone: zone, today: z.day, from: since, to: until }), found: told.length, rows: out.slice(0, MOST.rows), ...bare({ left_out: Math.max(0, out.length - MOST.rows) || undefined, older_ones_not_read: ids.length >= MOST.read }) };
+    return { ...bare({ time_zone: zone, today: z.day, from: since, to: until }), found: told.length, rows: out.slice(0, MOST.rows), ...bare({ left_out: Math.max(0, out.length - MOST.rows) || undefined, older_ones_not_read: piles.some(ids => ids.length >= MOST.read) }) };
   }
   const acts = () => require('../skills').actions([
     { key: 'what_happened', is: 'SeeWhatHappened', takes: ['of?', 'by?', 'from?', 'to?', 'words?'], run: ({ me, site }, g) => happened(me, site, g) }

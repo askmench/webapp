@@ -81,10 +81,11 @@ module.exports = ({ powered = async () => false, gives = async () => false, idsO
   async function menus() {
     // entries this code wrote itself (Duplicate, Copy handle, Copy hashtag), found by the handles they were born with
     const out = {};
-    const BORN_DOES = { linkmap: 'linkMap', beginanarticle: 'articleBegin', duplicatecopy: 'duplicate', copyhandle: 'copyHandle', copyhashtag: 'copyHashtag', invitelink: 'inviteLink', downloadmydata: 'downloadData', verifywebsite: 'verifyWebsite', loginas: 'loginAs', masseditlinks: 'linkValues', mergeusers: 'mergeEntities', aiedit: 'aiEdit', checkanswer: 'checkAnswer', noteversions: 'versions', proposeachange: 'propose', takeaskillout: 'skillFile', askapage: 'askPage', sendtolist: 'toList', aisources: 'aiSources', addtocontext: 'addContext', sortfollowers: 'sortFollowers', masseditor: 'massEditor', signouteverywhere: 'leaveEverywhere', eraseentity: 'erase', pintoleftmenu: 'pin', unpinfromleftmenu: 'unpin', customizemenu: 'pageMenu', slide: 'walk:slide', tree: 'walk:tree' };
-    const born = idsOf ? await idsOf(q, Object.keys(BORN_DOES)).catch(() => ({})) : {}, doesOf = new Map(Object.entries(born).map(([h, id]) => [Number(id), BORN_DOES[h]]));
+    const BORN_DOES = { linkmap: 'linkMap', beginanarticle: 'articleBegin', duplicatecopy: 'duplicate', copyhandle: 'copyHandle', copyhashtag: 'copyHashtag', invitelink: 'inviteLink', downloadmydata: 'downloadData', verifywebsite: 'verifyWebsite', loginas: 'loginAs', masseditlinks: 'linkValues', mergeusers: 'mergeEntities', aiedit: 'aiEdit', checkanswer: 'checkAnswer', noteversions: 'versions', proposeachange: 'propose', takeaskillout: 'skillFile', askapage: 'askPage', sendtolist: 'toList', markasdecided: 'keepDecided', markasstillopen: 'keepOpen', aisources: 'aiSources', addtocontext: 'addContext', sortfollowers: 'sortFollowers', masseditor: 'massEditor', signouteverywhere: 'leaveEverywhere', eraseentity: 'erase', pintoleftmenu: 'pin', unpinfromleftmenu: 'unpin', customizemenu: 'pageMenu', slide: 'walk:slide', tree: 'walk:tree' };
+    const BORN_WHERE = { messagedropdown: 'message' };      // and a dropdown that was added since
+    const born = idsOf ? await idsOf(q, [...Object.keys(BORN_DOES), ...Object.keys(BORN_WHERE)]).catch(() => ({})) : {}, doesOf = new Map(Object.entries(born).filter(([h]) => BORN_DOES[h]).map(([h, id]) => [Number(id), BORN_DOES[h]])), whereOf = new Map(Object.entries(born).filter(([h]) => BORN_WHERE[h]).map(([h, id]) => [Number(id), BORN_WHERE[h]]));
     for (const d of await under(DROPDOWNS)) {
-      const key = WHERE[d.id];
+      const key = WHERE[d.id] || whereOf.get(Number(d.id));
       if (!key) continue;
       out[key] = { id: d.id, name: d.name, cover: d.cover, items: (await under(d.id)).filter(e => DOES[e.id] || doesOf.has(Number(e.id))).map(e => ({ id: e.id, name: e.name, cover: iconIn(e), does: DOES[e.id] || doesOf.get(Number(e.id)) })) };
     }

@@ -1988,6 +1988,8 @@ async function usesSaid(site, me) {
   }
   return out;
 }
+// What a project decided and what is still open in it: kept by one press on an intent, and told first to an AI model that is asked about the project (apps/7880042.js)
+const decisions = require('./apps/7880042')({ q, pub, born, brings: () => context.known(), readers, bodies: (rows, me) => bodiesFor(rows, me), message: (...a) => saidTasks.message(...a), isMember, write: (site, me, text) => writeIntent(site, me, { text }, { asksNobody: true, saysWho: true }), Say: pub.Say, Refuse: pub.Refuse });
 // What a model may mean by a name: the projects, the people, the tasks, the homes and the agents of whoever asks (apps/5699954.named.js)
 const theirOwn = { tasks: { list: (...a) => tasks.list(...a) }, agents: { named: (me, words) => ai.agents.named(me, words) }, homes: { of: me => homes.of(me), offered: (me, got) => homes.offered(me, got) } }, theyMean = require('./apps/5699954.named')({ q, ...theirOwn });
 // AI actions: an AI app a member asks in an intent acts through the connections that intent names. It reads at once, and what would
@@ -2008,6 +2010,7 @@ const acts = require('./apps/5699954')({ q, pool, pms, pub, claim: claims, clock
     // what happened: who did what and when, read from the interactions themselves
     ...require('./apps/3445693.told')({ q, pub, readers, named: theyMean, bodies: (rows, me) => bodiesFor(rows, me), about: () => context.known(), numbers: () => tasks.known(), all: me => rights.may(me, 'MayReadHistory'),
       hidden: async () => { await privateFields(); return hiddenValue; }, imported: h => IMPORTED.test(h), titles: (rows, me) => importedNames(rows, me), people: async ids => (await realPeople(ids)).human }).acts(),
+    ...decisions.acts(theyMean),      // what their projects decided, and what is still open in them
     // who is in a project, where it stands, and a new one, once its member says yes
     ...require('./apps/5734145.doing')({ q, named: theyMean, act: (...a) => spacesApp.act(...a), isMember, Say: pub.Say, Refuse: pub.Refuse }),
     ...require('./apps/3904759.told')({ Say: pub.Say, Refuse: pub.Refuse, site: (site, on) => menuSite({}, on || site.id), mine: async (site, me) => leftMenus.mine(site, await wholeMember(me)), open: async (site, me, body) => leftMenus.open(site, await wholeMember(me), body), save: async (site, me, body) => leftMenus.save(site, await wholeMember(me), body),
@@ -2192,7 +2195,7 @@ const taken = require('./apps/7704290.taken')({ q, born, ours: () => byRules() }
 const rules = require('./apps/10430366')({ q, pub, born, taken: who => taken.of(who), ours: () => byRules(), tells: (them, ids) => readers.tells(them, ids) });
 const tied = require('./apps/3904406.tied')({ q, born, readable: id => READABLE(id ? { id } : null) });      // what one thing on Mench has to do with another, as links say it: read for a page and for an AI model, and taken off where it is not right
 const context = require('./apps/7723776.context')({ q, pub, tied, taken: who => taken.of(who), works: ids => agentTasks.told(ids), idsOf: born.idsOf, readers, LIMITS, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids), isFile: async ids => new Set((await filesAmong(ids)).keys()), values: valuesFor, imported: h => IMPORTED.test(h), broughtIn: async () => { await privateFields(); return BROUGHT_IN; }, titles: (rows, me) => importedNames(rows, me), chosen: id => pms.engine.chosen(id),
-  plans: async (id, at) => [...(spaces.held().byId.has(Number(id)) ? await canvas.told(id, at.tells) : []), ...await goals.told(id, at)], rules,
+  plans: async (id, at) => [...(spaces.held().byId.has(Number(id)) ? await canvas.told(id, at.tells) : []), ...await goals.told(id, at)], rules, settled: (...a) => decisions.of(...a, true),
   seen: FILE_SEEN, hidden: me => social.hidden(me), privates: () => listedPrivate(), quiet: () => ai.quietOfAnswers(), says: require('./apps/3895805.tally').SAYS, aside: () => updates.LINE.all(), log: line => console.log('[context] ' + line) });
 // What guides an AI model where an entity is concerned: its goals, rules, skills and loops, for its page and for that of an agent (apps/7723776.guides.js)
 const guides = require('./apps/7723776.guides')({ q, pub, born, taken: who => taken.of(who), bodies: (rows, me) => bodiesFor(rows, me), goals: me => goals.read(me) });
@@ -2218,7 +2221,7 @@ const aiMails = {
 // What a change sets off (apps/7931624.js): the works this code can do, each by the handle it was born with. When each is done is the list's to say (@WhatAChangeSetsOff)
 const sets = require('./apps/7931624')({ q, made, also: (what, x) => { setImmediate(() => happening.happened(what, x)); }, works: {
   // an AI model or agent it names, or replies to, answers it; an edit asks only what it added (done.added). `sure`: its writer has seen what it costs to ask so many
-  AskTheAIItNames: { needs: ['site', 'me', 'done'], does: async ({ site, me, done, sure }) => (done.added && !done.added.entities.length && !done.added.intents.length ? undefined : ai.wake(site, me, done, sure ? { sure: true } : {})) },
+  AskTheAIItNames: { needs: ['site', 'me', 'done'], does: async ({ site, me, done, sure, asksNobody }) => (asksNobody || done.added && !done.added.entities.length && !done.added.intents.length ? undefined : ai.wake(site, me, done, sure ? { sure: true } : {})) },
   // an intent that is kept to some from now on keeps what AI models answered to them too (apps/3467924.edits.js)
   LimitItsAnswersToo: { needs: ['site', 'me', 'done'], does: ({ site, me, done }) => (done.limited && done.added ? ai.follow(site, me, done.id) : undefined) },      // (waited for: nobody else reads them once it says that it is saved)
   EmailWhoItIsFor: { needs: ['site', 'me', 'to', 'words'], does: x => { api.emailMessage(x.site, x.me, x.to, x.words, x.files || 0).catch(e => console.error('[message] the email was not sent: ' + quiet(e))); } },      // (never waited for)
@@ -3509,6 +3512,7 @@ const DOORS = new Map(Object.entries({
     'media/lock': (site, me, body) => locking.lock(site, me, body.files),
     'intents/field': (site, me, body) => asApp('IdeaEditor', () => fields.change(site, me, body)),      // one line of an intent changed where it stands: a day, a number, a choice, a setting on or off (apps/4592.js)
     vault: (site, me, body) => vaultDo(site, me, body),
+    'spaces/decided': (site, me, body) => decisions.keep(site, me, body),      // what a project decided, or what is still open in it, said by one press (apps/7880042.js)
     spaces: async (site, me, body) => {                                    // a space made, renamed, deleted, joined, left; who is in it; its place in the tree; a connection shared with it (pms); the space a person works in (payroll)
       const r = body.do === 'staff' ? await payroll.act(site, me, { do: 'staff', space: body.space, person: body.person, on: body.on, confirmed: body.confirmed }) : ['share', 'unshare', 'place'].includes(body.do) ? await pms.shareWith(site, me, body) : await spacesApp.act(site, me, body);
       return body.list === true && r && r.ok ? { ...r, now: await spacesApp.list(me) } : r; },      // (Spaces asks for the list with the answer, and draws one)
@@ -3627,7 +3631,7 @@ const READS = new Map(Object.entries({
   anyone: {
     // the site, and who is reading it
     me: async (site, me, arg, rest, req) => { if (!me) return { entity: me }; const loginAs = me.viaKey ? undefined : (await backOf(site, req, me).catch(() => null)) || undefined;
-      const said = { welcomed: loginAs ? undefined : welcomed(site, me), aiApps: ai.mine(me).then(l => l.length, () => 0), hides: ai.hiddenCounts(me).catch(() => undefined), menu: leftMenus.ofMine(site, me).catch(e => { console.error('[menu] ' + quiet(e)); return {}; }), appearance: appearanceOf(me.id).catch(() => ''),
+      const said = { welcomed: loginAs ? undefined : welcomed(site, me), places: spaces.of(me).then(h => (h.runs.size ? 2 : h.opens.size ? 1 : 0), () => 0), aiApps: ai.mine(me).then(l => l.length, () => 0), hides: ai.hiddenCounts(me).catch(() => undefined), menu: leftMenus.ofMine(site, me).catch(e => { console.error('[menu] ' + quiet(e)); return {}; }), appearance: appearanceOf(me.id).catch(() => ''),
         design: fonts.pieces(me.id).catch(() => null), discovers: discoveryApps.of(me.id).catch(() => ''), kept: keeps.of(me).catch(() => ({})), writes: newIntent.who(me).catch(() => ''), autos: me.viaKey ? [] : ai.writingFeatures(me).catch(() => []) };
       const at = Object.keys(said), got = await Promise.all(Object.values(said)); return { entity: { ...me, loginAs, ...Object.fromEntries(at.map((k, i) => [k, got[i]])) } }; },      // (all asked at once: every page waits for it)
     app: (site, me, arg, rest) => rest.length === 1 ? saidApps.page(onSite(me), decodeURIComponent(rest[0]), some(arg, 'space', 'before', 'for', 'form', 'done')) : rest.length ? undefined : saidApps.offers(onSite(me)),      // an app whose page is said on Mench (apps/7938657.js); with no name behind it, what the window that makes one needs
@@ -3706,7 +3710,7 @@ const READS = new Map(Object.entries({
     calendar: (site, me, arg) => told(calendar.range(site, me, arg('from'), arg('to'), arg('show'), arg('today'), arg('mark') === '1', arg('only'))),
     'calendar/event': (site, me, arg) => calEvents.open(me, arg('event')),      // an event of a connected calendar, whole; without one, the calendars a new one can go to (apps/44349.events.js)
     paypalinvoice: (site, me, arg) => invoices.list(me, some(arg, 'tab', 'before')),      // what the member owes and is owed (apps/43758.js)
-    spaces: (site, me, arg) => told(spacesApp.list(me, { find: arg('find'), reads: arg('reads') === '1' })), 'spaces/one': (site, me, arg) => told(payroll.spaceView(me, arg('space'))), 'spaces/reach': (site, me, arg) => told(spacesApp.reach(me, String(arg('to') || '').split(','), { only: arg('only') === '1' })),
+    spaces: (site, me, arg) => told(spacesApp.list(me, { find: arg('find'), reads: arg('reads') === '1' })), 'spaces/one': (site, me, arg) => told(payroll.spaceView(me, arg('space')).then(async r => (r && r.ok ? { ...r, settled: await decisions.shown(me, r.space.id) } : r))), 'spaces/reach': (site, me, arg) => told(spacesApp.reach(me, String(arg('to') || '').split(','), { only: arg('only') === '1' })),
     // Payroll: a project's, for whoever runs it, and a member's own (view=mine)
     payroll: (site, me, arg) => arg('view') === 'mine' ? payroll.history(me, some(arg, 'space', 'page', 'done')) : arg('view') === 'person' ? payroll.ofPerson(me, some(arg, 'person')) : arg('view') === 'all' ? payroll.overview(me, some(arg, 'done', 'page')) : payroll.page(me, some(arg, 'space', 'start')),
     geniebilling: (site, me, arg) => genieBilling.overview(site, me, some(arg, 'company')), 'geniebilling/would': (site, me, arg) => genieBilling.would(site, me, some(arg, 'from', 'to')), 'geniebilling/pdf': (site, me, arg) => genieBilling.file(site, me, some(arg, 'company', 'invoice')),
@@ -3808,13 +3812,14 @@ async function writeIntent(site, me, body, how = {}) {
   const options = Array.isArray(body.options) ? body.options.slice(0, 12).map(String) : undefined;
   // a reply that does not say who reads it is read by whoever may read the intent it answers (readers.js), unless its writer made it public.
   // What a program writes with a member's key waits for that member, unless it says public or names who reads it
-  const kept = body.public === true ? [] : me.viaKey ? await readers.held(body.text, me, edit) : !edit ? await readers.due(body.text, me) : [];
+  // (saysWho: whoever wrote it was asked who reads it: what a project decided, apps/7880042.js)
+  const kept = body.public === true || how.saysWho === true ? [] : me.viaKey ? await readers.held(body.text, me, edit) : !edit ? await readers.due(body.text, me) : [];
   if (!kept) throw tell(403, Sx('SayThisIntentIsOpenToEveryoneSoItsNewWordsWould3spg', "This {intent} is open to everyone, so its new words would be out at once. Send \"public\": true to change it"));
   const done = await pub.publish(pool, q, { site, me, text: kept.length ? String(body.text).replace(/\s+$/, '') + '\n' + kept.map(x => x.line).join('\n') : body.text, hashtag: body.hashtag, edit, options, multi: !!body.multi, trusted: how.settled === true, only: how.only, first: how.first });
   const whom = kept.filter(x => limits.lets().includes(x.type)).map(x => x.name); if (whom.length) done.kept = whom;      // (whom it is for, and not whom it leaves out)
   beat.at = 0;
   // what follows (apps/7931624.js): an AI model or agent it names answers it. The reader does not wait for the answer
-  const { AskTheAIItNames: asks } = await sets.after(edit ? 'WhenAnIntentIsChanged' : 'WhenAnIntentIsWritten', { site, me, done, sure: body.sure === true && !me.viaKey });
+  const { AskTheAIItNames: asks } = await sets.after(edit ? 'WhenAnIntentIsChanged' : 'WhenAnIntentIsWritten', { site, me, done, sure: body.sure === true && !me.viaKey, asksNobody: how.asksNobody === true });      // (asksNobody: what is kept of an answer is no question to whoever gave it, apps/7880042.js)
   if (asks) {
     done.asks = asks;
     if (asks.waits) done.waits = asks.waits;

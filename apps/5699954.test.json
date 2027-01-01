@@ -96,6 +96,7 @@
   "ReadAnIntentOrAnEntityWhole": "search InEveryAnswer Reads",
   "FindTheAgentThatDoesIt": "customagents Reads",
   "SeeWhatHappened": "history InEveryAnswer Reads",
+  "SeeWhatProjectsDecided": "workspaces Decision InEveryAnswer Reads",
   "FindASkillThereIsAlready": "skill InEveryAnswer Reads",
   "SeeEveryServiceAtRender": "Render PMSServices PMSActions Reads",
   "SeeOneServiceAtRender": "Render PMSServices PMSActions Reads",

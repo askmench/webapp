@@ -75,6 +75,6 @@ module.exports = ({ q, Say, Refuse, tasks, thread, card, homes, todo, again = as
   }
   /** The messages of a conversation, each that became a task with it @param {any} me @param {any} r @param {string} key what holds the hashtag of one */
   const told = async (me, r, key) => { const msgs = r && r.ok ? (r.items || []).filter(x => x[key] && (x.type === undefined || x.type === 'msg')) : []; if (!msgs.length) return r; const at = await of(me, msgs.map(x => x[key])); for (const x of msgs) if (at[x[key].toLowerCase()]) x.became = at[x[key].toLowerCase()]; return r; };
-  return { make, of, told, from, kin };
+  return { make, of, told, from, kin, message };
 };
 Object.assign(module.exports, { begins, written });

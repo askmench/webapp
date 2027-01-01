@@ -769,6 +769,7 @@
  "DaysAHomeFileStaysFresh": 180,
  "DaysOfQuestionsInAHomeFile": 90,
  "RecordsLookedUpAtOnce": 40,
+ "DecisionsListedOfASpace": 30,
  "InteractionsLookedThrough": 3000,
  "ChangesAlikeToldOneByOne": 3,
  "CharactersToldOfAChange": 300,

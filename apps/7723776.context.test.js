@@ -22,7 +22,7 @@ Stands under: {{above}}
 {{if intents count}}
 Intents {{if asks}}they wrote of themselves{{else}}about it{{end}}, {{intents count}} in all{{if intents here}}, {{intents here}} of them here{{end}}:
 {{each intents}}
-- #{{intent}} by @{{by}}{{if runs}}, who runs it{{end}}{{if when}}, {{when}}{{end}}{{if part of}}, a part of #{{part of}}{{end}}{{if against}}, which says that #{{against}} is not right{{end}}: {{words}}
+- #{{intent}} by @{{by}}{{if runs}}, who runs it{{end}}{{if when}}, {{when}}{{end}}{{if decided}}, decided{{end}}{{if open}}, still open{{end}}{{if answers}}, in answer to "{{answers}}"{{end}}{{if part of}}, a part of #{{part of}}{{end}}{{if against}}, which says that #{{against}} is not right{{end}}: {{words}}
 {{end}}
 {{end}}
 {{if titles count}}
@@ -80,7 +80,7 @@ async function whole(url) {
 
     const pub = { lookup: async () => null, named: t => t }, readers = require('../readers')({ q, pub, LIMITS, OPEN, GRANTED, realPeople: async ids => ({ human: new Set(ids.map(N).filter(i => [U.Shervin, U.Bo, U.Cy, U.Stranger].includes(i))) }) });
     const bodies = async (rows, who) => new Map(rows.map(r => [String(r.id), r.body])), hidden = new Set();
-    const c = C({ q, pub, idsOf: born.idsOf, readers, LIMITS, bodies, values: async (rows, them) => rows.map(r => ({ ...r, value: String(r.value) })), hidden: async () => hidden, says: require('./3895805.tally').SAYS }), me = { id: U.Shervin, handle: 'Shervin', name: 'Shervin' }, alone = { who: [U.Shervin], limits: '', stop: 0, far: false }, all = { open: true };
+    const c = C({ q, pub, idsOf: born.idsOf, readers, LIMITS, bodies, values: async (rows, them) => rows.map(r => ({ ...r, value: String(r.value) })), hidden: async () => hidden, says: require('./3895805.tally').SAYS, settled: (...a) => decisions.of(...a, true) }), decisions = require('./7880042')({ q, pub, born, brings: () => c.known(), readers, bodies, isMember: async () => true, Say: Error, Refuse: Error }), me = { id: U.Shervin, handle: 'Shervin', name: 'Shervin' }, alone = { who: [U.Shervin], limits: '', stop: 0, far: false }, all = { open: true };
     S.stub(); S.put('ShowWhatASourceHolds', SAYS);
     const src$ = async (h, o = {}) => { const [u] = await c.readEntities([U[h]], o.me ? o.me.id : 0); return c.entity(u, { me, them: alone, ...o }); }, tags = got => got.intents.map(x => x.intent);
 
@@ -150,6 +150,17 @@ async function whole(url) {
       const cy = { me: { id: U.Cy, handle: 'Cy' }, them: { who: [U.Cy], limits: '', stop: 0, far: false } }; assert.deepStrictEqual([tags(await src$('Cleaning', cy)), (await src$('Hosts', cy)).within], [['Sheets', 'Lanterns'], 2], 'of the project above, what they open under it');
       for (const o of [{ me: null, them: all }, { me: { id: U.Stranger, handle: 'Stranger' }, them: { who: [U.Stranger], limits: '', stop: 0, far: false } }, { them: { ...alone, who: [U.Shervin, U.Stranger] } }]) { const x = await src$('Hosts', o); assert.ok(x.within === 0 && !/sheets|lanterns/i.test(x.text), x.text); }
       for (const t of ['Sheets', 'Lanterns']) { await q('DELETE FROM mench.active_links WHERE intent_in = $1', [P[t]]); await q('DELETE FROM mench.active_intents WHERE id = $1', [P[t]]); }
+    });
+    await test('of a project, what it decided is told first and what is still open next, each marked as such, and of a project under it what the one above decided too', async () => {
+      await entity('Decision'); await entity('OpenQuestion', 'Open Question'); await entity('Brain', 'A model'); const to = async (a, b) => link(31834, { pi: P[a], po: P[b] });
+      await intent('OldPay', 'Cleaners are paid by the hour\n@' + U.Decision, { at: ['Decision'], to: ['Hosts'] }); await intent('WhoPays', 'Who pays for the linen?\n@OpenQuestion', { at: ['OpenQuestion'], to: ['Hosts'], by: 'Bo' }); await intent('LongAnswer', 'The owner could pay. ' + 'There is much to say for it. '.repeat(30), { by: 'Brain' });
+      await intent('NewPay', 'Cleaners are paid by the home\n@Decision', { at: ['Decision'], to: ['Hosts'] }); await to('NewPay', 'OldPay'); await intent('OwnerPays', 'The owner does\n@Decision', { at: ['Decision'], to: ['Hosts'], leads: ['LongAnswer'] }); await to('OwnerPays', 'WhoPays'); await intent('WhichSoap', 'Which soap do we buy?\n@' + U.OpenQuestion, { at: ['OpenQuestion'], to: ['Hosts'], by: 'Bo' }); await intent('BoDecides', 'Bo closes the crew\n@' + U.Decision, { at: ['Decision'], to: ['Hosts'], by: 'Bo' });
+      born.forget(); require('../memory').forget(); const got = await src$('Hosts'), at = h => got.intents.find(x => x.intent === h); assert.deepStrictEqual(tags(got).slice(0, 3), ['OwnerPays', 'NewPay', 'WhichSoap'], tags(got).join()); assert.ok(!tags(got).some(t => ['OldPay', 'WhoPays'].includes(t)), 'what was decided anew, and a question that was decided, are told no more');
+      assert.ok(at('NewPay').decided && at('WhichSoap').open && !at('BoDecides').decided && !at('Kept').decided && !/much to say/.test(at('OwnerPays').words)); assert.ok(/#OwnerPays by @Shervin.*, decided, in answer to "Who pays for the linen\?": The owner does/.test(got.text) && /#WhichSoap by @Bo.*, still open: /.test(got.text), got.text);
+      const below = await src$('Cleaning'); assert.deepStrictEqual(tags(below).slice(0, 3), ['OwnerPays', 'NewPay', 'WhichSoap'], 'what the project above decided holds here too'); assert.strictEqual(below.intents[0].words, 'The owner does\n@Hosts', 'and it says of which project it is'); assert.strictEqual(at('NewPay').words, 'Cleaners are paid by the home', 'the reference that makes it a decision is said beside it, and not told again');
+      // what somebody said and one press kept is told once
+      await intent('BoSaid', 'Two sets for each bed', { to: ['Hosts'], by: 'Bo' }); await intent('TwoSets', 'Two sets for each bed\n@Decision', { at: ['Decision'], to: ['Hosts'] }); await to('TwoSets', 'BoSaid'); await intent('BoAsks', 'Who pays for the linen?', { to: ['Hosts'], by: 'Bo' }); const once = tags(await src$('Hosts')); assert.ok(once.includes('TwoSets') && !once.includes('BoSaid') && !once.includes('BoAsks'), once.join()); assert.ok(!/decided, /.test((await src$('Hosts', { me: null, them: all })).text), 'and nobody outside is told of it');
+      for (const t of ['BoSaid', 'BoAsks', 'TwoSets', 'OldPay', 'WhoPays', 'LongAnswer', 'NewPay', 'OwnerPays', 'WhichSoap', 'BoDecides']) { await q('DELETE FROM mench.active_links WHERE intent_in = $1 OR intent_out = $1', [P[t]]); await q('DELETE FROM mench.active_intents WHERE id = $1', [P[t]]); }
     });
     await test('a key to an AI model is a part of the site, and the project it serves is none', async () => {
       await entity('PMSConnections', 'Connections'); await entity('TheKey', 'Our key'); await link(IN, { ui: U.PMSConnections, uo: U.TheKey }); await link(IN, { ui: U.Claude, uo: U.TheKey, v: 'sonnet' }); await link(IN, { ui: U.TheKey, uo: U.Hosts }); await entity('Sonnet'); await link(IN, { ui: U.Claude, uo: U.Sonnet }); await entity('SonnetMini'); await link(IN, { ui: U.Sonnet, uo: U.SonnetMini, v: 'x' });
