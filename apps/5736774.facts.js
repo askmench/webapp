@@ -95,9 +95,9 @@ const kinds = q => made('the kinds of what everybody knows', async () => { const
 /* The lists somebody can ask of or fill in: those of what everybody knows, the apps of Mench (`apps`, their list), and the apps it connects to, which stand in many groups and are one list here. `ids`: whom something stands under to be in it
    @param {Mench.Query} q @param {number} [apps] @returns {Promise<{ id: number, handle: string, name: string, cover: string, ids: number[] }[]>} */
 const lists = (q, apps = 0) => made('the lists of things that say facts ' + apps, async () => {
-  const at = await idsOf(q, ['Encyclopedia', 'ConnectorGroups', 'Connectors']), [all, groups, own] = await Promise.all([at.encyclopedia ? entities.under(q, N(at.encyclopedia)) : [], at.connectorgroups ? entities.under(q, N(at.connectorgroups)) : [], mench.entities(q, { id: [apps, N(at.connectors) || 0].filter(Boolean) }, CARD)]);
+  const at = await idsOf(q, ['Encyclopedia', 'ConnectorGroups', 'PMSImporter']), [all, groups, own] = await Promise.all([at.encyclopedia ? entities.under(q, N(at.encyclopedia)) : [], at.connectorgroups ? entities.under(q, N(at.connectorgroups)) : [], mench.entities(q, { id: [apps, N(at.pmsimporter) || 0].filter(Boolean) }, CARD)]);
   const one = (/** @type {number} */ id, /** @type {number[]} */ ids) => own.filter(u => N(u.id) === id && ids.length).map(u => ({ id, ...card(u), ids }));
-  return [...one(apps, [apps]), ...one(N(at.connectors) || 0, groups.map(g => g.id)), ...all.map(l => ({ id: l.id, handle: l.handle, name: l.name, cover: l.cover, ids: [l.id] }))];
+  return [...one(apps, [apps]), ...one(N(at.pmsimporter) || 0, groups.map(g => g.id)), ...all.map(l => ({ id: l.id, handle: l.handle, name: l.name, cover: l.cover, ids: [l.id] }))];
 });
 /** @param {Mench.Query} q @param {string} u */
 async function rank(q, u) {
