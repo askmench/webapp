@@ -136,13 +136,6 @@ module.exports = {
     { handle: 'ReviewColumnsTicked', name: 'Ticked', cover: 'far fa-list-check', under: [['ReviewColumns', 6]], bio: 'What the {guest} ticked beside their scores, which {Airbnb} alone offers: what pleased them, and what did not.' },
     { handle: 'RatingFactsTicked', name: 'Ticked', cover: 'far fa-list-check', under: [['RatingFacts', 6]] },
     { handle: 'PictureOfSomebodyErased', name: 'Somebody Erased', cover: 'far fa-user-slash', under: [['PicturesForNewThings', 21]], bio: 'What stands where somebody was erased.' },
-    // the list Tasks opens on (apps/3897375.page.js), the app a site opens as somebody signs in (apps/4269.js), and who is shown the line of skills over an app (apps/6287.js)
-    { handle: 'MyTasks', name: 'My {Tasks}', cover: 'far fa-list-check', named: 'tasks', under: [['tasks', 1]], bio: 'What you have to do: the open {tasks} given to you, by when they are due, and under them what nobody has taken yet in your {spaces}. {Tasks} opens on this list.' },
-    { handle: 'OpensAfterSignIn', name: 'Opens After Signing In', cover: 'far fa-door-open', under: [[ID.DATA_SINGLE], [ID.FORM_SETTINGS], ['WebsiteSettings', 5]], bio: 'The {app} that somebody is taken to as they sign in on {a site}. Whoever was on their way to a page goes on there. Where {a site} chose none, they are taken to what its {agent} says to them, or to their own page. Place another {app} here, and any {site} can choose it.' },
-    { handle: 'MayReadSkillsInPlay', name: 'See What Is in Play', cover: 'far fa-award-simple', under: [['KeyActions', 38]], bio: 'The line over {an app} that says how many {skills}, {loops} and {goals} are in play there and how many {agents} work with it, and opens on them. What they do holds for everybody, whoever sees that line, and {Marketplace} shows each to whoever may read it.' },
-    // what whoever runs the site finds in the list of Tasks beside everybody (apps/3897375.page.js, apps/3897375.page.edit.js)
-    { handle: 'MayChangeDatesInTheList', name: 'Change Due Dates in the List', cover: 'far fa-calendar-day', under: [['KeyActions', 39]], bio: 'A press on the day {a task} is due, in the list of {Tasks}, opens the calendar that changes it. For everybody else that press opens the {task}, and they change the day in there or from its three dots.' },
-    { handle: 'MayPinTasks', name: 'Pin and Copy {Tasks}', cover: 'far fa-thumbtack', under: [['KeyActions', 40]], bio: 'Pin to {Left Menu} and Copy Hashtag, in the three dots of {a task} in the list of {Tasks}. Everybody else finds there what {a task} is worked with alone.' },
     { handle: 'TestCasesToldAgain', name: '{Test Cases} Told Again', cover: 'far fa-envelope', under: [['PrivateValues']], bio: 'Written once {administrators} were told by email that many more {test cases} fail than at first, so nobody is told that twice. Taken back once all is well.' },
 
     // tasks given to agents, and work that takes days (apps/3897375.agents.js)
@@ -158,8 +151,6 @@ module.exports = {
     ['apps', 'Alerts'], ['AppsProperties', 'Alerts'], ['RequireMemberApps', 'Alerts'], ['AppsWithoutANumber', 'Alerts'], ['AppsThatKeepThemselvesCurrent', 'Alerts'],
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
     ['AppsThatKeepThemselvesCurrent', 'sheet'],
-    // what a site can open as somebody signs in, and that superhost.management opens Tasks
-    ['OpensAfterSignIn', 'tasks', 1], ['OpensAfterSignIn', 'Messages', 2], ['tasks', 43210]
   ],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ blocked: [
@@ -168,18 +159,13 @@ module.exports = {
     ['NewNoteToNote', 3464734], ['NewNoteToNote', 44162], ['NewNoteToNote', 32304], ['NewNoteToNote', 32247]
   ],
   /** @type {any[][]} */ apart: [
-    [ID.SETTINGS, ID.NAME_MAX],
-    // Context is a list of an intent's page alone (apps/5736774.js)
-    [ID.ENTITY_MENU, 'Context'], ['EntityMenuChoices', 'Context']
+    [ID.SETTINGS, ID.NAME_MAX]
   ],
   /** @type {any[][]} */ moved: [
     // as what whoever sends one of these pages comes in (apps/5699101.pages.js, would)
     ['LeadPages', 'Join', 1, 1, '@@TeamUsers'], ['LeadPages', 'Earn', 2, 2, '@@HomeOwners'], ['LeadPages', 'GuestList', 3, 3, '@@Guests'],
     // which of them holds where nothing was chosen is a link of its own (entities.js, usual), and no word behind these four any more
-    ['TimeRange', 'RangeLast30Days', 4, 4, 'last 30'], ['CalendarDayStartsAt', 'CalendarDayFrom7', 3, 3, '7'], ['CalendarOpensOn', 'CalendarOpensWeek', 2, 2, ''], ['ContextDepth', 'ContextNotes', 2, 2, '24000'],
-    // the page of an entity: what it stands under before the intents that name it, and what it did after them, in the row and in which opens first (apps/5736774.js)
-    [ID.ENTITY_MENU, ID.FOLLOWINGS, 7, 4], [ID.ENTITY_MENU, ID.FOLLOWERS, 8, 5], [ID.ENTITY_MENU, ID.MENTIONS, 4, 6], [ID.ENTITY_MENU, ID.VIEWS, 5, 7], [ID.ENTITY_MENU, ID.ENTITY, 6, 8],
-    [ID.ENTITY_ORDER, ID.FOLLOWINGS, 5, 3], [ID.ENTITY_ORDER, ID.MENTIONS, 3, 4], [ID.ENTITY_ORDER, ID.FOLLOWERS, 4, 5]
+    ['TimeRange', 'RangeLast30Days', 4, 4, 'last 30'], ['CalendarDayStartsAt', 'CalendarDayFrom7', 3, 3, '7'], ['CalendarOpensOn', 'CalendarOpensWeek', 2, 2, ''], ['ContextDepth', 'ContextNotes', 2, 2, '24000']
   ],
   /** @type {any[][]} */ merged: [
   ],
@@ -253,20 +239,6 @@ module.exports = {
     // an open sheet follows Mench (apps/13790.live.js)
     { intent: 'ReadEveryAnswerInOneSheet', was: 'and the history of the question still has what was answered first.', now: 'and the history of the question still has what was answered first.\n- It stays up to date by itself. What somebody answers or changes while you have it open shows about a second later and shines for a moment, and a cell you are typing in is left alone.' },
     { intent: 'KeepEveryListingInOnePlace', was: 'which says how many changes it sends to your booking system.', now: 'which says how many changes it sends to your booking system. It stays up to date by itself: what somebody else changes, here or in your booking system, shows about a second after it is on {Mench}.' },
-    // whoever has a task leaves it, its day is changed in it, and a change shows before it is saved
-    { handle: 'TaskMenuStepOffThisTask', was: 'Step off this task', now: 'Leave this {task}' },
-    { handle: 'WhenSomebodyStepsOffATask', was: 'Somebody Steps Off a Task', now: 'Somebody Leaves a {Task}' },
-    { handle: 'EmailsYouGetFreeTasks', was: 'somebody stepped off a task', now: 'somebody left {a task}' },
-    { handle: 'ToldNobodyHasIt', was: 'as somebody stepped off it', now: 'as somebody left it' },
-    { handle: 'TellWhoHasIt', was: 'how to step off it where', now: 'how to leave it where' },
-    { intent: 'GiveWorkAndSeeItDone', was: '- In the list, the status and the day it is due are changed with one press, and so are its people and its project where you may change them.', now: '- In the list, the status is changed with one press, and so are its people and its {space} where you may change them. The day it is due is changed in the {task} or from its three dots: {administrators} change it right in the list, and so does whoever they let. What you change shows at once, and is saved behind it.' },
-    { intent: 'GiveWorkAndSeeItDone', was: 'say when it is due, and can step off it.', now: 'say when it is due, and can leave it.' },
-    { intent: 'GiveWorkAndSeeItDone', was: '- When the last one who had a task steps off it,', now: '- When the last one who had {a task} leaves it,' },
-    { intent: 'GiveEveryCheckoutItsCleaning', was: 'If the new time does not suit them they step off it,', now: 'If the new time does not suit them they leave it,' },
-    // Tasks opens on My Tasks, a new task has a window, and a site chooses what opens as somebody signs in
-    { intent: 'GiveWorkAndSeeItDone', was: '- To add one, write its title, name who does it, say when it is due and choose its project.', now: '- {Tasks} opens on yours, with what is done and your {spaces} beside it. On a phone one button opens those.\n- To add one, press New {task}. A window opens for its title, its {space}, who does it and when it is due.' },
-    { intent: 'StayInControlOfYourSignIns', was: '- Sign Out ends every session of yours on that site', now: '- {A site} can choose the {app} that opens as you sign in, in its Website Settings. If you were on your way to a page, you go on there.\n- Sign Out ends every session of yours on that site' },
-    { intent: 'SeeTheSkillsInPlay', was: 'Press the line to see them all.', now: 'Press the line to see them all. It shows to {administrators}, and to whoever they let see it in {Superpowers}. Everybody else sees the {app} alone.' },
     // tasks given to agents (apps/3897375.agents.js), and setting somebody up by talking
     { intent: 'GiveWorkAndSeeItDone', was: '- To ask somebody what is to be done,', now: '- Give {a task} to {an agent} as you would to a person: choose it where you choose who does it. It begins at once, or once the {steps} under it are done, and answers beneath the {task}. When all of it is done it finishes the {task} itself. Where it needs something first, it says what and from whom: reply, and it goes on.\n- Work that takes days needs one yes. Tell {an agent} what you want to reach, and it proposes the whole of it: every {task}, who or which {agent} does it, by when, and what comes after what. Each {agent} begins when its turn comes, people are reminded as often as you choose, and you are told when it is done.\n- To ask somebody what is to be done,' },
     { intent: 'AskAnAgentOrMakeOneOfYourOwn', was: '- Tell it how you want something done from now on, and it proposes to learn it, for you alone.', now: '- Tell it how you want something done from now on, and it proposes to learn it, for you alone.\n- What one {agent} learns, all of them know. A {guest} says that the heater is loud: it proposes to keep that at the home, and with your yes the {agents} for repairs, cleanings and {messages} are told it too, and so is everybody who works on that home.\n- It proposes {goals}, {rules} and {skills} in your own words, and what others share that fits you. You say yes or no to each.\n- Give it {a task}, or work that takes days: it splits that into {tasks} for people and other {agents}, and sees to it until it is done.' },
@@ -333,10 +305,6 @@ module.exports = {
     // what a phone app keeps (apps/3901682.phone.js)
     { intent: 'PrivacyPolicy', was: 'This covers mench.com, the other sites that run on Mench, and Mench for Chrome, our browser extension.', now: 'This covers mench.com, the other sites that run on {Mench}, our phone apps, and {Mench} for {Chrome}, our browser extension.' },
     { intent: 'PrivacyWhatWeKeep', was: 'We use cookies only to keep you signed in.', now: 'We use cookies only to keep you signed in.\nOur phone apps keep a copy of your {tasks}, your {messages} and what they need for them on your phone, so that they work without signal. The copy is deleted when you sign out, and after 3 days without contact the app stops showing it. A photo you take in the app says when it was taken, and never where.' },
-    // what an AI model is told of an entity opens in the app Context, and is no list of its page (apps/5736774.js)
-    { intent: 'SeeWhatAnAIModelIsTold', was: 'Every entity and every intent has this tab. For an entity it shows the intents that reference it, and about how many tokens they come to. For an intent, its own words and all it leads to.', now: 'Every {intent} has this tab: its own words and all it leads to. For {an entity}, open @Context and look it up there: it shows the {intents} that reference it, and about how many tokens they come to.' },
-    // the week of the Calendar fits on a phone (apps/44349.page.js, calFit)
-    { intent: 'SeeEveryDateThatConcernsYou', was: '- See the week, which it opens on, a month or a day, and what is to come, what is over, or all of it.', now: '- See the week, which it opens on, a month or a day, and what is to come, what is over, or all of it.\n- On a phone the whole week is on the screen at once. A long title is written downwards. Where a day has more than fits, a press on the number opens that day.' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

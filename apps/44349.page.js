@@ -130,13 +130,13 @@
     if (beside.length) shut();
     return all;
   }
-  /* On a phone the whole week is on the screen: its grid is as high as what the page leaves it (--from), what has no hour has up to two fifths of that, and the title of everything is written as far as there is
+  /* On a phone the whole week is on the screen: its grid is as high as what the page leaves it (--from), what has no hour has up to two fifths of that, and more where few things have one, and the title of everything is written as far as there is
      room. What is higher than it is wide is written downwards, in two lines at the most; a day with more than fit says how many more, and that leads to the day. Measured once it is drawn, and again as the phone is turned */
   function calFit() {
     const g = document.querySelector('.cfit'); if (!g) return;
-    const one = g.querySelector('.cchip, .cblock > span'), LINE = (one && parseFloat(getComputedStyle(one).lineHeight)) || 11, chips = c => c.getElementsByClassName('cchip'), cells = [...g.getElementsByClassName('ctcell')].filter(c => chips(c).length), whole = cells.filter(c => c.matches('.callday')), most = Math.max(0, ...whole.map(c => chips(c).length));
+    const one = g.querySelector('.cchip, .cblock > span'), LINE = (one && parseFloat(getComputedStyle(one).lineHeight)) || 11, chips = c => c.getElementsByClassName('cchip'), cells = [...g.getElementsByClassName('ctcell')].filter(c => chips(c).length), whole = cells.filter(c => c.matches('.callday')), most = Math.max(0, ...whole.map(c => chips(c).length)), timed = cells.length - whole.length + g.getElementsByClassName('cblock').length;
     g.style.setProperty('--from', Math.ceil(g.getBoundingClientRect().top + scrollY) + 'px');
-    g.style.setProperty('--whole', Math.round(Math.min(most ? most * (3 * LINE + 1) + 4 : 16, (g.clientHeight - g.firstElementChild.offsetHeight) * (cells.length > whole.length || g.querySelector('.cblock') ? .4 : .7))) + 'px');
+    g.style.setProperty('--whole', Math.round(Math.min(most ? most * (3 * LINE + 1) + 4 : 16, (g.clientHeight - g.firstElementChild.offsetHeight) * (timed > 3 ? .4 : timed ? .55 : .7))) + 'px');
     const fits = (room, each) => Math.max(0, Math.floor(room / each + .08)), rooms = cells.map(c => c.clientHeight - 2), blocks = [...g.getElementsByClassName('cblock')].map(b => [b, b.offsetWidth, b.offsetHeight]);
     cells.forEach((c, i) => {
       const all = [...chips(c)], least = c.matches('.callday') ? 2 : 1, more = c.querySelector('.cmore'); let lines = Math.min(4, fits(rooms[i] / all.length - 1, LINE)), shown = all.length;      // (the name of a day's task in one short line says nothing)
