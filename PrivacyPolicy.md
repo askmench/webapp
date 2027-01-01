@@ -21,6 +21,7 @@ We say so on Mench before a change that matters takes effect.
 - What a guest does on the page of their stay, which opens with no account by a link from whoever they booked with: when they arrive, what they sign, what they ask and report, what they add to their stay, and, where they are asked for it, a photo of their ID and a card for the deposit. The people who look after the stay see it, and what they ask goes to the AI model those people chose. The photo is locked, only whoever runs the project sees it, it goes to no AI model, and it is deleted a week after they leave. The card is entered at Stripe. We keep its brand and last four digits, and take it off a week after they leave.
 - What you send a company through a form that needs no account, such as Report an issue in the home you stay in: what you wrote and your photos, with the home and the stay it is about. The people of that company read it, to see to it. They can remove it, and so can we if you ask.
 - What you ask Genie through the code on the wall of a home: your question and the answer, with the home it is about. Your question goes to the maker of the AI model that company uses. The people of that company read both. They can remove them, and so can we if you ask.
+- When you pay for an agent by the month: which agent, for whom, what Stripe calls the payment, and the day it is paid until.
 - Keys to services you connect: locked, and shown to nobody.
 - Emails and texts we send you: which one it was, when it went and, for a text, whether it arrived. Not what it said.
 - Keys you make for other apps: the day each was last used.
@@ -76,8 +77,9 @@ Only if you connect one in Connectors.
 - Of a limited intent, anyone can see that it is there and whom it names. What it says is kept to its readers.
 - The companies that run Mench for us: Render for servers and the database, Amazon Web Services for email, files and nightly copies, and Twilio for text messages and calls.
 - Stripe or PayPal, when you pay or are paid through Mench. We never see a whole card number.
+- Whoever made an agent you pay for: Stripe shows them your name, your email address and the last digits of your card, as it does for anything that is paid to them.
 - The makers of the AI models and other services you connect, when you use them. Where somebody else pays for the AI model that answers you, such as the maker of an agent or whoever shares theirs with a project of yours, what you ask goes to the maker of that model too, and whoever pays can read what you asked and what it answered.
-- Google, Font Awesome and GIPHY, which your browser asks for fonts, icons and GIFs.
+- GIPHY, which your browser asks for GIFs.
 - Authorities, when the law requires it.
 
 #PrivacyWhoElseSeesIt

@@ -8,6 +8,7 @@
 - What a guest does on the page of their stay, which opens with no account by a link from whoever they booked with: when they arrive, what they sign, what they ask and report, what they add to their stay, and, where they are asked for it, a photo of their ID and a card for the deposit. The people who look after the stay see it, and what they ask goes to the AI model those people chose. The photo is locked, only whoever runs the project sees it, it goes to no AI model, and it is deleted a week after they leave. The card is entered at Stripe. We keep its brand and last four digits, and take it off a week after they leave.
 - What you send a company through a form that needs no account, such as Report an issue in the home you stay in: what you wrote and your photos, with the home and the stay it is about. The people of that company read it, to see to it. They can remove it, and so can we if you ask.
 - What you ask Genie through the code on the wall of a home: your question and the answer, with the home it is about. Your question goes to the maker of the AI model that company uses. The people of that company read both. They can remove them, and so can we if you ask.
+- When you pay for an agent by the month: which agent, for whom, what Stripe calls the payment, and the day it is paid until.
 - Keys to services you connect: locked, and shown to nobody.
 - Emails and texts we send you: which one it was, when it went and, for a text, whether it arrived. Not what it said.
 - Keys you make for other apps: the day each was last used.
