@@ -92,7 +92,7 @@ object Pictures {
 @Composable fun Picture(url: String, modifier: Modifier = Modifier, wide: Int = 1080, scale: ContentScale = ContentScale.Crop, says: String? = null) {
     // (one that could not be fetched is asked for again once there is a signal)
     var picture by remember(url) { mutableStateOf<Bitmap?>(null) }; LaunchedEffect(url, Phone.signal) { if (picture == null) picture = Pictures.load(url, wide) }
-    Box(modifier.background(ink("soft"))) { picture?.let { Image(it.asImageBitmap(), says, Modifier.matchParentSize(), contentScale = scale) } }
+    Box(if (scale == ContentScale.Fit) modifier else modifier.background(ink("soft"))) { picture?.let { Image(it.asImageBitmap(), says, Modifier.matchParentSize(), contentScale = scale) } }
 }
 
 /** The free icons of Font Awesome (shared/icons.txt): a name → its letter in the font, and which weights have it */

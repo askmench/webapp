@@ -12,6 +12,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +29,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -39,6 +41,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -101,6 +104,8 @@ class Main : ComponentActivity() {
     Asks()
     // (once another page is in front, whoever typed on the one before is done: a keyboard that stays would hide what can be done here)
     val typing = LocalSoftwareKeyboardController.current; val focus = LocalFocusManager.current; LaunchedEffect(Way.app, Way.pages.lastOrNull()) { focus.clearFocus(); typing?.hide() }
+    // (on a black page, such as a photo, the hour and the battery are white)
+    val view = LocalView.current; val night = isSystemInDarkTheme(); val black = Way.pages.lastOrNull().let { it is Page.Shots || it is Page.Photo }; LaunchedEffect(black, night) { (view.context as? android.app.Activity)?.let { WindowCompat.getInsetsController(it.window, view).isAppearanceLightStatusBars = !black && !night } }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) { Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
