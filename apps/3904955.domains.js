@@ -3,7 +3,7 @@
 // A site is asked for twice: as this server answers it, and from outside, by its name, as a browser does. Only the second tells whether the name still leads here and whether its certificate holds.
 'use strict';
 const Sx = require('../say');
-const { pass, fail, list, shell } = require('./3904955.says');
+const { pass, fail, list, shell, heard } = require('./3904955.says');
 const LOOKS = require('../numbers')({ days: 'DaysACertificateIsToHold', slow: ['SecondsAPageMayTake', 1000], late: ['MinutesUntilNewCodeIsLive', 60000] });
 const marks = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }, asHTML = v => String(v || '').toLowerCase().replace(/[&<>"']/g, c => marks[c]);
 
@@ -25,7 +25,7 @@ const RUN = {
   async TestSitesMenus(x, m) {
     const off = [], seen = new Map(); let n = 0;
     await Promise.all((await x.sites()).filter(s => s.host).map(async s => {
-      const [open, mine] = await Promise.all([x.get('/site.json', { host: s.host }), m.me ? x.get('/api/me', { host: s.host, me: m.me }) : null]), of = got => ((got && got.data && ((got.data.menu || (got.data.entity || {}).menu || {}).list)) || []);
+      const [open, mine] = await Promise.all([x.get('/site.json', { host: s.host }), m.me ? x.get('/api/me', { host: s.host, me: m.me }).then(g => heard(g, s.host + '/api/me')) : null]), of = got => ((got && got.data && ((got.data.menu || (got.data.entity || {}).menu || {}).list)) || []);
       if (!of(open).length) { off.push(Sx('SayHasNothingInItsLeftMenu1tic', "{} has nothing in its {left menu}", s.host)); return; }
       for (const e of [...new Map([...of(open), ...of(mine)].map(e => [e.href, e])).values()]) { if (!String(e.href || '').startsWith('/')) continue; n++;
         const at = e.href, got = await (seen.get(s.host + at) || seen.set(s.host + at, x.get(at, { host: s.host })).get(s.host + at)); if (!shell(got, at).ok) off.push(s.host + at + ' ' + (got.status || got.error)); }

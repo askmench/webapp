@@ -5,7 +5,7 @@
 'use strict';
 const mench = require('../interactions');
 const Sx = require('../say');
-const { pass, fail, list } = require('./3904955.says');
+const { pass, fail, list, heard } = require('./3904955.says');
 const LOOKS = require('../numbers')({ few: 'ClosedThingsATestAsksFor', newest: 'InteractionsAFindingLooksAt' }), N = Number;
 // How a key of a service begins, and how many letters, digits, _ and - follow at the least, as Mench lists them (@KeyForms): "sk- 32" → what finds one in a text. So the form alone decides, and no word
 const formOf = said => said.flatMap(v => String(v || '').split(',')).map(v => /^\s*(\S.*?)\s+(\d+)\s*$/.exec(v)).filter(Boolean).map(([, begins, n]) => begins.replace(/[^A-Za-z0-9_ -]/g, c => '\\' + c) + '[A-Za-z0-9_-]{' + n + ',}').join('|');
@@ -18,7 +18,7 @@ async function closed(x) {
 }
 const shows = async (x, rows, me) => some(rows, async r => {
   const at = encodeURIComponent(r.hashtag), got = await Promise.all([x.get('/api/intent/' + at, me ? { me } : {}), x.get('/api/source/' + at, me ? { me } : {}), ...(me ? [] : [x.get('/' + at), x.get('/' + at + '.md')])]);
-  return got.some(g => said(g).includes(r.words)) ? '#' + r.hashtag : ''; }, 4);
+  return got.some(g => said(heard(g, '#' + r.hashtag)).includes(r.words)) ? '#' + r.hashtag : ''; }, 4);
 
 const RUN = {
   // What is for members is asked for with nobody signed in, and has to say "sign in" and nothing else. What changes something is asked with nothing in it: it has to be refused before it is looked at
@@ -37,7 +37,7 @@ const RUN = {
   },
   // how to reach somebody is theirs: no page of theirs says it to a stranger
   async TestContactsStayPrivate(x) {
-    const people = (await x.reachable()).slice(0, LOOKS.few), off = await some(people, async p => { const got = await Promise.all([x.get('/api/entity/' + encodeURIComponent(p.handle)), x.get('/@' + encodeURIComponent(p.handle)), x.get('/@' + encodeURIComponent(p.handle) + '.md')]), words = got.map(said).join('\n').toLowerCase(), bare = words.replace(/[^0-9]/g, ''); return p.ways.some(w => (/@/.test(w) ? words.includes(w.toLowerCase()) : w.replace(/\D/g, '').length > 9 && bare.includes(w.replace(/\D/g, '').slice(-10)))) ? '@' + p.handle : ''; }, 3);
+    const people = (await x.reachable()).slice(0, LOOKS.few), off = await some(people, async p => { const got = await Promise.all([x.get('/api/entity/' + encodeURIComponent(p.handle)), x.get('/@' + encodeURIComponent(p.handle)), x.get('/@' + encodeURIComponent(p.handle) + '.md')]), words = got.map(g => said(heard(g, '@' + p.handle))).join('\n').toLowerCase(), bare = words.replace(/[^0-9]/g, ''); return p.ways.some(w => (/@/.test(w) ? words.includes(w.toLowerCase()) : w.replace(/\D/g, '').length > 9 && bare.includes(w.replace(/\D/g, '').slice(-10)))) ? '@' + p.handle : ''; }, 3);
     return off.length ? fail(Sx('SayHowToReachThemIsShownToEverybody26ta', "How to reach them is shown to everybody: {}", list(off))) : pass(Sx('SayThePagesOfMembersSayNeitherTheirEmailAddress6b5f', "The pages of {} {members} say neither their email address nor their {phone number}", people.length));
   },
   // A key somebody pasted into an intent everybody may read is as good as public. Which intent it is, is said, and nothing of the key

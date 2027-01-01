@@ -30,7 +30,7 @@
       + (folk.length ? '<ul class="tcf">' + folk.map(c => '<li class="' + (c.ok ? c.waits ? 'waits' : 'fine' : 'fails') + '" title="' + esc(c.says) + '">' + coverIcon(c.cover, '') + '<b>' + (esc(c.figure || '') || icon(c.ok ? 'check' : 'circle-xmark')) + '</b><small>' + esc(c.name) + '</small></li>').join('') + '</ul>' : '')
       + tcDays(r.turns) + '</section>';
   }
-  const tcRow = c => '<li class="tcc' + (c.ok ? c.waits ? ' waits' : '' : ' bad') + '"><span class="tck">' + icon(c.ok ? c.waits ? 'hourglass-half' : 'circle-check' : 'circle-xmark') + '</span><span class="tcn">' + coverIcon(c.cover, '') + '<a href="/@' + esc(c.handle) + '" data-glance="@' + esc(c.handle) + '" title="' + esc(c.about || '') + '">' + esc(c.name) + '</a></span><span class="tcw">' + tcSays(c.says) + '</span></li>';
+  const tcRow = c => '<li class="tcc' + (c.ok ? c.waits ? ' waits' : c.unseen ? ' unseen' : '' : ' bad') + '"><span class="tck">' + icon(c.ok ? c.waits || c.unseen ? 'hourglass-half' : 'circle-check' : 'circle-xmark') + '</span><span class="tcn">' + coverIcon(c.cover, '') + '<a href="/@' + esc(c.handle) + '" data-glance="@' + esc(c.handle) + '" title="' + esc(c.about || '') + '">' + esc(c.name) + '</a></span><span class="tcw">' + tcSays(c.says) + '</span></li>';
   // what a case found, with each @Handle and #Hashtag it names a link to it
   const tcSays = says => esc(says).replace(/(^|[\s(])([@#])([A-Za-z0-9]{2,55})(?![A-Za-z0-9_])/g, (all, before, sign, name) => before + '<a href="/' + (sign === '@' ? '@' : '') + name + '" data-glance="' + sign + name + '">' + sign + name + '</a>');
   // a part that passes is one line, and opens on a press; one where something fails is open, with what fails first and what waits for somebody after it

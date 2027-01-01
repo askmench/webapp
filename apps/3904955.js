@@ -30,6 +30,9 @@
 //                ten minutes fails each of them
 //   waits        what is found is nobody's fault and somebody's to do, a stay that has no home yet say: the case passes, says it, and is
 //                marked as waiting for whoever runs the homes. Nobody is told of it by email, and it makes no task
+//   could not look  what a case goes by is still being put together, as right after a start: it says that it was not looked at, and is
+//                asked again when the others are done. An answer that did not come at all is something else: nobody
+//                was shown anything, and nothing was kept from them either, so the case fails
 //   last         a case that looks at what the others found, such as how long each page took, is asked once they are done
 //   the root     what is checked is what stands under one entity: @TestCases for Mench itself, and @GenieTests for the homes, whose
 //                cases are in a file of their own. Both are run by this file
@@ -50,7 +53,7 @@ const { SLOWLY } = require('../db/measure');
 const LISTED = { testpages: 'apps', testapi: 'endpoints', testsites: 'sites' };
 
 const N = Number;
-const { clip, pass, fail, waits, ago, list, shell } = require('./3904955.says');
+const { clip, pass, fail, waits, ago, list, shell, Later } = require('./3904955.says');
 const pause = (x, ms) => (x.wait ? x.wait(ms) : new Promise(done => setTimeout(done, ms)));      // (a test hands in a wait of its own)
 const size = n => (n >= 1073741824 ? Sx('SayGB4jsp', "{} GB", (n / 1073741824).toFixed(1)) : Sx('SayMB2heh', "{} MB", Math.round(n / 1048576)));
 const LASTS = require('../numbers')({ start: ['MinutesAStartMayTake', 60000], tried: ['DaysWithoutAnIPhone', 86400000] });                                        // how long a server may take to start before what waits for its start is a failure
@@ -481,10 +484,10 @@ module.exports = (x, { keep = 20000, each = 6000, atOnce = 5, again = 10, within
     }
     // a few at a time: each case is a question to the database or to this same server, and the pages of readers come first
     let next = 0;
-    const found = (one, r) => { one.ok = !!(r && r.ok); one.says = (r && r.says) || ''; one.waits = !!(r && r.ok && r.waits) || undefined; if (r && r.figure) one.figure = r.figure; };
+    const found = (one, r) => { one.ok = !!(r && r.ok); one.says = (r && r.says) || ''; one.waits = !!(r && r.ok && r.waits) || undefined; one.unseen = !!(r && r.unseen) || undefined; if (r && r.figure) one.figure = r.figure; };
     const look = async job => { const t = x.now();
       try { found(job.one, await within(job.run, each, false)); }
-      catch (e) { job.one.ok = false; job.one.says = clip(Sx('SayTheCheckItselfFailed8atd', "The check itself failed: {}", (e && e.message)), 400); }
+      catch (e) { found(job.one, e instanceof Later ? { ok: true, unseen: true, says: clip(e.message) } : { ok: false, says: clip(Sx('SayTheCheckItselfFailed8atd', "The check itself failed: {}", (e && e.message)), 400) }); }
       job.one.ms = x.now() - t; };
     const worker = async () => { for (;;) { const job = jobs[next++]; if (!job) return; await look(job); } };
     await Promise.all(Array.from({ length: Math.max(1, atOnce) }, worker));
@@ -493,13 +496,15 @@ module.exports = (x, { keep = 20000, each = 6000, atOnce = 5, again = 10, within
     // of a server that is answering its readers too, so a page can take longer than it is given, and a connection can be
     // waited for: a case that passes when it is asked alone was held up, and is not broken. What it found the first time
     // stays said with it. Nothing a run has read is used twice: the second asking reads afresh.
-    const missed = jobs.filter(j => !j.one.ok);
+    // A case that could not look is asked again the same way, and found nothing the first time that could be said.
+    const missed = jobs.filter(j => !j.one.ok), later = jobs.filter(j => j.one.unseen);
     let twice = 0;
-    if (missed.length && missed.length <= again) {
+    if (missed.length + later.length && missed.length <= again) {
       for (const k of Object.keys(m)) if (!goesBy.has(k)) delete m[k];
       const until = x.now() + second;
-      for (const job of missed) {
+      for (const job of [...missed, ...later]) {
         if (x.now() >= until) break;
+        if (job.one.unseen) { await look(job); continue; }
         const t = x.now(), first = job.one.says;
         try { const r = await within(job.run, each, false); if (r && r.figure) job.one.figure = r.figure; if (r && r.ok) { job.one.ok = true; job.one.waits = !!r.waits || undefined; job.one.again = true; job.one.first = first; twice++; job.one.says = clip((r.says || '') + Sx('SayAskedTwiceTheFirstTime7ybn', ". Asked twice: the first time, {}", first), 600); } else if (r && r.says) job.one.says = r.says; }
         catch (e) { /* it stands as it was found the first time */ }

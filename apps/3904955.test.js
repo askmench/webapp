@@ -303,6 +303,12 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     assert.strictEqual(r2.twice, 0); assert.strictEqual(r2.failed, 1);
   });
 
+  await test('a case that could not look yet is asked again when the others are done, and says that it was not looked at where it still could not', async () => {
+    const { Later } = require('./3904955.says'), kids = ['Early', 'Never'].map(handle => ({ handle, name: handle, born: handle.toLowerCase(), cover: '', about: '' })), x = { now: () => 1, room: () => null, tree: async () => ({ kids: [{ handle: 'All', name: 'All', born: 'all', kids }] }) }; let n = 0, asked = [];
+    const run = health(x, { cases: { Early: async () => { asked.push('Early'); if (!n++) throw new Later('Not looked at: still being read'); return { ok: false, says: 'Two are missing' }; }, Never: async () => { asked.push('Never'); throw new Later('Not looked at: still being read'); } } }), r = await run.run(), [early, never] = r.groups[0].cases;
+    assert.deepStrictEqual(asked, ['Early', 'Never', 'Early', 'Never']); assert.deepStrictEqual([early.ok, early.unseen, early.says], [false, undefined, 'Two are missing'], 'what it finds then counts'); assert.deepStrictEqual([never.ok, never.unseen, never.says], [true, true, 'Not looked at: still being read']); assert.strictEqual(r.twice, 0, 'neither was held up by the others');
+  });
+
   await test('what a run read is read afresh for the second asking, and many failures are not asked again', async () => {
     let looks = 0;
     const one = world({ importer: async () => (looks++ === 0 ? { ready: true, lacks: [], connections: 2, running: 0, troubled: [{ handle: 'GuestyCanada', cut: true, why: 'its import was cut short and has not been taken up again' }], looked: 1765270000000 - 60000, every: 300000 }
