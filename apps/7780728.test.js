@@ -59,4 +59,9 @@ test('what the tray lays says its terms too, at any depth, and a value a skill f
   assert.deepStrictEqual(terms.keysIn(JSON.stringify(laid)), ['a space', 'a space']);
   assert.deepStrictEqual(terms.through(laid, { 'a space': 'a project' }), { entities: [{ bio: 'What is kept to a project', under: [['X', 1, 'follow']] }], skills: [{ words: '{{entity}} of a project: {{each intents}}{{intent}}{{end}}' }], by: '', n: 3, none: null });
 });
+test('an entity that wears another handle than it was born with is found by a text that names it', () => {
+  // apps/README.md says how each was born. A name no line of the table knows is looked for by itself, spaced out, which is the handle it wears today
+  const all = [...fs.readFileSync(path.join(__dirname, 'README.md'), 'utf8').matchAll(/^\| \d+ \| \*\*([^*]+)\*\* `@(\w+)`, born `@(\w+)`/gm)], low = v => v.toLowerCase(); assert.ok(all.length > 15, 'the index says it in other words now');
+  assert.deepStrictEqual(all.filter(([, name, handle, born]) => low(born) !== low(handle) && low(terms.bornOf(name)) === low(handle)).map(([, name, , born]) => name + ': ' + born), [], 'give each a line in NAMES');
+});
 console.log(failed ? 'terms: some tests failed' : 'terms: ' + passed + ' tests passed'); if (failed) process.exitCode = 1;
