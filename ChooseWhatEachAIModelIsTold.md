@@ -1,6 +1,6 @@
 # Choose what each AI model is told
 
-Reference an entity in your intent and the model is told of it; leave it out and it is not. Of an entity it is told the intents that reference it, not the ones that entity wrote. What you keep private is told only for an intent that is as private. Where an intent is not right, say so on it, and what you say is told in its place.
+Reference an entity in your intent and the model is told of it; leave it out and it is not. Of an entity it is told the intents that reference it, not the ones that entity wrote. Of a project it is told those of the projects under it too, as far as there is room. What you keep private is told only for an intent that is as private. Where an intent is not right, say so on it, and what you say is told in its place.
 
 @ContextAssemble:
 
