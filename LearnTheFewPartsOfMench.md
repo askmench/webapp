@@ -20,7 +20,7 @@ An entity is whoever or whatever can be named: a person, a project, a company, a
 
 ## See all that is linked to an entity or an intent
 
-The page of an entity shows what it wrote, where it is named, whom it follows and who follows it. What is known of it stands under its description, such as how many people live in a city. A fact that names another entity is a link between the two, and stands on both pages: the capital of Canada is Ottawa, and Ottawa is the capital of Canada. Under an intent stand what comes next, the intents that answer it and those it leads to, and what came before, its mentions and its views. Whoever made or runs one chooses which of these lists its page shows.
+The page of an entity shows what it wrote, where it is named, whom it follows and who follows it. What is known of it stands under its description, such as how many people live in a city. A fact that names another entity is a link between the two, and stands on both pages: the capital of Canada is Ottawa, and Ottawa is the capital of Canada. Under an intent stand what comes next, the intents that answer it and those it leads to, and what came before, its mentions and its views. Whoever made or runs one chooses which of these lists its page shows. Press Ask on the page of a city, a law, a company or a home, and an AI model of yours answers from the intents that stand there and names each one.
 
 #SeeAllThatIsLinked @EntityMenu @IntentMenu
 

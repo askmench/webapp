@@ -89,7 +89,7 @@ Messages holds one conversation for each person, group, AI model, agent, project
 
 What others did stands in Messages, in your conversation with each of them. What is being done for you stands in an app of its own, @AtWork. Both are read from what is on Mench already.
 
-- At Work says what is being done for you, and what waits for your word: a change an AI model proposes, a plan or a step of a workflow to say yes to, an answer that broke off, somebody who asks to join a project you run, an agreement to sign. You answer most of them right there.
+- At Work says what is being done for you, and what waits for your word: a change an AI model proposes, a plan or a step of a workflow to say yes to, an answer that broke off, somebody who asks to join a project you run, an agreement to sign, a change somebody proposes to what you wrote or to an agent you make. You answer most of them right there.
 - What did not work stands there too, with why, and what to do about it.
 - Press Tell this device, and your phone or computer is told when something needs you while Mench is closed. On an iPhone, keep the site on the Home Screen first.
 
@@ -495,7 +495,7 @@ Goals holds what a project wants to reach and by when. Each goal has key results
 - Type the new number where the key result stands, and the goal moves with it. Every number that was ever said stays, with its day and who said it, and a small line shows how they went. The three dots of a key result change its words and its numbers, or leave it out.
 - A goal is a task as well: it stands in Tasks, has people and a day, and opens in the same window. Whoever has it, wrote it or runs its project says where it stands.
 - Press Have an AI model work on it, and a loop begins that looks after the goal as often as you choose, until it is reached.
-- Share one with everybody, and it stands in Marketplace for anybody to begin with. What they make of it is their own.
+- Goals for everyone stand in Marketplace. Join one with a press, for yourself or for a project you run, and you have a goal of your own with its numbers. It says how many joined, how far all of them are together and which skills moved it most, and never who they are. Share one of yours the same way.
 - A goal can be of anything: an agent, a home, a city. Open the page of that, and press + beside Goals under Context. The agent then works toward it, and says how far it is.
 - An AI model that is asked about a project is told its goals, so what it advises fits what you want to reach. It is told them only where everybody who reads the answer is in that project.
 
@@ -580,7 +580,9 @@ An agent does one kind of work for whoever asks it: it answers your guests, plan
 - Write to one in Messages, as you would to a person, or reference it in an intent. In Chrome and Edge on a computer you can speak with it instead: press the microphone beside the box and ask. It reads its answer to you and listens again. Your computer hears and reads by itself, and no sound is sent to anybody. An AI model you connected answers as it, and it opens what you may open and nothing else.
 - What guides it stands on its page in one tree: its goals, its rules, its skills and its loops, each with who wrote it. Press + beside one of the four and add your own.
 - Adopt it with one press, for yourself or for a project you run. Nothing is copied: what its maker improves is yours the same day. Switch a part off, or put your own in its place. When the original of a part you changed gets better, you see both and keep one.
+- Know better? Propose other words for any part of it, or one thing more that should guide it, and say why. Its makers say yes or no, every version stays, and what they take says that the idea was yours.
 - Each part says who wrote it and who improved it, and what an answer was told says whose skills it went by.
+- Its page says what came of it: how many adopted it, how often it answered, how much of what it proposed went ahead as it wrote it, and which goals were reached with it. Marketplace can list its agents by each of these.
 - Its page says what it works with and what for: the apps, the connections, the skills, and the other agents it asks. Each is a link on Mench, so it can be followed from either side.
 - It looks things up at once. Ask for numbers, such as which channel leaves the most, and it draws them as a chart. What it would change it proposes, and nothing happens before you press yes. Or say for each app how far it may go: it only looks, it drafts, it asks first, or it does it at once. What goes out through a connection, a payment, a deletion and a signature always ask you.
 - Press Find what disagrees, and an AI model of yours names the rules and skills of an agent that cannot both be kept, with the case in which they clash.
@@ -605,6 +607,7 @@ One of your own is an entity you make: a name, a picture, and what it is for.
 - What it knows is what you write for it: skills, each an intent that says how it answers or what it should know.
 - Turn on its notebook, and it keeps what it should remember from one answer to the next. You can read it and rewrite it.
 - Choose the connections it may use, and the most it may cost in 30 days.
+- Make it with others. Name its makers, and each of them changes what guides it and answers what others propose. Whom it is shared with and what it spends stays with you.
 - Share it with a project, and its people can ask it too, with an AI model they connected. What you kept to yourself stays with you.
 - Offer it to everybody. Once an administrator says yes it stands in Marketplace, as it was that day: what you change afterwards is yours alone, until you offer it again.
 - With the superpower @SuperpowerOfAgentFunding you can give it an AI model of yours on its page, and whoever asks it needs none of their own. You pay, up to the amount you set for 30 days. You can read what they ask, and see how much it answered.
@@ -732,12 +735,38 @@ A grid of every listing Genie is on for and every booking site: Airbnb, Booking.
 - Rest on a dot to see the page there and the last reservations that came from it.
 - A live channel that brought no reservation for 30 or 90 days has a ring around its dot.
 - Each number of what needs attention opens the listings behind it, with why. One press makes a task of each.
+- Where something says how a home gets on a channel, as it does for Vrbo, that window leads to it: what the site asks for, and what to press.
 - A loop can open every live page and read the rating guests see there. Where one falls under 75 percent, a task asks to reset that listing.
 
 - @Guesty on which booking sites each home stands, and how it stands there
 - @BookingChannels the booking sites themselves
 
 #SeeWhereEachListingIsLive @Channels
+
+#### Publish a home on Vrbo from Guesty
+
+Whenever Channels says that a home is missing on Vrbo, or that it is not live there.
+
+What Vrbo takes, and what it asks for:
+- A whole home. It takes no room in one. Where Guesty has several homes as one multi-unit, each of its units is published by itself.
+- A title of 20 to 80 characters, and a description of 400 to 10,000.
+- At least six photos, none of them twice, and one of them of the building from outside.
+- What kind of home it is, how many it sleeps, its beds and its baths.
+- Its address, its prices, and what somebody gets back who cancels.
+- The number of its license, where its city asks for one.
+
+What to press:
+1. In Guesty, open the home, and see that it is active and listed.
+2. Open Distribution, and Vrbo in it.
+3. Press Publish listing. Where it failed before, the reason stands there. Mend that, and press Retry.
+
+Where many homes fail at once with the same reason, it is the account at Vrbo and none of the homes.
+
+Guesty publishes from its own pages alone, so nobody can press it from here. Once a home is there, Channels says so after the next reading.
+
+Guesty says more: https://help.guesty.com/hc/en-gb/articles/26412571726109-Publishing-a-listing-to-an-existing-Vrbo-account
+
+#PublishAHomeOnVrbo @HowAHomeGetsThere @VRBO @Guesty @Channels
 
 ### Keep every license right
 
@@ -1925,7 +1954,7 @@ Upsells, a tab of Reservations, finds the stays that could have more, and lets t
 @GenieTests checks the homes Genie looks after, and everybody who has to do with them. It looks every hour by itself, and again whenever you ask.
 
 - Cleaners: each checkout has its cleaning, each cleaning its checkout, and every cleaner finds theirs in Tasks when they sign in. What a home earns is not shown to them.
-- Homeowners: each can sign in, has a home, and sees nobody else's.
+- Homeowners: each has a home, and is shown nobody else's.
 - Guests: no night is sold twice, every stay has its home, nobody waits long for an answer, and a stay is here what it is at your booking system.
 - Whoever works with you: they can sign in, what they use opens, every payroll adds up, and what runs by itself went well.
 - A test passes, fails, or waits for somebody: a stay with no home yet is nobody's fault, and somebody's to do.
@@ -2785,8 +2814,9 @@ Every home has a code of its own. Print it, cut it out and hang it on the wall.
 Every cleaning of a day on one page, in the order each person does them.
 
 - Choose a day. What nobody has yet stands first, and then everybody with their homes: when they begin and end at each, how long it takes, and how many minutes it is to the next.
-- An hour that was planned stands in black, and one that is only worked out in gray. What would be done after it has to be is in red.
+- An hour that was planned stands in black, and one that is only worked out in gray. What would be done only after guests can come is in red.
 - Press Plan this day, and say who works. What nobody has is shared out among them, by who is near and who has the least to do. Everybody's homes are put in order, those that guests come to that day before the rest. Where you know better, give a home to somebody else. Nothing changes until you press Use this plan.
+- It holds each task that names a home and says an hour, or how long it takes.
 - From then on each task says who has it, and when they begin stands here. Whoever gets a new one is told, as with any task.
 - Directions opens a map with the homes of one person in their order.
 - No AI model is asked, so it costs nothing.

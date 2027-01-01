@@ -72,7 +72,7 @@ An entity is whoever or whatever can be named: a person, a project, a company, a
 
 ### See all that is linked to an entity or an intent
 
-The page of an entity shows what it wrote, where it is named, whom it follows and who follows it. What is known of it stands under its description, such as how many people live in a city. A fact that names another entity is a link between the two, and stands on both pages: the capital of Canada is Ottawa, and Ottawa is the capital of Canada. Under an intent stand what comes next, the intents that answer it and those it leads to, and what came before, its mentions and its views. Whoever made or runs one chooses which of these lists its page shows.
+The page of an entity shows what it wrote, where it is named, whom it follows and who follows it. What is known of it stands under its description, such as how many people live in a city. A fact that names another entity is a link between the two, and stands on both pages: the capital of Canada is Ottawa, and Ottawa is the capital of Canada. Under an intent stand what comes next, the intents that answer it and those it leads to, and what came before, its mentions and its views. Whoever made or runs one chooses which of these lists its page shows. Press Ask on the page of a city, a law, a company or a home, and an AI model of yours answers from the intents that stand there and names each one.
 
 #SeeAllThatIsLinked @EntityMenu @IntentMenu
 
@@ -281,6 +281,7 @@ Reference one of these beside the model. It holds for that one intent, over your
 - **Max Cost per Answer** (@MaxCost): The most each answer may cost, in US dollars. An AI taken to cost more is not asked.
 - **AI Job** (@AIJob): Work of many steps: the AI plans it, you say yes and the most it may cost, and it does one step after the other.
 - **Max Models** (@MaxModels): The most AIs that answer one intent: the best scored among those it asks.
+- **Ask This Page** (@AskAPage): Ask a city, a law, a company, a home or any other page. It is answered from the intents that stand there, and names each one it goes by. Reference it beside an entity or in a reply, and an AI model of yours answers that way.
 
 #SayHowItAnswers
 
@@ -332,7 +333,7 @@ An AI Job is for work too long for one answer. One model plans it in steps, you 
 ### Have an intent written again
 
 In the menu of an intent, AI Edit has up to three AI models write it again: shorter, clearer, brought up to date with its replies, or as you ask. You see what each one changed and press the words you want to keep. Then you go on from there ("now shorter"), save it as the new version of the intent, or publish it as your reply, which leaves the intent as it was.
-An intent keeps its address and every version it had. Everyone reads the newest, AI models too. Its writer finds the others under Versions in the same menu, with what each one changed, and brings one back with one press. For somebody else's intent you offer your version as a reply, and its writer takes from it what they like.
+An intent keeps its address and every version it had. Everyone reads the newest, AI models too. Its writer finds the others under Versions in the same menu, with what each one changed, and brings one back with one press. For somebody else's intent press Propose a Change in the same menu, and write how it should read and why. Whoever may change it takes all of it, some of it or none, and the new version says whose idea it was.
 
 #HaveAnIntentWrittenAgain @AIEdit
 
@@ -548,6 +549,7 @@ Marketplace holds every app you can open, every service Mench can connect to, ev
 - Everything here leads to what it works with, and back. The page of an app names the connectors it reads from, and the skills, loops, goals and agents that work on it. The page of a connector names the apps that work with it.
 - The page of an app says what changed in it, update by update, and @SiteUpdates lists every update of Mench.
 - The button Add, beside the search, is there for one of your own: an agent, a skill, a loop, a goal or a rule. An app and a connector are added by members who were given it, as Superpowers says. Say in your own words what you want, and an AI model you connected writes it out for you to read, to change and to add. What you add is yours at once. Everybody has it once an administrator says yes.
+- A skill that was written elsewhere, in the open format SKILL.md that Claude and ChatGPT read, comes in by its file or its address. You read it before it is added. Any skill here is taken elsewhere the same way.
 - One line narrows what you look at: to what you use, to what needs you, to what is suggested and waits for a yes, to one category, and to what you type.
 - Hospitality comes first among the categories, in every tab: whatever helps to run a hotel, a motel, a vacation rental, a campground or a long stay.
 
@@ -592,6 +594,7 @@ These apps are open to you here, and #SeeWhatEachAppDoes says in full what each 
 - **Genie AI** (@GenieAI): The hospitality assistant of the properties Genie is on for. Chat with it about a property or a stay, as a guest would: it answers from your project's skills and from what your connections hold about the property and the reservation. It reads each new guest message about those properties, matches it to a skill and drafts the answer; a message it cannot match with confidence stays pending for a person. It answers with your own AI model and key.
 - **Genie Home** (@GenieHome): The home page of Talk To Genie: what a guest can ask and every step until it is finished, everything Genie runs, what it connects to, what it costs, and where a company starts. All it says is one tree of intents, and a site placed under this wears it as its home page.
 - **Genie Law** (@GenieLaw): The law of short-term rentals in the USA and Canada, rule by rule. Ask it a question, look up a country, a state, a province or a city, or compare places. Each rule names the section it stands on, who enforces it and when it was last read. It is information, not legal advice.
+- **Genie Tests** (@GenieTests): Everything that has to hold for the homes Genie looks after: each checkout has its cleaning, cleaners, homeowners and guests find what is theirs and nothing else, and what the booking systems say is here. Below it stands everything Mench Tests checks. All of it is looked at every hour by the server itself, and again whenever you ask.
 - **Georgia Short-Term Rental Law** (@GeorgiaRentalLaw): The law of short-term rentals in Georgia: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **Goals** (@Goals): What a project wants to reach and by when, each with the results that show how far it is. A goal is a task: people have it, and it is due on a day.
 - **Guest Stay** (@GuestStay): Each guest opens the page of their own stay by a private link: what to do before they arrive, how to get in, the home, and Genie AI to ask. You see how far each of them is.

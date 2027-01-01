@@ -3,8 +3,9 @@
 Every cleaning of a day on one page, in the order each person does them.
 
 - Choose a day. What nobody has yet stands first, and then everybody with their homes: when they begin and end at each, how long it takes, and how many minutes it is to the next.
-- An hour that was planned stands in black, and one that is only worked out in gray. What would be done after it has to be is in red.
+- An hour that was planned stands in black, and one that is only worked out in gray. What would be done only after guests can come is in red.
 - Press Plan this day, and say who works. What nobody has is shared out among them, by who is near and who has the least to do. Everybody's homes are put in order, those that guests come to that day before the rest. Where you know better, give a home to somebody else. Nothing changes until you press Use this plan.
+- It holds each task that names a home and says an hour, or how long it takes.
 - From then on each task says who has it, and when they begin stands here. Whoever gets a new one is told, as with any task.
 - Directions opens a map with the homes of one person in their order.
 - No AI model is asked, so it costs nothing.

@@ -5,7 +5,9 @@ An agent does one kind of work for whoever asks it: it answers your guests, plan
 - Write to one in Messages, as you would to a person, or reference it in an intent. In Chrome and Edge on a computer you can speak with it instead: press the microphone beside the box and ask. It reads its answer to you and listens again. Your computer hears and reads by itself, and no sound is sent to anybody. An AI model you connected answers as it, and it opens what you may open and nothing else.
 - What guides it stands on its page in one tree: its goals, its rules, its skills and its loops, each with who wrote it. Press + beside one of the four and add your own.
 - Adopt it with one press, for yourself or for a project you run. Nothing is copied: what its maker improves is yours the same day. Switch a part off, or put your own in its place. When the original of a part you changed gets better, you see both and keep one.
+- Know better? Propose other words for any part of it, or one thing more that should guide it, and say why. Its makers say yes or no, every version stays, and what they take says that the idea was yours.
 - Each part says who wrote it and who improved it, and what an answer was told says whose skills it went by.
+- Its page says what came of it: how many adopted it, how often it answered, how much of what it proposed went ahead as it wrote it, and which goals were reached with it. Marketplace can list its agents by each of these.
 - Its page says what it works with and what for: the apps, the connections, the skills, and the other agents it asks. Each is a link on Mench, so it can be followed from either side.
 - It looks things up at once. Ask for numbers, such as which channel leaves the most, and it draws them as a chart. What it would change it proposes, and nothing happens before you press yes. Or say for each app how far it may go: it only looks, it drafts, it asks first, or it does it at once. What goes out through a connection, a payment, a deletion and a signature always ask you.
 - Press Find what disagrees, and an AI model of yours names the rules and skills of an agent that cannot both be kept, with the case in which they clash.
@@ -30,6 +32,7 @@ One of your own is an entity you make: a name, a picture, and what it is for.
 - What it knows is what you write for it: skills, each an intent that says how it answers or what it should know.
 - Turn on its notebook, and it keeps what it should remember from one answer to the next. You can read it and rewrite it.
 - Choose the connections it may use, and the most it may cost in 30 days.
+- Make it with others. Name its makers, and each of them changes what guides it and answers what others propose. Whom it is shared with and what it spends stays with you.
 - Share it with a project, and its people can ask it too, with an AI model they connected. What you kept to yourself stays with you.
 - Offer it to everybody. Once an administrator says yes it stands in Marketplace, as it was that day: what you change afterwards is yours alone, until you offer it again.
 - With the superpower @SuperpowerOfAgentFunding you can give it an AI model of yours on its page, and whoever asks it needs none of their own. You pay, up to the amount you set for 30 days. You can read what they ask, and see how much it answered.

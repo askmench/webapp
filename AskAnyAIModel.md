@@ -59,6 +59,7 @@ Reference one of these beside the model. It holds for that one intent, over your
 - **Max Cost per Answer** (@MaxCost): The most each answer may cost, in US dollars. An AI taken to cost more is not asked.
 - **AI Job** (@AIJob): Work of many steps: the AI plans it, you say yes and the most it may cost, and it does one step after the other.
 - **Max Models** (@MaxModels): The most AIs that answer one intent: the best scored among those it asks.
+- **Ask This Page** (@AskAPage): Ask a city, a law, a company, a home or any other page. It is answered from the intents that stand there, and names each one it goes by. Reference it beside an entity or in a reply, and an AI model of yours answers that way.
 
 #SayHowItAnswers
 
@@ -110,7 +111,7 @@ An AI Job is for work too long for one answer. One model plans it in steps, you 
 ## Have an intent written again
 
 In the menu of an intent, AI Edit has up to three AI models write it again: shorter, clearer, brought up to date with its replies, or as you ask. You see what each one changed and press the words you want to keep. Then you go on from there ("now shorter"), save it as the new version of the intent, or publish it as your reply, which leaves the intent as it was.
-An intent keeps its address and every version it had. Everyone reads the newest, AI models too. Its writer finds the others under Versions in the same menu, with what each one changed, and brings one back with one press. For somebody else's intent you offer your version as a reply, and its writer takes from it what they like.
+An intent keeps its address and every version it had. Everyone reads the newest, AI models too. Its writer finds the others under Versions in the same menu, with what each one changed, and brings one back with one press. For somebody else's intent press Propose a Change in the same menu, and write how it should read and why. Whoever may change it takes all of it, some of it or none, and the new version says whose idea it was.
 
 #HaveAnIntentWrittenAgain @AIEdit
 

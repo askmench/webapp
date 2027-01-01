@@ -28,5 +28,6 @@ Reference one of these beside the model. It holds for that one intent, over your
 - **Max Cost per Answer** (@MaxCost): The most each answer may cost, in US dollars. An AI taken to cost more is not asked.
 - **AI Job** (@AIJob): Work of many steps: the AI plans it, you say yes and the most it may cost, and it does one step after the other.
 - **Max Models** (@MaxModels): The most AIs that answer one intent: the best scored among those it asks.
+- **Ask This Page** (@AskAPage): Ask a city, a law, a company, a home or any other page. It is answered from the intents that stand there, and names each one it goes by. Reference it beside an entity or in a reply, and an AI model of yours answers that way.
 
 #SayHowItAnswers
