@@ -81,7 +81,7 @@ import SwiftUI
     /// a photo is on Mench: what it belongs to names it by its number from now on
     func arrived(_ key: Int, _ path: String, _ id: Int, _ url: String) {
         guard var d = store.did().first(where: { $0.key == key }), let i = d.photos.firstIndex(of: path) else { return }
-        d.photos.remove(at: i); if id > 0 { d.sent.append(id); if !url.isEmpty { Pictures.keep(url, path) } }; store.put(d); try? FileManager.default.removeItem(atPath: path)
+        d.photos.remove(at: i); if id > 0 { d.sent.append(id); if !url.isEmpty { Pictures.keep(url, path); store.photo(id, url, obj(Store.read(store.said("app"))["keys"])) } }; store.put(d); again(); try? FileManager.default.removeItem(atPath: path)
     }
     private func read() async throws -> Bool {
         var body: Obj = ["mark": store.said("mark"), "words": store.said("wordsof")]
@@ -107,7 +107,7 @@ import SwiftUI
         }
     }
     /// the app is put away: the phone sends the photos that are left by itself
-    func away() { Uploads.one.take(store.did().filter { $0.trouble.isEmpty }.flatMap { d in d.photos.map { (key: d.key, path: $0) } }, site.photo()); Background.soon() }
+    func away() { Uploads.one.take(store.did().filter { $0.trouble.isEmpty }.flatMap { d in d.photos.map { (key: d.key, path: $0) } }, site.photoAway()); Background.soon() }
 
     // MARK: who it is
     private func ask(_ path: String, _ body: Obj? = nil) async -> (Obj, String) { do { let r = try await body == nil ? site.get(path) : site.post(path, body!); return (r, r["ok"] as? Bool == false ? text(r["error"]) : "") } catch let e as Refused { return ([:], e.message) } catch { return ([:], say("nosignal")) } }

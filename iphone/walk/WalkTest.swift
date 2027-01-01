@@ -70,7 +70,11 @@ final class WalkTest: XCTestCase {
         press("app Order Supply"); press("more Shampoo", find: true); seen("supplies"); back()
         app.tabBars.buttons["Messages"].tap(); wait("talk Lena Fischer"); seen("messages"); on("talk Lena Fischer").tap(); type("write", "I am on my way"); on("say").tap(); settled("the message is on the site") { says("I am on my way") }; seen("chat")
         ask("/trial/say?text=Drive%20**safely**"); settled("an answer comes by itself", 60) { app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Drive safely'")).firstMatch.exists }; seen("answer")
-        type("write", "refuse me"); on("say").tap(); wait("refused"); seen("not-taken"); on("refused").tap(); wait("dismiss"); seen("refused"); on("dismiss").tap(); on("close").tap(); settled("nothing is left of it") { !on("refused").exists }; back()
+        type("write", "refuse me"); on("say").tap(); wait("refused"); seen("not-taken"); on("refused").tap(); wait("dismiss"); seen("refused"); on("dismiss").tap(); on("close").tap(); settled("nothing is left of it") { !on("refused").exists }
+
+        // a photo goes on being sent once the app is put away: here it is still on its way as that is done
+        let sent = did().count; ask("/trial/slow?is=1"); press("camera"); press("shot"); wait("use"); on("use").tap(); settled("the camera is closed") { !on("shot").exists }; press("say"); sleep(1); XCUIDevice.shared.press(.home); sleep(8); ask("/trial/slow?is=0")
+        settled("the photo goes out with the app put away", 120) { did().count == sent + 1 }; app.activate(); wait("say"); seen("sent-while-away"); back()
 
         // a task that is free is theirs with one press
         let before = did().count; app.tabBars.buttons["Tasks"].tap(); press("which free"); press("task 2h CLEAN PINE-11"); press("take"); wait("begin"); settled("the site knows whose it is") { did().count == before + 1 }; back(); wait("task 2h CLEAN PINE-11")

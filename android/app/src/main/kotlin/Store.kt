@@ -48,6 +48,11 @@ class Store(context: Context) : SQLiteOpenHelper(context, "mench.db", null, 1) {
         (answer["words"] as? Map<*, *>)?.let { say("words", Json.write(it), db); say("wordsof", answer["said"].text(), db) }
         say("mark", answer["mark"].text(), db)
     }
+    /** a photo of this phone that is on Mench by now: an entity under Images, as the site will say it itself with what it answers next */
+    fun photo(id: Long, url: String, keys: Obj) = change { db ->
+        db.insertWithOnConflict("active_entities", null, ContentValues().apply { put("id", id); put("version", 0); put("cover", url); put("stamp", "") }, SQLiteDatabase.CONFLICT_REPLACE); db.delete("active_links", "kind = 'entity' AND of = ?", arrayOf(id.toString()))
+        db.insert("active_links", null, ContentValues().apply { put("kind", "entity"); put("of", id); put("place", 0); put("id", 0); put("type", keys["include"].long()); put("entity_in", keys["image"].long()); put("entity_out", id); put("intent_in", 0); put("intent_out", 0) })
+    }
     /** what this phone has of each row, for the site to tell what differs: { a number: its stamp } */
     fun has(): Obj = mapOf("intents" to stamps("active_intents"), "entities" to stamps("active_entities"))
     private fun stamps(table: String) = rows("SELECT id, stamp FROM $table") { it.getLong(0).toString() to it.text(1) }.toMap()

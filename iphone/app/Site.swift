@@ -29,6 +29,8 @@ final class Site {
     func post(_ path: String, _ body: Obj, app: Int = 0) async throws -> Obj { var r = request(path, "POST"); r.setValue("application/json", forHTTPHeaderField: "content-type"); if app > 0 { r.setValue(String(app), forHTTPHeaderField: "x-mench-app") }; return try await ask(r, JSONSerialization.data(withJSONObject: body)) }
     /// a photo, as it is: the file is the body of the request. Kept sealed, so that it opens only for whoever may read what shows it
     func photo() -> URLRequest { var r = request("/api/media?sealed=1", "POST"); r.setValue("image/jpeg", forHTTPHeaderField: "content-type"); r.setValue("upload", forHTTPHeaderField: "x-mench"); r.timeoutInterval = 120; return r }
+    /// the same, for the phone itself to send once the app is put away: it says who is signed in, since the phone knows nothing of what this app keeps
+    func photoAway() -> URLRequest { var r = photo(); for (k, v) in HTTPCookie.requestHeaderFields(with: cookies) { r.setValue(v, forHTTPHeaderField: k) }; r.httpShouldHandleCookies = false; return r }
     func send(_ file: URL) async throws -> Obj { let got: (Data, URLResponse); do { got = try await session.upload(for: photo(), fromFile: file) } catch { throw NoSignal() }; return try Site.answer(got.0, got.1) }
     func picture(_ path: String) async throws -> Data { let r = path.hasPrefix("http") ? URLRequest(url: URL(string: path)!) : request(path), (data, res) = try await session.data(for: r); guard (res as? HTTPURLResponse)?.statusCode == 200 else { throw NoSignal() }; return data }
 }

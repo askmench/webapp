@@ -26,9 +26,11 @@ enum Pictures {
     private static let held = NSCache<NSString, UIImage>()
     private static var folder: URL { let u = URL.cachesDirectory.appending(path: "pictures"); try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u }
     private static func file(_ url: String) -> URL { folder.appending(path: SHA256.hash(data: Data(url.utf8)).map { String(format: "%02x", $0) }.joined()) }
-    static func keep(_ url: String, _ path: String) { try? FileManager.default.removeItem(at: file(url)); try? FileManager.default.copyItem(atPath: path, toPath: file(url).path) }
+    @MainActor private static var sent: [String: String] = [:]      // a photo of this phone, and where the site keeps it since: a page that shows it by its file goes on showing it
+    @MainActor static func keep(_ url: String, _ path: String) { sent[path] = url; try? FileManager.default.removeItem(at: file(url)); try? FileManager.default.copyItem(atPath: path, toPath: file(url).path) }
     static func clear() { held.removeAllObjects(); try? FileManager.default.removeItem(at: folder) }
-    @MainActor static func load(_ url: String, _ wide: CGFloat) async -> UIImage? {
+    @MainActor static func load(_ url: String, _ wide: CGFloat) async -> UIImage? { if let got = await read(url, wide) { return got }; if let now = sent[url] { return await read(now, wide) }; return nil }
+    @MainActor private static func read(_ url: String, _ wide: CGFloat) async -> UIImage? {
         let name = "\(url) \(wide)" as NSString; if let had = held.object(forKey: name) { return had }
         let own = url.contains("/Application Support/"), at = own ? URL(fileURLWithPath: url) : file(url)
         if !own && !FileManager.default.fileExists(atPath: at.path) { guard let d = try? await Phone.shared.site.picture(url) else { return nil }; try? d.write(to: at, options: .atomic) }
@@ -39,8 +41,8 @@ enum Pictures {
     }
 }
 struct Picture: View {
-    let url: String; var wide: CGFloat = 1080, fit = false; @State private var picture: UIImage?
-    var body: some View { ZStack { if !fit { ink("soft") }; if let picture { if fit { Image(uiImage: picture).resizable().scaledToFit() } else { Color.clear.overlay { Image(uiImage: picture).resizable().scaledToFill() }.clipped() } } }.task(id: url) { picture = await Pictures.load(url, wide) } }
+    let url: String; var wide: CGFloat = 1080, fit = false; @State private var picture: UIImage?; @State private var shown = ""      // (one that could not be fetched is asked for again once there is a signal)
+    var body: some View { ZStack { if !fit { ink("soft") }; if let picture { if fit { Image(uiImage: picture).resizable().scaledToFit() } else { Color.clear.overlay { Image(uiImage: picture).resizable().scaledToFill() }.clipped() } } }.task(id: url + (Phone.shared.signal ? "1" : "0")) { if picture == nil || shown != url { picture = await Pictures.load(url, wide); shown = url } } }
 }
 /// The free icons of Font Awesome (shared/icons.txt): a name → its letter in the font, and which weights have it
 enum Icons {

@@ -91,12 +91,12 @@ object Phone {
     private suspend fun send(): Boolean {
         while (true) {
             val all = store.did().filter { it.trouble.isEmpty() }; if (all.isEmpty()) return true
-            val mention = Json.read(store.said("app")).obj()["keys"].obj()["mention"].long()
+            val keys = Json.read(store.said("app")).obj()["keys"].obj(); val mention = keys["mention"].long()
             // the photos first: what they belong to names them by their numbers on Mench
             val d = all.first(); if (d.photos.isNotEmpty()) {
                 val path = d.photos.first(); val file = File(path)
-                val id = if (!file.exists()) 0 else try { site.send(file).let { r -> Pictures.keep(r["url"].text(), file); r["id"].long() } } catch (e: Refused) { store.put(d.copy(trouble = e.message ?: "")); again(); continue }
-                store.put(d.copy(photos = d.photos.drop(1), sent = d.sent + listOf(id).filter { it > 0 })); file.delete(); continue
+                val id = if (!file.exists()) 0 else try { site.send(file).let { r -> val n = r["id"].long(); val url = r["url"].text(); if (n > 0 && url.isNotEmpty()) { Pictures.keep(url, file); store.photo(n, url, keys) }; n } } catch (e: Refused) { store.put(d.copy(trouble = e.message ?: "")); again(); continue }
+                store.put(d.copy(photos = d.photos.drop(1), sent = d.sent + listOf(id).filter { it > 0 })); again(); file.delete(); continue
             }
             val batch = all.takeWhile { it.photos.isEmpty() }.take(100); val said = site.post("/api/phone/write", mapOf("did" to batch.map { it.toSend(mention) }), d.app)["did"].list()
             val gone = ArrayList<Long>(); var wait = false

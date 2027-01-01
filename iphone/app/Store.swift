@@ -55,6 +55,11 @@ final class Store {
             say("mark", text(answer["mark"]))
         }
     }
+    /// a photo of this phone that is on Mench by now: an entity under Images, as the site will say it itself with what it answers next
+    func photo(_ id: Int, _ url: String, _ keys: Obj) {
+        change { run("INSERT OR REPLACE INTO active_entities (id, version, handle, name, cover, bio, next, zone, stamp) VALUES (?, 0, '', '', ?, '', '', '', '')", [id, url]); run("DELETE FROM active_links WHERE kind = 'entity' AND of = ?", [id])
+            run("INSERT INTO active_links VALUES ('entity', ?, 0, 0, ?, ?, ?, 0, 0, NULL, '')", [id, long(keys["include"]), long(keys["image"]), id]) }
+    }
     /// what this phone has of each row, for the site to tell what differs: { a number: its stamp }
     func has() -> Obj { func of(_ table: String) -> Obj { Dictionary(uniqueKeysWithValues: run("SELECT id, stamp FROM \(table)").map { (String(long($0[0])), $0[1]) }) }; return ["intents": of("active_intents"), "entities": of("active_entities")] }
 

@@ -77,9 +77,11 @@ object Pictures {
     private val held = object : LruCache<String, Bitmap>(24 * 1024 * 1024) { override fun sizeOf(key: String, value: Bitmap) = value.byteCount }
     private val folder get() = File(Phone.context.cacheDir, "pictures").apply { mkdirs() }
     private fun fileOf(url: String) = File(folder, MessageDigest.getInstance("SHA-256").digest(url.encodeToByteArray()).joinToString("") { "%02x".format(it) })
-    fun keep(url: String, file: File) { if (url.isNotEmpty()) file.copyTo(fileOf(url), true) }
+    private val sent = java.util.concurrent.ConcurrentHashMap<String, String>()      // a photo of this phone, and where the site keeps it since: a page that shows it by its file goes on showing it
+    fun keep(url: String, file: File) { file.copyTo(fileOf(url), true); sent[file.path] = url }
     fun clear() { held.evictAll(); folder.deleteRecursively() }
-    suspend fun load(url: String, wide: Int): Bitmap? = held.get("$url $wide") ?: withContext(Dispatchers.IO) {
+    suspend fun load(url: String, wide: Int): Bitmap? = read(url, wide) ?: sent[url]?.let { read(it, wide) }
+    private suspend fun read(url: String, wide: Int): Bitmap? = held.get("$url $wide") ?: withContext(Dispatchers.IO) {
         try {
             val f = if (url.startsWith("/data/") || url.startsWith("/storage/")) File(url) else fileOf(url).also { if (!it.exists()) Phone.site.picture(url, it) }
             val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeFile(f.path, size); var by = 1; while (size.outWidth / (by * 2) >= wide) by *= 2
@@ -88,7 +90,8 @@ object Pictures {
     }
 }
 @Composable fun Picture(url: String, modifier: Modifier = Modifier, wide: Int = 1080, scale: ContentScale = ContentScale.Crop, says: String? = null) {
-    val picture by produceState<Bitmap?>(null, url) { value = withContext(Dispatchers.Main) { Pictures.load(url, wide) } }
+    // (one that could not be fetched is asked for again once there is a signal)
+    var picture by remember(url) { mutableStateOf<Bitmap?>(null) }; LaunchedEffect(url, Phone.signal) { if (picture == null) picture = Pictures.load(url, wide) }
     Box(modifier.background(ink("soft"))) { picture?.let { Image(it.asImageBitmap(), says, Modifier.matchParentSize(), contentScale = scale) } }
 }
 
