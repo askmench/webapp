@@ -20,15 +20,15 @@
   async function hcHome() {
     const r = await hcPost({}), alone = inside => '<div class="ys"><div class="ysover">' + inside + '</div></div>'; hc.r = r && r.ok && !r.loading ? r : null; document.title = W('HomeCodes') + ' | ' + SITE.name;
     if (r && r.ok && r.loading) { setTimeout(() => { if (route()[0] === 'homecodes') render(); }, 2500); return alone('<p>' + Hx('SayThisHomeIsBeingOpened2tfh', "This home is being opened…") + '</p>'); } if (!hc.r) return alone('<h1>' + esc(W('HomeCodes')) + '</h1><p>' + esc(hcNo(r)) + '</p>');
-    document.title = r.home + ' | ' + r.space.name; hcSoon(); ready = () => { if (r.work && r.work.reports) late('reportsIn', { reports: r.work.reports }).then(html => { const at = $('hcreports'); if (at) at.innerHTML = html; }).catch(() => {}); }; return hcPage(r);
+    document.title = r.home + ' | ' + r.space.name; hcSoon(); ready = () => { const at = $('hcreports'); if (at && r.work && r.work.reports) late('reportsIn', { reports: r.work.reports }).then(html => { if (at === $('hcreports')) at.innerHTML = html; }).catch(() => {}); }; return hcPage(r);
   }
   // what was asked stands in the address of the page, and its answer on it: looked for now and then while it is still to come
   function hcTold(r) { hc.r = { ...hc.r, talk: r.talk, asked: r.asked }; const at = hcAt(), to = at && '#' + [at.home + '.' + at.word, ...r.asked].join(','); if (to && to !== location.hash) history.replaceState(history.state, '', location.pathname + location.search + to); const box = $('hctalk'); if (box) box.innerHTML = hcTalk(hc.r); }
-  function hcSoon() { clearTimeout(hc.timer); if (!hc.r || !hc.r.talk.some(t => t.waits)) return; hc.timer = setTimeout(async () => { if (route()[0] !== 'homecodes' || !hcAt()) return; const r = document.hidden || hc.busy ? null : await hcPost({}); if (r && r.ok && r.talk) hcTold(r); hcSoon(); }, 20000); }
+  function hcSoon() { clearTimeout(hc.timer); if (!hc.r || !hc.r.talk.some(t => t.waits)) return; const page = hc.r, hash = location.hash; hc.timer = setTimeout(async () => { if (route()[0] !== 'homecodes' || !hcAt() || hc.r !== page || location.hash !== hash) return; const r = document.hidden || hc.busy ? null : await hcPost({}); if (route()[0] !== 'homecodes' || hc.r !== page || location.hash !== hash) return; if (!hc.busy && r && r.ok && r.talk) hcTold(r); hcSoon(); }, 20000); }
   const hcNote = (says, bad) => { const at = $('hcnote'); if (at) { at.className = 'ysnote' + (bad ? ' bad' : ''); at.textContent = says; } };
   async function hcAsk() {
     const t = $('hctext'), go$ = $('hcgo'); if (!t || hc.busy) return; hc.text = t.value; if (hc.text.trim().length < 2) return t.focus(); hc.busy = true; go$.disabled = true; hcNote(Tx('SayReadingYourQuestion8nbh', "Reading your question…"));
-    const r = await hcPost({ text: hc.text }); hc.busy = false; go$.disabled = false; if (!$('hcnote')) return; if (!r || !r.ok || r.loading) return hcNote(hcNo(r), true);
+    const hash = location.hash, r = await hcPost({ text: hc.text }); hc.busy = false; go$.disabled = false; if (location.hash !== hash || $('hctext') !== t || !$('hcnote')) return; if (!r || !r.ok || r.loading) return hcNote(hcNo(r), true);
     hc.text = t.value = ''; hcNote(hcFirst()); hcTold(r); hcSoon(); const last = $('hctalk').lastElementChild; if (last) last.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
   document.addEventListener('submit', e => { if (e.target.id === 'hcform') { e.preventDefault(); hcAsk(); } });
@@ -41,9 +41,16 @@
     const rows = x.code.split(' '), w = rows.length + 8; let d = ''; rows.forEach((v, y) => { for (const run of parseInt(v, 36).toString(2).padStart(rows.length, '0').matchAll(/1+/g)) d += ['M', run.index + 4, ' ', y + 4, 'h', run[0].length, 'v1h-', run[0].length, 'z'].join(''); });
     return '<svg class="hccode" viewBox="0 0 ' + w + ' ' + w + '" shape-rendering="crispEdges" role="img" aria-label="' + esc(says) + '"><path class="hcback" d="M0 0h' + w + 'v' + w + 'h-' + w + 'z"/><path d="' + d + '"/></svg>';
   }
-  const hcFits = () => hc.data.rows.filter(x => low(hc.q).split(/\s+/).filter(Boolean).every(w => low([x.t, x.city, x.parent].filter(Boolean).join(' ')).includes(w)));
+  const hcFits = () => {
+    const words = low(hc.q).split(/\s+/).filter(Boolean);
+    return hc.data.rows.filter(x => {
+      if (!words.length) return true;
+      const name = low([x.t, x.city, x.parent].filter(Boolean).join(' '));
+      return words.every(w => name.includes(w));
+    });
+  };
   const hcRow = x => '<li data-hc="' + esc(x.h) + '">' + hcCode(x, Tx('SayTheCodeOf02p1', "The code of {}", x.t)) + '<div><b>' + esc(x.t) + '</b>' + (x.city ? '<small>' + esc(x.city) + '</small>' : '') + '<p><button type="button" class="btn small line" data-hcprint>' + Hx('SayPrint', "Print") + '</button><a class="btn small line" href="' + esc(x.link) + '" target="_blank" rel="noopener">' + Hx('SayOpen', "Open") + '</a>' + (x.runs ? '<button type="button" class="btn small line" data-hcanew>' + Hx('SayNewCode', "New code") + '</button>' : '') + '</p></div></li>';
-  const hcRows = () => { const list = hcFits(); return list.length ? '<ul class="hclist">' + list.map(hcRow).join('') + '</ul>' : nothingFits() || empty(Tx('SayNothingHere', "Nothing here"), ''); };
+  const hcRows = list => list.length ? '<ul class="hclist">' + list.map(hcRow).join('') + '</ul>' : nothingFits() || empty(Tx('SayNothingHere', "Nothing here"), '');
   // whether Genie is asked by the codes of a space: for whoever runs it
   const hcAsks = r => !r.can || !r.spaces.length ? '' : '<div class="hcasks">' + r.spaces.map(p => '<label><input type="checkbox" data-hcasks="' + esc(p.handle) + '"' + (p.asks ? ' checked' : '') + '><span><b>' + Hx('SayLetGuestsOfAskGenieByTheseCodes17k3', "Let {guests} of {} ask {Genie} by these codes", esc(p.name)) + '</b><small>' + (p.reads ? Hx('SayItAnswersFromWhatEachHomeSaysOfItselfWhatItI28uf', "It answers from what each home says of itself. What it is not sure of waits for you in {Genie AI}.") : Hx('SayFirstLetGenieReadWhatGuestsWriteInAISettings6imi', "First let {Genie} read what {guests} write, in {AI Settings}. Until then nobody can ask by a code.")) + '</small></span></label>').join('') + '</div>';
   async function hcAll() {
@@ -53,7 +60,7 @@
     hc.data = r; ready = hcDraw; return appHead('HomeCodes') + '<div class="pf hcs"><p class="hcsays">' + Hx('SayHangACodeOnTheWallOfEachHomeWhoeverWorksTher9qu9', "Hang a code on the wall of each home. Whoever works there scans it to see what is to be done and to say what is broken. {A guest} scans it to say what is not right, and to read about the home.") + '</p>' + hcAsks(r)
       + '<div class="pfrow"><div class="tfind pffind">' + icon('search') + '<input class="field" id="hcq" type="search" value="' + esc(hc.q) + '" placeholder="' + esc(Tx('SayListingOrCity', "{Listing} or city")) + '" aria-label="' + esc(Tx('SaySearchTheCodes', "Search the codes")) + '"></div><button type="button" class="btn" data-hcprintall></button></div><div id="hcout"></div></div>';
   }
-  function hcDraw() { const at = $('hcout'), all = document.querySelector('[data-hcprintall]'), n = hc.data ? hcFits().length : 0; if (at && hc.data) at.innerHTML = hcRows(); if (all) { all.innerHTML = icon('print') + ' ' + (n === 1 ? Hx('SayPrint', "Print") : Hx('SayPrintAll5ma2', "Print all {}", n)); all.disabled = !n; } }
+  function hcDraw() { const at = $('hcout'), all = document.querySelector('[data-hcprintall]'), list = hc.data ? hcFits() : [], n = list.length; if (at && hc.data) at.innerHTML = hcRows(list); if (all) { all.innerHTML = icon('print') + ' ' + (n === 1 ? Hx('SayPrint', "Print") : Hx('SayPrintAll5ma2', "Print all {}", n)); all.disabled = !n; } }
   narrows('homecodes', { in: hc, redraw: hcDraw, keys: { q: {} } });
   views.homecodes = async () => (hcAt() ? hcHome() : hcAll());
   /* Printed are the cards alone (11542291.css): a code, what it is for in the words of a guest, and who looks after the home. What the home is called by whoever works there stands outside the line a card is cut along */
