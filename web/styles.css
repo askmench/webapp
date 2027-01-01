@@ -2259,10 +2259,6 @@ body.lit .pagebar i { background: #fff; }
 @keyframes winbar { from { transform: translateX(-60%); } to { transform: translateX(210%); } }
 @media (prefers-reduced-motion: reduce) { .winbar i { animation: none; width: 100%; opacity: .5; } }
 
-/* Signed in as someone else through Login As: a bar at the top of every page, in the ink of the page turned over, so it is
-   never taken for part of what the member being tried sees; Back to me on its right. */
-.asbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; background: var(--ink); color: var(--bg); font-size: 14px; line-height: 1.35; }
-
 /* Custom Agents with Agent Notebooks (apps/7694826.page.js) */
 .ags { padding: 0 16px 40px; }
 .ags .note { margin: 0 0 14px; }

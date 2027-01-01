@@ -91,7 +91,6 @@
   async function render() {
     const [name, arg] = route(), mine = ++turn, said = heard = [];
     closeDd();
-    if ((ME && ME.loginAs) || $('asbar')) late('asBar').catch(() => {});      // signed in as someone else through Login As: the bar that says so (apps/27238.page.js)
     // Every page is an app, and arriving at one is a view of it: written to Mench once per arrival, with the entity
     // or the intent the page opened on. Drawing the same page again (Mench moved, a tab of it was chosen) is not
     // another arrival. The app is set before anything is asked, so every answer below is asked as it.

@@ -51,10 +51,10 @@ module.exports = ({ ADMINS, EMAIL, PHONE, can, given, holds, kept, ownContact, p
     await loginAsRecord(site, me.id, id, 'in');
     return { ok: true, handle: u.handle, cookie: await session.begin(id, site), back: await backCookie(me.id, id) };
   }
-  // Back to me, a banner, and a record of each takeover:
+  // Back to me, and a record of each takeover:
   //   mench_back      a second cookie set with the other member's session: who took it over, as whom, until when, signed with
-  //                   the site key under a word of its own, so it is never a session. While it names the member signed in, the
-  //                   page shows a banner, and Back to me signs the first member in again, if they still hold the superpower.
+  //                   the site key under a word of its own, so it is never a session. While it names the member signed in, their
+  //                   profile, and no other page, begins with Back to me, which signs the first member in again, if they still hold the superpower.
   //                   Signing out ends it too. Twelve hours at most.
   //   the record      a view of that member (View Entity, hidden), by the one who signed in as them, its value @LoginAsTakeover and
   //                   "in" when they signed in as them, "back" when they came back to themselves
