@@ -237,7 +237,7 @@
       const rows = list.map(taskRow); if (!rows.length) return '';
       const shut = taskShut.has(key);
       return '<section class="tgroup g-' + key + (shut ? ' shut' : '') + '" data-key="g/' + key + '" aria-labelledby="tg-' + key + '"><h2 id="tg-' + key + '">'
-        + '<button type="button" data-tgroup="' + key + '" aria-expanded="' + !shut + '">' + icon('chevron-down') + '<b>' + esc(label) + '</b> <span>' + rows.length + '</span></button>'
+        + '<button type="button" data-tgroup="' + key + '" aria-expanded="' + !shut + '"><b>' + esc(label) + '</b> <span>' + rows.length + '</span>' + icon('chevron-down') + '</button>'
         // the check of a group chooses every task in it, in every view (apps/3897375.page.mass.js). It stands behind the name of the group, and not over the checks of its tasks
         + '<label class="tselw tgsel"><input type="checkbox" data-tgsel="' + key + '" aria-label="' + Hx('SaySelectAllIn9doj', "Select all in {}", esc(label)) + '" title="' + Hx('SaySelectAllIn9doj', "Select all in {}", esc(label)) + '"></label></h2><ul class="tlist"' + (shut ? ' hidden' : '') + '>' + rows.join('') + '</ul></section>';
     };

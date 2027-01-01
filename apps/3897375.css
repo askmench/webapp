@@ -1,7 +1,9 @@
 /* ---------- tasks: the app @tasks ---------- */
 .tcomform .err { margin: 0; }
-.tmain { min-width: 0; container-type: inline-size; }
-.twshead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 14px 16px 2px; font-size: 18px; font-weight: 700; }
+/* --at: where a title begins. Left of it stand the checks of the tasks and nothing else, one for each; all the rest of the list begins there: the search, the name of a space, a running clock, the days, and what is said where nothing fits */
+.tmain { --at: 62px; min-width: 0; container-type: inline-size; }
+.tmain .tfind, .tmain .nofit { margin-left: var(--at); } .tmain > .hint.pad { padding-left: var(--at); }
+.twshead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 14px 16px 2px var(--at); font-size: 18px; font-weight: 700; }
 .twshead > a:hover { text-decoration: underline; }
 .twshead .btn { font-weight: 500; }
 .twshead .btn i { font-style: normal; color: var(--muted); }
@@ -101,7 +103,7 @@ button:hover > .tfree { color: var(--ink); }
 .tdot, .tstate i.tdot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: tbeat 1.4s ease-in-out infinite; }
 .tnow > .tdot { background: var(--orange); }
 @media (prefers-reduced-motion: reduce) { .tdot, .tstate i.tdot { animation: none; } }
-.tnow { display: flex; align-items: center; gap: 10px; margin: 10px 16px 0; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--orange) 40%, var(--bg)); border-radius: 12px; background: color-mix(in srgb, var(--orange) 7%, var(--bg)); font-size: 14px; }
+.tnow { display: flex; align-items: center; gap: 10px; margin: 10px 16px 0 var(--at); padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--orange) 40%, var(--bg)); border-radius: 12px; background: color-mix(in srgb, var(--orange) 7%, var(--bg)); font-size: 14px; }
 .tnow > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tnow a { font-weight: 700; }
 .tnow a:hover { text-decoration: underline; }
@@ -266,7 +268,7 @@ dd .tterm b { font-weight: 600; }
 .tmain .trow > .tinfo > span.td .tcell { max-width: none; white-space: nowrap; }
 @container (max-width: 420px) { .tmain .trow > .tinfo { gap: 6px 8px; --tcol-s: 104px; --tcol-d: 100px; } }
 .tgroup h2 { padding: 0; }
-.tgroup h2 button { display: flex; align-items: center; gap: 6px; width: 100%; padding: 14px 16px 6px; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.tgroup h2 button { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; padding: 14px 8px 6px var(--at); border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }      /* its arrow stands behind its number, so the day itself is in line with the titles */
 .tgroup h2 button svg, .tgroup h2 button i { width: 11px; height: 11px; font-size: 11px; color: var(--muted); transition: transform .12s; }
 .tgroup.shut h2 button svg, .tgroup.shut h2 button i { transform: rotate(-90deg); }
 .tgroup.shut h2 button { padding-bottom: 12px; }
@@ -300,7 +302,6 @@ dd .tterm b { font-weight: 600; }
 .tmain .trow.sel, .tmain .trow.sel:hover { --row: color-mix(in srgb, var(--blue) 13%, var(--bg)); background: var(--row); box-shadow: inset 3px 0 0 var(--blue); }
 .tselw input { width: 16px; height: 16px; margin: 0; accent-color: var(--blue); cursor: pointer; }
 .tmain .tgroup h2 { display: flex; align-items: flex-start; }
-.tmain .tgroup h2 > button { flex: 0 1 auto; min-width: 0; width: auto; padding-right: 8px; }
 .tmain .tgroup h2 > .tgsel { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; margin-top: 7px; border-radius: 9px; cursor: pointer; }      /* behind the name of the group, in line with its words: a folded heading is taller below, and the check does not move */
 .tmain .tgroup h2 > .tgsel:hover { background: var(--hover); }
 .tmb .wsi { flex: none; width: 15px; height: 15px; font-size: 15px; color: inherit; }
@@ -417,18 +418,18 @@ dd .tterm b { font-weight: 600; }
 }
 /* a narrow window, such as a phone: the search and the button before it share one line, the lists and the spaces open under that button, and what is over the tasks of a space is its three lists alone */
 @media (max-width: 860px) {
-  .tfindrow { display: flex; align-items: center; gap: 8px; padding: 10px 14px 6px; } .tfindrow > .tfind { flex: 1 1 0; min-width: 0; margin: 0; }
+  .tfindrow { display: flex; align-items: center; gap: 8px; padding: 10px 14px 6px var(--at); } .tfindrow > .tfind { flex: 1 1 0; min-width: 0; margin: 0; }
   .tstog { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 54%; min-height: 37px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; font-weight: 600; }
   .tstog > span:not(.wsi) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .tstog > :is(svg, i) { flex: none; width: 14px; height: 14px; font-size: 14px; }
   .tstog > :last-child { width: 10px; height: 10px; font-size: 10px; } .tstog[aria-expanded="true"] { background: var(--hover); } .tstog[aria-expanded="true"] > :last-child { rotate: 180deg; }
-  .twshead { padding: 2px 10px 4px; } .twshead > :not(.twstabs) { display: none; }
+  .twshead { padding: 2px 10px 4px var(--at); } .twshead > :not(.twstabs) { display: none; }
   .tslists a { min-height: 42px; } .twshd { margin-top: 8px; }
   .tstree .tsrow { min-height: 42px; padding-right: 32px; } .tsrow .tdots { right: 0; width: 30px; height: 38px; opacity: 1; } .tsrow .tsgo > b { visibility: visible !important; }
 }
 @media (hover: none) and (min-width: 861px) { .tsrow .tdots { opacity: .55; } .tsrow:has(.tdots) .tsgo { padding-right: 32px; } .tsrow .tsgo > b { visibility: visible !important; } }
-/* a task in one line, where the list is wide enough for all of it: whose it is, what it is, then in columns how it stands, when it may begin, when it is due, its project and its time */
+/* a task in one line, where the list is wide enough for all of it: what it is, then in columns whose it is, how it stands, when it may begin, when it is due, its project and its time */
 @container (min-width: 880px) {
-  .tmain .tlist .trow { grid-template-columns: 36px 44px minmax(0, 1fr) min(46%, 620px) 30px; grid-template-areas: "c p t i m"; padding-block: 5px; contain-intrinsic-block-size: auto 46px; }
+  .tmain .tlist .trow { grid-template-columns: 36px minmax(0, 1fr) 44px min(46%, 620px) 30px; grid-template-areas: "c t p i m"; padding-block: 5px; contain-intrinsic-block-size: auto 46px; }
   .tmain .tlist .trow > :is(.tt, .trdots) { align-self: center; margin-top: 0; } .tmain .tlist .trow > .tselw { align-items: center; margin-block: -5px; padding-top: 0; }
   .tmain .tlist .trow > .tinfo { display: grid; grid-template-columns: 88px 104px 104px minmax(0, 1fr) auto; grid-auto-flow: dense; }
   .tmain .tlist .trow > .tinfo > .tsa { grid-column: 2; } .tmain .tlist .trow > .tinfo > .td { grid-column: 3; } .tmain .tlist .trow > .tinfo > .td.tspan { grid-column: 2 / span 2; } .tmain .tlist .trow > .tinfo > .tw { grid-column: 4; } .tmain .tlist .trow > .tinfo > .tti { grid-column: 5; }

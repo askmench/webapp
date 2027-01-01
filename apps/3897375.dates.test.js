@@ -40,4 +40,11 @@ test('the check stands alone at the left, and the people under the title, three 
   const code = /const peopleOf = (list => [^\n]+);\n/.exec(page)[1], faces = n => Function('esc', 'avatar', 'return ' + code)(String, u => '[' + u.handle + ']')(Array.from({ length: n }, (x, i) => ({ handle: 'p' + (i + 1) })));
   assert.deepStrictEqual([1, 2, 3, 4, 9].map(n => faces(n).replace(/<[^>]+>/g, '')), ['[p1]', '[p1][p2]', '[p1][p2][p3]', '[p1][p2]+', '[p1][p2]+'], 'a fourth person makes the third face a plus');
 });
+test('left of the titles stand the checks of the tasks and nothing else: all the rest of the list begins where a title does', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '3897375.css'), 'utf8').replace(/\/\*[^]*?\*\//g, ''), at = Number(/\.tmain \{ --at: (\d+)px;/.exec(css)[1]), row = /\.tmain \.trow \{[^}]*column-gap: (\d+)px;[^}]*padding: \d+px \d+px \d+px (\d+)px; \}/.exec(css);
+  // (how far in a title begins: the edge of the line, the column of its check, and what parts the two)
+  assert.deepStrictEqual([...css.matchAll(/\.tmain \.tlist \.trow \{ grid-template-columns: (\d+)px [^;]*; grid-template-areas: "(\w) (\w)/g)].map(m => [Number(row[2]) + Number(m[1]) + Number(row[1]), m[2], m[3]]), [[at, 'c', 't'], [at, 'c', 't']], 'a title stands right behind its check, on two lines and on one');
+  for (const one of ['.tmain .tfind, .tmain .nofit {', '.tmain > .hint.pad {', '.twshead { display: flex;', '.tnow {', '.tgroup h2 button {', '.tfindrow { display: flex;', '.twshead { padding:']) assert.ok(css.includes(one) && css.slice(css.indexOf(one)).split('}')[0].includes('var(--at)'), one + ' begins elsewhere');
+  const group = cut('    const section = (key, label, list) => {', '    const at$ = '), day = group.indexOf('<b>'); assert.ok(day > 0 && day < group.indexOf("icon('chevron-down')"), 'the arrow of a day stands behind its name, which is in line with the titles');
+});
 console.log(passed + ' task date tests passed');
