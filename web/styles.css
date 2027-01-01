@@ -197,7 +197,7 @@ button.fv:hover > .ic, button.fv:hover > i { opacity: .9; }
 .card .li .btn { min-height: 32px; padding: 0 14px; font-size: 14px; }
 .note { padding: 12px 16px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .sample { background: var(--soft); color: var(--muted); font-size: 13px; padding: 6px 16px; border-bottom: 1px solid var(--line); }
-.toast { position: fixed; inset: auto auto 84px var(--mid); margin: 0; border: 0; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 22px; width: max-content; max-width: calc(100vw - 24px); font-weight: 500; z-index: 30; }      /* a long one wraps as a card, a short one is the pill it was */
+.toast { position: fixed; inset: calc(10px + env(safe-area-inset-top)) auto auto var(--mid); margin: 0; border: 0; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 18px; border-radius: 22px; width: max-content; max-width: calc(100vw - 24px); font-weight: 500; z-index: 30; }      /* what was done is said at the top, where a hand on a phone does not cover it. A long one wraps as a card, a short one is a pill */
 .tabbar, .mhead { display: none; }
 
 @media (max-width: 690px) {
@@ -692,7 +692,7 @@ dialog.wr { width: min(640px, calc(100vw - 16px)); max-height: calc(100dvh - 24p
 .go button.btn { background: var(--yellow); color: #000; min-height: 46px; padding: 0 26px; }
 
 /* a confirmation with a way on: laid over the page, read at leisure */
-.toast.way { display: flex; align-items: center; gap: 12px; max-width: min(92vw, 460px); padding: 12px 12px 12px 14px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0, 0, 0, .28); z-index: 60; font-size: 15px; animation: toastin .22s ease-out; }
+.toast.way { inset: auto auto 84px var(--mid); display: flex; align-items: center; gap: 12px; max-width: min(92vw, 460px); padding: 12px 12px 12px 14px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0, 0, 0, .28); z-index: 60; font-size: 15px; animation: toastin .22s ease-out; }
 .toast.way .tick { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--yellow); color: #000; }
 .toast.way .said { display: grid; min-width: 0; }
 .toast.way .said a { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1763,11 +1763,10 @@ p.pad:not(.hint) { padding-left: 16px; padding-right: 16px; }
 .tmb:hover, .tmb:focus-visible, .tmb[aria-expanded="true"] { background: color-mix(in srgb, var(--bg) 18%, transparent); outline: none; }
 .tmb:disabled { opacity: .45; cursor: default; background: none; }
 .tmb svg, .tmb i, .tmb .cvi, .tmb .cve { flex: none; width: 15px; height: 15px; font-size: 15px; color: inherit; }
-body:has(.tmass:not([hidden])) .toast { bottom: 84px; }
 @media (max-width: 690px) {
   .tmass { bottom: calc(66px + env(safe-area-inset-bottom)); }
   .tmb > span:not(.wsi) { display: none; } .tmb { padding: 0 11px; }
-  body:has(.tmass:not([hidden])) .toast { bottom: calc(132px + env(safe-area-inset-bottom)); }
+  body:has(.tmass:not([hidden])) .toast.way { bottom: calc(132px + env(safe-area-inset-bottom)); }
 }
 .drvpath { display: flex; align-items: center; gap: 8px; padding: 12px 16px; font-size: 15px; }
 .drvpath a { display: inline-flex; align-items: center; gap: 6px; color: var(--blue); text-decoration: none; }
