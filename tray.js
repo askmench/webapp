@@ -193,6 +193,8 @@ module.exports = {
   /** @type {any[][]} */ his: [[5704195, 'GenieAgent']],
   /** @type {Record<string, string>} */ waits: { HomeCodeAsksGenie: 'the owner reads what the privacy policy is to say of a question asked by the code of a home first (apps/11542291.md)', },
   /** @type {any[]} */ changes: [
+    // what is kept of a text that was sent (apps/7817864.reach.js). Read by the owner before it went up: #KeepThePrivacyPolicyTrue
+    { intent: 'PrivacyWhatWeKeep', was: '- Emails and texts we send you: which one it was and when it went. Not what it said.', now: '- Emails and texts we send you: which one it was, when it went and, for a text, whether it arrived. Not what it said.' },
     // what is switched on for a phone number is said of the number itself (apps/3541686.lines.js)
     { handle: 'PMSLines', was: 'Kept on the connection as a private value, with the address its service calls and what each number answered at before, so that it can be given back.', now: 'What is switched on for a number is said of the number itself, each thing by itself, and so is where it answered before, so that it can be given back. On the {connection} stands the address its service calls, as {a private value}.' },
     // (an app with a page of its own has a list for it where Mench says one: apps/7661211.js)
