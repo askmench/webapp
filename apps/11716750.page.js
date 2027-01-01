@@ -5,6 +5,7 @@
   const lkmAt = of => appOn('linkmap', of), lkmTone = i => '--tone:var(--chart' + (i % 8 + 1) + ')', lkmOf = d => (d.entity ? '@' + d.entity.handle : '#' + d.intent.intent);
   // `k` places at even steps along an ellipse around the middle, from its top on, as parts of the room there is
   function lkmRing(k, rx, ry, w, h, turn = 0) {
+    if (!k) return [];
     const N = 360, pts = Array.from({ length: N + 1 }, (_, i) => { const a = (i / N + turn) * 2 * Math.PI - Math.PI / 2; return [Math.cos(a) * rx, Math.sin(a) * ry]; }), run = [0]; for (let i = 1; i <= N; i++) run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
     return Array.from({ length: k }, (_, j) => { const at = run[N] * (j + 0.5) / k, i = run.findIndex(v => v >= at); return [50 + pts[i][0] / w * 100, 50 + pts[i][1] / h * 100]; });
   }
@@ -27,7 +28,7 @@
   function lkmDraw() {
     const box = document.querySelector('.lkmbox'), d = lkm.data; if (!box || !d) return; const all = d.lists.flatMap((l, i) => l.places.map(x => ({ ...x, tone: i, list: l }))), w = Math.max(280, box.clientWidth), small = w < 620, h = small ? 470 : Math.min(660, Math.max(480, w * 0.62)), a = small ? 84 : 124, b = small ? 74 : 84;
     const most = lkmFit(all.length, w, h, a, b), shown = most < all.length ? lkmFew(d, most) : all, at = lkmPlaces(shown.length, w, h, a, b), by = new Map(shown.map((x, i) => [x.key, at[i]])), line = (p, q, more) => '<line x1="' + p[0].toFixed(2) + '%" y1="' + p[1].toFixed(2) + '%" x2="' + q[0].toFixed(2) + '%" y2="' + q[1].toFixed(2) + '%"' + more + '/>';
-    const mid = d.entity ? { ...d.entity, name: d.entity.name } : { tag: d.intent.intent, name: d.intent.title, cover: '' };
+    const mid = d.entity || { tag: d.intent.intent, name: d.intent.title, cover: '' };
     box.style.height = h + 'px'; box.innerHTML = '<svg aria-hidden="true">' + d.ties.filter(([p, q]) => by.has(p) && by.has(q)).map(([p, q]) => line(by.get(p), by.get(q), ' class="lkmt" data-lkma="' + esc(p) + '" data-lkmb="' + esc(q) + '"')).join('') + shown.map((x, i) => line([50, 50], at[i], ' class="lkml" style="' + lkmTone(x.tone) + '" data-lkma="' + esc(x.key) + '"')).join('') + '</svg>'
       + '<a class="lkmn lkmmid' + (mid.tag ? ' lkmt2' : '') + '" href="' + esc(lkmPage(mid)) + '" style="left:50%;top:50%" title="' + Hx('SayOpen', "Open") + '">' + lkmPic(mid) + '<b>' + esc(mid.name) + '</b></a>'
       + shown.map((x, i) => '<a class="lkmn' + (x.tag ? ' lkmt2' : '') + '" href="' + esc(lkmHref(x)) + '" data-lkmk="' + esc(x.key) + '" style="left:' + at[i][0].toFixed(2) + '%;top:' + at[i][1].toFixed(2) + '%;' + lkmTone(x.tone) + '" title="' + esc(x.list.name + (x.why || x.type ? ': ' + (x.why || x.type) : '')) + '">' + lkmPic(x) + '<b>' + esc(lkmName(x)) + '</b>' + (x.why ? '<small>' + esc(x.why) + '</small>' : '') + '</a>').join('');
@@ -48,9 +49,11 @@
   const lkmAsk = () => get('/api/linkmap?of=' + plainly(lkm.of) + (lkm.list ? '&list=' + encodeURIComponent(lkm.list) : '')).catch(e => ({ ok: false, error: e.message }));
   narrows('linkmap', { in: lkm, keys: { list: { wide: null, is: v => /^\w{1,80}$/.test(v) } } });
   views.linkmap = async arg => {
+    // A filter request from the previous map must not replace this one.
+    ++lkm.ask;
     const { entity, intent } = onOf(String(arg || '').replace(/^#/, '')); lkm.of = entity ? '@' + entity : intent ? '#' + intent : ME ? '@' + ME.handle : '@' + SITE.handle; document.title = W('LinkMap') + ' | ' + SITE.name;
     const r = await lkmAsk(); if (!r || !r.ok) return appHead('LinkMap') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), (r && r.error) || '');
-    if (r.moved) { lkm.of = r.moved; history.replaceState(history.state, '', lkmAt(r.moved) + location.search); return views.linkmap(onOf(r.moved).entity ? r.moved : r.moved); }
+    if (r.moved) { lkm.of = r.moved; history.replaceState(history.state, '', lkmAt(r.moved) + location.search); return views.linkmap(r.moved); }
     lkm.data = r; if (r.entity || r.intent) { const of = lkmOf(r), name = r.entity ? r.entity.name : r.intent.title, was = lkm.way.findIndex(x => low(x.of) === low(of)); if (was >= 0) lkm.way.length = was; lkm.way.push({ of, name }); document.title = W('LinkMap') + ': ' + name + ' | ' + SITE.name; }
     setTimeout(lkmDraw); return lkmHtml(r);
   };

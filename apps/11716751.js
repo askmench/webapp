@@ -30,8 +30,9 @@ module.exports = ({ q, pool, pub, readable, unheard, cards, write, guard, log = 
   /** What the page of such a question shows: { views: [{ tag, title, words, by, n, holders: [{ handle, name, cover, why, mine }] }], mine, people } @param {any} me @param {number} id */
   async function of(me, id) {
     const ids = await views(id, me), shown = ids.length ? (await cards(ids, me)).filter(Boolean) : [], theirs = await unheard(me, 'l.entity_in');
-    const holds = ids.length ? await mench.links(q, { with: { u: 'entity_in' }, intent_in: id, intent_out: ids, entity_type: CHOOSE, ...(theirs ? { if: theirs.replace(/^ AND /, '') } : {}) }, 'l.id, l.intent_out AS view, l.value AS why, u.id AS who, u.handle, u.name, u.cover') : [], mine = me ? holds.find(h => N(h.who) === N(me.id)) : null;
-    const list = laid(ids.map(i => shown.find(c => N(c.id) === i)).filter(Boolean).map(c => ({ id: c.id, tag: c.hashtag, title: c.title, words: wired(c.text || '').words.trim(), by: c.author ? person(c.author) : null })), holds);
+    const visible = ids.map(i => shown.find(c => N(c.id) === i)).filter(Boolean);
+    const holds = visible.length ? await mench.links(q, { with: { u: 'entity_in' }, intent_in: id, intent_out: visible.map(c => N(c.id)), entity_type: CHOOSE, ...(theirs ? { if: theirs.replace(/^ AND /, '') } : {}) }, 'l.id, l.intent_out AS view, l.value AS why, u.id AS who, u.handle, u.name, u.cover') : [], mine = me ? holds.find(h => N(h.who) === N(me.id)) : null;
+    const list = laid(visible.map(c => ({ id: c.id, tag: c.hashtag, title: c.title, words: wired(c.text || '').words.trim(), by: c.author ? person(c.author) : null })), holds);
     return { views: list.map(v => ({ ...v, holders: v.holders.slice(0, MAY.shown).map(h => ({ ...person(h), why: h.why || '', mine: (!!me && N(h.who) === N(me.id)) || undefined })) })), people: holds.length, mark: ((await mench.entities(q, { id: (await marks()).everyside }, 'handle'))[0] || {}).handle, mine: mine ? { tag: (list.find(v => N(v.id) === N(mine.view)) || {}).tag, why: mine.why || '' } : undefined, why: MAY.why };
   }
   /** Written by whoever is signed in: { do: 'hold', question, view, why } | { do: 'leave', question } | { do: 'add', question, title, words, hold, why } @param {any} site @param {any} me @param {any} b */

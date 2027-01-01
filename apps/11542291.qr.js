@@ -27,7 +27,9 @@ function bitsOf(bytes, size) {
   put(4, 4); put(8, bytes.length); bytes.forEach(b => put(8, b)); put(Math.min(4, room * 8 - bits.length), 0); while (bits.length % 8) bits.push(0);
   const data = []; for (let i = 0; i < bits.length; i += 8) data.push(parseInt(bits.slice(i, i + 8).join(''), 2)); for (let pad = 0xec; data.length < room; pad ^= 0xec ^ 0x11) data.push(pad);
   let at = 0; const blocks = sizes.map(n => data.slice(at, at += n)), fixes = blocks.map(b => correcting(b, fix)), turns = (list, n) => Array.from({ length: n }, (_, i) => list.map(b => b[i]).filter(b => b !== undefined)).flat();      // (a byte of each block in turn, so that a stain falls on all of them a little)
-  return [...turns(blocks, Math.max(...sizes)), ...turns(fixes, fix)].flatMap(b => [7, 6, 5, 4, 3, 2, 1, 0].map(i => b >> i & 1));
+  bits.length = 0;
+  for (const b of [...turns(blocks, Math.max(...sizes)), ...turns(fixes, fix)]) put(8, b);
+  return bits;
 }
 // how hard a code is to read: long runs and blocks of one color, what looks like a corner and is none, and too much of one color. The mask that makes it easiest is taken
 function hard(rows) {

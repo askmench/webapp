@@ -17,6 +17,7 @@ const { made } = require('../memory'), { MENTION } = require('../ids');
 const N = Number, DAY = /^\d{4}-\d{2}-\d{2}$/, WEEK = 7, low = h => String(h || '').replace(/^[@#]/, '').toLowerCase(), FIELDS = { off: 'DaysOff', from: 'FirstDayOff', to: 'LastDayOff', each: 'RepeatsOnDaysOfTheWeek', takes: 'EstimatedMinutes', place: 'InPlaceOf' };
 const MAY = require('../numbers')({ hours: 'HoursOfWorkADay', days: 'DaysOffAtOnce', each: 'TimesOffOfAPerson' });
 const plus = (day, n) => new Date(Date.parse(day + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10), weekday = day => new Date(day + 'T12:00:00Z').getUTCDay(), apart = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
+const validDay = day => DAY.test(day) && Number.isFinite(Date.parse(day + 'T12:00:00Z')) && plus(day, 0) === day;
 const said = (day, how = { weekday: 'short', month: 'short', day: 'numeric' }) => new Date(day + 'T12:00:00Z').toLocaleDateString('en-US', { ...how, timeZone: 'UTC' });
 
 /* ---------- pure ---------- */
@@ -40,7 +41,9 @@ module.exports = ({ q, pub, tasks, publish, remove, accounts, idsOf, now = Date.
     const k = await at(); if (!k.off) return [];
     const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_type: MENTION, entity_in: k.off, entity_out: mench.NONE, intent_out: mench.NONE, 'p.body': mench.SOME }, 'DISTINCT p.id, p.hashtag, p.entity_creator AS creator', 'p.id'); if (!rows.length) return [];
     const refs = await mench.links(q, { entity_type: MENTION, intent_in: rows.map(r => N(r.id)), entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_in, l.value', 'l.id'), people = await accounts([...new Set(refs.map(r => N(r.entity_in)))]);
-    return rows.map(r => { const own = refs.filter(x => N(x.intent_in) === N(r.id)), of = id => String((own.find(x => id && N(x.entity_in) === id) || {}).value ?? '').trim(), day = id => (DAY.test(of(id).slice(0, 10)) ? of(id).slice(0, 10) : ''), who = own.map(x => N(x.entity_in)).find(id => people.has(id)) || 0;
+    const byIntent = new Map();
+    for (const x of refs) { const id = N(x.intent_in); if (!byIntent.has(id)) byIntent.set(id, []); byIntent.get(id).push(x); }
+    return rows.map(r => { const own = byIntent.get(N(r.id)) || [], of = id => String((own.find(x => id && N(x.entity_in) === id) || {}).value ?? '').trim(), day = id => (DAY.test(of(id).slice(0, 10)) ? of(id).slice(0, 10) : ''), who = own.map(x => N(x.entity_in)).find(id => people.has(id)) || 0;
       const from = day(k.from), to = day(k.to), week = /^[0-6]$/.test(of(k.each)) ? N(of(k.each)) : undefined;
       return who && (from || week !== undefined) ? { id: N(r.id), tag: r.hashtag, who, by: N(r.creator), ...(week !== undefined ? { week } : { from, to: to > from ? to : from }) } : null; }).filter(Boolean);
   });
@@ -66,7 +69,7 @@ module.exports = ({ q, pub, tasks, publish, remove, accounts, idsOf, now = Date.
   }
   /** What the window of a task says besides: `away`, the handles of those who are off on the day it is due, of whoever the reader shares a space with or runs; and `instead`, in whose place somebody has it (@InPlaceOf) @param {any} me @param {any} t a task, as tasks.one gives it */
   async function beside(me, t) {
-    if (!me || !t || t.done || !t.hashtag) return t; const day = String(t.due || '').slice(0, 10), { place } = await at(), [u] = place ? await named([place]) : [], m = u && new RegExp('^[ \\t]*@' + u.handle + '((?:[ \\t]+@[A-Za-z0-9_.]+)+)[ \\t]*$', 'im').exec(String(t.text || '')), whose = m ? m[1].split(/\s+/).filter(Boolean).map(low) : [];
+    if (!me || !t || t.done || !t.hashtag) return t; const day = String(t.due || '').slice(0, 10), { place } = await at(), [u] = place ? await named([place]) : [], m = u && new RegExp('^[ \\t]*@' + u.handle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '((?:[ \\t]+@[A-Za-z0-9_.]+)+)[ \\t]*$', 'im').exec(String(t.text || '')), whose = m ? m[1].split(/\s+/).filter(Boolean).map(low) : [];
     const list = DAY.test(day) ? (await standing()).filter(x => holds(x, day)) : []; if (!list.length && !whose.length) return t; const p = await spaces.now(), { opens, runs: run } = spaces.stand(p, me.id), near = new Set(list.map(x => x.who).filter(id => id === N(me.id) || [...p.byId.values()].some(s => s.people.has(id) && (opens.has(s.id) || run.has(s.id)))));
     return { ...t, away: near.size ? (await named([...near])).map(x => x.handle) : undefined, instead: whose.length ? (await mench.entities(q, { named: whose }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`)).map(x => ({ handle: x.handle, name: x.name, cover: x.cover })) : undefined };
   }
@@ -77,7 +80,7 @@ module.exports = ({ q, pub, tasks, publish, remove, accounts, idsOf, now = Date.
      [{ n, min, off }], off: [their times off that are not over, { tag, from, to, week, mine }] }], free: the same of what nobody has, tasks: what is late or due on one of these days, [{ h, t, due, start, state, late, min, s, who }] } */
   async function page(site, me, { from = '' } = {}) {
     if (!me) return { signin: true }; await warns.look(); const got = await tasks.list(site, me); if (!got.tasks) return got;
-    const p = await spaces.now(), { opens, runs: all$ } = spaces.stand(p, me.id), mine = [...all$].filter(id => opens.has(id) && p.byId.get(id) && !p.byId.get(id).archived), today = zones.dayIn((await zones.now(q)).site, now()), first = DAY.test(from) ? from : today, days = Array.from({ length: WEEK }, (_, i) => plus(first, i));
+    const p = await spaces.now(), { opens, runs: all$ } = spaces.stand(p, me.id), mine = [...all$].filter(id => opens.has(id) && p.byId.get(id) && !p.byId.get(id).archived), today = zones.dayIn((await zones.now(q)).site, now()), first = validDay(from) ? from : today, days = Array.from({ length: WEEK }, (_, i) => plus(first, i));
     const who = (await named([...new Set([me.id, ...await accounts(mine.flatMap(id => [...p.byId.get(id).people.keys()]))])])).map(u => ({ id: N(u.id), h: u.handle, t: u.name, c: u.cover })), open = got.tasks.filter(t => !t.done && !t.archived), min = await minutesOf(open.map(t => t.id)), times = await standing();
     const late = warns.of('tasks'), dayOf = t => String(t.due || '').slice(0, 10), isLate = t => !!t.due && late.says({ past: apart(dayOf(t), today) }).includes('late'), sum = list => list.reduce((n, t) => n + (min.get(t.id) || 0), 0);
     const line = its => { const on = days.map(d => its.filter(t => dayOf(t) === d && !isLate(t))); return { late: its.filter(isLate).length, open: its.length, none: its.filter(t => !t.due).length, minutes: sum(on.flat()), days: on.map(list => ({ n: list.length, min: sum(list) })) }; };
@@ -101,7 +104,7 @@ module.exports = ({ q, pub, tasks, publish, remove, accounts, idsOf, now = Date.
     const [u] = await mench.entities(q, { named: low(body.who) }, `id, handle, coalesce(nullif(name, ''), handle) AS name`), id = u ? N(u.id) : 0; if (!id || !(await accounts([id])).has(id)) throw new Say(Sx('SayChooseSomebody', "Choose somebody"));
     if (id !== me.id && !runs(p, me.id, id)) throw new Refuse(Sx('SayOnlyTheyOrWhoeverRunsASpaceTheyAreInSaysWhen33se', "Only they, or whoever runs {a space} they are in, says when they are off"));
     const week = /^[0-6]$/.test(String(body.week ?? '')) ? N(body.week) : undefined, from = String(body.from || ''), to = String(body.to || '') || from, have = (await standing()).filter(x => x.who === id);
-    if (week === undefined && (!DAY.test(from) || !DAY.test(to) || to < from)) throw new Say(Sx('SayChooseTheFirstAndTheLastDay', "Choose the first and the last day")); if (week === undefined && apart(from, to) >= MAY.days) throw new Say(Sx('SayThatIsMoreThanDaysAtOnce71et', "That is more than {} days at once", MAY.days));
+    if (week === undefined && (!validDay(from) || !validDay(to) || to < from)) throw new Say(Sx('SayChooseTheFirstAndTheLastDay', "Choose the first and the last day")); if (week === undefined && apart(from, to) >= MAY.days) throw new Say(Sx('SayThatIsMoreThanDaysAtOnce71et', "That is more than {} days at once", MAY.days));
     if (have.length >= MAY.each) throw new Say(Sx('SayTheyHaveTimesOffAlreadyTakeSomeBackFirst2qpi', "They have {} times off already. Take some back first", have.length)); if (have.some(x => (week !== undefined ? x.week === week : !!x.from && x.from <= from && x.to >= to))) return { ok: true, had: true };
     const title = week !== undefined ? Sx('SayIsOffEvery95s3', "{} is off every {}", u.name, said(plus('2027-01-03', week), { weekday: 'long' })) : from === to ? Sx('SayIsOffOn9wac', "{} is off on {}", u.name, said(from)) : Sx('SayIsOffFromTo3077', "{} is off from {} to {}", u.name, said(from), said(to));
     // who reads it: they, and the people of the highest of the spaces they are in, of those the writer opens

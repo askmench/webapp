@@ -25,7 +25,7 @@ const marksOf = (body, kinds, start) => {
    teaches(id, places)   does this member say what Genie tells in one of these? */
 module.exports = ({ q, born, kinds, can, people, teaches = async () => false }) => {
   const mench = require('../interactions');
-  const start = async () => N(await born.idOf(q, 'Start').catch(() => 0)) || 0;
+  const start = async () => N(await born.idOf(q, 'Start')) || 0;
   /** Why this member may not write these words, or '' @param {any} run @param {{ me: any, parsed?: any, body?: string, edit?: any }} x the words as they were read (publish.js, parse), or as Mench holds them; and the intent they change */
   async function refusal(run, { me, parsed, body = parsed ? Mench.canonical(parsed, s => (s.node ? s.node.id : s.name)) : '', edit = null }) {
     if (!me || !/@\d/.test(body)) return '';

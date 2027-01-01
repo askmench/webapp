@@ -13,7 +13,7 @@
 const crypto = require('crypto');
 const Sx = require('../say');
 const MAY = ['chat:write', 'chat:write.public', 'channels:read', 'channels:history', 'users:read', 'users:read.email'], LATE = 300;      // what the app of a team may do; and after how many seconds a call is too old to be believed
-const cut = (s, most) => { const t = String(s ?? '').trim(); return t.length > most ? t.slice(0, most - 1).trimEnd() + '…' : t; }, plain = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const cut = (s, most) => { const t = String(s ?? '').trim(); return t.length > most ? t.slice(0, most - 1).replace(/[\uD800-\uDBFF]$/, '').trimEnd() + '…' : t; }, plain = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const text = s => ({ type: 'plain_text', text: s, emoji: false }), section = s => ({ type: 'section', text: { type: 'mrkdwn', text: s } });
 
 /** The page at Slack where a team makes its app, everything filled in. `name`: what it is called; `to`: where Slack sends what was pressed @param {string} name @param {string} to */
@@ -44,9 +44,9 @@ const view = ({ title, says = '', box = null, send, leave, of }) => ({ type: 'mo
 /** What Slack sent: { key: which button, or 'said' for a window that was sent, of, user, words: what was written in the window, trigger: what opens one, channel, ts and blocks: the message that was pressed }, or null where it is nothing of ours @param {string} raw */
 function heard(raw) {
   let p = null; try { p = JSON.parse(new URLSearchParams(raw).get('payload') || 'null'); } catch (e) { return null; } if (!p || !p.user) return null; const user = String(p.user.id || '');
-  if (p.type === 'view_submission' && p.view) { const v = p.view, w = (((v.state || {}).values || {}).words || {}).words; return { key: 'said', of: String(v.private_metadata || ''), user, words: w ? String(w.value || '') : '', trigger: '', channel: '', ts: '', blocks: [] }; }
-  const a = p.type === 'block_actions' && (p.actions || [])[0]; if (!a) return null;
-  return { key: String(a.action_id || ''), of: String(a.value || ''), user, words: '', trigger: String(p.trigger_id || ''), channel: String((p.channel || {}).id || ''), ts: String((p.message || {}).ts || ''), blocks: (p.message || {}).blocks || [] };
+  if (p.type === 'view_submission' && p.view) { const v = p.view; return { key: 'said', of: String(v.private_metadata || ''), user, words: String(v.state?.values?.words?.words?.value || ''), trigger: '', channel: '', ts: '', blocks: [] }; }
+  const a = p.type === 'block_actions' && p.actions?.[0]; if (!a) return null;
+  return { key: String(a.action_id || ''), of: String(a.value || ''), user, words: '', trigger: String(p.trigger_id || ''), channel: String(p.channel?.id || ''), ts: String(p.message?.ts || ''), blocks: p.message?.blocks || [] };
 }
 
 /** What Slack's description makes, with the secret its calls are signed with asked for beside the key @param {any} a the adapter it made (apps/3900164.said.js) */
@@ -57,11 +57,11 @@ function on(a) {
     asks: { enumerable: true, get: () => [...a.asks, { key: 'pmsapisecret', born: 'PMSAPISecret', secret: true, most: 200, name: Sx('SaySigningSecret', "Signing secret"), about: Sx('SayUnderBasicInformationInAppCredentialsPressSh71mv', "Under Basic Information, in {App} {Credentials}: press Show") }] },
     looksRight: { enumerable: true, value: c => a.looksRight(c) || (/^[0-9a-f]{24,64}$/i.test(String(c.pmsapisecret || '').trim()) ? '' : Sx('SayThatDoesNotLookLikeASigningSecretItIs32Lette6wtd', "That does not look like a signing secret: it is 32 letters and digits, under Basic Information")) },
     open: { enumerable: true, value: at => {
-      const c = a.open(at), secret = String((at.creds || {}).pmsapisecret || '').trim();
+      const c = a.open(at), secret = String(at.creds?.pmsapisecret || '').trim();
       return { ...c, believes: (headers, raw, now) => proven(secret, headers, raw, now), say: (channel, x) => c.send('/chat.postMessage', { channel: /^[CGD][A-Z0-9]{7,}$/.test(channel) ? channel : '#' + channel, ...card(x), unfurl_links: false, unfurl_media: false }),
         settle: (channel, ts, blocks, words) => c.send('/chat.update', { channel, ts, text: cut(plain(words), 300), blocks: answered(blocks, words) }), window: (trigger, x) => c.send('/views.open', { trigger_id: trigger, view: view(x) }), whisper: (channel, user, words) => c.send('/chat.postEphemeral', { channel, user, text: cut(plain(words), 3000) }),
-        mailOf: async user => { const r = await c.get('/users.info?user={{user}}', { user }); return String((((r || {}).user || {}).profile || {}).email || ''); },
-        channels: async () => { const r = await c.get('/conversations.list?exclude_archived=true&types=public_channel&limit=200'); return ((r && r.channels) || []).map(x => String(x.name || '')).filter(Boolean); } };
+        mailOf: async user => { const r = await c.get('/users.info?user={{user}}', { user }); return String(r?.user?.profile?.email || ''); },
+        channels: async () => { const r = await c.get('/conversations.list?exclude_archived=true&types=public_channel&limit=200'); return (r?.channels || []).map(x => String(x.name || '')).filter(Boolean); } };
     } }
   });
 }

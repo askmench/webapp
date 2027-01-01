@@ -16,11 +16,12 @@ const soon = (p, ms, other = null) => Promise.race([Promise.resolve(p).catch(() 
    there are, sites: every site, runs: whether a member may run every space } */
 module.exports = x => {
   const { q } = x, now = x.now || Date.now, ids = x.ids;
-  const entity = async who => (typeof who === 'number' ? (await mench.entities(q, { id: who }, 'id, handle, name, cover'))[0] : (await mench.entities(q, { named: String(who).replace(/^@/, '') }, 'id, handle, name, cover'))[0]) || null;
+  const entity = async who => (await mench.entities(q, typeof who === 'number' ? { id: who } : { named: String(who).replace(/^@/, '') }, 'id, handle, name, cover'))[0] || null;
+  const included = async id => (await mench.links(q, { entity_in: id, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out')).map(l => N(l.entity_out));
   // somebody as the site knows them when they ask for something: a member, or one who has no account yet and would be one tomorrow
   const person = async who => { const u = await entity(who); return u && ((await x.as(N(u.id))) || { id: N(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: false }); };
   // the sites on which an agent welcomes whoever comes (7694826.greet.js), and the agents that do
-  const welcomes = async () => { const at = await ids(['AgentThatWelcomes']), list = N(at.agentthatwelcomes) || 0, kids = list ? await mench.links(q, { entity_in: list, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out') : [], agents = kids.map(l => N(l.entity_out));
+  const welcomes = async () => { const at = await ids(['AgentThatWelcomes']), list = N(at.agentthatwelcomes) || 0, agents = list ? await included(list) : [];
     const all = await x.sites(), on = agents.length ? new Set((await mench.links(q, { entity_in: agents, entity_type: INCLUDE, entity_out: all.map(s => N(s.id)), alone: true }, 'entity_out')).map(l => N(l.entity_out))) : new Set(); return { agents, sites: all.filter(s => s.host && on.has(N(s.id))) }; };
   // what a page reads, asked for as a member: what it was told, or an error where it was told nothing
   const told = async (path, me) => { const at = path.split('?')[0], r = heard(await x.get(path, { me }), at); if (r.status !== 200 || !r.data) throw new Error(at + ': ' + r.status); return read(r.data); };
@@ -34,7 +35,7 @@ module.exports = x => {
     async prepare(m) {
       const { agents, sites } = await welcomes(), shape = await x.spaces.now(), at = await ids(['PMSConnections']), clock = await zones.now(q); m.today = zones.dayIn(clock.site, now()); m.agents = agents; m.sites = sites;
       const mine = await x.spaces.of(m.me), own = sites.filter(s => shape.byId.has(N(s.id)) && mine.runs.has(N(s.id))); m.home = own.find(s => x.spaces.under(shape, N(s.id), true).length) || own[0] || sites[0] || await x.site(); m.host = m.home.host;
-      m.conns = new Set((await mench.links(q, { entity_in: N(at.pmsconnections) || 0, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out')).map(l => N(l.entity_out)));
+      m.conns = new Set(await included(N(at.pmsconnections) || 0));
     },
     /** what this server answers somebody who asks for it at the address of their company */
     as: async (m, who, path) => { const me = await person(who); return me ? x.get(path, { me, host: m.host }) : null; },
@@ -63,7 +64,7 @@ module.exports = x => {
     guestPage: async me => { const p = read(await x.stay.page(me)), row = p.on && (p.rows || []).find(r => r.link); return row ? { word: String(row.link).replace(/^.*#/, '') } : null; },
     openStay: async word => { const [stay, secret] = String(word).split(/\.(.*)/); const r = heard(await x.get('/api/gueststay', { method: 'POST', body: { stay, word: secret, link: word } }), '/api/gueststay'); return !!(r.status === 200 && r.data && r.data.ok && !r.data.over); },
     /** the loops that reference an app of the homes, with how the last run of each went */
-    loops: async me => { const rows = (await told('/api/loops', me)).loops || [], homes = N((await ids(['AppsProperties'])).appsproperties) || 0, apps = homes ? (await mench.links(q, { entity_in: homes, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out')).map(l => N(l.entity_out)) : []; if (!rows.length || !apps.length) return [];
+    loops: async me => { const rows = (await told('/api/loops', me)).loops || [], homes = N((await ids(['AppsProperties'])).appsproperties) || 0, apps = homes ? await included(homes) : []; if (!rows.length || !apps.length) return [];
       const on = new Set((await mench.links(q, { with: { p: 'intent_in' }, entity_in: apps, entity_out: mench.NONE, intent_out: mench.NONE, 'p.hashtag': rows.map(l => l.hashtag) }, 'p.hashtag')).map(l => low(l.hashtag)));
       return rows.filter(l => on.has(low(l.hashtag)) && !l.paused).map(l => { const last = (l.views || [])[0]; return { hashtag: l.hashtag, trouble: !!last && last.state === 'trouble', why: last ? last.said : '' }; }); },
     /** each payroll of the last weeks: what it says it pays, and what the parts of each person come to */

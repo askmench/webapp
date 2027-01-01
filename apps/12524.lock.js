@@ -24,7 +24,7 @@ module.exports = ({ q, pool, media, kinds, limits, sealing, base, Refuse, Say, l
     const files = new Map(); for (const r of rows) { const name = String(r.cover).split('/').pop(), f = files.get(name) || files.set(name, { url: r.cover, name, of: [], shows: 0, open: false }).get(name); f.of.push({ id: N(r.id), handle: r.handle }); f.shows += r.shows; f.open = f.open || r.open; }
     const out = [];
     for (const f of [...files.values()].filter(f => !f.open && media.NAME.test(f.name))) {      // (the few that are left are looked for everywhere else an address can stand)
-      const at = '%' + f.name + '%', [x] = await q(`SELECT EXISTS (SELECT 1 FROM mench.active_entities u WHERE (u.cover LIKE $1 OR u.bio LIKE $1) AND u.id <> ALL($2)) OR EXISTS (SELECT 1 FROM mench.active_links l WHERE l.value LIKE $1) OR EXISTS (SELECT 1 FROM mench.active_intents p WHERE p.body LIKE $1) AS used`, [at, f.of.map(u => u.id)]);
+      const at = '%' + f.name + '%', [x] = await q(`SELECT EXISTS (SELECT 1 FROM mench.active_entities u WHERE (u.cover LIKE $1 AND u.id <> ALL($2)) OR u.bio LIKE $1) OR EXISTS (SELECT 1 FROM mench.active_links l WHERE l.value LIKE $1) OR EXISTS (SELECT 1 FROM mench.active_intents p WHERE p.body LIKE $1) AS used`, [at, f.of.map(u => u.id)]);
       if (!x.used) out.push({ url: f.url, name: f.name, of: f.of, shows: f.shows });
     }
     return out;
@@ -35,9 +35,18 @@ module.exports = ({ q, pool, media, kinds, limits, sealing, base, Refuse, Say, l
     const to = await base(site), how = await sealing(); let done = 0; const left = [];
     for (const f of all) try {
       const got = await media.read(f.url, media.LIMIT[/\.(mp4|mov|webm)$/.test(f.name) ? 'video' : 'photo']); if (!got || !got.bytes) { left.push(f.of[0].handle); continue; }
-      const kept = await media.takeBytes(got.bytes, to, how), back = await media.openSealedFile(kept.name, '', how.key), parts = []; if (back && back.stream) for await (const c of back.stream) parts.push(c);
+      const kept = await media.takeBytes(got.bytes, to, how), back = await media.openSealedFile(kept.name, '', how.key), parts = [];
+      if (!back || !back.stream) { left.push(f.of[0].handle); continue; }
+      for await (const c of back.stream) parts.push(c);
       if (sha(Buffer.concat(parts)) !== f.name.slice(0, 64)) { left.push(f.of[0].handle); continue; }      // (an open file is named by its hash: what was locked is that very file, or nothing is changed)
-      await together(pool, async run => { for (const u of await mench.entities(run, { id: f.of.map(x => x.id) }, `id, version, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio`, 'id')) if (u.cover === f.url) await mench.write(run, site.id, me.id, ENTITY, { entity_in: u.id, value: mench.entityOf({ ...u, cover: kept.url }), replaces: u.version }); });
+      let changed = false;
+      await together(pool, async run => {
+        const entities = await mench.entities(run, { id: f.of.map(x => x.id) }, `id, version, handle, name, coalesce(cover, '') AS cover, coalesce(bio, '') AS bio`, 'id');
+        if (entities.length !== f.of.length || entities.some(u => u.cover !== f.url)) return;      // Never delete an open file when only some of its entities can be changed.
+        for (const u of entities) await mench.write(run, site.id, me.id, ENTITY, { entity_in: u.id, value: mench.entityOf({ ...u, cover: kept.url }), replaces: u.version });
+        changed = true;
+      });
+      if (!changed) { left.push(f.of[0].handle); continue; }
       await media.drop(f.name); done++;
     } catch (e) { log('[media] @' + f.of[0].handle + ' was not locked: ' + e.message); left.push(f.of[0].handle); }
     log('[media] ' + done + ' files that only limited intents show are locked, and their open copies deleted' + (left.length ? '; left: ' + left.length : '')); return { ok: true, done, left };

@@ -37,8 +37,11 @@ module.exports = ({ q, read, counts, inside, listed, tied }) => {
   }
   // the entities a reason names, by the number each has or by its handle, are said as they are called today (named.js)
   async function called(places) {
-    const NAMES = /(^|[\s(])@(\w+)/g, all = [...new Set(places.flatMap(p => [...p.why.matchAll(NAMES)].map(m => m[2])))], some = all.length ? places.filter(p => p.why.includes('@')) : []; if (!some.length) return; const ids = all.filter(h => /^\d+$/.test(h));
-    const rows = (await Promise.all([ids.length ? mench.entities(q, { id: ids }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : [], all.length > ids.length ? mench.entities(q, { named: all.filter(h => !ids.includes(h)) }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []])).flat(), names = new Map(rows.flatMap(u => [[String(u.id), u.name], [u.handle.toLowerCase(), u.name]]));
+    const NAMES = /(^|[\s(])@(\w+)/g, ids = new Set(), handles = new Set(), some = places.filter(p => p.why.includes('@'));
+    for (const p of some) for (const [, , h] of p.why.matchAll(NAMES)) (/^\d+$/.test(h) ? ids : handles).add(h);
+    if (!ids.size && !handles.size) return;
+    const fields = `id, handle, coalesce(nullif(name, ''), handle) AS name`;
+    const rows = (await Promise.all([ids.size ? mench.entities(q, { id: [...ids] }, fields) : [], handles.size ? mench.entities(q, { named: [...handles] }, fields) : []])).flat(), names = new Map(rows.flatMap(u => [[String(u.id), u.name], [u.handle.toLowerCase(), u.name]]));
     for (const p of some) p.why = p.why.replace(NAMES, (m, before, h) => before + (names.get(h.toLowerCase()) || '@' + h)).trim();
   }
   // The links among what stands around it: which of the intents reference which of the entities or lead to which intents, as their words show whoever reads them, and which of the entities are tied

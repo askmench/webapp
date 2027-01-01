@@ -106,7 +106,7 @@ const RUN = {
   // two guests in one home on one night is the worst that can happen to either
   async GenieNoNightIsSoldTwice(g, m) {
     const s = await at.stays(g, m), book = await at.book(g, m); if (book.none || !s.stays.length) return nobody(); const name = new Map(book.listings.filter(l => !l.multi).map(l => [l.home, l.title])), by = new Map(), off = [];
-    for (const b of s.stays) if (b.taken && b.in && b.out > m.today && name.has(b.home)) by.set(b.home, [...(by.get(b.home) || []), b]);
+    for (const b of s.stays) if (b.taken && b.in && b.out > m.today && name.has(b.home)) { if (!by.has(b.home)) by.set(b.home, []); by.get(b.home).push(b); }
     for (const [home, rows] of by) { rows.sort((a, b) => a.in.localeCompare(b.in) || a.out.localeCompare(b.out)); for (let i = 1, end = rows[0].out; i < rows.length; i++) { if (rows[i].in < end) off.push(name.get(home) + ' ' + (rows[i].in < m.today ? m.today : rows[i].in)); if (rows[i].out > end) end = rows[i].out; } }
     return off.length ? waits(Sx('SayTwoStaysShareANight5ih9', "Two stays share a night: {}", list(off))) : pass(Sx('SayStaysAheadInHomesAndNoNightOfAnyIsSoldTwice4yhj', "{} stays ahead in {} homes, and no night of any is sold twice", [...by.values()].reduce((n, r) => n + r.length, 0), by.size));
   },
@@ -133,7 +133,7 @@ const RUN = {
   },
   async GenieHomesAreAllHere(g, m) {
     const conns = await g.sources(m.me), off = [], silent = []; let n = 0; if (!conns.length) return pass(Sx('SayNoBookingSystemIsConnected', "No booking system is connected")); await some(conns, async c => { const got = await g.homesThere(c); if (!got) return silent.push(c.handle); n += got.n; if (got.lacks) off.push('@' + c.handle + ' ' + got.lacks); }, 2); const quiet = silentOf(conns, silent);
-    return off.length ? waits(Sx('SayHomesAtTheBookingSystemThatAreNotHere7lw8', "Homes at the booking system that are not here: {}", list(off))) : pass(Sx('SayAllHomesOfTheBookingSystemsAreHere3qlb', "All {} homes of the booking systems are here", n) + (quiet && '. ' + quiet));
+    return off.length ? waits(Sx('SayHomesAtTheBookingSystemThatAreNotHere7lw8', "Homes at the booking system that are not here: {}", list(off)) + (quiet && '. ' + quiet)) : pass(Sx('SayAllHomesOfTheBookingSystemsAreHere3qlb', "All {} homes of the booking systems are here", n) + (quiet && '. ' + quiet));
   },
   // what runs for the homes by itself had its run, and it came to something
   async GenieLoopsRan(g, m) { const rows = await g.loops(m.me), off = rows.filter(l => l.trouble); return !rows.length ? pass(Sx('SayNoLoopWorksOnTheHomes', "No {loop} works on the homes")) : off.length ? fail(Sx('SayLoopsOfTheHomesWhoseLastRunFailed88pb', "{Loops} of the homes whose last run failed: {}", list(off.map(l => '#' + l.hashtag + (l.why ? ' (' + clip(l.why, 120) + ')' : ''))))) : pass(Sx('SayTheLastRunOfEachOfTheLoopsOfTheHomesWentWell6nr8', "The last run of each of the {} {loops} of the homes went well", rows.length)); },
@@ -154,7 +154,7 @@ async function opens(g, m, people, born) {
 }
 // what is money, asked for as somebody it is nothing to. An answer with nothing in it is a refusal too
 async function shuts(g, m, people) {
-  if (!people.length) return pass(Sx('SayThereIsNobodyToAskFor', "There is nobody to ask for")); const off = [], asks = ['/api/geniebilling', '/api/directrentals', '/api/payoutmonitor', '/api/reservations'], told = d => !!d && typeof d === 'object' && ((d.rows || d.listings || d.props || d.months || d.companies || []).length > 0);
+  if (!people.length) return pass(Sx('SayThereIsNobodyToAskFor', "There is nobody to ask for")); const off = [], asks = ['/api/geniebilling', '/api/directrentals', '/api/payoutmonitor', '/api/reservations'], told = d => !!d && typeof d === 'object' && [d.rows, d.listings, d.props, d.months, d.companies].some(rows => rows && rows.length > 0);
   await some(people, async p => { for (const path of asks) { const got = heard(await g.as(m, p.id, path), '@' + p.handle + ' ' + path); if (got.status === 200 && told(got.data)) off.push('@' + p.handle + ' ' + path); } });
   return off.length ? fail(Sx('SayShownWhatTheHomesEarnAndShouldNotBe75zb', "Shown what the homes earn, and should not be: {}", list(off))) : pass(Sx('SayWhatTheHomesEarnWasAskedForAsAndNothingWasSh8qoq', "What the homes earn was asked for as {}, and nothing was shown", list(people.map(p => '@' + p.handle))));
 }
