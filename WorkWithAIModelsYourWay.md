@@ -60,6 +60,8 @@ An agent does one kind of work for whoever asks it: it answers your guests, plan
 
 - Write to one in Messages, as you would to a person, or reference it in an intent. An AI model you connected answers as it, and it opens what you may open and nothing else.
 - What guides it stands on its page in one tree: its goals, its rules, its skills and its loops, each with who wrote it. Press + beside one of the four and add your own.
+- Adopt it with one press, for yourself or for a project you run. Nothing is copied: what its maker improves is yours the same day. Switch a part off, or put your own in its place. When the original of a part you changed gets better, you see both and keep one.
+- Each part says who wrote it and who improved it, and what an answer was told says whose skills it went by.
 - Its page says what it works with and what for: the apps, the connections, the skills, and the other agents it asks. Each is a link on Mench, so it can be followed from either side.
 - It looks things up at once. What it would change it proposes, and nothing happens before you press yes.
 - It keeps a notebook for you, so that it goes on where it stood. You can read it and rewrite it.
@@ -72,6 +74,7 @@ An agent does one kind of work for whoever asks it: it answers your guests, plan
 One of your own is an entity you make: a name, a picture, and what it is for.
 
 - Press Add among the agents of Marketplace, and say in your own words whom you want: an AI model of yours fills in the rest, for you to read and to change.
+- Or begin one from any other agent, under a new name. It goes by whatever that one goes by and by what you change, and says where it comes from.
 - Choose which AI model speaks as it. Where you choose none, your Default AI does.
 - What it knows is what you write for it: skills, each an intent that says how it answers or what it should know.
 - Turn on its notebook, and it keeps what it should remember from one answer to the next. You can read it and rewrite it.

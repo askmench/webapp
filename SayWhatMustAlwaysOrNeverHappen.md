@@ -6,7 +6,7 @@ A rule is one sentence that always holds, whatever else an AI model is told: nev
 - One that names nothing else holds for whatever you ask.
 - One that whoever runs a project keeps to it holds for everybody in that project, in what they ask there.
 - One of an agent holds for everybody who asks it, where whoever made the agent wrote it.
-- What a stranger writes holds for nobody but them.
+- What a stranger writes holds for nobody but them, and for whoever adopts it: press Use it beside a rule, and say for whom, you or a project you run. What they change in it later waits until you have read it.
 - A rule beats every skill. Where two rules disagree, the one from above holds: of whoever runs Mench, then of the agent, then of the project, then your own.
 - Rules some apps go by stand there too, such as when a channel pays out.
 - Every answer shows which rules it was told, under what it was told.

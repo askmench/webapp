@@ -6,6 +6,7 @@ A skill is an intent that references @Skills. Its first line says what it is for
 - Genie AI goes by what whoever runs the project wrote, and by the saved replies of your booking system.
 - Say which of what guests want it answers, and it is the one Genie AI answers that by. For one want there is one skill in one listing: the nearest, and of two the newer.
 - A skill can lead to others, and stands above them.
+- One that somebody shares with everybody has a button, Use it. Press it and say for whom, you or a project you run. What its writer changes later waits until you have read it.
 - A skill is in place from the moment whoever runs the project writes it. Edit it, and Genie AI goes by what it says then.
 - Anybody else in the project may write one too. It is suggested, and not used, until whoever runs the project approves it. Changed after that, it is asked for again.
 - An AI model may suggest one as well, in an answer that says when it applies. It waits for the same yes.

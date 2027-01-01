@@ -4,6 +4,7 @@ Everyone your booking system knows, with a tab for each kind: the people who wor
 
 - It opens on Users. Before that tab stands Projects, to look after people by the project they are in: all that the app Projects does, with the number it has in your left menu.
 - One search goes through all three kinds of people, and says how many fit in each.
+- Somebody with an account shows with the photo and the name of their own entity, before what your booking system has. Press the pen beside their handle to change either right there, if you may change entities.
 - Each line says what ties somebody to you: their reservations, the listings they own, stayed at or clean, and the tags of those listings.
 - Open a user to see what they log in with, their projects, the homes they clean and the tasks given to them. Their email address and phone number show only to whoever may read private values, and to whoever wrote them down.
 - What the payrolls you run pay a teammate stands in the same window: their hourly rate, what is still to be paid, and their latest payrolls with the work each pays.

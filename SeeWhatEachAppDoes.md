@@ -559,6 +559,8 @@ An agent does one kind of work for whoever asks it: it answers your guests, plan
 
 - Write to one in Messages, as you would to a person, or reference it in an intent. An AI model you connected answers as it, and it opens what you may open and nothing else.
 - What guides it stands on its page in one tree: its goals, its rules, its skills and its loops, each with who wrote it. Press + beside one of the four and add your own.
+- Adopt it with one press, for yourself or for a project you run. Nothing is copied: what its maker improves is yours the same day. Switch a part off, or put your own in its place. When the original of a part you changed gets better, you see both and keep one.
+- Each part says who wrote it and who improved it, and what an answer was told says whose skills it went by.
 - Its page says what it works with and what for: the apps, the connections, the skills, and the other agents it asks. Each is a link on Mench, so it can be followed from either side.
 - It looks things up at once. What it would change it proposes, and nothing happens before you press yes.
 - It keeps a notebook for you, so that it goes on where it stood. You can read it and rewrite it.
@@ -571,6 +573,7 @@ An agent does one kind of work for whoever asks it: it answers your guests, plan
 One of your own is an entity you make: a name, a picture, and what it is for.
 
 - Press Add among the agents of Marketplace, and say in your own words whom you want: an AI model of yours fills in the rest, for you to read and to change.
+- Or begin one from any other agent, under a new name. It goes by whatever that one goes by and by what you change, and says where it comes from.
 - Choose which AI model speaks as it. Where you choose none, your Default AI does.
 - What it knows is what you write for it: skills, each an intent that says how it answers or what it should know.
 - Turn on its notebook, and it keeps what it should remember from one answer to the next. You can read it and rewrite it.
@@ -742,6 +745,7 @@ Everyone your booking system knows, with a tab for each kind: the people who wor
 
 - It opens on Users. Before that tab stands Projects, to look after people by the project they are in: all that the app Projects does, with the number it has in your left menu.
 - One search goes through all three kinds of people, and says how many fit in each.
+- Somebody with an account shows with the photo and the name of their own entity, before what your booking system has. Press the pen beside their handle to change either right there, if you may change entities.
 - Each line says what ties somebody to you: their reservations, the listings they own, stayed at or clean, and the tags of those listings.
 - Open a user to see what they log in with, their projects, the homes they clean and the tasks given to them. Their email address and phone number show only to whoever may read private values, and to whoever wrote them down.
 - What the payrolls you run pay a teammate stands in the same window: their hourly rate, what is still to be paid, and their latest payrolls with the work each pays.
@@ -1224,6 +1228,7 @@ A skill is an intent that references @Skills. Its first line says what it is for
 - Genie AI goes by what whoever runs the project wrote, and by the saved replies of your booking system.
 - Say which of what guests want it answers, and it is the one Genie AI answers that by. For one want there is one skill in one listing: the nearest, and of two the newer.
 - A skill can lead to others, and stands above them.
+- One that somebody shares with everybody has a button, Use it. Press it and say for whom, you or a project you run. What its writer changes later waits until you have read it.
 - A skill is in place from the moment whoever runs the project writes it. Edit it, and Genie AI goes by what it says then.
 - Anybody else in the project may write one too. It is suggested, and not used, until whoever runs the project approves it. Changed after that, it is asked for again.
 - An AI model may suggest one as well, in an answer that says when it applies. It waits for the same yes.
@@ -2607,7 +2612,7 @@ A rule is one sentence that always holds, whatever else an AI model is told: nev
 - One that names nothing else holds for whatever you ask.
 - One that whoever runs a project keeps to it holds for everybody in that project, in what they ask there.
 - One of an agent holds for everybody who asks it, where whoever made the agent wrote it.
-- What a stranger writes holds for nobody but them.
+- What a stranger writes holds for nobody but them, and for whoever adopts it: press Use it beside a rule, and say for whom, you or a project you run. What they change in it later waits until you have read it.
 - A rule beats every skill. Where two rules disagree, the one from above holds: of whoever runs Mench, then of the agent, then of the project, then your own.
 - Rules some apps go by stand there too, such as when a channel pays out.
 - Every answer shows which rules it was told, under what it was told.
