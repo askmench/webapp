@@ -36,6 +36,8 @@ final class WalkTest: XCTestCase {
         no("what was typed in " + tag)
     }
     private func back() { app.navigationBars.buttons.element(boundBy: 0).tap() }
+    /// the phone turns dark, or light again: tools/iphone.sh does it, which reads this
+    private func night(_ on: Bool) { try? (on ? "dark" : "light").write(toFile: "/tmp/appearance", atomically: true, encoding: .utf8); sleep(7) }
     /// what the phone itself asks: whether it may notify, whether the camera may be used
     private func allow() { let yes = home.buttons["Allow"]; if yes.waitForExistence(timeout: 4) { yes.tap() } }
 
@@ -81,9 +83,9 @@ final class WalkTest: XCTestCase {
 
         // it rings by itself before a task begins: the one of tomorrow is laid to begin in half an hour
         wait("task 3h CLEAN BEACH-2"); let was = on("task 3h CLEAN BEACH-2").label; ask("/trial/soon?task=3484813&in=2"); drag(up: true); settled("the phone was told of the change", 100) { on("task 3h CLEAN BEACH-2").label != was }; seen("tomorrow-is-soon")
-        XCUIDevice.shared.press(.home); let ring = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'BEACH-2'")).firstMatch; settled("the phone rings before a task", 220) { ring.exists }; seen("reminder"); ring.tap(); wait("begin"); seen("from-the-reminder"); XCUIDevice.shared.appearance = .dark; sleep(5); press("more"); seen("dark-task")
+        XCUIDevice.shared.press(.home); let ring = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'BEACH-2'")).firstMatch; settled("the phone rings before a task", 220) { ring.exists }; seen("reminder"); ring.tap(); wait("begin"); seen("from-the-reminder"); night(true); press("more"); seen("dark-task")
 
         // signing out: nothing of it stays
-        back(); seen("dark"); XCUIDevice.shared.appearance = .light; widget(); press("you"); wait("signout"); seen("you"); on("erase").tap(); let ask = app.alerts.buttons["Ask to be erased"]; settled("it says what erasing is") { ask.exists }; seen("erase"); ask.tap(); let undo = app.alerts.buttons["Take it back"]; settled("it was asked for") { undo.exists }; seen("erase-asked"); undo.tap(); settled("it was taken back") { ask.exists }; app.alerts.buttons["Cancel"].tap(); on("signout").tap(); let sure = app.buttons.matching(NSPredicate(format: "label == 'Sign out' AND identifier != 'signout'")).firstMatch; settled("it asks once more") { sure.exists }; sure.tap(); wait("contact", 30); seen("signed-out"); XCUIDevice.shared.appearance = .dark; sleep(5); seen("dark-sign-in"); XCUIDevice.shared.appearance = .light
+        back(); seen("dark"); night(false); widget(); press("you"); wait("signout"); seen("you"); on("erase").tap(); let ask = app.alerts.buttons["Ask to be erased"]; settled("it says what erasing is") { ask.exists }; seen("erase"); ask.tap(); let undo = app.alerts.buttons["Take it back"]; settled("it was asked for") { undo.exists }; seen("erase-asked"); undo.tap(); settled("it was taken back") { ask.exists }; app.alerts.buttons["Cancel"].tap(); on("signout").tap(); let sure = app.buttons.matching(NSPredicate(format: "label == 'Sign out' AND identifier != 'signout'")).firstMatch; settled("it asks once more") { sure.exists }; sure.tap(); wait("contact", 30); seen("signed-out"); night(true); seen("dark-sign-in"); night(false)
     }
 }
