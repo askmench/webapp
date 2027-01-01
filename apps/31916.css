@@ -9,4 +9,5 @@
 .pm .pmgrip::before { content: ""; position: absolute; left: 6px; top: 50%; width: 8px; height: 12px; margin-top: -6px; background: radial-gradient(circle, currentColor 1px, transparent 1.3px) 0 0 / 4px 4px; }
 .pml li.dragging { z-index: 2; box-shadow: 0 0 0 1px var(--line), 0 6px 18px rgba(0, 0, 0, .18); cursor: grabbing; } .pm.pmdrag, .pm.pmdrag * { cursor: grabbing; }
 .pm .pmback { margin-right: auto; }
+.pm .pmas { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); } .pm .pmas .lmesw { align-self: center; } .pm .pmlacks { margin: 4px 0 0; }
 @media (pointer: coarse) { .pml li { padding-left: 40px; } .pm .pmgrip { left: 0; width: 38px; } .pm .pmgrip::before { left: 15px; } }

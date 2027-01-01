@@ -29,7 +29,8 @@
 
    The App Menu of a site is kept and changed the same way, as a third kind, `phone`: which apps its phone app holds, in their order, the first of them the one it opens on. It is said of the
    site by the field @AppMenu, and what it can hold stands under @PhoneApps. There is no default: a site that says nothing has no phone app. Whoever runs the site changes it, in Website Settings
-   (`saidOfPhone`), and a phone reads it with everything else it holds (apps/3901682.phone.js).
+   (`saidOfPhone`), and a phone reads it with everything else it holds (apps/3901682.phone.js). Where its one link names @LeftMenu in place of an app, the phone app has the menu of its website
+   (`same`): the apps of the site's left menu, in its order, without those a phone cannot show yet. Whoever changes that one has changed both.
 
    One page's own is the whole of its menu. Taken back, or chosen just as the default is, the page has the default again, whatever that becomes.
 
@@ -38,13 +39,13 @@
    @EntityLoadingOrder and @IntentLoadingOrder. Where the default holds, an entity under which something stands opens on what it holds, and not on @Followings (apps/5736774.js).
 
      offers(kind)                what a menu of this kind ('entity', 'intent' or 'phone') can hold
-     of(kind, id)                what the page of this one holds: { entries, own }
+     of(kind, id)                what the page of this one holds: { entries, own, same: it is the menu of its website }
      holds(kind, id)             what one of them lists on such a page, in a few words; '' where that is said on Mench alone
      parts(kind)                 those: [{ id, of: the list it is a part of, types, says, open, among, lists }], by their numbers. Where it names no type it shows every one of that list. `says`: what its links have to say,
                                  `open` those of these anybody may read, `lists` the lists its intents stand on, and `among` what else stands under it
      mayOf(kind, me, row)        may this member say what the page of this one holds? `row` is { id, creator }
      state(site, me, kind, name) what the window opens with (apps/31916.page.js): one page's, by its handle or its hashtag, or the default where no name is given
-     save(site, me, kind, name, { entries: [ids in their order] } or { reset: true })
+     save(site, me, kind, name, { entries: [ids in their order] }, { same: true } or { reset: true })
      said(me, u)                 what the Entity Editor says of the default, for the entities that stand for all of them; null for any other
      saidOfPhone(me, u)          what it says of the App Menu of a site; null for an entity that is none */
 const mench = require('../interactions'), born = require('../born'), together = require('../together'), { may, needs } = require('../rights');
@@ -53,8 +54,8 @@ const Sx = require('../say');
 const ID = require('../ids'), { INCLUDE, GRANT, LISTED_INTENT } = ID;
 const { onList, saysOf } = require('../listed');
 const N = Number, FIELD = 'PageMenu', DEFAULTS = 'MayChangeMenus';
-// `first`: the older list that said which entry opens first. `all` and `app`: the two entities that stand for every one of them, @Entities with its app @Profile, and @Intents with @Intent
-const KINDS = { entity: { menu: ID.ENTITY_MENU, first: ID.ENTITY_ORDER, choices: 'EntityMenuChoices', all: ID.ENTITY, app: 'Profile' }, intent: { menu: ID.INTENT_MENU, first: ID.INTENT_ORDER, choices: 'IntentMenuChoices', all: ID.INTENT, app: 'Post' }, phone: { field: 'AppMenu', choices: 'PhoneApps' } };
+// `same`: what is named in place of an entry, where the menu is another one's (`website`). `first`: the older list that said which entry opens first. `all` and `app`: the two entities that stand for every one of them, @Entities with its app @Profile, and @Intents with @Intent
+const KINDS = { entity: { menu: ID.ENTITY_MENU, first: ID.ENTITY_ORDER, choices: 'EntityMenuChoices', all: ID.ENTITY, app: 'Profile' }, intent: { menu: ID.INTENT_MENU, first: ID.INTENT_ORDER, choices: 'IntentMenuChoices', all: ID.INTENT, app: 'Post' }, phone: { field: 'AppMenu', choices: 'PhoneApps', same: 'LeftMenu' } };
 // the list that one said on Mench is a part of, where its value names none: by the kind of link it shows, or by nothing but what it lists (`_`)
 const PART_OF = { entity: { _: ID.FOLLOWERS, mentions: ID.MENTIONS, views: ID.VIEWS, ideas: ID.IDEAS }, intent: { _: 'nextintents', mentions: ID.MENTIONS, views: ID.VIEWS, follows: ID.FOLLOWS } };
 // what each list holds, as the window says it, by the number of its entity or the handle that was born with
@@ -67,10 +68,11 @@ const HOLDS = {
 };
 
 /* pages { entity, intent, phone }: (site, me, name) → what its page can list for this reader: { id, name, tabs, customizes }, or null, { locked } or { moved }. owns(me, u): who changes an entity besides
-   whoever may change any. under(id): what stands under an entity, in its order. Say, Refuse: publish.js */
-module.exports = ({ q, pool, under, pages, owns, types, Say, Refuse, moved = () => {}, log = () => {} }) => {
+   whoever may change any. under(id): what stands under an entity, in its order. website(id): the apps of a site's left menu, in its order: [{ id, name }]. Say, Refuse: publish.js */
+module.exports = ({ q, pool, under, pages, owns, types, website = async () => [], Say, Refuse, moved = () => {}, log = () => {} }) => {
   const field = async kind => N(await born.idOf(q, KINDS[kind].field || FIELD).catch(() => 0)) || 0, byDefault = async kind => (KINDS[kind].menu ? under(KINDS[kind].menu) : []);
   const offers = async kind => { const id = await born.idOf(q, KINDS[kind].choices).catch(() => 0); return id ? under(id) : []; };
+  const twin = async kind => (KINDS[kind].same ? N(await born.idOf(q, KINDS[kind].same).catch(() => 0)) || 0 : 0);
   const base = async kind => { const can = new Set((await offers(kind)).map(e => e.id)); return (await byDefault(kind)).filter(e => can.has(e.id)); };
   /** what was chosen for one page, in its order: [{ link, entry, num }] */
   async function chosen(run, kind, id) {
@@ -80,8 +82,8 @@ module.exports = ({ q, pool, under, pages, owns, types, Say, Refuse, moved = () 
   }
   async function of(kind, id) {
     const had = await chosen(q, kind, id); if (!had.length) return { entries: await byDefault(kind), own: false };
-    const can = new Map((await offers(kind)).map(e => [e.id, e])), entries = [...new Set(had.map(x => x.entry))].filter(e => can.has(e)).map(e => can.get(e));
-    return entries.length ? { entries, own: true } : { entries: await byDefault(kind), own: false };
+    const can = new Map((await offers(kind)).map(e => [e.id, e])), like = await twin(kind), same = (!!like && had.some(x => x.entry === like)) || undefined, entries = [...new Set(same ? (await website(id)).map(a => a.id) : had.map(x => x.entry))].filter(e => can.has(e)).map(e => can.get(e));
+    return entries.length ? { entries, own: true, same } : { entries: await byDefault(kind), own: false, same };
   }
   async function mayOf(kind, me, row) {
     if (!me || me.viaKey || me.viaLoop) return false;
@@ -120,8 +122,8 @@ module.exports = ({ q, pool, under, pages, owns, types, Say, Refuse, moved = () 
     if (!name && !KINDS[kind].menu) return null;
     if (!name) { needs(me, DEFAULTS); return { ok: true, kind, name: '', own: false, entries: await rows(kind, all, (await base(kind)).map(e => e.id), null) }; }
     const r = await page(site, me, kind, name); if (!r) return null;
-    const can = new Set((r.tabs || all).map(t => t.id)), now = await of(kind, r.id);      // (what the page cannot list for whoever looks is not offered)
-    return { ok: true, kind, name: r.name, own: now.own, entries: await rows(kind, all.filter(e => can.has(e.id)), now.entries.map(e => e.id), r.tabs ? new Map(r.tabs.map(t => [t.id, t.count])) : null) };
+    const can = new Set((r.tabs || all).map(t => t.id)), now = await of(kind, r.id), web = await twin(kind) ? await website(r.id) : null;      // (what the page cannot list for whoever looks is not offered)
+    return { ok: true, kind, name: r.name, own: now.own, ...(web ? { same: !!now.same, website: web.filter(a => can.has(a.id)).map(a => a.id), lacks: web.filter(a => !can.has(a.id)).map(a => a.name) } : {}), entries: await rows(kind, all.filter(e => can.has(e.id)), now.entries.map(e => e.id), r.tabs ? new Map(r.tabs.map(t => [t.id, t.count])) : null) };
   }
 
   // Writes a list of entries as links: each at its place, the ones that say so already left as they are, and what is not in it taken back
@@ -133,8 +135,8 @@ module.exports = ({ q, pool, under, pages, owns, types, Say, Refuse, moved = () 
   }
   async function save(site, me, kind, name, body = {}) {
     if (!Object.hasOwn(KINDS, kind)) return undefined;
-    const K = KINDS[kind], can = new Set((await offers(kind)).map(e => e.id)), want = body.reset === true ? [] : [...new Set((Array.isArray(body.entries) ? body.entries : []).map(N))];
-    const there = () => { if (!want.length) throw new Say(kind === 'phone' ? Sx('SayLeaveAtLeastOneAppInTheMenu', "Leave at least one app in the menu") : Sx('SayLeaveAtLeastOneListInTheMenu', "Leave at least one list in the menu")); if (want.some(e => !can.has(e))) throw new Say(kind === 'phone' ? Sx('SayOneOfTheseAppsIsNotThereAnyMoreOpenTheWindow8py5', "One of these apps is not there any more. Open the window again") : Sx('SayOneOfTheseListsIsNotThereAnyMoreOpenTheWindo3l08', "One of these lists is not there any more. Open the window again")); };
+    const K = KINDS[kind], can = new Set((await offers(kind)).map(e => e.id)), like = body.same === true ? await twin(kind) : 0, want = body.reset === true ? [] : like ? [like] : [...new Set((Array.isArray(body.entries) ? body.entries : []).map(N))];
+    const there = () => { if (!want.length) throw new Say(kind === 'phone' ? Sx('SayLeaveAtLeastOneAppInTheMenu', "Leave at least one app in the menu") : Sx('SayLeaveAtLeastOneListInTheMenu', "Leave at least one list in the menu")); if (!like && want.some(e => !can.has(e))) throw new Say(kind === 'phone' ? Sx('SayOneOfTheseAppsIsNotThereAnyMoreOpenTheWindow8py5', "One of these apps is not there any more. Open the window again") : Sx('SayOneOfTheseListsIsNotThereAnyMoreOpenTheWindo3l08', "One of these lists is not there any more. Open the window again")); };
     if (!name && !K.menu) return null;
     if (!name) {
       needs(me, DEFAULTS); there();
@@ -147,10 +149,10 @@ module.exports = ({ q, pool, under, pages, owns, types, Say, Refuse, moved = () 
     }
     const r = await page(site, me, kind, name); if (!r) return null;
     const at = await field(kind); if (!at) throw new Say(Sx('SayThatIsNotSetUpOnThisMenchYet2m05', "That is not set up on this {Mench} yet"));
-    if (body.reset !== true) there();
+    if (body.reset !== true) there(); if (like && !(await website(r.id)).some(a => can.has(a.id))) throw new Say(Sx('SayTheLeftMenuOfHoldsNoAppAPhoneCanShowYet1lv6', "The {left menu} of {} holds no {app} a phone can show yet", r.name));
     const list = String(want) === String((await base(kind)).map(e => e.id)) ? [] : want;      // chosen as the default is, it is the default's
     await together(pool, async run => lay(run, site, me, await chosen(run, kind, r.id), list, (e, num) => kind === 'intent' ? [LISTED_INTENT, { entity_in: e, entity_out: at, intent_in: r.id, num }] : [INCLUDE, { entity_in: at, entity_out: r.id, num, value: '@' + e }]));
-    moved(); log('[menus] member ' + me.id + (list.length ? ' chose what the ' + (kind === 'phone' ? 'phone app of site ' + r.id + ' holds' : 'page of ' + kind + ' ' + r.id + ' shows') : ' took back the menu of ' + kind + ' ' + r.id)); return { ok: true, own: list.length > 0 };
+    moved(); log('[menus] member ' + me.id + (like ? ' gave phone app of site ' + r.id + ' the menu of its website' : list.length ? ' chose what the ' + (kind === 'phone' ? 'phone app of site ' + r.id + ' holds' : 'page of ' + kind + ' ' + r.id + ' shows') : ' took back the menu of ' + kind + ' ' + r.id)); return { ok: true, own: list.length > 0 };
   }
 
   async function said(me, u) {

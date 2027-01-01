@@ -7,7 +7,7 @@ const menu = require('./3904759'), opens = require('./3904759.pins'), spaces = r
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 class Say extends Error {} class Refuse extends Say {}
-const { INCLUDE, FOLLOW, BLOCK, PIN, PIN_ENTITY, LISTED_INTENT: LISTED, ENTITY, REMOVAL } = require('../ids'), N = Number, HOLDS = require('../numbers')({ pins: 'PinsOfAMember' }), OUT = 'blocked', SORTED = '@111';
+const { INCLUDE, FOLLOW, BLOCK, PIN, PIN_ENTITY, LISTED_INTENT: LISTED, ENTITY, REMOVAL } = require('../ids'), N = Number, HOLDS = require('../numbers')({ pins: 'PinsOfAMember' }), OUT = 'blocked', SORTED = '@111', WIDGET = '@101';
 
 /* ---------- the stand-in ---------- */
 const GENIE = { id: 50, handle: 'TalkToGenieAI', name: 'Talk To Genie', host: 'talktogenie.ai' }, CIRCLE = { id: 51, handle: 'Circle', name: 'Circle', host: 'circle.ca' };
@@ -16,12 +16,12 @@ const APPS = [[1, 'Search', 1], [2, 'Tasks', 2], [3, 'Messages', 3], [4, 'Saved'
   .map(([id, h, everyone, o]) => ({ id, born: h.toLowerCase(), handle: h, name: h, cover: '', about: 'What ' + h + ' does', href: '/' + h.toLowerCase(), members: false, gated: '', hidden: false, offered: true, everyone, ...o }));
 const LISTS = { leftmenu: 100, leftmenuwidgets: 101, siteleftmenus: 102, spaceleftmenus: 103, personalleftmenus: 104, requirememberapps: 105, appkinds: 106, leftmenusorted: 111, leftmenuframeprofile: 121, leftmenuframebutton: 122, leftmenuframevisitorsbutton: 123, leftmenuframesecondbutton: 124, leftmenuframefold: 125 };
 const SPACES = [{ id: 60, handle: 'Crew', people: { 8: 'admin', 9: 'member', 10: 'member', 12: 'member' } }, { id: 61, handle: 'Cleaners', up: 60, people: { 8: 'admin', 9: 'member', 11: 'member' } }, { id: 62, handle: 'Night', up: 61, people: { 8: 'admin', 10: 'member' } }, { id: 63, handle: 'Desk', up: 60, people: { 12: 'admin', 11: 'member' } }];
-const FRAME = [[80, 'MyProfile', 121], [81, 'New', 122], [82, 'Login', 123], [83, 'NewEntity', 124], [84, 'MinimizeMenu', 125]], WIDGETS = [[70, 'AIChats', 1], [71, 'RecentlyCreated', 1], [72, 'WhoToFollow'], [73, 'TrendingPosts']];
+const FRAME = [[80, 'MyProfile', 121], [81, 'New', 122], [82, 'Login', 123], [83, 'NewEntity', 124], [84, 'MinimizeMenu', 125]], WIDGETS = [[70, 'AIChats', [2, '@101']], [71, 'RecentlyCreated', [1071, null]], [72, 'WhoToFollow'], [73, 'TrendingPosts']];      // (which everyone's menu has on: one whose link says that it is a widget, wherever it stands, and one written before a link could)
 
 function world() {
   const S = { entities: new Map(), links: [], interactions: [], next: 9000 }, add = (id, handle, more = {}) => S.entities.set(id, { id, born: handle.toLowerCase(), handle, name: handle, cover: '', bio: '', creator: 2, ...more }), link = (id, type, a, b, num, value = null) => S.links.push({ id, type, entity_in: a, entity_out: b, num, value });
   for (const [h, id] of Object.entries(LISTS)) add(id, h); for (const a of APPS) add(a.id, a.handle); for (const u of [HIM, OMAR, MAYA, PRIYA, TOMAS, LENA, GENIE, CIRCLE, ...SPACES]) add(u.id, u.handle, { name: u.name || u.handle });
-  for (const [id, h, on] of WIDGETS) { add(id, h); link(id + 200, INCLUDE, 101, id, id); if (on) link(id + 300, INCLUDE, 100, id, 1000 + id); } for (const [id, h, at] of FRAME) { add(id, h); link(id + 200, INCLUDE, at, id, 1); }
+  for (const [id, h, on] of WIDGETS) { add(id, h); link(id + 200, INCLUDE, 101, id, id); if (on) link(id + 300, INCLUDE, 100, id, ...on); } for (const [id, h, at] of FRAME) { add(id, h); link(id + 200, INCLUDE, at, id, 1); }
   for (const a of APPS.filter(x => x.everyone)) link(a.id + 400, INCLUDE, 100, a.id, a.everyone); link(490, INCLUDE, 105, 4, 1); add(130, 'SuperpowerOfIdeation'); link(491, INCLUDE, 130, 17, 1);
   const U = id => S.entities.get(N(id)), has = (a, b, type = INCLUDE) => S.links.some(l => l.entity_in === N(a) && l.entity_out === N(b) && l.type === type), last = id => Math.max(0, ...S.links.filter(l => l.entity_in === N(id)).map(l => l.id)), byLast = (a, b) => last(b) - last(a) || a - b;
   const append = c => { const id = ++S.next, by = c.by, interaction = { id, ...c, domain: c.site }; S.interactions.push(interaction); if (c.replaces) S.links = S.links.filter(l => l.id !== N(c.replaces));
@@ -202,18 +202,20 @@ const SITE_MENU = ['@Search', '@Tasks', '@Messages', '@Listings'], EVERYONE = ['
     assert.deepStrictEqual(await on(MAYA), ['AIChats', 'RecentlyCreated'], 'Who to Follow is off until a menu has it'); assert.deepStrictEqual((await m.ofMine(GENIE, MAYA)).foot, ['aichats', 'recentlycreated'], 'said with the page, so none flashes up that is off'); assert.strictEqual((await m.ofSite(GENIE)).foot, undefined);
     const all = (...l) => WIDGETS.map(w => w[1]).sort((a, b) => (l.includes(b) ? 1 : 0) - (l.includes(a) ? 1 : 0) || l.indexOf(a) - l.indexOf(b)).map(h => [h, l.includes(h)]), same = EVERYONE.map(h => '@' + h);
     const w = await wrote(L, () => m.save(GENIE, HIM, { of: 'site', items: same, widgets: all('WhoToFollow', 'AIChats') })); assert.deepStrictEqual([await on(MAYA), (await m.ofSite(GENIE)).foot], [['WhoToFollow', 'AIChats'], true]);
-    assert.deepStrictEqual([(await m.ofSite(GENIE)).list, w.slice(3).map(said)], [undefined, [[72, 1000, null], [70, 1001, null], [71, 1002, OUT]]], 'the entries were as everyone\'s, so none is written, and the site goes on having what is added to everyone\'s');
+    assert.deepStrictEqual([(await m.ofSite(GENIE)).list, w.slice(3).map(said)], [undefined, [[72, 1000, WIDGET], [70, 1001, WIDGET], [71, 1002, WIDGET + ' ' + OUT]]], 'the entries were as everyone\'s, so none is written, and the site goes on having what is added to everyone\'s');
     await m.save(GENIE, MAYA, { of: 'own', items: same, widgets: all('TrendingPosts', 'WhoToFollow') }); assert.deepStrictEqual([await on(MAYA), await on(PRIYA), (await m.ofMine(GENIE, MAYA)).from], [['TrendingPosts', 'WhoToFollow'], ['WhoToFollow', 'AIChats'], 'everyone']);
     assert.deepStrictEqual((await menu.widgets(L.q)).map(x => [x.name, x.one, x.on]).slice(0, 2), [['AIChats', 'AIChat', true], ['RecentlyCreated', 'RecentlyCreated', true]], 'and how its name is said of a single one');
   });
 
-  await test('a widget is known by its place: an app can stand in the menu and under it, and what is a widget no more leaves the menu as it was', async () => {
+  await test('a widget is known by what its link says: an app can stand in the menu and under it, and what is a widget no more leaves the menu as it was', async () => {
     const L = world(), m = make(L), foot = async me => (await m.widgetsOf(GENIE, me)).filter(w => w.on).map(w => w.key), put$ = (id, num, value = null) => L.append({ type: INCLUDE, entity_in: 101, entity_out: id, num, value });
     // Tasks, an entry of everyone's menu and of the site's, becomes a widget too, and so does a space, with a number of lines of its own
     await put(m, HIM, GENIE, 'site', ['@Tasks', '@Search']); put$(2, 80); const crew = put$(60, 81, '3'); assert.deepStrictEqual([await mine(m, GENIE, MAYA), names((await menu.list(L.q)).filter(e => !Object.keys(e.says).length))], ['site', EVERYONE], 'an entry was taken for a widget'); assert.deepStrictEqual(names((await m.ofSite(GENIE)).list), ['Tasks', 'Search']);
     assert.deepStrictEqual((await menu.widgets(L.q)).slice(-2).map(w => [w.key, w.on, w.lines]), [['@Tasks', false, 0], ['@Crew', false, 3]], 'and neither is on until a menu says so');
     const all = (await m.open(GENIE, HIM, { of: 'site' })).widgets.map(w => [w.key, w.on || ['@Tasks', '@Crew'].includes(w.key)]), w = await wrote(L, () => m.save(GENIE, HIM, { of: 'site', items: ['@Tasks', '@Search'], widgets: all }));
-    assert.deepStrictEqual(w.map(said), [[2, 1004, null], [60, 1005, null]]); assert.deepStrictEqual([await foot(MAYA), names((await m.ofSite(GENIE)).list)], [['@AIChats', '@RecentlyCreated', '@Tasks', '@Crew'], ['Tasks', 'Search']]);
+    assert.deepStrictEqual(w.map(said), [[2, 1004, WIDGET], [60, 1005, WIDGET]]); assert.deepStrictEqual([await foot(MAYA), names((await m.ofSite(GENIE)).list)], [['@AIChats', '@RecentlyCreated', '@Tasks', '@Crew'], ['Tasks', 'Search']]);
+    // sorted by hand on the page of the menu itself, which numbers all that stands there from one on: each is still what it was
+    const own = L.S.links.filter(l => l.entity_in === w[0].entity_in), was = [own.map(l => l.num), own.map((l, i) => { l.num = i + 1; })][0]; assert.deepStrictEqual([await foot(MAYA), names((await m.ofSite(GENIE)).list)], [['@Tasks', '@Crew', '@AIChats', '@RecentlyCreated'], ['Tasks', 'Search']]); own.forEach((l, i) => { l.num = was[i]; });
     L.append({ type: REMOVAL, replaces: crew }); assert.deepStrictEqual([await foot(MAYA), names((await m.ofSite(GENIE)).list)], [['@AIChats', '@RecentlyCreated', '@Tasks'], ['Tasks', 'Search']], 'one that is taken off @LeftMenuWidgets showed up among the entries');
   });
 
@@ -221,7 +223,7 @@ const SITE_MENU = ['@Search', '@Tasks', '@Messages', '@Listings'], EVERYONE = ['
     const L = world(), m = make(L, { placed: [500, 501], open: { own: [TOMAS.id], space: [OMAR.id] }, nothing: ['WhoToFollow'] }), keys = async (me, body) => (await m.open(GENIE, me, body)).widgets.map(w => w.key).slice(4), foot = async me => (await m.widgetsOf(GENIE, me)).filter(w => w.on).map(w => w.key);
     assert.deepStrictEqual([await keys(HIM, { of: 'site' }), await keys(TOMAS), await keys(OMAR, { of: 'space', space: 'Cleaners' })], [['#HouseRules', '#PayNote'], ['#HouseRules', '#PayNote'], ['#HouseRules']]); assert.deepStrictEqual((await m.open(GENIE, HIM, { of: 'site' })).widgets.map(w => w.view), [undefined, undefined, false, undefined, undefined, undefined], 'and which of them has nothing to show');
     const site = ['@Search', '@Tasks'], turn = (...on) => [['AIChats', false], ['@RecentlyCreated', false], ...on.map(k => [k, true])], w = await wrote(L, () => m.save(GENIE, HIM, { of: 'site', items: site, widgets: turn('#houserules', '#PayNote') }));
-    assert.deepStrictEqual(w.slice(-6).map(c => [c.type === PIN ? 'pin' : c.type === BLOCK ? 'block' : 'include', ...said(c)]).filter(x => x[1] >= 500 || x[1] === 70), [['block', 70, 1000, OUT], ['pin', 500, 1002, null], ['pin', 501, 1003, null]]);
+    assert.deepStrictEqual(w.slice(-6).map(c => [c.type === PIN ? 'pin' : c.type === BLOCK ? 'block' : 'include', ...said(c)]).filter(x => x[1] >= 500 || x[1] === 70), [['block', 70, 1000, WIDGET + ' ' + OUT], ['pin', 500, 1002, WIDGET], ['pin', 501, 1003, WIDGET]]);
     assert.deepStrictEqual([await foot(MAYA), await foot(TOMAS), (await m.ofMine(GENIE, MAYA)).foot, names((await m.ofSite(GENIE)).list)], [['#HouseRules'], ['#HouseRules', '#PayNote'], [], ['Search', 'Tasks']], 'it is a widget, and no entry of the menu');
     // whoever does not see one leaves it as it is, and turning one off is a Block of its own
     await m.save(GENIE, OMAR, { of: 'space', space: 'Crew', items: ['@Tasks'], widgets: turn('#HouseRules') }); await m.save(GENIE, TOMAS, { of: 'own', items: ['@Tasks'], widgets: [['#HouseRules', false], ['#PayNote', true]] }); assert.deepStrictEqual([await foot(TOMAS), await foot(MAYA)], [['#PayNote'], ['#HouseRules']]);

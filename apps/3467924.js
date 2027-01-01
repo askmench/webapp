@@ -1316,7 +1316,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     // what the member chose for every answer (apps/5705434.js): how long, how hard a model thinks, how long it is waited for,
     // whether it is asked once more, and what it may do through a connection (@AIActions)
     const chose = await harnessOf(me, via.check ? 0 : p.id).catch(() => ({})), asking = harness.asking(chose), askedList = via.rank ? [] : askedSays(offAsk, app, me, { web }), askedToldRule = askedRule(askedList, me);      // and what the intent itself asks: its commands
-    // (told their connections, @AIConnectionsLine: in an intent its writer alone reads, a connection it does not name may be opened)
+    // (told their connections, @AIConnectionsLine: in an intent its writer alone reads, a connection it does not name may be opened; and an app of Mench the intent names is looked into by whoever connected nothing too)
     // (a loop changes nothing through a connection, and reads through the ones an agent it asks works with alone; what its member can look up on Mench itself it may read, where its intent names the app)
     // (an agent looks into the apps its own intents name, and may ask another agent: apps/7694826.consult.js)
     // (it looks things up where its member alone reads the answer. Whoever pays for one of an agent everybody may ask reads it too, as the conversation says where they write: what is looked up for them is not held back for that)
@@ -1324,7 +1324,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     // (one whose maker pays, a member, opens nothing of whoever asks it: what it looked up would be theirs to steer and to read)
     if (acts && !me.viaKey && !via.batch && !via.check && chose.actions !== 'off' && !agents.makerPays(agent, payer, me)) { try {
       const ag = agent ? await agents.armed(agent, me) : null, how = { site, alone: !!me.viaLoop, model: by.handle, signs: Sx('SayProposedByOnMenchAskedBy7rmd', "Proposed by {} on {Mench}, asked by {}", '@' + by.handle, '@' + me.handle), readOnly: chose.actions === 'read', everybody: !!besides.open,
-        open: (ag && (ag.store || ag.names.length)) || (chose.line && (told.line || me.viaLoop)) ? { reads: forMe(besides) || (!!agent && !!agent.store && !!h.shared && forMe(them)) } : null }, acting = { intent: via.actIntent || p, how };
+        open: (ag && (ag.store || ag.names.length)) || chose.line ? { reads: forMe(besides) || (!!agent && !!agent.store && !!h.shared && forMe(them)) } : null }, acting = { intent: via.actIntent || p, how };
       consults = ag ? consulting({ me, agent: ag, agents, acts, acting, through: () => through, never, log, planOf: text => planOf(text, kinds.ideas), plusUsed, masks: { out: t => g.mask.out(t), back: t => (g.mask.on ? g.mask.back(t) : t), backIn: x => (g.mask.on ? g.mask.backIn(x) : x) }, past: x => agentPast(x, me).catch(() => ''),
         notebook: x => notebookFor(p, me, x, payer), told: async (x, words) => { const got = await toldFor(me, p, words, g, { said: words, agent: x, pays: payer }); spoken.beside.push(...got.ids); return got; }, rules: rules(app, h.model, me, m, kinds),
         question: more => skill('ShowANoteWithWhatItReferences', { review: '', intent: p.hashtag, by: '', member: me.handle, thread: '', tree: '', together: '', loop: '', files: '', 'tree shows': false, ...more }), ask: (system, parts, cache) => askWhole(app.service, h.key, h.model, system, parts, { cache, ...asking }) }) : null;

@@ -69,6 +69,14 @@
 "skill",
 "loops"
 ],
+"PagesWithNoMenu": [
+"login",
+"join",
+"earn",
+"guestlist",
+"gueststay",
+"homecodes"
+],
 "AppAddresses": {
 "messages": ["inbox", "msg", "phone"],
 "paypalinvoice": "invoices",

@@ -1651,6 +1651,24 @@ body.folded #nav .mnum.usd { font-size: min(9px, .6em); letter-spacing: -.4px; }
 #nav.navdrag a:not(.dragging) { background: none; }
 #nav a.dragging { position: relative; z-index: 2; background: var(--bg); box-shadow: 0 0 0 1px var(--line), 0 6px 18px rgba(0, 0, 0, .18); }
 @media (prefers-reduced-motion: reduce) { #nav a.justpinned, .tabstrip a.justpinned { animation: none; background: color-mix(in srgb, var(--yellow) 45%, transparent); } }
+/* The plus of what is pinned begins something with it. In the open menu it stands at the end of its row, in the place of the number, while the pointer or the keyboard is on that row, and always under a finger. It lies over
+   the row, as high as it, and is taken back by as much (margin), so nothing moves for it. Minimized there is no room for one */
+.nplus { display: none; }
+@media (min-width: 691px) {
+  body:not(.folded) #nav:not(.navdrag) .nplus { --row: round(var(--entry) * 1em / 15, 1px); position: relative; display: grid; place-items: center; width: 32px; height: var(--row); margin: calc(-1 * var(--row)) 3px 0 auto; padding: 0; font-size: 15px; }
+  #nav .nplus { color: var(--muted); } #nav .nplus:hover { color: var(--ink); } body.lit #nav .nplus { color: var(--menu-ink); } #nav .nplus > :first-child { width: 14px; height: 14px; font-size: 14px; line-height: 14px; }
+  #nav a:has(+ .nplus:hover) { background: var(--hover); } body.lit #nav a:has(+ .nplus:hover) { background: rgba(255, 255, 255, .16); } body.ink-dark #nav a:has(+ .nplus:hover) { background: rgba(0, 0, 0, .1); }
+}
+@media (min-width: 691px) and (pointer: fine) {
+  #nav .nplus { opacity: 0; } #nav a:is(:hover, :focus-visible) + .nplus, #nav .nplus:is(:hover, :focus-visible) { opacity: 1; }
+  body:not(.folded) #nav a:is(:hover, :focus-visible):has(+ .nplus), body:not(.folded) #nav a:has(+ .nplus:is(:hover, :focus-visible)) { padding-right: 38px; }
+  body:not(.folded) #nav a:is(:hover, :focus-visible):has(+ .nplus) .mnum, body:not(.folded) #nav a:has(+ .nplus:is(:hover, :focus-visible)) .mnum { display: none; }
+}
+/* (under a finger a number stays at the edge, in line with the others, and the plus stands before it) */
+@media (min-width: 691px) and (pointer: coarse) {
+  body:not(.folded) #nav:not(.navdrag) .nplus { --row: round(var(--entry-finger) * 1em / 15, 1px); width: 40px; margin-right: 0; } body:not(.folded) #nav:not(.navdrag) a:has(.mnum:not([hidden])) + .nplus { margin-right: 36px; }
+  body:not(.folded) #nav a:has(+ .nplus):not(:has(.mnum:not([hidden]))) { padding-right: 42px; } body:not(.folded) #nav a:has(+ .nplus) .mnum:not([hidden]) { min-width: 64px; text-align: right; }
+}
 
 /* ---------- the left menu, tighter ----------
    Open, an entry is 15px with a 17px icon in a row 25px high, so twenty entries and the buttons under them fit a laptop's
@@ -2526,6 +2544,11 @@ body.folded #memberbtn { width: 50px; }
   .mslist a > :first-child, .mslist button > :first-child { flex: none; width: 22px; height: 22px; font-size: 19px; line-height: 22px; text-align: center; }
   .mslist svg.ic { padding: 1px; }
   .msgrid > * > span:last-child { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: break-word; }      /* a long name takes a second line */
+  /* a pin and its plus: one cell, two to press */
+  .msgrid > .mspin { position: relative; gap: 0; padding: 0; } .mspin > a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; min-height: inherit; padding: 4px 8px; border-radius: 10px; }
+  .mspin > a > span:last-child { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: break-word; }
+  .mspin > .nplus { position: absolute; inset: 0 0 0 auto; display: grid; place-items: center; width: 40px; padding: 0; border-radius: 10px; color: var(--muted); } .mspin > .nplus > :first-child { width: 15px; height: 15px; font-size: 15px; line-height: 15px; }
+  .mspin > a:not(:has(.mnum:not([hidden]))) { padding-right: 40px; } .mspin > a .mnum:not([hidden]) { min-width: 62px; text-align: right; } .mspin > a:has(.mnum:not([hidden])) + .nplus { right: 32px; }
   .msfound > a > span:last-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .msfound small { margin-left: 4px; font-size: 13px; }
   .msgrid + .msfound, .msfound + .msfound { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
   .mslist [aria-current="page"], .mslist .first { background: var(--soft); font-weight: 600; } .mslist .mnum { padding-left: 0; }
@@ -2540,7 +2563,7 @@ body.folded #memberbtn { width: 50px; }
   body.lit .tabpull { background: rgba(0, 0, 0, .46); border-color: rgba(255, 255, 255, .16); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); } body.lit .tabpull i { background: rgba(255, 255, 255, .8); }
 }
 @media (min-width: 480px) and (max-width: 690px) { .msgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 345px) { .mslist { padding: 0 8px; } .msgrid { gap: 0 4px; } .msgrid > * { gap: 9px; padding-inline: 5px; font-size: 14px; } }
+@media (max-width: 345px) { .mslist { padding: 0 8px; } .msgrid { gap: 0 4px; } .msgrid > * { gap: 9px; padding-inline: 5px; font-size: 14px; } .msgrid > .mspin { gap: 0; padding: 0; } .mspin > a { gap: 9px; padding-inline: 5px; } }
 @media (prefers-reduced-motion: reduce) { .mswrap .msheet, .mswrap.on .msheet, .mswrap .msshade { transition: none; } }
 
 /* the tabs of a page stand at its left, beside the menu, each as wide as its name */

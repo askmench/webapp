@@ -17,11 +17,11 @@ const list = v => (Array.isArray(v) ? v : String(v ?? '').split(/[,;\n]+|\s+and\
    agents               the agents a member may ask whom a name means: named(me, words) → [{ id, handle, name }]
    homes                the homes a member may report something of: of(me), and which of those they are offered: offered(me, got) (apps/3900242.homes.js) */
 module.exports = ({ q, tasks = { list: async () => ({ tasks: [] }) }, agents = { named: async () => [] }, homes = { of: async () => ({ rows: [] }), offered: async () => [] } }) => {
-  // the one of these a name means: the one called just so, else the only one whose name holds the words
+  // the one of these a name means: the one called just so, else the only one whose name holds the words. (`key`: how one is said that is no @handle)
   function meant(all, asked, none) {
     const want = low(String(asked ?? '').replace(/^@/, '')); if (!want) refuse(none); const just = all.filter(x => low(x.handle) === want || low(x.name) === want), hit = just.length ? just : all.filter(x => fits(want, x.name, x.handle, x.also));
     if (hit.length === 1) return hit[0]; if (!hit.length) refuse(none);
-    return refuse(Sx('SayFitsSayWhich3fnr', "{} fits {}: {}. Say which", one(asked, 80), hit.length, hit.slice(0, MOST.named).map(x => x.name + ' (@' + x.handle + ')').join(', ') + (hit.length > MOST.named ? '…' : '')));
+    return refuse(Sx('SayFitsSayWhich3fnr', "{} fits {}: {}. Say which", one(asked, 80), hit.length, hit.slice(0, MOST.named).map(x => x.name + ' (' + (x.key || '@' + x.handle) + ')').join(', ') + (hit.length > MOST.named ? '…' : '')));
   }
   // the projects a member is in, and the people in them
   const theirs = async me => (await spaces.told(me)).filter(t => t.opens !== false && !t.archived);

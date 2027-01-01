@@ -8,11 +8,11 @@ let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 // the part as it runs in the page, over a menu of these entries; `box` gives what it says and what it hands to the sorter
 const page = (list, { own = true, place = {} } = {}) => {
-  const box = { ME: { id: 7 }, chromeMenu: { list }, sorter: null, posts: [], menuMay: k => k === 'own' && own, wdg: { at: '' }, menuDraw: () => {}, chromeAt: '', menuNums: () => {}, toast: () => {}, Tx: (h, t) => t, menuEdit: () => {}, setTimeout: () => {},
-    post: async (to, body) => { box.posts.push([to, body]); return { ok: true, menu: { may: {}, list: [] }, name: 'x' }; }, $: id => place[id], document: { querySelector: s => place[s], querySelectorAll: () => [] }, rowSorter: (root, o) => { box.sorter = o; } };
+  const box = { ME: { id: 7 }, chromeMenu: { list }, sorter: null, posts: [], opened: [], low: v => String(v || '').toLowerCase(), mySpaces: { list: null }, late: async what => (what === 'spaceData' ? SPACES : null), composer: o => { box.opened.push(o); }, menuMay: k => k === 'own' && own, wdg: { at: '' }, menuDraw: () => {}, chromeAt: '', menuNums: () => {}, toast: () => {}, Tx: (h, t) => t, menuEdit: () => {}, setTimeout: () => {},
+    post: async (to, body) => { box.posts.push([to, body]); return { ok: true, menu: { may: {}, list: [] }, name: 'x' }; }, $: id => place[id], document: { querySelector: s => place[s], querySelectorAll: () => [], addEventListener: (k, f) => { box['on' + k] = f; } }, rowSorter: (root, o) => { box.sorter = o; } };
   vm.createContext(box); vm.runInContext(code + ';this.key = menuKey; this.can = pinCan; this.go = pinDo; this.edge = navEdge;', box); return box;
 };
-const LIST = [{ born: 'search', handle: 'Search', name: 'Search' }, { pin: 'intent', hashtag: 'about', app: 'Documents' }, { pin: 'entity', handle: 'Omar', own: true }, { pin: 'intent', hashtag: 'Towels', own: true }, { pin: 'entity', handle: 'Deck', app: 'Tasks', own: true }];
+const SPACES = [{ id: 60, handle: 'Deck' }], LIST = [{ born: 'search', handle: 'Search', name: 'Search' }, { pin: 'intent', hashtag: 'about', app: 'Documents' }, { pin: 'entity', handle: 'Omar', own: true }, { pin: 'intent', hashtag: 'Towels', own: true }, { pin: 'entity', handle: 'Deck', app: 'Tasks', own: true }];
 
 test('what is not in the menu can be pinned, and what is, taken out of it, whoever put it there; and neither is offered to somebody whose menu is not theirs to change', () => {
   const p = page(LIST), can = c => p.can(c);
@@ -38,4 +38,9 @@ test('held near the logo or the buttons, a long menu brings on the entries past 
   assert.strictEqual(page(LIST).sorter.links, true); assert.ok(page(LIST).sorter.edge, 'the menu does not scroll under what is carried');
 });
 
-console.log(passed + ' tests of pinning in the left menu passed.');
+const later = (async () => {
+  const p = page(LIST), press = async what => { let held = 0; p.onclick({ target: { closest: q => (q === '[data-with]' ? { dataset: { with: what } } : null) }, preventDefault: () => held++, stopPropagation: () => held++ }); await new Promise(r => setTimeout(r, 5)); return [held, JSON.parse(JSON.stringify(p.opened.pop()))]; };
+  const opens = text => [2, { text, atStart: true, fresh: true }]; assert.deepStrictEqual(await press('#about'), opens('\n#about')); assert.deepStrictEqual(await press('@Omar'), opens('\n@Omar'), 'an empty line comes first, for what is written'); assert.deepStrictEqual(await press('@deck'), opens('\n;@deck'), 'a space is who reads it');
+  let held = 0; p.onclick({ target: { closest: () => null }, preventDefault: () => held++ }); assert.deepStrictEqual([held, p.opened.length], [0, 0], 'a press on the entry itself goes to its page'); passed++;
+})().catch(e => { console.error('FAILED: the plus of a pin opens the writing window with it\n  ' + e.message); process.exitCode = 1; });
+later.then(() => console.log(passed + ' tests of pinning in the left menu passed.'));

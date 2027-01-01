@@ -89,6 +89,8 @@
   "ReadTheAnswersOfAForm": "sheet Reads",
   "SeeHowAProjectMakesItsLiving": "businessmodel InEveryAnswer Reads",
   "SeeWhatAProjectWantsToReach": "goals InEveryAnswer Reads",
+  "SeeTheLeftMenu": "LeftMenu InEveryAnswer Reads",
+  "ChangeALeftMenuOnceApproved": "LeftMenu Changes",
   "FindSomethingOnMench": "search InEveryAnswer Reads",
   "ReadAnIntentOrAnEntityWhole": "search InEveryAnswer Reads",
   "FindTheAgentThatDoesIt": "customagents Reads",

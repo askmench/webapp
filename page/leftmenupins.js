@@ -4,7 +4,8 @@
      extended menu (@IntentDropdown, @EntityDropdown and the other six, and those of a task and of a space), and takes it out of
      the menu there. What is pinned comes last in the menu, before the member's profile. An entry of the menu is then carried up
      or down among the others with a mouse; the window of the cog sorts on every screen (apps/7661209.page.js). Both are written
-     at once (apps/3904759.js pin, save), and the line that says so takes it back. Nobody else is offered either. */
+     at once (apps/3904759.js pin, save), and the line that says so takes it back. Nobody else is offered either.
+     What is pinned is also what somebody works with: its plus opens the writing window with it referenced, so that it is the context of what is written there, and of what an AI model is asked. */
   // an entry of the menu in words, as the server reads one: "@handle", "#hashtag", and either with the app that opens it
   const menuKey = x => !x ? '' : (x.pin === 'intent' ? '#' + x.hashtag : x.handle ? '@' + x.handle : '') + (x.app ? ' @' + x.app : '');
   // Whether an intent or an entity can be pinned in this reader's menu ('pin') or taken out of it ('unpin'). '': their menu is not theirs to change; or it is an app with nothing to
@@ -44,4 +45,8 @@
     return y < top + 24 && (own || nav.top < top - 1) ? -1 : y > foot - 24 && (own || nav.bottom > foot + 1) ? 1 : 0; };
   // carried up or down among the others, the member's profile excepted, which closes the menu
   rowSorter($('nav'), { rows: '#nav > a[data-k]', links: true, held: 'navdrag', can: () => menuMay('own'), box: nav => nav.closest('.rail'), edge: navEdge,
-    moved: nav => { const items = [...nav.children].map(a => a.dataset.k).filter(Boolean), was = (chromeMenu.list || []).map(menuKey); if (String(items) !== String(was)) menuSort(items, was); } });
+    moved: nav => { const items = [...nav.children].map(a => a.dataset.k).filter(Boolean), was = (chromeMenu.list || []).map(menuKey); if (String(items) !== String(was)) menuSort(items, was); else menuDraw(chromeAt); } });      // (put back where it was: drawn again, so that each plus stands over its own row)
+  // What stands in the writing window of a pin: an empty line for what is written, and the pin under it. A space is written as who reads it, so that what is asked about its work stays with its people
+  const withWords = (what, spaces) => '\n' + (what[0] === '@' && (spaces || []).some(x => low(x.handle) === low(what.slice(1))) ? ';' : '') + what;
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-with]'); if (!b) return; e.preventDefault(); e.stopPropagation(); withPin(b.dataset.with); }, true);
+  async function withPin(what) { const spaces = what[0] === '@' ? await late('spaceData').catch(() => null) : null; return composer({ text: withWords(what, spaces || mySpaces.list), atStart: true, fresh: true }); }

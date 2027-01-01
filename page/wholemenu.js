@@ -31,8 +31,9 @@
   const wholeBest = rows => rows.map((x, i) => ({ ...x, i })).sort((x, y) => y.fit - x.fit || x.i - y.i);
   // The entries as the menu has them, narrowed; under them, what the site finds
   function wholeDraw() {
-    const s = wholeMake(), list = $('mslist'), typed = wholeWord(), w = typed.toLowerCase(), top = list.scrollTop, make = $('memberbtn'), all = [...$('nav').children];
-    const rows = wholeBest(all.map(a => ({ a, fit: wholeFit(a.lastElementChild.textContent, w) })).filter(x => x.fit)).map(x => x.a.outerHTML.replace(/>(#?[A-Za-z0-9_]+)<\/span><\/a>$/, (all, tag) => '>' + tag.replace(/([a-z0-9])(?=[A-Z])/g, '$1<wbr>') + '</span></a>'));      // (a hashtag that takes a second line breaks between its words)
+    const s = wholeMake(), list = $('mslist'), typed = wholeWord(), w = typed.toLowerCase(), top = list.scrollTop, make = $('memberbtn'), all = [...$('nav').querySelectorAll('a')];
+    const withIts = (row, b) => (b && b.matches('.nplus') ? '<div class="mspin">' + row + b.outerHTML + '</div>' : row);      // a pin has its plus here too
+    const rows = wholeBest(all.map(a => ({ a, fit: wholeFit(a.lastElementChild.textContent, w) })).filter(x => x.fit)).map(x => withIts(x.a.outerHTML.replace(/>(#?[A-Za-z0-9_]+)<\/span><\/a>$/, (all, tag) => '>' + tag.replace(/([a-z0-9])(?=[A-Z])/g, '$1<wbr>') + '</span></a>'), x.a.nextElementSibling));      // (a hashtag that takes a second line breaks between its words)
     if (make && !make.hidden && !w) rows.push('<button type="button" data-newentity>' + make.innerHTML + '</button>');
     const here = new Set(all.map(a => a.getAttribute('href').toLowerCase())), found = w ? wholeBest(whole.hits.filter(x => !here.has(x.href.toLowerCase())).map(x => ({ ...x, fit: wholeFit(x.name, w) }))) : [];
     const row = x => '<a href="' + esc(x.href) + '"' + (x.opens ? ' data-sopen="' + esc(x.opens) + '" data-h="' + esc(x.h) + '"' : '') + '>' + x.pic + '<span>' + esc(x.name) + (x.says ? ' <small class="dim">' + esc(x.says) + '</small>' : '') + '</span></a>';
@@ -101,6 +102,6 @@
     const on = q => e.target.closest && e.target.closest(q);
     if (Date.now() - whole.moved < 350 && on('#tabpull, #tabbar, .msgrab')) { e.preventDefault(); e.stopImmediatePropagation(); return; }      // the end of a pull is no press
     if (on('#tabpull')) wholeSet(!whole.open, e.detail === 0); else if (on('.msgrab, .msshade')) wholeSet(false, e.detail === 0);
-    else if (whole.open && on('#msheet a, #msheet [data-newentity], #msheet [data-mymenu], #tabbar a, #tabbar button')) setTimeout(() => wholeSet(false));      // it goes somewhere: the menu has done its work
+    else if (whole.open && on('#msheet a, #msheet [data-with], #msheet [data-newentity], #msheet [data-mymenu], #tabbar a, #tabbar button')) setTimeout(() => wholeSet(false));      // it goes somewhere: the menu has done its work
   }, true);
   addEventListener('popstate', () => { if (whole.open) wholeSet(false); }); addEventListener('resize', () => { if (!whole.open || !wholeCan()) wholeHandle(); });      // a wider window may show them all, and a narrower one no more

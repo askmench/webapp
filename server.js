@@ -556,6 +556,8 @@ async function memberAs(id) {
   const [u] = await mench.entities(q, { id }, 'id, handle, name, cover');
   return u && await byLink.stands(u.id) ? { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) } : null;
 }
+// the same with what they were given: whoever an answer, a loop or an agent works for comes without it. Through an API key it stays less
+const wholeMember = async me => { if (!me || me.viaKey) return me; const u = await memberAs(me.id); return u && { ...u, ...(await rights.of(u.id)) }; };
 // The handles these entities go by today, by the ones they were born with: { born in small letters: handle }
 const namesNow = async (...borns) => { const at = await born.idsOf(q, borns), rows = await mench.entities(q, { id: Object.values(at).map(Number).filter(Boolean) }, 'id, handle'); return Object.fromEntries(Object.entries(at).map(([b, id]) => [b.toLowerCase(), (rows.find(u => Number(u.id) === Number(id)) || {}).handle])); };
 /* What the server does by itself in a member's name: `work` is handed the site it is done on and the member as a request of theirs
@@ -820,6 +822,7 @@ async function legendRead() {
     ids: { INCLUDE: ID.INCLUDE, SINGLE: ID.SINGLE, MULTI: ID.MULTI, pays: PAYPAL_FORMS },      // the few entities the page itself tells apart (ids.js)
     leftMenu: (await leftmenu.list(q).catch(e => { console.error('[menu] ' + e.message); return []; })).map(e => ({ born: e.born, key: keyById.get(e.id) || '', handle: e.handle, name: e.name, cover: e.cover, about: e.about, href: '/' + String(e.handle).toLowerCase(),
       says: e.says, members: e.members || undefined, gated: e.gated || undefined, page: (hasView(e.born) && !saidApps.kept(e.born)) || undefined })),      // (one kept to some stands in no list that is everybody's: apps/3904759.js ofMine)
+    phoneBar: await leftmenu.bar(q).catch(e => { console.error('[menu] ' + e.message); return []; }),      // what stands in the bar of a phone, in its order
     // what an intent can reference to become something more: the forms of @HumanReplies, and the AI apps of @AIApps, as Mench lists them
     // (spaces: the Spaces app itself, for the button of the writing window that lists a member's own spaces; who they are is asked as the member, /api/spaces)
     lists: { forms: await listUnder(ID.FORMS), ai: await aiList(), spaces: await born.idOf(q, 'Workspaces').then(id => id ? listUnder(id) : null).then(l => l ? { ...l, items: [] } : null).catch(() => null) },
@@ -2004,6 +2007,8 @@ const acts = require('./apps/5699954')({ q, pool, pms, pub, claim: claims, clock
       hidden: async () => { await privateFields(); return hiddenValue; }, imported: h => IMPORTED.test(h), titles: (rows, me) => importedNames(rows, me), people: async ids => (await realPeople(ids)).human }).acts(),
     // who is in a project, where it stands, and a new one, once its member says yes
     ...require('./apps/5734145.doing')({ q, named: theyMean, act: (...a) => spacesApp.act(...a), isMember, Say: pub.Say, Refuse: pub.Refuse }),
+    ...require('./apps/3904759.told')({ Say: pub.Say, Refuse: pub.Refuse, site: (site, on) => menuSite({}, on || site.id), mine: async (site, me) => leftMenus.mine(site, await wholeMember(me)), open: async (site, me, body) => leftMenus.open(site, await wholeMember(me), body), save: async (site, me, body) => leftMenus.save(site, await wholeMember(me), body),
+      numbers: async (site, me, keys) => menuCount.read(site, me, keys.join(','), await zones.today(q, 0), { whole: true }) }),      // the left menu of its member: what stands in it and what waits there, and what it may propose to change of one
     ...require('./apps/5699954.doing')({ q, Say: pub.Say, Refuse: pub.Refuse, ...theirOwn, names: (...a) => namesNow(...a),
       doors: { task: (...a) => tasks.create(...a), state: (...a) => tasks.setState(...a), assign: (...a) => tasks.assign(...a), edit: (...a) => tasks.edit(...a), comment: (...a) => tasks.comment(...a), message: (...a) => sendMessage(...a), lead: (...a) => leads.act(...a), report: (site, me, w) => saidApps.report(site, me, w.what, { home: w.home, words: w.words, later: w.later }), publish: (...a) => writeIntent(...a), work: (...a) => agentTasks.start(...a), goal: (...a) => goals.act(...a), adopt: (...a) => ai.agents.act(...a), take: (...a) => skills.take(...a) } })] }) });      // what an AI model may look up on Mench itself, as its member, and what it may propose there
 // This site as an agent other agents call, by the A2A protocol: a message is an intent written as the member whose key came with it,
@@ -2476,7 +2481,7 @@ const { calledBy } = require('./apps/7697939');      // an intent by its hashtag
 const menuCover = `(SELECT coalesce(a.cover, '') FROM mench.active_links m JOIN mench.active_links i ON i.entity_in = ${ai.AI_APPS} AND i.entity_out = m.entity_in AND i.entity_type = ${pub.INCLUDE} AND i.intent_in IS NULL AND i.intent_out IS NULL
     JOIN mench.active_entities a ON a.id = m.entity_in WHERE m.entity_type = ${T.mention} AND m.intent_in = p.id AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY m.id LIMIT 1) AS cover`;
 const leftMenus = leftmenu({ q, pool, pub, freeHandle, offer: menuOffer, stands: menuTabs, opens: rights.opens, openTo: (a, me) => saidApps.opens(a.born, me), boss: me => rights.may(me, 'MayChangeMenus'), may: (step, me) => rights.may(me, MENU_STEPS[step]),
-  runs: (me, site) => spacesApp.runsSpace(me, site).catch(() => false), as: async id => { const u = await memberAs(id); return u && { ...u, ...(await rights.of(id)) }; }, bare: viewless, moved: () => { beat.at = 0; }, log: m => console.log(m),
+  runs: (me, site) => spacesApp.runsSpace(me, site).catch(() => false), as: id => wholeMember({ id }), bare: viewless, moved: () => { beat.at = 0; }, log: m => console.log(m),
   // the intents in these menus that this reader may open, asked each time: who reads an intent is never kept
   intents: (menus, me, eyes = me) => mench.links(q, { with: { p: 'intent_out' }, entity_in: menus, if: leftmenu.INTENTS('l') + ' AND ' + READABLE(me) }, `l.id, l.entity_type AS type, l.entity_in AS menu, l.intent_out, l.num, l.value, p.hashtag, ${TITLE('p.body', eyes)} AS title, ${menuCover}`, listOrder.LEADS('l')),
   placed: require('./apps/7661211').placed({ q, READABLE, TITLE, hands: byWhom, cover: menuCover }),      // and those that are widgets
@@ -2495,6 +2500,11 @@ async function siteMenuSaid(me, u) {
   const site = (await loadSites()).find(x => Number(x.id) === Number(u.id)); if (!site) return null;
   const at = { ...site, id: Number(site.id), host: hostsOf(site)[0] || '' }, h = await leftMenus.has(at, { me: 'all' });
   const apps = h.rows.filter(r => r.what === 'app').length; return { site: site.handle, may: (await leftMenus.rights(at, me)).site, on: apps > 0, apps, widgets: h.widgets.filter(w => w.on).length };
+}
+// the apps of a site's left menu, in its order, as everybody there has it: what its phone app holds too, where that is the same (apps/31916.js)
+async function siteApps(id) {
+  const site = (await loadSites()).find(x => Number(x.id) === Number(id)); if (!site) return [];
+  const all = new Map((await menuOffer()).map(a => [a.id, a])); return (await leftMenus.has({ ...site, id: Number(site.id) }, { me: 'all', short: true })).rows.filter(r => r.what === 'app' && all.has(r.of)).map(r => ({ id: r.of, name: all.get(r.of).name }));
 }
 // What there is to go to by its name, of what a search finds: the people, the spaces, and the listings, guests and reservations of the
 // booking systems its reader connected; then intents. The other entities (the site's own words, types of link, fields) stay with
@@ -2521,10 +2531,10 @@ async function menuGo(site, me, text) {
   const r = await placesNamed(site, me, text);
   return { apps: r.apps.slice(0, 5).map(a => ({ handle: a.handle, name: a.name, cover: a.cover, href: a.href })), entities: r.entities.slice(0, 6).map(u => ({ id: u.id, handle: u.handle, name: u.name || u.handle, cover: u.cover || '', opens: u.opens })), intents: r.intents.slice(0, 4).map(x => ({ hashtag: x.hashtag, title: x.title || '' })) };
 }
-// The site whose menu is meant: the one asked for by its handle, or the one the member is on
-async function menuSite(site, handle) {
-  const h = String(handle || '').replace(/^@/, '').toLowerCase(); if (!h || h === String(site.handle).toLowerCase()) return site;
-  const found = (await loadSites()).find(x => String(x.handle).toLowerCase() === h); if (!found) throw new pub.Say(Sx('SayIsNotASite4dx1', "@{} is not {a site}", String(handle).replace(/^@/, '')));
+// The site whose menu is meant: the one asked for by its handle, its name, its address or its number, or the one the member is on
+async function menuSite(site, named) {
+  const h = String(named || '').replace(/^@/, '').trim().toLowerCase(); if (!h || h === String(site.handle).toLowerCase()) return site;
+  const all = await loadSites(), is = of => all.find(x => of(x).some(v => String(v || '').toLowerCase() === h)), found = is(x => [x.handle, x.id, ...hostsOf(x)]) || is(x => [x.name]); if (!found) throw new pub.Say(Sx('SayIsNotASite4dx1', "@{} is not {a site}", String(named).replace(/^@/, '')));
   return { id: Number(found.id), handle: found.handle, name: found.name, host: hostsOf(found)[0] || '', logo: Number(found.id) === HOME.id ? '/logo.svg' : found.cover || '' };
 }
 const entityTwins = require('./apps/7268')({ pulse: () => beat.v, q, quietEntities });      // Duplicate Entities: the entities that share a name
@@ -2755,7 +2765,7 @@ async function fileEntity(site, me, kept) {
 const INSIDE_LINES = '\u0000lines', INSIDE_ALL = '\u0000all';      // api.intent asked for one intent to open where it stands, with the intents inside it (apps/7766231.js)
 const COUNTS_ONLY = '\u0000counts', EVERY_LIST = '\u0000every';                         // api.entity and api.intent asked for their menu's counts alone (a glance); and for every list their page could show
 // which lists the page of an entity and of an intent shows, and who says so (apps/31916.js)
-const pageMenu = require('./apps/31916')({ q, pool, under, types: pub.types, owns: changesEntity, Say: pub.Say, Refuse: pub.Refuse, moved: () => { beat.at = 0; }, log: line => console.log(line),
+const pageMenu = require('./apps/31916')({ q, pool, under, types: pub.types, owns: changesEntity, website: siteApps, Say: pub.Say, Refuse: pub.Refuse, moved: () => { beat.at = 0; }, log: line => console.log(line),
   pages: { entity: (site, me, name) => api.entity(site, name, me, EVERY_LIST), intent: (site, me, name) => api.intent(site, name, me, EVERY_LIST),
     phone: async (site, me, name) => { const s = (await loadSites()).find(x => String(x.handle).toLowerCase() === String(name).replace(/^@/, '').toLowerCase()); return s ? { id: Number(s.id), name: s.name || '@' + s.handle, customizes: (await leftMenus.rights({ ...s, id: Number(s.id) }, me)).site } : null; } } });
 // what a phone app holds of Mench, and what was done on a phone without signal (apps/3901682.phone.js)

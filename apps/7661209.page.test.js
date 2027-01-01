@@ -37,10 +37,10 @@ test('a menu that is changed already offers it as soon as the window opens, and 
   assert.deepStrictEqual([{ from: 'everyone' }, { from: 'space', space: 'Cleaners' }, { from: 'space' }].map(back => open([], {}, back).says()), ['Changed from everyone\'s menu', 'Changed from the menu of Cleaners', 'Changed from the menu of your spaces']);
 });
 
-test('the menu as a phone shows it has the bar as the page draws it: the entries, the profile, then the plus; and the whole menu pulled up from it where the bar cannot show them all', () => {
-  const bar = (/<div class="lmbar">.*/.exec(src) || [''])[0], at = ['list.map(', 'ownPic()', "icon('plus')"].map(x => bar.indexOf(x)); assert.ok(at[0] > 0 && at[1] > at[0] && at[2] > at[1], bar);
-  const phone = n => new Function('list', 'd', 'getComputedStyle', 'brand', 'art', 'esc', 'ownPic', 'icon', 'return ' + cut(`'<div class="lmphone">`, ');\n      box.scrollTop = top'))(Array.from({ length: n }, (_, i) => ({ name: 'App ' + i })), {}, () => ({ getPropertyValue: k => (k === '--icons' ? ' 6.5' : '') }), 'the site', () => '', String, () => 'me', k => k);
+test('the menu as a phone shows it has the bar as the page draws it: the entries, the profile and the plus in the order Mench says; and the whole menu pulled up from it where the bar cannot show them all', () => {
+  const phone = (n, phoneBar = ['menu', 'profile', 'button']) => new Function('LEGEND', 'list', 'd', 'getComputedStyle', 'brand', 'art', 'esc', 'ownPic', 'icon', 'return ' + cut(`'<div class="lmphone">`, ');\n      box.scrollTop = top'))({ phoneBar }, Array.from({ length: n }, (_, i) => ({ name: 'App ' + i })), {}, () => ({ getPropertyValue: k => (k === '--icons' ? ' 6.5' : '') }), 'the site', () => '', String, () => 'me', k => k);
   assert.deepStrictEqual([4, 6, 7, 15].map(n => { const h = phone(n); return [/class="lmsheet"/.test(h), (h.match(/<li>/g) || []).length, (/--k:(\d+)/.exec(h) || [])[1]]; }), [[false, 0, '4'], [false, 0, '6'], [true, 7, '7'], [true, 15, '15']]);
+  const order = h => [...h.split('class="lmbar"')[1].matchAll(/--k|>me<|plus/g)].map(m => ({ '--k': 'menu', '>me<': 'profile', plus: 'button' })[m[0]]); for (const say of [['menu', 'profile', 'button'], ['button', 'profile', 'menu'], ['menu']]) assert.deepStrictEqual(order(phone(4, say)), say);
 });
 
 // a row of the library: `x` as the server gave it

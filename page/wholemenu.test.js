@@ -42,6 +42,15 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     els.tabstrip = strip(7, 54, 376); heard.resize(); assert.deepStrictEqual(is(), [false, false, 1], 'the phone is turned, and all seven fit'); els.tabstrip = strip(7, 46, 298); heard.resize(); assert.deepStrictEqual(is(), [true, false, 1], 'and turned back');
   });
 
+  await test('a pin stands in it with its plus, as in the menu of a wide window, narrowed or not; an app stands alone', () => {
+    const made = (name, pin) => ({ outerHTML: '<a href="/' + name + '"><span>' + name + '</span></a>', lastElementChild: { textContent: name }, getAttribute: () => '/' + name, nextElementSibling: pin ? { matches: q => q === '.nplus', outerHTML: '[+' + name + ']' } : { matches: () => false } });
+    const nav = [made('Tasks'), made('HouseRules', true), made('Omar', true)], els = { nav: { querySelectorAll: () => nav }, mslist: { scrollTop: 0, querySelector: () => null, classList: { toggle() {} } }, msheet: { querySelector: () => ({}) }, msfind: { value: '' } };
+    const box = vm.createContext({ $: id => els[id] || null, Hx: (k, t) => t, Tx: (k, t) => t, esc: String, icon: () => '', searchAt: () => '', menuMay: () => true, menuPaint() {}, window: {}, document: { addEventListener() {} }, addEventListener() {}, setTimeout }); vm.runInContext(page, box);
+    const grid = word => { els.msfind.value = word; box.wholeDraw(); return (/<div class="msgrid">(.*?)<\/div>(?=<div class="msfound">|$)/.exec(els.mslist.innerHTML) || [])[1]; };
+    assert.strictEqual(grid(''), '<a href="/Tasks"><span>Tasks</span></a><div class="mspin"><a href="/HouseRules"><span>House<wbr>Rules</span></a>[+HouseRules]</div><div class="mspin"><a href="/Omar"><span>Omar</span></a>[+Omar]</div>');
+    assert.strictEqual(grid('om'), '<div class="mspin"><a href="/Omar"><span>Omar</span></a>[+Omar]</div>');
+  });
+
   await test('the field finds places: apps, people, spaces and listings, then intents, and none of the site\'s own words', async () => {
     const cut = server.slice(server.indexOf('async function placesNamed('), server.indexOf('// The site whose menu is meant'));
     const u = (id, handle, name, more = {}) => ({ id, handle, name, cover: '', ...more }), found = { apps: [{ handle: 'Domains', name: 'Domains', cover: 'far fa-globe', about: 'x', href: '/domains' }],
