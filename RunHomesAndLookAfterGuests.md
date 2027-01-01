@@ -158,6 +158,7 @@ The cleaning tasks of the next 14 days on one calendar: a line for each listing,
 - When a guest extends their stay or leaves earlier, the same cleaning moves with them: it starts and is due on the new day. That holds too where they go on with another reservation, known by the guest it names or by the same first and last name.
 - When a reservation is cancelled, its cleaning is cancelled too.
 - Inspections and cleanings during long stays work the same way. Each has a line over the calendar that says how many tasks it would make. Press Begin, say who goes, and from then on they follow the reservations by themselves.
+- What a guest broke is claimed from them: where a report of Request Fix says that one did, Damage Claims makes a task that says who stayed there, until when to claim it, and what to send.
 - Each time the task says what happened and why. Whoever has it reads that in Messages, and is told by email and on their phone. If the new time does not suit them they leave it, and somebody else of the project can take it.
 - A home gets one cleaning a day, also where it is listed more than once.
 - Its title says how long it should take, which home it is and which guest leaves, as in 1.75h CLEAN LOFT-5 Ada Lovelace. A loop that references @CheckoutTaskTitle can say another.
@@ -1013,6 +1014,7 @@ Report what is broken in a home, or what could be better there, and see it throu
 - Choose the listing by its nickname or its address. Two listings of one home are one choice.
 - Say what it is in a few words, and more under them. Add photos or a video.
 - Say whether it is for today or can wait for the next checkout. Where nobody is booked yet it waits, and gets its day as soon as somebody is.
+- Say whether a guest broke it. Where Damage Claims was begun in Task Mapper, a task to claim it from them is made too.
 - Each report is a task. It goes to whoever runs the project the listing belongs to, or to the nearest of the projects under @FixSpaces, due on that day.
 - The ones that are pending stand in a list: what it is, where, for when, its photos, who reported it, who has it now, and how it stands. Open one to see what was said about it, and to answer.
 - Once it is finished or cancelled it counts no longer, and is found among those that are done.
