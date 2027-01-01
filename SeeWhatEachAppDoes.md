@@ -398,6 +398,7 @@ Open an intent as a sheet, and everybody who went through it has a row. What the
 - The columns are what the intent and its steps ask. The arrow in the head of one sorts by it, and changes it for everybody shown.
 - Press a cell to see all it holds in the field over the sheet. Drag the lower edge of that field, or press the arrow at its end, and it is as large as you want it.
 - Whoever may read private values and change intents corrects an answer in its cell, or ticks who stands under an entity. It is saved as you leave the cell, Undo takes it back, and the history of the question still has what was answered first.
+- It stays up to date by itself. What somebody answers or changes while you have it open shows about a second later and shines for a moment, and a cell you are typing in is left alone.
 - The intent can say who is listed, such as only the people of one project.
 - Whoever wrote the intent reads its sheet, and so do administrators.
 
@@ -670,7 +671,7 @@ Every listing your connections brought in, with its size, its price, where it is
 - A building with several units is one line, with its units under it.
 - Open a listing from wherever it is named, and its window shows everything that is kept about it.
 - Mappings says which listings belong together: one that takes its prices from another, two listings of one home, homes under one lease, and calendars that close each other's nights. Some of it is read from the services you connected, and the rest you say yourself.
-- Editor changes many listings at once, as a spreadsheet does, over the whole screen: what each is called and says of itself, a checklist of its amenities and tags, and its custom fields. Press a cell to see all it holds and to change it, in the cell or in the field over the sheet, which you make as large as you want. Paste it into as many others as you like, or change a whole column. What you changed waits for you until you press Save, which says how many changes it sends to your booking system.
+- Editor changes many listings at once, as a spreadsheet does, over the whole screen: what each is called and says of itself, a checklist of its amenities and tags, and its custom fields. Press a cell to see all it holds and to change it, in the cell or in the field over the sheet, which you make as large as you want. Paste it into as many others as you like, or change a whole column. What you changed waits for you until you press Save, which says how many changes it sends to your booking system. It stays up to date by itself: what somebody else changes, here or in your booking system, shows about a second after it is on Mench.
 - Whoever made the connection changes its listings in Editor. An administrator can let others do it too, in Superpowers: they change the listings of the projects they are in.
 - Tags lists every tag your listings have there, with how many have each.
 - Channels, Licenses and Arbitrage are tabs of the same app.
@@ -734,7 +735,8 @@ Everyone your booking system knows, with a tab for each kind: the people who wor
 - Open a user to see what they log in with, their projects, the homes they clean and the tasks given to them. Their email address and phone number show only to whoever may read private values, and to whoever wrote them down.
 - What the payrolls you run pay a teammate stands in the same window: their hourly rate, what is still to be paid, and their latest payrolls with the work each pays.
 - Leads holds whoever you would like as a teammate, a homeowner or a guest next. Bring in a list from a file, or add them one by one. Say how each stands and when the next step is due: whoever is due stands first. Whom you won stands in the tab of what they became, with all that is known of them. The projects you keep them to read them, and nobody else.
-- Let them come to you, with three pages that need no account: Join Our Team, What Would My Home Earn? and Direct Guest List. Whoever runs a project turns them on under Pages, in Leads, and gives their address away. Whoever sends one stands first among your leads, and you are told at once.
+- Let them come to you, with three pages that need no account: Join Our Team, What Would My Home Earn? and Direct Guest List. Whoever runs a project turns them on under Pages, in Leads, and gives their address away. Whoever sends one stands first among your leads, and you are told at once. What each page asks is an intent for each question: say it in other words, leave one out, or add your own.
+- The stages of a lead are yours to change: place another under @LeadStages, such as a visit to the home, and put them in the order you work in.
 - Ask an agent in Leads to find them for you: cleaners, homes whose owner may need you, guests who may come. It answers with an AI model of yours, once or every week. Only you see whom it found, and one press brings in the ones you keep.
 - Save whoever a web page is about with Mench for Chrome: press Lead in its window, or right-click the page. A lead opens with its address, its title and what you selected, for you to read and add.
 - Guests follow the listings they booked: Genie looks after them while it is on for one of those. For homeowners and colleagues you turn it on yourself.
