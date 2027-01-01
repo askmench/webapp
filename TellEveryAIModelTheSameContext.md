@@ -72,3 +72,18 @@ With your projects, with the AI agents you use elsewhere, or with everyone. You 
 - **Share Results** (@ShareResults): Share a chat, an answer or a whole run with only you, a project, named people, whoever has its link or everyone, with or without the context behind it. A link opens it to somebody with no account until you take it back, and any copy can be kept as a Word file or a PDF. What you share is a copy of your own: what it was made from stays as it was, and a shared copy never carries private context or words somebody else wrote for a few.
 
 #ShareYourContext
+
+## Guide AI with goals, rules, skills and loops
+
+Four things guide an AI model, and anything on Mench can have them: an agent, a project, a person, a home, a city.
+
+- A goal says what to reach and by when, with the numbers that show how far it is.
+- A rule says what must always or never happen. It beats everything else an AI model is told.
+- A skill says how something is done.
+- A loop says when it is done by itself.
+
+Each is an intent. Write it on the page of what it is for, under Context, and every AI model and every agent that deals with it goes by it. Nothing is said twice: what is known of a home stands at that home, and whoever is asked about it is told.
+
+Where two rules disagree, the one from above holds: of whoever runs Mench, then of the agent, then of whoever runs the project, then your own.
+
+#GuideAIWithGoalsRulesSkillsAndLoops

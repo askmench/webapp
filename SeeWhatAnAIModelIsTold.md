@@ -5,6 +5,7 @@ Context shows what an AI model is told when an intent references something, in t
 - Every entity and every intent has this tab. For an entity it shows the intents that reference it, and about how many tokens they come to. For an intent, its own words and all it leads to.
 - An intent is part of the context of an entity when it references that entity, whoever wrote it. Under each one stand the entities it references, and a press on one opens its context.
 - For an answer you asked for, it shows what that model was told, and what it read in the apps you connected. What it read is kept and limited to you, and you can remove it, or choose in AI Settings that nothing is kept.
+- What guides AI there has a place of its own: the goals, the rules, the skills and the loops of a home, a city, a person, a project or an agent. Press + beside one of the four and add yours.
 - Remember That adds a line about an entity: for you alone, for a project, or for everyone. A file, a web page or a conversation can be added too.
 - That's Not Right writes a correction. From then on models are told the correction in place of what it corrects.
 - Optimize Context has a model of yours shorten, sum up or mend what you wrote. You see every change before it is kept.

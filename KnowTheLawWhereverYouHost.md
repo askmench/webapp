@@ -12,5 +12,3 @@ Every rule is an intent and a skill. An agent that works with this app looks up 
 This is information, not legal advice. Where much hangs on it, ask a lawyer in that place.
 
 #KnowTheLawWhereverYouHost @GenieLaw
-
-Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.

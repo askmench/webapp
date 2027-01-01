@@ -464,6 +464,7 @@ Goals holds what a project wants to reach and by when. Each goal has key results
 - Type the new number where the key result stands, and the goal moves with it. Every number that was ever said stays, with its day and who said it, and a small line shows how they went. The three dots of a key result change its words and its numbers, or leave it out.
 - A goal is a task as well: it stands in Tasks, has people and a day, and opens in the same window. Whoever has it, wrote it or runs its project says where it stands.
 - Share one with everybody, and it stands in Marketplace for anybody to begin with. What they make of it is their own.
+- A goal can be of anything: an agent, a home, a city. Open the page of that, and press + beside Goals under Context. The agent then works toward it, and says how far it is.
 - An AI model that is asked about a project is told its goals, so what it advises fits what you want to reach. It is told them only where everybody who reads the answer is in that project.
 
 - @tasks each key result, as a step somebody does
@@ -545,6 +546,7 @@ A chat starts with an intent of yours that names an AI model, and goes on with e
 An agent does one kind of work for whoever asks it: it answers your guests, plans your cleanings, looks after your prices, reads your contracts. Marketplace lists them in groups, with what each does.
 
 - Write to one in Messages, as you would to a person, or reference it in an intent. An AI model you connected answers as it, and it opens what you may open and nothing else.
+- What guides it stands on its page in one tree: its goals, its rules, its skills and its loops, each with who wrote it. Press + beside one of the four and add your own.
 - Its page says what it works with and what for: the apps, the connections, the skills, and the other agents it asks. Each is a link on Mench, so it can be followed from either side.
 - It looks things up at once. What it would change it proposes, and nothing happens before you press yes.
 - It keeps a notebook for you, so that it goes on where it stood. You can read it and rewrite it.
@@ -590,6 +592,7 @@ Context shows what an AI model is told when an intent references something, in t
 - Every entity and every intent has this tab. For an entity it shows the intents that reference it, and about how many tokens they come to. For an intent, its own words and all it leads to.
 - An intent is part of the context of an entity when it references that entity, whoever wrote it. Under each one stand the entities it references, and a press on one opens its context.
 - For an answer you asked for, it shows what that model was told, and what it read in the apps you connected. What it read is kept and limited to you, and you can remove it, or choose in AI Settings that nothing is kept.
+- What guides AI there has a place of its own: the goals, the rules, the skills and the loops of a home, a city, a person, a project or an agent. Press + beside one of the four and add yours.
 - Remember That adds a line about an entity: for you alone, for a project, or for everyone. A file, a web page or a conversation can be added too.
 - That's Not Right writes a correction. From then on models are told the correction in place of what it corrects.
 - Optimize Context has a model of yours shorten, sum up or mend what you wrote. You see every change before it is kept.
@@ -2580,5 +2583,20 @@ Every rule is an intent and a skill. An agent that works with this app looks up 
 This is information, not legal advice. Where much hangs on it, ask a lawyer in that place.
 
 #KnowTheLawWhereverYouHost @GenieLaw
+
+## Say what must always or never happen
+
+A rule is one sentence that always holds, whatever else an AI model is told: never promise a refund, always answer in the language somebody writes in. Marketplace lists them under Rules.
+
+- Press Add there, or + beside Rules on the page of what it is for: an agent, a project, a home, a city, or yourself.
+- One that names nothing else holds for whatever you ask.
+- One that whoever runs a project keeps to it holds for everybody in that project, in what they ask there.
+- One of an agent holds for everybody who asks it, where whoever made the agent wrote it.
+- What a stranger writes holds for nobody but them.
+- A rule beats every skill. Where two rules disagree, the one from above holds: of whoever runs Mench, then of the agent, then of the project, then your own.
+- Rules some apps go by stand there too, such as when a channel pays out.
+- Every answer shows which rules it was told, under what it was told.
+
+#SayWhatMustAlwaysOrNeverHappen
 
 Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.

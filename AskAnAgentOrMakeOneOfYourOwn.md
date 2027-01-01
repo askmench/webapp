@@ -3,6 +3,7 @@
 An agent does one kind of work for whoever asks it: it answers your guests, plans your cleanings, looks after your prices, reads your contracts. Marketplace lists them in groups, with what each does.
 
 - Write to one in Messages, as you would to a person, or reference it in an intent. An AI model you connected answers as it, and it opens what you may open and nothing else.
+- What guides it stands on its page in one tree: its goals, its rules, its skills and its loops, each with who wrote it. Press + beside one of the four and add your own.
 - Its page says what it works with and what for: the apps, the connections, the skills, and the other agents it asks. Each is a link on Mench, so it can be followed from either side.
 - It looks things up at once. What it would change it proposes, and nothing happens before you press yes.
 - It keeps a notebook for you, so that it goes on where it stood. You can read it and rewrite it.
