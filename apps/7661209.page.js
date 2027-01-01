@@ -1,7 +1,7 @@
-  /* The Left Menu window: one editor for every left menu. It opens from the cog at the foot of the open menu, for every signed-in member, and from a site's own settings.
+  /* The Left Menu window: one editor for every left menu. It opens from the cog at the foot of the open menu, for whoever may change one here (menuMay, page/shell.js), and from a site's own settings.
 
-       at the top    whose menu it is: the member's own, everyone's on this site, or a space's; and who sees it, in one line. Whoever
-                     may change their own alone is asked nothing
+       at the top    whose menu it is: the member's own, everyone's on this site, or a space's, of those they may change; and who sees
+                     it, in one line. Whoever may change one alone is asked nothing
        at the left   the menu itself, as wide and as tall in its rows as the real one: apps, intents and entities in one list. A row is
                      dragged into place, or taken out by its x; an intent or an entity says which app opens it. It can be seen as somebody
                      else has it, before anything is saved, and as it looks minimized or on a phone
@@ -11,8 +11,7 @@
                      own (Documents) asks which. A connector, a skill or a loop alone has nothing to open: it is found with no plus, and its row says why
        at the foot   Reset to default, how much was changed, Undo, and Save menu
 
-     In a member's own menu, what the site or their space put in it stays: an x is on what they pinned themselves, and on everything for who may
-     take entries out. On a phone it is one column: the menu, with the library in a sheet over it. Every choice of the window is Mench's
+     On a phone it is one column: the menu, with the library in a sheet over it. Every choice of the window is Mench's
      (apps/7748583.js: LeftMenuWhose, LeftMenuSeenAs, LeftMenuViews, LeftMenuLibrary). Nothing is written before Save menu.
 
      Reset to default is there only while there is something to reset: what stands in the window is held against the menu underneath (the site's, for a member's own; everyone's, for a site's; the
@@ -36,16 +35,16 @@
     const art = x => '<span class="lmp">' + (x.app || !x.pin ? coverIcon(x.cover, 'grid') : x.pin === 'entity' ? avatar(x) : x.cover ? coverIcon(x.cover, 'hashtag') : icon('hashtag')) + '</span>';
     const info = x => '<button type="button" class="winfo" data-winfo="' + esc(x.pin === 'intent' ? itself(x) : itself(x).slice(1)) + '" aria-label="' + Hx('SayWhatIs68fz', "What is {}?", esc(x.name)) + '" aria-expanded="false">' + icon('circle-info') + '</button>';
     const grip = x => '<button type="button" class="lmegrip" data-lmegrip aria-label="' + Hx('SayMoveDragItOrPressTheUpOrDownArrowKey6fj1', "Move {}: drag it, or press the up or down arrow key", esc(x.name)) + '"></button>';
-    const marks = a => !r.may.out ? '' : (a && a.gated ? '<i class="lmk" title="' + Hx('SayOnlyAdministratorsAreShownThisEntry', "Only {administrators} are shown this entry") + '">' + icon('lock') + '</i>' : '') + (a && a.hidden ? '<i class="lmk" title="' + Hx('SayHiddenFromMarketplace40u6', "Hidden from {Marketplace}") + '">' + icon('eye-slash') + '</i>' : '');
+    const marks = a => (a && a.gated ? '<i class="lmk" title="' + Hx('SayOnlyAdministratorsAreShownThisEntry', "Only {administrators} are shown this entry") + '">' + icon('lock') + '</i>' : '') + (a && a.hidden ? '<i class="lmk" title="' + Hx('SayHiddenFromMarketplace40u6', "Hidden from {Marketplace}") + '">' + icon('eye-slash') + '</i>' : '');
     const out = (x, does) => '<button type="button" class="tdots lmx" ' + does + ' aria-label="' + Hx('SayTakeOutOfTheMenu780e', "Take {} out of the menu", esc(x.name)) + '" title="' + Hx('SayTakeOutOfTheMenu780e', "Take {} out of the menu", esc(x.name)) + '">' + icon('times') + '</button>';
     // what opens an intent or an entity of the menu: its own page, or an app that can
-    const way = x => !x.pin || (x.stays && x.pin === 'entity') ? '' : '<button type="button" class="tdots lmx lmway" data-lmway aria-haspopup="menu" aria-label="' + Hx('SayWhatOpens484r', "What opens {}", esc(x.name)) + '" title="' + (x.app ? Hx('SayIn8hig', "{} in {}", esc(x.name), esc(x.in)) : Hx('SayWhatOpens484r', "What opens {}", esc(x.name))) + '">' + icon('chevron-down') + '</button>';
+    const way = x => !x.pin ? '' : '<button type="button" class="tdots lmx lmway" data-lmway aria-haspopup="menu" aria-label="' + Hx('SayWhatOpens484r', "What opens {}", esc(x.name)) + '" title="' + (x.app ? Hx('SayIn8hig', "{} in {}", esc(x.name), esc(x.in)) : Hx('SayWhatOpens484r', "What opens {}", esc(x.name))) + '">' + icon('chevron-down') + '</button>';
     const ofW = w => ({ key: w.key, name: w.name, cover: w.cover, pin: w.key[0] === '#' ? 'intent' : w.cover ? undefined : 'entity' });      // (an entity with no picture wears what its name begins with, as it does in the menu)
     /* ---- the menu, at the left ---- */
     const drawMenu = () => {
       const other = as !== 'it' && seen, list = other ? seen.list : now.list, all = apps(), box = $d('.lmm'), top = box.scrollTop, on = other ? now.widgets.filter(w => seen.widgets.includes(w.key)) : now.widgets.filter(w => w.on);
       box.dataset.view = view; box.classList.toggle('lmread', !!other || view === 'phone');
-      const row = x => '<li class="lmi' + (low(x.key) === low(fresh) ? ' lmnew' : '') + '" data-k="' + esc(x.key) + '"' + (x.held ? ' data-held' : '') + ' title="' + esc(x.name) + '">' + (other || x.held ? '' : grip(x)) + art(x) + '<span class="lmn">' + esc(x.name) + '</span>' + (other ? '' : marks(all.get(low(x.key))) + '<span class="lmdo">' + way(x) + info(x) + (x.held || x.stays ? '<span class="lmgap"></span>' : out(x, 'data-lmout')) + '</span>') + '</li>';
+      const row = x => '<li class="lmi' + (low(x.key) === low(fresh) ? ' lmnew' : '') + '" data-k="' + esc(x.key) + '"' + (x.held ? ' data-held' : '') + ' title="' + esc(x.name) + '">' + (other || x.held ? '' : grip(x)) + art(x) + '<span class="lmn">' + esc(x.name) + '</span>' + (other ? '' : marks(all.get(low(x.key))) + '<span class="lmdo">' + way(x) + info(x) + (x.held ? '<span class="lmgap"></span>' : out(x, 'data-lmout')) + '</span>') + '</li>';
       const wid = w => '<li class="lmi lmwi" data-w="' + esc(w.key) + '">' + (other ? '' : grip(w)) + art(ofW(w)) + '<span class="lmn">' + esc(w.name) + '</span>' + (other ? '' : '<span class="lmdo">' + info(ofW(w)) + out(w, 'data-lmoff') + '</span>') + '</li>';
       const why = !other ? '' : [seen.mine ? Hx('SayWithWhatPinnedAndSortedThemselves75rx', "With what {} pinned and sorted themselves.", esc(seen.name)) : '', seen.from === 'space' && seen.given.length ? Hx('SayFromTheMenuOf4dps', "From the menu of {}.", esc(seen.given.join(', '))) : '', seen.added.length ? Hx('SayTheyRunSoItsEntriesComeAfterTheOnesTheyHave2xn2', "They run {}, so its entries come after the ones they have.", esc(seen.added.join(', '))) : ''].filter(Boolean).join(' ');
       const brand = '<div class="lmbrand">' + siteLogo('b', { logo: r.site.cover, name: r.site.name }) + '<span>' + esc(r.site.name) + '</span></div>', none = '<li class="lmnone">' + (other ? Hx('SayNothingTheySeeNoEntryHere8z0s', "Nothing: they see no entry here.") : Hx('SayNothingInThisMenuYetPressThePlusOfAnAppToAdd6akh', "Nothing in this menu yet. Press the plus of an app to add it.")) + '</li>';
@@ -62,8 +61,8 @@
     // the apps that open on an intent or an entity and have no page of their own: each asks which, and can be put in again with another
     const opening = () => { const all = apps(); return r.openers.filter(a => a.asks && !all.has(low('@' + a.handle))).map(a => ({ ...a, asks: true })); };
     const adds = (x, more = '') => { if (x.view === false) return '<li class="lma lmbare" data-abare="' + esc(itself(x)) + '">' + art(x) + '<span class="lmn">' + esc(x.name) + '</span>' + more + info(x) + '<small class="dim">' + Hx('SayNoPageOfItsOwn', "No page of its own") + '</small></li>';
-      const had = x.asks ? null : inIt(x.key), on = !!had; return '<li class="lma" data-lma="' + esc(x.key) + '">' + art(x) + '<span class="lmn">' + esc(x.name) + marks(x) + '</span>' + more + info(x)
-      + '<button type="button" class="lmadd" data-lmadd aria-pressed="' + on + '"' + (x.held || (had && had.stays) ? ' disabled' : '') + ' aria-label="' + (on ? Hx('SayTakeOutOfTheMenu780e', "Take {} out of the menu", esc(x.name)) : Hx('SayAddToTheMenu5gjc', "Add {} to the menu", esc(x.name))) + '">' + icon(on ? 'check' : 'plus') + '</button></li>'; };
+      const on = !x.asks && !!inIt(x.key); return '<li class="lma" data-lma="' + esc(x.key) + '">' + art(x) + '<span class="lmn">' + esc(x.name) + marks(x) + '</span>' + more + info(x)
+      + '<button type="button" class="lmadd" data-lmadd aria-pressed="' + on + '"' + (x.held ? ' disabled' : '') + ' aria-label="' + (on ? Hx('SayTakeOutOfTheMenu780e', "Take {} out of the menu", esc(x.name)) : Hx('SayAddToTheMenu5gjc', "Add {} to the menu", esc(x.name))) + '">' + icon(on ? 'check' : 'plus') + '</button></li>'; };
     const ofApp = a => ({ key: '@' + a.handle, name: a.name, cover: a.cover, gated: a.gated, hidden: a.hidden, held: a.held, about: a.about, asks: a.asks }), turns = (w, more = '') => '<li class="lma' + (w.view === false ? ' lmbare' : '" data-aw="' + esc(w.key)) + '">' + art(ofW(w)) + '<span class="lmn">' + esc(w.name) + '</span>' + more + info(ofW(w)) + (w.view === false ? '<small class="dim">' + Hx('SayNoListOfItsOwn', "No list of its own") + '</small></li>' : '<button type="button" class="lmesw" role="switch" aria-checked="' + w.on + '" data-lmturn aria-label="' + esc(w.name) + '"><i></i></button></li>');      // (no list of its own: an app whose page is drawn by code, which no widget can read)
     // the words typed, where they stand in what an app says of itself, with a little of what is around them
     const words = () => find.trim().toLowerCase().replace(/^[@#]/, '').split(/\s+/).filter(Boolean);
@@ -99,10 +98,10 @@
     const changed$ = () => r.back.from === 'everyone' ? Tx('SayChangedFromEveryonesMenu3pcy', "Changed from everyone's menu") : r.back.from === 'space' ? (r.back.space ? Tx('SayChangedFromTheMenuOf05nz', "Changed from the menu of {}", r.back.space) : Tx('SayChangedFromTheMenuOfYourSpaces', "Changed from the menu of your {spaces}")) : Tx('SayChangedFromSDefaultMenu1a01', "Changed from {}'s default menu", r.site.name);
     const spacesIn = (now$, first) => '<option value="">' + esc(first) + '</option>' + r.may.spaces.map(t => '<option value="' + esc(t.handle) + '"' + (t.handle === now$ ? ' selected' : '') + '>' + '\u2003'.repeat(t.deep) + esc(t.name) + (t.has ? ' \u2022' : '') + '</option>').join('');
     const drawHead = () => {
-      const can = { own: true, site: r.may.site, space: r.may.spaces.length > 0 }, tabs = menuPairs('LeftMenuWhose', {}, { site: [site$] }).filter(([k]) => can[k]);
+      const can = { own: r.may.own, site: r.may.site, space: r.may.spaces.length > 0 }, tabs = menuPairs('LeftMenuWhose', {}, { site: [site$] }).filter(([k]) => can[k]);
       $d('.lmwhose').hidden = tabs.length < 2; $d('.lmwhose').innerHTML = tabs.length < 2 ? '' : tabs.map(([k, name]) => k !== 'space' ? '<button type="button" data-lmof="' + k + '" aria-pressed="' + (r.of === k) + '">' + (k === 'site' ? avatar({ cover: r.site.cover, name: r.site.name }, 's') : '') + '<span>' + name + '</span></button>'
         : '<label' + (r.of === 'space' ? ' class="on"' : '') + '><span>' + (r.of === 'space' ? esc(r.space.name) : name) + '</span>' + icon('chevron-down') + '<select data-lmofspace aria-label="' + name + '">' + spacesIn(r.space && r.space.handle, menuSay('LeftMenuWhose', 'space')) + '</select></label>').join('');
-      $d('.lmsays').textContent = r.of !== 'space' ? ((menuEntry('LeftMenuWhose', r.of) || {}).about || '') + (r.of === 'own' && !r.may.out ? '. ' + Tx('SayWhatPutInItStays0enx', "What {} put in it stays", r.back.from === 'space' && r.back.space ? r.back.space : r.site.name) : '') : (r.space.people === 1 ? Tx('SayWhatThe1PersonOfSeesHere3y5t', "What the 1 person of {} sees here", r.space.name) : Tx('SayWhatThePeopleOfSeeHere7kz4', "What the {} people of {} see here", n(r.space.people), r.space.name)) + (r.space.mine === 'admin' ? '. ' + Tx('SayYouRunItYouKeepTheMenuYouHaveAndWhatThisAdds52x5', "You run it: you keep the menu you have, and what this adds comes after") : '');
+      $d('.lmsays').textContent = r.of !== 'space' ? (menuEntry('LeftMenuWhose', r.of) || {}).about || '' : (r.space.people === 1 ? Tx('SayWhatThe1PersonOfSeesHere3y5t', "What the 1 person of {} sees here", r.space.name) : Tx('SayWhatThePeopleOfSeeHere7kz4', "What the {} people of {} see here", n(r.space.people), r.space.name)) + (r.space.mine === 'admin' ? '. ' + Tx('SayYouRunItYouKeepTheMenuYouHaveAndWhatThisAdds52x5', "You run it: you keep the menu you have, and what this adds comes after") : '');
     };
     const drawFoot = () => { const many = past.length, on = dirty();
       for (const b of d.querySelectorAll('[data-lmsave]')) b.disabled = !on; for (const b of d.querySelectorAll('.lmreset')) { b.hidden = isStd(); b.querySelector('small').textContent = changed$(); }
@@ -119,7 +118,7 @@
       fresh = x.key; change({ list: [...now.list.slice(0, at), { key: x.key, name: x.name, cover: x.cover, pin: x.pin, app: x.app, in: x.in, self: x.self, own: true }, ...now.list.slice(at)] }, Tx('SayIsInTheMenu0fyo', "{} is in the menu", x.name));
       const li = $d('.lmnew'); if (li) li.scrollIntoView({ block: 'nearest' }); setTimeout(() => { if (fresh === x.key) fresh = ''; }, 2600);
     };
-    const drop = x => { if (x && !x.held && !x.stays) change({ list: now.list.filter(y => y !== x) }, Tx('SayIsOutOfTheMenu6v5e', "{} is out of the menu", x.name)); };
+    const drop = x => { if (x && !x.held) change({ list: now.list.filter(y => y !== x) }, Tx('SayIsOutOfTheMenu6v5e', "{} is out of the menu", x.name)); };
     // an entry opened by an app, or by itself (no app): the same intent or entity, under the picture of what opens it
     const opened = (x, a) => a ? { ...x, key: itself(x) + ' @' + a.handle, app: a.handle, in: a.name, cover: a.cover, self: x.app ? x.self : x.cover } : { ...x, key: itself(x), app: undefined, in: undefined, cover: x.app ? x.self : x.cover };
     // which apps can open one, asked of the server once for each
@@ -138,7 +137,7 @@
       waysBox.key = to.key; change({ list: now.list.map(y => (y === x ? to : y)) }, to.app ? Tx('SayOpensIn56wc', "{} opens in {}", to.name, to.in) : Tx('SayOpensItsOwnPage3t5z', "{} opens its own page", to.name)); waysShut(true); };
     // an app that waits for what it opens was given it: it stands in the menu with that, in the place of the same intent where that is there
     async function given(x) { const a = asks, can = await fitsOf(x); if (!can || asks !== a) return; if (!can.has(low(a.handle))) return say(Tx('SayDoesNotOpen3nho', "{} does not open {}", a.name, x.name));
-      const to = opened(x, a), had = inIt(to.key); asks = null; find = ''; hits = []; $d('[data-lmfind]').value = ''; if (had && (had.stays && had.pin === 'entity' || low(had.key) === low(to.key))) return draw(); if (had) change({ list: now.list.map(y => (y === had ? { ...opened(had, a) } : y)) }, Tx('SayOpensIn56wc', "{} opens in {}", to.name, a.name)); else put(to); }
+      const to = opened(x, a), had = inIt(to.key); asks = null; find = ''; hits = []; $d('[data-lmfind]').value = ''; if (had && low(had.key) === low(to.key)) return draw(); if (had) change({ list: now.list.map(y => (y === had ? { ...opened(had, a) } : y)) }, Tx('SayOpensIn56wc', "{} opens in {}", to.name, a.name)); else put(to); }
     const turnW = (key, on) => { const w = now.widgets.find(x => x.key === key); if (!w || w.on === on) return; const rest = now.widgets.filter(x => x !== w); change({ widgets: [...rest.filter(x => x.on), { ...w, on }, ...rest.filter(x => !x.on)] }, on ? Tx('SayIsOn8q5y', "{} is on", w.name) : Tx('SayIsOff40ax', "{} is off", w.name)); };      // the ones that are on come first, one just turned on last among them
     // what somebody else would have, asked of the server with the menu as it stands in the window
     async function look() { const mine = ++turn, body = as === 'space' ? (who ? 'space:' + who : '') : as === 'person' ? (who ? '@' + who : '') : as; if (as === 'it' || !body) { seen = null; return drawMenu(); }
@@ -147,8 +146,8 @@
     const leave = async () => !dirty() || await sure(Tx('SayLeaveWithoutSaving7pf4', "Leave without saving?"), Tx('SayLeave', "Leave"), past.length === 1 ? Tx('Say1ChangeToThisMenuIsNotSaved6jg2', "1 change to this menu is not saved.") : Tx('SayChangesToThisMenuAreNotSaved8g7m', "{} changes to this menu are not saved.", n(Math.max(1, past.length))));
     const shut = async () => { if (await leave()) d.close(); };
     async function turnTo(w) { if (!(await leave())) return drawHead(); const got = await bring(w); if (!got || got.error) { drawHead(); return say((got && got.error) || lost()); } take(got); say(''); drawHead(); draw(); }
-    // everything as it stands, as the server is told it. In a member's own menu, what they took out of the one underneath too, where they may
-    const all$ = () => ({ items: now.list.map(x => x.key), out: r.of === 'own' && r.may.out ? r.back.list.filter(x => !inIt(x.key)).map(x => x.key) : undefined, widgets: r.of === 'own' && !r.may.out ? undefined : now.widgets.map(w => [w.key, w.on]) });
+    // everything as it stands, as the server is told it. In a member's own menu, what they took out of the one underneath too
+    const all$ = () => ({ items: now.list.map(x => x.key), out: r.of === 'own' ? r.back.list.filter(x => !inIt(x.key)).map(x => x.key) : undefined, widgets: now.widgets.map(w => [w.key, w.on]) });
     async function done(body) { for (const b of d.querySelectorAll('[data-lmsave]')) b.disabled = true; if (body.reset) d.close();      // a reset closes the window at once, with nothing in it left to put right; a menu that is saved closes it once the server has it
       const got = await post('/api/leftmenu', { of: r.of, space: r.space && r.space.handle, site: on$, ...body }).catch(() => null); if (!got || !got.ok) { const why = (got && got.error) || lost(); if (body.reset) return toast(why); drawFoot(); return say(why); }
       if (d.open) d.close(); if (got.menu) ME.menu = got.menu; else { const [me, site] = await Promise.all([get('/api/me').catch(() => null), get('/site.json').catch(() => null)]); if (me && me.entity) ME = me.entity; if (site) SITE.menu = site.menu; }
@@ -220,4 +219,4 @@
     const fit = () => drawLib(); addEventListener('resize', fit); d.addEventListener('close', () => { sorter.end(); endCarry(); removeEventListener('resize', fit); d.remove(); });
   }
   // the cog, for whoever may change a menu here; and the line about a site's left menu in its settings, which opens the window on that site's
-  document.addEventListener('click', e => { const b = e.target.closest('[data-mymenu]'); if (!b) return; e.preventDefault(); if (b.dataset.mymenu) menuEdit({ of: 'site', site: b.dataset.mymenu }); else if (menuMine()) menuEdit(); });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-mymenu]'); if (!b) return; e.preventDefault(); if (b.dataset.mymenu) menuEdit({ of: 'site', site: b.dataset.mymenu }); else if (menuMay('any')) menuEdit(); });

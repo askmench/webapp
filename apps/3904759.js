@@ -11,7 +11,7 @@
 //     @LeftMenuFrame     ->  the parts that stand around every menu (FRAME), each with the app that stands there under it
 //
 // An app of a menu is placed under it, as anything is placed under a list. An intent or an entity is pinned there, by a link of the type
-// @Pin, as a site pins an intent on its home. In a member's own everything is pinned, an app too, but for its widgets: any member pins
+// @Pin, as a site pins an intent on its home. In a member's own everything is pinned, an app too, but for its widgets: a member pins
 // anything, and that places nothing anywhere. A pin of theirs is on no list of what it is on, and their menu in no list of what they made (`unlisted`).
 //
 // A widget is a few lines of something, after the entries of the menu. Which there are is @LeftMenuWidgets': any entity that stands under it, and any
@@ -32,9 +32,10 @@
 // Which menu somebody has on a site: the closest, whole. Their space's, or that of the space above it; the site's; everyone's. A
 // menu with no entry under it says nothing of the entries, and a widget a menu does not name is as the next one has it.
 //
-// And over it, what they changed themselves. A member's own menu is no copy: it holds what they pinned, where they put things and,
-// for who may, what they took out, so an entry the site adds or drops later reaches them as well. One they pinned stays whatever the
-// site does; with no number it comes last, before their profile.
+// And over it, what they changed themselves, for whoever was given their own menu to change (@MayChangeTheirWholeMenu, rights.js).
+// What anybody else once changed is kept and not followed, and counts again when they may. A member's own menu is no copy: it holds what they pinned, where
+// they put things and what they took out, so an entry the site adds or drops later reaches them as well. One they pinned stays whatever the site does; with
+// no number it comes last, before their profile.
 //
 // The menu of a space is had by the people in it. In several spaces they have the menus of all, joined, the
 // first space's on top; where one of those spaces stands above another, the one under counts, which is closer to them. Whoever
@@ -48,7 +49,7 @@
 'use strict';
 const mench = require('../interactions'), { picture } = require('./3898679.pictures');
 const born = require('../born');
-const { made } = require('../memory'), { opens: given } = require('../rights');
+const { made } = require('../memory'), { opens: given, refused } = require('../rights');
 const listOrder = require('../listorder');      // the one order of a list on Mench, as its followers are shown
 const spaces = require('../spaces'), terms = require('./7780728'), { calledBy } = require('./7697939');
 const together = require('../together');
@@ -272,7 +273,7 @@ function ofSpaces(p, how, T, has) {
      pins                 what an intent or an entity in a menu opens on (apps/3904759.pins.js)
      opens(me, app)  may they open an app under a superpower?     boss(me)  may they change any menu?     may(step, me)  is a step open to them (`rights`)?     runs(me, site)  do they run this site?     as(id)  a member by their number, with what they were given */
 module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Map(), intents = async () => [], placed = async () => [], able = async () => true, intentOf = async () => null, bare: bareOf = async () => new Set(), pins, opens: opensTo = given, openTo = async () => false, boss, may, runs = async () => false, as: member = async id => ({ id }), moved = () => {}, log = () => {} }) => {
-  const { Say } = pub, bare = h => String(h || '').trim().replace(/^[@#]/, '').toLowerCase(), byId = async () => new Map((await offer()).map(a => [a.id, a]));
+  const { Say, Refuse } = pub, bare = h => String(h || '').trim().replace(/^[@#]/, '').toLowerCase(), byId = async () => new Map((await offer()).map(a => [a.id, a]));
   const here = site => made('the left menus of site ' + N(site.id), () => onSite(q, N(site.id)), { of: [site.id] }), mineOn = (site, me) => made('the left menu of ' + N(me.id) + ' on ' + N(site.id), () => ofMember(q, site.id, me.id), { of: [me.id] });      // (an intent pinned in one says which was saved last)
   const stand = async me => (me && me.id ? spaces.stand(await spaces.now(), N(me.id)) : null), numbered = l => l.map((r, i) => ({ ...r, num: i + 1 }));
   const everyone = async () => numbered((await offer()).filter(a => a.everyone).sort((a, b) => a.everyone - b.everyone).map(a => ({ what: 'app', of: a.id, by: 0, says: '' })));
@@ -307,16 +308,16 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
   }
 
   /* The menu somebody has on a site.
-       who      { me: null for a visitor, how: how they stand in the spaces, own: may they take entries out and choose widgets, eyes: who looks, where that is somebody else,
-                  looks: whose widgets, where it is another who chooses among them; short: without the widgets that are intents, where nobody is told of them }
+       who      { me: null for a visitor, how: how they stand in the spaces, own: may they change their own, so that what they changed of it counts, eyes: who looks, where that is
+                  somebody else, looks: whose widgets, where it is another who chooses among them; short: without the widgets that are intents, where nobody is told of them }
        instead  a menu as it would be saved, to say what it does before it is written: { kind, space, rows, widgets, told: true }
      { from: 'space' | 'site' | 'everyone', rows, mine: what they changed of it, given: the spaces' menus it is made of, added: those of the spaces they run that added to it, widgets } */
   async function has(site, { me = null, how = null, own = false, eyes = undefined, looks = me, short = false }, instead = null) {
     const at = await here(site), is = k => !!instead && instead.kind === k, kept$ = is('space') ? new Map([...at.spaces, [instead.space, instead]]) : at.spaces, p = kept$.size && how ? await spaces.now() : null;
-    const [S, M, ...rest] = await whole([is('site') ? instead : at.site, me && me !== 'all' && me.id ? await mineOn(site, me) : null, ...(p ? kept$.values() : [])], me === 'all' ? null : me, eyes), T = new Map(p ? [...kept$.keys()].map((id, i) => [id, rest[i]]) : []);
-    const { base: given, more } = p ? ofSpaces(p, how, T, m => m.rows.length > 0) : { base: [], more: [] }, turned = p ? ofSpaces(p, how, T, m => m.widgets.size > 0).base : [], w = layered(short ? await widgets(q) : await every(looks, eyes), [S && S.widgets, ...turned.map(m => m.widgets).reverse(), own && M && M.widgets]);
+    const [S, M, ...rest] = await whole([is('site') ? instead : at.site, own && me && me !== 'all' && me.id ? await mineOn(site, me) : null, ...(p ? kept$.values() : [])], me === 'all' ? null : me, eyes), T = new Map(p ? [...kept$.keys()].map((id, i) => [id, rest[i]]) : []);
+    const { base: given, more } = p ? ofSpaces(p, how, T, m => m.rows.length > 0) : { base: [], more: [] }, turned = p ? ofSpaces(p, how, T, m => m.widgets.size > 0).base : [], w = layered(short ? await widgets(q) : await every(looks, eyes), [S && S.widgets, ...turned.map(m => m.widgets).reverse(), M && M.widgets]);
     const [from, rows] = given.length ? ['space', joined(given.map(m => m.rows))] : S && S.rows.length ? ['site', S.rows] : ['everyone', await everyone()], all = joined([rows, ...more.map(m => m.rows)]);
-    return { from, rows: all, mine: M ? M.rows.filter(r => own || r.says !== 'out') : [], given, added: all.length > rows.length ? more : [], widgets: w };
+    return { from, rows: all, mine: M ? M.rows : [], given, added: all.length > rows.length ? more : [], widgets: w };
   }
   // its entries as they are drawn, with what they changed of it over it
   async function entries(h, me) { const base = await drawn(h.rows, me); return h.mine.length ? merged(base, h.mine, await drawn(h.mine.filter(r => !r.says), me)) : base; }
@@ -327,11 +328,11 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
     const h = await has(site, { me: 'all', short: true });
     return { list: h.from === 'site' ? (await drawn(h.rows, 'all')).map(sent) : undefined, foot: h.widgets.some(w => w.born === 'whotofollow' && w.on) || undefined };
   }
-  // Of a member's: `list` where theirs is not the site's, each entry they pinned saying `own`, and what they may change here: `out`, taking entries out; `any`, more than their own pins and order. `foot`: the widgets that are on for them
+  // Of a member's: `list` where theirs is not the site's, each entry they pinned saying `own`, and what they may change here: `own`, their own menu; `any`, that one, the site's or a space's. `foot`: the widgets that are on for them
   async function ofMine(site, me) {
     if (!me || me.viaKey) return {};
     const r = await rights(site, me), h = await has(site, { me, how: await stand(me), own: r.own, short: true }), list = await entries(h, me), some = (await offer()).some(a => a.kept && h.rows.some(x => x.of === a.id));
-    return { may: { out: r.own || undefined, any: r.own || r.site || r.spaces.size > 0 || undefined }, from: h.from, mine: h.mine.length > 0 || undefined, foot: h.widgets.filter(w => w.on).map(w => w.born), list: h.mine.length || h.from === 'space' || h.added.length || some ? list.map(sent) : undefined };
+    return { may: { own: r.own || undefined, any: r.own || r.site || r.spaces.size > 0 || undefined }, from: h.from, mine: h.mine.length > 0 || undefined, foot: h.widgets.filter(w => w.on).map(w => w.born), list: h.mine.length || h.from === 'space' || h.added.length || some ? list.map(sent) : undefined };
   }
   // the widgets a member has, in order, each on or off
   const widgetsOf = async (site, me) => (await has(site, { me, how: await stand(me), own: (await rights(site, me)).own })).widgets;
@@ -353,20 +354,21 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
     if (x.what !== 'app' && !x.by && !had.some(h => same(h, x)) && (await bareOf(x.what, [x.of])).size) throw new Say(Sx('SayHasNoPageOfItsOwnSoItCannotBeInALeftMenu5g6f', "{} has no page of its own, so it cannot be in {a left menu}", x.said));
   }
   const TOO_MANY = (x, most) => new Say(x.what === 'app' ? Sx('SayAMenuHoldsAppsAtTheMost4lkq', "A menu holds {} {apps} at the most", most) : Sx('SayAMenuHoldsPinsAtTheMost4v9u', "A menu holds {} pins at the most", most));
-  /* { add, num } or { remove }, in words. What is pinned comes last, before their profile, until they sort it, or at `num` where it is put back. Unpinned,
-     one the menu has besides stays in it, unless they may take entries out: then it is out. What comes back is the menu as the page
-     draws it, and `num`, the place of what was unpinned. */
+  /* { add, num } or { remove }, in words, for whoever may change their own menu. What is pinned comes last, before their profile, until they sort it, or at `num`
+     where it is put back. What is unpinned is out, also where the menu underneath has it. What comes back is the menu as the page draws it, and `num`, the
+     place of what was unpinned. */
   async function pin(site, me, body = {}) {
     if (!me || me.viaKey) throw SIGN_IN();
-    const add = !!body.add, x = await named(me, add ? body.add : body.remove), r = await rights(site, me), h = await has(site, { me, how: await stand(me), own: r.own }), stands$ = (await drawn(h.rows, me)).some(e => same(e.row, x)), put = /^\d{1,3}$/.test(String(body.num ?? '')) ? N(body.num) || null : null; let was = null;
+    if (!(await rights(site, me)).own) throw NOT_GIVEN();
+    const add = !!body.add, x = await named(me, add ? body.add : body.remove), h = await has(site, { me, how: await stand(me), own: true }), stands$ = (await drawn(h.rows, me)).some(e => same(e.row, x)), put = /^\d{1,3}$/.test(String(body.num ?? '')) ? N(body.num) || null : null; let was = null;
     if (add) await opens(x, me);
     const interactions = await together(pool, async run => {
       const now = await nowOf(run, 'own', site, me), had = now.rows.find(y => same(y, x)), rest = now.rows.filter(y => y !== had), kind = y => (y.what === 'app') === (x.what === 'app'), most = x.what === 'app' ? MAY.entries : MAY.pins; if (!now.kind) throw NOT_YET();
       if (add) { if ((had && !had.says) || (stands$ && (!had || had.says === 'place'))) return 0;
         if (!stands$ && rest.filter(y => !y.says && kind(y)).length >= most) throw TOO_MANY(x, most); }
-      else if (had && had.says === 'out' ? true : stands$ && r.own ? false : !had || had.says) return 0;
+      else if (had && had.says === 'out' ? true : stands$ ? false : !had || had.says) return 0;
       if (had) was = had.num;
-      const one = say => [{ what: x.what, of: x.of, by: x.by, says: say, num: add ? put : null }], next = add ? (stands$ ? [] : one('')) : stands$ && r.own ? one('out') : [];
+      const one = say => [{ what: x.what, of: x.of, by: x.by, says: say, num: add ? put : null }], next = add ? (stands$ ? [] : one('')) : stands$ ? one('out') : [];
       return (await write(run, { domain: site.id, by: me.id, kind: 'own', site, whose: me, rows: [...rest, ...next], freeHandle, now })).interactions;
     });
     if (interactions) moved();
@@ -374,19 +376,20 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
   }
 
   /* ---------- the window that changes one (apps/7661209.page.js) ---------- */
-  /* Which menus a member may change on a site: { boss, mine: their own pins and order, own: all of their own, site: true or false, spaces: Set of ids }.
-     Every signed-in member pins and sorts in their own. Whoever may take @MayChangeMenus changes any; and each step below it opens what is theirs to
-     change: `own`, taking entries out of their own menu and choosing its widgets; `space`, the menu of a space they run; `site`, that of a site they run. */
+  /* Which menus a member may change on a site: { boss, own: their own, site: true or false, spaces: Set of ids }. Whoever may take @MayChangeMenus changes any;
+     and each step below it is given by itself: `own`, their own menu, what they pin in it, its order, what is out of it and its widgets; `space`, the menu of
+     a space they run; `site`, that of a site they run. Whoever was given none has the menu others made. */
   async function rights(site, me) {
-    if (!me || me.viaKey) return { boss: false, mine: false, own: false, site: false, spaces: new Set() };
-    if (await boss(me)) return { boss: true, mine: true, own: true, site: true, spaces: new Set((await spaces.now()).byId.keys()) };
-    return { boss: false, mine: true, own: may('own', me), site: may('site', me) && await runs(me, site), spaces: may('space', me) ? (await stand(me)).runs : new Set() };
+    if (!me || me.viaKey) return { boss: false, own: false, site: false, spaces: new Set() };
+    if (await boss(me)) return { boss: true, own: true, site: true, spaces: new Set((await spaces.now()).byId.keys()) };
+    return { boss: false, own: may('own', me), site: may('site', me) && await runs(me, site), spaces: may('space', me) ? (await stand(me)).runs : new Set() };
   }
-  const NOT = () => new Say(Sx('SayThisMenuIsNotYoursToChange', "This menu is not yours to change"));
+  const NOT = () => new Say(Sx('SayThisMenuIsNotYoursToChange', "This menu is not yours to change")), NOT_GIVEN = () => new Refuse(refused());
   // the menu that is asked for: { kind, whose: the space, menu: as it is kept, r: their rights, p: the spaces, can: the member; in a site's or a space's, as who may open any app where they may change any menu }
   async function asked(site, me, body) {
     if (!me || me.viaKey) throw SIGN_IN();
     const r = await rights(site, me), p = await spaces.now(), kind = ['site', 'space'].includes(body.of) ? body.of : 'own', whose = kind === 'space' && body.space ? spaces.find(p, body.space) : null;
+    if (kind === 'own' && !r.own) throw NOT_GIVEN();
     if (kind === 'space' ? !whose || !r.spaces.has(whose.id) : kind === 'site' && !r.site) throw NOT();
     const at = await here(site), menu = kind === 'own' ? await mineOn(site, me) : (kind === 'site' ? at.site : at.spaces.get(whose.id));
     return { kind, whose, r, p, can: kind === 'own' || !r.boss ? me : { ...me, admin: true }, menu: menu || { entity: null, rows: [], widgets: new Map() } };
@@ -401,19 +404,20 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
   const kinds = () => made('the kinds of apps', async () => { const id = await born.idOf(q, 'AppKinds').catch(() => 0); return !id ? [] : (await mench.links(q, { with: { u: 'entity_out' }, entity_in: id, entity_type: INCLUDE, alone: true }, `u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, ARRAY(SELECT a.entity_out FROM mench.active_links a WHERE a.entity_in = u.id AND a.entity_type = ${INCLUDE} AND a.entity_out IS NOT NULL AND ${LIVE('a')} ORDER BY ${listOrder.UNDER('a')}) AS apps`, listOrder.UNDER('l'))).map(k => ({ ...k, apps: (k.apps || []).map(N) })); });
   // an entry as the window has it. `app`: the handle of the app that opens it, `in`: what that app is called, `self`: the picture of what it opens
   const one = e => ({ key: e.key, name: e.name, cover: e.cover, pin: e.pin, app: e.app, in: e.by, self: e.self, own: e.own });
+  // the one the cog opens on, which names none: their own, or the first that is theirs to change
+  const first$ = async (site, me) => { const r = await rights(site, me), [t] = r.own || r.site ? [] : [...treeOf(await spaces.now(), r.spaces)].map(x => x[0]); return t ? { of: 'space', space: t.handle } : { of: r.own || !r.site ? 'own' : 'site' }; };
   // What the window opens with, and turns to when another menu is chosen in it
   async function open(site, me, body = {}) {
-    const at = await asked(site, me, body), { kind, whose, r, p, can } = at, next = await back(site, me, at), [menu] = await whole([at.menu], me), apps = await byId(), T = (await here(site)).spaces, own = kind === 'own';
+    const at = await asked(site, me, body.of ? body : await first$(site, me)), { kind, whose, r, p, can } = at, next = await back(site, me, at), [menu] = await whole([at.menu], me), apps = await byId(), T = (await here(site)).spaces, own = kind === 'own';
     const reader = own ? me : 'all', held = e => !!e.gated && !(own ? opensTo(me, e.gated) : r.boss), said = t => ({ handle: t.handle, name: t.name, cover: t.cover, people: t.people.size }), base = await drawn(next.rows, reader);
-    const list = own ? merged(base, menu.rows.filter(x => r.own || x.says !== 'out'), await drawn(menu.rows.filter(x => !x.says), reader)) : menu.rows.length ? await drawn(menu.rows, reader) : base;
+    const list = own ? merged(base, menu.rows, await drawn(menu.rows.filter(x => !x.says), reader)) : menu.rows.length ? await drawn(menu.rows, reader) : base;
     const there = new Set(menu.rows.filter(x => x.what === 'app').map(x => x.of)), shut = await shutTo(can), mine = [...apps.values()].filter(a => there.has(a.id) || (a.offered && shows(a, can, shut))), openers = await pins.openers(can);
     const inKind = new Map([...openers.filter(a => a.asks), ...mine].map(a => [a.id, a.handle]));      // an app that only opens on something (Documents, Slide) stands in its kind too
-    // in their own menu one the menu underneath has stays, for who may not take entries out; in another's, an app under a superpower
-    const window$ = e => ({ ...one(e), stays: (own && !r.own && !e.own) || undefined, held: (!own && held(e)) || undefined });
+    const window$ = e => ({ ...one(e), held: (!own && held(e)) || undefined });      // (held: in a menu of others, an app under a superpower they were not given stays where it is)
     return { ok: true, of: kind, space: whose ? { ...said(whose), mine: whose.people.get(N(me.id)) } : undefined, site: { handle: site.handle, name: site.name || site.host, host: site.host || '', cover: site.logo || '' }, saved: menu.rows.length > 0 || menu.widgets.size > 0 || undefined, entity: menu.entity ? menu.entity.handle : undefined,
-      list: list.map(window$), widgets: own && !r.own ? [] : await Promise.all(layered(next.widgets, [menu.widgets]).map(async w => ({ key: w.key, name: w.name, cover: w.cover, about: w.about, on: w.on, view: (await able(w)) ? undefined : false }))),
+      list: list.map(window$), widgets: await Promise.all(layered(next.widgets, [menu.widgets]).map(async w => ({ key: w.key, name: w.name, cover: w.cover, about: w.about, on: w.on, view: (await able(w)) ? undefined : false }))),
       back: { from: next.from, space: next.space ? next.space.name : undefined, list: base.map(window$), widgets: next.widgets.map(w => [w.key, w.on]) },
-      may: { out: r.own, site: r.site, spaces: [...treeOf(p, r.spaces)].map(([t, deep]) => ({ ...said(t), deep, has: (T.has(t.id) && T.get(t.id).rows.length > 0) || undefined })) }, openers: openers.map(({ id, ...a }) => a),
+      may: { own: r.own, site: r.site, spaces: [...treeOf(p, r.spaces)].map(([t, deep]) => ({ ...said(t), deep, has: (T.has(t.id) && T.get(t.id).rows.length > 0) || undefined })) }, openers: openers.map(({ id, ...a }) => a),
       apps: mine.map(a => ({ handle: a.handle, name: a.name, cover: a.cover, about: a.about || '', gated: a.gated || undefined, hidden: a.hidden || undefined, held: held(a) || undefined })), kinds: (await kinds()).map(k => ({ handle: k.handle, name: k.name, apps: k.apps.map(id => inKind.get(id)).filter(Boolean) })), most: MAY.entries, pinsMost: MAY.pins };
   }
   // the spaces they may give a menu, as the tree has them, each with how deep it stands there
@@ -434,10 +438,10 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
       await opens(x, can, menu.rows); rows.push({ what: x.what, of: x.of, by: x.by, says: '', hashtag: x.hashtag, title: x.title, cover: x.cover });
     }
     if (kind !== 'own' && !r.boss) menu.rows.forEach((x, i) => { if (x.what === 'app' && gated(x.of)) rows.splice(Math.min(i, rows.length), 0, { what: 'app', of: x.of, by: 0, says: '' }); });
-    const outs = kind === 'own' && r.own && !Array.isArray(body.out) ? menu.rows.filter(x => x.says === 'out' && !rows.some(y => same(y, x))) : [];
-    if (kind === 'own' && r.own) for (const text of lines(body.out)) { const x = await named(can, text, apps).catch(() => null); if (x && !rows.some(y => same(y, x))) outs.push({ what: x.what, of: x.of, by: x.by }); }
+    const outs = kind === 'own' && !Array.isArray(body.out) ? menu.rows.filter(x => x.says === 'out' && !rows.some(y => same(y, x))) : [];
+    if (kind === 'own') for (const text of lines(body.out)) { const x = await named(can, text, apps).catch(() => null); if (x && !rows.some(y => same(y, x))) outs.push({ what: x.what, of: x.of, by: x.by }); }
     const keyed = t => { const k = String(t || '').trim().toLowerCase(); return /^[@#]/.test(k) ? k : '@' + k; }, state = (w, on) => ({ id: w.id, intent: w.intent, on }), said = (Array.isArray(body.widgets) ? body.widgets : []).slice(0, 200).map(w => ({ w: feet.find(x => x.key.toLowerCase() === keyed(w && w[0])), on: !!(w && w[1]) })).filter((x, i, l) => x.w && l.findIndex(y => y.w === x.w) === i).map(x => state(x.w, x.on));
-    return { rows, outs, states: !Array.isArray(body.widgets) || (kind === 'own' && !r.own) ? null : [...said, ...feet.filter(w => !said.some(x => x.id === w.id)).map(w => state(w, w.on))] };
+    return { rows, outs, states: !Array.isArray(body.widgets) ? null : [...said, ...feet.filter(w => !said.some(x => x.id === w.id)).map(w => state(w, w.on))] };
   }
   // what somebody puts in a menu has an end. In a member's own only what they pinned counts, and not what the menu underneath (`base`) has besides
   const few = (rows, base) => { for (const [app, most] of [[true, MAY.entries], [false, MAY.pins]]) if (rows.filter(x => (x.what === 'app') === app && !base.some(b => same(b, x))).length > most) throw TOO_MANY({ what: app ? 'app' : '' }, most); };

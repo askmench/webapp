@@ -206,8 +206,8 @@ button.fv:hover > .ic, button.fv:hover > i { opacity: .9; }
   .mhead .brand { padding: 4px 0; font-size: 22px; }
   .head { top: 50px; }                                       /* a page's own title bar stays under the logo */
   body.at-home .mhead { display: none; } body.at-home .head { top: 0; }
-  /* The bar at the foot is the left menu. First the plus that writes an intent, a filled circle so it is not taken for an
-     entry, then the member's own profile: both always there. Then the menu's entries in a strip that moves sideways: as
+  /* The bar at the foot is the left menu. First, for whoever has it, the plus that writes an intent, a filled circle so it is not taken for an
+     entry, then the member's own profile, always there. Then the menu's entries in a strip that moves sideways: as
      many as fit at 40 to 50px each, the last of them cut in half by the screen's edge, which says there is more: six and
      a half on a narrow phone, and more as the window widens (--shown). With few entries they share the strip. */
   .tabbar { display: flex; align-items: center; position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; background: var(--bg); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }

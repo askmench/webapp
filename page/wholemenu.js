@@ -38,7 +38,7 @@
     list.innerHTML = (rows.length ? '<div class="msgrid">' + rows.join('') + '</div>' : '') + (found.length ? '<div class="msfound">' + found.map(row).join('') + '</div>' : '')
       + (w ? '<div class="msfound">' + row({ href: searchAt(typed), pic: icon('search'), name: Tx('SaySearchFor5m40', "Search for “{}”", typed) }) + '</div>' : '');
     const first = w && list.querySelector('a'); if (first) first.classList.add('first');      // where Enter goes
-    s.querySelector('.msgear').hidden = !menuMine(); list.scrollTop = w ? 0 : top; menuPaint(); wholeEdge();
+    s.querySelector('.msgear').hidden = !menuMay('any'); list.scrollTop = w ? 0 : top; menuPaint(); wholeEdge();
   }
   // an edge with more past it fades, as in the menu of a wide window
   const wholeEdge = () => { const l = $('mslist'); if (!l) return; l.classList.toggle('over', l.scrollTop > 4); l.classList.toggle('under', l.scrollTop + l.clientHeight < l.scrollHeight - 4); };

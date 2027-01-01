@@ -2360,7 +2360,7 @@ const menuHolds = () => made('what a left menu can hold', async () => {
 });
 // The apps that are tabs of another, each with the one that stands for it: whoever had Payroll in their menu has Operations in its place
 const menuTabs = () => made('the apps that stand for their tabs', async () => { const tabs = drawn().filter(overOf), ids = await born.idsOf(q, [...new Set([...tabs, ...tabs.map(overOf)])]); return new Map(tabs.map(b => [Number(ids[b]) || 0, Number(ids[overOf(b)]) || 0])); });
-// Every signed-in member pins and sorts. Whoever may take @MayChangeMenus changes any menu; the three steps below it are key actions of their own (rights.js)
+// Whoever may take @MayChangeMenus changes any left menu; the three steps below it are key actions of their own (rights.js). Whoever was given none has the menu others made
 const MENU_STEPS = { own: 'MayChangeTheirWholeMenu', space: 'MayChangeTheirSpacesMenu', site: 'MayChangeTheirSitesMenu' };
 // an intent has no picture of its own: a hashtag, or the picture of the AI model it references
 const { calledBy } = require('./apps/7697939');      // an intent by its hashtag, or by its title where that says nothing

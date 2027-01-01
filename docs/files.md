@@ -39,7 +39,7 @@ are its own. (`layout.test.js` fails where a file says nobody's number, and wher
   `apps/5734145.js`.
 - `zones.js` what day it is, and what time, where a space works and where a home stands: a space's own time zone (chosen in Spaces), else that of the one above
   it, else the site's (`@SpaceTimeZone`); a home's own before any of them. Whatever asks for today, for a month or for when a period began asks it, and none types a city.
-- `rights.js` who may take a key action of the site: what only some members may do is an entity under `@KeyActions`, whoever an administrator placed under it may
+- `rights.js` who may take a key action of the site: what only some members may do is an entity under `@KeyActions`, whoever an administrator placed under it, or under a superpower that stands under it, may
   do it, and an administrator may do them all. Every gate asks it, `may(me, 'MayMergeEntities')` on the server and `given('MayMergeEntities')` on the page, and none asks for an
   administrator by itself. How: `#LetOnlySomeMembersDoAThing`.
 - `given.js` who runs an intent, `_@` (Admin Entity), and reads it whatever it says of who may; and who its work is given to, `+@` (Entity Include), or `_@` as a task was given before `@TaskAdministrators` stood on Mench. Whoever gives a task writes `now.mark`; whoever asks who has one asks `works` or `WORKS`. No intent names its own writer as its admin.

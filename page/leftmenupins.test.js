@@ -7,19 +7,19 @@ const code = fs.readFileSync(path.join(__dirname, 'leftmenupins.js'), 'utf8');
 let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 // the part as it runs in the page, over a menu of these entries; `box` gives what it says and what it hands to the sorter
-const page = (list, { out = false, place = {} } = {}) => {
-  const box = { ME: { id: 7, menu: { may: { out } } }, chromeMenu: { list }, sorter: null, posts: [], menuMine: () => true, wdg: { at: '' }, menuDraw: () => {}, chromeAt: '', menuNums: () => {}, toast: () => {}, Tx: (h, t) => t, menuEdit: () => {}, setTimeout: () => {},
+const page = (list, { own = true, place = {} } = {}) => {
+  const box = { ME: { id: 7 }, chromeMenu: { list }, sorter: null, posts: [], menuMay: k => k === 'own' && own, wdg: { at: '' }, menuDraw: () => {}, chromeAt: '', menuNums: () => {}, toast: () => {}, Tx: (h, t) => t, menuEdit: () => {}, setTimeout: () => {},
     post: async (to, body) => { box.posts.push([to, body]); return { ok: true, menu: { may: {}, list: [] }, name: 'x' }; }, $: id => place[id], document: { querySelector: s => place[s], querySelectorAll: () => [] }, rowSorter: (root, o) => { box.sorter = o; } };
   vm.createContext(box); vm.runInContext(code + ';this.key = menuKey; this.can = pinCan; this.go = pinDo; this.edge = navEdge;', box); return box;
 };
 const LIST = [{ born: 'search', handle: 'Search', name: 'Search' }, { pin: 'intent', hashtag: 'about', app: 'Documents' }, { pin: 'entity', handle: 'Omar', own: true }, { pin: 'intent', hashtag: 'Towels', own: true }, { pin: 'entity', handle: 'Deck', app: 'Tasks', own: true }];
 
-test('what is not in the menu can be pinned, what one pinned unpinned, and what the site put there is offered neither, but to who may take entries out', () => {
+test('what is not in the menu can be pinned, and what is, taken out of it, whoever put it there; and neither is offered to somebody whose menu is not theirs to change', () => {
   const p = page(LIST), can = c => p.can(c);
-  assert.deepStrictEqual([can({ intent: 'Roof' }), can({ entity: 'Lena' }), can({ entity: 'omar' }), can({ intent: '#towels' }), can({ entity: '@Search' }), can({ intent: 'About' })], ['pin', 'pin', 'unpin', 'unpin', '', '']);
+  assert.deepStrictEqual([can({ intent: 'Roof' }), can({ entity: 'Lena' }), can({ entity: 'omar' }), can({ intent: '#towels' }), can({ entity: '@Search' }), can({ intent: 'About' })], ['pin', 'pin', 'unpin', 'unpin', 'unpin', 'unpin']);
   assert.strictEqual(can({ entity: 'Deck' }), 'pin', 'an app that opens an entity is not the entity\'s own page'); assert.deepStrictEqual([can({ entity: 'Guesty', bare: 1 }), can({ intent: 'AnswerAGuest', bare: '1' })], ['', ''], 'a connector and a skill have nothing to open');
   assert.strictEqual(can({ entity: 'about' }), 'pin', 'an intent was taken for an entity of the same name');
-  const b = page(LIST, { out: true }); assert.deepStrictEqual([b.can({ entity: 'Search' }), b.can({ intent: 'about' })], ['unpin', 'unpin']);
+  const b = page(LIST, { own: false }); assert.deepStrictEqual([b.can({ entity: 'Lena' }), b.can({ intent: 'Roof' }), b.can({ entity: 'Omar' }), b.can({ entity: 'Search' }), b.sorter.can(), p.sorter.can()], ['', '', '', '', false, true]);
   assert.strictEqual(page(undefined).can({ entity: 'Omar' }), 'pin', 'a page with no menu yet');
 });
 

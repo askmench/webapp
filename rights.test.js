@@ -50,7 +50,7 @@ async function onADatabase(url) {
     const entity = (h, by = ENTITY) => add(by, ENTITY, { v: '@' + h + '\nx\n' + h + '\nabout ' + h }), under = (by, up, one, num) => add(by, INCLUDE, { ui: up, uo: one, num });
     const [powers, list, apps, hidden] = [await entity('Superpowers'), await entity('KeyActions'), await entity('apps'), await entity('PrivateValues')], ideation = await entity('SuperpowerOfIdeation'), history = await entity('history');
     const [read, merge] = [await entity('MayReadHistory'), await entity('MayMergeEntities')], [boss, ana, bo, cy] = [await entity('boss'), await entity('ana'), await entity('bo'), await entity('cy')];
-    await under(ENTITY, powers, ideation); await under(ENTITY, powers, list); await under(ENTITY, list, merge, 2); await under(ENTITY, list, read, 1); await under(ENTITY, apps, history); await under(ENTITY, ideation, boss);
+    await under(ENTITY, powers, ideation, 1); await under(ENTITY, powers, list); await under(ENTITY, list, merge, 2); await under(ENTITY, list, read, 1); await under(ENTITY, apps, history); await under(ENTITY, ideation, boss);
     const admins = new Set([boss]), rights = make({ q, admins, realPeople: async ids => ({ human: new Set(ids.filter(id => [boss, ana, bo, cy].includes(id))) }) });
     assert.deepStrictEqual(await rights.given(ana), {}, 'nothing given yet');
     await under(boss, read, history); const gave = await under(boss, read, ana); await under(bo, merge, bo);      // what bo wrote himself gives him nothing
@@ -72,6 +72,21 @@ async function onADatabase(url) {
     await add(boss, 44395, { replaces: every }); assert.deepStrictEqual([await rights.everyone('MayMergeEntities'), await rights.of(cy)], [false, {}]);
     admins.clear(); assert.deepStrictEqual(await rights.given(ana), {}, 'what an administrator gave ends with their being one'); admins.add(boss);
     await add(boss, 44395, { replaces: gave }); assert.deepStrictEqual(await rights.given(ana), {}, 'taken back');
-    n += 2;
+    // a superpower for one thing: whoever an administrator placed under it may take each action it stands under, and opens what those open
+    const audit = await entity('SuperpowerOfAudit'), people = async () => { const r = await rights.list(); return [r.powers.map(p => [p.handle, !!p.all, p.people.map(x => x.handle), p.gives]), r.actions.map(a => [a.people.map(x => x.handle), a.from])]; };
+    await under(ENTITY, powers, audit, 2); const holds = await under(boss, audit, cy); await under(bo, audit, bo); await under(bo, read, audit);
+    assert.deepStrictEqual([await rights.given(cy), await rights.given(bo)], [{ powers: [], opens: [] }, {}], 'nobody but an administrator says what it gives, nor who holds it; and whoever holds one that gives nothing yet was given something all the same');
+    await under(boss, read, audit); assert.deepStrictEqual([await rights.given(cy), await rights.can(cy, 'MayReadHistory'), await rights.can(cy, 'MayMergeEntities'), await rights.canOpen(cy, 'history'), await rights.given(bo), await rights.given(ana)], [{ powers: ['mayreadhistory'], opens: ['history'] }, true, false, true, {}, {}]);
+    assert.deepStrictEqual([await rights.who('MayReadHistory'), await rights.who('MayMergeEntities')], [[boss, cy], [boss]], 'the superpower itself is nobody to write to');
+    assert.deepStrictEqual(await people(), [[['SuperpowerOfIdeation', true, ['boss'], []], ['SuperpowerOfAudit', false, ['cy'], [read]]], [[[], [audit]], [[], []]]], 'who has an action with a superpower was not given it by itself');
+    assert.deepStrictEqual([await rights.kept(q, audit), await rights.held(q, audit)], [true, true], 'who holds one is an administrator\'s to say');
+    // it opens the apps that stand under it, which are shut to everybody else; and everybody can be given it
+    const drive = await entity('drive'); await under(ENTITY, apps, drive); await under(boss, audit, drive); assert.deepStrictEqual((await rights.given(cy)).opens, ['history', 'drive']); assert.deepStrictEqual((await rights.list()).powers[1].apps.map(a => a.handle), ['drive']);
+    const whole = await under(boss, audit, HUMANS); assert.deepStrictEqual([await rights.everyone('MayReadHistory'), await rights.everyone('MayMergeEntities'), (await rights.of(ana)).powers, await rights.given(ana), (await rights.list()).powers[1].people.map(p => [p.handle, !!p.all])], [true, false, ['mayreadhistory'], {}, [['ActiveHumans', true], ['cy', false]]]); await add(boss, 44395, { replaces: whole });
+    // what it gives stands on, whoever administers the site now; who holds it does not
+    await under(ENTITY, powers, audit); admins.clear(); admins.add(ana); assert.deepStrictEqual(await rights.given(cy), {}); await under(ana, audit, cy); assert.deepStrictEqual(await rights.given(cy), { powers: [], opens: ['drive'] }, 'boss, who is no administrator now, said what it gives');
+    await q(`SELECT mench.append(12274, ${boss}, 12274, p_id => 2738, p_value => E'@MENCH\\n\\nMENCH')`); require('./born').forget(); assert.deepStrictEqual((await rights.given(cy)).powers, ['mayreadhistory'], 'whoever made this Mench says it for good'); admins.clear(); admins.add(boss);
+    await add(boss, 44395, { replaces: holds }); assert.deepStrictEqual(await rights.given(cy), {}, 'taken back');
+    n += 4;
   } finally { await pool.end(); }
 }

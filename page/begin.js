@@ -1,8 +1,8 @@
   // https://mench.com/@3898679 Interface
   /* The keys and the presses every page hears, and how a page begins: it is the last of the shared parts. */
   const busy = () => !!document.querySelector('dialog[open]');      // an editor or a question is on screen: the page under it stays where it is
-  /* The keys that open something: which opens what is said on Mench (LEGEND.keys, apps/3898679.keys.js). One by itself is heard where nothing is being typed, one with Cmd or Ctrl everywhere. New and New Entity open their
-     windows, as their buttons in the menu do, for whoever has those; a page that is open already gives the pointer to its line of search, where it has one; and anything else is gone to. */
+  /* The keys that open something: which opens what is said on Mench (LEGEND.keys, apps/3898679.keys.js). One by itself is heard where nothing is being typed, one with Cmd or Ctrl everywhere. New opens its
+     window for every member, whether or not its button is in their menu, and New Entity for whoever has its button there; a page that is open already gives the pointer to its line of search, where it has one; and anything else is gone to. */
   document.addEventListener('keydown', e => {
     if (busy() || e.altKey || !e.key) return;
     const key = (e.metaKey || e.ctrlKey ? 'cmd+' : '') + e.key.toLowerCase(), x = (LEGEND.keys || []).find(k => k.keys.includes(key)), t = document.activeElement; if (!x || (key.length === 1 && t && (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable))) return;

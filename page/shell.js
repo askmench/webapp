@@ -112,8 +112,8 @@
     designTry = { ...(designTry || {}), [o.kind]: o }; designOwn(); });
   document.addEventListener('close', e => { if (!designTry || e.target.id !== 'dlg') return; designTry = null;      // the editor itself, not a question asked over it
     setTimeout(async () => { const [me, site] = await Promise.all([get('/api/me').catch(() => null), get('/site.json').catch(() => null)]); if (me) ME = me.entity; if (site && site.design !== undefined) SITE.design = site.design; designOwn(); }, 300); }, true);
-  // whether this member may change a left menu here, their own, a space's or the site's: the server says (apps/3904759.js rights)
-  const menuMine = () => !!ME && !ME.viaKey;
+  // what this member may change of the left menus here, as the server says it (apps/3904759.js, rights): `own`, their own; `any`, that one, a space's or the site's
+  const menuMay = k => !!ME && !ME.viaKey && !!((ME.menu || {}).may || {})[k];
   function tools() {
     let box = document.querySelector('.railtools');
     if (!box) { box = document.createElement('div'); box.className = 'railtools'; ($('memberbtn') || $('intentbtn')).after(box); }
@@ -122,7 +122,7 @@
     if (none && !railSlim()) document.body.classList.remove('folded');
     const f = document.body.classList.contains('folded');
     // beside it, in the open menu alone, the cog: the window that changes a left menu, for whoever may change one here
-    const cog = menuMine() ? '<button type="button" class="mcog" data-mymenu aria-label="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '" title="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '">' + icon('gear') + '</button>' : '';
+    const cog = menuMay('any') ? '<button type="button" class="mcog" data-mymenu aria-label="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '" title="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '">' + icon('gear') + '</button>' : '';
     box.innerHTML = (none ? '' : '<button type="button" data-fold aria-expanded="' + !f + '" aria-label="' + (f ? Hx('SayOpenTheMenu', "Open the menu") : Hx('SayMinimizeTheMenuToItsIcons', "Minimize the menu to its icons")) + '" title="' + (f ? Hx('SayOpenTheMenu', "Open the menu") : Hx('SayMinimizeTheMenuToItsIcons', "Minimize the menu to its icons")) + '">'
       + (fe ? '<b class="foldic">' + coverIcon(fe.cover, 'chevron-left') + '</b><span>' + esc(fe.name) + '</span>' : icon(f ? 'chevron-right' : 'chevron-left') + '<span>' + Hx('SayMinimizeMenu285r', "Minimize Menu") + '</span>') + '</button>') + cog;
     const old = document.querySelector('.mhead .mtheme'); if (old) old.remove();      // Appearance is in the member's profile now
@@ -265,10 +265,10 @@
     const tip = e => e[6] && e[6].pin ? ' title="' + (e[6].app ? Hx('SayIn8hig', "{} in {}", esc(e[3]), esc(e[6].by)) : esc(e[3])) + '"' : '';      // a pin by its whole name, and which app opens it
     const keyed = e => { const k = e === mine ? '' : menuKey(e[6]); return k ? ' data-k="' + esc(k) + '"' : ''; };      // what a pin and the order of the menu know it by (page/leftmenupins.js)
     $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + tip(e) + cur(e) + keyed(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
-    // the one big button: write when signed in, sign in when not. It is what stands in its place around the menu, and is not drawn where nothing does
-    const big = button(ME ? 'member' : 'visitor'), bigName = big ? big.name : '';
-    /* The bar at the foot of a phone is the left menu. First, and always there, the button that writes an intent, "in a
-       very clear plus way that's different from the menu"; then the member's own profile, always there too; then every
+    // the one big button: write when signed in, for whoever was given it (@MayUseNewButton), and sign in when not. It is what stands in its place around the menu, and is not drawn where nothing does
+    const big = ME && !given('MayUseNewButton') ? null : button(ME ? 'member' : 'visitor'), bigName = big ? big.name : '';
+    /* The bar at the foot of a phone is the left menu. First, for whoever has it in the menu, the button that writes an intent, "in a
+       very clear plus way that's different from the menu"; then the member's own profile, always there; then every
        entry of the menu in its order, in a strip that moves sideways: "the top 5 are shown. The 6th one needs to be kind
        of half shown to indicate that there is more". A visitor has the button that signs in where the plus is. Last in
        the strip is the cog that opens the Left Menu Editor, which a wide screen keeps at the foot of its open menu. The
@@ -279,9 +279,9 @@
     /* A visitor's bar is the one button that signs in, and nothing else. It leads where the site's own sign-in button leads,
        its login page, on every domain alike. */
     $('tabbar').innerHTML = !ME ? '<a class="tabsignin" href="' + esc(big && big.href ? big.href : urlOf('login')) + '"' + (name === 'login' ? ' aria-current="page"' : '') + '>' + icon('user') + '<span>' + Hx('SayLogInOrSignUp', "Log in or sign up") + '</span></a>'
-      : '<a class="tabnew" href="#" data-compose aria-label="' + esc(bigName) + '" title="' + esc(bigName) + '">' + icon('plus') + '</a>' + barRow(mine, 'tabme')
+      : (big ? '<a class="tabnew" href="#" data-compose aria-label="' + esc(bigName) + '" title="' + esc(bigName) + '">' + icon('plus') + '</a>' : '') + barRow(mine, 'tabme')
       + '<div class="tabstrip" id="tabstrip">' + all.filter(e => e !== mine).map(e => barRow(e)).join('')
-      + (menuMine() ? '<button type="button" class="tabcog" data-mymenu aria-label="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '" title="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '">' + icon('gear') + '</button>' : '') + '</div>';
+      + (menuMay('any') ? '<button type="button" class="tabcog" data-mymenu aria-label="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '" title="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '">' + icon('gear') + '</button>' : '') + '</div>';
     const strip = $('tabstrip'), here = strip ? strip.querySelector('[aria-current="page"]') : null;
     if (!strip) { /* a visitor's bar has no strip */ }
     else if (stripAt >= 0) strip.scrollLeft = stripAt;

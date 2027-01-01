@@ -1,17 +1,18 @@
   // https://mench.com/@3904759 Left Menu
   /* ---------- pinned in the left menu, and sorted there ----------
-     Every signed-in member pins an intent or an entity, an app among them, from its extended menu (@IntentDropdown,
-     @EntityDropdown and the other six, and those of a task and of a space), and unpins it there. What is pinned comes
-     last in the menu, before the member's profile. An entry of the menu is then carried up or down among the others with
-     a mouse; the window of the cog sorts on every screen (apps/7661209.page.js). Both are written at once (apps/3904759.js
-     pin, save), and the line that says so takes it back. */
+     Whoever may change their own left menu (menuMay, page/shell.js) pins an intent or an entity, an app among them, from its
+     extended menu (@IntentDropdown, @EntityDropdown and the other six, and those of a task and of a space), and takes it out of
+     the menu there. What is pinned comes last in the menu, before the member's profile. An entry of the menu is then carried up
+     or down among the others with a mouse; the window of the cog sorts on every screen (apps/7661209.page.js). Both are written
+     at once (apps/3904759.js pin, save), and the line that says so takes it back. Nobody else is offered either. */
   // an entry of the menu in words, as the server reads one: "@handle", "#hashtag", and either with the app that opens it
   const menuKey = x => !x ? '' : (x.pin === 'intent' ? '#' + x.hashtag : x.handle ? '@' + x.handle : '') + (x.app ? ' @' + x.app : '');
-  // Whether an intent or an entity can be pinned in this reader's menu ('pin') or taken out of it ('unpin'). '': the site or their space put it there, and it stays; or it is an app
-  // with nothing to open (a connector, a skill, a loop), which stands in no menu: the server says which are (`bare`)
+  // Whether an intent or an entity can be pinned in this reader's menu ('pin') or taken out of it ('unpin'). '': their menu is not theirs to change; or it is an app with nothing to
+  // open (a connector, a skill, a loop), which stands in no menu: the server says which are (`bare`)
   const pinCan = c => {
+    if (!menuMay('own')) return '';
     const bare = x => String(x || '').replace(/^[@#]/, '').toLowerCase(), at = (chromeMenu.list || []).filter(x => c.intent ? x.pin === 'intent' && bare(x.hashtag) === bare(c.intent) : x.pin !== 'intent' && !x.app && bare(x.handle) === bare(c.entity));
-    return !at.length ? c.bare ? '' : 'pin' : at.some(x => x.own) || (ME.menu && ME.menu.may && ME.menu.may.out) ? 'unpin' : '';
+    return at.length ? 'unpin' : c.bare ? '' : 'pin';
   };
   // the menu as the server has it now, drawn at once. `key`: the entry to bring into sight
   function menuTaken(menu, key) {
@@ -36,5 +37,5 @@
   const navEdge = (y, box) => { const at = el => el.getBoundingClientRect(), nav = at($('nav')), own = box === $('nav'), top = own ? nav.top : at(document.querySelector('.rail > .brand')).bottom, foot = own ? nav.bottom : at(document.querySelector('.railkeep')).top;
     return y < top + 24 && (own || nav.top < top - 1) ? -1 : y > foot - 24 && (own || nav.bottom > foot + 1) ? 1 : 0; };
   // carried up or down among the others, the member's profile excepted, which closes the menu
-  rowSorter($('nav'), { rows: '#nav > a[data-k]', links: true, held: 'navdrag', can: () => menuMine(), box: nav => nav.closest('.rail'), edge: navEdge,
+  rowSorter($('nav'), { rows: '#nav > a[data-k]', links: true, held: 'navdrag', can: () => menuMay('own'), box: nav => nav.closest('.rail'), edge: navEdge,
     moved: nav => { const items = [...nav.children].map(a => a.dataset.k).filter(Boolean), was = (chromeMenu.list || []).map(menuKey); if (String(items) !== String(was)) menuSort(items, was); } });
