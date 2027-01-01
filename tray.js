@@ -45,11 +45,6 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    // starting a space and bringing in apps, connected ones and made ones: a key action and two superpowers, for what every member could do before (rights.js)
-    { handle: 'MayStartSpaces', name: 'Start {Spaces}', cover: 'far fa-folder-plus', under: [['KeyActions', 43]], bio: 'Make a new {space}, make one of {an entity} there is, and copy one. A new {site} with a {domain} of its own is {a space} too. Whoever is in one, or runs one, goes on as before without this. A company that signs up where {Genie} shows what it does begins with one, its own.' },
-    { handle: 'SuperpowerOfAppManagement', name: '{App} Management', cover: 'far fa-grid-2-plus', under: [['Superpowers', 6]], bio: 'Connect services outside {Mench}, such as {Guesty} or {Google Calendar}, add {a connector} that is not here yet, and make {apps} without code. Everybody else opens {apps}, reads what the {connections} of their {spaces} bring in, and connects {AI models} with a key of their own.' },
-    { handle: 'SuperpowerOfProjectManagement', name: '{Space} Management', cover: 'far fa-folder-plus', under: [['Superpowers', 6]], bio: 'Start {spaces}: a new one, one under another, a copy of one, or {a site} on a {domain} of its own. Everybody else works in the {spaces} they are in, and whoever runs one goes on running it.' },
-    { handle: 'WhatAllMayDoOnANewMench', name: 'What All May Do on a New {Mench}', cover: 'far fa-users', under: [['fork', 1]], bio: 'What everybody may do on a new {Mench} that begins as a copy of this one, from its first day. So whoever signs up there starts {a space} of their own and connects what they use, until its {administrator} takes that back in {Superpowers}.' },
     // what a host does first, where the home page shows what Genie does (apps/3901319.js)
     { handle: 'FirstStepsOfAHost', name: 'The first steps of a host', cover: 'far fa-shoe-prints', named: 'FirstSteps', under: [['FirstStepsMenus', 2]], bio: 'What {First Steps} lists for whoever runs short-term rentals, on {a site} whose home page shows what {Genie} does. Each is ticked once {Mench} says it is done, and the next one is said where it is done.' },
     { handle: 'HostStepCompany', name: 'Name your company', cover: 'far fa-building', under: [['FirstStepsOfAHost', 1]], bio: 'It is your first {space}, and holds everything that follows.' },
@@ -243,10 +238,6 @@ module.exports = {
     { handle: 'LinesOfAPartOfYourDay', name: 'Lines of a Part of Your Day', cover: 'far fa-list', under: [['LoopLimits', 43, '5']], bio: 'How many lines each part of the email of your day shows, before it leads to all of them.' }
   ],
   /** @type {any[][]} */ links: [
-    // (which superpower gives each, and who holds them to begin with: the owner alone)
-    ['MayStartSpaces', 'SuperpowerOfProjectManagement'], ['MayConnectApps', 'SuperpowerOfAppManagement'], ['MayMakeApps', 'SuperpowerOfAppManagement'], ['SuperpowerOfProjectManagement', require('./born').OWNER], ['SuperpowerOfAppManagement', require('./born').OWNER],
-    // (on a Mench of its own everybody has both, until whoever runs it takes them back: apps/5705313.first.js)
-    ['WhatAllMayDoOnANewMench', 'SuperpowerOfProjectManagement'], ['WhatAllMayDoOnANewMench', 'SuperpowerOfAppManagement'],
     // an invoice is read by whoever runs the company, and by nobody who only works in it (apps/5733853.js)
     ['OnlyWhoRunsTheTeam', 'GenieInvoice'],
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
@@ -264,8 +255,6 @@ module.exports = {
     ['NewNoteToNote', 3464734], ['NewNoteToNote', 44162], ['NewNoteToNote', 32304], ['NewNoteToNote', 32247]
   ],
   /** @type {any[][]} */ apart: [
-    // connecting apps and making them are no longer everybody's who has an account (rights.js)
-    ['MayConnectApps', ID.HUMANS], ['MayMakeApps', ID.HUMANS],
     // an invoice is read by whoever runs the company (above), and no more by everybody who works there
     ['OnlyThisTeam', 'GenieInvoice'],
     [ID.SETTINGS, ID.NAME_MAX]
@@ -284,18 +273,6 @@ module.exports = {
   /** @type {any[][]} */ his: [[5704195, 'GenieAgent']],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
-    // a new space, a connected app and an app without code are for whoever was given it (rights.js)
-    { handle: 'MayConnectApps', was: 'Connect a service outside Mench, bring in what it holds,', now: 'Connect a service outside {Mench}, add one that is not here yet, bring in what it holds,' },
-    { handle: 'Workspaces', was: 'and you can belong to as many as you like. Make a new one, or ask to join one.', now: 'and you can belong to as many as you like: ask to join one. {Members} who were given it, as {Superpowers} says, make new ones.' },
-    { handle: 'Domains', was: 'Your own website on Mench, under your own domain. Type the domain,', now: 'Your own website on {Mench}, under your own {domain}. It is {a space} too, so {members} who were given it, as {Superpowers} says, make one. Type the {domain},' },
-    { intent: 'OpenTheAppsYouNeed', was: 'is there on every tab for one of your own: an app, a connector, an agent, a skill, a loop, a goal or a rule. Say in', now: 'is there for one of your own: {an agent}, {a skill}, {a loop}, {a goal} or {a rule}. {An app} and {a connector} are added by {members} who were given it, as {Superpowers} says. Say in' },
-    { intent: 'MakeAnAppWithoutCode', was: 'Open Marketplace and press Add on its first tab, Apps.', now: 'Making {apps} is for {members} who were given it, as {Superpowers} says. Open {Marketplace} and press Add on its first tab, {Apps}.' },
-    { intent: 'ConnectAServiceAndSetItsLimits', was: 'an entity you give a name, and to see the ones you have.', now: '{an entity} you give a name, and to see the ones you have. Adding one is for {members} who were given it, as {Superpowers} says. {AI models} are connected by everybody, each with a key of their own.' },
-    { intent: 'OpenASiteOnWhatGenieDoes', was: 'The company becomes their first project, and they go on to where their booking system is connected.', now: 'The company becomes their first {space}. Whoever was given it, as {Superpowers} says, goes on to connect their booking system.' },
-    { intent: 'PutASiteOnADomainYouOwn', was: 'and a site of yours opens there.', now: 'and {a site} of yours opens there. It is {a space} too, so a new one is for {members} who were given it, as {Superpowers} says.' },
-    { intent: 'PutPeopleInTeams', was: 'Type a name in Projects and you have a project. Type @ and choose an entity that exists, and that one is a project.', now: 'Starting {a space} is for {members} who were given it, as {Superpowers} says. Type a name in {Spaces} and you have one. Type @ and choose {an entity} that exists, and that one is {a space}.' },
-    { intent: 'PutPeopleAndWorkTogether', was: '- Whoever runs a project runs every project under it.', now: '- New ones are started by {members} who were given it, as {Superpowers} says.\n- Whoever runs {a space} runs every {space} under it.' },
-    { intent: 'TakeACopyToStartYourOwn', was: '- From then on it is yours, and goes its own way.', now: '- Whoever signs up there starts {spaces} and connects {apps} by themselves, until its {administrator} keeps that to some in {Superpowers}.\n- From then on it is yours, and goes its own way.' },
     { handle: 'FirstSteps', was: 'Where a new member starts: ', now: 'Where a new {member} starts. A host, on {a site} whose home page shows what {Genie} does: name a company, connect its booking system, switch {Genie} on home by home, connect {an AI model}, and let {Genie} write the answers. Everybody else: ' },
     { intent: 'ConnectAServiceAndSetItsLimits', was: '- Removing a connection takes its keys away. What it brought in stays.', now: '- Removing {a connection} takes its keys away. What it brought in stays, unless you say that it goes too: its {listings}, {reservations}, {guests} and {messages} then leave {Mench} in the background. What another {connection} brought in as well, and what you and others wrote yourselves, stays.' },
     // a number the page decides by is read there by its handle (decides, page/start.js)
