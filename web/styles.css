@@ -321,6 +321,7 @@ body.lit .sheet::before { content: ""; position: absolute; inset: 0; z-index: -1
 body.lit .sheet .head { background: rgba(0, 0, 0, .42); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 body.lit .sheet .intent, body.lit .sheet .text { text-shadow: 0 1px 2px rgba(0, 0, 0, .4); }
 body.lit .sheet .btn:not(.line), body.lit .sheet .hgo { color: #000; text-shadow: none; }      /* white on the picture, whatever the page behind it wears */
+body.lit .sheet figure.media figcaption { background: none; }      /* what a picture or a film is called lies on the same pane, never on a white line of its own: the words there are white */
 @media (prefers-reduced-transparency: reduce) { body.lit .sheet::before { background: rgba(0, 0, 0, .88); backdrop-filter: none; -webkit-backdrop-filter: none; } body.lit .sheet .head { background: #000; } }
 /* One ink and one halo for the whole menu over a picture: icons, names and numbers are all white, or all black, and lie in the same shade */
 body.lit .rail { color: var(--menu-ink); }

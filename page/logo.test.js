@@ -1,5 +1,5 @@
 // https://mench.com/@3898679 Interface
-// Tests for how a site's own logo is drawn (siteLogo in page/renderers.js) and dressed (web/styles.css): an emoji by itself, anything else on its ground, and never a line around it.
+// Tests for how a site's own logo is drawn (siteLogo in page/renderers.js) and dressed (web/styles.css): an emoji by itself, anything else on its ground, and never a line around it; and for what is read over a picture.
 // The functions are cut out of the page's code. Run: node page/logo.test.js. What Mench is: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
@@ -14,4 +14,5 @@ const css = fs.readFileSync(path.join(__dirname, '..', 'web', 'styles.css'), 'ut
 assert(/box-shadow: none/.test(rule('.av.logo, .hero .av.logo {')) && /border: 0/.test(rule('.av.logo, .hero .av.logo {')), 'no line around it');
 assert(/background: none/.test(rule('.av.logo.emoji, .hero .av.logo.emoji {')), 'and no ground behind an emoji');
 assert(!/body\.lit \.(rail|nav|hero|trail)[^{]*\{[^}]*text-shadow: (?!none)/.test(css), 'over a picture the shade is one halo for all that holds the words (--halo), never the shadow of each word');
-console.log('logo: 7 checks passed');
+assert(/background: none/.test(rule('body.lit .sheet figure.media figcaption {')), 'what a picture is called stands on the pane there, whose words are white, and not on the ground of the page');
+console.log('logo: 8 checks passed');
