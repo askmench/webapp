@@ -72,7 +72,7 @@ module.exports = ({ q, born, said, byWhom, from = {}, can = {}, wordOf, placeOf 
   /** Every tree that is a form of an app, by the number of its first intent: { key: what it is a form of, app, coded, parts, kept: the spaces its first intent is kept to } */
   const look = () => made('the trees that are forms of the apps', async () => {
     const id = await idOf(), to = await goes(), of = new Map([...to.keys()].map(h => [id(h), h])), hands = new Set((await byWhom()).map(N)), all = new Map();
-    for (const [key, d] of await said.look()) for (const root of d.forms) all.set(root, { key, app: key, of: d.forms.length });      // (of: how many forms that app has)
+    for (const [key, d] of await said.look()) for (const root of d.forms) all.set(root, { key, app: key, of: d.forms.length, first: d.forms[0] });      // (of: how many forms that app has; `first`: the one its page draws)
     const rows = await mench.links(q, { entity_type: ID.MENTION, entity_in: [...of.keys()].filter(x => x > 0), intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_in = l.intent_in AND s.entity_type = ${ID.MENTION} AND s.entity_in = ${ID.START})` }, 'l.intent_in, l.entity_in', 'l.id');
     const tops = new Map((rows.length ? await mench.intents(q, { with: { c: 'version' }, id: [...new Set(rows.map(r => N(r.intent_in)))], body: mench.SOME }, 'p.id, p.entity_creator AS creator, c.entity_creator AS hand') : []).map(p => [N(p.id), p]));
     for (const r of rows) { const p = tops.get(N(r.intent_in)), key = of.get(N(r.entity_in)); if (p && !all.has(N(p.id)) && hands.has(N(p.creator)) && hands.has(N(p.hand))) all.set(N(p.id), { key, app: to.get(key).app, coded: CODED[key], parts: to.get(key).parts }); }
@@ -111,7 +111,8 @@ module.exports = ({ q, born, said, byWhom, from = {}, can = {}, wordOf, placeOf 
   /** GET /api/forms: every form this member may fill in, with the page of its app @param {any} me */
   async function all(me) {
     if (!me) return { signin: true }; const out = [];
-    await Promise.all([...await look()].map(async ([root, x]) => { const f = await said.form(await whose(root, x)); if (!(await said.fills(f, me)) || !(await open(x, me))) return; const s = f.steps[0]; out.push({ hashtag: s.hashtag, title: s.title, app: { key: x.app, ...where(x) }, kept: x.kept && x.kept.map(k => k.t), steps: f.steps.length - 1, asks: f.steps.filter(y => y.kind !== 'intro' && y.kind !== 'words').length }); }));
+    await Promise.all([...await look()].map(async ([root, x]) => { const f = await said.form(await whose(root, x)), page = x.first && x.first !== root ? await said.form(await whose(x.first, x)) : f; if (!(await said.fills(f, me)) || !(await said.fills(page, me)) || !(await open(x, me))) return;      // (one that is there to be opened by a link, such as that of a home, is listed for whoever fills in the form of its app's page)
+      const s = f.steps[0]; out.push({ hashtag: s.hashtag, title: s.title, app: { key: x.app, ...where(x) }, kept: x.kept && x.kept.map(k => k.t), steps: f.steps.length - 1, asks: f.steps.filter(y => y.kind !== 'intro' && y.kind !== 'words').length }); }));
     return { ok: true, forms: out.sort((a, b) => a.app.name.localeCompare(b.app.name) || a.title.localeCompare(b.title)) };
   }
   return { walk, says, anybody, all, look };
