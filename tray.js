@@ -47,14 +47,10 @@ module.exports = {
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
     // how the left menu did on an iPhone last night is a case of its own (tools/iphone.js)
     { handle: 'TestMenuOnAnIPhone', name: 'The {left menu} works on an iPhone', cover: 'far fa-mobile-screen', under: [['TestOutside', 20]], bio: 'Every night the {left menu} is pressed through in Safari on an iPhone, as Apple draws it on a computer: the bar at the foot, the whole menu pulled up from it, and the window that changes it. What did not work stands here. A night on which that iPhone does not start says nothing, and fails once there were as many of them as @DaysWithoutAnIPhone says.' },
+    // Day Plan (apps/11663436.page.js): what somebody has already goes to another only where that saves enough
+    { handle: 'MinutesSavedBeforeAHomeMoves', name: 'Minutes Saved Before a Home Moves', cover: 'far fa-right-left', under: [['HospitalityLimits', 184, '25']], bio: 'About how many minutes it has to save before Day Plan gives a home that somebody has already to another person, where it is asked to move those as well.' },
     // what a channel asks of a home, and what to press for it (apps/5709957.how.js)
     { handle: 'HowAHomeGetsThere', name: 'How a Home Gets There', cover: 'far fa-signs-post', bio: '{An intent} that references this and {a channel} says how a home gets on that {channel}: what it asks for, and what to press. {Channels} leads to it from what is missing there, or not live.' },
-    // Day Plan (apps/11663436.js): the hour somebody begins, and what a day is worked out by
-    { handle: 'PlannedTasks', name: 'Planned', cover: 'far fa-route', under: [['WhatLinksSay', 110]], named: 'DayPlan', bio: 'When somebody is to begin {a task}, as Day Plan has it. The link is from whoever has it to this list, with the {task}, and says the day and the hour. It counts while they have it and while it is still on that day.' },
-    { handle: 'MinutesOfACleaning', name: 'Minutes of a Cleaning', cover: 'far fa-broom', under: [['HospitalityLimits', 180, '90']], bio: 'How long a cleaning is taken to last in Day Plan, where neither it nor its template says so (@@EstimatedMinutes).' },
-    { handle: 'MinutesBetweenTwoHomes', name: 'Minutes Between Two Homes', cover: 'far fa-stopwatch', under: [['HospitalityLimits', 181, '10']], bio: 'What it takes to leave one home and to begin in the next, without the way between them.' },
-    { handle: 'KilometersAnHourBetweenHomes', name: 'Kilometers an Hour Between Homes', cover: 'far fa-route', under: [['HospitalityLimits', 182, '20']], bio: 'How fast somebody gets from one home to the next, in a straight line, by which Day Plan works out how long the way is.' },
-    { handle: 'TasksInOneDayPlan', name: '{Tasks} in One Day Plan', cover: 'far fa-list-check', under: [['HospitalityLimits', 183, '300']], bio: 'How many {tasks} of one day are planned at once, at most.' },
     // who has how much to do: an app that is being built (its files are named by the number it gets here)
     { handle: 'Workload', name: 'Workload', cover: 'far fa-bars-progress', bio: 'Who has how much to do. One line for each person says what is late, what is open and what is planned on each day of the week, and which days they are off. A cleaning that is due on a day off goes to the next person.' },
     // what a guest broke is claimed from them (apps/7691979.follows.js)
@@ -154,8 +150,6 @@ module.exports = {
     { handle: 'TasksItIsBehind', name: '{Tasks} It Is Behind', cover: 'far fa-list-check', under: [['EntityMenuChoices', 13], [ID.ENTITY_MENU, 12]], bio: 'The {tasks} that came of this, such as of a stay.' }
   ],
   /** @type {any[][]} */ links: [
-    // Day Plan, an app by itself
-    ['apps', 'DayPlan'], ['AppsProperties', 'DayPlan', 23], ['AppsThatKeepThemselvesCurrent', 'DayPlan'], ['AppsWithoutANumber', 'DayPlan'],
     ['SkillsThatWorkOnIt', 'WorksOn', 1], ['WhatIsAboutIt', 'IsAbout', 1], ['TasksItIsBehind', 'CauseOfATask', 1],
     // which agent of Leads talks on which page (apps/5699101.talk.js)
     ['PageAgents', 'FirstInterviewer', 1, '@@Join'], ['PageAgents', 'WebsiteConcierge', 2, '@@GuestList'],
@@ -190,6 +184,10 @@ module.exports = {
   /** @type {any[]} */ changes: [
     // what a thing is about, as an encyclopedia calls it (apps/3904406.ties.js)
     { intent: 'NameWhatEachIsAbout', by: '', was: 'Name what each is about: one to three things, places, people, companies, products or subjects, the most important first, each by the name an encyclopedia has it under, in English and in the singular. Name what it is about, and not what kind of text it is, and nothing so wide that it fits everything.', now: 'Name what each is mainly about: two or three things, places, people, companies, products or subjects, the narrowest first and last the one it all belongs to, each by the name an encyclopedia has it under, in English and in the singular. For adding friends on LinkedIn that is LinkedIn; Job Search. Leave out what it only mentions, what kind of text it is, and anything so wide that it fits everything.' },
+    // Day Plan: what is late where guests come, and which tasks it holds (apps/11663436.js)
+    { handle: 'MinutesOfACleaning', was: ' (@@EstimatedMinutes)', now: '' },
+    { intent: 'PlanWhoGoesWhereOnADay', was: 'What would be done after it has to be is in red.', now: 'What would be done only after {guests} can come is in red.' },
+    { intent: 'PlanWhoGoesWhereOnADay', was: '- From then on each {task} says who has it', now: '- It holds each {task} that names a home and says an hour, or how long it takes.\n- From then on each {task} says who has it' },
     // the window of what is missing on a channel leads to how a home gets there (apps/5709957.how.js)
     { intent: 'SeeWhereEachListingIsLive', was: '- A loop can open every live page', now: '- Where something says how a home gets on a channel, as it does for {Vrbo}, that window leads to it: what the site asks for, and what to press.\n- {A loop} can open every live page' },
     // what is kept of a text that was sent (apps/7817864.reach.js). Read by the owner before it went up: #KeepThePrivacyPolicyTrue
@@ -340,33 +338,6 @@ Guesty says more: https://help.guesty.com/hc/en-gb/articles/26412571726109-Publi
 @@VRBO
 @@Guesty
 @@ListingChannels` },
-    // Day Plan (apps/11663436.js): what it does, and how a cleaning company begins
-    { key: 'PlanWhoGoesWhereOnADay', after: 'SeeWhatEachAppDoes', title: 'Plan who cleans where on a day, and in which order',
-      words: `Every cleaning of a day on one page, in the order each person does them.
-
-- Choose a day. What nobody has yet stands first, and then everybody with their homes: when they begin and end at each, how long it takes, and how many minutes it is to the next.
-- An hour that was planned stands in black, and one that is only worked out in gray. What would be done after it has to be is in red.
-- Press Plan this day, and say who works. What nobody has is shared out among them, by who is near and who has the least to do. Everybody's homes are put in order, those that guests come to that day before the rest. Where you know better, give a home to somebody else. Nothing changes until you press Use this plan.
-- From then on each {task} says who has it, and when they begin stands here. Whoever gets a new one is told, as with any {task}.
-- Directions opens a map with the homes of one person in their order.
-- No AI model is asked, so it costs nothing.
-- It holds every {space} you work in. That makes it the plan of a cleaning company as well, for all the managers it cleans for.
-
-@@DayPlan
-@@tasks where each cleaning is` },
-    { key: 'CleanForSeveralManagersInOnePlan', after: 'PlanWhoGoesWhereOnADay', title: 'Clean for several managers, and see all of it as one plan',
-      words: `A cleaning company has {a space} of its own on {Mench}, and one plan for every manager it cleans for.
-
-1. Start {a space} for your company, and add your cleaners to it in {Spaces}.
-2. Tell each manager what it is called, such as @SparkleClean. They write that in the Cleaning Task Group of the homes you clean.
-3. From then on each checkout of those homes is {a task} of yours, with its checklist and the hours it can be done in. Where {a guest} stays longer or cancels, it follows.
-4. Open Day Plan the evening before, and press Plan this day.
-5. Each of your cleaners opens their day on the phone, checks off what is done, and says what is broken or runs short.
-
-No manager sees what you do for another. What a manager is paid and what guests write to them, you do not see.
-
-@@DayPlan
-@@Workspaces` },
     // what a guest broke: what the form of a report asks, and what a claim is made of where its loop names nothing else (apps/7691979.follows.js)
     { key: 'DidAGuestBreakIt', by: '', after: 'FixRequestForm', title: 'Did {a guest} break it?', words: 'Then it can be claimed from them.', refs: ['SingleChoice'], leads: ['AGuestBrokeIt', 'NobodyKnowsWhoBrokeIt'] },
     { key: 'AGuestBrokeIt', by: '', title: 'Yes, {a guest} broke it', words: '', refs: ['DamageClaims'] },

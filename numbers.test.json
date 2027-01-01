@@ -10,6 +10,7 @@
   "MinutesBetweenTwoHomes": 10,
   "KilometersAnHourBetweenHomes": 20,
   "TasksInOneDayPlan": 300,
+  "MinutesSavedBeforeAHomeMoves": 25,
   "HourACleaningIsDue": 16,
   "HourAnInspectionStarts": 13,
   "DaysAnInspectionMayWait": 1,

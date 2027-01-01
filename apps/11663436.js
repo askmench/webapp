@@ -7,7 +7,7 @@
      when somebody is to begin    the task stands on the list @PlannedTasks from whoever has it, and the link says the day and the hour: 2027-01-02 13:15. When a task may begin and has to be done stays what its dates say, which follow the stay.
                                   It counts while that person has the task and the task is still on that day. Given to somebody else, or moved with its guest, it has no hour again
 
-     which tasks    those the reader finds in Tasks (apps/3897375.js) that name a home, on the day they are due. A cancelled one, one that was put away, and one a stranger gave that waits for a yes are none
+     which tasks    those the reader finds in Tasks (apps/3897375.js) that name a home and say an hour or how long they take, as a cleaning does, on the day they are due. One that says neither is done whenever somebody gets to it. A cancelled one, one that was put away, and one a stranger gave that waits for a yes are none
      the home       read as whoever wrote the task has it, whose home it is: the company that cleans it reads nothing of a manager's booking system. Of it are told what it is called, its city, and who comes next that day, as how many guests and never who.
                     Where it stands on the map is told to whoever has the task or gives it, for the way from one to the next: the building, and no door, no code and no way in (apps/7691979.wayin.js tells that, on the day)
      who may        whoever gives a task (its writer, and whoever runs its project) says who has it and when they begin. Whoever has it says when they begin. What a plan changes is changed as Tasks changes it, one task after another, so each new one is told as any is */
@@ -43,7 +43,7 @@ module.exports = ({ q, pool, tasks, portfolio, homes, memberAs, now = Date.now, 
       return { id: home, t: got$.title, city: says.city, next: next ? next.guests || true : undefined, at: says.lat && says.lng && at.every(Number.isFinite) ? at.map(x => Math.round(x * 1e4) / 1e4) : undefined };      // (to some ten metres)
     };
     const stops = []; for (const t of its) {
-      const h = await homeOf(t); if (!h) continue; const minutes = k.estimatedminutes ? refs.get(t.id).find(r => r.u === N(k.estimatedminutes) && N(r.v) > 0) : null, theirs = new Set(t.people.map(u => low(u.handle)));
+      const minutes = k.estimatedminutes ? refs.get(t.id).find(r => r.u === N(k.estimatedminutes) && N(r.v) > 0) : null, h = minutes || hourOf(t.start) || hourOf(t.due) ? await homeOf(t) : null; if (!h) continue; const theirs = new Set(t.people.map(u => low(u.handle)));
       stops.push({ task: t.hashtag, title: t.title, state: t.state, done: t.done, space: t.space ? t.space.handle : undefined, by: t.author.name || t.author.handle, people: t.people.map(({ handle, name, cover }) => ({ handle, name, cover })), start: dayOf(t.start) === day ? hourOf(t.start) : '', due: hourOf(t.due), minutes: minutes ? N(minutes.v) : undefined,
         home: h.t, place: h.id || undefined, city: h.city || undefined, next: h.next, at: t.give || t.forMe ? h.at : undefined, planned: Object.fromEntries(planned.filter(p => N(p.intent_in) === t.id && theirs.has(low(p.h)) && dayOf(p.value) === day && hourOf(p.value)).map(p => [p.h, hourOf(p.value)])), give: t.give, mine: t.forMe });
     }
