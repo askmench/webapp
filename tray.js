@@ -45,6 +45,8 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // what somebody began to write in a conversation and did not send (apps/3541686.marks.js, begun)
+    { handle: 'MessageBegun', name: 'Unfinished {Message}', cover: 'far fa-pen-line', under: [['PrivateValues'], ['SaysOfTwo']], bio: 'What somebody began to write in {a conversation} and did not send yet, so that it waits for them there on every device. Only whoever wrote it reads it. One that begins with {an intent}, such as {a guest}\'s, stands here by that {intent}. For any other its writer stands here, with whom it is with.' },
     // who is in a space is told to whoever opens it, and to everybody where it stands here (spaces.js)
     { handle: 'SpacesThatShowTheirPeople', name: '{Spaces} That Show Who Is in Them', cover: 'far fa-users-viewfinder', named: 'Workspaces', bio: 'Everybody may see who is in {a space} that stands here. Of any other only whoever opens it reads the list of its {members}. Whoever runs {a space} says so in its settings.' },
     // how pay, the fee of Genie and what a rented home leaves are worked out: the numbers the lines of three skills name (sums.js)
@@ -139,8 +141,11 @@ module.exports = {
   /** @type {any[][]} */ merged: [
   ],
   /** @type {any[][]} */ his: [],
-  /** @type {Record<string, string>} */ waits: { MessageBegun: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
+  /** @type {Record<string, string>} */ waits: { GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
+    // an unfinished message waits on every device of whoever writes it, and the privacy policy says so (apps/3541686.marks.js, begun)
+    { intent: 'PrivacyWhatWeKeep', was: 'All of this is kept as a list of', now: '- What you began to write and have not sent or published yet, so that it waits for you on every device. Nobody you write to sees it.\nAll of this is kept as a list of' },
+    { intent: 'AnswerEveryoneFromOneInbox', was: 'What everyone can read is answered on its own page.', now: 'What everyone can read is answered on its own page.\n- What you began to write and did not send waits for you in its {conversation}, on every device. Nobody you write to sees it.' },
     // who is told of the people of a space (spaces.js, UNTOLD)
     { intent: 'PutPeopleAndWorkTogether', was: '\n- Anybody can leave by themselves.', now: '\n- Who is in {a space} is read by whoever can open it, and by everybody where whoever runs it says so in its settings.\n- Anybody can leave by themselves.' },
     // how pay, the fee of Genie and what a rented home leaves are worked out is a line of a skill (sums.js)
