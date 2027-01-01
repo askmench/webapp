@@ -9,7 +9,7 @@
      @AgentPayments     somebody pays for it: whom for, its number (a person or a project), and what Stripe calls the payment: the page they are to pay on (cs_…) until they did, the subscription (sub_…) from then on. Written by whoever pays. Private
      @AgentPaidUntil    the day it is paid until, with the same number, as Stripe said last. Written by this app. Private
 
-   Who need not pay: whoever makes it, and whoever adopted it before it had a price. One begun from it goes by all of it (apps/7694826.parts.js, from), so whoever asks that one pays for this one too. A price that is changed counts for whoever
+   Nobody is asked to pay for one that could not answer them: with no AI model of their own, and none that it was given and they may ask (`answers`). Who need not pay: whoever makes it, and whoever adopted it before it had a price. One begun from it goes by all of it (apps/7694826.parts.js, from), so whoever asks that one pays for this one too. A price that is changed counts for whoever
    adopts it from then on: who pays goes on with what they agreed to.
 
    Stripe is asked where a payment is on its way, or the day it was paid until is past: when its payer opens the page of the agent or asks it, and no more often than Mench says (@MinutesBetweenLooksAtAPayment). Where Stripe cannot be asked, or
@@ -41,8 +41,9 @@ const untilOf = (pays, grace) => (!pays || pays.state === 'begun' ? '' : pays.st
    parts            apps/7694826.parts.js: whom(me, handle), from(id), taken(id), adopt(site, me, agent, handle, on)
    makersOf(id)     who makes it now: [ids], whoever made it first before the others
    accounts(id)     the Stripe accounts somebody connected: [{ id, handle, name }];  client(id)   a way to ask one (apps/20326.js)
-   currencies()     the letters of every currency Mench holds: ['USD', …] */
-module.exports = ({ q, pool, home, parts, makersOf, accounts, client, currencies, Say, Refuse, log = () => {}, now = Date.now }) => {
+   currencies()     the letters of every currency Mench holds: ['USD', …]
+   answers(me, it)  why it could not answer this member once it is paid for, or '' */
+module.exports = ({ q, pool, home, parts, makersOf, accounts, client, currencies, answers = async () => '', Say, Refuse, log = () => {}, now = Date.now }) => {
   const asked = new Map(), today = () => dayOf(now());      // (asked: when Stripe was asked of each payment last, and what it said, so that it is not asked again a moment later)
   const known = async () => { const [price, into, payments, until] = await Promise.all(NAMES.map(h => born.idOf(q, h).then(N).catch(() => 0))), terms = price && into && payments && until ? await born.tagOf(q, TERMS).catch(() => '') : ''; return terms ? { price, into, payments, until, terms } : null; };
 
@@ -107,14 +108,14 @@ module.exports = ({ q, pool, home, parts, makersOf, accounts, client, currencies
     return says(u ? u.name : agent.name, o.price);
   }
 
-  /* For its page: { price: { cur, cents }, terms, mine: { state: 'makes', 'before', 'paid', 'late', 'way' (to be paid on Stripe's page still) or '', until, ends }, also: [those the reader pays for and no longer runs], owner } for the one its reader
+  /* For its page: { price: { cur, cents }, terms, mine: { state: 'makes', 'before', 'paid', 'late', 'way' (to be paid on Stripe's page still) or '', until, ends }, no: why it could not answer whoever would have to pay for it, also: [those the reader pays for and no longer runs], owner } for the one its reader
      decides for (`scope`: their own number or a project's). `owner`, for whoever made it first: the accounts they can choose, the one it is paid into, how many pay, and the currencies. undefined where nothing is to be said */
   async function page(me, agent, scope) {
     const k = await known(); if (!k) return undefined; const id = N(agent.id), price = (await prices()).get(id), first = !!me && N((await makersOf(id))[0]) === N(me.id); if (!price && !first) return undefined;
     const its = price && me ? await paying(id) : [], out = { price: price ? { cur: price.cur, cents: price.cents } : undefined, terms: k.terms };
     if (price && me) {
       const r = its.find(x => x.for === N(scope)), s = r ? await look(id, r).catch(() => null) : null, how = await covered(id, price, [N(scope)]), until = (s && s.until) || (r && r.until) || '';
-      out.mine = { state: how === 'paid' ? (s && s.state === 'late' ? 'late' : 'paid') : how || (s && s.url ? 'way' : ''), until: until || undefined, ends: (s && s.ends) || undefined, yours: (r && r.by === N(me.id)) || undefined };
+      out.mine = { state: how === 'paid' ? (s && s.state === 'late' ? 'late' : 'paid') : how || (s && s.url ? 'way' : ''), until: until || undefined, ends: (s && s.ends) || undefined, yours: (r && r.by === N(me.id)) || undefined }; if (['', 'way'].includes(out.mine.state)) out.no = await answers(me, agent) || undefined;
       const p = await spaces.now(), lost = its.filter(x => x.by === N(me.id) && x.for !== N(me.id) && !isPage(x.ref) && x.until >= today() && !(p.byId.has(x.for) && spaces.runners(p, x.for).has(N(me.id))));
       if (lost.length) out.also = (await mench.entities(q, { id: lost.map(x => x.for) }, `handle, coalesce(nullif(name, ''), handle) AS name`)).map(u => ({ handle: u.handle, name: u.name }));
     }
@@ -158,7 +159,7 @@ module.exports = ({ q, pool, home, parts, makersOf, accounts, client, currencies
     }
     const price = (await prices()).get(id);
     if (does === 'pay') {
-      if (!price) throw new Say(Sx('SayItCostsNothingAnyMoreAdoptIt5pw5', "It costs nothing any more. Adopt it")); const w = await parts.whom(me, body.for), at = await back(agent.handle, w.you ? '' : body.for); if (await covered(id, price, [w.id])) throw new Say(Sx('SayNothingIsToBePaidForIt', "Nothing is to be paid for it")); const to = await into(id);
+      if (!price) throw new Say(Sx('SayItCostsNothingAnyMoreAdoptIt5pw5', "It costs nothing any more. Adopt it")); const w = await parts.whom(me, body.for), at = await back(agent.handle, w.you ? '' : body.for); if (await covered(id, price, [w.id])) throw new Say(Sx('SayNothingIsToBePaidForIt', "Nothing is to be paid for it")); const no = await answers(me, agent), to = await into(id); if (no) throw new Say(no);
       // one payment for each person and each project: a page they left open is opened again, somebody else's for the same project is closed first, and of a month that was never paid nothing is tried any more
       for (const r of (await paying(id)).filter(x => x.for === w.id)) {
         if (isPage(r.ref)) { const s = await look(id, r, true); if (s && s.until >= today()) return { ok: true, paid: true, until: s.until }; if (s && s.url && r.by === N(me.id)) return { ok: true, url: s.url }; if (s && s.url) await ask(id, c => c.closePage(r.ref)); }
