@@ -1,5 +1,5 @@
 // https://mench.com/@3904759 Left Menu
-// The big button under the left menu, and the plus at the foot of a phone: who has them. The function that draws the menu is run here on boxes that only keep what is written into them.
+// The two buttons under the left menu, New and New Entity, and the plus at the foot of a phone: who has them. The function that draws the menu is run here on boxes that only keep what is written into them.
 // Run: node page/shell.new.test.js      What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
@@ -21,7 +21,8 @@ function drawn(me) {
 const maya = { id: 7, handle: 'Maya', name: 'Maya' };
 assert.deepStrictEqual(drawn(maya), { big: '', opens: true, plus: false, bar: 2, second: false }, 'a member who was not given it has neither, and keeps the rest of the menu');
 assert.deepStrictEqual(drawn({ ...maya, powers: ['mayusenewbutton'] }), { big: 'New', opens: true, plus: true, bar: 3, second: false }, 'whoever was given it has both');
-assert.deepStrictEqual(drawn({ ...maya, powers: ['maymergeentities'], opens: ['newsource'] }), { big: '', opens: true, plus: false, bar: 2, second: true }, 'the button under it is another\'s to open');
+assert.deepStrictEqual(drawn({ ...maya, powers: ['mayusenewentitybutton'], opens: ['newsource'] }), { big: '', opens: true, plus: false, bar: 2, second: true }, 'the button under it is given by itself');
+assert.deepStrictEqual([drawn({ ...maya, powers: ['mayusenewentitybutton'] }).second, drawn({ ...maya, opens: ['newsource'] }).second], [false, false], 'and takes the app it opens as well, where that is shut to others');
 assert.deepStrictEqual(drawn({ ...maya, admin: true }), { big: 'New', opens: true, plus: true, bar: 3, second: true }, 'an administrator has every one');
 assert.deepStrictEqual(drawn(null), { big: 'Log In', opens: false, plus: false, bar: 1, second: false }, 'and a visitor the one that signs in');
-console.log('the big button under the left menu: 5 readers, each with what is theirs');
+console.log('the buttons under the left menu: 7 readers, each with what is theirs');
