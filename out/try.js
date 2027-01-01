@@ -923,18 +923,18 @@ var textsIn = v => (typeof v === 'string' ? [plain(v)].filter(Boolean) : v && ty
 var ROWS = 'rows\n', isRows = ( t) => t.startsWith(ROWS);
 var rx = v => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 var wordsIn = says => [...new Set(String(says || '').toLowerCase().match(/\p{L}{5,}|\d[\d,.]*\d|\d/gu) || [])], near = ( text,  words) => { const t = text.toLowerCase(); return words.reduce((n, w) => n + (t.includes(w) ? 1 : 0), 0); };
-var LONG = 40000, SIDE = 24;      // what is read of one section at the most, and how many sites are open side by side
+var LONG = 40000, SIDE = 24, PAGE = '\f';      // what is read of one section at the most, how many sites are open side by side, and what stands between two pages
 var sectionsOf = cite => String(cite || '').split(';').flatMap(c => { const m = /^(.*?(?:§§|\b(?:ss|arts)\.)\s*)(\S.*)$/.exec(c.trim()); return m ? m[2].split(/,\s*|\s+(?:and|to)\s+/).filter(x => /\d/.test(x)).map(x => m[1] + x) : c.trim() || []; });
 var numberOf = cite => (/(?:§§?|\b(?:ss?|arts?)\.)\s*(\w*\d[\w.:-]*\w|\d)/.exec(cite) || /(\d*[A-Za-z]?[\w.:-]*\d[\w-]*)[^\w]*$/.exec(cite) || [])[1] || '';
 function places(text, cite, how) {
   const num = numberOf(cite), act = /^\d{1,3}[A-Z]{0,2}$/.test(num), on = parseInt(num, 10), then = '(?:' + (on + 1) + '|' + on + '[A-Z]{1,2}|' + rx(num) + '\\.\\d+)', head = '\\s?[.\\]]?\\s*(?:\\([1aA]\\)\\s*(?:\\([1aAi]\\)\\s*)?)?[\\p{Lu}“"]', line = '(?:^|\\n)(?:§+ ?|(?:(?!(?:Part|Chapter|Title|Division|Subdivision|Subpart|Article|Schedule|Appendix|Form|Table|Page|Bill)\\b|[A-Z]+\\b(?<=PART|CHAPTER|TITLE|DIVISION|SUBDIVISION|SUBPART|ARTICLE|SCHEDULE|APPENDIX|FORM|TABLE))[A-Z][\\w.]{0,9} ){0,2})', out =  ([]); if (!num || (act && !how)) return out;
   const kin = rx(num.replace(/\d+[A-Za-z]*$/, '')), after = [...(how > 2 ? [line + (act ? then : kin + '\\d[\\w.:-]*') + head] : []), act ? '\\s' + then + head : (kin ? '[^\\w.]' + kin : '§\\s*') + '\\d[\\w.:-]*\\.?\\s+[\\p{Lu}“"]'].map(x => new RegExp(x, 'u'));
   const begins = new RegExp((how > 2 ? line : how > 1 ? '(?:^|(?<![a-z,]|ORS|\\bss?\\.|\\bc\\.)[^\\w.])' : '(?:^|[^\\w.])') + '(?=' + num.split(/(?<=[A-Za-z])(?=\.)/).map(rx).join('\\s?') + (how ? head : '(?!\\w)') + ')', 'gu');
-  for (const m of text.matchAll(begins)) { const at = m.index + m[0].length, from = at + num.length + 1, rest = text.slice(from, from + LONG), end = after.map(x => rest.search(x)).find(i => i >= 0) ?? -1; out.push([at, end < 0 ? Math.min(text.length, from + LONG) : from + end]); if (out.length === 100) break; }
+  for (const m of text.matchAll(begins)) { const at = m.index + m[0].length, from = at + num.length + 1, rest = text.slice(from, from + LONG).split(PAGE)[0], end = after.map(x => rest.search(x)).find(i => i >= 0) ?? -1; out.push([at, from + (end < 0 ? rest.length : end)]); if (out.length === 100) break; }
   return out;
 }
 function stands(text, cite, words) {
-  const out =  ([]), best = (c, how, least) => { let at =  (null), most = -1; for (const [from, to] of places(text, c, how)) { const its = text.slice(from, Math.min(to, from + 6000)), n = to - from < least ? -1 : near(its, words) + (/^\d{1,3}[.\s]*\((?:1|a)\)/i.test(its) ? 3 : 0); if (n >= 0 && (how ? n >= most : n > most)) { at = [from, to]; most = n; } } return at && { at, n: most }; };
+  const out =  ([]), best = (c, how, least) => { let at =  (null), most = -1; for (const [from, to] of places(text, c, how)) { const its = text.slice(from, Math.min(to, from + 6000)), act = /^\d{1,3}[A-Z]{0,2}[.\s]*[(\p{Lu}]/u.test(its), page = act ? text.lastIndexOf(PAGE, from) + 1 : 0, n = to - from < least ? -1 : near(its, words) + (act && /^\w+[.\s]*\((?:1|a)\)/i.test(its) ? 3 : 0) + (act && text.slice(page, page + 4000).split(PAGE)[0].toLowerCase().includes(c.split(',')[0].trim().toLowerCase()) ? 4 : 0); if (n >= 0 && (how ? n >= most : n > most)) { at = [from, to]; most = n; } } return at && most >= (words.length > 4 ? 1 : 0) ? { at, n: most } : null; };
   sectionsOf(cite).forEach((c, i) => {
     const own = best(c, 3, 80), other = best(c, 2, 80) || best(c, 1, 80), said = own || other || i ? null : best(c, 0, 200);
     const at = own && !(other && other.n > 2 * own.n + 2) ? own.at : other ? other.at : said && said.n > 2 ? said.at : null; if (at && !out.some(x => x[0] === at[0])) out.push(at);
