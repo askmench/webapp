@@ -159,8 +159,8 @@
     // the reservations say which channels bring them: while they are still being opened the page asks again, a few times
     if (!r.booked && chx.tries < 6) { chx.tries++; setTimeout(() => { if (route()[0] === 'listingchannels') render(); }, 3000); } else if (r.booked) chx.tries = 0;
     ready = () => { chDraw(); const i = $('chq'); if (i) i.value = chx.q; };
-    return appHead('ListingChannels') + '<div class="pf rt"><div class="rthead chhead">' + chHead(r) + '</div>' + (r.genie ? '<div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input type="search" id="chq" class="field" placeholder="' + Hx('SaySearchByListingCityOrChannel3yv3', "Search by {listing}, city or {channel}") + '" aria-label="' + Hx('SaySearchTheListings', "Search the {listings}") + '" autocomplete="off"></div>'
-      + '<div id="chfilters"></div></div><div id="chlist"></div><div id="chsel" class="selbar chsel" role="toolbar" aria-label="' + Hx('SayChangeThePickedCells', "Change the picked cells") + '" hidden></div>' : '') + '</div>';
+    return appHead('ListingChannels') + '<div class="pf rt"><div class="rthead chhead">' + chHead(r) + '</div>' + (r.genie ? '<div class="pfbarq"><div id="chfilters"></div><div class="tfind pffind">' + icon('search') + '<input type="search" id="chq" class="field" placeholder="' + Hx('SaySearchByListingCityOrChannel3yv3', "Search by {listing}, city or {channel}") + '" aria-label="' + Hx('SaySearchTheListings', "Search the {listings}") + '" autocomplete="off"></div>'
+      + '</div><div id="chlist"></div><div id="chsel" class="selbar chsel" role="toolbar" aria-label="' + Hx('SayChangeThePickedCells', "Change the picked cells") + '" hidden></div>' : '') + '</div>';
   };
   // What a cell holds, for a quick audit: how it stands, the last reservation from that channel, and the last three with
   // their dates, guest and total; the latest booked first

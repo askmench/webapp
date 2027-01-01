@@ -1,9 +1,8 @@
 /* Guest Care: a line for each guest, in three columns: who it is, what is to be known, and what to press. On a narrow page they stand one under the other */
 .gcp { container-type: inline-size; }
-.gcparts { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 16px 0; }
+.gcparts { gap: 6px; }
 .gcparts i { font-style: normal; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 .gcparts [aria-pressed="true"] i { color: inherit; }
-.gcp .pffind { margin: 12px 16px 0; }
 #gcout { padding: 8px 0 28px; }
 .gcl { margin: 0; padding: 0; list-style: none; }
 .gcrow { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr) auto; gap: 4px 22px; padding: 15px 16px; border-top: 1px solid var(--line); }
@@ -96,4 +95,4 @@
 .gcworst p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
 @container (max-width: 760px) { .gcrow { grid-template-columns: minmax(0, 1fr); gap: 10px; } .gcdo { flex-flow: row wrap; min-width: 0; } .gcbig b { font-size: 54px; } }
 @media (max-width: 560px) { .gcto li { grid-template-columns: minmax(0, 1fr) auto; } .gcto b { grid-column: 1 / -1; } }
-@media print { .gcparts, .gcnav, .gcp .pffind { display: none !important; } .gcgrid { columns: 2; } }
+@media print { .gcp .pfbarq, .gcnav { display: none !important; } .gcgrid { columns: 2; } }

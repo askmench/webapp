@@ -3,7 +3,6 @@
 .pfdate .field { width: 150px; padding: 6px 8px; }
 .pfdate input[type=number] { width: 110px; }
 /* making a booking at the PMS: the window's rows, the guest it finds, and what is read back before it is made */
-.pfrow > .btn.small[data-pfnew] { margin-left: auto; }
 .pfnkind { margin: 4px 0 12px; }
 .pfnrow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
 .pfnrow.four { grid-template-columns: repeat(4, 1fr); }
@@ -63,7 +62,7 @@
 .fpill.fadd { border-style: dashed; padding-left: 10px; gap: 4px; }
 .fpill.fadd .ic { width: 12px; height: 12px; fill: currentColor; }
 .fpill.fadd select { color: var(--muted); }
-.pfrf .pfrow { align-items: center; flex-wrap: nowrap; }
+@media (max-width: 690px) { .pfrf > [data-pfnew] span { display: none; } }      /* (a phone: its sign alone, so that the filters keep their room) */
 .pfrhead { display: flex; align-items: center; gap: 10px; padding: 0 16px 0 0; border-bottom: 1px solid var(--line); }
 .pfrhead .pfrsum { flex: 1; min-width: 0; border-bottom: 0; }
 .pfrhead select.field { flex: none; width: auto; padding: 6px 10px; font-size: 13.5px; }
@@ -86,7 +85,7 @@ dialog.dlg.fdlg { width: min(440px, calc(100vw - 24px)); }
 .flist button[aria-pressed="true"] { background: var(--soft); font-weight: 600; }
 .flist button i { font-style: normal; color: var(--muted); font-size: 13px; font-weight: 400; }
 .fbody .err:empty { display: none; }
-@media (max-width: 560px) { .pfrf .pfrow { flex-wrap: wrap; } .pfrhead { flex-wrap: wrap; padding: 0 16px 8px 0; } .pfrhead select.field { margin-left: 16px; } }
+@media (max-width: 560px) { .pfrhead { flex-wrap: wrap; padding: 0 16px 8px 0; } .pfrhead select.field { margin-left: 16px; } }
 
 /* Reservations: the plus that adds a filter stands first on the one line of filters. The menu it opens is the browser's
    own, laid unseen over the plus, so a press anywhere on it opens the filters to add. */

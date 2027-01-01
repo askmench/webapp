@@ -91,8 +91,8 @@
     // the tabs and the filters are Mench's (@LicensesTabs and @LicensesShow, apps/7748583.js): each entry under its own name, in the order of its menu's followers
     const count = { '': r.total, none: r.missing, soon: r.soon, expired: r.expired, cityno: r.cityno, unseen: r.unseen, exempt: r.exempt, unread: r.unread, required: r.total - r.exempt, set: r.licensed };
     return '<div class="pfrow lctabs" role="tablist">' + menuChoices('LicensesTabs').map(e => tab(e.key, e.name)).join('') + '</div>'
-      + '<div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input class="field" id="lcq" type="search" value="' + esc(lc.q) + '" aria-label="' + esc(Tx('SaySearchByListingHolderOrNumber89ux', "Search by {listing}, holder or number")) + '"></div>'
-      + '<div class="pfrow lcchips">' + menuChoices('LicensesShow').filter(e => count[e.key] !== undefined && (e.key !== 'unread' || r.unread)).map(e => chip(e.key, e.name, count[e.key])).join('') + '</div></div>';      // (Not read is offered while a license could not be read)
+      + '<div class="pfbarq"><div class="fline lcchips">' + menuChoices('LicensesShow').filter(e => count[e.key] !== undefined && (e.key !== 'unread' || r.unread)).map(e => chip(e.key, e.name, count[e.key])).join('') + '</div>'
+      + '<div class="tfind pffind">' + icon('search') + '<input class="field" id="lcq" type="search" value="' + esc(lc.q) + '" placeholder="' + esc(Tx('SaySearchByListingHolderOrNumber89ux', "Search by {listing}, holder or number")) + '" aria-label="' + esc(Tx('SaySearchByListingHolderOrNumber89ux', "Search by {listing}, holder or number")) + '"></div></div>';      // (Not read is offered while a license could not be read)
   }
   const lcBody = r => lcBar(r) + '<div id="lcout">' + (lc.tab === 'holders' ? lcHolders(r) : lcGrid(r)) + '</div>';
   views.licenses = async () => {

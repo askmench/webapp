@@ -34,7 +34,7 @@
 
   /* ---------- by listing ---------- */
   function ivListings() {
-    return '<div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input class="field" type="search" data-ivfind autocomplete="off" value="' + esc(iv.q) + '" aria-label="' + esc(Tx('SaySearchListingsAndItems', "Search {listings} and items")) + '" placeholder="' + esc(Tx('SaySearchListingsAndItems', "Search {listings} and items")) + '"></div><div class="fline pkbar" data-ivbar>' + ivBar() + '</div></div><div data-ivlist>' + ivRows() + '</div>';
+    return '<div class="pfbarq"><div class="fline pkbar" data-ivbar>' + ivBar() + '</div><div class="tfind pffind">' + icon('search') + '<input class="field" type="search" data-ivfind autocomplete="off" value="' + esc(iv.q) + '" aria-label="' + esc(Tx('SaySearchListingsAndItems', "Search {listings} and items")) + '" placeholder="' + esc(Tx('SaySearchListingsAndItems', "Search {listings} and items")) + '"></div></div><div data-ivlist>' + ivRows() + '</div>';
   }
   const IVSTOCK = { short: x => x.items.some(ivShort), uncounted: x => x.items.some(i => i.now === null), none: x => !x.items.length };
   const ivStock = (x, k) => !k || IVSTOCK[k](x), ivFinds = x => { const hay = low([x.t, x.up, ...(x.with || []), ...x.items.map(i => ivItem(i.i).name)].join(' ')); return low(iv.q).split(/\s+/).filter(Boolean).every(w => hay.includes(w)); };

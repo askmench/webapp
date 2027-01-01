@@ -23,7 +23,7 @@
 .lcgrid td.lc-c.bad { color: var(--red); }
 .lcgrid td.lc-c.unk, .lcgrid td.lc-c.off { color: var(--muted); font-weight: 400; }
 .lcgrid td.lc-c.notlive a, .lcgrid td.lc-c.notlive span { box-shadow: 0 0 0 1.5px var(--line); }
-.lc .lcchips { gap: 6px; flex-wrap: wrap; }
+.lc .lcchips { gap: 6px; }
 .lc .lctabs { gap: 6px; padding: 4px 16px 0; }
 .lctabs + .pfbarq { padding-top: 8px; }
 .lctabs .pfchip[aria-current] { background: var(--ink); border-color: var(--ink); color: var(--bg); }

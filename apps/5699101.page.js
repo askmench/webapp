@@ -15,8 +15,8 @@
   // what every tab stands in: the search, the line of filters under it, and the list
   function pfPeopleFrame(line, list) {
     ready = () => { const i = $('pfpq'); if (i) i.value = pf.p.q; plFills(); };
-    return appHead('People') + '<div class="pf"><div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input type="search" id="pfpq" class="field" placeholder="' + Hx('SaySearchByNameEmailOrPhone2ivn', "Search by name, email or phone") + '" aria-label="' + Hx('SaySearchThePeople', "Search the people") + '" autocomplete="off"></div>'
-      + '<div id="pfpline">' + line + '</div></div><div id="pfplist">' + list + '</div></div>';
+    return appHead('People') + '<div class="pf"><div class="pfbarq"><div id="pfpline">' + line + '</div><div class="tfind pffind">' + icon('search') + '<input type="search" id="pfpq" class="field" placeholder="' + Hx('SaySearchByNameEmailOrPhone2ivn', "Search by name, email or phone") + '" aria-label="' + Hx('SaySearchThePeople', "Search the people") + '" autocomplete="off"></div>'
+      + '</div><div id="pfplist">' + list + '</div></div>';
   }
   // What narrows a tab stands in its address (page/narrow.js). Whether Genie is on for them is chosen in each tab by itself, and begins as the server said it the first time (`first`)
   const pfpLeads = () => partAt('people') === 'Leads';

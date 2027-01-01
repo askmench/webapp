@@ -23,8 +23,8 @@
     const full = r.fields.filter(f => f.n).length, none = r.fields.length - full, vals = r.rows.reduce((s, x) => s + x.cells.filter(c => c && !c.up).length, 0);
     return '<div class="cfhead"><p>' + Hx('SayListingsGenieIsOnForAndCustomFieldsThatHoldV509b', "{} {listings} {Genie} is on for, and {} {custom fields} that hold {} values.", '<b>' + n(r.rows.length) + '</b>', '<b>' + n(full) + '</b>', '<b>' + n(vals) + '</b>')
       + '<small class="dim">' + Hx('SayEachCellBeginsTheNewestValueOnMenchAsBrought3283', "Each cell begins the newest value on {Mench}, as {} brought it in: rest the pointer on it to read it, press it for the whole of it. A gray one is a room's {multi-unit}'s value.", esc(r.connections.map(c => c.name).join(', '))) + '</small></p></div>'
-      + '<div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input class="field" id="cfq" type="search" value="' + esc(cf.q) + '" placeholder="' + esc(Tx('SayListingOrValue', "{Listing} or value")) + '" aria-label="' + esc(Tx('SaySearchTheListingsAndTheirValues', "Search the {listings} and their values")) + '"></div>'
-      + (none ? '<div class="pfrow"><button type="button" class="pfchip" data-cfempty aria-pressed="' + cf.empty + '">' + esc(cfEmptySaid(none)) + '</button></div>' : '') + '</div>';
+      + '<div class="pfbarq">' + (none ? '<div class="fline"><button type="button" class="pfchip" data-cfempty aria-pressed="' + cf.empty + '">' + esc(cfEmptySaid(none)) + '</button></div>' : '')
+      + '<div class="tfind pffind">' + icon('search') + '<input class="field" id="cfq" type="search" value="' + esc(cf.q) + '" placeholder="' + esc(Tx('SayListingOrValue', "{Listing} or value")) + '" aria-label="' + esc(Tx('SaySearchTheListingsAndTheirValues', "Search the {listings} and their values")) + '"></div></div>';
   }
   function cfGrid(r) {
     if (!r.fields.length) return empty(Tx('SayNoCustomFieldsYet', "No {custom fields} yet"), Tx('SayNoneOfYourPMSConnectionsHasBroughtCustomFiel54l7', "None of your {PMS} {connections} has brought {custom fields} in. Give its {Listing} {Custom Fields} {Read} in its settings."));

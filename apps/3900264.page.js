@@ -68,15 +68,14 @@
     const shown = Object.keys(names).filter(k => f[k] !== undefined && !(quick && PFR_DATES.includes(k)));
     const chip = k => '<span class="fpill on fset"><button type="button" data-pfredit="' + k + '" title="' + Hx('SayChangeThisFilter', "Change this filter") + '"><span>' + names[k] + '</span><b>' + esc(pfrSays(k, f[k])) + '</b></button>'
       + '<button type="button" class="fdrop" data-pfrdrop="' + k + '" aria-label="' + Hx('SayRemoveTheFilter2awl', "Remove the filter {}", names[k]) + '" title="' + Hx('SayRemoveTheFilter2awl', "Remove the filter {}", names[k]) + '">' + icon('times') + '</button></span>';
-    return '<div class="pfrow"><div class="tfind pffind">' + icon('search') + '<input type="search" name="q" class="field" value="' + esc(s.q) + '" placeholder="' + Hx('SayGuestCodeOrListing3rsi', "{Guest}, code or {listing}") + '" aria-label="' + Hx('SaySearchTheReservations', "Search the {reservations}") + '"></div>'
-      + '<button type="button" class="btn small" data-pfnew>' + icon('plus') + '<span>' + Hx('SayNewReservation', "New {reservation}") + '</span></button></div>'
-      // One line: a plus first, which opens the filters there are to add; then the filters that are set, each added here as it is
-      // chosen; then the quick dates; and what clears them. No line of its own for adding.
-      + '<div class="fline" role="group" aria-label="' + Hx('SayFilters', "Filters") + '">'
+    // One line: a plus first, which opens the filters there are to add; then the filters that are set, each added here as it is chosen; then the quick dates, and what clears them; and at its end the search, and the button for a new one
+    return '<div class="fline" role="group" aria-label="' + Hx('SayFilters', "Filters") + '">'
       + '<label class="fpill fadd plus" title="' + Hx('SayAddAFilter', "Add a filter") + '">' + icon('plus') + '<select data-pfradd aria-label="' + Hx('SayAddAFilter', "Add a filter") + '"><option value="">' + Hx('SayAddAFilter', "Add a filter") + '</option>' + Object.keys(names).map(k => '<option value="' + k + '">' + names[k] + '</option>').join('') + '</select></label>'
       + shown.map(chip).join('')
       + pfrQuick().map(q => '<button type="button" class="pfchip" data-pfrquick="' + q[0] + '" aria-pressed="' + (quick === q[0]) + '">' + q[1] + '</button>').join('')
-      + (shown.length ? '<button type="button" class="pfchip clear" data-pfrclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div>';
+      + (shown.length ? '<button type="button" class="pfchip clear" data-pfrclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div>'
+      + '<div class="tfind pffind">' + icon('search') + '<input type="search" name="q" class="field" value="' + esc(s.q) + '" placeholder="' + Hx('SayGuestCodeOrListing3rsi', "{Guest}, code or {listing}") + '" aria-label="' + Hx('SaySearchTheReservations', "Search the {reservations}") + '"></div>'
+      + '<button type="button" class="btn small" data-pfnew title="' + Hx('SayNewReservation', "New {reservation}") + '" aria-label="' + Hx('SayNewReservation', "New {reservation}") + '">' + icon('plus') + '<span>' + Hx('SayNewReservation', "New {reservation}") + '</span></button>';
   }
   // The window of one filter: what it can be set to. Applied, the list is read again; a filter that was set can be removed here too.
   function pfrOpen(k) {

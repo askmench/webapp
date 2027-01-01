@@ -6,7 +6,7 @@
     if (!ME) return signInFirst();
     const r = await get('/api/listings'); if (r && r.loading) return pfLoading('ListingsByTag', 'listingtags', r); if (!r || r.none || !r.listings.length) return pfNone('ListingsByTag');
     lt.all = r.listings.filter(x => !x.gone).map(x => ({ ...x, off: !x.genie, inactive: x.active !== true })); ready = ltDraw;
-    return appHead('ListingsByTag') + '<div class="pf lt"><div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input type="search" id="ltq" class="field" value="' + esc(lt.q) + '" placeholder="' + Hx('SaySearchTheTags', "Search the tags") + '" aria-label="' + Hx('SaySearchTheTags', "Search the tags") + '" autocomplete="off"></div><div class="pfrow" id="ltfilters"></div></div><div id="ltlist"></div></div>';
+    return appHead('ListingsByTag') + '<div class="pf lt"><div class="pfbarq"><div class="fline" id="ltfilters"></div><div class="tfind pffind">' + icon('search') + '<input type="search" id="ltq" class="field" value="' + esc(lt.q) + '" placeholder="' + Hx('SaySearchTheTags', "Search the tags") + '" aria-label="' + Hx('SaySearchTheTags', "Search the tags") + '" autocomplete="off"></div></div><div id="ltlist"></div></div>';
   };
   // the tags of these listings, each with its listings, the most used first; and the listings that have none
   function ltTags(list) {

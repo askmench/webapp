@@ -59,7 +59,7 @@
     document.title = W('GuestCare') + ' | ' + SITE.name; if (!ME) return signInFirst(); const month = gc.view === 'month', r = await get('/api/guestcare' + (month ? '?view=month' + (gc.month ? '&month=' + gc.month : '') : ''));
     if (r && r.loading) return pfLoading('GuestCare', 'guestcare', r); if (r && r.none) return pfNone('GuestCare'); if (!r || !r.ok) return appHead('GuestCare') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), esc((r && r.error) || ''));
     if (month) gc.rep = r; else gc.data = r; if (r.late && gc.tries++ < 5) setTimeout(() => { if (route()[0] === 'guestcare' && !document.querySelector('dialog[open]')) render(); }, 4000); else if (!r.late) gc.tries = 0;      // what another app was still reading is asked for again, a few times
-    return appHead('GuestCare') + '<div class="pf gcp">' + gcParts() + gcFind() + '<div id="gcout">' + (month ? gcMonth() : gcLists()) + '</div></div>';
+    return appHead('GuestCare') + '<div class="pf gcp"><div class="pfbarq">' + gcParts() + gcFind() + '</div><div id="gcout">' + (month ? gcMonth() : gcLists()) + '</div></div>';
   };
   document.addEventListener('input', e => { if (e.target.id === 'gcq') { gc.q = e.target.value; gcDraw(); } });
   /* ---- a note, a reminder, and the report sent ---- */

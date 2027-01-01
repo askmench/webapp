@@ -4,9 +4,6 @@
    the days and the totals stay in sight */
 .tm .tmhead { margin: 0; padding: 14px 16px 0; line-height: 1.5; }
 .tmlook { color: var(--warn); font-style: normal; }
-.tmfind { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px 8px; }
-.tmfind .tfind { flex: 1 1 220px; min-width: 0; }
-.tmfind .fline { min-width: 0; }
 .tmkey { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0 16px 10px; color: var(--muted); font-size: 12px; }
 .tmkey > span { display: inline-flex; align-items: center; gap: 5px; }
 .tmkey .tmk { cursor: default; }

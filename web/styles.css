@@ -1488,7 +1488,19 @@ li.msg { position: relative; }
 
 /* Listings, People, Reservations and Channels (apps/3900176.js) */
 .pf { padding-bottom: 40px; }
-.pfbarq { display: grid; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+/* What narrows a list is one line: the filters first, moved along inside it where they are many, and the search at its end */
+.pfbarq { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.pfbarq > * { flex: 1 1 0; }
+.pfbarq > .btn, .pfbarq > span { flex: none; }
+.pfbarq > .tfind { flex: 0 1 280px; }
+.pfbarq > .tfind:first-child { flex: 1 1 0; }      /* (nothing else narrows this list) */
+.pfbarq .tfind .field { text-overflow: ellipsis; }
+@media (max-width: 690px) {      /* on a phone the search is its sign alone until it is pressed: then the line is its own, and it shares it with the filters while it holds words */
+  .pfbarq > .tfind:not(:first-child):has(.field:placeholder-shown:not(:focus)) { flex: 0 0 39px; }
+  .pfbarq > .tfind:not(:first-child) .field:placeholder-shown:not(:focus) { padding-inline: 38px 0; cursor: pointer; }
+  .pfbarq > .tfind:not(:first-child):has(.field:focus, .field:not(:placeholder-shown)) { flex: 1 1 0; }
+  .pfbarq:has(> .tfind:not(:first-child) .field:focus) > :not(.tfind) { display: none; }
+}
 .pffind.tfind { margin: 0; }
 .pfchips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .pfchip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 13.5px; white-space: nowrap; cursor: pointer; }
@@ -1509,7 +1521,7 @@ li.msg { position: relative; }
 .tabbar2 .pfsum { margin: 0 auto 0 0; }
 :is(.tabbar2, .head) .pfchips { gap: 6px; padding: 0; }
 .tabbar2 > .btn:only-child { margin-left: auto; }
-.pkbar { flex-wrap: wrap; margin-top: 8px; overflow: visible; }
+.pkbar { flex-wrap: wrap; margin-top: 8px; overflow: visible; } .pfbarq > .pkbar { flex-wrap: nowrap; margin: 0; overflow-x: auto; }
 .pfsum b { color: var(--ink); }
 .pfload .pfbar { display: block; width: min(320px, 80%); height: 6px; margin: 16px auto 0; border-radius: 999px; background: var(--line); overflow: hidden; }
 .pfload .pfbar i { display: block; height: 100%; background: var(--blue); transition: width .4s; }
@@ -1991,10 +2003,7 @@ button.automore:hover { background: none; }
 /* Pace Report: a tile for each window of nights, a column for each coming week, what stands out, and a line for each home; the calendar of the coming nights; what was booked and cancelled
    by day; the suggestions. Blue is booked, or ahead of what the goal needs by now, and amber is behind it. Each says its number beside its color */
 .pf.pc { container-type: inline-size; }
-.pcfind { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.pcfind .pffind { flex: 1; min-width: 0; }
-.pcfind > .btn { flex: none; }
-.pcfind > .btn b { font-weight: 500; color: var(--muted); }
+.pc .pfbarq > .btn b { font-weight: 500; color: var(--muted); }
 .pc .behind, .pcwin .behind { color: var(--warn); }
 .pc .ahead { color: var(--blue); }
 /* a bar with a mark: how much is booked, and how much has to be by now */

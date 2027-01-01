@@ -62,4 +62,9 @@ test('every page with a search box keeps what is looked for in its address, and 
   const wrong = boxes.filter(f => !WINDOWS[f] && !/(?<![\w$.])(narrows|nothingFits|fitBox)\(/.test(of(f))); assert.ok(boxes.length > 20, 'the search boxes are found'); assert.deepStrictEqual(wrong, [], 'these have a search box: say what narrows them, narrows(…) of page/narrow.js, or add a window to the list above');
   assert.deepStrictEqual(Object.keys(WINDOWS).filter(f => !boxes.includes(f)), [], 'these have none any more');
 });
+test('what narrows a list is one line, the filters first and the search at its end: a search that begins the line stands alone in it', () => {
+  const pageparts = require('../pageparts'), BEGINS = /class="pfbarq[^"]*"[^>]*>(?:' \+ ')?<div class="tfind[^"]*"[^>]*>(?:(?!<\/div>)[^\n])*<\/div>(?:'\s*\+ ')?<(?!\/div)/, lines = f => pageparts.read(f);
+  assert.ok(BEGINS.test(`'<div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input type="search"></div>'\n      + '<div id="line"></div></div>'`) && !BEGINS.test(`'<div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input type="search"></div></div><div id="list"></div>'`));
+  assert.deepStrictEqual([...pageparts.files(), ...pageparts.scripts()].filter(f => BEGINS.test(lines(f))), [], 'put the filters before the search: #DrawEveryMenuInAnAppAlike');
+});
 console.log('narrow: ' + passed + ' tests passed');
