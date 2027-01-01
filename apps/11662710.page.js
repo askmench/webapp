@@ -4,16 +4,23 @@
   const wlSays = (d, how) => new Date(d + 'T12:00:00').toLocaleDateString(undefined, how), wlDate = d => wlSays(d, { weekday: 'short', month: 'short', day: 'numeric' }), wlTime = min => (!min ? '' : min % 60 ? spanOf(min * 60) : Tx('SayH7zlk', "{}h", min / 60)), wlMany = k => (k === 1 ? Tx('Say1Task5avy', "1 {task}") : Tx('SayTasks3pk6', "{} {tasks}", n(k)));
   const wlTimes = x => (x.week !== undefined ? Tx('SayEvery0rn0', "Every {}", wlSays(wlOn('2027-01-03', x.week), { weekday: 'long' })) : x.from === x.to ? wlDate(x.from) : wlDate(x.from) + ' – ' + wlDate(x.to));
   // one day of somebody: how many are due, how long they take, and how full that makes it
-  function wlDay(u, d, i, who) {
+  function wlDay(d, i, who) {
     const day = wl.data.days[i], full = d.min / wl.data.most, over = full > 1 || (d.off && d.n > 0), on = wl.open === who && wl.day === day;
     return '<button type="button" class="wlday' + (d.off ? ' off' : '') + (over ? ' over' : '') + (day === wl.data.today ? ' today' : '') + '" data-wlday="' + day + '" aria-pressed="' + on + '" aria-label="' + esc([wlDate(day), d.off ? Tx('SayOffThatDay7s93', "off that day") : '', wlMany(d.n), wlTime(d.min)].filter(Boolean).join(', ')) + '">'
       + (d.n ? '<b>' + n(d.n) + '</b><small>' + esc(wlTime(d.min)) + '</small>' : d.off ? '' : '<i>·</i>') + (d.off ? '<em>' + Hx('SayOff', "Off") + '</em>' : '') + (d.min ? '<span class="wlbar" style="--w:' + Math.min(100, Math.round(full * 100)) + '%"></span>' : '') + '</button>';
   }
   const wlSum = u => [u.late ? '<b class="wllate">' + Hx('SayLate7qry', "{} late", n(u.late)) + '</b>' : '', Hx('SayOpen33lc', "{} open", n(u.open)), u.minutes ? esc(Tx('SayTheseDays3w5d', "{} these days", wlTime(u.minutes))) : ''].filter(Boolean).join(' · ');
-  const wlLine = (u, who) => '<li data-key="wl-' + esc(who) + '" data-wl="' + esc(who) + '"' + (wl.open === who ? ' class="on"' : '') + '><div class="wlrow"><button type="button" class="wlwho" data-wlopen aria-expanded="' + (wl.open === who) + '">' + (who ? avatar({ cover: u.c, name: u.t }, 's') : '<i class="wlnone">' + icon('user') + '</i>') + '<span><b>' + esc(who ? u.t : Tx('SayNobodyHasTakenTheseYet', "Nobody has taken these yet")) + '</b><small>' + wlSum(u) + '</small></span></button><div class="wldays">' + u.days.map((d, i) => wlDay(u, d, i, who)).join('') + '</div></div>' + (wl.open === who ? wlOpen(u, who) : '') + '</li>';
+  const wlLine = (u, who) => '<li data-key="wl-' + esc(who) + '" data-wl="' + esc(who) + '"' + (wl.open === who ? ' class="on"' : '') + '><div class="wlrow"><button type="button" class="wlwho" data-wlopen aria-expanded="' + (wl.open === who) + '">' + (who ? avatar({ cover: u.c, name: u.t }, 's') : '<i class="wlnone">' + icon('user') + '</i>') + '<span><b>' + esc(who ? u.t : Tx('SayNobodyHasTakenTheseYet', "Nobody has taken these yet")) + '</b><small>' + wlSum(u) + '</small></span></button><div class="wldays">' + u.days.map((d, i) => wlDay(d, i, who)).join('') + '</div></div>' + (wl.open === who ? wlOpen(u, who) : '') + '</li>';
   // what stands behind a line: the tasks that are late and those of these days, or of one of them, and when they are off
   function wlOpen(u, who) {
-    const its = wl.data.tasks.filter(t => (who ? t.who.includes(who) : !t.who.length) && (!wl.day || (!t.late && t.due.slice(0, 10) === wl.day))), groups = new Map(); for (const t of its) { const k = t.late ? '' : t.due.slice(0, 10); groups.set(k, [...(groups.get(k) || []), t]); }
+    const groups = new Map();
+    for (const t of wl.data.tasks) {
+      if (who ? !t.who.includes(who) : t.who.length) continue;
+      const k = t.late ? '' : t.due.slice(0, 10);
+      if (wl.day && k !== wl.day) continue;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(t);
+    }
     const row = t => '<li><a href="' + esc(appOn('tasks', t.h)) + '" data-wltask="' + esc(t.h) + '"><b>' + esc(t.t || '#' + t.h) + '</b><small>' + esc([t.late ? wlDate(t.due.slice(0, 10)) : [t.start && t.start.slice(0, 10) === t.due.slice(0, 10) ? rowTime(t.start) : '', rowTime(t.due)].filter(Boolean).join('–'), wlTime(t.min), menuSay('TaskStatus', t.state), t.s].filter(Boolean).join(' · ')) + '</small></a></li>';
     return '<div class="wlmore">' + (who && u.may !== undefined ? wlOff(u) : '') + ([...groups].map(([d, list]) => '<h3' + (d ? '' : ' class="wllate"') + '>' + (d ? esc(wlDate(d)) : Hx('SayLate', "Late")) + '</h3><ul>' + list.map(row).join('') + '</ul>').join('') || '<p class="dim">' + (wl.day ? Hx('SayNothingIsDueOn3mjm', "Nothing is due on {}.", esc(wlDate(wl.day))) : Hx('SayNothingIsLateOrDueOnTheseDays6yak', "Nothing is late, or due on these days.")) + '</p>') + '</div>';
   }
@@ -33,11 +40,11 @@
   const wlRead = async () => { const { r, at } = await readBehind('workload', wlAsk()).catch(() => ({})); return r && r.ok ? wlTake(r, at) : r; };
   views.workload = async () => {
     if (!ME) return signInFirst(); document.title = W('Workload') + ' | ' + SITE.name; const r = await wlRead(); if (!r || !r.ok) return appHead('Workload') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), esc((r && r.error) || ''));
-    if (wl.open && !r.people.some(u => u.h === wl.open)) wl.open = null; if (!r.runs && !wl.open) wl.open = r.people[0].h; return appHead('Workload', '', taskNew()) + '<div class="pf wl" id="wl">' + wlList() + '</div>';
+    if (wl.open && !r.people.some(u => u.h === wl.open)) wl.open = null; if (!r.runs && !wl.open && r.people.length) wl.open = r.people[0].h; return appHead('Workload', '', taskNew()) + '<div class="pf wl" id="wl">' + wlList() + '</div>';
   };
   views.workload.lays = true;
   // the week, whose line is open and which day of it are in the address. '-' is the line of what nobody has
-  const wlIsDay = v => /^\d{4}-\d\d-\d\d$/.test(v); narrows('workload', { in: wl, redraw: wlDraw, keys: { from: { wide: null, is: wlIsDay }, who: { wide: null, get: () => (wl.open === null ? '' : wl.open || '-'), set: v => { wl.open = v === '' ? null : v === '-' ? '' : v; }, base: () => (wl.data && !wl.data.runs ? wl.data.people[0].h : '') }, day: { wide: null, is: wlIsDay } } });
+  const wlIsDay = v => /^\d{4}-\d\d-\d\d$/.test(v); narrows('workload', { in: wl, redraw: wlDraw, keys: { from: { wide: null, is: wlIsDay }, who: { wide: null, get: () => (wl.open === null ? '' : wl.open || '-'), set: v => { wl.open = v === '' ? null : v === '-' ? '' : v; }, base: () => (wl.data && !wl.data.runs && wl.data.people.length ? wl.data.people[0].h : '') }, day: { wide: null, is: wlIsDay } } });
   const wlHolds = (x, d) => (x.week !== undefined ? new Date(d + 'T12:00:00Z').getUTCDay() === x.week : x.from <= d && d <= x.to), wlKey = x => [x.week ?? '', x.from || '', x.to || ''].join('/');
   const wlTell = (who, x, off, body) => { wl.off = true; atOnce({ on: 'workload/' + who, part: wlKey(x), x, show: wlShow, to: '/api/workload', body, lay(r, kind) {
     const u = kind === 'workload' && r.people.find(p => p.h === who); if (!u) return; u.off = u.off.filter(o => wlKey(o) !== wlKey(x)); if (off) u.off.push(x); u.days.forEach((d, i) => { d.off = u.off.some(o => wlHolds(o, r.days[i])) || undefined; }); } }); };
@@ -49,7 +56,7 @@
   document.addEventListener('click', async e => {
     const on = s => e.target.closest && e.target.closest(s), at = on('#wl'); if (!at) return; let b;
     if ((b = on('[data-wltask]'))) { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); e.stopPropagation(); return taskOpen(b.dataset.wltask); }
-    if ((b = on('[data-wlgo]'))) { const k = Number(b.dataset.wlgo), to = k ? wlOn(wl.data.days[0], k) : ''; wl.from = to <= wl.data.today && k < 0 && wl.data.days[0] > wl.data.today && to < wl.data.today ? '' : to; wl.day = ''; const r = await wlRead(); if (r && r.ok) wlDraw(); return; }
+    if ((b = on('[data-wlgo]'))) { const k = Number(b.dataset.wlgo), to = k ? wlOn(wl.data.days[0], k) : ''; wl.from = k < 0 && wl.data.days[0] > wl.data.today && to < wl.data.today ? '' : to; wl.day = ''; const r = await wlRead(); if (r && r.ok) wlDraw(); return; }
     const li = on('[data-wl]'), who = li && li.dataset.wl; if (!li) return;
     if ((b = on('[data-wlday]'))) { const same = wl.open === who && wl.day === b.dataset.wlday; wl.open = who; wl.day = same ? '' : b.dataset.wlday; return wlDraw(); }
     if (on('[data-wlopen]')) { const same = wl.open === who && !wl.day && wl.data.runs; wl.open = same ? null : who; wl.day = ''; return wlDraw(); }
