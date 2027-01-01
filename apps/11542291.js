@@ -75,7 +75,7 @@ module.exports = ({ q, pool, pub, sign, visits, homes, portfolio, genie, ai, sta
   /* POST /api/homecodes { home, word, asked: what was asked on this page before, each "<number>.<word>" }: the page; with `text`, a question asked on it: the page again, with the answer or what it waits for. `from`: the address it comes from */
   async function guest(site, me, body = {}, from = '') {
     const s = await opened(body, from), x = s && await known(s); if (s === undefined || x === undefined) return { ok: true, loading: true }; if (!s || !x) return over();
-    const its = [].concat(body.asked || []).map(String).slice(-KEPT), good = []; for (const v of its) { const [id, word = ''] = v.split('.'); if (N(id) > 0 && word.length === LETTERS && same(await proofOf(N(id)), word)) good.push(N(id)); }
+    const its = [].concat(body.asked || []).slice(-KEPT).map(String), good = []; for (const v of its) { const [id, word = ''] = v.split('.'); if (N(id) > 0 && word.length === LETTERS && same(await proofOf(N(id)), word)) good.push(N(id)); }
     const asks = (await asksOn(s.p, await asking())) && !!(await ai.featureBy(s.me, FEATURE)), at = { ...s, only: new Set(good), may: words => !letsIn(words) };
     if (body.text !== undefined) {
       if (!asks) throw new Say(Sx('SayNobodyReadsWhatIsAskedHereAtTheMomentWriteWh0avd', "Nobody reads what is asked here at the moment. Write where you booked."));
