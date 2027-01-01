@@ -17,6 +17,7 @@ test.after(() => { server.closeAllConnections(); server.close(); });
 const ask = async (service, how, opts = {}) => { asked = []; reply = how; return service.ask('key', 'model-x', 'rules', [{ text: 'question' }], opts); };
 const claude = (text, stop = 'end_turn', out = 9) => ({ sse: [{ type: 'message_start', message: { content: [], usage: { input_tokens: 100, output_tokens: 1 } } }, { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }, { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } }, { type: 'message_delta', delta: { stop_reason: stop }, usage: { output_tokens: out } }] });
 const gpt = (text, stop = 'stop') => ({ sse: [{ choices: [{ delta: { content: text }, finish_reason: stop }] }, { choices: [], usage: { prompt_tokens: 100, completion_tokens: 9 } }] });
+const no = message => ({ status: 400, json: { error: { type: 'invalid_request_error', message } } });
 const gemini = (text, stop = 'STOP') => ({ sse: [{ candidates: [{ content: { parts: [{ text }] }, finishReason: stop }], usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 4, thoughtsTokenCount: 5 } }] });
 
 test('every maker gives an answer 16,000 tokens of room, or what its member chose, and is asked for a stream', async () => {
@@ -26,12 +27,12 @@ test('every maker gives an answer 16,000 tokens of room, or what its member chos
     await ask(s, () => how('words'), { most: 32000, effort: 'high' }); assert.strictEqual(room[s.who](asked[0].body), 32000);
   }
   assert.ok(asked[0].url.endsWith(':streamGenerateContent?alt=sse'));
-  await ask(CLAUDE, () => claude('x'), { effort: 'low' }); assert.deepStrictEqual([asked[0].body.stream, asked[0].body.output_config], [true, { effort: 'low' }]);
+  await ask(CLAUDE, () => claude('x'), { effort: 'low' }); assert.deepStrictEqual([asked[0].body.stream, asked[0].body.output_config, asked[0].body.thinking], [true, { effort: 'low' }, undefined]);
+  await ask(CLAUDE, () => claude('x'), { effort: 'low', quick: true }); assert.deepStrictEqual([asked[0].body.output_config, asked[0].body.thinking], [{ effort: 'low' }, { type: 'disabled' }], 'without thinking first'); assert.strictEqual((await ask(CLAUDE, b => b.thinking ? no('thinking: disabled is not supported') : claude('x'), { effort: 'low', quick: true })).text, 'x'); assert.deepStrictEqual(asked.map(a => a.body.output_config), [{ effort: 'low' }, { effort: 'low' }], 'and a model that always thinks is asked as ever');
   await ask(CHATGPT, () => gpt('x'), { effort: 'low' }); assert.deepStrictEqual([asked[0].body.stream, asked[0].body.stream_options, asked[0].body.reasoning_effort], [true, { include_usage: true }, 'low']);
 });
 
 test('a model that cannot write that much is asked with less room, and one that takes no choice of effort without it', async () => {
-  const no = message => ({ status: 400, json: { error: { type: 'invalid_request_error', message } } });
   assert.strictEqual((await ask(CLAUDE, (b, n) => b.max_tokens > 8192 ? no('max_tokens: 16000 > 8192, which is the maximum allowed number of output tokens for model-x') : claude('x'))).text, 'x'); assert.deepStrictEqual(asked.map(a => a.body.max_tokens), [16000, 6000]);
   assert.strictEqual((await ask(CHATGPT, b => b.max_completion_tokens > 8192 ? no('max_tokens is too large: 16000. This model supports at most 8192 completion tokens') : gpt('x'))).text, 'x'); assert.strictEqual(asked.length, 2);
   assert.strictEqual((await ask(GEMINI, b => b.generationConfig.thinkingConfig ? no('Thinking level is not supported') : gemini('x'), { effort: 'high' })).text, 'x'); assert.strictEqual(asked.length, 2);
