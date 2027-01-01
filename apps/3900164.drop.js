@@ -6,13 +6,15 @@
      which   a kind whose records are intents of their own and no conversation (drops), of a connection its member made, once it reads that kind no more: or what is deleted would be read in again
      asked   with how many there are, because nothing brings them back. That it was asked is said on the connection until none is left (@LeftToDelete, whose number is the kind), so a server that
              restarts goes on with it
-     how     a few at a time, and after each few a rest as long as they took, so that everybody else's writing goes on meanwhile. Whatever ties them is taken back and they themselves, in one
-             change, so nothing of them opens on the way; then what their words said, in every version, is blanked (mench.takedown), as what somebody wrote who is erased (7663199.erase.js)
+     how     a few at a time. Nobody else writes on Mench while one change is being written (append_via, db/schema.sql), so each is kept as short as SLICE says, one intent to begin with, and after it
+             comes a rest several times as long. Whatever ties them is taken back and they themselves, in one change, so nothing of them opens on the way; then what their words said, in every version, is
+             blanked (mench.takedown), as what somebody wrote who is erased (7663199.erase.js)
+     ended   where somebody takes back what says so on the connection: what is left then stays
      stays   what somebody else wrote there, and what keeps an intent of theirs closed
      last    the project the connection made for its tasks goes with the last of them, unless somebody put something there */
 const mench = require('../interactions'), spaces = require('../spaces'), M = require('./3900164.pmsmodel');
 const { INCLUDE, MENTION, REMOVAL } = require('../ids'), { LIMITS } = require('../limits');
-const N = Number, FEW = 40, WORDS = "'[^[:space:]][[:space:]]+[[:alpha:]]'";      // FEW: intents in one change. WORDS: a value that says something in words, and is no number, day or key
+const N = Number, FEW = 40, SLICE = 150, REST = 4, WORDS = "'[^[:space:]][[:space:]]+[[:alpha:]]'";      // FEW: intents in one change, at most. SLICE: how long one may take, in milliseconds. REST: how many times as long is rested after it. WORDS: a value that says something in words, and is no number, day or key
 
 /** Whether what a connection brings in of a kind can be deleted by itself @param {string} born */
 const drops = born => { const k = /** @type {any} */ (M.KINDS)[born]; return !!k && k.as === 'intent' && !k.thread; };
@@ -61,12 +63,14 @@ module.exports = ({ q, write, at, kinds, makers, over = () => {}, rest = ms => n
     const left = await list(), born = new Map([...await kinds()].map(([k, id]) => [N(id), k])); let n = 0;
     for (const l of left ? await mench.links(q, { entity_in: left, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_out AS conn, l.entity_creator AS by, l.num', 'l.id') : []) {
       const m = await makers(N(l.conn)), kind = N(l.num), k = born.get(kind); if (!m || !k || !drops(k)) continue;
-      let of = 0;
-      for (let some = await theirs(kind, m.all, FEW); some.length; some = await theirs(kind, m.all, FEW)) {
-        const began = now(); of += await few(m.site, N(l.by), some, m.all); await rest(Math.max(20, now() - began));
+      let of = 0, most = 1, on = true; const asked = async () => (await mench.links(q, { id: N(l.id) }, 'id')).length > 0;
+      for (let some = await theirs(kind, m.all, most); some.length && (on = await asked()); some = await theirs(kind, m.all, most)) {
+        const began = now(); of += await few(m.site, N(l.by), some, m.all); const took = Math.max(1, now() - began);
+        most = Math.max(1, Math.min(FEW, most * 2, Math.floor(some.length * SLICE / took))); await rest(Math.max(20, took * REST));
       }
+      n += of; if (!on) { log('[pms] ' + of + ' ' + k + ' that connection ' + N(l.conn) + ' brought in were deleted, and the rest stays: it was called off'); continue; }
       if (/** @type {any} */ (M.KINDS)[k].task) await project(m.site, N(l.by), m.all);
-      await write(run => mench.takeBack(run, m.site, N(l.by), l.id)); over(N(l.conn)); n += of;
+      await write(run => mench.takeBack(run, m.site, N(l.by), l.id)); over(N(l.conn));
       log('[pms] ' + of + ' ' + k + ' that connection ' + N(l.conn) + ' brought in were deleted, as member ' + N(l.by) + ' asked');
     }
     return n;

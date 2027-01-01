@@ -21,12 +21,15 @@ async function whole(url) {
     const comment = await add($.Ben, ID.INTENT, { v: '#BensWord\nBen says the loft is done' }); await add($.Ben, ID.REPLY, { pi: comment, po: mine[1] });
     const shut = await add($.Ben, ID.INTENT, { v: '#BensSecret\nFor whoever saw that task' }); await add($.Ben, ID.VIEWED_ANY, { pi: shut, po: mine[2] });
 
-    const lines = [], waits = [], drop = Drop({ q, write, at: async () => ({ lefttodelete: $.LeftToDelete }), kinds: async () => new Map([['PMSTasks', $.PMSTasks], ['SavedReplies', $.SavedReplies]]), rest: async ms => { waits.push(ms); }, log: l => lines.push(l),
-      makers: async id => (id === conn ? { site: SITE, all: [conn, old] } : null) }), was = spaces.now; spaces.now = async () => ({ byId: new Map([[project, { id: project, creator: conn }]]) });
+    const lines = [], waits = [], x = { q, write, at: async () => ({ lefttodelete: $.LeftToDelete }), kinds: async () => new Map([['PMSTasks', $.PMSTasks], ['SavedReplies', $.SavedReplies]]), rest: async ms => { waits.push(ms); }, log: l => lines.push(l),
+      makers: async id => (id === conn ? { site: SITE, all: [conn, old] } : null) }, drop = Drop(x), was = spaces.now; spaces.now = async () => ({ byId: new Map([[project, { id: project, creator: conn }]]) });
     const stand = async () => N((await mench.intents(q, { id: mine }, 'count(*) AS n'))[0].n);
     assert.strictEqual(await drop.count(conn, 'PMSTasks'), 90, 'its own and those of the connection before it'); assert.strictEqual(await drop.go(), 0, 'nothing goes that nobody asked for'); assert.strictEqual(await stand(), 90);
+    // called off on the way, the rest of them stays
+    const late = Drop({ ...x, rest: async ms => { slept.push(ms); clock += ms; if (slept.length === 3) await write(async run => mench.takeBack(run, SITE, $.Ann, (await mench.links(run, { entity_in: $.LeftToDelete, alone: true }, 'id')).map(l => N(l.id)))); }, now: () => (clock += 60) }), slept = []; let clock = 0;
+    await late.ask(SITE, $.Ann, conn, 'PMSTasks'); assert.strictEqual(await late.go(), 7, 'one, then two, then four, since each change took but 60 thousandths of a second'); assert.strictEqual(await stand(), 83); assert.deepStrictEqual([...new Set(slept)], [240], 'and a rest four times as long after each'); assert.match(lines.pop(), /called off/);
     await drop.ask(SITE, $.Ann, conn, 'PMSTasks'); const n = await drop.go(); spaces.now = was;
-    assert.strictEqual(n, 90); assert.strictEqual(await stand(), 0); assert.strictEqual(waits.length, 3, 'a rest after each few');
+    assert.strictEqual(n, 83); assert.strictEqual(await stand(), 0); assert.ok(waits.length >= 3 && waits.every(ms => ms >= 20), 'a rest after each few');
     assert.deepStrictEqual((await mench.links(q, { if: '(l.intent_in = ANY(:p::bigint[]) OR l.intent_out = ANY(:p::bigint[]))', given: { p: mine } }, 'l.intent_in')).map(r => N(r.intent_in)), [shut], 'nothing hangs on them any more but what keeps an intent of somebody else closed');
     assert.strictEqual(N((await q(`SELECT count(*) AS n FROM mench.interactions WHERE value LIKE '%Ada Lovelace%' AND entity_creator = ANY($1::bigint[]) AND intent_in = ANY($2::bigint[])`, [[conn, old], mine]))[0].n), 0, 'their words are in no version of them');
     assert.strictEqual((await mench.intents(q, { id: [...kept, comment, shut] }, 'id')).length, 4, 'what is of another kind, of another connection or of somebody else stays'); assert.strictEqual((await mench.entities(q, { id: project }, 'id')).length, 0, 'and the project made for them is gone');
