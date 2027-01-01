@@ -41,7 +41,7 @@ function namesInCode(root = path.join(__dirname, '..')) {
   const words = new Set(), numbers = new Set(), files = [];
   const walk = dir => {
     for (const f of fs.readdirSync(dir)) {
-      if (/^(node_modules|\.git|genie|coverage|extension)$/.test(f)) continue;      // (extension/: Mench for Chrome, a program of its own that names nothing on Mench)
+      if (/^(node_modules|\.git|genie|coverage|extension)$/.test(f)) continue;      // (extension/: Mench for Chrome, a program of its own. What it names is asked below)
       const p = path.join(dir, f), st = fs.statSync(p);
       if (st.isDirectory()) walk(p); else if (/\.(js|html)$/.test(f) && !/\.test\.js$/.test(f)) files.push(p);
     }
@@ -53,6 +53,7 @@ function namesInCode(root = path.join(__dirname, '..')) {
     for (const m of t.matchAll(/\b([A-Za-z][A-Za-z0-9_]{1,54}): 0\b/g)) words.add(m[1].toLowerCase());      // (server.js, WORDS: an entity found by its birth)
     for (const m of t.matchAll(/(?<![\w.#-])(\d{3,8})(?![\w.])/g)) numbers.add(m[1]);
   }
+  for (const h of require('./7722704.set').asked.N) words.add(h.toLowerCase());      // the numbers Mench for Chrome goes by, which the site reads from its files and gives it
   return { words, numbers, files: files.length };
 }
 

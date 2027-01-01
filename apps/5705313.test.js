@@ -10,6 +10,7 @@ t('the names and ids the code is written with are read from the code itself', ()
   for (const h of ['todo', 'viewperstart', 'leftmenu', 'fork', 'privatevalues', 'hiddenlinks']) assert.ok(c.words.has(h), h);
   for (const id of ['2738', '4230', '31835']) assert.ok(c.numbers.has(id), id);      // the home site, Include, Mention
   assert.ok(c.files > 20);
+  const { N } = require('./7722704.set').asked; assert.ok(N.size > 10 && [...N].every(h => c.words.has(h.toLowerCase())), 'the numbers Mench for Chrome goes by go along: a new Mench reads each at its start');
 });
 t('a value that may be someone\'s is left out', () => {
   for (const v of ['ann@example.com', '+1 604 555 0199', '(604) 555-0199', 'sk-ant-api03-abcdef', 'AKIAABCDEFGHIJKLMNOP', 'f3b2c1d0e9a8b7c6d5e4f3a2b1c0d9e8f7a6', 'https://api.example.com/v1/feed?token=abc123']) assert.ok(f.PERSONAL(v), v);
