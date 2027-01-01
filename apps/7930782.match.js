@@ -24,14 +24,14 @@ function ruleOf(r) {
   const said = ['bank', 'stripe'].filter(k => r.does.some(d => d.key === k));
   return { ...r, ch: new Set(r.does.filter(d => d.key.startsWith('ch ')).map(d => d.key.slice(3))), via: said.length ? said : ['bank', 'stripe'], booked: to('booked'), in: to('in'), out: to('out'), arrives: to('arrives') || 0, less: Math.min(99, to('less') || 0), every: to('every') || 0 };
 }
-/* When the money of a stay may come, by the rules that hold for it: [{ rule, via, sent, from, to, less, parts, every }]. What goes through Stripe can be charged from the day the stay was booked. `says`: what its own fields
+/* When the money of a stay may come, by the rules that hold for it: [{ rule, booked: it counts from the day of booking, via, sent, from, to, less, parts, every }]. What goes through Stripe can be charged from the day the stay was booked. `says`: what its own fields
    say, which a rule may ask for */
 function termsFor(s, rules, holds) {
   const out = [];
   for (const r of rules) {
     if (!r.ch.has(s.ch) || (r.booked === null && r.in === null && r.out === null) || !holds(r, { nights: s.nights, ...s.says }, { every: true })) continue;
     const sent = r.booked !== null ? s.b + r.booked : r.in !== null ? s.a + r.in : s.z + r.out, parts = r.every ? Math.max(1, Math.ceil(s.nights / r.every)) : 1, to = sent + (parts - 1) * r.every + r.arrives;
-    for (const via of r.via) out.push({ rule: r.h, via, sent, from: (via === 'stripe' ? Math.min(s.b, sent) : sent) - 1, to, less: r.less, parts, every: r.every });
+    for (const via of r.via) out.push({ rule: r.h, ...(r.booked !== null ? { booked: true } : {}), via, sent, from: (via === 'stripe' ? Math.min(s.b, sent) : sent) - 1, to, less: r.less, parts, every: r.every });
   }
   return out;
 }

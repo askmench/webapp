@@ -184,7 +184,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
   // Each payout that is overdue, for the tasks that ask for them (7930782.tasks.js)
   async function lates(me, wait) {
     const at = await ids(), all = at && await read(me, at, { wait }); if (!all || !all.any) return all === null ? null : { today: '', channels: [], each: [] };
-    const from = overdue(), ch = name => all.ids.by.get(low(line(name))) || 0; return { today: dayOf(all.today), channels: [...all.ids.by.values()], each: lateOnes(await overview(all)).map(o => ({ h: o.s.h, code: o.s.code, t: o.s.l.t, ch: ch(o.s.name), cents: o.cents, cur: o.s.cur, by: dayOf(o.by), since: zones.startOf(dayOf(all.today - o.late + from), all.zones.get(o.s.on) || 'UTC'), spaces: o.s.l.spaces })) };
+    const from = overdue(), ch = name => all.ids.by.get(low(line(name))) || 0; return { today: dayOf(all.today), channels: [...all.ids.by.values()], each: lateOnes(await overview(all)).map(o => ({ h: o.s.h, code: o.s.code, t: o.s.l.t, ch: ch(o.s.name), cents: o.cents, cur: o.s.cur, by: dayOf(o.by), since: zones.startOf(dayOf(all.today - o.late + from), all.zones.get(o.s.on) || 'UTC'), spaces: o.s.l.spaces, ...(o.s.terms.some(t => t.booked) ? { booked: true } : {}) })) };      // (booked: its guest pays as they book)
   }
   // What the page says of those tasks: the ones there are, whether a loop keeps them, and the space of its reader that such a loop would be kept to: the nearest they run, of a listing something is overdue of
   async function askedFor(me, all, seen) {

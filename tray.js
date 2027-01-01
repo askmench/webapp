@@ -45,6 +45,31 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // Alerts (apps/11267321.js): what one can be about, how it arrives, what a question is answered with, and the numbers it goes by
+    { handle: 'AlertsMenus', name: 'Alerts', cover: 'far fa-bell-exclamation', under: [['Menus', 60]], named: 'Alerts', bio: 'What can be chosen in {Alerts}.' },
+    { handle: 'AlertsAbout', name: 'What {an Alert} Is About', cover: 'far fa-bell-exclamation', under: [['AlertsMenus', 1]], named: 'Alerts', bio: 'What happens in the homes of {a space} that somebody can hear of.' },
+    { handle: 'AlertNotPaid', name: 'A booking is not paid', cover: 'far fa-credit-card', under: [['AlertsAbout', 1]], bio: 'Their card was declined, or nobody paid by the time the booking gives. Where you can end it from here, you are asked whether its nights are to be free again.' },
+    { handle: 'AlertPayoutLate', name: 'A payout is late', cover: 'far fa-money-bill-transfer', under: [['AlertsAbout', 2]], bio: 'A {channel} should have paid you for a stay by now, as your payment policy says, and did not.' },
+    { handle: 'AlertRatingFalls', name: 'The {rating} of a home is low', cover: 'far fa-star-half-stroke', under: [['AlertsAbout', 3]], bio: 'Its latest {reviews}, from all {channels} together, are under the number you say.' },
+    { handle: 'AlertGuestNeedsCare', name: '{A guest} writes that something is wrong', cover: 'far fa-heart-pulse', under: [['AlertsAbout', 4]], bio: 'No heating, a door that does not open, a home that is not clean: whatever {Genie AI} finds in their {messages}.' },
+    { handle: 'AlertAnswerWaits', name: 'An answer waits for your yes', cover: 'far fa-comment-dots', under: [['AlertsAbout', 5]], bio: '{Genie AI} wrote an answer to {a guest}, and sends nothing by itself. In {Slack} you answer with Yes, No or other words.' },
+    { handle: 'AlertWays', name: 'How {an Alert} Arrives', cover: 'far fa-paper-plane', under: [['AlertsMenus', 2]], named: 'Alerts', bio: 'The ways somebody hears of it.' },
+    { handle: 'AlertByEmail', name: 'Email', cover: 'far fa-envelope', under: [['AlertWays', 1]], bio: 'To the address they have on {Mench}.' },
+    { handle: 'AlertOnAPhone', name: '{Notification}', cover: 'far fa-mobile', under: [['AlertWays', 2]], bio: 'On the phones and computers they chose in {At Work}.' },
+    { handle: 'AlertByText', name: 'Text', cover: 'far fa-message', under: [['AlertWays', 3]], bio: 'To the phone number they have on {Mench}.' },
+    { handle: 'AlertInSlack', name: 'Slack', cover: 'far fa-hashtag', under: [['AlertWays', 4]], bio: 'In a channel you choose, where a question is answered with a press.' },
+    { handle: 'AlertAnswers', name: 'What {an Alert} Is Answered With', cover: 'far fa-circle-check', under: [['AlertsMenus', 3]], named: 'Alerts', bio: 'The buttons under an answer that waits, in {Slack}.' },
+    { handle: 'AlertYes', name: 'Yes', cover: 'far fa-check', under: [['AlertAnswers', 1]], bio: 'It goes out as it stands.' },
+    { handle: 'AlertNo', name: 'No', cover: 'far fa-xmark', under: [['AlertAnswers', 2]], bio: 'It is left out, and nothing is sent.' },
+    { handle: 'AlertChange', name: 'Change', cover: 'far fa-pen', under: [['AlertAnswers', 3]], bio: 'Write what goes out instead.' },
+    { handle: 'RatingAnAlertBeginsUnder', name: '{Rating} {an Alert} Begins Under', cover: 'far fa-hashtag', under: [['HospitalityLimits', 170, '8']], named: 'Alerts', bio: 'Under how many of 10 {an alert} calls the {rating} of a home low, where whoever writes it says no other number.' },
+    { handle: 'ReviewsAnAlertNeeds', name: '{Reviews} {an Alert} Needs', cover: 'far fa-hashtag', under: [['HospitalityLimits', 171, '3']], named: 'Alerts', bio: 'How many {reviews} a home has to have before {an alert} calls its {rating} low.' },
+    { handle: 'ThingsInOneAlert', name: 'Things in One {Alert}', cover: 'far fa-hashtag', under: [['HospitalityLimits', 172, '10']], named: 'Alerts', bio: 'How many {an alert} names at once. The others are counted.' },
+    { handle: 'DaysUntilAnAlertIsSaidAgain', name: 'Days until {an Alert} Is Said Again', cover: 'far fa-hashtag', under: [['HospitalityLimits', 173, '30']], named: 'Alerts', bio: 'After how many days {an alert} says again that the {rating} of a home is low, where it still is.' },
+    { handle: 'MinutesBetweenLooksOfAnAlert', name: 'Minutes between Looks of {an Alert}', cover: 'far fa-hashtag', under: [['HospitalityLimits', 174, '10']], named: 'Alerts', bio: 'How often payments and {ratings} are looked at for {an alert}. What {guests} write is looked at every time.' },
+    { handle: 'AlertsOfASpace', name: '{Alerts} of {a Space}', cover: 'far fa-hashtag', under: [['HospitalityLimits', 175, '40']], named: 'Alerts', bio: 'How many {alerts} {a space} may have.' },
+    { handle: 'EmailsYouGetTold', name: 'Alerts of {a space}', cover: 'far fa-bell-exclamation', under: [['EmailsYouGet', 12]], bio: 'What happens in the homes of {a space} that names you in {an alert}: a booking nobody paid for, a payout that is late, a low {rating}, {a guest} who needs somebody.' },
+    { handle: 'JobAlerts', name: 'Tell Whoever {an Alert} Names', cover: 'far fa-bell-exclamation', under: [['BackgroundJobs', 38]], bio: 'The work of the {loop} #TellWhoeverAnAlertNames.' },
     // who is in a space is told to whoever opens it, and to everybody where it stands here (spaces.js)
     { handle: 'SpacesThatShowTheirPeople', name: '{Spaces} That Show Who Is in Them', cover: 'far fa-users-viewfinder', named: 'Workspaces', bio: 'Everybody may see who is in {a space} that stands here. Of any other only whoever opens it reads the list of its {members}. Whoever runs {a space} says so in its settings.' },
     // how pay, the fee of Genie and what a rented home leaves are worked out: the numbers the lines of three skills name (sums.js)
@@ -116,6 +141,8 @@ module.exports = {
     { handle: 'TasksOfAPieceOfWork', name: '{Tasks} of a Piece of Work', cover: 'far fa-diagram-project', under: [['ActionLimits', 29, '20']], bio: 'How many {tasks} {an agent} splits one piece of work into at the most.' },
   ],
   /** @type {any[][]} */ links: [
+    // Alerts, an app by itself
+    ['apps', 'Alerts'], ['AppsProperties', 'Alerts'], ['RequireMemberApps', 'Alerts'], ['AppsWithoutANumber', 'Alerts'], ['AppsThatKeepThemselvesCurrent', 'Alerts'],
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
     ['AppsThatKeepThemselvesCurrent', 'sheet'],
     // what a site can open as somebody signs in, and that superhost.management opens Tasks
@@ -141,6 +168,9 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
+    // Slack is connected, and what it says where a key is not taken (apps/20307.js)
+    { handle: 'Slack', was: 'An AI model you ask reads channels, members and messages as threads, and can send messages and alerts to a channel.', now: '{An AI model} you ask can look up its channels and what was written in them. {Alerts} says there what happens in your homes, and asks what waits for a yes.' },
+    { intent: 'KnowWhatOtherServicesMean', by: '', was: 'unauthorized client, incorrect client credentials', now: 'unauthorized client, incorrect client credentials, invalid auth, not authed, account inactive, token revoked' },
     // who is told of the people of a space (spaces.js, UNTOLD)
     { intent: 'PutPeopleAndWorkTogether', was: '\n- Anybody can leave by themselves.', now: '\n- Who is in {a space} is read by whoever can open it, and by everybody where whoever runs it says so in its settings.\n- Anybody can leave by themselves.' },
     // how pay, the fee of Genie and what a rented home leaves are worked out is a line of a skill (sums.js)
@@ -294,6 +324,28 @@ module.exports = {
       words: 'One thing that others share, taken on by this member for themselves or for {a space} they run. Nothing is copied: what its maker improves is theirs as well, and they let go of it with one press. {A loop} runs on their own keys from then on, so say what it costs. Read it before you propose it, and say in your answer what it does and why it fits them.\n\nwhat: the handle of the {agent}, or the hashtag of the {rule}, the {skill} or the {loop}, with its # or @\nfor: me, or one of the {spaces} they run, by name' },
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    // Alerts, for About; the loop that says them; and how Slack is asked (apps/11267321.js, apps/20307.js)
+    { key: 'HearOfWhatHappensInYourHomes', after: 'SeeWhatEachAppDoes', refs: ['Alerts'], title: 'Hear of what happens in your homes, and answer where you are',
+      words: 'In {Alerts}, whoever runs {a space} says who hears of what, and how.\n\n- **What**: a booking nobody paid for, a payout that is late, a home whose {rating} is low, {a guest} who writes that something is wrong, or an answer of {Genie AI} that waits for a yes.\n- **Who**: anybody in the {space}. What a stay earns is said to those who run the {space} alone.\n- **How**: by email, by {a notification}, by text, or in a channel in {Slack}.\n- In {Slack}, an answer that waits comes with what the {guest} wrote and three buttons: Yes sends it, No leaves it, and Change lets you write another. A booking nobody paid for asks whether its nights are to be free again. Whoever presses needs the same email address on {Mench}, and it is done as them.\n- Each thing is said once. Press Try it to see how {an alert} arrives.\n- To use {Slack}, connect it in {Connectors} and share the {connection} with your {space}.' },
+    { key: 'TellWhoeverAnAlertNames', by: '', after: 'WatchWhatMenchDoesByItself', title: 'Tell whoever {an alert} names what happened', words: 'What {guests} write and answers that wait are looked at every two minutes, payments and {ratings} every ten. What is new since {an alert} last spoke is said to whoever it names, by email, as {a notification}, by text or in {Slack}, and never twice. {Alerts} are written in @@Alerts.\n\n@@Loops 120\n@@JobAlerts' },
+    { key: 'AskInSlackWhatWaits', by: '', title: 'Ask in Slack what waits for a yes, and look up what was written there', refs: ['PMSImporter'],
+      words: `Whoever connects it makes an app of their own at Slack, from a page where everything is filled in. {Alerts} writes in its channels and asks there what waits for a yes.
+
+@@ConnectorSpeaksTo @@Slack
+@@ConnectorSaidAt https://docs.slack.dev/apis/web-api/
+@@ConnectorAddress https://slack.com/api
+@@ConnectorKey Authorization: Bearer {{@@PMSAPIKey}}
+@@ConnectorKeyBegins @@PMSAPIKey xoxb-
+@@ConnectorQuestion @@PMSAPIKey Bot token: under OAuth & Permissions, once the app is installed. It begins with xoxb-
+@@ConnectorAMinute 50
+@@ConnectorTry /auth.test
+@@ConnectorRowID team_id
+@@ConnectorRowName team
+@@ConnectorLookUp /conversations.list?exclude_archived=true&types=public_channel&limit=200 The channels there are: what each is called, its id and what it is for
+@@ConnectorLookUp /conversations.history?channel={{channel}}&limit={{many?}} What was written last in a channel the app was added to. channel: its id. many: how many, 100 at the most
+@@ConnectorStep Open https://mench.com/api/slack/new, and press Create. Everything is filled in
+@@ConnectorStep Press Install to Workspace, then Allow
+@@ConnectorStep Copy the Bot User OAuth Token under OAuth & Permissions, and the Signing Secret under Basic Information` },
     // (apps/3897375.agents.js)
     { key: 'BeginTheTasksOfAgents', by: '', after: 'WatchWhatMenchDoesByItself', title: 'Begin the {tasks} that {agents} were given', words: '{A task} that was given to {an agent} is begun by it once its day has come and everything under it is done. Most are begun the moment that happens. This looks for those that were not: one that was not to be started before today, and one the site was updated in the middle of.\n\n@@Loops 600\n@@JobTasksOfAgents' },
     // what the three pages ask whoever has no account, a question each (apps/5699101.forms.js): a question several of them ask is one intent

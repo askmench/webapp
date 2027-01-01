@@ -305,6 +305,8 @@ function adapter(d, app, { call = outbound.call, sleep = ms => new Promise(r => 
         const s = sentWith(d, creds, held), url = behind(/^https:/.test(path) ? path : addressOf(root, path, { ...creds, ...vals, ' now': now() }), s.ask);
         if (new URL(url).host !== own) throw new PmsError(Sx('SaySentUsOnToAnotherAddressAndAKeyGoesNowhereEl0y6t', "{} sent us on to another address, and a key goes nowhere else", who), { kind: 'error' });
         await lane.enter(); const r = await call(url, { method, headers: { ...s.headers, ...headers }, ...(form ? { form } : body === undefined ? {} : { body }), raw: true, ms: 60000, most: ANSWER }), h = r.headers || {};
+        // (some say 200 and, in the answer, that it is not so: { ok: false, error })
+        if (r.status >= 200 && r.status < 300 && r.data && r.data.ok === false && typeof r.data.error === 'string') throw wrong(means('stranger', r.data.error) ? 401 : 400, path, r.data, creds);
         if (r.status >= 200 && r.status < 300 && (!read || (r.data !== null && r.data !== undefined) || String(r.text || '').trim() === 'null')) return r;      // (some say null of what is gone)
         if (r.status === 401 && d.token && renew && !renewed) { renewed = true; held = await renew(); continue; }
         // asked too often. Some say it as they say that something is not allowed, beside how long that lasts

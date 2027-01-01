@@ -745,5 +745,6 @@
  "LawUpdatesShown": 40,
   "UpdatesWrittenAtOnce": 200,
   "AppsAnUpdateNames": 20,
-  "UpdatesShownOfAnApp": 30
+  "UpdatesShownOfAnApp": 30,
+  "RatingAnAlertBeginsUnder": 8, "ReviewsAnAlertNeeds": 3, "ThingsInOneAlert": 10, "DaysUntilAnAlertIsSaidAgain": 30, "MinutesBetweenLooksOfAnAlert": 10, "AlertsOfASpace": 40
 }
