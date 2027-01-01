@@ -195,7 +195,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     for (const n of todo) if (!st.loading.has(n)) { const p = new Promise((done, fail) => st.queue.push({ name: n, done, fail })); p.catch(() => {}); st.loading.set(n, p); }
     pump(st);
     const all = Promise.all(todo.map(n => st.loading.get(n)));
-    return Promise.race([all.then(() => true), new Promise(r => setTimeout(() => r(false), wait))]);
+    let t = /** @type {any} */ (null); return Promise.race([all.then(() => true), new Promise(r => { t = setTimeout(() => r(false), wait); })]).finally(() => clearTimeout(t));      // (nothing waits on for the clock once it has come: a test would go on for as long)
   }
   const progressOf = st => Object.fromEntries(Object.entries(st.progress).filter(([k]) => !st.loaded.has(k)).map(([k, p]) => [k, { done: p.done, total: p.total }]));
 
