@@ -35,6 +35,8 @@ const pagesOf = r => (r.texts && r.texts.length ? r.texts : [r.url || '']).filte
 const BLOCK = /<\/?(?:p|div|h[1-6]|li|[uod]l|dt|dd|table|tr|t[dh]|section|article|header|footer|nav|main|aside|form|blockquote|pre|center|[bh]r|heading|marginalnote|label|historicalnote)\b[^>]*>/gi;
 /** Words with one space between them and a line for each block. A dash inside a number is a plain one, however a site sets it, and the dots of a list of contents go @param {string} t */
 const lines = t => t.replace(/(?<=\w)[\u2010-\u2015](?=\w)/g, '-').replace(/(?:\. ?){5,}/g, ' ').replace(/[^\S\n]+/g, ' ').replace(/ ?\n\s*/g, '\n').trim();
+/** A text without the lines that say whose a page is: they name the year, and nothing of a law @param {string} t */
+const withoutWhose = t => t.replace(/^[^\n]{0,200}(?:©|&copy;)[^\n]{0,200}(?:\n|$)/gm, '');
 /** The words of a page @param {any} html */
 const plain = html => lines(String(html || '').replace(/<(script|style|head|svg)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/\s+/g, ' ').replace(BLOCK, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&#(x?)([0-9a-f]+);/gi, (m, x, c) => String.fromCodePoint(Math.min(parseInt(c, x ? 16 : 10) || 32, 1114111))).replace(/&quot;|&[lr]dquo;/g, '"').replace(/&[lr]squo;/g, "'").replace(/&sect;/g, '§').replace(/&[nm]dash;/g, '–').replace(/&amp;/g, '&'));
 /** What was sent as the words of a page: what a service hands over as JSON is every text in it, what a map is drawn from a row for each place on it. A page that is no Unicode says so, or is taken for what Windows writes @param {Uint8Array} bytes @param {string} type */
@@ -52,8 +54,8 @@ const wordsIn = says => [...new Set(String(says || '').toLowerCase().match(/\p{L
 const LONG = 40000, LEAST = 150, SIDE = 24, PAGE = '\f';      // what is read of one section at the most, what a page has to say to be one, how many sites are open side by side, and what stands between two pages
 /** Every section a rule stands on, as it is cited: what a semicolon parts, and the numbers of a list, as in "ss. 151 and 8" @param {any} cite @returns {string[]} */
 const sectionsOf = cite => String(cite || '').split(';').flatMap(c => { const m = /^(.*?(?:§§|\b(?:ss|arts)\.)\s*)(\S.*)$/.exec(c.trim()); return m ? m[2].split(/,\s*|\s+(?:and|to)\s+/).filter(x => /\d/.test(x)).map(x => m[1] + x) : c.trim() || []; });
-/** The number of a section @param {string} cite */
-const numberOf = cite => (/(?:§§?|\b(?:ss?|arts?)\.)\s*(\w*\d[\w.:-]*\w|\d)/.exec(cite) || /(\d*[A-Za-z]?[\w.:-]*\d[\w-]*)[^\w]*$/.exec(cite) || [])[1] || '';
+/** The number of a section as its page says it: in Oklahoma 15 O.S. § 503a is 15-503a @param {string} cite */
+const numberOf = cite => (/^\d+[A-Z]? O\.S\. § /.test(cite) ? cite.replace(' O.S. § ', '-') : (/(?:§§?|\b(?:ss?|arts?)\.)\s*(\w*\d[\w.:-]*\w|\d)/.exec(cite) || /(\d*[A-Za-z]?[\w.:-]*\d[\w-]*)[^\w]*$/.exec(cite) || [])[1] || '');
 /** Where on a page a section stands: [from, to] of each place its own text begins at, up to where the next section does. `how`: 3 where its number begins a line and something begins behind it, 2 where no sentence leads up to the
     number, as one that speaks of the section does, 1 where something begins behind it, 0 wherever it is said. Of a whole act, whose sections are 1, 2 and 2A, a number counts only where something begins
     @param {string} text @param {string} cite one section @param {number} how @returns {[number, number][]} */
@@ -65,10 +67,10 @@ function places(text, cite, how) {
   return out;
 }
 /** Where each section of a rule stands on a page, [from, to]: where a line begins with its number, unless another place holds far more of the rule's words; of several the one with the most of them, and of those the last, so that
-    the list of sections a chapter or an act begins with is not taken for the section. The menu of a site is none: hardly a word of the rule is in it, and no line of it is longer than a name. Where no text begins with the number of the first one, as on a page
+    the list of sections a chapter or an act begins with is not taken for the section. The menu of a site is none: hardly a word of the rule is in it, and no line of it is longer than a name; and what follows a number in the middle of a line, as at the end of the path a page says it stands at, counts for its words alone. Where no text begins with the number of the first one, as on a page
     that says it in its title alone, what follows the number, if it speaks of what the rule does @param {string} text @param {any} cite @param {string[]} words @returns {[number, number][]} */
 function stands(text, cite, words) {
-  const out = /** @type {[number, number][]} */ ([]), best = (c, how, least) => { let at = /** @type {[number, number] | null} */ (null), most = -1; for (const [from, to] of places(text, c, how)) { const its = text.slice(from, Math.min(to, from + 6000)), act = /^\d{1,3}[A-Z]{0,2}[.\s]*[(\p{Lu}]/u.test(its), page = act ? text.lastIndexOf(PAGE, from) + 1 : 0, n = to - from < least ? -1 : near(its, words) + (act && /^\w+[.\s]*\((?:1|a)\)/i.test(its) ? 3 : 0) + (act && text.slice(page, page + 4000).split(PAGE)[0].toLowerCase().includes(c.split(',')[0].trim().toLowerCase()) ? 4 : 0); if (n >= 0 && (how ? n >= most : n > most)) { at = [from, to]; most = n; } } return at && (most > 2 || /[^\n]{60}/.test(text.slice(...at))) ? { at, n: most } : null; };
+  const out = /** @type {[number, number][]} */ ([]), best = (c, how, least) => { let at = /** @type {[number, number] | null} */ (null), most = -1; for (const [from, to] of places(text, c, how)) { const its = text.slice(from, Math.min(to, from + 6000)), act = /^\d{1,3}[A-Z]{0,2}[.\s]*[(\p{Lu}]/u.test(its), page = act ? text.lastIndexOf(PAGE, from) + 1 : 0, n = to - from < least ? -1 : near(its, words) + (act && /^\w+[.\s]*\((?:1|a)\)/i.test(its) ? 3 : 0) + (act && text.slice(page, page + 4000).split(PAGE)[0].toLowerCase().includes(c.split(',')[0].trim().toLowerCase()) ? 4 : 0); if (n >= 0 && (how ? n >= most : n > most)) { at = [from, to]; most = n; } } return at && (most > 2 || (how > 1 && /[^\n]{60}/.test(text.slice(...at)))) ? { at, n: most } : null; };
   sectionsOf(cite).forEach((c, i) => {
     const own = best(c, 3, 80), other = best(c, 2, 80) || best(c, 1, 80), said = own || other || i ? null : best(c, 0, 200);
     const at = own && !(other && other.n > 2 * own.n + 2) ? own.at : other ? other.at : said && said.n > 2 ? said.at : null; if (at && !out.some(x => x[0] === at[0])) out.push(at);
@@ -94,10 +96,13 @@ function passages(text, r, most) {
   const says = [r.title, r.says, r.value].join(' '), words = wordsIn(says), its = stands(text, r.cite, words); if (!its.length) return part(text, r.cite, says) && pieces(text, words, most, false);
   return its.map(([from, to]) => pieces(text.slice(from, to), words, Math.floor(most / its.length), true)).join('\n\n');
 }
-/** The mark of a text. It begins with how the text was cut out of its page (CUT): one that was cut otherwise says nothing of whether the law changed @param {string} t */
-const CUT = '4.', markOf = t => CUT + hash(t).slice(0, 16);
+/** The mark of a text. It begins with how the text was cut out of its page (CUT): one that was cut otherwise says nothing of whether the law changed. A year in a line of a few words is left out, as in "2027 Updates": such a line is a
+    site's own, and says the next year in January @param {string} t */
+const CUT = '5.', markOf = t => CUT + hash(t.split('\n').map(l => (l.length < 30 ? l.replace(/\b20\d\d\b/g, '') : l)).join('\n')).slice(0, 16);
 // how a page that is drawn in the browser names the file its text stands in
 const NAMED = /\bversionDefault\s*=\s*"([\w.-]+)"/;
+// what the network says where a connection broke, and the next one may well hold
+const HICCUPS = new Set(['UND_ERR_SOCKET', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_INFO', 'ECONNRESET', 'EPIPE', 'ETIMEDOUT', 'EAI_AGAIN']);
 // a file no word could be taken out of is known by its mark alone
 const isFile = t => t.startsWith('pdf ');
 /** Of texts of rows, those that name the place a rule is of @param {string[]} texts @param {any} r */
@@ -114,15 +119,15 @@ module.exports = ({ q, born, law, fetcher = fetch, certified = withTheCertificat
   /** Which sites of some rules gave nothing, and why @param {any[]} rules */
   const why = rules => { const all = [...new Set(rules.flatMap(pagesOf).filter(u => away.has(u)).map(u => siteOf(u) + ' ' + away.get(u)))]; return all.length ? ': ' + all.slice(0, 80).join(', ') : ''; };
   /** What a page says, '' where it says nothing to a program. One that is drawn in the browser and names the file its text stands in, as each section of Utah does, is read there. A site that finds itself asked too often is asked once more, after the
-      time it names @param {string} url @param {string} [at] @param {boolean} [slower] @returns {Promise<string>} */
+      time it names, and so is one whose connection broke @param {string} url @param {string} [at] @param {boolean} [slower] @returns {Promise<string>} */
   async function look(url, at = url, slower = false) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 45000);
     try {
       const how = { redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': UA, accept: 'text/html,application/xhtml+xml,application/pdf,application/json', 'accept-language': 'en' } }, r = await fetcher(at, how).catch(e => { if (e && e.cause && e.cause.code === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE') return certified(at, how); throw e; }); if (r.status === 429 && !slower) { await wait(Math.min(60, N(r.headers.get('retry-after')) || 30) * 1000); return await look(url, at, true); } if (!r.ok) { away.set(url, r.status); return ''; } const type = r.headers.get('content-type') || '';
       away.delete(url); const file = Buffer.from(await r.arrayBuffer()); if (file.subarray(0, 5).toString('latin1') === '%PDF-') { const said = lines(String((await words('law.pdf', file)).text || '')); return said.length > LEAST ? said : 'pdf ' + createHash('sha256').update(file).digest('hex'); }
       const its = at === url && NAMED.exec(file.toString('latin1')); if (its) { await wait(MOST.pause); return await look(url, new URL(its[1] + '.html', url).href); }
-      const text = wordsOf(file, type); if (text.length > LEAST) return text; away.set(url, 'shows no text'); return '';
-    } catch (e) { away.set(url, String((e && e.cause && e.cause.code) || (e && e.name) || 'failed')); return ''; } finally { clearTimeout(t); }
+      const text = withoutWhose(wordsOf(file, type)); if (text.length > LEAST) return text; away.set(url, 'shows no text'); return '';
+    } catch (e) { const what = String((e && e.cause && e.cause.code) || (e && (e.code || (e.name !== 'Error' && e.name) || e.message)) || 'failed').slice(0, 60); if (!slower && HICCUPS.has(what)) { await wait(5000); return await look(url, at, true); } away.set(url, what); return ''; } finally { clearTimeout(t); }
   }
   /** What a page says, in the turn of its site @param {string} url @returns {Promise<string>} */
   const open = url => { const site = new URL(url).host, mine = (turns.get(site) || Promise.resolve()).then(() => look(url)); turns.set(site, mine.then(() => wait(MOST.pause))); return mine; };

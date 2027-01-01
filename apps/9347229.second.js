@@ -5,17 +5,20 @@
 /* A loop that references @LawSecondLook does this once a run, as its writer and on their key, with the AI model it names, else the one that answers for them. How many rules a run reads stands behind that reference
    (@RulesReadTwiceInARun where it says none).
 
-     which rules    those nobody held beside their page since they were written, where a program can read that page. A loop that references @LawPageNotOpened as well reads the others alone: those on that list, the longest unread
-                    first and none that was read in the last @DaysBetweenReadingsOfALaw days, so that a page the daily look (apps/9347229.check.js) cannot read is looked at all the same
+     which rules    those nobody held beside their page since they were written, or since the daily look (apps/9347229.check.js) found another text there, where a program can read that page. A loop that references
+                    @LawPageNotOpened as well reads the others alone: those on that list, the longest unread first and none that was read in the last @DaysBetweenReadingsOfALaw days, so that a page the daily look cannot
+                    read is looked at all the same
      beside what    what of the official page bears on a rule, @CharactersOfAPageBesideARule at the most, which the server opens and cuts out, so that no token is spent on the rest of it. Where a program cannot read the page (it turns programs away, is a file, or does
                     not show them the section) the rule goes on @LawPageNotOpened, and the AI model of the other loop opens the page itself
      what it is told  the skill #ReadRulesOfTheLawBesideTheirPages
      what is kept   each answer, as an intent under the loop, for its writer alone. Each rule stands on the list @LawReadTwice from then on, in the name of the AI model, with the day, and where its page would not open for it
-                    either, with that. One whose page says something else stands on @LawPageChanged as well, with what it says: it is read again by whoever keeps the law up to date (apps/9347229.found.js), and no rule is changed here */
+                    either, with that. One whose page says something else stands on @LawPageChanged as well, with what it says: it is read again by whoever keeps the law up to date (apps/9347229.found.js), and no rule is changed
+                    here. One that stood there because its text is another one, and still says what that says, is off it: most texts that change, change elsewhere */
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const mench = require('../interactions'), { onList } = require('../listed'), { objectIn } = /** @type {any} */ (require('./5699954')), { ANSWERS } = /** @type {any} */ (require('../readers')), { LISTED_INTENT: LISTED } = require('../ids'), pub = require('../publish'), { inert } = /** @type {any} */ (require('./7663199')), { pagesOf } = /** @type {any} */ (require('./9347229.check'));
 const HOW = 'ReadRulesOfTheLawBesideTheirPages', skill = require('../skills').reads({ [HOW]: { needs: 'day', may: 'opens', holds: ['"rules"', '"rule"', '"same"', '"why"', '"unread"'] } });
 const MOST = require('../numbers')({ run: 'RulesReadTwiceInARun', once: 'RulesReadTwiceInAQuestion', asks: 'QuestionsOnTheLawAtOnce', days: 'DaysBetweenReadingsOfALaw', pages: 'WebPagesReadInAnAnswer', shown: 'CharactersOfAPageBesideARule' });
+const ROOM = 50000;      // how much of the official texts one question holds: an AI model is shown 60,000 letters of a question (aside in apps/3467924.js), and the rules take some of them
 const N = Number, low = v => String(v || '').trim().toLowerCase(), line = (v, most = 400) => inert(String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, most));
 
 /* ---------- pure ---------- */
@@ -24,10 +27,10 @@ function rowsOf(said, rules) {
   const j = objectIn(said); if (!j || !Array.isArray(j.rules)) return null; const of = new Map(j.rules.filter(x => x && x.rule).map(x => [low(x.rule).replace(/^#/, ''), x]));
   return rules.map(r => { const x = of.get(low(r.hashtag)) || {}, quote = line(x.quote, 200); return /^(yes|true)$/i.test(String(x.same || '')) ? { r, same: true } : line(x.why) ? { r, other: line(x.why) + (quote ? ' “' + quote + '”' : '') } : { r, unread: line(x.unread, 200) || Sx('SayItSaidNothingOfIt63m4', "it said nothing of it") }; });
 }
-/** The rules in as many questions as it takes: those whose text is at hand, so many at once, and those whose page the model opens, no more pages in one than it may open
+/** The rules in as many questions as it takes: those whose text is at hand, so many at once and no more text in one than a question holds, and those whose page the model opens, no more pages in one than it may open
     @param {{ r: any, text: string }[]} list @param {{ once: number, pages: number }} most @returns {{ r: any, text: string }[][]} */
 function questions(list, { once, pages }) {
-  const out = [], shown = list.filter(x => x.text); for (let i = 0; i < shown.length; i += once) out.push(shown.slice(i, i + once));
+  const out = /** @type {{ r: any, text: string }[][]} */ ([]); let left = 0; for (const x of list.filter(x => x.text)) { const last = out[out.length - 1]; if (last && last.length < once && x.text.length <= left) { last.push(x); left -= x.text.length; } else { out.push([x]); left = ROOM - x.text.length; } }
   let now = /** @type {{ r: any, text: string }[]} */ ([]), urls = new Set(); for (const x of list.filter(x => !x.text)) { const more = pagesOf(x.r).filter(u => !urls.has(u)); if (now.length && (now.length >= once || (more.length && urls.size + more.length > pages))) { out.push(now); now = []; urls = new Set(); } now.push(x); for (const u of pagesOf(x.r)) urls.add(u); }
   return now.length ? [...out, now] : out;
 }
@@ -40,8 +43,8 @@ module.exports = ({ q, born, law, check, ai, now = Date.now, log = () => {} }) =
   async function run(site, me, loop, model) {
     const at = await born.idsOf(q, ['LawSecondLook', 'LawReadTwice', 'LawPageNotOpened', 'LawPageChanged']), its = N(at.lawsecondlook), twice = N(at.lawreadtwice), away = N(at.lawpagenotopened), changed = N(at.lawpagechanged), day = new Date(now()).toISOString().slice(0, 10); if (!its || !twice || !away || !changed) return { found: [], trouble: [] };
     const says = await mench.links(q, { intent_in: loop.intent, entity_in: [its, away], entity_out: mench.NONE, intent_out: mench.NONE }, 'entity_in, value', 'id'), most = parseInt((says.find(l => N(l.entity_in) === its) || {}).value, 10) || MOST.run, opens = says.some(l => N(l.entity_in) === away);
-    const on = async list => new Map((await mench.links(q, { with: { c: 'id' }, if: onList('l', list) }, 'l.id, l.intent_in, c.time', 'l.id')).map(l => [N(l.intent_in), { id: N(l.id), time: new Date(l.time).getTime() }])), had = await on(twice), shut = await on(away);
-    const last = r => { const l = had.get(r.id); return l && l.id > r.version ? l.time : 0; }, due = (await law.now()).rules.filter(r => pagesOf(r).length && (opens ? shut.has(r.id) && now() - last(r) > MOST.days * 86400000 : !shut.has(r.id) && !last(r))).sort((a, b) => last(a) - last(b) || a.of - b.of || a.id - b.id), list = due.slice(0, most); if (!list.length) return { found: [], trouble: [] };
+    const all = async list => (await mench.links(q, { with: { c: 'id' }, if: onList('l', list) }, 'l.id, l.intent_in, l.value, c.time', 'l.id')).map(l => ({ of: N(l.intent_in), id: N(l.id), says: l.value || '', time: new Date(l.time).getTime() })), on = async list => new Map((await all(list)).map(l => [l.of, { id: l.id, time: l.time }])), had = await on(twice), shut = await on(away), flags = (await all(changed)).filter(l => !l.says);
+    const last = r => { const l = had.get(r.id); return l && l.id > r.version ? l.time : 0; }, flagged = r => flags.filter(l => l.of === r.id && l.id > r.version).map(l => l.id), due = (await law.now()).rules.filter(r => pagesOf(r).length && (opens ? shut.has(r.id) && now() - last(r) > MOST.days * 86400000 : !shut.has(r.id) && (!last(r) || flagged(r).length))).sort((a, b) => last(a) - last(b) || a.of - b.of || a.id - b.id), list = due.slice(0, most); if (!list.length) return { found: [], trouble: [] };
     if (!model) throw new pub.Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstTheLawIsR5jlh', "connect {an AI model} with your own key first: the law is read with it"));
     // the official pages, each opened once and one of a site at a time. A rule whose page a program could not read stands on the list of those from now on, and comes off it where that works again
     const shows = await check.pages(list, (texts, r) => check.shown(texts, r, MOST.shown));
@@ -56,7 +59,7 @@ module.exports = ({ q, born, law, check, ai, now = Date.now, log = () => {} }) =
         const [u] = await mench.entities(q, { named: made.by.handle }, 'id'), who = N(u.id); cost += N(made.cost) || 0; by = made.by.name || made.by.handle;
         for (const x of said || []) {
           if (open || !x.unread) await mench.write(q, site.id, who, LISTED, { intent_in: x.r.id, entity_out: twice, value: x.unread ? day + ' ' + x.unread : day, replaces: had.has(x.r.id) ? had.get(x.r.id).id : undefined });
-          if (x.other) await mench.write(q, site.id, who, LISTED, { intent_in: x.r.id, entity_out: changed, value: x.other }); else if (x.unread) await close(x.r);
+          if (x.unread) await close(x.r); else await mench.takeBack(q, site.id, who, flagged(x.r)); if (x.other) await mench.write(q, site.id, who, LISTED, { intent_in: x.r.id, entity_out: changed, value: x.other });
         }
         rows.push(...(said || []));
       } catch (e) { if (!(e instanceof pub.Say)) log('[law] rules were not held beside their pages: ' + String(e && e.message).slice(0, 200)); trouble.push(e instanceof pub.Say ? e.message : Sx('SayItDidNotWorkThisTime8w9g', "it did not work this time")); }
