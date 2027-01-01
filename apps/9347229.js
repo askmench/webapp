@@ -5,7 +5,7 @@
 /* Every rule is an intent, and Mench holds all of them. Nothing of a law is said here: this file reads the intents that reference @GenieLaw and says how they stand to each other.
 
      a rule       its title is what to do, its second line when, and after an empty line why and how. Then lines that open with an entity: @LawCitation the section it stands on, @LawValue what it comes to,
-                  @LawPage the official text, @LawRead the day it was read there (or @LawReadInACopy of which year, or @LawNotRead), @LawChanges a day on which something in it changes, and what. Then who enforces it
+                  @LawPage the official text, @LawPageForPrograms an address at which a program reads it, one for each section where the page does not show them all, @LawRead the day it was read there (or @LawReadInACopy of which year, or @LawNotRead), @LawChanges a day on which something in it changes, and what. Then who enforces it
                   (an entity under @LawAuthorities), @Skill, @GenieLaw, the app of its region and its place. Last, +#AnAnswer: the way it settles its question
      a law        an intent that leads to its rules: an act, or a chapter of a code. So does the intent of a city, which leads to the city's own rules
      a place      an intent with a line @AppLaw @ThePlace leads to its laws and its cities, and says the page of its app (apps/7938657.js). What else a place or a city is called stands in its intent, @AlsoCalled on a
@@ -27,11 +27,11 @@ const mench = require('../interactions'), { made } = require('../memory'), Mench
 const N = Number, low = v => String(v || '').trim().toLowerCase(), bare = v => low(v).replace(/^[@#]/, ''), flat = v => low(v).normalize('NFD').replace(/\p{M}/gu, '');
 const MOST = require('../numbers')({ fit: 'RulesThatFitAQuestion', told: 'RulesGenieIsToldOfAPlace' });
 // what a line says, by the handle its first entity was born with. Of `sure` there are several: how sure a rule is
-const FIELDS = { lawcitation: 'cite', lawvalue: 'value', lawpage: 'url', lawchanges: 'changes', lawread: 'sure', lawreadinacopy: 'sure', lawnotread: 'sure', alsocalled: 'called', youcouldask: 'could', customagents: 'agent', applaw: 'law', apppage: 'app' };
+const FIELDS = { lawcitation: 'cite', lawvalue: 'value', lawpage: 'url', lawpageforprograms: 'texts', lawchanges: 'changes', lawread: 'sure', lawreadinacopy: 'sure', lawnotread: 'sure', alsocalled: 'called', youcouldask: 'could', customagents: 'agent', applaw: 'law', apppage: 'app' };
 const BORN = ['GenieLaw', 'LawAuthorities', 'LawTabsSubjects', 'LawTabsPurposes', 'LawOfOnePlace', 'Skill', 'GenieAI', 'ISOCode', ...Object.keys(FIELDS)];
 
 /* ---------- pure ---------- */
-/** An intent of the law, from its words as Mench keeps them (references by number): { title, when, says, kids, up, ents, cite, value, url, sure, read, changes, called, could, agent, law, app }
+/** An intent of the law, from its words as Mench keeps them (references by number): { title, when, says, kids, up, ents, cite, value, url, texts, sure, read, changes, called, could, agent, law, app }
     @param {any} body @param {Map<number, string>} fields an entity's number → what its line says */
 function readLaw(body, fields) {
   /** @type {any} */ const out = { kids: [], up: 0, ents: [], called: [], could: [] }, words = []; let refs = false;
@@ -39,7 +39,7 @@ function readLaw(body, fields) {
     const named$ = ln.segs.filter(s => s.ref), first = ln.segs.find(s => s.ref || (s.text || '').trim());
     if (!first || !first.ref) { if (!refs) words.push(ln.raw.trim()); continue; } refs = true;
     const id = N(first.name), field = first.sign === '@' && !first.prefix ? fields.get(id) : '', rest = field ? ln.raw.slice(first.start + 1 + String(first.name).length).trim() : '';
-    if (field === 'law' || field === 'app' || field === 'agent') out[field] = N((named$[1] || {}).name) || 0; else if (field === 'called' || field === 'could') out[field].push(rest); else if (field === 'sure') Object.assign(out, { sure: id, read: rest }); else if (field) out[field] = rest;
+    if (field === 'law' || field === 'app' || field === 'agent') out[field] = N((named$[1] || {}).name) || 0; else if (field === 'called' || field === 'could') out[field].push(rest); else if (field === 'texts') (out.texts ||= []).push(rest); else if (field === 'sure') Object.assign(out, { sure: id, read: rest }); else if (field) out[field] = rest;
     else if (first.sign === '#') { if (first.prefix === '+') out.up = id; else if (!first.prefix) out.kids.push(id); } else if (!first.prefix) out.ents.push(id);
   }
   const gap = words.indexOf(''); return { ...out, title: words[0] || '', when: (gap < 0 ? words.slice(1) : words.slice(1, gap)).join(' '), says: gap < 0 ? '' : words.slice(gap).join('\n').trim() };

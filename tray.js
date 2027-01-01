@@ -71,8 +71,8 @@ module.exports = {
     // a task that repeats (apps/3897375.repeats.js)
     { handle: 'PictureOfSomebodyErased', name: 'Somebody Erased', cover: 'far fa-user-slash', under: [['PicturesForNewThings', 21]], bio: 'What stands where somebody was erased.' },
 
-    // what of an official page a model is shown beside a rule of the law (apps/9347229.second.js)
-    { handle: 'CharactersOfAPageBesideARule', name: 'Characters of an Official Page Beside a Rule', cover: 'far fa-hashtag', under: [['LoopLimits', 46, '6000']], bio: 'How much of an official page of the law {an AI model} is shown beside {a rule} that stands on it: where the section begins, and what in it speaks of the same.' },
+    // where a program reads a rule of the law (apps/9347229.check.js)
+    { handle: 'LawPageForPrograms', name: 'Official Text for Programs', cover: 'far fa-file-lines', under: [['LawFields', 15]], bio: 'An address at which a program reads the official text {a rule} stands on: one for each of its sections where each has a page of its own, or the text behind a page that builds itself in the browser. People open the official text itself.' },
     { handle: 'LinesOfAPartOfYourDay', name: 'Lines of a Part of Your Day', cover: 'far fa-list', under: [['LoopLimits', 43, '5']], bio: 'How many lines each part of the email of your day shows, before it leads to all of them.' },
     // what is tied to an entity, each a list of its page (apps/31916.js, apps/3904406.ties.js)
     { handle: 'SkillsThatWorkOnIt', name: '{Skills} That Work on It', cover: 'far fa-cube', under: [['EntityMenuChoices', 11], [ID.ENTITY_MENU, 10]], bio: 'The {skills} of apps that work on this kind of thing.' },
@@ -143,6 +143,8 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { HomeCodeAsksGenie: 'the owner reads what the privacy policy is to say of a question asked by the code of a home first (apps/11542291.md)', },
   /** @type {any[]} */ changes: [
+    // a program reads a PDF as well (apps/9347229.check.js)
+    { handle: 'LawPageNotOpened', was: 'turns programs away, is a file, or does not show them the section.', now: 'turns programs away, is a scan, or does not show them the section.' },
     // what a thing is about, as an encyclopedia calls it (apps/3904406.ties.js)
     { intent: 'NameWhatEachIsAbout', by: '', was: 'Name what each is about: one to three things, places, people, companies, products or subjects, the most important first, each by the name an encyclopedia has it under, in English and in the singular. Name what it is about, and not what kind of text it is, and nothing so wide that it fits everything.', now: 'Name what each is mainly about: two or three things, places, people, companies, products or subjects, the narrowest first and last the one it all belongs to, each by the name an encyclopedia has it under, in English and in the singular. For adding friends on LinkedIn that is LinkedIn; Job Search. Leave out what it only mentions, what kind of text it is, and anything so wide that it fits everything.' },
     // Day Plan: what is late where guests come, and which tasks it holds (apps/11663436.js)
