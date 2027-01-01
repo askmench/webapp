@@ -8,6 +8,6 @@ What tells one link from another of the same type (who runs a project, whose key
 2. `const SAID = require('./named')({ sent: 'GenieAnswerSent' })`. Write `SAID.sent`, or `SAID.say('piece', of, n)` with more after it. Read it with `SAID.of(value)` and `SAID.rest(value)`, and ask for it in SQL with `SAID.is('l.value', 'sent')` and `SAID.at(…)`. `{ marks: true }` where an app writes it on a line of a text: such a line is no words of its writer.
 3. Read `SAID.sent` where it is needed, never once as a file is loaded.
 
-One link says one thing. Several facts of one event are several links, each on a list or a field of its own, written one after the other and read back together (`apps/6016312.answers.js`, `apps/3900164.changes.js`). A number, a time or another entity has a place of its own in the link (`num`, `entity_in`), where a question can find it.
+One link says one thing. Several facts of one event are several links, each on a list or a field of its own, written one after the other and read back together (`apps/6016312.answers.js`, `apps/3900164.changes.js`). Where one entity has several of the same, such as the addresses of an app, the list that says them stands under @SaidOneByOne, and each is a link (`onebyone.js`): nobody reads a value in pieces (`onlymench.test.js`). A number, a time or another entity has a place of its own in the link (`num`, `entity_in`), where a question can find it.
 
 #SayWhatALinkIsAboutByAnEntity @Skills @MENCH @WhatLinksSay

@@ -114,9 +114,10 @@ An intent that leads on has a Start button. Press it, and one intent at a time f
 - Where an intent asks something, you answer it there. One tap on an answer goes on by itself. What you pick decides the way, and what you did not pick is passed over.
 - A required question waits until it is answered. Any other can be skipped.
 - Go back and answer anew, and the new answer takes the place of the old one.
-- You need no account. How far you are and what you answered is kept in your own browser. Sign in from the walk, and it goes with you. Only a photo, a signature and the form of an app ask you to sign in first.
+- You need no account. How far you are and what you answered is kept in your own browser. Sign in from the walk, and it goes with you. Only a photo, a signature and the form of an app ask you to sign in first, and not every form of an app does.
 - Once you are signed in, what you went through in one tree counts in every other tree that leads to it.
 - Put ?start after the address of a tree, or /slide/ before its hashtag, and its link opens on the first step.
+- A link can fill in what it knows. Put the handle of a home after a form of an app, as in /slide/ReportAnIssue/@TheHome, and nobody is asked which home it is. Put ?TheStep=an answer behind that, with the hashtag of a step, and that step is answered too, until you change it.
 
 #WalkThroughATreeStepByStep @slide
 
@@ -395,6 +396,8 @@ An intent that references @Start is a form, and the tree it leads to is its ques
 - The page of a form shows its steps, what each one asks, which are required, and how far you have come.
 - A step can say with +@ what its answer is added to: a 3 at the step of the paper towels is said of that entity. The forms of the apps say so too: what an expense cost, whom a task is for. Where each of these goes stands on Mench, under @WhereAnswersGo. So an administrator can write another tree for the same app, in other words and another order, and its answers arrive where they should.
 - The forms of the apps are trees as well, such as an expense, a supply order, a reservation or a task. Go through one a question at a time on Mench, or fill it in all at once on the page of its app: both send the same. Forms lists every one you may fill in.
+- The link of a form says what it is about: /slide/, its hashtag, and the handle of a home behind that, as in /slide/ReportAnIssue/@TheHome. The home is filled in. Put the handle of a reservation behind the home, and it is about that stay.
+- A form of an app is for members, save one whose first intent says @NoLoginNeeded, with a project behind it. Then whoever has the link of a home of that project sends it with no account, photos too. It says under it that it came so, and names the stay that was on.
 - Change the tree, and the form changes with it. The answers stand in its sheet.
 
 #OpenAnIntentAsAForm @Forms
@@ -1703,6 +1706,7 @@ Report what is broken in a home, or what could be better there, and see it throu
 - Each report is a task. It goes to whoever runs the project the listing belongs to, or to the nearest of the projects under @FixSpaces, due on that day.
 - The ones that are pending stand in a list: what it is, where, for when, its photos, who reported it, who has it now, and how it stands. Open one to see what was said about it, and to answer.
 - Once it is finished or cancelled it counts no longer, and is found among those that are done.
+- A home has a link of its own for this, to put into its check-in and cleaning instructions: /slide/ReportAnIssue/ with the handle of the home behind it. Whoever opens it has the home filled in and needs no account, a guest or a cleaner. What they send is a report like any other, and names the stay that was on.
 
 - @tasks the repair, for whoever does it
 

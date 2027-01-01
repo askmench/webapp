@@ -18,9 +18,11 @@ We say so on Mench before a change that matters takes effect.
 - What you do on Mench: the entities and intents you open while signed in, and what you like, save and follow. Whom you follow is public. The writer of an intent sees who opened, liked or saved it. People who follow you may see that you liked or saved an intent, as the reason it is shown to them.
 - What a service you connect brings in, such as the listings, reservations, guests and messages of a booking system, the emails of a mailbox, the events of a calendar, the documents of a folder or the payments of an account. Whoever connected it decides who sees them.
 - What you send a company through one of its pages here (Join our team, What would my home earn?, Direct guest list): your name, how to reach you and what you wrote. The people of that company read it, to answer you. They can remove it, and so can we if you ask.
+- What you send a company through a form that needs no account, such as Report an issue in the home you stay in: what you wrote and your photos, with the home and the stay it is about. The people of that company read it, to see to it. They can remove it, and so can we if you ask.
 - Keys to services you connect: locked, and shown to nobody.
 - Emails and texts we send you: which one it was and when it went. Not what it said.
 - Keys you make for other apps: the day each was last used.
+- Browsers you connect with Mench for Chrome: the day each was last used.
 - What you began to write and have not sent or published yet, so that it waits for you on every device. Nobody you write to sees it.
 All of this is kept as a list of interactions that only grows. You can change or remove what you published, and it stops showing. What it said stays in that history, where our administrators can read it, until you have yourself erased.
 We use cookies only to keep you signed in.
