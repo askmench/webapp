@@ -156,6 +156,8 @@ function names() {
 }
 const GOES = [/\blongest\('(\w+)'\)/g, /\bdecides\('(\w+)'\)/g];      // how a part says a number of Mench (page/start.js)
 /** The numbers of Mench the page goes by, by the handles they were born with, as a part writes them out: longest('CharactersInAName') */
+/** The icons the pages draw by a name: icon('lock'), and each of them where one is chosen, icon(on ? 'lock' : 'unlock'). Each is the cover of an entity (page/icons.js) @returns {string[]} */
+const icons = () => [...new Set([...code().matchAll(/\bicon\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/g)].flatMap(m => [...m[1].matchAll(/(?:^|[?:]|\|\|)\s*'([a-z][a-z0-9-]*)'/g)].map(x => x[1].replace(/-on$/, ''))))].sort();
 const measures = () => [...new Set([...now().sent.values()].flatMap(code => GOES.flatMap(g => [...code.toString().matchAll(g)].map(m => m[1]))))].sort();
 /* What Mench says (LEGEND, legendRead in server.js), divided as the code is: { every, own }. `every` is told to every page, `own` (app → what) comes with the code of an app, since its own parts alone name it.
      words   by the handle each was born with: its handle, its name and its icon, and what it says of itself where a part asks for that. An icon is its handle and its cover, and every page has them all
@@ -175,7 +177,7 @@ function told(data, always = []) {
 /* The two as a browser reads them: a script every page asks for, and the first words of an app's code (tell in page/start.js). tools/proof.js reads them back */
 const asCode = { every: (/** @type {any} */ x) => 'window.MENCH_WORDS = ' + JSON.stringify(x) + ';\n', own: (/** @type {any} */ x) => 'tell(' + JSON.stringify(x) + '); ' };
 
-module.exports = { OPEN, CLOSE, files, read, code, appOf, apps, partsOf, scripts, styled, sheetOf, styles, version, map, bare, bareCss, sent, said, shared, viewOf, pages, address, names, measures, told, asCode, parts, where, sentAt };
+module.exports = { OPEN, CLOSE, files, read, code, appOf, apps, partsOf, scripts, styled, sheetOf, styles, version, map, bare, bareCss, sent, said, shared, viewOf, pages, address, names, icons, measures, told, asCode, parts, where, sentAt };
 
 if (require.main === module) {
   const arg = process.argv[2] || '', all = parts();

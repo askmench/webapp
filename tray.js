@@ -45,6 +45,16 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // icons the pages draw where one of several is chosen, and one of a key result that takes its number by itself (page/icons.js)
+    { handle: 'IconBolt', name: 'Done by itself', cover: 'far fa-bolt', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
+    { handle: 'IconWrench', name: 'To be mended', cover: 'far fa-wrench', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
+    { handle: 'IconVolume', name: 'Something to hear', cover: 'far fa-volume', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
+    { handle: 'IconHourglassHalf', name: 'Waits for somebody', cover: 'far fa-hourglass-half', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
+    { handle: 'IconArrowDown', name: 'Gone down', cover: 'far fa-arrow-down', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
+    { handle: 'IconBookOpen', name: 'Open to every reader', cover: 'far fa-book-open', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
+    { handle: 'IconComments', name: 'Talked about here', cover: 'far fa-comments', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
+    { handle: 'IconPaste', name: 'Pasted in', cover: 'far fa-paste', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
+    { handle: 'IconUserGroup', name: 'Some people', cover: 'far fa-user-group', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
     // the numbers a key result takes by itself, from the bookings, the ratings and the homes (apps/9884069.numbers.js), the days they look back over, and the work that reads them each day
     { handle: 'KeyResultNumbers', name: 'What a key result can count', cover: 'far fa-bolt', under: [['GoalsMenus', 3]], named: 'Goals', bio: 'The numbers a key result takes by itself, from your bookings, your {ratings} and your homes. Each is read again once a day.' },
     { handle: 'CancellationRate', name: 'Cancellation rate', cover: 'far fa-calendar-xmark', under: [['KeyResultNumbers', 1]], bio: 'Of 100 {reservations} that were to begin, how many were cancelled.' },
