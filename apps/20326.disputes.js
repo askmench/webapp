@@ -24,7 +24,7 @@
 const mench = require('../interactions'), given = require('../given'), spaces = require('../spaces'), zones = require('../zones');
 const Sx = require('../say');
 const { means } = require('../theirwords'), { centsOf } = require('./20326'), { rewritten, inert, money, said } = require('./7930782.tasks');
-const N = Number, YEAR = 366 * 86400, CLOSED = ['Finished', 'Cancelled'], text = (v, most = 300) => inert(typeof v === 'string' ? v : '').slice(0, most);
+const N = Number, YEAR = 366 * 86400, text = (v, most = 300) => inert(typeof v === 'string' ? v : '').slice(0, most);
 const AT = [['asks', 'contested'], ['looks', 'weighed'], ['won', 'upheld'], ['lost', 'reversed']];      // how a dispute stands, and the line of #KnowWhatOtherServicesMean with Stripe's words for it
 
 /** What Stripe says of one dispute, with the payment it is of in it @param {any} d @returns {{ id: string, cents: number, cur: string, state: string, by: number, why: string, of: string, what: string, paid: number, url: string }} */
@@ -67,10 +67,10 @@ const make = ({ q, pool, pub, pms, tasks, born, read: source, accounts, paidFor 
     for (const d of its) try {
       const t = had.get(d.id), words = wordsOf(d, stays.get(d.of) || [], zone), w = d.by ? zones.wall(zone, d.by) : null, due = w ? u.get(k.due) + ' ' + w.day + ' ' + w.time : '';
       if (!t) { const made = await tasks.create(site, me, { importing: true, text: [...words, '', u.get(k.kind) + ' ' + d.id, u.get(k.todo), ...who.map(id => given.now.mark + u.get(id).slice(1)), ...(due ? [due] : []), ...(loop ? ['+#' + loop] : []), ';@' + (home || me).handle].join('\n') }); out.made.push([made.hashtag, words[0]]); continue; }
-      const state = (stood.get(t.id) || { state: 'Cancelled' }).state; if (state === 'Cancelled') continue; const asks = d.state === 'asks', again = asks && CLOSED.includes(state), day = l => (again && due && l.trim().toLowerCase().split(/\s/)[0] === u.get(k.due).toLowerCase() ? due : l);
+      const task = stood.get(t.id); if (!task || task.state === 'Cancelled') continue; const asks = d.state === 'asks', finished = task.state === 'Finished', again = asks && finished, day = l => (again && due && l.trim().toLowerCase().split(/\s/)[0] === u.get(k.due).toLowerCase() ? due : l);
       if (!(await rewrite(site, me, t, words, day))) continue;      // (finished by somebody while the bank still waits, and nothing is new: theirs to say)
       if (asks && !again) { out.changed.push([t.hashtag, words[0]]); continue; }
-      await tasks.settle(as, { task: t.hashtag, state: again ? 'Pending' : CLOSED.includes(state) ? '' : 'Finished', text: again ? Sx('SayTheBankAsksOnceMore6st1', "The bank asks once more.") : words[2] }); out[again ? 'opened' : 'closed'].push([t.hashtag, words[0]]);
+      await tasks.settle(as, { task: t.hashtag, state: again ? 'Pending' : finished ? '' : 'Finished', text: again ? Sx('SayTheBankAsksOnceMore6st1', "The bank asks once more.") : words[2] }); out[again ? 'opened' : 'closed'].push([t.hashtag, words[0]]);
     } catch (e) { out.trouble.push(Sx('SayTheDisputeOfHasNoTaskYet1e8z', "the dispute of {} has no {task} yet: {}", money(d.cents, d.cur), String((e && e.message) || e).slice(0, 160))); }
     log('[disputes] member ' + me.id + (space ? ', in space ' + space : '') + ': ' + its.length + ' disputes of ' + conns.length + ' accounts, ' + out.made.length + ' tasks made, ' + out.changed.length + ' written anew, ' + out.opened.length + ' opened again, ' + out.closed.length + ' told how it went'); return out;
   }
@@ -78,7 +78,7 @@ const make = ({ q, pool, pub, pms, tasks, born, read: source, accounts, paidFor 
   async function loopRun(site, me, loop, refs = []) {
     const p = await spaces.now(), named = refs.map(N).filter(id => p.byId.has(id)), runs = spaces.stand(p, N(me.id)).runs, space = named.find(id => runs.has(id)) || 0; if (named.length && !space) return { found: [], trouble: [Sx('SayIsNotASpaceYouRun5gkf', "@{} is not {a space} you run", p.byId.get(named[0]).handle)] };
     const to = (await mench.links(q, { intent_in: loop.intent, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: given.WORKS('l') }, 'DISTINCT l.entity_in')).map(l => N(l.entity_in)), some = await accounts(to), r = await ask(site, me, { space, to: to.filter(id => some.has(id)), loop: loop.hashtag }), tell = (list, f) => list.map(([tag, says]) => f(tag, says));
-    return { trouble: r.trouble, found: [...tell(r.made, (tag, says) => Sx('SayMade9c1f', "made #{}: {}", tag, says)), ...tell(r.opened, (tag, says) => Sx('SayOpenedAgain9f3f', "opened #{} again: {}", tag, says)), ...tell(r.changed, (tag, says) => Sx('SayBroughtUpToDate563w', "brought #{} up to date: {}", tag, says)), ...tell(r.closed, (tag, says) => Sx('SayBroughtUpToDate563w', "brought #{} up to date: {}", tag, says))] };
+    return { trouble: r.trouble, found: [...tell(r.made, (tag, says) => Sx('SayMade9c1f', "made #{}: {}", tag, says)), ...tell(r.opened, (tag, says) => Sx('SayOpenedAgain9f3f', "opened #{} again: {}", tag, says)), ...tell([...r.changed, ...r.closed], (tag, says) => Sx('SayBroughtUpToDate563w', "brought #{} up to date: {}", tag, says))] };
   }
   /** For the page that lists a Stripe account (apps/7930782.js): { loop: the loop that keeps these tasks, of those this member reads, '' where none does, space: the one of theirs such a loop would be kept to } @param {any} me */
   async function kept$(me) {
