@@ -34,7 +34,8 @@ class WalkTest {
     @get:Rule(order = 1) val rule = createAndroidComposeRule<Main>()
     private val inst = InstrumentationRegistry.getInstrumentation(); private var shots = 0
 
-    private fun seen(name: String) { rule.waitForIdle(); Thread.sleep(500); shot(name) }
+    // (a picture that is read off the phone comes a moment after its page, and is drawn only as the walk lets the page move on)
+    private fun seen(name: String) { repeat(4) { rule.waitForIdle(); Thread.sleep(300) }; shot(name) }
     private fun shot(name: String) { shots++; val dir = File(inst.targetContext.getExternalFilesDir(null), "seen").apply { mkdirs() }
         inst.uiAutomation.takeScreenshot()?.copy(Bitmap.Config.ARGB_8888, false)?.let { b -> File(dir, "%02d-%s.jpg".format(shots, name)).outputStream().use { Bitmap.createScaledBitmap(b, b.width * 1100 / b.height, 1100, true).compress(Bitmap.CompressFormat.JPEG, 60, it) } } }
     private fun ask(path: String): Any? = (URL(BuildConfig.SITE + path).openConnection() as HttpURLConnection).run { Json.read(inputStream.use { it.readBytes().decodeToString() }) }
@@ -57,7 +58,7 @@ class WalkTest {
         find("pick 4 stars"); on("pick 4 stars").performClick(); wait("answer ⭐ Rate the guest")
         find("pick Damage"); on("pick Damage").performClick(); find("detail Damage"); on("detail Damage").performTextInput("A cracked glass"); find("send 🚩 Anything to report?"); seen("report"); on("send 🚩 Anything to report?").performClick(); wait("answer 🚩 Anything to report?")
         find("photo 📸 Before photos"); on("photo 📸 Before photos").performClick(); settled("the camera is ready", 90000) { rule.onAllNodes(hasTestTag("shot") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }; Thread.sleep(1500); on("shot").performClick(); wait("use", 30000); seen("camera"); on("shot").performClick()
-        settled("a second photo") { rule.onAllNodes(hasTestTag("use") and hasText("2", substring = true) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }; on("use").performClick(); find("check 📸 Before photos"); seen("photos"); rule.onAllNodesWithTag("shown").onFirst().performClick(); Thread.sleep(1500); seen("photo"); rule.runOnUiThread { Way.back() }
+        settled("a second photo") { rule.onAllNodes(hasTestTag("use") and hasText("2", substring = true) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }; on("use").performClick(); find("check 📸 Before photos"); seen("photos"); rule.onAllNodesWithTag("shown").onFirst().performClick(); seen("photo"); rule.runOnUiThread { Way.back() }
         settled("what was done is on the site") { did().size >= 6 && Phone.waiting().isEmpty() }
         did().let { all -> val k = Phone.world!!.held::key; assertEquals(all.map { it["at"].text() }, all.map { it["at"].text() }.distinct()); assertTrue(all.any { d -> d["links"].list().count { it.obj()["type"].long() == k("mention") } == 2 }); assertTrue(all.any { d -> d["links"].list().any { it.obj()["value"] == "A cracked glass" } }) }
 

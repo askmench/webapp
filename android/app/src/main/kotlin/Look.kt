@@ -135,7 +135,7 @@ object Icons {
         Para.Kind.quote -> Line(p.bits, top.drawBehind { drawRect(faint, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), this.size.height)) }.padding(start = 12.dp))
         Para.Kind.rule -> Box(top.padding(vertical = 8.dp).fillMaxWidth().height(1.dp).background(faint))
         Para.Kind.code -> Text(p.bits.firstOrNull()?.says ?: "", top.padding(vertical = 4.dp).clip(RoundedCornerShape(8.dp)).background(faint).horizontalScroll(rememberScrollState()).padding(10.dp), color, size * 0.85f, fontFamily = FontFamily.Monospace, softWrap = false)
-        Para.Kind.table -> { val wide = p.rows[0].indices.map { c -> (p.rows.maxOf { r -> r[c].sumOf { it.says.length } } * 8 + 18).coerceIn(48, 220).dp }
+        Para.Kind.table -> { val wide = p.rows[0].indices.map { c -> (p.rows.maxOf { r -> r[c].sumOf { it.says.length } } * 10 + 24).coerceIn(56, 240).dp }
             Column(top.padding(vertical = 6.dp).horizontalScroll(rememberScrollState())) { p.rows.forEachIndexed { r, row -> Row(Modifier.padding(vertical = 3.dp)) { row.forEachIndexed { c, bits -> Line(bits, Modifier.width(wide[c]).padding(end = 12.dp), weight = if (r == 0) FontWeight.Bold else null) } }; if (r == 0) Box(Modifier.width(wide.reduce { a, b -> a + b }).height(1.dp).background(faint)) } } }
     } } }
 }
