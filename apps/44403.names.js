@@ -31,11 +31,11 @@ const WORD = /[\p{L}\p{N}](?:[\p{L}\p{N}\p{M}_&+.'’-]*[\p{L}\p{N}\p{M}+])?/gu;
 const NOT = [/```[^]*?(?:```|$)/g, /`[^`\n]*`/g, /\b(?:https?:\/\/|www\.)\S+/gi, /[^\s@]+@[^\s@]+\.\w+/g, /^[ \t]*[^\w\s]{0,3}[@#][A-Za-z0-9].*$/gm, /(?:^|(?<=[\s(\[{"']))[+\-!?:;.,|=_~^*]{0,3}[@#][A-Za-z0-9][A-Za-z0-9._]*/gm];
 const masked = text => NOT.reduce((t, rx) => t.replace(rx, m => m.replace(/[^\n]/g, '\u0001')), String(text || ''));
 const upper = w => /^\p{Lu}/u.test(w), letters = w => (w.match(/\p{L}/gu) || []).length;
-/* The words of a text, line by line, each { w, at, mid: it stands in the middle of a sentence, so that a capital says something, loud: nearly all of its line is in capitals }. Where nearly every long word of a line begins with one, as in a headline, none says anything; in a list of names, with its commas, each does */
+/* The words of a text, line by line, each { w, at, mid: it stands in the middle of a sentence, so that a capital says something, loud: nearly all of its line is in capitals }. Where every word of a line that has three letters or more begins with one, as in a headline, none says anything; in a list of names, with its commas, each does */
 function wordsOf(text) {
   const out = []; let from = 0;
   for (const line of masked(text).split('\n')) {
-    const all = [...line.matchAll(WORD)].map(m => ({ w: m[0], at: from + m.index, before: line.slice(0, m.index) })), long = all.slice(1).filter(x => letters(x.w) > 3), headline = long.length > 1 && long.filter(x => !upper(x.w)).length <= long.length * 0.2 && line.split(',').length < 3;
+    const all = [...line.matchAll(WORD)].map(m => ({ w: m[0], at: from + m.index, before: line.slice(0, m.index) })), long = all.slice(1).filter(x => letters(x.w) > 2), headline = long.length > 2 && long.every(x => upper(x.w)) && line.split(',').length < 3;
     const ls = (line.match(/\p{L}/gu) || []).length, loud = ls > 7 && (line.match(/\p{Lu}/gu) || []).length > ls * 0.7;
     out.push(all.map((x, i) => ({ w: x.w, at: x.at, loud, mid: !headline && !loud && i > 0 && /[\p{L}\p{N},)’'&/][ \t]+$/u.test(x.before), next: i > 0 && /^[ \t]$/.test(line.slice(all[i - 1].at - from + all[i - 1].w.length, x.at - from)) }))); from += line.length + 1;
   }
@@ -48,15 +48,15 @@ function saysName(x, share) {
   const s = share(plainly(x.w)); if (!x.loud && letters(x.w) && (/[\p{Ll}\p{N}]\p{Lu}/u.test(x.w) || /\p{N}/u.test(x.w) || /\p{L}\.\p{L}/u.test(x.w))) return 3;      // GitHub, LOFT-5, GPT-6, airbnb.com
   if (s !== undefined && s >= MAY.often / 100) return 3; if (x.loud || !upper(x.w)) return 0; return x.mid ? (s === undefined ? 3 : 2) : s === undefined ? 1 : 0;
 }
-/* The stretches of a text that may be a name, the longest first: [{ says: as it is written, name: as it is looked up, at, end, how: 3, 2 or 1, n: of how many words }]. One of several words begins and ends with a capital, a number or a name, and
+/* The stretches of a text that may be a name, the longest first: [{ says: as it is written, name: as it is looked up, at, end, how: 3, 2 or 1, n: of how many words, part: one word of several that stand there as one name, as Rock does in Black Rock City }]. One of several words begins and ends with a capital, a number or a name, and
    what stands between is that or a short word: Bank of Canada, iPhone 16. Written all small it is looked for too where one of them is a name: talk to genie */
 function stretches(text, share) {
   const out = [];
-  for (const line of wordsOf(text)) { const how = line.map(x => saysName(x, share)), big = line.map((x, k) => (!x.loud && upper(x.w)) || !letters(x.w) || (how[k] === 3 && !x.loud && x.w !== x.w.toLowerCase())), cap = line.map(x => !x.loud && upper(x.w));
+  for (const line of wordsOf(text)) { const how = line.map(x => saysName(x, share)), beside = k => k >= 0 && k < line.length && !line[k].loud && upper(line[k].w) && (k > 0 || how[k] === 3), big = line.map((x, k) => (!x.loud && upper(x.w)) || !letters(x.w) || (how[k] === 3 && !x.loud && x.w !== x.w.toLowerCase())), cap = line.map(x => !x.loud && upper(x.w));
     for (let i = 0; i < line.length; i++) for (let j = i; j < Math.min(line.length, i + LONG) && (j === i || line[j].next); j++) {
       const of = line.slice(i, j + 1), end = line[j].at + line[j].w.length, says = text.slice(of[0].at, end).replace(/['’]s$/i, ''), at = [...of.keys()].map(k => i + k), some = at.some(k => how[k] === 3);
       const is = i === j ? how[i] : at.some(k => cap[k]) ? (big[i] || how[i] === 3) && (big[j] || how[j] === 3) && at.every(k => big[k] || how[k] === 3 || letters(line[k].w) < 4) && (some || at.some(k => k > i && cap[k] && line[k].mid) || (at.some(k => how[k] === 1) && at.some(k => !letters(line[k].w)))) ? 3 : 0 : some && of.length <= SMALL ? 3 : 0;
-      if (!is || letters(says) < (i === j && /^\p{L}+$/u.test(says) ? 3 : 2)) continue; const one = { says, name: says, at: of[0].at, end: of[0].at + says.length, how: is, n: of.length }; out.push(one);
+      if (!is || letters(says) < (i === j && /^\p{L}+$/u.test(says) ? 3 : 2)) continue; const one = { says, name: says, at: of[0].at, end: of[0].at + says.length, how: is, n: of.length, part: (i === j && ((line[i].next && beside(i - 1)) || (i + 1 < line.length && line[i + 1].next && beside(i + 1)))) || undefined }; out.push(one);
       const site = i === j && /^([\p{L}\p{N}-]{3,})\.\p{L}{2,}$/u.exec(says); if (site) out.push({ ...one, name: site[1] });      // airbnb.com is Airbnb, where nothing goes by the whole of it
     } }
   return out.sort((a, b) => b.n - a.n || b.how - a.how || a.at - b.at);
@@ -77,6 +77,7 @@ function decide(list, { of, first = () => false, meant = () => null, no = () => 
     if (taken.some(t => s.at < t.end && t.at < s.end)) continue; const before = meant(s.says), all = of(s), here = before ? [before, ...all.filter(e => e.id !== before.id)] : all; if (!here.length) continue; taken.push(s);
     const k = same(s.says); if (seen.has(k) || no(s.says) || ids.has(here[0].id)) continue; seen.add(k); const [a, b] = here;
     const alone = !b || (a.used && !b.used) || (!!a.known && (!b.known || b.known >= a.known * MAY.far)), on = !a.tells && (!!before || (s.how !== 2 && !!(a.plain || a.used) && alone && !(s.n === 1 && !a.used && first(s.says)))); ids.add(a.id);
+    if (!on && s.part && !a.used && !a.tells) continue;      // (a part of a longer name nobody here goes by is no question)
     out.push({ says: s.says, at: s.at, of: here.slice(0, 3), on });
   }
   return out.sort((a, b) => a.at - b.at);
@@ -118,20 +119,19 @@ module.exports = ({ q, pool, pub = {}, things, parts, people, languages, connect
     // what it may be of the entities by that name, as the top of this file says: what goes by it today, as it is typed or by its handle; nothing else where the one with that very handle is left out; one word only of a kind that one word says; and a word like any other only with that very handle
     const inner = u => tongues.has(u.id) || (part.has(u.id) && !(lists.get(u.id) || []).some(l => under.has(l))), long = u => { const l = (lists.get(u.id) || []).filter(x => under.has(x)); return l.length > 0 && l.every(x => two.has(x)); };
     const of = s => {
-      const k = same(s.name), typed = said(s.name), hits = (byName.get(k) || []).filter(u => said(u.name) === typed || u.handle.toLowerCase() === s.name.toLowerCase()), main = hits.find(u => same(u.handle) === k), shut = !!main && !fits(main), home = s.home || homeBy.get(k);
+      const k = same(s.name), typed = said(s.name), hits = (byName.get(k) || []).filter(u => said(u.name) === typed || u.handle.toLowerCase() === s.name.toLowerCase() || (same(u.handle) === k && same(u.name) !== k)), main = hits.find(u => same(u.handle) === k), shut = !!main && !fits(main), home = s.home || homeBy.get(k);
       const may = hits.map(u => { const e = fits(u); return e && (e.used || (!shut && (s.how === 3 || u === main) && !(s.n === 1 && long(u)))) ? { ...e, plain: u === main } : null; }).filter(Boolean);
       return [...(home && !had.includes(home.id) ? [home] : []), ...may.sort((a, b) => Number(b.used) - Number(a.used) || (a.known || Infinity) - (b.known || Infinity))];
     };
-    const live = list.filter(s => of(s).length); if (!live.length) return []; const single = [...new Set(live.filter(s => s.n === 1).map(s => s.says.toLowerCase()))];
+    const live = list.filter(s => of(s).length); if (!live.length) return []; const single = [...new Set(live.filter(s => s.n === 1 && s.how !== 2 && !of(s)[0].used).map(s => s.says.toLowerCase()))];
     const [first, meant, no] = await Promise.all([firstNames(single, k), before(me, live.map(s => s.says), ids), stay(me, k)]);
     return decide(live, { of, first: w => first.has(w.toLowerCase()), meant: w => { const id = meant.get(w.toLowerCase()); return (id && of({ name: w }).find(e => e.id === id)) || null; }, no: w => no.has(w.toLowerCase()) })
       .slice(0, Math.max(0, Math.min(MAY.names, await room(me) - had.length))).map(x => ({ says: x.says, on: x.on || undefined, of: x.of.map(e => ({ h: e.h, t: e.t, c: e.c, a: e.a || undefined, tells: e.tells })) }));
   }
   // which of these words somebody has for a first name: one of a few people or guests whose name begins with it
   async function firstNames(words, k) {
-    if (!words.length || !k.folk.length) return new Set();
-    return new Set((await q(`SELECT w.w FROM unnest($1::text[]) AS w(w) WHERE EXISTS (SELECT 1 FROM (SELECT u.id FROM mench.active_entities u WHERE lower(coalesce(u.name, '')) LIKE replace(replace(w.w, '%', ''), '_', '') || ' %' LIMIT 60) x
-      JOIN mench.active_links l ON l.entity_out = x.id AND l.entity_in = ANY($2::bigint[]) AND l.entity_type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL)`, [words, k.folk])).map(r => r.w));
+    const all = words.filter(w => /^[\p{L}\p{M}'’-]{2,40}$/u.test(w)); if (!all.length || !k.folk.length) return new Set();      // (each word in a question of its own, so that the index of the names answers it)
+    return new Set((await q(all.map((w, i) => `SELECT $${i + 2}::text AS w WHERE EXISTS (SELECT 1 FROM mench.active_entities u WHERE lower(coalesce(u.name, '')) LIKE $${i + 2} || ' %' AND EXISTS (SELECT 1 FROM mench.active_links l WHERE l.entity_out = u.id AND l.entity_in = ANY($1::bigint[]) AND l.entity_type = ${INCLUDE} AND l.intent_in IS NULL AND l.intent_out IS NULL))`).join(' UNION ALL '), [k.folk, ...all])).map(r => r.w));
   }
   // what their writer meant by these words before: words → the number of the entity. Each such reference says for which words it stands
   async function before(me, words, ids) {

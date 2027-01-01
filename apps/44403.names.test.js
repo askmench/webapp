@@ -13,6 +13,10 @@ const may = text => stretches(text, share).map(s => s.name + ' ' + s.how), has =
     assert.deepStrictEqual(may('Nice. Status of the home'), [], 'a capital at the start of a sentence says nothing'); has('Kazbah is ready', 'Kazbah 1'); assert.deepStrictEqual(may('kazbah is ready'), [], 'nor does a word nobody has seen, written small');
     assert.deepStrictEqual(may('CALL AIRBNB ABOUT THE HOME').filter(x => !/AIRBNB/.test(x)), [], 'where all is in capitals none of them says anything'); assert.ok(!may('Call Airbnb Support About The New Home').some(x => /^(Support|About|New|Home) /.test(x)), 'nor in a headline');
   });
+  await test('a sentence with many names is no headline, and one word of a longer name says so of itself', () => {
+    has('We met at Black Rock City, at Burning Man in Canada', 'Burning Man 3', 'Canada 3'); assert.ok(!may('Call Airbnb Support About The New Home').some(x => /^(Support|About|New|Home) /.test(x))); const part = t => stretches(t, share).filter(s => s.part).map(s => s.says);
+    assert.deepStrictEqual(part('We met at Black Rock City'), ['Black', 'Rock', 'City']); assert.deepStrictEqual([part('Ask Genie about Airbnb'), part('Airbnb Canada is big'), part('on Airbnb, Genie and GitHub')], [['Ask'], ['Airbnb', 'Canada'], []], 'the capital a sentence begins with says nothing of the word after it');
+  });
   await test('a name of several words begins and ends with one that can be a name', () => {
     has('Two items from Body Energy Club today', 'Body Energy Club 3'); has('the Bank of Canada said so', 'Bank of Canada 3', 'Canada 3'); has('a New Year party', 'New Year 3'); has('Costco, Body Energy Club, Airbnb', 'Body Energy Club 3', 'Airbnb 3'); has('Fable 5.2 is out', 'Fable 5.2 3'); has('talk to genie, please', 'talk to genie 3');
     assert.ok(!may('I asked about Airbnb in the morning').some(x => /about Airbnb|Airbnb in/.test(x))); assert.deepStrictEqual(may('Line 3 is late'), [], 'a word like any other and a number are none'); assert.ok(!may('We left Vancouver. Canada is cold').some(x => /Vancouver\. Canada/.test(x)), 'none goes on over the end of a sentence');
@@ -31,6 +35,7 @@ const may = text => stretches(text, share).map(s => s.name + ' ' + s.how), has =
     assert.deepStrictEqual(what('We went to Body Energy Club, and Body Energy Club was full, in Canada', { 'body energy club': [E(1)], club: [E(2)], canada: [E(3)] }), [['Body Energy Club', '1', true], ['Canada', '3', true]]);
     assert.deepStrictEqual(what('Ask Genie, on Render', { genie: [E(1), E(2)], render: [E(3)] }, { meant: w => (w === 'Genie' ? E(2) : null), no: w => w === 'Render' }), [['Genie', '2/1', true]]);
     assert.deepStrictEqual(what('On Airbnb, airbnb.com', { airbnb: [E(1)] }), [['Airbnb', '1', true]]);
+    assert.deepStrictEqual([what('We met at Black Rock City', { rock: [E(1, { plain: false })] }), what('We met at Black Rock City', { rock: [E(1)] }), what('We met at Black Rock City', { rock: [E(1, { plain: false, tells: true })] })], [[], [['Rock', '1', true]], [['Rock', '1', false]]], 'a part of a longer name is no question, but for somebody');
     assert.deepStrictEqual(what('On Airbnb', { airbnb: [E(1, { plain: false })] }), [['Airbnb', '1', false]], 'one whose handle is another is asked'); assert.deepStrictEqual(what('On Airbnb', { airbnb: [E(1, { plain: false, used: true })] }), [['Airbnb', '1', true]], 'unless its writer named it before');
   });
   await test('a home stands in a text by its whole nickname, whatever its words have between them', () => {
