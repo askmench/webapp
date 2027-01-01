@@ -15,7 +15,7 @@
   // for whoever made it: a price, into one of their accounts at Stripe, or none
   function agAsks(a) {
     const o = a.price && a.price.owner, p = a.price && a.price.price, row = body => '<div class="agr"><span class="agl">' + Hx('SayCostsAMonth', "Costs a month") + '</span>' + body + '</div>'; if (!o) return '';
-    if (!o.accounts.length && !p) return row('<span class="dim">' + Hx('SayNothingConnectStripeInAndYouCanAskForAPrice6n1d', "Nothing. Connect {Stripe} in {}, and you can ask for a price.", '<a class="u" href="' + urlOf('pms') + '">' + esc(W(APP_VIEWS.pms)) + '</a>') + '</span>'); const on = o.accounts.find(x => x.on);
+    if (!o.accounts.length && !p) return row('<span class="dim">' + Hx('SayNothingWhoeverAsksForAPriceIsPaidIntoTheirOw58xs', "Nothing. Whoever asks for a price is paid into their own {Stripe} account.") + '</span><a class="btn small line" href="' + esc(appOn('apps', '@' + H('Stripe'))) + '">' + Hx('SayConnectStripe05st', "Connect {Stripe}") + '</a>'); const on = o.accounts.find(x => x.on);
     return row('<span>' + (p ? '<b>' + esc(gbMoney(p.cents / 100, p.cur)) + '</b>' + (on ? ' <span class="dim">' + (on.test ? Hx('SayIntoATestAccountWhereNoMoneyMoves7mbv', "into {}, a test account where no money moves", esc(on.name)) : Hx('SayInto721l', "into {}", esc(on.name))) + '</span>' : '') : Hx('SayNothing', "Nothing")) + '</span><button type="button" class="btn small line" data-agpay="price">' + (p ? Hx('SayChange', "Change") : Hx('SayAskForAPrice', "Ask for a price")) + '</button>'
       + (o.payers ? '<small class="dim agsay">' + (o.payers === 1 ? Hx('Say1PaysForIt78c1', "1 pays for it") : Hx('SayPayForIt5iis', "{} pay for it", n(o.payers))) + '</small>' : ''));
   }
