@@ -36,7 +36,7 @@ function holds(r, at) {
 // the rules as a model is told them, numbered in their order; '' where there are none
 const told = rules => (rules.length ? skill('KeepTheRulesThatAlwaysHold', { rules: rules.map((r, i) => ({ number: i + 1, says: r.says })) }) : '');
 // a rule in one piece: its first line, and under it what more it says
-const saysOf = text => { const x = parse(text), more = [x.when, x.how].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(), t = x.name + (more ? (/[.!?:]$/.test(x.name) ? ' ' : ': ') + more : ''); return t.length > MOST.each ? t.slice(0, MOST.each).replace(/\s+\S*$/, '') + ' …' : t; };
+const saysOf = x => { const more = [x.when, x.how].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(), t = x.name + (more ? (/[.!?:]$/.test(x.name) ? ' ' : ': ') + more : ''); return t.length > MOST.each ? t.slice(0, MOST.each).replace(/\s+\S*$/, '') + ' …' : t; };
 
 module.exports = ({ q, pub, born, ours = async () => [], tells = async () => new Set(), taken = async () => [] }) => {      // ours: whoever runs Mench, and the site itself; tells(them, ids): which of these everybody who reads the answer may read (readers.js); taken(who): what these people and projects took on (apps/7704290.taken.js)
   const at$ = () => made('the entity of the rules', async () => { const ids = await born.idsOf(q, [BORN, HOME]); return { rules: N(ids[BORN.toLowerCase()]) || 0, home: N(ids[HOME.toLowerCase()]) || 0 }; });
@@ -44,7 +44,7 @@ module.exports = ({ q, pub, born, ours = async () => [], tells = async () => new
   async function of$(kinds) {
     const rows = [...new Map((await mench.links(q, { with: { p: 'intent_in' }, entity_in: kinds, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, if: `coalesce(l.value, '') = ''` }, 'p.id, p.version, p.hashtag, p.body, p.entity_creator AS creator', 'p.id')).map(r => [N(r.id), r])).values()].filter(r => aloneIn(r.body).some(id => kinds.includes(id)));
     const { kept, not } = await limits.whom(q, rows.map(r => N(r.id))), names = rows.length ? await pub.lookup(q, rows.map(r => r.body), []) : null;
-    return rows.map(r => { const text = pub.named(r.body, names), x = parse(text), alone = aloneIn(r.body); return { id: N(r.id), version: N(r.version), tag: r.hashtag, creator: N(r.creator), says: saysOf(text), name: x.name, more: x.when || x.how, about: alone.filter(id => !kinds.includes(id)), kept: kept.get(N(r.id)) || [], not: not.get(N(r.id)), kind: alone.find(id => kinds.includes(id)) }; }).filter(r => r.says);
+    return rows.map(r => { const x = parse(pub.named(r.body, names)), alone = aloneIn(r.body); return { id: N(r.id), version: N(r.version), tag: r.hashtag, creator: N(r.creator), says: saysOf(x), name: x.name, more: x.when || x.how, about: alone.filter(id => !kinds.includes(id)), kept: kept.get(N(r.id)) || [], not: not.get(N(r.id)), kind: alone.find(id => kinds.includes(id)) }; }).filter(r => r.says);
   }
   /** Every rule there is for an AI model, in the order they were written */
   const all = () => made('every rule an AI model keeps to', async () => { const { rules } = await at$(); return rules ? of$([rules]) : []; }, { of: rows => rows.map(r => r.id) });
@@ -66,10 +66,10 @@ module.exports = ({ q, pub, born, ours = async () => [], tells = async () => new
        only        those alone that are for this entity, for what is told of it by itself */
   async function of({ me = null, them = { open: true }, agent = null, of: names = [], only = 0 }) {
     const every = await all(); if (!every.length) return [];
-    const { home } = await at$(), p = await spaces.now(), stand = me ? spaces.stand(p, N(me.id)) : { opens: new Set(), runs: new Set() }, isSpace = id => p.byId.has(id), asked = names.map(N).filter(isSpace), theirs = [...new Set([me ? N(me.id) : 0, ...asked.flatMap(id => [id, ...spaces.above(p, id)]).filter(id => stand.opens.has(id))])].filter(Boolean);
+    const { home } = await at$(), p = await spaces.now(), stand = me ? spaces.stand(p, N(me.id)) : { opens: new Set(), runs: new Set() }, isSpace = id => p.byId.has(id), asked = new Set(names.map(N).filter(isSpace).flatMap(id => [id, ...spaces.above(p, id)])), theirs = [...new Set([me ? N(me.id) : 0, ...[...asked].filter(id => stand.opens.has(id))])].filter(Boolean);
     const took = new Map(); for (const x of theirs.length ? await taken(theirs) : []) if (x.stands) took.set(x.id, [...(took.get(x.id) || []), x.who]);
     const rows = every.map(r => (took.has(r.id) ? { ...r, took: took.get(r.id) } : r)).filter(r => !only || r.about.includes(N(only)) || r.kept.includes(N(only)) || (r.took || []).includes(N(only))); if (!rows.length) return [];
-    const at = { me: me ? N(me.id) : 0, home, agents: new Set(agent ? [agent.id, ...(agent.from || [])].map(N) : []), by: new Set(((agent && agent.by) || []).map(N)), wrote: agent && agent.wrote, of: new Set(names.map(N)), asked: new Set(asked.flatMap(id => [id, ...spaces.above(p, id)])), opens: new Map([...new Set([...stand.opens, ...stand.runs])].map(id => [id, new Set(spaces.runners(p, id))])), ours: new Set((await ours()).map(N)), isSpace };
+    const at = { me: me ? N(me.id) : 0, home, agents: new Set(agent ? [agent.id, ...(agent.from || [])].map(N) : []), by: new Set(((agent && agent.by) || []).map(N)), wrote: agent && agent.wrote, of: new Set(names.map(N)), asked, opens: new Map([...new Set([...stand.opens, ...stand.runs])].map(id => [id, new Set(spaces.runners(p, id))])), ours: new Set((await ours()).map(N)), isSpace };
     const held = rows.map(r => ({ id: r.id, tag: r.tag, says: r.says, level: holds(r, at), mine: !!me && r.creator === N(me.id) })).filter(r => r.level >= 0), may = held.some(r => !r.mine) ? await tells(them, held.filter(r => !r.mine).map(r => r.id)) : new Set();
     return held.filter(r => r.mine || may.has(r.id)).sort((a, b) => a.level - b.level || a.id - b.id).slice(0, MOST.rules).map(({ mine, ...r }) => r);
   }
