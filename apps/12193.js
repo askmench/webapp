@@ -24,6 +24,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base, scope, who, api, tokenU
   const looksRight = c => !/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(String(c.clientId || '').trim()) ? Sx('SayThatDoesNotLookLikeAGoogleClientIDItEndsInAp29hd', "That does not look like {a Google} client ID: it ends in .apps.googleusercontent.com")
     : !/^[\x21-\x7e]{10,200}$/.test(String(c.clientSecret || '').trim()) ? Sx('SayThatDoesNotLookLikeAGoogleClientSecret1ozi', "That does not look like {a Google} client secret") : '';
   const signInAgain = () => Sx('SayGoogleNoLongerTakesThisSignInSignInWithGoogl8a09', "{Google} no longer takes this sign-in. Sign in with {Google} again");
+  const credentials = c => ({ client_id: String(c.clientId).trim(), client_secret: String(c.clientSecret).trim() });
   // Google's answer to a request for a token, or why it gave none: in its own short word, never the secret or the code.
   async function token(form) {
     let res, got = null;
@@ -38,12 +39,12 @@ module.exports = ({ fetch: ask = globalThis.fetch, base, scope, who, api, tokenU
   // Signing in at Google: where the member is sent, and the code Google sends them back with exchanged for tokens.
   const signin = {
     url: (c, redirect, state, hint = '') => authUrl + '?' + new URLSearchParams({ client_id: String(c.clientId).trim(), redirect_uri: redirect, response_type: 'code', scope: typeof scope === 'function' ? scope(c) : scope, access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state, ...(hint ? { login_hint: hint } : {}) }).toString(),
-    exchange: (c, code, redirect) => token({ grant_type: 'authorization_code', code: String(code), client_id: String(c.clientId).trim(), client_secret: String(c.clientSecret).trim(), redirect_uri: redirect })
+    exchange: (c, code, redirect) => token({ grant_type: 'authorization_code', code: String(code), ...credentials(c), redirect_uri: redirect })
   };
   // A new token to ask with, for the one kept to renew it with (`had.r`). Without that one the member signs in again.
   const issue = async (c, had) => {
     if (!had || !had.r) throw new PmsError(Sx('SayThisConnectionIsNotSignedInYetSignInWithGoog5xks', "This connection is not signed in yet. Sign in with {Google} to finish connecting it"), { kind: 'pair' });
-    return token({ grant_type: 'refresh_token', refresh_token: String(had.r), client_id: String(c.clientId).trim(), client_secret: String(c.clientSecret).trim() });
+    return token({ grant_type: 'refresh_token', refresh_token: String(had.r), ...credentials(c) });
   };
   // A way to ask one account. `lane` names it; `token` reads it; `renew` gives a new token when Google stops taking this one.
   //   ask(path, query, body, method)   what Google answers. One that changes something (`body`, or a method) is made once: one that got no

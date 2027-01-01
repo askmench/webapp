@@ -26,7 +26,7 @@
     const s = phOf(key), lim = SITE.uploads, { video, paper: takes, most } = s.how, mine = []; let bad = ''; if (!lim) return;
     for (const file of files) {
       const film = /^video\//.test(file.type), paper = file.type === 'application/pdf'; if (!/^image\//.test(file.type) && !(film && video) && !(paper && takes)) { bad = video ? Tx('SayThatIsNotAPhotoOrAVideo', "That is not a photo or a video") : takes ? Tx('SayThatIsNotAPhotoOrAPDF02xx', "That is not a photo or a PDF") : Tx('SayThatIsNotAPhoto', "That is not a photo"); continue; }
-      if (s.list.length >= most) { bad = Tx('SayUpToCanBeAdded2ct7', "Up to {} can be added", n(most)); break; } const f = { url: film || paper ? '' : URL.createObjectURL(file), video: film, paper, part: 0, handle: '', file }; s.list.push(f); mine.push(f);
+      if (s.list.length >= most) { bad = Tx('SayUpToCanBeAdded2ct7', "Up to {} can be added", n(most)); break; } const f = { name: file.name, url: film || paper ? '' : URL.createObjectURL(file), video: film, paper, part: 0, handle: '', file }; s.list.push(f); mine.push(f);
     }
     phPut(key, s, bad);
     for (const f of mine) {                                   // one after another, each until it is there or taken out
@@ -37,4 +37,8 @@
     }
   }
   document.addEventListener('change', e => { if (!e.target.matches || !e.target.matches('[data-phfile]')) return; const files = [...e.target.files], key = e.target.closest('[data-photos]').dataset.photos; e.target.value = ''; phAdd(key, files); });
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-phout]'); if (!b) return; e.preventDefault(); const key = b.closest('[data-photos]').dataset.photos, s = phOf(key), [f] = s.list.splice(Number(b.dataset.phout), 1); if (f && f.url) URL.revokeObjectURL(f.url); phPut(key, s); });
+  document.addEventListener('click', async e => {
+    const b = e.target.closest && e.target.closest('[data-phout]'); if (!b) return; e.preventDefault(); const key = b.closest('[data-photos]').dataset.photos, s = phOf(key), f = s.list[Number(b.dataset.phout)];
+    if (!f || !(await sure(Tx('SayTakeOutOfThisForm0fe5', "Take {} out of this {form}?", f.name), Tx('SayTakeItOut', "Take it out"))) || !s.list.includes(f)) return;
+    s.list.splice(s.list.indexOf(f), 1); if (f.url) URL.revokeObjectURL(f.url); if (phAll.get(key) === s) phPut(key, s);
+  });
