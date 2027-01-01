@@ -1996,6 +1996,10 @@ const STARTED = Date.now(), PORT = process.env.PORT || 3000, healthPass = new Se
 // administrator who opened Mench Tests, since most pages are for members. null: the page reads nothing until its reader does something (the sign-in form; a report, which is worked out only when it is
 // asked for), or reading it would write (Who to Follow notes what it showed), and Mench Tests does not ask itself. A page of none of these fails apps/3904955.test.js: a new app says what it reads.
 const pageReads = b => { const said = appStore.readsOf(b); return said ? '/api/' + said : b === 'testcases' || b === 'genietests' ? null : READS.has(b) ? '/api/' + b : saidApps.now().has(b) ? '/api/app/' + b : null; };
+// The apps whose page has nothing for whoever is not signed in: what it reads first is given to members alone, as the code and Mench say it (openTo). So no list has to say it of an app, and one that is opened to everyone is found by everyone
+const shutToStrangers = () => made('the apps with nothing for a stranger', async () => { const out = new Set();
+  for (const b of drawn()) { const at = (pageReads(b) || '').slice(5).split('?')[0], [first, ...rest] = at.split('/'), r = at && (READS.get(at) || READS.get(first)); if (r && (r.who !== 'anyone' || (await openTo.of('See', READS.has(at) ? at : ownName(first, rest), r.who)).who !== 'anyone')) out.add(b); }
+  return out; });
 function healthGet(path, { host, method = 'GET', body, api, me = null, port = PORT, take = '', cookie = '' } = {}) {
   return new Promise(resolve => {
     const t = Date.now(), word = crypto.randomBytes(18).toString('base64url'), data = body === undefined ? null : Buffer.from(JSON.stringify(body));
@@ -2225,10 +2229,10 @@ const ai = require('./apps/3467924')({ pool, q, keys, made, claims, pub, things,
 const openingKeys = require('./apps/3898679.keys');
 // what each update of this code changed, as an intent on Mench (apps/6287.updates.js)
 const updates = require('./apps/6287.updates')({ q, pool, pub, home: () => HOME.id, bosses: () => bosses(), client: id => pms.clientFor(id), models: ids => ai.modelsAmong(ids), log: line => console.log('[updates] ' + line) });
-const { appsOnIntent, opensOn, drawn, hasPage, windowOf, overOf, placeOf, hadAddress, shutTo: appShut, lookApps, tabsNow, views: appViews, ...appStore } = require('./apps/6287')({ APPS_HOME, EMAIL, PHONE, ai, q, said: { now: () => saidApps.now(), opens: (b, me) => saidApps.opens(b, me) },
+const { appsOnIntent, opensOn, drawn, hasPage, windowOf, overOf, placeOf, hadAddress, shutTo: appShut, lookApps, tabsNow, views: appViews, ...appStore } = require('./apps/6287')({ APPS_HOME, EMAIL, PHONE, ai, q, shuts: () => shutToStrangers(), said: { now: () => saidApps.now(), opens: (b, me) => saidApps.opens(b, me) },
   parts: { services: (me, only) => pms.catalog(me, only), models: me => agents.tiles(me), linked: async me => new Set([...await pms.linked(me), ...(await agents.tiles(me)).filter(a => a.n).map(a => a.id)]), skills: me => skills.list(me, 1200), some: asked => skills.some(asked), counts: () => skills.counts(), inPlay: (me, ids) => skills.inPlay(me, ids), loops: (me, app) => loopTiles(me, app), goals: me => goals.tiles(me), rules: me => rules.tiles(me), aims: (me, ids) => goals.aims(me, ids),
     agents: me => ai.agents.shelf(me), agent: (me, id, clock, whose) => ai.agents.one(me, id, clock, whose), working: (...ids) => ai.agents.store.working(...ids), holding: id => ai.agents.store.holding(id), listed: ids => ai.agents.store.listed(ids), shelved: (me, names) => ai.agents.shelved(me, names), waits: me => adds.shown(me), updates: id => updates.of(id),
-    connections: (site, me, handle, req) => connectionsAt(site, me, req, handle), model: (me, req, handle) => agents.list(me, whereOf(req), handle), acts: adapter => acts.listOf(adapter),
+    shutOn: site => leadPages.shutOn(site), connections: (site, me, handle, req) => connectionsAt(site, me, req, handle), model: (me, req, handle) => agents.list(me, whereOf(req), handle), acts: adapter => acts.listOf(adapter),
     reads: async id => { const rows = await q(`SELECT ${CARD} FROM mench.active_intents p WHERE p.id = $1 AND ${OPEN.replace('$L', '$2')}`, [id, LIMITS]); return (await present(rows))[0] || null; } } }); Object.assign(api, { apps: appStore.apps });      // the App Store
 // An app has a view where it has a page of its own to open, the home page among them: only such an app stands in a left menu, and one without is not pinned as the entity or the intent it is either (apps/3904759.js)
 const hasView = b => b === 'home' || hasPage(b, true), viewless = (kind, ids) => leftmenu.viewless(q, kind, ids, hasView);
@@ -2425,7 +2429,7 @@ const menuHolds = () => made('what a left menu can hold', async () => {
   const [list, apps, listed, kind] = [await leftmenu.list(q), new Map((await appViews()).map(a => [a.id, a])), await leftmenu.listed(q), await born.idOf(q, 'AppKinds').catch(() => 0)], out = [], seen = new Set(); let place = 0;
   const kinds = new Set((kind ? await mench.links(q, { entity_in: (await mench.links(q, { entity_in: kind, entity_type: pub.INCLUDE, alone: true }, 'entity_out')).map(r => r.entity_out), entity_type: pub.INCLUDE, alone: true }, 'entity_out') : []).map(r => Number(r.entity_out)));
   const put = (e, more) => { const a = apps.get(e.id) || {}, b = e.born || (listed.get(e.id) || {}).born; if (seen.has(e.id) || !hasView(b) || b === 'login') return; seen.add(e.id);
-    out.push({ id: e.id, born: b, handle: e.handle, name: e.name, cover: e.cover, about: e.about || '', href: b === 'home' ? '/' : '/' + String(e.handle).toLowerCase(), members: !!e.members, hidden: !!a.hidden, featured: a.featured || 0, ...more }); };
+    out.push({ id: e.id, born: b, handle: e.handle, name: e.name, cover: e.cover, about: e.about || '', href: b === 'home' ? '/' : '/' + String(e.handle).toLowerCase(), members: !!(e.members || a.members), hidden: !!a.hidden, featured: a.featured || 0, ...more }); };
   for (const e of list) if (!Object.keys(e.says).length) put(e, { gated: '', everyone: ++place, offered: true });
   for (const a of apps.values()) if (a.status === 'live') put(a, { gated: a.power ? a.born : '', everyone: 0, offered: !a.hidden || kinds.has(a.id) });
   return out;

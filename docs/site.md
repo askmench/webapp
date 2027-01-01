@@ -311,7 +311,7 @@ The arrow at the top of an intent, a profile, a form, a document, a sheet or a p
 
 **A space can have a menu of its own.** Whoever is in the space has it, and whoever is in a space under it with none closer. In several spaces a member has the menus of all of them joined, the first space's on top, nothing twice; where one of those spaces stands above another, the one under counts. Whoever runs a space keeps the menu they would have without it, and what the space's menu adds comes after: a manager who gives the cleaners four entries is not left with four.
 
-Who is shown an entry is Mench's to say too: a visitor none that it keeps for members (`@ForSignedInMembersOnly`), nobody one that sits under a superpower they were not given, and nobody an intent they may not open. Rename an app or change its cover and every menu follows. A Mench without the list falls back on the entries the page used to hold.
+Who is shown an entry is Mench's to say too: a visitor none that it keeps for members (`@ForSignedInMembersOnly`) or whose page reads what members alone are given (`shutToStrangers`, `server.js`), nobody one that sits under a superpower they were not given, and nobody an intent they may not open. Rename an app or change its cover and every menu follows. A Mench without the list falls back on the entries the page used to hold.
 
 **Who may change which menu.** Whoever may take the key action `@MayChangeMenus` changes any menu. There are three steps more, each a key action (`rights.js`), given to nobody until somebody is placed under it or under the superpower that gives it:
 

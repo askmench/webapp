@@ -35,12 +35,12 @@
   const stBy = () => ({ status: st.status, group: st.group, words: stWords() });      // what narrows the tab in front
   const stEach = () => ({ ...stBy(), group: stApps.data.groups.some(g => g.holds && g.handle === st.group) ? st.group : '' });      // and what narrows every tab: how something stands, what is typed, and an industry. A category is of one kind of them, and narrows none but the tab in front
   const stSkills = x => (x.skills || 0) + skOf(x.handle);      // how many skills an app has: its own, and those of the reader's spaces, of Mench and among the loops that work on it
-  // In the order they are looked for: where something is typed, what is typed first in the name first. Then what asks for its member, what is in use, the views, the AI agents, which do the most, and every other connector by how much can be done with it. Those of an industry stand by category, in its order
+  // In the order they are looked for: where something is typed, what is typed first in the name first. Then what asks for its member, what is in use, the views, the AI agents, which do the most, and every other connector by how much can be done with it. Those of an industry stand by category, in its order, and so do the apps for whoever is not signed in, who uses none yet and asks what there is
   function stSort(list) {
     const words = stWords(), says = x => low(stName(x)), rank = x => !words.length ? 0 : says(x).startsWith(words[0]) ? 0 : says(x).split(/[^\p{L}\p{N}]+/u).some(w => w.startsWith(words[0])) ? 1 : words.every(w => says(x).includes(w)) ? 2 : 3;
     const ai = (stApps.data.groups.find(g => g.models) || {}).handle, use = x => (x.bad ? 0 : stInUse(x) ? 1 : x.does.includes('view') ? 2 : ai && x.group === ai ? 3 : 4), much = x => (x.does.includes('view') ? 0 : -stSkills(x));
     if (st.order && st.part === 'customagents') return list.map((x, i) => [rank(x), -(x[st.order] || 0), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map(a => a[3]);      // (the agents by what came of them: @AgentsOrder)
-    const trade = stApps.data.groups.find(g => g.holds && g.handle === st.group), place = x => (trade ? trade.holds.findIndex(h => h === x.group || h === x.handle) : 0);
+    const trade = stApps.data.groups.find(g => g.holds && g.handle === st.group), kinds = stApps.data.groups.filter(g => g.views).map(g => g.handle), place = x => (trade ? trade.holds.findIndex(h => h === x.group || h === x.handle) : ME || !x.does.includes('view') ? 0 : kinds.includes(x.group) ? kinds.indexOf(x.group) : kinds.length);
     return list.map((x, i) => [rank(x), use(x), place(x), much(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3] || a[4] - b[4]).map(a => a[5]);
   }
   // how many a tab holds, with these things narrowing it
@@ -72,8 +72,9 @@
   const stAdds = { views: () => given('MayMakeApps') && [Hx('SayAddAnApp', "Add {an app}"), () => late('naOpen')], pms: () => given('MayConnectApps') && [Hx('SayAddAConnector', "Add {a connector}"), () => adConnector()], customagents: () => [Hx('SayAddAnAgent', "Add {an agent}"), () => late('agMake')], skills: () => [Hx('SayAddASkill', "Add {a skill}"), () => skAdd()], loops: () => [Hx('SayAddALoop', "Add {a loop}"), () => late('loopAdd')], goals: () => [Hx('SayAddAGoal', "Add {a goal}"), () => late('goalAdd')], rules: () => [Hx('SayAddARule', "Add {a rule}"), () => skRule()] };
   const stAdd = part => { const its = ME && stAdds[part] && stAdds[part](); return !its ? '' : '<button type="button" class="btn stadd" data-stadd="' + part + '" title="' + its[0] + '" aria-label="' + its[0] + '">' + icon('plus') + '<span>' + Hx('SayAdd', "Add") + '</span></button>'; };
 
-  // How many of them the reader uses, under the line while nothing narrows it: the number leads to those it counts
+  // How many of them the reader uses, under the line while nothing narrows it: the number leads to those it counts. Whoever is not signed in is told how many more apps open once they are
   function stUse(part) {
+    const more = !ME && part === 'views' && !st.group && !stWords().length && stApps.data.behind; if (more) return '<p class="hint pad stuse">' + Hx('SayTheseOpenToEveryoneMoreOpenOnceYouSignIn5r5r', "These open to everyone. {} more open once you sign in.", n(more)) + ' <a class="btn small line" href="' + esc(loginFor()) + '">' + esc(W('login')) + '</a></p>';
     if (!ME || st.status || st.group || stWords().length || stIntents(part)) return ''; const k = stCount(part, { status: 'active' }), views = part === 'views', agents = part === 'customagents', asks = adAsk(part); if (!k) return asks;
     return asks + '<p class="hint pad stuse">' + Hx('SayYouUse1y4s', "You use {}.", '<a class="u" data-sttab href="' + esc(stUrl(part, { status: 'active' })) + '">' + (views ? (k === 1 ? Hx('Say1App9n5v', "1 {app}") : Hx('SayApps14g9', "{} {apps}", n(k))) : agents ? (k === 1 ? Hx('Say1Agent1dfy', "1 {agent}") : Hx('SayAgents5t7c', "{} {agents}", n(k))) : k === 1 ? Hx('Say1Connector11f3', "1 {connector}") : Hx('SayConnectors1ral', "{} {connectors}", n(k))) + '</a>') + '</p>';
   }

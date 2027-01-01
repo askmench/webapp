@@ -49,6 +49,8 @@ module.exports = ({ q, pool, pub, born, leads, earns, forms = { anybody: async (
     const ran = await spaces.ran(s.id), today = spaces.runners(p, s.id, false); for (const l of rows) if (ran(N(l.creator), N(l.id))) out[of.find(x => x[1] === N(l.entity_in))[0]] = { link: N(l.id), says: one(l.value, MOST.says), who: today.has(N(l.creator)) ? N(l.creator) : [...spaces.heads(p, s.id), ...today][0] || N(l.creator) };
     return out;
   }
+  /** Which of these pages open nothing at their own address on a site, by their numbers: whoever runs its space did not turn them on @param {{ id: number }} site */
+  const shutOn = async site => { const [on, t] = await Promise.all([opened(site.id), ids()]); return new Set(Object.entries(t.of).filter(([k]) => !on[k]).map(x => x[1])); };
   /** A page, by its name and its space: with no space named, the one whose site this is. { k, s, on, me: who runs it, as a member } or null */
   async function find(site, body) {
     const k = keyOf(body.of), p = await spaces.now(), s = k && (one(body.space) ? spaces.find(p, one(body.space)) : p.byId.get(N(site.id))), on = s && (await opened(s.id))[k]; if (!on) return null;
@@ -178,6 +180,6 @@ module.exports = ({ q, pool, pub, born, leads, earns, forms = { anybody: async (
     if (body.on ? !had || had.says !== says : had) await together(pool, run => (body.on ? mench.write(run, site.id, me.id, INCLUDE, { entity_in: t.of[k], entity_out: s.id, value: says || undefined, replaces: had ? had.link : undefined }) : mench.takeBack(run, site.id, me.id, had.link)));
     log('[pages] member ' + me.id + ' turned ' + k + (body.on ? ' on' : ' off') + ' for @' + s.handle); return mine(site, me, s.handle);
   }
-  return { page, pitch, send, mine, list, set, opened, said: lead => (talks ? talks.of(lead) : []) };
+  return { page, pitch, send, mine, list, set, opened, shutOn, said: lead => (talks ? talks.of(lead) : []) };
 };
 require('../numbers').live(module.exports, { PAGES, keyOf, money });
