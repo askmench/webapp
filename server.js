@@ -2921,8 +2921,6 @@ async function start() {
   try {
     if (!(await q(`SELECT to_regclass('mench.interactions') IS NOT NULL AS there`))[0].there) throw new Error('the database is connected but holds no Mench yet: node tools/begin.js fills it');
     state.mench = true;
-    // the links that joined what their kind does not are said as they are today, once (db/fits.js): in a while, when the server before this one is gone, which reads them as they were
-    setTimeout(() => applayer.as(null, () => require('./db/fits').mend(pool, line => console.log('[fits] ' + line))).catch(failed('start', 'the links that do not fit wait: ')), 120000).unref();
     const [last] = await mench.interactions(q, {}, 'id', 'id DESC', 1);
     console.log('[start] Mench: latest interaction ' + last.id);
     await pulse();                                           // from here on every interaction is told to what the server remembers, those this start writes too

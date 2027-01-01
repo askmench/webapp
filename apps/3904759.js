@@ -121,7 +121,7 @@ const viewlessWords = q => made('the marks of a skill and of a loop', async () =
 const numOf = r => r.num === null || r.num === undefined ? null : N(r.num);
 const valueOf = (r, sorted) => [r.by, r.says === 'place' && sorted].filter(Boolean).map(id => '@' + N(id)).join(' ') || null;
 const entryOf = (l, sorted) => { const named = [...String(l.value || '').matchAll(/@(\d{1,18})(?!\d)/g)].map(m => N(m[1])), intent = !!l.intent_out, out = N(l.type) === (intent ? LISTED : BLOCK), num = numOf(l);
-  return { link: N(l.id), what: intent ? 'intent' : [PIN_ENTITY, PIN].includes(N(l.type)) || (out && !isWidgets(num)) ? 'entity' : 'app', of: N(intent ? l.intent_out : l.entity_out), by: named.find(id => id !== sorted) || 0, num, says: out ? 'out' : sorted && named.includes(sorted) ? 'place' : '' }; };
+  return { link: N(l.id), what: intent ? 'intent' : N(l.type) === PIN_ENTITY || (out && !isWidgets(num)) ? 'entity' : 'app', of: N(intent ? l.intent_out : l.entity_out), by: named.find(id => id !== sorted) || 0, num, says: out ? 'out' : sorted && named.includes(sorted) ? 'place' : '' }; };
 // whether two are the same entry: an intent whichever app opens it, an entity with the same app
 const same = (a, b) => a.of === b.of && (a.what === 'intent') === (b.what === 'intent') && (a.what === 'intent' || (a.by || 0) === (b.by || 0));
 const joined = lists => { const out = []; for (const l of lists) for (const r of l) if (!out.some(x => same(x, r))) out.push(r); return out; };
@@ -134,7 +134,7 @@ const withMore = (m, more) => ({ ...m, rows: [...m.rows, ...more.filter(r => !is
 async function under(run, ids) {
   const out = new Map(ids.map(id => [id, { rows: [], widgets: new Map(), twice: [] }])); if (!ids.length) return out;
   const sorted = await sortedId(run);
-  for (const l of await mench.links(run, { entity_in: ids, entity_type: [INCLUDE, PIN_ENTITY, PIN, BLOCK], entity_out: mench.SOME, alone: true }, 'l.id, l.entity_type AS type, l.entity_in, l.entity_out, l.num, l.value', listOrder.UNDER('l'))) {
+  for (const l of await mench.links(run, { entity_in: ids, entity_type: [INCLUDE, PIN_ENTITY, BLOCK], entity_out: mench.SOME, alone: true }, 'l.id, l.entity_type AS type, l.entity_in, l.entity_out, l.num, l.value', listOrder.UNDER('l'))) {
     const m = out.get(N(l.entity_in)), r = entryOf(l, sorted);
     if (isWidgets(r.num) ? m.widgets.has(r.of) : m.rows.some(x => same(x, r))) m.twice.push(r.link);
     else if (isWidgets(r.num)) m.widgets.set(r.of, turned$([r]).get(r.of));
