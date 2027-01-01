@@ -12,6 +12,7 @@ The cleaning tasks of the next 14 days on one calendar: a line for each listing,
 - Each time the task says what happened and why. Whoever has it reads that in Messages, and is told by email and on their phone. If the new time does not suit them they step off it, and somebody else of the project can take it.
 - A home gets one cleaning a day, also where it is listed more than once.
 - Its title says how long it should take, which home it is and which guest leaves, as in 1.75h CLEAN LOFT-5 Ada Lovelace. A loop that references @CheckoutTaskTitle can say another.
+- It says how many guests come next to that home, and when, so beds and towels are set for as many. That is read anew each time it is opened.
 - What the listing tells its cleaner comes with it. Lines that lead to forms you no longer use are left out once the loop names their site after @CheckoutTaskLeavesOut.
 - Each stands in the project its listing names, and is given to whoever that listing names beside it. Where it names the project alone, the cleaning is nobody's yet, and whoever in the project wants it takes it.
 - What a person changed stays: a title somebody gave, the day it is due, who has it, a task somebody cancelled.
