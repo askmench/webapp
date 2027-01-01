@@ -1,10 +1,10 @@
 // The links that joined what their kind does not, said as they are today (db/fits.js). Run: node db/fits.test.js      What Mench is: https://mench.com/about
 // Without a database: how each is said. With a scratch PostgreSQL database named in MENCH_TEST_PG: that all of it is written once, by whom and when it was, and that the database takes it.
 'use strict';
-const assert = require('assert'), fs = require('fs'), path = require('path'), { today, mend } = require('./fits'), { PIN, PIN_ENTITY, CHOOSE, INCLUDE, MENTION, LISTED_INTENT: LISTED, REMOVAL } = require('../ids');
+const assert = require('assert'), fs = require('fs'), path = require('path'), { today, mend } = require('./fits'), { PIN, PIN_ENTITY, CHOOSE, INCLUDE, MENTION, FOLLOW, LISTED_INTENT: LISTED, REMOVAL } = require('../ids');
 const link = (type, entity_in, entity_out, intent_in, intent_out) => ({ type, creator: 9, entity_in, entity_out, intent_in, intent_out }), said = l => { const t = today(l); return t && [t.type, t.entity_in, t.entity_out, t.intent_in, t.intent_out]; };
-assert.deepStrictEqual([said(link(PIN, 1, 2, null, null)), said(link(CHOOSE, null, null, 3, 4)), said(link(INCLUDE, 1, null, null, 4)), said(link(INCLUDE, 1, null, 3, null)), said(link(MENTION, 1, null, 3, 4)), said(link(PIN, null, null, 3, 4)), said(link(INCLUDE, 1, null, 3, 4))],
-  [[PIN_ENTITY, 1, 2, null, null], [CHOOSE, 9, null, 3, 4], [LISTED, null, 1, null, 4], [LISTED, null, 1, 3, null], [MENTION, 1, null, 3, null], null, null]);
+assert.deepStrictEqual([said(link(PIN, 1, 2, null, null)), said(link(CHOOSE, null, null, 3, 4)), said(link(INCLUDE, 1, null, null, 4)), said(link(INCLUDE, 1, null, 3, null)), said(link(MENTION, 1, null, 3, 4)), said(link(FOLLOW, 1, null, null, 4)), said(link(PIN, null, null, 3, 4)), said(link(INCLUDE, 1, null, 3, 4))],
+  [[PIN_ENTITY, 1, 2, null, null], [CHOOSE, 9, null, 3, 4], [LISTED, null, 1, null, 4], [LISTED, null, 1, 3, null], [MENTION, 1, null, 3, null], [LISTED, 1, FOLLOW, null, 4], null, null]);
 assert.deepStrictEqual(today(link(INCLUDE, 1, null, null, 4), id => id === 4), { type: INCLUDE, entity_in: 1, entity_out: 4, intent_in: null, intent_out: null }, 'an entity that was written down as an intent');
 
 async function whole(url) {

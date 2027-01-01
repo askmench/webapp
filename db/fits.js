@@ -5,7 +5,7 @@
 // Each is written again by whoever wrote it, on its site, through its app and at its own time, in the place of the older one; what it said before stays on Mench. Where it is said already as it is
 // said today, or names what has left Mench since, the older one is only taken back. It is one piece of work: all of them, or none. A Mench that has none of these is asked once and left alone.
 'use strict';
-const together = require('../together'), { PIN, PIN_ENTITY, CHOOSE, INCLUDE, MENTION, LISTED_INTENT: LISTED, REMOVAL } = require('../ids');
+const together = require('../together'), { PIN, PIN_ENTITY, CHOOSE, INCLUDE, MENTION, FOLLOW, BLOCK, LISTED_INTENT: LISTED, REMOVAL } = require('../ids');
 /** @typedef {{ type: number, entity_in: number | null, entity_out: number | null, intent_in: number | null, intent_out: number | null }} Ends */
 
 /** How a link that does not fit is said today, or null where nothing here says it @param {Ends & { creator: number }} l @param {(id: number | null) => boolean} [entity] whether this number is an entity's @returns {Ends | null} */
@@ -15,13 +15,14 @@ function today({ creator, type, entity_in, entity_out, intent_in, intent_out }, 
   if (type === CHOOSE && !entity_in && !entity_out && intent_in && intent_out) return { type, ...ends, entity_in: creator };          // what somebody chose, who it was unsaid
   if (type === INCLUDE && entity_in && !entity_out && !(intent_in && intent_out)) return entity(place) ? { type, entity_in, entity_out: place, intent_in: null, intent_out: null }      // an entity that was written down as an intent
     : { type: LISTED, ...ends, entity_in: null, entity_out: entity_in };                                                               // what an entity says of an intent
+  if ((type === FOLLOW || type === BLOCK) && entity_in && !entity_out && !intent_in && intent_out) return { type: LISTED, ...ends, entity_out: type };      // who follows an intent, and what a menu leaves out: each stands on that list for the intent
   if (type === MENTION && entity_in && !entity_out && intent_in && intent_out) return { type, ...ends, intent_out: null };            // an entity an intent names, with an intent beside it
   return null;
 }
 /** @param {any} pool @param {(line: string) => void} [log] @returns {Promise<number>} how many were said anew or taken back */
 async function mend(pool, log = () => {}) {
   const N = (/** @type {any} */ v) => (v === null ? null : Number(v)), had = `num_nonnulls(l.entity_in, l.entity_out)`, at = `num_nonnulls(l.intent_in, l.intent_out)`;
-  const ODD = `SELECT l.id FROM mench.active_links l WHERE (l.entity_type IN (${PIN}, ${INCLUDE}, ${CHOOSE}, ${MENTION})) AND ((l.entity_type = ${PIN} AND ${at} = 0) OR (l.entity_type = ${INCLUDE} AND ${at} > 0) OR (l.entity_type = ${CHOOSE} AND ${had} = 0) OR (l.entity_type = ${MENTION} AND ${had} + ${at} > 2))`;
+  const ODD = `SELECT l.id FROM mench.active_links l WHERE (l.entity_type IN (${PIN}, ${INCLUDE}, ${CHOOSE}, ${MENTION}, ${FOLLOW}, ${BLOCK})) AND ((l.entity_type = ${PIN} AND ${at} = 0) OR (l.entity_type IN (${INCLUDE}, ${FOLLOW}, ${BLOCK}) AND ${at} > 0) OR (l.entity_type = ${CHOOSE} AND ${had} = 0) OR (l.entity_type = ${MENTION} AND ${had} + ${at} > 2))`;
   if (!(await pool.query(ODD + ' LIMIT 1')).rows.length) return 0;
   return together(pool, async (/** @type {(sql: string, args?: any[]) => Promise<any[]>} */ run) => {
     const links = (await run(`SELECT l.id, l.entity_type AS type, l.entity_creator AS creator, l.entity_in, l.entity_out, l.intent_in, l.intent_out, l.num, l.value, c.entity_domain AS site, c.entity_app AS app, c.time::text AS time
