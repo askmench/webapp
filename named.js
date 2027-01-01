@@ -67,5 +67,6 @@ async function look(q) { const got = await made('what links say by an entity, ' 
 const marks = value => { const m = /^@(\d+)(?=\s|$)/.exec(String(value ?? '')); return !!m && [...inTexts].some(h => idOf(h) === N(m[1])); };
 /** Whether the code asks for this entity, so that a value typed by hand names it by its number too (apps/31912.js) @param {any} id */
 const asks = id => !!N(id) && [...asked.values()].some(h => idOf(h) === N(id));
-const state = () => ({ asked: asked.size, held: [...asked.keys()].filter(h => held.has(h)).length, missing: [...asked].filter(([h]) => !held.has(h)).map(([, h]) => h) });
+// how many the code names, how many of them Mench holds, and which it lacks: but for those that wait for somebody's word before they are written (`waits`, tray.js)
+const state = () => { const waits = Object.keys(require('./tray').waits || {}).map(low); return { asked: asked.size, held: [...asked.keys()].filter(h => held.has(h)).length, missing: [...asked].filter(([h]) => !held.has(h) && !waits.includes(h)).map(([, h]) => h) }; };
 module.exports = Object.assign(named, { look, state, marks, asks, asked, use: (/** @type {Map<string, { id: number, handle: string, name: string }>} */ ids) => { held = ids; } });

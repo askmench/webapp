@@ -131,6 +131,8 @@ test('what waits to be written is whole: every entity has a handle, a name and a
   const all = [...tray.entities, ...Object.entries(tray.texts).map(([handle, name]) => ({ handle, name, cover: 'far fa-text' }))], seen = new Set();
   for (const u of all) { assert.ok(/^[A-Za-z0-9]{1,55}$/.test(u.handle), u.handle); assert.ok(u.name && u.cover, '@' + u.handle + ' has no name or picture'); assert.ok(!seen.has(u.handle.toLowerCase()), '@' + u.handle + ' twice'); seen.add(u.handle.toLowerCase()); }
   for (const h of Object.keys(tray.waits)) assert.ok(!seen.has(h.toLowerCase()), '@' + h + ' is said to wait, and would be written');
+  // and where a link says something by it, Mench does not lack it (named.js): the check of a new Mench and Test Cases would fail until somebody said yes
+  const named = require('./named'), was = tray.waits; named({ one: 'AsksSomebodyFirst', two: 'IsNowhere' }); tray.waits = { ...was, AsksSomebodyFirst: 'the owner' }; try { const lacks = named.state().missing; assert.deepStrictEqual([lacks.includes('AsksSomebodyFirst'), lacks.includes('IsNowhere')], [false, true]); } finally { tray.waits = was; }
 });
 test('what stands in braces is a word with "a" or "an" at the most: "the" stands before them, or nothing on Mench is found by it', () => {
   assert.deepStrictEqual(require('./apps/7780728').keysIn(JSON.stringify(tray)).filter(k => /^the /i.test(k)), []);
