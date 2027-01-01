@@ -1860,6 +1860,7 @@ Connectors, in Marketplace, holds every service Mench can be connected to, by ki
 - A preview counts what is there, and you tick what is brought in.
 - From then on it stays in step. Some services tell Mench of a change the moment it happens, and the others are asked again and again. Open a connection to see when that was, what its last whole reading came to, and how often the service called today.
 - The same person, listing or reservation is one entity here, whichever connection it came through.
+- What somebody orders, owes, offers or asks for is an intent: an order, an invoice, a deal, a ticket, a meeting. Which kinds are one is said by @KeptAsIntents.
 - Which field of a service fills which field here is said line by line, and a line changed there holds from the next update on.
 - Share a connection with projects, and their people read what it brings in. Only you manage it.
 - Name a connection and an AI model in one intent, and the model answers from it. What it wants to change there waits for your yes.
