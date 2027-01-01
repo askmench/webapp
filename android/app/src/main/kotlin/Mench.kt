@@ -56,6 +56,7 @@ data class Did(
 }
 
 /** What the app goes by, as the site said it last: its menu, the numbers of what the code names, the lists something is picked from, and what this member may do with each task */
+data class Ahead(val from: String, val to: String, val guests: Int, val sleeps: Int)
 class Held(val raw: Obj) {
     private val keys = raw["keys"].obj().mapValues { it.value.long() }
     private val numbers = raw["numbers"].obj()
@@ -70,6 +71,8 @@ class Held(val raw: Obj) {
     val forms: Map<String, List<Long>> = raw["forms"].obj().mapValues { it.value.longs() }
     /** the project whose runners read what the member and somebody else write to each other */
     val beside: Map<Long, Long> = by("beside") { it.long() }
+    /** who comes next to the home of a task: how many, from which day to which, or how many the home sleeps where nobody is booked */
+    val ahead: Map<Long, Ahead> = by("ahead") { v -> val o = v.obj(); Ahead(o["in"].text(), o["out"].text(), o["guests"].long().toInt(), o["sleeps"].long().toInt()) }
     val talks: List<Talk> = raw["talks"].list().map { val t = it.obj(); Talk(t["with"].longs(), t["kind"] == "project", t["ids"].longs(), t["unread"] == true) }
 }
 

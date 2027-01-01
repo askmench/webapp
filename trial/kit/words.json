@@ -70,5 +70,12 @@
  "erasewaits": "On {}, you asked to be erased. An administrator has to confirm it first, and cannot refuse it. You are emailed the day.",
  "eraseday": "{} will be erased on {}.",
  "eraseback": "Take it back",
- "erasefirst": "This has to be settled first:"
+ "erasefirst": "This has to be settled first:",
+ "nextguests": "Next guests",
+ "guest": "1 guest",
+ "guests": "{} guests",
+ "someguests": "Guests",
+ "fromto": "from {} to {}",
+ "nobooking": "Nobody is booked after this yet.",
+ "sleeps": "It sleeps {}."
 }

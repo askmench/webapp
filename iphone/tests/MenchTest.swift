@@ -22,6 +22,8 @@ enum MenchTest {
         let loft = w.tasks[1]; eq(loft.home?.name, "LOFT-5"); eq(loft.home?.bio, "12 Harbour Lane, Vancouver"); eq(loft.project?.name, "Harbour Homes"); eq(loft.people.map(\.name), ["Maya Torres"]); eq(loft.start, Moment(day: today, hour: "11:00"))
         let p = w.intents[loft.id]!; eq(w.words(p), "A turnover of a **two-bedroom** loft with one bathroom.\n\n## Getting in\n- The lock box hangs left of the door. The code is **4821**.\n- Parking is free after 10 am, at https://trial.example/parking", "the words of a task are without what wires it")
 
+        eq([w.held.ahead[loft.id]?.guests, w.held.ahead[w.tasks[3].id]?.sleeps], [4, 2]); eq([w.held.ahead[loft.id]!.from, w.held.ahead[loft.id]!.to], [today, "2027-01-03"], "who comes next to the home"); eq([w.name(k("mytasks")), w.name(k("unassigned"))], ["My Tasks", "Unassigned"])
+
         // its steps, as they stand under one another, and what each asks
         let steps = w.steps(loft.id); eq(steps.map { "\($0.depth)" + ($0.group ? "+ " : " ") + w.title(w.intents[$0.step]!) }, ["1+ 🧾 Guest review", "2 📸 Before photos", "2 ⭐ Rate the guest", "2 🚩 Anything to report?", "1+ 🍳 Kitchen", "2 Empty the fridge and the dishwasher", "2 Wipe the counter, the stove and the sink", "2 Take out the garbage", "1+ 🛏️ Bedroom", "2 Change the sheets and the duvet", "2 Look under the bed", "1 How many towels did you leave?", "1 📸 After photos"])
         eq([w.progress(loft.id).done, w.progress(loft.id).all], [1, 13]); func step(_ t: String) -> Step { steps.first { w.title(w.intents[$0.step]!).contains(t) }! }

@@ -4,6 +4,8 @@ import SwiftUI
 // MARK: the list
 struct Tasks: View {
     let w: World; @State private var which = "mine"
+    /// what a list of Tasks is called on Mench
+    private func called(_ k: String) -> String { let name = k == "mine" ? w.name(w.k("mytasks")) : k == "free" ? w.name(w.k("unassigned")) : ""; return name.isEmpty ? said(k) : name }
     /// a line of the list: what stands over some tasks, or one of them
     private enum Line: Identifiable { case head(String, Bool), row(Todo, Bool); var id: String { switch self { case .head(let t, _): "head " + t; case .row(let t, _): "row \(t.id)" } } }
     private func lines(_ shown: [Todo], _ now: Moment) -> [Line] {
@@ -17,7 +19,7 @@ struct Tasks: View {
         let kinds: [(String, [Todo])] = [("mine", open.filter(\.mine)), ("free", open.filter(\.free)), ("all", others.isEmpty ? [] : open)].filter { $0.0 == "mine" || !$0.1.isEmpty }, shown = (kinds.first { $0.0 == which } ?? kinds[0]).1
         List {
             if kinds.count > 1 { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { ForEach(kinds, id: \.0) { k, of in
-                Button { which = k } label: { Text(said(k) + "  \(of.count)").font(.subheadline.weight(.medium)).padding(.horizontal, 14).padding(.vertical, 9).foregroundStyle(ink(which == k ? "bg" : "ink")).background { if which == k { Capsule().fill(ink("ink")) } else { Capsule().stroke(ink("line")) } } }.accessibilityIdentifier("which \(k)").accessibilityAddTraits(which == k ? .isSelected : [])
+                Button { which = k } label: { Text(called(k) + "  \(of.count)").font(.subheadline.weight(.medium)).padding(.horizontal, 14).padding(.vertical, 9).foregroundStyle(ink(which == k ? "bg" : "ink")).background { if which == k { Capsule().fill(ink("ink")) } else { Capsule().stroke(ink("line")) } } }.accessibilityIdentifier("which \(k)").accessibilityAddTraits(which == k ? .isSelected : [])
             } }.padding(.horizontal, 16).padding(.vertical, 6) }.bare() }
             ForEach(lines(shown, now)) { l in Group { switch l { case .head(let t, let red): Head(t, red: red); case .row(let t, let late): TaskRow(w: w, t: t, late: late) } }.bare() }
             if shown.isEmpty { Nothing(said("nothing")).bare() }
@@ -66,6 +68,7 @@ struct TaskPage: View {
                     HStack(spacing: 8) { Standing(w: w, state: t.state, size: 18).accessibilityHidden(true); Text(w.name(t.state)).font(.body.weight(.semibold)) }
                     if t.at != nil { HStack(spacing: 9) { Icon("far fa-clock", 17); Text(Say.whole(w, t)) }.foregroundStyle(ink(late ? "red" : "ink")).accessibilityElement(children: .combine) }
                     if let h = t.home { HStack(spacing: 12) { Cover(h, 44); VStack(alignment: .leading) { Text(h.name).font(.body.weight(.semibold)); if !h.bio.isEmpty { Quiet(h.bio) } } } }
+                    if !t.closed, let a = w.held.ahead[id] { HStack(alignment: .top, spacing: 9) { Icon("fas fa-user-group", 15).padding(.top, 3); VStack(alignment: .leading, spacing: 1) { Quiet(said("nextguests")); Text(Say.ahead(a)) } }.accessibilityElement(children: .combine).accessibilityIdentifier("ahead") }
                     if t.people.isEmpty { Quiet(said("nobody")) } else { ForEach(t.people) { u in HStack(spacing: 8) { Cover(u, 30, round: true); Quiet(u.name) } } }
                     if !about.isEmpty { Words(about, short: !whole && (about.count > 260 || about.filter { $0 == "\n" }.count > 6)).textSelection(.enabled).padding(.top, 6)
                         if about.count > 260 || about.filter({ $0 == "\n" }).count > 6 { Button(said(whole ? "less" : "more")) { whole.toggle() }.font(.body.weight(.semibold)).accessibilityIdentifier("more") } }

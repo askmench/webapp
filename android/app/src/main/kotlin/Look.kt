@@ -155,6 +155,12 @@ object Say {
     // (a day in the order its language says it)
     private fun of(parts: String) = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), parts))
     fun day(d: LocalDate, today: LocalDate = LocalDate.now(), short: Boolean = false): String = when (d) { today -> Phone.say("today"); today.plusDays(1) -> Phone.say("tomorrow"); today.minusDays(1) -> Phone.say("yesterday"); else -> d.format(of((if (short) "EEEMMMd" else "EEEEMMMMd") + if (d.year == today.year) "" else "y")) }
+    /** for how many guests a home is got ready, in the words of the site. (a day is said by its name here, and never as today or tomorrow: it stands in a sentence) */
+    fun ahead(a: Ahead): String {
+        if (a.from.isEmpty()) return listOf(Phone.say("nobooking"), if (a.sleeps > 0) Phone.say("sleeps", a.sleeps) else "").filter { it.isNotEmpty() }.joinToString(" ")
+        val day = { d: String -> try { LocalDate.parse(d).format(of("EEEMMMd")) } catch (e: Exception) { d } }
+        return (if (a.guests == 1) Phone.say("guest") else if (a.guests > 0) Phone.say("guests", a.guests) else Phone.say("someguests")) + ", " + Phone.say("fromto", day(a.from), day(a.to))
+    }
     fun at(m: Moment): String = day(m.day, short = true) + (m.hour?.let { ", " + hour(it) } ?: "")
     /** when a task is, in one line: a day with its hours, or from one to another. Where only its beginning or its end is said, which of them it is */
     fun whole(w: World, t: Task): String { val a = t.start; val b = t.due

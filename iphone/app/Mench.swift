@@ -65,16 +65,19 @@ struct Did: Hashable, Identifiable {
 }
 
 /// What the app goes by, as the site said it last: its menu, the numbers of what the code names, the lists something is picked from, and what this member may do with each task
+struct Ahead: Hashable { let from: String, to: String, guests: Int, sleeps: Int; init(_ o: Obj) { from = text(o["in"]); to = text(o["out"]); guests = long(o["guests"]); sleeps = long(o["sleeps"]) } }
 struct Held {
     let raw: Obj, me: Int, menu: [Int], site: Obj, lists: [Int: [Int]], may: [Int: Set<String>], forms: [String: [Int]], talks: [Talk]
     /// the project whose runners read what the member and somebody else write to each other
     let beside: [Int: Int]
+    /// who comes next to the home of a task: how many, from which day to which, or how many the home sleeps where nobody is booked
+    let ahead: [Int: Ahead]
     private let keys: [String: Int], numbers: Obj
     init(_ raw: Obj) {
         self.raw = raw; me = long(raw["me"]); menu = longs(raw["menu"]); site = obj(raw["site"]); keys = obj(raw["keys"]).mapValues { long($0) }; numbers = obj(raw["numbers"])
         lists = Dictionary(uniqueKeysWithValues: obj(raw["lists"]).map { (long($0.key), longs($0.value)) })
         may = Dictionary(uniqueKeysWithValues: obj(raw["may"]).map { (long($0.key), Set(text($0.value).split(separator: " ").map(String.init))) })
-        forms = obj(raw["forms"]).mapValues { longs($0) }; beside = Dictionary(uniqueKeysWithValues: obj(raw["beside"]).map { (long($0.key), long($0.value)) })
+        forms = obj(raw["forms"]).mapValues { longs($0) }; beside = Dictionary(uniqueKeysWithValues: obj(raw["beside"]).map { (long($0.key), long($0.value)) }); ahead = Dictionary(uniqueKeysWithValues: obj(raw["ahead"]).map { (long($0.key), Ahead(obj($0.value))) })
         talks = objs(raw["talks"]).map { Talk(with: longs($0["with"]), project: text($0["kind"]) == "project", ids: longs($0["ids"]), unread: ($0["unread"] as? Bool) ?? false) }
     }
     func key(_ name: String) -> Int { let k = keys[name] ?? 0; return k > 0 ? k : -1 }

@@ -26,6 +26,8 @@ object MenchTest {
         val loft = w.tasks[1]; eq(loft.home?.name, "LOFT-5"); eq(loft.home?.bio, "12 Harbour Lane, Vancouver"); eq(loft.project?.name, "Harbour Homes"); eq(loft.people.map { it.name }, listOf("Maya Torres")); eq(loft.start, Moment(today, java.time.LocalTime.of(11, 0)))
         val p = w.intents.getValue(loft.id); eq(w.words(p), "A turnover of a **two-bedroom** loft with one bathroom.\n\n## Getting in\n- The lock box hangs left of the door. The code is **4821**.\n- Parking is free after 10 am, at https://trial.example/parking", "the words of a task are without what wires it")
 
+        eq(listOf(w.held.ahead[loft.id]?.guests, w.held.ahead[w.tasks[3].id]?.sleeps), listOf(4, 2)); eq(w.held.ahead[loft.id]!!.let { listOf(it.from, it.to) }, listOf("2026-12-31", "2027-01-03"), "who comes next to the home"); eq(listOf(w.name(k("mytasks")), w.name(k("unassigned"))), listOf("My Tasks", "Unassigned"))
+
         // its steps, as they stand under one another, and what each asks
         val steps = w.steps(loft.id); eq(steps.map { it.depth.toString() + (if (it.group) "+ " else " ") + w.title(w.intents.getValue(it.id)) }, listOf("1+ 🧾 Guest review", "2 📸 Before photos", "2 ⭐ Rate the guest", "2 🚩 Anything to report?", "1+ 🍳 Kitchen", "2 Empty the fridge and the dishwasher", "2 Wipe the counter, the stove and the sink", "2 Take out the garbage", "1+ 🛏️ Bedroom", "2 Change the sheets and the duvet", "2 Look under the bed", "1 How many towels did you leave?", "1 📸 After photos"))
         eq(w.progress(loft.id), 1 to 13); fun step(title: String) = steps.first { w.title(w.intents.getValue(it.id)).contains(title) }

@@ -126,6 +126,12 @@ extension View { func rule() -> some View { overlay(alignment: .top) { ink("line
         guard let at = Moment(day: d, hour: "12:00").date(in: .current) else { return d }; let f = Date.FormatStyle.dateTime.weekday(short ? .abbreviated : .wide).day().month(short ? .abbreviated : .wide)
         return at.formatted(d.prefix(4) == Moment(now, in: .current).day.prefix(4) ? f : f.year())
     }
+    /// for how many guests a home is got ready, in the words of the site. (a day is said by its name here, and never as today or tomorrow: it stands in a sentence)
+    static func ahead(_ a: Ahead) -> String {
+        if a.from.isEmpty { return [said("nobooking"), a.sleeps > 0 ? said("sleeps", a.sleeps) : ""].filter { !$0.isEmpty }.joined(separator: " ") }
+        let day = { (d: String) in Moment(day: d, hour: "12:00").date(in: .current)?.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) ?? d }
+        return (a.guests == 1 ? said("guest") : a.guests > 0 ? said("guests", a.guests) : said("someguests")) + ", " + said("fromto", day(a.from), day(a.to))
+    }
     static func hour(_ h: String) -> String { Moment(day: "2026-06-01", hour: h).date(in: .current)?.formatted(date: .omitted, time: .shortened) ?? h }
     static func at(_ m: Moment) -> String { day(m.day, short: true) + (m.hour.map { ", " + hour($0) } ?? "") }
     /// when a task is, in one line: a day with its hours, or from one to another. Where only its beginning or its end is said, which of them it is
