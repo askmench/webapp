@@ -30,6 +30,6 @@ Stripe takes the cards of whoever pays a business. Its account comes in with wha
 - @PMSTransactionID id
 
 - @ConnectorStep Stay in live mode, under API keys
-- @ConnectorStep Press Create restricted key, with write on Customers, Checkout Sessions, Payment Intents and Payment Methods, and read on Charges and Refunds and on Disputes, and copy it: it is shown once. The secret key works too, and opens everything.
+- @ConnectorStep Press Create restricted key, with write on Customers, Checkout Sessions, Payment Intents and Payment Methods, and read on Charges and Refunds and on Disputes. To be paid for an agent by the month, add write on Products, Prices and Subscriptions. Copy it: it is shown once. The secret key works too, and opens everything.
 
 #ReadThePaymentsOfStripe @Connectors
