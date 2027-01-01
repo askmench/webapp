@@ -15,7 +15,8 @@ const refused = async (work, like) => { try { await work(); } catch (e) { assert
 // A pretend Mench and connection code: member 1 made connection 50 (@Host, read and write) and connection 51 (@Code, read);
 // member 2 made connection 60. Intent 900 names all three, and thing 70, which connection 50 keeps.
 // Connection 52 (@Tools, member 1's) is to an app that reads its actions from its service for each connection, as an
-// MCP server's tools are (apps/5707023.js): intent 902 names it, and intent 903 names thing 71, a tool it keeps.
+// MCP server's tools are (apps/5707023.js): intent 902 names it, and intent 903 names thing 71, a tool it keeps. Intent 917 names
+// intent 72, a tool it wrote as an intent, and intent 918 names intent 73, something else it wrote.
 function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, down = false, overview = null, beside, clock } = {}) {      // overview(conns): what the connections module says of a member's connections (the connections line)
   const ran = [], links = [], logs = [], asked = [];
   const TOOLS = [{ key: 'peek', name: 'peek', kind: 'PMSTools', takes: { 'at?': 'what to look at' }, tells: 'Look, and change nothing.', run: async (client, given) => { ran.push(['peek', given]); return { answered: 'saw ' + (given.at || 'it') }; } },
@@ -34,6 +35,7 @@ function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, do
     if (/ AS born, c\.id/.test(sql)) return Object.entries(BORN).map(([born, id]) => ({ born, id }));
     if (/FROM mench\.active_links l JOIN mench\.interactions c/.test(sql)) return links.filter(fits(sql, args));
     if (/FROM mench\.active_links l WHERE l\.intent_in = \$1/.test(sql)) return args[0] === 900 ? [{ id: 50 }, { id: 51 }, { id: 60 }, { id: 70 }, { id: 999 }] : args[0] === 901 ? [{ id: 70 }] : args[0] === 902 ? [{ id: 52 }] : args[0] === 903 ? [{ id: 71 }] : args[0] === 904 ? [{ id: 71 }, { id: 52 }] : [];
+    if (/SELECT DISTINCT p\.id, p\.entity_creator AS creator FROM mench\.active_links l JOIN/.test(sql)) return args[0] === 917 ? [{ id: 72, creator: 52 }] : args[0] === 918 ? [{ id: 73, creator: 52 }, { id: 74, creator: 1 }, { id: 75, creator: 2 }] : [];
     // a thing is under the connection that brought it in, by a link that connection wrote itself (apps/3900164.pmsimport.js); or under one its member placed it under
     if (/l\.entity_out = \$1 AND l\.entity_type = \d+ AND \(l\.entity_creator = l\.entity_in OR l\.entity_creator = \$2\)/.test(sql)) return args[0] === 70 ? [{ id: 12 }, { id: 50 }] : args[0] === 71 ? [{ id: 52 }] : [];
     if (/FROM mench\.active_entities u WHERE u\.id = \$1/.test(sql)) return [{ id: args[0], handle: args[0] === 4000 ? 'AIActions' : args[0] === 3000 ? 'ModelX' : 'U' + args[0], name: 'Name ' + args[0] }];
@@ -43,7 +45,7 @@ function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, do
     reach: async id => (conns[id] ? { conn: conns[id], own: { id: conns[id].site }, at: { pmsactions: 4000 }, me: { id: conns[id].creator } } : null),
     adapterOf: c => c.adapter, permOf: async id => may[id] || 'none', clientFor: async id => ({ of: id }),
     ...(overview ? { overview: async () => overview(conns) } : {}),
-    engine: { pmsIdOf: async (connId, kind, objId) => (connId === 52 && kind === 'PMSTools' && objId === 71 ? 'peek' : '') }
+    engine: { pmsIdOf: async (connId, kind, objId) => (connId === 52 && kind === 'PMSTools' && [71, 72].includes(objId) ? 'peek' : '') }
   };
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: /^(BEGIN|COMMIT|ROLLBACK|SELECT pg_advisory)/.test(sql) ? [] : await q(sql, args) }), release() {} }) };
   const pub = { Say }, A = acts({ clock, q, pool, pms, pub, beside, log: l => logs.push(l), now: () => 1765000000000 }); A.pub = pub;
@@ -246,6 +248,8 @@ const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, 
     assert.ok(/ToolBox, with 2 tools: the intent names peek/.test(t.rules) && /action = peek;/.test(t.rules) && !/action = poke;/.test(t.rules), t.rules.slice(-300));
     const both = world(), tb = await both.A.acting(me, { id: 904 });
     assert.deepStrictEqual([tb.conns, both.asked], [1, [{ only: ['peek'], key: '' }]], 'named with its connection, it is still that one alone, and the connection is told once');
+    const by$ = world(); assert.deepStrictEqual((await by$.A.named(me, 917)).map(c => [c.conn.handle, c.things]), [['Tools', [72]]], 'a tool that is an intent names its connection too'); await by$.A.acting(me, { id: 917 }); assert.deepStrictEqual(by$.asked.map(x => x.only), [['peek']]);
+    assert.deepStrictEqual(await world().A.named(me, 918), [], 'and nothing else a connection wrote does');
     const off = world({ down: true }), td = await off.A.acting(me, { id: 902 });
     assert.ok(/connection = Tools\nfailed = The MCP server did not answer\nservice = an MCP server/.test(td.rules), td.rules.slice(-300));
     await td.round([{ do: 'peek', on: 'tools', with: {} }]);

@@ -60,15 +60,17 @@ module.exports = {
     { handle: 'MyTasks', name: 'My {Tasks}', cover: 'far fa-list-check', named: 'tasks', under: [['tasks', 1]], bio: 'What you have to do: the open {tasks} given to you, by when they are due, and under them what nobody has taken yet in your {spaces}. {Tasks} opens on this list.' },
     { handle: 'OpensAfterSignIn', name: 'Opens After Signing In', cover: 'far fa-door-open', under: [[ID.DATA_SINGLE], [ID.FORM_SETTINGS], ['WebsiteSettings', 5]], bio: 'The {app} that somebody is taken to as they sign in on {a site}. Whoever was on their way to a page goes on there. Where {a site} chose none, they are taken to what its {agent} says to them, or to their own page. Place another {app} here, and any {site} can choose it.' },
     { handle: 'MayReadSkillsInPlay', name: 'See What Is in Play', cover: 'far fa-award-simple', under: [['KeyActions', 38]], bio: 'The line over {an app} that says how many {skills}, {loops} and {goals} are in play there and how many {agents} work with it, and opens on them. What they do holds for everybody, whoever sees that line, and {Marketplace} shows each to whoever may read it.' },
-    { handle: 'TestCasesToldAgain', name: '{Test Cases} Told Again', cover: 'far fa-envelope', under: [['PrivateValues']], bio: 'Written once {administrators} were told by email that many more {test cases} fail than at first, so nobody is told that twice. Taken back once all is well.' }
+    { handle: 'TestCasesToldAgain', name: '{Test Cases} Told Again', cover: 'far fa-envelope', under: [['PrivateValues']], bio: 'Written once {administrators} were told by email that many more {test cases} fail than at first, so nobody is told that twice. Taken back once all is well.' },
+    // which kinds of what a connection brings in are intents (apps/3900164.pmsmodel.js)
+    { handle: 'KeptAsIntents', name: 'Kept as {Intents}', cover: 'far fa-hashtag', named: 'Post', under: [['PMSImporter']], bio: 'What a connected {app} holds that is {an intent} here: what somebody means to do, ask or say, such as an order, a ticket or a meeting. {A task}, {a message}, a review, an event and {a saved reply} always are. Any other kind {a connection} brings in is {an entity}: who or what it is, such as a home, a company or a payment. Place a kind here, or take one away, before anything of it is brought in: what is here already stays as it was written.' }
   ],
   /** @type {any[][]} */ links: [
     // a loop or an intent of an agent that names nothing of what it works with (apps/3904955.js)
     ['TestChain', 'TestWhatWorksIsTied', 14],
     // what a site can open as somebody signs in, and that superhost.management opens Tasks
     ['OpensAfterSignIn', 'tasks', 1], ['OpensAfterSignIn', 'Messages', 2], ['tasks', 43210],
-    // what is known of whom an agent found is as private as who they are (apps/5699101.who.js)
-    ['PrivateValues', 'LeadPlace'], ['PrivateValues', 'LeadLink'], ['PrivateValues', 'LeadNextStep'], ['PrivateValues', 'LeadDetails']
+    // which kinds of what a connection brings in are intents (apps/3900164.pmsmodel.js), in the order @PMSObjects lists them
+    ...['PMSTasks', 'SavedReplies', 'GuestReviews', 'Conversations', 'PMSEmails', 'PMSTexts', 'PMSWhatsApp', 'PMSEvents', 'AppForms', 'AppCampaigns', 'AppDeals', 'AppOrders', 'AppInvoices', 'AppTickets', 'AppMeetings', 'AppFormAnswers', 'AppFeedback', 'PMSTools', 'PMSAgentSkills'].map((k, i) => ['KeptAsIntents', k, i + 1])
   ],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ blocked: [],
@@ -119,11 +121,7 @@ module.exports = {
     { intent: 'AnswerAGuestFromOneSkill', by: '', was: 'and is empty when nothing is left for one.', now: 'and is empty when nothing is left for one. "facts" names each fact of what is known that your {reply} goes by, as it is written before its colon, and is empty where it goes by none.' },
     { handle: 'GenieSkillUsed', was: 'A reading without it found no skill that fits.', now: 'A reading without it found no {skill} that fits: it was answered from the {listing} and the stay alone, or left to a person.' },
     { handle: 'GenieWaitsForAPerson', was: 'and waits for somebody to say what is answered.', now: 'and waits for somebody to say what is answered. On its answer it says what is left for a person.' },
-    { intent: 'HaveGuestsAnsweredFromSkills', was: 'Each answer says what the guest wants, which skill it stands on and how sure it is.', now: 'Each answer says what the {guest} wants, which {skill} and which facts it goes by, and how sure it is. Open a fact, and every answer that went by it stands there.\n- Where no {skill} fits, it answers from what is known of the {listing} and the stay, and names what is left for a person.\n- A few rules beat every {skill}, such as never promising a refund. What comes under one always waits for a person.' },
-    // whom a lead is about is an entity of their own (apps/5699101.who.js)
-    { handle: 'Leads', was: 'and its lines say where, on which page they were found and when the next step is due.', now: 'and its lines say where, on which page they were found and when the next step is due. It stands here for whom it is about, a person or a company, each {an entity} of its own.' },
-    { handle: 'LeadsFound', was: 'Whom an answer of an AI model found, until whoever asked brings them in or leaves them out. A private value, for that member alone.', now: 'Whom an answer of {an AI model} found. It stands here for each of them, {an entity} of their own, until whoever asked brings them in or leaves them out. Nobody else is told.' },
-    { intent: 'KnowEveryGuestAndOwner', was: 'Say how each stands and when the next step is due: whoever is due stands first.', now: 'Say how each stands and when the next step is due: whoever is due stands first. Whom you won stands in the tab of what they became, with all that is known of them.' }
+    { intent: 'HaveGuestsAnsweredFromSkills', was: 'Each answer says what the guest wants, which skill it stands on and how sure it is.', now: 'Each answer says what the {guest} wants, which {skill} and which facts it goes by, and how sure it is. Open a fact, and every answer that went by it stands there.\n- Where no {skill} fits, it answers from what is known of the {listing} and the stay, and names what is left for a person.\n- A few rules beat every {skill}, such as never promising a refund. What comes under one always waits for a person.' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

@@ -7,7 +7,7 @@
 //                  member connects any such agent by its address, with a token where the agent asks for one. Each
 //                  connection is one agent
 //   What is read   the agent's card: what it is called, and the skills it says it has. Each skill is brought onto
-//                  Mench as an entity under the connection (@PMSAgentSkills). What the agent answers is read when it is
+//                  Mench as an intent kept to the connection (@PMSAgentSkills). What the agent answers is read when it is
 //                  asked, and published as an intent (apps/5707369.a2aout.js). It is never kept here
 //   What it is for being asked. A member writes an intent that names the connection, signed in on the site; the intent's
 //                  words are sent to the agent, and its answer is published under the intent in the connection's name

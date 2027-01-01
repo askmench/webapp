@@ -145,8 +145,8 @@ function read(body, who) {
   return out;
 }
 const NOHEADER = new Set(['authorization', 'cookie', 'host', 'content-length', 'content-type', 'transfer-encoding', 'connection', 'proxy-authorization']);      // what a request says of itself, or says a key in
-// what a described list may hold: something with fields of its own, what is said of a listing beside its own fields, or a task
-const listed = kind => ['object', 'part'].includes(M.KINDS[kind].as) || !!M.KINDS[kind].task;
+// what a described list may hold: something with fields of its own, be it an entity or an intent, what is said of a listing beside its own fields, or a task
+const listed = kind => ['object', 'part'].includes(M.KINDS[kind].as) || !!M.KINDS[kind].either || !!M.KINDS[kind].task;
 /* An address, as it is kept. One with a name in braces is of whoever connects: its host is the whole of what they typed, or begins with it, and what is not theirs of it is looked at as any other. '' where it is none */
 const OWN = /\{\{([a-z0-9_]+)\}\}/gi;
 function place(text) {

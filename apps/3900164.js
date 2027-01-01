@@ -634,7 +634,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     if (!pms || !pms.adapter || (pms.adapter.signin && !pms.adapter.signin.some)) throw new Say(Sx('SayThatIsNotOneOfTheAppsListedHere', "That is not one of the {apps} listed here"));
     const creds = answers(pms, await withKept(me, pms, body)), wrong = pms.adapter.looksRight(creds); if (wrong) throw new Say(wrong);
     let got; try { got = await opened$(me, pms, creds); } catch (e) { if (e instanceof PmsError && e.door !== undefined) return { ok: true, signin: true }; throw refusedBy(e); }
-    const { had } = await already(q, at, pms, me, got.account), first = pms.adapter.kinds.find(k => k.read && (M.KINDS[k.born] || {}).as === 'object');
+    const { had } = await already(q, at, pms, me, got.account), first = pms.adapter.kinds.find(k => k.read && M.KINDS[k.born] && (M.KINDS[k.born].as === 'object' || M.KINDS[k.born].either));
     let holds = null; if (first && got.holds === undefined) try { holds = await first.read(got.client); } catch (e) { if (!(e instanceof PmsError)) throw e; } if (got.holds === undefined) got.holds = holds && holds.exact !== false && N(holds.total) >= 0 ? N(holds.total) : null;
     const named = first && got.holds !== null ? (await kindsNamed(at)).find(u => u.born === first.born.toLowerCase()) : null;
     return { ok: true, account: oneLine(got.account.name, 120), name: await nameFor(me, at, all, pms, got.account), ...(named ? { n: got.holds, what: named.name || named.handle } : {}), ...(had && !body.renew ? { had: { handle: had.handle, on: await onSite(had, site) } } : {}) };

@@ -6,7 +6,7 @@
 //                  what it takes, and carries one out when asked. A member connects any such server by its address,
 //                  with a token where the server asks for one, or by signing in where it asks for that
 //                  (apps/5707023.signin.js). Each connection is one server
-//   What is read   the server's tools. Each is brought onto Mench as an entity under the connection (@PMSTools), with
+//   What is read   the server's tools. Each is brought onto Mench as an intent kept to the connection (@PMSTools), with
 //                  what it is called, what it says it does, and whether its server says it only reads. What a tool
 //                  answers is read from the server when an AI app asks, passed on, and never written
 //   What it is for being asked of by an AI app (apps/5699954.js). A member writes an intent that names the connection, or a tool

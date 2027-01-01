@@ -15,9 +15,11 @@
 //                the others: an app says it in a word, and the object is placed under what the word names (apps/3900164.named.js)
 //   an object    an entity with a random handle and its kind's name, cover and description: what it is called, who it is
 //                and every detail are private values, so a list of Mench says that a guest exists and nothing about them
+//   an intent    what somebody means to do, ask or say (a task, a conversation, an order), limited to the connection: its first line what
+//                it is called, then a line for each thing it names and each of its fields, then its words
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const ID = require('../ids'), born = require('../born'), { made } = require('../memory'), { UNDER } = require('../listorder');
+const ID = require('../ids'), born = require('../born'), mench = require('../interactions'), { made } = require('../memory'), { UNDER } = require('../listorder');
 
 const TYPE = { text: ID.DATA_TEXT, url: ID.DATA_URL, decimal: ID.DATA_DECIMAL, time: ID.DATA_TIME, date: ID.DATA_DATE, phone: ID.DATA_PHONE, email: ID.DATA_EMAIL, one: ID.DATA_SINGLE, many: ID.DATA_MULTI };
 // How an option of a choice is written that an account brings and Mench does not hold yet: the word its handle begins with, and what it says of itself
@@ -31,8 +33,11 @@ const NEW = {
   Amenities: ['Amenity', () => Sx('SaySomethingAListingOffersItsGuests0446', "Something {a listing} offers its {guests}.")],
   Channels: ['Channel', () => Sx('SayAWayReservationsReachAPMS465w', "A way {reservations} reach {a PMS}.")] };
 
-// What each kind is on Mench. `as`: an object (an opaque entity), an option (a named entity under a choice), a field
-// (a named entity that is itself a field), or self (values on the connection). `rel`: what an object is placed under, by
+// What each kind is on Mench. `as`: an object (an opaque entity), an intent, an option (a named entity under a choice), a field
+// (a named entity that is itself a field), a part (fields on another kind's records), or self (values on the connection). Who or what
+// something is, is an entity: a person, a home, a company, a payment. What somebody means to do, ask or say is an intent: a task, a
+// conversation, an order, a ticket, a meeting. Which of the two it is, is Mench's to say for every kind this code has no ways of its own
+// for (`either`): the ones placed under @KeptAsIntents are intents, and any other an entity (take, below). `rel`: what an object is placed under, by
 // the kind of the other one; `over` turns it around (a complex holds its listings). `title` and `sub`: the fields an
 // object is called by where its owner reads it.
 //
@@ -114,14 +119,13 @@ const KINDS = {
   // a folder of a member's Google Drive (apps/20144.folder.js), whose documents Knowledge keeps in step: what it is called is all that is written of it here
   PMSFolders: { as: 'object', one: () => Sx('SayFolder', "Folder"), profiles: ['PMSFolderProfile'], title: ['Title'], sub: [],
     about: () => Sx('SayAFolderOfAConnectedAccountWhatItIsCalledIsSh60gj', "A folder of a connected account. What it is called is shown to the {members} of the {connection} that brought it in.") },
-  // AI tool apps. A tool of an MCP server is an object like any other: what it is called and what it does are private values
-  // on it. What a tool answers is never written on Mench: it is read from the server when an AI app is asked, through
+  // AI tool apps. A tool of an MCP server, by what it does: what it is called is its title, and the rest a line each. What a tool answers is never written on Mench: it is read from the server when an AI app is asked, through
   // the connection (apps/5699954.js, apps/5707023.js)
-  PMSTools: { as: 'object', one: () => Sx('SayTool', "{Tool}"), profiles: ['PMSToolProfile'], title: ['Title'], sub: ['ToolDoes', 'ToolName'],
+  PMSTools: { as: 'object', either: true, known: 'ToolName', one: () => Sx('SayTool', "{Tool}"), profiles: ['PMSToolProfile'], title: ['Title'], sub: ['ToolDoes', 'ToolName'],
     about: () => Sx('SayAToolOfAConnectedMCPServerWhatItIsCalledAndW112v', "A tool of a connected {MCP server}. What it is called and what it does are shown to the {members} of the {connection} that brought it in.") },
-  // A skill of an A2A agent is an object too: what its card says of it. What the agent answers is never an object: it is
-  // an intent, published under the intent that asked (apps/5707369.a2aout.js)
-  PMSAgentSkills: { as: 'object', one: () => Sx('SayAgentSkill1wwl', "{Agent Skill}"), profiles: ['PMSAgentSkillProfile'], title: ['Title'], sub: ['Tags'],
+  // A skill of an A2A agent: what its card says of it. What the agent answers is an intent of its own, published under the intent that
+  // asked (apps/5707369.a2aout.js)
+  PMSAgentSkills: { as: 'object', either: true, one: () => Sx('SayAgentSkill1wwl', "{Agent Skill}"), profiles: ['PMSAgentSkillProfile'], title: ['Title'], sub: ['Tags'],
     about: () => Sx('SayASkillOfAConnectedA2AAgentWhatItIsCalledAndW27ot', "{A skill} of a connected A2A {agent}. What it is called and what it is for are shown to the {members} of the {connection} that brought it in.") },
   // Google Calendar (apps/5711512.js). A calendar is an object like any other; an event is an intent kept to
   // its connection, with when it starts and ends as dated values, which is what Calendar reads (apps/44349.js)
@@ -139,13 +143,13 @@ const KINDS = {
   // is kept for, where the PMS says which
   SavedReplies: { as: 'intent', one: () => Sx('SaySavedReply8td4', "{Saved Reply}"), group: 'intents', names: ['skill', 'Skills'], profiles: ['PMSSavedReplyProfile'], rel: { Listings: {} }, most: 400 }
 };
-/* What any app may keep, whatever it is for (a connector described on Mench, 3900164.said.js): each a thing like the others, with the fields of one profile, @AppThingProfile. A list of something none of these is
-   says so with AppThings and @AppThingType. What one says it belongs to is another of these above it, or somebody or a home the same connection brought in */
+/* What any app may keep, whatever it is for (a connector described on Mench, 3900164.said.js): each an entity or an intent, as Mench says, with the fields of one profile, @AppThingProfile. A list of something none of these
+   is says so with AppThings and @AppThingType. What one says it belongs to is another of these above it, or somebody or a home the same connection brought in */
 const THINGS = { AppCompanies: () => Sx('SayCompany', "Company"), AppBoards: () => Sx('SayBoard', "Board"), AppProducts: () => Sx('SayProduct', "Product"), AppDevices: () => Sx('SayDevice', "Device"), AppForms: () => Sx('SayFormOrSurvey', "Form or survey"), AppCampaigns: () => Sx('SayCampaign', "Campaign"),
   AppDeals: () => Sx('SayDeal', "Deal"), AppOrders: () => Sx('SayOrder', "Order"), AppInvoices: () => Sx('SayInvoiceOrBill', "{Invoice} or bill"), AppPayments: () => Sx('SayPayment', "Payment"), AppTickets: () => Sx('SayTicket', "Ticket"), AppMeetings: () => Sx('SayAppointment', "Appointment"), AppPages: () => Sx('SayPageOrFile', "Page or file"),
   AppFormAnswers: () => Sx('SayAnswerToAForm', "Answer to a form"), AppFeedback: () => Sx('SayFeedback', "Feedback"), AppThings: () => Sx('SaySomethingElse', "Something else") };
 { const people = ['PhoneBook', 'TeamUsers', 'Guests', 'HomeOwners'], homes = ['Listings', 'Reservations'], born = Object.keys(THINGS);
-  for (const [i, k] of born.entries()) KINDS[k] = { as: 'object', one: THINGS[k], thing: true, profiles: ['AppThingProfile'], title: ['Title', 'AppThingNumber', 'AppThingPeople'], sub: ['AppThingStatus', 'AppThingAmount', 'AppThingStarts', 'AppThingDue'], rel: Object.fromEntries([...people, ...homes, ...born.slice(0, i)].map(x => [x, {}])),
+  for (const [i, k] of born.entries()) KINDS[k] = { as: 'object', either: true, one: THINGS[k], profiles: ['AppThingProfile'], title: ['Title', 'AppThingNumber', 'AppThingPeople'], sub: ['AppThingStatus', 'AppThingAmount', 'AppThingStarts', 'AppThingDue'], rel: Object.fromEntries([...people, ...homes, ...born.slice(0, i)].map(x => [x, {}])),
     about: () => Sx('SaySomethingAConnectedAppKeepsWhatItSaysIsShown72uh', "Something a connected {app} keeps. What it says is shown to the {members} of the {connection} that brought it in, and to nobody else.") };
   for (const k of ['AppBoards', 'AppCompanies']) KINDS.PMSTasks.rel[k] = {}; }
 // the order kinds are written in: what others point at comes first
@@ -162,13 +166,14 @@ const OWN = ('PMSImport PMSUpdate PMSStop PMSRunning PMSImportReports PMSCompany
    it was born with, without PMS. A field taken out of a profile is written no more; it is still known, by every profile it ever stood in, so that what was written of it stays as private as it was (server.js, privateFields) */
 const fieldOf = new Map(), choiceOf = new Map(), profileOf = new Map(), byBirth = new Map(), PROFILES = [...new Set(Object.values(KINDS).flatMap(k => k.profiles || []))];
 const keyOf = handle => handle.replace(/^PMS(?=[A-Z])/, ''), isChoice = type => type === 'one' || type === 'many';
-// { profiles: { a profile: [its fields] }, types: { every field: its type }, lists: { a field that chooses from a list: the list, by its number } }, all by the handles they were born with
-function take({ profiles, types, lists = {} }) {
+// { profiles: { a profile: [its fields] }, types: { every field: its type }, lists: { a field that chooses from a list: the list, by its number }, intents: [the kinds that are intents] }, all by the handles they were born with
+function take({ profiles, types, lists = {}, intents = [] }) {
   const lacks = PROFILES.filter(p => !(profiles[p] || []).length); if (lacks.length) throw new Error('Mench lists no fields under @' + lacks.join(', @'));
   fieldOf.clear(); choiceOf.clear(); profileOf.clear(); byBirth.clear();
   for (const [handle, type] of Object.entries(types)) { const key = keyOf(handle), list = isChoice(type) ? Number(lists[handle]) || 0 : 0; if (list) fieldOf.set(key, { key, handle, type: 'text', list, many: type === 'many' }); else if (isChoice(type)) choiceOf.set(key, { key, handle, many: type === 'many', prefix: (NEW[key] || [key])[0], about: (NEW[key] || [])[1] || (() => '') }); else fieldOf.set(key, { key, handle, type }); }
   for (const h of Object.keys(types)) byBirth.set(h.toLowerCase(), keyOf(h));
   for (const p of PROFILES) profileOf.set(p, { handle: p, fields: profiles[p].map(keyOf) });
+  const means = new Set(intents.map(h => h.toLowerCase())); for (const [k, spec] of Object.entries(KINDS)) if (spec.either) spec.as = means.has(k.toLowerCase()) ? 'intent' : 'object';
 }
 /** @param {Mench.Query} q */
 async function ask(q) {
@@ -180,7 +185,8 @@ async function ask(q) {
   const args = [[...named.keys()], [...typed.keys()]];
   for (const r of await q(OF('mench.active_links', true) + ` ORDER BY ${UNDER('l')}`, args)) { const p = named.get(Number(r.at)); typeOf(r); (profiles[p] = profiles[p] || []).includes(r.born) || profiles[p].push(r.born); }
   for (const r of await q(OF('mench.interactions', false) + ' ORDER BY l.id', args)) typeOf(r);
-  return { profiles, types, lists };
+  const kinds = await born.idsOf(q, ['KeptAsIntents', ...Object.keys(KINDS)]), list = Number(kinds.keptasintents) || 0, those = new Set(list ? (await mench.links(q, { entity_in: list, entity_type: ID.INCLUDE, alone: true }, 'l.entity_out')).map(l => Number(l.entity_out)) : []);
+  return { profiles, types, lists, intents: Object.keys(KINDS).filter(k => those.has(Number(kinds[k.toLowerCase()]))) };
 }
 /** the key of the field born with this handle, in any case */
 const keyBorn = born => byBirth.get(String(born || '').toLowerCase());

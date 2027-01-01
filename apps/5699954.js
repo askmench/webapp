@@ -131,7 +131,18 @@ module.exports = ({ q, pool, pms, pub, ours = null, beside = {}, clock = async (
       if (thing) c.things.push(thing);
       out.set(N(r.conn.id), c);
     }
+    // or by a tool of its service, which is an intent the connection wrote. Any other intent of a connection (a message, a task) names no connection: it is what was said or is to be done
+    for (const p of await mench.links(q, { with: { p: 'intent_out' }, intent_in: N(intentId), entity_in: mench.NONE, entity_out: mench.NONE, if: LIVE('l') }, 'DISTINCT p.id, p.entity_creator AS creator', '', 60)) {
+      const r = N(p.creator) === N(me.id) ? null : await pms.reach(N(p.creator)).catch(() => null); if (!r || N(r.conn.id) !== N(p.creator) || N(r.conn.creator) !== N(me.id) || (among && !among.has(N(r.conn.id)))) continue;
+      const c = out.get(N(r.conn.id)) || await dealings(r); if (c && (await toolsAmong(c, [N(p.id)])).length) { c.things.push(N(p.id)); out.set(N(r.conn.id), c); }
+    }
     return [...out.values()];
+  }
+  // What the service of a connection calls the tools among these things it keeps
+  async function toolsAmong(c, things) {
+    const out = []; if (!things.length || !pms.engine || typeof pms.engine.pmsIdOf !== 'function') return out;
+    for (const kind of c.adapter.actKinds || []) for (const t of things.slice(0, 24)) { const id = await pms.engine.pmsIdOf(c.conn.id, kind, t).catch(() => ''); if (id) out.push(String(id)); }
+    return out;
   }
   // One connection as an answer deals with it: what it is given for each kind its actions are of. Null where an AI can do
   // nothing through it: its app has no actions, or its member gave it none of them.
@@ -207,11 +218,10 @@ module.exports = ({ q, pool, pms, pub, ours = null, beside = {}, clock = async (
   const listOf = adapter => (adapter ? actsOf(adapter) : []).map(a => ({ a, t: told1({ adapter }, a) })).filter(x => x.t).map(({ a, t }) => ({ does: t.does, changes: t.changes, ...(a.is ? { tag: skill.held(a.is).hashtag, name: skill.held(a.is).title } : {}) }));
   const offered = c => (c.acts || []).filter(a => { const p = c.may.get(a.kind); return (a.changes ? p === 'write' : p === 'read' || p === 'write') && told1(c, a); });
   // The actions of a connection whose app reads them from its service: asked for now. Where the intent names things the
-  // connection keeps that are such actions (the entities an import made for an MCP server's tools), only those are offered.
+  // connection keeps that are such actions (what an import wrote of an MCP server's tools), only those are offered.
   async function actsNow(c) {
     try {
-      const client = await pms.clientFor(c.conn.id), only = [];
-      if (c.things.length && pms.engine && typeof pms.engine.pmsIdOf === 'function') for (const kind of c.adapter.actKinds || []) for (const t of c.things.slice(0, 24)) { const id = await pms.engine.pmsIdOf(c.conn.id, kind, t).catch(() => ''); if (id) only.push(String(id)); }
+      const client = await pms.clientFor(c.conn.id), only = await toolsAmong(c, c.things);
       c.only = only;
       return await c.adapter.actsFor(client, { only });
     } catch (e) {

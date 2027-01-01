@@ -608,5 +608,18 @@
 "lists": {
 "PMSCurrency": 8453201,
 "PMSLanguage": 3287
-}
+},
+"intents": [
+"AppForms",
+"AppCampaigns",
+"AppDeals",
+"AppOrders",
+"AppInvoices",
+"AppTickets",
+"AppMeetings",
+"AppFormAnswers",
+"AppFeedback",
+"PMSTools",
+"PMSAgentSkills"
+]
 }

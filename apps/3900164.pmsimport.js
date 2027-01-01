@@ -132,6 +132,13 @@ function cut(rec) {
   return out;
 }
 
+// A record of a kind that is an entity or an intent as Mench says (3900164.pmsmodel.js, `either`) is handed over as of an entity. As an intent, what it is called is its title, what it says of itself its words, and the rest a line each
+function worded(spec, rec) {
+  if (!spec.either || spec.as !== 'intent' || !rec || rec.unchanged || rec.title !== undefined) return rec;
+  const { About: text = '', ...fields } = rec.fields || {}, key = spec.title.find(k => say(fields[k]) !== ''), title = key ? say(fields[key]) : ''; if (key === 'Title') delete fields.Title;
+  return { ...rec, title, text, fields };
+}
+
 // What one record would write: entities and links, and `held`: how many entities it makes that the run's connection is then
 // placed over, one link apiece. Those links are not in `links`. Counted the way the import writes it, so a preview can
 // say it beforehand.
@@ -139,6 +146,7 @@ function weigh(born, rec) {
   const k = M.KINDS[born];
   if (!k || !rec || rec.unchanged) return { entities: 0, links: 0, held: 0 };
   if (k.as === 'intent') {
+    rec = worded(k, rec);
     // each intent names its connection, its kind and its print; the first also what it is about and what it carries; a later part its number and the first
     const filled = Object.values(rec.fields || {}).filter(v => say(v) !== '').length, chosen = Object.values(rec.options || {}).reduce((n, list) => n + names(list).length, 0);
     const tied = Object.values(rec.links || {}).reduce((n, list) => n + new Set((list || []).filter(Boolean).map(String)).size, 0), n = cut(rec).length;
@@ -182,7 +190,7 @@ async function addMany(run, site, by, rows) {
     for (const r of fresh) { const old = (free.get(of(r.t, r.a, r.b)) || []).shift(); if (old) taken.set(r, old); }
   }
   const gone$ = new Map([...taken].map(([r, old]) => [old, r])); for (const r of rows) if (!(r.t === REMOVAL && gone$.has(N(r.d)))) { place.set(r, out.length); out.push(r); }
-  const ids = await mench.writeAll(run, site, by, out.map(c => ({ type: c.t, entity_in: c.a, entity_out: c.b, num: c.n, value: c.v, replaces: c.d ?? taken.get(c) })));
+  const ids = await mench.writeAll(run, site, by, out.map(c => ({ type: c.t, entity_in: c.a, entity_out: c.b, intent_in: c.p, num: c.n, value: c.v, replaces: c.d ?? taken.get(c) })));      // (p: the intent it stands at)
   return Object.assign(rows.map(c => ids[place.get(place.has(c) ? c : gone$.get(N(c.d)))]), { interactions: ids.length });
 }
 
@@ -625,8 +633,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     for (const [key, list] of Object.entries(rec.options || {})) { if (!c.at.choice.get(key) || c.left.has(key)) continue; opt[key] = (await ensureOptions(c, key, list)).ids.sort((a, b) => a - b); }
     for (const [target, list] of Object.entries(rec.links || {})) {
       if (!spec.rel || !spec.rel[target]) continue;
-      const held = await identOf(c, target), found = [];
-      for (const id of new Set((list || []).filter(Boolean).map(String))) { const h = held.map.get(blindOf(c, c.at.kind.get(target), id)); if (h) found.push(h.id); else if (target === born) waits = true; }
+      const means = M.KINDS[target].as === 'intent', held = means ? await intentsOf(c, target) : (await identOf(c, target)).map, found = [];
+      for (const id of new Set((list || []).filter(Boolean).map(String))) { const h = held.get(blindOf(c, c.at.kind.get(target), id)); if (h) found.push(means ? h.intent : h.id); else if (target === born) waits = true; }
       rel[target] = [...new Set(found)].sort((a, b) => a - b);
     }
     // Tied together, not only brought in. What names a booking belongs to that booking's listings and guest as well, and
@@ -689,8 +697,15 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     }
     if (customs(c, born, rec).length) { const cf = await customOf(c, M.CUSTOM[born]); for (const x of customs(c, born, rec)) { const f = cf.byId.get(String(x.id)), text = say(x.value); if (f && text !== '') out.push({ a: f, b: obj, text }); } }
     for (const list of Object.values(s.opt)) for (const o of list) out.push({ a: o, b: obj });
-    for (const [target, list] of Object.entries(s.rel)) for (const t of list) out.push(spec.rel[target].over ? { a: obj, b: t } : { a: t, b: obj });
+    for (const [target, list] of Object.entries(s.rel)) if (M.KINDS[target].as !== 'intent') for (const t of list) out.push(spec.rel[target].over ? { a: obj, b: t } : { a: t, b: obj });
     return out;
+  }
+  // What an entity belongs to that is an intent (a payment and its order): that intent stands on the list its kind is, for it (List Intent, listed.js). Only where the record says what it belongs to
+  async function under(run, c, born, rec, s, obj) {
+    const kindId = c.at.kind.get(born), targets = Object.keys(rec.links || {}).filter(t => s.rel[t] && M.KINDS[t].as === 'intent'); if (!targets.length) return [];
+    const want = new Set(targets.flatMap(t => s.rel[t])), all = new Set((await Promise.all(targets.map(async t => [...(await intentsOf(c, t)).values()].map(h => h.intent)))).flat());
+    const now = await mench.links(run, { entity_type: LISTED, entity_in: obj, entity_out: kindId, entity_creator: c.by }, 'l.id, l.intent_in'), has = new Set(now.map(l => N(l.intent_in)));
+    return [...now.filter(l => all.has(N(l.intent_in)) && !want.has(N(l.intent_in))).map(l => gone(N(l.id))), ...[...want].filter(id => !has.has(id)).map(id => ({ t: LISTED, a: obj, b: kindId, p: id }))];
   }
   const valued = (c, w) => link(w.a, w.b, w.text === undefined ? null : w.text, w.n);
 
@@ -715,7 +730,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     const spec = M.KINDS[born], kindId = c.at.kind.get(born), held = await identOf(c, born), elder = await elderOf(c, born), seen = new Set(), again = [];
     const theirs = c.adopt ? await adoptOf(c, born) : null;      // a connection that makes nothing of its own: what the PMS connections of its company hold of this kind
     const value = '\n' + (c.covers.get(kindId) || '') + '\n' + spec.one() + '\n' + spec.about();
-    for (const target of Object.keys(spec.rel || {})) await identOf(c, target);
+    for (const target of Object.keys(spec.rel || {})) await (M.KINDS[target].as === 'intent' ? intentsOf(c, target) : identOf(c, target));
     const parted = M.partKeys(born), fieldIds = new Set(M.keysOf(born).filter(k => !parted.has(k)).map(k => c.at.field.get(k)).filter(Boolean));      // what a part of this kind writes (a listing's license) is left to that part
     const size = Math.max(1, batch), touched = new Set();
     const ck = M.CUSTOM[born], cf = ck && !c.left.has(ck) && c.at.kind.get(ck) ? await customOf(c, ck) : null;
@@ -790,7 +805,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
                 const a = N(l.entity_in), b = N(l.entity_out);
                 if (b === obj && (fieldIds.has(a) || fieldIds.has(saysOf(l)) || a === N(c.at.field.get('DeletedAt')) || (cf && !c.left.has(cf.born) && cf.ids.has(a)))) return true;      // (its app gives it again: the mark that said it had gone goes, whatever its kind)
                 if (b === obj) for (const key of Object.keys(t.rec.options || {})) { const o = c.left.has(key) ? null : c.opts.get(key); if (o && o.ids.has(a)) return true; }
-                if (!l.value) for (const [target, r] of Object.entries(spec.rel || {})) { const all = c.ident.get(target).all; if (r.over ? (a === obj && all.has(b)) : (b === obj && all.has(a) && a !== kindId)) return true; }
+                if (!l.value) for (const [target, r] of Object.entries(spec.rel || {}).filter(([t]) => M.KINDS[t].as !== 'intent')) { const all = c.ident.get(target).all; if (r.over ? (a === obj && all.has(b)) : (b === obj && all.has(a) && a !== kindId)) return true; }
                 return false;
               };
               for (const w of want) {
@@ -799,6 +814,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
               }
               for (const l of now) if (!keep.has(N(l.id)) && mine(l) && !(shared && saysOf(l) && !says.has(saysOf(l)) && N(l.entity_in) !== c.at.field.get('DeletedAt'))) rows.push(gone(N(l.id)));
             } else for (const w of want) rows.push(valued(c, w));
+            rows.push(...await under(run, c, born, t.rec, t.s, obj));
             if (t.had) rows.push(gone(t.had.link));
             marks.push([t, rows.length]);
             rows.push(link(kindId, obj, (String(t.rec.id) + '\n' + t.fp), t.blind));
@@ -941,10 +957,10 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (!only) c.intents.set(born, map);
     return map;
   }
-  // Does this connection hold this record of a kind of object already?
+  // Does this connection hold this record already, of a kind that is an entity, or an intent like any other?
   async function has(c, born, id) {
     const spec = M.KINDS[born], kindId = c.at.kind.get(born);
-    return !!(spec && spec.as === 'object' && kindId && (await identOf(c, born)).map.has(blindOf(c, kindId, String(id))));
+    return !!spec && !!kindId && (spec.as === 'object' ? (await identOf(c, born)).map : spec.either && spec.as === 'intent' ? await intentsOf(c, born) : new Map()).has(blindOf(c, kindId, String(id)));
   }
   // For the editor of an entity (apps/42145.js): the kind an import keeps this entity as, when one does: it sits under that kind
   // by a link that carries its blind index. Null for every other entity.
@@ -961,7 +977,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     return kindId ? (await mench.links(q, { entity_in: kindId, entity_out: N(objId), entity_type: INCLUDE, num: mench.SOME, alone: true }, 'DISTINCT l.entity_creator AS creator')).map(r => N(r.creator)) : [];
   }
   async function pmsIdOf(connId, born, objId) {
-    const at = await ids(), kindId = at.kind.get(born);
+    const at = await ids(), kindId = at.kind.get(born), spec = M.KINDS[born] || {};
+    if (spec.as === 'intent') { const f = kindId && at.field.get(spec.known || ''), [l] = f ? await mench.links(q, { intent_in: N(objId), entity_in: f, entity_type: MENTION, entity_creator: N(connId), entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'l.value', 'l.id DESC', 1) : []; return l ? bare(l.value) : ''; }      // (an intent says it on a line of its own)
     const [r] = kindId ? await mench.links(q, { entity_in: kindId, entity_out: N(objId), entity_creator: N(connId), entity_type: INCLUDE, num: mench.SOME, alone: true }, 'l.value', 'l.id + 0 DESC', 1) : [];
     if (!r) return '';
     return String(r.value || '').split('\n')[0];
@@ -1037,7 +1054,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     lines.push('@' + kindId + ' ' + blind);
     if (k > 1) { lines.push('@' + c.at.field.get('PartNumber') + ' ' + k); lines.push('+#' + head); }
     else {
-      for (const list of Object.values(s.rel)) for (const t of list) lines.push('@' + t);
+      for (const [target, list] of Object.entries(s.rel)) for (const t of list) lines.push((M.KINDS[target].as === 'intent' ? '+#' : '@') + t);      // (what it belongs to that is an intent, it answers: an order its deal, an answer its form)
       for (const list of Object.values(s.opt)) for (const o of list) lines.push('@' + o);
       for (const key of M.keysOf(born)) { const f = c.at.field.get(key), v = key === 'RecordPrint' ? '' : oneLine(say((rec.fields || {})[key])); if (f && v !== '') lines.push('@' + f + ' ' + v); }
     }
@@ -1063,15 +1080,15 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (!pub || !pub.writeOne) throw new Error('Intents cannot be written here: the import was not given the site\'s way of publishing');
     const spec = M.KINDS[born], kindId = c.at.kind.get(born), printField = c.at.field.get('RecordPrint'), held = await intentsOf(c, born), seen = new Set(), size = Math.max(1, Math.min(batch, 5));
     if (!printField || !c.at.field.get('PartNumber')) throw new Error('Mench does not hold the fields an intent is kept by yet');
-    for (const target of Object.keys(spec.rel || {})) await identOf(c, target);
+    for (const target of Object.keys(spec.rel || {})) await (M.KINDS[target].as === 'intent' ? intentsOf(c, target) : identOf(c, target));
     row.intents = row.intents || 0;
     if (spec.task) {
       if (!c.at.extra.todo || !c.at.extra.workspaces) throw new Error('Mench does not hold the task engine\'s entities yet');
       await spaceOf(c);
     }
     const printOf = text => sitekey.blind(c.k, kindId, 'print:' + hash(text));
-    for await (const recs of pages) {
-      row.read += recs.length;
+    for await (const given$ of pages) {
+      const recs = given$.map(rec => worded(spec, rec)); row.read += recs.length;
       const back = await goneMarks(c, recs.map(rec => rec && rec.id ? (held.get(blindOf(c, kindId, String(rec.id))) || {}).intent : 0));      // marked as deleted, and given again: written as it is, and the mark taken back
       for (let i = 0; i < recs.length; i += size) {
         if (c.stop()) throw new Stop();
