@@ -214,7 +214,7 @@
     const rows = String(text || '').split('\n'); if (edits && real) turnedIn(edits, rows, real);
     const few = minimal === 'chat', blocks = markBlocks(rows, few), words = s => markWords(s, x => webIn(refsIn(x, real, minimal ? '' : at)));
     for (const [row, line] of rows.entries()) {
-      const b = blocks.get(row); if (b) { if (b.from === row) { flush(); const its = rows.slice(b.from, b.to + 1); out.push(b.is === 'code' ? markCode(its) : markTable(its, words)); } continue; }
+      const b = blocks.get(row); if (b) { if (b.from === row) { flush(); const its = rows.slice(b.from, b.to + 1); out.push(b.is === 'code' ? markCode(its, words) : markTable(its, words)); } continue; }
       const t = line.trim(), m = /^@([A-Za-z0-9]{1,80})(?:\s|$)/.exec(t), f = m && byHandle.get(m[1].toLowerCase());
       if (hides && m && hides.has(m[1].toLowerCase())) continue;      // what an answer took, for a member who chose not to be shown it (AI Settings, @AIShowCost): the line stays on Mench
       if (f && f.handle && !placed.has(f.handle)) { shut(); placed.add(f.handle); group.push(few ? { ...f, handle: '' } : f); continue; }      // in a chat a photo is shown without the entity that stands for it

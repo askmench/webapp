@@ -55,7 +55,7 @@ const Sx = require('../say');                                  // what the serve
 const { PmsError } = require('./43017');
 const skill = require('../skills').reads({
   TellAnAIYourConnections: { needs: 'member', may: 'outside, alone, more, keys', lists: { connections: 'connection, name?, service, space?, waiting, only brings in, of another, reads, nothing to change?, proposes, held, reads or proposes?, nothing' } },
-  ActThroughAConnection: { needs: 'member, connections, may open', may: 'several, most actions, most rounds, most opened, day, hour, zone', holds: ['"actions"', '"do"', '"on"', '"with"', '"open"'] },
+  ActThroughAConnection: { needs: 'member, connections, may open', may: 'several, most actions, most rounds, most opened, most lines, day, hour, zone', holds: ['"actions"', '"do"', '"on"', '"with"', '"open"'] },
   ShowWhatAConnectionHolds: { needs: 'connection, failed, holds', may: 'service, member, read only, short count', lists: { actions: 'action, changes, does', 'actions.takes': 'what, optional, means', 'short?': 'one, changes?' } },
   KeepTheWebAndAppsApart: { lines: { 'web first': 'member', 'apps first': 'member' } },
   SayWhatAnActionCameTo: { lines: { 'found so far': 'dropped?', 'one action': 'round?, action, connection, given?', 'act again': '', 'last round': '', 'cut short': 'most?', 'not reached': '', 'not read': 'why', 'open already': '', 'none to open': 'member?, name, others?', 'opened enough': 'most?', 'not opened': '',
@@ -73,6 +73,7 @@ const tellsOf = a => (a && a.is && skill.has(a.is) ? N(skill.held(a.is).id) || 0
 const MOST = require('../numbers')({ rounds: 'RoundsOfActionsInAnAnswer', each: 'ActionsInOneRound', found: 'CharactersFoundByAnAction', kept: 'CharactersKeptOfAllActions',
   proposals: 'ChangesProposedInAnAnswer', shown: 'LinesShownOfAChange', line: 'ConnectionsNamedToAModel', open: 'ConnectionsAnAnswerKnows',
   opened: 'ConnectionsOpenedInAnAnswer', whole: 'ActionsToldInFull' });      // how far one answer may go before it has to answer
+const LINES = require('../numbers')({ most: 'LinesInATableOfAnAnswer' });
 
 // The JSON object a model's reply holds, or null: with or without a fence around it.
 function objectIn(raw) {
@@ -279,7 +280,7 @@ module.exports = ({ q, pool, pms, pub, ours = null, beside = {}, clock = async (
     const listed = l => l.map(c => '@' + c.conn.handle).join(', ');
     // (a model knows of no clock but its maker's, for which it is tomorrow already while the evening's guests arrive)
     const { day = '', hour = '', zone = '' } = await clock().catch(() => ({}));
-    const rules = skill('ActThroughAConnection', { member: me.handle, day, hour, zone, connections: told.join('\n\n'), several: conns.length > 1 ? conns.length : '', 'most actions': MOST.each, 'most rounds': MOST.rounds, 'may open': listed(others), 'most opened': MOST.opened });
+    const rules = skill('ActThroughAConnection', { member: me.handle, day, hour, zone, connections: told.join('\n\n'), several: conns.length > 1 ? conns.length : '', 'most actions': MOST.each, 'most rounds': MOST.rounds, 'may open': listed(others), 'most opened': MOST.opened, 'most lines': LINES.most });
     const byHandle = h => conns.length === 1 && !h ? conns[0] : conns.find(c => c.conn.handle.toLowerCase() === h) || null;
     let round = 0, over = false, opened = 0, shut = false;      // shut: it read the web, so nothing is opened or done through a connection any more in this answer (apps/3467924.js)
     return {

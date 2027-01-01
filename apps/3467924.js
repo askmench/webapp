@@ -1447,7 +1447,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     let held = '';
     if (g.set.neverAnswer.length) {
       held = guardRules.holds(webpages.placed(standard.wordsOf(plan)), g.set.neverAnswer);
-      if (held) { plan = { ...plan, kind: null, title: harness.heldTitle(await called()), summary: harness.heldSays(held, g.field('neverAnswer')), writing: '', entities: [], ideas: [], pictures: [], videos: [], leads: [], laws: [] }; log('[ai] an answer of @' + app.handle + ' to #' + p.hashtag + ' was held back for member ' + me.id + ': it holds a word they never want in one'); }
+      if (held) { plan = { ...plan, kind: null, title: harness.heldTitle(await called()), summary: harness.heldSays(held, g.field('neverAnswer')), writing: '', table: null, entities: [], ideas: [], pictures: [], videos: [], leads: [], laws: [] }; log('[ai] an answer of @' + app.handle + ' to #' + p.hashtag + ' was held back for member ' + me.id + ': it holds a word they never want in one'); }
     }
 
     // from here on the answer is written: to the intent as it stands now, under the limits it has now
@@ -1578,7 +1578,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       const done = await writeOne(x.title || first, x.title ? x.text : more.join('\n'), standard.linesOf(x.kind, things$.about(x.about)), leads(under), picsOf(i)); made.push(done); return done; };
     if (many) for (const i of ideas.top) top.push(await writeIdea(i));
     const only = !many && plan.ideas[0] ? plan.ideas[0] : null;
-    const leadText = [plan.summary, plan.writing, only && only.text !== plan.summary ? (only.title && only.title !== plan.title ? only.title + '\n' : '') + only.text : ''].filter(Boolean).join('\n\n');
+    const leadText = [plan.summary, plan.writing, standard.tableSays(plan.table), only && only.text !== plan.summary ? (only.title && only.title !== plan.title ? only.title + '\n' : '') + only.text : ''].filter(Boolean).join('\n\n');
     const tail = [stands.hashtag ? m.mark(REPLY) + stands.hashtag : '', via.end ? m.mark(REPLY) + via.end : '', leads(top)].filter(Boolean).join('\n');      // (what came of a job replies to its plan too: apps/7888390.js)
     // the lead ends with what the whole answer took: the tokens the service counted, and their cost where the version is priced
     if (got.used && got.used.searches) { const p = await priceOf(f, app.id); spentOn.push({ kind: 'search', use: { searches: got.used.searches }, price: p && p.search !== undefined ? p : null }); }

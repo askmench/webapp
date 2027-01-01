@@ -192,6 +192,8 @@
  "IdeasInAnAnswer": 12,
  "EntitiesInAnAnswer": 10,
  "LevelsOfIdeasInAnAnswer": 3,
+ "LinesInATableOfAnAnswer": 40,
+ "ColumnsInATableOfAnAnswer": 6,
  "PicturesInAnAnswer": 2,
  "VideosInAnAnswer": 1,
  "CharactersInTheTitleOfAnAnswer": 140,

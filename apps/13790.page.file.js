@@ -55,6 +55,8 @@
     await sfSave(name, sheets); $('dlg').close(); const many = sheets.reduce((a, s) => a + s.rows.length, 0); toast(many === 1 ? Tx('Say1LineSaved1ajk', "1 line saved") : Tx('SayLinesSaved1wdq', "{} lines saved", n(many)));
   };
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-astable]')) sfOpen(); });
+  // a chart in the words of an intent (markChart, page/markdown.js): all of it at once, called by the words it stands under
+  document.addEventListener('click', async e => { const b = e.target.closest && e.target.closest('[data-mkfile]'); if (!b) return; const t = sfTable(b.closest('.mkchart').querySelector('table')), name = ((b.closest('.text, article') || b).innerText || '').trim().split('\n')[0].slice(0, 60) || SITE.name, lines = await t.rows(); await sfSave(name, [{ name, cols: t.cols.map(c => c[0]), rows: lines.map(l => t.cols.map(c => c[1](l))) }]); });
   document.addEventListener('change', e => { const all = e.target.closest && e.target.closest('[data-sfall]'); if (all) for (const x of all.closest('form').querySelectorAll('[name="c' + all.dataset.sfall + '"]')) x.checked = all.checked; });
 
   /* ---------- the file ---------- */

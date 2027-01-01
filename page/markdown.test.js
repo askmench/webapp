@@ -47,6 +47,13 @@ is('1. a\n   goes on\n   - b\n2. c\nafter', '<ol class="mkl"><li value="1">a<br>
 is('- a\n1. b', '<ul class="mkl"><li>a</li></ul><ol class="mkl"><li value="1">b</li></ol>');
 is('- [ ] to do\n- [x] done', '<ul class="mkl"><li class="box"><span class="mkbox" role="img" aria-label="Not ticked"></span>to do</li><li class="box"><span class="mkbox" role="img" aria-label="Ticked"><i>check</i></span>done</li></ul>');
 // a table, and code as it was typed; a block that is never closed is none
+// a chart: a table in a block of its own, each number with a bar on the scale of its column
+const chart = show('Airbnb leaves the most.\n```chart\n| Channel | Left in CAD | Share | Since |\n|---|---|---|---|\n| **Airbnb** | 2650.5 | 60% | 2026-07 |\n| Vrbo | -883.5 | 15% | 2026-08 |\n| Direct |  | 0% | <b> |\n```\nend');
+assert.match(chart, /^<p>Airbnb leaves the most.<\/p><figure class="mkchart"><div class="mktable" tabindex="0"><table><thead><tr><th scope="col">Channel<\/th><th scope="col" class="n">Left in CAD<\/th><th scope="col" class="n">Share<\/th><th scope="col">Since<\/th><\/tr><\/thead>/); passed++;
+assert.ok(chart.includes('<th scope="row"><strong>Airbnb</strong></th><td class="n"><span><i style="left:25.0%;width:75.0%"></i></span><b>2,650.5</b></td><td class="n"><span><i style="left:0.0%;width:100.0%"></i></span><b>60%</b></td><td>2026-07</td>'), chart); assert.ok(chart.includes('<i class="under" style="left:0.0%;width:25.0%"></i></span><b>-883.5</b>'), 'what is under nothing goes the other way');
+assert.ok(chart.includes('<th scope="row">Direct</th><td class="n"></td>') && chart.includes('<td>&lt;b&gt;</td>') && chart.endsWith('data-mkfile><i>download</i> Spreadsheet</button></figure><p>end</p>'), chart); passed += 2;
+for (const t of ['| a | b |\n|---|---|\n| x | words |', 'a line', '| a | b |\n| x | 1 |\n| y | 2 |', '| a | b |\n|---|---|\n| x | 0 |']) is('```chart\n' + t + '\n```', '<pre class="mkcode"><code>' + t + '</code></pre>');
+is('```chart.js\n| a | b |\n|---|---|\n| x | 1 |\n```', '<pre class="mkcode"><code>| a | b |\n|---|---|\n| x | 1 |</code></pre>');
 is('| a | b |\n|---|--:|\n| **1** | 2 |\nend', '<div class="mktable" tabindex="0"><table><thead><tr><th>a</th><th class="end">b</th></tr></thead><tbody><tr><td><strong>1</strong></td><td class="end">2</td></tr></tbody></table></div><p>end</p>');
 is('```js\n**x** @Ann\n- <b>\n```\nend', '<pre class="mkcode"><code>**x** @Ann\n- &lt;b&gt;</code></pre><p>end</p>'); stays('a | b'); assert.strictEqual(show('```\n**x**'), '<p>```</p><p><strong>x</strong></p>'); passed++;
 // beside it a field, a photo and an intent inside are what they were, and stand where they were written

@@ -7,6 +7,7 @@
      What a reader can do, choose     an intent of its own, of one kind. The kinds are the entities under @IntentKinds, and an intent says which
      or doubt                         it is by a reference to it, alone on a line. The line after may be the entity it speaks of
      The rest is plain text           the title, the few words that say why, and a text the reader asked to be written, whole
+     Numbers it looked up             a table in a block that begins with ```chart, which the page draws (page/markdown.js)
 
    An answer as it stands on Mench:
 
@@ -37,7 +38,7 @@ const N = Number, LIST = 'IntentKinds', ORDER = require('../named')({ ranked: 'B
 const MOST = require('../numbers')({ ideas: 'IdeasInAnAnswer', entities: 'EntitiesInAnAnswer', deep: 'LevelsOfIdeasInAnAnswer', pictures: 'PicturesInAnAnswer', videos: 'VideosInAnAnswer',
   title: 'CharactersInTheTitleOfAnAnswer', summary: 'CharactersInTheSummaryOfAnAnswer', writing: 'CharactersInAPieceOfWriting',
   text: 'CharactersInAnIdea', plain: 'CharactersInAPlainAnswer', name: 'CharactersInANameInAnAnswer', says: 'CharactersSaidOfAnEntityInAnAnswer',
-  is: 'CharactersOnWhatAnEntityIs', prompt: 'CharactersInTheWordsForAPicture', caption: 'CharactersInACaption', notebook: 'CharactersInANotebook' });
+  is: 'CharactersOnWhatAnEntityIs', prompt: 'CharactersInTheWordsForAPicture', caption: 'CharactersInACaption', notebook: 'CharactersInANotebook', lines: 'LinesInATableOfAnAnswer', columns: 'ColumnsInATableOfAnAnswer' });
 
 /* ---------- the kinds, as Mench lists them ---------- */
 /** @param {Mench.Query} q @returns {Promise<{ id: number, handle: string, name: string, cover: string, about: string, ranked: boolean }[]>} */
@@ -122,13 +123,20 @@ function laid(said, kind) {
   return { ideas, now };
 }
 
+// numbers as a model gives them, { columns: ['Channel', 'Left in CAD'], rows: [['Airbnb', 2650.5]] }, and the lines an intent holds them in
+const cellOf = v => (typeof v === 'number' ? (Number.isFinite(v) ? String(Math.round(v * 100) / 100) : '') : plain(v === null || typeof v === 'object' ? '' : v, MOST.name).replace(CUT, '…').replace(/\|/g, '/'));
+function tableOf(v) {
+  const many = x => (Array.isArray(x) ? x : x && typeof x === 'object' ? Object.values(x) : []), columns = many(v && v.columns).slice(0, MOST.columns).map(cellOf), rows = many(v && v.rows).slice(0, MOST.lines).map(r => columns.map((c, i) => cellOf(many(r)[i]))).filter(r => r[0] && r.slice(1).some(Boolean));
+  return columns.length > 1 && rows.length ? { columns, rows } : null;
+}
+const tableSays = t => (t ? ['```chart', ...[t.columns, t.columns.map(() => '---'), ...t.rows].map(r => '| ' + r.join(' | ') + ' |'), '```'].join('\n') : '');
 /* The answer a model was asked for, read from what it wrote:
-     { kind, title, summary, writing, entities: [{ name, kind, maker, is, says }], ideas: [{ title, text, kind, about, under }], pictures, videos, language, notebook, finished, leads, laws, shaped }
+     { kind, title, summary, writing, table: { columns, rows }, entities: [{ name, kind, maker, is, says }], ideas: [{ title, text, kind, about, under }], pictures, videos, language, notebook, finished, leads, laws, shaped }
    `kind` is one of `kinds` or null (of an entity: what the model called it); `about` the name of the entity an idea speaks of; `under` the place in
-   `ideas` of the one it belongs to, or -1. `leads`: whom it found, as it wrote them, where it was asked for that (apps/5699101.found.js, which reads them), and `laws` what changed in the law (apps/9347229.found.js): never a word of the answer. `finished`: an agent says that all of the task it was given is done (apps/3897375.agents.js).
+   `ideas` of the one it belongs to, or -1. `leads`: whom it found, as it wrote them, where it was asked for that (apps/5699101.found.js, which reads them), and `laws` what changed in the law (apps/9347229.found.js): never a word of the answer. `table`: numbers beside its words, or null: what each line is of comes first. `finished`: an agent says that all of the task it was given is done (apps/3897375.agents.js).
    An answer that is no such object is taken as it is: its first line the title, the rest the summary. */
 function planOf(raw, kinds = [], { pictures = MOST.pictures, videos = MOST.videos, seconds = v => v } = {}) {
-  const words = String(raw || '').replace(/\r/g, '').trim(), j = read(words), none = { kind: null, writing: '', entities: [], ideas: [], pictures: [], videos: [], language: '', notebook: '', finished: false, leads: [], laws: [] };
+  const words = String(raw || '').replace(/\r/g, '').trim(), j = read(words), none = { kind: null, writing: '', table: null, entities: [], ideas: [], pictures: [], videos: [], language: '', notebook: '', finished: false, leads: [], laws: [] };
   if (!j || !(j.title || j.summary || j.writing)) { const [first, ...rest] = words.split('\n'); return { ...none, title: line(first, MOST.title), summary: body(rest.join('\n'), MOST.plain), shaped: false }; }
   const list = v => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []), told = list(j.ideas).length ? list(j.ideas) : list(j.intents);
   const at = new Map(), said = [];      // at: the place a model gave an idea, and the one it has here
@@ -145,7 +153,7 @@ function planOf(raw, kinds = [], { pictures = MOST.pictures, videos = MOST.video
     return { prompt: body(x.prompt, MOST.prompt) || change || extend, caption: line(x.caption, MOST.caption), idea: Number.isInteger(idea) && at.has(idea) ? at.get(idea) : -1, ...(from && (change || extend) ? { from, change, extend } : {}) }; };
   const rows = v => list(v).slice(0, 200).map(x => Object.fromEntries(Object.entries(x).filter(([, v]) => typeof v === 'string' || typeof v === 'number').map(([k, v]) => [k, body(v, MOST.text)])));      // what it hands over beside its words
   const code = String(j.language || '').trim().toLowerCase(), writing = body(j.writing, MOST.writing), summary = body(j.summary, MOST.summary);
-  return { kind: kindOf(j.kind, kinds), title: line(j.title, MOST.title) || line(summary || writing, MOST.title), summary, writing, entities: things, ideas,
+  return { kind: kindOf(j.kind, kinds), title: line(j.title, MOST.title) || line(summary || writing, MOST.title), summary, writing, table: tableOf(j.table), entities: things, ideas,
     pictures: list(j.pictures).map(piece).filter(x => x.prompt).slice(0, pictures), videos: list(j.videos).map(x => ({ ...piece(x), seconds: seconds(x.seconds) })).filter(x => x.prompt).slice(0, videos),
     language: /^[a-z]{2}$/.test(code) ? code : '', notebook: typeof j.notebook === 'string' ? body(j.notebook, MOST.notebook) : '', finished: j.finished === true, leads: rows(j.leads), laws: rows(j.laws), shaped: true };
 }
@@ -162,7 +170,7 @@ function soFar(raw) {
   return out.title || out.text || ideas.length ? out : null;
 }
 // everything an answer says, as one text: what a word its member never wants is looked for in
-const wordsOf = plan => [plan.title, plan.summary, plan.writing, ...plan.entities.flatMap(x => [x.name, x.is, x.says]), ...plan.ideas.flatMap(x => [x.title, x.text, x.about]), ...plan.pictures.map(x => x.caption), ...plan.videos.map(x => x.caption), ...[...(plan.leads || []), ...(plan.laws || [])].flatMap(x => Object.values(x))].filter(Boolean).join('\n');
+const wordsOf = plan => [plan.title, plan.summary, plan.writing, ...(plan.table ? [plan.table.columns, ...plan.table.rows].flat() : []), ...plan.entities.flatMap(x => [x.name, x.is, x.says]), ...plan.ideas.flatMap(x => [x.title, x.text, x.about]), ...plan.pictures.map(x => x.caption), ...plan.videos.map(x => x.caption), ...[...(plan.leads || []), ...(plan.laws || [])].flatMap(x => Object.values(x))].filter(Boolean).join('\n');
 // the ideas that stand on their own, and those under each: { top: [place], under: Map(place → [place]) }
 function treeOf(ideas) { const under = new Map(), top = []; ideas.forEach((x, i) => { if (x.under < 0) top.push(i); else under.set(x.under, [...(under.get(x.under) || []), i]); }); return { top, under }; }
 
@@ -189,4 +197,4 @@ function partsOf(words, kinds, { quiet = new Set(), says = new Set() } = {}) {
 // the kinds of link an AI may write in its answer, by their ids on Mench: Mention, Repost (leads to), Public Reply,
 // Community Notes. Restrictions, automations and reports are for members to write, not for an answer.
 const AI_LINKS = [MENTION, NEXT, REPLY, WARNING];
-module.exports = { LIST, AI_LINKS, MOST, kindsOf, kindsSay, kindOf, joined, unfinished, read, soFar, planOf, wordsOf, treeOf, linesOf, partsOf };
+module.exports = { LIST, AI_LINKS, MOST, kindsOf, kindsSay, kindOf, joined, unfinished, read, soFar, planOf, tableSays, wordsOf, treeOf, linesOf, partsOf };

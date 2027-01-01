@@ -95,6 +95,13 @@ test('two halves of a reply are one, and what a model says twice is said once', 
   const anew = '{"title":"Two hours","summary":"In other words.","ideas":[]}'; assert.strictEqual(answer.joined(half, anew), anew, 'asked to go on, it answered anew, whole: that stands'); assert.strictEqual(answer.joined(half, '```json\n' + anew + '\n```'), anew + '\n```');
   assert.strictEqual(answer.joined('{"title":"a","ideas":[', '{"title":"b"}]}'), '{"title":"a","ideas":[{"title":"b"}]}', 'and an idea of it is no reply of its own');
 });
+test('numbers a model looked up are a table beside its words, in a block the page draws: what each line is of first, and a mark of a table in a cell is none', () => {
+  const of = table => answer.planOf(JSON.stringify({ title: 'Airbnb leaves the most', summary: 'By far.', table })).table, t = of({ columns: ['Channel', 'Left in CAD', 'Left | a night'], rows: [['Airbnb', 2650.456, '66.25'], ['Vrbo @Vrbo', -120, null, 7], ['', 5], ['Nothing'], { a: 'Direct', b: 10 }] });
+  assert.deepStrictEqual(t, { columns: ['Channel', 'Left in CAD', 'Left / a night'], rows: [['Airbnb', '2650.46', '66.25'], ['Vrbo Vrbo', '-120', ''], ['Direct', '10', '']] });
+  assert.strictEqual(answer.tableSays(t), '```chart\n| Channel | Left in CAD | Left / a night |\n| --- | --- | --- |\n| Airbnb | 2650.46 | 66.25 |\n| Vrbo Vrbo | -120 |  |\n| Direct | 10 |  |\n```'); assert.match(answer.wordsOf({ ...answer.planOf('{"title":"a"}'), table: t }), /Airbnb/);
+  for (const none of [undefined, null, 'words', {}, { columns: ['A'], rows: [['a', 1]] }, { columns: ['A', 'B'], rows: [] }, { columns: ['A', 'B'], rows: ['a', null] }]) assert.strictEqual(of(none), null, JSON.stringify(none)); assert.strictEqual(answer.tableSays(null), '');
+  assert.strictEqual(of({ columns: ['A', 'B'], rows: Array.from({ length: 99 }, (x, i) => ['a' + i, i]) }).rows.length, answer.MOST.lines);
+});
 test('what a reply has said so far is read in whole sentences', () => {
   const all = '{"language": "en", "kind": "answer", "title": "Two hours", "summary": "A turnover takes two hours. The laundry is not counted in it. Ask for more (https://a.b/c?d=1). Then stop.", "entities": [], "ideas": [{"kind": "step", "title": "Strip the beds", "text": "First the beds.\\nThen the towels, all of them"}]}';
   const at = words => answer.soFar(all.slice(0, all.indexOf(words) + words.length));

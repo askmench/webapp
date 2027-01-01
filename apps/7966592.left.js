@@ -66,7 +66,7 @@ module.exports = ({ q, pool, born, pub, read, dollars, log = () => {} }) => {
     return list.map(({ is = {}, ...p }) => { const every = [p.l.id, ...p.ids].flatMap(id => keepers.get(id) || []).map(c => usual.get(c)).find(v => v !== undefined && v !== null) ?? null;
       return { ...p, key: String(p.l.id), rented: !!is.mark, usual: every, said: Object.fromEntries([...HOME, 'clean'].map(k => [k, is[k] ?? null])), costs: { ...Object.fromEntries(HOME.map(m => [m, is.mark ? is[m] || 0 : 0])), clean: is.clean ?? every } }; });
   }
-  /* A month of these places: { lines, all, how, usual, guessed }. By lease a line is a rented place, and under the multi-unit of several of them each of them (`under`). `guessed`: for some of them what guests paid for a cleaning counts as what it
+  /* A month of these places: { lines, all, how, usual, guessed }. By lease a line is a rented place, and under the multi-unit of several of them, or of one with a stay no unit was free for, each of them (`under`). `guessed`: for some of them what guests paid for a cleaning counts as what it
      costs. `stays`: every stay there was, which say what a channel keeps */
   function page(view, all, ym, { today, worth, tops, stays }) {
     const byLease = view === 'leases', rented = all.filter(p => p.rented), ups = new Set(rented.map(p => p.l.up).filter(Boolean)), its = byLease ? all.filter(p => p.rented || (p.l.multi && ups.has(p.l.id))) : all, full = before(stays), rows = (keyOf, shared) => rowsOf(its, ym, { today, full, keyOf, shared });
@@ -76,7 +76,7 @@ module.exports = ({ q, pool, born, pub, read, dollars, log = () => {} }) => {
     const upOf = p => String(p.l.multi && !p.rented ? p.l.id : p.l.up || p.l.id), each = rows(p => p.key), whole = rows(upOf), under = new Map(); for (const p of its) under.set(upOf(p), [...(under.get(upOf(p)) || []), p]);
     const line = p => ({ h: p.l.h, name: p.l.t, with: p.with.length ? p.with : undefined, cur: p.l.cur || '', said: p.said, ...worked(each.get(p.key)) }), together = (k, of) => { const top = tops.get(N(k)), units = of.filter(p => p.rented), one = m => units.every(p => p.said[m] === units[0].said[m]) ? units[0].said[m] : null;
       return { h: top.h, name: top.t, cur: units[0].l.cur || '', units: units.length, said: { ...Object.fromEntries(HOME.map(m => [m, units.some(p => p.said[m] !== null) ? cents(P.sum(units.map(p => p.said[m] || 0))) : null])), clean: one('clean') }, ...worked(whole.get(k)), lines: units.map(line).sort(most) }; };
-    return { ...some, all: worked(whole.get('*')), lines: [...under].map(([k, of]) => of.length > 1 && tops.has(N(k)) ? together(k, of) : line(of[0])).sort(most).flatMap(({ lines = [], ...l }) => [l, ...lines.map(x => ({ ...x, under: true }))]) };
+    return { ...some, all: worked(whole.get('*')), lines: [...under].map(([k, of]) => { const units = of.filter(p => p.rented); return units.length > 1 || whole.get(k).nights > each.get(units[0].key).nights ? together(k, of) : line(units[0]); }).sort(most).flatMap(({ lines = [], ...l }) => [l, ...lines.map(x => ({ ...x, under: true }))]) };
   }
   /* POST /api/hostreports { home, rent, hydro, staff, clean }: what a rented home costs a month, and what one cleaning of it costs. Of a multi-unit it is for all its rented units together, shared out evenly among them, and a cleaning costs the same in
      each. { clean } with no home: what one costs wherever a home says nothing. What is not given stays as it is, and an empty amount is taken back */
