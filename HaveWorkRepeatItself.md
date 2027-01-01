@@ -5,7 +5,8 @@ A loop is an intent that references @Loops and says when to run: every hour, eve
 - Press Add among the loops of Marketplace, say in your own words what is to be done, and choose how often. An AI model of yours can write it out for you.
 - When its time comes, the AI models it names answer it anew, the connections it names are brought up to date, and the other work it names is done.
 - Every run leaves a line: what it found or changed, that there was nothing new, or what went wrong.
-- Some loops do not wait for a time. When a reservation changes, the loop that keeps the cleanings in step does so within a minute.
+- Some loops do not wait for a time. Choose When something happens, and one runs each time a guest writes, a task changes or a lead comes in: your AI model is asked then, and told exactly what happened. The one that keeps the cleanings in step follows a changed reservation within a minute.
+- What starts a loop is told to it only where everybody who reads the loop may read it too, so keep one to yourself for what is yours alone. Name a project, a person or a listing in it, and only what is of theirs starts it. One that is started too often within an hour is paused, and waits for your word.
 - A loop can end by itself. Have it lead to a goal or a task, and it stops once that is done: one that asks about a repair every morning asks until it is fixed. Say on its page what it may cost in all, and it stops there too. You are told when it ends, and why.
 - Turn on its notebook, and each run goes on from what the last one wrote down.
 - A loop can send its answer by email to the people it is limited to.

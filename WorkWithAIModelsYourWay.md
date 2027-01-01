@@ -74,6 +74,7 @@ An agent does one kind of work for whoever asks it: it answers your guests, plan
 - Some can do their work again and again: start a loop on its page with one press, and what it finds comes in Messages.
 - Choose which of your connections it may use, and the most it may cost in 30 days.
 - Where you connected no AI model, one that somebody shared with a project of yours answers you. Whoever shares it pays for it, and can read what you asked and what it said.
+- Some agents need no AI model of yours at all, since somebody else pays for what they answer. Their page says who, who can then read what you asked and what it said, and how many answers you get a day. Choose a model of your own for one, and nobody else pays or reads.
 - New here? Tell Genie about your business. It asks a few questions, one at a time, and then proposes the agents, goals, rules, skills and loops that fit, for you to say yes or no to.
 - A site may have an agent that welcomes: whoever logs in there for the first time finds a message of it in Messages. Which one it is, is chosen in the Website Settings of the site.
 
@@ -87,6 +88,7 @@ One of your own is an entity you make: a name, a picture, and what it is for.
 - Choose the connections it may use, and the most it may cost in 30 days.
 - Share it with a project, and its people can ask it too, with an AI model they connected. What you kept to yourself stays with you.
 - Offer it to everybody. Once an administrator says yes it stands in Marketplace, as it was that day: what you change afterwards is yours alone, until you offer it again.
+- With the superpower @SuperpowerOfAgentFunding you can give it an AI model of yours on its page, and whoever asks it needs none of their own. You pay, up to the amount you set for 30 days. You can read what they ask, and see how much it answered.
 - An agent can answer a WhatsApp number of yours. It is told only what a stranger may know.
 
 - @AIConnectors the AI model an agent answers with

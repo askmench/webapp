@@ -361,7 +361,7 @@ Tasks shows your tasks and your projects' by when they are due, and changes seve
 
 #### Let work run by itself
 
-Reference @Loops with a time, and the intent runs again by itself. The time is five fields in UTC: 0 9 * * * is every day at nine. Some work does not wait for its time: a loop that keeps the cleanings of a rental in step changes one within a minute of a change to its reservation, and asks no AI model for it. Each run is written on Mench with what it did.
+Reference @Loops with a time, and the intent runs again by itself. The time is five fields in UTC: 0 9 * * * is every day at nine. Reference what happens in place of a time, such as @WhenAGuestWrites, and it runs each time that does. Some work does not wait for its time: a loop that keeps the cleanings of a rental in step changes one within a minute of a change to its reservation, and asks no AI model for it. Each run is written on Mench with what it did.
 
 #LetWorkRunByItself @LoopRun
 
@@ -786,6 +786,8 @@ Every site that runs on this Mench shows it, and each tells search engines which
 
 Every email says at its foot how to stop it, and one press does. The foot of @AtWork lists what else Mench writes to you about, each to stop or to get again. Only a sign-in code always comes, because you asked for it.
 
+There you can also ask for one email a day with what matters to you: what waits for your yes, who waits for an answer, your tasks of the day, your homes, and what those you follow wrote. It comes at the time you choose, uses no AI model, and stays away on a day with nothing to say.
+
 #ChooseWhatMenchEmailsYou @Messages
 
 #### Write intents that lead somewhere
@@ -825,7 +827,7 @@ A path shows its steps one at a time. Reference @IntentsOpen or @IntentsClosed i
 
 A line such as "@DueDate 2026-12-31 17:00" reads as a person says it: Thu, Dec 31, 2026, 5:00 PM.
 
-Whoever may change the intent presses the value and changes it right there: its writer, whoever it names as its admin with _@, and administrators. A day is chosen in a calendar and a currency in a menu, a number or an address is typed in its place, and a setting such as Required is switched off and on. Only that line changes, and the version before it is kept.
+Whoever may change the intent presses the value and changes it right there: its writer, whoever it names as its admin with _@, and administrators. A day is chosen in a calendar and a currency in a menu, a number or an address is typed in its place, and a setting such as Required is switched off and on. Only that line changes, and the version before it is kept. A field that is not there yet, such as a due date, is added there too: "Add a field", under the words, offers what the forms of the intent ask for, and what every intent can have (@FieldsToAdd).
 
 It is the same for every field of a form. What a field holds is said by the data type it stands under, so a field of your own reads and changes this way once you place it under one of @DataTypes.
 
@@ -1029,7 +1031,7 @@ Ask one model, several, a team of them, or an agent of your own. All are told th
 - **All Model Versions** (@AllModelVersions): Reference it in an intent and every version of every AI model you have connected answers, each as a reply of its own, so you can compare them. @TopModels asks only the latest version of each.
 - **AI Team** (@AITeam): Each intent this one leads to is a part: one AI answers each, and one draws them together.
 - **AI Workflow** (@AIWorkflow): The intents this one leads to are steps, done in order.
-- **Loops** (@Loops): Intents that run again and again. Reference @Loops on a line of its own, followed by when to run as five cron fields in UTC (minute, hour, day of month, month, day of week): @Loops 0 9 * * * runs every day at 9:00. Each time, the AI models the intent references answer it afresh, shown the whole tree it starts, on its writer's own keys. A loop is in place from the moment it is written: edit it to change what it does or when, or pause it on its own page. Those that Mench keeps for itself say a number of seconds instead.
+- **Loops** (@Loops): Intents that run again and again. Reference @Loops on a line of its own, followed by when to run as five cron fields in UTC (minute, hour, day of month, month, day of week): @Loops 0 9 * * * runs every day at 9:00. Each time, the AI models the intent references answer it afresh, shown the whole tree it starts, on its writer's own keys. In place of a time, reference what starts it on a line of its own, such as @WhenAGuestWrites: the AI models are asked each time that happens, and told exactly what did. A loop is in place from the moment it is written: edit it to change what it does or when, or pause it on its own page. Those that Mench keeps for itself say a number of seconds instead.
 - **Agents** (@Agents): An agent does one kind of work for whoever asks it, with the apps, the connectors and the skills its own intents name, and asks other agents. Write to one in Messages, or reference it in an intent or a loop: an AI model of yours answers as it, and opens what you may open. What it would change waits for your yes. Make one of your own, say what it is for, and choose what it may use and spend.
 - **Agent and Loop Notebooks** (@AgentAndLoopNotebooks): An agent or a loop can keep a notebook between its runs: what it did, what it learned, what is pending. Each answer it writes starts from the notebook and hands it back as it should stand. You can read, rewrite or clear it. A loop that references an agent uses the agent's.
 
@@ -1907,7 +1909,7 @@ Mench has no central owner and no profit motive. Nothing is advertised to you, n
 
 ##### Pay only for the AI you use
 
-Reading, writing, following, forms and search need nothing but an account. You need a key only to ask an AI model, to have one translate, or to have one make pictures and video, and you pay its maker. So Mench never has to sell your attention.
+Reading, writing, following, forms and search need nothing but an account. You need a key only to ask an AI model, to have one translate, or to have one make pictures and video, and you pay its maker. Some agents need none, since somebody else pays for what they answer. So Mench never has to sell your attention.
 
 #PayOnlyForTheAIYouUse @AIConnectors
 

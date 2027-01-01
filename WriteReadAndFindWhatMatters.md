@@ -6,7 +6,7 @@ Where most days on Mench begin: something to write, something to read, somebody 
 
 ## Write an intent in one window
 
-New opens over the page you are on: for an intent, for a reply, and to change what you wrote. When you publish, you are back where you were. When you close it, what you typed is kept.
+New opens over the page you are on: for an intent, for a reply, and to change what you wrote. When you publish, you are back where you were. What you have not published yet is kept for you alone, and is there when you open the window again, on any device.
 
 - Type @ to name a person or a thing, and # to lead on to an intent. Names are offered as you type. A hashtag nobody has yet starts an intent of its own.
 - The plus adds a photo, a video, a GIF or an emoji, or a link that says more than a name does, such as a limit or an answer.

@@ -13,7 +13,7 @@ Where most days on Mench begin: something to write, something to read, somebody 
 
 ### Write an intent in one window
 
-New opens over the page you are on: for an intent, for a reply, and to change what you wrote. When you publish, you are back where you were. When you close it, what you typed is kept.
+New opens over the page you are on: for an intent, for a reply, and to change what you wrote. When you publish, you are back where you were. What you have not published yet is kept for you alone, and is there when you open the window again, on any device.
 
 - Type @ to name a person or a thing, and # to lead on to an intent. Names are offered as you type. A hashtag nobody has yet starts an intent of its own.
 - The plus adds a photo, a video, a GIF or an emoji, or a link that says more than a name does, such as a limit or an answer.
@@ -354,7 +354,8 @@ A loop is an intent that references @Loops and says when to run: every hour, eve
 - Press Add among the loops of Marketplace, say in your own words what is to be done, and choose how often. An AI model of yours can write it out for you.
 - When its time comes, the AI models it names answer it anew, the connections it names are brought up to date, and the other work it names is done.
 - Every run leaves a line: what it found or changed, that there was nothing new, or what went wrong.
-- Some loops do not wait for a time. When a reservation changes, the loop that keeps the cleanings in step does so within a minute.
+- Some loops do not wait for a time. Choose When something happens, and one runs each time a guest writes, a task changes or a lead comes in: your AI model is asked then, and told exactly what happened. The one that keeps the cleanings in step follows a changed reservation within a minute.
+- What starts a loop is told to it only where everybody who reads the loop may read it too, so keep one to yourself for what is yours alone. Name a project, a person or a listing in it, and only what is of theirs starts it. One that is started too often within an hour is paused, and waits for your word.
 - A loop can end by itself. Have it lead to a goal or a task, and it stops once that is done: one that asks about a repair every morning asks until it is fixed. Say on its page what it may cost in all, and it stops there too. You are told when it ends, and why.
 - Turn on its notebook, and each run goes on from what the last one wrote down.
 - A loop can send its answer by email to the people it is limited to.
@@ -585,6 +586,7 @@ An agent does one kind of work for whoever asks it: it answers your guests, plan
 - Some can do their work again and again: start a loop on its page with one press, and what it finds comes in Messages.
 - Choose which of your connections it may use, and the most it may cost in 30 days.
 - Where you connected no AI model, one that somebody shared with a project of yours answers you. Whoever shares it pays for it, and can read what you asked and what it said.
+- Some agents need no AI model of yours at all, since somebody else pays for what they answer. Their page says who, who can then read what you asked and what it said, and how many answers you get a day. Choose a model of your own for one, and nobody else pays or reads.
 - New here? Tell Genie about your business. It asks a few questions, one at a time, and then proposes the agents, goals, rules, skills and loops that fit, for you to say yes or no to.
 - A site may have an agent that welcomes: whoever logs in there for the first time finds a message of it in Messages. Which one it is, is chosen in the Website Settings of the site.
 
@@ -598,6 +600,7 @@ One of your own is an entity you make: a name, a picture, and what it is for.
 - Choose the connections it may use, and the most it may cost in 30 days.
 - Share it with a project, and its people can ask it too, with an AI model they connected. What you kept to yourself stays with you.
 - Offer it to everybody. Once an administrator says yes it stands in Marketplace, as it was that day: what you change afterwards is yours alone, until you offer it again.
+- With the superpower @SuperpowerOfAgentFunding you can give it an AI model of yours on its page, and whoever asks it needs none of their own. You pay, up to the amount you set for 30 days. You can read what they ask, and see how much it answered.
 - An agent can answer a WhatsApp number of yours. It is told only what a stranger may know.
 
 - @AIConnectors the AI model an agent answers with
@@ -856,6 +859,7 @@ The cleaning tasks of the next 14 days on one calendar: a line for each listing,
 - It says how many guests come next to that home, and when, so beds and towels are set for as many. That is read anew each time it is opened.
 - What the listing tells its cleaner comes with it. Lines that lead to forms you no longer use are left out once the loop names their site after @CheckoutTaskLeavesOut.
 - Each stands in the project its listing names, and is given to whoever that listing names beside it. Where it names the project alone, the cleaning is nobody's yet, and whoever in the project wants it takes it.
+- Whoever has a cleaning can ask an agent for the door code of that home, on its day and until it is done. Nobody else is told it, and @WayInForACleaner says what is told.
 - What a person changed stays: a title somebody gave, the day it is due, who has it, a task somebody cancelled.
 - What is broken, what runs short and what was paid for the home is reported from the cleaning itself, with the home already chosen.
 - Whoever did it is shown the review of the guest who comes in next, in Reviews, without that guest's name.
