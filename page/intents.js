@@ -150,10 +150,11 @@
     const head = (bare ? '<span class="embt" aria-hidden="true"></span>' : embTurn(e.hashtag, !open)) + '<p class="embl"><span class="embn">' + isSay(full || e) + (open && full.title ? titleOf(full) : esc((full || e).title || '#' + e.hashtag)) + '</span>'
       + (who && E.by && who.id !== E.by ? '<span class="embby">' + avatar(who, 's') + '<span>' + esc(who.name || who.handle) + '</span></span>' : '') + '<span class="embr">' + (line || '<a class="tag ref" href="/' + esc(e.hashtag) + '">#' + esc(e.hashtag) + '</a>') + '</span></p>' + (E.pick ? E.pick(e) : '');
     const at = '" data-emb="' + esc(key) + '" data-of="' + esc(e.hashtag) + '"><div class="embh">' + head + '</div>';
-    if (bare) return '<div class="emb shut bare" data-go="/' + esc(e.hashtag) + at + '</div>';
-    if (!open) return '<div class="emb shut' + at + '</div>';
+    const mine = leaveBar(full || e);      // (a step or a question left to its reader: page/left.js)
+    if (bare) return '<div class="emb shut bare" data-go="/' + esc(e.hashtag) + at + mine + '</div>';
+    if (!open) return '<div class="emb shut' + at + mine + '</div>';
     const b = bodyOf(full, { most: e.time ? E.each : EMB_PAGE, keep: true, trail: E.trail, said: E.says });      // (one its reader opened says as much as on a page)
-    return '<div class="emb" data-go="/' + esc(e.hashtag) + at + '<div class="embb"><button type="button" class="embs" data-embs tabindex="-1" aria-hidden="true"></button><div class="text">' + b.html + '</div>' + b.media + '</div></div>';
+    return '<div class="emb" data-go="/' + esc(e.hashtag) + at + '<div class="embb"><button type="button" class="embs" data-embs tabindex="-1" aria-hidden="true"></button><div class="text">' + b.html + '</div>' + b.media + '</div>' + mine + '</div>';
   }
   // A walk that is not begun: how many steps it has, and for its writer, who alone is sent them, a press that shows them
   function embSteps(E) {

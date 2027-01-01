@@ -17,6 +17,10 @@ test('what waits, what is under way, what did not work and what is done', async 
   assert.strictEqual(r.waits.find(x => x.kind === 'sign').intent.title, '', 'an agreement they may not open yet is named by its hashtag'); assert.strictEqual(r.waits.find(x => x.kind === 'app').n, 3);
   assert.deepStrictEqual(r.now.map(x => x.kind), ['answer', 'sync']); assert.deepStrictEqual(r.failed.map(x => [x.kind, x.intent.id]), [['answer', 1], ['loop', 4]], 'an intent that is gone is left out'); assert.deepStrictEqual(r.done.map(x => x.said), ['3 cleanings'], 'a run of last week is done and gone');
 });
+test('what an answer left to them waits in one line with all of it, and goes with the answer', async () => {
+  const its = [{ hashtag: 'PayIt', title: 'Pay it', left: { kind: 'step' } }], r = await make({ lefts: async () => [{ kind: 'left', answer: 2, name: 'Luna', at: now, its }, { kind: 'left', answer: 98, name: 'Luna', at: now, its }] }).of({}, { id: 1 });
+  assert.deepStrictEqual(r.waits.filter(x => x.kind === 'left'), [{ kind: 'left', answer: { id: 2, hashtag: 'T2', title: 'Two hours' }, name: 'Luna', at: now, its }]);
+});
 test('one that cannot be read leaves the others standing, and nobody else is told', async () => {
   logged = []; const r = await make({ acts: { waiting: async () => { throw new Error('the connection is gone'); } } }).of({}, { id: 1 });
   assert.ok(r.waits.length === 4 && r.now.length === 2 && /could not be read: the connection is gone/.test(logged[0]));

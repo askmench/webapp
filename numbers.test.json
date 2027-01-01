@@ -673,6 +673,7 @@
  "CharactersOfACutAnswerWorthKeeping": 400,
  "DaysWhatFailedIsShown": 7,
  "HoursWhatIsDoneIsShown": 24,
+ "DaysAStepWaits": 30,
  "LinesOfWorkAtOnce": 60,
  "DevicesToTell": 8,
  "HoursADeviceIsWaitedFor": 12,

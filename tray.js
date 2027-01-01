@@ -76,6 +76,9 @@ module.exports = {
     { handle: 'InteractionsLookedThrough', name: 'Interactions Looked Through', cover: 'far fa-clock-rotate-left', under: [['ActionLimits', 29, '3000']], bio: 'How many {interactions}, the newest first, are looked through at the most when {an AI model} is asked what happened. Where there were more, it says so, and whoever asks can name a day or who did it.' },
     { handle: 'ChangesAlikeToldOneByOne', name: 'Changes Alike Told One by One', cover: 'far fa-layer-group', under: [['ActionLimits', 30, '3']], bio: 'Of what one person did alike to many things at once, such as putting a hundred homes into {a space}, this many are told one by one. The rest is one line that says how many they were.' },
     { handle: 'CharactersToldOfAChange', name: 'Characters Told of a Change', cover: 'far fa-text-width', under: [['ActionLimits', 31, '300']], bio: 'How much {an AI model} is told of what a change took away and of what it put there, when it looks up what happened.' },
+    // what an answer of an AI model leaves to whoever asked (apps/7880038.left.js)
+    { handle: 'NotNeeded', name: 'Not Needed', cover: 'far fa-ban', under: [['AtWork', 90]], bio: 'The steps and questions an answer of {an AI model} left to somebody who said that nothing is to be done with them.' },
+    { handle: 'DaysAStepWaits', name: 'Days a Step Waits', cover: 'far fa-hourglass-half', under: [['PageLimits', 142, '30']], bio: 'For how many days a step or a question that {an AI model} left to you waits in At Work. After that it stands in its answer alone.' },
     { handle: 'PictureOfSomebodyErased', name: 'Somebody Erased', cover: 'far fa-user-slash', under: [['PicturesForNewThings', 21]], bio: 'What stands where somebody was erased.' },
 
     // what stands in the bar of a phone (apps/3904759.js, bar), and which pages have no menu (apps/6287.js, LISTS; page/shell.js, menuDraw)
@@ -113,6 +116,9 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    // what an answer leaves to whoever asked (apps/7880038.left.js)
+    { intent: 'SeeWhatWaitsForYou', was: 'an answer that broke off, somebody who asks to join', now: 'an answer that broke off, a step or a question {an AI model} left to you, somebody who asks to join' },
+    { intent: 'SeeWhatWaitsForYou', was: 'You answer most of them right there.', now: 'You answer most of them right there.\n- A step in an answer becomes {a task} with one press, or you say that it is not needed. A question in it has a box for what you know, and the {AI model} goes on from there. Both stand under the answer as well.' },
     // the phone app of a site can have the menu of its website (apps/31916.js, same); a widget of a menu is known by what its link names (apps/3904759.js); and a pin has a plus (page/shell.js)
     { handle: 'AppMenu', was: 'It opens on the first. A site with none has no phone app.', now: 'It opens on the first. Where it names the {left menu} and no {app}, the phone app has the menu of its website, and follows it. A site with none has no phone app.' },
     { handle: 'LeftMenuWidgets', was: 'One placed under a left menu is on in that menu.', now: 'One placed under {a left menu} by a link that names this list is on in that menu.' },

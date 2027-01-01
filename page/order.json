@@ -27,6 +27,7 @@
  "page/markdown.js",
  "page/intents.js", "page/covers.js",
   "page/job.js",
+  "page/left.js",
   "page/workflow.js",
  "page/agree.js",
  "page/profilelists.js", "apps/3898679.page.js",

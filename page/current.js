@@ -84,7 +84,7 @@
   function go(href, keep) { if (sel.on && !keep) selStop(); history.pushState(null, '', href); if (!keep) window.scrollTo(0, 0); render(); }   // keep: stay where you are, for tabs lower on a page
   // Last of all, on the window: what an app answers itself, on the document, comes first, whenever its code came
   window.addEventListener('click', e => {
-    if (!e.target.closest || e.target.closest('.dd, .ddmenu, dialog, [data-adder], [data-lbar], [data-act], [data-zoom], .reply')) return;      // a dropdown, a dialog, a button, a box to type in: not a press on what lies under them
+    if (!e.target.closest || e.target.closest('.dd, .ddmenu, dialog, [data-adder], [data-lbar], [data-act], [data-zoom], [data-left], .reply')) return;      // a dropdown, a dialog, a button, a box to type in: not a press on what lies under them
     const a = e.target.closest('a');
     if (a) {
       const href = a.getAttribute('href') || '';
