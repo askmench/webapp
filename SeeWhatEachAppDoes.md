@@ -637,6 +637,7 @@ Every listing your connections brought in, with its size, its price, where it is
 - Open a listing from wherever it is named, and its window shows everything that is kept about it.
 - Mappings says which listings belong together: one that takes its prices from another, two listings of one home, homes under one lease, and calendars that close each other's nights. Some of it is read from the services you connected, and the rest you say yourself.
 - Editor changes many listings at once, as a spreadsheet does, over the whole screen: what each is called and says of itself, a checklist of its amenities and tags, and its custom fields. Press a cell to see all it holds and to change it, in the cell or in the field over the sheet, which you make as large as you want. Paste it into as many others as you like, or change a whole column. What you changed waits for you until you press Save, which says how many changes it sends to your booking system.
+- Whoever made the connection changes its listings in Editor. An administrator can let others do it too, in Superpowers: they change the listings of the projects they are in.
 - Tags lists every tag your listings have there, with how many have each.
 - Channels, Licenses and Arbitrage are tabs of the same app.
 
@@ -703,7 +704,7 @@ Every reservation your connections brought in, with its guest, dates, listing, c
 
 - One press shows today's and tomorrow's check-ins, today's check-outs, or who is staying now. Or narrow them by any date, status, channel, listing, price, nights or number of guests.
 - Calendar shows them side by side: a row for each listing, a column for each day.
-- Unassigned holds the ones that name a building and none of its units. It is there only while there are any.
+- Unassigned holds the ones with no home yet: they name a building and none of its units, or stand on a listing that is no home. It is there only while there are any.
 - With a connection that may write, make a reservation at your booking system from here, make another like it, or hold a home for its owner. Before anything is sent you see what would be made, and what is booked on those nights already.
 - One of your own, made by hand or on your own website, you change from here too: give it other nights or another home, charge for a late check-out, or cancel it. Block nights, and open them again. You see how it stands beside how it would, the price included, before anything is changed, and each change is kept with who made it and why. One of a booking site is changed there.
 - Your booking system decides. When it says no, you are told in its own words.
