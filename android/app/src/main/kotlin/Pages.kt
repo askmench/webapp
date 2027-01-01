@@ -119,8 +119,8 @@ private fun tone(name: String): String = when (name) { "red", "green", "orange",
                 LazyColumn(Modifier.weight(1f).testTag("page"), list, contentPadding = PaddingValues(bottom = 24.dp)) {
                     page["photo"].text().takeIf { it.isNotEmpty() }?.let { item { Picture(it, Modifier.fillMaxWidth().height(200.dp)) } }
                     item { Column(Modifier.fillMaxWidth()) {
-                        val about = page["about"].text(); if (about.isNotEmpty()) Text(about, Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), ink("muted"), 15.sp)
-                        Tabs(page["tabs"].list().map { it.obj() }) { at = it }; if (page["find"] != null) Find(page) { at = it }
+                        // (the tabs are first: what stands under them is of the one that is open)
+                        Tabs(page["tabs"].list().map { it.obj() }) { at = it }; val about = page["about"].text(); if (about.isNotEmpty()) Text(about, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp), ink("muted"), 15.sp); if (page["find"] != null) Find(page) { at = it }
                     } }
                     itemsIndexed(gathered, { i, _ -> i }) { _, r -> Line(r, given, open, ::does, { box = it }) }
                 }

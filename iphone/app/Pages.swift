@@ -85,8 +85,9 @@ struct SitePage: View {
     private func list(_ page: Obj, _ rows: [Obj]) -> some View {
         List {
             if let u = page["photo"] as? String { Picture(url: u, wide: 1200).frame(height: 200).clipped().bare() }
-            if let about = page["about"] as? String { Text(about).font(.subheadline).foregroundStyle(ink("muted")).padding(.horizontal, 16).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading).bare() }
+            // (the tabs are first: what stands under them is of the one that is open)
             let tabs = objs(page["tabs"]); if !tabs.isEmpty { Tabs(tabs: tabs, go: go).bare() }
+            if let about = page["about"] as? String { Text(about).font(.subheadline).foregroundStyle(ink("muted")).padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 6).frame(maxWidth: .infinity, alignment: .leading).bare() }
             if page["find"] != nil { Find(page: page, go: go).bare() }
             ForEach(together(rows)) { x in LineView(w: w, r: x.r, given: $given, does: does, puts: { _ in }).bare() }
             if !next.isEmpty { ProgressView().frame(maxWidth: .infinity).padding(16).bare().onAppear { more() } }
