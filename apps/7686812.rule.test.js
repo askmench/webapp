@@ -21,6 +21,7 @@ test('which ones: by words of the title, by the number, by their place, and all 
 
 test('what a model answers is read line by line, and what is no rule changes nothing', () => {
   assert.deepStrictEqual(readRules('Here are the rules:\n- `"studio" : +10`\n- * : +5\n').map(r => r.line), ['"studio" : +10', '* : +5']); assert.deepStrictEqual(readRules('? Which of them do you mean: the templates'), []); assert.deepStrictEqual(readRules('All of them become 95'), []);
+  assert.deepStrictEqual([readRules('[ "\\"2B\\": +10% ~5" ]'), readRules('```\n"studio" : +10\n* : +5\n```'), readRules('["\\"studio\\" : +10", "* : +5"]'), readRules('[1, 3] : =50')].map(l => l.map(r => r.line)), [['"2B": +10% ~5'], ['"studio" : +10', '* : +5'], ['"studio" : +10', '* : +5'], ['[1, 3] : =50']], 'some write the lines into a list, or between three backticks');
   assert.deepStrictEqual(['+5', '-10%', '+7% ~5', '=95', '="ask"', '=""', 'x2'].map(t => sayHow(readHow(t))), ['5 more', '10 percent less', '7 percent more, to the nearest 5', 'becomes “95”', 'becomes “ask”', 'is emptied', '2 times as much']);
 });
 

@@ -38,10 +38,12 @@ function readWhich(text) {
   }
   return x => tests.every(t => t(x));
 }
+/** What an AI model answered, line by line: some write the lines into a list, or between three backticks. Pure @param {any} text @returns {string} */
+const plain = text => { const s = String(text || '').trim().replace(/^```\w*\n|\n?```$/g, '').trim(); if (s[0] === '[') try { const l = JSON.parse(s); if (Array.isArray(l) && l.every(x => typeof x === 'string')) return l.join('\n'); } catch (e) { /* lines that begin so */ } return s; };
 /** The rules a text holds, a line for each. A line that is none is passed over, and a change alone is for every one. Pure @param {string} text */
 function readRules(text) {
-  const out = /** @type {{ which: (x: Row) => boolean, how: How[], line: string }[]} */ ([]);
-  for (const line of String(text || '').split('\n').map(s => s.replace(/^[\s>`-]+(?=["![<>=*])|`+$/g, '').trim())) { const i = line.lastIndexOf(': '), which = i > 0 ? readWhich(line.slice(0, i)) : null, how = which ? readHow(line.slice(i + 1)) : null; if (which && how) out.push({ which, how, line }); }
+  const out = /** @type {{ which: (x: Row) => boolean, how: How[], line: string }[]} */ ([]); text = plain(text);
+  for (const line of text.split('\n').map(s => s.replace(/^[\s>`-]+(?=["![<>=*])|`+$/g, '').trim())) { const i = line.lastIndexOf(': '), which = i > 0 ? readWhich(line.slice(0, i)) : null, how = which ? readHow(line.slice(i + 1)) : null; if (which && how) out.push({ which, how, line }); }
   const alone = out.length ? null : readHow(text); return alone ? [{ which: () => true, how: alone, line: '* : ' + String(text).trim() }] : out;
 }
 /** A value once a rule went over it: its number changed, and nothing else. Pure @param {string} value @param {How[]} how */
@@ -56,4 +58,4 @@ const worked = (rules, rows) => rows.flatMap(x => { const r = rules.find(r => r.
 const sayHow = how => how.map(h => { const by = h.text === undefined ? N(h.by).toLocaleString('en-US') : h.text;
   return h.text !== undefined || h.op === '=' ? (by ? Sx('SayBecomes4ubw', "becomes “{}”", by) : Sx('SayIsEmptied1kam', "is emptied")) : h.op === '+' ? (h.percent ? Sx('SayPercentMore5vio', "{} percent more", by) : Sx('SayMore4ihj', "{} more", by))
     : h.op === '-' ? (h.percent ? Sx('SayPercentLess3nf1', "{} percent less", by) : Sx('SayLess0y2d', "{} less", by)) : h.op === 'x' ? Sx('SayTimesAsMuch2cz8', "{} times as much", by) : Sx('SayToTheNearest9zpb', "to the nearest {}", by); }).join(', ');
-module.exports = { readHow, readWhich, readRules, applied, worked, sayHow };
+module.exports = { plain, readHow, readWhich, readRules, applied, worked, sayHow };
