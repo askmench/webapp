@@ -241,7 +241,7 @@
       const d = dictOf(num), f = { two: false, map: null, w: new Map(), dw: 500, unit: 0.001, known: false }; fonts.set(num, f);
       if (/\/Subtype\s*\/Type0\b/.test(d) || /\/Encoding\s*\/Identity-[HV]\b/.test(d)) f.two = true;
       const tu = /(\d+)\s+\d+\s+R/.exec(val(d, 'ToUnicode')), to = tu ? objs.get(Number(tu[1])) : null;
-      if (to && to.at) { const raw = await data(to).catch(() => null); if (raw) f.map = cmap(latin(raw), f); }
+      if (to && to.at) { const raw = await data(to).catch(() => null); if (raw) f.map = cmap(latin(raw), f.two ? f : {}); }      // (the codes of a font of single letters are one byte each, whatever its table says of their range)
       const first = Number(val(d, 'FirstChar')), ws = resolve(val(d, 'Widths'));
       if (ws) { (ws.match(/[-+.\d]+/g) || []).forEach((w, k) => f.w.set((first || 0) + k, Number(w))); f.known = true; }
       if (/\/Subtype\s*\/Type3\b/.test(d)) { const fm = (val(d, 'FontMatrix').match(/[-+.\deE]+/g) || []).map(Number); if (fm[0] > 0) f.unit = fm[0]; }

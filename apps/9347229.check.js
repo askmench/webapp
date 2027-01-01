@@ -46,10 +46,10 @@ function wordsOf(bytes, type) {
 const textsIn = v => (typeof v === 'string' ? [plain(v)].filter(Boolean) : v && typeof v === 'object' ? Object.values(v).flatMap(textsIn) : []);
 // a text of rows begins with this
 const ROWS = 'rows\n', isRows = (/** @type {string} */ t) => t.startsWith(ROWS);
-const rx = v => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const rx = v => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); const either = v => rx(v).replace(/[A-Za-z]/g, c => '[' + c.toUpperCase() + c.toLowerCase() + ']');      // the letter behind a number, as in 447-B, is a small one on some pages
 // the words of a rule a page that speaks of it holds too: the long ones, and its numbers
 const wordsIn = says => [...new Set(String(says || '').toLowerCase().match(/\p{L}{5,}|\d[\d,.]*\d|\d/gu) || [])], near = (/** @type {string} */ text, /** @type {string[]} */ words) => { const t = text.toLowerCase(); return words.reduce((n, w) => n + (t.includes(w) ? 1 : 0), 0); };
-const LONG = 40000, SIDE = 24, PAGE = '\f';      // what is read of one section at the most, how many sites are open side by side, and what stands between two pages
+const LONG = 40000, LEAST = 150, SIDE = 24, PAGE = '\f';      // what is read of one section at the most, what a page has to say to be one, how many sites are open side by side, and what stands between two pages
 /** Every section a rule stands on, as it is cited: what a semicolon parts, and the numbers of a list, as in "ss. 151 and 8" @param {any} cite @returns {string[]} */
 const sectionsOf = cite => String(cite || '').split(';').flatMap(c => { const m = /^(.*?(?:§§|\b(?:ss|arts)\.)\s*)(\S.*)$/.exec(c.trim()); return m ? m[2].split(/,\s*|\s+(?:and|to)\s+/).filter(x => /\d/.test(x)).map(x => m[1] + x) : c.trim() || []; });
 /** The number of a section @param {string} cite */
@@ -60,7 +60,7 @@ const numberOf = cite => (/(?:§§?|\b(?:ss?|arts?)\.)\s*(\w*\d[\w.:-]*\w|\d)/.e
 function places(text, cite, how) {
   const num = numberOf(cite), act = /^\d{1,3}[A-Z]{0,2}$/.test(num), on = parseInt(num, 10), then = '(?:' + (on + 1) + '|' + on + '[A-Z]{1,2}|' + rx(num) + '\\.\\d+)', head = '\\s?[.\\]]?\\s*(?:\\([1aA]\\)\\s*(?:\\([1aAi]\\)\\s*)?)?[\\p{Lu}“"]', line = '(?:^|\\n)(?:§+ ?|(?:[A-Z]' + (act ? '[a-z.]{1,9}' : '[\\w.]{0,9}') + ' ){0,2})', out = /** @type {[number, number][]} */ ([]); if (!num || (act && !how)) return out;
   const kin = rx(num.replace(/\d+[A-Za-z]*$/, '')), after = [...(how > 2 ? [line + (act ? then : kin + '\\d[\\w.:-]*') + head] : []), act ? '\\s' + then + head : (kin ? '[^\\w.]' + kin : '§\\s*') + '\\d[\\w.:-]*\\.?\\s+[\\p{Lu}“"]'].map(x => new RegExp(x, 'u'));
-  const begins = new RegExp((how > 2 ? line : how > 1 ? '(?:^|(?<![a-z,]|ORS|\\bss?\\.|\\bc\\.)[^\\w.])' : '(?:^|[^\\w.])') + '(?=' + num.split(/(?<=[A-Za-z])(?=\.)/).map(rx).join('\\s?') + (how ? head : '(?!\\w)') + ')', 'gu');
+  const begins = new RegExp((how > 2 ? line : how > 1 ? '(?:^|(?<![a-z,]|ORS|\\bss?\\.|\\bc\\.)[^\\w.])' : '(?:^|[^\\w.])') + '(?=' + num.split(/(?<=[A-Za-z])(?=\.)/).map(act ? rx : either).join('\\s?') + (how ? head : '(?!\\w)') + ')', 'gu');
   for (const m of text.matchAll(begins)) { const at = m.index + m[0].length, from = at + num.length + 1, rest = text.slice(from, from + LONG).split(PAGE)[0], end = after.map(x => rest.search(x)).find(i => i >= 0) ?? -1; out.push([at, from + (end < 0 ? rest.length : end)]); if (out.length === 100) break; }
   return out;
 }
@@ -96,6 +96,8 @@ function passages(text, r, most) {
 }
 /** The mark of a text. It begins with how the text was cut out of its page (CUT): one that was cut otherwise says nothing of whether the law changed @param {string} t */
 const CUT = '4.', markOf = t => CUT + hash(t).slice(0, 16);
+// how a page that is drawn in the browser names the file its text stands in
+const NAMED = /\bversionDefault\s*=\s*"([\w.-]+)"/;
 // a file no word could be taken out of is known by its mark alone
 const isFile = t => t.startsWith('pdf ');
 /** Of texts of rows, those that name the place a rule is of @param {string[]} texts @param {any} r */
@@ -111,12 +113,15 @@ module.exports = ({ q, born, law, fetcher = fetch, words = takeWords, wait = (/*
   const turns = new Map(), away = new Map(), siteOf = (/** @type {string} */ url) => new URL(url).host.replace(/^www\./, '');      // when a site may be asked again, and why a page gave nothing the last time
   /** Which sites of some rules gave nothing, and why @param {any[]} rules */
   const why = rules => { const all = [...new Set(rules.flatMap(pagesOf).filter(u => away.has(u)).map(u => siteOf(u) + ' ' + away.get(u)))]; return all.length ? ': ' + all.slice(0, 80).join(', ') : ''; };
-  async function look(url) {
+  /** What a page says, '' where it says nothing to a program. One that is drawn in the browser and names the file its text stands in, as each section of Utah does, is read there. A site that finds itself asked too often is asked once more, after the
+      time it names @param {string} url @param {string} [at] @param {boolean} [slower] @returns {Promise<string>} */
+  async function look(url, at = url, slower = false) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 45000);
     try {
-      const r = await fetcher(url, { redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': UA, accept: 'text/html,application/xhtml+xml,application/pdf,application/json', 'accept-language': 'en' } }); if (!r.ok) { away.set(url, r.status); return ''; } const type = r.headers.get('content-type') || '';
-      away.delete(url); const file = Buffer.from(await r.arrayBuffer()); if (file.subarray(0, 5).toString('latin1') === '%PDF-') { const said = lines(String((await words('law.pdf', file)).text || '')); return said.length > 400 ? said : 'pdf ' + createHash('sha256').update(file).digest('hex'); }
-      const text = wordsOf(file, type); if (text.length > 400) return text; away.set(url, 'shows no text'); return '';
+      const r = await fetcher(at, { redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': UA, accept: 'text/html,application/xhtml+xml,application/pdf,application/json', 'accept-language': 'en' } }); if (r.status === 429 && !slower) { await wait(Math.min(60, N(r.headers.get('retry-after')) || 30) * 1000); return await look(url, at, true); } if (!r.ok) { away.set(url, r.status); return ''; } const type = r.headers.get('content-type') || '';
+      away.delete(url); const file = Buffer.from(await r.arrayBuffer()); if (file.subarray(0, 5).toString('latin1') === '%PDF-') { const said = lines(String((await words('law.pdf', file)).text || '')); return said.length > LEAST ? said : 'pdf ' + createHash('sha256').update(file).digest('hex'); }
+      const its = at === url && NAMED.exec(file.toString('latin1')); if (its) { await wait(MOST.pause); return await look(url, new URL(its[1] + '.html', url).href); }
+      const text = wordsOf(file, type); if (text.length > LEAST) return text; away.set(url, 'shows no text'); return '';
     } catch (e) { away.set(url, String((e && e.cause && e.cause.code) || (e && e.name) || 'failed')); return ''; } finally { clearTimeout(t); }
   }
   /** What a page says, in the turn of its site @param {string} url @returns {Promise<string>} */

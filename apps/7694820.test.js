@@ -29,6 +29,8 @@ test('a PDF packed and with a font of its own: letters by the font\'s table, spa
   const font = '<< /Type /Font /Subtype /Type0 /Encoding /Identity-H /DescendantFonts [6 0 R] /ToUnicode 7 0 R >>';
   const r = await K.pdfText(pdf(pages(content, font, ['<< /Type /Font /Subtype /CIDFontType2 /DW 1000 /W [1 [500 500] 3 4 500 5 [500]] >>', packed(cmap)])));
   assert.strictEqual(r.text, 'Hello Wo Hello Wo Hello Wo Hello Wo', JSON.stringify(r));
+  const single = await K.pdfText(pdf(pages(packed('BT /F1 12 Tf 72 720 Td (A host tells each guest of it before they book.) Tj ET'), '<< /Type /Font /Subtype /TrueType /Encoding /WinAnsiEncoding /ToUnicode 6 0 R >>', [packed('begincmap 1 begincodespacerange <0000> <FFFF> endcodespacerange 2 beginbfchar <41> <0041> <20> <0020> endbfchar endcmap')])));
+  assert.strictEqual(single.text, 'A host tells each guest of it before they book.', 'a font of single letters is read letter by letter, whatever its table says of the range of its codes');
   const near = await K.pdfText(pdf(pages(packed('BT /F1 10 Tf ' + [700, 688, 676, 664, 652].map(y => '1 0 0 1 72 ' + y + ' Tm <00010002> Tj 1 0 0 1 82 ' + y + ' Tm <00030003> Tj 1 0 0 1 92.4 ' + y + ' Tm <0004> Tj').join(' ') + ' ET'), font, ['<< /Type /Font /Subtype /CIDFontType2 /DW 500 >>', packed(cmap)])));
   assert.strictEqual(near.text, 'Hello Hello Hello Hello Hello', 'letters set one beside the other are one word');
 });
