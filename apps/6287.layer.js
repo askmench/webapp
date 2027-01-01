@@ -12,8 +12,8 @@
 //      Some apps act for a member in the member's own browser (@AppsThatActForAMember: Claude Code). What such a request does is all that app's
 //      doing, whichever page or window of the site it goes through, until it is answered. A run of a loop it starts is the doing of Loops all the same.
 //
-//   2. The stamp: every `mench.append(...)` the server sends to the database goes out as `mench.append_via(<app>, ...)`
-//      (db/schema.sql), so each interaction says the app it was written through. No writer has to remember to say it and none
+//   2. The stamp: every `mench.append(...)` the server sends to the database goes out as `mench.append_via(<app>, ...)`, and every `mench.takedown(...)`
+//      as `mench.takedown_via(<app>, ...)` (db/schema.sql), so each interaction says the app it was written through. No writer has to remember to say it and none
 //      can forget: it is done where statements leave for the database (track), whatever module wrote them. What no app
 //      started is the server's own doing (stands): its start, the words of the site, a timer. So no interaction is without one.
 //      What was done before it could be written, on a phone without signal, carries the moment it was done as well
@@ -53,11 +53,11 @@ const when = async (at, app, work) => { const then = { app: idOf(app) || own, at
 const moment = () => { const s = hand.getStore(); return (s && s.at) || new Date().toISOString(); };
 
 /* ---------- 2. the stamp ---------- */
-const CALL = /\bmench\.append\s*\(/g;
-// a statement as it leaves: each append in it names the app. One that already goes through append_via is left as it is.
+const CALL = /\bmench\.append\s*\(/g, DOWN = /\bmench\.takedown\s*\(/g, written = says => says.includes('mench.append') || says.includes('mench.takedown');
+// a statement as it leaves: each append in it names the app, and each takedown. One that already goes through append_via is left as it is.
 function stamp(text, app, at = '') {
   const id = idOf(app);
-  return (id || at) && typeof text === 'string' && text.includes('mench.append') ? text.replace(CALL, at ? "mench.append_at('" + at + "', " + (id || 'NULL') + ', ' : 'mench.append_via(' + id + ', ') : text;
+  return (id || at) && typeof text === 'string' && written(text) ? text.replace(CALL, at ? "mench.append_at('" + at + "', " + (id || 'NULL') + ', ' : 'mench.append_via(' + id + ', ').replace(DOWN, 'mench.takedown_via(' + (id || 'NULL') + ', ') : text;
 }
 const MARK = Symbol('mench.app');
 let wrote = () => {}, stood = () => {};                     // told of every statement that is not a reading, as it leaves (memory.js: what a page has read before it writes is read again after), and once it stands (apps/4341.pulse.js: what is new is asked for again)
@@ -68,7 +68,7 @@ function through(target) {                                  // a pool, or a conn
   const send = target.query.bind(target);
   target.query = (text, ...rest) => {
     const app = now(), at = (hand.getStore() || {}).at, says = typeof text === 'string' ? text : text && text.text || '';
-    const writes = !/^\s*(SELECT|WITH)\b/.test(says) || says.includes('mench.append'), d = does(); if (writes) wrote();
+    const writes = !/^\s*(SELECT|WITH)\b/.test(says) || written(says), d = does(); if (writes) wrote();
     if (app || at) {
       if (typeof text === 'string') text = stamp(text, app, at);
       else if (text && typeof text.text === 'string' && Object.getPrototypeOf(text) === Object.prototype) text = { ...text, text: stamp(text.text, app, at) };

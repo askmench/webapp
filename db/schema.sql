@@ -473,20 +473,26 @@ END $$;
 
 -- Remove content: an interaction that is the receipt says who took it down and why, then the value is blanked.
 -- A live entity or intent keeps its name: an emptied version is appended first.
-CREATE FUNCTION mench.takedown(p_interaction bigint, p_creator bigint, p_type bigint, p_reason text DEFAULT NULL)
+-- (`p_app`: the app it was done through, as in append_via: the server says it, apps/6287.layer.js)
+CREATE FUNCTION mench.takedown_via(p_app bigint, p_interaction bigint, p_creator bigint, p_type bigint, p_reason text DEFAULT NULL)
 RETURNS bigint LANGUAGE plpgsql AS $$
 DECLARE t mench.interactions; receipt bigint;
 BEGIN
   SELECT * INTO STRICT t FROM mench.interactions WHERE id = p_interaction;
   IF t.value IS NULL THEN RETURN NULL; END IF;
   IF EXISTS (SELECT 1 FROM mench.active_intents WHERE version = t.id) THEN
-    PERFORM mench.append(t.entity_domain, t.entity_creator, t.entity_type, p_intent_in => t.intent_in, p_replaces => t.id, p_value => split_part(t.value, E'\n', 1));
+    PERFORM mench.append_via(p_app, t.entity_domain, t.entity_creator, t.entity_type, p_intent_in => t.intent_in, p_replaces => t.id, p_value => split_part(t.value, E'\n', 1));
   ELSIF EXISTS (SELECT 1 FROM mench.active_entities WHERE version = t.id) THEN
-    PERFORM mench.append(t.entity_domain, t.entity_creator, t.entity_type, p_entity_in => t.entity_in, p_replaces => t.id, p_value => split_part(t.value, E'\n', 1));
+    PERFORM mench.append_via(p_app, t.entity_domain, t.entity_creator, t.entity_type, p_entity_in => t.entity_in, p_replaces => t.id, p_value => split_part(t.value, E'\n', 1));
   END IF;
-  receipt := mench.append(t.entity_domain, p_creator, p_type, p_replaces => t.id, p_value => p_reason);
+  receipt := mench.append_via(p_app, t.entity_domain, p_creator, p_type, p_replaces => t.id, p_value => p_reason);
   UPDATE mench.interactions SET value = NULL WHERE id = t.id;
   RETURN receipt;
+END $$;
+CREATE FUNCTION mench.takedown(p_interaction bigint, p_creator bigint, p_type bigint, p_reason text DEFAULT NULL)
+RETURNS bigint LANGUAGE plpgsql AS $$
+BEGIN
+  RETURN mench.takedown_via(NULL, p_interaction, p_creator, p_type, p_reason);
 END $$;
 
 -- ---------------------------------------------------------------------------

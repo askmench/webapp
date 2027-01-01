@@ -3,7 +3,7 @@
 const assert = require('assert'), { keep, tidy, parts, SAYS } = require('./keep');
 (async () => {
   const want = parts(), names = want.functions.map(f => f.name);
-  assert.deepStrictEqual(names, ['interactions_guard', 'interactions_app', 'words', 'name_of', 'who_is', 'by_name', 'by_number', 'renamed', 'bump', 'count_link', 'rests', 'project', 'recount', 'kinded', 'typed', 'carried', 'types_carried', 'append_via', 'append', 'append_at', 'takedown', 'tree', 'replay', 'compare', 'rebuild'], 'every function of the schema');
+  assert.deepStrictEqual(names, ['interactions_guard', 'interactions_app', 'words', 'name_of', 'who_is', 'by_name', 'by_number', 'renamed', 'bump', 'count_link', 'rests', 'project', 'recount', 'kinded', 'typed', 'carried', 'types_carried', 'append_via', 'append', 'append_at', 'takedown_via', 'takedown', 'tree', 'replay', 'compare', 'rebuild'], 'every function of the schema');
   assert.ok(want.functions.every(f => f.sql.startsWith('CREATE OR REPLACE FUNCTION mench.' + f.name + '(') && /\$\w*\$$/.test(f.sql) && !f.body.includes('$$')));
   assert.ok(want.indexes.length > 20 && want.indexes.every(i => /^CREATE (UNIQUE )?INDEX CONCURRENTLY IF NOT EXISTS \w+ ON mench\.(interactions|active_entities|active_intents|active_links) /.test(i.sql) && !i.sql.includes('--') && i.sql.split("'").length % 2 === 1), 'each to its end, over a semicolon inside a text');
   // the indexes made by pg_trgm are made too, where the database offers it; and a question looks for words as the index holds them, else it is not used

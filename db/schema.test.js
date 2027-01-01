@@ -37,6 +37,8 @@ async function whole(url) {
     assert.deepStrictEqual((await q('SELECT p.hashtag, t.depth FROM mench.tree($1, $2) t JOIN mench.active_intents p ON p.id = t.id ORDER BY t.depth', [root, [next]])).map(r => r.hashtag + r.depth), ['JoinCamp0', 'Builder1', 'BuildWeek2']);
     const receipt = (await one(`SELECT mench.takedown($1, $2, $3, 'asked for by its writer') AS id`, c, S, REMOVAL)).id;      // the words go, the name stays, and a receipt says why
     assert.deepStrictEqual([(await one('SELECT body FROM mench.active_intents WHERE id = $1', c)).body, (await one('SELECT value FROM mench.interactions WHERE id = $1', c)).value, (await one('SELECT value FROM mench.interactions WHERE id = $1', receipt)).value], [null, null, 'asked for by its writer']);
+    const over = await intent('#Over\nWords that are taken back'), by = await entity('Keeper\nK\nKeeper'), told = (await one('SELECT mench.takedown_via($1, $2, $3, $4) AS id', by, over, S, REMOVAL)).id;      // each of the two it writes says through which app it was done
+    assert.deepStrictEqual([(await one('SELECT entity_app::int AS app FROM mench.interactions WHERE id = $1', receipt)).app, (await q('SELECT entity_app::int AS app FROM mench.interactions WHERE replaces = $1 ORDER BY id', [over])).map(r => r.app), (await one('SELECT entity_app::int AS app FROM mench.interactions WHERE id = $1', told)).app], [0, [by, by], by]);
 
     // the app an interaction was written through: one that is no entity is written as none, and so is a writer that says nothing of it
     const app = await entity('Reader\nR\nReader'), via = [await add(ben, start, { ui: ben, pi: a }, app), await add(ben, start, { ui: ben, pi: root }, 999999), await add(ben, IN, { ui: field, uo: ben })];

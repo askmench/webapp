@@ -16,6 +16,10 @@ const tick = ms => new Promise(done => setTimeout(done, ms));
       'SELECT count(mench.append_via(5, $1, $2, $3, p_replaces => x.id)) AS n FROM (SELECT unnest($4::bigint[]) AS id ORDER BY 1) x');
     assert.strictEqual(L.stamp('SELECT mench.append ($1, $2, $3)', 9), 'SELECT mench.append_via(9, $1, $2, $3)');
   });
+  await test('words that are blanked name the app too, and so does what is written of it', () => {
+    const s = 'SELECT count(mench.takedown(x.id, $1, 44395)) FROM (SELECT unnest($2::bigint[]) AS id ORDER BY 1) x', out = 'SELECT count(mench.takedown_via(5, x.id, $1, 44395)) FROM (SELECT unnest($2::bigint[]) AS id ORDER BY 1) x';
+    assert.deepStrictEqual([L.stamp(s, 5), L.stamp(out, 9), L.stamp(s, 0), L.stamp(s, 5, '2026-12-31T17:00:00.000Z')], [out, out, s, out]);
+  });
   await test('every append of a statement is stamped, and one already stamped is left alone', () => {
     const two = 'WITH a AS (SELECT mench.append($1, $2, $3, p_replaces => $4) AS id) SELECT mench.append($1, $2, $5, p_entity_in => $6, p_entity_out => $7) FROM a';
     const out = L.stamp(two, 12);

@@ -100,7 +100,7 @@ module.exports = function browserExt(d) {
   const asks = require('./7722704.asks')({ Say, can, log: line => log('[browser] ' + line) });      // an AI model that asks to sign in
   const field = async () => Number(await born.idOf(q, 'BrowserConnections').catch(() => 0)) || 0;
   const memo = new Map(), used = new Map(), begun = Date.now();      // used: when each browser last asked this server for something. It is written nowhere, since the privacy policy says it of keys alone
-  const mayAdd = often(() => MAY.pages, { of: { type: ENTITY, app: 'MenchForChrome', anew: false } });      // pages of the web a member adds in an hour
+  const mayAdd = often(() => MAY.pages, { of: { type: ENTITY, app: 'ChromeExtension', anew: false } });      // pages of the web a member adds in an hour
 
   // ---- a question signed by the browser it comes from ----
   // A browser signs each with a key it made when it was connected and cannot hand out (extension/shared.js): the address, the moment and a word
