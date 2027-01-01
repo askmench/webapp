@@ -9,6 +9,8 @@ const PA = { '53 P.S.': '1968/0/0247', '72 P.S.': '1971/0/0002', '43 P.S. § 955
 const KY = { '219.021': 48450, '219.011': 47048, '100.201': 26717, '139.200': 58186, '142.400': 53347, '91A.390': 56378, '91A.345': 53336, '383.535': 35724, '514.060': 51040, '344.120': 32614, '258.500': 55105, '531.100': 20014, '531.090': 43301, '365.732': 43326, '526.010': 19948, '324.010': 53889, '324.111': 31565, '342.630': 32533, '306.030': 30305, '306.020': 30304 }
 const VT = { '24 2291': '061', '24 138': '005', 32: '225', '9 4452': '137', '9 2882': '077', '9 2883': '077', '9 4502': '139', '9 2435': '062', '9 3141': '083', '9 3142': '083', '13 2582': '057', '13 2605': '059', '21 1301': '017', '21 687': '009', 18: '085' }
 const NM = { 3: 4362, 7: 4340, 28: 4365, 30: 4371, 47: 4408, 51: 4425, 52: 4394, 57: 4423, 61: 4397 }
+/* the title each chapter of New Hampshire's statutes stands in */
+const NH = { '78-A': 'V', 674: 'LXIV', '540-C': 'LV', 540: 'LV', 353: 'XXXI', 637: 'LXII', 153: 'XII', '354-A': 'XXXI', '167-D': 'XII', 644: 'LXII', '359-C': 'XXXI', '507-H': 'LII', '570-A': 'LVIII', '331-A': 'XXX', '281-A': 'XXIII' }
 const URL = {
   IL: s => { const m = /^(\d+) ILCS (\d+)\/(.+)$/.exec(s); return `https://www.ilga.gov/documents/legislation/ilcs/documents/${pad(m[1], 4)}${pad(m[2], 4)}0K${m[3]}.htm` },
   KY: s => KY[s] ? `https://apps.legislature.ky.gov/law/statutes/statute.aspx?id=${KY[s]}` : '',
@@ -34,7 +36,7 @@ const URL = {
   MT: s => { const [t, c, p] = s.split('-'); const part = p.length > 2 ? p.slice(0, -2) : '0'; return `https://mca.legmt.gov/bills/mca/title_${pad(t, 3)}0/chapter_${pad(c, 3)}0/part_${pad(part, 3)}0/section_${pad(p.slice(-2), 3)}0/${pad(t, 3)}0-${pad(c, 3)}0-${pad(part, 3)}0-${pad(p.slice(-2), 3)}0.html` },
   NE: s => `https://nebraskalegislature.gov/laws/statutes.php?statute=${s}`,
   NV: s => `https://www.leg.state.nv.us/nrs/nrs-${s.split('.')[0].toLowerCase()}.html`,
-  NH: s => `https://gc.nh.gov/rsa/html/`,
+  NH: s => { const [a, b] = s.split(':'); return NH[a] ? `https://gc.nh.gov/rsa/html/${NH[a]}/${a}/${a}-${b}.htm` : 'https://gc.nh.gov/rsa/html/NHTOC.htm' },
   NY: s => `https://www.nysenate.gov/legislation/laws/${s.replace(' ', '/').replace('*', '')}`,
   OH: s => `https://codes.ohio.gov/ohio-revised-code/section-${s}`,
   OR: s => `https://www.oregonlegislature.gov/bills_laws/ors/ors${pad(s.split('.')[0], 3)}.html`,
@@ -57,4 +59,13 @@ const URL = {
   AK: s => `https://www.akleg.gov/basis/statutes.asp?media=print&secStart=${s}&secEnd=${s}`,
   ND: s => { const [t, c] = s.split('-'); return `https://ndlegis.gov/cencode/t${pad(t.split('.')[0], 2)}${t.includes('.') ? '-' + t.split('.')[1] : ''}c${pad(c.split('.')[0], 2)}${c.includes('.') ? '-' + c.split('.')[1] : ''}.pdf` }
 };
-module.exports = { URL };
+/* the parts some acts of British Columbia are published in: each by the first section in it */
+const PARTS = { PST: ['12035', [1, 28, 34, 104, 115, 137, 146, 168, 194, 211, 216, 226, 230, 236]], PSTX: ['97_2013', [1, 3, 64, 71, 90, 121, 135, 140, 148]], SPA: ['98043', [1, 2, 5, 25, 66, 91, 119, 139, 149, 163, 190, 199, 217, 239, 257, 272, 290]], LGA: ['r15001', [1, 3, 47, 169, 185, 193, 250, 263, 297, 332, 373, 413, 426, 455, 586, 622, 673, 735, 754]], BPCPA: ['04002', [1, 4, 15, 17, 56.1, 57, 106, 112.01, 113, 129, 142, 149, 174, 180]], WCA: ['19001', [1, 13, 118, 134, 239, 267, 277, 316]] }
+/* where a program reads a section, where that is not the page people open: [place, section, its page] */
+const PROGRAM = {
+  TX: s => { const [c, n] = s.split(' '); return `https://tcss.legis.texas.gov/resources/${c}/htm/${c}.${n.split('.')[0]}.htm` },
+  SD: s => `https://sdlegislature.gov/api/Statutes/${s}.html`,
+  ON: (s, page) => page.replace('https://www.ontario.ca/laws/', 'https://www.ontario.ca/laws/api/v2/legislation/en/doc-search/'),
+  BC: (s, page) => { const [k, n] = s.split(' '), of = PARTS[k]; return of ? 'https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/' + of[0] + '_' + pad(of[1].filter(x => x <= parseFloat(n)).length, 2) : page }
+};
+module.exports = { URL, PROGRAM };
