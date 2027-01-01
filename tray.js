@@ -48,12 +48,6 @@ module.exports = {
     // what our host last said is wrong with a domain that is on its way (apps/7763693.js)
     { handle: 'DomainHeldUpBy', name: 'What Holds {a Domain} Up', cover: 'far fa-triangle-exclamation', under: [['Domains'], ['PrivateValues']], bio: 'A {site} whose {domain} is proved and waits for the host of {Mench}. The value is the {domain} and what the host said is wrong. Whoever runs every {space} is told of it once, and it is taken back as soon as nothing is wrong any more.' },
     // which choice holds until somebody chooses another (entities.js, usual), and which app a site's own texts, email, files and payments go through (apps/3900164.siteuses.js)
-    { handle: 'WhereNothingWasChosen', name: 'Where Nothing Was Chosen', cover: 'far fa-circle-dot', under: [['Menus', 46]], bio: 'What holds in a menu or a setting until somebody chooses otherwise: the view the {calendar} opens on, the stretch of time a page adds up, how long an answer of {an AI model} is. Place another choice of the same menu here, take out the one that stands here, and that one holds for everybody who chose none. Where none of its choices stands here, the first of them holds.' },
-    { handle: 'WhatASiteUses', name: 'What {a Site} Uses', cover: 'far fa-plug', under: [['ConnectorsMenus', 7]], bio: 'What {a site} does through {a connection}. Under each stands the app whose {connections} do it. Place another app there, before the one it has, and the {site} goes through one of its {connections}, once {an administrator} chose which. An app that cannot do it is passed over.' },
-    { handle: 'SiteTexts', name: 'Texts of {a Site}', cover: 'far fa-message-sms', under: [['WhatASiteUses', 1]], bio: 'The texts {a site} sends itself: the codes to sign in with, notices, and what somebody sends to a list.' },
-    { handle: 'SiteEmail', name: 'Email of {a Site}', cover: 'far fa-envelope', under: [['WhatASiteUses', 2]], bio: 'The email {a site} sends itself: the codes to sign in with, notices, and what somebody sends to a list.' },
-    { handle: 'SiteFiles', name: 'Files of {a Site}', cover: 'far fa-folder-open', under: [['WhatASiteUses', 3]], bio: 'Where the photos, videos and files are kept that people add.' },
-    { handle: 'SitePayments', name: 'Payments of {a Site}', cover: 'far fa-credit-card', under: [['WhatASiteUses', 4]], bio: 'What is sold on {a site} is paid into {a connection} of this app, which stands in the {space} of that {site}.' },
     // a sheet: how large the field over it is, kept for its member on every device, and how many of its cells are changed at once (apps/13790.md)
     { handle: 'SheetFieldHeight', name: 'My Field Over {a Sheet}', cover: 'far fa-arrows-up-down', named: 'sheet', under: [['PrivateValues']], bio: 'How high you made the field over a sheet, where the chosen cell is read and changed, so that it is as large on every device.' },
     { handle: 'CellsChangedAtOnce', name: 'Cells Changed at Once', cover: 'far fa-hashtag', under: [['IntentLimits', 42, '500']], bio: 'How many cells of the sheet of {an intent} are changed in one go at the most, such as a column that is pasted.' },
@@ -75,16 +69,6 @@ module.exports = {
     { handle: 'TestCasesToldAgain', name: '{Test Cases} Told Again', cover: 'far fa-envelope', under: [['PrivateValues']], bio: 'Written once {administrators} were told by email that many more {test cases} fail than at first, so nobody is told that twice. Taken back once all is well.' }
   ],
   /** @type {any[][]} */ links: [
-    // what holds where nothing was chosen, in the order of the menus: the time a page adds up, light and dark, the calendar, and the settings of a member's AI models
-    ['WhereNothingWasChosen', 'RangeLast30Days', 1], ['WhereNothingWasChosen', 'AppearanceDevice', 2], ['WhereNothingWasChosen', 'CalendarWeekStartsSunday', 3], ['WhereNothingWasChosen', 'CalendarOpensWeek', 4],
-    ['WhereNothingWasChosen', 'CalendarTime12Hour', 5], ['WhereNothingWasChosen', 'CalendarWeekendsShown', 6], ['WhereNothingWasChosen', 'CalendarDayFrom7', 7], ['WhereNothingWasChosen', 'CalendarPastGray', 8],
-    ['WhereNothingWasChosen', 'CalendarWrittenShown', 9], ['WhereNothingWasChosen', 'CalendarWeekNumbersHidden', 10], ['WhereNothingWasChosen', 'RouteBalanced', 11], ['WhereNothingWasChosen', 'FallbackOn', 12],
-    ['WhereNothingWasChosen', 'BudgetStop', 13], ['WhereNothingWasChosen', 'DelayInstant', 14], ['WhereNothingWasChosen', 'AnswerLengthStandard', 15], ['WhereNothingWasChosen', 'EffortOfTheModel', 16],
-    ['WhereNothingWasChosen', 'TimeoutUsual', 17], ['WhereNothingWasChosen', 'RetryOff', 18], ['WhereNothingWasChosen', 'FollowUpsOn', 19], ['WhereNothingWasChosen', 'AskedByAll', 20],
-    ['WhereNothingWasChosen', 'ActionsAsConnections', 21], ['WhereNothingWasChosen', 'MediaAll', 22], ['WhereNothingWasChosen', 'BatchWhenReferenced', 23], ['WhereNothingWasChosen', 'AnswerEmailOff', 24],
-    ['WhereNothingWasChosen', 'CostShown', 25], ['WhereNothingWasChosen', 'ConnectionsLineOn', 26], ['WhereNothingWasChosen', 'ContextNotes', 27], ['WhereNothingWasChosen', 'KeepWhatAIReads', 28],
-    // the app a site does each thing through
-    ['SiteTexts', 'twilio', 1], ['SiteEmail', 'AWS', 1], ['SiteFiles', 'AWS', 1], ['SitePayments', 'Paypal', 1],
     // what is known of whom an agent found is as private as who they are (apps/5699101.who.js)
     ['PrivateValues', 'LeadPlace'], ['PrivateValues', 'LeadLink'], ['PrivateValues', 'LeadNextStep'], ['PrivateValues', 'LeadDetails']
   ],
@@ -94,6 +78,8 @@ module.exports = {
     [ID.SETTINGS, ID.NAME_MAX]
   ],
   /** @type {any[][]} */ moved: [
+    // which of them holds where nothing was chosen is a link of its own (entities.js, usual), and no word behind these four any more
+    ['TimeRange', 'RangeLast30Days', 4, 4, 'last 30'], ['CalendarDayStartsAt', 'CalendarDayFrom7', 3, 3, '7'], ['CalendarOpensOn', 'CalendarOpensWeek', 2, 2, ''], ['ContextDepth', 'ContextNotes', 2, 2, '24000']
   ],
   /** @type {any[][]} */ merged: [
   ],
@@ -111,12 +97,6 @@ module.exports = {
     { intent: 'TellWhoKeepsTheDNSOfADomain', by: '', was: 'The words of a line are all that is said, with a comma between', now: "The line that begins with \"before the letters of a country\" has what anybody's {domain} is registered under there, such as the co in mybrand.co.uk: such a {domain} ends in two parts, and its name stands before them.\n\nThe words of a line are all that is said, with a comma between" },
     { intent: 'TellWhoKeepsTheDNSOfADomain', by: '', was: 'DNS is kept by @DomainProvidersCloudflare: ... ns cloudflare com', now: 'before the letters of a country stands: co, com, net, org, gov, edu, ac, or, ne, go, gob, nic, mil, ltd, plc, sch, nom, gen, biz, info, id, web\nDNS is kept by @DomainProvidersCloudflare: ... ns cloudflare com' },
     { intent: 'KnowWhatOtherServicesMean', by: '', was: 'asked too often: ', now: 'a currency has no cents: BIF, CLP, DJF, GNF, JPY, KMF, KRW, MGA, PYG, RWF, UGX, VND, VUV, XAF, XOF, XPF\nasked too often: ' },
-    // which choice holds where nothing was chosen is a link of its own (entities.js, usual)
-    { intent: 'MakeAMenuAListOfEntities', was: "`7, default` is the one that holds where nothing was chosen.", now: "The one that holds where nothing was chosen stands under @WhereNothingWasChosen too." },
-    ...['CalendarWeekStartsSunday', 'CalendarOpensWeek', 'CalendarTime12Hour', 'CalendarWeekendsShown', 'CalendarDayFrom7', 'CalendarPastGray', 'CalendarWrittenShown', 'CalendarWeekNumbersHidden', 'RouteBalanced', 'FallbackOn', 'BudgetStop', 'DelayInstant', 'AnswerLengthStandard', 'EffortOfTheModel', 'TimeoutUsual', 'RetryOff', 'FollowUpsOn', 'AskedByAll', 'ActionsAsConnections', 'MediaAll', 'BatchWhenReferenced', 'AnswerEmailOff', 'CostShown', 'ConnectionsLineOn', 'KeepWhatAIReads'].map(handle => ({ handle, was: '. Chosen where nothing is.', now: '.' })),
-    { handle: 'AppearanceDevice', was: 'as the device is set. Where nothing is chosen, this is it.', now: 'as the device is set.' },
-    { handle: 'ContextNotes', was: 'and what stands under them. This holds until you choose another.', now: 'and what stands under them.' },
-    { handle: 'TimeRange', was: 'last 7 (any number of days), all, custom; the one marked default is where a page opens.', now: 'last 7 (any number of days), all, custom. The one that stands under @WhereNothingWasChosen too is where a page opens.' },
     // a booking on a listing that is no home waits for one, as one on a multi-unit does (apps/7703989.js)
     { handle: 'Unassigned', was: 'The reservations parked on a multi-unit, waiting for a unit.', now: 'The {reservations} with no home yet: parked on a {multi-unit}, waiting for one of its units, or on {a listing} where {reservations} wait.' },
     { handle: 'CountReservationsWithoutAUnit', was: 'Reservations parked on a multi-unit, waiting for a unit', now: '{Reservations} with no home yet' },

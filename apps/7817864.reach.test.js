@@ -105,17 +105,5 @@ const on = async (r, id) => (await r.chosen(id)).kinds.filter(k => k.on).map(k =
     assert.deepStrictEqual(at.map(([f, l]) => f + ' ' + (/m\.headers/.test(l) ? 'can be stopped' : /withCode/.test(l) ? 'a code' : /await emailFor\(HOME\) : null/.test(l) ? 'read ahead' : l.slice(0, 90))).sort(), ['apps/4269.js a code', 'server.js can be stopped', 'server.js read ahead'], 'an email that cannot be stopped');
     const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'); assert.ok(/for \(const x of to\) \{ const m = mail\.stoppable\(\{ text, link: x\.stop \}\); await email\(x\.address, subject, m\.text, m\.html, m\.headers\)/.test(src), 'what Test Cases tells can be stopped too');
   });
-  // (with a scratch PostgreSQL database named in MENCH_TEST_PG: by which app something was written is the database's to say)
-  if (process.env.MENCH_TEST_PG) await test('what a trial of the way in said of its codes is taken back, and a code somebody asked for at the door stays', async () => {
-    const fs = require('fs'), path = require('path'), { Pool } = require('pg'), born = require('../born'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG }), q = async (sql, args) => (await pool.query(sql, args)).rows, { SENT_EMAIL, SENT_SMS } = require('../ids');
-    try {
-      await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8')); born.forget();
-      for (const [id, h] of [[SENT_EMAIL, 'Email'], [SENT_SMS, 'SMS']]) { await q(`SELECT mench.append(12274, 12274, 12274, p_id => $1, p_value => $2)`, [id, '@Sent' + h + '\n\n' + h]); await q(`SELECT mench.append(12274, 12274, $1, p_entity_in => $2, p_entity_out => $3)`, [INCLUDE, require('../ids').FOLLOWS, id]); }      // (two types of link of mench.com)
-      const make = async h => Number((await q(`SELECT mench.append(12274, 12274, 12274, p_value => $1) AS id`, ['@' + h + '\n\n' + h]))[0].id), home = await make('Home'), code = (await born.idOf(q, 'LoginCode')) || await make('LoginCode'), door = (await born.idOf(q, 'login')) || await make('login'), trial = (await born.idOf(q, 'TestCases')) || await make('TestCases'), ada = await make('Ada'); born.forget();
-      const said = (app, type, who, what) => q(`SELECT mench.append_via($1, $2, $2, $3, p_entity_in => $4, p_entity_out => $5)`, [app, home, type, who, what]); await said(door, SENT_EMAIL, ada, code); await said(door, SENT_SMS, home, code); await said(trial, SENT_EMAIL, ada, code); await said(trial, SENT_EMAIL, home, code); await said(null, SENT_EMAIL, home, code); await said(trial, SENT_EMAIL, ada, trial);
-      const reach = require('./7817864.reach')({ q, pool, keys: async () => ({}), sitekey, sign: async t => t, home, menu: async () => KINDS, born, memberBy: async () => null }), left = async () => (await q(`SELECT c.entity_type, c.entity_in, c.entity_out FROM mench.interactions c WHERE c.entity_type = ANY($1) AND NOT EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = c.id) ORDER BY c.id`, [[SENT_EMAIL, SENT_SMS]])).map(l => [Number(l.entity_type), Number(l.entity_in), Number(l.entity_out)]);
-      assert.strictEqual(await reach.unsaid(), 3); assert.deepStrictEqual(await left(), [[SENT_EMAIL, ada, code], [SENT_SMS, home, code], [SENT_EMAIL, ada, trial]], 'the two somebody asked for, and what is no code'); assert.strictEqual(await reach.unsaid(), 0, 'once');
-    } finally { born.forget(); await pool.end(); }
-  });
   console.log('reach: ' + n + ' tests passed');
 })();

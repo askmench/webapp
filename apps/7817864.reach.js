@@ -113,14 +113,6 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
     const kind = (await menu()).find(k => k.key === what), which = kind ? N(kind.id) : N(await born.idOf(q, what)); if (which) await write([[home, by === 'text' ? SENT_SMS : SENT_EMAIL, { from: N(id) || home, to: which }]]);
   } catch (e) { log('[' + by + '] that it went out was not kept: ' + String(e && e.message).slice(0, 160)); } };
 
-  // Each trial of the way in (apps/3904955.journeys.js) said here once that its two codes went out, which the trial was handed and nobody got. What it said is taken back: whoever does get a code asked
-  // for it at the door, so that one is of the app Login
-  const unsaid = async () => {
-    const ids = await born.idsOf(q, ['LoginCode', 'login']), code = N(ids.logincode), door = N(ids.login); if (!code || !door) return 0;
-    const rows = await mench.interactions(q, { entity_type: [SENT_EMAIL, SENT_SMS], entity_out: code, entity_creator: home, alone: true, if: `c.entity_app IS DISTINCT FROM ${door} AND NOT EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = c.id)` }, 'c.id', 'c.id');      // (what went out stands among the interactions alone: rests, db/schema.sql)
-    if (rows.length) await together(pool, run => mench.takeBack(run, home, home, rows.map(r => N(r.id)))); return rows.length;
-  };
-
   /* ---------- an address that bounced or reported us ---------- */
   // 'bounced', 'reported', or '' for one that may be written to
   const never = async address => { const t = await at(), from = [t.EmailBounced, t.EmailReported].filter(Boolean);
@@ -189,5 +181,5 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
     const [s] = t.TextStopped ? await mench.links(q, { entity_type: INCLUDE, entity_in: t.TextStopped, entity_out: mench.SOME, alone: true }, 'count(*)::int AS n') : [{ n: 0 }];
     return { arrived: rows.filter(r => arrived(r.value)).reduce((a, r) => a + r.n, 0), lost: rows.filter(r => !arrived(r.value)).map(r => ({ said: r.value, n: r.n })), stopped: s.n };
   }
-  return { mayWrite, standsFor: spaces.standsFor, chosen, choose, token, read, page, wentOut, unsaid, never, held, heldOf, gone, silent, returned, tally, textHeld, textStop, textSaid, textFate, textFails, texts, SAYS, LIST, WHY };
+  return { mayWrite, standsFor: spaces.standsFor, chosen, choose, token, read, page, wentOut, never, held, heldOf, gone, silent, returned, tally, textHeld, textStop, textSaid, textFate, textFails, texts, SAYS, LIST, WHY };
 };

@@ -480,7 +480,7 @@ async function namesByNumber() {
   // an intent whose words name who may read it, while no link does, is read by everybody: each is said here by its number, to be put right by an edit
   const marks = [...(await pub.types(q)).byId.values()].filter(x => LIMITS.includes(x.id) && x.sign === '@' && x.prefix).map(x => '\\' + x.prefix).join('');
   const open = marks ? await mench.intents(q, { body: { match: '(^|\n)[ \t]*[' + marks + ']@[A-Za-z]' }, if: 'NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_type = ANY(:limits::bigint[]))', given: { limits: LIMITS } }, 'p.id', 'p.id', 100) : [];
-  if (open.length) console.error('[refs] read by everybody, though their words name who may read them: intents ' + open.map(x => x.id).join(', '));
+  if (open.length) console.log('[refs] read by everybody, though their words name who may read them: intents ' + open.map(x => x.id).join(', '));
 }
 // A model wears the icon of its AI app (apps/3900164.aimodels.js, icons): set right at each start and when an administrator saves an AI
 // app, as the owner. Nothing is written when every model has it.
@@ -2914,7 +2914,6 @@ async function start() {
     // What the server does by itself from here on is its background jobs (apps/6172865.js, and the list above start()): loops when
     // their minute comes, AI batches and agents' tasks as they come back, a month's Genie invoices once it is over, the
     // test cases by the clock. Each is set going here, counted, said in the log, and shown in Background View.
-    reach.unsaid().then(n => { if (n) console.log('[sign-in] ' + n + ' codes of a trial, which went to nobody, are no longer said to have gone out'); }).catch(failed('sign-in', 'what a trial said of its codes stands still: '));
     // what went wrong on the servers of the last day, and from here on every time something does (apps/3904955.errors.js)
     born.idsOf(q, ['ErrorsThatCame', 'TestCases']).then(at => errors.keep({ q, pool, site: HOME.id, list: Number(at.errorsthatcame) || 0, app: Number(at.testcases) || 0, as: work => asApp('TestCases', work) })).then(n => { if (n) console.log('[errors] ' + n + ' of the last day are known here'); }).catch(failed('errors', 'what went wrong before was not read: '));
     jobs.start();

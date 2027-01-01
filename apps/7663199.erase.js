@@ -167,7 +167,7 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, mayEr
       goes: { intents: live(x.intents), work: live(x.intents.filter(r => r.work)), shared: [...x.shared.values()].reduce((n, k) => n + k, 0), answers: live(x.answers), files: x.made.filter(r => r.live && r.file).length, made: x.made.filter(r => r.live && !r.file && !x.own.some(c => c.id === r.id)).length, connections: x.own.filter(c => c.live).length }, stays: x.stays };
   }
   // nobody waits any more: when they were last spoken of is said no more either (firstToday)
-  const over = async (run, site, me, id) => { const list = (await born.idsOf(q, NAMES)).erasingremindedon, had = list ? await mench.links(run, { entity_in: list, entity_out: id, entity_type: INCLUDE, alone: true }, 'l.id') : []; if (had.length) await mench.takeBack(run, site.id, me.id, ids$(had)); };
+  const over = async (run, site, me, id) => { const list = (await born.idsOf(run, NAMES)).erasingremindedon, had = list ? await mench.links(run, { entity_in: list, entity_out: id, entity_type: INCLUDE, alone: true }, 'l.id') : []; if (had.length) await mench.takeBack(run, site.id, me.id, ids$(had)); };
   // how often that was asked for in a day (each time others are written to)
   const often = async (run, list, id) => { const [had] = await mench.interactions(run, { entity_in: list, entity_out: id, entity_type: INCLUDE, alone: true, if: `c.time > now() - interval '1 day'` }, 'count(*)::int AS n');
     if (had.n >= MAY.asks) throw new Say(Sx('SayThatWasAskedForTimesInADayAskAgainTomorrow0x1i', "That was asked for {} times in a day. Ask again tomorrow", had.n)); };
