@@ -863,6 +863,54 @@
 });
 
 ;
+(() => { var N=Number;
+var plain = html => String(html || '').replace(/<(script|style|head|svg)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&#(x?)([0-9a-f]+);/gi, (m, x, c) => String.fromCodePoint(Math.min(parseInt(c, x ? 16 : 10) || 32, 1114111))).replace(/&quot;/g, '"').replace(/&sect;/g, '§').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+
+function wordsOf(bytes, type) {
+  let text = ''; try { text = new TextDecoder((/charset="?([\w-]+)/i.exec(type) || [])[1] || 'utf-8').decode(bytes); } catch { text = new TextDecoder().decode(bytes); } if (!/json/.test(type)) return plain(text); try { return plain(textsIn(JSON.parse(text))); } catch { return ''; }
+}
+
+var textsIn = v => (typeof v === 'string' ? v : v && typeof v === 'object' ? Object.values(v).map(textsIn).join(' ') : '');
+var rx = v => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+var wordsIn = says => [...new Set(String(says || '').toLowerCase().match(/\p{L}{5,}|\d[\d,.]*\d|\d/gu) || [])], near = ( text,  words) => { const t = text.toLowerCase(); return words.reduce((n, w) => n + (t.includes(w) ? 1 : 0), 0); };
+var LONG = 40000, SIDE = 24;      // what is read of one section at the most, and how many sites are open side by side
+
+var sectionsOf = cite => String(cite || '').split(';').flatMap(c => { const m = /^(.*?(?:§§|\b(?:ss|arts)\.)\s*)(\S.*)$/.exec(c.trim()); return m ? m[2].split(/,\s*|\s+(?:and|to)\s+/).filter(x => /\d/.test(x)).map(x => m[1] + x) : c.trim() || []; });
+
+var numberOf = cite => (/(?:§§?|\b(?:ss?|arts?)\.)\s*(\w*\d[\w.:-]*\w|\d)/.exec(cite) || /(\d*[A-Za-z]?[\w.:-]*\d[\w-]*)[^\w]*$/.exec(cite) || [])[1] || '';
+
+function places(text, cite, how) {
+  const num = numberOf(cite), act = /^\d{1,3}$/.test(num), head = '[.\\]]?\\s*(?:\\([1aA]\\)\\s*(?:\\([1aAi]\\)\\s*)?)?[A-Z“"]', out =  ([]); if (!num || (act && !how)) return out;
+  const kin = rx(num.replace(/\d+[A-Za-z]*$/, '')), next = new RegExp(act ? '\\s' + (N(num) + 1) + head : (kin ? '[^\\w.]' + kin : '§\\s*') + '\\d[\\w.:-]*\\.?\\s+[A-Z“"]');
+  for (const m of text.matchAll(new RegExp((how > 1 ? '(?:^|(?<![a-z,]|ORS)[^\\w.])' : '(?:^|[^\\w.])') + num.split(/(?<=[A-Za-z])(?=\.)/).map(rx).join('\\s?') + (how ? head : '(?!\\w)'), 'g'))) { const from = m.index + num.length + 2, end = text.slice(from, from + LONG).search(next); out.push([m.index, end < 0 ? Math.min(text.length, from + LONG) : from + end]); if (out.length === 100) break; }
+  return out;
+}
+
+function stands(text, cite, words) {
+  const out =  ([]), best = (c, how, least) => { let at =  (null), most = -1; for (const [from, to] of places(text, c, how)) { const n = to - from < least ? -1 : near(text.slice(from, how ? to : Math.min(to, from + 4000)), words); if (n >= 0 && (how ? n >= most : n > most)) { at = [from, to]; most = n; } } return at; };
+  sectionsOf(cite).forEach((c, i) => { const at = best(c, 2, 80) || best(c, 1, 80) || (i ? null : best(c, 0, 200)); if (at && !out.some(x => x[0] === at[0])) out.push(at); });
+  return out.map(([from, to]) => [from, Math.min(to, ...out.map(x => x[0]).filter(x => x > from + 80))]);
+}
+
+function part(text, cite, says = '') {
+  const words = wordsIn(says), its = stands(text, cite, words); if (its.length) return its.map(([from, to]) => text.slice(from, Math.min(to, from + 4000)).trim()).join('\n');
+  const long = words.filter(w => /^\p{L}/u.test(w)); if (long.length < 3) return '';
+  const best = text.split(/(?<=[.!?])\s+/).filter(s => s.length < 600 && near(s, long) > 2).join(' '); return best.length > 200 ? best : '';
+}
+
+function pieces(text, words, most, begins) {
+  if (text.length <= most) return text.trim(); const all = ['']; for (const s of text.split(/(?<=[.;:])\s+/).flatMap(x => x.match(/[^]{1,1200}/g) || [])) { if (all[all.length - 1].length > 500) all.push(''); all[all.length - 1] += s + ' '; }
+  const kept = new Set(begins ? [0] : []); let left = most - (begins ? all[0].length : 0); for (const [i] of all.map((p, i) =>  ([i, near(p, words)])).sort((a, b) => b[1] - a[1] || a[0] - b[0])) if (!kept.has(i) && all[i].length <= left) { kept.add(i); left -= all[i].length; }
+  return [...kept].sort((a, b) => a - b).map((i, n, list) => (n && list[n - 1] !== i - 1 ? '[…] ' : '') + all[i]).join('').trim();
+}
+
+function passages(text, r, most) {
+  const says = [r.title, r.says, r.value].join(' '), words = wordsIn(says), its = stands(text, r.cite, words); if (!its.length) return part(text, r.cite, says) && pieces(text, words, most, false);
+  return its.map(([from, to]) => pieces(text.slice(from, to), words, Math.floor(most / its.length), true)).join('\n\n');
+}
+; self.OLD = { plain, stands, wordsOf, wordsIn, passages }; })()
+;
 var N=Number;
 var BLOCK = /<\/?(?:p|div|h[1-6]|li|[uod]l|dt|dd|table|tr|t[dh]|section|article|header|footer|nav|main|aside|form|blockquote|pre|center|[bh]r|heading|marginalnote|label|historicalnote)\b[^>]*>/gi;
 var lines = t => t.replace(/(?<=\w)[\u2010-\u2015](?=\w)/g, '-').replace(/(?:\. ?){5,}/g, ' ').replace(/[^\S\n]+/g, ' ').replace(/ ?\n\s*/g, '\n').trim();
@@ -910,6 +958,8 @@ function passages(text, r, most) {
 
 ;
 
+async function BRIEF(tags, urls = null) { const o = []; let same = 0; for (const tag of tags) { const r = await LAWOF(tag); if (!r) continue; const now = [], was = []; for (const u of urls || r.urls) { try { const x = await fetch(u), b = new Uint8Array(await x.arrayBuffer()); if (String.fromCharCode(...b.slice(0, 5)) === '%PDF-') { const d = await self.MenchKnowledge.read(Object.assign(new Blob([b]), { name: 'law.pdf' }), self.MenchData); now.push(lines(String(d.text || ''))); was.push(String(d.text || '').replace(/\s+/g, ' ').trim()); } else if (!x.ok) { now.push('HTTP ' + x.status); was.push(''); } else { const k = x.headers.get('content-type') || ''; now.push(wordsOf(b, k)); was.push(OLD.wordsOf(b, k)); } } catch (e) { now.push('ERR ' + e.message); was.push(''); } } const a = now.join('\n'), c = was.join(' '), w = wordsIn([r.title, r.says, r.value].join(' ')), x = stands(a, r.cite, w), y = OLD.stands(c, r.cite, w), f = (t, [i, j], n) => (j - i) + ' ' + t.slice(i, i + n).replace(/\s+/g, ' '), key = (t, l) => l.map(([i]) => t.slice(i, i + 60).replace(/[^\w]/g, '').slice(0, 30)).join('|'); if (x.length && x.length === sectionsOf(r.cite).length && key(a, x) === key(c, y)) { same++; continue; } o.push('## ' + tag + ' | ' + r.cite.slice(-60) + ' | page ' + a.length + ' | now ' + x.length + ' of ' + sectionsOf(r.cite).length + x.map(p => '\n  now ' + f(a, p, 130)).join('') + y.map(p => '\n  was ' + f(c, p, 80)).join('') + (x.length ? '' : '\n  NONE: ' + passages(a, r, 6000).slice(0, 100).replace(/\n/g, '⏎') + ' //// ' + a.slice(0, 100).replace(/\n/g, '⏎'))); await new Promise(r => setTimeout(r, 150)); } return same + ' of ' + tags.length + ' the same and found\n' + o.join('\n'); }
+async function SITE(host) { await LAWOF('x'); return BRIEF([...LAWS].filter(([h, x]) => x.includes('//' + host) && /@LawCitation/.test(x)).map(x => x[0])); }
 var isFile = t => t.startsWith('pdf '), LAWS = null, RAW = '@RAW@';
 async function LAWOF(tag) { LAWS = LAWS || new Map((await (await fetch(RAW + '/out/law.json')).json()).intents.map(i => [i.h, i.text])); const x = LAWS.get(tag); if (!x) return null; const [title, , , ...rest] = x.split('\n'), says = rest.join('\n').split('\n@')[0], at = k => (new RegExp('@' + k + ' (.*)').exec(x) || [])[1] || '', texts = [...x.matchAll(/@LawPageForPrograms (\S+)/g)].map(m => m[1]); return { hashtag: tag, title, says, cite: at('LawCitation'), value: at('LawValue'), urls: texts.length ? texts : [at('LawPage')] }; }
 var KEPTPAGES = new Map(); async function WORDS(u) { if (KEPTPAGES.has(u)) return KEPTPAGES.get(u); const r = await fetch(u), b = new Uint8Array(await r.arrayBuffer()); let t = ''; if (String.fromCharCode(...b.slice(0, 5)) === '%PDF-') { const d = await self.MenchKnowledge.read(Object.assign(new Blob([b]), { name: 'law.pdf' }), self.MenchData); t = lines(String(d.text || '')); } else t = r.ok ? wordsOf(b, r.headers.get('content-type') || '') : 'HTTP ' + r.status; KEPTPAGES.set(u, t); return t; }
