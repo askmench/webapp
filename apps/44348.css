@@ -49,3 +49,8 @@
   .dtl a { padding: 9px 8px 9px 4px; } .dtf { width: 28px; height: 39px; }
 }
 @media print { .dtree { display: none !important; } }
+/* an article that many write together (apps/44348.page.articles.js) */
+.artop { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.arfoot { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin: 4px 0 0; font-size: 13px; }
+.arno { color: var(--warn); }
+.arend { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 18px 0 8px; }

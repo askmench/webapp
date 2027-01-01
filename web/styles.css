@@ -2317,6 +2317,7 @@ body.lit .pagebar i { background: #fff; }
 .aeopt:disabled { opacity: .45; cursor: default; }
 .aedlg textarea.field { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; line-height: 1.5; }
 .aeoffer { flex-wrap: wrap; }
+.prpart { display: block; margin: 2px 0; color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
 .aedlg .say .err { display: block; margin-top: 4px; }
 .ctxu { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 30px; padding: 3px 11px 3px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); font-size: 14px; text-decoration: none; }
 .ctxu:hover { background: var(--soft); }

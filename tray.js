@@ -67,44 +67,32 @@ module.exports = {
     // where a program reads a rule of the law (apps/9347229.check.js)
     { handle: 'LawPageForPrograms', name: 'Official Text for Programs', cover: 'far fa-file-lines', under: [['LawFields', 15]], bio: 'An address at which a program reads the official text {a rule} stands on: one for each of its sections where each has a page of its own, or the text behind a page that builds itself in the browser. People open the official text itself.' },
     { handle: 'LinesOfAPartOfYourDay', name: 'Lines of a Part of Your Day', cover: 'far fa-list', under: [['LoopLimits', 43, '5']], bio: 'How many lines each part of the email of your day shows, before it leads to all of them.' },
-    { handle: 'DaysOfMessagesReadAgain', name: 'Days of {Messages} Read Again', cover: 'far fa-hashtag', under: [['LoopLimits', 52, '45']], bio: 'How many days of {messages} {a loop} that looks for templates reads again, once it went through all there are: what stood alone then may have become one of many.' },
-    // what others propose, for an intent or for an agent (apps/7775451.offers.js), and who makes an agent together (apps/7694826.makers.js)
-    { handle: 'ProposedChange', name: 'Proposed Change', cover: 'far fa-feather', under: [[ID.DATA_TEXT], ['ContextEnds', 35, '1 any']], bio: 'What {an intent} references that proposes something, with why behind it: other words for the {intent} it answers, or one thing more that is to guide {an agent}. Whoever may change that says yes or no to it.' },
-    { handle: 'ProposeAChange', name: 'Propose a Change', cover: 'far fa-feather', under: [[ID.INTENT_DROPDOWN, 15]], bio: 'On {an intent} somebody else wrote: write how it should read, and why. Whoever may change it says yes or no, and every version stays.' },
-    { handle: 'ProposalsOfAMemberAtOnce', name: 'Proposals of {a Member} at Once', cover: 'far fa-feather', under: [['IntentLimits', 80, '5']], bio: 'How many proposals of one {member} may wait at the same {intent} or {agent}.' },
-    { handle: 'ProposalsRead', name: 'Proposals Read', cover: 'far fa-feather', under: [['IntentLimits', 81, '2000']], bio: 'How many proposals are looked through for those that wait, the newest first.' },
-    { handle: 'CharactersInWhyAChangeIsProposed', name: 'Characters in Why a Change Is Proposed', cover: 'far fa-align-left', under: [['IntentLimits', 82, '240']], bio: 'How long the line may be that says why something is proposed.' },
-    { handle: 'MakersOfAnAgent', name: 'Makers of {an Agent}', cover: 'far fa-user-gear', under: [['AgentLimits', 39, '20']], bio: 'How many people can make {an agent} together.' },
-    // a skill as the file other AI agents read (apps/7704290.files.js)
-    { handle: 'TakeASkillOut', name: 'Take It Elsewhere', cover: 'far fa-download', under: [[ID.INTENT_DROPDOWN, 16]], bio: 'On {a skill} or {a rule}: as the file SKILL.md, which Claude, {ChatGPT} and other {AI agents} read. Its folder to keep, its words to copy, and an address for a program.' },
-    { handle: 'PartsOfASkillBroughtIn', name: 'Parts of {a Skill} Brought In', cover: 'far fa-file-lines', under: [['KnowledgeLimits', 60, '12']], bio: 'How many further texts of {a skill} that is brought in from elsewhere are kept, each as {an intent} it leads to.' },
-    { handle: 'SkillsBroughtInAnHour', name: '{Skills} Brought In an Hour', cover: 'far fa-file-import', under: [['KnowledgeLimits', 61, '30']], bio: 'How many {skills} one {member} has read from an address in an hour.' },
-    { handle: 'CharactersOfASkillInOneFile', name: 'Characters of {a Skill} in One File', cover: 'far fa-align-left', under: [['KnowledgeLimits', 62, '16000']], bio: 'How long {a skill} that is taken elsewhere may be before each of its parts is a file of its own.' },
-    // Link Map, and a question with every view on it: both come with the next update, whose files are named by their numbers
-    { handle: 'LinkMap', name: 'Link Map', cover: 'far fa-circle-nodes', bio: 'Who and what stands around any {entity} or {intent}, and why each does. Press one, and it stands in the middle.' },
-    { handle: 'EverySide', name: 'Every Side', cover: 'far fa-scale-balanced', bio: 'For a question that people see differently. An {intent} that references @EverySide shows the views on it side by side, each with who holds it and why, and anybody who may read it can add a view and say which they hold.' },
-    // goals for everyone (apps/9884069.joined.js)
-    { handle: 'DaysOfAGoalForEveryone', name: 'Days of {a Goal} for Everyone', cover: 'far fa-calendar-days', under: [['IntentLimits', 84, '90']], bio: 'In how many days {a goal} for everyone is due for whoever joins it. They can change that day.' },
-    { handle: 'SkillsNamedOfAGoal', name: '{Skills} Named of {a Goal} for Everyone', cover: 'far fa-award', under: [['IntentLimits', 85, '3']], bio: 'How many {skills} are named as what moved {a goal} for everyone most.' },
-    { handle: 'GoalsCountedOfAPattern', name: '{Goals} Counted of One for Everyone', cover: 'far fa-flag', under: [['IntentLimits', 86, '5000']], bio: 'How many of those who joined are counted, the newest first.' },
-    // ask any page: a city, a law, a company or a home answers from the intents that stand on it (apps/7723776.page.ask.js)
-    { handle: 'AskAPage', name: 'Ask This Page', cover: 'far fa-comment', under: [['AICommands', 40], [ID.ENTITY_DROPDOWN, 30], [ID.INTENT_DROPDOWN, 12]], bio: 'Ask a city, a law, a company, a home or any other page. It is answered from the {intents} that stand there, and names each one it goes by. Reference it beside an {entity} or in {a reply}, and {an AI model} of yours answers that way.' },
-    // when an agent speaks up in a conversation of several (apps/3541686.rooms.js)
-    { handle: 'FitBeforeAnAgentSpeaks', name: 'Fit Before {an Agent} Speaks Up', cover: 'far fa-comment-dots', under: [['AgentLimits', 42, '80']], bio: 'How much what is written in {a conversation} of several has to do with the work of {an agent} there before it answers without being named: 100 is one word that no other {agent} has in what it is for.' },
-    // what came of each agent (apps/7694826.results.js), and the order of the agents in Marketplace
-    { handle: 'DaysOfWhatCameOfAnAgent', name: 'Days of What Came of {an Agent}', cover: 'far fa-calendar-days', under: [['AgentLimits', 40, '90']], bio: 'How many days back the answers of {an agent}, and what became of what it proposed, are counted for its page.' },
-    { handle: 'DecisionsBeforeAShareIsSaid', name: 'Decisions Before a Share Is Said', cover: 'far fa-percent', under: [['AgentLimits', 41, '5']], bio: 'How many things {an agent} proposed have to be decided before its page says how many of a hundred went ahead as it wrote them.' },
-    { handle: 'AgentsOrder', name: 'Order of {Agents}', cover: 'far fa-arrow-down-wide-short', under: [['AppsMenus', 34]], bio: 'In which order {Marketplace} lists {agents}.' },
-    { handle: 'AgentsOrderByGroup', name: 'By category', cover: 'far fa-layer-group', under: [['AgentsOrder', 1]], bio: 'Each in its group, as {Mench} lists them.' },
-    { handle: 'AgentsOrderMostAdopted', name: 'Most adopted', cover: 'far fa-user-check', under: [['AgentsOrder', 2]], bio: 'Those first that most people and {spaces} adopted.' },
-    { handle: 'AgentsOrderMostOftenRight', name: 'Most often right', cover: 'far fa-circle-check', under: [['AgentsOrder', 3]], bio: 'Those first whose proposals went ahead most often as they were written.' },
-    { handle: 'AgentsOrderMostGoalsReached', name: 'Most goals reached', cover: 'far fa-bullseye-arrow', under: [['AgentsOrder', 4]], bio: 'Those first with which most {goals} were reached.' },
-    { handle: 'AgentsOrderMostAsked', name: 'Most asked', cover: 'far fa-comments', under: [['AgentsOrder', 5]], bio: 'Those first that answered most in the last months.' },
+    // an article that many write together (apps/44348.articles.js)
+    { handle: 'WrittenTogether', name: 'Article', cover: 'far fa-feather', under: [['PostType', 41]], bio: 'An {intent} that references @WrittenTogether, and on the next line what it is about, is an article that many write: short {intents}, each with the page that says so, and each put right by itself. {Documents} shows it whole.' },
+    { handle: 'WhereItSaysSo', name: 'Where It Says So', cover: 'far fa-link', under: [['WrittenTogether', 1]], bio: 'In a part of an article, with its address behind it: a page on the web that says the same. A part can name several.' },
+    { handle: 'PartOfAnArticle', name: 'Part of an Article', cover: 'far fa-feather', under: [['WrittenTogether', 2]], bio: 'An {intent} that answers an article and references @PartOfAnArticle proposes one thing more for it to say. It waits for the yes of whoever may change the article.' },
+    { handle: 'BeginAnArticle', name: 'Its Article', cover: 'far fa-feather', under: [[ID.ENTITY_DROPDOWN, 32]], bio: 'The article about this {entity}, which everybody who knows something of it can add to. Where there is none yet, it begins one.' },
+    { handle: 'PartsOfAnArticle', name: 'Parts of an Article', cover: 'far fa-feather', under: [['IntentLimits', 92, '60']], bio: 'How many {intents} one article leads to at the most.' },
+    { handle: 'PagesAPartNames', name: 'Pages a Part Names', cover: 'far fa-link', under: [['IntentLimits', 93, '5']], bio: 'How many pages on the web one part of an article can name as where it is from.' },
+    // Every Side: a question people see differently, with the views on it side by side (apps/11716751.js)
+    { handle: 'OneOfTheViews', name: 'One of the Views', cover: 'far fa-comment', under: [['EverySide', 1]], bio: 'An {intent} that answers a question with @EverySide and references @OneOfTheViews is a view on it, and stands beside the others.' },
+    { handle: 'ViewsOnAQuestion', name: 'Views on a Question', cover: 'far fa-scale-balanced', under: [['IntentLimits', 89, '12']], bio: 'How many views can stand side by side on one question with @EverySide.' },
+    { handle: 'PeopleShownOfAView', name: 'People Shown of a View', cover: 'far fa-scale-balanced', under: [['IntentLimits', 90, '6']], bio: 'How many of those who hold a view are shown beside it, those who say why first. The rest are counted.' },
+    { handle: 'CharactersInWhyAViewIsHeld', name: 'Characters in Why a View Is Held', cover: 'far fa-scale-balanced', under: [['IntentLimits', 91, '400']], bio: 'How long the reason may be that somebody gives for the view they hold.' },
+    // Link Map: who and what stands around an entity or an intent, and why (apps/11716750.js)
+    { handle: 'MaySeeLinkMap', name: 'See what stands around something', cover: 'far fa-circle-nodes', under: [['OpenToEveryone', 90]], named: 'LinkMap', bio: 'Open Link Map on any {entity} or {intent}. It shows what the page of that {entity} or {intent} lists to whoever looks, and nothing else.' },
+    { handle: 'ListsOfALinkMap', name: 'Lists of {a Link Map}', cover: 'far fa-circle-nodes', under: [['Menus']], bio: 'Which lists of the page of {an entity} or {an intent} stand around it in {Link Map}, in this order.' },
+    { handle: 'PlacesOnALinkMap', name: 'Places on {a Link Map}', cover: 'far fa-circle-nodes', under: [['IntentLimits', 87, '24']], bio: 'How many {entities} and {intents} stand around the one in the middle of {Link Map}, some of every list.' },
+    { handle: 'PlacesOfOneList', name: 'Places of One List on {a Link Map}', cover: 'far fa-circle-nodes', under: [['IntentLimits', 88, '28']], bio: 'How many stand around the one in the middle of {Link Map} where one list is shown by itself.' },
   ],
   /** @type {any[][]} */ links: [
     // Workload, a tab of Tasks beside its name, over the whole width; and the loops that give cleanings start when days off change
     ['apps', 'Workload'], ['TasksTabs', 'Workload', 3], ['AppsWithTabsBesideTheirName', 'tasks'], ['AppsAsWideAsTheWindow', 'Workload', 5], ['TabsThatStandAlone', 'Workload'], ['AppsWithoutANumber', 'Workload'], ['AppsEveryDay', 'Workload', 6],
     ['WhenDaysOffChange', 'CheckoutCleaningSync', 1], ['WhenDaysOffChange', 'InspectionTasks', 2], ['WhenDaysOffChange', 'LongStayCleanings', 3],
+    // Link Map is an app, opened on an entity or an intent, and an entry of both their menus; Every Side is offered where a new intent is written
+    ['apps', 'LinkMap'], ['AppsOfMench', 'LinkMap', 10], ['AppsWithoutANumber', 'LinkMap', 40], ['AppsThatOpenOnAnEntity', 'LinkMap', 20], ['AppsThatOpenOnAnIntent', 'LinkMap', 20], [ID.ENTITY_DROPDOWN, 'LinkMap', 31], [ID.INTENT_DROPDOWN, 'LinkMap', 13], ['PostType', 'EverySide', 40],
+    // what stands around the middle of Link Map, in this order (apps/11716750.js)
+    ['ListsOfALinkMap', 'Followings', 1], ['ListsOfALinkMap', 'Followers', 2], ['ListsOfALinkMap', 'Mentions', 3], ['ListsOfALinkMap', 'PreviousIntents', 4], ['ListsOfALinkMap', 'NextIntents', 5], ['ListsOfALinkMap', 'posts', 6], ['ListsOfALinkMap', 'users', 7],
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
     ['AppsThatKeepThemselvesCurrent', 'sheet'],
   ],
@@ -148,17 +136,6 @@ module.exports = {
     // what a guest broke is claimed from them (apps/7691979.follows.js)
     // the day a connected browser was last used is kept as a key's is (apps/7722704.js)
     { handle: 'KeyLastUsed', was: 'The day each key a member made for the API, and each connection an agent signed in for, was last used.', now: 'The day each key {a member} made for the API, each connection an agent signed in for, and each browser {a member} connected was last used.' },
-    // people and agents in one conversation (apps/3541686.rooms.js)
-    { intent: 'AnswerAsAnAgent', by: '', was: 'Where goals of @{{agent}} stand among what Mench holds of it,', now: '{{if room}}This is {a conversation} of several: {{room}} are in it beside @{{member}}, and everybody there reads your answer. Answer what is yours to answer, in as few words as do, and leave the rest to whoever it is for. What somebody else there said already you need not say again.{{end}}\n\nWhere {goals} of @{{agent}} stand among what {Mench} holds of it,' },
-    // what others propose, who makes an agent together, and what came of it (apps/7775451.offers.js, apps/7694826.makers.js, apps/7694826.results.js)
-    { intent: 'AskAnAgentOrMakeOneOfYourOwn', was: '- Each part says who wrote it and who improved it,', now: '- Know better? Propose other words for any part of it, or one thing more that should guide it, and say why. Its makers say yes or no, every {version} stays, and what they take says that the idea was yours.\n- Each part says who wrote it and who improved it,' },
-    { intent: 'AskAnAgentOrMakeOneOfYourOwn', was: '- Its page says what it works with and what for:', now: '- Its page says what came of it: how many adopted it, how often it answered, how much of what it proposed went ahead as it wrote it, and which {goals} were reached with it. {Marketplace} can list its {agents} by each of these.\n- Its page says what it works with and what for:' },
-    { intent: 'AskAnAgentOrMakeOneOfYourOwn', was: '- Share it with a project, and its people can ask it too,', now: '- Make it with others. Name its makers, and each of them changes what guides it and answers what others propose. Whom it is shared with and what it spends stays with you.\n- Share it with {a space}, and its people can ask it too,' },
-    { intent: 'OpenTheAppsYouNeed', was: 'What you add is yours at once. Everybody has it once an administrator says yes.', now: 'What you add is yours at once. Everybody has it once {an administrator} says yes.\n- {A skill} that was written elsewhere, in the open format SKILL.md that Claude and {ChatGPT} read, comes in by its file or its address. You read it before it is added. Any {skill} here is taken elsewhere the same way.' },
-    { intent: 'SeeAllThatIsLinked', was: 'Whoever made or runs one chooses which of these lists its page shows.', now: 'Whoever made or runs one chooses which of these lists its page shows. Press Ask on the page of a city, a law, a company or a home, and {an AI model} of yours answers from the {intents} that stand there and names each one.' },
-    { intent: 'ReachWhatYouSetOutToReach', was: '- Share one with everybody, and it stands in Marketplace for anybody to begin with. What they make of it is their own.', now: '- {Goals} for everyone stand in {Marketplace}. Join one with a press, for yourself or for {a space} you run, and you have {a goal} of your own with its numbers. It says how many joined, how far all of them are together and which {skills} moved it most, and never who they are. Share one of yours the same way.' },
-    { intent: 'HaveAnIntentWrittenAgain', was: 'For somebody else\'s intent you offer your version as a reply, and its writer takes from it what they like.', now: 'For somebody else\'s {intent} press Propose a Change in the same menu, and write how it should read and why. Whoever may change it takes all of it, some of it or none, and the new {version} says whose idea it was.' },
-    { intent: 'SeeWhatWaitsForYou', was: 'somebody who asks to join a project you run, an agreement to sign.', now: 'somebody who asks to join {a space} you run, {an agreement} to sign, a change somebody proposes to what you wrote or to {an agent} you make.' },
     // how pay, the fee of Genie and what a rented home leaves are worked out is a line of a skill (sums.js)
     { handle: 'SuperpowerOfErasingOnRequest', was: 'Say yes or no to whoever asks to be erased. After a yes, what they are and wrote here is blanked for good.', now: 'Confirm that whoever asks to be erased is erased. Nobody can refuse it. What they are and wrote here is then blanked for good.' },
     { handle: 'LeftMenuFrameSecondButton', was: 'The button under the big one, for every member who may open its app.', now: 'The button under the big one, for {members} who were given it, as {Superpowers} says.' },
@@ -219,9 +196,6 @@ module.exports = {
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
-    // what a model is told that is asked a page (apps/7723776.page.ask.js)
-    { key: 'AnswerFromWhatStandsOnAPage', by: '', after: 'AnswerAsAnAgent', refs: ['AskAPage'], title: 'Answer from what stands on a page, and name each {intent}', when: 'When a question references @@AskAPage, whoever asks wants what {Mench} holds of the {entity} or the {intent} beside it.',
-      words: 'Answer from the {intents} you are shown about that page, and from its facts.\n\n- After each thing you say, name the {intent} it stands in by its #hashtag, so that it can be opened and put right there. What is a fact of the page itself, say as that.\n- Where two of them disagree, say both, and who wrote each.\n- What does not stand there, say so plainly. Only where it helps, add in a last line what you know yourself, and call it that.\n- A few sentences are enough, unless more is asked for.' },
 
 
     // what is changed shows at once (page/atonce.js, docs/site.md)
@@ -232,32 +206,33 @@ module.exports = {
     // Workload (apps/11662710.js): what it does, for About
     { key: 'SeeWhoHasTooMuchToDo', after: 'SeeWhatEachAppDoes', refs: ['Workload', 'tasks'], title: 'See who has too much to do, and say who is off',
       words: "One line for each person in the {spaces} you run, so you see at once who has too much and who has room.\n\n- A line says how many {tasks} are late, how many are open, and how many hours are due in the next seven days.\n- Each day says how many {tasks} are due and how long they take. A bar shows how full the day is, and it turns red past the hours of a day, @HoursOfWorkADay.\n- Press a person for what stands behind their line, or a day for what is due then. Press {a task} to open it, and give it to somebody else there.\n- Say when somebody is off: from one day to another, or every week on the same day. Everybody says it for themselves, and whoever runs {a space} for its people. Only they and the people of that {space} read it.\n- A cleaning that is due on a day off goes to the next person by itself: somebody else of the same {space}, or whoever cleans another home in that city, whoever has the least to do that day. Take the day off back, and it returns.\n- Whoever runs no {space} sees their own line." },
-    // a skill for each of these goals, which whoever joins one can take on
-    { key: 'AskAfterTheFirstNight', by: '', title: 'Ask after the first night whether anything is missing', words: 'On the morning after {a guest} came in.\n\nSend one short {message}: is everything as you hoped, and is there anything we can put right today? Have what they name put right the same day, and tell them when somebody comes. What is mended while they are there is seldom what they write about afterwards.', refs: ['Skill'] },
-    { key: 'AnswerInTheFirstLine', by: '', title: 'Answer in the first line, and say when the rest comes', words: 'When {a guest} asks something.\n\nSay the answer to what they asked in the first line, in their own language. Where you do not know it yet, say what you will find out and by when, and keep to that. Ask one question back at the most.', refs: ['Skill'] },
-    { key: 'OfferTheNightBetweenTwoStays', by: '', title: 'Offer the single night between two stays to whoever sleeps beside it', words: 'A week before a night that stands alone between two {reservations}.\n\nA single night seldom sells by itself. Offer it to the {guest} before as one night more and to the {guest} after as a night earlier, for less than a usual night, and say until when the offer holds. Whoever takes it first has it. Keep to what the cleaning needs in between.', refs: ['Skill'] },
-    { key: 'InviteBackWhoBookedWithYou', by: '', title: 'Invite back whoever booked with you directly', words: 'A week after such a stay, and again before the same season comes round.\n\nThank them, name one thing of their stay, and give the link to book with you. Write only to somebody who booked with you directly or said that they want to hear from you, and leave out whoever asked you to stop. What the site somebody booked on does not allow, do not do.', refs: ['Skill'] },
-    { key: 'SeeTheHomeBeforeTheGuestDoes', by: '', title: 'See a cleaned home in photos before its {guest} is told to come', words: 'When a cleaning is finished.\n\nAsk whoever cleaned for three photos: the bed, the bathroom and the kitchen. Look whether anything is missing, dirty or broken, and have it put right before the check-in. Tell the {guest} that the home is ready only then.', refs: ['Skill'] },
-    { key: 'BeginARenewalInTime', by: '', title: 'Begin to renew {a license} two months before it ends', words: 'Two months before {a license} ends.\n\nFind out what the city asks for this time, since it may have changed: papers, fees, an inspection. Make {a task} for each with a day, and put the new number into the {listing} on every site the day it comes.', refs: ['Skill'] },
-    // goals for everyone (apps/9884069.joined.js): each is written by the site, and whoever joins one has a goal of their own with these numbers
-    { key: 'RatingOfYourHomes', by: '', title: 'The average rating of your homes', words: '\n@@KeyResults 4.6 → 4.9' },
-    { key: 'ReviewsWithFullMarks', by: '', title: 'Of 100 {reviews}, how many give full marks', words: '\n@@KeyResults 60 → 80 %' },
-    { key: 'RateYourHomesAt49', by: '', title: 'Be rated 4.9 by your {guests}', words: '{Guests} look at the {rating} before they read a word of yours.', refs: ['Goals'], leads: ['RatingOfYourHomes', 'ReviewsWithFullMarks', 'AskAfterTheFirstNight', 'NeverAskForAReviewForAFavour'] },
-    { key: 'MinutesUntilAGuestIsAnswered', by: '', title: 'Minutes until {a guest} is answered, on average', words: '\n@@KeyResults 60 → 15' },
-    { key: 'MessagesAnsweredFromYourSkills', by: '', title: 'Of 100 {messages}, how many your {skills} answer', words: '\n@@KeyResults 0 → 70 %' },
-    { key: 'AnswerEveryGuestInAQuarterOfAnHour', by: '', title: 'Answer every {guest} within a quarter of an hour', words: 'Whoever asks first books first. A quick answer wins the booking before the stay, and saves the {review} during it.', refs: ['Goals'], leads: ['MinutesUntilAGuestIsAnswered', 'MessagesAnsweredFromYourSkills', 'AnswerInTheFirstLine', 'NeverPromiseOrRefuseMoney'] },
-    { key: 'NightsBookedInTheNext30Days', by: '', title: 'Of 100 nights in the next 30 days, how many are booked', words: '\n@@KeyResults 65 → 85 %' },
-    { key: 'SingleNightsLeftBetweenStays', by: '', title: 'Single nights left free between two stays in a month', words: '\n@@KeyResults 10 → 2' },
-    { key: 'Fill85Of100Nights', by: '', title: 'Fill 85 of 100 nights', words: 'An empty night earns nothing and never comes back.', refs: ['Goals'], leads: ['NightsBookedInTheNext30Days', 'SingleNightsLeftBetweenStays', 'OfferTheNightBetweenTwoStays'] },
-    { key: 'BookingsThatComeDirect', by: '', title: 'Of 100 bookings, how many come to you direct', words: '\n@@KeyResults 5 → 25 %' },
-    { key: 'GuestsWhoCameBack', by: '', title: 'Of 100 {guests}, how many came back', words: '\n@@KeyResults 5 → 15 %' },
-    { key: 'WinAQuarterOfYourBookingsDirect', by: '', title: 'Win a quarter of your bookings direct', words: 'What a booking site keeps of a stay stays with you, and the {guest} is yours to invite again.', refs: ['Goals'], leads: ['BookingsThatComeDirect', 'GuestsWhoCameBack', 'InviteBackWhoBookedWithYou'] },
-    { key: 'CleaningsFinishedBeforeCheckIn', by: '', title: 'Of 100 cleanings, how many are finished before the check-in', words: '\n@@KeyResults 90 → 100 %' },
-    { key: 'HomesFoundDirtyOrBroken', by: '', title: 'Times in a month {a guest} finds something dirty or broken', words: '\n@@KeyResults 10 → 2' },
-    { key: 'HaveEveryHomeReadyBeforeItsGuest', by: '', title: 'Have every home ready before its {guest} comes', words: 'The first hour decides the {review}.', refs: ['Goals'], leads: ['CleaningsFinishedBeforeCheckIn', 'HomesFoundDirtyOrBroken', 'SeeTheHomeBeforeTheGuestDoes'] },
-    { key: 'HomesWithALicenseThatHolds', by: '', title: 'Of 100 homes, how many have a {license} that holds today', words: '\n@@KeyResults 80 → 100 %' },
-    { key: 'LicensesRenewedAMonthEarly', by: '', title: 'Of 100 {licenses}, how many are renewed a month before they end', words: '\n@@KeyResults 0 → 100 %' },
-    { key: 'KeepALicenseForEveryHome', by: '', title: 'Keep a {license} that holds for every home', words: 'Where the law asks for one, a home without it can be taken off the booking sites, with every stay it has.', refs: ['Goals'], leads: ['HomesWithALicenseThatHolds', 'LicensesRenewedAMonthEarly', 'BeginARenewalInTime'] },
+    // what these three are for, under the apps (apps/11716750.js, apps/11716751.js, apps/44348.articles.js)
+    { key: 'SeeWhatStandsAroundAnything', title: 'See what stands around anything, and why', refs: ['LinkMap'], after: 'WriteReadAndFindWhatMatters',
+      words: ['{Link Map} lays one {entity} or {intent} in the middle, and around it who and what is linked to it.',
+        '',
+        '- Open it from the three dots of any {entity} or {intent}. Opened with nothing chosen, it begins with you.',
+        '- Each list of its page has a color of its own: what it stands under, what stands under it, the {intents} that reference it, what comes before it and after. Under a name stands why it is there, as the link says it.',
+        '- Press one, and it stands in the middle. Where you came from stands above the map, and the way back leads there.',
+        '- Dotted lines join those around it that are linked to one another. Point at one, and its own lines stand out.',
+        '- Press a list to see that one alone. Below the map all of it stands once more in words, each with the way to its page.',
+        '- It shows what the page of that {entity} or {intent} shows you, and nothing else.'].join('\n') },
+    { key: 'SeeEverySideOfAQuestion', title: 'See every side of a question', refs: ['EverySide'], after: 'WriteReadAndFindWhatMatters',
+      words: ['Where people see a thing differently, reference @@EverySide in the question. The views on it then stand side by side.',
+        '',
+        '- Each view says what it is, what speaks for it, and who holds it and why.',
+        '- Whoever may read the question adds a view, or says which one they hold, with a reason or without. You hold one view on a question at a time, and can change it or let go of it.',
+        '- Who holds which view, and why, is there for everybody who may read the question. It says so before you press.',
+        '- {Mench} says of no view that it is right. The one most people hold stands first.',
+        '- A view is {an intent} like any other: it is answered, saved and shared as one.'].join('\n') },
+    { key: 'WriteAnArticleTogether', title: 'Write an article together, part by part', refs: ['WrittenTogether'], after: 'WriteReadAndFindWhatMatters',
+      words: ['An article is about a city, a law, a company or anything else, and everybody who knows something of it can add to it.',
+        '',
+        '- Choose Its Article in the three dots of {an entity}. It opens the article there is, or begins one. None is begun about a person.',
+        '- An article is made of short {intents}. Each says one thing, names the pages on the web that say so, and shows who wrote it. One that names none says that too, so somebody can find it.',
+        '- Where a part is wrong, press Put it right and write how it should read. Whoever keeps the article says yes or no. What you wrote yourself you change at once.',
+        '- At its end you propose one thing more for it to say. With a yes it stands in the article, with your name.',
+        '- The page of the {entity} leads to its article, and {an AI model} that is asked about that {entity} reads it there.',
+        '- {Documents} shows it whole, with the tree of its parts beside it.'].join('\n') },
     { key: 'BeginTheTasksOfAgents', by: '', after: 'WatchWhatMenchDoesByItself', title: 'Begin the {tasks} that {agents} were given', words: '{A task} that was given to {an agent} is begun by it once its day has come and everything under it is done. Most are begun the moment that happens. This looks for those that were not: one that was not to be started before today, and one the site was updated in the middle of.\n\n@@Loops 600\n@@JobTasksOfAgents\n@@tasks' },
   ]
 };

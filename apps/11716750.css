@@ -1,0 +1,31 @@
+/* Link Map (apps/11716750.page.js). What Mench is, in full: https://mench.com/about */
+.lkmpage { padding: 0 16px 24px; }
+.lkmfind { display: flex; gap: 8px; margin: 12px 0; }
+.lkmfind .field { flex: 1; min-width: 0; }
+.lkmway, .lkmsay { margin: 0 0 10px; }
+.lkmway a { color: inherit; }
+.lkmkinds { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.lkmkinds .pfchip { display: inline-flex; align-items: center; gap: 6px; }
+.lkmdot { width: 9px; height: 9px; border-radius: 50%; background: var(--tone); }
+.lkmbox { position: relative; width: 100%; margin: 0 0 18px; overflow: hidden; }
+.lkmbox svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lkml { stroke: var(--tone); stroke-width: 1.5; opacity: .55; }
+.lkmt { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 4; opacity: .5; }
+.lkmn { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 116px; transform: translate(-50%, -50%); color: var(--ink); text-decoration: none; text-align: center; font-size: 12px; line-height: 1.25; }
+.lkmn > :first-child { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--tone); background-color: var(--bg); }
+.lkmn b { max-width: 100%; margin-top: 5px; padding: 0 4px; border-radius: 5px; background: var(--bg); font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.lkmn small { max-width: 100%; padding: 0 4px; border-radius: 5px; background: var(--bg); color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lkmn:hover b, .lkmn:focus-visible b { text-decoration: underline; }
+.lkmi { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: var(--soft); color: var(--muted); font-size: 16px; font-weight: 700; }
+.lkmi :is(i, svg) { width: 14px; height: 14px; font-size: 14px; }
+.lkmmid { z-index: 2; width: 150px; font-size: 14px; }
+.lkmmid > :first-child { transform: scale(1.35); margin-bottom: 6px; box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--ink); }
+.lkmlit .lkmn[data-lkmk]:not(.on), .lkmlit line:not(.on) { opacity: .25; }
+.lkmlit line.on { opacity: 1; stroke-width: 2.5; }
+.lkmlist { list-style: none; margin: 0 0 8px; padding: 0; columns: 320px auto; column-gap: 24px; }
+.lkmlist li { display: flex; align-items: center; gap: 10px; padding: 7px 0; break-inside: avoid; }
+.lkmlist li > span:not(.lkmi):not(.av) { flex: 1; min-width: 0; }
+.lkmlist li a:not(.ins) { color: var(--ink); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.lkmlist li a:not(.ins):hover { text-decoration: underline; }
+.lkmlist small { display: block; overflow-wrap: anywhere; }
+@media (max-width: 620px) { .lkmn { width: 82px; font-size: 11px; } .lkmn small { font-size: 10px; } .lkmmid { width: 104px; font-size: 12px; } }

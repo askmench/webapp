@@ -25,6 +25,7 @@
       const t = line.trim(), m = /^@([A-Za-z0-9_.]+)(?:\s+(\S[\s\S]*))?$/.exec(t), s = m && known.has('@' + m[1]) && !isFile.has(docKey(m[1])) ? d.entities[docKey(m[1])] : null;
       if (leads.has(docKey(t))) continue;                    // it stands below, under a heading of its own
       if (!s) { if (!t && (chips.length || rows.length)) continue; if (chips.length || rows.length) flush(); words.push(line); continue; }
+      if (d.article && [d.article.mark, d.article.source, ...(p.depth || m[2] ? [] : d.article.about.map(u => u.handle))].some(h => docKey(h) === docKey(s.handle))) continue;      // an article says over it what it is about, and under each part where that is from (apps/44348.page.articles.js)
       if (d.mark && p.lists && docKey(s.handle) === docKey(d.mark)) continue;      // it asked for the lists, and they are there
       const name = '<a class="at ref" href="/@' + esc(s.handle) + '">@' + esc(s.handle) + '</a>', list = p.lists && !m[2] ? p.lists[docKey(s.handle)] : null;
       if (list) { flush(); out.push('<p class="drefs">' + chip(s, name) + '</p>' + docList(docKey(p.hashtag) + ':' + docKey(s.handle), list)); continue; }
@@ -60,9 +61,9 @@
       + d.intents.map(p => {
         if (p.closed) return '<section class="d' + Math.min(p.depth, 3) + '" data-dintentof="' + esc(docKey(p.hashtag)) + '"><p class="hint">' + icon('lock') + ' ' + Hx('SayIsLimited05yz', "#{} is limited.", esc(p.hashtag)) + '</p></section>';
         const body = docBody(p, d), h = 'h' + Math.min(p.depth + 2, 5);
-        return '<section class="d' + Math.min(p.depth, 3) + '" data-dintentof="' + esc(docKey(p.hashtag)) + '"><' + h + '>' + '<a href="/' + esc(p.hashtag) + '">' + titleOf(p).replace(/<\/?a\b[^>]*>/g, '') + '</a>' + '</' + h + '>' + body.html + mediaOf(p, body.media)
+        return '<section class="d' + Math.min(p.depth, 3) + '" data-dintentof="' + esc(docKey(p.hashtag)) + '"><' + h + '>' + '<a href="/' + esc(p.hashtag) + '">' + titleOf(p).replace(/<\/?a\b[^>]*>/g, '') + '</a>' + '</' + h + '>' + (d.article && !p.depth ? artTop(d) : '') + body.html + mediaOf(p, body.media) + (d.article && p.depth ? artFoot(p, d) : '')
           + (!p.depth && many ? '<ul class="dways">' + ways.map(w => '<li>' + docGo(w, '<b>' + titleOf(w).replace(/<\/?a\b[^>]*>/g, '') + '</b><span>' + esc(docFirst(w)) + '</span>') + '</li>').join('') + '</ul>' : '') + '</section>';
-      }).join('') + (d.more ? '<p class="hint">' + Hx('SayTheTreeGoesOnBeyondWhatIsShownHere9cym', "The tree goes on beyond what is shown here.") + '</p>' : '') + '</article></div>';
+      }).join('') + (d.more ? '<p class="hint">' + Hx('SayTheTreeGoesOnBeyondWhatIsShownHere9cym', "The tree goes on beyond what is shown here.") + '</p>' : '') + (d.article ? artEnd(d) : '') + '</article></div>';
   };
 
   /* ---------- the tree beside it ---------- */

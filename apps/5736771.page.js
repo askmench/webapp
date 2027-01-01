@@ -13,10 +13,10 @@
     if (p.hashtag && p.hashtag !== tag && p.hashtag.toLowerCase() === tag.toLowerCase()) history.replaceState(null, '', '/' + p.hashtag + location.search + location.hash);      // the address is spelled as Mench spells the hashtag
     if (p.locked) return head('#' + p.hashtag, true) + '<div class="empty">' + icon('lock') + '<b>' + Hx('SayIsLimited6huj', "#{} is limited", esc(p.hashtag)) + '</b>' + (ME ? whenOpen(p) : Hx('SaySignInToSeeWhetherItIsOpenToYou7t2k', "Sign in to see whether it is open to you.") + '<br><br><a class="btn" href="' + esc(loginFor()) + '">' + Hx('SaySignIn', "Sign in") + '</a>') + '</div>';
     // what other apps show of it comes before it is drawn, where it has any: its agreement, the story it tells, how it runs, its Context (page/bring.js)
-    const context = p.list.shape === 'context', loops = loopOf(p), [agreed, told, story, runs, tab] = await Promise.all([p.agreement ? late('agrBar', p) : '', p.story ? late('storyWords', p) : {}, p.story ? late('storyBar', p) : '', loops ? late('loopAt', p) : '', context ? late('ctxTab', '#' + p.hashtag) : '']);
+    const context = p.list.shape === 'context', loops = loopOf(p), [agreed, told, story, runs, tab] = await Promise.all([p.agreement ? late('agrBar', p) : '', p.story ? late('storyWords', p) : p.sides ? late('sidesWords', p) : {}, p.story ? late('storyBar', p) : p.sides ? late('sidesBar', p) : '', loops ? late('loopAt', p) : '', context ? late('ctxTab', '#' + p.hashtag) : '']);
     // a question's intents are its answers: each has a press that chooses it, beside what it says
     const choice = !p.poll && (p.input === 'single' || p.input === 'multi'), chooses = x => '<a class="btn small line embpick" href="/' + esc(x.hashtag) + '" data-focus="' + esc(p.hashtag) + '" data-pick-first="' + esc(x.hashtag) + '">' + Hx('SayChoose', "Choose") + '</a>';
-    const body = bodyOf(p.story ? { ...p, embeds: undefined } : p, { most: Infinity, each: EMB_PAGE, ...told, ...(choice && p.opens !== 'steps' ? { pick: chooses } : {}) });
+    const body = bodyOf(p.story || p.sides ? { ...p, embeds: undefined } : p, { most: Infinity, each: EMB_PAGE, ...told, ...(choice && p.opens !== 'steps' ? { pick: chooses } : {}) });
     transFor = p;
     const next = p.nexts[0];
     document.title = (p.title || '#' + p.hashtag) + ' | ' + SITE.name;

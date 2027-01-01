@@ -6,7 +6,7 @@ const answersOf = require('./6016312.answers'), known = require('./5736774.facts
 
 const SHOWS = require('../numbers')({ order: 'EntitiesSortedByHand' });
 const WAIT = 250;                                            // how long a page waits for the numbers that take long to count, all of them together, in milliseconds
-module.exports = ({ listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu, CARD, COUNTS_ONLY, EVERY_LIST, EMAIL, FILE_SEEN, GRANTED, BROUGHT_IN, IMPORTED, LEGEND, LIMITS, NOISE, OPEN, PHONE, T, erasable = async () => false,
+module.exports = ({ articleOf = async () => null, listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu, CARD, COUNTS_ONLY, EVERY_LIST, EMAIL, FILE_SEEN, GRANTED, BROUGHT_IN, IMPORTED, LEGEND, LIMITS, NOISE, OPEN, PHONE, T, erasable = async () => false,
   TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue, importedNames,
   legend, linkValues, listedPrivate, lookup, merging, named, ownContact, pms, portfolio, present, privateFields, privateValues,
   q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, viewless, websiteOf }) => {
@@ -126,7 +126,7 @@ module.exports = ({ listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu, CARD, C
     const out = { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', bio: u.bio || '', own, tab: now ? now.key : '', first: first ? first.key : '', asked: !!now && isAsked(now) || undefined, tabs, shape: '', intents: [], rows: [], more: null, only: null };
     if (empty.length && !paging) out.empty = empty.filter(e => !tabs.some(t => t.id === e.id)).map(e => ({ key: e.handle, name: e.name, cover: e.cover }));
     if (!paging && !lone && !numbers) {                                                        // what the page shows beside the list, asked all at once
-      const [contact, files, aiState, around, website, lv, isPms, people, shut, erases, said] = await Promise.all([
+      const [contact, files, aiState, around, website, lv, isPms, people, shut, erases, article, said] = await Promise.all([
         own ? ownContact(Number(u.id)) : null,                                        // opened for the member themselves, never for anyone else
         filesAmong([Number(u.id)]),                                                   // an entity that stands for a photo or a video shows it
         ai.stateOf(me, u.id),                                                         // an AI app: whether this member is connected to it. Never the key
@@ -137,6 +137,7 @@ module.exports = ({ listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu, CARD, C
         realPeople([u.id]).catch(() => null),                                         // a person: their points are asked for once the page is drawn
         ai.retired.said(Number(u.id)).catch(() => null),
         !own && may(me, 'MayEraseEntities') ? erasable(Number(u.id)).catch(() => false) : false,
+        articleOf(Number(u.id)).catch(() => null),                                     // the article that is written together about it (apps/44348.articles.js)
         closed ? null : known.of(q, Number(u.id)).catch(() => null)]);                            // an AI model with a last day: when, and who answers in its place
       if (own) out.contact = contact;
       out.made = !!mine && Number(u.creator) === mine && !own;                        // the reader wrote this entity (a photo they sent): they are offered to remove it
@@ -147,7 +148,7 @@ module.exports = ({ listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu, CARD, C
       out.social = around;
       if (people && people.human.has(Number(u.id))) out.person = true;
       if (said && said.where.length) out.where = said.where; const called = async id => ((await pageMenu.offers('entity')).find(e => e.id === id) || { handle: '' }).handle; if (said && said.facts.length) { out.facts = said.facts; if (said.facts.some(f => f.n)) out.factsIn = await called(LEGEND.followings); } if (said && said.others.length) out.others = { list: said.others, tab: await called(LEGEND.followers) };      // where it is, and what anybody may read of it
-      out.website = website || undefined;
+      out.website = website || undefined; if (article) out.article = article.tag;
       if (mine) out.linkValues = lv || undefined;
       if (isPms) out.pms = true;
       if (shut) out.shut = shut;
@@ -264,5 +265,12 @@ module.exports = ({ listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu, CARD, C
     const all = may(me, 'MayReadPrivateValues'), mine = Number(me.id), keepers = all ? [] : [mine, ...(await portfolio.keepersOf(me).catch(() => [])).map(Number)], among = list => `'{${[...list].map(Number).join(',')}}'::bigint[]`;
     return `(l.entity_type <> ${Number(social.TYPE.follow)} AND ((l.entity_in IN (${Number(EMAIL)}, ${Number(PHONE)})${all ? '' : ` AND (l.entity_out = ${mine} OR EXISTS (SELECT 1 FROM mench.active_entities own WHERE own.id = l.entity_out AND own.entity_creator = ${mine}))`}) OR (l.entity_in = ANY(${among(privateValues.imported)})${all ? '' : ` AND l.entity_creator = ANY(${among(keepers)})`})))`;
   }
-  return { entity };
+  // Which of these entities are tied to one another, as [the one over it, the one under it], by the links their pages list to this reader and by no other: the rule above, for several at once. Link Map asks it
+  async function tied(ids, me) {
+    const personal = may(me, 'MayReadPrivateValues'), mine = me ? Number(me.id) : 0, reads = personal ? null : me ? [mine, ...(await portfolio.keepersOf(me).catch(() => []))].map(Number) : [], HIDE = await hiddenTypes(), shut = await listedPrivate(); await spaces.now();
+    const READS = `'{${(reads || []).join(',')}}'::bigint[]`, KEPT = a => `(${a}.entity_creator <> ALL(${READS}) AND ${BROUGHT_IN(a)})`, types = (await sideTypes(LEGEND.followers)).filter(t => personal || !HIDE.has(t)); if (ids.length < 2 || !types.length) return [];
+    const rows = await mench.links(q, { with: { u: 'entity_in' }, entity_in: ids, entity_out: ids, entity_type: types, alone: true, if: `l.entity_in <> ALL('{${[...shut].join(',')}}'::bigint[])${personal ? '' : ` AND NOT ${spaces.UNTOLD('l', mine)}`}${reads ? ` AND (l.entity_creator = ANY(${READS}) OR NOT (${KEPT('u')} OR EXISTS (SELECT 1 FROM mench.active_entities o WHERE o.id = l.entity_out AND ${KEPT('o')})))` : ''}` }, 'DISTINCT l.entity_in AS a, l.entity_out AS b');
+    return rows.map(r => [Number(r.a), Number(r.b)]);
+  }
+  return { entity, tied };
 };

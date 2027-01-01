@@ -33,7 +33,7 @@
   }
   // The entries that open a window of an app's own, each with the function that opens it: it is handed the handle or the hashtag the window is about, the entry, and what the dropdown stands on. Its code comes
   // as the dropdown opens (openDd, page/managing.js), so that a press finds it there
-  const OPENS = { loginAs: 'loginAsAsk', erase: 'eraseOpen', editEntity: 'entityEdit', linkValues: 'linkValuesOpen', mergeEntities: 'mergeOpen', sortFollowers: 'sortFollowers', treeMap: 'treeMap', toList: 'toListOpen', aiEdit: 'aiEditOpen', versions: 'versionsOpen', propose: 'proposeOpen', skillFile: 'skOut', askPage: 'askPageOpen', aiSources: 'aiEntitiesOpen', addContext: 'addContextOpen', pageMenu: 'pageMenuOpen' };
+  const OPENS = { articleBegin: 'articleBegin', loginAs: 'loginAsAsk', erase: 'eraseOpen', editEntity: 'entityEdit', linkValues: 'linkValuesOpen', mergeEntities: 'mergeOpen', sortFollowers: 'sortFollowers', treeMap: 'treeMap', toList: 'toListOpen', aiEdit: 'aiEditOpen', versions: 'versionsOpen', propose: 'proposeOpen', skillFile: 'skOut', askPage: 'askPageOpen', aiSources: 'aiEntitiesOpen', addContext: 'addContextOpen', pageMenu: 'pageMenuOpen' };
   act = windowOnce(act, does => does === 'editEntity' || does === 'removeEntity' || does === 'removeIntent');      // these read before their window opens (page/onewindow.js)
   async function act(does, c) {
     if (does === 'copyHandle') return copyText('@' + String(c.entity).replace(/^@/, ''));
@@ -63,6 +63,7 @@
     }
     if (does === 'massEditor') { sel.on = true; sel.kind = ''; sel.items.clear(); selBar(); return toast(Tx('SayPickRowsThenChooseWhatToDoWithThem3xz4', "Pick rows, then choose what to do with them")); }
     if (does === 'history') return go(appOn('history', c.link || c.intent || '@' + c.entity));
+    if (does === 'linkMap') return go(appOn('linkmap', c.intent || '@' + c.entity));
     const entry = entryOf(c.k, does);
     try {
       if (OPENS[does]) return await late(OPENS[does], String(c.entity || c.intent).replace(/^[@#]/, ''), entry, c);

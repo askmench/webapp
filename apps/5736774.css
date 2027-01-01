@@ -36,3 +36,5 @@
 .vsite:hover span { text-decoration: underline; }
 .vsite .ic, .vsite i { width: 14px; height: 14px; font-size: 14px; }
 .prof p.dim a { color: var(--blue); text-decoration: none; }
+/* the way to the article about it (apps/44348.articles.js) */
+.varticle { margin: 12px 16px 4px; }
