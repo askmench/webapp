@@ -46,7 +46,7 @@ module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
     // the names in an intent with no @ before them, found while it is written (apps/44403.names.js): which kinds of entity are found so, what a member said no to, and the numbers of the rule
-    { handle: 'FoundAsItIsTyped', name: 'Found as It Is Typed', cover: 'far fa-at', named: 'Entities', bio: 'The kinds of {entities} whose names are found in {an intent} while it is written, with no @ before them: companies, places, and whatever else has a name of its own. Place a kind here, and its names are offered. Take it away, and each of them has to be typed with an @. A link that says 2 counts the lists under it too.' },
+    { handle: 'FoundAsItIsTyped', name: 'Found as It Is Typed', cover: 'far fa-at', named: 'users', bio: 'The kinds of {entities} whose names are found in {an intent} while it is written, with no @ before them: companies, places, and whatever else has a name of its own. Place a kind here, and its names are offered. Take it away, and each of them has to be typed with an @. A link that says 2 counts the lists under it too.' },
     { handle: 'WordsThatStayWords', name: 'Words That Stay Words', cover: 'far fa-at', under: [['PrivateValues']], named: 'FoundAsItIsTyped', bio: 'The words you said no to when {Mench} offered {an entity} for them. It does not offer one for them again.' },
     { handle: 'NamesFoundInAnIntent', name: 'Names Found in {an Intent}', cover: 'far fa-at', under: [['IntentLimits', 70, '12']], bio: 'How many names with no @ are offered at once while {an intent} is written.' },
     { handle: 'ShareOfCapitalsInAName', name: 'Share of Capitals in a Name', cover: 'far fa-at', under: [['IntentLimits', 71, '60']], bio: 'A word that has a capital in the middle of a sentence so many times out of a hundred is a name, and not a word like any other.' },
@@ -139,7 +139,10 @@ module.exports = {
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
     ['AppsThatKeepThemselvesCurrent', 'sheet'],
   ],
-  /** @type {any[][]} */ named: [],
+  /** @type {any[][]} */ named: [
+    // the list of Entities was born @users
+    ['users', 'FoundAsItIsTyped']
+  ],
   /** @type {any[][]} */ blocked: [
     // the plus menu of New offers the marks there is a use for. What does no more than a plain name, and what a press writes by itself, is read as ever where it is typed, and not offered
     ['NewNoteToSource', 3484644], ['NewNoteToSource', 3464720], ['NewNoteToSource', 41949], ['NewNoteToSource', 26600], ['NewNoteToSource', 10573], ['NewNoteToSource', 26599],
