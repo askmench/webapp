@@ -11,5 +11,3 @@ Guest Care, a tab of Reservations, says who of your guests needs somebody, and k
 - What you write down is kept to the project that looks after the home.
 
 #TakeCareOfEveryGuest @GuestCare @Reservations
-
-Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.

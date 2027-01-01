@@ -286,7 +286,7 @@ A guest finds a home as it was cleaned last. So the server looks for every clean
 
 ### Tell a project of the tasks nobody took
 
-A task that is given to a project and to nobody in it waits for whoever takes it. When one starts soon and nobody has, the agent of the site tells everybody in that project: by email, on the phone or computer they chose, and in Messages, with a button to take it. @HoursBeforeAFreeTaskIsTold says how long before, and nobody is told at night. It is the same agent that welcomes them on that site. Where the site chose none, nobody is told.
+A task that is given to a project and to nobody in it waits for whoever takes it. When one starts soon and nobody has, the agent of the site tells everybody in that project: by email, by text where they keep a phone number, on the phone or computer they chose, and in Messages, with a button to take it. @HoursBeforeAFreeTaskIsTold says how long before, and nobody is told at night. It is the same agent that welcomes them on that site. Where the site chose none, nobody is told.
 
 - @Loops 300
 
@@ -323,6 +323,14 @@ A task that was given to an agent is begun by it once its day has come and every
 - @Loops 600
 
 #BeginTheTasksOfAgents @JobTasksOfAgents
+
+### Tell whoever an alert names what happened
+
+What guests write and answers that wait are looked at every two minutes, payments and ratings every ten. What is new since an alert last spoke is said to whoever it names, by email, as a notification, by text or in Slack, and never twice. Alerts are written in @Alerts.
+
+- @Loops 120
+
+#TellWhoeverAnAlertNames @JobAlerts
 
 ## Look at what was reported
 

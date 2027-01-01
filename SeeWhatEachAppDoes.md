@@ -2590,7 +2590,7 @@ A guest finds a home as it was cleaned last. So the server looks for every clean
 
 #### Tell a project of the tasks nobody took
 
-A task that is given to a project and to nobody in it waits for whoever takes it. When one starts soon and nobody has, the agent of the site tells everybody in that project: by email, on the phone or computer they chose, and in Messages, with a button to take it. @HoursBeforeAFreeTaskIsTold says how long before, and nobody is told at night. It is the same agent that welcomes them on that site. Where the site chose none, nobody is told.
+A task that is given to a project and to nobody in it waits for whoever takes it. When one starts soon and nobody has, the agent of the site tells everybody in that project: by email, by text where they keep a phone number, on the phone or computer they chose, and in Messages, with a button to take it. @HoursBeforeAFreeTaskIsTold says how long before, and nobody is told at night. It is the same agent that welcomes them on that site. Where the site chose none, nobody is told.
 
 - @Loops 300
 
@@ -2627,6 +2627,14 @@ A task that was given to an agent is begun by it once its day has come and every
 - @Loops 600
 
 #BeginTheTasksOfAgents @JobTasksOfAgents
+
+#### Tell whoever an alert names what happened
+
+What guests write and answers that wait are looked at every two minutes, payments and ratings every ten. What is new since an alert last spoke is said to whoever it names, by email, as a notification, by text or in Slack, and never twice. Alerts are written in @Alerts.
+
+- @Loops 120
+
+#TellWhoeverAnAlertNames @JobAlerts
 
 ### Look at what was reported
 
@@ -2677,5 +2685,18 @@ Guest Care, a tab of Reservations, says who of your guests needs somebody, and k
 - What you write down is kept to the project that looks after the home.
 
 #TakeCareOfEveryGuest @GuestCare @Reservations
+
+## Hear of what happens in your homes, and answer where you are
+
+In Alerts, whoever runs a project says who hears of what, and how.
+
+- **What**: a booking nobody paid for, a payout that is late, a home whose rating is low, a guest who writes that something is wrong, or an answer of Genie AI that waits for a yes.
+- **Who**: anybody in the project. What a stay earns is said to those who run the project alone.
+- **How**: by email, by a notification, by text, or in a channel in Slack.
+- In Slack, an answer that waits comes with what the guest wrote and three buttons: Yes sends it, No leaves it, and Change lets you write another. A booking nobody paid for asks whether its nights are to be free again. Whoever presses needs the same email address on Mench, and it is done as them.
+- Each thing is said once. Press Try it to see how an alert arrives.
+- To use Slack, connect it in Connectors and share the connection with your project.
+
+#HearOfWhatHappensInYourHomes @Alerts
 
 Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.
