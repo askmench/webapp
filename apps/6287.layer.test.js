@@ -92,7 +92,8 @@ const tick = ms => new Promise(done => setTimeout(done, ms));
 
   await test('what was done at a moment that has passed carries it, with its app or without, until that work has ended', async () => {
     const { pool, sent } = fakePool(), at = '2026-12-31T17:00:00.000Z', left = []; L.track(pool);
-    await L.when(at, 5, async () => { await pool.query('SELECT mench.append($1, $2, $3)'); assert.deepStrictEqual([L.now(), L.moment()], [5, at]); setTimeout(() => left.push(L.moment()), 3); await tick(1); });
+    let ended = () => {}; const over = new Promise(r => { ended = r; });      // (what it leaves running goes on once it has ended, and not after some milliseconds: a busy machine is late)
+    await L.when(at, 5, async () => { await pool.query('SELECT mench.append($1, $2, $3)'); assert.deepStrictEqual([L.now(), L.moment()], [5, at]); over.then(() => left.push(L.moment())); await tick(1); }); ended();
     await L.when(new Date(at), 0, () => pool.query('SELECT mench.append($1, $2, $3)')); await assert.rejects(L.when('not a time', 5, async () => {}), RangeError); await tick(6);
     assert.deepStrictEqual(sent.map(x => x[1]), ["SELECT mench.append_at('2026-12-31T17:00:00.000Z', 5, $1, $2, $3)", "SELECT mench.append_at('2026-12-31T17:00:00.000Z', NULL, $1, $2, $3)"]); assert.ok(left[0] > at && L.moment() > at, 'what it leaves running is of now');
   });
