@@ -44,19 +44,20 @@ const gathered = (items, how, known) => { const g = gather(how, known); items.fo
 const single = w => w.toLowerCase().replace(/[^a-z]/g, '').replace(/ies$/, 'y').replace(/(ch|sh|x|ss)es$/, '$1').replace(/([^s])s$/, '$1');
 /** the words of a name, each in the singular @param {string} s */
 const words = s => s.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[^A-Za-z]+/).map(single).filter(Boolean);
-/** Of which kind a thing is by its name: the number of the only kind whose name stands in it, from 1 on, and 0 where none does, or several. A kind may have two names: "Contacts and Customers"
+/** Of which kind a thing is by its name: the number of the kind whose name it ends with, from 1 on, and 0 where that is none, or where the name of another stands in it too: a table booking is a booking. A kind may have two names: "Contacts and Customers"
     @param {string[]} kinds @returns {(title: string) => number} */
 function naming(kinds) {
   const names = kinds.flatMap((k, i) => k.split(/\s*(?:,|&|\band\b)\s*/).map(n => ({ i, w: words(n) })).filter(n => n.w.length));
   return title => { const ws = words(String(title || '')), hits = []; for (const n of names) for (let a = 0; a + n.w.length <= ws.length; a++) if (n.w.every((w, j) => ws[a + j] === w)) hits.push({ i: n.i, a, end: a + n.w.length });
-    const of = new Set(hits.filter(h => !hits.some(o => o !== h && o.end - o.a > h.end - h.a && o.a <= h.a && o.end >= h.end)).map(h => h.i)); return of.size === 1 ? [...of][0] + 1 : 0; };      // (a longer name counts before the one within it: a phone number is no number)
+    const of = new Set(hits.filter(h => !hits.some(o => o !== h && o.end - o.a > h.end - h.a && o.a <= h.a && o.end >= h.end)).map(h => h.i)); return of.size === 1 && hits.some(h => h.end === ws.length) ? [...of][0] + 1 : 0; };      // (a longer name counts before the one within it: a phone number is no number)
 }
 /** what a question asks, so that the same one is known again in another form: its words, without signs and numbers @param {any} title */
 const asked = title => String(title || '').toLowerCase().replace(/[^\p{L}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
-/** The words that so many names of skills begin with that they say what is done, and not to what: "Get", "List". Each begins more than one name in a thousand @param {string[]} titles */
-const doing = titles => { const n = new Map(); for (const t of titles) { const [w] = words(t); if (w) n.set(w, (n.get(w) || 0) + 1); } return new Set([...n].filter(([, k]) => k > 2 && k * 1000 > titles.length).map(([w]) => w)); };
+/** The words that so many names of skills begin with that they say what is done, and not to what: "Get", "List". Each begins more than one name in a thousand
+    @param {Map<string, number>} begins how many names begin with each word @param {number} names how many there are */
+const doing = (begins, names) => new Set([...begins].filter(([, n]) => n > 2 && n * 1000 > names).map(([w]) => w));
 /** What a skill is done to, by its name: the same for "Get invoice" and "Delete invoices" @param {string} title @param {Set<string>} does what such names begin with */
-const thing = (title, does) => { const ws = words(title).filter(w => w.length > 1); return (ws.length > 1 && does.has(ws[0]) && (ws.length > 2 || !does.has(ws[1])) ? ws.slice(1) : ws).join(' ') || title.toLowerCase(); };      // (a company search is a search of companies, and no search of everything)
+const thing = (title, does) => { const all = words(title), some = all.filter(w => w.length > 1), ws = some.length > 1 ? some : all; return (ws.length > 1 && does.has(ws[0]) && (ws.length > 2 || !does.has(ws[1])) ? ws.slice(1) : ws).join(' ') || title.toLowerCase(); };      // (a company search is a search of companies, and no search of everything)
 /** What a model answers a line each, "12: 7": Map('12' → '7') @param {any} said @returns {Map<string, string>} */
 const pairs = said => new Map(String(said || '').split('\n').map(l => /^\W*([a-z]?\d+)\s*[:=)-]\s*(.+?)\s*$/i.exec(l)).filter(m => !!m).map(m => [m[1].toLowerCase(), m[2]]));
 /** the number in such an answer, of as many as there are; 0 where it names none of them @param {any} v @param {number} most */

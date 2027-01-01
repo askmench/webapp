@@ -47,8 +47,6 @@ module.exports = {
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
     // QR Codes (apps/11542291.js): whether Genie is asked by the codes of a space
     { handle: 'HomeCodeAsksGenie', name: 'Ask {Genie} by a QR Code', cover: 'far fa-qrcode', under: [['WhatLinksSay', 72]], named: 'HomeCodes', bio: 'Said of {a space} by whoever runs it: whoever scans the code on the wall of one of its homes may ask {Genie} about that home.' },
-    // what one run of a loop that ties what belongs together may take of its member's key (apps/3904406.ties.js)
-    { handle: 'DollarsOfARunOfLinks', name: 'Dollars of One Run That Ties', cover: 'far fa-dollar-sign', under: [['LoopLimits', 53, '0.15']], bio: 'How many US dollars one run of {a loop} that ties what belongs together takes of the key of its {member}. What is left then has its turn in the next run.' },
     // icons the pages draw where one of several is chosen, and one of a key result that takes its number by itself (page/icons.js)
     { handle: 'IconBolt', name: 'Done by itself', cover: 'far fa-bolt', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
     { handle: 'IconWrench', name: 'To be mended', cover: 'far fa-wrench', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' },
@@ -92,8 +90,6 @@ module.exports = {
   /** @type {any[][]} */ moved: [
     // which of them holds where nothing was chosen is a link of its own (entities.js, usual), and no word behind these four any more
     ['TimeRange', 'RangeLast30Days', 4, 4, 'last 30'], ['CalendarDayStartsAt', 'CalendarDayFrom7', 3, 3, '7'], ['CalendarOpensOn', 'CalendarOpensWeek', 2, 2, ''], ['ContextDepth', 'ContextNotes', 2, 2, '24000'],
-    // how many names a model is shown in one question on links (apps/3904406.ties.js)
-    ['LoopLimits', 'NamesInAQuestionOnLinks', 48, 48, '400']
   ],
   /** @type {any[][]} */ merged: [
   ],
@@ -104,8 +100,6 @@ module.exports = {
     { intent: 'PrivacyWhatWeKeep', was: 'with the home and the stay it is about. The people of that company read it, to see to it. They can remove it, and so can we if you ask.', now: 'with the home and the stay it is about. The people of that company read it, to see to it. They can remove it, and so can we if you ask.\n- What you ask {Genie} through the code on the wall of a home: your question and the answer, with the home it is about. Your question goes to the maker of the {AI model} that company uses. The people of that company read both. They can remove them, and so can we if you ask.' },
     { intent: 'PrivacyPolicy', was: 'Last changed on December 31, 2026.', now: 'Last changed on January 1, 2027.' },
     { intent: 'HangACodeInEveryHome', was: '- The code never tells how somebody gets in, nor who stays there.', now: '- They can ask {Genie} about the home there as well, once whoever runs the {space} has turned that on, in {Listings} under QR Codes.\n- The code never tells how somebody gets in, nor who stays there.' },
-    // the kind of thing a skill of an app works on is answered by its number, by an AI model that thinks first (apps/3904406.ties.js)
-    { intent: 'SayWhatEachSkillWorksOn', by: '', was: 'it is none.\n\nAnswer with one line for each, in their order, and nothing else: its number, a colon, what it is done to in one word, an equals sign, and the kind by its name above, or none. Such as 12: van = Vehicles', now: 'the answer is 0.\n\nAnswer with one line for each, in their order, and nothing else: its number, a colon, and the number of the kind. Such as 12:4' },
     // what About says of Link Map, of a question with every view on it and of an article that many write (apps/11716750.js, apps/11716751.js, apps/44348.articles.js)
     { intent: 'SeeAllThatIsLinked', was: 'Whoever made or runs one chooses which of these lists its page shows.', now: 'Choose {Link Map} in its three dots, and it stands in the middle with all of this around it, each with the reason why. Whoever made or runs one chooses which of these lists its page shows.' },
     { intent: 'GatherPeopleAroundWhatMatters', was: 'Open {an intent} to everyone, or only to the group you name.', now: 'Open {an intent} to everyone, or only to the group you name.\nWhere people see a question differently, reference {@EverySide} in it. The views on it then stand side by side, each with who holds it and why.' },
