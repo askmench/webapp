@@ -63,17 +63,19 @@ const MARK = Symbol('mench.app');
 let wrote = () => {}, stood = () => {};                     // told of every statement that is not a reading, as it leaves (memory.js: what a page has read before it writes is read again after), and once it stands (apps/4341.pulse.js: what is new is asked for again)
 /** whether the piece of work in hand wrote something since it last asked this: what it reads from memory then has to know of it (memory.js, told) */
 const mine = () => { const d = does(), is = d.wrote; d.wrote = false; return is; };
+/** whether a statement writes: what reads is a SELECT (or a WITH) that calls none of the functions Mench is written with @param {any} says */
+const writes = says => !/^\s*(SELECT|WITH)\b/.test(says) || written(says);
 function through(target) {                                  // a pool, or a connection taken from one
   if (!target || target[MARK]) return target;
   const send = target.query.bind(target);
   target.query = (text, ...rest) => {
     const app = now(), at = (hand.getStore() || {}).at, says = typeof text === 'string' ? text : text && text.text || '';
-    const writes = !/^\s*(SELECT|WITH)\b/.test(says) || written(says), d = does(); if (writes) wrote();
+    const change = writes(says), d = does(); if (change) wrote();
     if (app || at) {
       if (typeof text === 'string') text = stamp(text, app, at);
       else if (text && typeof text.text === 'string' && Object.getPrototypeOf(text) === Object.prototype) text = { ...text, text: stamp(text.text, app, at) };
     }
-    const sent = send(text, ...rest); if (writes && sent && typeof sent.then === 'function') sent.then(() => { d.wrote = true; stood(); }, () => {});
+    const sent = send(text, ...rest); if (change && sent && typeof sent.then === 'function') sent.then(() => { d.wrote = true; stood(); }, () => {});
     return sent;
   };
   target[MARK] = true;
@@ -124,4 +126,4 @@ function directory({ q, home, include }) {
   return { read, find, acts, ofRequest };
 }
 
-module.exports = { as, enter, now, when, moment, mine, stands, stamp, track, through, directory };
+module.exports = { as, enter, now, when, moment, mine, stands, stamp, track, through, writes, directory };

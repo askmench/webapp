@@ -11,6 +11,13 @@ test('no question to the database runs without a limit (18 to 22 December 2026: 
   // whoever needs longer says so where it is needed, and nobody else
   const freed = files.filter(f => /statement_timeout = 0/.test(fs.readFileSync(path.join(__dirname, f), 'utf8'))).map(f => f.replace(/\\/g, '/')).sort(); assert.deepStrictEqual(freed, ['apps/5705313.js', 'db/keep.js', 'db/measure.js'], 'reading all of Mench, a fork, an index');
 });
+test('what reads never waits behind who writes, each of whom holds a connection until the writer lock is theirs, and every connection that ends is heard', () => {
+  const said = [], via = name => ({ idleCount: 1, options: {}, query: async () => { said.push(name); return { rows: [] }; } }), made = /const ask = (async \(sql, args = \[\]\) => \{[^\n]*\n[^\n]*\n[^\n]*\} \});/.exec(server); assert.ok(made, 'ask, as server.js has it'); let page = false;
+  const ask = new Function('pool', 'pagePool', 'workPool', 'reading', 'applayer', 'asking', 'asOne', 'slow', 'return ' + made[1])(via('who writes'), via('a page'), via('work'), { getStore: () => page }, require('./apps/6287.layer'), () => () => {}, a => a, () => {});
+  for (page of [true, false]) for (const sql of ['SELECT 1', ' WITH x AS (SELECT 1) SELECT * FROM x', 'SELECT mench.append($1)', 'WITH x AS (SELECT 1) SELECT mench.append(x.a) FROM x', 'SELECT mench.takedown($1)', 'INSERT INTO x VALUES (1)']) ask(sql);
+  assert.deepStrictEqual(said, ['a page', 'a page', ...Array(4).fill('who writes'), 'work', 'work', ...Array(4).fill('who writes')]);
+  assert.deepStrictEqual([...server.matchAll(/(.{6})new Pool\(/g)].map(m => m[1]).filter(x => x !== 'heard('), [], 'a connection in use that the database ends, and nobody hears, ends the server');
+});
 test('the newest link between two entities is found among the few there are, never by walking Mench back from its end', () => {
   const P = /`(SELECT(?:[^`$]|\$(?!\{)|\$\{[^}]*\})*?FROM mench\.active_links(?:[^`$]|\$(?!\{)|\$\{[^}]*\})*?ORDER BY (?:\w+\.)?id(?: \+ 0)?) DESC LIMIT 1`/g, wrong = [];
   for (const f of files) for (const m of fs.readFileSync(path.join(__dirname, f), 'utf8').matchAll(P)) {

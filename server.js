@@ -24,7 +24,7 @@ const errors = require('./apps/3904955.errors')(), sayError = console.error;
 console.error = (...said) => { sayError.apply(console, said); errors.heard(...said); };
 
 /* ---------- the database ---------- */
-let pool = null, pagePool = null, countPool = null, slowPool = null, answerPool = null;
+let pool = null, pagePool = null, workPool = null, countPool = null, slowPool = null, answerPool = null;
 const COUNT_MOST = 4000;                                     // how long a count on a page may take, in milliseconds
 const reading = new (require('node:async_hooks').AsyncLocalStorage)();      // whether the work in hand answers a page that only reads (GET)
 if (process.env.DATABASE_URL) {
@@ -39,8 +39,9 @@ if (process.env.DATABASE_URL) {
   // apps/5705313.js). server.test.js holds this.
   const open = { idle_in_transaction_session_timeout: 120000 };
   // (Nor does anybody wait for a connection for ever.)
-  pool = new Pool({ connectionString: url, max: 8, ssl, options, ...open, statement_timeout: 300000, connectionTimeoutMillis: 120000 });
-  pool.on('error', e => console.error('database', e.message));
+  // A connection the database ends says so, also one that is in use. Where nobody hears it, the whole server ends with it.
+  const heard = p => { p.on('error', () => {}); p.on('connect', c => c.on('error', e => console.error('database', e.message))); return p; };
+  pool = heard(new Pool({ connectionString: url, max: 8, ssl, options, ...open, statement_timeout: 300000, connectionTimeoutMillis: 120000 }));
   // Everything this pool sends, itself or through a connection taken from it, carries the app the work in hand belongs to:
   // each mench.append leaves as mench.append_via(app, ...), so every interaction says the app it was written through (apps/6287.layer.js).
   applayer.track(pool, { wrote, stood: () => { beat.at = 0; } });
@@ -48,27 +49,28 @@ if (process.env.DATABASE_URL) {
   // Else a few counts that run for hours could hold every connection there is, and the site would answer nobody. What is
   // written, and what works by itself, never waits for a page's question now, and no page waits longer than that for
   // another's.
-  pagePool = new Pool({ connectionString: url, max: 6, ssl, options, ...open, statement_timeout: 30000, connectionTimeoutMillis: 30000 });
-  pagePool.on('error', e => console.error('database', e.message));
+  pagePool = heard(new Pool({ connectionString: url, max: 6, ssl, options, ...open, statement_timeout: 30000, connectionTimeoutMillis: 30000 }));
   applayer.track(pagePool);
+  // What is read by whoever writes, and by what works by itself, has six more. All who write wait for Mench's one writer lock and hold a connection meanwhile. Where
+  // the one who has the lock (together.js) then asked for something through those same connections, it waited for the others and they for it, until the database
+  // ended it two minutes later, and nobody could write meanwhile. So no question waits behind who writes.
+  workPool = heard(new Pool({ connectionString: url, max: 6, ssl, options, ...open, statement_timeout: 300000, connectionTimeoutMillis: 120000 }));
+  applayer.track(workPool);
   // and its counts through four more, each stopped after four seconds (counted, below)
-  countPool = new Pool({ connectionString: url, max: 4, ssl, options, statement_timeout: COUNT_MOST, connectionTimeoutMillis: 30000 });
-  countPool.on('error', e => console.error('database', e.message));
+  countPool = heard(new Pool({ connectionString: url, max: 4, ssl, options, statement_timeout: COUNT_MOST, connectionTimeoutMillis: 30000 }));
   // One page reads Mench itself, the one large table, narrowed however its reader asks (see interactions, below). It does so
   // through two connections of its own, each stopped by the database after five seconds, so it cannot slow the rest of the site.
-  slowPool = new Pool({ connectionString: url, max: 2, ssl, options, statement_timeout: 5000, connectionTimeoutMillis: 8000 });
-  slowPool.on('error', e => console.error('database', e.message));
+  slowPool = heard(new Pool({ connectionString: url, max: 2, ssl, options, statement_timeout: 5000, connectionTimeoutMillis: 8000 }));
   // The intents AI answers write go through three connections of their own. An intent asked of every model version writes a
   // hundred intents and more within a minute, and every one waits for the writer lock holding a connection.
   // Through the pages' own they would leave none to read with, while a loop writes forty answers. Two are written at a
   // time (apps/3467924.js, writing), and each interaction still says its app.
-  answerPool = new Pool({ connectionString: url, max: 3, ssl, options, ...open, statement_timeout: 300000 });
-  answerPool.on('error', e => console.error('database', e.message));
+  answerPool = heard(new Pool({ connectionString: url, max: 3, ssl, options, ...open, statement_timeout: 300000 }));
   applayer.track(answerPool);
 }
 const asking = (sql, args) => { const { took } = reader.getStore() || {}; return took ? took.asks(sql, args) : () => {}; };      // one more question of a page whose time was asked for (apps/6172865.timed.js)
 const asOne = a => (Array.isArray(a) && a.length > 50 && a.every(Number.isSafeInteger) ? '{' + a.join(',') + '}' : a);      // (a long list of numbers as the database reads it: left to its driver each is quoted by itself, and some lists have thirty thousand)
-const ask = async (sql, args = []) => { const at = Date.now(), via = pagePool && reading.getStore() ? pagePool : pool, line = via.idleCount || via.totalCount < via.options.max ? 0 : via.waitingCount + 1;
+const ask = async (sql, args = []) => { const at = Date.now(), via = applayer.writes(sql) ? pool : reading.getStore() ? pagePool : workPool, line = via.idleCount || via.totalCount < via.options.max ? 0 : via.waitingCount + 1;
   const had = asking(sql, args);
   try { return (await via.query(sql, args.map(asOne))).rows; } finally { had(); if (Date.now() - at > 3000) slow(sql, Date.now() - at, line); } };      // the database itself; line: its place among the questions that waited for a connection
 // A count on a page. Nothing on a page needs it to be read, and on an entity with a great deal under it one can take minutes:
