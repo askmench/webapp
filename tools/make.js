@@ -1,10 +1,15 @@
 /* From the rows to the intents of Genie Law, in the order they have to be written: what is referenced comes before what references it. node tools/make.js > out/law.json */
 const fs = require('fs'), path = require('path'), D = path.join(__dirname, '..')
 const { TOPICS, QUESTIONS, PURPOSES } = require('./questions.js'), { PLACES, CANADA } = require('./places.js'), { URL, PROGRAM } = require('./urls.js'), { ACTS } = require('./acts.js')
-const rowsOf = f => fs.readFileSync(path.join(D, 'rows', f), 'utf8').split('\n').filter(l => l && l[0] !== '#').map(l => l.split('|'))
+/* FIXES=1: with the corrections of tools/fixes.js, which wait for a yes until then */
+const FIXES = process.env.FIXES ? require('./fixes.js') : [], unused = new Set(FIXES)
+const fixed = (f, l) => { const x = FIXES.find(([at, begins]) => at + (at === 'cities' ? '.csv' : '.tsv') === f && l.startsWith(begins)); if (!x) return l; unused.delete(x); const r = x[2].split('|'); if (f !== 'city.tsv' && !/\{read=/.test(r[4] || '')) { while (r.length < 5) r.push(''); r[4] = (r[4] + ' {read=2026-12-31}').trim() } return r.join('|') }
+const rowsOf = f => fs.readFileSync(path.join(D, 'rows', f), 'utf8').split('\n').filter(l => l && l[0] !== '#').map(l => fixed(f, l).split('|'))
 /* what more cities are: where|its handle|its name|its page|what else it is called|who runs it|what it is */
 const MORE_CITIES = new Map(rowsOf('cities.csv').map(([where, on = '', name = '', url = '', also = '', who = '', kind = '']) => [where, { on, name, url, also: also.split(';').map(x => x.trim()).filter(Boolean), who, kind: kind || 'city' }]))
 const COPY = { TN: '2022', GA: '2023', MS: '2022', AR: '2022', NC: '2022' }
+/* the states whose own lists of new acts were gone through, section by section, on 31 December 2026: no act changed what these rules say. The few it did change say so in their rows */
+const KEPT = new Set(['TN', 'GA', 'MS', 'AR']), SINCE = { 'GA animal-right': 'HB 668 of 2026', 'GA traf-post': 'SB 570 of 2026', 'TN cam-crime': 'chapter 474 of 2025', 'TN ctax-yes': 'chapter 372 of 2025', 'TN animal-fine': 'chapter 194 of 2023', 'TN fair-base': 'chapter 471 of 2025', 'TN mgr-vac': 'chapter 1095 of 2026', 'AR work-ctrl': 'Act 743 of 2025', 'AR mgr-estate': 'Act 392 of 2025' }
 const READ = new Set('AZ AK CA-S CO CT DC DE FL ID IL KS KY ME MD MA MI MN MO MT NE ND NH NM NY OK OR PA RI SC SD TX UT VA VT WA WI WV WY IA IN LA AL BC MB NB NL NS ON PE QC SK YT US CA NU'.split(' '))
 const NOT = new Set(['LA lost-cap', 'NS comp-few', 'PA lost-cap'])
 /* read on an official page although the rest of the place was not */
@@ -60,6 +65,8 @@ const CITY = {
 const camel = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’'ʻ‘]/g, '').replace(/[^A-Za-z0-9]+/g, ' ').trim().split(' ').map(w => w[0].toUpperCase() + w.slice(1)).join('')
 const short = (s, n) => { let out = ''; for (const w of s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, '').split(/[^A-Za-z0-9]+/).filter(Boolean)) { const c = w[0].toUpperCase() + w.slice(1); if ((out + c).length > n) break; out += c } return out }
 const handleOf = name => { const h = camel(name); return h.length <= 50 ? h : short(name, 50) }
+if (FIXES.length) for (const [k, a] of FIXES.answers) QUESTIONS.find(q => q.key === k).answers.push(a)
+if (FIXES.length) for (const [st, more] of Object.entries(FIXES.who)) Object.assign(PLACES.get(st).more, more)
 const Q = new Map(QUESTIONS.map(q => [q.key, q])), A = new Map(), used = new Set(), intents = [], entities = []
 for (const q of QUESTIONS) for (const a of q.answers) A.set(q.key + '-' + a.key, { ...a, q })
 const tag = t => { let x = t.slice(0, 55), i = 2; while (used.has(x.toLowerCase())) x = t.slice(0, 53) + i++; used.add(x.toLowerCase()); return x }
@@ -99,7 +106,7 @@ const one = (P, key, secs, v, noted, city, at) => {
   const h = tag(key === 'other-rule' ? short(title, 55) : TAG[key.split('-')[0]] + (city ? city.key : P.short))
   if (city && city.kind !== 'city' && CITY[key]) { title = title.replace(/\bcity(?=’s)/g, city.kind); says = says.replace(/\bcity\b/g, city.kind) }
   const list = secs.split(';'), cites = city ? list : together(list.map(s => cite(P.code, s)[0])), url = at || (city ? city.url : page(P.code, list[0]))
-  const st = P.code, day = r => (/^\d{4}-/.test(r || '') ? r : FIRST), was = given ? '@LawRead ' + day(given) : city ? (city.read ? '@LawRead ' + day(city.read) : '@LawNotRead') : (READ.has(st) && !NOT.has(st + ' ' + key)) || ALSO.has(st + ' ' + key) ? '@LawRead ' + FIRST : COPY[st] ? '@LawReadInACopy ' + COPY[st] : '@LawNotRead'
+  const st = P.code, day = r => (/^\d{4}-/.test(r || '') ? r : FIRST), was = given ? '@LawRead ' + day(given) : city ? (city.read ? '@LawRead ' + day(city.read) : '@LawNotRead') : (READ.has(st) && !NOT.has(st + ' ' + key)) || ALSO.has(st + ' ' + key) ? '@LawRead ' + FIRST : COPY[st] ? '@LawReadInACopy ' + COPY[st] + (SINCE[st + ' ' + key] ? ', and ' + SINCE[st + ' ' + key] + ' changed it since' : KEPT.has(st) ? ', and no act of the state changed what it says here up to the end of 2026' : '') : '@LawNotRead'
   const who = city ? auth(city.who || 'City of ' + (city.key === 'NewYorkCity' ? 'New York' : city.name)) : auth(whoOf(P, key))
   put(h, [title, a.q.when, '', says + (extra ? ' ' + extra.trim() : '') + (v && !(title + says).includes(v) ? ` What it comes to: ${v}.` : ''), '', '@LawCitation ' + cites.join('; '), v ? '@LawValue ' + v : null, url ? '@LawPage ' + url : null, ...(city || at ? [] : texts(P.code, list, url)).map(u => '@LawPageForPrograms ' + u), was, change ? '@LawChanges ' + change : null, who ? '@' + who : null, '@Skills', '@GenieLaw', '@' + appOf(P), '@' + (city ? city.handle : P.place), '+#' + a.tag], city ? 'city' : 'rule', { place: city ? P.code + '/' + city.key : P.code, key })
   return h
@@ -127,5 +134,5 @@ put(tag('TheLawOfShortTermRentals'), ['The law of short-term rentals in the USA 
 /* the handles cities have on mench.com, where it is not their name */
 const ON = { Victoria: 'VictoriaBC', WestHollywood: 'WestHollywoodCA', Charleston: 'CharlestonSC', NewYorkCity: 'NewYork', Honolulu: 'HonoluluCounty' }
 const out = { intents, auth: [...AUTH].map(([h, name]) => ({ h, name })), apps: [...PLACES.values()].map(P => ({ h: appOf(P), name: P.app + ' Short-Term Rental Law', place: P.place, code: P.code, of: P.name })), cities: [...cities.values()].flatMap(m => [...m.values()].map(c => ({ handle: c.handle, key: c.key, name: c.name, on: ON[c.key] || c.on || c.key }))) }
-if (require.main === module) { fs.mkdirSync(path.join(D, 'out'), { recursive: true }); fs.writeFileSync(path.join(D, 'out', 'law.json'), JSON.stringify(out)); const n = {}; for (const i of intents) n[i.kind] = (n[i.kind] || 0) + 1; console.error(JSON.stringify(n), intents.length, 'intents,', out.auth.length, 'authorities,', out.cities.length, 'cities; bad:', bad.slice(0, 20).join(' | ') || 'none', '; longest', Math.max(...intents.map(i => i.text.length)), 'chars; size', JSON.stringify(out).length) }
+if (require.main === module) { fs.mkdirSync(path.join(D, 'out'), { recursive: true }); fs.writeFileSync(path.join(D, 'out', 'law.json'), JSON.stringify(out)); const n = {}; for (const i of intents) n[i.kind] = (n[i.kind] || 0) + 1; console.error(JSON.stringify(n), intents.length, 'intents,', out.auth.length, 'authorities,', out.cities.length, 'cities; bad:', bad.slice(0, 20).join(' | ') || 'none', '' + (unused.size ? '; corrections that found no row: ' + [...unused].map(x => x[1]).join(' ') : '') + '; longest', Math.max(...intents.map(i => i.text.length)), 'chars; size', JSON.stringify(out).length) }
 module.exports = out
