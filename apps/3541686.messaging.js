@@ -50,7 +50,7 @@ const realPhone = p => /^\+[1-9]\d{6,14}$/.test(String(p || '')) && !/^\+?(\d)\1
 const tidy = (v, most) => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, most);
 
 const HOUR = require('../numbers')({ genie: 'GenieAnswersAnHour', genieEach: 'GenieAnswersToOneGuestAnHour', sent: 'GuestMessagesAnHour', rung: 'CallsAnHour', switched: 'ChangesOfAnAssistantAnHour' });
-module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, pms, inbox, ai, reach = { textHeld: async () => false, textStop: async () => {}, textSaid: async () => {}, textFate: async () => '' }, ofList = async () => {}, admins = new Set(), log = () => {}, now = Date.now, moved = () => {}, hookBase = '', wait = 4000, pace = 1, later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), sleep = ms => new Promise(r => { const t = setTimeout(() => r(null), ms); if (t.unref) t.unref(); }), tell = async () => 0, homes = () => ({}), store = Lines({ q, pms, write: work => together(pool, work), log }) }) => {
+module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, pms, inbox, ai, reach = { textHeld: async () => false, textStop: async () => {}, textSaid: async () => {}, textFate: async () => '' }, ofList = async () => {}, admins = new Set(), log = () => {}, now = Date.now, moved = () => {}, hookBase = '', wait = 4000, pace = 1, later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), sleep = ms => new Promise(r => { const t = setTimeout(() => r(null), ms); if (t.unref) t.unref(); }), tell = async () => 0, homes = () => ({}), store = Lines({ q, pms, write: work => together(pool, work) }) }) => {
   const { Say, Refuse } = pub;
   const engine = pms.engine;
   const sent = often(Infinity, { now, of: { type: INTENT, app: 'Messages', anew: false } }), rung = often(Infinity, { now }), switched = often(Infinity, { now });      // what one member sent, rang and switched this hour
@@ -524,6 +524,6 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   async function fateAt(connId, of = {}) { const r = await pms.reach(connId), q$ = new URLSearchParams(of).toString(); return hookAt((await ensure(r.own, r.conn.creator, connId)).t, 'fate') + (q$ ? '?' + q$ : '') + '#rc=3&rp=all'; }
 
   const assistant = Assistant({ q, pms, inbox, ai, pub, log, now, moved, wait, pace, later, cancel, sleep, tell, homes, keptOf, lineOf, headOf, wiresOf, wiredOf, threadKind, writeTwilio, writeChat, textOut, memberBy, heldBack, hookAt, realPhone, holding: () => pms.holding(LIST) });
-  return { send, genieSend, call, about, givenBack, froms, lines, line, leaving, hooked, health, memberBy, hookAt, fateAt, heldBack, missed: assistant.missed, settled: store.settled };
+  return { send, genieSend, call, about, givenBack, froms, lines, line, leaving, hooked, health, memberBy, hookAt, fateAt, heldBack, missed: assistant.missed };
 };
 module.exports.realPhone = realPhone;

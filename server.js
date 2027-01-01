@@ -2996,8 +2996,7 @@ async function start() {
     // first the calls the server before this one kept (a minute at the most), then the runs a restart cut short: a run under way holds calls back
     asApp('PMSImporter', () => pms.takeCalls()).catch(failed('pms', 'the calls kept by the server before were not taken up: ')).then(() => asApp('PMSImporter', () => pms.resume())).catch(failed('pms', 'imports were not taken up again: ')).finally(() => { state.resumed = Date.now(); })
       .then(() => asApp('PMSImporter', () => pms.freshCalls())).catch(failed('pms', 'the calls of the connections were not looked at: '))      // and each app that calls is asked to call for all the site follows today
-      .then(() => asApp('PMSImporter', () => pms.settled())).catch(failed('pms', 'what the connections brought in was not given its place: '))      // and what they brought in stands under what it names, now that Mench holds it
-      .then(() => asApp('Messages', () => messaging.settled())).catch(failed('msg', 'what is kept of the phone numbers was not written anew: '));
+      .then(() => asApp('PMSImporter', () => pms.settled())).catch(failed('pms', 'what the connections brought in was not given its place: '));      // and what they brought in stands under what it names, now that Mench holds it
     // What the server does by itself from here on is its background jobs (apps/6172865.js, and the list above start()): loops when
     // their minute comes, AI batches and agents' tasks as they come back, a month's Genie invoices once it is over, the
     // test cases by the clock. Each is set going here, counted, said in the log, and shown in Background View.

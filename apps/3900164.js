@@ -2757,9 +2757,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   // The listings that say they are blocked by the bookings of this one, by the ids their PMS gives them all: two listings of one home, each
   // blocked while the other is booked. A booking of the one has just changed, so the calendars of the others are read again with its own.
   async function besides(connId, id) {
-    const E = await engine.ids(), blocks = N(E.field.get('CalendarBlocks')), from = N(E.field.get('BlockedListing')), kind = N(E.kind.get('Listings'));      // (a block that stands as a line of a text still, until its calendar is read again, names it in that line)
-    return !blocks || !kind || !id ? [] : (await q(`SELECT DISTINCT split_part(k.value, E'\\n', 1) AS id FROM mench.active_links l JOIN mench.active_links k ON k.entity_out = l.entity_out AND k.entity_in = $2 AND k.entity_creator = l.entity_creator AND k.entity_type = l.entity_type AND k.num IS NOT NULL AND ${LIVE('k')}
-      WHERE ((l.entity_in = $6 AND l.value = $5) OR (l.entity_in = $1 AND position(' linked ' in l.value) > 0 AND position($5 in l.value) > 0)) AND l.entity_creator = $3 AND l.entity_type = $4 AND ${LIVE('l')} LIMIT 20`, [blocks, kind, N(connId), INCLUDE, String(id), from])).map(r => r.id).filter(x => x && x !== String(id));
+    const E = await engine.ids(), from = N(E.field.get('BlockedListing')), kind = N(E.kind.get('Listings')); if (!from || !kind || !id) return [];
+    const some = (await mench.links(q, { entity_in: from, entity_creator: N(connId), entity_type: INCLUDE, value: String(id), alone: true }, 'DISTINCT l.entity_out AS id')).map(r => N(r.id)); if (!some.length) return [];
+    return (await mench.links(q, { entity_in: kind, entity_out: some, entity_creator: N(connId), entity_type: INCLUDE, num: mench.SOME, alone: true }, `DISTINCT split_part(l.value, E'\\n', 1) AS id`, '1', 20)).map(r => r.id).filter(x => x && x !== String(id));
   }
   // What a record names and Mench does not hold yet is read and written before it, so it is tied to it from the start (a new guest's first question names a booking, and that booking a guest, that no call has told of yet). Two
   // steps deep and a few records at the most: what is left over is tied by the next whole read, as before.

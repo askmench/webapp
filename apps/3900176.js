@@ -1037,11 +1037,9 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
 
   // The nights a listing is blocked with no booking of its own on them, each block put together from what its fields say under its number (apps/43017.js, blocksRec), those that
   // touch the days from `from` to before `to`: { a, z, why, booking, listing, note }, its first and its last night ('' where it goes on beyond what
-  // was read) and, of another listing's booking, the ids their PMS gives the two. One that stands as a line of a text still, until its calendar is read again, is read as well
-  const BLOCK = /^(\*|\d{4}-\d{2}-\d{2}) (\*|\d{4}-\d{2}-\d{2}) ([a-z]+) (\S+) (\S+)(?: (.*))?$/, plain = v => v === '*' || v === '-' ? '' : v;
+  // was read) and, of another listing's booking, the ids their PMS gives the two
   const PARTS = { a: 'BlockedFrom', z: 'BlockedTo', booking: 'BlockedReservation', listing: 'BlockedListing', note: 'BlockedBecause' };
-  const blocksIn = o => { const its = o.m.CalendarBlocks || []; if (its.length && !its[0].n) return String(o.f.CalendarBlocks || '').split('\n').map(l => BLOCK.exec(l)).filter(Boolean).map(([, a, z, why, booking, listing, note]) => ({ a: plain(a), z: plain(z), why, booking: plain(booking), listing: plain(listing), note: note || '' }));
-    const of = Object.entries(PARTS).map(([k, key]) => [k, new Map((o.m[key] || []).map(x => [x.n, x.text]))]); return its.map(x => ({ why: WHY.of(x.text), ...Object.fromEntries(of.map(([k, its]) => [k, its.get(x.n) || ''])) })); };
+  const blocksIn = o => { const of = Object.entries(PARTS).map(([k, key]) => [k, new Map((o.m[key] || []).map(x => [x.n, x.text]))]); return (o.m.CalendarBlocks || []).map(x => ({ why: WHY.of(x.text), ...Object.fromEntries(of.map(([k, its]) => [k, its.get(x.n) || ''])) })); };
   const blocksOf = (o, from, to) => (o.blocks || (o.blocks = blocksIn(o))).filter(b => (!b.a || b.a < to) && (!b.z || b.z >= from));
   // What these connections brought in, found by the id its PMS gives it: a function from an id to the object. An id stands for one object for good, so it is asked once
   async function byPmsId(st, kind, ids) {
