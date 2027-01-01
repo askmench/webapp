@@ -45,6 +45,10 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // what a city says of an address, for whoever weighs a home for rent (RentalListingWatcher): each is a connector that is said on Mench alone (apps/3900164.said.js), open to everyone
+    { handle: 'VancouverBuildings', name: 'City of Vancouver Buildings', cover: 'far fa-city', under: [['PropertyConnectors', 40], ['PublicConnectors', 40], ['AppsForHospitality', 48]], bio: 'What the city says of an address in Vancouver: what stands there, its zoning and its age, which company rents its homes out, and whether its owner was told to put something right. Useful before you rent a home there. Nothing to sign in to and no key to paste.' },
+    { handle: 'NewYorkBuildings', name: 'New York City Buildings', cover: 'far fa-city', under: [['PropertyConnectors', 41], ['PublicConnectors', 41], ['AppsForHospitality', 49]], bio: 'The two lists New York City keeps of its buildings: the ones it takes to be lawful for short stays, and the ones where none may be registered. Useful before you rent a home there. Nothing to sign in to and no key to paste.' },
+    { handle: 'ChicagoBuildings', name: 'Chicago Buildings', cover: 'far fa-city', under: [['PropertyConnectors', 42], ['PublicConnectors', 42], ['AppsForHospitality', 50]], bio: 'The buildings of Chicago that keep short stays out, and the homes that are registered for them, as the city lists them. Useful before you rent a home there. Nothing to sign in to and no key to paste.' },
     // every text the site sends is followed until it arrives, and Send to a List names whoever did not get it (apps/7817951.js, apps/7817864.reach.js, apps/42935.js)
     { handle: 'TextArrived', name: 'Text Arrived', cover: 'far fa-circle-check', under: [['WhatLinksSay'], ['PrivateValues']], bio: 'A text message arrived on the phone it was sent to, as {Twilio} says. Of one that went to a list, the {intent} stands here for each person it reached, with the number of the sending.' },
     { handle: 'TextDidNotArrive', name: 'Text Did Not Arrive', cover: 'far fa-circle-xmark', under: [['WhatLinksSay']], bio: 'A text message did not arrive on the phone it was sent to, as {Twilio} says. Why stands beside it, under @TwilioReason.' },
@@ -217,6 +221,11 @@ module.exports = {
   /** @type {any[][]} */ his: [[5704195, 'GenieAgent']],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    // an agent that looks for homes to rent checks each address with the city, and says what it would leave
+    { intent: 'RentalListingWatcherPickTheHomesWorthACall', by: '', was: '- Say the rent, the bedrooms,', now: '- Check each address before you call a home good. Look up what the law of its city asks of short stays, and who may offer them. Where the city keeps a list of buildings, look the address up in it, and say what it says and which list that is. A home where short stays are forbidden counts for longer stays alone.\n- Look up what homes of its size earned with us in that city, and say what this rent would leave of it. Where that is not known, say so.\n- Say the rent, the bedrooms,' },
+    { intent: 'RentalListingWatcherPickTheHomesWorthACall', by: '', was: 'homes for rent in the United States, and for how long', now: 'homes for rent in the United States, and for how long\n@GenieLaw what the law of a city asks of short stays\n@VancouverBuildings what Vancouver says of a building\n@NewYorkBuildings in which buildings of New York City short stays are lawful, and in which they are not\n@ChicagoBuildings which buildings of Chicago keep short stays out' },
+    { intent: 'RentalListingWatcherPickTheHomesWorthACall', by: '', was: '@YouCouldAsk Which homes near ours have been', now: '@YouCouldAsk I found a home for rent. May I offer short stays there, and what would it leave me? Its address and its rent:\n@YouCouldAsk Which homes near ours have been' },
+    { intent: 'KnowEveryGuestAndOwner', was: '- Save whoever a web page is about', now: '- Looking for homes to rent yourself? Ask @RentalListingWatcher in Leads. It reads the alerts rental sites send to your mailbox and picks the homes worth a call. It checks each address first: what the law of its city asks of short stays, what New York City, Chicago and Vancouver say of the building in their own lists, and what would be left after the rent, going by what your homes of that size earned.\n- Save whoever a web page is about' },
     // a price somebody approved is a change like any other (apps/3900164.changes.js)
     { handle: 'PMSPriceChanges', was: 'Each is a link from here to the listing, written by the administrator who approved it; its value says what changed.', now: 'Each value that was changed is a link of its own from @PMSChanges to the {listing}, written by whoever approved it.' },
     // what is kept of a phone number is said of the number itself (apps/3541686.lines.js)
@@ -446,6 +455,38 @@ home: only the home whose name holds these words` },
       words: 'What somebody changes stands on the screen the moment they press: on its line, in its window, and in every number that counts it. The server is told behind that, and nobody waits for its answer.\n\n- What the server refuses is put back as it was, with the reason. Words go back into the box they were written in.\n- Where the server was not reached, it is told again by itself. The server does each thing once, however often it arrives. Only what leaves for another service, such as an answer to a guest or a payment, is told once.\n- What is read from the server never takes back what was changed after the reading began.\n- A page waits only for what nobody can know before the server answers: whether a code is right, what a payment comes to, what {an AI model} says, what another service took. It says that it is waiting.\n\nOne shared part does it, `page/atonce.js`. `docs/site.md` says which of its ways is for what, under What is changed shows at once.\nShervin, 31 December 2026: "The UI should be instantly changed, and then it should try to sync the database in the background to that in a way that makes the interaction a lot more responsive and instantaneous."' }
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    // what a city says of an address, each as it is asked (docs/connector.md)
+    { key: 'SeeWhatVancouverSaysOfABuilding', by: '', title: 'See what Vancouver says of a building before you rent a home in it', refs: ['PMSImporter'],
+      words: `The city keeps these lists for everyone. They say what a building is, who rents homes out in it, and what its owner was told to put right. Whoever offers short stays is listed by neighborhood alone, so this says nothing of who else does so in a building.
+
+@@ConnectorSpeaksTo @@VancouverBuildings
+@@ConnectorSaidAt https://opendata.vancouver.ca/explore/
+@@ConnectorAddress https://opendata.vancouver.ca/api/explore/v2.1/catalog/datasets
+@@ConnectorAMinute 60
+@@ConnectorTry /property-tax-report/records?limit=1&select=street_name
+@@ConnectorLookUp /property-tax-report/records?limit=2&select=street_name,legal_type,zoning_district,zoning_classification,year_built,report_year,count(*)&group_by=street_name,legal_type,zoning_district,zoning_classification,year_built,report_year&order_by=-report_year&where=search(street_name,"{{street}}")&where=to_civic_number="{{number}}" What stands at an address in Vancouver: strata or not, its zoning, the year it was built, and how many homes it has (count). number and street: 1188 and howe, without St or Ave
+@@ConnectorLookUp /business-licences/records?limit=20&select=businessname,businesstradename,businesstype,unit,expireddate&refine=status:Issued&where=search(street,"{{street}}")&where=house="{{number}}"&where=not(startswith(businessname,"("))&order_by=-expireddate Which businesses hold a license at an address. Long-term Rental is the company that rents its homes out, Hotel or Motel a building made for short stays. number and street: as above
+@@ConnectorLookUp /rental-standards-current-issues/records?limit=5&select=streetnumber,street,businessoperator,totaloutstanding,totalunits&where=search(street,"{{street}}")&where=streetnumber="{{number}}" Whether the city told the owner of a rental building to put something right that is not done yet, and how many such things there are. Nothing found is a good sign. number and street: as above` },
+    { key: 'SeeWhereNewYorkLetsShortStaysBe', by: '', title: 'See in which buildings of New York City short stays are lawful', refs: ['PMSImporter'],
+      words: `New York City lets somebody offer a home for less than 30 days only where they live in it themselves, or where the building is made for it. So a company that rents a home looks at the building first, and the city lists both kinds for everyone.
+
+@@ConnectorSpeaksTo @@NewYorkBuildings
+@@ConnectorSaidAt https://data.cityofnewyork.us/City-Government/Mayor-s-Office-of-Special-Enforcement-s-Class-B-Mu/69ex-gps3
+@@ConnectorAddress https://data.cityofnewyork.us/resource
+@@ConnectorAMinute 60
+@@ConnectorTry /69ex-gps3.json?$limit=1&$select=zip
+@@ConnectorLookUp /69ex-gps3.json?$limit=10&$select=street_address,borough,zip,class_b_flag&$q={{address}} Whether the city takes a building to be lawful for short stays (class B): class_b_flag Y is the whole building, P a part of it. Nothing found: it is not on the list. address: number and street as the city writes them, 159 WEST 50 STREET
+@@ConnectorLookUp /mg6v-5sva.json?$limit=10&$select=street_address,borough,zip,prohibited_building,rent_regulated,nycha&$q={{address}} Whether no short stay may be registered in a building, and why: its owner said so (prohibited_building), its homes are rent regulated, or it is public housing (nycha). address: as above` },
+    { key: 'SeeWhichBuildingsOfChicagoKeepShortStaysOut', by: '', title: 'See which buildings of Chicago keep short stays out', refs: ['PMSImporter'],
+      words: `In Chicago a building can keep short stays out, and the city lists every one that does, and each home that is registered for them.
+
+@@ConnectorSpeaksTo @@ChicagoBuildings
+@@ConnectorSaidAt https://data.cityofchicago.org/Buildings/House-Share-Prohibited-Buildings-List/7bzs-jsyj
+@@ConnectorAddress https://data.cityofchicago.org/resource
+@@ConnectorAMinute 60
+@@ConnectorTry /7bzs-jsyj.json?$limit=1&$select=street_name
+@@ConnectorLookUp /7bzs-jsyj.json?$limit=10&$select=address_number,street_direction,street_name,street_type,location_zip,number_of_units,recorded_date&$q={{address}} Whether a building keeps short stays out. Nothing found: it is not on the list. address: number and name of the street, 1060 Hollywood
+@@ConnectorLookUp /qfyy-956j.json?$limit=20&$select=street_address,registration_number,current_status,expiration_date&$q={{address}} Which homes of a building are registered for short stays, and until when. address: as above` },
     // what a guest broke: what the form of a report asks, and what a claim is made of where its loop names nothing else (apps/7691979.follows.js)
     { key: 'DidAGuestBreakIt', by: '', after: 'FixRequestForm', title: 'Did {a guest} break it?', words: 'Then it can be claimed from them.', refs: ['SingleChoice'], leads: ['AGuestBrokeIt', 'NobodyKnowsWhoBrokeIt'] },
     { key: 'AGuestBrokeIt', by: '', title: 'Yes, {a guest} broke it', words: '', refs: ['DamageClaims'] },
