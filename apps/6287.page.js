@@ -6,7 +6,7 @@
      what the tab holds. What narrows it holds from tab to tab, as long as it means something there:
        how it stands    every one; those in use; those that ask for their member; and, while there are any, those somebody or an AI model suggests, which wait for a yes (@AppStatuses)
        its category     of a connector or an agent the group it is in, of an app its kind; of a skill or a loop that of the connector or the app it is for, or the space it belongs to. First stand the industries (@AppIndustries), such as
-                        hospitality: each holds categories and single ones of any kind, so it goes from tab to tab with its reader
+                        hospitality: each holds categories and single ones of any kind, so it goes from tab to tab with its reader. Of the connectors, one is also whatever works with a system, as its maker says (`fits`: apps/12761238.js)
        what is typed    in the names and the descriptions
      All three stand in the address: ?status= and ?category=, which this page says itself, and what is typed after the # (page/narrow.js).
 
@@ -21,7 +21,8 @@
   const stFresh = s => !!s.data && s.who === (ME ? ME.id : 0), stBatch = 60;
   async function stRead() {
     const r = await get('/api/apps'), group = new Map((r.groups || []).map(g => [g.handle, g.name])), trades = (r.groups || []).filter(g => g.holds).map(g => [g.handle, new Set(g.holds)]); r.all = r.apps || [];
-    for (const x of r.all) { x.at = [x.group, ...trades.filter(([, of]) => of.has(x.group) || of.has(x.handle)).map(([h]) => h)]; x.find = low([x.name, x.handle, x.about, ...x.at.map(h => group.get(h)), ...x.does.map(stOne)].filter(Boolean).join(' ')); }
+    const fit = new Set((r.groups || []).filter(g => g.fits).map(g => g.handle));
+    for (const x of r.all) { x.at = [x.group, ...trades.filter(([, of]) => of.has(x.group) || of.has(x.handle)).map(([h]) => h)]; x.find = low([x.name, x.handle, x.about, ...x.at.filter(h => !fit.has(h)).map(h => group.get(h)), ...x.does.map(stOne)].filter(Boolean).join(' ')); }      // (what works with Guesty is not found by that name)
     Object.assign(stApps, { data: r, at: Date.now(), who: ME ? ME.id : 0 }); appShelf = new Map(r.all.map(x => [low(x.handle), x])); return r;
   }
   /* ---------- what stands in a tab ---------- */
@@ -33,7 +34,7 @@
   const stAt = (x, group) => (x.at || [x.group]).includes(group);      // whether it stands in a category: its own, or an industry that holds it or its category
   const stList = (part, { status = '', group = '', words = [] } = {}) => stApps.data.all.filter(x => stOpen(x) && stIn(x, part) && stIs(x, status) && (!group || stAt(x, group)) && stFits(x, words));
   const stBy = () => ({ status: st.status, group: st.group, words: stWords() });      // what narrows the tab in front
-  const stEach = () => ({ ...stBy(), group: stApps.data.groups.some(g => g.holds && g.handle === st.group) ? st.group : '' });      // and what narrows every tab: how something stands, what is typed, and an industry. A category is of one kind of them, and narrows none but the tab in front
+  const stEach = () => ({ ...stBy(), group: stApps.data.groups.some(g => g.holds && !g.fits && g.handle === st.group) ? st.group : '' }), stHub = () => stApps.data.groups.find(g => g.fits && g.handle === st.group);      // and what narrows every tab: how something stands, what is typed, and an industry. A category is of one kind of them, and narrows none but the tab in front
   const stSkills = x => (x.skills || 0) + skOf(x.handle);      // how many skills an app has: its own, and those of the reader's spaces, of Mench and among the loops that work on it
   // In the order they are looked for: where something is typed, what is typed first in the name first. Then what asks for its member, what is in use, the views, the AI agents, which do the most, and every other connector by how much can be done with it. Those of an industry stand by category, in its order, and so do the apps for whoever is not signed in, who uses none yet and asks what there is
   function stSort(list) {
@@ -53,11 +54,13 @@
     const some = kinds.filter(k => k.of.length), one = ([v, name, k]) => '<option value="' + esc(v) + '"' + (v === st[what] ? ' selected' : '') + '>' + esc(name) + (k ? ' (' + n(k) + ')' : '') + '</option>';
     return '<label class="cnpick"><select data-stpick="' + what + '" aria-label="' + label + '"><option value="">' + every + '</option>' + some.map(k => (some.length > 1 && k.name ? '<optgroup label="' + esc(k.name) + '">' + k.of.map(one).join('') + '</optgroup>' : k.of.map(one).join(''))).join('') + '</select>' + icon('chevron-down') + '</label>';
   }
-  // The categories a tab has anything of, each with how many of it fit: [{ name, of: [[handle, name, how many]] }]. An industry comes first, the whole of it and then each category it holds, which is not said again among the others
+  // The connectors whose maker says what works with them, the reader's own first
+  const stHubs = () => { const all = stApps.data.groups.filter(g => g.fits), uses = new Set(stApps.data.all.filter(stInUse).map(x => x.handle)); return [...all.filter(g => uses.has(g.handle)), ...all.filter(g => !uses.has(g.handle))]; };
+  // The categories a tab has anything of, each with how many of it fit: [{ name, of: [[handle, name, how many]] }]. An industry comes first, the whole of it and then each category it holds, which is not said again among the others. After them stand those of the connectors that hold what works with one
   function stGroups(part) {
-    const all = stApps.data.groups, trades = all.filter(g => g.holds), held = new Set(trades.flatMap(g => g.holds)), by = { status: st.status, words: stWords() };
-    const of = list => list.filter(g => stCount(part, { group: g.handle })).map(g => [g.handle, g.holds ? Tx('SayAllOf7qea', "All of {}", g.name) : g.name, stCount(part, { ...by, group: g.handle })]), its = kind => of(all.filter(g => !g.holds && (g.views ? 'views' : g.agents ? 'customagents' : 'pms') === kind && !held.has(g.handle)));
-    return [...trades.map(t => ({ name: t.name, of: of([t, ...t.holds.map(h => all.find(g => g.handle === h)).filter(Boolean)]) })), ...(stIntents(part) ? [{ name: Tx('SayYourSpaces', "Your {spaces}"), of: of(skSpacesOf()) }] : []),
+    const all = stApps.data.groups, trades = all.filter(g => g.holds && !g.fits), held = new Set(trades.flatMap(g => g.holds)), by = { status: st.status, words: stWords() };
+    const of = list => list.filter(g => stCount(part, { group: g.handle })).map(g => [g.handle, g.holds && !g.fits ? Tx('SayAllOf7qea', "All of {}", g.name) : g.name, stCount(part, { ...by, group: g.handle })]), its = kind => of(all.filter(g => !g.holds && (g.views ? 'views' : g.agents ? 'customagents' : 'pms') === kind && !held.has(g.handle)));
+    return [...trades.map(t => ({ name: t.name, of: of([t, ...t.holds.map(h => all.find(g => g.handle === h)).filter(Boolean)]) })), ...(part === 'pms' ? [{ name: Tx('SayWorksTogether', "Works together"), of: of(stHubs()) }] : []), ...(stIntents(part) ? [{ name: Tx('SayYourSpaces', "Your {spaces}"), of: of(skSpacesOf()) }] : []),
       ...['views', 'pms', 'customagents'].filter(k => stIntents(part) || k === part).map(k => ({ name: menuSay('AppsTabs', k), of: its(k) }))];
   }
   // How something may stand, beside every one, each with how many do. What is suggested is there while there is any, or while it is what is looked at
@@ -75,9 +78,12 @@
   // How many of them the reader uses, under the line while nothing narrows it: the number leads to those it counts. Whoever is not signed in is told how many more apps open once they are
   function stUse(part) {
     const more = !ME && part === 'views' && !st.group && !stWords().length && stApps.data.behind; if (more) return '<p class="hint pad stuse">' + Hx('SayTheseOpenToEveryoneMoreOpenOnceYouSignIn5r5r', "These open to everyone. {} more open once you sign in.", n(more)) + ' <a class="btn small line" href="' + esc(loginFor()) + '">' + esc(W('login')) + '</a></p>';
+    const fit = stHub(); if (fit && part === 'pms') return '<p class="hint pad stuse">' + Hx('SayAsItsMakerSaysAndOthersSayOfIt4mqz', "As its maker says, and others say of it: {}", stPageOf(fit.fits)) + '</p>';
     if (!ME || st.status || st.group || stWords().length || stIntents(part)) return ''; const k = stCount(part, { status: 'active' }), views = part === 'views', agents = part === 'customagents', asks = adAsk(part); if (!k) return asks;
-    return asks + '<p class="hint pad stuse">' + Hx('SayYouUse1y4s', "You use {}.", '<a class="u" data-sttab href="' + esc(stUrl(part, { status: 'active' })) + '">' + (views ? (k === 1 ? Hx('Say1App9n5v', "1 {app}") : Hx('SayApps14g9', "{} {apps}", n(k))) : agents ? (k === 1 ? Hx('Say1Agent1dfy', "1 {agent}") : Hx('SayAgents5t7c', "{} {agents}", n(k))) : k === 1 ? Hx('Say1Connector11f3', "1 {connector}") : Hx('SayConnectors1ral', "{} {connectors}", n(k))) + '</a>') + '</p>';
+    return asks + '<p class="hint pad stuse">' + Hx('SayYouUse1y4s', "You use {}.", '<a class="u" data-sttab href="' + esc(stUrl(part, { status: 'active' })) + '">' + (views ? (k === 1 ? Hx('Say1App9n5v', "1 {app}") : Hx('SayApps14g9', "{} {apps}", n(k))) : agents ? (k === 1 ? Hx('Say1Agent1dfy', "1 {agent}") : Hx('SayAgents5t7c', "{} {agents}", n(k))) : k === 1 ? Hx('Say1Connector11f3', "1 {connector}") : Hx('SayConnectors1ral', "{} {connectors}", n(k))) + '</a>')
+      + (part !== 'pms' ? '' : stHubs().filter(g => stApps.data.all.some(x => x.handle === g.handle && stInUse(x))).slice(0, 2).map(g => ' <a class="u" data-sttab href="' + esc(stUrl('pms', { group: g.handle })) + '">' + Hx('SayWorkWith0w6n', "{} work with {}", n(stCount('pms', { group: g.handle })), esc(g.app)) + '</a>.').join('')) + '</p>';
   }
+  const stPageOf = at => '<a class="u" href="' + esc(at) + '" target="_blank" rel="noopener">' + esc(at.replace(/^https:\/\/(www\.)?/, '').split(/[?#]/)[0].replace(/\/$/, '')) + '</a>';      // a page somewhere else, by its address
 
   /* ---------- a list ---------- */
   // A square: its picture, with how it stands in the corner, its name, and under it how many skills it has. At its other corner a small sign leads to its page, or, of an agent, whose page the square opens, to a conversation with it
@@ -212,6 +218,7 @@
     if (r.says) sec(Hx('SayWhatItDoes', "What it does"), '<div class="text apxt">' + rich(r.says.text.split('\n').filter(l => !named.has(low((/^@(\w+) ./.exec(l) || [])[1] || ''))).join('\n'), r.says.known, r.says.files, 'home').html + '</div>');
     if (r.works) sec(Hx('SayWhatItWorksWith', "What it works with"), await late('agWith', r.works), r.works.length);
     if (r.serves) sec(Hx('SayAppsThatWorkWithIt', "{Apps} that work with it"), await late('agWith', r.serves), r.serves.length);
+    if (r.fits) sec(esc(r.fits.name), '<div class="shelf">' + r.fits.list.map(stTile).join('') + '</div>' + (!r.fits.page ? '' : '<p class="hint pad stuse">' + (r.fits.n > r.fits.list.length ? '<a class="u" href="' + esc(stUrl('pms', { group: x.handle })) + '">' + Hx('SaySeeAll1hy0', "See all {}", n(r.fits.n)) + '</a>. ' : '') + Hx('SayAsItsMakerSaysAndOthersSayOfIt4mqz', "As its maker says, and others say of it: {}", stPageOf(r.fits.page)) + '</p>'), r.fits.n);      // (the connectors it works together with, as their makers say)
     const whole = !!(r.agent && r.agent.guides);      // (of an agent, its goals, its rules, its skills and its loops stand in one tree: agApp)
     if (loops.length && !whole) sec(esc(menuSay('AppsTabs', 'loops')), skLines(skSortLoops(loops)), loops.length);
     if (goals.length && !whole) sec(esc(menuSay('AppsTabs', 'goals')), skLines(goals, true), goals.length);
