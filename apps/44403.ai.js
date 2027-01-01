@@ -274,9 +274,11 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     // what the question is put together from
     const { them, tree, over, files } = await broughtBy(me, d), heard = await talkTold(null, over), aboveIds = new Set(over.ids);
     const above = heard.intents.map(n => ({ intent: n.hashtag, by: n.by, title: n.words.split('\n')[0].replace(/[@#]/g, '').slice(0, 120), short: n.short || undefined }));
-    const book = agent ? await agents.notebookOf(me, agent).catch(() => null) : null, notebook = book && (await readers.tells(them, book.from)).size === book.from.length ? book : null, role = agent ? await agents.roleOf(agent, notebook, me) : '';
+    // what whoever asks pressed away or added over the box (apps/7723776.goesby.js): as they say it now, or as it stands in the conversation
+    const said$ = await context.said(body.goes), shut = said$ ? said$.off : new Set((await context.away(me, over.ids)).keys()), record = !shut.has(N(me.id)), record$ = N((await idsOf(q, ['OffTheRecord'])).offtherecord) || 0, faces = ids => (ids.length ? mench.entities(q, { id: ids }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []);
+    const book = agent && record ? await agents.notebookOf(me, agent).catch(() => null) : null, notebook = book && (await readers.tells(them, book.from)).size === book.from.length ? book : null, role = agent ? await agents.roleOf(agent, notebook, me) : '';
     // the entities it references, and what an answer would be told of each (apps/7723776.context.js), and its member's connections
-    const got = await context.of({ me, p: { id: 0 }, text, said: heard.text, them, also: [...over.ids, ...tree.ids], over: over.ids, drafted: d.links, agent: await agents.told(agent, me), depth: set.depth, skip: never ? x => !!never(x) : null }), lined = runs.length || (gave && agents.makerPays(agent, gave.h.shared.owner.id, me)) ? null : await lineFor(me, { them, spaces, agent, never });
+    const got = await context.of({ me, p: { id: 0 }, text, said: heard.text, them, also: [...over.ids, ...tree.ids], over: over.ids, drafted: [...d.links, ...(said$ ? said$.adds : [])], goes: { off: shut }, agent: await agents.told(agent, me), depth: set.depth, skip: never ? x => !!never(x) : null }), lined = !record || runs.length || (gave && agents.makerPays(agent, gave.h.shared.owner.id, me)) ? null : await lineFor(me, { them, spaces, agent, never });
     const tells = runs.length ? [] : askedSays(asks, (ready[0] || {}).app || { service: {} }, me);      // what its commands say to the model, by the first that would answer
     const parts = [
       ...(role ? [{ key: 'agent', chars: role.length, name: agent.name }] : []),
@@ -320,12 +322,12 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
       list.push(row);
     }
     // what it is told of each entity it references: how much, and how many of its intents
-    const said = got.entities.map(x => ({ handle: x.handle, name: x.name, tokens: previewRules.tokensOf(x.chars), intents: x.intents, of: x.of, asks: x.asks })), total = previewRules.sumOf(parts);
+    const said = got.entities.map(x => ({ handle: x.handle, name: x.name, tokens: previewRules.tokensOf(x.chars), intents: x.intents, of: x.of, asks: x.asks, answers: (agent && x.id === N(agent.id)) || undefined })), off = (await faces([...shut].filter(id => id !== record$))).map(u => ({ handle: u.handle, name: u.name, asks: N(u.id) === N(me.id) || undefined })), total = previewRules.sumOf(parts);
     // the connections line, where it is told: how many, how large, and which (theirs to see)
     const lineSaid = lined ? { n: lined.n, tokens: previewRules.tokensOf(lined.chars), list: lined.list, keys: lined.keys, opens: !them.open && them.who.length === 1 && them.who[0] === N(me.id) } : null;
     const { depths } = await context.known();                // how far the entities are followed, and the choices there are
     parts[0].tokens = Math.max(rulesTokens, ...list.map(r => r.base || 0));      // (the rules, and what the makers of these models add for their tools)
-    return { ...out, depth: depths && { ...depths, now: set.depth }, line: lineSaid, asks: list, held: unasked, intent: note, parts, context: said, total: { tokens: Math.max(...list.map(r => r.tokens.input), list.length ? 0 : est.input), output: est.output, chars: total.chars }, weight: s.w.weight, most: ALLOWS.many };
+    return { ...out, depth: depths && { ...depths, now: set.depth }, line: lineSaid, asks: list, held: unasked, intent: note, parts, context: said, goes: { off, adds: said$ ? (await faces(said$.adds)).map(u => u.handle) : [] }, total: { tokens: Math.max(...list.map(r => r.tokens.input), list.length ? 0 : est.input), output: est.output, chars: total.chars }, weight: s.w.weight, most: ALLOWS.many };
   }
   return { readDraft, tagDraft, draftThings, connectionsLine, previewDraft };
 };

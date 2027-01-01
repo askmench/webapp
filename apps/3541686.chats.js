@@ -6,7 +6,7 @@ const born = require('../born'), mail = require('./7817864'), pub = require('../
 const Sx = require('../say');
 const MAY = require('../numbers')({ text: 'CharactersInAMessage', people: 'MembersInAChat', files: 'FilesInAMessage', goesOn: ['HoursATalkGoesOn', 3600000] }), N = Number;
 
-module.exports = ({ after, CARD, GRANTED, greet = null, rooms = null, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf, pool, present, q,
+module.exports = ({ after, CARD, GRANTED, goes = null, greet = null, rooms = null, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf, pool, present, q,
   quiet, reach, social, writeTo }) => {
   // Direct and group messages. A message is an intent limited with ;@ (Includes Any) to the members of its chat, its author among
   // them, and to nobody else: no other limit on it. A chat is every such intent that names the same members, in the order they were
@@ -199,10 +199,20 @@ module.exports = ({ after, CARD, GRANTED, greet = null, rooms = null, LIMITS, NA
     const asked = room ? room.agents.filter(a => a.why !== 'named' && !quiet.has(a.handle.toLowerCase())).map(a => '@' + a.handle) : [];
     const text = [words.trim() ? words : '', ...files.map(h => '@' + h), ...asked, answer, ...members.map(h => ';@' + h), stop].filter(Boolean).join('\n');
     await social.guard(me, text);
-    const done = await pub.publish(pool, q, { site, me, text, language: 'en', closed: true });
+    const done = await pub.publish(pool, q, { site, me, text, language: 'en', closed: true }); if (body.goes && goes) await goes.keep(site, me, done.id, body.goes);      // (what an AI model is to be told nothing of, before it is asked: apps/7723776.goesby.js)
     const { AskTheAIItNames: asks } = await after('WhenAMessageIsSent', { site, me, done, words, files: files.length, to: others.length === 1 && !group && !model ? others[0] : undefined });      // to: a direct message reaches the other member by email too
     if (asks) done.asks = asks;      // an AI model it names answers it, as it does an intent
     return done;
+  }
+  /* What a question to one AI model or agent would be written as, for whoever shows before it is sent what it goes by: { text, goes }, or null where that is none of them. `goes`: what stood for the last question there where this one goes on from nothing:
+     what its writer pressed away holds until they put it back, and what they added for as long as a talk goes on */
+  async function drafted(me, body) {
+    const to = handlesOf(body.to), sets = to.length === 1 ? await api.aiSets() : [], face = sets.find(s => String(s.app.handle).toLowerCase() === to[0]); if (!face || !me) return null;
+    const re = String(body.reply || '').replace(/^#/, ''), after = /^[A-Za-z0-9]{1,55}$/.test(re) ? [re] : face.agent ? await lastSaid(me, face.app.id) : [], text = [pub.clean(String(body.text || '')).slice(0, MAY.text).replace(/\s+$/, ''), ...after.map(t => '+#' + t), ';@' + me.handle, ';@' + face.app.handle].filter(Boolean).join('\n');
+    if (body.goes || after.length || !goes) return { text };
+    const x = (await api.aiPairs(me)).byApp.get(N(face.app.id)), [last] = x ? await mench.intents(q, { with: { c: 'id' }, id: [...x.ids], 'p.entity_creator': me.id }, 'p.id, c.time', 'p.id DESC', 1) : []; if (!last) return { text };
+    const ids = [N(last.id), ...(await goes.above(last.id))], off = [...(await goes.away(me, ids)).keys()], adds = Date.now() - new Date(last.time).getTime() < MAY.goesOn ? await goes.added(me, ids) : [], at = new Map((off.length || adds.length ? await mench.entities(q, { id: [...off, ...adds] }, 'id, handle') : []).map(u => [N(u.id), u.handle])), names = l => l.map(id => at.get(id)).filter(Boolean);
+    return { text, goes: { off: names(off), adds: names(adds.filter(id => !off.includes(id))) } };
   }
   // The space two people write to each other in: the one named, where they have it in common, otherwise the first they have. Null where they have none
   const sharedOf = (p, me, who, handle = '') => { const all = spaces.beside(p, me.id, N(who)).map(id => p.byId.get(id)), want = handle ? spaces.find(p, handle) : null; return all.find(t => t === want) || all[0] || null; };
@@ -221,5 +231,5 @@ module.exports = ({ after, CARD, GRANTED, greet = null, rooms = null, LIMITS, NA
   const aiVersionIds = async () => (await api.aiSets()).flatMap(s => s.ids.slice(1));
   // what keeps an agent that answers with an AI model it was given from answering this member now, or ''
   const whyNot = (me, id) => ai.agents.whyNot(me, id).catch(() => '');
-  return { conversations, speaks, askedThere, spokenBy, sendMessage, emailMessage, messageSql, besideSql, sharedOf, messageEntities, messageText, messagesIn, ofItself, apart, connectedTo, whyNot, agentSays, aiThreads, aiPairs, aiPairsSql, aiSets, asksNothing };
+  return { conversations, speaks, askedThere, spokenBy, drafted, sendMessage, emailMessage, messageSql, besideSql, sharedOf, messageEntities, messageText, messagesIn, ofItself, apart, connectedTo, whyNot, agentSays, aiThreads, aiPairs, aiPairsSql, aiSets, asksNothing };
 };
