@@ -2088,7 +2088,7 @@ const healthOf = require('./apps/3904955'), testWorld = {
   },
   site: async () => ({ id: HOME.id, handle: HOME.handle, name: HOME.name, host: HOME.host }),
   // the journeys (apps/3904955.journeys.js): the way in and the Tasks app made a second time for a trial, the change it is made in, and what is counted of the last day
-  pub, trial: work => healthOf.trial(pool, work), reach, signIn: other => signInWith(other), desk: other => tasksWith({ ...other, pub: { ...pub, editWith: null }, after: async () => ({}) }), contact: id => contactOf(Number(id), EMAIL),
+  pub, trial: work => healthOf.trial(pool, work), reach, signIn: other => signInWith(other), desk: other => tasksWith({ ...other, pub: { ...pub, editWith: null }, after: async () => ({}), asking: () => '' }), contact: id => contactOf(Number(id), EMAIL),
   app: async () => { const id = await born.idOf(q, 'TestCases'), [u] = await mench.entities(q, { id }, 'handle'); return { id: Number(id), handle: u.handle }; },
   answered: hours => ai.lately(hours), guests: async () => { const E = await pms.engine.ids(); return { at: Number(E.field.get('MessageAt')) || 0, list: Number(E.kind.get('Guests')) || 0 }; },
   // the three lists whose entities are cases themselves
@@ -2371,6 +2371,7 @@ const atWork = require('./apps/7887041')({ q, CARD, present, names: ids => api.m
 const tasksWith = other => require('./apps/3897375')({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, IS_FILE, readers, tree: (...a) => api.tree(...a), source: (...a) => api.source(...a), read: (...a) => api.sourceRead(...a), freeHandle,
   idsOf: born.idsOf, social, after: (...a) => sets.after(...a), ACTIVE, NOTIFY, members,
   asked: () => saidApps.asked(),              // the steps of the forms that write tasks: none of them is a step to check off (apps/7938657.js)
+  asking: me => { const r = reader.getStore(); return !r || !r.me || r.me.id !== me.id || me.viaKey ? '' : r.all ? 'all' : 'own'; },      // that they ask for their own, on the site, and open any limited intent there, or those that are theirs to open
   spaceOrder: me => spacesApp.order(me),      // the spaces at the top of a member's list, in the order they gave them in Spaces
   besides: (run, me, intent) => ai.agents.crew.part(run, me, intent),      // what guides an agent is changed by whoever makes that with its writer
   reports: (me, refs) => reportsOf(me, refs),      // what can be reported of the home it names

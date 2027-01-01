@@ -124,6 +124,21 @@ test('what is made of it is made again with it, and what is not to be kept is ne
 test('a view is told to what counts the views of whoever looked, and to nothing else', async () => {
   const w = liked(), mine = { of: [42], seen: [7] }; await w.made(mine); await w.made({ of: [42] }, 'other'); w.n = 2; w.kept.saw([8]); assert.strictEqual(await w.made(mine), 1); w.kept.saw([7, 9]); assert.strictEqual(await w.made(mine), 2); assert.strictEqual(await w.made({ of: [42] }, 'other'), 1);
 });
+test('a list that says every number it follows is dropped by what names one of these, and by nothing its questions asked for, were answered with, or somebody wrote', async () => {
+  const w = liked(), how = { names: v => [42, v * 1000] }, list = () => w.made(how, 'list'); await list(); w.n = 2; w.kept.touched([5, 700, 999, 2000], [42, 1000]); assert.strictEqual(await list(), 1); assert.strictEqual(w.asked, 1);
+  w.kept.touched([999, 42]); assert.strictEqual(await list(), 2); w.n = 3; w.kept.touched([1000]); assert.strictEqual(await list(), 2, 'what it was made of before'); w.kept.touched([2000]); assert.strictEqual(await list(), 3, 'what it says since'); w.kept.touched(null); w.n = 4; assert.strictEqual(await list(), 4, 'more than can be told');
+  const during = async names => { w.kept.forget('list'); const p = list(); await new Promise(r => setImmediate(r)); w.kept.touched(names); await p; const n = w.asked; await list(); return w.asked - n; }; assert.deepStrictEqual([await during([5, 999]), await during([42])], [0, 1], 'what is written while it is made');
+});
+test('and whose name and picture it shows drops it once that is written anew, and not where a link names it', async () => {
+  const w = liked(), how = { names: () => [42], shows: v => [7, v + 7000] }, list = () => w.made(how, 'list'); await list(); w.n = 2; w.kept.changed([[7, 8], [8, 7], [9, null, '@nine']]); w.kept.touched([7, 8, 9]); assert.strictEqual(await list(), 1);
+  w.kept.changed([[7, null, '@seven']]); assert.strictEqual(await list(), 2); w.n = 3; w.kept.changed([[7001, null, '@before']]); assert.strictEqual(await list(), 2); w.kept.changed([[7002, null, '@since']]); assert.strictEqual(await list(), 3); w.n = 4; w.kept.changed(null); assert.strictEqual(await list(), 4, 'more than can be told');
+  w.kept.forget('list'); const p = list(); await new Promise(r => setImmediate(r)); w.n = 5; w.kept.changed([[7, null, '@seven']]); w.kept.touched([7]); await p; assert.strictEqual(await list(), 5, 'written while it was made');
+  const eyes = { names: () => [42], seen: v => (v > 5 ? [7] : []) }, views = () => w.made(eyes, 'views'); await views(); w.n = 6; w.kept.saw([7]); assert.strictEqual(await views(), 5, 'no view counts yet'); w.kept.touched([42]); await views(); w.n = 7; w.kept.saw([7]); assert.strictEqual(await views(), 7, 'whose views count is told by what was made');
+});
+test('what is asked apart is no part of what is made, and is dropped as ever', async () => {
+  const w = liked(), part = () => w.made({ of: [42] }, 'part'), list = () => w.kept.made('list', async () => 'n' + await w.kept.apart(part), { names: () => [1] }); assert.strictEqual(await list(), 'n1'); w.n = 2; w.kept.touched([42]); assert.deepStrictEqual([await part(), await list()], [2, 'n1']); w.kept.touched([1]); assert.strictEqual(await list(), 'n2');
+  memory.use(null); assert.strictEqual(await memory.apart(async () => 5), 5, 'and where there is no memory it is asked all the same');
+});
 test('what is made of something made of intents is dropped with it', async () => {
   const w = liked(), outer = () => w.kept.made('outer', async () => 'n' + await w.made({ of: [42] })); assert.strictEqual(await outer(), 'n1'); w.n = 2; w.news = [999]; assert.strictEqual(await outer(), 'n1'); w.news = [42]; assert.strictEqual(await outer(), 'n2'); assert.strictEqual(w.asked, 2);
   w.kept.forget('likes'); w.n = 3; assert.strictEqual(await outer(), 'n3', 'one that is forgotten takes with it what was made of it');

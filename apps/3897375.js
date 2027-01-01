@@ -47,7 +47,7 @@ const often = require('../often');
 const ID = require('../ids'), { INCLUDE, FOLLOW, ENTITY, INTENT, NEXT, REPLY, CHOOSE, REQUIRED, MENTION, INCLUDES_ANY: NAMED, GRANT, LISTED_INTENT: LISTED } = ID;
 const letsIn = require('../limits');                          // which references let somebody read an intent, as Mench says it
 const together = require('../together');
-const { made } = require('../memory'), { moment } = require('./6287.layer');
+const { made, apart } = require('../memory'), { moment } = require('./6287.layer');
 const { ANSWERS } = require('../readers');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const listOrder = require('../listorder');      // the one order of a list on Mench, as its followers are shown
@@ -73,12 +73,16 @@ function retitle(lines, title, { dates = [], todo = '' } = {}) {
 const SEALS = [';', ':'], closes = (chosen, home) => chosen === undefined || chosen === null ? !!home : !!chosen;
 const sealed = lines => lines.some(l => { const r = refOf(l); return !!r && SEALS.includes(r.mark) && !r.rest; });
 const closed = (lines, names) => lines.map(l => { const r = refOf(l); return r && !r.mark && !r.rest && names(r.handle) ? ';' + l.trim() : l; });
+// What the title of an intent names, as it is kept: [['@', an entity's number], ['#', an intent's]]. The title is its first line that says anything
+const inTitle = body => [...(String(body || '').split('\n').find(l => l.trim()) || '').matchAll(/([@#])(\d+)/g)].map(m => [m[1], Number(m[2])]);
+// rows by what `of` says of each: Map(that → the rows)
+const grouped = (rows, of) => { const out = new Map(); for (const r of rows) { const at = String(of(r)), its = out.get(at); if (its) its.push(r); else out.set(at, [r]); } return out; };
 // The files Mench holds, in the order they were sent: a walk through a home is read in the order it was photographed,
 // and Mench answers in an order of its own (a photo's handle is made of its hash)
 const asSent = (sent, rows) => { const there = new Map(rows.map(r => [r.handle.toLowerCase(), r.handle])); return sent.map(h => there.get(h.toLowerCase())).filter(Boolean); };
 
 const MAY = require('../numbers')({ made: 'TasksAndCommentsAnHour', set: 'ChangesOfTasksAnHour', listed: 'TasksInAList', steps: 'StepsReadOfATask', deep: 'LevelsOfSteps', text: 'CharactersInAMessage' });
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, after, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], besides = async () => false, spaceOrder = async () => [], asked = async () => new Set(), source, read, reports = async () => undefined, buys = async () => false, comes = async () => undefined, called = async () => new Map(), as = async () => undefined, IS_FILE = null, readers = null, agents = { among: async () => new Set(), named: async () => [], near: async () => [] } }) => {      // (reports: what this member can report of the home a task names; comes: who comes next to that home; called: of some entities, what those that a connection brought in are called to this member, '' where they are not told)
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, after, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], besides = async () => false, spaceOrder = async () => [], asked = async () => new Set(), source, read, reports = async () => undefined, buys = async () => false, comes = async () => undefined, called = async () => new Map(), as = async () => undefined, IS_FILE = null, readers = null, asking = () => '', agents = { among: async () => new Set(), named: async () => [], near: async () => [] } }) => {      // (asking: how this member reads, where they are who asks, signed in on the site, and '' for anybody else; reports: what this member can report of the home a task names; comes: who comes next to that home; called: of some entities, what those that a connection brought in are called to this member, '' where they are not told)
   const { Say, Refuse } = pub;
   const N = Number;
   const CHOICE_MARKS = [ID.SINGLE, ID.MULTI];         // @SingleChoice and @MultipleChoice: an intent that asks to pick
@@ -179,13 +183,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   //   root id → { list: [step ids, level by level], tasks: the steps that are tasks, kids: intent → the steps under it }
   // `all`: a step that is a task counts even when this member may not open it (every task on a task's checklist is
   // finished before the task is). Such a step is in `shut`, and nothing of it but its state is read.
-  async function stepsOf(run, roots, me, k, all = false) {
+  // `on`: what a list that is kept is made of (listed): every intent met on the way, and which of them are limited, is noted there
+  async function stepsOf(run, roots, me, k, all = false, on = null) {
     const own = new Map(roots.map(r => [String(r), { list: [], tasks: new Set(), kids: new Map(), shut: new Set() }]));
     let front = new Map(roots.map(r => [String(r), [String(r)]]));
     // A task that is also a form (it references @SingleChoice or @MultipleChoice, as a poll does) leads to its choices:
     // they are what is picked in it, not steps to check off. What a choice leads to is not walked either.
     const forms = new Set((await mench.links(run, { entity_in: CHOICE_MARKS, intent_in: roots.map(r => String(r)), entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(r => String(r.intent_in)));
-    const opened = new Set(), isTask = new Map(), given$ = await asked();
+    const opened = new Set(), isTask = new Map(), given$ = on ? on.forms : await asked();
     for (let level = 0; level < MAY.deep && front.size; level++) {
       const from = [...new Set([...front.values()].flat())], kids = new Map(), fresh = new Set();
       for (const e of await mench.links(run, { entity_type: NEXT, intent_in: from, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'intent_in, intent_out', listOrder.LEADS(''))) {
@@ -195,8 +200,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
         if (!isTask.has(b)) fresh.add(b);
       }
       if (fresh.size) {
-        for (const r of await mench.intents(run, { id: [...fresh], given: { limits: LIMITS, me: me.id } }, `p.id, p.entity_creator AS creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`))
-          if (may(r, me)) opened.add(String(r.id));
+        for (const r of await mench.intents(run, { id: [...fresh], given: { limits: LIMITS, me: me.id } }, `p.id, p.entity_creator AS creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`)) {
+          if (may(r, me)) opened.add(String(r.id)); if (on) { on.names.add(N(r.id)); if (!r.open) on.limited.push(N(r.id)); } }
         // a task: it references @todo, and not @ViewPerStart (a to-do done again from every start is walked as a step of it)
         const todo = new Set(), per = new Set();
         for (const r of await mench.links(run, { entity_in: [k.todo, k.perStart || k.todo], intent_in: [...fresh], entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in, entity_in'))
@@ -402,17 +407,17 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   }
   const standing = async (run, me, intent) => (await standings(run, me, [intent])).get(N(intent.id));
 
-  // What a list of tasks shows: each as a card, with its due date, space, people, state and steps done
-  async function describe(rows, me, k, known) {
+  // What a list of tasks shows: each as a card, with its due date, space, people, state and steps done (`on`: as in stepsOf, and whose name and picture it shows)
+  async function describe(rows, me, k, known, on = null) {
     if (!rows.length) return [];
     const ids = rows.map(r => r.id), cards = new Map((await present(rows, { lean: true })).map(c => [String(c.id), c]));      // (its title, who wrote it and when)
     const refs = await mench.links(q, { intent_in: ids, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.id, l.intent_in, l.entity_type AS type, l.entity_in, l.value', listOrder.LEADS('l'));
-    const spent = await time.of(q, k.time, { task: ids }), far = await strangers(me, rows.map(r => r.creator));
+    const spent = await time.of(q, k.time, { task: ids }), far = await strangers(me, rows.map(r => r.creator)), refsOf = grouped(refs, r => r.intent_in), spentOn = grouped(spent, x => x.task);
     const entityIds = [...new Set([...refs.map(r => N(r.entity_in)), ...rows.map(r => N(r.creator)), ...spent.map(x => x.who)])];
     const entities = new Map((await mench.entities(q, { id: entityIds }, `id, handle, name, coalesce(cover, '') AS cover`)).map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }]));
     const people = new Set((await mench.links(q, { entity_type: INCLUDE, entity_in: await members(), entity_out: entityIds, alone: true }, 'entity_out')).map(r => N(r.entity_out))), aides = await agents.among(entityIds.filter(id => !people.has(id))), folk = new Set([...people, ...aides]);
     for (const id of aides) if (entities.has(id)) entities.get(id).agent = true;
-    const steps = await stepsOf(q, ids, me, k, true);
+    const steps = await stepsOf(q, ids, me, k, true, on);
     const states = await statesOf(q, [...new Set([...ids.map(String), ...[...steps.values()].flatMap(o => [...o.tasks])])], k);
     // archived: the task stands on the list @ArchivedTasks, put there by whoever put it away (see archive below)
     // (and whether the reader is who put it away: Archived lists those too, whoever they are given to, so that what they
@@ -421,7 +426,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const shelved = new Set(shelf.map(r => String(r.intent_out))), shelvedMine = new Set(shelf.filter(r => r.mine).map(r => String(r.intent_out)));
     const out = [], W = await repeats.ways();
     for (const r of rows) {
-      const c = cards.get(String(r.id)), own = refs.filter(x => String(x.intent_in) === String(r.id)), creator = N(r.creator);
+      const c = cards.get(String(r.id)), own = refsOf.get(String(r.id)) || [], creator = N(r.creator);
       // a day, with an hour when one was written: the value of the task's link to @DueDate, and to @StartAfter
       const whenOf = async field => {
         const l = field ? own.find(x => N(x.entity_in) === field) : null;
@@ -444,7 +449,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       // given by a stranger, in no space of the member's, and they said nothing of it yet: it waits for their yes
       const asks = stand.forMe && far.has(creator) && !(ws && theirsOf(ws)) && !(st && N(st.by) === N(me.id));
       // the time spent on it: what is closed, in seconds, and who is on the clock now, since when
-      const mineHere = spent.filter(x => String(x.task) === String(r.id)), live = mineHere.filter(x => !x.end);
+      const mineHere = spentOn.get(String(r.id)) || [], live = mineHere.filter(x => !x.end);
+      if (on) { for (const id of admins.concat(creator, who, live.map(x => x.who))) on.shows.add(id); for (const [sign, id] of inTitle(r.body)) (sign === '#' ? on.names : on.shows).add(id); }
       const tracked = mineHere.length ? { spent: mineHere.reduce((sum, x) => sum + time.seconds(x), 0),
         live: live.map(x => ({ handle: (entities.get(x.who) || {}).handle || '', since: x.start })), mine: (live.find(x => x.who === me.id) || {}).start } : undefined;
       out.push({ id: N(r.id), archived: shelved.has(String(r.id)) || undefined, archivedMine: shelvedMine.has(String(r.id)) || undefined, hashtag: r.hashtag, title: c ? c.title : '', author: c ? c.author : { handle: '', name: '' }, time: c ? c.time : null,
@@ -471,19 +477,32 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // follow), and that they may open. The newest first; the page sorts them by when they are due.
   // A to-do that references @ViewPerStart and that an intent leads to is done within the tasks it is met from, so it is
   // not listed alone: the 63 to-dos of the cleaning template are seen in each cleaning, not 63 times in the list.
+  /* An open page asks for it again whenever anything was written on Mench. So the list of whoever asks for their own is kept (memory.js), and put together again only once something was written that names them, a
+     space of theirs, one of its tasks or a step of one, or @todo; once somebody it shows, or a space, has another name or picture; or once they viewed something, where one of these opens by what was viewed.
+     What goes into it that is said of none of these is theirs at the next time it is read again, five minutes later at the most. Everybody has a copy of their own: a page is given pictures for what it names */
   async function list(site, me) {
     if (!me) return { signin: true };
     const k = await ids();
     if (!k) return { preparing: true };
+    const how = asking(me), near = () => agents.near(me); if (!how) return { ...(await listed(me, k)).list, agents: await near().catch(() => []) };      // (agents: whom a task can be given to besides the people of its space)
+    const powers = ['MayChangeIntents', 'MayRunEverySpace'].filter(a => may$(me, a));
+    const [got, aides] = await Promise.all([made('the tasks of ' + [me.id, how, ...powers].join(' '), async () => listed(me, await ids()), { names: x => x.names, shows: x => x.shows, seen: x => x.views }), made('the agents ' + me.id + ' has at hand', near, { of: [me.id], behind: true }).catch(() => [])]);
+    return structuredClone({ ...got.list, agents: aides });
+  }
+  // the same put together, with what it is made of: { list, names, shows, views } (memory.js says what each is)
+  async function listed(me, k) {
+    const on = { names: new Set([me.id, k.todo, N(k.perStart)]), shows: new Set(), limited: [], forms: await apart(asked) };      // (the steps of the forms that write tasks are read anew far more often than they change)
     const known = await theirSpaces(q, me), theirs = [...known.values()].filter(theirsOf).map(w => w.id);
-    const rows = await q(`SELECT ${CARD}, (${isOpen('$5')}) AS open, ${GRANTED('p', '$2', me.id)} AS granted FROM mench.active_intents p
+    const all = await q(`SELECT ${CARD}, (${isOpen('$5')}) AS open, ${GRANTED('p', '$2', me.id)} AS granted,
+        ${k.perStart ? `(EXISTS (SELECT 1 FROM mench.active_links v WHERE v.intent_in = p.id AND v.entity_in = ${N(k.perStart)} AND v.entity_out IS NULL AND v.intent_out IS NULL)
+          AND EXISTS (SELECT 1 FROM mench.active_links n WHERE n.entity_type = ${NEXT} AND n.intent_out = p.id AND n.intent_in IS NOT NULL AND n.entity_in IS NULL AND n.entity_out IS NULL))` : 'false'} AS inside      -- seen in the tasks it is met from, and not alone
+      FROM mench.active_intents p
       WHERE p.id IN (SELECT t.intent_in FROM mench.active_links t WHERE t.entity_in = $1 AND t.intent_in IS NOT NULL AND t.entity_out IS NULL AND t.intent_out IS NULL)
         AND (p.entity_creator = $2 OR EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_in = p.id AND r.entity_type = ANY($3::bigint[]) AND (r.entity_in = $2 OR r.entity_in = ANY($4::bigint[])) AND r.entity_out IS NULL AND r.intent_out IS NULL)
           ${k.archive ? `OR EXISTS (SELECT 1 FROM mench.active_links a WHERE ${onList('a', N(k.archive))} AND a.intent_out = p.id AND a.intent_in = p.id AND a.entity_in = $2)` : ''})      -- or a task they archived themselves
-        ${k.perStart ? `AND NOT (EXISTS (SELECT 1 FROM mench.active_links v WHERE v.intent_in = p.id AND v.entity_in = ${N(k.perStart)} AND v.entity_out IS NULL AND v.intent_out IS NULL)
-          AND EXISTS (SELECT 1 FROM mench.active_links n WHERE n.entity_type = ${NEXT} AND n.intent_out = p.id AND n.intent_in IS NOT NULL AND n.entity_in IS NULL AND n.entity_out IS NULL))` : ''}
-      ORDER BY p.id DESC LIMIT ${MAY.listed + 1}`, [k.todo, me.id, ASSIGN(), theirs, LIMITS]);
-    const kept = rows.slice(0, MAY.listed).filter(r => may(r, me)), tasks = await describe(kept, me, k, known);
+      ORDER BY inside, p.id DESC LIMIT ${MAY.listed + 1}`, [k.todo, me.id, ASSIGN(), theirs, LIMITS]), rows = all.filter(r => !r.inside);
+    for (const r of all) { on.names.add(N(r.id)); if (!r.open) on.limited.push(N(r.id)); }      // (those that are not listed too: one may open to them, or be led to no longer)
+    const kept = rows.slice(0, MAY.listed).filter(r => may(r, me)), tasks = await describe(kept, me, k, known, on);
     // a task that another of these tasks leads to is a step of it: it says which, so the list can show where it belongs
     const at = new Map(kept.map((r, i) => [String(r.id), i]));
     if (kept.length) for (const e of await mench.links(q, { entity_type: NEXT, intent_in: kept.map(r => r.id), intent_out: kept.map(r => r.id), entity_in: mench.NONE, entity_out: mench.NONE }, 'intent_in, intent_out', 'id')) {
@@ -497,9 +516,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const walk = (id, up) => { const t = p.byId.get(id); if (!t || been.has(id)) return; been.add(id);
       const w = known.get(id), on = !!w && (theirsOf(w) || onTasks.has(w.handle.toLowerCase())); if (on) left.push({ ...w, under: up ? up.handle : '' }); for (const x of t.kids) walk(x, on ? w : up); };
     for (const id of [...first, ...p.tops]) walk(id, null);
-    const folk = await folkOf(left.map(w => w.id));
-    return { tasks, more: rows.length > MAY.listed || undefined, agents: await agents.near(me).catch(() => []),      // (whom a task can be given to besides the people of its space)
-      spaces: left.map(w => ({ id: w.id, handle: w.handle, name: w.name, cover: w.cover, runs: w.runs || undefined, follows: w.follows || undefined, member: w.member || undefined, archived: w.archived || undefined, under: w.under || undefined, members: folk.get(w.id) || [] })) };
+    const folk = await folkOf(left.map(w => w.id)), viewed = letsIn.of({ by: 'intent' });
+    // (every space above and under these too, a closed one as well: who is in one of them may be offered here, and is no stranger)
+    for (const id of [...theirs, ...left.map(w => w.id)]) if (!on.names.has(id)) for (const top of [spaces.above(p, id).pop() || id]) for (const x of [top, ...spaces.under(p, top, true)]) on.names.add(x);
+    for (const w of left) for (const id of [w.id, ...spaces.everyone(p, w.id).keys()]) on.shows.add(id);
+    const views = on.limited.length && viewed.length && (await mench.links(q, { intent_in: [...new Set(on.limited)], entity_type: viewed, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, '1', '', 1)).length ? [me.id] : [];
+    return { names: on.names, shows: on.shows, views, list: { tasks, more: rows.length > MAY.listed || undefined, spaces: left.map(w => ({ id: w.id, handle: w.handle, name: w.name, cover: w.cover, runs: w.runs || undefined, follows: w.follows || undefined, member: w.member || undefined, archived: w.archived || undefined, under: w.under || undefined, members: folk.get(w.id) || [] })) } };
   }
 
   // The tasks that name any of these entities, newest first, as the list describes them, and only those the reader may read: the
