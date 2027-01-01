@@ -668,6 +668,7 @@
  "ChoicesOfAListInAForm": 500,
  "FilesAtAStepOfAForm": 10,
  "LinesOfAPartOfToday": 8,
+ "NightsOfALongStay": 14, "DaysAComplaintIsShown": 3, "DaysToAskForAReview": 30, "DaysCallsAreComparedOver": 90, "ReviewsToCompareCallsBy": 10, "ReviewsReadBeforeACall": 5, "GuestCallKinds": { "GuestCallBefore": 1, "GuestCallFirstNight": 1, "GuestCallLongStay": 7, "GuestCallAfter": 1 },
  "DaysAGuestPageLasts": 7,
  "QuestionsOfAGuestAnHour": 12,
  "DaysAPhotoIDIsKept": 7,

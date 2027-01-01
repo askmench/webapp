@@ -59,7 +59,7 @@ const Mench = require('../engine/mench.js'), spaces = require('../spaces'), zone
 const ID = require('../ids'), { INCLUDE, MENTION, NEXT, LISTED_INTENT: LISTED } = ID, { onList } = require('../listed'), N = Number, low = v => String(v || '').replace(/^[@#]/, '').toLowerCase();
 const SHOWS = require('../numbers')({ rows: 'LinesOfAnAppShown', picks: 'ChoicesOfAListInAForm', files: 'FilesAtAStepOfAForm', name: 'CharactersInTheNameOfAField', about: 'CharactersInADescription', fields: 'FieldsOfANewApp' });
 const PARTS = { apppage: 'app', appform: 'form', applists: 'lists', appcolumns: 'columns', appbuttons: 'buttons', appadds: 'adds', appgoesto: 'goes', applaw: 'law' };      // what a line says, by the handle its first entity was born with
-const BORN = [...Object.keys(PARTS), 'AppKinds', 'GenieActivated', 'PMSCheckOutDate', 'RequireMemberApps', 'DueDate', 'StartAfter', 'todo', 'CompletedTasks'];
+const BORN = [...Object.keys(PARTS), 'AppKinds', 'GenieActivated', 'PMSCheckOutDate', 'RequireMemberApps', 'DueDate', 'StartAfter', 'todo', 'CompletedTasks', 'Finished'];
 const ASK = [ID.SINGLE, ID.MULTI, ID.TEXT, ID.NUMBER, ID.DATE, ID.URL, ID.FILE, ID.REQUIRED];      // what a step asks is said by these: none of them is a list to pick from
 // what a field of a new app can hold (the menu @AppAsks, apps/6287.menus.js), by what the step that asks for it references: an id, or the handle one was born with
 const HOLDS = { text: [ID.TEXT], number: [ID.NUMBER], date: [ID.DATE], url: [ID.URL], choice: [ID.SINGLE], several: [ID.MULTI], listing: [ID.TEXT, 'GenieActivated'], photo: [ID.FILE] };
@@ -362,6 +362,15 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
     return cards.map(c => ({ hashtag: c.hashtag, title: c.title || '#' + c.hashtag, day: due.get(N(c.id)) || '', by: c.author ? c.author.name || c.author.handle : '', who: N(c.author && c.author.id), time: c.time, about: about.get(N(c.id)) || [] }));
   }
 
+  /** And what was finished there in some days, for a report of them (apps/11211337.js), the latest first: [{ hashtag, title, at, about }]. The days are of that zone @param {any} me @param {string} handle @param {string} from @param {string} to @param {string} zone */
+  async function closed(me, handle, from, to, zone) {
+    const d = await of(handle), t = await at(); if (!d || !me || !t.finished || !givesWork(d, t) || (await opens(d, me)) === null) return []; const w = which(d, await form(d), me); if (!w) return []; still(w, t, true);
+    const rows = await mench.intents(q, w, 'p.id, p.hashtag, p.body', 'p.id DESC', 2000), when = new Map(); if (!rows.length) return [];
+    for (const l of await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: t.finished, intent_in: rows.map(r => N(r.id)), if: 'l.intent_out = l.intent_in' }, 'l.intent_in, c.time', 'l.id')) when.set(N(l.intent_in), new Date(l.time).getTime());
+    const names = await pub.lookup(q, rows.map(r => r.body), []), inside = x => { const day = zones.dayIn(zone, x); return day >= from && day <= to; };
+    return rows.filter(r => when.has(N(r.id)) && inside(when.get(N(r.id)))).map(r => ({ hashtag: r.hashtag, title: pub.named(String(r.body || ''), names).split('\n')[0].trim(), at: new Date(when.get(N(r.id))).toISOString() })).sort((a, b) => b.at.localeCompare(a.at));
+  }
+
   /* ---------- a new one ---------- */
   /** GET /api/app: what the window that makes a new app needs. `kinds`: the categories one that is for everybody stands in; `yes`: whether it is there at once, or waits for one @param {any} me */
   const offers = async me => { needs(me, 'MayMakeApps'); return { ok: true, name: SHOWS.name, about: SHOWS.about, fields: SHOWS.fields, kinds: (await offer.kinds()).map(g => ({ handle: g.handle, name: g.name })), yes: await offer.yes(me), spaces: (await spacesApp.brief(me)).filter(p => !p.archived).map(p => ({ handle: p.handle, name: p.name })) }; };
@@ -413,6 +422,6 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
     }
     return moved ? moved + (moved === 1 ? ' day set' : ' days set') : '';
   }
-  return { look, now, kept, bornOf, of, report, opens: async (handle, me) => { const d = await of(handle); return !!d && (await opens(d, me)) !== null; }, page, asks, fills, takes, add, count, latest, form, asked, open, schedule, offers, make };
+  return { look, now, kept, bornOf, of, report, opens: async (handle, me) => { const d = await of(handle); return !!d && (await opens(d, me)) !== null; }, page, asks, fills, takes, add, count, latest, form, asked, open, closed, schedule, offers, make };
 };
 require('../numbers').live(module.exports, { PARTS, HOLDS, readPage, listedBy, shapeOf, givenOf, inert, titled, wordsOf, get FILES() { return SHOWS.files; } });
