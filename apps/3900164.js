@@ -1700,6 +1700,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       } catch (e) { log('[pms] an import was not taken up again: ' + String(e && e.message).slice(0, 160)); }
     }
     dropping.go().catch(e => log('[pms] what is to be deleted waits: ' + String(e && e.message).slice(0, 160)));      // and what a restart cut short of a deletion
+    sendAllWaiting().catch(e => log('[pms] what waits to be sent was not looked at: ' + String(e && e.message).slice(0, 160)));      // or of a change on its way to a PMS: the clock first looks some minutes after a start, which on a day of many updates never came
     return n;
   }
   // The schedule's clock: looked at every few minutes while the server runs. Started once, when the server has started.
@@ -2270,7 +2271,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   }
   /* Send what waits for a connection. What the PMS holds is asked first (both sides, below), each change is sent, the PMS is read again, and Mench given what it holds. Several are taken together, since a
      PMS may tell of many records in one answer (`reads`); one line at a time for a connection */
-  const sending = new Set(), after = new Set(), tried = new Map(), TOGETHER = 20;      // (after: asked for while its changes were being sent, so it looks once more)
+  const sending = new Set(), after = new Set(), tried = new Map(), TOGETHER = 10;      // (after: asked for while its changes were being sent, so it looks once more)
   async function sendWaiting(connId) {
     connId = N(connId);
     if (sending.has(connId)) { after.add(connId); return { sent: 0, waiting: 0 }; }
