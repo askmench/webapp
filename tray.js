@@ -47,8 +47,8 @@ module.exports = {
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
     // Workload (apps/11662710.js): who is off and when, in whose place somebody has a task, what starts the loops anew, and what a day is full with
     { handle: 'DaysOff', name: 'Days Off', cover: 'far fa-umbrella-beach', under: [['OnlyThisTeam', 30]], named: 'Workload', bio: 'On {an intent} about somebody: they do not work on the days it names, from the first to the last, or every week on the same day. They read it, and so do the people of the {space} it is kept to, and nobody else. A cleaning that is due on one of these days goes to the next person.' },
-    { handle: 'FirstDayOff', name: 'First Day Off', cover: 'far fa-umbrella-beach', under: [['DataDate']], named: 'Workload', bio: 'The first of the days somebody is off.' },
-    { handle: 'LastDayOff', name: 'Last Day Off', cover: 'far fa-umbrella-beach', under: [['DataDate']], named: 'Workload', bio: 'The last of the days somebody is off.' },
+    { handle: 'FirstDayOff', name: 'First Day Off', cover: 'far fa-umbrella-beach', under: [[ID.DATA_DATE]], named: 'Workload', bio: 'The first of the days somebody is off.' },
+    { handle: 'LastDayOff', name: 'Last Day Off', cover: 'far fa-umbrella-beach', under: [[ID.DATA_DATE]], named: 'Workload', bio: 'The last of the days somebody is off.' },
     { handle: 'InPlaceOf', name: 'In Place Of', cover: 'far fa-people-arrows', under: [['TasksMenus', 70]], named: 'tasks', bio: 'On {a task}, with somebody beside it: whoever has the {task} does it in their place, since they are off that day. Once they are there after all, the {task} is theirs again.' },
     { handle: 'WhenDaysOffChange', name: 'When Days Off Change', cover: 'far fa-umbrella-beach', under: [['Loops', 8], ['WhatAChangeSetsOff', 14]], named: 'Workload', bio: 'Somebody is off on other days than before. The works under it are done at once by every {loop} that does them, so that what is due on those days has somebody who is there.' },
     { handle: 'HoursOfWorkADay', name: 'Hours of Work a Day', cover: 'far fa-business-time', under: [['MemberLimits', 93, '8']], bio: 'With how many hours of {tasks} a day of somebody is full. In {Workload} a day with more than that is red.' },
@@ -93,6 +93,8 @@ module.exports = {
     ['apps', 'LinkMap'], ['AppsOfMench', 'LinkMap', 10], ['AppsWithoutANumber', 'LinkMap', 40], ['AppsThatOpenOnAnEntity', 'LinkMap', 20], ['AppsThatOpenOnAnIntent', 'LinkMap', 20], [ID.ENTITY_DROPDOWN, 'LinkMap', 31], [ID.INTENT_DROPDOWN, 'LinkMap', 13], ['PostType', 'EverySide', 40],
     // what stands around the middle of Link Map, in this order (apps/11716750.js)
     ['ListsOfALinkMap', 'Followings', 1], ['ListsOfALinkMap', 'Followers', 2], ['ListsOfALinkMap', 'Mentions', 3], ['ListsOfALinkMap', 'PreviousIntents', 4], ['ListsOfALinkMap', 'NextIntents', 5], ['ListsOfALinkMap', 'posts', 6], ['ListsOfALinkMap', 'users', 7],
+    // the first and the last day off are days, as every field of a day is (apps/11662710.js)
+    [ID.DATA_DATE, 'FirstDayOff'], [ID.DATA_DATE, 'LastDayOff'],
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
     ['AppsThatKeepThemselvesCurrent', 'sheet'],
   ],
@@ -122,9 +124,6 @@ module.exports = {
     { intent: 'GiveWorkAndSeeItDone', was: '- A lead with a next step is {a task} as well, and stands here', now: '- {Workload}, beside List and {calendar}, has a line for each person: what is late, what is open, how much is due on each of the next seven days, and the days they are off.\n- A lead with a next step is {a task} as well, and stands here' },
     // a program reads a PDF as well (apps/9347229.check.js)
     { handle: 'LawPageNotOpened', was: 'turns programs away, is a file, or does not show them the section.', now: 'turns programs away, is a scan, or does not show them the section.' },
-    // a page of tests shows the last run at once (apps/3904955.page.js)
-    { handle: 'TestCases', was: 'checked each time this is opened and every fifteen minutes by the server itself:', now: 'checked every fifteen minutes by the server itself, and again whenever you ask:' },
-    { intent: 'CheckThatAllOfMenchWorks', was: 'each time it is opened and every 15 minutes by itself.', now: 'every 15 minutes by itself, and again whenever you ask.' },
     // what is kept of a text that was sent (apps/7817864.reach.js). Read by the owner before it went up: #KeepThePrivacyPolicyTrue
     { intent: 'PrivacyWhatWeKeep', was: '- Emails and texts we send you: which one it was and when it went. Not what it said.', now: '- Emails and texts we send you: which one it was, when it went and, for a text, whether it arrived. Not what it said.' },
     // what is switched on for a phone number is said of the number itself (apps/3541686.lines.js)
