@@ -51,6 +51,8 @@ object Phone {
         signed = site.signedIn; at = store.said("at").toLongOrNull() ?: 0L; last = store.did().lastOrNull()?.at?.let { Instant.parse(it).toEpochMilli() } ?: 0L
         scope.launch { again() }
     }
+    /** what the site is called and wears, its words, and what it has open for whoever has no account, for the page where somebody signs in */
+    private suspend fun greet() { try { val r = withContext(Dispatchers.IO) { site.get("/api/phone/site") }; if (r["site"] != null) { val s = Json.write(r["site"]); val w = Json.write(r["words"]); store.say("site", s); store.say("words", w); dress(s, w) }; signal = true } catch (e: IOException) { signal = false } catch (e: Refused) { } }
     private fun dress(site: String, words: String) {
         if (words.isNotEmpty()) this.words = Json.read(words).obj().mapValues { it.value.text() }
         if (site.isNotEmpty()) { val s = Json.read(site).obj(); called = s["name"].text(); look = Look.of(s) }
@@ -78,14 +80,16 @@ object Phone {
         scope.launch { again(); sync() }; Sync.soon(context)
     }
     fun dismiss(d: Did) { store.drop(listOf(d.key)); d.photos.forEach { File(it).delete() }; scope.launch { again() } }
-    fun retry(d: Did) { store.put(d.copy(trouble = "")); scope.launch { again(); sync() } }
+    /** once more, as it is meant now: what somebody else did meanwhile is known by then */
+    fun retry(d: Did) { store.drop(listOf(d.key)); did(d.copy(key = 0, trouble = "")) }
     /** what waits here, those the site did not take among them */
     fun waiting(): List<Did> = store.did()
 
     /* ---------- the site ---------- */
     private val one = Mutex()
     /** Sends what waits, in the order it was done, and reads what changed. True where the site was reached and nothing waits any more */
-    suspend fun sync(): Boolean = shown { one.withLock {
+    suspend fun sync(): Boolean = exchanged().also { if (it) Pages.ahead() }
+    private suspend fun exchanged(): Boolean = shown { one.withLock {
         if (!site.signedIn) { signed = false; return@shown false }
         val done = try { withContext(Dispatchers.IO) { send() && read() }.also { signal = true } } catch (e: IOException) { signal = false; false } catch (e: Refused) { signal = true; false }
         signed = site.signedIn; if (!signed) leave(); done
@@ -103,7 +107,7 @@ object Phone {
             val batch = all.takeWhile { it.photos.isEmpty() }.take(100); val said = site.post("/api/phone/write", mapOf("did" to batch.map { it.toSend(mention) }), d.app)["did"].list()
             val gone = ArrayList<Long>(); var wait = false
             batch.zip(said) { b, r -> val o = r.obj(); if (o["ok"] == true) gone.add(b.key) else if (o["again"] == true) wait = true else store.put(b.copy(trouble = o["error"].text().ifEmpty { say("retry") })) }
-            store.drop(gone); moves++; if (wait || said.size < batch.size) return false
+            Pages.after(batch.filter { it.key in gone }); store.drop(gone); moves++; if (wait || said.size < batch.size) return false
         }
     }
     private suspend fun read(): Boolean {
@@ -120,7 +124,7 @@ object Phone {
     }
     /** while the app is open: the site is asked for its pulse, which costs nothing, and for what changed once it moved */
     suspend fun listen() = shown {
-        var pulse = ""; again(); sync()
+        var pulse = ""; again(); if (!site.signedIn) greet(); sync()
         while (true) {
             delay(20000); if (!site.signedIn) continue
             val now = try { withContext(Dispatchers.IO) { site.get("/api/pulse")["v"].toString() } } catch (e: Exception) { signal = e is Refused; continue }
@@ -132,11 +136,13 @@ object Phone {
 
     /* ---------- who it is ---------- */
     suspend fun code(contact: String): Pair<String, String> = ask { site.post("/api/login/start", mapOf("contact" to contact, "by" to if (contact.contains('@')) "email" else "text")) }.let { (r, no) -> (r["ticket"].text()) to no }
-    /** '' once somebody is signed in, and otherwise why not */
-    suspend fun enter(contact: String, code: String, ticket: String): String = shown {
+    /** '' once somebody is signed in, and otherwise why not. Whoever has no account says their name first, on a site that takes them in by themselves: `newcomer` is given the pass for that, and what they may be called */
+    suspend fun enter(contact: String, code: String, ticket: String, newcomer: (String, String) -> Unit): String = shown {
         val (r, no) = ask { site.post("/api/login/verify", mapOf("contact" to contact, "code" to code, "ticket" to ticket)) }
-        if (no.isNotEmpty()) no else if (r["fresh"] == true || !site.signedIn) say("notyours") else { signed = true; sync(); "" }
+        if (no.isNotEmpty()) no else if (r["fresh"] == true && look.joins) { newcomer(r["ticket"].text(), r["suggest"].text()); "" } else inside(r["fresh"] != true)
     }
+    suspend fun join(name: String, pass: String): String = shown { val (_, no) = ask { site.post("/api/signup", mapOf("ticket" to pass, "name" to name)) }; if (no.isNotEmpty()) no else inside(true) }
+    private suspend fun inside(known: Boolean): String = if (!known || !site.signedIn) say("notyours") else { signed = true; sync(); "" }
     private suspend fun ask(what: () -> Obj): Pair<Obj, String> = try { withContext(Dispatchers.IO) { what() }.let { r -> r to if (r["ok"] == false) r["error"].text() else "" } } catch (e: Refused) { emptyMap<String, Any?>() to (e.message ?: "") } catch (e: IOException) { emptyMap<String, Any?>() to say("nosignal") }
     /** What stands about erasing whoever is signed in: what is said of it, and the word that asks for it or takes it back ("" for none). `press`: the one that was pressed. The site decides it (apps/7663199.erase.js) */
     suspend fun erasing(press: String = ""): Pair<String, String> {
@@ -150,5 +156,5 @@ object Phone {
     fun has(word: String) = word in words
     fun signOut() { scope.launch { withContext(Dispatchers.IO) { try { site.post("/api/logout", emptyMap()) } catch (e: Exception) { } }; site.forget(); leave() } }
     /** nothing of Mench stays on this phone once nobody is signed in */
-    private suspend fun leave() = shown { withContext(Dispatchers.IO) { store.clear(); photos.deleteRecursively(); Pictures.clear() }; world = null; at = 0; signed = false; Reminders.clear(context); Widget.draw(context) }
+    private suspend fun leave() = shown { withContext(Dispatchers.IO) { store.clear(); photos.deleteRecursively(); Pictures.clear() }; Pages.clear(); world = null; at = 0; signed = false; Reminders.clear(context); Widget.draw(context) }
 }

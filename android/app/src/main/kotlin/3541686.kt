@@ -23,7 +23,16 @@ import androidx.compose.ui.unit.sp
 
 private fun face(w: World, t: Talk) = t.with.firstOrNull()?.let { w.entities[it] }
 
+/** the chats of the team, and beside them what guests write, for whoever answers guests: a page of the site (Pages.kt) */
 @Composable fun Messages(w: World) {
+    if (w.held.guests < 0) return Team(w)
+    var guests by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(w.held.key("tasks") !in w.held.menu) }; val waits = listOf(w.talks.count { it.unread }, w.held.guests)
+    Column(Modifier.fillMaxSize()) {
+        TabRowOf { listOf(said("team"), said("someguests")).forEachIndexed { i, name -> TabOf(name, waits[i], guests == (i == 1), if (i == 1) "guests" else "team") { guests = i == 1 } } }
+        Box(Modifier.weight(1f)) { if (guests) SitePage(w, w.held.key("messages").toString(), true) else Team(w) }
+    }
+}
+@Composable private fun Team(w: World) {
     val all = remember(w) { w.talks.map { it to w.messages(it).lastOrNull() }.filter { it.second != null }.sortedByDescending { it.second!!.time } }
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {

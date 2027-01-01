@@ -2,7 +2,7 @@
 import Foundation
 import SQLite3
 
-/// The three tables of what is active, as Mench itself has them; `did`, what was done here and is still to be sent, each as the interaction it will be; and `said`, what the site said beside them
+/// The three tables of what is active, as Mench itself has them; `did`, what was done here and is still to be sent, each as the interaction it will be; `said`, what the site said beside them; and `pages`, those it made of what Mench holds, as they were shown last (Pages.swift)
 final class Store {
     private var db: OpaquePointer?
     private static let copied = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
@@ -14,7 +14,8 @@ final class Store {
                     "CREATE TABLE IF NOT EXISTS active_entities (id INTEGER PRIMARY KEY, version INTEGER, handle TEXT, name TEXT, cover TEXT, bio TEXT, next TEXT, zone TEXT, stamp TEXT)",
                     "CREATE TABLE IF NOT EXISTS active_links (kind TEXT, of INTEGER, place INTEGER, id INTEGER, type INTEGER, entity_in INTEGER, entity_out INTEGER, intent_in INTEGER, intent_out INTEGER, value TEXT, time TEXT, PRIMARY KEY (kind, of, place))",
                     "CREATE TABLE IF NOT EXISTS did (key INTEGER PRIMARY KEY AUTOINCREMENT, interaction TEXT NOT NULL)",
-                    "CREATE TABLE IF NOT EXISTS said (name TEXT PRIMARY KEY, value TEXT)"] { run(sql) }
+                    "CREATE TABLE IF NOT EXISTS said (name TEXT PRIMARY KEY, value TEXT)",
+                    "CREATE TABLE IF NOT EXISTS pages (at TEXT PRIMARY KEY, how TEXT, time INTEGER, page TEXT)"] { run(sql) }
     }
     deinit { sqlite3_close(db) }
 
@@ -67,7 +68,12 @@ final class Store {
     func add(_ d: Did) { run("INSERT INTO did (interaction) VALUES (?)", [Store.json(d.kept())]) }
     func put(_ d: Did) { run("UPDATE did SET interaction = ? WHERE key = ?", [Store.json(d.kept()), d.key]) }
     func drop(_ keys: [Int]) { change { for k in keys { run("DELETE FROM did WHERE key = ?", [k]) } } }
-    func clear() { change { for t in ["active_intents", "active_entities", "active_links", "did", "said"] { run("DELETE FROM \(t)") } } }
+    func clear() { change { for t in ["active_intents", "active_entities", "active_links", "did", "said", "pages"] { run("DELETE FROM \(t)") } } }
+
+    /// a page as it was shown last, by its address. `how`: how it stood, where the site said so as it asked for it to be read ahead. Of very many the ones that were not opened for longest go
+    func page(_ at: String) -> Obj? { run("SELECT page FROM pages WHERE at = ?", [at]).first.map { Store.read(text($0[0])) } }
+    func pages() -> [String: String] { Dictionary(uniqueKeysWithValues: run("SELECT at, how FROM pages").map { (text($0[0]), text($0[1])) }) }
+    func page(_ at: String, _ page: Obj, _ how: String) { change { run("INSERT OR REPLACE INTO pages (at, how, time, page) VALUES (?, ?, ?, ?)", [at, how, Int(Date().timeIntervalSince1970 * 1000), Store.json(page)]); run("DELETE FROM pages WHERE at NOT IN (SELECT at FROM pages ORDER BY time DESC LIMIT 300)") } }
 
     static func json(_ v: Any) -> String { (try? JSONSerialization.data(withJSONObject: v, options: [.fragmentsAllowed])).flatMap { String(data: $0, encoding: .utf8) } ?? "" }
     static func read(_ s: String) -> Obj { (try? JSONSerialization.jsonObject(with: Data(s.utf8))) as? Obj ?? [:] }

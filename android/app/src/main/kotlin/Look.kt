@@ -22,8 +22,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.Font
@@ -51,10 +53,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** The colors of a site, each as it looks on a light page and on a dark one: Mench says them (@Colors) */
-data class Look(val name: String = "", val logo: String = "", val colors: Map<String, Pair<Color, Color>> = emptyMap(), val policy: String = "") {
+data class Look(val name: String = "", val logo: String = "", val colors: Map<String, Pair<Color, Color>> = emptyMap(), val policy: String = "", val doors: List<Obj> = emptyList(), val joins: Boolean = false) {
     fun of(name: String, dark: Boolean): Color = colors[name]?.let { if (dark) it.second else it.first } ?: when (name) { "bg", "paper" -> if (dark) Color(0xFF101214) else Color.White; "line", "soft", "hover" -> if (dark) Color(0xFF24272B) else Color(0xFFF0F1F3); else -> if (dark) Color.White else Color.Black }
     companion object {
-        fun of(site: Obj) = Look(site["name"].text(), site["logo"].text(), site["colors"].obj().mapNotNull { (k, v) -> val l = v.list().mapNotNull { hex(it.text()) }; if (l.isEmpty()) null else k to (l[0] to l.last()) }.toMap(), site["policy"].text())
+        fun of(site: Obj) = Look(site["name"].text(), site["logo"].text(), site["colors"].obj().mapNotNull { (k, v) -> val l = v.list().mapNotNull { hex(it.text()) }; if (l.isEmpty()) null else k to (l[0] to l.last()) }.toMap(), site["policy"].text(), site["doors"].list().map { it.obj() }, site["joins"] == true)
         fun hex(s: String): Color? { val h = s.removePrefix("#").let { if (it.length == 3) it.map { c -> "$c$c" }.joinToString("") else it }; return h.toLongOrNull(16)?.takeIf { h.length == 6 }?.let { Color(0xFF000000 or it) } }
     }
 }
@@ -143,7 +145,16 @@ object Icons {
 @Composable fun Head(text: String, modifier: Modifier = Modifier, color: Color = ink("ink")) = Text(text, modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 6.dp), color = color, fontSize = 15.sp, fontWeight = FontWeight.Bold)
 @Composable fun Main(text: String, modifier: Modifier = Modifier, on: Boolean = true, press: () -> Unit) = Button(press, modifier.heightIn(min = 52.dp), enabled = on, shape = RoundedCornerShape(12.dp)) { Text(text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
 @Composable fun Other(text: String, modifier: Modifier = Modifier, press: () -> Unit) = OutlinedButton(press, modifier.heightIn(min = 52.dp), shape = RoundedCornerShape(12.dp), border = androidx.compose.foundation.BorderStroke(1.dp, ink("line"))) { Text(text, fontSize = 17.sp, color = ink("ink")) }
+/** one of the parts of an app that stand side by side: the open one is underlined in yellow, as on the site. [n]: how many there are in it */
+@Composable fun TabOf(name: String, n: Int, on: Boolean, tag: String, press: () -> Unit) = Column(Modifier.width(IntrinsicSize.Max).clickable(role = Role.Tab, onClick = press).semantics { selected = on }.testTag(tag)) {
+    Row(Modifier.padding(top = 12.dp, bottom = 8.dp)) { Text(name, fontSize = 16.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, color = ink(if (on) "ink" else "muted"), maxLines = 1); if (n > 0) Text(n.toString(), Modifier.padding(start = 6.dp), ink("muted"), 16.sp) }
+    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (on) ink("yellow") else Color.Transparent))
+}
+/** tabs side by side, moved sideways where there are more than fit */
+@Composable fun TabRowOf(content: @Composable RowScope.() -> Unit) = Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp), Arrangement.spacedBy(20.dp), content = content)
 @Composable fun Rule() = HorizontalDivider(color = ink("line"), thickness = 1.dp)
+/** what opens something over a page puts the keyboard away first: it would come back with what is under it, and move that */
+@Composable fun calm(press: () -> Unit): () -> Unit { val typing = androidx.compose.ui.platform.LocalFocusManager.current; return { typing.clearFocus(); press() } }
 /** a line that is pressed whole */
 fun Modifier.pressed(press: () -> Unit) = this.clickable(role = Role.Button, onClick = press)
 @Composable fun Boxed(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, ink("line"), RoundedCornerShape(12.dp)).padding(14.dp), content = content)

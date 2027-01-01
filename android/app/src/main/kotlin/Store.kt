@@ -7,17 +7,18 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-/** The three tables of what is active, as Mench itself has them; `did`, what was done here and is still to be sent, each as the interaction it will be; and `said`, what the site said beside them */
-class Store(context: Context) : SQLiteOpenHelper(context, "mench.db", null, 1) {
+/** The three tables of what is active, as Mench itself has them; `did`, what was done here and is still to be sent, each as the interaction it will be; `said`, what the site said beside them; and `pages`, those it made of what Mench holds,
+    as they were shown last (Pages.kt) */
+class Store(context: Context) : SQLiteOpenHelper(context, "mench.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) = listOf(
         "CREATE TABLE active_intents (id INTEGER PRIMARY KEY, version INTEGER, creator INTEGER, time TEXT, hashtag TEXT, body TEXT, stamp TEXT)",
         "CREATE TABLE active_entities (id INTEGER PRIMARY KEY, version INTEGER, handle TEXT, name TEXT, cover TEXT, bio TEXT, next TEXT, zone TEXT, stamp TEXT)",
         "CREATE TABLE active_links (kind TEXT, of INTEGER, place INTEGER, id INTEGER, type INTEGER, entity_in INTEGER, entity_out INTEGER, intent_in INTEGER, intent_out INTEGER, num INTEGER, value TEXT, time TEXT, PRIMARY KEY (kind, of, place))",
         "CREATE TABLE did (key INTEGER PRIMARY KEY AUTOINCREMENT, interaction TEXT NOT NULL)",
-        "CREATE TABLE said (name TEXT PRIMARY KEY, value TEXT)",
+        "CREATE TABLE said (name TEXT PRIMARY KEY, value TEXT)", PAGES,
     ).forEach(db::execSQL)
 
-    override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) { if (from < 2) db.execSQL(PAGES) }
 
     private fun <T> rows(sql: String, read: (Cursor) -> T): List<T> = readableDatabase.rawQuery(sql, null).use { c -> generateSequence { if (c.moveToNext()) read(c) else null }.toList() }
     private fun Cursor.text(i: Int) = getString(i) ?: ""
@@ -61,7 +62,16 @@ class Store(context: Context) : SQLiteOpenHelper(context, "mench.db", null, 1) {
     fun add(d: Did): Did { val key = writableDatabase.insert("did", null, ContentValues().apply { put("interaction", Json.write(d.kept())) }); return d.copy(key = key) }
     fun put(d: Did) { writableDatabase.update("did", ContentValues().apply { put("interaction", Json.write(d.kept())) }, "key = ?", arrayOf(d.key.toString())) }
     fun drop(keys: List<Long>) = change { db -> for (k in keys) db.delete("did", "key = ?", arrayOf(k.toString())) }
-    fun clear() = change { db -> for (t in listOf("active_intents", "active_entities", "active_links", "did", "said")) db.delete(t, null, null) }
+    fun clear() = change { db -> for (t in listOf("active_intents", "active_entities", "active_links", "did", "said", "pages")) db.delete(t, null, null) }
+
+    /** a page as it was shown last, by its address. `how`: how it stood, where the site said so as it asked for it to be read ahead. Of very many the ones that were not opened for longest go */
+    fun page(at: String): Obj? = readableDatabase.rawQuery("SELECT page FROM pages WHERE at = ?", arrayOf(at)).use { c -> if (c.moveToNext()) Json.read(c.getString(0)).obj() else null }
+    fun pages(): Map<String, String> = rows("SELECT at, how FROM pages") { it.text(0) to it.text(1) }.toMap()
+    fun page(at: String, page: Obj, how: String) = change { db ->
+        db.insertWithOnConflict("pages", null, ContentValues().apply { put("at", at); put("how", how); put("time", System.currentTimeMillis()); put("page", Json.write(page)) }, SQLiteDatabase.CONFLICT_REPLACE)
+        db.execSQL("DELETE FROM pages WHERE at NOT IN (SELECT at FROM pages ORDER BY time DESC LIMIT 300)")
+    }
 
     private fun change(work: (SQLiteDatabase) -> Unit) { val db = writableDatabase; db.beginTransaction(); try { work(db); db.setTransactionSuccessful() } finally { db.endTransaction() } }
+    private companion object { const val PAGES = "CREATE TABLE pages (at TEXT PRIMARY KEY, how TEXT, time INTEGER, page TEXT)" }
 }

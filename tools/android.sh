@@ -5,10 +5,12 @@ node trial/site.js 8787 > /tmp/site.log 2>&1 &
 adb reverse tcp:8787 tcp:8787      # (the machine it runs on answers for the site)
 cd android/app/build/outputs/apk && adb install -r -g debug/app-debug.apk && adb install -r androidTest/debug/app-debug-androidTest.apk
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
-adb shell am instrument -w com.mench.phone.trial.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/walk.log | head -60
+only=$(git log -1 --format=%B | sed -n 's/^Only the walk: //p')      # (a commit whose message says so is tried on that walk alone: theOtherApps or aDay)
+adb shell am instrument -w ${only:+-e class com.mench.phone.WalkTest#$only} com.mench.phone.trial.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/walk.log | head -60
 cd - > /dev/null; mkdir -p /tmp/seen && adb pull /sdcard/Android/data/com.mench.phone.trial/files/seen /tmp > /dev/null
 adb logcat -d -s mench AndroidRuntime | tail -40; tail -25 /tmp/site.log
-# the app of each site opens too, made as small as a store gets it (made/, by .github/workflows/apps.yml). Nobody signs in there: it asks its site for nothing
+# the app of each site opens too, made as small as a store gets it (made/, by .github/workflows/apps.yml). Nobody signs in there, and the phone has no signal: a site is asked for nothing
+adb shell svc wifi disable; adb shell svc data disable; sleep 3
 for f in made/*.apk; do [ -f "$f" ] || continue; n=$(basename "$f" .apk); id=$(node -p "require('./apps/$n/app.json').id"); adb install -r -g "$f" > /dev/null && adb logcat -c && adb shell am start -W -n "$id/com.mench.phone.Main" | grep -E "Status|TotalTime"; sleep 6; adb exec-out screencap -p > "/tmp/seen/90-$n.png"; adb logcat -d -s AndroidRuntime:E | head -20; done
 command -v convert > /dev/null || sudo apt-get install -y -qq imagemagick > /dev/null 2>&1; for f in /tmp/seen/*.png; do [ -f "$f" ] && convert "$f" -resize x1100 -quality 60 "${f%.png}.jpg" && rm "$f"; done
 tools/seen.sh /tmp/seen

@@ -3,7 +3,7 @@ import SwiftUI
 import UserNotifications
 
 /// A page over the menu
-enum Page: Hashable { case task(Int), form(String, Int), chat([Int]), newChat }
+enum Page: Hashable { case task(Int), form(String, Int), chat([Int]), newChat, newTask, site(String), app(Int) }
 struct Shots: Identifiable { let id = UUID(); let most: Int, had: [String], done: ([String]) -> Void }
 struct Viewed: Identifiable { let url: String; var id: String { url } }
 
@@ -17,8 +17,13 @@ struct Viewed: Identifiable { let url: String; var id: String { url } }
     var you = false
     /// an address that was pressed before the phone had read its copy
     var address = ""
-    func open(_ p: Page) { pages[app, default: []].append(p) }
+    /// (the keyboard is put away first: it would come back with the page that is gone back to)
+    func open(_ p: Page) { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil); pages[app, default: []].append(p) }
     func back() { _ = pages[app]?.popLast() }
+    /// the page behind the one in front
+    var under: Page? { pages[app]?.dropLast().last }
+    /// what stands for the apps of the menu that the bar at the bottom has no room for
+    static let more = -2
     /// an address of the site that was pressed somewhere on this phone: a task, a conversation, an app of the menu
     func follow(_ w: World?) {
         guard let w, !address.isEmpty else { return }; let at = address; address = ""; if at.hasPrefix("task:") { app = w.k("tasks"); pages[app] = [.task(Int(at.dropFirst(5)) ?? 0)]; return }
@@ -53,7 +58,10 @@ struct Whole: View {
             ink("bg").ignoresSafeArea()
             if let w = phone.world {
                 if phone.old { VStack(spacing: 20) { Text(said("tooold", w.held.number("shows", or: 3))).multilineTextAlignment(.center); Button(said("retry")) { Task { await phone.sync() } }.buttonStyle(Big()) }.padding(32) } else { Frame(w: w) }
-            } else if phone.signed { VStack(spacing: 16) { ProgressView(); Text(said(phone.signal ? "getting" : "nosignal")).foregroundStyle(ink("muted")) } } else { SignIn() }
+            } else if phone.signed { VStack(spacing: 16) { ProgressView(); Text(said(phone.signal ? "getting" : "nosignal")).foregroundStyle(ink("muted")) } }
+            else {      // (what the site has open for whoever has no account lies over it)
+                NavigationStack(path: Binding { way.pages[way.app] ?? [] } set: { way.pages[way.app] = $0 }) { SignIn().background(ink("bg")).toolbar(.hidden, for: .navigationBar).navigationDestination(for: Page.self) { p in Group { if case .site(let at) = p { SitePage(w: nil, first: at).modifier(Typed()) } }.background(ink("bg")).navigationBarTitleDisplayMode(.inline) } }.task { await phone.greet() }
+            }
         }
         .foregroundStyle(ink("ink")).tint(ink("blue"))
         .task(id: phase == .active && phone.signed) { if phase == .active && phone.signed { await Reminders.look(); await phone.listen() } }
@@ -64,20 +72,32 @@ struct Whole: View {
 }
 private struct Frame: View {
     let w: World; @State private var way = Way.shared
-    // (the parts that are made for phones, by the number of the app on Mench)
-    private var menu: [Int] { let made = ["tasks", "operations", "messages"].map(w.k); return w.held.menu.filter(made.contains) }
+    // (the parts that are made for phones, by the number of the app on Mench, and the apps the site makes pages of. What the bar has no room for stands behind its last place)
+    private var menu: [Int] { let made = ["tasks", "operations", "messages"].map(w.k); return w.held.menu.filter { made.contains($0) || w.held.pages.contains($0) } }
+    private var bar: [Int] { menu.count > 5 ? Array(menu.prefix(4)) + [Way.more] : menu }
+    private func called(_ id: Int) -> String { id == Way.more ? said("more") : w.name(id) }
+    @ViewBuilder private func part(_ id: Int) -> some View {
+        if id == w.k("tasks") { Tasks(w: w) } else if id == w.k("operations") { Operations(w: w) } else if id == w.k("messages") { Messages(w: w) } else if id == Way.more { MoreApps(w: w, apps: Array(menu.dropFirst(4))) } else { SitePage(w: w, first: String(id), inside: true) }
+    }
     var body: some View {
-        TabView(selection: $way.app) { ForEach(menu, id: \.self) { id in
+        TabView(selection: $way.app) { ForEach(bar, id: \.self) { id in
             NavigationStack(path: Binding { way.pages[id] ?? [] } set: { if $0 != way.pages[id] ?? [] { way.pages[id] = $0 } }) {
-                Group { if id == w.k("tasks") { Tasks(w: w) } else if id == w.k("operations") { Operations(w: w) } else { Messages(w: w) } }.safeAreaInset(edge: .bottom, spacing: 0) { Waits(w: w, floats: true) }
-                    .background(ink("bg")).navigationTitle(w.name(id)).toolbar { ToolbarItem(placement: .topBarTrailing) { Button { way.you = true } label: { Cover(w.entities[w.held.me], 32, round: true) }.accessibilityLabel(said("you")).accessibilityIdentifier("you") } }
-                    .navigationDestination(for: Page.self) { p in Group { switch p { case .task(let id): TaskPage(w: w, id: id).modifier(Typed()); case .form(let app, let root): FormPage(w: w, app: app, root: root).modifier(Typed()); case .chat(let with): ChatPage(w: w, with: with); case .newChat: NewChat(w: w) } }.background(ink("bg")).toolbar(.hidden, for: .tabBar).navigationBarTitleDisplayMode(.inline) }
+                part(id).safeAreaInset(edge: .bottom, spacing: 0) { Waits(w: w, floats: true) }
+                    .background(ink("bg")).navigationTitle(called(id)).toolbar { ToolbarItem(placement: .topBarTrailing) { Button { way.you = true } label: { Cover(w.entities[w.held.me], 32, round: true) }.accessibilityLabel(said("you")).accessibilityIdentifier("you") } }
+                    .navigationDestination(for: Page.self) { p in Group { switch p { case .task(let id): TaskPage(w: w, id: id).modifier(Typed()); case .form(let app, let root): FormPage(w: w, app: app, root: root).modifier(Typed()); case .chat(let with): ChatPage(w: w, with: with); case .newChat: NewChat(w: w); case .newTask: NewTask(w: w).modifier(Typed()); case .site(let at): SitePage(w: w, first: at).modifier(Typed()); case .app(let id): part(id).navigationTitle(w.name(id)) } }.background(ink("bg")).toolbar(.hidden, for: .tabBar).navigationBarTitleDisplayMode(.inline) }
             }
-            .tabItem { Label { Text(w.name(id)) } icon: { Image(uiImage: Icons.image(w.entities[id]?.cover ?? "")) } }.badge(id == w.k("messages") ? w.talks.filter(\.unread).count : 0).tag(id)
+            .tabItem { Label { Text(called(id)) } icon: { Image(uiImage: Icons.image(id == Way.more ? "fas fa-ellipsis" : w.entities[id]?.cover ?? "")) } }.badge(id == w.k("messages") ? w.talks.filter(\.unread).count + max(0, w.held.guests) : 0).tag(id)
         } }
-        .tint(ink("ink")).onAppear { if !menu.contains(way.app) { way.app = menu.first ?? 0 }; way.follow(w); Reminders.ask() }
+        .tint(ink("ink")).onAppear { if !bar.contains(way.app) { way.app = bar.first ?? 0 }; way.follow(w); Reminders.ask() }
         .sheet(isPresented: $way.you) { You(w: w) }
     }
+}
+/// the apps of the menu that the bar has no room for
+private struct MoreApps: View {
+    let w: World, apps: [Int]
+    var body: some View { ScrollView { VStack(spacing: 0) { ForEach(apps, id: \.self) { id in let u = w.entities[id], about = u?.bio ?? ""
+        Button { Way.shared.open(.app(id)) } label: { HStack(spacing: 14) { Cover(u, 52); VStack(alignment: .leading, spacing: 2) { Text(u?.name ?? "").font(.title3.weight(.semibold)); if !about.isEmpty { Quiet(about).multilineTextAlignment(.leading).lineLimit(2) } }.frame(maxWidth: .infinity, alignment: .leading); Icon("far fa-chevron-right", 14).foregroundStyle(ink("muted")) }.padding(.horizontal, 16).padding(.vertical, 12).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("app \(u?.name ?? "")")
+    } }.padding(.vertical, 6) } }
 }
 /// over the menu it lies by itself, and on a page it is a line of it
 private struct Over: ViewModifier {
@@ -99,18 +119,24 @@ struct Waits: View {
 
 // MARK: who it is
 private struct SignIn: View {
-    private var phone: Phone { Phone.shared }; @State private var contact = ""; @State private var code = ""; @State private var ticket = ""; @State private var no = ""; @State private var busy = false; @FocusState private var typing: Bool
-    private func next() { guard !busy, !blank(ticket.isEmpty ? contact : code) else { return }; busy = true; no = ""; Task { if ticket.isEmpty { (ticket, no) = await phone.code(contact.trimmingCharacters(in: .whitespaces)) } else { no = await phone.enter(contact.trimmingCharacters(in: .whitespaces), code, ticket) }; busy = false; typing = true } }
+    private var phone: Phone { Phone.shared }; @State private var contact = ""; @State private var code = ""; @State private var ticket = ""; @State private var pass = ""; @State private var name = ""; @State private var no = ""; @State private var busy = false; @FocusState private var typing: Bool
+    private func next() { guard !busy, !blank(!pass.isEmpty ? name : ticket.isEmpty ? contact : code) else { return }; busy = true; no = ""; let to = contact.trimmingCharacters(in: .whitespaces); Task {
+        if !pass.isEmpty { no = await phone.join(name.trimmingCharacters(in: .whitespaces), pass) } else if ticket.isEmpty { (ticket, no) = await phone.code(to) } else { let r = await phone.enter(to, code, ticket); no = r.no; pass = r.pass; name = r.called }; busy = false; typing = true } }
     var body: some View {
         ScrollView { VStack(spacing: 14) {
             // (the picture the site wears on Mench. One that wears an icon or an emoji there shows what the app itself wears)
             ZStack { if phone.look.logo.hasPrefix("http") || phone.look.logo.hasPrefix("/") { Picture(url: phone.look.logo, wide: 400) } else { Image("Logo").resizable() } }.frame(width: 84, height: 84).clipShape(RoundedRectangle(cornerRadius: 18)).accessibilityHidden(true)
             Text(phone.look.name).font(.largeTitle.bold()).multilineTextAlignment(.center).padding(.bottom, 14)
-            if ticket.isEmpty { TextField(said("address"), text: $contact).keyboardType(.emailAddress).textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.go).onSubmit(next).modifier(Boxed()).focused($typing).accessibilityIdentifier("contact") }
+            // (whoever is new says their name, and then has an account)
+            if !pass.isEmpty { Text(said("confirmed", contact.trimmingCharacters(in: .whitespaces))).foregroundStyle(ink("muted")).frame(maxWidth: .infinity, alignment: .leading); TextField(said("yourname"), text: $name).textContentType(.name).textInputAutocapitalization(.words).submitLabel(.go).onSubmit(next).modifier(Boxed()).focused($typing).accessibilityIdentifier("name") }
+            else if ticket.isEmpty { TextField(said("address"), text: $contact).keyboardType(.emailAddress).textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.go).onSubmit(next).modifier(Boxed()).focused($typing).accessibilityIdentifier("contact") }
             else { TextField(said("code"), text: $code).keyboardType(.numberPad).textContentType(.oneTimeCode).modifier(Boxed()).focused($typing).accessibilityIdentifier("code") }
             if !no.isEmpty { Text(no).foregroundStyle(ink("red")).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("no") }
             Button(said(ticket.isEmpty ? "sendcode" : "signin"), action: next).buttonStyle(Big()).disabled(busy).accessibilityIdentifier("go")
-            if !ticket.isEmpty { Button(said("another")) { ticket = ""; code = ""; no = "" }.padding(.top, 6) }
+            if !ticket.isEmpty { Button(said("another")) { ticket = ""; code = ""; pass = ""; no = "" }.foregroundStyle(ink("blue")).padding(.top, 6) }
+            // what the site has open for whoever has no account
+            let doors = phone.look.doors; if ticket.isEmpty && !doors.isEmpty { VStack(alignment: .leading, spacing: 0) { Text(said("noaccount")).font(.body.bold()).padding(.bottom, 8); ForEach(doors.indices, id: \.self) { i in let d = doors[i]
+                Button { Way.shared.open(.site(text(d["at"]))) } label: { HStack(spacing: 10) { VStack(alignment: .leading, spacing: 2) { Text(text(d["title"])).fontWeight(.semibold); Quiet(text(d["about"])).lineLimit(3) }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading); Icon("far fa-chevron-right", 14).foregroundStyle(ink("muted")) }.padding(.vertical, 12).contentShape(Rectangle()) }.buttonStyle(.plain).overlay(alignment: .top) { if i > 0 { ink("line").frame(height: 1) } }.accessibilityElement(children: .combine).accessibilityIdentifier("door \(text(d["title"]))") } }.padding(.top, 26) }
             Policy()
         }.padding(24).padding(.top, 90) }.scrollBounceBehavior(.basedOnSize)
     }
@@ -139,6 +165,6 @@ private struct You: View {
     }
     /// what something that waits here is about
     private func called(_ w: World, _ d: Did) -> String {
-        let task = d.links.first { $0.type == w.k("reply") }?.intentOut ?? (d.type == w.k("listed") ? d.intentOut : d.intentIn), t = w.intents[task].map(w.title) ?? ""; return !t.isEmpty ? t : !w.name(d.app).isEmpty ? w.name(d.app) : d.value
+        let task = d.links.first { $0.type == w.k("reply") }?.intentOut ?? (d.type == w.k("listed") ? d.intentOut : d.intentIn), t = w.intents[task].map(w.title) ?? "", first = d.value.components(separatedBy: "\n")[0]; return !t.isEmpty ? t : first.isEmpty ? w.name(d.app) : first
     }
 }

@@ -5,9 +5,9 @@ import SwiftUI
 
 /// The colors of a site, each as it looks on a light page and on a dark one: Mench says them (@Colors)
 struct Look {
-    var name = "", logo = "", policy = "", colors: [String: (UIColor, UIColor)] = [:]
+    var name = "", logo = "", policy = "", doors: [Obj] = [], joins = false, colors: [String: (UIColor, UIColor)] = [:]
     init() {}
-    init(_ site: Obj) { name = text(site["name"]); logo = text(site["logo"]); policy = text(site["policy"]); colors = obj(site["colors"]).compactMapValues { v in let l = (v as? [Any] ?? []).compactMap { Look.hex(text($0)) }; return l.isEmpty ? nil : (l[0], l[l.count - 1]) } }
+    init(_ site: Obj) { doors = objs(site["doors"]); joins = site["joins"] as? Bool == true; name = text(site["name"]); logo = text(site["logo"]); policy = text(site["policy"]); colors = obj(site["colors"]).compactMapValues { v in let l = (v as? [Any] ?? []).compactMap { Look.hex(text($0)) }; return l.isEmpty ? nil : (l[0], l[l.count - 1]) } }
     static func hex(_ s: String) -> UIColor? {
         var h = s.replacingOccurrences(of: "#", with: ""); if h.count == 3 { h = h.map { "\($0)\($0)" }.joined() }; guard h.count == 6, let n = Int(h, radix: 16) else { return nil }
         return UIColor(red: CGFloat(n >> 16 & 255) / 255, green: CGFloat(n >> 8 & 255) / 255, blue: CGFloat(n & 255) / 255, alpha: 1)
@@ -59,6 +59,7 @@ enum Icons {
     @MainActor private static var drawn: [String: UIImage] = [:]
     @MainActor static func image(_ cover: String) -> UIImage { if let had = drawn[cover] { return had }; let made = draw(cover, 22); drawn[cover] = made; return made }
     @MainActor private static func draw(_ cover: String, _ size: CGFloat) -> UIImage {
+        if !cover.isEmpty && !cover.contains("fa-") && !cover.contains("/") { let s = NSAttributedString(string: cover, attributes: [.font: UIFont.systemFont(ofSize: size)]), box = s.size(); return UIGraphicsImageRenderer(size: CGSize(width: max(box.width, 28), height: 28)).image { _ in s.draw(at: CGPoint(x: (max(box.width, 28) - box.width) / 2, y: (28 - box.height) / 2)) }.withRenderingMode(.alwaysOriginal) }      // (an emoji keeps its colors)
         let i = of(cover) ?? of("far fa-circle")!, s = NSAttributedString(string: i.letter, attributes: [.font: UIFont(name: i.font, size: size) ?? .systemFont(ofSize: size), .foregroundColor: UIColor.black]), box = s.size()
         return UIGraphicsImageRenderer(size: CGSize(width: max(box.width, 28), height: 28)).image { _ in s.draw(at: CGPoint(x: (max(box.width, 28) - box.width) / 2, y: (28 - box.height) / 2)) }.withRenderingMode(.alwaysTemplate)
     }
@@ -71,7 +72,7 @@ struct Icon: View {
 struct Cover: View {
     let cover: String, name: String; var size: CGFloat = 40, round = false
     init(_ u: Entity?, _ size: CGFloat = 40, round: Bool = false) { cover = u?.cover ?? ""; name = u?.name ?? ""; self.size = size; self.round = round }
-    init(cover: String, name: String, _ size: CGFloat) { self.cover = cover; self.name = name; self.size = size }
+    init(cover: String, name: String, _ size: CGFloat, round: Bool = false) { self.cover = cover; self.name = name; self.size = size; self.round = round }
     var body: some View {
         ZStack { ink("soft"); if cover.hasPrefix("http") || cover.hasPrefix("/") { Picture(url: cover, wide: 200) } else if cover.contains("fa-") { Icon(cover, size * 0.5) } else if !cover.isEmpty { Text(cover).font(.system(size: size * 0.52)) } else { Text(name.prefix(1).uppercased()).font(.system(size: size * 0.45, weight: .bold)) } }
             .frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: round ? size / 2 : size / 5)).accessibilityHidden(true)
@@ -113,6 +114,13 @@ struct Big: ButtonStyle {
 }
 struct Nothing: View { let text: String; init(_ t: String) { text = t }; var body: some View { Text(text).foregroundStyle(ink("muted")).frame(maxWidth: .infinity).padding(48) } }
 /// above the keyboard: a way to put it away, which a pad of numbers has none of
+/// one of the parts of an app that stand side by side: the open one is underlined in yellow, as on the site. `n`: how many there are in it
+struct TabOf: View {
+    let name: String; var n = 0; let on: Bool, press: () -> Void
+    var body: some View { Button(action: press) { HStack(spacing: 6) { Text(name).fontWeight(on ? .bold : .medium).foregroundStyle(ink(on ? "ink" : "muted")); if n > 0 { Text("\(n)").foregroundStyle(ink("muted")) } }.padding(.top, 10).padding(.bottom, 12).overlay(alignment: .bottom) { if on { Capsule().fill(ink("yellow")).frame(height: 4) } }.contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : []) }
+}
+/// tabs side by side, moved sideways where there are more than fit
+struct TabRowOf<Content: View>: View { @ViewBuilder let content: Content; var body: some View { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 20) { content }.padding(.horizontal, 16).padding(.vertical, 2) } } }
 struct Typed: ViewModifier { func body(content: Content) -> some View { content.toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(said("done")) { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }.accessibilityIdentifier("typed") } } } }
 /// a line of a list as it is, with nothing of the phone's around it
 extension View { func bare() -> some View { listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.clear) } }

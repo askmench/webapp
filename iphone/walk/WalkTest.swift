@@ -43,12 +43,47 @@ final class WalkTest: XCTestCase {
 
     /// the widget, laid on the Home Screen as somebody lays it there: the picture of the app is held, and grown to one
     private func widget() {
-        XCUIDevice.shared.press(.home); let icon = home.icons["Harbour Homes"].firstMatch, wide = home.buttons["Medium-sized widget"]; settled("the app is on the Home Screen") { icon.exists }; icon.press(forDuration: 1.4)
+        XCUIDevice.shared.press(.home); let icon = home.icons["Harbour Homes"].firstMatch, wide = home.buttons["Medium-sized widget"]; settled("the app is on the Home Screen") { icon.exists }
+        for held in [1.3, 0.9, 1.6] { icon.press(forDuration: held); if wide.waitForExistence(timeout: 6) { break }; if home.buttons["Done"].exists { home.buttons["Done"].tap(); sleep(1) } }      // (held for too long, every picture begins to move in place of its menu opening)
         settled("it can be a widget") { wide.exists }; wide.tap(); sleep(6); seen("widget"); app.activate()
     }
 
+    private func moved() -> [String: Any] { ask("/trial/moved") as? [String: Any] ?? [:] }
+    private func menu(_ name: String) { app.tabBars.buttons[name].tap() }
+    private func there(_ words: String) -> Bool { app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", words)).firstMatch.exists }
+    /// (a switch turns where its knob is, and not by its name)
+    private func flip(_ tag: String) { find(tag); on(tag).coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }
+    private func signOut() { press("you"); wait("signout"); on("signout").tap(); let sure = app.buttons.matching(NSPredicate(format: "label == 'Sign out' AND identifier != 'signout'")).firstMatch; settled("it asks once more") { sure.exists }; sure.tap(); wait("contact", 30) }
+
+    /// The apps the site makes pages of, guests, and a new task; and what there is for whoever has no account
+    func testTheOtherApps() {
+        shots = 40; ask("/trial/anew"); app.launch(); wait("contact"); find("door Join our team"); seen("no-account"); on("door Join our team").tap(); wait("fill values.name"); press("does Send"); wait("no")
+        type("fill values.name", "Ana Reyes"); type("fill values.phone", "604 555 0100"); typed(); press("pick Clean homes", find: true); seen("join"); type("fill values.years", "4", find: true); typed(); press("fill agree", find: true); press("does Send")
+        settled("whoever wants to join is on the site") { (moved()["leads"] as? [Any])?.count == 1 }; sleep(1); seen("thanks"); let given = ((moved()["leads"] as? [[String: Any]])?.first?["values"] as? [String: Any]) ?? [:]; XCTAssertEqual(given["name"] as? String, "Ana Reyes"); XCTAssertEqual(given["work"] as? [String], ["clean"]); XCTAssertEqual(given["years"] as? String, "4"); back()
+        // somebody new says their name, and then has an account
+        type("contact", "ana@trial.example"); on("go").tap(); type("code", "482100"); on("go").tap(); wait("name"); seen("new-here"); on("name").tap(); on("go").tap(); wait("task 3.5h CLEAN LOFT-5", 40); allow(); XCTAssertEqual(ask("/trial/joined") as? [String], ["new here"])
+
+        // a new task, made without a signal: it is in the list at once, and goes out by itself
+        ask("/trial/down?is=1"); press("new task"); press("add"); wait("no"); type("what", "Buy light bulbs"); typed(); press("home", find: true); press("one LOFT-5"); press("who", find: true); wait("one Maya Torres"); seen("given-to"); on("one Maya Torres").tap(); flip("day"); flip("hour"); seen("new-task"); press("add")
+        wait("task Buy light bulbs"); seen("new-task-waits"); ask("/trial/down?is=0"); settled("the new task is on the site", 90) { says("Buy light bulbs") }; let links = did().first { $0["value"] as? String == "Buy light bulbs" }?["links"] as? [[String: Any]] ?? []; XCTAssertEqual(links.count, 4); XCTAssertTrue(links.contains { ($0["value"] as? String)?.hasSuffix("12:00") == true })
+        settled("it opens as any other", 60) { on("task Buy light bulbs").tap(); return on("begin").waitForExistence(timeout: 3) }; back()
+
+        // what guests write: who waits, what Genie AI wrote for an answer, and it goes out as it is. The next is read and answered without a signal
+        menu("Messages"); wait("talk Lena Fischer"); seen("team-and-guests"); press("guests"); wait("row Ida Brandt"); seen("guests"); on("row Ida Brandt").tap(); wait("write"); settled("what was written for it stands in the box") { (on("write").value as? String)?.hasPrefix("Yes, you can leave") == true }; seen("guest"); let draft = on("write").value as? String ?? ""
+        on("say").tap(); settled("the answer is on the site") { says(draft) }; settled("it stands in the conversation", 40) { !there("Not sent yet") }; seen("guest-answered"); press("settle"); settled("whoever is done with is out of the list", 40) { !on("row Ida Brandt").exists }
+        ask("/trial/down?is=1"); press("row Tom Okafor"); type("write", "It is ready"); on("say").tap(); settled("it waits here") { there("Not sent yet") }; seen("guest-no-signal"); ask("/trial/down?is=0"); settled("the answer went out", 90) { says("It is ready") }; back()
+
+        // the other apps: numbers, bars, what is looked for, one of them, and a count that is kept
+        menu("Reviews"); find("row Ida Brandt"); seen("reviews"); find("tab Ratings", up: true); on("tab Ratings").tap(); wait("row Ana Duarte"); type("find", "tap"); settled("only what was looked for is there") { !on("row Ana Duarte").exists && !on("row Ben Adler").exists && on("row Tom Okafor").exists }; seen("found"); press("row Tom Okafor"); wait("does Open on the website"); seen("a-review"); back()
+        menu("Operations"); press("app Inventory"); press("row LOFT-5"); press("more Towels"); seen("count"); press("does Save the count"); settled("the count is on the site") { (moved()["counts"] as? [String: Any])?["Towels"] as? Int == 7 }; wait("row LOFT-5"); seen("inventory"); back(); press("app Payroll"); wait("row 2h CLEAN PINE-11"); seen("payroll"); back()
+
+        // more apps than the bar has room for
+        ask("/trial/menu?n=7"); settled("the menu is longer", 100) { app.tabBars.buttons["More"].exists }; menu("More"); wait("app Reservations"); seen("more"); on("app Reservations").tap(); press("row Ida Brandt"); wait("does Write to the guest"); seen("a-reservation"); on("does Write to the guest").tap(); wait("write"); seen("the-guest-of-a-stay"); back(); back(); back()
+        press("app Today"); wait("row Guests waiting for an answer"); seen("today"); back(); signOut()
+    }
+
     func testADay() {
-        app.launch()
+        ask("/trial/anew"); app.launch()
         // signing in, once with a wrong code
         wait("contact"); seen("sign-in"); type("contact", "maya@trial.example"); on("go").tap(); type("code", "111111"); on("go").tap(); wait("no"); on("code").tap(); fill("code", "482100"); on("go").tap()
         wait("task 3.5h CLEAN LOFT-5", 40); allow(); seen("tasks"); press("which free"); wait("task 2h CLEAN PINE-11"); press("which mine")

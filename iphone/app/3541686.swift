@@ -1,7 +1,20 @@
 // App 3541686 on mench.com: Messages, on a phone: what is said between people, and in the group of a project. What Mench is, in full: https://mench.com/about
 import SwiftUI
 
+/// the chats of the team, and beside them what guests write, for whoever answers guests: a page of the site (Pages.swift)
 struct Messages: View {
+    let w: World; @State private var guests: Bool?
+    var body: some View {
+        if w.held.guests < 0 { Team(w: w) } else {
+            let on = guests ?? !w.held.menu.contains(w.k("tasks")), waits = w.talks.filter(\.unread).count
+            VStack(spacing: 0) {
+                TabRowOf { TabOf(name: said("team"), n: waits, on: !on) { guests = false }.accessibilityIdentifier("team"); TabOf(name: said("someguests"), n: w.held.guests, on: on) { guests = true }.accessibilityIdentifier("guests") }
+                if on { SitePage(w: w, first: String(w.k("messages")), inside: true) } else { Team(w: w) }
+            }
+        }
+    }
+}
+private struct Team: View {
     let w: World
     var body: some View {
         let all = w.talks.compactMap { t in w.messages(t).last.map { (t, $0) } }.sorted { $0.1.time > $1.1.time }
@@ -33,7 +46,7 @@ struct ChatPage: View {
                 }.frame(maxWidth: .infinity, alignment: own ? .trailing : .leading).padding(own ? .leading : .trailing, 48)
             }; Color.clear.frame(height: 1).id("end") }.padding(12) }.defaultScrollAnchor(.bottom).scrollDismissesKeyboard(.interactively)
                 // (what was said last is in front, also once it is new, and over the keyboard)
-                .onChange(of: all.last?.id) { withAnimation { to.scrollTo("end", anchor: .bottom) } }.onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in withAnimation { to.scrollTo("end", anchor: .bottom) } } }
+                .onChange(of: all.last?.id) { withAnimation { to.scrollTo("end", anchor: .bottom) } }.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in withAnimation { to.scrollTo("end", anchor: .bottom) } } }
             // (who reads it is said before it is sent)
             VStack(spacing: 0) {
                 if with.count == 1 && !t.project { let runs = w.held.beside[with[0]].map(w.name) ?? ""; HStack(spacing: 8) { Icon("fas fa-lock", 12); Text(runs.isEmpty ? said("readby", w.name(with[0])) : said("readbyruns", w.name(with[0]), runs)).font(.footnote) }.foregroundStyle(ink("muted")).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 8).accessibilityElement(children: .combine).accessibilityIdentifier("readers") }

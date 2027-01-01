@@ -5,8 +5,8 @@ struct Operations: View {
     let w: World; @Environment(\.openURL) private var open
     var body: some View { ScrollView { VStack(spacing: 0) {
         ForEach(["fix", "supplies", "expenses"], id: \.self) { app in let roots = w.held.forms[app] ?? [], u = w.entities[w.k(app)]; ForEach(roots, id: \.self) { root in row(u, roots.count > 1 ? w.intents[root].map(w.title) ?? "" : u?.name ?? "", u?.bio ?? "") { Way.shared.open(.form(app, root)) } } }
-        // (what has no part of its own here opens on the site)
-        ForEach(["inventory", "payroll"], id: \.self) { app in if let u = w.entities[w.k(app)] { row(u, u.name, said("website")) { open(URL(string: Phone.shared.site.address + "/" + u.handle.lowercased())!) } } }
+        // (what the site has no page of for a phone opens on the site itself)
+        ForEach(["inventory", "payroll"], id: \.self) { app in if let u = w.entities[w.k(app)] { let made = w.held.pages.contains(u.id); row(u, u.name, made ? u.bio : said("website")) { if made { Way.shared.open(.site(String(u.id))) } else { open(URL(string: Phone.shared.site.address + "/" + u.handle.lowercased())!) } } } }
     }.padding(.vertical, 6) }.refreshable { await Phone.shared.sync() } }
     private func row(_ u: Entity?, _ name: String, _ about: String, _ press: @escaping () -> Void) -> some View {
         Button(action: press) { HStack(spacing: 14) { Cover(u, 52); VStack(alignment: .leading, spacing: 2) { Text(name).font(.title3.weight(.semibold)); if !about.isEmpty { Quiet(about).multilineTextAlignment(.leading) } }.frame(maxWidth: .infinity, alignment: .leading); Icon("far fa-chevron-right", 14).foregroundStyle(ink("muted")) }.padding(.horizontal, 16).padding(.vertical, 12).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("app \(name)")
@@ -25,14 +25,14 @@ struct FormPage: View {
                 if let lacks { Text(said("needed", lacks.title)).foregroundStyle(ink("red")).accessibilityIdentifier("no") }
                 Button(said("send")) { lacks = w.lacks(form, given); if lacks == nil { Phone.shared.did(Did(app: w.k(app), type: w.k("intent"), links: w.links(form, given), photos: form.flatMap { given[$0.id]?.photos ?? [] })); Way.shared.back() } }.buttonStyle(Big()).accessibilityIdentifier("send")
             }.padding(12).background(ink("bg")).rule()
-        }.navigationTitle(w.name(w.k(app))).sheet(item: $pick) { f in PickOne(w: w, f: f) { u in set(f, Given(picked: [u.id])); pick = nil } }
+        }.navigationTitle(w.name(w.k(app))).sheet(item: $pick) { f in PickOne(title: f.title, all: w.choices(f)) { u in set(f, Given(picked: u.map { [$0.id] } ?? [])); pick = nil } }
     }
     @ViewBuilder private func row(_ f: Field, _ g: Given) -> some View {
         if f.kind == .number && !f.under.isEmpty { count(f.cover, f.title, Int(g.text) ?? 0) { set(f, Given(text: $0 == 0 ? "" : String($0))) } }
         else { VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) { if !f.title.isEmpty { Text(f.title).font(.title3.bold()) }; if !f.words.isEmpty { Words(f.words).font(.subheadline).foregroundStyle(ink("muted")) } }
             switch f.kind {
-            case .pick: Button { pick = f } label: { HStack(spacing: 12) { if let u = g.picked.first.flatMap({ w.entities[$0] }) { Cover(u, 34); VStack(alignment: .leading) { Text(u.name); if !u.bio.isEmpty { Quiet(u.bio) } } } else { Text(said("choose")).foregroundStyle(ink("muted")) }; Spacer(minLength: 0); Icon("far fa-chevron-down", 14).foregroundStyle(ink("muted")) }.frame(minHeight: 30).modifier(Boxed()).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("pick")
+            case .pick: Picked(u: g.picked.first.flatMap { w.entities[$0] }, none: said("choose")) { pick = f }.accessibilityIdentifier("pick")
             case .picks: Choices(options: w.choices(f).map { Option(id: $0.id, title: $0.name, words: "", out: false, asks: false, need: false) }, one: false, g: g) { set(f, $0) }
             case .counts: ForEach(w.choices(f)) { u in count(u.cover, u.name, g.counts[u.id] ?? 0) { n in var x = g; x.counts[u.id] = n; set(f, x) } }
             case .choice, .several: Choices(options: f.options, one: f.kind == .choice, g: g) { set(f, $0) }
@@ -47,11 +47,17 @@ struct FormPage: View {
             Button { set(max(0, n - 1)) } label: { Icon("far fa-minus", 16).frame(width: 40, height: 44) }.disabled(n == 0).opacity(n == 0 ? 0.25 : 1).accessibilityLabel("- \(name)").accessibilityIdentifier("less \(name)"); Text("\(n)").font(.body.weight(n > 0 ? .bold : .regular)).monospacedDigit().frame(minWidth: 22); Button { set(n + 1) } label: { Icon("far fa-plus", 16).frame(width: 40, height: 44) }.accessibilityLabel("+ \(name)").accessibilityIdentifier("more \(name)") }.buttonStyle(.plain)
     }
 }
-/// one of a list, found by what is typed: its name or where it is
-private struct PickOne: View {
-    let w: World, f: Field, take: (Entity) -> Void; @State private var find = ""
+/// what was picked, and the way to pick another
+struct Picked: View {
+    let u: Entity?, none: String; var round = false; let press: () -> Void
+    var body: some View { Button(action: press) { HStack(spacing: 12) { if let u { Cover(u, 34, round: round); VStack(alignment: .leading) { Text(u.name); if !u.bio.isEmpty { Quiet(u.bio) } } } else { Text(none).foregroundStyle(ink("muted")) }; Spacer(minLength: 0); Icon("far fa-chevron-down", 14).foregroundStyle(ink("muted")) }.frame(minHeight: 30).modifier(Boxed()).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityElement(children: .combine) }
+}
+/// one of a list, found by what is typed: its name or where it is. `none`: what it is called to take none of them
+struct PickOne: View {
+    let title: String, all: [Entity]; var none = "", round = false; let take: (Entity?) -> Void; @State private var find = ""
     var body: some View {
-        let want = find.lowercased().split(separator: " "), all = w.choices(f)
-        NavigationStack { List(all.filter { u in want.allSatisfy { (u.name + " " + u.bio).lowercased().contains($0) } }) { u in Button { take(u) } label: { HStack(spacing: 12) { Cover(u, 42); VStack(alignment: .leading) { Text(u.name); if !u.bio.isEmpty { Quiet(u.bio) } }; Spacer(minLength: 0) }.contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("one \(u.name)").listRowBackground(ink("bg")) }.listStyle(.plain).searchable(text: $find, placement: .navigationBarDrawer(displayMode: .always), prompt: said("find")).navigationTitle(f.title).navigationBarTitleDisplayMode(.inline) }.foregroundStyle(ink("ink")).presentationDetents([.large])
+        let want = find.lowercased().split(separator: " ")
+        NavigationStack { List { if !none.isEmpty && want.isEmpty { Button { take(nil) } label: { Text(none).foregroundStyle(ink("muted")).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 6).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityIdentifier("one none").listRowBackground(ink("bg")) }
+            ForEach(all.filter { u in want.allSatisfy { (u.name + " " + u.bio).lowercased().contains($0) } }) { u in Button { take(u) } label: { HStack(spacing: 12) { Cover(u, 42, round: round); VStack(alignment: .leading) { Text(u.name); if !u.bio.isEmpty { Quiet(u.bio) } }; Spacer(minLength: 0) }.contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityIdentifier("one \(u.name)").listRowBackground(ink("bg")) } }.listStyle(.plain).searchable(text: $find, placement: .navigationBarDrawer(displayMode: .always), prompt: said("find")).navigationTitle(title).navigationBarTitleDisplayMode(.inline) }.foregroundStyle(ink("ink")).presentationDetents([.large])
     }
 }

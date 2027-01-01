@@ -72,12 +72,16 @@ struct Held {
     let beside: [Int: Int]
     /// who comes next to the home of a task: how many, from which day to which, or how many the home sleeps where nobody is booked
     let ahead: [Int: Ahead]
+    /// the apps that are pages made on the site (Pages.swift), those that are read ahead, each with a mark of how it stands, and how many guests wait for an answer: below 0 for whoever reads no guest
+    let pages: Set<Int>, holds: [String: String], guests: Int
     private let keys: [String: Int], numbers: Obj
     init(_ raw: Obj) {
         self.raw = raw; me = long(raw["me"]); menu = longs(raw["menu"]); site = obj(raw["site"]); keys = obj(raw["keys"]).mapValues { long($0) }; numbers = obj(raw["numbers"])
         lists = Dictionary(uniqueKeysWithValues: obj(raw["lists"]).map { (long($0.key), longs($0.value)) })
         may = Dictionary(uniqueKeysWithValues: obj(raw["may"]).map { (long($0.key), Set(text($0.value).split(separator: " ").map(String.init))) })
         forms = obj(raw["forms"]).mapValues { longs($0) }; beside = Dictionary(uniqueKeysWithValues: obj(raw["beside"]).map { (long($0.key), long($0.value)) }); ahead = Dictionary(uniqueKeysWithValues: obj(raw["ahead"]).map { (long($0.key), Ahead(obj($0.value))) })
+        pages = Set(longs(raw["pages"])); guests = raw["guests"] is NSNumber ? long(raw["guests"]) : -1
+        holds = Dictionary((raw["holds"] as? [Any] ?? []).compactMap { ($0 as? [Any]).flatMap { $0.count > 1 ? (text($0[0]), text($0[1])) : nil } }) { $1 }
         talks = objs(raw["talks"]).map { Talk(with: longs($0["with"]), project: text($0["kind"]) == "project", ids: longs($0["ids"]), unread: ($0["unread"] as? Bool) ?? false) }
     }
     func key(_ name: String) -> Int { let k = keys[name] ?? 0; return k > 0 ? k : -1 }
@@ -97,6 +101,8 @@ struct Moment: Hashable, Comparable {
     static func calendar(_ zone: TimeZone) -> Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = zone; return c }
     static func < (a: Moment, b: Moment) -> Bool { a.day == b.day ? (a.hour ?? "99") < (b.hour ?? "99") : a.day < b.day }
     func passed(_ now: Moment) -> Bool { hour == nil ? day < now.day : self < now }
+    /// as Mench has it: "2026-12-31 16:00"
+    var written: String { hour.map { day + " " + $0 } ?? day }
     func date(in zone: TimeZone) -> Date? {
         let d = day.split(separator: "-").compactMap { Int($0) }, h = (hour ?? "00:00").split(separator: ":").compactMap { Int($0) }; guard d.count == 3, h.count == 2 else { return nil }
         return Moment.calendar(zone).date(from: DateComponents(year: d[0], month: d[1], day: d[2], hour: h[0], minute: h[1]))
@@ -155,6 +161,8 @@ final class World {
                 for i in said.indices where Set(said[i].with) == Set(d.with) { said[i].unread = false }
             } else if d.type == k("intent") {
                 all[-d.key] = Intent(id: -d.key, creator: held.me, time: d.at, body: d.value, links: d.links + d.sent.map { Link(0, k("mention"), entityIn: $0) }, photos: d.photos)
+                // (a new task stands among the member's own where it was given to them. Nothing is done with it before Mench has it)
+                if d.app == k("tasks") && !d.links.contains(where: { $0.type == k("reply") }) { can[-d.key] = d.links.contains { $0.type == works && $0.entityIn == held.me } ? ["mine"] : [] }
                 let to = d.links.filter { $0.type == k("only") && $0.entityIn != held.me }.map(\.entityIn)
                 if !to.isEmpty {
                     if let i = said.firstIndex(where: { Set($0.with) == Set(to) }) { said[i].ids.append(-d.key); said[i].unread = false }
@@ -313,9 +321,35 @@ final class World {
     /// what can be picked at a field
     func choices(_ f: Field) -> [Entity] { (held.lists[f.list] ?? []).compactMap { entities[$0] } }
 
+    // MARK: a new task
+    lazy var projects: [Entity] = (held.lists[k("projects")] ?? []).compactMap { entities[$0] }
+    /// who is in a project besides the member, by name
+    func mates(_ project: Int) -> [Entity] { (held.lists[project] ?? []).filter { $0 != held.me }.compactMap { entities[$0] }.sorted { $0.name.lowercased() < $1.name.lowercased() } }
+    /// a new task, as the links of the intent it becomes: where it stands, for which home, by when, and who has it
+    func asks(project: Int, home: Int, who: Int, at: Moment?) -> [Link] {
+        [project, home].filter { $0 > 0 }.map { Link(0, k("mention"), entityIn: $0) } + (at.map { [Link(0, k("mention"), entityIn: k("due"), value: $0.written)] } ?? []) + (who > 0 ? [Link(0, works, entityIn: who)] : [])
+    }
+
+    // MARK: what guests write
+    /// what was written here as an answer to a conversation and is not sent yet
+    func unsent(_ thread: Int) -> [Did] { did.filter { d in d.type == k("intent") && d.links.contains { $0.type == k("reply") && $0.intentOut == thread } } }
+    /// whether it was said here that a conversation is done, or pending again: nil where nothing was
+    func settled(_ thread: Int) -> Bool? { did.last { $0.type == k("mention") && $0.entityIn == k("done") && $0.intentIn == thread }.map { !$0.takesBack } }
+
     // MARK: messages
     func messages(_ t: Talk) -> [Intent] { t.ids.compactMap { intents[$0] }.sorted { World.before($0.id, $1.id) } }
     func called(_ t: Talk) -> String { t.with.map(name).filter { !$0.isEmpty }.joined(separator: ", ") }
     /// whom somebody can write to: everybody this phone holds, by name
     lazy var folk: [Entity] = entities.values.filter { $0.id != held.me && (of($0.id, "people") || of($0.id, "projects")) }.sorted { $0.name.lowercased() < $1.name.lowercased() }
+}
+
+// MARK: the pages of the site
+/// what somebody filled in on a page, as the site takes it: a name with a dot is one inside the other, so "values.name" is { values: { name } }
+func filled(_ with: Obj, _ given: [String: Any]) -> Obj {
+    var out = with; for (name, v) in given { guard let at = name.firstIndex(of: ".") else { out[name] = v; continue }; let a = String(name[..<at]); var inside = obj(out[a]); inside[String(name[name.index(after: at)...])] = v; out[a] = inside }; return out
+}
+/// an address of a page with what was filled in on the one before it
+func carried(_ at: String, _ given: [String: Any]) -> String {
+    var safe = CharacterSet.alphanumerics; safe.insert(charactersIn: "-._*"); let put = { (s: String) in s.addingPercentEncoding(withAllowedCharacters: safe) ?? "" }
+    return given.sorted { $0.key < $1.key }.reduce(at) { s, x in s + (s.contains("?") ? "&" : "?") + put(x.key) + "=" + put("\(x.value)") }
 }

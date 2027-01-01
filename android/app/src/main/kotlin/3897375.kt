@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 
 /* ---------- the list ---------- */
@@ -43,21 +44,21 @@ import java.time.ZoneId
     val kinds = listOfNotNull("mine" to mine, if (free.isNotEmpty()) "free" to free else null, if (others.isNotEmpty()) "all" to open else null); val shown = (kinds.firstOrNull { it.first == which } ?: kinds[0]).second
     val late = shown.filter { w.late(it, now) }; val rest = shown.filter { it !in late }.groupBy { t -> t.at?.day?.let { if (it < today) today else it } }.toSortedMap(compareBy(nullsLast<LocalDate>()) { it })
     val done = w.tasks.filter { it.closed && it.mine }
-    LazyColumn(Modifier.fillMaxSize().testTag("tasks"), contentPadding = PaddingValues(bottom = 24.dp)) {
-        if (kinds.size > 1) item { Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) { kinds.forEach { (k, of) ->
-            FilterChip(which == k, { which = k }, { Text(called(w, k) + "  " + of.size, fontSize = 15.sp) }, Modifier.testTag("which $k"), shape = CircleShape, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = ink("ink"), selectedLabelColor = ink("bg"), labelColor = ink("ink")), border = FilterChipDefaults.filterChipBorder(true, which == k, borderColor = ink("line")))
-        } } }
+    Box(Modifier.fillMaxSize()) { LazyColumn(Modifier.fillMaxSize().testTag("tasks"), contentPadding = PaddingValues(bottom = 96.dp)) {
+        if (kinds.size > 1) item { TabRowOf { kinds.forEach { (k, of) -> TabOf(called(w, k), of.size, which == k, "which $k") { which = k } } } }
         if (late.isNotEmpty()) { item { Head(said("overdue"), color = ink("red")) }; items(late, { it.id }) { TaskRow(w, it, true) } }
         rest.forEach { (day, of) -> item { Head(day?.let { Say.day(it, today) } ?: said("noday")) }; items(of, { it.id }) { TaskRow(w, it, false) } }
         if (shown.isEmpty()) item { Nothing(said("nothing")) }
         if (which == "mine" && done.isNotEmpty()) { item { Head(said("done")) }; items(done, { it.id }) { TaskRow(w, it, false) } }
     }
+        if (Phone.has("newtask")) FloatingActionButton({ Way.open(Page.NewTask) }, Modifier.align(Alignment.BottomEnd).padding(20.dp).testTag("new task").semantics { contentDescription = Phone.say("newtask") }, containerColor = ink("ink"), contentColor = ink("bg"), shape = CircleShape) { Icon("far fa-plus", 22.sp) }
+    }
 }
-@Composable private fun TaskRow(w: World, t: Task, late: Boolean) = Row(Modifier.fillMaxWidth().pressed { Way.open(Page.Todo(t.id)) }.padding(horizontal = 16.dp, vertical = 10.dp).testTag("task " + t.title), verticalAlignment = Alignment.CenterVertically) {
+@Composable private fun TaskRow(w: World, t: Task, late: Boolean) = Row(Modifier.fillMaxWidth().then(if (t.id < 0) Modifier else Modifier.pressed { Way.open(Page.Todo(t.id)) }).padding(horizontal = 16.dp, vertical = 10.dp).testTag("task " + t.title), verticalAlignment = Alignment.CenterVertically) {
     Cover(t.home ?: t.project, 44.dp)
     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
         Text(t.title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, color = ink(if (t.closed) "muted" else "ink"))
-        val at = if (late) (t.due ?: t.start)?.let(Say::at) ?: "" else Say.span(t); val says = listOf(at, t.home?.bio ?: "", if (t.free) said("nobody") else if (!t.mine) t.people.joinToString(", ") { it.name } else "").filter { it.isNotEmpty() }
+        val at = if (late) (t.due ?: t.start)?.let(Say::at) ?: "" else Say.span(t); val says = listOf(if (t.id < 0) said("unsent") else "", at, t.home?.bio ?: "", if (t.free) said("nobody") else if (!t.mine) t.people.joinToString(", ") { it.name } else "").filter { it.isNotEmpty() }
         if (says.isNotEmpty()) Text(says.joinToString(" · "), color = ink(if (late) "red" else "muted"), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (t.all > 0 && !t.closed) Bar(t.done, t.all, Modifier.padding(top = 7.dp))
     }
@@ -72,6 +73,44 @@ import java.time.ZoneId
 
 /** what a list of Tasks is called on Mench */
 @Composable private fun called(w: World, k: String) = when (k) { "mine" -> w.name(w.held.key("mytasks")); "free" -> w.name(w.held.key("unassigned")); else -> "" }.ifEmpty { said(k) }
+
+/* ---------- a new task ---------- */
+/** What somebody wants to have done: for which home, in which project, by whom and by when, with photos. It stands in their list at once, and goes out as anything else does once there is a signal */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable fun NewTask(w: World) {
+    val k = w.held::key; val homes = w.held.lists[k("homes")].orEmpty().mapNotNull { w.entities[it] }; var text by remember { mutableStateOf("") }; var home by remember { mutableStateOf<Entity?>(null) }; var project by remember { mutableStateOf(w.projects.firstOrNull()) }; var who by remember { mutableStateOf(w.entities[w.held.me]) }
+    var day by remember { mutableStateOf<LocalDate?>(null) }; var hour by remember { mutableStateOf<LocalTime?>(null) }; var photos by remember { mutableStateOf(emptyList<String>()) }; var pick by remember { mutableStateOf("") }; var lacks by remember { mutableStateOf(false) }; val context = LocalContext.current
+    @Composable fun Part(name: String, content: @Composable () -> Unit) = Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) { Text(name, fontSize = 17.sp, fontWeight = FontWeight.Bold); content() }
+    Column(Modifier.fillMaxSize().imePadding()) {
+        Top(said("newtask")); Waits(w)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp).testTag("form"), Arrangement.spacedBy(18.dp)) {
+            Part(said("whattodo")) { Filled("text", text, said("write"), Modifier.testTag("what")) { text = it; lacks = false } }
+            if (homes.isNotEmpty()) Part(said("whichhome")) { Picked(home, said("none"), "home") { pick = "home" } }
+            if (w.projects.size > 1) Part(said("project")) { Picked(project, said("none"), "project") { pick = "project" } }
+            Part(said("givento")) { Picked(who, said("nobody"), "who", true) { pick = "who" } }
+            Part(said("duewhen")) { Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) { for ((kind, says) in listOf("day" to day?.let { Say.day(it, LocalDate.now()) }, "hour" to hour?.let { Say.hour(it) })) if (kind == "day" || day != null) OutlinedButton(calm { pick = kind }, Modifier.weight(1f).heightIn(min = 56.dp).testTag(kind), shape = RoundedCornerShape(12.dp), border = androidx.compose.foundation.BorderStroke(1.dp, ink("line"))) { Text(says ?: said(kind), color = ink(if (says == null) "muted" else "ink"), fontSize = 16.sp) } } }
+            Part(said("photos")) { Taken(photos, 0, "photos") { photos = it } }
+        }
+        Rule(); Column(Modifier.navigationBarsPadding().padding(12.dp)) {
+            if (lacks) Text(said("needed", Phone.say("whattodo")), Modifier.padding(bottom = 8.dp).testTag("no"), color = ink("red"))
+            // (who will read it is said before it is made)
+            Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) { Icon("fas fa-lock", 12.sp, ink("muted")); Quiet(project?.let { said("onlypeople", it.name) } ?: said("onlyyou"), Modifier.padding(start = 8.dp).testTag("readers"), lines = 2) }
+            Main(said("add"), Modifier.fillMaxWidth().testTag("add")) { if (text.isBlank()) lacks = true else { Phone.did(Did(0, "", k("tasks"), k("intent"), value = text.trim(), links = w.asks(project?.id ?: 0, home?.id ?: 0, who?.id ?: 0, day?.let { Moment(it, hour) }), photos = photos)); Way.back() } }
+        }
+    }
+    when (pick) {
+        "home" -> PickOne(homes, { pick = "" }, said("none")) { home = it; pick = "" }
+        "project" -> PickOne(w.projects, { pick = "" }) { project = it; if (who != null && who?.id != w.held.me) who = w.entities[w.held.me]; pick = "" }
+        "who" -> PickOne(listOfNotNull(w.entities[w.held.me]) + w.mates(project?.id ?: 0), { pick = "" }, said("nobody"), true) { who = it; pick = "" }
+        // (days and hours are picked as everywhere on this phone)
+        "day" -> PickDay(day, { pick = "" }) { day = it; if (it == null) hour = null; pick = "" }
+        "hour" -> { val s = rememberTimePickerState(hour?.hour ?: 12, hour?.minute ?: 0, android.text.format.DateFormat.is24HourFormat(context)); AlertDialog({ pick = "" }, { TextButton({ hour = LocalTime.of(s.hour, s.minute); pick = "" }, Modifier.testTag("set")) { Text(said("use"), color = ink("blue")) } }, dismissButton = { TextButton({ hour = null; pick = "" }) { Text(said("none"), color = ink("ink")) } }, text = { TimePicker(s) }, containerColor = ink("bg")) }
+    }
+}
+
+/** a day out of a calendar, or none */
+@OptIn(ExperimentalMaterial3Api::class) @Composable fun PickDay(day: LocalDate?, close: () -> Unit, take: (LocalDate?) -> Unit) { val s = rememberDatePickerState((day ?: LocalDate.now()).toEpochDay() * 86400000L)
+    DatePickerDialog(close, { TextButton({ take(s.selectedDateMillis?.let { LocalDate.ofEpochDay(Math.floorDiv(it, 86400000L)) }) }, Modifier.testTag("set")) { Text(said("use"), color = ink("blue")) } }, dismissButton = { TextButton({ take(null) }) { Text(said("none"), color = ink("ink")) } }) { DatePicker(s) } }
 
 /* ---------- one task ---------- */
 @Composable fun TaskPage(w: World, id: Long) {

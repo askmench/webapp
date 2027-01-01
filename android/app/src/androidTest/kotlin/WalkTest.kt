@@ -48,8 +48,47 @@ class WalkTest {
     private fun dark(on: Boolean) { inst.uiAutomation.executeShellCommand("cmd uimode night " + if (on) "yes" else "no").close(); Thread.sleep(2500) }
     private fun did() = ask("/trial/did").list().map { it.obj() }
 
+    /** a line of a list that is drawn only where it is in front */
+    private fun reach(tag: String) { rule.onAllNodes(hasScrollToNodeAction()).onLast().performScrollToNode(hasTestTag(tag)); rule.waitForIdle() }
+    private fun press(tag: String, ms: Long = 20000) { wait(tag, ms); on(tag).performClick(); rule.waitForIdle() }
+    /** pressed until what it opens is there: the keyboard moves a page a moment after it came or went */
+    private fun opens(tag: String, what: String) { repeat(6) { Thread.sleep(500); find(tag); on(tag).performClick(); rule.waitForIdle(); Thread.sleep(700); if (rule.onAllNodesWithTag(what).fetchSemanticsNodes().isNotEmpty()) return }; seen("not-opened"); throw AssertionError("$tag opens $what") }
+    private fun out() { while (Way.pages.isNotEmpty()) { rule.runOnUiThread { Way.back() }; rule.waitForIdle() } }
+    private fun sync() = runBlocking { withContext(Dispatchers.Main) { Phone.sync() } }
+
+    /** The apps the site makes pages of, guests, and a new task; and what there is for whoever has no account */
+    @Test fun theOtherApps() {
+        shots = 40; ask("/trial/anew"); wait("contact"); settled("what needs no account is offered") { on("door Join our team").isDisplayed() || runCatching { on("door Join our team").performScrollTo() }.isSuccess }; seen("no-account"); on("door Join our team").performClick(); wait("fill values.name"); press("does Send"); wait("no")
+        on("fill values.name").performTextInput("Ana Reyes"); on("fill values.phone").performTextInput("604 555 0100"); reach("pick Clean homes"); on("pick Clean homes").performClick(); seen("join"); reach("fill values.years"); on("fill values.years").performTextInput("4"); reach("fill agree"); on("fill agree").performClick(); press("does Send")
+        settled("whoever wants to join is on the site") { ask("/trial/moved").obj()["leads"].list().size == 1 }; settled("they are thanked") { rule.onAllNodesWithText("Thank you.", substring = true).fetchSemanticsNodes().isNotEmpty() }; seen("thanks"); ask("/trial/moved").obj()["leads"].list()[0].obj()["values"].obj().let { assertEquals(listOf("Ana Reyes", "604 555 0100", "4"), listOf(it["name"], it["phone"], it["years"])); assertEquals(listOf("clean"), it["work"].list()) }
+        out()
+        // somebody new says their name, and then has an account
+        wait("contact"); on("contact").performTextInput("ana@trial.example"); on("go").performClick(); wait("code"); on("code").performTextInput("482100"); on("go").performClick(); wait("name"); seen("new-here"); on("name").performTextReplacement("Ana Reyes"); on("go").performClick(); wait("task 3.5h CLEAN LOFT-5", 30000); assertEquals(listOf("Ana Reyes"), ask("/trial/joined").list())
+
+        // a new task, made without a signal: it is in the list at once, and goes out by itself
+        ask("/trial/down?is=1"); press("new task"); wait("what"); on("add").performClick(); wait("no"); on("what").performTextInput("Buy light bulbs"); opens("home", "one LOFT-5"); press("one LOFT-5"); opens("who", "one Maya Torres"); seen("given-to"); press("one Maya Torres"); opens("day", "set"); press("set"); opens("hour", "set"); press("set"); seen("new-task"); on("add").performClick()
+        wait("task Buy light bulbs"); seen("new-task-waits"); assertEquals(1, Phone.waiting().size); ask("/trial/down?is=0"); settled("the new task is on the site", 90000) { Phone.waiting().isEmpty() && did().any { it["value"] == "Buy light bulbs" } }; val k = Phone.world!!.held::key
+        did().first { it["value"] == "Buy light bulbs" }["links"].list().map { it.obj() }.let { l -> assertEquals(4, l.size); assertTrue(l.any { it["type"].long() == k("given") && it["entity_in"].long() == Phone.world!!.held.me }); assertTrue(l.any { it["entity_in"].long() == k("due") && it["value"].text().endsWith("12:00") }) }
+        settled("it opens as any other") { Phone.world!!.tasks.any { it.title == "Buy light bulbs" && it.id > 0 } }; press("task Buy light bulbs"); wait("begin"); out()
+
+        // what guests write: who waits, what Genie AI wrote for an answer, and the answer that goes out. The next is read and answered without a signal
+        press("menu Messages"); wait("talk Lena Fischer"); seen("team-and-guests"); press("guests"); wait("row Ida Brandt"); seen("guests"); press("row Ida Brandt"); wait("write"); settled("what was written for it stands in the box") { on("write").fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text?.startsWith("Yes, you can leave") == true }; seen("guest")
+        on("write").performTextReplacement("Yes, from 11. See you soon!"); on("say").performClick(); settled("the answer is on the site") { did().any { d -> d["value"] == "Yes, from 11. See you soon!" && d["links"].list().any { it.obj()["intent_out"].long() == 3484971L } } }; settled("it stands in the conversation", 30000) { rule.onAllNodesWithText("Yes, from 11. See you soon!").fetchSemanticsNodes().isNotEmpty() && rule.onAllNodesWithText("Not sent yet").fetchSemanticsNodes().isEmpty() }; seen("guest-answered"); press("settle")
+        settled("whoever is done with is out of the list", 30000) { rule.onAllNodesWithTag("row Ida Brandt").fetchSemanticsNodes().isEmpty() }; ask("/trial/down?is=1"); press("row Tom Okafor"); wait("write"); on("write").performTextInput("It is ready"); on("say").performClick(); settled("it waits here") { rule.onAllNodesWithText("Not sent yet").fetchSemanticsNodes().isNotEmpty() }; seen("guest-no-signal"); ask("/trial/down?is=0")
+        settled("the answer went out", 90000) { Phone.waiting().isEmpty() && did().any { it["value"] == "It is ready" } }; out()
+
+        // the other apps: numbers, bars, what is looked for, one of them, and a count that is kept
+        press("menu Reviews"); wait("row Ida Brandt"); seen("reviews"); press("tab Ratings"); wait("row Ana Duarte"); on("find").performTextInput("tap"); settled("only what was looked for is there") { listOf("row Ana Duarte", "row Ben Adler").all { rule.onAllNodesWithTag(it).fetchSemanticsNodes().isEmpty() } && rule.onAllNodesWithTag("row Tom Okafor").fetchSemanticsNodes().isNotEmpty() }; seen("found"); press("row Tom Okafor"); wait("does Open on the website"); seen("a-review"); out()
+        press("menu Operations"); press("app Inventory"); press("row LOFT-5"); press("more Towels"); seen("count"); press("does Save the count"); settled("the count is on the site") { ask("/trial/moved").obj()["counts"].obj()["Towels"].long() == 7L }; wait("row LOFT-5"); seen("inventory"); out(); press("app Payroll"); wait("row 2h CLEAN PINE-11"); seen("payroll"); out()
+
+        // more apps than the bar has room for
+        ask("/trial/menu?n=7"); sync(); press("menu More"); wait("app Reservations"); seen("more"); press("app Reservations"); press("row Ida Brandt"); wait("does Write to the guest"); seen("a-reservation"); press("does Write to the guest"); wait("write"); seen("the-guest-of-a-stay"); out()
+        press("to more"); press("app Today"); wait("row Guests waiting for an answer"); seen("today"); press("you"); wait("signout"); on("signout").performScrollTo().performClick(); press("sure"); wait("contact"); assertTrue(Phone.store.pages().isEmpty())
+    }
+
     @Test fun aDay() {
         // signing in, once with a wrong code
+        ask("/trial/anew")
         wait("contact"); seen("sign-in"); on("contact").performTextInput("maya@trial.example"); on("go").performClick(); wait("code"); on("code").performTextInput("111111"); on("go").performClick(); wait("no"); on("code").performTextClearance(); on("code").performTextInput("482100"); on("go").performClick()
         wait("task 3.5h CLEAN LOFT-5", 30000); seen("tasks"); on("which free").performClick(); wait("task 2h CLEAN PINE-11"); on("which mine").performClick()
 

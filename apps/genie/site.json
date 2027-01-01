@@ -1,0 +1,124 @@
+{
+ "id": 3585139,
+ "host": "talktogenie.ai",
+ "handle": "TalkToGenieAI",
+ "name": "Talk To Genie",
+ "logo": "🧞‍♂️",
+ "colors": {
+  "bg": [
+   "#ffffff",
+   "#000000"
+  ],
+  "ink": [
+   "#000000",
+   "#f2f3f5"
+  ],
+  "muted": [
+   "#5d6673",
+   "#8b95a3"
+  ],
+  "line": [
+   "#e7e9ec",
+   "#262a30"
+  ],
+  "soft": [
+   "#f5f6f7",
+   "#121418"
+  ],
+  "hover": [
+   "#f0f1f3",
+   "#181b20"
+  ],
+  "blue": [
+   "#1f6bff",
+   "#5b93ff"
+  ],
+  "red": [
+   "#e5383b"
+  ],
+  "green": [
+   "#0f9d63",
+   "#2fc487"
+  ],
+  "yellow": [
+   "#ffc21a"
+  ],
+  "amber": [
+   "#dd8a0b"
+  ],
+  "warn": [
+   "#9a6a00",
+   "#ffc21a"
+  ],
+  "sky": [
+   "#1d9bf0"
+  ],
+  "pink": [
+   "#e0245e"
+  ],
+  "night": [
+   "#0b0f2e"
+  ],
+  "lit": [
+   "#8fb8ff"
+  ],
+  "lamp": [
+   "#f0b54a",
+   "#f5c266"
+  ],
+  "dusk": [
+   "#2b2140",
+   "#1c1530"
+  ],
+  "marble": [
+   "#f3f0f5",
+   "#191426"
+  ],
+  "haze": [
+   "#8f7fa6",
+   "#a898bf"
+  ],
+  "paper": [
+   "#fffdf8",
+   "#f7f3ea"
+  ],
+  "orange": [
+   "#e06a00",
+   "#ff9142"
+  ],
+  "chart1": [
+   "#257de0",
+   "#338ced"
+  ],
+  "chart2": [
+   "#f47230",
+   "#e76624"
+  ],
+  "chart3": [
+   "#00b894",
+   "#00a888"
+  ],
+  "chart4": [
+   "#f2a600",
+   "#d28e05"
+  ],
+  "chart5": [
+   "#ee7fac",
+   "#e24d8b"
+  ],
+  "chart6": [
+   "#008a17",
+   "#0aac23"
+  ],
+  "chart7": [
+   "#6a4ce2",
+   "#9887ef"
+  ],
+  "chart8": [
+   "#ec4647",
+   "#eb6263"
+  ]
+ },
+ "policy": "PrivacyPolicy",
+ "joins": true
+}

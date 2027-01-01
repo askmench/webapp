@@ -73,12 +73,18 @@ class Held(val raw: Obj) {
     val beside: Map<Long, Long> = by("beside") { it.long() }
     /** who comes next to the home of a task: how many, from which day to which, or how many the home sleeps where nobody is booked */
     val ahead: Map<Long, Ahead> = by("ahead") { v -> val o = v.obj(); Ahead(o["in"].text(), o["out"].text(), o["guests"].long().toInt(), o["sleeps"].long().toInt()) }
+    /** the apps that are pages made on the site (Pages.kt), those that are read ahead, each with a mark of how it stands, and how many guests wait for an answer: below 0 for whoever reads no guest */
+    val pages: Set<Long> = raw["pages"].longs().toSet()
+    val holds: Map<String, String> = raw["holds"].list().associate { it.list().getOrNull(0).text() to it.list().getOrNull(1).text() }
+    val guests: Int = if (raw["guests"] == null) -1 else raw["guests"].long().toInt()
     val talks: List<Talk> = raw["talks"].list().map { val t = it.obj(); Talk(t["with"].longs(), t["kind"] == "project", t["ids"].longs(), t["unread"] == true) }
 }
 
 /** A day, with an hour where one was said: "2026-12-31 16:00" */
 data class Moment(val day: LocalDate, val hour: LocalTime?) {
     fun passed(now: LocalDateTime) = if (hour == null) day < now.toLocalDate() else LocalDateTime.of(day, hour) < now
+    /** as Mench has it: "2026-12-31 16:00" */
+    val written get() = day.toString() + (hour?.let { " %02d:%02d".format(java.util.Locale.ROOT, it.hour, it.minute) } ?: "")
     companion object {
         fun of(v: String?): Moment? {
             val m = Regex("^(\\d{4}-\\d{2}-\\d{2})(?:[ T](\\d{1,2}):(\\d{2}))?").find((v ?: "").trim()) ?: return null
@@ -132,6 +138,8 @@ class World(val held: Held, base: Map<Long, Intent>, val entities: Map<Long, Ent
             k("seen") -> said = said.map { if (it.with.toSet() == d.with.toSet()) it.copy(unread = false) else it }
             k("intent") -> {
                 all[-d.key] = Intent(-d.key, -d.key, held.me, d.at, "", d.value, d.links + d.sent.map { Link(0, k("mention"), entityIn = it) }, photos = d.photos)
+                // (a new task stands among the member's own where it was given to them. Nothing is done with it before Mench has it)
+                if (d.app == k("tasks") && d.links.none { it.type == k("reply") }) can[-d.key] = if (d.links.any { it.type == works && it.entityIn == held.me }) setOf("mine") else emptySet()
                 val to = d.links.filter { it.type == k("only") }.map { it.entityIn }.filter { it != held.me }
                 if (to.isNotEmpty()) { val at = said.indexOfFirst { it.with.toSet() == to.toSet() }
                     said = if (at < 0) said + Talk(to, to.any { of(it, "projects") }, listOf(-d.key), false) else said.mapIndexed { i, t -> if (i == at) t.copy(ids = t.ids + -d.key, unread = false) else t } }
@@ -277,6 +285,20 @@ class World(val held: Held, base: Map<Long, Intent>, val entities: Map<Long, Ent
     /** what can be picked at a field */
     fun choices(f: Field): List<Entity> = (held.lists[f.list] ?: emptyList()).mapNotNull { entities[it] }
 
+    /* ---------- a new task ---------- */
+    val projects: List<Entity> by lazy { (held.lists[k("projects")] ?: emptyList()).mapNotNull { entities[it] } }
+    /** who is in a project besides the member, by name */
+    fun mates(project: Long): List<Entity> = (held.lists[project] ?: emptyList()).filter { it != held.me }.mapNotNull { entities[it] }.sortedBy { it.name.lowercase() }
+    /** a new task, as the links of the intent it becomes: where it stands, for which home, by when, and who has it */
+    fun asks(project: Long, home: Long, who: Long, at: Moment?): List<Link> = listOf(project, home).filter { it > 0 }.map { Link(0, k("mention"), entityIn = it) } +
+        listOfNotNull(at?.let { Link(0, k("mention"), entityIn = k("due"), value = it.written) }, if (who > 0) Link(0, works, entityIn = who) else null)
+
+    /* ---------- what guests write ---------- */
+    /** what was written here as an answer to a conversation and is not sent yet */
+    fun unsent(thread: Long): List<Did> = did.filter { d -> d.type == k("intent") && d.links.any { it.type == k("reply") && it.intentOut == thread } }
+    /** whether it was said here that a conversation is done, or pending again: null where nothing was */
+    fun settled(thread: Long): Boolean? = did.lastOrNull { it.type == k("mention") && it.entityIn == k("done") && it.intentIn == thread }?.let { !it.takesBack }
+
     /* ---------- messages ---------- */
     fun messages(t: Talk): List<Intent> = t.ids.mapNotNull { intents[it] }.sortedWith(compareBy({ if (it.id < 0) 1 else 0 }, { if (it.id < 0) -it.id else it.id }))
     fun called(t: Talk): String = t.with.map(::name).filter { it.isNotEmpty() }.joinToString(", ")
@@ -294,3 +316,12 @@ class World(val held: Held, base: Map<Long, Intent>, val entities: Map<Long, Ent
         }
     }
 }
+
+/* ---------- the pages of the site ---------- */
+/** what somebody filled in on a page, as the site takes it: a name with a dot is one inside the other, so "values.name" is { values: { name } } */
+fun filled(with: Obj, given: Map<String, Any?>): Obj {
+    val out = LinkedHashMap(with); for ((name, v) in given) { val at = name.indexOf('.'); if (at < 0) out[name] = v else out[name.substring(0, at)] = out[name.substring(0, at)].obj() + (name.substring(at + 1) to v) }; return out
+}
+/** an address of a page with what was filled in on the one before it */
+fun carried(at: String, given: Map<String, Any?>): String = given.toSortedMap().entries.fold(at) { s, (k, v) -> s + (if ('?' in s) "&" else "?") + put(k) + "=" + put(v?.toString() ?: "") }
+private fun put(s: String) = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")

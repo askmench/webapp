@@ -24,8 +24,8 @@ import androidx.compose.ui.unit.sp
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
         for (app in listOf("fix", "supplies", "expenses")) { val roots = w.held.forms[app] ?: continue; val u = w.entities[w.held.key(app)]
             roots.forEach { root -> val own = if (roots.size > 1) w.intents[root]?.let(w::title) else null; App(u, own ?: u?.name ?: "", u?.bio ?: "") { Way.open(Page.Form(app, root)) } } }
-        // (what has no part of its own here opens on the site)
-        for (app in listOf("inventory", "payroll")) w.entities[w.held.key(app)]?.let { u -> App(u, u.name, said("website")) { web.openUri(Phone.site.address + "/" + u.handle.lowercase()) } }
+        // (what the site has no page of for a phone opens on the site itself)
+        for (app in listOf("inventory", "payroll")) w.entities[w.held.key(app)]?.let { u -> val made = u.id in w.held.pages; App(u, u.name, if (made) u.bio else said("website")) { if (made) Way.open(Page.Site(u.id.toString())) else web.openUri(Phone.site.address + "/" + u.handle.lowercase()) } }
     }
 }
 @Composable private fun App(u: Entity?, name: String, about: String, press: () -> Unit) = Row(Modifier.fillMaxWidth().pressed(press).padding(horizontal = 16.dp, vertical = 12.dp).testTag("app $name"), verticalAlignment = Alignment.CenterVertically) {
@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.sp
             }
         }
     }
-    pick?.let { f -> PickOne(w, f, { pick = null }) { u -> set(f, Given(picked = listOf(u.id))); pick = null } }
+    pick?.let { f -> PickOne(w.choices(f), { pick = null }) { u -> set(f, Given(picked = listOfNotNull(u?.id))); pick = null } }
 }
 @Composable private fun FieldRow(w: World, f: Field, g: Given, set: (Given) -> Unit, pick: () -> Unit) {
     val number = f.kind == Kind.NUMBER && f.under.isNotEmpty()
@@ -55,8 +55,7 @@ import androidx.compose.ui.unit.sp
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
         Column { if (f.title.isNotEmpty()) Text(f.title, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold); if (f.words.isNotEmpty()) Words(f.words, color = ink("muted"), size = 15.sp) }
         when (f.kind) {
-            Kind.PICK -> OutlinedButton(pick, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("pick"), shape = RoundedCornerShape(12.dp), border = androidx.compose.foundation.BorderStroke(1.dp, ink("line")), contentPadding = PaddingValues(horizontal = 14.dp)) {
-                val u = g.picked.firstOrNull()?.let { w.entities[it] }; if (u != null) { Cover(u, 34.dp); Column(Modifier.weight(1f).padding(start = 12.dp)) { Text(u.name, color = ink("ink"), fontSize = 16.sp); if (u.bio.isNotEmpty()) Quiet(u.bio) } } else Text(said("choose"), Modifier.weight(1f), color = ink("muted"), fontSize = 16.sp); Icon("far fa-chevron-down", 14.sp, ink("muted")) }
+            Kind.PICK -> Picked(g.picked.firstOrNull()?.let { w.entities[it] }, said("choose"), "pick", press = pick)
             Kind.PICKS -> Choices(w.choices(f).map { Option(it.id, it.name, "", false, false, false) }, false, g, f.title, set)
             Kind.COUNTS -> w.choices(f).forEach { u -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Cover(u, 48.dp); Text(u.name, Modifier.weight(1f).padding(horizontal = 12.dp), fontSize = 16.sp); Count(g.counts[u.id] ?: 0, u.name) { set(g.copy(counts = g.counts + (u.id to it))) } } }
             Kind.CHOICE, Kind.SEVERAL -> Choices(f.options, f.kind == Kind.CHOICE, g, f.title, set)
@@ -66,18 +65,22 @@ import androidx.compose.ui.unit.sp
         }
     }
 }
+/** what was picked, and the way to pick another */
+@Composable fun Picked(u: Entity?, none: String, tag: String, round: Boolean = false, press: () -> Unit) = OutlinedButton(calm(press), Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag), shape = RoundedCornerShape(12.dp), border = androidx.compose.foundation.BorderStroke(1.dp, ink("line")), contentPadding = PaddingValues(horizontal = 14.dp)) {
+    if (u != null) { Cover(u, 34.dp, round); Column(Modifier.weight(1f).padding(start = 12.dp)) { Text(u.name, color = ink("ink"), fontSize = 16.sp); if (u.bio.isNotEmpty()) Quiet(u.bio) } } else Text(none, Modifier.weight(1f), color = ink("muted"), fontSize = 16.sp); Icon("far fa-chevron-down", 14.sp, ink("muted"))
+}
 @Composable private fun Count(n: Int, name: String, set: (Int) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
     IconButton({ set(maxOf(0, n - 1)) }, Modifier.testTag("less $name").semantics { contentDescription = "- $name" }, n > 0) { Icon("far fa-minus", 16.sp, ink(if (n > 0) "ink" else "line")) }
     Text(n.toString(), Modifier.widthIn(min = 26.dp), fontSize = 18.sp, fontWeight = if (n > 0) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     IconButton({ set(n + 1) }, Modifier.testTag("more $name").semantics { contentDescription = "+ $name" }) { Icon("far fa-plus", 16.sp) }
 }
-/** one of a list, found by what is typed: its name or where it is */
+/** one of a list, found by what is typed: its name or where it is. `none`: what it is called to take none of them */
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun PickOne(w: World, f: Field, close: () -> Unit, take: (Entity) -> Unit) = ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(true), containerColor = ink("bg")) {
-    var find by remember { mutableStateOf("") }; val want = find.trim().lowercase().split(' ').filter { it.isNotEmpty() }; val all = w.choices(f)
+@Composable fun PickOne(all: List<Entity>, close: () -> Unit, none: String = "", round: Boolean = false, take: (Entity?) -> Unit) = ModalBottomSheet(close, sheetState = rememberModalBottomSheetState(true), containerColor = ink("bg")) {
+    var find by remember { mutableStateOf("") }; val want = find.trim().lowercase().split(' ').filter { it.isNotEmpty() }
     Column(Modifier.fillMaxHeight(0.9f)) {
         if (all.size > 6) Filled("find", find, said("find"), Modifier.padding(horizontal = 16.dp).testTag("find")) { find = it }
-        LazyColumn { items(all.filter { u -> want.all { (u.name + " " + u.bio).lowercase().contains(it) } }, { it.id }) { u ->
-            Row(Modifier.fillMaxWidth().pressed { take(u) }.padding(horizontal = 16.dp, vertical = 10.dp).testTag("one ${u.name}"), verticalAlignment = Alignment.CenterVertically) { Cover(u, 42.dp); Column(Modifier.padding(start = 12.dp)) { Text(u.name, fontSize = 17.sp); if (u.bio.isNotEmpty()) Quiet(u.bio) } } } }
+        LazyColumn { if (none.isNotEmpty() && want.isEmpty()) item { Text(none, Modifier.fillMaxWidth().pressed { take(null) }.padding(horizontal = 16.dp, vertical = 16.dp).testTag("one none"), ink("muted"), 17.sp) }; items(all.filter { u -> want.all { (u.name + " " + u.bio).lowercase().contains(it) } }, { it.id }) { u ->
+            Row(Modifier.fillMaxWidth().pressed { take(u) }.padding(horizontal = 16.dp, vertical = 10.dp).testTag("one ${u.name}"), verticalAlignment = Alignment.CenterVertically) { Cover(u, 42.dp, round); Column(Modifier.padding(start = 12.dp)) { Text(u.name, fontSize = 17.sp); if (u.bio.isNotEmpty()) Quiet(u.bio) } } } }
     }
 }

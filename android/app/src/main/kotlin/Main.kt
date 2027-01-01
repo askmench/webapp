@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -56,11 +57,15 @@ sealed interface Page {
     data class Chat(val with: List<Long>) : Page
     data class Shots(val most: Int, val had: List<String>, val done: (List<String>) -> Unit) : Page
     data class Photo(val url: String) : Page
+    data class Site(val at: String) : Page
+    data object NewTask : Page
     data object NewChat : Page
     data object You : Page
 }
 /** Where somebody is: the app of the menu, and what was opened over it */
 object Way {
+    /** what stands for the apps of the menu that the bar at the bottom has no room for */
+    const val MORE = -1L
     var app by mutableLongStateOf(0L)
     val pages = mutableStateListOf<Page>()
     fun open(p: Page) { pages.add(p) }
@@ -89,7 +94,8 @@ class Main : ComponentActivity() {
     val w = Phone.world
     LaunchedEffect(address, w) { if (address.isNotEmpty() && w != null) { if (address.startsWith("task:")) Way.open(Page.Todo(address.drop(5).toLong())) else Way.follow(address, w); followed() } }
     when {
-        !Phone.signed && w == null -> SignIn()
+        // (what the site has open for whoever has no account lies over it)
+        !Phone.signed && w == null -> { SignIn(); BackHandler(Way.pages.isNotEmpty()) { Way.back() }; for (p in Way.pages) if (p is Page.Site) key(p) { Surface(Modifier.fillMaxSize(), color = ink("bg")) { SitePage(null, p.at) } } }
         w == null -> Whole { Progress(); Spacer(Modifier.height(16.dp)); Text(said(if (Phone.signal) "getting" else "nosignal"), color = ink("muted")) }
         Phone.old -> Whole { Text(said("tooold", w.held.number("shows", 3)), textAlign = TextAlign.Center, fontSize = 17.sp); Spacer(Modifier.height(20.dp)); Main(said("retry")) { Phone.scope.launch { Phone.sync() } } }
         else -> Frame(w)
@@ -99,8 +105,9 @@ class Main : ComponentActivity() {
 @Composable private fun Whole(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally, content)
 
 @Composable private fun Frame(w: World) {
-    // (the parts that are made for phones, by the number of the app on Mench)
-    val made = listOf(w.held.key("tasks"), w.held.key("operations"), w.held.key("messages")); val menu = w.held.menu.filter { it in made }; if (menu.isNotEmpty() && Way.app !in menu) Way.app = menu[0]
+    // (the parts that are made for phones, by the number of the app on Mench, and the apps the site makes pages of. What the bar has no room for stands behind its last place)
+    val made = listOf(w.held.key("tasks"), w.held.key("operations"), w.held.key("messages")); val menu = w.held.menu.filter { it in made || it in w.held.pages }; val more = menu.size > 5; val bar = if (more) menu.take(4) + Way.MORE else menu; if (menu.isNotEmpty() && Way.app !in menu && !(more && Way.app == Way.MORE)) Way.app = menu[0]
+    val called = @Composable { id: Long -> if (id == Way.MORE) said("more") else w.name(id) }
     Asks()
     // (once another page is in front, whoever typed on the one before is done: a keyboard that stays would hide what can be done here)
     val typing = LocalSoftwareKeyboardController.current; val focus = LocalFocusManager.current; LaunchedEffect(Way.app, Way.pages.lastOrNull()) { focus.clearFocus(); typing?.hide() }
@@ -109,22 +116,28 @@ class Main : ComponentActivity() {
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) { Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(w.name(Way.app), Modifier.weight(1f).padding(vertical = 10.dp), fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                if (Way.app !in bar) IconButton({ Way.app = Way.MORE }, Modifier.testTag("to more").semantics { contentDescription = Phone.say("back") }) { Icon("far fa-arrow-left", 20.sp) }
+                Text(called(Way.app), Modifier.weight(1f).padding(vertical = 10.dp), fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 IconButton({ Way.open(Page.You) }, Modifier.testTag("you").semantics { contentDescription = Phone.say("you") }) { Cover(w.entities[w.held.me], 34.dp, true) }
             }
-            Waits(w); Box(Modifier.weight(1f)) { when (Way.app) { made[0] -> Tasks(w); made[1] -> Operations(w); made[2] -> Messages(w) } }
+            Waits(w); Box(Modifier.weight(1f)) { when (Way.app) { made[0] -> Tasks(w); made[1] -> Operations(w); made[2] -> Messages(w); Way.MORE -> MoreApps(w, menu.drop(4)); else -> SitePage(w, Way.app.toString(), true) } }
         } }
-        if (menu.size > 1) { Rule(); NavigationBar(containerColor = ink("bg"), tonalElevation = 0.dp) { menu.forEach { id ->
-            val u = w.entities[id]; val n = when (id) { made[2] -> w.talks.count { it.unread }; else -> 0 }
-            NavigationBarItem(Way.app == id, { Way.app = id }, { BadgedBox({ if (n > 0) Badge(containerColor = ink("red"), contentColor = Color.White) { Text(n.toString()) } }) { Icon(u?.cover ?: "", 22.sp) } }, Modifier.testTag("menu " + (u?.name ?: "")), label = { Text(u?.name ?: "", fontSize = 12.sp) },
+        if (menu.size > 1) { Rule(); NavigationBar(containerColor = ink("bg"), tonalElevation = 0.dp) { bar.forEach { id ->
+            val u = w.entities[id]; val n = when (id) { made[2] -> w.talks.count { it.unread } + maxOf(0, w.held.guests); else -> 0 }
+            NavigationBarItem(Way.app == id || (id == Way.MORE && Way.app !in bar), { Way.app = id }, { BadgedBox({ if (n > 0) Badge(containerColor = ink("red"), contentColor = Color.White) { Text(n.toString()) } }) { if (id == Way.MORE) Icon("fas fa-ellipsis", 22.sp) else Worn(u) } }, Modifier.testTag("menu " + (u?.name ?: "More")), label = { Text(called(id), fontSize = 12.sp, maxLines = 1) },
                 colors = NavigationBarItemDefaults.colors(selectedIconColor = ink("ink"), selectedTextColor = ink("ink"), indicatorColor = ink("hover"), unselectedIconColor = ink("muted"), unselectedTextColor = ink("muted")))
         } } }
     }
-    BackHandler(Way.pages.isNotEmpty()) { Way.back() }
+    BackHandler(Way.app !in bar && Way.pages.isEmpty()) { Way.app = Way.MORE }; BackHandler(Way.pages.isNotEmpty()) { Way.back() }
     for (p in Way.pages) key(p) { Surface(Modifier.fillMaxSize(), color = if (p is Page.Shots || p is Page.Photo) Color.Black else ink("bg")) { when (p) {
-        is Page.Todo -> TaskPage(w, p.task); is Page.Form -> FormPage(w, p.app, p.root); is Page.Chat -> ChatPage(w, p.with); is Page.Shots -> Camera(p.most, p.had, p.done); is Page.Photo -> PhotoPage(p.url); Page.NewChat -> NewChat(w); Page.You -> You(w)
+        is Page.Todo -> TaskPage(w, p.task); is Page.Form -> FormPage(w, p.app, p.root); is Page.Chat -> ChatPage(w, p.with); is Page.Shots -> Camera(p.most, p.had, p.done); is Page.Photo -> PhotoPage(p.url); is Page.Site -> SitePage(w, p.at); Page.NewTask -> NewTask(w); Page.NewChat -> NewChat(w); Page.You -> You(w)
     } } }
 }
+/** what an app wears in the bar: an icon as it is, an emoji in the same size */
+@Composable private fun Worn(u: Entity?) { val c = u?.cover ?: ""; if (c.isEmpty() || c.contains("fa-")) Icon(c, 22.sp) else if (c.startsWith("http") || c.startsWith("/")) Picture(c, Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)), 100) else Text(c, fontSize = 20.sp) }
+/** the apps of the menu that the bar has no room for */
+@Composable private fun MoreApps(w: World, apps: List<Long>) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) { apps.forEach { id -> val u = w.entities[id]
+    Row(Modifier.fillMaxWidth().pressed { Way.app = id }.padding(horizontal = 16.dp, vertical = 12.dp).testTag("app ${u?.name ?: ""}"), verticalAlignment = Alignment.CenterVertically) { Cover(u, 52.dp); Column(Modifier.weight(1f).padding(start = 14.dp)) { Text(u?.name ?: "", fontSize = 18.sp, fontWeight = FontWeight.SemiBold); val about = u?.bio ?: ""; if (about.isNotEmpty()) Quiet(about, lines = 2) }; Icon("far fa-chevron-right", 14.sp, ink("muted")) } } }
 /** what waits here, and since when there is no signal */
 @Composable fun Waits(w: World) {
     // (what goes out at once is not worth a line: one stands here where there is no signal, or where something has waited for a while)
@@ -143,17 +156,23 @@ class Main : ComponentActivity() {
 
 /* ---------- who it is ---------- */
 @Composable private fun SignIn() {
-    var contact by remember { mutableStateOf("") }; var code by remember { mutableStateOf("") }; var ticket by remember { mutableStateOf("") }; var no by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
-    fun next() { if (busy || (if (ticket.isEmpty()) contact else code).isBlank()) return; busy = true; no = ""; Phone.scope.launch { if (ticket.isEmpty()) Phone.code(contact.trim()).let { (t, why) -> ticket = t; no = why } else no = Phone.enter(contact.trim(), code, ticket); busy = false } }
+    var contact by remember { mutableStateOf("") }; var code by remember { mutableStateOf("") }; var ticket by remember { mutableStateOf("") }; var pass by remember { mutableStateOf("") }; var name by remember { mutableStateOf("") }; var no by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
+    fun next() { if (busy || (if (pass.isNotEmpty()) name else if (ticket.isEmpty()) contact else code).isBlank()) return; busy = true; no = ""; Phone.scope.launch {
+        if (pass.isNotEmpty()) no = Phone.join(name.trim(), pass) else if (ticket.isEmpty()) Phone.code(contact.trim()).let { (t, why) -> ticket = t; no = why } else no = Phone.enter(contact.trim(), code, ticket) { p, called -> pass = p; name = called }; busy = false } }
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally) {
         // (the picture the site wears on Mench. One that wears an icon or an emoji there shows what the app itself wears)
         val logo = Phone.look.logo; val as_ = Modifier.size(84.dp).clip(RoundedCornerShape(18.dp)); if (logo.startsWith("http") || logo.startsWith("/")) Picture(logo, as_, 400) else Image(painterResource(R.drawable.logo), null, as_)
         Text(Phone.called, Modifier.padding(top = 18.dp, bottom = 28.dp), fontSize = 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        if (ticket.isEmpty()) OutlinedTextField(contact, { contact = it }, Modifier.fillMaxWidth().testTag("contact"), label = { Text(said("address")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Go, autoCorrectEnabled = false), keyboardActions = KeyboardActions { next() }, shape = RoundedCornerShape(12.dp))
+        // (whoever is new says their name, and then has an account)
+        if (pass.isNotEmpty()) { Text(said("confirmed", contact.trim()), Modifier.fillMaxWidth().padding(bottom = 14.dp), ink("muted"), 16.sp); OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("name"), label = { Text(said("yourname")) }, singleLine = true, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Go), keyboardActions = KeyboardActions { next() }, shape = RoundedCornerShape(12.dp)) }
+        else if (ticket.isEmpty()) OutlinedTextField(contact, { contact = it }, Modifier.fillMaxWidth().testTag("contact"), label = { Text(said("address")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Go, autoCorrectEnabled = false), keyboardActions = KeyboardActions { next() }, shape = RoundedCornerShape(12.dp))
         else OutlinedTextField(code, { code = it.filter(Char::isDigit).take(8) }, Modifier.fillMaxWidth().testTag("code"), label = { Text(said("code")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Go), keyboardActions = KeyboardActions { next() }, shape = RoundedCornerShape(12.dp))
         if (no.isNotEmpty()) Text(no, Modifier.fillMaxWidth().padding(top = 10.dp).testTag("no"), color = ink("red"))
         Main(said(if (ticket.isEmpty()) "sendcode" else "signin"), Modifier.fillMaxWidth().padding(top = 16.dp).testTag("go"), !busy) { next() }
-        if (ticket.isNotEmpty()) TextButton({ ticket = ""; code = ""; no = "" }, Modifier.padding(top = 8.dp)) { Text(said("another"), color = ink("blue")) }
+        if (ticket.isNotEmpty()) TextButton({ ticket = ""; code = ""; pass = ""; no = "" }, Modifier.padding(top = 8.dp)) { Text(said("another"), color = ink("blue")) }
+        // what the site has open for whoever has no account
+        if (ticket.isEmpty() && Phone.look.doors.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 28.dp)) { Text(said("noaccount"), Modifier.padding(bottom = 8.dp), fontSize = 17.sp, fontWeight = FontWeight.Bold); Phone.look.doors.forEachIndexed { i, d -> if (i > 0) Rule()
+            Row(Modifier.fillMaxWidth().pressed { Way.open(Page.Site(d["at"].text())) }.padding(vertical = 12.dp).testTag("door ${d["title"].text()}"), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(d["title"].text(), fontSize = 17.sp, fontWeight = FontWeight.SemiBold); Quiet(d["about"].text(), lines = 3) }; Icon("far fa-chevron-right", 14.sp, ink("muted"), Modifier.padding(start = 10.dp)) } } }
         Policy()
     }
 }
@@ -177,5 +196,5 @@ class Main : ComponentActivity() {
 /** what something that waits here is about */
 fun called(w: World, d: Did): String {
     val task = d.links.firstOrNull { it.type == w.held.key("reply") }?.intentOut ?: if (d.type == w.held.key("listed")) d.intentOut else d.intentIn
-    return w.intents[task]?.let(w::title)?.ifEmpty { null } ?: w.name(d.app).ifEmpty { d.value }
+    return w.intents[task]?.let(w::title)?.ifEmpty { null } ?: d.value.lineSequence().first().ifEmpty { w.name(d.app) }
 }

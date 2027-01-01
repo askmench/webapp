@@ -18,19 +18,18 @@ struct Tasks: View {
         let now = Say.now, open = w.tasks.filter { !$0.closed }, others = open.filter { !$0.mine && !$0.free }
         let kinds: [(String, [Todo])] = [("mine", open.filter(\.mine)), ("free", open.filter(\.free)), ("all", others.isEmpty ? [] : open)].filter { $0.0 == "mine" || !$0.1.isEmpty }, shown = (kinds.first { $0.0 == which } ?? kinds[0]).1
         List {
-            if kinds.count > 1 { ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 8) { ForEach(kinds, id: \.0) { k, of in
-                Button { which = k } label: { Text(called(k) + "  \(of.count)").font(.subheadline.weight(.medium)).padding(.horizontal, 14).padding(.vertical, 9).foregroundStyle(ink(which == k ? "bg" : "ink")).background { if which == k { Capsule().fill(ink("ink")) } else { Capsule().stroke(ink("line")) } } }.accessibilityIdentifier("which \(k)").accessibilityAddTraits(which == k ? .isSelected : [])
-            } }.padding(.horizontal, 16).padding(.vertical, 6) }.bare() }
+            if kinds.count > 1 { TabRowOf { ForEach(kinds, id: \.0) { k, of in TabOf(name: called(k), n: of.count, on: which == k) { which = k }.accessibilityIdentifier("which \(k)") } }.bare() }
             ForEach(lines(shown, now)) { l in Group { switch l { case .head(let t, let red): Head(t, red: red); case .row(let t, let late): TaskRow(w: w, t: t, late: late) } }.bare() }
             if shown.isEmpty { Nothing(said("nothing")).bare() }
         }.listStyle(.plain).environment(\.defaultMinListRowHeight, 1).scrollContentBackground(.hidden).refreshable { await Phone.shared.sync() }
+            .toolbar { if Phone.shared.words["newtask"] != nil { ToolbarItem(placement: .topBarTrailing) { Button { Way.shared.open(.newTask) } label: { Icon("far fa-plus", 20) }.accessibilityLabel(said("newtask")).accessibilityIdentifier("new task") } } }
     }
 }
 private struct TaskRow: View {
     let w: World, t: Todo, late: Bool
     var body: some View {
-        let at = late ? (t.due ?? t.start).map(Say.at) ?? "" : Say.span(t), says = [at, t.home?.bio ?? "", t.free ? said("nobody") : t.mine ? "" : t.people.map(\.name).joined(separator: ", ")].filter { !$0.isEmpty }
-        Button { Way.shared.open(.task(t.id)) } label: { HStack(spacing: 12) {
+        let at = late ? (t.due ?? t.start).map(Say.at) ?? "" : Say.span(t), says = [t.id < 0 ? said("unsent") : "", at, t.home?.bio ?? "", t.free ? said("nobody") : t.mine ? "" : t.people.map(\.name).joined(separator: ", ")].filter { !$0.isEmpty }
+        Button { if t.id > 0 { Way.shared.open(.task(t.id)) } } label: { HStack(spacing: 12) {
             Cover(t.home ?? t.project, 44)
             VStack(alignment: .leading, spacing: 3) {
                 Text(t.title).font(.body.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading).foregroundStyle(ink(t.closed ? "muted" : "ink"))
@@ -49,6 +48,40 @@ struct Bar: View {
 struct Standing: View {
     let w: World, state: Int; var size: CGFloat = 22
     var body: some View { Icon(w.entities[state]?.cover ?? "far fa-circle", size).foregroundStyle(ink(state == w.k("finished") ? "green" : state == w.k("working") ? "orange" : state == w.k("cancelled") ? "red" : "muted")).accessibilityHidden(false).accessibilityLabel(w.name(state)) }
+}
+
+// MARK: a new task
+/// What somebody wants to have done: for which home, in which project, by whom and by when, with photos. It stands in their list at once, and goes out as anything else does once there is a signal
+struct NewTask: View {
+    let w: World; @State private var text = ""; @State private var home: Entity?; @State private var project: Entity?; @State private var who: Entity?; @State private var dated = false; @State private var timed = false; @State private var at = Date(); @State private var photos: [String] = []; @State private var pick = ""; @State private var lacks = false; @State private var began = false
+    private var due: Moment? { let m = Moment(at, in: .current); return dated ? Moment(day: m.day, hour: timed ? m.hour : nil) : nil }
+    var body: some View {
+        let homes = (w.held.lists[w.k("homes")] ?? []).compactMap { w.entities[$0] }
+        VStack(spacing: 0) {
+            Waits(w: w)
+            ScrollView { VStack(alignment: .leading, spacing: 20) {
+                part(said("whattodo")) { Filled(kind: "text", value: $text, tag: "what") }
+                if !homes.isEmpty { part(said("whichhome")) { Picked(u: home, none: said("none")) { pick = "home" }.accessibilityIdentifier("home") } }
+                if w.projects.count > 1 { part(said("project")) { Picked(u: project, none: said("none")) { pick = "project" }.accessibilityIdentifier("project") } }
+                part(said("givento")) { Picked(u: who, none: said("nobody"), round: true) { pick = "who" }.accessibilityIdentifier("who") }
+                // (days and hours are picked as everywhere on this phone)
+                part(said("duewhen")) { VStack(spacing: 10) { HStack { Toggle(said("day"), isOn: $dated).accessibilityIdentifier("day"); if dated { DatePicker("", selection: $at, displayedComponents: .date).labelsHidden().accessibilityIdentifier("which day") } }; if dated { HStack { Toggle(said("hour"), isOn: $timed).accessibilityIdentifier("hour"); if timed { DatePicker("", selection: $at, displayedComponents: .hourAndMinute).labelsHidden() } } } }.tint(ink("blue")).modifier(Boxed()) }
+                part(said("photos")) { Taken(photos: photos, least: 0, tag: "photos") { photos = $0 } }
+            }.padding(16) }.scrollDismissesKeyboard(.interactively)
+            VStack(alignment: .leading, spacing: 10) {
+                if lacks { Text(said("needed", said("whattodo"))).foregroundStyle(ink("red")).accessibilityIdentifier("no") }
+                // (who will read it is said before it is made)
+                HStack(spacing: 8) { Icon("fas fa-lock", 12); Text(project.map { said("onlypeople", $0.name) } ?? said("onlyyou")).font(.footnote) }.foregroundStyle(ink("muted")).accessibilityElement(children: .combine).accessibilityIdentifier("readers")
+                Button(said("add")) { if blank(text) { lacks = true; return }; Phone.shared.did(Did(app: w.k("tasks"), type: w.k("intent"), value: text.trimmingCharacters(in: .whitespacesAndNewlines), links: w.asks(project: project?.id ?? 0, home: home?.id ?? 0, who: who?.id ?? 0, at: due), photos: photos)); Way.shared.back() }.buttonStyle(Big()).accessibilityIdentifier("add")
+            }.padding(12).background(ink("bg")).rule()
+        }.navigationTitle(said("newtask")).onAppear { if !began { began = true; project = w.projects.first; who = w.entities[w.held.me]; at = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date()) ?? Date() } }.onChange(of: text) { lacks = false }
+            .sheet(isPresented: Binding { !pick.isEmpty } set: { if !$0 { pick = "" } }) {
+                if pick == "home" { PickOne(title: said("whichhome"), all: homes, none: said("none")) { home = $0; pick = "" } }
+                else if pick == "project" { PickOne(title: said("project"), all: w.projects) { project = $0; if who != nil { who = w.entities[w.held.me] }; pick = "" } }
+                else { PickOne(title: said("givento"), all: [w.entities[w.held.me]].compactMap { $0 } + w.mates(project?.id ?? 0), none: said("nobody"), round: true) { who = $0; pick = "" } }
+            }
+    }
+    private func part(_ name: String, @ViewBuilder _ content: () -> some View) -> some View { VStack(alignment: .leading, spacing: 8) { Text(name).font(.body.bold()); content() } }
 }
 
 // MARK: one task
