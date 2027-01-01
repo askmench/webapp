@@ -68,9 +68,9 @@ Messages holds one conversation for each person, group, AI model, agent, project
 - A chat with members is made of intents nobody else can open. Name an AI model there, and it answers in the chat.
 - A conversation of a connection shows once you let Mench read it. Let Mench write too, and your answer goes out through the service itself, the way the other side last wrote. Writing to a guest or calling one is for whoever made the connection, whoever runs a project it is shared with, and members who were given it, as Superpowers says. Everybody else in the project reads it, without the phone and the email of the guest.
 - A guest's conversation shows the booking too: made, moved or called off, the check-in, the check-out and the review.
-- Press the list beside a message to make a task of it. A green one says that it became one, and opens it.
+- Press the list beside a message to make a task of it. A green one says that it became one, and opens it. Once the task is done, the conversation of the guest who wrote that message is pending again, so that somebody tells them.
 - The three dots beside a message or an answer keep it as what a project decided, or as what is still open there.
-- Over the box where you ask an AI model stands what it goes by: you, a project, a home. Press one away and it is told nothing of it from then on, add another, or ask off the record. Once the task is done, the conversation of the guest who wrote that message is pending again, so that somebody tells them.
+- Over the box where you ask an AI model stands what it goes by: you, a project, a home. Press one away and it is told nothing of it from then on, add another, or ask off the record.
 - Press the brain beside a message, and your AI models and agents remember what it says: of a guest, a home, a project or you. You choose who may know it, and change it or take it away whenever you want.
 - Messages opens on Pending, which is what asks for you: a guest or a member who spoke last, a task you were given, a review. It goes to Done once you answer it, or say it is done, and to Snoozed until the time you choose. What AI models and loops report by themselves waits for nobody: it shows in its conversation, and what your loops did stands with Loops. What needs your word, or went wrong, waits. What waits is said by rules, each an intent an administrator can change: https://mench.com/CallThingsLateByTheseRules. You can mark it unread again, flag it, star it, or give it to somebody.
 - Two lists say which actions make a conversation new and which only show in it: @ActionsThatCount and @ActionsOnlyShown. An administrator moves an action from one to the other.
@@ -101,7 +101,7 @@ What others did stands in Messages, in your conversation with each of them. What
 - A step in an answer becomes a task with one press, or you say that it is not needed. A question in it has a box for what you know, and the AI model goes on from there. Both stand under the answer as well.
 - Where something you wrote cannot hold together with something older, both stand there side by side. Press the one that holds, and AI models go by it from then on. The other says on its page what it gives way to, and holds again once you take that off. Or press Both hold, and you are not asked again.
 - What you wrote and wanted to look at again stands there on its day. Say that it still holds, that it holds no more, or when to ask you next.
-- What an AI model proposes waits for as long as it is of use: until the day it is for, or, where it names none, for the days @@DaysAProposalWaits says. Then it leaves by itself.
+- What an AI model proposes waits for as long as it is of use: until the day it is for, or, where it names none, for the days @DaysAProposalWaits says. Then it leaves by itself.
 - After you decline something, press Say why: who proposed it goes by that from then on. It is a rule like any other, for that AI model or agent alone, or for a project you run.
 - What did not work stands there too, with why, and what to do about it.
 - Press Tell this device, and your phone or computer is told when something needs you while Mench is closed. On an iPhone, keep the site on the Home Screen first.
@@ -222,6 +222,20 @@ A price, a number of minutes or another value stands in many intents, each on a 
 It is for who may mass edit links, and it changes only what you could change by hand.
 
 #ChangeManyValuesAtOnce @MassEditLinks
+
+### See any page as it was on a day
+
+Nothing is written over on Mench, so every page can be seen as it was. Press As It Was in the three dots of an entity or an intent, and choose a day.
+
+- What is different today comes first: what it said then beside what it says now, with the words marked that went and that came. Then what is the same, where it was, and what came since.
+- The days on which it was changed stand over it. Press one.
+- In the window of a reservation, one press shows the listing as it was the minute it was booked: what the guest was told, and what was changed since.
+- The day stands in the address, so you can send what you see to somebody who may see it too.
+- Ask an AI model: what did the house rules say when this guest booked? It looks there.
+
+What everybody knows, such as a country or a company, any member sees as it was. A listing or anything else a connection brought in, whoever reads that connection. Everything else, whoever may change it.
+
+#SeeAnyPageAsItWas @AsItWas
 
 ## Get work done, alone or together
 
@@ -450,7 +464,7 @@ A loop is an intent that references @Loops and says when to run: every hour, eve
 - Every run leaves a line: what it found or changed, that there was nothing new, or what went wrong.
 - Some loops do not wait for a time. Choose When something happens, and one runs each time a guest writes, a task changes or a lead comes in: your AI model is asked then, and told exactly what happened. The one that keeps the cleanings in step follows a changed reservation within a minute.
 - What starts a loop is told to it only where everybody who reads the loop may read it too, so keep one to yourself for what is yours alone. Name a project, a person or a listing in it, and only what is of theirs starts it. One that is started too often within an hour is paused, and waits for your word.
-- A loop can end by itself. Have it lead to a goal or a task, and it stops once that is done: one that asks about a repair every morning asks until it is fixed. Say on its page what it may cost in all, and it stops there too. Give it a last day with @@HoldsUntil, and it runs until then. You are told when it ends, and why.
+- A loop can end by itself. Have it lead to a goal or a task, and it stops once that is done: one that asks about a repair every morning asks until it is fixed. Say on its page what it may cost in all, and it stops there too. Give it a last day with @HoldsUntil, and it runs until then. You are told when it ends, and why.
 - Turn on its notebook, and each run goes on from what the last one wrote down.
 - A loop can send its answer by email to the people it is limited to.
 - One that references @@WhatBelongsTogether ties what has to do with one another: a review and its stay, what a guest complained of and the message that said it first, a message that went out by itself and its template, a skill of an app and what it works on. What an intent belongs with stands on its page, and AI models are told it. Take off there what is not right, and it is never made again.
