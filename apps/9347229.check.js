@@ -22,7 +22,7 @@
    No AI model is asked, and nothing is written about a page that stayed as it was: a run in which nothing changed says nothing. */
 const { createHash } = require('crypto');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const mench = require('../interactions'), { LISTED_INTENT: LISTED } = require('../ids'), { onList } = require('../listed'), takeWords = require('./7694820.read');
+const mench = require('../interactions'), { LISTED_INTENT: LISTED } = require('../ids'), { onList } = require('../listed'), takeWords = require('./7694820.read'), withTheCertificateItLeavesOut = require('./9347229.certificate');
 const N = Number, DAY = 86400000, UA = 'Mozilla/5.0 (compatible; Mench/1.0; +https://mench.com/about)', MOST = require('../numbers')({ pages: 'LawPagesLookedAtInARun', days: 'DaysBetweenLooksAtALawPage', pause: ['SecondsBetweenPagesOfAWebsite', 1000] });
 
 /* ---------- pure ---------- */
@@ -109,7 +109,7 @@ function partOf(texts, r, cut = (text, r) => part(text, r.cite, r.title + ' ' + 
 }
 
 /** @param {any} at */
-module.exports = ({ q, born, law, fetcher = fetch, words = takeWords, wait = (/** @type {number} */ ms) => new Promise(r => setTimeout(r, ms)), log = () => {} }) => {
+module.exports = ({ q, born, law, fetcher = fetch, certified = withTheCertificateItLeavesOut, words = takeWords, wait = (/** @type {number} */ ms) => new Promise(r => setTimeout(r, ms)), log = () => {} }) => {
   const turns = new Map(), away = new Map(), siteOf = (/** @type {string} */ url) => new URL(url).host.replace(/^www\./, '');      // when a site may be asked again, and why a page gave nothing the last time
   /** Which sites of some rules gave nothing, and why @param {any[]} rules */
   const why = rules => { const all = [...new Set(rules.flatMap(pagesOf).filter(u => away.has(u)).map(u => siteOf(u) + ' ' + away.get(u)))]; return all.length ? ': ' + all.slice(0, 80).join(', ') : ''; };
@@ -118,7 +118,7 @@ module.exports = ({ q, born, law, fetcher = fetch, words = takeWords, wait = (/*
   async function look(url, at = url, slower = false) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 45000);
     try {
-      const r = await fetcher(at, { redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': UA, accept: 'text/html,application/xhtml+xml,application/pdf,application/json', 'accept-language': 'en' } }); if (r.status === 429 && !slower) { await wait(Math.min(60, N(r.headers.get('retry-after')) || 30) * 1000); return await look(url, at, true); } if (!r.ok) { away.set(url, r.status); return ''; } const type = r.headers.get('content-type') || '';
+      const how = { redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': UA, accept: 'text/html,application/xhtml+xml,application/pdf,application/json', 'accept-language': 'en' } }, r = await fetcher(at, how).catch(e => { if (e && e.cause && e.cause.code === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE') return certified(at, how); throw e; }); if (r.status === 429 && !slower) { await wait(Math.min(60, N(r.headers.get('retry-after')) || 30) * 1000); return await look(url, at, true); } if (!r.ok) { away.set(url, r.status); return ''; } const type = r.headers.get('content-type') || '';
       away.delete(url); const file = Buffer.from(await r.arrayBuffer()); if (file.subarray(0, 5).toString('latin1') === '%PDF-') { const said = lines(String((await words('law.pdf', file)).text || '')); return said.length > LEAST ? said : 'pdf ' + createHash('sha256').update(file).digest('hex'); }
       const its = at === url && NAMED.exec(file.toString('latin1')); if (its) { await wait(MOST.pause); return await look(url, new URL(its[1] + '.html', url).href); }
       const text = wordsOf(file, type); if (text.length > LEAST) return text; away.set(url, 'shows no text'); return '';
