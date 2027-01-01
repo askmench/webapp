@@ -1189,6 +1189,7 @@ These apps are open to you here, and #SeeWhatEachAppDoes says in full what each 
 - **Context** (@Context): What an AI model is told of an entity or an intent, in the very words it is told. Add to it, say what is not right in it, and see which of it a question would bring.
 - **Context Server** (@ContextServer): Claude, ChatGPT and other AI models you connect from outside Mench are given the context of whatever they name, as an AI model on Mench is told it. Of what is not open to everyone they are given only what you turn on: your own intents, a project, a line for each of your connections, for every app or for one of them. A line they send back waits until you say yes.
 - **Custom Fields** (@CustomFields): Every listing Genie is on for, a line each, and each custom field its PMS connections brought in, a column each: the newest value Mench holds for it, with when it was written. A room with no value of its own shows its multi-unit's, marked as such.
+- **Day Plan** (@DayPlan): Who goes where on a day, and in which order. One line for each person says how many homes they have, how long that takes and when they are done; under it stands each home, and how far it is to the next. It holds the cleanings of every project somebody works in, so a cleaning company has one plan for all the managers it cleans for.
 - **DC Short-Term Rental Law** (@DCRentalLaw): The law of short-term rentals in the District of Columbia: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **Delaware Short-Term Rental Law** (@DelawareRentalLaw): The law of short-term rentals in Delaware: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **Direct Guest List** (@GuestList): Guests say yes to your offers, so that you may write to them and they book direct. Each yes is kept with its day and its words, and the same page takes it back. They need no account.
@@ -1924,7 +1925,7 @@ Reading, writing, following, forms and search need nothing but an account. You n
 Mench has run since 2017, and moved to new code, with everything it held, in December 2026. What this page describes is live. Every fifteen minutes Test Cases checks that it still works, and tries what people come here for: signing in, publishing an intent, giving a task. When something stops working, the administrators get an email.
 Next come more of the connectors people ask for, and AI models that walk a path and answer its questions.
 
-#SeeWhatWorksToday @TestCases
+#SeeWhatWorksToday @MenchTests
 
 ##### Say when something is wrong
 

@@ -9,5 +9,3 @@ Every home has a code of its own. Print it, cut it out and hang it on the wall.
 - Where a code was lost or copied, make a new one: the one before opens nothing from then on.
 
 #HangACodeInEveryHome @HomeCodes @Listings
-
-Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.

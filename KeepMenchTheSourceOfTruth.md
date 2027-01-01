@@ -41,7 +41,7 @@ Whatever the code names, an app, a field, a kind of link, a choice, a text, is a
 Test Cases looks for each of them on Mench every day and says which is missing.
 Asked for by Shervin, 22 December 2026.
 
-#PutEveryEntityTheCodeNamesOnMench @Skills @MENCH @TestCases
+#PutEveryEntityTheCodeNamesOnMench @Skills @MENCH @MenchTests
 
 ## Title every intent so that its title alone says what it is for
 

@@ -81,6 +81,7 @@ Everyone your booking system knows, with a tab for each kind: the people who wor
 - Leads holds whoever you would like as a user, a homeowner, a guest or a landlord next. Bring in a list from a file, or add them one by one. Say how each stands and when the next step is due: whoever is due stands first. Until it is done, that step stands in Tasks, Calendar and Today too. Finish it there, and that person waits for the next one. Whom you won stands in the tab of what they became, with all that is known of them. The projects you keep them to read them, and nobody else.
 - Whoever is a landlord, a license holder, a homeowner or a guest of yours already is added in that tab: one by one, from a list, or with one press the ones your listings name. Tick the homes that are theirs, and each of those homes names them too.
 - Let them come to you, with three pages that need no account: Join Our Team, What Would My Home Earn? and Direct Guest List. Whoever runs a project turns them on under Pages, in Leads, and gives their address away. Whoever sends one stands first among your leads, and you are told at once. What each page asks is an intent for each question: say it in other words, leave one out, or add your own.
+- On two of these pages an agent can talk with whoever is there, once you turn that on under Pages. First Interviewer asks somebody who wants to work with you the first questions. Website Concierge helps a visitor choose a home and says which ones are free. Each says that it is an AI agent, answers with your own AI model, and passes on to you what is for a person. Open that person in Leads to read the whole talk, with what it came to.
 - The stages of a lead are yours to change: place another under @LeadStages, such as a visit to the home, and put them in the order you work in.
 - Ask an agent in Leads to find them for you: cleaners, homes whose owner may need you, guests who may come. It answers with an AI model of yours: once, every morning or every week. What it works through, such as your mailbox, it reads each time by itself, and it changes nothing there. Whom it finds comes into Leads by itself where you say so, and you are told how many. Otherwise only you see them, and one press brings in the ones you keep.
 - Looking for homes to rent yourself? Ask @RentalListingWatcher in Leads. It reads the alerts rental sites send to your mailbox and picks the homes worth a call. It checks each address first: what the law of its city asks of short stays, what New York City, Chicago and Vancouver say of the building in their own lists, and what would be left after the rent, going by what your homes of that size earned.
@@ -1217,3 +1218,16 @@ Upsells, a tab of Reservations, finds the stays that could have more, and lets t
 - @Stripe the card, held until you say yes
 
 #OfferGuestsMoreOfTheirStay @Upsells
+
+## Check that everybody in a home finds what is theirs
+
+@GenieTests checks the homes Genie looks after, and everybody who has to do with them. It looks every hour by itself, and again whenever you ask.
+
+- Cleaners: each checkout has its cleaning, each cleaning its checkout, and every cleaner finds theirs in Tasks when they sign in. What a home earns is not shown to them.
+- Homeowners: each can sign in, has a home, and sees nobody else's.
+- Guests: no night is sold twice, every stay has its home, nobody waits long for an answer, and a stay is here what it is at your booking system.
+- Whoever works with you: they can sign in, what they use opens, every payroll adds up, and what runs by itself went well.
+- A test passes, fails, or waits for somebody: a stay with no home yet is nobody's fault, and somebody's to do.
+- @MenchTests stands below, so whoever opens it sees on one page whether all of it works.
+
+#CheckThatEveryHomeIsLookedAfter @GenieTests

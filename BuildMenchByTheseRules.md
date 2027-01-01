@@ -47,7 +47,7 @@ Whatever the code names, an app, a field, a kind of link, a choice, a text, is a
 Test Cases looks for each of them on Mench every day and says which is missing.
 Asked for by Shervin, 22 December 2026.
 
-#PutEveryEntityTheCodeNamesOnMench @Skills @MENCH @TestCases
+#PutEveryEntityTheCodeNamesOnMench @Skills @MENCH @MenchTests
 
 ### Title every intent so that its title alone says what it is for
 
@@ -314,7 +314,7 @@ Whenever what decides something changes.
 
 Before a rule moves from the code to Mench, or from one entity to another, everything written under the old rule is found first. Either it is given the new reference, or it goes on being read as it was written. Two such moves on 13 December 2026 each stopped something that had worked.
 
-#FindWhatIsThereBeforeMovingARule @Skills @MENCH @TestCases
+#FindWhatIsThereBeforeMovingARule @Skills @MENCH @MenchTests
 
 ### Leave English unsaid, and reference any other language
 
@@ -638,7 +638,7 @@ Whenever the code of Mench is changed.
 
 A test lies beside the file it tests. All of them run before a change is pushed and again on every push. What only a live site can show, Test Cases looks at by the clock.
 
-#TestEveryChangeBesideWhatItTests @Skills @MENCH @TestCases
+#TestEveryChangeBesideWhatItTests @Skills @MENCH @MenchTests
 
 ### Push a change knowing that it goes live by itself, and that others push too
 

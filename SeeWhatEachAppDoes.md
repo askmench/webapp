@@ -782,6 +782,7 @@ Everyone your booking system knows, with a tab for each kind: the people who wor
 - Leads holds whoever you would like as a user, a homeowner, a guest or a landlord next. Bring in a list from a file, or add them one by one. Say how each stands and when the next step is due: whoever is due stands first. Until it is done, that step stands in Tasks, Calendar and Today too. Finish it there, and that person waits for the next one. Whom you won stands in the tab of what they became, with all that is known of them. The projects you keep them to read them, and nobody else.
 - Whoever is a landlord, a license holder, a homeowner or a guest of yours already is added in that tab: one by one, from a list, or with one press the ones your listings name. Tick the homes that are theirs, and each of those homes names them too.
 - Let them come to you, with three pages that need no account: Join Our Team, What Would My Home Earn? and Direct Guest List. Whoever runs a project turns them on under Pages, in Leads, and gives their address away. Whoever sends one stands first among your leads, and you are told at once. What each page asks is an intent for each question: say it in other words, leave one out, or add your own.
+- On two of these pages an agent can talk with whoever is there, once you turn that on under Pages. First Interviewer asks somebody who wants to work with you the first questions. Website Concierge helps a visitor choose a home and says which ones are free. Each says that it is an AI agent, answers with your own AI model, and passes on to you what is for a person. Open that person in Leads to read the whole talk, with what it came to.
 - The stages of a lead are yours to change: place another under @LeadStages, such as a visit to the home, and put them in the order you work in.
 - Ask an agent in Leads to find them for you: cleaners, homes whose owner may need you, guests who may come. It answers with an AI model of yours: once, every morning or every week. What it works through, such as your mailbox, it reads each time by itself, and it changes nothing there. Whom it finds comes into Leads by itself where you say so, and you are told how many. Otherwise only you see them, and one press brings in the ones you keep.
 - Looking for homes to rent yourself? Ask @RentalListingWatcher in Leads. It reads the alerts rental sites send to your mailbox and picks the homes worth a call. It checks each address first: what the law of its city asks of short stays, what New York City, Chicago and Vancouver say of the building in their own lists, and what would be left after the rent, going by what your homes of that size earned.
@@ -1919,6 +1920,19 @@ Upsells, a tab of Reservations, finds the stays that could have more, and lets t
 
 #OfferGuestsMoreOfTheirStay @Upsells
 
+### Check that everybody in a home finds what is theirs
+
+@GenieTests checks the homes Genie looks after, and everybody who has to do with them. It looks every hour by itself, and again whenever you ask.
+
+- Cleaners: each checkout has its cleaning, each cleaning its checkout, and every cleaner finds theirs in Tasks when they sign in. What a home earns is not shown to them.
+- Homeowners: each can sign in, has a home, and sees nobody else's.
+- Guests: no night is sold twice, every stay has its home, nobody waits long for an answer, and a stay is here what it is at your booking system.
+- Whoever works with you: they can sign in, what they use opens, every payroll adds up, and what runs by itself went well.
+- A test passes, fails, or waits for somebody: a stay with no home yet is nobody's fault, and somebody's to do.
+- @MenchTests stands below, so whoever opens it sees on one page whether all of it works.
+
+#CheckThatEveryHomeIsLookedAfter @GenieTests
+
 ## Bring in the services you already use
 
 What you connect stays yours: your account, your key, and your say in what Mench may do with it.
@@ -2371,16 +2385,16 @@ Mench in numbers, for everyone: how many interactions are active. Right under th
 
 ### Check that all of Mench works
 
-Test Cases checks everything that has to hold for Mench to work, each time it is opened and every 15 minutes by itself.
+Mench Tests checks everything that has to hold for Mench to work, each time it is opened and every 15 minutes by itself.
 
 - First come the things people do here: signing in, joining, publishing, a task, an answer. They are gone through for real, and taken back at once.
-- Then the interactions, every page, the connections and the jobs that run by themselves.
-- What fails is looked at again five minutes later. If it fails twice, it becomes a task of whoever may run the test cases, finished by itself once it works again. The administrators are told by email too, then and once all is well.
+- Then the interactions, the database, who may see what, every page, every site at its own address, the connections and the jobs that run by themselves.
+- What fails is looked at again five minutes later. If it fails twice, it becomes a task of whoever may run the tests, finished by itself once it works again. The administrators are told by email too, then and once all is well.
 - An error that comes back again and again is one of them, wherever it comes from.
 - The head of the page says in one line whether Mench is well, with a square for each of the last 14 days.
-- Everyone sees how many cases pass. What failed, and why, is for whoever may run them.
+- Everyone sees how many tests pass. What failed, and why, is for whoever may run them.
 
-#CheckThatAllOfMenchWorks @TestCases
+#CheckThatAllOfMenchWorks @MenchTests
 
 ### Watch what Mench does by itself
 
@@ -2509,12 +2523,12 @@ What the site finds things by is made again once a month in the small hours, one
 
 #### Find what fails before anybody else does
 
-The server checks every test case. One that fails, and fails again five minutes later, becomes a task of whoever may run the test cases. The task is finished by itself once the test case has passed for an hour.
+The server checks every test. One that fails, and fails again five minutes later, becomes a task of whoever may run the tests. The task is finished by itself once the test has passed for an hour.
 The administrators get one email as well when something fails, and one more once nothing has failed for an hour. When what passes changes, that is kept here.
 
 - @Loops 900
 
-#FindWhatFailsBeforeAnybodyElse @JobTestCases @TestCases
+#FindWhatFailsBeforeAnybodyElse @JobTestCases @MenchTests
 
 #### Let a right given or taken back hold within the minute
 
@@ -2683,6 +2697,14 @@ Whoever reads a website page by page with Mench for Chrome can ask for it to be 
 
 #LookForNewPagesOfAWebsite @JobWebsitesAgain
 
+#### Find what fails for the homes before anybody notices
+
+The server looks at every test of the homes once an hour. When what passes changes, that is kept here.
+
+- @Loops 3600
+
+#FindWhatFailsForTheHomes @JobGenieTests @GenieTests
+
 ### Look at what was reported
 
 Any member can report an intent or an entity from its menu and say why. Each report is an intent that only the moderators can read. Moderation lists them, the newest first.
@@ -2757,5 +2779,35 @@ Every home has a code of its own. Print it, cut it out and hang it on the wall.
 - Where a code was lost or copied, make a new one: the one before opens nothing from then on.
 
 #HangACodeInEveryHome @HomeCodes @Listings
+
+## Plan who cleans where on a day, and in which order
+
+Every cleaning of a day on one page, in the order each person does them.
+
+- Choose a day. What nobody has yet stands first, and then everybody with their homes: when they begin and end at each, how long it takes, and how many minutes it is to the next.
+- An hour that was planned stands in black, and one that is only worked out in gray. What would be done after it has to be is in red.
+- Press Plan this day, and say who works. What nobody has is shared out among them, by who is near and who has the least to do. Everybody's homes are put in order, those that guests come to that day before the rest. Where you know better, give a home to somebody else. Nothing changes until you press Use this plan.
+- From then on each task says who has it, and when they begin stands here. Whoever gets a new one is told, as with any task.
+- Directions opens a map with the homes of one person in their order.
+- No AI model is asked, so it costs nothing.
+- It holds every project you work in. That makes it the plan of a cleaning company as well, for all the managers it cleans for.
+
+- @tasks where each cleaning is
+
+#PlanWhoGoesWhereOnADay @DayPlan
+
+### Clean for several managers, and see all of it as one plan
+
+A cleaning company has a project of its own on Mench, and one plan for every manager it cleans for.
+
+1. Start a project for your company, and add your cleaners to it in Projects.
+2. Tell each manager what it is called, such as @SparkleClean. They write that in the Cleaning Task Group of the homes you clean.
+3. From then on each checkout of those homes is a task of yours, with its checklist and the hours it can be done in. Where a guest stays longer or cancels, it follows.
+4. Open Day Plan the evening before, and press Plan this day.
+5. Each of your cleaners opens their day on the phone, checks off what is done, and says what is broken or runs short.
+
+No manager sees what you do for another. What a manager is paid and what guests write to them, you do not see.
+
+#CleanForSeveralManagersInOnePlan @DayPlan @Projects
 
 Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.

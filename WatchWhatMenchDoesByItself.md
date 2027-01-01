@@ -125,12 +125,12 @@ What the site finds things by is made again once a month in the small hours, one
 
 ## Find what fails before anybody else does
 
-The server checks every test case. One that fails, and fails again five minutes later, becomes a task of whoever may run the test cases. The task is finished by itself once the test case has passed for an hour.
+The server checks every test. One that fails, and fails again five minutes later, becomes a task of whoever may run the tests. The task is finished by itself once the test has passed for an hour.
 The administrators get one email as well when something fails, and one more once nothing has failed for an hour. When what passes changes, that is kept here.
 
 - @Loops 900
 
-#FindWhatFailsBeforeAnybodyElse @JobTestCases @TestCases
+#FindWhatFailsBeforeAnybodyElse @JobTestCases @MenchTests
 
 ## Let a right given or taken back hold within the minute
 
@@ -298,3 +298,11 @@ Whoever reads a website page by page with Mench for Chrome can ask for it to be 
 - @Loops 3600
 
 #LookForNewPagesOfAWebsite @JobWebsitesAgain
+
+## Find what fails for the homes before anybody notices
+
+The server looks at every test of the homes once an hour. When what passes changes, that is kept here.
+
+- @Loops 3600
+
+#FindWhatFailsForTheHomes @JobGenieTests @GenieTests

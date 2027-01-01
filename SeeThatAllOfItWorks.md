@@ -28,16 +28,16 @@ Mench in numbers, for everyone: how many interactions are active. Right under th
 
 ## Check that all of Mench works
 
-Test Cases checks everything that has to hold for Mench to work, each time it is opened and every 15 minutes by itself.
+Mench Tests checks everything that has to hold for Mench to work, each time it is opened and every 15 minutes by itself.
 
 - First come the things people do here: signing in, joining, publishing, a task, an answer. They are gone through for real, and taken back at once.
-- Then the interactions, every page, the connections and the jobs that run by themselves.
-- What fails is looked at again five minutes later. If it fails twice, it becomes a task of whoever may run the test cases, finished by itself once it works again. The administrators are told by email too, then and once all is well.
+- Then the interactions, the database, who may see what, every page, every site at its own address, the connections and the jobs that run by themselves.
+- What fails is looked at again five minutes later. If it fails twice, it becomes a task of whoever may run the tests, finished by itself once it works again. The administrators are told by email too, then and once all is well.
 - An error that comes back again and again is one of them, wherever it comes from.
 - The head of the page says in one line whether Mench is well, with a square for each of the last 14 days.
-- Everyone sees how many cases pass. What failed, and why, is for whoever may run them.
+- Everyone sees how many tests pass. What failed, and why, is for whoever may run them.
 
-#CheckThatAllOfMenchWorks @TestCases
+#CheckThatAllOfMenchWorks @MenchTests
 
 ## Watch what Mench does by itself
 
@@ -166,12 +166,12 @@ What the site finds things by is made again once a month in the small hours, one
 
 ### Find what fails before anybody else does
 
-The server checks every test case. One that fails, and fails again five minutes later, becomes a task of whoever may run the test cases. The task is finished by itself once the test case has passed for an hour.
+The server checks every test. One that fails, and fails again five minutes later, becomes a task of whoever may run the tests. The task is finished by itself once the test has passed for an hour.
 The administrators get one email as well when something fails, and one more once nothing has failed for an hour. When what passes changes, that is kept here.
 
 - @Loops 900
 
-#FindWhatFailsBeforeAnybodyElse @JobTestCases @TestCases
+#FindWhatFailsBeforeAnybodyElse @JobTestCases @MenchTests
 
 ### Let a right given or taken back hold within the minute
 
@@ -339,6 +339,14 @@ Whoever reads a website page by page with Mench for Chrome can ask for it to be 
 - @Loops 3600
 
 #LookForNewPagesOfAWebsite @JobWebsitesAgain
+
+### Find what fails for the homes before anybody notices
+
+The server looks at every test of the homes once an hour. When what passes changes, that is kept here.
+
+- @Loops 3600
+
+#FindWhatFailsForTheHomes @JobGenieTests @GenieTests
 
 ## Look at what was reported
 
