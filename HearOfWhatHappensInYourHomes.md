@@ -10,5 +10,3 @@ In Alerts, whoever runs a project says who hears of what, and how.
 - To use Slack, connect it in Connectors and share the connection with your project.
 
 #HearOfWhatHappensInYourHomes @Alerts
-
-Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.

@@ -61,3 +61,29 @@ The words Mench speaks in, such as intent, entity, project and AI model, are the
 A name that says the word, as New Entity does beside Entities, is a name of its own, and is renamed by itself (https://mench.com/FollowEveryRename).
 
 #SayATermByItsEntity @Skills @MENCH @Terminology
+
+## Give each name to one thing alone, with at least one letter in it
+
+Whenever a handle or a hashtag is made or changed.
+
+All of Mench has one list of handles and one of hashtags. A name belongs to no project and to no site, so it leads everybody to the same thing.
+
+- An app and an intent both open right after the slash, as in mench.com/Name. So no intent takes the name of an app, and no app that of an intent.
+- A name has at least one letter. One of digits alone would be taken for the number of something else.
+- No name is fixed. Whoever may change the thing may change what it is called. Every reference follows, and the old address leads on to the new one.
+
+Decided by Shervin between 6 and 10 December 2026.
+
+#GiveEachNameToOneThingAlone @Skills @MENCH @URLStructure
+
+## Say of Mench and of Genie only what is true today, wherever everybody reads it
+
+Whenever a home page, About or a description says what something does, or how much of it there is.
+
+A home page promises nothing that cannot be done on that day, and gives no number that nobody counted. What is planned is said as planned, or left out. Where something ends, its sentence goes the same day.
+
+The home page of talktogenie.ai, and any other that speaks for a company, is changed once its owner has read the new words.
+
+Asked for by Shervin, 28 December 2026.
+
+#SayOnlyWhatIsTrueToday @Skills @MENCH @GenieHome

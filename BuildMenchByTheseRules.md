@@ -145,6 +145,21 @@ Shervin, 25 December 2026: "We should not be adding link types so easily because
 
 #KeepTheTypesOfLinkFew @Skills @MENCH @Links
 
+### Tie what a connection brings in to that connection alone, so that one change says who reads it
+
+Whenever something comes in from another service.
+
+- Each entity an import makes stands under its connection and under nothing else, and each intent names that connection alone. The connection stands under its site, its projects and whoever made it. So who reads what it brought in is changed in one place.
+- A person, a home and a reservation are entities. A message, a review, a task and a saved reply are intents. A conversation is a thread: each message is an intent of its own, in the name of whoever sent it.
+- What comes in through two connections is one entity.
+- Every field an import fills is on Mench before the first import, so it is known what everything will be tied to.
+- A new connection begins with the most its service allows, which is read and write where it takes a change. Its member takes from that, kind by kind: nothing, read, or read and write.
+- How often it is read is no setting: as often as the service bears, and at once where the service says that something changed.
+
+Decided by Shervin between 9 and 11 December 2026.
+
+#TieWhatAConnectionBringsToItAlone @Skills @MENCH @Connectors
+
 ## Write who did what on every interaction, so it can always be traced
 
 Before anything is written on Mench.
@@ -246,6 +261,22 @@ A right that is taken back ends on the phone as well. A copy that has not reache
 
 #KeepOnAPhoneOnlyWhatItsMemberMayRead @Skills @MENCH @API
 
+### Write by email and by text only to whoever wants it, so that what Mench sends arrives
+
+Whenever an email or a text goes out to somebody.
+
+The services that carry an email or a text watch how many bounce and how many are reported. Once it is too many they carry nothing more, and nobody gets the code to sign in.
+
+- A list of people is written to by whoever made it or runs it, and by nobody else. A loop and an agent write to nobody their member may not write to.
+- Everything but a code to sign in can be stopped with one press, and a text with the word STOP.
+- An address that took no mail, or reported some, is left alone. Only a code to sign in still goes to one that reported.
+- A long list goes out in steps: the first hundred, then the rest once it is clear that they arrived.
+- Each email and each text is of a kind its reader can see and stop. A new kind stands under @EmailsYouGet from its first day.
+
+Decided by Shervin, 6 and 12 December 2026.
+
+#WriteOnlyToWhoeverWantsIt @Skills @MENCH @SendToList @EmailsYouGet
+
 ## Speak in words Mench holds, and call each thing by one name
 
 Whenever the site says something.
@@ -309,6 +340,32 @@ The words Mench speaks in, such as intent, entity, project and AI model, are the
 A name that says the word, as New Entity does beside Entities, is a name of its own, and is renamed by itself (https://mench.com/FollowEveryRename).
 
 #SayATermByItsEntity @Skills @MENCH @Terminology
+
+### Give each name to one thing alone, with at least one letter in it
+
+Whenever a handle or a hashtag is made or changed.
+
+All of Mench has one list of handles and one of hashtags. A name belongs to no project and to no site, so it leads everybody to the same thing.
+
+- An app and an intent both open right after the slash, as in mench.com/Name. So no intent takes the name of an app, and no app that of an intent.
+- A name has at least one letter. One of digits alone would be taken for the number of something else.
+- No name is fixed. Whoever may change the thing may change what it is called. Every reference follows, and the old address leads on to the new one.
+
+Decided by Shervin between 6 and 10 December 2026.
+
+#GiveEachNameToOneThingAlone @Skills @MENCH @URLStructure
+
+### Say of Mench and of Genie only what is true today, wherever everybody reads it
+
+Whenever a home page, About or a description says what something does, or how much of it there is.
+
+A home page promises nothing that cannot be done on that day, and gives no number that nobody counted. What is planned is said as planned, or left out. Where something ends, its sentence goes the same day.
+
+The home page of talktogenie.ai, and any other that speaks for a company, is changed once its owner has read the new words.
+
+Asked for by Shervin, 28 December 2026.
+
+#SayOnlyWhatIsTrueToday @Skills @MENCH @GenieHome
 
 ## Spend AI tokens with care, and only the member's own
 
@@ -513,6 +570,35 @@ Shervin, 31 December 2026: "The UI should be instantly changed, and then it shou
 
 #ShowAChangeAtOnce @Skills @MENCH @Interface
 
+### Draw every menu inside an app like the first one, with the filters and the search on one line
+
+Whenever an app has tabs, tabs under its tabs, or a list that can be narrowed.
+
+What somebody learned in one app holds in the next.
+
+- Every row of tabs looks like the first, in every app: the tab that is open is underlined in yellow.
+- What belongs to a tab stands below the row of tabs, and nothing of it above.
+- What narrows a list is one line: the filters first, and the search at its end.
+- Wherever homes are chosen, the list has a search and the same two filters: whether Genie is on, and whether the booking system keeps the home active.
+
+Decided by Shervin, 26 and 31 December 2026.
+
+#DrawEveryMenuInAnAppAlike @Skills @MENCH @Interface @Menus
+
+### Keep the left menu as its reader left it, with one number beside each entry
+
+Whenever the left menu or the bar at the foot of a phone is changed, and whenever an app is added to it.
+
+- Open or folded is the choice of whoever reads, kept for them on every device. No press on an entry changes it.
+- It is as high folded as it is open, so no entry moves.
+- Beside each entry stands one number: how many wait for the reader, or how many there are. Which of the two, and of what, is said by where the app stands under @MenuNumbers. The number follows what it counts within seconds.
+- On a phone it is the bar at the foot: the entries first, in the order of the menu, then the reader's own picture, then the plus at the far right for whoever has it. Each has the same room, and no line stands between them.
+- What stands in it, and in which order, is said on Mench for each site, and never in the code.
+
+Decided by Shervin between 9 and 31 December 2026.
+
+#KeepTheLeftMenuSteady @Skills @MENCH @LeftMenu @MenuNumbers
+
 ## Keep the code small, plain and tested, so anyone can follow it
 
 Whenever the code of Mench is changed.
@@ -561,5 +647,84 @@ Before a change is pushed.
 What is on the main branch goes live by itself within a quarter of an hour, together with what others pushed, so that the site restarts once for all of it. What cannot wait, a repair of what is broken, is put live by hand: `git push origin origin/main:live`. Several people and agents push to the main branch every day, so fetch what they pushed first, put your change on top of it, and run the tests again. Say in the commit what changed for whoever uses the site, who asked for it and when, and which AI wrote it. Afterwards wait for what the checks on GitHub say of it (`npm run pushed` waits for them), and mend what failed before anything else: every push after it fails too, whoever made it, and each failure is mailed to the owner. Read the server's log, and open what you changed. Never rewrite the history of the main branch.
 
 #PushKnowingItIsLive @Skills @MENCH @GitHub
+
+## Keep each app the way its owner decided, so that no change undoes another
+
+Before the page of an app is changed.
+
+What was decided about one app is an intent here, which references that app. So the page of the app leads to it, and so does the line over the app that says what is in play there.
+
+Read the one of an app before you change its page. What is decided next is written there the same day. What holds for every page stands under #MakeEveryScreenBehaveTheSame.
+
+#KeepEachAppAsItWasDecided @Skills @MENCH @Marketplace
+
+### Keep Tasks so plain that whoever cleans a home finds their own work at once
+
+Before the list of Tasks, a task or its calendar is changed.
+
+- It opens on My Tasks. Over the list stands the search, and nothing else.
+- A new task is written in a window that a press opens, never in fields on the page.
+- A task has one box at its left, and nothing else stands in line with it. One that begins and ends on the same day shows that day once, with its hours.
+- What is for whoever runs Mench shows to them alone: which skills are in play, Pin to Left Menu and Copy Hashtag among the three dots, and changing the day with a press in the list. Everybody else changes the day in the task or from its three dots.
+- Whoever has a task can leave it. That is the word, on every button and in every text.
+- Its calendar opens on the week. On a phone the whole week is on the screen, with a title on each task.
+
+Decided by Shervin, 31 December 2026.
+
+#KeepTasksPlain @Skills @MENCH @tasks
+
+### Keep Messages to what waits for an answer, with everything else one press away
+
+Before the list of Messages or a conversation is changed.
+
+- It opens on what is pending, whichever page somebody comes from. A conversation is pending, done or snoozed, and there is no tab for all of them.
+- What narrows the list stands under Filters. The page itself has no menu of projects, people or agents. What somebody looks for again and again is a view of their own, behind the plus.
+- Genie, or any other agent, stands in the list as a person does, once it wrote to somebody or was written to. Nothing is put at the top by hand.
+- What somebody did stands between the messages as what it was: a task given, a mention, a payment. It is never written anew as a message. Once read, it stays.
+- Everything that was said and done with one person or one guest is one conversation, in the order it happened.
+
+Shervin, 31 December 2026: "the messages become a very clean base where the focus is really on just the new inbound pending messages".
+
+#KeepMessagesToWhatWaits @Skills @MENCH @Messages
+
+### Keep the window New small, so that the words come first
+
+Before the window an intent is written in, or one of its menus, is changed.
+
+Room is scarce there, above all on a phone.
+
+- The lines of its menus are low and their letters small. A second level opens as one column.
+- A menu of one column has no headline, since the button that opened it says what it is. The two lists of Reply stand beside each other, on a phone too. A long list of projects begins with a search.
+- What an entry is, its information button says, in the words of its description and nothing more. Resting on the entry itself opens nothing.
+- The settings of a form stand with its reference, under the words, and go when the reference leaves the words. They have no X, and neither has a picture that is referenced. Pictures stand in the order of their references.
+- The button says New and nothing behind it: an intent is what one writes here.
+
+Decided by Shervin between 12 and 24 December 2026.
+
+#KeepTheWindowNewSmall @Skills @MENCH @New
+
+### Count and show the homes Genie is on for, in every app about homes
+
+Whenever an app counts or lists something of homes, such as reviews, reservations, guests or channels.
+
+To turn Genie on for a listing is the first step of working with it here. So what an app counts, and what it shows as it opens, is of the homes Genie is on for. The others are one press away, in a filter that says so.
+
+The number beside the app counts the same homes as its page.
+
+Decided by Shervin, 11 December 2026.
+
+#CountTheHomesGenieIsOnFor @Skills @MENCH @GenieActivated @Listings @Reviews @Reservations @People @Channels
+
+### Open the page of an entity on what it follows, with its mentions next and its views last
+
+Before the page of an entity is changed.
+
+Under who or what it is stands one row of lists: its followings first, then its followers, its mentions, and its views last. The page has no link to its context, which has an app of its own.
+
+Whoever made or runs the entity can put its lists in another order, with Customize Menu among the three dots.
+
+Decided by Shervin, 28 and 31 December 2026.
+
+#OpenAnEntityOnWhatItFollows @Skills @MENCH @Entities
 
 Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.

@@ -122,3 +122,32 @@ One shared part does it, `page/atonce.js`. `docs/site.md` says which of its ways
 Shervin, 31 December 2026: "The UI should be instantly changed, and then it should try to sync the database in the background to that in a way that makes the interaction a lot more responsive and instantaneous."
 
 #ShowAChangeAtOnce @Skills @MENCH @Interface
+
+## Draw every menu inside an app like the first one, with the filters and the search on one line
+
+Whenever an app has tabs, tabs under its tabs, or a list that can be narrowed.
+
+What somebody learned in one app holds in the next.
+
+- Every row of tabs looks like the first, in every app: the tab that is open is underlined in yellow.
+- What belongs to a tab stands below the row of tabs, and nothing of it above.
+- What narrows a list is one line: the filters first, and the search at its end.
+- Wherever homes are chosen, the list has a search and the same two filters: whether Genie is on, and whether the booking system keeps the home active.
+
+Decided by Shervin, 26 and 31 December 2026.
+
+#DrawEveryMenuInAnAppAlike @Skills @MENCH @Interface @Menus
+
+## Keep the left menu as its reader left it, with one number beside each entry
+
+Whenever the left menu or the bar at the foot of a phone is changed, and whenever an app is added to it.
+
+- Open or folded is the choice of whoever reads, kept for them on every device. No press on an entry changes it.
+- It is as high folded as it is open, so no entry moves.
+- Beside each entry stands one number: how many wait for the reader, or how many there are. Which of the two, and of what, is said by where the app stands under @MenuNumbers. The number follows what it counts within seconds.
+- On a phone it is the bar at the foot: the entries first, in the order of the menu, then the reader's own picture, then the plus at the far right for whoever has it. Each has the same room, and no line stands between them.
+- What stands in it, and in which order, is said on Mench for each site, and never in the code.
+
+Decided by Shervin between 9 and 31 December 2026.
+
+#KeepTheLeftMenuSteady @Skills @MENCH @LeftMenu @MenuNumbers
