@@ -144,7 +144,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND, PH
   /* An account: the entity, with a picture drawn from @AnimalIcons and a handle nobody has; each way it signs in (`contacts`: [[field, text]]), one account to an email and one to a phone number;
      and its place under @ActiveMembers. `by` is whoever makes it for somebody else, in a space they run (apps/5734145.js), and what is written is theirs then. Who signs up has none: @Guest
      writes the entity, and the links are their own. `run`: nothing is written between what is looked up here and what that allows. Answers { id, handle } */
-  async function account(run, site, { name, handle: asked = '', bio = '', contacts, by = 0 }) {
+  async function account(run, site, { name, handle: asked = '', bio = '', contacts, by = 0, is = 0 }) {
     const add = async (creator, type, c) => await mench.write(run, site.id, creator, type, c);
     // one account to an email, one to a phone number: said by what it is, with what to do
     for (const [field, text] of contacts) if (await memberBy(run, field, text)) throw new pub.Say(field === PHONE ? Sx('SayThatPhoneNumberIsAlreadyRegisteredSignInWith84ur', "That phone number is already registered. Sign in with it instead") : Sx('SayThatEmailAddressIsAlreadyRegisteredSignInWit7upz', "That email address is already registered. Sign in with it instead"));
@@ -152,7 +152,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND, PH
     const handle = asked || await freeHandle(run, name);
     if (born.kept(handle)) throw new pub.Say(Sx('SayIsTakenChooseAnotherHandle4oss', "@{} is taken. Choose another {handle}", handle));
     const [pick] = await mench.links(run, { with: { u: 'entity_out' }, entity_in: ANIMALS, entity_type: pub.INCLUDE, alone: true, 'u.cover': { match: '^fa' } }, 'u.cover', 'random()', 1);
-    const id = await add(by || GUEST, ENTITY_KIND, { value: '@' + handle + '\n' + (pick ? pick.cover : picture('PictureOfAPerson')) + '\n' + name + (bio ? '\n' + bio : '') });
+    const [was] = is ? await mench.entities(run, { id: is }, 'version') : [], id = await add(by || GUEST, ENTITY_KIND, { ...(was ? { entity_in: is, replaces: was.version } : {}), value: '@' + handle + '\n' + (pick ? pick.cover : picture('PictureOfAPerson')) + '\n' + name + (bio ? '\n' + bio : '') }).then(n => (was ? Number(is) : n));
     for (const [field, text] of contacts) await add(by || id, pub.INCLUDE, { entity_in: field, entity_out: id, value: text });
     await add(by || id, pub.INCLUDE, { entity_in: ACTIVE, entity_out: id });
     return { id, handle };

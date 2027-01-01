@@ -1848,7 +1848,7 @@ const pms = require('./apps/3900164')({ errands: { create: (site, me, body, form
 // the apps that have a server of their own for AI models, and how a member gets in (apps/5707023.servers.js)
 const appServers = require('./apps/5707023.servers')({ q, adapter: mcpServer, write: fn => together(pool, fn), home: () => HOME.id, listOf: () => born.idOf(q, 'AppServers'), moved: () => { beat.at = 0; }, log: m => console.log(m) });
 // Spaces (apps/5734145.js): the spaces a member opens, and everything that is changed about one
-const spacesApp = require('./apps/5734145')({ tell: (id, what) => phone.tell(id, what), pool, q, pub, Refuse: pub.Refuse, idsOf: born.idsOf, freeHandle, bosses, openers: () => rights.who('MayOpenLimitedIntents'), isMember, connections: me => pms.readable(me), staff: (me, ids) => payroll.staffIn(me, ids), paying: ids => payroll.paying(ids), login: () => ({ newcomer, account }), siteOf,
+const spacesApp = require('./apps/5734145')({ tell: (id, what) => phone.tell(id, what), pool, q, pub, Refuse: pub.Refuse, idsOf: born.idsOf, freeHandle, bosses, openers: () => rights.who('MayOpenLimitedIntents'), isMember, connections: me => pms.readable(me), staff: (me, ids) => payroll.staffIn(me, ids), paying: ids => payroll.paying(ids), login: () => ({ newcomer, account }), lead: { whom: (...a) => leads.whom(...a), joined: (...a) => leads.joined(...a) }, siteOf,
   moved: () => { beat.at = 0; }, home: HOME.id, log: m => console.log(m) });
 // The connection a site uses (apps/3900164.siteuses.js): a site's own texts, email and files go through a connection an
 // administrator made in Connectors, which the site follows on Mench. See the senders (sendEmail, sendText) and the file
@@ -2406,7 +2406,7 @@ async function menuSite(site, handle) {
   return { id: Number(found.id), handle: found.handle, name: found.name, host: hostsOf(found)[0] || '', logo: Number(found.id) === HOME.id ? '/logo.svg' : found.cover || '' };
 }
 const entityTwins = require('./apps/7268')({ pulse: () => beat.v, q, quietEntities });      // Duplicate Entities: the entities that share a name
-const portfolio = require('./apps/3900176')({ q, pool, engine: pms.engine, readable: pms.readable, Say: pub.Say, Refuse: pub.Refuse, tasks, newSpace: (site, me, body) => spacesApp.act(site, me, { ...body, do: 'new' }), mates: (me, list) => spacesApp.mates(me, list), licensing: pms.licensing, listingPages: (...a) => pms.listingPages(...a), cleaned: x => cleaned.of(x), log: m => console.log(m) });
+const portfolio = require('./apps/3900176')({ q, pool, engine: pms.engine, readable: pms.readable, Say: pub.Say, Refuse: pub.Refuse, tasks, newSpace: (site, me, body) => spacesApp.act(site, me, { ...body, do: 'new' }), mates: (me, list) => spacesApp.mates(me, list), won: me => leads.won(me), licensing: pms.licensing, listingPages: (...a) => pms.listingPages(...a), cleaned: x => cleaned.of(x), log: m => console.log(m) });
 const { IMPORTED, BROUGHT_IN, importedNames, importedBy, searchReady, ...searchApp } = require('./apps/7256')({ APPS_HOME, CARD, EMAIL, GRANTED,
   LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes, homeFeed, pms, pool, portfolio, present,
   privateFields, privateValues, q, quietEntities, slowPool, social, viewless }); Object.assign(api, searchApp);      // Search
@@ -2892,6 +2892,8 @@ async function start() {
     if (!laid) await lay();
     await registry.join(q, laid.merged, async (from, into) => merging.into(HOME, { id: Number(await born.idOf(q, born.OWNER)), admin: true }, from, into), line => console.error('[registry] ' + line)).catch(failed('registry', 'two were not made one: '));
     await menuNumbers.look(q).catch(failed('menu', 'what its numbers count was not read: '));
+    // whom a lead is about is an entity of their own (apps/5699101.who.js): written now for the ones that have none yet, and once more for what the server before this one wrote meanwhile
+    for (const ms of [0, 120000]) setTimeout(() => leads.settle(HOME).then(r => { if (r && (r.written || r.gone)) { beat.at = 0; console.log('[leads] ' + r.written + ' of them are about somebody now, and ' + r.gone + ' whom no lead is about are gone'); } }).catch(failed('leads', 'whom they are about was not written: ')), ms);
     await seedWords().catch(failed('words', 'nothing was written: '));
     await registry.write(pool, { domain: HOME.id, creator: HOME.id, links: laid.his, log: line => console.log('[registry] ' + line) }).then(made => { if (made.links) { console.log('[registry] ' + made.links + ' links written as the owner'); beat.at = 0; } }).catch(failed('registry', 'what he said yes to was not written: '));
     await engine.write({ pool, q, pub, site: HOME, by: '', all: laid.skills, log: line => console.log('[skills] ' + line) }).then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written'); await engine.again(); } }).catch(failed('skills', 'not written: '));

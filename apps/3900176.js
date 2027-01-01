@@ -147,7 +147,7 @@ const warns = require('./7949897'), onChannel = warns.of('ListingChannels'), WAR
 const KNOWN = require('../numbers')({ after: 'DaysAGuestIsKnownAfterTheirStay' }), sameNumber = (theirs, phone) => { const p = sitekey.phone(String(theirs || '').replace(/^00/, '+')); return !!p && p === phone; };      // (a guest's number as their PMS has it, with or without its marks)
 const COUNTS = require('../numbers')({ rolling: 'ReviewsInARollingRating', kept: ['HoursListingsStayInMemory', 3600000], cells: 'FieldsChangedAtOnce', tasks: 'TasksMadeAtOnce' });
 const ROWS = require('../numbers')({ people: 'PeopleOnAPage', reservations: 'ReservationsOnAPage', reviews: 'ReviewsOnAPage' });
-module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpace = null, mates = async () => [], licensing = null, listingPages = null, cleaned = null, log = () => {} }) => {
+module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpace = null, mates = async () => [], won = async () => [], licensing = null, listingPages = null, cleaned = null, log = () => {} }) => {
   const stores = new Map();                                  // by the connections read: what they brought in, opened
 
   /* ---------- who reads what ---------- */
@@ -864,7 +864,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     if (!(await ensure(st, ['people', 'listings', 'bookings']))) return waiting(st);
     const on = await peopleOn(st), team = await teamOf(me, r, st), fit = await peopleFit(r, st, query, on, kinds, team), skip = Math.max(0, N(query.skip)), page = fit.list.slice(skip, skip + ROWS.people);
     const bookings = bookedBy(st), ties = personTies(st), homes = page.some(x => x.mate || team.same.has(x.o.id)) ? await homesTheyClean(st) : () => [];
-    const rows = page.map(({ o, name, mate }) => { if (mate) return { h: mate.handle, k: 'TeamUsers', name, sub: ['@' + mate.handle, mate.email, mate.phone].filter(Boolean).join(' · '), pic: '', cover: mate.cover, where: '', src: [], g: mate.on ? 'on' : 'off', own: true, ls: homes(mate).length, tags: mate.spaces.slice(0, 4) };
+    const rows = page.map(({ o, name, mate, says }) => { if (mate) return { h: mate.handle, k: mate.kind || 'TeamUsers', name, sub: [mate.lead ? '' : '@' + mate.handle, mate.email, mate.phone].filter(Boolean).join(' · '), pic: '', cover: mate.cover, where: mate.where || '', src: [], g: says, own: true, ls: homes(mate).length, tags: mate.spaces.slice(0, 4) };
       const own = team.same.get(o.id), ls = [...new Set([...(ties.get(o.id) || new Map()).keys(), ...(own ? homes(own).map(l => l.id) : [])])];
       return { h: o.handle, k: o.kind, name, sub: [own && '@' + own.handle, o.f.JobTitle || o.f.Company, o.f.Email, o.f.Phone].filter(Boolean).filter(x => x !== name).join(' · ').slice(0, 160),
         pic: /^https:\/\//.test(o.f.Picture || '') ? o.f.Picture : '', where: [o.f.City, o.f.Country].filter(Boolean).join(', '), n: bookings ? (bookings.get(o.id) || 0) : undefined, src: sources(r, o),
@@ -874,7 +874,8 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   /* The teammates who have an account on Mench: the people of the spaces the staff's connections are shared with, and of the ones above and under those (apps/5734145.js, mates). One whom a PMS has
      among its staff too, by the same email address or phone number, or by the same name, stands there once, as the PMS has them, with the handle of the account: `same`, Map(staff → account). `alone` are
      the others, such as somebody who was given an account on Mench itself; `on`, the links by which Genie is on for one. `email` and `phone`, the newest of each they log in with, are said to whoever
-     may read them, as on their own page: who may read private values, themselves, and who wrote them down, signed in on the site and never through a key, an agent or a loop */
+     may read them, as on their own page: who may read private values, themselves, and who wrote them down, signed in on the site and never through a key, an agent or a loop.
+     Whom this member won (apps/5699101.leads.js) stands beside them as what they became, a homeowner or a guest too, with the lead they were; not where a connection or a space has them already: by their entity, or by the same email address or phone number */
   async function teamOf(me, r, st) {
     const staff = [...st.objs.values()].filter(o => o.kind === 'TeamUsers' && !o.gone), of = new Set(staff.flatMap(o => [...o.keepers])), near = r.conns.filter(c => [c.id, ...(c.kin || [])].some(k => of.has(N(k)))).flatMap(c => (c.spaces || []).map(N));
     const all = near.length ? await mates(me, new Set(near)) : [], at = new Map(all.map(m => [m.id, m])), by = new Map(), same = new Map(), called = name => 'n' + words(name).sort().join(' '), keys = (field, v) => { const x = field === EMAIL ? sitekey.email(v) : sitekey.phone(v); return x ? field + x : ''; };
@@ -885,7 +886,10 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     }
     for (const m of all) if (!by.has(called(m.name))) by.set(called(m.name), m);
     for (const o of staff) { const m = [keys(EMAIL, o.f.Email), keys(PHONE, o.f.Phone), called(o.f.FullName || '')].filter(k => k.length > 1).map(k => by.get(k)).find(Boolean); if (m) same.set(o.id, m); }
-    const had = new Set([...same.values()].map(m => m.id)), alone = all.filter(m => !had.has(m.id)), genie = alone.length ? await entityGenieId() : 0;
+    const had = new Set([...same.values()].map(m => m.id)), alone = all.filter(m => !had.has(m.id)), wins = (await won(me)).filter(w => !at.has(w.id) && !st.objs.has(w.id)), kinds = new Set(wins.map(w => w.kind));
+    const ways = x => [keys(EMAIL, x.email), keys(PHONE, x.phone)].filter(k => k.length > 1), here = new Set(); if (wins.length) for (const o of st.objs.values()) if (kinds.has(o.kind) && !o.gone) for (const k of ways({ email: o.f.Email, phone: o.f.Phone })) here.add(o.kind + k);
+    for (const w of wins) if (!ways(w).some(k => here.has(w.kind + k) || (w.kind === 'TeamUsers' && by.has(k)))) { alone.push(w); at.set(w.id, w); }
+    const genie = alone.length ? await entityGenieId() : 0;
     // Genie is on for one of them as for anybody else here, by a link of whoever runs a space they are in
     if (genie) for (const l of await mench.links(q, { entity_in: genie, entity_out: alone.map(m => m.id), entity_type: INCLUDE, alone: true }, 'l.id, l.entity_out, l.entity_creator AS creator')) { const m = at.get(N(l.entity_out)); if (m.runners.includes(N(l.creator))) (m.on = m.on || []).push(N(l.id)); }
     return { same, alone };
@@ -902,7 +906,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     // the ones Genie is on for, once there is more than one of them. Without `views`, `genie` holds for every kind
     const chosen = new Map(String(query.views || '').split(',').map(x => x.split(':'))), size = {};
     if (typeof query.views === 'string') for (const o of st.objs.values()) if (ENROLLED.includes(o.kind) && here(o) && on.has(o.id)) size[o.kind] = (size[o.kind] || 0) + 1;
-    if (typeof query.views === 'string') size.TeamUsers = (size.TeamUsers || 0) + team.filter(m => m.on).length;
+    if (typeof query.views === 'string') for (const m of team) if (m.on) size[m.kind || 'TeamUsers'] = (size[m.kind || 'TeamUsers'] || 0) + 1;
     const viewOf = kind => { const x = typeof query.views !== 'string' ? query.genie : !ENROLLED.includes(kind) ? '' : chosen.get(kind) || (size[kind] > 1 ? 'on' : ''); return ['on', 'off'].includes(x) ? x : ''; };
     const views = new Map(PEOPLE.map(k => [k, viewOf(k)])), src = low(String(query.source || '').replace(/^@/, ''));
     const counted = new Map(kinds.map(k => [k.kind, k])), genie = { on: 0, off: 0 }, srcN = new Map(), list = [], bulk = { on: 0, off: 0 };
@@ -921,12 +925,12 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       if (says === 'off') bulk.on++; else if (says === 'on') bulk.off++;
       list.push({ o, name, says });
     }
-    // a teammate with an account of their own, whom no connection brought in
+    // a teammate with an account of their own, whom no connection brought in, and whom this member won
     for (const mate of team) {
-      const hay = words([mate.name, mate.handle, mate.email, mate.phone, digits(mate.phone), ...mate.spaces].filter(Boolean).join(' ')).join(' '), says = mate.on ? 'on' : 'off', g = views.get('TeamUsers'); if (!asked.every(w => hay.includes(w))) continue;
-      const okKind = !want || want === 'TeamUsers', okG = !g || g === says;
-      if (okG && !src) counted.get('TeamUsers').n++; if (okKind && !src) genie[says]++;
-      if (okKind && okG && !src) { bulk[says === 'off' ? 'on' : 'off']++; list.push({ mate, name: mate.name, says }); }
+      const hay = words([mate.name, mate.handle, mate.email, mate.phone, digits(mate.phone), ...mate.spaces].filter(Boolean).join(' ')).join(' '), kind = mate.kind || 'TeamUsers', says = !ENROLLED.includes(kind) ? 'away' : mate.on ? 'on' : 'off', g = views.get(kind); if (!asked.every(w => hay.includes(w))) continue;
+      const okKind = !want || want === kind, okG = !g || (g === 'on') === (says === 'on');
+      if (okG && !src) counted.get(kind).n++; if (okKind && !src) genie[says === 'on' ? 'on' : 'off']++;
+      if (okKind && okG && !src) { if (says !== 'away') bulk[says === 'off' ? 'on' : 'off']++; list.push({ mate, name: mate.name, says }); }
     }
     list.sort((a, b) => (!a.name - !b.name) || listOrder.names(a.name, b.name));
     return { list, genie, bulk, tied, view: views.get(want) || '', sources: r.conns.map(c => ({ handle: c.handle, name: c.name, n: srcN.get(c.handle) || 0 })) };
@@ -943,8 +947,8 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     const on = body.on === true || body.on === 'true', now = await peopleOn(st);
     if (!on && body.confirmed !== true) throw new Say(Sx('SayTurningGenieOffForPeopleIsConfirmedInASecond2oio', "Turning {Genie} off for people is confirmed in a second step"));
     const all = await teamOf(me, r, st), { alone } = all; let picked, team;
-    if (body.filter && typeof body.filter === 'object') { const { list } = await peopleFit(r, st, body.filter, now, undefined, all); picked = list.map(x => x.o).filter(Boolean); team = list.map(x => x.mate).filter(Boolean); }
-    else { const want = new Set((Array.isArray(body.people) ? body.people : []).slice(0, 20000).map(h => low(String(h).replace(/^@/, '')))); picked = [...st.objs.values()].filter(o => PEOPLE.includes(o.kind) && want.has(low(o.handle))); team = alone.filter(m => want.has(low(m.handle))); }
+    if (body.filter && typeof body.filter === 'object') { const { list } = await peopleFit(r, st, body.filter, now, undefined, all); picked = list.map(x => x.o).filter(Boolean); team = list.map(x => x.mate).filter(m => m && ENROLLED.includes(m.kind || 'TeamUsers')); }
+    else { const want = new Set((Array.isArray(body.people) ? body.people : []).slice(0, 20000).map(h => low(String(h).replace(/^@/, '')))); picked = [...st.objs.values()].filter(o => PEOPLE.includes(o.kind) && want.has(low(o.handle))); team = alone.filter(m => want.has(low(m.handle)) && ENROLLED.includes(m.kind || 'TeamUsers')); }
     picked = picked.filter(o => ENROLLED.includes(o.kind));
     if (!picked.length && !team.length) throw new Say(Sx('SayNoneOfThoseIsAStaffMemberOrHomeOwnerYouRead', "None of those is a staff {member} or {home owner} you read"));
     if (picked.length) (await sets(me, r)).only(picked); if (!team.every(m => m.runs)) throw new Refuse(Sx('SayOnlyWhoeverRunsASpaceTheyAreInChangesThis', "Only whoever runs {a space} they are in changes this"));
@@ -1023,9 +1027,9 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     const on = await peopleOn(st), tied = await tiedTo(st), g = o ? on.get(o.id) : m.on ? (await mench.interactions(q, { id: m.on }, 'c.entity_creator AS by, c.time AS at', 'c.id DESC', 1))[0] : null, who = g ? await peopleById([g.by]) : new Map();
     const given = tasks ? await tasks.naming(me, [o && o.id, m && m.id].filter(Boolean), 60).catch(() => []) : [];
     const is = o ? { h: o.handle, k: o.kind, name: o.f.FullName || o.f.BusinessName || o.f.Company || o.f.Email || '', pic: /^https:\/\//.test(o.f.Picture || '') ? o.f.Picture : '', src: sources(r, o), g: o.kind === 'Guests' && !ready ? null : genieSays(o, on, tied) }
-      : { h: m.handle, k: 'TeamUsers', name: m.name, pic: '', cover: m.cover, src: [], own: true, g: m.on ? 'on' : 'off' };
+      : { h: m.handle, k: m.kind || 'TeamUsers', name: m.name, pic: '', cover: m.cover, src: [], own: true, g: m.kind === 'Guests' ? 'away' : m.on ? 'on' : 'off', lead: m.lead };
     return { ok: true, person: { ...is, gby: g ? who.get(N(g.by)) || null : null, gat: g ? g.at : null },
-      account: m ? { h: m.handle, email: m.email, phone: m.phone, places: m.places.map(x => ({ h: x.handle, name: x.name, role: x.role })) } : undefined, fields, stays, staysReady: ready, owns, listings, tags: tagsOf(st, [...tie.keys()]), tasks: given.map(t => ({ hashtag: t.hashtag, title: t.title, state: t.state, done: t.done, due: t.due || '', space: t.space ? t.space.name : '' })) };
+      account: m && !m.lead ? { h: m.handle, email: m.email, phone: m.phone, places: m.places.map(x => ({ h: x.handle, name: x.name, role: x.role })) } : undefined, fields, stays, staysReady: ready, owns, listings, tags: tagsOf(st, [...tie.keys()]), tasks: given.map(t => ({ hashtag: t.hashtag, title: t.title, state: t.state, done: t.done, due: t.due || '', space: t.space ? t.space.name : '' })) };
   }
 
   // Reservations: the bookings of every listing Genie is on for (a unit counts when its multi-unit has Genie), filtered.

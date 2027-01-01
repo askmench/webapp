@@ -96,15 +96,7 @@ module.exports = {
     // what a connection brought in of one kind, deleted because whoever made it asked (apps/3900164.drop.js)
     { handle: 'LeftToDelete', name: 'Left to Delete', cover: 'far fa-trash-can', under: [['PMSImporter', 62], ['PrivateValues'], ['SaysOfTwo']], bio: 'What {a connection} brought in and is being deleted, because whoever made it asked. Each is {a link} from here to the {connection}: its number is the kind, and it is taken back once none of that kind is left. A server that restarts goes on with these.' },
     { handle: 'PictureOfSomebodyErased', name: 'Somebody Erased', cover: 'far fa-user-slash', under: [['PicturesForNewThings', 21]], bio: 'What stands where somebody was erased.' },
-    { handle: 'TestCasesToldAgain', name: '{Test Cases} Told Again', cover: 'far fa-envelope', under: [['PrivateValues']], bio: 'Written once {administrators} were told by email that many more {test cases} fail than at first, so nobody is told that twice. Taken back once all is well.' },
-    // what is said of a key that opens Mench for a program, for an agent or for a browser, a link each (apps/3901691.js)
-    { handle: 'KeyName', name: 'Name of a Key', cover: 'far fa-tag', under: [['PrivateValues']], bio: 'What {a member} calls a key they made for the API, {an agent} they connected, or a browser of theirs. Its number is the link that key is, and only they read it.' },
-    { handle: 'KeyMay', name: 'What a Key May Do', cover: 'far fa-user-lock', under: [['PrivateValues']], bio: 'Which of @APIScopes a key {a member} made was given: to read, to write, or whatever they may do themselves. Its number is the link that key is.' },
-    { handle: 'KeyEnds', name: 'Last Four of a Key', cover: 'far fa-asterisk', under: [['PrivateValues']], bio: 'The last four characters of a key, by which its {member} tells it from another. The key itself is kept nowhere. Its number is the link that key is.' },
-    { handle: 'KeyAddress', name: 'Address a Key Opens', cover: 'far fa-location-dot', under: [['PrivateValues']], bio: 'A key that {an agent} signed in for opens this one address of {Mench}, and nothing else. Its number is the link that key is.' },
-    { handle: 'KeyReturnsTo', name: 'Where an Agent Returns To', cover: 'far fa-arrow-turn-down-left', under: [['PrivateValues']], bio: 'Where {an agent} sent its {member} back to once they had let it in. By this {Mench} tells which agent it is, from those in @AgentReturns. Its number is the link that key is.' },
-    { handle: 'KeySigns', name: 'What a Browser Signs With', cover: 'far fa-signature', under: [['PrivateValues']], bio: 'The open half of what a connected browser signs its questions with. The other half never leaves that browser, so its key opens nothing on another computer. Its number is the link that key is.' },
-    { handle: 'GuestPageOnAMap', name: 'On a Map', cover: 'far fa-map-location-dot', under: [['GuestPageFields', 6]], bio: 'A place: pressing it opens it in a map.' }
+    { handle: 'TestCasesToldAgain', name: '{Test Cases} Told Again', cover: 'far fa-envelope', under: [['PrivateValues']], bio: 'Written once {administrators} were told by email that many more {test cases} fail than at first, so nobody is told that twice. Taken back once all is well.' }
   ],
   /** @type {any[][]} */ links: [
     // what holds where nothing was chosen, in the order of the menus: the time a page adds up, light and dark, the calendar, and the settings of a member's AI models
@@ -117,6 +109,8 @@ module.exports = {
     ['WhereNothingWasChosen', 'CostShown', 25], ['WhereNothingWasChosen', 'ConnectionsLineOn', 26], ['WhereNothingWasChosen', 'ContextNotes', 27], ['WhereNothingWasChosen', 'KeepWhatAIReads', 28],
     // the app a site does each thing through
     ['SiteTexts', 'twilio', 1], ['SiteEmail', 'AWS', 1], ['SiteFiles', 'AWS', 1], ['SitePayments', 'Paypal', 1],
+    // what is known of whom an agent found is as private as who they are (apps/5699101.who.js)
+    ['PrivateValues', 'LeadPlace'], ['PrivateValues', 'LeadLink'], ['PrivateValues', 'LeadNextStep'], ['PrivateValues', 'LeadDetails']
   ],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ blocked: [],
@@ -178,7 +172,11 @@ module.exports = {
     { intent: 'AnswerAGuestFromOneSkill', by: '', was: 'and is empty when nothing is left for one.', now: 'and is empty when nothing is left for one. "facts" names each fact of what is known that your {reply} goes by, as it is written before its colon, and is empty where it goes by none.' },
     { handle: 'GenieSkillUsed', was: 'A reading without it found no skill that fits.', now: 'A reading without it found no {skill} that fits: it was answered from the {listing} and the stay alone, or left to a person.' },
     { handle: 'GenieWaitsForAPerson', was: 'and waits for somebody to say what is answered.', now: 'and waits for somebody to say what is answered. On its answer it says what is left for a person.' },
-    { intent: 'HaveGuestsAnsweredFromSkills', was: 'Each answer says what the guest wants, which skill it stands on and how sure it is.', now: 'Each answer says what the {guest} wants, which {skill} and which facts it goes by, and how sure it is. Open a fact, and every answer that went by it stands there.\n- Where no {skill} fits, it answers from what is known of the {listing} and the stay, and names what is left for a person.\n- A few rules beat every {skill}, such as never promising a refund. What comes under one always waits for a person.' }
+    { intent: 'HaveGuestsAnsweredFromSkills', was: 'Each answer says what the guest wants, which skill it stands on and how sure it is.', now: 'Each answer says what the {guest} wants, which {skill} and which facts it goes by, and how sure it is. Open a fact, and every answer that went by it stands there.\n- Where no {skill} fits, it answers from what is known of the {listing} and the stay, and names what is left for a person.\n- A few rules beat every {skill}, such as never promising a refund. What comes under one always waits for a person.' },
+    // whom a lead is about is an entity of their own (apps/5699101.who.js)
+    { handle: 'Leads', was: 'and its lines say where, on which page they were found and when the next step is due.', now: 'and its lines say where, on which page they were found and when the next step is due. It stands here for whom it is about, a person or a company, each {an entity} of its own.' },
+    { handle: 'LeadsFound', was: 'Whom an answer of an AI model found, until whoever asked brings them in or leaves them out. A private value, for that member alone.', now: 'Whom an answer of {an AI model} found. It stands here for each of them, {an entity} of their own, until whoever asked brings them in or leaves them out. Nobody else is told.' },
+    { intent: 'KnowEveryGuestAndOwner', was: 'Say how each stands and when the next step is due: whoever is due stands first.', now: 'Say how each stands and when the next step is due: whoever is due stands first. Whom you won stands in the tab of what they became, with all that is known of them.' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

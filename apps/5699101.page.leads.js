@@ -67,7 +67,7 @@
     plSave(form, async () => { const t = plTyped(form), stage = $('pl_stage').value; if (x.mine && JSON.stringify(t) !== was) { const got = await plSend({ do: 'change', lead: x.h, ...t }); if (!got.ok) return got.error; }
       if (stage !== x.stage) { const got = await plSend({ do: 'stage', leads: [x.h], stage }); if (!got.ok) return got.error; } $('dlg').close(); plLoad(false); });
     form.addEventListener('click', async e => {
-      if (e.target.closest('[data-plmate]')) return void late('newTeammate', { typed: { name: x.name, email: x.email || '', phone: x.phone || '' }, done: async made => { await plSend({ do: 'stage', leads: [x.h], stage: 'won', became: (made || {}).handle }); if ($('pfplist')) plLoad(false); } });
+      if (e.target.closest('[data-plmate]')) return void late('newTeammate', { typed: { name: x.name, email: x.email || '', phone: x.phone || '' }, lead: x.h, done: async made => { await plSend({ do: 'stage', leads: [x.h], stage: 'won', became: (made || {}).handle }); if ($('pfplist')) plLoad(false); } });
       if (e.target.closest('[data-plremove]') && await sure(Tx('SayRemove0tja', "Remove {}?", x.name), Tx('SayRemove', "Remove"), Tx('SayItLeavesTheLeadsWithWhatWasSaidUnderIt9sbz', "It leaves the {leads}, with what was said under it."))) { const got = await plSend({ do: 'remove', leads: [x.h], confirmed: true }); if (!got.ok) return sayIn(form, got.error); $('dlg').dataset.dirty = ''; $('dlg').close(); toast(Tx('SayIsRemoved588l', "{} is removed", x.name)); plLoad(false); }
     });
   }

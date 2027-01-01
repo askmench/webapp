@@ -1,13 +1,13 @@
   /* A new teammate: somebody with no account yet is given one, and a place in a space, in one window (apps/5734145.js, `teammate`). It opens from a space's people and from People, for whoever may
      (@MayAddTeammates). Who has an account already is said to, and is added like any member. It ends on how they log in, in words that are sent from the member's own phone or mailbox: the site
      itself writes to nobody here.
-       newTeammate({ space, typed, done })     space: the one it begins with; typed: a name, an email address or a phone number that was typed already, or what is known of them, { name, email, phone }; done: what the page it was opened from does once somebody was added, with { handle } */
-  const mateNow = { space: '', done: null, made: null };      // the space the last one went to is the one the next begins with
+       newTeammate({ space, typed, done, lead })     space: the one it begins with; typed: a name, an email address or a phone number that was typed already, or what is known of them, { name, email, phone }; lead: the one they are, whose entity the account is made of; done: what the page it was opened from does once somebody was added, with { handle } */
+  const mateNow = { space: '', done: null, made: null, lead: '' };      // the space the last one went to is the one the next begins with
   newTeammate = windowOnce(newTeammate);
-  async function newTeammate({ space = '', typed = '', done = null, again = false } = {}) {
+  async function newTeammate({ space = '', typed = '', done = null, lead = '', again = false } = {}) {
     if (!ME) return go(loginFor());
     const r = await get('/api/spaces').catch(() => null); if (!wsSeen || !ws.busy) spacesTake(r, ws.n);
-    const list = spacesList().filter(w => w.runs && !w.shut && !spacesAway(w)), at = String(space || mateNow.space).toLowerCase(), title = Tx('SayNewTeammate', "New {teammate}"); if (!again) mateNow.done = done;
+    const list = spacesList().filter(w => w.runs && !w.shut && !spacesAway(w)), at = String(space || mateNow.space).toLowerCase(), title = Tx('SayNewTeammate', "New {teammate}"); mateNow.lead = lead; if (!again) mateNow.done = done;
     if (!list.length) return dialog(title, icon('user-plus'), '<p class="say">' + Hx('SayYouRunNoSpaceYetMakeOneFirstThenAddPeopleToI7qzc', "You run no {space} yet. Make one first, then add people to it.") + '</p>' + dlgEnd(''), {});
     const say = String(typed).trim(), mail = /\S@\S+\.\S/.test(say), known = typed && typeof typed === 'object' ? typed : { [mail ? 'email' : /^[+(\d][\d\s().-]{6,}$/.test(say) ? 'phone' : 'name']: say }, roles = menuPairs('TeamRoles').filter(([k]) => k === 'member' || k === 'admin').sort((a, b) => (a[0] === 'admin') - (b[0] === 'admin'));
     dialog(title, icon('user-plus'),
@@ -21,7 +21,7 @@
   const mateAfter = r => { if (r.now && spacesTake(r.now, ws.n)) spacesDraw(); const w = spacesBy(ws.open); if (w && document.querySelector('.wstree')) spaceLook(w); if (mateNow.done) mateNow.done(r); };
   saves.teammate = async (form, d) => {
     const w = spacesList().find(x => x.handle === d.get('space')); if (!w) return Tx('SayChooseASpace', "Choose {a space}");
-    const role = d.get('role'), r = await post('/api/spaces', { do: 'teammate', space: w.handle, name: d.get('name'), email: d.get('email'), phone: d.get('phone'), role, list: true });
+    const role = d.get('role'), r = await post('/api/spaces', { do: 'teammate', space: w.handle, name: d.get('name'), email: d.get('email'), phone: d.get('phone'), role, lead: mateNow.lead, list: true });
     if (r.there) {      // nobody is given a second account
       if (r.already) return Tx('SayIsInAlready41ih', "{} is in {} already", r.there.name, w.name);
       if (!(await sure(Tx('SayAddTo28a3', "Add {} to {}?", r.there.name, w.name), Tx('SayAdd', "Add"), r.ask, true))) return r.ask;

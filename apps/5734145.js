@@ -52,8 +52,9 @@ const bare = h => String(h || '').replace(/^@/, '').trim();
    connections the connections a member reads (apps/3900164.js) staff        who the connections brought into these spaces: Map(space → [ids]), null while they are read
    paying      which of these spaces have a payroll set (apps/7687070.js): a Set
    login       how an account is made for somebody else: { newcomer, account } (apps/4269.js)          siteOf   a site by its entity's id, with the address it answers at
+   lead        whom a lead is about: { whom(me, lead), joined(run, site, me, entity) } (apps/5699101.leads.js)
    home        the home site's own space, which stands for the whole platform */
-module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandle, bosses, openers = bosses, isMember = async () => true, connections = async () => [], staff = async () => null, paying = async () => new Set(), login = () => ({}), siteOf = async () => null, moved = () => {}, home = 0, log = () => {}, now = Date.now }) => {
+module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandle, bosses, openers = bosses, isMember = async () => true, connections = async () => [], staff = async () => null, paying = async () => new Set(), login = () => ({}), lead = { whom: async () => 0, joined: async () => {} }, siteOf = async () => null, moved = () => {}, home = 0, log = () => {}, now = Date.now }) => {
   const { Say } = pub;
   const made = often(Infinity, { now });                                      // changes an hour by one member
   const ids = () => idsOf(q, BORN);
@@ -351,7 +352,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
         for (const l of zone ? had.slice(0, -1) : had) await take(run, site, me, l.id); if (zone) await add(run, site, me, IN, { entity_in: at.spacetimezone, entity_out: t.id, value: zone, replaces: last ? N(last.id) : null }); });
       return done('set the currency, the language or the time zone of space ' + t.id);
     }
-    /* A new teammate: { name, email, phone, role }. The account first, then their place here, as anybody is added. One of the two is enough to log in with. Where somebody has one of them already nothing
+    /* A new teammate: { name, email, phone, role, lead }. The account first, on the entity they are already where they are somebody's lead, then their place here, as anybody is added. One of the two is enough to log in with. Where somebody has one of them already nothing
        is written, and the answer says who (`there`): they are added like any other member. Answers also where they log in: the site of the space, or of the nearest above it that has one */
     if (what === 'teammate') {
       needs(me, 'MayAddTeammates'); mustRun(t); const { newcomer, account } = login(), who = await newcomer(body);
@@ -360,7 +361,8 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
         return { ok: false, there: { handle: a.handle, name: a.name, cover: a.cover }, already: t.people.has(a.id), ask: Sx('SayHasAnAccountAlreadyWith1b2w', "{} has an account already, with {}.", a.name, a.text) }; }
       // Genie is on for them from the start where it works for the space: where a connection is shared with it, or with one above or under it (People, apps/3900176.js)
       const near = around(p, t.id), genie = at.genieuseractivated && (await connections(me)).some(c => (c.spaces || []).some(x => near.includes(N(x))));
-      const u = await write(async run => { const made = await account(run, site, { ...who, by: me.id }); if (genie) await add(run, site, me, IN, { entity_in: at.genieuseractivated, entity_out: made.id }); return made; });
+      const is = body.lead ? await lead.whom(me, body.lead) : 0;
+      const u = await write(async run => { const made = await account(run, site, { ...who, by: me.id, is }); if (is) await lead.joined(run, site, me, is); if (genie) await add(run, site, me, IN, { entity_in: at.genieuseractivated, entity_out: made.id }); return made; });
       const role = body.role === 'admin' ? 'admin' : 'member'; await act(site, me, { do: 'add', space: t.handle, member: u.handle, role });
       let at$ = null; for (let x = t; x && !at$; x = p.byId.get(x.up)) if (x.site) { const s = await siteOf(x.id); if (s && s.host) at$ = s; }
       return done('made an account for member ' + u.id + ', in space ' + t.id, { handle: u.handle, name: who.name, space: t.handle, in: t.name, role, contacts: who.contacts.map(([, text]) => spaced(text)), site: { name: (at$ || site).name, host: (at$ || site).host || '' } });
