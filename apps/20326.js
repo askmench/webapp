@@ -29,6 +29,8 @@
 //   POST /v1/checkout/sessions                         mode=setup, customer, payment_method_types[]=card, success_url, cancel_url → { id, url }
 //   GET  /v1/checkout/sessions/{id}?expand[]=setup_intent  { status, customer, setup_intent: { status, payment_method } }
 //   GET  /v1/charges/{id}
+//   GET  /v1/disputes?limit=100&created[gte]=&expand[]=data.charge   { data: [{ id, amount, currency, created, livemode, reason, status, evidence_details: { due_by }, charge: a payment }], has_more }; status: needs_response, under_review, won,
+//                                                      lost or prevented, warning_… while the bank only inquires, appeal_… where it is fought on
 //   GET  /v1/payment_intents?customer=&created[gte]&limit=100   { data: [{ id, status, payment_method, metadata }] }, the newest first
 //   POST /v1/payment_intents                           amount, currency, customer, payment_method, off_session, confirm → { id, status }
 //   POST /v1/checkout/sessions                         mode=payment, line_items[0][price_data], payment_intent_data[capture_method]=manual, expires_at (30 minutes to 24 hours ahead) → { id, url }: the card is held and nothing is taken
@@ -110,6 +112,11 @@ function on(a, { now = Date.now } = {}) {
       take: (pi, once) => call('POST', '/v1/payment_intents/' + encodeURIComponent(pi) + '/capture', {}, once),
       letGo: (pi, once) => call('POST', '/v1/payment_intents/' + encodeURIComponent(pi) + '/cancel', {}, once),
       chargeOf: id => call('GET', '/v1/charges/' + encodeURIComponent(id)),
+      // the payments somebody disputed at their bank since a moment, in seconds, each with the payment in it (apps/20326.disputes.js). It asks for more of the key than the payments do
+      disputes: async since => {
+        const out = []; try { for (let next = ''; ;) { const r = await call('GET', '/v1/disputes?limit=100&expand%5B%5D=data.charge&created%5Bgte%5D=' + since + (next ? '&starting_after=' + encodeURIComponent(next) : '')), rows = (r && r.data) || []; out.push(...rows); if (!r || !r.has_more || !rows.length || out.length >= 2000) return out; next = rows[rows.length - 1].id; } }
+        catch (e) { throw e instanceof PmsError && e.status === 403 ? new PmsError(Sx('SayThisStripeKeyMayNotReadDisputesARestrictedKe8jrx', "This {Stripe} key may not read disputes. A restricted key needs Disputes and Charges set to Read"), { kind: 'refused', path: e.path, status: 403 }) : e; }
+      },
       mode: /^(sk|rk)_test_/.test(key) ? 'test' : 'live' };      // what the key is: test keys move no money
   }
 

@@ -91,4 +91,4 @@ const make = ({ q, pool, pub, tasks, born, spaces, lates, read, accounts, all, O
   }
   return { ask, loopRun, open };
 };
-module.exports = Object.assign(make, { wordsOf, rewritten });
+module.exports = Object.assign(make, { wordsOf, rewritten, inert, money, said });

@@ -38,8 +38,9 @@ const overdue = () => warns.of('Reconciliation').first('late', 'past'), past = d
 const listed = menu => Object.entries(MENU[menu]).filter(([k]) => k !== '_'), BOTH = new Set(['bank', 'stripe']);
 const idsIn = s => String(s || '').toUpperCase().match(/[A-Z0-9][A-Z0-9-]{5,}/g) || [];      // what could be the ID of a reservation, in the words of a bank
 
-/* `tasks`: the app Tasks, and `asking` what the tasks that ask for what is overdue need besides ({ read, accounts, all, OPEN, LIMITS, GRANTED }, 7930782.tasks.js) */
-module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, asking = {}, spaces = require('../spaces'), log = () => {} }) => {
+/* `tasks`: the app Tasks, and `asking` what the tasks that ask for what is overdue need besides ({ read, accounts, all, OPEN, LIMITS, GRANTED }, 7930782.tasks.js); `disputed(me)`: the loop that makes a task of each payment somebody disputes at
+   Stripe, { loop, space } (20326.disputes.js) */
+module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, asking = {}, disputed = async () => undefined, spaces = require('../spaces'), log = () => {} }) => {
   async function ids() {
     const at = await born.idsOf(q, ['PayoutRules', 'PMSNights', 'ReconcileSettled', 'TransactionSetAside', 'ReconcileSince', ...listed('ReconciledBy').map(x => x[1]), ...listed('PayoutTerms').map(x => x[1])]), of = h => N(at[low(h)]) || 0;
     const out = { rules: of('PayoutRules'), nights: of('PMSNights'), settled: of('ReconcileSettled'), aside: of('TransactionSetAside'), since: of('ReconcileSince'), way: Object.fromEntries(listed('ReconciledBy').map(([k, h]) => [k, '@' + of(h)])), terms: listed('PayoutTerms').map(([k, h]) => [of(h), k]).filter(x => x[0]) };
@@ -148,7 +149,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
     const seen = f.board || view === 'payouts' ? await overview(all, f) : null, months = [...new Set(all.stays.filter(s => s.counts).map(s => dayOf(s.by).slice(0, 7)))].sort().reverse(), out = { ok: true, ready: true, may: true, today: dayOf(all.today), board: f.board ? { ...seen.board, ahead: aheadOf(all, seen), asks: tasks ? await askedFor(me, all, seen) : undefined } : undefined, view, since: all.since ? dayOf(all.since) : '', first: all.ways.size && isFinite(Math.min(...Object.values(all.first))) ? dayOf(Math.min(...Object.values(all.first))) : '',
       sources: all.sources.map(c => sourceOf(all, c)), connect: await connectors(all), about: await born.tagOf(q, ABOUT), ways: [...all.ways], months, channels: [...chs.values()].sort((a, b) => b.n - a.n),
       sum: { n: counted.length, done: done.length, all: its.filter(s => s.is === 'done' && there(s)).length, due: money(counted.map(s => [s.cur, s.due])), got: money(done.map(s => [s.cur, s.due])), coming: { n: coming.length, due: money(coming.map(s => [s.cur, s.due])) }, nowhere: { n: nowhere.length, ways: [...new Set(nowhere.flatMap(s => s.terms.map(t => t.via)))] }, pms: { paid: counted.filter(s => s.is !== 'done' && s.paid - s.back >= s.due).length, not: counted.filter(s => s.is !== 'done' && s.paid - s.back < s.due).length } } };
-    if (view === 'accounts') return { ...out, says: bank.said(), rules: await rulesSaid(all), total: 0, rows: [] };
+    if (view === 'accounts') return { ...out, says: bank.said(), rules: await rulesSaid(all), disputes: out.sources.some(c => low(c.born) === 'stripe' && !c.waits) ? await disputed(me) : undefined, total: 0, rows: [] };
     if (view === 'transactions') {
       const has = words(f.q), list = all.pays.filter(p => (!f.state || p.state === f.state) && (!ch || low(p.payer) === ch) && (!f.month || p.date.slice(0, 7) === f.month) && (!has.length || (h => has.every(w => h.includes(w)))(low([p.text, p.details, p.acct, p.category, p.tags, p.code, p.place, (p.cents / 100).toFixed(2)].join(' '))))).sort((a, b) => f.order === 'largest' ? b.cents - a.cents : f.order === 'oldest' ? a.day - b.day || a.id - b.id : b.day - a.day || b.id - a.id);
       return { ...out, months: [...new Set(all.pays.map(p => p.date.slice(0, 7)))].sort().reverse(), channels: undefined, payers: [...new Set(all.pays.map(p => p.payer).filter(Boolean))].sort(), states: Object.fromEntries(listed('TransactionStates').map(([k]) => [k, all.pays.filter(p => p.state === k).length])), total: list.length, rows: list.slice(skip, skip + SAYS.rows).map(p => payRow(all, p)), more: list.length > skip + SAYS.rows || undefined };
@@ -230,6 +231,12 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
     return { ok: true, cur: b.cur, days: B.course(days, stays, { then, on, rate, overdue: overdue() }).map(x => ({ ...x, day: dayOf(x.day) })) };
   }
 
+  /** Which stays these payments were for, each by the number its service gave it: Map(number → [{ h, code, t: its home, a, z }]), for what asks about one (apps/20326.disputes.js): those it is matched to, or else those it names @param {any} me @param {string[]} numbers */
+  async function paidFor(me, numbers) {
+    const at = numbers.length ? await ids() : null, all = at && await read(me, at, { wait: 60000 }), want = new Set(numbers), out = new Map(); if (!all || !all.any) return out;
+    for (const p of all.pays) if (p.tid && want.has(p.tid)) { const its = (p.stays.length ? p.stays : p.names).map(id => all.S.get(id)).filter(Boolean); if (its.length) out.set(p.tid, its.map(s => ({ h: s.h, code: s.code, t: s.l.t, a: dayOf(s.a), z: dayOf(s.z) }))); } return out;
+  }
+
   const NOT_YET = () => Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment");
   const whole = async me => { signedIn(me); const at = await ids(), all = at && await read(me, at, { wait: 60000 }); if (!all) throw new pub.Say(NOT_YET()); if (!all.any) throw new pub.Refuse(Sx('SayWhatYourListingsWerePaidIsShownToWhoeverMade45af', "What your {listings} were paid is shown to whoever made the {connection} that brings them in, and to whoever runs {a space} it is shared with")); return { at, all }; };
   const stayAt = (all, h) => { const s = all.stays.find(x => low(x.h) === low(h)); if (!s) throw new pub.Refuse(Sx('SayThatIsNotAReservationYouCanReconcile', "That is not {a reservation} you can reconcile")); return s; }, payAt = (all, h) => { const p = all.pays.find(x => low(x.h) === low(h)); if (!p) throw new pub.Refuse(Sx('SayThatIsNotATransactionOfAnAccountYouConnected', "That is not a transaction of an account you connected")); return p; };
@@ -309,5 +316,5 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
     }
     throw new pub.Say(Sx('SayUnknownAction', "Unknown action"));
   }
-  return { page, count, late, owes, stood, course, direct, one, act, matchAll, lates, loopRun: chase.loopRun };
+  return { page, count, late, owes, stood, course, direct, one, act, matchAll, lates, paidFor, loopRun: chase.loopRun };
 };

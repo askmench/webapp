@@ -17,6 +17,7 @@ const MAY = { way: 'how a model is run', whole: 'an answer is sent whole or not 
   unproven: 'an address to send from is not proven', beyond: 'a sign-in does not reach that', over: 'a sign-in is over', stranger: 'an application is not known', back: 'a return address is not known', quoted: 'the mail before begins', person: 'a page asks for a person', five: 'a rating is out of 5', ten: 'a rating is out of 10',
   machine: 'a file is for a machine', others: 'a folder is no reading', gemini: 'an activity is with Gemini', asked: 'an activity is a question', other: 'an activity is no question',
   wanted: 'a booking is asked for', booked: 'a booking is made', dates: 'the dates of a booking change', guests: 'how many guests come changes', status: 'the status of a booking changes', hush: 'no reply is needed', silent: 'a message has no words', robot: 'a machine sent it', hidden: 'a caller hides their number', stands: 'a license stands',
+  contested: 'a dispute waits for an answer', weighed: 'a dispute is looked at', upheld: 'a dispute is won', reversed: 'a dispute is lost',
   nobody: 'an address says nothing of whose it is', came: 'a part of an address says how somebody came',
   looks: 'an address only looks for something', deployed: 'a deploy is over', mark: 'a Google event is a mark of its own', written: 'a Google calendar can be written to', finished: 'a task is finished', dropped: 'a task is off', begun: 'a task is under way' };
 const skill = require('./skills').reads({ [KEY]: { lines: Object.fromEntries(Object.values(MEANS).map(k => [k, ''])) } });
