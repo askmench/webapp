@@ -167,9 +167,9 @@ Together they are one open marketplace of intents and entities, where whatever m
 
 Tick as many as you like. Only what you pick comes next.
 
-[@ManyWaysOnBefore](https://s3foundation.s3.us-west-2.amazonaws.com/m/6aa75814b5288cc8b2ec87791efb24159836afc3b38e7dec6cf0d5c7ada6c258.mp4)
+[@ManyWaysOn](https://s3foundation.s3.us-west-2.amazonaws.com/m/92eee5b7d2b9a6602356321cbba7b0af39443dc758a1017740f255ade4b536f9.mp4)
 
-#ChooseWhatToDoNow @ManyWaysOnBefore @MultipleChoice
+#ChooseWhatToDoNow @ManyWaysOn @MultipleChoice
 
 ### Make a tree of my own
 
@@ -618,9 +618,9 @@ Tick the chapters you want. Or read all of it as one page: https://mench.com/doc
 
 The same few parts make very different things.
 
-[@ManyWaysOnBefore](https://s3foundation.s3.us-west-2.amazonaws.com/m/6aa75814b5288cc8b2ec87791efb24159836afc3b38e7dec6cf0d5c7ada6c258.mp4)
+[@ManyWaysOn](https://s3foundation.s3.us-west-2.amazonaws.com/m/92eee5b7d2b9a6602356321cbba7b0af39443dc758a1017740f255ade4b536f9.mp4)
 
-#SeeWhatPeopleMakeWithMench @ManyWaysOnBefore
+#SeeWhatPeopleMakeWithMench @ManyWaysOn
 
 ##### Give every idea an address of its own
 
