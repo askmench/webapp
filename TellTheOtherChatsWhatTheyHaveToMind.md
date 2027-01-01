@@ -13,5 +13,3 @@ What the chats that work on Mench tell one another stands at https://mench.com/b
 Never a key, a password or anything of a guest: what is written on Mench is never written over.
 
 #TellTheOtherChatsWhatTheyHaveToMind @Skills @MENCH @ClaudeCode
-
-Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.
