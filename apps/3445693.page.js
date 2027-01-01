@@ -134,13 +134,15 @@
   }
   // The bar over the list. First what an interaction is: entities, intents and the kinds of link, as chips. Then, behind one button, a
   // filter for each field Mench lists, in its order. What is on shows as chips that can be taken off one by one.
-  function hsFilters(p, r) {
-    const drop = (...keys) => { const q = { ...p }; for (const k of [...keys, 'at']) delete q[k]; return q; };
-    const chip = (x, q, on) => '<a data-keep href="' + esc(hsHref(q)) + '"' + (on ? ' aria-current="true"' : '') + (x.about ? ' title="' + esc(x.about) + '"' : '') + '>' + esc(x.name) + '</a>';
+  // the address without some of its filters
+  const hsDrop = (p, ...keys) => { const q = { ...p }; for (const k of [...keys, 'at']) delete q[k]; return q; };
+  const hsSiteOf = h => hs.sites.find(s => s.handle.toLowerCase() === String(h || '').toLowerCase());
+  // every filter that is on: [what it is, how it is said, and the address without it where that is more than leaving it out]
+  function hsOn(p, r) {
     const typeName = id => { const node = hs.nodes.find(x => String(x.id) === String(id)); if (node) return node.name; for (const k of hs.kinds) for (const t of k.types) if (String(t.id) === String(id)) return (t.mark ? t.mark + ' ' : '') + t.name; return String(id); };
-    const siteOf = h => hs.sites.find(s => s.handle.toLowerCase() === String(h || '').toLowerCase()), o = r.on || {};
+    const o = r.on || {};
     const at = k => '@' + String(o[k] || p[k]).replace(/^@/, ''), tag = k => '#' + String(o[k] || p[k]).replace(/^#/, '');
-    const on = [p.type ? ['type', hsName('type') + ': ' + typeName(p.type)] : null, p.site ? ['site', hsName('site') + ': ' + ((siteOf(p.site) || {}).name || p.site)] : null,
+    return [p.type ? ['type', hsName('type') + ': ' + typeName(p.type)] : null, p.site ? ['site', hsName('site') + ': ' + ((hsSiteOf(p.site) || {}).name || p.site)] : null,
       p.app ? ['app', hsName('app') + ': ' + (/^(0|none)$/i.test(p.app) ? Tx('SayNone9j2t', "none") : at('app'))] : null, p.by ? ['by', hsName('by') + ': ' + at('by')] : null, p.up ? ['up', hsName('ui') + ': ' + at('up')] : null, p.down ? ['down', hsName('uo') + ': ' + at('down')] : null,
       p.left ? ['left', hsName('pi') + ': ' + tag('left')] : null, p.right ? ['right', hsName('po') + ': ' + tag('right')] : null,
       p.entity ? ['entity', W('entities') + ': ' + at('entity')] : null, p.intent ? ['intent', W('intents') + ': ' + tag('intent')] : null,
@@ -148,11 +150,15 @@
       p.state === 'live' || p.state === 'archived' ? ['state', W('ArchivedInteractions') + ': ' + (p.state === 'live' ? Tx('SayNo8o11', "no") : Tx('SayYes472m', "yes"))] : null, p.at ? ['at', Tx('SayFrom9g2s', "{} from {}", hsName('id'), p.at)] : null,
       // a type left out, each taken back on its own (a whole list left out shows among the chips above instead)
       ...(o.not || []).filter(x => !hs.lists.some(l => l.id === x.id)).map(x => ['not', hsName('type') + ', ' + W('ExcludesAny') + ': ' + (typeName(x.id) === String(x.id) ? x.name : typeName(x.id)), hsWithout(p, x.ref, true)])].filter(Boolean);
+  }
+  function hsFilters(p, r) {
+    const drop = (...keys) => hsDrop(p, ...keys), on = hsOn(p, r), o = r.on || {};
+    const chip = (x, q, on) => '<a data-keep href="' + esc(hsHref(q)) + '"' + (on ? ' aria-current="true"' : '') + (x.about ? ' title="' + esc(x.about) + '"' : '') + '>' + esc(x.name) + '</a>';
     const whole = hs.lists.map(l => { const now = (o.not || []).find(x => x.id === l.id); return chip({ name: W('ExcludesAny') + ': ' + l.name, about: l.about }, hsWithout(p, now ? now.ref : l.id, !!now), !!now); }).join('');
     const text = (name, hint, list) => '<input class="field" name="' + name + '" value="' + esc(p[name] || '') + '" placeholder="' + esc(hint) + '" autocomplete="off" autocapitalize="off" spellcheck="false"' + (list ? ' list="' + list + '"' : '') + '>';
     const pick = (name, opts) => '<select class="field" name="' + name + '">' + opts + '</select>', opt = (v, label, cur) => '<option value="' + esc(v) + '"' + (String(cur || '') === String(v) ? ' selected' : '') + '>' + esc(label) + '</option>';
     const date = name => '<input class="field" type="date" name="' + name + '" value="' + esc(p[name] || '') + '">';
-    const siteNow = (siteOf(p.site) || {}).handle || p.site || '';
+    const siteNow = (hsSiteOf(p.site) || {}).handle || p.site || '';
     // the control each field is narrowed with; a field without one (a number, a hash) is not offered
     const control = {
       id: f => [[f.name, '<input class="field" name="interaction" inputmode="numeric" placeholder="' + Hx('SayItsNumber4hn3', "its number") + '" autocomplete="off">']],
@@ -161,7 +167,7 @@
       type: f => [[f.name, pick('type', opt('', Tx('SayAny', "Any")) + hs.nodes.map(x => opt(x.id, x.name, p.type)).join('') + hs.kinds.map(k => '<optgroup label="' + esc(k.name) + '">' + k.types.map(t => opt(t.id, (t.mark ? t.mark + '  ' : '') + t.name, p.type)).join('') + '</optgroup>').join(''))],
         // one more type to leave out each time one is chosen here; what is left out shows below, and comes back one at a time
         [f.name + ', ' + W('ExcludesAny'), pick('out', opt('', Tx('SayNone', "None")) + hs.lists.map(l => opt(l.id, l.name)).join('') + hs.nodes.map(x => opt(x.id, x.name)).join('') + hs.kinds.map(k => '<optgroup label="' + esc(k.name) + '">' + k.types.map(t => opt(t.id, (t.mark ? t.mark + '  ' : '') + t.name)).join('') + '</optgroup>').join(''))]],
-      site: f => [[f.name, pick('site', opt('', Tx('SayAny', "Any")) + hs.sites.map(s => opt(s.handle, s.name, siteNow)).join('') + (siteNow && !siteOf(siteNow) ? opt(siteNow, siteNow, siteNow) : ''))]],
+      site: f => [[f.name, pick('site', opt('', Tx('SayAny', "Any")) + hs.sites.map(s => opt(s.handle, s.name, siteNow)).join('') + (siteNow && !hsSiteOf(siteNow) ? opt(siteNow, siteNow, siteNow) : ''))]],
       app: f => [[f.name, text('app', Tx('SayHandleOfAnAppOr0ForNone2yo2', "@{handle} of {an app}, or 0 for none"), 'hsentities')]],
       by: f => [[f.name, text('by', '@handle', 'hsentities')]], ui: f => [[f.name, text('up', '@handle', 'hsentities')]], uo: f => [[f.name, text('down', '@handle', 'hsentities')]],
       pi: f => [[f.name, text('left', '#hashtag', 'hsintents')]], po: f => [[f.name, text('right', '#hashtag', 'hsintents')]],
@@ -183,8 +189,12 @@
     if (mine !== hs.seq || !out || !r || r.total === undefined) return;
     out.textContent = n(r.total) + ' ' + W('interactions');
   }
-  const hsEmpty = (p, r) => r.missing && r.missing.length ? empty(Tx('SayNothingByThatName', "Nothing by that name"), r.missing.map(x => x[0] === '@' ? Tx('SayNobodyIsCalled', "Nobody is called") + ' ' + x : Tx('SayNoIntentIsCalled', "No {intent} is called") + ' ' + x).join('. ') + '.')
-    : empty(Tx('SayNothingHere', "Nothing here"), Object.keys(p).length ? Tx('SayNoInteractionOnMenchMatchesThisTakeAFilterOf1w29', "No {interaction} on {Mench} matches this. Take a filter off to see more.") : Tx('SayMenchHoldsNoInteractionsYet0xkb', "{Mench} holds no {interactions} yet."));
+  // where none is left: every filter that is on, and the names nobody and nothing has, in the red box of every page (page/narrow.js). This page keeps them in its address by itself, so each is a link
+  function hsEmpty(p, r) {
+    const at = q => 'href="' + esc(hsHref(q)) + '" data-keep', kind = p.kind && !p.type && [...hs.nodes, ...hs.kinds].find(x => x.key === p.kind), on = [...(kind ? [[kind.name, at(hsDrop(p, 'kind', 'type'))]] : []), ...hsOn(p, r).map(([k, label, without]) => [label, at(without || hsDrop(p, k))])];
+    const more = (r.missing || []).map(x => esc((x[0] === '@' ? Tx('SayNobodyIsCalled', "Nobody is called") : Tx('SayNoIntentIsCalled', "No {intent} is called")) + ' ' + x) + '.').join(' ');
+    return on.length ? fitBox({ on, all: 'href="' + urlOf('history') + '" data-keep', more }) : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayMenchHoldsNoInteractionsYet0xkb', "{Mench} holds no {interactions} yet."));
+  }
   const hsClosed = () => notGiven() + (ME ? '' : '<p class="pad"><a class="btn" href="' + urlOf('login') + '">' + esc(W('login')) + '</a></p>');
   async function historyPage() {
     const p = hsParams(), [l, r] = await Promise.all([get('/numbers.json'), get(hsQuery(p))]);      // the server says whether this reader gets the list

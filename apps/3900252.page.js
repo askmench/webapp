@@ -26,12 +26,23 @@
   const rtMore = r => r.more ? '<div class="rtmore" data-rtmore="' + r.more + '" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>' : '';
   /* The line under the tabs: what the reviews count over, the window Filters, and what is chosen in it, each a chip that is pressed to let it go. On Listings the latest so many of each listing count; the tabs that add
      everything up count all there are until days are chosen */
+  // what is chosen in the window Filters: each as it is said, and what the address says without it
+  function rtChosen(r) {
+    const q = rt.q, o = r.over || {}, c = r.chosen || {};
+    return [...RT_MANY.flatMap(k => (c[k] || []).map(x => [x.name || Tx('SayNoChannelNamed', "No {channel} named"), { [k]: rtList(k).filter(v => low(v) !== low(x.h)).join(',') }])), ...(q.status ? [[menuSay('ReviewsOfWhichListings', q.status), { status: '' }]] : []),
+      ...(q.by ? [[menuSay('ReviewDates', q.by), { by: '' }]] : []), ...(o.custom ? [[o.from === o.to ? pfDay(o.from, true) : pfDay(o.from, true) + ' – ' + pfDay(o.to, true), { from: '', to: '' }]] : [])];
+  }
+  // where no review is left, everything that may have left them out, in the red box of every page (page/narrow.js). This one keeps all of it in its address by itself, so each is a link
+  function rtNone(r) {
+    const q = rt.q, o = r.over || {}, at = to => 'href="' + rtHref({ ...q, skip: '', ...to }) + '" data-keep', table = r.tab === 'ratings', score = table ? rtScoreNow(q) : '', named = menuChoices('RatingsScore').flatMap(e => [e, ...(e.kids || [])]).find(e => e.key === score), why = (r.patterns || []).find(x => x.key === q.pattern);
+    const on = [...rtChosen(r).filter(([, to]) => !('by' in to)), ...(o.range && !o.custom ? [[Tx('SayOver', "Over") + ': ' + ((o.ranges || []).find(w => w.h === o.range) || { name: o.range }).name, { range: '' }]] : []), ...(score ? [[menuSay('ReviewColumns', 'rating') + ': ' + (named ? named.name : score), { min: '', max: '', below: '' }]] : []),
+      ...(table && q.pattern ? [[menuSay('ReviewColumns', 'why') + ': ' + (why ? why.name : q.pattern), { pattern: '', feel: '' }]] : []), ...(table && q.todo ? [[Tx('SayWithASuggestedTask', "With a suggested {task}"), { todo: '' }]] : []), ...(table && q.inwindow ? [[Tx('SayOnlyThoseThatCount', "Only those that count"), { inwindow: '' }]] : [])];
+    return on.length ? fitBox({ on: on.map(([label, to]) => [label, at(to)]), all: at(Object.fromEntries(RT_KEYS.filter(k => !['tab', 'sort', 'turn', 'each', 'unit'].includes(k)).map(k => [k, '']))) }) : empty(Tx('SayNoRatingsHere', "No {ratings} here"), '');
+  }
   function rtBar(r) {
     const q = rt.q, o = r.over || { ranges: [] }, latest = RT_LATEST.includes(r.tab), each = r.tab === 'listings', now = o.range ? 'range=' + o.range : latest ? 'window=' + r.window : each ? 'each=' + r.each : '', chose = o.range || (latest && q.window) || (each && q.each);
     const over = pfPill('data-rtover', Hx('SayOver', "Over"), [...(latest ? r.windows.map(k => ['window=' + k, Hx('SayTheLatest5304', "the latest {}", n(k))]) : each ? r.eaches.map(k => ['each=' + k, Hx('SayTheLatestOfEach1fh9', "the latest {} of each", n(k))]) : [['', Hx('SayAll', "All")]]), ...o.ranges.filter(w => latest || each || w.kind !== 'all').map(w => ['range=' + w.h, esc(w.name)])], now, chose ? '-' : now);
-    const chip = (label, to) => '<a data-keep class="pfchip on" href="' + rtHref({ ...q, skip: '', ...to }) + '" aria-label="' + esc(Tx('SayLetGoOf7tta', "Let go of {}", label)) + '">' + esc(label) + icon('times') + '</a>', c = r.chosen || {}, many = RT_MANY.filter(k => (c[k] || []).length);
-    const chips = many.flatMap(k => c[k].map(x => chip(x.name || Tx('SayNoChannelNamed', "No {channel} named"), { [k]: rtList(k).filter(v => low(v) !== low(x.h)).join(',') })))
-      .concat(q.status ? chip(menuSay('ReviewsOfWhichListings', q.status), { status: '' }) : [], q.by ? chip(menuSay('ReviewDates', q.by), { by: '' }) : [], o.custom ? chip(o.from === o.to ? pfDay(o.from, true) : pfDay(o.from, true) + ' – ' + pfDay(o.to, true), { from: '', to: '' }) : []), on = many.length + [q.status, q.by, o.custom].filter(Boolean).length;
+    const chips = rtChosen(r).map(([label, to]) => '<a data-keep class="pfchip on" href="' + rtHref({ ...q, skip: '', ...to }) + '" aria-label="' + esc(Tx('SayLetGoOf7tta', "Let go of {}", label)) + '">' + esc(label) + icon('times') + '</a>'), on = RT_MANY.filter(k => ((r.chosen || {})[k] || []).length).length + [q.status, q.by, o.custom].filter(Boolean).length;
     return '<div class="fline rvbar" role="group" aria-label="' + Hx('SayFilters', "Filters") + '">' + over + '<button type="button" class="pfchip" data-rtfilters aria-haspopup="dialog">' + icon('filter') + '<span>' + esc(W('ReviewFilters')) + '</span>' + (on ? '<b class="rvbadge">' + on + '</b>' : '') + '</button>' + chips.join('')
       + (on > 1 ? '<a data-keep class="pfchip clear" href="' + rtHref({ ...q, ...Object.fromEntries([...RT_MANY, 'status', 'by', 'from', 'to'].map(k => [k, ''])), skip: '' }) + '">' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</a>' : '') + '</div>';
   }
@@ -213,7 +224,7 @@
     const none = r.empty && !r.rolling.total ? '<div class="empty">' + (r.genie === 0 ? Hx('SayGenieIsOnForNoListingYetTurnItOnInRatingsAre90uv', "{Genie} is on for no {listing} yet. Turn it on in {}: {ratings} are counted for the {listings} {Genie} is on for.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>')
       : Hx('SayNoRatingsYetTheyComeFromTheGuestReviewsYourC1809', "No {ratings} yet. They come from the {guest} {reviews} your {connections} bring in: set {Guest Reviews} to {Read} for them in {}.", '<a class="at" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>')) + '</div>' : '';
     ready = () => { rtWatch(); rtPoll(); };
-    return appHead('Channels') + '<div class="pf rt">' + row + rtBar(r) + (none || rtReadBar(r) + (r.tab === 'sentiment' ? rvSentiment(r) : r.tab === 'ratings' ? rvTable(r) : r.tab === 'patterns' ? rtPatterns(r) : r.tab === 'cleaners' ? rtCleaners(r) : r.rows.length ? rtTable(r) : empty(Tx('SayNoRatingsHere', "No {ratings} here"), Tx('SayNoRatingFitsTheseFilters18gu', "No {rating} fits these filters.")))) + '</div>';
+    return appHead('Channels') + '<div class="pf rt">' + row + rtBar(r) + (none || rtReadBar(r) + (r.tab === 'sentiment' ? rvSentiment(r) : r.tab === 'ratings' ? rvTable(r) : r.tab === 'patterns' ? rtPatterns(r) : r.tab === 'cleaners' ? rtCleaners(r) : r.rows.length ? rtTable(r) : rtNone(r))) + '</div>';
   };
   document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-rtopen]')) { e.preventDefault(); rtOpen(e.target.dataset.rtopen); } });
   // over what they count was chosen: the page at that address, so it can be kept, sent, and gone back from. Two days are chosen in the window Filters

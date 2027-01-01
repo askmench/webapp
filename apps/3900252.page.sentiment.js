@@ -10,7 +10,7 @@
     return '<span class="rvgap' + (d > 0 ? ' up' : d < 0 ? ' down' : '') + '" title="' + esc(says) + '" aria-label="' + esc((d > 0 ? Tx('SayUpBy7xwi', "up by {}", d.toFixed(1)) : d < 0 ? Tx('SayDownBy8qbn', "down by {}", (-d).toFixed(1)) : Tx('SayNoChange6yb6', "no change")) + '. ' + says) + '">' + (d ? (d > 0 ? '↑ ' : '↓ ') + Math.abs(d).toFixed(1) : '=') + '</span>';
   }
   function rvSentiment(r) {
-    if (!r.rolling.of) return empty(Tx('SayNoRatingsHere', "No {ratings} here"), Tx('SayNoRatingFitsTheseFilters18gu', "No {rating} fits these filters."));
+    if (!r.rolling.of) return rtNone(r);
     return rvTiles(r) + rvRated(r) + rvMoves(r) + rvWrites(r) + rvSection(Hx('SayHowRatingsSpread', "How {ratings} spread"), Hx('SayPressABarToSeeItsReviews1dav', "Press a bar to see its {reviews}."), rtMix(r) + rtSpread(r)) + rvWorst(r) + rvLowest(r);
   }
   // Four numbers: the rating, the best and the lowest of what guests rate, and the home they rate lowest

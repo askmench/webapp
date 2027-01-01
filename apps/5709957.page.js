@@ -124,12 +124,13 @@
     // counted nowhere
     const tucked = (r.tucked || []).filter(chFit);
     $('chlist').innerHTML = '<div class="pfbulk"><span>' + Hx('SayListingsShown9mv1', "{} {listings} shown", '<b>' + n(shown.length) + '</b>') + ' · ' + Hx('SayLiveChannels1kdb', "{} live {channels}", n(shown.reduce((t, x) => t + x.live, 0))) + '</span></div>'
-      + (shown.length ? chGrid(shown) : '<div class="empty"><b>' + Hx('SayNoListingFitsTheseFilters', "No {listing} fits these filters") + '</b></div>')
+      + (shown.length ? chGrid(shown) : nothingFits() || '<div class="empty"><b>' + Hx('SayNoListingFitsTheseFilters', "No {listing} fits these filters") + '</b></div>')
       + ((r.tucked || []).length ? '<div class="chtuck"><button type="button" class="btn small line" data-chtuck aria-expanded="' + s.tucked + '">' + icon(s.tucked ? 'chevron-down' : 'chevron-right') + '<span>' + Hx('SaySeeUnlistedInactive6diw', "See unlisted/inactive") + ' (' + n(tucked.length) + ')</span></button>'
         + (s.tucked ? '<p class="hint">' + Hx('SayGenieIsOnForTheseButTheyAreUnlistedOrInactiv3ngj', "{Genie} is on for these, but they are unlisted or inactive in the {PMS}: nothing is expected of their {channels}, and they are not counted.") + '</p>' + (tucked.length ? chGrid(tucked, true) : '<div class="empty"><b>' + Hx('SayNoListingFitsTheseFilters', "No {listing} fits these filters") + '</b></div>') : '') + '</div>' : '');
     const g2 = $('chlist').querySelector('.chgrid'); if (g2) g2.scrollLeft = gridLeft;      // a box ticked far to the right keeps the grid where it was
     chSelBar();
   }
+  narrows('listingchannels', { in: chx, redraw: chDraw, keys: { q: {}, channel: { says: v => menuSay('ChannelsFilters', 'channel') + ': ' + v }, state: { says: v => menuSay('ChannelsFilters', 'state') + ': ' + menuSay('ChannelsShow', v, { soon: chx.data.soonDays, quiet: chx.data.quietDays }[v]) }, sort: { wide: null } } });
   const chHead = r => {
     // its number: the share of the cells that count that are live as their PMS says, out of
     // 100. A listing counts when Genie is on for it and the PMS has it active and listed; a cell counts where its channel is

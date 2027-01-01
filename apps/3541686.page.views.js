@@ -19,7 +19,7 @@
     for (const [k, count] of Object.entries(box.tabs || {})) partNums[k] = count; for (const v of box.views || []) partNums['view' + v.no] = v.gone ? NaN : v.count;
     if (!chatState.view || !box.views) return; const was = openView(), v = box.views.find(x => x.no === chatState.view);
     if (v && was && JSON.stringify(asMade(was)) === JSON.stringify(asMade(v))) return;
-    Object.assign(chatState, v ? asMade(v) : { ...narrow(), state: 'pending', view: 0 }); if (was) setTimeout(msgRedraw); if (!v && !msgSide.at) history.replaceState(history.state, '', urlOf('messages'));      // (changed or taken away on another device meanwhile: the list is read as it is now)
+    Object.assign(chatState, v ? asMade(v) : { ...narrow(), state: 'pending', view: 0 }); if (was) setTimeout(msgRedraw); else if (v) { narrowTake('messages', true); if (narrowIs('messages')) { msgSide.sig = ''; setTimeout(() => { msgSide.sig = ''; msgRedraw(); }); } } if (!v && !msgSide.at) history.replaceState(history.state, '', urlOf('messages'));      // (changed or taken away on another device meanwhile: the list is read as it is now)
   }
   // A conversation stands elsewhere now, said at once: its row leaves the list, but where the list holds every one, and the tabs count it where it is
   function rowTo(tag, state, until) {

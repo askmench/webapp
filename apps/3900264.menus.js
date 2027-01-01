@@ -4,7 +4,7 @@
 module.exports = {
   ReservationsQuick: { 'in-today': 'ReservationsQuickTodaysCheckIns', 'in-tomorrow': 'ReservationsQuickTomorrowsCheckIns', 'out-today': 'ReservationsQuickTodaysCheckOuts',
     staying: 'ReservationsQuickStayingToday', all: 'ReservationsQuickAllDates' },
-  ReservationsOrder: { '': 'ReservationsOrderComingUpFirst', in: 'ReservationsOrderByCheckIn', booked: 'ReservationsOrderNewestBookedFirst',
+  ReservationsOrder: { _: 'names', '': 'ReservationsOrderComingUpFirst', in: 'ReservationsOrderByCheckIn', booked: 'ReservationsOrderNewestBookedFirst',
     price: 'ReservationsOrderHighestPriceFirst' },
   // the tabs of the app: each the view it opens (TAB_OF, page/start.js)
   ReservationsViews: { _: 'names', reservations: 'ReservationsViewsList', multicalendar: 'ReservationsViewsCalendar', unassign: 'Unassigned', gueststay: 'YourStay', upsells: 'Upsells' },
@@ -20,7 +20,7 @@ module.exports = {
   ReservationsNumberModes: { is: 'ReservationsNumberModesExactly', min: 'ReservationsNumberModesAtLeast', max: 'ReservationsNumberModesAtMost',
     between: 'ReservationsNumberModesBetween' },
   ReservationsPriceOf: { total: 'ReservationsPriceOfTheWholeStay', night: 'ReservationsPriceOfANight', payout: 'ReservationsPriceOfThePayout' },
-  ReservationsStatuses: { booked: 'ReservationsStatusesBooked', all: 'ReservationsStatusesEveryStatus' },
+  ReservationsStatuses: { _: 'names', booked: 'ReservationsStatusesBooked', all: 'ReservationsStatusesEveryStatus' },
   NewReservationKinds: { guest: 'NewReservationKindsAGuestsBooking', owner: 'NewReservationKindsAnOwnersStay', family: 'NewReservationKindsAnOwnersFriendsAndFamily', block: 'NewReservationKindsNightsOffSale' },
   // a reservation of one's own, changed (3900264.change.js): what, at which price, who ends it, and what is shown of it before it is done; and why nights are blocked
   ReservationChanges: { dates: 'ReservationChangesNights', home: 'ReservationChangesHome', late: 'ReservationChangesLateCheckOut', end: 'ReservationChangesEnd' },

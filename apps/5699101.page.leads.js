@@ -1,7 +1,7 @@
   /* Leads, a tab of People: whom a member wants to win (apps/5699101.leads.js on the server). It needs no PMS: whoever is in it was added by hand or came from a list, and is an intent. The search box and the
      line of filters stand where the other tabs have theirs. A file is read here, in the browser, so only the rows somebody saw are sent. */
   const pl = { kind: '', stage: 'open', rows: [], total: 0, more: false, kinds: {}, stages: {}, any: false, ready: true, runs: false, space: null, list: null, found: [], agents: [] };      // space: where the last ones were kept; list: the list whose window is open
-  const plUrl = skip => '/api/people/leads?q=' + encodeURIComponent(pf.p.q) + '&kind=' + encodeURIComponent(pl.kind) + '&stage=' + pl.stage + '&skip=' + skip;
+  const plUrl = skip => '/api/people/leads?q=' + encodeURIComponent(pf.p.q) + '&kind=' + encodeURIComponent(pl.kind) + '&stage=' + encodeURIComponent(pl.stage) + '&skip=' + skip;
   const plSend = async body => { const r = await post('/api/people/leads', body).catch(() => null); return r && r.ok ? r : { ok: false, error: (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again") }; };
   const plMany = c => c === 1 ? Tx('Say1Lead4onv', "1 {lead}") : Tx('SayLeads2k0i', "{} {leads}", n(c)), plKind = k => k === 'HomeOwners' ? Tx('SayHomeOwner', "{Home owner}") : k === 'Guests' ? Tx('SayGuest', "{Guest}") : Tx('SayTeammate', "{Teammate}");
   const plSite = link => { try { return new URL(link).hostname.replace(/^www\./, ''); } catch (e) { return link; } };
@@ -27,7 +27,7 @@
         + (pl.runs ? way('plpages', 'window-maximize', Hx('SayLetThemComeToYou', "Let them come to you"), menuChoices('LeadPages').map(e => esc(e.name)).join('. ') + '.') : '') + '</div></section>' + plAgents(true); }
     const bar = plFound() + plAgents() + '<div class="pfbulk"><span><b>' + esc(plMany(pl.total)) + '</b></span>' + plBtns() + '</div>';
     return bar + (pl.rows.length ? '<ul class="pfps">' + pl.rows.map(plRow).join('') + '</ul>' + (pl.more ? '<p class="pfmore"><button type="button" class="btn small line" data-pfpmore>' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
-      : '<div class="empty"><b>' + Hx('SayNoLeadFitsThat', "No {lead} fits that") + '</b><button type="button" class="btn small line" data-plall>' + Hx('SayShowAllLeads', "Show all {leads}") + '</button></div>');
+      : nothingFits('people'));
   }
   const plRow = x => '<li class="pfpl"><button type="button" class="pfp" data-pllead="' + esc(x.h) + '">' + pfFace(x.name) + '<span class="pfm"><b>' + esc(x.name) + '</b><small>' + esc([plKind(x.kind), x.place, x.phone, x.email, x.link && plSite(x.link), x.hears && (x.hears.k === 'yes' ? Tx('SaySaidYesToOffers', "Said yes to offers") : Tx('SayWantsNoOffers', "Wants no offers"))].filter(Boolean).join(' · ')) + '</small>' + (x.details ? '<small>' + esc(x.details.replace(/\n+/g, ' · ')) + '</small>' : '') + '</span>'
     + (x.next ? '<span class="plnext' + (x.due ? ' due' : '') + '" title="' + esc(menuSay('LeadFields', 'next')) + '">' + icon('calendar-day') + esc(pfDay(x.next)) + '</span>' : '<span></span>') + '</button>' + plStage(x, 'data-plstage="' + esc(x.h) + '" aria-label="' + esc(Tx('SayStageOf4t5p', "Stage of {}", x.name)) + '"') + '</li>';
@@ -145,7 +145,7 @@
   document.addEventListener('click', e => {
     if (!e.target.closest) return; const of = k => e.target.closest('[data-pl' + k + ']'), one = of('lead'), kind = of('kind'), at = pl.list, undo = of('undo');
     if (one) return void plOpen(one.dataset.pllead); if (of('add')) return void plNew(); if (of('import')) return void plImport(); if (undo) return void plUndo(undo);
-    if (kind) { pl.kind = kind.dataset.plkind; return void plLoad(false); } if (of('all')) { pl.kind = ''; pl.stage = 'all'; pf.p.q = ''; const i = $('pfpq'); if (i) i.value = ''; return void plLoad(false); }
+    if (kind) { pl.kind = kind.dataset.plkind; return void plLoad(false); }
     if (at && of('back')) { Object.assign(at, { sheets: null, good: 0 }); return plDraw(); }
     if (at && of('template')) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + plAsked().map(x => (/[",\n]/.test(x.name) ? '"' + x.name.replace(/"/g, '""') + '"' : x.name)).join(',') + '\r\n'], { type: 'text/csv' })); a.download = W('Leads').replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
   });

@@ -47,7 +47,12 @@
     if (chips) { chips.innerHTML = mcChips(); const now = chips.querySelector('.fline'); if (now) now.scrollLeft = line; const again = held && chips.querySelector('[data-mcsel="' + held + '"]'); if (again) again.focus({ preventScroll: true }); }
     out.innerHTML = mcGrid(mc.last); const cal = out.querySelector('.pfcal'); if (cal) cal.scrollLeft = left;
   }
-  const mcGrid = r => { const s = mcShown(r); return s.lanes.length || !r.lanes.length ? pfCal(s, mc, 'mc') : empty(Tx('SayNoListingFitsTheseFilters', "No {listing} fits these filters"), ''); };
+  const mcGrid = r => { const s = mcShown(r); return s.lanes.length || !r.lanes.length ? pfCal(s, mc, 'mc') : nothingFits() || empty(Tx('SayNoListingFitsTheseFilters', "No {listing} fits these filters"), ''); };
+  // The days and the filters stand in its address (page/narrow.js). What an address brings is shown and not kept: a link somebody sent changes nothing of how the member left it
+  const mcPut = change => { mc.f = { ...mcF(), ...change }; }, mcSays = (k, menu) => v => menuSay('ListingsFilters', k) + ': ' + menuSay(menu, v);
+  narrows('multicalendar', { in: mc, redraw: () => mcSet({}), keys: { from: { wide: null, is: v => /^\d{4}-\d\d-\d\d$/.test(v) }, days: { get: () => String(mc.days), set: v => { mc.days = Number(v); }, base: '30', wide: null, is: v => ['14', '30', '60'].includes(v) },
+    pms: { get: () => mcF().pms, set: v => mcPut({ pms: v }), base: 'active', is: v => ['active', 'inactive'].includes(v), says: mcSays('pms', 'ListingsPMSStatus') }, listed: { get: () => mcF().listed, set: v => mcPut({ listed: v }), is: v => ['listed', 'unlisted'].includes(v), says: mcSays('listed', 'ListingsListed') },
+    tag: { get: () => mcF().tags.join('-'), set: v => mcPut({ tags: v ? v.split('-').map(Number) : [] }), is: v => /^\d+(-\d+)*$/.test(v), says: v => menuSay('ListingsFilters', 'tag') + ': ' + v.split('-').map(id => (((mc.last || {}).tags || []).find(t => t.id === Number(id)) || {}).name || id).join(', ') } } });
   function mcSet(change) {
     mc.f = { ...mcF(), ...change }; keepSoon('calendar', mc.f);
     mcDraw();

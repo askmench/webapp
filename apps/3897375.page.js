@@ -92,16 +92,17 @@
   // them are back the moment the box is cleared
   let taskFind = ''; const taskShut = new Set();
   function taskSift() {
-    const words = taskFind.trim().toLowerCase().split(/\s+/).filter(Boolean), no = document.querySelector('.tmain [data-tnone]'); let all = 0;
+    const words = taskFind.trim().toLowerCase().split(/\s+/).filter(Boolean), no = document.querySelector('.tmain [data-tnone]'); let all = 0, of = 0;
     for (const g of document.querySelectorAll('.tmain .tgroup')) {
       let k = 0;
-      for (const li of g.querySelectorAll('.tlist > li')) { const says = words.length ? li.textContent.toLowerCase() : '', on = words.every(w => says.includes(w)); if (li.hidden === on) li.hidden = !on; if (on) k++; }
+      for (const li of g.querySelectorAll('.tlist > li')) { const says = words.length ? li.textContent.toLowerCase() : '', on = words.every(w => says.includes(w)); if (li.hidden === on) li.hidden = !on; if (on) k++; of++; }
       g.hidden = !k; g.querySelector('h2 button span').textContent = k; all += k;
     }
-    if (no) no.hidden = !!all;
+    if (no) { no.hidden = !!all; no.innerHTML = all ? '' : nothingFits('tasks', of === 1 ? Hx('Say1TaskHereIsHiddenByIt5qal', "1 {task} here is hidden by it.") : Hx('SayTasksHereAreHiddenByIt1ijk', "{} {tasks} here are hidden by it.", n(of))); }
     massGroups();
   }
   // (sifts: from the first word on, only the rows in sight are laid out as they come and go, so the box answers at once over hundreds of them. A list that is drawn again is laid out whole, and stays where it was scrolled to)
+  narrows('tasks', { redraw: taskSift, keys: { q: { get: () => taskFind, set: v => { taskFind = v; } } } });
   document.addEventListener('input', e => { if (e.target.id !== 'tfind') return; taskFind = e.target.value; e.target.closest('.tmain').classList.add('sifts'); taskSift(); });
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-tgroup]'); if (!b) return;
@@ -239,7 +240,7 @@
       : shelf ? empty(Tx('SayNothingArchived', "Nothing archived"), Tx('SayATaskOrASpacePutAwayShowsHereAndCanBeBrought6n48', "{A task} or {a space} put away shows here, and can be brought back.")) : closed ? empty(Tx('SayNothingHereYet', "Nothing here yet"), Tx('SayATaskShowsHereOnceItIsSetToFinishedOrCancell45sr', "{A task} shows here once it is set to {Finished} or {Cancelled}, the latest first."))
       : all.length ? empty(Tx('SayNothingLeftToDo', "Nothing left to do"), Tx('SayEveryTaskHereIsDoneTheyAreUnder1y8u', "Every {task} here is done: {}. They are under {}.", doneStates().map(W).join(', '), W('CompletedTasks')))
       : empty(cur ? Tx('SayNoTasksInYet9ood', "No {tasks} in {} yet", cur.name) : Tx('SayNoTasksYet', "No {tasks} yet"), Tx('SayWriteOneAboveATaskIsAnIntentThatReferencesIt2dqt', "Write one above. {A task} is {an intent} that references @{}: it is listed here when you wrote it, when it names you, or when it is in one of your {spaces}.", H('todo')));
-    return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + (shown.length || pool.length ? finder : '') + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length || pool.length ? columns + groups + '<p class="hint pad" data-tnone hidden>' + Hx('SayNoTaskHereHoldsThat2vip', "No {task} here holds that.") + '</p>' : none) + (r.more ? '<p class="hint pad">' + Hx('SayYour500NewestTasksAreShown45n1', "Your 500 newest {tasks} are shown.") + '</p>' : '') + '<div class="tmass" id="tmass" hidden></div></div></div>';
+    return '<div class="tasks' + (fold2('tasks') ? ' f2' : '') + '"' + sideStyle('tasks') + '>' + side + sideGrip('tasks') + '<div class="tmain">' + (shown.length || pool.length || taskFind ? finder : '') + wsHead + now + (closed || shelf ? '' : taskAdd()) + (shown.length || pool.length ? columns + groups + '<div data-tnone hidden></div>' : none) + (r.more ? '<p class="hint pad">' + Hx('SayYour500NewestTasksAreShown45n1', "Your 500 newest {tasks} are shown.") + '</p>' : '') + '<div class="tmass" id="tmass" hidden></div></div></div>';
   }
   async function tasksView(arg) {
     if (!ME) return signInFirst();

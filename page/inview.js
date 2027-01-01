@@ -99,18 +99,18 @@
     document.title = SITE.name;
     const page = name + '/' + on.toLowerCase();
     // Messages draws a conversation beside its list by itself, and the list stays as it is (apps/3541686.page.js). It says false where the page has to be drawn whole
-    if (views[name] && views[name].beside && drawnPage.startsWith(name + '/')) { heard = null; const own = views[name].beside(arg, mine, page); if (own) return own; heard = said; }
+    if (views[name] && views[name].beside && drawnPage.startsWith(name + '/')) { heard = null; narrowTake(name); const own = views[name].beside(arg, mine, page); if (own) return own; heard = said; }
     if (drawnPage && page !== drawnPage && $('main')) { $('main').innerHTML = (ME && tabRow(name) ? appHead(APP_VIEWS[name]) : '') + '<div class="pageload" role="status"><span class="pagespin" aria-hidden="true"></span><span class="vh">' + Hx('SayLoading', "Loading") + '</span></div>'; tabsDrawn(); }      // (a tab that is pressed is the open one at once, and its page follows)
     const where = location.pathname + location.search, going = where !== render.where;      // the reader went somewhere: a page, or a tab of it
     if (going) pageBar(true);
     try {
       const view = await viewAt(name); if (mine !== turn) { if (heard === said) heard = null; return; }      // (its app comes first, where it has not: page/bring.js)
-      const html = await view(arg);
+      narrowTake(name); const html = await view(arg);      // (what it is narrowed to, as its address says: page/narrow.js)
       if (heard === said) heard = null;
       if (mine !== turn) return;
       $('main').innerHTML = html; read = said.join('\n'); grown = false; drawnPage = page;
       skillBar(name, mine); tabsDrawn();
-      if (ready) ready();
+      if (ready) ready(); narrowSay();
       watchMore();
       if (location.hash.length > 1) { const part = document.getElementById(location.hash.slice(1)); if (part) part.scrollIntoView({ block: 'start' }); }   // an address that names a part of the page goes to that part
     } catch (e) { if (heard === said) heard = null; if (mine === turn) { drawnPage = page; $('main').innerHTML = head(SITE.name) + empty(Tx('SayThatDidNotLoad', "That did not load"), Tx('SayTryAgainInAMoment60t2', "{}. Try again in a moment.", e.message)); read = ''; } }

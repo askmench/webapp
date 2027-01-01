@@ -147,6 +147,19 @@ button.fv:hover > .ic, button.fv:hover > i { opacity: .9; }
 .empty { padding: 42px 24px; text-align: center; color: var(--muted); }
 .empty > .av { margin-inline: auto; }
 .empty b { display: block; color: var(--ink); font-size: 20px; margin-bottom: 4px; }
+/* nothing fits the words that were looked for, or a filter that is on: said so that nobody takes it for an empty list (page/narrow.js) */
+.nofit { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; margin: 16px; padding: 16px 18px; border-radius: 14px; background: color-mix(in srgb, var(--red) 90%, #000); color: #fff; text-align: left; }
+.nofit > .ic, .nofit > i { flex: none; width: 26px; height: 26px; font-size: 26px; fill: currentColor; }
+.nofit > div { flex: 1 1 240px; min-width: 0; }
+.nofit b { display: block; font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; }
+.nofit p { margin: 3px 0 0; font-size: 15px; font-weight: 500; }
+.nofit > span, .nofitx { display: flex; flex-wrap: wrap; gap: 8px; }
+.nofit .nofitx { margin-top: 9px; }
+.nofitx button { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, .7); border-radius: 999px; color: inherit; font-weight: 600; }
+.nofitx button:hover { background: rgba(255, 255, 255, .16); }
+.nofitx .ic { width: 11px; height: 11px; fill: currentColor; }
+.nofit .btn { background: #fff; color: color-mix(in srgb, var(--red) 78%, #000); }
+.nofit .btn + .btn { border: 1px solid #fff; background: none; color: #fff; }
 
 /* ---------- compose ---------- */
 .compose { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
@@ -863,8 +876,6 @@ a.lg:hover { text-decoration: underline; }
 @media (max-width: 520px) { .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 10px 6px 18px; } }
 .app small { max-width: 100%; margin-top: -5px; color: var(--muted); font-size: 12px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
-.appnone { padding: 26px 16px 34px; text-align: center; }
-.appnone p { margin: 0 0 12px; }
 .stmore { margin: 0; padding: 2px 16px 12px; text-align: center; }
 .tabbar2 .btn { display: inline-flex; align-items: center; gap: 7px; }
 .tabbar2 .btn .ic, .tabbar2 .btn i { width: 12px; height: 12px; font-size: 12px; }

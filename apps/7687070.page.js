@@ -7,11 +7,12 @@
   const prUrl = (r, more = {}) => { const { tab = pr.tab, ...rest } = more; return appOn('payroll', r.space && '@' + r.space.handle, { view: tab === 'payroll' ? '' : tab, ...rest }); };      // (`view`: which of its own tabs, since `tab` is Payroll among those of Reports)
   const PR_FREQ = () => Object.fromEntries(menuChoices('PayrollEvery').map(e => [e.key, e.name]));
   views.payroll = async arg => {
+    if (!NARROWS.has('payroll')) { const s = sapOf('payroll'); narrows('payroll', { redraw: () => sapAgain(s), keys: sapKeys(s, () => pr.tab !== 'mine' && !new URLSearchParams(location.search).get('start')) }); }
     document.title = W('Payroll') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
     const at = new URLSearchParams(location.search); if (onOf(arg).entity) at.set('space', onOf(arg).entity); pr.tab = at.get('view') || 'payroll'; const all = pr.tab === 'payroll' && !at.get('start');
     const ask = keys => { const a = new URLSearchParams(); for (const k of keys) if (at.get(k)) a.set(k, at.get(k)); return a; }; let r = null;
-    if (pr.tab !== 'mine') { const a = ask(all ? ['done', 'page'] : ['space', 'start']); if (all) a.set('view', 'all'); r = await get('/api/payroll?' + a); if (r && r.ok && !r.none && !r.preparing) return all ? prAll(r, at.get('space')) : prTeam(r); }
+    if (pr.tab !== 'mine') { const a = ask(all ? ['done', 'page'] : ['space', 'start']); if (all) a.set('view', 'all'); r = await get('/api/payroll?' + a); if (r && r.ok && !r.none && !r.preparing) return all ? prAll(r, at.has('only') ? '' : at.get('space')) : prTeam(r); }
     const others = (r && r.others) || []; if (!r || (r.ok && !r.preparing)) { const a = ask(['space', 'page', 'done']); a.set('view', 'mine'); r = await get('/api/payroll?' + a); }
     if (!r || !r.ok) return appHead('Payroll') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), (r && r.error) || '');
     if (r.preparing) { setTimeout(() => { if (route()[0] === 'payroll') render(); }, 5000); return appHead('Payroll') + '<p class="pad dim">' + Hx('SayPayrollIsBeingPreparedTryAgainInAMinute5aza', "{Payroll} is being prepared. Try again in a minute") + '</p>'; }

@@ -12,7 +12,7 @@
     if (r && r.loading) return pfLoading('CustomFields', 'customfields', r);
     if (!r || r.none) return pfNone('CustomFields');
     if (!r.ok) return appHead('CustomFields') + empty(Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"), esc(r.error || ''));
-    cf.data = r; ready = cfFit;
+    cf.data = r; ready = cfFit; if (cf.want) { const i = r.fields.findIndex(f => f.h === cf.want.replace('-', '')); if (i >= 0) Object.assign(cf, { sort: i, dir: cf.want[0] === '-' ? -1 : 1 }); cf.want = ''; }
     return appHead('CustomFields') + '<div class="pf cfg">' + cfBar(r) + '<div id="cfout">' + cfGrid(r) + '</div></div>';
   };
   const cfLine = v => String(v || '').split('\n').map(x => x.trim()).filter(Boolean);
@@ -43,9 +43,11 @@
     return (rows.length ? '<div class="cfbox"><table class="cftab">' + head + '<tbody>' + rows.map(x => '<tr' + (x.multi ? ' class="cfmulti"' : x.parent ? ' class="cfunit"' : '') + '><th scope="row" class="cfl"><button type="button" data-cfone="' + esc(x.h) + '" title="' + esc([x.t, x.parent, ...x.src].filter(Boolean).join(' · ')) + '">' + esc(x.t) + '</button></th>'
         + (x.pms ? '<td class="cfc cfu"><a href="' + esc(x.pms.url) + '" target="_blank" rel="noopener" title="' + esc(x.pms.own ? Tx('SayOpenTheCustomFieldsOfIn07xc', "Open the {custom fields} of {} in {}", x.t, x.pms.name) : Tx('SayOpenIn0bbd', "Open {} in {}", x.t, x.pms.name)) + '" aria-label="' + esc(Tx('SayOpenTheCustomFieldsOfIn07xc', "Open the {custom fields} of {} in {}", x.t, x.pms.name)) + '">' + icon('arrow-up-right-from-square') + '</a></td>' : '<td class="cfc none"></td>')
         + cols.map(i => cell(x, i)).join('') + '</tr>').join('') + '</tbody></table></div>'
-      : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayNoListingFits6r0d', "No {listing} fits.")));
+      : nothingFits() || empty(Tx('SayNothingHere', "Nothing here"), Tx('SayNoListingFits6r0d', "No {listing} fits.")));
   }
   const cfRedraw = () => { const out = $('cfout'); if (out && cf.data) { const box = out.querySelector('.cfbox'), at = box ? box.scrollLeft : 0; out.innerHTML = cfGrid(cf.data); cfFit(); const nb = out.querySelector('.cfbox'); if (nb) nb.scrollLeft = at; } };
+  // (the column it is in the order of, by its field: `-` before it, from the last to the first)
+  narrows('customfields', { in: cf, redraw: cfRedraw, keys: { q: {}, empty: { get: () => (cf.empty ? '1' : ''), set: v => { cf.empty = !!v; }, wide: null }, sort: { wide: null, get: () => (cf.sort >= 0 && cf.data ? (cf.dir < 0 ? '-' : '') + cf.data.fields[cf.sort].h : cf.want || ''), set: v => { cf.want = v; cf.sort = -1; cf.dir = 1; } } } });
   // One scroll, the page's: the table is as tall as its lines, and its head stays in sight under the page's own title bar
   // as the page scrolls. Only a table wider than the page (the empty fields shown, or a phone) scrolls sideways in its
   // box, and there its head scrolls away with the page.

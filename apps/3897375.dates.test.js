@@ -18,12 +18,12 @@ test('in a row the start is only said, before the day it is due, which is what i
 });
 test('what is searched for is only put out of sight, so all of the list is back as soon as the box is cleared, whatever was drawn meanwhile', () => {
   const li = says => ({ textContent: says, hidden: false }), group = (...rows) => { const n = { textContent: '' }; return { hidden: false, rows, n, querySelectorAll: () => rows, querySelector: q => q === 'h2 button span' ? n : null }; };
-  const today = group(li('Fix the lock PENDING'), li('Order linen')), later = group(li('Lock the gate')), none = { hidden: true }; let grouped = 0;
+  const today = group(li('Fix the lock PENDING'), li('Order linen')), later = group(li('Lock the gate')), none = { hidden: true, innerHTML: '' }; let grouped = 0, narrowed = null;
   const document = { querySelector: () => none, querySelectorAll: () => [today, later], addEventListener: (k, f) => { on[k] = f; } }, on = {}, box = { id: 'tfind', value: '', closest: () => ({ classList: { add() {} } }) };
-  new Function('document', 'massGroups', cut("let taskFind = '';", "  document.addEventListener('click', e => {\n    const b = e.target.closest('[data-tgroup]')"))(document, () => { grouped++; });
+  new Function('document', 'massGroups', 'narrows', 'nothingFits', 'Hx', 'n', cut("let taskFind = '';", "  document.addEventListener('click', e => {\n    const b = e.target.closest('[data-tgroup]')"))(document, () => { grouped++; }, (view, on) => { narrowed = on.keys.q; }, (view, more) => more, (h, t, ...v) => t.replace('{}', v[0]), String);
   const type = v => { box.value = v; on.input({ target: box }); return [[today, later].map(g => g.rows.map(r => !r.hidden)), [today, later].map(g => !g.hidden), [today.n.textContent, later.n.textContent], !none.hidden]; };
   assert.deepStrictEqual(type('LOCK'), [[[true, false], [true]], [true, true], [1, 1], false]); assert.deepStrictEqual(type('lock  pend'), [[[true, false], [false]], [true, false], [1, 0], false]); assert.deepStrictEqual(type('zebra'), [[[false, false], [false]], [false, false], [0, 0], true]);
-  assert.deepStrictEqual(type(' '), [[[true, true], [true]], [true, true], [2, 1], false]); assert.strictEqual(grouped, 4, 'and the check of each group follows');
+  assert.deepStrictEqual(type(' '), [[[true, true], [true]], [true, true], [2, 1], false]); assert.strictEqual(grouped, 4, 'and the check of each group follows'); type('zebra'); assert.match(none.innerHTML, /^3 /, 'how many are out of sight is said'); assert.strictEqual(narrowed.get(), 'zebra', 'and its address is told what is looked for');
   assert.ok(page.includes('const rows = list.map(taskRow); if (!rows.length)'), 'the list is drawn whole, whatever stands in the box'); assert.ok(/side\(\); taskSift\(\);/.test(page), 'and what does not hold it is put out of sight again');
 });
 test('the check stands beside the title and the people under it, three at most', () => {

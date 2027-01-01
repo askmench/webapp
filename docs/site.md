@@ -160,6 +160,19 @@ A page has an address only if Mench holds something by that name. There are five
 
 The code knows each app by its id and reads the handle when it builds a link, so renaming `@history` on Mench moves the page with it, and the menu on the left is those entities under their own names and covers. Nothing in the menu, and no page, is named by this code.
 
+## What a page is narrowed to stands in its address
+
+The words somebody looks for, the filters they chose, the tab and the order are in the address of the page. Loaded again it opens on the same, and so does a link that is sent. `page/narrow.js` does it for every page: an app says once what narrows it, `narrows('listings', { in: …, redraw: …, keys: { q: {}, tag: { says: … } } })`, and no page reads or writes its address for that by itself.
+
+- **What is typed stands after the `#`**, `/listings#q=loft`, and never after the `?`: the host writes down every address it is asked for, with all that follows the `?` (`apps/7256.md`). What is chosen from a list stands after the `?`: `/listings?pms=inactive&tag=…`.
+- **What a page begins with is left out** (`base`). A filter that is on from the start and was taken off is said empty: `?genie=`.
+- **A link that says none of it leaves the page as it was left.** One that says some of it is taken whole, so it shows the same to everybody. By the way back the page is as that address says. What is typed or chosen takes the place of what the address said, and the way back stays one step for each page.
+- **Everybody sees what they may.** An address says what somebody looked for and never what they found: whoever opens it is shown their own.
+
+**Where nothing fits, a red box says so** (`nothingFits()`), so that nobody takes a narrowed list for an empty one. It names the words that were looked for and each filter that is on, those the page begins with too, with a press that takes off each of them, or all. A page that keeps what narrows it by itself (Reviews, History, Search, Goals, Messages, the lists of an entity and of an intent) has the same box from `fitBox()`. What is good news is no warning: `Nothing needs you` stays as it is, with the way back to everything.
+
+`page/narrow.test.js` fails where a page has a search box and says neither.
+
 ## What a link says where it is pasted, and a site kept as an app
 
 `apps/7763693.sharecard.js`. A link pasted into a message or another network says the page it leads to: an intent its title, its first words and its first photo; an entity its name, the first line of its description and its picture; an app what it is; the home page the site's name, tagline and the picture behind it. All of it is read as a visitor reads it: a limited intent, a photo of one and an address nobody has say the site's name and nothing more. Only programs that read links and people who are not signed in are sent it; the page of a signed-in member names itself once it is drawn.

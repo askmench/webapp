@@ -74,8 +74,11 @@
     $('pflist').innerHTML = '<div class="pfbulk"><span>' + Hx('SayListingsShown9mv1', "{} {listings} shown", '<b>' + n(shown.length) + '</b>') + (shown.length ? ' · ' + Hx('SayGenieOnFor51zq', "{Genie} on for {}", n(shown.length - off)) : '') + '</span>'
       + (shown.length && s.data.can ? '<button type="button" class="btn small" data-pfbulk="on"' + (off ? '' : ' disabled') + '>' + icon('wand-magic-sparkles') + '<span>' + Hx('SayTurnGenieOnFor48ly', "Turn {Genie} on for {}", n(off)) + '</span></button>'
         + '<button type="button" class="btn small line" data-pfbulk="off"' + (on ? '' : ' disabled') + '><span>' + Hx('SayTurnGenieOffFor60v7', "Turn {Genie} off for {}", n(on)) + '</span></button>' : '') + '</div>'
-      + (shown.length ? '<ul class="pfls">' + shown.map(pfListRow).join('') + '</ul>' : '<div class="empty"><b>' + Hx('SayNoListingFitsTheseFilters', "No {listing} fits these filters") + '</b></div>');
+      + (shown.length ? '<ul class="pfls">' + shown.map(pfListRow).join('') + '</ul>' : nothingFits() || '<div class="empty"><b>' + Hx('SayNoListingFitsTheseFilters', "No {listing} fits these filters") + '</b></div>');
   }
+  narrows('listings', { in: pf.l, redraw: pfListDraw, keys: { q: {}, tag: { says: v => menuSay('ListingsFilters', 'tag') + ': ' + (pf.l.data.listings.flatMap(x => x.tags).find(t => low(t) === v) || v) },
+    genie: { base: () => (pf.l.data ? (pf.l.data.listings.some(x => x.genie) ? 'on' : 'off') : undefined), set: v => { pf.l.genie = v; pf.l.opened = true; }, get: () => pf.l.genie, says: PK_KEYS.genie.says }, pms: { says: PK_KEYS.pms.says },
+    listed: { says: v => menuSay('ListingsFilters', 'listed') + ': ' + menuSay('ListingsListed', v) }, src: { says: v => menuSay('ListingsFilters', 'src') + ': ' + v } } });
   async function pfGenie(handles, on, busy) {
     if (!handles.length) return;
     if (!on && !(await sure(handles.length === 1 ? Tx('SayTurnGenieOffForThisListing3x4j', "Turn {Genie} off for this {listing}?") : Tx('SayTurnGenieOffForListings8o67', "Turn {Genie} off for {} {listings}?", n(handles.length)), Tx('SayTurnOff', "Turn off"), Tx('SayGenieStopsWorkingOnUntilItIsTurnedOnAgain6ath', "{Genie} stops working on {} until it is turned on again.", handles.length === 1 ? Tx('SayIt0208', "it") : Tx('SayThem5n8j', "them"))))) return;

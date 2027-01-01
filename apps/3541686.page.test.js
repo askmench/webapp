@@ -44,11 +44,11 @@ test('a question an agent\'s page brought is put in the box once, and until it i
 });
 
 // Messages with its list on the page, and what is asked of it as a conversation is opened
-function messages({ at = '/messages/@Ana', before = '', list = true, me = { handle: 'me' }, other = false, now = '' } = {}) {
+function messages({ at = '/messages/@Ana', before = '', list = true, me = { handle: 'me' }, other = false, now = '', filtered = false } = {}) {
   const did = [], right = { html: 'what was open', scrollTop: 300, set innerHTML(v) { did.push('column: ' + v); this.html = v; }, get innerHTML() { return this.html; } }, side = { scrollTop: 640 };
   const cols = { classList: { toggle: (k, on) => did.push(k + ' ' + on) }, querySelector: q => q === '.mmain' ? right : q === '.mside' ? side : list ? { set innerHTML(v) { did.push('THE LIST DRAWN'); } } : null };
   const box = { ME: me, SITE: { name: 'Mench' }, W: x => x, Hx: (h, t) => t, Tx: (h, t) => t, empty: (a, b) => a + b, turn: 1, drawnPage: 'messages/@ana', document: { title: '', querySelector: () => cols }, window: { scrollTo: () => did.push('THE PAGE SCROLLED') },
-    msgSide: { at, before, y: 90 }, chatState: { bottom: false }, tabTo: () => other, tabsInto: () => did.push('tabs drawn'), chatKey: a => (a ? a.replace(/^@/, '') : ''), chatHref: k => '/messages/@' + k, beforeAt: () => now, rowMark: () => did.push('marked'), msgRedraw: () => did.push('list read again'), msgNone: () => 'none open',
+    msgSide: { at, before, y: 90 }, chatState: { bottom: false }, tabTo: () => other, inSig: () => (filtered ? 'another list' : undefined), tabsInto: () => did.push('tabs drawn'), chatKey: a => (a ? a.replace(/^@/, '') : ''), chatHref: k => '/messages/@' + k, beforeAt: () => now, rowMark: () => did.push('marked'), msgRedraw: () => did.push('list read again'), msgNone: () => 'none open',
     talkBox: () => right, threadOf: async k => 'talk with ' + k, ready: () => did.push('shown'), watchMore: () => {} };
   vm.createContext(box); vm.runInContext(cut('  function msgOpen(', '  // Messages read again as Mench moves') + ';this.msgOpen = msgOpen;', box);
   return { box, did, right, side, open: arg => box.msgOpen(arg, 1, 'messages/' + (arg || '').toLowerCase()) };
@@ -57,7 +57,7 @@ function messages({ at = '/messages/@Ana', before = '', list = true, me = { hand
 test('another conversation: its row is marked and its column is drawn, and neither the list nor the page moves', async () => {
   const m = messages(); await m.open('@Bo');
   assert.deepStrictEqual(m.did.filter(x => !/pageload/.test(x)), ['marked', 'open true', 'column: talk with Bo', 'shown']); assert.ok(m.did.some(x => /pageload/.test(x)), 'nothing says that it is on its way'); assert.strictEqual(m.side.scrollTop, 640);
-  assert.strictEqual(m.box.drawnPage, 'messages/@bo');
+  assert.strictEqual(m.box.drawnPage, 'messages/@bo'); const back = messages({ filtered: true }); await back.open('@Bo'); assert.ok(back.did.includes('list read again'), 'its address says other filters, by the way back to them');
 });
 
 test('the open one once something was done in it: it stands until it is read again, where it was being read, and the list reads what was done', async () => {

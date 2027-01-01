@@ -110,7 +110,7 @@
       + (r.apps || []).map(x => '<a class="intent sapp" href="' + esc(x.href) + '"><span class="sappic">' + (coverIcon(x.cover, '') || avatar({ cover: x.cover, name: x.name })) + '</span><div><div class="who"><b>' + mark(x.name, words) + '</b><span class="sappsl">/' + mark(x.handle.toLowerCase(), words) + ' · ' + esc(W('apps')) + '</span></div>'
         + (x.about ? '<div class="dim clamp">' + esc(x.about) + '</div>' : '') + '</div></a>').join('')
       + xPage(r, words)
-      + (!r.entities.length && !r.intents.length && !(r.apps || []).length ? empty(Tx('SayNoResults', "No results"), lost ? (lost.found ? Tx('SayIsNotAMarkThatNarrowsASearch2pl4', "{} is not a mark that narrows a search.", esc(lost.mark)) : Tx('SayNamesNothingOnMenchSoThereIsNothingInsideIt8a6i', "{} names nothing on {Mench}, so there is nothing inside it.", (esc(lost.mark + lost.name)))) : Tx('SayNothingMatchesTryFewerOrDifferentWords701d', "Nothing matches “{}”. Try fewer or different words.", t)) : '') + xTail(t, r, xFound(r));
+      + (!r.entities.length && !r.intents.length && !(r.apps || []).length ? fitBox({ words: t, off: 'href="' + urlOf('explore') + '"', more: lost ? (lost.found ? Hx('SayIsNotAMarkThatNarrowsASearch2pl4', "{} is not a mark that narrows a search.", esc(lost.mark)) : Hx('SayNamesNothingOnMenchSoThereIsNothingInsideIt8a6i', "{} names nothing on {Mench}, so there is nothing inside it.", esc(lost.mark + lost.name))) : Hx('SayTryFewerOrDifferentWords4er1', "Try fewer or different words.") }) : '') + xTail(t, r, xFound(r));
   }
   views.explore = async () => {
     const text = searchWords();

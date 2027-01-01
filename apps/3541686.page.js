@@ -8,7 +8,7 @@
   const byLists = w => listsIn().filter(k => w[k]).map(k => k + ':' + w[k]).join();                 // what is chosen of those, as the server is asked it
   const chatState = { key: '', bottom: true, files: [], reply: null, only: '', hold: '',
     state: 'pending', view: 0, ...NARROW, panel: false, pick: false, picked: new Set(), lastPick: '' };      // (only: messages, or actions, alone; hold: the conversation marked unread by hand while it is open, which stays so; view: the number of the view that is open)
-  const chatAfresh = () => { Object.assign(chatState, narrow(), tabAsked(), { panel: false, pick: false, lastPick: '' }); chatState.space = new URLSearchParams(location.search).get('space') || chatState.space; chatState.picked.clear(); };
+  const chatAfresh = () => { Object.assign(chatState, narrow(), tabAsked(), { panel: false, pick: false, lastPick: '' }); narrowTake('messages', true); chatState.picked.clear(); };      // (but for what its address says)
   const ymdOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   // the days the date filter covers, in this reader's clock: [from, to], either one '' for no end
   function inRange() {
@@ -105,7 +105,8 @@
   function sideList() {
     const v = openView(); if (msgSide.rows.size) return '<ul class="chats">' + sideRows() + '</ul>' + sideEnd();
     return v && v.gone ? empty(Tx('SayWhatThisViewShowsIsNotThereAnyMore', "What this view shows is not there any more"), Tx('SayChangeTheViewOrRemoveIt1257', "Change the view, or remove it."))
-      : inFilters() || chatState.source ? empty(Tx('SayNoConversationMatches', "No {conversation} matches"), Tx('SayChangeOrClearTheFiltersAbove0njo', "Change or clear the filters above."))
+      : chatState.source === '~requests' ? fitBox({ on: [[W('MessageRequests'), 'data-chatasks']], all: 'data-chatasks' })
+      : inFilters() ? fitBox({ on: inUse().filter(k => k !== 'group').map(k => [inSaid(k), 'data-inoff="' + k + '"']), all: 'data-inclear' })
       : v ? empty(chatState.state === 'pending' ? Tx('SayNothingIsPendingIn8tii', "Nothing is pending in {}", v.name) : Tx('SayNoConversationMatches', "No {conversation} matches"), Tx('SayWhatBelongsToThisViewComesHereByItself63tb', "What belongs to this view comes here by itself."))
       : chatState.state === 'done' ? empty(Tx('SayNothingDoneYet', "Nothing done yet"), Tx('SayAConversationYouMarkAsDoneIsKeptHere5fzq', "{A conversation} you mark as done is kept here."))
       : chatState.state === 'snoozed' ? empty(Tx('SayNothingIsSnoozed', "Nothing is snoozed"), Tx('SayAConversationYouSnoozeWaitsHereUntilItsTimeC0ioe', "{A conversation} you snooze waits here until its time comes, or until something new happens in it."))
@@ -126,16 +127,22 @@
   const inFields = (choices, now) => choices.filter(x => x.list).map(({ key: k, name, list }) => '<label><span>' + esc(name) + '</span><select class="field" name="' + k + '" data-infilter="' + k + '">'
       + list.map(([v, says, count]) => '<option value="' + esc(v) + '"' + (v === (now[k] || '') ? ' selected' : '') + '>' + esc(says) + (count === undefined ? '' : ' (' + n(count) + ')') + '</option>').join('') + '</select></label>'
       + (k !== 'date' ? '' : '<span class="inbetween"' + (now.date === 'between' ? '' : ' hidden') + '>' + inDay('from', Hx('SayFrom', "From"), now) + inDay('to', Hx('SayTo', "To"), now) + '</span>')).join('');
+  // What the list can be narrowed by as it is open: whom they are with, the kinds of the member's own, then each connection, with how many there are of what is open; the one chosen stays. (How they stand is what the open tab says; a view may be opened on another)
+  function inOffers() {
+    const box = msgSide.box || {}, sources = box.sources || [], many = x => (chatState.state === 'all' ? x.pending + x.done + x.snoozed + x.bare : x[chatState.state]) || 0, kin = menuChoices('MessagesWith').map(e => sources.find(x => x.handle === '~' + e.key)).filter(Boolean);
+    return inChoices({ ...box, sources: [...kin, ...sources.filter(x => !x.kin)].filter(x => many(x) > 0 || x.handle === chatState.source).map(x => ({ ...x, count: many(x) })) }).filter(x => x.key !== 'state' || chatState.view);
+  }
+  // a filter that is on, as its chip says it, and as the red box does where no conversation is left
+  function inSaid(k, choices = inOffers()) {
+    const day = d => (d ? new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '…');
+    return k === 'date' && chatState.date === 'between' ? day(chatState.from) + ' – ' + day(chatState.to) : (k === 'group' ? W('MessagesGroupBy') + ': ' : '') + String((((choices.find(x => x.key === k) || {}).list || []).find(([v]) => v === chatState[k]) || ['', chatState[k]])[1]).trim();
+  }
   // Above the list: the filters, picking many at once, and what is chosen, each a chip that is pressed to let it go
   function sideTools() {
-    const box = msgSide.box || {}, sources = box.sources || [], src = chatState.source, asks = src === '~requests';
+    const box = msgSide.box || {}, asks = chatState.source === '~requests';
     const asksBar = (!box.requests || chatState.view || inFilters()) && !asks ? '' : '<button type="button" class="chatasks" data-chatasks aria-pressed="' + asks + '">' + pic('MessageRequests', 'comment') + '<span>' + (asks ? Hx('SayBackToYourMessages', "Back to your {messages}") : esc(W('MessageRequests'))) + '</span>' + (asks ? '' : '<b>' + box.requests + '</b>') + '</button>';
     if (asks) return asksBar;
-    // whom they are with: the kinds of the member's own, then each connection, with how many there are of what is open; the one chosen stays
-    const many = x => (chatState.state === 'all' ? x.pending + x.done + x.snoozed + x.bare : x[chatState.state]) || 0, kin = menuChoices('MessagesWith').map(e => sources.find(x => x.handle === '~' + e.key)).filter(Boolean);
-    const has = { ...box, sources: [...kin, ...sources.filter(x => !x.kin)].filter(x => many(x) > 0 || x.handle === src).map(x => ({ ...x, count: many(x) })) }, choices = inChoices(has).filter(x => x.key !== 'state' || chatState.view), used = inUse(), f = used.length;      // (how they stand is what the open tab says; a view may be opened on another)
-    const day = d => (d ? new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '…'), called = k => String((((choices.find(x => x.key === k) || {}).list || []).find(([v]) => v === chatState[k]) || ['', chatState[k]])[1]).trim();
-    const said = k => k === 'date' && chatState.date === 'between' ? day(chatState.from) + ' – ' + day(chatState.to) : (k === 'group' ? W('MessagesGroupBy') + ': ' : '') + called(k);
+    const choices = inOffers(), used = inUse(), f = used.length, said = k => inSaid(k, choices);
     const chips = !f ? '' : '<div class="inchips">' + used.map(k => '<button type="button" class="pfchip on" data-inoff="' + k + '" aria-label="' + esc(Tx('SayLetGoOf7tta', "Let go of {}", said(k))) + '"><span>' + esc(said(k)) + '</span>' + icon('times') + '</button>').join('') + (f > 1 ? '<button type="button" class="pfchip clear" data-inclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '')
       + '<span class="hint">' + (box.matching === 1 ? Hx('Say1Conversation755y', "1 {conversation}") : Hx('SayConversations5hwy', "{} {conversations}", n(box.matching || 0))) + '</span></div>';
     const panel = !chatState.panel ? '' : '<div class="inpanel">' + inFields(choices, chatState) + (f ? '<button type="button" class="btn line small" data-viewnew="now">' + icon('plus') + '<span>' + Hx('SayKeepAsAView', "Keep as a view") + '</span></button>' : '') + '</div>';
@@ -207,11 +214,13 @@
   }
   // what stands beside the list while no conversation is open
   const msgNone = () => '<div class="mnone">' + icon('comment') + '<b>' + Hx('SayYourConversations', "Your {conversations}") + '</b><span class="dim">' + Hx('SayOpenOneToSeeAllThatPassedBetweenYouWhatWasSa7kg3', "Open one to see all that passed between you: what was said, and what was done. A lock beside {a message} or an action says who can read it, and an eye who looked at it and when.") + '</span></div>';
+  // The filters stand in its address (page/narrow.js), beside the tab or the view it says: each beyond what the open tab says by itself. One that is a list of entities goes by its number
+  const inNarrows = () => NARROWS.has('messages') || narrows('messages', { in: chatState, redraw: msgRedraw, keys: Object.fromEntries(['state', ...Object.keys(NARROW), ...listsIn()].map(k => [k, { typed: false, base: () => (chatState.view && !openView() ? undefined : plainList()[k] || ''), ...(k === 'state' ? { when: () => !!chatState.view } : {}) }])) });
   // Messages: every conversation in one list, the open one beside it. /messages lists what is pending, ?tab= what is done or snoozed and ?view= a view the member made; /messages/@Ana+@Bo is the
   // conversation with @Ana and @Bo, and /messages/Hashtag one a connection brought in.
   views.messages = async arg => {
     document.title = W('Messages') + ' | ' + SITE.name;
-    if (!ME) return signInFirst();
+    if (!ME) return signInFirst(); inNarrows();
     // two columns, as Tasks: every conversation on the left, the open one beside it (on a phone, one or the other). Opening
     // another conversation draws only the right column again (msgOpen): the list stays as it is, where it is.
     const key = chatKey(arg), at = key ? chatHref(key) : '';
@@ -233,7 +242,7 @@
     const key = chatKey(arg), at = key ? chatHref(key) : '', before = beforeAt(), again = msgSide.at === at, same = again && msgSide.before === before, right = cols.querySelector('.mmain');
     msgSide.at = at; msgSide.before = before; drawnPage = page; document.title = W('Messages') + ' | ' + SITE.name;
     rowMark(); cols.classList.toggle('open', !!key);
-    const other = !key && tabTo(); if (again || other) msgRedraw();
+    const other = !key && tabTo(); if (again || other || msgSide.sig !== inSig()) msgRedraw();      // (another tab, or its address says other filters: by the way back)
     if (!key) {                                                                  // the list alone: on a phone, where it was; asked for once more, or another tab of it, at its top
       if (msgSide.shown !== msgNone()) right.innerHTML = msgSide.main = msgSide.shown = msgNone();
       if (again || other) { cols.querySelector('.mside').scrollTop = 0; tabsInto(); } else if (!talkBox() && msgSide.y) window.scrollTo(0, msgSide.y);

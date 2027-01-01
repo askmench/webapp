@@ -180,10 +180,10 @@
   // What a person types to look for something is in no address: the host writes every address down with all that follows its ?,
   // a phone number or an email as well. A question that carries typed words (q=, find=, name=, look=) sends all of that in a
   // header instead, which no log keeps; the server puts it back before anything reads the address (server.js, x-asked). The
-  // pages of Search and of History keep the words looked for after a #, which no browser sends (typedTo writes them there,
-  // typedAt reads them).
+  // words looked for on a page stand in its address after a #, which no browser sends: #q=beach house (typedTo writes them there,
+  // typedAt reads them; page/narrow.js does both for every page with a search box or filters).
   const question = path => { const i = path.indexOf('?'); return i > 0 && /[?&](q|find|name|look)=[^&]/.test(path) ? [path.slice(0, i), { 'x-asked': path.slice(i + 1) }] : [path, {}]; };
-  const typedAt = () => { const m = /^#q=([\s\S]*)$/.exec(location.hash); try { return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } }, typedTo = words => words ? '#q=' + plainly(words) : '';
+  const typedAt = (k = 'q') => { const m = new RegExp('[#&]' + k + '=([^&]*)').exec(location.hash); try { return m ? decodeURIComponent(m[1]) : ''; } catch (e) { return ''; } }, typedTo = words => words ? '#q=' + plainly(words) : '';
   // An app was loaded: a page arrived at, or a window opened. Written as the member's view of it, each time (View App); what
   // it opened on (an intent, an entity) is a view of that too, once a visit. A visitor's loads are not written: a view has a viewer.
   const appLoaded = (app, on) => { if (ME && app) post('/api/seen', { ...(on || {}), app, load: true }).catch(() => {}); };

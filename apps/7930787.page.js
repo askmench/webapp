@@ -30,8 +30,10 @@
       + (pc.view === 'report' ? pfPill('data-pcorder', esc(W('PaceOrders')), menuPairs('PaceOrders').map(([k, name]) => [k, name]), pc.order || pcFirst('PaceOrders'), pcFirst('PaceOrders')) : '')
       + (pc.view === 'calendar' || pc.view === 'pickup' ? pfPill('data-pcon', esc(menuSay('PaceColumns', 'listing')), [['', Hx('SayAll', "All")], ...pc.data.lines.filter(l => pcFit(l)).map(l => [l.h, esc(l.t)])], '') : '');
   }
-  const pcBody = () => { const lines = pcLines(); return !lines.length ? '<p class="hint pad">' + Hx('SayNoListingFitsTheseFilters', "No {listing} fits these filters") + '</p>' : { calendar: pcCalendar, pickup: pcPickup, suggestions: pcSuggestions }[pc.view] ? { calendar: pcCalendar, pickup: pcPickup, suggestions: pcSuggestions }[pc.view](lines) : pcReport(lines); };
+  const pcBody = () => { const lines = pcLines(); return !lines.length ? nothingFits() || '<p class="hint pad">' + Hx('SayNoListingFitsTheseFilters', "No {listing} fits these filters") + '</p>' : { calendar: pcCalendar, pickup: pcPickup, suggestions: pcSuggestions }[pc.view] ? { calendar: pcCalendar, pickup: pcPickup, suggestions: pcSuggestions }[pc.view](lines) : pcReport(lines); };
   const pcDraw = () => { const put = (at, html) => { const box = document.querySelector(at); if (box) box.innerHTML = html(); }; put('[data-pcviews]', pcViews); put('[data-pcbar]', pcBar); put('[data-pcbody]', pcBody); pcLive(); };
+
+  narrows('pacereport', { in: pc.f, redraw: pcDraw, keys: { q: { in: pc }, genie: { base: 'on', says: PK_KEYS.genie.says }, pms: { base: 'active', says: PK_KEYS.pms.says }, where: { says: v => Tx('SayWhere211s', "Where: {}", v) }, order: { in: pc, wide: null, is: v => !!PCORDER[v] }, days: { in: pc, wide: null, is: v => /^\d{1,3}$/.test(v) } } });
 
   /* ---------- numbers ---------- */
   const pcPct = v => v === null || v === undefined ? '–' : Math.round(v) + '%', pcSum = (list, f) => list.reduce((t, x) => t + (f(x) || 0), 0), pcShare = (a, b) => b ? a / b * 100 : null, pcOne = lines => { const all = new Set(lines.map(l => l.cur).filter(Boolean)); return all.size === 1 ? [...all][0] : ''; };

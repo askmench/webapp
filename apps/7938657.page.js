@@ -3,10 +3,14 @@
      is found by its nickname or its address (page/homepick.js), what is picked from a list by typing, a choice shows its answers side by side, a number is counted up and down, photos are added (apps/12524.page.js), and the
      rest is written in. The list is narrowed by what is typed and by what its lines say, and put in order by a press on a heading; the lists of the other reports are drawn by it as well (sapList) */
   const sapAll = new Map(), sapOf = key => { if (!sapAll.has(key)) sapAll.set(key, { key, space: undefined, given: {}, home: null, to: null, hot: -1, busy: false, data: null, rows: [], more: 0, by: '', down: false, find: '', only: {} }); return sapAll.get(key); };
+  // what narrows such a list, as its address keeps it (page/narrow.js): the words, what its lines say (only=state:Open), and its order. `when`: whether the list is the one on the page, where the page has others
+  const sapKeys = (s, when = () => true) => ({ q: { in: s, as: 'find', when }, only: { when, get: () => Object.entries(s.only).map(([k, v]) => k + ':' + v.replace(/[%:;]/g, encodeURIComponent)).join(';'), set: v => { try { s.only = Object.fromEntries(v.split(';').filter(x => x.includes(':')).map(x => x.split(':').map(decodeURIComponent))); } catch (e) { s.only = {}; } },
+    says: () => Object.entries(s.only).map(([k, v]) => ((s.data.columns.find(c => c.key === k) || {}).name || k) + ': ' + v).join(', ') }, sort: { when, wide: null, get: () => (s.by && s.down ? '-' : '') + s.by, set: v => { s.down = v[0] === '-'; s.by = v.replace(/^-/, ''); } } });
+  const sapAgain = s => { const box = $('saplist'); if (box && s.rows.length) { box.innerHTML = sapList(s); sapSeen(); } };      // the list with its boxes, as they are now
   const sapAt = el => { const b = el && el.closest ? el.closest('.sap[data-sap]') : null; return b ? sapOf(b.dataset.sap) : null; };      // whose something is: its page may stand behind the window of another
   const sapTotal = r => (typeof r.total !== 'number' ? '' : '<b class="hnum"' + (r.parts ? ' title="' + Hx('SayEntitiesAndIntents0m5a', "{} {entities} and {} {intents}", n(r.parts.entities), n(r.parts.intents)) + '"' : '') + '>' + n(r.total) + '</b>');      // how many there are, and of what that is made
   async function saidApp(key) {
-    const s = sapOf(key); document.title = W(key) + ' | ' + SITE.name;
+    const s = sapOf(key); document.title = W(key) + ' | ' + SITE.name; if (!NARROWS.has(key)) narrows(key, { redraw: () => sapAgain(s), keys: sapKeys(s) });
     const r = await get('/api/app/' + key + (repDone() ? '?done=1' : ''));
     if (r && r.signin) return signInFirst(); if (!r || !r.ok) return appHead(key) + empty((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     Object.assign(s, { data: r, rows: r.rows || [], more: r.more || 0 }); const steps = r.form || [], work = r.pending !== undefined; repNamed(key, r.mayFill);
@@ -122,7 +126,7 @@
   }
   function sapTable(s) {
     const cols = s.data.columns, rows = sapRows(s), numeric = c => c.how === 'sum' || c.how === 'number' || c.how === 'money';
-    return (!rows.length ? '<p class="dim sapnone">' + Hx('SayNothingFits4li8', "Nothing fits.") + '</p>' : '<div class="saptw"><table class="ivtab saptab"><thead><tr>' + cols.map(c => '<th scope="col"' + (numeric(c) ? ' class="num"' : '') + (s.by === c.key ? ' aria-sort="' + (s.down ? 'descending' : 'ascending') + '"' : '') + '><button type="button" data-sapsort="' + esc(c.key) + '">' + esc(c.name) + (s.by === c.key ? (s.down ? ' ↓' : ' ↑') : '') + '</button></th>').join('') + '</tr></thead><tbody>'
+    return (!rows.length ? nothingFits() || '<p class="dim sapnone">' + Hx('SayNothingFits4li8', "Nothing fits.") + '</p>' : '<div class="saptw"><table class="ivtab saptab"><thead><tr>' + cols.map(c => '<th scope="col"' + (numeric(c) ? ' class="num"' : '') + (s.by === c.key ? ' aria-sort="' + (s.down ? 'descending' : 'ascending') + '"' : '') + '><button type="button" data-sapsort="' + esc(c.key) + '">' + esc(c.name) + (s.by === c.key ? (s.down ? ' ↓' : ' ↑') : '') + '</button></th>').join('') + '</tr></thead><tbody>'
       + rows.map(r => '<tr>' + cols.map((c, i) => '<td' + (numeric(c) ? ' class="num"' : '') + ' data-how="' + esc(c.how) + '" data-name="' + esc(c.name) + '">' + sapCell(r.cells[i], r, i) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>') + (s.more ? '<p class="sapnone"><button type="button" class="btn small line" data-sapmore>' + esc(W('SeeMore')) + '</button></p>' : '');
   }
   // a table that is wider than its page stands as lines, one thing after the other, as it does on a phone; and as a table again once there is room for one

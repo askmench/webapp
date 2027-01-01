@@ -23,9 +23,11 @@
        head() none()  how high the head is, and what is said where no line is shown
        steps()        { done, back }: what Undo and Redo go through
        words          one, all(k), none, nohit: how the window of a column calls the lines;  app, pic: whose window that is */
-  const gr = { on: null, all: [], rows: [], cols: [], wide: [], left: [], at: null, to: null, open: null, bar: null, drag: null, seen: null, line: new Map(), wides: {}, first: 0, tall: 0, sort: -1, dir: 1 };
+  const gr = { on: null, want: null, all: [], rows: [], cols: [], wide: [], left: [], at: null, to: null, open: null, bar: null, drag: null, seen: null, line: new Map(), wides: {}, first: 0, tall: 0, sort: -1, dir: 1 };
   const grTouch = () => matchMedia('(pointer: coarse)').matches, GR = { LOW: 68, high: () => grTouch() ? 36 : 29, first: () => innerWidth < 690 ? 132 : 200, line: 8, side: 6 };      // LOW: the field, small; line, side: how many lines and columns are drawn beyond what is in sight
   const GR_LOOKS = { now: ' ednow', way: ' edway', off: ' edoff', over: ' edover' }, grTick = v => '<i class="edk' + (v ? ' on' : '') + '" data-edk></i>';      // changed and not saved, on its way, not taken, and longer than it may be
+  // the column a sheet is in the order of, as its address keeps it (page/narrow.js): `-` before it, from the last to the first. Asked for before its columns are there, it waits for them (`want`)
+  const grSort = on => ({ wide: null, get: () => (gr.on === on() && gr.sort >= 0 && gr.all[gr.sort] ? (gr.dir < 0 ? '-' : '') + grKey(gr.all[gr.sort]) : gr.want || ''), set: v => { gr.want = v; } });
   const grKey = c => c.p + c.k, grOne = v => String(v).replace(/\s*\n\s*/g, ' ⏎ ');      // on one line
   // the field and the sheet, as a page puts them among its own. gridOn(sheet) begins it, once they are there
   const grHtml = () => '<div class="edfx none" id="edfield"><div class="edname" id="edname"></div><textarea id="edfx" spellcheck="true" aria-label="' + Hx('SayWhatTheChosenCellHolds', "What the chosen cell holds") + '"></textarea><button type="button" class="edbig" data-edbig></button>'
@@ -182,7 +184,7 @@
   }
   // A sheet begins, once its page is there. What was chosen in it stays chosen where it is the same one (`same`)
   function gridOn(on, same) {
-    const box = $('edbox'), bar = $('edfx'), field = $('edfield'); if (!same) Object.assign(gr, { at: null, to: null, sort: -1, dir: 1 }); gr.on = on; gr.bar = null; gr.wides = { ...((ME.kept || {}).sheet || {}) }; gr.tall = Number((ME.kept || {}).field) || 0; grDraw(); on.did([]);
+    const box = $('edbox'), bar = $('edfx'), field = $('edfield'); if (!same) Object.assign(gr, { at: null, to: null, sort: -1, dir: 1 }); gr.on = on; if (gr.want !== null) { const i = on.all().findIndex(c => grKey(c) === gr.want.replace(/^-/, '')); Object.assign(gr, { sort: i, dir: i >= 0 && gr.want[0] === '-' ? -1 : 1, want: null }); } gr.bar = null; gr.wides = { ...((ME.kept || {}).sheet || {}) }; gr.tall = Number((ME.kept || {}).field) || 0; grDraw(); on.did([]);
     box.addEventListener('scroll', () => grBody(), { passive: true });
     // the mouse chooses as it goes down, and as far as it is dragged; a finger moves the sheet, and chooses as it is lifted
     const spot = e => { const td = e.target.closest('[data-ed]'), tr = td && td.closest('[data-edy]'); return tr ? [Number(tr.dataset.edy), gr.cols.indexOf(Number(td.dataset.ed))] : null; }, under = e => { const el = document.elementFromPoint(e.clientX, e.clientY); return el ? spot({ target: el }) : null; };

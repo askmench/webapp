@@ -11,7 +11,8 @@
   const lbAt = x => (x.kind === 'entity' ? '/@' + esc(x.name) + '?tab=' : '/' + esc(x.name) + '?links=') + encodeURIComponent(x.tab);
   const lbApi = x => '/api/' + x.kind + '/' + encodeURIComponent(x.name) + (x.kind === 'entity' ? '?tab=' : '?links=') + encodeURIComponent(x.tab);
   const lbList = x => chipsOf(x.types, x.only, !x.find ? x.count : (x.types || []).length ? x.types.reduce((all, t) => all + t.count, 0) : x.found, lbAt(x), x.views, typedTo(x.find)) + (x.rows ? x.rows + (x.more ? moreAt(lbApi(x) + (x.only ? '&type=' + x.only : '') + lbAsks(x.kind, x.name, x.tab, x.find) + '&alone=1&before=' + x.more) : '')
-    : '<div class="empty"><b>' + (x.find ? Hx('SayNothingHereMatches8rbs', "Nothing here matches “{}”", esc(x.find)) : Hx('SayNothingHereYet', "Nothing here yet")) + '</b>' + (!x.takes ? '' : x.find ? '<button type="button" class="btn line small" data-lbplus>' + icon('plus') + Hx('SayAdd5ikr', "Add “{}”", esc(x.find)) + '</button>' : Hx('SayPressToAddTheFirst2zd2', "Press + to add the first.")) + '</div>');
+    : x.find ? fitBox({ words: x.find, off: 'data-lbclear', more: x.takes ? '<button type="button" class="btn line small" data-lbplus>' + icon('plus') + Hx('SayAdd5ikr', "Add “{}”", esc(x.find)) + '</button>' : '' })
+    : '<div class="empty"><b>' + Hx('SayNothingHereYet', "Nothing here yet") + '</b>' + (x.takes ? Hx('SayPressToAddTheFirst2zd2', "Press + to add the first.") : '') + '</div>');
   const lbSign = t => '<code>' + esc(t.key) + '</code>';
   function listBar(x) {
     const say = x.takes ? Tx('SaySearchOrAddToIt74ee', "Search {}, or add to it", x.called) : Tx('SaySearch3zk2', "Search {}", x.called), t = x.takes, adds = Tx('SayChooseWhatToAdd', "Choose what to add");

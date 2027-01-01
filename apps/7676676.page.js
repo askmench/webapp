@@ -60,7 +60,7 @@
           + (L ? cols.map(e => ({ holder: '<td class="lc-who">' + who(x) + '</td>', local: '<td class="lc-n">' + num(L.local, L.localExp, L.also, L.city) + '</td>', federal: '<td class="lc-n">' + num(L.fed) + '</td>' })[e.key]).join('')
             : !cols.length ? '' : '<td colspan="' + cols.length + '" class="lc-none ' + x.state + '">' + none(x) + '</td>')
           + x.channels.map(c => lcCell(x, c)).join('') + '</tr>'; }).join('') + '</tbody></table></div>'
-        : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayNoListingFits6r0d', "No {listing} fits.")));
+        : nothingFits() || empty(Tx('SayNothingHere', "Nothing here"), Tx('SayNoListingFits6r0d', "No {listing} fits.")));
   }
   // the map of the license holders: each with the listings they hold a license for
   function lcHolders(r) {
@@ -69,7 +69,7 @@
     const list = [...by.values()].sort((a, b) => b.rows.length - a.rows.length || a.who.name.localeCompare(b.who.name));
     return list.length ? '<ul class="lcholders">' + list.map(t => '<li><div class="lchh"><b>' + esc(t.who.name) + '</b><small>' + esc([t.who.h ? lcKind(t.who.kind) : Tx('SayNotAmongYourStaffAndHomeOwners', "Not among your staff and {home owners}"), t.who.email, t.rows.length === 1 ? Tx('Say1Listing25u1', "1 {listing}") : Tx('SayListings8f6b', "{} {listings}", n(t.rows.length))].filter(Boolean).join(' · ')) + '</small></div><ul>'
       + t.rows.map(x => '<li data-lc="' + esc(x.h) + '" tabindex="0" role="button"><span>' + esc(x.t) + '</span><small>' + esc([x.license.local, x.license.fed].filter(Boolean).join(' · ')) + '</small>' + (x.state === 'ok' ? '' : '<i class="lcst ' + (x.state === 'cityno' ? 'expired' : x.state) + '">' + esc(lcStateSaid(x.state)) + '</i>') + '</li>').join('') + '</ul></li>').join('') + '</ul>'
-      : empty(Tx('SayNoLicenseHolderYet', "No {license} holder yet"), Tx('SayAHolderShowsHereOnceThePMSNamesOneForAListin1fym', "A holder shows here once the {PMS} names one for {a listing}'s {license}."));
+      : nothingFits() || empty(Tx('SayNoLicenseHolderYet', "No {license} holder yet"), Tx('SayAHolderShowsHereOnceThePMSNamesOneForAListin1fym', "A holder shows here once the {PMS} names one for {a listing}'s {license}."));
   }
   // where the licenses come from, and what each connection may do with them
   const lcSaidOf = c => c.perm === 'none' ? Hx('SayDoesNotReadLicensesGiveItsLicensesReadIn5c2z', "{} does not read {licenses}: give its {Licenses} {Read} in {}.", esc('@' + c.conn), '<a class="u" href="' + esc(urlOf('pms')) + '">' + esc(W('PMSImporter')) + '</a>')
@@ -105,6 +105,8 @@
     return appHead('Licenses') + '<div class="pf rt lc">' + lcHead(r) + (r.total ? lcBody(r) : empty(Tx('SayNoListingYet', "No {listing} yet"), Tx('SayLicensesAreShownForTheListingsGenieIsOnForTh6qvc', "{Licenses} are shown for the {listings} {Genie} is on for that are active and listed in the {PMS}."))) + '</div>';
   };
   const lcRedraw = () => { const out = $('lcout'); if (out && lc.data) out.innerHTML = lc.tab === 'holders' ? lcHolders(lc.data) : lcGrid(lc.data); };
+  narrows('licenses', { in: lc, redraw: () => { const box = document.querySelector('.pf.lc'), bar = $('lcout'); if (!box || !bar) return; for (const x of box.querySelectorAll('.lctabs, .pfbarq, #lcout')) x.remove(); box.insertAdjacentHTML('beforeend', lcBody(lc.data)); },
+    keys: { q: {}, show: { says: v => menuSay('LicensesShow', v) }, holders: { get: () => (lc.tab === 'holders' ? '1' : ''), set: v => { lc.tab = v ? 'holders' : 'listings'; }, wide: null } } });
   // while a connection reads the licenses, the page looks again every few seconds, and shows them when it is done
   function lcWatch(r) {
     clearTimeout(lc.poll);

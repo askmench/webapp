@@ -47,6 +47,8 @@
       + '<p class="tmkey">' + key('pending', Hx('SayTheDayItsTaskWasMade', "The day its {task} was made")) + key('working', esc(W('Working'))) + key('finished', esc(W('Finished'))) + key('cancelled', esc(W('Cancelled'))) + key('moved', Hx('SayMovedToThatDay', "Moved to that day")) + key('none', esc(menuSay('CheckoutsShow', 'none'))) + key('pending look', esc(menuSay('CheckoutsShow', 'look'))) + '</p>'
       + '<div id="tmout">' + tmGrid(r) + '</div></div>';
   };
+  narrows('taskmapper', { in: tm, redraw: tmDraw, keys: { q: {}, show: { is: v => !!TM_SHOWS[v], says: v => menuSay('ChannelsFilters', 'state') + ': ' + menuSay('CheckoutsShow', v) }, pms: { base: 'active', says: v => menuSay('ListingsFilters', 'pms') + ': ' + menuSay('ListingsPMSStatus', v) },
+    days: { is: v => /^\d{1,3}$/.test(v), base: () => (tm.data ? tm.data.syncDays : undefined), wide: null } } });
   const tmPills = r => { const of = (but, fit) => r.lines.filter(l => tmFits(l, but) && fit(l)).length, any = () => true;
     return pfPill('data-tmset="show"', esc(menuSay('ChannelsFilters', 'state')), menuPairs('CheckoutsShow', { '': of('show', any), ...Object.fromEntries(Object.entries(TM_SHOWS).map(([k, fit]) => [k, of('show', fit)])) }), tm.show)
       + pfPill('data-tmset="pms"', esc(menuSay('ListingsFilters', 'pms')), menuPairs('ListingsPMSStatus', { '': of('pms', any), active: of('pms', tmOn), inactive: of('pms', l => !!l.off) }).filter(x => x[0] !== 'deleted'), tm.pms, 'active')
@@ -57,7 +59,7 @@
   const tmNamed = x => { const at = x.name[0] === '@'; return x.lost ? '<em class="tmlook" title="' + esc(Tx('SayNothingOnMenchHasThisName7vvo', "Nothing on {Mench} has this name")) + '">' + esc(x.name) + '</em>' : '<a href="/' + esc(at ? x.name : x.name.slice(1)) + '" data-glance="' + esc(x.name) + '">' + (at ? '<span>' + esc(x.name) + '</span>' : tmCut(x.name)) + '</a>'; };
   const TM_SAYS = { intents: '#', entities: '@' };      // the columns before the days, and what the names in each begin with: which of them stand there, and in which order, is Mench's (@CheckoutColumns)
   function tmGrid(r) {
-    const lines = r.lines.map((l, i) => ({ l, i })).filter(x => tmFits(x.l)); if (!lines.length) return empty(Tx('SayNothingHere', "Nothing here"), Tx('SayNoListingFits6r0d', "No {listing} fits."));
+    const lines = r.lines.map((l, i) => ({ l, i })).filter(x => tmFits(x.l)); if (!lines.length) return nothingFits() || empty(Tx('SayNothingHere', "Nothing here"), Tx('SayNoListingFits6r0d', "No {listing} fits."));
     const days = [], says = menuPairs('CheckoutColumns').filter(([k]) => TM_SAYS[k]); for (let d = r.today; d <= r.to; d = pfShift(d, 1)) days.push(d);
     const said = (d, how) => new Date(d + 'T12:00:00').toLocaleDateString(undefined, how), week = d => new Date(d + 'T12:00:00').getDay() % 6 ? '' : ' we', sum = (cells, cls = '') => { const k = tmOwn(cells, false); return '<td class="tmt' + cls + (k ? '' : ' tmz') + '">' + n(k) + '</td>'; };
     const rank = c => c.to ? 2 : !c.task ? 3 : c.is === 'cancelled' ? 1 : 0;      // the task that stands comes before one that was cancelled

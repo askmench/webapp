@@ -4,7 +4,13 @@
      link with ?p=<nickname>, or from a task about that home, once an administrator has set what should be there; they need to read no listing for it. */
   const iv = { data: null, view: 'checks', q: '', stock: '', soon: new Map() };
   const ivAt = () => { const at = (new URLSearchParams(location.search).get('view') || '').toLowerCase(); return (menuChoices('InventoryViews').find(e => e.key === at) || { key: 'checks' }).key; };
+  // (the listings are narrowed by their own filters, and the checks as the list of every report is: sapKeys, apps/7938657.page.js)
+  function ivNarrows() {
+    const s = sapOf('inventory'), at = v => (iv.data && !iv.data.reads ? 'checks' : ivAt()) === v, own = () => at('listings'), checks = sapKeys(s, () => at('checks'));
+    narrows('inventory', { in: iv, redraw: () => (own() ? ivDraw() : sapAgain(s)), keys: { ...checks, q: { get: () => (own() ? iv.q : s.find), set: v => { if (own()) iv.q = v; else s.find = v; }, when: () => !at('items') }, stock: { when: own, is: v => !!IVSTOCK[v], says: v => W('InventoryStock') + ': ' + menuSay('InventoryStock', v) }, genie: { ...PK_KEYS.genie, when: own }, pms: { ...PK_KEYS.pms, when: own } } });
+  }
   views.inventory = async () => {      // (as an administrator sees it, and as whoever only checks: then the checks alone)
+    if (!NARROWS.has('inventory')) ivNarrows();
     document.title = W('Inventory') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
     pk.arb = ''; const r = await get('/api/inventory');      // (the filters every list of listings shares, but for the one of Arbitrage)
@@ -35,7 +41,7 @@
   const ivBar = () => { const all = iv.data.homes; return pfPill('data-ivstock', esc(W('InventoryStock')), menuPairs('InventoryStock', Object.fromEntries(['', ...Object.keys(IVSTOCK)].map(k => [k, all.filter(x => pkFit(x) && ivStock(x, k)).length]))), iv.stock) + pkBar(all.filter(x => ivStock(x, iv.stock)), ['genie', 'pms']); };
   function ivRows() {
     const all = iv.data.homes.filter(x => pkFit(x) && ivStock(x, iv.stock) && ivFinds(x)), has = all.filter(x => x.items.length), bare = all.filter(x => !x.items.length);
-    if (!all.length) return '<p class="hint pad">' + Hx('SayNoListingFitsTheseFilters', "No {listing} fits these filters") + '</p>';
+    if (!all.length) return nothingFits() || '<p class="hint pad">' + Hx('SayNoListingFitsTheseFilters', "No {listing} fits these filters") + '</p>';
     return (has.length ? '<ul class="ivl">' + has.map(ivRow).join('') + '</ul>' : '<div class="empty"><b>' + Hx('SayNothingIsKeptTrackOfYet', "Nothing is kept track of yet") + '</b>' + (iv.data.may ? Hx('SayPressNewItemNameItSuchAsBathTowelsAndChooseT3czo', "Press New item, name it, such as Bath towels, and choose the {listings} that have it. Then say how many there are, or ask somebody to check.") : Hx('SayWhoeverRunsTheSpaceChoosesTheItemsToKeepTrac9y0h', "Whoever runs the {space} chooses the items to keep track of.")) + '</div>')
       + (bare.length ? '<h3 class="exh">' + esc(menuSay('InventoryStock', 'none')) + ' <small>' + n(bare.length) + '</small></h3><ul class="ivl">' + bare.map(ivRow).join('') + '</ul>' : '');
   }

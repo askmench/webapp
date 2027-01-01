@@ -58,7 +58,7 @@
     const part = k => { const of = homes.get(k), s = spaces.get(k) || (of[0].space || {}), on = of.filter(g => !old(g)).sort((a, b) => ORDER.indexOf(a.pace) - ORDER.indexOf(b.pace) || String(a.due || '9').localeCompare(String(b.due || '9'))), rest = of.filter(old), far = of.filter(g => !g.out);
       return '<section class="glg">' + (keys.length > 1 || !k ? '<h2>' + (k ? avatar(s, 's sq') + '<a data-keep href="' + esc(glAt({ space: s.handle })) + '">' + esc(s.name || s.handle) + '</a>' : icon('lock') + '<span>' + Hx('SayOnlyYou', "Only you") + '</span>') + (far.length ? '<small>' + glPart(glMean(far.map(g => g.far))) + '</small>' : '') + '</h2>' : '')
         + cards(on) + (rest.length ? (on.length && !how ? '<details><summary>' + (rest.length === 1 ? Hx('Say1GoalThatIsOver60lw', "1 {goal} that is over") : Hx('SayGoalsThatAreOver6g06', "{} {goals} that are over", n(rest.length))) + '</summary>' + cards(rest) + '</details>' : cards(rest)) : '') + '</section>'; };
-    return glTop(all) + (shown.length ? keys.map(part).join('') : '<p class="hint pad glnone">' + Hx('SayNoGoalHere38wq', "No {goal} here. {}", '<a class="u" data-keep href="' + esc(glAt({ by: '', how: '' })) + '">' + Hx('SayShowAllOfThem', "Show all of them") + '</a>') + '</p>');
+    return glTop(all) + (shown.length ? keys.map(part).join('') : fitBox({ on: [...(by ? [[glQuarterSay(by), 'href="' + esc(glAt({ by: '' })) + '" data-keep']] : []), ...(how ? [[menuSay('GoalPaces', how), 'href="' + esc(glAt({ how: '' })) + '" data-keep']] : [])], all: 'href="' + esc(glAt({ by: '', how: '' })) + '" data-keep' }));
   }
   // Drawn anew, it keeps what somebody types, and where they are
   function glDraw() {

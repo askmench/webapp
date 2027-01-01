@@ -10,6 +10,7 @@
   const exTree = part => { const all = ex.asks || [], at = ex.to && ex.to.space ? all.filter(f => f.kept.includes(ex.to.space.handle)) : all, said = (at.length ? at : all).map(f => f[part]).filter(Boolean); return said.length && said.every(q => q.t === said[0].t) ? said[0] : null; };
   const exAsk = (part, own) => { const q = exTree(part); return q ? esc(q.t) : own; }, exSays = (part, own) => { const q = exTree(part); return q && q.about ? sapText(q.about) : own; }, exHowMuch = () => exAsk('amount', Hx('SayAmount', "Amount"));
   views.expenses = async () => {
+    if (!NARROWS.has('expenses')) { const s = sapOf('expenses'); narrows('expenses', { redraw: () => sapAgain(s), keys: sapKeys(s) }); }
     document.title = W('Expenses') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
     const r = await get('/api/expenses' + (repDone() ? '?done=1' : ''));

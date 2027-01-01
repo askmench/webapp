@@ -22,7 +22,7 @@
     if (kind === 'date' || kind === 'stay') return v.mode === 'between' ? pfDay(v.a) + ' – ' + pfDay(v.b) : v.mode === 'before' ? Tx('SayBefore0goh', "before {}", pfDay(v.a)) : v.mode === 'after' ? Tx('SayAfter5eut', "after {}", pfDay(v.a)) : pfrDayWord(v.a);
     if (k === 'status') return v === 'all' ? Tx('SayEveryStatus', "Every status") : v;
     if (k === 'channel') return v;
-    if (k === 'listing') return v.name || v.h;
+    if (k === 'listing') return v.name || (((pf.r.last || {}).places || []).find(p => p.h === v.h) || {}).t || v.h;
     const num = x => k === 'price' ? n(Number(x)) : n(Number(x));
     const words = v.mode === 'is' ? num(v.a) : v.mode === 'min' ? Tx('SayOrMore9e0l', "{} or more", num(v.a)) : v.mode === 'max' ? Tx('SayOrLess9199', "{} or less", num(v.a)) : num(v.a) + ' – ' + num(v.b);
     return k === 'price' ? words + ' · ' + (v.per === 'night' ? Tx('SayANight', "A night") : v.per === 'payout' ? Tx('SayThePayout', "The payout") : Tx('SayTheWholeStay', "The whole stay")).toLowerCase() : words;
@@ -35,13 +35,26 @@
       booked: dates(f.booked), nights: count(f.nights), guests: count(f.guests), min: p.mode === 'min' || p.mode === 'between' ? p.a : '', max: p.mode === 'max' ? p.a : p.mode === 'between' ? p.b : '', per: p.per || 'total',
       sort: s.sort }).filter(([, v]) => v !== '' && v !== undefined)).toString();
   };
+  /* What narrows the list stands in its address (page/narrow.js). A day or a number by itself; `a..b` between two; `..a` before a day or at most; `a..` after a day or at least; and of a price, what it is a price of. It opens on today's
+     check-ins, which the address leaves out; with no day of check-in asked for it says `all`. Which statuses are shown is said where one was chosen, and in the red box where somebody looks for words: the booked ones alone are searched. */
+  const pfrWrites = v => (!v ? '' : { on: v.a, is: v.a, before: '..' + v.a, max: '..' + v.a, after: v.a + '..', min: v.a + '..', between: v.a + '..' + v.b }[v.mode] + (v.per && v.per !== 'total' ? '-' + v.per : ''));
+  function pfrReads(k, said) {
+    const days = ['date', 'stay'].includes(PFR_KIND[k]), price = PFR_KIND[k] === 'price', [v, per] = price ? said.split('-') : [said], at = v.indexOf('..'), a = at < 0 ? v : v.slice(0, at), b = at < 0 ? '' : v.slice(at + 2);
+    if (!(a || b) || (price && at < 0) || [a, b].some(x => x && !(days ? /^\d{4}-\d\d-\d\d$/ : /^\d+(\.\d+)?$/).test(x))) return null;
+    return { mode: at < 0 ? (days ? 'on' : 'is') : a && b ? 'between' : a ? (days ? 'after' : 'min') : days ? 'before' : 'max', a: a || b, ...(a && b ? { b } : {}), ...(price ? { per: ['night', 'payout'].includes(per) ? per : 'total' } : {}) };
+  }
+  const pfrPut = (k, v) => { if (v) pf.r.f[k] = v; else delete pf.r.f[k]; }, pfrOf = k => ({ says: v => menuSay('ReservationsFilters', k) + ': ' + (k === 'status' && v === 'booked' ? menuSay('ReservationsStatuses', v) : pfrSays(k, pf.r.f[k])), ...(PFR_KIND[k] !== 'pick' ? { get: () => pfrWrites(pf.r.f[k]), set: v => pfrPut(k, pfrReads(k, v)), is: v => !!pfrReads(k, v) }
+    : k === 'listing' ? { get: () => (pf.r.f.listing || {}).h || '', set: v => pfrPut(k, v && { h: v, name: '' }) } : { get: () => pf.r.f[k] || '', set: v => pfrPut(k, v) }) });
+  narrows('reservations', { in: pf.r, redraw: () => pfResRedraw(), keys: { q: {}, ...Object.fromEntries(Object.keys(PFR_KIND).map(k => [k, pfrOf(k)])), sort: { wide: null, is: v => !!menuEntry('ReservationsOrder', v) },
+    in: { ...pfrOf('in'), get: () => pfrWrites(pf.r.f.in) || 'all', is: v => v === 'all' || !!pfrReads('in', v), base: pfToday, wide: 'all' },
+    status: { ...pfrOf('status'), get: () => pf.r.f.status || 'booked', set: v => pfrPut('status', v === 'booked' ? '' : v), base: 'booked', wide: 'all', when: () => !!(pf.r.f.status || pf.r.q.trim()) } } });
   views.reservations = async () => {
     document.title = W('Reservations') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
     // the address the calendar had while it was drawn in the list's place
     if (new URLSearchParams(location.search).get('view') === 'multi') { history.replaceState(null, '', urlOf('multicalendar')); return render(); }
-    // it opens on the list of today's check-ins; a listing's window that asks for its bookings keeps its own filter
-    if (pf.r.keep) pf.r.keep = false;
+    // it opens on the list of today's check-ins, unless its address says what it is narrowed to; a listing's window that asks for its bookings keeps its own filter
+    if (pf.r.keep || narrowTold('reservations')) pf.r.keep = false;
     else Object.assign(pf.r, { q: '', sort: '', f: { in: { mode: 'on', a: pfToday() } } });
     const r = await get('/api/reservations?' + pfResQuery());
     if (r && r.loading) return pfLoading('Reservations', 'reservations', r);
@@ -136,7 +149,7 @@
     // the orders are Mench's (@ReservationsOrder, apps/7748583.js): each choice under its own name, in the order of the menu's followers
     const order = '<select class="field" data-pfrsort aria-label="' + esc(W('ReservationsOrder')) + '">' + menuChoices('ReservationsOrder').map(e => opt(e.key, esc(e.name))).join('') + '</select>';
     return '<div class="pfrhead">' + pfResSums(r) + order + '</div>' + (pf.r.rows.length ? '<ul class="pfrs">' + pf.r.rows.map(b => pfResRow(b)).join('') + '</ul>' + (r.more ? '<p class="pfmore"><button type="button" class="btn small line" data-pfrmore>' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
-      : '<div class="empty"><b>' + Hx('SayNoReservationFitsTheseFilters', "No {reservation} fits these filters") + '</b></div>');
+      : nothingFits('reservations') || '<div class="empty"><b>' + Hx('SayNoReservationsYet', "No {reservations} yet") + '</b></div>');
   }
   // the calendar: a row for each listing, a column for each day, each booking a bar from its check-in to its check-out.
   // `st` is the state of whoever draws it, and `k` what its buttons are called by (apps/7664904.page.js)

@@ -7,7 +7,7 @@
   const pfUnits = c => c === 1 ? Tx('Say1Unit69w2', "1 unit") : Tx('SayUnits0xo1', "{} units", n(c));      // how many units a multi-unit has
   const pf = {
     l: { data: null, q: '', tag: '', genie: '', src: '', pms: '', listed: '' },
-    p: { q: '', kind: '', views: {}, source: '', rows: [], total: 0, more: false, skip: 0, seq: 0, sources: [], gn: { on: 0, off: 0 }, bulk: { on: 0, off: 0 }, can: false },
+    p: { q: '', kind: '', views: {}, first: {}, source: '', rows: [], total: 0, more: false, skip: 0, seq: 0, sources: [], gn: { on: 0, off: 0 }, bulk: { on: 0, off: 0 }, can: false },
     r: { q: '', f: {}, sort: '', rows: [], skip: 0, seq: 0 }
   };
   const PF_KIND = { Guests: 'user', TeamUsers: 'id-badge', HomeOwners: 'house-user' };
@@ -40,6 +40,8 @@
      stands first there, and begins with all of them each time. The number beside a choice is how many
      of `all` it would leave, the other filter as it is */
   const pk = { arb: '', genie: 'on', pms: '' }, PK = { arb: x => x.on ? 'on' : 'off', genie: x => x.off ? 'off' : 'on', pms: x => x.inactive ? 'inactive' : 'active' };
+  // (the two as an address keeps them, and as they are said where nothing fits: page/narrow.js)
+  const PK_KEYS = { genie: { in: pk, base: 'on', is: v => ['on', 'off'].includes(v), says: v => menuSay('ListingsFilters', 'genie') + ': ' + menuSay('ListingsGenieStatus', v) }, pms: { in: pk, is: v => ['active', 'inactive'].includes(v), says: v => menuSay('ListingsFilters', 'pms') + ': ' + menuSay('ListingsPMSStatus', v) } };
   const pkFit = (x, but = '') => Object.keys(PK).every(k => k === but || !pk[k] || pk[k] === PK[k](x));
   const pkBar = (all, keys) => keys.map(k => pfPill('data-pk="' + k + '"', esc(k === 'arb' ? W('ArbitrageStatus') : menuSay('ListingsFilters', k)), menuPairs({ arb: 'ArbitrageStatus', genie: 'ListingsGenieStatus', pms: 'ListingsPMSStatus' }[k], { '': all.filter(x => pkFit(x, k)).length, ...Object.fromEntries(['on', 'off', 'active', 'inactive'].map(v => [v, all.filter(x => pkFit(x, k) && PK[k](x) === v).length])) }).filter(o => o[0] !== 'deleted'), pk[k])).join('');
   // the filters of a window: `draw` shows its list again. What is looked for is nothing to save, so the window does not hear of it

@@ -127,6 +127,7 @@ follows is only which rules there are, so that you know what to look for:
 | what is kept, sent or shown of a person | `#KeepThePrivacyPolicyTrue` |
 | what a page shows or does | `#ChangeAPageInItsPart` |
 | a link to an app, or an app opened on something | `#WriteAnAddressByItsApp` |
+| a search box, a filter, or a list that can come out empty | `#KeepASearchInTheAddress` |
 | a window over the page | `#OpenAWindowOverAPage` |
 | an app whose code is in a file several apps share | `#MoveAnAppOutOfTheSharedFiles` |
 | a file that begins with `// @ts-check` | `#SayTheTypesOfAFile` |

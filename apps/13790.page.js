@@ -22,8 +22,9 @@
     says: (r, i) => { const c = sheet.cols[i]; return [c.options && c.may ? Tx('SayPressItAgainToChoose', "Press it again to choose") : '']; }, opens: s => !!s.c.options && (sheetPick(s), true),
     line: r => '<a href="/@' + esc(r.handle) + '" tabindex="-1">' + avatar(r, 'xs') + ' <span>' + esc(r.name) + '</span></a>', kind: () => '', corner: () => '<span>' + n(gr.rows.length) + ' ' + (gr.rows.length === 1 ? Hx('SayMember1l2l', "{member}") : Hx('SayMembers4jv2', "{members}")) + '</span>',
     head: () => sheet.cols.some(c => c.is === 'marks') ? 154 : 52, called: c => (isEmoji(c.cover) ? esc(c.cover) + ' ' : '') + esc(c.name) + ' <small>' + n(c.sum !== undefined ? c.sum : c.count) + '</small>', about: c => c.name + (c.kind === 'intent' ? ' (#' + c.hashtag + ')' : ' (@' + c.handle + ')') + ': ' + (c.sum !== undefined ? n(c.sum) + ' ' + Tx('SayInAll35n7', "in all") : n(c.count) + ' ' + Tx('SayOf8utm', " of {}", n(sheet.data.count))),
-    none: () => empty(Tx('SayNothingHere', "Nothing here"), Tx('SayNobodyHereFitsThoseWords', "Nobody here fits those words")),
+    none: () => nothingFits() || empty(Tx('SayNothingHere', "Nothing here"), Tx('SayNobodyHereFitsThoseWords', "Nobody here fits those words")),
     words: { title: () => W('sheet'), one: () => Tx('SayOnTheLineShown', "On the line shown"), all: k => Tx('SayOnAllLinesShown7f4e', "On all {} lines shown", k), none: () => Tx('SayNoLineShownCanBeChangedHere6e47', "No line shown can be changed here."), nohit: () => Tx('SayNoLineShownSaysThat', "No line shown says that"), lost: (k, one) => one === 1 ? Tx('Say1LineFitsNobodyHere76hz', "1 line fits nobody here") : Tx('SayLinesFitNobodyHere6n8s', "{} lines fit nobody here", k) } };
+  narrows('sheet', { in: sheet, redraw: grDraw, keys: { q: {}, sort: grSort(() => sheetGrid) } });
   function sheetTake(s) { sheet.data = s; sheet.cols = s.columns.map(c => ({ ...c, k: c.key, p: '', e: c.key.slice(1), name: c.kind === 'intent' ? c.title : c.name, is: c.is || 'words' })); }
   // what may be done with the sheet, and whether all that was changed is on Mench
   function sheetBar() {
@@ -51,7 +52,7 @@
     if (!s || s.locked) sheet.data = null;
     if (!s) return head(W('sheet'), true) + empty(Tx('SayDoesNotExist966y', "#{} does not exist", (tag || '')), Tx('SayTheHashtagMayHaveBeenRenamedOrRemoved8rf5', "The {hashtag} may have been renamed or removed."));
     if (s.locked) return head(W('sheet'), true) + '<div class="empty">' + icon('lock') + '<b>' + Hx('SayASheetIsForTheIntentsAuthor6yfo', "{A sheet} is for the {intent}'s author") + '</b>' + (ME ? Hx('SayItListsTheMembersOfAnIntentWithWhatEachOfThe0av6', "It lists the {members} of {an intent} with what each of them answered, so only its author and {administrators} may open it.") : Hx('SaySignInAsItsAuthorToOpenIt8fo8', "Sign in as its author to open it.")) + '</div>';
-    const same = !!sheet.data && sheet.data.hashtag === s.hashtag; if (!same) Object.assign(sheet, { q: '', steps: { done: [], back: [] }, now: new Map(), told: false }); sheetTake(s);
+    const same = !!sheet.data && sheet.data.hashtag === s.hashtag; if (!same) Object.assign(sheet, { q: typedAt(), steps: { done: [], back: [] }, now: new Map(), told: false }); sheetTake(s);
     document.title = W('sheet') + ': ' + s.title + ' | ' + SITE.name;
     const h = s.hidden, notes = [
       s.capped ? Tx('SayOnlyTheLatestMembersAreListed5tu0', "Only the latest {} {members} are listed.", n(s.count)) : '',

@@ -17,11 +17,18 @@
     return appHead('People') + '<div class="pf"><div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input type="search" id="pfpq" class="field" placeholder="' + Hx('SaySearchByNameEmailOrPhone2ivn', "Search by name, email or phone") + '" aria-label="' + Hx('SaySearchThePeople', "Search the people") + '" autocomplete="off"></div>'
       + '<div id="pfpline">' + line + '</div></div><div id="pfplist">' + list + '</div></div>';
   }
+  // What narrows a tab stands in its address (page/narrow.js). Whether Genie is on for them is chosen in each tab by itself, and begins as the server said it the first time (`first`)
+  const pfpLeads = () => partAt('people') === 'Leads';
+  narrows('people', { in: pf.p, redraw: () => pfPeopleLoad(false), keys: { q: {},
+    genie: { get: () => pf.p.views[partAt('people')] || '', set: v => { pf.p.views[partAt('people')] = v; }, base: () => pf.p.first[partAt('people')], wide: 'all', when: () => PFP_SWITCHED.includes(partAt('people')), is: v => ['all', 'on', 'off'].includes(v), says: v => menuSay('PeopleFilters', 'genie') + ': ' + menuSay('PeopleGenieStatus', v) },
+    source: { when: () => !pfpLeads(), says: v => menuSay('PeopleFilters', 'source') + ': ' + ((pf.p.sources.find(c => c.handle === v) || {}).name || v) },
+    kind: { get: () => pl.kind, set: v => { pl.kind = v; }, when: pfpLeads, is: v => !!menuEntry('LeadKinds', v), says: v => plKind(v) },
+    stage: { get: () => pl.stage, set: v => { pl.stage = v; }, base: 'open', wide: 'all', when: pfpLeads, is: v => !!(menuEntry('LeadsShown', v) || menuEntry('LeadStages', v)), says: v => Tx('SayStage', "Stage") + ': ' + (menuSay('LeadsShown', v) || menuSay('LeadStages', v)) } } });
   const pfPeopleUrl = skip => '/api/people?q=' + encodeURIComponent(pf.p.q) + '&kind=' + encodeURIComponent(pf.p.kind) + '&views=' + encodeURIComponent(pfPeopleViews()) + '&source=' + encodeURIComponent(pf.p.source) + '&skip=' + skip;
   const pfPeopleViews = () => Object.entries(pf.p.views).map(([k, v]) => k + ':' + v).join(',');
   // (which of a tab's people are shown is the server's to say the first time; from then on it stays as it was, whatever is switched)
   const pfPeopleTake = (r, more, skip) => { for (const k of r.kinds) partNums[k.kind] = k.n;
-    Object.assign(pf.p, { rows: more ? [...pf.p.rows, ...r.rows] : r.rows, total: r.total, more: r.more, skip, sources: r.sources || [], gn: r.genie || { on: 0, off: 0 }, view: r.view || '', bulk: r.bulk || { on: 0, off: 0 }, can: !!r.can }); if (PFP_SWITCHED.includes(pf.p.kind)) pf.p.views[pf.p.kind] = r.view || 'all'; };
+    Object.assign(pf.p, { rows: more ? [...pf.p.rows, ...r.rows] : r.rows, total: r.total, more: r.more, skip, sources: r.sources || [], gn: r.genie || { on: 0, off: 0 }, view: r.view || '', bulk: r.bulk || { on: 0, off: 0 }, can: !!r.can }); if (PFP_SWITCHED.includes(pf.p.kind)) { if (!pf.p.views[pf.p.kind]) pf.p.first[pf.p.kind] = r.view || 'all'; pf.p.views[pf.p.kind] = r.view || 'all'; } };
   // how many each tab holds, where Projects is the one that is open and nobody read the people yet (partsDrawn, page/menucount.js), or Leads: asked for past the last of them, so none of them is sent
   async function pfPeopleNums(tries = 0) {
     const r = await ask(pfPeopleUrl(1e6)); if (r && r.loading && tries < 20) { await new Promise(done => setTimeout(done, 1500)); return pfPeopleNums(tries + 1); }
@@ -53,9 +60,9 @@
   const pfMate = () => pf.p.kind === 'TeamUsers' && given('MayAddTeammates') ? '<button type="button" class="btn small" data-pfmate>' + icon('user-plus') + '<span>' + Hx('SayNewTeammate', "New {teammate}") + '</span></button>' : '';
   function pfPeopleList() {
     const s = pf.p;
-    if (!s.rows.length) { const asked = s.q || s.view || s.source, there = asked ? menuChoices(TABS.people).filter(e => partNums[e.key] > 0) : [];      // the tabs where somebody fits it
-      return '<div class="empty"><b>' + (asked ? there.length ? Hx('SayNobodyHereFitsThatSearch', "Nobody here fits that search") : Hx('SayNobodyFitsThatSearch', "Nobody fits that search") : Hx('SayNobodyHereYet', "Nobody here yet")) + '</b>'
-        + pfMate() + (there.length ? '<span class="pfthere">' + there.map(e => '<a data-keep class="btn small line" href="' + partUrl('people', e) + '">' + esc(e.name) + ' <i>' + n(partNums[e.key]) + '</i></a>').join('') + '</span>' : '') + '</div>'; }
+    if (!s.rows.length) { const there = s.q || s.source ? menuChoices(TABS.people).filter(e => partNums[e.key] > 0) : [];      // the tabs where somebody fits it
+      const none = nothingFits('people', there.length ? '<span class="pfthere">' + Hx('SayFoundInAnotherTab0seq', "Found in another tab:") + there.map(e => '<a data-keep class="btn small line" href="' + partUrl('people', e) + '">' + esc(e.name) + ' <i>' + n(partNums[e.key]) + '</i></a>').join('') + '</span>' : '');
+      return none ? none + '<p class="pfmore">' + pfMate() + '</p>' : '<div class="empty"><b>' + Hx('SayNobodyHereYet', "Nobody here yet") + '</b>' + pfMate() + '</div>'; }
     const says = PFP_GENIE();
     const bulk = s.can && (s.bulk.on || s.bulk.off) ? '<span class="pfpbulk">' + '<button type="button" class="btn small" data-pfpbulk="on"' + (s.bulk.on ? '' : ' disabled') + '>' + pic('GenieUserActivated', 'user-check') + '<span>' + Hx('SayTurnGenieOnFor48ly', "Turn {Genie} on for {}", n(s.bulk.on)) + '</span></button>'
       + '<button type="button" class="btn small line" data-pfpbulk="off"' + (s.bulk.off ? '' : ' disabled') + '><span>' + Hx('SayTurnGenieOffFor60v7', "Turn {Genie} off for {}", n(s.bulk.off)) + '</span></button></span>' : '';

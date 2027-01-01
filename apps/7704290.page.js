@@ -119,17 +119,18 @@
   /* The skills of one app, on its page: what the reader has of them besides, then its own, by name, as far as they are scrolled. A box looks among them where there are many. (The loops that work on it stand above, each with its times) */
   const skMine = { app: '', q: '', own: [], wait: 0 };
   function skOfApp(r, start) {
-    const skills = r.with.filter(x => !skIsLoop(x)), many = (r.app.skills || 0) + skills.length; if (!many) return ''; const acts = new Map((r.acts || []).filter(a => a.tag).map(a => [a.tag, a])); Object.assign(skMine, { app: r.app.handle, q: '', own: skills.map(x => ({ ...x, yes: (acts.get(x.tag) || {}).changes })) });
-    for (const x of skMine.own) x.find = low([x.name, x.tag, x.about].join(' ')); if (r.app.skills && ME) start.push(() => { skAsk({ app: skMine.app }).then(skMineDraw); if (location.hash === '#skills') { const at = $('skills'); if (at) at.scrollIntoView(); } });
-    return '<div id="skills">' + (many > 12 ? '<div class="cnbar"><label class="appqin">' + pic('Search', 'search') + '<input id="skmq" type="search" placeholder="' + Hx('SaySearchTheSkillsOf5q59', "Search the {skills} of {}", esc(stName(r.app))) + '" aria-label="' + Hx('SaySearchTheSkillsOf5q59', "Search the {skills} of {}", esc(stName(r.app))) + '" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>' : '') + '<div id="skmine">' + skMineBody() + '</div></div>';
+    const skills = r.with.filter(x => !skIsLoop(x)), many = (r.app.skills || 0) + skills.length; if (!many) return ''; const acts = new Map((r.acts || []).filter(a => a.tag).map(a => [a.tag, a])); Object.assign(skMine, { app: r.app.handle, q: many > 12 ? typedAt() : '', own: skills.map(x => ({ ...x, yes: (acts.get(x.tag) || {}).changes })) });
+    for (const x of skMine.own) x.find = low([x.name, x.tag, x.about].join(' ')); if (r.app.skills && ME) start.push(() => { skMineAsk(); if (location.hash === '#skills') { const at = $('skills'); if (at) at.scrollIntoView(); } });
+    return '<div id="skills">' + (many > 12 ? '<div class="cnbar"><label class="appqin">' + pic('Search', 'search') + '<input id="skmq" type="search" value="' + esc(skMine.q) + '" placeholder="' + Hx('SaySearchTheSkillsOf5q59', "Search the {skills} of {}", esc(stName(r.app))) + '" aria-label="' + Hx('SaySearchTheSkillsOf5q59', "Search the {skills} of {}", esc(stName(r.app))) + '" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>' : '') + '<div id="skmine">' + skMineBody() + '</div></div>';
   }
   function skMineBody() {
     const words = low(skMine.q).trim().split(/\s+/).filter(Boolean), typed = words.filter(w => w.length > 1), what = { app: skMine.app, ...(typed.length ? { q: typed.join(' ') } : {}) }, got = skGot.get(skKey(what)), own = skMine.own.filter(x => stFits(x, words)), app = appShelf.get(low(skMine.app));
     if (!ME) return '<p class="hint pad"><a class="u" href="' + esc(loginFor()) + '">' + esc(W('login')) + '</a></p>';
-    return (own.length || (got && got.rows.length) ? skLines([...own, ...(got ? got.rows : [])]) : '') + (!got ? (app && !app.skills ? '' : skWait()) : got.busy && !got.rows.length ? skWait() : got.more ? skMore(what, got) : !own.length && !got.rows.length ? '<p class="appnone dim">' + Hx('SayNoSkillHoldsThoseWords121o', "No {skill} holds those words.") + '</p>' : '');
+    return (own.length || (got && got.rows.length) ? skLines([...own, ...(got ? got.rows : [])]) : '') + (!got ? (app && !app.skills ? '' : skWait()) : got.busy && !got.rows.length ? skWait() : got.more ? skMore(what, got) : !own.length && !got.rows.length ? nothingFits() : '');
   }
   function skMineDraw() { const at = $('skmine'); if (at) stPut(at, skMineBody()); }
-  document.addEventListener('input', e => { if (e.target.id !== 'skmq') return; skMine.q = e.target.value; skMineDraw(); clearTimeout(skMine.wait); skMine.wait = setTimeout(async () => { const q = low(skMine.q).trim().split(/\s+/).filter(w => w.length > 1).join(' '); await skAsk({ app: skMine.app, ...(q ? { q } : {}) }); skMineDraw(); }, 220); });
+  async function skMineAsk() { const q = low(skMine.q).trim().split(/\s+/).filter(w => w.length > 1).join(' '); await skAsk({ app: skMine.app, ...(q ? { q } : {}) }); skMineDraw(); }
+  document.addEventListener('input', e => { if (e.target.id !== 'skmq') return; skMine.q = e.target.value; skMineDraw(); clearTimeout(skMine.wait); skMine.wait = setTimeout(skMineAsk, 220); });
 
   /* ---------- what waits for a yes ---------- */
   /* Whole, since it is read to be approved: its name, when it applies, what is said or done, of a loop when it runs and as whom, who wrote it, and for which space or app. Whoever runs that says yes or no to it here, to the words that stand here */

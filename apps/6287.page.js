@@ -8,7 +8,7 @@
        its category     of a connector or an agent the group it is in, of an app its kind; of a skill or a loop that of the connector or the app it is for, or the space it belongs to. First stand the industries (@AppIndustries), such as
                         hospitality: each holds categories and single ones of any kind, so it goes from tab to tab with its reader
        what is typed    in the names and the descriptions
-     The first two stand in the address (?status=, ?category=).
+     All three stand in the address: ?status= and ?category=, which this page says itself, and what is typed after the # (page/narrow.js).
 
      A list begins with what its reader uses, and goes on by itself as it is scrolled. There are thousands of connectors: they are read at once, in few words, and drawn some at a time. Of the skills there may be a hundred thousand: of
      those of the connectors only what is looked at is asked for. A square opens the app it is, or the page of its connector or its agent here (/marketplace/@Handle), which the small i of an app leads to: the same facts of each
@@ -110,12 +110,12 @@
   }
   // Nothing of it: what would be there, and where else what is typed is found
   function stNone(part) {
-    const words = stWords(), others = partsOf('apps').filter(e => e.key !== part && partNums[e.key]);
-    if (words.length) return '<div class="appnone dim"><p>' + (part === 'skills' ? Hx('SayNoSkillHoldsThoseWords121o', "No {skill} holds those words.") : part === 'loops' ? Hx('SayNoLoopHoldsThoseWords0b1m', "No {loop} holds those words.") : part === 'goals' ? Hx('SayNoGoalHoldsThoseWords7qma', "No {goal} holds those words.") : part === 'customagents' ? Hx('SayNoAgentHoldsThoseWords72tf', "No {agent} holds those words.") : part === 'pms' ? Hx('SayNoConnectorIsCalledThat3b99', "No {connector} is called that.") : Hx('SayNoAppIsCalledThat381n', "No {app} is called that.")) + '</p><p class="stelse">'
-      + (st.status || st.group ? '<button type="button" class="btn small line" data-stclear>' + Hx('SaySearchEverythingHere', "Search everything here") + '</button>' : '') + others.map(e => '<a class="btn small line" data-keep data-sttab href="' + esc(stUrl(e.key, stEach())) + '">' + esc(e.name) + ' <i>' + n(partNums[e.key]) + '</i></a>').join('') + '</p></div>';
-    if (st.status === 'attention') return empty(Tx('SayNothingNeedsYou', "Nothing needs you"), part === 'loops' ? Tx('SayEachLoopOfYoursDidItsWork9vbm', "Each {loop} of yours did its work.") : part === 'goals' ? Tx('SayEachGoalOfYoursKeepsUpWithItsTime024x', "Each {goal} of yours keeps up with its time.") : Tx('SayEachConnectionYouMadeWorks2lcf', "Each {connection} you made works."));
-    if (st.status === 'active' && part === 'customagents') return empty(Tx('SayNothingInUseYet', "Nothing in use yet"), Tx('SayWriteToAnAgentAndItIsHere9p8c', "Write to {an agent}, and it is here."));
-    if (st.status === 'active') return empty(Tx('SayNothingInUseYet', "Nothing in use yet"), part === 'pms' ? Tx('SayConnectOneAndItIsHere5s88', "Connect one, and it is here.") : Tx('SayOpenAnAppAndItIsHere91fd', "Open {an app}, and it is here."));
+    const words = stWords(), others = partsOf('apps').filter(e => e.key !== part && partNums[e.key]), all = '<p><button type="button" class="btn small line" data-narrowoff="*">' + Hx('SayShowAllOfThem', "Show all of them") + '</button></p>';
+    // (what is good news is said as that, with the way back to all of them)
+    if (st.status === 'attention' && !st.group && !words.length) return '<div class="empty"><b>' + Hx('SayNothingNeedsYou', "Nothing needs you") + '</b>' + (part === 'loops' ? Hx('SayEachLoopOfYoursDidItsWork9vbm', "Each {loop} of yours did its work.") : part === 'goals' ? Hx('SayEachGoalOfYoursKeepsUpWithItsTime024x', "Each {goal} of yours keeps up with its time.") : Hx('SayEachConnectionYouMadeWorks2lcf', "Each {connection} you made works.")) + all + '</div>';
+    const hint = words.length ? (others.length ? '<span class="stelse">' + Hx('SayFoundInAnotherTab0seq', "Found in another tab:") + others.map(e => '<a class="btn small line" data-keep data-sttab href="' + esc(stUrl(e.key, stEach())) + '">' + esc(e.name) + ' <i>' + n(partNums[e.key]) + '</i></a>').join('') + '</span>' : '')
+      : st.status !== 'active' || stIntents(part) ? '' : part === 'customagents' ? Hx('SayWriteToAnAgentAndItIsHere9p8c', "Write to {an agent}, and it is here.") : part === 'pms' ? Hx('SayConnectOneAndItIsHere5s88', "Connect one, and it is here.") : Hx('SayOpenAnAppAndItIsHere91fd', "Open {an app}, and it is here.");
+    const none = nothingFits(undefined, hint); if (none) return none;
     return empty(part === 'pms' ? Tx('SayNoConnectorsYet', "No {connectors} yet") : part === 'customagents' ? Tx('SayNoAgentsYet', "No {agents} yet") : Tx('SayNoAppsYet', "No {apps} yet"), Tx('SayTheyStandHereAsTheyAreAdded155u', "They stand here as they are added."));
   }
   // For an administrator, after every view: those members are not shown, by where each stands (@AppStoreGroups), and how many are hidden
@@ -157,9 +157,12 @@
     return { status: (at(said || tab) || {}).key || '', group: known.find(h => low(h) === (of || (old ? low(ai) : ''))) || '', part: old ? 'pms' : asks.get('view') && tab === low(H('Loops')) ? 'loops' : '' };
   }
   const ST_KEPT = ['q', 'status', 'group', 'shown'], stKeep = () => history.replaceState({ ...history.state, st: { ...Object.fromEntries(ST_KEPT.map(k => [k, st[k]])), open: [...st.open], y: window.scrollY } }, '');      // what the reader typed, chose and opened, and how far down they were, goes with the entry of the tab's history they leave: coming back they find it, and arriving anew they do not
+  // (on the page of one app, what is typed is looked for among its skills: skMine, apps/7704290.page.js)
+  narrows(['apps', 'pms', 'customagents', 'skills', 'loops', 'goals'], { in: st, redraw: () => { if (onApp()) return skMineAsk(); st.shown = 0; history.replaceState(history.state, '', stUrl(st.part, st)); stDraw(); skLook(); }, keys: { q: { when: () => !!($('stbody') || $('skmine')), get: () => (onApp() ? skMine.q : st.q), set: v => { if (onApp()) skMine.q = v; else st.q = v; } },
+    status: { own: true, when: () => !onApp(), says: v => Tx('SayHowItStands', "How it stands") + ': ' + menuSay('AppStatuses', v) }, category: { own: true, as: 'group', when: () => !onApp(), says: v => Tx('SayCategory', "Category") + ': ' + ([...stApps.data.groups, ...skSpacesOf()].find(g => g.handle === v) || { name: v }).name } } });
   async function stPage(part) {
     if (!ME && stIntents(part)) return signInFirst();
-    const asks = new URLSearchParams(location.search), kept = (history.state || {}).st, holds = st.holds; st.holds = false; if (!kept && !holds) Object.assign(st, { q: '', status: '', group: '', open: new Set() }); if (!kept) st.shown = 0;
+    const asks = new URLSearchParams(location.search), kept = (history.state || {}).st, holds = st.holds; st.holds = false; if (!kept && !holds) Object.assign(st, { q: typedAt(), status: '', group: '', open: new Set() }); if (!kept) st.shown = 0;
     const had = stFresh(stApps), old = Date.now() - stApps.at, soon = ME && !stFresh(skKnown) ? skRead().catch(() => null) : null; if (!had) await stRead(); if (soon && (stIntents(part) || ['view', 'tab', 'status', 'category'].some(k => asks.get(k)))) await soon;
     if (kept) Object.assign(st, kept, { open: new Set(kept.open) }); else { const said = stAsked(asks); Object.assign(st, { status: said.status || st.status, group: said.group || st.group }); if (said.part) part = said.part; }
     st.part = part; if (st.group && !stCount(part, { group: st.group })) st.group = ''; if (!ME) st.status = '';
@@ -226,7 +229,6 @@
     const more = e.target.closest('[data-stmore]'), tab = e.target.closest('#main .apptabs a[data-keep], #stbody a[data-sttab]');
     if (more) { stGoOn(more); return; }
     if (e.target.closest('[data-stagain]')) { stAnew(); return; }
-    if (e.target.closest('[data-stclear]')) { Object.assign(st, { status: '', group: '', shown: 0 }); history.replaceState(history.state, '', stUrl(st.part, st)); stDraw(); skLook(); return; }
     if (tab && $('stbody')) st.holds = !tab.hasAttribute('aria-current');      // (the tab that is open, pressed again, begins anew)
   }, true);
   document.addEventListener('click', e => { if (e.target.closest('#stbody a')) stKeep(); }, true);
