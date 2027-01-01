@@ -106,6 +106,7 @@ dialog.chneeddlg:not([open]) { display: none; }
 .chneedl > li > small { display: block; margin-top: 1px; font-size: 12.5px; }
 .chneedt { font-weight: 700; color: inherit; }
 .chneedt:hover { text-decoration: underline; }
+.chneeddlg a.at { color: var(--blue); }
 .chneedl ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
 .chneedl ul li { display: flex; gap: 8px; align-items: baseline; font-size: 13.5px; }
 .chneedl ul li > .chg-c { flex: none; width: 14px; display: inline-flex; justify-content: center; }

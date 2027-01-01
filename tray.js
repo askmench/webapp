@@ -58,10 +58,6 @@ module.exports = {
     { handle: 'MayDoWorkload', name: 'Say when somebody is off', cover: 'far fa-umbrella-beach', under: [['OpenToMembers', 91]], named: 'Workload', bio: 'Themselves, or somebody in {a space} they run.' },
     // how the left menu did on an iPhone last night is a case of its own (tools/iphone.js)
     { handle: 'TestMenuOnAnIPhone', name: 'The {left menu} works on an iPhone', cover: 'far fa-mobile-screen', under: [['TestOutside', 20]], bio: 'Every night the {left menu} is pressed through in Safari on an iPhone, as Apple draws it on a computer: the bar at the foot, the whole menu pulled up from it, and the window that changes it. What did not work stands here. A night on which that iPhone does not start says nothing, and fails once there were as many of them as @DaysWithoutAnIPhone says.' },
-    // Day Plan (apps/11663436.page.js): what somebody has already goes to another only where that saves enough
-    { handle: 'MinutesSavedBeforeAHomeMoves', name: 'Minutes Saved Before a Home Moves', cover: 'far fa-right-left', under: [['HospitalityLimits', 184, '25']], bio: 'About how many minutes it has to save before Day Plan gives a home that somebody has already to another person, where it is asked to move those as well.' },
-    // what a channel asks of a home, and what to press for it (apps/5709957.how.js)
-    { handle: 'HowAHomeGetsThere', name: 'How a Home Gets There', cover: 'far fa-signs-post', bio: '{An intent} that references this and {a channel} says how a home gets on that {channel}: what it asks for, and what to press. {Channels} leads to it from what is missing there, or not live.' },
     // what a guest broke is claimed from them (apps/7691979.follows.js)
     // what a guest wrote in an app of somebody else's, answered by Genie AI through the API (apps/7704294.js, guest)
     // an AI model of whoever allows it builds new apps for members who have connected none (apps/3895805.js, apps/3900164.builds.js)
@@ -153,12 +149,6 @@ module.exports = {
     { handle: 'LawPageNotOpened', was: 'turns programs away, is a file, or does not show them the section.', now: 'turns programs away, is a scan, or does not show them the section.' },
     // what a thing is about, as an encyclopedia calls it (apps/3904406.ties.js)
     { intent: 'NameWhatEachIsAbout', by: '', was: 'Name what each is about: one to three things, places, people, companies, products or subjects, the most important first, each by the name an encyclopedia has it under, in English and in the singular. Name what it is about, and not what kind of text it is, and nothing so wide that it fits everything.', now: 'Name what each is mainly about: two or three things, places, people, companies, products or subjects, the narrowest first and last the one it all belongs to, each by the name an encyclopedia has it under, in English and in the singular. For adding friends on LinkedIn that is LinkedIn; Job Search. Leave out what it only mentions, what kind of text it is, and anything so wide that it fits everything.' },
-    // Day Plan: what is late where guests come, and which tasks it holds (apps/11663436.js)
-    { handle: 'MinutesOfACleaning', was: ' (@@EstimatedMinutes)', now: '' },
-    { intent: 'PlanWhoGoesWhereOnADay', was: 'What would be done after it has to be is in red.', now: 'What would be done only after {guests} can come is in red.' },
-    { intent: 'PlanWhoGoesWhereOnADay', was: '- From then on each {task} says who has it', now: '- It holds each {task} that names a home and says an hour, or how long it takes.\n- From then on each {task} says who has it' },
-    // the window of what is missing on a channel leads to how a home gets there (apps/5709957.how.js)
-    { intent: 'SeeWhereEachListingIsLive', was: '- A loop can open every live page', now: '- Where something says how a home gets on a channel, as it does for {Vrbo}, that window leads to it: what the site asks for, and what to press.\n- {A loop} can open every live page' },
     // what is kept of a text that was sent (apps/7817864.reach.js). Read by the owner before it went up: #KeepThePrivacyPolicyTrue
     { intent: 'PrivacyWhatWeKeep', was: '- Emails and texts we send you: which one it was and when it went. Not what it said.', now: '- Emails and texts we send you: which one it was, when it went and, for a text, whether it arrived. Not what it said.' },
     // what Genie Tests looks at of a homeowner (apps/11550558.js)
@@ -258,33 +248,6 @@ module.exports = {
     // Workload (apps/11662710.js): what it does, for About
     { key: 'SeeWhoHasTooMuchToDo', after: 'SeeWhatEachAppDoes', refs: ['Workload', 'tasks'], title: 'See who has too much to do, and say who is off',
       words: "One line for each person in the {spaces} you run, so you see at once who has too much and who has room.\n\n- A line says how many {tasks} are late, how many are open, and how many hours are due in the next seven days.\n- Each day says how many {tasks} are due and how long they take. A bar shows how full the day is, and it turns red past the hours of a day, @HoursOfWorkADay.\n- Press a person for what stands behind their line, or a day for what is due then. Press {a task} to open it, and give it to somebody else there.\n- Say when somebody is off: from one day to another, or every week on the same day. Everybody says it for themselves, and whoever runs {a space} for its people. Only they and the people of that {space} read it.\n- A cleaning that is due on a day off goes to the next person by itself: somebody else of the same {space}, or whoever cleans another home in that city, whoever has the least to do that day. Take the day off back, and it returns.\n- Whoever runs no {space} sees their own line." },
-    // how a home gets on Vrbo, for the window of what is missing there
-    { key: 'PublishAHomeOnVrbo', after: 'SeeWhereEachListingIsLive', title: 'Publish a home on Vrbo from Guesty',
-      words: `Whenever Channels says that a home is missing on Vrbo, or that it is not live there.
-
-What Vrbo takes, and what it asks for:
-- A whole home. It takes no room in one. Where Guesty has several homes as one multi-unit, each of its units is published by itself.
-- A title of 20 to 80 characters, and a description of 400 to 10,000.
-- At least six photos, none of them twice, and one of them of the building from outside.
-- What kind of home it is, how many it sleeps, its beds and its baths.
-- Its address, its prices, and what somebody gets back who cancels.
-- The number of its license, where its city asks for one.
-
-What to press:
-1. In Guesty, open the home, and see that it is active and listed.
-2. Open Distribution, and Vrbo in it.
-3. Press Publish listing. Where it failed before, the reason stands there. Mend that, and press Retry.
-
-Where many homes fail at once with the same reason, it is the account at Vrbo and none of the homes.
-
-Guesty publishes from its own pages alone, so nobody can press it from here. Once a home is there, Channels says so after the next reading.
-
-Guesty says more: https://help.guesty.com/hc/en-gb/articles/26412571726109-Publishing-a-listing-to-an-existing-Vrbo-account
-
-@@HowAHomeGetsThere
-@@VRBO
-@@Guesty
-@@ListingChannels` },
     // a skill for each of these goals, which whoever joins one can take on
     { key: 'AskAfterTheFirstNight', by: '', title: 'Ask after the first night whether anything is missing', words: 'On the morning after {a guest} came in.\n\nSend one short {message}: is everything as you hoped, and is there anything we can put right today? Have what they name put right the same day, and tell them when somebody comes. What is mended while they are there is seldom what they write about afterwards.', refs: ['Skill'] },
     { key: 'AnswerInTheFirstLine', by: '', title: 'Answer in the first line, and say when the rest comes', words: 'When {a guest} asks something.\n\nSay the answer to what they asked in the first line, in their own language. Where you do not know it yet, say what you will find out and by when, and keep to that. Ask one question back at the most.', refs: ['Skill'] },
