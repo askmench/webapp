@@ -40,6 +40,9 @@ test('an entity laid before the one it stands under is placed there as well, onc
 });
 test('what a link says may be an entity, by the handle it was born with', async () => {
   const w = world({ menus: 50, oldentry: 51, kind: 52 }); await registry.write(w.pool, { domain: 7, links: [['Menus', 'OldEntry', 9, '@@Kind']] }); assert.deepStrictEqual(w.wrote, [[7, OWNER, INCLUDE, 50, 51, 9, '@52']]);
+  // of a new entity as well, and one that is written further down the list; where nobody ever had that handle nothing is written in its place, and that is said
+  const v = world({ menus: 50, kind: 52 }), said = [], e = (handle, says) => ({ handle, name: handle, cover: '', under: [['Menus', 1, says]] }); await registry.write(v.pool, { domain: 7, entities: [e('One', '@@Kind'), e('Two', '@@Three'), e('Three', undefined), e('Four', '@@Nobody')], log: m => said.push(m) });
+  assert.deepStrictEqual(v.wrote.filter(x => x[2] === INCLUDE).map(x => x.slice(4)), [[1001, 1, '@52'], [1004, 1], [1003, 1, '@1004']]); assert.deepStrictEqual(said, ['@Four was not placed under @Menus: Mench holds no @Nobody, which its link is to name']);
 });
 test('a handle Mench ever held, and a placement it ever held, are not written again', async () => {
   const w = world({ menus: 50, oldentry: 51, newlist: 60 }, [[50, 51]]), n = await registry.write(w.pool, { domain: 7, ...want });

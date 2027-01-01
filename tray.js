@@ -45,6 +45,8 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // who goes where on a day: an app that is being built (its files are named by the number it gets here)
+    { handle: 'DayPlan', name: 'Day Plan', cover: 'far fa-route', bio: 'Who goes where on a day, and in which order. One line for each person says how many homes they have, how long that takes and when they are done; under it stands each home, and how far it is to the next. It holds the cleanings of every {space} somebody works in, so a cleaning company has one plan for all the managers it cleans for.' },
     // who has how much to do: an app that is being built (its files are named by the number it gets here)
     { handle: 'Workload', name: 'Workload', cover: 'far fa-bars-progress', bio: 'Who has how much to do. One line for each person says what is late, what is open and what is planned on each day of the week, and which days they are off. A cleaning that is due on a day off goes to the next person.' },
     // the left menu is pressed through every night in Safari on an iPhone (tools/iphone.js)
@@ -57,17 +59,6 @@ module.exports = {
     // what an app with a page of its own shows as a widget of a left menu (apps/7661211.js)
     { handle: 'AppWidgetReads', name: 'What the Widget of an App Lists', cover: 'far fa-rectangle-list', under: [['AppsMenus', 34]], bio: 'What {an app} listed here shows as {a widget} of {a left menu}: an address of the {API}, whose answer holds the list. Each line of it is {an intent}, {an entity} or a line the {app} makes. {An app} made without code needs no place here: it shows the latest of its list.' },
     { handle: 'AppWidgetLists', name: 'How the List of a Widget Is Called', cover: 'far fa-rectangle-list', under: [['AppsMenus', 35]], bio: 'How the list of {an app} under @AppWidgetReads is called in the answer of its address, where it is not called rows.' },
-    // where what a home needs is bought: the shops a cart is filled at, and how the addresses of each look (apps/7703601.js)
-    { handle: 'SupplyShops', name: 'Shops', cover: 'far fa-shop', bio: 'Where what a home needs is bought, in the order Order Supply offers them. The {link} of each says the money it sells in, and an order goes to the shops of the country its home is in. Place another one here and say its Address of a Shop: then it is offered as well.' },
-    { handle: 'ShopAddress', name: 'Address of a Shop', cover: 'far fa-globe', under: [[ID.DATA_URL]], bio: 'Where a shop is on the web: https://www.amazon.ca' },
-    { handle: 'ShopProduct', name: 'Before the Number of a Product', cover: 'far fa-barcode', under: [[ID.DATA_TEXT], ['SaidOneByOne', 40]], bio: 'What stands in the address of a product right before the number the shop has for it, such as dp/. A shop that has two ways of saying it stands here once for each.' },
-    { handle: 'ShopCart', name: 'Address of a Filled Cart', cover: 'far fa-cart-shopping', under: [[ID.DATA_TEXT]], bio: 'What fills a cart of a shop from elsewhere. What stands after its question mark is said once for each thing: n is its place in the cart, page the number of the product, and many how many of it. A shop that stands in no {link} of this takes no filled cart: its list is copied.' },
-    { handle: 'ShopSearch', name: 'Address of a Search', cover: 'far fa-magnifying-glass', under: [[ID.DATA_TEXT]], bio: 'What finds a thing at a shop by its name, which stands where it says words.' },
-    { handle: 'AmazonCanada', name: 'Amazon.ca', cover: 'fab fa-amazon', under: [['SupplyShops', 1, '@@CanadianDollars']], bio: 'Amazon in Canada. It takes a cart that is filled elsewhere.' },
-    { handle: 'AmazonUSA', name: 'Amazon.com', cover: 'fab fa-amazon', under: [['SupplyShops', 2, '@@USDollars']], bio: 'Amazon in the United States. It takes a cart that is filled elsewhere.' },
-    { handle: 'InstacartCanada', name: 'Instacart.ca', cover: 'far fa-carrot', under: [['SupplyShops', 3, '@@CanadianDollars']], bio: 'Instacart in Canada: what stores near a home have, brought the same day.' },
-    { handle: 'InstacartUSA', name: 'Instacart.com', cover: 'far fa-carrot', under: [['SupplyShops', 4, '@@USDollars']], bio: 'Instacart in the United States: what stores near a home have, brought the same day.' },
-    { handle: 'WhereWeBuy', name: 'Where We Buy', cover: 'far fa-shop', bio: 'Where what a home needs is bought. {An intent} that references this says it line by line: a thing, and behind it the address of its page at a shop. Order Supply fills a cart with them. Keep it to {a space}, and everybody in it goes by it.' },
     // what a guest broke is claimed from them (apps/7691979.follows.js)
     { handle: 'DamageClaims', name: 'Damage Claims', cover: 'far fa-hand-holding-dollar', under: [['WorkThatFollowsAStay', 3], ['WhenAReservationChanges', 4]], bio: 'What {a guest} broke is claimed from them while the site they booked on still takes it. A report says that one did by an answer that references this, and the {task} that claims it says which {guest}, until when, and what to send.' },
     { handle: 'DaysToClaimDamage', name: 'Days to Claim Damage', cover: 'far fa-hand-holding-dollar', under: [['HospitalityLimits', 86, '10']], bio: 'How many days after {a guest} left a claim of what they broke is due. {Airbnb}, {Booking.com} and {Vrbo} take one for 14 days, and the {guest} is asked first, so it is due sooner.' },
@@ -173,10 +164,6 @@ module.exports = {
     ['AppWidgetReads', 'Loops', 6, 'loops'], ['AppWidgetReads', 'Drive', 7, 'drive'], ['AppWidgetReads', 'feed', 8, 'timeline'], ['AppWidgetReads', 'Expenses', 9, 'expenses'], ['AppWidgetReads', 'CustomAgents', 10, 'customagents'], ['AppWidgetReads', 'Domains', 11, 'domains'],
     ['AppWidgetLists', 'Workspaces', 1, 'list'], ['AppWidgetLists', 'Goals', 2, 'goals'], ['AppWidgetLists', 'Loops', 3, 'loops'], ['AppWidgetLists', 'feed', 4, 'intents'], ['AppWidgetLists', 'CustomAgents', 5, 'agents'], ['AppWidgetLists', 'Domains', 6, 'sites'],
     ['LeftMenuWidgets', 'Reservations', 10], ['LeftMenuWidgets', 'Channels', 11], ['LeftMenuWidgets', 'Messages', 12], ['LeftMenuWidgets', 'Workspaces', 13], ['LeftMenuWidgets', 'Goals', 14], ['LeftMenuWidgets', 'Loops', 15], ['LeftMenuWidgets', 'Drive', 16], ['LeftMenuWidgets', 'feed', 17],
-    ['ShopAddress', 'AmazonCanada', null, 'https://www.amazon.ca'], ['ShopAddress', 'AmazonUSA', null, 'https://www.amazon.com'], ['ShopAddress', 'InstacartCanada', null, 'https://www.instacart.ca'], ['ShopAddress', 'InstacartUSA', null, 'https://www.instacart.com'],
-    ['ShopProduct', 'AmazonCanada', 1, 'dp/'], ['ShopProduct', 'AmazonCanada', 2, 'gp/product/'], ['ShopProduct', 'AmazonUSA', 1, 'dp/'], ['ShopProduct', 'AmazonUSA', 2, 'gp/product/'],
-    ['ShopCart', 'AmazonCanada', null, '/gp/aws/cart/add.html?ASIN.{{n}}={{page}}&Quantity.{{n}}={{many}}'], ['ShopCart', 'AmazonUSA', null, '/gp/aws/cart/add.html?ASIN.{{n}}={{page}}&Quantity.{{n}}={{many}}'],
-    ['ShopSearch', 'AmazonCanada', null, '/s?k={{words}}'], ['ShopSearch', 'AmazonUSA', null, '/s?k={{words}}'], ['ShopSearch', 'InstacartCanada', null, '/store/s?k={{words}}'], ['ShopSearch', 'InstacartUSA', null, '/store/s?k={{words}}'],
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
     ['AppsThatKeepThemselvesCurrent', 'sheet'],
     ['FieldsToAdd', 'DueDate', 1], ['FieldsToAdd', 'StartAfter', 2], ['FieldsToAdd', 'EstimatedMinutes', 3], ['FieldsToAdd', 'PaymentAmount', 4], ['FieldsToAdd', 'PaymentCurrency', 5],
@@ -193,6 +180,8 @@ module.exports = {
     [ID.SETTINGS, ID.NAME_MAX]
   ],
   /** @type {any[][]} */ moved: [
+    // the money each shop sells in, which its link was to name from the start (apps/7703601.js)
+    ['SupplyShops', 'AmazonCanada', 1, 1, '@@CanadianDollars'], ['SupplyShops', 'AmazonUSA', 2, 2, '@@USDollars'], ['SupplyShops', 'InstacartCanada', 3, 3, '@@CanadianDollars'], ['SupplyShops', 'InstacartUSA', 4, 4, '@@USDollars'],
     // as what whoever sends one of these pages comes in (apps/5699101.pages.js, would)
     ['LeadPages', 'Join', 1, 1, '@@TeamUsers'], ['LeadPages', 'Earn', 2, 2, '@@HomeOwners'], ['LeadPages', 'GuestList', 3, 3, '@@Guests'],
     // which of them holds where nothing was chosen is a link of its own (entities.js, usual), and no word behind these four any more
@@ -215,9 +204,6 @@ module.exports = {
     { intent: 'ChooseYourMenu', was: 'what others read most. An administrator adds one without code:', now: 'what others read most. {An app} can be one too: {Reservations} says who arrives next, {Reviews} shows the newest, and {Messages} what waits for you. Each is turned on or off where you change your menu. {An administrator} adds one without code:' },
     // (the widths at which it changes its form stand in that list too: apps/3898679.sizes.js)
     { handle: 'MenuSizes', was: 'and how much its widgets show.', now: 'how much its {widgets} show, in how wide a window it is its icons or the bar of a phone, and how far any of these may go.' },
-    // an order at a shop (apps/7703601.js), and what is short in a home as an order (apps/7929284.page.js)
-    { intent: 'OrderSuppliesForAHome', was: '- The ones that are pending stand in a list', now: '- Order it at a shop with one press, from the {task} of the order: Amazon opens with everything in the cart, in Canada or in the United States, as the home is. You see the prices there and buy, or you do not. Nothing is bought from here.\n- Say once where a thing is bought: find it at the shop, and paste the address of its page. Everybody in the {space} that orders goes by it from then on. Instacart takes no filled cart, so you copy the list there.\n- The ones that are pending stand in a list' },
-    { intent: 'KnowWhatEveryHomeHasInStock', was: '- Once that is set, whoever looks after the home checks it', now: '- Press Order what is short in the window of a home, and the form of Order Supply opens with the numbers filled in.\n- Once that is set, whoever looks after the home checks it' },
     // what was decided about each app stands in rules of its own (AGENTS.md)
     { intent: 'KeepEachAppAsItWasDecided', by: '', was: 'What holds for every page stands under #MakeEveryScreenBehaveTheSame.', now: 'What holds for every page is said elsewhere (https://mench.com/MakeEveryScreenBehaveTheSame).' },
     // what a guest broke is claimed from them (apps/7691979.follows.js)
