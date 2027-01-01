@@ -195,7 +195,8 @@ module.exports = {
     { handle: 'YourDayTasks', name: 'Your {tasks}', cover: 'far fa-list-check', named: 'tasks', under: [['YourDaySays', 3]], bio: 'What was given to you and is late, or due today.' },
     { handle: 'YourDayHomes', name: 'Your homes today', cover: 'far fa-house', under: [['YourDaySays', 4]], bio: 'How many {guests} arrive and leave at the {listings} you look after, and what needs somebody there.' },
     { handle: 'YourDayNews', name: 'New from whom you follow', cover: 'far fa-sparkles', under: [['YourDaySays', 5]], bio: 'What those you follow wrote since the email before.' },
-    { handle: 'LinesOfAPartOfYourDay', name: 'Lines of a Part of Your Day', cover: 'far fa-list', under: [['LoopLimits', 43, '5']], bio: 'How many lines each part of the email of your day shows, before it leads to all of them.' }
+    { handle: 'LinesOfAPartOfYourDay', name: 'Lines of a Part of Your Day', cover: 'far fa-list', under: [['LoopLimits', 43, '5']], bio: 'How many lines each part of the email of your day shows, before it leads to all of them.' },
+    { handle: 'IconBan', name: 'Take out of use', cover: 'far fa-ban', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' }
   ],
   /** @type {any[][]} */ links: [
     // which apps have a list for a widget, and the ones everybody finds among the widgets of the Left Menu Editor, each off until it is turned on
@@ -429,9 +430,7 @@ module.exports = {
     { intent: 'WriteALoopFromPlainWords', by: '', was: 'unless they ask for that.\n4. Write in the language', now: 'unless they ask for that. Leave it empty where it is to run when something happens.\n4. "starts": the number of what starts it, where they want it done whenever that happens and not at set times. One of these, or empty:\n{{each groups}}\n{{n}}. {{name}}: {{about}}\n{{end}}\n5. Write in the language' },
     // the email of somebody's day (apps/3904406.day.js)
     { intent: 'ChooseWhatMenchEmailsYou', was: 'Only a sign-in code always comes, because you asked for it.', now: 'Only a sign-in code always comes, because you asked for it.\n\nThere you can also ask for one email a day with what matters to you: what waits for your yes, who waits for an answer, your {tasks} of the day, your homes, and what those you follow wrote. It comes at the time you choose, uses no {AI model}, and stays away on a day with nothing to say.' },
-    { intent: 'WriteALoopFromPlainWords', by: '', was: '"times": ""}', now: '"times": "", "starts": ""}' },
-    // a loop names the app it works for (TestWhatWorksIsTied)
-    { intent: 'BeginTheTasksOfAgents', by: '', was: '@JobTasksOfAgents', now: '@JobTasksOfAgents\n@tasks' }
+    { intent: 'WriteALoopFromPlainWords', by: '', was: '"times": ""}', now: '"times": "", "starts": ""}' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
