@@ -88,12 +88,12 @@ The site invents no names, and that holds for its own sentences too. Every text 
 
 ## A home page chosen on Mench
 
-A site's home page is its name, its words, its background and the intents it pins. Which page it wears is on Mench too: a site listed under an entry of `@HomePageTheme` wears that entry.
+A site's home page is its name, its words, its background and the intents it pins, the newest first. They are chosen on the page of the site itself: the line over its Views takes an intent, and Unlink in the dropdown of one takes it off (*One line over each list*, below). Which page it wears is on Mench too: a site listed under an entry of `@HomePageTheme` wears that entry.
 
 `@HomeTree` (written once by `registry.js`, with Mench's own site under it) opens a site on its intents as a tree to walk. The site stands at the root, as the entity it is. The intents it pins are its first branches, and each intent branches into the intents it leads to. One node is "here": what it leads to is named beside it, and a press steps there. The way walked is drawn in yellow and listed beside the tree, where a step back is a press as well. The arrow keys walk it too. A site with one pinned intent opens on that intent.
 
 - **Give a site this home, or take it away.** On `@HomeTree`'s profile, add the site under it or unlink it (see "Managing by hand"). The change shows at once.
-- **Grow the tree.** Pin intents to the site, or reference more intents from the ones in it. Nothing is drawn that is not an intent on Mench, and an intent behind a limit is left out with everything after it.
+- **Grow the tree.** Pin intents to the site (above), or reference more intents from the ones in it. Nothing is drawn that is not an intent on Mench, and an intent behind a limit is left out with everything after it.
 - **The words.** The line under the site's name is the first line of `@HomeTree`'s description. The button that opens the tree of `#about` in Slide says the name of `@LearnMore`. Rename either on Mench and the page follows.
 - `GET /api/forest` answers the tree for the site asked: `{ roots, intents: { hashtag: { title, text, by, next } } }`.
 
@@ -451,12 +451,13 @@ One page's own is the whole of its menu, so what is added to the default later d
 | Entity | Followings, Followers | `@`, `+@` and every other sign under `@Follows` | a link between the two; whom a member follows, mutes or blocks is their own press |
 | Entity | Mentions | `#`, `;#`, `_#` … | the words of the intent that is picked: `;@Crew` |
 | Entity | Intents, Entities | a new one alone, on a member's own page | |
+| Entity | Views, of a site alone | `#` | a Pin of the site, in the words of no intent: its home page opens on it |
 | Intent | Next | `#` | its own words |
 | Intent | Next | `+#`, `!#` … | those of the intent that is picked, or a new one: `+#ThisIntent` |
 | Intent | Previous | the same two the other way round | |
 | Intent | Mentions | `@`, `;@`, `_@` … | its own words |
 
-- *Who may.* Whoever may change the words a line goes into: the intent's writer, whom it names as its administrator, whoever may change any (`apps/4592.js`, `writes`), and never what an AI model answered or a connection keeps. Between two entities whoever may take `@MayPlaceEntities`, and a member where both are their own. Views, Ideas and Follows are searched and take nothing.
+- *Who may.* Whoever may change the words a line goes into: the intent's writer, whom it names as its administrator, whoever may change any (`apps/4592.js`, `writes`), and never what an AI model answered or a connection keeps. Between two entities whoever may take `@MayPlaceEntities`, and a member where both are their own. What the home page of a site opens on: whoever may take `@MayPlaceEntities`. The other lists of Views, and Ideas and Follows, are searched and take nothing.
 - *A list with nothing in it* is not among the tabs. For whoever may add to it a + stands at their end, and opens it.
 
 **Every kind of link between two entities is seen on the page of both**, and none stands on Mench that no page shows. Followings and Followers hold the kinds Mench places under those two entries and every other kind under `@Follows` that it does not hide (`sideTypes` in `server.js`), so a new kind is seen from its first day. A line says the place its link holds in a list sorted by hand (Interaction Number: the spaces under a space, the entries of a menu), and at the foot an administrator reads which kinds the list still leaves out, such as the ones an app keeps to itself, each leading to its interactions in History.

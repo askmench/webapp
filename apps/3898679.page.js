@@ -72,7 +72,7 @@
   function lbWrites(m, name) {
     const x = m.x, of = (x.kind === 'entity' ? '@' : '#') + x.name, who = m.x.takes.sign + name, says = m.value ? ' ' + m.value : '', L = m.x.takes.by, b = t => '<b>' + esc(t) + '</b>';
     const under = (low, high) => m.value ? Hx('SayGoesUnderWith33kk', "{} goes under {}, with {}", b(low), b(high), '<code>' + esc(m.value) + '</code>') : Hx('SayGoesUnder7tyv', "{} goes under {}", b(low), b(high));
-    return L === 'above' ? (m.t.press ? b(who) : under(of, who)) : L === 'under' ? under(who, of)
+    return L === 'above' ? (m.t.press ? b(who) : under(of, who)) : L === 'under' ? under(who, of) : L === 'home' ? Hx('SayTheHomePageOfOpensOn5x3l', "The home page of {} opens on {}", b(of), b(who))
       : m.t.own ? Hx('SayAddsTo4vj8', "Adds {} to {}", '<code>' + esc(m.t.mark + name + says) + '</code>', b(of)) : Hx('SayAddsTo4vj8', "Adds {} to {}", '<code>' + esc(m.t.mark + x.name + says) + '</code>', b(who));
   }
   const lbTip = text => '<li class="tip" role="presentation">' + text + '</li>', lbOne = (form, k) => { const i = lb.items[k]; return i && i.name.toLowerCase() === ((lbMode(form) || { typed: '' }).typed.split(' ')[0] || '').toLowerCase() ? i : null; };

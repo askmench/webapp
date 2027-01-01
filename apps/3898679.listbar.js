@@ -14,6 +14,7 @@
 
      an entity    Followings, Followers    no words: the entity is placed under the one that is picked, or that one under it
                   Mentions                 those of the intent that is picked: it names this entity
+                  Views                    no words, and on the page of a site alone: the intent that is picked is pinned to it, which is what the home page of a site opens on (apps/3897349.js, feed)
                   Intents, Entities        a new one alone, on a member's own page
      an intent    Next                     its own for what it leads to (#). With every other sign those of the intent that is picked, which answers this one (+#), warns of it (!#) and so on
                   Previous                 the other way round
@@ -23,10 +24,11 @@
    something of, is searched, and takes nothing: what is added to it would not show there until it stood under that, or said that, as well.
 
    Who may add, then, is who may change those words: whoever wrote the intent, whoever it names as its admin, and whoever may change any (`writes`, apps/4592.js). Two entities are joined by
-   whoever may place any entity, and by a member where both are theirs; whom they follow, mute or block themselves is their own press (apps/3453406.js). A new intent is anybody's to write. */
+   whoever may place any entity, and by a member where both are theirs; whom they follow, mute or block themselves is their own press (apps/3453406.js). Whoever may place any entity says what a
+   home page opens on, too. A new intent is anybody's to write. */
 const mench = require('../interactions'), { may } = require('../rights');
 const Sx = require('../say');
-const ID = require('../ids'), { INCLUDE, NEXT, GRANT } = ID, N = Number;
+const ID = require('../ids'), { INCLUDE, NEXT, GRANT, PIN } = ID, N = Number;
 const { iconFor } = require('./3898679.iconfor');
 // (called: how many entities that hold a word are looked for by their numbers. Where more are called so, each name in a list of up to `short` entries is read for the word, and in a longer one it is
 // looked for in what its entries say alone)
@@ -34,7 +36,7 @@ const MAY = require('../numbers')({ words: 'WordsLookedForInAList', long: 'Chara
 const SIGNED = /^[+\-!?:;.,|=_~^*]?[@#](.*)$/, PRESS = { [ID.FOLLOW]: 'follow', [ID.SUBSCRIBE]: 'subscribe', [ID.MUTE]: 'mute', [ID.BLOCK]: 'block' };      // (PRESS: the types a member writes of themselves, and what apps/3453406.js calls each)
 // What stands in each list, by the number of its entity or the handle that was born with: its sign, the kind of link that puts it there, and where that link is written (above)
 const LISTS = {
-  entity: { [ID.FOLLOWINGS]: { sign: '@', kind: 'follows', by: 'above' }, [ID.FOLLOWERS]: { sign: '@', kind: 'follows', by: 'under' }, [ID.MENTIONS]: { sign: '#', kind: 'mentions', by: 'picked' }, [ID.INTENT]: { sign: '#', by: 'new' }, [ID.ENTITY]: { sign: '@', by: 'new' } },
+  entity: { [ID.FOLLOWINGS]: { sign: '@', kind: 'follows', by: 'above' }, [ID.FOLLOWERS]: { sign: '@', kind: 'follows', by: 'under' }, [ID.MENTIONS]: { sign: '#', kind: 'mentions', by: 'picked' }, [ID.VIEWS]: { sign: '#', kind: 'views', by: 'home' }, [ID.INTENT]: { sign: '#', by: 'new' }, [ID.ENTITY]: { sign: '@', by: 'new' } },
   intent: { nextintents: { sign: '#', kind: 'ideas', by: 'next' }, previousintents: { sign: '#', kind: 'ideas', by: 'previous' }, [ID.MENTIONS]: { sign: '@', kind: 'mentions', by: 'own' } }
 };
 const own = (L, type) => L.by === 'own' || (L.by === 'next' && type === NEXT) || (L.by === 'previous' && type !== NEXT);      // whether a link of this type is in the words of the intent whose page it is
@@ -68,9 +70,9 @@ const entityHolds = (u, w) => `(${u}.handle ILIKE ${w.like} OR ${u}.name ILIKE $
 const valueHolds = (v, w) => `CASE WHEN ${v} ~ '^@[0-9]{1,18}$' THEN ${called(`substr(${v}, 2)::bigint`, w)} ELSE ${v} ILIKE ${w.like} END`;
 
 /* What the line asks of the rest of the server: runs(me, u): whether an entity is this member's own to change; led(me): the spaces they run, by their numbers; makes(me): whether they may make entities; once(me):
-   counts one more they make, and throws where that is too many; manage, social, fields: how each link is written; write(site, me, { text }): a new intent; importedBy(like, me, most): what a connection brought in, by what it is called;
+   counts one more they make, and throws where that is too many; sites(): the numbers of the entities that are sites; manage, social, fields: how each link is written; write(site, me, { text }): a new intent; importedBy(like, me, most): what a connection brought in, by what it is called;
    reads(me): SQL that is true of the intents `p` a member may read; suggest(sign, typed, me, among): the names that begin so, as they are suggested everywhere; as(app, work): what is done, through one of the apps */
-module.exports = ({ q, pub, idsOf, parts = async () => [], runs, led, makes, once, manage, social, fields, write, importedBy, reads, suggest, as }) => {
+module.exports = ({ q, pub, idsOf, parts = async () => [], runs, led, makes, once, sites = async () => [], manage, social, fields, write, importedBy, reads, suggest, as }) => {
   const { Say, Refuse } = pub, onSite = me => !!me && !me.viaKey && !me.viaLoop;
   const known = async (kind, id) => { const L = LISTS[kind][id]; if (L || kind === 'entity') return L || null; const at = await idsOf(q, ['NextIntents', 'PreviousIntents']); return LISTS.intent[Object.keys(at).find(h => N(at[h]) === N(id))] || null; };
   const listOf = async (kind, id) => { const L = await known(kind, id); if (L) return L; const p = (await parts(kind)).find(x => x.id === N(id)), of = p && !p.among.length && !p.says.length ? await known(kind, p.of) : null; return of && of.kind ? { ...of, types: p.types } : null; };
@@ -92,6 +94,7 @@ module.exports = ({ q, pub, idsOf, parts = async () => [], runs, led, makes, onc
     const L = onSite(me) ? await listOf(kind, id) : null; if (!L) return null;
     const self = kind === 'entity' && N(row.id) === N(me.id), may$ = (what, ask) => asked[what] === undefined ? (asked[what] = ask()) : asked[what], maker = () => may$('makes', () => makes(me));
     if (L.by === 'new') return self && (L.sign === '#' || await maker()) ? { sign: L.sign, by: L.by, makes: true, fresh: true, types: [{ id: 0, mark: L.sign, key: L.sign, name: '', about: '' }] } : null;
+    if (L.by === 'home') { const t = may(me, 'MayPlaceEntities') && (!L.types || !L.types.length || L.types.includes(PIN)) && (await sites()).includes(N(row.id)) ? (await pub.types(q)).byId.get(PIN) : null; return t ? { sign: L.sign, by: L.by, types: [{ id: PIN, mark: L.sign, key: L.sign, name: t.name, about: t.about || '' }], makes: true } : null; }
     const all = (await pub.types(q)).kinds.find(k => k.key === L.kind).types.filter(t => t.prefix !== null && (!L.types || !L.types.length || L.types.includes(t.id))), said = t => ({ id: t.id, mark: t.prefix + t.sign, key: t.prefix + L.sign, name: t.name, about: t.about || '' });
     if (L.kind === 'follows') {
       const places = may(me, 'MayPlaceEntities'), theirs = places || self || await may$('runs', () => runs(me, row));
@@ -118,7 +121,7 @@ module.exports = ({ q, pub, idsOf, parts = async () => [], runs, led, makes, onc
   // Which of these stand in the list already, by a link of this type: what is picked by its number
   async function here({ kind, row, L }, t, ids) {
     if (!ids.length) return new Set();
-    const none = mench.NONE, [where, col] = kind === 'entity' ? (L.by === 'picked' ? [{ entity_in: row.id, intent_in: ids, entity_out: none, intent_out: none }, 'intent_in'] : L.by === 'above' ? [{ entity_out: row.id, entity_in: ids, alone: true }, 'entity_in'] : [{ entity_in: row.id, entity_out: ids, alone: true }, 'entity_out'])
+    const none = mench.NONE, [where, col] = kind === 'entity' ? (L.by === 'home' ? [{ entity_in: row.id, intent_out: ids, entity_out: none, intent_in: none }, 'intent_out'] : L.by === 'picked' ? [{ entity_in: row.id, intent_in: ids, entity_out: none, intent_out: none }, 'intent_in'] : L.by === 'above' ? [{ entity_out: row.id, entity_in: ids, alone: true }, 'entity_in'] : [{ entity_in: row.id, entity_out: ids, alone: true }, 'entity_out'])
       : L.by === 'own' ? [{ intent_in: row.id, entity_in: ids, entity_out: none, intent_out: none }, 'entity_in'] : own(L, t.id) ? [{ intent_in: row.id, intent_out: ids, entity_in: none, entity_out: none }, 'intent_out'] : [{ intent_in: ids, intent_out: row.id, entity_in: none, entity_out: none }, 'intent_in'];
     return new Set((await mench.links(q, { ...where, entity_type: t.id }, 'l.' + col + ' AS id')).map(r => N(r.id)));
   }
@@ -129,7 +132,7 @@ module.exports = ({ q, pub, idsOf, parts = async () => [], runs, led, makes, onc
     const at = await page(me, of, list), t = at.takes && at.takes.types.find(x => x.id === N(type)), text = String(typed || '').replace(/\s+/g, ' ').trimStart().slice(0, 233), said = text.trim(); if (!t || !said) return { ok: true, items: [] };
     const sign = at.takes.sign, mine = N(me.id), split = /^([A-Za-z0-9]{1,55}) (.*)$/.exec(text);
     // only what they may add: their own where they place no others, and the intents whose words they may change where the line goes into those
-    const among = sign === '@' ? (t.mine ? ` AND (u.id = ANY('{${[mine, ...led(me)].map(N)}}'::bigint[]) OR u.entity_creator = ${mine})` : '') : t.own || may(me, 'MayChangeIntents') ? '' : ` AND (p.entity_creator = ${mine} OR EXISTS (SELECT 1 FROM mench.active_links ad WHERE ad.intent_in = p.id AND ad.entity_type = ${GRANT} AND ad.entity_in = ${mine} AND ad.entity_out IS NULL AND ad.intent_out IS NULL))`;
+    const among = sign === '@' ? (t.mine ? ` AND (u.id = ANY('{${[mine, ...led(me)].map(N)}}'::bigint[]) OR u.entity_creator = ${mine})` : '') : t.own || at.takes.by === 'home' || may(me, 'MayChangeIntents') ? '' : ` AND (p.entity_creator = ${mine} OR EXISTS (SELECT 1 FROM mench.active_links ad WHERE ad.intent_in = p.id AND ad.entity_type = ${GRANT} AND ad.entity_in = ${mine} AND ad.entity_out IS NULL AND ad.intent_out IS NULL))`;
     const named = typed$ => at.takes.fresh ? [] : suggest(sign, typed$, me, among), [found, first] = await Promise.all([named(said), split ? named(split[1]) : []]);
     const exact = split ? first.find(x => x.name.toLowerCase() === split[1].toLowerCase()) : null, items = [...(exact ? [{ ...exact, value: split[2].trim() }] : []), ...found.filter(x => !exact || x.name !== exact.name)];
     const rows = !items.length ? [] : sign === '@' ? await mench.entities(q, { named: items.map(x => x.name) }, 'u.id, u.handle AS name') : await mench.intents(q, { named: items.map(x => x.name) }, 'p.id, p.hashtag AS name'), idOf = new Map(rows.map(r => [r.name.toLowerCase(), N(r.id)])), there = await here(at, t, [...idOf.values()]);
@@ -150,12 +153,17 @@ module.exports = ({ q, pub, idsOf, parts = async () => [], runs, led, makes, onc
     if (at.takes.fresh) { const done = sign === '#' ? await as('NewIdea', () => write(site, me, { text: title })) : await as('NewEntity', () => manage.createEntity(site, maker, { name: title, cover })); return { ...done, name: done.hashtag || done.handle, made: true }; }
 
     // the one that is picked, where it is there already
-    const [x] = title || !/^[A-Za-z0-9]{1,55}$/.test(name) ? [] : sign === '@' ? await mench.entities(q, { named: name }, `u.id, u.handle AS name, coalesce(nullif(u.name, ''), u.handle) AS called`) : await mench.intents(q, { named: name, if: reads(me) }, 'p.id, p.hashtag AS name, p.entity_creator AS creator');
+    const [x] = title || !/^[A-Za-z0-9]{1,55}$/.test(name) ? [] : sign === '@' ? await mench.entities(q, { named: name }, `u.id, u.handle AS name, coalesce(nullif(u.name, ''), u.handle) AS called`) : await mench.intents(q, { named: name, if: reads(me) }, `p.id, p.hashtag AS name, p.entity_creator AS creator, (${reads(null)}) AS open`);
     if (!title && !x) throw new Say(sign === '@' ? Sx('SayDoesNotExist6qwo', "@{} does not exist", name) : Sx('SayDoesNotExist966y', "#{} does not exist", name));
     const link = async w => { const [l] = await mench.links(q, { entity_type: t.id, ...w }, 'l.id', 'l.id DESC', 1); return l ? String(l.id) : undefined; }, none = mench.NONE;
     if (L.kind === 'follows') {
       if (!title && L.by === 'above' && N(row.id) === N(me.id) && PRESS[t.id]) { await social.act(site, me, { verb: PRESS[t.id], entity: x.name, on: true }); return { ok: true, name: x.name, link: await link({ entity_in: x.id, entity_out: me.id, alone: true }) }; }
       const done = await as('EntityEditor', () => manage.addLink(site, maker, { of: row.id, side: L.by, who: title || '@' + x.name, type: t.id, value: says, cover })); return { ok: true, name: done.handle, link: done.link, made: done.created || undefined };
+    }
+    // pinned to a site: its home page opens on it. Everybody reads that page, so nothing stands there that is kept to some
+    if (L.by === 'home') {
+      if (x && !x.open) throw new Say(Sx('SayIsKeptToSomeAndEverybodyReadsTheHomePageOfAS26uh', "#{} is kept to some, and everybody reads the home page of {a site}", x.name)); if (x && (await here(at, t, [N(x.id)])).size) throw new Say(Sx('SayIsHereAlready7a5w', "{} is here already", '#' + x.name));
+      const p = x || await as('NewIdea', () => write(site, me, { text: title })), id = await as('EntityEditor', () => mench.write(q, site.id, me.id, PIN, { entity_in: row.id, intent_out: N(p.id) })); return { ok: true, name: p.hashtag || p.name, made: !x || undefined, link: String(id) };
     }
     // a line in the words of an intent: of this one, or of the one that is picked, which names what this page is of. A new intent opens with its title, and has that line under it
     const mine = own(L, t.id), text = mine ? { intent: page$, id: N(row.id) } : { intent: title ? '' : x.name, id: x ? N(x.id) : 0 }, names = mine ? { name: x ? x.name : '', id: x ? N(x.id) : 0, called: x && x.called } : { name: page$, id: N(row.id), called: kind === 'entity' ? row.name || row.handle : '' }, entity = t.mark.slice(-1) === '@';

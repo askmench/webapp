@@ -19,6 +19,7 @@ same(['Ann', '', 'to @Ann', '#Plan', ';@Ann', '-Ann'].map(v => mode(crew, v)), A
 const writes = (takes, value, name, more = {}) => page.lbWrites({ ...page.lbMode(form(takes, value, more)), value: more.value || '' }, name).replace(/<\/?(b|code)>/g, '');
 same([writes(crew, '@x', 'Ann'), writes(crew, '@x', 'Ann', { value: 'since May' }), writes({ ...crew, by: 'above' }, '@x', 'Ann'), writes({ ...crew, by: 'above' }, '+@x', 'Ann')], ['@Ann goes under @Crew', '@Ann goes under @Crew, with since May', '@Crew goes under @Ann', '@Ann']);
 same([writes(next, '#x', 'Buy', { kind: 'intent', name: 'Pool' }), writes(next, '+#x', 'Monday', { kind: 'intent', name: 'Pool' }), writes({ ...next, by: 'picked', types: [{ id: 9, mark: ';@', key: ';#', name: 'Includes Any' }] }, ';#x', 'Plan')], ['Adds #Buy to #Pool', 'Adds +#Pool to #Monday', 'Adds ;@Crew to #Plan']);
+same(writes({ sign: '#', by: 'home', makes: true, types: [{ id: 6, mark: '#', key: '#', name: 'Pin' }] }, '#x', 'Plan'), 'The home page of @Crew opens on #Plan');
 ok(writes(crew, '@x', 'Ann', { value: '<b>x' }).includes('&lt;b&gt;x'), 'and what was typed is never read as HTML');
 // a list that is searched says so wherever it goes on: its chips, its next part, its address
 const x = { kind: 'entity', name: 'Crew', tab: 'Followers', find: 'a b', found: 3, count: 90, types: [{ id: 1, name: 'Include', count: 2 }, { id: 2, name: 'Follow', count: 1 }], only: null, rows: '<i></i>', more: 'o34', takes: crew };

@@ -2476,7 +2476,7 @@ const suggested = async (sign, typed, me, among = '') => pub.suggest(q, sign, ty
   rank: sign === '@' ? await require('./apps/5736774.facts').rank(q, 'u') : undefined, after: sign === '#' ? require('./apps/7256').BROUGHT(await born.idOf(q, 'Skill')) : undefined });      // (whom they blocked, and who blocked them, is not among them; after: a skill of an app, behind what people wrote)
 // The line over each list on the page of an entity and of an intent: what its words find there, and what it adds (apps/3898679.listbar.js)
 const listBar = require('./apps/3898679.listbar')({ q, pub, idsOf: born.idsOf, parts: kind => pageMenu.parts(kind), runs: changesEntity, led: me => [...spaces.stand(spaces.held(), me.id).runs], makes: me => mayMakeEntities.make(me), once: async me => { if (!may(me, 'MayGoPastLimits') && await isFresh(me) && !mayFresh(me.id, 'entity', MAY.freshEntities)) throw manyChanges(); },
-  manage, social, fields, write: (...a) => writeIntent(...a), importedBy, reads: me => READABLE(me), suggest: suggested, as: asApp });
+  sites: async () => (await loadSites()).map(s => Number(s.id)), manage, social, fields, write: (...a) => writeIntent(...a), importedBy, reads: me => READABLE(me), suggest: suggested, as: asApp });
 // The cleaning fields of every listing Genie is on for, to whoever may run the checkout cleaning sync
 async function checkoutSetup(me) {
   if (!me || me.viaKey) return { signin: true };
