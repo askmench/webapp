@@ -333,6 +333,7 @@ A project is a company, a crew, a client or a site: people, their tasks, and the
 Every date on your intents and your tasks, in one calendar. Nothing is written to make it: it is read from what is there.
 
 - See the week, which it opens on, a month or a day, and what is to come, what is over, or all of it.
+- On a phone the whole week is on the screen at once. A long title is written downwards. Where a day has more than fits, a press on the number opens that day.
 - An intent stands from its first date to its last, and at its hour where it has one.
 - A task that is due less than 24 hours after it may start is one block, from its start to when it is due. Where more lies between them, each of the two stands on its own day.
 - The events of a calendar you connected stand among the rest. Add, change or remove one here, and it is changed there at once.
@@ -618,7 +619,7 @@ Model Arena puts the answers several models gave to one intent side by side: the
 
 Context shows what an AI model is told when an intent references something, in the very words it is told.
 
-- Every entity and every intent has this tab. For an entity it shows the intents that reference it, and about how many tokens they come to. For an intent, its own words and all it leads to.
+- Every intent has this tab: its own words and all it leads to. For an entity, open @Context and look it up there: it shows the intents that reference it, and about how many tokens they come to.
 - An intent is part of the context of an entity when it references that entity, whoever wrote it. Under each one stand the entities it references, and a press on one opens its context.
 - For an answer you asked for, it shows what that model was told, and what it read in the apps you connected. What it read is kept and limited to you, and you can remove it, or choose in AI Settings that nothing is kept.
 - What guides AI there has a place of its own: the goals, the rules, the skills and the loops of a home, a city, a person, a project or an agent. Press + beside one of the four and add yours.

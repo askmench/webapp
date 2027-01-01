@@ -111,7 +111,7 @@ Model Arena puts the answers several models gave to one intent side by side: the
 
 Context shows what an AI model is told when an intent references something, in the very words it is told.
 
-- Every entity and every intent has this tab. For an entity it shows the intents that reference it, and about how many tokens they come to. For an intent, its own words and all it leads to.
+- Every intent has this tab: its own words and all it leads to. For an entity, open @Context and look it up there: it shows the intents that reference it, and about how many tokens they come to.
 - An intent is part of the context of an entity when it references that entity, whoever wrote it. Under each one stand the entities it references, and a press on one opens its context.
 - For an answer you asked for, it shows what that model was told, and what it read in the apps you connected. What it read is kept and limited to you, and you can remove it, or choose in AI Settings that nothing is kept.
 - What guides AI there has a place of its own: the goals, the rules, the skills and the loops of a home, a city, a person, a project or an agent. Press + beside one of the four and add yours.
