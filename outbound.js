@@ -78,7 +78,7 @@ const send = (u, address, family, { method, headers, body, form, ms, most, raw, 
     res.on('error', () => end({ status: 0, data: null }));
   });
   req.on('timeout', () => { req.destroy(); end({ status: 0, data: null, late: true }); });
-  req.on('error', () => end({ status: 0, data: null }));
+  req.on('error', e => end({ status: 0, data: null, why: String((e && /** @type {any} */ (e).code) || '') }));      // (why: what the network says of it, such as ECONNREFUSED)
   if (text) req.write(text);
   req.end();
 });
