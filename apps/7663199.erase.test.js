@@ -17,7 +17,7 @@ async function written(q) {
   const [said, only, answers, leads, like, chose, paid] = [await typed('Mention', ID.MENTIONS, ID.MENTION), await typed('IncludesAny', ID.MENTIONS, ID.INCLUDES_ANY), await typed('Reply', ID.IDEAS, ID.REPLY), await typed('Next', ID.IDEAS, ID.NEXT), await typed('Like', ID.VIEWS, ID.LIKE), await typed('Choose', ID.VIEWS, ID.CHOOSE), await typed('Paid', ID.VIEWS, ID.PAID)];
   const saw = await typed('ViewedAny', ID.IDEAS, ID.VIEWED_ANY), follow = await typed('Follow', ID.FOLLOWS, ID.FOLLOW), merged = await typed('MergedInto', ID.FOLLOWS);
   for (const [h, id] of [['EmailAddress', ID.EMAIL], ['Phone', ID.PHONE], ['Image', ID.IMAGE], ['Video', ID.VIDEO], ['Audio', ID.AUDIO]]) await entity(h + '\n\n' + h, ENTITY, id);
-  const L = {}; for (const h of ['AsksToBeErased', 'ErasingRemindedOn', 'ToBeErased', 'LostByErasing', 'StaysWhenErased', 'PMSConnections', 'PMSCompanyOf', 'SignedOutEverywhere', 'AgreementSign', 'DataFiles', 'Diet', 'VaultEntry', 'MessageAccepted', 'SaysOfTwo']) L[h] = await entity(h + '\n\n' + h);
+  const L = {}; for (const h of ['AsksToBeErased', 'ErasingRemindedOn', 'ToBeErased', 'LostByErasing', 'StaysWhenErased', 'PMSConnections', 'PMSCompanyOf', 'SignedOutEverywhere', 'AgreementSign', 'DataFiles', 'Diet', 'VaultEntry', 'MessageAccepted', 'SaysOfTwo', 'WhatItShows']) L[h] = await entity(h + '\n\n' + h);
   await under(L.SaysOfTwo, L.VaultEntry); await under(L.SaysOfTwo, L.MessageAccepted); await under(L.StaysWhenErased, L.AgreementSign); await under(L.StaysWhenErased, paid);
   const boss = await entity('boss\n\nBoss'), ben = await entity('ben\n\nBen'), claude = await entity('claude\n\nClaude'), team = await entity('Superhost\n\nSuperhost', ben), other = await entity('Elsewhere\n\nElsewhere'), crew = await entity('Crew\n\nCrew', ben), cy = await entity('cy\n\nCy');
 
@@ -33,6 +33,7 @@ async function written(q) {
   // what she wrote: open, changed since, taken off, to one person, to an AI model
   const file = async (by, c, word, ext = 'jpg') => { const id = await entity(word + c + '\nhttps://bucket.test/m/' + HEX(c) + '.' + ext + '\n' + word + ' picture', by); await under(ID.IMAGE, id, by); return id; };
   const hers = await file(ada, 'a', 'GOES'), atWork = await file(ada, 'b', 'GOES'), withBen = await file(ada, 'c', 'STAYS');
+  await under(L.WhatItShows, hers, claude, 'GOES: a cat on a sofa');      // what an AI model of somebody says a photo of hers shows: it holds nothing back
   const open = await intent(ada, '#GOESOpen\nGOES for everyone'); await add(ada, said, { pi: open, ui: ben, v: 'GOES to ben' }); await add(ada, said, { pi: open, ui: hers }); await add(boss, INTENT, { pi: open, replaces: open, v: '#GOESOpen\nGOES as somebody put it right' });
   const off = await intent(ada, '#GOESOff\nGOES though she took it off'); await add(ada, REMOVAL, { replaces: off });
   const toBen = await intent(ada, '#GOESToBen\nGOES for ben alone'); await add(ada, only, { pi: toBen, ui: ben });

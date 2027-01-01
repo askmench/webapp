@@ -209,7 +209,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
         ids.push(id);
         const w = words.get(id), take = left > 0 ? w.slice(0, Math.min(MOST.treeEach, left)) : titleOf(w).slice(0, 160), pics = shows.get(id) || []; if (take.length < w.length) short++; left -= take.length;
         for (const f of pics) if (all.length < MOST.treeFiles && !all.some(x => x.handle === f.handle)) all.push(f);
-        lines.push(pad + place + ' ' + Sx('SayBy532v', "#{} by @{}", r.hashtag, r.handle) + ':', ...take.split('\n').map(l => pad + '  ' + l), ...(stands.get(id) || []).map(l => pad + '  ' + l), ...(pics.length ? [pad + '  ' + skill.line('SayWhatAnAICannotSee', 'intent shows', { files: pics.map(f => '@' + f.handle).join(', ') })] : []));
+        lines.push(pad + place + ' ' + Sx('SayBy532v', "#{} by @{}", r.hashtag, r.handle) + ':', ...take.split('\n').map(l => pad + '  ' + l), ...(stands.get(id) || []).map(l => pad + '  ' + l), ...(pics.length ? [pad + '  ' + skill.line('SayWhatAnAICannotSee', 'intent shows', { files: pics.map(f => '@' + f.handle + (f.shows ? ' (' + f.shows + ')' : '')).join(', ') })] : []));
       }
       (d.kids.get(id) || []).forEach((k, i) => walk(k, place + '.' + (i + 1), depth + 1));
     };

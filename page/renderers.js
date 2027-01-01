@@ -55,8 +55,8 @@
     return sound + mediaGrid(items);
   }
   function mediaGrid(items) {
-    const cell = (f, i, extra) => '<button type="button" class="mcell' + (f.kind === 'video' ? ' vid' : '') + '" data-zoom="' + i + '" aria-label="' + Hx('SayOpenOf29ba', "Open {} {} of {}", (f.kind === 'video' ? Hx('SayVideo4m90', "video") : Hx('SayPhoto793q', "photo")), (i + 1), '' + items.length + (f.says ? ': ' + esc(f.says) : '')) + '">'
-      + (f.kind === 'video' ? '<video src="' + esc(f.url) + '#t=0.1" muted playsinline preload="none" tabindex="-1"></video><span class="mplay">' + icon('play') + '</span>' : '<img src="' + esc(f.url) + '" alt="' + esc(f.says) + '" loading="lazy"' + (f.out ? ' referrerpolicy="no-referrer"' : '') + '>')
+    const cell = (f, i, extra) => '<button type="button" class="mcell' + (f.kind === 'video' ? ' vid' : '') + '" data-zoom="' + i + '" aria-label="' + Hx('SayOpenOf29ba', "Open {} {} of {}", (f.kind === 'video' ? Hx('SayVideo4m90', "video") : Hx('SayPhoto793q', "photo")), (i + 1), '' + items.length + (f.says || f.shows ? ': ' + esc(f.says || f.shows) : '')) + '">'
+      + (f.kind === 'video' ? '<video src="' + esc(f.url) + '#t=0.1" muted playsinline preload="none" tabindex="-1"></video><span class="mplay">' + icon('play') + '</span>' : '<img src="' + esc(f.url) + '" alt="' + esc(f.says || f.shows) + '" loading="lazy"' + (f.out ? ' referrerpolicy="no-referrer"' : '') + '>')
       + (extra ? '<span class="mmore">+' + extra + '</span>' : '') + '</button>';
     const data = ' data-media="' + esc(JSON.stringify(items)) + '"';
     if (items.length === 1) { const f = items[0];
@@ -73,8 +73,8 @@
   const zoom = { items: [], at: 0, box: null };
   function zoomShow() {
     const f = zoom.items[zoom.at], many = zoom.items.length > 1, box = zoom.box;
-    box.querySelector('.zstage').innerHTML = f.kind === 'video' ? '<video src="' + esc(f.url) + '" controls autoplay playsinline></video>' : '<img src="' + esc(f.url) + '" alt="' + esc(f.says) + '"' + (f.out ? ' referrerpolicy="no-referrer"' : '') + '>';
-    box.querySelector('.zfoot').innerHTML = (many ? '<span class="zn">' + (zoom.at + 1) + ' / ' + zoom.items.length + '</span>' : '') + (f.says ? '<span class="zsays">' + esc(f.says) + '</span>' : '') + (f.handle ? '<a href="/@' + esc(f.handle) + '">@' + esc(f.handle) + '</a>' : '');
+    box.querySelector('.zstage').innerHTML = f.kind === 'video' ? '<video src="' + esc(f.url) + '" controls autoplay playsinline></video>' : '<img src="' + esc(f.url) + '" alt="' + esc(f.says || f.shows) + '"' + (f.out ? ' referrerpolicy="no-referrer"' : '') + '>';
+    box.querySelector('.zfoot').innerHTML = (many ? '<span class="zn">' + (zoom.at + 1) + ' / ' + zoom.items.length + '</span>' : '') + (f.says || f.shows ? '<span class="zsays">' + esc(f.says || f.shows) + '</span>' : '') + (f.handle ? '<a href="/@' + esc(f.handle) + '">@' + esc(f.handle) + '</a>' : '');
     for (const b of box.querySelectorAll('[data-zstep]')) b.hidden = !many;
   }
   function zoomOpen(items, at) {

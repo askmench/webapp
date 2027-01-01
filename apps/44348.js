@@ -90,8 +90,9 @@ module.exports = ({ q, tree, cards, idsOf, apps, include, order, leads, line, se
       else if (REF.test(l) && /^\S+$/.test(t)) refs.push(t);
       else says.push(/^@[A-Za-z0-9_]/.test(t) ? '- ' + t : l);
     }
-    // the photos and videos it shows, each by its address
-    const shows = (p.files || []).filter((/** @type {any} */ f) => f.url && !f.sealed).map((/** @type {any} */ f) => (f.kind === 'photo' ? '!' : '') + '[@' + f.handle + '](' + (/^\//.test(f.url) ? where : '') + f.url + ')').join('\n');
+    // the photos and videos it shows, each by its address (one that opens for its readers alone has none here), and what it shows where that is said in words (3904406.shows.js)
+    const shows = (p.files || []).filter((/** @type {any} */ f) => f.url && (!f.sealed || f.shows)).map((/** @type {any} */ f) => (f.sealed ? '@' + f.handle : (f.kind === 'photo' ? '!' : '') + '[@' + f.handle + '](' + (/^\//.test(f.url) ? where : '') + f.url + ')')
+      + (f.shows ? ' ' + f.shows : '')).join('\n');
     return { says: plain(says.join('\n')).replace(/\n{3,}/g, '\n\n').trim(), shows, refs: refs.join(' ') };
   };
   /** the whole of a document as Markdown: its intents, and last where the text of each entity they name is @param {any} d @param {string} [where] */

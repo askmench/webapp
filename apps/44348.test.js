@@ -54,6 +54,11 @@ const SITE = { id: 2738 };
     assert.strictEqual(text, '# See what Mench is\n\nOne place for #ideas.\n\n#about @MENCH\n\n## Join them with links\n\nA link joins two things.\n- @Views says so, and #Say more\n\n@joinlinks:\n\n- **Follows** (@Follows): From an entity to an entity\n- **Views** (@Views)\n\n@apps:\n\n- **Tasks** (@tasks): What is to be done\n\n#Join\n\n### Say what it means\n\nOne mark.\n\n#Say @joinlinks\n');
     assert.ok(!/Shut|Kinds/.test(text));
   });
+  await test('a photo stands in it by its address and by what it shows, and one only its readers may open by what it shows alone', async () => {
+    const files = [{ handle: 'Sofa', kind: 'photo', url: '/uploads/a.png', shows: 'a sofa by a window' }, { handle: 'Clip', kind: 'video', url: 'https://x.test/b.mp4' }, { handle: 'Mine', kind: 'photo', url: '/uploads/sc.png', sealed: true, shows: 'a wall' }, { handle: 'Shut', kind: 'photo', url: '/uploads/sd.png', sealed: true }];
+    const text = doc().markdown({ intents: [{ ...INTENTS[2], files }] }, 'https://mench.com');
+    assert.ok(text.includes('![@Sofa](https://mench.com/uploads/a.png) a sofa by a window\n[@Clip](https://x.test/b.mp4)\n@Mine a wall\n\n') && !/sc\.png|sd\.png|@Shut/.test(text), text);
+  });
 
   await test('the index says where the text of each intent is', async () => {
     const at = doc(), text = at.index(await at.read(SITE, 'about', null), 'Mench', 'https://mench.com');

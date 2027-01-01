@@ -1,6 +1,7 @@
 'use strict';
 // App 3904406 on mench.com: Loops. Which of two holds that cannot both: found, asked of their writer, and gone by. On a Mench of its own (MENCH_TEST_PG). What Mench is, in full: https://mench.com/about
 const assert = require('assert'), fs = require('fs'), path = require('path'), ID = require('../ids'), make = require('./3904406.holds'), reading = require('./3904406.tied');
+require('../skills').stub();                                   // what a model is told is on Mench: here each skill stands in as the bare list of what it holds
 let n = 0; const is = (a, b, why) => { assert.deepStrictEqual(a, b, why); n++; };
 
 (async () => {

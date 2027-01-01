@@ -583,6 +583,8 @@
  "CharactersOfEachCompared": 400,
  "DollarsToFindWhatContradicts": 0.5,
  "PairsAskedOfAtOnce": 5,
+ "PhotosInOneQuestion": 6,
+ "DollarsToSayWhatPhotosShow": 0.5,
  "DollarsOfARunOfLinks": 0.15,
  "CharactersInAQuestionOnLinks": 16000,
  "MinutesOfARunOfLinks": 50,

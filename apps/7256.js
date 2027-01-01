@@ -13,7 +13,7 @@ const BROUGHT = skill => (Number(skill) ? `(p.entity_creator = ${MENCH} AND p.bo
 const after = rows => rows.map(r => (r.brought && Number(r.tier) < 100 ? { ...r, tier: Number(r.tier) / 100 } : r));
 const DEEP = require('../numbers')({ u: 'EntitiesASearchGoesDownTo', p: 'IntentsASearchGoesDownTo' });
 module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET_FIELDS, T, TITLE, countsOf, followTypes,
-  homeFeed, pms, pool, portfolio, present, privateFields, privateValues, q, quietEntities, slowPool, social, viewless = async () => new Set() }) => {
+  homeFeed, pms, pool, portfolio, present, privateFields, privateValues, q, quietEntities, slowPool, social, viewless = async () => new Set(), photoLines = { holds: async () => '', told: async () => new Map() } }) => {      // photoLines: what photos and videos show, in words (apps/3904406.shows.js)
   // How deep the search page reads, people and intents: a reader who scrolls this far is asked to narrow the search instead
   const SEARCH_DEEP = { u: 400, p: 900 };
   // What each search on the search page has shown so far, by a token its first page hands back: a later page is the best of
@@ -149,17 +149,19 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       const elseCalled = async () => { const by = noU || !s ? [] : await facts.called(q, [s], { begins: long }); if (!by.length) return [];
         const says = new Map([...by].reverse().map(x => [String(x.id), x])), field = (await facts.fields(q)).find(f => f.id === by[0].of), rows = await entities(`u.id = ANY($1::bigint[])`, '79', 'known, u.id', 12, [by.map(x => x.id)]);
         return rows.map(r => { const x = says.get(String(r.id)); return { ...r, tier: x.just ? 95 : 79, matched: { field: field ? field.name : '', value: x.says } }; }); };
-      const [ua, ub, uc, pa, pb, pc, ud] = await Promise.all([
+      // a photo or a video is found by what it shows, for whoever may see it, and says so
+      const pictured = async () => { const sees = noU || !long ? '' : await photoLines.holds('u', 1); if (!sees) return []; const rows = await entities(sees, '58', 'u.id DESC', 12, [tq]), says = await photoLines.told(rows.map(r => Number(r.id))); return rows.map(r => ({ ...r, matched: says.get(Number(r.id)) })); };
+      const [ua, ub, uc, pa, pb, pc, ud, ue] = await Promise.all([
         noU || !s ? [] : entities(`lower(u.handle) LIKE $4 OR lower(u.handle) LIKE $3 OR lower(u.name) LIKE $3 OR u.id = $5`,
           `CASE WHEN u.id = $5 THEN 110 WHEN lower(u.handle) IN ($1, $2) THEN 100 WHEN lower(u.name) = $1 THEN 95 WHEN lower(u.handle) LIKE $4 THEN 80 ELSE 75 END`, 'tier DESC, intents DESC, known, length(u.handle), u.id', 12, [s, compact, pre, cpre, id]),
         noU ? [] : entities(`${DOC(U_NAME('u.'))} @@ to_tsquery('simple', $1)`, '60', 'intents DESC, known, length(u.handle), u.id', nU + 6, [tq]),
         noU || !long ? [] : entities(`${DOC(U_BIO('u.'))} @@ to_tsquery('simple', $1)`, '30', 'intents DESC, known, u.id', 12, [tq]),
         noP || !s ? [] : intents(`lower(p.hashtag) LIKE $5 OR p.id = $6`, `CASE WHEN p.id = $6 THEN 110 WHEN lower(p.hashtag) = $4 THEN 100 ELSE 80 END`, [compact, cpre, id], undefined, 40),
         noP ? [] : intents(`${DOC(P_NAME('p.'))} @@ to_tsquery('simple', $4)`, '60', [tq]),
-        noP || !long ? [] : intents(`${DOC(P_TEXT('p.'))} @@ to_tsquery('simple', $4)`, '30', [tq]), elseCalled()]);
+        noP || !long ? [] : intents(`${DOC(P_TEXT('p.'))} @@ to_tsquery('simple', $4)`, '30', [tq]), elseCalled(), pictured()]);
       lap('names');
       for (const r of pb) if (r.low === s) r.tier = 95; else if (s && String(r.low || '').startsWith(s)) r.tier = 75;      // a title that is, or opens with, what was typed
-      out.entities = [...ua, ...ub, ...uc, ...ud]; out.intents = [...pa, ...pb, ...pc];
+      out.entities = [...ua, ...ub, ...uc, ...ud, ...ue]; out.intents = [...pa, ...pb, ...pc];
       // the values on links (valueHits): what was found by a value is shown with it, a little below what was found by its name
       if (byValues) {
         // every word in one value first; finding nothing so, each word on its own, and what holds every word in its values or its

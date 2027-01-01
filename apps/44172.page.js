@@ -14,8 +14,8 @@
   const slFilm = () => { const f = slFront(fxNow()); return f ? f.querySelector('video') : null; };                                      // the video in front, where that is one
 
   // ---- a slide
-  const slPic = f => '<figure class="slpic">' + (f.kind === 'video' ? '<canvas class="slsoft" width="32" height="18" aria-hidden="true"></canvas><video data-film="' + esc(f.url) + '" aria-label="' + esc(f.says || Tx('SayVideo4m90', "video")) + '"></video><span class="slheld">' + icon('play') + '</span>'
-    : '<img class="slsoft" src="' + esc(f.url) + '" alt="" aria-hidden="true"><img src="' + esc(f.url) + '" alt="' + esc(f.says) + '" draggable="false">') + '</figure>';
+  const slPic = f => '<figure class="slpic">' + (f.kind === 'video' ? '<canvas class="slsoft" width="32" height="18" aria-hidden="true"></canvas><video data-film="' + esc(f.url) + '" aria-label="' + esc(f.says || f.shows || Tx('SayVideo4m90', "video")) + '"></video><span class="slheld">' + icon('play') + '</span>'
+    : '<img class="slsoft" src="' + esc(f.url) + '" alt="" aria-hidden="true"><img src="' + esc(f.url) + '" alt="' + esc(f.says || f.shows) + '" draggable="false">') + '</figure>';
   // what an intent without a photo stands on: the last photo on the way to it, or a frame of the last video (slUnder), else the site's own picture
   function slGround() {
     for (let i = fx.path.length - 1; i >= 0; i--) { const [f] = fxPics(fxIntent(fx.path[i].tag)); if (f) return '<div class="slground">' + (f.kind === 'video' ? '<canvas class="slsoft" width="32" height="18" data-frame="' + esc(f.url) + '" aria-hidden="true"></canvas>' : '<img class="slsoft" src="' + esc(f.url) + '" alt="" aria-hidden="true">') + '</div>'; }

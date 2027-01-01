@@ -411,6 +411,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     return v.got;
   };
   const seen = (f, as, values = {}) => '@' + f.handle + ': ' + skill.line('SayWhatAnAICannotSee', as, values);      // what a file is to the model: attached, or why it is not
+  const unseen = (f, as) => seen(f, as) + (f.shows ? ': ' + f.shows : '');      // (one that is not attached is told by what it shows, where a line says that: apps/3904406.shows.js)
   async function seeable(svc, key, files, most = 12, taken = 0) {      // taken: the bytes other files of the same question took before
     const parts = [], said = [];
     let spent = taken;
@@ -425,14 +426,14 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
         if (got && got.bytes && photo(f, got, got.bytes, got.type)) continue;
         if (got && got.bytes) { const small = await fileOnce('small:' + f.url, () => media.shrink(got.bytes, got.ext)); if (small && photo(f, got, small, 'image/jpeg')) continue; }
         if (svc.url && /^https:\/\//.test(f.url) && (!svc.formats || svc.formats.includes(typeOf((/\.([a-z]{3,4})(\?|$)/i.exec(f.url) || [])[1])))) { parts.push({ image: true, url: f.url }); said.push(seen(f, 'photo by address')); continue; }
-        said.push(seen(f, 'photo not shown'));
+        said.push(unseen(f, 'photo not shown'));
         continue;
       }
       if (f.kind === 'audio') { said.push(seen(f, 'voice note')); continue; }
       if (f.kind === 'document') continue;      // (a PDF is named in the text, and what is in it is not handed on)
       // a video
       const got = await fileOnce('read:' + f.url + ':' + 100 * MB, () => media.read(f.url, 100 * MB));
-      if (!got || !got.bytes) { said.push(seen(f, got && got.big ? 'video too large' : 'video not read')); continue; }
+      if (!got || !got.bytes) { said.push(unseen(f, got && got.big ? 'video too large' : 'video not read')); continue; }
       if (svc.video) {
         if (room(got.bytes.length)) { spent += got.bytes.length; parts.push({ video: true, type: got.type, b64: got.bytes.toString('base64') }); said.push(seen(f, 'video')); continue; }
         const uri = svc.upload ? await svc.upload(key, got.bytes, got.type, f.handle) : null;
@@ -444,7 +445,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
         for (const fr of shots.frames) if (fr.bytes.length <= largest && room(fr.bytes.length)) { spent += fr.bytes.length; parts.push({ image: true, type: 'image/jpeg', b64: fr.bytes.toString('base64') }); kept.push(clock(fr.at)); }
         if (kept.length) { said.push(seen(f, 'video in frames', { length: clock(shots.length), count: kept.length, times: kept.join(', ') })); continue; }
       }
-      said.push(seen(f, 'video not shown'));
+      said.push(unseen(f, 'video not shown'));
     }
     return { parts, said, spent };
   }
@@ -1850,9 +1851,11 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // what it took, and whoever sends it writes it as an intent of the thread it answers. Asked with no agent, for a member's own work (the reasons behind their ratings,
   // apps/3900252.ratingsread.js), the AI model `app` names answers, in the version `model`, or the first they connected; for Genie AI, whoever does that feature for the member (`feature`: its handle).
   // `work`: the intent this is the work of, such as a loop. What it says itself of how hard the model thinks holds, and what it asks is counted apart, so that guests are answered meanwhile.
-  //   { text, by: { id, handle, name }, model, app: { handle, name }, lines, cost: in US dollars } or { error }
+  // `words`: it answers in words, a line each, and not in JSON, which some makers would hold it to otherwise.
+  // `shows`: photos and videos it is to look at, each after its number, [{ no, file }]: with them the answer says which of them it could not be shown (`unseen`), and where that is all of them nobody is asked.
+  //   { text, by: { id, handle, name }, model, app: { handle, name }, lines, cost: in US dollars, unseen } or { error }
   const talked = often();                                    // answers an hour for one member's assistant: a loop, or a flood, does not run a key dry
-  async function converse(site, me, { agent = null, feature: born = '', app: name = '', model: named = '', work = 0, system, text }) {
+  async function converse(site, me, { agent = null, feature: born = '', app: name = '', model: named = '', work = 0, system, text, shows = [], words = false }) {
     if (!me || !me.id) return { error: Sx('SayNoMemberToAskFor', "No {member} to ask for") };
     const key = agent ? '' : String(born || '').toLowerCase(), does = key ? await featureDoer(me, key, { chars: String(system || '').length + String(text || '').length }).catch(() => null) : null, want = String(name).replace(/^@/, '').toLowerCase();
     if (key && !does && await features.isOff(me, key).catch(() => true)) return { error: Sx('SayGenieGuestRepliesIsOffInAISettingsSoNobodyAn0lib', "{Genie Guest Replies} is off in {AI Settings}, so nobody answers"), gone: true };
@@ -1869,7 +1872,8 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     // a word they never want in one is not sent on, though what it took is counted (`held`: the lines say so).
     const g = await guardOf(me), barred = g.set.never.length ? guardRules.holds(String(text || ''), g.set.never) : '';
     if (barred) return { error: harness.neverSays(app.service.who, barred, g.field('never')), guard: true };
-    let got = null; try { got = await askWhole(app.service, h.key, model, g.mask.out(String(system || '')), [{ text: g.mask.out(String(text || '')) }], work ? harness.asking(set) : {}); } catch (e) { got = { error: Sx('SayCouldNotBeReachedTryAgainInAMoment1vax', "{} could not be reached. Try again in a moment", app.service.who) }; }
+    const parts = text ? [{ text: g.mask.out(String(text)) }] : [], unseen = []; let taken = 0; for (const x of shows) { const s = await seeable(app.service, h.key, [x.file], 1, taken); taken = s.spent; if (s.parts.length) parts.push({ text: x.no + ':' }, ...s.parts); else unseen.push(x.no); } if (shows.length && unseen.length === shows.length) return { text: '', unseen };
+    let got = null; try { got = await askWhole(app.service, h.key, model, g.mask.out(String(system || '')), parts.length ? parts : [{ text: '' }], { ...(work ? harness.asking(set) : {}), ...(words ? { words } : {}) }); } catch (e) { got = { error: Sx('SayCouldNotBeReachedTryAgainInAMoment1vax', "{} could not be reached. Try again in a moment", app.service.who) }; }
     if (!got || got.error || !String(got.text || '').trim()) return { error: (got && got.error) || Sx('SaySentBackNothing9ia0', "{} sent back nothing", app.service.who) };
     got.text = g.mask.back(String(got.text));
     const kept = g.set.neverAnswer.length ? guardRules.holds(got.text, g.set.neverAnswer) : '';      // (not `held`: that is the function that reads the member's key, asked above)
@@ -1880,7 +1884,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
       ...(what && g.set.entities.mask ? ['@' + g.set.entities.mask.handle + ' ' + harness.maskSays(app.service.who, what)] : []), ...(kept && g.set.entities.neverAnswer ? ['@' + g.set.entities.neverAnswer.handle + ' ' + harness.heldLine(kept)] : [])];
     log('[ai] @' + by.handle + ' answered in a conversation of member ' + me.id + "'s assistant" + (got.used ? ': ' + got.used.input + ' tokens in, ' + got.used.output + ' out' : '') + (kept ? '; held back by a rule of theirs' : ''));
     if (kept) return { error: harness.heldTalk(kept, g.field('neverAnswer')), guard: true, held: true, by: { id: by.id, handle: by.handle, name: model }, model, app: { handle: app.handle, name: app.name }, lines };
-    return { text: String(got.text).trim(), by: { id: by.id, handle: by.handle, name: model }, model, app: { handle: app.handle, name: app.name }, lines, cost: got.used ? N(await costNow(f, by.id, got.used).catch(() => 0)) || 0 : 0 };
+    return { text: String(got.text).trim(), by: { id: by.id, handle: by.handle, name: model }, model, app: { handle: app.handle, name: app.name }, lines, cost: got.used ? N(await costNow(f, by.id, got.used).catch(() => 0)) || 0 : 0, ...(shows.length ? { unseen } : {}) };
   }
   // what an AI reads of a draft, and what an answer to it would be made of (New)
   const { readDraft, tagDraft, draftThings, connectionsLine, previewDraft } = require('./44403.ai')({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers, context, mine, features, featuresOf, guardOf, harnessOf, fields, budgetOf, featureDoer,
