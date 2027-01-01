@@ -13,6 +13,7 @@
   "FindEmailsInAMailbox": "Gmail GoogleWorkspace PMSEmails PMSActions Reads",
   "ReadEveryEmailOfAThread": "Gmail GoogleWorkspace PMSEmails PMSActions Reads",
   "WriteATaskOnceApproved": "tasks Changes",
+  "ChangeManyValuesOnceApproved": "MassEditLinks InEveryAnswer Changes",
   "KeepAFactOnceApproved": "FactCheck InEveryAnswer Changes",
   "FindWhatItsLinksSay": "search InEveryAnswer Reads",
   "ChangeATaskOnceApproved": "tasks Changes",

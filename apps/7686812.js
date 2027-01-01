@@ -16,12 +16,15 @@
 //
 // Templates and booked tasks are told apart (`kind`): "@FixedPayoutCAD 110" stands in the template of a cleaning and in every cleaning
 // booked from it, and a new price for the one is not to rewrite the other.
+//
+// A change can be said once for all of them (`work`): "+5", or in words, "raise every price by 5, and the studios by 10". Words are put into rules by an AI model of the member's own (7686812.rule.js), and what
+// those make of each value stands in the window, where it is looked at before anything is saved. An AI model that answers a member proposes the same (7686812.acts.js): each change is listed before the yes.
 'use strict';
 const mench = require('../interactions'), born = require('../born'), given = require('../given'); const { may, needs } = require('../rights');
 const Sx = require('../say');
-const Mench = require('../engine/mench.js');
+const Mench = require('../engine/mench.js'), rules = require('./7686812.rule'), skill = require('../skills').reads({ PutAChangeOfManyIntoRules: { needs: ['entity', 'asked', 'rows'], may: ['more'], both: true } });
 
-const MAY = require('../numbers')({ listed: 'ValuesListedAtOnce', saved: 'ValuesSavedAtOnce', value: 'CharactersInAValue' });                                            // intents listed at once; the next ones a press away
+const MAY = require('../numbers')({ listed: 'ValuesListedAtOnce', saved: 'ValuesSavedAtOnce', value: 'CharactersInAValue', said: 'CharactersAskedOfAIEdit' });                                            // intents listed at once; the next ones a press away
 
 // A value as one line: what a line can hold
 const clean = v => String(v ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim().slice(0, MAY.value);
@@ -66,7 +69,7 @@ function rewrite(text, handle, typed, edits) {
   return { text: rows.join('\n'), changed };
 }
 
-module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLAIN, owns = async () => false, adminOf = async () => false, GRANT, log = () => {} }) => {
+module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLAIN, owns = async () => false, adminOf = async () => false, GRANT, ai = null, log = () => {} }) => {
   const N = Number, { Say } = pub, ACTION = 'MayMassEditLinks';
   const typing = async () => {
     const t = await pub.types(q);
@@ -186,6 +189,23 @@ module.exports = ({ pool, q, pub, Refuse, source, read, named, lookup, TITLE_PLA
     return out;
   }
 
-  return { any, list, save, get MOST() { return MAY.listed; }, get SAVE_MOST() { return MAY.saved; } };
+  /* A change said once, for the values the window shows (`kind`: templates or booked tasks alone): { says } in a sentence, or { rule } as 7686812.rule.js writes one. Nothing is saved: what each value would become is given back,
+     { ok, of: how many values there are, changes: [{ intent, title, k, was, value }], says: what was understood, in words, by: the model that was asked } */
+  async function work(site, me, handle, { says = '', rule = '', kind = '' } = {}) {
+    const asked = clean(rule || says).slice(0, MAY.said); if (!asked) throw new Say(Sx('SaySayWhatToChangeFirst', "Say what to change first")); const rows = []; let before = '', u = null;
+    do { const r = await list(site, me, handle, before); if (!r) throw new Say(Sx('SayNoLongerExists75oh', "@{} no longer exists", String(handle || '').replace(/^@/, ''))); u = r.entity; before = r.more;
+      for (const p of r.intents) if (!kind || p.kind === kind) for (const l of p.lines) if (!l.names) rows.push({ n: rows.length + 1, intent: p.hashtag, title: p.title || '#' + p.hashtag, k: l.k, value: l.value }); } while (before);
+    if (!rows.length) throw new Say(Sx('SayNoneOfItsValuesIsYoursToChange', "None of its values is yours to change")); let all = rules.readRules(String(rule || says).slice(0, 2000)), by = '';
+    if (!all.length && says && ai) {
+      const shown = rows.slice(0, MAY.listed), told = skill.both('PutAChangeOfManyIntoRules', { entity: u.name || u.handle, asked, rows: shown.map(x => x.n + ' | ' + x.title.slice(0, 120) + ' | ' + x.value.slice(0, 80)).join('\n'), more: rows.length > shown.length ? rows.length - shown.length : '' });
+      const d = await ai.smallest(me, told.text.length, true); if (!d) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstOrWrite517pyq', "Connect {an AI model} with your own key first, or write +5, -10%, =95 or ~5 (to the nearest 5)"));
+      let why = ''; await ai.aside(site, me, { system: told.system, text: told.text, app: d.app.handle, model: d.h.model, refs: [u.handle], limits: [';@' + me.id], title: Sx('SayChangeTheValuesOf7s92', "Change the values of {}", u.name || u.handle), reshape: raw => { all = rules.readRules(raw); why = clean(raw).slice(0, 300); return all.map(r => r.line).join('\n') || why; } });
+      if (!all.length) throw new Say(why ? Sx('SayThatWasNotUnderstood5jtf', "That was not understood: {}", why) : Sx('SayThatWasNotUnderstoodSayItInOtherWords56my', "That was not understood. Say it in other words")); by = d.h.model;
+    }
+    if (!all.length) throw new Say(Sx('SayWrite51095Or5ToTheNearest52xxc', "Write +5, -10%, =95 or ~5 (to the nearest 5)"));
+    const changes = rules.worked(all, rows); return { ok: true, of: rows.length, rule: all.map(r => r.line).join('\n'), changes: changes.map(({ intent, title, k, value, to }) => ({ intent, title, k, was: value, value: to })), says: [...new Set(all.map(r => rules.sayHow(r.how)))].join('; '), by: by || undefined };
+  }
+
+  return { any, list, save, work, get MOST() { return MAY.listed; }, get SAVE_MOST() { return MAY.saved; } };
 };
 require('../numbers').live(module.exports, { valueLines, rewrite, clean, get MOST() { return MAY.listed; }, get SAVE_MOST() { return MAY.saved; } });

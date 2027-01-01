@@ -80,7 +80,8 @@ const waits = [(async () => {
     preview: async (q2, text, me, id) => previewWith ? previewWith(text, id) : { editing: true, problems: [], removes: [{ sign: '@', name: 'FixedPayoutCAD' }], refs: [{ sign: '@', name: 'FixedPayoutCAD', state: 'new' }] },
     publish: async (pool, q2, o) => { published.push(o); return { interactions: 2 }; } };
   const byTag = tag => Object.values(intents).find(p => p.hashtag.toLowerCase() === String(tag).toLowerCase());
-  const lv = make({ pool: {}, q, pub, Refuse, GRANT: 3453361, TITLE_PLAIN: () => 'x', named: x => x, lookup: async () => ({}),
+  let aiOf = { smallest: async () => null, aside: async () => { throw new Error('nobody is asked'); } };
+  const lv = make({ pool: {}, q, pub, Refuse, GRANT: 3453361, ai: { smallest: (...a) => aiOf.smallest(...a), aside: (...a) => aiOf.aside(...a) }, TITLE_PLAIN: () => 'x', named: x => x, lookup: async () => ({}),
     owns: async (me, u) => me.id === 7,                                  // member 7 made the space it is
     read: async (rows, me) => { const shut = new Set(rows.filter(p => p.hashtag === 'Shut').map(p => String(p.id))); return { limited: shut, bodies: new Map(rows.map(p => [String(p.id), shut.has(String(p.id)) && p.creator !== me.id ? null : p.body])) }; },
     source: async (site, tag, me) => { const p = byTag(tag); return p && (p.creator === me.id || me.admin) && p.hashtag !== 'Shut' ? { id: p.id, hashtag: p.hashtag, text: p.body } : null; } });
@@ -130,6 +131,16 @@ const waits = [(async () => {
   await assert.rejects(lv.save({}, shervin, 'FixedPayoutCAD', { changes: [] }), e => e instanceof Say);
   await assert.rejects(lv.save({}, member, 'FixedPayoutCAD', { changes: [{ intent: 'Theirs', k: 0, was: '70', value: '1' }] }), e => e instanceof Refuse);
   assert.strictEqual(published.length, 0);
+  n++;
+
+  // a change said once: what each value shown would become, and nothing is saved. Words go through a model of the member's own, which is given the values and answers with rules alone
+  const say = async (o, me = shervin) => (await lv.work({}, me, 'FixedPayoutCAD', o)).changes.map(c => [c.intent, c.was, c.value]);
+  assert.deepStrictEqual(await say({ says: '+5' }), [['Theirs', '70', '75'], ['CADClean2B2B', '145', '150'], ['CADClean1B1B', '110', '115']]); assert.deepStrictEqual(await say({ says: '+5', kind: 'template' }), [['CADClean1B1B', '110', '115']], 'the templates alone');
+  assert.deepStrictEqual(await say({ rule: '> 100 : ~10' }), [['CADClean2B2B', '145', '150']], 'by a rule, and what comes out the same is left out'); await assert.rejects(lv.work({}, shervin, 'FixedPayoutCAD', { says: 'raise the big ones by ten' }), e => e instanceof Say && /AI model/.test(e.message)); await assert.rejects(lv.work({}, member, 'FixedPayoutCAD', { says: '+5' }), e => e instanceof Refuse);
+  let told = null, answers = '"2b/2b" : +10'; aiOf = { smallest: async () => ({ app: { handle: 'ChatGPT' }, h: { model: 'small' } }), aside: async (site, me, o) => { told = o; return { text: o.reshape(answers) }; } };
+  const w = await lv.work({}, shervin, 'FixedPayoutCAD', { says: 'raise the big ones by ten' }); assert.deepStrictEqual([w.of, w.says, w.by, w.changes], [3, '10 more', 'small', [{ intent: 'CADClean2B2B', title: 'CAD 2B/2B Apartment', k: 0, was: '145', value: '155' }]]);
+  assert.ok(told.text.includes('2 | CAD 2B/2B Apartment | 145') && told.text.includes('raise the big ones by ten') && told.system.includes('~5') && !/\{\{|\[\[/.test(told.text + told.system), told.text); assert.deepStrictEqual([told.limits, told.refs, told.model], [[';@1'], ['FixedPayoutCAD'], 'small'], 'kept for that member alone');
+  answers = '? Which ones are the big ones'; await assert.rejects(lv.work({}, shervin, 'FixedPayoutCAD', { says: 'raise the big ones by ten' }), e => e instanceof Say && /big ones/.test(e.message)); assert.strictEqual(published.length, 0);
   n++;
 })().catch(e => { console.error(e); process.exitCode = 1; })];
 Promise.all(waits).then(() => { if (!process.exitCode) console.log('linkvalues: ' + n + ' tests passed'); });

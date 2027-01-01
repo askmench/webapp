@@ -47,6 +47,7 @@
         : Hx('SayNoIntentThatReferencesIsYoursToChange6g2k', "No {intent} that references @{} is yours to change.", esc(u.handle)))
         + (others > 0 && !r.more ? ' ' + Hx('SayMoreReferenceItThatYouMayNotChangeOrOpen9axc', "{} more reference it that you may not change, or open.", n(others)) : '') + '</p>'
       + '<div class="pfchips lvkinds" role="group" aria-label="' + esc(W('MassEditLinksShow')) + '"></div>'
+      + (values > 1 ? '<div class="lvall"><input class="field" id="lvsay" maxlength="' + longest('CharactersAskedOfAIEdit') + '" autocomplete="off" placeholder="' + esc(Tx('SaySayWhatToChangeRaiseEachBy5OrWrite5101qk6', "Say what to change: raise each by 5. Or write +5, -10%")) + '" aria-label="' + esc(Tx('SaySayWhatToChange', "Say what to change")) + '"><button type="button" class="btn small line" data-lvsay>' + Hx('SayWorkItOut', "Work it out") + '</button></div><p class="say dim lvhow" role="status" hidden></p>' : '')
       + (values > 1 ? '<div class="lvall"><input class="field" id="lvall" maxlength="' + longest('CharactersInAValue') + '" autocomplete="off" placeholder="' + esc(Tx('SayOneValueForAllOfThem', "One value for all of them")) + '" aria-label="' + esc(Tx('SayOneValueForAllOfThem', "One value for all of them")) + '"><button type="button" class="btn small line" data-lvall>' + Hx('SayApplyToEveryValueShown', "Apply to every value shown") + ' <small></small></button></div>' : '')
       + (rows.length > 6 ? '<input class="field lvfind" id="lvfind" type="search" autocomplete="off" placeholder="' + esc(Tx('SayFindAnIntent', "Find {an intent}")) + '" aria-label="' + esc(Tx('SayFindAnIntent', "Find {an intent}")) + '">' : '')
       + '<ul class="lvs">' + rows.map(p => lvRow(p, u.handle)).join('') + '</ul>'
@@ -58,11 +59,11 @@
     if (r.more) lvRest(d.querySelector('form'), r.more);
     return d;
   }
-  // The rest of the list comes by itself, page after page. Until it is whole, one value for all of them waits: it is for every
-  // value, not for those that happen to be here.
+  // The rest of the list comes by itself, page after page. Until it is whole, one value for all of them waits, and so does a change
+  // said once: they are for every value, not for those that happen to be here.
   async function lvRest(form, before) {
-    const all = form.querySelector('[data-lvall]'), say = form.querySelector('[data-lvmore]'), here = () => form.isConnected && $('dlg').open;
-    if (all) all.disabled = true;
+    const all = form.querySelectorAll('[data-lvall], [data-lvsay]'), say = form.querySelector('[data-lvmore]'), here = () => form.isConnected && $('dlg').open;
+    all.forEach(b => { b.disabled = true; });
     while (before) {
       let r = null; try { r = await get('/api/manage/linkvalues/' + encodeURIComponent(form.dataset.entity) + '?before=' + encodeURIComponent(before)); } catch (err) { r = null; }
       if (!here()) return;
@@ -72,7 +73,7 @@
       before = r.more;
     }
     if (say) say.remove();
-    if (all) all.disabled = false;
+    all.forEach(b => { b.disabled = false; });
   }
   document.addEventListener('input', e => {
     const form = e.target.closest && e.target.closest('#dlg form[data-save="linkvalues"]');
@@ -80,17 +81,27 @@
     if (e.target.matches('[data-lvk]')) return lvCount(form);
     if (e.target.id === 'lvfind') lvShow(form);
   });
+  // A change said once: what it makes of each value shown is put into its field, to be looked at, and nothing is saved yet
+  async function lvWork(form, btn) {
+    const says = (($('lvsay') || {}).value || '').trim(), how = form.querySelector('.lvhow'), tell = (t, bad) => { how.hidden = !t; how.textContent = t; how.classList.toggle('warn', !!bad); }; if (!says) return $('lvsay').focus(); btn.disabled = true; tell(Tx('SayWorkingItOut9djn', "Working it out…"));
+    const r = await post('/api/manage/linkvalues/' + encodeURIComponent(form.dataset.entity), { says, kind: form.dataset.lvkind || '' }).catch(() => null); if (!form.isConnected) return; btn.disabled = false; if (!r || !r.ok) return tell((r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"), true);
+    form.querySelectorAll('[data-lvsaid]').forEach(i => { if (i.value === i.dataset.lvsaid) i.value = i.dataset.was; delete i.dataset.lvsaid; });      // what was said before is taken back first: every sentence starts from what is saved, however often it is pressed
+    const at = new Map([...form.querySelectorAll('.lvp:not([hidden])')].map(li => [li.dataset.lvtag, li])), of = form.querySelectorAll('.lvp:not([hidden]) [data-lvk]:not(:disabled)').length; let put = 0;      // those that are shown, as with one value for all of them
+    for (const c of r.changes) { const li = at.get(c.intent), i = li && li.querySelector('[data-lvk="' + c.k + '"]:not(:disabled)'); if (i && i.dataset.was === c.was) { i.value = i.dataset.lvsaid = c.value; put++; } }
+    if (put) $('dlg').dataset.dirty = '1'; lvCount(form); tell(put ? Tx('SayOfEachLookAtThemBelowThenSave8h86', "{} of {}: each {}. Look at them below, then save.", n(put), n(of), r.says) : Tx('SayNothingWouldChangeByThat', "Nothing would change by that"));
+  }
   // Enter in the field for all of them puts its value in, and in the one that finds it does nothing more: it saved the whole
   // window before, with whatever had been changed until then
   document.addEventListener('keydown', e => {
-    if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('#lvall, #lvfind')) return;
+    if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('#lvall, #lvfind, #lvsay')) return;
     e.preventDefault();
-    const all = e.target.id === 'lvall' && e.target.form.querySelector('[data-lvall]'); if (all) all.click();
+    const all = e.target.id === 'lvall' ? e.target.form.querySelector('[data-lvall]') : e.target.id === 'lvsay' ? e.target.form.querySelector('[data-lvsay]') : null; if (all) all.click();
   });
   document.addEventListener('click', e => {
     const form = e.target.closest && e.target.closest('#dlg form[data-save="linkvalues"]');
     const kind = form && e.target.closest('[data-lvshow]');
     if (kind) { form.dataset.lvkind = kind.dataset.lvshow; form.dataset.lvpicked = '1'; lvKinds(form); return form.querySelector('.lvkinds [aria-pressed="true"]').focus(); }
+    const work = form && e.target.closest('[data-lvsay]'); if (work) return lvWork(form, work);
     if (!form || !e.target.closest('[data-lvall]')) return;    // the one value into every field shown (the kind chosen and the find narrow them); nothing is saved yet
     const v = ($('lvall') || {}).value || '';
     form.querySelectorAll('.lvp:not([hidden]) [data-lvk]:not(:disabled)').forEach(i => { i.value = v; });

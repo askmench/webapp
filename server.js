@@ -2015,6 +2015,7 @@ const acts = require('./apps/5699954')({ q, pool, pms, pub, claim: claims, clock
     ...require('./apps/5734145.doing')({ q, named: theyMean, act: (...a) => spacesApp.act(...a), isMember, Say: pub.Say, Refuse: pub.Refuse }),
     ...require('./apps/3904759.told')({ Say: pub.Say, Refuse: pub.Refuse, site: (site, on) => menuSite({}, on || site.id), mine: async (site, me) => leftMenus.mine(site, await wholeMember(me)), open: async (site, me, body) => leftMenus.open(site, await wholeMember(me), body), save: async (site, me, body) => leftMenus.save(site, await wholeMember(me), body),
       numbers: async (site, me, keys) => menuCount.read(site, me, keys.join(','), await zones.today(q, 0), { whole: true }) }),      // the left menu of its member: what stands in it and what waits there, and what it may propose to change of one
+    ...require('./apps/7686812.acts')({ Say: pub.Say, Refuse: pub.Refuse, values: { work: (...a) => linkValues.work(...a), save: (...a) => linkValues.save(...a) } }),      // many values of one entity changed by one sentence, each listed before the yes
     ...require('./apps/7256.acts')({ Say: pub.Say, links: { ask: (...a) => byLinks.ask(...a) } }),      // which of a list say these things: the countries where Spanish is official, the guests of this week from there
     ...require('./apps/12518957.acts')({ Say: pub.Say, Refuse: pub.Refuse, facts: { named: (...a) => factCheck.named(...a), fieldOf: (...a) => factCheck.fieldOf(...a), offers: () => factCheck.offers(), typed: (...a) => factCheck.typed(...a), shown: (...a) => factCheck.shown(...a), sayOf: (...a) => factCheck.sayOf(...a), act: (...a) => factCheck.act(...a) } }),      // what it learned of an entity, kept there once the member says yes
     ...require('./apps/5699954.doing')({ q, Say: pub.Say, Refuse: pub.Refuse, ...theirOwn, names: (...a) => namesNow(...a),
@@ -2448,7 +2449,7 @@ Object.assign(api, require('./apps/13790')({ LIMITS, T, TITLE, agreements, hidde
 // Mass Edit Links (apps/7686812.js): on an entity's page, the value of every line that gives it one in the intents that reference
 // it, changed in one window and saved as an edit of each intent, by whoever may change both
 const linkValues = require('./apps/7686812')({ pool, q, pub, Refuse: pub.Refuse, GRANT, TITLE_PLAIN: pub.TITLE_PLAIN, named, lookup, read: (rows, me) => readFor(rows, me),
-  source: (...a) => api.source(...a), owns: changesEntity, adminOf: (me, p) => tasks.adminOf(me, p), log: line => console.log('[mass edit links] ' + line) });
+  source: (...a) => api.source(...a), owns: changesEntity, adminOf: (me, p) => tasks.adminOf(me, p), ai: { smallest: (...a) => ai.smallest(...a), aside: (...a) => ai.aside(...a) }, log: line => console.log('[mass edit links] ' + line) });
 // The fields of an intent (apps/4592.js): what each of its lines holds, and the change of one where it stands, as an edit of the intent
 const fields = fieldLines({ q, pub, made, idsOf: born.idsOf, source: (...a) => api.source(...a), runs: (me, rows) => tasks.runsOf(me, rows), leads: (me, ids) => { const { runs } = spaces.stand(spaces.held(), me.id); return ids.some(id => runs.has(id)); }, limited: async id => (await limitedOf([id])).has(String(id)), opened: (rows, me) => mayOpen(rows, me), models: async () => new Set((await api.aiSets()).flatMap(x => x.ids.map(Number))),
   write: async (site, me, body, how) => { if (!mayField(me.id)) throw manyChanges(); return writeIntent(site, me, body, how); },
@@ -3931,7 +3932,7 @@ async function managing(site, me, body, { rest: [what, id, verb] }) {
   if (verb === 'remove') return what === 'entity' ? manage.removeEntity(site, me, id, body) : what === 'intent' ? manage.removeIntent(site, me, id, body) : what === 'link' ? manage.unlink(site, me, id) : undefined;
   if (!id) return what === 'bulk' ? manage.bulk(site, me, body) : what === 'link' ? manage.addLink(site, me, body) : undefined;
   if (verb) return undefined;
-  if (what === 'linkvalues') return linkValues.save(site, me, decodeURIComponent(id), body);      // Mass Edit Links: each intent edited once, as the member
+  if (what === 'linkvalues') return body.says !== undefined ? linkValues.work(site, me, decodeURIComponent(id), { says: body.says, kind: body.kind }) : linkValues.save(site, me, decodeURIComponent(id), body);      // Mass Edit Links: what a sentence makes of the values, which saves nothing; and each intent edited once, as the member
   if (what === 'merge') { const done = await merging.merge(site, me, decodeURIComponent(id), body); entityTwins.forget(); return done; }      // Merge: one entity into another, confirmed
   return undefined;
 }
