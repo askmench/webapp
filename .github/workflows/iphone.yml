@@ -51,7 +51,7 @@ jobs:
           curl -fsS --retry 5 --retry-all-errors --retry-delay 10 -o /tmp/mench.sql https://mench.com/fork.sql
           sed -n '1,5p' /tmp/mench.sql
           BUILD=$(head -c 2000 /tmp/mench.sql | grep -o 'from build [0-9a-f]*' | cut -d' ' -f3 || true)
-          cp tools/iphone.js /tmp/; if [ -n "$BUILD" ]; then git checkout -q "$BUILD"; fi; cp /tmp/iphone.js tools/
+          if [ -n "$BUILD" ]; then git checkout -q "$BUILD"; fi      # (and with its own steps through the menu: what is pushed and not live yet may have others)
           npm ci --silent
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f /tmp/mench.sql > /dev/null
           MENCH_DEV=1 MENCH_SITE_KEY=$(head -c 32 /dev/urandom | base64) PORT=3000 nohup node server.js > /tmp/site.log 2>&1 &
