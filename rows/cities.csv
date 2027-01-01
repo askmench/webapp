@@ -108,46 +108,153 @@ ME/BarHarbor||Bar Harbor|https://www.barharbormaine.gov/516/Short-Term-Rentals||
 UT/ParkCity||Park City|https://www.parkcity.gov/services/finance/nightly_rental_complaints.php|||
 WI/Milwaukee|||https://city.milwaukee.gov/dns/directory/environmental/tourist-rooming-house|||
 AB/Edmonton|||https://www.edmonton.ca/residential_neighbourhoods/short-term-home-rentals|||
-BC/Saanich|||https://www.saanich.ca/EN/main/business/business-licences/short-term-rentals.html||District of Saanich|district
-BC/Revelstoke|||https://www.revelstoke.ca/1964/Short-Term-Rentals|||
-BC/Fernie|||https://www.fernie.ca/EN/main/business/business-licences/short-term-rentals.html|||
-BC/Nelson|||https://www.nelson.ca/615/Short-Term-Vacation-Rentals|||
-BC/Rossland|||https://rossland.ca/short-term-rentals/|||
-BC/Osoyoos|||https://www.osoyoos.ca/business-services/short-term-rental-licencing||Town of Osoyoos|town
-BC/Golden|||https://www.golden.ca/business-development/business-licences/short-term-rentals-and-bed-breakfasts||Town of Golden|town
-BC/Courtenay|||https://www.courtenay.ca/services/bylaws/find-bylaw/short-term-rentals|||
-BC/Summerland|||https://www.summerland.ca/planning-building/planning-development/short-term-rental-regulation||District of Summerland|district
-BC/Kimberley|||https://www.kimberley.ca/development/projects/short-term-rentals|||
-BC/SunPeaks||Sun Peaks|https://sunpeaksmunicipality.ca/short-term-nightly-rentals||Sun Peaks Mountain Resort Municipality|municipality
-BC/Sechelt|||https://www.sechelt.ca/business-and-development/planning-and-development/short-term-rental-licences/||District of Sechelt|district
-BC/Gibsons|||https://gibsons.ca/business/str/||Town of Gibsons|town
-BC/NewWestminster||New Westminster|https://www.newwestcity.ca/business-economy/business-licences-permits/applying-licence|||
-BC/WestKelowna||West Kelowna|https://www.westkelownacity.ca/building-business-development/business-licences/|||
-BC/Abbotsford|||https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement|||
-BC/Chilliwack|||https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement|||
-BC/CampbellRiver||Campbell River|https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement|||
-BC/Langford|||https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement|||
-BC/PrinceGeorge||Prince George|https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement|||
-BC/Parksville|||https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement|||
-BC/QualicumBeach||Qualicum Beach|https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement||Town of Qualicum Beach|town
-BC/SalmonArm||Salmon Arm|https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement|||
-BC/Ucluelet|||https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement||District of Ucluelet|district
-BC/Invermere|||https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement||District of Invermere|district
+BC/Saanich|SaanichBC||https://www.saanich.ca/EN/main/business/business-licences/short-term-rentals.html||District of Saanich|district
+BC/Revelstoke|Revelstoke||https://www.revelstoke.ca/1964/Short-Term-Rentals|||
+BC/Fernie|FernieBC||https://www.fernie.ca/EN/main/business/business-licences/short-term-rentals.html|||
+BC/Nelson|NelsonBC||https://www.nelson.ca/615/Short-Term-Vacation-Rentals|||
+BC/Rossland|RosslandBC||https://rossland.ca/short-term-rentals/|||
+BC/Osoyoos|OsoyoosBC||https://www.osoyoos.ca/business-services/short-term-rental-licencing||Town of Osoyoos|town
+BC/Golden|GoldenBC||https://www.golden.ca/business-development/business-licences/short-term-rentals-and-bed-breakfasts||Town of Golden|town
+BC/Courtenay|CourtenayBC||https://www.courtenay.ca/services/bylaws/find-bylaw/short-term-rentals|||
+BC/Summerland|SummerlandBC||https://www.summerland.ca/planning-building/planning-development/short-term-rental-regulation||District of Summerland|district
+BC/Kimberley|KimberleyBC||https://www.kimberley.ca/development/projects/short-term-rentals|||
+BC/SunPeaks|SunPeaksBC|Sun Peaks|https://sunpeaksmunicipality.ca/short-term-nightly-rentals||Sun Peaks Mountain Resort Municipality|municipality
+BC/Sechelt|SecheltBC||https://www.sechelt.ca/business-and-development/planning-and-development/short-term-rental-licences/||District of Sechelt|district
+BC/Gibsons|GibsonsBC||https://gibsons.ca/business/str/||Town of Gibsons|town
+BC/NewWestminster|NewWestminsterBC|New Westminster|https://www.newwestcity.ca/business-economy/business-licences-permits/applying-licence|||
+BC/WestKelowna|WestKelownaBC|West Kelowna|https://www.westkelownacity.ca/building-business-development/business-licences/|||
+BC/Abbotsford|AbbotsfordBC||https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement|||
+BC/Chilliwack|ChilliwackBC||https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement|||
+BC/CampbellRiver|CampbellRiverBC|Campbell River|https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement|||
+BC/Langford|LangfordBC||https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement|||
+BC/PrinceGeorge|PrinceGeorgeBC|Prince George|https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement|||
+BC/Parksville|ParksvilleBC||https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement|||
+BC/QualicumBeach|QualicumBeachBC|Qualicum Beach|https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement||Town of Qualicum Beach|town
+BC/SalmonArm|SalmonArmBC|Salmon Arm|https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement|||
+BC/Ucluelet|UclueletBC||https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement||District of Ucluelet|district
+BC/Invermere|InvermereBC||https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement||District of Invermere|district
 CA/Carlsbad|||https://www.carlsbadca.gov/departments/community-development/short-term-vacation-rentals|||
-CA/Encinitas|||https://www.encinitasca.gov/i-want-to/inquire-about/short-term-rentals|||
-CA/DanaPoint||Dana Point|https://www.danapoint.org/Services/Permit-Center/Short-Term-Rentals|||
-CA/Truckee|||https://www.townoftruckee.gov/355/Short-Term-Rentals-STR||Town of Truckee|town
-CA/PalmDesert||Palm Desert|https://www.palmdesert.gov/businesses/short-term-rental|||
-CA/CathedralCity||Cathedral City|https://www.cathedralcity.gov/residents/short-term-vacation-rentals|||
-CA/Napa|||https://www.cityofnapa.org/325/Vacation-Rental-Permits|||
+CA/Encinitas|EncinitasCA||https://www.encinitasca.gov/i-want-to/inquire-about/short-term-rentals|||
+CA/DanaPoint|DanaPointCA|Dana Point|https://www.danapoint.org/Services/Permit-Center/Short-Term-Rentals|||
+CA/Truckee|TruckeeCA||https://www.townoftruckee.gov/355/Short-Term-Rentals-STR||Town of Truckee|town
+CA/PalmDesert|PalmDesertCA|Palm Desert|https://www.palmdesert.gov/businesses/short-term-rental|||
+CA/CathedralCity|CathedralCityCA|Cathedral City|https://www.cathedralcity.gov/residents/short-term-vacation-rentals|||
+CA/Napa|NapaCA||https://www.cityofnapa.org/325/Vacation-Rental-Permits|||
 CA/SantaCruz||Santa Cruz|https://www.santacruzca.gov/Government/City-Departments/Community-Development/Short-Term-Rentals|||
 CA/PismoBeach||Pismo Beach|https://www.pismobeach.org/881/Vacation-Rental-and-Short-Term-Rental-Pe|||
 CA/MammothLakes||Mammoth Lakes|https://www.townofmammothlakes.ca.gov/201/Transient-Occupancy-Tax-Information||Town of Mammoth Lakes|town
 CA/LagunaBeach||Laguna Beach|https://www.lagunabeachcity.net/government/departments/community-development/planning-zoning/current-projects/short-term-lodging|||
 CA/Monterey|||https://www.monterey.gov/your_city_hall/departments/community_development/code_compliance.php|||
-CA/PacificGrove||Pacific Grove|https://www.cityofpacificgrove.gov/our_city/departments/administrative_services/business_taxes,_license___resources/short-term_rental_program/index.php|||
+CA/PacificGrove|PacificGroveCA|Pacific Grove|https://www.cityofpacificgrove.gov/our_city/departments/administrative_services/business_taxes,_license___resources/short-term_rental_program/index.php|||
 CA/SantaRosa||Santa Rosa|https://www.srcity.org/3643/Apply-for-or-Renew-a-Short-Term-Rental-S|||
 CA/SonomaCounty||Sonoma County|https://permit.sonomacounty.gov/vacationrentals||Sonoma County|county
 CA/Ventura|||https://www.cityofventura.ca.gov/1565/Short-Term-Vacation-Rentals|||
 CA/PlacerCounty||Placer County|https://www.placer.ca.gov/6109/Short-Term-Rental-Program|North Lake Tahoe|Placer County|county
 CA/MountainView||Mountain View|https://www.mountainview.gov/our-city/departments/finance-and-administrative-services/billing/short-term-rentals|||
+CA/Berkeley|||https://berkeleyca.gov/city-services/livable-neighborhoods/short-term-rentals|||
+CA/Sunnyvale|||https://www.sunnyvale.ca.gov/business-and-development/your-business-center/short-term-rentals|||
+CA/CulverCity||Culver City|https://www.culvercity.gov/Have-Your-Say/Short-Term-Rentals|||
+CA/SolanaBeach||Solana Beach|https://cityofsolanabeach.ca.gov/en/STVR-TOT|||
+CA/MorroBay||Morro Bay|https://www.morrobayca.gov/1085/Short-Term-Vacation-Rentals|||
+CA/SanClemente|SanClementeCA|San Clemente|https://www.sanclemente.gov/288/Short-Term-Lodging-Units-STLU|||
+FL/StAugustine||St. Augustine|https://www.citystaug.com/830/Short-Term-Rentals|Saint Augustine||
+FL/PompanoBeach||Pompano Beach|https://www.pompanobeachfl.gov/government/code-compliance/short-term-rentals-code|||
+FL/WaltonCounty||Walton County|https://www.mywaltonfl.gov/1386/Office-of-Short-Term-Vacation-Rental-Reg|30A;Santa Rosa Beach|Walton County|county
+FL/CollierCounty||Collier County|https://www.collier.gov/Resident-Resources/Leisure-and-Community/Short-Term-Vacation-Rental-Registration||Collier County|county
+FL/HallandaleBeach|HallandaleBeachFL|Hallandale Beach|https://www.cohb.org/1134/Vacation-Rentals|||
+CO/SummitCounty||Summit County|https://www.summitcountyco.gov/services/community_development/short_term_rentals/str_regulations.php||Summit County|county
+CO/Durango|DurangoCO||https://www.durangoco.gov/800/Vacation-Rental-Information|||
+CO/Telluride|||https://telluride.gov/740/Short-Term-Rental-Licenses||Town of Telluride|town
+CO/EstesPark||Estes Park|https://estespark.colorado.gov/vacationhomelicensing||Town of Estes Park|town
+CO/GoldenColorado|GoldenCO|Golden|https://www.cityofgolden.gov/business/land_use_development/short_term_rentals.php||City of Golden, Colorado|
+CO/Salida|||https://www.cityofsalida.com/clerk/page/short-term-rentals|||
+CO/ManitouSprings||Manitou Springs|https://www.manitouspringsco.gov/450/Short-Term-Rental-Operations|||
+CO/LarimerCounty||Larimer County|https://www.larimer.gov/planning/short-term-rentals||Larimer County|county
+UT/SaltLakeCity||Salt Lake City|https://www.slc.gov/Finance/short-term-rentals/|SLC|Salt Lake City|
+UT/Springdale||Springdale|https://www.springdale.utah.gov/490/Transient-Lodging||Town of Springdale|town
+TN/SevierCounty||Sevier County|https://www.seviercountytn.gov/news_detail_T2_R68.php|Smoky Mountains|Sevier County|county
+SC/IsleOfPalms||Isle of Palms|https://www.isleofpalms.gov/building-and-planning/rental-licenses|||
+SC/FollyBeach||Folly Beach|https://cityoffollybeach.com/departments/short-term_rentals.php|||
+SC/NorthMyrtleBeach||North Myrtle Beach|https://www.nmb.us/833/Short-term-Rentals|||
+SC/GreenvilleSouthCarolina||Greenville|https://www.greenvillesc.gov/short-term-rentals||City of Greenville, South Carolina|
+SC/MountPleasant||Mount Pleasant|https://www.tompsc.com/1154/Short-Term-Rentals||Town of Mount Pleasant|town
+NC/BlowingRock||Blowing Rock|https://www.blowingrock.gov/1258/Short-Term-Rental-Information||Town of Blowing Rock|town
+TX/NewBraunfels||New Braunfels|https://www.newbraunfels.gov/3448/Short-Term-Rentals|||
+TX/Rockport|||https://www.rockporttx.gov/927/Short-Term-Rentals|||
+TX/ElPaso||El Paso|https://www.elpasotexas.gov/str|||
+TX/Irving|||https://www.irvingtx.gov/str|||
+AZ/ParadiseValley||Paradise Valley|https://www.paradisevalleyaz.gov/767/Apply-for-a-Short-Term-Rental-Permit||Town of Paradise Valley|town
+AZ/Tempe|||https://www.tempe.gov/government/fire-medical-rescue/fire-prevention/short-term-rentals|||
+AZ/LakeHavasuCity||Lake Havasu City|https://www.lhcaz.gov/172/Vacation-Rentals|Lake Havasu|Lake Havasu City|
+AZ/GlendaleArizona||Glendale|https://www.glendaleaz.gov/Business/Licensing-Sales-Tax/Vacation-and-Short-Term-Rentals||City of Glendale, Arizona|
+MT/Whitefish|||https://www.cityofwhitefish.gov/187/Short-Term-Rental|||
+OR/Seaside|||https://www.cityofseaside.us/223/Transient-Room-Taxes|||
+OR/HoodRiver||Hood River|https://cityofhoodriver.gov/planning/short-term-rentals/|||
+OR/SalemOregon||Salem|https://www.cityofsalem.net/business/business-resources/licenses/short-term-rental-license||City of Salem, Oregon|
+WA/Bellingham|||https://cob.org/services/planning/development/short-term-rentals|||
+WA/ChelanCounty||Chelan County|https://www.co.chelan.wa.us/community-development/pages/short-term-rentals|Lake Chelan|Chelan County|county
+WA/VancouverWashington||Vancouver, Washington|https://www.cityofvancouver.us/government/community-development/short-term-rentals-str/||City of Vancouver, Washington|
+WA/SanJuanCounty||San Juan County|https://www.sanjuancountywa.gov/1770/Vacation-Rental-Moratorium|San Juan Islands;Friday Harbor;Orcas Island;Lopez Island|San Juan County|county
+WA/WallaWalla||Walla Walla|https://www.wallawallawa.gov/government/community-development/short-term-rental-faq|||
+MI/TraverseCity||Traverse City|https://www.traversecitymi.gov/services/residential-and-short-term-rentals/|||
+MI/SouthHaven||South Haven|https://www.southhavenmi.gov/building_services/short-term_rental_registration.php|||
+MI/AnnArbor||Ann Arbor|https://www.a2gov.org/planning/short-term-rentals/|||
+MN/Duluth|||https://duluthmn.gov/fire/life-safety/short-term-rentals/|||
+IL/Evanston|||https://www.cityofevanston.org/departments/community_development/building_development_services/property_standards/vacation_rental_license.php|||
+WI/LakeGeneva||Lake Geneva|https://www.cityoflakegeneva.gov/352/Short-Term-Rentals|||
+RI/Providence|||https://www.providenceri.gov/planning/short-term-rentals/|||
+MA/Provincetown|||https://www.provincetown-ma.gov/1228/Short-Term-Rental-Occupancy-Tax|||
+VT/Stowe|||https://www.stowevt.gov/Services/Short-Term-Rental-Registration|||
+VA/Charlottesville|||https://www.charlottesville.gov/1928/Homestays|||
+VA/WilliamsburgVirginia||Williamsburg|https://www.williamsburgva.gov/506/Short-Term-Rentals-Airbnb||City of Williamsburg, Virginia|
+AR/FayettevilleArkansas||Fayetteville|https://www.fayetteville-ar.gov/3801/Short-Term-Rentals||City of Fayetteville, Arkansas|
+MO/SpringfieldMissouri||Springfield|https://www.springfieldmo.gov/5968/Short-term-Rentals||City of Springfield, Missouri|
+NC/Greensboro|||https://www.greensboro-nc.gov/departments/planning/learn-more-about/zoning-rezoning/land-development-ordinance/pending-ldo-amendments/short-term-rentals|||
+FL/FortMyersBeach||Fort Myers Beach|https://www.fortmyersbeachfl.gov/1024/Short-Term-Rentals|||
+FL/CocoaBeach||Cocoa Beach|https://www.cityofcocoabeach.com/755/Vacation-Rental-Registration|||
+CA/PasoRobles||Paso Robles|https://www.prcity.com/847/Short-Term-Rentals|||
+CA/ImperialBeach||Imperial Beach|https://www.imperialbeachca.gov/537/Transient-Occupancy-Tax-TOT|||
+CA/YuccaValley||Yucca Valley|https://www.yucca-valley.org/business/short-term-vacation-rental|||
+CA/DesertHotSprings||Desert Hot Springs|https://www.cityofdhs.org/vacation-rentals/|||
+CA/Healdsburg|||https://healdsburg.gov/274/Vacation-Rentals|||
+ON/PrinceEdwardCounty||Prince Edward County|https://www.thecounty.ca/residents/services/short-term-accommodations/|Picton;Sandbanks|Corporation of the County of Prince Edward|
+ON/TheBlueMountains||The Blue Mountains|https://www.thebluemountains.ca/resident-services/fire-services-law-enforcement/law-enforcement/short-term-accommodations/short-term-accommodation-licensing|Blue Mountain|Town of The Blue Mountains|
+ON/Collingwood|||https://www.collingwood.ca/community-safety-standards/community-standards/business-licensing/short-term-accommodations|||
+ON/Brampton|||https://www.brampton.ca/EN/residents/Renting/Pages/Short-Term-Rental-Accommodations.aspx|||
+ON/Vaughan|||https://www.vaughan.ca/residential/short-term-rentals|||
+ON/Oakville|||https://www.oakville.ca/business-development/licences/short-term-accommodation-licence/|||
+ON/BurlingtonOntario||Burlington|https://www.burlington.ca/applications-licences-and-permits/short-term-accommodations-licence/||City of Burlington, Ontario|
+ON/WindsorOntario||Windsor|https://www.citywindsor.ca/city-hall/licensing-and-registration/business-licences/short-term-rental||City of Windsor, Ontario|
+ON/StCatharines||St. Catharines|https://www.stcatharines.ca/applications-licences-and-permits/short-term-rental-licensing/|Port Dalhousie||
+ON/FortErie||Fort Erie|https://www.forterie.ca/town-hall/short-term-rentals/|Crystal Beach|Town of Fort Erie|
+ON/WasagaBeach||Wasaga Beach|https://www.wasagabeach.com/programs-services/municipal-law-enforcement/short-term-accomodations/||Town of Wasaga Beach|
+YT/Whitehorse|||https://www.whitehorse.ca/short-term-rental-regulations-adopted/|||
+ON/Waterloo|||https://www.waterloo.ca/building-and-renovating/residential-rental-licences/get-a-short-term-rental-licence/|||
+ON/HuntsvilleOntario||Huntsville|https://www.huntsville.ca/business-development-environment/business-licensing-and-permits/short-term-rental-licensing/||Town of Huntsville, Ontario|
+ON/Gravenhurst|||https://www.gravenhurst.ca/business-building-development/business-licences/short-term-rental-accommodation-licences/||Town of Gravenhurst|
+ON/Bracebridge|||https://www.bracebridge.ca/town-services/by-law-enforcement/short-term-rental-accommodations-stra/||Town of Bracebridge|
+ON/KawarthaLakes||Kawartha Lakes|https://www.kawarthalakes.ca/business-development/business-and-economic-development/business-programs/short-term-rentals/|Lindsay;Bobcaygeon;Fenelon Falls|City of Kawartha Lakes|
+ON/MuskokaLakes||Muskoka Lakes|https://www.muskokalakes.ca/township-hall/by-law-enforcement/short-term-rental-accommodations/|Port Carling;Bala|Township of Muskoka Lakes|
+ON/LakeOfBays||Lake of Bays|https://www.lakeofbays.on.ca/invest-and-build/short-term-rentals/|Dwight;Baysville|Township of Lake of Bays|
+ON/TinyTownship||Tiny|https://www.tiny.ca/services/municipal-law-enforcement/short-term-rentals|Balm Beach|Township of Tiny|
+ON/NorthernBrucePeninsula||Northern Bruce Peninsula|https://www.northbrucepeninsula.ca/develop/short-term-accommodations/|Tobermory;Lion's Head|Municipality of Northern Bruce Peninsula|
+ON/Orillia|||https://www.orillia.ca/build-and-invest/permits-and-inspections/short-term-rental-accommodation-licences/|||
+MD/Annapolis|||https://www.annapolis.gov/1792/Short-Term-Rental-Portal-Citizen-Self-Se|||
+VA/ArlingtonCounty||Arlington County|https://www.arlingtonva.us/Government/Departments/CMO/Constituent-Services-CSO/Short-Term-Rentals-in-Arlington-County|Arlington, Virginia|Arlington County|county
+MD/MontgomeryCounty||Montgomery County|https://www.montgomerycountymd.gov/department-permitting-services/about-us/divisions/zoning-division/short-term-rentals-air-bnb|Bethesda;Silver Spring|Montgomery County, Maryland|county
+MD/Baltimore|||https://www.baltimorecity.gov/dhcd/our-work/permit-inspections/property-registration/short-term-rentals|||
+AL/HuntsvilleAlabama||Huntsville|https://www.huntsvilleal.gov/business/licensing-permits/short-term-rentals/||City of Huntsville, Alabama|
+AL/GulfShores||Gulf Shores|https://www.gulfshoresal.gov/1941/Required-Rental-Agreements-for-Vacation-|||
+GA/AthensGeorgia||Athens|https://www.accgov.com/11113/Short-Term-Rentals-STRs|Athens-Clarke County|Unified Government of Athens-Clarke County|
+GA/GlynnCounty||Glynn County|https://www.glynncounty.org/government/departments/licensing-compliance/short-term-rental-certificates|St. Simons Island;Sea Island|Glynn County|county
+NM/Ruidoso|||https://www.ruidoso-nm.gov/short-term-rentals||Village of Ruidoso|
+LA/JeffersonParish||Jefferson Parish|https://www.jeffparish.gov/212/Hotel-Motel-Short-Term-Rental-Permits-an|Metairie;Kenner|Jefferson Parish|parish
+NV/WashoeCounty||Washoe County|https://www.washoecounty.gov/csd/planning_and_development/short_term_rentals/index.php|Incline Village;Crystal Bay|Washoe County|county
+OR/NewportOregon||Newport|https://www.newportoregon.gov/government/departments/community_development/short_term_rentals.php||City of Newport, Oregon|
+ON/Ramara|||https://www.ramara.ca/business-and-development/short-term-rental-accommodations/|Lagoon City|Township of Ramara|
+ON/Innisfil|||https://www.innisfil.ca/resident-services/by-law-enforcement/short-term-accommodations||Town of Innisfil|
+ON/OroMedonte||Oro-Medonte|https://www.oro-medonte.ca/working-here/township-departments/planning-information/short-term-rental-accommodation-and-bed-breakfast-establishments-licensing/|Horseshoe Valley|Township of Oro-Medonte|
+MT/Missoula|||https://www.missoula.gov/3289/Short-Term-Rental-Registration|||
+OR/AshlandOregon||Ashland|https://www.ashlandoregon.gov/244/Business-Registration-Transient-Lodging-||City of Ashland, Oregon|
+WA/Kirkland|||https://www.kirklandwa.gov/Government/Departments/Finance-and-Administration/Customer-Accounts/Apply-for-a-Business-License/Short-Term-Rentals-in-Kirkland|||
+WA/PortAngeles||Port Angeles|https://www.cityofpa.us/1290/Short-Term-Lodging|||

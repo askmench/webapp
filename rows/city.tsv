@@ -456,3 +456,194 @@ CA/PlacerCounty|ctax-yes|Placer County Code c. 4|||2026-12-31
 CA/MountainView|lic-local|MVCC c. 44||The host registers with the city and pays a fee.|2026-12-31
 CA/MountainView|ctax-cap|MVCC c. 33|10%|Paid every quarter.|2026-12-31
 CA/MountainView|other-rule|MVCC c. 44||Let a home you are away from for 60 days a year at the most in Mountain View, to ten people at a time~The 60 days count for stays during which the host is not on the property.|2026-12-31
+CA/Berkeley|lic-local|BMC § 23.314||A zoning certificate, for stays of up to 14 days in a row. A guest who stays 14 days or more may be a tenant, with the protection of the rent stabilization ordinance.|2026-12-31
+CA/Berkeley|num-host|BMC § 23.314||The number of the zoning certificate, in every advertisement.|2026-12-31
+CA/Berkeley|ins-sum|BMC § 23.314|$1,000,000||2026-12-31
+CA/Berkeley|ctax-cap|BMC c. 7.36|12%|The city takes 2% more for enforcing the rules. Both are paid every month.|2026-12-31
+CA/Sunnyvale|lic-local|SMC c. 19.76||For stays of up to 30 days. The home is registered with the city before it is advertised.|2026-12-31
+CA/Sunnyvale|home-yes|SMC c. 19.76||The host is there for the whole of each stay. A stay without the host is not allowed, and neither is one in a home built under the rules for dual urban opportunity housing.|2026-12-31
+CA/Sunnyvale|ctax-yes|SMC c. 3.16||A form goes to the city with the payment every month.|2026-12-31
+CA/CulverCity|city-ban|Zoning Code § 17.210.015||No home may be let for less than 30 days. What the zoning code does not name as allowed is forbidden, and short-term rentals are not named.|2026-12-31
+CA/SolanaBeach|lic-local|Short-Term Vacation Rental Ordinance||For stays of 7 to 30 days in a row, in a house as in a building with several homes. The notices the city gives out hang on the rental and in it.|2026-12-31
+CA/SolanaBeach|ctax-yes|Transient Occupancy Tax Ordinance||It is filed and paid every month, online.|2026-12-31
+CA/SolanaBeach|other-rule|Short-Term Vacation Rental Ordinance||Take no guest for less than 7 nights in Solana Beach~A stay in a home lasts from 7 to 30 days in a row there. Anything shorter is for hotels.|2026-12-31
+CA/MorroBay|lic-local|Short-Term Rental Ordinance||With a business licence and an account for the lodging tax, all before the first guest. Every January the council says how many new permits it gives out that year.|2026-12-31
+CA/MorroBay|ctax-yes|MBMC c. 3.24|||2026-12-31|https://www.morrobayca.gov/1069/Transient-Occupancy-Tax
+CA/SanClemente|lic-local|SCMC § 17.28.292||A zoning permit once, at $140, and an operating licence each year, at $105. Both end when the home is sold or is not let for a year. Less than a fifth of the homes in a building may have one.|2026-12-31
+CA/SanClemente|ctax-cap|SCMC c. 3.24|10%|For stays of up to 29 days, paid within 30 days after each quarter.|2026-12-31|https://www.sanclemente.gov/412/Transient-Occupancy-Taxes-TOT
+FL/StAugustine|lic-local|Ordinance 2019-50||Each listing is registered with the city every year, and each home is inspected for life safety, zoning and upkeep every year.|2026-12-31
+FL/StAugustine|other-rule|Ordinance 2019-51||Take one stay a week at the most in the zones RS-1 and RS-2 of St. Augustine~In the zone HP-1 a stay lasts a month or longer. The zoning of the address decides.|2026-12-31
+FL/PompanoBeach|lic-local|City Code||An annual permit, beside the licence of the state, a certificate of the Department of Revenue and a business tax receipt each of Broward County and of the city. Repeated trouble over parking, noise or rubbish can end it.|2026-12-31
+FL/WaltonCounty|lic-local|Short-Term Vacation Rental Ordinance||It costs $300 a year for each home. Without it, it may cost $500 a day. It is renewed 60 days before it ends.|2026-12-31
+FL/CollierCounty|lic-local|Ordinance 2021-45||The owner registers the home with the county before the first stay, for any rental of six months or less.|2026-12-31
+FL/CollierCounty|num-host|Ordinance 2021-45||The county’s registration number, in every advertisement.|2026-12-31
+FL/CollierCounty|ctax-yes|Fla. Stat. § 125.0104||It is on any rental of six months or less.|2026-12-31
+FL/CollierCounty|other-rule|Ordinance 2021-45||Name somebody who answers day and night for a rental in Collier County~That person can be reached in person or by phone at any hour, and comes to the home within the next day where something has to be put right.|2026-12-31
+FL/HallandaleBeach|lic-local|Ordinance 2023-003||It costs $300 a year, with a business tax receipt of the city. The first time without it costs $250, and $500 after that.|2026-12-31
+CO/SummitCounty|lic-local|Ordinance 20-C||For stays of less than 30 days, outside the towns. In the neighborhood zone the county gives out only so many licences of Type II in each of its four basins.|2026-12-31
+CO/SummitCounty|num-both|Ordinance 20-C||A platform puts the number on each listing, and takes down one the county finds against its rules.|2026-12-31
+CO/SummitCounty|other-rule|Ordinance 20-C||Have an agent answer within 60 minutes for a rental in Summit County~The responsible agent can be reached day and night and says how the trouble will be settled. Fire pits that burn anything but gas are not allowed at a short-term rental.|2026-12-31
+CO/Durango|lic-local|Land Use and Development Code||A limited use permit before the home is let or advertised, for stays of 1 to 29 days. Only some zones allow it, with 22 at the most in EN-1 and 17 in EN-2.|2026-12-31
+CO/Telluride|lic-local|Telluride Municipal Code||A classic licence outside the residential zone. In the residential zone a residential one, for three short rentals and three long ones a year, or a limited one for 29 nights a year at the most.|2026-12-31
+CO/EstesPark|lic-local|Vacation Home Regulations||For stays of less than 30 days. It costs $200 a year, $50 for each bedroom and $1,550 for workforce housing. The host needs the state’s sales tax licence too. Only homes that applied by 31 March 2017 may take nine guests or more.|2026-12-31
+CO/GoldenColorado|lic-local|Golden Municipal Code||For stays of less than 30 days, after a sales and use tax licence of the city. There is one for residential and one for commercial zones. Breaking the rules costs $150 and more each time.|2026-12-31
+CO/GoldenColorado|num-host|Golden Municipal Code||Beside it stands this sentence, as the city words it: occupancy is limited to four adults and their dependents.|2026-12-31
+CO/GoldenColorado|other-rule|Golden Municipal Code||Take four adults at the most in a rental in Golden, Colorado~Their children and others who depend on them come on top. Each listing has to say so.|2026-12-31
+CO/Salida|lic-local|Salida Municipal Code, c. 6, art. VI||It costs $1,000, and $200 more the first time. An owner can have one, and there are 85 at the most in the residential zones, 99 downtown, 50 in the highway and center zones and 75 in the neighborhood zone.|2026-12-31
+CO/Salida|home-some|Salida Municipal Code, c. 6, art. VI||!Live in Chaffee County to have a short-term rental in Salida~That holds in every zone but downtown and the mixed-use center. Whoever applies owns the home.|2026-12-31
+CO/Salida|ctax-cap|Salida Municipal Code|$15 a bedroom a night|It is an occupational lodging tax, paid every quarter.|2026-12-31
+CO/ManitouSprings|lic-local|LUDC § 18.06.4.5||For stays of up to 29 days, in a residential zone.|2026-12-31
+CO/ManitouSprings|home-yes|LUDC § 18.06.4.5||The owner lives there for at least 185 days of the year. That holds for every new permit.|2026-12-31
+CO/ManitouSprings|num-host|LUDC § 18.06.4.5||The number of the permit, and a statement that the home keeps to the city’s code.|2026-12-31
+CO/LarimerCounty|lic-local|Short-Term Rental Ordinance||For stays of up to 30 days, outside the cities and towns, before the home is let or advertised. It needs a building permit for the new use, an inspection and a certificate of occupancy. Renewing it costs $250.|2026-12-31
+UT/SaltLakeCity|lic-local|Salt Lake City Code||A business licence of its own for each home, before it is advertised. It is given in the zones MU, M, D, GMU, RP, BP, A and JRF only, and one to a licence holder.|2026-12-31
+UT/SaltLakeCity|other-rule|Salt Lake City Code||Let a home in Salt Lake City for 200 nights a year at the most, and for two nights at least each time~In a building with more than eleven homes, a tenth of them at the most may be short-term rentals. The city’s notice hangs in the home and at its front door.|2026-12-31
+UT/Springdale|city-ban|Springdale Town Code||!Do not open a new short-term rental in Springdale outside the Transient Lodging Overlay zone~Every stay of up to 30 days counts as lodging there. Whoever wants the zone for a lot asks the town to change it.|2026-12-31
+TN/SevierCounty|lic-local|Short-Term Rental Unit Permit Program||For every rental outside the cities, since 1 January 2024. It is renewed every year after an inspection for fire and safety. For a home that sleeps 13 or more it costs $250 and $25 for each person above twelve.|2026-12-31
+SC/IsleOfPalms|lic-local|City Code, title 7 and short-term rental ordinance||A rental licence. The ordinance says how many people may stay overnight in each home. An owner can buy four parking permits a year for guests, at $15 each, where the home has too little room for cars.|2026-12-31
+SC/FollyBeach|lic-local|Folly Beach Code of Ordinances||For stays of up to 29 days. There is one for a home its owner lives in and one for a home that is an investment. They begin at $245. The second kind is limited in number, with a waiting list.|2026-12-31
+SC/NorthMyrtleBeach|lic-local|City Code||A business licence, as for any trade. The city asks for no further permit and has no zoning of its own for short-term rentals.|2026-12-31
+SC/NorthMyrtleBeach|ctax-yes|City Code||The host charges the tax on accommodation and pays it to the city, the county and the state.|2026-12-31
+SC/GreenvilleSouthCarolina|city-ban|Zoning Ordinance||!Look at the zoning before you rent for short stays in Greenville~A stay of less than 30 days is allowed in mixed-use and commercial districts only. In a building with four homes or more, a quarter of them at the most may be let that way.|2026-12-31
+SC/MountPleasant|lic-local|Short-Term Rental Ordinance||A permit for each calendar year, and a business licence. Whoever has one applies for the next year by mid-December. Permits are limited in number, and everybody else goes on a waiting list.|2026-12-31
+NC/BlowingRock|city-ban|Zoning Ordinance||!Look at the town’s map before you rent for short stays in Blowing Rock~The town allows short-term rentals in some parts only, and shows on a map of its own which those are.|2026-12-31
+NC/BlowingRock|ctax-yes|Occupancy Tax Ordinance||It is on what every rental of less than 90 days in a row brings in, and is filed with the town.|2026-12-31
+TX/NewBraunfels|lic-local|Code of Ordinances c. 144||Before the home is advertised, for stays of less than 30 days in a house with one or two homes. It costs $206 with the yearly fire inspection. Outside the residential zones a special use permit is needed too, except in C-4, C-4A and C-4B.|2026-12-31
+TX/NewBraunfels|ins-sum|Code of Ordinances c. 144|$500,000|For each occurrence.|2026-12-31
+TX/NewBraunfels|ctax-cap|Code of Ordinances c. 126|7%|The hotel tax of the state comes on top.|2026-12-31
+TX/Rockport|lic-local|Ordinance 1928||The home is registered with the city before its first stay.|2026-12-31
+TX/ElPaso|ctax-yes|City Code, hotel room tax||The host opens an account with the city for it. That of the state and of the county are paid as well.|2026-12-31
+TX/Irving|lic-local|Irving Code of Ordinances c. 8, art. XI||For stays of less than 30 days. The home is registered every year, after an inspection. Where a fault is not put right, it may not be registered for a year.|2026-12-31
+TX/Irving|ctax-yes|Irving Code of Ordinances|||2026-12-31
+AZ/ParadiseValley|lic-local|Town Code § 10-14||The home is registered with the town and with the assessor of Maricopa County, and has a permit, all before it is offered.|2026-12-31
+AZ/ParadiseValley|num-host|A.R.S. § 42-5042||The number of the state’s transaction privilege tax licence, in every advertisement.|2026-12-31
+AZ/Tempe|lic-local|Tempe City Code||It costs $250 a year for each home. Without it, it may cost $1,000 a month. A broken rule costs up to $500 or one night’s rent the first time and up to $3,500 or three nights’ rent from the third time on, whichever is more.|2026-12-31
+AZ/Tempe|ins-sum|Tempe City Code|$500,000|A platform with as much cover counts, where every stay is booked there.|2026-12-31
+AZ/LakeHavasuCity|lic-local|City Code c. 5.20||For stays of less than 30 days. Each home is registered and has a permit before it is offered, and its host has the state’s transaction privilege tax licence.|2026-12-31
+AZ/GlendaleArizona|lic-local|Glendale City Code § 29.1-41||The owner gives the city the name of an emergency contact and of whoever answers complaints. The host has the state’s transaction privilege tax licence, with the region code GE.|2026-12-31
+MT/Whitefish|lic-local|Whitefish City Code||A permit, at $400 a year, and a business registration, for stays of less than 30 days. Only the zones WB-3, WRR-1, WRR-2, WRB-1 and WRB-2 allow it.|2026-12-31
+OR/Seaside|ctax-cap|Seaside Code, transient room tax|10%|Clatsop County takes 2.5% and the state 2.75% more. It is due 15 days after each quarter, and a return goes in also where a platform paid the tax.|2026-12-31
+OR/Seaside|other-rule|Seaside Code, vacation rental dwellings||Name a local contact for a rental in Seaside~Whoever is bothered by a stay calls that person first. The city follows up where nothing is done.|2026-12-31|https://www.cityofseaside.us/235/Short-Term-Rental-Complaint
+OR/HoodRiver|lic-local|HRMC c. 5.10||Each year, and before the home is advertised. A card with the number of the licence and of somebody who answers day and night hangs where it is seen from the street.|2026-12-31
+OR/HoodRiver|home-some|HRMC c. 17||In the residential zones R-1, R-2 and R-3 it is the home its owner lives in, and it may be let for 90 nights a year at the most.|2026-12-31
+OR/SalemOregon|lic-local|SRC c. 30||For stays of less than 30 days. There is one for a home let without its host for more than 95 days a year, which may need a conditional use permit, and one for an accessory rental. The host certifies that the home is safe.|2026-12-31
+OR/SalemOregon|ctax-yes|SRC c. 37||The host registers as an operator with the city.|2026-12-31
+WA/Bellingham|lic-local|BMC § 20.10.037||A permit, for stays of less than 30 nights in a row. No home that was built with a housing subsidy or a tax exemption for it may be let.|2026-12-31
+WA/Bellingham|home-some|BMC § 20.10.037||In residential zones whoever lets it, owner or tenant, lives there for at least 270 days a year, and lets the whole of it for 95 days at the most. In commercial zones any home may be let.|2026-12-31
+WA/ChelanCounty|lic-local|Chelan County Code § 11.88.290||For stays of less than 30 days, outside the cities. There are three tiers: the home its owner lives in, other homes with up to 12 guests, and homes with up to 16, children counted.|2026-12-31
+WA/ChelanCounty|ins-sum|Chelan County Code § 11.88.290|$1,000,000|In all.|2026-12-31
+WA/VancouverWashington|lic-local|VMC c. 20.830||For stays of less than 30 nights in a row: a permit, at $250 once, and a business licence of the city. There are 870 permits at the most, one in a hundred homes.|2026-12-31
+WA/VancouverWashington|num-host|VMC c. 20.830||The number of the city’s permit, in every advertisement.|2026-12-31
+WA/VancouverWashington|ins-sum|RCW 64.37.050|$1,000,000||2026-12-31
+WA/SanJuanCounty|lic-local|SJCC § 18.40.275||A permit for each vacation rental. In January 2021 the council stopped taking applications for new ones in the towns and hamlets, and changed the code after that. Ask the county which permits it gives today.|2026-12-31
+WA/WallaWalla|lic-local|WWMC c. 20.139||For stays of less than 30 days: a permit of Type 1 for the home its owner lives in.|2026-12-31
+WA/WallaWalla|home-yes|WWMC c. 20.139||Its owner is there during the stay, or lets the whole home for 90 days a year at the most. New rentals in homes their owners do not live in are banned since 2017.|2026-12-31
+MI/TraverseCity|lic-local|Vacation Home Rental Ordinance||There is one for a vacation home and one for a tourist home, in which the owner lives. What the ordinance asks of guests hangs in the home.|2026-12-31
+MI/SouthHaven|lic-local|City Code c. 14, art. V||The zoning of the home is looked at first. Then it is registered, and inspected every other year.|2026-12-31
+MI/SouthHaven|ins-sum|City Code c. 14, art. V|$1,000,000|Shown with the application.|2026-12-31
+MI/AnnArbor|lic-local|City Code c. 97||For stays of up to 30 days. A company that runs rentals for others cannot apply. A home its owner does not live in needs a certificate of compliance first.|2026-12-31
+MI/AnnArbor|home-some|UDC, permitted use table||In every residential zone it is the principal residence of whoever lets it. Other homes may be let only in the zones the table names.|2026-12-31
+MI/AnnArbor|num-host|City Code c. 97||The number of the licence and the most guests it allows, in every advertisement.|2026-12-31
+MN/Duluth|lic-local|Duluth City Code, short-term rental licences||A permit and a licence, after an inspection by the Life Safety Division. A permit does not pass to a new owner, and not every home can have one.|2026-12-31
+MN/Duluth|num-host|Duluth City Code, short-term rental permits||The number of the city’s permit, in every advertisement.|2026-12-31
+IL/Evanston|lic-local|Evanston City Code § 6-18-3||For stays of less than 30 days in a row, at $250 a year. Where the home belongs to an association, a letter says that its bylaws allow it.|2026-12-31
+IL/Evanston|num-host|Evanston City Code, short-term rental licence||The number of the city’s licence, in the listing.|2026-12-31
+WI/LakeGeneva|lic-local|City Ordinance § 98-206(y)||The home is registered with the city, which shows a public list of the homes that are.|2026-12-31
+RI/Providence|lic-local|Providence Zoning Ordinance||For stays of less than 28 days in a row: a temporary use permit, for which the number of the state’s registration is needed.|2026-12-31
+RI/Providence|home-some|Providence Zoning Ordinance||In the zones R-1, R-1A, R-3 and R-4 the host lives in the building as his main home, and may let a spare apartment in it too. In the other zones where homes are allowed, any home may be let.|2026-12-31
+MA/Provincetown|ctax-cap|M.G.L. c. 64G|6%|With the state’s tax and the Cape Cod and Islands Water Protection Fund. A professionally managed unit pays a community impact fee of 3% more, 17.45% in all.|2026-12-31
+VT/Stowe|lic-local|Short-Term Rental Registry Ordinance (July 2026)||A licence and a registration, at $250. New ones are drawn by lot: no registration is taken after 14 September 2026, and the next draw is in July 2027.|2026-12-31
+VT/Stowe|num-host|Short-Term Rental Registry Ordinance (July 2026)||The number of the town’s registration, in every advertisement.|2026-12-31
+VT/Stowe|other-rule|Short-Term Rental Registry Ordinance (July 2026)||Have somebody at the home in Stowe within 45 minutes~A person named for it comes to the home within 45 minutes of a call by the fire brigade or the police, whenever it is let.|2026-12-31
+VA/Charlottesville|lic-local|Development Code, homestays||In a residential zone: a homestay permit each year, for stays of less than 30 days and up to six adults a night on the lot. Every host has a business licence too. Outside those zones the home counts as a lodging facility.|2026-12-31
+VA/Charlottesville|ctax-cap|City Code, transient occupancy tax|9%||2026-12-31|https://www.charlottesville.gov/1939/Homestays
+VA/WilliamsburgVirginia|lic-local|Williamsburg zoning ordinance||The Board of Zoning Appeals has to grant a special exception. No meals are served, and no events are held.|2026-12-31
+VA/WilliamsburgVirginia|reg-yes|Williamsburg zoning ordinance||Names and addresses of the guests and the days they stayed, kept for two years for the zoning administrator. No guest stays more than 30 days in a calendar year.|2026-12-31
+AR/FayettevilleArkansas|lic-local|Ordinance 6672||A business licence for short-term rentals. Of Type 2, a home its owner does not live in, there are 475 at the most, and in a residential zone it needs a conditional use permit first.|2026-12-31
+MO/SpringfieldMissouri|lic-local|Springfield City Code § 36-473||Each rental is registered and has a business licence, renewed before it ends. A home its operator lives in (Type 1) may be let in every zone. Any other home needs a permit of Type 2, which can be lost by a late renewal.|2026-12-31
+NC/Greensboro|lic-local|Land Development Ordinance||A zoning permit, at $200, for stays of up to 30 days. It does not have to be renewed, but a new owner or operator applies again within 30 days. In a building of several homes no more than one in four, or one where there are fewer, may be let so. No sign outside.|2026-12-31
+NC/Greensboro|num-host|Land Development Ordinance||The city’s zoning permit stands in every listing, and hangs inside the home.|2026-12-31
+FL/FortMyersBeach|lic-local|Short-Term Rental Ordinance||Each unit is registered within 90 days after it is first let, at $400 a year. Stays of 30 days or more may not need it. An association of a condominium can keep order by itself instead, once the town has listed it.|2026-12-31
+FL/FortMyersBeach|other-rule|Short-Term Rental Ordinance||Answer the town within an hour in Fort Myers Beach~Somebody with the power to act is named for each home, and deals with a breach of the code of conduct within one hour after the town says so.|2026-12-31
+FL/CocoaBeach|lic-local|Vacation Rental Property Registration Ordinance||First a business tax receipt of the city, then the registration of the vacation rental, by its owner or an agent.|2026-12-31
+CA/PasoRobles|lic-local|Ordinance 1082||A permit, for a homeshare and for a home let without its host. Permits of the second kind have been used up since May 2021: new requests go on a waiting list. There is no limit for a homeshare, where the owner lives on the property.|2026-12-31
+CA/ImperialBeach|ctax-cap|IBMC c. 3.24|14%|For stays of up to 30 days.|2026-12-31
+CA/ImperialBeach|lic-local|Imperial Beach Municipal Code||A business licence of the city, kept up to date.|2026-12-31
+CA/YuccaValley|lic-local|Yucca Valley Municipal Code c. 5.40||A permit of the town for a single-family home, a business registration, and a return for its transient occupancy tax.|2026-12-31
+CA/DesertHotSprings|lic-local|Desert Hot Springs Municipal Code, vacation rentals||A permit, for 4% of the homes at the most. It ends when the home is sold. A home built beside another one, an accessory dwelling unit, cannot have one.|2026-12-31
+CA/DesertHotSprings|ins-sum|Desert Hot Springs Municipal Code, vacation rentals|$1,000,000|And the owner agrees to keep the city clear of any claim.|2026-12-31
+CA/DesertHotSprings|other-rule|Desert Hot Springs Municipal Code, vacation rentals||Take the city’s training before hosting in Desert Hot Springs~The owner, or the agent, finishes a training the city has certified before a permit is given.|2026-12-31|https://www.cityofdhs.org/amended-vacation-rental-regulations-in-effect-as-of-february-19-2026/
+CA/Healdsburg|lic-local|Healdsburg Municipal Code||A conditional use permit of the city, and a fire and safety inspection each year. The city looks for rentals without one.|2026-12-31
+ON/PrinceEdwardCounty|lic-local|By-law 108-2021||For stays of less than 30 days. A host who lives there has one licence for hosting while he is at home, and another for up to 45 days a year while he is away.|2026-12-31|https://www.thecounty.ca/residents/services/short-term-accommodations/primary-residence-short-term-accommodation/
+ON/PrinceEdwardCounty|home-yes|By-law 108-2021||No new licence is given for another home since 20 September 2022. One that had a licence by then goes on, also under a new owner, as long as nothing about the building changes.|2026-12-31|https://www.thecounty.ca/residents/services/short-term-accommodations/secondary-residence-short-term-accommodations/
+ON/TheBlueMountains|lic-local|By-law 2021-70||For stays of less than 30 days. In March 2023 the council stopped new licences outside the area the by-law names for them: ask the town what it gives today.|2026-12-31|https://www.thebluemountains.ca/resident-services/fire-services-law-enforcement/law-enforcement/short-term-accommodations
+ON/TheBlueMountains|num-host|By-law 2021-70||The number of the town’s licence, on every site and in social media.|2026-12-31
+ON/TheBlueMountains|ins-sum|By-law 2021-70|$2,000,000|Commercial general liability.|2026-12-31
+ON/Collingwood|lic-local|By-law 2024-078||For stays of up to 28 days. There are three classes: guest rooms, the principal residence, and an additional unit at it. A person named for the home stands on the town’s public map.|2026-12-31
+ON/Brampton|lic-local|By-law 165-2021||For stays of less than 28 days in a row, and no more than 180 days a year.|2026-12-31
+ON/Brampton|home-yes|By-law 165-2021||An investment property cannot be let so.|2026-12-31
+ON/Vaughan|lic-local|Short-Term Rentals Licensing By-law||For stays of up to 29 nights in a row, at $220 a year. A brokerage that runs rentals for others needs its own. Whoever has a licence is registered for the city’s accommodation tax by itself.|2026-12-31
+ON/Vaughan|home-yes|Short-Term Rentals Licensing By-law||The homeowner’s, or the tenant’s.|2026-12-31
+ON/Oakville|lic-local|Short Term Accommodation Licensing By-law||For stays of less than 29 days. The host brings a criminal record check no older than 30 days and a zoning certificate. A platform needs a licence too.|2026-12-31
+ON/Oakville|home-yes|Short Term Accommodation Licensing By-law|||2026-12-31
+ON/Oakville|num-host|Short Term Accommodation Licensing By-law||The number of the town’s licence, in every advertisement.|2026-12-31
+ON/BurlingtonOntario|lic-local|By-law 001-2025||For stays of up to 28 days in a row, and no more than 183 days a year.|2026-12-31
+ON/BurlingtonOntario|home-yes|By-law 001-2025||Of whoever applies, or with the yes of the one who lives there.|2026-12-31
+ON/WindsorOntario|lic-local|By-law 115-2022, sch. A||At $337, and $255 to renew it by 30 November. The host shows insurance and a criminal record check. A tenant brings the owner’s letter, and in a condominium the corporation’s, both before a notary.|2026-12-31
+ON/WindsorOntario|home-yes|By-law 115-2022, sch. A|||2026-12-31
+ON/StCatharines|lic-local|Short-Term Rental Accommodation Licensing By-law||Since 2022. Each bedroom let has a parking space.|2026-12-31
+ON/StCatharines|home-some|City Zoning By-law||In residential areas a short stay is never the main use of the property.|2026-12-31|https://www.stcatharines.ca/home-property-and-environment/short-term-rentals/
+ON/StCatharines|num-host|Short-Term Rental Accommodation Licensing By-law||The number of the city’s licence, in every advertisement.|2026-12-31
+ON/FortErie|lic-local|By-law 102-2024||One for a home its owner lives in and one for a home that is only let. It does not pass to a new owner. Whoever hosts without one pays $1,500 and may not ask for one for two years.|2026-12-31
+ON/FortErie|num-host|By-law 102-2024||The number of the town’s licence, in every advertisement, and never more guests than it allows.|2026-12-31
+ON/WasagaBeach|lic-local|STA Licensing By-law||For stays of up to 30 days. Class A is a bed and breakfast in the host’s main home, and Class C is any other home, cabin or cottage.|2026-12-31
+ON/WasagaBeach|reg-yes|STA Licensing By-law||Each guest who books signs the renters’ code of conduct, and the host keeps it for two years. The register of a Class C home holds the vehicles too.|2026-12-31
+YT/Whitehorse|lic-local|Zoning Bylaw (May 2026); Business License Bylaw||A development permit once, at $40 where the host lives on the property and $95 where he does not, and a business licence, at $176 a year. Only some zones allow it.|2026-12-31
+YT/Whitehorse|num-host|Business License Bylaw||The number of the city’s business licence, in every listing and advertisement.|2026-12-31
+ON/Waterloo|lic-local|Residential Rental Licensing By-law||For stays of up to 30 days: a licence of Class B or Class S. A platform needs one of its own.|2026-12-31
+ON/HuntsvilleOntario|lic-local|Short-Term Rental Accommodation Licensing By-law||For stays of up to 30 days. In 2027 a new one costs $750 for a principal residence and $1,000 for another home. The owner has had the property for a full year before he applies.|2026-12-31
+ON/Gravenhurst|lic-local|Short-Term Rental Licensing By-law||For stays of up to 28 days in a row.|2026-12-31
+ON/Gravenhurst|ctax-cap|Municipal Accommodation Tax By-law|4%|For stays of less than 30 days.|2026-12-31
+ON/Bracebridge|lic-local|Short-Term Rental Accommodation By-law||At $1,500, and again each year. Only one building with bedrooms on a property may be let.|2026-12-31
+ON/Bracebridge|ins-sum|Short-Term Rental Accommodation By-law|$5,000,000|For each occurrence, and the certificate says that the home is let for short stays.|2026-12-31
+ON/Bracebridge|ctax-cap|Municipal Accommodation Tax By-law|4%||2026-12-31
+ON/KawarthaLakes|lic-local|Short-Term Rental Accommodation Licensing By-law||For the whole home or a part of it, and stays of less than 28 days in a row.|2026-12-31
+ON/MuskokaLakes|lic-local|By-law 2025-049||For stays of up to 28 days. How many guests may sleep there depends on the septic system. Whoever hosts or advertises without one can pay $5,000 the first time.|2026-12-31
+ON/LakeOfBays|lic-local|By-law 2024-065; Community Planning Permit By-law 2021-111||Nothing is advertised before it is given. Three breaches within a year suspend it, and one more after that takes it away.|2026-12-31
+ON/LakeOfBays|other-rule|By-law 2024-065||Hang the renter’s code of conduct in a home at Lake of Bays~The code, and the page on which the owner acknowledged it, hang inside the home.|2026-12-31
+ON/TinyTownship|lic-local|By-law 22-017; Zoning By-law 22-075||In any zone where a home may stand, but never in a bunkie or another building beside the home. There is one parking space for every two bedrooms.|2026-12-31
+ON/NorthernBrucePeninsula|lic-local|Short-Term Accommodation Licensing By-law||For stays of less than 30 days, in the zones R1, R2, RU1, RU2, DC and C1-a. Two guests for each bedroom that was approved, and two children of up to 12 years besides where there are beds for them.|2026-12-31
+ON/NorthernBrucePeninsula|num-host|Short-Term Accommodation Licensing By-law||The number of the municipality’s licence, in every listing.|2026-12-31|https://www.northbrucepeninsula.ca/develop/short-term-accommodations/sta-operators-checklist/
+ON/NorthernBrucePeninsula|ctax-cap|Municipal Accommodation Tax By-law|4%|For stays of less than 30 days.|2026-12-31|https://www.northbrucepeninsula.ca/develop/short-term-accommodations/sta-operators-checklist/
+ON/Orillia|lic-local|Municipal Code c. 730||Each year, for stays of less than 28 days in a row. The city shows a public list of the homes and of who answers for each.|2026-12-31
+ON/Orillia|ins-sum|Municipal Code c. 730|$2,000,000|For each occurrence, and the certificate names the short-term rental.|2026-12-31
+MD/Annapolis|lic-local|Annapolis City Code, short-term rentals||For a home let through a platform for up to 120 days in a row. The host brings his state sales and use tax licence, and sends in the occupancy tax through the same account.|2026-12-31
+VA/ArlingtonCounty|lic-local|Arlington County Zoning Ordinance, accessory homestay||An accessory homestay permit, for stays of up to 30 days, and a business licence.|2026-12-31
+VA/ArlingtonCounty|home-yes|Arlington County Zoning Ordinance, accessory homestay||Owner or tenant, who lives there for at least 185 days a year.|2026-12-31
+MD/MontgomeryCounty|lic-local|Montgomery County Code, short-term residential rentals||From the Department of Housing and Community Affairs, for stays of less than 30 days in a row. Six adults in a home at the most, and two in a bedroom.|2026-12-31
+MD/MontgomeryCounty|home-yes|Montgomery County Zoning Ordinance||Of the owner, or of a resident the owner allows it to.|2026-12-31
+MD/Baltimore|lic-local|Baltimore City Code, art. 15, subt. 48||For stays of less than 90 nights. The home is registered and has no open code violation.|2026-12-31
+MD/Baltimore|home-yes|Baltimore City Code, art. 15, subt. 48||The deed is in the host’s own name, never a company’s. Another home is let only under a licence it already had, which can be renewed.|2026-12-31
+AL/HuntsvilleAlabama|lic-local|Huntsville zoning ordinance; Code of Ordinances c. 15||The zoning of the home is approved first, and a business licence follows. Most residential zones do not allow it.|2026-12-31
+AL/HuntsvilleAlabama|ctax-yes|Huntsville Code of Ordinances, c. 15, arts. II and III||A lodging tax on stays of less than 180 days in a row, and $2 a night for each room besides.|2026-12-31
+AL/GulfShores|lic-local|Gulf Shores business licence ordinance||A business licence of the city for each vacation rental.|2026-12-31
+AL/GulfShores|other-rule|Gulf Shores business licence ordinance||Sign an agreement for each stay in Gulf Shores~The owner or the operator makes a written rental agreement with the guest who answers for the stay, each time the home is let.|2026-12-31
+GA/AthensGeorgia|lic-local|ACCGov Code of Ordinances, short-term rentals||A home occupation rental, by an owner who lives there or a long-term tenant, with one building on the lot, or a commercial one. Each operator has a business occupation tax certificate.|2026-12-31
+GA/AthensGeorgia|ctax-cap|ACCGov Code of Ordinances § 2-3-1|7%|A platform that takes the payment sends it in by itself.|2026-12-31|https://www.accgov.com/9691/Short-Term-Rentals
+GA/GlynnCounty|lic-local|Glynn County Code c. 2-31||A certificate for stays of less than 30 days, outside the cities. Whoever lets six homes or more needs an occupation tax certificate too.|2026-12-31
+NM/Ruidoso|lic-local|Ordinance 2026-10 (June 2026)||A permit, at $300, with an inspection each year. The host has a gross receipts tax number of the state first. Two adults for each room to sleep in.|2026-12-31
+NM/Ruidoso|ctax-yes|Ruidoso Code of Ordinances, lodgers’ tax||For stays of up to 29 days, on everything the guest is charged, beside the gross receipts tax.|2026-12-31
+LA/JeffersonParish|lic-local|JPCO c. 17.5 and § 33-5.3.12.5(7)||A permit, where the zoning allows it, and a lodging licence each year, at $750.|2026-12-31
+NV/WashoeCounty|lic-local|Washoe County Code c. 110, art. 319||A permit, renewed each year, after the building was inspected. Homes of Tier II need an administrative permit too, for which requests are taken on the 8th of each month.|2026-12-31
+OR/NewportOregon|lic-local|Newport Municipal Code, short-term rentals||A business licence with an endorsement for short-term rentals, after an inspection by the building and the fire department. The land use rules have to allow it.|2026-12-31
+ON/Ramara|lic-local|By-law 2020.11||Each year, at $3,000, for stays of less than 28 days in a row.|2026-12-31
+ON/Ramara|other-rule|By-law 2020.11||Allow no fireworks at a rental in Ramara~No fireworks are lit at a home that is let for short stays, on any day of the year.|2026-12-31
+ON/Innisfil|home-yes|Zoning By-law; Community Planning Permit System By-law||Only a bed and breakfast may be let for less than 28 days in a row: its owner lives in the home, it has up to three guest rooms, and none of them has a kitchen. Only some areas allow it.|2026-12-31
+ON/OroMedonte|lic-local|STRA and B&B Licensing By-law (2026)||Nobody hosts or advertises without one since 1 October 2026. The zoning has to allow it first, and none of the township’s residential zones does: an owner there asks for another zoning before he applies.|2026-12-31
+MT/Missoula|lic-local|MMC c. 5.130; Title 22, § 4.8.05-O(5)||A registration for stays of less than 28 days in a row, which ends on 31 January each year. In residential zones there is one on a lot.|2026-12-31
+MT/Missoula|num-both|MMC c. 5.130||The number of the city’s registration. A platform asks for it before it shows the home.|2026-12-31
+OR/AshlandOregon|ctax-cap|AMC c. 4.24|10%|For every short stay.|2026-12-31
+OR/AshlandOregon|lic-local|Ashland Municipal Code||A business registration of the city.|2026-12-31
+WA/Kirkland|lic-local|Ordinance O-4607||A business licence, about $230 a year, for stays of less than 30 days, and a declaration for short stays.|2026-12-31
+WA/Kirkland|home-yes|Ordinance O-4607||The owner, or an agent the city has registered, lives there. Where it is for 245 days a year, the home may be let for 120 days, and where it is all year there is no limit.|2026-12-31
+WA/PortAngeles|lic-local|PAMC cc. 17.23 and 17.24||A business licence for short-term lodging since 1 July 2024, for stays of less than 30 days in a row. Type I is rooms in the host’s own home while he is there, and Type II a home he does not live in.|2026-12-31
