@@ -53,9 +53,6 @@ module.exports = {
     { handle: 'DaysAnInspectionMayWait', name: 'Days an Inspection May Wait', cover: 'far fa-clipboard-check', under: [['HospitalityLimits', 83, '1']], bio: 'How many days after a checkout its inspection is due, where no {guest} comes before. Where one does, it is due when they check in.' },
     { handle: 'NightsBetweenCleaningsOfAStay', name: 'Nights Between Cleanings of a Stay', cover: 'far fa-broom', under: [['HospitalityLimits', 84, '14']], bio: 'How often a home is cleaned while its {guest} stays on, where the {loop} does not say another number.' },
     { handle: 'NightsWithNoCleaningBeforeCheckout', name: 'Nights With No Cleaning Before Checkout', cover: 'far fa-broom', under: [['HospitalityLimits', 85, '7']], bio: 'How long before a {guest} leaves their home is cleaned no more while they stay. The cleaning after they left comes soon enough.' },
-    // that no payout comes of a reservation, as a payout rule says it, and how its payout stands then (apps/7930782.board.js)
-    { handle: 'NoPayoutComes', name: 'No payout comes', cover: 'far fa-ban', under: [['PayoutTerms', 9]], bio: 'Nothing is to come of {a reservation} this holds for, from the day the rule names on. It is not counted as owed any more.' },
-    { handle: 'PayoutStandsNothingToCome', name: 'Nothing to come', cover: 'far fa-ban', under: [['PayoutStands', 5]], bio: 'A payout rule says that none comes, such as of a stay that ended before it got a home.' },
     // (apps/3897375.free.js)
     { handle: 'TextsAboutFreeTasksADay', name: 'Texts About Free {Tasks} a Day', cover: 'far fa-comment-sms', under: [['HospitalityLimits', 85, '4']], bio: 'How many texts a day one {member} gets at the most that {a task} is free: somebody left it, or it starts soon and nobody took it. None goes out at night.' },
     // who is in a space is told to whoever opens it, and to everybody where it stands here (spaces.js)
@@ -187,15 +184,6 @@ module.exports = {
     // Task Mapper also begins and shows what else follows a stay (apps/7691979.follows.js)
     { intent: 'GiveEveryCheckoutItsCleaning', was: '- When a reservation is cancelled, its cleaning is cancelled too.', now: '- When {a reservation} is cancelled, its cleaning is cancelled too.\n- Inspections and cleanings during long stays work the same way. Each has a line over the calendar that says how many {tasks} it would make. Press Begin, say who goes, and from then on they follow the {reservations} by themselves.' },
     { handle: ID.INTENT_FILTERS, was: 'These say when, as @' + ID.ENTITY_FILTERS + ' say who, and where', now: 'These say when, as those that name {an entity} say who, and where' },
-    // a payout rule may say that none comes, and be for what stands where reservations wait for a home (apps/7930782.match.js); and nobody is offered the loop that makes tasks of what is overdue
-    { handle: 'PayoutRules', was: 'and the others say when and where the money comes in. What', now: 'and the others say when and where the money comes in, or that none comes. What' },
-    { handle: 'PayoutTerms', was: 'When and where the money of a channel comes in.', now: 'When and where the money of {a channel} comes in, or that none comes.' },
-    { handle: 'WaitingListings', was: 'waits for one, and shows under Unassigned.', now: 'waits for one, and shows under {Unassigned}. Once its stay is over, no payout is expected of it.' },
-    { intent: 'ReconcileByTheseRules', by: '', was: '- A line names each channel the rule is for.', now: '- A line names each {channel} the rule is for. One that names @WaitingListings is for the {reservations} that still wait there for a home.' },
-    { intent: 'ReconcileByTheseRules', by: '', was: 'how long it may take, and how much may come off.', now: 'how long it may take, and how much may come off; or that no payout comes.' },
-    { intent: 'KnowWhatIsOutstanding', was: '- A reservation that was canceled has nothing to come, and neither has one you said was settled another way.', now: '- {A reservation} that was canceled has nothing to come, and neither has one you said was settled another way, nor one whose stay ended before it got a home.' },
-    { intent: 'SeeThatEveryReservationIsPaidOut', was: 'a skill that is kept to the project, which comes before the others.', now: '{a skill} that is kept to the {space}, which comes before the others.\n- {A reservation} whose stay ended before it got a home is no longer counted. Under the numbers it says how many those are, by which {skill}, and shows them.\n- Say from which day on {reservations} are counted where you choose the days. What began before it is counted nowhere any more.' },
-    { intent: 'SeeThatEveryReservationIsPaidOut', was: 'Payout Monitor links to those tasks, and begins such a loop for you.', now: 'Payout Monitor links to those {tasks}.' },
     // how much an agent elsewhere is told (apps/5707369.a2aout.js)
     { intent: 'AskAnAgentThatLivesElsewhere', was: 'It is sent the words of your intent and nothing around them.', now: 'It is sent the words of your {intent}, and of what the {intent} names only as much as you choose on its {connection}.' },
     // whoever keeps a phone number is texted too (apps/3897375.free.js)
@@ -376,9 +364,6 @@ module.exports = {
     { key: 'InspectTheFloors', by: '', title: 'Floors, windows and corners', words: 'Nothing under the beds and the sofa. No smell, and no fingerprints on the glass.' },
     { key: 'TryWhatHasToWork', by: '', title: 'Heat, lights, TV and Wi-Fi', words: 'Switch each of them on once.' },
     { key: 'TryTheWayIn', by: '', title: 'The way in', words: 'Use the code or the key a {guest} is given, and leave it as they will find it.' },
-    // what never had a home is owed nothing once its stay is over (apps/7930782.match.js, neverOf)
-    { key: 'ExpectNothingForAStayWithoutAHome', title: 'Expect nothing for a stay that never got a home', refs: ['PayoutRules'], by: '', after: 'ReconcileByTheseRules',
-      words: '{A reservation} on {a listing} that is no home waits there for one. If its stay is over and it still stands there, nobody stayed, so nothing is owed for it.\n\n@@WaitingListings\n@@PayoutDaysAfterCheckOut 1\n@@NoPayoutComes' },
     // (apps/3897375.agents.js)
     { key: 'BeginTheTasksOfAgents', by: '', after: 'WatchWhatMenchDoesByItself', title: 'Begin the {tasks} that {agents} were given', words: '{A task} that was given to {an agent} is begun by it once its day has come and everything under it is done. Most are begun the moment that happens. This looks for those that were not: one that was not to be started before today, and one the site was updated in the middle of.\n\n@@Loops 600\n@@JobTasksOfAgents' },
     // what the three pages ask whoever has no account, a question each (apps/5699101.forms.js): a question several of them ask is one intent
