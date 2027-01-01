@@ -9,7 +9,7 @@ const lists = { ReviewCategories: ['Cleanliness', 'Accuracy', 'CheckIn', 'Commun
 const has = { say, esc: x => String(x ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;'), n: String, low: x => String(x).toLowerCase(), W: x => x, Tx: say, Hx: say, urlOf: v => '/' + v, icon: x => '<' + x + '>', pfPill: () => '', ME: { kept: {} }, views: {}, saves: {}, windowOnce: f => f, dayOf: d => d.toISOString().slice(0, 10),
   menuChoices: l => (lists[l] || []).map(key => ({ key, name: key, about: '', cover: '' })), menuPairs: l => (lists[l] || []).map(k => [k, k]), menuSay: (l, k) => k, document: { addEventListener() {} } };
 const env = new Proxy(has, { has: (t, k) => typeof k === 'string' && (k in t || !(k in globalThis)), get: (t, k) => (k === Symbol.unscopables ? undefined : k in t ? t[k] : () => '') });
-const page = new Function('env', 'with (env) {' + ['3900252.page.js', '3900252.page.cleaned.js', '3900252.page.sentiment.js', '3900252.page.table.js'].map(read).join('\n') + '\nreturn { rt, rtTo, rtShow, rtHigh, rvTrend, rvHead, rvCols, rvInFile, rvClose, rvGap, rvRated }; }')(env);
+const page = new Function('env', 'with (env) {' + ['3900252.page.js', '3900252.page.cleaned.js', '3900252.page.sentiment.js', '3900252.page.table.js'].map(read).join('\n') + '\nreturn { rt, rtTo, rtShow, rtHigh, rvTrend, rvHead, rvCols, rvInFile, rvClose, rvGap, rvRated, rvTicks, rtTicks, rvSay }; }')(env);
 const at = o => { page.rt.q = { tab: 'sentiment', ...o }; }, asked = href => Object.fromEntries(new URL(href.replace(/&amp;/g, '&'), 'https://mench.com').searchParams);
 
 test('what narrows every tab goes along from one to the next, and what narrows the table alone does not', () => {
@@ -29,6 +29,11 @@ test('the chart: from the lowest to a perfect 10, a stretch nobody rated passed 
 test('a site that alone asks for something is named, unless its reviews are the only ones', () => {
   at({}); const of = (key, sites) => ({ key, n: 3, rating: 8, was: null, sites }); assert.deepStrictEqual([...page.rvRated({ categories: [of('Location', ['Airbnb', 'Booking.com']), of('Staff', ['Booking.com'])] }).matchAll(/<small>([^<]*) alone asks/g)].map(m => m[1]), ['Booking.com']);
   assert.ok(!/alone asks/.test(page.rvRated({ categories: [of('Location', ['Booking.com']), of('Staff', ['Booking.com'])] })));
+});
+test('what guests ticked: what did not please them before what did, each leading to its reviews; and on a review, what its guest ticked', () => {
+  at({ channel: 'airbnb' }); const html = page.rvTicks({ ticked: { of: 3, list: [{ h: '441', name: 'Quiet', feel: 1, n: 3 }, { h: '451', name: 'Dust & hair', feel: -1, n: 1 }] } });
+  assert.deepStrictEqual([...html.matchAll(/<a class="rtchip (\w+)" href="([^"]*)">([^<]*) <b>(\d+)<\/b>/g)].map(m => [m[1], asked(m[2]), m[3], m[4]]), [['lack', { tab: 'ratings', channel: 'airbnb', inwindow: '1', ticked: '451' }, 'Dust &amp; hair', '1'], ['praise', { tab: 'ratings', channel: 'airbnb', inwindow: '1', ticked: '441' }, 'Quiet', '3']]);
+  assert.deepStrictEqual([page.rvTicks({ ticked: { of: 0, list: [] } }), page.rvTicks({})], ['', ''], 'and nothing where nobody ticked anything'); assert.match(page.rtTicks({ ticked: [{ h: '441', name: 'Quiet', feel: 1 }] }), /class="rtchip praise"/); assert.strictEqual(page.rtTicks({}), '');
 });
 test('how far a number moved, in one decimal as both are written, and nothing where there is nothing to compare with', () => {
   assert.match(page.rvGap(8.26, 8.04), /rvgap up".*↑ 0\.3</); assert.match(page.rvGap(7, 8.1), /rvgap down".*↓ 1\.1</); assert.match(page.rvGap(8.01, 8.04), />=</); assert.strictEqual(page.rvGap(8, null), '');

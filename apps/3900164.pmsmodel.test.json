@@ -225,6 +225,8 @@
 "PMSRatingComfort",
 "PMSRatingFacilities",
 "PMSRatingStaff",
+"PMSReviewLiked",
+"PMSReviewDisliked",
 "PMSLanguage",
 "PMSMessageAt",
 "PMSRecordPrint"
@@ -557,6 +559,8 @@
 "PMSRatingComfort": "decimal",
 "PMSRatingFacilities": "decimal",
 "PMSRatingStaff": "decimal",
+"PMSReviewLiked": "many",
+"PMSReviewDisliked": "many",
 "PMSTransactionDate": "date",
 "PMSTransactionAmount": "decimal",
 "PMSTransactionText": "text",

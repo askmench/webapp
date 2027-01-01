@@ -10,13 +10,14 @@
      wrote      when the guest wrote it, and `came`, when their PMS received it from the booking site, 0 where that was not brought in. Instants, as numbers
      at         which of the two it is ranked by (received)
      site       the booking site
+     ticked     what the guest ticked beside their scores, which Airbnb alone offers: [{ id, name, feel: 1 it pleased them, -1 it did not }]
      reasons    what an AI model read in its words: [{ p: a pattern, feel: 1 praised, -1 missed }]
 
    What it counts over is a span: { size } for the latest so many, or { from, to } for some days, either of them open. A number is beside what it was in the span just before, as long, wherever that holds at
    least half as many reviews: fewer would say more about who happened to write than about the homes. */
 const COUNTS = require('../numbers')({ arrive: 'DaysAReviewTakesToArrive', judged: 'ReviewsAListingIsJudgedBy', worst: 'WorstReviewsShown', lowest: 'LowestListingsShown' });
 const DAY = 86400000, N = Number;
-/** @typedef {{ value: number, sub: Record<string, number>, at: number, wrote: number, came?: number, site?: string, reasons?: { p: number, feel: number }[], intent?: number }} Review */
+/** @typedef {{ value: number, sub: Record<string, number>, at: number, wrote: number, came?: number, site?: string, reasons?: { p: number, feel: number }[], ticked?: { id: number, name: string, feel: number }[], intent?: number }} Review */
 /** @typedef {{ size?: number, from?: Date | number | null, to?: Date | number | null }} Span */
 
 const mean = (/** @type {number} */ sum, /** @type {number} */ n) => (n ? Math.round(sum / n * 100) / 100 : null);
@@ -71,6 +72,12 @@ function trend(on, { unit = '', tz = 'UTC' } = {}) {
 }
 
 /* ---------- what they write about, and where to look first ---------- */
+/** What they ticked beside their scores, the one most of them did first, and of how many reviews any of it is @param {Review[]} on */
+function ticked(on) {
+  const m = new Map(); let of = 0;
+  for (const x of on) { if ((x.ticked || []).length) of++; for (const { id, name, feel } of x.ticked || []) { const t = m.get(id) || { id, name, feel, n: 0 }; t.n++; m.set(id, t); } }
+  return { of, list: [...m.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)) };
+}
 /** For each pattern an AI model read in their words: how many reviews praise it, and how many miss it. The one written about most first @param {Review[]} on @param {{ id: number }[]} patterns */
 function written(on, patterns) {
   const of = new Map(patterns.map(p => [p.id, { praised: 0, missed: 0 }])); let read = 0;
@@ -93,4 +100,4 @@ function sorted(rows, by, turn = false) {
 }
 const SORTS = ['came', 'wrote', 'rating'];      // beside whatever they rated
 
-module.exports = { SORTS, UNITS, average, received, split, says, categories, dayOn, startOf, unitFor, trend, written, worst, lowest, sorted };
+module.exports = { SORTS, UNITS, average, received, split, says, categories, dayOn, startOf, unitFor, trend, ticked, written, worst, lowest, sorted };

@@ -41,6 +41,10 @@ test('what they write about: each review once for what it praises and once for w
   const r = (...of) => rev(7, '2026-12-20', {}, { reasons: of.map(([p, feel]) => ({ p, feel })) });
   assert.deepStrictEqual(SE.written([r([1, 1], [1, 1], [2, -1]), r([1, -1]), r(), r([9, 1])], [{ id: 1 }, { id: 2 }, { id: 3 }]), { read: 2, of: [{ id: 1, praised: 1, missed: 1 }, { id: 2, praised: 0, missed: 1 }] });
 });
+test('what they ticked: each thing by how many ticked it, and of how many reviews any of it is', () => {
+  const a = { id: 1, name: 'Quiet', feel: 1 }, b = { id: 2, name: 'Dusty', feel: -1 }, r = (...ticked) => rev(7, '2026-12-20', {}, { ticked });
+  assert.deepStrictEqual(SE.ticked([r(a), r(a, b), r(), rev(9, '2026-12-19')]), { of: 2, list: [{ ...a, n: 2 }, { ...b, n: 1 }] }); assert.deepStrictEqual(SE.ticked([]), { of: 0, list: [] });
+});
 test('to read first: the lowest, the newer of two as low, and never a 10', () => {
   assert.deepStrictEqual(SE.worst([rev(10, '2026-12-20'), rev(2, '2026-12-01'), rev(2, '2026-12-05'), rev(6, '2026-12-19')]).map(x => [x.value, new Date(x.at).toISOString().slice(8, 10)]), [[2, '05'], [2, '01'], [6, '19']]);
 });

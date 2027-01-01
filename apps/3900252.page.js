@@ -3,7 +3,7 @@
      to the next. All of it is part of the address, so it can be kept or sent. What somebody who cleans sees is in 3900252.page.cleaned.js. */
   // They are ranked by when they were received: the latest is number 1. What counts is the latest 100, or as many as were chosen, or those of some days; a line in the table says where those end, and the reviews
   // under it no longer count. A review opens on what it is tied to (its listing, reservation and guest), why it was given, and the tasks suggested from it.
-  const RT_MANY = ['tag', 'listing', 'channel', 'connection', 'cleaner'], RT_SCOPE = [...RT_MANY, 'status', 'by', 'window', 'range', 'from', 'to'], RT_KEYS = ['tab', ...RT_SCOPE, 'each', 'unit', 'min', 'max', 'below', 'pattern', 'feel', 'todo', 'sort', 'turn', 'inwindow'];
+  const RT_MANY = ['tag', 'listing', 'channel', 'connection', 'cleaner'], RT_SCOPE = [...RT_MANY, 'status', 'by', 'window', 'range', 'from', 'to'], RT_KEYS = ['tab', ...RT_SCOPE, 'each', 'unit', 'min', 'max', 'below', 'pattern', 'feel', 'todo', 'ticked', 'sort', 'turn', 'inwindow'];
   const RT_LATEST = ['sentiment', 'ratings', 'patterns'], rtRated = () => menuChoices('ReviewCategories').map(e => e.key), rtSorts = () => ['came', 'wrote', 'rating', ...rtRated()];      // the tabs where the latest so many count; what guests rate beside the whole stay, each by its number, in the order Mench has them; and what the table can be in the order of
   const rt = { q: { tab: 'sentiment' }, eye: null, turn: 0, lined: false, size: 100, poll: 0, only: new Set(), data: null };
   const rtWords = o => { const sp = new URLSearchParams(); for (const k of [...RT_KEYS, 'skip', 'all', 'tz']) if (o[k]) sp.set(k, o[k]); return sp.toString(); };
@@ -20,6 +20,8 @@
   const rtHigh = v => { const at = Math.round(v * 10) / 10; return at >= 9 ? 'hi' : at >= 8 ? 'mid' : 'lo'; };
   const rtScore = (v, cls, said = rtTen) => '<span class="rtscore' + (cls ? ' ' + cls : '') + (v === null || v === undefined ? ' none' : ' ' + rtHigh(v)) + '">' + said(v) + '</span>';
   const rtDay = t => { if (!t) return ''; try { return new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); } catch (e) { return ''; } };
+  // what the guest ticked beside their scores: what pleased them, and what did not
+  const rtTicks = x => (x.ticked || []).map(t => '<span class="rtchip ' + (t.feel > 0 ? 'praise' : 'lack') + '" title="' + esc(t.feel > 0 ? Tx('SayLiked2vb3', "Liked: {}", t.name) : Tx('SayDisliked0tm9', "Disliked: {}", t.name)) + '">' + esc(t.name) + '</span>').join('');
   const rtChip = z => '<i class="rtchip ' + (z.feel > 0 ? 'praise' : 'lack') + '" title="' + esc(z.feel > 0 ? Tx('SayPraised3alh', "Praised: {}", z.name) : Tx('SayLacking88w3', "Lacking: {}", z.name)) + '">' + (z.cover && !/\bfa-/.test(z.cover) ? '<span aria-hidden="true">' + esc(z.cover) + '</span>' : '') + esc(z.name) + '</i>';
   // the line that says where the ratings that count end: drawn once, before the first rating past the window
   const rtLine = () => '<li class="rtline" role="separator"><span>' + Hx('SayUpToHereTheLatestRatingsTheyMakeUpYourRating4h2z', "Up to here, the latest {} {ratings}: they make up your {rating}. From here down, {a rating} no longer counts toward it.", n(rt.size)) + '</span></li>';
@@ -149,7 +151,7 @@
       channel: esc(x.channel || ''),
       received: esc(rtDay(x.at)) + (x.came && rtDay(x.came) !== rtDay(x.wrote) ? ' <small class="dim">' + Hx('SayWritten0bg2', "written {}", esc(rtDay(x.wrote))) + '</small>' : ''),
       cleaned: rtCleanedBy(x),
-      categories: x.sub ? menuChoices('ReviewCategories').filter(e => x.sub[e.key] !== undefined).map(e => '<span class="rtsub' + (x.sub[e.key] < 10 ? ' lo' : '') + '">' + esc(e.name) + ' <b>' + rtTen(x.sub[e.key]) + '</b></span>').join('') : '' };
+      categories: x.sub ? menuChoices('ReviewCategories').filter(e => x.sub[e.key] !== undefined).map(e => '<span class="rtsub' + (x.sub[e.key] < 10 ? ' lo' : '') + '">' + esc(e.name) + ' <b>' + rtTen(x.sub[e.key]) + '</b></span>').join('') : '', ticked: rtTicks(x) };
     const ties = '<dl class="rtties">' + menuPairs('RatingFacts', tie).map(l => row(l[1], l[2])).join('') + '</dl>';
     const why = x.reasons.length ? '<ul class="rtwl">' + x.reasons.map(z => '<li>' + rtChip(z) + '<span>' + esc(z.why || '') + '</span></li>').join('') + '</ul>'
       : '<p class="dim">' + (x.read ? Hx('SayA10WithNoWordsNothingToRead739d', "A 10 with no words: nothing to read.") : Hx('SayNotReadYetReadYourRatingsFromTheReviewsPageT08qg', "Not read yet. Read your {ratings} from the {Reviews} page to see why it was given and what to do.")) + '</p>';
@@ -210,9 +212,9 @@
     document.title = W('Channels') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
     const at = new URLSearchParams(location.search), of = k => String(at.get(k) || '').slice(0, 2000), one = (k, list) => list.includes(of(k)) ? of(k) : '', num = k => /^\d{1,2}(\.\d)?$/.test(of(k)) ? of(k) : '', day = k => /^\d{4}-\d{2}-\d{2}$/.test(of(k)) ? of(k) : '';
-    const tabs = menuChoices('RatingsTabs'), tab = of('tab') === 'properties' ? 'listings' : tabs.some(t => t.key === of('tab')) ? of('tab') : ['min', 'max', 'below', 'pattern', 'todo', 'sort'].some(of) ? 'ratings' : 'sentiment';      // (an address that names no tab, and narrows what the table alone narrows, is one of the table)
+    const tabs = menuChoices('RatingsTabs'), tab = of('tab') === 'properties' ? 'listings' : tabs.some(t => t.key === of('tab')) ? of('tab') : ['min', 'max', 'below', 'pattern', 'todo', 'ticked', 'sort'].some(of) ? 'ratings' : 'sentiment';      // (an address that names no tab, and narrows what the table alone narrows, is one of the table)
     rt.q = { tab, ...Object.fromEntries(['tag', 'listing', 'channel', 'connection', 'cleaner'].map(k => [k, of(k)])), status: one('status', ['listed', 'every']), by: one('by', ['written']), window: one('window', ['10', '100', '1000']), range: of('range').replace(/[^A-Za-z0-9]/g, ''), from: day('from'), to: day('to'), each: one('each', ['10', '100', '1000']),
-      unit: one('unit', ['week', 'month', 'quarter']), min: num('min'), max: num('max'), below: num('below'), pattern: of('pattern').replace(/[^A-Za-z0-9]/g, '').slice(0, 40), feel: one('feel', ['praised', 'lacking']), todo: one('todo', ['1']), sort: one('sort', rtSorts()), turn: one('turn', ['1']), inwindow: one('inwindow', ['1']) };
+      unit: one('unit', ['week', 'month', 'quarter']), min: num('min'), max: num('max'), below: num('below'), pattern: of('pattern').replace(/[^A-Za-z0-9]/g, '').slice(0, 40), feel: one('feel', ['praised', 'lacking']), todo: one('todo', ['1']), ticked: /^\d{1,18}$/.test(of('ticked')) ? of('ticked') : '', sort: one('sort', rtSorts()), turn: one('turn', ['1']), inwindow: one('inwindow', ['1']) };
     if (of('property') && !rt.q.listing) rt.q.listing = of('property');
     rt.turn++;
     const r = await get(rtAsk());

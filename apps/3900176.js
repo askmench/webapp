@@ -60,6 +60,8 @@ const digits = s => String(s || '').replace(/\D/g, '');
 const words = s => low(s).normalize('NFKD').replace(/[̀-ͯ]/g, '').split(/\s+/).filter(Boolean);
 
 const PEOPLE = ['Guests', 'TeamUsers', 'HomeOwners'];
+// what a guest ticks beside the scores of a review: what pleased them, and what did not
+const TICKED = { ReviewLiked: 1, ReviewDisliked: -1 };
 // what each app reads of each kind, by the keys the model gives its fields and choices (apps/3900164.pmsmodel.js)
 const SECTIONS = {
   listings: { kinds: ['Listings'], choices: ['ListingTags', 'ListingType', 'Channels', 'PropertyType', 'RoomType'],      // (the room type: whether a channel that takes only some of them takes the listing)
@@ -200,7 +202,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   /* ---------- reading Mench ---------- */
   // the options of the choices these apps read (a tag, a channel, a status): option entity → { choice, name }
   const optionsOf = E => made('every option of the choices a connection fills', async () => {
-    const choices = new Map([...new Set(Object.values(SECTIONS).flatMap(s => s.choices))].map(k => [N(E.choice.get(k)), k]).filter(x => x[0]));
+    const choices = new Map([...new Set([...Object.values(SECTIONS).flatMap(s => s.choices), ...Object.keys(TICKED)])].map(k => [N(E.choice.get(k)), k]).filter(x => x[0]));
     const m = new Map();
     if (choices.size) for (const r of await mench.links(q, { with: { u: 'entity_out' }, entity_in: [...choices.keys()], entity_type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out, u.name'))
       if (!m.has(N(r.entity_out))) m.set(N(r.entity_out), { choice: choices.get(N(r.entity_in)), name: String(r.name || '').replace(/\s+/g, ' ').trim() });
@@ -1201,7 +1203,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       for (const r of got) {
         const value = num(r.value);
         if (value === null || value < 0 || value > 10) continue;
-        const row = { intent: N(r.intent), tag: r.hashtag, value, at: 0, wrote: 0, came: 0, site: '', keeper: 0, listing: 0, booking: 0, guest: N(r.creator), words: RT.wordsOf(r.body), refs: [], sub: {}, reasons: [], tasks: [] };
+        const row = { intent: N(r.intent), tag: r.hashtag, value, at: 0, wrote: 0, came: 0, site: '', keeper: 0, listing: 0, booking: 0, guest: N(r.creator), words: RT.wordsOf(r.body), refs: [], sub: {}, ticked: [], reasons: [], tasks: [] };
         for (const [id, v] of r.names || []) {
           const u = N(id), o = st.objs.get(u);
           if (u === when || (came && u === came)) { const t = Date.parse(v); if (Number.isFinite(t)) row[u === when ? 'wrote' : 'came'] = t; }
@@ -1209,6 +1211,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
           else if (skip.has(u)) continue;
           else if (keeps.has(u)) row.keeper = row.keeper || u;
           else if (opts.has(u) && opts.get(u).choice === 'Channels') row.site = row.site || opts.get(u).name;
+          else if (opts.has(u) && TICKED[opts.get(u).choice]) row.ticked.push({ id: u, name: opts.get(u).name, feel: TICKED[opts.get(u).choice] });
           else if (o && o.kind === 'Listings') row.listing = row.listing || u;
           else if (o && o.kind === 'Reservations') row.booking = row.booking || u;
           else if (row.refs.length < 16) row.refs.push(u);      // its reservation or its guest, where those are not read yet: placed when they are (tiesOf)
@@ -1245,7 +1248,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     return { tag: x.tag, rank, counts, rating: x.value, at: iso(x.at), came: iso(x.came), wrote: iso(x.wrote), channel: x.site, guest: (g && g.f.FullName) || (b && b.f.GuestName) || '', words: full || cols ? x.words : x.words.slice(0, 700),
       listing: o ? { h: o.handle, t: titleOf(o) || '@' + o.handle } : null, connection: c ? { h: c.handle, name: c.name } : null,
       reservation: b ? { h: b.handle, code: b.f.ConfirmationCode || '', from: day(b.f.CheckInDate), to: day(b.f.CheckOutDate) } : null, person: g ? { h: g.handle, name: g.f.FullName || '@' + g.handle } : null,
-      read: isRead(x), sub: (full || cols) && Object.keys(x.sub).length ? x.sub : undefined, cleaned: by.length ? by.map(c => ({ tag: c.tag, by: c.by.map(({ id, ...u }) => u) })) : undefined,
+      read: isRead(x), sub: (full || cols) && Object.keys(x.sub).length ? x.sub : undefined, ticked: (full || cols) && x.ticked.length ? x.ticked.map(t => ({ h: String(t.id), name: t.name, feel: t.feel })) : undefined, cleaned: by.length ? by.map(c => ({ tag: c.tag, by: c.by.map(({ id, ...u }) => u) })) : undefined,
       reasons: x.reasons.map(z => ({ ...(pat(z.p) || { key: '', name: '' }), feel: z.feel, why: full ? z.why : undefined })).filter(z => z.key),
       tasks: (full ? x.tasks : open.slice(0, 2)).map(task), open: open.length, made: x.tasks.filter(t => t.state !== 'suggested' && t.state !== 'dismissed').length };
   }
@@ -1293,6 +1296,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     if (tab === 'sentiment') {
       const wrote = SE.written(now, K.patterns.filter(p => p.key !== RT.NO_REASON)), out = x => ratingOut(st, x, K, { rank: 0, counts: true, conns, propOf });
       return { ...head, was: SE.says(before.length, now.length) ? { rating: SE.average(before), of: before.length } : undefined, categories: SE.categories(now, before), trend: SE.trend(now, { unit: query.unit, tz: query.tz }),
+        ticked: (({ of, list }) => ({ of, list: list.map(({ id, ...t }) => ({ h: String(id), ...t })) }))(SE.ticked(now)),
         written: { read: wrote.read, of: wrote.of.map(({ id, ...t }) => { const p = K.byId.get(id); return { key: p.key, h: p.handle, name: p.name, cover: p.cover, ...t }; }) }, worst: SE.worst(now).map(out),
         lowest: SE.lowest(now, x => (propOf(x) || {}).id || 0).map(({ id, ...t }) => ({ ...titled(st.objs.get(id)), ...t })) };
     }
@@ -1308,11 +1312,12 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     if (tab === 'ratings') {
       // A score, a pattern or "with a task" narrows what is shown, and every review keeps the number it has: so the ones that still count are seen among those that fit. In another order than by when they came,
       // and where days were chosen, only the ones that count are shown
-      const score = RT.scoreOf(query), pat = K.byKey.get(low(query.pattern)) || null, feel = query.feel === 'praised' ? 1 : query.feel === 'lacking' ? -1 : 0, todo = query.todo === '1', sort = SE.SORTS.includes(query.sort) || K.rated.has(N(query.sort)) ? query.sort : '', place = new Map(scope.map((x, i) => [x, i + 1]));
-      const held = (query.inwindow === '1' || sort || asked ? now : scope).filter(x => RT.scoreFits(x.value, score) && (!pat || x.reasons.some(z => z.p === pat.id && (!feel || z.feel === feel))) && (!todo || x.tasks.some(t => t.state === 'suggested'))), fit = sort ? SE.sorted(held, sort, query.turn === '1') : held;
+      const score = RT.scoreOf(query), pat = K.byKey.get(low(query.pattern)) || null, feel = query.feel === 'praised' ? 1 : query.feel === 'lacking' ? -1 : 0, todo = query.todo === '1', tick = N(query.ticked) || 0, sort = SE.SORTS.includes(query.sort) || K.rated.has(N(query.sort)) ? query.sort : '', place = new Map(scope.map((x, i) => [x, i + 1]));
+      const held = (query.inwindow === '1' || sort || asked ? now : scope).filter(x => RT.scoreFits(x.value, score) && (!pat || x.reasons.some(z => z.p === pat.id && (!feel || z.feel === feel))) && (!todo || x.tasks.some(t => t.state === 'suggested')) && (!tick || x.ticked.some(t => t.id === tick))), fit = sort ? SE.sorted(held, sort, query.turn === '1') : held;
       const skip = Math.max(0, Math.floor(N(query.skip))), page = query.all === '1' ? fit : fit.slice(skip, skip + ROWS.reviews);
       const untied = tied ? { reservation: scope.filter(x => !tiesOf(st, x).b).length, guest: scope.filter(x => !tiesOf(st, x).g).length } : undefined;
-      return { ...head, shown: fit.length !== scope.length || undefined, tied, sort: sort || undefined, patterns: K.patterns.map(p => ({ key: p.key, name: p.name, n: scope.filter(x => x.reasons.some(z => z.p === p.id)).length })).filter(p => p.n),
+      const one = tick && every.flatMap(x => x.ticked).find(t => t.id === tick);
+      return { ...head, ...(tick ? { ticked: one ? { h: String(tick), name: one.name, feel: one.feel } : { h: String(tick), name: '', feel: 0 } } : {}), shown: fit.length !== scope.length || undefined, tied, sort: sort || undefined, patterns: K.patterns.map(p => ({ key: p.key, name: p.name, n: scope.filter(x => x.reasons.some(z => z.p === p.id)).length })).filter(p => p.n),
         total: fit.length, of: scope.length, inWindow: fit.filter(x => counted.has(x)).length, average: SE.average(fit), untied, skip, more: query.all !== '1' && skip + page.length < fit.length ? skip + page.length : undefined,
         rows: page.map(x => ratingOut(st, x, K, { rank: place.get(x), counts: counted.has(x), conns, propOf, by: byOf(x), cols: true })) };
     }

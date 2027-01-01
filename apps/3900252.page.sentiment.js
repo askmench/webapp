@@ -1,5 +1,5 @@
   /* ---------- Reviews: the tab Sentiment ---------- */
-  /* How guests feel about their stays, over whatever the line under the tabs says: four numbers; what they rate, the best first, and how each of it moves; what they write about; how their ratings spread; the
+  /* How guests feel about their stays, over whatever the line under the tabs says: four numbers; what they rate, the best first, and how each of it moves; what they ticked; what they write about; how their ratings spread; the
      reviews to read first; and the homes they rate lowest. The server adds all of it up (3900252.sentiment.js). Every number and every bar leads to the reviews behind it, in the table.
      A category has the color of its place in @ReviewCategories, and keeps it whatever else is shown. Eight colors can be told apart; the ninth line, and any after it, is drawn in ink, and broken. */
   const rvHue = k => 'c' + Math.min(9, rtRated().indexOf(k) + 1);
@@ -11,7 +11,7 @@
   }
   function rvSentiment(r) {
     if (!r.rolling.of) return rtNone(r);
-    return rvTiles(r) + rvRated(r) + rvMoves(r) + rvWrites(r) + rvSection(Hx('SayHowRatingsSpread', "How {ratings} spread"), Hx('SayPressABarToSeeItsReviews1dav', "Press a bar to see its {reviews}."), rtMix(r) + rtSpread(r)) + rvWorst(r) + rvLowest(r);
+    return rvTiles(r) + rvRated(r) + rvMoves(r) + rvTicks(r) + rvWrites(r) + rvSection(Hx('SayHowRatingsSpread', "How {ratings} spread"), Hx('SayPressABarToSeeItsReviews1dav', "Press a bar to see its {reviews}."), rtMix(r) + rtSpread(r)) + rvWorst(r) + rvLowest(r);
   }
   // Four numbers: the rating, the best and the lowest of what guests rate, and the home they rate lowest
   function rvTiles(r) {
@@ -76,6 +76,12 @@
   document.addEventListener('change', e => { if (e.target.matches && e.target.matches('[data-rvunit]')) go(rtTo({ ...rt.q, unit: e.target.value }), true); });
 
   /* ---------- what they write, and where to look first ---------- */
+  // What they ticked beside their scores, which Airbnb alone offers: what pleased them and what did not, what most of them ticked first, each leading to those reviews
+  function rvTicks(r) {
+    const t = r.ticked || { list: [] }; if (!t.list.length) return '';
+    const group = (feel, name) => { const list = t.list.filter(x => x.feel === feel); return !list.length ? '' : '<div class="rvticks"><h4>' + name + '</h4><p>' + list.map(x => '<a class="rtchip ' + (feel > 0 ? 'praise' : 'lack') + '" href="' + rtShow({ ticked: x.h }) + '">' + esc(x.name) + ' <b>' + n(x.n) + '</b></a>').join('') + '</p></div>'; };
+    return rvSection(Hx('SayWhatTheyTicked', "What they ticked"), Hx('SayAirbnbOffersItsGuestsWordsToTickBesideTheirS8g7h', "{Airbnb} offers its {guests} words to tick beside their scores: {} have some. Press one to see them.", esc(rtHow(t.of))), group(-1, Hx('SayDisliked', "Disliked")) + group(1, Hx('SayLiked', "Liked")));
+  }
   // What their words are about, as an AI model of the member's read them: how many miss it to the left, how many praise it to the right, each leading to those reviews
   function rvWrites(r) {
     const w = r.written; if (!w.of.length) return ''; const most = Math.max(...w.of.flatMap(p => [p.praised, p.missed])), side = (p, k, feel, label) => '<a class="' + feel + '" href="' + rtShow({ pattern: p.key, feel }) + '"' + (k ? '' : ' tabindex="-1" aria-hidden="true"') + ' aria-label="' + esc(label) + '" title="' + esc(label) + '">' + (k ? '<b>' + n(k) + '</b><u style="width:' + (k / most * 100).toFixed(1) + '%"></u>' : '') + '</a>';

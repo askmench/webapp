@@ -15,7 +15,7 @@ module.exports = {
   // what a site asks for beside the whole stay: whichever fields of a review stand there, each by its number, so another one is counted, charted and named once it is placed there. And the stretches they are charted over
   ReviewCategories: { _: 'names all' },
   ReviewTrendBy: { week: 'ReviewTrendByWeek', month: 'ReviewTrendByMonth', quarter: 'ReviewTrendByQuarter' },
-  ReviewColumns: { _: 'names tips all', came: 'ReviewColumnsPublished', wrote: 'ReviewColumnsWritten', listing: 'ReviewColumnsListing', code: 'ReviewColumnsCode', rating: 'ReviewColumnsRating', words: 'ReviewColumnsWords', channel: 'ReviewColumnsChannel', guest: 'ReviewColumnsGuest',
+  ReviewColumns: { _: 'names tips all', came: 'ReviewColumnsPublished', wrote: 'ReviewColumnsWritten', listing: 'ReviewColumnsListing', code: 'ReviewColumnsCode', rating: 'ReviewColumnsRating', words: 'ReviewColumnsWords', ticked: 'ReviewColumnsTicked', channel: 'ReviewColumnsChannel', guest: 'ReviewColumnsGuest',
     why: 'ReviewColumnsWhy', cleaned: 'ReviewColumnsCleaned', task: 'ReviewColumnsTask' },
   RatingsPatternColumns: { pattern: 'RatingsPatternColumnsPattern', lacking: 'RatingsPatternColumnsFoundLacking', latest: 'RatingsPatternColumnsAmongTheLatest',
     average: 'RatingsPatternColumnsTheirAverage', praised: 'RatingsPatternColumnsPraised', suggested: 'RatingsPatternColumnsSuggestedTasks',
@@ -27,5 +27,5 @@ module.exports = {
   RatingsCleanerColumns: { cleaner: 'RatingsCleanerColumnsCleaner', average: 'RatingsCleanerColumnsAverage', spread: 'RatingsCleanerColumnsSpread', ratings: 'RatingsCleanerColumnsReviews',
     cleanings: 'RatingsCleanerColumnsCleanings', latest: 'RatingsCleanerColumnsLatest' },
   RatingFacts: { listing: 'RatingFactsListing', reservation: 'RatingFactsReservation', guest: 'RatingFactsGuest', channel: 'RatingFactsChannel',
-    received: 'RatingFactsReceived', cleaned: 'RatingFactsCleanedBy', categories: 'RatingFactsCategoryScores' },
+    received: 'RatingFactsReceived', cleaned: 'RatingFactsCleanedBy', categories: 'RatingFactsCategoryScores', ticked: 'RatingFactsTicked' },
 };

@@ -356,8 +356,11 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
   // is. The site's own scale is kept beside it (RatingOutOf), so what the guest gave is not lost.
   // It says two days: when the guest wrote it, and when Guesty got it from the site (createdAtGuesty), which on Airbnb is once both sides wrote theirs, or two weeks later.
   const rated = name => M.keyBorn((G.which('rated', name) || {}).born);      // the field a rating belongs to
+  // What a guest ticked beside their scores, as Airbnb names it (GUEST_REVIEW_HOST_POSITIVE_LOOKED_LIKE_PHOTOS): whether it pleased them, and what it says, in words
+  const ticks = raw => { const out = { POSITIVE: [], NEGATIVE: [] }; for (const t of [raw.review_category_tags, ...list(raw.category_ratings).map(c => c && c.review_category_tags)].flatMap(list)) { const m = /^GUEST_REVIEW_HOST_(POSITIVE|NEGATIVE)_([A-Z0-9_]{2,60})$/.exec(String(t).trim()), says = m ? m[2].toLowerCase().replace(/_+/g, ' ').trim() : '';
+    if (says) out[m[1]].push(says[0].toUpperCase() + says.slice(1)); } return out; };
   function review(v) {
-    const raw = (v && v.rawReview && typeof v.rawReview === 'object' ? v.rawReview : {}), ch = channel(v.channelId), sc = raw.scoring && typeof raw.scoring === 'object' ? raw.scoring : null, fields = {}, said = [];
+    const raw = (v && v.rawReview && typeof v.rawReview === 'object' ? v.rawReview : {}), ch = channel(v.channelId), sc = raw.scoring && typeof raw.scoring === 'object' ? raw.scoring : null, fields = {}, said = [], { POSITIVE: liked, NEGATIVE: disliked } = ticks(raw);
     const marks = [], rate = (name, n) => { const key = rated(name), val = num(n); if (key && val !== undefined && fields[key] === undefined) { fields[key] = val; marks.push(key); } };
     for (const c of list(raw.category_ratings)) if (c && typeof c === 'object') { rate(c.category, c.rating); const note = text(c.comment); if (note) said.push(title(c.category) + ': ' + plain(note)); }
     for (const [k, n] of Object.entries(raw)) if (/^category_ratings_[a-z_]+$/.test(k) && !/_comment$/.test(k)) rate(k.slice(17), n);
@@ -378,7 +381,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       ...(answer ? [{ id: 'answer', at: when(first(raw.reviewee_response_at, pick(raw, 'response', 'created_timestamp'), pick(raw, 'reply', 'createdDateTime'))) || at, side: 'out', from: null, to: guest ? [{ kind: 'Guests', id: guest }] : [], text: said$(Sx('SayHost', "Host")) + '\n' + plain(answer) }] : [])];
     return { id: first(v._id, v.id), title: (scored ? scored + ' · ' : '') + (ch ? Sx('SayReview3h3e', "{} {review}", ch) : Sx('SayGuestReview', "{Guest} {review}")), msgs, lang: tongue(first(pick(raw, 'content', 'language_code'), pick(raw, 'body', 'locale'), pick(raw, 'title', 'locale'))),
       fields: { ReviewRating: rating, RatingOutOf: rating === undefined && !marks.length ? undefined : outOf, ReviewedAt: at, ReviewPublishedAt: when(v.createdAtGuesty), ...fields, Language: first(pick(raw, 'content', 'language_code'), pick(raw, 'body', 'locale')) },
-      options: { Channels: [ch] }, links: { Reservations: [v.reservationId], Listings: [v.listingId], Guests: [guest] } };
+      options: { Channels: [ch], ...(liked.length ? { ReviewLiked: liked } : {}), ...(disliked.length ? { ReviewDisliked: disliked } : {}) }, links: { Reservations: [v.reservationId], Listings: [v.listingId], Guests: [guest] } };
   }
   // Still in play: a booking of its guest is ahead, under way, or ended within the last two weeks; or it began within the last month.
   const convLive = (cv, at) => list(pick(cv, 'meta', 'reservations')).some(r => r && r.checkOut && new Date(r.checkOut).getTime() > at - 14 * 864e5 && !isOff(r.status)) || (cv.createdAt && new Date(cv.createdAt).getTime() > at - 30 * 864e5);
