@@ -165,8 +165,7 @@
   // one in place, taken out of use by whoever runs its space: it stands among the declined until it is changed, or given a yes again
   async function skEnd(btn) {
     const x = skAll().find(y => y.tag === btn.dataset.skend); if (!x || !(await sure(Tx('SayTakeThisSkillOutOfUse4u4k', "Take this {skill} out of use?"), Tx('SayTakeOutOfUse', "Take out of use"), Tx('SayNobodyAnswersByItAnyMoreYouFindItUnderThoseT0gsf', "Nobody answers by it any more. You find it under those that wait, among what was declined, and can approve it again there.")))) return;
-    btn.disabled = true; const r = await post('/api/skills/decide', { skill: x.tag, space: x.ends, version: x.version, yes: false }).catch(() => null); btn.disabled = false;
-    toast(r && r.ok ? Tx('SayOutOfUse', "Out of use") : (r && r.error) || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); stAnew();
+    goneTell(btn.closest('li'), { stays: true, to: '/api/skills/decide', body: { skill: x.tag, space: x.ends, version: x.version, yes: false }, says: Tx('SayOutOfUse', "Out of use"), yes: stAnew });
   }
   // what is said where there is none
   const skNone = r => empty(Tx('SayNoSkillYet', "No {skill} yet"), r.kind ? Tx('SayASkillIsAnIntentThatReferencesItsFirstLineTh8ejg', "{A skill} is {an intent} that references @{}: its first line the name, then when it applies, an empty line, and what {Genie} says or does.", r.kind.handle) : Tx('SayASkillBelongsToASpaceWhoseConnectionsBringIt8f0p', "{A skill} belongs to {a space} whose {connections} bring its {listings} in, and applies to the ones {Genie} is on for. Ask whoever runs this {space} to add you to it in {Spaces}."));
