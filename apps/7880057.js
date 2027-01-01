@@ -6,8 +6,9 @@
      1  what the intent that asks references itself
      2  an entity that goes by the same letters and digits, whatever their case and spacing: OpenAI is Open AI
      3  the same without its maker: Apple iPhone 16 is iPhone 16, and Pixel 9 Pro XL is not Pixel 9 Pro
-     4  a handle an entity had before: it was renamed, or another was merged into it. So merging Chatbot Arena into Arena says that they are one
-     5  a new one, made under what it is
+     4  what an entity is called beside its own name (@AlsoCalled): NYC is New York City
+     5  a handle an entity had before: it was renamed, or another was merged into it. So merging Chatbot Arena into Arena says that they are one
+     6  a new one, made under what it is
 
    What it may be is the list @EntityKinds: a person, a place, a thing, a word. The value of the link that places a kind there says how it is made:
      by hand   only by a member who ticks it. No AI model makes a person, and an answer references none
@@ -18,7 +19,7 @@
 
    An entity is open to everyone, so what a limited intent asks about is only looked for, and none is made of it (`make`). */
 const mench = require('../interactions');
-const { made } = require('../memory'), entities = require('../entities'), { mergedInto } = require('./7688806');
+const { made } = require('../memory'), entities = require('../entities'), facts = require('./5736774.facts'), { mergedInto } = require('./7688806');
 const { plain, key, handleFor } = require('./5710276');
 const born = require('../born');
 
@@ -62,6 +63,9 @@ module.exports = ({ q, quiet = () => '', page = () => 'false', imported = () => 
     const met = (await read(`(SELECT DISTINCT e.id FROM unnest($3::text[], $4::text[]) AS n(name, handle) CROSS JOIN LATERAL (SELECT a.id FROM mench.active_entities a WHERE lower(coalesce(a.name, '')) = n.name UNION SELECT b.id FROM mench.active_entities b WHERE lower(b.handle) = n.handle) e LIMIT 600) f
       JOIN mench.active_entities u ON u.id = f.id WHERE true`, [all.map(w => w.low), all.map(w => w.key)])).filter(u => !seen.has(u.id)).sort((a, b) => (b.kind ? 1 : 0) - (a.kind ? 1 : 0) || b.intents - a.intents || a.id - b.id), known = [...own, ...met];
     const out = list.map(x => { const hits = own.filter(u => x.by && same(u.handle) === x.by); for (const w of x.ways) for (const u of known) if (!hits.includes(u) && (same(u.name) === w.key || same(u.handle) === w.key)) hits.push(u); return hits.sort((a, b) => (b.named ? 1 : 0) - (a.named ? 1 : 0)); });
+    // what goes by it beside its own name, where nothing is called so: NYC is New York City
+    const no = list.filter((x, i) => !out[i].length).flatMap(x => x.ways.map(w => w.low)), by = no.length ? await facts.called(run, no) : [];
+    if (by.length) { const them = new Map((await read(`mench.active_entities u WHERE u.id = ANY($3::bigint[])`, [by.map(x => x.id)])).map(u => [u.id, u])); list.forEach((x, i) => { if (!out[i].length) for (const b of by) { const u = x.ways.some(w => w.low === b.says.toLowerCase()) && them.get(b.id); if (u) out[i].push(u); } }); }
     // a name no entity goes by today: the handle of one that was renamed since, or was merged into another
     const lost = [...new Set(list.flatMap((x, i) => (out[i].length ? [] : x.ways.map(w => w.key))))];
     const was = (lost.length ? await mench.interactions(run, { entity_type: [INTENT, ENTITY], entity_in: mench.SOME, entity_out: mench.NONE, if: `lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY(:x::text[]) AND c.entity_type = ${ENTITY}`, given: { x: lost.map(k => '@' + k) } }, `DISTINCT c.entity_in AS id, lower(substr(split_part(c.value, E'\\n', 1), 2)) AS handle`, '', 200) : []).map(r => ({ id: N(r.id), handle: r.handle }));

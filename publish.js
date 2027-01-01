@@ -456,8 +456,9 @@ const SUGGESTS = require('./numbers')({ shown: 'NamesSuggestedWhileTyping', weig
 // through any further. Then the ones whose name holds it, or whose title has a word that begins with it. Each reading puts them in order first and asks of the best alone whether this reader is offered them, which takes longest.
 // An intent with a limit comes last by its title, and only to who wrote it or whom it names.
 // (reads: SQL that is true of the intents this reader may read; names: the types of link that name a reader; among: SQL that narrows the entities looked through; skip: SQL that leaves out of the best what is not offered, the site's own texts and photos;
-// last: SQL that is true of the entities that come after all others, those an AI model made and no person has used; rank: SQL, how well known an entity is, the smaller the better, apps/5736774.facts.js)
-async function suggest(q, sign, text, me, { reads = 'true', names = [], among = '', skip = '', last = '', after = 'false', rank = 'NULL::bigint' } = {}) {
+// last: SQL that is true of the entities that come after all others, those an AI model made and no person has used; rank: SQL, how well known an entity is, the smaller the better, apps/5736774.facts.js;
+// also: the entities that go by what was typed beside their own name, and those by a name that begins so, as [{ id, just }]: NYC, of New York City)
+async function suggest(q, sign, text, me, { reads = 'true', names = [], among = '', skip = '', last = '', after = 'false', rank = 'NULL::bigint', also = [] } = {}) {
   const s = String(text || '').toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 40), several = String(text || '').slice(0, 120).toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
   if (!s && !several.length) return [];
   const begins = s ? s.replace(/_/g, '\\_') + '%' : '', named$ = !s || (several.length > 1 && /\s/.test(String(text).trim())), holds = named$ ? '%' + several.join('%') + '%' : '%' + begins;      // (named$: words of a name or a title, as they follow each other in it, and no handle)
@@ -467,7 +468,8 @@ async function suggest(q, sign, text, me, { reads = 'true', names = [], among = 
     const find = (where, args, of = last && ' AND NOT ' + last, starts = 'false') => q(`SELECT u.handle, u.name, u.cover FROM (SELECT * FROM (SELECT u.id, u.entity_creator, u.handle, u.name, u.cover, u.bio, lower(u.handle) = $1 AS exact, (${starts}) AS starts, length(u.handle) AS long, ${rank} AS rank, (SELECT count(*) FROM mench.active_intents p WHERE p.entity_creator = u.id) AS wrote
         FROM mench.active_entities u WHERE ${where}${among}) u ORDER BY ${ORDER}, handle LIMIT ${SUGGESTS.weighed}) u WHERE true${skip}${of} ORDER BY ${ORDER}, handle LIMIT ${SUGGESTS.shown}`, args);
     const called = String(text || '').trim().toLowerCase().slice(0, 120).replace(/[\\%_]/g, '\\$&'), half = Math.ceil(SUGGESTS.shown / 2), just = u => u.handle.toLowerCase() === s;
-    const [begun, so] = await Promise.all([find(`lower(u.handle) LIKE $2`, [s, begins]), s ? find(`lower(coalesce(u.name, '')) LIKE $2 AND NOT lower(u.handle) = $1`, [s, called]) : []]), rows = [...begun.filter(just), ...so.slice(0, half), ...begun.filter(u => !just(u))];
+    const else$ = async is => { const ids = also.filter(x => x.just === is).map(x => x.id); return s && ids.length ? find(`u.id = ANY($2::bigint[])`, [s, ids]) : []; };
+    const [begun, so, known$, nearly] = await Promise.all([find(`lower(u.handle) LIKE $2`, [s, begins]), s ? find(`lower(coalesce(u.name, '')) LIKE $2 AND NOT lower(u.handle) = $1`, [s, called]) : [], else$(true), else$(false)]), rows = [...begun.filter(just), ...so.slice(0, half), ...known$.slice(0, half), ...begun.filter(u => !just(u)), ...nearly];
     if (rows.length < SUGGESTS.shown) rows.push(...await find(`lower(coalesce(u.name, '')) LIKE $2 AND NOT lower(u.handle) LIKE $3`, [s, holds, begins], undefined, `$3 <> '' AND (lower(coalesce(u.name, '')) LIKE $3 OR lower(coalesce(u.name, '')) LIKE '% ' || $3)`));
     if (last && rows.length < SUGGESTS.shown) rows.push(...await find(`(lower(u.handle) LIKE $2 OR lower(coalesce(u.name, '')) LIKE $3)`, [s, begins, holds], ' AND ' + last));
     return rows.filter((u, i) => rows.findIndex(x => x.handle === u.handle) === i).slice(0, SUGGESTS.shown).map(u => ({ sign: '@', name: u.handle, title: u.name || '', cover: u.cover || '' }));

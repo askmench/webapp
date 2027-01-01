@@ -56,6 +56,10 @@ async function whole(url) {
       const [c] = await q(`SELECT version FROM mench.active_entities WHERE id = $1`, [U.ChatbotArena]); await interaction(U.MergedInto, { ui: U.ChatbotArena, uo: U.ArenaAI, replaces: N(c.version) });
       assert.deepStrictEqual(short(await settle(['Google', 'Chatbot Arena'])), ['Alphabet', 'ArenaAI']);
     });
+    await test('what goes by another name too is found by it, where nothing is called so, and no second one is made', async () => {
+      await entity('AlsoCalled', 'Also Called'); await entity('NewYork', 'New York City', [['Place', null], ['AlsoCalled', 'NYC'], ['AlsoCalled', 'The Big Apple'], ['AlsoCalled', 'Canon']]); require('../born').forget();
+      assert.deepStrictEqual(short(await settle(['nyc', 'the  big apple', 'Canon'])), ['NewYork', 'NewYork', 'Canon'], 'what is called so itself comes first'); assert.deepStrictEqual((await things.found([{ name: 'NYC' }, { name: 'Big Apple' }], { me })).map(h => h.map(u => u.handle)), [['NewYork'], []]);
+    });
     await test('what a model made and no person has used is known by those who ask for the menu under @, whose lines come as a set', async () => {
       const says = new Set([SAID.asked]), last = async () => (await q(`SELECT u.handle FROM mench.active_entities u WHERE ${await things.unused('u', says)}`)).map(u => u.handle);
       const [one] = await settle(['Fresh Kettle']); assert.ok((await last()).includes(one.handle)); await intent('Used', 'Canon'); await interaction(31835, { ui: one.id, pi: P.Used }); assert.ok(!(await last()).includes(one.handle), 'an intent of a person names it');

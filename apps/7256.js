@@ -145,17 +145,21 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
       const byValues = searching.values && (vw.length || /^[+\d\s().-]+$/.test(raw));      // words of three letters or more, or a phone number however it is typed
       const hitsSoon = byValues ? valueHits(vw, me, raw) : null;
       if (hitsSoon) hitsSoon.catch(() => {});                  // read below; a failure there is its own
-      const [ua, ub, uc, pa, pb, pc] = await Promise.all([
+      // what goes by it beside its own name: New York City, of NYC. It is found as by its name, and says by which
+      const elseCalled = async () => { const by = noU || !s ? [] : await facts.called(q, [s], { begins: long }); if (!by.length) return [];
+        const says = new Map([...by].reverse().map(x => [String(x.id), x])), field = (await facts.fields(q)).find(f => f.id === by[0].of), rows = await entities(`u.id = ANY($1::bigint[])`, '79', 'known, u.id', 12, [by.map(x => x.id)]);
+        return rows.map(r => { const x = says.get(String(r.id)); return { ...r, tier: x.just ? 95 : 79, matched: { field: field ? field.name : '', value: x.says } }; }); };
+      const [ua, ub, uc, pa, pb, pc, ud] = await Promise.all([
         noU || !s ? [] : entities(`lower(u.handle) LIKE $4 OR lower(u.handle) LIKE $3 OR lower(u.name) LIKE $3 OR u.id = $5`,
           `CASE WHEN u.id = $5 THEN 110 WHEN lower(u.handle) IN ($1, $2) THEN 100 WHEN lower(u.name) = $1 THEN 95 WHEN lower(u.handle) LIKE $4 THEN 80 ELSE 75 END`, 'tier DESC, intents DESC, known, length(u.handle), u.id', 12, [s, compact, pre, cpre, id]),
         noU ? [] : entities(`${DOC(U_NAME('u.'))} @@ to_tsquery('simple', $1)`, '60', 'intents DESC, known, length(u.handle), u.id', nU + 6, [tq]),
         noU || !long ? [] : entities(`${DOC(U_BIO('u.'))} @@ to_tsquery('simple', $1)`, '30', 'intents DESC, known, u.id', 12, [tq]),
         noP || !s ? [] : intents(`lower(p.hashtag) LIKE $5 OR p.id = $6`, `CASE WHEN p.id = $6 THEN 110 WHEN lower(p.hashtag) = $4 THEN 100 ELSE 80 END`, [compact, cpre, id], undefined, 40),
         noP ? [] : intents(`${DOC(P_NAME('p.'))} @@ to_tsquery('simple', $4)`, '60', [tq]),
-        noP || !long ? [] : intents(`${DOC(P_TEXT('p.'))} @@ to_tsquery('simple', $4)`, '30', [tq])]);
+        noP || !long ? [] : intents(`${DOC(P_TEXT('p.'))} @@ to_tsquery('simple', $4)`, '30', [tq]), elseCalled()]);
       lap('names');
       for (const r of pb) if (r.low === s) r.tier = 95; else if (s && String(r.low || '').startsWith(s)) r.tier = 75;      // a title that is, or opens with, what was typed
-      out.entities = [...ua, ...ub, ...uc]; out.intents = [...pa, ...pb, ...pc];
+      out.entities = [...ua, ...ub, ...uc, ...ud]; out.intents = [...pa, ...pb, ...pc];
       // the values on links (valueHits): what was found by a value is shown with it, a little below what was found by its name
       if (byValues) {
         // every word in one value first; finding nothing so, each word on its own, and what holds every word in its values or its
@@ -166,8 +170,8 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
         const holds = (r, key, hay) => !spread || vw.every((w, i) => spread[i].has(key) || hay.includes(w));
         // a value in what the thing is called (a nickname, a title, a name) first, and among those the one that is what was typed,
         // then one that opens with it; then any other value, in the same order
-        const E = await pms.engine.ids().catch(() => null), named$ = new Set(E ? ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => Number(E.field.get(k))).filter(Boolean) : []);
-        const whole = (s + ' ' + phrases.join(' ')).trim(), rank = h => { const low = String(h.value || '').replace(/\s+/g, ' ').trim().toLowerCase(); const at = low === whole ? 2 : whole && low.startsWith(whole) ? 1 : 0; return named$.has(Number(h.entity_in)) ? [86, 89, 90][at] : [65, 75, 80][at]; };
+        const other = Number(await born.idOf(q, facts.CALLED)) || 0, E = await pms.engine.ids().catch(() => null), named$ = new Set(E ? ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'TaskTitle', 'GuestName'].map(k => Number(E.field.get(k))).filter(Boolean) : []);
+        const whole = (s + ' ' + phrases.join(' ')).trim(), rank = h => { const low = String(h.value || '').replace(/\s+/g, ' ').trim().toLowerCase(); const at = low === whole ? 2 : whole && low.startsWith(whole) ? 1 : 0; return named$.has(Number(h.entity_in)) ? [86, 89, 90][at] : Number(h.entity_in) === other ? [55, 79, 95][at] : [65, 75, 80][at]; };      // (a word inside what else it is called comes after one in its name)
         const byEntity = new Map(), byIntent = new Map(), keep = (m, id, h) => { const had = m.get(id); if (!had || rank(h) > rank(had)) m.set(id, h); };
         for (const h of hits) { if (minus.some(no => String(h.value || '').toLowerCase().includes(no))) continue; const pid = h.intent_in ?? h.intent_out; if (pid != null) keep(byIntent, String(pid), h); else if (h.entity_out != null) keep(byEntity, String(h.entity_out), h); }
         const [vu, vp] = await Promise.all([
@@ -266,8 +270,8 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
   async function valueHits(words, me, raw = '') {
     await privateFields();
     const onSite = !!me && !me.viaKey && !me.viaLoop, all = onSite && may(me, 'MayReadPrivateValues'), mine = onSite ? Number(me.id) : 0;
-    const hidden = [...SECRET_FIELDS, ...privateValues.fields], imported = [...privateValues.imported], contacts = [EMAIL, PHONE];
-    const never = [...new Set([...SECRET_FIELDS, ...privateValues.listed, ...(await facts.fields(q)).map(f => f.id)])].filter(f => f !== EMAIL && f !== PHONE);      // (nor the facts: a number that a hundred thousand of them hold somewhere finds nothing)
+    const other = Number(await born.idOf(q, facts.CALLED)) || 0, hidden = [...SECRET_FIELDS, ...privateValues.fields], imported = [...privateValues.imported], contacts = [EMAIL, PHONE];
+    const never = [...new Set([...SECRET_FIELDS, ...privateValues.listed, ...(await facts.fields(q)).map(f => f.id).filter(f => f !== other)])].filter(f => f !== EMAIL && f !== PHONE);      // (nor the facts: a number that a hundred thousand of them hold somewhere finds nothing. What something is called beside its name is no number)
     const reads = me && imported.length && !all ? await portfolio.valuesOf(me).catch(() => null) : null, keepers = reads ? reads.keepers : [];      // (what of it they are not told is not found either)
     // a phone number is found by its digits, however it was typed or kept (604-555-0123 finds +1 604 555 0123): looked for
     // among the phone fields alone, since a run of digits is in a great many other values
