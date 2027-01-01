@@ -14,6 +14,7 @@
   "ReadEveryEmailOfAThread": "Gmail GoogleWorkspace PMSEmails PMSActions Reads",
   "WriteATaskOnceApproved": "tasks Changes",
   "KeepAFactOnceApproved": "FactCheck InEveryAnswer Changes",
+  "FindWhatItsLinksSay": "search InEveryAnswer Reads",
   "ChangeATaskOnceApproved": "tasks Changes",
   "WriteAMessageOnceApproved": "messages Changes",
   "ChangeWhoIsInAProjectOnceApproved": "workspaces Changes",

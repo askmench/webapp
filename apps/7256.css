@@ -44,3 +44,28 @@ form.note[data-search] .field { flex: 1; min-width: 0; }
 /* search: a result found by a value on one of its links shows the field and the value */
 .smatch span { font-weight: 600; }
 .smatch.below { margin: -6px 16px 10px 64px; font-size: 13px; }
+
+/* a question by the links (7256.page.links.js) */
+.sgbtn.lkopen { display: grid; place-items: center; text-decoration: none; }
+.lkpage { padding: 0 16px 24px; }
+.lkback { margin: 12px 0 4px; }
+.lkback a { text-decoration: none; }
+.lktry { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 16px; }
+.lktry a { text-decoration: none; white-space: normal; height: auto; }
+.lkform { display: grid; gap: 10px; max-width: 860px; }
+.lktop { display: flex; flex-wrap: wrap; gap: 8px; }
+.lktop select { flex: 1 1 220px; max-width: 340px; }
+.lktop input { flex: 0 1 170px; }
+#lkrows { display: grid; gap: 8px; }
+.lkrow { display: grid; grid-template-columns: minmax(0, 1.2fr) 150px minmax(0, 1.2fr) 36px; gap: 8px; align-items: center; }
+.lkdo { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0; }
+.lkord { display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: 14px; color: var(--muted); }
+.lkord .field { width: 200px; }
+.lkn { margin: 20px 0 8px; }
+.lkwrap { overflow-x: auto; }
+.lktable { width: 100%; border-collapse: collapse; }
+.lktable th, .lktable td { text-align: left; padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); font-weight: 400; vertical-align: middle; }
+.lktable thead th { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.lktable tbody th a { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; color: inherit; text-decoration: none; }
+.lktable tbody th a:hover { text-decoration: underline; }
+@media (max-width: 640px) { .lkrow { grid-template-columns: minmax(0, 1fr) 120px 32px; } .lkrow [data-lk=value] { grid-column: 1 / 3; grid-row: 2; } .lkord { margin-left: 0; } }

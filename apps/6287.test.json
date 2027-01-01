@@ -93,7 +93,8 @@
 "recentlycreated": "created",
 "whotofollow": "tofollow",
 "doc": "document",
-"newidea": "firsttree"
+"newidea": "firsttree",
+"search": "asklinks"
 },
 "AppPageReads": {
 "chromeextension": "ext/browsers",

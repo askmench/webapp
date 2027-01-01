@@ -27,6 +27,7 @@
      typed(q, …)    a fact as somebody types it on a link, in either way: Canada under @Capital, which says "@Ottawa", or under @Ottawa, which says "@Capital". Each it names, as it is kept: [whom it stands under, what it says,
                     its place there]. null where it names no entity
      kinds(q)       the lists of what everybody knows, those of @Encyclopedia: their numbers
+     lists(q, apps) the same with their names, and with the apps of Mench and those it connects to beside them
      rank(q, u)     as SQL, how well known the entity `u` is, the smaller the better: its number on one of those lists, a million divided by how many Wikipedias write of it. Nothing for one that stands on none
      called(q, names, { begins })   what goes by one of these names beside its own, as the field @AlsoCalled says it: New York City is called NYC. [{ id, says, just: it is that very name, of: the number of the field }], the best known first; `begins`: by a name that begins so too, of the first of them */
 const mench = require('../interactions'), entities = require('../entities'), { idsOf } = require('../born'), { made } = require('../memory');
@@ -91,6 +92,13 @@ async function told(q, id) {
 
 /** @param {Mench.Query} q @returns {Promise<number[]>} */
 const kinds = q => made('the kinds of what everybody knows', async () => { const at = await idsOf(q, ['Encyclopedia']); return at.encyclopedia ? (await mench.links(q, { entity_in: N(at.encyclopedia), entity_type: INCLUDE, alone: true }, 'l.entity_out AS id', UNDER('l'))).map(r => N(r.id)) : []; });
+/* The lists somebody can ask of or fill in: those of what everybody knows, the apps of Mench (`apps`, their list), and the apps it connects to, which stand in many groups and are one list here. `ids`: whom something stands under to be in it
+   @param {Mench.Query} q @param {number} [apps] @returns {Promise<{ id: number, handle: string, name: string, cover: string, ids: number[] }[]>} */
+const lists = (q, apps = 0) => made('the lists of things that say facts ' + apps, async () => {
+  const at = await idsOf(q, ['Encyclopedia', 'ConnectorGroups', 'Connectors']), [all, groups, own] = await Promise.all([at.encyclopedia ? entities.under(q, N(at.encyclopedia)) : [], at.connectorgroups ? entities.under(q, N(at.connectorgroups)) : [], mench.entities(q, { id: [apps, N(at.connectors) || 0].filter(Boolean) }, CARD)]);
+  const one = (/** @type {number} */ id, /** @type {number[]} */ ids) => own.filter(u => N(u.id) === id && ids.length).map(u => ({ id, ...card(u), ids }));
+  return [...one(apps, [apps]), ...one(N(at.connectors) || 0, groups.map(g => g.id)), ...all.map(l => ({ id: l.id, handle: l.handle, name: l.name, cover: l.cover, ids: [l.id] }))];
+});
 /** @param {Mench.Query} q @param {string} u */
 async function rank(q, u) {
   const lists = await kinds(q);
@@ -110,4 +118,4 @@ async function typed(q, upper, value, lower) {
   const all = /** @type {[number, string][]} */ (by.has(field) ? ids.map(id => [id, field]) : ids.length === 1 && by.has('@' + ids[0]) ? [[upper, '@' + ids[0]]] : []); if (!all.length || all.some(([id]) => !id || id === lower)) return null;
   const [known] = await mench.entities(q, { id: lower }, `${await rank(q, 'u')} AS num`); return all.map(([id, says]) => [id, says, known && N(known.num) || null]);
 }
-module.exports = { fields, ties, above, of, told, typed, kinds, rank, called, NAMES, CALLED };
+module.exports = { fields, ties, above, of, told, typed, kinds, lists, rank, called, NAMES, CALLED };

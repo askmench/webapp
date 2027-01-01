@@ -1044,7 +1044,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     return { h: o.handle, code: f.ConfirmationCode || '', guest: f.GuestName || (guest && guest.f.FullName) || '', gh: other ? st.handles.get(other) || '' : '', in: x.in, out: x.out,
       nights: x.nights, guests: x.guests, total: x.total, night: x.night, payout: x.payout, cur: f.Currency || '',
       status: status || '', off: !standing.taken(status) || undefined, ch: (o.o.Channels || [])[0] || '', src: f.Source || '', booked: f.BookedAt || '',
-      listing: pick ? { ...pick.says } : null };
+      from: other && st.objs.get(other) ? [st.objs.get(other).f.City, st.objs.get(other).f.Country].filter(Boolean).join(', ') || undefined : undefined, listing: pick ? { ...pick.says } : null };
   };
 
   // The nights a listing is blocked with no booking of its own on them, each block put together from what its fields say under its number (apps/43017.js, blocksRec), those that

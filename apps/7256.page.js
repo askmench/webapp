@@ -113,6 +113,7 @@
       + (!r.entities.length && !r.intents.length && !(r.apps || []).length ? fitBox({ words: t, off: 'href="' + urlOf('explore') + '"', more: lost ? (lost.found ? Hx('SayIsNotAMarkThatNarrowsASearch2pl4', "{} is not a mark that narrows a search.", esc(lost.mark)) : Hx('SayNamesNothingOnMenchSoThereIsNothingInsideIt8a6i', "{} names nothing on {Mench}, so there is nothing inside it.", esc(lost.mark + lost.name))) : Hx('SayTryFewerOrDifferentWords4er1', "Try fewer or different words.") }) : '') + xTail(t, r, xFound(r));
   }
   views.explore = async () => {
+    if (typedAt('list')) return lkView();                    // a question by the links (7256.page.links.js)
     const text = searchWords();
     ready = () => { const box = $('xq'); if (box && window.matchMedia('(pointer: fine)').matches) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); } };
     document.title = W('Search') + ' | ' + SITE.name;
@@ -122,7 +123,7 @@
     const idle = searchIdle(text), again = !idle && xkept.text === text;
     if (!idle) { const mine = ++xs, focus = ready; ready = () => { focus(); exploreHtml(text).then(html => { xkept = { text, html }; const box = $('xq'), res = $('xres'); if (mine === xs && box && res && box.value === text && res.innerHTML !== html) xShow(html); }).catch(err => { const box = $('xq'); if (mine === xs && box && box.value === text) xShow('', (err && err.message) || Tx('SayTypeAgainToTryAgain7s92', "Type again to try again.")); }); }; }
     return appHead('Search') + '<form class="note" data-search role="search"><input class="field" id="xq" name="q" type="search" value="' + esc(text) + '" placeholder="' + esc(W('Search')) + '" aria-label="' + esc(W('Search')) + '" autocomplete="off" autocapitalize="off" spellcheck="false">'
-      + '<button type="button" class="sgbtn" data-sguide aria-expanded="false" aria-controls="xguide" aria-label="' + Hx('SayHowToSearch', "How to search") + '" title="' + Hx('SayHowToSearch', "How to search") + '">?</button></form>'
+      + '<button type="button" class="sgbtn" data-sguide aria-expanded="false" aria-controls="xguide" aria-label="' + Hx('SayHowToSearch', "How to search") + '" title="' + Hx('SayHowToSearch', "How to search") + '">?</button>' + (ME ? '<a class="sgbtn lkopen" href="' + esc(lkAt({ list: 'guests' })) + '" aria-label="' + Hx('SayAskByTheLinks', "Ask by the links") + '" title="' + Hx('SayAskByTheLinks', "Ask by the links") + '">' + icon('circle-nodes') + '</a>' : '') + '</form>'
       + '<div id="xguide" hidden></div><div id="xstate" class="xstate" role="status" hidden></div><div id="xres" aria-live="polite">' + (idle ? searchGuide() : again ? xkept.html : xWaiting(text)) + '</div>';
   };
   document.addEventListener('click', async e => {
