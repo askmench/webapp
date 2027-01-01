@@ -5,7 +5,7 @@ const mench = require('../interactions'), { picture, plain } = require('./389867
 const { saysFor, firstId } = require('../listed');
 const Sx = require('../say');
 const { made } = require('../memory');
-const { BORN, idsOf } = require('../born'), harness = require('./5705434'), spaces = require('../spaces'), misses = require('./3467924.misses'), together = require('../together'), outbound = require('../outbound');
+const { BORN, idsOf } = require('../born'), harness = require('./5705434'), failures = require('./5706136'), spaces = require('../spaces'), misses = require('./3467924.misses'), together = require('../together'), outbound = require('../outbound');
 const { amount, SAID, ASKS } = require('./3895805.tally'), { has, GENERIC, ALLOWS } = require('./3467924.makers'), { AI_LINKS } = require('./7880038'), { INCLUDE, PIN_ENTITY, FOLLOW, ENTITY, REMOVAL, GRANT, LISTED_INTENT: LISTED } = require('../ids');
 const HOUR = require('../numbers')({ keys: 'AIKeysTriedAnHour' }), PLACED = [INCLUDE, PIN_ENTITY], N = Number;
 const TYPED = require('../numbers')({ name: 'CharactersInAName', value: 'CharactersInAValue' });      // how long what is typed may be: its window says the same
@@ -156,8 +156,8 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
   const stoppedFor = async me => (await missedOf(me)).stopped;
   const missedOf = async me => (!me || !me.id ? NOTHING : made('what did not come of what ' + me.id + ' asked', async () => {
     const list = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed]; if (!list) return NOTHING;
-    const rows = (await mench.links(q, { with: { c: 'id' }, intent_in: mench.NONE, if: saysFor('l', ':list', ':me') + ' AND c.time > now() - make_interval(days => :days)', given: { list, me: me.id, days: misses.DAYS } }, firstId('c') + ' AS id, l.num AS app, l.value, c.time', '1 DESC', 400))
-      .map(r => { const x = harness.stopRead(r.value); return { id: N(r.id), app: N(r.app), model: x.model, why: x.why, at: r.time }; });
+    const rows = (await mench.links(q, { with: { c: 'id' }, intent_in: mench.NONE, if: saysFor('l', ':list', ':me') + ' AND c.time > now() - make_interval(days => :days)', given: { list, me: me.id, days: misses.DAYS, ...await failures.given(q) } }, firstId('c') + ` AS id, l.num AS app, l.value, ${failures.MODEL} AS model, c.time`, '1 DESC', 400))
+      .map(r => { const x = failures.read(r); return { id: N(r.id), app: N(r.app), model: x.model, why: x.why, at: r.time }; });
     const keys = new Map((rows.length ? await connections(q, me) : []).map(c => [c.app, c.keyed])), late = misses.lately(rows, keys), from = misses.since(rows); if (!from) return { stopped: [], late };
     const wrote = new Map((await mench.links(q, { with: { p: 'intent_in' }, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, value: ASKS(), intent_in: { over: from }, by: '1' }, 'p.entity_creator AS creator, max(p.id) AS id')).map(r => [N(r.creator), N(r.id)]));
     const came = (await writersOf([...wrote.keys()], await apps())).map(w => ({ app: w.app, model: w.was || w.model, id: wrote.get(w.id) }));

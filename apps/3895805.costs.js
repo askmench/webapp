@@ -4,7 +4,7 @@
 const mench = require('../interactions');
 const Sx = require('../say');
 const listOrder = require('../listorder'), { ANSWERS } = require('../readers');
-const { BORN, idsOf } = require('../born'), harness = require('./5705434'), guardRules = require('./5706500'), route = require('./5705432');
+const { BORN, idsOf } = require('../born'), harness = require('./5705434'), failures = require('./5706136'), guardRules = require('./5706500'), route = require('./5705432');
 const { PAYS, ASKS, SAID } = require('./3895805.tally'), { INCLUDE, PIN_ENTITY, REMOVAL, REPLY, CURRENCIES, LISTED_INTENT: LISTED } = require('../ids'), { onList, saysFor } = require('../listed');
 const HOUR = require('../numbers')({ picks: 'AnswersPickedAnHour' }), PLACED = [INCLUDE, PIN_ENTITY], N = Number, MINUTE = 60000;
 const { made } = require('../memory');
@@ -141,8 +141,8 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
       return out;
     });
     // the apps that were asked and did not answer, in the same stretch of time
-    const failed = T[B.failed] ? (await mench.links(q, { with: { p: 'intent_out', c: 'id' }, entity_type: LISTED, entity_out: T[B.failed], entity_in: me.id, intent_in: mench.NONE, if: '(:x::timestamptz IS NULL OR c.time >= :x) AND (:x2::timestamptz IS NULL OR c.time < :x2)', given: { x: range.from || null, x2: range.to || null } }, 'p.hashtag, l.num AS app, l.value, c.time', 'l.id DESC', 200))
-      .map(r => ({ question: r.hashtag, at: r.time, app: (all.find(a => a.id === N(r.app)) || {}).handle || '', appName: (all.find(a => a.id === N(r.app)) || {}).name || '', ...harness.stopRead(r.value) })) : [];
+    const failed = T[B.failed] ? (await mench.links(q, { with: { p: 'intent_out', c: 'id' }, entity_type: LISTED, entity_out: T[B.failed], entity_in: me.id, intent_in: mench.NONE, if: '(:x::timestamptz IS NULL OR c.time >= :x) AND (:x2::timestamptz IS NULL OR c.time < :x2)', given: { x: range.from || null, x2: range.to || null, ...await failures.given(q) } }, 'p.hashtag, l.num AS app, l.value, c.time, ' + failures.SAID, 'l.id DESC', 200))
+      .map(r => ({ question: r.hashtag, at: r.time, app: (all.find(a => a.id === N(r.app)) || {}).handle || '', appName: (all.find(a => a.id === N(r.app)) || {}).name || '', ...failures.read(r) })) : [];
     return { answers, failed };
   }
   // an intent whose answer was emailed to its asker (@AIAnswerNotifications): once for an intent, as far as this server remembers (the last 2,000)
@@ -188,7 +188,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   async function standing(me, range = {}) {
     const B = harness.BORN, T = await idsOf(q, [B.failed, B.bestAnswer]), picked = new Map(), failed = new Map();
     if (T[B.bestAnswer]) for (const r of await mench.links(q, { with: { p: 'intent_out', c: 'p.id' }, entity_type: LISTED, entity_out: T[B.bestAnswer], entity_in: me.id, intent_in: mench.NONE, if: '(:x::timestamptz IS NULL OR c.time >= :x) AND (:x2::timestamptz IS NULL OR c.time < :x2)', by: '1', given: { x: range.from || null, x2: range.to || null } }, 'p.entity_creator AS version, count(*)::int AS n')) picked.set(N(r.version), r.n);
-    if (T[B.failed]) for (const r of await mench.links(q, { with: { c: 'id' }, intent_in: mench.NONE, if: saysFor('l', ':list', ':me') + ` AND (:x::timestamptz IS NULL OR c.time >= :x) AND (:x2::timestamptz IS NULL OR c.time < :x2) AND NOT ${harness.WHY.at('l.value', ...RULE_STOPS)}`, by: '1, 2', given: { list: T[B.failed], me: me.id, x: range.from || null, x2: range.to || null } }, `l.num AS app, ${harness.stopModel('l.value')} AS model, count(*)::int AS n`)) failed.set(N(r.app) + ':' + r.model, r.n);
+    if (T[B.failed]) for (const r of await mench.links(q, { with: { c: 'id' }, intent_in: mench.NONE, if: saysFor('l', ':list', ':me') + ` AND (:x::timestamptz IS NULL OR c.time >= :x) AND (:x2::timestamptz IS NULL OR c.time < :x2) AND NOT ${harness.WHY.at('l.value', ...RULE_STOPS)}`, by: '1, 2', given: { list: T[B.failed], me: me.id, x: range.from || null, x2: range.to || null, ...await failures.given(q) } }, `l.num AS app, ${failures.MODEL} AS model, count(*)::int AS n`)) failed.set(N(r.app) + ':' + (r.model || '-'), r.n);
     // by the handles a page knows them by: a version's entity, or (for a model that never answered) its app and its own name
     const all = await apps(), entities = picked.size ? await mench.entities(q, { id: [...picked.keys()] }, 'id, handle') : [], out = { picked: [], failed: [] };
     for (const [id, n] of picked) { const u = entities.find(x => N(x.id) === id); if (u) out.picked.push({ version: u.handle, n }); }
@@ -252,7 +252,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
   // feature that came back empty (@FailedAnswer, failedAt). It counts toward their budgets as an answer does
   async function nothingBy(me, { from = null, to = null } = {}) {
     const list = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed]; if (!list) return [];
-    return (await mench.links(q, { with: { c: 'id' }, value: { match: ' [0-9]+ [0-9]+ [0-9.-]+$' }, intent_in: mench.NONE, if: saysFor('l', ':list', ':me') + ` AND (:from::timestamptz IS NULL OR c.time >= :from) AND (:to::timestamptz IS NULL OR c.time < :to)`, given: { list, me: me.id, from, to } }, 'l.num AS app, l.value, c.time')).map(r => ({ app: N(r.app), at: +new Date(r.time), ...harness.stopRead(r.value) })).filter(x => x.took);
+    return (await mench.links(q, { with: { c: 'id' }, intent_in: mench.NONE, if: saysFor('l', ':list', ':me') + ` AND (:from::timestamptz IS NULL OR c.time >= :from) AND (:to::timestamptz IS NULL OR c.time < :to)`, given: { list, me: me.id, from, to, ...await failures.given(q) } }, 'l.num AS app, l.value, c.time, ' + failures.SAID)).map(r => ({ app: N(r.app), at: +new Date(r.time), ...failures.read(r) })).filter(x => x.took);
   }
   // What a member's answers cost in the last 24 hours and the last 30 days, in US dollars: the @AICostUSD values on the
   // intents an AI's own entities wrote (a version, a picture or video model, an app) that name the member as the one who

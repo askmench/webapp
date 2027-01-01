@@ -20,7 +20,7 @@
    go past the limit, the job waits for a word. Once every step is done, the model that planned it answers the question from all of them. */
 const mench = require('../interactions');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const harness = require('./5705434');
+const failures = require('./5706136');
 const listOrder = require('../listorder');
 const { NEXT, REPLY, LISTED_INTENT: LISTED } = require('../ids');
 const N = Number, MOST = require('../numbers')({ steps: 'StepsOfAJob', dollars: 'DollarsAJobStopsAt', days: ['DaysAPlanWaits', 86400000], words: 'CharactersOfAStepToldToTheNext' });
@@ -71,8 +71,8 @@ module.exports = ({ q, write, add, idsOf, pub, Say, Refuse, claims = null, tell 
     const [end] = await q(`SELECT a.id, a.hashtag FROM mench.active_links r JOIN mench.active_intents a ON a.id = r.intent_in WHERE r.intent_out = $1 AND r.entity_type = ${REPLY} AND ${ONE('r')} AND ${FOR} AND EXISTS (SELECT 1 FROM mench.active_links e WHERE e.intent_in = a.id AND e.entity_type = ${REPLY} AND e.intent_out = $3 AND ${ONE('e')}) ORDER BY a.id DESC LIMIT 1`, [p.asked, ASKS(), p.id]);
     const f = await fields(), usd = f.usd ? f.costs.find((/** @type {any} */ c) => c.currency.id === N(f.usd.id)) : null, answers = [...of.values(), ...(end ? [end] : [])];
     const paid = new Map(usd ? (await mench.links(q, { intent_in: [p.id, ...answers.map(a => a.id)], entity_in: usd.id, entity_out: mench.NONE, intent_out: mench.NONE, by: '1' }, 'intent_in, max(value) AS value')).map(r => [N(r.intent_in), N(r.value) || 0]) : []);
-    const missed = t.failed && run ? (await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: t.failed, entity_in: me.id, intent_out: [p.asked, ...steps.map(s => s.id)], intent_in: mench.NONE, if: 'c.time >= to_timestamp(:x)', given: { x: N(run.num) * 60 } }, 'l.intent_out AS intent, l.num AS app, l.value, c.time', 'l.id DESC'))
-      .map(r => ({ intent: N(r.intent), app: N(r.app), at: new Date(r.time).getTime(), ...harness.stopRead(r.value) })) : [];
+    const missed = t.failed && run ? (await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: t.failed, entity_in: me.id, intent_out: [p.asked, ...steps.map(s => s.id)], intent_in: mench.NONE, if: 'c.time >= to_timestamp(:x)', given: { x: N(run.num) * 60, ...await failures.given(q) } }, 'l.intent_out AS intent, l.num AS app, l.value, c.time, ' + failures.SAID, 'l.id DESC'))
+      .map(r => ({ intent: N(r.intent), app: N(r.app), at: new Date(r.time).getTime(), ...failures.read(r) })) : [];
     const names = await pub.lookup(q, [p.body, ...steps.map(s => s.body)], []), titled = async (/** @type {any} */ row) => { const body = await openBody(row, me); return body === null || body === undefined ? '#' + row.hashtag : (pub.named(String(body), names).split('\n').find((/** @type {string} */ l) => l.trim()) || '').slice(0, 200); };
     const here = going.get(N(p.id)), v = valueOf(run && run.value), plan = paid.get(N(p.id)) || 0, priced = paid.has(N(p.id)), costs = [...of.values()].filter(a => paid.has(N(a.id))).map(a => N(paid.get(N(a.id)))), next = nextCost(costs, plan), list = [];
     for (const s of steps) { const a = of.get(N(s.id)), m = a ? null : missed.find(x => x.intent === N(s.id) && x.app === w.app) || missed.find(x => x.intent === N(s.id)); list.push({ id: N(s.id), hashtag: s.hashtag, title: await titled(s), answer: a ? a.hashtag : undefined, at: a ? N(a.id) : 0, cost: a && paid.has(N(a.id)) ? N(paid.get(N(a.id))) : undefined, now: (here && here.step === N(s.id)) || undefined, missed: m ? m.why : undefined }); }

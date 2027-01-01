@@ -32,13 +32,14 @@
 //                           through the maker's batch service, for less. The apps that can are the entities placed under
 //                           @Batch, each with the share of its list price a batch costs as the value of that link
 //   @BatchRun               a list (listed.js): an intent stands on it while its batch is at the maker, put there for the member.
-//                           Its number is the AI app, its value the model and the maker's id for the batch. It is taken
-//                           off the moment the batch comes back and is answered
+//                           Its number is the AI app, its value the maker's id for the batch, and the model stands beside it
+//                           (apps/5706136.js). It is taken off the moment the batch comes back and is answered
 //   @ContextDepth           a field of @AIHarness: how far what an intent references is followed, and how much of it is told (apps/7723776.context.js)
 //   @AnswerSeconds, @ActionRounds   counts under @AIUsage: how long an answer took to come, and how many rounds it
 //                           acted through a connection. An answer says them beside its other counts
 //   @FailedAnswer           a list: an intent an AI app was asked and did not answer, put there for the member. Its number
-//                           is the app, its value the model and the kind of trouble. Never the service's words
+//                           is the app, its value the kind of trouble, and what else there is to say stands beside it (apps/5706136.js).
+//                           Never the service's words
 //   @BestAnswer             a list: the answer a member picked as the best of those their intent was given. One for each
 //                           question
 //   @RouteMyPicks           a fourth choice of @AIRouting: the model picked as best most often answers
@@ -302,12 +303,6 @@ const retries = got => !!got && !!got.error && (got.trouble === 'busy' || (!got.
    rule of its member's that held it back; an answer that did come, of a model tried in AI Settings; and what an answer took of a key that somebody else shared. */
 const WHY = require('../named')({ ...require('./7748583').births('AIAnswerTroubles'), againloop: 'AnswerAskedAgainByItsLoop', trial: 'AnswerOfATrial', lent: 'AnswerOnASharedKey',
   ...Object.fromEntries([BORN.answerCap, BORN.spent, BORN.appBudget, BORN.modelBudget, BORN.askedBy, BORN.quiet, 'aineversend', 'aineveranswer', 'aiagentbudget'].map(b => [b, b])) });
-/* What a @FailedAnswer link says, in its value: what stopped it, the model ("-" for none), and, where its service had begun, what that took: the tokens read, the tokens
-   written, and what they cost in US dollars ("-" where Mench has no price for that model). `took`: { input, output, cost }. */
-const stopSays = (model, kind, took = null) => WHY.say(WHY.keys().includes(kind) ? kind : 'error', String(model || '').replace(/\s+/g, '').slice(0, 120) || '-', ...(took ? [Math.round(Number(took.input) || 0), Math.round(Number(took.output) || 0), took.cost === null || took.cost === undefined ? '-' : Math.round(took.cost * 1e6) / 1e6] : []));
-const stopRead = value => { const v = String(value || '').trim(), m = /^\S+(?: (\S+))?(?: (\d+) (\d+) ([\d.]+|-))?$/.exec(v) || [];
-  return { model: m[1] && m[1] !== '-' ? m[1] : '', why: WHY.of(v), took: m[2] === undefined ? null : { input: Number(m[2]), output: Number(m[3]), cost: m[4] === '-' ? null : Number(m[4]) } }; };
-const stopModel = col => `split_part(${col}, ' ', 2)`;      // the model alone, as SQL
 // The most models one intent is answered by (@AIMaxModels): the best scored among those asked, in the order they were asked
 // among equals; one with no score after every one that has one. `scoreOf(item)` is a number or null.
 const most = (list, n, scoreOf) => { const cap = Math.floor(Number(n)); if (!(cap >= 1) || list.length <= cap) return { kept: list, left: [] };
@@ -327,4 +322,4 @@ const askedBySays = (field, loop) => (loop ? Sx('SayNotAskedInYourProfileSaysARu
 const quietSays = (field, hours) => Sx('SayNotAskedItIsInsideYourWhenOnlyAnIntentYouWri5yyl', "Not asked: it is inside your {} ({}), when only {an intent} you write yourself asks {an AI model}.", plainName(field), String(hours || '')).slice(0, 300);
 const mostSays = (field, asked, of, inIntent) => (inIntent ? Sx('SayOfTheModelsThisIntentAsksAnsweredTheBestScor2rec', "{} of the {} {models} this {intent} asks answered, the best scored among them: it says so itself ({}).", asked, of, plainName(field)) : Sx('SayOfTheModelsThisIntentAsksAnsweredTheBestScor4b9p', "{} of the {} {models} this {intent} asks answered, the best scored among them: {} in your {profile} says so.", asked, of, plainName(field))).slice(0, 300);
 const mediaSays = (field, video) => (video ? Sx('SayNoVideoWasMadeInYourProfileSaysNoneIs89p0', "No video was made: {} in your {profile} says none is.", plainName(field)) : Sx('SayNoPictureWasMadeInYourProfileSaysNoneIs5b63', "No picture was made: {} in your {profile} says none is.", plainName(field))).slice(0, 300);
-module.exports = { WHY, stopSays, stopRead, stopModel, settings, number, amountOf, look, get MAY() { return MAY; }, get CHOSEN() { return chosen(); }, TWINS, answerMailTitle, answerMailFoot, quietOf, quietWrong, asking, lengthRule, retries, get RETRY_WAIT() { return ALLOWS.retry; }, most, mayAsk, askedBySays, quietSays, mostSays, mediaSays, turn, turns, limitSays, alertTitle, alertLine, alertFoot, stretch, ASKS, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankLeftSays, sandboxNoneSays, sandboxBatchSays, flowNoneSays, flowStepSays, flowWaitsSays, flowStopSays, sharedSpentSays, sharedOwnerSays, givenSpentSays, givenOwnerSays, givenDaySays, teamPartSays, teamLeadSays, teamNoneSays, BORN, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };
+module.exports = { WHY, settings, number, amountOf, look, get MAY() { return MAY; }, get CHOSEN() { return chosen(); }, TWINS, answerMailTitle, answerMailFoot, quietOf, quietWrong, asking, lengthRule, retries, get RETRY_WAIT() { return ALLOWS.retry; }, most, mayAsk, askedBySays, quietSays, mostSays, mediaSays, turn, turns, limitSays, alertTitle, alertLine, alertFoot, stretch, ASKS, rankListSays, rankLeadSays, rankSays, rankNoneSays, rankSumSays, rankPlaceSays, rankNothingSays, rankLeftSays, sandboxNoneSays, sandboxBatchSays, flowNoneSays, flowStepSays, flowWaitsSays, flowStopSays, sharedSpentSays, sharedOwnerSays, givenSpentSays, givenOwnerSays, givenDaySays, teamPartSays, teamLeadSays, teamNoneSays, BORN, neverSays, capSays, capNoneSays, maskSays, heldTitle, heldSays, heldLine, heldTalk, batchSays, sentSays, lostSays, money, autoSays, fellSays, overSays, nearSays, spentSays, noneSays };

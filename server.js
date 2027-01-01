@@ -102,6 +102,7 @@ function slow(sql, ms, waited = 0) {
 // entities is kept too; anything else is asked afresh.
 const numbers = require('./numbers');                         // every number the site decides by, as Mench has it
 const linksSay = require('./named');                          // what a link says by naming an entity, in place of a word typed in the code
+const failures = require('./apps/5706136');              // what did not come of an answer
 const harness = require('./apps/5705434');               // the harness as Mench has it: budgets, routing, what one intent may set
 const colors = require('./apps/7888518');                           // the colors it is drawn in, the same way
 const firstPictures = require('./apps/3898679.pictures');           // what something new looks like where nobody chose a picture
@@ -2967,6 +2968,7 @@ async function start() {
     for (const ms of [0, 120000]) setTimeout(() => asApp('People', () => leads.settle(HOME)).then(r => { if (r && (r.written || r.gone)) { beat.at = 0; console.log('[leads] ' + r.written + ' of them are about somebody now, and ' + r.gone + ' whom no lead is about are gone'); } }).catch(failed('leads', 'whom they are about was not written: ')), ms);
     // what one link said several of, in a list that says each by itself (onebyone.js); what answers were told before its characters were the number of its link; and how an app stands that is set up for the first time. Once more for what the server before this one wrote meanwhile
     for (const ms of [0, 120000]) setTimeout(() => asApp('BackgroundView', () => oneByOne.sweep({ q, pool, site: HOME.id })).then(n => { if (n) { beat.at = 0; kept.forget(); console.log('[links] ' + n + ' that said several things say each by itself now'); } }).catch(failed('links', 'what said several things was left as it was: ')), ms);
+    for (const ms of [0, 120000]) setTimeout(() => failures.settle({ q, pool }).then(n => { if (n) console.log('[ai] of ' + n + ' answers that did not come, or are still on their way, each thing is said by a link of its own now'); }).catch(failed('ai', 'what did not come was left as it was: ')), ms);
     for (const ms of [0, 120000]) setTimeout(() => asApp('Context', () => context.settleTold(pool, HOME.id)).then(n => { if (n) console.log('[context] of ' + n + ' things an answer was told, how much is the number of its link now'); }).catch(failed('context', 'what answers were told was left as it was: ')), ms);
     for (const ms of [0, 120000]) setTimeout(() => asApp('Connectors', () => pms.building.settle()).then(n => { if (n) console.log('[pms] of ' + n + ' apps on their way each thing is said by a link of its own now'); }).catch(failed('pms', 'how the apps on their way stand was left as it was: ')), ms);
     await seedWords().catch(failed('words', 'nothing was written: '));
