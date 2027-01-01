@@ -20,8 +20,8 @@
 
      readLine(text)   one line: { not, path: [the facts, one after the other], is: '=', '>', '<' or '?', value, km }. Pure
      ask(me, { list, where, from, to, order, show })   { list, n, rows: [{ handle, name, cover, says: [[what, { text, to }]] }], columns } */
-const mench = require('../interactions'), facts = require('./5736774.facts');
-const { idsOf } = require('../born'), { INCLUDE, LOCATE_ENTITY } = require('../ids');
+const mench = require('../interactions'), entities = require('../entities'), facts = require('./5736774.facts');
+const { idsOf } = require('../born'), { made } = require('../memory'), { INCLUDE, LOCATE_ENTITY } = require('../ids');
 const Sx = require('../say');
 const N = Number, CARD = `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover`, PLAIN = 'l.intent_in IS NULL AND l.intent_out IS NULL', NUMBER = String.raw`substring(replace(l.value, ',', '') FROM '^\s*(-?[0-9]{1,15}(?:\.[0-9]+)?)')::numeric`;
 const MOST = require('../numbers')({ rows: 'FoundByTheirLinks', lines: 'LinesOfAQuestion', stays: 'StaysAQuestionGoesThrough' });
@@ -45,6 +45,7 @@ module.exports = ({ q, slow: slowly = (sql, args) => q(sql, args), portfolio, ap
   const say = text => { throw new Say(text); };
   const slow = (sql, args) => slowly(sql, args).catch(e => { if (e && e.code === '57014') say(Sx('SayThatTakesTooLongToFindOutAddALineThatNarrows8inr', "That takes too long to find out. Add a line that narrows it")); throw e; });
   const lists = () => facts.lists(q, apps());
+  const kindsNear = () => made('the kinds of places near homes', async () => { const at = N((await idsOf(q, ['LookedForNearHomes'])).lookedfornearhomes); return at ? (await entities.under(q, at)).map(k => ({ id: N(k.id), handle: k.handle, name: k.name, cover: k.cover, ids: [N(k.id)] })) : []; });      // (apps/11256405.js)
   const nearby = async () => N((await idsOf(q, ['Nearby'])).nearby) || 0;
   // the facts, by their name from either end: a number below nothing is one that is read from the other (whose capital it is)
   const fieldOf = async name => { const k = plainOf(name), all = await facts.fields(q), f = all.find(x => plainOf(x.handle) === k) || all.find(x => plainOf(x.name) === k); if (f) return { ...f, back: false }; const o = all.find(x => x.other && plainOf(x.other) === k); return o ? { ...o, name: o.other, back: true } : null; };
@@ -69,7 +70,7 @@ module.exports = ({ q, slow: slowly = (sql, args) => q(sql, args), portfolio, ap
     if (word === 'in') { const at = await meant(value, `l.entity_in = e.id AND l.entity_type = ${LOCATE_ENTITY}`, Sx('SayNothingIsKnownToLieIn9xfe', "Nothing is known to lie in {}", value)), all = b.inside(at.id); return { sql: `${e} IN (SELECT id FROM ${all} WHERE id <> ${b.put(at.id)})`, to: at }; }
     if (word === 'also') { const of = (await lists()).find(l => [l.handle, l.name].some(x => plainOf(x) === plainOf(value))); if (!of) say(Sx('SayThereIsNoListThereAre0fc7', "There is no list {}. There are: {}", value, (await lists()).map(l => l.name).join(', '))); return { sql: here(`l.entity_in = ANY(${b.put(of.ids)}::bigint[]) AND l.entity_out = ${e} AND l.entity_type = ${INCLUDE}`), to: of }; }
     if (word === 'near') {
-      const near = await nearby(), of = (await lists()).find(l => [l.handle, l.name].some(x => plainOf(x) === plainOf(value))), at = of || await meant(value, `l.entity_in = e.id AND l.value = '@${near}'`, Sx('SayNothingIsKnownToBeNear3h5z', "Nothing is known to be near {}", value)), far = Math.round((line.km || 1) * 1000);
+      const near = await nearby(), of = [...(await lists()), ...(await kindsNear())].find(l => [l.handle, l.name].some(x => plainOf(x) === plainOf(value))), at = of || await meant(value, `l.entity_in = e.id AND l.value = '@${near}'`, Sx('SayNothingIsKnownToBeNear3h5z', "Nothing is known to be near {}", value)), far = Math.round((line.km || 1) * 1000);
       return { sql: here(`l.entity_out = ${e} AND l.entity_type = ${INCLUDE} AND l.value = '@${near}' AND l.num > 0 AND l.num <= ${b.put(far)} AND ${of ? `EXISTS (SELECT 1 FROM mench.active_links m WHERE m.entity_in = ANY(${b.put(of.ids)}::bigint[]) AND m.entity_out = l.entity_in AND m.entity_type = ${INCLUDE})` : `l.entity_in = ${b.put(at.id)}`}`), near: { field: near, list: of ? of.ids : null, id: of ? 0 : at.id, far }, to: at };
     }
     const f = await fieldOf(first); if (!f) say(Sx('SayNoFactIsCalled1pzt', "No fact is called {}", first)); const tag = '@' + f.id, TIE = f.back ? `l.entity_in = ${e} AND l.value = '${tag}' AND l.entity_type = ${INCLUDE} AND l.entity_out IS NOT NULL` : `l.entity_out = ${e} AND l.value = '${tag}' AND l.entity_type = ${INCLUDE}`, other = f.back ? 'l.entity_out' : 'l.entity_in', SAID = `l.entity_out = ${e} AND l.entity_in = ${f.id} AND l.entity_type = ${INCLUDE}`;

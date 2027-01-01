@@ -1,4 +1,6 @@
 {
+ "DaysBetweenLooksAround": 180,
+ "BoxesLookedAroundAtOnce": 3,
   "DaysAConnectionIsKeptByNobody": 14,
   "LargestCallOfAConnectionInMB": 10,
   "MinutesBetweenCountsOfCalls": 60,

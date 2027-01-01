@@ -152,7 +152,7 @@ const warns = require('./7949897'), onChannel = warns.of('ListingChannels'), WAR
 const KNOWN = require('../numbers')({ after: 'DaysAGuestIsKnownAfterTheirStay' }), sameNumber = (theirs, phone) => { const p = sitekey.phone(String(theirs || '').replace(/^00/, '+')); return !!p && p === phone; };      // (a guest's number as their PMS has it, with or without its marks)
 const COUNTS = require('../numbers')({ rolling: 'ReviewsInARollingRating', told: 'ReviewsReadBeforeACall', kept: ['HoursListingsStayInMemory', 3600000], cells: 'FieldsChangedAtOnce', tasks: 'TasksMadeAtOnce' });
 const ROWS = require('../numbers')({ people: 'PeopleOnAPage', reservations: 'ReservationsOnAPage', reviews: 'ReviewsOnAPage' });
-module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpace = null, mates = async () => [], won = async () => [], tied = async () => new Map(), licensing = null, listingPages = null, cleaned = null, log = () => {} }) => {
+module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () => [], tasks = null, newSpace = null, mates = async () => [], won = async () => [], tied = async () => new Map(), licensing = null, listingPages = null, cleaned = null, log = () => {} }) => {
   const stores = new Map();                                  // by the connections read: what they brought in, opened
 
   /* ---------- who reads what ---------- */
@@ -619,6 +619,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     const said = (list, f) => list.map(x => ({ id: N(x.id), name: x.name, tier: x.tier, value: (f || {})['@' + N(x.id)] || '' }));
     const told = genieTold({ list, lf, lo, bf, bo: b ? b.o : {}, guest: b ? b.f.GuestName || (guest && guest.f.FullName) || '' : '',
       address: l ? [placeOf(lf), String(lf.PostalCode || '').trim()].filter(Boolean).join(' ') : '', today, also: { place: said(ofPlace, lf), stay: said(ofStay.filter(x => !coins.has(N(x.id))), bf) } });
+    if (told.place) told.place.push(...await nearby([l.id, p && p.id].filter(Boolean), at.booked).catch(() => []));      // what is near, and how far (apps/11256405.js)
     return { listing: l ? { id: l.id, pid: p ? p.id : 0, h: l.handle, t: titleOf(l) || l.handle, live: live(l.id), keepers: [...(l.keepers || [])].map(N), title: String((lf || {}).Title || '').trim(), photo: String((lf || {}).Picture || '').trim(), facts: told.place } : null,
       stay: told.stay ? { id: b.id, h: b.handle, who: guestIn(st, b), ...told.stay, ...(open ? {} : { paid: false }) } : null, today };      // (paid: false, they are not told what was paid)
   }
