@@ -96,6 +96,7 @@
         + (t.on || t.unassigned ? '' : '<small class="dim tlock">' + icon('lock') + ' ' + (t.space ? Hx('SayOnlyThePeopleItIsGivenToAndWhoeverRunsItsSpa1nti', "Only the people it is given to, and whoever runs its {space}, change its status.") : Hx('SayOnlyThePeopleItIsGivenToChangeItsStatus4hr0', "Only the people it is given to change its status.")) + '</small>')],
       ...(taskHomes(t).length ? [[Tx('SayListing', "{Listing}"), '<span class="thome">' + taskHome(t) + '</span>']] : []),
       ...(t.ahead ? [[Tx('SayNextGuests', "Next {guests}"), taskAhead(t.ahead)]] : []),
+      ...(t.lead ? [[Tx('SayLead', "{Lead}"), '<a class="u" href="' + esc(appOn('people', '', { tab: low(H('Leads')), lead: t.hashtag })) + '">' + Hx('SayHowToReachThemAndHowTheyStand6dus', "How to reach them, and how they stand") + '</a>']] : []),
       [W('workspace'), t.set ? fieldCell(t, 'space', false, true) : t.space ? '<a href="' + esc(listHref(t.space.handle, '')) + '">' + wsIcon(t.space) + esc(t.space.name) + '</a>' : none],
       [Tx('SayGivenTo', "Given to"), (t.give ? fieldCell(t, 'people', false, true) : folk) + (t.pick ? '<button type="button" class="btn small" data-ttake="' + esc(t.hashtag) + '">' + Hx('SayTakeIt', "Take it") + '</button>' : t.forMe ? '<button type="button" class="u tleave" data-tleave="' + esc(t.hashtag) + '">' + Hx('SayStepOff', "Step off") + '</button>' : '')],
       ...(t.admins ? [[Tx('SayAdministrators', "{Administrators}"), faces(t.admins)]] : []),      // whom it names with _@, who may change it and say who has it as its writer may

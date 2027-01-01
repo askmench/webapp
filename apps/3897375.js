@@ -106,7 +106,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   // the entities this app reads, found by the handles they were born with (registry.js writes them), so renaming one moves nothing
   const ids = () => made('the entities of Tasks', async () => {
-    const want = ['todo', 'DueDate', ...STATES, 'StartAfter', 'TimeTracked', 'ArchivedTasks', 'ViewPerStart', 'CompletedTasks', 'MinFileCount', 'Listings', 'TaskAdministrators', 'YesOrNo', 'YesOrNoYes', 'YesOrNoNo'], got = await idsOf(q, want);
+    const want = ['todo', 'DueDate', ...STATES, 'StartAfter', 'TimeTracked', 'ArchivedTasks', 'ViewPerStart', 'CompletedTasks', 'MinFileCount', 'Listings', 'TaskAdministrators', 'YesOrNo', 'YesOrNoYes', 'YesOrNoNo', 'Leads'], got = await idsOf(q, want);
     const missing = want.map(h => h.toLowerCase()).filter(h => !got[h]);
     if (missing.length) for (const r of await mench.entities(q, { named: missing, by: '1' }, 'lower(handle) AS h, min(id) AS id')) got[r.h] = Number(r.id);      // an entity written by hand is found by the handle it has today
     const k = { todo: got.todo, due: got.duedate, state: {} };
@@ -120,6 +120,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     given.now.line = N(got.taskadministrators) || Infinity;      // from which link on _@ names an administrator of a task, and gives nobody its work
     k.perStart = got.viewperstart || 0;                             // a to-do that is done again from every start (see "its steps")
     k.homes = got.listings || 0;                                    // what the listings stand under: the one a task is for is said at its top (one)
+    k.leads = got.leads || 0;                                       // what a lead names: it is a task while it has a next step (apps/5699101.leads.js)
     k.minFiles = got.minfilecount || 0;                             // how many files a step that asks for them needs at least (asksOf)
     k.yn = got.yesorno && got.yesornoyes && got.yesornono ? { is: got.yesorno, yes: got.yesornoyes, no: got.yesornono } : null;      // a task that names the first asks a yes or a no of each of its steps
     k.time = got.timetracked || 0;
@@ -417,7 +418,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const tracked = mineHere.length ? { spent: mineHere.reduce((sum, x) => sum + time.seconds(x), 0),
         live: live.map(x => ({ handle: (entities.get(x.who) || {}).handle || '', since: x.start })), mine: (live.find(x => x.who === me.id) || {}).start } : undefined;
       out.push({ id: N(r.id), archived: shelved.has(String(r.id)) || undefined, archivedMine: shelvedMine.has(String(r.id)) || undefined, hashtag: r.hashtag, title: c ? c.title : '', author: c ? c.author : { handle: '', name: '' }, time: c ? c.time : null,
-        due, start, repeats: repeats.told(own, W), state: st ? st.state : 'Pending', done: isClosed(st ? st.state : 'Pending') || undefined, stateAt: st ? st.at : undefined, space: ws ? { handle: ws.handle, name: ws.name, cover: ws.cover } : null,
+        due, start, lead: (!!k.leads && own.some(x => N(x.type) === MENTION && N(x.entity_in) === k.leads)) || undefined, repeats: repeats.told(own, W), state: st ? st.state : 'Pending', done: isClosed(st ? st.state : 'Pending') || undefined, stateAt: st ? st.at : undefined, space: ws ? { handle: ws.handle, name: ws.name, cover: ws.cover } : null,
         people: who.map(id => entities.get(id)).filter(Boolean), admins: admins.length ? admins.map(id => entities.get(id)).filter(Boolean) : undefined, private: priv || undefined, tracked,
         steps: counted ? [done, counted] : undefined, hidden: stp.shut.size || undefined, mine: creator === me.id, forMe: stand.forMe || undefined, leads: stand.leads || undefined, unassigned: !who.length || undefined,
         // what the reader may do with it (rightsOf). on: sets its state; dates: says when it is due; set: changes when it may start, its space and its steps; edit: changes the intent; give: changes who it is given to; pick: may take it; shelve: puts it away

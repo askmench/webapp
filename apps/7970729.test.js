@@ -17,7 +17,7 @@ const app = (o = {}) => { const asked = {}, has = (k, or) => (k in o ? o[k] : or
     assert.deepStrictEqual([is('linked', [task('Pending', ['Atousa'])]), is('linked', [task('Pending')]), is('done', [task('Finished')]), make.cleanOf({ state: 'linked', tasks: [task('Pending')] }).nobody], [false, true, false, true]);
   });
   await test('what needs somebody is counted once each, and its sum is the number beside the app; late payouts are said and are not in it', async () => {
-    const { a, asked } = app(), r = await a.page('site', ME); assert.deepStrictEqual(r.needs, { guests: 9, cleans: 2, units: 1, fix: 1, owed: 2, more: 2 }); assert.deepStrictEqual([r.total, await a.count('site', ME), r.payouts, r.drafts, r.late], [17, 17, LATE, 3, undefined], 'with the days they are of, so that Payout Monitor opens on the same ones');
+    const { a, asked } = app(), r = await a.page('site', ME); assert.deepStrictEqual(r.needs, { guests: 9, cleans: 2, units: 1, fix: 1, owed: 2, more: 2, leads: 0 }); assert.deepStrictEqual([r.total, await a.count('site', ME), r.payouts, r.drafts, r.late], [17, 17, LATE, 3, undefined], 'with the days they are of, so that Payout Monitor opens on the same ones');
     const { says, ...how } = asked.how; assert.deepStrictEqual(await says('these stays'), [7, 'these stays'], 'when they come and go is asked as this member'); assert.deepStrictEqual([how, asked.box], [{ shift: 0, direct: 'by the payout rules' }, { kind: 'Conversations', order: 'oldest' }], 'the conversations with guests, and none of the member\'s own');
   });
   await test('an arrival where somebody leaves first carries the cleaning between them; whoever has waited longest is first, and so is what is due first', async () => {

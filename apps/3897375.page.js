@@ -119,6 +119,7 @@
       + '<label class="tselw"><input type="checkbox" data-tsel="' + esc(t.hashtag) + '"' + (sel ? ' checked' : '') + ' aria-label="' + Hx('SaySelect5hj3', "Select {}", esc(t.title || '#' + t.hashtag)) + '"></label>'
       + '<span class="tt"><span class="tline"><a class="tname" href="' + esc(taskHref(t.hashtag)) + '" data-topen="' + esc(t.hashtag) + '">' + esc(t.title || '#' + t.hashtag) + '</a>' + taskPen(t) + '</span>'
         + (t.steps ? '<small class="tprog' + (t.steps[0] === t.steps[1] ? ' all' : '') + '" title="' + Hx('SayStepsDone', "{Steps} done") + '">' + icon('list-check') + t.steps[0] + '/' + t.steps[1] + '</small>' : '')
+        + (t.lead ? '<small class="tpar">' + Hx('SayNextStepWithALead', "Next {step} with {a lead}") + '</small>' : '')      // (somebody to be won: apps/5699101.leads.js)
         + (t.under ? '<small class="tpar" title="' + Hx('SayAStepOfThisTask', "A step of this {task}") + '">↳ <a href="' + esc(taskHref(t.under.hashtag)) + '" data-topen="' + esc(t.under.hashtag) + '">' + esc(t.under.title || '#' + t.under.hashtag) + '</a></small>' : '')
         + '</span>'
       + '<button type="button" class="tdots trdots" data-trowmenu="' + esc(t.hashtag) + '" aria-haspopup="menu" aria-expanded="false" aria-label="' + Hx('SayMoreFor5o70', "More for {}", (esc(t.title || '#' + t.hashtag))) + '">' + icon('ellipsis-h') + '</button>'
