@@ -562,6 +562,7 @@
  "ConversationsMarkedAtOnePress": 20,
  "ActionsInARowBeforeTheyFold": 3,
  "CharactersOfAQuotedMessage": 120,
+ "CharactersReadOut": 900,
  "CharactersShownOfAnAction": 280,
  "CharactersShownOfALoopRun": 600,
  "CharactersInTheTitleOfAnAction": 60,

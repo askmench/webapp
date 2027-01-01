@@ -161,7 +161,7 @@
   }
   function talkReady(brought = '') {
     const key = chatState.key, box = chatBox(), says = chatDraft.get(key) || brought; if (box && box.value !== says && (box !== document.activeElement || !box.value)) { box.value = says; if (brought && says === brought) { chatDraft.set(key, says); box.focus(); } }
-    if (box && box.id === 'chatbox') chatGrow(box); drawChatFiles(); longFit(); if (chatState.bottom) chatToEnd();
+    if (box && box.id === 'chatbox') chatGrow(box); drawChatFiles(); longFit(); if (chatState.bottom) chatToEnd(); voiceDrawn(key, talk.now.r.items);
   }
   // What stands in the column while a conversation is read for the first time: who it is with and how it is marked, as its row says
   function talkSoon(right, key) {

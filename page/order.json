@@ -15,6 +15,7 @@
  "apps/3541686.page.actions.js",
  "apps/3541686.page.conversation.js",
  "apps/3541686.page.atonce.js",
+ "apps/3541686.page.voice.js",
  "apps/3897375.page.js",
  "apps/3897375.page.atonce.js",
  "apps/3897375.page.task.js",
