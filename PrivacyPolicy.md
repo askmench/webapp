@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Mench is run by Shervin Enayati, in Vancouver, Canada. Write to support@mench.com about anything on this page. Last changed on December 31, 2026.
+Mench is run by Shervin Enayati, in Vancouver, Canada. Write to support@mench.com about anything on this page. Last changed on January 1, 2027.
 This covers mench.com, the other sites that run on Mench, our phone apps, and Mench for Chrome, our browser extension.
 In short:
 - You choose what goes on Mench and who can read it.
@@ -20,6 +20,7 @@ We say so on Mench before a change that matters takes effect.
 - What you send a company through one of its pages here (Join our team, What would my home earn?, Direct guest list): your name, how to reach you and what you wrote. The people of that company read it, to answer you. Where an AI agent of that company answers you there, what you write goes to the maker of its AI model too. They can remove it, and so can we if you ask.
 - What a guest does on the page of their stay, which opens with no account by a link from whoever they booked with: when they arrive, what they sign, what they ask and report, what they add to their stay, and, where they are asked for it, a photo of their ID and a card for the deposit. The people who look after the stay see it, and what they ask goes to the AI model those people chose. The photo is locked, only whoever runs the project sees it, it goes to no AI model, and it is deleted a week after they leave. The card is entered at Stripe. We keep its brand and last four digits, and take it off a week after they leave.
 - What you send a company through a form that needs no account, such as Report an issue in the home you stay in: what you wrote and your photos, with the home and the stay it is about. The people of that company read it, to see to it. They can remove it, and so can we if you ask.
+- What you ask Genie through the code on the wall of a home: your question and the answer, with the home it is about. Your question goes to the maker of the AI model that company uses. The people of that company read both. They can remove them, and so can we if you ask.
 - Keys to services you connect: locked, and shown to nobody.
 - Emails and texts we send you: which one it was, when it went and, for a text, whether it arrived. Not what it said.
 - Keys you make for other apps: the day each was last used.
