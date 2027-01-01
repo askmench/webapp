@@ -142,18 +142,31 @@ module.exports = ({ q, pub, minds, lates, ratings, care, waiting, reading, reply
     const c = /^\d{1,12}$/.test(conn) ? await client(N(conn)).catch(() => null) : null; if (!c || !c.believes || !c.believes(headers, raw)) return { status: 401 };
     if (!['draft', 'free'].includes(kind) || !tag || !id) return { status: 200 }; const of = [conn, kind, tag, id].join(' '), back = [of, channel, ts].join(' '), leave = Sx('SayCancel', "Cancel");
     if (x.key === 'change' || (kind === 'free' && x.key === 'yes')) {
+      let value;
+      if (kind === 'draft') {
+        const access = await answerer(c, { ...x, tag, channel }); if (!access) return { status: 200 };
+        value = await as(access.me, () => reading(id));
+      }
       if (seen.size > 300) seen.clear(); seen.set(of, x.blocks);
-      const box = kind === 'draft' ? { title: Sx('SayWhatToSend', "What to send"), box: { name: Sx('SayYourMessage', "Your {message}"), value: await reading(id) }, send: Sx('SaySend', "Send"), leave, of: back } : { title: Sx('SayFreeTheNights0qqg', "Free the nights?"), says: Sx('SayTheReservationIsEndedWhereItWasMadeAndItsNig6pfn', "The {reservation} is ended where it was made, and its nights can be booked again. It cannot be taken back."), send: Sx('SayFreeTheNights', "Free the nights"), leave, of: back };
+      const box = kind === 'draft' ? { title: Sx('SayWhatToSend', "What to send"), box: { name: Sx('SayYourMessage', "Your {message}"), value }, send: Sx('SaySend', "Send"), leave, of: back } : { title: Sx('SayFreeTheNights0qqg', "Free the nights?"), says: Sx('SayTheReservationIsEndedWhereItWasMadeAndItsNig6pfn', "The {reservation} is ended where it was made, and its nights can be booked again. It cannot be taken back."), send: Sx('SayFreeTheNights', "Free the nights"), leave, of: back };
       await c.window(x.trigger, box).catch(e => log('[alerts] a window was not opened in Slack: ' + quiet(e))); return { status: 200 };
     }
     if (['yes', 'no', 'said'].includes(x.key) && !under.has(of)) { under.add(of); carry(c, { ...x, kind, tag, id, of, channel, ts, blocks: x.blocks.length ? x.blocks : seen.get(of) || [] }).catch(e => log('[alerts] an answer from Slack was not carried out: ' + quiet(e))).finally(() => under.delete(of)); }
     return { status: 200 };
   }
+  // Check membership before showing a draft and check it again when the answer arrives.
+  async function answerer(c, x) {
+    const mailed = await c.mailOf(x.user), uid = mailed ? await memberOf(mailed) : 0, me = uid ? await member(uid) : null;
+    if (!me) { await c.whisper(x.channel, x.user, Sx('SayNobodyOnMenchHasTheEmailAddressYouHaveInSlac47un', "Nobody on {Mench} has the email address you have in {Slack}. Add it to your {profile} there, and press again")); return null; }
+    const a = (await read()).find(a => low(a.tag) === low(x.tag)), p = a && (await minds(me)).find(p => p.id === a.space);
+    if (!p) { await c.whisper(x.channel, x.user, Sx('SayOnlyThePeopleOfThatSpaceAnswerThis', "Only the people of that {space} answer this")); return null; }
+    return { me, p };
+  }
   async function carry(c, x) {
     const whisper = says => c.whisper(x.channel, x.user, says);
     try {
-      const mailed = await c.mailOf(x.user), uid = mailed ? await memberOf(mailed) : 0, me = uid ? await member(uid) : null; if (!me) return await whisper(Sx('SayNobodyOnMenchHasTheEmailAddressYouHaveInSlac47un', "Nobody on {Mench} has the email address you have in {Slack}. Add it to your {profile} there, and press again"));
-      const a = (await read()).find(a => low(a.tag) === low(x.tag)), p = a && (await minds(me)).find(p => p.id === a.space); if (!p) return await whisper(Sx('SayOnlyThePeopleOfThatSpaceAnswerThis', "Only the people of that {space} answer this"));
+      const access = await answerer(c, x); if (!access) return;
+      const { me, p } = access;
       const site = await siteOf(p.id), name = me.name || me.handle, text = x.words.trim(); let done = '';
       if (x.kind === 'draft' && x.key === 'said' && !text) return await whisper(Sx('SayWriteSomethingFirst', "Write something first"));
       if (x.kind === 'draft') { await as(me, () => reply(site, me, { do: x.key === 'no' ? 'dismiss' : 'send', reading: x.id, ...(x.key === 'said' ? { text } : {}) })); done = x.key === 'no' ? Sx('SayDidNotSendIt0foj', "{} did not send it", name) : x.key === 'said' ? Sx('SaySentItInOtherWords09bf', "{} sent it in other words", name) : Sx('SaySentIt6h1k', "{} sent it", name); }
@@ -164,7 +177,7 @@ module.exports = ({ q, pub, minds, lates, ratings, care, waiting, reading, reply
   }
 
   /* ---------- the page ---------- */
-  const mine = async (me, space) => { const list = await minds(me), want = low(String(space || '').replace(/^@/, '')); return { list, p: list.find(x => low(x.handle) === want) || list.find(x => x.runs) || list[0] || null }; };
+  const mine = async (me, space, exact = false) => { const list = await minds(me), want = low(String(space || '').replace(/^@/, '')); return { list, p: list.find(x => low(x.handle) === want) || (exact && space ? null : list.find(x => x.runs) || list[0] || null) }; };
   const names = async ids => new Map((ids.length ? await mench.entities(q, { id: [...new Set(ids)] }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), { h: u.handle, name: u.name, cover: u.cover }]));
   /* GET /api/alerts ?space= : the alerts of a space a member is in, and what one can be made of */
   async function page(site, me, { space = '' } = {}) {
@@ -177,7 +190,7 @@ module.exports = ({ q, pub, minds, lates, ratings, care, waiting, reading, reply
   }
   /* POST /api/alerts { do: 'save', space, tag, what, low, who: [handles], how: [ways], channel } | { do: 'remove' | 'try', space, tag } */
   async function act(site, me, body = {}) {
-    person(me); const { p } = await mine(me, body.space), what = String(body.do || ''); if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours")); if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsTheSpaceDoesThis', "Only whoever runs the {space} does this"));
+    person(me); const { p } = await mine(me, body.space, true), what = String(body.do || ''); if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours")); if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsTheSpaceDoesThis', "Only whoever runs the {space} does this"));
     const all = (await read()).filter(a => a.space === p.id), had = body.tag ? all.find(a => low(a.tag) === low(String(body.tag).replace(/^#/, ''))) || null : null; if (body.tag && !had) throw new Say(Sx('SayThatAlertIsNotThereAnyMore', "That {alert} is not there any more"));
     if (what === 'remove' && had) { await remove(site, me, had); moved(); return { ok: true }; }
     if (what === 'try' && had) { const s = await siteOf(p.id), n = await say(had, p, s, [{ of: {}, home: p.name, says: Sx('SayThisIsHowItArrivesNothingHappened40qe', "This is how it arrives. Nothing happened."), url: await at(s, 'alerts', null) }], { only: N(me.id), asks: false }); if (!n) throw new Say(Sx('SayItWentNowhereLookAtHowYouAreToHearOfIt2fxd', "It went nowhere. Look at how you are to hear of it")); return { ok: true, n }; }
