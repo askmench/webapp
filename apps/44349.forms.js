@@ -1,5 +1,6 @@
-// What the form of app 44349 on mench.com, Calendar, sends (apps/6016312.trees.js). What Mench is, in full: https://mench.com/about
+// Where the form of app 44349 on mench.com, Calendar, is sent: the address that takes it, and what its code does with what comes (apps/6016312.trees.js). What each answer becomes stands on Mench, under @WhereAnswersGo.
+// What Mench is, in full: https://mench.com/about
 'use strict';
 module.exports = {
-  Calendar: { to: 'calendar/event', fields: { calendar: 'PMSCalendars', title: '#WhatIsTheEventCalled', start: 'PMSEventStarts', end: 'PMSEventEnds', place: 'PMSEventPlace', guests: 'PMSEventGuests', words: '#WhatIsTheEventAbout' } },
+  Calendar: { to: 'calendar/event' }
 };
