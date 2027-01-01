@@ -799,8 +799,8 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     // @Batch: an intent that can wait is sent to the batch service of each maker that has one, for less, and answered when the
     // batch comes back (batchLook). An app whose maker has none is asked now, as always. @AIBatchForLoops: where the member
     // chose so, what a loop of theirs asks at each run goes through a batch as if the loop referenced @Batch. Not a loop that
-    // emails its answer (@EmailAnswer): its email is sent as the run ends.
-    const batchLoop = !!(set.batchLoops && me.viaLoop && !opts.again) && !refs.includes((await idsOf(q, ['emailanswer']).catch(() => ({}))).emailanswer || -1);
+    // emails its answer (@EmailAnswer): its email is sent as the run ends. Nor one whose agent reads through connections: a batch cannot go round after round.
+    const batchLoop = !!(set.batchLoops && me.viaLoop && !opts.again) && !refs.includes((await idsOf(q, ['emailanswer']).catch(() => ({}))).emailanswer || -1) && !(agentAsked && ((await agents.usesOf(agentAsked.agent, me).catch(() => null)) || new Set()).size);
     const batchApp = all.find(a => a.batch && refs.includes(a.id)) || (batchLoop ? all.find(a => a.batch) : undefined), shares = batchApp ? await batchOf() : new Map(), batched = [];
     // @AIRanking (apps/5710276.js): an intent that references it is answered in order: one model lists the things as entities, every model
     // ranks those same entities, and the one that listed sums up (rankRun). The reference is what asks, and nothing else does: no
@@ -1304,7 +1304,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     // whether it is asked once more, and what it may do through a connection (@AIActions)
     const chose = await harnessOf(me, via.check ? 0 : p.id).catch(() => ({})), asking = harness.asking(chose), askedList = via.rank ? [] : askedSays(offAsk, app, me, { web }), askedToldRule = askedRule(askedList, me);      // and what the intent itself asks: its commands
     // (told their connections, @AIConnectionsLine: in an intent its writer alone reads, a connection it does not name may be opened)
-    // (a loop acts through no connection; what its member can look up on Mench itself it may read, where its intent names the app)
+    // (a loop changes nothing through a connection, and reads through the ones an agent it asks works with alone; what its member can look up on Mench itself it may read, where its intent names the app)
     // (an agent looks into the apps its own intents name, and may ask another agent: apps/7694826.consult.js)
     // (it looks things up where its member alone reads the answer. Whoever pays for one of an agent everybody may ask reads it too, as the conversation says where they write: what is looked up for them is not held back for that)
     let consults = null; const forMe = x => !x.open && x.who.length === 1 && x.who[0] === N(me.id);
@@ -1635,7 +1635,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     if (book && plan.notebook) agents.loopKeep(site, me, { id: N(p.id), hashtag: p.hashtag }, app.id, webpages.placed(plan.notebook), { app, h, model: h.model }, { was: book.text, among: via.together ? via.together.size : 0 }).catch(e => log('[ai] the notebook of loop #' + p.hashtag + ' was not kept: ' + String(e && e.message).slice(0, 160)));
     if (agent && notebook && notebook.on && plan.notebook) agents.intentKeep(site, me, agent, webpages.placed(plan.notebook), { app, h, model: h.model }, { had: notebook.from, id: p.id, closed: limited }).catch(e => log('[ai] the notebook of @' + agent.handle + ' was not kept: ' + String(e && e.message).slice(0, 160)));
     // whom it found waits for whoever asked, and nobody else is told of them (apps/5699101.found.js)
-    if (hands && !half && (plan.leads || []).length) await leadsFound.keep(site, me, { answer: N(done.id), by: agent ? agent.id : by.id, rows: plan.leads }).catch(e => log('[ai] whom #' + done.hashtag + ' found could not be kept: ' + String(e && e.message).slice(0, 160)));
+    if (hands && !half && (plan.leads || []).length) await leadsFound.keep(site, me, { answer: N(done.id), asked: N(p.id), by: agent ? agent.id : by.id, rows: plan.leads }).catch(e => log('[ai] whom #' + done.hashtag + ' found could not be kept: ' + String(e && e.message).slice(0, 160)));
     if (law && !half && (plan.laws || []).length) await lawFound.keep(site, me, { answer: { id: N(done.id), hashtag: done.hashtag }, by: N(by.id), rows: plan.laws }).catch(e => log('[ai] what #' + done.hashtag + ' found in the law could not be kept: ' + String(e && e.message).slice(0, 160)));
     // @AIAnswerNotifications: where the member chose so, one email for an intent of theirs that is answered: the first answer to stand. Not
     // a run of a loop, a part of a team or a workflow, or a ranking. Never waited for by the answer.

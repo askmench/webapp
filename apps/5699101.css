@@ -181,5 +181,7 @@
 .lptells p { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .lplink { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0; }
 .lplink a { min-width: 0; color: var(--blue); overflow-wrap: anywhere; }
+.plcomes { display: flex; align-items: flex-start; gap: 9px; margin: 14px 0 4px; cursor: pointer; }
+.plcomes input { flex: none; width: 17px; height: 17px; margin: 1px 0 0; }
 .plasksay { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .plasksay .pfchip { white-space: normal; text-align: left; border-radius: 14px; }

@@ -333,6 +333,15 @@ const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, 
     assert.strictEqual((await w.A.acting(me, intent)).holds(), true, 'as one the intent names does from the start');
   });
 
+  await test('a loop opens nothing by itself: the agent it asks reads through what that one works with, where its writer alone reads the answer, and changes nothing there', async () => {
+    const w = world({ overview: conns => [50, 51].map(id => ({ id, handle: conns[id].handle, name: conns[id].handle, own: true, ready: true, spaces: [], kinds: new Map(), names: new Map(), adapter: conns[id].adapter })) }), agent = { id: 77, names: [] }, ask = more => w.A.acting(me, { id: 905 }, { open: { reads: true }, alone: true, ...more });
+    for (const [more, why] of [[{}, 'no agent is asked'], [{ agent, among: null }, 'nobody chose what that one may use'], [{ agent, among: new Set() }, 'it works with none of theirs'], [{ agent, among: new Set([50]), open: { reads: false } }, 'others read the answer']]) assert.strictEqual(await ask(more), null, why);
+    assert.strictEqual(await w.A.acting(me, intent, { open: { reads: true }, alone: true }), null, 'and a connection the loop names is brought up to date, and no more');
+    const t = await ask({ agent, among: new Set([50]) }); assert.deepStrictEqual([t.conns, t.opens], [0, 1]); await t.round([{ do: 'open', on: 'host', with: {} }]);
+    await t.round([{ do: 'look', on: 'host', with: { what: 'a' } }, { do: 'change', on: 'host', with: { to: 'b' } }, { do: 'open', on: 'code', with: {} }]);
+    assert.deepStrictEqual([w.ran, t.proposed()], [[['look', 'Render', { what: 'a' }]], 0]); assert.ok(/\(no such action\)|\(read only\)/.test(saidOf(t)) && /\(none to open\)/.test(saidOf(t)), saidOf(t));
+  });
+
   await test('Mench itself: read by its member, told where the intent names one of its apps, opened where it does not, and never where somebody else reads the answer', async () => {
     const looked = [], ours = { born: 'MENCH', who: 'Mench', on: ['Reservations', 'tasks'], has: async m => m.id === 1, acts: [{ key: 'arrivals', kind: 'Reservations', takes: { 'from?': 'a day' }, tells: 'Who arrives.', run: async (client, given) => { looked.push([client.me.id, client.site && client.site.id, given]); return { rows: ['Anna'] }; } }] };
     const at = { mench: 2738, pmsactions: 4000, reservations: 71000, tasks: 71001 }, q = async (sql, args) => {

@@ -35,8 +35,10 @@
 //   Mench itself   is an app nobody has to connect: its member's homes, guests, tasks and dates (apps/5699954.lookin.js), what the page of an app
 //                  says (apps/5699954.pages.js), and what may be changed there once they say yes (apps/5699954.doing.js). It is offered where
 //                  nobody but that member reads the answer. An intent that names one of those apps is told at once what may be done there; any
-//                  other may open it, as it may open a connection it does not name. The one part of this that a loop may use too. What is
+//                  other may open it, as it may open a connection it does not name. A loop may use it too, where it names it. What is
 //                  proposed there is kept as at a connection, on the entity of the member who asked
+//   a loop         asks with nobody there. Through a connection it does nothing, but where it asks an agent and its writer alone reads
+//                  the answer: that one may read through what it works with, as when it is asked by hand, and changes nothing there
 //   an agent       (apps/7694826.js) looks into the apps its own intents name, and may ask another agent within its answer (`consult`,
 //                  apps/3467924.js): that one is told what it is for and opens what its own intents name, and what it reads and proposes
 //                  counts as the first one's (`within`)
@@ -234,18 +236,18 @@ module.exports = ({ q, pool, pms, pub, ours = null, beside = {}, clock = async (
 
   // One answer's dealings with the connections its intent names: what the model is told, what it asked for and found, and
   // what it proposed. `signs` is said on what it proposes at a service that keeps a message (a commit, a pull request).
-  async function acting(me, intent, { model = '', signs = '', readOnly = false, open = null, among = null, site = null, alone = false, everybody = false, agent = null, consult = null, within = null, web = false, asked = '' } = {}) {      // asked: the words of the question: what has to do with them is told in full      // web: the agent that answers works with the web, and may look things up there      // agent: who answers, with the entities its intents name (`names`); consult: how it asks another agent; within: the answer it is asked in, where it is that other one      // everybody: this intent is read by everybody, and so is its answer      // site: where they asked it; alone: only Mench itself, and none of their connections (a loop)      // among: the connections it may use, where an agent answers whose maker chose them      // readOnly: its member's AI Settings say an AI reads through a connection and proposes nothing (@AIActions)
+  async function acting(me, intent, { model = '', signs = '', readOnly = false, open = null, among = null, site = null, alone = false, everybody = false, agent = null, consult = null, within = null, web = false, asked = '' } = {}) {      // asked: the words of the question: what has to do with them is told in full      // web: the agent that answers works with the web, and may look things up there      // agent: who answers, with the entities its intents name (`names`); consult: how it asks another agent; within: the answer it is asked in, where it is that other one      // everybody: this intent is read by everybody, and so is its answer      // site: where they asked it; alone: a loop asks, with nobody there to say yes: Mench itself where it names it, and what the agent it asks works with (`among`), to read and never to change anything      // among: the connections it may use, where an agent answers whose maker chose them      // readOnly: its member's AI Settings say an AI reads through a connection and proposes nothing (@AIActions)
     // open: their AI Settings tell every answer their connections (@AIConnectionsLine), so a model may open one the intent does not
     // name: { reads } says whether this intent is its writer's alone to read. Only then: an answer others read is never built on
     // what a model chose to read through a connection its writer did not name
     const conns = alone ? [] : await named(me, intent.id, among);
-    const others = open && open.reads && !alone ? await openable(me, new Set(conns.map(c => N(c.conn.id))), among).catch(() => []) : [];
+    const others = open && open.reads && (!alone || (agent && among)) ? await openable(me, new Set(conns.map(c => N(c.conn.id))), among).catch(() => []) : [];
     // (Mench itself: told at once where the intent names one of its apps, and to be opened where the member has something there; a loop has to name it)
     const us = open && open.reads && (!among || (agent && agent.names)) ? await itself(me, site, { intent: intent.id, agent, consult }).catch(() => null) : null; if (us && us.acts.length) { if (us.named && !web) conns.unshift(us); else if (web || (!alone && !among && await ours.has(me))) others.unshift(us); }      // (an agent that works with the web has that open first, and may open Mench in its place: the two are never read in one answer)
     if (!conns.length && !others.length) return null;
     // how far an agent may go in the app an action is of, as its member said (apps/7694826.goes.js): 'ask' where nothing is said
     const goes = (c, a) => (!agent || !agent.goes || !agent.goes.size ? 'ask' : agent.goes.get(c.self ? N(c.at[a.kind.toLowerCase()]) : c.app) || 'ask');
-    const offer = c => offered(c).filter(a => (!readOnly || !a.changes) && !(a.changes && ['look', 'draft'].includes(goes(c, a))) && !(everybody && ofGuests.has(a)));      // what it may do through a connection: what the connection is given and, read only, nothing that changes anything
+    const offer = c => offered(c).filter(a => !((readOnly || (alone && !c.self)) && a.changes) && !(a.changes && ['look', 'draft'].includes(goes(c, a))) && !(everybody && ofGuests.has(a)));      // what it may do through a connection: what the connection is given and, read only, nothing that changes anything
     const told = [], found = [], proposed = within ? within.parts.proposed : [], reads = within ? within.parts.reads : [];
     // Of Mench itself, which can be asked dozens of things, those are told in full that share words with the question, some of them; the others in a line each, by what they are called and what they are given. A model asks for the words
     // of one where the line does not say enough (`how`)

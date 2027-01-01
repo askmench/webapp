@@ -87,6 +87,8 @@ module.exports = {
     // a lead's next step, in Today (apps/7970729.js)
     { handle: 'TodayPartsLeads', name: '{Leads} to reach', cover: 'far fa-user-plus', under: [['TodayParts', 7]], bio: 'People you would like to win whose next step is due, the oldest first.' },
     { handle: 'TodayNeedsLeads', name: '{Leads} to reach', cover: 'far fa-user-plus', under: [['TodayNeeds', 7]], bio: 'Their next step in {Leads} is due.' },
+    // whom a loop finds comes into Leads by itself (apps/5699101.found.js)
+    { handle: 'FoundLeadsComeIn', name: '{Leads} That Come In by Themselves', cover: 'far fa-user-plus', under: [['Loops', 12]], bio: 'Reference @FoundLeadsComeIn in {a loop} that asks {an agent} for {leads}, with {a space} behind it: whom each run finds comes into the {leads} of that {space} by itself, and you are told how many. With nothing behind it they are yours alone. Without it they wait in {Leads} until you bring them in.' },
     // who else a home has: whoever rents it out, and whoever holds its license (apps/5699101.leads.js, tie)
     { handle: 'Landlords', name: 'Landlords', cover: '🏘️', under: [['PeopleTabs', 6], ['LeadKinds', 5], ['Terminology', 78]], bio: 'Whoever rents {a space} the homes it looks after, with the homes that are theirs. They are added by hand, from a list, or as {Arbitrage} names them.' },
     { handle: 'LicenseHolders', name: 'License Holders', cover: '🪪', under: [['PeopleTabs', 7], ['LeadKinds', 6], ['Terminology', 79]], bio: 'Whoever the {license} of a home is issued to, with the homes it is for. They are added by hand, from a list, or as {Licenses} names them.' },
@@ -158,6 +160,9 @@ module.exports = {
     { intent: 'SetOnceHowAIWorksForYou', was: 'Each is off until you turn it on, and says what it costs.', now: 'Each is off until you turn it on, and says what it costs. One of them builds new {apps} for {members} who have no {AI model} of their own, on your key.' },
     // a name ends where its word ends, and stays one in bold (engine/mench.js)
     { intent: 'WriteAnIntentInPlainText', was: 'and three backticks above and below what is to stay as it is', now: 'and three backticks above and below what is to stay as it is\n- A name stays a name in all of these: `**@Ann**` names Ann, in bold. It ends where its word ends, so `@Zoë` is not `@Zo`.' },
+    // a loop's agent reads through the connections it works with, and whom it finds comes in by itself (apps/5699954.js, apps/5699101.found.js)
+    { intent: 'KnowEveryGuestAndOwner', was: 'It answers with an AI model of yours, once or every week. Only you see whom it found, and one press brings in the ones you keep.', now: 'It answers with {an AI model} of yours: once, every morning or every week. What it works through, such as your mailbox, it reads each time by itself, and it changes nothing there. Whom it finds comes into {Leads} by itself where you say so, and you are told how many. Otherwise only you see them, and one press brings in the ones you keep.' },
+    { intent: 'HaveWorkRepeatItself', was: "with its writer's own keys and connections.", now: "with its writer's own keys and connections. {An agent} it asks reads through the {connections} it works with, as when you ask it yourself, and changes nothing there." },
     // landlords and license holders in People (apps/5699101.leads.js)
     { handle: 'People', was: 'homeowners and guests, and your projects', now: 'homeowners, {guests}, {landlords} and {license holders}, and your {spaces}' },
     { intent: 'KnowEveryGuestAndOwner', was: 'the people who work in it, homeowners and guests.', now: 'the people who work in it, homeowners and {guests}. {Landlords} and {license holders}, whom no booking system names, have a tab each too.' },

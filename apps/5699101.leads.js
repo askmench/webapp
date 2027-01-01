@@ -74,8 +74,9 @@ function finder(there) {
 }
 
 /* `reads`: whose intents a member may read, as SQL for the intent p with the values it takes; `mine`: the spaces they open, lightly (apps/5734145.js, brief); `homes`: the homes they look after (apps/3900242.homes.js); `called`: whom the listings of a member name as one of a kind, by that kind: [{ values, homes: the handles of those listings }]; `remove`: an intent taken back (apps/31912.js);
-   `crew`: the agents everybody may ask, and what the intents of each say (apps/7694826.store.js); `answers`: the AI model that answers a member as one of them, or null */
-module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], called = {}, remove, crew = { held: async () => ({ of: new Map() }), linked: async () => new Map(), short: a => a.about }, answers = async () => null, now = Date.now, log = () => {} }) => {
+   `crew`: the agents everybody may ask, what the intents of each say (apps/7694826.store.js), and `uses`, the connections of a member that one of them works with, by number; `answers`: the AI model that answers a member as one of them, or null;
+   `tell`: what is done once leads came in by themselves (apps/5699101.found.js), with `pathOf` and `siteOf`, the address of a page */
+module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], called = {}, remove, crew = { held: async () => ({ of: new Map() }), linked: async () => new Map(), short: a => a.about, uses: async () => null }, answers = async () => null, tell = async () => {}, pathOf = async () => '', siteOf = async () => null, now = Date.now, log = () => {} }) => {
   const adds = often(() => MOST.hour, { now, of: { type: INTENT, app: 'People', anew: false } }), HOLDS = 8000, kept = new Map();      // what a member reads, held for a moment: the numbers of the tabs, the filters and each letter of a search go by it
   const signedIn = me => { if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
   // every entity a lead is written with, by the handle it was born with: its number, and what it goes by today. Null until Mench holds them all
@@ -100,10 +101,10 @@ module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], cal
 
   /** Every lead this member may read, the newest first. `reach`: how to reach them is for a person signed in on the site */
   async function load(me, t, fresh = false) {
-    const had = kept.get(me.id); if (had && !fresh && now() - had.at < HOLDS) return had.list;
+    const reach = !me.viaKey && !me.viaLoop, key = me.id + (reach ? '' : ' by itself'), had = kept.get(key); if (had && !fresh && now() - had.at < HOLDS) return had.list;      // (what a loop or a key reads is kept apart: it holds no way to reach anybody)
     const may = reads(me), rows = await mench.intents(q, { with: { c: 'id' }, body: mench.SOME, if: `p.id IN (SELECT o.intent_in FROM mench.active_links o WHERE o.entity_type = ${MENTION} AND o.entity_in = :leads AND o.entity_out IS NULL AND o.intent_out IS NULL) AND ${may.sql}
       AND NOT EXISTS (SELECT 1 FROM mench.active_links a WHERE a.intent_in = p.id AND a.entity_in = ANY(:apart::bigint[]) AND a.entity_out IS NULL AND a.intent_out IS NULL)`, given: { leads: t.of('Leads'), apart: t.apart, ...may.given } }, 'p.id, p.version, p.hashtag, p.body, p.entity_creator AS creator, c.time', 'p.id DESC');
-    const by = new Map(rows.map(r => [N(r.id), { id: N(r.id), h: r.hashtag, by: N(r.creator), time: new Date(r.time).toISOString(), ...saidIn(r.body), kind: '', stage: t.first, spaces: [], who: 0, version: N(r.version) }])), some = [...by.keys()], reach = !me.viaKey && !me.viaLoop;
+    const by = new Map(rows.map(r => [N(r.id), { id: N(r.id), h: r.hashtag, by: N(r.creator), time: new Date(r.time).toISOString(), ...saidIn(r.body), kind: '', stage: t.first, spaces: [], who: 0, version: N(r.version) }])), some = [...by.keys()];
     for (const l of some.length ? await mench.links(q, { intent_in: some, entity_type: [MENTION, INCLUDES_ANY], entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_in, l.entity_type AS type, l.value', 'l.id') : []) {
       const x = by.get(N(l.intent_in)), e = N(l.entity_in), v = one(l.value); if (N(l.type) === INCLUDES_ANY) x.spaces.push(e); else if (t.kinds.has(e)) x.kind = x.kind || t.kinds.get(e); else if (t.fields.has(e) && v) { const k = t.fields.get(e); x[k] = v; if (k === 'next') Object.assign(x, { next: v.slice(0, 10), when: v }); } }      // (when: the day with the hour somebody gave it in Tasks)
     for (const l of some.length ? await mench.links(q, { with: { c: 'id' }, intent_in: some, entity_type: LISTED, entity_out: [t.of('Leads'), ...t.stages.keys(), ...t.hears.keys(), ...t.turns] }, 'l.id, l.intent_in, l.intent_out, l.entity_in, l.entity_out, l.value, c.time', 'l.id') : []) {
@@ -111,7 +112,7 @@ module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], cal
     const them = await who.read(q, t, [...new Set([...by.values()].map(x => x.who).filter(Boolean))]); for (const x of by.values()) { const is = them.get(x.who); if (!is) continue; if (is.name && is.at.name > x.version) x.title = inert(is.name); if (reach) Object.assign(x, { email: is.email || undefined, phone: is.phone || undefined }); }
     for (const x of by.values()) if (x.did) x.next = undefined;      // (what was done is no next step)
     const tied = new Map([...by.values()].filter(x => x.who && TIED.includes(x.kind)).map(x => [x.who, x])); for (const l of tied.size ? await mench.links(q, { entity_type: INCLUDE, entity_in: [...tied.keys()], entity_out: mench.SOME, alone: true, value: TIED.map(k => '@' + t.of(k)) }, 'l.id, l.entity_in, l.entity_out, l.value', 'l.id') : []) { const x = tied.get(N(l.entity_in)); (x.homes = x.homes || []).push({ id: N(l.entity_out), link: N(l.id), as: String(l.value) }); }
-    const list = [...by.values()].filter(x => x.kind); kept.set(me.id, { at: now(), list }); if (kept.size > 200) kept.delete(kept.keys().next().value); return list;
+    const list = [...by.values()].filter(x => x.kind); kept.set(key, { at: now(), list }); if (kept.size > 200) kept.delete(kept.keys().next().value); return list;
   }
   const hay = x => x.hay || (x.hay = plain([x.title, x.place, x.link && siteOf(x.link), x.from, x.email, x.details].filter(Boolean).join(' ')) + ' ' + low(x.email) + ' ' + String(x.phone || '').replace(/\D/g, '')), asked = text => { const s = one(text).toLowerCase(), tel = /^[+(\d][\d\s().-]{4,}$/.test(s) ? s.replace(/\D/g, '') : ''; return tel ? [tel] : s.includes('@') ? s.split(' ') : plain(s).split(' ').filter(Boolean); };
   // somebody may have named an entity or an intent in the title or the details since: said as they are called today
@@ -182,17 +183,19 @@ module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], cal
   /* The agents this tab shows, in the order of @LeadAgents: whoever stands there and may be asked by everybody. `looks`: the kind of lead it looks for, as its link there says; 0 for one that looks after the leads there are */
   const listed = () => made('the agents on the tab Leads', async () => { const list = N(await born.idOf(q, 'LeadAgents')) || 0; return list ? (await mench.links(q, { entity_in: list, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.entity_out AS id, l.value', UNDER('l'))).map(r => ({ id: N(r.id), looks: N((/^@(\d+)/.exec(r.value || '') || [])[1]) || 0 })) : []; });
   const agents = async () => { const [{ of }, list] = await Promise.all([crew.held(), listed()]); return list.filter(x => of.has(x.id)).map(x => ({ ...of.get(x.id), looks: x.looks })); };
-  const found = require('./5699101.found')({ q, pool, pub, ids, load, bring, read, finder, phone: sitekey.spaced, agents, log });
+  const found = require('./5699101.found')({ q, pool, pub, born, ids, load, bring, read, finder, phone: sitekey.spaced, agents, tell, pathOf, siteOf, log });
   // An agent as the tab shows it: what it is for, and which kind of lead it looks for ('' for one that looks after them all)
   const card = (a, t) => ({ h: a.handle, name: a.name, cover: a.cover, about: crew.short(a), kind: t.kinds.get(a.looks) || '' });
   /** GET /api/people/leads?agent=: one of them, for the window that asks it: what somebody could ask it, the AI model of theirs that answers, and
       cities   where the member's homes are, for one that reads the web: it opens no app in the same answer (apps/5699954.js), so it is told
-      once     it works through a connection and not on the web: a loop opens none, so it is asked by hand each time */
+      reads    the connections of theirs it may read through, a loop that asks it too, each by its name
+      wants    the services it works with and not on the web, where the member is connected to none of them */
   async function agent(me, h) {
     if (!me) return { signin: true }; const t = await ids(), a = t && (await agents()).find(x => low(x.handle) === low(h)); if (!a) return { ok: false, error: Sx('SayThatAgentIsNotHereAnyMore', "That {agent} is not here any more") };
     const { asks, names } = (await crew.linked([a], { me: me.id })).get(a.id), at = await born.idsOf(q, ['WebSearch', 'ConnectorGroups']), web = names.some(x => x.id === N(at.websearch)), many = new Map(); if (web) for (const x of await homes(me).catch(() => [])) if (x.city) many.set(x.city, (many.get(x.city) || 0) + 1);
-    const through = !web && names.length > 0 && (await mench.links(q, { entity_out: names.map(x => x.id), entity_type: INCLUDE, alone: true, if: `EXISTS (SELECT 1 FROM mench.active_links g WHERE g.entity_in = :groups AND g.entity_out = l.entity_in AND g.entity_type = ${INCLUDE} AND g.intent_in IS NULL AND g.intent_out IS NULL)`, given: { groups: N(at.connectorgroups) || 0 } }, '1', '', 1)).length > 0;
-    return { ok: true, agent: { ...card(a, t), says: a.about, asks, cities: [...many].sort((x, y) => y[1] - x[1]).slice(0, 6).map(x => x[0]), once: through || undefined }, ai: await answers(me, a).catch(() => null) };
+    const uses = [...((await crew.uses(me, a).catch(() => null)) || [])], reads = uses.length ? (await mench.entities(q, { id: uses }, `coalesce(nullif(name, ''), handle) AS name`, 'id')).map(u => u.name) : [];
+    const wants = !web && !reads.length && names.length > 0 ? (await mench.links(q, { with: { u: 'entity_out' }, entity_out: names.map(x => x.id), entity_type: INCLUDE, alone: true, if: `EXISTS (SELECT 1 FROM mench.active_links g WHERE g.entity_in = :groups AND g.entity_out = l.entity_in AND g.entity_type = ${INCLUDE} AND g.intent_in IS NULL AND g.intent_out IS NULL)`, given: { groups: N(at.connectorgroups) || 0 } }, `DISTINCT coalesce(nullif(u.name, ''), u.handle) AS name`, 'name')).map(r => r.name) : [];
+    return { ok: true, agent: { ...card(a, t), says: a.about, asks, cities: [...many].sort((x, y) => y[1] - x[1]).slice(0, 6).map(x => x[0]), reads, wants }, ai: await answers(me, a).catch(() => null) };
   }
 
   /** Rows that are brought in, [{ n: which row, values, who: the entity they are, where they were found }]: how many were made, how many were there already, who was left out and why, and what was left out of whom */

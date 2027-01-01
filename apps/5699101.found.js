@@ -10,29 +10,45 @@
      what comes of it       whoever asked looks at them, on the tab or at the answer. The ones left ticked come in as those of any list do (bring, apps/5699101.leads.js): the same entity, which a lead is about from then on. How many came in is
                             counted by that. All the others go, with what was said of them
 
-   A loop asks and hands over the same way, so what an agent finds each week waits here for its writer. Nobody is written to. */
+   A loop asks and hands over the same way, so what an agent finds each morning waits here for its writer: or comes in by itself, as the kind that agent looks for, where the loop references @FoundLeadsComeIn. What stands behind that reference
+   is the space they are kept to, one its writer may keep leads to; without one they are their writer's alone. Whoever was there already stays as they are, and its writer is told how many came in (`tell`). Nobody is written to. */
 const mench = require('../interactions'), together = require('../together'), who = require('./5699101.who');
 const skill = require('../skills').reads({ HandOverTheLeadsYouFind: { needs: 'most', may: 'member', holds: ['"leads"'] } });
 const Sx = require('../say');
 const { MENTION, LISTED_INTENT: LISTED } = require('../ids');
-const N = Number, low = s => String(s || '').toLowerCase().replace(/^#/, '').trim(), HOW = 'HandOverTheLeadsYouFind';
+const N = Number, low = s => String(s || '').toLowerCase().replace(/^#/, '').trim(), HOW = 'HandOverTheLeadsYouFind', COMES_IN = 'FoundLeadsComeIn';
 const MOST = require('../numbers')({ rows: 'LeadsOfAnAnswer' }), LISTS = 30;      // how many answers wait on the page at the most
 
-/* `agents`: the ones this tab shows, each with the kind it looks for; the rest is of the leads themselves (apps/5699101.leads.js) */
-module.exports = ({ q, pool, pub, ids, load, bring, read, finder, phone = v => v, agents = async () => [], log = () => {} }) => {
+/* `agents`: the ones this tab shows, each with the kind it looks for; `tell`: a member hears of leads that came in by themselves (what follows @WhenALeadComesIn), with the path of a page and the site it is on (`pathOf`, `siteOf`); the rest is of the leads themselves (apps/5699101.leads.js) */
+module.exports = ({ q, pool, pub, born, ids, load, bring, read, finder, phone = v => v, agents = async () => [], tell = async () => {}, pathOf = async () => '', siteOf = async () => null, log = () => {} }) => {
   /** What an answer is told of it, or '' where it is not asked for any */
   async function told(me, { agent = null, intent = 0 }) {
     const t = await ids(); if (!t || !skill.has(HOW)) return '';
     const looks = agent ? (await agents()).some(a => a.id === N(agent.id) && a.looks) : (await mench.links(q, { intent_in: N(intent), entity_in: t.of('Leads'), entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length > 0;
     return looks ? skill(HOW, { most: MOST.rows, member: me.handle }) : '';
   }
-  /** Whom an answer handed over, kept for whoever asked. `by`: the agent, or the model where none answered; a row that names nobody is left out */
-  async function keep(site, me, { answer, by, rows }) {
+  /** Whom an answer handed over, kept for whoever asked. `asked`: the intent it answers; `by`: the agent, or the model where none answered; a row that names nobody is left out */
+  async function keep(site, me, { answer, asked = 0, by, rows }) {
     const t = await ids(), some = []; if (!t) return 0;
     for (const values of rows) { const { f, none } = read(values); if (!none) some.push(f); if (some.length >= MOST.rows) break; }
     if (some.length) await together(pool, async run => { for (const f of some) await mench.write(run, site.id, me.id, LISTED, { entity_in: await who.make(run, site.id, me.id, t, f, who.ALL), entity_out: t.of('LeadsFound'), intent_in: N(answer), value: N(by) ? '@' + N(by) : undefined }); });
-    log('[leads] an answer to member ' + me.id + ' found ' + some.length); return some.length;
+    log('[leads] an answer to member ' + me.id + ' found ' + some.length); if (some.length && asked) await comeIn(site, me, t, { answer, asked }); return some.length;
   }
+  // The ones a loop found, where it says that they come in by themselves. What goes wrong leaves them waiting
+  async function comeIn(site, me, t, { answer, asked }) {
+    const says = N(await born.idOf(q, COMES_IN)) || 0, [l] = says ? await mench.links(q, { intent_in: N(asked), entity_in: says, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.value', 'l.id DESC', 1) : []; if (!l) return;
+    try {
+      const who$ = { ...me, viaLoop: undefined }, [x] = await lists(who$, [answer]), [at] = x ? await mench.entities(q, { id: N((/^@(\d+)/.exec(String(l.value || '').trim()) || [])[1]) || 0 }, 'handle') : [], all = x && await known(t, x), { by, kind } = x ? (await finders([x]))(x) : {}; if (!x || !kind) return;
+      const got = await bring(site, who$, t, { space: at ? at.handle : '', kind, rows: all.rows.map((r, i) => ({ n: i + 1, values: r, who: r.who })), from: from(by) }); await rest(site, who$, t, x.answer);
+      log('[leads] ' + got.made.length + ' of ' + all.rows.length + ' that a loop of member ' + me.id + ' found came in by themselves'); if (got.made.length) await hear(site, me, t, by, got.made.length);
+    } catch (e) { log('[leads] whom answer ' + answer + ' found waits: ' + String(e && e.message).slice(0, 160)); }
+  }
+  // its writer hears of it once, however many came in
+  async function hear(site, me, t, by, many) {
+    const name = by ? by.name : Sx('SayAnAIModel7hfb', "{An AI model}"), says = many === 1 ? Sx('SayFound1Lead4m9y', "{} found 1 {lead}", name) : Sx('SayFoundLeads8yhu', "{} found {} {leads}", name, many), path = await pathOf('People', '?tab=' + encodeURIComponent(low(t.at.Leads)));
+    await tell({ me: { id: N(me.id) }, what: { title: says, body: many === 1 ? Sx('SayItStandsFirstInLeads17m2', "It stands first in {Leads}.") : Sx('SayTheyStandFirstInLeads35au', "They stand first in {Leads}."), to: path, tag: 'lead' }, lead: { subject: says, path, site: await siteOf(N(site.id)) } });
+  }
+  const from = by => by ? Sx('SayFoundBy4yvy', "Found by {}", by.name) : Sx('SayFoundByAnAIModel6p7w', "Found by {an AI model}");
 
   // what answers found for this member: `answers`, or whatever still waits. `rows`: those who wait, `many`: how many came in, which is whom a lead is about by now
   async function lists(me, answers = null) {
@@ -63,7 +79,7 @@ module.exports = ({ q, pool, pub, ids, load, bring, read, finder, phone = v => v
   /** Those left ticked come in, and nobody waits any more: { do: 'take', answer, rows: [the entity of each], space, kind } */
   async function take(site, me, t, body) {
     const x = await one(me, body.answer); if (!x) throw gone(); const ticked = new Set((Array.isArray(body.rows) ? body.rows : []).map(N)), some = x.rows.map((r, i) => ({ n: i + 1, values: r, who: r.who })).filter(r => ticked.has(r.who)); if (!some.length) throw new pub.Say(Sx('SayTickWhomYouWouldLikeToBringIn', "Tick whom you would like to bring in"));
-    const { by } = (await finders([x]))(x), got = await bring(site, me, t, { space: body.space, kind: body.kind, rows: some, from: by ? Sx('SayFoundBy4yvy', "Found by {}", by.name) : Sx('SayFoundByAnAIModel6p7w', "Found by {an AI model}") });
+    const { by } = (await finders([x]))(x), got = await bring(site, me, t, { space: body.space, kind: body.kind, rows: some, from: from(by) });
     await rest(site, me, t, x.answer); log('[leads] member ' + me.id + ' brought in ' + got.made.length + ' of ' + x.rows.length + ' that were found'); return { ok: true, made: got.made, had: got.had, left: got.left, notes: got.notes };
   }
   async function leave(site, me, t, body) { const x = await one(me, body.answer); if (!x) throw gone(); await rest(site, me, t, x.answer); return { ok: true, left: x.rows.length }; }
