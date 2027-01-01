@@ -9,11 +9,12 @@
      found     by what is typed of its nickname, its title and its address, and of what the fields under @ListingsAreFoundBy hold, such as the check-in instructions, where the address a guest is given often stands.
                Of those only the address is looked at (addressIn): a door code beside it finds no home, so nobody comes to know one by trying. All of it is looked for here, and no page is sent it
      shown     its nickname, that of its multi-unit, its city, and what else the same home is listed as
+     offered   of all these, those a member may pick from: the homes their own projects clean. What names a home besides, such as a task they were given there, leads to it whoever cleans it
 
    What is typed need not be whole or exact: "35 ave" finds 2131 35th Avenue, and a word of five letters or more may have one wrong. */
 const entities = require('../entities'), spaces = require('../spaces'), zones = require('../zones'), { made } = require('../memory'), { homesOf, headsOf } = /** @type {any} */ (require('./3900242'));
 const N = Number, LIST = 'ListingsAreFoundBy';
-/** @typedef {{ id: number, h: string, t: string, parent: string, city: string, cur: string, at: number[], day?: string, next?: string, words: { w: string, n: number }[], also: string[], all: { id: number, h: string, t: string }[] }} Home */
+/** @typedef {{ id: number, h: string, t: string, parent: string, city: string, cur: string, at: number[], team: string[][], own?: boolean, waits?: boolean, day?: string, next?: string, words: { w: string, n: number }[], also: string[], all: { id: number, h: string, t: string }[] }} Home */
 
 /* ---------- pure ---------- */
 /** a text as the words and the numbers in it, "35th Ave" as 35, th and ave @param {any} text @returns {string[]} */
@@ -56,7 +57,7 @@ const wordsOf = r => { const out = new Map(), put = (/** @type {string[]} */ lis
 function asOne(rows, ties) {
   return homesOf(rows.map((/** @type {any} */ r) => ({ ...r, up: r.pid || 0 })), ties).filter((/** @type {any[]} */ of) => of.length > 1 || !of[0].multi).map((/** @type {any[]} */ of) => {
     const [first, ...rest] = [...headsOf(of)].sort((a, b) => Number(!!a.multi) - Number(!!b.multi)), next = of.map(x => x.next).filter(Boolean).sort()[0], words = new Map(); for (const { w, n } of of.flatMap(x => x.words)) if (!((words.get(w) || 0) >= n)) words.set(w, n);
-    return { ...first, cur: first.cur || (of.find(x => x.cur) || {}).cur || '', ...(first.next === undefined ? {} : { next: next || '' }), words: [...words].map(([w, n]) => ({ w, n })), at: [...new Set(of.flatMap(x => x.at))], also: (rest.length ? rest : of.filter(x => x !== first)).map(x => x.t), all: of.map(({ id, h, t }) => ({ id, h, t })) };
+    return { ...first, cur: first.cur || (of.find(x => x.cur) || {}).cur || '', ...(first.next === undefined ? {} : { next: next || '' }), words: [...words].map(([w, n]) => ({ w, n })), at: [...new Set(of.flatMap(x => x.at))], team: of.flatMap(x => x.team || []), own: of.some(x => x.own) || undefined, waits: of.every(x => x.waits) || undefined, also: (rest.length ? rest : of.filter(x => x !== first)).map(x => x.t), all: of.map(({ id, h, t }) => ({ id, h, t })) };
   });
 }
 
@@ -74,12 +75,32 @@ module.exports = ({ q, around, choices, stays = async () => null }) => {
     const conns = await around(me), p = await spaces.now(), theirs = new Set((await spaces.told(me)).map(t => t.id)), by = new Map(), out = new Map(), ties = /** @type {any[]} */ ([]), finds = conns.length ? await fields() : []; let checkouts = true;
     for (const c of conns) by.set(c.creator, [...(by.get(c.creator) || []), c]);
     for (const [keeper, list] of by) {      // (read as whoever keeps the connections: the member may read none of what they brought in)
-      const got = await choices({ id: keeper }, list.flatMap((/** @type {any} */ c) => [c.id, ...(c.kin || [])]), { next, active: true, finds, ties: true }); if (!got) return null; if (next && !got.checkouts) checkouts = false; ties.push(...(got.ties || []));
-      for (const r of got.rows) if (!out.has(r.id)) out.set(r.id, { id: r.id, h: r.h, t: r.t, pid: r.pid, multi: !!r.multi, parent: r.parent || '', city: r.city || '', cur: String(r.cur || '').toUpperCase(), ...(next ? { day: r.day, next: r.next } : {}), words: wordsOf(r),
+      const got = await choices({ id: keeper }, list.flatMap((/** @type {any} */ c) => [c.id, ...(c.kin || [])]), { next, active: true, finds, ties: true, teams: true }); if (!got) return null; if (next && !got.checkouts) checkouts = false; ties.push(...(got.ties || []));
+      for (const r of got.rows) if (!out.has(r.id)) out.set(r.id, { id: r.id, h: r.h, t: r.t, pid: r.pid, multi: !!r.multi, parent: r.parent || '', city: r.city || '', cur: String(r.cur || '').toUpperCase(), ...(next ? { day: r.day, next: r.next } : {}), words: wordsOf(r), team: [r.team || []], own: keeper === N(me.id), waits: !!r.waits,
         // the projects its connections are shared with, the nearest to its people first
         at: [...new Set(list.filter((/** @type {any} */ c) => [c.id, ...(c.kin || [])].some(id => (r.by || []).includes(N(id)))).flatMap((/** @type {any} */ c) => c.spaces || []).map(N))].filter(id => theirs.has(id)).sort((a, b) => spaces.level(p, b) - spaces.level(p, a)) });
     }
     return { rows: asOne([...out.values()], ties), checkouts: next ? checkouts : undefined, conns: conns.flatMap((/** @type {any} */ c) => [c.id, ...(c.kin || [])]) };
+  }
+  /** Of the homes of a member (`of`), those they are offered, in the same order: the ones the projects they are placed in clean. A listing says in its Cleaning Task Group which project cleans it, and after that who of it does.
+      - Whoever opens a project the home came in for, or made its connection, is offered it, whoever cleans it; and so is whoever its listing names.
+      - Everybody else is placed under such a project. Of their own and the ones between, the nearest that cleans anything, itself or by a project under it, offers what it cleans. With it come the homes of the same cities that name no
+        project yet, since somebody may be standing in one, and none of the listings where reservations only wait for a home. Where none of these projects cleans, as in an office, all are offered
+      @param {any} me @param {{ rows: Home[] } | null} got @returns {Promise<Home[]>} */
+  async function offered(me, got) {
+    if (!me || !got) return []; const p = await spaces.now(), { in: placed, opens } = await spaces.of(me), low = (/** @type {any} */ v) => String(v || '').toLowerCase(), named = new Map([...p.byId.values()].map(t => [low(t.handle), N(t.id)])), self = low(me.handle);
+    const out = /** @type {Set<Home>} */ (new Set()), cleaned = /** @type {Map<number, Home[]>} */ (new Map()), free = /** @type {Home[]} */ ([]), came = new Set(got.rows.flatMap(x => x.at)), put = (/** @type {Home[]} */ list) => { for (const x of list) out.add(x); };
+    for (const x of got.rows) {
+      const by = new Set(x.team.map(l => N(named.get(l[0]))).filter(Boolean)); if (!by.size && !x.waits) free.push(x);
+      for (const id of new Set([...by].flatMap(t => [t, ...spaces.above(p, t)]))) cleaned.set(id, [...(cleaned.get(id) || []), x]);
+      if (x.own || x.at.some(id => opens.has(id)) || (self && x.team.some(l => l.includes(self)))) out.add(x);
+    }
+    for (const m of placed.keys()) {
+      const way = [N(m), ...spaces.above(p, m)], end = way.findIndex(id => came.has(id)); if (end < 0) continue;      // (none of these homes came in for this one, or for one above it)
+      const theirs = cleaned.get(way.slice(0, end).find(id => cleaned.has(id)) || 0), cities = new Set((theirs || []).map(x => low(x.city)).filter(Boolean));
+      put(theirs ? [...theirs, ...free.filter(x => cities.has(low(x.city)))] : got.rows.filter(x => x.at.some(id => way.includes(id))));
+    }
+    return got.rows.filter(x => out.has(x));
   }
   const shown = (/** @type {Home} */ { h, t, parent, city, day, next, also }) => ({ h, t, parent: parent || undefined, city: city || undefined, also: also.length ? also : undefined, day, next });
   /** the one of this handle, or of exactly this nickname, whichever of its listings that is @param {any} me @param {any} what @param {{ next?: boolean }} [how] @returns {Promise<Home | null>} */
@@ -108,12 +129,12 @@ module.exports = ({ q, around, choices, stays = async () => null }) => {
       return undefined;
     });
   }
-  /** GET /api/homes?find=&next=&is=&of=: those that fit what is typed, as a page shows them; `is`: the one a link names; `only`: the numbers of the ones a form is for, such as those whose inventory was set (?of=inventory)
+  /** GET /api/homes?find=&next=&is=&of=: of those the member is offered the ones that fit what is typed, as a page shows them, and `part` where there are more than they are offered; `is`: the one a link names, offered or not; `only`: the numbers of the ones a form is for, such as those whose inventory was set (?of=inventory)
       @param {any} me @param {{ find?: string, next?: any, is?: string, only?: Set<number> }} [query] */
   async function page(me, query = {}) {
     if (!me) return { signin: true }; const { only } = query, next = !!query.next, got = await of(me, { next }); if (!got) return { ok: true, loading: true, rows: [] };
-    const rows = only ? got.rows.filter(x => only.has(x.id)) : got.rows, told = { total: rows.length, checkouts: got.checkouts };
-    if (query.is) { const x = await one(me, query.is, { next }); return { ok: true, rows: x && rows.includes(x) ? [shown(x)] : [], ...told }; }
+    const fits$ = (/** @type {Home} */ x) => !only || only.has(x.id), rows = (await offered(me, got)).filter(fits$), told = { total: rows.length, checkouts: got.checkouts, ...(rows.length < got.rows.filter(fits$).length ? { part: true } : {}) };
+    if (query.is) { const x = await one(me, query.is, { next }); return { ok: true, rows: x && fits$(x) ? [shown(x)] : [], ...told }; }
     return { ok: true, rows: find(rows, String(query.find || ''), 30).map(shown), ...told };
   }
   /** Which project of a list something for a home goes to: of those of the company the home belongs to, the one nearest to where the member is placed, and otherwise the nearest to the home. 0 where there is none
@@ -123,6 +144,6 @@ module.exports = ({ q, around, choices, stays = async () => null }) => {
     if (!some.length) return spaces.nearest(p, at, among); if (some.length === 1) return some[0];
     for (const m of mine) if (own.includes(m)) { const got = spaces.nearest(p, m, new Set(some)); if (got) return got; } return some[0];
   }
-  return { of, one, among, called, comes, ahead, page, goesTo, shown };
+  return { of, offered, one, among, called, comes, ahead, page, goesTo, shown };
 };
 Object.assign(module.exports, { split, addressIn, near, fits, find, wordsOf, asOne });

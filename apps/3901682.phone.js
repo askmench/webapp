@@ -86,8 +86,8 @@ module.exports = ({ q, pub, born, readable, hidden, menu, under, face, tasks, ta
     const page = await expenses.page(me, { view: 'form' }).catch(() => null), tags = ((page && page.can && page.asks) || []).map(a => a.form).filter(Boolean); if (tags.length) { const at = (await mench.intents(q, { named: tags, if: readable(me) }, 'p.id')).map(r => N(r.id)); if (at.length) { forms.expenses = at; roots.push(...at); } }
     const ids = await down(me, roots), marks = new Set(Object.values(k)), named = ids.length ? await mench.links(q, { intent_in: ids, entity_type: MENTION, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT l.entity_in') : [];
     for (const { entity_in: e } of named.filter(l => N(l.entity_in) === k.homes || !marks.has(N(l.entity_in)))) lists[N(e)] = N(e) === k.homes ? [] : (await under(N(e))).map(x => x.id);
-    // the homes something may be asked for: one of each, by the name whoever looks after them has for it, and the day its next guest leaves
-    const got = await homes.of(me, { next: true }).catch(() => null), rows = (got && got.rows) || []; if (k.homes) lists[k.homes] = rows.map(x => x.id);
+    // the homes something may be asked for: one of each, by the name whoever looks after them has for it, and the day its next guest leaves. The list holds the ones the member is offered
+    const got = await homes.of(me, { next: true }).catch(() => null), rows = (got && got.rows) || []; if (k.homes) lists[k.homes] = (await homes.offered(me, got)).map(x => x.id);
     return { ids, forms, lists: Object.fromEntries(Object.entries(lists).filter(([, l]) => l.length)), homes: new Map(rows.map(x => [x.id, x])) };
   }
   async function ofTalks(me) {
@@ -118,6 +118,8 @@ module.exports = ({ q, pub, born, readable, hidden, menu, under, face, tasks, ta
     const intents = new Map(rows.map(r => { const id = N(r.id), links = by.get(id); return [id, { id, version: N(r.version), creator: N(r.creator), time: new Date(r.time).toISOString(), hashtag: r.hashtag, body: r.body, links, stamp: digest(r.version + ':' + links.map(l => l[0]).join()).slice(0, 8) }]; }));
     // who comes next to the home of a task, so that beds and towels are set for as many as were booked: how many, and from which day to which
     const asks = s.tasks.filter(id => has.has(id)).map(id => { const at = by.get(id).filter(l => l[1] === MENTION && l[2]), day = key => (at.find(l => l[2] === k[key]) || [])[7]; return { id, ids: at.map(l => l[2]), day: String(day('start') || day('due') || '').slice(0, 10) }; });
+    // no form opens from a task on a phone: so the home of each task held here can be picked as well, whoever cleans it
+    if (s.lists[k.homes]) { const had = new Set(s.lists[k.homes]), at = new Set(asks.flatMap(x => x.ids)); s.lists[k.homes] = [...s.homes.values()].filter(x => had.has(x.id) || (x.all || [x]).some(y => at.has(y.id))).map(x => x.id); }
     const comes = homes.ahead && asks.length ? await homes.ahead(me, asks).catch(() => []) : [], ahead = Object.fromEntries(asks.map((x, i) => [x.id, comes[i]]).filter(([, x]) => x));
     // every entity they name, whoever wrote them, what the lists hold, and the apps
     // whom somebody can write to: their teammates in the spaces of this site. What two of a space write to each other is read by whoever runs it too (spaces.js, beside): which that is with each, so that a phone says it before anything is sent

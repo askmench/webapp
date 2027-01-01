@@ -61,5 +61,22 @@ const LIST = ROWS.map(r => ({ ...r, words: wordsOf(r) })), found = typed => find
     } finally { Date.now = real; }
   });
   await test('while the listings are still being read it says so, and asks again', async () => { its.wrote(5); kept.set('reading', 1); assert.deepStrictEqual(await homes.page(dan), { ok: true, loading: true, rows: [] }); kept.clear(); assert.strictEqual((await homes.page(dan)).total, 3); });
+
+  /* Which of them are offered: both connections are shared with Company (10), over USA (11) with a project that cleans in San Francisco (13) and one in Los Angeles (14), Canada (12) with two that clean in Vancouver (17, 18), and Repairs (15) */
+  {
+    const people = { 10: { 4: 'member' }, 11: { 30: 'member' }, 12: { 31: 'member' }, 13: { 32: 'member', 36: 'member' }, 14: { 33: 'admin' }, 15: { 35: 'member' }, 17: { 34: 'member', 37: 'member' }, 20: { 32: 'admin', 38: 'member' } }, space = (id, handle, up) => ({ id, handle, name: handle, up, people: people[id] });
+    spaces.stub([space(10, 'Company'), space(11, 'USA', 10), space(12, 'Canada', 10), space(13, 'CleanSF', 11), space(14, 'CleanLA', 11), space(15, 'Repairs', 10), space(17, 'CleanVan', 12), space(18, 'CLEANKits', 12), space(20, 'Camp')]);
+    const row = (id, t, city, team) => ({ id, h: 'L' + id, t, city, by: [id < 3 ? 80 : 70], team }), rows = [row(1, 'SF-1', 'San Francisco', ['cleansf']), row(2, 'LA-2', 'Los Angeles', ['cleanla', 'zoe']), row(3, 'VA-3', 'Vancouver', ['cleanvan', 'vera']), row(4, 'VA-4', 'Vancouver', []), row(5, 'SQ-5', 'Squamish', ['goneproject']), row(6, 'VA-6', 'vancouver', ['cleankits']), row(7, 'VA-3M', 'Vancouver', ['cleankits']), { ...row(8, 'WAIT-8', 'Vancouver', []), waits: true }], ties = [{ a: 3, b: 7 }];
+    const theirs = make({ q: its.q, around: async me => [{ id: 70, creator: 5, spaces: [10], kin: [] }, { id: 80, creator: 5, spaces: [10], kin: [] }], choices: async (me, conns, how) => { assert.ok(how.teams); return { rows, ties }; } }), of = async (id, handle = '') => (await theirs.page({ id, handle })).rows.map(x => x.t);
+    await test('a member picks from the homes their own project cleans, or one under it, and from those of the same cities that name no project yet, without the listings that are no home; whoever is in the project the homes came in for, or in one that cleans none, from all', async () => {
+      assert.deepStrictEqual([await of(33), await of(30), await of(34), await of(31)], [['LA-2'], ['SF-1', 'LA-2'], ['VA-3', 'VA-4'], ['VA-3', 'VA-4', 'VA-6']]);
+      const all = ['SF-1', 'LA-2', 'VA-3', 'VA-4', 'SQ-5', 'VA-6', 'WAIT-8']; assert.deepStrictEqual([await of(4), await of(35), await of(5)], [all, all, all], 'the company, an office, and whoever made the connection');
+      assert.deepStrictEqual([await of(36, 'Zoe'), await of(32), await of(38)], [['SF-1', 'LA-2'], ['SF-1'], []], 'whom a listing names is offered it, and a project these homes have nothing to do with adds none');
+    });
+    await test('a home of another project is not found by what is typed, which is said, and is there for whoever a task leads to it', async () => {
+      const ask = async (query, who = 33) => { const r = await theirs.page({ id: who }, query); return [r.rows.map(x => x.t), r.total, r.part]; }; assert.deepStrictEqual([await ask({ find: 'va' }), await ask({ find: 'la' }), await ask({ find: 'va-' }, 4), await ask({ is: 'L3' }), await ask({ is: 'va-3m' }), await ask({ is: 'L3', only: new Set([2]) })], [[[], 1, true], [['LA-2'], 1, true], [['VA-3', 'VA-4', 'VA-6'], 7, undefined], [['VA-3'], 1, true], [['VA-3'], 1, true], [[], 1, undefined]]);
+      assert.deepStrictEqual([(await theirs.among({ id: 33 }, [7])).t, [...await theirs.called({ id: 33 }, [3])], (await theirs.one({ id: 33 }, 'l3')).t, await theirs.offered(null, null), await theirs.offered({ id: 33 }, null)], ['VA-3', [[3, 'VA-3']], 'VA-3', [], []]);
+    });
+  }
   console.log('homes: ' + passed + ' tests passed');
 })();

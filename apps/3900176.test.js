@@ -180,6 +180,8 @@ function make() {
     // a listing whose field names who cleans it, after the space, is theirs alone, whether they are placed in the space or run it
     const named = store(({ put, link }) => { put('TeamUsers', 701, 'u1', { FullName: 'A. Reyes', Email: 'ana@example.com' }); for (const [id, says] of [[101, '@CleanEast @Finn'], [103, '@CleanEast']]) link(340, id, { value: says }); }, { team: folk }), homes = async who => (await named.person(all, who)).listings.map(x => x.t);
     assert.deepStrictEqual([await homes('finn'), await homes('dana')], [['Home, family'], ['Room 1']]);
+    const says = async how => Object.fromEntries((await named.genieChoices(ME, null, how)).rows.map(r => [r.t, r.team])); assert.strictEqual((await says({})).House, undefined, 'said only where it is asked for');
+    assert.deepStrictEqual(await says({ teams: true }), { 'Home, family': ['cleaneast', 'finn'], 'Home, party': [], House: ['cleaneast'], 'Room 1': ['cleaneast'], 'Turned off': [], Theirs: [] }, 'whom each listing names, a room what its house does where it names nobody itself');
   });
   await test('whoever has an account shows with the picture and the name of their own entity, which a photo or an emoji given to it changes at once, and is found by the name their PMS has too', async () => {
     const mate = (id, handle, name, cover) => ({ id, handle, name, cover, spaces: ['Cleaning'], places: [{ id: 50, handle: 'CleanEast', name: 'Cleaning', role: 'member' }], runs: true, runners: [1], by: [[3288, handle + '@x.co']] }), at = n => 'https://pms.test/' + n + '.jpg';
@@ -261,6 +263,7 @@ function make() {
       const before = await on(() => {}); assert.ok(before.length && before.every(x => !x[1]), 'none while nothing stands there');
       const one = await on(({ link }) => { link(WAITS, 101, { creator: 1 }); }); assert.deepStrictEqual(one.filter(x => x[1]).map(x => x[0]).filter((t, i, all) => all.indexOf(t) === i), ['Home, family']); assert.strictEqual(one.filter(x => !x[1]).length, before.length, 'and those on a multi-unit still do');
       const tagged = async tag => [...new Set((await on(({ link }) => { link(WAITS, tag, { creator: 1 }); })).filter(x => x[1]).map(x => x[0]))]; assert.deepStrictEqual([await tagged(411), await tagged(412)], [['Home, family'], []], 'whatever wears the tag, and nothing that does not');
+      assert.deepStrictEqual((await store(({ link }) => { link(WAITS, 411, { creator: 1 }); }).genieChoices(ME, null, { teams: true })).rows.filter(r => r.waits).map(r => r.t), ['Home, family', 'Home, party'], 'and the forms about a home are told which those are');
     } finally { Date.now = real; }
   });
   await test('what the custom fields of a listing name, whatever a field is called: each intent and each entity once, the newest value alone, a unit with what its house says in a field it leaves empty, and neither a number nor an address', async () => {

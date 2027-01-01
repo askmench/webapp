@@ -26,7 +26,7 @@
   }
   async function hpAsk(f) {
     const { s, q, box } = f, turn = ++s.turn, r = await get('/api/homes?find=' + encodeURIComponent(q.value.trim()) + hpHow(s)).catch(() => null); if (turn !== s.turn || !document.contains(box) || s.home) return;
-    s.rows = (r && r.ok && r.rows) || []; s.hot = 0; s.note = () => !r || !r.ok ? Hx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again") : r.loading ? Hx('SayYourListingsAreBeingRead4hhx', "Your {listings} are being read…") : r.total ? Hx('SayNoListingFits', "No {listing} fits") : s.none || Hx('SayNoListingIsOpenToYouForThisYetAskWhoeverRuns5cg2', "No {listing} is open to you for this yet. Ask whoever runs your {space}");
+    s.rows = (r && r.ok && r.rows) || []; s.hot = 0; s.note = () => !r || !r.ok ? Hx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again") : r.loading ? Hx('SayYourListingsAreBeingRead4hhx', "Your {listings} are being read…") : r.part && r.total ? Hx('SayNoListingYourSpaceCleansFitsForAnotherOneOpe6uk7', "No {listing} your {space} cleans fits. For another one, open this from its {task}") : r.total ? Hx('SayNoListingFits', "No {listing} fits") : s.none || Hx('SayNoListingIsOpenToYouForThisYetAskWhoeverRuns5cg2', "No {listing} is open to you for this yet. Ask whoever runs your {space}");
     hpShow(f); if (r && r.loading) setTimeout(() => { if (turn === s.turn && document.contains(box)) hpAsk(f); }, 2500);
   }
   function hpPick(f, home) {

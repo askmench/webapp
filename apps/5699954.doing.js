@@ -43,9 +43,9 @@ const aboutText = x => [x.title, ...(x.says ? ['', x.says] : []), '', ...x.refs.
    agents               the agents a member may ask whom a name means: named(me, words) → [{ id, handle, name }]
    tasks                the tasks of a member, as their page lists them: list(site, me)
    names(...borns)      the handles these go by today, by the ones they were born with: { born in small letters: handle }
-   homes                the homes a member may report something of: of(me) (apps/3900242.homes.js)
+   homes                the homes a member may report something of: of(me), and which of those they are offered: offered(me, got) (apps/3900242.homes.js)
    Say, Refuse          what those functions throw where they do not do it: said to the model, and on the proposal once it was approved */
-module.exports = ({ q, doors, tasks, names, agents = { named: async () => [] }, homes = { of: async () => ({ rows: [] }) }, Say, Refuse }) => {
+module.exports = ({ q, doors, tasks, names, agents = { named: async () => [] }, homes = { of: async () => ({ rows: [] }), offered: async () => [] }, Say, Refuse }) => {
   const as = async work => { try { return await work(); } catch (e) { if (e instanceof Say || e instanceof Refuse || (e && e.status && e.status < 500)) refuse(e.message); throw e; } };
   // the one of these a name means: the one called just so, else the only one whose name holds the words
   function meant(all, asked, none) {
@@ -67,10 +67,11 @@ module.exports = ({ q, doors, tasks, names, agents = { named: async () => [] }, 
   const givenTo = async (me, asked) => { const want = list(asked); if (!want.length) return []; const all = await peopleOf(me), out = []; for (const w of want) { const u = await whoever(me, all, w); if (!out.some(x => x.id === u.id)) out.push(u); } return out; };
   const taskOf = async (me, site, asked) => { const want = low(String(asked ?? '').replace(/^.*[/#]/, '')), all = (await tasks.list(site, me)).tasks || [], t = all.find(x => low(x.hashtag) === want) || (l => (l.length === 1 ? l[0] : null))(all.filter(x => !x.archived && !x.done && low(x.title) === low(asked)));
     return t || refuse(Sx('SayNoTaskOfYoursIsAt7x20', "No {task} of yours is at {}", one(asked, 80) || '?')); };
-  // the home of theirs that a name means, by its own or by the name of any listing it is rented as
+  // the home of theirs that a name means, by its own or by the name of any listing it is rented as: one they are offered, or another that is called just so, as a task names it
   async function homeOf(me, asked) {
     const got = await homes.of(me); if (!got) refuse(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
-    return meant(got.rows.map(x => ({ handle: x.h, name: x.t, also: [x.parent, x.city, ...(x.all || []).map(y => y.t)].filter(Boolean).join(' '), home: x })), asked, Sx('SayNoHomeOfYoursIsCalled31yf', "No home of yours is called {}", one(asked, 80) || '?')).home;
+    const own = new Set(await homes.offered(me, got)), want = low(String(asked ?? '').replace(/^@/, ''));
+    return meant(got.rows.filter(x => own.has(x) || (x.all || [x]).some(y => low(y.h) === want || low(y.t) === want)).map(x => ({ handle: x.h, name: x.t, also: [x.parent, x.city, ...(x.all || []).map(y => y.t)].filter(Boolean).join(' '), home: x })), asked, Sx('SayNoHomeOfYoursIsCalled31yf', "No home of yours is called {}", one(asked, 80) || '?')).home;
   }
   const at = tag => ({ said: '', address: '/' + tag });
   /* What something is said of: this member (nothing, or "me"), a project they are in, a home they look after, an agent they may ask, or anything else by its handle. { handle, name, reads: who reads what is kept there, by the nearest project that knows it;
