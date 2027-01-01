@@ -217,6 +217,8 @@ const SITE_MENU = ['@Search', '@Tasks', '@Messages', '@Listings'], EVERYONE = ['
     // sorted by hand on the page of the menu itself, which numbers all that stands there from one on: each is still what it was
     const own = L.S.links.filter(l => l.entity_in === w[0].entity_in), was = [own.map(l => l.num), own.map((l, i) => { l.num = i + 1; })][0]; assert.deepStrictEqual([await foot(MAYA), names((await m.ofSite(GENIE)).list)], [['@Tasks', '@Crew', '@AIChats', '@RecentlyCreated'], ['Tasks', 'Search']]); own.forEach((l, i) => { l.num = was[i]; });
     L.append({ type: REMOVAL, replaces: crew }); assert.deepStrictEqual([await foot(MAYA), names((await m.ofSite(GENIE)).list)], [['@AIChats', '@RecentlyCreated', '@Tasks'], ['Tasks', 'Search']], 'one that is taken off @LeftMenuWidgets showed up among the entries');
+    // placed by a person, on the page of a menu: what they type as the value of the link is kept by its number (apps/31912.js), and a word by itself makes nothing a widget
+    const { asked } = require('../named'); assert.deepStrictEqual(['leftmenuwidgets', 'leftmenusorted'].filter(h => !asked.has(h)), [], 'typed by hand it stays a word, and the widget stands among the entries');
   });
 
   await test('an intent can be a widget: whoever may open it finds it in the window, turns it on and has it; nobody else hears of it', async () => {

@@ -65,7 +65,8 @@ const INTENTS = l => `${l}.intent_out IS NOT NULL AND ${l}.intent_in IS NULL AND
 
 const LIST = 'LeftMenu', WIDGETS = 'LeftMenuWidgets', KINDS = { site: 'SiteLeftMenus', space: 'SpaceLeftMenus', own: 'PersonalLeftMenus' }, WIDGETS_FROM = 1000;      // (the place of the first widget: behind every entry, so that whoever opens the menu on Mench finds them last)
 // what a link of a menu says beside the app that opens it, by an entity: it only says where an entry of the menu underneath stands (`sorted`), or it is a widget (`foot`)
-const SORTED = 'LeftMenuSorted', marks = async run => { const at = await born.idsOf(run, [SORTED, WIDGETS]).catch(() => ({})); return { sorted: N(at[SORTED.toLowerCase()]) || 0, foot: N(at[WIDGETS.toLowerCase()]) || 0 }; };
+const SORTED = 'LeftMenuSorted'; require('../named')({ sorted: SORTED, foot: WIDGETS });      // (one that a person types as the value of a link is kept by its number so, and not as a word that says nothing here: apps/31912.js)
+const marks = async run => { const at = await born.idsOf(run, [SORTED, WIDGETS]).catch(() => ({})); return { sorted: N(at[SORTED.toLowerCase()]) || 0, foot: N(at[WIDGETS.toLowerCase()]) || 0 }; };
 const numOf = r => r.num === null || r.num === undefined ? null : N(r.num), namedIn = l => [...String(l.value || '').matchAll(/@(\d{1,18})(?!\d)/g)].map(m => N(m[1]));
 // whether a link of a menu is a widget's: it says so
 const isWidgets = (l, { foot }) => !!foot && namedIn(l).includes(foot);
