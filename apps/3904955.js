@@ -103,6 +103,12 @@ const RUN = {
   async TestWhatLinksSay(x) {
     const n = await x.linksSay(); return n.missing.length ? fail(Sx('SayOfTheEntitiesThatLinksSaySomethingByAreNotOn382i', "{} of the {} {entities} that {links} say something by are not on {Mench}: {}", n.missing.length, n.asked, list(n.missing.map(h => '@' + h)))) : pass(Sx('SayAllEntitiesThatLinksSaySomethingByAreOnMench7dpv', "All {} {entities} that {links} say something by are on {Mench}", n.asked));
   },
+  // What a loop or an agent works with is named by its intent, so that whoever reads one sees it, and each app shows what works on it (apps/3904406.run.js, apps/7694826.store.js)
+  async TestWhatWorksIsTied(x) {
+    const { loops, agents } = await x.untied(), off = [...loops.bare, ...agents.bare];
+    return off.length ? fail(Sx('SayIntentsOfLoopsAndAgentsNameNothingOfWhatThey29i0', "{} {intents} of {loops} and {agents} name nothing of what they work with: {}. Name there the {app}, the {connector} or the {agent} each needs, with what for", off.length, list(off.map(h => '#' + h))))
+      : pass(Sx('SayAllLoopsMenchKeepsAndAllIntentsOfTheAgentsNa1ls4', "All {} {loops} {Mench} keeps and all {} {intents} of the {agents} name what they work with", loops.n, agents.n));
+  },
   // The locked copy of all of Mench, made every night (apps/7880109.js): it is there, was read back, and is no older than a night
   async TestInteractionsCopied(x, m) {
     const c = await (m.copy = m.copy || x.copy()), n = c.night; if (!c.on) return pass(Sx('SayThisSiteKeepsNoFilesSoItKeepsNoCopyEither6r61', "This {site} keeps no files, so it keeps no copy either"));

@@ -2088,6 +2088,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
   // every background job as it stands, each under the name Mench gives it (apps/6172865.js). A job another part keeps (the
   // connections, kept by Connectors) is left out: whether its clock looks, and whether an import stands stopped, are cases of their own
   jobs: async () => (await ownLoops.list()).filter(j => !j.kept).map(j => ({ key: j.key, called: j.hashtag ? '#' + j.hashtag : '@' + j.handle, state: j.state, by: j.paused ? j.paused.by : '', said: j.state === 'failing' ? (j.lastFail || j.last || {}).said || '' : '' })),
+  untied: async () => ({ loops: await loopsUntied(), agents: await ai.agents.store.bare() }),      // the loops of Mench and the intents of the agents that name nothing of what they work with
   loopsStand: () => loopsStand(), errors: () => errors.again(),
   memory: () => vitals.memory(), lag: () => vitals.lag(), answers: () => vitals.answers(15),
   starts: () => serverStarts(12), code: () => BUILD.slice(0, 7),
@@ -2163,8 +2164,8 @@ const openingKeys = require('./apps/3898679.keys');
 // what each update of this code changed, as an intent on Mench (apps/6287.updates.js)
 const updates = require('./apps/6287.updates')({ q, pool, pub, home: () => HOME.id, bosses: () => bosses(), client: id => pms.clientFor(id), models: ids => ai.modelsAmong(ids), log: line => console.log('[updates] ' + line) });
 const { appsOnIntent, opensOn, drawn, hasPage, windowOf, overOf, placeOf, hadAddress, shutTo: appShut, lookApps, tabsNow, views: appViews, ...appStore } = require('./apps/6287')({ APPS_HOME, EMAIL, PHONE, ai, q, said: { now: () => saidApps.now(), opens: (b, me) => saidApps.opens(b, me) },
-  parts: { services: (me, only) => pms.catalog(me, only), models: me => agents.tiles(me), linked: async me => new Set([...await pms.linked(me), ...(await agents.tiles(me)).filter(a => a.n).map(a => a.id)]), skills: me => skills.list(me, 1200), some: asked => skills.some(asked), counts: () => skills.counts(), inPlay: (me, ids) => skills.inPlay(me, ids), loops: (me, app) => loopTiles(me, app), goals: me => goals.tiles(me),
-    agents: me => ai.agents.shelf(me), agent: (me, id, clock) => ai.agents.one(me, id, clock), working: id => ai.agents.store.working(id), waits: me => adds.shown(me), updates: id => updates.of(id),
+  parts: { services: (me, only) => pms.catalog(me, only), models: me => agents.tiles(me), linked: async me => new Set([...await pms.linked(me), ...(await agents.tiles(me)).filter(a => a.n).map(a => a.id)]), skills: me => skills.list(me, 1200), some: asked => skills.some(asked), counts: () => skills.counts(), inPlay: (me, ids) => skills.inPlay(me, ids), loops: (me, app) => loopTiles(me, app), goals: me => goals.tiles(me), aims: (me, ids) => goals.aims(me, ids),
+    agents: me => ai.agents.shelf(me), agent: (me, id, clock) => ai.agents.one(me, id, clock), working: (...ids) => ai.agents.store.working(...ids), holding: id => ai.agents.store.holding(id), listed: ids => ai.agents.store.listed(ids), shelved: (me, names) => ai.agents.shelved(me, names), waits: me => adds.shown(me), updates: id => updates.of(id),
     connections: (site, me, handle, req) => connectionsAt(site, me, req, handle), model: (me, req, handle) => agents.list(me, whereOf(req), handle), acts: adapter => acts.listOf(adapter),
     reads: async id => { const rows = await q(`SELECT ${CARD} FROM mench.active_intents p WHERE p.id = $1 AND ${OPEN.replace('$L', '$2')}`, [id, LIMITS]); return (await present(rows))[0] || null; } } }); Object.assign(api, { apps: appStore.apps });      // the App Store
 // An app has a view where it has a page of its own to open, the home page among them: only such an app stands in a left menu, and one without is not pinned as the entity or the intent it is either (apps/3904759.js)
@@ -2682,7 +2683,7 @@ const readJson = (req, most = 120000) => new Promise((resolve, reject) => {     
 // Mench never looks like a lost code.
 const state = { mench: false, ready: false, trouble: '', tries: 0 };
 const { loopLinks, loopsWork, loopsDid, loopsEnd, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf,
-  loopNow, loopPause, loopNotebook, loopCheck, loopsStand, loopRead, runStates, viewOf, oursOf, starts: loopStarts, codeDue } = require('./apps/3904406.run')({ DEV, HOME,
+  loopNow, loopPause, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts: loopStarts, codeDue } = require('./apps/3904406.run')({ DEV, HOME,
   LEGEND, LIMITS, NAMED, acts, ai, asApp, beat, bodiesFor, bodyFor, can: rights.can, checkout, claims, core, documents, emoji, holds, inNameOf, isFresh,
   lookup, made, mayIntent, named, newModelsRun: (...a) => newModelsRun(...a), ownWords, payroll, pms, pool, portfolio, q, quiet, reach,
   realPeople, social, state, stopping, tell: (me, what) => phone.tell(me.id, what), pace, unassign, payouts: reconcile, writeTo, ours: () => ownLoops, lawCheck });      // Loops: how one runs

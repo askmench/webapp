@@ -541,6 +541,11 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, bodiesFor
   }
   // how the loops stand, for Background View and Test Cases: how many there are, are paused, are under way now, and which were
   // cut off and are still waiting to be taken up (under way for two minutes and more with nobody holding their claim)
+  /** The loops Mench keeps for itself whose intent names nothing besides @Loops and its job, so that nobody sees what it works on: { n: how many there are, bare: [hashtags] } */
+  async function loopsUntied() {
+    const all = (await loopNamed(HOME.id)).filter(l => l.why === 'ours'), named = new Map(all.map(l => [l.intent, new Set()])); if (all.length) for (const r of await mench.links(q, { intent_in: [...named.keys()], entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_in')) named.get(Number(r.intent_in)).add(Number(r.entity_in));
+    return { n: named.size, bare: [...new Set(all.filter(l => named.get(l.intent).size < 3).map(l => l.hashtag))] };
+  }
   async function loopsStand() {
     const all = (await loopLinks()).filter(l => l.spec), intents = all.map(l => l.intent), minute = Math.floor(Date.now() / 60000);
     const [last, paused] = await Promise.all([loopLast(intents), loopPaused(intents).catch(() => new Map())]);
@@ -552,5 +557,5 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, ai, asApp, beat, bodiesFor
     const mine = loopClock.runs().filter(r => r.began), long = mine.filter(r => Date.now() - r.began > 1800000).map(r => ({ hashtag: r.hashtag, minutes: Math.round((Date.now() - r.began) / 60000) }));
     return { loops: all.length, paused: all.filter(l => paused.has(l.intent)).length, open: open.length, running: mine.length, waiting, long, ...loopClock.counts() };
   }
-  return { loopNamed, loopsWork, loopsDid, loopsEnd, loopLinks, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopNotebook, loopCheck, loopsStand, loopRead, runStates, viewOf, oursOf, starts, codeDue };
+  return { loopNamed, loopsWork, loopsDid, loopsEnd, loopLinks, loopPaused, loopBrief, loopTiles, loopsOfApp, leadChoices, loopClock, loopsDue, loopsNaming, loopsOf, loopViewsOf, loopNow, loopPause, loopNotebook, loopCheck, loopsStand, loopsUntied, loopRead, runStates, viewOf, oursOf, starts, codeDue };
 };

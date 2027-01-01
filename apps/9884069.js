@@ -106,7 +106,14 @@ module.exports = ({ q, pool, pub, tasks, reads, source, guard = async () => {}, 
     return ids.map(id => { const w = words.get(id); return { tag: w.tag, title: w.title, about: w.about, pattern: true, shared: !me || w.by !== N(me.id) || undefined, mine: (me && w.by === N(me.id)) || undefined, by: by.get(w.by), results: leads.filter(l => N(l.intent_in) === id && open.has(N(l.intent_out))).map(l => ({ title: words.get(N(l.intent_out)).title, aim: aims.get(N(l.intent_out)) || null })) }; });
   }
   /** What the tab Goals of Marketplace lists: the member's, by the space each is of, then the patterns @param {any} me */
-  const tiles = async me => { const [own, shared] = await Promise.all([me ? read(me).then(all => theirs(me, all)) : [], patterns(me)]); return [...own.map(g => ({ tag: g.tag, title: g.title, about: g.about, in: g.space ? [g.space.handle] : [], home: g.space ? { handle: g.space.handle, name: g.space.name } : undefined, limited: g.private, mine: g.mine, far: g.far, pace: g.pace, due: g.due, done: g.done, results: g.results.length })), ...shared]; };
+  const tiles = async me => { const [own, shared] = await Promise.all([me ? read(me).then(all => theirs(me, all)) : [], patterns(me)]); return [...own.map(tile), ...shared]; };
+  const tile = g => ({ tag: g.tag, title: g.title, about: g.about, in: g.space ? [g.space.handle] : [], home: g.space ? { handle: g.space.handle, name: g.space.name } : undefined, limited: g.private, mine: g.mine, far: g.far, pace: g.pace, due: g.due, done: g.done, results: g.results.length });
+  /** The member's goals that are not over and name one of these entities, by themselves or in a key result, as `tiles` gives them: what stands over an app that one of them is about. Goals itself is named by each, and lists them
+   *  @param {any} me @param {number[]} of */
+  async function aims(me, of) {
+    const k = await known(), on = of.map(N).filter(id => k && id !== k.goals); if (!me || !on.length) return []; const all = (await theirs(me, await read(me))).filter(g => !g.done && !g.out), ids = [...new Set(all.flatMap(g => [g.id, ...g.steps]))]; if (!ids.length) return [];
+    const say = new Set((await mench.links(q, { entity_type: MENTION, intent_in: ids, entity_in: on }, 'DISTINCT l.intent_in AS id')).map(l => N(l.id))); return all.filter(g => [g.id, ...g.steps].some(id => say.has(id))).map(tile);
+  }
 
   /** How many of a member's goals are behind, or past their day: what the left menu says beside Goals @param {any} me */
   const count = async me => (me ? (await theirs(me, await read(me))).filter(g => ['behind', 'late'].includes(g.pace) && !g.done).length : 0);
@@ -180,6 +187,6 @@ module.exports = ({ q, pool, pub, tasks, reads, source, guard = async () => {}, 
   const DOES = { add, result, change, say };
   /** POST /api/goals { do: 'add' | 'result' | 'change' | 'say', … } */
   const act = async (site, me, b) => { const f = Object.hasOwn(DOES, String((b || {}).do)) ? DOES[b.do] : null; if (!f) throw new Say(Sx('SayThatWasNotReadable', "That was not readable")); signed(me); return f(site, me, b); };
-  return { page, act, read, theirs, tiles, patterns, count, told };
+  return { page, act, read, theirs, tiles, aims, patterns, count, told };
 };
 Object.assign(module.exports, { numberOf, targetOf, sayTarget, farOf, paceOf });

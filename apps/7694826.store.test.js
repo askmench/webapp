@@ -62,6 +62,15 @@ async function whole(url) {
       assert.deepStrictEqual((await store.working(U.Tasks)).map(a => [a.handle, a.says]), [['Turnover', 'who has each cleaning'], ['Host', 'what is to be done']]); assert.deepStrictEqual((await store.working(U.Loops)), [], 'nobody\'s words but its own count'); assert.deepStrictEqual((await store.working(U.Guesty)).map(a => [a.handle, a.says]), [['Turnover', ''], ['Host', 'the tools they have connected']], 'and by a category it stands in'); const n = await store.counts(); assert.deepStrictEqual([n.get(U.Turnover), n.get(U.Linen), n.get(U.Books)], [2, 0, 1]);
     });
 
+    await test('the intent that leads the others says what an app is for, also where a step of it is older; those that name the first of several apps come first', async () => {
+      await entity('Porter', { about: 'Carries bags.' }); const put = await link(ID.INCLUDE, { ui: U.Money, uo: U.Porter, num: 4 }); await intent('Carry', 'Carry each bag\n@Tasks who carries it\n@Skill\n@Porter'); await intent('Lead', 'Look after every bag\n@Tasks what is to be carried\n@WebSearch\n#Carry\n@Skill\n@Porter'); require('../memory').forget();
+      const got = (await store.linked([await agent('Porter')])).get(U.Porter); assert.deepStrictEqual([got.own, names(got), got.skills], [[P.Lead, P.Carry], [['Tasks', 'what is to be carried'], ['WebSearch', '']], []]);
+      const of = async (...h) => (await store.working(...h.map(x => U[x]))).map(a => a.handle); assert.deepStrictEqual([await of('WebSearch', 'Reservations'), await of('Reservations', 'WebSearch')], [['Porter', 'Host', 'Turnover'], ['Turnover', 'Porter', 'Host']], 'by itself before by a category, and each once');
+      const listed = await store.listed([U.Guesty, U.Hotels, U.Tasks, U.Porter, U.Bo]); assert.deepStrictEqual([[...listed].map(id => Object.keys(U).find(h => U[h] === id)), [...await store.holding(U.Guesty)].map(id => Object.keys(U).find(h => U[h] === id))], [['Guesty', 'Hotels', 'Porter'], ['PMSs', 'Hotels']], 'what stands in Marketplace, and where');
+      await intent('Rest', 'Rest at noon\n@Skill\n@Porter'); require('../memory').forget(); const un = await store.bare(); assert.deepStrictEqual([un.bare, un.n], [['Rest'], 7], 'one that names nothing but its agent');
+      await q('DELETE FROM mench.active_links WHERE id = $1 OR intent_in = ANY($2)', [put, [P.Carry, P.Lead, P.Rest]]); require('../memory').forget();
+    });
+
     // the agents as a member has them
     let made = 0; const written = [], keep = async (by, text) => { const tag = 'Kept' + (++made), id = await intent(tag, text, by); written.push(text); return { id, hashtag: tag, interactions: 1 }; };
     const add = async (run, s, by, type, c) => N((await run(`SELECT mench.append($1, $2, $3, p_entity_in => $4, p_entity_out => $5, p_num => $6, p_value => $7, p_replaces => $8) AS id`, [s.id, by, type, c.entity_in || null, c.entity_out || null, c.num || null, c.value ?? null, c.replaces || null]))[0].id);

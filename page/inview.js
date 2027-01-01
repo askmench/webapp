@@ -37,30 +37,33 @@
   // page at once, with a mark that it is coming, so a press is answered before the server is
   let drawnPage = '';                                       // empty until the first drawing, which leaves what the server sent with the page in place
   let turn = 0, read = '', grown = false;                   // read: what the server answered for the page on screen; grown: its list was lengthened with "Show more"
-  /* The skills in play in what is open: in the app in front, in the one it is a tab of, and in the part of it that is open. A skill is in play in every app it references, and a loop, which is counted among them, in what it works on
-     (GET /api/skills/of, apps/6287.js). The first line under the head and the tabs says how many there are. A press opens it on the skills themselves, each as Marketplace shows one, with whose it is and a way to change it (skPlay,
-     apps/7704290.page.js). How many is asked as the page begins to load, so that the line is there with it, and again once a minute at the most. A page that lists skills by itself has no such line, nor has one of an entity or
-     of an intent, which shows what references it, and what is shown with nothing around it. */
-  const plays = new Map(), NO_PLAYS = new Set(['home', 'entity', 'intent', 'apps', 'skills', 'loops', 'login', 'logout', 'join']);      // plays: what is open → { of, app, at: when it was asked, got: the answer on its way, n, loops, waits, open: the reader opened the line, rows: what it opened on }
+  /* What is in play in what is open: in the app in front, in the one it is a tab of, and in the part of it that is open. A skill is in play in every app it references, a loop in what it works on, and a goal in what it names
+     (GET /api/skills/of, apps/6287.js). The first line under the head and the tabs says how many there are of each, and how many agents work with the app. A press opens it on all of them, each as Marketplace shows one, with whose
+     it is, what it names and a way to change it (skPlay, apps/7704290.page.js). How many is asked as the page begins to load, so that the line is there with it, and again once a minute at the most. A page that lists skills by
+     itself has no such line, nor has one of an entity or of an intent, which shows what references it, and what is shown with nothing around it. */
+  const plays = new Map(), NO_PLAYS = new Set(['home', 'entity', 'intent', 'apps', 'skills', 'loops', 'login', 'logout', 'join']);      // plays: what is open → { of, app, at: when it was asked, got: the answer on its way, its numbers (PLAYED), open: the reader opened the line, rows: what it opened on }
+  const PLAYED = r => ({ n: r.n, loops: r.loops, goals: r.goals, agents: r.agents, waits: r.waits });
   function playsIn(name) {
     if (!ME || NO_PLAYS.has(name) || !appOf(name)) return null;
     const app = appOf(name), over = overOf(name), tab = over ? tabsOf(over).find(e => e.key === name) : partsOf(name).find(e => e.key === partAt(name)), of = [...new Set([app, over && appOf(over), tab && '@' + tab.handle])].filter(Boolean).join(','), had = plays.get(of), wrote = nums.mark !== nums.first && (!had || had.mark !== nums.mark);
     if (had && !wrote && Date.now() - had.at < 60000) return had; const it = { n: 0, ...had, of, app, at: Date.now(), mark: nums.mark }; plays.set(of, it);      // (whoever has just done something themselves sees what it came to: a skill they wrote is counted)
-    it.got = ask('/api/skills/of?at=' + plainly(of) + (wrote ? '&now=1' : '')).then(r => { if (r && r.ok) Object.assign(it, { n: r.n, loops: r.loops, waits: r.waits }); }); return it;
+    it.got = ask('/api/skills/of?at=' + plainly(of) + (wrote ? '&now=1' : '')).then(r => { if (r && r.ok) Object.assign(it, PLAYED(r)); }); return it;
   }
   async function skillBar(name, mine, it = playsIn(name)) {
     if (!it) return;
     const draw = () => {
       const main = $('main'), head = main && (main.querySelector('.head + .apptabs') || main.querySelector('.head')), had = main && main.querySelector('.skbar'); if (mine !== turn || !head || main.querySelector('#stbody, .apx')) return; if (!it.n) { if (had) had.remove(); return; }
-      const says = '<b>' + (it.n === 1 ? Hx('Say1SkillInPlay4e8v', "1 {skill} in play") : Hx('SaySkillsInPlay0cpb', "{} {skills} in play", n(it.n))) + '</b>' + (it.loops && it.loops < it.n ? ' <span>' + (it.loops === 1 ? Hx('SayOneOfThemALoop7637', "one of them {a loop}") : Hx('SayOfThemLoops3guq', "{} of them {loops}", n(it.loops))) + '</span>' : '') + (it.waits ? ' <span class="wait">' + (it.waits === 1 ? Hx('SayOneMoreWaitsForYourYes1ln1', "one more waits for your yes") : Hx('SayMoreWaitForYourYes2mxb', "{} more wait for your yes", n(it.waits))) + '</span>' : '');
-      if (had) had.querySelector('.skbars').innerHTML = says; else { head.insertAdjacentHTML('afterend', '<section class="skbar"><button type="button" data-skplay aria-expanded="false" aria-controls="skplay">' + pic('Skill', 'bolt') + '<span class="skbars">' + says + '</span>' + icon('chevron-down') + '</button><div id="skplay" hidden></div></section>'); if (it.open) playOpen(it); }
+      const loops = it.loops || 0, goals = it.goals || 0, skills = it.n - loops - goals, its = (k, one, many, of, or) => (k ? '<b>' + pic(of, or) + ' ' + (k === 1 ? one : many) + '</b>' : '');      // (each by its own picture, as Mench gives it)
+      const says = its(skills, Hx('Say1Skill5q76', "1 {skill}"), Hx('SaySkills1hvu', "{} {skills}", n(skills)), 'Skill', 'bolt') + its(loops, Hx('Say1Loop61ru', "1 {loop}"), Hx('SayLoops0o5x', "{} {loops}", n(loops)), 'Loops', 'redo') + its(goals, Hx('Say1Goal7hh8', "1 {goal}"), Hx('SayGoals31fr', "{} {goals}", n(goals)), 'Goals', 'flag') + '<span>' + Hx('SayInPlay8zti', "in play") + '</span>'
+        + (it.agents ? '<span>' + (it.agents === 1 ? Hx('Say1AgentWorksWithIt6kfe', "1 {agent} works with it") : Hx('SayAgentsWorkWithIt1q7p', "{} {agents} work with it", n(it.agents))) + '</span>' : '') + (it.waits ? '<span class="wait">' + (it.waits === 1 ? Hx('SayOneMoreWaitsForYourYes1ln1', "one more waits for your yes") : Hx('SayMoreWaitForYourYes2mxb', "{} more wait for your yes", n(it.waits))) + '</span>' : '');
+      if (had) had.querySelector('.skbars').innerHTML = says; else { head.insertAdjacentHTML('afterend', '<section class="skbar"><button type="button" data-skplay aria-expanded="false" aria-controls="skplay"><span class="skbars">' + says + '</span>' + icon('chevron-down') + '</button><div id="skplay" hidden></div></section>'); if (it.open) playOpen(it); }
     };
     draw(); await it.got; draw();
   }
   async function playOpen(it) {
     const bar = document.querySelector('.skbar'), box = $('skplay'); if (!bar || !box) return; bar.querySelector('[data-skplay]').setAttribute('aria-expanded', !!it.open); box.hidden = !it.open; if (!it.open) return;
     if (!it.rows) box.innerHTML = '<p class="hint pad" role="status">' + icon('spinner') + ' ' + Hx('SayLoading', "Loading") + '</p>'; else box.innerHTML = await late('skPlay', it.rows, it.app);
-    const r = await ask('/api/skills/of?list=1&at=' + plainly(it.of)); if (r && r.ok) { it.rows = r; if (r.n !== it.n) { Object.assign(it, { n: r.n, loops: r.loops, waits: r.waits }); skillBar(route()[0], turn, it); } } const html = r && r.ok ? await late('skPlay', r, it.app) : it.rows ? '' : '<p class="hint pad">' + Hx('SayThatDidNotLoad', "That did not load") + '</p>'; if (html && box.isConnected) box.innerHTML = html;
+    const r = await ask('/api/skills/of?list=1&at=' + plainly(it.of)); if (r && r.ok) { it.rows = r; const now = PLAYED(r); if (Object.keys(now).some(k => now[k] !== it[k])) { Object.assign(it, now); skillBar(route()[0], turn, it); } } const html = r && r.ok ? await late('skPlay', r, it.app) : it.rows ? '' : '<p class="hint pad">' + Hx('SayThatDidNotLoad', "That did not load") + '</p>'; if (html && box.isConnected) box.innerHTML = html;
   }
   document.addEventListener('click', e => { if (!e.target.closest('[data-skplay]')) return; const it = playsIn(route()[0]); if (it) { it.open = !it.open; playOpen(it); } });
   // The bar at the very top while a page is read: when the reader goes somewhere, a page or a tab of one. It shows after a

@@ -92,7 +92,7 @@
   }
   // A line, for what is said of something beside its name: on the page of an app, the agents that work with it. `x` with its picture, or none where `pic` is false; `says` what stands under its name, as HTML; `side` what stands beside it
   const stTalk = x => (ME ? '<a class="tdots" href="' + esc(appOn('messages', '@' + x.handle)) + '" aria-label="' + Hx('SayMessage662d', "Message {}", esc(stName(x))) + '" title="' + Hx('SayMessage662d', "Message {}", esc(stName(x))) + '">' + icon('comment') + '</a>' : '');
-  const stLine = (x, { to = stOn(x), says = '', side = '', pic = true } = {}) => '<li class="agx"><a class="agxa" href="' + esc(to) + '" data-glance="' + esc(stKey(x)) + '">' + (pic ? '<span class="appic">' + stPic(x) + '</span>' : '') + '<span class="agxt"><b>' + esc(stName(x)) + '</b>' + (says ? '<small>' + says + '</small>' : '') + '</span></a>' + side + '</li>';
+  const stLine = (x, { to = stOn(x), says = '', side = '', pic = true } = {}) => '<li class="agx"' + (x.more ? ' hidden' : '') + '><a class="agxa" href="' + esc(to) + '" data-glance="' + esc(stKey(x)) + '">' + (pic ? '<span class="appic">' + stPic(x) + '</span>' : '') + '<span class="agxt"><b>' + esc(stName(x)) + '</b>' + (says ? '<small>' + says + '</small>' : '') + '</span></a>' + side + '</li>';
   const stLines = lines => '<ul class="agxs">' + lines.join('') + '</ul>', stAgents = list => stLines(list.map(x => stLine(x, { says: esc(x.about || ''), side: stTalk(x) })));
   // The agents stand in their groups, the reader's own first, as Mench lists them; where something is typed, or one group is chosen, in one list
   function stCrews() {
@@ -192,21 +192,25 @@
       code: (r.code || []).map(f => '<a href="' + esc(f.to) + '" target="_blank" rel="noopener">' + esc(f.file.replace('apps/', '')) + '</a>').join(', ') };
     return '<dl class="apxl">' + menuChoices('AppFacts').filter(e => said[e.key]).map(e => '<div><dt>' + esc(e.name) + '</dt><dd>' + said[e.key] + '</dd></div>').join('') + '</dl>';
   }
+  const showAll = (count, few) => (count > few ? '<p class="apxm"><button type="button" class="u" data-apxu>' + Hx('SayShowAll3ddl', "Show all {}", n(count)) + '</button></p>' : '');      // (the lines after the first few of a section are hidden)
   async function stApp(arg) {
     const asked = onOf(arg).entity; if (ME && low(asked) === low(H('PMSConnections'))) return late('cnEvery');
     const r = await get('/api/apps/' + plainly('@' + asked) + '?clock=' + new Date().getTimezoneOffset()); if (r && r.signin) return signInFirst();
     document.title = W('apps') + ' | ' + SITE.name;
     if (!r || !r.ok) return appHead('apps') + '<div class="empty">' + icon('grid') + '<b>' + Hx('SayThatIsNoAppYouCanOpenHere', "That is no {app} you can open here") + '</b><a class="btn line small" href="/@' + esc(asked) + '">' + Hx('SayOpen3uj6', "Open {}", esc('@' + asked)) + '</a></div>';
-    const x = r.app, does = k => x.does.includes(k), go = [], parts = [], start = [], many = (x.skills || 0) + r.with.length, loops = r.with.filter(skIsLoop), sec = (title, body, count) => body && parts.push('<section class="apxs">' + (title ? '<h2 class="sec"><span>' + title + '</span>' + (count ? '<b>' + n(count) + '</b>' : '') + '</h2>' : '') + body + '</section>');
+    const x = r.app, does = k => x.does.includes(k), go = [], parts = [], start = [], loops = r.with.filter(skIsLoop), goals = r.with.filter(skIsGoal), many = (x.skills || 0) + r.with.length - goals.length, sec = (title, body, count) => body && parts.push('<section class="apxs">' + (title ? '<h2 class="sec"><span>' + title + '</span>' + (count ? '<b>' + n(count) + '</b>' : '') + '</h2>' : '') + body + '</section>');
     if (stLinks(x)) appPage = 'PMSImporter'; document.title = stName(x) + ' | ' + SITE.name;      // (what is done with a connection is written as done in Connectors)
     if (does('view') && (x.href || x.open || x.tab)) { appShelf.set(low(x.handle), x); go.push('<a class="btn" href="' + esc(stTo(x) || '/@' + x.handle) + '"' + (x.open && (x.inputs || !x.href) ? ' data-appgo="' + esc(x.handle) + '"' : '') + '>' + Hx('SayOpen', "Open") + '</a>'); }
     if (stLinks(x)) await late('cnApp', r, go, sec, start); const after = does('agent') ? await late('agApp', r, go, sec) : null;      // (of an agent, how it answers its reader stands under its skills)
     if (r.says) sec(Hx('SayWhatItDoes', "What it does"), '<div class="text apxt">' + rich(r.says.text, r.says.known, r.says.files, 'home').html + '</div>');
+    if (r.works) sec(Hx('SayWhatItWorksWith', "What it works with"), await late('agWith', r.works), r.works.length);
+    if (r.serves) sec(Hx('SayAppsThatWorkWithIt', "{Apps} that work with it"), await late('agWith', r.serves), r.serves.length);
     if (loops.length) sec(esc(menuSay('AppsTabs', 'loops')), skLines(skSortLoops(loops)), loops.length);
-    if (r.agents && r.agents.length && !does('agent')) sec(Hx('SayAgentsThatWorkWithIt', "{Agents} that work with it"), stAgents(r.agents.map(a => ({ ...a, about: a.says, does: ['agent'] }))), r.agents.length);
+    if (goals.length) sec(esc(menuSay('AppsTabs', 'goals')), skLines(goals, true), goals.length);
     sec(esc(menuSay('AppsTabs', 'skills')), skOfApp(r, start), many - loops.length); if (after) after();
+    if (r.agents && r.agents.length && !does('agent')) sec(Hx('SayAgentsThatWorkWithIt', "{Agents} that work with it"), stAgents(r.agents.map((a, i) => ({ ...a, about: a.says, does: ['agent'], more: i >= 8 }))) + showAll(r.agents.length, 8), r.agents.length);
     if (r.updates) sec(Hx('SayWhatChangedInIt', "What changed in it"), '<ul class="apxu">' + r.updates.map((u, i) => '<li' + (i < 5 ? '' : ' hidden') + '><a href="/' + esc(u.hashtag) + '">' + esc(u.title) + '</a><time class="dim" datetime="' + esc(u.at) + '" title="' + esc(new Date(u.at).toLocaleString()) + '">' + esc(new Date(u.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + '</time></li>').join('') + '</ul>'
-      + (r.updates.length > 5 ? '<p class="apxm"><button type="button" class="u" data-apxu>' + Hx('SayShowAll3ddl', "Show all {}", r.updates.length) + '</button></p>' : ''));
+      + showAll(r.updates.length, 5));
     sec(Hx('SayDetails', "Details"), stFacts(r));
     ready = () => { for (const f of start) f(); stBehind(); };
     const at = r.group ? '<a href="' + esc(stUrl(stLinks(x) ? 'pms' : does('agent') ? 'customagents' : 'views', { group: r.group.handle })) + '">' + esc(r.group.name) + '</a>' : x.does.map(d => '<a href="' + esc(stUrl(ST[d], {})) + '">' + esc(stOne(d)) + '</a>').join('');
@@ -224,7 +228,7 @@
   // what is known here of an app, a connector or an agent stands in the card that opens over it before Mench is asked for the rest (page/glance.js)
   glKnow.push(key => { const x = key[0] === '@' && appShelf.get(key.slice(1)); return x ? { entity: x.handle, name: stName(x), cover: x.cover, bio: x.about, groups: [] } : null; });
   document.addEventListener('click', e => {
-    const all = e.target.closest('[data-apxu]'); if (all) { const box = all.closest('.apxs'); all.closest('p').remove(); box.querySelectorAll('.apxu li[hidden]').forEach((li, i) => { li.hidden = false; if (!i) li.querySelector('a').focus({ preventScroll: true }); }); return; }      // (every update of an app)
+    const all = e.target.closest('[data-apxu]'); if (all) { const box = all.closest('.apxs'); all.closest('p').remove(); box.querySelectorAll('li[hidden]').forEach((li, i) => { li.hidden = false; if (!i) li.querySelector('a').focus({ preventScroll: true }); }); return; }      // (every update of an app, and every agent that works with it)
     const add = e.target.closest('[data-stadd]'); if (add) { e.preventDefault(); return stAdds[add.dataset.stadd]()[1](); }
     const more = e.target.closest('[data-stmore]'), tab = e.target.closest('#main .apptabs a[data-keep], #stbody a[data-sttab]');
     if (more) { stGoOn(more); return; }

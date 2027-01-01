@@ -10,6 +10,7 @@
     const link = w.does === 'connector' || !!w.links, to = w.does === 'category' ? stUrl(w.agents ? 'customagents' : w.links ? 'pms' : 'views', { group: w.handle }) : stOn(w), at = !link || !ME ? '' : w.bad ? '<span class="agst no">' + Hx('SayNeedsYou', "Needs you") + '</span>' : w.n ? '<span class="agst yes">' + icon('check') + ' ' + Hx('SayConnected', "Connected") + '</span>' : '<a class="btn small line" href="' + esc(to) + '">' + esc(W('PMSConnect')) + '</a>';
     return stLine(w, { to: w.to || to, says: esc(w.says || ''), side: w.agents ? '<span class="dim">' + Hx('SayAgents5t7c', "{} {agents}", n(w.n || 0)) + '</span>' : w.does === 'agent' ? stTalk(w) : at });
   }
+  const agWith = list => stLines(list.map(agWorks));      // (what any app works with is shown the same way, apps/6287.page.js)
   // A loop it could run: what it does and when, in the reader's own clock, and the press that begins it. One the reader has begun stands among their loops
   const agLoop = (x, handle) => stLine(x, { to: '/' + x.tag, pic: false, says: esc(loopOften(x)) + (x.does ? ' · ' + esc(x.does.split('\n')[0]) : ''),
     side: !ME ? '' : '<button type="button" class="btn small line" data-agloop="' + esc(x.tag) + '" data-agof="' + esc(handle) + '">' + Hx('SayStart', "Start") + '</button>' });
@@ -19,8 +20,8 @@
     go.push(ME ? '<a class="btn" href="' + esc(appOn('messages', '@' + x.handle)) + '">' + icon('comment') + ' ' + Hx('SayMessage', "{Message}") + '</a>' : '<a class="btn" href="' + esc(loginFor()) + '">' + esc(W('login')) + '</a>');
     if (own) go.push('<button type="button" class="btn line" data-agedit="' + esc(x.handle) + '">' + icon('pen') + ' ' + Hx('SayEdit', "Edit") + '</button>', '<button type="button" class="btn line" data-agremove="' + esc(x.handle) + '">' + icon('times') + ' ' + Hx('SayRemove', "Remove") + '</button>');
     if (a.asks.length) sec(esc(W('YouCouldAsk')), '<p class="agtry">' + a.asks.map(t => '<a class="btn small line" href="' + esc(ME ? appOn('messages', '@' + x.handle, { say: t }) : loginFor()) + '">' + esc(t) + '</a>').join('') + '</p>');
-    if (apps.length) sec(Hx('SayWhatItWorksWith', "What it works with"), stLines(apps.map(agWorks)), apps.length);
-    if (asks.length) sec(Hx('SayAgentsItAsks', "{Agents} it asks"), stLines(asks.map(agWorks)), asks.reduce((t, w) => t + (w.agents ? w.n || 0 : w.among ? 0 : 1), 0));
+    if (apps.length) sec(Hx('SayWhatItWorksWith', "What it works with"), agWith(apps), apps.length);
+    if (asks.length) sec(Hx('SayAgentsItAsks', "{Agents} it asks"), agWith(asks), asks.reduce((t, w) => t + (w.agents ? w.n || 0 : w.among ? 0 : 1), 0));
     if (loops.length) sec(Hx('SayLoopsItCanRunForYou', "{Loops} it can run for you"), stLines(loops.map(l => agLoop(l, x.handle))), loops.length);
     return () => { if (!ME) return; sec(Hx('SayHowItAnswersYou', "How it answers you"), agHow(a)); sec(Hx('SayHowItAnswersEverybodyElse', "How it answers everybody else"), agElse(a, own)); };
   }

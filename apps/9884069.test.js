@@ -76,6 +76,10 @@ async function whole(url) {
       const [[field, value, n]] = await say('Bo', 'Homes'); is([field, value.replace(/, \d+% of its time over/, ''), n], ['Goal', 'Fill the homes (48% of the way, due ' + day(50) + '): Nights booked is 80%, to reach 85%; The new photos are online is done; Rating is 4.6, to reach 4.8; Open the island is 25% of the way', 6]);
       const { id: g } = await source(site, tag), one = await say('Bo', 'Homes', async ids => new Set(ids.filter(id => id === g))); is([one[0][1].includes(':'), one[0][2]], [false, 1]); }
 
+    // over an app stands each goal that names it, by itself or in a key result, for whoever reads the goal
+    { const over = async (h, of = H.Listings) => (await goals.aims(me(h), [of])).map(x => [x.title, x.home && x.home.handle]), nights = await source(site, steps[0]); is(await over('Bo'), []); await pub.publish(pool, q, { site, me: me('Ann'), text: nights.text + '\n@Listings how many nights each has', edit: nights.id });
+      is([await over('Bo'), await over('Di'), await goals.aims(null, [H.Listings]), await over('Bo', H.Goals)], [[['Fill the homes', 'Homes']], [], [], []], 'not over Goals, which lists them'); }
+
     // a pattern: read by everybody, nobody's to do, there to begin with
     assert.match(await no(act('Di', { do: 'add', everybody: true, title: 'Answer faster', results: [{ name: 'Write it down' }] })), /with its number/); const pattern = await act('Di', { do: 'add', everybody: true, title: 'Answer faster', about: 'Guests book with whoever answers first.', results: [{ name: 'Minutes until the first answer', from: 60, to: 10, unit: 'min' }, { name: 'Write it down' }] });
     is([pattern, guarded, await text(pattern.tag)], [{ ok: true, tag: 'AnswerFaster', everybody: true }, ['Answer faster'], 'Answer faster\n\nGuests book with whoever answers first.\n\n@Goals\n#MinutesUntilTheFirstAnswer\n#WriteItDown']);

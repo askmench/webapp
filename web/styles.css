@@ -1842,11 +1842,12 @@ body.folded .wdg { display: none; }
 .skbar > button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 40px; padding: 8px 14px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; line-height: 1.35; text-align: start; cursor: pointer; }
 .skbar > button:hover { background: var(--hover); }
 .skbar > button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; border-radius: 11px; }
-.skbar > button > :is(i, svg, img) { flex: none; width: 14px; height: 14px; font-size: 14px; color: var(--muted); }
-.skbar > button > :last-child { width: 11px; height: 11px; margin-inline-start: auto; font-size: 11px; transition: rotate .15s; }
+.skbar > button > :last-child { flex: none; width: 11px; height: 11px; margin-inline-start: auto; font-size: 11px; color: var(--muted); transition: rotate .15s; }
 .skbar > button[aria-expanded="true"] > :last-child { rotate: 180deg; }
-.skbars b { font-weight: 650; }
-.skbars span { margin-inline-start: 6px; color: var(--muted); }
+.skbars { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+.skbars b { font-weight: 650; white-space: nowrap; }
+.skbars b :is(i, svg, img) { width: 14px; height: 14px; margin-inline-end: 3px; font-size: 14px; color: var(--muted); vertical-align: -2px; }
+.skbars span { color: var(--muted); }
 #skplay { border-top: 1px solid var(--line); background: var(--bg); max-height: min(62vh, 620px); overflow-y: auto; }
 #skplay > .hint { margin: 0; padding: 12px 16px; }
 .pfchip.on { border-color: var(--ink); font-weight: 600; }

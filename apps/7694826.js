@@ -324,12 +324,16 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
     return out;
   }
   const newest = async ids => N((ids.length ? await mench.intents(q, { id: ids }, 'max(p.version) AS n') : [{ n: 0 }])[0].n) || 0;      // the newest version among these intents
+  /** What intents name, [{ id, says }], for a page that shows it (namedBy, apps/6287.js): of a category of connectors, how many of the reader's connections are to something in it; of a group of agents, how many there are, and `among` of
+      an agent that stands in one of them @param {any} here @param {{ id: number, says: string }[]} named @param {any[]} [conns] */
+  async function shelved(here, named, conns) {
+    const shelves = await store.within(named.map(x => x.id)), crews = new Set([...shelves.values()].filter(s => s.agents).flatMap(s => s.apps)), to = conns || (here && [...shelves.values()].some(s => s.links) ? await connections(here).catch(() => []) : []);
+    return named.map(x => { const s = shelves.get(x.id); return !s ? (crews.has(x.id) ? { ...x, among: true } : x) : { ...x, shelf: true, links: s.links || undefined, agents: s.agents || undefined, n: (s.agents ? s.apps.length : to.filter(c => s.apps.includes(N(c.app))).length) || undefined }; });
+  }
   /* For the page of one agent (apps/6287.js, one): what its intents name, each with what for, the loops it could run, and, signed in, who answers as it for this member, its notebook, and what it may use and spend. null where there is no such agent for them */
   async function one(me, id, clock = 0) {
     const here = me && !me.viaKey ? me : null, agent = (await usable(here)).find(a => a.id === N(id)) || (await store.held()).of.get(N(id)) || null; if (!agent) return null;
-    const { names: named, own, asks } = await reach(agent, here), [loops, conns, shelves] = await Promise.all([loopsIn(here, agent, own, clock), here ? connections(here).catch(() => []) : [], store.within(named.map(x => x.id))]);
-    // (of a category of connectors: how many of the reader's connections are to something in it; of a group of agents, how many there are, and `among` of an agent that stands in one of them)
-    const crews = new Set([...shelves.values()].filter(s => s.agents).flatMap(s => s.apps)), names = named.map(x => { const s = shelves.get(x.id); return !s ? (crews.has(x.id) ? { ...x, among: true } : x) : { ...x, shelf: true, links: s.links || undefined, agents: s.agents || undefined, n: (s.agents ? s.apps.length : conns.filter(c => s.apps.includes(N(c.app))).length) || undefined }; }); if (!here) return { store: !!agent.store, names, loops, asks };
+    const { names: named, own, asks } = await reach(agent, here), [loops, conns] = await Promise.all([loopsIn(here, agent, own, clock), here ? connections(here).catch(() => []) : []]), names = await shelved(here, named, conns); if (!here) return { store: !!agent.store, names, loops, asks };
     const opens = agent.makerId === N(here.id) ? (await spaces.told(here)).filter(t => t.opens !== false) : [], choices = await features.choices(here), all = agent.store || agent.makerId !== N(here.id) ? null : await store.held(), there = all && all.of.get(agent.id), late = there && there.since && (there.changed || (await newest(own)) > there.since);
     // (offered: how one they made themselves stands for everybody. `there`, or `changed` since somebody said yes to it)
     return { store: !!agent.store, names, loops, asks, offered: there ? { state: late ? 'changed' : 'there', group: (all.groups.find(g => g.id === there.group) || {}).handle } : undefined, ...(await row(here, agent, { conns, opens, kinds: await kindIds().catch(() => []) })), choices, connected: choices.length, connections: conns.map(x => ({ handle: x.handle, name: x.name, service: x.service })), opens: opens.map(t => ({ handle: t.handle, name: t.name })), most: MOST };
@@ -417,7 +421,7 @@ const agentsOf = ({ q, idsOf, write, add, freeHandle, features, context = null, 
   /* The agents that answer whoever asks them with an AI model they were given, for the menu of the New window (server.js, aiList): those whoever runs Mench made, in the order they stand in. One a member made is found in Marketplace and by
      its handle, since a model its maker gives it is no reason to stand in everybody's window. [{ id, handle, name, cover, about }] */
   const answering = async (most = 6) => { const all = models ? [...(await store.held()).of.values()].filter(a => !a.since) : [], given = all.length ? await models.given(await Promise.all(all.map(asGiven))) : new Map(); return all.filter(a => given.has(a.id)).slice(0, most).map(a => ({ id: a.id, handle: a.handle, name: a.name, cover: a.cover, about: store.short(a) })); };
-  return { shelf, one, lately, faces, ready, whyNot, says, asGiven, givesMost, makerPays, answering, store, reach, armed, onWeb, roleOf, told, near, toldOutside, offered, mine, usable, among, asked, chosen, modelOf, usesOf, limitOf, over, notebookOf, intentKeep, loopBooks, loopBook, loopKeep, loopAct, page, act, count };
+  return { shelf, one, shelved, lately, faces, ready, whyNot, says, asGiven, givesMost, makerPays, answering, store, reach, armed, onWeb, roleOf, told, near, toldOutside, offered, mine, usable, among, asked, chosen, modelOf, usesOf, limitOf, over, notebookOf, intentKeep, loopBooks, loopBook, loopKeep, loopAct, page, act, count };
 };
 
 module.exports = Object.assign(agentsOf, { BORN, MOST, roleText, loopText, intentOf, nameOf });
