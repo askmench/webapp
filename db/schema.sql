@@ -110,6 +110,7 @@ CREATE TABLE mench.active_entities (
   CONSTRAINT active_entities_handle_ok CHECK (handle ~ '^[A-Za-z0-9]{1,55}(\.[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*)?$' AND handle ~ '[A-Za-z]')
 ) WITH (fillfactor = 85);
 CREATE UNIQUE INDEX active_entities_handle ON mench.active_entities (lower(handle));
+CREATE INDEX active_entities_entity_creator ON mench.active_entities (entity_creator, id DESC);               -- what an entity made, the newest first, and how many: counted beside a member's name on every page
 CREATE INDEX active_entities_naming ON mench.active_entities (id) WHERE coalesce(cover, '') || E'\n' || coalesce(bio, '') ~ '(^|[\s(\["''])[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9]';      -- the few whose picture or description names another: looked through when one is renamed (mench.renamed)
 
 CREATE TABLE mench.active_intents (

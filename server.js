@@ -3033,6 +3033,14 @@ async function tidyIndexes(asked) {
   const r = await require('./db/keep').tidy(pool, line => console.log('[jobs] ' + line));
   return { said: Sx('SayIndexesWereMadeAgainMBInPlaceOfMB0rz9', "{} indexes were made again: {} MB in place of {} MB", r.n, MB(r.after), MB(r.before)), keep: true };
 }
+// What the database weighs and how fast it grows, said once a week in the small hours, or now: so that it is seen long before it is too much for one database (db/measure.js)
+async function weighDatabase(asked) {
+  const hour = new Date().getUTCHours(), [was] = asked ? [] : await ownLoops.runs('JobMeasureDatabase', 1), MB = n => Math.round(n / 1048576).toLocaleString('en'), many = n => Number(n).toLocaleString('en');
+  if (!asked && (hour < 10 || hour > 12 || (was && Date.now() - new Date(was.at).getTime() < 6.5 * 86400000))) return '';
+  const measures = require('./db/measure'), w = await measures.slowly(pool, measures.weigh);
+  return { said: Sx('SayTheDatabaseWeighsMBMBOfItInteractionsAndWhat9by3', "The database weighs {} MB: {} MB of it {interactions} and what stands of them, {} MB their indexes. It keeps {} MB in memory. {} {interactions} in all, {} of them in the last seven days.", MB(w.bytes), MB(w.tables), MB(w.indexes), MB(w.memory), many(w.interactions), many(w.week))
+    + (w.slow === null ? '' : ' ' + (w.slow ? Sx('SayQuestionsToItTakeMoreThanASecondEachTimeTheS53pq', "{} questions to it take more than a second each time, the slowest {} seconds.", many(w.slow), (w.worst / 1000).toFixed(1)) : Sx('SayNoQuestionToItTakesMoreThanASecondEachTime5s1p', "No question to it takes more than a second each time."))), keep: true };
+}
 const jobs = jobsOf({ log: line => console.log(line), claims, as: (app, work) => (app ? asApp(app, work) : work()), paused: ownLoops.paused, pace: ownLoops.pace, record: (j, e, by) => (state.mench ? asApp('Loops', () => ownLoops.record(j, e, by)) : undefined) });
 // (work with no page behind it is the doing of its app: each job starts as the app it belongs to, see asApp)
 jobs.add({ key: 'JobLoops', app: 'Loops', run: () => loopsDue() });                                  // loops run when their minute comes; each run is claimed on its own
@@ -3052,6 +3060,7 @@ jobs.add({ key: 'JobKnowledge', app: 'KnowledgeSources', single: true, run: () =
 jobs.add({ key: 'JobNightlyCopy', app: 'BackgroundView', single: true, run: ({ by }) => copies.turn(!!by) });      // once a night, by one server; at once where an administrator asks for it (apps/7880109.js)
 jobs.add({ key: 'JobErase', app: 'MyData', single: true, run: () => erasing.due() });      // whoever asked to be erased, once their day has come (apps/7663199.erase.js)
 jobs.add({ key: 'JobPictures', app: 'BackgroundView', single: true, run: () => pictures.turn() });      // the pictures other companies serve, copied here (apps/7937350.js)
+jobs.add({ key: 'JobMeasureDatabase', app: 'BackgroundView', single: true, run: ({ by }) => weighDatabase(!!by) });      // once a week, at night; at once where an administrator asks for it (db/measure.js)
 jobs.add({ key: 'JobTidyIndexes', app: 'BackgroundView', single: true, run: ({ by }) => tidyIndexes(!!by) });      // once a month, at night; at once where an administrator asks for it (db/keep.js)
 jobs.add({ key: 'JobAppServers', app: 'Connectors', single: true, run: ({ by }) => appServers.look({ all: !!by }) });      // the apps with a server of their own are asked how a member gets in
 jobs.add({ key: 'JobConnectorBuilds', app: 'Connectors', single: true, run: () => pms.builds() });      // an app somebody connected that has no connector yet is given one (apps/3900164.builds.js)
