@@ -21,7 +21,9 @@
    What holds somewhere is what its own place says, what the country says, and what the city says where it has rules: `over` hands them out in that order, and the page says of each whose it is.
 
    A question on the law is asked of the agent the first intent names, in Messages: it and the answer are intents like any other, and what the agent looks up is given to it by `get` (apps/5699954.pages.js). Somebody with no AI
-   model is shown the rules that fit their words. Genie AI is told the rules of the place a home stands in (`toldFor`), so that no answer to a guest breaks one. */
+   model is shown the rules that fit their words. Genie AI is told the rules of the place a home stands in (`toldFor`), so that no answer to a guest breaks one.
+
+   A place and a city have an address by their own entity as well, /genielaw/@Place (`page`), and whoever reads a page without running it is sent the words of the law with it (apps/9347229.plain.js). */
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const mench = require('../interactions'), { made } = require('../memory'), Mench = require('../engine/mench.js'), { MENTION, LOCATE_ENTITY } = require('../ids'), { above } = require('./5736774.facts'), { rank } = /** @type {any} */ (require('./7723776.context'));      // rank: which texts bear on a question, one rule for all of Mench
 const N = Number, low = v => String(v || '').trim().toLowerCase(), bare = v => low(v).replace(/^[@#]/, ''), flat = v => low(v).normalize('NFD').replace(/\p{M}/gu, '');
@@ -78,8 +80,8 @@ const nearest = levels => { const seen = new Set(), out = []; for (const rules o
 const between = (questions, a, b) => questions.map(x => { const of = list => list.filter(r => r.question === x.id), one = of(a), two = of(b), key = list => [...new Set(list.map(r => (r.apart ? 'of ' + r.hashtag : r.answer)))].sort().join(); return { ...x, a: one, b: two, same: !!one.length && key(one) === key(two) }; })
   .filter(x => (x.a.length || x.b.length) && !(x.a.length === x.b.length && x.a.every(r => x.b.includes(r)))).sort((x, y) => N(x.same) - N(y.same) || N(!(x.a.length && x.b.length)) - N(!(y.a.length && y.b.length)));
 
-/** @param {any} at q: asks the database; born; byWhom: whose word on the law counts; ai: the models and agents of the members; pub; log; today: the day it is */
-module.exports = ({ q, born, byWhom, ai, pub, log = () => {}, today = () => new Date().toISOString().slice(0, 10) }) => {
+/** @param {any} at q: asks the database; born; byWhom: whose word on the law counts; ai: the models and agents of the members; pub; genie: the site that shows what Genie does, { name, url }; log; today: the day it is */
+module.exports = ({ q, born, byWhom, ai, pub, genie = async () => null, log = () => {}, today = () => new Date().toISOString().slice(0, 10) }) => {
   const EMPTY = { nodes: new Map(), rules: [], places: new Map(), root: null, subjects: [], purposes: [], questions: [], answers: new Map(), names: new Map(), calls: [], lands: [], fields: new Map(), lists: new Set() };
   const said = new Map();      // an intent of the law → what it says, and of which version: the words of one are asked for once, however often the law is read again
   /* What Mench holds of the law, read whole and kept: again as soon as one of its intents, or a name in it, changed */
@@ -137,17 +139,20 @@ module.exports = ({ q, born, byWhom, ai, pub, log = () => {}, today = () => new 
   const townsOf = (h, p) => p.cities.map(c => who(h, c.place)).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
   // a place, or a city in one, as it is compared: what it is called, whose it is, the rules that hold there, and those that are its own, for a city its state's or province's among them
   const side = (h, s) => { const c = s.city ? s.p.cities.find(x => x.place === s.city) : null, own = [...(c ? c.rules : []), ...s.p.rules]; return { says: c ? { ...who(h, s.city), in: nameOf$(h, s.p.id) } : placed(h, s.p), id: c ? s.city : s.p.id, own, holds: nearest([...(c ? [c.rules] : []), ...up(s.p).map(p => p.rules)]) }; };
+  // where something lies, in words (Los Angeles, California), and what the page of a place or of a city in it is called where somebody looks for it
+  const inWords = (h, p, city = 0) => [nameOf$(h, city), nameOf$(h, p.id)].filter(Boolean).join(', '), titleOf = (h, p, city = 0) => (city ? Sx('SayAirbnbAndShortTermRentalRulesIn9hw7', "{Airbnb} and short-term rental rules in {}", inWords(h, p, city)) : p ? Sx('SayTheRulesForAirbnbHosts9bff', "{}: the rules for {Airbnb} hosts", nameOf$(h, p.app)) : [nameOf$(h, h.law), h.root && h.root.title].filter(Boolean).join(': '));
   const subjectsOf = h => h.subjects.map(s => ({ id: s.id, h: s.hashtag, t: s.title, why: s.when, questions: s.questions.map(x => ({ id: x.id, h: x.hashtag, t: x.title, why: x.why })) }));
   const purposesOf = h => h.purposes.map(x => ({ id: x.id, h: x.hashtag, t: x.title, why: x.why, questions: x.questions }));
   // who answers a question on the law: the agent the first intent names, whether an AI model answers this member as it, else why not; and what somebody could begin with
   async function asked(h, me) { const id = h.root ? h.root.agent : 0, a = who(h, id); if (!a) return null; const ready = me && me.id && ai.agents ? await ai.agents.ready(me, id).catch(() => null) : null; return { ...a, ready: !!ready, why: me && me.id && !ready && ai.agents ? await ai.agents.whyNot(me, id).catch(() => '') || undefined : undefined, could: h.root.could }; }
 
-  /** The page of an app of the law: of a place, or of all of them (place 0) @param {any} me @param {number} place */
-  async function page(me, place) {
-    const h = await now(), p = place ? h.places.get(N(place)) : null, base = { app: (who(h, h.law) || {}).h, subjects: subjectsOf(h), purposes: purposesOf(h), asks: await asked(h, me), lands: (h.lands || []).map(l => ({ ...placed(h, l), below: l.below.map(b => ({ ...placed(h, b), towns: townsOf(h, b) })).sort((a, b) => a.name.localeCompare(b.name)) })), total: h.rules.length };
-    if (!p) return { ...base, about: h.root ? h.root.when : '' };
+  /** The page of an app of the law: of a place, or of all of them (place 0). Opened on a place or a city (`on`, its handle), it is the law of that one: of a city its own rules and what holds there from above, and none of another's
+      @param {any} me @param {number} place @param {any} [on] */
+  async function page(me, place, on) {
+    const h = await now(), at = on ? byHandle(h, on) : null, p = at ? at.p : place ? h.places.get(N(place)) : null, towns = p ? p.cities.filter(c => !at || !at.city || c.place === at.city) : [], city = at && at.city ? towns[0] : null, base = { app: (who(h, h.law) || {}).h, genie: me && me.id ? undefined : await genie().catch(() => null) || undefined, subjects: subjectsOf(h), purposes: purposesOf(h), asks: await asked(h, me), lands: (h.lands || []).map(l => ({ ...placed(h, l), below: l.below.map(b => ({ ...placed(h, b), towns: townsOf(h, b) })).sort((a, b) => a.name.localeCompare(b.name)) })), total: h.rules.length };
+    if (!p) return { ...base, title: titleOf(h), about: h.root ? h.root.when : '' };
     const above = []; for (let a = p.above; a; a = a.above) above.push({ ...placed(h, a), rules: a.rules.map(r => line(h, r)) });
-    return { ...base, place: placed(h, p), about: p.node.when, rules: p.rules.map(r => line(h, r)), laws: p.laws.map(l => ({ h: l.hashtag, t: l.title, rules: l.rules.map(r => r.hashtag) })), cities: p.cities.map(c => ({ ...who(h, c.place), t: c.title, tag: c.hashtag, rules: c.rules.map(r => line(h, r)) })), above, below: p.below.map(b => placed(h, b)) };
+    return { ...base, place: placed(h, p), city: city ? who(h, city.place) : undefined, title: titleOf(h, p, city ? city.place : 0), about: (city || p.node).when, rules: p.rules.map(r => line(h, r)), laws: p.laws.map(l => ({ h: l.hashtag, t: l.title, rules: l.rules.map(r => r.hashtag) })), cities: towns.map(c => ({ ...who(h, c.place), t: c.title, tag: c.hashtag, rules: c.rules.map(r => line(h, r)) })), above, below: p.below.map(b => placed(h, b)) };
   }
   // How many rules stand behind the number beside such an app
   const count = async place => { const h = await now(), p = place ? h.places.get(N(place)) : null; return p ? p.rules.length + p.cities.reduce((n, c) => n + c.rules.length, 0) : h.rules.length; };
@@ -159,7 +164,7 @@ module.exports = ({ q, born, byWhom, ai, pub, log = () => {}, today = () => new 
     if (v('where') || v('about')) {
       const said = v('where') ? meant(h, v('where')) : []; if (v('where') && !said.length) return { ok: false, error: Sx('SayGenieLawDoesNotKnowThePlaceSayTheStateOrTheP07h4', "{Genie Law} does not know the place {}. Say the state or the province it is in as well: it holds the law of the USA and Canada, of each state, province and territory, and the rules of their largest cities", v('where').slice(0, 80)) };
       const pool = said.length ? allOf(said) : h.rules, fits = [...new Set([...cityOf(said), ...(v('about') ? fitting(pool, v('about')).slice(0, MOST.fit) : [])])], towns = said.filter(s => !s.city).flatMap(s => s.p.cities.map(c => nameOf$(h, c.place)));
-      return { ok: true, where: said.map(s => [nameOf$(h, s.city), nameOf$(h, s.p.id)].filter(Boolean).join(', ')).join('; '), cities: towns.length ? towns : undefined, rows: fits.map(r => line(h, r)), also: said.length ? pool.filter(r => !fits.includes(r)).map(r => r.title) : [] };
+      return { ok: true, where: said.map(s => inWords(h, s.p, s.city)).join('; '), cities: towns.length ? towns : undefined, rows: fits.map(r => line(h, r)), also: said.length ? pool.filter(r => !fits.includes(r)).map(r => r.title) : [] };
     }
     if (v('question')) { const x = h.questions.find(y => low(y.hashtag) === bare(v('question'))); if (!x) return { ok: false }; return { ok: true, t: x.title, why: x.why, when: x.when, h: x.hashtag, answers: x.answers.map(a => { const its = h.rules.filter(r => r.answer === a.id); return { h: a.hashtag, t: a.title, places: its.filter(alone).map(ruled).sort(byName), cities: its.filter(r => r.city).map(ruled) }; }) }; }
     if (v('purpose')) { const x = h.purposes.find(y => low(y.hashtag) === bare(v('purpose'))); if (!x) return { ok: false }; const its = r => x.questions.includes(r.question); return { ok: true, t: x.title, why: x.why, h: x.hashtag, places: places.map(p => ({ ...who(h, p.id), app: (who(h, p.app) || {}).h, rules: p.rules.filter(its).map(r => ({ h: r.hashtag, t: r.title })), cities: p.cities.map(c => ({ ...who(h, c.place), n: c.rules.filter(its).length })).filter(c => c.n) })).filter(p => p.rules.length || p.cities.length).sort((a, b) => b.rules.length - a.rules.length || byName(a, b)) }; }
@@ -183,6 +188,6 @@ module.exports = ({ q, born, byWhom, ai, pub, log = () => {}, today = () => new 
   const rulesAmong = async ids => { const h = ids.length ? await now() : EMPTY, out = new Map(); for (const id of ids) { const r = h.nodes.get(N(id)); if (r && r.cite !== undefined) out.set(N(id), ruleOf(r)); } return out; };
   /** The rules a day has come for: something in each changes on it, or did since (@LawChanges). [the rule] @param {string} [day] */
   const dueFor = async (day = today()) => (await now()).rules.filter(r => /^\d{4}-\d\d-\d\d/.test(r.changes || '') && r.changes.slice(0, 10) <= day);
-  return { now, page, count, get, toldFor, rulesAmong, placeOf, standing, over, line, read: readLaw, dueFor };
+  return { now, page, count, get, toldFor, rulesAmong, placeOf, standing, over, line, titleOf, read: readLaw, dueFor };
 };
-require('../numbers').live(module.exports, { readLaw, fitting, namedIn, between, nearest });
+require('../numbers').live(module.exports, { readLaw, fitting, namedIn, between, nearest, up });
