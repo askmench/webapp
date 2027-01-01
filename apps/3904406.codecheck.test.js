@@ -1,6 +1,6 @@
 // node apps/3904406.codecheck.test.js: what a run of a loop that references @CodeCheck does with the code
 'use strict';
-const assert = require('assert'), crypto = require('crypto'), test = require('node:test');
+const assert = require('assert'), crypto = require('crypto'), fs = require('fs'), path = require('path'), test = require('node:test');
 const check = require('./3904406.codecheck'), github = require('./3303'), Said = require('./3900164.said'), pub = require('../publish');
 require('../skills').stub();
 const { codeOf, cut, sum, answerOf, wrongIn, apply, mayChange, guards } = check;
@@ -68,8 +68,16 @@ const CHANGE = { says: 'The states of a loop are read from Mench', left: ['wheth
   { path: 'a.test.js', content: '// no test\n' }] };
 
 test('the code is read in the order of its files, and never the tests, the schema, the site key, who may do what or the tray', () => {
-  const files = new Map(['b.js', 'a.js', 'a.test.js', 'db/keep.js', 'tools/words.js', 'sitekey.js', 'apps/3901691.js', 'rights.js', 'limits.js', 'apps/10957.js', 'tray.js', 'extension/suffixes.js', 'web/styles.css', 'huge.js'].map(path => [path, { sha: path, size: path === 'huge.js' ? 2e6 : 100 }]));
+  const files = new Map(['b.js', 'a.js', 'a.test.js', 'db/keep.js', 'tools/words.js', 'sitekey.js', 'apps/3901691.js', 'rights.js', 'limits.js', 'apps/10957.js', 'tray.js', 'web/styles.css', 'huge.js'].map(path => [path, { sha: path, size: path === 'huge.js' ? 2e6 : 100 }]));
   assert.deepStrictEqual(codeOf(files).map(x => x[0]), ['a.js', 'b.js']);
+});
+
+test('nor does it read what guards passwords, signs somebody in by a link or erases somebody, as the files of this repository are called today', () => {
+  const root = path.join(__dirname, '..'), all = ['', 'apps/', 'extension/'].flatMap(at => fs.readdirSync(path.join(root, at)).filter(f => f.endsWith('.js')).map(f => at + f)), read = codeOf(new Map(all.map(f => [f, { sha: f, size: 100 }]))).map(x => x[0]);
+  const people = f => /^extension\/|^apps\/(?:5840354|7722704)\.|^apps\/27238\..*link|^apps\/7663199\..*erase/.test(f), left = all.filter(f => people(f) && !f.endsWith('.test.js'));
+  for (const f of ['extension/seal.js', 'extension/site.js', 'extension/suffixes.js', 'apps/5840354.keep.js', 'apps/7722704.js', 'apps/27238.link.js', 'apps/7663199.erase.js', 'apps/7663199.page.erase.js']) assert.ok(left.includes(f), f + ' is there no more: say what took its place');
+  assert.deepStrictEqual(read.filter(people), []);
+  for (const f of ['server.js', 'apps/7663199.js', 'apps/27238.js', 'apps/43017.js']) assert.ok(read.includes(f), f + ' is read as before');
 });
 
 test('the parts of a file hold every line of it once, none is longer than one question, and what is changed in one leaves the others as they were', () => {

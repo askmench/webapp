@@ -29,10 +29,11 @@ const skill = require('../skills').reads({ CheckAPartOfTheCode: { needs: 'path, 
 
 const READS = require('../numbers')({ part: 'CharactersOfCodeInOneQuestion', usual: 'PartsOfTheCodeReadInARun', most: 'PartsOfTheCodeReadAtTheMost', once: 'PartsOfTheCodeReadAtOnce', big: ['LargestFileOfCodeInMB', 1000000] });
 const N = Number, BRANCH = 'loop/code-', RULES = '#buildmenchbytheserules', HOUR = 3600000;
-// what is never read: tests, the schema and the tools, the site key and the keys members make (3901691), who may read and do what (10957: whom each thing of the site is open to), a list a program makes, and the tray, which
-// every change may add to
-const NEVER = { folders: ['db', 'tools', 'node_modules'], files: ['sitekey.js', '3901691.js', 'rights.js', 'readers.js', 'limits.js', '10957.js', 'tray.js', 'suffixes.js'] };
-const isRead = path => { const folders = path.split('/'), name = folders.pop(); return name.endsWith('.js') && !name.endsWith('.test.js') && !NEVER.files.includes(name) && !folders.some(f => NEVER.folders.includes(f)); };
+// what is never read: tests, the schema and the tools, the site key and the keys members make (3901691), who may read and do what (10957: whom each thing of the site is open to), and the tray, which
+// every change may add to. Nor what a change that nobody has read could do most harm in, every file of it (`of`): passwords (5840354) and Mench for Chrome, which fills them in (7722704, extension/), a link that signs somebody
+// in (27238.link), and erasing somebody, which nobody can take back (7663199.erase)
+const NEVER = { folders: ['db', 'tools', 'node_modules', 'extension'], files: ['sitekey.js', '3901691.js', 'rights.js', 'readers.js', 'limits.js', '10957.js', 'tray.js'], of: /^(?:5840354|7722704|27238\.(?:page\.)?link|7663199\.(?:page\.)?erase)\./ };
+const isRead = path => { const folders = path.split('/'), name = folders.pop(); return name.endsWith('.js') && !name.endsWith('.test.js') && !NEVER.files.includes(name) && !NEVER.of.test(name) && !folders.some(f => NEVER.folders.includes(f)); };
 
 // The code in the order it is read. `files`: path → { sha, size }
 const codeOf = files => [...files].filter(([path, f]) => isRead(path) && f.size <= READS.big).sort((a, b) => (a[0] < b[0] ? -1 : 1));
