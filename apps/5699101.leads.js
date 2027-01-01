@@ -75,8 +75,8 @@ function finder(there) {
 
 /* `reads`: whose intents a member may read, as SQL for the intent p with the values it takes; `mine`: the spaces they open, lightly (apps/5734145.js, brief); `homes`: the homes they look after (apps/3900242.homes.js); `called`: whom the listings of a member name as one of a kind, by that kind: [{ values, homes: the handles of those listings }]; `remove`: an intent taken back (apps/31912.js);
    `crew`: the agents everybody may ask, what the intents of each say (apps/7694826.store.js), and `uses`, the connections of a member that one of them works with, by number; `answers`: the AI model that answers a member as one of them, or null;
-   `tell`: what is done once leads came in by themselves (apps/5699101.found.js), with `pathOf` and `siteOf`, the address of a page */
-module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], called = {}, remove, crew = { held: async () => ({ of: new Map() }), linked: async () => new Map(), short: a => a.about, uses: async () => null }, answers = async () => null, tell = async () => {}, pathOf = async () => '', siteOf = async () => null, now = Date.now, log = () => {} }) => {
+   `tell`: what is done once leads came in by themselves (apps/5699101.found.js), with `pathOf` and `siteOf`, the address of a page; `said(lead)`: what was said with them on a page, and noted of it (apps/5699101.talk.js) */
+module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], called = {}, remove, crew = { held: async () => ({ of: new Map() }), linked: async () => new Map(), short: a => a.about, uses: async () => null }, answers = async () => null, tell = async () => {}, pathOf = async () => '', siteOf = async () => null, said = async () => [], now = Date.now, log = () => {} }) => {
   const adds = often(() => MOST.hour, { now, of: { type: INTENT, app: 'People', anew: false } }), HOLDS = 8000, kept = new Map();      // what a member reads, held for a moment: the numbers of the tabs, the filters and each letter of a search go by it
   const signedIn = me => { if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
   // every entity a lead is written with, by the handle it was born with: its number, and what it goes by today. Null until Mench holds them all
@@ -174,8 +174,8 @@ module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], cal
   async function whole(me, h) {
     if (!me) return { signin: true }; const t = await ids(), x = t && (await load(me, t)).find(l => low(l.h) === low(h)); if (!x) return { ok: false, error: Sx('SayThatLeadIsNotHereAnyMore', "That {lead} is not here any more") };
     await named([x]); const p = await spaces.now(), known = new Map((await mench.entities(q, { id: [x.by, x.became, x.who].filter(Boolean) }, `id, handle, coalesce(nullif(name, ''), handle) AS name`)).map(u => [N(u.id), { h: u.handle, name: u.name }])), is = known.get(x.who), in$ = x.spaces.map(id => p.byId.get(id)).filter(Boolean);
-    const by = TIED.includes(x.kind) && x.homes ? await homesBy(me) : new Map();
-    return { ok: true, lead: { ...shown(x), homes: x.homes ? [...new Map(x.homes.map(h => by.get(h.id)).filter(Boolean).map(h => [h.h, { h: h.h, t: h.t }])).values()] : undefined, place: x.place, details: x.details, since: x.since, by: known.get(x.by), became: known.get(x.became) || (is && !who.CODE.test(is.h) ? is : undefined), spaces: in$.map(s => ({ h: s.handle, name: s.name })), alone: !in$.length, mine: await changes(me, x) } };
+    const by = TIED.includes(x.kind) && x.homes ? await homesBy(me) : new Map(), may = reads(me), talk = x.who ? await said({ id: x.id, who: { id: x.who } }) : [], open = new Set(talk.length ? (await mench.intents(q, { id: talk.map(m => m.id), if: may.sql, given: may.given })).map(r => N(r.id)) : []);      // (what was said with them on a page, as far as this member may read it)
+    return { ok: true, lead: { ...shown(x), homes: x.homes ? [...new Map(x.homes.map(h => by.get(h.id)).filter(Boolean).map(h => [h.h, { h: h.h, t: h.t }])).values()] : undefined, place: x.place, details: x.details, since: x.since, by: known.get(x.by), became: known.get(x.became) || (is && !who.CODE.test(is.h) ? is : undefined), spaces: in$.map(s => ({ h: s.handle, name: s.name })), alone: !in$.length, mine: await changes(me, x), talk: open.size ? talk.filter(m => open.has(m.id)).map(m => ({ them: m.them || undefined, note: m.note || undefined, says: m.says || undefined, words: m.words, time: m.time })) : undefined } };
   }
   // whoever brought it in, and whoever runs the space it is kept to, may change it
   async function changes(me, x) { if (me.viaKey || me.viaLoop) return false; if (x.by === N(me.id)) return true; const p = await spaces.now(); return x.spaces.some(id => p.byId.has(id) && spaces.runners(p, id).has(N(me.id))); }
@@ -222,15 +222,16 @@ module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], cal
   async function arrive(site, me, { space, kind, values, from, again = '', hears = null, day = '' }) {
     const t = await ids(); if (!t) throw new pub.Say(Sx('SayLeadsAreNotReadyOnThisSiteYetTryAgainInAMinu7xtu', "{Leads} are not ready on this {site} yet. Try again in a minute"));
     const got = await bring(site, me, t, { space, kind, rows: [{ n: 1, values: { ...values, next: day } }], from, strict: true }), x = (await load(me, t, true)).find(l => l.h === got.lead.h); if (!x) throw new pub.Say(Sx('SayThatLeadIsNotHereAnyMore', "That {lead} is not here any more"));
+    let sent = got.had ? 0 : x.id;      // the intent that holds what they sent now
     if (got.had) {
       await named([x]); const { f } = read(values), more = k => (!x[k] && f[k] ? f[k] : ''), said = [again, linesOf(values.details).join('\n'), more('phone') && Sx('SayLeftAPhoneNumberToo', "Left a phone number too"), more('email') && Sx('SayLeftAnEmailAddressToo', "Left an email address too")].filter(Boolean);
       if (day || more('phone') || more('email')) await act(site, me, { do: 'change', lead: x.h, kind: x.kind, values: { name: x.title, place: x.place || f.place, link: x.link || f.link, email: x.email || f.email, phone: x.phone || f.phone, details: x.details, next: day || x.next } });      // (due today, once more where it was done)
       if (!t.open(x) && x.stage !== 'won' && !(hears && hears.k === 'stop')) await act(site, me, { do: 'stage', leads: [x.h], stage: t.first });
-      if (said.length) { const p = await spaces.now(), keeps = x.spaces.map(id => ';@' + ((p.byId.get(id) || {}).handle || (id === N(me.id) ? me.handle : id))); await pub.writeOne(q, { site, me: { id: me.id, handle: me.handle }, text: [...said, '+#' + x.h, ...keeps].join('\n'), language: 'en', closed: true }); }
+      if (said.length) { const p = await spaces.now(), keeps = [...(x.spaces.some(id => p.byId.has(id)) ? [spaces.held().marks.kept].filter(Boolean) : []), ...x.spaces.map(id => ';@' + ((p.byId.get(id) || {}).handle || (id === N(me.id) ? me.handle : id)))]; const m = await pub.writeOne(q, { site, me: { id: me.id, handle: me.handle }, text: [...said, '+#' + x.h, ...keeps].join('\n'), language: 'en', closed: true }); sent = N(m.id); }
     }
     if (hears && HEARS[hears.k] && !(x.hears && x.hears.k === hears.k && x.hears.words === hears.words)) await together(pool, run => mench.write(run, site.id, me.id, LISTED, { entity_in: x.spaces[0] || N(me.id), entity_out: t.of(HEARS[hears.k]), intent_in: x.id, value: one(hears.words).slice(0, 500) || undefined, replaces: (x.hears || {}).link || undefined }));
     if (hears && hears.k === 'stop' && x.kind === 'Guests' && t.open(x)) await act(site, me, { do: 'stage', leads: [x.h], stage: 'lost' });      // (there is nothing to win of a guest who wants no offers, until they say otherwise)
-    changed(); return { h: x.h, name: x.title, had: got.had > 0, heard: (x.hears || {}).k || '' };
+    changed(); return { h: x.h, id: x.id, sent, name: x.title, had: got.had > 0, heard: (x.hears || {}).k || '' };
   }
 
   /** Whom this member won, for the tabs of People (apps/3900176.js): each the entity they are, as what, who they are and how to reach them, with their lead and who may change it */
@@ -252,6 +253,13 @@ module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], cal
       for (const x of list) await together(pool, async run => { const its = had.filter(l => N(l.intent_in) === x.id); await about(run, site.id, N(id), t, x, { ...x, name: x.title, ...Object.fromEntries(its.map(l => [ways.get(N(l.entity_out)), l.value || ''])) }); await mench.takeBack(run, site.id, N(id), its.map(l => l.id)); n++; }); }
     const lone = (await mench.entities(q, { if: who.LONE(t) }, 'u.id')).map(u => N(u.id)); if (lone.length) await together(pool, run => who.drop(run, site.id, site.id, t, lone)); if (n || lone.length) changed(); return { written: n, gone: lone.length };
   }
+
+  /** A lead as whoever answers it on a page needs it (apps/5699101.talk.js): { id, h, who: { id, handle }, name }, or null where this member reads no such lead */
+  async function talking(me, h) {
+    const t = await ids(), x = t && (await load(me, t, true)).find(l => low(l.h) === low(h)), [u] = x && x.who ? await mench.entities(q, { id: x.who }, 'id, handle') : []; if (!u) return null; await named([x]); return { id: x.id, h: x.h, who: { id: N(u.id), handle: u.handle, admin: false }, name: x.title };
+  }
+  /** What somebody sent through a page, as it came in: the intent of that number in its first words. What the people of the space changed in it since is theirs @param {number} id */
+  async function sentIn(id) { const t = await ids(), [r] = t && id ? await mench.interactions(q, { id }, 'value AS body') : [], text = String((r || {}).body || '').split('\n').slice(1).join('\n').replace(/[\u200b\u2060]/g, ''), [, place = ''] = new RegExp('^@' + t.of('LeadPlace') + '[ \\t]+(.+)$', 'm').exec(text) || []; return [place, saidIn(text).details].filter(Boolean).join('\n'); }
 
   /** The guests of a space who want to hear from it, for whoever reads its leads: [{ name, email }], each address once */
   async function listeners(me, id) { signedIn(me); const t = await ids(), seen = new Set(); return !t ? [] : (await load(me, t)).filter(x => x.hears && x.hears.k === 'yes' && x.email && x.spaces.includes(N(id)) && !seen.has(low(x.email)) && seen.add(low(x.email))).map(x => ({ name: x.title, email: x.email })); }
@@ -295,13 +303,15 @@ module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], cal
     if (does === 'remove') {
       const may = [], gone = []; for (const x of some) if (await changes(me, x)) may.push(x); if (!may.length) throw new pub.Refuse(Sx('SayOnlyWhoeverBroughtALeadInAndWhoeverRunsItsSp9egd', "Only whoever brought {a lead} in, and whoever runs its {space}, changes it"));
       if (body.confirmed !== true) throw new pub.Say(Sx('SayConfirmThatTheyAreToBeRemoved', "Confirm that they are to be removed")); let out = 0;
-      for (const x of may) { try { await remove(site, x.by === N(me.id) ? me : { ...me, admin: true }, String(x.id), { confirm: '#' + x.h }); out++; if (x.homes) await together(pool, run => mench.takeBack(run, site.id, me.id, x.homes.map(h => h.link))); if (x.who) gone.push(x.who); } catch (e) { if (!(e instanceof pub.Say) && !(e instanceof pub.Refuse)) throw e; if (some.length === 1) throw e; } }      // (who may was settled above: whoever runs its space, too)
+      for (const x of may) { try { const talk = x.who ? await said({ id: x.id, who: { id: x.who } }) : [], again = [...new Set(talk.map(m => m.on))].filter(id => id !== x.id), names = again.length ? await mench.intents(q, { id: again }, 'id, hashtag AS h') : [];      // (what was said with them goes first, then what they had sent again)
+        for (const m of [...talk, ...names]) await remove(site, { ...me, admin: true }, String(m.id), { confirm: '#' + m.h }).catch(e => { log('[leads] what was said with lead ' + x.id + ' was not removed: ' + e.message); });
+        await remove(site, x.by === N(me.id) ? me : { ...me, admin: true }, String(x.id), { confirm: '#' + x.h }); out++; if (x.homes) await together(pool, run => mench.takeBack(run, site.id, me.id, x.homes.map(h => h.link))); if (x.who) gone.push(x.who); } catch (e) { if (!(e instanceof pub.Say) && !(e instanceof pub.Refuse)) throw e; if (some.length === 1) throw e; } }      // (who may was settled above: whoever runs its space, too)
       await together(pool, run => who.drop(run, site.id, me.id, t, gone)); changed(); log('[leads] member ' + me.id + ' removed ' + out); return { ok: true, removed: out, left: some.length - out };
     }
     throw new pub.Say(Sx('SayUnknownAction', "Unknown action"));
   }
   // how many of this kind the listings name that are not here, for the button that brings them in
   const fills = async (me, v) => { const t = me ? await ids() : null, kind = t && t.kind(v); return { ok: true, n: kind ? (await unheld(me, t, kind)).length : 0 }; };
-  return { page: (me, query = {}) => (query.view === 'form' ? form(me) : query.view === 'fill' ? fills(me, query.kind) : query.lead ? whole(me, query.lead) : query.agent ? agent(me, query.agent) : query.found ? found.rows(me, query.found) : page(me, query)), act, count, due, tied, found, arrive, listeners, won, whom, joined, settle, kindOf: async id => { const t = await ids(); return (t && t.kinds.get(N(id))) || ''; } };
+  return { page: (me, query = {}) => (query.view === 'form' ? form(me) : query.view === 'fill' ? fills(me, query.kind) : query.lead ? whole(me, query.lead) : query.agent ? agent(me, query.agent) : query.found ? found.rows(me, query.found) : page(me, query)), act, count, due, tied, talking, sentIn, found, arrive, listeners, won, whom, joined, settle, kindOf: async id => { const t = await ids(); return (t && t.kinds.get(N(id))) || ''; } };
 };
 require('../numbers').live(module.exports, { read, titleOf, textOf, saidIn, finder, STAGES, KINDS, HEARS });

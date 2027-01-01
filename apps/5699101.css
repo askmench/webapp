@@ -165,6 +165,36 @@
 .lpdone { padding: 24px 0 12px; }
 .lpdone > :is(.ic, i) { width: 44px; height: 44px; margin: 0 0 18px; color: var(--green); fill: var(--green); font-size: 44px; }
 .lpdone p { margin: 12px 0 0; color: var(--muted); font-size: 18px; line-height: 1.5; }
+.lpor { display: grid; gap: 10px; padding: 18px 0 0; border-top: 1px solid var(--line); }
+.lpor small { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.lptalk { margin: 24px 0 0; padding: 18px; border: 1px solid var(--line); border-radius: 20px; }
+.lpwho { display: flex; align-items: center; gap: 12px; }
+.lpwho > span:last-child { display: grid; gap: 1px; min-width: 0; line-height: 1.3; }
+.lpwho small { color: var(--muted); font-size: 13.5px; }
+.lpsaid { display: flex; flex-direction: column; gap: 8px; margin: 18px 0; padding: 0; list-style: none; }
+.lpsaid li { max-width: 84%; padding: 10px 14px; border-radius: 18px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lpsaid .lpit { align-self: flex-start; border-bottom-left-radius: 6px; background: var(--soft); }
+.lpsaid .lpme { align-self: flex-end; border-bottom-right-radius: 6px; background: var(--ink); color: var(--bg); }
+.lpwait { display: flex; gap: 5px; align-items: center; min-height: 24px; }
+.lpwait i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: lpwait 1.2s infinite ease-in-out; }
+.lpwait i:nth-child(2) { animation-delay: .15s; }
+.lpwait i:nth-child(3) { animation-delay: .3s; }
+@keyframes lpwait { 0%, 70%, 100% { opacity: .25; } 35% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .lpwait i { animation: none; } }
+.lprest { margin: 0 0 14px; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+.lptalk > .lprest:last-child { margin-bottom: 0; }
+.lpsay { display: flex; align-items: flex-end; gap: 8px; }
+.lpsay textarea { flex: 1; min-width: 0; min-height: 46px; max-height: 180px; resize: none; }
+.lpsay .btn { flex: none; justify-content: center; width: 46px; height: 46px; padding: 0; border-radius: 50%; }
+.lpagain { margin: 16px 0 0; }
+.pltalk { display: grid; gap: 10px; margin: 0 0 16px; }
+.plcame { padding: 12px 14px; border-radius: 14px; background: var(--soft); }
+.plcame p { margin: 4px 0 0; color: var(--muted); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pltalk summary { color: var(--blue); cursor: pointer; }
+.pltalk .lpsaid { max-height: 46vh; overflow: auto; margin: 12px 0 0; }
+.lpsaid .lpnoted { align-self: stretch; max-width: none; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: 14px; }
+.lpset .lpagent { display: grid; gap: 6px; padding: 12px 14px; border-radius: 14px; background: var(--soft); }
+.lpset .lpagent p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
 @media (max-width: 480px) { .lp { padding-top: 20px; } .lp > header { margin-bottom: 28px; } .lp .lptwo { grid-template-columns: minmax(0, 1fr); } .lp .lppick button { min-width: 40px; padding: 0 6px; } }
 /* and the window that turns them on */
 .lpset { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }

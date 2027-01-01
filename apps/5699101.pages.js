@@ -19,6 +19,9 @@
      a yes        is kept with its day and its words, and only the guest themselves gives one. The same page takes it back, by the email address alone: whoever does is thanked alike, on the list or not. The page needs the postal
                   address of the space first (@PMSAddress): the law of Canada wants it beside a yes, and the one of the United States in every email
 
+     an agent     may talk with whoever sent one, right there (apps/5699101.talk.js), where whoever runs the space turned it on beside the page. On @GuestList somebody may also ask without saying yes to offers: a name and a way to
+                  reach them, and what they look for
+
    Somebody who tries often is not listened to for an hour. What stands in a field that nobody sees was written by a program: it is thanked, and kept nowhere. */
 const mench = require('../interactions'), spaces = require('../spaces'), often = require('../often'), together = require('../together'), zones = require('../zones'), sitekey = require('../sitekey');
 const Sx = require('../say');
@@ -26,16 +29,16 @@ const { INCLUDE } = require('../ids'), { made } = require('../memory'), { like, 
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^[@#]/, '').trim(), one = (s, most = MOST.name) => String(s ?? '').replace(/\u0000/g, '').replace(/\s+/g, ' ').trim().slice(0, most);
 /** what the code calls each page → the handle it was born with, and what somebody who sends it would be where the link that places it under @LeadPages does not say so (`would`) */
 const PAGES = { join: ['Join', 'TeamUsers'], earn: ['Earn', 'HomeOwners'], guestlist: ['GuestList', 'Guests'] };
-const MOST = require('../numbers')({ sent: 'SentFromOneAddressAnHour', page: 'SentThroughOnePageAnHour', seen: 'EstimatesAnHour', text: 'CharactersInAnImportedField', name: 'CharactersInAName', says: 'CharactersInADescription' }), SOON = 2000;
+const MOST = require('../numbers')({ sent: 'SentFromOneAddressAnHour', page: 'SentThroughOnePageAnHour', seen: 'EstimatesAnHour', text: 'CharactersInAnImportedField', name: 'CharactersInAName', says: 'CharactersInADescription', talks: 'MessagesFromOneAddressAnHour' }), SOON = 2000;
 const keyOf = v => Object.keys(PAGES).find(k => k === low(v) || low(PAGES[k][0]) === low(v)) || '';
 /** a sum as it is said to whoever asked: CA$2,900 */
 const money = (v, cur) => { try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(v); } catch (e) { return N(v).toLocaleString('en-US') + ' ' + cur; } };
 
 /* `leads`, `earns`: what comes in, and what homes earned; `forms`: what each page asks, as Mench says it (apps/6016312.trees.js); `homes(me)`: the homes a member looks after; `memberAs(id)`: a member as the server knows them; `siteOf(id)`: the site an entity is, with its address, or null; `pathOf(handle)`:
    the address of an app; `as(app, work)`: what is written meanwhile is written by that app; `tell(what)`: a lead came in, for one of those who answer for the space; `mail(to, { subject, text, link, site })`: an email to whoever
-   put themselves on a list, with the way off it */
-module.exports = ({ q, pool, pub, born, leads, earns, forms = { anybody: async () => undefined }, homes = async () => [], memberAs, siteOf, pathOf, as = (app, work) => work(), tell = () => {}, mail = async () => {}, now = Date.now, log = () => {} }) => {
-  const sends = often(() => MOST.sent, { now }), through = often(() => MOST.page, { now }), sees = often(() => MOST.seen, { now });
+   put themselves on a list, with the way off it; `sign(text)`, `agents`, `converse`, `portfolio`: what an agent that talks there needs (apps/5699101.talk.js) */
+module.exports = ({ q, pool, pub, born, leads, earns, forms = { anybody: async () => undefined }, homes = async () => [], memberAs, siteOf, pathOf, as = (app, work) => work(), tell = () => {}, mail = async () => {}, sign = () => '', agents = null, converse = null, portfolio = null, now = Date.now, log = () => {} }) => {
+  const sends = often(() => MOST.sent, { now }), through = often(() => MOST.page, { now }), sees = often(() => MOST.seen, { now }), speaks = often(() => MOST.talks, { now });
   const shut = () => new pub.Say(Sx('SayThisPageIsNotOpen', "This page is not open")), tooMany = () => new pub.Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
   const ids = async () => { const t = await born.idsOf(q, [...Object.values(PAGES).map(p => p[0]), 'PMSAddress', 'Leads']), out = { address: N(t.pmsaddress) || 0, leads: N(t.leads) || 0, of: {} }; for (const [k, [b]] of Object.entries(PAGES)) out.of[k] = N(t[b.toLowerCase()]) || 0; return out; };
 
@@ -49,8 +52,10 @@ module.exports = ({ q, pool, pub, born, leads, earns, forms = { anybody: async (
   /** A page, by its name and its space: with no space named, the one whose site this is. { k, s, on, me: who runs it, as a member } or null */
   async function find(site, body) {
     const k = keyOf(body.of), p = await spaces.now(), s = k && (one(body.space) ? spaces.find(p, one(body.space)) : p.byId.get(N(site.id))), on = s && (await opened(s.id))[k]; if (!on) return null;
-    const me = await memberAs(on.who); return me ? { k, s, on, p, me: { id: N(me.id), handle: me.handle } } : null;
+    const me = await memberAs(on.who), t = await ids(); return me ? { k, s, on, p, me: { id: N(me.id), handle: me.handle }, page: t.of[k], named: await nameOf(t.of[k]) || PAGES[k][0] } : null;
   }
+  // the agent that talks with whoever sent a page, where there is one (apps/5699101.talk.js)
+  const talks = agents ? require('./5699101.talk')({ q, pub, born, sign, agents, converse, leads, homes, portfolio, memberAs, hear: (x, lead, title, body) => heard(x, lead.h, title, body || Sx('SayReadItInLeads67h7', "Read it in {Leads}.")), now, log }) : null, talksOn = x => (talks ? talks.on(x.s, x.page).catch(e => { log('[talk] which agent talks was not read: ' + String(e && e.message).slice(0, 120)); return null; }) : null);
   // where a space is at home: its own site, or that of the nearest space above it that has one
   async function siteFor(p, s) { for (let t = s; t; t = p.byId.get(t.up)) { const own = t.site ? await siteOf(t.id) : null; if (own && own.host) return own; } return null; }
   /** the address of a page of a space, for whoever gives it to somebody: superhost.example/join, or mench.com/join/@Space */
@@ -78,8 +83,8 @@ module.exports = ({ q, pool, pub, born, leads, earns, forms = { anybody: async (
 
   /** GET /api/leadpage?of=&space=: what a page shows whoever opens it, with an account or without one */
   async function page(site, query = {}) {
-    const x = await find(site, query); if (!x) return { ok: false, error: Sx('SayThisPageIsNotOpen', "This page is not open") }; const { p, s, k } = x, at = await siteFor(p, s), list = k === 'earn' ? await homesOf(x.me, p, s).catch(() => null) : null, where = k === 'guestlist' ? await postal(s.id) : null;
-    return { ok: true, of: k, asks: await asked(k), space: { h: s.handle, name: s.name, cover: s.cover || '', home: at ? 'https://' + at.host : '' }, says: x.on.says, policy: await born.tagOf(q, 'PrivacyPolicy').catch(() => ''), ...(k === 'earn' ? { cities: cities(list || []), wait: !list || undefined } : {}), ...(k === 'guestlist' ? { yes: yesTo(s), address: where ? where.text : '' } : {}) };
+    const x = await find(site, query); if (!x) return { ok: false, error: Sx('SayThisPageIsNotOpen', "This page is not open") }; const { p, s, k } = x, its = await talksOn(x), at = await siteFor(p, s), list = k === 'earn' ? await homesOf(x.me, p, s).catch(() => null) : null, where = k === 'guestlist' ? await postal(s.id) : null;
+    return { ok: true, of: k, asks: await asked(k), space: { h: s.handle, name: s.name, cover: s.cover || '', home: at ? 'https://' + at.host : '' }, says: x.on.says, talks: its ? talks.card(its.agent) : undefined, policy: await born.tagOf(q, 'PrivacyPolicy').catch(() => ''), ...(k === 'earn' ? { cities: cities(list || []), wait: !list || undefined } : {}), ...(k === 'guestlist' ? { yes: yesTo(s), address: where ? where.text : '' } : {}) };
   }
 
   // what a page says of itself to a visitor (the page itself says the same: apps/5699101.page.pages.js)
@@ -97,10 +102,12 @@ module.exports = ({ q, pool, pub, born, leads, earns, forms = { anybody: async (
   const typed = body => ({ city: one(body.city), beds: Math.min(20, Math.max(0, Math.round(N(body.beds)) || 0)) });
   const nameOf = async (id, col = 'name') => { const [u] = id ? await mench.entities(q, { id }, `handle, coalesce(nullif(name, ''), handle) AS name`) : []; return u ? u[col] : ''; };
   // whoever answers for the space hears of it at once: who, and what they want. How they are reached stands in the lead alone
-  async function told(x, lead) {
-    const says = { join: Sx('SayWouldLikeToWorkWith7nkz', "{} would like to work with {}", lead.name, x.s.name), earn: Sx('SayAskedWhatTheirHomeWouldEarnWith7wvl', "{} asked what their home would earn with {}", lead.name, x.s.name), guestlist: Sx('SayWouldLikeToHearFrom02cu', "{} would like to hear from {}", lead.name, x.s.name) }[x.k];
-    const at = await siteFor(x.p, x.s), path = await pathOf('People', '?tab=' + encodeURIComponent(low(await nameOf((await ids()).leads, 'handle'))) + '&lead=' + encodeURIComponent(lead.h)), who = spaces.heads(x.p, x.s.id);
-    for (const id of who.length ? who : [x.me.id]) await tell({ me: { id: N(id) }, what: { title: says, body: Sx('SayItStandsFirstInLeads17m2', "It stands first in {Leads}."), to: path, tag: 'lead' }, lead: { subject: says, path, site: at, intent: lead.h } });
+  async function told(x, lead, as$ = '') {
+    await heard(x, lead.h, { ask: Sx('SayAskedAboutAStayWith04uo', "{} asked about a stay with {}", lead.name, x.s.name), join: Sx('SayWouldLikeToWorkWith7nkz', "{} would like to work with {}", lead.name, x.s.name), earn: Sx('SayAskedWhatTheirHomeWouldEarnWith7wvl', "{} asked what their home would earn with {}", lead.name, x.s.name), guestlist: Sx('SayWouldLikeToHearFrom02cu', "{} would like to hear from {}", lead.name, x.s.name) }[as$ || x.k], Sx('SayItStandsFirstInLeads17m2', "It stands first in {Leads}."));
+  }
+  async function heard(x, h, says, body) {
+    const at = await siteFor(x.p, x.s), path = await pathOf('People', '?tab=' + encodeURIComponent(low(await nameOf((await ids()).leads, 'handle'))) + '&lead=' + encodeURIComponent(h)), who = spaces.heads(x.p, x.s.id);
+    for (const id of who.length ? who : [x.me.id]) await tell({ me: { id: N(id) }, what: { title: says, body, to: path, tag: 'lead' }, lead: { subject: says, path, site: at, intent: h } });
   }
   // a guest who said yes has it in writing, with the way out, and so has whoever was put on the list by somebody else
   async function welcome(x, email, site) {
@@ -118,6 +125,7 @@ module.exports = ({ q, pool, pub, born, leads, earns, forms = { anybody: async (
       const list = await homesOf(me, p, s); return list ? { ok: true, got: like(list, asks.city, asks.beds) } : { ok: true, wait: true };
     }
     if (one(body.website)) return { ok: true, sent: true };
+    if (body.do === 'talk' || body.do === 'read') { if (!talks) throw shut(); if (!speaks(from)) throw tooMany(); return body.do === 'read' ? talks.look(x, body.word) : as(PAGES[k][0], () => talks.talk(site, x, body)); }
     if (!sends(from) || !through(s.id)) throw tooMany();
     const day = zones.dayIn((await zones.now(q)).of(s.id)), named = await nameOf((await ids()).of[k]) || PAGES[k][0], written = work => as(PAGES[k][0], work), kind = await would(k), bring = more => written(() => leads.arrive(site, me, { space: s.handle, kind, from: named, ...more }));
     if (body.do === 'stop') {
@@ -125,8 +133,11 @@ module.exports = ({ q, pool, pub, born, leads, earns, forms = { anybody: async (
       await bring({ values: { email, details: says }, hears: { k: 'stop', words: says } });
       log('[pages] somebody asked @' + s.handle + ' for no more offers'); return { ok: true, stopped: true };
     }
+    const asksOne = body.do === 'ask', its = asksOne || k !== 'earn' ? await talksOn(x) : null; if (asksOne && (!its || k !== 'guestlist')) throw shut(); const talking = async got => (its ? (await talks.open(x, got) || {}).word : undefined);      // (asksOne: a question alone, with no yes to offers)
     const values = { name: one(v.name), email: one(v.email, 254), phone: one(v.phone, 60), place: one(v.place) }, words = String(v.details || '').slice(0, MOST.text), says = [], tree = await asked(k); let hears = null;
     if (!values.name) throw new pub.Say(Sx('SayWriteYourName', "Write your name")); if (!values.email && !values.phone) throw new pub.Say(Sx('SayWriteYourPhoneNumberOrYourEmailAddress', "Write your phone number or your email address"));
+    if (asksOne) { if (!words.trim()) throw new pub.Say(Sx('SayWriteWhatYouAreLookingFor', "Write what you are looking for")); const got = await bring({ values: { ...values, details: Sx('SayAskedOn0asc', "Asked on {}", named) }, day, again: Sx('SayAskedAgainOn22hv', "Asked again on {}", named) }); log('[pages] @' + s.handle + ': somebody asked on ' + k);
+      await told(x, got, 'ask').catch(e => log('[pages] nobody was told of it: ' + String(e && e.message).slice(0, 120))); const word = await talking(got); return { ...(await as(PAGES[k][0], () => talks.talk(site, x, { word, words }))), talk: word }; }
     if (k === 'join') { const days = (Array.isArray(body.days) ? body.days : []).map(d => one(d, 20)).filter(Boolean).slice(0, 7); if (days.length) says.push(Sx('SayCanWorkOn3a0l', "Can work on {}", days.join(', '))); }
     if (k === 'earn' && asks.city) { const list = await homesOf(me, p, s).catch(() => null); says.push(worked(list && like(list, asks.city, asks.beds), asks.city, asks.beds)); if (!values.place) values.place = asks.city; }
     if (k === 'guestlist') { if (!values.email) throw new pub.Say(Sx('SayWriteYourEmailAddress', "Write your email address")); if (body.yes !== true) throw new pub.Say(Sx('SayTickThatMayWriteToYou5bos', "Tick that {} may write to you", s.name)); hears = { k: 'yes', words: yesTo(s) }; }
@@ -134,7 +145,7 @@ module.exports = ({ q, pool, pub, born, leads, earns, forms = { anybody: async (
     const got = await bring({ values: { ...values, details: [...says, words].filter(Boolean).join('\n') }, day: k === 'guestlist' && !words.trim() ? '' : day, hears, again: Sx('SaySentAgainThrough22a5', "Sent again, through {}", named) }); log('[pages] @' + s.handle + ': one through ' + k + (got.had ? ', who is there already' : ''));
     await told(x, got).catch(e => log('[pages] nobody was told of it: ' + String(e && e.message).slice(0, 120)));
     if (hears && got.heard !== 'yes') await welcome(x, sitekey.email(values.email), site).catch(e => log('[pages] a guest was not written to: ' + String(e && e.message).replace(/\S+@\S+/g, '…').slice(0, 120)));
-    return { ok: true, sent: true };
+    const word = await talking(got); return { ok: true, sent: true, ...(word ? { talk: word } : {}) };
   }
 
   /* ---------- for whoever runs the space ---------- */
@@ -146,14 +157,14 @@ module.exports = ({ q, pool, pub, born, leads, earns, forms = { anybody: async (
     if (!its.length) return { ok: true, ready: true, spaces: [] };
     const open = new Set((await mench.links(q, { entity_in: Object.values(t.of), entity_type: INCLUDE, entity_out: its.map(s => s.id), alone: true }, 'l.entity_out')).map(l => N(l.entity_out))), many = new Map(); if (!low(want) && !open.size) for (const h of await homes(me).catch(() => [])) for (const id of h.at || []) many.set(N(id), (many.get(N(id)) || 0) + 1);
     const s = its.find(x => low(x.handle) === low(want)) || its.find(x => open.has(x.id)) || [...its].sort((a, b) => (many.get(b.id) || 0) - (many.get(a.id) || 0) || (many.size ? (b.id === N(site.id)) - (a.id === N(site.id)) || spaces.above(p, b.id).length - spaces.above(p, a.id).length : 0))[0], on = await opened(s.id), where = await postal(s.id), here = new Set(its.map(x => x.id)), hear = (await leads.listeners(me, s.id)).length, tells = await Promise.race([homesOf(me, p, s).catch(() => null), new Promise(done => setTimeout(done, SOON, null))]);      // (tells: what @Earn tells an owner today, so that whoever turns it on has read it; null while the bookings are still being read)
-    return { ok: true, ready: true, space: s.handle, spaces: its.map(x => ({ h: x.handle, name: x.name, deep: spaces.above(p, x.id).filter(id => here.has(id)).length })), address: where ? where.text : '', hear, pages: await Promise.all(Object.keys(PAGES).map(async k => ({ k, name: await nameOf(t.of[k]), on: !!on[k], says: (on[k] || {}).says || '', at: await addressOf(p, s, k, site), ...(k === 'earn' ? { tells: tells && table(tells) } : {}) }))) };
+    return { ok: true, ready: true, space: s.handle, spaces: its.map(x => ({ h: x.handle, name: x.name, deep: spaces.above(p, x.id).filter(id => here.has(id)).length })), address: where ? where.text : '', hear, pages: await Promise.all(Object.keys(PAGES).map(async k => ({ k, name: await nameOf(t.of[k]), on: !!on[k], says: (on[k] || {}).says || '', agents: talks && on[k] ? await talks.choices(me, s, t.of[k]).catch(() => []) : [], at: await addressOf(p, s, k, site), ...(k === 'earn' ? { tells: tells && table(tells) } : {}) }))) };
   }
   /** GET /api/people/pages?space=&list=1: whom an offer may go to, and what every one of them has to end with */
   async function list(site, me, want) {
     signedIn(me); const p = await spaces.now(), s = spaces.find(p, want), how = spaces.stand(p, me.id); if (!s || !how.opens.has(s.id)) throw new pub.Refuse(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
     const where = await postal(s.id), at = await addressOf(p, s, 'guestlist', site); return { ok: true, name: s.name, emails: (await leads.listeners(me, s.id)).map(x => x.email), ends: [s.name + (where ? ', ' + where.text : ''), Sx('SayYouGetThisEmailBecauseYouAskedForItAt0w4f', "You get this email because you asked for it at {}", at), Sx('SayToGetNoMoreOfThem1nir', "To get no more of them: {}", at + '?stop')].join('\n') };
   }
-  /** POST /api/people/pages: { space, page, on, says } and { space, address }, by whoever runs it */
+  /** POST /api/people/pages: { space, page, on, says }, { space, page, agent: the one that talks there, or '' } and { space, address }, by whoever runs it */
   async function set(site, me, body = {}) {
     signedIn(me); const p = await spaces.now(), s = spaces.find(p, body.space), t = await ids(); if (!s || !spaces.stand(p, me.id).runs.has(s.id)) throw new pub.Refuse(Sx('SayOnlyWhoeverRunsTheSpaceSaysThat', "Only whoever runs the {space} says that"));
     if (body.address !== undefined) {
@@ -162,10 +173,11 @@ module.exports = ({ q, pool, pub, born, leads, earns, forms = { anybody: async (
       return mine(site, me, s.handle);
     }
     const k = keyOf(body.page), had = k && (await opened(s.id))[k], says = one(body.says === undefined ? (had || {}).says : body.says, MOST.says); if (!k || !t.of[k]) throw shut();
+    if (body.agent !== undefined) { if (!talks || !had) throw shut(); await together(pool, run => talks.choose(run, site, me, s, t.of[k], body.agent)); log('[pages] member ' + me.id + (one(body.agent) ? ' lets ' + one(body.agent) + ' talk on ' : ' lets no agent talk on ') + k + ' for @' + s.handle); return mine(site, me, s.handle); }
     if (body.on && k === 'guestlist' && !((await postal(s.id)) || {}).text) throw new pub.Say(Sx('SayWriteThePostalAddressYouCanBeReachedAtFirst', "Write the postal address you can be reached at first"));
     if (body.on ? !had || had.says !== says : had) await together(pool, run => (body.on ? mench.write(run, site.id, me.id, INCLUDE, { entity_in: t.of[k], entity_out: s.id, value: says || undefined, replaces: had ? had.link : undefined }) : mench.takeBack(run, site.id, me.id, had.link)));
     log('[pages] member ' + me.id + ' turned ' + k + (body.on ? ' on' : ' off') + ' for @' + s.handle); return mine(site, me, s.handle);
   }
-  return { page, pitch, send, mine, list, set, opened };
+  return { page, pitch, send, mine, list, set, opened, said: lead => (talks ? talks.of(lead) : []) };
 };
 require('../numbers').live(module.exports, { PAGES, keyOf, money });
