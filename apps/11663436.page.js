@@ -19,7 +19,7 @@
   const dpCost = (list, by) => { const t = dpTimes(list.map(x => ({ ...x, set: undefined })), by), busy = t.reduce((sum, x) => sum + x.way + x.long, 0); return t.reduce((sum, x) => sum + x.late * (x.soon ? 30 : 10), 0) + busy * busy / 400; };
   const dpFirst = (a, b) => !!b.done - !!a.done || a.to - b.to || !!b.soon - !!a.soon || b.long - a.long || a.from - b.from;
   // one more, where it fits best, and of two places as good the later one: what has to be done first stays first. Nothing comes before what is begun or done already
-  function dpInto(list, x, by) { let best = null; for (let i = x.done ? 0 : list.filter(y => y.done).length; i <= (x.done ? list.filter(y => y.done).length : list.length); i++) { const now = [...list.slice(0, i), x, ...list.slice(i)], cost = dpCost(now, by); if (!best || cost < best.cost + 1e-9) best = { now, cost }; } return best; }
+  function dpInto(list, x, by) { const done = list.filter(y => y.done).length; let best = null; for (let i = x.done ? 0 : done; i <= (x.done ? done : list.length); i++) { const now = [...list.slice(0, i), x, ...list.slice(i)], cost = dpCost(now, by); if (!best || cost < best.cost + 1e-9) best = { now, cost }; } return best; }
   const dpOrder = (list, by) => [...list].sort(dpFirst).reduce((now, x) => dpInto(now, x, by).now, []);
   /* `has`: what each person keeps, Map(handle → stops); `free`: what is to be shared out; `who`: among whom. Each goes where it adds the least, and then each is tried once more with all the others in place. What somebody has already goes to another only
      where that saves enough (`by.saves`, of which a minute of a day of some three hours is one). Gives the same Map with all of them, each in order, and under '' what nobody may have */
@@ -39,10 +39,10 @@
   const dpFolk = () => new Map([...dpSpaces().flatMap(w => w.members), ...dpStops().flatMap(s => s.people)].map(u => [low(u.handle), u]));
   // one of them as the arithmetic has it. What two do together takes each half as long
   const dpStop = (s, h) => ({ s, id: s.task, from: dpMin(s.start) ?? decides('HourACleaningStarts') * 60, to: dpMin(s.due) ?? 1440, long: Math.round((s.minutes || decides('MinutesOfACleaning')) / Math.max(1, s.people.length)), at: s.at, place: s.place || s.home, soon: !!s.next, done: !dpOpen(s), can: (w => w && new Set(w.members.map(u => low(u.handle))))(dp.data.spaces.find(w => low(w.handle) === low(s.space))) || null,
-    set: h === undefined ? undefined : dpMin(Object.entries(s.planned).filter(([k]) => low(k) === h).map(e => e[1])[0]) ?? undefined });
+    set: h === undefined ? undefined : dpMin(Object.entries(s.planned).find(([k]) => low(k) === h)?.[1]) ?? undefined });
   // the day as it stands: Map(handle → their stops in order, with their times), and under '' what nobody has
   function dpStands() {
-    const by = dpBy(), days = new Map([['', dpStops().filter(s => !s.people.length).map(s => dpStop(s)).sort(dpFirst)]]); for (const h of dpFolk().keys()) { const list = dpStops().filter(s => s.people.some(u => low(u.handle) === h)).map(s => dpStop(s, h)); if (list.length) days.set(h, dpTimes(list.some(x => x.set !== undefined) ? list.sort((a, b) => (a.set ?? a.from) - (b.set ?? b.from)) : dpOrder(list, by), by)); }
+    const by = dpBy(), stops = dpStops(), days = new Map([['', stops.filter(s => !s.people.length).map(s => dpStop(s)).sort(dpFirst)]]); for (const h of dpFolk().keys()) { const list = stops.filter(s => s.people.some(u => low(u.handle) === h)).map(s => dpStop(s, h)); if (list.length) days.set(h, dpTimes(list.some(x => x.set !== undefined) ? list.sort((a, b) => (a.set ?? a.from) - (b.set ?? b.from)) : dpOrder(list, by), by)); }
     return days;
   }
   // ...and as it would be. What is begun or done, what two have, and what its reader may not give stays with whoever has it. Whoever does not work that day has nothing else: it goes to those who do
@@ -65,18 +65,19 @@
       + (chosen ? '<select class="field" data-dpgive="' + esc(s.task) + '" aria-label="' + esc(Tx('SayWhoHas7hxp', "Who has {}", s.home)) + '"><option value="">' + Hx('SayNobodyYet', "Nobody yet") + '</option>' + can.map(([k, u]) => '<option value="' + esc(k) + '"' + (k === h ? ' selected' : '') + '>' + esc(u.name) + '</option>').join('') + '</select>' : dpOpen(s) ? '' : '<span class="dpstate">' + esc(menuSay('TaskStatus', s.state)) + '</span>') + '</li>';
   }
   const dpAway = h => ((dp.data && dp.data.away) || []).some(x => low(x) === h), dpOff = () => Hx('SayOffThatDay7s93', "off that day");      // (Workload says who is)
+  const dpHomes = count => count === 1 ? Tx('Say1Home9e75', "1 home") : Tx('SayHomes9t0m', "{} homes", n(count));
   function dpPart(h, list, folk) {
-    const u = folk.get(h), busy = list.reduce((sum, x) => sum + x.long, 0), map = h && dpMap(list), homes = list.length === 1 ? Tx('Say1Home9e75', "1 home") : Tx('SayHomes9t0m', "{} homes", n(list.length));
+    const u = folk.get(h), busy = list.reduce((sum, x) => sum + x.long, 0), map = h && dpMap(list), homes = dpHomes(list.length);
     return '<section class="dpone' + (h ? '' : ' dpfree') + '"><header>' + (h ? avatar(u) : '') + '<div><h3>' + (h ? esc(u.name) : Hx('SayNobodyYet', "Nobody yet")) + '</h3><small>' + esc([homes, dpLong(busy), h ? Tx('SayTo22du', "{} to {}", dpHour(list[0].begin), dpHour(list[list.length - 1].end)) : ''].filter(Boolean).join(' · ')) + '</small>' + (dpAway(h) ? '<small class="dplate">' + icon('triangle-exclamation') + ' ' + dpOff() + '</small>' : '') + '</div>'
       + (map ? '<a class="btn small line" href="' + esc(map) + '" target="_blank" rel="noopener noreferrer">' + pic('DayPlan', 'arrow-right') + ' ' + Hx('SayDirections', "Directions") + '</a>' : '') + '</header><ul>' + list.map(x => dpRow(x, h, folk)).join('') + '</ul></section>';
   }
-  const dpSums = days => { const all = dpStops(), late = [...days].flatMap(([h, list]) => (h ? list.filter(x => dpOpen(x.s) && x.late && x.soon) : [])).length, free = (days.get('') || []).length, h = all.reduce((sum, s) => sum + (s.minutes || decides('MinutesOfACleaning')), 0); return [all.length === 1 ? Tx('Say1Home9e75', "1 home") : Tx('SayHomes9t0m', "{} homes", n(all.length)), dpLong(h), !free ? '' : free === 1 ? Tx('Say1HasNobodyYet164o', "1 has nobody yet") : Tx('SayHaveNobodyYet0tsz', "{} have nobody yet", n(free)), !late ? '' : late === 1 ? Tx('Say1IsDoneTooLate66gw', "1 is done too late") : Tx('SayAreDoneTooLate58m4', "{} are done too late", n(late))].filter(Boolean).join(' · '); };
+  const dpSums = days => { const all = dpStops(), late = [...days].flatMap(([h, list]) => (h ? list.filter(x => dpOpen(x.s) && x.late && x.soon) : [])).length, free = (days.get('') || []).length, h = all.reduce((sum, s) => sum + (s.minutes || decides('MinutesOfACleaning')), 0); return [dpHomes(all.length), dpLong(h), !free ? '' : free === 1 ? Tx('Say1HasNobodyYet164o', "1 has nobody yet") : Tx('SayHaveNobodyYet0tsz', "{} have nobody yet", n(free)), !late ? '' : late === 1 ? Tx('Say1IsDoneTooLate66gw', "1 is done too late") : Tx('SayAreDoneTooLate58m4', "{} are done too late", n(late))].filter(Boolean).join(' · '); };
   function dpMake(folk) {
     const m = dp.make; return '<section class="dpmake"><h3>' + Hx('SayWhoWorksThatDay9qr0', "Who works that day?") + '</h3><div class="dpwho" role="group">' + [...folk].map(([h, u]) => '<label><input type="checkbox" data-dpwho="' + esc(h) + '"' + (m.who.has(h) ? ' checked' : '') + '>' + avatar(u, 's') + '<span>' + esc(u.name) + (dpAway(h) ? ' <small>' + dpOff() + '</small>' : '') + '</span></label>').join('') + '</div>'
       + '<label class="saptick"><input type="checkbox" data-dpall' + (m.all ? ' checked' : '') + '> <span>' + Hx('SayMoveWhatSomebodyHasAlreadyAsWell', "Move what somebody has already as well") + '</span></label></section>';
   }
   function dpBar(days) {
-    const all = dpChanges(days), given = all.filter(c => !c.s.people.some(u => low(u.handle) === c.who)).length;
+    const all = dpChanges(days), given = all.filter(c => c.who && !c.s.people.some(u => low(u.handle) === c.who)).length;
     return '<div class="dpbar"><p>' + (!all.length ? Hx('SayThisIsHowItStandsAlready9icn', "This is how it stands already.") : (given ? (given === 1 ? Hx('Say1IsGivenToSomebodyWhoIsTold76ha', "1 is given to somebody, who is told.") : Hx('SayAreGivenToSomebodyAndEachOfThemIsTold5ey9', "{} are given to somebody, and each of them is told.", n(given))) + ' ' : '') + Hx('SayEachGetsAnHourToBegin8l6u', "Each gets an hour to begin.")) + '</p><button type="button" class="btn line" data-dpleave>' + Hx('SayLeaveItAsItIs', "Leave it as it is") + '</button><button type="button" class="btn" data-dpuse' + (all.length ? '' : ' disabled') + '>' + Hx('SayUseThisPlan', "Use this plan") + '</button></div>';
   }
   function dpBody() {
