@@ -32,7 +32,7 @@ module.exports = x => {
     q, now, ids, get: x.get, tasks: x.tasks, portfolio: x.portfolio, cleanings: x.cleanings, spaces: () => x.spaces.now(), tree: x.tree, room: () => null,
     /** what every case of a run goes by: the day it is, the site the company of the homes signs in at, and which entities are connections */
     async prepare(m) {
-      const { agents, sites } = await welcomes(), shape = await x.spaces.now(), at = await ids(['PMSConnections']), clock = await zones.now(q); m.today = zones.dayIn(clock.site); m.agents = agents; m.sites = sites;
+      const { agents, sites } = await welcomes(), shape = await x.spaces.now(), at = await ids(['PMSConnections']), clock = await zones.now(q); m.today = zones.dayIn(clock.site, now()); m.agents = agents; m.sites = sites;
       const mine = await x.spaces.of(m.me), own = sites.filter(s => shape.byId.has(N(s.id)) && mine.runs.has(N(s.id))); m.home = own.find(s => x.spaces.under(shape, N(s.id), true).length) || own[0] || sites[0] || await x.site(); m.host = m.home.host;
       m.conns = new Set((await mench.links(q, { entity_in: N(at.pmsconnections) || 0, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out')).map(l => N(l.entity_out)));
     },
