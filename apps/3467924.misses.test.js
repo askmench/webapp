@@ -1,6 +1,6 @@
 // Which AI models have stopped answering a member (apps/3467924.misses.js). Run: node apps/3467924.misses.test.js
 'use strict';
-const assert = require('assert'), { stopped, lately, since, among, dueAgain, AGAIN } = require('./3467924.misses');      // (two in a row, and a day: numbers.test.json)
+const assert = require('assert'), { stopped, lately, since, among, over, dueAgain, AGAIN } = require('./3467924.misses');      // (two in a row, and a day: numbers.test.json)
 const at = '2026-12-25T20:00:00Z', miss = (id, why = 'error', model = 'gpt-6', app = 1) => ({ id, app, model, why, at });
 const said = (...a) => stopped(...a).map(x => [x.app, x.model, x.why, x.times, x.first, x.last].join(' '));
 
@@ -28,5 +28,7 @@ assert.deepStrictEqual([since([]), since([miss(5)]), since([miss(5), miss(9), mi
 assert.deepStrictEqual(said([miss(5), miss(6, 'gone', 'a b', 2), miss(9), miss(10, 'gone', 'ab', 2)], [{ app: 2, model: 'a c', id: 20 }]), ['2 ab gone 2 10 10', '1 gpt-6 error 2 9 9']);
 const list = stopped([miss(5), miss(9), miss(6, 'key', 'x', 2), miss(8, 'key', 'y', 2)]);
 assert.strictEqual(among(list, 1, 'gpt-6').why, 'error'); assert.strictEqual(among(list, 1, 'gpt-7'), null); assert.strictEqual(among(list, '2', 'anything').why, 'key'); assert.strictEqual(among(null, 1, 'x'), null);
-const t = Date.parse(at); assert.strictEqual(dueAgain(list[0], t + 1000), false); assert.strictEqual(dueAgain(list[0], t + AGAIN), true); assert.strictEqual(dueAgain(null), true);
+// beside a connection it is said no more once its key has answered with another model: the connection works, though this model has not answered
+const t = Date.parse(at); assert.deepStrictEqual([over(list[0], '2026-12-31T20:00:00Z'), over(list[0], new Date(t)), over(list[0], '2026-12-20T20:00:00Z'), over(list[0], undefined), over(null, '2026-12-31T20:00:00Z')], [true, false, false, false, false]);
+assert.strictEqual(dueAgain(list[0], t + 1000), false); assert.strictEqual(dueAgain(list[0], t + AGAIN), true); assert.strictEqual(dueAgain(null), true);
 console.log('misses: all passed');

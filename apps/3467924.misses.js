@@ -2,8 +2,8 @@
 // Which AI models have stopped answering a member: the last two answers asked of one did not come, and nothing has come of it since. It is read from
 // Mench as it stands, and nothing is written to say so: each answer that did not come is a link (@FailedAnswer), each that came is an intent its
 // model wrote, and what puts a stop right is there too (a new key, a trial that was answered). Who asks:
-//   the member     is told once, by the miss that made it two (Messages), and beside the connection until it answers again (apps/3900164.aimodels.js, state).
-//                  One miss alone is said there too, as long as it is the last thing that came of the model (lately)
+//   the member     is told once, by the miss that made it two (Messages), and beside the connection until its key answers again, with whichever model: then the connection works (over; apps/3900164.aimodels.js, state).
+//                  One miss alone is said there too, as long as it is the last thing that came of the key (lately)
 //   a loop         leaves it out, asks another in its place where its writer lets one answer for another, and tries it again once a day (apps/3467924.js, wakeApps)
 //   Auto, and what stands in for another   choose among the others while there are any (apps/3467924.js, candidates)
 // What to do about each kind of trouble is the description of its entity under @AIAnswerTroubles.
@@ -40,7 +40,9 @@ const since = rows => { const by = new Map(); for (const r of rows) if (TROUBLES
   const seconds = [...by.values()].filter(ids => ids.length >= MISS.row).map(ids => ids.sort((a, b) => b - a)[MISS.row - 1]); return seconds.length ? Math.min(...seconds) : 0; };
 // the one of them that holds for this model of this app
 const among = (list, app, model) => (list || []).find(x => x.app === Number(app) && (!x.model || x.model === short(model))) || null;
+// whether its key has answered since, with whichever model. used: when it last did
+const over = (x, used) => !!x && !!used && new Date(used).getTime() > x.at;
 // whether a loop asks it all the same: a day has passed since it last failed
 const dueAgain = (x, now = Date.now()) => !x || now - x.at >= MISS.again;
 
-module.exports = live({ stopped, lately, since, among, dueAgain }, { get DAYS() { return MISS.days; }, get AGAIN() { return MISS.again; } });
+module.exports = live({ stopped, lately, since, among, over, dueAgain }, { get DAYS() { return MISS.days; }, get AGAIN() { return MISS.again; } });
