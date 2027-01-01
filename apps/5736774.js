@@ -145,7 +145,7 @@ module.exports = ({ listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu, CARD, C
       if (aiState) out.ai = aiState;
       out.social = around;
       if (people && people.human.has(Number(u.id))) out.person = true;
-      if (said && said.where.length) out.where = said.where; if (said && said.facts.length) out.facts = said.facts; if (said && said.others.length) out.others = { list: said.others, tab: ((await pageMenu.offers('entity')).find(e => e.id === LEGEND.followers) || { handle: '' }).handle };      // where it is, and what anybody may read of it
+      if (said && said.where.length) out.where = said.where; const called = async id => ((await pageMenu.offers('entity')).find(e => e.id === id) || { handle: '' }).handle; if (said && said.facts.length) { out.facts = said.facts; if (said.facts.some(f => f.n)) out.factsIn = await called(LEGEND.followings); } if (said && said.others.length) out.others = { list: said.others, tab: await called(LEGEND.followers) };      // where it is, and what anybody may read of it
       out.website = website || undefined;
       if (mine) out.linkValues = lv || undefined;
       if (isPms) out.pms = true;

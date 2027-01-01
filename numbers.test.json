@@ -580,6 +580,7 @@
  "DirectMessagesAtOnce": 40,
  "NamesFoundAtOnce": 30,
  "NamesOfAFact": 6,
+ "NamesOfItsOwnFact": 12,
  "RowsAtAGlance": 8,
  "WidthOfAPage": 1080,
  "WidthOfAWidePage": 1280,
