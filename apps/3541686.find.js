@@ -12,7 +12,7 @@
 const mench = require('../interactions'), listOrder = require('../listorder'), { SAYS } = require('../db/keep');
 const { INCLUDE, REPLY } = require('../ids');
 const N = Number, MOST = require('../numbers')({ read: 'MessagesASearchReads', typed: 'CharactersInASearchOfMessages' });
-const SHORT = 3, WORDS = 6, AROUND = 60;      // from how many letters on a word may be the beginning of another; how many words are looked for; and how much is shown before what was found
+const SHORT = 3, WORDS = 6, BEFORE = 16;      // from how many letters on a word may be the beginning of another; how many words are looked for; and how much is shown before what was found: a word or two, so that it stands in a narrow list too
 const plain = (/** @type {any} */ s) => /^[ -~]*$/.test(String(s));
 
 /** The words that are looked for, in small letters, each once, and none of one letter: an address and a number with a point in it are one word each, as they are in the index. Pure @param {any} typed @returns {string[]} */
@@ -28,13 +28,13 @@ function found(text, words) {
 }
 /** The part of a text in which these words stand, on one line, as the list shows it. Pure @param {string} text @param {string[]} words @param {number} most */
 function around(text, words, most) {
-  const t = String(text || '').replace(/\s+/g, ' ').trim(), at = Math.min(...(found(t, words) || words.map(w => t.toLowerCase().indexOf(w)).filter(i => i >= 0).concat(0))), from = at <= AROUND || t.length <= most ? 0 : t.lastIndexOf(' ', at - AROUND / 2) + 1;
+  const t = String(text || '').replace(/\s+/g, ' ').trim(), low = t.toLowerCase(), some = found(t, words) || words.map(w => low.indexOf(w)).filter(i => i >= 0), at = some.length ? Math.min(...some) : 0, word = t.indexOf(' ', at - BEFORE - 1) + 1, from = at <= BEFORE ? 0 : word && word <= at ? word : at - BEFORE;
   return (from ? '… ' : '') + t.slice(from, from + most) + (from + most < t.length ? ' …' : '');
 }
 /** The same as the index is asked, which keeps the sign of a number with it (+1 778…). Pure @param {string[]} words */
 const asked = words => words.map(w => { const as = (/** @type {string} */ x) => "'" + x + "'" + (begins(w) ? ':*' : ''); return /^\d+$/.test(w) ? '(' + [w, '+' + w, '-' + w].map(as).join(' | ') + ')' : as(w); }).join(' & ');
-// an intent of the member's own as somebody reads it: without what it references by number
-const bare = (/** @type {any} */ body) => String(body || '').replace(/[-+!?:;.,|=_~^*]?[@#]\d+/g, ' ');
+// an intent of the member's own as somebody reads it: without what it references by number, and without the lines in which an AI model's answer says what it took
+const bare = (/** @type {any} */ body) => String(body || '').replace(/^[ \t]*[-+!?:;.,|=_~^*]?[@#]\d+(?:[ \t]+[\d.,:%-]+)?[ \t]*$/gm, '').replace(/[-+!?:;.,|=_~^*]?[@#]\d+/g, ' ');
 
 /* q     the database        read(body)   a message a connection brought in, taken apart (3541686.js)        chats()  the chats of members (3541686.chats.js: messageSql, besideSql)        faces(ids)   what these entities are called */
 module.exports = (/** @type {any} */ { q, read, chats, faces }) => {

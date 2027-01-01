@@ -158,6 +158,8 @@ li.msg.flash .bubble { outline: 2px solid var(--ink); outline-offset: 2px; }
 .intools { display: flex; align-items: center; gap: 6px; padding: 8px 10px; }
 .intools > .btn { flex: none; } .intools > .tfind { flex: 1 1 0; min-width: 0; margin: 0; } .intools .tfind .field { padding-block: 5px; font-size: 14px; text-overflow: ellipsis; }
 @media (min-width: 691px) { .mcols:not(.f2) .intools { padding-right: 46px; } }      /* beside the button that folds the list */
+.intools { container: intools / inline-size; }
+@container intools (max-width: 290px) { .intools [data-inpanel] > span { display: none; } }      /* in a narrow list Filters is its sign alone, and the search has the room */
 .intools .btn { gap: 5px; }
 .intools .btn svg.ic { width: 13px; height: 13px; }
 .intools .btn[aria-pressed="true"], .intools .btn[aria-expanded="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
