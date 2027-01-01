@@ -490,13 +490,6 @@ module.exports = {
     // the email of somebody's day (apps/3904406.day.js)
     { intent: 'ChooseWhatMenchEmailsYou', was: 'Only a sign-in code always comes, because you asked for it.', now: 'Only a sign-in code always comes, because you asked for it.\n\nThere you can also ask for one email a day with what matters to you: what waits for your yes, who waits for an answer, your {tasks} of the day, your homes, and what those you follow wrote. It comes at the time you choose, uses no {AI model}, and stays away on a day with nothing to say.' },
     { intent: 'WriteALoopFromPlainWords', by: '', was: '"times": ""}', now: '"times": "", "starts": ""}' },
-    // no table is saved as a spreadsheet any more, and the intent that said how is no part of About
-    { intent: 'ReadEveryAnswerInOneSheet', was: '@sheet\n#SaveAnyTableAsASpreadsheet', now: '@sheet' },
-    { intent: 'LearnFromEveryRating', was: 'Choose the columns, press a heading to put it in another order, and download it for a spreadsheet.', now: 'Choose the columns, and press a heading to put it in another order.' },
-    { handle: 'LinesInATableOfAnAnswer', was: 'draw as a chart, or give to be saved as a spreadsheet.', now: 'draw as a chart.' },
-    { intent: 'ActThroughAConnection', by: '', was: 'or to follow from one month to the next, or a list they want as a file, put them', now: 'or to follow from one month to the next, put them' },
-    { intent: 'ActThroughAConnection', by: '', was: 'They see it as a chart, and save it as a spreadsheet with one press.', now: 'They see it as a chart.' },
-    { intent: 'AskAnAgentOrMakeOneOfYourOwn', was: 'and it draws them as a chart, with a button under it that saves them as a spreadsheet.', now: 'and it draws them as a chart.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
