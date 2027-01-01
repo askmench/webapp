@@ -27,6 +27,10 @@ test('what somebody wrote and wanted to look at again waits on its day, by its t
 test('two that cannot both hold wait for the one that does', async () => {
   const line = { kind: 'holds', link: 7, why: 'Four o\'clock, or three', at: now, two: [{ hashtag: 'Four' }, { hashtag: 'Three' }] }; assert.deepStrictEqual((await make({ clashes: async () => [line] }).of({}, { id: 1 })).waits.filter(x => x.kind === 'holds'), [line]);
 });
+test('what a loop asks for a yes or a no waits under the loop, and a run that did not do what they said is fine failed at nothing', async () => {
+  const its = [{ hashtag: 'Red', title: 'Shall it be red?', left: { kind: 'yesno' } }], r = await make({ questions: async () => [{ kind: 'yesno', intent: 4, who: 9, at: now, its }, { kind: 'yesno', who: 40, at: now - 1, its }, { kind: 'yesno', intent: 98, who: 9, at: now, its }], loops: async () => [{ intent: 4, at: now, state: 'trouble', said: 'asked for a person', fine: true }, { intent: 3, at: now, state: 'part', said: '13 of 61 pages' }] }).of({}, { id: 1 });
+  assert.deepStrictEqual(r.waits.filter(x => x.kind === 'yesno').map(x => [x.loop, x.intent && x.intent.title, x.who.name, x.its.length]), [[true, 'Every Monday', 'Sam', 1], [undefined, undefined, 'Sam', 1]]); assert.deepStrictEqual([r.failed.filter(x => x.kind === 'loop'), r.done.map(x => x.part)], [[], [true]]);
+});
 test('one that cannot be read leaves the others standing, and nobody else is told', async () => {
   logged = []; const r = await make({ acts: { waiting: async () => { throw new Error('the connection is gone'); } } }).of({}, { id: 1 });
   assert.ok(r.waits.length === 4 && r.now.length === 2 && /could not be read: the connection is gone/.test(logged[0]));

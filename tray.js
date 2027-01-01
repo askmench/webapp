@@ -47,6 +47,11 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // what waits for a yes or a no (apps/7756197.js, apps/3904406.run.js)
+    { handle: 'QuestionsShownAtOnce', name: 'Questions Shown at Once', cover: 'far fa-circle-question', under: [['LoopLimits', 61, '5']], bio: 'How many questions of one {loop} wait in {At Work} with a yes and a no at the same time. The next ones come once these are decided.' },
+    { handle: 'CharactersSaidWithAYesOrNo', name: 'Characters Said With a Yes or a No', cover: 'far fa-hashtag', under: [['LoopLimits', 62, '1000']], bio: 'How long the words may be that somebody adds to their yes or no.' },
+    { handle: 'DecisionsToldOfTheCode', name: 'Decisions Told of the Code', cover: 'far fa-hashtag', under: [['LoopLimits', 63, '40']], bio: 'How many of the questions its writer was asked {an AI model} is told, with what they said, when it reads a part of the code.' },
+    { handle: 'DaysBeforeALoopAsksIfItIsFine', name: 'Days Before {a Loop} Asks Whether It Is Fine', cover: 'far fa-calendar-check', under: [['LoopLimits', 64, '3']], bio: 'For how many days {a loop} does not do the same part of its work, run after run, before it asks its writer whether that is fine.' },
     // the status whose reservations somebody looks at in Payout Monitor (apps/5736774.keeps.js)
     { handle: 'PayoutStatusKept', name: 'My status in Payout Monitor', cover: 'far fa-circle-check', named: 'Reconciliation', under: [['PrivateValues']], bio: 'The status whose {reservations} you look at in Payout Monitor, such as Confirmed or Canceled, so that it opens on the same ones on every device.' },
     // how well each loop works (apps/3904406.js, apps/3904406.run.js)
@@ -299,6 +304,13 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhatItShows: 'the line of the privacy policy that says it, which the owner reads first (apps/3904406.shows.js)' },
   /** @type {any[]} */ changes: [
+    // an intent asks for a yes or a no too, and the model that reads the code asks so (apps/7756197.js, apps/3904406.codecheck.js)
+    { handle: 'YesOrNo', was: 'A task that names this on a line of its own asks one of them of each of its steps.', now: '{An intent} that names this on a line of its own asks one of them of whoever it is kept to, and waits in their {At Work}. {A task} that names it so asks one of each of its steps.' },
+    { intent: 'CheckAPartOfTheCode', by: '', was: 'A new one is read by a person first, so say it under left.', now: 'A new one is read by a person first, so say it under found.' },
+    { intent: 'CheckAPartOfTheCode', by: '', was: '"left": ["one line each: what only the owner can decide"]}', now: '"asks": [{"question": "the one thing that only the owner can decide, as a question that yes or no answers", "means": "what changes with a yes for the people who use the site, and what stays as it is with a no, in two short sentences"}]}' },
+    { intent: 'CheckAPartOfTheCode', by: '', was: 'where a rule would have it otherwise, say it under left.', now: 'where a rule would have it otherwise, ask.' },
+    { intent: 'CheckAPartOfTheCode', by: '', was: 'so say it under left. When in doubt, say it under found.', now: 'so say it under found. When in doubt, say it under found.' },
+    { intent: 'CheckAPartOfTheCode', by: '', was: 'With nothing to change, "changes" is an empty list.', now: 'Ask little: nearly always "asks" is an empty list. What the rules settle, and what is a matter of code, names, order, limits or safety, you decide by the rules yourself, the careful way, and say it under says or found. Ask only where two ways are both right and what somebody sees, pays or may do would differ. Ask for somebody who never saw the code: no name of a file, a function or a table. With a yes the change is made, with a no all stays as it is.\n{{if decided}}\nWhat the owner was asked before, and said. Do what they said yes to where it concerns this part, leave what they said no to, and ask none of it again, in other words neither:\n{{decided}}\n{{end}}\nWith nothing to change, "changes" is an empty list.' },
     // of two that cannot both hold, the words of one are put right where only a line of it is wrong (apps/7887041.page.js)
     { intent: 'SeeWhatWaitsForYou', was: 'and holds again once you take that off.', now: 'and holds again once you take that off. Where only a line of one is wrong, press Change it and put that line right.' },
     // what is still paid for a reservation that was canceled counts, by a skill (apps/7930782.match.js, stillOf), and the payouts of one status can be looked at alone

@@ -6,7 +6,7 @@ const parts = ['waits', 'messages', 'tasks', 'homes', 'news'].map(key => ({ key,
 is([since(1000), since(H), since(5 * H), since(30 * H), since(80 * H)], ['less than an hour', 'an hour', '5 hours', 'a day', '3 days']);
 
 const got = {
-  waits: { waits: [{}, {}] },
+  waits: { waits: [{}, { kind: 'yesno', its: [{ hashtag: 'Red', title: 'Shall it be red?' }] }] },
   messages: { matching: 7, threads: [{ tag: 'S1', title: 'Conversation with a guest', called: 'Mia [VIP]', listing: { name: 'R201' }, time: new Date(now - 50 * H).toISOString() }, { tag: '@Ana', title: 'Ana', time: new Date(now - H).toISOString() }, ...Array.from({ length: 5 }, (_, i) => ({ tag: 'S' + (i + 2), title: 'Guest ' + i, time: new Date(now).toISOString() }))] },
   tasks: [{ hashtag: 'Clean', title: 'Clean R201', forMe: true, due: '2026-12-31T16:00' }, { hashtag: 'Bill', title: 'Pay the bill', forMe: true, due: '2026-12-29' }, { hashtag: 'Later', title: 'Later', forMe: true, due: '2027-01-02' }, { hashtag: 'Done', title: 'Done', forMe: true, done: true, due: '2026-12-01' }, { hashtag: 'Theirs', title: 'Theirs', due: '2026-12-01' }],
   homes: { arrivals: [{}, {}], departures: [{}], needs: { cleans: 1, owed: 0 } },
@@ -14,7 +14,7 @@ const got = {
 };
 const m = compose({ parts, got, day: 'Thursday, December 31', x });
 is(m.title, 'Thursday, December 31: 2 for your yes, 7 conversations to answer, 2 tasks to do');
-is(m.words.split('\n'), ['## Part waits', '- [2 things wait for your yes](https://site.test/atwork)', '', '## Part messages', '- [Mia (VIP)](https://site.test/messages/S1), R201: waits for 2 days', '- [Ana](https://site.test/messages/@Ana): waits for an hour',
+is(m.words.split('\n'), ['## Part waits', '- [2 things wait for your yes](https://site.test/atwork)', '- [Shall it be red?](https://site.test/Red)', '', '## Part messages', '- [Mia (VIP)](https://site.test/messages/S1), R201: waits for 2 days', '- [Ana](https://site.test/messages/@Ana): waits for an hour',
   ...[0, 1, 2].map(i => '- [Guest ' + i + '](https://site.test/messages/S' + (i + 2) + '): waits for less than an hour'), '- [All 7](https://site.test/messages)', '', '## Part tasks', '- [Pay the bill](https://site.test/Bill): 2 days late', '- [Clean R201](https://site.test/Clean): due today', '',
   '## Part homes', '- [2 guests arrive, 1 leaves](https://site.test/today)', '- Cleanings to look at: 1', '', '## Part news', '- [Something new](https://site.test/New), Bo'], 'each part under its name, late work first, and what is older than the run before left out');
 const talks = { matching: 4, sources: [{ handle: '~people', own: true, pending: 1 }, { handle: '~ai', own: true, pending: 2 }, { handle: '~apps', own: true, pending: 1 }], threads: [{ tag: '@Loops', kind: 'apps', title: 'Loops', time: x.now }, { tag: '@Ana', kind: 'people', title: 'Ana' }, { tag: '@Claude', kind: 'ai', title: 'Claude' }] };

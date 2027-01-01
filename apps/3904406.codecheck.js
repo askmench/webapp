@@ -12,8 +12,10 @@
 //             tools/trial.js) and leaves on the branch those with which all of them pass; these are merged. Where the tests of the live code fail then and did not before, all of it is taken
 //             back. Pause the loop, or take that reference out, and nothing more goes live
 //   or not    without that reference nothing reaches the branch the site runs until its writer merges it, and while a pull request waits no model is asked. One that failed its tests is closed
-//   the log   each part is written up by the model as a reply to the loop, with what the question took. The view of the run says which parts were read, what was changed and where, and what was
-//             left to decide; a view of its own says what went live
+//   the log   each part is written up by the model as a reply to the loop, with what the question took. The view of the run says which parts were read, what was changed and where, what was asked
+//             and what was left out; a view of its own says what went live
+//   asks      what the rules do not settle and only the loop's writer can, the model asks: a question with a Yes and a No under what it wrote of that part (apps/7756197.js), which waits in their At Work.
+//             Each part after is read with what they said. A yes has the part it was asked of read again first, and the change made, by the same way as any other; nothing is asked twice
 // What the loop says: `@CodeCheck`, and on the same line how many parts a run reads (@PartsOfTheCodeReadInARun where it says none, @PartsOfTheCodeReadAtTheMost at the most). It names the
 // repository, or the GitHub connection where that reaches one repository, with Read and write. It may name an AI model; else the writer's default one answers.
 'use strict';
@@ -25,9 +27,9 @@ const { objectIn } = require('./5699954');
 const pub = require('../publish'), defaultBorn = require('../born');
 const { PmsError } = require('./43017');
 const Sx = require('../say');
-const skill = require('../skills').reads({ CheckAPartOfTheCode: { needs: 'path, part, parts, rules', holds: ['"says"', '"changes"', '"found"', '"left"'] }, LookTwiceAtAChangeToTheCode: { needs: 'path, says', holds: ['"wrong"', '"change"', '"why"'] } });
+const skill = require('../skills').reads({ CheckAPartOfTheCode: { needs: 'path, part, parts, rules, decided', holds: ['"says"', '"changes"', '"found"', '"asks"'] }, LookTwiceAtAChangeToTheCode: { needs: 'path, says', holds: ['"wrong"', '"change"', '"why"'] } });
 
-const READS = require('../numbers')({ part: 'CharactersOfCodeInOneQuestion', usual: 'PartsOfTheCodeReadInARun', most: 'PartsOfTheCodeReadAtTheMost', once: 'PartsOfTheCodeReadAtOnce', big: ['LargestFileOfCodeInMB', 1000000] });
+const READS = require('../numbers')({ part: 'CharactersOfCodeInOneQuestion', usual: 'PartsOfTheCodeReadInARun', most: 'PartsOfTheCodeReadAtTheMost', once: 'PartsOfTheCodeReadAtOnce', told: 'DecisionsToldOfTheCode', big: ['LargestFileOfCodeInMB', 1000000] });
 const N = Number, BRANCH = 'loop/code-', RULES = '#buildmenchbytheserules', HOUR = 3600000;
 // what is never read: tests, the schema and the tools, the site key and the keys members make (3901691), who may read and do what (10957: whom each thing of the site is open to), and the tray, which
 // every change may add to. Nor what a change that nobody has read could do most harm in, every file of it (`of`): passwords (5840354) and Mench for Chrome, which fills them in (7722704, extension/), a link that signs somebody
@@ -46,14 +48,15 @@ function cut(words) {
   for (const line of words.split('\n')) { if (size && size + line.length >= READS.part) end(); now.push(line); size += line.length + 1; if (size >= READS.part * 0.75 && sum(line) % 16 === 0) end(); }
   end(); return out;
 }
-// A model's answer as it is used, { says, changes, found, left }, or null where it cannot be read
+// A model's answer as it is used, { says, changes, found, asks: [{ title, text }] }, or null where it cannot be read. It asks one thing of a part at the most
 function answerOf(said) {
   const j = objectIn(said);
   if (!j || !Array.isArray(j.changes)) return null;
   const line = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 300), list = a => (Array.isArray(a) ? a : []).map(line).filter(Boolean).slice(0, 8);
   const changes = j.changes.filter(c => c && typeof c.path === 'string').map(c => typeof c.find === 'string' && typeof c.replace === 'string' ? { path: c.path, find: c.find, replace: c.replace }
     : typeof c.content === 'string' ? { path: c.path, content: c.content } : null).filter(Boolean);
-  return { says: line(j.says), changes, found: list(j.found), left: list(j.left) };
+  const asks = (Array.isArray(j.asks) ? j.asks : []).filter(a => a && typeof a === 'object').map(a => ({ title: line(a.question).slice(0, 200), text: line(a.means) })).filter(a => a.title).slice(0, 1);
+  return { says: line(j.says), changes, found: list(j.found), asks };
 }
 // A line as it stands among others in one sentence
 const bare = s => String(s || '').replace(/[.\s]+$/, '');
@@ -88,10 +91,10 @@ const beside = (changes, files) => changes.map((c, i) => { const n = (i + 1) + '
 // What a part is written up as, under the loop
 const writeUp = a => [a.says || Sx('SayNothingToChangeHere5czy', "Nothing to change here."),
   ...a.found.map(x => Sx('SayStillHeldInTheCode1yrd', "Still held in the code: {}", x)),
-  ...a.left.map(x => Sx('SayForYouToDecide0wqx', "For you to decide: {}", x)),
   a.changes.length ? Sx('SayFilesItWouldChange8ax1', "Files it would change: {}", [...new Set(a.changes.map(c => c.path))].join(', ')) : ''].filter(Boolean).join('\n');
 
-module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.now, types = () => pub.types(q) }) => {
+/* asks: what a loop asks its writer and what they said (apps/7756197.js) */
+module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.now, types = () => pub.types(q), asks = { under: async () => [], put: async () => '' } }) => {
   // The repository a loop names and a way to ask GitHub for it, through the connection of its writer that reaches it
   async function repositoryOf(me, loop) {
     const c = (await acts.named(me, loop.intent)).find(x => (x.acts || []).some(a => a.key === 'commit_changes'));
@@ -132,12 +135,16 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
   // whose work a commit is, at its foot: the loop, by its address. At GitHub @somebody is somebody else, so nobody is named there by a sign
   const ranBy = (site, loop) => Sx('SayRunByTheLoopOnMench6ipz', "Run by the {loop} {} on {Mench}", 'https://' + site.host + '/' + loop.hashtag);
   /* The parts of the code to be read now, `most` of them at the most. First those of a file that was not read whole yet, file by file; once there are none, the ones that changed since they were read, the longest
-     unread first. What a run read already before a restart cut it off (since its minute, `since`) counts. → { parts, words: path → the file whole } */
-  async function unread(client, full, files, loop, check, most, since) {
-    const had = new Map(), known = new Set(), first = [], later = [], words = new Map(); let lately = 0;
-    for (const l of await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: check, intent_in: loop.intent }, 'l.id, l.num, l.value, c.time', 'l.id')) {
-      had.set(l.value, { n: (had.get(l.value) || { n: 0 }).n + 1, last: N(l.id) }); known.add(l.value + ' ' + N(l.num)); if (new Date(l.time).getTime() >= since) lately++;
+     unread first. What a run read already before a restart cut it off (since its minute, `since`) counts. Before all of them the part each yes of the loop's writer is about, where it was not read since: `said`, what they were
+     asked and said. → { parts, words: path → the file whole, of: what was written of a part → its file } */
+  async function unread(client, full, files, loop, check, most, since, said = []) {
+    const had = new Map(), known = new Set(), first = [], later = [], words = new Map(), of = new Map(), read = await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: check, intent_in: loop.intent }, 'l.id, l.num, l.value, c.time, l.intent_out AS did', 'l.id'); let lately = 0;
+    for (const l of read) {
+      had.set(l.value, { n: (had.get(l.value) || { n: 0 }).n + 1, last: N(l.id) }); known.add(l.value + ' ' + N(l.num)); of.set(N(l.did), l); if (new Date(l.time).getTime() >= since) lately++;
     }
+    const again = []; for (const x of said.filter(x => x.say === 'yes').reverse()) { const was = of.get(x.up), f = was && files.get(was.value); if (!f || read.some(l => l.value === was.value && N(l.id) > x.link)) continue;
+      const whole = await client.blob(full, f.sha), all = whole === null ? [] : cut(whole), at = all.findIndex(t => sum(t) === N(was.num)), i = at < 0 ? all.findIndex(t => !known.has(was.value + ' ' + sum(t))) : at; if (i < 0 || again.some(u => u.path === was.value && u.part === i + 1)) continue;
+      again.push({ path: was.value, text: all[i], part: i + 1, of: all.length, mark: sum(all[i]), yes: x }); words.set(was.value, whole); }
     for (const [path, f] of codeOf(files)) {
       const whole = await client.blob(full, f.sha), all = whole === null ? [] : cut(whole), was = had.get(path) || { n: 0, last: 0 };
       const left = all.map((text, i) => ({ path, text, part: i + 1, of: all.length, mark: sum(text), last: was.last })).filter(u => !known.has(path + ' ' + u.mark));
@@ -145,8 +152,11 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
       (was.n < all.length ? first : later).push(...left);
       if (first.length >= most) break;
     }
-    return { parts: (first.length ? first : later.sort((a, b) => a.last - b.last)).slice(0, Math.max(0, (first.length ? most : Math.min(most, READS.usual)) - lately)), words };
+    const next = (first.length ? first : later.sort((a, b) => a.last - b.last)).filter(u => !again.some(x => x.path === u.path && x.part === u.part));
+    return { parts: [...again, ...next.slice(0, Math.max(0, (first.length ? most : Math.min(most, READS.usual)) - lately - again.length))], words, of: new Map([...of].map(([id, l]) => [id, l.value])) };
   }
+  // What the loop's writer was asked and said, as the model is told it: of this file first, then the newest
+  const decidedOf = (said, of, path) => { const here = said.filter(x => of.get(x.up) === path); return [...here, ...said.filter(x => !here.includes(x))].slice(0, READS.told).map(x => '- ' + x.title + ' ' + (!x.say ? Sx('SayNotAnsweredYet', "Not answered yet") : x.say === 'yes' ? Sx('SayYes', "Yes") : Sx('SayNo', "No")) + (x.words ? ': ' + bare(x.words) : '')).join('\n'); };
 
   // One run of the loop `loop` ({ intent, hashtag }), as its writer `me`, for the minute `since` → { found, trouble }
   async function loopRun(site, me, loop, since = now()) {
@@ -160,7 +170,7 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
     }
     const model = await modelOf(me, loop); if (!model) throw new pub.Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstTheCodeIs24ig', "connect {an AI model} with your own key first: the code is read with it")); const rules = await rulesOf(site, me);
     const [says] = await mench.links(q, { intent_in: loop.intent, entity_in: check, entity_out: mench.NONE, intent_out: mench.NONE }, 'value', 'id', 1);
-    const tree = await client.tree(full, await client.head(full, base)), { parts, words } = await unread(client, full, tree.files, loop, check, Math.min(READS.most, parseInt(says && says.value, 10) || READS.usual), since);
+    const said = await asks.under(me, loop.intent), tree = await client.tree(full, await client.head(full, base)), { parts, words, of } = await unread(client, full, tree.files, loop, check, Math.min(READS.most, parseInt(says && says.value, 10) || READS.usual), since, said);
     let files = words; if (parts.length && tree.files.has('tray.js')) files.set('tray.js', await client.blob(full, tree.files.get('tray.js').sha));      // path → its words, as they stand after the changes made so far
     const reply = (await types()).byId.get(ANSWERS[0]), mark = reply ? (reply.prefix || '') + reply.sign : '', [about] = await mench.entities(q, { id: check }, 'handle');
     // (as many answers as Mench lets a loop ask for, however many a member may ask for in an hour)
@@ -169,7 +179,7 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
     const read = async u => {
       let answer = null;
       try {
-        const made = await aside(Sx('SayTheCodeCheckOfPartOf0hdx', "The code check of {}, part {} of {}", u.path, u.part, u.of), skill('CheckAPartOfTheCode', { path: u.path, part: u.part, parts: u.of, rules }), u.text, said => { answer = answerOf(said); return answer ? writeUp(answer) : ''; });
+        const made = await aside(Sx('SayTheCodeCheckOfPartOf0hdx', "The code check of {}, part {} of {}", u.path, u.part, u.of), skill('CheckAPartOfTheCode', { path: u.path, part: u.part, parts: u.of, rules, decided: decidedOf(said, of, u.path) }), u.text, said => { answer = answerOf(said); return answer ? writeUp(answer) : ''; });
         await mench.write(q, site.id, me.id, LISTED, { entity_out: check, intent_out: made.id, intent_in: loop.intent, num: u.mark, value: u.path });
         const mine = answer.changes.filter(c => mayChange(c, u.path, tree.files)), out = { u, answer, made, says: bare(answer.says) || u.path, mine: [] };
         if (mine.length < answer.changes.length) trouble.push(Sx('SayAChangeToAnotherFileWasLeftOut03u0', "{}: a change to another file was left out", u.path));
@@ -177,7 +187,7 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
         const done = apply(files, mine);
         if (done.why) { trouble.push(done.why); return out; }
         if (!alone) return { ...out, mine };
-        if (mine.some(c => c.path === u.path) && guards(files.get(u.path)) !== guards(done.next.get(u.path))) { left.push(Sx('SayAChangeThatTouchesWhoMaySeeOrDoSomethingWasN3g9z', "a change that touches who may see or do something was not made: {} (#{})", out.says, made.hashtag)); return out; }
+        if (!u.yes && mine.some(c => c.path === u.path) && guards(files.get(u.path)) !== guards(done.next.get(u.path))) { left.push(Sx('SayAChangeThatTouchesWhoMaySeeOrDoSomethingWasN3g9z', "a change that touches who may see or do something was not made: {} (#{})", out.says, made.hashtag)); return out; }
         let wrong = null;
         await aside(Sx('SayASecondLookAtWhatWouldChangeInPartOf8t7i', "A second look at what would change in {}, part {} of {}", u.path, u.part, u.of), skill('LookTwiceAtAChangeToTheCode', { path: u.path, says: out.says }), beside(mine, files), said => { wrong = wrongIn(said); return wrong && (wrong.join('\n') || Sx('SayNothingIsWrongWithIt8f52', "Nothing is wrong with it.")); });
         if (wrong.length) { left.push(Sx('SayASecondLookLeftOutAChange027j', "a second look left out a change: {} ({})", out.says, wrong[0])); return out; }
@@ -187,13 +197,14 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
         return { u, why: e instanceof pub.Say ? e.message : Sx('SayItDidNotWorkThisTime8w9g', "it did not work this time") };
       }
     };
-    const branch = BRANCH + new Date(since).toISOString().slice(0, 16).replace(/\D/g, ''), answers = [];
+    const branch = BRANCH + new Date(since).toISOString().slice(0, 16).replace(/\D/g, ''), answers = [], asked = [];
     const signed = by => ({ signs: ranBy(site, loop) + (by ? '\nCo-Authored-By: ' + by + ' <noreply@' + site.host + '>' : '') });
     // a few parts at a time, and what each changes is committed at once, so a restart loses no more than the parts it cuts short. The first commit makes the branch; one that GitHub will not take leaves the others
     for (let i = 0; i < parts.length; i += READS.once) for (const a of await Promise.all(parts.slice(i, i + READS.once).map(read))) {
       answers.push(a);
       if (a.why) { trouble.push(Sx('SayWasNotChecked2oaq', "{} was not checked: {}", a.u.path, a.why)); continue; }
-      left.push(...a.answer.left.map(bare));
+      for (const x of a.answer.asks) if (await asks.put(site, me, { by: a.made.by.id, of: loop.intent, under: a.made.hashtag, title: x.title, text: x.text }).catch(e => { console.error('[loops] #' + loop.hashtag + ' could not ask its writer: ' + String(e && e.message).slice(0, 200)); return ''; })) asked.push(bare(x.title));
+      if (a.u.yes && !a.mine.length) left.push(Sx('SayNothingWasChangedForWhatYouSaidYesTo7ouu', "nothing was changed for what you said yes to, “{}”: {}", bare(a.u.yes.title), a.says));
       if (!a.mine.length) continue;
       const done = apply(files, a.mine);      // (as the files stand after the parts before it)
       if (done.why) { trouble.push(done.why); continue; }
@@ -208,7 +219,7 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
     // everything on the branch, what stood there before a restart as well, in one pull request
     const made = (await client.head(full, branch).catch(e => { if (e instanceof PmsError) return ''; throw e; })) ? ((await client.call('GET', rp + '/compare/' + base + '...' + branch)).commits || []).map(c => firstLine(c.commit && c.commit.message)) : [];
     if (made.length) {
-      const title = made.length === 1 ? made[0].slice(0, 120) : Sx('SayChangesOfTheDailyCheckOfTheCode67gt', "{} changes of the daily check of the code", made.length), body = [...made, ...left.map(x => Sx('SayForYouToDecide0wqx', "For you to decide: {}", x))].join('\n');
+      const title = made.length === 1 ? made[0].slice(0, 120) : Sx('SayChangesOfTheDailyCheckOfTheCode67gt', "{} changes of the daily check of the code", made.length), body = [...made, ...left].join('\n');
       const request = does('open_pull_request'), asked = await request.plan(client, { repository: full, from: branch, into: base, title, says: body }, signed()), out = await request.run(client, asked.with), pull = N(String(out.address || '').split('/').pop());
       if (alone && way && pull) await mench.write(q, site.id, me.id, LISTED, { entity_out: way, intent_out: loop.intent, num: pull });
       found.push(alone ? Sx('SayChangedTheCodeWhatPassesEveryTestGoesLiveByI7vck', "changed the code: {}. What passes every test goes live by itself: {}", title, out.address || out.said) : Sx('SayChangedTheCodeForYouToMerge8bfj', "changed the code, for you to merge: {} {}", title, out.address || out.said));
@@ -216,7 +227,7 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
     const done = answers.filter(a => a.answer);
     if (done.length > 6) found.push(Sx('SayReadPartsOfTheCodeFromTo36bx', "read {} parts of the code, from {} to {}", done.length, done[0].u.path, done[done.length - 1].u.path));
     else if (done.length) found.push(Sx('SayRead3pn4', "read {}", done.map(a => Sx('SayPartOf3t5e', "{}, part {} of {} (#{})", a.u.path, a.u.part, a.u.of, a.made.hashtag)).join(', ')));
-    found.push(...left.slice(0, 5).map(x => Sx('SayForYouToDecide0bax', "for you to decide: {}", x)));
+    found.push(...asked.slice(0, 5).map(x => Sx('SayAsksYouInAtWork7r4q', "asks you in {At Work}: {}", x)), ...left.slice(0, 5));
     return { found, trouble };
   }
 

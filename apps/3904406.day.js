@@ -3,7 +3,7 @@
 /* A loop that references @YourDay sends its writer one email at each run, and nobody else: what waits for them, and what is new to them. Each part is read from the app that keeps it, as the writer may read it. No AI model is asked, so it costs nothing.
 
      what it says   the parts that stand under @YourDaySays, in their order there, each a heading and at most @LinesOfAPartOfYourDay lines. One that has nothing to say is left out, and where none has, no email goes out
-       waits        how much waits for their word (At Work)
+       waits        how much waits for their word (At Work), and what asks them for a yes or a no, each by its words
        messages     the conversations with people that nobody has answered yet, the longest first (Messages). What an AI model or an app said waits for nobody
        tasks        their tasks that are late, or due today (Tasks)
        homes        who arrives and who leaves at the homes they look after, and what needs somebody there (Today)
@@ -19,7 +19,7 @@ const link = (says, to) => '[' + (plain(says) || to) + '](' + to + ')';
 const since = ms => (ms < 3600000 ? Sx('SayLessThanAnHour03hm', "less than an hour") : ms < 2 * 3600000 ? Sx('SayAnHour8bp8', "an hour") : ms < DAY ? Sx('SayHours4y4x', "{} hours", Math.floor(ms / 3600000)) : ms < 2 * DAY ? Sx('SayADay6lsc', "a day") : Sx('SayDays8xns', "{} days", Math.floor(ms / DAY)));
 /** The lines of each part, or null where it has nothing to say. `got`: what its app gave; `at`: the address of an app on this site, and what stands behind it @type {Record<string, (got: any, x: { at: (app: string, on?: string) => string, now: number, today: string, last: number, needs: any[] }) => { n: number, lines: string[], said?: string } | null>} */
 const PARTS = {
-  waits: (r, { at }) => { const n = ((r && r.waits) || []).length; return n ? { n, said: Sx('SayForYourYes4qwp', "{} for your yes", n), lines: [link(n === 1 ? Sx('Say1ThingWaitsForYourYes53nj', "1 thing waits for your yes") : Sx('SayThingsWaitForYourYes8qm0', "{} things wait for your yes", n), at('atwork'))] } : null; },
+  waits: (r, { at }) => { const all = (r && r.waits) || [], n = all.length, asks = all.filter(x => x.kind === 'yesno').flatMap(x => x.its).slice(0, SHOWS.lines); return n ? { n, said: Sx('SayForYourYes4qwp', "{} for your yes", n), lines: [link(n === 1 ? Sx('Say1ThingWaitsForYourYes53nj', "1 thing waits for your yes") : Sx('SayThingsWaitForYourYes8qm0', "{} things wait for your yes", n), at('atwork')), ...asks.map(x => link(x.title, at('', x.hashtag)))] } : null; },
   messages: (r, { at, now }) => { const itself = ['ai', 'apps'], n = N(r && r.matching) - ((r && r.sources) || []).filter(s => s.own && itself.includes(String(s.handle).slice(1))).reduce((t, s) => t + N(s.pending), 0); if (!(n > 0)) return null;
     return { n, said: n === 1 ? Sx('Say1ConversationToAnswer0x5h', "1 {conversation} to answer") : Sx('SayConversationsToAnswer6ljv', "{} {conversations} to answer", n), lines: [...(r.threads || []).filter(t => !itself.includes(t.kind)).slice(0, SHOWS.lines).map(t => link(t.called || t.title, at('messages', t.tag)) + (t.listing && t.listing.name ? ', ' + plain(t.listing.name, 60) : '') + (t.time ? ': ' + Sx('SayWaitsFor6m9u', "waits for {}", since(Math.max(0, now - Date.parse(t.time)))) : '')),
       ...(n > SHOWS.lines ? [link(Sx('SayAll2svz', "All {}", n), at('messages'))] : [])] }; },

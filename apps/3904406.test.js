@@ -61,6 +61,13 @@ test('how the runs of a loop went is counted by how each stands, and one that wa
   assert.deepStrictEqual([...loops.counted([1, 2, 3], rows)], [[1, { runs: 15, did: 3, part: 2, not: 1, none: 9 }], [2, { runs: 1, did: 0, part: 0, not: 1, none: 0 }], [3, { runs: 0, did: 0, part: 0, not: 0, none: 0 }]]);
 });
 
+test('a part of its work that a loop does not do run after run is known again by its words, whatever their numbers, and since when', () => {
+  const at = h => new Date(Date.UTC(2027, 0, 9, -h)).toISOString(), view = (h, state, said, more) => ({ at: at(h), state, said, ...more }), why = n => '13 of ' + n + ' pages read. Not done: Booking.com asked for a person ' + n + ' times';
+  assert.deepStrictEqual([loops.notDone(view(0, 'part', why(61))), loops.notDone(view(0, 'trouble', 'no key')), loops.notDone(view(0, 'found', 'all'))], ['Booking.com asked for a person 61 times', 'no key', '']);
+  const same = [view(1, 'open', 'updating'), view(2, 'part', why(61)), view(26, 'trouble', 'the server stopped', { cut: true }), view(27, 'part', why(60)), view(50, 'part', why(59)), view(74, 'found', 'all'), view(98, 'part', why(58))];
+  assert.deepStrictEqual(loops.undone(same), { n: 3, since: Date.parse(at(50)), why: 'Booking.com asked for a person 61 times' }); assert.strictEqual(loops.undone([view(0, 'found', 'all'), ...same]), null, 'its newest run did all of it'); assert.strictEqual(loops.undone([]), null);
+});
+
 test('a run that takes time is under way until every connection has said how it ended', () => {
   const run = { synced: [{ handle: 'GuestyCanada', started: true }, { handle: 'GuestyUSA', started: true }] };
   const first = loops.outcome(run);

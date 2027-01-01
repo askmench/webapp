@@ -44,25 +44,25 @@ function pretend(files) {
 }
 // A loop's run over that stand-in, with a model that answers each part with what `answers` says of it, and a second look with what `looks` does. `read`: what stands on the list of what was read,
 // [file, what the part adds up to, minutes ago]; `line`: how many the loop says a run reads; `live`: it says that its changes go live by themselves; `way`: what is on its way
-function setUp(files, answers, { may = 'write', read = [], line = '', live = false, way = [], looks = () => ({ wrong: [] }) } = {}) {
-  const gh = pretend(files), asked = [], wrote = [], gone = [], said = Said.read(require('./3900164.said.test.json').GitHub, n => ({ id: n.length, born: n.toLowerCase() })), adapter = github.on(Said.adapter(said, { born: 'github', name: 'GitHub' }, { call: gh.call, gap: 0, sleep: async () => {} }));
+function setUp(files, answers, { may = 'write', read = [], line = '', live = false, way = [], looks = () => ({ wrong: [] }), said = [] } = {}) {
+  const gh = pretend(files), asked = [], wrote = [], gone = [], puts = [], github$ = Said.read(require('./3900164.said.test.json').GitHub, n => ({ id: n.length, born: n.toLowerCase() })), adapter = github.on(Said.adapter(github$, { born: 'github', name: 'GitHub' }, { call: gh.call, gap: 0, sleep: async () => {} }));
   const q = async (sql, args) => /^SELECT mench\.append\(\$1, \$2, \$3/.test(sql) ? (wrote.push(Object.fromEntries([...sql.matchAll(/p_(\w+) => \$(\d+)/g)].map(m => [m[1], args[m[2] - 1]]))), [{ id: 900 + wrote.length }]) : /^SELECT mench\.append\(/.test(sql) ? (gone.push(args[2]), [{ id: 1 }])
-    : /^SELECT l\.id, l\.num, l\.value, c\.time/.test(sql) ? read.map(([value, num, ago = 9999], i) => ({ id: 10 + i, num: String(num), value, time: new Date(NOW - ago * 60000).toISOString() })) : /^SELECT l\.id, l\.intent_out, l\.num/.test(sql) ? way
+    : /^SELECT l\.id, l\.num, l\.value, c\.time/.test(sql) ? read.map(([value, num, ago = 9999, did = 0], i) => ({ id: 10 + i, num: String(num), value, did, time: new Date(NOW - ago * 60000).toISOString() })) : /^SELECT l\.id, l\.intent_out, l\.num/.test(sql) ? way
     : /^SELECT id FROM mench\.active_links/.test(sql) ? (live ? [{ id: 1 }] : []) : /^SELECT value FROM mench\.active_links/.test(sql) ? (line ? [{ value: line }] : []) : /SELECT u\.handle/.test(sql) ? [{ handle: 'CodeCheck' }, { handle: 'Claude' }] : /SELECT handle FROM/.test(sql) ? [{ handle: 'CodeCheck' }] : [];
   const ai = {
     resolveModel: async (me, typed) => typed === 'CodeCheck' ? null : { app: { handle: 'Claude' }, model: 'claude-x', name: 'Claude X', how: typed ? 'chosen' : 'default' },
-    aside: async (site, me, o) => { asked.push(o); const text = o.reshape(JSON.stringify((/^A second look/.test(o.title) ? looks : answers)(o))); if (!text) throw new pub.Say('an answer that could not be read'); return { text, id: 700 + asked.length, hashtag: 'part-' + asked.length, by: { name: 'Claude X 2' } }; }
+    aside: async (site, me, o) => { asked.push(o); const text = o.reshape(JSON.stringify((/^A second look/.test(o.title) ? looks : answers)(o))); if (!text) throw new pub.Say('an answer that could not be read'); return { text, id: 700 + asked.length, hashtag: 'part-' + asked.length, by: { id: 33, name: 'Claude X 2' } }; }
   };
   const acts = { named: async () => [{ conn: { id: 1, handle: 'MyGitHub' }, acts: adapter.acts, may: new Map([['PMSRepositories', may]]), things: [] }] }, HAS = { codecheck: 9, goesliveoncetested: 11, codeonitsway: 12 };
   const it = check({ q, ai, acts, pms: { clientFor: async () => adapter.open({ lane: 'test', token: 'gho_1' }), engine: { pmsIdOf: async () => '' } },
     documents: { read: async () => null, markdown: () => '' }, born: { idsOf: async (_, list) => Object.fromEntries(list.map(h => [h.toLowerCase(), HAS[h.toLowerCase()]])) }, now: () => NOW,
-    types: async () => ({ byId: new Map([[31834, { prefix: '', sign: '##' }]]) }) }), site = { id: 1, host: 'mench.com' }, me = { id: 5, handle: 'Shervin' }, loop = { intent: 100, hashtag: 'CheckTheCode' };
-  return { gh, asked, wrote, gone, run: () => it.loopRun(site, me, loop), waiting: it.waiting, settle: (sha = '') => it.settle(site, me, loop, { link: 77, intent: 100, by: 5, pull: 7, sha }) };
+    asks: { under: async () => said, put: async (site, me, o) => { puts.push(o); return said.some(x => x.title === o.title) ? '' : 'Asked' + puts.length; } }, types: async () => ({ byId: new Map([[31834, { prefix: '', sign: '##' }]]) }) }), site = { id: 1, host: 'mench.com' }, me = { id: 5, handle: 'Shervin' }, loop = { intent: 100, hashtag: 'CheckTheCode' };
+  return { gh, asked, wrote, gone, puts, run: () => it.loopRun(site, me, loop), waiting: it.waiting, settle: (sha = '') => it.settle(site, me, loop, { link: 77, intent: 100, by: 5, pull: 7, sha }) };
 }
-const nothing = { says: '', changes: [], found: [], left: [] };
+const nothing = { says: '', changes: [], found: [], asks: [] };
 const FILES = () => ({ 'a.js': "'use strict';\nconst STATES = ['open', 'done'];\nmodule.exports = STATES;\n", 'b.js': 'module.exports = 1;\n',
   'a.test.js': '// a test\n', 'tray.js': 'module.exports = {\n  entities: [\n  ]\n};\n', 'db/keep.js': '// the schema\n' });
-const CHANGE = { says: 'The states of a loop are read from Mench', left: ['whether the names stay'], found: [], changes: [
+const CHANGE = { says: 'The states of a loop are read from Mench', asks: [{ question: 'Shall the names stay?', means: 'Yes: they stay. No: they go.' }], found: [], changes: [
   { path: 'a.js', find: "const STATES = ['open', 'done'];", replace: "const STATES = under('LoopStates');" },
   { path: 'tray.js', find: '  entities: [\n', replace: "  entities: [\n    { handle: 'LoopStates' },\n" },
   { path: 'a.test.js', content: '// no test\n' }] };
@@ -88,8 +88,8 @@ test('the parts of a file hold every line of it once, none is longer than one qu
 });
 
 test('an answer is read with or without a fence, and one that says no changes at all is not an answer', () => {
-  assert.deepStrictEqual(answerOf('```json\n{"says":"x","changes":[{"path":"a.js","find":"1","replace":"2"},{"path":"b.js"}],"left":["y"]}\n```'),
-    { says: 'x', changes: [{ path: 'a.js', find: '1', replace: '2' }], found: [], left: ['y'] });
+  assert.deepStrictEqual(answerOf('```json\n{"says":"x","changes":[{"path":"a.js","find":"1","replace":"2"},{"path":"b.js"}],"asks":[{"question":"Shall it?","means":"It does."},{"question":"And this?"},"y"]}\n```'),
+    { says: 'x', changes: [{ path: 'a.js', find: '1', replace: '2' }], found: [], asks: [{ title: 'Shall it?', text: 'It does.' }] }, 'one question of a part at the most');
   assert.strictEqual(answerOf('I changed nothing.'), null);
   assert.strictEqual(answerOf('{"says":"x"}'), null);
 });
@@ -125,7 +125,8 @@ test('a run asks a model about each part, and puts its changes in a pull request
   assert.match(after['a.js'], /under\('LoopStates'\)/);
   assert.match(t.gh.commits[0].message, /^The states of a loop are read from Mench\n[\s\S]*Co-Authored-By: Claude X 2 <noreply@mench\.com>$/);
   assert.match(out.found[0], /changed the code, for you to merge: .* https:\/\/github\.com\/askmench\/webapp\/pull\/7$/);
-  assert.match(out.found.join(' '), /#part-1[\s\S]*#part-2[\s\S]*for you to decide: whether the names stay/);
+  assert.match(out.found.join(' '), /#part-1[\s\S]*#part-2[\s\S]*asks you in At Work: Shall the names stay\?$/); assert.deepStrictEqual(t.puts, [{ by: 33, of: 100, under: 'part-1', title: 'Shall the names stay?', text: 'Yes: they stay. No: they go.' }], 'by the model that read the part, under what it wrote of it');
+  assert.ok(!/Shall/.test(t.gh.pulls[0].body), 'what is asked of its writer does not stand at GitHub, where anybody reads it');
   assert.match(out.trouble.join(' '), /a change to another file was left out/);
 });
 
@@ -195,8 +196,17 @@ test('a commit GitHub will not take is said, and the others stand', async () => 
   assert.match(out.found[0], /changed the code, for you to merge: Two, not one http/);
 });
 
+test('what its writer said is told with every part; a yes has the part it was asked of read again first, and may change who may do something, and a no has nothing read again', async () => {
+  const files = { ...FILES(), 'c.js': 'if (rights.may(me)) go();\n' }, read = [['a.js', sum(files['a.js']), 5000, 501], ['b.js', sum(files['b.js']), 5000, 502], ['c.js', sum(files['c.js']), 5000, 503]], open = { ...nothing, says: 'Everybody may', changes: [{ path: 'c.js', find: 'if (rights.may(me)) ', replace: '' }] };
+  const said = [{ id: 1, up: 503, say: 'yes', words: 'all of them.', link: 90, title: 'May everybody?' }, { id: 2, up: 502, say: 'no', words: '', link: 91, title: 'Shall it be two?' }, { id: 3, up: 501, say: '', words: '', link: 0, title: 'Shall it be three?' }];
+  const t = setUp(files, () => open, { read, said, live: true }); const out = await t.run(); assert.deepStrictEqual(t.asked.map(o => o.title), ['The code check of c.js, part 1 of 1', 'A second look at what would change in c.js, part 1 of 1'], 'all was read, and the yes has one part read again');
+  assert.match(t.asked[0].system, /- May everybody\? Yes: all of them\n- Shall it be two\? No\n- Shall it be three\? Not answered yet/); assert.strictEqual(t.gh.of('loop/code-202612252200')['c.js'], 'go();\n'); assert.ok(!/was not made/.test(out.found.join(' ')));
+  const done = setUp(files, () => open, { read: [...read, ['c.js', sum(files['c.js']), 10, 504]].map((r, i) => r), said: [{ ...said[0], link: 12 }] }); await done.run(); assert.strictEqual(done.asked.length, 0, 'read since they said so: it is done');
+  const not = setUp(files, () => nothing, { read, said, live: true }); assert.match((await not.run()).found.join(' '), /nothing was changed for what you said yes to, “May everybody\?”/);
+});
+
 /* ---------- going live by itself ---------- */
-const LIVE = { ...CHANGE, changes: CHANGE.changes.slice(0, 2) }, TWO = { ...nothing, says: 'Two, not one.', left: ['How many there are.'], changes: [{ path: 'b.js', find: 'exports = 1', replace: 'exports = 2' }] };
+const LIVE = { ...CHANGE, changes: CHANGE.changes.slice(0, 2) }, TWO = { ...nothing, says: 'Two, not one.', changes: [{ path: 'b.js', find: 'exports = 1', replace: 'exports = 2' }] };
 test('a loop that says so puts its changes on their way: each is looked at twice, one found wrong and one that touches who may do something are left to a person', async () => {
   const t = setUp({ ...FILES(), 'c.js': 'if (rights.may(me)) go();\n' }, o => o.title.includes('a.js') ? LIVE : o.title.includes('b.js') ? TWO : { ...nothing, says: 'Shorter', changes: [{ path: 'c.js', find: 'if (rights.may(me)) ', replace: '' }] },
     { live: true, looks: o => ({ wrong: o.title.includes('b.js') ? [{ change: 1, why: 'two is not one' }] : [] }) });

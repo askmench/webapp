@@ -27,6 +27,7 @@
 // This file is the words and the states, with nothing of the server in it: server.js runs the loops.
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
+const W = require('./3904406.tiewords');
 
 // how a run stands, each by the handle its entity was born with; and, for a Mench that does not hold one of them, for the turns of a job and for older runs, the words that said so
 const { found, part, trouble, open, cut } = require('./3904406.menus').LoopViewKinds, STATES = { found, part, trouble, open, cut };
@@ -108,6 +109,15 @@ function read(value, state = '') {
   return as('found');
 }
 
+// What a view says was not done: all of it where nothing was done, else what stands after what was. And the same words as they are compared: what differs from one run to the next is mostly a number
+const notDone = v => { if (v.state !== 'part') return v.state === 'trouble' ? v.said : ''; const m = Sx('SayNotDone0hfn', "{}. Not done: {}", '\u0001', '\u0002'), mid = m.slice(m.indexOf('\u0001') + 1, m.indexOf('\u0002')), at = v.said.indexOf(mid); return at < 0 ? v.said : v.said.slice(at + mid.length); };
+const alike = said => W.asked(said);
+// How long a loop has not done the same part of its work, run after run, of its views, the newest first: { n: how many runs, since: the time of the first, why }, or null where its newest run did all of it
+function undone(views) {
+  const all = views.filter(v => v.state !== 'open' && !v.cut && !v.itself), why = all.length ? notDone(all[0]) : ''; if (!alike(why)) return null;
+  const end = all.findIndex(v => alike(notDone(v)) !== alike(why)), n = end < 0 ? all.length : end; return { n, since: new Date(all[n - 1].at).getTime(), why };
+}
+
 // How the runs of several loops went, counted: rows of { intent, value, state, n: how many say just that }. One that was cut off and made again counts by the run that was made again → Map(intent → { runs, did, part, not, none })
 const COUNTS = { found: 'did', part: 'part', trouble: 'not', none: 'none' };
 function counted(intents, rows) {
@@ -151,4 +161,4 @@ const about = app => [String(app), ...(WORKS_FOR[String(app).toLowerCase()] || [
 /** the same the other way: the apps whose work these entities do, by the handles all of them were born with @type {(births: string[]) => string[]} */
 const worksFor = births => { const of = new Set(births.map(b => b.toLowerCase())); return Object.keys(WORKS_FOR).filter(app => WORKS_FOR[app].some(b => of.has(b.toLowerCase()))); };
 
-module.exports = { STATES, SECONDS, CUT, STARTED, asWords, cutOff, leftCut, cutLate, restOf, cutOn, goesOn, soFar, isCut, isStarted, outcome, read, counted, about, worksFor };
+module.exports = { STATES, SECONDS, CUT, STARTED, asWords, cutOff, leftCut, cutLate, restOf, cutOn, goesOn, soFar, isCut, isStarted, outcome, read, counted, notDone, alike, undone, about, worksFor };

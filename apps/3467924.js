@@ -1779,7 +1779,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   }
   // What one use of an AI made and took, kept as an intent by the version that did it: its title, its words, what it is
   // (`refs`), who asked, the lines that limit it, and what it took on lines of their own, so it is counted as any answer
-  // is. { hashtag, id, by: { handle, name } }
+  // is. { hashtag, id, by: { id, handle, name } }
   async function kept(site, me, { app, h, model, got, title, body, refs = [], limits = [], more = [], language = 'en' }) {
     const m = await marks(), f = await fields(), by = await modelEntity(site, app, model, h.key), price = await priceOf(f, by.id);
     const took = got && got.used ? tally(f, { used: got.used, price }, []) : [];
@@ -1794,7 +1794,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     }
     log('[ai] @' + by.handle + ' made #' + done.hashtag + ' (' + refs.join(', ') + '), asked by member ' + me.id);
     const c = got && got.used ? costOf(price, got.used) : null, usd = f.usd && c !== null && price && N(price.currency) === N(f.usd.id);
-    return { hashtag: done.hashtag, id: N(done.id), by: { handle: by.handle, name: by.name || await titleOf(app, model).catch(() => '') || by.handle }, cost: usd ? c : undefined };      // (cost: in US dollars, where Mench prices the model in them)
+    return { hashtag: done.hashtag, id: N(done.id), by: { id: N(by.id), handle: by.handle, name: by.name || await titleOf(app, model).catch(() => '') || by.handle }, cost: usd ? c : undefined };      // (cost: in US dollars, where Mench prices the model in them)
   }
 
   /* Something written down from what the web says now, for a member who asked for it, by a model of theirs that looks things up, or, where nothing has to be (`web`), by the same one without: how an
