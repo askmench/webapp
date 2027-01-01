@@ -1258,8 +1258,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       const pmsId = await engine.pmsIdOf(conn.id, 'Listings', u.id);
       if (!pmsId) continue;
       const { kinds } = await lastKinds(at, conn), client = await clientOf({ id: conn.site }, { id: conn.creator }, at, conn), ctx = await ctxOf(conn, client, kinds);
-      const g = await conn.pms.adapter.audit.Listings(client, ctx, pmsId), map = await engine.customMap(conn.id, 'ListingCustomFields');
-      const held = await engine.valuesOf(conn.id, u.id, map.fields.map(f => f.entity.id)), byId = new Map(map.fields.map(f => [String(f.id), f]));
+      const g = await conn.pms.adapter.audit.Listings(client, ctx, pmsId), fields = (await Promise.all(M.CUSTOM.Listings.map(ck => engine.customMap(conn.id, ck)))).flatMap(x => x.fields);
+      const held = await engine.valuesOf(conn.id, u.id, fields.map(f => f.entity.id)), byId = new Map(fields.map(f => [String(f.id), f]));
       const api = new Map(((g.api || {}).rows || []).map(x => [x.id, x])), doc = new Map(((g.doc || {}).rows || []).map(x => [x.id, x])), defs = new Map(((g.defs || {}).rows || []).map(x => [String(x.id), x]));
       const rows = [...new Set([...byId.keys(), ...api.keys(), ...doc.keys()])].map(id => {
         const f = byId.get(id), d = defs.get(id), a = api.get(id), l = doc.get(id);
@@ -2569,7 +2569,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     if (!held.size) return 0;                                  // nothing brought in yet: the import's to do
     const client = await clientOf({ id: conn.site }, me, at, conn), ctx = await ctxOf(conn, client, kinds), E = await engine.ids();
     const fid = new Map(M.keysOf('Listings').filter(k => !M.partKeys('Listings').has(k)).map(k => [k, N(E.field.get(k))]).filter(x => x[1]));
-    const marks = kinds.some(k => k.born === 'ListingCustomFields') ? await engine.customEntities(conn.id, 'ListingCustomFields') : new Map();
+    const marks = new Map(); for (const ck of M.CUSTOM.Listings) if (kinds.some(k => k.born === ck)) for (const [id, u] of await engine.customEntities(conn.id, ck)) marks.set(id, u);
     // its tags, amenities, channels and types, its owners and its multi-unit
     const apart = await engine.placesOf(conn.id, 'Listings', kinds.map(k => k.born));
     const changed = [], why = new Map(), said = k => why.set(k, (why.get(k) || 0) + 1), which = [], homes = [];
@@ -2616,7 +2616,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   }
   // A record read on its own that holds a value in a field its connection has not met (its operator added the field at the PMS
   // since the fields were last read): the fields are read first, one request, so the value has an entity to be written from. Else such a value would be passed over, and the record's fingerprint would say it had been written (apps/3900164.pmsimport.js, print).
-  // An id the PMS does not define for this kind (a booking's field that sits on a listing) is asked about once while the server runs.
+  // An id the PMS defines for none of the kinds such a record may hold is asked about once while the server runs.
   function again(connId, item, wait) {
     const line = hookLine.get(connId) || { items: new Map(), busy: false }; hookLine.set(connId, line);
     const key = item.born + ':' + (item.id || JSON.stringify(item.hint || {})), next = { ...item, tries: (item.tries || 0) + 1 };
@@ -2666,22 +2666,24 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   }
   const notFields = new Map();
   async function fieldsFirst(at, conn, me, client, ctx, kinds, born, recs) {
-    const ck = M.CUSTOM[born], dk = ck && conn.pms.adapter.kinds.find(k => k.born === ck);
-    if (!dk || !dk.pull || !dk.shape || !kinds.some(k => k.born === ck)) return;
-    const seen = [...new Set(recs.flatMap(r => (r && r.custom) || []).filter(x => x && sayValue(x.value) !== '').map(x => String(x.id)))];
+    const its = (M.CUSTOM[born] || []).map(ck => ({ ck, dk: conn.pms.adapter.kinds.find(k => k.born === ck) })).filter(({ ck, dk }) => dk && dk.pull && dk.shape && kinds.some(k => k.born === ck));
+    const seen = its.length ? [...new Set(recs.flatMap(r => (r && r.custom) || []).filter(x => x && sayValue(x.value) !== '').map(x => String(x.id)))] : [];
     if (!seen.length) return;
-    const known = await engine.customIds(conn.id, ck), key = conn.id + ':' + ck, skip = notFields.get(key) || new Set();
-    const news = seen.filter(id => !(known && known.has(id)) && !skip.has(id));
+    const known = new Set((await Promise.all(its.map(x => engine.customIds(conn.id, x.ck)))).flatMap(x => [...(x || [])])), key = conn.id + ':' + born, skip = notFields.get(key) || new Set();
+    const news = seen.filter(id => !known.has(id) && !skip.has(id)), met = new Set();
     if (!news.length) return;
-    const defs = [];
-    for await (const page of dk.pull(client, ctx)) for (const raw of page || []) { const d = dk.shape(raw, ctx); if (d) defs.push(d); }
-    const defined = new Set(defs.map(d => String(d.id)));
-    for (const id of news) if (!defined.has(id)) skip.add(id);
+    for (const { ck, dk } of its) {
+      const defs = [];
+      for await (const page of dk.pull(client, ctx)) for (const raw of page || []) { const d = dk.shape(raw, ctx); if (d) defs.push(d); }
+      const defined = new Set(defs.map(d => String(d.id))), mine = news.filter(id => defined.has(id));
+      if (!mine.length) continue;
+      for (const id of mine) met.add(id);
+      const res = await writeOne(at, conn, me, ck, defs, kinds);
+      log('[pms] one ' + born + ' of connection ' + conn.id + ' held a value in a field not read yet: its ' + ck + ' were read first, ' + res.interactions + ' interactions');
+    }
+    for (const id of news) if (!met.has(id)) skip.add(id);
     if (notFields.size > 500) notFields.clear();
     notFields.set(key, skip);
-    if (!news.some(id => defined.has(id))) return;
-    const res = await writeOne(at, conn, me, ck, defs, kinds);
-    log('[pms] one ' + born + ' of connection ' + conn.id + ' held a value in a field not read yet: its ' + ck + ' were read first, ' + res.interactions + ' interactions');
   }
   async function readOne(connId, item) {
     const at = await ids(), conn = await connById(at, connId);

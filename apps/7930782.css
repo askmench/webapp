@@ -7,7 +7,7 @@
 .rn .rnbh .fpill { min-height: 32px; color: var(--ink); }
 .rnbh .fpill > :is(svg, i) { width: 13px; height: 13px; margin-right: 5px; font-size: 13px; fill: var(--muted); color: var(--muted); }
 .rnlk { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
-.rnlk:hover { text-decoration: underline; text-underline-offset: 3px; }
+.rnlk:is(:hover, .u) { text-decoration: underline; text-underline-offset: 3px; }
 .rnlk.late, .rnl .late { color: var(--red); }
 .rnby.pfchips { gap: 6px; padding: 0; }
 .rnst { display: grid; gap: 9px; padding: 14px 16px 12px; border: 1px solid var(--line); border-radius: 12px; }

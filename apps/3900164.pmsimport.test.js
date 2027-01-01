@@ -124,7 +124,7 @@ const drain = async gen => { const out = []; for await (const rows of gen) out.p
     const both = [{ fieldId: 'a', key: 'Door code', object: 'listing' }, { fieldId: 'b', key: 'Guest birthday', object: 'reservation' }, { fieldId: 'c', key: 'Old one' }];
     const asked = async born => { const out = []; for await (const page of kindOf(g, born).pull({ get: async () => both }, { account: { id: 'acc' } })) out.push(...page.map(cf)); return out.map(x => x.id); };
     assert.deepStrictEqual([await asked('ListingCustomFields'), await asked('ReservationCustomFields')], [['a', 'c'], ['b']]);
-    assert.deepStrictEqual(M.CUSTOM, { Listings: 'ListingCustomFields', Reservations: 'ReservationCustomFields' });
+    assert.deepStrictEqual(M.CUSTOM, { Listings: ['ListingCustomFields', 'ReservationCustomFields'], Reservations: ['ReservationCustomFields'] }, 'a listing may hold what its bookings begin with');
     assert.ok(M.ORDER.indexOf('ReservationCustomFields') < M.ORDER.indexOf('Reservations'));
     assert.deepStrictEqual([kindOf(g, 'ListingTags').shape(' VIP '), kindOf(g, 'ListingTags').shape(''), kindOf(g, 'Amenities').shape({ name: 'Gym', group: 'Wellness' }).name, kindOf(g, 'Channels').shape({ _id: 'i1', platform: 'homeaway2' }).name, kindOf(g, 'Channels').shape({ _id: 'i2', platform: 'manual' }).name],
       [{ id: 'VIP', name: 'VIP' }, null, 'Gym', 'Vrbo', 'Manual']);

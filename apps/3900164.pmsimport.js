@@ -478,14 +478,14 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
      field of any connection is mapped to, or an entity of its own. */
   const TYPE_OF = new Map(Object.entries(M.TYPE).map(([k, v]) => [N(v), k]));
   const marksOf = (list, connId) => mench.links(q, { with: { u: 'entity_out' }, entity_in: list, entity_creator: connId, entity_type: INCLUDE, alone: true }, `l.id AS link, l.entity_out AS id, l.value, u.handle, u.name, coalesce(u.cover, '') AS cover`, 'l.id');
-  // the records of the kind a field kind's values are held on, that this connection brought in, as SQL taking $2 (the connection), $3 (Include), $4 (the kind's list)
-  const OBJECTS = `SELECT k.entity_out FROM mench.active_links k WHERE k.entity_in = $4 AND k.entity_creator = $2 AND k.entity_type = $3 AND k.entity_out IS NOT NULL AND ${LIVE('k')}`;
+  // the records of the kinds a field kind's values are held on, that this connection brought in, as SQL taking $2 (the connection), $3 (Include), $4 (the lists of those kinds)
+  const OBJECTS = `SELECT k.entity_out FROM mench.active_links k WHERE k.entity_in = ANY($4::bigint[]) AND k.entity_creator = $2 AND k.entity_type = $3 AND k.entity_out IS NOT NULL AND ${LIVE('k')}`;
   async function customMap(connId, born) {
     const at = await ids(), spec = M.KINDS[born], list = at.kind.get(born), objKind = spec && spec.of ? at.kind.get(spec.of) : 0;
     if (!spec || spec.as !== 'field' || !list) return { fields: [], shared: [], choices: [] };
     const marks = await marksOf(list, connId), entities = [...new Set(marks.map(r => N(r.id)))];
     const counts = new Map(entities.length && objKind ? (await q(`SELECT l.entity_in AS id, count(*)::int AS n FROM mench.active_links l WHERE l.entity_in = ANY($1::bigint[]) AND l.entity_creator = $2 AND l.entity_type = $3 AND l.value IS NOT NULL AND ${LIVE('l')}
-      AND l.entity_out IN (${OBJECTS}) GROUP BY 1`, [entities, connId, INCLUDE, objKind])).map(r => [N(r.id), N(r.n)]) : []);
+      AND l.entity_out IN (${OBJECTS}) GROUP BY 1`, [entities, connId, INCLUDE, [objKind]])).map(r => [N(r.id), N(r.n)]) : []);
     const types = new Map(entities.length ? (await mench.links(q, { entity_out: entities, entity_in: [...TYPE_OF.keys()], entity_type: INCLUDE, alone: true }, 'l.entity_out AS id, l.entity_in AS t')).map(r => [N(r.id), TYPE_OF.get(N(r.t))]) : []);
     const shared = entities.length ? await mench.links(q, { entity_in: list, entity_out: entities, entity_creator: { not: connId }, entity_type: INCLUDE, alone: true }, 'l.entity_out AS id, l.entity_creator AS conn, l.value', 'l.id') : [];
     const choices = await mench.links(q, { with: { u: 'entity_out' }, entity_in: list, entity_type: INCLUDE, alone: true }, `DISTINCT u.id, u.handle, u.name, coalesce(u.cover, '') AS cover`);
@@ -612,11 +612,11 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       await addMany(run, site, by, [gone(N(mark.link))]);
       await addMany(run, site, conn, [link(list, target, m.id + '\n' + (m.name || name))]);
     });
-    // the values: this connection's records of the kind, a few hundred at a time
-    let moved = 0;
+    // the values: of this connection's records of the kind, and of those that may hold them too, a few hundred at a time
+    let moved = 0; const on = [spec.of, spec.also].map(k => N(at.kind.get(k))).filter(Boolean);
     for (;;) {
       const vals = await q(`SELECT l.id, l.entity_out, l.value FROM mench.active_links l WHERE l.entity_in = $1 AND l.entity_creator = $2 AND l.entity_type = $3 AND l.value IS NOT NULL AND ${LIVE('l')} AND l.entity_out IN (${OBJECTS}) ORDER BY l.id LIMIT 250`,
-        [from, conn, INCLUDE, objKind]);
+        [from, conn, INCLUDE, on]);
       if (!vals.length) break;
       await write(run => addMany(run, site, conn, vals.flatMap(v => [gone(N(v.id)), link(target, N(v.entity_out), v.value)])));
       moved += vals.length;
@@ -673,13 +673,14 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     if (c.booked.size > 200000) c.booked.clear();
     return out;
   }
-  // what a record says in the fields an operator added: the values of a listing's fields on a listing, of a booking's on a booking, each where its kind is read
-  const customs = (c, born, rec) => { const k = M.CUSTOM[born]; return !k || c.left.has(k) || !c.at.kind.get(k) ? [] : (rec.custom || []); };
+  // The fields an operator added whose values a record of this kind may hold (M.CUSTOM), of the kinds of them that are read, in one: { byId, ids }, as customOf has them; null where none is read. And what a record says in them
+  const customKinds = (c, born) => (M.CUSTOM[born] || []).filter(k => !c.left.has(k) && c.at.kind.get(k)), customs = (c, born, rec) => (customKinds(c, born).length ? rec.custom || [] : []);
+  async function customsOf(c, born) { const all = await Promise.all(customKinds(c, born).map(k => customOf(c, k))); return all.length < 2 ? all[0] || null : { byId: new Map(all.flatMap(f => [...f.byId])), ids: new Set(all.flatMap(f => [...f.ids])) }; }
   // A record's fingerprint: what is written of it, and nothing else. A value in a field the connection has not mapped (one its
-  // operator added at the PMS since the fields were last read, or a booking's field that sits on a listing) is not written, so it
+  // operator added at the PMS since the fields were last read) is not written, so it
   // is not counted either. Counted, it would leave a listing read in that gap with a fingerprint that holds the value while
   // Mench does not: every later read would find it "the same", and the value would never arrive. `cf`: the connection's fields
-  // of this kind (customOf), or null where they are not read.
+  // a record of this kind may hold (customsOf), or null where they are not read.
   // `rec.resting`: what was written until it was found to say nothing new (a date nothing reads, what the bookings say already). It is not written any more,
   // and a record written with it stands as it is until something else about it changes: then it is written anew, and that is taken back.
   const print = (c, born, rec, s, cf = null) => hash(JSON.stringify([Object.entries(rec.fields || {}).map(([k, v]) => [k, say(v)]).filter(x => x[1] !== '').sort(),
@@ -695,7 +696,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       const norm = key === 'Email' ? sitekey.email(text) : key === 'Phone' ? sitekey.phone(text) : null;
       out.push({ a: f, b: obj, text, n: norm ? sitekey.blind(c.k, f, norm) : null });
     }
-    if (customs(c, born, rec).length) { const cf = await customOf(c, M.CUSTOM[born]); for (const x of customs(c, born, rec)) { const f = cf.byId.get(String(x.id)), text = say(x.value); if (f && text !== '') out.push({ a: f, b: obj, text }); } }
+    if (customs(c, born, rec).length) { const cf = await customsOf(c, born); for (const x of customs(c, born, rec)) { const f = cf.byId.get(String(x.id)), text = say(x.value); if (f && text !== '') out.push({ a: f, b: obj, text }); } }
     for (const list of Object.values(s.opt)) for (const o of list) out.push({ a: o, b: obj });
     for (const [target, list] of Object.entries(s.rel)) if (M.KINDS[target].as !== 'intent') for (const t of list) out.push(spec.rel[target].over ? { a: obj, b: t } : { a: t, b: obj });
     return out;
@@ -733,7 +734,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     for (const target of Object.keys(spec.rel || {})) await (M.KINDS[target].as === 'intent' ? intentsOf(c, target) : identOf(c, target));
     const parted = M.partKeys(born), fieldIds = new Set(M.keysOf(born).filter(k => !parted.has(k)).map(k => c.at.field.get(k)).filter(Boolean));      // what a part of this kind writes (a listing's license) is left to that part
     const size = Math.max(1, batch), touched = new Set();
-    const ck = M.CUSTOM[born], cf = ck && !c.left.has(ck) && c.at.kind.get(ck) ? await customOf(c, ck) : null;
+    const cf = await customsOf(c, born);
     // the values Mench holds, by this connection, in the mapped fields of the records of one page: { object → { field entity →
     // [text] } } (a listing is checked in every field it holds: there are few, and they are what Genie acts on. The other kinds
     // are checked in their custom fields)
@@ -798,12 +799,12 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
               // what this connection holds on the object now: a value that reads the same is kept, the rest of this kind's is replaced or taken back
               const now = await mench.links(run, { entity_creator: c.by, entity_type: INCLUDE, entity_in: mench.SOME, entity_out: mench.SOME, alone: true, if: '(l.entity_out = :obj OR l.entity_in = :obj)', given: { obj } }, 'l.id, l.entity_in, l.entity_out, l.value', 'l.id');
               if (c.kin.length) for (const l of await mench.links(run, { entity_out: obj, entity_in: c.at.field.get('DeletedAt') || 0, entity_creator: c.kin, entity_type: INCLUDE, alone: true }, 'l.id', 'l.id')) rows.push(gone(N(l.id)));      // an earlier connection to this account marked it as deleted
-              const cf = t.rec.custom && M.CUSTOM[born] && c.at.kind.get(M.CUSTOM[born]) ? await customOf(c, M.CUSTOM[born]) : null, keep = new Set(), kindIds = new Set(c.at.kind.values()), saysOf = l => (l.value ? N(l.entity_in) : c.at.lists.fieldOf(l.entity_in));      // (saysOf: the field a link says, its word or what stands under an entity of its list; 0 for any other)
+              const cf = t.rec.custom ? await customsOf(c, born) : null, keep = new Set(), kindIds = new Set(c.at.kind.values()), saysOf = l => (l.value ? N(l.entity_in) : c.at.lists.fieldOf(l.entity_in));      // (saysOf: the field a link says, its word or what stands under an entity of its list; 0 for any other)
               // one entity under two records (a guest who is also an owner): what this record does not say is left to the other
               const shared = !!t.same || now.filter(l => N(l.entity_out) === obj && kindIds.has(N(l.entity_in))).length > 1, says = new Set(want.filter(w => w.f || w.text !== undefined).map(w => w.f || w.a));
               const mine = l => {                              // is this link one this kind's record speaks for?
                 const a = N(l.entity_in), b = N(l.entity_out);
-                if (b === obj && (fieldIds.has(a) || fieldIds.has(saysOf(l)) || a === N(c.at.field.get('DeletedAt')) || (cf && !c.left.has(cf.born) && cf.ids.has(a)))) return true;      // (its app gives it again: the mark that said it had gone goes, whatever its kind)
+                if (b === obj && (fieldIds.has(a) || fieldIds.has(saysOf(l)) || a === N(c.at.field.get('DeletedAt')) || (cf && cf.ids.has(a)))) return true;      // (its app gives it again: the mark that said it had gone goes, whatever its kind)
                 if (b === obj) for (const key of Object.keys(t.rec.options || {})) { const o = c.left.has(key) ? null : c.opts.get(key); if (o && o.ids.has(a)) return true; }
                 if (!l.value) for (const [target, r] of Object.entries(spec.rel || {}).filter(([t]) => M.KINDS[t].as !== 'intent')) { const all = c.ident.get(target).all; if (r.over ? (a === obj && all.has(b)) : (b === obj && all.has(a) && a !== kindId)) return true; }
                 return false;

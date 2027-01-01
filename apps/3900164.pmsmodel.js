@@ -55,9 +55,10 @@ const NEW = {
 const KINDS = {
   PMSAccount: { as: 'self', profiles: ['PMSAccountProfile'], title: ['AccountName'] },
   // the fields an operator added in their PMS, two kinds of them: on a listing, and on a booking. `of`: the kind whose
-  // records hold their values
+  // records hold their values, and `also` one whose records may hold them too: what a booking's field says on a listing is what the
+  // bookings of that listing begin with
   ListingCustomFields: { as: 'field', of: 'Listings', prefix: 'CustomField', about: () => Sx('SayAFieldAnOperatorAddedToListingsInTheirPMS47e3', "A field an operator added to {listings} in their {PMS}.") },
-  ReservationCustomFields: { as: 'field', of: 'Reservations', prefix: 'ReservationField', about: () => Sx('SayAFieldAnOperatorAddedToReservationsInTheirPM041k', "A field an operator added to {reservations} in their {PMS}.") },
+  ReservationCustomFields: { as: 'field', of: 'Reservations', also: 'Listings', prefix: 'ReservationField', about: () => Sx('SayAFieldAnOperatorAddedToReservationsInTheirPM041k', "A field an operator added to {reservations} in their {PMS}.") },
   ListingTags: { as: 'option', choice: 'ListingTags' },
   Amenities: { as: 'option', choice: 'Amenities' },
   Channels: { as: 'option', choice: 'Channels' },
@@ -201,8 +202,8 @@ const partKeys = kind => new Set(Object.values(KINDS).filter(k => k.as === 'part
 // one while the other is booked. By the handles of the entities that name them (the list @ListingLinks): one of these is what the link between the two says in its value
 const TIES = ['MirrorPricing', 'CalendarSync'];
 
-// the field kind whose fields a record kind carries the values of: { Listings: 'ListingCustomFields', Reservations: 'ReservationCustomFields' }
-const CUSTOM = Object.fromEntries(Object.entries(KINDS).filter(([, k]) => k.as === 'field' && k.of).map(([born, k]) => [k.of, born]));
+// the field kinds whose fields a record kind may carry the values of: { Listings: ['ListingCustomFields', 'ReservationCustomFields'], Reservations: ['ReservationCustomFields'] }
+/** @type {Record<string, string[]>} */ const CUSTOM = {}; for (const [born, k] of Object.entries(KINDS)) if (k.as === 'field') for (const of of [k.of, k.also]) if (of) (CUSTOM[of] = CUSTOM[of] || []).push(born);
 // The ways somebody writes that are no booking site, as a message of a service says it (`way`), each by the entity it is. A thread of a kind with a `way` comes by nothing else; any other stands on @MessagesChannels
 // for each its other side wrote by (3900164.pmsimport.js, thread)
 const WAYS = { email: 'WrittenByEmail', sms: 'WrittenByText', whatsapp: 'Whatsapp' };

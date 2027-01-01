@@ -6,7 +6,8 @@
    The money comes from the connections that bring in @PMSTransactions: a spreadsheet at Google Drive (apps/20144.js), a bank through Plaid (apps/7930792.js), the payments guests made through Stripe
    (apps/20326.js). When it is due, and where it comes in, is said by rules, each an intent that references @PayoutRules (apps/7949897.rules.js), whose terms are the entities of @PayoutTerms: so many days after it was booked,
    after check-in or after check-out. A rule may ask what a field says that an operator added to the reservations in their PMS (@CustomFieldPaymentsByBookingReceived = Yes); where the reservation says nothing its listing is
-   asked, then the building it is a unit of. The rules that name no space hold for everybody. One a space says itself, its payment policy, holds for the listings its connections bring in, and comes before those (`rulesOf`). Who
+   asked, which holds what its reservations begin with, then the building it is a unit of. One may be for the reservations on a listing where they wait for a home (@WaitingListings), and one may say that no payout comes
+   (@NoPayoutComes), from a day on: what one of a stay that ended without a home would have brought is nothing anybody owes. The rules that name no space hold for everybody. One a space says itself, its payment policy, holds for the listings its connections bring in, and comes before those (`rulesOf`). Who
    paid a deposit is said by the skill #KnowWhatABankStatementSays (apps/7930782.words.js).
 
    On Mench, each an Include link of the member who did it:
@@ -16,7 +17,7 @@
                                            No amount is on it: what is tied together is weighed as Mench has it now, so a payout that changes since shows
      @ReconcileSettled -> a reservation    settled without a transaction, with the reason as its value
      @TransactionSetAside -> a transaction it is for no reservation, with the reason
-     @ReconcileSince -> a connection       from which day on the stays it brought in are reconciled. Where nobody says it, from the first day there is money on file
+     @ReconcileSince -> a connection       from which day on the stays it brought in are counted, here and wherever a payout is told of. Where nobody says it, from the first day there is money on file
                                            (these three stand under @PrivateValues: no list or search shows them)
 
    A stay is counted among the reconciled once its money should have come through a source that is connected, in days that source has money for. Over the lists stands what is still to come (`overview`), which needs no
@@ -42,14 +43,14 @@ const idsIn = s => String(s || '').toUpperCase().match(/[A-Z0-9][A-Z0-9-]{5,}/g)
    Stripe, { loop, space } (20326.disputes.js) */
 module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, asking = {}, disputed = async () => undefined, spaces = require('../spaces'), log = () => {} }) => {
   async function ids() {
-    const at = await born.idsOf(q, ['PayoutRules', 'PMSNights', 'ReconcileSettled', 'TransactionSetAside', 'ReconcileSince', ...listed('ReconciledBy').map(x => x[1]), ...listed('PayoutTerms').map(x => x[1])]), of = h => N(at[low(h)]) || 0;
-    const out = { rules: of('PayoutRules'), nights: of('PMSNights'), settled: of('ReconcileSettled'), aside: of('TransactionSetAside'), since: of('ReconcileSince'), way: Object.fromEntries(listed('ReconciledBy').map(([k, h]) => [k, '@' + of(h)])), terms: listed('PayoutTerms').map(([k, h]) => [of(h), k]).filter(x => x[0]) };
+    const at = await born.idsOf(q, ['PayoutRules', 'PMSNights', 'WaitingListings', 'ReconcileSettled', 'TransactionSetAside', 'ReconcileSince', ...listed('ReconciledBy').map(x => x[1]), ...listed('PayoutTerms').map(x => x[1])]), of = h => N(at[low(h)]) || 0;
+    const out = { rules: of('PayoutRules'), nights: of('PMSNights'), waits: of('WaitingListings'), settled: of('ReconcileSettled'), aside: of('TransactionSetAside'), since: of('ReconcileSince'), way: Object.fromEntries(listed('ReconciledBy').map(([k, h]) => [k, '@' + of(h)])), terms: listed('PayoutTerms').map(([k, h]) => [of(h), k]).filter(x => x[0]) };
     return out.rules && out.settled && out.aside && out.since && Object.values(out.way).every(v => v !== '@0') ? { ...out, ways: new Map(Object.entries(out.way).map(([k, v]) => [v, k])) } : null;
   }
   const signedIn = me => { if (!me || me.viaKey) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
 
   // the payout rules there are, as the arithmetic reads them, each with the spaces it is of. `channels`: every channel, by its entity, with the key apps/3900264.bookings.js knows it by (apps/3900176.js)
-  const terms = async (at, channels) => (await rules.read(q, { of: at.rules, when: new Map([[at.nights, 'nights']]), words: await portfolio.ownFields(), does: new Map([...at.terms, ...[...channels].map(([id, c]) => [id, 'ch ' + c.key])]), by: await byWhom(), spaces })).filter(r => !r.odd.length).map(M.ruleOf);
+  const terms = async (at, channels) => (await rules.read(q, { of: at.rules, when: new Map([[at.nights, 'nights']]), words: await portfolio.ownFields(), does: new Map([...at.terms, [at.waits, 'waits'], ...[...channels].map(([id, c]) => [id, 'ch ' + c.key])]), by: await byWhom(), spaces })).filter(r => !r.odd.length).map(M.ruleOf);
   // The spaces a listing is of, the nearest first (the ones its connections are shared with, then those above them), and its rules, as groups, of which the first that says something of a stay is gone by: those of these spaces,
   // in that order, then those that hold for everybody. `conns`: the connections that bring it in
   function rulesOf(said, held) {
@@ -59,14 +60,14 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
   /** For Today (apps/7970729.js): the keys of the channels whose guests pay the host themselves: a payout rule says that their money comes through Stripe, and none that it comes into the bank. Every other channel was paid by its guest and
       pays the host later, and of one no rule names nobody knows @param {Map<number, { key: string }>} channels */
   async function direct(channels) {
-    const at = await ids(), said = at ? (await terms(at, channels)).filter(r => !r.spaces.length) : [], by = (/** @type {string} */ via) => new Set(said.filter(r => r.via.includes(via)).flatMap(r => [...r.ch])), bank = by('bank'); return new Set([...by('stripe')].filter(k => !bank.has(k)));
+    const at = await ids(), said = at ? (await terms(at, channels)).filter(r => !r.spaces.length && !r.never) : [], by = (/** @type {string} */ via) => new Set(said.filter(r => r.via.includes(via)).flatMap(r => [...r.ch])), bank = by('bank'); return new Set([...by('stripe')].filter(k => !bank.has(k)));
   }
 
   /* Everything this member looks after, weighed: { any, today, stays, pays, ties, apart, settled, aside, rules, sources, ways, since, own, tags, ids, homes }; null while it is still being read. `since`: the first day that is
      counted, `own` where a member said it. Where nobody did and nothing is connected it is the first day of this year, and that of the last one for as long as what is still owed is looked for in it (SAYS.days). `old`: the
      first day what is still owed is looked for at all, before the days the overview is of. `ids`: the entities of the tags and of the channels, by their names. `chs`: what each channel is called, by its entity. `homes`: what each listing is called, by its handle.
-     A stay: { id, h, code, l (its listing), ch, name, a, z, due, fee, says (what its own fields say, where a rule asks for one), terms, by (the day its money should have come), is: 'done' | 'open' | 'coming' | 'before' |
-     'nowhere', state } */
+     A stay: { id, h, code, l (its listing), ch, name, a, z, due, fee, says (what its own fields say, where a rule asks for one), waits (it is on a listing where reservations wait for a home), terms, never (from which day on
+     nothing is to come of it, and by which rule), by (the day its money should have come), is: 'done' | 'open' | 'coming' | 'before' | 'nowhere' | 'never', state } */
   async function read(me, at, { wait } = {}) {
     const [got, conns] = await Promise.all([portfolio.takings(me, [at.settled, at.aside], [...at.ways.keys()], { wait }), pms.overview(me, { of: 'PMSTransactions' })]);
     if (!got || got.none || !got.any) return got && { none: !!got.none, any: false };
@@ -75,7 +76,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
     const by = new Map(got.listings.map(l => [l.id, l])), codes = new Map(); for (const l of got.listings) { if (l.up) l.over = (by.get(l.up) || {}).h; Object.assign(l, of([...new Set((got.keepers.get(l.id) || []).map(id => from.get(N(id))).filter(Boolean))])); }
     const say = (f, ...ids) => { for (const id of ids) { const v = id && says.get(id) && says.get(id).get(f); if (v) return v; } };
     const places = new Map(got.listings.map(l => [low(line(l.t)), l.id]));
-    const stays = got.stays.map(s => { const l = by.get(s.on), a = dayNo(s.a), z = Math.max(a + 1, dayNo(s.z)), x = { ...s, l, up: l.up || 0, name: s.ch, ch: s.key, a, z, b: Math.min(dayNo(s.b), a), nights: z - a, got: 0 }; if (fields.length) x.says = Object.fromEntries(fields.map(f => ['field ' + f, say(f, s.id, s.on, l.up)])); x.terms = []; for (const some of l.rules) { x.terms = M.termsFor(x, some, rules.holds); if (x.terms.length) break; } for (const c of idsIn(s.code)) codes.set(c, [...(codes.get(c) || []), s.id]); return x; });
+    const stays = got.stays.map(s => { const l = by.get(s.on), a = dayNo(s.a), z = Math.max(a + 1, dayNo(s.z)), x = { ...s, l, up: l.up || 0, name: s.ch, ch: s.key, a, z, b: Math.min(dayNo(s.b), a), nights: z - a, got: 0, waits: got.waiting.has(s.on) }; if (fields.length) x.says = Object.fromEntries(fields.map(f => ['field ' + f, say(f, s.id, s.on, l.up)])); x.terms = []; for (const some of l.rules) { x.terms = M.termsFor(x, some, rules.holds); if (x.terms.length) break; } x.never = M.neverOf(x, l.rules.flat(), rules.holds); for (const c of idsIn(s.code)) codes.set(c, [...(codes.get(c) || []), s.id]); return x; });
     const stripe = c => !!(c && c.app && low(c.app.born) === 'stripe'), pays = got.came.map(p => {
       const c = from.get(p.from), via = stripe(c) ? 'stripe' : 'bank', who = via === 'stripe' ? null : bank.payer(p.text, p.details, p.category), of = who && got.channels.get(who.id);
       return { ...p, conn: c, via, date: p.day, day: dayNo(p.day), who: of ? of.key : '', payer: who ? who.name : '', on: places.get(low(line(p.place))) || 0, names: [...new Set([p.code, p.text, p.details].flatMap(idsIn).flatMap(x => codes.get(x) || []))] };
@@ -87,7 +88,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
     for (const s of stays) {
       const own = ways.size ? s.terms.filter(t => ways.has(t.via)) : s.terms, st = stands.stays.get(s.id); s.state = st || null; s.by = own.length ? Math.max(...own.map(t => t.to)) : null; s.sent = own.length ? Math.min(...own.map(t => t.sent)) : s.a;
       const covered = ways.size ? own.every(t => t.sent >= first[t.via]) : s.a >= (since || year); s.counts = s.by !== null && s.by <= today && covered && (!since || s.a >= since);
-      s.is = settled.has(s.id) || (st && st.state === 'done') ? 'done' : s.by === null ? 'nowhere' : s.by > today ? 'coming' : s.counts ? 'open' : 'before';
+      s.is = settled.has(s.id) || (st && st.state === 'done') ? 'done' : B.never(s, today) ? 'never' : s.by === null ? 'nowhere' : s.by > today ? 'coming' : s.counts ? 'open' : 'before'; if (s.is === 'never') s.counts = false;
     }
     for (const s of stays) if (settled.has(s.id)) s.note = String(settled.get(s.id).value || '');
     for (const p of pays) { const st = stands.pays.get(p.id); p.state = aside.has(p.id) ? 'aside' : st ? st.state : 'open'; p.over = st ? st.over : 0; p.stays = st ? st.stays : []; }
@@ -125,8 +126,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
   async function overview(all, f = {}) {
     const stays = all.stays.filter(s => !s.l.off), from = dayIn(f.from), days = f.days === 'all' ? 'all' : Math.min(9999, Math.round(N(f.days))) || SAYS.days, by = await rates.of([...new Set(stays.map(s => s.cur))]);
     const seen = B.overview(stays, { today: all.today, days, from, to: from && dayIn(f.to), since: all.own, old: all.old, tag: nameOf(all.ids.tag, f.tag), by: nameOf(all.ids.by, f.by), tagsOf: s => [...(all.tags.get(s.on) || []), ...(all.tags.get(s.up) || [])], worth: c => (by.get(c) || {}).worth || 0, most: SAYS.rows, parts: SAYS.parts, soon: SAYS.soon, overdue: overdue() });
-    const { before, ...board } = seen.board, dates = x => ({ from: dayOf(x.from), to: x.to ? dayOf(x.to) : '' }), known = (list, ids) => list.map(x => ({ id: ids.get(low(x.name)), ...x }));
-    return { ...seen, worth: by, board: { ...board, ...dates(board), before: { ...before, ...dates(before) }, days: from ? '' : String(days), usual: String(SAYS.days), tags: known(board.tags, all.ids.tag), channels: known(board.channels, all.ids.by) } };
+    const { before, none, ...board } = seen.board, dates = x => ({ from: dayOf(x.from), to: x.to ? dayOf(x.to) : '' }), known = (list, ids) => list.map(x => ({ id: ids.get(low(x.name)), ...x }));
+    return { ...seen, worth: by, board: { ...board, ...dates(board), before: { ...before, ...dates(before) }, none: none.map(({ rule, ...x }) => ({ h: rule, title: (all.rules.find(r => r.h === rule) || { title: '' }).title, ...x })), days: from ? '' : String(days), usual: String(SAYS.days), since: all.own ? dayOf(all.own) : '', tags: known(board.tags, all.ids.tag), channels: known(board.channels, all.ids.by) } };
   }
   // What the reservations ahead bring in, of a guest who is staying now or still to arrive, by currency and by channel (tally, apps/7930776.js): as many of them as the overview is of
   function aheadOf(all, seen) {
@@ -134,10 +135,12 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
   }
   // One payout in a list: what is due of it, or, of one that is not due yet or where that alone is asked for (`later`), what is still to come; by when; how it stands; and of a stay that goes on being paid, what comes later
   const dueRow = (all, o, later = !o.cents) => ({ ...stayRow(all, o.s), left: later ? o.later : o.cents, by: o.s.terms.length ? dayOf(later ? o.next : o.by) : '', late: later ? undefined : o.late ?? undefined, stand: later ? 'later' : o.late !== null ? 'late' : 'now', more: (!later && o.later) || undefined, ...parts(o.s) });
+  // ...and of one nothing is to come of, what would have been
+  const noneRow = (all, o) => ({ ...stayRow(all, o.s), left: o.cents + o.later, stand: 'never', ...parts(o.s) });
   const parts = s => ({ owner: s.owner ?? undefined, cleaning: s.cleaning ?? undefined, taxes: s.taxes ?? undefined }), lateOnes = seen => seen.its.filter(o => o.late !== null).sort((a, b) => b.late - a.late || a.s.id - b.s.id);
 
   /* GET /api/reconciliation: how it all stands, and the rows of one view, so many at a time (`skip`). ?board=1: with what is still to come over it. The view `payouts` lists that, all of it or some (?owed=late: some,
-     apps/7930782.board.js; 'paid': those all of whose money is there). ?only=near: what fits but for a fee. ?only=some: all that the list holds, of which something can be done at once, each by its handle with its amount */
+     apps/7930782.board.js; 'paid': those all of whose money is there; 'never': those a rule says nothing is to come of). ?only=near: what fits but for a fee. ?only=some: all that the list holds, of which something can be done at once, each by its handle with its amount */
   async function page(me, f = {}) {
     signedIn(me); const at = await ids(); if (!at) return { ok: true, ready: false };
     const all = await read(me, at); if (!all) return { ok: true, ready: true, loading: true };
@@ -146,7 +149,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
     const view = MENU.ReconcileViews[f.view] ? f.view : f.view ? 'open' : 'payouts', fit = asked(all, f), its = all.stays.filter(fit), mine = its.filter(s => s.counts), ch = low(f.channel), there = s => !ch || low(s.name) === ch, skip = Math.max(0, N(f.skip) || 0);
     const counted = mine.filter(there), done = counted.filter(s => s.is === 'done'), coming = its.filter(s => s.is === 'coming' && there(s)), nowhere = its.filter(s => s.is === 'nowhere' && s.z <= all.today && there(s) && s.a >= (all.since || Math.min(...Object.values(all.first), all.today))), chs = new Map();
     for (const s of mine) { const x = chs.get(s.name) || chs.set(s.name, { name: s.name, n: 0, done: 0 }).get(s.name); x.n++; if (s.is === 'done') x.done++; }
-    const seen = f.board || view === 'payouts' ? await overview(all, f) : null, months = [...new Set(all.stays.filter(s => s.counts).map(s => dayOf(s.by).slice(0, 7)))].sort().reverse(), out = { ok: true, ready: true, may: true, today: dayOf(all.today), board: f.board ? { ...seen.board, ahead: aheadOf(all, seen), asks: tasks ? await askedFor(me, all, seen) : undefined } : undefined, view, since: all.since ? dayOf(all.since) : '', first: all.ways.size && isFinite(Math.min(...Object.values(all.first))) ? dayOf(Math.min(...Object.values(all.first))) : '',
+    const seen = f.board || view === 'payouts' ? await overview(all, f) : null, months = [...new Set(all.stays.filter(s => s.counts).map(s => dayOf(s.by).slice(0, 7)))].sort().reverse(), out = { ok: true, ready: true, may: true, today: dayOf(all.today), board: f.board ? { ...seen.board, ahead: aheadOf(all, seen), asks: tasks ? await chase.open(me, all.chs) : undefined } : undefined, view, since: all.since ? dayOf(all.since) : '', first: all.ways.size && isFinite(Math.min(...Object.values(all.first))) ? dayOf(Math.min(...Object.values(all.first))) : '',
       sources: all.sources.map(c => sourceOf(all, c)), connect: await connectors(all), about: await born.tagOf(q, ABOUT), ways: [...all.ways], months, channels: [...chs.values()].sort((a, b) => b.n - a.n),
       sum: { n: counted.length, done: done.length, all: its.filter(s => s.is === 'done' && there(s)).length, due: money(counted.map(s => [s.cur, s.due])), got: money(done.map(s => [s.cur, s.due])), coming: { n: coming.length, due: money(coming.map(s => [s.cur, s.due])) }, nowhere: { n: nowhere.length, ways: [...new Set(nowhere.flatMap(s => s.terms.map(t => t.via)))] }, pms: { paid: counted.filter(s => s.is !== 'done' && s.paid - s.back >= s.due).length, not: counted.filter(s => s.is !== 'done' && s.paid - s.back < s.due).length } } };
     if (view === 'accounts') return { ...out, says: bank.said(), rules: await rulesSaid(all), disputes: out.sources.some(c => low(c.born) === 'stripe' && !c.waits) ? await disputed(me) : undefined, total: 0, rows: [] };
@@ -159,7 +162,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
       const has = words(f.q), which = line(f.owed), [, how, home] = /^([a-z]*)@(.+)$/i.exec(which) || [], later = (how || which) === 'later' || /^in-/.test(which), by = o => (later || !o.cents ? o.next : o.by), sort = f.order === 'largest' ? (a, b) => (b.cents + b.later) - (a.cents + a.later) : f.order === 'newest' ? (a, b) => by(b) - by(a) : (a, b) => by(a) - by(b);
       if (which === 'paid') { const list = seen.paid.filter(s => finds(has, s)).sort((a, b) => (f.order === 'largest' ? b.due - a.due : (f.order === 'oldest' ? 1 : -1) * (a.a - b.a)) || a.id - b.id); return { ...out, total: list.length, rows: list.slice(skip, skip + SAYS.rows).map(s => ({ ...stayRow(all, s), stand: 'paid', ...parts(s) })), more: list.length > skip + SAYS.rows || undefined }; }
       const list = B.some(seen, which).filter(o => finds(has, o.s)).sort((a, b) => sort(a, b) || a.s.id - b.s.id); if (f.only === 'some') return every(list.map(o => ({ ...o.s, left: later || !o.cents ? o.later : o.cents })));
-      return { ...out, called: home ? all.homes.get(low(home)) || '' : undefined, total: list.length, rows: list.slice(skip, skip + SAYS.rows).map(o => dueRow(all, o, later || !o.cents)), more: list.length > skip + SAYS.rows || undefined };
+      return { ...out, called: home ? all.homes.get(low(home)) || '' : undefined, total: list.length, rows: list.slice(skip, skip + SAYS.rows).map(o => (which === 'never' ? noneRow(all, o) : dueRow(all, o, later || !o.cents))), more: list.length > skip + SAYS.rows || undefined };
     }
     const list = (view === 'done' ? its.filter(s => s.is === 'done' && there(s)) : counted.filter(s => s.is === 'open')).sort(ORDER[f.order] || (view === 'open' && !all.ways.size ? (a, b) => (a.paid - a.back >= a.due) - (b.paid - b.back >= b.due) || ORDER.newest(a, b) : ORDER[view === 'done' ? 'newest' : 'oldest'])), fresh = view === 'open' && !skip && all.pays.length ? fits(all) : null;
     if (f.only === 'some') return every(view === 'done' ? list.filter(s => all.settled.has(s.id)) : list);
@@ -167,7 +170,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
   }
   // The rules a page tells of: those the listings go by, each once, a space's own first, with the name of that space; and how many reservations of the days it opens on, and ahead, are due by each (`n`)
   async function rulesSaid(all) {
-    const used = new Set(all.stays.map(s => s.l).flatMap(l => l.rules.flat()).map(r => r.h)), held = await spaces.now(), seen = await overview(all), by = new Map(); for (const s of all.stays) if (!s.l.off && !s.off && seen.on(s)) for (const h of new Set(s.terms.map(t => t.rule))) by.set(h, (by.get(h) || 0) + 1);
+    const used = new Set(all.stays.map(s => s.l).flatMap(l => l.rules.flat()).map(r => r.h)), held = await spaces.now(), seen = await overview(all), by = new Map(); for (const s of all.stays) if (!s.l.off && !s.off && seen.on(s)) for (const h of new Set(s.is === 'never' ? [s.never.rule] : s.terms.map(t => t.rule))) by.set(h, (by.get(h) || 0) + 1);
     return all.rules.filter(r => used.has(r.h)).sort((a, b) => !!b.spaces.length - !!a.spaces.length || a.id - b.id).map(r => ({ h: r.h, title: r.title, about: r.about, of: r.spaces.map(id => (held.byId.get(id) || {}).name).filter(Boolean).join(', ') || undefined, n: by.get(r.h) || 0 }));
   }
   const sourceOf = (all, c) => { const its = all.pays.filter(p => p.conn && N(p.conn.id) === c.id), accts = new Map(); for (const p of its) accts.set(p.acct, (accts.get(p.acct) || 0) + 1); return { h: c.handle, name: c.name, app: c.service, born: (c.adapter && c.adapter.born) || '', own: c.own, waits: c.waits || undefined, wrong: c.wrong, n: its.length, first: its.length ? its.map(p => p.date).sort()[0] : '', last: its.length ? its.map(p => p.date).sort().pop() : '', accts: [...accts].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n) }; };
@@ -186,40 +189,36 @@ module.exports = ({ q, pool, pub, pms, portfolio, rates, born, byWhom, tasks, as
     const at = await ids(), all = at && await read(me, at, { wait }); if (!all || !all.any) return all === null ? null : { today: '', channels: [], each: [] };
     const from = overdue(), ch = name => all.ids.by.get(low(line(name))) || 0; return { today: dayOf(all.today), channels: [...all.ids.by.values()], each: lateOnes(await overview(all)).map(o => ({ h: o.s.h, code: o.s.code, t: o.s.l.t, ch: ch(o.s.name), cents: o.cents, cur: o.s.cur, by: dayOf(o.by), since: zones.startOf(dayOf(all.today - o.late + from), all.zones.get(o.s.on) || 'UTC'), spaces: o.s.l.spaces, ...(o.s.terms.some(t => t.booked) ? { booked: true } : {}) })) };      // (booked: its guest pays as they book)
   }
-  // What the page says of those tasks: the ones there are, whether a loop keeps them, and the space of its reader that such a loop would be kept to: the nearest they run, of a listing something is overdue of
-  async function askedFor(me, all, seen) {
-    const out = await chase.open(me, all.chs); if (!out || out.loop || out.tasks.length) return out;
-    const held = await spaces.now(), { runs } = spaces.stand(held, N(me.id)), id = lateOnes(seen).flatMap(o => o.s.l.spaces).find(x => runs.has(x)); return { ...out, space: id ? held.byId.get(id).handle : '' };
-  }
   const chase = require('./7930782.tasks')({ q, pool, pub, tasks, born, spaces, lates, ...asking, log });
 
   /* GET /api/reconciliation/owed ?stay= | ?listing=: what is still to come of one reservation, or of the reservations of one listing (of a building, those of every unit of it), for their windows. `none`: it is not theirs to
      read, or nobody is to pay the host for it */
   async function owes(me, f = {}) {
     signedIn(me); const at = await ids(), all = at && await read(me, at, { wait: 20000 }); if (!all || !all.any) return { ok: true, none: true };
-    if (f.stay) { const s = all.stays.find(x => low(x.h) === low(f.stay)), o = s && B.stands(s, all.today, overdue()); return s ? { ok: true, stay: { ...(o ? dueRow(all, o) : { ...stayRow(all, s), stand: 'paid' }), rule: ruleOf(all, s) } } : { ok: true, none: true }; }
+    if (f.stay) { const s = all.stays.find(x => low(x.h) === low(f.stay)), o = s && B.stands(s, all.today, overdue()); return s ? { ok: true, stay: { ...(o ? dueRow(all, o) : { ...stayRow(all, s), stand: s.is === 'never' ? 'never' : 'paid' }), rule: ruleOf(all, s) } } : { ok: true, none: true }; }
     const its = all.stays.filter(s => B.of(s, low(f.listing))); if (!its.length) return { ok: true, none: true };
     const { board: b } = await overview({ ...all, stays: its }); return { ok: true, listing: { h: line(f.listing).replace(/^@/, ''), when: b.when, before: b.before.n, days: SAYS.days } };
   }
-  // the rule that says when a stay is paid
-  const ruleOf = (all, s) => { const r = all.rules.find(r => s.terms.some(t => t.rule === r.h)); return r && { h: r.h, title: r.title }; };
+  // the rule that says when a stay is paid, or that it is not
+  const ruled = (all, s) => all.rules.find(r => (s.is === 'never' ? r.h === s.never.rule : s.terms.some(t => t.rule === r.h))), ruleOf = (all, s) => { const r = ruled(all, s); return r && { h: r.h, title: r.title }; };
   // ...and what the fields it asks for say of the stay: [{ name, says }]
-  async function asksOf(all, s) { const r = all.rules.find(r => s.terms.some(t => t.rule === r.h)), its = r ? r.when.filter(c => c.says !== undefined) : []; if (!its.length) return undefined; const names = new Map((await mench.entities(q, { id: its.map(c => N(c.key.slice(6))) }, `id, coalesce(nullif(name, ''), handle) AS name`)).map(u => [N(u.id), u.name])); return its.map(c => ({ name: names.get(N(c.key.slice(6))) || '', says: (s.says || {})[c.key] || '' })); }
+  async function asksOf(all, s) { const r = ruled(all, s), its = r ? r.when.filter(c => c.says !== undefined) : []; if (!its.length) return undefined; const names = new Map((await mench.entities(q, { id: its.map(c => N(c.key.slice(6))) }, `id, coalesce(nullif(name, ''), handle) AS name`)).map(u => [N(u.id), u.name])); return its.map(c => ({ name: names.get(N(c.key.slice(6))) || '', says: (s.says || {})[c.key] || '' })); }
 
-  /** What became of the payouts of the stays that begin in some days, for Monthly Report (apps/7966592.js): { n, cur, due: all of it, when: what is overdue, due and not due yet (overview), there: what is paid, mixed: it is of several currencies, lacks }, of the listings `fits` says. null while it is still being
-      read, or where there is none @param {any} me @param {{ from: string, to: string, fits?: (listing: number) => boolean }} which */
+  /** What became of the payouts of the stays that begin in some days, for Monthly Report (apps/7966592.js): { n, cur, due: all of it, when: what is overdue, due and not due yet (overview), there: what is paid, mixed: it is of several currencies, lacks }, of the listings `fits` says. Neither one nothing is to come of is among them, nor
+      one that began before the first day somebody said. null while it is still being read, or where there is none @param {any} me @param {{ from: string, to: string, fits?: (listing: number) => boolean }} which */
   async function stood(me, { from, to, fits = () => true }) {
-    const at = !me || me.viaKey ? null : await ids(), all = at && await read(me, at, { wait: 5000 }); if (!all || !all.any) return null; const its = all.stays.filter(s => !s.off && fits(s.on)), seen = await overview({ ...all, stays: its }, { from, to }), mine = its.filter(s => !s.l.off && seen.on(s)); if (!mine.length) return null;
+    const at = !me || me.viaKey ? null : await ids(), all = at && await read(me, at, { wait: 5000 }); if (!all || !all.any) return null; const its = all.stays.filter(s => !s.off && s.a >= all.own && fits(s.on)), seen = await overview({ ...all, stays: its }, { from, to }), none = new Set(seen.none.map(o => o.s)), mine = its.filter(s => !s.l.off && seen.on(s) && !none.has(s)); if (!mine.length) return null;
     const due = Math.round(sum(mine, s => s.due * seen.rate(s.cur))), { when, left, cur, lacks } = seen.board; return { n: mine.length, cur, due, when, there: Math.max(0, due - left.sum), mixed: new Set(mine.map(s => s.cur)).size > 1 || undefined, lacks };
   }
 
   /* GET /api/reconciliation?course=1, with the days, the tag and the channel of the overview: what was due at the end of each day, how much of it was overdue, and what was not due yet: { days: [{ day, n, sum, late, later }],
      cur }, back to the first day nearly all of it was on Mench (`SAYS.drawn` days at the most). Nothing is kept of it: what was paid of a stay by then is what its PMS had said by then (portfolio.moneySaid), what came into an
-     account came on its own day, and one that was settled was so from that moment on. The rates and the rules are those of today */
+     account came on its own day, and one that was settled was so from that moment on. The rates and the rules are those of today. A first day somebody said takes off the days before what it takes off today, and nothing where it
+     takes off nothing today */
   async function course(me, f = {}) {
     signedIn(me); const at = await ids(), all = at && await read(me, at, { wait: 20000 }); if (!all) return { ok: true, loading: true }; if (!all.any) return { ok: true, days: [] };
-    const { board: b, fits: fits$, rate } = await overview(all, f), wide = b.days === 'all' ? Infinity : N(b.days), from = b.days ? 0 : dayIn(b.from), to = b.days ? 0 : dayIn(b.to) || Infinity, first = all.today - SAYS.drawn + 1;
-    const on = (s, day) => (b.days ? s.a > day - wide : s.a >= from && s.a <= to), stays = all.stays.filter(s => !s.l.off && s.a >= all.own && on(s, first) && fits$(s));
+    const { board: b, fits: fits$, rate } = await overview(all, f), wide = b.days === 'all' ? Infinity : N(b.days), from = b.days ? 0 : dayIn(b.from), to = b.days ? 0 : dayIn(b.to) || Infinity, first = all.today - SAYS.drawn + 1, own = all.own > (b.days ? all.today - wide + 1 : from) ? all.own : 0;
+    const on = (s, day) => (b.days ? s.a > day - wide : s.a >= from && s.a <= to), stays = all.stays.filter(s => !s.l.off && s.a >= own && on(s, first) && fits$(s));
     const said = await portfolio.moneySaid(me, stays.map(s => s.id)), ends = new Map(), end = (s, day) => { const zone = all.zones.get(s.on) || 'UTC', k = zone + ' ' + day; if (!ends.has(k)) ends.set(k, zones.startOf(dayOf(day + 1), zone)); return ends.get(k); }, known = (s, day) => { const l = said.get(s.id); return !!l && l[0].at < end(s, day); };
     const then = (s, day) => {
       const by = end(s, day), mark = all.settled.get(s.id), own = s.state ? s.state.pays.map(id => all.P.get(id)) : [], came = own.filter(p => p.day <= day), x = { ...s, is: 'open', state: null }; if (!known(s, day)) return null;
