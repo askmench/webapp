@@ -31,8 +31,10 @@ function means(what, text, whole = false) {
   if (!read.at.has(key)) read.at.set(key, phrases.pattern(phrases.listOf(said && skill.line(KEY, { ...MEANS, ...MAY }[what])), whole ? 'whole' : 'any'));
   const re = read.at.get(key); return !!re && re.test(phrases.flat(text));
 }
-/** Waits for the words, which may still be on their way as a server starts: for what is made of them once and kept */
-const come = async () => { if (!skill.has(KEY)) await require('./skills').again().catch(() => {}); };
+/** Waits until something is there, asking for it again and again: ten seconds at the most, and never a second time where it did not come @param {{ has: () => boolean, ask: () => Promise<any>, rest?: () => Promise<any>, most?: number }} of */
+const comes = ({ has, ask, rest = () => new Promise(r => { setTimeout(r, 250); }), most = 40 }) => { let left = most; return async () => { while (!has() && left-- > 0) { await ask().catch(() => {}); if (!has()) await rest(); } }; };
+/** Waits for the words, which are still on their way while a server starts: for what is made of them once and kept (made without them, every connector that asks by sending something would be refused until it is made anew) */
+const come = comes({ has: () => skill.has(KEY), ask: async () => require('./skills').again() });
 /** Does the skill have that line? For what is safer left alone where nothing is said of it @param {keyof typeof MEANS | keyof typeof MAY} what */
 const says = what => skill.has(KEY) && !!skill.line(KEY, { ...MEANS, ...MAY }[what]);
 /** The phrases of a line as they are written, for what reads them where this file is not (a browser) @param {keyof typeof MEANS | keyof typeof MAY} what @returns {string[]} */
@@ -70,4 +72,4 @@ function of(key, { means: must = {}, may = {}, which: kinds }, test) {
     said: (kind, who) => (all(kind).find(its(who)) || { words: '' }).words
   };
 }
-module.exports = { means, come, says, wordsOf, of, stand, KEY };
+module.exports = { means, come, comes, says, wordsOf, of, stand, KEY };
