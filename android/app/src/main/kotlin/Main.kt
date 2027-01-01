@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -97,6 +99,8 @@ class Main : ComponentActivity() {
     // (the parts that are made for phones, by the number of the app on Mench)
     val made = listOf(w.held.key("tasks"), w.held.key("operations"), w.held.key("messages")); val menu = w.held.menu.filter { it in made }; if (menu.isNotEmpty() && Way.app !in menu) Way.app = menu[0]
     Asks()
+    // (once another page is in front, whoever typed on the one before is done: a keyboard that stays would hide what can be done here)
+    val typing = LocalSoftwareKeyboardController.current; val focus = LocalFocusManager.current; LaunchedEffect(Way.app, Way.pages.lastOrNull()) { focus.clearFocus(); typing?.hide() }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) { Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -76,7 +76,7 @@ final class WalkTest: XCTestCase {
         let before = did().count; app.tabBars.buttons["Tasks"].tap(); press("which free"); press("task 2h CLEAN PINE-11"); press("take"); wait("begin"); settled("the site knows whose it is") { did().count == before + 1 }; back(); wait("task 2h CLEAN PINE-11")
 
         // it rings by itself before a task begins: the one of tomorrow is laid to begin in half an hour
-        ask("/trial/soon?task=3484813&in=2"); wait("task 3h CLEAN BEACH-2"); drag(up: true); settled("the phone was told of the change", 100) { !on("task 3h CLEAN BEACH-2").label.contains("4:00") }; seen("tomorrow-is-soon")
+        wait("task 3h CLEAN BEACH-2"); let was = on("task 3h CLEAN BEACH-2").label; ask("/trial/soon?task=3484813&in=2"); drag(up: true); settled("the phone was told of the change", 100) { on("task 3h CLEAN BEACH-2").label != was }; seen("tomorrow-is-soon")
         XCUIDevice.shared.press(.home); let ring = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'BEACH-2'")).firstMatch; settled("the phone rings before a task", 220) { ring.exists }; seen("reminder"); ring.tap(); wait("begin"); seen("from-the-reminder"); XCUIDevice.shared.appearance = .dark; sleep(5); press("more"); seen("dark-task")
 
         // signing out: nothing of it stays
