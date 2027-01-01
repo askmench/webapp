@@ -47,6 +47,8 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // what is never compared with what somebody wrote before (apps/3904406.holds.js)
+    { handle: 'NotCompared', name: 'Not Compared', cover: 'far fa-not-equal', under: [['WhichOneHolds', 1]], bio: 'What says what happened, what was asked, or what somebody else decides. {A loop} that looks for what contradicts leaves out {an intent} that references one of these, and so it does {a task} and {a loop}. Place another here, and it is left out too.' },
     // what photos and videos show, in words (apps/3904406.shows.js)
     { handle: 'PhotosInOneQuestion', name: 'Photos in One Question', cover: 'far fa-hashtag', under: [['LoopLimits', 58, '6']], bio: 'How many photos and videos {an AI model} is shown at a time by {a loop} that has it say what each shows.' },
     { handle: 'DollarsToSayWhatPhotosShow', name: 'Dollars of One Run That Looks at Photos', cover: 'far fa-hashtag', under: [['LoopLimits', 59, '0.5']], bio: 'How many US dollars one run of {a loop} that has {an AI model} say what photos show takes of the key of its {member}. What is left then has its turn in the next run.' },
@@ -146,6 +148,8 @@ module.exports = {
 
   ],
   /** @type {any[][]} */ links: [
+    // what is never compared with what somebody wrote before (apps/3904406.holds.js): the updates of the site, what its chats were asked, know and tell one another, the law, and what says the page of an app
+    ['NotCompared', 'SiteUpdates', 1], ['NotCompared', 'WhatYouAsked', 2], ['NotCompared', 'WhatAChatKnows', 3], ['NotCompared', 'BetweenChats', 4], ['NotCompared', 'GenieLaw', 5], ['NotCompared', 'AppPage', 6],
     // what is near each home (apps/11256405.js): of what Mench holds itself, the nearest by where it stands
     ['LookedForNearHomes', 'Airports', 5, '1 within 120 km'], ['LookedForNearHomes', 'Landmarks', 6, '3 within 10 km'], ['LookedForNearHomes', 'Universities', 7, '1 within 10 km'],
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)

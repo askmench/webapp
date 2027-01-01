@@ -3,9 +3,11 @@
 /* Somebody writes that check-in is at four, and half a year before they wrote that it is at three. Each stands for itself, and an AI model goes by whichever it is told. A loop that references @WhichOneHolds finds such two, as its writer and on their key, and
    asks them which one holds: in At Work, with both side by side. Until they say so neither gives way, and no AI model is told that the two disagree (apps/3904406.tied.js, holds).
 
-     what it looks at   what its writer may decide about and an AI model may be told: what they wrote that stands by itself and says something, and of whoever may change any intent what the site itself wrote too. No task, no step of one and no loop; no reply
-                        and no question to an AI model, but a decision is one of them whatever it answers, until a later one takes its place (apps/7880042.js); no skill of an app; and none the code goes by (skills.js, needed), which is changed by its words alone
-     beside what        the older ones nearest to it, by the words and the entities the two share and few others have (near): nobody is asked of two that have nothing to do with one another
+     what it looks at   what its writer wrote, the newest first, that stands by itself and says something an AI model may be told. No task, no step of one and no loop; no reply and no question to an AI model, but a decision is one of them whatever it answers,
+                        until a later one takes its place (apps/7880042.js); nothing that references an entity of the list @NotCompared, such as an update of the site, a law or what was asked in a chat; no skill of an app; and none the code goes by
+                        (skills.js, needed), which is changed by its words alone
+     beside what        the older ones of them nearest to it, by the words and the entities the two share and few others have (near): nobody is asked of two that have nothing to do with one another. For whoever may change any intent what the site itself
+                        wrote is among the older ones
      who tells          an AI model that is shown how each begins (#FindWhatCannotBothHold), and the same one once more, shown the two alone with all their words
      what is kept       on the list @Contradicts, for its writer: each that was looked at, by the number its words had, so that it is looked at again once they change and never before; and from the newer to the older each two that cannot both hold, with why
 
@@ -13,7 +15,7 @@
 const mench = require('../interactions'), together = require('../together'), { onList } = require('../listed'), { ANSWERS } = require('../readers'), pub = require('../publish'), { keysOf } = require('./7697939'), { needed } = require('../skills');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const W = require('./3904406.tiewords'), asking = require('./3904406.asks'), { SAID } = require('./3904406.tied'), { inert } = require('./7663199');      // (inert: no sign in what a model wrote references anything)
-const { MENTION, NEXT, LISTED_INTENT: LISTED } = require('../ids');
+const { MENTION, NEXT, INCLUDE, LISTED_INTENT: LISTED } = require('../ids');
 const skill = require('../skills').reads({ FindWhatCannotBothHold: {} });
 const HOW = require('../numbers')({ beside: 'OlderOnesComparedWith', each: 'CharactersOfEachCompared', whole: 'CharactersToldOfAnIntentOfAnEntity', chars: 'CharactersInAQuestionOnLinks', dollars: 'DollarsToFindWhatContradicts', most: 'PairsAskedOfAtOnce' });
 const N = Number, LEAST = 0.15, LETTERS = 12, SENTENCE = 16, OLDER = '2026-12-01';      // LEAST: how near two stand that are asked about, from 0 to 1. LETTERS: what has fewer says nothing that could hold. OLDER: what was brought in from before this Mench holds nothing today
@@ -22,11 +24,12 @@ const breathe = () => new Promise(r => setImmediate(r)), pair = (a, b) => Math.m
 /** Beside each of `some` the older ones nearest to it, the nearest first: the fewer have a word, the more it counts that two of them do. Pure
     @param {any[]} all each { id, at: the number of its words, keys: Set } @param {any[]} some @param {number} most @param {(a: any, b: any) => boolean} [not] two that nobody is asked about @returns {Promise<Map<any, any[]>>} */
 async function near(all, some, most, not = () => false) {
-  const of = new Map(), out = new Map(); for (const x of all) for (const w of x.keys) of.set(w, (of.get(w) || 0) + 1); let n = 0;
-  const weighs = new Map([...of].map(([w, k]) => [w, Math.log(1 + all.length / k) ** 2])), sum = keys => { let t = 0; for (const w of keys) t += weighs.get(w); return t; }, size = new Map(all.map(x => [x, Math.sqrt(sum(x.keys)) || 1]));
+  const has = new Map(), out = new Map(); for (const x of all) for (const w of x.keys) { const l = has.get(w); if (l) l.push(x); else has.set(w, [x]); } let n = 0;
+  const weighs = new Map([...has].map(([w, l]) => [w, Math.log(1 + all.length / l.length) ** 2])), size = new Map(all.map(x => [x, Math.sqrt([...x.keys].reduce((t, w) => t + weighs.get(w), 0)) || 1]));
   for (const x of some) {
-    const got = []; for (const y of all) if (y.at < x.at && !not(x, y)) { const [a, b] = x.keys.size < y.keys.size ? [x, y] : [y, x], alike = sum([...a.keys].filter(w => b.keys.has(w))) / (size.get(x) * size.get(y)); if (alike >= LEAST) got.push({ y, alike }); }
-    out.set(x, got.sort((a, b) => b.alike - a.alike).slice(0, most).map(g => g.y)); if (++n % 20 === 0) await breathe();
+    const both = new Map(); for (const w of x.keys) for (const y of has.get(w) || []) if (y.at < x.at) both.set(y, (both.get(y) || 0) + weighs.get(w));
+    const got = [...both].map(([y, t]) => ({ y, alike: t / (size.get(x) * size.get(y)) })).filter(g => g.alike >= LEAST && !not(x, g.y));
+    out.set(x, got.sort((a, b) => b.alike - a.alike || b.y.at - a.y.at).slice(0, most).map(g => g.y)); if (++n % 5 === 0) await breathe();
   }
   return out;
 }
@@ -34,20 +37,22 @@ async function near(all, some, most, not = () => false) {
 /* ai: asks an AI model, and says which entities are AI models (modelsAmong); can(id, action): whether that member was given an action; gone(): what gives way already (apps/3904406.tied.js); past(): what holds no more, by what it says itself (apps/7723776.until.js); home(): the site itself; readable(id): SQL, whether that member may read the intent p */
 module.exports = ({ q, pool, born, ai, can, gone, past = async () => new Map(), home, readable, stopping = () => false, now = Date.now, log = () => {} }) => {
   const { begin, over, each, ask, note } = asking({ q, pool, ai, stopping, now, log }); let busy = false;      // (one run at a time)
-  const idsOf = async () => { const at = await born.idsOf(q, ['WhichOneHolds', 'Contradicts', 'Loops', 'todo', 'Decision', 'Reads', 'Changes', 'Deletes']), id = h => N(at[h.toLowerCase()]) || 0; return { its: id('WhichOneHolds'), list: id('Contradicts'), app: id('Loops'), decided: id('Decision'), away: [id('todo'), id('Loops')].filter(Boolean), does: ['Reads', 'Changes', 'Deletes'].map(id).filter(Boolean) }; };
+  const over$ = async () => new Map([...await gone(), ...await past()]);      // what holds no more, by another's word or by its own
+  const idsOf = async () => { const at = await born.idsOf(q, ['WhichOneHolds', 'Contradicts', 'NotCompared', 'Loops', 'todo', 'Decision', 'Reads', 'Changes', 'Deletes']), id = h => N(at[h.toLowerCase()]) || 0, out = id('NotCompared') ? await mench.links(q, { entity_type: INCLUDE, entity_in: id('NotCompared'), entity_out: mench.SOME, alone: true }, 'l.entity_out AS id') : [];
+    return { its: id('WhichOneHolds'), list: id('Contradicts'), app: id('Loops'), decided: id('Decision'), away: [id('todo'), id('Loops')].filter(Boolean), out: [...['Reads', 'Changes', 'Deletes'].map(id).filter(Boolean), ...out.map(r => N(r.id))] }; };
   const plain = l => `${l}.entity_type = ${MENTION} AND ${l}.entity_out IS NULL AND ${l}.intent_out IS NULL`, leads = l => `${l}.entity_in IS NULL AND ${l}.entity_out IS NULL`, says = (id, on) => `EXISTS (SELECT 1 FROM mench.active_links d WHERE d.intent_in = ${id} AND d.entity_in = ${on} AND ${plain('d')})`;
 
-  /** What this member may decide about, as they read it: [{ id, tag, at: the number of its words, time, title, text, keys }] */
+  /** What this member may decide about, as they read it: [{ id, tag, mine: whether they wrote it, at: the number of its words, time, title, text, keys }] */
   async function told(me, k) {
     const [from] = await mench.interactions(q, { time: { over: new Date(OLDER) } }, 'id', 'time', 1), by = [me.id, ...(await can(me.id, 'MayChangeIntents') ? [N(home().id)] : [])]; if (!from) return [];
     const rows = await q(`WITH RECURSIVE t(id) AS (SELECT l.intent_in FROM mench.active_links l JOIN mench.active_intents a ON a.id = l.intent_in AND a.entity_creator = ANY($1::bigint[]) WHERE l.entity_in = ANY($3::bigint[]) AND ${plain('l')}
         UNION SELECT l.intent_out FROM t JOIN mench.active_links l ON l.intent_in = t.id AND l.entity_type = ${NEXT} AND l.intent_out IS NOT NULL AND ${leads('l')})
-      SELECT p.id, p.version, p.hashtag, p.body, v.time, (SELECT array_agg(DISTINCT a.entity_creator) FROM mench.active_links r JOIN mench.active_intents a ON a.id = r.intent_in WHERE r.intent_out = p.id AND r.entity_type = ANY($4::bigint[]) AND ${leads('r')}) AS answered
+      SELECT p.id, p.version, p.hashtag, p.body, v.time, $7::bigint IN (p.entity_creator, v.entity_creator) AS mine, (SELECT array_agg(DISTINCT a.entity_creator) FROM mench.active_links r JOIN mench.active_intents a ON a.id = r.intent_in WHERE r.intent_out = p.id AND r.entity_type = ANY($4::bigint[]) AND ${leads('r')}) AS answered
       FROM mench.active_intents p JOIN mench.interactions v ON v.id = p.version WHERE p.entity_creator = ANY($1::bigint[]) AND p.version >= $2 AND p.body IS NOT NULL AND ${readable(me.id)} AND NOT EXISTS (SELECT 1 FROM t WHERE t.id = p.id)
         AND NOT ${says('p.id', 'ANY($5::bigint[])')}
-        AND CASE WHEN ${says('p.id', '$6')} THEN NOT EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_out = p.id AND r.intent_in > p.id AND r.entity_type = ANY($4::bigint[] || ${NEXT}::bigint) AND ${leads('r')} AND ${says('r.intent_in', '$6')}) ELSE NOT EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_in = p.id AND r.intent_out IS NOT NULL AND r.entity_type = ANY($4::bigint[]) AND ${leads('r')}) END ORDER BY p.version`, [by, N(from.id), k.away, ANSWERS, k.does, k.decided]);
-    const models = new Set((await ai.modelsAmong([...new Set(rows.flatMap(r => (r.answered || []).map(N)))])).map(m => N(m.id))), less = new Map([...await gone(), ...await past()]), some = rows.filter(r => !(r.answered || []).some(id => models.has(N(id))) && !less.has(N(r.id)) && !needed(N(r.id))), names = some.length ? await pub.lookup(q, some.map(r => r.body), []) : null;
-    return some.map(r => { const body = pub.named(r.body, names), text = W.plain(body, HOW.whole); return { id: N(r.id), tag: r.hashtag, at: N(r.version), time: r.time, title: W.titleOf(body), text, keys: new Set([...keysOf(text), ...[...String(r.body).matchAll(/@(\d+)(?!\d)/g)].map(m => '@' + m[1])]) }; }).filter(x => W.letters(x.text) >= LETTERS);
+        AND CASE WHEN ${says('p.id', '$6')} THEN NOT EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_out = p.id AND r.intent_in > p.id AND r.entity_type = ANY($4::bigint[] || ${NEXT}::bigint) AND ${leads('r')} AND ${says('r.intent_in', '$6')}) ELSE NOT EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_in = p.id AND r.intent_out IS NOT NULL AND r.entity_type = ANY($4::bigint[]) AND ${leads('r')}) END ORDER BY p.version`, [by, N(from.id), k.away, ANSWERS, k.out, k.decided, me.id]);
+    const models = new Set((await ai.modelsAmong([...new Set(rows.flatMap(r => (r.answered || []).map(N)))])).map(m => N(m.id))), less = await over$(), some = rows.filter(r => !(r.answered || []).some(id => models.has(N(id))) && !less.has(N(r.id)) && !needed(N(r.id))), names = some.length ? await pub.lookup(q, some.map(r => r.body), []) : null;
+    return some.map(r => { const body = pub.named(r.body, names), text = W.plain(body, HOW.whole); return { id: N(r.id), tag: r.hashtag, mine: r.mine, at: N(r.version), time: r.time, title: W.titleOf(body), text, keys: new Set([...keysOf(text), ...[...String(r.body).matchAll(/@(\d+)(?!\d)/g)].map(m => '@' + m[1])]) }; }).filter(x => W.letters(x.text) >= LETTERS);
   }
   /** What the list says for this member: { seen: Map(intent → { id, at }), open: [{ id, intent, at }], both: [{ id, intent, at }] } */
   async function stands(me, k) {
@@ -61,7 +66,7 @@ module.exports = ({ q, pool, born, ai, can, gone, past = async () => new Map(), 
     try {
       const c = begin(site, me, loop, model, HOW.dollars), all = await told(me, k), by = new Map(all.map(x => [x.id, x])), { seen, open, both } = await stands(me, k), since = l => !by.has(l.intent) || !by.has(l.at) || Math.max(by.get(l.intent).at, by.get(l.at).at) > l.id; let n = 0, looked = 0;
       const old = open.filter(since); if (old.length) await mench.takeBack(q, site.id, k.app, old.map(l => l.id));
-      const never = new Set([...open, ...both].filter(l => !since(l)).map(l => pair(l.intent, l.at))), heads = all.filter(x => (seen.get(x.id) || {}).at !== x.at), beside = await near(all, heads, HOW.beside, (x, y) => never.has(pair(x.id, y.id)));
+      const never = new Set([...open, ...both].filter(l => !since(l)).map(l => pair(l.intent, l.at))), heads = all.filter(x => x.mine && (seen.get(x.id) || {}).at !== x.at).reverse(), beside = await near(all, heads, HOW.beside, (x, y) => never.has(pair(x.id, y.id)));
       const keep = (some, hits = []) => together(pool, async run => { await mench.writeAll(run, site.id, k.app, some.map(x => ({ type: LISTED, entity_out: k.list, entity_in: me.id, intent_in: x.id, num: x.at, replaces: (seen.get(x.id) || {}).id })));
         if (hits.length) await mench.writeAll(run, site.id, c.by.id, hits.map(h => ({ type: LISTED, entity_out: k.list, entity_in: me.id, intent_in: h.x.id, intent_out: h.y.id, value: inert(h.why) }))); looked += some.length; n += hits.length; });
       const says = (no, x, most) => no + ' (' + day(x.time) + '): ' + W.start(x.text, most), why = (got, no) => { const v = got.get(no) || ''; return W.letters(v) >= SENTENCE ? W.line(v, 400) : ''; };
@@ -79,7 +84,7 @@ module.exports = ({ q, pool, born, ai, can, gone, past = async () => new Map(), 
 
   /** What waits for a member's word, the newest first and no more at once than Mench says: a line of At Work each, { kind: 'holds', link, why, at, two: [{ hashtag, title, text, day }], more: how many wait behind it } @param {any} me */
   async function waits(me) {
-    if (!me || !me.id || me.viaKey) return []; const k = await idsOf(); if (!k.list) return []; const less = await gone();
+    if (!me || !me.id || me.viaKey) return []; const k = await idsOf(); if (!k.list) return []; const less = await over$();
     const rows = (await q(`SELECT l.id, l.value AS why, i.time, l.intent_in AS a, l.intent_out AS b FROM mench.active_links l JOIN mench.interactions i ON i.id = l.id JOIN mench.active_intents a ON a.id = l.intent_in JOIN mench.active_intents b ON b.id = l.intent_out
       WHERE ${onList('l', '$1')} AND l.entity_in = $2 AND greatest(a.version, b.version) < l.id ORDER BY l.id DESC`, [k.list, me.id])).filter(r => !less.has(N(r.a)) && !less.has(N(r.b))), first = rows.slice(0, HOW.most), ids = [...new Set(first.flatMap(r => [N(r.a), N(r.b)]))]; if (!ids.length) return [];
     const at = await q(`SELECT p.id, p.hashtag, p.body, v.time FROM mench.active_intents p JOIN mench.interactions v ON v.id = p.version WHERE p.id = ANY($1::bigint[]) AND ${readable(me.id)}`, [ids]), names = at.length ? await pub.lookup(q, at.map(r => r.body), []) : null;
