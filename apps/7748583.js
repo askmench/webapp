@@ -19,7 +19,7 @@
      server  it is no menu of a page but a rule the server keeps (apps/7766231.js): the page is not sent it
    An app's own menus are in apps/<its id>.menus.js; what stands here belongs to several apps, or to none. */
 const mench = require('../interactions');
-const fs = require('fs'), path = require('path'), { UNDER } = require('../listorder'), { usual } = require('../entities'), { bare } = require('../numbers');
+const fs = require('fs'), path = require('path'), { UNDER } = require('../listorder'), { usual } = require('../entities');
 const low = h => String(h).toLowerCase(), N = Number;
 const MENUS = Object.assign({
   EmojiGroups: { _: 'names', 'Smileys & Emotion': 'EmojiGroupsSmileysEmotion', 'People & Body': 'EmojiGroupsPeopleBody', 'Animals & Nature': 'EmojiGroupsAnimalsNature',
@@ -103,7 +103,7 @@ async function tree(q, { idsOf, include, apps = new Map(), tabs = new Map() }) {
        WHERE t.depth < ${DEPTH} AND (t.own OR (t.upown AND NOT (t.id = ANY($3::bigint[])))))
     SELECT t.id, t.depth, t.pos, t.path, t.above, t.value, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about
       FROM t JOIN mench.active_entities u ON u.id = t.id ORDER BY t.depth, t.above, t.pos`, [roots, include, stops, some(OWN)]) : [];
-  const node = (r, up) => { const k = keyOf.get(N(r.id)) || '', typed = k && up && KEYS[up.k] ? KEYS[up.k][k] : undefined, said = bare(r.value), first = holds.has(N(r.id)), key = typed !== undefined ? typed : said && up && VALUED.has(up.k) ? said : up && ALL.has(up.k) ? String(r.id) : up ? apps.get(N(r.id)) || (TAKES.has(up.k) ? tabs.get(N(r.id)) : undefined) : undefined; return { k, ...(key === undefined ? {} : { key }), ...(first ? { first } : {}), id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover || '', about: r.about || '', kids: [] }; };
+  const node = (r, up) => { const k = keyOf.get(N(r.id)) || '', typed = k && up && KEYS[up.k] ? KEYS[up.k][k] : undefined, said = String(r.value ?? '').trim(), first = holds.has(N(r.id)), key = typed !== undefined ? typed : said && up && VALUED.has(up.k) ? said : up && ALL.has(up.k) ? String(r.id) : up ? apps.get(N(r.id)) || (TAKES.has(up.k) ? tabs.get(N(r.id)) : undefined) : undefined; return { k, ...(key === undefined ? {} : { key }), ...(first ? { first } : {}), id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover || '', about: r.about || '', kids: [] }; };
   for (const r of rows) { const up = at.get(r.above), n = node(r, up); at.set(r.path, n); if (up) up.kids.push(n); else out[n.k] = n; }
   const gone = [];
   for (const m of ROOTS) { const n = out[low(m)]; if (!n || !flags(m).includes('names')) continue; n.off = []; for (const h of Object.keys(KEYS[low(m)])) if (idOf(h) && !n.kids.some(x => x.k === h)) gone.push([n, idOf(h)]); }

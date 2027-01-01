@@ -19,14 +19,14 @@
 'use strict';
 const mench = require('../interactions');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const { INCLUDE } = require('../ids'), { usual } = require('../entities'), { bare } = require('../numbers');
+const { INCLUDE } = require('../ids'), { usual } = require('../entities');
 const listOrder = require('../listorder');      // the one order of a list on Mench, as its followers are shown
 
 const LIST = 'TimeRange';
 
 // What a link's value says: { kind: 'today' | 'yesterday' | 'last' | 'all' | 'custom', days }. Null when it says none of these.
 function says(value) {
-  const what = bare(value).toLowerCase(), last = /^last (\d{1,4})$/.exec(what);
+  const what = String(value ?? '').trim().toLowerCase(), last = /^last (\d{1,4})$/.exec(what);
   if (last && Number(last[1]) >= 1 && Number(last[1]) <= 3660) return { kind: 'last', days: Number(last[1]) };
   return ['today', 'yesterday', 'all', 'custom'].includes(what) ? { kind: what, days: 0 } : null;
 }

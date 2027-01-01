@@ -28,7 +28,7 @@ const REASONS = {
 };
 const ACCEPTED = {
   own: ['/^(0|none)$/i', '/\\{(Followers|Followings)\\}/', '/^  const views = \\{/', '/^(say|tray)\\.js$/',
-    '/^@?personal$/i', '/^last (\\d{1,4})$/', '/,\\s*default$/i', '/^remove/',      // keys the code gives a thing, and reads again
+    '/^@?personal$/i', '/^last (\\d{1,4})$/', '/^remove/',      // keys the code gives a thing, and reads again
     "r.state === 'not mapped'", "item.event === 'made on Mench'", "got.how === 'no reply in time'", '/^status 5\\d\\d$/', '/texts/',
     '/^apps\\/(\\d+)\\./', '/\\.(?:closest|matches)\\(([^()]*(?:\\([^()]*\\)[^()]*)*)\\)/g', '/^  (?:async )?(?:function|const|let) ([\\w$]+)/', '/const OPENS = \\{([^}]*)\\}/g',      // how the page's code is written, which pageparts.js reads
     '/^#(compose|keep|lead)=/',                                     // the addresses Mench for Chrome opens the site at

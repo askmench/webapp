@@ -37,8 +37,6 @@ const numberOf = (/** @type {any} */ v) => { let t = String(v ?? '').trim(); if 
 // ...or several of them, with a comma and a space between
 const severalOf = (/** @type {any} */ v) => { const all = String(v ?? '').split(/,\s+/).map(numberOf); return all.length > 1 && all.every(n => n !== null) ? /** @type {number[]} */ (all) : null; };
 const readOf = (/** @type {any} */ v) => numberOf(v) ?? severalOf(v);
-/** what the link of a choice says, without the word that told once which choice holds where nothing was chosen: that is a link of its own now (entities.js, usual) @param {any} value */
-const bare = value => String(value ?? '').trim().replace(/,\s*default$/i, '');
 // what they were on the day each was written: for a test, and for a copy made to develop on that is older than a number. A list of choices is { a choice: its number }
 const was = () => Object.entries(/** @type {Record<string, any>} */ (require('./numbers.test.json'))), held = () => new Map(was().filter(([, n]) => typeof n !== 'object' || Array.isArray(n)).map(([h, n]) => [low(h), n]));
 const heldOf = /** @returns {Map<string, Choice[]>} */ () => new Map(was().filter(([, n]) => typeof n === 'object' && !Array.isArray(n)).map(([h, of]) => [low(h), Object.entries(of).map(([b, n], i) => ({ id: -1 - i, born: low(b), n: N(n) }))]));
@@ -94,4 +92,4 @@ const state = () => ({ asked: asked.size + lists.size, held: asked.size + lists.
 
 if (/\.test\.js$/.test(process.argv[1] || '')) read = { now: held(), of: heldOf(), lost: [], missing: [] };
 const live = (/** @type {any} */ onto, /** @type {any} */ what) => Object.defineProperties(onto, Object.getOwnPropertyDescriptors(what));
-module.exports = Object.assign(numbers, { LIST, live, choices, bare, of, look, ask, state, numberOf, asked, use: (/** @type {any} */ r) => { const had = read; read = { of: had.of, ...r }; return had; } });
+module.exports = Object.assign(numbers, { LIST, live, choices, of, look, ask, state, numberOf, asked, use: (/** @type {any} */ r) => { const had = read; read = { of: had.of, ...r }; return had; } });

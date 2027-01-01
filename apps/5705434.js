@@ -233,7 +233,7 @@ const LISTS = { one: 'WhatOneIntentMaySet', less: 'WhatAgentsMayOnlyLower' }, TW
 const made = (/** @type {(Said & { kids?: Said[] })[]} */ one, /** @type {Said[]} */ less, /** @type {(Said & { kids?: Said[] })[]} */ own = []) => {
   const of = new Map(), holds = new Map(), usualOf = f => (f.kids.find(k => k.usual) || f.kids[0] || {}).born, amounts = [], ids = new Set(one.flatMap(f => [f, ...(f.kids || [])]).map(x => Number(x.id)).filter(Boolean));
   for (const f of one) { if (!f.kids) { amounts.push(f.born); continue; } const usual = usualOf(f);
-    f.kids.forEach((k, at) => of.set(k.born, { field: f.born, born: k.born, allows: numbers.numberOf(numbers.bare(k.value)) ?? -at, usual: k.born === usual })); }
+    f.kids.forEach((k, at) => of.set(k.born, { field: f.born, born: k.born, allows: numbers.numberOf(k.value) ?? -at, usual: k.born === usual })); }
   for (const [twin, h] of Object.entries(TWINS)) if (of.has(h)) of.set(twin, of.get(h));
   for (const f of [...own, ...one]) for (const k of f.kids || []) holds.set(k.born, { field: f.born, usual: k.born === usualOf(f) });
   return { of, amounts, less: new Set(less.map(f => f.born)), ids, holds };
