@@ -65,6 +65,8 @@ const PARTS = { PST: ['12035', [1, 28, 34, 104, 115, 137, 146, 168, 194, 211, 21
 const PROGRAM = {
   TX: s => { const [c, n] = s.split(' '); return `https://tcss.legis.texas.gov/resources/${c}/htm/${c}.${n.split('.')[0]}.htm` },
   SD: s => `https://sdlegislature.gov/api/Statutes/${s}.html`,
+  /* the laws of New York as the Senate's Open Legislation hands them out, a PDF for each section */
+  NY: s => 'https://legislation.nysenate.gov/pdf/laws/' + s.replace(' ', '').toUpperCase(),
   ON: (s, page) => page.replace('https://www.ontario.ca/laws/', 'https://www.ontario.ca/laws/api/v2/legislation/en/doc-search/'),
   /* the acts of the Northwest Territories, each a PDF on the territory's own site */
   NT: (s, page) => { const f = { TA: 'tourism/tourism', CTV: 'cities-towns-and-villages/cities-towns-and-villages', HRA: 'human-rights/human-rights', HKA: 'hotel-keepers/hotel-keepers' }[s.split(' ')[0]]; return f ? 'https://www.justice.gov.nt.ca/en/files/legislation/' + f + '.a.pdf' : page },
