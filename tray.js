@@ -115,6 +115,8 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { HomeCodeAsksGenie: 'the owner reads what the privacy policy is to say of a question asked by the code of a home first (apps/11542291.md)', },
   /** @type {any[]} */ changes: [
+    // Day Plan leaves out whoever is off that day, as Workload says (apps/11663436.js)
+    { intent: 'PlanWhoGoesWhereOnADay', was: '- Press Plan this day, and say who works.', now: '- Press Plan this day, and say who works. Whoever is off, as Workload has it, is not ticked, and what they have goes to somebody else.' },
     // a cleaning on somebody's day off goes to the next person, and Workload shows who has how much to do (apps/11662710.js)
     { intent: 'GiveEveryCheckoutItsCleaning', was: '- Whoever has a cleaning can ask an agent for the door code', now: '- Whoever is off that day does not get it. It goes to the next person: somebody else of the same {space}, or whoever cleans another home in that city, and of those the one with the least to do that day. The {task} says in whose place they have it, and they are told. Once the day off is taken back, it goes back.\n- Whoever has a cleaning can ask an agent for the door code' },
     { intent: 'GiveWorkAndSeeItDone', was: '- A lead with a next step is {a task} as well, and stands here', now: '- {Workload}, beside List and {calendar}, has a line for each person: what is late, what is open, how much is due on each of the next seven days, and the days they are off.\n- A lead with a next step is {a task} as well, and stands here' },

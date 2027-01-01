@@ -19,14 +19,14 @@ const dayOf = v => (/^\d{4}-\d{2}-\d{2}/.exec(String(v || '')) || [''])[0], hour
 /** the day a task is planned for: the one it is due, or else the one it may begin @param {{ due?: string, start?: string }} t */
 const dayFor = t => dayOf(t.due) || dayOf(t.start);
 
-/** `tasks`: Tasks (apps/3897375.js); `portfolio`: the homes of whoever connected them (apps/3900176.js); `homes`: those of a member's projects (apps/3900242.homes.js); `memberAs`: a member by their number */
-module.exports = ({ q, pool, tasks, portfolio, homes, memberAs, now = Date.now, log = () => {} }) => {
+/** `tasks`: Tasks (apps/3897375.js); `portfolio`: the homes of whoever connected them (apps/3900176.js); `homes`: those of a member's projects (apps/3900242.homes.js); `memberAs`: a member by their number; `offs`: who is off when (Workload, apps/11662710.js) */
+module.exports = ({ q, pool, tasks, portfolio, homes, memberAs, offs = async () => () => false, now = Date.now, log = () => {} }) => {
   // the homes as each of these has them, read side by side: Map(a member's number → { w, book }), and whether one is still being read
   async function booksOf(writers) {
     const books = new Map(), got = await Promise.all([...new Set(writers)].map(async id => { const w = await memberAs(id).catch(() => null), book = w && await portfolio.stays(w, { wait: 8000 }); return { id, w, book }; }));
     for (const b of got) books.set(b.id, b); return { books, late: got.some(b => b.w && !b.book) };
   }
-  /** GET /api/dayplan?day=2027-01-02 → { ok, day, loading, spaces: [{ handle, name, cover, runs, members }], stops: [{ task, title, state, space, by, people, start, due, minutes, home, city, at: [lat, lng], next: how many guests come that day, planned: { handle: '13:15' }, give, mine }] }
+  /** GET /api/dayplan?day=2027-01-02 → { ok, day, loading, spaces: [{ handle, name, cover, runs, members }], stops: [{ task, title, state, space, by, people, start, due, minutes, home, city, at: [lat, lng], next: how many guests come that day, planned: { handle: '13:15' }, give, mine }], away: the handles of those among the members who are off that day }
       @param {any} site @param {any} me @param {string} wanted */
   async function page(site, me, wanted) {
     const day = DAY.test(wanted) ? wanted : new Date(now()).toISOString().slice(0, 10), got = await tasks.list(site, me); if (!got.tasks) return got;
@@ -48,7 +48,8 @@ module.exports = ({ q, pool, tasks, portfolio, homes, memberAs, now = Date.now, 
         home: h.t, place: h.id || undefined, city: h.city || undefined, next: h.next, at: t.give || t.forMe ? h.at : undefined, planned: Object.fromEntries(planned.filter(p => N(p.intent_in) === t.id && theirs.has(low(p.h)) && dayOf(p.value) === day && hourOf(p.value)).map(p => [p.h, hourOf(p.value)])), give: t.give, mine: t.forMe });
     }
     const used = new Set(stops.map(s => low(s.space))), spaces = got.spaces.filter(w => used.has(low(w.handle))).map(w => ({ handle: w.handle, name: w.name, cover: w.cover, runs: w.runs, members: (w.members || []).map(({ handle, name, cover }) => ({ handle, name, cover })) }));
-    return { ok: true, day, loading: late || undefined, spaces, stops };
+    const off = await offs(), folk = [...new Set(spaces.flatMap(w => w.members.map(u => low(u.handle))))], away = (folk.length ? await mench.entities(q, { named: folk }, 'id, handle') : []).filter(u => off(N(u.id), day)).map(u => u.handle);      // (of the people of a space the reader is in, who read it of one another)
+    return { ok: true, day, loading: late || undefined, spaces, stops, away: away.length ? away : undefined };
   }
 
   /** POST /api/dayplan { day, stops: [{ task, who, at }] }: who has each from now on ('' for nobody), and when they begin ('13:15', or '' for no hour). What is not theirs to change is left and said → the page, with `gave`, `timed` and `left`: [{ title, why }]

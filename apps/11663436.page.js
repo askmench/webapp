@@ -45,10 +45,10 @@
     const by = dpBy(), days = new Map([['', dpStops().filter(s => !s.people.length).map(s => dpStop(s)).sort(dpFirst)]]); for (const h of dpFolk().keys()) { const list = dpStops().filter(s => s.people.some(u => low(u.handle) === h)).map(s => dpStop(s, h)); if (list.length) days.set(h, dpTimes(list.some(x => x.set !== undefined) ? list.sort((a, b) => (a.set ?? a.from) - (b.set ?? b.from)) : dpOrder(list, by), by)); }
     return days;
   }
-  // ...and as it would be. What is begun or done, what two have, and what its reader may not give stays with whoever has it
+  // ...and as it would be. What is begun or done, what two have, and what its reader may not give stays with whoever has it. Whoever does not work that day has nothing else: it goes to those who do
   function dpWould() {
     const by = dpBy(), m = dp.make, has = new Map(), free = [], none = [], keep = (h, x) => has.set(h, [...(has.get(h) || []), x]);
-    for (const s of dpStops()) { const x = dpStop(s), its = s.people.map(u => low(u.handle)), hand = m.hand.get(s.task); if (hand !== undefined) { if (hand) keep(hand, x); else none.push(x); } else if (its.length && (!m.all || !dpOpen(s) || !s.give || its.length > 1)) for (const h of its) keep(h, x); else if (s.give && dpOpen(s)) free.push(!its.length ? x : { ...x, was: its[0], can: x.can && new Set([...x.can, ...its]) }); else none.push(x); }
+    for (const s of dpStops()) { const x = dpStop(s), its = s.people.map(u => low(u.handle)), hand = m.hand.get(s.task); if (hand !== undefined) { if (hand) keep(hand, x); else none.push(x); } else if (its.length && (!dpOpen(s) || !s.give || its.length > 1 || (!m.all && m.who.has(its[0])))) for (const h of its) keep(h, x); else if (s.give && dpOpen(s)) free.push(!m.who.has(its[0]) ? x : { ...x, was: its[0], can: x.can && new Set([...x.can, ...its]) }); else none.push(x); }
     const days = dpShare(has, free, [...m.who], by); days.get('').push(...none); for (const [h, list] of days) if (h) days.set(h, dpTimes(list, by)); return days;
   }
   // what the plan changes: who has it from now on, and when they begin
@@ -64,14 +64,15 @@
       + (h && x.late && dpOpen(s) ? '<small' + (x.soon ? ' class="dplate">' + icon('triangle-exclamation') + ' ' : '>') + Hx('SayAfterItHasToBeDone86r3', "{} after it has to be done", esc(x.late < 90 ? Tx('SayMinutes2lp1', "{} minutes", n(x.late)) : dpLong(x.late))) + (x.soon ? '' : ' · ' + Hx('SayNobodyComesThatDay8f7h', "nobody comes that day")) + '</small>' : h && x.early && dpOpen(s) ? '<small class="dplate">' + icon('triangle-exclamation') + ' ' + Hx('SayTheyCannotBeThereByThen', "They cannot be there by then") + '</small>' : '') + '</div>'
       + (chosen ? '<select class="field" data-dpgive="' + esc(s.task) + '" aria-label="' + esc(Tx('SayWhoHas7hxp', "Who has {}", s.home)) + '"><option value="">' + Hx('SayNobodyYet', "Nobody yet") + '</option>' + can.map(([k, u]) => '<option value="' + esc(k) + '"' + (k === h ? ' selected' : '') + '>' + esc(u.name) + '</option>').join('') + '</select>' : dpOpen(s) ? '' : '<span class="dpstate">' + esc(menuSay('TaskStatus', s.state)) + '</span>') + '</li>';
   }
+  const dpAway = h => ((dp.data && dp.data.away) || []).some(x => low(x) === h), dpOff = () => Hx('SayOffThatDay7s93', "off that day");      // (Workload says who is)
   function dpPart(h, list, folk) {
     const u = folk.get(h), busy = list.reduce((sum, x) => sum + x.long, 0), map = h && dpMap(list), homes = list.length === 1 ? Tx('Say1Home9e75', "1 home") : Tx('SayHomes9t0m', "{} homes", n(list.length));
-    return '<section class="dpone' + (h ? '' : ' dpfree') + '"><header>' + (h ? avatar(u) : '') + '<div><h3>' + (h ? esc(u.name) : Hx('SayNobodyYet', "Nobody yet")) + '</h3><small>' + esc([homes, dpLong(busy), h ? Tx('SayTo22du', "{} to {}", dpHour(list[0].begin), dpHour(list[list.length - 1].end)) : ''].filter(Boolean).join(' · ')) + '</small></div>'
+    return '<section class="dpone' + (h ? '' : ' dpfree') + '"><header>' + (h ? avatar(u) : '') + '<div><h3>' + (h ? esc(u.name) : Hx('SayNobodyYet', "Nobody yet")) + '</h3><small>' + esc([homes, dpLong(busy), h ? Tx('SayTo22du', "{} to {}", dpHour(list[0].begin), dpHour(list[list.length - 1].end)) : ''].filter(Boolean).join(' · ')) + '</small>' + (dpAway(h) ? '<small class="dplate">' + icon('triangle-exclamation') + ' ' + dpOff() + '</small>' : '') + '</div>'
       + (map ? '<a class="btn small line" href="' + esc(map) + '" target="_blank" rel="noopener noreferrer">' + pic('DayPlan', 'arrow-right') + ' ' + Hx('SayDirections', "Directions") + '</a>' : '') + '</header><ul>' + list.map(x => dpRow(x, h, folk)).join('') + '</ul></section>';
   }
-  const dpSums = days => { const all = dpStops(), late = [...days].flatMap(([h, list]) => (h ? list.filter(x => dpOpen(x.s) && x.late && x.soon) : [])).length, free = (days.get('') || []).length, h = all.reduce((sum, s) => sum + (s.minutes || decides('MinutesOfACleaning')), 0); return [all.length === 1 ? Tx('Say1Home9e75', "1 home") : Tx('SayHomes9t0m', "{} homes", n(all.length)), dpLong(h), free ? Tx('SayHaveNobodyYet0tsz', "{} have nobody yet", n(free)) : '', late ? Tx('SayAreDoneTooLate58m4', "{} are done too late", n(late)) : ''].filter(Boolean).join(' · '); };
+  const dpSums = days => { const all = dpStops(), late = [...days].flatMap(([h, list]) => (h ? list.filter(x => dpOpen(x.s) && x.late && x.soon) : [])).length, free = (days.get('') || []).length, h = all.reduce((sum, s) => sum + (s.minutes || decides('MinutesOfACleaning')), 0); return [all.length === 1 ? Tx('Say1Home9e75', "1 home") : Tx('SayHomes9t0m', "{} homes", n(all.length)), dpLong(h), !free ? '' : free === 1 ? Tx('Say1HasNobodyYet164o', "1 has nobody yet") : Tx('SayHaveNobodyYet0tsz', "{} have nobody yet", n(free)), !late ? '' : late === 1 ? Tx('Say1IsDoneTooLate66gw', "1 is done too late") : Tx('SayAreDoneTooLate58m4', "{} are done too late", n(late))].filter(Boolean).join(' · '); };
   function dpMake(folk) {
-    const m = dp.make; return '<section class="dpmake"><h3>' + Hx('SayWhoWorksThatDay9qr0', "Who works that day?") + '</h3><div class="dpwho" role="group">' + [...folk].map(([h, u]) => '<label><input type="checkbox" data-dpwho="' + esc(h) + '"' + (m.who.has(h) ? ' checked' : '') + '>' + avatar(u, 's') + '<span>' + esc(u.name) + '</span></label>').join('') + '</div>'
+    const m = dp.make; return '<section class="dpmake"><h3>' + Hx('SayWhoWorksThatDay9qr0', "Who works that day?") + '</h3><div class="dpwho" role="group">' + [...folk].map(([h, u]) => '<label><input type="checkbox" data-dpwho="' + esc(h) + '"' + (m.who.has(h) ? ' checked' : '') + '>' + avatar(u, 's') + '<span>' + esc(u.name) + (dpAway(h) ? ' <small>' + dpOff() + '</small>' : '') + '</span></label>').join('') + '</div>'
       + '<label class="saptick"><input type="checkbox" data-dpall' + (m.all ? ' checked' : '') + '> <span>' + Hx('SayMoveWhatSomebodyHasAlreadyAsWell', "Move what somebody has already as well") + '</span></label></section>';
   }
   function dpBar(days) {
@@ -107,7 +108,7 @@
   document.addEventListener('click', e => {
     if (!e.target.closest) return; const task = e.target.closest('[data-dptask]'), day = e.target.closest('[data-dpday]'); if (task) return late('taskOver', task.dataset.dptask);
     if (day) { dp.day = day.dataset.dpday === pfToday() ? '' : day.dataset.dpday; dp.make = null; return render(); } if (!$('dpout')) return;
-    if (e.target.closest('[data-dpmake]')) { const has = new Set(dpStops().flatMap(s => s.people.map(u => low(u.handle)))); dp.make = { who: has.size ? has : new Set(dpFolk().keys()), all: false, hand: new Map() }; return dpDraw(); }
+    if (e.target.closest('[data-dpmake]')) { const has = new Set(dpStops().flatMap(s => s.people.map(u => low(u.handle)))); dp.make = { who: new Set([...(has.size ? has : dpFolk().keys())].filter(h => !dpAway(h))), all: false, hand: new Map() }; return dpDraw(); }
     if (e.target.closest('[data-dpleave]')) { dp.make = null; return dpDraw(); } if (e.target.closest('[data-dpuse]')) dpUse();
   });
   document.addEventListener('change', e => {

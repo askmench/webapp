@@ -3,7 +3,7 @@
 .dpday { display: inline-flex; align-items: center; gap: 8px; margin-right: 6px; } .dpday b { min-width: 11em; font-size: 16px; font-weight: 650; text-align: center; }
 .dphead .field { width: auto; max-width: 220px; padding: 7px 10px; } .dpgo { margin-left: auto; }
 .dpsums { margin: 12px 16px 4px; color: var(--muted); font-size: 14px; }
-.dpone { margin: 14px 16px 22px; } .dpone > header { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); } .dpone > header > div { flex: 1; min-width: 0; }
+.dpone { margin: 14px 16px 22px; } .dpone > header { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); } .dpone > header > div { flex: 1; min-width: 0; } .dpone > header small { display: block; }
 .dpone h3 { margin: 0; font-size: 16px; font-weight: 650; } .dpone small { color: var(--muted); font-size: 13px; } .dpone ul { margin: 0; padding: 0; list-style: none; }
 .dpfree > header h3 { color: var(--warn); }
 .dprow { display: flex; align-items: center; gap: 14px; padding: 9px 0; border-bottom: 1px solid var(--line); } .dprow > div { flex: 1; min-width: 0; display: grid; gap: 1px; }
