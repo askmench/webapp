@@ -2046,7 +2046,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
   },
   site: async () => ({ id: HOME.id, handle: HOME.handle, name: HOME.name, host: HOME.host }),
   // the journeys (apps/3904955.journeys.js): the way in and the Tasks app made a second time for a trial, the change it is made in, and what is counted of the last day
-  pub, trial: work => healthOf.trial(pool, work), signIn: other => signInWith(other), desk: other => tasksWith({ ...other, pub: { ...pub, editWith: null }, after: async () => ({}) }), contact: id => contactOf(Number(id), EMAIL),
+  pub, trial: work => healthOf.trial(pool, work), reach, signIn: other => signInWith(other), desk: other => tasksWith({ ...other, pub: { ...pub, editWith: null }, after: async () => ({}) }), contact: id => contactOf(Number(id), EMAIL),
   app: async () => { const id = await born.idOf(q, 'TestCases'), [u] = await mench.entities(q, { id }, 'handle'); return { id: Number(id), handle: u.handle }; },
   answered: hours => ai.lately(hours), guests: async () => { const E = await pms.engine.ids(); return { at: Number(E.field.get('MessageAt')) || 0, list: Number(E.kind.get('Guests')) || 0 }; },
   // the three lists whose entities are cases themselves
@@ -2913,6 +2913,7 @@ async function start() {
     // What the server does by itself from here on is its background jobs (apps/6172865.js, and the list above start()): loops when
     // their minute comes, AI batches and agents' tasks as they come back, a month's Genie invoices once it is over, the
     // test cases by the clock. Each is set going here, counted, said in the log, and shown in Background View.
+    reach.unsaid().then(n => { if (n) console.log('[sign-in] ' + n + ' codes of a trial, which went to nobody, are no longer said to have gone out'); }).catch(failed('sign-in', 'what a trial said of its codes stands still: '));
     // what went wrong on the servers of the last day, and from here on every time something does (apps/3904955.errors.js)
     born.idsOf(q, ['ErrorsThatCame', 'TestCases']).then(at => errors.keep({ q, pool, site: HOME.id, list: Number(at.errorsthatcame) || 0, app: Number(at.testcases) || 0, as: work => asApp('TestCases', work) })).then(n => { if (n) console.log('[errors] ' + n + ' of the last day are known here'); }).catch(failed('errors', 'what went wrong before was not read: '));
     jobs.start();

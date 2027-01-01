@@ -40,8 +40,8 @@ async function trial(pool, work, { most = 6000 } = {}) {
   }
 }
 
-// The way in with nothing sent: the code that would be emailed is put in `mail`
-const wayIn = (x, T, mail) => x.signIn({ pool: T.pool, q: T.q, DEV: false, beat: {}, log: () => {}, sendEmail: async (to, subject, text) => { mail.push({ to, text }); }, sendText: async (to, text) => { mail.push({ to, text }); } });
+// The way in with nothing sent: the code that would be emailed is put in `mail`, and so Mench is not told that one went out
+const wayIn = (x, T, mail) => x.signIn({ pool: T.pool, q: T.q, DEV: false, beat: {}, log: () => {}, sendEmail: async (to, subject, text) => { mail.push({ to, text }); }, sendText: async (to, text) => { mail.push({ to, text }); }, reach: { ...x.reach, wentOut: async () => {} } });
 const codeIn = m => (/(?:^|\D)(\d{6})(?:\D|$)/.exec((m && m.text) || '') || [])[1] || '';
 
 /* Somebody new: they join, publish an intent, are given a task and finish it. Gone through once in a run, for the three cases that ask of it.
