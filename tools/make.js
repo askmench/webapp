@@ -3,8 +3,8 @@ const fs = require('fs'), path = require('path'), D = path.join(__dirname, '..')
 const { TOPICS, QUESTIONS, PURPOSES } = require('./questions.js'), { PLACES, CANADA } = require('./places.js'), { URL, PROGRAM } = require('./urls.js'), { ACTS } = require('./acts.js')
 /* FIXES=1: with the corrections of tools/fixes.js, which wait for a yes until then */
 const FIXES = process.env.FIXES ? require('./fixes.js') : [], unused = new Set(FIXES)
-const fixed = (f, l) => { const x = FIXES.find(([at, begins]) => at + (at === 'cities' ? '.csv' : '.tsv') === f && l.startsWith(begins)); if (!x) return l; unused.delete(x); const r = x[2].split('|'); if (f !== 'city.tsv' && !/\{read=/.test(r[4] || '')) { while (r.length < 5) r.push(''); r[4] = (r[4] + ' {read=2026-12-31}').trim() } return r.join('|') }
-const rowsOf = f => fs.readFileSync(path.join(D, 'rows', f), 'utf8').split('\n').filter(l => l && l[0] !== '#').map(l => fixed(f, l).split('|'))
+const fixed = (f, l) => { const x = FIXES.find(([at, begins]) => at + (at === 'cities' ? '.csv' : '.tsv') === f && l.startsWith(begins)); if (!x) return l; unused.delete(x); const r = x[2].split('|'); if (/\{unread\}/.test(r[4] || '')) { r[4] = r[4].replace(/ ?\{unread\}/, ''); return r.join('|') } if (f !== 'city.tsv' && !/\{read=/.test(r[4] || '')) { while (r.length < 5) r.push(''); r[4] = (r[4] + ' {read=2026-12-31}').trim() } return r.join('|') }
+const rowsOf = f => fs.readFileSync(path.join(D, 'rows', f), 'utf8').split('\n').filter(l => l && l[0] !== '#').flatMap(l => { const x = FIXES.find(([at, begins]) => at + (at === 'cities' ? '.csv' : '.tsv') === f && l.startsWith(begins)); return [fixed(f, l), ...((x && x[3]) || [])] }).map(l => l.split('|'))
 /* what more cities are: where|its handle|its name|its page|what else it is called|who runs it|what it is */
 const MORE_CITIES = new Map(rowsOf('cities.csv').map(([where, on = '', name = '', url = '', also = '', who = '', kind = '']) => [where, { on, name, url, also: also.split(';').map(x => x.trim()).filter(Boolean), who, kind: kind || 'city' }]))
 const COPY = { TN: '2022', GA: '2023', MS: '2022', AR: '2022', NC: '2022' }
@@ -66,6 +66,7 @@ const camel = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’'ʻ�
 const short = (s, n) => { let out = ''; for (const w of s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, '').split(/[^A-Za-z0-9]+/).filter(Boolean)) { const c = w[0].toUpperCase() + w.slice(1); if ((out + c).length > n) break; out += c } return out }
 const handleOf = name => { const h = camel(name); return h.length <= 50 ? h : short(name, 50) }
 if (FIXES.length) for (const [k, a] of FIXES.answers) QUESTIONS.find(q => q.key === k).answers.push(a)
+if (FIXES.length) for (const [st, more] of Object.entries(FIXES.acts)) Object.assign(ACTS[st], more)
 if (FIXES.length) for (const [st, more] of Object.entries(FIXES.who)) Object.assign(PLACES.get(st).more, more)
 const Q = new Map(QUESTIONS.map(q => [q.key, q])), A = new Map(), used = new Set(), intents = [], entities = []
 for (const q of QUESTIONS) for (const a of q.answers) A.set(q.key + '-' + a.key, { ...a, q })
