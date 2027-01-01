@@ -33,14 +33,16 @@ async function leads(q, pub, words, opens, also = []) {
 }
 
 /* thread(site, me, tag, before)  a conversation a connection brought in, as its reader is told it (3541686.js)   card(me, tag)  an intent this member may open, as a card, or null   own(text)  what was said of an AI model's answer, without what it says of itself
-   homes  3900242.homes.js   robots()  the AI models and the agents, by number   bookings()  what every booking is placed under   list()  the number of @RememberedFrom   opens(me)  in SQL, whether the member may open the intent `p`   guard  who may not be named (social.guard)   remove  an intent of theirs taken away */
-module.exports = (/** @type {any} */ { q, pool, pub, Say, Refuse, thread, card, own = async (/** @type {string} */ t) => t, homes, robots = async () => new Set(), bookings = async () => 0, list, opens, guard = async () => {}, remove }) => {
+   homes  3900242.homes.js   called(me, rows)  what those of some entities that a connection brought in are called to a member: entity → name, '' where they are not told it   robots()  the AI models and the agents, by number   bookings()  what every booking is placed under   list()  the number of @RememberedFrom   opens(me)  in SQL, whether the member may open the intent `p`   guard  who may not be named (social.guard)   remove  an intent of theirs taken away */
+module.exports = (/** @type {any} */ { q, pool, pub, Say, Refuse, thread, card, own = async (/** @type {string} */ t) => t, homes, called = async () => new Map(), robots = async () => new Set(), bookings = async () => 0, list, opens, guard = async () => {}, remove }) => {
   const person = (/** @type {any} */ me) => { if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first")); }, gone = () => new Say(Sx('SayThatMessageIsNotThereAnyMore', "That {message} is not there any more"));
   /** What was made of these messages, as far as this member may open it, their own first: [{ of: the message's number, id, tag, mine, by }] @param {any} me @param {number[]} ids @returns {Promise<any[]>} */
   async function made(me, ids) {
     const at = N(await list()) || 0; if (!me || !ids.length || !at) return [];
     return (await mench.links(q, { with: { p: 'intent_in', u: 'p.entity_creator' }, entity_type: LISTED_INTENT, entity_out: at, intent_out: ids, if: opens(me), given: { me: N(me.id) } }, `l.intent_out AS of, p.id, p.hashtag AS tag, p.entity_creator = :me AS mine, coalesce(nullif(u.name, ''), u.handle) AS by`, 'mine DESC, p.id DESC')).map((/** @type {any} */ r) => ({ ...r, of: N(r.of), id: N(r.id) }));
   }
+  // these entities by the names they have to this member. What a connection brought in, such as a home, has none for everybody: it goes by what it is called to them, and is left out where they are not told that
+  const faces = async (/** @type {any} */ me, /** @type {any[]} */ rows) => { const names = rows.length ? await called(me, rows) : new Map(); return rows.filter(u => names.get(N(u.id)) !== '').map(u => ({ ...u, ...face(u), name: names.get(N(u.id)) || face(u).name })); };
   /** What a message says, whom and what it may be about, which projects are nearest to it, and the one it is kept to already @param {any} site @param {any} me @param {any} w @returns {Promise<{ id: number, words: string, about: Face[], at: number[], to?: number }>} */
   async function message(site, me, w) {
     const tag = low(w.message), key = String(w.thread || '').replace(/^#/, '').trim(), numbers = async (/** @type {string[]} */ hs) => (hs.length ? mench.entities(q, { named: hs }, 'id, handle') : []);
@@ -54,7 +56,7 @@ module.exports = (/** @type {any} */ { q, pool, pub, Say, Refuse, thread, card, 
     const p = await spaces.now(), bots = await robots(), kept = (await mench.links(q, { intent_in: c.id, entity_type: INCLUDES_ANY, entity_in: mench.SOME }, 'entity_in AS id', 'l.id')).map(l => N(l.id)), rooms = kept.filter(id => p.byId.has(id));
     const said = [c.head || c.title, c.text].filter(Boolean).join('\n'), bot = bots.has(N(c.author.id)), words = (bot ? await own(said) : said).split('\n').filter((/** @type {string} */ l) => !(bot ? WIRES : ALONE).test(l)).join('\n').trim(), folk = [...new Set([...kept, N(c.author.id)])].filter(id => id !== N(me.id) && !p.byId.has(id) && !bots.has(id));
     const named = [...new Set([...words.matchAll(/@([A-Za-z0-9_]+)/g)].map(m => m[1].toLowerCase()))], rows = [...(folk.length ? await mench.entities(q, { id: folk }, 'id, handle, name, cover') : []), ...(named.length ? await mench.entities(q, { named }, 'id, handle, name, cover') : [])];
-    const all = [...new Map(rows.map(r => [N(r.id), r])).values()].filter(r => !bots.has(N(r.id)) && N(r.id) !== N(me.id)), about = all.map(u => ({ ...face(u), on: folk.length < 2 || !folk.includes(N(u.id)) }));
+    const all = [...new Map(rows.map(r => [N(r.id), r])).values()].filter(r => !bots.has(N(r.id)) && N(r.id) !== N(me.id)), about = (await faces(me, all)).map(u => ({ ...face(u), on: folk.length < 2 || !folk.includes(N(u.id)) }));
     return { id: N(c.id), words, about, at: rooms, to: rooms.length === 1 && kept.filter(id => !p.byId.has(id) && !bots.has(id)).length < 2 ? rooms[0] : undefined };      // (written in the group of a space. What two people write to each other there is theirs, though whoever runs it reads it)
   }
   // the projects a member may keep it for: those they open, the ones nearest to the message first
@@ -62,7 +64,7 @@ module.exports = (/** @type {any} */ { q, pool, pub, Say, Refuse, thread, card, 
   /** GET /api/inbox/remember: what its window begins with, or what stands already: { ok, words, about: [Face], who: [{ handle, name, on }], had: its hashtag, others: what colleagues made of it } @param {any} site @param {any} me @param {any} w */
   async function form(site, me, w) {
     person(me); const m = await message(site, me, w), all = (await made(me, [m.id])), had = all.find(x => x.mine), was = had ? await card(me, had.tag) : null, is = was && !was.closed ? parted([was.head || was.title, was.text].filter(Boolean).join('\n')) : null;
-    const you = { ...face(me), you: /** @type {true} */ (true) }, offered = [...m.about, you], lack = is ? is.about.filter(h => !offered.some(u => low(u.handle) === low(h))) : [], more = lack.length ? (await mench.entities(q, { named: lack }, 'handle, name, cover')).map(face) : [], any = m.about.some(u => u.on);
+    const you = { ...face(me), you: /** @type {true} */ (true) }, offered = [...m.about, you], lack = is ? is.about.filter(h => !offered.some(u => low(u.handle) === low(h))) : [], more = lack.length ? (await faces(me, await mench.entities(q, { named: lack }, 'id, handle, name, cover'))).map(face) : [], any = m.about.some(u => u.on);
     const at = await places(me, m.at), to = is ? low(is.who) : low((at.find(t => t.id === m.to) || {}).handle);
     return { ok: true, words: is ? is.words : m.words.slice(0, MOST.text), about: [...offered, ...more].map(u => ({ ...u, on: is ? is.about.some(h => low(h) === low(u.handle)) : 'you' in u ? !any : !!(/** @type {Face} */ (u)).on })),
       who: [{ handle: '', on: !at.some(t => low(t.handle) === to) }, ...at.map(t => ({ handle: t.handle, name: t.name, on: low(t.handle) === to }))], had: is ? had.tag : undefined, others: all.filter(x => !x.mine).slice(0, 4).map(x => ({ tag: x.tag, by: x.by })) };

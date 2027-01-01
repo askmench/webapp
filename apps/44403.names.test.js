@@ -17,6 +17,9 @@ const may = text => stretches(text, share).map(s => s.name + ' ' + s.how), has =
     has('We met at Black Rock City, at Burning Man in Canada', 'Burning Man 3', 'Canada 3'); assert.ok(!may('Call Airbnb Support About The New Home').some(x => /^(Support|About|New|Home) /.test(x))); const part = t => stretches(t, share).filter(s => s.part).map(s => s.says);
     assert.deepStrictEqual(part('We met at Black Rock City'), ['Black', 'Rock', 'City']); assert.deepStrictEqual([part('Ask Genie about Airbnb'), part('Airbnb Canada is big'), part('on Airbnb, Genie and GitHub')], [['Ask'], ['Airbnb', 'Canada'], []], 'the capital a sentence begins with says nothing of the word after it');
   });
+  await test('where nothing but words is shown, the line that says for which of them an entity stands is left out, and any other stays', () => {
+    const { wordsAlone } = names; assert.strictEqual(wordsAlone('Is LOFT-5 free?\n@S0123456789abcd "LOFT-5"\n@Airbnb'), 'Is LOFT-5 free?\n@Airbnb'); assert.strictEqual(wordsAlone('@Airbnb "Vrbo"'), '@Airbnb "Vrbo"', 'its words stand nowhere else'); assert.strictEqual(wordsAlone(undefined), '');
+  });
   await test('a name of several words begins and ends with one that can be a name', () => {
     has('Two items from Body Energy Club today', 'Body Energy Club 3'); has('the Bank of Canada said so', 'Bank of Canada 3', 'Canada 3'); has('a New Year party', 'New Year 3'); has('Costco, Body Energy Club, Airbnb', 'Body Energy Club 3', 'Airbnb 3'); has('Fable 5.2 is out', 'Fable 5.2 3'); has('talk to genie, please', 'talk to genie 3');
     assert.ok(!may('I asked about Airbnb in the morning').some(x => /about Airbnb|Airbnb in/.test(x))); assert.deepStrictEqual(may('Line 3 is late'), [], 'a word like any other and a number are none'); assert.ok(!may('We left Vancouver. Canada is cold').some(x => /Vancouver\. Canada/.test(x)), 'none goes on over the end of a sentence');

@@ -2654,7 +2654,7 @@ const saidTasks = require('./apps/3897375.said')({ q, Say: pub.Say, Refuse: pub.
 // what an answer of an AI model leaves to whoever asked: a step that becomes a task by one press, a question to be answered, and what is not needed (apps/7880038.left.js)
 const leftOver = require('./apps/7880038.left')({ q, born, Say: pub.Say, Refuse: pub.Refuse, answeredFor: (...a) => ai.answeredFor(...a), tasksOf: (...a) => saidTasks.of(...a), readable: id => READABLE(id ? { id } : null), titled: rows => pub.titled(q, rows), TITLE: pub.TITLE_PLAIN('p.body') });
 // A message that AI models and agents remember, in one press (apps/3541686.remember.js)
-const remembers = require('./apps/3541686.remember')({ q, pool, pub, Say: pub.Say, Refuse: pub.Refuse, thread: (...a) => inbox.thread(...a), card: (...a) => cardFor(...a), homes, own: async text => api.apart(await api.ofItself(), text).text, robots: async () => new Set((await api.aiSets()).flatMap(s => s.ids.map(Number))), bookings: () => born.idOf(q, 'Reservations'),
+const remembers = require('./apps/3541686.remember')({ q, pool, pub, Say: pub.Say, Refuse: pub.Refuse, thread: (...a) => inbox.thread(...a), card: (...a) => cardFor(...a), homes, called: (...a) => calledFor(...a), own: async text => api.apart(await api.ofItself(), text).text, robots: async () => new Set((await api.aiSets()).flatMap(s => s.ids.map(Number))), bookings: () => born.idOf(q, 'Reservations'),
   list: () => born.idOf(q, 'RememberedFrom'), opens: me => READABLE(me), guard: (...a) => social.guard(...a), remove: (site, me, x) => manage.removeIntent(site, me, x.id, { confirm: '#' + x.tag }) });
 // Why a member declined what an AI model proposed, and the rule that is made of it (apps/5699954.why.js)
 const whyNot = require('./apps/5699954.why')({ q, pool, pub, Say: pub.Say, acts, sets: () => api.aiSets(), spokenBy: ids => api.spokenBy(ids), may: me => rights.may(me, 'MayWriteSkills'), opens: me => READABLE(me), guard: (...a) => social.guard(...a) });
@@ -3752,11 +3752,11 @@ const READS = new Map(Object.entries({
     // ('page': the search page, whose cards show the intents each leads on to; `go`: the field of the whole menu of a phone)
     search: (site, me, arg, rest, req) => { looks(req); return arg('go') === '1' ? menuGo(site, me, arg('q')) : api.search(site, arg('q'), me, arg('full') === '1' ? 'page' : false, { u: arg('uf'), p: arg('pf'), sid: arg('sid') }); },
     searchguide: site => api.searchGuide(site),
-    // (of=members: who has an account; of=mine: what this member made that is nobody's account, anything of the kind for whoever may change any entity)
+    // (of=members: who has an account; of=mine: what this member made that is nobody's account, anything of the kind for whoever may change any entity; homes=1: with the homes they may pick from, by their nicknames)
     suggest: async (site, me, arg, rest, req) => { looks(req); const of = arg('of');
       const among = !['members', 'mine'].includes(of) ? '' : ` AND ${of === 'mine' ? 'NOT ' : ''}EXISTS (SELECT 1 FROM mench.active_links ml WHERE ml.entity_out = u.id AND ml.entity_in IN (${(await members()).map(Number).concat(0).join(',')}) AND ml.entity_type = ${pub.INCLUDE} AND ml.intent_in IS NULL AND ml.intent_out IS NULL)`
         + (of === 'mine' && !may(me, 'MayChangeEntities') ? ` AND u.entity_creator = ${me ? Number(me.id) : 0}` : '');
-      const sign = arg('sign') === '#' ? '#' : '@'; return suggested(sign, arg('q'), me, sign === '#' ? '' : among); },
+      const sign = arg('sign') === '#' ? '#' : '@', names = suggested(sign, arg('q'), me, sign === '#' ? '' : among); return sign === '@' && arg('homes') === '1' ? homes.beside(me, await names, arg('q')) : names; },
     // writing
     handle: async (site, me, arg) => ({ handle: String(arg('name') || '').trim() ? await freeHandle(q, String(arg('name')).slice(0, 233)) : '', ...iconFor(String(arg('name') || '').slice(0, 233)) }),      // a handle made from a name, free on Mench, and an icon its words ask for: what a new entity is offered
     formsettings: () => formSettings(), writemenu: () => writeMenu(),

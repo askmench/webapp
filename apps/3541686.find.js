@@ -33,8 +33,8 @@ function around(text, words, most) {
 }
 /** The same as the index is asked, which keeps the sign of a number with it (+1 778…). Pure @param {string[]} words */
 const asked = words => words.map(w => { const as = (/** @type {string} */ x) => "'" + x + "'" + (begins(w) ? ':*' : ''); return /^\d+$/.test(w) ? '(' + [w, '+' + w, '-' + w].map(as).join(' | ') + ')' : as(w); }).join(' & ');
-// an intent of the member's own as somebody reads it: without what it references by number, and without the lines in which an AI model's answer says what it took
-const bare = (/** @type {any} */ body) => String(body || '').replace(/^[ \t]*[-+!?:;.,|=_~^*]?[@#]\d+(?:[ \t]+[\d.,:%-]+)?[ \t]*$/gm, '').replace(/[-+!?:;.,|=_~^*]?[@#]\d+/g, ' ');
+// an intent of the member's own as somebody reads it: without what it references by number, and without the lines in which an AI model's answer says what it took, or that say for which of its words an entity stands
+const bare = (/** @type {any} */ body) => String(body || '').replace(/^[ \t]*[-+!?:;.,|=_~^*]?[@#]\d+(?:[ \t]+(?:[\d.,:%-]+|"[^"\n]*"))?[ \t]*$/gm, '').replace(/[-+!?:;.,|=_~^*]?[@#]\d+/g, ' ');
 
 /* q     the database        read(body)   a message a connection brought in, taken apart (3541686.js)        chats()  the chats of members (3541686.chats.js: messageSql, besideSql)        faces(ids)   what these entities are called */
 module.exports = (/** @type {any} */ { q, read, chats, faces }) => {
@@ -84,4 +84,4 @@ module.exports = (/** @type {any} */ { q, read, chats, faces }) => {
   }
   return { holding, shown };
 };
-Object.assign(module.exports, { wordsOf, cleaned, found, around });
+Object.assign(module.exports, { bare, wordsOf, cleaned, found, around });

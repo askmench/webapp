@@ -1,7 +1,7 @@
 // The conversations of Messages that hold some words (apps/3541686.find.js). Run: node apps/3541686.find.test.js
 // With a scratch PostgreSQL database named in MENCH_TEST_PG they are looked for on a real Mench. What Mench is, in full: https://mench.com/about
 'use strict';
-const assert = require('assert'), fs = require('fs'), path = require('path'), findsOf = require('./3541686.find'), { wordsOf, cleaned, found, around } = findsOf, ID = require('../ids');
+const assert = require('assert'), fs = require('fs'), path = require('path'), findsOf = require('./3541686.find'), { wordsOf, cleaned, found, around, bare } = findsOf, ID = require('../ids');
 let n = 0; const is = (a, b, why) => { assert.deepStrictEqual(a, b, why); n++; };
 
 is([wordsOf(' Maya, REFUND maya? '), wordsOf('#1206 @Bo'), wordsOf('  !'), wordsOf('aa bb cc dd ee ff gg').length, wordsOf('a 4 b'), wordsOf("CAD 12.50 to maya.o+x@mail.example, Airbnb.com! don't")], [['maya', 'refund'], ['1206', 'bo'], [], 6, [], ['cad', '12.50', 'to', 'maya.o+x@mail.example', 'airbnb.com', 'don']]); is([cleaned('  two   words\u2060 '), cleaned('x'.repeat(500)).length], ['two words', 120]);
@@ -9,6 +9,9 @@ is([wordsOf(' Maya, REFUND maya? '), wordsOf('#1206 @Bo'), wordsOf('  !'), words
 is([found('The refunds came', ['refund']), found('A prerefund', ['refund']), found('Ask Li about it', ['li']), found('A little', ['li']), found('Émile écrit', ['émi', 'écr']), found('王小明来了', ['王'])], [[4], null, [4], null, [0, 6], [0]]); is([found('Towels, and a refund', ['refund', 'towels']), found('Towels', ['refund', 'towels'])], [[14, 0], null]);
 is(around('Short, with the word', ['word'], 160), 'Short, with the word'); { const long = 'We were told on the phone that somebody would come by in the afternoon to look at the heater, and nobody did, so we would like a refund for the two nights. ' + 'Thank you. '.repeat(20), t = around(long, ['refund'], 90); is([t.startsWith('… '), t.endsWith(' …'), t.includes('a refund for the two nights'), t.length < 100, t.indexOf('refund') < 20], [true, true, true, true, true], 'the word stands near the beginning, so that a narrow list shows it');
   is([around('王'.repeat(40) + '来了', ['来'], 30), around('We will be there on Saturday', ['saturday'], 160)], ['… ' + '王'.repeat(16) + '来了', '… be there on Saturday'], 'also where no space stands between two words'); }
+
+// what an intent of a member's own says: not the numbers of what it names, nor the line that says for which of its words an entity stands
+is(bare('Is LOFT-5 free? Ask @77\n@812 "LOFT-5"\n@90 12,400\n;@77').trim(), 'Is LOFT-5 free? Ask');
 
 (async () => {
   if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG);

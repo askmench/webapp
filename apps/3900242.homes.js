@@ -10,10 +10,11 @@
                Of those only the address is looked at (addressIn): a door code beside it finds no home, so nobody comes to know one by trying. All of it is looked for here, and no page is sent it
      shown     its nickname, that of its multi-unit, its city, and what else the same home is listed as
      offered   of all these, those a member may pick from: the homes their own projects clean. What names a home besides, such as a task they were given there, leads to it whoever cleans it
+     beside    the same by their nicknames, among the names that are offered to whoever types an @
 
    What is typed need not be whole or exact: "35 ave" finds 2131 35th Avenue, and a word of five letters or more may have one wrong. */
 const mench = require('../interactions'), entities = require('../entities'), spaces = require('../spaces'), zones = require('../zones'), { made } = require('../memory'), { homesOf, headsOf } = /** @type {any} */ (require('./3900242'));
-const N = Number, LIST = 'ListingsAreFoundBy', HOURS = require('../numbers')({ due: 'HourACleaningIsDue' });
+const N = Number, LIST = 'ListingsAreFoundBy', HOURS = require('../numbers')({ due: 'HourACleaningIsDue' }), MOST = require('../numbers')({ names: 'NamesSuggestedWhileTyping' }), SOON = 400, LATE = 2500;      // how long names that were found wait for the homes, in milliseconds, and how long nothing but homes is waited for
 /** @typedef {{ id: number, h: string, t: string, parent: string, city: string, cur: string, at: number[], team: string[][], own?: boolean, waits?: boolean, day?: string, next?: string, words: { w: string, n: number }[], also: string[], all: { id: number, h: string, t: string }[] }} Home */
 
 /* ---------- pure ---------- */
@@ -155,6 +156,16 @@ module.exports = ({ q, around, choices, stays = async () => null }) => {
     if (query.is) { const x = await one(me, query.is, { next }); return { ok: true, rows: x && fits$(x) ? [shown(x)] : [], ...told }; }
     return { ok: true, rows: find(rows, String(query.find || ''), 30).map(shown), ...told };
   }
+  /** Names as they are offered to somebody who types an @ (publish.js, suggest), and among them the homes they may pick from, each by its nickname: { sign, name: its handle, title: its nickname, cover, home: where it is }. With a number in what is typed
+      the homes come first, since hardly anybody's name has one. Otherwise the likeliest name does, where it begins so, and after it the homes whose nickname fits, half of the list at the most. One that is found by its address alone comes last, where the names leave room.
+      Listings that are still being read hold no name up, and the next letter finds them @param {any} me @param {any[]} names @param {string} typed @returns {Promise<any[]>} */
+  async function beside(me, names, typed) {
+    const words = split(typed); if (!me || !me.id || me.viaKey || me.viaLoop || !words.length) return names; /** @type {any} */ let timer; const late = new Promise(done => { timer = setTimeout(done, names.length ? SOON : LATE, []); });
+    const rows = /** @type {Home[]} */ (await Promise.race([of(me).then(got => offered(me, got)), late]).catch(() => [])); clearTimeout(timer);
+    const hit = find(rows, typed, MOST.names), number = words.some(isNumber), called = new Set(hit.filter(x => number || fits({ words: split(x.t).map(w => ({ w, n: 1 })) }, words)).slice(0, Math.ceil(MOST.names / 2)));
+    const row = (/** @type {Home} */ x) => ({ sign: '@', name: x.h, title: x.t, cover: '', home: [x.parent, x.city].filter(Boolean).join(' · ') }), low = (/** @type {any} */ v) => String(v || '').trim().toLowerCase(), just = names.filter(x => low(x.name) === low(typed)), rest = names.filter(x => !just.includes(x)), starts = (/** @type {any} */ x) => low(x.name).startsWith(low(typed)) || split(x.title).some(w => w.startsWith(words[0])), top = !number && !just.length && rest.length && starts(rest[0]) ? 1 : 0;
+    return [...just, ...rest.slice(0, top), ...hit.filter(x => called.has(x)).map(row), ...rest.slice(top), ...hit.filter(x => !called.has(x)).map(row)].slice(0, MOST.names);
+  }
   /** Which project of a list something for a home goes to: of those of the company the home belongs to, the one nearest to where the member is placed, and otherwise the nearest to the home. 0 where there is none
       @param {any} me @param {Home} home @param {Set<number>} among */
   async function goesTo(me, home, among) {
@@ -162,6 +173,6 @@ module.exports = ({ q, around, choices, stays = async () => null }) => {
     if (!some.length) return spaces.nearest(p, at, among); if (some.length === 1) return some[0];
     for (const m of mine) if (own.includes(m)) { const got = spaces.nearest(p, m, new Set(some)); if (got) return got; } return some[0];
   }
-  return { of, offered, one, among, called, comes, ahead, here, page, goesTo, shown };
+  return { of, offered, beside, one, among, called, comes, ahead, here, page, goesTo, shown };
 };
 Object.assign(module.exports, { split, addressIn, near, fits, find, wordsOf, asOne });

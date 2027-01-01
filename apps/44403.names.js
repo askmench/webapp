@@ -41,6 +41,9 @@ function wordsOf(text) {
   }
   return out;
 }
+/* The words of a text alone, for a place that shows nothing but words (the list of Messages, an email): without the lines that say for which of them an entity stands, as their reader is not shown them either (page/meant.js) */
+const STANDS = /^[ \t]*@[A-Za-z0-9]{1,80}[ \t]+"([^"\n[\]]{1,120})"[ \t]*$/;
+function wordsAlone(text) { const lines = String(text || '').split('\n'), rest = lines.filter(l => !STANDS.test(l)).join('\n'); return lines.filter(l => { const m = STANDS.exec(l); return !m || !rest.includes(m[1]); }).join('\n'); }
 const plainly = w => w.replace(/['’]s$/i, '').toLowerCase();
 /* How much one word says that it is a name: 3 it is one, 2 it may be one (a word like any other, with a capital in the middle of a sentence), 1 nobody has seen it, and it stands at the start, 0 it is none. share(word): how often it has a capital in the
    middle of a sentence, of all the times it stands there; undefined where it was seen too seldom to say */
@@ -149,4 +152,4 @@ module.exports = ({ q, pool, pub = {}, things, parts, people, languages, connect
   }
   return { found, act, usage, kinds, ready: () => { usage(); return held.busy; } };
 };
-Object.assign(module.exports, { stretches, homesIn, wordsOf, saysName, decide, said, LIST, LONGER, WORDS });
+Object.assign(module.exports, { stretches, homesIn, wordsOf, wordsAlone, saysName, decide, said, LIST, LONGER, WORDS });

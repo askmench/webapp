@@ -3,19 +3,31 @@
      An @ finds whoever and whatever has a name on Mench, a person, a home, a project, and a # finds an intent, as in the window New. What a message names is told to the AI model or the agent that reads it
      (apps/7723776.context.js), and leads there for anybody else. The arrows go through them, Enter or Tab takes the one that is lit, Escape leaves them.
 
-     A box says that it takes names (data-names), and the list for them stands in the same form (data-namelist). */
+     A home is offered by its nickname, and its handle would say nothing in a sentence. So the nickname stands in the words, and a line of its own says for which of them the home stands, as of any entity that is named with no @ (page/meant.js):
+     @S0123456789abcd "58KEEFER". That line is no part of what is seen in a box: it goes along as the message is sent, or kept until it is, while those words are still in it.
+
+     A box says that it takes names (data-names), and the list for them stands in the same form (data-namelist).
+       standsFor(text)    these words with the lines that belong to them
+       standsOff(text)    words that were kept so, as they stand in a box */
+  const cnStands = new Map();      // what was taken so, or came back with words that were kept: the words → the handle they stand for
+  const standsFor = text => {
+    const lines = String(text || '').split('\n'), its = []; for (const [says, h] of [...cnStands].sort((a, b) => b[0].length - a[0].length)) {      // (the longest first: LOFT 5 is not LOFT)
+      let is = false; lines.forEach((l, i) => { for (let at = meantAt(l, says); at >= 0; at = meantAt(l, says)) { is = true; l = lines[i] = l.slice(0, at) + '\u0000'.repeat(says.length) + l.slice(at + says.length); } }); if (is) its.push('@' + h + ' "' + says + '"'); }
+    return its.length ? [String(text).replace(/\s+$/, ''), ...its].join('\n') : String(text || '');
+  };
+  const standsOff = text => { const lines = String(text || '').split('\n'), says = lines.map(l => MEANT.exec(l.trim())), rest = lines.filter((l, i) => !says[i]), gone = new Set(says.filter(m => m && rest.some(l => meantAt(l, m[2]) >= 0))); for (const m of gone) cnStands.set(m[2], m[1]); return gone.size ? lines.filter((l, i) => !gone.has(says[i])).join('\n') : String(text || ''); };
   const cnm = { box: null, items: [], at: 0, from: 0, seq: 0, timer: 0 }, namesAt = box => box && box.form && box.form.querySelector('[data-namelist]');
   const namesShut = () => { clearTimeout(cnm.timer); const list = namesAt(cnm.box); Object.assign(cnm, { box: null, items: [] }); cnm.seq++; if (list && !list.hidden) { list.hidden = true; list.innerHTML = ''; } };
   async function namesAsk(box) {
     const t = trigger(box), mine = ++cnm.seq; if (!t || !t.q) return namesShut();
-    const items = await ask('/api/suggest?sign=' + encodeURIComponent(t.sign) + '&q=' + encodeURIComponent(t.q)).catch(() => null), list = box.isConnected && namesAt(box), now = list && trigger(box); if (mine !== cnm.seq || !now || now.q !== t.q || now.sign !== t.sign) return;      // (a newer letter has taken over)
+    const items = await ask('/api/suggest?sign=' + encodeURIComponent(t.sign) + '&homes=1&q=' + encodeURIComponent(t.q)).catch(() => null), list = box.isConnected && namesAt(box), now = list && trigger(box); if (mine !== cnm.seq || !now || now.q !== t.q || now.sign !== t.sign) return;      // (a newer letter has taken over)
     if (!Array.isArray(items) || !items.length) return namesShut(); Object.assign(cnm, { box, items, at: 0, from: now.from });
-    list.innerHTML = items.map((i, k) => '<li role="option" data-cname="' + k + '"' + (k ? '' : ' aria-selected="true"') + '>' + (i.sign === '@' ? avatar({ cover: i.cover, name: i.title || i.name }, 's') : '<span class="av s sq">#</span>')
-      + '<div><b>' + esc(i.sign === '@' ? i.title || i.name : i.title || '#' + i.name) + '</b><span>' + esc((i.sign === '@' ? '@' : '#') + i.name) + '</span></div></li>').join(''); list.hidden = false; list.scrollTop = 0;
+    list.innerHTML = items.map((i, k) => '<li role="option" data-cname="' + k + '"' + (k ? '' : ' aria-selected="true"') + '>' + (i.home !== undefined ? '<span class="av s sq">' + pic('Listings', 'house') + '</span>' : i.sign === '@' ? avatar({ cover: i.cover, name: i.title || i.name }, 's') : '<span class="av s sq">#</span>')
+      + '<div><b>' + esc(i.sign === '@' ? i.title || i.name : i.title || '#' + i.name) + '</b><span>' + esc(i.home !== undefined ? i.home || W('Listings') : (i.sign === '@' ? '@' : '#') + i.name) + '</span></div></li>').join(''); list.hidden = false; list.scrollTop = 0;
   }
   const namesSoon = box => { clearTimeout(cnm.timer); cnm.timer = setTimeout(() => namesAsk(box), 110); };
   // (what follows from words that were typed follows from a name that was taken too)
-  function nameTaken(k) { const { box, from } = cnm, i = cnm.items[k]; if (!box || !i) return; box.setRangeText(i.name + ' ', from, box.selectionStart, 'end'); namesShut(); box.focus(); box.dispatchEvent(new Event('input', { bubbles: true })); }
+  function nameTaken(k) { const { box, from } = cnm, i = cnm.items[k]; if (!box || !i) return; const says = i.home === undefined ? '' : i.title.replace(/["[\]\s]+/g, ' ').trim().slice(0, 120); if (says) cnStands.set(says, i.name); box.setRangeText((says || i.name) + ' ', says ? from - 1 : from, box.selectionStart, 'end'); namesShut(); box.focus(); box.dispatchEvent(new Event('input', { bubbles: true })); }
   /** A key pressed in a box while names are offered for it: whether it was theirs @param {KeyboardEvent} e */
   function namesKey(e) {
     if (!cnm.items.length || cnm.box !== e.target || e.isComposing) return false; const by = { ArrowDown: 1, ArrowUp: -1 }[e.key];

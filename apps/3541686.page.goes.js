@@ -6,6 +6,7 @@
   const goesOf = key => { let s = goesAll.get(key); if (!s) goesAll.set(key, s = { off: null, adds: [], r: null, adding: false, found: [] }); return s; };
   const goesBox = () => { setTimeout(() => { if (!$('chatgoes')) return; goesDraw(); if (!goesOf(chatState.key).r) goesSoon(0); }); return '<div class="chatgoes" id="chatgoes" data-own hidden></div>'; };
   const goesSaid = key => { const s = goesAll.get(key); return s && s.off ? { off: s.off, adds: s.adds } : undefined; };      // all of it as it is to stand: what goes with the question
+  const goesAs = x => (x.home === undefined ? '@' + x.name : x.title);      // how one that is offered stands in that box: a home by its nickname
   const goesNames = text => (String(text || '').match(/[@#][A-Za-z0-9_]+/g) || []).join(' ').toLowerCase();
   function goesDraw() {
     const at = $('chatgoes'), s = goesOf(chatState.key), r = s.r; if (!at) return; at.hidden = !r || !!r.none || !(r.context || []).length && !(r.goes && r.goes.off.length); if (at.hidden) return;
@@ -17,8 +18,8 @@
     if (at.said === html) return; at.innerHTML = at.said = html; if (chatState.bottom) chatToEnd(); const box = $('goesadd'); if (box) box.focus();      // (the line takes room from the conversation: whoever is at its end stays there)
   }
   async function goesRead() {
-    const box = $('chatbox'), f = box && box.closest('[data-chatsend]'), key = chatState.key; if (!f || !$('chatgoes')) return; const s = goesOf(key), turn = ++goesTurn.n, asked = JSON.stringify([s.off, s.adds]); goesTurn.names = goesNames(box.value);
-    const r = await post('/api/sendpreview', { to: f.dataset.chatsend.split('+'), text: box.value, reply: chatState.reply ? chatState.reply.tag : undefined, anew: chatState.anew === key || undefined, goes: goesSaid(key) }).catch(() => null); if (turn !== goesTurn.n || !r || !r.ok || JSON.stringify([s.off, s.adds]) !== asked) return;
+    const box = $('chatbox'), f = box && box.closest('[data-chatsend]'), key = chatState.key; if (!f || !$('chatgoes')) return; const s = goesOf(key), turn = ++goesTurn.n, asked = JSON.stringify([s.off, s.adds]); const text = standsFor(box.value); goesTurn.names = goesNames(text);
+    const r = await post('/api/sendpreview', { to: f.dataset.chatsend.split('+'), text, reply: chatState.reply ? chatState.reply.tag : undefined, anew: chatState.anew === key || undefined, goes: goesSaid(key) }).catch(() => null); if (turn !== goesTurn.n || !r || !r.ok || JSON.stringify([s.off, s.adds]) !== asked) return;
     s.r = r; if (r.goes) Object.assign(s, { off: r.goes.off.map(x => x.handle), adds: r.goes.adds }); if (chatState.key === key) goesDraw();
   }
   // Another talk begins: what was added went with the last one. And where the last one is gone on with after all, it goes by what stands there
@@ -39,9 +40,9 @@
     if (d.goesoff) goesSet(d.goesoff, 'off'); else if (d.goeson) goesSet(d.goeson, 'on'); else if (d.goesadd !== undefined) { goesOf(chatState.key).adding = true; goesDraw(); } else setTimeout(goesSoon);      // (another message is answered: another conversation may stand above it)
   });
   document.addEventListener('input', e => {
-    if (e.target.id === 'chatbox') { if ($('chatgoes') && goesNames(e.target.value) !== goesTurn.names) goesSoon(700); return; } if (e.target.id !== 'goesadd') return;
-    const s = goesOf(chatState.key), typed = e.target.value.trim(), hit = s.found.find(x => ('@' + x.name).toLowerCase() === typed.toLowerCase()); if (hit) return goesSet(hit.name, 'add', { handle: hit.name, name: hit.title || hit.name });
-    clearTimeout(goesTurn.find); if (typed.length > 1) goesTurn.find = setTimeout(async () => { const got = await ask('/api/suggest?sign=@&q=' + encodeURIComponent(typed.replace(/^@/, ''))), list = $('goesaddlist'); if (!got || !list) return; s.found = got; list.innerHTML = got.map(x => '<option value="@' + esc(x.name) + '">' + esc(x.title || '') + '</option>').join(''); }, 150);
+    if (e.target.id === 'chatbox') { if ($('chatgoes') && goesNames(standsFor(e.target.value)) !== goesTurn.names) goesSoon(700); return; } if (e.target.id !== 'goesadd') return;
+    const s = goesOf(chatState.key), typed = e.target.value.trim(), hit = s.found.find(x => goesAs(x).toLowerCase() === typed.toLowerCase()); if (hit) return goesSet(hit.name, 'add', { handle: hit.name, name: hit.title || hit.name });
+    clearTimeout(goesTurn.find); if (typed.length > 1) goesTurn.find = setTimeout(async () => { const got = await ask('/api/suggest?sign=@&homes=1&q=' + encodeURIComponent(typed.replace(/^@/, ''))), list = $('goesaddlist'); if (!got || !list) return; s.found = got; list.innerHTML = got.map(x => '<option value="' + esc(goesAs(x)) + '">' + esc((x.home === undefined ? x.title : x.home) || '') + '</option>').join(''); }, 150);
   });
   document.addEventListener('keydown', e => { if (e.target.id !== 'goesadd' || (e.key !== 'Enter' && e.key !== 'Escape')) return; e.preventDefault(); e.stopPropagation(); const s = goesOf(chatState.key), first = e.key === 'Enter' && s.found[0]; if (first) return goesSet(first.name, 'add', { handle: first.name, name: first.title || first.name }); s.adding = false; goesDraw(); const box = $('chatbox'); if (box) box.focus(); });
   document.addEventListener('focusout', e => { if (e.target.id === 'goesadd' && !e.target.value.trim()) setTimeout(() => { const s = goesOf(chatState.key); if (s.adding && !($('goesadd') || {}).value) { s.adding = false; goesDraw(); } }, 200); });

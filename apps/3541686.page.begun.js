@@ -4,7 +4,7 @@
   const chatDraft = new Map(), chatBegun = { said: new Map(), soon: 0, rest: 8000 };
   // A conversation was opened, or read again: what was begun in it elsewhere stands in its box, but where something else was written here since
   function begunTake(key, r) {
-    if (!r.keeps) return; const had = chatBegun.said.get(key), here = chatDraft.get(key) || '', now = r.begun || ''; if (chatBegun.sent === key && now === had) return;
+    if (!r.keeps) return; const had = chatBegun.said.get(key), here = chatDraft.get(key) || '', now = standsOff(r.begun); if (chatBegun.sent === key && now === had) return;
     if (here === (had || '') && here !== now && document.activeElement !== chatBox()) { if (now) chatDraft.set(key, now); else chatDraft.delete(key); }
     chatBegun.said.set(key, now); chatBegun.sent = '';
   }
@@ -14,7 +14,7 @@
   // Mench is told what stands there now, where that is something else than it holds. `how`: as the page is left
   function begunKeep(key, how) {
     clearTimeout(chatBegun.soon); const text = (chatDraft.get(key) || '').trim() ? chatDraft.get(key) : '', had = chatBegun.said.get(key); if (had === undefined || had === text) return;
-    chatBegun.said.set(key, text); post('/api/inbox/begun', { thread: /^in:/i.test(key) ? key.slice(3) : key.split('+').map(h => '@' + h).join('+'), text }, how).then(r => { if (!r || !r.ok) chatBegun.said.set(key, had); }, () => { chatBegun.said.set(key, had); });
+    chatBegun.said.set(key, text); post('/api/inbox/begun', { thread: /^in:/i.test(key) ? key.slice(3) : key.split('+').map(h => '@' + h).join('+'), text: /^in:/i.test(key) ? text : standsFor(text) }, how).then(r => { if (!r || !r.ok) chatBegun.said.set(key, had); }, () => { chatBegun.said.set(key, had); });
   }
   // it was sent: nothing waits there any more
   function begunSent(key) { chatDraft.delete(key); chatBegun.sent = key; begunKeep(key); }

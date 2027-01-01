@@ -95,9 +95,9 @@
   /** A message of a member's own, to a person, a few people, a space, an AI model or an agent. Its photos may still be on their way: it waits for them, and not whoever wrote it */
   function writeTo(to, text, space) {
     const quiet = rmQuiet(), key = chatState.key, goes = goesSaid(key), anew = !chatState.reply && chatState.anew === key, files = chatState.files, reply = chatState.reply, box = $('chatbox'), names = () => files.map(f => f.handle).filter(Boolean), tag = talk.t ? talk.t.r.tag : to.map(h => '@' + h).join('+'); Object.assign(chatState, { files: [], reply: null, anew: '' }); box.value = ''; begunSent(key); namesShut(); rmAt.who = []; rmAt.no.clear(); rmDraw();      // (quiet: the agents its writer wants no answer from)
-    const shown = files.map((f, i) => ({ handle: f.handle || 'sending' + i, url: f.url, kind: f.kind, says: '' })), words = text.replace(/\s+$/, '');
+    const shown = files.map((f, i) => ({ handle: f.handle || 'sending' + i, url: f.url, kind: f.kind, says: '' })), words = standsFor(text).replace(/\s+$/, '');      // (with the homes its words name)
     wrote(tag, { id: 9e15 + wroteAt, by: ME, title: '', text: [words, ...shown.map(f => '@' + f.handle)].filter(Boolean).join('\n'), files: shown, mine: true, answers: reply ? { hashtag: reply.tag, name: reply.by, text: reply.text } : undefined }, r => backInto(key, text, r, { files: files.filter(f => f.handle), reply }),
-      { first: files.length ? Promise.all(files.map(f => f.sent)).then(() => (files.every(f => f.handle) ? '' : Tx('SayThatFileCouldNotBeSent', "That file could not be sent"))) : undefined, to: '/api/messages', body: () => ({ to: to.length ? to : [ME.handle], text, files: names(), reply: reply ? reply.tag : undefined, space, ...(goes ? { goes } : {}), ...(anew ? { anew } : {}), ...(quiet.length ? { quiet } : {}) }) });
+      { first: files.length ? Promise.all(files.map(f => f.sent)).then(() => (files.every(f => f.handle) ? '' : Tx('SayThatFileCouldNotBeSent', "That file could not be sent"))) : undefined, to: '/api/messages', body: () => ({ to: to.length ? to : [ME.handle], text: words, files: names(), reply: reply ? reply.tag : undefined, space, ...(goes ? { goes } : {}), ...(anew ? { anew } : {}), ...(quiet.length ? { quiet } : {}) }) });
     if (matchMedia('(pointer: fine)').matches) box.focus();
   }
 

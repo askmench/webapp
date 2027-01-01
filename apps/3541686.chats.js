@@ -2,7 +2,7 @@
 // The chats members have with each other and with an AI: intents limited to the same few people, read as conversations.
 'use strict';
 const mench = require('../interactions'), spaces = require('../spaces'), zones = require('../zones');
-const born = require('../born'), mail = require('./7817864'), pub = require('../publish'), skills = require('../skills'), { CHOICE, ANSWERS } = require('../readers'), { SAID } = require('./3895805.tally'), kept = require('./7704290'), cron = require('./3904406.cron'), { unsaid } = require('./5699954');
+const born = require('../born'), mail = require('./7817864'), pub = require('../publish'), skills = require('../skills'), { CHOICE, ANSWERS } = require('../readers'), { SAID } = require('./3895805.tally'), kept = require('./7704290'), cron = require('./3904406.cron'), { unsaid } = require('./5699954'), { wordsAlone } = require('./44403.names');
 const Sx = require('../say');
 const { LISTED_INTENT } = require('../ids');
 const MAY = require('../numbers')({ text: 'CharactersInAMessage', people: 'MembersInAChat', files: 'FilesInAMessage', goesOn: ['HoursATalkGoesOn', 3600000], earlier: 'EarlierTalksTold', shown: 'CharactersOfAMessageInTheList' }), N = Number;
@@ -254,12 +254,12 @@ module.exports = ({ after, CARD, GRANTED, goes = null, greet = null, rooms = nul
   // A direct message, sent on to the member it is for (one who may not be written to is refused before this, when either has
   // muted or blocked the other). The words leave Mench here: an email is read wherever the member reads their mail.
   async function emailMessage(site, by, to, words, files) {
-    const n = mail.notice({ site: site.name, by, words, files, origin: 'https://' + site.host, messages: await pathOf('Messages') });
+    const n = mail.notice({ site: site.name, by, words: wordsAlone(words), files, origin: 'https://' + site.host, messages: await pathOf('Messages') });
     const no = await writeTo(to.id, { kind: 'messages', subject: n.subject, text: n.text, site });
     console.log('[message] member ' + to.id + (no ? ' was not sent the message by email: ' + reach.WHY[no] : ' was sent the message by email'));
   }
-  // A message's words as its chat shows them: the lines that only say who it is for (;@member) are left out.
-  const messageText = c => String(c.text || '') === '' && !c.title ? '' : unmarked([c.title, c.text].filter(x => x !== undefined && x !== null && x !== '').join('\n')).split('\n').filter(l => !/^\s*;@[A-Za-z0-9_]+\s*$/.test(l)).join('\n').trim();
+  // A message's words as its chat shows them: the lines that only say who it is for (;@member) are left out, and those that say for which of its words an entity stands.
+  const messageText = c => String(c.text || '') === '' && !c.title ? '' : wordsAlone(unmarked([c.title, c.text].filter(x => x !== undefined && x !== null && x !== '').join('\n')).split('\n').filter(l => !/^\s*;@[A-Za-z0-9_]+\s*$/.test(l)).join('\n')).trim();
   // The same without the line that says how far it goes in a space: @OnlyItsPeople in its group, @OnlyWhoRunsTheSpace between two people
   const unmarked = text => { const { folk, own } = spaces.held().marks, lines = new Set([folk, own].filter(Boolean).map(l => l.toLowerCase())); return !lines.size ? String(text || '') : String(text || '').split('\n').filter(l => !lines.has(l.trim().toLowerCase())).join('\n'); };
   // The entities that stand for AI versions, whose answers in a chat belong to it
