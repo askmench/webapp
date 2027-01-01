@@ -30,7 +30,10 @@ const { INCLUDE, LOCATE_ENTITY } = require('../ids'), /** @type {Record<number, 
 const N = Number, FAR = 8, SHOWN = 3, CARD = `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover`, MOST = require('../numbers')({ named: 'NamesOfAFact', own: 'NamesOfItsOwnFact' });
 const NAMES = "l.value ~ '^@[0-9]+$'";                      // (what a link says is an entity: said of every question for one, as it is of the index that answers them, active_links_said in db/schema.sql)
 const card = (/** @type {any} */ u) => ({ handle: u.handle, name: u.name, cover: u.cover });
-const known = (/** @type {any} */ u) => N(u.known) || Number.MAX_SAFE_INTEGER;      // its place among what everybody knows (rank), and last of all what has none
+/* Its place among what everybody knows (rank); what has none comes last. A number below a thousand is only a place in a list that stands by name, as the countries do, and says nothing of how well known one is: of those, which come before
+   all others, the one that most stands under is the first
+   @param {any} u @returns {number} */
+const BY_NAME = 1000, known = u => N(u.known) > BY_NAME ? N(u.known) : u.known ? 1 / (1 + N(u.has)) : Number.MAX_SAFE_INTEGER;
 
 /** @param {Mench.Query} q @returns {Promise<{ id: number, handle: string, name: string, holds: string, other: string }[]>} */
 const fields = q => made('the fields anybody may read', async () => {
@@ -55,7 +58,7 @@ async function of(q, id) {
   const { by } = await ties(q), list = [...by.values()], names = [...by.keys()], alone = { entity_type: INCLUDE, alone: true }, best = await rank(q, 'u');
   const [said, tied, named, up] = await Promise.all([
     list.length ? mench.links(q, { ...alone, entity_out: id, entity_in: list.map(f => f.id), value: mench.SOME }, 'l.entity_in, l.value', 'l.id') : [],
-    list.length ? mench.links(q, { ...alone, with: { u: 'entity_in' }, entity_out: id, value: names }, `l.value, ${CARD}, ${best} AS known`, 'l.id') : [],
+    list.length ? mench.links(q, { ...alone, with: { u: 'entity_in' }, entity_out: id, value: names }, `l.value, ${CARD}, ${best} AS known, u.stats->>'${INCLUDE}' AS has`, 'l.id') : [],
     list.length ? mench.links(q, { ...alone, entity_in: id, entity_out: mench.SOME, value: names, if: NAMES, by: 'l.value' }, 'l.value, count(*) AS n') : [],
     q(`${ABOVE} SELECT u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM up JOIN mench.active_entities u ON u.id = up.id WHERE up.far > 0 AND up.id <> $1 ORDER BY up.far DESC`, [id])]);
   const others = (await Promise.all(named.map(l => ({ f: by.get(l.value), n: N(l.n) })).filter(x => x.f.other).sort((a, b) => list.indexOf(a.f) - list.indexOf(b.f))
