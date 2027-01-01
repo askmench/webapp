@@ -921,7 +921,7 @@ function wordsOf(bytes, type) {
 }
 var textsIn = v => (typeof v === 'string' ? [plain(v)].filter(Boolean) : v && typeof v === 'object' ? Object.values(v).flatMap(textsIn) : []);
 var ROWS = 'rows\n', isRows = ( t) => t.startsWith(ROWS);
-var rx = v => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+var rx = v => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); const either = v => rx(v).replace(/[A-Za-z]/g, c => '[' + c.toUpperCase() + c.toLowerCase() + ']');      // the letter behind a number, as in 447-B, is a small one on some pages
 var wordsIn = says => [...new Set(String(says || '').toLowerCase().match(/\p{L}{5,}|\d[\d,.]*\d|\d/gu) || [])], near = ( text,  words) => { const t = text.toLowerCase(); return words.reduce((n, w) => n + (t.includes(w) ? 1 : 0), 0); };
 var LONG = 40000, SIDE = 24, PAGE = '\f';      // what is read of one section at the most, how many sites are open side by side, and what stands between two pages
 var sectionsOf = cite => String(cite || '').split(';').flatMap(c => { const m = /^(.*?(?:§§|\b(?:ss|arts)\.)\s*)(\S.*)$/.exec(c.trim()); return m ? m[2].split(/,\s*|\s+(?:and|to)\s+/).filter(x => /\d/.test(x)).map(x => m[1] + x) : c.trim() || []; });
@@ -929,7 +929,7 @@ var numberOf = cite => (/(?:§§?|\b(?:ss?|arts?)\.)\s*(\w*\d[\w.:-]*\w|\d)/.exe
 function places(text, cite, how) {
   const num = numberOf(cite), act = /^\d{1,3}[A-Z]{0,2}$/.test(num), on = parseInt(num, 10), then = '(?:' + (on + 1) + '|' + on + '[A-Z]{1,2}|' + rx(num) + '\\.\\d+)', head = '\\s?[.\\]]?\\s*(?:\\([1aA]\\)\\s*(?:\\([1aAi]\\)\\s*)?)?[\\p{Lu}“"]', line = '(?:^|\\n)(?:§+ ?|(?:[A-Z]' + (act ? '[a-z.]{1,9}' : '[\\w.]{0,9}') + ' ){0,2})', out =  ([]); if (!num || (act && !how)) return out;
   const kin = rx(num.replace(/\d+[A-Za-z]*$/, '')), after = [...(how > 2 ? [line + (act ? then : kin + '\\d[\\w.:-]*') + head] : []), act ? '\\s' + then + head : (kin ? '[^\\w.]' + kin : '§\\s*') + '\\d[\\w.:-]*\\.?\\s+[\\p{Lu}“"]'].map(x => new RegExp(x, 'u'));
-  const begins = new RegExp((how > 2 ? line : how > 1 ? '(?:^|(?<![a-z,]|ORS|\\bss?\\.|\\bc\\.)[^\\w.])' : '(?:^|[^\\w.])') + '(?=' + num.split(/(?<=[A-Za-z])(?=\.)/).map(rx).join('\\s?') + (how ? head : '(?!\\w)') + ')', 'gu');
+  const begins = new RegExp((how > 2 ? line : how > 1 ? '(?:^|(?<![a-z,]|ORS|\\bss?\\.|\\bc\\.)[^\\w.])' : '(?:^|[^\\w.])') + '(?=' + num.split(/(?<=[A-Za-z])(?=\.)/).map(act ? rx : either).join('\\s?') + (how ? head : '(?!\\w)') + ')', 'gu');
   for (const m of text.matchAll(begins)) { const at = m.index + m[0].length, from = at + num.length + 1, rest = text.slice(from, from + LONG).split(PAGE)[0], end = after.map(x => rest.search(x)).find(i => i >= 0) ?? -1; out.push([at, from + (end < 0 ? rest.length : end)]); if (out.length === 100) break; }
   return out;
 }
