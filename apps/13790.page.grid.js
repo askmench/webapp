@@ -208,7 +208,7 @@
     bar.addEventListener('keydown', e => {
       const ctrl = e.ctrlKey || e.metaKey, stop = () => { e.preventDefault(); e.stopPropagation(); }; if (e.isComposing) return;
       if (e.key === 'Escape') { stop(); if (gr.bar) bar.value = gr.bar.v; grFocus(); bar.blur(); } else if (ctrl && e.shiftKey && e.key.toLowerCase() === 'u') { stop(); grBig(); } else if (ctrl && e.key.toLowerCase() === 's') { stop(); bar.blur(); if (gr.on.save) gr.on.save(); }
-      else if (e.key === 'Enter' && (ctrl || (!grLarge() && !e.shiftKey && !e.altKey))) { stop(); grFocus(); bar.blur(); grMove(1, 0); } else if (e.key === 'Enter' && e.altKey) { stop(); bar.setRangeText('\n', bar.selectionStart, bar.selectionEnd, 'end'); if (gr.bar) grEcho(gr.bar, bar.value); }
+      else if (e.key === 'Enter' && (ctrl || (!grLarge() && !e.shiftKey && !e.altKey))) { stop(); grFocus(); bar.blur(); grMove(1, 0); } else if (e.key === 'Enter' && e.altKey) { stop(); if (bar.readOnly) return; bar.setRangeText('\n', bar.selectionStart, bar.selectionEnd, 'end'); if (gr.bar) grEcho(gr.bar, bar.value); }
     });
     field.addEventListener('pointerdown', e => { if (!e.target.closest('[data-edpull]') || e.button) return; e.preventDefault(); const y = e.clientY, h = field.getBoundingClientRect().height; gr.drag = { move: ev => { grTall(h + ev.clientY - y); grBody(); }, end: () => { keepSoon('field', grLarge() ? gr.tall : 0); grSel(); } }; });
     field.addEventListener('dblclick', e => { if (e.target.closest('[data-edpull]')) grBig(); });
@@ -279,7 +279,7 @@
   // the lines in the order of the column they are sorted by: the ones that hold nothing there last, either way
   const grSorted = all => { if (gr.sort < 0) return all; const val = r => gr.on.is(r, gr.sort), none = r => val(r) === '' || val(r) === 0; return all.slice().sort((a, b) => none(a) - none(b) || gr.dir * String(val(a)).localeCompare(String(val(b)), undefined, { numeric: true, sensitivity: 'base' })); };
   /* ---------- to a spreadsheet and back ---------- */
-  const grCsv = v => /[\t\n"]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v), grOut = (r, i) => grCsv(gr.all[i].is === 'marks' ? (gr.on.is(r, i) ? 'TRUE' : 'FALSE') : String(gr.on.is(r, i)));
+  const grCsv = v => /[\t\r\n"]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v), grOut = (r, i) => grCsv(gr.all[i].is === 'marks' ? (gr.on.is(r, i) ? 'TRUE' : 'FALSE') : String(gr.on.is(r, i)));
   function grGrid(text) {      // the cells of what a spreadsheet copies: lines of cells with a tab between them, one that holds a line break in quotation marks
     const out = [[]]; let at = '', inside = false; const t = text.replace(/\r\n?/g, '\n').replace(/\n$/, '');
     for (let i = 0; i < t.length; i++) { const x = t[i]; if (inside) { if (x === '"' && t[i + 1] === '"') { at += '"'; i++; } else if (x === '"') inside = false; else at += x; } else if (x === '"' && at === '') inside = true; else if (x === '\t' || x === '\n') { out[out.length - 1].push(at); at = ''; if (x === '\n') out.push([]); } else at += x; }
@@ -290,12 +290,12 @@
   const grClip = s => { const out = []; for (let y = s.y0; y <= s.y1; y++) { const line = []; for (let x = s.x0; x <= s.x1; x++) line.push(grOut(gr.rows[y], gr.cols[x])); out.push(line.join('\t')); } return out.join('\n'); };
   // all that is shown, with the handle of each line, for a spreadsheet: true once it is copied
   async function grCopy() {
-    const { rows, cols, on } = gr, text = [[on.words.title(), '@', ...cols.map(i => grCsv(gr.all[i].name))], ...rows.map(r => [grCsv(on.t(r)), '@' + on.id(r), ...cols.map(i => grOut(r, i))])].map(l => l.join('\t')).join('\n');
+    const { rows, cols, on } = gr, text = [[grCsv(on.words.title()), '@', ...cols.map(i => grCsv(gr.all[i].name))], ...rows.map(r => [grCsv(on.t(r)), '@' + on.id(r), ...cols.map(i => grOut(r, i))])].map(l => l.join('\t')).join('\n');
     try { await navigator.clipboard.writeText(text); return true; } catch (e) { toast(Tx('SayItCouldNotBeCopiedHere', "It could not be copied here")); return false; }
   }
   // What is pasted: a table that was copied from here, its lines found by their handles and its columns by their names; else cells, into the ones that are chosen
   function grPaste(text) {
-    const grid = grGrid(text), whole = grid[0].length > 2 && grid[0][1].trim() === '@', s = grSpan(), list = [], wide = Math.max(...grid.map(l => l.length)); let lost = 0;
+    const grid = grGrid(text), whole = grid[0].length > 2 && grid[0][1].trim() === '@', s = grSpan(), list = [], wide = grid.reduce((w, l) => Math.max(w, l.length), 0); let lost = 0;
     if (whole) { const names = grid[0].slice(2).map(name => gr.all.findIndex(c => low(c.name) === low(name.trim()))); for (const line of grid.slice(1)) { const r = gr.on.row(String(line[1] || '').trim().replace(/^@/, '')); if (!r) { if (line.join('').trim()) lost++; continue; } names.forEach((i, x) => { if (i >= 0 && line[x + 2] !== undefined && grOut(r, i) !== grCsv(line[x + 2])) list.push([r, i, line[x + 2]]); }); } }
     else if (s) { const to = grTiles(grid.length, wide, s.y1 - s.y0 + 1, s.x1 - s.x0 + 1); for (const [y, x, gy, gx] of to) { const r = gr.rows[s.y0 + y], i = gr.cols[s.x0 + x]; if (!r || i === undefined) lost++; else if (grid[gy][gx] !== undefined) list.push([r, i, grid[gy][gx]]); } const [y, x] = to[to.length - 1]; grPick(s.y0, s.x0, false, true); grPick(s.y0 + y, s.x0 + x, true, true); }
     else return; const r = grPut(list); if (whole || r.not || lost) toast([grSaid(r.k, r.not), lost ? (whole ? gr.on.words.lost(n(lost), lost) : Tx('SayCellsHadNoPlaceLeft6qml', "{} cells had no place left", n(lost))) : ''].filter(Boolean).join('. '));
