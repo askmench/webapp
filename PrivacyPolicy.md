@@ -21,7 +21,7 @@ We say so on Mench before a change that matters takes effect.
 - What a guest does on the page of their stay, which opens with no account by a link from whoever they booked with: when they arrive, what they sign, what they ask and report, what they add to their stay, and, where they are asked for it, a photo of their ID and a card for the deposit. The people who look after the stay see it, and what they ask goes to the AI model those people chose. The photo is locked, only whoever runs the project sees it, it goes to no AI model, and it is deleted a week after they leave. The card is entered at Stripe. We keep its brand and last four digits, and take it off a week after they leave.
 - What you send a company through a form that needs no account, such as Report an issue in the home you stay in: what you wrote and your photos, with the home and the stay it is about. The people of that company read it, to see to it. They can remove it, and so can we if you ask.
 - Keys to services you connect: locked, and shown to nobody.
-- Emails and texts we send you: which one it was and when it went. Not what it said.
+- Emails and texts we send you: which one it was, when it went and, for a text, whether it arrived. Not what it said.
 - Keys you make for other apps: the day each was last used.
 - Browsers you connect with Mench for Chrome: the day each was last used.
 - What you began to write and have not sent or published yet, so that it waits for you on every device. Nobody you write to sees it.
