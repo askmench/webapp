@@ -73,9 +73,9 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
       return ids; }, { of: [me.id, ...mine.flatMap(p => [p.id, ...p.list.map(x => x.id)])] });
     return mine.filter(p => those.has(p.id));
   }
-  // the stay with this handle: { id, h, me: with whose rights it is read, p: the space that looks after it, conn, on: its guests have pages, mark: of its newest link }, or null
-  async function stayAt(h) {
-    const at = await field(), [u] = STAY.test(h) ? await mench.entities(q, { handle: h }, 'id, handle, entity_creator AS creator') : []; if (!u) return null;
+  // the stay with this handle (`any`: or the home, whose code was scanned: apps/11542291.js): { id, h, me: with whose rights it is read, p: the space that looks after it, conn, on: its guests have pages, mark: of its newest link }, or null
+  async function stayAt(h, any = false) {
+    const at = await field(), [u] = any || STAY.test(h) ? await mench.entities(q, { handle: h }, 'id, handle, entity_creator AS creator') : []; if (!u) return null;
     let r = null; for (const c of new Set([N(u.creator), ...(await mench.links(q, { entity_out: u.id, entity_type: INCLUDE, alone: true }, 'DISTINCT l.entity_creator AS creator')).map(l => N(l.creator))])) { r = await pms.reach(c).catch(() => null); if (r) break; }      // (what a connection brought in may be written by the one it took the place of)
     if (!r) return null;
     const [who] = await mench.entities(q, { id: N(r.conn.creator) }, `id, handle, coalesce(nullif(name, ''), handle) AS name`), p = who ? await keeperOf(r) : null; if (!p) return null;
@@ -93,9 +93,9 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
     const h = String(body.stay || ''), word = String(body.word || ''); if (!STAY.test(h) || !WORD.test(word) || wrong.did(from).length >= TRIES) return null;
     const s = await stayAt(h); if (s && s.on && same(await wordOf(s), word)) return s; wrong(from); return null;
   }
-  // what was asked on a page, the oldest first: [{ asked, time, answer, waits: a person has still to look at it }]. A reading counts once somebody who looks after the stay put it on the list of where answers stand
+  // what was asked on a page, the oldest first (`s.only`: of the page of a home, which is everybody's, what its reader asked): [{ asked, time, answer, waits: a person has still to look at it }]. A reading counts once somebody who looks after the stay put it on the list of where answers stand
   async function talk(s) {
-    const U = await genie.entities(), ids = U.ready ? (await mench.links(q, { entity_type: MENTION, entity_in: U.app, value: WHERE.say('page', s.id), intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in', 'l.id DESC', SHOWN)).map(l => N(l.intent_in)) : [];
+    const U = await genie.entities(), ids = U.ready ? (await mench.links(q, { entity_type: MENTION, entity_in: U.app, value: WHERE.say('page', s.id), intent_in: s.only ? [...s.only] : mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in', 'l.id DESC', SHOWN)).map(l => N(l.intent_in)) : [];
     const at = await genie.standing(ids, whose(s).concat([...s.p.people])), kept = await genie.readingsOf([...at.keys()]), own = [...at.values()].filter(x => x.state === 'edited').map(x => x.message), theirs = new Map((own.length ? await mench.intents(q, { id: own, body: mench.SOME }, 'id, body') : []).map(x => [N(x.id), wordsOf(x.body)]));
     return [...at].sort((a, b) => a[0] - b[0]).map(([id, x]) => { const k = kept.get(id); return k && { asked: k.asked, time: k.time, answer: x.state === 'sent' || x.state === 'auto' ? k.reply : x.state === 'edited' ? theirs.get(x.message) || '' : '', waits: x.state === 'read' || undefined }; }).filter(Boolean);
   }
@@ -174,7 +174,7 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
     busy.add(s.id);
     try {
       const turns = (await talk(s)).flatMap(t => [{ way: 'in', text: t.asked, time: t.time }, ...(t.answer ? [{ way: 'out', text: t.answer }] : [])]);
-      const got = await genie.reading(site, s.me, { p: s.p, facts: x.facts, turns, asked: text, where: WHERE.say('page', s.id), limits: [';@' + s.p.handle] });
+      const got = await genie.reading(site, s.me, { p: s.p, facts: x.facts, turns, asked: text, where: WHERE.say('page', s.id), limits: [';@' + s.p.handle], may: s.may }); if (got.reading && s.only) s.only.add(N(got.reading.id));
       if (got.none) throw new Say(Sx('SayNobodyReadsWhatIsAskedHereAtTheMomentWriteWh0avd', "Nobody reads what is asked here at the moment. Write where you booked."));
       const itself = sends(got, await genie.autoOf(s.p)); await genie.stand(site, s.me.id, got.reading.id, got.reading.id, itself ? 'auto' : 'read', got.reading.id);
       log('[gueststay] a question on the page of entity ' + s.id + ' was read as #' + got.reading.tag + (itself ? ' and answered' : ' and waits for a person')); moved(); return { ok: true, talk: await talk(s) };
@@ -282,28 +282,28 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   }
 
   /* ---------- what waits for a person ---------- */
-  // the questions of a space's pages that no person has looked at yet, as Genie AI lists what waits (waitingFor, apps/7704294.js)
+  // the questions of a space's pages, those of its homes too, that no person has looked at yet, as Genie AI lists what waits (waitingFor, apps/7704294.js)
   async function waiting(me, p) {
-    const U = await genie.entities(); if (!U.ready || !(await field())) return [];
+    const U = await genie.entities(); if (!U.ready) return []; const about = async h => { const f = await portfolio.genieFacts(me, { reservation: h }, 2500).catch(() => null); return f && !f.stay ? portfolio.genieFacts(me, { listing: h }, 2500).catch(() => null) : f; };      // (a stay, or the home whose code was scanned)
     const rows = await mench.links(q, { entity_type: MENTION, entity_in: U.app, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: WHERE.at('l.value', 'page') + ` AND EXISTS (SELECT 1 FROM mench.active_links o WHERE o.intent_in = l.intent_in AND o.entity_type = ${ONLY} AND o.entity_in = :space AND o.entity_out IS NULL AND o.intent_out IS NULL)`, given: { space: p.id } }, 'l.intent_in, l.value', 'l.id DESC', 200); if (!rows.length) return [];
     const at = await genie.standing(rows.map(r => N(r.intent_in)), [...new Set([me.id, ...p.people, ...p.runners])]), live = rows.filter(r => (at.get(N(r.intent_in)) || {}).state === 'read').slice(0, SHOWN); if (!live.length) return [];
     const kept = await genie.readingsOf(live.map(r => N(r.intent_in))), stays = new Map((await mench.entities(q, { id: [...new Set(live.map(r => N(WHERE.rest(r.value))))] }, 'id, handle')).map(u => [N(u.id), u.handle])), facts = new Map(), out = [];
     for (const r of live) {
-      const k = kept.get(N(r.intent_in)), h = stays.get(N(WHERE.rest(r.value))); if (!k || !h) continue; if (!facts.has(h)) facts.set(h, await portfolio.genieFacts(me, { reservation: h }, 2500).catch(() => null)); const f = facts.get(h);
-      if (f && f.stay) out.push({ reading: k.tag, stay: h, page: true, title: f.stay.guest, in: f.stay.in, out: f.stay.out, listing: f.listing ? f.listing.t : '', time: k.time, asked: k.asked, intent: k.intent, want: k.want, skill: k.skill, known: k.known, confidence: k.confidence, reply: k.reply, note: k.note, person: k.person, law: k.law, facts: k.facts, rule: k.rule, by: k.by });
+      const k = kept.get(N(r.intent_in)), h = stays.get(N(WHERE.rest(r.value))); if (!k || !h) continue; if (!facts.has(h)) facts.set(h, await about(h)); const f = facts.get(h);
+      if (f && (f.stay || f.listing)) out.push({ reading: k.tag, ...(f.stay ? { stay: h, page: true, title: f.stay.guest, in: f.stay.in, out: f.stay.out } : { home: h, title: '' }), listing: f.listing ? f.listing.t : '', time: k.time, asked: k.asked, intent: k.intent, want: k.want, skill: k.skill, known: k.known, confidence: k.confidence, reply: k.reply, note: k.note, person: k.person, law: k.law, facts: k.facts, rule: k.rule, by: k.by });
     }
     return out;
   }
   // A person's word on one: sent as it is or in their own words, or set aside. null where the reading is no question of a page: it is a conversation's then. `k`, `id`: the reading (readingsOf)
   async function act(site, me, what, k, id, text = '') {
     if (WHERE.of(k.where) !== 'page') return null;
-    const [u] = await mench.entities(q, { id: N(WHERE.rest(k.where)) || 0 }, 'handle'), s = u ? await stayAt(u.handle) : null, st = s && (await genie.standing([id], whose(s).concat([...s.p.people]))).get(id), no = () => new Say(Sx('SayThatIsNotAnAnswerOfGenieAIsThatWaitsForYou69rn', "That is not an answer of {Genie AI}'s that waits for you"));
+    const [u] = await mench.entities(q, { id: N(WHERE.rest(k.where)) || 0 }, 'handle'), s = u ? await stayAt(u.handle, true) : null, st = s && (await genie.standing([id], whose(s).concat([...s.p.people]))).get(id), no = () => new Say(Sx('SayThatIsNotAnAnswerOfGenieAIsThatWaitsForYou69rn', "That is not an answer of {Genie AI}'s that waits for you"));
     if (!st || !(await skills.spacesOf(me)).some(x => x.id === s.p.id)) throw no(); if (st.state !== 'read') throw new Say(st.state === 'dismissed' ? Sx('SayThatAnswerWasSetAsideAlready', "That answer was set aside already") : Sx('SayThatAnswerWasSentAlready', "That answer was sent already"));
     if (what === 'dismiss') { await genie.stand(site, me.id, id, id, 'dismissed', id); moved(); return { ok: true, state: 'dismissed' }; }
     const reply = k.reply || '', words = String(text || reply).trim(); if (!words) throw new Say(Sx('SayGenieAIHasNoAnswerToThisWriteItYourself6cik', "{Genie AI} has no answer to this: write it yourself"));
     let said = id; if (words !== reply) said = N((await pub.publish(pool, q, { site, me, text: [inert(words), '+#' + k.tag, ';@' + s.p.handle].join('\n') })).id);      // in words of their own: a reply to the reading, as open as the reading is
     await genie.stand(site, me.id, id, id, words === reply ? 'sent' : 'edited', said); log('[gueststay] member ' + me.id + ' answered #' + k.tag + (words === reply ? ' as Genie AI wrote it' : ', in words of their own')); moved(); return { ok: true, state: 'sent' };
   }
-  return { guest, photo, link, preview, page, count, arrivals, idOf, set, isOn, tidy, look, gate, waiting, act, stayAt, minds, wordOf, asksOf };
+  return { ask, talk, keeperOf: async conn => { const r = await pms.reach(conn).catch(() => null); return r ? keeperOf(r) : null; }, guest, photo, link, preview, page, count, arrivals, idOf, set, isOn, tidy, look, gate, waiting, act, stayAt, minds, wordOf, asksOf };
 };
 Object.assign(module.exports, { parts, wordsOf, stepsOf, firstName });

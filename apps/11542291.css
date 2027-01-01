@@ -1,0 +1,43 @@
+/* App 11542291 on mench.com: QR Codes (@HomeCodes): the codes of the homes, and the cards they are printed on. The page a code opens is dressed as that of a stay is (.ys, web/styles.css). What Mench is, in full: https://mench.com/about */
+.hccode { display: block; width: 100%; height: auto; }
+.hccode .hcback { fill: white; }
+.hcsays { margin: 0; padding: 14px 16px 0; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+.hcasks { padding: 12px 16px 0; }
+.hcasks label { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.hcasks input { margin: 3px 0 0; }
+.hcasks b { display: block; font-size: 14.5px; font-weight: 600; }
+.hcasks small { display: block; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.hcs .pfrow { flex-wrap: nowrap; align-items: center; padding: 12px 16px; }
+.hcs .pffind { min-width: 0; }
+.hcs .pfrow .btn { flex: none; }
+.hclist { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin: 0; padding: 0 16px 24px; list-style: none; }
+.hclist li { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 14px; }
+.hclist .hccode { flex: none; width: 92px; border-radius: 8px; }
+.hclist div { min-width: 0; }
+.hclist b { display: block; overflow-wrap: anywhere; font-size: 15px; font-weight: 600; }
+.hclist small { color: var(--muted); font-size: 13px; }
+.hclist p { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 0; }
+.hclist .btn { padding-inline: 11px; }
+.hcdo { display: grid; gap: 10px; margin: 20px 0 0; }
+.hcdo .btn { justify-content: center; gap: 10px; }
+.hcstaff p { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.hcwork ul { margin: 0; padding: 0; list-style: none; }
+.hcwork li a { display: block; padding: 11px 0; border-top: 1px solid var(--line); color: inherit; text-decoration: none; }
+.hcwork li:first-child a { border-top: 0; }
+.hcwork li b { display: block; font-size: 15.5px; font-weight: 600; }
+.hcwork li small { color: var(--muted); font-size: 13.5px; }
+#hcreports:not(:empty) { margin-top: 12px; }
+#hcsheet { display: none; }
+@page hccodes { margin: 10mm; }
+@media print {
+  body.hcprint > :not(#hcsheet) { display: none !important; }
+  body.hcprint { background: white; }
+  .hcprint #hcsheet { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; padding: .3mm; page: hccodes; color: black; }
+  #hcsheet section { break-inside: avoid; text-align: center; }
+  #hcsheet section > div { padding: 7mm 6mm 6mm; border: 1px dashed black; border-radius: 4mm; }
+  #hcsheet h2 { margin: 0 0 3mm; font-size: 15pt; line-height: 1.25; }
+  #hcsheet .hccode { width: 52mm; margin: 0 auto; }
+  #hcsheet p { margin: 3mm 0 0; font-size: 10.5pt; }
+  #hcsheet small { display: block; margin-top: 2mm; font-size: 9pt; }
+  #hcsheet em { display: block; margin-top: 1.5mm; font-size: 8pt; font-style: normal; }
+}

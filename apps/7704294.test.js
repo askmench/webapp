@@ -291,6 +291,10 @@ t('sent by itself where whoever runs the space switched it on and it is sure eno
   const person = world({ auto: '85', answer: { intent: 'Wants a refund', skill: 1, confidence: 95, reply: 'We will refund you.', person: 'decide the refund' } }); await person.a.consider(EVENT); assert.deepStrictEqual(person.sent, []);
   const offNow = world({ auto: 'off' }); await offNow.a.consider(EVENT); assert.deepStrictEqual(offNow.sent, []);
 });
+t('whoever asks may be told some skills alone: what the others say is not read to the model', async () => {
+  const w = world(), ask = may => w.a.reading({ id: 3 }, ME, { p: w.p, facts: w.facts, turns: [], asked: 'How do I get in?', where: WHERE.say('page', 5), limits: [';@GuestyCanada'], may });
+  await ask(); await ask(words => !/Late checkout/.test(words)); assert.deepStrictEqual(w.asks.map(x => /skills = 1\. Late checkout/.test(x.text)), [true, false]);
+});
 t('Messages is told what Genie AI made of a conversation, and nothing of one it never read', async () => {
   const w = world();
   assert.strictEqual(await w.a.ofThread(ME, 'Thread1'), null);

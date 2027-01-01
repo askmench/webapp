@@ -302,7 +302,7 @@
     $('intentbtn').setAttribute('aria-label', bigName);
     $('intentbtn').title = ME && big ? bigName + keySaid(big.born) : '';      // with the key that does the same
     $('intentbtn').hidden = (!ME && name === 'login') || !big;
-    document.body.classList.toggle('bare', (['login', 'join', 'earn', 'guestlist'].includes(name) && !ME) || (name === 'gueststay' && (/^#S/.test(location.hash) || ['preview', 'back'].some(k => new URLSearchParams(location.search).has(k)))));      // the sign-in page stands alone, and so do the pages a space has for visitors and the page of a stay as its guest sees it: no menu, no tabs
+    document.body.classList.toggle('bare', (['login', 'join', 'earn', 'guestlist'].includes(name) && !ME) || (name === 'gueststay' && (/^#S/.test(location.hash) || ['preview', 'back'].some(k => new URLSearchParams(location.search).has(k)))) || (name === 'homecodes' && /^#\d/.test(location.hash)));      // the sign-in page stands alone, and so do the pages a space has for visitors, the page of a stay as its guest sees it and the page a code on the wall opens: no menu, no tabs
     let ub = $('memberbtn');                                   // the second button: a new entity, in a window
     // New Entity is shown to whoever was given its button (@MayUseNewEntityButton); every member makes entities without it
     const second = button('admin'), makes = !!second && given('MayUseNewEntityButton') && opensTo(second);

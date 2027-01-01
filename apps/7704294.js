@@ -223,12 +223,12 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
 
   /* One reading. `me`: the member whose AI app is asked ({ id, handle }); `p`: the space (apps/7704290.js spacesOf);
      `facts`: portfolio.genieFacts; `turns`: the conversation before the message; `asked`: the message; `where`: a chat's key
-     or a conversation's intent, as WHERE says it; `limits`: the lines that keep the reading to its readers. { reading: { tag, id, by }, intent, want: { tag, name } | null, skill,
+     or a conversation's intent, as WHERE says it; `limits`: the lines that keep the reading to its readers; `may`: whether whoever asks may be told a skill that says this. { reading: { tag, id, by }, intent, want: { tag, name } | null, skill,
      confidence, reply, known: it is from the facts alone, person } or { none: why } where nobody reads for this member. */
-  async function reading(site, me, { p, facts, turns, asked, where, limits, own = false }) {
+  async function reading(site, me, { p, facts, turns, asked, where, limits, own = false, may = () => true }) {
     const U = await entities();
     if (!U.ready) return { none: 'ready' }; facts = await known$(me, facts);
-    const { listingId, tree, answers, all } = await inForce(me, p, facts), held = await rules.of(p), beat = Rules.told(held), byFact = await factsKnown(), known = [...((facts && facts.listing && facts.listing.facts) || []), ...((facts && facts.stay && facts.stay.facts) || [])];
+    const { listingId, tree, answers, all: every } = await inForce(me, p, facts), all = every.filter(s => may([s.name, s.when, s.how].join('\n'))), held = await rules.of(p), beat = Rules.told(held), byFact = await factsKnown(), known = [...((facts && facts.listing && facts.listing.facts) || []), ...((facts && facts.stay && facts.stay.facts) || [])];
     const wanted = byNumber => { const at = new Map([...byNumber].map(([n, s]) => [N(s.id), n])); return tree.map(w => ({ number: w.n, name: one(w.name, 120), says: one(w.says, 240), skill: answers.has(w.id) ? at.get(N(answers.get(w.id).skill.id)) || '' : '' })); };
     const words = String(asked || '').trim().slice(0, MOST.ask), about = [words, ...(turns || []).filter(t => t.way === 'in').slice(-3).map(t => t.text)].join(' ');
     const wrote = await wroteOf(me, p, facts, about), lead = askFor({ facts, wrote, turns, asked: words, skills: '', wants: wanted(new Map()) }).text.length + beat.length + tree.length * 13;      // (13: the number of its skill, beside each)

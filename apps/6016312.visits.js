@@ -15,7 +15,7 @@
    Whoever looks after the home and is signed in sends any of these forms as they do on the page of its app, with the stay named too. */
 const mench = require('../interactions'), spaces = require('../spaces'), often = require('../often'), Mench = require('../engine/mench.js'), pages = require('./7938657');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const { INCLUDE } = require('../ids');
+const { INCLUDE, MENTION } = require('../ids');
 const N = Number, low = v => String(v || '').replace(/^[@#]/, '').toLowerCase(), OPENS = 'NoLoginNeeded';
 const MOST = require('../numbers')({ sent: 'FormsFromOneAddressAnHour', home: 'FormsForOneHomeAnHour' });
 
@@ -56,7 +56,16 @@ module.exports = ({ q, born, pub, pms, portfolio, homes, forms, said, formerly =
   /** The home a link names, where such a form is for it: { u: the listing it names, home, me: with whose rights it is read }. null where it is none, undefined while the listings are still being read @param {any} u @param {any} form */
   async function homeAt(u, form) {
     const me = u ? await keeperOf(u) : null, got = me ? await homes.of(me, { next: true }) : { rows: [] }; if (!got) return undefined;
-    const home = got.rows.find(x => x.all.some(y => N(y.id) === N(u.id))), p = home ? await spaces.now() : null, near = new Set(home ? home.at.flatMap(id => [N(id), ...spaces.above(p, id)]) : []); return form.for.some(id => near.has(id)) ? { u, home, me } : null;
+    const home = got.rows.find(x => x.all.some(y => N(y.id) === N(u.id))); return home && isFor(form, home, await spaces.now()) ? { u, home, me } : null;
+  }
+  const isFor = (form, home, p) => { const near = new Set(home.at.flatMap(id => [N(id), ...spaces.above(p, id)])); return form.for.some(id => near.has(id)); };
+  /** The forms whoever is in a home fills in with no account, for the page its code opens (apps/11542291.js), in the order their app names them: [{ tag, title }]. The first is what a guest is offered, the others are for whoever works there
+      @param {any} home as apps/3900242.homes.js has it */
+  async function freeFor(home) {
+    const at = N(await born.idOf(q, OPENS)) || 0, p = await spaces.now(), out = []; if (!at) return out;
+    const says = new Map((await mench.links(q, { with: { p: 'intent_in' }, entity_type: MENTION, entity_in: at, entity_out: mench.NONE, intent_out: mench.NONE, 'p.body': mench.SOME }, 'DISTINCT p.id, p.hashtag')).map(r => [N(r.id), r.hashtag]));
+    for (const root of (await forms.look()).keys()) { const form = says.has(N(root)) ? await formAt(says.get(N(root))) : null; if (form && form.for && isFor(form, home, p)) out.push({ tag: form.tag, title: (form.f.steps[0] || {}).title || '#' + form.tag }); }
+    return out;
   }
   /** The stay it is about, { h, in, out }, read with the rights of `me`: the one the link names or, of a form for whoever is in the home, the one that is on now */
   const stayAt = async (me, home, link, form) => (link || form.for ? homes.here(me, home, { is: link || '', only: !form.for, now: now() }) : null);
@@ -88,6 +97,6 @@ module.exports = ({ q, born, pub, pms, portfolio, homes, forms, said, formerly =
     const form = await formAt(body.form), on = named(body.on), x = form && form.for ? await homeAt(await entityAt(on[0]), form) : null; if (x === undefined) throw reading(); if (!x) throw unknown(); if (!brings(from)) throw tooMany();
     const kept = await keep(x.me.conn); return { ok: true, handle: kept.handle, kind: kept.kind };
   }
-  return { opened, send, photo, keeper: async id => { const [u] = await mench.entities(q, { id: N(id) }, 'id, entity_creator AS creator'); return u ? keeperOf(u) : null; } };
+  return { opened, send, photo, freeFor, keeper: async id => { const [u] = await mench.entities(q, { id: N(id) }, 'id, entity_creator AS creator'); return u ? keeperOf(u) : null; } };
 };
 Object.assign(module.exports, { forHomesOf, named });
