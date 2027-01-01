@@ -147,6 +147,44 @@ Tree Map shows a whole tree in one window: the intent you began from and everyth
 
 #SeeAWholeTreeAndBuildIt @TreeMap
 
+### See what stands around anything, and why
+
+Link Map lays one entity or intent in the middle, and around it who and what is linked to it.
+
+- Open it from the three dots of any entity or intent. Opened with nothing chosen, it begins with you.
+- Each list of its page has a color of its own: what it stands under, what stands under it, the intents that reference it, what comes before it and after. Under a name stands why it is there, as the link says it.
+- Press one, and it stands in the middle. Where you came from stands above the map, and the way back leads there.
+- Dotted lines join those around it that are linked to one another. Point at one, and its own lines stand out.
+- Press a list to see that one alone. Below the map all of it stands once more in words, each with the way to its page.
+- It shows what the page of that entity or intent shows you, and nothing else.
+
+#SeeWhatStandsAroundAnything @LinkMap
+
+### See every side of a question
+
+Where people see a thing differently, reference @EverySide in the question. The views on it then stand side by side.
+
+- Each view says what it is, what speaks for it, and who holds it and why.
+- Whoever may read the question adds a view, or says which one they hold, with a reason or without. You hold one view on a question at a time, and can change it or let go of it.
+- Who holds which view, and why, is there for everybody who may read the question. It says so before you press.
+- Mench says of no view that it is right. The one most people hold stands first.
+- A view is an intent like any other: it is answered, saved and shared as one.
+
+#SeeEverySideOfAQuestion @EverySide
+
+### Write an article together, part by part
+
+An article is about a city, a law, a company or anything else, and everybody who knows something of it can add to it.
+
+- Choose Its Article in the three dots of an entity. It opens the article there is, or begins one. None is begun about a person.
+- An article is made of short intents. Each says one thing, names the pages on the web that say so, and shows who wrote it. One that names none says that too, so somebody can find it.
+- Where a part is wrong, press Put it right and write how it should read. Whoever keeps the article says yes or no. What you wrote yourself you change at once.
+- At its end you propose one thing more for it to say. With a yes it stands in the article, with your name.
+- The page of the entity leads to its article, and an AI model that is asked about that entity reads it there.
+- Documents shows it whole, with the tree of its parts beside it.
+
+#WriteAnArticleTogether @WrittenTogether
+
 ## Get work done, alone or together
 
 An intent can be a piece of work. These apps give it, follow it, repeat it, have it signed and have it paid.
@@ -2416,7 +2454,7 @@ Mench in numbers, for everyone: how many interactions are active. Right under th
 
 ### Check that all of Mench works
 
-Mench Tests checks everything that has to hold for Mench to work, each time it is opened and every 15 minutes by itself.
+Mench Tests checks everything that has to hold for Mench to work, every 15 minutes by itself, and again whenever you ask.
 
 - First come the things people do here: signing in, joining, publishing, a task, an answer. They are gone through for real, and taken back at once.
 - Then the interactions, the database, who may see what, every page, every site at its own address, the connections and the jobs that run by themselves.
@@ -2817,7 +2855,7 @@ Every cleaning of a day on one page, in the order each person does them.
 
 - Choose a day. What nobody has yet stands first, and then everybody with their homes: when they begin and end at each, how long it takes, and how many minutes it is to the next.
 - An hour that was planned stands in black, and one that is only worked out in gray. What would be done only after guests can come is in red.
-- Press Plan this day, and say who works. What nobody has is shared out among them, by who is near and who has the least to do. Everybody's homes are put in order, those that guests come to that day before the rest. Where you know better, give a home to somebody else. Nothing changes until you press Use this plan.
+- Press Plan this day, and say who works. Whoever is off, as Workload has it, is not ticked, and what they have goes to somebody else. What nobody has is shared out among them, by who is near and who has the least to do. Everybody's homes are put in order, those that guests come to that day before the rest. Where you know better, give a home to somebody else. Nothing changes until you press Use this plan.
 - It holds each task that names a home and says an hour, or how long it takes.
 - From then on each task says who has it, and when they begin stands here. Whoever gets a new one is told, as with any task.
 - Directions opens a map with the homes of one person in their order.

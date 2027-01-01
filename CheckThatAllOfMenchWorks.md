@@ -1,6 +1,6 @@
 # Check that all of Mench works
 
-Mench Tests checks everything that has to hold for Mench to work, each time it is opened and every 15 minutes by itself.
+Mench Tests checks everything that has to hold for Mench to work, every 15 minutes by itself, and again whenever you ask.
 
 - First come the things people do here: signing in, joining, publishing, a task, an answer. They are gone through for real, and taken back at once.
 - Then the interactions, the database, who may see what, every page, every site at its own address, the connections and the jobs that run by themselves.

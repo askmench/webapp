@@ -17,6 +17,8 @@ A step can ask its reader for something, by referencing one of these.
 - **PayPal Invoice** (@PayPalInvoice): An intent that references it sends the reader a PayPal invoice for the amount it names.
 - **To Do** (@ToDo): An intent that references @ToDo is a task: it has a status, people, a due date and steps.
 - **Agreement Sign** (@AgreementSign): A form: whoever walks through the intent signs it, with their full name written as a signature or drawn by hand, after agreeing to the terms of signing. The signatures of an intent are kept for its author and its administrators in Agreements.
+- **Every Side** (@EverySide): For a question that people see differently. An intent that references @EverySide shows the views on it side by side, each with who holds it and why, and anybody who may read it can add a view and say which they hold.
+- **Article** (@WrittenTogether): An intent that references @WrittenTogether, and on the next line what it is about, is an article that many write: short intents, each with the page that says so, and each put right by itself. Documents shows it whole.
 
 - @sheet then has a row for every reader and a column for every question.
 

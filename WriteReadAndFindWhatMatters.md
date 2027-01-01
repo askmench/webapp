@@ -139,3 +139,41 @@ Tree Map shows a whole tree in one window: the intent you began from and everyth
 - A new part is read by whoever reads the one it stands under. You change only what you may change, and each intent written counts toward how many you may write in an hour.
 
 #SeeAWholeTreeAndBuildIt @TreeMap
+
+## See what stands around anything, and why
+
+Link Map lays one entity or intent in the middle, and around it who and what is linked to it.
+
+- Open it from the three dots of any entity or intent. Opened with nothing chosen, it begins with you.
+- Each list of its page has a color of its own: what it stands under, what stands under it, the intents that reference it, what comes before it and after. Under a name stands why it is there, as the link says it.
+- Press one, and it stands in the middle. Where you came from stands above the map, and the way back leads there.
+- Dotted lines join those around it that are linked to one another. Point at one, and its own lines stand out.
+- Press a list to see that one alone. Below the map all of it stands once more in words, each with the way to its page.
+- It shows what the page of that entity or intent shows you, and nothing else.
+
+#SeeWhatStandsAroundAnything @LinkMap
+
+## See every side of a question
+
+Where people see a thing differently, reference @EverySide in the question. The views on it then stand side by side.
+
+- Each view says what it is, what speaks for it, and who holds it and why.
+- Whoever may read the question adds a view, or says which one they hold, with a reason or without. You hold one view on a question at a time, and can change it or let go of it.
+- Who holds which view, and why, is there for everybody who may read the question. It says so before you press.
+- Mench says of no view that it is right. The one most people hold stands first.
+- A view is an intent like any other: it is answered, saved and shared as one.
+
+#SeeEverySideOfAQuestion @EverySide
+
+## Write an article together, part by part
+
+An article is about a city, a law, a company or anything else, and everybody who knows something of it can add to it.
+
+- Choose Its Article in the three dots of an entity. It opens the article there is, or begins one. None is begun about a person.
+- An article is made of short intents. Each says one thing, names the pages on the web that say so, and shows who wrote it. One that names none says that too, so somebody can find it.
+- Where a part is wrong, press Put it right and write how it should read. Whoever keeps the article says yes or no. What you wrote yourself you change at once.
+- At its end you propose one thing more for it to say. With a yes it stands in the article, with your name.
+- The page of the entity leads to its article, and an AI model that is asked about that entity reads it there.
+- Documents shows it whole, with the tree of its parts beside it.
+
+#WriteAnArticleTogether @WrittenTogether
