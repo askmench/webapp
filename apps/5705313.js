@@ -91,8 +91,8 @@ const CACHES = [
 const cell = v => v === null || v === undefined ? '\\N' : String(v).replace(/\\/g, '\\\\').replace(/\t/g, '\\t').replace(/\n/g, '\\n').replace(/\r/g, '\\r');
 const ID = require('../ids'), { NEXT, INTENT } = ID;
 // The lists a fork takes along with everything in them, by the handles they were born with: the apps of a connector group, the
-// fields of a profile a connection fills in, the tests, the menus, the words, the fonts, the prices and versions of the AI models, the lists of the numbers the site decides by (numbers.js), the superpowers (rights.js)
-const VERSIONS = /(versions|models)$/, WHOLE = new RegExp('(apps|profile|price)$|' + VERSIONS.source + '|^(pms|test|context|menus|words|ai|connectorgroups|channels|bookingchannels|timerange|optimizecontext|leftmenuwidgets|appkinds|appindustries|numbersthatdecide|numbersthatwait|numbersofhowmany|fontsize|bodyfontstyle|headerfontstyle|interface|superpowers$)');
+// fields of a profile a connection fills in, the tests, the menus, the words, the fonts, the prices and versions of the AI models, the lists of the numbers the site decides by (numbers.js), the superpowers (rights.js), the colors, which a sheet names as var(--blue)
+const VERSIONS = /(versions|models)$/, WHOLE = new RegExp('(apps|profile|price)$|' + VERSIONS.source + '|^(pms|test|context|menus|words|ai|connectorgroups|channels|bookingchannels|timerange|optimizecontext|leftmenuwidgets|appkinds|appindustries|numbersthatdecide|numbersthatwait|numbersofhowmany|fontsize|bodyfontstyle|headerfontstyle|interface|colors$|superpowers$)');
 const COLUMNS = ['id', 'time', 'entity_domain', 'entity_creator', 'entity_type', 'entity_in', 'entity_out', 'intent_in', 'intent_out', 'num', 'replaces', 'value'];
 
 module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY, CONTACTS, SECRET, KINDS, LIMITS, DOMAINS = 0, GUEST = ID.GUEST, ENTITY = ID.ENTITY, privateFields, hiddenTypes, skills = () => [], sites = async () => [], email = x => x, phone = x => x, build: commit = '', log = () => {} }) => {
@@ -298,4 +298,4 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
   }
   return { get, about: async () => (await get()).about, inside, forks, under, domains: async () => (await sites()).flatMap(x => String(x.hosts || '').split(/[\s,]+/).filter(Boolean).map(hst => ({ host: hst, site: x.name }))) };
 };
-Object.assign(module.exports, { namesInCode, PERSONAL, cell });
+Object.assign(module.exports, { namesInCode, PERSONAL, cell, WHOLE });
