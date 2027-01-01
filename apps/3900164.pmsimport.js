@@ -301,14 +301,20 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
     return n;
   }
 
-  // Every record of a kind this connection has brought in: { blind → { id, link, fp } }, read once for a run and kept up as it writes.
+  // The marks by which this connection knows its records of a kind (`blinds`: of these alone), as they stand: blind → [{ id, link, fp, pid }], the newest last. A record has one. It
+  // has two where two servers wrote it in the same moment, as two answer for a while at each update of the site
+  async function marksIn(run, c, kindId, blinds = null) {
+    const out = new Map();
+    for (const r of await mench.links(run, { entity_in: kindId, entity_creator: c.by, entity_type: INCLUDE, entity_out: mench.SOME, alone: true, ...(blinds ? { num: blinds } : {}) }, 'l.id, l.entity_out, l.num, l.value', 'l.id')) {
+      const [pid = '', fp = ''] = String(r.value || '').split('\n'), k = String(r.num); out.set(k, [...(out.get(k) || []), { id: N(r.entity_out), link: N(r.id), fp, pid }]);
+    }
+    return out;
+  }
+  // Every record of a kind this connection has brought in: { blind → { id, link, fp } }, read once for a run and kept up as it writes. `twice`: it has more than one mark, so it is written again with one.
   async function identOf(c, born) {
     if (c.ident.has(born)) return c.ident.get(born);
-    const kindId = c.at.kind.get(born), map = new Map(), all = new Set();
-    for (const r of await mench.links(q, { entity_in: kindId, entity_creator: c.by, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.id, l.entity_out, l.num, l.value', 'l.id')) {
-      const [pid = '', fp = ''] = String(r.value || '').split('\n');
-      map.set(String(r.num), { id: N(r.entity_out), link: N(r.id), fp, pid }); all.add(N(r.entity_out));
-    }
+    const map = new Map(), all = new Set();
+    for (const [blind, marks] of await marksIn(q, c, c.at.kind.get(born))) { const last = marks.at(-1); map.set(blind, { ...last, twice: marks.length > 1 && marks.every(x => x.id === last.id) }); for (const x of marks) all.add(x.id); }
     const held = { map, all };
     c.ident.set(born, held);
     return held;
@@ -777,7 +783,7 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         if (s.waits && !second) again.push(rec);
         // nothing changed: all it may still lack is its place under a holder. One whose fingerprint stands while Mench lacks a
         // value of a mapped field is written again all the same (see print): what is missing is added, the rest is kept
-        if (had && (had.fp === fp || had.fp === before) && !lacking(rec, had.id)) { if (!second) row.same++; if (lacks(c, had.id)) unplaced.push(had.id); continue; }
+        if (had && !had.twice && (had.fp === fp || had.fp === before) && !lacking(rec, had.id)) { if (!second) row.same++; if (lacks(c, had.id)) unplaced.push(had.id); continue; }
         todo.push({ rec, blind, had, s, fp, same: had ? 0 : met || elder.get(blind) || 0 });      // what an earlier connection to this account brought in is taken up
       }
       if (unplaced.length) { const before = c.placed, n = await place(c, unplaced); row.placed = (row.placed || 0) + c.placed - before; row.interactions = (row.interactions || 0) + n; }
@@ -798,21 +804,25 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
         const wrote = await c.turn(async () => {
           for (let n = part.length - 1; n >= 0; n--) if (c.leave(born, part[n].rec.id)) { part.splice(n, 1); if (!second) row.same++; }
           return !part.length ? null : write(async run => {
+          // by which marks this connection knows these records this moment: what another server wrote of one since this reading began is neither written a second time nor left standing beside
+          const marked = await marksIn(run, c, kindId, part.map(t => t.blind));
+          for (const t of part) if (marked.has(t.blind)) { t.had = marked.get(t.blind).at(-1); t.same = 0; }
           const fresh = part.filter(t => !t.had && !t.same);
           if (theirs && fresh.length) throw new Error('A connection that makes nothing of its own was about to write a new ' + spec.one());      // never: such a record is left out above
           const made = await addMany(run, c.site, c.by, fresh.map(() => ({ t: ENTITY, v: '@' + opaque() + value })));
           fresh.forEach((t, n) => { t.obj = made[n]; });
           const rows = [], marks = [], before = c.placed;
           for (const t of part) {
-            const obj = t.had ? t.had.id : t.same || t.obj, want = await wanted(c, born, t.rec, t.s, obj);
+            const obj = t.had ? t.had.id : t.same || t.obj, want = await wanted(c, born, t.rec, t.s, obj), from = rows.length;
+            // what this connection holds on the object now: a value that reads the same is kept, the rest of this kind's is replaced or taken back
+            const now = t.had || t.same ? await mench.links(run, { entity_creator: c.by, entity_type: INCLUDE, entity_in: mench.SOME, entity_out: mench.SOME, alone: true, if: '(l.entity_out = :obj OR l.entity_in = :obj)', given: { obj } }, 'l.id, l.entity_in, l.entity_out, l.num, l.value', 'l.id') : [];
+            for (const h of c.holders) if (now.some(l => N(l.entity_in) === h && N(l.entity_out) === obj)) c.under.get(h).add(obj);
             rows.push(...sited(c, [obj]));                      // under each holder of the run: a new object, or one met again that one of them does not hold yet
             if (t.had || t.same) {
-              // what this connection holds on the object now: a value that reads the same is kept, the rest of this kind's is replaced or taken back
-              const now = await mench.links(run, { entity_creator: c.by, entity_type: INCLUDE, entity_in: mench.SOME, entity_out: mench.SOME, alone: true, if: '(l.entity_out = :obj OR l.entity_in = :obj)', given: { obj } }, 'l.id, l.entity_in, l.entity_out, l.num, l.value', 'l.id');
               if (c.kin.length) for (const l of await mench.links(run, { entity_out: obj, entity_in: c.at.field.get('DeletedAt') || 0, entity_creator: c.kin, entity_type: INCLUDE, alone: true }, 'l.id', 'l.id')) rows.push(gone(N(l.id)));      // an earlier connection to this account marked it as deleted
               const cf = t.rec.custom ? await customsOf(c, born) : null, keep = new Set(), kindIds = new Set(c.at.kind.values()), saysOf = l => (l.value ? N(l.entity_in) : c.at.lists.fieldOf(l.entity_in));      // (saysOf: the field a link says, its word or what stands under an entity of its list; 0 for any other)
               // one entity under two records (a guest who is also an owner): what this record does not say is left to the other
-              const shared = !!t.same || now.filter(l => N(l.entity_out) === obj && kindIds.has(N(l.entity_in))).length > 1, says = new Set(want.filter(w => w.f || w.text !== undefined).map(w => w.f || w.a));
+              const shared = !!t.same || new Set(now.filter(l => N(l.entity_out) === obj && kindIds.has(N(l.entity_in))).map(l => l.entity_in + ' ' + l.num)).size > 1, says = new Set(want.filter(w => w.f || w.text !== undefined).map(w => w.f || w.a));
               const mine = l => {                              // is this link one this kind's record speaks for?
                 const a = N(l.entity_in), b = N(l.entity_out);
                 if (b === obj && (fieldIds.has(a) || fieldIds.has(saysOf(l)) || a === N(c.at.field.get('DeletedAt')) || (cf && cf.ids.has(a)))) return true;      // (its app gives it again: the mark that said it had gone goes, whatever its kind)
@@ -827,22 +837,23 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
               for (const l of now) if (!keep.has(N(l.id)) && mine(l) && !(shared && saysOf(l) && !says.has(saysOf(l)) && N(l.entity_in) !== c.at.field.get('DeletedAt'))) rows.push(gone(N(l.id)));
             } else for (const w of want) rows.push(valued(c, w));
             rows.push(...await under(run, c, born, t.rec, t.s, obj));
-            if (t.had) rows.push(gone(t.had.link));
-            marks.push([t, rows.length]);
-            rows.push(link(kindId, obj, (String(t.rec.id) + '\n' + t.fp), t.blind));
+            const its = (marked.get(t.blind) || []).filter(m => m.id === obj), stays = its.find(m => m.pid === String(t.rec.id) && m.fp === t.fp);      // one mark is left, and it says what the record is now
+            rows.push(...its.filter(m => m !== stays).map(m => gone(m.link))); const at = stays ? -1 : rows.length;
+            if (!stays) rows.push(link(kindId, obj, (String(t.rec.id) + '\n' + t.fp), t.blind));
+            marks.push([t, at, stays && stays.link, rows.length > from]);
           }
           const ids = await addMany(run, c.site, c.by, rows);
-          return { interactions: made.length + ids.interactions, placed: c.placed - before, marks: marks.map(([t, at]) => [t, ids[at]]) };
+          return { interactions: made.length + ids.interactions, placed: c.placed - before, marks: marks.map(([t, at, stood, any]) => [t, at < 0 ? stood : ids[at], any]) };
           });
         });
         if (!wrote) continue;
         c.interactions += wrote.interactions; row.placed = (row.placed || 0) + wrote.placed;
-        for (const [t, id] of wrote.marks) {
+        for (const [t, id, any] of wrote.marks) {
           const obj = t.had ? t.had.id : t.same || t.obj;
           held.map.set(t.blind, { id: obj, link: id, fp: t.fp, pid: String(t.rec.id) }); held.all.add(obj); touched.add(obj);
           if (spec.people) for (const b of t.rec.blinds || []) if (!c.people.has(b)) c.people.set(b, { id: obj, name: t.rec.name || '' });
           if (second) continue;
-          if (t.had) row.changed++; else if (t.same) row.matched++; else row.made++;
+          if (!any) row.same++; else if (t.had) row.changed++; else if (t.same) row.matched++; else row.made++;
         }
         row.interactions = (row.interactions || 0) + wrote.interactions;
         await breathe();
@@ -1207,8 +1218,8 @@ module.exports = ({ pool, q, pub = null, sitekey, keys, freeHandle, log = () => 
       const h = (await identOf(c, born)).map.get(blind);
       if (!h || h.fp === DELETED) return { ...none, was: !!h };
       const interactions = await write(async run => {
-        const now = await mench.links(run, { entity_out: h.id, entity_creator: c.by, entity_type: INCLUDE, entity_in: mench.SOME, alone: true }, 'l.id, l.entity_in, l.value', 'l.id');
-        const of = x => now.filter(l => N(l.entity_in) === x), kinds = new Set(c.at.kind.values()), rows = [gone(h.link)];
+        const now = await mench.links(run, { entity_out: h.id, entity_creator: c.by, entity_type: INCLUDE, entity_in: mench.SOME, alone: true }, 'l.id, l.entity_in, l.num, l.value', 'l.id');
+        const of = x => now.filter(l => N(l.entity_in) === x), kinds = new Set(c.at.kind.values()), rows = of(kindId).filter(l => String(l.num) === blind).map(l => gone(N(l.id)));
         // someone this connection holds as something else too (a guest who is also an owner) is still there as that
         if (!now.some(l => kinds.has(N(l.entity_in)) && N(l.entity_in) !== kindId)) {
           rows.push(...of(f).map(l => gone(N(l.id))), link(f, h.id, at));

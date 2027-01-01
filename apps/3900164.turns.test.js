@@ -17,6 +17,10 @@ test('however often the site is updated, what was read is not read again, and no
   for (let i = 0; i < 6 * HOUR; i++, w.t += MIN) { if (i % 7 === 0) s = server(w, mench); if (s.due(3900300, 'PMSBlocks', HOUR)) { s.begins(3900300, 'PMSBlocks'); s.ends(3900300, 'PMSBlocks', w.t); read.push(i); } }
   assert.strictEqual(read.length, 6, 'once an hour, with a new server every seven minutes'); assert.ok(read.every((x, i) => !i || x - read[i - 1] === HOUR));
 });
+test('two servers side by side, as at every update of the site: what the one has read since the other last looked, the other leaves alone', () => {
+  const w = { t: START }, mench = new Map(), a = server(w, mench), b = server(w, mench); for (; !a.due(7, 'Guests', HOUR); w.t += MIN) b.due(7, 'Guests', HOUR);      // both look once a minute, until its turn comes
+  a.begins(7, 'Guests'); a.ends(7, 'Guests', w.t); w.t += MIN / 2; assert.strictEqual(b.due(7, 'Guests', HOUR), false); w.t += HOUR * MIN; assert.strictEqual(b.due(7, 'Guests', HOUR), true, 'and its next turn is anybody\'s');
+});
 test('what was begun and cut short is read again, and so is what no server had the time for', () => {
   const w = { t: START }, mench = new Map(), a = server(w, mench); while (!a.due(7, 'Guests', HOUR)) w.t += MIN; a.begins(7, 'Guests'); assert.strictEqual(a.due(7, 'Guests', HOUR), false, 'under way');
   mench.set('7:Guests', w.t - 61 * MIN); w.t += MIN; assert.strictEqual(server(w, mench).due(7, 'Guests', HOUR), true, 'its reading was cut short');

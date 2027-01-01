@@ -4,7 +4,7 @@
 /* Every kind a connection reads has its pace, in minutes (PACE, 3900164.js). The clock is the wall's, cut into turns of that length and shifted for each connection by its number, so that two
    connections do not come due in the same minute. A kind is due once its turn is another than the one it was last read in, however that reading was started.
 
-   The site is updated many times a day, and each update is a new server. When a kind was last read whole is on Mench (3900164.doing.js), so a new server neither reads again what the one before it
+   The site is updated many times a day, and each update is a new server. When a kind was last read whole is on Mench (3900164.doing.js), and is asked at every look, so no server reads again what another
    had read a minute ago, nor leaves out what no server had the time for. What was begun and cut short is not there: it is read again. A kind that was never read whole is read where its turn came within
    `grace` before the start, and else at its next one. */
 const N = Number;
@@ -16,6 +16,6 @@ module.exports = ({ grace, quick = 1, now }) => {
   return {
     /** @param {any} conn @param {string} kind */ begins: (conn, kind) => { begun.set(key(conn, kind), now()); },
     /** @param {any} conn @param {string} kind @param {number} pace in minutes @param {number} [read] when the last whole reading of it began, as Mench has it */
-    due(conn, kind, pace, read = 0) { const k = key(conn, kind), last = begun.get(k) || read || now() - grace() / quick; if (!begun.has(k)) begun.set(k, last); return turn(conn, pace, now()) > turn(conn, pace, last); },
+    due(conn, kind, pace, read = 0) { const k = key(conn, kind), last = Math.max(begun.get(k) || 0, read) || now() - grace() / quick; begun.set(k, last); return turn(conn, pace, now()) > turn(conn, pace, last); },
   };
 };
