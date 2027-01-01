@@ -886,7 +886,7 @@ function places(text, cite, how) {
   return out;
 }
 function stands(text, cite, words) {
-  const out =  ([]), best = (c, how, least) => { let at =  (null), most = -1; for (const [from, to] of places(text, c, how)) { const n = to - from < least ? -1 : near(text.slice(from, Math.min(to, from + 6000)), words); if (n >= 0 && (how ? n >= most : n > most)) { at = [from, to]; most = n; } } return at && { at, n: most }; };
+  const out =  ([]), best = (c, how, least) => { let at =  (null), most = -1; for (const [from, to] of places(text, c, how)) { const its = text.slice(from, Math.min(to, from + 6000)), n = to - from < least ? -1 : near(its, words) + (/^\d{1,3}[.\s]*\((?:1|a)\)/i.test(its) ? 3 : 0); if (n >= 0 && (how ? n >= most : n > most)) { at = [from, to]; most = n; } } return at && { at, n: most }; };
   sectionsOf(cite).forEach((c, i) => {
     const own = best(c, 3, 80), other = best(c, 2, 80) || best(c, 1, 80), said = own || other || i ? null : best(c, 0, 200);
     const at = own && !(other && other.n > 2 * own.n + 2) ? own.at : other ? other.at : said && said.n > 2 ? said.at : null; if (at && !out.some(x => x[0] === at[0])) out.push(at);
