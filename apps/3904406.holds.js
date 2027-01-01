@@ -87,14 +87,14 @@ module.exports = ({ q, pool, born, ai, can, gone, past = async () => new Map(), 
     } finally { busy = false; }
   }
 
-  /** What waits for a member's word, the newest first and no more at once than Mench says: a line of At Work each, { kind: 'holds', link, why, at, two: [{ hashtag, title, text, day }], more: how many wait behind it } @param {any} me */
+  /** What waits for a member's word, the newest first and no more at once than Mench says: a line of At Work each, { kind: 'holds', link, why, at, two: [{ hashtag, title, text, day }], first, more: how many wait behind it } @param {any} me */
   async function waits(me) {
     if (!me || !me.id || me.viaKey) return []; const k = await idsOf(); if (!k.list) return []; const less = await over$();
     const rows = (await q(`SELECT l.id, l.value AS why, i.time, l.intent_in AS a, l.intent_out AS b FROM mench.active_links l JOIN mench.interactions i ON i.id = l.id JOIN mench.active_intents a ON a.id = l.intent_in JOIN mench.active_intents b ON b.id = l.intent_out
       WHERE ${onList('l', '$1')} AND l.entity_in = $2 AND greatest(a.version, b.version) < l.id ORDER BY l.id DESC`, [k.list, me.id])).filter(r => !less.has(N(r.a)) && !less.has(N(r.b))), first = rows.slice(0, HOW.most), ids = [...new Set(first.flatMap(r => [N(r.a), N(r.b)]))]; if (!ids.length) return [];
     const at = await q(`SELECT p.id, p.hashtag, p.body, v.time FROM mench.active_intents p JOIN mench.interactions v ON v.id = p.version WHERE p.id = ANY($1::bigint[]) AND ${readable(me.id)}`, [ids]), names = at.length ? await pub.lookup(q, at.map(r => r.body), []) : null;
     const of = new Map(at.map(r => { const body = pub.named(r.body, names), title = W.titleOf(body), text = W.plain(body, 1e6); return [N(r.id), { hashtag: r.hashtag, title: title || '#' + r.hashtag, text: W.start(text.startsWith(title) ? text.slice(title.length).trim() : text, 320), day: day(r.time) }]; }));
-    return first.filter(r => of.has(N(r.a)) && of.has(N(r.b))).map((r, i, all) => ({ kind: 'holds', link: N(r.id), why: String(r.why || ''), at: new Date(r.time).getTime(), two: [of.get(N(r.a)), of.get(N(r.b))], more: (i === all.length - 1 && rows.length - first.length) || undefined }));
+    return first.filter(r => of.has(N(r.a)) && of.has(N(r.b))).map((r, i, all) => ({ kind: 'holds', link: N(r.id), why: String(r.why || ''), at: new Date(r.time).getTime(), two: [of.get(N(r.a)), of.get(N(r.b))], first: i === 0 || undefined, more: (i === all.length - 1 && rows.length - first.length) || undefined }));
   }
   return { run, waits };
 };

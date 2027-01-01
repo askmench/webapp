@@ -21,4 +21,5 @@
 .work .wktwo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; margin: 10px 0; }      /* two that cannot both hold, side by side */
 .work .wktwo > div { min-width: 0; border-left: 2px solid var(--line); padding-left: 12px; overflow-wrap: anywhere; }
 .work .wktwo p { margin: 4px 0 8px; color: var(--muted); }
+.work .wktwo .linkbtn { margin-left: 8px; }
 @media (max-width: 690px) { .work .wktwo { grid-template-columns: 1fr; } }

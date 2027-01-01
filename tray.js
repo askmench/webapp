@@ -299,6 +299,8 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhatItShows: 'the line of the privacy policy that says it, which the owner reads first (apps/3904406.shows.js)' },
   /** @type {any[]} */ changes: [
+    // of two that cannot both hold, the words of one are put right where only a line of it is wrong (apps/7887041.page.js)
+    { intent: 'SeeWhatWaitsForYou', was: 'and holds again once you take that off.', now: 'and holds again once you take that off. Where only a line of one is wrong, press Change it and put that line right.' },
     // what is still paid for a reservation that was canceled counts, by a skill (apps/7930782.match.js, stillOf), and the payouts of one status can be looked at alone
     { intent: 'ReconcileByTheseRules', by: '', was: 'is for the reservations that still wait there for a home.', now: 'is for the {reservations} that still wait there for a home. One that names a status, such as @PMSReservationCanceled, is for the {reservations} of that status: nothing is to come of one that was canceled, unless a rule like that counts it.' },
     { intent: 'KnowWhatIsOutstanding', was: '- A reservation that was canceled has nothing to come, and neither has one you said was settled another way, nor one whose stay ended before it got a home.', now: '- {A reservation} that was canceled has to come what your {PMS} says you still get for it, where {a skill} counts that for its {channel}. Any other that was canceled has nothing to come, and neither has one you said was settled another way, nor one whose stay ended before it got a home.' },
