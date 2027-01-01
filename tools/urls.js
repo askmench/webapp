@@ -63,6 +63,9 @@ const URL = {
 const PARTS = { PST: ['12035', [1, 28, 34, 104, 115, 137, 146, 168, 194, 211, 216, 226, 230, 236]], PSTX: ['97_2013', [1, 3, 64, 71, 90, 121, 135, 140, 148]], SPA: ['98043', [1, 2, 5, 25, 66, 91, 119, 139, 149, 163, 190, 199, 217, 239, 257, 272, 290]], LGA: ['r15001', [1, 3, 47, 169, 185, 193, 250, 263, 297, 332, 373, 413, 426, 455, 586, 622, 673, 735, 754]], BPCPA: ['04002', [1, 4, 15, 17, 56.1, 57, 106, 112.01, 113, 129, 142, 149, 174, 180]], WCA: ['19001', [1, 13, 118, 134, 239, 267, 277, 316]] }
 /* where a program reads a section, where that is not the page people open: [place, section, its page] */
 const PROGRAM = {
+  // California and New Jersey turn programs away from the pages of their code, and hand all of it out to them as one archive (apps/9347229.archive.js)
+  'CA-S': s => { const [c, n] = s.split(' '); return `https://downloads.leginfo.legislature.ca.gov/?lawCode=${LAW_CA[c]}&sectionNum=${n}.` },
+  NJ: s => `https://pub.njleg.gov/statutes/?section=${s}`,
   TX: s => { const [c, n] = s.split(' '); return `https://tcss.legis.texas.gov/resources/${c}/htm/${c}.${n.split('.')[0]}.htm` },
   SD: s => `https://sdlegislature.gov/api/Statutes/${s}.html`,
   /* Pennsylvania shows a section in a frame of its page: the frame is what a program reads */

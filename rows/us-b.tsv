@@ -29,28 +29,28 @@ CA|tax-none|RTC 7280||
 CA|ctax-yes|RTC 7280||
 CA|coll-host|RTC 7280||Whether a platform collects is a matter of its agreement with each city.
 CA|long-days|RTC 7280|more than 30 days|
-CA|price-all|CIV 1770;BPC 17568.6||A section of its own names short-term lodging and the platforms that sell it. {for=https://oag.ca.gov/hiddenfees}
+CA|price-all|CIV 1770;BPC 17568.6||A section of its own names short-term lodging and the platforms that sell it.
 CA|ten-days|CIV 1940;CIV 1940.1|30 days|A guest may not be moved from room to room to keep the count below that.
 CA|eject-inn|CIV 1865||
 CA|skip-crime|PEN 537||
 CA|alarm-both|HSC 13113.7;HSC 17926||
 CA|pool-fence|HSC 115922||For pools built or remodelled at a home.
-CA|fair-wide|CIV 51||{for=https://calcivilrights.ca.gov/unruh/}
+CA|fair-wide|CIV 51||
 CA|animal-fine|PEN 365.7||
 CA|cam-crime|PEN 647||
-CA|leak-days|CIV 1798.82|30 calendar days|{for=https://oag.ca.gov/privacy/databreach/reporting}
-CA|data-act|CIV 1798.100;CIV 1798.140||It holds for businesses above a certain size. {for=https://oag.ca.gov/privacy/ccpa}
+CA|leak-days|CIV 1798.82|30 calendar days|
+CA|data-act|CIV 1798.100;CIV 1798.140||It holds for businesses above a certain size.
 CA|rec-all|PEN 632;PEN 632.7||
 CA|bot-tell|BPC 17941||Where it helps to sell something.
 CA|text-yes|BPC 17538.41||
 CA|mgr-free|BPC 10131.01;BPC 10131||For stays of 30 days or less. For longer ones a broker’s licence is needed.
 CA|trust-yes|CIV 1864||Whoever arranges short stays for owners also gives them an account every month and keeps the books for three years.
-CA|work-abc|LAB 2775||{for=https://www.labor.ca.gov/employmentstatus/abctest/}
-CA|comp-one|LAB 3700||{for=https://www.dir.ca.gov/dwc/employer.htm}
+CA|work-abc|LAB 2775||
+CA|comp-one|LAB 3700||
 CA|hoa-docs|CIV 4741;CIV 4740||An association may forbid stays of 30 days or less.
 CA|sub-ask|CIV 1946.2||
 CA|lost-cap|CIV 1859;CIV 1860|$1,000 in all|
-CA|traf-both|GOV 12950.3;CIV 52.6||{for=https://calcivilrights.ca.gov/humantrafficking/ https://oag.ca.gov/human-trafficking/model-notice}
+CA|traf-both|GOV 12950.3;CIV 52.6||
 CA|other-rule|CIV 53.5||Give a guest’s name to nobody without a court paper in California~A hotel, motel, inn or short-term rental may not hand its list of guests to anybody outside the state without a subpoena, a warrant or an order.
 CA|other-rule|BPC 22594||Read your own lease before you list a home in California~A platform has to tell a tenant that to list a rented room or home may break the lease, and may lead to an eviction.
 CA|other-rule|RTC 18662||Withhold 7% of the rent you pay on to an owner outside California~A manager who collects rent for an owner who lives outside California withholds 7% of it for the state, above a yearly amount. {for=https://www.ftb.ca.gov/forms/misc/1017.html}
