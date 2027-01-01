@@ -33,7 +33,7 @@
     : does === 'articleBegin' ? !!c.entity && !c.own && !c.human      // Its Article: about anything but a person (apps/44348.articles.js)
     : does === 'linkMap' ? !!(c.intent || c.entity)      // Link Map: whoever may open it sees around it what its page lists to them (apps/11716750.js)
     : does === 'askPage' ? (!!c.intent || (!!c.entity && !c.own)) && !ME.viaKey      // Ask This Page: of whatever somebody can open, answered by an AI model of theirs (apps/7723776.page.ask.js)
-    : does === 'propose' ? !!c.intent && !c.mine && !c.runs && !given('MayChangeIntents') && !ME.viaKey      // Propose a Change: whoever reads an intent and may not change it (the server asks again)
+    : does === 'propose' ? !ME.viaKey && (c.intent ? !c.mine && !c.runs && !given('MayChangeIntents') : !!c.entity && !!c.page && !c.own && !c.runs && !c.made && !given('MayChangeEntities'))      // Propose a Change: whoever reads an intent or an entity and may not change it (the server asks again)
     : does === 'pageMenu' ? (!!c.entity || !!c.intent) && !!c.page && !!c.cm && !ME.viaKey      // Customize Menu: on the page of an entity or an intent, for whoever may say which lists it shows (the server says who, and asks again)
     : does === 'pin' || does === 'unpin' ? (!!c.intent || !!c.entity) && !c.own && !ME.viaKey && pinCan(c) === does      // Pin to Left Menu, or out of it: whoever may change their own, on any intent and any entity but themselves, whose profile is in the menu anyway (page/leftmenupins.js; the server asks again)
     : does === 'reportIntent' ? !!c.intent && !c.mine : does === 'reportEntity' ? !!c.entity && !c.own

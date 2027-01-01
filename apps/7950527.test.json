@@ -7,6 +7,7 @@
     "CountListingChanges": { "name": "Changes of listings on their way to the PMS, or not taken by it", "apps": "ListingEditor" },
     "CountGoalsBehind": { "name": "Goals that are behind, or past their day", "apps": "Goals" },
     "CountPayoutsReconciled": { "name": "Payouts that are overdue", "apps": "Reconciliation" },
+    "CountFactsProposed": { "name": "Facts that wait for your yes or no", "apps": "FactCheck" },
     "CountWhatNeedsYouToday": { "name": "What needs you today: guests who wait, cleanings to sort out, arrivals with no unit, what is to be fixed by now, and guests who have not paid all of it", "apps": "Today" }
   },
   "NumbersOfHowMany": {

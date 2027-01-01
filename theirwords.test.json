@@ -457,5 +457,30 @@
  },
  "KnowOneAndManyOfAnOddWord": {
   "words": "Each line says one way a word is odd, and the words that are, with a comma between them. Everything else follows the rules of English: one reply and many replies, one box and many boxes. Where a name on the site reads wrong as one or as many, add its last word to the line it belongs on.\n\none and many: child children, foot feet, man men, person people, woman women\none and many are the same: news, series, species, data, media, staff, lens, canvas, atlas\none ends in s: status, bus, virus, bonus, campus, focus, census, chorus\nmany end in ies and one in ie: movies, cookies, zombies, rookies, selfies\nmany end in ches and one in che: caches, niches, aches, headaches, quiches\n\nOf the words below only how they begin is said.\n\nan before: hour, honest, honor, honour, heir\na before: uni, use, usu, uti, ura, uk, eu, ew, one, once"
+ },
+ "KnowWhatWikidataMeans": {
+  "words": "Each line names a fact and the property Wikidata has for it.\n\na number is @Population: P1082\n\none is @ChiefExecutive: P169\none is @Capital: P36\n\nseveral are @BoardMembers: P3320\n\nan address is @OfficialSite: P856",
+  "refs": {
+   "Population": [
+    8453202,
+    "population"
+   ],
+   "ChiefExecutive": [
+    11256359,
+    "chiefexecutive"
+   ],
+   "Capital": [
+    8453208,
+    "capital"
+   ],
+   "BoardMembers": [
+    11256360,
+    "boardmembers"
+   ],
+   "OfficialSite": [
+    8453214,
+    "officialsite"
+   ]
+  }
  }
 }
