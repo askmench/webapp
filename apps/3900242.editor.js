@@ -21,7 +21,7 @@ const N = Number, low = s => String(s || '').toLowerCase().replace(/^@/, '');
 const OWN = 'Listings', PARTS = { content: [OWN], checklist: ['Amenities', 'ListingTags'], custom: ['ListingCustomFields'] }, KINDS = Object.values(PARTS).flat();      // the kinds each sheet is of, by what the page calls it (apps/3900242.menus.js)
 const LIST = new Set(PARTS.checklist);                        // those a listing has or has not
 
-module.exports = ({ q, pub, pms, portfolio, born }) => {
+module.exports = ({ q, pub, pms, portfolio, born, live = null }) => {
   const E = pms.engine, signedIn = me => { if (!me || me.viaKey) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
   // Of the listings a member may change, those one of these connections keeps, each with the one it is changed through: their own, before one that is shared with them
   async function mine(me) {
@@ -70,6 +70,11 @@ module.exports = ({ q, pub, pms, portfolio, born }) => {
       rows: rows.map(l => ({ h: l.h, t: l.t, up: l.up ? (rows.find(x => x.id === l.up) || {}).h : undefined, multi: l.multi, c: l.c, off: l.off, inactive: l.inactive, where: l.where,
         v: !cells.has(l.id) ? undefined : lists ? [...cells.get(l.id).keys()].filter(id => col.has(id)).map(id => col.get(id)) : Object.fromEntries([...cells.get(l.id)].filter(([id]) => col.has(id)).map(([id, v]) => [col.get(id), v])), w: waits.get(l.id) })) };
   }
+  /* The same, as whoever has it open asks for it (apps/13790.live.js): whole, or what is new since the mark they have. A line is known by its listing. Where there is nothing to change yet it is asked afresh each time */
+  const open = (me, { part = '', genie = '', active = '', since, wait, gone } = {}) => {
+    signedIn(me); const what = { part: Object.hasOwn(PARTS, part) ? part : 'content', genie: ['on', 'off'].includes(genie) ? genie : '', active: ['active', 'inactive'].includes(active) ? active : '' };
+    return !live ? page(me, what) : live.open(['editor', me.id, ...Object.values(what), may(me, 'MayChangeListings') ? 1 : 0].join(' '), () => page(me, what), { id: r => r.h, keeps: s => s.rows.length > 0, since, wait, gone });
+  };
   // what these kinds are called: a kind → its name
   const calledOf = async kinds => { const at = (await E.ids()).kind, said = new Map((await mench.entities(q, { id: kinds.map(k => N(at.get(k))).filter(Boolean) }, `id, coalesce(nullif(name, ''), handle) AS name`)).map(u => [N(u.id), u.name])); return Object.fromEntries(kinds.map(k => [k, said.get(N(at.get(k))) || k])); };
   // One such change, a line for each field of it that stands in a column: [{ k: the column, to, state, error, task }]
@@ -120,6 +125,6 @@ module.exports = ({ q, pub, pms, portfolio, born }) => {
     await run(false);
     return { ok: true, sent: n, says };
   }
-  return { page, waiting, count, act, MOST };
+  return { page, open, waiting, count, act, MOST };
 };
 module.exports.PARTS = PARTS;

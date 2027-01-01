@@ -2,7 +2,7 @@
      the menu's icons (SHEETS, page/shell.js), and is drawn in the grid every sheet of the site is drawn in (apps/13790.page.grid.js, which says how one is used). What this one says of itself is `edSheet`.
 
      What was changed stands out and is kept here, through every filter and every sheet (`ed.now`), until Save, which says how many changes it sends. Nothing is written or sent before that. */
-  const ed = { data: null, had: new Map(), q: '', col: '', conn: '', every: false, now: new Map(), steps: {}, waits: [], timer: 0, sent: 0, saving: false, done: false };      // had: each sheet that was read, by what was asked for; now: key → { h, p, k, to, was, t: the listing's name, name: the column's }
+  const ed = { data: null, had: new Map(), q: '', col: '', conn: '', every: false, now: new Map(), steps: {}, waits: [], timer: 0, saving: false, wrote: 0, done: false };      // wrote: when something was last sent from here; had: each sheet that was read, by what was asked for; now: key → { h, p, k, to, was, t: the listing's name, name: the column's }
   const edParts = () => menuChoices('EditorParts'), edUrl = e => urlOf('listingeditor') + (e === edParts()[0] ? '' : '&part=' + e.handle.toLowerCase());
   const edPart = () => { const all = edParts(), at = (new URLSearchParams(location.search).get('part') || '').toLowerCase(); return (at && all.find(e => e.handle.toLowerCase() === at)) || all[0]; };      // the sheet its address names
   const edAsk = part => '/api/listings/editor?part=' + part + '&genie=' + pk.genie + '&active=' + pk.pms, edTicks = () => ed.data.part === 'checklist';
@@ -12,13 +12,14 @@
     const part = edPart(), asked = edAsk(part.key), held = ed.had.get(asked), r = held || await get(asked), not = pfNot('ListingEditor', 'listingeditor', r, Tx('SayListingsAreChangedHereByWhoeverMadeTheConnec4pr5', "{Listings} are changed here by whoever made the {connection} that brings them in.")); if (not) return not;
     if (!r.rows.length) return pfNone('ListingEditor');
     const same = !!ed.data && ed.data.part === r.part; if (!same) ed.col = typedAt('col');      // (a column looked for in one sheet is none of the next, unless its address says so: a tag that was opened in the Checklist from another tab)
-    edTake(r); ready = () => edReady(same, !!held);
+    edTake(r, asked); ready = () => edReady(same);
     return appHead('ListingEditor') + '<div class="edg fills' + (edTicks() ? ' ticks' : '') + '"><nav class="chips" id="edparts" aria-label="' + esc(W('EditorParts')) + '">' + edParts().map(e => '<a data-keep href="' + esc(edUrl(e)) + '"' + (e === part ? ' aria-current="page"' : '') + ' title="' + esc(e.about) + '">' + esc(e.name) + '</a>').join('') + '</nav>'
       + '<div class="tfind">' + icon('search') + '<input type="search" id="edq" class="field" placeholder="' + Hx('SaySearchTheListings', "Search the {listings}") + '" aria-label="' + Hx('SaySearchTheListings', "Search the {listings}") + '" autocomplete="off"></div>' + '<div class="edf" id="edfilters"></div><div class="edsave" id="edsave"></div><div id="edsay"></div>'
       + grHtml() + '</div>';
   };
   // what the server gave, a tick held as 1 like any other value
-  function edTake(r) { for (const x of r.rows) if (Array.isArray(x.v)) x.v = Object.fromEntries(x.v.map(i => [i, 1])); ed.data = r; ed.had.set(edAsk(r.part), r); }
+  const edLine = x => { if (Array.isArray(x.v)) x.v = Object.fromEntries(x.v.map(i => [i, 1])); return x; };
+  function edTake(r, asked) { r.rows.forEach(edLine); ed.data = Object.assign(r, { asked, order: r.order || r.cols.map(grKey) }); ed.had.set(asked, r); }      // asked: what it is the answer to; order: its columns, as they stand from left to right as long as it is open
   /* ---------- what a cell holds, and whether it may be changed ---------- */
   const edKey = (r, c) => r.h + ' ' + c.p + ' ' + c.k, edWait = (r, i) => (r.w || []).find(w => w.k === i), edNone = i => ed.data.cols[i].is === 'marks' ? 0 : '';
   const edWas = (r, i) => { const w = edWait(r, i); return w ? w.to : (r.v || {})[i] ?? edNone(i); }, edIs = (r, i) => { const x = ed.now.get(edKey(r, ed.data.cols[i])); return x ? x.to : edWas(r, i); };      // what it was before it was changed here, and what it is to be
@@ -32,49 +33,54 @@
     return grSorted(rows.filter(r => r.v && pkFit(r) && (!ed.conn || connections[r.c].h === ed.conn) && (!want.length || (hay => want.every(w => hay.includes(w)))(low([r.t, r.where, ...(edTicks() ? Object.keys(r.v).map(i => cols[i].name) : Object.values(r.v))].join(' ')))))); };
   // the columns: a field of a listing always, and of the rest the ones some listing has, unless all are asked for; in the Checklist, those whose name says what is looked for
   const edCols = () => { const held = new Set(ed.data.rows.filter(r => r.v && (!ed.conn || ed.data.connections[r.c].h === ed.conn)).map(r => r.c)), mine = new Set([...ed.now.values()].map(x => x.p + x.k)), want = low(ed.col).split(/\s+/).filter(Boolean);
-    return ed.data.cols.map((c, i) => i).filter(i => { const c = ed.data.cols[i]; return c.by.some(b => held.has(b)) && (ed.every || c.n || (c.p === 'Listings' && !c.ro) || mine.has(c.p + c.k)) && want.every(w => low(c.name).includes(w)); }); };
+    const { cols, order } = ed.data, all = new Map(cols.map((c, i) => [grKey(c), i])); for (const k of all.keys()) if (!order.includes(k)) order.push(k);      // (one that is new stands at the end, and none moves because more listings have it by now)
+    return order.map(k => all.get(k)).filter(i => { const c = cols[i]; return !!c && c.by.some(b => held.has(b)) && (ed.every || c.n || (c.p === 'Listings' && !c.ro) || mine.has(c.p + c.k)) && want.every(w => low(c.name).includes(w)); }); };
   // what the grid is told of this sheet (apps/13790.page.grid.js)
   const edSheet = { all: () => ed.data.cols, rows: edRows, cols: edCols, id: r => r.h, t: r => r.t, row: h => { const r = edRow(h); return r && r.v ? r : null; }, is: edIs, may: edMay, not: edNot, steps: edSteps, save: () => edSave(), app: 'Listings', pic: () => pic('ListingEditor', 'edit'),
     put: (r, i, to) => { const c = ed.data.cols[i], key = edKey(r, c), was = ed.now.has(key) ? ed.now.get(key).was : edWas(r, i); if (String(to) === String(was)) ed.now.delete(key); else ed.now.set(key, { h: r.h, p: c.p, k: c.k, to, was, t: r.t, name: c.name }); },
     did: step => { if (step.length) ed.done = false; edBar(); },
-    look(r, i) { const c = ed.data.cols[i], x = ed.now.has(edKey(r, c)), w = edWait(r, i), v = edIs((c.p === 'Amenities' && r.up && edRow(r.up)) || r, i);
-      return { is: [x ? 'now' : w ? (w.state === 'waiting' ? 'way' : 'off') : '', c.most && String(v).length > c.most ? 'over' : ''].filter(Boolean), h: c.is !== 'marks' ? undefined : c.by.includes(r.c) ? grTick(v) : '' }; },
-    says(r, i) { const c = ed.data.cols[i], x = ed.now.get(edKey(r, c)), w = edWait(r, i), yes = b => b ? Tx('SayYes', "Yes") : Tx('SayNo', "No");
-      return Object.assign([x ? Tx('SayItWas58bf', "It was: {}", c.is === 'marks' ? yes(x.was) : x.was === '' ? '–' : grOne(x.was).slice(0, 80)) : w ? (w.state === 'refused' ? Tx('SayNotTaken7q18', "Not taken: {}", w.error || '') : w.state === 'asks' ? Tx('SaySomebodyChangedItAtThePMSTooATaskAsksYouWhic9jiu', "Somebody changed it at the {PMS} too: a task asks you which one stands") : Tx('SayOnItsWayToThePMS12o4', "On its way to the {PMS}")) : ''], { bad: !!w && w.state !== 'waiting' && !x }); },
+    look(r, i) { const c = ed.data.cols[i], x = ed.now.get(edKey(r, c)), w = edWait(r, i), v = edIs((c.p === 'Amenities' && r.up && edRow(r.up)) || r, i);
+      return { is: [x ? (edMoved(r, i, x) ? 'off' : 'now') : w ? (w.state === 'waiting' ? 'way' : 'off') : '', c.most && String(v).length > c.most ? 'over' : ''].filter(Boolean), h: c.is !== 'marks' ? undefined : c.by.includes(r.c) ? grTick(v) : '' }; },
+    says(r, i) { const c = ed.data.cols[i], x = ed.now.get(edKey(r, c)), w = edWait(r, i), yes = b => b ? Tx('SayYes', "Yes") : Tx('SayNo', "No"), short = v => c.is === 'marks' ? yes(v) : v === '' ? '–' : grOne(v).slice(0, 80), moved = !!x && edMoved(r, i, x);
+      return Object.assign([moved ? Tx('SayItSaysSomethingElseByNow40fy', "It says something else by now: {}", short(edWas(r, i))) : x ? Tx('SayItWas58bf', "It was: {}", short(x.was)) : w ? (w.state === 'refused' ? Tx('SayNotTaken7q18', "Not taken: {}", w.error || '') : w.state === 'asks' ? Tx('SaySomebodyChangedItAtThePMSTooATaskAsksYouWhic9jiu', "Somebody changed it at the {PMS} too: a task asks you which one stands") : Tx('SayOnItsWayToThePMS12o4', "On its way to the {PMS}")) : ''], { bad: moved || (!!w && w.state !== 'waiting' && !x) }); },
     line: r => '<button type="button" class="pflink" data-pfone="' + esc(r.h) + '" title="' + esc(r.t) + '" tabindex="-1">' + esc(r.t) + '</button>', kind: r => r.multi ? ' multi' : r.up ? ' unit' : '',
     corner: () => (edTicks() ? '<input type="search" id="edqc" class="field" value="' + esc(ed.col) + '" placeholder="' + Hx('SayFindAColumn', "Find a column") + '" aria-label="' + Hx('SayFindAColumn', "Find a column") + '" autocomplete="off">' : '') + '<span>' + esc(W('Listings')) + ' <small>' + n(gr.rows.length) + '</small></span>',
     head: () => edTicks() ? 154 : 44, about: c => [c.name, c.about, Tx('SayListings8f6b', "{} {listings}", n(c.n))].filter(Boolean).join('\n'), none: () => nothingFits() || empty(Tx('SayNothingHere', "Nothing here"), Tx('SayNoListingFitsTheseFilters', "No {listing} fits these filters")),
     words: { title: () => W('Listings'), one: () => Tx('SayInTheListingShown', "In the {listing} shown"), all: k => Tx('SayInAllListingsShown58lm', "In all {} {listings} shown", k), none: () => Tx('SayNoListingShownCanBeChangedHere2cf4', "No {listing} shown can be changed here."), nohit: () => Tx('SayNoListingShownSaysThat', "No {listing} shown says that"),
-      lost: (k, one) => one === 1 ? Tx('Say1LineFitsNoListingHere9ul8', "1 line fits no {listing} here") : Tx('SayLinesFitNoListingHere64de', "{} lines fit no {listing} here", k) } };
+      lost: (k, one) => one === 1 ? Tx('Say1LineFitsNoListingHere9ul8', "1 line fits no {listing} here") : Tx('SayLinesFitNoListingHere64de', "{} lines fit no {listing} here", k) },
+    live: { held: () => ed.data, line: edLine, id: r => r.h, url: at => ed.data.asked + '&wait=20&since=' + encodeURIComponent(at), cols: over => over.cols, over: x => { Object.assign(ed.data, x); }, says: (r, c, i) => { const w = edWait(r, i) || {}; return JSON.stringify([(r.v || {})[i], w.to, w.state, w.error]); }, busy: () => ed.saving, wrote: () => ed.wrote, took: () => edTook() } };
+  // Somebody changed on Mench what a change that waits here began from: it stays, in red, with what the cell says by now. Where both come to the same there is no change any more
+  const edMoved = (r, i, x) => String(edWas(r, i)) !== String(x.was);
+  function edTook() { for (const [key, x] of ed.now) { const r = edRow(x.h), i = ed.data.cols.findIndex(c => c.p === x.p && c.k === x.k); if (r && i >= 0 && String(x.to) === String(edWas(r, i))) ed.now.delete(key); } edFilters(); edGives(); edBar(); }
   const edDraw = () => { grDraw(); edFilters(); edGives(); edBar(); };
   narrows('listingeditor', { in: ed, redraw: () => { edDraw(); edAgain(); }, keys: { q: {}, col: { typed: true, wide: null }, ...PK_KEYS, from: { as: 'conn', says: v => menuSay('ListingsFilters', 'src') + ': ' + ((ed.data.connections.find(c => c.h === v) || {}).name || v) },
     every: { get: () => (ed.every ? '1' : ''), set: v => { ed.every = !!v; }, wide: null }, sort: { wide: null, get: () => grSort(() => edSheet).get(), set: v => grSort(() => edSheet).set(v) } } });
-  function edReady(same, held) {
+  function edReady(same) {
     $('edq').value = ed.q; gridOn(edSheet, same); edFilters(); edGives(); edPoll(); const on = $('edparts').querySelector('[aria-current]'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    if (held) edAgain(); setTimeout(edAhead, 400);      // (drawn as it was read last, and then as it is now)
+    setTimeout(edAhead, 400);      // (one that was read before is drawn as it was, and told at once what is new since: grFollow)
   }
   // The sheets that are not in the window, read while nobody waits for them: whoever goes to one finds it there
   async function edAhead() { if ((navigator.connection || {}).saveData) return; for (const e of edParts()) { const asked = edAsk(e.key); if (route()[0] !== 'listingeditor' || document.hidden) return; if (ed.had.has(asked)) continue; const r = await ask(asked); if (r && r.ok && r.rows && r.part) ed.had.set(asked, r); } }
   /* ---------- what stands over the sheet ---------- */
   function edFilters() {
     const { rows, connections, cols } = ed.data, none = cols.filter(c => !c.n && c.p !== 'Listings').length, box = $('edfilters'), left = box.scrollLeft;
-    box.innerHTML = pkBar(rows, ['genie', 'pms']) + (connections.length > 1 ? pfPill('data-edconn', esc(menuSay('ListingsFilters', 'src')), [['', Hx('SayAll', "All")], ...connections.map((c, i) => [c.h, esc(c.name), rows.filter(r => r.c === i && pkFit(r)).length])], ed.conn) : '')
-      + (none ? '<button type="button" class="pfchip" data-edevery aria-pressed="' + ed.every + '">' + (ed.every ? Hx('SayHideTheNoListingHas13ti', "Hide the {} no {listing} has", n(none)) : Hx('SayShowTheNoListingHas87lm', "Show the {} no {listing} has", n(none))) + '</button>' : '') + '<button type="button" class="pfchip" data-edcopy>' + icon('copy') + Hx('SayCopyAsATable', "Copy as a table") + '</button>'; box.scrollLeft = left;
+    if (grSay(box, pkBar(rows, ['genie', 'pms']) + (connections.length > 1 ? pfPill('data-edconn', esc(menuSay('ListingsFilters', 'src')), [['', Hx('SayAll', "All")], ...connections.map((c, i) => [c.h, esc(c.name), rows.filter(r => r.c === i && pkFit(r)).length])], ed.conn) : '')
+      + (none ? '<button type="button" class="pfchip" data-edevery aria-pressed="' + ed.every + '">' + (ed.every ? Hx('SayHideTheNoListingHas13ti', "Hide the {} no {listing} has", n(none)) : Hx('SayShowTheNoListingHas87lm', "Show the {} no {listing} has", n(none))) + '</button>' : '') + '<button type="button" class="pfchip" data-edcopy>' + icon('copy') + Hx('SayCopyAsATable', "Copy as a table") + '</button>')) box.scrollLeft = left;
   }
   // what of this sheet may only be read here, and by whom it is given to be changed
   function edGives() {
     const shut = ed.data.connections.map((c, i) => ({ c, kinds: Object.keys(c.perm).filter(k => !c.can.includes(k)), on: gr.rows.some(r => r.c === i) })).filter(x => x.on && x.kinds.length), at = list => list.map(x => '@' + x.c.h).join(', '), called = list => [...new Set(list.flatMap(x => x.kinds))].map(k => ed.data.kinds[k] || edPart().name).join(', ');
     const give = shut.filter(x => x.c.own && x.kinds.some(k => x.c.perm[k] === 'read')), theirs = shut.filter(x => !x.c.may), shared = shut.filter(x => x.c.may && !x.c.own);
-    $('edsay').innerHTML = (give.length ? '<p class="edgive"><span>' + icon('lock') + ' ' + Hx('SayMayOnlyBeReadHere92f5', "{} may only be read here: {}.", esc(called(give)), esc(at(give))) + '</span><button type="button" class="btn small" data-edgive>' + Hx('SayLetMeChangeThem', "Let me change them") + '</button></p>' : '')
+    grSay($('edsay'), (give.length ? '<p class="edgive"><span>' + icon('lock') + ' ' + Hx('SayMayOnlyBeReadHere92f5', "{} may only be read here: {}.", esc(called(give)), esc(at(give))) + '</span><button type="button" class="btn small" data-edgive>' + Hx('SayLetMeChangeThem', "Let me change them") + '</button></p>' : '')
       + (theirs.length ? '<p class="edgive"><span>' + Hx('SaySharedWithYouAndChangedByWhoeverMadeIt7oaf', "Shared with you, and changed by whoever made it: {}.", esc(at(theirs))) + '</span></p>' : '')
-      + (shared.length ? '<p class="edgive"><span>' + icon('lock') + ' ' + Hx('SayMayOnlyBeReadHereUntilWhoeverMadeTheConnecti7m4j', "{} may only be read here, until whoever made the {connection} lets it be changed: {}.", esc(called(shared)), esc(at(shared))) + '</span></p>' : '');
+      + (shared.length ? '<p class="edgive"><span>' + icon('lock') + ' ' + Hx('SayMayOnlyBeReadHereUntilWhoeverMadeTheConnecti7m4j', "{} may only be read here, until whoever made the {connection} lets it be changed: {}.", esc(called(shared)), esc(at(shared))) + '</span></p>' : ''));
   }
   // Save, with how many changes it sends; beside it how far what was sent has come, and what was not taken
   function edBar() {
     const bar = $('edsave'); if (!bar || !ed.data) return; const k = ed.now.size, waits = ed.waits, sum = s => waits.filter(w => w.state === s).reduce((t, w) => t + w.n, 0), way = sum('waiting'), bad = sum('refused'), asks = sum('asks'), pms = esc(edPMS());
     const stuck = [bad ? (bad === 1 ? Hx('Say1WasNotTaken7tye', "1 was not taken") : Hx('SayWereNotTaken417e', "{} were not taken", n(bad))) : '', asks ? (asks === 1 ? Hx('Say1AsksWhichValueStands1f23', "1 asks which value stands") : Hx('SayAskWhichValueStands5jn2', "{} ask which value stands", n(asks))) : ''].filter(Boolean).join(' · ');
-    bar.innerHTML = '<span role="status">' + [way ? Hx('SayOnTheirWayStillToGo66nm', "On their way: {} still to go", '<b>' + n(way) + '</b>') : ed.done && !k && !stuck ? icon('check') + ' ' + Hx('SaySavedIn3ipv', "Saved in {}", pms) : '', stuck ? '<button type="button" class="linkish bad" data-edbad>' + stuck + '</button>' : ''].filter(Boolean).join(' · ') + '</span>' + grSteps()
-      + (k ? '<button type="button" class="btn line small" data-edreview>' + Hx('SaySeeChanges', "See changes") + '</button>' : '') + '<button type="button" class="btn small" data-edsave' + (k && !ed.saving ? '' : ' disabled') + '>' + (ed.saving ? Hx('SaySaving9f5e', "Saving…") : !k ? Hx('SaySave', "Save") : k === 1 ? Hx('SaySave1Change9tac', "Save 1 change") : Hx('SaySaveChanges1hei', "Save {} changes", n(k))) + '</button>';
+    grSay(bar, '<span role="status">' + [way ? Hx('SayOnTheirWayStillToGo66nm', "On their way: {} still to go", '<b>' + n(way) + '</b>') : ed.done && !k && !stuck ? icon('check') + ' ' + Hx('SaySavedIn3ipv', "Saved in {}", pms) : '', stuck ? '<button type="button" class="linkish bad" data-edbad>' + stuck + '</button>' : ''].filter(Boolean).join(' · ') + '</span>' + grSteps()
+      + (k ? '<button type="button" class="btn line small" data-edreview>' + Hx('SaySeeChanges', "See changes") + '</button>' : '') + '<button type="button" class="btn small" data-edsave' + (k && !ed.saving ? '' : ' disabled') + '>' + (ed.saving ? Hx('SaySaving9f5e', "Saving…") : !k ? Hx('SaySave', "Save") : k === 1 ? Hx('SaySave1Change9tac', "Save 1 change") : Hx('SaySaveChanges1hei', "Save {} changes", n(k))) + '</button>');
   }
   const edPMS = () => [...new Set(ed.data.connections.filter(c => c.may).map(c => c.pms))].join(', ');
   /* ---------- Save, and what it sends ---------- */
@@ -98,7 +104,7 @@
   /* Every change there is, in the three sheets, goes at once. The server looks at all of them first, and where one does not fit its field none is sent: the window says which, and the others can be saved without it.
      `but`: these stay here, unsaved */
   async function edSave(but) {
-    grShut(true); const goes = edSend(but); if (!goes.length || ed.saving) return; ed.saving = true; edBar(); const r = await edTell(goes, true); ed.saving = false;
+    grShut(true); const goes = edSend(but); if (!goes.length || ed.saving) return; ed.saving = true; edBar(); const r = await edTell(goes, true); ed.saving = false; ed.wrote = Date.now();
     if (!r || !r.ok) { edBar(); return edLost(r); } if (r.bad) { edBar(); return edReview(r); }
     const same = new Set(r.says.filter(x => x.same).map(x => x.h + ' ' + x.p + ' ' + x.k)), cols = new Map(ed.data.cols.map((c, i) => [c.p + ' ' + c.k, i]));
     for (const x of goes) { const key = x.h + ' ' + x.p + ' ' + x.k, now = ed.now.get(key), row = edRow(x.h), i = cols.get(x.p + ' ' + x.k); if (now && String(now.to) === String(x.to)) ed.now.delete(key); if (row && i !== undefined && !same.has(key)) row.w = [...(row.w || []).filter(w => w.k !== i), { k: i, to: x.to, state: 'waiting' }]; }      // (what was changed again meanwhile is a change of its own)
@@ -123,13 +129,12 @@
   }
   edReview = windowOnce(edReview);                          // looked at by the server before its window opens (page/onewindow.js)
   // the sheet on screen, read again: never while a cell is being changed
-  async function edAgain() { const part = ed.data && ed.data.part, r = part ? await ask(edAsk(part)) : null; if (r && r.ok && r.rows && route()[0] === 'listingeditor' && ed.data.part === part && !gr.open && !gr.bar && !gr.drag) { const by = gr.sort >= 0 ? ed.data.cols[gr.sort] : null; edTake(r); if (by) gr.sort = r.cols.findIndex(c => c.p === by.p && c.k === by.k); edDraw(); } }
-  // While something is on its way the page asks how it stands, and shows what was taken as it is taken
+  async function edAgain() { const part = ed.data && ed.data.part, asked = part && edAsk(part), r = part ? await ask(asked) : null; if (r && r.ok && r.rows && route()[0] === 'listingeditor' && ed.data.part === part && asked === edAsk(part) && !gr.open && !gr.bar && !gr.drag) { const by = gr.sort >= 0 ? ed.data.cols[gr.sort] : null; edTake(r, asked); if (by) gr.sort = r.cols.findIndex(c => c.p === by.p && c.k === by.k); edDraw(); grFollow(); } }
+  // While something is on its way the page asks how far all of it is (what each cell says comes by itself: grFollow)
   function edPoll() {
     clearTimeout(ed.timer); if (route()[0] !== 'listingeditor') return;
     ask('/api/listings/editor/waits').then(r => {
-      if (!r || !r.waits) return; const had = JSON.stringify(ed.waits), on = r.waits.some(w => w.state === 'waiting'); ed.waits = r.waits; edBar();
-      if (had !== JSON.stringify(r.waits) && had !== '[]' && (!on || Date.now() - ed.sent > 8000)) { ed.sent = Date.now(); edAgain(); }
+      if (!r || !r.waits) return; const on = r.waits.some(w => w.state === 'waiting'); ed.waits = r.waits; edBar();
       if (on) ed.timer = setTimeout(edPoll, 4000);
     });
   }

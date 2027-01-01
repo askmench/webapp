@@ -62,6 +62,8 @@
 .edc.ednow { background: color-mix(in srgb, var(--yellow) 26%, var(--bg)); }
 .edc.edway { background: color-mix(in srgb, var(--blue) 14%, var(--bg)); }
 .edc.edoff { background: color-mix(in srgb, var(--red) 16%, var(--bg)); }
+.edc.ednew { animation: ednew 2.6s ease-out; }      /* somebody else changed it just now */
+@keyframes ednew { from { background: color-mix(in srgb, var(--blue) 42%, var(--bg)); } }
 .edk { position: relative; display: inline-block; width: 16px; height: 16px; border: 1.5px solid color-mix(in srgb, var(--ink) 38%, transparent); border-radius: 4px; vertical-align: middle; cursor: pointer; }
 .edk::before { content: ''; position: absolute; inset: -7px -9px; }
 .edk.on { border-color: var(--blue); background: var(--blue); }

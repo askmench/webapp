@@ -22,8 +22,9 @@
        line(r) kind(r)      what stands at the beginning of a line, and the class of the line;  corner() what stands over them;  about(c) what the head of a column says as it is pointed at, and called(c) what stands in it, where that is more than its name
        head() none()  how high the head is, and what is said where no line is shown
        steps()        { done, back }: what Undo and Redo go through
+       live           how it follows Mench while it is open (below), where it does
        words          one, all(k), none, nohit: how the window of a column calls the lines;  app, pic: whose window that is */
-  const gr = { on: null, want: null, all: [], rows: [], cols: [], wide: [], left: [], at: null, to: null, open: null, bar: null, drag: null, seen: null, line: new Map(), wides: {}, first: 0, tall: 0, sort: -1, dir: 1 };
+  const gr = { on: null, want: null, all: [], rows: [], cols: [], wide: [], left: [], at: null, to: null, open: null, bar: null, drag: null, seen: null, turn: 0, late: false, line: new Map(), wides: {}, first: 0, tall: 0, sort: -1, dir: 1 };
   const grTouch = () => matchMedia('(pointer: coarse)').matches, GR = { LOW: 68, high: () => grTouch() ? 36 : 29, first: () => innerWidth < 690 ? 132 : 200, line: 8, side: 6 };      // LOW: the field, small; line, side: how many lines and columns are drawn beyond what is in sight
   const GR_LOOKS = { now: ' ednow', way: ' edway', off: ' edoff', over: ' edover' }, grTick = v => '<i class="edk' + (v ? ' on' : '') + '" data-edk></i>';      // changed and not saved, on its way, not taken, and longer than it may be
   // the column a sheet is in the order of, as its address keeps it (page/narrow.js): `-` before it, from the last to the first. Asked for before its columns are there, it waits for them (`want`)
@@ -68,6 +69,8 @@
     while (had.y0 < near[0]) { list.firstElementChild.remove(); had.y0++; } while (had.y1 > near[1]) { list.lastElementChild.remove(); had.y1--; }
     if (near[0] < had.y0) { list.insertAdjacentHTML('afterbegin', grLines(near[0], had.y0)); had.y0 = near[0]; } if (near[1] > had.y1) { list.insertAdjacentHTML('beforeend', grLines(had.y1, near[1])); had.y1 = near[1]; }
   }
+  const grHeads = () => { const at = $('edbox').querySelector('.edths'), { x0, x1 } = gr.seen || {}; if (at && gr.seen) at.innerHTML = gr.cols.slice(x0, x1).map((i, k) => grHead(x0 + k)).join(''); };
+  const grSay = (el, html) => !!el && el.said !== html && (el.innerHTML = el.said = html, true);      // what stands over a sheet, drawn only where it says something else: a list of it that is open stays open
   const grHere = () => !!$('edbox') && !!gr.on, grAnew = () => { if (grHere()) { grBody(true); grSel(); } };      // what is in sight, drawn anew where it stands
   const grSpot = (y, i) => { const line = $('edbox') && $('edbox').querySelector('[data-edy="' + y + '"]'); return line && line.querySelector('[data-ed="' + i + '"]'); };      // a cell in the page, where it is in sight
   // what a cell is to hold, shown in it while it is typed in the field
@@ -97,7 +100,7 @@
     grPlace(cur, s.y, s.x, s.y, s.x); grPlace(sel, s.y0, s.x0, s.y1, s.x1); sel.classList.toggle('one', many === 1); sel.classList.toggle('shut', !on.may(r, c));
     const says = [many > 1 ? Tx('SayCellsChosen61ey', "{} cells chosen", n(many)) : '', ...its, not, c.most ? Tx('SayOfCharacters0x5d', "{} of {} characters", String(v).length, c.most) : ''].filter(Boolean);
     name.innerHTML = '<b>' + esc(c.name) + '</b><span>' + esc(on.t(r)) + '</span>' + (says.length ? '<small' + (its.bad ? ' class="bad"' : '') + '>' + esc(says.join(' · ')) + '</small>' : '') + (grLarge() && !not && c.is === 'words' && !grTouch() ? '<small class="edhow">' + Hx('SayEnterBeginsANewLineCtrlEnterGoesOnToTheCellB44qz', "Enter begins a new line. Ctrl+Enter goes on to the cell below.") + '</small>' : '');
-    if (document.activeElement !== bar) { bar.value = c.is === 'marks' ? yes(v) : String(v); bar.scrollTop = 0; } bar.readOnly = c.is === 'marks' || !!not;
+    if (document.activeElement !== bar) { bar.value = gr.open ? f.value : c.is === 'marks' ? yes(v) : String(v); bar.scrollTop = 0; } bar.readOnly = c.is === 'marks' || !!not;
     if (!gr.open) { grPlace(f, s.y, s.x, s.y, s.x); f.setAttribute('aria-label', [c.name, on.t(r), c.is === 'marks' ? yes(v) : String(v) || Tx('SayEmpty4l69', "empty"), ...says].join(', ')); } grTall();
   }
   /* ---------- how large the field is ---------- */
@@ -184,7 +187,7 @@
   }
   // A sheet begins, once its page is there. What was chosen in it stays chosen where it is the same one (`same`)
   function gridOn(on, same) {
-    const box = $('edbox'), bar = $('edfx'), field = $('edfield'); if (!same) Object.assign(gr, { at: null, to: null, sort: -1, dir: 1 }); gr.on = on; if (gr.want !== null) { const i = on.all().findIndex(c => grKey(c) === gr.want.replace(/^-/, '')); Object.assign(gr, { sort: i, dir: i >= 0 && gr.want[0] === '-' ? -1 : 1, want: null }); } gr.bar = null; gr.wides = { ...((ME.kept || {}).sheet || {}) }; gr.tall = Number((ME.kept || {}).field) || 0; grDraw(); on.did([]);
+    const box = $('edbox'), bar = $('edfx'), field = $('edfield'); if (!same) Object.assign(gr, { at: null, to: null, sort: -1, dir: 1 }); gr.on = on; if (gr.want !== null) { const i = on.all().findIndex(c => grKey(c) === gr.want.replace(/^-/, '')); Object.assign(gr, { sort: i, dir: i >= 0 && gr.want[0] === '-' ? -1 : 1, want: null }); } gr.bar = null; gr.wides = { ...((ME.kept || {}).sheet || {}) }; gr.tall = Number((ME.kept || {}).field) || 0; grDraw(); on.did([]); grFollow();
     box.addEventListener('scroll', () => grBody(), { passive: true });
     // the mouse chooses as it goes down, and as far as it is dragged; a finger moves the sheet, and chooses as it is lifted
     const spot = e => { const td = e.target.closest('[data-ed]'), tr = td && td.closest('[data-edy]'); return tr ? [Number(tr.dataset.edy), gr.cols.indexOf(Number(td.dataset.ed))] : null; }, under = e => { const el = document.elementFromPoint(e.clientX, e.clientY); return el ? spot({ target: el }) : null; };
@@ -230,6 +233,48 @@
       if (find && !hit.length) return sayIn(e.target, on.words.nohit());
       d.close(); if (find) { const r = grPut(hit.map(r => [r, i, String(on.is(r, i)).split(find).join(put)])); toast(grSaid(r.k)); } else if (to.trim()) grPut(rows.map(r => [r, i, math ? grMath(String(on.is(r, i)), to) : to]));
     });
+  }
+  /* ---------- a sheet follows Mench ----------
+     An open sheet asks what is new, with the mark of what it shows, and the question waits at the server until something is (13790.live.js). What came is put where it stands and shines for a moment. Nothing moves under whoever
+     reads: no line changes its place because what it is sorted by did, and where lines or columns come or go what was in sight stays there. A cell that is in hand stays as it is until it is left. While nobody sees the page nothing
+     is asked. A sheet that follows says, as `live`:
+
+       held()        what it shows: { at: its mark, rows, … }. The lines that come are put into it;  line(x) a line as the server gives it, made what it is here;  id(r) what the server knows a line by
+       url(at)       what is asked
+       cols(over)    the columns, from what stands over the lines;  over(x) that is what stands over them from now on
+       says(r, c, i) all that a cell holds, as text, so that two readings are told apart: its line, its column, and the place that has in the same reading
+       busy()        something is being written;  wrote() when the last of it was, in milliseconds. An answer that was asked for before may not know of it, and is asked for again
+       took()        it is there, and not drawn yet */
+  const grRest = ms => new Promise(done => setTimeout(done, ms)), grHand = () => !!(gr.open || gr.bar || gr.drag || document.querySelector('dialog[open]'));
+  async function grFollow() {
+    const mine = ++gr.turn, on = gr.on, of = on.live, here = () => mine === gr.turn && gr.on === on && grHere(), free = async () => { while (here() && grHand()) await grRest(300); return here(); }; if (!of) return;
+    while (here()) {
+      const began = Date.now(), { at } = of.held(); if (!at || document.hidden || of.busy() || began - of.wrote() < 300) { await grRest(300); continue; }
+      const r = await ask(of.url(at)); if (!here()) return;
+      if (of.held().at === at && !of.busy() && of.wrote() < began) {
+        if (!r || !r.at) { if (r && r.locked) return void render(); await grRest(4000); } else if (!r.same) { if (!grNews(r)) await free(); else if (gr.late && await free()) grAgain(); }
+      }
+      const left = 900 - (Date.now() - began); if (left > 0) await grRest(left);
+    }
+  }
+  // The sheet drawn anew with other lines or columns, and what was in sight still there
+  function grAgain() {
+    const box = $('edbox'), high = GR.high(), y0 = Math.floor(box.scrollTop / high), top = y0 > 0 && gr.rows[y0], off = box.scrollTop - y0 * high; gr.late = false; grDraw();
+    const y = top ? gr.line.get(gr.on.id(top)) : undefined; if (y !== undefined && y !== y0) { box.scrollTop = y * high + off; grBody(); }
+  }
+  // What is new, put into the sheet: { since, rows: the lines that say something else, gone, order, head }, or the whole of it, with no `since`. False where it has to wait: a window is open over the sheet, or the very cell in hand, its line or a column in sight is another or gone
+  function grNews(r) {
+    const on = gr.on, of = on.live, held = of.held(), id = of.id, { rows = [], since, gone, order, head, ok, at, same, ...all } = r, over = since === undefined ? all : head, came = rows.map(of.line), by = new Map(held.rows.map(x => [id(x), x])), ids = new Set(came.map(id));
+    const places = since === undefined ? [...ids] : order, left = since === undefined ? [...by.keys()].filter(h => !ids.has(h)) : gone || [], was = on.all(), now = over ? of.cols(over) : was, before = new Map(was.map((c, i) => [grKey(c), i])), after = new Map(now.map((c, i) => [grKey(c), i])), cells = [], fresh = came.filter(x => !by.has(id(x))), hand = gr.open || gr.bar;
+    for (const x of came) { const had = by.get(id(x)); if (had) now.forEach((c, i) => { const j = before.get(grKey(c)); if (j === undefined || of.says(had, was[j], j) !== of.says(x, c, i)) cells.push([had, grKey(c)]); }); }
+    if (document.querySelector('dialog[open]') || (grHand() && gr.cols.some(i => !after.has(grKey(was[i])))) || (hand && (left.includes(id(hand.r)) || cells.some(([x, k]) => x === hand.r && k === grKey(was[hand.i]))))) return false;
+    for (const x of came) { const had = by.get(id(x)); if (!had) { by.set(id(x), x); continue; } for (const k of Object.keys(had)) if (!(k in x)) delete had[k]; Object.assign(had, x); }      // (the line stays the one it is, so whatever points at it goes on doing so)
+    for (const h of left) by.delete(h); if (places) held.rows = places.map(h => by.get(h)).filter(Boolean); if (over) of.over(over); held.at = at; if (of.took) of.took();
+    // the columns have other places among all of them: whatever names one by its place goes with it
+    const to = i => after.get(grKey(was[i])) ?? -1, shown = gr.cols.map(i => grKey(was[i])).join(' '), lines = new Set(gr.rows.map(on.id)); gr.all = on.all(); if (over) { gr.cols = gr.cols.map(to); if (gr.sort >= 0) gr.sort = to(gr.sort); if (hand) hand.i = to(hand.i); }
+    const nextCols = on.cols().map(i => grKey(gr.all[i])).join(' '), nextRows = on.rows(); gr.late = shown !== nextCols || nextRows.length !== lines.size || nextRows.some(x => !lines.has(on.id(x)));
+    if (gr.late && !grHand()) grAgain(); else { grHeads(); grBody(true); if (gr.bar) grEcho(gr.bar, $('edfx').value); grSel(); }
+    const shine = (x, i) => { const y = gr.line.get(on.id(x)), td = gr.seen && y >= gr.seen.y0 && y < gr.seen.y1 && grSpot(y, i); if (td) td.classList.add('ednew'); }; for (const [x, k] of cells) shine(x, after.get(k)); for (const x of fresh) for (const i of gr.cols) shine(x, i); return true;
   }
   // the lines in the order of the column they are sorted by: the ones that hold nothing there last, either way
   const grSorted = all => { if (gr.sort < 0) return all; const val = r => gr.on.is(r, gr.sort), none = r => val(r) === '' || val(r) === 0; return all.slice().sort((a, b) => none(a) - none(b) || gr.dir * String(val(a)).localeCompare(String(val(b)), undefined, { numeric: true, sensitivity: 'base' })); };

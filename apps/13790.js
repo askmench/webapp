@@ -9,7 +9,7 @@ const ID = require('../ids'), limits = require('../limits');
 const SHOWS = require('../numbers')({ rows: 'RowsInASheet', columns: 'ColumnsInASheet', changes: 'CellsChangedAtOnce' }), WHOLE = 20000;      // WHOLE: longer than any value and any answer may be
 // how a value of each data type is typed in a column (grFit, 13790.page.grid.js); an entity of none is stood under, or not
 const TYPED = new Map([[ID.DATA_TEXT, 'words'], [ID.DATA_URL, 'words'], [ID.DATA_EMAIL, 'words'], [ID.DATA_PHONE, 'words'], [ID.DATA_TIME, 'words'], [ID.DATA_DECIMAL, 'number'], [ID.DATA_PERCENT, 'number'], [ID.DATA_DATE, 'date']]), WRITES = { text: 'words', url: 'words', number: 'number', date: 'date' };
-module.exports = ({ LIMITS, T, TITLE, agreements, asks = async () => new Map(), edits = null, hiddenValue, limitedOf, lookup, named, privateFields, q, tasks,
+module.exports = ({ LIMITS, T, TITLE, agreements, asks = async () => new Map(), edits = null, hiddenValue, limitedOf, live = null, lookup, named, privateFields, q, tasks,
   typesNow }) => {
   // The sheet of an intent (the old platform's "sheet" and "list" apps). Down the side: the members the intent's limits name, or
   // with no limits whoever went through it. Across the top: the entities listed under the groups that pin the intent, and the intents
@@ -142,5 +142,7 @@ module.exports = ({ LIMITS, T, TITLE, agreements, asks = async () => new Map(), 
       rows: members.map(m => { const u = people.get(m); return { id: m, handle: u.handle, name: u.name || u.handle, cover: u.cover || '', c: cells.get(m) }; }),
       count: members.length, capped, hidden };
   }
-  return { sheet, ...(edits && require('./13790.edit')({ ...edits, q, pub, went: async () => (await mench.links(q, { entity_in: T.interactions, entity_out: mench.SOME, alone: true, entity_type: pub.INCLUDE }, 'entity_out AS id')).map(r => Number(r.id)), choose: T.choose, sheet, most: () => SHOWS.changes })) };
+  /* The sheet as whoever has it open asks for it (13790.live.js): whole, or what is new since the mark they have. It is that of one reader, by what they may see and do */
+  const sheetOpen = (site, tag, me, { since, wait, gone } = {}) => !me || !live ? sheet(site, tag, me) : live.open([site.id, String(tag).toLowerCase(), me.id, me.viaKey ? 'key' : '', ...['MayReadPrivateValues', 'MayPlaceEntities', 'MayChangeIntents'].map(what => (may(me, what) ? 1 : 0))].join(' '), () => sheet(site, tag, me), { id: r => r.id, of: s => [s.id], since, wait, gone });
+  return { sheet, sheetOpen, ...(edits && require('./13790.edit')({ ...edits, q, pub, went: async () => (await mench.links(q, { entity_in: T.interactions, entity_out: mench.SOME, alone: true, entity_type: pub.INCLUDE }, 'entity_out AS id')).map(r => Number(r.id)), choose: T.choose, sheet, most: () => SHOWS.changes })) };
 };
