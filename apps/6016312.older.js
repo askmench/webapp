@@ -1,11 +1,12 @@
 // App 6016312 on mench.com: Forms (@Forms). What people wrote into the forms of the earlier platform, put where an answer stands today. What Mench is, in full: https://mench.com/about
 'use strict';
-/* The earlier platform kept what somebody wrote at a step of a form as an intent of its own: in their name, leading to that step, and open to everybody. An answer today is what the link says by which they went through the step (apps/44328.js), read by
-   them and by whoever runs the form. So those of then lie open, and the sheet of their form does not show them.
+/* The earlier platform kept what somebody wrote at a step of a form as an intent of its own, leading to that step and open to everybody. An answer today is what the link says by which they went through the step (apps/44328.js), read by
+   them and by whoever runs the form. So those of then lie open, and the sheet of their form does not show them. Whoever tied it to the step is its writer: of the earliest years, the intent itself stands in the name of whoever brought it over.
 
      moved      its words go onto its writer's own link to the step, where that says nothing yet, and the intent is archived. Of several answers of one person to one step the last one counts
      closed     where there is no such link, or it says something already, the intent is limited to whoever wrote it. So is one that leads to no step any more and is a phone number, an email address or what its writer answered elsewhere
-     neither    one that somebody went through, picked, answered or is led to, or that asks something itself: that is a step of a form, and no answer
+     neither    one that somebody went through, picked, answered or is led to, or that asks something itself: that is a step of a form, and no answer. So is one that leads on to more than its writer went through, such as the first step of a form
+                nobody began
 
    Asked by whoever may read private values and remove intents, who is shown first how many there are (`look`), and says that number to have it done (`settle`). It takes some minutes, and `look` says how far it is. */
 const mench = require('../interactions'), together = require('../together'), { may } = require('../rights'), { FORM, written } = require('./6016312.answers');
@@ -28,12 +29,16 @@ module.exports = ({ q, pool, marksOf, limits, Refuse, Say, until = UNTIL, log = 
 
   /** What is to be done of each: moved: [{ …answer, words, to: [{ links: the writer's own to one step, part: which part of what it asks }] }], closed and gone: [answer], an answer being { id, version, hashtag, body, by } */
   async function plan() {
-    const rows = (await q(`WITH steps AS (SELECT DISTINCT m.intent_in AS id FROM mench.active_links m WHERE m.entity_type = ${MENTION} AND m.entity_in = ANY($1) AND m.intent_in IS NOT NULL AND m.intent_out IS NULL)
-      SELECT DISTINCT ON (p.id, l.intent_out) p.id, p.version, p.hashtag, p.body, p.entity_creator AS by, l.intent_out AS step FROM mench.active_links l JOIN steps s ON s.id = l.intent_out JOIN mench.active_intents p ON p.id = l.intent_in JOIN mench.interactions c ON c.id = p.id
+    const all = (await q(`WITH steps AS (SELECT DISTINCT m.intent_in AS id FROM mench.active_links m WHERE m.entity_type = ${MENTION} AND m.entity_in = ANY($1) AND m.intent_in IS NOT NULL AND m.intent_out IS NULL)
+      SELECT DISTINCT ON (p.id, l.intent_out, l.entity_creator) p.id, p.version, p.hashtag, p.body, l.entity_creator AS by, l.intent_out AS step, o.entity_creator AS of, (SELECT count(DISTINCT x.intent_out)::int FROM mench.active_links x WHERE x.intent_in = p.id AND x.entity_type = l.entity_type) AS leads
+        FROM mench.active_links l JOIN steps s ON s.id = l.intent_out JOIN mench.active_intents o ON o.id = s.id JOIN mench.active_intents p ON p.id = l.intent_in JOIN mench.interactions c ON c.id = p.id
       WHERE l.entity_type = ${NEXT} AND l.intent_in <> l.intent_out AND c.time < $2::timestamptz AND NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_out = p.id)
-        AND NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = p.id AND (x.entity_type = ANY($3) OR (x.entity_type = ${MENTION} AND x.entity_in = ANY($4)))) ORDER BY p.id, l.intent_out`, [WRITTEN, until, WALKED, ASKS])).map(r => ({ ...r, id: N(r.id), version: N(r.version), by: N(r.by), step: N(r.step) }));
-    const people = [...new Set(rows.map(r => r.by))], steps = [...new Set(rows.map(r => r.step))], key = r => r.by + ' ' + r.step, went = new Map(), parts = new Set();
-    for (const l of rows.length ? await mench.links(q, { entity_type: WENT, entity_in: people, intent_in: steps }, 'id, entity_in, entity_out, intent_in, intent_out, num, value', 'id') : []) went.set(l.entity_in + ' ' + l.intent_in, [...(went.get(l.entity_in + ' ' + l.intent_in) || []), l]);
+        AND NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = p.id AND (x.entity_type = ANY($3) OR (x.entity_type = ${MENTION} AND x.entity_in = ANY($4)))) ORDER BY p.id, l.intent_out, l.entity_creator`, [WRITTEN, until, WALKED, ASKS])).map(r => ({ ...r, id: N(r.id), version: N(r.version), by: N(r.by), step: N(r.step) }));
+    const key = r => r.by + ' ' + r.step, went = new Map(), parts = new Set(), each = f => [...new Set(all.map(f))];
+    for (const l of all.length ? await mench.links(q, { entity_type: WENT, entity_in: each(r => r.by), intent_in: each(r => r.step) }, 'id, entity_in, entity_out, intent_in, intent_out, num, value', 'id') : []) went.set(l.entity_in + ' ' + l.intent_in, [...(went.get(l.entity_in + ' ' + l.intent_in) || []), l]);
+    // an answer leads to what its writer went through and to nothing else, or to one step alone that somebody else wrote
+    const through = new Map(); for (const r of all) if (went.has(key(r))) through.set(r.id, (through.get(r.id) || 0) + 1);
+    const rows = all.filter(r => through.get(r.id) === r.leads || (r.leads === 1 && N(r.of) !== r.by)), people = [...new Set(rows.map(r => r.by))], steps = [...new Set(rows.map(r => r.step))];
     for (const l of rows.length ? await mench.links(q, { entity_type: LISTED_INTENT, entity_out: Object.values(FORM), entity_in: people, intent_in: steps }, 'entity_in, intent_in') : []) parts.add(l.entity_in + ' ' + l.intent_in);
     // what stands for a web address somebody gave, and what anybody else an answer names is called
     const named = [...new Set(rows.flatMap(r => [...String(r.body || '').matchAll(/(?:^|\n)\s*@(\d+)\s*(?=\n|$)/g)].map(m => N(m[1]))))], at = new Map(), called = new Map();
@@ -53,7 +58,7 @@ module.exports = ({ q, pool, marksOf, limits, Refuse, Say, until = UNTIL, log = 
     const told = new Map(); rows.forEach((r, i) => { if (words[i]) (told.get(r.by) || told.set(r.by, new Set()).get(r.by)).add(words[i].toLowerCase()); });
     const alone = await mench.intents(q, { with: { c: 'id' }, 'c.time': { under: until }, if: `length(p.body) < 200 AND EXISTS (SELECT 1 FROM mench.active_links w WHERE w.entity_in = p.entity_creator AND w.entity_type = ${WENT}) AND NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_out = p.id) AND NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = p.id AND x.entity_type <> ALL(:x))`, given: { x: [SEEN_INTENT, LISTED_INTENT] } }, 'p.id, p.version, p.hashtag, p.body, p.entity_creator AS by');
     out.closed.push(...alone.filter(p => { const w = String(p.body || '').trim(); return REACHES.test(w) || (told.get(N(p.by)) || new Set()).has(w.toLowerCase()); }).map(p => ({ ...p, id: N(p.id), version: N(p.version), by: N(p.by), step: 0 })));
-    out.alone = alone.length; [{ n: out.left }] = await mench.links(q, { with: { p: 'intent_in', p2: 'intent_out', c: 'p.id' }, entity_type: NEXT, intent_out: steps, 'c.time': { under: until }, 'p.id': { not: [...of.keys()] }, if: 'p.entity_creator <> p2.entity_creator' }, 'count(DISTINCT p.id)::int AS n');
+    out.alone = alone.length; [{ n: out.left }] = await mench.links(q, { with: { p: 'intent_in', p2: 'intent_out', c: 'p.id' }, entity_type: NEXT, intent_out: steps, 'c.time': { under: until }, 'p.id': { not: [...of.keys()] }, if: 'l.entity_creator <> p2.entity_creator' }, 'count(DISTINCT p.id)::int AS n');
     const shut = new Set((out.closed.length ? await mench.links(q, { intent_in: out.closed.map(r => r.id), entity_type: limits }, 'DISTINCT intent_in') : []).map(l => N(l.intent_in))); out.closed = out.closed.filter(r => !shut.has(r.id)); return out;
   }
   const sum = p => p.moved.length + p.closed.length + p.gone.length;
