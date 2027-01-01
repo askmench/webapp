@@ -5,9 +5,13 @@ const Mench = (() => {
   'use strict';
 
   /* ---------- the grammar ---------- */
-  /* A reference is a whole word: optional one-character prefix, @ or #, then letters and digits.
-     It is found before any Markdown is read, and never inside `code`. */
-  const REF = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)(?:(@)([A-Za-z0-9]{1,55}(?:\.[A-Za-z0-9_]+)*)|(#)([A-Za-z0-9]{1,55}))/g;
+  /* A reference is a whole word: optional one-character prefix, @ or #, then letters and digits. It ends where its word ends (END): neither "@Zoë" nor "@zo_lantern" is @Zo,
+     and "@Annさん", which is written without a space, names Ann. It is found before any Markdown is read, and never inside `code`. Where the signs that make words bold, italic
+     or struck through stand before it (OPEN), it is the plain name and nothing more: "_@Ann_" and "**@Ann** writes" name Ann, and "_@Ann", which nothing closes, names her with the mark _. */
+  const OPEN = String.raw`\*{2,3}|_{2,3}|~~|\*(?=[@#][^\n]{0,400}?[^\s*]\*(?![\p{L}\p{N}*]))|_(?=[@#][^\n]{0,400}?[^\s_]_(?![\p{L}\p{N}_]))`;
+  const END = String.raw`(?!_*[\p{sc=Latin}\p{sc=Greek}\p{sc=Cyrillic}\p{M}0-9])`, NUMBER = String.raw`\d+(?![A-Za-z0-9])`;      // (NUMBER: how Mench stores a name. Whatever stands behind it stood behind the name as well)
+  const NAME = String.raw`${NUMBER}|[A-Za-z0-9]{1,55}${END}`, SCOPED = String.raw`${NUMBER}|[A-Za-z0-9]{1,55}(?:\.[A-Za-z0-9_]+)*${END}`;
+  const REF = new RegExp(String.raw`(^|[\s(\[{"'])(?:(${OPEN})|([+\-!?:;.,|=_~^*]))?(?:(@)(${SCOPED})|(#)(${NAME}))`, 'gu');
 
   function tokenize(text) {
     // returns lines of segments: {text} | {ref, prefix, sign, name, start}
@@ -20,11 +24,10 @@ const Mench = (() => {
       const mask = raw.replace(/`[^`]*`/g, m => '\u0000'.repeat(m.length));   // hide code spans from the matcher
       const segs = []; let at = 0, m; REF.lastIndex = 0;
       while ((m = REF.exec(mask))) {
-        const start = m.index + m[1].length;
+        const open = m[2] || '', start = m.index + m[1].length + open.length, prefix = m[3] || '', sign = m[4] || m[6], name = open[0] === '_' ? (m[5] || m[7]).replace(/_+$/, '') : m[5] || m[7];
         if (start > at) segs.push({ text: raw.slice(at, start) });
-        const sign = m[3] || m[5], name = m[4] || m[6];
-        segs.push({ ref: true, prefix: m[2], sign, name, start });
-        at = start + m[2].length + 1 + name.length;
+        segs.push({ ref: true, prefix, sign, name, start });
+        at = start + prefix.length + 1 + name.length; REF.lastIndex = at;
       }
       if (at < raw.length) segs.push({ text: raw.slice(at) });
       return { raw, segs };
@@ -67,6 +70,9 @@ const Mench = (() => {
     return parsed.lines.map(ln => ln.segs.map(s => s.ref ? s.prefix + s.sign + idOf(s) : s.text).join('')).join('\n');
   }
 
-  return { tokenize, read, canonical };
+  /* What somebody else wrote, as words: each sign that would begin a reference keeps a space behind it that nobody sees */
+  const inert = text => String(text ?? '').replace(REF, (all, lead, open = '', prefix = '', at, entity, hash, intent) => lead + open + prefix + (at || hash) + '\u200b' + (entity || intent));
+
+  return { tokenize, read, canonical, inert, OPEN, NAME, END };
 })();
 if (typeof module !== 'undefined') module.exports = Mench;

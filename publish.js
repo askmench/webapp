@@ -26,7 +26,7 @@ class Refuse extends Say {}                                 // what is not their
 const taken = say => Object.assign(new Say(say), { taken: true });
 
 /* ---------- names: Mench stores references as ids, these put the names back ---------- */
-const REF = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])(\d+)(?![A-Za-z0-9])/g;
+const REF = /(^|[\s(\[{"'])(\*{2,3}|_{2,3}|~~|[+\-!?:;.,|=_~^*]?)([@#])(\d+)(?![A-Za-z0-9])/g;
 async function lookup(q, texts, entityIds = []) {
   const pids = new Set(), uids = new Set(entityIds.map(Number));
   for (const t of texts) for (const m of String(t || '').matchAll(REF)) (m[3] === '#' ? pids : uids).add(Number(m[4]));
@@ -171,6 +171,7 @@ async function freeTag(q, base) {                           // the hashtag itsel
   while (taken.has(name.toLowerCase())) name = base + (++n);
   return name;
 }
+const namesIn = (text, sign) => new Set(Mench.tokenize(String(text || '')).flatMap(l => l.segs.filter(s => s.ref && s.sign === sign).map(s => s.name.toLowerCase())));      // the names a text says with this sign
 const clean = text => String(text ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/^\n+|\n+$/g, '');
 
 /* ---------- the language an intent is written in ---------- */
@@ -472,4 +473,4 @@ async function suggest(q, sign, text, me, { reads = 'true', names = [], among = 
   return best.map(p => ({ sign: '#', name: p.hashtag, title: (p.title || '').slice(0, 80) }));
 }
 
-module.exports = { KIND, MOST, INTENT, REMOVAL, INCLUDE, Say, Refuse, REF, PICTURE, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, randomTag, clean, lookup, named, bare, titled, types, parse, preview, publish, writeOne, appNamed, suggest, languages, tongue, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };
+module.exports = { inert: Mench.inert, namesIn, KIND, MOST, INTENT, REMOVAL, INCLUDE, Say, Refuse, REF, PICTURE, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, randomTag, clean, lookup, named, bare, titled, types, parse, preview, publish, writeOne, appNamed, suggest, languages, tongue, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };

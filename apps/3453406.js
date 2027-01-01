@@ -203,16 +203,17 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
       entity is found by its number as well: naming one would be all it takes. Also what the preview of an intent says before it is published. */
   async function shut(me, text, of = null) {
     if (!me || opensAny(me)) return [];
-    const names = sign => [...new Set([...String(text || '').matchAll(new RegExp('(?:^|[\\s(\\[{"\'])[+\\-!?:;.,|=_~^*]?' + sign + '([A-Za-z0-9]{1,60})', 'g'))].map(m => m[1].toLowerCase()))].slice(0, 500), numbers = list => list.filter(n => /^[0-9]{1,15}$/.test(n));
-    const said = (list, id, name) => (numbers(list).includes(String(id)) ? String(id) : name);      // as the text names it: what a number leads to is not said to who may not open it
-    const intents = names('#'), entities = names('@'), out = [];
-    if (intents.length) out.push(...(await q(`SELECT p.id, p.hashtag, u.handle FROM mench.active_intents p LEFT JOIN mench.active_links l ON l.entity_type = $3 AND l.entity_in = $1 AND l.entity_out = p.entity_creator AND l.intent_in IS NULL AND l.intent_out IS NULL LEFT JOIN mench.active_entities u ON u.id = l.entity_out
-      WHERE (lower(p.hashtag) = ANY($2) OR p.id = ANY($4::bigint[])) AND (l.id IS NOT NULL OR NOT (p.entity_creator = $1 OR ${OPEN.replace('$L', '$5')} OR ${GRANTED('p', '$1', me.id)})
-        AND NOT EXISTS (SELECT 1 FROM mench.active_links had WHERE had.intent_in = $6 AND had.intent_out = p.id AND had.entity_in IS NULL AND had.entity_out IS NULL)) ORDER BY u.id NULLS LAST LIMIT 50`, [me.id, intents, TYPE.block, numbers(intents), LIMITS, of ? N(of) : 0]))
+    // read as it is when it is published (publish.js): in bold too, by a name of today or an earlier one, and by a number
+    const named = new Map(); for (const r of (await pub.parse(q, String(text || ''))).refs) if (r.node && !r.creates && !named.has(r.sign + r.node.id)) named.set(r.sign + r.node.id, r.name);
+    const at = sign => [...named.keys()].filter(k => k[0] === sign).map(k => N(k.slice(1))), said = (sign, id) => named.get(sign + id);      // (said: as the text names it. What a number, or an earlier name, leads to is not told to who may not open it)
+    const intents = at('#'), entities = at('@'), out = [];
+    if (intents.length) out.push(...(await q(`SELECT p.id, u.handle FROM mench.active_intents p LEFT JOIN mench.active_links l ON l.entity_type = $3 AND l.entity_in = $1 AND l.entity_out = p.entity_creator AND l.intent_in IS NULL AND l.intent_out IS NULL LEFT JOIN mench.active_entities u ON u.id = l.entity_out
+      WHERE p.id = ANY($2::bigint[]) AND (l.id IS NOT NULL OR NOT (p.entity_creator = $1 OR ${OPEN.replace('$L', '$4')} OR ${GRANTED('p', '$1', me.id)})
+        AND NOT EXISTS (SELECT 1 FROM mench.active_links had WHERE had.intent_in = $5 AND had.intent_out = p.id AND had.entity_in IS NULL AND had.entity_out IS NULL)) ORDER BY u.id NULLS LAST LIMIT 50`, [me.id, intents, TYPE.block, LIMITS, of ? N(of) : 0]))
       .map(r => ({ id: N(r.id), why: r.handle ? Sx('SayHasBlockedYouSoTheirIntentsCannotBeRepliedTo7spp', "@{} has blocked you, so their {intents} cannot be replied to or referenced", r.handle)
-        : Sx('SayIsNotOpenToYouSoItCannotBeRepliedToOrReferen2vga', "#{} is not open to you, so it cannot be replied to or referenced", said(intents, r.id, r.hashtag)) })));
-    if (entities.length) out.push(...(await mench.entities(q, { if: `(lower(u.handle) = ANY(:entities) OR u.id = ANY(:x::bigint[])) AND NOT ${FILE_SEEN('u', me.id)}`, given: { entities, x: numbers(entities) } }, 'u.id, u.handle', '', 50))
-      .map(r => ({ id: N(r.id), why: Sx('SayIsAPhotoOrAVideoThatIsNotOpenToYouSoAnIntent68vt', "@{} is a photo or a video that is not open to you, so {an intent} of yours cannot show it", said(entities, r.id, r.handle)) })));
+        : Sx('SayIsNotOpenToYouSoItCannotBeRepliedToOrReferen2vga', "#{} is not open to you, so it cannot be replied to or referenced", said('#', r.id)) })));
+    if (entities.length) out.push(...(await mench.entities(q, { id: entities, if: `NOT ${FILE_SEEN('u', me.id)}` }, 'u.id', '', 50))
+      .map(r => ({ id: N(r.id), why: Sx('SayIsAPhotoOrAVideoThatIsNotOpenToYouSoAnIntent68vt', "@{} is a photo or a video that is not open to you, so {an intent} of yours cannot show it", said('@', r.id)) })));
     return out;
   }
 

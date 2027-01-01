@@ -78,8 +78,6 @@ module.exports = {
     { handle: 'AgentsOneIsBegunFrom', name: '{Agents} One Is Begun From', cover: 'far fa-code-branch', under: [['AgentLimits', 34, '3']], bio: 'How many {agents} back {an agent} goes by: the one it was begun from, the one that one was begun from, and so on.' }
   ],
   /** @type {any[][]} */ links: [
-    // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
-    ['AppsThatKeepThemselvesCurrent', 'sheet'],
     // what a site can open as somebody signs in, and that superhost.management opens Tasks
     ['OpensAfterSignIn', 'tasks', 1], ['OpensAfterSignIn', 'Messages', 2], ['tasks', 43210],
     // what a guest ticks beside their scores is a choice of several, as every field is one of its type (apps/3900252.md)
@@ -101,9 +99,8 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { MessageBegun: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
-    // an open sheet follows Mench (apps/13790.live.js)
-    { intent: 'ReadEveryAnswerInOneSheet', was: 'and the history of the question still has what was answered first.', now: 'and the history of the question still has what was answered first.\n- It stays up to date by itself. What somebody answers or changes while you have it open shows about a second later and shines for a moment, and a cell you are typing in is left alone.' },
-    { intent: 'KeepEveryListingInOnePlace', was: 'which says how many changes it sends to your booking system.', now: 'which says how many changes it sends to your booking system. It stays up to date by itself: what somebody else changes, here or in your booking system, shows about a second after it is on {Mench}.' },
+    // a name ends where its word ends, and stays one in bold (engine/mench.js)
+    { intent: 'WriteAnIntentInPlainText', was: 'and three backticks above and below what is to stay as it is', now: 'and three backticks above and below what is to stay as it is\n- A name stays a name in all of these: `**@Ann**` names Ann, in bold. It ends where its word ends, so `@Zoë` is not `@Zo`.' },
     // what an edit asks of an AI model, and what is told of it (apps/3467924.edits.js, apps/3541686.actions.js)
     { handle: 'AskTheAIItNames', was: 'each with the key of whoever wrote it.', now: 'each with the key of whoever wrote it, or added them to it. One that answered these very words before is not asked again.' },
     { intent: 'NameWhoAnswers', was: 'with an intent for each of its ideas.', now: 'with {an intent} for each of its ideas. Change your {intent}, and only the {AI models} you add are asked: one that answered these very words before is not asked, or paid, a second time. Whoever may change your {intent} can name one there too, with a key of their own.' },

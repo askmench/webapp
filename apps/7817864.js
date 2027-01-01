@@ -98,7 +98,7 @@ function letter({ site, title, words, photos = [], on = [], link, why, address }
 
 // A handle in an email leads to its entity, as on every page (page/handles.js). names(text): those it says, in lower case. leads: the same email with each that an entity goes by today (`known`) made a link. A plain
 // text that names one goes out in a written form as well, and one that names nobody as the plain text it is. What stands in an address (ana@example.com, https://…/@Ana) is no handle
-const HANDLE = /(^|[^A-Za-z0-9_@#/.:=&?%+-]|(?:^|\s)[+\-!?:;.,|=_~^*])@([A-Za-z0-9]{1,55})(?![A-Za-z0-9_]|[.@][A-Za-z0-9])/g;
+const HANDLE = /(^|[^A-Za-z0-9_@#/.:=&?%+-]|(?:^|\s)[+\-!?:;.,|=_~^*])@([A-Za-z0-9]{1,55})(?!_*[\p{sc=Latin}\p{sc=Greek}\p{sc=Cyrillic}\p{M}0-9]|[.@][A-Za-z0-9])/gu;
 const names = t => [...new Set([...String(t || '').matchAll(HANDLE)].map(m => m[2].toLowerCase()))].slice(0, 100);
 /** @param {{ text: string, html?: string }} m @param {Set<string>} known @param {string} origin the address of the site */
 function leads({ text, html = '' }, known, origin) {

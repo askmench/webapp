@@ -42,7 +42,7 @@
   function fieldLine(ref, F, name, v, nth, edits, row) {
     const kind = F[0], turns = kind === 'on' || kind === 'off'; if (/…$/.test(v) || (!v && !turns && kind !== 'one')) return '';      // cut off for a preview; or the field is only named here, and given nothing
     const picks = kind === 'one', got = turns || picks ? null : valueSays(F, v), away = got && got.far ? ' <small class="fvf">' + esc(got.far) + '</small>' : '', line = says => '<div class="fvl' + (kind === 'off' ? ' off' : '') + '">' + ref + ' ' + says + away + '</div>';
-    if (!edits || (v && (turns || picks || /(^|[\s(\[{"'])[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9]/.test(v)))) return got ? line('<span class="fv">' + valueHtml(got) + '</span>') : '';      // (a line that names anything else is changed in the Editor)
+    if (!edits || (v && (turns || picks || /(^|[\s(\[{"'])(?:\*{2,3}|_{2,3}|~~|[+\-!?:;.,|=_~^*])?[@#][A-Za-z0-9]/.test(v)))) return got ? line('<span class="fv">' + valueHtml(got) + '</span>') : '';      // (a line that names anything else is changed in the Editor)
     const at = ' data-fv="' + esc(name) + '" data-nth="' + nth + '" data-was="' + esc(v) + '" data-kind="' + esc(F.join(' ')) + '"', say = Tx('SayChange7gv7', "Change @{}", picks ? F[1] : name);
     if (turns) return line('<button type="button" class="fvs" role="switch" aria-checked="' + (kind === 'on') + '" aria-label="@' + esc(name) + '" data-row="' + row + '"' + at + '><i></i></button>');
     const press = (cls, body, pops = 'dialog') => '<button type="button" class="' + cls + '"' + at + ' aria-haspopup="' + pops + '" aria-expanded="false" title="' + esc(say) + '">' + body + '</button>';

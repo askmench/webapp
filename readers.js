@@ -91,12 +91,12 @@ module.exports = ({ q, pub, LIMITS, OPEN, GRANTED, realPeople, openers, opens = 
     const lines = linesOf(kept, { limits: LIMITS, mark: markOf(t), me, writer: writer || null }).map(x => x.line), stop = lines.length ? spaces.stopOf(rows) : '';
     return stop ? [...lines, stop] : lines;
   }
-  /** The limits an intent has and this text leaves out: what a program that changes it did not say, and that the intent goes no
-      further than its space, where it says so itself. Nothing where the text names a reader of its own. A reader who was deleted
+  /** The limits an intent has and this text leaves out: what a program that changes it did not say, what the window that changes it is given with its words (api.source), and that the intent goes no
+      further than its space, where it says so itself. Nothing where the text says who may read it. Where it only says who must not, who may stays as it was. A reader who was deleted
       since is said by their number, so what was closed to them stays closed (publish.js). */
   async function still(id, text, run = q) {
-    const parsed = await pub.parse(run, String(text || '')); if (pub.isLimited(parsed)) return [];
-    const limit = r => LIMITS.includes(N(r.type)), { ids } = spaces.held(), gone = r => (parsed.gone || []).some(g => N(g.as.id) === N(r.type) && g.id === N(g.sign === '@' ? r.entity_in : r.intent_out)), says = r => (parsed.refs || []).some(x => x.node && N(x.node.id) === N(r.entity_in));
+    const parsed = await pub.parse(run, String(text || '')), some = pub.isLimited(parsed), lets = doing.of({ by: 'entity', out: false }); if (some && parsed.refs.some(r => r.as && r.node && lets.includes(N(r.as.id)))) return [];
+    const limit = r => (some ? lets : LIMITS).includes(N(r.type)), { ids } = spaces.held(), gone = r => (parsed.gone || []).some(g => N(g.as.id) === N(r.type) && g.id === N(g.sign === '@' ? r.entity_in : r.intent_out)), says = r => (parsed.refs || []).some(x => x.node && N(x.node.id) === N(r.entity_in));
     const t = await pub.types(run), rows = await mench.links(run, { with: { 'u?': 'entity_in', 'p?': 'intent_out' }, intent_in: id, entity_out: mench.NONE, if: '(l.entity_type = ANY(:limits::bigint[]) OR l.entity_in = ANY(:x::bigint[])) AND num_nonnulls(l.entity_in, l.intent_out) = 1', given: { limits: LIMITS, x: [ids.onlythisteam, ids.onlywhorunstheteam, ids.onlyitspeople].map(N).filter(Boolean) } }, 'l.entity_type AS type, l.value, l.entity_in, l.intent_out, u.handle, p.hashtag', listOrder.LEADS('l'));
     return !rows.some(limit) ? [] : rows.filter(r => !gone(r) && (limit(r) || !says(r))).map(r => markOf(t)(N(r.type)) + (r.handle || r.hashtag || r.entity_in || r.intent_out) + said(r.value));
   }

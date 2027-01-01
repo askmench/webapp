@@ -76,6 +76,7 @@ const ses = (verified, sent) => async from => {
   await test('a handle in an email leads to its entity, where somebody goes by it; an address and a word nobody goes by stay as they are', async () => {
     const AT = 'https://mench.com', known = new Set(['ana', 'nightcrew', 'bo']), a = h => '<a href="https://mench.com/@' + h + '" style="color:#';
     assert.deepStrictEqual(mail.names('Ana (@Ana) wrote to ana@example.com, see https://mench.com/@Bo\n;@NightCrew and @joes.com, @ana again, @Zed.'), ['ana', 'nightcrew', 'zed']);
+    assert.deepStrictEqual(mail.names('@Zoë, @zed_lantern and **@Ana**, _@Bo_, @Cyさん'), ['ana', 'bo', 'cy'], 'a name ends where its word ends');
     const m = mail.leads({ text: 'Hi <b>,\n@Ana (@Bo) left, says @Zed.\n\n;@NightCrew\nReply: https://mench.com/messages/@Ana, or bo@example.com' }, known, AT); assert.strictEqual(m.text.slice(0, 7), 'Hi <b>,', 'the plain text goes along as it is');
     assert.ok(m.html.startsWith('<div ') && m.html.includes('Hi &lt;b&gt;,<br>' + a('Ana')) && m.html.includes('(' + a('Bo')) && m.html.includes('says @Zed.') && m.html.includes(';' + a('NightCrew')), m.html);
     assert.ok(m.html.includes('<a href="https://mench.com/messages/@Ana"') && m.html.includes('or bo@example.com') && (m.html.match(/<a /g) || []).length === 4, 'an address is one link, and no handle in it another');

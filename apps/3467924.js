@@ -18,7 +18,7 @@
 // for nothing else, is never sent to a browser, and is never logged.
 'use strict';
 const mench = require('../interactions');
-const often = require('../often');
+const often = require('../often'), Mench = require('../engine/mench');
 const together = require('../together');
 const { made } = require('../memory');
 const { firstId } = require('../listed');
@@ -451,18 +451,18 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // there, that the answer may point to, with a kind of link it may write. Anything else is kept as words: a zero-width
   // space after the @ or # stops it being read as a reference, so it neither links to anyone nor makes a new intent.
   async function protocol(text, ok, budget) {
-    const TOKEN = /(^|[^A-Za-z0-9_​])([-+!?:;.,|=_~^*]?)([@#])([A-Za-z0-9]{1,60})/g;
+    const TOKEN = new RegExp(String.raw`(^|[^A-Za-z0-9_\u200b])(?:(${Mench.OPEN})|([-+!?:;.,|=_~^*]))?([@#])(${Mench.NAME})`, 'gu');      // (as the grammar finds one, and after any sign at all: engine/mench.js)
     const found = [...String(text).matchAll(TOKEN)];
-    const handles = [...new Set(found.filter(m => m[3] === '@').map(m => m[4].toLowerCase()))], tags = [...new Set(found.filter(m => m[3] === '#').map(m => m[4].toLowerCase()))];
+    const handles = [...new Set(found.filter(m => m[4] === '@').map(m => m[5].toLowerCase()))], tags = [...new Set(found.filter(m => m[4] === '#').map(m => m[5].toLowerCase()))];
     const entities = new Map((handles.length ? await mench.entities(q, { named: handles }, 'id, handle') : []).map(r => [r.handle.toLowerCase(), r]));
     const intents = new Map((tags.length ? await mench.intents(q, { named: tags, given: { limits: LIMITS } }, `p.id, p.hashtag, (${OPEN.replace('$L', ':limits')}) AS open`) : []).map(r => [r.hashtag.toLowerCase(), r]));
-    return String(text).replace(TOKEN, (all, lead, prefix, sign, name) => {
+    return String(text).replace(TOKEN, (all, lead, open = '', prefix = '', sign, name) => {
       const mark = prefix + sign, low = name.toLowerCase(), hit = sign === '@' ? entities.get(low) : intents.get(low);
       // the reply to the intent it answers is the lead's alone, written by this code: an idea that replies to it too would be a
       // second answer in its replies (#LearnMenchPlatform)
       const again = sign === '#' && hit && ok.answered && N(hit.id) === ok.answered && mark === ok.reply;
       const fine = !/^\d+$/.test(name) && hit && !again && ok.marks.has(mark) && (sign === '@' ? !ok.settings.has(N(hit.id)) : (hit.open || ok.intents.has(N(hit.id)))) && budget.left-- > 0;
-      return fine ? lead + mark + (sign === '@' ? hit.handle : hit.hashtag) : lead + prefix + sign + '​' + name;
+      return lead + open + (fine ? mark + (sign === '@' ? hit.handle : hit.hashtag) : mark + '​' + name);
     });
   }
 

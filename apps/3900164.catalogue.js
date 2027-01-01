@@ -24,8 +24,8 @@ const AT_ONCE = { apps: 60, skills: 600 }, SIDE_BY_SIDE = 6, LETTERS = { name: 1
 const bare = v => String(v ?? '').trim().replace(/^[@#]/, ''), letters = v => String(v ?? '').normalize('NFKD').replace(/[^A-Za-z0-9]/g, '');
 const hostIn = v => (/^([a-z0-9-]+\.)+[a-z]{2,}$/.exec(low(v).replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, '')) || [''])[0];
 
-/** What somebody else wrote, as words: a sign that would begin a reference keeps a zero-width space behind it. Pure @param {any} v */
-const inert = v => String(v ?? '').replace(/(^|[\s([{"'])([+\-!?:;.,|=_~^*]?[@#])(?=[A-Za-z0-9])/gm, '$1$2\u200b');
+/** What somebody else wrote, as words: a sign that would begin a reference keeps a zero-width space behind it. Pure @type {(v: any) => string} */
+const { inert } = require('../engine/mench');
 /** The same in its lines, with one empty line between two parts at the most. Pure @param {any} v */
 const told = v => inert(String(v ?? '').replace(/\r\n?/g, '\n').replace(/[ \t\u00a0]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim());
 /** A hashtag no longer than one may be, cut where a word of it begins. Pure @param {string} tag */

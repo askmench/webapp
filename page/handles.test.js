@@ -59,6 +59,7 @@ const face = h => el('a', { href: '/@' + h }, 'A'), LINK = (h, says = '@' + h) =
   });
   await test('an email address, a name the search marked in part, a field, code and what is chosen from stay as they are', async () => {
     const p = page(['ana', 'example', 'example.com']); for (const x of [el('p', {}, 'ana@example.com'), el('p', {}, '@A', el('mark', {}, 'na')), el('p', {}, el('mark', {}, '@A'), 'na'), el('textarea', {}, '@Ana'), el('pre', {}, '@Ana'), el('select', {}, el('option', {}, '@Ana')), el('div', { role: 'option' }, el('small', {}, '@Ana')), el('p', { class: 'text' }, el('a', { class: 'at ref', href: '/@Ana' }, '@Ana'))]) { const was = html(x); assert.strictEqual(await p.draw(x), was); }
+    for (const t of ['@Anaë came', '@Anaя', 'by @Anaé.']) { const x = el('p', {}, t), was = html(x); assert.strictEqual(await p.draw(x), was, 'a name ends where its word ends'); }
     assert.deepStrictEqual(p.asked, []);
   });
   await test('in a row that leads elsewhere a handle that stands by itself is a press of its own, and not the title of the row nor the middle of a sentence', async () => {

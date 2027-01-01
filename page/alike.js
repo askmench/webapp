@@ -126,7 +126,7 @@
   // On a reply that offers a new version of an intent of the reader's: a press that opens it beside the intent
   const offerOf = p => !p.offers || !ME ? '' : '<div class="trn aeoffer">' + icon('feather') + '<span>' + (p.offers.taken ? Hx('SayYouTookWordsFromThisVersionInto8pm9', "You took words from this {version} into {}.", '<a class="u" href="/' + esc(p.offers.to) + '">#' + esc(p.offers.to) + '</a>') : Hx('SayANewVersionOfYourIntent4aoq', "A new {version} of your {intent} {}", '<a class="u" href="/' + esc(p.offers.to) + '">#' + esc(p.offers.to) + '</a>')) + '</span>'
     + (p.offers.taken ? '' : '<button type="button" class="btn line small" data-aeoffer="' + esc(p.hashtag) + '" data-to="' + esc(p.offers.to) + '">' + Hx('SaySeeWhatItChanges', "See what it changes") + '</button>') + '</div>';
-  const TRIGGER = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9._]{0,40})$/;
+  const TRIGGER = /(^|[\s(\[{"'])(\*{2,3}|_{2,3}|~~|[+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9._]{0,40})$/;
   const trigger = ta => { if (ta.selectionStart !== ta.selectionEnd) return null; const upto = ta.value.slice(0, ta.selectionStart), m = TRIGGER.exec(upto); return m ? { sign: m[3], q: m[4], from: upto.length - m[4].length } : null; };
   const tip = text => '<li class="tip">' + text + '</li>';
   // the member's own spaces, as the window New read them last (apps/44403.page.js, spaceData): a change to one has them read again (at: 0)

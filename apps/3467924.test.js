@@ -18,6 +18,16 @@ const service = ({ drops = 0, slow = 0 } = {}) => new Promise(ready => {
 });
 
 (async () => {
+  await test('what a model writes names whom it may name, in bold as well, and nobody by a number, a mark that is not for it or a part of a word', async () => {
+    const src = require('fs').readFileSync(require.resolve('./3467924.js'), 'utf8'), from = src.indexOf('  async function protocol('), to = src.indexOf('\n  }\n', from) + 4, Mench = require('../engine/mench'), there = [{ id: 5, handle: 'Ann' }, { id: 6, handle: 'ToDo' }], tags = [{ id: 7, hashtag: 'Plan', open: true }, { id: 8, hashtag: 'Shut', open: false }];
+    const among = (list, k) => async (q, { named }) => list.filter(x => named.includes(x[k].toLowerCase())), protocol = new Function('Mench', 'mench', 'q', 'N', 'LIMITS', 'OPEN', src.slice(from, to) + '\nreturn protocol;')(Mench, { entities: among(there, 'handle'), intents: among(tags, 'hashtag') }, null, Number, [], '$L');
+    const ok = { marks: new Set(['@', '#', '+#']), settings: new Set([6]), intents: new Set(), answered: 0, reply: '+#' }, say = async (t, left = 9) => (await protocol(t, ok, { left })).replace(/\u200b/g, '·');
+    assert.strictEqual(await say('**@ann** and _@Ann_ say ~~@Ann~~ of **#plan**, ***@Ann***'), '**@Ann** and _@Ann_ say ~~@Ann~~ of **#Plan**, ***@Ann***');
+    assert.strictEqual(await say('_@Ann, ;@Ann, **;@Ann**, *@Ann and @Nobody'), '_@·Ann, ;@·Ann, **;@·Ann**, *@·Ann and @·Nobody');
+    assert.strictEqual(await say('@5, _@5_, **#7**, @5é, @ToDo, #Shut'), '@·5, _@·5_, **#·7**, @·5é, @·ToDo, #·Shut');
+    assert.strictEqual(await say('@Ann @Ann', 1), '@Ann @·Ann', 'and no more of them than it may');
+    for (const t of ['@Annë and @Ann_b', '_;@Ann_', '@12ë _@Ann x_ **@12**', '#7ß', '"_@Ann"', '(;@Ann)', '\t_@Ann']) assert.ok(Mench.tokenize(await protocol(t, ok, { left: 9 })).every(l => l.segs.every(s => !s.ref || (!s.prefix && s.name === 'Ann'))), 'nothing else of it is a reference: ' + t);
+  });
   await test('a list that fails on the line at once is asked for once more', async () => {
     const s = await service({ drops: 1 }), r = await call(s.url);
     assert.strictEqual(r.status, 200); assert.deepStrictEqual(s.seen, ['GET', 'GET']);

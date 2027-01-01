@@ -147,6 +147,7 @@ CREATE INDEX active_links_by        ON mench.active_links (entity_creator, id DE
 CREATE INDEX active_links_contact   ON mench.active_links (entity_in, value)       WHERE entity_in IN (3288, 4783) AND entity_out IS NOT NULL AND intent_in IS NULL AND intent_out IS NULL;  -- a member by an email or a phone number (@EmailAddress, @Phone)
 CREATE INDEX active_links_said      ON mench.active_links (value, entity_in, num)  WHERE entity_out IS NOT NULL AND value ~ '^@[0-9]+$';  -- the links that say a fact, by which one and by the entity it names, the best known first: every capital, and whose capital one is (apps/5736774.facts.js)
 CREATE INDEX active_links_left_out  ON mench.active_links (entity_in, intent_in)   WHERE entity_type IN (26600, 43514);  -- the intents that say who must not read them (Excludes All, Excludes Any)
+CREATE INDEX active_links_viewed    ON mench.active_links (intent_in, entity_type, intent_out) WHERE entity_type IN (40791, 40793, 44161, 44162);  -- the intents that say what has to be viewed first, or must not have been (Viewed Any and All, Unviewed Any and All)
 CREATE INDEX active_links_dated     ON mench.active_links (left(value, 10), intent_in) WHERE entity_out IS NULL AND intent_out IS NULL AND value ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}';  -- the links whose value is a date, by their day, for the calendar
 
 -- Search, on PostgreSQL's own text indexes. mench.words() gives the words inside a name ("AtlasCamp2025" is "atlas camp 2025").
@@ -219,7 +220,7 @@ BEGIN
   FOR r IN SELECT DISTINCT coalesce(m[1], m[3]) AS sign, coalesce(m[2], m[4]) AS called FROM regexp_matches(t, '(?:^|[\s(\["''])[-+!?:;.,|=_~^*]?(?:(@)([A-Za-z0-9]{1,55}(?:\.[A-Za-z0-9_]+)*)|(#)([A-Za-z0-9]{1,55}))', 'g') AS m LOOP
     node := mench.who_is(r.sign, r.called);
     IF node IS NOT NULL THEN
-      t := regexp_replace(t, '(^|[\s(\["''])([-+!?:;.,|=_~^*]?)' || r.sign || replace(r.called, '.', '\.') || '(?![A-Za-z0-9]' || CASE r.sign WHEN '@' THEN '|\.[A-Za-z0-9_]' ELSE '' END || ')', '\1\2' || r.sign || '{' || node || '}', 'g');
+      t := regexp_replace(t, '(^|[\s(\["''])([-+!?:;.,|=_~^*]?)' || r.sign || replace(r.called, '.', '\.') || '(?!_*[A-Za-z0-9\u00C0-\u024F\u0300-\u052F\u1E00-\u1EFF]' || CASE r.sign WHEN '@' THEN '|\.[A-Za-z0-9_]' ELSE '' END || ')', '\1\2' || r.sign || '{' || node || '}', 'g');
     END IF;
   END LOOP;
   RETURN t;

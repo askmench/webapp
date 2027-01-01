@@ -27,7 +27,7 @@
   document.addEventListener('scroll', () => { const o = document.querySelector('.rlockbub'); if (o) o.remove(); }, { capture: true, passive: true });      // the page's own scrolling, and that of a column in it
   // Every reference to an entity or an intent, in a line already escaped, drawn as a link in the colour of references: in an
   // intent's words and in its title alike. `real`: the references Mench resolved; without it every name is drawn.
-  const REF_AT = /(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?)([@#])([A-Za-z0-9][A-Za-z0-9._]{0,80})/g;
+  const REF_AT = /(^|[\s(\[{]|&quot;|&#39;)(?:(\*{2,3}|_{2,3}|~~|\*(?=[@#][^\n]{0,400}?[^\s*]\*(?![\p{L}\p{N}*]))|_(?=[@#][^\n]{0,400}?[^\s_]_(?![\p{L}\p{N}_])))|([+\-!?:;.,|=_~^*]))?([@#])([A-Za-z0-9][A-Za-z0-9._]{0,80})(?!_*[\p{sc=Latin}\p{sc=Greek}\p{sc=Cyrillic}\p{M}0-9])/gu;      // as the grammar reads one (engine/mench.js): what makes words bold or italic stands outside the name, and the words come escaped
   // at: the intent these words are of. Beside a plain reference to an app stands a second link, which loads the app: with this
   // intent in it, where the app opens on one (appsOnIntent in apps/6287.js). The reference itself leads to the entity, as every
   // other does. An app that needs a superpower is offered to whoever holds it.
@@ -39,12 +39,12 @@
   const refsOf = known => { const out = new Set(), at = new Map(); for (const k of known || []) { const [name] = String(k).split(' ', 1), says = String(k).slice(name.length + 1); out.add(name).add(name.toLowerCase()); if (says) at.set(name.toLowerCase(), says); } out.at = at; return out; };
   const pageLink = (name, real) => { const at = real && real.at && real.at.get('@' + name.toLowerCase()); let host = ''; try { host = at ? new URL(at).hostname.replace(/^www\./, '') : ''; } catch (e) { /* no address */ }
     return host ? ' <a class="appref" href="' + esc(at) + '" rel="noopener nofollow" target="_blank">' + esc(host) + '</a>' : ''; };
-  const refsIn = (escaped, real, at) => escaped.replace(REF_AT, (all, lead, prefix, sign, typed) => {
+  const refsIn = (escaped, real, at) => escaped.replace(REF_AT, (all, lead, open = '', prefix = '', sign, typed) => {
     const name = typed.replace(/[._]+$/, ''), tail = typed.slice(name.length);     // a full stop after a name belongs to the sentence
     if (real && !real.has(sign + name) && !real.has((sign + name).toLowerCase())) return all;
     const why = limitSay(prefix + sign, sign + name);       // a reference that limits who reads the intent: a lock beside it says how
     const load = sign === '@' && !prefix ? appLoad(name, at) + pageLink(name, real) : '', says = sign === '#' && real && real.at && real.at.get('#' + name.toLowerCase());
-    return lead + '<a class="' + (sign === '#' ? 'tag' : 'at') + ' ref" href="/' + (sign === '@' ? '@' : '') + name + '"' + (says ? ' title="#' + name + '">' + esc(shortOf(says, 60).text.replace(/[\s,;:.]+…$/, '…')) : '>' + prefix + sign + name) + '</a>'
+    return lead + open + '<a class="' + (sign === '#' ? 'tag' : 'at') + ' ref" href="/' + (sign === '@' ? '@' : '') + name + '"' + (says ? ' title="#' + name + '">' + esc(shortOf(says, 60).text.replace(/[\s,;:.]+…$/, '…')) : '>' + prefix + sign + name) + '</a>'
       + (why ? '<button type="button" class="rlock" data-rlock="' + esc(why) + '" aria-label="' + esc(why) + '" title="' + esc(why) + '">' + icon('lock') + '</button>' : '') + tail + load;
   });
   // An intent's title as it is shown: its references drawn as they are in its words. `loads`: with the link that loads an app it names
@@ -58,7 +58,7 @@
     if (t.length <= most) return { text: t, cut: false };
     let at = most;
     const spans = [];
-    for (const m of t.matchAll(/(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9][A-Za-z0-9._]{0,80})/g)) spans.push([m.index + m[1].length, m.index + m[0].length]);
+    for (const m of t.matchAll(/(^|[\s(\[{"'])((?:\*{2,3}|_{2,3}|~~|[+\-!?:;.,|=_~^*])?[@#][A-Za-z0-9][A-Za-z0-9._]{0,80})/g)) spans.push([m.index + m[1].length, m.index + m[0].length]);
     for (const m of t.matchAll(/https?:\/\/\S+/g)) spans.push([m.index, m.index + m[0].length]);
     for (const m of t.matchAll(MARK_WHOLE)) spans.push([m.index, m.index + m[0].length]);
     for (const [from, to] of spans) if (at > from && at < to) { at = from >= most * 0.6 ? from : to; break; }

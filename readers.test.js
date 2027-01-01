@@ -3,8 +3,8 @@ const test = require('node:test'), assert = require('node:assert');
 const make = require('./readers'), given = require('./given');
 const { linesOf } = make;
 
-const ANY = 27984, ALL = 43513, INTENT = 44161, RUNS = given.RUNS, LIMITS = [ALL, ANY, INTENT];
-const MARKS = { [ANY]: ';@', [ALL]: ':@', [INTENT]: ':#', 31834: '+#', 31835: '@' }, mark = id => MARKS[id] || '';
+const ANY = 27984, ALL = 43513, NOT = 43514, INTENT = 44161, RUNS = given.RUNS, LIMITS = [ALL, ANY, NOT, INTENT];
+const MARKS = { [ANY]: ';@', [ALL]: ':@', [NOT]: ',@', [INTENT]: ':#', 31834: '+#', 31835: '@' }, mark = id => MARKS[id] || '';
 const me = { id: 1, handle: 'Shervin', name: 'Shervin' };
 const row = (type, handle, more = {}) => ({ type, value: null, entity_in: 9, handle, name: '', hashtag: null, ...more });
 const lines = (rows, more = {}) => linesOf(rows, { limits: LIMITS, mark, me, ...more }).map(x => x.line);
@@ -84,19 +84,23 @@ test('a choice, and an intent a new hashtag starts, are read by whoever reads th
 });
 test('a program that changes an intent and leaves out who reads it does not open it', async () => {
   assert.deepStrictEqual(await door({ rows: [row(ANY, 'Superhost'), row(INTENT, null, { hashtag: 'Plan', value: 'x' })] }).still(50, 'New words'), [';@Superhost', ':#Plan x']);
-  assert.deepStrictEqual(await door({ limited: true, rows: [row(ANY, 'Superhost')] }).still(50, 'New words\n;@Ana'), [], 'one that names its readers says who they are');
+  assert.deepStrictEqual(await door({ limited: true, rows: [row(ANY, 'Superhost')], refs: [says(ANY, '@', 'Ana')] }).still(50, 'New words\n;@Ana'), [], 'one that names its readers says who they are');
+  assert.deepStrictEqual(await door({ limited: true, rows: [row(ANY, 'Superhost'), row(NOT, 'Ana'), row(NOT, 'Dan')], refs: [says(NOT, '@', 'Ana')] }).still(50, 'New words\n,@Ana'), [';@Superhost'], 'one that only says who must not read it is read by whoever could, and Dan is let in again');
   // that it goes no further than its space is no limit by itself: without it, the intent would be read by the spaces under it from then on
   const only = [row(ANY, 'Superhost'), row(31835, 'OnlyThisSpace', { entity_in: 70 })];
   assert.deepStrictEqual(await door({ rows: only }).still(50, 'New words'), [';@Superhost', '@OnlyThisSpace']);
   assert.deepStrictEqual(await door({ rows: only, refs: [says(31835, '@', 'OnlyThisSpace', { id: 70 })] }).still(50, 'New words\n@OnlyThisSpace'), [';@Superhost'], 'said once');
   assert.deepStrictEqual(await door({ rows: only.slice(1) }).still(50, 'New words'), [], 'an open intent stays open');
 });
+// what a text names, read by the grammar itself from the few things there are: [{ id, handle or hashtag, was: a name it had before }] (publish.js, parse)
+const readBy = (...there) => async (q, text) => ({ refs: require('./engine/mench').tokenize(text).flatMap(l => l.segs.filter(s => s.ref)).map(s => ({ ...s, creates: false, node: there.find(x => !!x[s.sign === '@' ? 'handle' : 'hashtag'] && [String(x.id), x.handle || x.hashtag, x.was].some(n => String(n).toLowerCase() === s.name.toLowerCase())) || null })) });
 test('an intent shows no photo that is not open to its writer, by its handle or by its number: showing it would open it', async () => {
-  const seen = [], social = rows => require('./apps/3453406')({ pool: null, q: async (sql, args) => { seen.push({ sql, args }); return /FROM mench\.active_entities u/.test(sql) ? rows : []; }, pub: { Say: class extends Error {} }, LIMITS, OPEN: 'OPEN($L)', GRANTED: () => 'false', FILE_SEEN: (a, w) => 'SEEN(' + a + ',' + w + ')' });
-  await assert.rejects(social([{ id: 900, handle: 'Image12ab' }]).guard(me, 'Look\n@900'), /@900 is a photo or a video that is not open to you/, 'by its number, without the name it leads to');
-  await assert.rejects(social([{ id: 900, handle: 'Image12ab' }]).guard(me, 'Look\n@image12AB'), /@Image12ab is a photo/);
-  const { sql, args } = seen[seen.length - 1]; assert.match(sql, /NOT SEEN\(u,1\)/); assert.deepStrictEqual(args, [['image12ab'], []]);
-  await social([]).guard(me, 'With @Ana and @77, not mail@home'); assert.deepStrictEqual(seen[seen.length - 1].args, [['ana', '77'], ['77']]);
+  const seen = [], photo = { id: 900, handle: 'Image12ab' }, social = shut => require('./apps/3453406')({ pool: null, q: async (sql, args) => { seen.push({ sql, args }); return /FROM mench\.active_entities u/.test(sql) && shut ? [photo] : []; }, pub: { Say: class extends Error {}, parse: readBy(photo, { id: 5, handle: 'Ana' }, { id: 77, handle: 'Dan' }) }, LIMITS, OPEN: 'OPEN($L)', GRANTED: () => 'false', FILE_SEEN: (a, w) => 'SEEN(' + a + ',' + w + ')' });
+  await assert.rejects(social(true).guard(me, 'Look\n@900'), /@900 is a photo or a video that is not open to you/, 'by its number, without the name it leads to');
+  await assert.rejects(social(true).guard(me, 'Look\n@image12AB'), /@image12AB is a photo/, 'as it was typed');
+  for (const t of ['See **@900**', 'See _@900_ there', '@\r900', '(@Image12ab)']) await assert.rejects(social(true).guard(me, t), /is a photo/, 'however it is typed: ' + JSON.stringify(t));
+  const { sql, args } = seen[seen.length - 1]; assert.match(sql, /NOT SEEN\(u,1\)/); assert.deepStrictEqual(args, [[900]]);
+  await social(false).guard(me, 'With @Ana and @77, not mail@home, `@900` or @Image12abé'); assert.deepStrictEqual(seen[seen.length - 1].args, [[5, 77]]);
 });
 test('whoever\'s key pays for an answer reads it too, so what is told beside the question is what they may read as well', async () => {
   const may = { 10: [1, 5], 11: [1] }, q = async (sql, args) => (/ AND OPEN\(\$2\)$/.test(sql) ? [] : /GRANTED\(p,\$2\)/.test(sql) ? args[0].filter(id => may[id].includes(args[1])).map(id => ({ id })) : []);
@@ -104,12 +108,13 @@ test('whoever\'s key pays for an answer reads it too, so what is told beside the
   assert.deepStrictEqual([...await rules.tells(await rules.everyone({ only: [1] }), [10, 11])], [10, 11]);
   assert.deepStrictEqual([...await rules.tells(await rules.everyone({ only: [1], also: [5] }), [10, 11])], [10]);
 });
-test('an intent names no intent that is not open to its writer, by its hashtag or by its number', async () => {
-  const seen = [], social = rows => require('./apps/3453406')({ pool: null, q: async (sql, args) => { seen.push({ sql, args }); return rows; }, pub: { Say: class extends Error {} }, LIMITS, OPEN: 'OPEN($L)', GRANTED: (a, w) => 'GRANTED(' + a + ',' + w + ')' });
-  await assert.rejects(social([{ id: 5, hashtag: 'S0a', handle: null }]).guard(me, 'Look\n#5'), /#5 is not open to you/, 'said by the number it was named by, never by its hashtag');
-  await assert.rejects(social([{ id: 6, hashtag: 'Plan', handle: 'Bob' }]).guard(me, '+#Plan'), /@Bob has blocked you/);
+test('an intent names no intent that is not open to its writer, by its hashtag, by one it had before or by its number', async () => {
+  const seen = [], social = rows => require('./apps/3453406')({ pool: null, q: async (sql, args) => { seen.push({ sql, args }); return rows; }, pub: { Say: class extends Error {}, parse: readBy({ id: 5, hashtag: 'S0a', was: 'OurPrices' }, { id: 6, hashtag: 'Plan' }) }, LIMITS, OPEN: 'OPEN($L)', GRANTED: (a, w) => 'GRANTED(' + a + ',' + w + ')' });
+  await assert.rejects(social([{ id: 5, handle: null }]).guard(me, 'Look\n#5'), /#5 is not open to you/, 'said by the number it was named by, never by its hashtag');
+  await assert.rejects(social([{ id: 5, handle: null }]).guard(me, 'Look at **#OurPrices**'), /#OurPrices is not open to you/, 'and by the name it was named by, never by the one it goes by now');
+  await assert.rejects(social([{ id: 6, handle: 'Bob' }]).guard(me, '+#Plan'), /@Bob has blocked you/);
   await social([]).guard(me, 'See #Plan, #5 and mail a#b', 77); const { sql, args } = seen[seen.length - 1];
-  assert.deepStrictEqual([args[1], args[3], args[5]], [['plan', '5'], ['5'], 77]); assert.match(sql, /p\.entity_creator = \$1 OR OPEN\(\$5\) OR GRANTED\(p,\$1\)/); assert.match(sql, /had\.intent_in = \$6/, 'what the intent names already stays');
+  assert.deepStrictEqual([args[1], args[4]], [[6, 5], 77]); assert.match(sql, /p\.entity_creator = \$1 OR OPEN\(\$4\) OR GRANTED\(p,\$1\)/); assert.match(sql, /had\.intent_in = \$5/, 'what the intent names already stays');
   const before = seen.length; await social([]).guard({ ...me, admin: true }, '#5'); await social([]).guard(me, 'No names here'); assert.strictEqual(seen.length, before);
 });
 test('a list that asks who may read an intent names it for that reader, so whoever may open it sees what it is', () => {

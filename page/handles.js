@@ -7,7 +7,7 @@
        - Not in a button that does something, in what is chosen from (a menu, the names suggested), in a field or in a piece of code.
        - Pressed in a window that has something to fill in, and in a walk, the entity opens beside it, so that nothing is lost.
      Whether a word that begins with @ is a handle Mench says: the page knows it of every name that something on it leads to already, and asks the server once of any other. */
-  const AT_NAMES = /(^|[^A-Za-z0-9_.@/&=#-])([+\-!?:;.,|_~^*]?)@([A-Za-z0-9][A-Za-z0-9._]{0,80})/g;
+  const AT_NAMES = /(^|[^A-Za-z0-9_.@/&=#-])([+\-!?:;.,|_~^*]?)@([A-Za-z0-9][A-Za-z0-9._]{0,80})(?!_*[\p{sc=Latin}\p{sc=Greek}\p{sc=Cyrillic}\p{M}0-9])/gu;      // (it ends where its word ends, as in the words of an intent: REF_AT in page/intents.js)
   const atHeld = new Map(), atWaits = new Map(), atAsked = new Set();      // a name, in lower case → true where an entity goes by it, else when the server said none does; a name nobody knows yet → the texts that say it; the names the server was asked for
   let atSoon = 0;
   const atKnown = name => { const v = atHeld.get(name); return v === true ? true : v && Date.now() - v < 60000 ? false : undefined; };      // (somebody may take the name in a minute)

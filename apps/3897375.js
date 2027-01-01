@@ -976,7 +976,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!a) throw new Say(Sx('SayThisStepAsksForNothingCheckItOffInstead14v7', "This {step} asks for nothing: check it off instead"));
     const lines = [String(node.body || '').split('\n')[0].trim() || '#' + node.hashtag], refs = ['#' + node.hashtag];
     // what a person wrote stays words: an @ or a # in it does not reference anything (as an AI's answer is kept, apps/3467924.js)
-    const words = v => pub.clean(String(v ?? '')).trim().replace(/(^|[^A-Za-z0-9_])([-+!?:;.,|=_~^*]?[@#])(?=[A-Za-z0-9])/gm, '$1$2\u200b');
+    const words = v => pub.inert(pub.clean(String(v ?? '')).trim());
     // the photos and videos: entities that stand for files, at least as many as the step says
     const files = [...new Set((Array.isArray(body.files) ? body.files : []).slice(0, 40).map(h => String(h || '').replace(/^@/, '').trim()).filter(h => /^[A-Za-z0-9_.]{1,80}$/.test(h)))];
     if (a.inputs.includes('file')) {

@@ -26,7 +26,14 @@ is('[the **menu**](https://a.example/m?a=1&b=2) and [about](/about)', '<p><a cla
 stays('[press](javascript:alert(1))'); stays('[press](//evil.example)'); stays('[press](data:text/html,x)');
 // the two signs keep their meaning
 assert.match(show('see **now** #Plan and _@Ann', undefined, ['#Plan', '@Ann']), /<strong>now<\/strong> <a class="tag ref" href="\/Plan">#Plan<\/a> and <a class="at ref" href="\/@Ann">_@Ann<\/a>/); passed++;
-is('**@Ann** and (_said_)', '<p><strong>@Ann</strong> and (<em>said</em>)</p>');
+const ann = (mark = '') => '<a class="at ref" href="/@Ann">' + mark + '@Ann</a>';
+is('**@Ann** and (_said_)', '<p><strong>' + ann() + '</strong> and (<em>said</em>)</p>');
+is('_@Ann_, *@Ann and you*, ~~@Ann~~ and _@Ann', '<p><em>' + ann() + '</em>, <em>' + ann() + ' and you</em>, <del>' + ann() + '</del> and ' + ann('_') + '</p>');
+stays('@Annë and @Ann名'); assert.strictEqual(show('@Annë and @Ann', undefined, ['@Ann']), '<p>@Annë and ' + ann() + '</p>'); passed++;
+// the page draws the names the server found, and no other (engine/mench.js)
+{ const M = require('../engine/mench'), known = ['@Ann', '@Bob', '@Cy', '@Crew', '@Zo', '@Slack', '@Slack.ann', '#Parking', '#M'], drawn = t => [...titleOf({ title: t, known }).matchAll(/ ref" href="[^"]*">([^<]*)<\/a>/g)].map(m => m[1]), read = t => M.tokenize(t)[0].segs.filter(s => s.ref).map(s => s.prefix + s.sign + s.name);
+  for (const t of ['Ask @Ann about #Parking.', '_@Ann', '_@Ann_', '**@Ann** writes', '__@Ann__ ***#Parking***', '~~@Ann~~ ~@Ann', '*@Ann and *@Bob', '*@Ann* and *@Bob*', '_@Ann and Bob_', '- +#Parking', ';@Crew ,@Ann', '(**@Ann**) [@Bob] {"@Cy"}', "@Ann's _@Slack.ann_ @Slack.ann", 'x @Ann @Bob', '@Annさん and @Bob에게']) { assert.ok(read(t).length, t); assert.deepStrictEqual(drawn(t), read(t), t); passed++; }
+  for (const t of ['@Zoë #Müller @Annе', '**;@Ann**', 'ann@mench.com https://x.com/@Ann', '# Heading', '@Ann_b', 'x**@Ann**', '`@Ann`']) { assert.deepStrictEqual([drawn(t), read(t)], [[], []], t); passed++; } }
 // nothing typed is HTML
 is('**<img src=x onerror=alert(1)>** `<b>` [<i>](https://a.example/"x)', '<p><strong>&lt;img src=x onerror=alert(1)&gt;</strong> <code class="mkc">&lt;b&gt;</code> [&lt;i&gt;](<a class="web" href="https://a.example/&quot;x" rel="noopener nofollow" target="_blank">a.example/&quot;x</a>)</p>');
 is('a \u00010\u0002 *b*', '<p>a 0 <em>b</em></p>');

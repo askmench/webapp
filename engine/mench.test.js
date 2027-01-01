@@ -23,6 +23,14 @@ ok('a hashtag nobody has begins an intent, one taken back too', read('#LeaveNoTr
 ok('a number is one that is there, or text', read('#51 @2').refs.map(r => r.node.id).join() === '51,2' && g('#999 @999') === '');
 ok('a line that opens with a reference wires the intent, and one after a word does not', read('@start\n#YourName\nSee #YourName').lines.map(l => l.structural).join() === 'true,true,false');
 ok('the value is the rest of such a line, after an entity alone', read('@MinSelection 2').refs[0].value === '2' && read('#JoinCamp now').refs[0].value === null && read('see @MinSelection 2').refs[0].value === null);
+ok('a name ends where its word ends, in any language', g('@adaë and #JoinCampé, @adae\u0308 @youя @ada_lantern') === '' && read('@adaë').lost.length === 0 && g('(@ada), @you: #JoinCamp’s') === '@ada @you #JoinCamp' && g('#' + 'a'.repeat(56)) === '');
+ok('and before a letter of a language that is written without a space there', g('@adaさん @you你好 #JoinCamp에서') === '@ada @you #JoinCamp');
+ok('but a number, which is how a name is stored, stays one before such a letter', read('@1ë #51é').refs.map(r => r.node.id).join() === '1,51' && g('#51st') === '#51st');
+ok('in bold, in italics or struck through it is the plain name', ['_@ada_', '*@ada*', '**@ada**', '__@ada__', '***@ada***', '~~@ada~~', '_@ada and you_', '**@ada** came', '(**@ada**)', '- _@ada_'].every(t => g(t) === '@ada') && g('_@Instagram.dusty_lantern_') === '@Instagram.dusty_lantern' && g('**#JoinCamp**') === '#JoinCamp');
+ok('a mark that nothing closes is a mark, and none stands inside bold', g('_@ada') === '_@ada' && g('*@ada and *@you') === '*@ada *@you' && g('_@ada _@you') === '_@ada _@you' && g('~@ada') === '~@ada' && g('**;@ada**') === '' && g('_;@ada_') === '');
+ok('what stands around it stays in the words, and in the stored form', M.canonical(read('**@ada** and _@you_'), s => s.node.id) === '**@1** and _@2_' && read('**@MinSelection** 2').refs[0].value === null);
+ok('what somebody else wrote names nobody', g(M.inert('Hi @ada, **@you** and ;@CampCrew, _@ada_\n@start 1, sam@ada.com')) === '' && M.inert('sam@ada.com, `@ada`') === 'sam@ada.com, `@ada`');
+ok('a long line of signs is read at once', (t => { M.tokenize('_@a '.repeat(50000)); return Date.now() - t < 2000; })(Date.now()));
 ok('the stored form has a number for every name', M.canonical(read('Join\n+@CampCrew\n#JoinCamp, with @ada and @nobody'), s => s.node.id) === 'Join\n+@3\n#51, with @1 and @nobody');
 
 console.log(`${pass} passed, ${fail} failed`);

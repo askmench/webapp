@@ -333,7 +333,7 @@ function cleanCut(text, most) {
   if (t.length <= most) return t;
   let at = most - 1;
   const spans = [];
-  for (const m of t.matchAll(/(^|[\s(\[{"'])([+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9][A-Za-z0-9._]{0,80})/g)) spans.push([m.index + m[1].length, m.index + m[0].length]);
+  for (const m of t.matchAll(/(^|[\s(\[{"'])((?:\*{2,3}|_{2,3}|~~|[+\-!?:;.,|=_~^*])?[@#][A-Za-z0-9][A-Za-z0-9._]{0,80})/g)) spans.push([m.index + m[1].length, m.index + m[0].length]);
   for (const m of t.matchAll(/https?:\/\/\S+/g)) spans.push([m.index, m.index + m[0].length]);
   for (const [from, to] of spans) if (at > from && at < to) { at = from >= most * 0.6 ? from : to; break; }
   if (at >= t.length) return t;
@@ -617,7 +617,6 @@ async function isFresh(me) {
 function mayFresh(id, what, most) {
   return freshDid(id + ':' + what, most);
 }
-const namesIn = text => new Set([...String(text || '').matchAll(/(?:^|[\s(\[{"'])[+\-!?:;.,|=_~^*]?@([A-Za-z0-9]{1,55})/g)].map(m => m[1].toLowerCase()));
 // Light, dark, or as the device is set (''): what a member chose in their profile, else what holds where nothing was chosen (entities.js, usual)
 async function appearanceOf(uid) {
   const at = await born.idsOf(q, ['AppearanceLight', 'AppearanceDark', 'AppearanceDevice']), [r] = await mench.links(q, { entity_in: Object.values(at), entity_out: uid, entity_type: [pub.INCLUDE, ID.PIN_ENTITY], alone: true }, 'entity_in', 'id DESC', 1), holds = r ? new Set([Number(r.entity_in)]) : await entities.usual(q), is = born => holds.has(Number(at[born]));
@@ -1159,7 +1158,8 @@ const api = {
     if (!p || (Number(p.creator) !== me.id && !rights.may(me, 'MayChangeIntents') && !(await tasks.runs(me, p)))) return null;      // its author, whoever may change any, whoever it names as its admin (_@), or (a task) whoever runs its space
     const text = await bodyFor(p, me);
     if (text === null) return null;                                                // limited, and not this reader's to open: whoever may change any intent changes no limited one that is not theirs
-    return { id: Number(p.id), hashtag: p.hashtag, text: named(text, { ...await lookup([text]), was: null }).replace(/^\n+/, '') };
+    const limits = await readers.still(p.id, text);                                // who may read it, where a link alone says so: it stands in what is changed, so that saving it opens nothing
+    return { id: Number(p.id), hashtag: p.hashtag, text: [named(text, { ...await lookup([text]), was: null }).replace(/^\n+/, ''), ...limits].join('\n') };
   },
   // The same text for whoever may read the intent. Not an answer to any request: the task engine asks, after it has settled
   // what this member may change of a task (their own line on one nobody has taken, when one given to them is due).
@@ -2905,6 +2905,13 @@ async function start() {
     for (const ms of [0, 120000]) setTimeout(() => asApp('People', () => leads.settle(HOME)).then(r => { if (r && (r.written || r.gone)) { beat.at = 0; console.log('[leads] ' + r.written + ' of them are about somebody now, and ' + r.gone + ' whom no lead is about are gone'); } }).catch(failed('leads', 'whom they are about was not written: ')), ms);
     await seedWords().catch(failed('words', 'nothing was written: '));
     await registry.write(pool, { domain: HOME.id, creator: HOME.id, links: laid.his, log: line => console.log('[registry] ' + line) }).then(made => { if (made.links) { console.log('[registry] ' + made.links + ' links written as the owner'); beat.at = 0; } }).catch(failed('registry', 'what he said yes to was not written: '));
+    // an intent that only says who must not read it, or what has to be viewed first, has been open to its writer alone. It says so itself from here on, and so it stays (once: this goes with the next change of who may read an intent)
+    await asApp('Post', async () => {
+      const lets = limits.of({ by: 'entity', out: false }), all = (await mench.links(q, { with: { p: 'intent_in' }, entity_type: LIMITS.filter(t => !lets.includes(t)), entity_out: mench.NONE }, 'DISTINCT p.id, p.entity_creator AS who')).filter(x => x.who);
+      const said = new Set((all.length ? await mench.links(q, { intent_in: all.map(x => x.id), entity_type: lets, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in AS id') : []).map(x => String(x.id))), rest = all.filter(x => !said.has(String(x.id))), by = Number(await born.idOf(q, tray.by));
+      for (let i = 0; i < rest.length; i += 25) await together(pool, run => mench.writeAll(run, HOME.id, by, rest.slice(i, i + 25).map(x => ({ type: NAMED, entity_in: Number(x.who), intent_in: Number(x.id) }))));
+      if (rest.length) { beat.at = 0; console.log('[limits] ' + rest.length + ' intents that only said who must not read them say that their writer does'); }
+    }).catch(failed('limits', 'who reads what only says who must not was not said: '));
     await engine.write({ pool, q, pub, site: HOME, by: '', all: laid.skills, log: line => console.log('[skills] ' + line) }).then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written'); await engine.again(); } }).catch(failed('skills', 'not written: '));
     // the intents Mench is still to be given (tray.js, intents): the ones About leads to, when something new is to be said there
     await engine.write({ pool, q, pub, site: HOME, all: laid.intents, of: [], log: line => console.log('[intents] ' + line) }).then(async done => { if (done.written.length || done.led) { await ruled(); beat.at = 0; kept.forget(); documents.forget(); console.log('[intents] ' + done.written.length + ' intents written as ' + (tray.by ? 'the owner' : 'the site itself')); } }).catch(failed('intents', 'not written: '));
@@ -3566,7 +3573,7 @@ async function writeIntent(site, me, body, how = {}) {
   const edit = editOf(body), no = one ? '' : await paypalRefused(site, body.text); if (no) throw new pub.Say(no);
   if (!how.only && !mayIntent(me.id)) throw tooMany();
   if (await isFresh(me)) {                                   // a new account: fewer intents an hour, and fewer people named in each, written or edited
-    if (!how.formed && !one && namesIn(String(body.text || '')).size > MAY.freshNamed) throw new pub.Say(Sx('SayANewAccountNamesEntitiesInAnIntentAtMostForI2the', "A new account names {} {entities} in {an intent} at most, for its first {} days", MAY.freshNamed, MAY.freshDays));
+    if (!how.formed && !one && pub.namesIn(body.text, '@').size > MAY.freshNamed) throw new pub.Say(Sx('SayANewAccountNamesEntitiesInAnIntentAtMostForI2the', "A new account names {} {entities} in {an intent} at most, for its first {} days", MAY.freshNamed, MAY.freshDays));
     if (!edit && !mayFresh(me.id, 'intent', MAY.freshIntents)) throw tell(429, Sx('SayANewAccountWritesIntentsAnHourAtMostForItsFi55r6', "A new account writes {} {intents} an hour at most, for its first {} days. Try again a little later", MAY.freshIntents, MAY.freshDays));
   }
   if (!one) await social.guard(me, body.text, edit);    // nobody replies to, or references, an intent that is not open to them, or one of somebody who blocked them
