@@ -33,7 +33,10 @@ module.exports = ({ q, pool, tasks, portfolio, homes, memberAs, offs = async () 
     const its = got.tasks.filter(t => !t.archived && !t.asks && t.state !== 'Cancelled' && dayFor(t) === day).slice(0, MAY.tasks), ids = its.map(t => t.id), none = { ok: true, day, spaces: [], stops: [] }; if (!ids.length) return none;
     const k = await born.idsOf(q, ['EstimatedMinutes', 'PlannedTasks', 'PMSLatitude', 'PMSLongitude', 'PMSCity']), refs = new Map(ids.map(id => [id, []])), by = new Map((await mench.intents(q, { id: ids }, 'id, entity_creator AS creator')).map(r => [N(r.id), N(r.creator)]));
     for (const l of await mench.links(q, { intent_in: ids, entity_in: mench.SOME, ...BARE }, 'l.intent_in, l.entity_in, l.value', 'l.id')) refs.get(N(l.intent_in)).push({ u: N(l.entity_in), v: l.value });
-    const planned = k.plannedtasks ? await mench.links(q, { with: { u: 'entity_in' }, entity_type: LISTED, entity_out: N(k.plannedtasks), intent_in: ids, intent_out: mench.NONE, value: mench.SOME }, 'l.intent_in, u.handle AS h, l.value', 'l.id') : [];
+    const planned = new Map(ids.map(id => [id, []]));
+    if (k.plannedtasks) for (const p of await mench.links(q, { with: { u: 'entity_in' }, entity_type: LISTED, entity_out: N(k.plannedtasks), intent_in: ids, intent_out: mench.NONE, value: mench.SOME }, 'l.intent_in, u.handle AS h, l.value', 'l.id')) {
+      const hour = hourOf(p.value); if (dayOf(p.value) === day && hour) planned.get(N(p.intent_in)).push([p.h, hour]);
+    }
     const { books, late } = await booksOf([...by.values()]), told = [['lat', k.pmslatitude], ['lng', k.pmslongitude], ['city', k.pmscity]].filter(f => f[1]).map(([name, id]) => ({ id: N(id), name })), of = new Map();      // of: what a home says, asked once for each
     const homeOf = async t => {
       const names = refs.get(t.id).map(r => r.u), b = books.get(by.get(t.id)), place = b && b.book ? names.find(id => b.book.home(id)) : 0;
@@ -45,7 +48,7 @@ module.exports = ({ q, pool, tasks, portfolio, homes, memberAs, offs = async () 
     const stops = []; for (const t of its) {
       const minutes = k.estimatedminutes ? refs.get(t.id).find(r => r.u === N(k.estimatedminutes) && N(r.v) > 0) : null, h = minutes || hourOf(t.start) || hourOf(t.due) ? await homeOf(t) : null; if (!h) continue; const theirs = new Set(t.people.map(u => low(u.handle)));
       stops.push({ task: t.hashtag, title: t.title, state: t.state, done: t.done, space: t.space ? t.space.handle : undefined, by: t.author.name || t.author.handle, people: t.people.map(({ handle, name, cover }) => ({ handle, name, cover })), start: dayOf(t.start) === day ? hourOf(t.start) : '', due: hourOf(t.due), minutes: minutes ? N(minutes.v) : undefined,
-        home: h.t, place: h.id || undefined, city: h.city || undefined, next: h.next, at: t.give || t.forMe ? h.at : undefined, planned: Object.fromEntries(planned.filter(p => N(p.intent_in) === t.id && theirs.has(low(p.h)) && dayOf(p.value) === day && hourOf(p.value)).map(p => [p.h, hourOf(p.value)])), give: t.give, mine: t.forMe });
+        home: h.t, place: h.id || undefined, city: h.city || undefined, next: h.next, at: t.give || t.forMe ? h.at : undefined, planned: Object.fromEntries(planned.get(t.id).filter(([handle]) => theirs.has(low(handle)))), give: t.give, mine: t.forMe });
     }
     const used = new Set(stops.map(s => low(s.space))), spaces = got.spaces.filter(w => used.has(low(w.handle))).map(w => ({ handle: w.handle, name: w.name, cover: w.cover, runs: w.runs, members: (w.members || []).map(({ handle, name, cover }) => ({ handle, name, cover })) }));
     const off = await offs(), folk = [...new Set(spaces.flatMap(w => w.members.map(u => low(u.handle))))], away = (folk.length ? await mench.entities(q, { named: folk }, 'id, handle') : []).filter(u => off(N(u.id), day)).map(u => u.handle);      // (of the people of a space the reader is in, who read it of one another)
@@ -61,7 +64,7 @@ module.exports = ({ q, pool, tasks, portfolio, homes, memberAs, offs = async () 
       const t = was.stops.find(x => low(x.task) === s.task), has = t && t.people.some(u => low(u.handle) === s.who), same = t && (s.who ? t.people.length === 1 && has : !t.people.length);
       if (!t) { left.push({ title: '#' + s.task, why: Sx('SayItIsNotOnThatDayAnyMore', "It is not on that day any more") }); continue; }
       if (!same && !has) { try { await tasks.assign(site, me, { task: t.task, people: s.who ? [s.who] : [] }); gave++; } catch (e) { if (!(e instanceof pub.Say)) throw e; left.push({ title: t.title, why: e.message }); continue; } }
-      if (s.who && (t.give || low(me.handle) === s.who)) facts.push({ task: s.task, who: s.who, at: s.at });
+      if (s.who && (t.give || low(me.handle) === s.who)) facts.push(s);
     }
     const rows = new Map((facts.length ? await mench.intents(q, { named: facts.map(f => f.task) }, 'id, lower(hashtag) AS h') : []).map(r => [r.h, N(r.id)])), people = new Map((facts.length ? await mench.entities(q, { named: [...new Set(facts.map(f => f.who))] }, 'id, lower(handle) AS h') : []).map(r => [r.h, N(r.id)]));
     const timed = facts.length ? await together(pool, run => mench.facts(run, site.id, me.id, facts.filter(f => rows.has(f.task) && people.has(f.who)).map(f => ({ type: LISTED, entity_in: people.get(f.who), entity_out: N(list), intent_in: rows.get(f.task), ...(f.at ? { value: day + ' ' + f.at } : { off: true }) })))) : 0;
