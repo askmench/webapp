@@ -119,6 +119,9 @@ const say = (words, values) => S.render(S.compile(words).nodes, values);
       // two changes that each add a line before the same one are each said once as well, whichever stands nearer to it
       intents[1].body = 'Title\n- Last'; const two = () => S.sayAnew({ pool: {}, q: async (sql, [id]) => [intents[id]], pub: { publish: async (pool, asked, x) => { intents[1].body = x.text; return {}; } }, site: { id: 9 }, changes: [{ intent: 'A', was: '- Last', now: '- One\n- Last' }, { intent: 'A', was: '- Last', now: '- Two\n- Last' }] });
       assert.deepStrictEqual([await two(), await two(), intents[1].body], [2, 0, 'Title\n- One\n- Two\n- Last']);
+      // ...and one that a later change says anew is added once as well, not at every start beside what that one made of it
+      intents[1].body = 'Title\n- Last one'; const then = () => S.sayAnew({ pool: {}, q: async (sql, [id]) => [intents[id]], pub: { publish: async (pool, asked, x) => { intents[1].body = x.text; return {}; } }, site: { id: 9 }, changes: [{ intent: 'A', was: '- Last', now: '- One, with a button\n- Last' }, { intent: 'A', was: 'one', now: 'one. It has a button' }, { intent: 'a', was: ', with a button', now: '' }, { intent: 'A', was: '. It has a button', now: '. It has none' }] });
+      assert.deepStrictEqual([await then(), await then(), await then(), intents[1].body], [4, 0, 0, 'Title\n- One\n- Last one. It has none']);
       // and so is an intent it leads to
       intents[1].body = 'Read on.\n#55\n#57'; assert.strictEqual(await S.sayAnew({ pool: {}, q: async (sql, [id]) => [intents[id]], pub: { publish: async (pool, asked, x) => { intents[1].body = x.text; return {}; } }, site: { id: 9 }, changes: [{ intent: 'A', was: '#Old', now: '#New\n#Nobody' }] }), 1); assert.strictEqual(intents[1].body, 'Read on.\n#56\n#Nobody\n#57');
       // the address of a mailbox names nobody, whoever is called as the site in it is, and neither does an address that ends with a handle
