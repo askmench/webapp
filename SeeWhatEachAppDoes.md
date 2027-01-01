@@ -100,6 +100,7 @@ What others did stands in Messages, in your conversation with each of them. What
 - At Work says what is being done for you, and what waits for your word: a change an AI model proposes, a plan or a step of a workflow to say yes to, an answer that broke off, a step or a question an AI model left to you, somebody who asks to join a project you run, an agreement to sign, a change somebody proposes to what you wrote or to an agent you make. You answer most of them right there.
 - A step in an answer becomes a task with one press, or you say that it is not needed. A question in it has a box for what you know, and the AI model goes on from there. Both stand under the answer as well.
 - Where something you wrote cannot hold together with something older, both stand there side by side. Press the one that holds, and AI models go by it from then on. The other says on its page what it gives way to, and holds again once you take that off. Or press Both hold, and you are not asked again.
+- What you wrote and wanted to look at again stands there on its day. Say that it still holds, that it holds no more, or when to ask you next.
 - What an AI model proposes waits for as long as it is of use: until the day it is for, or, where it names none, for the days @@DaysAProposalWaits says. Then it leaves by itself.
 - After you decline something, press Say why: who proposed it goes by that from then on. It is a rule like any other, for that AI model or agent alone, or for a project you run.
 - What did not work stands there too, with why, and what to do about it.
@@ -249,7 +250,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - To ask somebody what is to be done, write @YesOrNo on a line of its own in the task you give them. Each of its steps then has a Yes and a No, and the task opens on the ones that wait for an answer. A No takes the step out of the way.
 - Whoever has a task does the work of it: they go through its checklist, set its status, say when it is due, and can leave it. What it says, what it pays, how long it should take, who reads it and who has it are changed by whoever wrote it, by whoever it names as its administrator with _@ before their name, and by whoever runs its project or a project above that one. Members who were given it, as Superpowers says, give the tasks of the projects they are in to others, put them away, or correct the time on them, each of these by itself. Nobody else takes a task from somebody who has it.
 - When the last one who had a task leaves it, everyone in its project is told in Messages, and one press takes it. On a site with an agent that welcomes you, that agent tells them by email and on their phone too, and again when a task nobody took starts soon.
-- A task you write in a project is kept to that project, unless you open its lock for everyone. One in no project is open until you shut the lock: then only you, administrators and the people it names can read it.
+- A task you write in a project is kept to that project, unless you open its lock for everyone. One in no project is kept to you and the people it names, and administrators can read it too. Open its lock, and everyone can.
 - Ask Until It Is Done, among the three dots of a task, begins a loop that asks whoever has it how far it is, as often as you choose. It stops by itself once the task is done.
 - Archive what you no longer want to see, and bring it back when you need it.
 - Connect Claude, ChatGPT or another agent to Mench, and it reads your tasks there and sets where each stands, as you.
@@ -449,7 +450,7 @@ A loop is an intent that references @Loops and says when to run: every hour, eve
 - Every run leaves a line: what it found or changed, that there was nothing new, or what went wrong.
 - Some loops do not wait for a time. Choose When something happens, and one runs each time a guest writes, a task changes or a lead comes in: your AI model is asked then, and told exactly what happened. The one that keeps the cleanings in step follows a changed reservation within a minute.
 - What starts a loop is told to it only where everybody who reads the loop may read it too, so keep one to yourself for what is yours alone. Name a project, a person or a listing in it, and only what is of theirs starts it. One that is started too often within an hour is paused, and waits for your word.
-- A loop can end by itself. Have it lead to a goal or a task, and it stops once that is done: one that asks about a repair every morning asks until it is fixed. Say on its page what it may cost in all, and it stops there too. You are told when it ends, and why.
+- A loop can end by itself. Have it lead to a goal or a task, and it stops once that is done: one that asks about a repair every morning asks until it is fixed. Say on its page what it may cost in all, and it stops there too. Give it a last day with @@HoldsUntil, and it runs until then. You are told when it ends, and why.
 - Turn on its notebook, and each run goes on from what the last one wrote down.
 - A loop can send its answer by email to the people it is limited to.
 - One that references @@WhatBelongsTogether ties what has to do with one another: a review and its stay, what a guest complained of and the message that said it first, a message that went out by itself and its template, a skill of an app and what it works on. What an intent belongs with stands on its page, and AI models are told it. Take off there what is not right, and it is never made again.
@@ -787,6 +788,18 @@ Share one answer, a whole conversation, or an intent with all that is under it: 
 - You are asked once more before anything opens to more people than could read it.
 
 #ShareAnAnswerAsACopy @ShareResults
+
+### Say until when something holds
+
+Some things are so for a while: a price for the summer, a pool that is closed until March, a way of working you are trying out. Say so where you write it, and no AI model goes by it once that is over.
+
+- Press Add a field under the words of an intent and choose @HoldsUntil, with its last day. From the day after, AI models are told it no more. The intent stays where it is, and its page says how long ago its day was.
+- Or choose @CheckAgainOn. On that day At Work asks you whether it still holds: say yes, say no, or give the next day to ask. After that day no AI model goes by it until you have said so.
+- Where you have a message remembered, where you press Remember on Context, and where you say what a project decided, the day is chosen right there.
+- It is the same for a rule, a skill, a decision and a loop. A loop ends after its last day. And what gave way to something that held for a while holds again.
+- The context of anything names, under what AI models are told of it, what holds no more.
+
+#SayUntilWhenItHolds @Context @AtWork
 
 ## Run homes, and look after their guests
 
@@ -2861,6 +2874,14 @@ The server looks around every home that is in use: the nearest grocery stores, p
 - @Loops 1800
 
 #FindWhatIsNearEachHome @JobNearHomes
+
+#### See what the database weighs each week, long before it is too much
+
+Once a week, in the small hours, the server says here what the database of Mench weighs: how much of it the interactions are and how much their indexes, how much the database keeps in memory, how many interactions there are and how many came in the last seven days, and how many questions to it take more than a second each time. So it is seen that it grows, and how fast, long before pages become slow. Whoever may run the work of the server runs it now from here.
+
+- @Loops 86400
+
+#SeeWhatTheDatabaseWeighsEachWeek @JobMeasureDatabase
 
 ### Look at what was reported
 
