@@ -1739,8 +1739,8 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // taken from, where it is not one of the member's questions of the hour; `title` may be made from what came back)
   // (`more`: further lines of references the caller knows are sound, each an entity of Mench with what the intent says of it:
   // what a reading of Genie AI's was asked, the skill it went by, the intent it goes on from. Made by the caller, never by the model)
-  // (`web`: it may look things up and open pages before it answers, { searches, reads } of them at the most)
-  async function aside(site, me, { title, system, text, refs = [], limits = [], more = [], language = 'en', app: want = '', model: wanted = '', may = null, reshape = null, words = false, web = null }) {
+  // (`web`: it may look things up and open pages before it answers, { searches, reads } of them at the most; `by`: the intent this is done for, whose own choices hold, such as how hard the model thinks)
+  async function aside(site, me, { title, system, text, refs = [], limits = [], more = [], language = 'en', app: want = '', model: wanted = '', may = null, reshape = null, words = false, web = null, by = 0 }) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const connected = await mine(me);
     if (!connected.length) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstItIsMadeW24n6', "Connect {an AI model} with your own key first: it is made with it"));
@@ -1748,11 +1748,11 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const h = await held(q, me, app.id);
     if (!h) throw new Say(Sx('SayConnectWithYourOwnKeyFirst1k31', "Connect @{} with your own key first", app.handle));
     if (!(may ? may() : asked(me.id, HOUR.answers))) throw new Say(manySays());
-    { const set = await harnessOf(me), b = await budgetOf(me, await fields(), set); if (b.state === 'spent' && set.over === 'stop') throw new Say(await spentSays(b)); }
+    const set = await harnessOf(me, by); { const b = await budgetOf(me, await fields(), set); if (b.state === 'spent' && set.over === 'stop') throw new Say(await spentSays(b)); }
     const model = wanted || await latest(me, app, h);
     const g = await guardOf(me), barred = g.set.never.length ? guardRules.holds(text, g.set.never) : '';
     if (barred) throw new Say(harness.neverSays(app.service.who, barred, g.field('never')));
-    let got = null; try { got = await askWhole(app.service, h.key, model, system, [{ text: g.mask.out(String(text).slice(0, 60000)) }], { ...(words ? { words } : {}), ...(web ? { web: ' ', searches: web.searches, reads: web.reads } : {}) }); } catch (e) { got = { error: Sx('SayCouldNotBeReachedTryAgainInAMoment1vax', "{} could not be reached. Try again in a moment", app.service.who) }; }
+    let got = null; try { got = await askWhole(app.service, h.key, model, system, [{ text: g.mask.out(String(text).slice(0, 60000)) }], { ...(by ? harness.asking(set) : {}), ...(words ? { words } : {}), ...(web ? { web: ' ', searches: web.searches, reads: web.reads } : {}) }); } catch (e) { got = { error: Sx('SayCouldNotBeReachedTryAgainInAMoment1vax', "{} could not be reached. Try again in a moment", app.service.who) }; }
     // what came to nothing is paid for as well: written down at the AI itself, since no intent holds it
     const nothing = async kind => { if (got.used) { const f = await fields(), by = (await versions(app)).find(v => v.model === model); await failedAt(site, me, 0, app.id, model, kind, { used: got.used, cost: by ? await costNow(f, by.id, got.used).catch(() => null) : null }); } };
     if (got.error) { await nothing(got.trouble || 'error'); throw new Say(got.error); }

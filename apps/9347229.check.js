@@ -26,19 +26,32 @@ const due = (url, day, days) => (day + parseInt(hash(url).slice(0, 8), 16)) % Ma
 /** The words of a page @param {any} html */
 const plain = html => String(html || '').replace(/<(script|style|head|svg)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&#(\d+);/g, (m, c) => String.fromCharCode(N(c))).replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const rx = v => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** What counts of a page for a rule. Its section: from its number on, where it stands with the most words after it; on a page that holds a whole act, whose sections are 1, 2 and 3, from where one begins to where the next does.
-    A page that names no section, as a city's own does not: the sentences that speak of what the rule speaks of. '' where there is neither @param {string} text @param {any} cite @param {any} [says] the words of the rule */
-function part(text, cite, says = '') {
-  const first = String(cite || '').split(';')[0].trim(), num = (/(?:§§?|\b(?:ss?|arts?)\.)\s*(\w*\d[\w.:-]*\w|\d)/.exec(first) || /(\d*[A-Za-z]?[\w.:-]*\d[\w-]*)[^\w]*$/.exec(first) || [])[1] || '', act = /^\d{1,3}$/.test(num), head = '\\.?\\s*(?:\\(1\\)|[A-Z“"])'; let best = '';
-  for (const m of num ? text.matchAll(new RegExp('(?:^|[^\\w.])' + rx(num) + (act ? head : '(?!\\w)'), 'g')) : []) {
-    let t = text.slice(m.index, m.index + 4000); if (act) { const end = t.slice(num.length + 2).search(new RegExp('\\s' + (N(num) + 1) + head)); if (end >= 0) t = t.slice(0, end + num.length + 2); }
-    if (t.length > best.length) best = t; if (best.length === 4000) break;
-  }
-  if (best.length > 200) return best.trim(); const words = [...new Set(String(says).toLowerCase().match(/\p{L}{5,}/gu) || [])]; if (words.length < 3) return '';
-  best = text.split(/(?<=[.!?])\s+/).filter(s => s.length < 600 && words.filter(w => s.toLowerCase().includes(w)).length > 2).join(' '); return best.length > 200 ? best : '';
+// the words of a rule a page that speaks of it holds too: the long ones, and its numbers
+const wordsIn = says => [...new Set(String(says || '').toLowerCase().match(/\p{L}{5,}|\d[\d,.]*\d|\d/gu) || [])], near = (/** @type {string} */ text, /** @type {string[]} */ words) => { const t = text.toLowerCase(); return words.reduce((n, w) => n + (t.includes(w) ? 1 : 0), 0); };
+/** Where on a page a section stands: [from, to] of each place its number stands at; on a page that holds a whole act, whose sections are 1, 2 and 3, from where one begins to where the next does @param {string} text @param {any} cite @returns {[number, number][]} */
+function places(text, cite) {
+  const first = String(cite || '').split(';')[0].trim(), num = (/(?:§§?|\b(?:ss?|arts?)\.)\s*(\w*\d[\w.:-]*\w|\d)/.exec(first) || /(\d*[A-Za-z]?[\w.:-]*\d[\w-]*)[^\w]*$/.exec(first) || [])[1] || '', act = /^\d{1,3}$/.test(num), head = '\\.?\\s*(?:\\(1\\)|[A-Z“"])', out = /** @type {[number, number][]} */ ([]); if (!num) return out;
+  for (const m of text.matchAll(new RegExp('(?:^|[^\\w.])' + rx(num) + (act ? head : '(?!\\w)'), 'g'))) { const end = act ? text.slice(m.index + num.length + 2).search(new RegExp('\\s' + (N(num) + 1) + head)) : -1; out.push([m.index, end < 0 ? text.length : m.index + end + num.length + 2]); if (out.length === 400) break; }
+  return out;
 }
-/** The mark of a text @param {string} t */
-const markOf = t => hash(t).slice(0, 16);
+/** What counts of a page for a rule. Its section: from its number on, 4,000 characters at the most, and of all the places the number stands at the one with the most words of the rule behind it, so that the list of sections a
+    chapter begins with is not taken for the section. A page that names no section, as a city's own does not: the sentences that speak of what the rule speaks of. '' where there is neither
+    @param {string} text @param {any} cite @param {any} [says] the words of the rule */
+function part(text, cite, says = '') {
+  const words = wordsIn(says); let best = '', most = -1; for (const [from, to] of places(text, cite)) { const t = text.slice(from, Math.min(to, from + 4000)), n = near(t, words); if (n > most || (n === most && t.length > best.length)) { best = t; most = n; } }
+  if (best.length > 200) return best.trim(); const long = words.filter(w => /^\p{L}/u.test(w)); if (long.length < 3) return '';
+  best = text.split(/(?<=[.!?])\s+/).filter(s => s.length < 600 && near(s, long) > 2).join(' '); return best.length > 200 ? best : '';
+}
+/** What of a page a model is shown beside a rule, `most` characters at the most: its section, or the whole page where it names none. Of a longer one the beginning, and the pieces that hold the most of the rule's words, in
+    their order; […] stands where something was left out @param {string} text @param {any} r @param {number} most */
+function passages(text, r, most) {
+  const says = [r.title, r.says, r.value].join(' '), words = wordsIn(says), its = part(text, r.cite, says), from = text.indexOf(its.slice(0, 200)), whole = its && from >= 0 && places(text, r.cite).some(([at]) => Math.abs(at - from) < 3) ? text.slice(from, from + 40000) : text; if (!its || whole.length <= most) return its && whole;
+  const pieces = ['']; for (const s of whole.split(/(?<=[.;:])\s+/).flatMap(x => x.match(/[^]{1,1200}/g) || [])) { if (pieces[pieces.length - 1].length > 500) pieces.push(''); pieces[pieces.length - 1] += s + ' '; }
+  const kept = new Set(whole === text ? [] : [0]); let left = most - (kept.size ? pieces[0].length : 0); for (const [i] of pieces.map((p, i) => /** @type {[number, number]} */ ([i, near(p, words)])).sort((a, b) => b[1] - a[1] || a[0] - b[0])) if (!kept.has(i) && pieces[i].length <= left) { kept.add(i); left -= pieces[i].length; }
+  return [...kept].sort((a, b) => a - b).map((i, n, all) => (n && all[n - 1] !== i - 1 ? '[…] ' : '') + pieces[i]).join('').trim();
+}
+/** The mark of a text. It begins with how the text was cut out of its page (CUT): one that was cut otherwise says nothing of whether the law changed @param {string} t */
+const CUT = '2.', markOf = t => CUT + hash(t).slice(0, 16);
 
 const partOf = (text, r) => (text.startsWith('pdf ') ? text : part(text, r.cite, r.title + ' ' + r.says));
 
@@ -63,8 +76,8 @@ module.exports = ({ q, born, law, fetcher = fetch, wait = (/** @type {number} */
         const [url, rules] = next, text = await open(url); for (const r of rules) await opened(r, !!text && !text.startsWith('pdf ') && !!partOf(text, r)); if (!text || !rules.some(r => partOf(text, r))) { none.push(url); continue; } looked++; let again = null;
         for (const r of rules) {
           const of = t => partOf(t, r), its = of(text), mark = markOf(its), had = was.get(r.id); if (!its || (had && had.mark === mark)) continue;
-          if (had) { if (again === null) { await wait(1500); again = await open(url); } if (!again || markOf(of(again)) !== mark) continue; other.push(r); }
-          await mench.write(q, site.id, me.id, LISTED, { intent_in: r.id, entity_out: seen, value: mark, replaces: had ? had.id : undefined }); if (had) await mench.write(q, site.id, me.id, LISTED, { intent_in: r.id, entity_out: changed });
+          const known = had && had.mark.startsWith(CUT); if (known) { if (again === null) { await wait(1500); again = await open(url); } if (!again || markOf(of(again)) !== mark) continue; other.push(r); }
+          await mench.write(q, site.id, me.id, LISTED, { intent_in: r.id, entity_out: seen, value: mark, replaces: had ? had.id : undefined }); if (known) await mench.write(q, site.id, me.id, LISTED, { intent_in: r.id, entity_out: changed });
         }
       }
     }));
@@ -75,6 +88,6 @@ module.exports = ({ q, born, law, fetcher = fetch, wait = (/** @type {number} */
     if (turned.length) found.push(Sx('SayADayHasComeThatChangesTheseRulesWhichAreToBe550a', "a day has come that changes these rules, which are to be written anew: {}", turned.slice(0, 30).map(r => '#' + r.hashtag + ' (' + r.changes + ')').join(' ')));
     return { found, trouble: today.length > 1 && !looked ? [Sx('SayNoneOfTheOfficialPagesOfTheDayCouldBeRead2g6z', "none of the {} official pages of the day could be read", today.length)] : [] };
   }
-  return { run, open, part: partOf };
+  return { run, open, part: partOf, passages };
 };
-require('../numbers').live(module.exports, { due, plain, part, markOf });
+require('../numbers').live(module.exports, { due, plain, part, passages, markOf });

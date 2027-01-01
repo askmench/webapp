@@ -748,6 +748,7 @@
  "RulesReadTwiceInAQuestion": 6,
  "QuestionsOnTheLawAtOnce": 4,
  "DaysBetweenReadingsOfALaw": 60,
+ "CharactersOfAPageBesideARule": 6000,
   "DaysOfTasksOnAPhone": 7,
   "DaysOfMessagesOnAPhone": 30,
   "HeldByAPhone": 10000,

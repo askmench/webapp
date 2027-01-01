@@ -7,7 +7,7 @@
 
      which rules    those nobody held beside their page since they were written, where a program can read that page. A loop that references @LawPageNotOpened as well reads the others alone: those on that list, the longest unread
                     first and none that was read in the last @DaysBetweenReadingsOfALaw days, so that a page the daily look (apps/9347229.check.js) cannot read is looked at all the same
-     beside what    the part of the official page a rule stands on, which the server opens and cuts out, so that no token is spent on the rest of it. Where a program cannot read the page (it turns programs away, is a file, or does
+     beside what    what of the official page bears on a rule, @CharactersOfAPageBesideARule at the most, which the server opens and cuts out, so that no token is spent on the rest of it. Where a program cannot read the page (it turns programs away, is a file, or does
                     not show them the section) the rule goes on @LawPageNotOpened, and the AI model of the other loop opens the page itself
      what it is told  the skill #ReadRulesOfTheLawBesideTheirPages
      what is kept   each answer, as an intent under the loop, for its writer alone. Each rule stands on the list @LawReadTwice from then on, in the name of the AI model, with the day, and where its page would not open for it
@@ -15,7 +15,7 @@
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const mench = require('../interactions'), { onList } = require('../listed'), { objectIn } = /** @type {any} */ (require('./5699954')), { ANSWERS } = /** @type {any} */ (require('../readers')), { LISTED_INTENT: LISTED } = require('../ids'), pub = require('../publish'), { inert } = /** @type {any} */ (require('./7663199'));
 const HOW = 'ReadRulesOfTheLawBesideTheirPages', skill = require('../skills').reads({ [HOW]: { needs: 'day', may: 'opens', holds: ['"rules"', '"rule"', '"same"', '"why"', '"unread"'] } });
-const MOST = require('../numbers')({ run: 'RulesReadTwiceInARun', once: 'RulesReadTwiceInAQuestion', asks: 'QuestionsOnTheLawAtOnce', days: 'DaysBetweenReadingsOfALaw', pages: 'WebPagesReadInAnAnswer' });
+const MOST = require('../numbers')({ run: 'RulesReadTwiceInARun', once: 'RulesReadTwiceInAQuestion', asks: 'QuestionsOnTheLawAtOnce', days: 'DaysBetweenReadingsOfALaw', pages: 'WebPagesReadInAnAnswer', shown: 'CharactersOfAPageBesideARule' });
 const N = Number, low = v => String(v || '').trim().toLowerCase(), line = (v, most = 400) => inert(String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, most));
 
 /* ---------- pure ---------- */
@@ -34,7 +34,7 @@ function questions(list, { once, pages }) {
 /** A rule as it is shown to the model @param {any} r @param {string} text */
 const shown = (r, text) => ['#' + r.hashtag, 'of: ' + r.where, 'title: ' + r.title, 'when: ' + r.when, 'says: ' + r.says, r.value ? 'comes_to: ' + r.value : '', 'section: ' + r.cite, r.changes ? 'changes_on: ' + r.changes : '', text ? 'text:\n"""\n' + inert(text) + '\n"""' : 'page: ' + r.url].filter(Boolean).join('\n');
 
-/** @param {any} at q; born; law: the law as it stands (apps/9347229.js); check: opens an official page and finds the part a rule stands on (apps/9347229.check.js); ai: asks an AI model; now; log */
+/** @param {any} at q; born; law: the law as it stands (apps/9347229.js); check: opens an official page and finds what of it bears on a rule (apps/9347229.check.js); ai: asks an AI model; now; log */
 module.exports = ({ q, born, law, check, ai, now = Date.now, log = () => {} }) => {
   /** One run: { found, trouble } @param {any} site @param {any} me @param {{ intent: number, hashtag: string }} loop @param {any} model who reads: { app, model } */
   async function run(site, me, loop, model) {
@@ -46,12 +46,12 @@ module.exports = ({ q, born, law, check, ai, now = Date.now, log = () => {} }) =
     // the official pages, each opened once. A rule whose page a program could not read stands on the list of those from now on, and comes off it where that works again
     const pages = new Map(), urls = [...new Set(list.map(r => r.url))]; await Promise.all(Array.from({ length: 6 }, async () => { for (let u = urls.shift(); u; u = urls.shift()) pages.set(u, await check.open(u).catch(() => '')); }));
     const close = async r => { if (!shut.has(r.id)) shut.set(r.id, { id: N(await mench.write(q, site.id, me.id, LISTED, { intent_in: r.id, entity_out: away, value: day })), time: now() }); }, parts = /** @type {{ r: any, text: string }[]} */ ([]);
-    for (const r of list) { const page = pages.get(r.url) || '', text = page && !page.startsWith('pdf ') ? check.part(page, r) : ''; if (!text) await close(r); else if (shut.has(r.id)) { await mench.takeBack(q, site.id, me.id, [shut.get(r.id).id]); shut.delete(r.id); } if (text || opens) parts.push({ r, text }); }
+    for (const r of list) { const page = pages.get(r.url) || '', text = page && !page.startsWith('pdf ') ? check.passages(page, r, MOST.shown) : ''; if (!text) await close(r); else if (shut.has(r.id)) { await mench.takeBack(q, site.id, me.id, [shut.get(r.id).id]); shut.delete(r.id); } if (text || opens) parts.push({ r, text }); }
     const types = await pub.types(q), reply = types.byId.get(ANSWERS[0]), mark = reply ? (reply.prefix || '') + reply.sign : '', [about] = await mench.entities(q, { id: its }, 'handle'), rows = /** @type {any[]} */ ([]), trouble = []; let cost = 0, by = '';
     const ask = async some => {
       const open = !some[0].text, rules = some.map(x => x.r); let said = /** @type {any[] | null} */ (null);
       try {
-        const made = await ai.aside(site, me, { app: model.app.handle, model: model.model || '', title: Sx('SayTheLawBesideItsOfficialPages95xp', "The law beside its official pages: {}", [...new Set(rules.map(r => r.where))].join(', ')), system: skill(HOW, { day, opens: open }), text: some.map(x => shown(x.r, x.text)).join('\n\n'), web: open ? { searches: 1, reads: MOST.pages } : null, may: () => true, refs: [about.handle], limits: [';@' + me.id], more: mark ? [mark + loop.hashtag] : [],
+        const made = await ai.aside(site, me, { app: model.app.handle, model: model.model || '', title: Sx('SayTheLawBesideItsOfficialPages95xp', "The law beside its official pages: {}", [...new Set(rules.map(r => r.where))].join(', ')), system: skill(HOW, { day, opens: open }), text: some.map(x => shown(x.r, x.text)).join('\n\n'), web: open ? { searches: 1, reads: MOST.pages } : null, may: () => true, by: loop.intent, refs: [about.handle], limits: [';@' + me.id], more: mark ? [mark + loop.hashtag] : [],
           reshape: answer => { said = rowsOf(answer, rules); return said ? said.map(x => '#' + x.r.hashtag + ' ' + (x.same ? Sx('SaySaysWhatItsPageSays6vky', "says what its page says") : x.other ? x.other : Sx('SayWasNotRead1bwn', "was not read: {}", x.unread))).join('\n') : ''; } });
         const [u] = await mench.entities(q, { named: made.by.handle }, 'id'), who = N(u.id); cost += N(made.cost) || 0; by = made.by.name || made.by.handle;
         for (const x of said || []) {
