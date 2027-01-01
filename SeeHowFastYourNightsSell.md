@@ -9,10 +9,10 @@ Pace Report says how much of the last 30, the next 30 and the next 90 nights of 
 - Calendar shows every night of the next three months, in blue where it is ahead and in amber where it is behind. Choose one listing to see what each night costs.
 - Pickup shows what was booked and what was cancelled in the last 7, 14 or 30 days: day by day, by month and by channel.
 - Suggestions says what to change for each listing, and why: the base price, the minimum, the open nights of this week, the nights between two stays.
-- A change is shown as it would be before it is sent, and only an administrator sends one to PriceLabs.
+- A change is shown as it would be before it is sent, and only whoever was given it, as Superpowers says, sends one to PriceLabs.
 - Set a suggestion aside, and it stays away for a month.
 
-It is a tab of Financials, for whoever connected the listings and whoever runs a project they are shared with.
+It is a tab of Financials, for whoever connected the listings, whoever runs a project they are shared with, and members who were given that, as Superpowers says.
 
 - @Reservations how many nights are booked, beside the same day last year
 - @PriceLabs what homes nearby do, and the price of each night

@@ -1,6 +1,6 @@
 # Ask for answers, and read them all in one sheet
 
-A step can ask its reader for something, by referencing one of these.
+A step can ask its reader for something, by referencing one of these. Making a form is for members who were given it, as Superpowers says.
 
 @HumanReplies:
 

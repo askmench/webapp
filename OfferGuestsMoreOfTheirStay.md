@@ -2,7 +2,7 @@
 
 Upsells, a tab of Reservations, finds the stays that could have more, and lets their guests ask for it.
 
-- Four things can be offered: an early check-in, a late checkout, the few free nights beside a stay that nobody else could book, and a longer stay. Whoever runs the project turns each one on and says what it costs.
+- Four things can be offered: an early check-in, a late checkout, the few free nights beside a stay that nobody else could book, and a longer stay. Whoever runs the project, or was given it, as Superpowers says, turns each one on, says what it costs, and says yes or no to who asks.
 - Add whatever else you offer, in your own words: a crib, a place to park, a ride from the airport. Say what it costs, for the whole stay or for each night, and which homes it is for.
 - Each of the four is offered only where the calendar has room for it: no other guest, and no block, on any listing of the same home.
 - Guests ask for it on the page of their stay (Guest Stay). Genie AI knows what is possible for the guest it answers. And you can copy the offer as a message and send it yourself.

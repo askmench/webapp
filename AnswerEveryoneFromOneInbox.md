@@ -11,7 +11,7 @@ Messages holds one conversation for each person, group, AI model, agent, project
 - So are the agents. Write to one as you would to a person: it goes on from what you said last, says what it found, and what it would change waits there for your yes.
 - Choose a project under Filters and you see what belongs to it: its group and those of the projects under it, the people in them, and the guests of its connections.
 - A chat with members is made of intents nobody else can open. Name an AI model there, and it answers in the chat.
-- A conversation of a connection shows once you let Mench read it. Let Mench write too, and your answer goes out through the service itself, the way the other side last wrote.
+- A conversation of a connection shows once you let Mench read it. Let Mench write too, and your answer goes out through the service itself, the way the other side last wrote. Writing to a guest or calling one is for whoever made the connection, whoever runs a project it is shared with, and members who were given it, as Superpowers says. Everybody else in the project reads it, without the phone and the email of the guest.
 - A guest's conversation shows the booking too: made, moved or called off, the check-in, the check-out and the review.
 - Press the list beside a message to make a task of it. A green one says that it became one, and opens it.
 - Messages opens on Pending, which is what asks for you: a guest or a member who spoke last, a task you were given, a review. It goes to Done once you answer it, or say it is done, and to Snoozed until the time you choose. What waits is said by rules, each an intent an administrator can change: https://mench.com/CallThingsLateByTheseRules. You can mark it unread again, flag it, star it, or give it to somebody.

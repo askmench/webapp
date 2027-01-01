@@ -6,7 +6,7 @@ For the homes you rent from a landlord: the rent, the hydro, the deposit, how to
 - Each is one line: what it costs on the left, and on the right the last six months, with what a month left on average at the end. The last line adds them all up. Rest on a month to see how it was worked out: at first the income, less the rent, less the hydro. That is a line of a skill that stands over the page. Whoever may change it there, such as to take off 40 for each stay, changes every month that is shown.
 - A landlord you tied to a home in People stands on its line, and a press on their name says how to reach them. Whoever you wrote there yourself comes into Landlords with one press.
 - The income of a month is the owner's payout of every confirmed reservation that checks in that month.
-- Only whoever made the connection, and whoever runs a project it is shared with, sees any of this and changes it.
+- Only whoever made the connection, whoever runs a project it is shared with, and members who were given that, as Superpowers says, see any of this or change it.
 
 - @Reservations what each home took in
 - @Listings the homes, and which of them are rented from a landlord

@@ -8,8 +8,8 @@ Genie AI reads a guest's message and writes the answer, from the skills of your 
 - What guests want is a list of its own, from the broad to the precise, and beside each stands what Genie AI does about it: the skill of your project that answers it. Write one, or choose one you have. The nearest answers: one for the listing, then one for its building, then one for the whole project.
 - A skill can say a fact by its name, such as what a load of laundry costs: as it stands on the listing, or else on the whole project. Where nobody said it, the answer waits for you.
 - What a guest is told depends on who they are: anyone who asks, a guest with a confirmed reservation, or one whose stay is near. You decide which fact each of them may know, in @GenieMayTell.
-- Answers wait for you: change one, send it, or set it aside.
-- Whoever runs the project can let Genie AI send by itself, above how sure it has to be. Where anything is left for a person, it waits.
+- Answers wait for whoever may write to guests: change one, send it, or set it aside.
+- Whoever runs the project, or was given it, as Superpowers says, can let Genie AI send by itself, above how sure it has to be. Where anything is left for a person, it waits.
 - Try it in the chat: pick a home and a stay, and write as a guest would.
 - It never marks a conversation as done. Only a person does.
 

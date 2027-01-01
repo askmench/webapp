@@ -6,7 +6,7 @@ What you connect stays yours: your account, your key, and your say in what Mench
 
 ## Connect a service, and decide what Mench may do there
 
-Connectors, in Marketplace, holds every service Mench can be connected to, by kind: booking systems, pricing, messages, email and calendars, payments, code and more. Open one to add a connection, an entity you give a name, and to see the ones you have. Adding one is for members who were given it, as Superpowers says. AI models are connected by everybody, each with a key of their own.
+Connectors, in Marketplace, holds every service Mench can be connected to, by kind: booking systems, pricing, messages, email and calendars, payments, code and more. Open one to add a connection, an entity you give a name, and to see the ones you have. Adding one is for members who were given it, as Superpowers says. AI models are connected by members who were given that, as Superpowers says, each with a key of their own.
 
 - For each kind of thing it holds, you say what Mench may do: nothing, read, or read and write. Connecting by itself changes nothing at the service.
 - Each of them can be connected. One that nobody connected before takes 10 to 15 minutes: an AI model of yours finds out how it is asked, on your own key, it is tried with what you pasted, and you are emailed once it is connected. Where you have connected none, one of somebody who lets theirs do this for others is asked, at no cost to you.
@@ -287,7 +287,7 @@ Connect an agent that runs somewhere else and speaks the Agent2Agent protocol. N
 
 What the site does with entities and intents, a program of yours can do too.
 
-- Make a key that reads, or one that reads and writes. It is shown once.
+- Make a key that reads, or one that reads and writes. It is shown once. Making one is for members who were given it, as Superpowers says.
 - The page lists every endpoint with a real example. /api.md and /openapi.json say the same to a program or an AI model.
 - A key does what its member may do, and never more. Removing something is asked twice.
 - Reading what is open to everyone needs no key.
@@ -299,7 +299,7 @@ What the site does with entities and intents, a program of yours can do too.
 
 Your own software can ask Genie AI what a guest wants, and get back an answer to send.
 
-- Make a key in API that may read and write, and give it to whoever writes your app.
+- Make a key in API that may read and write, and give it to whoever writes your app. Making one is for members who were given it, as Superpowers says.
 - The app sends what the guest wrote, and what it knows of the home and the stay. Where Mench holds the listing or the reservation, its name or its confirmation code is enough.
 - It gets back what the guest wants, an answer written from the skills of your project, how sure Genie AI is, and the tasks the message makes, such as a repair.
 - Nothing is sent to the guest. Your app decides whether the answer goes out, or a person reads it first.

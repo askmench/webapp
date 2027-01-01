@@ -23,7 +23,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - Give a task to an agent as you would to a person: choose it where you choose who does it. It begins at once, or once the steps under it are done, and answers beneath the task. When all of it is done it finishes the task itself. Where it needs something first, it says what and from whom: reply, and it goes on.
 - Work that takes days needs one yes. Tell an agent what you want to reach, and it proposes the whole of it: every task, who or which agent does it, by when, and what comes after what. Each agent begins when its turn comes, people are reminded as often as you choose, and you are told when it is done.
 - To ask somebody what is to be done, write @YesOrNo on a line of its own in the task you give them. Each of its steps then has a Yes and a No, and the task opens on the ones that wait for an answer. A No takes the step out of the way.
-- Whoever has a task does the work of it: they go through its checklist, set its status, say when it is due, and can leave it. What it says, what it pays, how long it should take, who reads it and who has it are changed by whoever wrote it, by whoever it names as its administrator with _@ before their name, and by whoever runs its project or a project above that one. Nobody else takes a task from somebody who has it.
+- Whoever has a task does the work of it: they go through its checklist, set its status, say when it is due, and can leave it. What it says, what it pays, how long it should take, who reads it and who has it are changed by whoever wrote it, by whoever it names as its administrator with _@ before their name, and by whoever runs its project or a project above that one. Members who were given it, as Superpowers says, give the tasks of the projects they are in to others, put them away, or correct the time on them, each of these by itself. Nobody else takes a task from somebody who has it.
 - When the last one who had a task leaves it, everyone in its project is told in Messages, and one press takes it. On a site with an agent that welcomes you, that agent tells them by email and on their phone too, and again when a task nobody took starts soon.
 - A task you write in a project is kept to that project, unless you open its lock for everyone. One in no project is open until you shut the lock: then only you, administrators and the people it names can read it.
 - Ask Until It Is Done, among the three dots of a task, begins a loop that asks whoever has it how far it is, as often as you choose. It stops by itself once the task is done.
@@ -220,7 +220,7 @@ Every date on your intents and your tasks, in one calendar. Nothing is written t
 
 A loop is an intent that references @Loops and says when to run: every hour, every weekday at five, on the first of a month.
 
-- Press Add among the loops of Marketplace, say in your own words what is to be done, and choose how often. An AI model of yours can write it out for you.
+- Press Add among the loops of Marketplace, say in your own words what is to be done, and choose how often. An AI model of yours can write it out for you. Starting a loop is for members who were given it, as Superpowers says.
 - When its time comes, the AI models it names answer it anew, the connections it names are brought up to date, and the other work it names is done.
 - Every run leaves a line: what it found or changed, that there was nothing new, or what went wrong.
 - Some loops do not wait for a time. Choose When something happens, and one runs each time a guest writes, a task changes or a lead comes in: your AI model is asked then, and told exactly what happened. The one that keeps the cleanings in step follows a changed reservation within a minute.
@@ -263,6 +263,7 @@ The entities and intents you made, the newest first. The ten latest stand at the
 An intent that references @Start is a form, and the tree it leads to is its questions, one intent a step.
 
 - A step can ask for one choice or several, words, a number, a day with a time or without, a web address, a file or a signature. Or for one of a list, such as your listings, and for several of it.
+- Making a form is for members who were given it, as Superpowers says. Everybody fills one in.
 - What somebody picks decides what comes next.
 - The page of a form shows its steps, what each one asks, which are required, and how far you have come.
 - A step can say with +@ what its answer is added to: a 3 at the step of the paper towels is said of that entity. The forms of the apps say so too: what an expense cost, whom a task is for. Where each of these goes stands on Mench, under @WhereAnswersGo. So an administrator can write another tree for the same app, in other words and another order, and its answers arrive where they should.

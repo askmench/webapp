@@ -68,7 +68,7 @@ An intent is plain text. Its first line is its title and says what the intent is
 
 ### Name anyone and anything with an @
 
-An entity is whoever or whatever can be named: a person, a project, a company, a place, a website, an app, an AI model, a language, a photo, even a field such as Email. Each has one handle, a picture and a page of its own. Press a handle wherever you see one, and that page opens.
+An entity is whoever or whatever can be named: a person, a project, a company, a place, a website, an app, an AI model, a language, a photo, even a field such as Email. Each has one handle, a picture and a page of its own. Making one is for members who were given it, as Superpowers says. Press a handle wherever you see one, and that page opens.
 
 #NameAnyoneAndAnything @Entities
 
@@ -327,7 +327,7 @@ Model Arena shows the answers to one intent side by side, with the names hidden 
 
 ### Let AI models work together
 
-An AI Team shares the work out: each intent that yours leads to goes to one model, and one model draws the answers together. An AI Workflow does those intents as steps, in order, and a step can do more than ask: it makes a task, sends a message, changes a value, or waits until you say yes. An agent does one kind of work for whoever asks it, with the apps, the skills and the other agents its own intents name. Apps lists them in groups: write to one in Messages, as you would to a person. What it would change waits for your yes. Make one of your own, with a name, a job, the AI model that answers as it and a notebook it keeps. It can answer a WhatsApp number of yours as well.
+An AI Team shares the work out: each intent that yours leads to goes to one model, and one model draws the answers together. An AI Workflow does those intents as steps, in order, and a step can do more than ask: it makes a task, sends a message, changes a value, or waits until you say yes. An agent does one kind of work for whoever asks it, with the apps, the skills and the other agents its own intents name. Apps lists them in groups: write to one in Messages, as you would to a person. What it would change waits for your yes. Members who were given it, as Superpowers says, make one of their own, with a name, a job, the AI model that answers as it and a notebook it keeps. It can answer a WhatsApp number of yours as well.
 An AI Job is for work too long for one answer. One model plans it in steps, you say yes and the most it may cost, and it does them one after the other. Stop it when you like, or say a word to it on the way.
 
 #LetAIModelsWorkTogether @Agents
@@ -421,8 +421,8 @@ Ask one model, several, a team of them, or an agent of your own. All are told th
 - **All Model Versions** (@AllModelVersions): Reference it in an intent and every version of every AI model you have connected answers, each as a reply of its own, so you can compare them. @TopModels asks only the latest version of each.
 - **AI Team** (@AITeam): Each intent this one leads to is a part: one AI answers each, and one draws them together.
 - **AI Workflow** (@AIWorkflow): The intents this one leads to are steps, done in order.
-- **Loops** (@Loops): Intents that run again and again. Reference @Loops on a line of its own, followed by when to run as five cron fields in UTC (minute, hour, day of month, month, day of week): @Loops 0 9 * * * runs every day at 9:00. Each time, the AI models the intent references answer it afresh, shown the whole tree it starts, on its writer's own keys. In place of a time, reference what starts it on a line of its own, such as @WhenAGuestWrites: the AI models are asked each time that happens, and told exactly what did. A loop is in place from the moment it is written: edit it to change what it does or when, or pause it on its own page. Those that Mench keeps for itself say a number of seconds instead.
-- **Agents** (@Agents): An agent does one kind of work for whoever asks it, with the apps, the connectors and the skills its own intents name, and asks other agents. Write to one in Messages, or reference it in an intent or a loop: an AI model of yours answers as it, and opens what you may open. What it would change waits for your yes. Make one of your own, say what it is for, and choose what it may use and spend.
+- **Loops** (@Loops): Intents that run again and again. Reference @Loops on a line of its own, followed by when to run as five cron fields in UTC (minute, hour, day of month, month, day of week): @Loops 0 9 * * * runs every day at 9:00. Each time, the AI models the intent references answer it afresh, shown the whole tree it starts, on its writer's own keys. In place of a time, reference what starts it on a line of its own, such as @WhenAGuestWrites: the AI models are asked each time that happens, and told exactly what did. Starting one is for members who were given it, as Superpowers says. A loop is in place from the moment it is written: edit it to change what it does or when, or pause it on its own page. Those that Mench keeps for itself say a number of seconds instead.
+- **Agents** (@Agents): An agent does one kind of work for whoever asks it, with the apps, the connectors and the skills its own intents name, and asks other agents. Write to one in Messages, or reference it in an intent or a loop: an AI model of yours answers as it, and opens what you may open. What it would change waits for your yes. Members who were given it, as Superpowers says, make one of their own, say what it is for, and choose what it may use and spend.
 - **Agent and Loop Notebooks** (@AgentAndLoopNotebooks): An agent or a loop can keep a notebook between its runs: what it did, what it learned, what is pending. Each answer it writes starts from the notebook and hands it back as it should stand. You can read, rewrite or clear it. A loop that references an agent uses the agent's.
 
 #UseYourContextWithAnyAIModel
@@ -446,7 +446,7 @@ With your projects, with the AI agents you use elsewhere, or with everyone. You 
 
 @ContextShare:
 
-- **API** (@API): Read and write Mench from your own code. Make a key, send it with a request, and everything the site does with entities and intents is yours to do: this page lists every endpoint, and /api.md says the same to any AI or bot.
+- **API** (@API): Read and write Mench from your own code. Make a key, send it with a request, and everything the site does with entities and intents is yours to do: this page lists every endpoint, and /api.md says the same to any AI or bot. Making a key is for members who were given it, as Superpowers says.
 - **Project Context** (@ProjectContext): What everybody who works in a project builds of it together: an intent that references it, or is kept to it, is told to the AI models of every member who asks about it, by the same limits that say who reads it.
 - **Context Server** (@ContextServer): Claude, ChatGPT and other AI models you connect from outside Mench are given the context of whatever they name, as an AI model on Mench is told it. Of what is not open to everyone they are given only what you turn on: your own intents, a project, a line for each of your connections, for every app or for one of them. A line they send back waits until you say yes.
 - **Share Results** (@ShareResults): Share a chat, an answer or a whole run with only you, a project, named people, whoever has its link or everyone, with or without the context behind it. A link opens it to somebody with no account until you take it back, and any copy can be kept as a Word file or a PDF. What you share is a copy of your own: what it was made from stays as it was, and a shared copy never carries private context or words somebody else wrote for a few.
@@ -462,7 +462,7 @@ Four things guide an AI model, and anything on Mench can have them: an agent, a 
 - A skill says how something is done.
 - A loop says when it is done by itself.
 
-Each is an intent. Write it on the page of what it is for, under Context, and every AI model and every agent that deals with it goes by it. Nothing is said twice: what is known of a home stands at that home, and whoever is asked about it is told.
+Each is an intent. Everybody writes goals. Rules, skills and loops are written by members who were given it, as Superpowers says. Write one on the page of what it is for, under Context, and every AI model and every agent that deals with it goes by it. Nothing is said twice: what is known of a home stands at that home, and whoever is asked about it is told.
 
 What others wrote is there to be adopted, with one press and for as long as you like: an agent, or one rule, skill or loop of theirs, for you or for a project you run. Nothing is copied. Change or leave out any part of an agent: yours counts for you, that of your project for the project, and the shared one for everybody else. Only a rule from above always holds.
 
@@ -492,7 +492,7 @@ Drive holds all of it, and its plus adds any of these.
 - **Intents** (@Intents): An intent: one #hashtag, written by one entity. Also the type of every interaction that writes or changes an intent.
 - **Uploads** (@Uploads): The kinds of file that can be uploaded: images, videos, sound, and PDFs as receipts.
 - **Credentials** (@Credentials): Your credentials vault: what you sign in with elsewhere, each one locked in your own browser with a key that only you have. They open in Mench for Chrome, which fills them in where you sign in and brings them over from Apple Passwords, Chrome, LastPass or Bitwarden. For members who were given it, as Superpowers says.
-- **Forms** (@Forms): An intent that references @Start is a form: the tree it leads to, one intent a step, filled in from its first step to its last. Which step comes next follows what you pick, so the form changes with the tree. Open one at this address followed by its hashtag.
+- **Forms** (@Forms): An intent that references @Start is a form: the tree it leads to, one intent a step, filled in from its first step to its last. Which step comes next follows what you pick, so the form changes with the tree. Open one at this address followed by its hashtag. Making one is for members who were given it, as Superpowers says.
 
 #KeepYourFilesInOnePlace
 
@@ -518,7 +518,7 @@ Your invoices then stand in one list: who owes, who is late, and who has paid, a
 
 ### Send an intent to a list, by email or by text
 
-The menu of an intent you wrote sends it to a project you run or a list you made. Before anything goes you see who gets it, who does not and why, and what they will read. Each person gets it once, and can stop hearing from that list with one press. Afterwards the same window names whoever did not get it, and why: a text is followed until it arrives. Where your words say {their_email} or {their_phone}, each reads the one they log in with.
+The menu of an intent you wrote sends it to a project you run or a list you made, once you were given it, as Superpowers says. Before anything goes you see who gets it, who does not and why, and what they will read. Each person gets it once, and can stop hearing from that list with one press. Afterwards the same window names whoever did not get it, and why: a text is followed until it arrives. Where your words say {their_email} or {their_phone}, each reads the one they log in with.
 
 #SendAnIntentToAList
 
@@ -550,7 +550,7 @@ Marketplace holds every app you can open, every service Mench can connect to, ev
 - Each app, connector and agent says how many skills it has, its loops among them, and lists them on its page. Each says whether it only reads, changes something or deletes it, so that an AI model knows which ones to ask you about first.
 - Everything here leads to what it works with, and back. The page of an app names the connectors it reads from, and the skills, loops, goals and agents that work on it. The page of a connector names the apps that work with it.
 - The page of an app says what changed in it, update by update, and @SiteUpdates lists every update of Mench.
-- The button Add, beside the search, is there for one of your own: an agent, a skill, a loop, a goal or a rule. An app and a connector are added by members who were given it, as Superpowers says. Say in your own words what you want, and an AI model you connected writes it out for you to read, to change and to add. What you add is yours at once. Everybody has it once an administrator says yes.
+- The button Add, beside the search, is there for one of your own. Everybody adds a goal. An app, a connector, an agent, a skill, a loop and a rule are added by members who were given it, as Superpowers says. Say in your own words what you want, and an AI model you connected writes it out for you to read, to change and to add. What you add is yours at once. Everybody has it once an administrator says yes.
 - A skill that was written elsewhere, in the open format SKILL.md that Claude and ChatGPT read, comes in by its file or its address. You read it before it is added. Any skill here is taken elsewhere the same way.
 - One line narrows what you look at: to what you use, to what needs you, to what is suggested and waits for a yes, to one category, and to what you type.
 - Hospitality comes first among the categories, in every tab: whatever helps to run a hotel, a motel, a vacation rental, a campground or a long stay.
@@ -566,7 +566,7 @@ These apps are open to you here, and #SeeWhatEachAppDoes says in full what each 
 - **Alberta Short-Term Rental Law** (@AlbertaRentalLaw): The law of short-term rentals in Alberta: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **Alerts** (@Alerts): Who hears of what, and how: a booking nobody paid for, a payout that is late, a rating that falls, a guest who needs somebody, an answer that waits for a yes. By email, on a phone, by text or in Slack, where a yes, a no or other words answer it.
 - **All Model Versions** (@AllModelVersions): Reference it in an intent and every version of every AI model you have connected answers, each as a reply of its own, so you can compare them. @TopModels asks only the latest version of each.
-- **API** (@API): Read and write Mench from your own code. Make a key, send it with a request, and everything the site does with entities and intents is yours to do: this page lists every endpoint, and /api.md says the same to any AI or bot.
+- **API** (@API): Read and write Mench from your own code. Make a key, send it with a request, and everything the site does with entities and intents is yours to do: this page lists every endpoint, and /api.md says the same to any AI or bot. Making a key is for members who were given it, as Superpowers says.
 - **Arizona Short-Term Rental Law** (@ArizonaRentalLaw): The law of short-term rentals in Arizona: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **Arkansas Short-Term Rental Law** (@ArkansasRentalLaw): The law of short-term rentals in Arkansas: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **At Work** (@AtWork): What waits for your word, what is being done for you, what did not work and what is done: questions to AI models, loops, connections, and people who wait for you.
@@ -592,7 +592,7 @@ These apps are open to you here, and #SeeWhatEachAppDoes says in full what each 
 - **Financials** (@Financials): The money of your homes in one place, a tab for each part of it: what your reservations are still to bring in and when it is due, beside the money that arrived, the pace of your reservations, the expenses and the payroll of your projects, the homes you rent from a landlord, and what Genie costs.
 - **Florida Short-Term Rental Law** (@FloridaRentalLaw): The law of short-term rentals in Florida: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **Fork** (@fork): Start a Mench of your own, on your own database and your own copy of the code: the open code on GitHub, and one file with the basic entities every Mench needs, with their ids and names as they are here. No member, no private value and nothing a member wrote for themself comes with it. Open to everyone.
-- **Forms** (@Forms): An intent that references @Start is a form: the tree it leads to, one intent a step, filled in from its first step to its last. Which step comes next follows what you pick, so the form changes with the tree. Open one at this address followed by its hashtag.
+- **Forms** (@Forms): An intent that references @Start is a form: the tree it leads to, one intent a step, filled in from its first step to its last. Which step comes next follows what you pick, so the form changes with the tree. Open one at this address followed by its hashtag. Making one is for members who were given it, as Superpowers says.
 - **Genie AI** (@GenieAI): The hospitality assistant of the properties Genie is on for. Chat with it about a property or a stay, as a guest would: it answers from your project's skills and from what your connections hold about the property and the reservation. It reads each new guest message about those properties, matches it to a skill and drafts the answer; a message it cannot match with confidence stays pending for a person. It answers with your own AI model and key.
 - **Genie Home** (@GenieHome): The home page of Talk To Genie: what a guest can ask and every step until it is finished, everything Genie runs, what it connects to, what it costs, and where a company starts. All it says is one tree of intents, and a site placed under this wears it as its home page.
 - **Genie Law** (@GenieLaw): The law of short-term rentals in the USA and Canada, rule by rule. Ask it a question, look up a country, a state, a province or a city, or compare places. Each rule names the section it stands on, who enforces it and when it was last read. It is information, not legal advice.
@@ -771,7 +771,7 @@ These are the shelves. Many apps are connected by signing in at the app itself, 
 - **Validation & Utilities** (@UtilityConnectors): Checking phone numbers, addresses and tax numbers, short links, QR codes and other small jobs.
 - **Energy, Climate & Devices** (@EnergyConnectors): Power, emissions, trees and connected devices.
 - **Languages & Translation** (@LanguageConnectors): Translating an app, a page or a phrase, and dictionaries.
-- **AI Models** (@AIConnectors): What answers and works for you: every AI model Mench lists, connected with a key of your own, and the programs that bring Mench into their own app, such as Claude Code. Connect each as many times as you like, one key each: the first that works answers an intent that references it, and the next answers when a key is refused.
+- **AI Models** (@AIConnectors): What answers and works for you: every AI model Mench lists, connected with a key of your own, and the programs that bring Mench into their own app, such as Claude Code. Connecting one is for members who were given it, as Superpowers says. Connect each as many times as you like, one key each: the first that works answers an intent that references it, and the next answers when a key is refused.
 
 #ConnectWhatYouUse
 
@@ -1310,7 +1310,7 @@ Mench has no central owner and no profit motive. Nothing is advertised to you, n
 
 ### Pay only for the AI you use
 
-Reading, writing, following, forms and search need nothing but an account. You need a key only to ask an AI model, to have one translate, or to have one make pictures and video, and you pay its maker. Some agents need none, since somebody else pays for what they answer. So Mench never has to sell your attention.
+Reading, writing, following, forms and search need nothing but an account. You need a key only to ask an AI model, to have one translate, or to have one make pictures and video, and you pay its maker. Some agents need none, since somebody else pays for what they answer to whoever was given that. So Mench never has to sell your attention.
 
 #PayOnlyForTheAIYouUse @AIConnectors
 

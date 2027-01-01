@@ -180,7 +180,7 @@ Your email and your phone number are shown to you and to the site's administrato
 
 ### Know who may change what
 
-You change what you wrote, and an entity you made. Where somebody else may change an intent of yours, Messages tells you that they changed, archived or removed it. Administrators are named on Mench, not in a setting: they hold the Superpower of Ideation, and lose its rights the moment it is taken back. A loop, an AI agent and a key may do no more than the member they act for. What only some members may do, such as merging two entities, is a key action. An administrator gives a member a superpower, which is for one thing and holds the actions that belong to it, or one action by itself, and Superpowers shows them all with who has each. Removing asks twice.
+You change what you wrote, and an entity you made. Where somebody else may change an intent of yours, Messages tells you that they changed, archived or removed it. Administrators are named on Mench, not in a setting: they hold the Superpower of Ideation, and lose its rights the moment it is taken back. A loop, an AI agent and a key may do no more than the member they act for. What only some members may do, such as merging two entities, is a key action. An administrator gives a member a superpower, which is for one thing and holds the actions that belong to it, or one action by itself, and Superpowers shows them all with who has each. One for the work of a project holds in the projects its holder is in. Removing asks twice.
 
 #KnowWhoMayChangeWhat @SuperpowerOfIdeation @Superpowers
 
@@ -207,7 +207,7 @@ The address of an entity with .md after it: what it is, what is linked to it and
 
 ### Read and write from your own code
 
-Make a key in API and send it with each request. /api.md says how an intent is written and lists every endpoint with an example, /openapi.json says the same to tools, and the API answers at /api/v1.
+Make a key in API and send it with each request. Making one is for members who were given it, as Superpowers says. /api.md says how an intent is written and lists every endpoint with an example, /openapi.json says the same to tools, and the API answers at /api/v1.
 An AI agent connects at /mcp and works as you, with no more than you may do. Other agents call this site at /a2a.
 
 #WriteFromYourOwnCode @API
@@ -218,6 +218,7 @@ There are two ways to use an AI agent with Mench, and you can use both.
 With partial access the agent comes to Mench. You give Mench a key of your own from the agent's maker, and the agent answers the intents where you reference it. It is shown that intent and what on Mench bears on it, and nothing of your chats with it elsewhere.
 With full access Mench goes to the agent. You add Mench as a connector inside the agent's own app. You talk to the agent there, where it remembers every chat you had with it, and it searches, reads and writes Mench as you.
 An agent such as Claude Code can also work here in your own browser. What it writes there is yours, and the history names that agent as the app it was done through.
+Each of these two is for members who were given it, as Superpowers says.
 The steps for each agent are in the replies to this intent, and on Context Server, which says by itself when one works.
 
 #ConnectAnAIAgent @PartialAccess @FullAccess

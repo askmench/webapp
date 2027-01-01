@@ -2,7 +2,7 @@
 
 A rule is one sentence that always holds, whatever else an AI model is told: never promise a refund, always answer in the language somebody writes in. Marketplace lists them under Rules.
 
-- Press Add there, or + beside Rules on the page of what it is for: an agent, a project, a home, a city, or yourself.
+- Press Add there, or + beside Rules on the page of what it is for: an agent, a project, a home, a city, or yourself. Writing one is for members who were given it, as Superpowers says, and, for a project, for whoever runs it.
 - One that names nothing else holds for whatever you ask.
 - One that whoever runs a project keeps to it holds for everybody in that project, in what they ask there.
 - One of an agent holds for everybody who asks it, where whoever made the agent wrote it.

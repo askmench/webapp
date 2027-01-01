@@ -19,7 +19,7 @@ Payout Monitor shows what your reservations are still to bring in, the past ones
 - A loop that references @PayoutTasks keeps one task for each channel whose payouts are overdue: it names them, is brought up to date each time the loop runs, and is finished once nothing is overdue any more. Payout Monitor links to those tasks.
 - A loop that references @DisputeTasks makes a task of each payment somebody disputes at their bank: why, which reservation it was for, and by when Stripe has to have your answer. The task then says how the bank decided. Payout Monitor begins such a loop for you once Stripe is connected.
 - The number beside it is how many payouts are overdue, and Today says the same.
-- Your transactions are shown to you and to whoever runs a project the connection is shared with, and to nobody else.
+- Your transactions are shown to you, to whoever runs a project the connection is shared with, and to members who were given to see what homes earn, as Superpowers says. Those change nothing here. Nobody else sees them.
 
 - @Reservations what each stay is to bring
 - @Plaid what came into the bank

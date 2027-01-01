@@ -1,6 +1,6 @@
 # See what Genie costs, and pay it
 
-What each company Genie works for owes, its cards, its invoices, and what was paid. Whoever runs the company sees it, and nobody else who works there. It is a tab of Financials.
+What each company Genie works for owes, its cards, its invoices, and what was paid. Whoever runs the company sees it and pays it, and so do members who were given it, as Superpowers says. Nobody else who works there does. It is a tab of Financials.
 
 - The fee is a share of what the stays of a listing earned, for the part of the month Genie was on. How it is worked out is a skill that stands over the page, a line for each step: whoever may change it there changes every month that is not over yet.
 - Three months stand side by side: the last one, which is final, this one, and the next as far as it is booked.

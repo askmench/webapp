@@ -37,7 +37,7 @@ Every AI model in one table: who makes it, how long it has been out, what it cos
 Reference @TopModels in an intent, and the latest model of every maker you connected answers, each in a reply of its own.
 
 - Its page shows every AI model Mench knows how to ask, which ones you have connected, and which ones have Mench inside.
-- There are two ways to connect one. Give Mench a key, and the model answers your intents here. Or add Mench inside the program you talk with one in, such as Claude or ChatGPT, and it searches, reads and writes here as you.
+- There are two ways to connect one. Give Mench a key, and the model answers your intents here. Or add Mench inside the program you talk with one in, such as Claude or ChatGPT, and it searches, reads and writes here as you. Each of the two is for members who were given it, as Superpowers says.
 - A program that asks to come in says who it is and what it may do, and you say yes or no. You can shut it out again at any time.
 
 #AskTheNewestOfEveryMaker
@@ -76,7 +76,7 @@ An agent does one kind of work for whoever asks it: it answers your guests, plan
 - Some can do their work again and again: start a loop on its page with one press, and what it finds comes in Messages.
 - Choose which of your connections it may use, and the most it may cost in 30 days.
 - Where you connected no AI model, one that somebody shared with a project of yours answers you. Whoever shares it pays for it, and can read what you asked and what it said.
-- Some agents need no AI model of yours at all, since somebody else pays for what they answer. Their page says who, who can then read what you asked and what it said, and how many answers you get a day. Choose a model of your own for one, and nobody else pays or reads.
+- Some agents need no AI model of yours at all, since somebody else pays for what they answer. They answer members who were given that, as Superpowers says. Everybody else asks them with an AI model of their own. Their page says who, who can then read what you asked and what it said, and how many answers you get a day. Choose a model of your own for one, and nobody else pays or reads.
 - New here? Tell Genie about your business. It asks a few questions, one at a time, and then proposes the agents, goals, rules, skills and loops that fit, for you to say yes or no to.
 - A site may have an agent that welcomes: whoever logs in there for the first time finds a message of it in Messages. Which one it is, is chosen in the Website Settings of the site.
 
@@ -135,7 +135,7 @@ An AI model you talk with outside Mench, in Claude or ChatGPT for example, can a
 
 - It is given what everyone may read. Of the rest it is given only what you turned on here: what you keep to yourself, a project of yours, or which services you connected. Each program that asks can have settings of its own.
 - It can send back a line to remember. That line waits here for your yes, and until then it is told to nobody.
-- The steps to connect each of them are here, and the page says by itself when one works.
+- The steps to connect each of them are here, and the page says by itself when one works. Connecting one is for members who were given it, as Superpowers says.
 - Try It shows what would be given for some words, and sends nothing anywhere.
 - One press hands you all of your context as one file, which any AI model reads.
 - What your guardrails hide stays hidden, and so does what a connection brought in.

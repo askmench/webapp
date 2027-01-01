@@ -7,7 +7,7 @@ Four things guide an AI model, and anything on Mench can have them: an agent, a 
 - A skill says how something is done.
 - A loop says when it is done by itself.
 
-Each is an intent. Write it on the page of what it is for, under Context, and every AI model and every agent that deals with it goes by it. Nothing is said twice: what is known of a home stands at that home, and whoever is asked about it is told.
+Each is an intent. Everybody writes goals. Rules, skills and loops are written by members who were given it, as Superpowers says. Write one on the page of what it is for, under Context, and every AI model and every agent that deals with it goes by it. Nothing is said twice: what is known of a home stands at that home, and whoever is asked about it is told.
 
 What others wrote is there to be adopted, with one press and for as long as you like: an agent, or one rule, skill or loop of theirs, for you or for a project you run. Nothing is copied. Change or leave out any part of an agent: yours counts for you, that of your project for the project, and the shared one for everybody else. Only a rule from above always holds.
 

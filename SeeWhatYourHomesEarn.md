@@ -9,6 +9,6 @@ Income, how full your homes are beside the goal you set for them, what a night i
 - What became of its payouts stands under its numbers: what is paid, what is overdue, what is due now and what is not due yet, by the payment policy of your project. Press one, and Payout Monitor opens on those reservations.
 - A month that is not over stands beside what was booked of the same month by the same day last year.
 - A home that is listed twice counts once. Each currency stands on its own, and all of it together is estimated in US dollars at the average rate of the day.
-- It is for whoever connected the listings, and whoever runs a project they are shared with.
+- It is for whoever connected the listings, whoever runs a project they are shared with, and members who were given that, as Superpowers says.
 
 #SeeWhatYourHomesEarn @MonthlyReport

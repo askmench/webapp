@@ -20,7 +20,7 @@ Drive holds all of it, and its plus adds any of these.
 - **Intents** (@Intents): An intent: one #hashtag, written by one entity. Also the type of every interaction that writes or changes an intent.
 - **Uploads** (@Uploads): The kinds of file that can be uploaded: images, videos, sound, and PDFs as receipts.
 - **Credentials** (@Credentials): Your credentials vault: what you sign in with elsewhere, each one locked in your own browser with a key that only you have. They open in Mench for Chrome, which fills them in where you sign in and brings them over from Apple Passwords, Chrome, LastPass or Bitwarden. For members who were given it, as Superpowers says.
-- **Forms** (@Forms): An intent that references @Start is a form: the tree it leads to, one intent a step, filled in from its first step to its last. Which step comes next follows what you pick, so the form changes with the tree. Open one at this address followed by its hashtag.
+- **Forms** (@Forms): An intent that references @Start is a form: the tree it leads to, one intent a step, filled in from its first step to its last. Which step comes next follows what you pick, so the form changes with the tree. Open one at this address followed by its hashtag. Making one is for members who were given it, as Superpowers says.
 
 #KeepYourFilesInOnePlace
 
@@ -46,7 +46,7 @@ Your invoices then stand in one list: who owes, who is late, and who has paid, a
 
 ## Send an intent to a list, by email or by text
 
-The menu of an intent you wrote sends it to a project you run or a list you made. Before anything goes you see who gets it, who does not and why, and what they will read. Each person gets it once, and can stop hearing from that list with one press. Afterwards the same window names whoever did not get it, and why: a text is followed until it arrives. Where your words say {their_email} or {their_phone}, each reads the one they log in with.
+The menu of an intent you wrote sends it to a project you run or a list you made, once you were given it, as Superpowers says. Before anything goes you see who gets it, who does not and why, and what they will read. Each person gets it once, and can stop hearing from that list with one press. Afterwards the same window names whoever did not get it, and why: a text is followed until it arrives. Where your words say {their_email} or {their_phone}, each reads the one they log in with.
 
 #SendAnIntentToAList
 

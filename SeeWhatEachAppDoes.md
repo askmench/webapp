@@ -19,7 +19,7 @@ New opens over the page you are on: for an intent, for a reply, and to change wh
 - You can leave the @ out. A name that is on Mench, such as Airbnb or Vancouver, becomes a link, and your words stay as you wrote them. Where it could be more than one thing, or somebody would be told of it, you are asked once.
 - The plus adds a photo, a video, a GIF or an emoji, or a link that says more than a name does, such as a limit or an answer.
 - Choose which AI models answer. Under your words, each says how it will: how long, how deep, at what cost, and with which tools.
-- Make it a form, and it asks something of whoever reads it: one choice or several, words, a number, a date, a file, a signature.
+- Make it a form, and it asks something of whoever reads it: one choice or several, words, a number, a date, a file, a signature. Making a form is for members who were given it, as Superpowers says.
 - Never made a tree? #MakeYourFirstTree asks you six short questions and writes one for you.
 - The last button says who can read it: everyone, only you and administrators, or projects of yours, with how many people that comes to. It starts as you last left it, on every device. A reply starts with the readers of the intent it answers.
 - Publish is pressed twice. The first press proposes a hashtag made from the title, and you may type another. The second one publishes.
@@ -64,7 +64,7 @@ Messages holds one conversation for each person, group, AI model, agent, project
 - So are the agents. Write to one as you would to a person: it goes on from what you said last, says what it found, and what it would change waits there for your yes.
 - Choose a project under Filters and you see what belongs to it: its group and those of the projects under it, the people in them, and the guests of its connections.
 - A chat with members is made of intents nobody else can open. Name an AI model there, and it answers in the chat.
-- A conversation of a connection shows once you let Mench read it. Let Mench write too, and your answer goes out through the service itself, the way the other side last wrote.
+- A conversation of a connection shows once you let Mench read it. Let Mench write too, and your answer goes out through the service itself, the way the other side last wrote. Writing to a guest or calling one is for whoever made the connection, whoever runs a project it is shared with, and members who were given it, as Superpowers says. Everybody else in the project reads it, without the phone and the email of the guest.
 - A guest's conversation shows the booking too: made, moved or called off, the check-in, the check-out and the review.
 - Press the list beside a message to make a task of it. A green one says that it became one, and opens it.
 - Messages opens on Pending, which is what asks for you: a guest or a member who spoke last, a task you were given, a review. It goes to Done once you answer it, or say it is done, and to Snoozed until the time you choose. What waits is said by rules, each an intent an administrator can change: https://mench.com/CallThingsLateByTheseRules. You can mark it unread again, flag it, star it, or give it to somebody.
@@ -212,7 +212,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - Give a task to an agent as you would to a person: choose it where you choose who does it. It begins at once, or once the steps under it are done, and answers beneath the task. When all of it is done it finishes the task itself. Where it needs something first, it says what and from whom: reply, and it goes on.
 - Work that takes days needs one yes. Tell an agent what you want to reach, and it proposes the whole of it: every task, who or which agent does it, by when, and what comes after what. Each agent begins when its turn comes, people are reminded as often as you choose, and you are told when it is done.
 - To ask somebody what is to be done, write @YesOrNo on a line of its own in the task you give them. Each of its steps then has a Yes and a No, and the task opens on the ones that wait for an answer. A No takes the step out of the way.
-- Whoever has a task does the work of it: they go through its checklist, set its status, say when it is due, and can leave it. What it says, what it pays, how long it should take, who reads it and who has it are changed by whoever wrote it, by whoever it names as its administrator with _@ before their name, and by whoever runs its project or a project above that one. Nobody else takes a task from somebody who has it.
+- Whoever has a task does the work of it: they go through its checklist, set its status, say when it is due, and can leave it. What it says, what it pays, how long it should take, who reads it and who has it are changed by whoever wrote it, by whoever it names as its administrator with _@ before their name, and by whoever runs its project or a project above that one. Members who were given it, as Superpowers says, give the tasks of the projects they are in to others, put them away, or correct the time on them, each of these by itself. Nobody else takes a task from somebody who has it.
 - When the last one who had a task leaves it, everyone in its project is told in Messages, and one press takes it. On a site with an agent that welcomes you, that agent tells them by email and on their phone too, and again when a task nobody took starts soon.
 - A task you write in a project is kept to that project, unless you open its lock for everyone. One in no project is open until you shut the lock: then only you, administrators and the people it names can read it.
 - Ask Until It Is Done, among the three dots of a task, begins a loop that asks whoever has it how far it is, as often as you choose. It stops by itself once the task is done.
@@ -409,7 +409,7 @@ Every date on your intents and your tasks, in one calendar. Nothing is written t
 
 A loop is an intent that references @Loops and says when to run: every hour, every weekday at five, on the first of a month.
 
-- Press Add among the loops of Marketplace, say in your own words what is to be done, and choose how often. An AI model of yours can write it out for you.
+- Press Add among the loops of Marketplace, say in your own words what is to be done, and choose how often. An AI model of yours can write it out for you. Starting a loop is for members who were given it, as Superpowers says.
 - When its time comes, the AI models it names answer it anew, the connections it names are brought up to date, and the other work it names is done.
 - Every run leaves a line: what it found or changed, that there was nothing new, or what went wrong.
 - Some loops do not wait for a time. Choose When something happens, and one runs each time a guest writes, a task changes or a lead comes in: your AI model is asked then, and told exactly what happened. The one that keeps the cleanings in step follows a changed reservation within a minute.
@@ -452,6 +452,7 @@ The entities and intents you made, the newest first. The ten latest stand at the
 An intent that references @Start is a form, and the tree it leads to is its questions, one intent a step.
 
 - A step can ask for one choice or several, words, a number, a day with a time or without, a web address, a file or a signature. Or for one of a list, such as your listings, and for several of it.
+- Making a form is for members who were given it, as Superpowers says. Everybody fills one in.
 - What somebody picks decides what comes next.
 - The page of a form shows its steps, what each one asks, which are required, and how far you have come.
 - A step can say with +@ what its answer is added to: a 3 at the step of the paper towels is said of that entity. The forms of the apps say so too: what an expense cost, whom a task is for. Where each of these goes stands on Mench, under @WhereAnswersGo. So an administrator can write another tree for the same app, in other words and another order, and its answers arrive where they should.
@@ -599,7 +600,7 @@ Every AI model in one table: who makes it, how long it has been out, what it cos
 Reference @TopModels in an intent, and the latest model of every maker you connected answers, each in a reply of its own.
 
 - Its page shows every AI model Mench knows how to ask, which ones you have connected, and which ones have Mench inside.
-- There are two ways to connect one. Give Mench a key, and the model answers your intents here. Or add Mench inside the program you talk with one in, such as Claude or ChatGPT, and it searches, reads and writes here as you.
+- There are two ways to connect one. Give Mench a key, and the model answers your intents here. Or add Mench inside the program you talk with one in, such as Claude or ChatGPT, and it searches, reads and writes here as you. Each of the two is for members who were given it, as Superpowers says.
 - A program that asks to come in says who it is and what it may do, and you say yes or no. You can shut it out again at any time.
 
 #AskTheNewestOfEveryMaker
@@ -638,7 +639,7 @@ An agent does one kind of work for whoever asks it: it answers your guests, plan
 - Some can do their work again and again: start a loop on its page with one press, and what it finds comes in Messages.
 - Choose which of your connections it may use, and the most it may cost in 30 days.
 - Where you connected no AI model, one that somebody shared with a project of yours answers you. Whoever shares it pays for it, and can read what you asked and what it said.
-- Some agents need no AI model of yours at all, since somebody else pays for what they answer. Their page says who, who can then read what you asked and what it said, and how many answers you get a day. Choose a model of your own for one, and nobody else pays or reads.
+- Some agents need no AI model of yours at all, since somebody else pays for what they answer. They answer members who were given that, as Superpowers says. Everybody else asks them with an AI model of their own. Their page says who, who can then read what you asked and what it said, and how many answers you get a day. Choose a model of your own for one, and nobody else pays or reads.
 - New here? Tell Genie about your business. It asks a few questions, one at a time, and then proposes the agents, goals, rules, skills and loops that fit, for you to say yes or no to.
 - A site may have an agent that welcomes: whoever logs in there for the first time finds a message of it in Messages. Which one it is, is chosen in the Website Settings of the site.
 
@@ -697,7 +698,7 @@ An AI model you talk with outside Mench, in Claude or ChatGPT for example, can a
 
 - It is given what everyone may read. Of the rest it is given only what you turned on here: what you keep to yourself, a project of yours, or which services you connected. Each program that asks can have settings of its own.
 - It can send back a line to remember. That line waits here for your yes, and until then it is told to nobody.
-- The steps to connect each of them are here, and the page says by itself when one works.
+- The steps to connect each of them are here, and the page says by itself when one works. Connecting one is for members who were given it, as Superpowers says.
 - Try It shows what would be given for some words, and sends nothing anywhere.
 - One press hands you all of your context as one file, which any AI model reads.
 - What your guardrails hide stays hidden, and so does what a connection brought in.
@@ -760,7 +761,7 @@ Every listing your connections brought in, with its size, its price, where it is
 - Open a listing from wherever it is named, and its window shows everything that is kept about it, and who belongs to it: its owner, its landlord, and whoever holds its license.
 - Mappings says which listings belong together: one that takes its prices from another, two listings of one home, homes under one lease, and calendars that close each other's nights. Some of it is read from the services you connected, and the rest you say yourself.
 - Editor changes many listings at once, as a spreadsheet does, over the whole screen: what each is called and says of itself, a checklist of its amenities and tags, and its custom fields. Press a cell to see all it holds and to change it, in the cell or in the field over the sheet, which you make as large as you want. Paste it into as many others as you like, or change a whole column. What you changed waits for you until you press Save, which says how many changes it sends to your booking system. It stays up to date by itself: what somebody else changes, here or in your booking system, shows about a second after it is on Mench.
-- Whoever made the connection changes its listings in Editor. An administrator can let others do it too, in Superpowers: they change the listings of the projects they are in.
+- Whoever made the connection changes its listings in Editor. An administrator can let others do it too, in Superpowers: they change the listings of the projects they are in, all of it, or only what a listing says, or only its custom fields.
 - Tags lists every tag your listings have there, with how many have each.
 - Channels, Licenses and Arbitrage are tabs of the same app.
 
@@ -834,7 +835,7 @@ For the homes you rent from a landlord: the rent, the hydro, the deposit, how to
 - Each is one line: what it costs on the left, and on the right the last six months, with what a month left on average at the end. The last line adds them all up. Rest on a month to see how it was worked out: at first the income, less the rent, less the hydro. That is a line of a skill that stands over the page. Whoever may change it there, such as to take off 40 for each stay, changes every month that is shown.
 - A landlord you tied to a home in People stands on its line, and a press on their name says how to reach them. Whoever you wrote there yourself comes into Landlords with one press.
 - The income of a month is the owner's payout of every confirmed reservation that checks in that month.
-- Only whoever made the connection, and whoever runs a project it is shared with, sees any of this and changes it.
+- Only whoever made the connection, whoever runs a project it is shared with, and members who were given that, as Superpowers says, see any of this or change it.
 
 - @Reservations what each home took in
 - @Listings the homes, and which of them are rented from a landlord
@@ -850,6 +851,7 @@ Everyone your booking system knows, with a tab for each kind: the people who wor
 - Somebody with an account shows with the photo and the name of their own entity, before what your booking system has. Press the pen beside their handle to change either right there, if you may change entities.
 - Each line says what ties somebody to you: their reservations, the listings they own, stayed at or clean, and the tags of those listings.
 - Open a user to see what they log in with, their projects, the homes they clean and the tasks given to them. Their email address and phone number show only to whoever may read private values, and to whoever wrote them down.
+- How to reach a guest or a homeowner is shown to whoever made the connection they came with, to whoever runs a project it is shared with, and to members who were given that, as Superpowers says.
 - What the payrolls you run pay a teammate stands in the same window: their hourly rate, what is still to be paid, and their latest payrolls with the work each pays.
 - Leads holds whoever you would like as a user, a homeowner, a guest or a landlord next. Bring in a list from a file, or add them one by one. Say how each stands and when the next step is due: whoever is due stands first. Until it is done, that step stands in Tasks, Calendar and Today too. Finish it there, and that person waits for the next one. Whom you won stands in the tab of what they became, with all that is known of them. The projects you keep them to read them, and nobody else.
 - Whoever is a landlord, a license holder, a homeowner or a guest of yours already is added in that tab: one by one, from a list, or with one press the ones your listings name. Tick the homes that are theirs, and each of those homes names them too.
@@ -877,7 +879,8 @@ Every reservation your connections brought in, with its guest, dates, listing, c
 - Unassigned holds the ones with no home yet: they name a building and none of its units, or stand on a listing that is no home. It is there only while there are any.
 - With a connection that may write, make a reservation at your booking system from here, make another like it, or hold a home for its owner. Before anything is sent you see what would be made, and what is booked on those nights already.
 - One of your own, made by hand or on your own website, you change from here too: give it other nights or another home, charge for a late check-out, or cancel it. Block nights, and open them again. You see how it stands beside how it would, the price included, before anything is changed, and each change is kept with who made it and why. One of a booking site is changed there.
-- Whoever made a connection makes and changes reservations through it, and so does whoever runs a project it is shared with.
+- Whoever made a connection makes and changes reservations through it, and so does whoever runs a project it is shared with. Somebody else makes, changes or cancels them, or blocks nights, in the projects they are in once they were given it in Superpowers, each of these by itself.
+- What a guest paid and how to reach them is shown to those two, and to members who were given that, as Superpowers says.
 - Your booking system decides. When it says no, you are told in its own words.
 - What is made here is a real reservation: it closes those nights on every channel.
 
@@ -1010,8 +1013,8 @@ Genie AI reads a guest's message and writes the answer, from the skills of your 
 - What guests want is a list of its own, from the broad to the precise, and beside each stands what Genie AI does about it: the skill of your project that answers it. Write one, or choose one you have. The nearest answers: one for the listing, then one for its building, then one for the whole project.
 - A skill can say a fact by its name, such as what a load of laundry costs: as it stands on the listing, or else on the whole project. Where nobody said it, the answer waits for you.
 - What a guest is told depends on who they are: anyone who asks, a guest with a confirmed reservation, or one whose stay is near. You decide which fact each of them may know, in @GenieMayTell.
-- Answers wait for you: change one, send it, or set it aside.
-- Whoever runs the project can let Genie AI send by itself, above how sure it has to be. Where anything is left for a person, it waits.
+- Answers wait for whoever may write to guests: change one, send it, or set it aside.
+- Whoever runs the project, or was given it, as Superpowers says, can let Genie AI send by itself, above how sure it has to be. Where anything is left for a person, it waits.
 - Try it in the chat: pick a home and a stay, and write as a guest would.
 - It never marks a conversation as done. Only a person does.
 
@@ -1342,7 +1345,7 @@ A skill is an intent that references @Skills. Its first line says what it is for
 - A skill can lead to others, and stands above them.
 - One that somebody shares with everybody has a button, Use it. Press it and say for whom, you or a project you run. What its writer changes later waits until you have read it.
 - A skill is in place from the moment whoever runs the project writes it. Edit it, and Genie AI goes by what it says then.
-- Anybody else in the project may write one too. It is suggested, and not used, until whoever runs the project approves it. Changed after that, it is asked for again.
+- Members who were given it, as Superpowers says, may write one too. From whoever was given to teach Genie it counts at once. From anybody else it is suggested, and not used, until whoever runs the project approves it, or somebody who was given that. Changed after that, it is asked for again.
 - An AI model may suggest one as well, in an answer that says when it applies. It waits for the same yes.
 - They stand in Marketplace, under Skills, where Add begins a new one: say it in your own words, and an AI model of yours can write it out. Search them, or see those of one project. Suggested lists what waits for a yes, each to be read whole.
 - Mench works by skills too: what it tells an AI model, and the rules it is built by. They stand there as well, each under the one that leads to it.
@@ -1362,7 +1365,7 @@ The first line over an app, and over each of its tabs, says how many skills, loo
 
 ### See what Genie costs, and pay it
 
-What each company Genie works for owes, its cards, its invoices, and what was paid. Whoever runs the company sees it, and nobody else who works there. It is a tab of Financials.
+What each company Genie works for owes, its cards, its invoices, and what was paid. Whoever runs the company sees it and pays it, and so do members who were given it, as Superpowers says. Nobody else who works there does. It is a tab of Financials.
 
 - The fee is a share of what the stays of a listing earned, for the part of the month Genie was on. How it is worked out is a skill that stands over the page, a line for each step: whoever may change it there changes every month that is not over yet.
 - Three months stand side by side: the last one, which is final, this one, and the next as far as it is booked.
@@ -1385,7 +1388,7 @@ Payroll turns finished tasks into pay, for each project and each period. It is a
 - A loop makes each payroll as soon as its days are over, one for every project that has its own: who is in it, their hours, what they are paid back, and what it comes to. Whoever runs the project can make one sooner.
 - Each payroll is an intent of its project, and pending for the few days in which it is finished: whatever is approved or changed is written into it. Once it was paid, whoever runs the project marks it as paid.
 - Then every expense in it is finished as well, with a reply that says when it was paid and with which payroll.
-- You see what each pays you once its last day is over. Whoever runs the project sees what it pays everybody, from its first day, as it grows.
+- You see what each pays you once its last day is over. Whoever runs the project sees what it pays everybody, from its first day, as it grows, and so do members who were given to run its payrolls, as Superpowers says. What anybody is paid is said by whoever runs the project.
 - The window of a teammate in People says what they are paid, to whoever runs the project.
 - What is approved or changed after a payroll was paid counts on the next one.
 - A day begins and ends by the clock of the project.
@@ -1420,7 +1423,7 @@ Log what you paid for a home, with the receipt, and once it is approved a payrol
 - It always goes on the next payroll of whoever it is for: what they paid is added to it, and an amount below 0 is taken off, such as an advance they were given.
 - Each of yours is pending until the payroll it is on was paid. Then it is finished, and a reply on it says on which day, how much and with which payroll.
 - You log what is yours. Whoever was given the right to log for others chooses whom it is for, and can leave the listing out.
-- Whoever runs the project sees everybody's, and approves or declines each right there.
+- Whoever runs the project sees everybody's, and approves or declines each right there. So do members who were given that, as Superpowers says.
 
 - @Payrolls where it is paid back
 
@@ -1465,7 +1468,7 @@ Income, how full your homes are beside the goal you set for them, what a night i
 - What became of its payouts stands under its numbers: what is paid, what is overdue, what is due now and what is not due yet, by the payment policy of your project. Press one, and Payout Monitor opens on those reservations.
 - A month that is not over stands beside what was booked of the same month by the same day last year.
 - A home that is listed twice counts once. Each currency stands on its own, and all of it together is estimated in US dollars at the average rate of the day.
-- It is for whoever connected the listings, and whoever runs a project they are shared with.
+- It is for whoever connected the listings, whoever runs a project they are shared with, and members who were given that, as Superpowers says.
 
 #SeeWhatYourHomesEarn @MonthlyReport
 
@@ -1480,10 +1483,10 @@ Pace Report says how much of the last 30, the next 30 and the next 90 nights of 
 - Calendar shows every night of the next three months, in blue where it is ahead and in amber where it is behind. Choose one listing to see what each night costs.
 - Pickup shows what was booked and what was cancelled in the last 7, 14 or 30 days: day by day, by month and by channel.
 - Suggestions says what to change for each listing, and why: the base price, the minimum, the open nights of this week, the nights between two stays.
-- A change is shown as it would be before it is sent, and only an administrator sends one to PriceLabs.
+- A change is shown as it would be before it is sent, and only whoever was given it, as Superpowers says, sends one to PriceLabs.
 - Set a suggestion aside, and it stays away for a month.
 
-It is a tab of Financials, for whoever connected the listings and whoever runs a project they are shared with.
+It is a tab of Financials, for whoever connected the listings, whoever runs a project they are shared with, and members who were given that, as Superpowers says.
 
 - @Reservations how many nights are booked, beside the same day last year
 - @PriceLabs what homes nearby do, and the price of each night
@@ -1668,7 +1671,7 @@ Payout Monitor shows what your reservations are still to bring in, the past ones
 - A loop that references @PayoutTasks keeps one task for each channel whose payouts are overdue: it names them, is brought up to date each time the loop runs, and is finished once nothing is overdue any more. Payout Monitor links to those tasks.
 - A loop that references @DisputeTasks makes a task of each payment somebody disputes at their bank: why, which reservation it was for, and by when Stripe has to have your answer. The task then says how the bank decided. Payout Monitor begins such a loop for you once Stripe is connected.
 - The number beside it is how many payouts are overdue, and Today says the same.
-- Your transactions are shown to you and to whoever runs a project the connection is shared with, and to nobody else.
+- Your transactions are shown to you, to whoever runs a project the connection is shared with, and to members who were given to see what homes earn, as Superpowers says. Those change nothing here. Nobody else sees them.
 
 - @Reservations what each stay is to bring
 - @Plaid what came into the bank
@@ -1965,9 +1968,9 @@ Guest Stay, a tab of Reservations, gives every stay a page of its own, at a link
 - How to get in stands there from a few days before the stay. You can have it wait until everything you ask for is done. Genie AI tells nobody sooner than their page does.
 - They read about the home, ask Genie AI, and report what is broken. A report goes to Fix, for the listing they are in. An answer goes out by itself where you let Genie AI do that, and otherwise waits for you.
 - You see how far each guest is, copy their link, and look at the page as they do. Make a new link, and the one before opens nothing any more.
-- The photo of an ID is kept locked. Only whoever runs the project sees it, and it is deleted a week after they leave.
+- The photo of an ID is kept locked. Only whoever runs the project sees it, and members who were given that, as Superpowers says, and it is deleted a week after they leave.
 - The card for the deposit is left on the page of Stripe, by guests who pay you themselves and by nobody else. Nothing is charged then. Until a week after they leave, whoever runs the project can charge it for what is broken or missing, up to the deposit, and the guest reads what for. Then it is taken off. The account is chosen in Upsells.
-- Whoever runs the project turns the pages on and says what is asked.
+- Whoever runs the project turns the pages on and says what is asked. Turning them on and charging a card are each done by members who were given it, as Superpowers says, too.
 
 - @Reservations the stay, and from when they may see how to get in
 - @Stripe the card for the deposit
@@ -1980,7 +1983,7 @@ Guest Stay, a tab of Reservations, gives every stay a page of its own, at a link
 
 Upsells, a tab of Reservations, finds the stays that could have more, and lets their guests ask for it.
 
-- Four things can be offered: an early check-in, a late checkout, the few free nights beside a stay that nobody else could book, and a longer stay. Whoever runs the project turns each one on and says what it costs.
+- Four things can be offered: an early check-in, a late checkout, the few free nights beside a stay that nobody else could book, and a longer stay. Whoever runs the project, or was given it, as Superpowers says, turns each one on, says what it costs, and says yes or no to who asks.
 - Add whatever else you offer, in your own words: a crib, a place to park, a ride from the airport. Say what it costs, for the whole stay or for each night, and which homes it is for.
 - Each of the four is offered only where the calendar has room for it: no other guest, and no block, on any listing of the same home.
 - Guests ask for it on the page of their stay (Guest Stay). Genie AI knows what is possible for the guest it answers. And you can copy the offer as a message and send it yourself.
@@ -2014,7 +2017,7 @@ What you connect stays yours: your account, your key, and your say in what Mench
 
 ### Connect a service, and decide what Mench may do there
 
-Connectors, in Marketplace, holds every service Mench can be connected to, by kind: booking systems, pricing, messages, email and calendars, payments, code and more. Open one to add a connection, an entity you give a name, and to see the ones you have. Adding one is for members who were given it, as Superpowers says. AI models are connected by everybody, each with a key of their own.
+Connectors, in Marketplace, holds every service Mench can be connected to, by kind: booking systems, pricing, messages, email and calendars, payments, code and more. Open one to add a connection, an entity you give a name, and to see the ones you have. Adding one is for members who were given it, as Superpowers says. AI models are connected by members who were given that, as Superpowers says, each with a key of their own.
 
 - For each kind of thing it holds, you say what Mench may do: nothing, read, or read and write. Connecting by itself changes nothing at the service.
 - Each of them can be connected. One that nobody connected before takes 10 to 15 minutes: an AI model of yours finds out how it is asked, on your own key, it is tried with what you pasted, and you are emailed once it is connected. Where you have connected none, one of somebody who lets theirs do this for others is asked, at no cost to you.
@@ -2295,7 +2298,7 @@ Connect an agent that runs somewhere else and speaks the Agent2Agent protocol. N
 
 What the site does with entities and intents, a program of yours can do too.
 
-- Make a key that reads, or one that reads and writes. It is shown once.
+- Make a key that reads, or one that reads and writes. It is shown once. Making one is for members who were given it, as Superpowers says.
 - The page lists every endpoint with a real example. /api.md and /openapi.json say the same to a program or an AI model.
 - A key does what its member may do, and never more. Removing something is asked twice.
 - Reading what is open to everyone needs no key.
@@ -2307,7 +2310,7 @@ What the site does with entities and intents, a program of yours can do too.
 
 Your own software can ask Genie AI what a guest wants, and get back an answer to send.
 
-- Make a key in API that may read and write, and give it to whoever writes your app.
+- Make a key in API that may read and write, and give it to whoever writes your app. Making one is for members who were given it, as Superpowers says.
 - The app sends what the guest wrote, and what it knows of the home and the stay. Where Mench holds the listing or the reservation, its name or its confirmation code is enough.
 - It gets back what the guest wants, an answer written from the skills of your project, how sure Genie AI is, and the tasks the message makes, such as a repair.
 - Nothing is sent to the guest. Your app decides whether the answer goes out, or a person reads it first.
@@ -2395,10 +2398,12 @@ Type your email or your mobile number, and a code of six digits comes to you. Th
 Most of what can be done on Mench, every member can do. What not everybody may do is a key action. A superpower gives one of them, or a few that belong together, such as changing your own left menu. This page lists each superpower with what it gives, and each key action, with who has it. Under them stands everything else, by who may: everyone, members, or members on the site itself.
 
 - Merging two entities, reading the history and changing what somebody else made are key actions. Each says what it covers and what it leaves out.
-- An administrator gives a superpower, or a key action by itself, to somebody with the plus, and takes it back after being asked once more.
+- An administrator gives a superpower, or a key action by itself, to somebody with the plus, and takes it back after being asked once more. Whoever was given that gives the superpowers they hold themselves.
 - An administrator also chooses who may do each of the other things, such as create an account or open Tasks. It holds within seconds.
 - Whoever has the superpower of Ideation may take them all. Reading private values, running every project and going past the limits are actions like the others: only what would let somebody take more than they were given stays an administrator's, such as who is given one.
 - An app that only some may open is opened by the superpower or the action it stands under.
+- The work of a project, such as answering guests, changing a price or running a payroll, is done by whoever runs that project. Give somebody the superpower for one of these, and they do that one thing in the projects they are in, and nothing else of it.
+- Some of them everybody had before they became superpowers, such as connecting an AI model or making an agent. Give one to everybody, and it is as it was. What was made before goes on.
 - To make a superpower of your own, make an entity whose handle begins with SuperpowerOf, place it under @Superpowers, and place it under each key action it is to give.
 - Nobody gives a right to themselves, and no key, agent or loop takes one that was given to a person.
 
@@ -2423,7 +2428,7 @@ Fork hands you a new Mench as one file: its apps, its menus, its words and its t
 - Nobody's data is in it: no member, no project, no key, no private value, and nothing a member wrote for themself.
 - Let Render do it: one press there makes the database, fills it and starts the code, in an account of your own. Or load the file into an empty database yourself and run the code, which is open.
 - The first person to join is its administrator. As long as no email goes out from it, the code they join with stands in the log of its server.
-- Whoever signs up there starts projects and connects apps by themselves, until its administrator keeps that to some in Superpowers.
+- Whoever signs up there starts projects, connects apps and AI models, answers their guests and makes agents, skills, loops and forms by themselves, until its administrator keeps any of that to some in Superpowers.
 - From then on it is yours, and goes its own way.
 
 #TakeACopyToStartYourOwn @fork
@@ -2822,7 +2827,7 @@ This is information, not legal advice. Where much hangs on it, ask a lawyer in t
 
 A rule is one sentence that always holds, whatever else an AI model is told: never promise a refund, always answer in the language somebody writes in. Marketplace lists them under Rules.
 
-- Press Add there, or + beside Rules on the page of what it is for: an agent, a project, a home, a city, or yourself.
+- Press Add there, or + beside Rules on the page of what it is for: an agent, a project, a home, a city, or yourself. Writing one is for members who were given it, as Superpowers says, and, for a project, for whoever runs it.
 - One that names nothing else holds for whatever you ask.
 - One that whoever runs a project keeps to it holds for everybody in that project, in what they ask there.
 - One of an agent holds for everybody who asks it, where whoever made the agent wrote it.
@@ -2841,7 +2846,7 @@ Guest Care, a tab of Reservations, says who of your guests needs somebody, and k
 - **To call** lists whom to call today: before they arrive, after the first night, every week of a long stay, and after they left. Beside each stands what to know first: when they come, whether they stayed with you before, what they wrote last, what is broken, and what earlier guests missed in that home.
 - After a call, say how it went. What has to be mended becomes a task with one tick.
 - Once enough guests were called, it says what the calls changed: what they gave their stay, beside everybody else.
-- **Reviews missing** lists stays that can still be reviewed, with the days that are left. Write a friendly reminder, read it, and send it.
+- **Reviews missing** lists stays that can still be reviewed, with the days that are left. Write a friendly reminder, read it, and send it. Sending one is for whoever may write to that guest.
 - **Month** is a report for everybody you work with: how guests rated you, what they praised and missed, the homes rated lowest, what was mended and what they wrote about most. Send it to a project, or have it sent every month.
 - What you write down is kept to the project that looks after the home.
 
