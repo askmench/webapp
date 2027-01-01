@@ -1,7 +1,7 @@
   /* Arbitrage (apps/7816010.js): the listings that are rented from a landlord, a line for each, under one row of headings. On the left its name and the ones it is mapped to as one
      rental, then the rent and the hydro of a month, the deposit withheld and the landlord's contact, each written where it stands and saved as it is left. On the right what each of its last
      months left, a small bar over the number, up in a month that earned and down in one that lost, and last, in a color of its own, what a month left on average. The pointer (or a press) on
-     one says how it was worked out: the income of the stays that checked in, less the rent, less the hydro. At the end all of them added up, one line for each currency. Where the
+     one says how it was worked out: each thing the line of #WorkOutWhatARentedHomeLeaves adds or takes away, as the server worked it out (r.how). At the end all of them added up, one line for each currency. Where the
      page is narrow a line is three: the name, the terms under their names, the months under theirs. A window lists every listing, searched and filtered, to choose which of them
      are rented; the ones mapped as one are one box. The button beside a name opens that mapping (mapOpen, apps/3900242.page.mapping.js). */
   const dr = { data: null };
@@ -16,20 +16,22 @@
     if (!r.choices.length) return pfNone('DirectRentals');
     const head = appHead('DirectRentals', '<span class="pfsum">' + Hx('SayOfListingsAreOnArbitrage7ywr', "{} of {} {listings} are on {Arbitrage}", '<b>' + n(r.on) + '</b>', n(r.all)) + '</span>' + pick);
     if (!r.rows.length) return head + '<div class="empty"><b>' + Hx('SayNoListingIsOnArbitrageYet8r2p', "No {listing} is on {Arbitrage} yet") + '</b>' + Hx('SayChooseWhichOfYourListingsYouRentFromALandlor3mde', "Choose which of your {listings} you rent from {a landlord}.") + '</div>';
-    return head + '<div class="pf dr"><p class="pfrsum">' + Hx('SayEachMonthWhatThePMSSaysItsOwnerEarnedOnEvery563u', "Each month: what the {PMS} says its owner earned on every confirmed {reservation} that checked in, less the rent and the hydro. The average is over the months shown, from the first check-in on.") + '</p><ul class="drl">' + drHead(r) + r.rows.map(drRow).join('') + '</ul><ul class="drl sums">' + drSumsHTML(r) + '</ul></div>';
+    return head + '<div class="pf dr"><p class="pfrsum">' + Hx('SayEachMonthTheAverageIsOverTheMonthsShownFromT9zst', "Each month: {}. The average is over the months shown, from the first check-in on.", '<b>' + esc((r.how || {}).says || '') + '</b>') + (r.how ? ' <a class="u" href="/' + esc(r.how.at) + '">' + Hx('SayHowItIsWorkedOut', "How it is worked out") + '</a>' : '') + '</p><ul class="drl">' + drHead(r) + r.rows.map(drRow).join('') + '</ul><ul class="drl sums">' + drSumsHTML(r) + '</ul></div>';
   };
   const drMonth = (m, how) => new Date(m + '-15T12:00:00').toLocaleDateString(undefined, how), drNum = v => (v < 0 ? '−' : '') + Math.abs(Math.round(v)).toLocaleString();
   const drMoney = (v, cur) => { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol' }).format(v); } catch (e) { return drNum(v); } };
   const drTyped = v => v === null || v === undefined ? '' : Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
   const drCents = v => Math.round(v * 100) / 100;
-  // The months of a line with its rent and its hydro as they are now, and what a month came to on average (drAvg): over the months since its first check-in, one
-  // before that being no month of its own. What several lines come to is each month's lines added up, and their averages added up
-  const drNets = x => x.months.map(m => ({ ...m, net: m.none ? 0 : drCents(m.income - (m.rent ?? x.rent ?? 0) - (m.hydro ?? x.hydro ?? 0)) }));
+  // The months of a line, and what a month came to on average (drAvg): over the months since its first check-in, one
+  // before that being no month of its own. What several lines come to is each month's lines added up, and their averages added up. The same holds for each part of what was worked out
+  const drNets = x => x.months.map(m => ({ ...m, net: m.none ? 0 : m.net })), drHow = () => ((dr.data || {}).how || {}).parts || [], drAdd = (list, f, k = 1) => drCents(list.reduce((s, m) => s + (f(m) || 0), 0) / k), drParts = (list, k) => drHow().map((p, i) => drAdd(list, m => (m.parts || [])[i], k));
   function drAvg(x) {
     if (x.avg) return x.avg;
-    const ms = drNets(x).filter(m => !m.none), k = ms.length, of = f => k ? drCents(ms.reduce((s, m) => s + f(m), 0) / k) : 0;
-    return { avg: true, of: k, none: !k || undefined, income: of(m => m.income), net: of(m => m.net) };
+    const ms = drNets(x).filter(m => !m.none), k = ms.length || 1;
+    return { avg: true, of: ms.length, none: !ms.length || undefined, income: drAdd(ms, m => m.income, k), net: drAdd(ms, m => m.net, k), parts: drParts(ms, k) };
   }
+  // what one of them is made of: [{ name, value, in: it is the income }], and the income first where the line takes it into something else
+  const drMade = m => { const list = drHow().map((p, i) => ({ name: p.says, value: (m.parts || [])[i] || 0, in: p.of === 'ownerpayoutsofamonth' })); return list.some(p => p.in) ? list : [{ name: '', value: m.income, in: true, of: true }, ...list]; };
   function drChart(x, key) {
     const ms = [...drNets(x), drAvg(x)], up = Math.max(0, ...ms.map(m => m.net)), down = Math.max(0, ...ms.map(m => -m.net)), all = up + down || 1, now = pfToday().slice(0, 7);
     return '<div class="drms" role="group" aria-label="' + esc(menuSay('DirectRentalsColumns', 'months')) + '" style="--zero:' + (up / all * 100).toFixed(1) + '%;--months:' + (ms.length - 1) + '">' + ms.map((m, i) => '<span class="drm' + (m.avg ? ' avg' : m.month === now ? ' cur' : '') + '" tabindex="0" data-drm="' + esc(key) + ':' + i + '" aria-label="' + esc(drSaid(x, m).join(', ')) + '"><small>' + (m.avg ? Hx('SayAverage', "Average") : esc(drMonth(m.month, { month: 'short' }))) + '</small>'
@@ -38,11 +40,11 @@
   // a month in words, for whoever does not see the chart
   const drStays = k => k === 1 ? Tx('Say1CheckIn66tt', "1 check-in") : Tx('SayCheckIns615p', "{} check-ins", n(k));
   const drOver = m => m.of === 1 ? Tx('SayAverageOf1Month6rbr', "Average of 1 month") : Tx('SayAverageOfMonths02v9', "Average of {} months", n(m.of));
-  const drSaid = (x, m) => [m.avg ? (x.avg ? Tx('SayAverageAMonth', "Average a month") : drOver(m)) : drMonth(m.month, { month: 'long', year: 'numeric' }), ...(m.none ? [Tx('SayNoReservationYet0s1h', "no {reservation} yet")] : m.avg ? [] : [Tx('SayIncomeFrom2mpu', "income {} from {}", drMoney(m.income, x.cur), drStays(m.stays)), Tx('SayRent4ejx', "rent {}", drMoney(m.rent ?? x.rent ?? 0, x.cur)), Tx('SayHydro3q5s', "hydro {}", drMoney(m.hydro ?? x.hydro ?? 0, x.cur))]), ...(m.none ? [] : [Tx('SayNetProfit69zg', "net profit {}", drMoney(m.net, x.cur))])];
+  const drSaid = (x, m) => [m.avg ? (x.avg ? Tx('SayAverageAMonth', "Average a month") : drOver(m)) : drMonth(m.month, { month: 'long', year: 'numeric' }), ...(m.none ? [Tx('SayNoReservationYet0s1h', "no {reservation} yet")] : m.avg ? [] : drMade(m).map(p => p.in ? Tx('SayIncomeFrom2mpu', "income {} from {}", drMoney(m.income, x.cur), drStays(m.stays)) : p.name + ' ' + drMoney(p.value, x.cur))), ...(m.none ? [] : [Tx('SayNetProfit69zg', "net profit {}", drMoney(m.net, x.cur))])];
   // the lines added up, one for each currency with more than one in it
-  const drSums = r => [...new Set(r.rows.map(x => x.cur))].map(cur => ({ cur, of: r.rows.filter(x => x.cur === cur) })).filter(s => s.of.length > 1).map(({ cur, of }) => { const add = (f, list = of) => drCents(list.reduce((s, x) => s + (f(x) || 0), 0)), avgs = of.map(drAvg);
-    return { cur, count: of.length, rent: add(x => x.rent), hydro: add(x => x.hydro), deposit: add(x => x.deposit), avg: { avg: true, none: avgs.every(a => a.none) || undefined, income: add(a => a.income, avgs), net: add(a => a.net, avgs), rent: add(x => x.rent, of.filter((x, i) => !avgs[i].none)), hydro: add(x => x.hydro, of.filter((x, i) => !avgs[i].none)) },
-      months: r.months.map((month, i) => { const its = of.filter(x => !x.months[i].none); return { month, none: !its.length || undefined, rent: add(x => x.rent, its), hydro: add(x => x.hydro, its), ...Object.fromEntries(['stays', 'unpaid', 'other', 'income'].map(k => [k, add(x => x.months[i][k], its)])) }; }) }; });
+  const drSums = r => [...new Set(r.rows.map(x => x.cur))].map(cur => ({ cur, of: r.rows.filter(x => x.cur === cur) })).filter(s => s.of.length > 1).map(({ cur, of }) => { const add = (f, list = of) => drAdd(list, f), avgs = of.map(drAvg);
+    return { cur, count: of.length, rent: add(x => x.rent), hydro: add(x => x.hydro), deposit: add(x => x.deposit), avg: { avg: true, none: avgs.every(a => a.none) || undefined, income: add(a => a.income, avgs), net: add(a => a.net, avgs), parts: drParts(avgs) },
+      months: r.months.map((month, i) => { const its = of.filter(x => !x.months[i].none); return { month, none: !its.length || undefined, parts: drParts(its.map(x => x.months[i])), ...Object.fromEntries(['stays', 'unpaid', 'other', 'income', 'net'].map(k => [k, add(x => x.months[i][k], its)])) }; }) }; });
   // the terms of a line, in Mench's order (@DirectRentalsColumns): `put` gives the field, or the words, of one. Its name stands over it where the page is narrow
   const drCols = () => menuChoices('DirectRentalsColumns').filter(e => !['listing', 'months'].includes(e.key));
   const drTerms = put => '<div class="drf">' + drCols().map(e => '<label class="drv dr-' + e.key + '" title="' + esc(e.about) + '"><span>' + esc(e.name) + '</span>' + put(e.key, e.name) + '</label>').join('') + '</div>';
@@ -66,11 +68,11 @@
     if (!r || !r.ok) { el.classList.add('bad'); return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
     if (what === 'landlord') x.landlord = typed.trim(); else { x[what] = typed.trim() ? Number(typed.replace(/[\s,$]/g, '')) : null; if (el.value === typed) el.value = drTyped(x[what]); }
     el.classList.add('saved'); setTimeout(() => el.classList.remove('saved'), 1400);
-    if (what === 'landlord') return;
-    const row = el.closest('.drr'), box = row && row.querySelector('.drms'), sums = document.querySelector('.drl.sums'); if (box) box.outerHTML = drChart(x, h);
+    if (what === 'landlord') return; const got = await ask('/api/directrentals?day=' + pfToday()).catch(() => null), now = got && got.ok && got.rows && got.rows.find(y => y.h === h); if (!now || !dr.data) return; dr.data = got;      // (what it leaves now, as the server works it out)
+    const row = el.closest('.drr'), box = row && row.querySelector('.drms'), sums = document.querySelector('.drl.sums'); if (box) box.outerHTML = drChart(now, h);
     if (sums) sums.innerHTML = drSumsHTML(dr.data);
   }
-  // how a month was worked out, beside it: its income, less the rent, less the hydro
+  // how a month was worked out, beside it: each thing that was added or taken away
   function drTip(cell) {
     let tip = $('drtip'); const key = cell && cell.dataset.drm, at = key ? key.lastIndexOf(':') : -1, of = key ? key.slice(0, at) : '', r = dr.data;
     const x = !key || !r ? null : of[0] === ':' ? drSums(r).find(s => ':' + s.cur === of) : r.rows.find(y => y.h === of), i = Number(key ? key.slice(at + 1) : 0), m = x && [...drNets(x), drAvg(x)][i];
@@ -78,7 +80,7 @@
     if (!tip) { tip = document.createElement('div'); tip.id = 'drtip'; tip.className = 'cftip drtip'; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip); }
     const mean = e => { const its = e.months.filter((y, j) => !x.months[j].none); return its.reduce((t, y) => t + y[0], 0) / (its.length || 1); };
     const line = (name, v, cls = '') => '<span class="' + cls + '">' + name + '</span><span class="num ' + cls + '">' + esc(drMoney(v, x.cur)) + '</span>', now = m.month === pfToday().slice(0, 7);
-    tip.innerHTML = '<b>' + esc([m.avg ? (x.avg ? Tx('SayAverageAMonth', "Average a month") : drOver(m)) : drMonth(m.month, { month: 'long', year: 'numeric' }), x.cur].filter(Boolean).join(' · ')) + '</b>' + (m.none ? '<small>' + Hx('SayNoReservationYetItCountsInNoAverage2zs9', "No {reservation} yet. It counts in no average.") + '</small>' : '<div class="drsum">' + line(m.avg ? Hx('SayIncome', "Income") : Hx('SayIncome0let', "Income, {}", esc(drStays(m.stays))), m.income) + (x.each || []).map(e => m.avg ? line(esc(e.t), mean(e), 'of') : line(esc(e.t + ', ' + drStays(e.months[i][1])), e.months[i][0], 'of')).join('') + line(Hx('SayRent', "Rent"), 0 - (m.rent ?? x.rent ?? 0)) + line(Hx('SayHydro', "Hydro"), 0 - (m.hydro ?? x.hydro ?? 0)) + line(Hx('SayNetProfit', "Net profit"), m.net, 'end') + '</div>')
+    tip.innerHTML = '<b>' + esc([m.avg ? (x.avg ? Tx('SayAverageAMonth', "Average a month") : drOver(m)) : drMonth(m.month, { month: 'long', year: 'numeric' }), x.cur].filter(Boolean).join(' · ')) + '</b>' + (m.none ? '<small>' + Hx('SayNoReservationYetItCountsInNoAverage2zs9', "No {reservation} yet. It counts in no average.") + '</small>' : '<div class="drsum">' + drMade(m).map(p => p.in ? line(m.avg ? Hx('SayIncome', "Income") : Hx('SayIncome0let', "Income, {}", esc(drStays(m.stays))), m.income, p.of ? 'of' : '') + (x.each || []).map(e => m.avg ? line(esc(e.t), mean(e), 'of') : line(esc(e.t + ', ' + drStays(e.months[i][1])), e.months[i][0], 'of')).join('') : line(esc(p.name), p.value)).join('') + line(Hx('SayNetProfit', "Net profit"), m.net, 'end') + '</div>')
       + (now && !m.none ? '<small>' + Hx('SayThisMonthSoFarWithTheCheckInsAlreadyBookedFo0lqe', "This month so far, with the check-ins already booked for it") + '</small>' : '')
       + (m.unpaid ? '<small>' + (m.unpaid === 1 ? Hx('Say1OfThemHasNoPayoutInThePMSYet2nh1', "1 of them has no payout in the {PMS} yet") : Hx('SayOfThemHaveNoPayoutInThePMSYet380t', "{} of them have no payout in the {PMS} yet", n(m.unpaid))) + '</small>' : '')
       + (m.other ? '<small>' + (m.other === 1 ? Hx('Say1MoreInAnotherCurrencyIsLeftOut7s8h', "1 more, in another currency, is left out") : Hx('SayMoreInAnotherCurrencyAreLeftOut4nsj', "{} more, in another currency, are left out", n(m.other))) + '</small>' : '');

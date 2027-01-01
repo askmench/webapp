@@ -19,6 +19,8 @@
      name: words                         a skill may be a list of short sayings, each found by its name (line). One that says what an AI
                                          model may do has such a line for each thing it is given, under what it does (action)
      a few words @Entity: words          ...or of words that each stand for an entity: `kinds` are the few words its lines begin with (entitiesOf)
+     - @Number = @One − @Other           how a number is worked out from others, each an entity (sums.js). `sums` says which numbers the code asks for, and for each the ones it knows, so a line can name any of them and no other. Whoever
+                                         changes such a line changes that number from then on. Of what was settled before, a number is asked for as it was worked out then (`at`)
 
    What the code says of a skill is only what it has to hold for the code to work (`reads`, beside the code that reads it):
    the values it fills in, and the names it looks for in the reply. A change that loses one of them is refused where it is
@@ -36,6 +38,7 @@ const Sx = require('./say');                                  // what the server
 const tray = require('./tray');                                // the ones Mench is still to be given
 const terms = require('./apps/7780728');                              // the words a text takes from entities: { space }
 const born = require('./born');
+const sums = require('./sums');                                // how a number is worked out from others, as a line says it
 const Mench = require('./engine/mench');                        // the grammar: which words of a text are references
 
 const { INTENT, MENTION, ENTITY, LISTED_INTENT: LISTED } = require('./ids');
@@ -97,10 +100,11 @@ function sayings(words) {
 const entitiesOf = words => [...String(words || '').matchAll(/^[ \t]*([A-Za-z][^@#:\n]*?)[ \t]+@([A-Za-z0-9_]+):[ \t]+(.+)$/gm)].map(m => ({ kind: m[1].replace(/\s+/g, ' ').toLowerCase(), handle: m[2], words: m[3].trim() }));
 /**
  * What is wrong with these words as this skill, in a few words for whoever changed them, or '' where nothing is
- * @param {{ needs: string[], may: string[], lists: Record<string, string[]>, spare?: Set<string>, holds: string[], lines: Record<string, string[]>, kinds?: string[], spared?: boolean, both: boolean }} spec
+ * @param {{ needs: string[], may: string[], lists: Record<string, string[]>, spare?: Set<string>, holds: string[], lines: Record<string, string[]>, kinds?: string[], sums?: Record<string, { key: string, of: string[] }>, spared?: boolean, both: boolean }} spec
  * @param {string} words
+ * @param {(handle: string) => string} [first] the handle an entity in them was born with, by the one it goes by there (both in lower case)
  */
-function wrong(spec, words) {
+function wrong(spec, words, first = h => h) {
   const t = String(words || '');
   if (!t.trim()) return Sx('SayItSaysNothingAfterItsFirstEmptyLine89y8', "it says nothing after its first empty line");
   const c = compile(t);
@@ -116,6 +120,12 @@ function wrong(spec, words) {
   if (spec.both && !/^-{3,}[ \t]*$/m.test(t)) return Sx('SayItHasToKeepTheLineOfThreeDashesBetweenWhatIs9tc1', "it has to keep the line of three dashes between what is told and what is shown");
   if (said) for (const [n, of] of Object.entries(spec.lines)) { const l = said.get(n); if (!l) return Sx('SayItHasToKeepTheLineThatBeginsWith42kd', "it has to keep the line that begins with \"{}:\"", n); for (const v of of) if (!v.endsWith('?') && !compile(l.words).names.has(v)) return Sx('SayTheLineHasToKeep06g6', "the line \"{}\" has to keep {}", n, '{{' + v + '}}'); }
   for (const k of spec.kinds || []) if (!entitiesOf(t).some(l => l.kind === k)) return Sx('SayItHasToKeepTheLineThatBeginsWith42kd', "it has to keep the line that begins with \"{}:\"", k + ' @\u2026');
+  const now = (/** @type {string} */ h) => '@' + (state.today.get(h.toLowerCase()) || h);
+  for (const [n, s] of Object.entries(spec.sums || {})) {
+    const l = sums.linesOf(t).find(x => first(x.of) === n); if (!l) return Sx('SayItHasToKeepTheLineThatSaysHowIsWorkedOutSuch1ujj', "it has to keep the line that says how {} is worked out, such as \"- {} = {}\"", now(s.key), now(s.key), now(s.of[0]));
+    const is = sums.read(l.words), odd = [...is.names].find(h => !s.of.some(k => k.toLowerCase() === first(h))); if (is.error) return Sx('SayInTheLineOfThisIsNotUnderstood2wh2', "in the line of {} this is not understood: {}", now(s.key), is.error);
+    if (odd || !is.names.size) return Sx('SayTheLineOfCanNameAndNothingElse3ctw', "the line of {} can name {}, and nothing else", now(s.key), s.of.map(now).join(', '));
+  }
   return '';
 }
 
@@ -128,7 +138,8 @@ class Missing extends Error {}
 const made = (words, more = {}) => { const t = clean(words).replace(/\r/g, ''), parts = t.split(/^-{3,}[ \t]*(?:\n|$)/m); return { words: t, whole: compile(t), told: compile(parts[0]), shown: compile(parts.slice(1).join('')), said: null, ...more }; };
 const keep = (key, words, more) => { held.set(key, made(words, more)); };
 // The skill of that name. One Mench does not hold yet (the first minute of a server that needs a new one) is read from tray.js
-const waiting = k => { const n = tray.skills.find(x => x.key.toLowerCase() === k); if (n) keep(k, terms.plain(String(n.words)).trim().replace(/@@(?=[A-Za-z0-9_])/g, '@'), { id: 0, hashtag: n.key, title: terms.plain(n.title) }); return held.get(k); };
+const waiting = k => { const n = tray.skills.find(x => x.key.toLowerCase() === k); if (n) keep(k, terms.plain(String(n.words)).trim().replace(/@@(?=[A-Za-z0-9_])/g, '@'), { id: 0, hashtag: n.key, title: terms.plain(n.title) }); else if (process.env.MENCH_DEV && lined(k) && sumsThen()[(declared.get(k) || {}).key]) keep(k, sumsThen()[declared.get(k).key], { id: 0, hashtag: declared.get(k).key }); return held.get(k); };      // (a copy to develop on may be older than a sum: it is worked out as it was on the day it was written)
+const sumsThen = () => require('./sums.test.json'), lined = (/** @type {string} */ k) => Object.keys((declared.get(k) || {}).sums || {}).length > 0;
 const of = key => { const k = String(key).toLowerCase(), h = held.get(k) || waiting(k); if (!h) throw new Missing('the skill #' + key + ' is not in memory: Mench does not hold it, or it was not read yet'); return h; };
 const linesOf = h => h.said || (h.said = sayings(h.words));
 
@@ -138,13 +149,14 @@ const linesOf = h => h.said || (h.said = sayings(h.words));
  *   skill('ReviewAnAnswer', { answer: 'ThatAnswer', by: 'Claude' })
  * A list a skill may leave out is declared with a ? after its name, as a value of a list is. One the site does without where somebody removes it
  * from Mench, such as an action of an AI model, is `spared`.
- * @param {Record<string, { needs?: string, may?: string, lists?: Record<string, string>, holds?: string[], lines?: Record<string, string>, kinds?: string[], spared?: boolean, both?: boolean }>} specs
+ * `sums`: each number it works out, by the handle its entity was born with, and those the code knows for it.
+ * @param {Record<string, { needs?: string, may?: string, lists?: Record<string, string>, holds?: string[], lines?: Record<string, string>, kinds?: string[], sums?: Record<string, string>, spared?: boolean, both?: boolean }>} specs
  */
 function reads(specs) {
   const more = Object.keys(specs).some(k => !declared.has(k.toLowerCase()));
   for (const [key, s] of Object.entries(specs)) {
     const said = Object.entries(s.lists || {}).map(([k, v]) => ({ n: k.replace(/\?$/, ''), k, v })), lists = Object.fromEntries(said.map(x => [x.n, list(x.v)])), spare = new Set(said.filter(x => x.n !== x.k).map(x => x.n.split('.').pop() || '')), lines = Object.fromEntries(Object.entries(s.lines || {}).map(([k, v]) => [k.toLowerCase(), list(v)]));
-    declared.set(key.toLowerCase(), { key, needs: list(s.needs), may: list(s.may), lists, spare, holds: s.holds || [], lines, kinds: s.kinds || [], spared: !!s.spared, both: !!s.both });
+    declared.set(key.toLowerCase(), { key, needs: list(s.needs), may: list(s.may), lists, spare, holds: s.holds || [], lines, kinds: s.kinds || [], sums: Object.fromEntries(Object.entries(s.sums || {}).map(([k, v]) => [k.toLowerCase(), { key: k, of: list(v) }])), spared: !!s.spared, both: !!s.both });
   }
   if (more && state.ask) late();      // declared after the first reading, as the actions of a connector that is described on Mench are: read at once, and not with the next turn
   return say;
@@ -170,6 +182,20 @@ say.about = (id, values) => { const h = abouts.get(N(id)); return h ? render(h.w
 say.asks = id => { const h = abouts.get(N(id)); return h ? h.whole.names : new Set(); };
 /** the entities its lines stand for: [{ kind, words, id, name, born }], each as Mench calls it now; none while Mench does not hold the skill yet @param {string} key */
 say.entities = key => { const h = of(key); return h.refs ? h.entities || (h.entities = entitiesOf(h.words).map(l => ({ kind: l.kind, words: l.words, ...(h.refs.get(l.handle.toLowerCase()) || {}) })).filter(l => l.id)) : []; };
+/* A number worked out as its line says (sums.js). `values`: by the handles their entities were born with. `at`: a moment in milliseconds, for what was settled before: the line as it stood then */
+const sumOf = (/** @type {string} */ key, /** @type {string} */ what, /** @type {{ at?: number }} */ { at: when = 0 } = {}) => {
+  const h = of(key), b = what.toLowerCase(), v = when && h.were && h.were.length ? h.were.find((/** @type {any} */ w) => w.at <= when) || h.were[h.were.length - 1] : h, first = (/** @type {string} */ x) => String(((h.refs && h.refs.get(x)) || {}).born || x).toLowerCase(); v.sums = v.sums || new Map();
+  if (!v.sums.has(b)) { const l = sums.linesOf(v.words).find(x => first(x.of) === b); v.sums.set(b, sums.read(l ? l.words.replace(/@([A-Za-z0-9_]+)/g, (m, x) => '@' + first(x.toLowerCase())) : '')); } return v.sums.get(b);
+};
+const given = (/** @type {Record<string, any>} */ values) => Object.fromEntries(Object.entries(values).map(([k, v]) => [k.toLowerCase(), v])), calledIn = (/** @type {string} */ key) => { const h = of(key); return h.called || (h.called = new Map([...Object.values((declared.get(key.toLowerCase()) || { sums: {} }).sums).flatMap(s => [s.key, ...s.of]).map(k => /** @type {[string, string]} */ ([k.toLowerCase(), k])), ...[...(h.refs || new Map()).values()].map(r => /** @type {[string, string]} */ ([String(r.born).toLowerCase(), r.name]))])); };
+/** the number, or null where one it needs is not known @param {string} key @param {string} what @param {Record<string, any>} values @param {{ at?: number }} [when] @returns {number | null} */
+say.sum = (key, what, values, when) => sums.of(sumOf(key, what, when), given(values));
+/** what it adds and takes away: [{ says: in words, of: the one number it is, where it is one by itself, value }] @param {string} key @param {string} what @param {Record<string, any>} values @param {{ at?: number }} [when] */
+say.parts = (key, what, values, when) => { const called = calledIn(key); return sums.parts(sumOf(key, what, when), given(values)).map(p => ({ says: sums.said(p.node, h => called.get(h) || h), of: p.node.name, value: p.value })); };
+/** the line in words, by what its numbers are called today @param {string} key @param {string} what */
+say.formula = (key, what) => { const called = calledIn(key); return sums.said(sumOf(key, what), h => called.get(h) || h); };
+/** the line with its numbers in it, each as `how(the handle it was born with, in lower case, the number)` writes it; '' leaves one out @param {string} key @param {string} what @param {Record<string, any>} values @param {(name: string, value: number) => string} how @param {{ at?: number }} [when] */
+say.worked = (key, what, values, how, when) => { const s = sumOf(key, what, when), v = given(values), way = sums.wayOf(s, v); return way ? sums.said(way, h => how(h, N(v[h]))) : ''; };
 /** the skill as it was last read: another one from the moment it is read anew @param {string} key */
 say.held = key => { const h = of(key); return h.refs || h; };
 /** is it here to be read? @param {string} key */
@@ -186,7 +212,7 @@ const WIRE = /^[ \t]*[-+!?:;.,|=_~^*]?[@#]\d+(?![A-Za-z0-9])/;      // as Mench 
 // ...from its words as Mench keeps them. `named` puts the names back in the references inside a line
 const told = (body, named = /** @param {string} t */ t => t) => clean(named(saysOf(String(body || '').replace(/\r/g, '').split('\n'), l => WIRE.test(l))));
 const ids = new Map();                                       // a skill's id, by the hashtag it was born with: found once, it never changes
-const state = { at: 0, took: 0, busy: null, timer: null, late: null, rests: null, troubles: new Map(), all: new Set(), about: new Set(), ask: null, of: [] };
+const state = { at: 0, took: 0, busy: null, timer: null, late: null, rests: null, troubles: new Map(), all: new Set(), about: new Set(), ask: null, of: [], today: new Map(), born: new Map() };      // today: what the numbers of its sums are called now, by the handles they were born with; born: those, by id
 
 /**
  * Reads every skill the code uses, in two questions: the intents, and the names of what they reference. The ids are found once.
@@ -203,22 +229,25 @@ async function read({ q, pub, by = async () => [], log = () => {} }) {
   const byId = new Map(want.filter(k => ids.has(k)).map(k => [ids.get(k), k])), troubles = new Map(), said = [], each = state.of.map((id, i) => `AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = $${i + 2} AND k.entity_type = ${MENTION} AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value IS NULL)`).join(' ');
   const rows = await q(`SELECT p.id, p.hashtag, p.version, p.body, p.entity_creator AS creator FROM mench.active_intents p WHERE p.id = ANY($1::bigint[])${state.of.length ? ` OR (p.id IN (SELECT k.intent_in FROM mench.active_links k WHERE k.entity_in = $${state.of.length + 1}) ${each})` : ''} ORDER BY p.id`, [[...byId.keys()], ...state.of]), names = await pub.lookup(q, rows.map(r => r.body), []);
   // of a skill whose lines stand for entities: what each of them is called today, and the handle it was born with
-  const lined = [...byId].filter(([, k]) => declared.get(k).kinds.length).map(([id]) => id), refs = new Map(), what = `u.id, u.handle, u.name, ${born.BORN('u')} AS born`;
-  const stand = (/** @type {any[]} */ us) => { for (const u of us) refs.set(String(u.handle).toLowerCase(), { id: N(u.id), name: u.name || u.handle, born: u.born }); }; if (lined.length) stand(await mench.links(q, { with: { u: 'entity_in' }, intent_in: lined, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, what));
+  const some = [...byId].filter(([, k]) => declared.get(k).kinds.length || lined(k)).map(([id]) => id), refs = new Map(), what = `u.id, u.handle, u.name, ${born.BORN('u')} AS born`, first = (/** @type {string} */ h) => String((refs.get(h) || {}).born || h).toLowerCase();
+  const stand = (/** @type {any[]} */ us) => { for (const u of us) refs.set(String(u.handle).toLowerCase(), { id: N(u.id), name: u.name || u.handle, born: u.born }); }; if (some.length) stand(await mench.links(q, { with: { u: 'entity_in' }, intent_in: some, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE }, what));
+  const counted = [...new Set([...declared.values()].flatMap(s => Object.values(s.sums).flatMap(x => [x.key, ...x.of])))]; if (counted.length) { const at = await born.idsOf(q, counted), is = await mench.entities(q, { id: Object.values(at).map(N).filter(Boolean) }, 'id, handle'), by = new Map(is.map(u => [N(u.id), u.handle])); for (const [h, id] of Object.entries(at)) if (by.has(N(id))) { state.today.set(h.toLowerCase(), by.get(N(id))); state.born.set(N(id), h.toLowerCase()); } }
   for (const [id, key] of byId) {
     const spec = declared.get(key), row = rows.find(r => N(r.id) === id), had = held.get(key);
     if (!row && spec.spared) { held.delete(key); continue; }      // somebody took it away: what it told is not offered any more
-    let words = row ? told(row.body, t => pub.named(t, names)) : '', bad = row ? wrong(spec, words) : Sx('SayItWasRemoved9pfe', "it was removed"), version = row ? N(row.version) : 0;
+    let words = row ? told(row.body, t => pub.named(t, names)) : '', bad = row ? wrong(spec, words, first) : Sx('SayItWasRemoved9pfe', "it was removed"), version = row ? N(row.version) : 0, were = lined(key) && had && had.version === version ? had.were : undefined;
+    if (row && lined(key) && !were) were = await before(q, pub, id, spec, stand, first, what);
+
     if (bad) {                                               // the newest version that holds what the code needs, read in its place
       troubles.set(key, bad); words = '';
       for (const v of await mench.interactions(q, { intent_in: id, entity_type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'id, value', 'id DESC', 40)) {
-        const body = String(v.value).split('\n').slice(1).join('\n'), t = told(body, x => pub.named(x, names)); if (wrong(spec, t)) continue;
-        const nm = await pub.lookup(q, [body], []), whom = spec.kinds.length ? [...new Set([...body.matchAll(/@(\d+)/g)].map(m => N(m[1])))] : []; words = told(body, x => pub.named(x, nm)); version = N(v.id);
+        const body = String(v.value).split('\n').slice(1).join('\n'), t = told(body, x => pub.named(x, names)); if (wrong(spec, t, first)) continue;
+        const nm = await pub.lookup(q, [body], []), whom = spec.kinds.length || lined(key) ? [...new Set([...body.matchAll(/@(\d+)/g)].map(m => N(m[1])))] : []; words = told(body, x => pub.named(x, nm)); version = N(v.id);
         if (whom.length) stand(await mench.entities(q, { id: whom }, what)); break;      // (its lines may stand for entities the words of today no longer name)
       }
       if (!words) { if (!had && state.troubles.get(key) !== bad) log('#' + spec.key + ' cannot be read: ' + bad); continue; }
     }
-    const more = { title: row ? pub.named(String(row.body).split('\n')[0], names).trim() : had && had.title, ...(spec.kinds.length ? { refs, entities: null } : {}) };      // title: what the intent is called
+    const more = { title: row ? pub.named(String(row.body).split('\n')[0], names).trim() : had && had.title, ...(spec.kinds.length || lined(key) ? { refs, entities: null } : {}), ...(lined(key) ? { were, called: null, sums: null } : {}) };      // title: what the intent is called
     if (!had || had.words !== clean(words)) { if (had) said.push(spec.key); keep(key, words, { id, hashtag: row ? row.hashtag : spec.key, version, ...more }); }
     else Object.assign(had, { id, hashtag: row ? row.hashtag : had.hashtag, version, ...more });
   }
@@ -236,6 +265,12 @@ async function read({ q, pub, by = async () => [], log = () => {} }) {
   state.about = new Set([...state.all, ...state.of.slice(0, 1), list, ...rows.flatMap(r => (String(r.body).match(/[@#]\d+/g) || []).map(x => N(x.slice(1)))).filter(id => id !== state.of[1])]);      // (not the space itself, in whose name the site writes all that it does)
   if (said.length) log('read again, and said as Mench has them now: ' + said.map(k => '#' + k).join(', '));
   return { of: want.length, held: want.filter(k => held.has(k)).length, more: others.length, missing: want.filter(lacks).map(k => declared.get(k).key), changed: said };
+}
+// What a sum said before, as far as it could be worked out: [{ at: since when, words }], the newest first
+async function before(/** @type {Mench.Query} */ q, /** @type {any} */ pub, /** @type {number} */ id, /** @type {any} */ spec, /** @type {(us: any[]) => void} */ stand, /** @type {(h: string) => string} */ first, /** @type {string} */ what) {
+  const all = (await mench.interactions(q, { intent_in: id, entity_type: INTENT, entity_in: mench.NONE, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.SOME }, 'id, value, time', 'id DESC', 60)).map(v => ({ at: N(new Date(v.time)), body: String(v.value).split('\n').slice(1).join('\n') })), nm = await pub.lookup(q, all.map(v => v.body), []);
+  const whom = [...new Set(all.flatMap(v => [...v.body.matchAll(/@(\d+)/g)].map(m => N(m[1]))))]; if (whom.length) stand(await mench.entities(q, { id: whom }, what));
+  return all.map(v => ({ at: v.at, words: told(v.body, t => pub.named(t, nm)) })).filter(v => !wrong(spec, v.words, first));
 }
 // One reading at a time: whoever asks while one is under way is handed that one
 const again = () => state.busy || (state.busy = Promise.resolve().then(() => state.ask()).finally(() => { state.busy = null; }));
@@ -270,10 +305,10 @@ const all = () => [...state.all];
 const tables = () => [...ids].filter(([k]) => ((declared.get(k) || {}).kinds || []).length).map(([, id]) => id);
 /** ...and one the code reads by name, which the site cannot do without? @param {number} id */
 const needed = id => [...ids].some(([k, i]) => i === N(id) && declared.has(k));
-/** Why this change to a skill the site works by is not taken, or '' @param {number} id @param {{ lines: { raw: string, structural?: boolean }[] }} parsed the new words, as publish.js reads them */
+/** Why this change to a skill the site works by is not taken, or '' @param {number} id @param {{ lines: { raw: string, structural?: boolean }[], refs?: any[] }} parsed the new words, as publish.js reads them */
 function refusal(id, parsed) {
   const key = [...ids].find(([, i]) => i === N(id)); if (!key || !declared.has(key[0])) return '';
-  const wires = new Set(parsed.lines.filter(l => l.structural).map(l => l.raw)), why = wrong(declared.get(key[0]), clean(saysOf(parsed.lines.map(l => l.raw), l => wires.has(l))));
+  const wires = new Set(parsed.lines.filter(l => l.structural).map(l => l.raw)), typed = new Map((parsed.refs || []).filter(r => r.sign === '@' && r.node).map(r => [String(r.name || r.node.handle).toLowerCase(), state.born.get(N(r.node.id)) || ''])), why = wrong(declared.get(key[0]), clean(saysOf(parsed.lines.map(l => l.raw), l => wires.has(l))), h => typed.get(h) ?? h);
   return why ? Sx('SayTheSiteWorksByThisSkillSoThisChangeWasNotTak63cr', "The {site} works by this {skill}, so this change was not taken: {}", why) : '';
 }
 const lacks = (/** @type {string} */ k) => !held.has(k) && !(declared.get(k).spared && ids.has(k));      // (one that was taken away is not missing)
@@ -350,6 +385,7 @@ async function sayAnew({ pool, q, pub, site, by = tray.by, changes, log = () => 
 // For a test, which has no database: each skill a file reads, standing in as the bare list of what it has to hold. The words
 // a model is told are on Mench, so no test looks for them; a test finds the values where the skill puts them. What other
 // words mean (theirwords.js) stands in as it was on the day it was written (theirwords.test.json): what a file does hangs on it.
+// So does how a number is worked out (sums.test.json).
 const stays = new Set();
 function stub() {
   const bare = v => v.replace(/\?$/, ''), line = (n, sep) => '{{if ' + n + '}}' + n + ' = {{' + n + '}}' + sep + '{{end}}';
@@ -357,7 +393,7 @@ function stub() {
     const lists = Object.keys(s.lists), each = n => '{{each ' + n.split('.').pop() + '}}\n' + n.split('.').pop() + ': ' + s.lists[n].map(v => line(bare(v), '; ')).join('') + '\n' + lists.filter(x => x.startsWith(n + '.') && !x.slice(n.length + 1).includes('.')).map(each).join('\n') + '\n{{end}}';
     const body = [...s.needs, ...s.may].map(n => line(bare(n), '')).concat(lists.filter(n => !n.includes('.')).map(each), s.holds.join(' ')).filter(Boolean).join('\n');
     const lines = Object.entries(s.lines).map(([n, of1]) => n + ': (' + n + ') ' + of1.map(v => line(bare(v), '; ')).join('')).join('\n');
-    keep(key, '(' + s.key + ')\n' + body + (lines ? '\n' + lines : '') + (s.both ? '\n---\n(' + s.key + ', shown)\n' + body : ''));
+    keep(key, '(' + s.key + ')\n' + body + (lines ? '\n' + lines : '') + (Object.keys(s.sums).length ? '\n' + sumsThen()[s.key] : '') + (s.both ? '\n---\n(' + s.key + ', shown)\n' + body : ''));
   }
   return held.size;
 }

@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('assert');
 const payroll = require('./7687070'), past = require('./7687070.past'), { payer, paidFor } = require('./7687070.work'), { breakdown, totalOf, saysOf, woven } = require('./7687070.sheet'), { periodOf, nextOf, beforeOf, payDaysOf, amountOf } = payroll, { INCLUDE, ENTITY, INTENT, INCLUDES_ANY, LISTED_INTENT, REPLY, NEXT } = require('../ids');
-let passed = 0; const N = Number;
+let passed = 0; const N = Number; require('../skills').stub();
 const t = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 
 const semi = { freq: 'semimonthly', pay: [22, 7] };
@@ -46,6 +46,10 @@ t('a payroll\'s breakdown: every hour, the ones that are paid by the hour and wh
   assert.deepStrictEqual(totalOf([breakdown(ANN), breakdown({ tasks: [{ cur: 'CAD', amount: 1200, hours: 2 }], items: [] })]), { people: 2, hours: 12.5, expenses: { CAD: 24.5 }, net: { CAD: 1244.5, USD: 40 } });
 });
 t('what one is paid, in one line', () => assert.deepStrictEqual([saysOf(breakdown(ANN), 'CAD'), saysOf(breakdown({ tasks: [{ cur: 'CAD', amount: 1200 }], items: [] }), 'CAD'), saysOf(breakdown({ tasks: [], items: [] }), 'USD')], ['CAD 44.50, USD 40.00: 2 tasks, 10.5 h, 1 h with no rate, expenses CAD 24.50, paid besides CAD 10.00, taken off CAD -200.00', 'CAD 1,200.00: 1 task', 'USD 0.00']));
+t('pay is worked out as its lines on Mench say it, and a payroll that had closed before one was changed as it stood then', () => {
+  const S = require('../skills'), KEY = 'WorkOutWhatWorkPays', was = require('../sums.test.json')[KEY], now = was.replace('@HoursLogged × @PayrollHourlyRate', '@HoursLogged × @PayrollHourlyRate + 5').replace(' − @TakenOffAPayroll', ''), { payOf } = require('./7687070.work'), hours = at => payOf('PayOfHours', { HoursLogged: 2, PayrollHourlyRate: 25 }, at), net = at => breakdown({ tasks: [{ cur: 'CAD', amount: 90 }], items: [{ amount: -30, cur: 'CAD' }] }, at).net.CAD;
+  try { S.put(KEY, now); S.say.held(KEY).were = [{ at: 2000, words: now }, { at: 1000, words: was }]; assert.deepStrictEqual([hours(), hours(2500), hours(1500), hours(10)], [55, 55, 50, 50]); assert.deepStrictEqual([net(), net(1500)], [90, 60]); } finally { S.put(KEY, was); }
+});
 t('a payroll\'s words: this app\'s lines are written anew under the title, what anybody else wrote stays, and it answers the loop that writes it now', () => {
   const ours = l => /^@(Sum|Dan|Bob)\b/.test(l), was = 'Payroll: USA\n\n@Sum 1\n@Dan 1\n\nBob comes back on Monday\n\n@Payroll\n+@Cara\n+#Older\n;@USA', now = woven(was, ['@Sum 2', '@Bob 2'], ours);
   assert.strictEqual(now, 'Payroll: USA\n\n@Sum 2\n@Bob 2\n\nBob comes back on Monday\n\n@Payroll\n+@Cara\n+#Older\n;@USA'); assert.strictEqual(woven(now, ['@Sum 2', '@Bob 2'], ours), now);

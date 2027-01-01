@@ -19,11 +19,15 @@
 //   its income      is its top-line revenue: what guests paid for their stays before taxes (the nightly rate, cleaning
 //                   and fees), before channel fees and expenses
 //   its fee         rate × share × income, in the currency its stays were paid in
+// How the three are worked out (a stay's income, its part in a month, and the fee) is said on Mench by #WorkOutWhatGenieCosts, each on a line of its own (sums.js), and followed from there: a month that is over
+// is worked out as the line stood when it ended.
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const zones = require('../zones');                             // a month begins at midnight where the company works
 const { titles } = require('../listorder'), { unitsOf } = require('./20326');
 
+const HOW = 'WorkOutWhatGenieCosts', sums = require('../skills').reads({ [HOW]: { sums: {
+  IncomeOfAStay: 'PMSSubtotal, PMSAccommodationFare, PMSCleaningFare, PMSTotalPaid, PMSTotalTaxes', IncomeOfAMonth: 'IncomeOfAStay, NightsInThatMonth, PMSNights', GenieFeeOfAMonth: 'IncomeOfAMonth, PartOfTheMonthWithGenie, GenieCommissionRate' } } });
 const N = v => Number(v) || 0;
 const r2 = x => Math.round(x * 100) / 100;
 
@@ -49,8 +53,7 @@ function share(intervals, ym, { now = Date.now(), open = true, zone = 'UTC' } = 
 // before taxes: what the PMS calls the subtotal, else the nightly fare and the cleaning, else what was paid less its taxes
 function grossOf(f) {
   const n = k => { const x = parseFloat(String(f[k] ?? '').replace(/[^0-9.-]/g, '')); return Number.isFinite(x) ? x : null; };
-  const sub = n('Subtotal'), fare = n('AccommodationFare'), clean = n('CleaningFare') || 0, paid = n('TotalPaid'), tax = n('TotalTaxes') || 0;
-  return sub !== null ? sub : fare !== null ? fare + clean : paid !== null ? paid - tax : 0;
+  return sums.sum(HOW, 'IncomeOfAStay', { PMSSubtotal: n('Subtotal'), PMSAccommodationFare: n('AccommodationFare'), PMSCleaningFare: n('CleaningFare') || 0, PMSTotalPaid: n('TotalPaid'), PMSTotalTaxes: n('TotalTaxes') || 0 }) ?? 0;      // (the cleaning and the taxes nobody said are none)
 }
 const dayNum = d => Math.round(Date.parse(String(d).slice(0, 10) + 'T00:00:00Z') / 86400000);
 // how many of a stay's nights fall in a month, and how many it has
@@ -59,8 +62,11 @@ function nights(checkIn, checkOut, ym) {
   const m0 = dayNum(ym + '-01'), m1 = dayNum(addMonth(ym, 1) + '-01');
   return { inMonth: Math.max(0, Math.min(b, m1) - Math.max(a, m0)), all: b - a };
 }
-// a stay's income in a month: its income, spread evenly over its nights
-const incomeIn = (stay, ym) => { const nt = nights(stay.in, stay.out, ym); return nt.all ? stay.gross * nt.inMonth / nt.all : 0; };
+// the moment a month is over, where it is: how it was worked out then holds for it from then on
+const over = (ym, { now = Date.now(), zone = 'UTC' } = {}) => { const end = bounds(ym, zone)[1]; return end <= now ? { at: end - 1 } : undefined; };
+// a stay's income in a month: its income, spread over its nights
+const incomeIn = (stay, ym, when = undefined) => { const nt = nights(stay.in, stay.out, ym); return nt.all && nt.inMonth ? sums.sum(HOW, 'IncomeOfAMonth', { IncomeOfAStay: stay.gross, NightsInThatMonth: nt.inMonth, PMSNights: nt.all }, when) ?? 0 : 0; };
+const feeOf = (r, c) => ({ IncomeOfAMonth: r.income[c], PartOfTheMonthWithGenie: r.share, GenieCommissionRate: r.rate / 100 });      // what its line is given, of one listing in one currency
 
 /* ---------- the rate ---------- */
 // The commission in percent, the same for every property: what Mench says (@GenieCommissionRate). Where it says none, none is charged
@@ -73,16 +79,16 @@ const percentOf = v => { const m = /(\d+(?:[.,]\d+)?)/.exec(String(v ?? '')); if
    → { month, props: [{ id, title, kind, rate, share, income: { currency: amount }, fee: { currency: amount } }], totals: { currency: { income, fee, props } } } */
 function month(props, stays, ym, opts = {}) {
   const rows = props.map(p => ({ id: p.id, title: p.title, kind: p.kind, rate: rateOf(opts.rates), share: share(p.intervals, ym, opts), income: {}, fee: {} }));
-  const by = new Map(rows.map(r => [r.id, r]));
+  const by = new Map(rows.map(r => [r.id, r])), when = over(ym, opts);
   for (const s of stays) {
     const r = by.get(s.prop); if (!r || !r.share) continue;
-    const got = incomeIn(s, ym); if (!got) continue;
+    const got = incomeIn(s, ym, when); if (!got) continue;
     const c = String(s.currency || '').toUpperCase() || 'USD';
     r.income[c] = (r.income[c] || 0) + got;
   }
   const totals = {};
   for (const r of rows) for (const c of Object.keys(r.income)) {
-    r.income[c] = r2(r.income[c]); r.fee[c] = r2(r.income[c] * r.share * r.rate / 100);
+    r.income[c] = r2(r.income[c]); r.fee[c] = r2(sums.sum(HOW, 'GenieFeeOfAMonth', feeOf(r, c), when) ?? 0);
     const t = totals[c] || (totals[c] = { income: 0, fee: 0, props: 0 }); t.income = r2(t.income + r.income[c]); t.fee = r2(t.fee + r.fee[c]); t.props++;
   }
   return { month: ym, props: rows.filter(r => r.share > 0), totals };
@@ -93,21 +99,22 @@ const cents = (amount, currency) => unitsOf(Math.round(N(amount) * 100), currenc
 const BILLS = require('../numbers')({ least: 'SmallestFeeInvoiced' });                                           // the least Stripe charges in most currencies: a fee below it is not invoiced
 const money = (amount, currency) => { try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: String(currency || 'USD').toUpperCase() }).format(N(amount)); } catch (e) { return N(amount).toFixed(2) + ' ' + currency; } };
 
-// An invoice as an intent's words: its first line, the sum, and a line a property, in the order of their names: what it earned × the part of the month Genie was on (where it is
-// not all of it) × the rate = its fee. Where they are more than an intent holds, the smallest stand in one line together
+// An invoice as an intent's words: its first line, the sum, how a fee is worked out, and a line a property, in the order of their names: the same with its numbers in it (what it earned × the part of the month Genie
+// was on, where it is not all of it, × the rate) = its fee. Where they are more than an intent holds, the smallest stand in one line together
 const signless = title => String(title).replace(/([@#])(?=\S)/g, '$1 ').replace(/\s+/g, ' ').trim(), HOLDS = 18000;      // (a name in a line is words: a sign before it would make it a reference)
-function invoiceText({ company, ym, currency, total }, rows) {
+function invoiceText({ company, ym, currency, total, zone = 'UTC' }, rows) {
+  const when = over(ym, { zone }), says = (r, h, v) => h === 'incomeofamonth' ? money(v, currency) : h === 'geniecommissionrate' ? r.rate + '%' : v < 1 ? Math.round(v * 1000) / 10 + '%' : '';
   const lines = [Sx('SayGenieInvoiceFor7spr', "{Genie} {invoice} for {}, {}", nameOf(ym), String(currency).toUpperCase()),
-    total.props === 1 ? Sx('SayForOnEarnedBy1GenieListing6jip', "For {}: {}, on {} earned by 1 {Genie} {listing}.", signless(company), money(total.fee, currency), money(total.income, currency)) : Sx('SayForOnEarnedByGenieListings0r7x', "For {}: {}, on {} earned by {} {Genie} {listings}.", signless(company), money(total.fee, currency), money(total.income, currency), total.props), '', Sx('SayForEachListingWhatItsStaysEarnedBeforeTaxesT9x01', "For each {listing}: what its stays earned before taxes × the part of the month {Genie} was on × the rate.")];
-  const its = rows.filter(r => r.fee[currency]).map(r => ({ title: r.title, fee: r.fee[currency], line: '- ' + signless(r.title) + ': ' + [money(r.income[currency], currency), ...(r.share < 1 ? [Math.round(r.share * 1000) / 10 + '%'] : []), r.rate + '%'].join(' × ') + ' = ' + money(r.fee[currency], currency) }));
+    total.props === 1 ? Sx('SayForOnEarnedBy1GenieListing6jip', "For {}: {}, on {} earned by 1 {Genie} {listing}.", signless(company), money(total.fee, currency), money(total.income, currency)) : Sx('SayForOnEarnedByGenieListings0r7x', "For {}: {}, on {} earned by {} {Genie} {listings}.", signless(company), money(total.fee, currency), money(total.income, currency), total.props), '', Sx('SayForEachListing5xyh', "For each {listing}: {}.", sums.formula(HOW, 'GenieFeeOfAMonth'))];
+  const its = rows.filter(r => r.fee[currency]).map(r => ({ title: r.title, fee: r.fee[currency], line: '- ' + signless(r.title) + ': ' + sums.worked(HOW, 'GenieFeeOfAMonth', feeOf(r, currency), (h, v) => says(r, h, v), when) + ' = ' + money(r.fee[currency], currency) }));
   let room = HOLDS - lines.join('\n').length; const kept = new Set([...its].sort((a, b) => b.fee - a.fee).filter(r => (room -= r.line.length + 1) > 0)), rest = its.filter(r => !kept.has(r));
   lines.push(...its.filter(r => kept.has(r)).sort((a, b) => titles(a.title, b.title)).map(r => r.line)); if (rest.length) lines.push('- ' + Sx('SayMoreListings9k1b', "{} more {listings}", rest.length) + ' = ' + money(rest.reduce((sum, r) => sum + r.fee, 0), currency));
   return lines.join('\n');
 }
 
-// ...and those lines read back, for its PDF: it says what the intent says. Nothing but signs and figures is looked at: a listing is called what it is called
-const LINE = /^- (.+?)(?:: ([^×=]+?)(?: × ([\d.]+%))? × ([\d.]+%))? = ([^×=]+)$/;
-const linesOf = text => String(text || '').split('\n').map(l => LINE.exec(l.trim())).filter(Boolean).map(([, name, income = '', share, rate = '', fee]) => ({ name, income, share: income ? share || '100%' : '', rate, fee }));
+// ...and those lines read back, for its PDF: it says what the intent says. Nothing but signs and figures is looked at: a listing is called what it is called. One that was worked out another way stands as it was worked out, where the income does
+const LINES = [/^- (?<name>.+?): (?<income>[^×=]+?)(?: × (?<share>[\d.]+%))? × (?<rate>[\d.]+%) = (?<fee>[^×=]+)$/, /^- (?<name>.+?): (?<income>.*\d.*) = (?<fee>[^×=]*\d[^×=]*)$/, /^- (?<name>.+?) = (?<fee>[^×=]+)$/];
+const linesOf = text => String(text || '').split('\n').map(l => { const m = LINES.reduce((got, re) => got || re.exec(l.trim()), null), g = m ? /** @type {any} */ (m).groups : null; return g ? { name: g.name, income: g.income || '', share: g.rate ? g.share || '100%' : '', rate: g.rate || '', fee: g.fee } : null; }).filter(Boolean);
 
 // The words of an intent that explains the commission, its figures worked out again: each says a pair of rates [Genie's, a property
 // manager's] in percent, the amounts they come to on $10,000, what lies between the two, and which part one is of the other
@@ -119,4 +126,4 @@ function restated(text, was, now) {
   return String(text).replace(new RegExp('(?<![\\w.,$])(?:' + any + ')(?![\\w]|[.,]\\d)', 'g'), m => fresh[old.indexOf(m)]);      // in one pass, so a new figure is never taken for an old one
 }
 
-module.exports = { linesOf, restated, addMonth, daysIn, bounds, nameOf, share, grossOf, nights, incomeIn, rateOf, percentOf, month, cents, get LEAST() { return BILLS.least; }, money, invoiceText };
+module.exports = { HOW, formula: () => sums.formula(HOW, 'GenieFeeOfAMonth'), linesOf, restated, addMonth, daysIn, bounds, nameOf, share, grossOf, nights, incomeIn, rateOf, percentOf, month, cents, get LEAST() { return BILLS.least; }, money, invoiceText };

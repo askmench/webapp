@@ -11,11 +11,17 @@
    To whom: of the people the task is given to (given.js), whoever checked its steps or logged time on it; where none of them did, the one of them who finished it; where that was somebody else, all of them,
    in equal parts. Being named in it, or being one of its readers, pays nobody.
 
+   How much: #WorkOutWhatWorkPays says it on Mench, a line for a fixed payout (@PayOfATask), one for hours (@PayOfHours) and one for all that somebody is paid (@PayOfAPerson, breakdown in 7687070.sheet.js), as each stood when the payroll closed
+   (sums.js).
+
    By which payroll, where a company has several (one for each country): the one whose project the task is in, or is under. A task of another project of the company (repairs, supplies) is paid by the payroll in the
    currency of its fixed payout, and its hours by the first payroll the person has a rate in. So no work is paid twice. Work in no project of the company is not paid by it. */
 const mench = require('../interactions'), spaces = require('../spaces'), given = require('../given'), past = require('./7687070.past'), time = require('./3898243'), { onList, onLists } = require('../listed');
 const { LISTED_INTENT: LISTED } = require('../ids'), { addDays } = require('./7687070.skill');
 const N = Number, cents = v => Math.round(N(v) * 100) / 100;
+const HOW = 'WorkOutWhatWorkPays', pays = require('../skills').reads({ [HOW]: { sums: { PayOfATask: 'PayoutOfATask, PeoplePaidForATask', PayOfHours: 'HoursLogged, PayrollHourlyRate', PayOfAPerson: 'TasksOfAPayroll, HoursOfAPayroll, ExpensesOfAPayroll, BesidesOfAPayroll, TakenOffAPayroll' } } });
+/** What one of its lines comes to, in cents @param {string} what @param {Record<string, number>} values @param {number} [at] when the payroll closed */
+const payOf = (what, values, at) => cents(pays.sum(HOW, what, values, { at }) ?? 0);
 const amountOf = v => { const m = /-?\d+(?:[.,]\d+)?/.exec(String(v || '').replace(/,(?=\d{3}\b)/g, '')); return m ? cents(m[0].replace(',', '.')) : null; };
 const addTo = (bag, cur, v) => { if (!cur || !v) return bag; bag[cur] = cents((bag[cur] || 0) + v); return bag; };
 
@@ -67,11 +73,11 @@ const make = ({ q, LIMITS, OPEN, GRANTED, present, accounts }) => {
       if (period) { const pay = payAt(book.shut(period)), payees = paidFor(whose, new Set(did.get(t) || []), done.spell.by);
         if (pay && pay.amount) { const theirs = payees.filter(x => payer(all, { place: at, cur: pay.cur, who: x }) === id);
           if (pay.unsure) { if (theirs.length) unsure.push({ ...about(t), cur: pay.cur, amount: pay.amount, who: theirs }); }
-          else for (const x of theirs) if (!who || x === N(who)) lines.push({ who: x, period: period.start, ...about(t), cur: pay.cur, amount: cents(pay.amount / payees.length), split: payees.length, hours: cents(spent(x, book.shut(period), payees.length)) || undefined, at: done.spell.from }); } }
+          else for (const x of theirs) if (!who || x === N(who)) lines.push({ who: x, period: period.start, ...about(t), cur: pay.cur, amount: payOf('PayOfATask', { PayoutOfATask: pay.amount, PeoplePaidForATask: payees.length }, book.shut(period)), split: payees.length, hours: cents(spent(x, book.shut(period), payees.length)) || undefined, at: done.spell.from }); } }
       // the hours of a task that pays no fixed amount, each person's own, by the period each stretch ended in
       const sums = new Map(); for (const s of logged) if (s.task === t) { const on = asked.get(book.of(s.at).start), key = on && on.start + ':' + s.by; if (key) sums.set(key, { on, by: s.by, h: ((sums.get(key) || {}).h || 0) + s.h, at: s.at }); }
       for (const { on, by, h, at: last } of sums.values()) { const pay = payAt(book.shut(on)); if ((pay && pay.amount) || payer(all, { place: at, cur: '', who: by }) !== id) continue; const rate = rateOf(by, on);
-        lines.push({ who: by, period: on.start, ...about(t), custom: true, hours: cents(h), rate, cur: rate === null ? '' : mine.code, amount: rate === null || !mine.code ? null : cents(h * rate), split: 1, at: last }); }
+        lines.push({ who: by, period: on.start, ...about(t), custom: true, hours: cents(h), rate, cur: rate === null ? '' : mine.code, amount: rate === null || !mine.code ? null : payOf('PayOfHours', { HoursLogged: h, PayrollHourlyRate: rate }, book.shut(on)), split: 1, at: last }); }
     }
     return { lines: lines.sort((a, b) => a.at - b.at), unsure };
   }
@@ -89,4 +95,4 @@ const make = ({ q, LIMITS, OPEN, GRANTED, present, accounts }) => {
   }
   return { of, left };
 };
-module.exports = Object.assign(make, { payer, paidFor, amountOf, addTo, cents });
+module.exports = Object.assign(make, { payer, paidFor, amountOf, addTo, cents, payOf });

@@ -36,7 +36,7 @@ const together = require('../together');
 const { INCLUDE, REMOVAL, INCLUDES_ANY, LISTED_INTENT: LISTED } = require('../ids');
 const listOrder = require('../listorder');
 const Sx = require('../say');
-const B = require('./5733853.billing'), drawn = require('./5733853.pdf');
+const B = require('./5733853.billing'), skills = require('../skills'), drawn = require('./5733853.pdf');
 const MAY = require('../numbers')({ details: 'CharactersOfBillingDetails', again: 'DaysUntilChargedAgain' });
 const born = require('../born'), { may, refused } = require('../rights');
 const zones = require('../zones'), CAME = require('../named')({ paid: 'BillingPaymentPaid', failed: 'BillingPaymentRefused' });      // CAME: what came of a try to charge
@@ -113,7 +113,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
     const [other] = admin && query.company && !asked ? await mench.entities(q, { named: cleanOf(query.company) }, COMPANY) : [], theirs = other ? await invoicesOf(K, N(other.id)) : [];
     const book = theirs.length ? { c: { ...other, id: N(other.id) }, invoices: theirs, away: true } : shown.find(b => b.c === asked) || shown[0], co = book && book.c;
     const st = await stripe(K), sc = st && st.conn ? st.conn.id : 0, words = async of => ((await said(K.BillingDetails, of)) || {}).value || '';
-    const out = { ok: true, companies: shown.map(b => b.c), company: co || null, rates: set.rates, admin: admin || undefined, auto: set.auto, months: [], props: [], cards: [], invoices: [],
+    const out = { ok: true, companies: shown.map(b => b.c), company: co || null, rates: set.rates, how: { says: B.formula(), at: skills.at(B.HOW) }, admin: admin || undefined, auto: set.auto, months: [], props: [], cards: [], invoices: [],
       stripe: st ? { ready: !!st.client, mode: st.client ? st.client.mode : '', why: st.why || undefined, name: st.conn.name } : null,
       accounts: admin ? (await accounts()).map(c => ({ h: c.handle, name: c.name, on: c.id === sc || undefined })) : undefined, ours: admin ? await words(K.GenieBilling) : undefined, everyone: admin ? await everyone(K) : undefined };
     if (!co) return out;
@@ -243,7 +243,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
       const [u] = await mench.entities(q, { id: company }, `handle, coalesce(nullif(name, ''), handle) AS name`); if (!u) continue;
       for (const [currency, total] of Object.entries(m.totals)) {
         if (total.fee < B.LEAST || had.some(i => i.month === ym && i.currency === currency)) continue;
-        const text = B.invoiceText({ company: u.name, ym, currency, total }, m.props) + '\n\n@' + K.GenieInvoice + ' ' + ym + ' ' + currency + ' ' + total.fee.toFixed(2) + '\n;@' + company;
+        const text = B.invoiceText({ company: u.name, ym, currency, total, zone }, m.props) + '\n\n@' + K.GenieInvoice + ' ' + ym + ' ' + currency + ' ' + total.fee.toFixed(2) + '\n;@' + company;
         if (!pub.isLimited(await pub.parse(q, text))) throw new Error('an invoice would not have been limited to its company');      // never written in the open
         await pub.publish(pool, q, { site, me: { id: writer, admin: false }, text, trusted: true }); made++;
         log('[billing] the ' + ym + ' invoice in ' + currency + ' was made for company ' + company);

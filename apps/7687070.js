@@ -59,9 +59,9 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     return out;
   }
   /** The days of a project's payrolls: { set: what its skill says, zone, first, today, dayOf(moment), of(moment): the period it falls in, on(day), shut(period): when it closes, begins(day): its first moment, all(from, to): every period between, the newest first }.
-      A period: { start, end, pay: the day it is paid by, id, hashtag: its intent, paid: when it was marked as paid, off: whether it was cancelled } */
+      A period: { start, end, pay: the day it is paid by, id, hashtag: its intent, paid: when it was marked as paid, off: whether it was cancelled, shuts: when it closes } */
   async function bookOf(k, x) {
-    const [set, z, marks] = await Promise.all([skill.of(x.id), zones.now(q), marked(k, x.id)]), zone = z.of(x.id), dayOf = at => zones.dayIn(zone, at), mark = p => { const m = marks.get(p.start + p.end); return m ? { ...p, id: m.id, hashtag: m.hashtag, paid: m.paid || undefined, off: m.off || undefined } : p; }, on = day => mark(periodOf(set, day));
+    const [set, z, marks] = await Promise.all([skill.of(x.id), zones.now(q), marked(k, x.id)]), zone = z.of(x.id), dayOf = at => zones.dayIn(zone, at), mark = p => { const m = marks.get(p.start + p.end), is = m ? { ...p, id: m.id, hashtag: m.hashtag, paid: m.paid || undefined, off: m.off || undefined } : p; return { ...is, shuts: past.closes(is, zone) }; }, on = day => mark(periodOf(set, day));
     return { set, zone, first: x.first, today: dayOf(now()), dayOf, on, of: at => on(dayOf(at)), shut: p => past.closes(p, zone), begins: day => zones.startOf(day, zone), all: (from, to) => allOf(set, from, to).map(mark) };
   }
   // What these payrolls of one project hold: Map(first day → Map(person → { tasks, items })), with what stands beside them. `who`: for one person alone
@@ -101,7 +101,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     const c = await compute(me, k, x.co, x, b, [period]), sheet = c.sheets.get(period.start), live = c.list.map(i => [i, items.said(i, k, c.h)]).filter(([, s]) => s), waits = live.filter(([, s]) => s.state === 'waiting'), every = live.filter(([, s]) => s.every && s.state === 'approved' && !(s.last && s.last < b.today));
     const titles = await items.titles([...waits, ...every].map(([i]) => i)), left = await work.left(me, k, { id: x.id, all: x.co, period }), before = beforeOf(b.set, period), after = nextOf(b.set, period);
     const people = [...new Set([...x.people, ...sheet.keys(), ...waits.map(([i]) => i.who), ...every.map(([i]) => i.who)])], faces = await facesOf([...people, ...left.flatMap(t => t.who), ...c.unsure.flatMap(t => t.who)]), h = id => (faces.get(id) || {}).handle, name = id => (faces.get(id) || {}).name || '', totals = {};
-    const rows = [...sheet].map(([id, s]) => ({ handle: h(id), ...s, breakdown: breakdown(s) })).filter(r => r.handle); for (const r of rows) for (const [cur, v] of Object.entries(r.breakdown.net)) addTo(totals, cur, v);
+    const rows = [...sheet].map(([id, s]) => ({ handle: h(id), ...s, breakdown: breakdown(s, period.shuts) })).filter(r => r.handle); for (const r of rows) for (const [cur, v] of Object.entries(r.breakdown.net)) addTo(totals, cur, v);
     const said = ([i, s]) => ({ ...itemOf(i, s, titles, c.codes, x.code), who: h(i.who), by: i.by !== i.who ? name(i.by) : undefined, can: s.state === 'waiting' && (i.who !== me.id || c.h.alone(me.id)) || undefined });
     return { ok: true, spaces: all.map(shown), space: shown(x), currency: x.currency && { handle: x.currency.handle, name: x.currency.name, code: x.code }, set: await setOf(me, b), today: b.today, first: b.on(b.first).start, period: { ...spanOf(period), current, shut: b.shut(period) <= now(), before: before.end >= b.first ? before.start : '', after: after.start <= b.today ? after.start : '' },
       people: people.map(id => faces.get(id) && { ...faces.get(id), in: x.people.has(id) || undefined, rate: x.rates.has(id) ? x.rates.get(id) : null }).filter(Boolean).sort((a, z) => a.name.localeCompare(z.name)), sheet: rows, totals, waiting: waits.map(said), every: every.map(said),
@@ -119,7 +119,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     for (const x of mine) {
       const b = await bookOf(k, x), days$ = b.all(b.first, b.today), some = days$.filter(p => settled(p) === !!query.done), list = some.slice(at * PAGES.periods, (at + 1) * PAGES.periods), c = list.length ? await compute(me, k, x.co, x, b, list) : { sheets: new Map(), list: [] }, waits = c.list.map(i => [i, items.said(i, k, c.h)]).filter(([, y]) => y && !y.every && y.state === 'waiting').map(([i]) => b.of(i.time).start);
       out.pending += days$.filter(p => pending(p, b)).length; out.settled += days$.filter(settled).length; out.pages = Math.max(out.pages, Math.ceil(some.length / PAGES.periods));
-      for (const p of list) out.rows.push({ space: shown(x), code: x.code, ...spanOf(p), running: p.end >= b.today || undefined, waits: waits.filter(d => d === p.start).length || undefined, team: new Set([...x.people, ...c.sheets.get(p.start).keys()]).size, ...totalOf([...c.sheets.get(p.start).values()].map(breakdown)) });
+      for (const p of list) out.rows.push({ space: shown(x), code: x.code, ...spanOf(p), running: p.end >= b.today || undefined, waits: waits.filter(d => d === p.start).length || undefined, team: new Set([...x.people, ...c.sheets.get(p.start).keys()]).size, ...totalOf([...c.sheets.get(p.start).values()].map(s => breakdown(s, p.shuts))) });
       out.spaces.push({ ...shown(x), next: addDays(b.on(b.today).end, 1), none: days$.filter(p => !p.hashtag && !settled(p)).map(({ start, end }) => ({ start, end, running: end >= b.today || undefined })) }); }
     return { ok: true, ...out, rows: out.rows.sort((a, z) => z.start.localeCompare(a.start)), others: await without(me, k) };
   }
@@ -132,7 +132,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     const b = await bookOf(k, x), days$ = b.all(b.first, b.today).filter(p => x.runs || p.end < b.today), c = days$.length ? await compute(me, k, x.co, x, b, days$, me.id) : { sheets: new Map() }, of = p => (c.sheets.get(p.start) || new Map()).get(me.id), some = days$.filter(of), list = some.filter(p => settled(p) === !!query.done), next = b.on(b.today);
     const pages = Math.max(1, Math.ceil(list.length / PAGES.periods)), at = Math.min(Math.max(0, Math.floor(N(query.page) || 0)), pages - 1), part = list.slice(at * PAGES.periods, (at + 1) * PAGES.periods);
     return { ok: true, spaces: (mine.length ? mine : all).map(shown), space: shown(x), person: x.paid, currency: x.currency && { handle: x.currency.handle, name: x.currency.name, code: x.code }, set: await setOf(me, b), today: b.today, rate: x.rates.has(me.id) ? x.rates.get(me.id) : null, pending: some.filter(p => pending(p, b)).length, settled: some.filter(settled).length,
-      history: part.map(p => { const s = of(p); return { ...spanOf(p), hashtag: x.runs ? p.hashtag : undefined, current: p.end >= b.today, shut: b.shut(p) <= now(), ...s, breakdown: breakdown(s) }; }), page: at, pages, total: list.length, next: x.runs ? undefined : { start: next.start, end: next.end, seen: addDays(next.end, 1) } };
+      history: part.map(p => { const s = of(p); return { ...spanOf(p), hashtag: x.runs ? p.hashtag : undefined, current: p.end >= b.today, shut: b.shut(p) <= now(), ...s, breakdown: breakdown(s, p.shuts) }; }), page: at, pages, total: list.length, next: x.runs ? undefined : { start: next.start, end: next.end, seen: addDays(next.end, 1) } };
   }
 
   /** GET /api/payroll?view=person&person=: what the payrolls this member runs pay one person, for the window of that person in People: { pays: [{ space, rate, due: what their pending ones come to, history: their latest ones, each as in `history`, `more`: whether there are others }] }.
@@ -142,7 +142,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     const k = await ids(), [u] = ready(k) && low(query.person) ? await mench.entities(q, { named: low(query.person) }, 'id') : [], pays = []; if (!u) return { ok: true, none: true };
     for (const x of (await theirs(me, k)).filter(y => y.runs)) {
       const who = N(u.id), b = await bookOf(k, x), days$ = b.all(b.first, b.today).slice(0, PAGES.periods), sheets = days$.length ? (await compute(me, k, x.co, x, b, days$, who)).sheets : new Map(), due = {};
-      const list = days$.filter(p => (sheets.get(p.start) || new Map()).has(who)).map(p => { const s = sheets.get(p.start).get(who); return { ...spanOf(p), current: p.end >= b.today, ...s, breakdown: breakdown(s) }; }); if (!list.length && !x.people.has(who)) continue;
+      const list = days$.filter(p => (sheets.get(p.start) || new Map()).has(who)).map(p => { const s = sheets.get(p.start).get(who); return { ...spanOf(p), current: p.end >= b.today, ...s, breakdown: breakdown(s, p.shuts) }; }); if (!list.length && !x.people.has(who)) continue;
       for (const p of list) if (!settled(p) && !p.current) for (const [cur, v] of Object.entries(p.breakdown.net)) addTo(due, cur, v);
       pays.push({ space: shown(x), rate: x.rates.has(who) ? x.rates.get(who) : null, due, history: list.filter((p, i) => i < PAGES.person || (!settled(p) && !p.current)), more: list.length > PAGES.person || undefined });
     }

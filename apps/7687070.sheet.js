@@ -23,19 +23,20 @@
    Once it is paid, everything it paid back or took off once is finished, and a reply on each says on which day, how much, and with which payroll. Marked as not paid after all, they wait for it again, and a reply says
    so (settled). */
 const Sx = require('../say');
-const mench = require('../interactions'), spaces = require('../spaces'), past = require('./7687070.past'), given = require('../given'), { REPLY } = require('../ids'), { parts } = require('./7687070.skill'), { cents, addTo } = require('./7687070.work');
+const mench = require('../interactions'), spaces = require('../spaces'), past = require('./7687070.past'), given = require('../given'), { REPLY } = require('../ids'), { parts } = require('./7687070.skill'), { cents, addTo, payOf } = require('./7687070.work');
 const N = Number, low = h => String(h || '').replace(/^[@#]/, '').trim().toLowerCase(), SUMS = ['PayrollSumPayout', 'PayrollSumHours', 'PayrollSumExpenses'];
 
 /** What a payroll pays one person, in parts, each in the currencies it is in: the hours that are paid by the hour, the tasks with a fixed payout, what they are paid back, what they are paid besides, what is taken off, and what
-    it comes to. `worked`: every hour, those behind a fixed payout too @param {{ tasks: any[], items: any[] }} s */
-function breakdown(s) {
+    it comes to. `worked`: every hour, those behind a fixed payout too @param {{ tasks: any[], items: any[] }} s @param {number} [at] when the payroll closed */
+function breakdown(s, at = 0) {
   const out = { worked: 0, hours: 0, unpriced: 0, hourly: {}, fixed: { count: 0, paid: {} }, back: { count: 0, paid: {} }, added: { count: 0, paid: {} }, off: { count: 0, paid: {} }, net: {} };
   for (const t of s.tasks) {
-    out.worked = cents(out.worked + (t.hours || 0)); if (t.amount) addTo(out.net, t.cur, t.amount);
+    out.worked = cents(out.worked + (t.hours || 0));
     if (!t.custom) { out.fixed.count++; addTo(out.fixed.paid, t.cur, t.amount); continue; }
     out.hours = cents(out.hours + t.hours); if (t.amount === null) out.unpriced = cents(out.unpriced + t.hours); else addTo(out.hourly, t.cur, t.amount);
   }
-  for (const x of s.items) { const on = x.amount < 0 ? out.off : x.back ? out.back : out.added; on.count++; addTo(on.paid, x.cur, x.amount); addTo(out.net, x.cur, x.amount); }
+  for (const x of s.items) { const on = x.amount < 0 ? out.off : x.back ? out.back : out.added; on.count++; addTo(on.paid, x.cur, x.amount); }
+  for (const c of new Set([out.fixed.paid, out.hourly, out.back.paid, out.added.paid, out.off.paid].flatMap(Object.keys))) out.net[c] = payOf('PayOfAPerson', { TasksOfAPayroll: out.fixed.paid[c] || 0, HoursOfAPayroll: out.hourly[c] || 0, ExpensesOfAPayroll: out.back.paid[c] || 0, BesidesOfAPayroll: out.added.paid[c] || 0, TakenOffAPayroll: -(out.off.paid[c] || 0) }, at);
   return out;
 }
 /** What a payroll comes to, of everybody it pays: { people, hours, expenses, net } @param {any[]} each their breakdowns */
@@ -68,7 +69,7 @@ const make = ({ q, pool, pub, tasks, read, accounts, log = () => {} }) => {
   /** A payroll's intent says what it comes to: written where there is none yet, and written anew where it says something else. `sheet`: Map(person → { tasks, items }); `loop`: the loop that makes it
       { hashtag, made, changed } */
   async function write(site, me, k, x, period, sheet, loop = '') {
-    const each = [...sheet].map(([id, s]) => ({ id, b: breakdown(s) })), heads = spaces.heads(await spaces.now(), x.id), who = heads.length ? heads : [me.id], u = await handles([...SUMS.map(h => k[h]), k.Payroll, k.PayrollStart, k.PayrollEnd, k.PayrollPayDate, k.todo, k.DueDate, ...who, ...each.map(e => e.id)]);
+    const each = [...sheet].map(([id, s]) => ({ id, b: breakdown(s, period.shuts) })), heads = spaces.heads(await spaces.now(), x.id), who = heads.length ? heads : [me.id], u = await handles([...SUMS.map(h => k[h]), k.Payroll, k.PayrollStart, k.PayrollEnd, k.PayrollPayDate, k.todo, k.DueDate, ...who, ...each.map(e => e.id)]);
     const all = totalOf(each.map(e => e.b)), said = [sums(all.net, x.code), String(all.hours), sums(all.expenses, x.code)];
     const lines = [...SUMS.map((h, i) => (k[h] ? u.at(k[h]) + ' ' + said[i] : '')), ...each.filter(e => u.at(e.id)).sort((a, b) => u.name(a.id).localeCompare(u.name(b.id))).map(e => u.at(e.id) + ' ' + saysOf(e.b, x.code))].filter(Boolean), by = { id: me.id, handle: me.handle };
     if (!period.hashtag) {

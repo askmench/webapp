@@ -2,7 +2,7 @@
 // What Mench is: https://mench.com/about
 'use strict';
 const assert = require('assert'), { writes } = require('../tools/standin'), app = require('./7816010');
-class Say extends Error {} class Refuse extends Error {}
+class Say extends Error {} class Refuse extends Error {} require('../skills').stub();
 const ID = { directrental: 1, directrentalrent: 2, directrentalhydro: 3, directrentaldeposit: 4, directrentallandlord: 5 }, SITE = { id: 9 }, ME = { id: 7 };
 // one house with two rooms, a listing by itself, and that one listed again; a stay is parked on the house
 const LISTINGS = [{ id: 10, h: 'House', t: 'House', up: 0, multi: true, cur: 'CAD', street: '1 Main Street' }, { id: 11, h: 'RoomA', t: 'Room A', up: 10, cur: 'CAD' }, { id: 12, h: 'RoomB', t: 'Room B', up: 10, cur: 'CAD' }, { id: 20, h: 'Loft', t: 'Loft', up: 0, cur: 'USD' }, { id: 21, h: 'LoftB', t: 'Loft B', up: 0, cur: 'USD', inactive: true }];
@@ -76,13 +76,21 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   });
   // the page's side: what a month came to, on average, and what several lines come to (apps/7816010.page.js)
   const src = require('fs').readFileSync(require('path').join(__dirname, '7816010.page.js'), 'utf8'), cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return src.slice(i, j); };
-  const page = new Function(cut('  const drCents = ', '  function drChart(') + cut('  const drSums = ', '  // the terms of a line') + ' return { drNets, drAvg, drSums };')();
+  const how = parts => ({ data: { how: { parts } } }), pageOf = dr => new Function('dr', cut('  const drCents = ', '  function drChart(') + cut('  const drSums = ', '  // the terms of a line') + ' return { drNets, drAvg, drSums, drMade };')(dr), RENTED = [{ says: 'Owner payouts', of: 'ownerpayoutsofamonth' }, { says: 'Rent', of: 'directrentalrent' }, { says: 'Hydro', of: 'directrentalhydro' }], page = pageOf(how(RENTED));
   await test('the average of a month is over the months since the first check-in, and lines add up month by month and in their averages', () => {
     const months = ['2026-10', '2026-11', '2026-12'], stays = [{ in: '2026-11-03', paid: 900, cur: 'CAD' }], old = [{ in: '2026-10-05', paid: 300, cur: 'CAD' }];
-    const x = { cur: 'CAD', rent: 100, hydro: 20, months: app.earned(months, stays, { from: '2026-11' }) }, y = { cur: 'CAD', rent: 50, hydro: null, months: app.earned(months, old, { from: '2025-01' }) }, z = { cur: 'CAD', rent: 70, months: app.earned(months, [], { from: '' }) };
+    const x = { cur: 'CAD', rent: 100, hydro: 20, months: app.earned(months, stays, { from: '2026-11', rent: 100, hydro: 20 }) }, y = { cur: 'CAD', rent: 50, hydro: null, months: app.earned(months, old, { from: '2025-01', rent: 50 }) }, z = { cur: 'CAD', rent: 70, months: app.earned(months, [], { from: '', rent: 70 }) };
     assert.deepStrictEqual(page.drNets(x).map(m => [m.net, !!m.none]), [[0, true], [780, false], [-120, false]]); assert.deepStrictEqual([page.drAvg(x).of, page.drAvg(x).income, page.drAvg(x).net], [2, 450, 330]);
     assert.deepStrictEqual([page.drAvg(y).of, page.drAvg(y).net], [3, 50]); assert.ok(page.drAvg(z).none, 'one with no check-in has none');
-    const [sum] = page.drSums({ months, rows: [x, y, z] }); assert.deepStrictEqual(page.drNets(sum).map(m => m.net), [250, 730, -170]); assert.deepStrictEqual([sum.avg.net, sum.avg.income, sum.avg.rent, sum.avg.hydro], [380, 550, 150, 20]);
+    const [sum] = page.drSums({ months, rows: [x, y, z] }); assert.deepStrictEqual(page.drNets(sum).map(m => m.net), [250, 730, -170]); assert.deepStrictEqual([sum.avg.net, sum.avg.income, sum.avg.parts, sum.months[1].parts], [380, 550, [550, -150, -20], [900, -150, -20]]); assert.deepStrictEqual(page.drMade(page.drNets(x)[1]).map(p => [p.name, p.value, !!p.in]), [['Owner payouts', 900, true], ['Rent', -100, false], ['Hydro', -20, false]]);
+  });
+  await test('what a month leaves is worked out as the line on Mench says it: whoever changes that line changes every month that is shown, and each part of it stands beside the month', async () => {
+    const S = require('../skills'), KEY = 'WorkOutWhatARentedHomeLeaves', was = require('../sums.test.json')[KEY]; try {
+      const w = world(); await w.at.act(SITE, ME, { do: 'choose', on: ['RoomA'] }); await w.at.act(SITE, ME, { do: 'set', listing: 'RoomA', what: 'rent', value: '300' }); const dec = async () => { const r = await w.at.page(ME, { day: '2026-12-24' }); return [r.how.says, r.how.parts.map(p => p.says), r.rows[0].months[5].net, r.rows[0].months[5].parts]; };
+      assert.deepStrictEqual(await dec(), ['OwnerPayoutsOfAMonth − DirectRentalRent − DirectRentalHydro', ['OwnerPayoutsOfAMonth', 'DirectRentalRent', 'DirectRentalHydro'], 700, [1000, -300, 0]]);
+      S.put(KEY, '- @LeftOfARentedHome = @OwnerPayoutsOfAMonth × 90% − @DirectRentalRent − 40 × @CheckInsOfAMonth'); const now = await dec(); assert.deepStrictEqual(now, ['OwnerPayoutsOfAMonth × 90% − DirectRentalRent − 40 × CheckInsOfAMonth', ['OwnerPayoutsOfAMonth × 90%', 'DirectRentalRent', '40 × CheckInsOfAMonth'], 560, [900, -300, -40]]);
+      const other = pageOf(how([{ says: 'Owner payouts × 90%' }, { says: 'Rent', of: 'directrentalrent' }])); assert.deepStrictEqual(other.drMade({ income: 1000, parts: [900, -300] }).map(p => [p.name, p.value, !!p.in]), [['', 1000, true], ['Owner payouts × 90%', 900, false], ['Rent', -300, false]], 'the income stands over what it goes into');
+    } finally { S.put(KEY, was); }
   });
   await test('what was written of two listings before they were mapped: the newest says, the next change writes over both, and apart each is its own again', async () => {
     const w = world(); await w.at.act(SITE, ME, { do: 'choose', on: ['LoftB'] }); await w.at.act(SITE, ME, { do: 'set', listing: 'LoftB', what: 'rent', value: '10' }); await w.at.act(SITE, ME, { do: 'choose', on: ['Loft'] }); await w.at.act(SITE, ME, { do: 'set', listing: 'Loft', what: 'rent', value: '20' });

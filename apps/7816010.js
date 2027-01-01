@@ -17,9 +17,8 @@
    name that is no multi-unit. How they are mapped says nothing of whether they are rented: one
    that is rented makes the home it is mapped into rented, choosing a home marks each of its listings, and taking it off takes every mark, so each keeps what it is once the mapping ends. A term is what the newest link says, on whichever of them it was written. No longer mapped, each is a line of its own again, with what stands on it.
 
-   What a month comes to: the homeowner's payout (Owner Revenue, as the PMS works it out) of every confirmed stay whose check-in
-   is in that month, whole, less the rent and the hydro of a month. What is not set is zero. The rent and the hydro are what
-   they are today, for each of the months shown. */
+   What a month comes to is said on Mench by #WorkOutWhatARentedHomeLeaves (sums.js), from the homeowner's payout (Owner Revenue, as the PMS works it out) of every confirmed stay whose check-in
+   is in that month, whole, the rent and the hydro of a month, and how many stays those were: as that line stands today, for each of the months shown, with the rent and the hydro as they are today. What is not set is zero. */
 const mench = require('../interactions');
 const together = require('../together'), { homesOf, headsOf } = require('./3900242');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
@@ -28,19 +27,21 @@ const N = Number, low = s => String(s || '').toLowerCase().replace(/^@/, '');
 const MARK = 'DirectRental', FIELDS = { rent: 'DirectRentalRent', hydro: 'DirectRentalHydro', deposit: 'DirectRentalDeposit', landlord: 'DirectRentalLandlord' };
 const SHOWS = require('../numbers')({ months: 'MonthsOfRentShown' });
 const MOST = require('../numbers')({ amount: 'LargestRent', landlord: 'CharactersAboutALandlord' });
+const HOW = 'WorkOutWhatARentedHomeLeaves', LEFT = 'LeftOfARentedHome', skills = require('../skills'), sums = skills.reads({ [HOW]: { sums: { [LEFT]: 'OwnerPayoutsOfAMonth, DirectRentalRent, DirectRentalHydro, CheckInsOfAMonth' } } });
 
 const cents = v => Math.round(v * 100) / 100;
 // The months up to the one this day is in: ['2026-07', … '2026-12']
 const monthsTo = (day, n = SHOWS.months) => { const [y, m] = String(day).split('-').map(Number); return Array.from({ length: n }, (_, i) => new Date(Date.UTC(y, m - n + i, 1)).toISOString().slice(0, 7)); };
 // What each month came to. `unpaid`: stays the PMS has no payout for yet; `other`: stays in another currency than the listing's. Neither is in the income
-// `from`: the month of the first check-in there ever was. A month before it says nothing of the home (`none`), and counts in no average
+// `from`: the month of the first check-in there ever was. A month before it says nothing of the home (`none`), and counts in no average. `parts`: what its line adds and takes away, in its order
 function earned(months, stays, { rent = 0, hydro = 0, cur = '', from = '0' } = {}) {
   return months.map(month => {
     if (!from || month < from) return { month, stays: 0, income: 0, net: 0, none: true };
     const all = stays.filter(s => s.in.slice(0, 7) === month), of = all.filter(s => !cur || !s.cur || s.cur === cur), income = cents(of.reduce((n, s) => n + (s.paid || 0), 0));
-    return { month, stays: of.length, unpaid: of.filter(s => s.paid === null).length || undefined, other: all.length - of.length || undefined, income, net: cents(income - rent - hydro) };
+    return { month, stays: of.length, unpaid: of.filter(s => s.paid === null).length || undefined, other: all.length - of.length || undefined, income, ...leaves({ income, rent, hydro, stays: of.length }) };
   });
 }
+const leaves = ({ income = 0, rent = 0, hydro = 0, stays = 0 }) => { const v = { OwnerPayoutsOfAMonth: income, DirectRentalRent: rent, DirectRentalHydro: hydro, CheckInsOfAMonth: stays }; return { net: cents(sums.sum(HOW, LEFT, v) ?? 0), parts: sums.parts(HOW, LEFT, v).map(p => cents(p.value) || 0) }; };
 // An amount as somebody types it ("$3,200.50"): its number, null where nothing is said, undefined where it is no amount
 const amountOf = v => { const t = String(v ?? '').replace(/[\s,$]/g, ''); return !t ? null : /^\d{1,9}(\.\d{1,2})?$/.test(t) && N(t) <= MOST.amount ? N(t) : undefined; };
 
@@ -81,7 +82,7 @@ module.exports = ({ q, pool, pub, portfolio, born, people = async () => new Map(
     const choices = got.listings.filter(l => l.multi ? first.has(l.id) || !held.has(l.id) : first.has(l.id)).map(l => { const x = first.get(l.id);
       return { h: l.h, t: l.t, up: l.up ? by.get(l.up).h : '', multi: l.multi && !x || undefined, ...(x ? { on: !!x.on || undefined, n: x.of.filter(o => !o.multi).length, off: x.of.every(o => o.off) || undefined, inactive: x.of.every(o => o.inactive) || undefined, with: x.of.length > 1 ? (x.top.length > 1 ? x.top : x.of).filter(o => o !== l).map(o => o.t) : undefined } : {}) }; });
     const on = rented(homes);
-    return { ok: true, ready: true, may: true, months, rows, choices, on, all: on + homes.filter(x => !x.on).flatMap(x => x.of).filter(l => !l.multi && !l.off).length };      // how many listings are rented, of those and the ones Genie is on for
+    return { ok: true, ready: true, may: true, months, rows, choices, how: { says: sums.formula(HOW, LEFT), at: skills.at(HOW), parts: sums.parts(HOW, LEFT, { OwnerPayoutsOfAMonth: 1, DirectRentalRent: 1, DirectRentalHydro: 1, CheckInsOfAMonth: 1 }).map(p => ({ says: p.says, of: p.of })) }, on, all: on + homes.filter(x => !x.on).flatMap(x => x.of).filter(l => !l.multi && !l.off).length };      // how many listings are rented, of those and the ones Genie is on for
   }
   /** Whom the text beside a rented home names as its landlord, each once, with those homes: [{ values: { name, email, phone, details }, homes }] */
   async function named(me) {

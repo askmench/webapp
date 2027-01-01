@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('assert'), test = require('node:test');
 const B = require('./5733853.billing'), zones = require('../zones'), zone = 'America/Vancouver';
-const at = s => Date.parse(s);
+const at = s => Date.parse(s); require('../skills').stub();
 
 test('months: begin at midnight where the company works, and are named and counted', () => {
   // whatever the offset Vancouver keeps that day: a month begins at its own first instant there, and the instant before is the month before
@@ -60,7 +60,7 @@ test('money: cents, the least charged, and an invoice in words', () => {
   assert.deepStrictEqual([B.cents(19.5, 'CAD'), B.cents(19.505, 'usd'), B.cents(1200, 'JPY')], [1950, 1951, 1200]);
   assert.strictEqual(B.money(1234.5, 'CAD'), 'CA$1,234.50');
   const text = B.invoiceText({ company: 'Superhost Management', ym: '2026-11', currency: 'CAD', total: { income: 1300, fee: 19.5, props: 1 } }, [{ title: 'Loft @1 #2', rate: 1.5, share: 1, income: { CAD: 1300 }, fee: { CAD: 19.5 } }, { title: 'Studio', rate: 4.5, share: 0.5, income: { USD: 400 }, fee: { USD: 9 } }]);
-  assert.strictEqual(text, 'Genie invoice for November 2026, CAD\nFor Superhost Management: CA$19.50, on CA$1,300.00 earned by 1 Genie listing.\n\nFor each listing: what its stays earned before taxes × the part of the month Genie was on × the rate.\n- Loft @ 1 # 2: CA$1,300.00 × 1.5% = CA$19.50');
+  assert.strictEqual(text, 'Genie invoice for November 2026, CAD\nFor Superhost Management: CA$19.50, on CA$1,300.00 earned by 1 Genie listing.\n\nFor each listing: IncomeOfAMonth × PartOfTheMonthWithGenie × GenieCommissionRate.\n- Loft @ 1 # 2: CA$1,300.00 × 1.5% = CA$19.50');
 });
 
 test('the lines of an invoice: by name, read back as they were written, and the smallest in one where they are too many', () => {
@@ -72,4 +72,14 @@ test('the lines of an invoice: by name, read back as they were written, and the 
   assert.ok(long.length < 20000 && lines.length > 100); assert.match(rest.name, /^\d+ more listings$/); assert.strictEqual(Number(rest.name.split(' ')[0]) + lines.length - 1, 600); assert.ok(!lines.some(l => l.name.endsWith(' number 0')), 'the smallest');
   const cents = t => Math.round(Number(t.replace(/[^\d.]/g, '')) * 100); assert.strictEqual(lines.reduce((s, l) => s + cents(l.fee), 0), many.reduce((s, r) => s + Math.round(r.fee.CAD * 100), 0), 'and nothing is lost');
   assert.deepStrictEqual(B.linesOf('Some words\n- one = two × three\n-nothing'), [], 'what is no line of an invoice is passed over');
+});
+
+test('whoever changes the line that says how a fee is worked out changes the fee, its invoice and its PDF, and a month that was over by then stays as it was', () => {
+  const S = require('../skills'), was = require('../sums.test.json')[B.HOW], now = was.replace('@GenieFeeOfAMonth = @IncomeOfAMonth × @PartOfTheMonthWithGenie × @GenieCommissionRate', '@GenieFeeOfAMonth = (@IncomeOfAMonth − 200) × @GenieCommissionRate + 5').replace('@PMSSubtotal, or ', ''), zone = 'UTC', changed = Date.parse('2026-12-10T00:00:00Z');
+  try {
+    S.put(B.HOW, now); S.say.held(B.HOW).were = [{ at: changed, words: now }, { at: 0, words: was }]; const props = [{ id: 1, title: 'Loft', kind: 'pms', intervals: [[0, null]] }], stays = [{ prop: 1, in: '2026-11-01', out: '2026-11-11', gross: 1000, currency: 'CAD' }, { prop: 1, in: '2026-12-01', out: '2026-12-11', gross: 1000, currency: 'CAD' }], of = (ym, at) => B.month(props, stays, ym, { rates: { commission: 2.5 }, zone, now: Date.parse(at) });
+    assert.strictEqual(B.grossOf({ Subtotal: 1000, AccommodationFare: 800, CleaningFare: 100 }), 900); assert.deepStrictEqual([of('2026-11', '2026-12-20').totals.CAD.fee, of('2026-12', '2026-12-20').totals.CAD.fee, of('2026-12', '2027-01-20').totals.CAD.fee], [25, 25, 25]);
+    const m = B.month(props, [{ ...stays[1], gross: 5000 }], '2026-12', { rates: { commission: 2.5 }, zone, now: Date.parse('2027-01-02') }), text = B.invoiceText({ company: 'X', ym: '2026-12', currency: 'CAD', total: m.totals.CAD, zone }, m.props); assert.strictEqual(m.totals.CAD.fee, 125); assert.match(text, /For each listing: \(IncomeOfAMonth − 200\) × GenieCommissionRate \+ 5\.\n- Loft: \(CA\$5,000\.00 − 200\) × 2\.5% \+ 5 = CA\$125\.00$/);
+    assert.deepStrictEqual(B.linesOf(text), [{ name: 'Loft', income: '(CA$5,000.00 − 200) × 2.5% + 5', share: '', rate: '', fee: 'CA$125.00' }]);
+  } finally { S.put(B.HOW, was); }
 });
