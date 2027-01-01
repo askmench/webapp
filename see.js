@@ -5,7 +5,7 @@ const { most = 40, only = '', pause = 1200, show = 0, skip = 0 } = how, N = Numb
 /** Where a program reads a rule: an address for each of its sections, else its official page @param {any} r @returns {string[]} */
 const pagesOf = r => (r.texts && r.texts.length ? r.texts : [r.url || '']).filter(u => /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}\//i.test(u));
 /** The words of a page @param {any} html */
-const plain = html => String(html || '').replace(/<(script|style|head|svg)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&#(\d+);/g, (m, c) => String.fromCharCode(N(c))).replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const plain = html => String(html || '').replace(/<(script|style|head|svg)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&#(x?)([0-9a-f]+);/gi, (m, x, c) => String.fromCodePoint(Math.min(parseInt(c, x ? 16 : 10) || 32, 1114111))).replace(/&quot;/g, '"').replace(/&sect;/g, '§').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 /** Every text in what a service hands over as JSON @param {any} v @returns {string} */
 const textsIn = v => (typeof v === 'string' ? v : v && typeof v === 'object' ? Object.values(v).map(textsIn).join(' ') : '');
 const rx = v => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -15,21 +15,22 @@ const LONG = 40000;      // what is read of one section at the most
 /** Every section a rule stands on, as it is cited: what a semicolon parts, and the numbers of a list, as in "ss. 151 and 8" @param {any} cite @returns {string[]} */
 const sectionsOf = cite => String(cite || '').split(';').flatMap(c => { const m = /^(.*?(?:§§|\b(?:ss|arts)\.)\s*)(\S.*)$/.exec(c.trim()); return m ? m[2].split(/,\s*|\s+(?:and|to)\s+/).filter(x => /\d/.test(x)).map(x => m[1] + x) : c.trim() || []; });
 /** The number of a section @param {string} cite */
-const numberOf = cite => (/(?:§§?|\b(?:ss?|arts?)\.)\s*(\w*\d[\w.:-]*\w|\d)/.exec(cite) || /(\d*[A-Za-z]?[\w.:-]*\d[\w-]*)[^\w]*$/.exec(cite) || [])[1] || '', plainNumber = num => /^\d{1,3}$/.test(num);
-/** Where on a page a section stands: [from, to] of each place its number stands at, or with `begins` of each its own text begins at, up to where the next section does. Of a whole act, whose sections are 1, 2 and 3, a number
-    counts only where a text begins @param {string} text @param {string} cite one section @param {boolean} [begins] @returns {[number, number][]} */
-function places(text, cite, begins = false) {
-  const num = numberOf(cite), act = plainNumber(num), head = '[.\\]]?\\s*(?:\\([1aA]\\)|[A-Z“"])', out = /** @type {[number, number][]} */ ([]); if (!num) return out;
+const numberOf = cite => (/(?:§§?|\b(?:ss?|arts?)\.)\s*(\w*\d[\w.:-]*\w|\d)/.exec(cite) || /(\d*[A-Za-z]?[\w.:-]*\d[\w-]*)[^\w]*$/.exec(cite) || [])[1] || '';
+/** Where on a page a section stands: [from, to] of each place its own text `begins` at, or else of each place its number is said at, up to where the next section begins. Of a whole act, whose sections are 1, 2 and 3, a number
+    counts only where a text begins @param {string} text @param {string} cite one section @param {boolean} begins @returns {[number, number][]} */
+function places(text, cite, begins) {
+  const num = numberOf(cite), act = /^\d{1,3}$/.test(num), head = '[.\\]]?\\s*(?:\\([1aA]\\)\\s*(?:\\([1aAi]\\)\\s*)?)?[A-Z“"]', out = /** @type {[number, number][]} */ ([]); if (!num || (act && !begins)) return out;
   const next = new RegExp(act ? '\\s' + (N(num) + 1) + head : '[^\\w.]' + rx(num.replace(/\d+[A-Za-z]*$/, '')) + '\\d[\\w.:-]*\\.?\\s+[A-Z“"]');
-  for (const m of text.matchAll(new RegExp('(?:^|[^\\w.])' + rx(num) + (act || begins ? head : '(?!\\w)'), 'g'))) { const from = m.index + (act ? num.length + 2 : 200), end = text.slice(from, from + LONG).search(next); out.push([m.index, end < 0 ? Math.min(text.length, from + LONG) : from + end]); if (out.length === 400) break; }
+  for (const m of text.matchAll(new RegExp('(?:^|[^\\w.])' + rx(num) + (begins ? head : '(?!\\w)'), 'g'))) { const from = m.index + num.length + 2, end = text.slice(from, from + LONG).search(next); out.push([m.index, end < 0 ? Math.min(text.length, from + LONG) : from + end]); if (out.length === 100) break; }
   return out;
 }
-/** Where each section of a rule stands on a page, [from, to]: of all the places of its number the one with the most words of the rule behind it, so that the list of sections a chapter begins with is not taken for the
-    section, and of an act, whose list says the same words, the last. One that is named beside the first counts only where its own text begins, and not where another speaks of it @param {string} text @param {any} cite @param {string[]} words @returns {[number, number][]} */
+/** Where each section of a rule stands on a page, [from, to]: of the places its text begins at the one with the most words of the rule in it, the last of several, so that the list of sections a chapter or an act begins with is
+    not taken for the section. Where no text begins with the number of the first one, as on a page that says it in its title alone, what follows the number @param {string} text @param {any} cite @param {string[]} words
+    @returns {[number, number][]} */
 function stands(text, cite, words) {
-  const out = /** @type {[number, number][]} */ ([]);
-  sectionsOf(cite).forEach((c, i) => { let best = /** @type {[number, number] | null} */ (null), most = -1, long = 0; for (const [from, to] of places(text, c, i > 0)) { const t = text.slice(from, Math.min(to, from + 4000)), n = near(t, words); if (t.length > 200 && (n > most || (n === most && (plainNumber(numberOf(c)) || t.length > long)))) { best = [from, to]; most = n; long = t.length; } } if (best && !out.some(x => x[0] === best[0])) out.push(best); });
-  return out.map(([from, to]) => [from, Math.min(to, ...out.map(x => x[0]).filter(x => x > from + 200))]);
+  const out = /** @type {[number, number][]} */ ([]), best = (c, begins, least) => { let at = /** @type {[number, number] | null} */ (null), most = -1; for (const [from, to] of places(text, c, begins)) { const n = to - from < least ? -1 : near(text.slice(from, begins ? to : Math.min(to, from + 4000)), words); if (n >= 0 && (begins ? n >= most : n > most)) { at = [from, to]; most = n; } } return at; };
+  sectionsOf(cite).forEach((c, i) => { const at = best(c, true, 80) || (i ? null : best(c, false, 200)); if (at && !out.some(x => x[0] === at[0])) out.push(at); });
+  return out.map(([from, to]) => [from, Math.min(to, ...out.map(x => x[0]).filter(x => x > from + 80))]);
 }
 /** What counts of a page for a rule: its sections, 4,000 characters of each at the most. A page that names no section, as a city's own does not: the sentences that speak of what the rule speaks of. '' where there is neither
     @param {string} text @param {any} cite @param {any} [says] the words of the rule */
