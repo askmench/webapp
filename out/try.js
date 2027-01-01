@@ -865,7 +865,7 @@
 ;
 var N=Number;
 var BLOCK = /<\/?(?:p|div|h[1-6]|li|[uod]l|dt|dd|table|tr|t[dh]|section|article|header|footer|nav|main|aside|form|blockquote|pre|center|[bh]r|heading|marginalnote|label|historicalnote)\b[^>]*>/gi;
-var lines = t => t.replace(/(?<=\w)[\u2010-\u2015](?=\w)/g, '-').replace(/[^\S\n]+/g, ' ').replace(/ ?\n\s*/g, '\n').trim();
+var lines = t => t.replace(/(?<=\w)[\u2010-\u2015](?=\w)/g, '-').replace(/(?:\. ?){5,}/g, ' ').replace(/[^\S\n]+/g, ' ').replace(/ ?\n\s*/g, '\n').trim();
 var plain = html => lines(String(html || '').replace(/<(script|style|head|svg)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/\s+/g, ' ').replace(BLOCK, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&#(x?)([0-9a-f]+);/gi, (m, x, c) => String.fromCodePoint(Math.min(parseInt(c, x ? 16 : 10) || 32, 1114111))).replace(/&quot;/g, '"').replace(/&sect;/g, '§').replace(/&[nm]dash;/g, '–').replace(/&amp;/g, '&'));
 function wordsOf(bytes, type) {
   let text = ''; try { text = new TextDecoder((/charset="?([\w-]+)/i.exec(type) || [])[1] || 'utf-8').decode(bytes); } catch { text = new TextDecoder().decode(bytes); } if (!/json/.test(type)) return plain(text);
