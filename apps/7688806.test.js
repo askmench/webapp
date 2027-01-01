@@ -65,7 +65,7 @@ async function whole(url) {
       [creator, type, o.ui ?? null, o.uo ?? null, o.pi ?? null, o.po ?? null, o.v ?? null, o.replaces ?? null, o.num ?? null]))[0].id);
     const entity = (h, by = ENTITY) => add(by, ENTITY, { v: '@' + h + '\nx\n' + h + '\nabout ' + h });
     const typed = async (h, kind) => { const id = await entity(h); await add(ENTITY, INCLUDE, { ui: kind, uo: id }); return id; };      // a type of link: an entity under one of the four kinds
-    const FOLLOWS = 32292, MENTION = await typed('Mention', 13550), FOLLOW = await typed('Follow', FOLLOWS), VIEW = await typed('ViewUser', 31777);
+    const FOLLOWS = 32292, MENTION = await typed('Mention', 13550), FOLLOW = await typed('Follow', FOLLOWS), VIEW = await typed('ViewUser', FOLLOWS);
     const Guests = await entity('Guests'), ana = await entity('ana'), anna = await add(ENTITY, ENTITY, { v: '@anna\n🌷\nAnna\n' }), bo = await entity('bo'), cy = await entity('cy'), boss = await entity('boss');
     const dog = await add(anna, ENTITY, { v: '@annasdog\nD\nDog\n' });
     const born = require('../born'); born.forget();

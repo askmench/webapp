@@ -7,11 +7,20 @@
 //   links.filter(fits(sql, args))                          the rows a question is about, by its plain conditions; a rule in it (EXISTS, OR) is left to the test
 //   entities.filter(fits(sql, args, 'u'))                  the same for a table it reads beside, by its letter
 //   writes(sql, args, c => { made.push(c); return 100; })     each interaction a statement writes, { site, by, type, entity_in, …, replaces }, in its order: gives the id of
-//                                                          the interaction, and `writes` the rows the database would, or nothing where the statement writes none
+//                                                          the interaction, and `writes` the rows the database would, or nothing where the statement writes none. A link of a
+//                                                          type the code knows by its number is refused where it does not join what its kind joins, as the database refuses it
 //   const { q, wrote } = remembers(asked)                  a memory, as the server has one: what the modules under test make of what they ask through this q is kept, and goes once
 //                                                          the test says that something was written about these, or by them: wrote(id, …), or wrote() where it may be anything.
 //                                                          `now`: a clock of its own, one that stands still where what is made behind whoever asks is to be made at once
 'use strict';
+const ID = /** @type {Record<string, any>} */ (require('../ids'));
+/* What each kind of link joins (mench.joins, db/schema.sql), and the types of it that ids.js names */
+const KINDS = /** @type {[(up: boolean, down: boolean, left: boolean, right: boolean) => boolean, string][]} */ ([
+  [(u, d, l, r) => u && d && !l && !r, 'INCLUDE PIN_ENTITY FOLLOW SUBSCRIBE MUTE BLOCK SEEN_ENTITY LISTED_ENTITY LOCATE_ENTITY SEEN_APP'],
+  [(u, d, l, r) => l && r && !u && !d, 'NEXT REPLY WARNING VIEWED_ANY VIEWED_ALL UNVIEWED_ANY UNVIEWED_ALL REPORT_INTENT'],
+  [(u, d, l, r) => u && l && !d && !r, 'MENTION GRANT ENTITY_INCLUDE ENTITY_NOTIFY INCLUDES_ANY INCLUDES_ALL EXCLUDES_ANY EXCLUDES_ALL REPORT_ENTITY'],
+  [(u, d, l, r) => (u || d) && (l || r), 'PIN SEEN_INTENT LISTED_INTENT LIKE DISLIKE SAVE START WENT SKIP CHOOSE INVOICED PAID']]);
+const JOINS = new Map(KINDS.flatMap(([joins, names]) => names.split(' ').map(n => /** @type {const} */ ([ID[n], { n, joins }]))));
 /** the parts of a rule that all have to hold @param {string} t */
 const parts = t => { const out = ['']; let deep = 0; for (const w of t.split(/(\(|\)| AND )/)) { if (w === '(') deep++; if (w === ')') deep--; if (w === ' AND ' && !deep) out.push(''); else out[out.length - 1] += w; } return out; };
 /** a form of text, as LIKE or ~ says it @param {string} how @param {string} v */
@@ -35,11 +44,13 @@ const FIELDS = ['entity_in', 'entity_out', 'intent_in', 'intent_out', 'num', 'va
 /** @param {string} sql @param {any[]} [args] @param {(interaction: any) => any} [each] @returns {any[] | null} */
 function writes(sql, args = [], each = () => 1) {
   if (!/\bmench\.append(?:_via|_at)?\(/.test(sql)) return null;
+  const made = /** @param {any} c */ c => { const type = JOINS.get(Number(c.type)), [u, d, l, r] = FIELDS.slice(0, 4).map(k => c[k] !== null && c[k] !== undefined);
+    if (type && !type.joins(u, d, l, r)) throw new Error('a link of type ' + type.n + ' does not join what this one would: ' + JSON.stringify(c)); return each(c); };
   const via = /append_at\(/.test(sql) ? 2 : /append_via\(/.test(sql) ? 1 : 0, at = /** @param {string} x */ x => (/^\$\d+$/.test(x) ? args[Number(x.slice(1)) - 1] : /^null$/i.test(x) ? null : Number(x));
   const [site, by, type] = (/** @type {RegExpExecArray} */ (/append(?:_via|_at)?\(([^)]*)/.exec(sql)))[1].split(', ').slice(via, via + 3), interaction = /** @param {any} says @param {any} [t] */ (says, t = at(type)) => ({ site: at(site), by: at(by), type: t, ...says });
-  if (/jsonb_to_recordset/.test(sql)) return [{ ids: JSON.parse(args[2]).map((/** @type {any} */ c) => each(interaction(Object.fromEntries(FIELDS.filter(k => c[k] !== undefined && c[k] !== null).map(k => [k, c[k]])), c.type))) }];
-  const list = /unnest\((\$\d+)/.exec(sql); if (list) { const ids = at(list[1]); for (const id of ids) each(interaction({ replaces: id })); return [{ n: ids.length }]; }
-  return [{ id: each(interaction(Object.fromEntries([...sql.matchAll(/p_(\w+) => (\$?\w+)/g)].map(m => [m[1], at(m[2])])))) }];
+  if (/jsonb_to_recordset/.test(sql)) return [{ ids: JSON.parse(args[2]).map((/** @type {any} */ c) => made(interaction(Object.fromEntries(FIELDS.filter(k => c[k] !== undefined && c[k] !== null).map(k => [k, c[k]])), c.type))) }];
+  const list = /unnest\((\$\d+)/.exec(sql); if (list) { const ids = at(list[1]); for (const id of ids) made(interaction({ replaces: id })); return [{ n: ids.length }]; }
+  return [{ id: made(interaction(Object.fromEntries([...sql.matchAll(/p_(\w+) => (\$?\w+)/g)].map(m => [m[1], at(m[2])])))) }];
 }
 /** @param {Mench.Query} asked @param {() => number} [now] */
 function remembers(asked, now) {

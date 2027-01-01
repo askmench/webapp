@@ -7,7 +7,7 @@ const menu = require('./3904759'), opens = require('./3904759.pins'), spaces = r
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 class Say extends Error {} class Refuse extends Say {}
-const { INCLUDE, FOLLOW, BLOCK, PIN, ENTITY, REMOVAL } = require('../ids'), N = Number, HOLDS = require('../numbers')({ pins: 'PinsOfAMember' }), OUT = 'blocked', SORTED = '@111';
+const { INCLUDE, FOLLOW, BLOCK, PIN, PIN_ENTITY, LISTED_INTENT: LISTED, ENTITY, REMOVAL } = require('../ids'), N = Number, HOLDS = require('../numbers')({ pins: 'PinsOfAMember' }), OUT = 'blocked', SORTED = '@111';
 
 /* ---------- the stand-in ---------- */
 const GENIE = { id: 50, handle: 'TalkToGenieAI', name: 'Talk To Genie', host: 'talktogenie.ai' }, CIRCLE = { id: 51, handle: 'Circle', name: 'Circle', host: 'circle.ca' };
@@ -50,7 +50,7 @@ const INTENTS = { 500: { hashtag: 'HouseRules', open: true }, 501: { hashtag: 'P
 function make(L, { open = {}, runs = {}, apps = APPS, intents = INTENTS, tabs = [], bare = [17, 503], keptTo = [], placed = [], nothing = [] } = {}) {
   spaces.stub(SPACES, { admins: [HIM.id] }); const may = (x, me) => x.open || (!!me && x.readers.includes(me.id)), none = async (what, ids) => new Set(ids.filter(id => bare.includes(id)));
   return menu({ q: L.q, pool: L.pool, pub: { Say, Refuse }, freeHandle, offer: async () => apps, openTo: async (a, me) => keptTo.includes(me.id), stands: async () => new Map(tabs), boss: async me => me.id === HIM.id, may: (step, me) => (step === 'own' && !open.own) || (open[step] || []).includes(me.id), runs: async (me, site) => (runs[me.id] || []).includes(site.id), as: async id => [HIM, OMAR, MAYA, PRIYA, TOMAS].find(x => x.id === id) || { id }, bare: none,
-    intents: async (ids, me, eyes) => L.S.links.filter(l => ids.includes(l.entity_in) && [PIN, BLOCK].includes(l.type) && l.intent_out && may(intents[l.intent_out], me)).map(l => ({ ...l, menu: l.entity_in, hashtag: intents[l.intent_out].hashtag, title: may(intents[l.intent_out], eyes) ? intents[l.intent_out].title : null, cover: '' })),
+    intents: async (ids, me, eyes) => L.S.links.filter(l => ids.includes(l.entity_in) && (l.type === PIN ? !l.entity_out : l.type === LISTED && l.entity_out === BLOCK) && l.intent_out && may(intents[l.intent_out], me)).map(l => ({ ...l, menu: l.entity_in, hashtag: intents[l.intent_out].hashtag, title: may(intents[l.intent_out], eyes) ? intents[l.intent_out].title : null, cover: '' })),
     placed: async (me, eyes) => placed.map(id => ({ id, value: null, cover: '', title: '', ...intents[id] })).filter(x => may(x, me) && may(x, eyes)), able: async w => !nothing.includes(w.handle),
     intentOf: async (tag, me) => { const [id, x] = Object.entries(intents).find(([, x]) => x.hashtag.toLowerCase() === tag) || []; return x && may(x, me) ? { id: N(id), hashtag: x.hashtag, open: x.open } : null; },
     pins: opens({ opensOn: async () => OPENERS, entities: async ids => new Map(ids.map(id => L.S.entities.get(id)).filter(Boolean).map(u => [u.id, u])), fit: async (a, what, id) => what === 'intent' || SPACES.some(x => x.id === id), bare: none }) });
@@ -58,7 +58,7 @@ function make(L, { open = {}, runs = {}, apps = APPS, intents = INTENTS, tabs = 
 const names = l => l.map(x => x.name), put = async (m, me, site, of, items, more = {}) => m.save(site, me, { of, items, widgets: undefined, ...more });
 const mine = async (m, site, me) => { const r = await m.ofMine(site, me); return r.list ? names(r.list) : r.from; };
 const says = async f => { try { await f(); return ''; } catch (e) { return e instanceof Say ? e.message : 'broke: ' + e.message; } };
-const wrote = async (L, f) => { const n = L.S.interactions.length; await f(); return L.S.interactions.slice(n); }, said = c => [c.entity_out || c.intent_out, c.num ?? null, c.type === BLOCK ? [c.value, OUT].filter(Boolean).join(' ') : c.value ?? null];      // (what is out is blocked, and says so by its type)
+const wrote = async (L, f) => { const n = L.S.interactions.length; await f(); return L.S.interactions.slice(n); }, said = c => [c.intent_out || c.entity_out, c.num ?? null, c.type === BLOCK || c.type === LISTED ? [c.value, OUT].filter(Boolean).join(' ') : c.value ?? null];      // (what is out is blocked, and says so by its type: an intent, by the list it stands on)
 const SITE_MENU = ['@Search', '@Tasks', '@Messages', '@Listings'], EVERYONE = ['Search', 'Tasks', 'Messages', 'Saved', 'Apps'];
 
 (async () => {
@@ -89,7 +89,7 @@ const SITE_MENU = ['@Search', '@Tasks', '@Messages', '@Listings'], EVERYONE = ['
     const w = await wrote(L, () => m.pin(GENIE, MAYA, { add: '#houserules' })), id = w[0].id;
     assert.deepStrictEqual([w[0].type, w[0].by, w[0].domain, w[0].value.split('\n')[2]], [ENTITY, MAYA.id, GENIE.id, 'Left Menu of Maya on talktogenie.ai']); assert.deepStrictEqual(w.slice(1).map(c => [c.type, c.entity_in, ...said(c)]), [[INCLUDE, 104, id, null, '@50'], [PIN, id, 500, null, null]], 'her own menu, made the first time, then the one pin: a copy of the site\'s was written, or the site has it among its own');
     const r = await m.pin(GENIE, MAYA, { add: '@Omar' }); assert.deepStrictEqual([r.ok, r.interactions, r.name, names(r.menu.list)], [true, 1, 'Omar', ['Search', 'Tasks', 'Messages', 'Listings', '#HouseRules', 'Omar']], 'what comes back is the menu as the page draws it');
-    await m.pin(GENIE, MAYA, { add: '@calendar' }); assert.ok(L.S.links.filter(l => l.entity_in === id).every(l => l.type === PIN), 'what a member pins is pinned, and placed nowhere'); const list = (await m.ofMine(GENIE, MAYA)).list;
+    await m.pin(GENIE, MAYA, { add: '@calendar' }); assert.ok(L.S.links.filter(l => l.entity_in === id).every(l => l.type === (l.intent_out ? PIN : PIN_ENTITY)), 'what a member pins is pinned, and placed nowhere'); const list = (await m.ofMine(GENIE, MAYA)).list;
     assert.deepStrictEqual(list.slice(3).map(x => [x.name, x.pin, x.href, !!x.own]), [['Listings', undefined, '/listings', false], ['#HouseRules', 'intent', '/HouseRules', true], ['Omar', 'entity', '/@Omar', true], ['Calendar', undefined, '/calendar', true]], 'an entity that is an app leads to the app');
     assert.deepStrictEqual([await mine(m, CIRCLE, MAYA), await mine(m, GENIE, PRIYA)], ['everyone', 'site'], 'on that site alone, and nobody else\'s');
     // the site changes its menu: hers has it too
@@ -122,7 +122,7 @@ const SITE_MENU = ['@Search', '@Tasks', '@Messages', '@Listings'], EVERYONE = ['
   await test('what a member pins is on no list of what it is on, and nobody is anything by the name they gave themselves', async () => {
     const L = world(), m = make(L), odd = { id: 13, handle: 'Superpower', name: 'Superpower of Cleaning' }; await m.pin(GENIE, odd, { add: '@Listings' }); await m.pin(GENIE, odd, { add: '@Calendar' }); const u = [...L.S.entities.values()].find(x => x.creator === 13);
     assert.strictEqual(u.handle, 'LeftMenuofSuperpowerofCleaningontalktogenieai', 'an entity born "superpowerof…" keeps the apps under it for administrators'); assert.ok(!L.S.links.some(l => l.entity_in === GENIE.id && l.entity_out === u.id), 'a member\'s own menu is among what the site has');
-    const no = menu.unlisted(104); assert.match(no.entity('x.id'), /^ AND NOT EXISTS \(SELECT 1 FROM mench\.active_links mk WHERE mk\.entity_in = 104 AND mk\.entity_out = x\.id/); assert.match(no.link('l'), /^ AND NOT \(l\.entity_type IN \(\d+, \d+\) AND EXISTS .*mk\.entity_out = l\.entity_in/); assert.deepStrictEqual([menu.unlisted(0).entity('x.id'), menu.unlisted(0).link('l')], ['', ''], 'a Mench without the list asks nothing');
+    const no = menu.unlisted(104); assert.match(no.entity('x.id'), /^ AND NOT EXISTS \(SELECT 1 FROM mench\.active_links mk WHERE mk\.entity_in = 104 AND mk\.entity_out = x\.id/); assert.match(no.link('l'), /^ AND NOT \(\(l\.entity_type IN \(\d+, \d+, \d+\) OR \(l\.entity_type = \d+ AND l\.entity_out = \d+\)\) AND EXISTS .*mk\.entity_out = l\.entity_in/); assert.deepStrictEqual([menu.unlisted(0).entity('x.id'), menu.unlisted(0).link('l')], ['', ''], 'a Mench without the list asks nothing');
   });
 
   await test('sorted: pins go anywhere among the apps, and as long as the menu\'s own entries keep their order only the pins have a place', async () => {
@@ -152,6 +152,9 @@ const SITE_MENU = ['@Search', '@Tasks', '@Messages', '@Listings'], EVERYONE = ['
     const L = world(), m = make(L, { open: { own: [LENA.id] } }); await put(m, HIM, GENIE, 'site', SITE_MENU);
     let w = await wrote(L, () => m.pin(GENIE, LENA, { remove: '@Messages' })); assert.deepStrictEqual(w.slice(2).map(said), [[3, null, OUT]]); assert.deepStrictEqual(await mine(m, GENIE, LENA), ['Search', 'Tasks', 'Listings']);
     w = await wrote(L, () => m.pin(GENIE, LENA, { add: '@Messages' })); assert.deepStrictEqual([w.length, w[0].type, await mine(m, GENIE, LENA)], [1, REMOVAL, 'site'], 'it is back where the site has it');
+    // an intent the site pinned is out by standing on the list of what is blocked, since a Block is between two entities
+    await put(m, HIM, GENIE, 'site', [...SITE_MENU, '#about']); w = await wrote(L, () => m.pin(GENIE, LENA, { remove: '#about' })); assert.deepStrictEqual(w.map(c => [c.type, c.entity_out, c.intent_out]), [[LISTED, BLOCK, 502]]); assert.deepStrictEqual(await mine(m, GENIE, LENA), ['Search', 'Tasks', 'Messages', 'Listings']);
+    w = await wrote(L, () => m.pin(GENIE, LENA, { add: '#about' })); assert.deepStrictEqual([w.length, w[0].type, await mine(m, GENIE, LENA)], [1, REMOVAL, 'site']); await put(m, HIM, GENIE, 'site', SITE_MENU);
     await put(m, LENA, GENIE, 'own', ['@Listings', '@Calendar', '@Search'], { out: ['@Tasks', '@Messages'] }); assert.deepStrictEqual(await mine(m, GENIE, LENA), ['Listings', 'Calendar', 'Search']);
     // an entry that was put in the site's menu while her window was open was never hers to take out
     await put(m, HIM, GENIE, 'site', [...SITE_MENU, '@Apps']); assert.deepStrictEqual(await mine(m, GENIE, LENA), ['Listings', 'Calendar', 'Search', 'Apps']);
@@ -235,7 +238,7 @@ const SITE_MENU = ['@Search', '@Tasks', '@Messages', '@Listings'], EVERYONE = ['
     assert.strictEqual((await wrote(L, () => put(m, HIM, GENIE, 'site', ['@Listings', '@Search', '@Tasks']))).length, 0, 'the same again wrote something');
     w = await wrote(L, () => put(m, HIM, GENIE, 'site', ['@Listings', '@Tasks', '@Calendar'])); assert.deepStrictEqual(w.map(c => [c.type, c.entity_out ?? null, c.num ?? null, !!c.replaces]), [[INCLUDE, 2, 2, true], [INCLUDE, 16, 3, false], [REMOVAL, null, null, true]]);
     // a person, a space or an intent among the apps
-    w = await wrote(L, () => put(m, HIM, GENIE, 'site', ['@Listings', '#HouseRules', '@Tasks', '@Maya'])); assert.deepStrictEqual(w.map(c => [c.type, ...said(c)]).slice(0, 3), [[PIN, 500, 2, null], [INCLUDE, 2, 3, null], [PIN, 9, 4, null]]);
+    w = await wrote(L, () => put(m, HIM, GENIE, 'site', ['@Listings', '#HouseRules', '@Tasks', '@Maya'])); assert.deepStrictEqual(w.map(c => [c.type, ...said(c)]).slice(0, 3), [[PIN, 500, 2, null], [INCLUDE, 2, 3, null], [PIN_ENTITY, 9, 4, null]]);
     assert.deepStrictEqual((await m.ofSite(GENIE)).list.map(x => [x.name, x.href, x.pin]), [['Listings', '/listings', undefined], ['#HouseRules', '/HouseRules', 'intent'], ['Tasks', '/tasks', undefined], ['Maya', '/@Maya', 'entity']]);
     assert.match(await says(() => put(m, HIM, GENIE, 'site', ['@Listings', '#PayNote'])), /not open to everyone/); await put(m, HIM, GENIE, 'space', ['@Listings', '#PayNote'], { space: 'Desk' }); assert.deepStrictEqual((await m.ofMine(GENIE, TOMAS)).list.map(x => x.name), ['Listings', '#PayNote'], 'a space\'s may hold it: whoever may not open it is not shown it');
   });

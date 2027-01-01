@@ -2383,7 +2383,7 @@ const menuCover = `(SELECT coalesce(a.cover, '') FROM mench.active_links m JOIN 
 const leftMenus = leftmenu({ q, pool, pub, freeHandle, offer: menuOffer, stands: menuTabs, opens: rights.opens, openTo: (a, me) => saidApps.opens(a.born, me), boss: me => rights.may(me, 'MayChangeMenus'), may: (step, me) => rights.may(me, MENU_STEPS[step]),
   runs: (me, site) => spacesApp.runsSpace(me, site).catch(() => false), as: async id => { const u = await memberAs(id); return u && { ...u, ...(await rights.of(id)) }; }, bare: viewless, moved: () => { beat.at = 0; }, log: m => console.log(m),
   // the intents in these menus that this reader may open, asked each time: who reads an intent is never kept
-  intents: (menus, me, eyes = me) => mench.links(q, { with: { p: 'intent_out' }, entity_in: menus, entity_type: [T.pin, ID.BLOCK], entity_out: mench.NONE, intent_in: mench.NONE, if: READABLE(me) }, `l.id, l.entity_type AS type, l.entity_in AS menu, l.intent_out, l.num, l.value, p.hashtag, ${TITLE('p.body', eyes)} AS title, ${menuCover}`, listOrder.LEADS('l')),
+  intents: (menus, me, eyes = me) => mench.links(q, { with: { p: 'intent_out' }, entity_in: menus, if: leftmenu.INTENTS('l') + ' AND ' + READABLE(me) }, `l.id, l.entity_type AS type, l.entity_in AS menu, l.intent_out, l.num, l.value, p.hashtag, ${TITLE('p.body', eyes)} AS title, ${menuCover}`, listOrder.LEADS('l')),
   placed: require('./apps/7661211').placed({ q, READABLE, TITLE, hands: byWhom, cover: menuCover }),      // and those that are widgets
   able: w => widgets.able(w),
   intentOf: async (tag, me) => (await mench.intents(q, { named: tag, if: READABLE(me), given: { limits: LIMITS } }, `p.id, p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title, ${OPEN.replace('$L', ':limits')} AS open, ${menuCover}`))[0] || null,
@@ -2881,6 +2881,8 @@ async function start() {
   try {
     if (!(await q(`SELECT to_regclass('mench.interactions') IS NOT NULL AS there`))[0].there) throw new Error('the database is connected but holds no Mench yet');
     state.mench = true;
+    // the links that joined what their kind does not are said as they are today, once (db/fits.js): in a while, when the server before this one is gone, which reads them as they were
+    setTimeout(() => applayer.as(null, () => require('./db/fits').mend(pool, line => console.log('[fits] ' + line))).catch(failed('start', 'the links that do not fit wait: ')), 120000).unref();
     const [last] = await mench.interactions(q, {}, 'id', 'id DESC', 1);
     console.log('[start] Mench: latest interaction ' + last.id);
     await pulse();                                           // from here on every interaction is told to what the server remembers, those this start writes too

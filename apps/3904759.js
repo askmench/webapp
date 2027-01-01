@@ -54,10 +54,12 @@ const listOrder = require('../listorder');      // the one order of a list on Me
 const spaces = require('../spaces'), terms = require('./7780728'), { calledBy } = require('./7697939');
 const together = require('../together');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const { INCLUDE, FOLLOW, BLOCK, PIN, ENTITY, MENTION, APPS, EMAIL, PHONE } = require('../ids');
+const { INCLUDE, FOLLOW, BLOCK, PIN, PIN_ENTITY, LISTED_INTENT: LISTED, ENTITY, MENTION, APPS, EMAIL, PHONE } = require('../ids'), { onList } = require('../listed');
 const numbers = require('../numbers'), MAY = require('../numbers')({ entries: 'EntriesInALeftMenu', pins: 'PinsOfAMember' });      // apps in one menu; intents and entities in one
 const UPDATE = require('../named')({ changed: 'ChangedByAnUpdate' });      // (apps/6287.updates.js)
 const N = Number, LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
+// The intents of a menu (entity_in), as SQL: one that is pinned to it, and one it leaves out. A Block is between two entities, so such an intent stands on that list for the menu (listed.js)
+const INTENTS = l => `${l}.intent_out IS NOT NULL AND ${l}.intent_in IS NULL AND ((${l}.entity_type = ${PIN} AND ${l}.entity_out IS NULL) OR (${onList(l, BLOCK)}))`;
 
 const LIST = 'LeftMenu', WIDGETS = 'LeftMenuWidgets', KINDS = { site: 'SiteLeftMenus', space: 'SpaceLeftMenus', own: 'PersonalLeftMenus' }, WIDGETS_FROM = 1000;
 // what a link of a menu says beside the app that opens it, by an entity: it only says where an entry of the menu underneath stands
@@ -118,8 +120,8 @@ const viewlessWords = q => made('the marks of a skill and of a loop', async () =
    One entry of a menu: { link, what: 'app' | 'entity' | 'intent', of, by: the app that opens it or 0, num, says: '' | 'place' | 'out' } */
 const numOf = r => r.num === null || r.num === undefined ? null : N(r.num);
 const valueOf = (r, sorted) => [r.by, r.says === 'place' && sorted].filter(Boolean).map(id => '@' + N(id)).join(' ') || null;
-const entryOf = (l, sorted) => { const named = [...String(l.value || '').matchAll(/@(\d{1,18})(?!\d)/g)].map(m => N(m[1])), intent = !!l.intent_out, out = N(l.type) === BLOCK, num = numOf(l);
-  return { link: N(l.id), what: intent ? 'intent' : N(l.type) === PIN || (out && !isWidgets(num)) ? 'entity' : 'app', of: N(intent ? l.intent_out : l.entity_out), by: named.find(id => id !== sorted) || 0, num, says: out ? 'out' : sorted && named.includes(sorted) ? 'place' : '' }; };
+const entryOf = (l, sorted) => { const named = [...String(l.value || '').matchAll(/@(\d{1,18})(?!\d)/g)].map(m => N(m[1])), intent = !!l.intent_out, out = N(l.type) === (intent ? LISTED : BLOCK), num = numOf(l);
+  return { link: N(l.id), what: intent ? 'intent' : [PIN_ENTITY, PIN].includes(N(l.type)) || (out && !isWidgets(num)) ? 'entity' : 'app', of: N(intent ? l.intent_out : l.entity_out), by: named.find(id => id !== sorted) || 0, num, says: out ? 'out' : sorted && named.includes(sorted) ? 'place' : '' }; };
 // whether two are the same entry: an intent whichever app opens it, an entity with the same app
 const same = (a, b) => a.of === b.of && (a.what === 'intent') === (b.what === 'intent') && (a.what === 'intent' || (a.by || 0) === (b.by || 0));
 const joined = lists => { const out = []; for (const l of lists) for (const r of l) if (!out.some(x => same(x, r))) out.push(r); return out; };
@@ -132,7 +134,7 @@ const withMore = (m, more) => ({ ...m, rows: [...m.rows, ...more.filter(r => !is
 async function under(run, ids) {
   const out = new Map(ids.map(id => [id, { rows: [], widgets: new Map(), twice: [] }])); if (!ids.length) return out;
   const sorted = await sortedId(run);
-  for (const l of await mench.links(run, { entity_in: ids, entity_type: [INCLUDE, PIN, BLOCK], entity_out: mench.SOME, alone: true }, 'l.id, l.entity_type AS type, l.entity_in, l.entity_out, l.num, l.value', listOrder.UNDER('l'))) {
+  for (const l of await mench.links(run, { entity_in: ids, entity_type: [INCLUDE, PIN_ENTITY, PIN, BLOCK], entity_out: mench.SOME, alone: true }, 'l.id, l.entity_type AS type, l.entity_in, l.entity_out, l.num, l.value', listOrder.UNDER('l'))) {
     const m = out.get(N(l.entity_in)), r = entryOf(l, sorted);
     if (isWidgets(r.num) ? m.widgets.has(r.of) : m.rows.some(x => same(x, r))) m.twice.push(r.link);
     else if (isWidgets(r.num)) m.widgets.set(r.of, turned$([r]).get(r.of));
@@ -141,7 +143,7 @@ async function under(run, ids) {
   return out;
 }
 // the intents in one menu, as links: for who writes it
-const intentsUnder = async (run, id) => { const sorted = await sortedId(run); return (await mench.links(run, { entity_in: id, entity_type: [PIN, BLOCK], intent_out: mench.SOME, entity_out: mench.NONE, intent_in: mench.NONE }, 'l.id, l.entity_type AS type, l.intent_out, l.num, l.value', listOrder.LEADS('l'))).map(l => entryOf(l, sorted)); };
+const intentsUnder = async (run, id) => { const sorted = await sortedId(run); return (await mench.links(run, { entity_in: id, if: INTENTS('l') }, 'l.id, l.entity_type AS type, l.intent_out, l.num, l.value', listOrder.LEADS('l'))).map(l => entryOf(l, sorted)); };
 // Every menu a site has, for all there and for its spaces: { site: a menu or null, spaces: Map(space → a menu) }, a menu being
 // { entity: { id, handle, name }, rows, widgets }, and a space's saying which `space`. Of two for the same (two sites merged into one), the one saved last
 async function onSite(run, siteId) {
@@ -163,7 +165,7 @@ async function ofMember(run, siteId, memberId) {
 // Not a member's own menu, and not a pin of one, in the words of a query: for the lists of what somebody made, wrote and was linked by.
 // `own`: the id of @PersonalLeftMenus. `entity`: the column of an entity; `link`: the name of a link
 const unlisted = own => ({ entity: col => (own ? ` AND NOT EXISTS (SELECT 1 FROM mench.active_links mk WHERE mk.entity_in = ${N(own)} AND mk.entity_out = ${col} AND mk.entity_type = ${INCLUDE})` : ''),
-  link: l => (own ? ` AND NOT (${l}.entity_type IN (${PIN}, ${BLOCK}) AND EXISTS (SELECT 1 FROM mench.active_links mk WHERE mk.entity_in = ${N(own)} AND mk.entity_out = ${l}.entity_in AND mk.entity_type = ${INCLUDE}))` : '') });
+  link: l => (own ? ` AND NOT ((${l}.entity_type IN (${PIN}, ${PIN_ENTITY}, ${BLOCK}) OR (${onList(l, BLOCK)})) AND EXISTS (SELECT 1 FROM mench.active_links mk WHERE mk.entity_in = ${N(own)} AND mk.entity_out = ${l}.entity_in AND mk.entity_type = ${INCLUDE}))` : '') });
 // The entities that keep a menu, of these kinds: what a copy of a site does not take, and what whoever made one has no say over by hand
 async function entities(run, kinds = Object.values(KINDS)) {
   const ids = Object.values(await born.idsOf(run, kinds).catch(() => ({}))).map(N).filter(Boolean);
@@ -217,6 +219,8 @@ async function write(run, { domain, by, kind, site, whose = null, rows = null, s
   const base = new Map(every.map((w, i) => [w.id, { on: w.on, num: WIDGETS_FROM + i }]));
   const turned = (states || []).map((w, i) => ({ id: N(w.id), intent: !!w.intent, on: !!w.on, num: WIDGETS_FROM + i, had: now.widgets.get(N(w.id)) })).filter(w => { const was = w.had || base.get(w.id); return !was || was.on !== w.on || was.num !== w.num; });
   let entity = now.entity;
+  // one entry of it, of `type` where it is an entity that stands there: what is out is blocked, and an intent that is out stands on that list for the menu
+  const put = (w, out, type, how) => (w.what === 'intent' ? add(out ? LISTED : PIN, { entity_in: entity.id, entity_out: out ? BLOCK : undefined, intent_out: N(w.of), ...how }) : add(out ? BLOCK : type, { entity_in: entity.id, entity_out: N(w.of), ...how }));
   if (!entity) {
     if (!(rows && rows.length) && !turned.length) return { interactions: 0, entity: null };
     const name = titleOf(kind, site, whose), handle = await freeHandle(run, name);
@@ -232,11 +236,11 @@ async function write(run, { domain, by, kind, site, whose = null, rows = null, s
     for (let i = 0; i < rows.length; i++) {
       const w = rows[i], num = w.num === undefined ? i + 1 : w.num, value = valueOf(w, sorted), out = w.says === 'out', was = now.rows.find(r => !left.has(r.link) && same(r, w));
       if (was) { left.add(was.link); if (was.num === num && valueOf(was, sorted) === value && (was.says === 'out') === out) continue; }
-      await add(out ? BLOCK : w.what === 'app' && kind !== 'own' ? INCLUDE : PIN, { entity_in: entity.id, [w.what === 'intent' ? 'intent_out' : 'entity_out']: N(w.of), num, value, replaces: was && was.link });
+      await put(w, out, w.what === 'app' && kind !== 'own' ? INCLUDE : PIN_ENTITY, { num, value, replaces: was && was.link });
     }
     gone.push(...now.rows.filter(r => !left.has(r.link)).map(r => r.link), ...(now.twice || []));
   }
-  for (const w of turned) await add(!w.on ? BLOCK : w.intent ? PIN : INCLUDE, { entity_in: entity.id, [w.intent ? 'intent_out' : 'entity_out']: w.id, num: w.num, replaces: w.had && w.had.link });
+  for (const w of turned) await put({ what: w.intent ? 'intent' : 'app', of: w.id }, !w.on, INCLUDE, { num: w.num, replaces: w.had && w.had.link });
   return { interactions: interactions + await mench.takeBack(run, N(domain), N(by), gone), entity, made: !now.entity || undefined };
 }
 // Reset: everything under a menu is taken back, and its entity stays, ready for the next
@@ -493,4 +497,4 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
 
   return { ofSite, ofMine, widgetsOf, rights, open, save, pin, seen, fits, begin, first, has };
 };
-Object.assign(module.exports, { KINDS, FRAME, WIDGETS_FROM, list, widgets, layered, listed, viewless, viewlessWords, under, onSite, ofMember, entities, unlisted, titleOf, keptNow, write, empty, copy, ofSpaces, merged, kept, same, inPlace });
+Object.assign(module.exports, { KINDS, FRAME, WIDGETS_FROM, INTENTS, list, widgets, layered, listed, viewless, viewlessWords, under, onSite, ofMember, entities, unlisted, titleOf, keptNow, write, empty, copy, ofSpaces, merged, kept, same, inPlace });

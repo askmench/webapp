@@ -31,6 +31,7 @@ test('an interaction says what it is told and nothing else, a list goes at once 
   const got = [], run = async (sql, args) => writes(sql, args, c => 100 + got.push(c));
   assert.strictEqual(await mench.write(run, 1, 2, 3, { entity_in: 4, value: 'x', num: null, replaces: undefined }), 101); assert.deepStrictEqual(await mench.writeAll(run, 1, 2, [{ type: 3, entity_in: 4 }, { type: 5, intent_out: 6, value: 'b' }]), [102, 103]);
   assert.strictEqual(await mench.takeBack(run, 1, 2, [9, '8', 9]), 2); assert.strictEqual(await mench.takeBack(run, 1, 2, 7), 1); assert.strictEqual(await mench.takeBack(run, 1, 2, []), 0); assert.deepStrictEqual(await mench.writeAll(run, 1, 2, []), []);
+  await assert.rejects(mench.write(run, 1, 2, require('./ids').REPLY, { entity_in: 4, entity_out: 5 }), /a link of type REPLY does not join/, 'a test refuses what the database does');
   const by = { site: 1, by: 2 }, gone = require('./ids').REMOVAL; assert.deepStrictEqual(got, [{ ...by, type: 3, entity_in: 4, value: 'x' }, { ...by, type: 3, entity_in: 4 }, { ...by, type: 5, intent_out: 6, value: 'b' }, { ...by, type: gone, replaces: 8 }, { ...by, type: gone, replaces: 9 }, { ...by, type: gone, replaces: 7 }]);
   assert.strictEqual(mench.entityOf({ handle: '@Ann', cover: '🌷', name: 'Ann\nLee', bio: ' Grows roses\r\nand tulips ' }), '@Ann\n🌷\nAnn Lee\nGrows roses\nand tulips'); assert.strictEqual(mench.entityOf({ handle: 'Bo' }), '@Bo\n\n');
 });

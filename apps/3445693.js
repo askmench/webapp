@@ -83,7 +83,7 @@ module.exports = ({ INTERACTION_FIELD, LEGEND, LIMITS, SECRET_FIELDS, api, beat,
       }
       if (gone.size) where.push(`c.entity_type <> ALL(${put([...gone])}::bigint[])`);
     }
-    // an entity is named by handle and an intent by hashtag; a number names one that was removed since, or the site 0 of the oldest interactions
+    // an entity is named by handle and an intent by hashtag; a number names one that was removed since
     const find = async (v, sign) => {
       const s = v.replace(sign === '@' ? /^@/ : /^#/, '').slice(0, 120);
       if (!s) return undefined;

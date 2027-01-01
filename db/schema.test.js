@@ -27,7 +27,7 @@ async function whole(url) {
     const field = await entity('Field\nf\nField'), ada = await entity('ada\nA\nAda\nWrites'), ben = await entity('ben\nB\nBen'), scoped = await entity('Instagram.dusty_lantern.camp\nDL\nDusty Lantern\n');
     const intent = v => add(ada, INTENT, { v }), root = await intent('#JoinCamp\nJoining our camp\nPick what fits you.'), a = await intent('#Builder\nI want to build'), b = await intent('#Guest\nI want to visit'), c = await intent('#BuildWeek\nBuild week starts on the 20th');
     await add(ada, mention, { pi: root, ui: field, num: 0 }); await add(ada, next, { pi: root, po: a, num: 1 }); const toB = await add(ada, next, { pi: root, po: b, num: 2 }); await add(ada, next, { pi: a, po: c, num: 0 });
-    await add(ben, start, { ui: ben, pi: root }); await add(ben, choose, { ui: ben, pi: root, po: a });
+    await add(ben, start, { ui: ben, pi: root }); const chose = await add(ben, choose, { ui: ben, pi: root, po: a });
     assert.deepStrictEqual((await one('SELECT stats FROM mench.active_intents WHERE id = $1', root)).stats, { [mention]: 1, [start]: 1, [choose]: 1 });
     assert.strictEqual((await one('SELECT name FROM mench.active_entities WHERE id = $1', scoped)).name, 'Dusty Lantern', 'an entity of another platform');
 
@@ -50,14 +50,18 @@ async function whole(url) {
     await no('MT001', ben, field, { ui: field, uo: ben });                 // an entity that is no type
     await no('MT001', ben, S, { ui: field, uo: ben }); await no('MT001', ben, REMOVAL, { ui: field, uo: ben }); await no('MT001', ben, INTENT, { pi: root, po: a });
     await no('MT001', ada, S, { v: '#Mistyped\nA intent' }); await no('MT001', ada, INTENT, { v: '@Mistyped\n\nA entity' }); await no('MT001', ada, IN, { replaces: toB });
+    // and it joins what its kind joins: Ideas two intents, Follows two entities, Mentions an intent and an entity, Views an entity and an intent, with whatever else it says of the two
+    for (const o of [{ ui: ada, uo: ben }, { pi: root, ui: ben }, { pi: root, po: a, ui: ben }]) await no('MT004', ben, next, o); for (const o of [{ ui: field, po: root }, { pi: root, po: a }, { ui: field, uo: ben, pi: root }]) await no('MT004', ada, IN, o);
+    for (const o of [{ ui: field, uo: ben }, { pi: root, po: a }, { ui: field, pi: root, po: a }]) await no('MT004', ada, mention, o); for (const o of [{ ui: ben, uo: ada }, { pi: root, po: a }]) await no('MT004', ben, start, o);
+    for (const o of [{ uo: ben, pi: root, po: a }, { ui: ben, uo: field, pi: root, po: a }]) await add(ben, REMOVAL, { replaces: await add(ben, start, o) });
     // a new type goes under its kind by the hand of whoever made the kind, and of nobody else; any entity goes under any other
     await no('MT003', ada, IN, { ui: K.views, uo: field }); await add(ada, IN, { ui: field, uo: ben });
-    // a type stays where it is for as long as a link of it stands, moved to another kind or not
+    // a type stays where it is for as long as a link of it stands, and goes under no kind that does not join what its links do
     await no('MT002', S, REMOVAL, { replaces: itsPlace }); await no('MT002', S, REMOVAL, { replaces: mention }); await no('MT002', S, IN, { ui: field, uo: mention, replaces: itsPlace }); await no('MT002', S, REMOVAL, { replaces: S });
-    await place(K.follows, choose, chosePlace); await add(S, S, { ui: mention, replaces: mention, v: '@Mention\n@\nRenamed' });
+    await no('MT002', S, IN, { ui: K.follows, uo: choose, replaces: chosePlace }); await add(ben, REMOVAL, { replaces: chose }); await place(K.follows, choose, chosePlace); await add(S, S, { ui: mention, replaces: mention, v: '@Mention\n@\nRenamed' });
     const [unused, there] = await typed('Unused\nx\nUnused', K.views); await add(S, REMOVAL, { replaces: there }); await add(S, REMOVAL, { replaces: unused });
     // it goes with the links of it: every one is removed, then the type (apps/31912.js), and none is left without a type
-    const [wave, waves] = await typed('Wave\nw\nWave', K.follows), hi = [await add(ada, wave, { ui: ben, uo: ada }), await add(ben, wave, { ui: ada, uo: ben }), await add(ben, wave, { pi: root, ui: ben })];
+    const [wave, waves] = await typed('Wave\nw\nWave', K.follows), hi = [await add(ada, wave, { ui: ben, uo: ada }), await add(ben, wave, { ui: ada, uo: ben }), await add(ben, wave, { ui: field, uo: ben })];
     await no('MT002', S, REMOVAL, { replaces: wave }); await add(ben, REMOVAL, { replaces: hi[2] }); await no('MT002', S, REMOVAL, { replaces: waves });
     const people = require('../apps/31912')({ pool, q, pub }), site = { id: S }, me = { id: ada, admin: true, handle: 'ada' };
     await assert.rejects(people.unlink(site, me, waves), e => e instanceof pub.Say && /stays under one of the four kinds of link/.test(e.message));
@@ -72,7 +76,7 @@ async function whole(url) {
 
     // the caches, made again from the interactions alone, hold what they held
     const snap = async () => JSON.stringify(await q(`SELECT (SELECT json_agg(u ORDER BY id) FROM mench.active_entities u) AS u, (SELECT json_agg(p ORDER BY id) FROM mench.active_intents p) AS p, (SELECT json_agg(l ORDER BY id) FROM mench.active_links l) AS l`)), before = await snap();
-    assert.deepStrictEqual((await q('SELECT cache, held = same AND lacks + extra + differ = 0 AS right FROM mench.compare()')).map(r => r.cache + ' ' + r.right), ['entities', 'intents', 'links', 'counts of entities', 'counts of intents', 'types of links'].map(x => x + ' true'));
+    assert.deepStrictEqual((await q('SELECT cache, held = same AND lacks + extra + differ = 0 AS right FROM mench.compare()')).map(r => r.cache + ' ' + r.right), ['entities', 'intents', 'links', 'counts of entities', 'counts of intents', 'types of links', 'ends of links'].map(x => x + ' true'));
     await q('SELECT mench.rebuild()'); assert.strictEqual(await snap(), before);
     return whys.length;
   } finally { await pool.end(); }

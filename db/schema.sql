@@ -341,16 +341,28 @@ $$;
 CREATE FUNCTION mench.kinded(t bigint) RETURNS boolean LANGUAGE sql STABLE AS $$
   SELECT EXISTS (SELECT 1 FROM mench.active_links WHERE entity_out = $1 AND entity_in IN (32292, 31777, 13550, 4486) AND entity_type = 4230 AND intent_in IS NULL AND intent_out IS NULL)
 $$;
--- Whether an interaction's type says what the interaction is. The first link of a Mench is the one that places Include itself
+-- Whether a link of this kind joins these: an entity (up), a second one (down), an intent (left), a second one (right). Follows joins an entity and another, Ideas an intent and another, Mentions an intent
+-- and an entity it names, and Views an entity and an intent, with whatever else it says of the two: what they chose, the task it was done in
+CREATE FUNCTION mench.joins(kind bigint, up boolean, down boolean, lft boolean, rght boolean) RETURNS boolean LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+  SELECT CASE $1 WHEN 32292 THEN $2 AND $3 AND NOT $4 AND NOT $5 WHEN 4486 THEN $4 AND $5 AND NOT $2 AND NOT $3 WHEN 13550 THEN $2 AND $4 AND NOT $3 AND NOT $5 WHEN 31777 THEN ($2 OR $3) AND ($4 OR $5) ELSE false END
+$$;
+-- Whether an interaction's type says what the interaction is, and a link joins what the kind of its type joins. The first link of a Mench is the one that places Include itself
 CREATE FUNCTION mench.typed(c mench.interactions) RETURNS boolean LANGUAGE sql STABLE AS $$
   SELECT CASE num_nonnulls(c.entity_in, c.entity_out, c.intent_in, c.intent_out)
     WHEN 0 THEN c.entity_type = 44395
     WHEN 1 THEN c.entity_type = CASE WHEN c.entity_in IS NULL THEN 12273 ELSE 12274 END
-    ELSE mench.kinded(c.entity_type) OR (c.entity_type = 4230 AND c.entity_in = 32292 AND c.entity_out = 4230) END
+    ELSE coalesce(c.entity_type = 4230 AND c.entity_in = 32292 AND c.entity_out = 4230, false)
+      OR EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_out = c.entity_type AND k.entity_in IN (32292, 31777, 13550, 4486) AND k.entity_type = 4230 AND k.intent_in IS NULL AND k.intent_out IS NULL
+        AND mench.joins(k.entity_in, c.entity_in IS NOT NULL, c.entity_out IS NOT NULL, c.intent_in IS NOT NULL, c.intent_out IS NOT NULL)) END
 $$;
 -- Whether an interaction of this type stands: one that nothing replaces or removes. Looked for from the newest back, which finds one at once
 CREATE FUNCTION mench.carried(t bigint) RETURNS boolean LANGUAGE sql STABLE AS $$
   SELECT EXISTS (SELECT 1 FROM (SELECT c.id FROM mench.interactions c WHERE c.entity_type = $1 AND NOT EXISTS (SELECT 1 FROM mench.interactions v WHERE v.replaces = c.id) ORDER BY c.id DESC LIMIT 1) x)
+$$;
+-- Whether a link of this type stands that joins what no kind of it does
+CREATE FUNCTION mench.strays(t bigint) RETURNS boolean LANGUAGE sql STABLE AS $$
+  SELECT EXISTS (SELECT 1 FROM mench.active_links l WHERE l.entity_type = $1 AND NOT EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_out = $1 AND k.entity_in IN (32292, 31777, 13550, 4486) AND k.entity_type = 4230
+    AND k.intent_in IS NULL AND k.intent_out IS NULL AND mench.joins(k.entity_in, l.entity_in IS NOT NULL, l.entity_out IS NOT NULL, l.intent_in IS NOT NULL, l.intent_out IS NOT NULL)))
 $$;
 -- Every type that a link that stands is of, and whether it stands under one of the four kinds, as each of them has to. The
 -- types are read one after the other from the index, and not by going through the interactions
@@ -412,7 +424,11 @@ BEGIN
   -- everything a live interaction names must exist (the first interaction names itself)
   IF coalesce(current_setting('mench.bulk', true), '') <> 'on' THEN
     IF c.entity_type <> c.id AND NOT EXISTS (SELECT 1 FROM mench.active_entities WHERE id = c.entity_type) THEN RAISE EXCEPTION 'type % is not an entity', c.entity_type; END IF;
-    IF NOT mench.typed(c) THEN RAISE EXCEPTION 'type % is not one an interaction like this can have', c.entity_type USING ERRCODE = 'MT001', HINT = 'An interaction writes an entity, writes an intent, takes an earlier one away, or is a link of a type that stands under Follows, Views, Mentions or Ideas'; END IF;
+    IF NOT mench.typed(c) THEN
+      IF num_nonnulls(c.entity_in, c.entity_out, c.intent_in, c.intent_out) > 1 AND mench.kinded(c.entity_type) THEN
+        RAISE EXCEPTION 'a link of type % does not join what this one would', c.entity_type USING ERRCODE = 'MT004', HINT = 'Under Follows a link joins two entities, under Ideas two intents, under Mentions an intent and an entity it names, and under Views an entity and an intent'; END IF;
+      RAISE EXCEPTION 'type % is not one an interaction like this can have', c.entity_type USING ERRCODE = 'MT001', HINT = 'An interaction writes an entity, writes an intent, takes an earlier one away, or is a link of a type that stands under Follows, Views, Mentions or Ideas';
+    END IF;
     IF c.entity_creator <> c.id AND NOT EXISTS (SELECT 1 FROM mench.active_entities WHERE id = c.entity_creator) THEN RAISE EXCEPTION 'creator % is not an entity', c.entity_creator; END IF;
     IF c.entity_in  IS NOT NULL AND c.entity_in <> c.id AND NOT EXISTS (SELECT 1 FROM mench.active_entities WHERE id = c.entity_in)  THEN RAISE EXCEPTION 'entity % does not exist', c.entity_in;  END IF;
     IF c.entity_out IS NOT NULL AND NOT EXISTS (SELECT 1 FROM mench.active_entities WHERE id = c.entity_out) THEN RAISE EXCEPTION 'entity % does not exist', c.entity_out; END IF;
@@ -433,11 +449,12 @@ BEGIN
   VALUES (c.id, c.time, c.entity_domain, c.entity_creator, c.entity_type, c.entity_in, c.entity_out, c.intent_in, c.intent_out, c.num, c.replaces, c.value, c.entity_app);
   PERFORM mench.project(c);
 
-  -- a type is not taken off Mench, nor out of its kind, while an interaction of it stands
+  -- a type is not taken off Mench, nor out of its kind, while an interaction of it stands; nor put under another that does not join what its links do
   IF c.replaces IS NOT NULL AND coalesce(current_setting('mench.bulk', true), '') <> 'on' AND EXISTS (
       SELECT 1 FROM mench.interactions t WHERE t.id = c.replaces AND t.intent_in IS NULL AND t.intent_out IS NULL AND CASE
         WHEN t.entity_out IS NULL THEN NOT EXISTS (SELECT 1 FROM mench.active_entities WHERE id = t.entity_in) AND mench.carried(t.entity_in)
-        ELSE t.entity_type = 4230 AND t.entity_in IN (32292, 31777, 13550, 4486) AND NOT mench.kinded(t.entity_out) AND mench.carried(t.entity_out) END) THEN
+        ELSE t.entity_type = 4230 AND t.entity_in IN (32292, 31777, 13550, 4486) AND (c.entity_in, c.entity_out) IS DISTINCT FROM (t.entity_in, t.entity_out)
+          AND CASE WHEN mench.kinded(t.entity_out) THEN mench.strays(t.entity_out) ELSE mench.carried(t.entity_out) END END) THEN
     RAISE EXCEPTION 'interaction % holds a type that others still have, so it stays', c.replaces USING ERRCODE = 'MT002', HINT = 'Take back the interactions of that type first';
   END IF;
   -- what a type does to who may read an intent is said by its place on three lists (Entity Filters, Intent Filters, List Exclusions: limits.js). It is not said otherwise while a link of the type
@@ -591,6 +608,10 @@ BEGIN
   RETURN QUERY SELECT 'counts of intents', count(*), count(*) FILTER (WHERE p.stats = n.stats), 0::bigint, 0::bigint, count(*) FILTER (WHERE p.stats <> n.stats) FROM mench.active_intents p JOIN now_intents n ON n.id = p.id;
   -- and the types of the links that stand: those under one of the four kinds, and any that is not
   RETURN QUERY SELECT 'types of links', count(*), count(*) FILTER (WHERE x.ok), 0::bigint, count(*) FILTER (WHERE NOT x.ok), 0::bigint FROM mench.types_carried() x;
+  -- and what the links join: what the kind of their type does, and any that joins something else
+  RETURN QUERY SELECT 'ends of links', coalesce(sum(x.n), 0)::bigint, coalesce(sum(x.n) FILTER (WHERE x.ok), 0)::bigint, 0::bigint, 0::bigint, coalesce(sum(x.n) FILTER (WHERE NOT x.ok), 0)::bigint FROM (
+    SELECT p.n, EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_out = p.type AND k.entity_in IN (32292, 31777, 13550, 4486) AND k.entity_type = 4230 AND k.intent_in IS NULL AND k.intent_out IS NULL AND mench.joins(k.entity_in, p.up, p.down, p.lft, p.rght)) AS ok
+      FROM (SELECT entity_type AS type, entity_in IS NOT NULL AS up, entity_out IS NOT NULL AS down, intent_in IS NOT NULL AS lft, intent_out IS NOT NULL AS rght, count(*) AS n FROM mench.active_links GROUP BY 1, 2, 3, 4, 5) p) x;
 END $$;
 
 -- Empty the three caches and fill them from the interactions alone. Nothing is written or read meanwhile.

@@ -142,8 +142,8 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     const hiddenFrom = await social.hidden(me);
     const follows = me ? (await mench.links(q, { entity_type: social.TYPE.follow, entity_out: me.id, alone: true }, 'entity_in')).map(r => N(r.entity_in)).filter(id => !hiddenFrom.has(id)) : [];
 
-    // the hashtags this member follows: a Follow link from the member at the intent
-    const tags = me ? (await mench.links(q, { entity_type: social.TYPE.follow, entity_in: me.id, intent_out: mench.SOME, entity_out: mench.NONE, intent_in: mench.NONE }, 'intent_out')).map(r => N(r.intent_out)) : [];
+    // the hashtags this member follows
+    const tags = me ? (await mench.links(q, { entity_in: me.id, if: social.FOLLOWS_IT('l') }, 'intent_out')).map(r => N(r.intent_out)) : [];
     const mine0 = me ? me.id : 0;
 
     if (tab === 'trending') {

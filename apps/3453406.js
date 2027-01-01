@@ -17,15 +17,16 @@
 const mench = require('../interactions'), { made } = require('../memory');
 const often = require('../often');
 const ID = require('../ids'), { IDEATION: MODERATORS, REMOVAL, INCLUDE } = ID;
-const { saysOf } = require('../listed');
+const { saysOf, onList } = require('../listed');
 const together = require('../together');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 
 const TYPE = { like: ID.LIKE, fewer: ID.DISLIKE, repost: ID.PIN, save: ID.SAVE, follow: ID.FOLLOW, subscribe: ID.SUBSCRIBE, mute: ID.MUTE, block: ID.BLOCK,
   reportEntity: ID.REPORT_ENTITY, reportIntent: ID.REPORT_INTENT, reply: ID.REPLY, notes: ID.WARNING, seenEntity: ID.SEEN_ENTITY, seenIntent: ID.SEEN_INTENT, listedEntity: ID.LISTED_ENTITY, seenApp: ID.SEEN_APP };      // @ViewEntity "View Entity", @ViewIntent "View Intent" and @ViewApp "View App"
-// followIntent: a member follows a #hashtag as they follow a person: a Follow link from the member at the intent, shaped as a
-// like is. The intents that reference it then come into their Following.
-const ON_INTENT = { like: TYPE.like, save: TYPE.save, fewer: TYPE.fewer, repost: TYPE.repost, followIntent: TYPE.follow }, ON_ENTITY = { follow: TYPE.follow, subscribe: TYPE.subscribe, mute: TYPE.mute, block: TYPE.block };
+// followIntent: a member follows a #hashtag as they follow a person. A Follow is between two entities, so the intent stands on that list for them: List Intent, with @Follow as the list. The intents
+// that reference it then come into their Following.
+const ON_INTENT = { like: TYPE.like, save: TYPE.save, fewer: TYPE.fewer, repost: TYPE.repost, followIntent: ID.LISTED_INTENT }, FOLLOWS_IT = l => `${onList(l, TYPE.follow)} AND ${l}.entity_in IS NOT NULL AND ${l}.intent_out IS NOT NULL AND ${l}.intent_in IS NULL`;      // (FOLLOWS_IT: a link by which somebody, its entity_in, follows an intent, its intent_out, as SQL)
+const ON_ENTITY = { follow: TYPE.follow, subscribe: TYPE.subscribe, mute: TYPE.mute, block: TYPE.block };
 // Links a member places on themselves with a press. They say what the member wants to see, never what the member may
 // open: being "under" an entity in this way does not pass an intent's limits (see walk.js).
 const SELF = [TYPE.follow, TYPE.subscribe, TYPE.mute, TYPE.block, TYPE.seenEntity, TYPE.seenApp];
@@ -124,12 +125,12 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
       const [p] = await run(`SELECT p.id, p.hashtag, p.entity_creator AS creator, (${IS_OPEN}) AS open, ${GRANTED('p', me.id)} AS granted FROM mench.active_intents p WHERE lower(p.hashtag) = lower($1)`, [String(body.intent || '').replace(/^#/, ''), LIMITS]);
       if (!p) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
       if (!p.open && !p.granted && N(p.creator) !== me.id && !opensAny(me)) throw new Refuse(Sx('SayThatIntentIsNotOpenToYou', "That {intent} is not open to you"));
-      const type = ON_INTENT[verb], save = verb === 'save';
-      const has = (await run(`SELECT id FROM mench.active_links WHERE entity_type = $1 AND entity_in = $2 AND entity_out IS NULL AND ${save ? 'intent_in = $3' : 'intent_out = $3 AND intent_in IS NULL'}`, [type, me.id, p.id])).map(x => x.id);
+      const type = ON_INTENT[verb], save = verb === 'save', follow = verb === 'followIntent';
+      const has = (await mench.links(run, { entity_type: type, entity_in: me.id, entity_out: follow ? TYPE.follow : mench.NONE, ...(save ? { intent_in: p.id } : { intent_out: p.id, intent_in: mench.NONE }) }, 'id')).map(x => x.id);
       const turnOn = want === null ? !has.length : want;
-      if (turnOn && !has.length) await add(run, site, me, type, save ? { entity_in: me.id, intent_in: p.id, intent_out: p.id } : { entity_in: me.id, intent_out: p.id });
+      if (turnOn && !has.length) await add(run, site, me, type, { entity_in: me.id, entity_out: follow ? TYPE.follow : undefined, intent_in: save ? p.id : undefined, intent_out: p.id });
       else if (!turnOn && has.length) await removeAll(run, site, me, has);
-      const [{ n }] = await run(verb === 'repost' ? `SELECT count(*) AS n FROM mench.active_links l WHERE l.intent_out = $1 AND $2::text IS NOT NULL AND ${REPOSTED('l')}` : `SELECT coalesce((stats->>$2)::bigint, 0) AS n FROM mench.active_intents WHERE id = $1`, [p.id, String(type)]);
+      const [{ n }] = await run(verb === 'repost' || follow ? `SELECT count(*) AS n FROM mench.active_links l WHERE l.intent_out = $1 AND $2::text IS NOT NULL AND ${(follow ? FOLLOWS_IT : REPOSTED)('l')}` : `SELECT coalesce((stats->>$2)::bigint, 0) AS n FROM mench.active_intents WHERE id = $1`, [p.id, String(type)]);
       return { ok: true, verb, on: turnOn, count: N(n) };
     });
     return write(async run => {
@@ -247,5 +248,6 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
   }
   let accepted = 0;                                          // @MessageAccepted, once the server has found it on Mench
   const found = at => { accepted = N(at.accepted) || 0; };
-  return { TYPE, REPOSTED, found, welcome, ON_INTENT, nextNum, seen, loaded, listed, SELF, PUBLIC_REPLIES, act, mine, kin, around, apart, hidden, unheard, unmet, guard, shut, report };
+  return { TYPE, REPOSTED, FOLLOWS_IT, found, welcome, ON_INTENT, nextNum, seen, loaded, listed, SELF, PUBLIC_REPLIES, act, mine, kin, around, apart, hidden, unheard, unmet, guard, shut, report };
 };
+module.exports.FOLLOWS_IT = FOLLOWS_IT;

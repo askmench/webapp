@@ -94,9 +94,7 @@ module.exports = {
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
     ['AppsThatKeepThemselvesCurrent', 'sheet'],
     // what a site can open as somebody signs in, and that superhost.management opens Tasks
-    ['OpensAfterSignIn', 'tasks', 1], ['OpensAfterSignIn', 'Messages', 2], ['tasks', 43210],
-    // what a guest ticks beside their scores is a choice of several, as every field is one of its type (apps/3900252.md)
-    [ID.DATA_MULTI, 'PMSReviewLiked'], [ID.FORM_SETTINGS, 'PMSReviewLiked'], [ID.DATA_MULTI, 'PMSReviewDisliked'], [ID.FORM_SETTINGS, 'PMSReviewDisliked']
+    ['OpensAfterSignIn', 'tasks', 1], ['OpensAfterSignIn', 'Messages', 2], ['tasks', 43210]
   ],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ blocked: [

@@ -30,7 +30,7 @@ const fs = require('fs'), path = require('path');
 const Sx = require('../say');
 const N = Number;
 const { KEY } = require('./7660794'), { refused, theirs, mayAll } = require('../rights');
-const { INCLUDE, LISTED_INTENT: LISTED } = require('../ids');
+const { INCLUDE, LISTED_INTENT: LISTED, SEEN_ENTITY, SEEN_APP } = require('../ids');
 
 const MAY = require('../numbers')({ moved: 'LinksMovedByAMerge' });                                          // the most links of the entity merged away moved at once
 const { EMAIL, PHONE } = require('../ids');                            // the fields a member signs in with (apps/7660794.js)
@@ -111,7 +111,7 @@ module.exports = ({ pool, q, pub, Refuse, born, ENTITY, REMOVAL, holdsAll, extra
     if (!/^[A-Za-z0-9]{1,55}$/.test(s)) return null;
     return (await mench.entities(run, { named: s }, 'id, version, handle, name, cover, bio, entity_creator AS creator'))[0] || null;
   };
-  const events = async () => new Set(((await pub.types(q)).kinds.find(k => k.key === 'views') || { types: [] }).types.map(t => N(t.id)));
+  const events = async () => new Set([SEEN_ENTITY, SEEN_APP, ...((await pub.types(q)).kinds.find(k => k.key === 'views') || { types: [] }).types.map(t => N(t.id))]);      // (that an entity or an app was looked at joins two entities, so those two types stand under Follows)
   const LINKS = `SELECT id, entity_type AS type, entity_creator AS creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.active_links WHERE entity_in = $1
     UNION SELECT id, entity_type, entity_creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.active_links WHERE entity_out = $1
     UNION SELECT id, entity_type, entity_creator, entity_in, entity_out, intent_in, intent_out, num, value FROM mench.active_links WHERE entity_creator = $1`;
