@@ -163,6 +163,7 @@ Each line begins with one of these, and what follows says the rest. The lines af
 - **Where an Invoice Is Paid** (@InvoicePage): The page at PayPal where an invoice is looked at and paid.
 - **What an Invoice Was Made From** (@InvoicePrint): A short mark of the lines of an invoice and of what was chosen. By it the same choices are known again, and no second invoice goes out for them.
 - **What Is on an Invoice** (@InvoiceHolds): What is on an invoice: a link for each intent with a price, which says how many of it.
+- **Of Use Until** (@ActionHoldsUntil): The last day on which something an AI model proposed is of use, such as the last night of a price. It waits for a yes until the end of that day.
 - **Kept as Intents** (@KeptAsIntents): What a connected app holds that is an intent here: what somebody means to do, ask or say, such as an order, a ticket or a meeting. A task, a message, a review, an event and a saved reply always are. Any other kind a connection brings in is an entity: who or what it is, such as a home, a company or a payment. Place a kind here, or take one away, before anything of it is brought in: what is here already stays as it was written.
 
 #DescribeAConnector

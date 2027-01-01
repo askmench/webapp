@@ -56,17 +56,21 @@ Messages holds one conversation for each person, group, AI model, agent, project
 - What you began to write and did not send waits for you in its conversation, on every device. Nobody you write to sees it.
 - Every project of yours is a group. What you write there is read by whoever is in it and in the projects under it, and it waits for each of them until they have seen it, or, if it names them, until they answer.
 - Press New message, the plus beside the name, and your teammates are offered, one press from a chat.
-- So are the agents. Write to one as you would to a person: it goes on from what you said last, says what it found, and what it would change waits there for your yes.
+- So are the agents. Write to one, or to an AI model, as you would to a person: it goes on from what you said last, knows what you talked about before, says what it found, and what it would change waits there for your yes.
 - Choose a project under Filters and you see what belongs to it: its group and those of the projects under it, the people in them, and the guests of its connections.
 - A chat with members is made of intents nobody else can open. Name an AI model there, and it answers in the chat.
 - A conversation of a connection shows once you let Mench read it. Let Mench write too, and your answer goes out through the service itself, the way the other side last wrote. Writing to a guest or calling one is for whoever made the connection, whoever runs a project it is shared with, and members who were given it, as Superpowers says. Everybody else in the project reads it, without the phone and the email of the guest.
 - A guest's conversation shows the booking too: made, moved or called off, the check-in, the check-out and the review.
 - Press the list beside a message to make a task of it. A green one says that it became one, and opens it.
-- Messages opens on Pending, which is what asks for you: a guest or a member who spoke last, a task you were given, a review. It goes to Done once you answer it, or say it is done, and to Snoozed until the time you choose. What waits is said by rules, each an intent an administrator can change: https://mench.com/CallThingsLateByTheseRules. You can mark it unread again, flag it, star it, or give it to somebody.
+- The three dots beside a message or an answer keep it as what a project decided, or as what is still open there.
+- Over the box where you ask an AI model stands what it goes by: you, a project, a home. Press one away and it is told nothing of it from then on, add another, or ask off the record. Once the task is done, the conversation of the guest who wrote that message is pending again, so that somebody tells them.
+- Press the brain beside a message, and your AI models and agents remember what it says: of a guest, a home, a project or you. You choose who may know it, and change it or take it away whenever you want.
+- Messages opens on Pending, which is what asks for you: a guest or a member who spoke last, a task you were given, a review. It goes to Done once you answer it, or say it is done, and to Snoozed until the time you choose. What AI models and loops report by themselves waits for nobody: it shows in its conversation, and what your loops did stands with Loops. What needs your word, or went wrong, waits. What waits is said by rules, each an intent an administrator can change: https://mench.com/CallThingsLateByTheseRules. You can mark it unread again, flag it, star it, or give it to somebody.
 - Two lists say which actions make a conversation new and which only show in it: @ActionsThatCount and @ActionsOnlyShown. An administrator moves an action from one to the other.
+- The search beside Filters finds a conversation by whom it is with, by its home or its booking, and by any word somebody wrote in it, whether it is pending or done. It opens on the message that was found.
 - Filters narrows the list by project, one person or one group, where a guest writes, day, listing, kind, or who has it, and groups it the same ways. Which filters there are is a list on Mench: @MessagesFilters. Choose several conversations to change them at once.
 - A guest is called by name, with a sign of where they write: a booking site, WhatsApp, an email or a text.
-- Press the plus beside the tabs to make a view: a name, and what it shows, such as one project, one person, or what is unread. It is a tab from then on, on every device, for you alone, or for everybody in a project you run. A view is an intent: open it to read what it says, or name it to an agent that reads your conversations.
+- Press the plus beside the tabs to make a view: a name, and what it shows, such as one project, one person, what is unread, or every conversation that mentions a refund. It is a tab from then on, on every device, for you alone, or for everybody in a project you run. A view is an intent: open it to read what it says, or name it to an agent that reads your conversations.
 - A phone number you connected through Twilio is answered here: you write texts, and a call rings your own phone first, so nobody sees your number.
 - An assistant can answer a number by itself: texts, WhatsApp, and calls nobody picks up. Genie AI does, with the skills of your project, or an agent you made. It says that it is a machine, and writes to nobody first.
 - It knows a guest by their number: which home, and which days. How to get in, the address and what was paid wait until they gave the code of their reservation, and are never said aloud on a call.
@@ -89,6 +93,8 @@ What others did stands in Messages, in your conversation with each of them. What
 - At Work says what is being done for you, and what waits for your word: a change an AI model proposes, a plan or a step of a workflow to say yes to, an answer that broke off, a step or a question an AI model left to you, somebody who asks to join a project you run, an agreement to sign, a change somebody proposes to what you wrote or to an agent you make. You answer most of them right there.
 - A step in an answer becomes a task with one press, or you say that it is not needed. A question in it has a box for what you know, and the AI model goes on from there. Both stand under the answer as well.
 - Where something you wrote cannot hold together with something older, both stand there side by side. Press the one that holds, and AI models go by it from then on. The other says on its page what it gives way to, and holds again once you take that off. Or press Both hold, and you are not asked again.
+- What an AI model proposes waits for as long as it is of use: until the day it is for, or, where it names none, for the days @@DaysAProposalWaits says. Then it leaves by itself.
+- After you decline something, press Say why: who proposed it goes by that from then on. It is a rule like any other, for that AI model or agent alone, or for a project you run.
 - What did not work stands there too, with why, and what to do about it.
 - Press Tell this device, and your phone or computer is told when something needs you while Mench is closed. On an iPhone, keep the site on the Home Screen first.
 
@@ -195,3 +201,16 @@ Fact Check holds what people and AI models propose that Mench should say of anyt
 - A whole page of proposals is taken with one press, without those you untick. What got a no is not proposed again, and History says who said yes to what, and when.
 
 #KeepWhatIsKnownTrue @FactCheck
+
+## Change many values at once
+
+A price, a number of minutes or another value stands in many intents, each on a line that begins with the same entity. Mass Edit Links, in the three dots on the page of that entity, shows all of them in one window.
+
+- Change any of them, or write one value for all of them, and save once. Each intent is changed as you, and its earlier version is kept.
+- Say what to change in a sentence: raise each by 5, or the studios by 10 percent and to the nearest 5. An AI model of yours puts it into a rule, and the new values stand in the window for you to look at before you save. Where you write +5, -10% or =95, no AI model is asked.
+- Templates and tasks that have a day already are told apart, so a new price for the ones leaves the others as they are.
+- Or ask an AI model in an intent: raise every cleaning price in CAD by 5. Its answer lists each change, and nothing is changed before your yes.
+
+It is for who may mass edit links, and it changes only what you could change by hand.
+
+#ChangeManyValuesAtOnce @MassEditLinks
