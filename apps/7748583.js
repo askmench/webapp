@@ -22,6 +22,8 @@ const mench = require('../interactions');
 const fs = require('fs'), path = require('path'), { UNDER } = require('../listorder'), { usual } = require('../entities');
 const low = h => String(h).toLowerCase(), N = Number;
 const MENUS = Object.assign({
+  // the parts of the window of a listing, a person and a reservation (pfTabs, page/portfolio.js)
+  RecordWindowTabs: { overview: 'RecordWindowOverview', content: 'RecordWindowContent', details: 'RecordWindowDetails', photos: 'RecordWindowPhotos', custom: 'RecordWindowCustomFields', stays: 'RecordWindowReservations', listings: 'RecordWindowListings', tasks: 'RecordWindowTasks' },
   EmojiGroups: { _: 'names', 'Smileys & Emotion': 'EmojiGroupsSmileysEmotion', 'People & Body': 'EmojiGroupsPeopleBody', 'Animals & Nature': 'EmojiGroupsAnimalsNature',
     'Food & Drink': 'EmojiGroupsFoodDrink', 'Travel & Places': 'EmojiGroupsTravelPlaces', Activities: 'EmojiGroupsActivities', Objects: 'EmojiGroupsObjects',
     Symbols: 'EmojiGroupsSymbols', Flags: 'EmojiGroupsFlags' },

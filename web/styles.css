@@ -2624,3 +2624,30 @@ dialog.cxtdlg textarea.field { width: 100%; resize: vertical; }
 dialog.cxtdlg .dlgbtns { margin: 0; }
 dialog.cxtdlg .fl { padding: 0 18px; }
 dialog.cxtdlg .fl small { display: block; }
+/* One record in a window (page/portfolio.js): its parts in tabs, its pictures, and the three dots beside its X */
+.pftabs { margin: 4px -20px 14px; padding-inline: 12px; }
+.pftabs button { flex: 0 0 auto; padding: 10px 10px 0; color: var(--muted); font-weight: 500; white-space: nowrap; }
+.pftabs button > span { display: inline-block; padding-bottom: 9px; border-bottom: 4px solid transparent; }
+.pftabs button[aria-selected="true"] { color: var(--ink); font-weight: 700; }
+.pftabs button[aria-selected="true"] > span { border-color: var(--yellow); }
+.pftabs button:hover { background: var(--hover); }
+.pfpane > .pfsec:first-child > h3 { margin-top: 0; }
+.pfgal { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.pfth { aspect-ratio: 4 / 3; padding: 0; border-radius: 8px; overflow: hidden; background: var(--hover); cursor: zoom-in; }
+.pfth img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pfth:hover img, .pfth:focus-visible img { opacity: .85; }
+.pfzoom { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(0, 0, 0, .92); outline: none; touch-action: pan-y; }
+.pfzoom img { max-width: 100vw; max-height: 100vh; max-height: 100dvh; object-fit: contain; user-select: none; }
+.pfzoom button { position: absolute; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(0, 0, 0, .5); color: #fff; }
+.pfzoom button:hover { background: rgba(0, 0, 0, .8); }
+.pfvx { top: 12px; right: 12px; } .pfvn.prev { left: 12px; top: calc(50% - 22px); } .pfvn.next { right: 12px; top: calc(50% - 22px); }
+.pfvc { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; color: #fff; font-size: 14px; }
+.pfdots { position: absolute; top: 13px; right: 52px; }
+.pfmenu { position: absolute; top: 40px; right: 0; white-space: nowrap; }
+.pfmenu a { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 9px; color: inherit; font-weight: 500; }
+.pfmenu a:hover, .pfmenu a:focus-visible { background: var(--hover); outline: none; }
+.pfmenu a > i, .pfmenu a > .ic { flex: none; width: 18px; text-align: center; color: var(--muted); }
+.dlg h2:has(~ .pfdots) { padding-right: 84px; }
+.pfdl dd a { color: var(--blue); } .pfdl dd a:hover { text-decoration: underline; }
+.pfdl dt a { color: inherit; } .pfdl dt a:hover { color: var(--ink); text-decoration: underline; }
+dialog.dlg:has(.pftabs) { width: min(640px, calc(100vw - 24px)); }

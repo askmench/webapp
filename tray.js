@@ -47,6 +47,16 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // the parts of the window of a listing, a person and a reservation, one shown at a time (page/portfolio.js, pfTabs)
+    { handle: 'RecordWindowTabs', name: 'Parts of a Window', cover: 'far fa-table-columns', under: [['ListingsMenus', 62]], bio: 'What the window of {a listing}, a person or {a reservation} holds, each part a press away, in this order. A part that has nothing to say of the one that is open is left out.' },
+    { handle: 'RecordWindowOverview', name: 'Overview', cover: 'far fa-circle-info', under: [['RecordWindowTabs', 1]], bio: 'How it stands: what it is, where, and who and what belongs to it.' },
+    { handle: 'RecordWindowContent', name: 'Content', cover: 'far fa-align-left', under: [['RecordWindowTabs', 2]], bio: 'What the page of {a listing} says to whoever books it.' },
+    { handle: 'RecordWindowDetails', name: 'Details', cover: 'far fa-list', under: [['RecordWindowTabs', 6]], bio: 'Everything else its {PMS} holds of it.' },
+    { handle: 'RecordWindowPhotos', name: 'Photos', cover: 'far fa-images', under: [['RecordWindowTabs', 7]], bio: 'Its pictures, small and side by side. A press shows one large, with the next a press or a swipe away.' },
+    { handle: 'RecordWindowCustomFields', name: '{Custom Fields}', cover: 'far fa-puzzle-piece', under: [['RecordWindowTabs', 8]], bio: 'What its {custom fields} say: the fields an operator added in their {PMS}.' },
+    { handle: 'RecordWindowReservations', name: '{Reservations}', cover: 'far fa-calendar', under: [['RecordWindowTabs', 3]], bio: 'The {reservations} of a person.' },
+    { handle: 'RecordWindowListings', name: '{Listings}', cover: 'far fa-house', under: [['RecordWindowTabs', 4]], bio: 'The {listings} a person owns, cleans or stayed at.' },
+    { handle: 'RecordWindowTasks', name: '{Tasks}', cover: 'far fa-list-check', under: [['RecordWindowTabs', 5]], bio: 'The {tasks} given to a person.' },
     // what is never compared with what somebody wrote before (apps/3904406.holds.js)
     { handle: 'NotCompared', name: 'Not Compared', cover: 'far fa-not-equal', under: [['WhichOneHolds', 1]], bio: 'What says what happened, what was asked, or what somebody else decides. {A loop} that looks for what contradicts leaves out {an intent} that references one of these, and so it does {a task} and {a loop}. Place another here, and it is left out too.' },
     // what photos and videos show, in words (apps/3904406.shows.js)

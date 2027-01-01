@@ -1161,15 +1161,34 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
     const skip = Math.max(0, N(query.skip));
     return { ...base, view: 'list', rows: rows.slice(skip, skip + ROWS.reservations), skip, more: rows.length > skip + ROWS.reservations };
   }
+  /* The custom fields of one listing or booking, for its window: each field its connections marked for its kind that holds a value on it, by name, with the
+     newest value written there: [{ h, name, value, up }]. `up`: a unit holds none of its own, and this is its multi-unit's (the checkout sync reads a unit's so). */
+  async function customsOf(st, o) {
+    const E = await engine.ids(), lists = (M.CUSTOM[o.kind] || []).map(k => N(E.kind.get(k))).filter(Boolean), fields = new Map(); if (!lists.length) return [];
+    for (const m of await mench.links(q, { with: { u: 'entity_out' }, entity_in: lists, entity_type: INCLUDE, entity_creator: st.keepers, alone: true }, `l.entity_out AS id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name`, 'l.id')) if (!fields.has(N(m.id))) fields.set(N(m.id), { h: m.handle, name: String(m.name) });
+    const up = o.kind === 'Listings' ? parentOf(st, o) : null, got = new Map();
+    if (fields.size) for (const l of await mench.links(q, { entity_type: INCLUDE, entity_in: [...fields.keys()], entity_out: [o.id, ...(up ? [up.id] : [])], entity_creator: st.keepers, value: mench.SOME, alone: true }, 'l.entity_in, l.entity_out, l.value', 'l.id DESC')) {
+      const key = N(l.entity_out) + ':' + N(l.entity_in); if (!got.has(key) && String(l.value).trim() !== '') got.set(key, String(l.value));
+    }
+    return [...fields].map(([id, f]) => { const own = got.get(o.id + ':' + id), theirs = own === undefined && up ? got.get(up.id + ':' + id) : undefined; return own !== undefined ? { ...f, value: own } : theirs !== undefined ? { ...f, value: theirs, up: true } : null; })
+      .filter(Boolean).sort((a, b) => listOrder.titles(a.name, b.name));
+  }
+  // which of a listing's fields are what its page says to a guest: the ones that stand under @ListingContent, as the Editor's first sheet has them (apps/3900242.editor.js)
+  const contentKeys = async () => made('the fields that are the content of a listing', async () => { const E = await engine.ids(), keys = new Map([...E.field].map(([k, id]) => [N(id), k])), at = N(await born.idOf(q, 'ListingContent').catch(() => 0));
+    return new Set((at ? await mench.links(q, { entity_in: at, entity_type: INCLUDE, alone: true }, 'l.entity_out AS id') : []).map(x => keys.get(N(x.id))).filter(Boolean)); }, { of: [] });
+  // the pictures a record holds, each by its address, in their order
+  const picturesIn = fields => String((fields.find(f => f.key === 'Pictures') || {}).value || '').split('\n').map(x => x.trim()).filter(x => /^https:\/\//.test(x));
   // One booking, everything its connection holds on it opened
-  // One listing, for its window: what the Listings page says of it, its fields as its profile lists them, and its units
+  /* One listing, for its window: what the Listings page says of it, its fields as its profile lists them (`part`: content, what its page says to a guest), its
+     pictures apart from them, its units, and its custom fields, which a member signed in on the site reads (door codes are among them) */
   async function listing(me, handle) {
     const all = await listings(me);
     if (all.loading || !all.listings) return all;
     const want = low(String(handle || '').replace(/^@/, '')), row = all.listings.find(x => low(x.h) === want);
     if (!row) throw new Say(Sx('SayThatIsNotAListingYourConnectionsBroughtIn', "That is not {a listing} your {connections} brought in"));
     const { st } = await begin(me), o = [...st.objs.values()].find(x => x.kind === 'Listings' && low(x.handle) === want), its = o ? (await tied(me)).get(o.id) || [] : [];
-    return { ok: true, people: its.length ? its.map(({ lead, name, kind }) => ({ lead, name, kind })) : undefined, listing: row, fields: o ? await opened(st, o) : [], activated: o ? await activatedOn(st, await readerOf(me), o) : [], units: all.listings.filter(x => x.parent && low(x.parent.h) === want).map(x => ({ h: x.h, t: x.t, active: x.active, listed: x.listed })) };
+    const all$ = o ? await opened(st, o) : [], content = await contentKeys();
+    return { ok: true, people: its.length ? its.map(({ lead, name, kind }) => ({ lead, name, kind })) : undefined, listing: row, fields: all$.filter(f => f.key !== 'Pictures').map(f => (content.has(f.key) ? { ...f, part: 'content' } : f)), photos: picturesIn(all$), customs: o && !me.viaKey ? await customsOf(st, o) : [], activated: o ? await activatedOn(st, await readerOf(me), o) : [], units: all.listings.filter(x => x.parent && low(x.parent.h) === want).map(x => ({ h: x.h, t: x.t, active: x.active, listed: x.listed })) };
   }
   // Where a listing is activated, read from Mench: for each connection that holds listings, what its last sync wrote
   // on this one. A PMS writes whether the listing is active and listed; a pricing tool (PriceLabs) is on a listing once
@@ -1197,7 +1216,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
     const want = low(String(handle || '').replace(/^@/, '')), o = [...st.objs.values()].find(x => x.kind === 'Reservations' && low(x.handle) === want);
     if (!o) throw new Say(Sx('SayThatIsNotAReservationYourConnectionsBroughtI48c1', "That is not {a reservation} your {connections} brought in"));
     const guest = o.rel.map(id => st.objs.get(id)).find(x => x && x.kind === 'Guests');
-    const see = await eyes(me, r); return { ok: true, booking: see.row(o, bookingRow(st, o)), fields: see.fields(o, await opened(st, o)), about: [o.id, guest ? guest.id : 0].filter(Boolean) };      // (about: whose conversations the server looks for, then leaves out)
+    const see = await eyes(me, r); return { ok: true, booking: see.row(o, bookingRow(st, o)), fields: see.fields(o, await opened(st, o)), customs: me.viaKey ? [] : await customsOf(st, o), about: [o.id, guest ? guest.id : 0].filter(Boolean) };      // (about: whose conversations the server looks for, then leaves out)
   }
 
   /* Ratings, the app born @Channels. Its main number is the rolling average: the mean of the last 100 ratings received, whatever

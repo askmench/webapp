@@ -21,7 +21,7 @@
   const pfShift = (d, days) => { const t = new Date(d + 'T12:00:00'); t.setDate(t.getDate() + days); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
   const pfX = () => '<button type="button" class="pfx" data-close aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button>';
   // a picture a booking site or a PMS no longer serves: its place stays, empty
-  document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && (t.classList.contains('pfpic') || t.classList.contains('pfface'))) { t.removeAttribute('src'); t.classList.add('none'); } }, true);
+  document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && (t.classList.contains('pfpic') || t.classList.contains('pfface'))) { t.removeAttribute('src'); t.classList.add('none'); } else if (t && t.tagName === 'IMG' && t.parentNode.classList.contains('pfth')) t.parentNode.hidden = true; }, true);
   const pfPic = (src, cls) => src ? '<img class="' + cls + '" src="' + esc(src) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="' + cls + ' none" aria-hidden="true">' + icon('house') + '</span>';
   // the first time a member's connections are opened, the server reads them in parts: the page says how far it is, and asks again
   function pfLoading(handle, view, r) {
@@ -62,10 +62,61 @@
   }
   // a record its PMS no longer has, with the day that was found
   const pfGone = day => day && day !== '-' ? Tx('SayDeletedInThePMS8ogl', "Deleted in the {PMS}, {}", pfDay(day, true)) : Tx('SayDeletedInThePMS2zr6', "Deleted in the {PMS}");
-  const pfFields = list => list.length ? '<dl class="pfdl">' + list.map(f => '<dt>' + esc(f.name) + '</dt><dd>' + (f.type === 'url' && /^https:\/\//.test(f.value) ? '<a href="' + esc(f.value) + '" target="_blank" rel="noopener noreferrer">' + esc(f.value.replace(/^https:\/\/(www\.)?/, '').slice(0, 60)) + '</a>' : esc(f.value)) + '</dd>').join('') + '</dl>' : '';
+  // what a field says, safe for HTML: an address in it is a link, which opens in a tab of its own
+  const pfSays = v => String(v).split(/(https?:\/\/[^\s<>"']*[^\s<>"'.,;:!?)\]])/).map((x, i) => i % 2 ? '<a href="' + esc(x) + '" target="_blank" rel="noopener noreferrer">' + esc(x.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '').slice(0, 60)) + (x.replace(/^https?:\/\/(www\.)?/, '').length > 61 ? '…' : '') + '</a>' : esc(x)).join('');
+  const pfFields = list => list.length ? '<dl class="pfdl">' + list.map(f => '<dt>' + esc(f.name) + '</dt><dd>' + pfSays(f.value) + '</dd>').join('') + '</dl>' : '';
+  // the custom fields of a record, by name: a field's name leads to its entity, and a unit that holds none of its own says its multi-unit's
+  const pfCustoms = list => list.length ? '<dl class="pfdl">' + list.map(f => '<dt><a href="/@' + esc(f.h) + '">' + esc(f.name) + '</a></dt><dd>' + pfSays(f.value) + (f.up ? ' <small class="dim">' + Hx('SayFromItsMultiUnit1fud', "From its {multi-unit}") + '</small>' : '') + '</dd>').join('') + '</dl>'
+    : '<p class="hint">' + Hx('SayNoCustomFieldHoldsAValueHere3tv7', "No {custom field} holds a value here.") + '</p>';
+
+  /* ---------- One record in a window: its parts in tabs, its pictures, and what else can be done ----------
+     The window of a listing, a person and a booking says what it holds in parts, one shown at a time. The parts are a menu on Mench, @RecordWindowTabs, in its
+     order and by its names: `parts` says what each holds ({ key: html }), a part with nothing to say has no tab, and one part alone is shown with no tabs at all.
+     `kind`: whose window it is, so the next one of its kind opens on the part that was open last. `counts`: a number beside a name ({ key: n }). */
+  const pfTab = {};
+  const pfTabs = (kind, parts, counts = {}) => {
+    const its = menuPairs('RecordWindowTabs', parts).filter(t => t[2]), at = its.some(t => t[0] === pfTab[kind]) ? pfTab[kind] : (its[0] || [])[0];
+    return its.length < 2 ? its.map(t => t[2]).join('') : '<nav class="tabs sub pftabs" role="tablist" data-pftabs="' + kind + '">' + its.map(t => '<button type="button" role="tab" data-pftab="' + esc(t[0]) + '" aria-selected="' + (t[0] === at) + '"' + (t[0] === at ? '' : ' tabindex="-1"') + '><span>' + t[1] + (counts[t[0]] ? '<i>' + n(counts[t[0]]) + '</i>' : '') + '</span></button>').join('') + '</nav>'
+      + its.map(t => '<div class="pfpane" role="tabpanel" data-pfpane="' + esc(t[0]) + '"' + (t[0] === at ? '' : ' hidden') + '>' + t[2] + '</div>').join('');
+  };
+  const pfTabGo = t => { const nav = t.closest('[data-pftabs]'); pfTab[nav.dataset.pftabs] = t.dataset.pftab;
+    for (const b of nav.querySelectorAll('[data-pftab]')) { b.setAttribute('aria-selected', String(b === t)); if (b === t) b.removeAttribute('tabindex'); else b.tabIndex = -1; }
+    for (const p of nav.parentNode.querySelectorAll(':scope > [data-pfpane]')) p.hidden = p.dataset.pfpane !== t.dataset.pftab;
+    t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); };
+  document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-pftab]'); if (t) { e.preventDefault(); pfTabGo(t); } });
+  /* The pictures of a record: small and side by side, never their addresses. A press shows one large over the window, and the one before or after it is a press
+     on an arrow, an arrow key or a swipe away; Escape, its X or a press beside it goes back to the window. */
+  const pfGallery = list => '<div class="pfgal">' + list.map((u, i) => '<button type="button" class="pfth" data-pfshot="' + i + '" data-src="' + esc(u) + '" aria-label="' + Hx('SayPictureOf06fa', "Picture {} of {}", n(i + 1), n(list.length)) + '"><img src="' + esc(u) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></button>').join('') + '</div>';
+  function pfShot(from) {
+    const its = [...from.closest('.pfgal').querySelectorAll('[data-pfshot]:not([hidden])')], all = its.map(b => b.dataset.src), d = from.closest('dialog') || document.body; let at = Math.max(0, its.indexOf(from)), x0 = null;      // (one its site no longer serves is left out)
+    const v = document.createElement('div'); v.className = 'pfzoom'; v.tabIndex = -1; v.setAttribute('role', 'group');
+    v.innerHTML = '<button type="button" class="pfvx" data-pfvx aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button><button type="button" class="pfvn prev" data-pfvgo="-1" aria-label="' + Hx('SayThePictureBefore', "The picture before") + '">' + icon('chevron-left') + '</button>'
+      + '<img alt="" referrerpolicy="no-referrer"><button type="button" class="pfvn next" data-pfvgo="1" aria-label="' + Hx('SayThePictureAfter', "The picture after") + '">' + icon('chevron-right') + '</button><span class="pfvc" aria-live="polite"></span>';
+    const show = () => { v.querySelector('img').src = all[at]; v.querySelector('.pfvc').textContent = n(at + 1) + ' / ' + n(all.length); for (const j of [at + 1, at - 1]) if (all[j]) new Image().src = all[j];      // (the two beside it are read ahead)
+      for (const b of v.querySelectorAll('[data-pfvgo]')) b.hidden = all.length < 2; };
+    const go = by => { at = (at + by + all.length) % all.length; show(); }, shut = () => { v.remove(); if (from.isConnected) from.focus({ preventScroll: true }); };
+    v.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); const g = e.target.closest('[data-pfvgo]'); if (g) return go(Number(g.dataset.pfvgo)); if (e.target.tagName !== 'IMG') shut(); });
+    v.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); go(e.key === 'ArrowLeft' ? -1 : 1); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); shut(); } });
+    v.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+    v.addEventListener('touchend', e => { const by = x0 === null ? 0 : e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(by) > 40) go(by < 0 ? 1 : -1); }, { passive: true });
+    d.appendChild(v); show(); v.focus({ preventScroll: true });
+  }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-pfshot]'); if (b) { e.preventDefault(); pfShot(b); } });
+  document.addEventListener('cancel', e => { const v = e.target.querySelector && e.target.querySelector(':scope > .pfzoom'); if (v) { e.preventDefault(); e.stopImmediatePropagation(); v.remove(); } }, true);      // Escape with a picture open closes the picture, and the window stays
+  /* What else can be done with a record, tucked behind three dots beside its X: `items` are its entries (pfDo, pfGo), each something the page hears already. */
+  const pfDo = (attrs, cover, name) => '<button type="button" role="menuitem" ' + attrs + '>' + cover + '<span>' + name + '</span></button>';
+  const pfGo = (href, cover, name) => '<a role="menuitem" href="' + esc(href) + '">' + cover + '<span>' + name + '</span></a>';
+  const pfMore = items => { const its = items.filter(Boolean), m = (LEGEND.menus || {}).entity || { name: '', cover: '' };
+    return its.length ? '<span class="pfdots"><button type="button" class="dots" data-pfdots aria-haspopup="menu" aria-expanded="false" aria-label="' + esc(m.name) + '" title="' + esc(m.name) + '">' + coverIcon(m.cover, 'ellipsis-h') + '</button><span class="ddmenu pfmenu" role="menu" hidden>' + its.join('') + '</span></span>' : ''; };
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-pfdots]');
+    for (const m of document.querySelectorAll('.pfmenu:not([hidden])')) if (!b || m.previousElementSibling !== b) { m.hidden = true; m.previousElementSibling.setAttribute('aria-expanded', 'false'); }
+    if (b) { e.preventDefault(); const m = b.nextElementSibling; m.hidden = !m.hidden; b.setAttribute('aria-expanded', String(!m.hidden)); if (!m.hidden) m.querySelector('a, button').focus({ preventScroll: true }); } });
+  document.addEventListener('keydown', e => { const t = e.target.closest && e.target.closest('[data-pftab], .pfmenu [role=menuitem]'); if (!t || !/^Arrow/.test(e.key)) return;      // the arrow keys go from a tab to the next, and from an entry of the menu to the next
+    const all = [...t.parentNode.children].filter(x => !x.hidden), next = all[(all.indexOf(t) + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1) + all.length) % all.length];
+    if ((t.dataset.pftab !== undefined) === /Left|Right/.test(e.key)) { e.preventDefault(); next.focus(); if (next.dataset.pftab !== undefined) pfTabGo(next); } });
 
   // the way from a listing, a person or a booking to its entity, where everything about it is changed
-  const pfEditBtn = h => { const e = entryOf('entity', 'editEntity'); return '<button type="button" class="btn small line" data-pfedit="' + esc(h) + '">' + coverIcon(e.cover, 'pen') + '<span>' + (e.name ? esc(e.name) : Hx('SayEdit', "Edit")) + '</span></button>'; };
+  const pfEditDo = h => { const e = entryOf('entity', 'editEntity'); return pfDo('data-pfedit="' + esc(h) + '"', coverIcon(e.cover, 'pen'), e.name ? esc(e.name) : Hx('SayEdit', "Edit")); };
   document.addEventListener('click', e => { const b = e.target.closest('[data-pfedit]'); if (!b) return; e.preventDefault(); act('editEntity', { k: 'entity', entity: b.dataset.pfedit }); });
   // a booking on one line: its nights, who stays, where, how it stands and what it comes to
   function pfResRow(b, mini) {
