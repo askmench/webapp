@@ -45,6 +45,8 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // the code on the wall of a home: an app that is being built (its files are named by the number it gets here)
+    { handle: 'HomeCodes', name: 'QR Codes', cover: 'far fa-qrcode', bio: 'A code for the wall of each home. Whoever works there scans it to say what is broken and to open the {tasks} of the day. {A guest} scans it to read about the home, to say what is wrong, and to ask {Genie}.' },
     // one application at Google for everybody on a site (apps/3900164.siteuses.js)
     { handle: 'SiteSignIn', name: 'Signing in at Google', cover: 'far fa-right-to-bracket', under: [['WhatASiteUses', 5]], bio: 'Whoever connects {Gmail}, {a calendar} or a folder at {Google} signs in through the application of this one {connection}. They type no client ID and secret of their own.' },
     // Tree Map builds a tree as well as showing it (apps/44335.js): how many choices are too many, how much one draft writes, and who may open it and publish
