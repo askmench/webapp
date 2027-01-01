@@ -137,6 +137,11 @@ function unzip(buf) {
     const w = await import('data:text/javascript,' + encodeURIComponent(fs.readFileSync(path.join(EXT, 'words.js'), 'utf8'))); await w.ready(); delete global.chrome; assert.deepStrictEqual([w.Nx('MinutesUntilTheVaultLocks'), w.Nx('JustNamed'), w.Lx('a list'), w.Wx('a line', 'It was said')], [7, 3, ['new'], true]);
     assert.deepStrictEqual([w.Tx('SayA', 'Was {}', 1, 2), w.Hx('SayA', 'Was {}', '<i>1</i>', 2), w.Mx('SayA', 'Was {}', 1, 2), w.Tx('SayB', 'Was {}', 1), w.Hx('SayB', 'It\'s {}')], ['Now <b>1</b> of 2', 'Now &lt;b&gt;<i>1</i>&lt;/b&gt; of 2', 'Now <b>1</b> of 2', 'Was 1', 'It&#39;s ']);
   });
+
+  await test('each thing it does stands on its page with its icon, drawn once', () => {
+    const page = fs.readFileSync(path.join(__dirname, '7722704.page.js'), 'utf8'), says = /const mfcFeature = (\(drawn.*?);\s*\/\//.exec(page), feature = new Function('icon', 'return ' + says[1])(() => assert.fail('its icon is drawn a second time'));
+    assert.ok(page.includes('mfcFeature(coverIcon(e.cover')); assert.strictEqual(feature('<i class="far fa-key"></i>', 'Snap', 'One press').split('<i class="far fa-key"></i>').length, 2);
+  });
   await test('a handle in its windows opens the entity on Mench', async () => {
     const shared = fs.readFileSync(path.join(EXT, 'shared.js'), 'utf8'), line = shared.slice(shared.indexOf('export const leads'), shared.indexOf('export function avatar')), esc = /export const (esc = .*)/.exec(shared)[1], { leads } = await import('data:text/javascript,' + encodeURIComponent('const ' + esc + '\n' + line));
     assert.deepStrictEqual([leads('https://mench.com/', 'Ana'), leads('https://mench.com', '')], ['<a class="at" href="https://mench.com/@Ana" target="_blank">@Ana</a>', '@']);

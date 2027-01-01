@@ -22,7 +22,7 @@
     + '<button type="button" class="btn small line" data-mfcdrop="' + esc(b.id) + '" data-name="' + esc(b.name) + '">' + Hx('SayDisconnect', "Disconnect") + '</button></li>';
   const mfcBrowsers = r => !r || !r.rows ? '' : '<section class="mfcsec"><h2>' + Hx('SayYourBrowsers', "Your browsers") + ' <span class="hnum">' + n(r.total) + '</span></h2>'
     + (r.rows.length ? '<ul class="mfclist">' + r.rows.map(mfcRow).join('') + '</ul>' : '<p class="dim">' + Hx('SayNoBrowserIsConnectedYetInstallMenchForChrome4rlf', "No browser is connected yet. Install {Mench for Chrome}, then press {[Connect]} in it.") + '</p>') + '</section>';
-  const mfcFeature = (ic, title, text) => '<li><span class="mfcfi">' + icon(ic) + '</span><span><b>' + title + '</b><small>' + text + '</small></span></li>';
+  const mfcFeature = (drawn, title, text) => '<li><span class="mfcfi">' + drawn + '</span><span><b>' + title + '</b><small>' + text + '</small></span></li>';      // (`drawn`: its icon, as coverIcon draws it)
   views.chromeext = async () => {
     document.title = W('ChromeExtension') + ' | ' + SITE.name;
     const word = new URLSearchParams(location.search).get('pair') || '';
