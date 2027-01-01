@@ -72,21 +72,21 @@ module.exports = ({ q, pool, born, pub, portfolio, goals, rates, payouts, log })
     const r = await Promise.race([payouts.stood(me, { from, to, fits: id => !ids || ids.has(id) }).catch(() => null), new Promise(done => { const t = setTimeout(() => done(null), 5000); if (t.unref) t.unref(); })]);
     return r ? { n: r.n, cur: r.cur, from, to, mixed: r.mixed, lacks: r.lacks, sums: { late: r.when.late.sum, now: r.when.now.sum, later: r.when.later.sum, paid: r.there } } : undefined;
   }
-  /** The homes a member looks after, and what day it is there: { today, homes, worth, and what was typed of them (at, tops, conns) }, or what the page says where there are none to show @param {any} me @param {number} [wait] */
+  /** The homes a member looks after, and what day it is there: { today, homes, worth, and what they cost (places, at, tops, conns) }, or what the page says where there are none to show @param {any} me @param {number} [wait] */
   async function read(me, wait) {
     if (!me || me.viaKey) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));
     const at = await left.ids(), got = await portfolio.paces(me, [...await goals.linked(), ...Object.values(at)], { wait, money: true }); if (!got) return { not: { ok: true, ready: true, loading: true } }; if (got.none || !got.any) return { not: { ok: true, ready: true, none: !!got.none, may: false } };
-    const today = P.dayNo([...got.day.values()].sort()[0] || new Date().toISOString()), goalOf = await goals.goalsIn(got), tops = new Map(got.listings.filter(l => l.multi).map(l => [l.id, l])), homes = (await left.costed(got, at, homesOf(got, today), tops)).map(h => ({ ...h, goal: goalOf(h.ids) }));
-    return { today, homes, at, tops, conns: [...new Set([...(got.keepers || new Map()).values()].flat())], worth: await rates.of([...new Set(got.stays.map(s => s.cur).filter(Boolean))]) };
+    const today = P.dayNo([...got.day.values()].sort()[0] || new Date().toISOString()), goalOf = await goals.goalsIn(got), homes = homesOf(got, today).map(h => ({ ...h, goal: goalOf(h.ids) }));
+    return { today, homes, at, places: await left.places(got, at, homes), tops: new Map(got.listings.filter(l => l.multi).map(l => [l.id, l])), conns: [...new Set([...(got.keepers || new Map()).values()].flat())], worth: await rates.of([...new Set(got.stays.map(s => s.cur).filter(Boolean))]) };
   }
   const monthAt = (ym, today) => isMonth(ym) ? ym : P.dayOf(today).slice(0, 7);
 
   // GET /api/hostreports?month=2026-12&view=homes|cities|owners|channels|leases|months. ?city= or ?owner= : the homes of one city, or of one owner, alone
   const KEYS = { homes: h => h.key, cities: h => h.city || '?', owners: h => ownerOf(h).key, channels: (h, s) => s ? s.ch || '?' : '', months: () => '' };
   async function page(me, { month = '', view = '', city = '', owner = '' } = {}) {
-    const { not, today, homes: all, worth, tops } = await read(me); if (not) return not;
+    const { not, today, homes: all, worth, tops, places } = await read(me); if (not) return not;
     const homes = all.filter(h => (!city || low(h.city) === low(city)) && (!owner || h.owners.some(o => low(o.h) === low(owner)))), of = city ? { city: (homes[0] || { city }).city } : owner ? { owner: homes.flatMap(h => h.owners).find(o => low(o.h) === low(owner)) || { h: low(owner), name: '@' + low(owner) } } : undefined;
-    const ym = monthAt(month, today), rest = view === 'leases' || view === 'channels' ? left.page(view, homes, ym, { today, worth, tops }) : undefined; if (view === 'leases') return { ok: true, ready: true, may: true, view, of, ym, prev: B.addMonth(ym, -1), next: B.addMonth(ym, 1), over: ym < P.dayOf(today).slice(0, 7), left: rest };
+    const ym = monthAt(month, today), rest = view === 'leases' || view === 'channels' ? left.page(view, places.filter(p => p.homes.some(h => homes.includes(h))), ym, { today, worth, tops, stays: all.flatMap(h => h.stays) }) : undefined; if (view === 'leases') return { ok: true, ready: true, may: true, view, of, ym, prev: B.addMonth(ym, -1), next: B.addMonth(ym, 1), over: ym < P.dayOf(today).slice(0, 7), left: rest };
     const v = VIEWS.includes(view) ? view : VIEWS[0], x = beside(homes, ym, today, KEYS[v]), by = new Map(homes.map(h => [KEYS[v](h), h])), usd = r => ({ ...r, usd: dollars(r.income, worth) }), was = r => usd(r || blankRow());
     const there = new Set(v === 'cities' || v === 'owners' ? [...tally(homes, x.ym, { at: today, today, keyOf: KEYS.homes })].filter(([, r]) => r.open || r.stays).map(([k]) => k) : []), many = k => homes.filter(h => KEYS[v](h) === k && there.has(h.key) && !h.l.multi).length;      // (a home that is listed no more has no part in the month)
     const says = { homes: k => ({ h: by.get(k).l.h, name: by.get(k).l.t }), cities: k => ({ name: k === '?' ? '' : k, homes: many(k) }), owners: k => ({ ...ownerOf(by.get(k)), homes: many(k) }), channels: k => ({ name: k === '?' ? '' : k }) }[v];

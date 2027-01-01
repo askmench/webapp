@@ -5,10 +5,12 @@ const assert = require('assert'), fs = require('fs'), path = require('path'), ID
 let passed = 0; const test = async (name, run) => { try { await run(); passed++; } catch (e) { process.exitCode = 1; console.error('FAILED: ' + name + '\n', e); } };
 const TODAY = P.dayNo('2026-12-31'), HOW = 'WorkOutWhatAMonthLeaves', RATES = new Map([['USD', { worth: 1, day: '' }], ['CAD', { worth: .7, day: '2026-12-31' }]]);
 // a home by itself, a multi-unit of two units, and a home nobody rents; what a stay of each channel looks like as its PMS has it
-const HOMES = [{ id: 1, h: 'Loft', t: 'Loft', cur: 'CAD', where: 'Vancouver' }, { id: 4, h: 'Hotel', t: 'Hotel', cur: 'CAD', multi: true }, { id: 5, h: 'RoomA', t: 'Room A', cur: 'CAD', up: 4 }, { id: 6, h: 'RoomB', t: 'Room B', cur: 'CAD', up: 4 }, { id: 9, h: 'Own', t: 'Own', cur: 'CAD' }];
+const HOMES = [{ id: 1, h: 'Loft', t: 'Loft', cur: 'CAD', where: 'Vancouver' }, { id: 4, h: 'Hotel', t: 'Hotel', cur: 'CAD', multi: true }, { id: 5, h: 'RoomA', t: 'Room A', cur: 'CAD', up: 4 }, { id: 6, h: 'RoomB', t: 'Room B', cur: 'CAD', up: 4 }, { id: 9, h: 'Own', t: 'Own', cur: 'CAD' },
+  // a house that is rented, and sold whole or room by room
+  { id: 20, h: 'House', t: 'House', cur: 'USD' }, { id: 21, h: 'Rooms', t: 'Rooms of the house', cur: 'USD', multi: true }, { id: 22, h: 'Room1', t: 'Room 1', cur: 'USD', up: 21 }, { id: 23, h: 'Room2', t: 'Room 2', cur: 'USD', up: 21 }];
 const stay = (listing, a, z, ch, gross, fee, more = {}) => ({ listing, h: 'r' + listing + a, a, z, b: '2026-10-01', c: '', fare: 0, cur: 'CAD', ch, gross, fee, clean: 100, tax: 0, code: 'C', guest: 'Guest', ...more });
 const STAYS = [stay(1, '2026-11-01', '2026-11-11', 'Airbnb', 845, 155), stay(1, '2026-11-11', '2026-11-16', 'Booking.com', 1000, 150), stay(5, '2026-11-20', '2026-12-10', 'Airbnb', 1690, 310), stay(9, '2026-11-02', '2026-11-04', 'Vrbo', 500, 60)];
-const got = (links = [], stays = STAYS) => ({ any: true, listings: HOMES, stays, links, shut: new Map(), day: new Map([[1, '2026-12-31']]), ties: [], closes: [], owners: new Map(), made: new Map([[6, '2020-01-01']]), keepers: new Map(HOMES.map(l => [l.id, [77]])) });
+const got = (links = [], stays = STAYS) => ({ any: true, listings: HOMES, stays, links, shut: new Map(), day: new Map([[1, '2026-12-31']]), ties: [{ a: 20, b: 21 }], closes: [], owners: new Map(), made: new Map([[6, '2020-01-01']]), keepers: new Map(HOMES.map(l => [l.id, [77]])) });
 const month = lines => lines.map(x => [(x.under ? '- ' : '') + (x.name || (x.idle ? '(nobody stayed)' : '')), ...x.parts.map(p => (p || {}).CAD ?? 0), x.left.CAD, x.even]);
 
 async function rules() {
@@ -21,12 +23,12 @@ async function rules() {
 }
 async function whole(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url, max: 3 }), q = async (sql, args) => (await pool.query(sql, args)).rows; class Say extends Error {} class Refuse extends Error {}
-  const KIND = {}; let owner = ID.ENTITY; const add = async h => N((await q(`SELECT mench.append(12274, $2, ${ID.ENTITY}, p_value => $1) AS id`, ['@' + h + '\n\n' + h, owner]))[0].id);
+  const KIND = {}, more = []; let owner = ID.ENTITY; const add = async h => N((await q(`SELECT mench.append(12274, $2, ${ID.ENTITY}, p_value => $1) AS id`, ['@' + h + '\n\n' + h, owner]))[0].id);
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8')); born.forget();
     await q(`SELECT setval(pg_get_serial_sequence('mench.interactions', 'id'), 20000000)`); owner = await add('Shervin'); for (const h of ['DirectRental', 'DirectRentalRent', 'DirectRentalHydro', 'HomeCostStaff', 'HomeCostCleaning']) KIND[h] = await add(h); const real = {}; for (const h of [...HOMES.map(l => l.h), 'MyPMS']) real[h] = await add(h);
     const at = l => real[l.h], ours = new Map(HOMES.map(l => [l.id, at(l)])), here = async entities => { const g = got((await q('SELECT id, entity_in, entity_out, value FROM mench.active_links WHERE entity_in = ANY($1::bigint[]) ORDER BY id', [entities])).map(l => ({ id: N(l.id), of: N(l.entity_in), listing: N(l.entity_out), value: l.value })));
-      return { ...g, listings: HOMES.map(l => ({ ...l, id: at(l), up: l.up ? ours.get(l.up) : 0 })), stays: STAYS.map(s => ({ ...s, listing: ours.get(s.listing) })), day: new Map([[ours.get(1), '2026-12-31']]), made: new Map([[ours.get(6), '2020-01-01']]), keepers: new Map(HOMES.map(l => [at(l), [real.MyPMS]])) }; };
+      return { ...g, listings: HOMES.map(l => ({ ...l, id: at(l), up: l.up ? ours.get(l.up) : 0 })), stays: [...STAYS, ...more].map(s => ({ ...s, listing: ours.get(s.listing) })), ties: [{ a: ours.get(20), b: ours.get(21) }], day: new Map([[ours.get(1), '2026-12-31']]), made: new Map([[ours.get(6), '2020-01-01']]), keepers: new Map(HOMES.map(l => [at(l), [real.MyPMS]])) }; };
     const app = R({ q, pool, born, pub: { Say, Refuse }, portfolio: { paces: async (me, entities) => here(entities.filter(Boolean)) }, goals: { linked: async () => [], goalsIn: async () => () => 0 }, rates: { of: async () => RATES }, payouts: { stood: async () => null }, log: () => {} }), me = { id: owner, handle: 'Shervin' }, site = { id: 12274 };
     const see = (view, m = '2026-11') => app.page(me, { view, month: m }), set = body => app.act(site, me, body), refused = (body, re, kind = Say) => assert.rejects(() => set(body), e => e instanceof kind && re.test(e.message)), rent = h => q(`SELECT mench.append(12274, $3, ${ID.INCLUDE}, p_entity_in => $1, p_entity_out => $2)`, [KIND.DirectRental, real[h], owner]);
 
@@ -51,6 +53,11 @@ async function whole(url) {
     await test('what one cleaning costs is said once for every home that says nothing else, on the connection that brought them in', async () => {
       assert.strictEqual((await set({ clean: '95' })).interactions, 1); const r = await see('channels'), vrbo = r.left.lines.find(l => l.name === 'Vrbo'); assert.deepStrictEqual([vrbo.parts[2].CAD, r.left.usual, r.left.guessed, N((await q('SELECT entity_out FROM mench.active_links WHERE entity_in = $1 AND value = $2', [KIND.HomeCostCleaning, '95']))[0].entity_out)], [-95, 95, undefined, real.MyPMS]);
       assert.strictEqual((await see('leases')).left.lines.find(l => l.name === 'Loft').parts[2].CAD, -160, 'a home that says its own keeps it');
+    });
+    await test('a house and its rooms, mapped as one rental, are one place with one rent, whichever of them the stays are on', async () => {
+      more.push(stay(22, '2026-11-01', '2026-11-21', 'Booking.com', 2000, 300, { cur: 'USD', clean: 50 }), stay(20, '2026-11-22', '2026-11-27', 'Airbnb', 1690, 310, { cur: 'USD', clean: 150 })); await rent('House'); await rent('Room1'); await set({ home: 'House', rent: '2500' });
+      const r = await see('leases'), x = r.left.lines.find(l => l.name === 'House'); assert.deepStrictEqual([x.with, x.parts.map(p => p.USD || 0), x.left.USD, x.nights, x.open, x.even, x.said.rent], [['Rooms of the house'], [4000, -610, -190, -2500, 0, 0], 700, 25, 0, 20, 2500]); assert.ok(!r.left.lines.some(l => /^Room/.test(l.name) && l.name !== 'Room A' && l.name !== 'Room B'), 'and no room is a line of its own');
+      const c = (await see('channels')).left.lines, of = k => c.find(l => l.name === k).parts[3].USD; assert.deepStrictEqual([of('Booking.com'), of('Airbnb')], [-2000, -500], 'its rent goes by the nights each channel sold in any of it');
     });
     await test('the line on Mench is what it is worked out by: without the hydro and the staff, or with a part of the rent, every page follows', async () => {
       S.put(HOW, '- @LeftAfterCosts = @PaidByGuests − @KeptByTheChannel − @DirectRentalRent × 50%\n- @LeftOfANight = @LeftAfterCosts ÷ @NightsSold\n- @NightsToBreakEven = @DirectRentalRent ÷ 100'); const r = await see('leases'), x = r.left.lines.find(l => l.name === 'Loft');
