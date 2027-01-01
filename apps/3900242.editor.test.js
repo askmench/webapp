@@ -63,14 +63,14 @@ let passed = 0; const test = async (what, fn) => { try { await fn(); passed++; }
   });
 
   // the tab itself, over a portfolio, a connection and an import that stand in for theirs
-  const room = () => {
-    const did = [], names = { 1: 'Title', 2: 'Summary', 3: 'Cleaning Fee', 4: 'Check-in', 50: 'Amenities', 51: 'Tags', 71: 'TV', 72: 'Pool', 81: 'Downtown' }, conn = (id, own, perm = 'write') => ({ id, handle: 'C' + id, name: 'C' + id, pms: 'Guesty', own, running: false, perm: { Listings: perm, Amenities: 'read', ListingTags: 'read' }, can: new Map(own && perm === 'write' ? [['Listings', can]] : []), fields: [...can.values()] });
-    const portfolio = { edited: async () => ({ any: true, listings: [{ id: 101, h: 'Loft', t: 'Loft', up: 0, keepers: [9, 7] }, { id: 102, h: 'House', t: 'House', up: 0, multi: true, keepers: [7], off: true }, { id: 103, h: 'Room', t: 'Room', up: 102, keepers: [7], inactive: true }, { id: 104, h: 'Theirs', t: 'Theirs', up: 0, keepers: [8] }, { id: 105, h: 'Priced', t: 'Priced', up: 0, keepers: [9] }] }) };
+  const room = (lent = false) => {
+    const did = [], asked = [], names = { 1: 'Title', 2: 'Summary', 3: 'Cleaning Fee', 4: 'Check-in', 50: 'Amenities', 51: 'Tags', 71: 'TV', 72: 'Pool', 81: 'Downtown' }, conn = (id, own, perm = 'write') => ({ id, handle: 'C' + id, name: 'C' + id, pms: 'Guesty', own, may: own || lent, running: false, perm: { Listings: perm, Amenities: 'read', ListingTags: 'read' }, can: new Map((own || lent) && perm === 'write' ? [['Listings', can]] : []), fields: [...can.values()] });
+    const portfolio = { edited: async (me, how) => (asked.push(how.all), { any: true, listings: [{ id: 101, h: 'Loft', t: 'Loft', up: 0, keepers: [9, 7] }, { id: 102, h: 'House', t: 'House', up: 0, multi: true, keepers: [7], off: true }, { id: 103, h: 'Room', t: 'Room', up: 102, keepers: [7], inactive: true }, { id: 104, h: 'Theirs', t: 'Theirs', up: 0, keepers: [8] }, { id: 105, h: 'Priced', t: 'Priced', up: 0, keepers: [9] }] }) };
     const pms = { engine: { ids: async () => ({ field: new Map([...can].map(([id, f]) => [f.key, id])), choice: new Map([['Amenities', 50], ['ListingTags', 51]]), kind: new Map([['Amenities', 50], ['ListingTags', 51]]) }), valuesHeld: async (c, of) => new Map(of.map(id => [id, new Map([[1, 'T' + id], [3, '90']])])),
       optionsHeld: async (c, choice) => choice === 'Amenities' ? { all: [{ id: 71 }, { id: 72 }], on: new Map([[101, new Set([71])]]) } : { all: [{ id: 81 }], on: new Map([[101, new Set([81])], [103, new Set([81])]]) }, fieldsHeld: async () => [] }, editing: async () => [conn(7, true), conn(8, false)], waitsOf: async c => c === 7 ? [{ obj: 101, part: '', set: { CleaningFee: '100' }, state: 'waiting' }] : [], letGo: async (s, me, c, of) => of.length,
       recordAll: async (me, things, part, dry) => { if (!dry) did.push([part, [...things].map(([id, list]) => [id, list.map(i => [i.name, i.to])])]); return [...things].map(([id, list]) => ({ id, ...merged(part ? new Map([[50, { key: part, is: 'marks' }]]) : can, part ? new Map([[50, new Set([71])]]) : new Map([[1, 'T' + id], [3, '90']]), [], list) })); } };
     const Say = class extends Error {}, Refuse = class extends Error {}, q = async (sql, args) => { const ids = args.flat().map(Number); return Object.entries(names).filter(([id]) => ids.includes(Number(id))).map(([id, name]) => ({ id: Number(id), handle: name.replace(' ', ''), name, about: '' })); };
-    return { did, Say, Refuse, tab: require('./3900242.editor')({ q, pub: { Say, Refuse }, pms, portfolio, born: { idOf: async () => 0 } }) };
+    return { did, asked, Say, Refuse, tab: require('./3900242.editor')({ q, pub: { Say, Refuse }, pms, portfolio, born: { idOf: async () => 0 } }) };
   }, ME = { id: 5 };
   await test('the tab: the listings a connection to a PMS keeps, each through the member\'s own; and what they hold, of those that were asked for', async () => {
     const { tab } = room(), r = await tab.page(ME, { part: 'content', genie: 'on', active: 'active' });
@@ -88,6 +88,13 @@ let passed = 0; const test = async (what, fn) => { try { await fn(); passed++; }
     await assert.rejects(tab.act({}, ME, { confirmed: true, changes: [{ ...fee('1'), h: 'Theirs' }] }), Refuse); await assert.rejects(tab.act({}, ME, { confirmed: true, changes: [{ h: 'Room', p: 'Amenities', k: '@72', to: 1 }] })); assert.deepStrictEqual(did, []);
     const sent = await tab.act({}, ME, { confirmed: true, changes: [fee('120'), { h: 'Loft', p: 'Amenities', k: '@72', to: 1 }, { h: 'Loft', p: 'Amenities', k: '@71', to: 1 }] });
     assert.deepStrictEqual([sent.sent, did], [2, [['', [[101, [['Cleaning Fee', '120']]]]], ['Amenities', [[101, [['Amenities', ' +@72 +@71']]]]]]]);
+  });
+
+  await test('whoever was given to change listings changes those of a connection somebody else made, and says nothing of what it may do', async () => {
+    const { tab, did, asked } = room(true), ANN = { id: 6, powers: ['maychangelistings'] }, r = await tab.page(ANN, { part: 'content' }), change = { changes: [{ h: 'Theirs', p: 'Listings', k: 'CleaningFee', to: '120' }], confirmed: true };
+    assert.deepStrictEqual(r.connections.map(c => [c.h, c.own, c.may, c.can]), [['C7', true, true, ['Listings']], ['C8', false, true, ['Listings']]]);
+    assert.deepStrictEqual([(await tab.act({}, ANN, change)).sent, did], [1, [['', [[104, [['Cleaning Fee', '120']]]]]]]);
+    await tab.page(ME, {}); await tab.page({ ...ANN, viaLoop: true }, {}); assert.deepStrictEqual([...new Set(asked.slice(0, 2)), ...asked.slice(2)], [true, false, false], 'every listing they read is asked for only for them, and never through a loop');
   });
 
   // the page's side

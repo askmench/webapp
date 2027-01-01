@@ -2081,8 +2081,8 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   const sharedWith = (r, o) => [...o.keepers].flatMap(k => (r.conns.find(c => N(c.id) === k || (c.kin || []).map(N).includes(k)) || {}).spaces || []).map(N);
   // For Inventory (apps/7929284.js): every listing this member reads, and what ties them as one rental
   async function stock(me, { wait } = {}) { const got = await settable(me, ['listings'], wait, true); return got && (got.none ? { none: true, listings: [], ties: [] } : { listings: got.listings, ties: got.ties }); }
-  // For Editor (apps/3900242.editor.js): the listings whose settings this member may change, each with the connections that keep it
-  async function edited(me, { wait } = {}) { const got = await settable(me, ['listings'], wait); return got && { any: got.any, none: got.none, listings: got.listings.map(l => ({ ...l, keepers: [...got.mine.get(l.id).keepers] })) }; }
+  // For Editor (apps/3900242.editor.js): the listings whose settings this member may change, each with the connections that keep it. `all`: every listing they read, for whoever was given to change those of others too
+  async function edited(me, { wait, all = false } = {}) { const got = await settable(me, ['listings'], wait, all); return got && { any: got.any || (all && !got.none && got.listings.length > 0), none: got.none, listings: got.listings.map(({ may, in: at, ...l }) => ({ ...l, keepers: [...got.mine.get(l.id).keepers] })) }; }
   // For Listing Studio (apps/7970733.js): the photos of those listings, in their order, each by its address: Map(handle → [url]), and the channels there are (channelKeys)
   async function shown(me, { wait } = {}) {
     const got = await settable(me, ['listings'], wait); if (!got || got.none) return got && { photos: new Map(), channels: new Map() }; const its = got.listings.filter(l => !l.off), said = await fieldsOf(got.st, its.map(l => l.id), ['Pictures']);

@@ -24,7 +24,7 @@
   const edWas = (r, i) => { const w = edWait(r, i); return w ? w.to : (r.v || {})[i] ?? edNone(i); }, edIs = (r, i) => { const x = ed.now.get(edKey(r, ed.data.cols[i])); return x ? x.to : edWas(r, i); };      // what it was before it was changed here, and what it is to be
   // why it is not changed here, or '' where it may be: a unit has the amenities of its multi-unit, and none of its own
   const edNot = (r, c) => { const on = ed.data.connections[r.c]; return !c.by.includes(r.c) ? Tx('SayItsPMSHasNoSuchField75ni', "Its {PMS} has no such field") : c.p === 'Amenities' && r.up ? Tx('SayWhatItsMultiUnitSaysHoldsForIt1dkz', "What its {multi-unit} says holds for it")
-    : c.ro ? Tx('SayItIsChangedAtAndOnlyShownHere9mc7', "It is changed at {}, and only shown here", on.pms) : !on.own ? Tx('SaySharedWithYouAndChangedByWhoeverMadeIt7oaf', "Shared with you, and changed by whoever made it: {}.", '@' + on.h) : !on.can.includes(c.p) ? Tx('SayItMayOnlyBeReadHere', "It may only be read here") : ''; };
+    : c.ro ? Tx('SayItIsChangedAtAndOnlyShownHere9mc7', "It is changed at {}, and only shown here", on.pms) : !on.may ? Tx('SaySharedWithYouAndChangedByWhoeverMadeIt7oaf', "Shared with you, and changed by whoever made it: {}.", '@' + on.h) : !on.can.includes(c.p) ? Tx('SayItMayOnlyBeReadHere', "It may only be read here") : ''; };
   const edMay = (r, c) => c.by.includes(r.c) && !c.ro && !(c.p === 'Amenities' && r.up) && ed.data.connections[r.c].can.includes(c.p);
   const edSteps = () => ed.steps[ed.data.part] || (ed.steps[ed.data.part] = { done: [], back: [] }), edRow = h => ed.data.rows.find(r => r.h === h);
   /* ---------- the sheet ---------- */
@@ -62,9 +62,10 @@
   // what of this sheet may only be read here, and by whom it is given to be changed
   function edGives() {
     const shut = ed.data.connections.map((c, i) => ({ c, kinds: Object.keys(c.perm).filter(k => !c.can.includes(k)), on: gr.rows.some(r => r.c === i) })).filter(x => x.on && x.kinds.length), at = list => list.map(x => '@' + x.c.h).join(', '), called = list => [...new Set(list.flatMap(x => x.kinds))].map(k => ed.data.kinds[k] || edPart().name).join(', ');
-    const give = shut.filter(x => x.c.own && x.kinds.some(k => x.c.perm[k] === 'read')), theirs = shut.filter(x => !x.c.own);
+    const give = shut.filter(x => x.c.own && x.kinds.some(k => x.c.perm[k] === 'read')), theirs = shut.filter(x => !x.c.may), shared = shut.filter(x => x.c.may && !x.c.own);
     $('edsay').innerHTML = (give.length ? '<p class="edgive"><span>' + icon('lock') + ' ' + Hx('SayMayOnlyBeReadHere92f5', "{} may only be read here: {}.", esc(called(give)), esc(at(give))) + '</span><button type="button" class="btn small" data-edgive>' + Hx('SayLetMeChangeThem', "Let me change them") + '</button></p>' : '')
-      + (theirs.length ? '<p class="edgive"><span>' + Hx('SaySharedWithYouAndChangedByWhoeverMadeIt7oaf', "Shared with you, and changed by whoever made it: {}.", esc(at(theirs))) + '</span></p>' : '');
+      + (theirs.length ? '<p class="edgive"><span>' + Hx('SaySharedWithYouAndChangedByWhoeverMadeIt7oaf', "Shared with you, and changed by whoever made it: {}.", esc(at(theirs))) + '</span></p>' : '')
+      + (shared.length ? '<p class="edgive"><span>' + icon('lock') + ' ' + Hx('SayMayOnlyBeReadHereUntilWhoeverMadeTheConnecti7m4j', "{} may only be read here, until whoever made the {connection} lets it be changed: {}.", esc(called(shared)), esc(at(shared))) + '</span></p>' : '');
   }
   // Save, with how many changes it sends; beside it how far what was sent has come, and what was not taken
   function edBar() {
@@ -73,7 +74,7 @@
     bar.innerHTML = '<span role="status">' + [way ? Hx('SayOnTheirWayStillToGo66nm', "On their way: {} still to go", '<b>' + n(way) + '</b>') : ed.done && !k && !stuck ? icon('check') + ' ' + Hx('SaySavedIn3ipv', "Saved in {}", pms) : '', stuck ? '<button type="button" class="linkish bad" data-edbad>' + stuck + '</button>' : ''].filter(Boolean).join(' · ') + '</span>' + grSteps()
       + (k ? '<button type="button" class="btn line small" data-edreview>' + Hx('SaySeeChanges', "See changes") + '</button>' : '') + '<button type="button" class="btn small" data-edsave' + (k && !ed.saving ? '' : ' disabled') + '>' + (ed.saving ? Hx('SaySaving9f5e', "Saving…") : !k ? Hx('SaySave', "Save") : k === 1 ? Hx('SaySave1Change9tac', "Save 1 change") : Hx('SaySaveChanges1hei', "Save {} changes", n(k))) + '</button>';
   }
-  const edPMS = () => [...new Set(ed.data.connections.filter(c => c.own).map(c => c.pms))].join(', ');
+  const edPMS = () => [...new Set(ed.data.connections.filter(c => c.may).map(c => c.pms))].join(', ');
   /* ---------- Save, and what it sends ---------- */
   // Where two texts part, word by word: [['', what stays], ['del', what goes], ['ins', what comes], …]. One that is all but new is said whole, as it was and as it is to be
   function edParted(from, to) {

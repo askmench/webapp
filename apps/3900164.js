@@ -2051,12 +2051,15 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   }
   // The changes of a connection that wait, were not taken or ask which value stands, the oldest first; of one thing when `objId` is given
   const changesOf = (at, connId, objId = 0, states = Changes.OPEN) => changes.open(q, at, { obj: objId, conn: connId, states });
+  // Whoever an administrator lets change listings (@MayChangeListings) changes those of a connection somebody else made too, where it is shared with a space they are in. What it may change there stays its maker's to say
+  const lent = me => rights.may(me, 'MayChangeListings');
+  const through = (keep, list) => list.find(c => keep.includes(c.id) && c.company);
   // The connection of this member through which a thing is changed, and what may be changed of it. `part`: a part of the record's kind that the change is of (its licenses, its custom fields, its tags), sent and read back as that part
-  async function changer(me, objId, part) {
+  async function changer(me, objId, part, sheet = false) {      // (sheet: asked from the Editor, where somebody may change what another member's connection keeps)
     if (!me || me.viaKey) throw new Refuse(Sx('SayWhatAPMSKeepsIsChangedByAMemberSignedInOnThe0e6q', "What {a PMS} keeps is changed by {a member} signed in on the {site}, not through a key"));
     const at = await ids(), whole = await engine.bornOf(objId), all = await pmss(at), born = !part ? whole : whole && partOf(part, all) === whole ? part : '';
     if (!born || !at.pmschanges || !(await allowed(me, at))) throw new Say(Sx('SayThisCannotBeChangedFromHere', "This cannot be changed from here"));
-    const keep = await engine.keepers(objId, whole), conn = (await connectionsOf(me, at, all)).find(c => keep.includes(c.id) && c.company), can = conn ? await writable(conn, born) : new Map();
+    const keep = await engine.keepers(objId, whole), conn = through(keep, await connectionsOf(me, at, all)) || (sheet && whole === 'Listings' && lent(me) ? through(keep, await sharedWith(me, at, all)) : undefined), can = conn ? await writable(conn, born) : new Map();
     if (conn && !can.size && ((conn.pms.adapter || {}).writes || {})[born]) throw new Say(Sx('SayMayOnlyReadThisGiveItReadAndWriteInItsSettin2478', "@{} may only read this: give it {Read and write} in its settings first", conn.handle));
     if (!conn || !can.size) throw new Say(Sx('SayOnlyTheMemberWhoMadeItsConnectionChangesThis', "Only the {member} who made its {connection} changes this"));
     return { at, conn, can, whole, born };
@@ -2093,7 +2096,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
      and where one value does not fit, none is; it is sent once all is written. `dry`: only looked at. Gives [{ id, set, from, nos }], what each comes to */
   async function recordAll(me, things, part = '', dry = false) {
     const objIds = [...things.keys()].map(N); if (!objIds.length) return [];
-    const { at, conn, can, whole, born } = await changer(me, objIds[0], part), held = new Set((await mench.links(q, { entity_in: (await engine.ids()).kind.get(whole), entity_out: objIds, entity_creator: conn.id, entity_type: INCLUDE, num: mench.SOME, alone: true }, 'DISTINCT l.entity_out AS id')).map(r => N(r.id)));
+    const { at, conn, can, whole, born } = await changer(me, objIds[0], part, true), held = new Set((await mench.links(q, { entity_in: (await engine.ids()).kind.get(whole), entity_out: objIds, entity_creator: conn.id, entity_type: INCLUDE, num: mench.SOME, alone: true }, 'DISTINCT l.entity_out AS id')).map(r => N(r.id)));
     if (objIds.some(id => !held.has(id))) throw new Say(Sx('SayOnlyTheMemberWhoMadeItsConnectionChangesThis', "Only the {member} who made its {connection} changes this"));
     const olds = (await changesOf(at, conn.id)).filter(o => isOf(o, whole, born)), was = await holdsNow(conn, can, born, objIds), own = { id: conn.site };
     const all = objIds.map(id => ({ id, ...merged(can, was.get(id) || new Map(), olds.filter(o => o.obj === id), things.get(id)) })), work = all.filter(x => x.takes.length || Object.keys(x.set).length);
@@ -2245,9 +2248,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const all = await pmss(at), own = await connectionsOf(me, at, all), out = [];
     for (const c of [...own, ...(await sharedWith(me, at, all)).filter(x => !own.some(o => o.id === x.id))]) {
       const w = c.pms && c.pms.adapter && c.pms.adapter.writes, parts = Object.keys(w || {}).filter(b => b === 'Listings' || w[b].on === 'Listings'); if (!parts.includes('Listings')) continue;
-      const perms = await permsOf(at, c), mine$ = own.some(o => o.id === c.id) && !me.viaKey && !!c.company, r = runs.get(c.id);
-      out.push({ id: c.id, handle: c.handle, name: c.name || c.handle, pms: c.pms.name, own: mine$, running: !!(r && r.state === 'running'), perm: Object.fromEntries(parts.map(b => [b, (perms.get(b) || {}).perm || 'none'])),
-        can: new Map(mine$ ? await Promise.all(parts.map(async b => [b, await writable(c, b)])) : []), fields: w.Listings.fields });
+      const perms = await permsOf(at, c), mine$ = own.some(o => o.id === c.id) && !me.viaKey && !!c.company, may$ = mine$ || (!!c.company && lent(me)), r = runs.get(c.id);      // (own: they made it, and say what it may do; may: they change listings through it)
+      out.push({ id: c.id, handle: c.handle, name: c.name || c.handle, pms: c.pms.name, own: mine$, may: may$, running: !!(r && r.state === 'running'), perm: Object.fromEntries(parts.map(b => [b, (perms.get(b) || {}).perm || 'none'])),
+        can: new Map(may$ ? await Promise.all(parts.map(async b => [b, await writable(c, b)])) : []), fields: w.Listings.fields });
     }
     return out;
   }
