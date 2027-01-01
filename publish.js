@@ -459,6 +459,9 @@ const SUGGESTS = require('./numbers')({ shown: 'NamesSuggestedWhileTyping', weig
 // (reads: SQL that is true of the intents this reader may read; names: the types of link that name a reader; among: SQL that narrows the entities looked through; skip: SQL that leaves out of the best what is not offered, the site's own texts and photos;
 // last: SQL that is true of the entities that come after all others, those an AI model made and no person has used; rank: SQL, how well known an entity is, the smaller the better, apps/5736774.facts.js;
 // also: the entities that go by what was typed beside their own name, and those by a name that begins so, as [{ id, just }]: NYC, of New York City)
+/** Whether what has one place among what everybody knows (rank, apps/5736774.facts.js) is far better known than what has another, or none: Toyota the car maker than Toyota the city. A list that stands by name, as the countries do, holds what
+    everybody knows best. Pure @param {any} place @param {any} other */
+const ahead = (place, other) => { const at = v => (Number(v) > 0 ? Math.max(Number(v), 3000) : Infinity); return Number(place) > 0 && at(place) * 1.5 <= at(other); };
 async function suggest(q, sign, text, me, { reads = 'true', names = [], among = '', skip = '', last = '', after = 'false', rank = 'NULL::bigint', also = [] } = {}) {
   const s = String(text || '').toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 40), several = String(text || '').slice(0, 120).toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
   if (!s && !several.length) return [];
@@ -466,11 +469,13 @@ async function suggest(q, sign, text, me, { reads = 'true', names = [], among = 
   if (sign === '@') {                                       // the busiest writers ahead of the rest; then what everybody knows, the best known first (@RankOfWhatEverybodyKnows), then whoever is on Mench, then what fewer know
     const ORDER = `exact DESC, starts DESC, wrote DESC, CASE WHEN rank IS NULL THEN ${SUGGESTS.known} + 1 WHEN rank > ${SUGGESTS.known} THEN rank + 1 ELSE rank END, long`;
     // (starts: a word of its name begins so, which comes before a name that has it somewhere inside a word: Nina before Dining)
-    const find = (where, args, of = last && ' AND NOT ' + last, starts = 'false') => q(`SELECT u.handle, u.name, u.cover FROM (SELECT * FROM (SELECT u.id, u.entity_creator, u.handle, u.name, u.cover, u.bio, lower(u.handle) = $1 AS exact, (${starts}) AS starts, length(u.handle) AS long, ${rank} AS rank, (SELECT count(*) FROM mench.active_intents p WHERE p.entity_creator = u.id) AS wrote
+    const find = (where, args, of = last && ' AND NOT ' + last, starts = 'false') => q(`SELECT u.handle, u.name, u.cover, u.rank, u.wrote FROM (SELECT * FROM (SELECT u.id, u.entity_creator, u.handle, u.name, u.cover, u.bio, lower(u.handle) = $1 AS exact, (${starts}) AS starts, length(u.handle) AS long, ${rank} AS rank, (SELECT count(*) FROM mench.active_intents p WHERE p.entity_creator = u.id) AS wrote
         FROM mench.active_entities u WHERE ${where}${among}) u ORDER BY ${ORDER}, handle LIMIT ${SUGGESTS.weighed}) u WHERE true${skip}${of} ORDER BY ${ORDER}, handle LIMIT ${SUGGESTS.shown}`, args);
     const called = String(text || '').trim().toLowerCase().slice(0, 120).replace(/[\\%_]/g, '\\$&'), half = Math.ceil(SUGGESTS.shown / 2), just = u => u.handle.toLowerCase() === s;
     const else$ = async is => { const ids = also.filter(x => x.just === is).map(x => x.id); return s && ids.length ? find(`u.id = ANY($2::bigint[])`, [s, ids]) : []; };
-    const [begun, so, known$, nearly] = await Promise.all([find(`lower(u.handle) LIKE $2`, [s, begins]), s ? find(`lower(coalesce(u.name, '')) LIKE $2 AND NOT lower(u.handle) = $1`, [s, called]) : [], else$(true), else$(false)]), rows = [...begun.filter(just), ...so.slice(0, half), ...known$.slice(0, half), ...begun.filter(u => !just(u)), ...nearly];
+    const [begun, so, known$, nearly] = await Promise.all([find(`lower(u.handle) LIKE $2`, [s, begins]), s ? find(`lower(coalesce(u.name, '')) LIKE $2 AND NOT lower(u.handle) = $1`, [s, called]) : [], else$(true), else$(false)]), own = begun.find(just), very = String(text || '').trim().toLowerCase();
+    // (one of that very name that is far better known comes even before the one that has it as its handle, if nobody writes as that)
+    const best = own && !Number(own.wrote) ? [...so.filter(u => String(u.name).toLowerCase() === very), ...known$].filter(u => ahead(u.rank, own.rank)).sort((a, b) => Number(a.rank) - Number(b.rank)) : [], rows = [...best, ...begun.filter(just), ...so.slice(0, half), ...known$.slice(0, half), ...begun.filter(u => !just(u)), ...nearly];
     if (rows.length < SUGGESTS.shown) rows.push(...await find(`lower(coalesce(u.name, '')) LIKE $2 AND NOT lower(u.handle) LIKE $3`, [s, holds, begins], undefined, `$3 <> '' AND (lower(coalesce(u.name, '')) LIKE $3 OR lower(coalesce(u.name, '')) LIKE '% ' || $3)`));
     if (last && rows.length < SUGGESTS.shown) rows.push(...await find(`(lower(u.handle) LIKE $2 OR lower(coalesce(u.name, '')) LIKE $3)`, [s, begins, holds], ' AND ' + last));
     return rows.filter((u, i) => rows.findIndex(x => x.handle === u.handle) === i).slice(0, SUGGESTS.shown).map(u => ({ sign: '@', name: u.handle, title: u.name || '', cover: u.cover || '' }));
@@ -486,4 +491,4 @@ async function suggest(q, sign, text, me, { reads = 'true', names = [], among = 
   return best.map(p => ({ sign: '#', name: p.hashtag, title: (p.title || '').slice(0, 80) }));
 }
 
-module.exports = { inert: Mench.inert, namesIn, KIND, MOST, INTENT, REMOVAL, INCLUDE, Say, Refuse, REF, PICTURE, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, randomTag, clean, lookup, named, bare, titled, types, parse, preview, publish, publishTogether, writeOne, appNamed, suggest, languages, tongue, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };
+module.exports = { inert: Mench.inert, namesIn, KIND, MOST, INTENT, REMOVAL, INCLUDE, Say, Refuse, REF, PICTURE, TITLE, TITLE_PLAIN, TITLE_INDEXED, LANGUAGES, intentTag, titleTag: naming.titleTag, freeTag, randomTag, clean, lookup, named, bare, titled, types, parse, preview, publish, publishTogether, writeOne, appNamed, suggest, languages, tongue, ahead, limitWith, guardWith, editWith, isLimited: parsed => isLimited(parsed) };

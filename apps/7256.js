@@ -207,6 +207,8 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     // one row for each, in its best tier; within a tier the busiest and most viewed first
     const best = (rows, weight) => { const m = new Map(); for (const r of rows) { const k = String(r.id), had = m.get(k); if (!had || Number(r.tier) > Number(had.tier)) m.set(k, r); }
       return [...m.values()].sort((a, b) => Number(b.tier) - Number(a.tier) || weight(b) - weight(a) || Number(b.id) - Number(a.id)); };
+    // one of that very name that is far better known comes before the one that has it as its handle, if nobody writes as that: Toyota is the car maker before it is a city
+    const own = out.entities.find(r => Number(r.tier) === 100); if (own && !Number(own.intents)) for (const r of out.entities) if (Number(r.tier) === 95 && String(r.id) !== String(own.id) && pub.ahead(r.known, own.known)) r.tier = 101;
     const views = r => Number((r.stats || {})[T.start] || 0) + Number((r.stats || {})[T.cont] || 0) + Number((r.stats || {})[T.seen] || 0);
     const served = full ? servedFor(deep ? String(from.sid || '') : '') : null;
     const rankedU = best(out.entities, r => Number(r.intents) * 1e7 - Math.min(Number(r.known) || 1e7, 1e7)).filter(r => !served || !served.u.has(String(r.id))), topU = rankedU.slice(0, nU);
