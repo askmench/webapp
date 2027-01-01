@@ -7,7 +7,7 @@ Messages holds one conversation for each person, group, AI model, agent, project
 - What you write in a conversation is read by whoever is in it. What you write to one person you share a project with is read by whoever runs that project too: the line over the box says who. What everyone can read is answered on its own page.
 - What you began to write and did not send waits for you in its conversation, on every device. Nobody you write to sees it.
 - Every project of yours is a group. What you write there is read by whoever is in it and in the projects under it, and it waits for each of them until they have seen it, or, if it names them, until they answer.
-- Press New message and your teammates are offered, one press from a chat.
+- Press New message, the plus beside the name, and your teammates are offered, one press from a chat.
 - So are the agents. Write to one as you would to a person: it goes on from what you said last, says what it found, and what it would change waits there for your yes.
 - Choose a project under Filters and you see what belongs to it: its group and those of the projects under it, the people in them, and the guests of its connections.
 - A chat with members is made of intents nobody else can open. Name an AI model there, and it answers in the chat.
