@@ -18,7 +18,7 @@
      ties(q)        those that a link between two entities can say, by what it says: { by: Map('@8453202' → its field), is(l): SQL, that the link `l` is such a fact }
      above(q, id)   the numbers of what it lies in, the nearest first
      of(q, id)      { where: [{ handle, name, cover }], facts: [{ handle, name, holds, value, more: what else is said there, each by a link of its own, to: [{ handle, name, cover }] }], others: [{ id, name, n, to }] }. others: what is said of others and names it, by its field:
-                    how many there are, and the best known of them. A fact of its own that names more than a page shows says how many too, with its number (n, id), and the first of them
+                    how many there are, and the best known of them. A fact of its own that names more than a page shows says how many too, with its number (n, id), and the best known of them
      told(q, id)    the same as an AI model is told it: [{ field, value }]
      typed(q, …)    a fact as somebody types it on a link, in either way: Canada under @Capital, which says "@Ottawa", or under @Ottawa, which says "@Capital". Each it names, as it is kept: [whom it stands under, what it says,
                     its place there]. null where it names no entity
@@ -30,6 +30,7 @@ const { INCLUDE, LOCATE_ENTITY } = require('../ids'), /** @type {Record<number, 
 const N = Number, FAR = 8, SHOWN = 3, CARD = `u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover`, MOST = require('../numbers')({ named: 'NamesOfAFact', own: 'NamesOfItsOwnFact' });
 const NAMES = "l.value ~ '^@[0-9]+$'";                      // (what a link says is an entity: said of every question for one, as it is of the index that answers them, active_links_said in db/schema.sql)
 const card = (/** @type {any} */ u) => ({ handle: u.handle, name: u.name, cover: u.cover });
+const known = (/** @type {any} */ u) => N(u.known) || Number.MAX_SAFE_INTEGER;      // its place among what everybody knows (rank), and last of all what has none
 
 /** @param {Mench.Query} q @returns {Promise<{ id: number, handle: string, name: string, holds: string, other: string }[]>} */
 const fields = q => made('the fields anybody may read', async () => {
@@ -51,15 +52,15 @@ const above = async (q, id) => (await q(`${ABOVE} SELECT id FROM up WHERE far > 
 
 /** @param {Mench.Query} q @param {number} id @returns {Promise<{ where: any[], facts: any[], others: any[] }>} */
 async function of(q, id) {
-  const { by } = await ties(q), list = [...by.values()], names = [...by.keys()], alone = { entity_type: INCLUDE, alone: true };
+  const { by } = await ties(q), list = [...by.values()], names = [...by.keys()], alone = { entity_type: INCLUDE, alone: true }, best = await rank(q, 'u');
   const [said, tied, named, up] = await Promise.all([
     list.length ? mench.links(q, { ...alone, entity_out: id, entity_in: list.map(f => f.id), value: mench.SOME }, 'l.entity_in, l.value', 'l.id') : [],
-    list.length ? mench.links(q, { ...alone, with: { u: 'entity_in' }, entity_out: id, value: names }, `l.value, ${CARD}`, 'l.id') : [],
+    list.length ? mench.links(q, { ...alone, with: { u: 'entity_in' }, entity_out: id, value: names }, `l.value, ${CARD}, ${best} AS known`, 'l.id') : [],
     list.length ? mench.links(q, { ...alone, entity_in: id, entity_out: mench.SOME, value: names, if: NAMES, by: 'l.value' }, 'l.value, count(*) AS n') : [],
     q(`${ABOVE} SELECT u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM up JOIN mench.active_entities u ON u.id = up.id WHERE up.far > 0 AND up.id <> $1 ORDER BY up.far DESC`, [id])]);
   const others = (await Promise.all(named.map(l => ({ f: by.get(l.value), n: N(l.n) })).filter(x => x.f.other).sort((a, b) => list.indexOf(a.f) - list.indexOf(b.f))
     .map(async x => ({ id: x.f.id, name: x.f.other, n: x.n, to: (await mench.links(q, { ...alone, with: { u: 'entity_out' }, entity_in: id, value: '@' + x.f.id, if: NAMES }, CARD, UNDER('l'), MOST.named)).map(card) })))).filter(x => x.to.length);
-  const facts = list.flatMap(f => { const is = { handle: f.handle, name: f.name, holds: f.holds }, to = tied.filter(l => l.value === '@' + f.id).map(card), cut = to.length > MOST.own ? { id: f.id, n: to.length } : {};
+  const facts = list.flatMap(f => { const is = { handle: f.handle, name: f.name, holds: f.holds }, its = tied.filter(l => l.value === '@' + f.id), many = its.length > MOST.own, cut = many ? { id: f.id, n: its.length } : {}, to = (many ? its.sort((a, b) => known(a) - known(b)) : its).map(card);
     const [value, ...more] = said.filter(l => N(l.entity_in) === f.id).map(l => String(l.value)); return [...(value ? [{ ...is, value, ...(more.length ? { more } : {}) }] : []), ...(to.length ? [{ ...is, value: '', ...cut, to: to.slice(0, MOST.own) }] : [])]; });
   return { where: up.slice(-SHOWN).map(card), facts, others };
 }

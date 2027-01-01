@@ -11,8 +11,8 @@
     const [kind, ...unit] = f.holds.split(' '); return [f.value, ...(f.more || [])].map(v => { const got = valueSays([kind], v); return (got ? valueHtml(got) : esc(v)) + (unit.length ? ' ' + esc(unit.join(' ')) : ''); }).join(', '); };
   // one fact: under its name, whom it names. `all`: the list that holds them all, where they are more than stand here
   const factRow = (name, href, f, all) => '<div' + (all ? ' class="all"' : '') + '><dt><a href="' + href + '">' + esc(name) + '</a></dt><dd>' + factSays(f) + (all && f.n > f.to.length ? ' <a href="' + all + '">' + Hx('SayAndMore9k2r', "and {} more", n(f.n - f.to.length)) + '</a>' : '') + '</dd></div>';
-  // `others`: what is said of others and names it, by the best known of them: whose capital it is, what it makes, who was born there. The rest are in the list of what stands under it, and those of a fact of its own in the list `own`
-  const factsOf = (list, others, at, own) => { const allOf = (tab, id) => at + '?tab=' + encodeURIComponent(tab) + '&type=' + id;
+  // `others`: what is said of others and names it, by the best known of them: whose capital it is, what it makes, who was born there. The rest are in the list of what stands under it, and those of a fact of its own in the list `own`. A press on them goes to that list, which stands further down (#links)
+  const factsOf = (list, others, at, own) => { const allOf = (tab, id) => at + '?tab=' + encodeURIComponent(tab) + '&type=' + id + '#links';
     return !list && !others ? '' : '<dl class="vfacts">' + (list || []).map(f => factRow(f.name, '/@' + esc(f.handle), f, f.n ? allOf(own, f.id) : '')).join('') + (others ? others.list.map(o => factRow(o.name, allOf(others.tab, o.id), o, allOf(others.tab, o.id))).join('') : '') + '</dl>'; };
   /* How many each list of a very large entity holds takes long to count. Its page opens without those numbers (`late`, apps/5736774.js), and asks for them once it is drawn: how many, of which types,
      which lists hold nothing after all, and what else {History} has of it. `lists`: the row of its lists, drawn with what is known of them */

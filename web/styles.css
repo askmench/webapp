@@ -1327,6 +1327,7 @@ button.pmschip { cursor: pointer; }
 .pmsback label { display: inline-flex; align-items: center; gap: 6px; }
 .pmsback small { flex: 1 1 100%; color: var(--muted); font-size: 13px; }
 .cnbar { display: flex; align-items: center; gap: 8px; padding: 14px 16px 4px; scroll-margin-top: 58px; }
+#links { scroll-margin-top: 58px; }      /* an address that ends in #links goes to the lists of a page, under its title bar */
 .cnbar .appqin { flex: 1 1 0; min-width: 0; max-width: none; }
 .cnbar .appqin input:placeholder-shown { text-overflow: ellipsis; }
 @media (max-width: 560px) { .cnbar { gap: 6px; padding: 12px 12px 2px; } .cnbar .appqin { padding: 0 12px; } }
@@ -1613,7 +1614,7 @@ body.folded #nav .mnum.usd { font-size: min(9px, .6em); letter-spacing: -.4px; }
 
 /* AI Models in Connectors: a member's keys to one model, in the order they are tried */
 .aimodels { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
-@media (max-width: 690px) { .cnbar { scroll-margin-top: 108px; } }      /* a phone: the page's title bar stands under the logo's */
+@media (max-width: 690px) { .cnbar, #links { scroll-margin-top: 108px; } }      /* a phone: the page's title bar stands under the logo's */
 .cnx .pmsst .agbad { color: var(--red); }
 .cnx .pmsst .agbad { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .cnx .pmsst .agbad span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
