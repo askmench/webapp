@@ -45,6 +45,8 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // one application at Google for everybody on a site (apps/3900164.siteuses.js)
+    { handle: 'SiteSignIn', name: 'Signing in at Google', cover: 'far fa-right-to-bracket', under: [['WhatASiteUses', 5]], bio: 'Whoever connects {Gmail}, {a calendar} or a folder at {Google} signs in through the application of this one {connection}. They type no client ID and secret of their own.' },
     // Tree Map builds a tree as well as showing it (apps/44335.js): how many choices are too many, how much one draft writes, and who may open it and publish
     { handle: 'IntentsInOneDraft', name: 'Intents in One Draft', cover: 'far fa-hashtag', under: [['IntentLimits', 30, '200']], bio: 'How many {intents} one draft of the tree builder changes and adds together, at most, when it is published.' },
     { handle: 'ChoicesOnOnePage', name: 'Choices on One Page', cover: 'far fa-hashtag', under: [['PageLimits', 30, '12']], bio: 'How many choices one {intent} of a tree shows before the check of the tree builder says they are too many for a reader to choose among.' },
@@ -216,6 +218,12 @@ module.exports = {
   /** @type {any[][]} */ his: [[5704195, 'GenieAgent']],
   /** @type {Record<string, string>} */ waits: { GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
+    // a new Mench starts itself at a host, begins with the open intents its apps work by, and says the code of its first member in its log (apps/5705313.js, tools/begin.js)
+    { handle: 'fork', was: 'No member, no intent and no private value comes with it.', now: 'No {member}, no {private value} and nothing {a member} wrote for themself comes with it.' },
+    { intent: 'TakeACopyToStartYourOwn', was: 'no member, no intent, no project, no key, and no private value.', now: 'no {member}, no {space}, no key, no {private value}, and nothing {a member} wrote for themself.' },
+    { intent: 'TakeACopyToStartYourOwn', was: 'Load it into an empty database and run the code, which is open. The first person to join is its administrator.', now: 'Let {Render} do it: one press there makes the database, fills it and starts the code, in an account of your own. Or load the file into an empty database yourself and run the code, which is open.\n- The first person to join is its {administrator}. As long as no email goes out from it, the code they join with stands in the log of its server.' },
+    // one application at Google for everybody on a site (apps/3900164.siteuses.js)
+    { intent: 'ConnectAServiceAndSetItsLimits', was: 'Once saved, a key or a password is shown to nobody.', now: 'Once saved, a key or a password is shown to nobody.\n- For {Gmail}, a calendar or a folder at {Google}, whoever runs the site can lend everybody one application: then you type nothing, and only sign in at {Google}.' },
     { intent: 'PutPeopleAndWorkTogether', was: '\n- Anybody can leave by themselves.', now: '\n- Whoever runs {a space} changes every {skill} of it and takes one out of use, makes {reservations} through the {connections} it shares, and sees its bill. The others in it see no bill.\n- Anybody can leave by themselves.' },
     // a task a stranger gives waits for a yes (apps/3897375.js)
     { intent: 'TurnAnIntentIntoATask', was: 'A task is always in one of these states.', now: 'One from somebody you are in no {space} with, and do not follow, is yours only once you accept it. A task is always in one of these states.' },

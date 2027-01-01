@@ -47,7 +47,7 @@ module.exports = ({ portfolio, cleanings, inbox, genie, fixes, payouts, stays, p
   /** GET /api/today?day=tomorrow @param {any} site @param {any} me @param {{ day?: string }} [query] @returns {Promise<any>} */
   async function page(site, me, { day = '' } = {}) {
     if (!me) return { signin: true }; const which = day === 'tomorrow' ? 'tomorrow' : 'today', now = which === 'today';
-    const [r, drafts, money] = await Promise.all([read(site, me, now), now ? soon(genie.count(me)) : 0, now ? soon(payouts.late(me, { most: SHOWS.lines })) : { n: 0 }]); if (!r) return { ok: true, loading: true }; if (r.none) return { ok: true, none: true };
+    const [r, drafts, money] = await Promise.all([read(site, me, now), now ? soon(genie.count(me)) : 0, now ? soon(payouts.late(me, { most: SHOWS.lines })) : { n: 0 }]); if (!r) return { ok: true, loading: true }; if (r.none) return { ok: true, none: true, ...(r.off ? { off: r.off } : {}) };
     return { ok: true, which, day: r.day, homes: r.homes, taken: r.taken, on: r.on, arrivals: r.arrivals, departures: r.departures, staying: r.staying, needs: r.needs, total: r.total, drafts: drafts || 0,
       guests: (r.waits || []).slice(0, SHOWS.lines).map((/** @type {any} */ t) => ({ tag: t.tag, title: t.title, home: t.listing ? t.listing.name : '', time: t.time, says: t.last && t.last.text ? t.last.text : '' })),
       leads: r.leads, fix: now ? (r.fix || []).slice(0, SHOWS.lines) : [], fixes: (r.fix || []).length, fixIn: fixes.app, payouts: { n: (money && money.n) || 0, sums: (money && money.sums) || [], rows: (money && money.rows) || [], days: (money && money.days) || undefined }, late: r.late || money === null || undefined };

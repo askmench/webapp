@@ -18,7 +18,7 @@ let passed = 0;
 const test = (name, fn) => { try { fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
 
 // A file of apps/: <id>.md, <id>.js, <id>.<part>.js, <id>.page.js, <id>.page.<part>.js, <id>.browser.js, the tests of each, what a test reads in place of Mench (<id>.<part>.test.json), and what the tray lays of an app where that is long (<id>.tray.json).
-const APP_FILE = /^(\d+)((\.page)?(\.[a-z0-9]+)?(\.test)?\.js|(\.[a-z0-9]+)?\.test\.json|\.tray\.json|\.css|\.md)$/;
+const APP_FILE = /^(\d+)((\.page)?(\.[a-z0-9]+)?(\.test)?\.js|(\.[a-z0-9]+)?\.test\.json|\.tray\.json|\.css|\.md|\.render\.yaml)$/;
 const isTest = f => /\.test\.js$/.test(f), isPagePart = f => /^\d+\.page(\.[a-z0-9]+)?\.js$/.test(f) && !isTest(f);
 const apps = ls('apps').filter(f => f !== 'README.md');
 
@@ -33,7 +33,7 @@ test('every file of the code belongs to an entity on Mench, and says which by it
 });
 
 test('every file of apps/ is in the index, and the index names no file that is not there', () => {
-  const index = read('apps/README.md'), named = new Set([...index.matchAll(/`(\d+(?:\.[a-z0-9]+)*\.(?:json|js|css|md))`/g)].map(m => m[1]));
+  const index = read('apps/README.md'), named = new Set([...index.matchAll(/`(\d+(?:\.[a-z0-9]+)*\.(?:json|js|css|md|yaml))`/g)].map(m => m[1]));
   const missing = apps.filter(f => !named.has(f)), gone = [...named].filter(f => !apps.includes(f));
   assert.deepStrictEqual(missing, [], 'say in apps/README.md which app each of these is, and what the file is: ' + missing.join(', '));
   assert.deepStrictEqual(gone, [], 'apps/README.md names files that are not in apps/: ' + gone.join(', '));

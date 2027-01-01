@@ -1,0 +1,29 @@
+# https://mench.com/@5705313 Fork
+# A Mench of your own at Render, with a database of its own. What Mench is, in full: https://mench.com/about
+#
+# https://render.com/deploy?repo=https://github.com/askmench/webapp reads this file, says what it costs, and starts it once you say so. The empty database is filled by itself, from the
+# file mench.com gives to anybody (tools/begin.js). Render makes both settings a Mench has: nobody types them and nobody is shown them. Keep a copy of MENCH_SITE_KEY: without it nothing that is locked
+# on your Mench opens again. Whoever joins first runs it, and the code to join with stands in the log of the service.
+services:
+  - type: web
+    name: mench
+    runtime: node
+    plan: 1c-2g
+    region: oregon
+    buildCommand: npm ci --omit=dev
+    startCommand: node tools/begin.js && node server.js
+    healthCheckPath: /healthz
+    autoDeployTrigger: 'off'      # the code stays as it is until you deploy a newer one
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: mench-database
+          property: connectionString
+      - key: MENCH_SITE_KEY
+        generateValue: true
+databases:
+  - name: mench-database
+    plan: 0.5c-1g
+    region: oregon
+    postgresMajorVersion: '18'
+    ipAllowList: []      # nothing outside Render reaches it

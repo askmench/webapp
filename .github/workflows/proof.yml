@@ -2,6 +2,8 @@
 # After every push whose tests pass, a new Mench is started from the file mench.com then gives out, and ten things are changed on it: a name, a sentence, the order of a menu, a
 # picture, a number, a color, who may do a thing, a rule, how often a loop runs, and an app that did not exist. The site has to follow each of them, and as it is
 # changed back, while the same server runs on: what Mench is made of stands on Mench, and not in this code (tools/proof.js).
+# Then somebody new joins another one, which begins with the site of Talk To Genie as well: they connect a made-up Guesty, wait until all it holds is in, and open every page, while nobody else is
+# shown any of it (tools/newcustomer.js).
 # What Mench is, in full: https://mench.com/about
 name: proof
 on:
@@ -18,7 +20,7 @@ jobs:
   proof:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:18          # as the live site's
@@ -42,7 +44,7 @@ jobs:
       - name: load what mench.com gives out, once it runs this code      # (the first lines of the file say of which build it is; after three minutes the one that is there is taken)
         run: |
           for i in $(seq 1 18); do curl -fsS https://mench.com/fork.sql 2>/dev/null | head -c 2000 | grep -q "from build ${COMMIT:0:7}" && break; sleep 10; done
-          curl -fsS --retry 5 --retry-all-errors --retry-delay 10 -o /tmp/mench.sql https://mench.com/fork.sql
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 10 -o /tmp/genie.sql "https://mench.com/fork.sql?site=TalkToGenieAI" -o /tmp/mench.sql https://mench.com/fork.sql
           sed -n '1,5p' /tmp/mench.sql
           # Where somebody pushed again meanwhile, mench.com runs that code, and what it gives out is in words this one may not know yet. So what is tried then is the code it runs
           BUILD=$(head -c 2000 /tmp/mench.sql | grep -o 'from build [0-9a-f]*' | cut -d' ' -f3 || true)
@@ -64,6 +66,17 @@ jobs:
           grep -q "is listening on port" /tmp/site.log
       - name: change ten things on Mench
         run: node tools/proof.js http://127.0.0.1:3000 /tmp/site.log
+      - name: fill another as a host does, with the site of Talk To Genie, and start it beside a Guesty in which everything is made up
+        env:
+          DATABASE_URL: postgres://postgres:scratch@127.0.0.1:5432/mench_genie
+        run: |
+          psql postgres://postgres:scratch@127.0.0.1:5432/mench_new -q -c 'CREATE DATABASE mench_genie'; node tools/begin.js /tmp/genie.sql
+          SIZE_demoCustomer=12,80,60,40,20 nohup node tools/guesty.js 4320 > /tmp/guesty.log 2>&1 &
+          mv /tmp/site.log /tmp/first.log; MENCH_DEV=1 MENCH_SITE_KEY=$(head -c 32 /dev/urandom | base64) PORT=3002 PMS_BASE_GUESTY=http://127.0.0.1:4320/v1 PMS_TOKEN_GUESTY=http://127.0.0.1:4320/oauth2/token PMS_HOOK_BASE=http://127.0.0.1:3002 nohup node server.js > /tmp/site.log 2>&1 &
+          for i in $(seq 1 120); do grep -q "is listening on port" /tmp/site.log 2>/dev/null && break; sleep 1; done
+          grep -q "is listening on port" /tmp/site.log
+      - name: serve somebody new there
+        run: node tools/newcustomer.js http://127.0.0.1:3002 /tmp/site.log http://127.0.0.1:4320 talktogenie.ai
       - name: what the site said
         if: failure()
         run: tail -n 60 /tmp/site.log | cut -c1-300

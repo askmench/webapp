@@ -15,7 +15,7 @@ const ROOT = path.join(__dirname, '..');
 // where the code is open to everybody
 const REPO = 'https://github.com/askmench/webapp';
 // the folders the code is in ('' for the root itself), and the files that are no code: what is installed, what npm and Git keep, the licence, the guides for whoever opens the repository, and what holds no word but data
-const FOLDERS = ['', 'apps', 'page', 'engine', 'db', 'tools', 'web', 'extension', 'docs', '.github/workflows'], CODE = /\.(js|ts|css|html|sql|md|yml)$/, NONE = ['README.md', 'AGENTS.md', 'CLAUDE.md', 'apps/README.md'], OWN = /^apps\/(\d+)\./;
+const FOLDERS = ['', 'apps', 'page', 'engine', 'db', 'tools', 'web', 'extension', 'docs', '.github/workflows'], CODE = /\.(js|ts|css|html|sql|md|ya?ml)$/, NONE = ['README.md', 'AGENTS.md', 'CLAUDE.md', 'apps/README.md'], OWN = /^apps\/(\d+)\./;
 const LINE = /^\s*(?:\/\/|\/\*|--|#|<!--)?\s*(?:[^\n]*? )?https:\/\/mench\.com\/@(\d+)\b/;
 
 /** @param {string} root */

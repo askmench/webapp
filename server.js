@@ -476,7 +476,7 @@ const menuCount = menuNumbers({
 // from Mench when first asked for, at most once in six hours; nothing of anyone is in it.
 let forkApp = null;
 const forkOf = () => forkApp || (forkApp = require('./apps/5705313')({ q, pool, GUEST, ENTITY: ENTITY_KIND, sites: loadSites, email: siteKey.email, phone: siteKey.phone, born, HOME: HOME.id, INCLUDE: pub.INCLUDE, FOLLOW: social.TYPE.follow, ACTIVE, NOTIFY, CONTACTS: [EMAIL, PHONE],
-  SECRET: [...SECRET_FIELDS], KINDS: [...Object.values(pub.KIND), ID.LINKS], LIMITS, DOMAINS: T.domains, privateFields, hiddenTypes, skills: async () => [...engine.all(), ...(await ownLoops.all()).map(x => x.intent)],
+  SECRET: [...SECRET_FIELDS], KINDS: [...Object.values(pub.KIND), ID.LINKS], LIMITS, DOMAINS: T.domains, privateFields, hiddenTypes, skills: async () => [...engine.all(), ...(await ownLoops.all()).map(x => x.intent)], makers: () => byWhom(),
   build: process.env.RENDER_GIT_COMMIT ? BUILD.slice(0, 7) : '', log: line => console.log('[fork] ' + line) }));
 // Whom a description names is kept by number, so a rename is one interaction and every name follows by itself (apps/31912.refnames.js). At each start the ones written before that, or before anybody
 // went by the name in them, are given the number: the site's own upkeep, written in its own name.
@@ -1790,9 +1790,10 @@ const { trending, ...feedApp } = require('./apps/3897349')({ CARD, HOME, LIMITS,
 const { loginAsList, loginAs, backOf, loginAsBack } = require('./apps/27238')({ ADMINS, EMAIL, PHONE, can: rights.can, given: rights.given, holds, kept, ownContact,
   pool, q, quiet, session, sign, social });      // Login As
 const byLink = require('./apps/27238.link')({ admins: ADMINS, pool, q, session, sign, freeHandle, moved: () => { beat.at = 0; }, log: line => console.log(line) });      // a made-up account that a link opens, until a day
+const firstHere = require('./apps/5705313.first')({ q, home: HOME.id, active: ACTIVE, admins: () => adminsOnMench(), server: () => process.env.RENDER_EXTERNAL_HOSTNAME || '', log: line => console.log(line) });      // a new Mench, and whoever joins it first
 const signInWith = other => require('./apps/4269')({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND,
   PHONE, UNTIL_BACK, ENTITY_KIND, beat, contactOf, findMember, freeHandle, adminsOnMench, legend, memberBy, members, oneLine,
-  pool, q, quiet, reach, sendEmail, sendText, session, sign, social, textsVia, ...other });      // Login / Register. (other: what a trial of it is handed instead, apps/3904955.journeys.js)
+  pool, q, quiet, reach, sendEmail, sendText, session, sign, social, textsVia, first: firstHere, ...other });      // Login / Register. (other: what a trial of it is handed instead, apps/3904955.journeys.js)
 const { loginStart, loginVerify, signup, account, newcomer, leaveEverywhere, opensOn: opensAfter } = signInWith({});
 const commandRules = require('./apps/7661794');      // AI commands: what an intent references beside its AI to say how it is answered
 const { CHOICE, ANSWERS } = require('./readers'), readers = require('./readers')({ q, pub, LIMITS, OPEN, GRANTED, KEPT_OUT, realPeople, openers: () => rights.who('MayOpenLimitedIntents'), opens: me => rights.asks(me, 'MayOpenLimitedIntents') });      // who reads a reply: whoever may read the intent it answers, until its writer says otherwise
@@ -1837,7 +1838,7 @@ const siteOf = async id => { const s = (await loadSites()).find(x => Number(x.id
 const mcpServer = require('./apps/5707023')({ standIn: standIn('PMS_BASE_MCP') || '', log: m => console.log(m) });
 const pms = require('./apps/3900164')({ errands: { create: (site, me, body, form) => tasks.create(site, me, body, form), finish: (site, me, tag, text) => tasks.settle({ ...me, site: site.id }, { task: tag, state: 'Finished', text }), as: work => inNameOf(HOME.id, HOME.id, work), stand: async id => ((await tasks.states([id])).get(id) || { state: 'Cancelled' }).state,
     whom: async ids => (ids.length ? await mench.entities(q, { id: ids }, 'handle', 'id') : []).map(u => u.handle) }, letsIn: (...a) => appServers.heard(...a), everyone: rights.everyone, claims, pool, q, pub, spaceOrder: me => spacesApp.order(me), sitekey: siteKey, keys, freeHandle, asks: rights.asks, who: rights.who, task: (site, me, body, form) => tasks.create(site, me, body, form), reads: { who: (me, how) => ai.lookerOf(me, how), write: (me, x) => ai.lookedUp(HOME, me, x), others: born => ai.featureOnFor(born) }, settled: (site, me, tag) => tasks.setState(site, me, { task: tag, state: 'Finished' }), tell: { requested: (site, request) => sets.after('WhenAConnectorIsRequested', { site, request }), built: built => sets.after('WhenAConnectorIsBuilt', { site: HOME, built }), read: (site, me, born) => { if (born.has('PMSTransactions')) sets.after('WhenTransactionsAreRead', { site, me }); } }, told: (conn, x) => asApp('PayPalInvoice', () => invoices.changed(conn, x.invoice)), log: m => console.log(m), moved: () => { beat.at = 0; }, home: HOME.id, hookBase: Sx.late(() => standIn('PMS_HOOK_BASE') || 'https://' + homeAddress()), saidBase: standIn('PMS_BASE_SAID') || '', repo: process.env.RENDER_GIT_REPO_SLUG || 'askmench/webapp', syncs: standIn('PMS_SYNC') !== 'off', every: Number(standIn('PMS_SCHEDULE_MS')) || undefined, speed: Number(standIn('PMS_SCHEDULE_SPEED')) || undefined,
-  siteOf,
+  siteOf, lends: siteId => uses.lends(siteId),
   adapters: [require('./apps/43017')({ base: standIn('PMS_BASE_GUESTY'), tokenUrl: standIn('PMS_TOKEN_GUESTY'), perMinute: Number(standIn('PMS_PER_MINUTE')) || undefined, note: m => console.log(m) }),
     // a pricing tool: it is read onto the listings a PMS brought in, and makes none of its own (apps/3904545.js) a mailbox of a
     // company's own Google Workspace: read as threads, an intent an email (apps/3904529.js)
@@ -2918,7 +2919,7 @@ async function start() {
   if (!pool) return;
   const failed = (what, more = '') => e => console.error('[' + what + '] ' + more + quiet(e));
   try {
-    if (!(await q(`SELECT to_regclass('mench.interactions') IS NOT NULL AS there`))[0].there) throw new Error('the database is connected but holds no Mench yet');
+    if (!(await q(`SELECT to_regclass('mench.interactions') IS NOT NULL AS there`))[0].there) throw new Error('the database is connected but holds no Mench yet: node tools/begin.js fills it');
     state.mench = true;
     // the links that joined what their kind does not are said as they are today, once (db/fits.js): in a while, when the server before this one is gone, which reads them as they were
     setTimeout(() => applayer.as(null, () => require('./db/fits').mend(pool, line => console.log('[fits] ' + line))).catch(failed('start', 'the links that do not fit wait: ')), 120000).unref();
@@ -3854,7 +3855,7 @@ const serve = async (req, res) => {
     }
     if (url === '/fork.sql' && pool && state.mench) {                             // the basic Mench, to start one of your own from (apps/5705313.js): open to everyone
       try {
-        const f = await forkOf().get();
+        const f = await forkOf().get(new URL(req.url, 'http://x').searchParams.get('site') || ''); if (!f) return json(res, 404, { ok: false, error: Sx('SayNoSiteOfThisMenchHasThatName3sd5', "No {site} of this {Mench} has that name") });
         res.writeHead(200, { 'content-type': 'application/sql; charset=utf-8', 'content-disposition': 'attachment; filename="' + f.about.file + '"', 'cache-control': 'public, max-age=600', 'x-powered-by': PLATFORM });
         return res.end(f.sql);
       } catch (e) { console.error('[fork] the basic Mench was not made: ' + quiet(e)); return json(res, 503, { ok: false, error: Sx('SayTheBasicMenchCouldNotBeMadeJustNowTryAgainIn078t', "The basic {Mench} could not be made just now. Try again in a minute") }); }

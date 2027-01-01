@@ -21,6 +21,9 @@
 .pmsd .pmst { padding-left: 0; padding-right: 0; }
 .pmsr { margin-top: 10px; min-width: 0; }
 .pmsr .hint { margin: 0; }
+.pmsbar { height: 8px; margin: 4px 0 12px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.pmsbar i { display: block; height: 100%; border-radius: inherit; background: var(--blue); transition: width .6s; }
+@media (prefers-reduced-motion: reduce) { .pmsbar i { transition: none; } }
 .pmsr .hint button { color: var(--blue); text-decoration: underline; cursor: pointer; font: inherit; padding: 0; }
 .pmsrun > .pmsdot { flex: none; margin-top: 3px; }
 .pmsdot { width: 9px; height: 9px; border-radius: 50%; background: var(--blue); animation: pmsbeat 1.1s ease-in-out infinite; flex: none; }

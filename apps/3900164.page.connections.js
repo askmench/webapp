@@ -175,7 +175,8 @@
     const row = k => '<div class="pmsrow' + (k.state === 'refused' || k.state === 'failed' ? ' off' : '') + '"><span class="pmsck">' + (k.state === 'done' ? icon('check') : k.state === 'reading' ? '<span class="pmsdot"></span>' : k.state === 'waiting' ? '' : icon('circle-xmark')) + '</span>'
       + '<span class="pmsk">' + coverIcon(k.cover, 'cube') + '<a href="/@' + esc(k.handle) + '" data-glance="@' + esc(k.handle) + '">' + esc(k.name) + '</a></span><span class="pmsn">' + (k.state === 'waiting' ? '' : n(k.read) + (live && k.state === 'reading' && k.total ? ' / ' + n(k.total) : '')) + '</span>'
       + '<span class="pmsw dim">' + esc(k.note || said(k) || (k.state === 'done' ? Tx('SayNothingThere', "Nothing there") : '')) + (k.opens && !live && (k.made || k.same || k.changed || k.matched) ? ' · <button type="button" class="u" data-pmsbrowse="' + esc(handle) + '" data-kind="' + esc(k.handle) + '">' + Hx('SayReadThem', "Read them") + '</button>' : '') + '</span></div>' + pmsLeft(k);
-    return pmsRunLine(r.run, handle) + '<div class="pmsks">' + r.kinds.map(row).join('') + '</div>'
+    const far = r.kinds.reduce((t, k) => t + (k.state === 'waiting' ? 0 : k.state === 'reading' ? Math.min(1, k.total ? k.read / k.total : 0) : 1), 0) / Math.max(1, r.kinds.length);
+    return (live && !r.run.how ? '<p class="pmsbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(100 * far) + '"><i style="width:' + Math.max(2, Math.round(100 * far)) + '%"></i></p>' : '') + pmsRunLine(r.run, handle) + (live && !r.run.how ? '<p class="hint">' + Hx('SayYouCanLeaveThisPageItGoesOnByItselfConversat3prn', "You can leave this page: it goes on by itself. {Conversations} take longest, since each is asked for by itself.") + '</p>' : '') + '<div class="pmsks">' + r.kinds.map(row).join('') + '</div>'
       + (live ? '' : '<p class="hint">' + Hx('SayNewAlreadyOnMenchChangedUnchangedWrittenAsKe34nt', "{} new, {} already on {Mench}, {} changed, {} unchanged{}. Written as {}, kept to its readers.{} From here on it stays in step by itself.", '<b>' + (n(sum('made'))) + '</b>', '<b>' + (n(sum('matched'))) + '</b>', '<b>' + (n(sum('changed'))) + '</b>', '<b>' + (n(sum('same'))) + '</b>', (sum('failed') ? Hx('SayFailed08db', ", {} failed", '<b>' + (n(sum('failed'))) + '</b>') : ''), '<a href="/@' + esc(handle) + '">@' + esc(handle) + '</a>', (t ? ' ' + Hx('SayThisConnectionNowHolds7px0', "This {connection} now holds {}.", pmsHolds(t)) : '')) + '</p>');
   }
   function pmsDraw(handle, r) {
@@ -381,10 +382,11 @@
      out. One put in the home site's space may serve every site as well: that is asked then, by itself (pmsForAll) */
   let pmsSpaceList = [];
   const pmsSpacesField = () => '<fieldset class="pmssp" data-pmssp><legend>' + esc(W('Workspaces')) + '</legend><div class="pmsspl" data-pmssplist><span class="dim">' + Hx('SayReadingYours3907', "Reading yours…") + '</span></div><small data-pmsspsay aria-live="polite"></small></fieldset>';
-  // `now`: the spaces a connection belongs to already, ticked; one its maker is no longer in is listed too, so it can be taken out of it
-  async function pmsSpacesFill(now = []) {
+  // `now`: the spaces a connection belongs to already, ticked; one its maker is no longer in is listed too, so it can be taken out of it. `fresh`: it is being made now. Somebody in one space alone, which they run, connects for it, until
+  // they say otherwise: whoever has just signed up with a company would find nothing of it there else
+  async function pmsSpacesFill(now = [], fresh = false) {
     const at = document.querySelector('#dlg [data-pmssplist]'); if (!at) return;
-    const r = await get('/api/spaces?reads=1').catch(() => null), on = new Set(now.map(t => t.handle.toLowerCase())), list = r && r.ok ? r.list.filter(w => !w.shut && !w.archived) : null;
+    const r = await get('/api/spaces?reads=1').catch(() => null), list = r && r.ok ? r.list.filter(w => !w.shut && !w.archived) : null, alone = fresh && list && list.length === 1 && list[0].runs ? list : [], on = new Set([...now, ...alone].map(t => t.handle.toLowerCase()));
     if (list) for (const t of now) if (!list.some(w => w.handle.toLowerCase() === t.handle.toLowerCase())) list.push(t);
     if (!document.body.contains(at)) return;
     pmsSpaceList = list || []; reachHeld.clear();
@@ -394,6 +396,7 @@
       : list.map(w => '<label class="pmsspi" style="--l:' + (w.depth || 0) + '" data-find="' + esc(spaceWords(w.name + ' ' + w.handle)) + '"><input type="checkbox" name="space" value="' + esc(w.handle) + '"' + (on.has(w.handle.toLowerCase()) ? ' checked' : '') + '>' + (coverIcon(w.cover, '') || avatar({ cover: w.cover, name: w.name })) + '<b>' + esc(w.name) + '</b>'
         + (w.under ? '<small class="pmsspup">' + esc(whoWay(w, list)) + '</small>' : '')
         + (w.reach ? '<small class="wcnt">' + icon('user') + n(w.reach.in + w.reach.above) + '</small>' : '') + '</label>').join('') + '<span class="dim" data-pmsspnone hidden></span>';
+    if (alone.length && at.closest('form')) pmsFoldSay(at.closest('form'), 'spaces', esc(alone[0].name));
     if (pmsSpaceList.length > SPACEMANY) at.insertAdjacentHTML('beforebegin', '<div class="wfind">' + icon('search') + '<input type="search" data-pmsspq autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '"></div><div class="pmschips" data-pmsspon></div>');
     pmsSpacesOn();
   }

@@ -93,7 +93,7 @@ function thread(raw, mailbox) {
 }
 
 module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
-  const { asks, looksRight, signin, issue, line } = google({ ...given, now, base, scope: SCOPE, who: 'Gmail', api: 'Gmail API' });
+  const { asks, looksRight, signin, issue, line, does } = google({ ...given, now, base, scope: SCOPE, who: 'Gmail', api: 'Gmail API' });
   // A way to ask one mailbox. `lane` names it; `token` reads it; `renew` gives a new token when Google stops taking this one.
   function open(at) {
     const { ask: get, spent } = line(at);
@@ -194,7 +194,7 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
   // what the model is told the connection holds: the mailbox it is
   const holds = async client => { const p = await client.profile(); return [Sx('SayTheMailbox0gq8', "the mailbox {}", String((p && p.emailAddress) || ''))]; };
 
-  return { born: 'GoogleWorkspace', get who() { return Sx('SayGmail', "{Gmail}"); }, asks, looksRight, issue, signin, back: [1, 7, 30], open, account, kinds, one, poll, sends, acts, holds,
+  return { born: 'GoogleWorkspace', get who() { return Sx('SayGmail', "{Gmail}"); }, asks, looksRight, issue, signin, does, back: [1, 7, 30], open, account, kinds, one, poll, sends, acts, holds,
     get steps() { return [Sx('SayInGoogleCloudInsideYourWorkspaceOrganization3t22', "In {Google} Cloud, inside your Workspace organization, make a project, switch the {Gmail} API on, and set the consent screen to Internal"), Sx('SayMakeAnOAuthClientOfTheTypeWebApplicationWith23vk', "Make an OAuth client of the type Web application with the return address below, and copy its client ID and client secret.")]; },
     get where() { return Sx('SayInGoogleCloudInsideYourWorkspaceOrganization30zf', "In {Google} Cloud, inside your Workspace organization: make a project, switch the {Gmail} API on, set the consent screen to Internal, and make an OAuth client of the type Web application with the return address shown below. Copy its client ID and client secret here. You then sign in at {Google} as the mailbox."); } };      // read when it is shown, so it follows Mench
 };

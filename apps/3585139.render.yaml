@@ -1,0 +1,30 @@
+# https://mench.com/@3585139 Talk To Genie
+# The Mench of Talk To Genie at Render, with a database of its own: the same code as mench.com's, and its own customers. What Mench is, in full: https://mench.com/about
+# It is render.yaml with two things said otherwise: the file it is filled from brings the site @TalkToGenieAI along, and it is as strong as what it holds asks for.
+services:
+  - type: web
+    name: genie-server
+    runtime: node
+    plan: 2c-4g
+    region: oregon
+    repo: https://github.com/askmench/webapp
+    branch: main
+    buildCommand: npm ci --omit=dev
+    startCommand: node tools/begin.js "https://mench.com/fork.sql?site=TalkToGenieAI" && node server.js
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass      # a change goes live here once GitHub's tests have passed
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: genie-database
+          property: connectionString
+      - key: MENCH_SITE_KEY
+        generateValue: true
+databases:
+  - name: genie-database
+    plan: 2c-8g
+    diskSizeGB: 50
+    storageAutoscalingEnabled: true
+    region: oregon
+    postgresMajorVersion: '18'
+    ipAllowList: []

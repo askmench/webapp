@@ -10,7 +10,7 @@ function server(mail = [], q = async () => [], more = {}) {
     findMember: async t => MEMBERS.find(m => m.text === String(t).trim().toLowerCase()) || null, freeHandle: async () => 'x', adminsOnMench: async () => [], legend: async () => ({ codeSeconds: 600, words: {} }), memberBy: async () => null, members: async () => [1], oneLine: (t, most) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, most),
     pool: null, q, quiet: String, sendEmail: async (to, subject, text) => { mail.push({ to, text }); }, sendText: async (to, text) => { mail.push({ to, text }); }, log: () => {},
     session: { begin: async (id, s) => 'mench_session=' + id + ' on ' + s.id, known: async id => 'mench_known=' + id, knows: async (req, id) => !!req && req.headers.cookie === 'mench_known=' + id, everywhere: async () => true },
-    sign: async t => crypto.createHmac('sha256', key).update(t).digest('base64url'), social: {}, textsVia: async () => null, reach: { textFails: async () => false, never: async () => '', textHeld: async () => false, wentOut: async () => {} }, ...more }) };
+    sign: async t => crypto.createHmac('sha256', key).update(t).digest('base64url'), social: {}, textsVia: async () => null, first: { nobody: async () => false, joins: async () => {} }, reach: { textFails: async () => false, never: async () => '', textHeld: async () => false, wentOut: async () => {} }, ...more }) };
 }
 const code = s => /\b(\d{6})\b/.exec(s.mail[s.mail.length - 1].text)[1], other = c => String((Number(c) + 1) % 1000000).padStart(6, '0');
 const ask = (s, contact, from = '1.1.1.1', req) => s.loginStart(site, { contact, by: 'email' }, from, req), enter = (s, contact, code, ticket, from = '1.1.1.1', req) => s.loginVerify(site, { contact, code, ticket }, from, req);
@@ -36,6 +36,11 @@ const at = async (work, was = Date.now) => { let more = 0; Date.now = () => was(
     const a = server(), b = server(), r = await ask(a, 'new@example.com'), got = await enter(b, 'new@example.com', code(a), r.ticket); assert.ok(got.ok && got.fresh && got.ticket.startsWith(EMAIL + '.'));
     await at(async later => { const q = await ask(a, 'ana@example.com'); later(601000); assert.ok(!(await enter(server(), 'ana@example.com', code(a), q.ticket)).ok); });
     for (const t of ['', 'x', (Date.now() + 5000) + '.' + 'A'.repeat(43), null]) assert.ok(!(await enter(server(), 'ana@example.com', '123456', t)).ok);
+  });
+  await test('a new Mench nobody has joined has nothing to send a code with: the code is said in the log of its server, and the page is told so', async () => {
+    const said = [], a = server([], undefined, { first: { nobody: async () => true }, log: l => said.push(l) }), r = await ask(a, 'new@example.com'), c = /join it with: (\d{6})$/.exec(said.join('\n'))[1];
+    assert.deepStrictEqual([r.ok, r.log, a.mail.length], [true, true, 0]); assert.ok(!JSON.stringify(r).includes(c), 'the page is not told the code itself'); const got = await enter(a, 'new@example.com', c, r.ticket); assert.ok(got.ok && got.fresh);
+    const b = server([], undefined, { log: l => said.push(l) }), n = said.length, x = await ask(b, 'new@example.com'); assert.deepStrictEqual([x.log, b.mail.length, said.slice(n).some(l => /\d{6}/.test(l))], [undefined, 1, false], 'and once somebody has joined, every code goes to whoever asked for it');
   });
   await test('somebody is given an account by whoever runs their space: what is typed is read as a sign-in reads it, and nobody is given a second one', async () => {
     const at = (has = {}) => { const wrote = [], run = async (sql, args = []) => { const c = writes(sql, args, x => { wrote.push([Number(x.by), Number(x.type), Number(x.entity_in) || 0, Number(x.entity_out) || 0, x.value ?? null]); return 500 + wrote.length; }); return c || (/ORDER BY random/.test(sql) ? [{ cover: 'far fa-deer' }] : []); };

@@ -40,7 +40,7 @@ const whose = a => line(a.displayName) ? line(a.displayName) + ' <' + a.email + 
 const people = v => [...new Set((Array.isArray(v) ? v : String(v || '').split(/[,;\n]/)).map(x => (/([^\s<>"',;]+@[^\s<>"',;]+\.[a-z]{2,})/i.exec(String(x)) || [])[1]).filter(Boolean).map(x => x.toLowerCase()))];
 
 module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
-  const { asks, looksRight, signin, issue, line: lineOf } = google({ ...given, now, base, scope: SCOPE, who: Sx('SayGoogleCalendar4zq0', "{Google} {Calendar}"), api: 'Google Calendar API' });
+  const { asks, looksRight, signin, issue, line: lineOf, does } = google({ ...given, now, base, scope: SCOPE, who: Sx('SayGoogleCalendar4zq0', "{Google} {Calendar}"), api: 'Google Calendar API' });
   const fresh = new Map(), ticked = new Map(), lists = new Map();      // by account: what a look a moment ago read of an event, not asked for twice; the calendars that were ticked then; and all of them, for most of a minute
   function open(o) {
     const lane = String(o.lane), forget = id => { fresh.delete(lane + '\n' + id); };      // (an event changed from here is read as Google holds it now)
@@ -134,7 +134,7 @@ module.exports = ({ now = Date.now, base = BASE, ...given } = {}) => {
       run: async (client, w) => { await client.remove(w.id); return { said: Sx('SayItIsRemovedFromGoogleCalendar5ayj', "It is removed from {Google Calendar}") }; } }]);
   const holds = async client => (await client.calendars()).filter(c => c.shown).map(c => c.primary ? Sx('SayTheirOwnCalendarWhoseClockIs2yed', "their own {calendar} “{}”, whose clock is {}", c.name, c.zone) : Sx('SayTheCalendar3yrn', "the {calendar} “{}”", c.name));
 
-  return { born: 'GoogleCalendar', who: Sx('SayGoogleCalendar4zq0', "{Google} {Calendar}"), asks, looksRight, issue, signin, back: [30, 90, 365], ahead: true, open, account, kinds, one, there, poll, pace: { PMSCalendars: 60, PMSEvents: 360 }, sends: { PMSEvents: true }, acts, holds,
+  return { born: 'GoogleCalendar', who: Sx('SayGoogleCalendar4zq0', "{Google} {Calendar}"), asks, looksRight, issue, signin, does, back: [30, 90, 365], ahead: true, open, account, kinds, one, there, poll, pace: { PMSCalendars: 60, PMSEvents: 360 }, sends: { PMSEvents: true }, acts, holds,
     get steps() { return [Sx('SayInGoogleCloudMakeAProjectAndSwitchTheGoogleC7k6p', "In {Google} Cloud make a project, and switch the {Google} Calendar API on. Where the calendar is on your company's own {domain}, set the audience to Internal, else publish it."), Sx('SayMakeAnOAuthClientOfTheTypeWebApplicationWith7he4', "Make an OAuth client of the type Web application with the return address below, and copy its client ID and client secret. One you made for {Gmail} serves here too.")]; },
     get where() { return Sx('SayInGoogleCloudMakeAProjectSwitchTheGoogleCale9o9n', "In {Google} Cloud: make a project, switch the {Google} Calendar API on, and make an OAuth client of the type Web application with the return address shown below. If your calendar is on your company's own {domain}, set the audience to Internal. Otherwise set it to External and publish it, or {Google} ends the sign-in after seven days. Copy its client ID and client secret here. You then sign in at {Google}. An application you made for {Gmail} serves here too."); } };
 };

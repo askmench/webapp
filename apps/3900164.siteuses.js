@@ -14,6 +14,9 @@
 //   which app does what                          stands on Mench too: under @SiteTexts the app whose connections send texts, and so for email,
 //                                                files and payments (@WhatASiteUses). The first of them that can do it (`does`, in its connector) is
 //                                                the one, and where none of them can, the one this code can do it with
+//   signing in at Google                         (@SiteSignIn) is done through the application of any connection to Google the site uses, whichever of
+//                                                Google's apps it is to: whoever connects one of these then only signs in, and types no client ID
+//                                                and secret of their own. These two stay with that connection, and are read there (lends)
 //
 // Only a follow written by whoever may choose what a site uses counts (@MayChooseSiteConnections, rights.js), at a connection one of them made that still
 // stands in Connectors (pms.ofApp): a connection that was removed serves nobody. This file reads and writes those links and nothing else; what
@@ -30,7 +33,7 @@ const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const PHONE = /^\+[1-9]\d{6,14}$/;
 
 // What a site does through a connection, each by the entity it is on Mench
-const WORK = { texts: 'SiteTexts', email: 'SiteEmail', files: 'SiteFiles', payments: 'SitePayments' };
+const WORK = { texts: 'SiteTexts', email: 'SiteEmail', files: 'SiteFiles', payments: 'SitePayments', signin: 'SiteSignIn' }, ANY = ['signin'];      // (ANY: through whichever app can, and not through one that is chosen)
 
 module.exports = ({ q, pool, pub, pms, asks = async (me, action) => may(me, action), who, home, moved = () => {}, fresh = async () => {}, log = () => {} }) => {
   const { Say, Refuse } = pub;
@@ -38,12 +41,12 @@ module.exports = ({ q, pool, pub, pms, asks = async (me, action) => may(me, acti
   const apps = () => made('which app a site does each thing through', async () => {
     const at = await born.idsOf(q, Object.values(WORK)), out = {};
     for (const [what, h] of Object.entries(WORK)) { const can = pms.does(what), on = (await entities.under(q, at[low(h)])).find(e => can.some(c => low(c) === e.born));
-      out[what] = { born: can.find(c => !on || low(c) === on.born) || '', name: on ? on.name : can[0] || '' }; }
+      out[what] = { born: can.find(c => !on || low(c) === on.born) || '', name: on ? on.name : can[0] || '', ...(ANY.includes(what) ? { all: can } : {}) }; }
     return out;
   });
   const appOf = async what => (await apps())[what].born;
   // ...and what is done through each: Map(app → ['email', 'files'])
-  const byApp = async () => { const out = new Map(); for (const [what, a] of Object.entries(await apps())) if (a.born) out.set(a.born, [...(out.get(a.born) || []), what]); return out; };
+  const byApp = async () => { const out = new Map(); for (const [what, a] of Object.entries(await apps())) for (const h of a.all || [a.born]) if (h) out.set(h, [...(out.get(h) || []), what]); return out; };
   // Every connection of one app made by whoever may choose what a site uses (`who`: the key action @MayChooseSiteConnections, rights.js), and the
   // follows of sites at them that one of those wrote, newest first
   const read = bornAs => made('what sites use of ' + bornAs, async () => {
@@ -54,7 +57,10 @@ module.exports = ({ q, pool, pub, pms, asks = async (me, action) => may(me, acti
     return { conns, rows };
   });
   // The connection a site does this through (`texts`, `email`, `files` or `payments`), as `of` gives it
-  const through = async (what, siteId) => { const app = await appOf(what); return app ? of(app, siteId) : null; };
+  const through = async (what, siteId) => { const { born: app, all } = (await apps())[what]; if (!all) return app ? of(app, siteId) : null;
+    return (await Promise.all(all.map(h => of(h, siteId)))).filter(Boolean).sort((a, b) => (b.own ? 1 : 0) - (a.own ? 1 : 0) || b.link - a.link)[0] || null; };      // (of several, the site's own, and of these the one it was told of last)
+  // Whose application whoever connects an app at the same maker signs in through: the connection, or null where everybody brings one of their own
+  const lends = async siteId => { const via = await through('signin', siteId); return (via && via.conn) || null; };
   // The connection of an app a site uses: { conn, value, own (the site follows it itself), link } or null
   async function of(bornAs, siteId) {
     const { conns, rows } = await read(bornAs), site = N(siteId) || N(home);
@@ -84,8 +90,8 @@ module.exports = ({ q, pool, pub, pms, asks = async (me, action) => may(me, acti
     if (number && !PHONE.test(number)) throw new Say(Sx('SayWriteTheNumberTextsGoOutFromInFullWithItsCou6f5s', "Write the number texts go out from in full, with its country code: +17785550123"));
     let did = 'same';
     await together(pool, async run => {
-      // every follow this site has at a connection of this app: it uses one at a time, so setting one takes the others back
-      const had = await mench.links(run, { entity_type: FOLLOW, entity_in: (await read(app)).conns.map(c => c.id), entity_out: N(site.id), alone: true }, `l.id, l.entity_in AS conn, coalesce(l.value, '') AS value`, 'l.id DESC');
+      // every follow this site has at a connection of this app, or of one that does the same where any can: it uses one at a time, so setting one takes the others back
+      const same = (await apps()).signin.all.includes(app) ? (await apps()).signin.all : [app], had = await mench.links(run, { entity_type: FOLLOW, entity_in: (await Promise.all(same.map(read))).flatMap(x => x.conns.map(c => c.id)), entity_out: N(site.id), alone: true }, `l.id, l.entity_in AS conn, coalesce(l.value, '') AS value`, 'l.id DESC');
       const here = had.filter(l => N(l.conn) === found.id), stands = on && had.length === 1 && here.length === 1 && String(here[0].value).trim() === number;
       if (!stands) {
         for (const l of on ? had : here) { await mench.takeBack(run, N(site.id), N(me.id), N(l.id)); did = 'off'; }
@@ -96,6 +102,6 @@ module.exports = ({ q, pool, pub, pms, asks = async (me, action) => may(me, acti
     if (did !== 'same') log('[uses] site ' + site.id + (did === 'on' ? ' uses @' + found.handle + ' now' + (number ? ', texts from ' + number : '') : ' no longer uses @' + found.handle) + ', as member ' + me.id + ' said');
     return { ok: true, connection: found.handle, app, on: !!on };
   }
-  return { of, through, appOf, byApp, said, offered, set };
+  return { of, through, lends, appOf, byApp, said, offered, set };
 };
 module.exports.WORK = WORK;

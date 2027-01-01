@@ -726,7 +726,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     const { r, st } = await begin(me); if (!st) return { none: true }; if (!(await ensure(st, ['listings', 'bookings'], wait))) return null;
     const on = await genieOf(st), live = liveOf(st, on), days = await daysOf(r, st), home = await homesOf(r, st), above = new Set(), stays = [], next = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10), site = next(await siteDay(), shift), before = next(site, -1), after = next(site, 1);
     for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (p) above.add(p.id); else if (kindOfListing(o) === 'multi') above.add(o.id); }
-    const homes = new Set([...st.objs.values()].filter(o => o.kind === 'Listings' && live(o.id) && !above.has(o.id) && yes(o.f.Active) !== false).map(o => home(o.id))); if (!homes.size) return { none: true };
+    const homes = new Set([...st.objs.values()].filter(o => o.kind === 'Listings' && live(o.id) && !above.has(o.id) && yes(o.f.Active) !== false).map(o => home(o.id))); if (!homes.size) return { none: true, off: [...st.objs.values()].filter(standingListing).length };      // (off: how many listings are in that Genie is on for none of)
     for (const o of st.objs.values()) {
       if (o.kind !== 'Reservations') continue; const a = day(o.f.CheckInDate), z = day(o.f.CheckOutDate); if (!a || !z || a > after || z < before || !standing.wasSure((o.o.ReservationStatus || [])[0])) continue;
       const its = o.rel.filter(live).map(id => st.objs.get(id)).filter(x => x && x.kind === 'Listings'), l = its.find(x => !above.has(x.id)) || its[0]; if (!l) continue; const at = next(days.at(l), shift); if (a > at || z < at) continue;

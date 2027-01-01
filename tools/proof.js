@@ -89,21 +89,26 @@ async function proof(x, { log = () => {}, only = null, all = ten(x), wait = WAIT
   }
   return out;
 }
-if (typeof module !== 'undefined') module.exports = { ten, proof };
+/* Somebody at a site, from outside. `as(cookie)`: whoever that signs in. `join(contact, name, handle)`: somebody new signs up, with an address nobody has; the code that is sent stands in the log of a site that is only
+   tried (MENCH_DEV). `host`: the domain of one of the sites of a Mench, which whoever stands before the server hands on */
+const people = (base, logged, host = '') => {
+  const as = cookie => { const head = { origin: base, 'x-mench': '1', ...(host ? { 'x-forwarded-host': host } : {}), ...(cookie ? { cookie } : {}) }, read = async r => { const t = await r.text(); try { return JSON.parse(t); } catch (e) { return { error: 'HTTP ' + r.status + ' ' + t.slice(0, 120) }; } };
+    return { head, get: async p => read(await fetch(base + p, { headers: head })), page: async p => (await fetch(base + p, { headers: head })).text(),
+      post: async (p, body) => { const r = await fetch(base + p, { method: 'POST', headers: { ...head, 'content-type': 'application/json' }, body: JSON.stringify(body) }), set = (r.headers.getSetCookie() || []).map(c => c.split(';')[0]).find(c => /^mench_session=.{12}/.test(c)); return Object.assign(await read(r), { status: r.status }, set ? { cookie: set } : {}); } }; };
+  const codes = () => require('fs').readFileSync(logged, 'utf8').match(/sign-up code[^\n]*?: \d{4,8}/g) || [];
+  const join = async (contact, name, handle) => {
+    const v = as(''), before = codes().length, s = await v.post('/api/login/start', { contact }), had = Date.now(); while (codes().length === before && Date.now() - had < 10000) await sleep(200);
+    const code = (codes().pop() || '').replace(/^.*\D/, ''), f = await v.post('/api/login/verify', { contact, code, ticket: s.ticket }), u = await v.post('/api/signup', { ticket: f.ticket, name, handle, bio: '' });
+    if (!u.cookie) throw new Error(name + ' could not join: ' + JSON.stringify({ ...s, ticket: 0 }) + JSON.stringify({ ...f, ticket: 0 }) + JSON.stringify(u)); return { ...as(u.cookie), handle };
+  };
+  return { as, join };
+};
+if (typeof module !== 'undefined') module.exports = { ten, proof, people };
 
 /* ---------- on a new Mench ---------- */
 if (typeof require !== 'undefined' && require.main === module) (async () => {
-  const fs = require('fs'), [base, logged] = process.argv.slice(2); if (!base || !logged) { console.error('node tools/proof.js <address> <the file the log of the site is written to>'); process.exit(1); }
-  const as = cookie => { const head = { origin: base, 'x-mench': '1', ...(cookie ? { cookie } : {}) }, read = async r => { const t = await r.text(); try { return JSON.parse(t); } catch (e) { return { error: 'HTTP ' + r.status + ' ' + t.slice(0, 120) }; } };
-    return { get: async p => read(await fetch(base + p, { headers: head })), page: async p => (await fetch(base + p, { headers: head })).text(),
-      post: async (p, body) => { const r = await fetch(base + p, { method: 'POST', headers: { ...head, 'content-type': 'application/json' }, body: JSON.stringify(body) }), set = (r.headers.getSetCookie() || []).map(c => c.split(';')[0]).find(c => /^mench_session=.{12}/.test(c)); return Object.assign(await read(r), { status: r.status }, set ? { cookie: set } : {}); } }; };
-  // somebody joins with an address nobody has: the code that is sent stands in the log of a site that is only tried (MENCH_DEV)
-  const join = async (contact, name, handle) => {
-    const v = as(''), s = await v.post('/api/login/start', { contact }), had = Date.now(); let code = '';
-    while (!code && Date.now() - had < 10000) { await sleep(300); code = ((fs.readFileSync(logged, 'utf8').match(/sign-up code[^\n]*?: \d{4,8}/g) || []).pop() || '').replace(/^.*\D/, ''); }
-    const f = await v.post('/api/login/verify', { contact, code, ticket: s.ticket }), u = await v.post('/api/signup', { ticket: f.ticket, name, handle, bio: '' });
-    if (!u.cookie) throw new Error(name + ' could not join: ' + JSON.stringify({ ...s, ticket: 0 }) + JSON.stringify({ ...f, ticket: 0 }) + JSON.stringify(u)); return { ...as(u.cookie), handle };
-  };
+  const [base, logged] = process.argv.slice(2); if (!base || !logged) { console.error('node tools/proof.js <address> <the file the log of the site is written to>'); process.exit(1); }
+  const { as, join } = people(base, logged);
   const first = await join('first@example.com', 'First Person', 'FirstPerson'), me = await first.get('/api/me'); if (!me.entity || !me.entity.admin) throw new Error('whoever joins a new Mench first is its administrator, and was not');
   console.log('The first person joined, and runs this Mench.'); let other = null;
   const second = async () => other || (other = await join('second@example.com', 'Second Person', 'SecondPerson').then(o => ({ ...o, may: async () => (await o.post('/api/fork/make', {})).status !== 403 })));      // (one that says nothing of the fork is refused for that, and none is made)

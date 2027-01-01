@@ -14,7 +14,7 @@ const MAY = require('../numbers')({ name: 'CharactersInAName', about: 'Character
   newTexts: 'NewPeopleTextedAnHour', joinsHere: 'NewAccountsFromOneAddress', joins: 'NewAccountsAnHour' });
 module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND, PHONE, UNTIL_BACK, ENTITY_KIND, beat, contactOf,
   findMember, freeHandle, adminsOnMench, legend, memberBy, members, oneLine, pool, q, quiet, reach, sendEmail, sendText, session,
-  sign, social, textsVia, log = line => console.log(line) }) => {
+  sign, social, textsVia, first, log = line => console.log(line) }) => {
   // one member, as they sign in or join: their session is given what the interaction says now
   async function checkAdmin(uid) {
     const yes = (await adminsOnMench(uid)).includes(Number(uid));
@@ -73,6 +73,8 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND, PH
       if (field === PHONE && !(await mayText(to))) { log('[sign-in] a text to a new number was held back: too many to its country or range this hour, or none goes there'); return nowhere(); }
       if (!mayInvite(ip, field === PHONE)) return { ok: false, error: Sx('SayPleaseWaitALittleBeforeAskingForAnotherCode', "Please wait a little before asking for another code") };
       if (DEV) console.log('[dev] sign-up code by ' + (field === PHONE ? 'text' : 'email') + ': ' + code);
+      // a new Mench, which nobody has joined: the code is said to whoever runs the server, where they alone read it, and the page says so (apps/5705313.first.js)
+      else if (await first.nobody()) { log('[start] nobody has joined this Mench yet, and whoever does first runs it. The code to join it with: ' + code); return { ok: true, log: true, ticket: await slip(to, code, until) }; }
     }
     if (!DEV) (field === PHONE ? sendText(to, line, site) : sendEmail(to, withCode(Sx('SayIsYourFor13ed', "{} is your {} for {}", code, called, site.name), code + ' is your ' + called + ' for ' + site.name), line + '\n\n' + Sx('SayIfYouDidNotAskForItYouCanIgnoreThisMessage29ga', "If you did not ask for it, you can ignore this message."), site))
       .then(() => { log('[sign-in] a code went out by ' + (field === PHONE ? 'text' : 'email') + (who ? '' : ' to someone new')); return reach.wentOut(who ? who.id : 0, field === PHONE ? 'text' : 'email', 'LoginCode'); }, e => console.error('[sign-in] the code was not sent by ' + (field === PHONE ? 'text' : 'email') + ': ' + quiet(e)));
@@ -188,7 +190,7 @@ module.exports = ({ ACTIVE, ADMINS, ANIMALS, DEV, EMAIL, GUEST, HOME, LEGEND, PH
       // of Ideation by the site, so it has its administrator. A Mench with members never does this.
       const power = await born.idOf(q, 'SuperpowerOfIdeation');
       if (power && !(await adminsOnMench()).length && Number((await mench.links(run, { entity_in: ACTIVE, entity_type: pub.INCLUDE, alone: true }, 'count(*) AS n'))[0].n) === 1) {
-        await add(site.id, pub.INCLUDE, { entity_in: power, entity_out: id });
+        await add(site.id, pub.INCLUDE, { entity_in: power, entity_out: id }); await first.joins(run, id, site);
         console.log('[admins] member ' + id + ' is the first to join this Mench: given the superpower of Ideation by the site');
       }
       // an invitation: whoever joins through a member's invite link follows them from the start, the value of that Follow being @Invited

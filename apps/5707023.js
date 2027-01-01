@@ -423,12 +423,15 @@ module.exports = ({ call: ask = outbound.call, standIn = '', fetch: plain = glob
 
   /* An app with a server of its own for AI models is connected as any MCP server is, and its member types nothing but what that one asks for: its address stands on Mench (@AppServers,
      apps/5707023.servers.js). `name`: what the app is called; `way`: how somebody gets in, as wayIn says it; or '' for a connection there is, which may hold any of it */
+  const hostOf = address => { try { return new URL(address).hostname.toLowerCase(); } catch (e) { return ''; } };
   function served(name, address, way) {
     // what goes wrong is said of the app by its own name, whoever says it: signing in, a tool, a look
     const said = e => { if (e instanceof PmsError) e.message = e.message.split(it.who).join(name).split(it.who.replace(/^The /, 'the ')).join(name); throw e; };
     const says = f => (...a) => { let r; try { r = f(...a); } catch (e) { said(e); } return r && typeof r.then === 'function' ? r.catch(said) : r; }, all = o => Object.fromEntries(Object.entries(o).map(([k, f]) => [k, typeof f === 'function' ? says(f) : f]));
     const need = { own: ['clientId', 'clientSecret'], token: ['token'], '': ['token', 'clientId', 'clientSecret'] }[way] || [];
-    return { ...it, who: name, whoIn: name, example: name, own: way, issue: says(it.issue), account: says(it.account), signin: all(it.signin), open: o => all(it.open(o)), asks: [{ ...asks[0], set: address }, ...asks.filter(a => need.includes(a.key)).map(a => ({ ...a, optional: !way || a.key === 'clientSecret' }))],
+    // (a server of Google's takes the application the site lends, as Google's other apps do: apps/12193.js, `does`)
+    const google = ['own', ''].includes(way) && /(^|\.)googleapis\.com$/.test(hostOf(address));
+    return { ...it, who: name, whoIn: name, example: name, own: way, ...(google ? { does: ['signin'] } : {}), issue: says(it.issue), account: says(it.account), signin: all(it.signin), open: o => all(it.open(o)), asks: [{ ...asks[0], set: address }, ...asks.filter(a => need.includes(a.key)).map(a => ({ ...a, optional: !way || a.key === 'clientSecret' }))],
       where: way === 'own' ? Sx('SaySignsInOnlyApplicationsItKnowsMakeOneThereWi9ths', "{} signs in only applications it knows. Make one there with the return address below, and type its client ID here", name) : way === 'token' ? Sx('SayMakeAnAccessTokenOrAnAPIKeyAtAndPasteItHere26gb', "Make an access token or an API key at {}, and paste it here", name) : way === 'open' ? Sx('SayAsksForNoSignIn664u', "{} asks for no sign-in", name) : Sx('SayYouSignInAtItselfNothingOfThatIsTypedHere1nao', "You sign in at {} itself. Nothing of that is typed here", name) };
   }
   /* How somebody gets in at an address: 'signin' by signing in, as any member may; 'own' by signing in too, but only with an application that service was told of; 'token' with a token alone;

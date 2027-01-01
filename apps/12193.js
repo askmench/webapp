@@ -1,6 +1,6 @@
 'use strict';
 /* What the connectors to Google share (apps/3904529.js Gmail, apps/5711512.js Google Calendar): signing in, and asking. Each connects
-   through an application its member makes in their own Google Cloud, by its client ID and secret, then a sign-in at Google, which
+   through an application its member makes in their own Google Cloud, by its client ID and secret, or through the one the site they are on lends everybody (`does`; apps/3900164.siteuses.js, signin), then a sign-in at Google, which
    answers with a code; that is exchanged here for a token to ask with, and one to renew it with. Mench never sees a password.
 
    Google says of the tokens (developers.google.com/identity/protocols/oauth2, December 2026): one that renews stands until it is
@@ -75,5 +75,5 @@ module.exports = ({ fetch: ask = globalThis.fetch, base, scope, who, api, tokenU
     }
     return { ask: (path, query, body, method) => get(path, query, body, method), bytes: (path, query, most) => get(path, query, undefined, '', most), spent: () => ({ requests: lane.made, limited: lane.limited }) };
   }
-  return { asks, looksRight, signin, issue, line };
+  return { asks, looksRight, signin, issue, line, does: ['signin'] };
 };
