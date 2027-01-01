@@ -35,7 +35,7 @@ Feed has two lists: For You, and the intents of those you follow, newest first.
 - An intent counts for less as it gets older, but is never gone.
 - Only open intents that stand on their own are shown: no replies, no steps from the middle of a path, and nothing with a limit. For You and Trending leave out skills, loops, rules and tasks as well: they are blocked from @feed.
 - An intent you had at least half on your screen counts as seen, once in half an hour.
-- Without an account you begin with the trees the site chose, each as a cover. What people wrote lately comes after them.
+- On a site that opens on covers, whoever has no account begins with the trees it chose. What people wrote lately comes after them.
 
 #SeeFirstWhatYouMayLike @feed
 
@@ -2430,7 +2430,7 @@ Fork hands you a new Mench as one file: its apps, its menus, its words and its t
 
 ### Open a site on trees you choose, each as a cover
 
-The home page of a site can open on trees you choose, each as a cover: its picture, its title, who made it, how many people went through it, and a button that begins it. Whoever is not signed in finds them at the top of Feed too.
+The home page of a site can open on trees you choose, each as a cover: its picture, its title, who made it, how many people started it, and a button that begins it. Whoever is not signed in finds them at the top of Feed too.
 
 - To give a site this home, place it under @HomeCovers. Taken out of there it has the one before.
 - Press Choose what stands here, over the covers. Add a tree by its title, drag it to its place, or take one off. That is for members who were given it, as Superpowers says.
