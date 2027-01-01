@@ -302,7 +302,7 @@ const retries = got => !!got && !!got.error && (got.trouble === 'busy' || (!got.
 /* What stopped an answer, each an entity (named.js): the trouble there was, as the menu @AIAnswerTroubles has it; that the server which stopped leaves it to a loop's next run; the limit or the
    rule of its member's that held it back; an answer that did come, of a model tried in AI Settings; and what an answer took of a key that somebody else shared. */
 const WHY = require('../named')({ ...require('./7748583').births('AIAnswerTroubles'), againloop: 'AnswerAskedAgainByItsLoop', trial: 'AnswerOfATrial', lent: 'AnswerOnASharedKey',
-  ...Object.fromEntries([BORN.answerCap, BORN.spent, BORN.appBudget, BORN.modelBudget, BORN.askedBy, BORN.quiet, 'aineversend', 'aineveranswer', 'aiagentbudget'].map(b => [b, b])) });
+  ...Object.fromEntries([BORN.answerCap, BORN.spent, BORN.appBudget, BORN.modelBudget, BORN.askedBy, BORN.quiet, 'aineversend', 'aineveranswer', 'aiagentbudget', 'agentprice'].map(b => [b, b])) });
 // The most models one intent is answered by (@AIMaxModels): the best scored among those asked, in the order they were asked
 // among equals; one with no score after every one that has one. `scoreOf(item)` is a number or null.
 const most = (list, n, scoreOf) => { const cap = Math.floor(Number(n)); if (!(cap >= 1) || list.length <= cap) return { kept: list, left: [] };

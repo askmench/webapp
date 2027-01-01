@@ -8,24 +8,31 @@
     const N = 360, pts = Array.from({ length: N + 1 }, (_, i) => { const a = (i / N + turn) * 2 * Math.PI - Math.PI / 2; return [Math.cos(a) * rx, Math.sin(a) * ry]; }), run = [0]; for (let i = 1; i <= N; i++) run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
     return Array.from({ length: k }, (_, j) => { const at = run[N] * (j + 0.5) / k, i = run.findIndex(v => v >= at); return [50 + pts[i][0] / w * 100, 50 + pts[i][1] / h * 100]; });
   }
-  // where each of `k` stands in a room of w by h, one taking a by b: on one ring where that is long enough, else on two, in turn, so that what belongs together stays side by side
+  // how many have room around the middle, on a far ring and a near one, each as far from the next as its name is wide: { X, Y, x, y, far, near }. One takes a by b in a room of w by h
+  function lkmRoom(w, h, a, b) { const X = (w - a) / 2, Y = (h - b) / 2, long = (x, y) => Math.floor(2 * Math.PI * Math.sqrt((x * x + y * y) / 2) / a), x = X * 0.54, y = Y * 0.56; return { X, Y, x, y, far: long(X, Y), near: w < 620 ? 0 : long(x, y) }; }
+  // where each of `k` stands: on one ring where that is long enough, else on two, in turn, so that what belongs together stays side by side
   function lkmPlaces(k, w, h, a, b) {
-    const X = (w - a) / 2, Y = (h - b) / 2, long = (x, y) => Math.floor(2 * Math.PI * Math.sqrt((x * x + y * y) / 2) / a), x = X * 0.54, y = Y * 0.56, far = long(X, Y), near = w < 620 ? 0 : long(x, y);
+    const { X, Y, x, y, far, near } = lkmRoom(w, h, a, b);
     if (k <= Math.min(far, near ? near + 3 : far)) return lkmRing(k, near ? X * 0.72 : X, near ? Y * 0.78 : Y, w, h);
     const inner = near ? Math.min(near, Math.round(k * near / (near + far))) : 0, on = lkmRing(k - inner, X, Y, w, h), by = lkmRing(inner, x, y, w, h), out = []; let i = 0, o = 0;
     for (let n = 0; n < k; n++) out.push(i < inner && Math.floor((n + 1) * inner / k) > i ? by[i++] : on[o++] || by[i++]);
     return out;
   }
+  // ...and how many of them stand so that no name lies on another: the most that do, and no fewer than `least`
+  function lkmFit(k, w, h, a, b, least = 6) {
+    const near = (p, q) => Math.min(a - 8 - Math.abs(p[0] - q[0]) * w / 100, b + 4 - Math.abs(p[1] - q[1]) * h / 100) > 8, room = lkmRoom(w, h, a, b); let n = Math.min(k, room.far + room.near);
+    while (n > least && lkmPlaces(n, w, h, a, b).some((p, i, all) => all.slice(i + 1).some(q => near(p, q)))) n--; return n;
+  }
   const lkmPic = x => (x.handle ? avatar(x) : '<span class="lkmi" aria-hidden="true">' + (x.locked ? icon('lock') : '#') + '</span>'), lkmName = x => (x.locked ? '#' + x.tag : x.name || (x.tag ? '#' + x.tag : '@' + x.handle)), lkmHref = x => lkmAt(x.handle ? '@' + x.handle : '#' + x.tag), lkmPage = x => (x.handle ? '/@' + x.handle : '/' + x.tag);
   function lkmDraw() {
     const box = document.querySelector('.lkmbox'), d = lkm.data; if (!box || !d) return; const all = d.lists.flatMap((l, i) => l.places.map(x => ({ ...x, tone: i, list: l }))), w = Math.max(280, box.clientWidth), small = w < 620, h = small ? 470 : Math.min(660, Math.max(480, w * 0.62)), a = small ? 84 : 124, b = small ? 74 : 84;
-    const most = small ? 12 : all.length, shown = most < all.length ? lkmFew(d, most) : all, at = lkmPlaces(shown.length, w, h, a, b), by = new Map(shown.map((x, i) => [x.key, at[i]])), line = (p, q, more) => '<line x1="' + p[0].toFixed(2) + '%" y1="' + p[1].toFixed(2) + '%" x2="' + q[0].toFixed(2) + '%" y2="' + q[1].toFixed(2) + '%"' + more + '/>';
+    const most = lkmFit(all.length, w, h, a, b), shown = most < all.length ? lkmFew(d, most) : all, at = lkmPlaces(shown.length, w, h, a, b), by = new Map(shown.map((x, i) => [x.key, at[i]])), line = (p, q, more) => '<line x1="' + p[0].toFixed(2) + '%" y1="' + p[1].toFixed(2) + '%" x2="' + q[0].toFixed(2) + '%" y2="' + q[1].toFixed(2) + '%"' + more + '/>';
     const mid = d.entity ? { ...d.entity, name: d.entity.name } : { tag: d.intent.intent, name: d.intent.title, cover: '' };
     box.style.height = h + 'px'; box.innerHTML = '<svg aria-hidden="true">' + d.ties.filter(([p, q]) => by.has(p) && by.has(q)).map(([p, q]) => line(by.get(p), by.get(q), ' class="lkmt" data-lkma="' + esc(p) + '" data-lkmb="' + esc(q) + '"')).join('') + shown.map((x, i) => line([50, 50], at[i], ' class="lkml" style="' + lkmTone(x.tone) + '" data-lkma="' + esc(x.key) + '"')).join('') + '</svg>'
       + '<a class="lkmn lkmmid' + (mid.tag ? ' lkmt2' : '') + '" href="' + esc(lkmPage(mid)) + '" style="left:50%;top:50%" title="' + Hx('SayOpen', "Open") + '">' + lkmPic(mid) + '<b>' + esc(mid.name) + '</b></a>'
       + shown.map((x, i) => '<a class="lkmn' + (x.tag ? ' lkmt2' : '') + '" href="' + esc(lkmHref(x)) + '" data-lkmk="' + esc(x.key) + '" style="left:' + at[i][0].toFixed(2) + '%;top:' + at[i][1].toFixed(2) + '%;' + lkmTone(x.tone) + '" title="' + esc(x.list.name + (x.why || x.type ? ': ' + (x.why || x.type) : '')) + '">' + lkmPic(x) + '<b>' + esc(lkmName(x)) + '</b>' + (x.why ? '<small>' + esc(x.why) + '</small>' : '') + '</a>').join('');
   }
-  // the fewer that stand on a phone: of every list some, as the server shares them out
+  // the fewer that stand where there is less room: of every list some, as the server shares them out
   function lkmFew(d, most) { const take = d.lists.map(() => 0); let left = most; for (let go$ = true; left && go$;) { go$ = false; d.lists.forEach((l, i) => { if (left && take[i] < l.places.length) { take[i]++; left--; go$ = true; } }); } return d.lists.flatMap((l, i) => l.places.slice(0, take[i]).map(x => ({ ...x, tone: i, list: l }))); }
   const lkmRow = (x, i) => '<li style="' + lkmTone(i) + '">' + lkmPic(x) + '<span><a href="' + esc(lkmPage(x)) + '">' + esc(lkmName(x)) + '</a>' + (x.why || x.type ? '<small class="dim">' + esc(x.why || x.type) + '</small>' : '') + '</span><a class="ins" href="' + esc(lkmHref(x)) + '" aria-label="' + Hx('SayPutInTheMiddle1a9b', "Put {} in the middle", esc(lkmName(x))) + '" title="' + Hx('SayPutItInTheMiddle', "Put it in the middle") + '">' + pic('LinkMap', 'link') + '</a></li>';
   function lkmHtml(d) {

@@ -12,10 +12,12 @@ function shares(lists, most) {
   for (let moved = true; left > 0 && moved;) { moved = false; for (let i = 0; i < lists.length && left > 0; i++) if (take[i] < lists[i].rows.length) { take[i]++; left--; moved = true; } }
   return lists.map((l, i) => l.rows.slice(0, take[i]));
 }
+// what a link says as a reason. What goes on with a comma is the rest of a line that names several, and no reason
+const reason = v => { const t = String(v || '').trim(); return /^[,;]/.test(t) ? '' : t; };
 /** One line of a list as the map has it: what it is, and why it stands there, which is what its link says, or else what kind of link it is @param {any} r */
 const placeOf = r => (r.hashtag && !r.handle
-  ? { key: '#' + String(r.hashtag).toLowerCase(), tag: r.hashtag, name: r.title || '', by: r.author ? r.author.handle : undefined, cover: r.author ? r.author.cover || '' : '', why: r.said || r.value || '', type: kind(r), time: r.time, locked: r.locked || undefined }
-  : { key: '@' + String(r.handle).toLowerCase(), handle: r.handle, name: r.name || r.handle, cover: r.cover || '', why: r.value || '', type: kind(r), time: r.time });
+  ? { key: '#' + String(r.hashtag).toLowerCase(), tag: r.hashtag, name: r.title || '', by: r.author ? r.author.handle : undefined, cover: r.author ? r.author.cover || '' : '', why: reason(r.said || r.value), type: kind(r), time: r.time, locked: r.locked || undefined }
+  : { key: '@' + String(r.handle).toLowerCase(), handle: r.handle, name: r.name || r.handle, cover: r.cover || '', why: reason(r.value), type: kind(r), time: r.time });
 const kind = r => (r.type && r.type.name) || (r.via && r.via.name) || '';
 
 /** @param {any} at what the server hands over: `read`: the page of an entity and that of an intent, `counts` and `inside`: how either is asked for its lists and how long each is, and an intent for itself alone, `listed`: the lists of a map, in their order, `tied`: which of several entities are tied (apps/5736774.js) */
@@ -33,11 +35,11 @@ module.exports = ({ q, read, counts, inside, listed, tied }) => {
     const [u] = entity ? await mench.entities(q, { named: name }, 'handle, name, cover, bio') : [], p = entity ? null : ((await ask(site, name, me, inside)) || {}).card;
     return { ok: true, ...(u ? { entity: { handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.bio || '' } } : p ? { intent: { intent: p.hashtag, title: p.title || '#' + p.hashtag } } : { missing: of }), lists: got.map(({ t }, i) => ({ key: t.key, name: t.name, cover: t.cover, about: t.about, count: t.count, places: laid[i] })), ties: await among(places, me) };
   }
-  // what a link says by an entity it names, by the number that one has, is said as that one is called today (named.js)
+  // the entities a reason names, by the number each has or by its handle, are said as they are called today (named.js)
   async function called(places) {
-    const at = p => (/^@(\w+)(?=\s|$)/.exec(p.why) || [])[1], some = places.filter(at); if (!some.length) return; const all = [...new Set(some.map(at))], ids = all.filter(h => /^\d+$/.test(h));
+    const NAMES = /(^|[\s(])@(\w+)/g, all = [...new Set(places.flatMap(p => [...p.why.matchAll(NAMES)].map(m => m[2])))], some = all.length ? places.filter(p => p.why.includes('@')) : []; if (!some.length) return; const ids = all.filter(h => /^\d+$/.test(h));
     const rows = (await Promise.all([ids.length ? mench.entities(q, { id: ids }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : [], all.length > ids.length ? mench.entities(q, { named: all.filter(h => !ids.includes(h)) }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []])).flat(), names = new Map(rows.flatMap(u => [[String(u.id), u.name], [u.handle.toLowerCase(), u.name]]));
-    for (const p of some) { const h = at(p), name = names.get(h.toLowerCase()); if (name) p.why = (name + p.why.slice(h.length + 1)).trim(); }
+    for (const p of some) p.why = p.why.replace(NAMES, (m, before, h) => before + (names.get(h.toLowerCase()) || '@' + h)).trim();
   }
   // The links among what stands around it: which of the intents reference which of the entities or lead to which intents, as their words show whoever reads them, and which of the entities are tied
   async function among(places, me) {

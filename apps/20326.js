@@ -13,6 +13,7 @@
 //                  hands back an id. What this file reads of a card is its brand, its last four digits and when it runs
 //                  out, which is what a list of cards shows
 //   A hold         is made by apps/7970737.js, for what a guest adds to their stay: on Stripe's page too, and taken only when a person says yes
+//   By the month   is what an agent costs (apps/7694826.price.js): paid on Stripe's page too, into the account of whoever made it, and charged by Stripe itself each month until whoever pays stops it
 //   A charge       is made only by apps/5733853.js, for an invoice, once a person or the switch an administrator set
 //                  asks for it, and only once: each is sent with a key Stripe remembers (Idempotency-Key), so a charge
 //                  sent twice is taken once
@@ -36,6 +37,11 @@
 //   POST /v1/checkout/sessions                         mode=payment, line_items[0][price_data], payment_intent_data[capture_method]=manual, expires_at (30 minutes to 24 hours ahead) → { id, url }: the card is held and nothing is taken
 //   GET  /v1/checkout/sessions/{id}?expand[]=payment_intent.latest_charge  { status: open, complete or expired, payment_intent: { id, status: requires_capture, succeeded or canceled, amount, latest_charge: { payment_method_details: { card: { brand, last4, capture_before } } } } }
 //   POST /v1/payment_intents/{id}/capture              takes what is held; /cancel lets it go. Stripe lets a hold go by itself when capture_before is past, 7 days on for most cards
+//   POST /v1/prices                                    unit_amount, currency, recurring[interval]=month, product_data[name] → { id }
+//   POST /v1/checkout/sessions                         mode=subscription, line_items[0][price], subscription_data[metadata] → { id, url };  POST /v1/checkout/sessions/{id}/expire closes one that is open
+//   GET  /v1/checkout/sessions/{id}?expand[]=subscription  { status: open, complete or expired, url, subscription }
+//   GET  /v1/subscriptions/{id}                        { id, status: active, trialing, past_due, incomplete, canceled, unpaid, …, cancel_at_period_end, ended_at, items: { data: [{ current_period_start, current_period_end }] } }, which before 2025-03-31 stood beside status
+//   POST /v1/subscriptions/{id}                        cancel_at_period_end;  DELETE ends it at once
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const crypto = require('crypto');
@@ -73,6 +79,13 @@ const held = r => {
   return { pi: pi ? String(pi.id) : '', state: r && r.status === 'open' ? 'open' : !pi ? 'gone' : pi.status === 'requires_capture' ? 'held' : pi.status === 'succeeded' ? 'taken' : 'gone', cents: centsOf(units, cur), cur, until: c && N(c.capture_before) ? new Date(N(c.capture_before) * 1000).toISOString() : '', card: c ? { brand: text(c.brand), last4: text(c.last4).slice(-4) } : null, meta: (r && r.metadata) || {} };
 };
 
+/** A payment by the month, as Stripe tells of it: { id, state: 'paid', 'late' (the card was refused, and Stripe tries again), 'begun' (never paid yet) or 'over', from, until: the month it is in, ends: it ends with that month, over: when it did }. null where there is none. Pure
+ *  @param {any} s */
+const monthly = s => {
+  if (!s || typeof s !== 'object' || !s.id) return null; const of = ((s.items && s.items.data) || [])[0] || {}, at = k => { const t = N(s[k] || of[k]); return t ? new Date(t * 1000).toISOString() : ''; };
+  return { id: String(s.id), state: s.status === 'active' || s.status === 'trialing' ? 'paid' : s.status === 'past_due' ? 'late' : s.status === 'incomplete' ? 'begun' : 'over', from: at('current_period_start'), until: at('current_period_end'), ends: !!(s.cancel_at_period_end || s.cancel_at), over: at('ended_at') };
+};
+
 /** What Stripe's description makes, with what no description says @param {any} a the adapter it made (apps/3900164.said.js) @param {{ now?: () => number }} [more] */
 function on(a, { now = Date.now } = {}) {
   // what Stripe said went wrong, for whoever charges a card: `stripe`, in its own words, and `card`, where it is the card that was refused
@@ -92,6 +105,8 @@ function on(a, { now = Date.now } = {}) {
       try { return (await client.ask(method, client.root + path, {}, undefined, method === 'GET' || !!once, { ...(body ? { form: form(body) } : {}), ...(once ? { headers: { 'idempotency-key': once } } : {}) })).data; }
       catch (e) { throw e instanceof PmsError ? told(e) : e; }
     }
+    // ...and one about what is paid by the month, where a key that may not do that is told what it needs
+    const byMonth = (...a) => call(...a).catch(e => { throw e instanceof PmsError && e.status === 403 ? new PmsError(Sx('SayThisStripeKeyMayNotTakePaymentsByTheMonthARe1f9k', "This {Stripe} key may not take payments by the month. A restricted key needs Prices, Products, Checkout Sessions and Subscriptions set to Write"), { kind: 'refused', path: e.path, status: 403 }) : e; });
     return { ...client,
       newCustomer: ({ name, email, company }) => call('POST', '/v1/customers', { name: text(name) || undefined, email: text(email) || undefined, metadata: { mench_company: String(company || '') } }, 'cus-' + company),
       customer: id => call('GET', '/v1/customers/' + encodeURIComponent(id)),
@@ -111,6 +126,15 @@ function on(a, { now = Date.now } = {}) {
       held: async id => held(await call('GET', '/v1/checkout/sessions/' + encodeURIComponent(id) + '?expand[]=payment_intent.latest_charge')),
       take: (pi, once) => call('POST', '/v1/payment_intents/' + encodeURIComponent(pi) + '/capture', {}, once),
       letGo: (pi, once) => call('POST', '/v1/payment_intents/' + encodeURIComponent(pi) + '/cancel', {}, once),
+      /* what somebody pays for by the month. Its price is made once (`priced`: { id }). Whoever pays has a page of their own at Stripe (`monthlyPage`: { id, url }), which `monthlyBegun` tells of: { state: 'open', 'done' or 'gone', url, pays }; and from then on a
+         payment by the month, which `monthly` tells of. `monthlyEnds`: it ends with the month that is paid, or goes on after all; `monthlyStops`: at once */
+      priced: ({ cents, currency, what, meta }) => byMonth('POST', '/v1/prices', { currency: String(currency).toLowerCase(), unit_amount: unitsOf(cents, currency), recurring: { interval: 'month' }, product_data: { name: text(what) }, metadata: meta }),
+      monthlyPage: ({ price, back, away, meta, says = '' }) => byMonth('POST', '/v1/checkout/sessions', { mode: 'subscription', line_items: { 0: { price, quantity: 1 } }, metadata: meta, subscription_data: { metadata: meta }, success_url: back, cancel_url: away, custom_text: says ? { submit: { message: says } } : undefined }),
+      closePage: id => byMonth('POST', '/v1/checkout/sessions/' + encodeURIComponent(id) + '/expire', {}),
+      monthlyBegun: async id => { const s = await byMonth('GET', '/v1/checkout/sessions/' + encodeURIComponent(id) + '?expand[]=subscription'); return { state: s.status === 'open' ? 'open' : s.status === 'complete' ? 'done' : 'gone', url: text(s.url) && String(s.url), pays: monthly(s.subscription) }; },
+      monthly: async id => monthly(await byMonth('GET', '/v1/subscriptions/' + encodeURIComponent(id))),
+      monthlyEnds: async (id, yes) => monthly(await byMonth('POST', '/v1/subscriptions/' + encodeURIComponent(id), { cancel_at_period_end: yes ? 'true' : 'false' })),
+      monthlyStops: async id => monthly(await byMonth('DELETE', '/v1/subscriptions/' + encodeURIComponent(id))),
       chargeOf: id => call('GET', '/v1/charges/' + encodeURIComponent(id)),
       // the payments somebody disputed at their bank since a moment, in seconds, each with the payment in it (apps/20326.disputes.js). It asks for more of the key than the payments do
       disputes: async since => {
@@ -131,4 +155,4 @@ function on(a, { now = Date.now } = {}) {
   return { ...a, born: 'Stripe', before: module.exports.before, open, kinds: a.kinds.map(k => (k === its ? { ...k, read, pull, shape: payment } : k)), there: { PMSTransactions: async (c, id) => { try { return !!paid(await c.chargeOf(id)); } catch (e) { if (e instanceof PmsError && e.kind === 'missing') return false; throw e; } } } };
 }
 // `before`: where the key of a connection went that was made before Mench held that
-module.exports = { born: 'Stripe', kinds: [{ born: 'PMSTransactions' }, { born: 'PMSAccount' }], before: ['api.stripe.com'], on, form, card, paid, held, unitsOf, centsOf };
+module.exports = { born: 'Stripe', kinds: [{ born: 'PMSTransactions' }, { born: 'PMSAccount' }], before: ['api.stripe.com'], on, form, card, paid, held, monthly, unitsOf, centsOf };

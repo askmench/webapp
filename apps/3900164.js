@@ -152,7 +152,7 @@ const TYPED = require('../numbers')({ name: 'CharactersInAName' });      // how 
 const READS = require('../numbers')({ rest: 'MinutesBetweenReadsOfTheRest', grace: ['MinutesAMissedReadIsMadeUp', 60000], glance: ['MinutesBetweenLooksAtListings', 60000],
   lost: 'MissingRecordsAskedForAtOnce' });
 const ROOM = require('../numbers')({ call: ['LargestCallOfAConnectionInMB', 1048576] }), MAIL = require('../numbers')({ back: ['DaysOfEmailReadBack', 86400000] });
-module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, action) => rights.may(me, action), who: whoMay, everyone = async action => false, adapters = [], task = null, settled = null, reads = { who: async () => null, write: async () => ({ error: '' }) }, errands = null, letsIn = async () => {}, tell = null, told = async () => {}, log = () => {}, now = Date.now, moved = () => {}, home = 0, every = 0, speed = 1, siteOf = async () => null, claims = undefined, spaceOrder = async () => (await spaces.now()).tops, hookBase = '', syncs = true, saidBase = '', repo = '', lends = async () => null, limits = [] }) => {
+module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, action) => rights.may(me, action), who: whoMay, everyone = async action => false, adapters = [], task = null, settled = null, reads = { who: async () => null, write: async () => ({ error: '' }) }, errands = null, letsIn = async () => {}, tell = null, told = async () => {}, log = () => {}, now = Date.now, moved = () => {}, home = 0, every = 0, speed = 1, siteOf = async () => null, claims = undefined, spaceOrder = async () => (await spaces.now()).tops, hookBase = '', syncs = true, saidBase = '', repo = '', lends = async () => null, keeps = async () => '', limits = [] }) => {
   const { Say, Refuse } = pub;
   const begins = often(Infinity, { now });                   // sign-ins begun an hour by one member: each may ask an app's maker for a place among its applications
   const tries = often(Infinity, { now });                    // pairs tried an hour by one member: a wrong pair is not guessed at
@@ -985,6 +985,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const r = runs.get(conn.id);
     if (r && r.state === 'running') throw new Say(r.what === 'import' ? Sx('SayStopItsImportFirst', "Stop its import first") : Sx('SayWaitForItsPreviewToFinishFirst', "Wait for its preview to finish first"));
     if (body.confirmed !== true) throw new Say(Sx('SayRemovingAConnectionHasToBeConfirmed', "Removing {a connection} has to be confirmed"));
+    const why = await keeps(conn.id); if (why) throw new Say(why);      // (what only it can still do for others: apps/7694826.price.js)
     const goes = body.all === true ? [conn.id, ...await kinOf(me, at, conn)] : [];
     if (goes.length) {
       if (me.viaKey || !at.leaveswithallofit) throw new Say(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));

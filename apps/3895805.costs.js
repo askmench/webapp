@@ -156,7 +156,7 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     const f = await fields();
     return [f.input, f.output, f.cached, f.wrote, f.time, f.rounds, f.runs, f.search, f.image, f.video, ...f.costs].filter(x => x && x.handle).map(x => String(x.handle).toLowerCase());
   }
-  const RULE_STOPS = [guardRules.BORN.never, harness.BORN.answerCap, harness.BORN.spent, harness.BORN.askedBy, harness.BORN.quiet, agentRules.BORN.limit];      // an intent one of its member's own rules stopped: noted like an app that did not answer, and not a failure of a model
+  const RULE_STOPS = [guardRules.BORN.never, harness.BORN.answerCap, harness.BORN.spent, harness.BORN.askedBy, harness.BORN.quiet, agentRules.BORN.limit, agentRules.BORN.price];      // an intent one of its member's own rules stopped: noted like an app that did not answer, and not a failure of a model
   // The split (shared keys, and who an answer is billed to): what this member's keys paid for over a stretch of time, added
   // up by each entity an answer says it is billed to (a space, a listing, an owner) and, where somebody else asked with
   // a key this member shares, by who asked. { billed: [{ handle, name, cover, answers, cost: { cost entity's handle: sum } }], askers: [...] }
@@ -347,7 +347,8 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     return { answers: r ? N(r.answers) : 0, people: r ? N(r.people) : 0 };
   }
   // what is said where an agent's limit is reached, or ''
-  async function agentPast(agent, me = null) { const past = await agents.over(agent, me); if (!past) return ''; const born = agentRules.BORN.limit; return harness.limitSays(agent.name, past.spent, past.cap, (await titles([born]))[born] || ''); }
+  async function agentPast(agent, me = null) { const owes = me ? await agents.unpaid(me, agent) : ''; if (owes) return owes; const past = await agents.over(agent, me);      // (what one costs, before what it may cost: apps/7694826.price.js)
+    if (!past) return ''; const born = agentRules.BORN.limit; return harness.limitSays(agent.name, past.spent, past.cap, (await titles([born]))[born] || ''); }
   // whether a limit the member set stops this app or this model: { kind: 'app' | 'model', id, spent, cap }, or null
   async function overLimit(me, f, appId, versionId, lim = null) {
     lim = lim || await limitsOf(me);

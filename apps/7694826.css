@@ -49,3 +49,7 @@
 .agres li { display: grid; max-width: 220px; }
 .agres b { font-size: 22px; line-height: 1.25; }
 .agres span { color: var(--muted); font-size: 13px; }
+.agpx { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 10px; align-items: start; }
+.agpay { font-size: 22px; margin: 0 0 6px; }
+.agpts { margin: 0 0 10px; padding-left: 20px; } .agpts li { margin: 4px 0; }
+.agterms { color: var(--blue); }

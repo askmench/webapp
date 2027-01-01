@@ -63,23 +63,6 @@ module.exports = {
     { handle: 'PictureOfSomebodyErased', name: 'Somebody Erased', cover: 'far fa-user-slash', under: [['PicturesForNewThings', 21]], bio: 'What stands where somebody was erased.' },
 
     { handle: 'LinesOfAPartOfYourDay', name: 'Lines of a Part of Your Day', cover: 'far fa-list', under: [['LoopLimits', 43, '5']], bio: 'How many lines each part of the email of your day shows, before it leads to all of them.' },
-    // an article that many write together (apps/44348.articles.js)
-    { handle: 'WrittenTogether', name: 'Article', cover: 'far fa-feather', under: [['PostType', 41]], bio: 'An {intent} that references @WrittenTogether, and on the next line what it is about, is an article that many write: short {intents}, each with the page that says so, and each put right by itself. {Documents} shows it whole.' },
-    { handle: 'WhereItSaysSo', name: 'Where It Says So', cover: 'far fa-link', under: [['WrittenTogether', 1]], bio: 'In a part of an article, with its address behind it: a page on the web that says the same. A part can name several.' },
-    { handle: 'PartOfAnArticle', name: 'Part of an Article', cover: 'far fa-feather', under: [['WrittenTogether', 2]], bio: 'An {intent} that answers an article and references @PartOfAnArticle proposes one thing more for it to say. It waits for the yes of whoever may change the article.' },
-    { handle: 'BeginAnArticle', name: 'Its Article', cover: 'far fa-feather', under: [[ID.ENTITY_DROPDOWN, 32]], bio: 'The article about this {entity}, which everybody who knows something of it can add to. Where there is none yet, it begins one.' },
-    { handle: 'PartsOfAnArticle', name: 'Parts of an Article', cover: 'far fa-feather', under: [['IntentLimits', 92, '60']], bio: 'How many {intents} one article leads to at the most.' },
-    { handle: 'PagesAPartNames', name: 'Pages a Part Names', cover: 'far fa-link', under: [['IntentLimits', 93, '5']], bio: 'How many pages on the web one part of an article can name as where it is from.' },
-    // Every Side: a question people see differently, with the views on it side by side (apps/11716751.js)
-    { handle: 'OneOfTheViews', name: 'One of the Views', cover: 'far fa-comment', under: [['EverySide', 1]], bio: 'An {intent} that answers a question with @EverySide and references @OneOfTheViews is a view on it, and stands beside the others.' },
-    { handle: 'ViewsOnAQuestion', name: 'Views on a Question', cover: 'far fa-scale-balanced', under: [['IntentLimits', 89, '12']], bio: 'How many views can stand side by side on one question with @EverySide.' },
-    { handle: 'PeopleShownOfAView', name: 'People Shown of a View', cover: 'far fa-scale-balanced', under: [['IntentLimits', 90, '6']], bio: 'How many of those who hold a view are shown beside it, those who say why first. The rest are counted.' },
-    { handle: 'CharactersInWhyAViewIsHeld', name: 'Characters in Why a View Is Held', cover: 'far fa-scale-balanced', under: [['IntentLimits', 91, '400']], bio: 'How long the reason may be that somebody gives for the view they hold.' },
-    // Link Map: who and what stands around an entity or an intent, and why (apps/11716750.js)
-    { handle: 'MaySeeLinkMap', name: 'See what stands around something', cover: 'far fa-circle-nodes', under: [['OpenToEveryone', 90]], named: 'LinkMap', bio: 'Open Link Map on any {entity} or {intent}. It shows what the page of that {entity} or {intent} lists to whoever looks, and nothing else.' },
-    { handle: 'ListsOfALinkMap', name: 'Lists of {a Link Map}', cover: 'far fa-circle-nodes', under: [['Menus']], bio: 'Which lists of the page of {an entity} or {an intent} stand around it in {Link Map}, in this order.' },
-    { handle: 'PlacesOnALinkMap', name: 'Places on {a Link Map}', cover: 'far fa-circle-nodes', under: [['IntentLimits', 87, '24']], bio: 'How many {entities} and {intents} stand around the one in the middle of {Link Map}, some of every list.' },
-    { handle: 'PlacesOfOneList', name: 'Places of One List on {a Link Map}', cover: 'far fa-circle-nodes', under: [['IntentLimits', 88, '28']], bio: 'How many stand around the one in the middle of {Link Map} where one list is shown by itself.' },
     // the kinds of things the skills of apps work on, beside what connections bring in (apps/3904406.ties.js)
     { handle: 'KindsOfThings', name: 'Kinds of Things', cover: 'far fa-shapes', under: [['WorksOn', 1]], bio: 'What {a skill} of an app can work on, beside the kinds of things {connections} bring in. A new kind placed here is looked for in every {skill} that was of none yet. One whose name stands in that of {a skill} is found with no {AI model}, so it is best called as apps call it, such as "Contacts and Customers".' },
     { handle: 'AppContacts', name: 'Contacts and Customers', cover: 'far fa-address-book', under: [['KindsOfThings', 1]], bio: 'The people an app keeps: contacts, customers, subscribers, followers, donors.' },
@@ -138,7 +121,12 @@ module.exports = {
     { handle: 'AppGoals', name: 'Goals and Targets', cover: 'far fa-bullseye-arrow', under: [['KindsOfThings', 54]], bio: 'What somebody wants to reach at an app: goals, targets, key results, habits.' },
     { handle: 'AppAssets', name: 'Assets and Equipment', cover: 'far fa-toolbox', under: [['KindsOfThings', 55]], bio: 'What somebody owns and looks after: assets, equipment, parts, maintenance.' },
     { handle: 'AppRules', name: 'Rules and Policies', cover: 'far fa-scale-balanced', under: [['KindsOfThings', 56]], bio: 'What has to hold at an app: rules, policies, conditions.' },
-    { handle: 'AppJobs', name: 'Jobs and Applications', cover: 'far fa-briefcase', under: [['KindsOfThings', 57]], bio: 'Work that is offered and who applied: job openings, applications, interviews, hiring stages.' }
+    { handle: 'AppJobs', name: 'Jobs and Applications', cover: 'far fa-briefcase', under: [['KindsOfThings', 57]], bio: 'Work that is offered and who applied: job openings, applications, interviews, hiring stages.' },
+    // what an agent costs a month (apps/7694826.price.js): its numbers. What says it waits (below)
+    { handle: 'LeastAnAgentCosts', name: 'Least {an Agent} Costs a Month', cover: 'far fa-tag', under: [['AgentLimits', 43, '1']], bio: 'The smallest price a month that whoever made {an agent} can ask for it, in the currency they choose.' },
+    { handle: 'MostAnAgentCosts', name: 'Most {an Agent} Costs a Month', cover: 'far fa-tag', under: [['AgentLimits', 44, '5000']], bio: 'The largest price a month that whoever made {an agent} can ask for it, in the currency they choose.' },
+    { handle: 'DaysAnAgentAnswersUnpaid', name: 'Days {an Agent} Answers Unpaid', cover: 'far fa-calendar-days', under: [['AgentLimits', 45, '3']], bio: 'For how many days {an agent} goes on answering whoever pays for it by the month once a payment did not go through, while the card is tried again.' },
+    { handle: 'MinutesBetweenLooksAtAPayment', name: 'Minutes Between Looks at a Payment', cover: 'far fa-clock', under: [['AgentLimits', 46, '10']], bio: 'How many minutes lie between two times {Stripe} is asked how one payment for {an agent} stands.' },
   ],
   /** @type {any[][]} */ links: [
     // whose names are found as they are typed (apps/44403.names.js).
@@ -146,10 +134,6 @@ module.exports = {
     ['FoundAsItIsTyped', 'Cities', 7], ['FoundAsItIsTyped', 'Landmarks', 8], ['FoundAsItIsTyped', 'NaturalPlaces', 9], ['FoundAsItIsTyped', 'Place', 10], ['FoundAsItIsTyped', 'Thing', 11], ['FoundAsItIsTyped', 'RankedThings', 12], ['FoundAsItIsTyped', 'Universities', 13],
     ['FoundAsItIsTyped', 'Airlines', 14], ['FoundAsItIsTyped', 'Airports', 15], ['FoundAsItIsTyped', 'NewsOutlets', 16], ['FoundAsItIsTyped', 'PublicServices', 17], ['FoundAsItIsTyped', 'SportsTeams', 18], ['FoundAsItIsTyped', 'SportsLeagues', 19], ['FoundAsItIsTyped', 'Musicians', 20],
     ['FoundAsItIsTyped', 'KnownPeople', 21], ['FoundAsItIsTyped', 'Devices', 22], ['FoundAsItIsTyped', 'Vehicles', 23], ['FoundAsItIsTyped', 'Technologies', 24], ['FoundAsItIsTyped', 'Games', 25], ['FoundAsItIsTyped', 'Holidays', 26],
-    // Link Map is an app, opened on an entity or an intent, and an entry of both their menus; Every Side is offered where a new intent is written
-    ['apps', 'LinkMap'], ['AppsOfMench', 'LinkMap', 10], ['AppsWithoutANumber', 'LinkMap', 40], ['AppsThatOpenOnAnEntity', 'LinkMap', 20], ['AppsThatOpenOnAnIntent', 'LinkMap', 20], [ID.ENTITY_DROPDOWN, 'LinkMap', 31], [ID.INTENT_DROPDOWN, 'LinkMap', 13], ['PostType', 'EverySide', 40],
-    // what stands around the middle of Link Map, in this order (apps/11716750.js)
-    ['ListsOfALinkMap', 'Followings', 1], ['ListsOfALinkMap', 'Followers', 2], ['ListsOfALinkMap', 'Mentions', 3], ['ListsOfALinkMap', 'PreviousIntents', 4], ['ListsOfALinkMap', 'NextIntents', 5], ['ListsOfALinkMap', 'posts', 6], ['ListsOfALinkMap', 'users', 7],
     // the first and the last day off are days, as every field of a day is (apps/11662710.js)
     [ID.DATA_DATE, 'FirstDayOff'], [ID.DATA_DATE, 'LastDayOff'],
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
@@ -171,8 +155,12 @@ module.exports = {
   /** @type {any[][]} */ merged: [
   ],
   /** @type {any[][]} */ his: [],
-  /** @type {Record<string, string>} */ waits: { HomeCodeAsksGenie: 'the owner reads what the privacy policy is to say of a question asked by the code of a home first (apps/11542291.md)', },
+  /** @type {Record<string, string>} */ waits: { HomeCodeAsksGenie: 'the owner reads what the privacy policy is to say of a question asked by the code of a home first (apps/11542291.md)', ...Object.fromEntries(['AgentPrice', 'AgentPaidInto', 'AgentPayments', 'AgentPaidUntil'].map(h => [h, 'the owner reads what whoever pays for an agent and whoever is paid agree to first (apps/7694826.md)'])) },
   /** @type {any[]} */ changes: [
+    // what About says of Link Map, of a question with every view on it and of an article that many write (apps/11716750.js, apps/11716751.js, apps/44348.articles.js)
+    { intent: 'SeeAllThatIsLinked', was: 'Whoever made or runs one chooses which of these lists its page shows.', now: 'Choose {Link Map} in its three dots, and it stands in the middle with all of this around it, each with the reason why. Whoever made or runs one chooses which of these lists its page shows.' },
+    { intent: 'GatherPeopleAroundWhatMatters', was: 'Open {an intent} to everyone, or only to the group you name.', now: 'Open {an intent} to everyone, or only to the group you name.\nWhere people see a question differently, reference {@EverySide} in it. The views on it then stand side by side, each with who holds it and why.' },
+    { intent: 'GiveEveryIdeaAnAddress', was: 'Link to it, answer it and build on it, years later.', now: 'Link to it, answer it and build on it, years later.\nMany can write about one thing: the article about a city, a law or a company is made of short {intents}, each with the page that says so and with who wrote it. Anyone puts a part right or adds one.' },
     { handle: 'TasksTabs', was: 'and the same {tasks} on {a calendar}.', now: 'the same {tasks} on {a calendar}, and how much everybody has to do.' },
     // Day Plan leaves out whoever is off that day, as Workload says (apps/11663436.js)
     { intent: 'PlanWhoGoesWhereOnADay', was: '- Press Plan this day, and say who works.', now: '- Press Plan this day, and say who works. Whoever is off, as Workload has it, is not ticked, and what they have goes to somebody else.' },
@@ -256,33 +244,6 @@ module.exports = {
       words: 'What somebody changes stands on the screen the moment they press: on its line, in its window, and in every number that counts it. The server is told behind that, and nobody waits for its answer.\n\n- What the server refuses is put back as it was, with the reason. Words go back into the box they were written in.\n- Where the server was not reached, it is told again by itself. The server does each thing once, however often it arrives. Only what leaves for another service, such as an answer to a guest or a payment, is told once.\n- What is read from the server never takes back what was changed after the reading began.\n- A page waits only for what nobody can know before the server answers: whether a code is right, what a payment comes to, what {an AI model} says, what another service took. It says that it is waiting.\n\nOne shared part does it, `page/atonce.js`. `docs/site.md` says which of its ways is for what, under What is changed shows at once.\nShervin, 31 December 2026: "The UI should be instantly changed, and then it should try to sync the database in the background to that in a way that makes the interaction a lot more responsive and instantaneous."' },
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
-    // what these three are for, under the apps (apps/11716750.js, apps/11716751.js, apps/44348.articles.js)
-    { key: 'SeeWhatStandsAroundAnything', title: 'See what stands around anything, and why', refs: ['LinkMap'], after: 'WriteReadAndFindWhatMatters',
-      words: ['{Link Map} lays one {entity} or {intent} in the middle, and around it who and what is linked to it.',
-        '',
-        '- Open it from the three dots of any {entity} or {intent}. Opened with nothing chosen, it begins with you.',
-        '- Each list of its page has a color of its own: what it stands under, what stands under it, the {intents} that reference it, what comes before it and after. Under a name stands why it is there, as the link says it.',
-        '- Press one, and it stands in the middle. Where you came from stands above the map, and the way back leads there.',
-        '- Dotted lines join those around it that are linked to one another. Point at one, and its own lines stand out.',
-        '- Press a list to see that one alone. Below the map all of it stands once more in words, each with the way to its page.',
-        '- It shows what the page of that {entity} or {intent} shows you, and nothing else.'].join('\n') },
-    { key: 'SeeEverySideOfAQuestion', title: 'See every side of a question', refs: ['EverySide'], after: 'WriteReadAndFindWhatMatters',
-      words: ['Where people see a thing differently, reference @@EverySide in the question. The views on it then stand side by side.',
-        '',
-        '- Each view says what it is, what speaks for it, and who holds it and why.',
-        '- Whoever may read the question adds a view, or says which one they hold, with a reason or without. You hold one view on a question at a time, and can change it or let go of it.',
-        '- Who holds which view, and why, is there for everybody who may read the question. It says so before you press.',
-        '- {Mench} says of no view that it is right. The one most people hold stands first.',
-        '- A view is {an intent} like any other: it is answered, saved and shared as one.'].join('\n') },
-    { key: 'WriteAnArticleTogether', title: 'Write an article together, part by part', refs: ['WrittenTogether'], after: 'WriteReadAndFindWhatMatters',
-      words: ['An article is about a city, a law, a company or anything else, and everybody who knows something of it can add to it.',
-        '',
-        '- Choose Its Article in the three dots of {an entity}. It opens the article there is, or begins one. None is begun about a person.',
-        '- An article is made of short {intents}. Each says one thing, names the pages on the web that say so, and shows who wrote it. One that names none says that too, so somebody can find it.',
-        '- Where a part is wrong, press Put it right and write how it should read. Whoever keeps the article says yes or no. What you wrote yourself you change at once.',
-        '- At its end you propose one thing more for it to say. With a yes it stands in the article, with your name.',
-        '- The page of the {entity} leads to its article, and {an AI model} that is asked about that {entity} reads it there.',
-        '- {Documents} shows it whole, with the tree of its parts beside it.'].join('\n') },
     { key: 'BeginTheTasksOfAgents', by: '', after: 'WatchWhatMenchDoesByItself', title: 'Begin the {tasks} that {agents} were given', words: '{A task} that was given to {an agent} is begun by it once its day has come and everything under it is done. Most are begun the moment that happens. This looks for those that were not: one that was not to be started before today, and one the site was updated in the middle of.\n\n@@Loops 600\n@@JobTasksOfAgents\n@@tasks' },
   ]
 };
