@@ -16,18 +16,21 @@
   }
   /* A host's steps, where the home page shows what Genie does (@FirstStepsOfAHost): each leads to the page where it is done, and the last is done here. Which one is next stands on those pages too (hostNext), until none is left */
   const hostKeys = r => menuChoices('FirstStepsOfAHost').filter(e => e.key in r.done), hostTo = (key, r) => ({ company: '/', connect: r.systems ? urlOf('pms') + (urlOf('pms').includes('?') ? '&' : '?') + 'group=' + plainly(r.systems) : urlOf('pms'), genie: urlOf('listings'), ai: urlOf('pms') + '#aimodels' })[key];
-  const hostDo = (e, r) => (e.key === 'answers' ? '<button type="button" class="btn small" data-hostanswers>' + Hx('SayTurnItOn', "Turn it on") + '</button>' : '<a class="btn small" href="' + esc(hostTo(e.key, r)) + '">' + (e.key === 'genie' ? esc(W('Listings')) : e.key === 'company' ? Hx('SayStart', "Start") : Hx('SayConnect', "Connect")) + '</a>');
+  // a booking system is connected by whoever was given that, and no home is here before. Whoever was not is told whom to ask, and goes on with what they can do
+  const hostMay = (e, r) => given('MayConnectApps') || !(e.key === 'connect' || (e.key === 'genie' && !r.done.connect));
+  const hostDo = (e, r) => (!hostMay(e, r) ? (e.key === 'genie' ? '' : '<span class="dim">' + Hx('SayOnlyMembersWhoWereGivenThatMayDoItSuperpower59rw', "Only {members} who were given that may do it. {Superpowers} says who they are") + '</span>' + (r.ask ? ' <a class="btn small line" href="/' + esc(r.ask) + '">' + Hx('SayAskForIt', "Ask for it") + '</a>' : ''))
+    : e.key === 'answers' ? '<button type="button" class="btn small" data-hostanswers>' + Hx('SayTurnItOn', "Turn it on") + '</button>' : '<a class="btn small" href="' + esc(hostTo(e.key, r)) + '">' + (e.key === 'genie' ? esc(W('Listings')) : e.key === 'company' ? Hx('SayStart', "Start") : Hx('SayConnect', "Connect")) + '</a>');
   let hostAll = false;                                       // nothing is left: not asked again while this page is open
   async function hostNext() {
     const at = document.querySelector('[data-hostnext]'); if (!at || !ME || hostAll) return;
     const r = await get('/api/firststeps').catch(() => null); if (!r || !r.host || !document.body.contains(at)) return;
-    const all = hostKeys(r), left = all.filter(e => !r.done[e.key]); hostAll = !left.length;
-    at.innerHTML = hostAll ? '' : '<p class="hostnext"><a class="at" href="' + esc(urlOf('firststeps')) + '">' + Hx('SayOfStepsDone5au1', "{} of {} {steps} done", all.length - left.length, all.length) + '</a><b>' + esc(left[0].name) + '</b>' + hostDo(left[0], r) + '</p>';
+    const all = hostKeys(r), left = all.filter(e => !r.done[e.key]), next = left.find(e => hostMay(e, r)) || left[0]; hostAll = !left.length;
+    at.innerHTML = hostAll ? '' : '<p class="hostnext"><a class="at" href="' + esc(urlOf('firststeps')) + '">' + Hx('SayOfStepsDone5au1', "{} of {} {steps} done", all.length - left.length, all.length) + '</a><b>' + esc(next.name) + '</b>' + hostDo(next, r) + '</p>';
   }
   function hostPage(r) {
     const all = hostKeys(r), left = all.filter(e => !r.done[e.key]);
     return appHead('FirstSteps') + '<div class="fsteps"><p class="fsay">' + (left.length ? Hx('SayWelcomeOfStepsAreDone59cm', "Welcome, {}. {} of {} {steps} are done.", esc(ME.name || ME.handle), all.length - left.length, all.length) : Hx('SayAllDoneGenieIsAtWork0ozf', "All done. {Genie} is at work.")) + '</p>'
-      + all.map(e => '<section class="fstep' + (r.done[e.key] ? ' ok' : '') + '"><h2>' + checkMark(r.done[e.key]) + '<span>' + esc(e.name) + '</span></h2><p class="dim fline">' + esc(e.about || '') + '</p>' + (r.done[e.key] ? '' : '<p>' + hostDo(e, r) + '</p>') + '</section>').join('') + '</div>';
+      + all.map(e => '<section class="fstep' + (r.done[e.key] ? ' ok' : '') + '"><h2>' + checkMark(r.done[e.key]) + '<span>' + esc(e.name) + '</span></h2><p class="dim fline">' + esc(e.about || '') + '</p>' + (r.done[e.key] || !hostDo(e, r) ? '' : '<p>' + hostDo(e, r) + '</p>') + '</section>').join('') + '</div>';
   }
   document.addEventListener('click', async e => {
     const b = e.target.closest && e.target.closest('[data-hostanswers]'); if (!b || b.disabled) return;
