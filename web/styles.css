@@ -1842,17 +1842,19 @@ body.folded .wdg { display: none; }
 .mydata .warn { margin: 0 0 8px; font-weight: 400; }
 .mydata .btn.small svg, .mydata .btn.small i { width: 12px; height: 12px; font-size: 12px; }
 .sent .day, .say .day { white-space: nowrap; }
-/* The skills in play in the app in front: a line that opens on them */
+/* The skills, loops and goals in play in the app in front, and what an app says itself of one: a single line at every width, which opens on them */
 .skbar { margin: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); overflow: hidden; }
-.skbar > button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 40px; padding: 8px 14px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; line-height: 1.35; text-align: start; cursor: pointer; }
-.skbar > button:hover { background: var(--hover); }
-.skbar > button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; border-radius: 11px; }
-.skbar > button > :last-child { flex: none; width: 11px; height: 11px; margin-inline-start: auto; font-size: 11px; color: var(--muted); transition: rotate .15s; }
-.skbar > button[aria-expanded="true"] > :last-child { rotate: 180deg; }
-.skbars { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
-.skbars b { font-weight: 650; white-space: nowrap; }
+.skbar > :is(button, summary) { display: flex; align-items: center; gap: 9px; box-sizing: border-box; width: 100%; min-height: 40px; padding: 8px 14px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; line-height: 1.35; text-align: start; list-style: none; cursor: pointer; }
+.skbar > summary::-webkit-details-marker { display: none; }
+.skbar > :is(button, summary):hover { background: var(--hover); }
+.skbar > :is(button, summary):focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; border-radius: 11px; }
+.skbar > :is(button, summary) > :last-child { flex: none; width: 11px; height: 11px; margin-inline-start: auto; font-size: 11px; color: var(--muted); transition: rotate .15s; }
+.skbar > button[aria-expanded="true"] > :last-child, .skbar[open] > summary > :last-child { rotate: 180deg; }
+.skbars { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.skbars > b { flex: none; font-weight: 650; }
 .skbars b :is(i, svg, img) { width: 14px; height: 14px; margin-inline-end: 3px; font-size: 14px; color: var(--muted); vertical-align: -2px; }
-.skbars span { color: var(--muted); }
+.skbars > i { flex: none; color: var(--muted); font-style: normal; }
+.skbars > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
 #skplay { border-top: 1px solid var(--line); background: var(--bg); max-height: min(62vh, 620px); overflow-y: auto; }
 #skplay > .hint { margin: 0; padding: 12px 16px; }
 .pfchip.on { border-color: var(--ink); font-weight: 600; }

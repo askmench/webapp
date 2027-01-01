@@ -40,7 +40,8 @@
   /* What is in play in what is open: in the app in front, in the one it is a tab of, and in the part of it that is open. A skill is in play in every app it references, a loop in what it works on, and a goal in what it names
      (GET /api/skills/of, apps/6287.js). The first line under the head and the tabs says how many there are of each, and how many agents work with the app. A press opens it on all of them, each as Marketplace shows one, with whose
      it is, what it names and a way to change it (skPlay, apps/7704290.page.js). How many is asked as the page begins to load, so that the line is there with it, and again once a minute at the most. A page that lists skills by
-     itself has no such line, nor has one of an entity or of an intent, which shows what references it, and what is shown with nothing around it. Nor is it there for whoever was not given the key action that shows it: to them an app is what they do in it. */
+     itself has no such line, nor has one of an entity or of an intent, which shows what references it, and what is shown with nothing around it. Nor is it there for whoever was not given the key action that shows it: to them an app is what they do in it.
+     It is one line at every width, and ends in dots where there is no room for more. What an app has to say itself of a skill, a loop or a goal it says in the same way, with linkedLine, and nowhere else (#SayWhatIsLinkedInOneLine) */
   const plays = new Map(), NO_PLAYS = new Set(['home', 'entity', 'intent', 'apps', 'skills', 'loops', 'login', 'logout', 'join']);      // plays: what is open → { of, app, at: when it was asked, got: the answer on its way, its numbers (PLAYED), open: the reader opened the line, rows: what it opened on }
   const PLAYED = r => ({ n: r.n, loops: r.loops, goals: r.goals, agents: r.agents, waits: r.waits });
   function playsIn(name) {
@@ -54,8 +55,8 @@
     const draw = () => {
       const main = $('main'), head = main && (main.querySelector('.head + .apptabs') || main.querySelector('.head')), had = main && main.querySelector('.skbar'); if (mine !== turn || !head || main.querySelector('#stbody, .apx')) return; if (!it.n) { if (had) had.remove(); return; }
       const loops = it.loops || 0, goals = it.goals || 0, skills = it.n - loops - goals, its = (k, one, many, of, or) => (k ? '<b>' + pic(of, or) + ' ' + (k === 1 ? one : many) + '</b>' : '');      // (each by its own picture, as Mench gives it)
-      const says = its(skills, Hx('Say1Skill5q76', "1 {skill}"), Hx('SaySkills1hvu', "{} {skills}", n(skills)), 'Skill', 'bolt') + its(loops, Hx('Say1Loop61ru', "1 {loop}"), Hx('SayLoops0o5x', "{} {loops}", n(loops)), 'Loops', 'redo') + its(goals, Hx('Say1Goal7hh8', "1 {goal}"), Hx('SayGoals31fr', "{} {goals}", n(goals)), 'Goals', 'flag') + '<span>' + Hx('SayInPlay8zti', "in play") + '</span>'
-        + (it.agents ? '<span>' + (it.agents === 1 ? Hx('Say1AgentWorksWithIt6kfe', "1 {agent} works with it") : Hx('SayAgentsWorkWithIt1q7p', "{} {agents} work with it", n(it.agents))) + '</span>' : '') + (it.waits ? '<span class="wait">' + (it.waits === 1 ? Hx('SayOneMoreWaitsForYourYes1ln1', "one more waits for your yes") : Hx('SayMoreWaitForYourYes2mxb', "{} more wait for your yes", n(it.waits))) + '</span>' : '');
+      const says = its(skills, Hx('Say1Skill5q76', "1 {skill}"), Hx('SaySkills1hvu', "{} {skills}", n(skills)), 'Skill', 'bolt') + its(loops, Hx('Say1Loop61ru', "1 {loop}"), Hx('SayLoops0o5x', "{} {loops}", n(loops)), 'Loops', 'redo') + its(goals, Hx('Say1Goal7hh8', "1 {goal}"), Hx('SayGoals31fr', "{} {goals}", n(goals)), 'Goals', 'flag') + '<i>' + Hx('SayInPlay8zti', "in play") + '</i>'
+        + (it.waits ? '<span class="wait">' + (it.waits === 1 ? Hx('SayOneMoreWaitsForYourYes1ln1', "one more waits for your yes") : Hx('SayMoreWaitForYourYes2mxb', "{} more wait for your yes", n(it.waits))) + '</span>' : '') + (it.agents ? '<span>' + (it.agents === 1 ? Hx('Say1AgentWorksWithIt6kfe', "1 {agent} works with it") : Hx('SayAgentsWorkWithIt1q7p', "{} {agents} work with it", n(it.agents))) + '</span>' : '');      // (what is cut first where there is no room stands last)
       if (had) had.querySelector('.skbars').innerHTML = says; else { head.insertAdjacentHTML('afterend', '<section class="skbar"><button type="button" data-skplay aria-expanded="false" aria-controls="skplay"><span class="skbars">' + says + '</span>' + icon('chevron-down') + '</button><div id="skplay" hidden></div></section>'); if (it.open) playOpen(it); }
     };
     draw(); await it.got; draw();
@@ -66,6 +67,8 @@
     const r = await ask('/api/skills/of?list=1&at=' + plainly(it.of)); if (r && r.ok) { it.rows = r; const now = PLAYED(r); if (Object.keys(now).some(k => now[k] !== it[k])) { Object.assign(it, now); skillBar(route()[0], turn, it); } } const html = r && r.ok ? await late('skPlay', r, it.app) : it.rows ? '' : '<p class="hint pad">' + Hx('SayThatDidNotLoad', "That did not load") + '</p>'; if (html && box.isConnected) box.innerHTML = html;
   }
   document.addEventListener('click', e => { if (!e.target.closest('[data-skplay]')) return; const it = playsIn(route()[0]); if (it) { it.open = !it.open; playOpen(it); } });
+  // what an app says itself of a skill, a loop or a goal: one line (`says`) that a press opens on the rest, for whoever sees the line over an app, and nothing for anybody else
+  const linkedLine = (says, rest) => (given('MayReadSkillsInPlay') ? '<details class="skbar"><summary><span class="skbars"><span>' + says + '</span></span>' + icon('chevron-down') + '</summary>' + rest + '</details>' : '');
   // The bar at the very top while a page is read: when the reader goes somewhere, a page or a tab of one. It shows after a
   // tenth of a second, so a page that comes at once shows none, and fills and fades when the page is drawn. A page drawn
   // again as Mench moves shows none.

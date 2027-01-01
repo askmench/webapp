@@ -170,9 +170,9 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, bosses
     const k = await ids();
     if (!k.list) return { ok: true, ready: false, rows: [] };
     const on = await listed(k), keepers = new Set((await portfolio.keepersOf(me)).map(N));
-    if (!keepers.size) return { ok: true, ready: true, rows: [], waiting: [], loops: [] };      // no connection to read: nothing here is theirs, the loops that keep the list and what they last said included
+    if (!keepers.size) return { ok: true, ready: true, rows: [], waiting: [] };      // no connection to read: nothing here is theirs, when it was last looked through included
     const seen = await portfolio.parked(me, { wait: 8000, also: [...on.keys()] });
-    if (!seen) return { ok: true, ready: true, loading: true, rows: [], loops: await loopsOf(k) };
+    if (!seen) return { ok: true, ready: true, loading: true, rows: [], checked: await checked(k) };
     const rows = [...on.keys()].map(id => seen.also.get(id)).filter(x => x && x.state === 'parked' && x.keepers.some(c => keepers.has(c)));      // (one given a unit since is no longer waiting, though the next check takes it off the list)
     const when = new Map((await mench.links(q, { with: { c: 'id' }, id: rows.map(x => on.get(x.id)) }, 'l.entity_out, c.time, l.entity_creator AS creator')).map(r => [N(r.entity_out), r.time]));
     const tks = await tasksOf(k, null, rows.map(x => x.id)), pages = await pms.listingPages(me, 'Reservations', rows.map(x => x.id), 'Reservations').catch(() => new Map());
@@ -184,16 +184,13 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, bosses
     });
     // bookings parked now that the list does not hold yet (between two runs of the loop): said apart, so the page never hides one
     const waiting = seen.rows.filter(x => !on.has(x.id) && x.keepers.some(c => keepers.has(c))).map(x => ({ h: x.h, guest: x.guest, code: x.code, in: x.in, out: x.out, multi: x.multi }));
-    return { ok: true, ready: true, rows: out, waiting, loops: await loopsOf(k), may: await can(me.id) };
+    return { ok: true, ready: true, rows: out, waiting, checked: await checked(k), may: await can(me.id) };
   }
-  // the loops that keep the list: each with when it last ran and what that run came to
-  async function loopsOf(k) {
-    const run = N(await born.idOf(q, 'LoopRun').catch(() => 0)), kinds = N(await born.idOf(q, 'LoopViewKinds').catch(() => 0));
-    const rows = await mench.intents(q, { body: mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.active_links u WHERE u.intent_in = p.id AND u.entity_in = :list AND u.intent_out IS NULL AND u.entity_out IS NULL) AND EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_in = p.id AND s.entity_in = :loops AND s.intent_out IS NULL AND s.entity_out IS NULL)', given: { list: k.list, loops: k.loops } }, 'p.id, p.hashtag, (SELECT l.value FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_in = :loops AND l.intent_out IS NULL AND l.entity_out IS NULL ORDER BY l.id DESC LIMIT 1) AS every', 'p.id', 5);
-    return Promise.all(rows.map(async r => {
-      const [last] = run ? await mench.links(q, { with: { c: 'id', u: 'entity_out' }, intent_out: r.id, entity_type: LISTED, if: `(l.entity_out = :run OR l.entity_out IN (SELECT k.entity_out FROM mench.active_links k WHERE k.entity_in = :kinds AND k.entity_type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL))`, given: { run, kinds } }, 'c.time, l.value, CASE WHEN l.entity_out <> :run THEN u.name END AS state', 'l.id + 0 DESC', 1) : [];      // (how the run stands, by the name of the list its view stands on)
-      return { hashtag: r.hashtag, every: r.every || '', last: last ? { time: last.time, said: [last.state, last.value].filter(Boolean).join(': ').slice(0, 300) } : null };
-    }));
+  // when a loop that keeps the list ran last
+  async function checked(k) {
+    const run = N(await born.idOf(q, 'LoopRun').catch(() => 0)), kinds = N(await born.idOf(q, 'LoopViewKinds').catch(() => 0)), by = `SELECT u.intent_in FROM mench.active_links u JOIN mench.active_links s ON s.intent_in = u.intent_in AND s.entity_in = :loops AND s.intent_out IS NULL AND s.entity_out IS NULL WHERE u.entity_in = :list AND u.intent_out IS NULL AND u.entity_out IS NULL`;
+    const [last] = run ? await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, if: `l.intent_out IN (${by}) AND (l.entity_out = :run OR l.entity_out IN (SELECT k.entity_out FROM mench.active_links k WHERE k.entity_in = :kinds AND k.entity_type = ${INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL))`, given: { run, kinds, list: k.list, loops: k.loops } }, 'c.time', 'l.id + 0 DESC', 1) : [];      // (how a run stands is the list its view stands on)
+    return last ? last.time : undefined;
   }
   // POST /api/unassign { do: 'check' }: the check, now, by hand
   async function act(site, me, body = {}) {

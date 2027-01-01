@@ -12,7 +12,7 @@
     if (r.loading) setTimeout(() => { if (route()[0] === 'unassign') render(); }, 5000);
     const all = r.rows.length + (r.waiting || []).length;
     const head = '<div class="unahead"><p>' + (r.loading ? Hx('SayReadingTheReservations59l6', "Reading the {reservations}…") : all === 1 ? Hx('SayReservationHasNoHomeYet39iw', "{} {reservation} has no home yet", '<b>1</b>') : all ? Hx('SayReservationsHaveNoHomeYet60rk', "{} {reservations} have no home yet", '<b>' + n(all) + '</b>') : Hx('SayEveryReservationHasAHome0yz5', "Every {reservation} has a home."))
-      + '</p>' + unaLoops(r) + (r.may ? '<button type="button" class="btn small line" data-unacheck>' + icon('redo') + ' ' + Hx('SayCheckNow', "Check now") + '</button>' : '') + '</div><p class="exsay" id="unasay" role="status" hidden></p>';
+      + '</p>' + unaChecked(r) + (r.may ? '<button type="button" class="btn small line" data-unacheck>' + icon('redo') + ' ' + Hx('SayCheckNow', "Check now") + '</button>' : '') + '</div><p class="exsay" id="unasay" role="status" hidden></p>';
     const list = r.rows.length ? '<ul class="unalist">' + r.rows.map(unaRow).join('') + '</ul>' : '';
     const waiting = (r.waiting || []).length ? '<h3 class="exh">' + Hx('SayParkedNowPlacedUnderUnassignedAtTheNextCheck58ys', "Parked now, placed under {Unassigned} at the next check") + ' <small>' + n(r.waiting.length) + '</small></h3><ul class="unalist">' + r.waiting.map(unaRow).join('') + '</ul>' : '';
     return appHead('Unassign') + '<div class="pf ex una">' + head + list + waiting + '</div>';
@@ -33,12 +33,8 @@
       + '<span class="unaend">' + task + (x.pms ? '<a class="unapms" href="' + esc(x.pms.url) + '" target="_blank" rel="noopener" title="' + esc(Tx('SayOpenItIn92ed', "Open it in {}", x.pms.name)) + '">' + esc(x.pms.name) + ' ↗</a>' : '')
       + (x.since ? '<small class="dim">' + esc(Tx('SayParkedSince87y3', "Parked since {}", tmStamp(x.since))) + '</small>' : '') + '</span></li>';
   }
-  function unaLoops(r) {
-    const ls = r.loops || [];
-    if (!ls.length) return '<small class="dim">' + Hx('SayNoLoopKeepsThisListYetALoopThatReferencesUna8fhz', "No {loop} keeps this list yet: {a loop} that references {Unassigned} does.") + '</small>';
-    return ls.map(l => '<small class="dim">' + Hx('SayKeptBy2ws0', "Kept by {}", '<a href="/' + esc(l.hashtag) + '">#' + esc(l.hashtag) + '</a>')
-      + (l.last ? ' · ' + esc(Tx('SayLastCheckedAgo7gyh', "last checked {} ago", ago(l.last.time) || '1m')) : ' · ' + Hx('SayNotRunYet75kz', "not run yet")) + '</small>').join('');
-  }
+  // when it was last looked through. What looks is among what is in play over the app (skillBar, page/inview.js)
+  const unaChecked = r => (r.checked ? '<small class="dim">' + esc(Tx('SayLastCheckedAgo5i9i', "Last checked {} ago", ago(r.checked) || '1m')) + '</small>' : '');
   document.addEventListener('click', async e => {
     const b = e.target.closest && e.target.closest('[data-unacheck]');
     if (!b || una.busy) return;

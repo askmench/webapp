@@ -1,5 +1,5 @@
 // https://mench.com/@31777 Views
-// What is in view: an intent counts as seen and its videos play, those of a document play and count nothing, and no video asks for its file before it is nearly on screen (page/inview.js). No browser: what the page asks of one is stood in for.
+// The line over an app that says what is in play in it, and what is in view: an intent counts as seen and its videos play, those of a document play and count nothing, and no video asks for its file before it is nearly on screen (page/inview.js). No browser: what the page asks of one is stood in for.
 // What Mench is, in full: https://mench.com/about
 // Run: node page/inview.test.js
 'use strict';
@@ -31,5 +31,13 @@ test('a video asks for nothing of its file until it is nearly on screen', () => 
   const v = video(), w = page([{ is: [], videos: [v] }]); assert.ok(w.eye(true).on.has(v)); assert.strictEqual(v.preload, 'none');
   w.see(true, v, 0); assert.strictEqual(v.preload, 'none'); w.see(true, v, 0.01); assert.strictEqual(v.preload, 'metadata'); assert.ok(!w.eye(true).on.has(v));
   const draws = fs.readFileSync(path.join(__dirname, 'renderers.js'), 'utf8'); for (const m of draws.matchAll(/<video src="' \+ esc\(f\.url\) \+ '[^>]*>/g)) assert.ok(/preload="none"|autoplay/.test(m[0]), 'every video of an intent is drawn so: ' + m[0]);
+});
+test('what is in play in an app is said in one line, as is what an app says itself of a loop, and to nobody who was not given that', () => {
+  const part = src.slice(src.indexOf('  const plays = new Map()'), src.indexOf('  // The bar at the very top while a page is read')), put = [], head = { insertAdjacentHTML: (where, html) => put.push(html) }, main = { querySelector: sel => (sel === '.head' ? head : null) }; let may = false, asked = 0;
+  const on = { given: () => may, appOf: () => 'Tasks', overOf: () => '', tabsOf: () => [], partsOf: () => [], partAt: () => '', nums: { mark: 1, first: 1 }, plainly: x => x, ask: async () => { asked++; return { ok: true, n: 9, loops: 2, goals: 1, agents: 97, waits: 2 }; }, $: () => main, turn: 1, document: { addEventListener() {} }, route: () => ['tasks'], late: async () => '', icon: x => '<i>' + x + '</i>', pic: x => '<i>' + x + '</i>', n: String, Hx: (k, t, ...a) => { let i = 0; return t.replace(/\{(\w*)\}/g, (m, w) => w || a[i++]); }, Map, Set, Date, Object };
+  vm.runInNewContext(part + '\nthis.skillBar = skillBar; this.linkedLine = linkedLine;', on); on.skillBar('tasks', 1); assert.deepStrictEqual([asked, put, on.linkedLine('2 loops', '<ul></ul>')], [0, [], ''], 'whoever may not see it is told nothing, and nothing is asked for them');
+  may = true; assert.match(on.linkedLine('2 loops', '<ul></ul>'), /^<details class="skbar"><summary><span class="skbars"><span>2 loops<\/span><\/span><i>chevron-down<\/i><\/summary><ul><\/ul><\/details>$/);
+  on.skillBar('tasks', 1).then(() => { const says = (put.pop() || '').replace(/<i>\w+<\/i> /g, '').replace(/<[^>]*>/g, '|').replace(/\|+/g, '|'); try { assert.strictEqual(says, '|6 skills|2 loops|1 goal|in play|2 more wait for your yes|97 agents work with it|chevron-down|'); } catch (e) { console.error('FAILED: the line over an app\n  ' + e.stack); process.exitCode = 1; } });
+  const css = fs.readFileSync(path.join(__dirname, '..', 'web', 'styles.css'), 'utf8'), line = /^\.skbars \{([^}]*)\}/m.exec(css)[1]; assert.match(line, /white-space: nowrap/); assert.match(line, /overflow: hidden/); assert.ok(!/wrap: wrap/.test(line), 'one line at every width');
 });
 console.log('in view: ' + passed + ' tests passed');

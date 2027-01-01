@@ -1,9 +1,4 @@
-  // What keeps a connection up to date is a loop: an intent of its member's that names it and says when, which the Loops app
-  // lists with every run and what it came to. The card names the loops that update it, says what the last run came to, and
-  // starts a new one: an intent with its lines in place, private to its writer, for them to publish.
-  const pmsLoops = (c, loops) => !c.updates ? '' : '<p class="pmsev">' + pic('Loops', 'clock-rotate-left') + '<a class="u" href="' + urlOf('loops') + '"><b>' + esc(W('Loops')) + '</b></a>'
-    + (loops.length ? loops.map(l => '<a class="tag" href="/' + esc(l.hashtag) + '">#' + esc(l.hashtag) + '</a><span class="dim">' + esc(l.ok ? l.says || l.cron : l.cron) + (l.paused ? ' · ' + Hx('SayPaused96st', "paused") : '') + (l.last ? ' · ' + esc(pmsAgo(l.last.at)) + ': ' + (l.last.state === 'none' && !l.last.said ? Hx('SayNothingToAddOrChange3v3k', "nothing to add or change") : l.last.state === 'trouble' ? Hx('SayNotDone8zc0', "not done: {}", esc(l.last.said)) : l.last.state === 'open' ? Hx('SayUnderWay6dc1', "under way: {}", esc(l.last.said)) : esc(l.last.said)) : '') + '</span>').join('')
-      : '<span class="dim">' + Hx('SayNoLoopKeepsItUpToDateYetOnItsLineStartsOne9zk8', "No {loop} keeps it up to date yet. {} on its line starts one.", esc(W('NewLoop'))) + '</span>') + '</p>';
+  // What keeps a connection up to date is a loop: an intent of its member's that names it and says when. New Loop on the line of a connection starts one: an intent with its lines in place, private to its writer, for them to publish.
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-pmsloop]'); if (!b) return;
     e.preventDefault();

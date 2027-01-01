@@ -127,4 +127,20 @@ t('the page and the number on its tab hold what is parked at this moment, listed
   assert.strictEqual(await of({ parked: [{ ...B1(104, 'parked'), keepers: [99] }] }).count(ME), 0); assert.strictEqual(await of({}).count(ME), 0);
 });
 
+// when a loop that keeps the list ran last, asked of a Mench: of the loops that name it alone, and never of another loop or of what else was seen of one
+if (process.env.MENCH_TEST_PG) t('the page says when the list was last looked through, whichever of its loops did it', async () => {
+  const { Pool } = require('pg'), fs = require('fs'), path = require('path'), { ENTITY, INTENT, INCLUDE, MENTION, LISTED_INTENT } = require('../ids'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG }), q = async (sql, args) => (await pool.query(sql, args)).rows;
+  try {
+    await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
+    for (const [type, under] of [[MENTION, 13550]]) { await q('SELECT mench.append($1, $1, $1, p_value => $2, p_id => $3)', [ENTITY, '@T' + type + '\nx\nA type', type]); await q('SELECT mench.append($1, $1, $2, p_entity_in => $3, p_entity_out => $4, p_id => $5)', [ENTITY, INCLUDE, under, type, type * 100]); }
+    await q("SELECT setval(pg_get_serial_sequence('mench.interactions', 'id'), (SELECT max(id) FROM mench.interactions))");
+    const home = Number((await q('SELECT id FROM mench.active_entities ORDER BY id LIMIT 1'))[0].id), add = async (type, o) => Number((await q('SELECT mench.append($1, $1, $2, p_entity_in => $3, p_entity_out => $4, p_intent_in => $5, p_intent_out => $6, p_value => $7) AS id', [home, type, o.ui ?? null, o.uo ?? null, o.pi ?? null, o.po ?? null, o.v ?? null]))[0].id);
+    const U = {}; for (const h of ['Unassigned', 'Loops', 'LoopRun', 'LoopViewKinds', 'LoopFound', 'Elsewhere']) U[h] = await add(ENTITY, { v: '@' + h + '\nx\n' + h }); await add(INCLUDE, { ui: U.LoopViewKinds, uo: U.LoopFound });
+    const loop = async (tag, ...of) => { const p = await add(INTENT, { v: '#' + tag + '\nA loop' }); for (const u of of) await add(MENTION, { ui: u, pi: p }); return p; }, keeps = await loop('KeepsIt', U.Unassigned, U.Loops), also = await loop('KeepsItToo', U.Unassigned, U.Loops), other = await loop('Other', U.Loops), plain = await loop('NoLoop', U.Unassigned);
+    const a = make({ q, pool, pub: { Say }, pms: {}, spacesApp: {}, tasks: {}, portfolio: { parked: async () => null, keepersOf: async () => [10] }, born: { idsOf: async () => ({ unassigned: U.Unassigned, loops: U.Loops }), idOf: async (q, h) => U[h] || 0 }, bosses: async () => [], can: async () => false }), said = async () => (await a.page(ME)).checked, at = async id => (await q('SELECT time FROM mench.interactions WHERE id = $1', [id]))[0].time;
+    const ran = (p, as) => add(LISTED_INTENT, { uo: as, po: p }); assert.strictEqual(await said(), undefined); await ran(other, U.LoopRun); await ran(plain, U.LoopRun); await ran(keeps, U.Elsewhere); assert.strictEqual(await said(), undefined);
+    const first = await ran(keeps, U.LoopRun); await ran(other, U.LoopFound); assert.deepStrictEqual(await said(), await at(first)); const last = await ran(also, U.LoopFound); assert.deepStrictEqual(await said(), await at(last));
+  } finally { await pool.end(); }
+});
+
 Promise.all(waiting).then(() => console.log('unassign: ' + passed + ' passed'));
