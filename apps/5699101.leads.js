@@ -8,7 +8,9 @@
                      (@LeadNextStep) and how they came in (@LeadSource). So a form or an AI model that writes such an intent has made a lead, and what is said of one is a reply to it
      how to reach    an email address and a phone number are no words of the intent. No list, History, download or AI model is told them. Whoever reads the lead is, signed in on the site
      what they are   the name in the title and the one that is said of the entity are one: the one that was written later counts, whichever was changed by hand
-     how it stands   the list it was put on last, one of @LeadStages; on none of them it is new. Once won, the entity stands under what they became, and in that tab of People
+     how it stands   the list it was put on last, one of those under @LeadStages; on none of them it is on the first. Once it is on @LeadWon, the entity stands under what they became, and in that tab of People. Nothing is to be
+                     won any more on that one, on @LeadNotNow, and on whatever stands under that one too; on every other stage a lead is still to be won
+     what there is   the kinds and the stages are what stands in these two lists, in their order (ways). The code names the ones something follows from, and any other that is placed there is chosen, counted and filtered by alike
      one of each     somebody who is there already in that space, by the same email address, phone number or web page, or by the same name and place where one of the two has none of those, is left as they
                      are: a list brought in twice adds nobody twice
      who finds them  agents, and any AI model an intent asks: whom they found waits for a yes (apps/5699101.found.js). And whoever sends a page of the space themselves (apps/5699101.pages.js)
@@ -19,11 +21,11 @@
 const mench = require('../interactions'), spaces = require('../spaces'), sitekey = require('../sitekey'), often = require('../often'), together = require('../together'), zones = require('../zones');
 const Sx = require('../say');
 const { dayOf } = require('./20144');
-const { MENTION, INCLUDE, INTENT, LISTED_INTENT: LISTED, INCLUDES_ANY } = require('../ids'), who = require('./5699101.who'), { made } = require('../memory'), { UNDER } = require('../listorder');
+const { MENTION, INCLUDE, INTENT, LISTED_INTENT: LISTED, INCLUDES_ANY } = require('../ids'), who = require('./5699101.who'), { made } = require('../memory'), { UNDER } = require('../listorder'), entities = require('../entities');
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^[@#]/, '').trim(), one = s => String(s ?? '').replace(/\u0000/g, '').replace(/\s+/g, ' ').trim();
 
-// what the code calls each thing, and the handle it was born with
-const KINDS = ['TeamUsers', 'HomeOwners', 'Guests'], STAGES = { new: 'LeadNew', contacted: 'LeadContacted', talks: 'LeadInConversation', won: 'LeadWon', lost: 'LeadNotNow' }, OPENS = ['new', 'contacted', 'talks'];
+// what the code calls the kinds and the stages it knows, and the handle each was born with (the menus of this app): another one is called by its number
+const { LeadKinds: { _: k_, '': ALL_KINDS, ...KIND }, LeadStages: { _: s_, ...STAGES } } = require('./5699101.menus'), KINDS = Object.keys(KIND);
 const FIELDS = { place: 'LeadPlace', link: 'LeadLink', next: 'LeadNextStep', from: 'LeadSource' }, APART = ['Skill', 'Loops', 'AppPage'];      // (a skill, a loop or a page that speaks of leads is none)
 const HEARS = { yes: 'GuestSaidYes', stop: 'GuestSaidStop' };      // whether a guest wants to hear from the space
 const BORN = ['Leads', 'LeadsFound', 'LeadEmail', 'LeadPhone', 'PMSConnections', ...KINDS, ...Object.values(STAGES), ...Object.values(FIELDS), ...Object.values(who.ALL), ...Object.values(HEARS)];
@@ -70,10 +72,16 @@ module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], rem
   const signedIn = me => { if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
   // every entity a lead is written with, by the handle it was born with: its number, and what it goes by today. Null until Mench holds them all
   let names = null;
+  // what a lead can be and how it can stand: what is in the two lists on Mench, in their order, as [its number, what the code calls it]. `over`: the stages on which nothing is to be won any more
+  const ways = of => made('what a lead can be, and how it can stand', async () => {
+    const list = async (handle, own, not = 0) => { const key = new Map(Object.entries(own).map(([k, b]) => [of(b), k])), kids = ((await entities.tree(q, handle)) || { kids: [] }).kids.map(x => N(x.id)).filter(id => id !== not); return (kids.length ? kids : [...key.keys()]).map(id => /** @type {[number, string]} */ ([id, key.get(id) || String(id)])); };
+    const stages = await list('LeadStages', STAGES), key = new Map(stages), under = await entities.under(q, of(STAGES.lost)); return { kinds: await list('LeadKinds', KIND, N(await born.idOf(q, ALL_KINDS)) || -1), stages, over: new Set(['won', 'lost', ...under.map(x => key.get(N(x.id))).filter(Boolean)]) };
+  });
   async function ids() {
-    const t = await born.idsOf(q, [...BORN, ...APART, 'GenieUserActivated']), of = b => N(t[b.toLowerCase()]); if (BORN.some(b => !of(b))) return null;
-    if (!names || now() - names.at > 60000) names = { at: now(), of: new Map((await mench.entities(q, { id: BORN.map(of) }, 'id, handle')).map(u => [N(u.id), u.handle])) };
-    return { of, at: Object.fromEntries(BORN.map(b => [b, names.of.get(of(b))])), apart: APART.map(of).filter(Boolean), stages: new Map(Object.entries(STAGES).map(([k, b]) => [of(b), k])), kinds: new Map(KINDS.map(b => [of(b), b])), fields: new Map(Object.entries(FIELDS).map(([k, b]) => [of(b), k])), hears: new Map(Object.entries(HEARS).map(([k, b]) => [of(b), k])) };
+    const t = await born.idsOf(q, [...BORN, ...APART, 'GenieUserActivated']), is = b => N(t[b.toLowerCase()]); if (BORN.some(b => !is(b))) return null; const w = await ways(is), all = [...w.kinds, ...w.stages], more = new Map(all.map(([id, k]) => [k, id])), of = b => is(b) || more.get(b) || 0;
+    if (!names || now() - names.at > 60000 || !all.every(([id]) => names.of.has(id))) names = { at: now(), of: new Map((await mench.entities(q, { id: [...BORN.map(of), ...all.map(x => x[0])] }, 'id, handle')).map(u => [N(u.id), u.handle])) };
+    return { of, at: Object.fromEntries([...BORN, ...w.kinds.map(x => x[1])].map(b => [b, names.of.get(of(b))])), apart: APART.map(of).filter(Boolean), stages: new Map(w.stages), kinds: new Map(w.kinds), fields: new Map(Object.entries(FIELDS).map(([k, b]) => [of(b), k])), hears: new Map(Object.entries(HEARS).map(([k, b]) => [of(b), k])),
+      first: (w.stages.find(x => !w.over.has(x[1])) || ['', 'new'])[1], open: x => !w.over.has(x.stage), kind: v => (w.kinds.find(x => low(x[1]) === low(v)) || [])[1] || '', stage: v => (w.stages.find(x => x[1] === String(v)) || [0])[0] };
   }
   const changed = () => kept.clear();
   /** Whom this lead is about, as they are known now: { id: its intent, who, kind, stage }. Written where nobody was yet */
@@ -87,7 +95,7 @@ module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], rem
     const had = kept.get(me.id); if (had && !fresh && now() - had.at < HOLDS) return had.list;
     const may = reads(me), rows = await mench.intents(q, { with: { c: 'id' }, body: mench.SOME, if: `p.id IN (SELECT o.intent_in FROM mench.active_links o WHERE o.entity_type = ${MENTION} AND o.entity_in = :leads AND o.entity_out IS NULL AND o.intent_out IS NULL) AND ${may.sql}
       AND NOT EXISTS (SELECT 1 FROM mench.active_links a WHERE a.intent_in = p.id AND a.entity_in = ANY(:apart::bigint[]) AND a.entity_out IS NULL AND a.intent_out IS NULL)`, given: { leads: t.of('Leads'), apart: t.apart, ...may.given } }, 'p.id, p.version, p.hashtag, p.body, p.entity_creator AS creator, c.time', 'p.id DESC');
-    const by = new Map(rows.map(r => [N(r.id), { id: N(r.id), h: r.hashtag, by: N(r.creator), time: new Date(r.time).toISOString(), ...saidIn(r.body), kind: '', stage: 'new', spaces: [], who: 0, version: N(r.version) }])), some = [...by.keys()], reach = !me.viaKey && !me.viaLoop;
+    const by = new Map(rows.map(r => [N(r.id), { id: N(r.id), h: r.hashtag, by: N(r.creator), time: new Date(r.time).toISOString(), ...saidIn(r.body), kind: '', stage: t.first, spaces: [], who: 0, version: N(r.version) }])), some = [...by.keys()], reach = !me.viaKey && !me.viaLoop;
     for (const l of some.length ? await mench.links(q, { intent_in: some, entity_type: [MENTION, INCLUDES_ANY], entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_in, l.entity_type AS type, l.value', 'l.id') : []) {
       const x = by.get(N(l.intent_in)), e = N(l.entity_in), v = one(l.value); if (N(l.type) === INCLUDES_ANY) x.spaces.push(e); else if (t.kinds.has(e)) x.kind = x.kind || t.kinds.get(e); else if (t.fields.has(e) && v) x[t.fields.get(e)] = v; }
     for (const l of some.length ? await mench.links(q, { with: { c: 'id' }, intent_in: some, entity_type: LISTED, entity_out: [t.of('Leads'), ...t.stages.keys(), ...t.hears.keys()] }, 'l.id, l.intent_in, l.entity_in, l.entity_out, l.value, c.time', 'l.id') : []) {
@@ -103,16 +111,16 @@ module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], rem
   /** GET /api/people/leads?q=&kind=&stage=&skip=: the leads of a member. `stage`: one of them, `open` (the ones still to be won, which it begins with) or `all`. Whose next step is due go first; the others the newest first */
   async function page(me, query = {}) {
     if (!me) return { signin: true }; const t = await ids(); if (!t) return { ok: true, ready: false };
-    const all = await load(me, t), words = asked(query.q), those = words.length ? all.filter(x => words.every(w => hay(x).includes(w))) : all, want = STAGES[query.stage] || query.stage === 'all' ? query.stage : 'open', kind = KINDS.find(k => low(k) === low(query.kind)) || '';
-    const stands = x => want === 'all' || (want === 'open' ? OPENS.includes(x.stage) : x.stage === want), kinds = Object.fromEntries(KINDS.map(k => [k, 0])), stages = { open: 0, all: 0, ...Object.fromEntries(Object.keys(STAGES).map(k => [k, 0])) }, list = [];
-    for (const x of those) { const k = !kind || x.kind === kind, s = stands(x); if (s) kinds[x.kind]++; if (k) { stages.all++; stages[x.stage]++; if (OPENS.includes(x.stage)) stages.open++; } if (k && s) list.push(x); }
-    const today = zones.dayIn((await zones.now(q)).of(0)), due = x => !!x.next && x.next <= today && OPENS.includes(x.stage); list.sort((a, b) => due(b) - due(a) || (due(a) ? a.next.localeCompare(b.next) : b.id - a.id));
+    const all = await load(me, t), words = asked(query.q), those = words.length ? all.filter(x => words.every(w => hay(x).includes(w))) : all, want = t.stage(query.stage) || query.stage === 'all' ? query.stage : 'open', kind = t.kind(query.kind);
+    const stands = x => want === 'all' || (want === 'open' ? t.open(x) : x.stage === want), kinds = Object.fromEntries([...t.kinds.values()].map(k => [k, 0])), stages = { open: 0, all: 0, ...Object.fromEntries([...t.stages.values()].map(k => [k, 0])) }, list = [];
+    for (const x of those) { const k = !kind || x.kind === kind, s = stands(x); if (s) kinds[x.kind]++; if (k) { stages.all++; stages[x.stage]++; if (t.open(x)) stages.open++; } if (k && s) list.push(x); }
+    const today = zones.dayIn((await zones.now(q)).of(0)), due = x => !!x.next && x.next <= today && t.open(x); list.sort((a, b) => due(b) - due(a) || (due(a) ? a.next.localeCompare(b.next) : b.id - a.id));
     const skip = Math.max(0, N(query.skip) || 0), rows = list.slice(skip, skip + MOST.shown); await named(rows);
-    return { ok: true, ready: true, rows: rows.map(x => ({ ...shown(x), due: due(x) || undefined })), total: list.length, more: list.length > skip + rows.length, kinds, stages, open: those.filter(x => OPENS.includes(x.stage)).length, any: all.length > 0,
+    return { ok: true, ready: true, rows: rows.map(x => ({ ...shown(x), due: due(x) || undefined })), total: list.length, more: list.length > skip + rows.length, kinds, stages, open: those.filter(t.open).length, any: all.length > 0,
       ...(skip ? {} : { runs: (await mine(me)).some(s => s.runs && !s.archived) || undefined, found: await found.waiting(me), agents: (await agents().catch(() => [])).map(a => card(a, t)) }) };
   }
   /** how many are still to be won, of those a search finds: the number beside the tab (page() says it too, as `open`) */
-  async function count(me, text = '') { const t = me ? await ids() : null; if (!t) return null; const words = asked(text); return (await load(me, t)).filter(x => OPENS.includes(x.stage) && words.every(w => hay(x).includes(w))).length; }
+  async function count(me, text = '') { const t = me ? await ids() : null; if (!t) return null; const words = asked(text); return (await load(me, t)).filter(x => t.open(x) && words.every(w => hay(x).includes(w))).length; }
 
   // The spaces somebody may keep a lead to: the ones they open. Offered first is the one their last lead is kept to, else the one most of their homes came in for
   async function places(me) {
@@ -159,7 +167,7 @@ module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], rem
     if (some.length && !adds(me.id, () => MOST.hour, some.length)) throw new pub.Say(Sx('SayThatIsALotOfLeadsInOneHourTryAgainALittleLat3w1s', "That is a lot of {leads} in one hour. Try again a little later"));
     for (let i = 0; i < some.length; i += 25) await together(pool, async run => { for (const s of some.slice(i, i + 25)) {      // (a few in one change, so that nobody else who writes waits long)
       const done = await pub.writeOne(run, { site, me: { id: me.id, handle: me.handle }, text: textOf(s.f, { kind, from, at: t.at, keeps }), language: 'en', closed: true }); s.x.h = done.hashtag; made.push(done.hashtag);
-      if (!s.who) await about(run, site.id, me.id, t, { id: done.id, who: 0, kind, stage: 'new' }, s.f); else { await who.told(run, site.id, me.id, t, s.who); await mench.write(run, site.id, me.id, LISTED, { entity_in: s.who, entity_out: t.of('Leads'), intent_in: done.id }); } } });      // (whom an agent found is somebody already)
+      if (!s.who) await about(run, site.id, me.id, t, { id: done.id, who: 0, kind, stage: t.first }, s.f); else { await who.told(run, site.id, me.id, t, s.who); await mench.write(run, site.id, me.id, LISTED, { entity_in: s.who, entity_out: t.of('Leads'), intent_in: done.id }); } } });      // (whom an agent found is somebody already)
     changed(); return { made, had, left, notes, lead: (some[0] || {}).x || last };
   }
 
@@ -171,11 +179,11 @@ module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], rem
     if (got.had) {
       await named([x]); const { f } = read(values), more = k => (!x[k] && f[k] ? f[k] : ''), said = [again, linesOf(values.details).join('\n'), more('phone') && Sx('SayLeftAPhoneNumberToo', "Left a phone number too"), more('email') && Sx('SayLeftAnEmailAddressToo', "Left an email address too")].filter(Boolean);
       if (day || more('phone') || more('email')) await act(site, me, { do: 'change', lead: x.h, kind: x.kind, values: { name: x.title, place: x.place || f.place, link: x.link || f.link, email: x.email || f.email, phone: x.phone || f.phone, details: x.details, next: day || x.next } });
-      if (x.stage === 'lost' && !(hears && hears.k === 'stop')) await act(site, me, { do: 'stage', leads: [x.h], stage: 'new' });
+      if (!t.open(x) && x.stage !== 'won' && !(hears && hears.k === 'stop')) await act(site, me, { do: 'stage', leads: [x.h], stage: t.first });
       if (said.length) { const p = await spaces.now(), keeps = x.spaces.map(id => ';@' + ((p.byId.get(id) || {}).handle || (id === N(me.id) ? me.handle : id))); await pub.writeOne(q, { site, me: { id: me.id, handle: me.handle }, text: [...said, '+#' + x.h, ...keeps].join('\n'), language: 'en', closed: true }); }
     }
     if (hears && HEARS[hears.k] && !(x.hears && x.hears.k === hears.k && x.hears.words === hears.words)) await together(pool, run => mench.write(run, site.id, me.id, LISTED, { entity_in: x.spaces[0] || N(me.id), entity_out: t.of(HEARS[hears.k]), intent_in: x.id, value: one(hears.words).slice(0, 500) || undefined, replaces: (x.hears || {}).link || undefined }));
-    if (hears && hears.k === 'stop' && x.kind === 'Guests' && OPENS.includes(x.stage)) await act(site, me, { do: 'stage', leads: [x.h], stage: 'lost' });      // (there is nothing to win of a guest who wants no offers, until they say otherwise)
+    if (hears && hears.k === 'stop' && x.kind === 'Guests' && t.open(x)) await act(site, me, { do: 'stage', leads: [x.h], stage: 'lost' });      // (there is nothing to win of a guest who wants no offers, until they say otherwise)
     changed(); return { h: x.h, name: x.title, had: got.had > 0, heard: (x.hears || {}).k || '' };
   }
 
@@ -206,7 +214,7 @@ module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], rem
       { do: 'remove', leads, confirmed } */
   async function act(site, me, body = {}) {
     signedIn(me); const t = await ids(); if (!t) throw new pub.Say(Sx('SayLeadsAreNotReadyOnThisSiteYetTryAgainInAMinu7xtu', "{Leads} are not ready on this {site} yet. Try again in a minute"));
-    const does = String(body.do || ''), kind = KINDS.find(k => low(k) === low(body.kind)), needsKind = () => { if (!kind) throw new pub.Say(Sx('SayChooseWhatTheyWouldBe', "Choose what they would be")); };
+    const does = String(body.do || ''), kind = t.kind(body.kind), needsKind = () => { if (!kind) throw new pub.Say(Sx('SayChooseWhatTheyWouldBe', "Choose what they would be")); };
     if (does === 'add') { needsKind(); const got = await bring(site, me, t, { space: body.space, kind, rows: [{ n: 1, values: body.values }], from: Sx('SayAddedByHand', "Added by hand"), strict: true }); log('[leads] member ' + me.id + (got.made.length ? ' added one' : ' typed one that is there')); return { ok: true, made: got.made.length, lead: got.lead.h, name: got.lead.title }; }
     if (does === 'import') {
       needsKind(); const rows = (Array.isArray(body.rows) ? body.rows : []).slice(0, MOST.rows).map(r => ({ n: N(r && r.n) || 0, values: (r && r.values) || {} })); if (!rows.length) throw new pub.Say(Sx('SayThereIsNobodyInThatList', "There is nobody in that list"));
@@ -227,9 +235,9 @@ module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], rem
     }
     const some = [...new Set([].concat(body.leads || []).map(low))].slice(0, MOST.list).map(of).filter(Boolean); if (['stage', 'remove'].includes(does) && !some.length) throw gone();
     if (does === 'stage') {      // whoever reads a lead says how it stands
-      const to = STAGES[body.stage]; if (!to) throw new pub.Say(Sx('SayChooseHowItStands', "Choose how it stands")); const [u] = body.became && some.length === 1 ? await mench.entities(q, { named: low(body.became) }, 'id') : [], as = x => (u && N(u.id) !== x.who ? N(u.id) : 0), turn = some.filter(x => x.stage !== body.stage || (u && ![x.became, x.who].includes(N(u.id))));      // (as: an account they had already, which is somebody else on Mench)
+      const to = t.stage(body.stage); if (!to) throw new pub.Say(Sx('SayChooseHowItStands', "Choose how it stands")); const [u] = body.became && some.length === 1 ? await mench.entities(q, { named: low(body.became) }, 'id') : [], as = x => (u && N(u.id) !== x.who ? N(u.id) : 0), turn = some.filter(x => x.stage !== body.stage || (u && ![x.became, x.who].includes(N(u.id))));      // (as: an account they had already, which is somebody else on Mench)
       if (body.stage === 'won') await named(turn);
-      for (let i = 0; i < turn.length; i += 200) await together(pool, async run => { const some = turn.slice(i, i + 200); await mench.writeAll(run, site.id, me.id, some.map(x => ({ type: LISTED, entity_in: me.id, entity_out: t.of(to), intent_in: x.id, intent_out: x.id, value: as(x) ? '@' + as(x) : undefined, replaces: x.stood || undefined })));
+      for (let i = 0; i < turn.length; i += 200) await together(pool, async run => { const some = turn.slice(i, i + 200); await mench.writeAll(run, site.id, me.id, some.map(x => ({ type: LISTED, entity_in: me.id, entity_out: to, intent_in: x.id, intent_out: x.id, value: as(x) ? '@' + as(x) : undefined, replaces: x.stood || undefined })));
         for (const x of some) if ([x.stage, body.stage].includes('won')) await about(run, site.id, me.id, t, { ...x, stage: as(x) ? '' : body.stage }, { ...x, name: x.title }); });
       changed(); log('[leads] member ' + me.id + ' put ' + turn.length + ' on ' + body.stage); return { ok: true, changed: turn.length, stage: body.stage };
     }
@@ -241,6 +249,6 @@ module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], rem
     }
     throw new pub.Say(Sx('SayUnknownAction', "Unknown action"));
   }
-  return { page: (me, query = {}) => (query.view === 'form' ? form(me) : query.lead ? whole(me, query.lead) : query.agent ? agent(me, query.agent) : query.found ? found.rows(me, query.found) : page(me, query)), act, count, found, arrive, listeners, won, whom, joined, settle };
+  return { page: (me, query = {}) => (query.view === 'form' ? form(me) : query.lead ? whole(me, query.lead) : query.agent ? agent(me, query.agent) : query.found ? found.rows(me, query.found) : page(me, query)), act, count, found, arrive, listeners, won, whom, joined, settle, kindOf: async id => { const t = await ids(); return (t && t.kinds.get(N(id))) || ''; } };
 };
 require('../numbers').live(module.exports, { read, titleOf, textOf, saidIn, finder, STAGES, KINDS, HEARS });

@@ -6,6 +6,10 @@
      @Earn        whoever has a home sees what homes like it earned with that space, and leaves a way to reach them     as a homeowner
      @GuestList   a guest says yes to hearing from that space, so that it may write to them                             as a guest
 
+     what each asks   is a tree of intents that references @Start and the page (apps/5699101.forms.js, apps/6016312.trees.js): each step a question, in its own words and its place. One the code knows nothing of is asked like the
+                  rest, and its answer stands under its question in the details of the lead. Where there is no such tree the page asks in the site's own words
+     as what      the link that places a page under @LeadPages says which kind of lead comes in by it, as @LeadAgents does of an agent
+
      turned on    by an Include from the page to the space, written by whoever runs it. Its value is what they want it to say over the form. Without one the page opens nothing
      opened       at the page's address on the site of the space, or of the nearest space above it that has one; behind it stands the space, where that site is not its own. It shows the name and the picture of the space and what
                   they wrote, and nothing else of it
@@ -18,19 +22,19 @@
    Somebody who tries often is not listened to for an hour. What stands in a field that nobody sees was written by a program: it is thanked, and kept nowhere. */
 const mench = require('../interactions'), spaces = require('../spaces'), often = require('../often'), together = require('../together'), zones = require('../zones'), sitekey = require('../sitekey');
 const Sx = require('../say');
-const { INCLUDE } = require('../ids'), { like, cities, table } = require('./5699101.earns');
+const { INCLUDE } = require('../ids'), { made } = require('../memory'), { like, cities, table } = require('./5699101.earns');
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^[@#]/, '').trim(), one = (s, most = MOST.name) => String(s ?? '').replace(/\u0000/g, '').replace(/\s+/g, ' ').trim().slice(0, most);
-/** what the code calls each page → the handle it was born with, and what somebody who sends it would be */
+/** what the code calls each page → the handle it was born with, and what somebody who sends it would be where the link that places it under @LeadPages does not say so (`would`) */
 const PAGES = { join: ['Join', 'TeamUsers'], earn: ['Earn', 'HomeOwners'], guestlist: ['GuestList', 'Guests'] };
 const MOST = require('../numbers')({ sent: 'SentFromOneAddressAnHour', page: 'SentThroughOnePageAnHour', seen: 'EstimatesAnHour', text: 'CharactersInAnImportedField', name: 'CharactersInAName', says: 'CharactersInADescription' }), SOON = 2000;
 const keyOf = v => Object.keys(PAGES).find(k => k === low(v) || low(PAGES[k][0]) === low(v)) || '';
 /** a sum as it is said to whoever asked: CA$2,900 */
 const money = (v, cur) => { try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(v); } catch (e) { return N(v).toLocaleString('en-US') + ' ' + cur; } };
 
-/* `leads`, `earns`: what comes in, and what homes earned; `homes(me)`: the homes a member looks after; `memberAs(id)`: a member as the server knows them; `siteOf(id)`: the site an entity is, with its address, or null; `pathOf(handle)`:
+/* `leads`, `earns`: what comes in, and what homes earned; `forms`: what each page asks, as Mench says it (apps/6016312.trees.js); `homes(me)`: the homes a member looks after; `memberAs(id)`: a member as the server knows them; `siteOf(id)`: the site an entity is, with its address, or null; `pathOf(handle)`:
    the address of an app; `as(app, work)`: what is written meanwhile is written by that app; `tell(what)`: a lead came in, for one of those who answer for the space; `mail(to, { subject, text, link, site })`: an email to whoever
    put themselves on a list, with the way off it */
-module.exports = ({ q, pool, pub, born, leads, earns, homes = async () => [], memberAs, siteOf, pathOf, as = (app, work) => work(), tell = () => {}, mail = async () => {}, now = Date.now, log = () => {} }) => {
+module.exports = ({ q, pool, pub, born, leads, earns, forms = { anybody: async () => undefined }, homes = async () => [], memberAs, siteOf, pathOf, as = (app, work) => work(), tell = () => {}, mail = async () => {}, now = Date.now, log = () => {} }) => {
   const sends = often(() => MOST.sent, { now }), through = often(() => MOST.page, { now }), sees = often(() => MOST.seen, { now });
   const shut = () => new pub.Say(Sx('SayThisPageIsNotOpen', "This page is not open")), tooMany = () => new pub.Say(Sx('SayThatIsALotInOneHourTryAgainALittleLater3xb3', "That is a lot in one hour. Try again a little later"));
   const ids = async () => { const t = await born.idsOf(q, [...Object.values(PAGES).map(p => p[0]), 'PMSAddress', 'Leads']), out = { address: N(t.pmsaddress) || 0, leads: N(t.leads) || 0, of: {} }; for (const [k, [b]] of Object.entries(PAGES)) out.of[k] = N(t[b.toLowerCase()]) || 0; return out; };
@@ -51,6 +55,17 @@ module.exports = ({ q, pool, pub, born, leads, earns, homes = async () => [], me
   async function siteFor(p, s) { for (let t = s; t; t = p.byId.get(t.up)) { const own = t.site ? await siteOf(t.id) : null; if (own && own.host) return own; } return null; }
   /** the address of a page of a space, for whoever gives it to somebody: superhost.example/join, or mench.com/join/@Space */
   async function addressOf(p, s, k, site) { const at = await siteFor(p, s) || site; return 'https://' + at.host + await pathOf(PAGES[k][0], N(at.id) === s.id ? '' : '/@' + s.handle); }
+  /** what this page asks, or undefined where no tree says so; and as what somebody who sends it comes in @param {string} k */
+  const asked = k => forms.anybody(PAGES[k][0]).catch(() => undefined);
+  const would = k => made('as what somebody who sends the page ' + k + ' comes in', async () => {
+    const t = await ids(), list = N(await born.idOf(q, 'LeadPages')) || 0, [l] = list && t.of[k] ? await mench.links(q, { entity_in: list, entity_out: t.of[k], entity_type: INCLUDE, alone: true }, 'l.value', 'l.id DESC', 1) : [], id = N((/^@(\d+)/.exec((l || {}).value || '') || [])[1]); return (id && await leads.kindOf(id)) || PAGES[k][1];
+  });
+  // what was answered to the questions the code knows nothing of, each under its question; and the first that has to be answered and was not
+  function others(tree, more) {
+    const by = new Map((Array.isArray(more) ? more : []).slice(0, 60).map(x => [low(x && x.h), [].concat((x && x.v) ?? []).slice(0, 60).map(v => one(v, MOST.text)).filter(Boolean).join(', ')])), lines = [];
+    for (const s of tree ? tree.steps : []) { if (s.part) continue; const v = by.get(low(s.h)) || ''; if (s.need && !v) throw new pub.Say(Sx('SayAnswerThisOneToo72ch', "Answer this one too: {}", s.t)); if (v) lines.push(s.t + (/[?!.:]$/.test(s.t) ? ' ' : ': ') + v); }
+    return lines;
+  }
   const postal = async id => { const t = await ids(), [l] = t.address ? await mench.links(q, { entity_in: t.address, entity_out: id, entity_type: INCLUDE, alone: true, value: mench.SOME }, 'l.id, l.value', 'l.id DESC', 1) : []; return l ? { link: N(l.id), text: one(l.value) } : null; };
   // what a guest says yes to. It is shown to them in these words, and kept in them
   const yesTo = s => Sx('SayYesMayEmailMeOffersForStaysInItsHomesICanSto5pg1', "Yes, {} may email me offers for stays in its homes. I can stop at any time.", s.name);
@@ -64,7 +79,7 @@ module.exports = ({ q, pool, pub, born, leads, earns, homes = async () => [], me
   /** GET /api/leadpage?of=&space=: what a page shows whoever opens it, with an account or without one */
   async function page(site, query = {}) {
     const x = await find(site, query); if (!x) return { ok: false, error: Sx('SayThisPageIsNotOpen', "This page is not open") }; const { p, s, k } = x, at = await siteFor(p, s), list = k === 'earn' ? await homesOf(x.me, p, s).catch(() => null) : null, where = k === 'guestlist' ? await postal(s.id) : null;
-    return { ok: true, of: k, space: { h: s.handle, name: s.name, cover: s.cover || '', home: at ? 'https://' + at.host : '' }, says: x.on.says, policy: await born.tagOf(q, 'PrivacyPolicy').catch(() => ''), ...(k === 'earn' ? { cities: cities(list || []), wait: !list || undefined } : {}), ...(k === 'guestlist' ? { yes: yesTo(s), address: where ? where.text : '' } : {}) };
+    return { ok: true, of: k, asks: await asked(k), space: { h: s.handle, name: s.name, cover: s.cover || '', home: at ? 'https://' + at.host : '' }, says: x.on.says, policy: await born.tagOf(q, 'PrivacyPolicy').catch(() => ''), ...(k === 'earn' ? { cities: cities(list || []), wait: !list || undefined } : {}), ...(k === 'guestlist' ? { yes: yesTo(s), address: where ? where.text : '' } : {}) };
   }
 
   // what a page says of itself to a visitor (the page itself says the same: apps/5699101.page.pages.js)
@@ -94,7 +109,7 @@ module.exports = ({ q, pool, pub, born, leads, earns, homes = async () => [], me
       [x.s.name, where && where.text].filter(Boolean).join('\n')].join('\n\n') });
   }
 
-  /** POST /api/leadpage: { of, space, do: 'see', city, beds } what homes like one earned; { …, values: { name, email, phone, place, details }, days, city, beds, yes } what somebody sends; { …, do: 'stop', email } no more offers.
+  /** POST /api/leadpage: { of, space, do: 'see', city, beds } what homes like one earned; { …, values: { name, email, phone, place, details }, days, city, beds, yes, more: [{ h: a question of the page, v: what was answered }] } what somebody sends; { …, do: 'stop', email } no more offers.
       `from`: the address it came from */
   async function send(site, body = {}, from = '') {
     const x = await find(site, body); if (!x) throw shut(); const { k, s, p, me } = x, v = body.values && typeof body.values === 'object' ? body.values : {}, asks = k === 'earn' ? typed(body) : null;
@@ -104,17 +119,18 @@ module.exports = ({ q, pool, pub, born, leads, earns, homes = async () => [], me
     }
     if (one(body.website)) return { ok: true, sent: true };
     if (!sends(from) || !through(s.id)) throw tooMany();
-    const day = zones.dayIn((await zones.now(q)).of(s.id)), named = await nameOf((await ids()).of[k]) || PAGES[k][0], written = work => as(PAGES[k][0], work), bring = more => written(() => leads.arrive(site, me, { space: s.handle, kind: PAGES[k][1], from: named, ...more }));
+    const day = zones.dayIn((await zones.now(q)).of(s.id)), named = await nameOf((await ids()).of[k]) || PAGES[k][0], written = work => as(PAGES[k][0], work), kind = await would(k), bring = more => written(() => leads.arrive(site, me, { space: s.handle, kind, from: named, ...more }));
     if (body.do === 'stop') {
       const email = k === 'guestlist' ? sitekey.email(one(body.email, 254)) : ''; if (!email) throw new pub.Say(Sx('SayWriteYourEmailAddress', "Write your email address")); const says = Sx('SayAskedToGetNoMoreOffers', "Asked to get no more offers");
       await bring({ values: { email, details: says }, hears: { k: 'stop', words: says } });
       log('[pages] somebody asked @' + s.handle + ' for no more offers'); return { ok: true, stopped: true };
     }
-    const values = { name: one(v.name), email: one(v.email, 254), phone: one(v.phone, 60), place: one(v.place) }, words = String(v.details || '').slice(0, MOST.text), says = []; let hears = null;
+    const values = { name: one(v.name), email: one(v.email, 254), phone: one(v.phone, 60), place: one(v.place) }, words = String(v.details || '').slice(0, MOST.text), says = [], tree = await asked(k); let hears = null;
     if (!values.name) throw new pub.Say(Sx('SayWriteYourName', "Write your name")); if (!values.email && !values.phone) throw new pub.Say(Sx('SayWriteYourPhoneNumberOrYourEmailAddress', "Write your phone number or your email address"));
     if (k === 'join') { const days = (Array.isArray(body.days) ? body.days : []).map(d => one(d, 20)).filter(Boolean).slice(0, 7); if (days.length) says.push(Sx('SayCanWorkOn3a0l', "Can work on {}", days.join(', '))); }
     if (k === 'earn' && asks.city) { const list = await homesOf(me, p, s).catch(() => null); says.push(worked(list && like(list, asks.city, asks.beds), asks.city, asks.beds)); if (!values.place) values.place = asks.city; }
     if (k === 'guestlist') { if (!values.email) throw new pub.Say(Sx('SayWriteYourEmailAddress', "Write your email address")); if (body.yes !== true) throw new pub.Say(Sx('SayTickThatMayWriteToYou5bos', "Tick that {} may write to you", s.name)); hears = { k: 'yes', words: yesTo(s) }; }
+    const empty = (tree ? tree.steps : []).find(x => x.need && ['place', 'details'].some(f => x.part === 'values.' + f && !one(v[f]))); if (empty) throw new pub.Say(Sx('SayAnswerThisOneToo72ch', "Answer this one too: {}", empty.t)); says.push(...others(tree, body.more));
     const got = await bring({ values: { ...values, details: [...says, words].filter(Boolean).join('\n') }, day: k === 'guestlist' && !words.trim() ? '' : day, hears, again: Sx('SaySentAgainThrough22a5', "Sent again, through {}", named) }); log('[pages] @' + s.handle + ': one through ' + k + (got.had ? ', who is there already' : ''));
     await told(x, got).catch(e => log('[pages] nobody was told of it: ' + String(e && e.message).slice(0, 120)));
     if (hears && got.heard !== 'yes') await welcome(x, sitekey.email(values.email), site).catch(e => log('[pages] a guest was not written to: ' + String(e && e.message).replace(/\S+@\S+/g, '…').slice(0, 120)));

@@ -29,6 +29,7 @@
    It is filled in at two places and sent to one: on the page of its app, all of it at once, and walked on Mench, one intent at a time (apps/44328.page.js). There nothing is written while somebody goes through it: at its
    end everything is shown once more, and sent. The page of the app asks in the words of the first of its trees that its reader may read (says), and in the site's own where there is none. */
 const fs = require('fs'), path = require('path'), mench = require('../interactions'), { made } = require('../memory'), ID = require('../ids'), { births } = require('./7748583');
+const entities = require('../entities');
 const N = Number, WAITS = 4000, KINDS = ['text', 'number', 'date', 'url', 'file'];
 const CODED = Object.assign({}, ...fs.readdirSync(__dirname).filter(f => /^\d+\.forms\.js$/.test(f)).map(f => require('./' + f)));
 const spot = at => (Array.isArray(at) ? Object.values(births(at[0])) : KINDS.includes(at) ? [] : [at]);      // the entities and the intents a part of it is told by
@@ -84,12 +85,21 @@ module.exports = ({ q, born, said, byWhom, from = {}, can = {}, wordOf, placeOf 
     }
     return out.length ? out : undefined;
   }
+  /** A form as somebody with no account fills it in, on a page of its app (apps/5699101.pages.js), of the first of its trees that everybody may read: { title, steps: [{ h: its hashtag, t, about, kind, need, part: what of it is sent it answers, '' for one
+      the code knows nothing of, time, options: what is chosen among, by name }] }. undefined where there is none @param {string} key */
+  async function anybody(key) {
+    for (const [root, x] of await look()) if (x.key === key && x.coded) {
+      const f = await said.form(await whose(root, x)); if (!(await said.fills(f, null, true))) continue; const { fields } = bound(f.steps, x.coded.fields, await idOf()), steps = [];
+      for (const s of f.steps) if (!['intro', 'words', 'file', 'counts'].includes(s.kind)) steps.push({ h: s.hashtag, t: s.title, about: s.text || undefined, kind: s.kind, need: s.need, part: fields[s.hashtag] || '', time: s.time, options: s.options ? s.options.map(o => o.title) : s.list ? (await entities.under(q, s.list)).map(u => u.name) : undefined });
+      return { title: f.steps[0].title, steps };
+    }
+  }
   /** GET /api/forms: every form this member may fill in, with the page of its app @param {any} me */
   async function all(me) {
     if (!me) return { signin: true }; const out = [];
     await Promise.all([...await look()].map(async ([root, x]) => { const f = await said.form(await whose(root, x)); if (!(await said.fills(f, me)) || !(await open(x, me))) return; const s = f.steps[0]; out.push({ hashtag: s.hashtag, title: s.title, app: { key: x.app, ...where(x) }, kept: x.kept && x.kept.map(k => k.t), steps: f.steps.length - 1, asks: f.steps.filter(y => y.kind !== 'intro' && y.kind !== 'words').length }); }));
     return { ok: true, forms: out.sort((a, b) => a.app.name.localeCompare(b.app.name) || a.title.localeCompare(b.title)) };
   }
-  return { walk, says, all, look };
+  return { walk, says, anybody, all, look };
 };
 Object.assign(module.exports, { bound, CODED });

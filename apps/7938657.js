@@ -155,7 +155,7 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
   const of = async handle => { const all = await look(), h = low(handle); return all.get(h) || [...all.values()].find(d => low(d.app.handle) === h) || null; };
   // Whoever may read what says the page may open it: its words, or null. One that waits for a yes is its maker's, and theirs who say it
   const opens = async (d, me) => { if (d.waits && !(me && (N(me.id) === d.app.creator || may(me, 'MayPlaceEntities')))) return null; const body = await reads({ id: d.id, body: d.body, creator: d.creator }, me); return body === null || body === undefined ? null : body; };
-  const fills = async (f, me) => !!f && !!f.first && !!me && (await opens(f.first, me)) !== null;      // and whoever may read the first intent of its form may fill it in
+  const fills = async (f, me, anybody = false) => !!f && !!f.first && (!!me || anybody) && (await opens(f.first, me)) !== null;      // and whoever may read the first intent of its form may fill it in; with no account only where its app takes that (`anybody`)
 
   /* ---------- the form ---------- */
   const form = async d => (!d.form ? null : made('the form ' + d.form + ' of the app ' + d.app.id + ', which picks from ' + (d.from ? [...d.from.keys()].join('+') : 'what stands in it'), async () => {

@@ -86,6 +86,8 @@ module.exports = {
     [ID.SETTINGS, ID.NAME_MAX]
   ],
   /** @type {any[][]} */ moved: [
+    // as what whoever sends one of these pages comes in (apps/5699101.pages.js, would)
+    ['LeadPages', 'Join', 1, 1, '@@TeamUsers'], ['LeadPages', 'Earn', 2, 2, '@@HomeOwners'], ['LeadPages', 'GuestList', 3, 3, '@@Guests'],
     // which of them holds where nothing was chosen is a link of its own (entities.js, usual), and no word behind these four any more
     ['TimeRange', 'RangeLast30Days', 4, 4, 'last 30'], ['CalendarDayStartsAt', 'CalendarDayFrom7', 3, 3, '7'], ['CalendarOpensOn', 'CalendarOpensWeek', 2, 2, ''], ['ContextDepth', 'ContextNotes', 2, 2, '24000']
   ],
@@ -120,6 +122,11 @@ module.exports = {
     // how a list that takes long to count is kept (memory.js), and that a list of a page needs no code (apps/31916.js)
     { intent: 'KeepInMemoryWhatEveryPageAsksFor', by: '', was: '`behind: true` hands out what takes long as it was while it is made anew, and `lasts` says how old', now: '`behind: true` hands out what takes long as it was while it is made anew. `long: true` does that only where it did take long, and whatever was made quickly is made again after anything is written: how many a list holds, which is a thousandth of a second here and seconds there. And `lasts` says how old' },
     { intent: 'MakeAMenuAListOfEntities', by: '', was: 'with who may in `mayDo` (`page/managing.js`).', now: 'with who may in `mayDo` (`page/managing.js`).\n7. A list on the page of {an entity} or {an intent} (what stands under it by one type of {link}, what one of its {links} says, or what is of one kind) needs no code: https://mench.com/MakeAListOfAPageWithoutCode.' },
+    // what a lead can be, how it can stand, and what the three pages ask are read from Mench (apps/5699101.leads.js, apps/5699101.pages.js)
+    { handle: 'LeadStages', was: 'How a lead stands, from the day somebody finds it to the day it is won, in this order.', now: 'How {a lead} stands, from the day somebody finds it to the day it is won, in this order. Place another one here, and {a lead} can be on it too. There is nothing more to win on @LeadWon, on @LeadNotNow and on whatever stands under that one as well.' },
+    { handle: 'LeadKinds', was: 'What a lead would be once it is won. People narrows its leads by it.', now: 'What {a lead} would be once it is won. People narrows its {leads} by it. Place another one here, and {a lead} can be that too.' },
+    { handle: 'LeadPages', was: 'The pages a project may have for whoever has no account, in this order. Whoever runs the project turns them on in Leads.', now: 'The pages {a space} may have for whoever has no account, in this order. Whoever runs the {space} turns them on in {Leads}. The {link} from here to each says which kind of {lead} comes in by it, and {a form} that names the page says what it asks.' },
+    { intent: 'KnowEveryGuestAndOwner', was: 'Whoever sends one stands first among your leads, and you are told at once.', now: 'Whoever sends one stands first among your {leads}, and you are told at once. What each page asks is {an intent} for each question: say it in other words, leave one out, or add your own.\n- The stages of {a lead} are yours to change: place another under @LeadStages, such as a visit to the home, and put them in the order you work in.' },
     // a task of each payment somebody disputes at their bank: how Stripe says one stands, what a key needs, and what Payout Monitor does of it (apps/20326.disputes.js)
     { intent: 'KnowWhatOtherServicesMean', by: '', was: 'a license stands: issued, active, valid, current, approved', now: 'a license stands: issued, active, valid, current, approved\na dispute waits for an answer: [warning/appeal] needs response\na dispute is looked at: [warning/appeal] under review\na dispute is won: won, warning closed, prevented\na dispute is lost: lost, charge refunded' },
     { intent: 'ReadThePaymentsOfStripe', was: 'and read on Charges and Refunds, and copy it', now: 'and read on Charges and Refunds and on Disputes, and copy it' },
@@ -171,6 +178,22 @@ module.exports = {
     { key: 'NeverGiveADoorCodeTooEarly', refs: ['GenieRules'], title: 'Never give a door code before the check-in form and the payment are done, or to anyone but the guest who booked.', words: '' },
     { key: 'NeverChargeForAServiceAnimal', refs: ['GenieRules'], title: 'Never charge for a service animal.', words: '' },
     { key: 'NeverCancelOrChangeABooking', refs: ['GenieRules'], title: 'Never cancel, change or confirm a booking.', words: '' },
-    { key: 'SendDangerTo911First', refs: ['GenieRules'], title: 'Smoke, fire, gas or somebody in danger: 911 first, then a person of ours.', words: '' }
+    { key: 'SendDangerTo911First', refs: ['GenieRules'], title: 'Smoke, fire, gas or somebody in danger: 911 first, then a person of ours.', words: '' },
+    // what the three pages ask whoever has no account, a question each (apps/5699101.forms.js): a question several of them ask is one intent
+    { key: 'AskWhoWantsToWorkWithYou', by: '', after: 'WalkMembersThroughAJob', title: 'Join our team', words: 'What @@Join asks whoever would like to work with {a space}.\n\n@@4235\n@@Join', leads: ['WhatIsYourName', 'WhatIsYourPhoneNumber', 'WhatIsYourEmailAddress', 'WhereAreYou', 'WhichDaysCanYouWork', 'WhatHaveYouDoneBefore'] },
+    { key: 'AskWhoseHomeCouldEarn', by: '', after: 'WalkMembersThroughAJob', title: 'What would my home earn?', words: 'What @@Earn asks whoever has a home. The city and the bedrooms are asked first: they say which homes are like it.\n\n@@4235\n@@Earn', leads: ['WhichCityIsYourHomeIn', 'HowManyBedroomsHasYourHome', 'WhatIsYourName', 'WhatIsYourPhoneNumber', 'WhatIsYourEmailAddress', 'WhereIsYourHome', 'WhatShouldWeKnowOfYourHome'] },
+    { key: 'AskWhoWantsOffers', by: '', after: 'WalkMembersThroughAJob', title: 'Book direct next time', words: 'What @@GuestList asks {a guest} who wants to hear from {a space}. Their yes is asked beside it, in words that are kept with it.\n\n@@4235\n@@GuestList', leads: ['WhatIsYourName', 'WhichAddressDoOffersGoTo', 'WhereWouldYouLikeToStay'] },
+    { key: 'WhatIsYourName', title: 'Your name', by: '', words: '\n@@6683\n+@@LeadName\n@@28239' },
+    { key: 'WhatIsYourPhoneNumber', title: 'Phone number', by: '', words: '\n@@6683\n+@@LeadPhone' },
+    { key: 'WhatIsYourEmailAddress', title: 'Email address', by: '', words: '\n@@6683\n+@@LeadEmail' },
+    { key: 'WhereAreYou', title: 'Where are you?', by: '', words: 'The city, or the neighborhood.\n\n@@6683\n+@@LeadPlace' },
+    { key: 'WhichDaysCanYouWork', title: 'Which days can you work?', by: '', words: '\n@@7231\n@@DaysOfTheWeek' },
+    { key: 'WhatHaveYouDoneBefore', title: 'What would you like to do, and what have you done before?', by: '', words: '\n@@6683\n+@@LeadDetails' },
+    { key: 'WhichCityIsYourHomeIn', title: 'Which city is it in?', by: '', words: '\n@@6683\n@@28239' },
+    { key: 'HowManyBedroomsHasYourHome', title: 'Bedrooms', by: '', words: '\n@@31794' },
+    { key: 'WhereIsYourHome', title: 'Where your home is', by: '', words: 'The street and the number, if you like.\n\n@@6683\n+@@LeadPlace' },
+    { key: 'WhatShouldWeKnowOfYourHome', title: 'Anything they should know', by: '', words: '\n@@6683\n+@@LeadDetails' },
+    { key: 'WhichAddressDoOffersGoTo', title: 'Email address', by: '', words: '\n@@6683\n+@@LeadEmail\n@@28239' },
+    { key: 'WhereWouldYouLikeToStay', title: 'Where would you like to stay, and when?', by: '', words: '\n@@6683\n+@@LeadDetails' }
   ]
 };

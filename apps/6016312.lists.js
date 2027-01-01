@@ -48,6 +48,7 @@ module.exports = ({ q, mench, spacesApp, payroll, inventory, reserve, rebook, ca
       Context: { Workspaces: async me => [{ h: me.handle, t: Sx('SayYou', "You") }, ...await projects(me)] },
     },
     can: {
+      Join: async () => false, Earn: async () => false, GuestList: async () => false,      // (each is filled in on its page, by whoever has no account)
       Payroll: some(pays), InventoryItems: some(kept), InventoryReports: some(async me => (await kept(me)).filter(x => x.items.length)), InventoryReport: some(toCheck), Reservations: some(bookable), BlockReasons: some(bookable), ReservationChanges: some(bookable), Calendar: me => calEvents.has(me),
       GenieAI: some(me => projects(me, p => p.runs)), Licenses: some(async me => ((await portfolio.edited(me)) || {}).listings || []), DirectRentals: some(async me => ((await portfolio.edited(me)) || {}).listings || []), TimeTracking: some(open), Distill: some(models),
     },
