@@ -45,7 +45,7 @@ const aboutText = x => [x.title, ...(x.says ? ['', x.says] : []), '', ...x.refs.
 module.exports = ({ q, doors, tasks, names, agents = { named: async () => [] }, homes = { of: async () => ({ rows: [] }), offered: async () => [] }, Say, Refuse }) => {
   // what becomes a loop, a skill or a rule of theirs is proposed to whoever was given to make one (10957.made.js): anybody else would say yes to what is then refused
   const lets = async (me, action) => { if (!(await holds(me, action))) refuse(refused()); };
-  const as = async work => { try { return await work(); } catch (e) { if (e instanceof Say || e instanceof Refuse || (e && e.status && e.status < 500)) refuse(e.message); throw e; } };
+  const as = named.carried(Say, Refuse);
   const { theirs, projectOf, peopleOf, personOf, whoever, givenTo, taskOf, homeOf, subjectOf } = named({ q, tasks, agents, homes });
   const at = tag => ({ said: '', address: '/' + tag });
   // who reads what is kept: the project that is named, which they have to be in, else whoever the thing is known to

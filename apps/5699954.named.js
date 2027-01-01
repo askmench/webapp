@@ -1,6 +1,6 @@
 // What a model means by a name: the project, the person, the task, the home or anything else of the member who asks. What Mench is, in full: https://mench.com/about
 'use strict';
-/* A model says whom and what it means as a person does, by a name, a handle or an address. What an AI model may propose on Mench (apps/5699954.doing.js) and what it may look up of what happened (apps/3445693.told.js) find it
+/* A model says whom and what it means as a person does, by a name, a handle or an address. What an AI model may propose on Mench (apps/5699954.doing.js, apps/5734145.doing.js) and what it may look up of what happened (apps/3445693.told.js) find it
    here, among what is that member's own: the projects they are in, the people in those, their tasks and the homes they look after. Where a name fits several, the model is told which, and nothing is guessed. */
 const mench = require('../interactions'), spaces = require('../spaces');
 const Sx = require('../say');
@@ -56,4 +56,6 @@ module.exports = ({ q, tasks = { list: async () => ({ tasks: [] }) }, agents = {
   }
   return { meant, theirs, projectOf, peopleOf, personOf, whoever, givenTo, taskOf, homeOf, subjectOf };
 };
-Object.assign(module.exports, { refuse, low, one, words, fits, list });
+// what a member's own press would have answered with a refusal, said to the model, and on the proposal once it was approved. Say, Refuse: what those functions throw where they do not do it
+const carried = (Say, Refuse) => async work => { try { return await work(); } catch (e) { if (e instanceof Say || e instanceof Refuse || (e && e.status && e.status < 500)) refuse(e.message); throw e; } };
+Object.assign(module.exports, { refuse, low, one, words, fits, list, carried });
