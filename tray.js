@@ -112,12 +112,6 @@ module.exports = {
     ['apps', 'Workload'], ['TasksTabs', 'Workload', 3], ['AppsWithTabsBesideTheirName', 'tasks'], ['AppsAsWideAsTheWindow', 'Workload', 5], ['TabsThatStandAlone', 'Workload'], ['AppsWithoutANumber', 'Workload'], ['AppsEveryDay', 'Workload', 6],
     ['WhenDaysOffChange', 'CheckoutCleaningSync', 1], ['WhenDaysOffChange', 'InspectionTasks', 2], ['WhenDaysOffChange', 'LongStayCleanings', 3],
     ['SkillsThatWorkOnIt', 'WorksOn', 1], ['WhatIsAboutIt', 'IsAbout', 1], ['TasksItIsBehind', 'CauseOfATask', 1],
-    // how the keys of services look (apps/3904955.access.js)
-    ['KeyForms', 'OpenAI', 1, 'sk- 32'], ['KeyForms', 'Stripe', 2, 'sk_live_ 20, rk_live_ 20'], ['KeyForms', 'AWS', 3, 'AKIA 16'], ['KeyForms', 'Google', 4, 'AIza 35'], ['KeyForms', 'GitHub', 5, 'ghp_ 36, gho_ 36, ghs_ 36, github_pat_ 60'], ['KeyForms', 'Slack', 6, 'xoxb- 20, xoxp- 20, xapp- 20'], ['KeyForms', 'PrivateValues', 7, 'PRIVATE KEY----- 0'],
-    // Genie Tests, an app beside {Mench} Tests (apps/11550558.js)
-    ['apps', 'GenieTests'], ['InputsNothing', 'GenieTests'], ['RequireMemberApps', 'GenieTests'], ['ServerFacts', 'GenieTests', 6], ['AppsProperties', 'GenieTests', 40], ['MayRunTestCases', 'GenieTests'], ['CountGenieTestsFailed', 'GenieTests'],
-    // three tests of the newest interactions, in the part of Mench Tests they belong to (apps/3904955.protocol.js)
-    ['TestChain', 'TestLinksLeadSomewhere', 12], ['TestChain', 'TestReplacedOnce', 13], ['TestChain', 'TestTimeGoesOn', 14],
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
     ['AppsThatKeepThemselvesCurrent', 'sheet'],
   ],
@@ -129,8 +123,6 @@ module.exports = {
     ['NewNoteToNote', 3464734], ['NewNoteToNote', 44162], ['NewNoteToNote', 32304], ['NewNoteToNote', 32247]
   ],
   /** @type {any[][]} */ apart: [
-    // no homeowner signs in, so no test asks whether each can (apps/11550558.js)
-    ['GenieTestsOwners', 'GenieOwnersCanSignIn'],
     [ID.SETTINGS, ID.NAME_MAX]
   ],
   /** @type {any[][]} */ moved: [
@@ -151,8 +143,6 @@ module.exports = {
     { intent: 'NameWhatEachIsAbout', by: '', was: 'Name what each is about: one to three things, places, people, companies, products or subjects, the most important first, each by the name an encyclopedia has it under, in English and in the singular. Name what it is about, and not what kind of text it is, and nothing so wide that it fits everything.', now: 'Name what each is mainly about: two or three things, places, people, companies, products or subjects, the narrowest first and last the one it all belongs to, each by the name an encyclopedia has it under, in English and in the singular. For adding friends on LinkedIn that is LinkedIn; Job Search. Leave out what it only mentions, what kind of text it is, and anything so wide that it fits everything.' },
     // what is kept of a text that was sent (apps/7817864.reach.js). Read by the owner before it went up: #KeepThePrivacyPolicyTrue
     { intent: 'PrivacyWhatWeKeep', was: '- Emails and texts we send you: which one it was and when it went. Not what it said.', now: '- Emails and texts we send you: which one it was, when it went and, for a text, whether it arrived. Not what it said.' },
-    // what Genie Tests looks at of a homeowner (apps/11550558.js)
-    { intent: 'CheckThatEveryHomeIsLookedAfter', was: '- Homeowners: each can sign in, has a home, and sees nobody else\'s.', now: '- Homeowners: each has a home, and is shown nobody else\'s.' },
     // what is switched on for a phone number is said of the number itself (apps/3541686.lines.js)
     { handle: 'PMSLines', was: 'Kept on the connection as a private value, with the address its service calls and what each number answered at before, so that it can be given back.', now: 'What is switched on for a number is said of the number itself, each thing by itself, and so is where it answered before, so that it can be given back. On the {connection} stands the address its service calls, as {a private value}.' },
     // on a phone the whole menu comes up from the bar only where that cannot show every entry at once (page/wholemenu.js)
