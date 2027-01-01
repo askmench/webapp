@@ -43,7 +43,8 @@ are its own. (`layout.test.js` fails where a file says nobody's number, and wher
   it, else the site's (`@SpaceTimeZone`); a home's own before any of them. Whatever asks for today, for a month or for when a period began asks it, and none types a city.
 - `rights.js` who may take a key action of the site: what only some members may do is an entity under `@KeyActions`, whoever an administrator placed under it, or under a superpower that stands under it, may
   do it, and an administrator may do them all. Every gate asks it, `may(me, 'MayMergeEntities')` on the server and `given('MayMergeEntities')` on the page, and none asks for an
-  administrator by itself. How: `#LetOnlySomeMembersDoAThing`.
+  administrator by itself. What belongs to a space is asked of that space (`within`, `inside`, `through`), so that one given for it alone holds there. A refusal says on the session what was missing (`lacks`): that is what somebody can ask
+  for, or what waits for a yes (`apps/10957.asks.js`). How: `#LetOnlySomeMembersDoAThing`.
 - `given.js` who runs an intent, `_@` (Admin Entity), and reads it whatever it says of who may; and who its work is given to, `+@` (Entity Include), or `_@` as a task was given before `@TaskAdministrators` stood on Mench. Whoever gives a task writes `now.mark`; whoever asks who has one asks `works` or `WORKS`. No intent names its own writer as its admin.
 - `readers.js` who reads a reply: whoever may read the intent it answers, until its writer says otherwise. And what an AI may be told for
   it: only what everybody who reads the answer may read (`everyone`, `tells`). Every part of what an AI is told asks here.

@@ -406,7 +406,7 @@
       + (p.why ? '<div class="ctx why">' + pic('WhyThisPost', 'circle-question') + '<span>' + esc(p.why) + '</span>' + (p.fewer ? '<button type="button" class="linkish" data-fewer="' + esc(p.hashtag) + '">' + esc(W('ShowFewer')) + '</button>' : '') + '</div>' : '')
       + (p.hidden ? '<div class="val dim">' + icon('lock') + ' ' + Hx('SayPrivate', "Private") + '</div>' : p.said ? '<div class="val">' + esc(p.said) + '</div>' : '')      // what the link itself says: the rest of the line that references the entity
       + '<div class="who"><b>' + esc(p.author.name || p.author.handle) + '</b><span>@' + esc(p.author.handle) + ' · ' + ago(p.time) + langOf(p) + (p.pinned ? ' ' + Hx('SayPinned6pov', "· Pinned") : '') + (p.limited ? ' ' + Hx('SayLimited02lo', "· Limited") : '') + '</span></div>'
-      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + isSay(p) + titleOf(p, true) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SayPrivateOnlyItsAuthorThePeopleItNamesAndAdmin4fb0', "Private: only its author, the people it names and {administrators} can read it.") + '</p>' : body.html) + '</div>' + body.media + pollOf(p) + askedOf(p) + foundOf(p) + offerOf(p) + proposalOf(p.proposes) + quotesOf(p)
+      + '<div class="text"><p class="t">' + (p.locked ? icon('lock') + ' ' : '') + isSay(p) + titleOf(p, true) + '</p>' + (p.closed ? '<p class="dim">' + Hx('SayPrivateOnlyItsAuthorThePeopleItNamesAndAdmin4fb0', "Private: only its author, the people it names and {administrators} can read it.") + '</p>' : body.html) + '</div>' + body.media + pollOf(p) + askedOf(p) + foundOf(p) + offerOf(p) + proposalOf(p.proposes) + waitsOf(p.waits, p.hashtag) + quotesOf(p)
       + (bare === true || p.locked ? '' : actsOf(p))
       + '</div></article>';
   }
@@ -631,8 +631,8 @@
   }, true);
   // Who may open the list of every view of an intent, with its type, which is the entry Mench's intent menu calls @Views: its author, and whoever may read private values
   const seesViews = p => !!ME && (ME.id === p.author.id || given('MayReadPrivateValues'));
-  // an app, or a part of one, for whoever was given it: one sentence, with the app that says who they are
-  const notGiven = () => '<div class="empty">' + icon('lock') + '<b>' + Hx('SayOnlyMembersWhoWereGivenThatMayDoItSuperpower59rw', "Only {members} who were given that may do it. {Superpowers} says who they are") + '</b>' + (ME ? '<a class="btn line small" href="' + urlOf('superpowers') + '">' + pic('Superpowers', 'star') + esc(W('Superpowers')) + '</a>' : '') + '</div>';
+  // an app, or a part of one, for whoever was given it: one sentence, with the app that says who they are, and a press that asks for it (`action`: the key action it takes, by the handle it was born with)
+  const notGiven = action => '<div class="empty">' + icon('lock') + '<b>' + Hx('SayOnlyMembersWhoWereGivenThatMayDoItSuperpower59rw', "Only {members} who were given that may do it. {Superpowers} says who they are") + '</b>' + (ME ? '<p class="row">' + (action ? '<button type="button" class="btn small" data-supask="' + esc(action) + '">' + Hx('SayAskForIt', "Ask for it") + '</button>' : '') + '<a class="btn line small" href="' + urlOf('superpowers') + '">' + pic('Superpowers', 'star') + esc(W('Superpowers')) + '</a></p>' : '') + '</div>';
   const empty = (title, line) => '<div class="empty"><b>' + esc(title) + '</b>' + esc(line) + '</div>';
   const head = (title, back, extra = '') => '<div class="head"><h1>' + (back ? '<a href="/" data-back aria-label="' + Hx('SayBack', "Back") + '">' + icon('arrow-left') + '</a>' : '') + '<span>' + esc(title) + '</span>' + extra + '</h1></div>';
   // The sign-in page, with the way back to where the reader was: once signed in, they are taken there.
@@ -645,12 +645,12 @@
   // A word at the foot of the window. With a way on (a new intent, a new entity) it is a small card laid over the page: what
   // happened, the link to it, and a cross. It leaves by itself after 12 seconds, and waits while the pointer or the keyboard is on it.
   function toast(text, href, label) {
-    document.querySelectorAll('.toast').forEach(x => { clearTimeout(x._t); x.remove(); });
+    document.querySelectorAll('.toast').forEach(x => { clearTimeout(x._t); x.remove(); }); const on = href ? null : wayOn(text); if (on) [href, label] = on;
     const t = document.createElement('div'); t.className = 'toast' + (href ? ' way' : ''); t.setAttribute('role', 'status');
     const show = () => { document.body.appendChild(t); if (t.showPopover && document.querySelector('dialog[open]')) { t.popover = 'manual'; t.showPopover(); } };      // (over a window that is open, and not behind it)
     if (!href) { t.textContent = text; show(); t._t = setTimeout(() => t.remove(), 2600); return; }
     const does = typeof href === 'function';                  // a press that does something (Undo), where others lead somewhere
-    t.innerHTML = '<span class="tick">' + icon('check') + '</span><span class="said"><b></b>' + (does ? '<button type="button" class="linkbtn"></button>' : '<a></a>') + '</span><button type="button" aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button>';
+    t.innerHTML = '<span class="tick">' + icon(on ? on[2] : 'check') + '</span><span class="said"><b></b>' + (does ? '<button type="button" class="linkbtn"></button>' : '<a></a>') + '</span><button type="button" aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button>';
     t.querySelector('b').textContent = text; const a = t.querySelector('.said').lastElementChild; if (does) a.addEventListener('click', () => href()); else a.href = href; a.textContent = label;
     const leave = () => { clearTimeout(t._t); t._t = setTimeout(() => t.remove(), 12000); }, stay = () => clearTimeout(t._t);
     t.addEventListener('mouseenter', stay); t.addEventListener('mouseleave', leave); t.addEventListener('focusin', stay); t.addEventListener('focusout', leave);

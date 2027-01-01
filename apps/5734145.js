@@ -7,7 +7,10 @@
 
      a member            sees the space, its people and the spaces under it; leaves it; sorts the spaces at the top of their own list
      an administrator    renames it, adds people, takes them out, lets in who asks, makes administrators, adds spaces under it and
-                         sorts them, sets its currency and language, puts it away. The same in every space under it
+                         sorts them, says what it says of itself (its settings), puts it away. The same in every space under it
+     its settings        are a dynamic profile (apps/42145.js): which there are, and what each can be, is Mench's to say (@TeamDefaults, a profile of whatever stands under @Workspaces), such as
+                         its currency, its language and its time zone. Said by whoever runs it, and by whoever is in it and was given the key action @MayChangeProjectSettings, who changes its name and its picture too.
+                         Whether it is closed and whether everybody may see who is in it stand in that profile as well, and are changed here alone, by the rules of each
      moving a space       takes who runs the space it leaves (at the top, the space itself) and the space it joins
      closing a space      takes an administrator of the space itself
      starting one         takes the key action @MayStartSpaces: a new one, an entity made one, a copy. But whoever signs up on a site
@@ -30,7 +33,7 @@ const listOrder = require('../listorder');
 const zones = require('../zones');
 const memory = require('../memory');
 const { saysOf, saysAnyOf } = require('../listed');      // what is said of a member and of a space, by the entities that say it
-const { needs, within, no } = require('../rights'), MAKES = 'MayMakeAdministrators', { spaced } = require('../sitekey');
+const { needs, within, no } = require('../rights'), MAKES = 'MayMakeAdministrators', SETS = 'MayChangeProjectSettings', { spaced } = require('../sitekey');
 
 const { REMOVAL, ENTITY, BLOCK, INCLUDES_ANY: KEPT, CURRENCIES } = require('../ids'), entities = require('../entities');
 const MAY = require('../numbers')({ about: 'CharactersInADescription', changes: 'ChangesOfSpacesAnHour', name: 'CharactersInTheNameOfASpace' });
@@ -57,8 +60,8 @@ const bare = h => String(h || '').replace(/^@/, '').trim();
    login       how an account is made for somebody else: { newcomer, account } (apps/4269.js)          siteOf   a site by its entity's id, with the address it answers at
    lead        whom a lead is about: { whom(me, lead), joined(run, site, me, entity) } (apps/5699101.leads.js)
    begins      whether whoever signs up on a site begins there with a space of their own (the home page of one that says what Genie does: apps/7970506.page.js)
-   home        the home site's own space, which stands for the whole platform */
-module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandle, bosses, openers = bosses, isMember = async () => true, connections = async () => [], staff = async () => null, paying = async () => new Set(), login = () => ({}), lead = { whom: async () => 0, joined: async () => {} }, siteOf = async () => null, begins = () => false, moved = () => {}, home = 0, log = () => {}, now = Date.now }) => {
+   profiles    the dynamic profiles of entities (apps/42145.js)          home        the home site's own space, which stands for the whole platform */
+module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandle, bosses, openers = bosses, isMember = async () => true, connections = async () => [], staff = async () => null, paying = async () => new Set(), login = () => ({}), lead = { whom: async () => 0, joined: async () => {} }, siteOf = async () => null, begins = () => false, profiles = () => null, moved = () => {}, home = 0, log = () => {}, now = Date.now }) => {
   const { Say } = pub;
   const made = often(Infinity, { now });                                      // changes an hour by one member
   const ids = () => idsOf(q, BORN);
@@ -96,7 +99,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     const row = (id, depth) => { const t = p.byId.get(id), shut = !how.opens.has(id), all = [id, ...spaces.under(p, id, true)], kids = shut ? [] : t.kids.filter(k => see.has(k));
       out.push({ ...shown(t), under: up(id), level: spaces.level(p, id), below: spaces.height(p, id) - 1, depth, kids: kids.length, members: spaces.everyone(p, id).size,
         ...(shut ? { shut: true } : { role: how.in.get(id) || '', direct: t.people.size, ...(crew ? { staff: new Set(all.flatMap(x => crew.get(x) || [])).size } : {}) }),
-        ...(how.runs.has(id) ? { runs: true, asking: t.asking.length || undefined } : {}), ...(t.closed ? { closed: true } : {}), ...(t.archived ? { archived: true } : {}), ...(id === N(home) ? { everywhere: true } : {}) });
+        ...(how.runs.has(id) ? { runs: true, asking: t.asking.length || undefined } : within(me, SETS, { id, opens: how.opens.has(id) }) ? { sets: true } : {}), ...(t.closed ? { closed: true } : {}), ...(t.archived ? { archived: true } : {}), ...(id === N(home) ? { everywhere: true } : {}) });
       for (const k of kids) row(k, depth + 1); };
     for (const t of top(p, how, await sorted(me))) row(t.id, 0);
     if (reads) {
@@ -137,7 +140,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     const at = await ids(), conns = await connections(me), who = await named(want.flatMap(t => [...t.people.keys()])), z = await zones.now(q);
     const set = new Map(); for (const l of await q(`SELECT l.entity_in AS says, l.entity_out AS space, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.num WHERE l.entity_out = ANY($1::bigint[]) AND ${saysAnyOf('l', '$2::bigint[]')} ORDER BY l.id`,
       [want.map(t => t.id), [at.projectcurrency, at.projectlanguage].map(N).filter(Boolean)])) set.set(N(l.says) + ':' + N(l.space), { id: N(l.id), handle: l.handle, name: l.name, cover: l.cover });
-    const letters = new Map((await choices()).currencies.map(c => [c.id, c.code])), inIts = c => c ? { ...c, code: letters.get(c.id) || '' } : null;      // a currency with its letters
+    const code = await letters(), inIts = c => c ? { ...c, code: code.get(c.id) || '' } : null;      // a currency with its letters
     return want.map(t => ({ ...shown(t), creator: t.creator, site: t.site, closed: t.closed, archived: t.archived, up: t.up, runs: how.runs.has(t.id), opens: how.opens.has(t.id), role: how.in.get(t.id) || '', runners: [...spaces.runners(p, t.id)],
       members: [...t.people].map(([id, role]) => ({ ...who.get(id), role })).filter(m => m.id), currency: inIts(set.get(N(at.projectcurrency) + ':' + t.id)), language: set.get(N(at.projectlanguage) + ':' + t.id) || null,
       zone: { own: z.own(t.id), above: z.of(t.up), from: z.from(t.up) ? shown(p.byId.get(z.from(t.up))) : null },      // the one it says itself, and the one it goes by where it says none, with the space above it that says so (none: the site's)
@@ -145,8 +148,8 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
   }
   // The currency each of these spaces says it works in: Map(space → { id, handle, name, code })
   async function money(list) {
-    const at = await ids(), letters = new Map((await choices()).currencies.map(c => [c.id, c.code]));
-    return new Map((at.projectcurrency && list.length ? await q(`SELECT l.entity_out AS space, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.num WHERE l.entity_out = ANY($1::bigint[]) AND ${saysOf('l', '$2')} ORDER BY l.id`, [list, at.projectcurrency]) : []).map(l => [N(l.space), { id: N(l.id), handle: l.handle, name: l.name, code: letters.get(N(l.id)) || '' }]));
+    const at = await ids(), code = await letters();
+    return new Map((at.projectcurrency && list.length ? await q(`SELECT l.entity_out AS space, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.num WHERE l.entity_out = ANY($1::bigint[]) AND ${saysOf('l', '$2')} ORDER BY l.id`, [list, at.projectcurrency]) : []).map(l => [N(l.space), { id: N(l.id), handle: l.handle, name: l.name, code: code.get(N(l.id)) || '' }]));
   }
   /* One space as whoever opens it sees it:
        members   placed in it, each with their role. `also`: a space above it they are in too; `places`: how many spaces under it
@@ -157,15 +160,25 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     const p = await spaces.now(), t = find(p, handle), how = await spaces.of(me);
     if (!t) throw new Say(Sx('SayThatIsNotASpace', "That is not {a space}"));
     if (!how.opens.has(t.id) && !how.runs.has(t.id)) throw new Say(Sx('SayYouDoNotBelongToThatSpace', "You do not belong to that {space}"));
-    const [w] = await mine(me, t.id), all = spaces.everyone(p, t.id), over = spaces.over(p, t.id), who = await named([...all.keys(), ...(w.runs ? over.keys() : []), ...t.others, ...t.asking]), lists = w.runs ? await choices() : {};      // what can be chosen for it, for whoever may
+    const at$ = await ids(), [w] = await mine(me, t.id), all = spaces.everyone(p, t.id), over = spaces.over(p, t.id), who = await named([...all.keys(), ...(w.runs ? over.keys() : []), ...t.others, ...t.asking]), sets = within(me, SETS, w), says = sets ? await asked(me, t, at$.workspaces) : undefined;
     const at = id => shown(p.byId.get(id)), places = id => spaces.placed(p, t.id, id).length || undefined;
     const under = t.kids.map(id => p.byId.get(id)).map(k => ({ ...shown(k), members: spaces.everyone(p, k.id).size, closed: k.closed || undefined }));
     const below = [...all].filter(([id]) => !t.people.has(id) && !over.has(id) && who.has(id)).map(([id, from]) => ({ ...who.get(id), via: at(from), places: places(id) }));
     const above = !w.runs ? [] : [...over].filter(([id]) => !t.people.has(id) && who.has(id)).map(([id, from]) => ({ ...who.get(id), role: p.byId.get(from).people.get(id), via: at(from) }));
-    return { ok: true, space: { ...shown(t), creator: t.creator, site: t.site, closed: t.closed, archived: t.archived, shows: t.shows, up: t.up ? shown(p.byId.get(t.up)) : null, canClose: t.people.get(me.id) === 'admin' || how.boss }, runs: w.runs, roles: within(me, MAKES, w) || undefined, role: w.role,
+    return { ok: true, space: { ...shown(t), creator: t.creator, site: t.site, closed: t.closed, archived: t.archived, shows: t.shows, up: t.up ? shown(p.byId.get(t.up)) : null, canClose: t.people.get(me.id) === 'admin' || how.boss }, runs: w.runs, roles: within(me, MAKES, w) || undefined, sets: sets || undefined, role: w.role,
       members: w.members.map(m => ({ ...m, places: places(m.id), ...(w.runs && over.has(m.id) ? { also: at(over.get(m.id)) } : {}) })), above, below, subspaces: under, entities: t.others.map(id => who.get(id)).filter(Boolean), asking: w.runs ? t.asking.map(id => who.get(id)).filter(Boolean) : [],
-      currency: w.currency, language: w.language, zone: w.zone, currencies: lists.currencies, languages: lists.languages, zones: lists.zones, connections: w.connections };
+      settings: says, connections: w.connections };
   }
+  /* What a space says of itself beyond its name and its picture, as its settings ask it: the fields of its profile but for those that are changed here by rules of their own (`fixed`), each as the editor of an entity shows it */
+  const asked = async (me, t, at) => { const not = await fixed(me, t); return profiles().shown(await profiles().of(q, me, { id: t.id }, null, at)).profiles.flatMap(x => x.fields).filter(f => !not.has(f.id)); };
+  const fixed = async (me, u) => { const at = (await spaces.now()).byId.has(N(u.id)) ? await ids() : {}; return new Set([at.closedteams, at.spacesthatshowtheirpeople].map(N).filter(Boolean)); };
+  // what it goes by where it does not say: the time zone of the nearest space above it that says one, or that of the site. In words, by the field: Map(number → words)
+  async function unsaid(me, u) {
+    const p = await spaces.now(), t = p.byId.get(N(u.id)), at = t ? await ids() : {}, field = N(at[zones.FIELD.toLowerCase()]) || 0; if (!field) return new Map(); const z = await zones.now(q), from = z.from(t.up) ? p.byId.get(z.from(t.up)) : null, zone = z.of(t.up), name = (new Map(await zoneNames())).get(zone) || zone;
+    return new Map([[field, from ? Sx('SayAsHasIt64yf', "{}, as {} has it", name, from.name) : Sx('SayUntilYouChooseOne5fz2', "{}, until you choose one", name)]]);
+  }
+  // may this member change what a space is called and how it looks: whoever runs it, and whoever was given its settings there
+  const changes = async (me, u) => { const p = await spaces.now(), t = u && p.byId.get(N(u.id)); if (!me || !t) return false; const how = await spaces.of(me); return within(me, SETS, { id: t.id, runs: how.runs.has(t.id), opens: how.opens.has(t.id) }); };
   // (entities: what is placed in it that has no account, and so is in no space: `others` is Payroll's, the staff it could take)
   // Which of these entities are spaces; whether a member runs one; how many a member has: the number beside Spaces in a left menu and on its tab in People, and the one its page says over the list. One
   // that is put away is not counted, nor is any under it, nor one that is closed to them
@@ -352,19 +365,9 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       return done('took space ' + t.id + ' off Mench', { handle: t.handle, interactions });
     }
     if (what === 'settings') {
-      mustRun(t); const lists = await choices(), want = [], pick = (handle, list) => { const h = bare(handle).toLowerCase(); if (!h) return 0; const u = list.find(x => x.handle.toLowerCase() === h); if (!u) throw new Say(Sx('SayThatIsNotOneOfTheChoices', "That is not one of the choices")); return u.id; };
-      if ('currency' in body) want.push([at.projectcurrency, pick(body.currency, lists.currencies)]);
-      if ('language' in body) want.push([at.projectlanguage, pick(body.language, lists.languages)]);
-      const zone = 'zone' in body ? oneLine(body.zone, 60) : null; if (zone && !zones.ok(zone)) throw new Say(Sx('SayThatIsNotOneOfTheChoices', "That is not one of the choices"));
-      if (!want.length && zone === null) throw new Say(Sx('SayNothingToChange', "Nothing to change"));
-      if (want.some(([says]) => !says) || (zone !== null && !at.spacetimezone)) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
-      await write(async run => { for (const [says, to] of want) { const had = await run(`SELECT l.id, l.num FROM mench.active_links l WHERE ${saysOf('l', '$1')} AND l.entity_out = $2 ORDER BY l.id`, [says, t.id]);
-        if (had.length === 1 && N(had[0].num) === to) continue; for (const l of had) await take(run, site, me, l.id); if (to) await add(run, site, me, IN, { entity_in: says, entity_out: t.id, num: to }); }
-        // its time zone is the value of the link that places it under the field; another takes the place of the one before in one interaction
-        const had = zone === null ? [] : await mench.links(run, { entity_type: IN, entity_in: at.spacetimezone, entity_out: t.id, alone: true }, 'id, value', 'id'), last = had[had.length - 1];
-        if (zone === null || (zone && had.length === 1 && last.value === zone)) return;
-        for (const l of zone ? had.slice(0, -1) : had) await take(run, site, me, l.id); if (zone) await add(run, site, me, IN, { entity_in: at.spacetimezone, entity_out: t.id, value: zone, replaces: last ? N(last.id) : null }); });
-      return done('set the currency, the language or the time zone of space ' + t.id);
+      if (!within(me, SETS, { id: t.id, runs: runs(t), opens: how.opens.has(t.id) })) only(no(t.name));
+      const n = await write(run => profiles().save(run, site, me, { id: t.id }, { fields: body.fields, sure: body.confirmed === true }, at.workspaces)).catch(e => { if (e instanceof profiles().Ask) return e.list; throw e; }); if (Array.isArray(n)) return { ok: false, ask: n };      // (an answer that is given up is asked once more)
+      return n ? done('changed the settings of space ' + t.id) : { ok: true, already: true };
     }
     /* A new teammate: { name, email, phone, role, lead }. The account first, on the entity they are already where they are somebody's lead, then their place here, as anybody is added. One of the two is enough to log in with. Where somebody has one of them already nothing
        is written, and the answer says who (`there`): they are added like any other member. Answers also where they log in: the site of the space, or of the nearest above it that has one */
@@ -393,7 +396,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       if (!u) throw new Say(Sx('SayNoMemberHasThatHandle', "No {member} has that {handle}"));
       const id = N(u.id), self = id === me.id, has = t.people.get(id), out = what === 'remove' || what === 'leave', role = body.role === 'admin' ? 'admin' : 'member';
       // who is an administrator is for whoever runs the space to say, and for whoever is in it and was given that: of anybody else in it, never of themselves
-      if (what === 'role') { if (!within(me, MAKES, { runs: runs(t), opens: !self && how.opens.has(t.id) })) only(no(t.name)); } else if (!(self && out)) mustRun(t);
+      if (what === 'role') { if (!within(me, MAKES, { id: t.id, runs: runs(t), opens: !self && how.opens.has(t.id) })) only(no(t.name)); } else if (!(self && out)) mustRun(t);
       if ((what === 'letin' || what === 'decline') && !t.asking.includes(id)) throw new Say(Sx('SayThatMemberHasNotAskedToJoin', "That {member} has not asked to join"));
       if ((what === 'role' || out) && !has && !t.others.includes(id)) throw new Say(Sx('SayThatMemberIsNotInThisSpace', "That {member} is not in this {space}"));
       if ((what === 'decline' || out) && body.confirmed !== true) throw new Say(Sx('SayConfirmFirst', "Confirm first"));
@@ -433,12 +436,9 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     if (/^@[A-Za-z0-9]{1,60}$/.test(c)) { const [f] = await mench.entities(run, { named: c.slice(1) }, 'cover'); c = f && /^https:\/\//.test(f.cover || '') ? f.cover : none; }
     return /^(https:\/\/\S+|(fa[a-z-]* )?fa-[a-z0-9-]+( fa-[a-z0-9-]+)*|\S{1,16})$/u.test(c) ? c : none;
   }
-  // the choices a space's settings take, by name: the entities under @PaymentCurrency whose place there says their letters (CAD), and those under @Languages
-  const choices = () => memory.made('the choices of a space', async () => {
-    const at = await ids(), times = at.timezones ? (await entities.under(q, at.timezones)).filter(z => zones.ok(z.value)).map(z => [z.value, z.name]).sort((a, b) => a[1].localeCompare(b[1])) : [];      // (the time zones Mench knows, each by what the time zone database calls it)
-    const [currencies, languages] = (await Promise.all([CURRENCIES, pub.LANGUAGES].map(id => entities.under(q, id)))).map(list => list.map(({ id, handle, name, cover, value }) => ({ id, handle, name, cover, code: value.trim().toUpperCase() })).sort((a, b) => a.name.localeCompare(b.name)));
-    return { currencies: currencies.filter(c => c.code), languages: languages.map(({ code, ...l }) => l), zones: times };
-  });
-  return { Refuse, list, order, brief, mine, one, money, act, among, runsSpace, count, reach, choices, mates, coverOf };
+  // the currencies, by name: the entities under @PaymentCurrency whose place there says their letters (CAD), [{ id, handle, name, cover, code }]; and the time zones Mench knows, each by what the time zone database calls it: [[America/Vancouver, its name]]
+  const currencies = () => memory.made('the currencies there are', async () => (await entities.under(q, CURRENCIES)).map(({ id, handle, name, cover, value }) => ({ id, handle, name, cover, code: value.trim().toUpperCase() })).filter(c => c.code).sort((a, b) => a.name.localeCompare(b.name))), letters = async () => new Map((await currencies()).map(c => [c.id, c.code]));
+  const zoneNames = () => memory.made('the time zones Mench knows', async () => { const at = await ids(); return at.timezones ? (await entities.under(q, at.timezones)).filter(z => zones.ok(z.value)).map(z => [z.value, z.name]) : []; });
+  return { Refuse, list, order, brief, mine, one, money, act, among, runsSpace, changes, fixed, unsaid, count, reach, currencies, mates, coverOf };
 };
 module.exports.seat = seat;

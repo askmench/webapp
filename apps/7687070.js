@@ -22,7 +22,7 @@
 'use strict';
 const Sx = require('../say');
 const mench = require('../interactions'), together = require('../together'), spaces = require('../spaces'), zones = require('../zones'), { saysOf } = require('../listed');
-const { may, inside, byThen, no } = require('../rights'), MAKES = 'MayRunPayrolls', APPROVES = 'MayApproveExpenses';
+const { inside, within, byThen, no } = require('../rights'), MAKES = 'MayRunPayrolls', APPROVES = 'MayApproveExpenses';
 const { INCLUDE } = require('../ids'), days = require('./7687070.skill'), past = require('./7687070.past'), jobs = require('./7687070.work'), things = require('./7687070.items'), papers = require('./7687070.sheet');
 const { FREQS, periodOf, nextOf, beforeOf, allOf, payDaysOf, isDay, addDays, parts } = days, { amountOf, addTo } = jobs, { breakdown, totalOf } = papers;
 const N = Number, PAGES = require('../numbers')({ periods: 'PayPeriodsOnAPage', person: 'PayrollsShownOfAPerson' });
@@ -35,7 +35,7 @@ const low = h => String(h || '').replace(/^[@#]/, '').trim().toLowerCase();
 module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRANTED, present, tasks = {}, accounts = async list => new Set(list), read = async () => null, log = () => {}, now = Date.now }) => {      // (read: the words of an intent, as whoever may read it would write them)
   const Say = pub.Say, Refuse = pub.Refuse || Say;
   const ids = async () => { const got = await idsOf(q, NAMES); return Object.fromEntries(NAMES.map(n => [n, N(got[n.toLowerCase()]) || 0])); }, ready = k => !!(k.Payroll && k.PayrollProjects && k.PayrollStart && k.PayrollEnd && k.PayrollPayDate && k.todo);
-  const skill = days({ q, ids, pub }), work = jobs({ q, LIMITS, OPEN, GRANTED, present, accounts }), items = things({ q, pool, pub, tasks, present, currencies: async () => (await spacesApp.choices()).currencies, log, now }), sheets = papers({ q, pool, pub, tasks, read, accounts, log });
+  const skill = days({ q, ids, pub }), work = jobs({ q, LIMITS, OPEN, GRANTED, present, accounts }), items = things({ q, pool, pub, tasks, present, currencies: () => spacesApp.currencies(), log, now }), sheets = papers({ q, pool, pub, tasks, read, accounts, log });
   const notReady = () => new Say(Sx('SayPayrollIsBeingPreparedTryAgainInAMinute5aza', "{Payroll} is being prepared. Try again in a minute"));
 
   /* ---------- the payrolls ---------- */
@@ -52,7 +52,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
   }
   // The intents that stand for payrolls of a project, each by its days: Map(first day + last day → { id, hashtag, by: who wrote it, paid: when it was marked as paid, 0, off: it was cancelled }), by who ran it then or could make them, or changed since by who did
   async function marked(k, pid) {
-    const ran = await spaces.ran(pid), made = await byThen(MAKES), by = (who, at) => ran(who, at) || made(who, at), rows = await mench.intents(q, { with: { c: 'version' }, body: mench.SOME, if: `p.id IN (SELECT a.intent_in FROM mench.active_links a WHERE a.entity_in = :payroll AND a.intent_in IS NOT NULL AND a.entity_out IS NULL AND a.intent_out IS NULL) AND EXISTS (SELECT 1 FROM mench.active_links b WHERE b.intent_in = p.id AND b.entity_in = :pid AND b.entity_out IS NULL AND b.intent_out IS NULL)
+    const ran = await spaces.ran(pid), made = await byThen(MAKES, pid), by = (who, at) => ran(who, at) || made(who, at), rows = await mench.intents(q, { with: { c: 'version' }, body: mench.SOME, if: `p.id IN (SELECT a.intent_in FROM mench.active_links a WHERE a.entity_in = :payroll AND a.intent_in IS NOT NULL AND a.entity_out IS NULL AND a.intent_out IS NULL) AND EXISTS (SELECT 1 FROM mench.active_links b WHERE b.intent_in = p.id AND b.entity_in = :pid AND b.entity_out IS NULL AND b.intent_out IS NULL)
       AND EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_in = p.id AND s.entity_in = :start AND s.entity_out IS NULL AND s.intent_out IS NULL)`, given: { payroll: k.Payroll, pid: N(pid), start: k.PayrollStart } }, 'p.id, p.version, p.entity_creator AS creator, c.entity_creator AS hand, p.hashtag', 'p.id', 1000), list = rows.map(r => N(r.id)), out = new Map(); if (!list.length) return out;
     const day = new Map(); for (const l of await mench.links(q, { intent_in: list, entity_in: [k.PayrollStart, k.PayrollEnd], entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_in, l.value', 'l.id')) day.set(N(l.intent_in) + ':' + N(l.entity_in), String(l.value || '').trim().slice(0, 10));
     const stood = await past.spells(q, list, [k.Pending, k.Working, k.Finished, k.Cancelled].filter(Boolean));
@@ -84,7 +84,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     const held = await started(k), p = await spaces.now(), how = await spaces.of(me), out = [], seen = new Set(), kinds = [k.PayrollExpense, k.PayrollAdjustment].filter(Boolean);
     const logged = new Set((held.size && kinds.length ? await mench.links(q, { with: { p: 'intent_in' }, entity_in: [...held.keys()], entity_out: mench.NONE, intent_out: mench.NONE, 'p.entity_creator': me.id, 'p.body': mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.active_links e WHERE e.intent_in = p.id AND e.entity_in = ANY(:kinds::bigint[]) AND e.entity_out IS NULL AND e.intent_out IS NULL)', given: { kinds } }, 'DISTINCT l.entity_in AS id') : []).map(r => N(r.id)));
     for (const pid of held.keys()) { if (seen.has(pid) || !p.byId.has(pid)) continue; const co = await company(k, pid);
-      for (const x of co) { seen.add(x.id); const opens = how.opens.has(x.id), runs = opens && how.runs.has(x.id), makes = runs || (opens && may(me, MAKES)), approves = runs || (opens && may(me, APPROVES)), paid = x.people.has(me.id) || logged.has(x.id); if (makes || approves || paid) out.push({ ...x, runs, makes, approves, paid, co }); } }
+      for (const x of co) { seen.add(x.id); const opens = how.opens.has(x.id), runs = opens && how.runs.has(x.id), makes = within(me, MAKES, { id: x.id, runs, opens }), approves = within(me, APPROVES, { id: x.id, runs, opens }), paid = x.people.has(me.id) || logged.has(x.id); if (makes || approves || paid) out.push({ ...x, runs, makes, approves, paid, co }); } }
     return out;
   }
   // may they say yes or no to this item, which stands as `s` says?

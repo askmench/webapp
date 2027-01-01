@@ -195,7 +195,7 @@
     const more = (r.missing || []).map(x => esc((x[0] === '@' ? Tx('SayNobodyIsCalled', "Nobody is called") : Tx('SayNoIntentIsCalled', "No {intent} is called")) + ' ' + x) + '.').join(' ');
     return on.length ? fitBox({ on, all: 'href="' + urlOf('history') + '" data-keep', more }) : empty(Tx('SayNothingHere', "Nothing here"), Tx('SayMenchHoldsNoInteractionsYet0xkb', "{Mench} holds no {interactions} yet."));
   }
-  const hsClosed = () => notGiven() + (ME ? '' : '<p class="pad"><a class="btn" href="' + urlOf('login') + '">' + esc(W('login')) + '</a></p>');
+  const hsClosed = () => notGiven('MayReadHistory') + (ME ? '' : '<p class="pad"><a class="btn" href="' + urlOf('login') + '">' + esc(W('login')) + '</a></p>');
   async function historyPage() {
     const p = hsParams(), [l, r] = await Promise.all([get('/numbers.json'), get(hsQuery(p))]);      // the server says whether this reader gets the list
     const side = '<span class="btns"><a class="btn line small" href="' + urlOf('stats') + '">' + esc(W('stats')) + '</a><a class="btn line small" href="' + urlOf('apps') + '">' + esc(W('apps')) + '</a></span>';
@@ -203,7 +203,7 @@
     if (r.locked) {                                          // the numbers alone: the list is for administrators
       document.title = W('history') + ' | ' + SITE.name;
       ready = () => { live = setInterval(hsTick, 5000); };
-      return appHead('history', side) + hsSummary(l);
+      return appHead('history', side) + hsSummary(l) + (ME ? hsClosed() : '');
     }
     hsKeep(r, true); hs.order = r.order;
     document.title = W('history') + ' | ' + SITE.name;

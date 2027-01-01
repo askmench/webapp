@@ -66,7 +66,7 @@ module.exports = ({ q, pub, born, skills, byWhom, tells = async () => [], log = 
     const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: K.wants, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, if: `coalesce(l.value, '') = ''` }, 'p.id, p.version, p.hashtag, p.body, p.entity_creator AS creator', 'p.id');
     if (!rows.length) return [];
     const at = [...new Map(rows.map(r => [N(r.id), r])).values()], { kept, not } = await limits.whom(q, at.map(r => N(r.id)));
-    const all = new Set((await byWhom()).map(N)), then = p ? await byThen(TEACHES) : () => false, holds = r => { const k = kept.get(N(r.id)); return p && (not.get(N(r.id)) || []).includes(N(p.id)) ? false : !k ? all.has(N(r.creator)) : !!p && k.every(id => id === N(p.id)) && (p.runners.has(N(r.creator)) || then(r.creator, r.version)); };
+    const all = new Set((await byWhom()).map(N)), then = p ? await byThen(TEACHES, p.id) : () => false, holds = r => { const k = kept.get(N(r.id)); return p && (not.get(N(r.id)) || []).includes(N(p.id)) ? false : !k ? all.has(N(r.creator)) : !!p && k.every(id => id === N(p.id)) && (p.runners.has(N(r.creator)) || then(r.creator, r.version)); };
     const mine = at.filter(holds), names = await pub.lookup(q, mine.map(r => r.body), []), id = mine.map(r => N(r.id));
     // which leads to which, by who may write one (a reading leads to the want it found, and says nothing of the tree), and which replies to which. What leads to one and is none itself orders the top
     const to = id.length ? (await mench.links(q, { entity_type: NEXT, intent_out: id, entity_creator: [...all, ...(p ? [...p.runners].map(N) : [])], entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_in, l.intent_out', 'l.num NULLS LAST, l.id')).map(l => ({ up: N(l.intent_in), id: N(l.intent_out) })) : [];
@@ -76,7 +76,7 @@ module.exports = ({ q, pub, born, skills, byWhom, tells = async () => [], log = 
   // Each skill with the wants it answers, by its own words or put beside them by whoever runs the space: [{ ...skill, wants: [ids], put: [ids: the ones it was put beside] }]
   async function linked(p, list, wants) {
     const K = await ids(), by = new Map(list.map(s => [N(s.id), { ...s, wants: [], put: [] }]));
-    if (list.length && wants.length) for (const l of await mench.links(q, { intent_in: [...by.keys()], intent_out: wants.map(w => w.id), if: `((l.entity_type = ${REPLY} AND l.entity_in IS NULL AND l.entity_out IS NULL) OR (${onList('l', K.answers || 0)} AND l.entity_in = :space::bigint AND ${await wrote('l', TEACHES, p.runners)}))`, given: { space: N(p.id) } }, 'l.intent_in, l.intent_out, l.entity_type AS type', 'l.id')) {
+    if (list.length && wants.length) for (const l of await mench.links(q, { intent_in: [...by.keys()], intent_out: wants.map(w => w.id), if: `((l.entity_type = ${REPLY} AND l.entity_in IS NULL AND l.entity_out IS NULL) OR (${onList('l', K.answers || 0)} AND l.entity_in = :space::bigint AND ${await wrote('l', TEACHES, p.runners, undefined, p.id)}))`, given: { space: N(p.id) } }, 'l.intent_in, l.intent_out, l.entity_type AS type', 'l.id')) {
       const s = by.get(N(l.intent_in)), w = N(l.intent_out); if (!s.wants.includes(w)) s.wants.push(w); if (N(l.type) === LISTED && !s.put.includes(w)) s.put.push(w); }
     return [...by.values()];
   }
@@ -90,7 +90,7 @@ module.exports = ({ q, pub, born, skills, byWhom, tells = async () => [], log = 
   // What whoever runs the space, or a connection of it, says of these fields for a home: the home's own value, else its multi-unit's, else the space's. Map(field → value)
   async function values(p, of, at) {
     const out = new Map(), places = [...new Set([at && at.id, at && at.pid, p.id].map(N).filter(Boolean))]; if (!of.length) return out;
-    const rows = await mench.links(q, { entity_type: INCLUDE, entity_in: of, entity_out: places, value: mench.SOME, alone: true, if: await wrote('l', TEACHES, [...p.runners, ...p.conns]) }, 'l.entity_in, l.entity_out, l.value', 'l.id DESC');
+    const rows = await mench.links(q, { entity_type: INCLUDE, entity_in: of, entity_out: places, value: mench.SOME, alone: true, if: await wrote('l', TEACHES, [...p.runners, ...p.conns], undefined, p.id) }, 'l.entity_in, l.entity_out, l.value', 'l.id DESC');
     for (const place of places) for (const r of rows) if (N(r.entity_out) === place && !out.has(N(r.entity_in)) && String(r.value).trim() && !/^@\d+$/.test(r.value)) out.set(N(r.entity_in), String(r.value).trim().slice(0, 3000));
     return out;
   }
@@ -115,7 +115,7 @@ module.exports = ({ q, pub, born, skills, byWhom, tells = async () => [], log = 
     const T = await tree(p), list = await linked(p, await skills.forSpace(p, p.listings || []), T), general = answering(T, list, null), byWant = new Map(), chip = s => ({ tag: s.hashtag, name: s.name, homes: s.scope.every ? undefined : (s.listings || []).length });
     for (const s of list) for (const w of s.wants) byWant.set(w, [...(byWant.get(w) || []), s]);
     const F = await fields(), at = p.id, said = await values(p, F.map(f => f.id), null), homes = new Map(), ls = (p.listings || []).flatMap(l => [N(l.id), N(l.pid)]).filter(Boolean);
-    if (F.length && ls.length) for (const r of await mench.links(q, { entity_type: INCLUDE, entity_in: F.map(f => f.id), entity_out: [...new Set(ls)], value: mench.SOME, alone: true, if: await wrote('l', TEACHES, [...p.runners, ...p.conns]) }, 'DISTINCT l.entity_in, l.entity_out')) homes.set(N(r.entity_in), (homes.get(N(r.entity_in)) || 0) + 1);
+    if (F.length && ls.length) for (const r of await mench.links(q, { entity_type: INCLUDE, entity_in: F.map(f => f.id), entity_out: [...new Set(ls)], value: mench.SOME, alone: true, if: await wrote('l', TEACHES, [...p.runners, ...p.conns], undefined, p.id) }, 'DISTINCT l.entity_in, l.entity_out')) homes.set(N(r.entity_in), (homes.get(N(r.entity_in)) || 0) + 1);
     return { ok: true, ready: !!(await ids()).wants, space: p.handle, can: within(me, TEACHES, p), loading: p.listings === null || undefined,
       wants: T.map(w => { const own = (byWant.get(w.id) || []).sort((a, b) => N(b.version || b.id) - N(a.version || a.id)), g = general.get(w.id);
         return { id: w.id, tag: w.tag, name: w.name, says: w.says, depth: w.depth, group: T.some(x => x.up === w.id) || undefined, own: w.own, by: own.map(s => ({ ...chip(s), put: s.put.includes(w.id) || undefined, old: s.scope.every && g && g.skill.id !== s.id && g.from === w.id ? true : undefined })), above: g && g.from !== w.id ? chip(g.skill) : undefined }; }),
@@ -148,7 +148,7 @@ module.exports = ({ q, pub, born, skills, byWhom, tells = async () => [], log = 
     const p = await runs(me, body.space), f = (await fields()).find(x => x.handle.toLowerCase() === String(body.field || '').replace(/^@/, '').toLowerCase()), value = String(body.value ?? '').replace(/\s+/g, ' ').trim();
     if (!f) throw new Say(Sx('SayChooseAFactFromTheList', "Choose a fact from the list"));
     if (value.length > MOST.value) throw new Say(Sx('SayAFactIsCharactersAtMost27gm', "A fact is {} characters at most", MOST.value));
-    const had = await mench.links(q, { entity_type: INCLUDE, entity_in: f.id, entity_out: N(p.id), alone: true, if: await wrote('l', TEACHES, p.runners) }, 'l.id, l.value', 'l.id DESC');
+    const had = await mench.links(q, { entity_type: INCLUDE, entity_in: f.id, entity_out: N(p.id), alone: true, if: await wrote('l', TEACHES, p.runners, undefined, p.id) }, 'l.id, l.value', 'l.id DESC');
     if (value && had[0] && had[0].value === value) return { ok: true };
     if (value) await mench.write(q, site.id, me.id, INCLUDE, { entity_in: f.id, entity_out: N(p.id), value, replaces: had.length ? N(had[0].id) : undefined }); else if (had.length) await mench.takeBack(q, site.id, me.id, had.map(l => N(l.id)));
     log('[genie] member ' + me.id + ' set @' + f.handle + ' for space ' + p.id); return { ok: true };

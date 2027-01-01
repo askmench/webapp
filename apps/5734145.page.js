@@ -116,7 +116,7 @@
 
   /* ---------- the ⋯ of a space (@TaskSpaceMenu on Mench, the same one Tasks shows) ---------- */
   const spacesStarts = () => given('MayStartSpaces');          // whether its reader makes new ones: whoever may not finds one, asks to join it, and moves the ones they run
-  const spacesCan = w => { const here = !!w.runs && !w.archived; return { edit: !!w.runs, add: here && spacesStarts() && w.level < (wsSeen.deepest || 5), move: spacesMoves(w) && !w.archived, duplicate: here && spacesStarts(), copyHandle: true, archive: here, unarchive: !!w.runs && !!w.archived, delete: !!w.runs }; };
+  const spacesCan = w => { const here = !!w.runs && !w.archived; return { edit: !!w.runs || !!w.sets, add: here && spacesStarts() && w.level < (wsSeen.deepest || 5), move: spacesMoves(w) && !w.archived, duplicate: here && spacesStarts(), copyHandle: true, archive: here, unarchive: !!w.runs && !!w.archived, delete: !!w.runs }; };
   function spacesDo(what, w) {
     w = spacesBy(w.id); if (!w) return;
     if (what === 'edit') { mySpaces.at = 0; return act('editEntity', { k: 'entity', entity: w.handle }); }      // its own window, as for any entity; what is saved there shows on its line (page/act.js)

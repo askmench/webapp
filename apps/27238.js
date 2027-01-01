@@ -18,7 +18,7 @@ module.exports = ({ ADMINS, EMAIL, PHONE, can, given, holds, kept, ownContact, p
   // itself (never through an API key, a loop or the API's gateway), and only as a member: someone who can sign in themselves,
   // with an address or a number of their own. Never as another member who holds the superpower: that would let one
   // of them act as another, the owner of Mench included. The session made is the other member's own, as signing in
-  // makes it; who took it over, and when, is told to the server's log, and nothing of it is written on Mench.
+  // makes it; who took it over, and when, is told to the server's log and kept on Mench (loginAsRecord, below).
   const signsIn = async id => { const c = await ownContact(id); return !!c && (c.emails.length + c.phones.length > 0); };
   async function loginAsMay(me) {
     if (!me || me.viaKey || me.viaLoop) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));

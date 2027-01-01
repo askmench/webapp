@@ -18,7 +18,7 @@
     ready = () => { dmDraw(); dmLoop(); };
     return appHead('Domains') + '<div class="pf ex dm">' + (r.host && r.host.why ? '<p class="exsay bad" role="alert">' + (r.host.why === 'none' ? Hx('SayNoRenderConnectionOfAnAdministratorServesMen0akt', "No {Render} {connection} of {an administrator} serves {Mench}, so a proved {domain} waits. Connect one in {}.", '<a href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>') : r.host.why === 'read' ? Hx('SayTheRenderConnectionMayOnlyReadSoAProvedDomai422k', "The {Render} {connection} may only read, so a proved {domain} waits. Set its services to {Read and write} in {}.", '<a href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>') : esc(r.host.why)) + '</p>' : '')
       + r.sites.map(dmSite).join('')
-      + (!r.sites.length && !starts ? notGiven() : '')
+      + (!r.sites.length && !starts ? notGiven('MayStartSpaces') : '')
       + (r.sites.length && (starts || !r.may) ? '<p class="dmadd"' + (dm.on && r.may ? ' hidden' : '') + '>' + (r.may ? '<button type="button" class="btn" data-dmnew>' + icon('plus') + ' ' + Hx('SayMakeAnotherSite', "Make another {site}") + '</button>' : '<span class="dim">' + Hx('SayYouHaveAsManyAsOneMemberMayHaveCloseOneFirst1ecm', "You have as many as one {member} may have ({}). Close one first.", String(r.per)) + '</span>') + '</p>' : '')
       + '<div id="dmmake"' + (dm.on && r.may ? '' : ' hidden') + '>' + dmForm(r) + '</div>' + (r.host ? '<p class="dim">' + Hx('SayMembersHaveDomainsHereOfAtMostTheValueOf0epk', "{Members} have {} {domains} here, of {} at most (the value of {}).", String(r.host.used), String(r.host.most), '<a href="/@DomainsAtMost">@DomainsAtMost</a>') + '</p>' : '') + '</div>';
   };

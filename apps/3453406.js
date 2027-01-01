@@ -37,7 +37,7 @@ const N = Number;
 const { may, mayAll, needs } = require('../rights'), opensAny = me => may(me, 'MayOpenLimitedIntents');
 const TYPED = require('../numbers')({ why: 'CharactersInADescription' });      // how long what is typed may be: its window says the same
 const HOUR = require('../numbers')({ presses: 'LikesAndFollowsAnHour', reports: 'ReportsAnHour', seen: 'ViewsKeptAnHour', listed: 'ViewsInAListKeptAnHour' }), ONCE = require('../numbers')({ seen: 'MinutesAViewCountsOnce', listed: 'HoursAViewInAListCountsOnce' });
-module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SEEN = () => 'true', noise = async () => null }) => {      // FILE_SEEN: may this reader see this entity, where it is a file (server.js)?
+module.exports = ({ powered = async () => false, ways = async () => [], pool, q, pub, LIMITS, OPEN, GRANTED = () => 'false', FILE_SEEN = () => 'true', noise = async () => null }) => {      // ways: a key action and the superpowers that give it (rights.js). FILE_SEEN: may this reader see this entity, where it is a file (server.js)?
   const { Say, Refuse } = pub;
   async function write(work) {                               // one change: every check and every interaction in one transaction, under the writer lock
     return together(pool, work);
@@ -219,13 +219,13 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
   }
 
   // A report is an intent: its first line says why, a line "?@handle" or "?#hashtag" names what is reported, and a line
-  // ";@moderators" lets whoever holds @SuperpowerOfIdeation read it, and a second one whoever was given the key action @MayReadReports
-  // (rights.js): they moderate, and nobody else reads it. It is the reporter's own intent, on Mench.
+  // ";@moderators" lets whoever holds @SuperpowerOfIdeation read it, and the ones after it whoever was given the key action @MayReadReports, by itself or with
+  // a superpower that gives it (rights.js, ways): they moderate, and nobody else reads it. It is the reporter's own intent, on Mench.
   async function report(site, me, body) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (reported.did(me.id).length >= HOUR.reports) throw new Say(Sx('SayThatIsALotOfReportsInOneHourTryAgainALittleL1l1p', "That is a lot of reports in one hour. Try again a little later"));
     const why = String(body.reason || '').replace(/[@#\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, TYPED.why);
-    const mods = (await mench.entities(q, { id: [MODERATORS, N(await require('../born').idOf(q, 'MayReadReports').catch(() => 0)) || 0] }, 'handle', 'id')).map(r => '\n;@' + r.handle).join('');
+    const mods = (await mench.entities(q, { id: [MODERATORS, ...await ways('MayReadReports')] }, 'handle', 'id')).map(r => '\n;@' + r.handle).join('');
     if (!mods) throw new Say(Sx('SayReportsAreNotSetUpOnThisMench2y31', "Reports are not set up on this {Mench}"));
     let target, line;
     if (body.entity) {
@@ -240,7 +240,7 @@ module.exports = ({ powered = async () => false, pool, q, pub, LIMITS, OPEN, GRA
     }
     reported(me.id);
     const done = await pub.publish(pool, q, { site, me, text: Sx('SayReport9o98', "Report: {}", why || Sx('SayNoReasonGiven98uh', "no reason given")) + '\n' + line + mods });
-    return { ok: true, reported: target, interactions: done.interactions };
+    return { ok: true, reported: target, hashtag: done.hashtag, interactions: done.interactions };
   }
   // The entities whose messages this member takes without being asked: those they follow, and those they accepted
   async function welcome(me) {

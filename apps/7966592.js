@@ -19,7 +19,7 @@
    A home that is listed twice is one. Each currency is added up on its own; `usd` is all of it in US dollars at the average rate of the day (apps/7970176.js), an estimate, by which the lines are put in order. Only the listings Genie is
    on for, for whoever may change their settings, as in Pace Report. */
 const Sx = require('../say');
-const { may } = require('../rights'), READS = 'MayReadEarnings', LEASES = 'MayEditLeases';      // (who was given one of these, and is in the space: to see what the homes earn, or to say what those that are rented cost)
+const { somewhere } = require('../rights'), READS = 'MayReadEarnings', LEASES = 'MayEditLeases';      // (who was given one of these, and is in the space: to see what the homes earn, or to say what those that are rented cost)
 const LEFT = require('./7966592.left'), P = require('./7930787.pace'), B = require('./5733853.billing'), MENU = require('./7966592.menus'), { titles } = require('../listorder'), { inDollars } = require('./7970176');
 const VIEWS = Object.keys(MENU.ReportViews).filter(k => k !== '_'), isMonth = v => /^20\d{2}-(0[1-9]|1[0-2])$/.test(String(v || '')), low = s => String(s ?? '').trim().toLowerCase().replace(/^@/, '');
 const put = (o, c, v) => { if (v) o[c] = (o[c] || 0) + v; }, cents = o => Object.fromEntries(Object.entries(o).map(([c, v]) => [c, Math.round(v * 100) / 100]).filter(x => x[1]));
@@ -67,7 +67,7 @@ const ownerOf = h => ({ key: h.owners.map(o => o.h).sort().join(' '), name: h.ow
 
 /* `goals`: Pace Report (apps/7930787.js), which knows what a home is to reach; `rates`: what a currency is worth (apps/7970176.js); `payouts`: Payout Monitor (apps/7930782.js) */
 module.exports = ({ q, pool, born, pub, portfolio, goals, rates, payouts, log }) => {
-  const left = LEFT({ q, pool, born, pub, dollars, log, read: (me, wait) => read(me, wait, LEASES) });
+  const left = LEFT({ q, pool, born, pub, dollars, log, read: (me, wait) => read(me, wait, LEASES), mayChange: (me, its, h) => portfolio.mayChange(me, its, h, LEASES) });
   // what became of the payouts of a month's reservations, of these homes: { n, cur, from, to, mixed, lacks, sums }; undefined where that is not known within a few seconds
   async function paidOf(me, ym, homes) {
     const from = ym + '-01', to = P.dayOf(P.dayNo(B.addMonth(ym, 1) + '-01') - 1), ids = homes && new Set(homes.flatMap(h => h.ids));
@@ -86,7 +86,7 @@ module.exports = ({ q, pool, born, pub, portfolio, goals, rates, payouts, log })
   // GET /api/hostreports?month=2026-12&view=homes|cities|owners|channels|leases|months. ?city= or ?owner= : the homes of one city, or of one owner, alone
   const KEYS = { homes: h => h.key, cities: h => h.city || '?', owners: h => ownerOf(h).key, channels: (h, s) => s ? s.ch || '?' : '', months: () => '' };
   async function page(me, { month = '', view = '', city = '', owner = '' } = {}) {
-    const { not, today, homes: all, worth, tops, places, own } = await read(me, undefined, [READS, LEASES]), sets = !!own || may(me, LEASES); if (not) return not;
+    const { not, today, homes: all, worth, tops, places, own } = await read(me, undefined, [READS, LEASES]), sets = !!own || somewhere(me, LEASES); if (not) return not;
     const homes = all.filter(h => (!city || low(h.city) === low(city)) && (!owner || h.owners.some(o => low(o.h) === low(owner)))), of = city ? { city: (homes[0] || { city }).city } : owner ? { owner: homes.flatMap(h => h.owners).find(o => low(o.h) === low(owner)) || { h: low(owner), name: '@' + low(owner) } } : undefined;
     const ym = monthAt(month, today), rest = view === 'leases' || view === 'channels' ? left.page(view, places.filter(p => p.homes.some(h => homes.includes(h))), ym, { today, worth, tops, stays: all.flatMap(h => h.stays) }) : undefined; if (view === 'leases') return { ok: true, ready: true, may: true, view, of, ym, prev: B.addMonth(ym, -1), next: B.addMonth(ym, 1), over: ym < P.dayOf(today).slice(0, 7), left: rest, sets };
     const v = VIEWS.includes(view) ? view : VIEWS[0], x = beside(homes, ym, today, KEYS[v]), by = new Map(homes.map(h => [KEYS[v](h), h])), usd = r => ({ ...r, usd: dollars(r.income, worth) }), was = r => usd(r || blankRow());

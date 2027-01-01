@@ -283,6 +283,8 @@
  "CharactersToldOfAnIntentInShort": 400,
  "RulesToldOfAnAnswer": 40,
  "CharactersToldOfARule": 600,
+ "SuperpowersSkillsToldOfAnAnswer": 8,
+ "CharactersToldOfASuperpowersSkill": 2400,
  "GuidesShownOfAnEntity": 300,
  "EarlierAnswersTold": 5,
  "CharactersToldOfAConversation": 60000,
@@ -927,5 +929,10 @@
   "CoversOnAHomePage": 12,
   "CharactersUnderACover": 110,
   "WritersUntilAStrangerReadsOn": 10,
-  "DaysAStrangerReadsBack": 30
+  "DaysAStrangerReadsBack": 30,
+  "MinutesAYesTakes": 10,
+  "OptionsOfAWholeList": 1000,
+  "PeopleAskedForAYes": 3,
+  "ThingsThatWaitWithAYes": 200,
+  "YesesAMemberWaitsFor": 30
 }

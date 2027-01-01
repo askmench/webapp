@@ -1,0 +1,52 @@
+# https://mench.com/@10957 Superpowers
+# Every night somebody made up tries every superpower: without it, with it, once it was taken back, for one project alone, and with a yes first (tools/superpowers.js). That is done on a new Mench, started from the file mench.com
+# gives out, with the code mench.com runs, beside a Guesty in which everything is made up. A door that stands open and should be shut, or is shut and should be open, is a line each of this run, which Mench Tests reads
+# (@TestEverySuperpower), and so tells whoever runs the site. What Mench is, in full: https://mench.com/about
+name: superpowers
+on:
+  schedule:
+    - cron: '41 9 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: superpowers
+jobs:
+  superpowers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:18          # as the live site's
+        env:
+          POSTGRES_PASSWORD: scratch
+          POSTGRES_DB: mench_new
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:scratch@127.0.0.1:5432/mench_new
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26          # the version the live site runs on
+          cache: npm
+      - name: a new Mench, and a site on it beside a Guesty in which everything is made up      # (with the code mench.com runs, whose words that file is in, and with its own way to try each superpower)
+        run: |
+          curl -fsS --retry 5 --retry-all-errors --retry-delay 10 -o /tmp/mench.sql https://mench.com/fork.sql
+          sed -n '1,5p' /tmp/mench.sql
+          BUILD=$(head -c 2000 /tmp/mench.sql | grep -o 'from build [0-9a-f]*' | cut -d' ' -f3 || true)
+          if [ -n "$BUILD" ]; then git checkout -q "$BUILD"; fi
+          npm ci --silent
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f /tmp/mench.sql > /dev/null
+          SIZE_demoCustomer=12,80,60,40,20 nohup node tools/guesty.js 4320 > /tmp/guesty.log 2>&1 &
+          MENCH_DEV=1 MENCH_SITE_KEY=$(head -c 32 /dev/urandom | base64) PORT=3000 PMS_BASE_GUESTY=http://127.0.0.1:4320/v1 PMS_TOKEN_GUESTY=http://127.0.0.1:4320/oauth2/token PMS_HOOK_BASE=http://127.0.0.1:3000 nohup node server.js > /tmp/site.log 2>&1 &
+          for i in $(seq 1 120); do grep -q "is listening on port" /tmp/site.log 2>/dev/null && break; sleep 1; done
+          grep -q "is listening on port" /tmp/site.log
+      - name: try every superpower
+        run: node tools/superpowers.js http://127.0.0.1:3000 /tmp/site.log http://127.0.0.1:4320
+      - name: what the site said
+        if: failure()
+        run: tail -n 60 /tmp/site.log | cut -c1-300

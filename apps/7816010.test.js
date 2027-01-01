@@ -12,7 +12,7 @@ function world({ any = true, ties = [] } = {}) {      // ties: which are mapped 
   const run = async (sql, args) => ({ rows: writes(sql, args, c => { if (c.replaces) links.find(l => l.id === c.replaces).gone = true; if (c.entity_out) links.push({ id: ++id, by: c.by, of: c.entity_in, listing: c.entity_out, value: c.value }); return id; }) || [] });
   const live = () => links.filter(l => !l.gone), asked = [];
   const at = app({ q: async () => [], pool: { connect: async () => ({ query: run, release() {} }) }, pub: { Say, Refuse }, born: { idsOf: async (q, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), ID[h.toLowerCase()]])) },
-    portfolio: { payouts: async (me, entities, span) => { asked.push(span); return { any, ties, listings: LISTINGS, links: live().filter(l => entities.includes(l.of)), stays: span.from ? STAYS : [], first: new Map([...STAYS].reverse().map(s => [s.listing, s.in])) }; } } });
+    portfolio: { mayChange: async () => {}, payouts: async (me, entities, span) => { asked.push(span); return { any, ties, listings: LISTINGS, links: live().filter(l => entities.includes(l.of)), stays: span.from ? STAYS : [], first: new Map([...STAYS].reverse().map(s => [s.listing, s.in])) }; } } });
   return { at, live, asked, ties };
 }
 let passed = 0;

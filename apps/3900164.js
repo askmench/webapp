@@ -389,7 +389,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const all = (await pmss(at)).filter(p => !only || only === '*' || p.handle.toLowerCase() === only.toLowerCase()), may = await allowed(me, at);
     // every connection the member made, on whichever site this is asked: the ones that belong to this site first. Each says the site it belongs to. And what the companies the member belongs to brought in through other
     // members' connections: read, and nothing more. Not kept behind the app's own gate
-    const [every$, theirs, offered, { opens }] = await Promise.all([may ? connectionsOf(me, at, all) : [], me ? sharedWith(me, at, all).catch(() => []) : [], kindsNamed(at), spaces.of(me)]);
+    const [every$, theirs, offered, how] = await Promise.all([may ? connectionsOf(me, at, all) : [], me ? sharedWith(me, at, all).catch(() => []) : [], kindsNamed(at), spaces.of(me)]), { opens } = how;
     const mine = [...every$.filter(c => c.site === site.id), ...every$.filter(c => c.site !== site.id)], sited = new Map(await Promise.all([...new Set([...mine, ...theirs].map(c => c.site))].map(async id => [id, await siteSaid(id, site)])));
     const called = await entitiesSaid([...mine, ...theirs].flatMap(c => [c.company, c.creator, ...(c.spaces || [])]));
     // Everything below is asked of all of them at once, or kept for as long as Mench says the same: asked of one connection after another, it took seconds to open the page.
@@ -401,7 +401,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       Promise.all(mine.filter(c => live$(c) && c.pms.adapter.asked).map(async c => [c.id, await toldOf(c).catch(() => 0)])).then(list => new Map(list))]);
     const sum$ = t => (t ? { properties: t.properties, people: t.people, reservations: t.reservations, intents: t.intents || 0, kinds: named$(t, named) } : null), last$ = id => { const { last } = stood.get(id) || {}; return last ? { at: last.at, state: last.state } : null; };
     const shared = theirs.map(c => ({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: names.get(c.id) || '', pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, site: sited.get(c.site),
-      spaces: spacesOf(c).filter(id => opens.has(N(id))).map(id => called.get(id)).filter(Boolean), by: called.get(c.creator) || null, totals: sum$(totals.get(c.id)), last: last$(c.id), lines: (!!(c.pms && c.pms.adapter && c.pms.adapter.lines) && rights.may(me, ANSWERS)) || undefined }));
+      spaces: spacesOf(c).filter(id => opens.has(N(id))).map(id => called.get(id)).filter(Boolean), by: called.get(c.creator) || null, totals: sum$(totals.get(c.id)), last: last$(c.id), lines: (!!(c.pms && c.pms.adapter && c.pms.adapter.lines) && picks(me, c, how)) || undefined }));
     const accounts = new Map(), brought = new Map(), readsOf = new Map(), unfinished = new Set();
     for (const c of mine) {
       const live = live$(c), a = texts.get(c.id), t = totals.get(c.id), { under, whole } = stood.get(c.id) || {}, ad = live ? c.pms.adapter : null; accounts.set(c.id, !a ? '' : live ? names.get(c.id) || '' : oneLine(a, 120)); if (live && !a && !(ad.signin && !ad.signin.some)) unfinished.add(c.id);      // (asked for before its app could be connected)
@@ -943,11 +943,12 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     return { at, conn, own: { id: conn.site } };
   }
 
-  /* A connection with phone numbers, for whoever says who answers them: one they made, or one shared with a space they are in where they were given that (the key action @MayChooseWhoAnswersThePhone, rights.js). `as`: whoever made it, whose agents answer
-     there; `lent`: it is somebody else's, and nothing but who answers is theirs to say */
-  const ANSWERS = 'MayChooseWhoAnswersThePhone';
+  /* A connection with phone numbers, for whoever says who answers them: one they made, or one shared with a space they run, or are in where they were given that (the key action @MayChooseWhoAnswersThePhone, rights.js). `as`: whoever made it, whose agents
+     answer there; `lent`: it is somebody else's, and nothing but who answers is theirs to say */
+  const ANSWERS = 'MayChooseWhoAnswersThePhone', picks = (me, c, how) => spacesOf(c).some(id => rights.inside(me, ANSWERS, how, id));
   async function phonesOf(me, handle) {
-    const at = await ids(), want = String(handle || '').replace(/^@/, '').toLowerCase(), c = me && !me.viaKey && rights.may(me, ANSWERS) ? (await sharedWith(me, at, await pmss(at))).find(x => x.creator !== N(me.id) && x.handle.toLowerCase() === want) : null;
+    const at = await ids(), want = String(handle || '').replace(/^@/, '').toLowerCase(), c = me && !me.viaKey ? (await sharedWith(me, at, await pmss(at))).find(x => x.creator !== N(me.id) && x.handle.toLowerCase() === want) : null;
+    if (c && !picks(me, c, await spaces.of(me))) throw new Refuse(rights.shut(me, ANSWERS, spacesOf(c), rights.noKey()));
     return c ? { conn: c, own: { id: c.site }, as: { id: c.creator }, lent: true } : { ...await mine(me, handle), as: me, lent: false };
   }
 
@@ -1908,7 +1909,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     return out;
   }
   async function settings(site, me, body) {
-    const { at, conn, own, as } = await toolFor(me, body.connection), tool = conn.pms && conn.pms.adapter && conn.pms.adapter.settings;
+    const { at, conn, own, as, lent } = await toolFor(me, body.connection), tool = conn.pms && conn.pms.adapter && conn.pms.adapter.settings;
     if (!tool) throw new Say(conn.pms ? Sx('SayHasNothingThatIsChangedFromHere57qw', "{} has nothing that is changed from here", conn.pms.name) : Sx('SayThisAppHasNothingThatIsChangedFromHere', "This {app} has nothing that is changed from here"));
     if (!conn.company) throw new Say(NEEDS());
     const E = await engine.ids();
@@ -1924,7 +1925,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const named = await entitiesSaid([...E.field.values()]), word$ = k => { const u = named.get(E.field.get(k)) || {}; return { key: k, handle: u.handle || '', name: u.name || k, cover: u.cover || '' }; };
     const holding = r => [...new Set([...tool.fields.map(f => f.key), ...Object.keys(r.fields || {})])].filter(k => E.field.get(k) && (tool.fields.some(f => f.key === k) || shown(r.fields[k]) !== ''))
       .map(k => ({ ...word$(k), value: shown(r.fields[k]), sets: (tool.fields.find(f => f.key === k) || {}).is || undefined }));
-    const sender = sendsPrices(me);            // who may send a change: whoever may connect apps, or was given the prices, signed in on the site. A key prepares one, and no more
+    const sender = sendsPrices(me, lent);            // who may send a change: whoever may connect apps, or was given the prices, signed in on the site. A key prepares one, and no more
     const base = { ok: true, connection: conn.handle, app: conn.pms.name, listing: held.handle, may: sender, holds: holding(rec) };
     if (!body.set || typeof body.set !== 'object') return { ...base, changes: await approvedOf(at, conn, held.obj) };
     // what is asked for: only what this tool lets be changed, each read as what it is
@@ -1942,7 +1943,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     // sending it: who may, on the site, to what was shown
     if (me.viaKey) throw new Refuse(Sx('SayAChangeIsConfirmedSignedInOnTheSiteNotThroug1ohy', "A change is confirmed signed in on the {site}, not through a key"));
     { const perms = await permsOf(at, conn); if (perms.size && (perms.get('Listings') || {}).perm !== 'write') throw new Say(Sx('SayThisConnectionOnlyReadsFromOpenItsDetailsInC39iu', "This {connection} only reads from {}. Open its details in {Connectors} and choose {Read} and write first", conn.pms.name)); }
-    if (!sender) throw new Refuse(rights.refused());
+    if (!sender) throw new Refuse(rights.shut(me, PRICING, spacesOf(conn)));
     if (!review.length) throw new Say(Sx('SayNothingWouldChangeAlreadyHoldsThis5eo7', "Nothing would change: {} already holds this", conn.pms.name));
     const r = runs.get(conn.id);
     if (r && r.state === 'running') throw new Say(Sx('SayWaitForWhatIsUnderWayOnThisConnectionToFinis7r5w', "Wait for what is under way on this {connection} to finish first"));
@@ -1979,21 +1980,22 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   }
   /* ---------- for Pace Report (apps/7930787.js) ---------- */
   const TOLD = { BasePrice: 'base', MinPrice: 'min', MaxPrice: 'max', RecommendedBasePrice: 'recommended', PriceSync: 'sync', PricesPushedAt: 'sent', Currency: 'cur', PricingGroup: 'group' }, PRICES = ['BasePrice', 'MinPrice', 'MaxPrice', 'RecommendedBasePrice'];
-  const isTool = c => !!(c.pms && c.pms.adapter && c.pms.adapter.settings), sendsPrices = me => !me.viaKey && (rights.may(me, 'MayConnectApps') || rights.may(me, 'MayChangePrices'));
-  /* The connection of a pricing tool, for whoever changes prices through it: one they made, or one shared with a space they are in where they were given that (@MayChangePrices). `as`: with whose rights the tool is asked, and
-     what it holds is written down: whoever made it */
+  const isTool = c => !!(c.pms && c.pms.adapter && c.pms.adapter.settings), PRICING = 'MayChangePrices', prices = (me, c, how) => spacesOf(c).some(id => rights.inside(me, PRICING, how, id)), sendsPrices = (me, lent) => !me.viaKey && (lent || rights.may(me, 'MayConnectApps') || rights.may(me, PRICING));
+  /* The connection of a pricing tool, for whoever changes prices through it: one they made, or one shared with a space they run, or are in where they were given that (@MayChangePrices). `as`: with whose rights the tool is asked,
+     and what it holds is written down: whoever made it. `lent`: it is somebody else's */
   async function toolFor(me, handle) {
-    const at = await ids(), want = String(handle || '').replace(/^@/, '').toLowerCase(), c = me && rights.may(me, 'MayChangePrices') ? (await sharedWith(me, at, await pmss(at))).find(x => isTool(x) && x.handle.toLowerCase() === want) : null;
-    return c ? { at, conn: c, own: { id: c.site }, as: { id: c.creator } } : { ...await mine(me, handle), as: me };
+    const at = await ids(), want = String(handle || '').replace(/^@/, '').toLowerCase(), c = me ? (await sharedWith(me, at, await pmss(at))).find(x => x.handle.toLowerCase() === want) : null;
+    if (c && !prices(me, c, await spaces.of(me))) throw new Refuse(rights.shut(me, PRICING, spacesOf(c), rights.noKey()));
+    return c ? { at, conn: c, own: { id: c.site }, as: { id: c.creator }, lent: true } : { ...await mine(me, handle), as: me, lent: false };
   }
   /* The prices a pricing tool holds for the listings a PMS brought in, as an import keeps them on Mench: Map(the listing's id → { conn, app, mine, base, min, max, recommended, sync, sent, cur,
      group }), of the connections this member reads. `mine`: they made that connection, and so may ask the tool through it; `lent`: they were given its prices to change. A listing two tools hold is told by the one that sends its prices */
   async function pricesOf(me) {
     const at = await ids(), out = new Map(); if (!me || !at.pmsconnections) return out;
-    const all = await pmss(at), conns = [...await connectionsOf(me, at, all), ...await sharedWith(me, at, all)].filter(isTool); if (!conns.length || !(await engine.ids()).ready) return out;
+    const all = await pmss(at), how = await spaces.of(me), conns = [...await connectionsOf(me, at, all), ...await sharedWith(me, at, all)].filter(isTool); if (!conns.length || !(await engine.ids()).ready) return out;
     for (const { obj, conn, said } of await heldIn(conns, Object.keys(TOLD))) {
       const x = Object.fromEntries(Object.entries(said).map(([k, v]) => [TOLD[k], PRICES.includes(k) ? N(v) || null : k === 'PriceSync' ? v === shown(true) : v]));
-      if (!out.has(obj) || (x.sync && !out.get(obj).sync)) out.set(obj, { conn: conn.handle, app: conn.pms.name, mine: conn.creator === me.id, lent: (conn.creator !== me.id && rights.may(me, 'MayChangePrices')) || undefined, ...x });
+      if (!out.has(obj) || (x.sync && !out.get(obj).sync)) out.set(obj, { conn: conn.handle, app: conn.pms.name, mine: conn.creator === me.id, lent: (conn.creator !== me.id && prices(me, conn, how)) || undefined, ...x });
     }
     return out;
   }
@@ -2015,10 +2017,10 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   }
   // The tool that prices a listing, through a connection this member made: { conn, own, client, held }. `listing`: its handle
   async function toolOf(me, connection, listing) {
-    const { at, conn, own, as } = await toolFor(me, connection); if (!isTool(conn) || !conn.company) throw new Say(NEEDS());
+    const { at, conn, own, as, lent } = await toolFor(me, connection); if (!isTool(conn) || !conn.company) throw new Say(NEEDS());
     const held = await engine.holds(conn.id, 'Listings', String(listing || '').replace(/^@/, '').slice(0, 80)); if (!held) throw new Say(Sx('SayThatIsNotAListingThisConnectionHasBroughtIn', "That is not {a listing} this {connection} has brought in"));
     const where = conn.pms.adapter.whereOf(held.id); if (!where) throw new Say(Sx('SayThatIsNotAListingThisConnectionHasBroughtIn', "That is not {a listing} this {connection} has brought in"));
-    return { at, conn, own, held, where, client: await clientOf(own, as, at, conn) };
+    return { at, conn, own, held, where, lent, client: await clientOf(own, as, at, conn) };
   }
   // What each night of a listing costs from one day to another, as its pricing tool says now: { nights: [{ day, price, stay, demand, shut }], currency, why }
   async function nightly(me, connection, listing, from, to) {
@@ -2031,7 +2033,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
      it is (`own`), and one at the lowest price the listing may have cannot cost less (`low`): of such a one only the shortest stay changes. Gives { app, may, nights: [{ day, pct, stay, price,
      after }], own, low, min, currency }, and `sent`: how many the tool took */
   async function nights(site, me, body) {
-    const { at, conn, own, held, where, client } = await toolOf(me, body.connection, body.listing), app = conn.pms.name, sender = sendsPrices(me), say = e => new Say(e.message + (e.said ? ': ' + e.said : ''));
+    const { at, conn, own, held, where, client, lent } = await toolOf(me, body.connection, body.listing), app = conn.pms.name, sender = sendsPrices(me, lent), say = e => new Say(e.message + (e.said ? ': ' + e.said : ''));
     if (!client.override) throw new Say(Sx('SayHasNothingThatIsChangedFromHere57qw', "{} has nothing that is changed from here", app));
     const want = (Array.isArray(body.nights) ? body.nights : []).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.day))).map(x => ({ day: String(x.day), pct: Math.max(-75, Math.min(300, Math.round(N(x.pct) || 0))), stay: Math.max(0, Math.min(60, Math.round(N(x.stay) || 0))) })).filter(x => x.pct || x.stay).sort((a, b) => a.day < b.day ? -1 : 1);
     if (!want.length) throw new Say(Sx('SayNoNightIsLeftToChange', "No night is left to change"));
@@ -2043,7 +2045,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const out = { ok: true, connection: conn.handle, app, listing: held.handle, may: sender, nights: left, own: want.length - free.length, low: all.filter(x => x.low).length || undefined, min: min || undefined, currency: costs.currency };
     if (body.confirmed !== true) return out;
     if (me.viaKey) throw new Refuse(Sx('SayAChangeIsConfirmedSignedInOnTheSiteNotThroug1ohy', "A change is confirmed signed in on the {site}, not through a key"));
-    if (!sender) throw new Refuse(rights.refused());
+    if (!sender) throw new Refuse(rights.shut(me, PRICING, spacesOf(conn)));
     { const perms = await permsOf(at, conn); if (perms.size && (perms.get('Listings') || {}).perm !== 'write') throw new Say(Sx('SayThisConnectionOnlyReadsFromOpenItsDetailsInC39iu', "This {connection} only reads from {}. Open its details in {Connectors} and choose {Read} and write first", app)); }
     if (!left.length) throw new Say(Sx('SayNoNightIsLeftToChange', "No night is left to change"));
     if (!sends(me.id, HOUR.prices)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
@@ -2126,18 +2128,22 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   }
   // The changes of a connection that wait, were not taken or ask which value stands, the oldest first; of one thing when `objId` is given
   const changesOf = (at, connId, objId = 0, states = Changes.OPEN) => changes.open(q, at, { obj: objId, conn: connId, states });
-  /* Whoever an administrator lets change listings changes those of a connection somebody else made too, where it is shared with a space they are in, and needs not be one who may connect apps: all of a listing (@MayChangeListings),
+  /* The listings of a connection somebody else made are changed by whoever runs a space it is shared with, and whoever is in one and was given that (rights.js), who needs not be one who may connect apps: all of a listing (@MayChangeListings),
      what its page says (@MayChangeListingContent) or its custom fields alone (@MayChangeListingFields). `part`: the part it is about, none for what its page says. What it may change there stays its maker's to say */
-  const LENDS = { Listings: 'MayChangeListingContent', ListingCustomFields: 'MayChangeListingFields' }, actsOf = part => ['MayChangeListings', LENDS[part || 'Listings']].filter(Boolean), lent = (me, part) => actsOf(part).some(a => rights.may(me, a)), lentAny = me => lent(me) || Object.keys(LENDS).some(part => lent(me, part));
-  // ...and whether a change that waits is still theirs to make as it is sent: of whoever made the connection, while they may connect apps; of anybody else, a part of a listing of it that they are lent
-  const stillMay = async (at, conn, by, whole, part) => (by === conn.creator ? allowed({ id: by }, at) : whole === 'Listings' && (await Promise.all(actsOf(part).map(a => asks({ id: by }, a)))).some(Boolean) && (await sharedWith({ id: by }, at, await pmss(at))).some(c => c.id === conn.id));
+  const LENDS = { Listings: 'MayChangeListingContent', ListingCustomFields: 'MayChangeListingFields' }, actsOf = part => [LENDS[part || 'Listings'], 'MayChangeListings'].filter(Boolean), lent = (me, c, how, part) => actsOf(part).some(a => spacesOf(c).some(id => rights.inside(me, a, how, id)));
+  // ...and whether a change that waits is still theirs to make as it is sent (`ids`: the links that say it): of whoever made the connection, while they may connect apps; of anybody else, a part of a listing of it that they are lent, or were for this once, with somebody's yes
+  async function stillMay(at, conn, by, whole, part, ids) {
+    if (by === conn.creator) return allowed({ id: by }, at); if (whole !== 'Listings') return false; const how = await spaces.of({ id: by });
+    for (const id of spacesOf(conn)) { if (how.runs.has(N(id))) return true; if (how.opens.has(N(id))) for (const a of actsOf(part)) if ((await asks({ id: by }, a)) || (await rights.among(a, [by], id)).length || (await rights.byThen(a, id, true))(by, ids[0])) return true; }
+    return false;
+  }
   const through = (keep, list) => list.find(c => keep.includes(c.id) && c.company);
   // The connection of this member through which a thing is changed, and what may be changed of it. `part`: a part of the record's kind that the change is of (its licenses, its custom fields, its tags), sent and read back as that part
   async function changer(me, objId, part, sheet = false) {      // (sheet: asked from the Editor, where somebody may change what another member's connection keeps)
     if (!me || me.viaKey) throw new Refuse(Sx('SayWhatAPMSKeepsIsChangedByAMemberSignedInOnThe0e6q', "What {a PMS} keeps is changed by {a member} signed in on the {site}, not through a key"));
-    const at = await ids(), whole = await engine.bornOf(objId), all = await pmss(at), born = !part ? whole : whole && partOf(part, all) === whole ? part : '';
-    if (!born || !at.pmschanges || !((sheet && lent(me, born)) || await allowed(me, at))) throw new Say(Sx('SayThisCannotBeChangedFromHere', "This cannot be changed from here"));
-    const keep = await engine.keepers(objId, whole), conn = through(keep, await connectionsOf(me, at, all)) || (sheet && whole === 'Listings' && lent(me, born) ? through(keep, await sharedWith(me, at, all)) : undefined), can = conn ? await writable(conn, born) : new Map();
+    const at = await ids(), whole = await engine.bornOf(objId), all = await pmss(at), born = !part ? whole : whole && partOf(part, all) === whole ? part : '', how = await spaces.of(me), theirs = sheet && whole === 'Listings' && born ? (await sharedWith(me, at, all)).filter(c => lent(me, c, how, born)) : [];
+    if (!born || !at.pmschanges || !(theirs.length || await allowed(me, at))) throw new Say(Sx('SayThisCannotBeChangedFromHere', "This cannot be changed from here"));
+    const keep = await engine.keepers(objId, whole), conn = through(keep, await connectionsOf(me, at, all)) || through(keep, theirs), can = conn ? await writable(conn, born) : new Map();
     if (conn && !can.size && ((conn.pms.adapter || {}).writes || {})[born]) throw new Say(Sx('SayMayOnlyReadThisGiveItReadAndWriteInItsSettin2478', "@{} may only read this: give it {Read and write} in its settings first", conn.handle));
     if (!conn || !can.size) throw new Say(Sx('SayOnlyTheMemberWhoMadeItsConnectionChangesThis', "Only the {member} who made its {connection} changes this"));
     return { at, conn, can, whole, born };
@@ -2320,15 +2326,16 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   // Is a preview or an import of a connection under way?
   const busy = connId => { const r = runs.get(N(connId)); return !!r && r.state === 'running'; };
   /* For Editor (apps/3900242.editor.js), which changes many listings at once: the connections whose listings may be changed at their PMS, the member's own and those shared with them, each with what its member
-     gave it to do with a listing's own fields and with each part of it (`perm`: none, read or write), and what may be changed of each now (`can`, as writable gives it: nothing where it is not `own`) */
+     gave it to do with a listing's own fields and with each part of it (`perm`: none, read or write), and what may be changed of each now (`can`, as writable gives it: nothing where it is not `own`, nor one of the parts they are `lent`) */
   async function editing(me) {
-    const at = await ids(); if (!me || !at.pmsconnections || !(lentAny(me) || await allowed(me, at))) return [];
-    const all = await pmss(at), own = await connectionsOf(me, at, all), out = [];
-    for (const c of [...own, ...(await sharedWith(me, at, all)).filter(x => !own.some(o => o.id === x.id))]) {
+    const at = await ids(); if (!me || !at.pmsconnections) return [];
+    const all = await pmss(at), own = await connectionsOf(me, at, all), how = await spaces.of(me), shared = (await sharedWith(me, at, all)).filter(x => !own.some(o => o.id === x.id)), out = [];
+    if (!(await allowed(me, at)) && !shared.some(c => Object.keys(LENDS).some(b => lent(me, c, how, b)))) return [];
+    for (const c of [...own, ...shared]) {
       const w = c.pms && c.pms.adapter && c.pms.adapter.writes, parts = Object.keys(w || {}).filter(b => b === 'Listings' || w[b].on === 'Listings'); if (!parts.includes('Listings')) continue;
-      const perms = await permsOf(at, c), mine$ = own.some(o => o.id === c.id) && !me.viaKey && !!c.company, may$ = mine$ || (!!c.company && lentAny(me)), r = runs.get(c.id);      // (own: they made it, and say what it may do; may: they change listings through it)
-      out.push({ id: c.id, handle: c.handle, name: c.name || c.handle, pms: c.pms.name, own: mine$, may: may$, running: !!(r && r.state === 'running'), perm: Object.fromEntries(parts.map(b => [b, (perms.get(b) || {}).perm || 'none'])),
-        can: new Map(may$ ? await Promise.all(parts.filter(b => mine$ || lent(me, b)).map(async b => [b, await writable(c, b)])) : []), fields: w.Listings.fields });
+      const perms = await permsOf(at, c), mine$ = own.some(o => o.id === c.id) && !me.viaKey && !!c.company, lent$ = mine$ || me.viaKey || !c.company ? [] : parts.filter(b => lent(me, c, how, b)), may$ = mine$ || lent$.length > 0, r = runs.get(c.id);      // (own: they made it, and say what it may do; may: they change listings through it)
+      out.push({ id: c.id, handle: c.handle, name: c.name || c.handle, pms: c.pms.name, own: mine$, may: may$, lent: lent$, running: !!(r && r.state === 'running'), perm: Object.fromEntries(parts.map(b => [b, (perms.get(b) || {}).perm || 'none'])),
+        can: new Map(may$ ? await Promise.all(parts.filter(b => mine$ || lent$.includes(b)).map(async b => [b, await writable(c, b)])) : []), fields: w.Listings.fields });
     }
     return out;
   }
@@ -2371,7 +2378,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
         const ready = [];
         for (const ch of list.slice(i, i + TOGETHER)) {
           const part = ch.k && M.KINDS[ch.k] && (M.KINDS[ch.k].as === 'part' || (writes[ch.k] || {}).on) ? ch.k : '', born = part || await engine.bornOf(ch.obj), w = born && writes[born], whole = w && (w.on || (M.KINDS[born] && M.KINDS[born].of) || born);
-          if (!w || !(await stillMay(at, conn, ch.by, whole, ch.k))) { await rewrite(ch, 'refused', { e: Sx('SayOnlyTheMemberWhoMadeTheConnectionChangesThis', "Only the {member} who made the {connection} changes this") }); out.refused++; continue; }
+          if (!w || !(await stillMay(at, conn, ch.by, whole, ch.k, ch.links))) { await rewrite(ch, 'refused', { e: Sx('SayOnlyTheMemberWhoMadeTheConnectionChangesThis', "Only the {member} who made the {connection} changes this") }); out.refused++; continue; }
           if (perms.size && (perms.get(born) || {}).perm !== 'write') { out.waiting++; continue; }      // given to read and no more since the change was made: it waits, and is not sent
           const back = w.on || born, id = await engine.pmsIdOf(connId, whole, ch.obj);
           if (!id) { await rewrite(ch, 'refused', { e: Sx('SayTheConnectionNoLongerKeepsThis', "The {connection} no longer keeps this") }); out.refused++; continue; }
@@ -2979,7 +2986,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   // What this site says of itself to whoever signs its members in: the document at the address that is its client ID there (apps/5707023.signin.js)
   const clientDocument = async () => { const c = await clientOfSite(); return { client_id: c.id, ...c.about }; };
   return { isPms, around, linked, clientDocument, keysGo: Said.KEYS, refusal: said.refusal, bringing: what => adapters.filter(a => a.kinds.some(k => k.born === what)).map(a => a.born),
-    customFields, tryKeys, takeOver, pace, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, settled: settled$, licensing, listingPages, editing, lent, waitsOf, letGo, recordAll, reread, shareWith, catalog, shelf, state, decide, connect, remove, permit, drop, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, pricesOf, pricesChanged, marketOf, nightly, nights, health, profileOf, loop, record, sendWaiting, whichStands, changedTo, changed: changed$, live, hook, readSoon, builds: () => builds.turn(), again: async (site, me, body) => { const { conn } = await mine(me, body.connection); if (!conn.pms || conn.pms.adapter) return { ok: true }; await builds.again(conn.pms.id); return { ok: true }; }, building: builds, readable, overview, engine, signin, oauthBack, startedAt,
+    customFields, tryKeys, takeOver, pace, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, settled: settled$, licensing, listingPages, editing, waitsOf, letGo, recordAll, reread, shareWith, catalog, shelf, state, decide, connect, remove, permit, drop, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, pricesOf, pricesChanged, marketOf, nightly, nights, health, profileOf, loop, record, sendWaiting, whichStands, changedTo, changed: changed$, live, hook, readSoon, builds: () => builds.turn(), again: async (site, me, body) => { const { conn } = await mine(me, body.connection); if (!conn.pms || conn.pms.adapter) return { ok: true }; await builds.again(conn.pms.id); return { ok: true }; }, building: builds, readable, overview, engine, signin, oauthBack, startedAt,
     mine, phonesOf, reach, clientFor, ofApp, does, stand, onHome, take, permOf, toldOf, keptOf, accountOf: id => accountOf({ id: N(id) }), keep: keep$, bare, shut, holding, foundBy, busy, hookBase, underWayOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;

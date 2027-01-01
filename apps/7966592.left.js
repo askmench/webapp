@@ -53,7 +53,7 @@ function worked(r) {
 const share = (v, of, i) => { const all = Math.round(v * 100), each = Math.floor(all / of); return (each + (i < all - each * of ? 1 : 0)) / 100; };
 
 /* `read`: the homes of a member, and `dollars`: what an amount is in US dollars (both apps/7966592.js) */
-module.exports = ({ q, pool, born, pub, read, dollars, log = () => {} }) => {
+module.exports = ({ q, pool, born, pub, read, mayChange, dollars, log = () => {} }) => {
   // the entities of what is typed: { mark, rent, hydro, staff, clean }, each once Mench holds it
   const ids = async () => { const at = await born.idsOf(q, Object.values(COSTS)); return Object.fromEntries(Object.entries(COSTS).map(([k, h]) => [k, N(at[low(h)]) || 0]).filter(x => x[1])); };
   /* The places of a member, each the listings that are one rental: [{ key, l: the listing it goes by, with: the others it is known by, ids: its listings, homes: its homes as the report has them, rented, costs, said, usual }]. `costs`: what it costs, as
@@ -83,7 +83,7 @@ module.exports = ({ q, pool, born, pub, read, dollars, log = () => {} }) => {
   async function act(site, me, body = {}) {
     const { not, places: all, at, tops, conns } = await read(me, 60000); if (not) throw new pub.Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const given = [...HOME, 'clean'].filter(k => body[k] !== undefined).map(k => [k, amountOf(body[k])]); if (given.some(x => x[1] === undefined)) throw new pub.Say(Sx('SayWriteAnAmountSuchAs3200Or3200506fcu', "Write an amount, such as 3200 or 3,200.50"));
-    const its = all.filter(p => p.rented && [p.l.h, (tops.get(p.l.up) || {}).h].some(x => x && low(x) === low(body.home))), list = []; if (body.home && !its.length) throw new pub.Refuse(Sx('SayThatIsNotAListingWhoseSettingsYouMayChange', "That is not {a listing} whose settings you may change"));
+    const its = all.filter(p => p.rented && [p.l.h, (tops.get(p.l.up) || {}).h].some(x => x && low(x) === low(body.home))), list = []; if (body.home) await mayChange(me, all.filter(p => p.rented).flatMap(p => [p.l, tops.get(p.l.up)]).filter(Boolean), body.home); if (body.home && !its.length) throw new pub.Refuse(Sx('SayThatIsNotAListingWhoseSettingsYouMayChange', "That is not {a listing} whose settings you may change"));
     const fact = (k, on, v) => list.push({ type: INCLUDE, entity_in: at[k], entity_out: on, ...(v === null ? { off: true } : { value: String(v) }) });
     for (const [k, v] of given) if (!at[k]) throw new pub.Say(Sx('SayItIsWrittenWhenTheServerStartsTryAgainInAMin9yhi', "It is written when the server starts. Try again in a minute."));
       else if (body.home) its.forEach((p, i) => { const on = p.ids.includes(p.l.id) ? p.l.id : p.ids[0]; for (const id of p.ids) fact(k, id, id !== on || v === null ? null : k === 'clean' ? v : share(v, its.length, i)); }); else if (k === 'clean') for (const id of conns) fact(k, id, v);

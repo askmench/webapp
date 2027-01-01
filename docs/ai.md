@@ -215,6 +215,7 @@ What an AI model is told follows the references of the intent that asks. Nothing
 | What the intent has | Brings |
 | --- | --- |
 | whoever asks, an agent that answers, a project, anything it references | first of all the rules that hold for it, once and above everything else, whoever wrote what else it is told (`ruled`; `apps/10430366.md`) |
+| whoever asks, where they hold a superpower | after the rules, the skills that come with it: how what it is for is done here, of whoever runs the site or the project it is kept to. Those that bear on the question are told whole, the others by their titles (`guides`; `apps/10957.skills.js`) |
 | an intent it leads to | that intent with every intent it leads to, to the last (`down`, `tree`), its photos and videos with it |
 | an intent it is a reply to | the conversation from its first intent on (`apps/7723776.conversation.js`), each intent with what it leads to. The entities people referenced there bring what they hold too, after the reply's own: a follow-up knows what the question before it knew. What only a model named in its answer is said in a line |
 | an entity it references | the entity's card (name, description, what it stands under, its fields), then the intents that reference it, each with every intent it leads to, and what stands under it; then, where it is to go further, the entities those intents name and those under it, as far each |

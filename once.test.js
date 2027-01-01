@@ -17,11 +17,11 @@ let n = 0; const test = async (name, fn) => { try { await fn(); n++; } catch (e)
   });
   await test('an answer that is for one alone is given to nobody else: whoever waited for it, or comes after, does it themselves', async () => {
     did = 0; const alone = () => false, [a, b] = await Promise.all([once(1, 'abcdefgh6.1', work(), alone), once(1, 'abcdefgh6.2', work(), alone)]); is([did, a.n, b.n], [2, 1, 2]); is((await once(1, 'abcdefgh6.3', work(), alone)).n, 3);
-    assert.ok(/once\(me \? me\.id : callerOf\(req\), req\.headers\['x-mench-once'\], run, \(\) => !res\.hasHeader\('set-cookie'\)\)/.test(fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8')), 'one with a cookie is for whoever signs in');
+    assert.ok(/once\(me \? me\.id : callerOf\(req\), req\.headers\['x-mench-once'\], does, \(\) => !res\.hasHeader\('set-cookie'\)\)/.test(fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8')), 'one with a cookie is for whoever signs in');
   });
   await test('the page names what it sends, goes by the same name until it hears an answer, and by another after that', async () => {
     const src = fs.readFileSync(path.join(__dirname, 'page', 'start.js'), 'utf8'), i = src.indexOf('  const unheard = new Map();'), sent = []; let down = true;
-    const post = new Function('crypto', 'asked', 'fetch', 'menuNums', src.slice(i, src.indexOf('\n  };\n', i) + 6) + 'return post;')(require('crypto').webcrypto, h => h, async (p, o) => { sent.push(o.headers['x-mench-once']); if (down) throw new Error('gone'); return { headers: { get: () => null }, json: async () => ({ ok: true }) }; }, () => {});
+    const post = new Function('crypto', 'asked', 'fetch', 'menuNums', 'yesFirst', 'saw', 'refusal', 'wroteLast', src.slice(i, src.indexOf('\n  };\n', i) + 6) + 'return post;')(require('crypto').webcrypto, h => h, async (p, o) => { sent.push(o.headers['x-mench-once']); if (down) throw new Error('gone'); return { headers: { get: () => null }, json: async () => ({ ok: true }) }; }, () => {}, () => false, { says: '' }, {}, {});
     await assert.rejects(post('/api/intents', { text: 'Hi' })); await assert.rejects(post('/api/intents', { text: 'Ho' })); down = false; await post('/api/intents', { text: 'Hi' }); await post('/api/intents', { text: 'Hi' });
     const [a, b, c, d] = sent; assert.ok(/^[a-z0-9]{8,}\.1$/.test(a) && c === a.replace(/1$/, '2') && b !== a && d.endsWith('.1') && d !== a, sent.join(' '));
   });

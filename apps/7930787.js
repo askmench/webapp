@@ -18,7 +18,7 @@
 
    Who: whoever may change the settings of a listing, as in Arbitrage (settable, apps/3900176.js), whoever was given @MayReadEarnings, who changes nothing, and whoever was given @MayChangePrices, in the spaces they are in (rights.js). The market is read by whoever made the connection to the pricing tool, for everybody who reads the listing. */
 const mench = require('../interactions');
-const { may } = require('../rights'), READS = 'MayReadEarnings', PRICES = 'MayChangePrices';
+const { may, somewhere } = require('../rights'), READS = 'MayReadEarnings', PRICES = 'MayChangePrices';
 const together = require('../together'), rules = require('./7949897.rules'), often = require('../often'), P = require('./7930787.pace'), MENU = require('./7930787.menus');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
 const { INCLUDE, REMOVAL } = require('../ids');
@@ -95,7 +95,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
       does: open(l, today).map(d => ({ rule: d.rule.h, why: d.why, does: d.does })), aside: l.does.filter(d => l.aside.includes(d.rule.id)).map(d => d.rule.h), changed: l.changed || undefined, waits: waits(l, today) || undefined,
       cal: { o: l.ahead.open, s: l.ahead.sold, p: l.ahead.paid.map(v => Math.round(v)), r: l.ahead.priced, yo: l.then ? l.then.open : null, ys: l.then ? l.then.sold : null }, py: l.old.length ? days(l.old) : null,
       picks: l.units.flatMap(u => u.stays.filter(s => !s.own && ((s.b >= from && s.b <= today) || (s.c >= from && s.c <= today))).map(s => ({ h: s.h, a: P.dayOf(s.a), z: P.dayOf(s.z), b: P.dayOf(s.b), c: s.c ? P.dayOf(s.c) : undefined, ch: s.ch, r: s.night === null ? null : Math.round(s.night) }))) }));
-    return { ok: true, ready: true, may: true, sets: !!all.own, prices: !!all.own || may(me, PRICES), admin: may(me, 'MayConnectApps') || may(me, PRICES), today: P.dayOf(today), goal: all.every ?? all.goal, usual: all.goal, lines, rules: all.rules.map(r => ({ h: r.h, title: r.title, about: r.about, when: r.when, does: r.does, odd: r.odd.length || undefined })),
+    return { ok: true, ready: true, may: true, sets: !!all.own, prices: !!all.own || somewhere(me, PRICES), admin: may(me, 'MayConnectApps') || somewhere(me, PRICES), today: P.dayOf(today), goal: all.every ?? all.goal, usual: all.goal, lines, rules: all.rules.map(r => ({ h: r.h, title: r.title, about: r.about, when: r.when, does: r.does, odd: r.odd.length || undefined })),
       curves: Object.fromEntries(Object.entries(all.curves).map(([k, c]) => [k, c && c.map(v => P.round(v, 3))])), shown: SAYS.shown, reading: readings.has(me.id) || undefined, stale: stale(me, all) || undefined };
   }
   // The number beside the tab: what is suggested for the homes Genie is on for. null while they are still being read
@@ -145,7 +145,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
     signedIn(me);
     if (body.do === 'read') { if (!readings.has(me.id)) { if (!asks(me.id)) throw new pub.Say(Sx('SayTheMarketWasReadAMomentAgoTryAgainLater2jwi', "The market was read a moment ago. Try again later")); readMarket(site, me).catch(e => log('[pace] the market was not read for member ' + me.id + ': ' + String(e && e.message || e).slice(0, 160))); } return { ok: true, reading: true }; }
     const at = await ids(), all = at && await read(me, at, { wait: 60000, action: body.do === 'goal' ? '' : PRICES }); if (!all) throw new pub.Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
-    const find = h => { const l = all.lines.find(x => low(x.on.h) === low(h)); if (!l) throw new pub.Refuse(Sx('SayThatIsNotAListingWhoseSettingsYouMayChange', "That is not {a listing} whose settings you may change")); return l; };
+    if (body.do !== 'goal') await portfolio.mayChange(me, all.lines.map(x => x.on), body.listing, PRICES); const find = h => { const l = all.lines.find(x => low(x.on.h) === low(h)); if (!l) throw new pub.Refuse(Sx('SayThatIsNotAListingWhoseSettingsYouMayChange', "That is not {a listing} whose settings you may change")); return l; };
     const placed = (of, on) => mench.links(q, { entity_in: of, entity_out: on, entity_type: INCLUDE, alone: true }, 'id, entity_out, value', 'id');
     // this rule suggests nothing for this home for so many days, or, with none, does again
     const rest = async (l, r, days) => { const had = (await placed(at.aside, [l.on.id, ...l.of.map(o => o.id)])).filter(x => x.value === '#' + r.id);

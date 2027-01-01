@@ -22,7 +22,7 @@
 const mench = require('../interactions');
 const together = require('../together'), { homesOf, headsOf } = require('./3900242');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
-const { INCLUDE, REMOVAL } = require('../ids'), { may } = require('../rights'), READS = 'MayReadEarnings', LEASES = 'MayEditLeases';      // (who was given one of these, and is in the space: to see what each leaves, or to say what it costs)
+const { INCLUDE, REMOVAL } = require('../ids'), { somewhere } = require('../rights'), READS = 'MayReadEarnings', LEASES = 'MayEditLeases';      // (who was given one of these, and is in the space: to see what each leaves, or to say what it costs)
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^@/, '');
 const MARK = 'DirectRental', FIELDS = { rent: 'DirectRentalRent', hydro: 'DirectRentalHydro', deposit: 'DirectRentalDeposit', landlord: 'DirectRentalLandlord' };
 const SHOWS = require('../numbers')({ months: 'MonthsOfRentShown' });
@@ -82,7 +82,7 @@ module.exports = ({ q, pool, pub, portfolio, born, people = async () => new Map(
     const choices = got.listings.filter(l => l.multi ? first.has(l.id) || !held.has(l.id) : first.has(l.id)).map(l => { const x = first.get(l.id);
       return { h: l.h, t: l.t, up: l.up ? by.get(l.up).h : '', multi: l.multi && !x || undefined, ...(x ? { on: !!x.on || undefined, n: x.of.filter(o => !o.multi).length, off: x.of.every(o => o.off) || undefined, inactive: x.of.every(o => o.inactive) || undefined, with: x.of.length > 1 ? (x.top.length > 1 ? x.top : x.of).filter(o => o !== l).map(o => o.t) : undefined } : {}) }; });
     const on = rented(homes);
-    return { ok: true, ready: true, may: true, sets: !!got.own || may(me, LEASES), months, rows, choices, how: { says: sums.formula(HOW, LEFT), at: skills.at(HOW), parts: sums.parts(HOW, LEFT, { OwnerPayoutsOfAMonth: 1, DirectRentalRent: 1, DirectRentalHydro: 1, CheckInsOfAMonth: 1 }).map(p => ({ says: p.says, of: p.of, by: p.of && p.value })) }, on, all: on + homes.filter(x => !x.on).flatMap(x => x.of).filter(l => !l.multi && !l.off).length };      // how many listings are rented, of those and the ones Genie is on for
+    return { ok: true, ready: true, may: true, sets: !!got.own || somewhere(me, LEASES), months, rows, choices, how: { says: sums.formula(HOW, LEFT), at: skills.at(HOW), parts: sums.parts(HOW, LEFT, { OwnerPayoutsOfAMonth: 1, DirectRentalRent: 1, DirectRentalHydro: 1, CheckInsOfAMonth: 1 }).map(p => ({ says: p.says, of: p.of, by: p.of && p.value })) }, on, all: on + homes.filter(x => !x.on).flatMap(x => x.of).filter(l => !l.multi && !l.off).length };      // how many listings are rented, of those and the ones Genie is on for
   }
   /** Whom the text beside a rented home names as its landlord, each once, with those homes: [{ values: { name, email, phone, details }, homes }] */
   async function named(me) {
@@ -104,7 +104,7 @@ module.exports = ({ q, pool, pub, portfolio, born, people = async () => new Map(
     signedIn(me); if (body.do === 'terms') return terms(site, me, body);
     const at = await ids(), all = at && await read(me, at, { wait: 60000, action: LEASES });
     if (!all) throw new pub.Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
-    const find = h => { const l = all.got.listings.find(x => low(x.h) === low(h)); if (!l) throw new pub.Refuse(Sx('SayThatIsNotAListingWhoseSettingsYouMayChange', "That is not {a listing} whose settings you may change"));
+    await portfolio.mayChange(me, all.got.listings, [body.listing, body.on, body.off], LEASES); const find = h => { const l = all.got.listings.find(x => low(x.h) === low(h)); if (!l) throw new pub.Refuse(Sx('SayThatIsNotAListingWhoseSettingsYouMayChange', "That is not {a listing} whose settings you may change"));
       const x = all.homes.find(y => y.of.includes(l)); if (!x) throw new pub.Say(Sx('SayIsAMultiUnitWhichIsNotRentedItselfChooseItsU9qmx', "{} is {a multi-unit}, which is not rented itself. Choose its units", l.t)); return x; };
     if (body.do === 'set') {
       const x = find(body.listing), what = Object.hasOwn(FIELDS, String(body.what)) ? String(body.what) : ''; if (!what || !x.on) throw new pub.Say(Sx('SayUnknownAction', "Unknown action"));

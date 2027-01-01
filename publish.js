@@ -7,7 +7,7 @@
 const mench = require('./interactions');
 const together = require('./together'), once = require('./once');
 const { INCLUDE, INTENT, ENTITY, REMOVAL, LINKS, APPS, LANGUAGES, FOLLOWS, VIEWS, MENTIONS, IDEAS, MULTI, SINGLE } = require('./ids');
-const { made } = require('./memory'), { may, mayAll } = require('./rights');
+const { made } = require('./memory'), { may, mayAll, shut } = require('./rights');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
 const listOrder = require('./listorder');      // the one order of a list on Mench, as its followers are shown
 const Mench = require('./engine/mench.js');
@@ -288,9 +288,10 @@ const guardWith = g => { guarded = g; };
 // `only` (the same) says that an edit changes one line, which speaks of these entities (apps/4592.js): it touches the links to them, and every other link stands as it did. A name that
 // the words of an old intent say and no link says stays words, and a link that they do not say stays. Or it says { entities, intents, makes, adds }, for a line that names an intent too:
 // `makes` holds the title of each new one it begins, by the hashtag that is to be its, and with `adds` the line is a new one, which adds its links and takes back none (apps/3898679.listbar.js).
+//   takes(run, intent)                       the key actions (rights.js) each of which would let somebody else change this one: what a refusal says they lack
 //   own(run, { text, author, fresh, intent }) the words of an intent with nothing in them that names its writer as its admin, and those of an older task with who has it said as today (given.js)
 //   within(refs, me, author, run)           the lines that keep an intent written inside this one to the readers of this one (readers.js)
-let editRules = { editors: null, guard: null, check: null, words: null, changed: null, own: null, within: null };
+let editRules = { editors: null, takes: null, guard: null, check: null, words: null, changed: null, own: null, within: null };
 const editWith = r => { editRules = { ...editRules, ...r }; };
 
 /* ---------- publishing: an interaction for the intent, and one for every reference ---------- */
@@ -371,7 +372,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     if (edit) {
       [current] = await mench.intents(run, { id: edit }, 'id, version, hashtag, entity_creator AS creator');
       if (!current) throw new Say(Sx('SayThatIntentNoLongerExists', "That {intent} no longer exists"));
-      if (Number(current.creator) !== me.id && !(await mayChange(run, me, current.id, parsed.refs)) && !trusted && !(editRules.editors && await editRules.editors(run, me, current))) throw new Say(Sx('SayOnlyItsAuthorOrWhoeverMayChangeAnyCanChangeA14el', "Only its author, or whoever may change any, can change {an intent}"));
+      if (Number(current.creator) !== me.id && !(await mayChange(run, me, current.id, parsed.refs)) && !trusted && !(editRules.editors && await editRules.editors(run, me, current))) { const says = Sx('SayOnlyItsAuthorOrWhoeverMayChangeAnyCanChangeA14el', "Only its author, or whoever may change any, can change {an intent}"); throw new Say(editRules.takes ? shut(me, await editRules.takes(run, current), 0, says) : says); }
     }
     const before = current ? await linksOf(run, Number(current.id), t) : [], theirs = l => !line || line.entities.includes(Number(l.entity_in)) || (!!l.intent_out && line.intents.includes(Number(l.intent_out)));      // (theirs: whether an edit may touch this link)
     if (line) asWords(parsed, before, theirs, line.makes);

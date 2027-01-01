@@ -126,11 +126,12 @@ body.wscarry .toast { visibility: hidden; }
 .wsrole { color: var(--muted); font-size: 13px; }
 .wspeople .linkbtn { flex: none; color: var(--muted); font-size: 13px; }
 .wsgone { opacity: .4; }
-.wspeople select, .wsset select { max-width: 200px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; }
+.wspeople select { max-width: 200px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; }
 .wssets { display: flex; flex-wrap: wrap; gap: 10px 20px; margin-top: 12px; }
-.wsset { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; font-size: 13.5px; }
-.wsset > span { flex: none; }
-.wsset select { min-width: 0; max-width: 260px; }
+/* what the profile of a space asks (dpField, apps/42145.page.js): side by side where there is room */
+.wsprof { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 20px; }
+.wsprof .dpf { display: grid; gap: 5px; align-content: start; min-width: 0; }
+.wsprof .field { padding: 6px 10px; font-size: 13.5px; }
 .wsclose { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; cursor: pointer; }
 .wsclose input { margin: 3px 0 0; }
 /* with a finger: taller lines, the grip always there, the menu in place of the plus and the pen */

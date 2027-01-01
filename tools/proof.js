@@ -11,11 +11,10 @@
 'use strict';
 const WAIT = 30000, sleep = ms => new Promise(r => setTimeout(r, ms));
 
-/* `x`: get(path), post(path, body) and page(path) as an administrator; the same of `visitor`; `second()`, somebody who may nothing yet: { id, handle, post }. Each of the ten:
-     what     what is changed, in a line
-     change   changes it, and gives back what changes it back
-     shows    asks the site: true once it follows */
-const ten = x => {
+/* Mench changed by hand, as an administrator does it on its pages. `x`: get(path), post(path, body) and page(path) as one. What changes something gives back what changes it back:
+     words()                          what a page is handed of Mench;  now(born)  the handle it goes by today;  entity(born)
+     entityIs(born, { name … })       an entity said otherwise;  placeIs(list, born, { num, value })  its link in a list;  intentIs(hashtag, text => text) */
+const byHand = x => {
   // What a page is handed of Mench, as a browser asks for it: what every page is told (/words.js), and what each app this one opens on is told at the beginning of its own code (tell in page/start.js).
   // The page names them all, by the version of now: so what comes to be told in another of them is found all the same
   const words = async () => {
@@ -39,6 +38,15 @@ const ten = x => {
     const set = async v => say(u, { link: { id: String((await find()).id), num: was.num ?? '', value: was.value || '', ...v } }); await set(to); return () => set({}); };
   const intentIs = async (tag, turn) => { const p = await x.get('/api/source/' + tag); if (!p.id) throw new Error('#' + tag + ' is not on this Mench'); const text = turn(p.text); if (text === p.text) throw new Error('#' + tag + ' does not say what is changed in it');
     const set = t => post('/api/intents', { text: t, edit: p.id }); await set(text); return () => set(p.text); };
+  return { words, now, entity, good, get, post, say, entityIs, under, placeIs, intentIs };
+};
+
+/* `x`: get(path), post(path, body) and page(path) as an administrator; the same of `visitor`; `second()`, somebody who may nothing yet: { id, handle, post }. Each of the ten:
+     what     what is changed, in a line
+     change   changes it, and gives back what changes it back
+     shows    asks the site: true once it follows */
+const ten = x => {
+  const { words, now, entity, get, post, entityIs, under, placeIs, intentIs } = byHand(x);
   const all = [
     { what: 'a name: what Mench calls a task, in every text of the site',
       change: () => entityIs('tasks', { name: 'Errands' }),
@@ -103,7 +111,7 @@ const people = (base, logged, host = '') => {
   };
   return { as, join };
 };
-if (typeof module !== 'undefined') module.exports = { ten, proof, people };
+if (typeof module !== 'undefined') module.exports = { ten, proof, people, byHand };
 
 /* ---------- on a new Mench ---------- */
 if (typeof require !== 'undefined' && require.main === module) (async () => {

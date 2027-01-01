@@ -34,7 +34,7 @@
       else for (const el of document.querySelectorAll(PICKABLE)) { const p = pickOf(el); if (p && (!sel.kind || sel.kind === p.kind)) { sel.kind = p.kind; sel.items.set(p.key, p); } }
       return selBar();
     }
-    if (!sel.on || e.target.closest('#selbar, dialog, .ddmenu, .head, #nav, #tabbar, .tabs, .chips, [data-adder], [data-lbar], .more')) return;
+    if (!sel.on || e.target.closest('#selbar, dialog, .ddmenu, .head, #nav, #tabbar, .tabs, .chips, [data-lbar], .more')) return;
     const row = e.target.closest(PICKABLE), p = row && pickOf(row);
     if (!row) return;
     e.preventDefault(); e.stopPropagation();                // while picking, a press on a row picks it and goes nowhere
@@ -69,31 +69,12 @@
     render();
     return r;
   }
-  // Adding by a line of its own, where a page has no list with a line over it (apps/3898679.page.js): Superpowers, which asks for a member. "@handle" links an entity that exists, a name makes a new one first.
-  let addTimer = 0;
+  // A box a member is named in: whoever it may be stands in the list under it while their name or their handle is typed
+  const whomBox = (name, say, hint = '@' + Tx('SayHandle72zy', "{handle}")) => '<input class="field" name="' + name + '" list="whom' + name + '" data-whom placeholder="' + esc(hint) + '" aria-label="' + esc(say) + '" maxlength="' + longest('CharactersInANameLookedUp') + '" autocomplete="off" autocapitalize="off" spellcheck="false"><datalist id="whom' + name + '"></datalist>';
+  let whomTimer = 0;
   document.addEventListener('input', e => {
-    const box = e.target.closest('[data-adder] [name=who]');
-    if (!box) return;
-    clearTimeout(addTimer);
-    const people = box.form.hasAttribute('data-people'), typed = (people ? '@' : '') + box.value.trim().replace(people ? /^@/ : '', '');      // (a member, where only members are asked for: @ or not)
-    if (!/^@[A-Za-z0-9]{1,40}$/.test(typed)) return;
-    addTimer = setTimeout(async () => { const got = await ask('/api/suggest?sign=@' + (people ? '&of=members' : '') + '&q=' + encodeURIComponent(typed.slice(1))), list = $('addsug'); if (got && list && box.isConnected) list.innerHTML = got.map(x => '<option value="@' + esc(x.name) + '">' + esc(x.title || '') + '</option>').join(''); }, 160);
-  });
-  document.addEventListener('submit', async e => {
-    const form = e.target.closest('[data-adder]');
-    if (!form) return;
-    e.preventDefault();
-    const d = new FormData(form), btn = form.querySelector('[type=submit]');
-    if (btn.disabled) return;
-    const who = String(d.get('who') || '').trim();
-    if (!who) return sayIn(form, Tx('SayTypeHandleForAnEntityThatExistsOrANameForANe0ty4', "Type @{handle} for {an entity} that exists, or a name for a new one"));
-    btn.disabled = true; sayIn(form, '');
-    try {
-      const r = await post('/api/manage/link', { of: form.dataset.of, side: form.dataset.side, who: form.hasAttribute('data-people') ? '@' + who.replace(/^@/, '') : who, type: d.get('type'), value: d.get('value') });
-      if (!r.ok) { btn.disabled = false; return sayIn(form, r.error || Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again")); }
-      toast(r.created ? W('NewEntity') + ': @' + r.handle : W('LinkEntity') + ': @' + r.handle);
-      render();
-    } catch (err) { btn.disabled = false; sayIn(form, Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
+    const box = e.target.matches && e.target.matches('[data-whom]') ? e.target : null, typed = box ? box.value.trim().replace(/^@/, '') : ''; if (!box) return; clearTimeout(whomTimer); if (typed.length < 2) return;
+    whomTimer = setTimeout(async () => { const got = await ask('/api/suggest?sign=@&of=members&q=' + encodeURIComponent(typed)).catch(() => null); if (got && box.isConnected && box.list) box.list.innerHTML = got.map(x => '<option value="@' + esc(x.name) + '">' + esc(x.title || '') + '</option>').join(''); }, 160);
   });
 
   // A reply is an intent like any other, whose text names the intent it answers with the mark of Public Reply ("+#").

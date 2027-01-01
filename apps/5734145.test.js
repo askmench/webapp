@@ -36,20 +36,22 @@ function app(more = {}) {
     if (/^SELECT id, entity_type AS type, value FROM mench\.active_links/.test(sql)) return [{ id: 4000, value: args[1] === P.lou ? spaces.ROLE.join : spaces.ROLE.member }];
     return []; };
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await run(sql, args) }), release() {} }) };
-  return { wrote, ...make({ pool, q: run, pub: { Say, LANGUAGES: 0 }, Refuse, idsOf: async () => ids, freeHandle: async (_, name) => name.replace(/\W/g, ''), bosses: async () => [99], isMember: async id => Object.values(P).includes(id), ...more }) };
+  // the dynamic profile of a space, as apps/42145.js keeps it: three fields of a list, and the two that are changed by rules of their own
+  const profiles = { Ask: class extends Error {}, shown: x => x, of: async (q, me, u, site, only) => ({ profiles: [{ fields: only === ids.workspaces ? [906, 907, 904, 952].map(id => ({ id })) : [] }] }), save: async (run, site, me, u, body, only) => { if (body.fields.gone && !body.sure) throw Object.assign(new profiles.Ask(), { list: ['Currency: CAD'] }); wrote.push({ by: me.id, type: 'profile', to: u.id, only }); return 1; } };
+  return { wrote, ...make({ pool, q: run, profiles: () => profiles, pub: { Say, LANGUAGES: 0 }, Refuse, idsOf: async () => ids, freeHandle: async (_, name) => name.replace(/\W/g, ''), bosses: async () => [99], isMember: async id => Object.values(P).includes(id), ...more }) };
 }
 
 test('who may do what: every action, for each kind of person, and nothing is written for who may not', async () => {
   const may = [
     ['new', { name: 'New one', under: 'Canada' }, 'boss eve fay'], ['add', { space: 'Canada', member: 'lou' }, 'boss eve fay'], ['role', { space: 'Cleaning', member: 'dee', role: 'admin' }, 'boss eve fay'],
     ['add', { space: 'Ops', member: 'dee', below: 'out' }, 'boss fay'], ['add', { space: 'Canada', member: 'dee', below: 'keep' }, 'boss eve fay'], ['letin', { space: 'Cleaning', member: 'lou' }, 'boss eve fay'], ['decline', { space: 'Cleaning', member: 'lou', confirmed: true }, 'boss eve fay'], ['remove', { space: 'Cleaning', member: 'dee', confirmed: true }, 'boss dee eve fay'],
-    ['settings', { space: 'Canada', currency: 'CAD' }, 'boss eve fay'], ['archive', { space: 'Canada' }, 'boss eve fay'], ['duplicate', { space: 'Canada' }, 'boss eve fay'], ['delete', { space: 'Canada', confirmed: true }, 'boss eve fay'],
+    ['settings', { space: 'Canada', fields: { 906: { options: [77] } } }, 'boss eve fay'], ['archive', { space: 'Canada' }, 'boss eve fay'], ['duplicate', { space: 'Canada' }, 'boss eve fay'], ['delete', { space: 'Canada', confirmed: true }, 'boss eve fay'],
     // who runs the space it leaves, and the one it joins: a subspace's own administrator does not take it out of the company
     ['move', { space: 'Canada', under: '', confirmed: true }, 'boss fay'], ['move', { space: 'Cleaning', under: 'Ops' }, 'boss fay'], ['move', { space: 'Cleaning', under: 'USA' }, 'boss'], ['move', { space: 'USA', under: 'Ops' }, 'boss'],
     // sorted among the spaces it stands with: by who runs the space above, and at the top of one's own list by whose list it is
     ['move', { space: 'Canada', before: '' }, 'boss eve fay'], ['move', { space: 'Ops', before: '' }, 'cal fay'], ['move', { steps: [{ space: 'Canada', under: 'Ops', before: '' }, { space: 'USA', under: 'Ops', before: 'Canada' }] }, 'boss'],
     // closing takes an administrator placed in the space itself; and nobody above a closed space does anything in it
-    ['close', { space: 'Canada' }, 'boss eve'], ['open', { space: 'HR' }, 'boss gil'], ['add', { space: 'HR', member: 'lou' }, 'boss gil'], ['settings', { space: 'HR', currency: 'CAD' }, 'boss gil'],
+    ['close', { space: 'Canada' }, 'boss eve'], ['open', { space: 'HR' }, 'boss gil'], ['add', { space: 'HR', member: 'lou' }, 'boss gil'], ['settings', { space: 'HR', fields: { 906: { options: [77] } } }, 'boss gil'],
     // who is in it, told to everybody or kept to whoever opens it
     ['show', { space: 'Canada' }, 'boss eve fay'], ['show', { space: 'HR' }, 'boss gil'], ['hide', { space: 'USA' }, 'boss uma'],
     // one's own to do, whoever one is
@@ -63,7 +65,7 @@ test('who may do what: every action, for each kind of person, and nothing is wri
 test('who is an administrator of a space is said by whoever is in it and was given that as well: of anybody else in it, never of themselves, and nothing besides', async () => {
   const GIVES = ['maymakeadministrators'], says = async (who, body, powers = GIVES) => { const a = app(), r = await a.act({ id: 1 }, { id: P[who], handle: who, powers }, body).catch(e => e); return r instanceof Error ? (assert.ok(!a.wrote.length), r.message) : a.wrote.map(w => [w.from, w.to, w.value, w.by]); }, role = (space, member, as = 'admin') => ({ do: 'role', space, member, role: as });
   assert.deepStrictEqual(await says('cal', role('Cleaning', 'dee')), [[T.Cleaning, P.dee, spaces.ROLE.admin, P.cal]]); assert.deepStrictEqual(await says('cal', role('Canada', 'eve', 'member')), [[T.Canada, P.eve, spaces.ROLE.member, P.cal]], 'and takes it back');
-  for (const [who, body, powers] of [['cal', role('Ops', 'cal')], ['cal', role('USA', 'uma', 'member')], ['cal', role('Cleaning', 'dee'), []], ['dee', role('Canada', 'eve', 'member')]]) assert.match(await says(who, body, powers), /^Only whoever runs \w+ does that, and members who were given it/, who); for (const body of [{ do: 'add', space: 'Cleaning', member: 'lou' }, { do: 'remove', space: 'Cleaning', member: 'dee', confirmed: true }, { do: 'settings', space: 'Ops', currency: 'CAD' }]) assert.match(await says('cal', body), /Only an administrator of/, body.do);
+  for (const [who, body, powers] of [['cal', role('Ops', 'cal')], ['cal', role('USA', 'uma', 'member')], ['cal', role('Cleaning', 'dee'), []], ['dee', role('Canada', 'eve', 'member')]]) assert.match(await says(who, body, powers), /^Only whoever runs \w+ does that, and members who were given it/, who); for (const body of [{ do: 'add', space: 'Cleaning', member: 'lou' }, { do: 'remove', space: 'Cleaning', member: 'dee', confirmed: true }]) assert.match(await says('cal', body), /Only an administrator of/, body.do);
   const sees = async (who, powers) => (await app().one({ id: P[who], handle: who, powers }, 'Cleaning')).roles; assert.deepStrictEqual([await sees('cal', GIVES), await sees('cal', []), await sees('eve', [])], [true, undefined, true]);
 });
 test('starting a space takes a right of its own, whoever runs the one it goes under: a new one, an entity made one and a copy. But whoever signs up on a site that takes companies on begins with one', async () => {
@@ -166,10 +168,12 @@ test('what the page is sent: a tree in its order, a closed space with nothing bu
   assert.deepStrictEqual((await of('dee')).map(w => [w.handle, w.depth, w.level, w.under]), [['Cleaning', 0, 3, 0]], 'who is only in a subspace sees that space, at the top of their list');
   assert.deepStrictEqual((await of('fay')).map(w => [w.handle, w.runs || false, w.asking]), [['Ops', true, undefined], ['Canada', true, undefined], ['Cleaning', true, 1], ['HR', false, undefined]]);
   await assert.rejects(a.one({ id: P.cal, handle: 'cal' }, 'HR'), /do not belong/); await assert.rejects(a.one({ id: P.dee, handle: 'dee' }, 'Canada'), /do not belong/);
-  // the time zones to choose among are those Mench lists, for whoever runs the space; the page calls each as Mench does, by the part of the world, and one Mench does not list by its own name
-  const known = [['Asia/Ho_Chi_Minh', 'Ho Chi Minh City Time'], ['America/Vancouver', 'Vancouver Time']]; assert.deepStrictEqual([(await a.one({ id: P.fay, handle: 'fay' }, 'Ops')).zones, (await a.one({ id: P.cal, handle: 'cal' }, 'Ops')).zones], [known, undefined]);
-  const src = fs.readFileSync(path.join(__dirname, '5734145.page.space.js'), 'utf8'), i = src.indexOf('    const called = new Map(p.zones'), pick = new Function('p', 'esc', 'n', 'Hx', 'Tx', src.slice(i, src.indexOf('    const closes = ', i)) + 'return zonePick;')({ zones: known }, String, String, (h, t, ...v) => t.replace(/\{\}/g, () => v.shift()), (h, t) => t)({ own: 'America/Vancouver', above: 'Mars/Olympus_Mons', from: null }, 'Time zone');
-  assert.ok(pick.includes('<option value="America/Vancouver" selected>Vancouver Time</option>') && pick.includes('<optgroup label="Asia"><option value="Asia/Ho_Chi_Minh">Ho Chi Minh City Time</option></optgroup>') && pick.includes('Olympus Mons, until you choose one') && !pick.includes('Europe'), pick);
+});
+test('its settings are a profile of every space: whoever runs it is told what it asks and says it, and so is whoever is in it and was given that, with its name and its picture; closing it and showing its people keep rules of their own', async () => {
+  const who = (h, at) => ({ id: P[h], handle: h, ...(at ? { at: { maychangeprojectsettings: { [T[at]]: 'one' } } } : {}) }), asks = async (me, space) => ((await app().one(me, space)).settings || []).map(f => f.id), set = async (me, body) => { const a = app(), r = await a.act({ id: 1 }, me, { do: 'settings', space: 'Canada', fields: { 906: { options: [77] } }, ...body }).catch(e => e); return r instanceof Error ? r.message : r.ask || a.wrote.map(w => [w.to, w.only]); };
+  assert.deepStrictEqual([await asks(who('fay'), 'Ops'), await asks(who('cal'), 'Canada'), await asks(who('cal', 'Canada'), 'Canada'), await asks(who('cal', 'Canada'), 'Ops')], [[906, 907], [], [906, 907], []]);
+  assert.match(await set(who('cal')), /^Only whoever runs Canada does that, and members who were given it/); assert.deepStrictEqual([await set(who('cal', 'Canada')), await set(who('fay')), await set(who('fay'), { fields: { gone: {} } }), await set(who('fay'), { fields: { gone: {} }, confirmed: true })], [[[T.Canada, 900]], [[T.Canada, 900]], ['Currency: CAD'], [[T.Canada, 900]]]);
+  const a = app(), may = async (me, h) => a.changes(me, { id: T[h] }); assert.deepStrictEqual([await may(who('cal'), 'Canada'), await may(who('cal', 'Canada'), 'Canada'), await may(who('fay'), 'Canada'), await may(who('fay'), 'HR'), await a.changes(who('fay'), { id: P.cal }), [...await a.fixed(null, { id: T.Ops })], [...await a.fixed(null, { id: P.cal })]], [false, true, true, false, false, [904, 952], []]);
 });
 test('a space says who an intent kept to it reaches: everyone who can read the intent, whoever administers the site too, each once and by where they stand', async () => {
   const a = app(), got = (await a.list({ id: P.eve, handle: 'eve' }, { reads: true })).list.map(w => [w.handle, w.reach, w.used]);
@@ -236,7 +240,7 @@ async function whole(url) {
     const who = {}; for (const h of ['ada', 'bo', 'cy', 'di']) { const id = await entity(h, 1); who[h] = { id, handle: h, powers: STARTS }; await add(id, IN, { in: L.active, out: id }); }
     let beat = 0; const born = async (_, list) => Object.fromEntries(list.map(h => [h.toLowerCase(), L[h.toLowerCase()] || 0]));
     spaces.use({ q, idsOf: born, admins: new Set(), members: async () => [L.active], domains: 0, pulse: async () => String(beat) });
-    const a = make({ pool, q, pub: { Say, LANGUAGES: 0 }, Refuse, idsOf: born, freeHandle: async (_, name) => name.replace(/\W/g, ''), bosses: async () => [], isMember: async id => Object.values(who).some(w => w.id === id), moved: () => { beat++; } });
+    const a = make({ pool, q, profiles: () => ({ shown: x => x, of: async () => ({ profiles: [] }) }), pub: { Say, LANGUAGES: 0 }, Refuse, idsOf: born, freeHandle: async (_, name) => name.replace(/\W/g, ''), bosses: async () => [], isMember: async id => Object.values(who).some(w => w.id === id), moved: () => { beat++; } });
     const act = (m, body) => a.act({ id: 1 }, who[m], body), no = async (m, body, why) => assert.rejects(act(m, body), why), tree = async m => (await a.list(who[m])).list.map(w => '  '.repeat(w.depth) + w.handle + (w.shut ? ' (closed)' : '') + ' ' + w.members).join('\n');
     const is = (x, y, why) => { assert.deepStrictEqual(x, y, why); n++; };
 

@@ -30,7 +30,7 @@
   const shownOver = began => { for (const c of undone) if (c.show && !c.lay && (!c.told || c.told > began)) c.show(true); };
   function atOnce(c) {
     const i = c.part ? undone.findIndex(x => x.part === c.part && String(x.on) === String(c.on) && !x.left) : -1, [had] = i < 0 ? [] : undone.splice(i, 1);
-    Object.assign(c, { at: had ? had.at : Date.now(), left: 0, told: 0, ends: had ? had.ends : [] }); undone.push(c);
+    Object.assign(c, { at: had ? had.at : Date.now(), left: 0, told: 0, ends: had ? had.ends : [], saw: saw.says }); undone.push(c);
     const done = new Promise(end => c.ends.push(end)); try { if (c.show) c.show(true); } finally { tellNext(); } return done;
   }
   function tellNext() {
@@ -40,7 +40,7 @@
   const tellsOf = (c, whole) => (typeof c.body === 'function' ? c.body(c, whole) : c.body);      // whole: with all that waits behind it of the same thing, since nothing is told after it
   async function tellIt(these, body) {      // (several are told in one request only as the page is left, below)
     const [c] = these; for (const x of these) x.left = Date.now(); telling.lanes++; const why = c.first ? await c.first : ''; if (body === undefined && !why) body = tellsOf(c);
-    let r = why ? { error: why } : { ok: true }; const how = (JSON.stringify(body) || '').length < 30000 ? { keepalive: true } : {};      // (it arrives even where the page is left meanwhile; a browser sends no more than so much that way)
+    let r = why ? { error: why } : { ok: true }; const how = { ...((JSON.stringify(body) || '').length < 30000 ? { keepalive: true } : {}), saw: c.saw };      // (it arrives even where the page is left meanwhile; a browser sends no more than so much that way)
     if (body && !why) for (let i = 0; ; i++) { r = await post(c.to, body, how).catch(() => null); if (r || these.some(x => x.again === false) || i >= TRIES.length) break; await new Promise(go => setTimeout(go, TRIES[i])); } else await null;
     telling.lanes--; const ok = !!(r && r.ok); telling.wrote = ok && (telling.wrote || these.some(x => !x.quiet)); for (const x of these) { if (ok) Object.assign(x, { told: Date.now(), got: r }); else undone.splice(undone.indexOf(x), 1); }
     for (const x of these) try { if (!ok) tellNot(x, r); else if (x.yes) x.yes(r); } catch (e) { console.error(e); } finally { for (const end of x.ends) end(ok); }

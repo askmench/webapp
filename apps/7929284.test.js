@@ -26,7 +26,7 @@ async function world(url) {
 
   // who reads the listings, and who changes them; what the PMS says of each
   const reads = { Ada: true, Bo: false }, ties = [{ a: at.Loft, b: at.LoftB }], facts = { House: { t: 'House', multi: true }, RoomA: { t: 'Room A', up: at.House }, RoomB: { t: 'Room B', up: at.House }, Loft: { t: 'Loft', street: '1 Main Street' }, LoftB: { t: 'Loft again' } };
-  const stock = async me => { const name = Object.keys(who).find(h => who[h].id === me.id); return !(name in reads) ? { none: true, listings: [], ties: [] } : { listings: LISTINGS.map(h => ({ id: at[h], h, up: 0, ...facts[h], may: reads[name] || undefined, in: [crew] })), ties }; };
+  const stock = async me => { const name = Object.keys(who).find(h => who[h].id === me.id); return !(name in reads) ? { none: true, listings: [], ties: [] } : { listings: LISTINGS.map(h => ({ id: at[h], h, up: 0, ...facts[h], may: reads[name] || Object.values((me.at || {}).maysetstock || {}).includes('one') || undefined, in: [crew] })), ties }; };
   // Tasks as this app asks it: one that was given out and a report that was made are intents alike, each with what it names and the one it answers
   const T = [], intent = async (by, title, text) => { const id = await add(by, INTENT, { value: '#I' + Math.random().toString(36).slice(2, 10) + '\n' + text }), to = (/^\+#(\w+)$/m.exec(text) || [])[1]; if (to) await add(by, REPLY, { of: id, to: T.find(x => x.hashtag === to).id });
     for (const [, h, v] of text.matchAll(/^[_+;]?@([A-Za-z0-9_]+)(?: (.+))?$/gm)) { const [u] = await q(`SELECT id FROM mench.active_entities WHERE lower(handle) = lower($1)`, [h]); await add(by, MENTION, { of: id, in: N(u.id), value: v }); } return { id, hashtag: (await q(`SELECT hashtag FROM mench.active_intents WHERE id = $1`, [id]))[0].hashtag, text }; };
@@ -69,8 +69,12 @@ async function world(url) {
     });
     await test('whoever reads the listings sees the numbers, and changes nothing', async () => {
       const p = await w.a.page(w.who.Bo); assert.deepStrictEqual([p.may, p.reads, p.people, await w.has('Bo', 'Loft')], [false, true, [], ['Bath towels 4/–']]);
-      for (const body of [{ do: 'set', listing: 'Loft', item: 'Bathtowels', what: 'now', value: '9' }, { do: 'track', name: 'Soap', listings: ['Loft'] }, { do: 'ask', who: 'Bo', listings: ['Loft'] }]) await w.no('Bo', body, /settings you may change/); await w.no('Bo', { do: 'untrack', item: 'Bathtowels', every: true, confirmed: true }, /not an item of yours/);
+      for (const body of [{ do: 'set', listing: 'Loft', item: 'Bathtowels', what: 'now', value: '9' }, { do: 'track', name: 'Soap', listings: ['Loft'] }, { do: 'ask', who: 'Bo', listings: ['Loft'] }]) await w.no('Bo', body, /Only whoever made the connection or runs/); await w.no('Bo', { do: 'untrack', item: 'Bathtowels', every: true, confirmed: true }, /not an item of yours/);
       await assert.rejects(w.a.page({ ...w.who.Ada, viaKey: true }), Refuse); await assert.rejects(w.a.page(null), Refuse);
+    });
+    await test('whoever was given that in the space of a home says what it has, and with a yes first nothing is changed yet', async () => {
+      const crew = (await w.q(`SELECT id FROM mench.active_entities WHERE handle = 'Crew'`))[0].id, set = (how, value) => { w.who.Bo.at = { maysetstock: { [crew]: how } }; return w.act('Bo', { do: 'set', listing: 'Loft', item: 'Bathtowels', what: 'now', value }); };
+      await assert.rejects(set('first', '9'), /Only whoever made/); assert.deepStrictEqual(w.who.Bo.lacks, { action: 'maysetstock', space: Number(crew), waits: true }); assert.strictEqual((await set('one', '9')).ok, true); assert.deepStrictEqual(await w.has('Ada', 'Loft'), ['Bath towels 9/–']); await set('one', '4'); delete w.who.Bo.at; delete w.who.Bo.lacks;
     });
     await test('what is asked for that cannot be is refused in words', async () => {
       await w.no('Ada', { do: 'track', name: ' ', listings: ['Loft'] }, /Name the item/); await w.no('Ada', { do: 'track', name: 'x'.repeat(61), listings: ['Loft'] }, /longer than 60/); await w.no('Ada', { do: 'track', name: 'Soap', listings: [] }, /at least one/);

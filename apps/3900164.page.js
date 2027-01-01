@@ -216,7 +216,7 @@
     if (c.allowed && p && p.connectable) go.push('<button type="button" class="btn" data-pmsopen="' + h + '">' + pic('PMSConnect', 'plus') + ' ' + esc(W('PMSConnect')) + '</button>');
     if (rows.length) sec(title, '<div class="pmscs cnx">' + [...rows.filter(y => y.bad), ...rows.filter(y => !y.bad)].map(y => y.html).join('') + '</div>', rows.length);
     if (shared) sec(rows.length ? '' : title, shared);
-    if (!c.allowed) return sec(rows.length || shared ? '' : title, notGiven());
+    if (!c.allowed) return sec(rows.length || shared ? '' : title, notGiven('MayConnectApps'));
     if (rows.length || !p) return;
     const kinds = p.kinds || [];
     sec(title, '<p class="hint pad">' + Hx('SayNoneYetAddAConnectionAndItStaysInStepByItsel4sna', "None yet. Add {a connection} and it stays in step by itself from then on. Add as many as you like.") + '</p>'

@@ -51,7 +51,7 @@
   function agMakers(a) {
     const may = !!ME && a.speaks, x = m => may && !m.first ? '<button type="button" class="cvx" data-agmaker="' + esc(m.handle) + '" aria-label="' + (m.you ? Hx('SayLeave', "Leave") : Hx('SayMakesItNoMore3g3c', "{} makes it no more", esc(m.name))) + '" title="' + (m.you ? Hx('SayLeave', "Leave") : Hx('SayRemove', "Remove")) + '">' + icon('times') + '</button>' : '';
     return '<div class="agc"><div class="cvspaces">' + a.makers.map(m => '<span class="ctxu">' + coverIcon(m.cover, 'user') + '<a href="/@' + esc(m.handle) + '">' + esc(m.name) + '</a>' + x(m) + '</span>').join('') + (may && a.makers.length > 1 ? '<a class="btn small line" href="' + esc(appOn('messages', a.makers.filter(m => !m.you).map(m => '@' + m.handle).concat('@' + a.handle).join('+'))) + '">' + icon('comment') + ' ' + Hx('SayTalkAboutIt', "Talk about it") + '</a>' : '') + '</div>'
-      + (may ? '<form class="agmk" data-agmakeradd novalidate><input class="field" name="who" list="agmklist" autocomplete="off" aria-label="' + Hx('SayAddAMaker', "Add a maker") + '" placeholder="' + Hx('SayAddAMakerByNameOrHandle2hbw', "Add a maker by name or @handle") + '"><datalist id="agmklist"></datalist><button class="btn small line">' + Hx('SayAdd', "Add") + '</button></form><p class="hint">' + Hx('SayMakersChangeWhatGuidesItSayYesOrNoToWhatOthe7b4b', "Makers change what guides it, say yes or no to what others propose, and name other makers. With whom it is shared, and what it spends, stays with whoever made it.") + '</p>' : '') + '</div>';
+      + (may ? '<form class="agmk" data-agmakeradd novalidate>' + whomBox('who', Tx('SayAddAMaker', "Add a maker"), Tx('SayAddAMakerByNameOrHandle2hbw', "Add a maker by name or @handle")) + '<button class="btn small line">' + Hx('SayAdd', "Add") + '</button></form><p class="hint">' + Hx('SayMakersChangeWhatGuidesItSayYesOrNoToWhatOthe7b4b', "Makers change what guides it, say yes or no to what others propose, and name other makers. With whom it is shared, and what it spends, stays with whoever made it.") + '</p>' : '') + '</div>';
   }
   // What can be done with a part of it: switched off and on, one's own put in its place, and that taken back. A rule from above always holds; a part its reader wrote themselves is theirs to change
   function agPart(a, x, kind, own) {
@@ -205,10 +205,6 @@
     const sel = e.target.closest && e.target.closest('[data-agmodel]'); if (!sel) return;
     flipTell(sel, agSays({ do: 'model', agent: sel.dataset.agmodel, to: sel.value }));
   });
-  // whoever is named a maker, found as their name is typed
-  let agMkTimer = 0;
-  document.addEventListener('input', e => { const f = e.target.form, i = f && f.matches('[data-agmakeradd]') ? e.target : null; if (!i) return; clearTimeout(agMkTimer); const typed = i.value.replace(/^@/, '').trim(); if (typed.length < 2) return;
-    agMkTimer = setTimeout(async () => { const got = await ask('/api/suggest?sign=@&of=members&q=' + encodeURIComponent(typed)).catch(() => null), list = $('agmklist'); if (list) list.innerHTML = (got || []).map(u => '<option value="@' + esc(u.handle) + '">' + esc(u.name || u.handle) + '</option>').join(''); }, 250); });
   document.addEventListener('submit', async e => {
     const mk = e.target.matches && e.target.matches('form[data-agmakeradd]') ? e.target : null; if (mk) { e.preventDefault(); const who = mk.elements.who.value.trim(), b = mk.querySelector('button'); if (!who || b.disabled) return; b.disabled = true; const r = await agSend({ do: 'maker', agent: ag.data.handle, who, on: true }); b.disabled = false; if (!r) return; toast(r.interactions ? Tx('SayMakesItTooFromNowOn4iho', "{} makes it too from now on", who) : Tx('SayNothingWasChanged', "Nothing was changed")); return agAgain(); }
     const lim = e.target.matches && e.target.matches('form[data-aglimit], form[data-aggmost]') ? e.target : null;

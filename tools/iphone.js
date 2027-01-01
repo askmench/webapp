@@ -120,11 +120,13 @@ async function press(b, base, { log = () => {}, all = steps(b, base), failed = a
   }
   return out;
 }
+/** One line GitHub keeps with a run, in the words it takes: `how` is error or notice @param {string} tool the file that says it */
+const noted = tool => (how, title, says) => { const safe = t => String(t).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A'); return '::' + how + ' file=' + tool + ',title=' + safe(title).replace(/:/g, '%3A').replace(/,/g, '%2C') + '::' + safe(says); };
 /** What is said of the menu, as GitHub keeps it with the run: one line for each step that failed, or one that all that was tried works, where more than half of it was. Mench Tests finds them by the file they name (nights in
     apps/6287.updates.js), so a run that says neither tried nothing @param {{ what: string, ok: boolean | null, says: string }[]} done */
-const told = done => { const safe = t => String(t).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A'), line = (how, title, says) => '::' + how + ' file=tools/iphone.js,title=' + safe(title).replace(/:/g, '%3A').replace(/,/g, '%2C') + '::' + safe(says), wrong = done.filter(r => r.ok === false), well = done.filter(r => r.ok);
+const told = done => { const line = noted('tools/iphone.js'), wrong = done.filter(r => r.ok === false), well = done.filter(r => r.ok);
   return wrong.length ? wrong.map(r => line('error', r.what, r.says)) : well.length * 2 > done.length ? [line('notice', 'The left menu on an iPhone', well.length + ' of ' + done.length + ' things a finger does with it work' + (well.length < done.length ? ', and the iPhone was lost at the others' : ''))] : []; };
-module.exports = { browser, steps, press, told, READS, ELEMENT };
+module.exports = { browser, steps, press, noted, told, READS, ELEMENT };
 
 /* ---------- by itself ---------- */
 // The session is begun by itself, so that a night on which the simulator does not answer is told from one on which the menu does not do as it should

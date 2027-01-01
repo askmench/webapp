@@ -10,8 +10,8 @@
 
    What an intent was already it stays: whoever wrote a skill before changes its words, given that or not. And it is asked of people alone: what an AI model writes for somebody is in force once they say yes to it, which is asked there
    (apps/7704290.js), and what a connection brings in is what it was where it came from */
-const Mench = require('../engine/mench'), { kindIn } = require('./7723776.guides'), { refused } = require('../rights');
-const N = Number, ACTION = { skill: 'MayWriteSkills', rule: 'MayWriteSkills', loop: 'MayStartLoops', form: 'MayMakeForms' };
+const Mench = require('../engine/mench'), { kindIn } = require('./7723776.guides'), { shut } = require('../rights'), spaces = require('../spaces');
+const N = Number, ACTION = { skill: 'MayWriteSkills', rule: 'MayWriteSkills', loop: 'MayStartLoops', form: 'MayMakeForms' }, TEACHES = 'MayTeachGenie';
 
 /** What a text is besides its words: of skill, rule, loop and form each that it is. Pure @param {string} body as Mench holds it @param {Record<string, number[]>} kinds @param {number} start the number of @Start */
 const marksOf = (body, kinds, start) => {
@@ -33,7 +33,7 @@ module.exports = ({ q, born, kinds, can, people, teaches = async () => false }) 
     const [was] = edit ? await mench.intents(run || q, { id: N(edit) }, 'body') : [], had = was ? marksOf(was.body, k, at).map(x => ACTION[x]) : [], asks = [...new Set(all.map(x => ACTION[x]))].filter(a => !had.includes(a));
     if (!asks.length || !(await people([N(me.id)])).has(N(me.id))) return '';
     const kept = [...String(body).matchAll(/^\s*;@(\d+)(?![A-Za-z0-9_])/gm)].map(m => N(m[1]));
-    for (const a of asks) if (!(await can(me.id, a)) && !(a === ACTION.skill && kept.length && await teaches(N(me.id), kept))) return refused();
+    for (const a of asks) { const there = a === ACTION.skill ? kept : []; if (!(await can(me.id, a)) && !(there.length && await teaches(N(me.id), there))) { const at = there.filter(id => spaces.held().byId.has(id)); return at.length ? shut(me, [TEACHES, a], at) : shut(me, a); } }      // (of a skill kept to a space the smaller of the two is what was missing)
     return '';
   }
   /** Does any of these references (publish.js, preview) make an intent one of them? So a text that is being typed is read for it only then @param {any[]} refs */

@@ -43,10 +43,10 @@ const isEmoji = c => c.length <= 16 && !/[\w<>&"'\s]/.test(c);
 const line = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const N = Number;
 
-const born = require('../born'), { may, mayAll, needs, refused, theirs } = require('../rights'), spaces = require('../spaces'), linksSay = require('../named'), facts = require('./5736774.facts'), oneByOne = require('../onebyone');
-module.exports = ({ powered = async () => false, gives = async () => false, idsOf = null, pool, q, pub, limits = [], hidden = async () => false, limited = async () => false, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null, unique = async () => '', after = async () => ({}), leftMenus = null }) => {
+const born = require('../born'), { may, mayAll, needs, refused, shut, theirs } = require('../rights'), spaces = require('../spaces'), linksSay = require('../named'), facts = require('./5736774.facts'), oneByOne = require('../onebyone');
+module.exports = ({ powered = async () => false, gives = async () => false, idsOf = null, pool, q, pub, limits = [], hidden = async () => false, limited = async () => false, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, names = async () => false, profiles = null, unique = async () => '', after = async () => ({}), leftMenus = null }) => {
   const { Say, Refuse } = pub;
-  const PLACE = 'MayPlaceEntities', CHANGE = 'MayChangeEntities', personal = async (me, u) => me.id === N(u.id) || may(me, 'MayReadPrivateValues') || await owns(me, u),      // (personal: may they read its profile, whose values are private to it)
+  const PLACE = 'MayPlaceEntities', CHANGE = 'MayChangeEntities', edits = async (me, u) => await owns(me, u) || await names(me, u), personal = async (me, u) => me.id === N(u.id) || may(me, 'MayReadPrivateValues') || await edits(me, u),      // (personal: may they read its profile, whose values are private to it)
      BULK = { removeEntity: 'MayRemoveEntities', under: PLACE, notUnder: PLACE, removeIntent: 'MayRemoveIntents' };
   // Placed under a superpower or a key action, or taken out from under one: an administrator's alone, since it says who may do what. But for a member under a superpower that `gives` says somebody may give (rights.js, mayGive), and take back where
   // they gave it themselves (`by`: who placed it there)
@@ -130,8 +130,8 @@ module.exports = ({ powered = async () => false, gives = async () => false, idsO
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const u = await findEntity(q, ref);
     if (!u) return null;
-    const own = me.id === N(u.id) || (!may(me, CHANGE) && await owns(me, u));
-    if (!own) needs(me, CHANGE);
+    const any = may(me, CHANGE), own = me.id === N(u.id) || (!any && await edits(me, u));
+    if (!own && !any) throw new Refuse(refused());
     const out = { entity: { id: N(u.id), handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '', own, pictures: may(me, CHANGE) }, link: null };
     // its dynamic profile: the fields Mench asks of the members of the entities it is placed under (apps/42145.js), whose values are private to it
     if (profiles && await personal(me, u)) out.profile = profiles.shown(await profiles.of(q, me, u, site));
@@ -155,7 +155,7 @@ module.exports = ({ powered = async () => false, gives = async () => false, idsO
   // Who may (`makes`, asked by the server): whoever was given the key action @MayMakeEntities (rights.js), while Mench keeps
   // New Entity (@NewEntity) under no superpower. An upload makes an entity of its file for whoever sends it.
   async function createEntity(site, me, body) {
-    if (!me || !me.makes) throw new Refuse(refused());
+    if (!me || !me.makes) throw new Refuse(shut(me, 'MayMakeEntities'));
     const copyOf = String(body.copyOf ?? '').trim().replace(/^@/, '');
     if (body.under && body.under.of) needs(me, PLACE);             // placed as it is made: asked before anything is written, or a member's entity was made and its place then refused
     if (copyOf) needs(me, PLACE);                           // a copy is placed where the other stands, and carries other members' links (their follows)
@@ -272,8 +272,8 @@ module.exports = ({ powered = async () => false, gives = async () => false, idsO
     const saved = await write(async run => {
       const [u] = await mench.entities(run, { id: String(id) }, 'id, version, handle, name, cover, bio, entity_creator AS creator');
       if (!u) throw new Say(Sx('SayThatEntityNoLongerExists', "That {entity} no longer exists"));
-      const own = me.id === N(u.id) || (!may(me, CHANGE) && await owns(me, u));
-      if (!own) needs(me, CHANGE);
+      const any = may(me, CHANGE), own = me.id === N(u.id) || (!any && await edits(me, u));
+      if (!own && !any) throw new Refuse(refused());      // (what was asked last is what is missing: rights.js, lacks)
       const was = { handle: u.handle, name: u.name || '', cover: u.cover || '', bio: u.bio || '' };
       if (!(await coverOk(typed.cover, me, was.cover))) throw new Say(may(me, CHANGE) ? Sx('SayAPictureIsAnEmojiAnIconSuchAsFarFaUserAPhoto0zbd', "A picture is an emoji, an icon such as \"far fa-user\", a photo you send, or the https address of an image") : Sx('SayAPictureIsAnEmojiOrAnIconSuchAsFarFaUser39zs', "A picture is an emoji or an icon such as \"far fa-user\""));
       if (typed.handle !== was.handle) {
@@ -299,7 +299,7 @@ module.exports = ({ powered = async () => false, gives = async () => false, idsO
   // One field of one entity, as its editor has it (a step of a workflow: apps/5706747.js). Without `to`, what it says now: { name, was, pms }, or null where the entity has no such field or it is not this
   // member's to change. With it, it says that from now on, checked and saved as the editor does
   async function field(site, me, id, key, to) {
-    const [u] = profiles && me ? await mench.entities(q, { id }, 'id, handle, name, entity_creator AS creator') : []; if (!u || !(await personal(me, u)) || !(may(me, CHANGE) || me.id === N(u.id) || await owns(me, u))) return null;
+    const [u] = profiles && me ? await mench.entities(q, { id }, 'id, handle, name, entity_creator AS creator') : []; if (!u || !(await personal(me, u)) || !(may(me, CHANGE) || me.id === N(u.id) || await edits(me, u))) return null;
     const f = (await profiles.of(q, me, u, site)).profiles.flatMap(p => p.fields).find(x => x.id === N(key)); if (!f || f.locked || f.kind === 'menu') return null;
     if (to === undefined) return { name: f.name, was: f.kind === 'choice' ? f.options.filter(o => o.on).map(o => o.name).join(', ') : f.kind === 'flag' ? '' : f.values.map(v => v.value).join(', '), pms: f.pms || undefined };
     const said = String(to).trim(), low = s => String(s).trim().replace(/^@/, '').toLowerCase(), options = f.kind !== 'choice' ? [] : (f.multi ? said.split(',') : [said]).map(s => { const o = f.options.find(x => [x.handle, x.name].some(n => low(n) === low(s))); if (!o) throw new Say(Sx('SayIsNoChoiceOf8ke5', "{} is no choice of {}", s.trim() || '""', f.name)); return o.id; });
@@ -353,7 +353,7 @@ module.exports = ({ powered = async () => false, gives = async () => false, idsO
 
   // An entity that is made as it is added somewhere: its name is read before anything is written, and `make` writes it in the change that adds it
   async function freshEntity(me, name, cover) {
-    if (!may(me, PLACE) && !me.makes) throw new Refuse(refused());
+    if (!may(me, PLACE) && !me.makes) throw new Refuse(shut(me, ['MayMakeEntities', PLACE]));
     const typed = await readFields({ name, handle: '', cover: cover || picture('PictureOfAnEntity'), bio: '' }); if (!(await coverOk(typed.cover, me))) typed.cover = picture('PictureOfAnEntity');
     return { name: typed.name, make: async (run, site) => { const handle = await freeHandle(run, typed.name); return { id: N(await mench.write(run, site.id, me.id, ENTITY, { value: valueOf({ ...typed, handle }) })), handle }; } };
   }

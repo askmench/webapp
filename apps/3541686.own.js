@@ -260,11 +260,11 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
   /* ---------- a member's own word on one ---------- */
   const person = me => { if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first")); if (me.viaKey) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteDoesThat', "Only a person signed in on the {site} does that")); };
   /** Read, unread, a priority, starred, snoozed, done, or pending again, each as it says. Gives whether anything changed; null where it is no conversation of theirs */
-  async function act(site, me, key, what, { until = 0 } = {}) {
+  async function act(site, me, key, what, { until = 0, upTo = 0 } = {}) {
     person(me); const to = await whoOf(me, key), c = !to.missing && (await index(me)).byKey.get(to.who.join('+')); if (!c || c.kind === 'between' || (c.kind === 'groups' && !c.first)) return null;
-    const s = c.mark, top = c.top || 0, past = new Date(now() - 1000).toISOString(), says = { read: { ...(s.unread || s.read < top ? { read: String(Math.max(s.read, top)) } : {}), ...(c.woke ? { snoozed: past } : {}) }, unread: { read: '0', snoozed: past }, done: { done: String(top), read: String(Math.max(s.read, top)), snoozed: null },      // (what is unread waits, and what a snooze brought back: it stays pending once it was read, until it is done or answered. Done takes back that it was said to be pending, so it is done once more where it was done as far as that before)
+    const s = c.mark, top = upTo ? Math.min(upTo, c.top || 0) : c.top || 0, past = new Date(now() - 1000).toISOString(), says = { read: { ...(s.unread || s.read < top ? { read: String(Math.max(s.read, top)) } : {}), ...(c.woke ? { snoozed: past } : {}) }, unread: { read: '0', snoozed: past }, done: { done: String(top), read: String(Math.max(s.read, top)), snoozed: null },      // (what is unread waits, and what a snooze brought back: it stays pending once it was read, until it is done or answered. Done takes back that it was said to be pending, so it is done once more where it was done as far as that before)
       pending: { snoozed: past }, unsnooze: { snoozed: past }, snooze: { snoozed: new Date(until).toISOString() }, star: { starred: '1' }, unstar: { starred: '0' }, priority: { priority: '1' }, unpriority: { priority: '0' } }[what];
-    if (!says) return null; if ((what === 'read' || what === 'done') && !top) return false;
+    if (!says) return null; if (((what === 'read' || what === 'done') && !top) || (upTo && Math.max(s.done, c.mine) >= top)) return false;
     if ((what === 'unstar' && !s.starred) || (what === 'unpriority' && !s.priority)) return false;      // (what does not change is not written)
     return !!Object.keys(says).length && await together(pool, run => marks.say(run, site, me, marks.placeOf(c), says)) > 0;
   }

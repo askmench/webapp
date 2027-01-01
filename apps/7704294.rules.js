@@ -21,7 +21,7 @@ module.exports = ({ q, pub, born, byWhom, past = async () => new Map() }) => {  
   // the rules that hold in a space (null: those of every space alone), in the order they were written: [{ id, tag, says, own: it is this space's }]
   async function of(p = null) {
     const over = await past(), rows = [...new Map((await refs()).map(r => [N(r.id), r])).values()].filter(r => !over.has(N(r.id))); if (!rows.length) return [];
-    const { kept, not } = await limits.whom(q, rows.map(r => N(r.id))), all = new Set((await byWhom()).map(N)), then = p ? await byThen('MayTeachGenie') : () => false;
+    const { kept, not } = await limits.whom(q, rows.map(r => N(r.id))), all = new Set((await byWhom()).map(N)), then = p ? await byThen('MayTeachGenie', p.id) : () => false;
     const own = r => !!p && kept.has(N(r.id)) && kept.get(N(r.id)).every(id => id === N(p.id)) && (p.runners.has(N(r.creator)) || then(r.creator, r.version)), holds = r => (kept.has(N(r.id)) ? own(r) : all.has(N(r.creator))) && !(p && (not.get(N(r.id)) || []).includes(N(p.id)));
     const mine = rows.filter(holds), its = new Set(mine.filter(own).map(r => N(r.id)));
     return (await words(mine)).map(r => (its.has(r.id) ? { ...r, own: true } : r));

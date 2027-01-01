@@ -123,6 +123,10 @@
   const fl = (id, label, input, hint) => '<label class="fl" for="' + id + '"><span>' + esc(label) + '</span>' + input + (hint ? '<small>' + hint + '</small>' : '') + '</label>';
   const dlgEnd = (button, bad, plain) => '<p class="err" role="alert" hidden></p><div class="dlgbtns"><button type="button" class="btn line" data-close>' + (button ? Hx('SayCancel', "Cancel") : esc(W('Back'))) + '</button>'
     + (button ? '<button type="submit" class="btn' + (bad ? ' bad' : '') + '">' + (plain || '') + esc(button) + '</button>' : '') + '</div>';
-  const sayIn = (form, text) => { const p = form.querySelector('.err'); if (p) { p.textContent = text; p.hidden = !text; } };
+  const sayIn = (form, text) => {
+    const on = wayOn(text), d = form.closest('dialog'); if (on && refusal.waits) { if (d) { d.dataset.dirty = ''; d.close(); } return toast(text); }      // (what waits for a yes was sent, and the window is done)
+    const p = form.querySelector('.err'); if (!p) return; p.textContent = text; p.hidden = !text; if (!on) return;      // (what was refused for lack of a superpower leads to asking for it)
+    const b = document.createElement('button'); b.className = 'linkbtn'; b.type = 'button'; b.textContent = on[1]; b.addEventListener('click', on[0]); p.append('. ', b);
+  };
 
   // Proving a website: name the domain, get the record to add, press Check

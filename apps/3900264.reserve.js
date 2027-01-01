@@ -44,7 +44,7 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
   async function wayOf(me, connId, memo, P) {
     if (memo.has(connId)) return memo.get(connId);
     const r = await pms.reach(connId).catch(() => null), A = r ? pms.adapterOf(r.conn) : null;
-    const way = r && A && A.books ? { id: N(r.conn.id), handle: r.conn.handle, name: r.conn.name || r.conn.handle, app: r.conn.pms.name, books: A.books, adapter: A, mine: P.manages(r.conn.id, 'MayMakeReservations'), blocks: P.manages(r.conn.id, 'MayBlockNights'), own: N(r.conn.creator) === N(me.id), perm: await pms.permOf(r.conn.id, BORN) } : null;
+    const way = r && A && A.books ? { id: N(r.conn.id), handle: r.conn.handle, name: r.conn.name || r.conn.handle, app: r.conn.pms.name, books: A.books, adapter: A, blocks: P.manages(r.conn.id, 'MayBlockNights'), mine: P.manages(r.conn.id, 'MayMakeReservations'), own: N(r.conn.creator) === N(me.id), perm: await pms.permOf(r.conn.id, BORN) } : null;      // (what the window is for is asked last, so that it is what a refusal names: rights.js, lacks)
     memo.set(connId, way);
     return way;
   }

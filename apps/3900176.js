@@ -26,7 +26,7 @@
    touched is read again. A run that wrote more than twenty thousand interactions (an import) has the store read afresh. Left
    twenty minutes unasked, it is let go. */
 const mench = require('../interactions'), { picture } = require('./3898679.pictures');
-const { may, inside, through, noKey } = require('../rights'), REACH = ['Email', 'OtherEmails', 'Phone', 'OtherPhones'], MONEY = ['AccommodationFare', 'CleaningFare', 'Subtotal', 'TotalTaxes', 'TotalFees', 'HostServiceFee', 'HostPayout', 'TotalPaid', 'TotalRefunded', 'BalanceDue', 'FullyPaid', 'Commission', 'OwnerRevenue', 'NetIncome'];      // the fields that say how somebody is reached, and the ones that say what a booking came to
+const { may, inside, through, noKey, shut } = require('../rights'), REACH = ['Email', 'OtherEmails', 'Phone', 'OtherPhones'], MONEY = ['AccommodationFare', 'CleaningFare', 'Subtotal', 'TotalTaxes', 'TotalFees', 'HostServiceFee', 'HostPayout', 'TotalPaid', 'TotalRefunded', 'BalanceDue', 'FullyPaid', 'Commission', 'OwnerRevenue', 'NetIncome'];      // the fields that say how somebody is reached, and the ones that say what a booking came to
 const together = require('../together'), given = require('../given');
 const Sx = require('../say');
 const listOrder = require('../listorder');      // the one order of a list on Mench, as its followers are shown
@@ -2173,10 +2173,15 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
   }
   // the spaces a listing is in: the ones the connections that keep it are shared with
   const sharedWith = (r, o) => [...o.keepers].flatMap(k => (r.conns.find(c => N(c.id) === k || (c.kin || []).map(N).includes(k)) || {}).spaces || []).map(N);
-  // For Inventory (apps/7929284.js): every listing this member reads, and what ties them as one rental
-  async function stock(me, { wait } = {}) { const got = await settable(me, ['listings'], wait, true); return got && (got.none ? { none: true, listings: [], ties: [] } : { listings: got.listings, ties: got.ties }); }
-  // For Editor (apps/3900242.editor.js): the listings whose settings this member may change, each with the connections that keep it. `all`: every listing they read, for whoever was given to change those of others too
-  async function edited(me, { wait, all = false } = {}) { const got = await settable(me, ['listings'], wait, all); return got && { any: got.any || (all && !got.none && got.listings.length > 0), none: got.none, listings: got.listings.map(({ may, in: at, ...l }) => ({ ...l, keepers: [...got.mine.get(l.id).keepers] })) }; }
+  /* Refuses where one of these handles (a list of them, or of lists) names no listing among `its`, the ones a member may change with this key action. Of one they read it says what they lack, in the spaces it is in (rights.js, shut), so that it can be asked for */
+  async function mayChange(me, its, handles, action) {
+    const not = [].concat(handles).flat(3).map(h => low(String(h || '').replace(/^@/, ''))).filter(Boolean).find(h => !its.some(l => low(l.h) === h)); if (!not) return;
+    const { r, st } = await begin(me), o = st && [...st.objs.values()].find(x => x.kind === 'Listings' && low(x.handle) === not), says = Sx('SayThatIsNotAListingWhoseSettingsYouMayChange', "That is not {a listing} whose settings you may change"); throw new Refuse(o ? shut(me, action, sharedWith(r, o), says) : says);
+  }
+  // For Inventory (apps/7929284.js): every listing this member reads, whether they say what is to be in stock there, and what ties them as one rental
+  async function stock(me, { wait } = {}) { const got = await settable(me, ['listings'], wait, true, 'MaySetStock'); return got && (got.none ? { none: true, listings: [], ties: [] } : { listings: got.listings, ties: got.ties }); }
+  // For Editor (apps/3900242.editor.js): every listing this member reads, whether they may change its settings, the spaces it is in, and the connections that keep it
+  async function edited(me, { wait } = {}) { const got = await settable(me, ['listings'], wait, true); return got && { any: got.any, none: got.none, listings: got.listings.map(l => ({ ...l, keepers: [...got.mine.get(l.id).keepers] })) }; }
   // For Listing Studio (apps/7970733.js): the photos of those listings, in their order, each by its address: Map(handle → [url]), and the channels there are (channelKeys)
   async function shown(me, { wait } = {}) {
     const got = await settable(me, ['listings'], wait); if (!got || got.none) return got && { photos: new Map(), channels: new Map() }; const its = got.listings.filter(l => !l.off), said = await fieldsOf(got.st, its.map(l => l.id), ['Pictures']);
@@ -2291,7 +2296,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, nearby = async () =>
     const all = await Promise.all(shut.map(async x => { const but = x.but.map(k => N(E.kind.get(k))).filter(Boolean); return { fields: new Set(x.keys.map(k => N(E.field.get(k))).filter(Boolean)), of: new Set(x.of), free: new Set((but.length ? await mench.links(q, { entity_in: but, entity_creator: x.of, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'DISTINCT entity_out') : []).map(l => N(l.entity_out))) }; }));
     return { far, keepers: r.keepers, told: (field, by, about) => !all.some(x => x.fields.has(N(field)) && x.of.has(N(by)) && !x.free.has(N(about))), sql: (l = 'l') => all.map(x => ` AND NOT (${l}.entity_in = ANY(${list(x.fields)}) AND ${l}.entity_creator = ANY(${list(x.of)}) AND coalesce(${l}.entity_out, 0) <> ALL(${list(x.free)}))`).join('') };
   }
-  return { warm, keepersOf, valuesOf, payouts, paces, ahead, takings, moneySaid, ownFields, saying, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, stays, fieldsSay, dayBook, guestBook, room, customGrid, genieChoices, wholeOf, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, reviewsOf, ratingTask, nextStays, newestReviews, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, heldBy, setLicense, syncLicenses, counts, stats, SECTIONS };
+  return { warm, mayChange, keepersOf, valuesOf, payouts, paces, ahead, takings, moneySaid, ownFields, saying, stock, edited, marked, shown, linked, genieLive, teamUsers, zonesNear, checkouts, checkoutBook, stays, fieldsSay, dayBook, guestBook, room, customGrid, genieChoices, wholeOf, genieFacts, genieTells, genieStays, staysBy, parked, cleaningSetup, listings, listing, setGenie, setPeopleGenie, people, person, reservations, reservation, forBooking, ratings, ratingsToRead, reviewsOf, ratingTask, nextStays, newestReviews, billingOf, exposure, setChannels, liveTargets, setLive, resetTasks, licenses, licenseHolders, heldBy, setLicense, syncLicenses, counts, stats, SECTIONS };
 };
 Object.assign(module.exports, { pmsSays, theirs, billed, owesOf, licenseCounts });
 module.exports.genie = { AT: GENIE_AT, get near() { return GENIE.near; }, list: genieList, told: genieTold, reads: genieReads, stands: genieStands, phase: geniePhase, may: genieMay, TIERS: GENIE_TIERS };      // what Genie AI is told, for its tests

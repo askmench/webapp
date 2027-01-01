@@ -64,7 +64,7 @@
     setsHold();                                              // a form's settings stand inside its line of the list: kept aside while the list is written again
     box.innerHTML = '<p class="sum">' + line + '</p>' + (r.refs.length || r.removes.length ? '<ul class="refl">' + r.refs.map(x => item(x)).join('') + r.removes.map(x => item(x, true)).join('') + '</ul>' : '')
       + (ME && !draft.edit ? spvLine() : '')      // what an AI model it asks would be told, before it is published (apps/7724804.js)
-      + r.problems.map(p => '<p class="warn">' + esc(p) + '</p>').join('')
+      + r.problems.map(p => '<p class="warn">' + esc(p) + '</p>').join('') + (r.waits ? '<p class="hint">' + Hx('SayThisWaitsForAYesBeforeItIsPublished4yxi', "This waits for a yes before it is published.") + '</p>' : '')
       + (r.language ? '<p class="hint" data-lang>' + Hx('SayThisReadsAsSoIsReferencedWhenItIsPublishedIf9tzn', "This reads as {}, so {} is referenced when it is published. If that is wrong, reference the right language yourself, or {@English}.", esc(r.language.name), '<b>@' + esc(r.language.handle) + '</b>') + '</p>' : '')
       + (r.refs.some(x => x.sign === '@' && x.value) ? '<p class="hint">' + Hx('SayAfterAnReferenceThatOpensALineTheRestOfThatL3j37', "After an @ reference that opens a line, the rest of that line is kept with the link as well as shown in the {intent}.") + '</p>' : '');
     setsSync(); spvButton();

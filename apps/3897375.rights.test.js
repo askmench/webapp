@@ -21,9 +21,9 @@ test('whoever runs its space, or a space above it, does all of that and sets its
   assert.strictEqual(can(at({ leads: true, kept: true })), 'give group hours shelve state');
 });
 test('whoever is in its space does the one thing of these they were given, and nothing of a task of another space', () => {
-  const given = (...powers) => ({ id: 9, powers }), here = at({ there: true }); assert.strictEqual(can(here), '');
+  const given = (...powers) => ({ id: 9, powers }), here = at({ there: [5] }); assert.strictEqual(can(here), '');
   assert.deepStrictEqual(['mayassigntasks', 'mayarchivetasks', 'maycorrecttime'].map(p => [can(here, given(p)), can(at(), given(p)), can(here, { ...given(p), viaLoop: true })]), [['give group', '', ''], ['shelve', '', ''], ['hours', '', '']]);
-  assert.strictEqual(can(at({ there: true, mine: true }), given('mayassigntasks')), 'due edit give set shelve', 'their own they give to anybody');
+  assert.strictEqual(can(at({ there: [5], mine: true }), given('mayassigntasks')), 'due edit give set shelve', 'their own they give to anybody');
 });
 test('while nobody has it, anyone who has it in front of them takes it, for themselves; after that they only read it', () => {
   assert.strictEqual(can(at({ who: [] })), 'pick'); assert.strictEqual(can(at()), ''); assert.strictEqual(can(at({ who: [], circle: false })), '');

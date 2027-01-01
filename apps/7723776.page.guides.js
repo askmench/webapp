@@ -27,8 +27,8 @@
       return '<section class="gug"><h3 class="guh" title="' + esc(String(e.about || '').split('\n')[0]) + '">' + coverIcon(e.cover, 'circle-dot') + '<span>' + esc(e.name) + '</span>' + (list.length ? '<b>' + n(list.length) + '</b>' : '') + (adds ? '<button type="button" class="tdots" data-guadd="' + esc(e.key) + '" title="' + Hx('SayAdd', "Add") + '" aria-label="' + Hx('SayAdd', "Add") + ': ' + esc(e.name) + '">' + icon('plus') + '</button>' : '') + '</h3>'
         + (list.length ? '<ul class="guls' + (list.some(x => (x.kids || []).length) ? '' : ' flat') + '">' + list.map(x => guLine(x, e.key, how)).join('') + '</ul>' : '') + '</section>'; }).join('') + '</div>';
   }
-  // Whom a new one is kept to: a project's to its people, and one for a project's own version of an agent (`whose`) too; one of an agent of the reader's own to nobody, so that whoever may ask it is answered by it; any other to the reader alone, who can choose in the window
-  const guKeeps = of => (of.space ? ['\n;@' + of.handle] : of.agent === 'own' ? ['\n@' + of.handle] : ['\n@' + of.handle, '\n;@' + (of.whose || ME.handle)]);
+  // Whom a new one is kept to: what comes with a superpower to nobody, or to the project of whoever writes it there (`whose`), since whoever holds that one is to go by it; a project's to its people, and one for a project's own version of an agent (`whose`) too; one of an agent of the reader's own to nobody, so that whoever may ask it is answered by it; any other to the reader alone, who can choose in the window
+  const guKeeps = of => (of.power ? ['\n@' + of.handle, ...(of.whose ? ['\n;@' + of.whose] : [])] : of.space ? ['\n;@' + of.handle] : of.agent === 'own' ? ['\n@' + of.handle] : ['\n@' + of.handle, '\n;@' + (of.whose || ME.handle)]);
   async function guAdd(kind, of) {
     if (kind === 'goal') return late('goalAdd', '', of); const lines = guKeeps(of);
     if (kind === 'loop') return late('loopAdd', { lines: [...(of.agent ? [] : ['@' + H('DefaultAI')]), ...lines.map(l => l.trim())] });

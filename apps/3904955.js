@@ -65,6 +65,14 @@ const within = (work, ms, list) => new Promise((done, stop) => { const t = setTi
 
 /* ---------- the cases, each as it is checked ---------- */
 // x: what server.js hands in. m: what this run has already read, so two cases do not ask the same thing twice.
+// What GitHub tries every night. A night on which nothing could be tried, as where the iPhone did not answer, is no fault of what is tried, and neither is GitHub where it is not heard; that nothing was tried for days is one
+const nightly = async (x, ask, wrong, still) => {
+  let n = null; try { n = await ask(); } catch (e) { return pass(Sx('SayGitHubDidNotSayHowTheLastNightWent6dy8', "{GitHub} did not say how the last night went: {}", (e && e.message))); }
+  if (!n) return pass(Sx('SayTriedEveryNightWhereTheCodeOfMenchIsKeptAndT1bui', "Tried every night where the code of {Mench} is kept, and this {site} runs its own"));
+  const { last } = n, day = t => new Date(t).toISOString().slice(0, 10), from = last ? last.at : n.since; if (!from) return pass(Sx('SayNoNightHasTriedItYet', "No night has tried it yet"));
+  if (last && !last.ok) return fail(wrong(day(from), last.says, last.page)); if (x.now() - new Date(from).getTime() > LASTS.tried) return fail(still(day(from), n.page));
+  return pass(last ? Sx('SayTriedOn01w3', "Tried on {}: {}", day(from), last.says) : Sx('SayNoNightHasTriedItYet', "No night has tried it yet"));
+};
 const RUN = {
   async TestInteractionsKept(x) {
     const [g] = await x.q(`SELECT t.tgenabled AS on FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'mench' AND c.relname = 'interactions' AND t.tgname = 'interactions_guard'`);
@@ -281,15 +289,9 @@ const RUN = {
     return bad.length ? fail(bad.join('; ')) : pass(mcp.status === 401 ? Sx('SayMcpAsksAnAgentToSignAMemberInAndBothDocument01g3', "/mcp asks {an agent} to sign {a member} in, and both documents of {} are served", (site.host || Sx('SayThisSite8caw', "this {site}"))) : Sx('SayMcpAnswersAndBothDocumentsOfAreServed9m2h', "/mcp answers, and both documents of {} are served", (site.host || Sx('SayThisSite8caw', "this {site}"))));
   },
 
-  // Pressed through by GitHub every night (tools/iphone.js). A night on which the iPhone did not answer is no fault of the menu, and neither is GitHub where it is not heard; that nothing was tried for days is one
-  async TestMenuOnAnIPhone(x) {
-    let n = null; try { n = await x.iphone(); } catch (e) { return pass(Sx('SayGitHubDidNotSayHowTheLastNightWent6dy8', "{GitHub} did not say how the last night went: {}", (e && e.message))); }
-    if (!n) return pass(Sx('SayTriedEveryNightWhereTheCodeOfMenchIsKeptAndT1bui', "Tried every night where the code of {Mench} is kept, and this {site} runs its own"));
-    const { last } = n, day = t => new Date(t).toISOString().slice(0, 10), from = last ? last.at : n.since; if (!from) return pass(Sx('SayNoNightHasTriedItYet', "No night has tried it yet"));
-    if (last && !last.ok) return fail(Sx('SayOnItDidNotDoAsItShouldWhatTheIPhoneShowed8jej', "On {} it did not do as it should: {}. What the iPhone showed: {}", day(from), last.says, last.page));
-    if (x.now() - new Date(from).getTime() > LASTS.tried) return fail(Sx('SayItWasNotTriedSinceAsTheIPhoneDidNotAnswer6d0y', "It was not tried since {}, as the iPhone did not answer: {}", day(from), n.page));
-    return pass(last ? Sx('SayTriedOn01w3', "Tried on {}: {}", day(from), last.says) : Sx('SayNoNightHasTriedItYet', "No night has tried it yet"));
-  },
+  // Pressed through by GitHub every night (tools/iphone.js), and every superpower tried (tools/superpowers.js)
+  TestMenuOnAnIPhone: x => nightly(x, x.iphone, (day, says, page) => Sx('SayOnItDidNotDoAsItShouldWhatTheIPhoneShowed8jej', "On {} it did not do as it should: {}. What the iPhone showed: {}", day, says, page), (day, page) => Sx('SayItWasNotTriedSinceAsTheIPhoneDidNotAnswer6d0y', "It was not tried since {}, as the iPhone did not answer: {}", day, page)),
+  TestEverySuperpower: x => nightly(x, x.superpowers, (day, says, page) => Sx('SayOnADoorStoodOpenThatShouldBeShutOrWasShutTha1g4h', "On {} a door stood open that should be shut, or was shut that should be open: {}. All of it: {}", day, says, page), (day, page) => Sx('SayItWasNotTriedSince67nd', "It was not tried since {}: {}", day, page)),
   async TestEmailGoes(x) {
     const e = await x.email();
     if (!e.set) return fail(Sx('SayNoAmazonWebServicesConnectionServesThisSiteS0gd9', "No {Amazon Web Services} {connection} serves this {site}, so no sign-in code and no {message} can be emailed: connect one in {Connectors} and set the {site} to use it"));
@@ -533,6 +535,6 @@ module.exports = (x, { keep = 20000, each = 15000, atOnce = 3, again = 10, withi
   const brief = r => ({ ok: true, at: r.at, total: r.total, passed: r.passed, failed: r.failed, healthy: r.healthy, groups: r.groups.map(g => ({ handle: g.handle, name: g.name, cover: g.cover, passed: g.passed, failed: g.failed })) });
   return { run, last, going, brief };
 };
-// the nightly run of GitHub that presses through the left menu (.github/workflows/iphone.yml), and the tool that says how it went
-const IPHONE = { file: 'iphone.yml', tool: 'tools/iphone.js' };
-Object.assign(module.exports, { RUN, ROWS, IPHONE, shell, within, pass, fail, waits, list, ago, trial: journeys.trial });
+// the nightly runs of GitHub that press through the left menu and try every superpower (.github/workflows), each with the tool that says how it went
+const IPHONE = { file: 'iphone.yml', tool: 'tools/iphone.js' }, SUPERPOWERS = { file: 'superpowers.yml', tool: 'tools/superpowers.js' };
+Object.assign(module.exports, { RUN, ROWS, IPHONE, SUPERPOWERS, shell, within, pass, fail, waits, list, ago, trial: journeys.trial });

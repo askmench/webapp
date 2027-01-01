@@ -51,10 +51,10 @@ module.exports = ({ q, pool, pub, step, account, askAt, log = () => {}, now = Da
     const k = await kept(s, x.who), c = k && k.cus && await askAt(k.acc); if (!c) return false; const [card] = await c.cards(k.cus); if (!card || card.id === k.pm) return false;
     await say(site, s, x.who, k, { card: [k.next || k.most, nameOf(card)], pm: [k.acc, card.id], way: null }); await clear(c, k.cus, card.id).catch(e => log('[gueststay] a card that was replaced is still kept: ' + String(e && e.message).slice(0, 120))); log('[gueststay] the guest of entity ' + s.id + ' left a card'); return true;
   }
-  // what was charged of the deposits of these stays, by whoever runs the space, or could charge one as they did: Map(a stay → [{ cents, why, time }]), the oldest first
-  async function charges(ids, runners) {
+  // what was charged of the deposits of these stays, by whoever runs the space that looks after them (`p`), or could charge one as they did: Map(a stay → [{ cents, why, time }]), the oldest first
+  async function charges(ids, p) {
     const at = N(await born.idOf(q, 'GuestStayCharge').catch(() => 0)), out = new Map(ids.map(id => [id, []])); if (!at || !ids.length) return out;
-    for (const l of await mench.links(q, { with: { c: 'id' }, entity_type: INCLUDE, entity_in: at, entity_out: ids, alone: true, if: await wrote('l', 'MayChargeDeposits', runners) }, 'l.entity_out, l.num, l.value, c.time', 'l.id')) out.get(N(l.entity_out)).push({ cents: N(l.num) || 0, why: String(l.value || '').replace(/^pi_\w+\s*/, ''), time: l.time });
+    for (const l of await mench.links(q, { with: { c: 'id' }, entity_type: INCLUDE, entity_in: at, entity_out: ids, alone: true, if: await wrote('l', 'MayChargeDeposits', p.runners, undefined, p.id) }, 'l.entity_out, l.num, l.value, c.time', 'l.id')) out.get(N(l.entity_out)).push({ cents: N(l.num) || 0, why: String(l.value || '').replace(/^pi_\w+\s*/, ''), time: l.time });
     return out;
   }
   // A charge, by somebody who runs the space, or was given that, and confirmed it: `cents` in `cur`, and `why`, what it is for. `home`: what the guest knows the home by
@@ -63,7 +63,7 @@ module.exports = ({ q, pool, pub, step, account, askAt, log = () => {}, now = Da
     const words = String(why || '').replace(/\s+/g, ' ').trim().slice(0, TYPED.why); if (words.length < 3) throw new Say(Sx('SaySayWhatItIsForTheGuestReadsIt1wqb', "Say what it is for: the {guest} reads it")); if (!Number.isInteger(cents) || cents < 100) throw new Say(Sx('SaySayHowMuch1OrMore8n1u', "Say how much, 1 or more"));
     if (busy.has(s.id)) throw new Say(Sx('SaySomebodyIsChargingThatDepositRightNow', "Somebody is charging that deposit right now")); busy.add(s.id);
     try {
-      const done = (await charges([s.id], [...s.p.runners])).get(s.id), left = k.most - done.reduce((n, d) => n + d.cents, 0); if (cents > left) throw new Say(left > 0 ? Sx('SayIsLeftOfTheDeposit87kw', "{} is left of the deposit", money(left, cur)) : Sx('SayNothingIsLeftOfTheDeposit', "Nothing is left of the deposit"));
+      const done = (await charges([s.id], s.p)).get(s.id), left = k.most - done.reduce((n, d) => n + d.cents, 0); if (cents > left) throw new Say(left > 0 ? Sx('SayIsLeftOfTheDeposit87kw', "{} is left of the deposit", money(left, cur)) : Sx('SayNothingIsLeftOfTheDeposit', "Nothing is left of the deposit"));
       const c = await askAt(k.acc); if (!c) throw new Say(Sx('SayStripeCannotBeAskedThroughThatConnectionLook2sc3', "{Stripe} cannot be asked through that {connection}. Look at it in {Connectors}")); const id = 'deposit-' + s.id + '-' + (done.length + 1);
       const pi = await heard(async () => (await c.paymentOf(k.cus, id, Math.floor(now() / 1000) - 60 * 86400)) || c.charge({ amount: unitsOf(cents, cur), currency: cur, customer: k.cus, pm: k.pm, description: (home + ': ' + words).slice(0, 300), invoice: id, once: ['mench', id, cents, Math.floor(now() / 6e5)].join('-') }));
       if (!pi || pi.status !== 'succeeded') throw new Say(Sx('SayStripeDidNotTakeIt273e', "{Stripe} did not take it: {}", String((pi && pi.status) || '').replace(/_/g, ' ')));

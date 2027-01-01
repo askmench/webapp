@@ -117,7 +117,7 @@
     const profOf = h => ed && ed.ok !== false && ed.profile && h ? (ed.profile.profiles || []).find(x => String(x.handle).toLowerCase() === String(h).toLowerCase()) || null : null;
     const PH = B && ed && ed.entity ? profOf(B.profile.handle) : null, PG = PH && G && G.profile ? profOf(G.profile.handle) : null;
     const part = (p, pict, top) => '<section class="uhar aiset"><h2 class="sec"><span data-glance="@' + esc(p.handle) + '">' + coverIcon(p.cover, pict) + ' ' + esc(p.name) + '</span></h2>'
-      + (p.about ? '<p class="aisay dim">' + esc(p.about) + '</p>' : '') + (top || '') + '<div class="dps">' + p.fields.map(dpField).join('') + '</div></section>';
+      + (p.about ? '<p class="aisay dim">' + esc(p.about) + '</p>' : '') + (top || '') + '<div class="dps">' + p.fields.map(f => dpField(f)).join('') + '</div></section>';
     const told = ME ? '<p class="utold"><a class="u" href="' + ctxAt('@' + ME.handle) + '">' + pic('Context', 'list-ul') + ' ' + Hx('SayWhatGoesWithEveryQuestionOfYours', "What goes with every question of yours") + '</a></p>' : '';
     const autoHint = B && B.auto ? '<p class="hint">' + Hx('SayReferenceInAnIntentAndTheRulesAboveChooseWhi40o6', "Reference {}@{}{} in {an intent} and the rules above choose which of your connected {models} answers. Choosing spends no tokens, and the answer says which {model} was chosen and why.", '<a class="at" href="/@' + esc(B.auto.handle) + '" data-glance="@' + esc(B.auto.handle) + '">', esc(B.auto.handle), '</a>') + '</p>' : '';
     /* AI Features (apps/3895805.js). The list, each feature and what it says are Mench's (@AIFeatures and the entities under

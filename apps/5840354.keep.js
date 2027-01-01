@@ -5,7 +5,7 @@
 const mench = require('../interactions');
 const together = require('../together'), listOrder = require('../listorder'), born = require('../born'), pub = require('../publish');
 const Sx = require('../say');
-const { refused } = require('../rights');
+const { shut } = require('../rights');
 const N = Number;
 
 const MAY = require('../numbers')({ kept: 'CredentialsInAVault', added: 'CredentialsAddedAtOnce', ways: 'WaysToOpenAVault' });
@@ -26,7 +26,7 @@ module.exports = ({ beat, can, keys, pool, q, spaces = require('../spaces'), tol
   const isId = v => /^\d{1,18}$/.test(String(v ?? '')), oneLine = (v, most) => String(v ?? '').replace(/[\r\n\t\u0000]+/g, ' ').trim().slice(0, most);
   async function vaultFor(me) {
     if (!me || me.viaKey || me.viaLoop) throw new pub.Say(Sx('SaySignInOnTheSiteToOpenYourVault', "Sign in on the {site} to open your {vault}"));
-    if (!(await can(me.id, 'MayKeepPasswords').catch(() => false))) throw new pub.Say(refused());
+    if (!(await can(me.id, 'MayKeepPasswords').catch(() => false))) throw new pub.Say(shut(me, 'MayKeepPasswords'));
     const { vaultentry: entry, vaultway: way, vaultnever: never, vaultidentity: pair } = await born.idsOf(q, ['VaultEntry', 'VaultWay', 'VaultNever', 'VaultIdentity']).catch(() => ({})); if (!N(entry)) throw new pub.Say(Sx('SayTheVaultIsNotSetUpOnThisMenchYet00x0', "The {vault} is not set up on this {Mench} yet"));
     return { entry: N(entry), way: N(way) || 0, never: N(never) || 0, pair: N(pair) || 0, root: (await keys()).root };
   }

@@ -51,13 +51,15 @@
 'use strict';
 const mench = require('../interactions'), { picture } = require('./3898679.pictures');
 const born = require('../born');
-const { made } = require('../memory'), { opens: given, refused } = require('../rights');
+const { made } = require('../memory'), { opens: given, shut: lacks } = require('../rights');
 const listOrder = require('../listorder');      // the one order of a list on Mench, as its followers are shown
 const spaces = require('../spaces'), terms = require('./7780728'), { calledBy } = require('./7697939');
 const together = require('../together');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { INCLUDE, FOLLOW, BLOCK, PIN, PIN_ENTITY, LISTED_INTENT: LISTED, ENTITY, MENTION, APPS, EMAIL, PHONE } = require('../ids'), { onList } = require('../listed');
 const numbers = require('../numbers'), MAY = require('../numbers')({ entries: 'EntriesInALeftMenu', pins: 'PinsOfAMember' });      // apps in one menu; intents and entities in one
+// The key action (rights.js) each menu takes: a member's own, that of a space they run, that of a site they run, and any of them, whoever has it
+const STEPS = { own: 'MayChangeTheirWholeMenu', space: 'MayChangeTheirSpacesMenu', site: 'MayChangeTheirSitesMenu', any: 'MayChangeMenus' };
 const UPDATE = require('../named')({ changed: 'ChangedByAnUpdate' });      // (apps/6287.updates.js)
 const N = Number, LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 // The intents of a menu (entity_in), as SQL: one that is pinned to it, and one it leaves out. A Block is between two entities, so such an intent stands on that list for the menu (listed.js)
@@ -370,7 +372,7 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
      place of what was unpinned. */
   async function pin(site, me, body = {}) {
     if (!me || me.viaKey) throw SIGN_IN();
-    if (!(await rights(site, me)).own) throw NOT_GIVEN();
+    if (!(await rights(site, me)).own) throw NOT_GIVEN(me);
     const add = !!body.add, x = await named(me, add ? body.add : body.remove), h = await has(site, { me, how: await stand(me), own: true }), stands$ = (await drawn(h.rows, me)).some(e => same(e.row, x)), put = /^\d{1,3}$/.test(String(body.num ?? '')) ? N(body.num) || null : null; let was = null;
     if (add) await opens(x, me);
     const interactions = await together(pool, async run => {
@@ -395,13 +397,14 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
     if (await boss(me)) return { boss: true, own: true, site: true, spaces: new Set((await spaces.now()).byId.keys()) };
     return { boss: false, own: may('own', me), site: may('site', me) && await runs(me, site), spaces: may('space', me) ? (await stand(me)).runs : new Set() };
   }
-  const NOT = () => new Say(Sx('SayThisMenuIsNotYoursToChange', "This menu is not yours to change")), NOT_GIVEN = () => new Refuse(refused());
+  // (a menu of a space or a site they run is theirs once they were given that step, and any other once they may change them all)
+  const NOT = () => new Say(Sx('SayThisMenuIsNotYoursToChange', "This menu is not yours to change")), NOT_GIVEN = (me, kind = 'own', runs = true) => new Refuse(lacks(me, STEPS[runs ? kind : 'any'], 0, kind === 'own' ? '' : Sx('SayThisMenuIsNotYoursToChange', "This menu is not yours to change")));
   // the menu that is asked for: { kind, whose: the space, menu: as it is kept, r: their rights, p: the spaces, can: the member; in a site's or a space's, as who may open any app where they may change any menu }
   async function asked(site, me, body) {
     if (!me || me.viaKey) throw SIGN_IN();
     const r = await rights(site, me), p = await spaces.now(), kind = ['site', 'space'].includes(body.of) ? body.of : 'own', whose = kind === 'space' && body.space ? spaces.find(p, body.space) : null;
-    if (kind === 'own' && !r.own) throw NOT_GIVEN();
-    if (kind === 'space' ? !whose || !r.spaces.has(whose.id) : kind === 'site' && !r.site) throw NOT();
+    if (kind === 'own' && !r.own) throw NOT_GIVEN(me); if (kind === 'space' && !whose) throw NOT();
+    if (kind === 'space' ? !r.spaces.has(whose.id) : kind === 'site' && !r.site) throw NOT_GIVEN(me, kind, kind === 'space' ? (await stand(me)).runs.has(whose.id) : await runs(me, site));
     const at = await here(site), menu = kind === 'own' ? await mineOn(site, me) : (kind === 'site' ? at.site : at.spaces.get(whose.id));
     return { kind, whose, r, p, can: kind === 'own' || !r.boss ? me : { ...me, admin: true }, menu: menu || { entity: null, rows: [], widgets: new Map() } };
   }
@@ -512,4 +515,4 @@ module.exports = ({ q, pool, pub, freeHandle, offer, stands = async () => new Ma
 
   return { ofSite, ofMine, widgetsOf, rights, open, save, pin, seen, mine, fits, begin, first, has };
 };
-Object.assign(module.exports, { KINDS, FRAME, WIDGETS_FROM, INTENTS, list, bar, widgets, layered, listed, viewless, viewlessWords, under, onSite, ofMember, entities, unlisted, titleOf, keptNow, write, empty, copy, ofSpaces, merged, kept, same, inPlace });
+Object.assign(module.exports, { KINDS, STEPS, FRAME, WIDGETS_FROM, INTENTS, list, bar, widgets, layered, listed, viewless, viewlessWords, under, onSite, ofMember, entities, unlisted, titleOf, keptNow, write, empty, copy, ofSpaces, merged, kept, same, inPlace });

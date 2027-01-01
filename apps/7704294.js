@@ -167,7 +167,7 @@ const sends = (r, auto) => { if (!auto || !r.reply || r.person || r.rule) return
 
 const HOUR = require('../numbers')({ readings: 'GenieReadingsAnHour' });
 /* ---------- Mench ---------- */
-module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, byWhom, wants = null, laws = null, rules = null, past = async () => new Map(), log = () => {}, moved = () => {}, now = () => Date.now(), later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), quiet = null }) => {
+module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, context, born, byWhom, comes = async () => [], wants = null, laws = null, rules = null, past = async () => new Map(), log = () => {}, moved = () => {}, now = () => Date.now(), later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), quiet = null }) => {
   const Say = pub.Say;
   wants = wants || Wants({ q, pub, born, skills, byWhom, log, tells: () => portfolio.genieTells() });
   rules = rules || Rules({ q, pub, born, byWhom, past });
@@ -206,7 +206,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
 
   // what guests want, which skill answers each in this home, and each skill it is told with every fact in its place
   async function inForce(me, p, facts) {
-    const listingId = facts && facts.listing ? facts.listing.id : 0, tree = await wants.tree(p), mine = await wants.linked(p, (await skills.forSpace(p, p.listings || [])).filter(s => listingId ? appliesTo(s.scope, listingId) : s.scope.every), tree);
+    const listingId = facts && facts.listing ? facts.listing.id : 0, tree = await wants.tree(p), mine = await wants.linked(p, [...(await skills.forSpace(p, p.listings || [])).filter(s => listingId ? appliesTo(s.scope, listingId) : s.scope.every), ...await comes(me, WRITES, p.id)], tree);      // (comes: and how whoever asks was told to answer guests, as somebody who holds the superpower for it: apps/10957.skills.js)
     const answers = Wants.answering(tree, mine, listingId ? { id: listingId, pid: facts.listing.pid } : null);
     return { listingId, tree, answers, all: await wants.inWords(p, await whole(me, p, Wants.told(mine, answers)), facts) };
   }
@@ -289,7 +289,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   async function autoOf(p) {
     const U = await entities();
     if (!U.auto || !p) return { on: false, sure: SURE.usual, topics: [] };
-    const by = { if: await wrote('l', SENDS, p.runners) }, sureOf = l => { const v = String((l && l.value) || ''); return /^\d{2,3}$/.test(v) ? Math.max(SURE.least, Math.min(100, N(v))) : 0; };
+    const by = { if: await wrote('l', SENDS, p.runners, undefined, p.id) }, sureOf = l => { const v = String((l && l.value) || ''); return /^\d{2,3}$/.test(v) ? Math.max(SURE.least, Math.min(100, N(v))) : 0; };
     const [l] = await mench.links(q, { entity_type: INCLUDE, entity_in: U.auto, alone: true, entity_out: p.id, ...by }, 'l.value', 'l.id + 0 DESC', 1), sure = sureOf(l);
     const topics = (await mench.links(q, { entity_type: LISTED, entity_out: U.auto, entity_in: p.id, intent_in: mench.SOME, intent_out: mench.NONE, ...by }, 'DISTINCT ON (l.intent_in) l.intent_in, l.value', 'l.intent_in, l.id DESC')).map(x => ({ id: N(x.intent_in), sure: sureOf(x) })).filter(x => x.sure);
     return { on: !!sure, sure: sure || SURE.usual, topics };
@@ -320,7 +320,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   async function tellsOf(p) {
     const U = await entities(), out = new Map();
     if (!U.tells || !p || !p.runners.size) return out;
-    for (const l of await mench.links(q, { entity_type: INCLUDE, entity_in: U.tells, alone: true, entity_out: p.id, num: mench.SOME, if: await wrote('l', TEACHES, p.runners) }, 'DISTINCT ON (l.num) l.num AS field, l.value', 'l.num, l.id DESC')) {
+    for (const l of await mench.links(q, { entity_type: INCLUDE, entity_in: U.tells, alone: true, entity_out: p.id, num: mench.SOME, if: await wrote('l', TEACHES, p.runners, undefined, p.id) }, 'DISTINCT ON (l.num) l.num AS field, l.value', 'l.num, l.id DESC')) {
       const tier = TELLS.of(l.value), of = OF.of(TELLS.rest(l.value));
       if (tier && of) out.set(N(l.field), { tier, of });
     }

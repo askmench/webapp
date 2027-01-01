@@ -155,6 +155,7 @@ button.fv:hover > .ic, button.fv:hover > i { opacity: .9; }
 .empty { padding: 42px 24px; text-align: center; color: var(--muted); }
 .empty > .av { margin-inline: auto; }
 .empty b { display: block; color: var(--ink); font-size: 20px; margin-bottom: 4px; }
+.empty > .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 14px 0 0; }
 /* nothing fits the words that were looked for, or a filter that is on: said so that nobody takes it for an empty list (page/narrow.js) */
 .nofit { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; margin: 16px; padding: 16px 18px; border-radius: 14px; background: color-mix(in srgb, var(--red) 90%, #000); color: #fff; text-align: left; }
 .nofit > .ic, .nofit > i { flex: none; width: 26px; height: 26px; font-size: 26px; fill: currentColor; }
@@ -2384,6 +2385,10 @@ body.lit .pagebar i { background: #fff; }
 .aedlg textarea.field { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; line-height: 1.5; }
 .aeoffer { flex-wrap: wrap; }
 .prpart { display: block; margin: 2px 0; color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
+/* what waits for somebody's yes (waitsOf, page/alike.js): what exactly would be done opens under it */
+.supwait { align-items: flex-start; } .supwait > span { flex: 1 1 calc(100% - 40px); min-width: 0; }      /* (the buttons stand under it, in a line of their own) */
+.supfacts { display: block; margin: 4px 0 0; font-size: 13px; } .supfacts > summary { color: var(--muted); cursor: pointer; }
+.supfacts ul { margin: 4px 0 0; padding: 0; list-style: none; } .supfacts li { overflow-wrap: anywhere; }
 .aedlg .say .err { display: block; margin-top: 4px; }
 .ctxu { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 30px; padding: 3px 11px 3px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); font-size: 14px; text-decoration: none; }
 .ctxu:hover { background: var(--soft); }

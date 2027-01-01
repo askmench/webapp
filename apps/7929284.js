@@ -9,8 +9,8 @@
    A change writes the new link over the old one, so every number there ever was stays on Mench, with who counted it. Taking an item out of a listing takes back both.
    Nobody but this app writes such a link, and it asks who may first: so one counts whoever wrote it, and still does once they have left.
 
-   Who sets it: whoever reads a listing sees what it has. Whoever made the connection that brought it in and whoever runs a space it is shared with (portfolio.stock) say what is kept track of there and how
-   many there should be, change the numbers, and ask for a check. Listings that are mapped as one rental (homesOf, apps/3900242.js) are one home here with one inventory, whichever of them the links stand on; the
+   Who sets it: whoever reads a listing sees what it has. Whoever made the connection that brought it in and whoever runs a space it is shared with (portfolio.stock), or was given that there (@MaySetStock, rights.js), say what is kept
+   track of there and how many there should be, change the numbers, and ask for a check. Listings that are mapped as one rental (homesOf, apps/3900242.js) are one home here with one inventory, whichever of them the links stand on; the
    newest link says. A multi-unit has none, only its units have.
 
    Who checks it: whoever may ask something for a home (apps/3900242.homes.js), as for a repair or for supplies, once something was set there; they need to read no listing for it. What they send is one intent of theirs, a report
@@ -21,7 +21,7 @@
    may set the state of that task counts: what the form shows, and that the numbers they send stand, rests on the right of who asked. The report they send answers it, and it is finished. Whoever checks a home they
    were asked to answers the task, wherever they begin. */
 const mench = require('../interactions'), { picture } = require('./3898679.pictures');
-const { may } = require('../rights');
+const { may, inside, noKey } = require('../rights'), SETS = 'MaySetStock';
 const together = require('../together'), { homesOf, headsOf } = require('./3900242'), spaces = require('../spaces');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
 const { INCLUDE, REMOVAL, ENTITY, REPLY, MENTION } = require('../ids'), given = require('../given');
@@ -177,7 +177,7 @@ module.exports = ({ q, pool, pub, portfolio, homes: places, tasks, born, freeHan
     if (body.do === 'report') return report(site, me, body); if (body.do === 'check') return check(site, me, body);
     const at = await ids(), all = at && await read(me, at, 60000);
     if (!all) throw new pub.Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
-    const find = h => { const x = all.homes.find(y => y.of.some(l => low(l.h) === low(h))); if (!x || !x.may) throw new pub.Refuse(Sx('SayThatIsNotAListingWhoseSettingsYouMayChange', "That is not {a listing} whose settings you may change")); return x; };
+    const how = await spaces.of(me), find = h => { const x = all.homes.find(y => y.of.some(l => low(l.h) === low(h))); if (!x) throw new pub.Refuse(Sx('SayThatIsNotAListingWhoseSettingsYouMayChange', "That is not {a listing} whose settings you may change")); if (!x.may && !x.of.every(l => l.may || (l.in || []).some(s => inside(me, SETS, how, s)))) throw new pub.Refuse(noKey()); return x; };      // (asked once more, so that what is refused is this: rights.js, lacks)
     const some = list => [...new Set((Array.isArray(list) ? list : []).slice(0, 2000).map(find))], items = await known(me, at, all.homes), itemOf = h => { const [id] = [...items].find(([, u]) => low(u.h) === low(h)) || []; if (!id) throw new pub.Say(Sx('SayThatIsNotAnItemOfYours', "That is not an item of yours")); return id; };
     const amount = v => { const k = numberOf(v); if (k === undefined) throw new pub.Say(Sx('SayWriteANumberSuchAs69zrr', "Write a number, such as 6")); return k; };
 

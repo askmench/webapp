@@ -99,7 +99,7 @@
     if (!ME) return signInFirst();
     const r = await get('/api/background').catch(() => null);
     if (!r || !r.ok) return appHead('BackgroundView') + empty(Tx('SayTheBackgroundJobsCouldNotBeRead', "The {background jobs} could not be read"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
-    if (r.locked) return appHead('BackgroundView') + '<div class="loops bgv">' + bgAbout() + notGiven() + '</div>';
+    if (r.locked) return appHead('BackgroundView') + '<div class="loops bgv">' + bgAbout() + notGiven('MayRunBackgroundJobs') + '</div>';
     const asked = low(onOf(arg).entity || ''), one = asked && r.jobs.find(j => low(j.handle) === asked); if (one) bgWide.add(low(one.key));      // /backgroundview/@JobEmailReturns opens that one
     ready = () => { live = setInterval(bgTick, 15000); };
     return appHead('BackgroundView') + '<div class="loops bgv" id="bgv">' + bgHTML(r) + '</div>';

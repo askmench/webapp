@@ -49,7 +49,7 @@
     return appHead(of) + '<div class="tcs">' + draw(r) + '</div>';
   }
   views.testcases = () => tcPage('TestCases', 'testcases', r => { tcKept = { of: 'TestCases', at: r.at, runs: [r] };
-    return tcSum(r, SITE.name) + (r.locked ? '<div class="tcgs">' + tcGroups(r.groups) + '</div>' + notGiven() : tcButtons(r.failed, 'testcases') + tcGroups(r.groups)); });
+    return tcSum(r, SITE.name) + (r.locked ? '<div class="tcgs">' + tcGroups(r.groups) + '</div>' + notGiven('MayRunTestCases') : tcButtons(r.failed, 'testcases') + tcGroups(r.groups)); });
   // Run Again checks every case afresh; Copy What Failed puts the cases that did not pass, each with what it
   // found, on the clipboard as plain text, for whoever will put them right. tcKept: { of: the app, at: when, runs: the runs on the page }
   let tcKept = null, tcTurn = 0;

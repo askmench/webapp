@@ -32,7 +32,7 @@ const make = ({ q, pool, pub, tasks, present, currencies, log = () => {}, now = 
   /** Whose word counts in a project, and who approves what is somebody's: { ran(who, interaction): they ran it, yes(…, spent): or, of what somebody spent, were given the key action to approve it by then (rights.js), paid(…): or the one to run its payroll, alone(who): nobody stands above them there,
       counts(who, interaction, whose, spent) } */
   async function hands(pid) {
-    const p = await spaces.now(), ran = await spaces.ran(pid), [approved, made] = await Promise.all([byThen(APPROVES), byThen(MAKES)]), alone = who => !spaces.heads(p, pid, who).length, yes = (who, at, spent = false) => ran(who, at) || (spent && approved(who, at));
+    const p = await spaces.now(), ran = await spaces.ran(pid), [approved, made] = await Promise.all([byThen(APPROVES, pid), byThen(MAKES, pid)]), alone = who => !spaces.heads(p, pid, who).length, yes = (who, at, spent = false) => ran(who, at) || (spent && approved(who, at));
     return { ran, yes, paid: (who, at) => ran(who, at) || made(who, at), alone, counts: (by, interaction, whose, spent = false) => yes(by, interaction, spent) && (by !== whose || alone(by)) };
   }
   /** The items of a project as Mench holds them, the newest first. `of`: those a member wrote or that are for them, and no others; `one`: the one of this hashtag */

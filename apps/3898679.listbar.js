@@ -149,7 +149,7 @@ module.exports = ({ q, pub, idsOf, parts = async () => [], runs, led, makes, onc
     const sign = at.takes.sign, title = String(fresh ?? '').replace(/\s+/g, ' ').trim(), name = String(who ?? '').trim().replace(/^[@#]/, ''), says = String(value ?? '').replace(/\s*[\r\n]+\s*/g, ' ').trim(), cover = title && sign === '@' ? iconFor(title).icon : '';
     if (title && !at.takes.makes) throw new Refuse(Sx('SayNotYoursToChange', "Not yours to change")); if (!title && at.takes.fresh) throw new Say(Sx('SayWriteSomethingFirst', "Write something first"));
     if (title && sign === '@') await once(me);
-    const maker = { ...me, makes: !!title }, page$ = kind === 'entity' ? row.handle : row.hashtag;
+    const maker = Object.assign(me, { makes: !!title }), page$ = kind === 'entity' ? row.handle : row.hashtag;
     if (at.takes.fresh) { const done = sign === '#' ? await as('NewIdea', () => write(site, me, { text: title })) : await as('NewEntity', () => manage.createEntity(site, maker, { name: title, cover })); return { ...done, name: done.hashtag || done.handle, made: true }; }
 
     // the one that is picked, where it is there already
