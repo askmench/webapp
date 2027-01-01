@@ -37,13 +37,13 @@ const withPage = (lines, item, shop, page, shops) => [...lines.filter(([id, says
 /** `tasks`: what Tasks tells of one (naming, apps/3897375.js); `homes`: the home an order is for (apps/3900242.homes.js); `moneyOf`: the number of a money by its letters (apps/7970176.js); `reads`: the words of a query for the intents a member may open */
 module.exports = ({ q, pool, pub, tasks, homes, reads, moneyOf = async () => 0, log = () => {} }) => {
   const signedIn = me => { if (!me || me.viaKey) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
-  /** What this app goes by: { shops: [{ id, h, name, cover, money, site, ways, cart, search }], things: what can be ordered, by its number, where: @WhereWeBuy, only: @OnlyThisSpace }, or null before Mench holds it */
+  /** What this app goes by: { shops: [{ id, h, name, cover, money, site, ways, cart, search }], things: what can be ordered, by its number, where: @WhereWeBuy, only: born OnlyThisTeam, which keeps an intent to its project }, or null before Mench holds it */
   const held = () => made('the shops of Order Supply', async () => {
-    const at = await born.idsOf(q, ['SupplyShops', 'WhereWeBuy', 'OnlyThisSpace', 'OnlyThisTeam', ...LISTS, ...Object.values(FIELDS)]), of = h => N(at[low(h)]) || 0; if (!of('SupplyShops') || !of('WhereWeBuy')) return null;
+    const at = await born.idsOf(q, ['SupplyShops', 'WhereWeBuy', 'OnlyThisTeam', ...LISTS, ...Object.values(FIELDS)]), of = h => N(at[low(h)]) || 0; if (!of('SupplyShops') || !of('WhereWeBuy')) return null;
     const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: of('SupplyShops'), entity_type: INCLUDE, alone: true }, `u.id, u.handle AS h, coalesce(nullif(u.name, ''), u.handle) AS name, u.cover, l.value`, UNDER()), ids = rows.map(r => N(r.id)), says = new Map(ids.map(id => [id, { site: '', ways: [], cart: '', search: '' }]));
     for (const [k, h] of Object.entries(FIELDS)) for (const l of of(h) && ids.length ? await mench.links(q, { entity_in: of(h), entity_out: ids, entity_type: INCLUDE, alone: true, value: mench.SOME }, 'l.entity_out, l.value', 'l.id') : []) { const s = says.get(N(l.entity_out)); if (k === 'ways') s.ways.push(l.value); else s[k] = l.value; }
     const things = await mench.links(q, { with: { u: 'entity_out' }, entity_in: LISTS.map(of).filter(Boolean), entity_type: INCLUDE, alone: true }, `DISTINCT u.id, u.handle AS h, coalesce(nullif(u.name, ''), u.handle) AS name, u.cover`);
-    return { shops: rows.map(({ value, ...r }) => ({ ...r, id: N(r.id), money: N(String(value || '').replace('@', '')) || 0, ...says.get(N(r.id)) })).filter(s => hostOf(addressOf(s.site))), things: new Map(things.map(r => [N(r.id), { id: N(r.id), h: r.h, name: r.name, cover: r.cover || '' }])), where: of('WhereWeBuy'), only: of('OnlyThisSpace') || of('OnlyThisTeam') };
+    return { shops: rows.map(({ value, ...r }) => ({ ...r, id: N(r.id), money: N(String(value || '').replace('@', '')) || 0, ...says.get(N(r.id)) })).filter(s => hostOf(addressOf(s.site))), things: new Map(things.map(r => [N(r.id), { id: N(r.id), h: r.h, name: r.name, cover: r.cover || '' }])), where: of('WhereWeBuy'), only: of('OnlyThisTeam') };
   });
   /** Whether something that these entities are said in is an order @param {number[]} refs */
   const buys = async refs => { const h = await held(); return !!h && refs.some(id => h.things.has(N(id))); };
@@ -67,13 +67,14 @@ module.exports = ({ q, pool, pub, tasks, homes, reads, moneyOf = async () => 0, 
   /** The shops an order for this home can go to: those that sell in the money of its country, and all of them where nobody knows that @param {any} h @param {any} home */
   async function shopsFor(h, home) { const money = home && home.cur ? await moneyOf(home.cur) : 0, near = h.shops.filter(s => money && s.money === money); return near.length ? near : h.shops; }
 
-  /** GET /api/supplyorders?order=<hashtag>: { ok, order, title, home, done, may: whether its reader says where a thing is bought, and sets it to Finished, shops: [{ h, name, cover, site, cart, search }],
+  const shown = s => ({ h: s.h, name: s.name, cover: s.cover, site: s.site, cart: s.cart || undefined, search: s.search || undefined });
+  /** GET /api/supplyorders?order=<hashtag>, or without one the shops alone: { ok, order, title, home, done, may: whether its reader says where a thing is bought, and sets it to Finished, shops: [{ h, name, cover, site, cart, search }],
       things: [{ h, name, cover, many, pages: { a shop's handle: { url, id } } }] } @param {any} me @param {string} wanted */
   async function page(me, wanted) {
-    const h = await held(), { t, refs, many } = await orderOf(me, h, wanted), home = await homes.among(me, refs), { at, all } = await books(me, h, t), shops = await shopsFor(h, home), pages = new Map([...many.keys()].map(id => [id, {}]));
+    const h = await held(); if (!low(wanted)) { signedIn(me); return { ok: true, shops: h ? h.shops.map(shown) : [], things: [] }; } const { t, refs, many } = await orderOf(me, h, wanted), home = await homes.among(me, refs), { at, all } = await books(me, h, t), shops = await shopsFor(h, home), pages = new Map([...many.keys()].map(id => [id, {}]));
     for (const b of all) for (const [id, says] of b.lines) { const u = addressOf(says), s = shopOf(h.shops, u), its = pages.get(id); if (s && its) { delete its[s.h]; its[s.h] = { url: u.toString(), id: productOf(s, u) }; } }
     return { ok: true, order: t.hashtag, title: t.title, home: home ? { h: home.h, t: home.t } : undefined, done: !!t.done, may: { say: await maySay(me, t, at), end: !!t.on },
-      shops: shops.map(s => ({ h: s.h, name: s.name, cover: s.cover, site: s.site, cart: s.cart || undefined, search: s.search || undefined })), things: [...many].map(([id, n]) => { const { id: no, ...x } = h.things.get(id); return { ...x, many: n, pages: pages.get(id) }; }) };
+      shops: shops.map(shown), things: [...many].map(([id, n]) => { const { id: no, ...x } = h.things.get(id); return { ...x, many: n, pages: pages.get(id) }; }) };
   }
   /** POST /api/supplyorders { order, thing, page, shop }: the address of its page at a shop. An empty one is taken out, of the shop that is named. Gives the page again, and `shop`: whose page it was @param {any} site @param {any} me @param {any} body */
   async function act(site, me, body = {}) {

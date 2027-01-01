@@ -228,8 +228,6 @@ module.exports = {
     [ID.SETTINGS, ID.NAME_MAX]
   ],
   /** @type {any[][]} */ moved: [
-    // the money each shop sells in, which its link was to name from the start (apps/7703601.js)
-    ['SupplyShops', 'AmazonCanada', 1, 1, '@@CanadianDollars'], ['SupplyShops', 'AmazonUSA', 2, 2, '@@USDollars'], ['SupplyShops', 'InstacartCanada', 3, 3, '@@CanadianDollars'], ['SupplyShops', 'InstacartUSA', 4, 4, '@@USDollars'],
     // how the keys of services look (apps/3904955.access.js)
     ['KeyForms', 'OpenAI', 1, 'sk- 32'], ['KeyForms', 'Stripe', 2, 'sk_live_ 20, rk_live_ 20'], ['KeyForms', 'AWS', 3, 'AKIA 16'], ['KeyForms', 'Google', 4, 'AIza 35'], ['KeyForms', 'GitHub', 5, 'ghp_ 36, gho_ 36, ghs_ 36, github_pat_ 60'], ['KeyForms', 'Slack', 6, 'xoxb- 20, xoxp- 20, xapp- 20'], ['KeyForms', 'PrivateValues', 7, 'PRIVATE KEY----- 0'],
     // Genie Tests, an app beside {Mench} Tests (apps/11550558.js)

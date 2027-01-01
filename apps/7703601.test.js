@@ -50,7 +50,7 @@ async function whole(url) {
     for (const s of [US, CA, IN]) { await under('ShopAddress', s.h, s.site); for (const w of s.ways) await under('ShopProduct', s.h, w); if (s.cart) await under('ShopCart', s.h, s.cart); await under('ShopSearch', s.h, s.search); }
     const s = make(); is([await s.buys([H.Dollars]), await s.buys([H.DishSoap, H.Dollars])], [false, true]);
     { const r = await s.page(me('Bo'), order.hashtag); is([r.home, r.may, r.shops.map(x => [x.h, !!x.cart]), await at(s, 'Bo')], [{ h: 'S01', t: 'Home 1' }, { say: true, end: true }, [['AmazonCanada', true], ['Instacart', false]], [['PaperTowels', 2, {}], ['DishSoap', 1, {}]]], 'the shops that sell in the money of the home');
-      homes.cur = 'EUR'; is((await s.page(me('Bo'), order.hashtag)).shops.map(x => x.h), ['AmazonUSA', 'AmazonCanada', 'Instacart'], 'all of them, where none sells in it'); homes.cur = 'CAD'; }
+      homes.cur = 'EUR'; is((await s.page(me('Bo'), order.hashtag)).shops.map(x => x.h), ['AmazonUSA', 'AmazonCanada', 'Instacart'], 'all of them, where none sells in it'); homes.cur = 'CAD'; is([(await s.page(me('Bo'), '')).shops.length, await no(s.page(null, ''))], [3, 'not theirs'], 'no order named: the shops there are'); }
 
     // whoever has the order says where a thing is bought, once, and everybody in the project goes by it
     const said = await say(s, 'Bo', { thing: 'PaperTowels', page: ' https://www.amazon.ca/Bounty/dp/B07MHJFRBJ/ref=sr_1?x=1 ' }); is([said.shop, said.things[0].pages], ['AmazonCanada', { AmazonCanada: { url: 'https://www.amazon.ca/dp/B07MHJFRBJ', id: 'B07MHJFRBJ' } }]);
