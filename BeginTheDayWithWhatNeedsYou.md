@@ -2,7 +2,7 @@
 
 One page to read every morning, for whoever looks after homes: Today says what the day brings in every home Genie is on for, and what somebody has to settle first.
 
-- On top stands what needs you: guests who wait for an answer, cleanings that are missing or that nobody has, arrivals with no unit, what is to be fixed by now, and guests who have not paid all of it. Press one, and you are where it is settled. The number beside Today in the left menu is the sum of them.
+- On top stands what needs you: guests who wait for an answer, cleanings that are missing or that nobody has, arrivals with no unit, what is to be fixed by now, guests who have not paid all of it, and leads you should reach. Press one, and you are where it is settled. The number beside Today in the left menu is the sum of them.
 - Who arrives, the earliest first: when they said they come, for how many nights, and whether somebody leaves that home first.
 - Who leaves, with how the cleaning after them stands, who has it, and when the next guest comes.
 - The guests who wait, with what they wrote last. What is to be fixed. And the money that is late: what a guest still has to pay, and the payouts that are overdue, as many as Payout Monitor says.

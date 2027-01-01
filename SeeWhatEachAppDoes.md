@@ -146,6 +146,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - Tasks opens on yours, with what is done and your projects beside it. On a phone one button opens those.
 - To add one, press New task. A window opens for its title, its project, who does it and when it is due. What you chose stays for the next task.
 - A message becomes a task with one press on the list beside it, whether a guest wrote it or a member. Its words, the home and the booking are in the task already, and so is the project that looks after that home. The task leads back to the message, and the message opens its task.
+- A lead with a next step is a task as well, and stands here until that step is done.
 - Press a title, and the task opens: what it is, its checklist, its updates, the time on it, and everything that happened to it. A pen beside the title changes it, for whoever may.
 - In the list, the status and the day it is due are changed with one press, and so are its people and its project where you may change them. Tick several tasks, and you change them together.
 - A task is Cancelled (red), Pending (gray), Working (orange) or Finished (green). Working starts your clock, on one task at a time, and the time adds up for each person.
@@ -403,6 +404,16 @@ Open an intent as a sheet, and everybody who went through it has a row. What the
 - Whoever wrote the intent reads its sheet, and so do administrators.
 
 #ReadEveryAnswerInOneSheet @sheet
+
+#### Save any table as a spreadsheet
+
+Press Spreadsheet beside the name of an app that shows a table or a list: reservations, listings, people, payouts, tasks, a report. Tick the columns you want, and you have a file that Excel, Numbers and Google Sheets open.
+
+- It holds all of the list as you filtered it, and not only what you scrolled to.
+- Amounts, shares and days stay what they are, so you add up and sort right away.
+- The file is made in your browser. Nothing is sent anywhere.
+
+#SaveAnyTableAsASpreadsheet @sheet
 
 ### Show a tree of intents as slides
 
@@ -734,7 +745,7 @@ Everyone your booking system knows, with a tab for each kind: the people who wor
 - Each line says what ties somebody to you: their reservations, the listings they own, stayed at or clean, and the tags of those listings.
 - Open a user to see what they log in with, their projects, the homes they clean and the tasks given to them. Their email address and phone number show only to whoever may read private values, and to whoever wrote them down.
 - What the payrolls you run pay a teammate stands in the same window: their hourly rate, what is still to be paid, and their latest payrolls with the work each pays.
-- Leads holds whoever you would like as a teammate, a homeowner or a guest next. Bring in a list from a file, or add them one by one. Say how each stands and when the next step is due: whoever is due stands first. Whom you won stands in the tab of what they became, with all that is known of them. The projects you keep them to read them, and nobody else.
+- Leads holds whoever you would like as a teammate, a homeowner or a guest next. Bring in a list from a file, or add them one by one. Say how each stands and when the next step is due: whoever is due stands first. Until it is done, that step stands in Tasks, Calendar and Today too. Finish it there, and that person waits for the next one. Whom you won stands in the tab of what they became, with all that is known of them. The projects you keep them to read them, and nobody else.
 - Let them come to you, with three pages that need no account: Join Our Team, What Would My Home Earn? and Direct Guest List. Whoever runs a project turns them on under Pages, in Leads, and gives their address away. Whoever sends one stands first among your leads, and you are told at once. What each page asks is an intent for each question: say it in other words, leave one out, or add your own.
 - The stages of a lead are yours to change: place another under @LeadStages, such as a visit to the home, and put them in the order you work in.
 - Ask an agent in Leads to find them for you: cleaners, homes whose owner may need you, guests who may come. It answers with an AI model of yours, once or every week. Only you see whom it found, and one press brings in the ones you keep.
@@ -1667,7 +1678,7 @@ Report what is broken in a home, or what could be better there, and see it throu
 
 One page to read every morning, for whoever looks after homes: Today says what the day brings in every home Genie is on for, and what somebody has to settle first.
 
-- On top stands what needs you: guests who wait for an answer, cleanings that are missing or that nobody has, arrivals with no unit, what is to be fixed by now, and guests who have not paid all of it. Press one, and you are where it is settled. The number beside Today in the left menu is the sum of them.
+- On top stands what needs you: guests who wait for an answer, cleanings that are missing or that nobody has, arrivals with no unit, what is to be fixed by now, guests who have not paid all of it, and leads you should reach. Press one, and you are where it is settled. The number beside Today in the left menu is the sum of them.
 - Who arrives, the earliest first: when they said they come, for how many nights, and whether somebody leaves that home first.
 - Who leaves, with how the cleaning after them stands, who has it, and when the next guest comes.
 - The guests who wait, with what they wrote last. What is to be fixed. And the money that is late: what a guest still has to pay, and the payouts that are overdue, as many as Payout Monitor says.
