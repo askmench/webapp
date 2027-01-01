@@ -46,6 +46,8 @@ const M = require('./3900164.pmsmodel');
 const { means } = require('../theirwords');         // what a line of a PMS's log says happened
 const bookings = require('./3900264.bookings');            // whether a stay was confirmed
 const viewsOf = require('./3541686.views');                // the views a member made for themselves
+const findsOf = require('./3541686.find');                 // the conversations that hold some words
+const fixedOf = require('./3541686.fixed');               // the tasks made of what a guest wrote that are done
 const N = Number;
 const { MENTION, INCLUDES_ANY: ONLY, INCLUDE, PIN_ENTITY, REPLY, LISTED_INTENT: LISTED } = require('../ids');
 const WAYS = { '←': 'in', '→': 'out', '•': 'note' };
@@ -93,10 +95,11 @@ const spoken = opened => ((opened && opened.items) || []).filter(x => x.type ===
 
 const ROWS = require('../numbers')({ inbox: 'ConversationsInTheInboxAtOnce', thread: 'MessagesOfAGuestAtOnce', picked: 'ConversationsPickedAtOnce', shown: 'CharactersOfAMessageInTheList', snooze: 'DaysAConversationMaySnooze',
   sums: 'MessagesASummaryReads', sum: 'CharactersASummaryReads', put: 'MessagesTranslatedAtOnce', puts: 'CharactersTranslatedAtOnce', each: 'CharactersOfOneMessageAModelReads', about: 'ConversationsOfAReservation', text: 'CharactersInAMessage' });
+const TITLES = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'GuestName'];      // the fields that say what a home, a guest or a booking is called, the first of them that it has
 // the way a thread of a kind comes that comes by nothing else, by the entity it is
 const WAYS_BY = Object.fromEntries(Object.entries(M.KINDS).filter(([, x]) => x.way).map(([kind, x]) => [kind, M.WAYS[x.way]]));
-module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff = null, aside = null, own = () => null, actions = () => null, menu = async () => null, reads = () => 'false', remove = null, rules = require('./7949897'), moved = () => {}, log = () => {}, now = () => Date.now() }) => {
-  const Say = pub.Say, marks = marksOf({ q, pool, idsOf: idsOf || (async () => ({})) });
+module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff = null, aside = null, own = () => null, chats = () => null, actions = () => null, menu = async () => null, reads = () => 'false', remove = null, rules = require('./7949897'), moved = () => {}, log = () => {}, now = () => Date.now() }) => {
+  const Say = pub.Say, marks = marksOf({ q, pool, idsOf: idsOf || (async () => ({})) }), fixed = fixedOf({ q, idsOf: idsOf || (async () => ({})), reads, now });
   const threadKinds = Object.keys(M.KINDS).filter(k => M.KINDS[k].thread);
   // the kinds of thread a property management system brings in about a listing (guest conversations, reviews): only those
   // about a property Genie is on for are listed, and the rest are left out altogether
@@ -121,7 +124,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   // What is said of a thread, on it: read, a priority, snoozed until, assigned to and who answers it, each as whoever's word counts said it last (`who`), and the star of the member who reads
   function marked(me, who, k, r) {
     const last = new Map(), of = list => last.get(list) || { value: '', whom: 0, no: 0 }, t = now(); for (const l of r.said) if (who.has(l.by) && (l.list !== k.L.starred || l.by === me.id) && l.no > of(l.list).no) last.set(l.list, l);
-    const read = of(k.L.read), sleeps = of(k.L.snoozed), given = of(k.ConversationAssigned), turn = of(k.ConversationAnswered); r.readAt = N(read.value) || 0; r.unreadBy = !!read.no && !r.readAt; r.priority = of(k.L.priority).value === '1'; r.starred = of(k.L.starred).value === '1';
+    const read = of(k.L.read), sleeps = of(k.L.snoozed), given = of(k.ConversationAssigned), turn = of(k.ConversationAnswered); r.readAt = N(read.value) || 0; r.unreadBy = !!read.no && !r.readAt; r.priority = of(k.L.priority).value === '1'; r.starred = of(k.L.starred).value === '1'; r.over = N(of(k.L.done).value) || 0;      // (over: up to when it was dealt with, in seconds, where something in it asked after it was done: 3541686.fixed.js)
     r.snoozeUntil = Date.parse(sleeps.value) || 0; r.snoozeAt = sleeps.no; r.assigned = given.value === 'assigned' ? given.whom : 0; r.turn = TURN.of(turn.value) ? { who: TURN.of(turn.value), by: turn.whom, no: turn.no } : null;
     // (gone: a conversation its app no longer has, apps/3900164.pmsimport.js markGone, marked by its connection. It waits for nobody)
     if (r.gone) r.gone = N(r.gone) ? new Date(N(r.gone) * 1000).toISOString().slice(0, 10) : '-';
@@ -155,21 +158,24 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   }
   // How each thread stands: what is pending, as the rules on Mench have it, and what is unread. Gives the moment at which that is to be looked at again, since a day goes by and a snooze ends
   const reach = new Map();                                      // for how many days a message of theirs that nobody answered makes a thread of a kind pending: those older are not read for it
-  async function settle(sources, rows) {
+  async function settle(me, sources, rows) {
     const acts = actions(), counts = acts ? (await acts.levels()).counts : new Set(), since = acts ? (await acts.known()).sinceAt || Infinity : Infinity, t = now(), sec = Math.floor(t / 1000), trusted = new Set(sources.flatMap(s => [s.id, ...(s.kin || [])])), said$ = await rules.look();
     const by = Object.fromEntries(threadKinds.map(k => [k, rules.of(k).when('pending')])), none = { unanswered: 0, days: null, unseen: 0, named: 0, asks: 0, said: 0 }; if (reach.get('rules') !== said$) reach.clear(); reach.set('rules', said$);
     const far = k => { if (!reach.has(k)) { const on = days => by[k]({ ...none, unanswered: 1, unseen: 1, days }); let last = -1; for (let d = 0; d <= 400; d++) if (on(d)) last = d; reach.set(k, last === 400 ? Infinity : last + 1); } return reach.get(k); };
     fold(rows);
-    const ask = rows.filter(r => !r.done && !r.gone && r.kind !== 'GuestReviews' && (r.snoozeUntil || sec - r.last < far(r.kind) * 86400)), end = await spoke(ask, counts, trusted), said = [...counts].sort().join(); let wake = t + 300000;
+    // the tasks made of what was written in each that were finished, where that still helps whoever wrote it: they ask for whoever answers there, or only show, as Mench lists that action
+    const days = Math.min(far('Conversations'), fixedOf.FAR), done$ = acts && (counts.has('fixed') || (await acts.levels()).shows.has('fixed')) ? await fixed.of(me, days) : new Map(); for (const r of rows) r.fixed = r.gone || r.kind === 'GuestReviews' ? [] : fixedOf.near(done$.get(r.intent) || [], r.last, days);
+    const ask = rows.filter(r => !r.gone && r.kind !== 'GuestReviews' && (r.fixed.length || (!r.done && (r.snoozeUntil || sec - r.last < far(r.kind) * 86400)))), end = await spoke(ask, counts, trusted), said = [...counts].sort().join(); let wake = t + 300000;
     const backAt = r => (r.snoozeUntil && r.snoozeUntil <= t ? Math.floor(r.snoozeUntil / 1000) : 0);      // when a snooze ran out, or it was made pending by hand
     for (const r of rows) if (r.kind === 'GuestReviews') r.waits = !r.done && !r.gone && !r.snoozed && by.GuestReviews({ ...none, unseen: N(!r.read), asks: N(counts.has('review') && r.last >= since), said: N(!!backAt(r)) });
     for (const r of rows) {
       if (r.kind === 'GuestReviews') continue;
       const e = end.get(r.tail + '|' + said) || { way: '', at: 0, wait: false }; if (r.snoozed && e.wait && r.tail > r.snoozeAt) Object.assign(r, { snoozed: false, snoozeUntil: 0, read: r.readAt >= r.last });      // (they wrote again meanwhile: that ends a snooze)
+      r.asks = counts.has('fixed') ? fixedOf.asks(r.fixed, e.at, r.over) : []; if (r.snoozed && r.asks.some(x => x.no > r.snoozeAt)) Object.assign(r, { snoozed: false, snoozeUntil: 0 });      // (and so does what they asked for, once it is done)
       const back = backAt(r), hand = !!back && !(e.way === 'out' && e.at > back), fresh = (r.reviews || []).filter(v => v.waits);      // (hand: not answered since)
-      if (r.reviews) r.last = Math.max(r.last, ...r.reviews.map(v => v.last));
-      if (fresh.length && r.readAt < Math.max(...fresh.map(v => v.last))) r.read = false;
-      r.waits = !r.gone && !r.snoozed && !!by[r.kind] && by[r.kind]({ ...none, unseen: N(!r.read), asks: fresh.length, ...(r.done ? {} : { unanswered: N(e.wait), days: e.wait ? (sec - e.at) / 86400 : null, said: N(hand) }) });
+      const news = [...fresh.map(v => v.last), ...r.asks.map(x => x.at)]; r.last = Math.max(r.last, ...(r.reviews || []).map(v => v.last), ...r.fixed.map(x => x.at));
+      if (news.length && r.readAt < Math.max(...news)) r.read = false;
+      r.waits = !r.gone && !r.snoozed && !!by[r.kind] && by[r.kind]({ ...none, unseen: N(!r.read), asks: fresh.length + r.asks.length, ...(r.done ? {} : { unanswered: N(e.wait), days: e.wait ? (sec - e.at) / 86400 : null, said: N(hand) }) });
     }
     for (const r of rows) { if (!r.waits && !r.unreadBy) r.read = true; if (r.snoozed) wake = Math.min(wake, r.snoozeUntil); }      // (what waits for nobody is not unread, whether or not somebody opened it)
     return wake;
@@ -199,7 +205,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     for (const t of all.values()) { const kind = kindOf.get(t.kind) || '', r = { ...t, kind, ways: t.ways.slice() }; if (!keep(r)) continue; if (WAYS_BY[kind] && k[WAYS_BY[kind]]) r.ways.push(k[WAYS_BY[kind]]); rows.push(marked(me, counted, k, r)); }
     const begun = await marks.begun(me); for (const r of rows) { const d = begun.get(r.intent); if (d) r.begun = d.text; }
     const shared = new Map(sources.map(s => [s.id, (s.spaces || []).map(N)])); for (const r of rows) { r.no = r.intent; r.shared = shared.get(r.source); }      // (their place in a list, as the member's own have one, and the spaces that read them)
-    const wake = await settle(sources, rows), out = { at: now(), wake: genie && !on ? now() + 1500 : wake, sources, trusted, rows: rows.sort((a, b) => b.last - a.last || b.intent - a.intent), byId: new Map(rows.map(r => [r.intent, r])), listings: new Map(), kinds: new Map(), kindOf, lists, channels, ready, ...(genie && !on ? { waiting: true } : {}) };
+    const wake = await settle(me, sources, rows), out = { at: now(), wake: genie && !on ? now() + 1500 : wake, sources, trusted, rows: rows.sort((a, b) => b.last - a.last || b.intent - a.intent), byId: new Map(rows.map(r => [r.intent, r])), listings: new Map(), kinds: new Map(), kindOf, lists, channels, ready, ...(genie && !on ? { waiting: true } : {}) };
     // the property each thread is about, by its title as the connection that holds it wrote it, and what each kind of thread is called
     const homes = [...new Set(out.rows.map(r => r.listing).filter(Boolean))];
     if (homes.length) { const titles = await named(at, homes, trusted); for (const u of await mench.entities(q, { id: homes }, 'id, handle')) out.listings.set(N(u.id), { handle: u.handle, name: (titles.get(N(u.id)) || {}).text || M.KINDS.Listings.one() }); }
@@ -219,10 +225,11 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   //   who        one person ("@Ana"): every conversation they are in; or a few ("@Ana+@Bo"): the one of these people. `whom` counts what each would show
   //   by         of a list of entities somebody placed among the filters, one that it names: "7986732:Airbnb", several with a comma between. `lists` counts what each would show
   //   from, to   days in the reader's own clock (YYYY-MM-DD; `tz`, their getTimezoneOffset in minutes), by a thread's newest message
+  //   words      every word of it stands in the names of a conversation, or in one message of it (3541686.find.js). Each that is there because of what somebody wrote says what (`hit`)
   //   kind       the kind of thread a connection brought in (Conversations, GuestReviews, PMSEmails...)
   //   listing    the handle of the property a thread is about, or 'none' for those about none
   //   group      'date', 'source', 'listing', 'kind' or 'state': the threads come group by group, each group in the order of
-  //              its newest message, and `groups` says every group's name and count, not only this page's
+  //              its newest message, and `groups` says every group's name and count, not only this page's. `first`: the group that stands before the others
   // and beside them:
   //   view       a view by its number, or by the hashtag of its intent (3541686.views.js), which says all of these itself
   //   ids        every matching conversation's tag (as many as ConversationsPickedAtOnce), for selecting them all: no page, nothing opened
@@ -255,8 +262,8 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   const whoOf = (v, folk) => { const all = String(v || '').split('+').map(bareOf).filter(Boolean).map(h => folk.get(h) || 0); return all.includes(0) ? null : all; };
   const pairsOf = v => new Map(String(v || '').split(',').map(x => /^(\d{1,18}):@?([A-Za-z0-9_]{1,80}|-)$/.exec(x.trim())).filter(Boolean).map(m => [m[1], m[2]]));
   /* What narrows a list of conversations, each filter apart, so that the choices of one can be counted with the others as they are. `w`: what is asked for, by a page or by a view; `view`: the space it names (viewOf);
-     `given`: whom a conversation is given to; `folk`: whom the member's own are with. Null where it asks for a connection the member does not read, or for somebody or something that is not there */
-  function sieve(ix, w, view, given, off, folk) {
+     `given`: whom a conversation is given to; `folk`: whom the member's own are with; `hold`: the ones that hold the words that are looked for (holding). Null where it asks for a connection the member does not read, or for somebody or something that is not there */
+  function sieve(ix, w, view, given, off, folk, hold = null) {
     const want = bareOf(w.source), asks = want === '~requests', kin = want[0] === '~' && !asks ? want : '', one = want && !asks && !kin ? ix.sources.find(s => s.handle.toLowerCase() === want) : null; if (want && !asks && !one && !KINDS.includes(kin.slice(1))) return null;
     const who = whoOf(w.who, folk), by = [...pairsOf(w.by)].map(([key, h]) => ((ix.lists.find(l => l.key === key) || { kids: [] }).kids.find(x => x.handle.toLowerCase() === h.toLowerCase()) || {}).id); if (!who || by.some(id => !id)) return null;
     const st = ['done', 'all', 'snoozed'].includes(w.state) ? w.state : 'pending', mk = MARKS.has(w.mark) ? w.mark : '', kind = String(w.kind || ''), lo = dayStart(w.from, off), hi = dayStart(w.to, off), home = bareOf(w.listing), whom = bareOf(w.assignee), listOf = r => (r.listing ? ix.listings.get(r.listing) : null);
@@ -266,6 +273,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       source: r => asks || (kin ? r.source === kin : !one || r.source === one.id),
       who: r => !who.length || (!!r.own && who.every(id => r.who.includes(id)) && (who.length === 1 || r.who.length === who.length)),
       by: r => by.every(id => (r.own ? r.who.includes(id) || r.space === id : r.ways.includes(id))),
+      words: r => !hold || hold.has(r.own ? r.key : r.intent),
       date: r => (lo === null || r.last * 1000 >= lo) && (hi === null || r.last * 1000 < hi + DAY),
       kind: r => !kind || (!r.own && r.kind === kind),
       fold: r => !r.folded || kind === 'GuestReviews',
@@ -273,7 +281,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       state: r => asks || st === 'all' || sort$(r) === st,
       mark: r => !mk || (mk === 'unread' ? !r.read : mk === 'priority' ? r.priority : mk === 'starred' ? r.starred : !!r.assigned),
       assignee: r => !whom || (!!given(r) && String(given(r).handle).toLowerCase() === whom),
-    }, idle = { source: asks || (!kin && !one), who: !who.length, by: !by.length, date: lo === null && hi === null, kind: !kind, fold: kind === 'GuestReviews', listing: !home, state: asks || st === 'all', mark: !mk, assignee: !whom };
+    }, idle = { source: asks || (!kin && !one), who: !who.length, by: !by.length, words: !hold, date: lo === null && hi === null, kind: !kind, fold: kind === 'GuestReviews', listing: !home, state: asks || st === 'all', mark: !mk, assignee: !whom };
     // thousands of conversations are asked by these, ten times over for one list: what narrows nothing is not asked, and which are is worked out once. `but('state')`: all the others
     const but = (...left) => { const on = Object.keys(f).filter(k => !idle[k] && !left.includes(k)).map(k => f[k]); return r => { for (const is of on) if (!is(r)) return false; return true; }; };
     return { kind, home, whom, listOf, pass: but(), but };
@@ -287,17 +295,24 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   // what there is to choose from in the filters that name something by its number: what a view is written with, and read back by
   const thereIs = (ix, places, staff, folk) => ({ space: places.map(({ t }) => [N(t.id), t.handle]), source: ix.sources.map(s => [N(s.id), s.handle]), listing: ix.waiting ? null : [...ix.listings].map(([id, l]) => [N(id), l.handle]), kind: [...(ix.kindOf || [])].map(([id, k]) => [N(id), k]), assignee: staff && staff.map(t => [N(t.id), t.handle]),
     who: [...folk.names].map(([id, u]) => [id, u.handle]), ...Object.fromEntries(ix.lists.map(l => [l.key, l.kids.map(x => [x.id, x.handle])])) });
+  // the conversations of a member that hold some words, or null where none are looked for: kept until somebody writes in one of them
+  const finds = findsOf({ q, read, chats, faces: ids => own().faces(ids) });
+  async function holding(me, ix, mine, typed) {
+    const words = findsOf.wordsOf(typed); if (!words.length || !own()) return null; const at = await engine.ids(), tells = await tellsOf(me), byId = new Map(ix.sources.map(s => [s.id, s])), fields = TITLES.map(k => N(at.field.get(k))).filter(Boolean);
+    return made('the conversations of ' + me.id + ' that hold ' + words.join(' '), () => finds.holding(me, ix, mine, { words, fields, told: r => tells(byId.get(r.source)) }), { of: [me.id, ...ix.trusted, ...mine.filter(r => r.kind === 'spaces').flatMap(r => r.who)], lasts: 600000, behind: true });
+  }
   const views$ = viewsOf({ q, pool, pub, idsOf, Say, reads, remove }), isTag = (v, t) => v.tag.toLowerCase() === String(t || '').replace(/^#/, '').toLowerCase();
   async function list(site, me, asked = {}) {
     if (!me) return null;
-    const { before = '', tz = 0, ids = false, order = '' } = asked, off = Math.max(-840, Math.min(840, Math.round(N(tz) || 0))), nowMs = now();
+    const { before = '', tz = 0, ids = false, order = '', first = '' } = asked, off = Math.max(-840, Math.min(840, Math.round(N(tz) || 0))), nowMs = now();
     const [ix, mine, places, saved] = await Promise.all([index(me), ownRows(me), own() && (!ids || asked.view) ? own().listed(me) : [], ids && !asked.view ? [] : views$.of(me)]), folk = await folkOf(mine);
     // who each thread is given to: the team entities its connections brought in, by name
     const given = ix.rows.some(r => r.assigned) || asked.assignee || viewsOf.asks(saved, 'assignee') ? await staffOf(me, null, 3000) : null, staffName = new Map((given || []).map(t => [N(t.id), t])), givenTo = r => r.assigned ? staffName.get(r.assigned) || null : null;
     // the views that are their tabs, and the one that is asked for in place of filters. One that somebody else made and that names what this member does not have is no tab of theirs
-    const there = saved.length ? thereIs(ix, places, given, folk) : null, made = saved.map(v => ({ no: v.id, tag: v.tag, name: v.name, mine: v.mine, share: v.space || undefined, ...viewsOf.read(v.lines, there) })).filter(v => v.mine || !v.gone), one = asked.view ? made.find(v => v.no === N(asked.view) || isTag(v, asked.view)) : null, w = one ? { ...one.w, ...daysOf(one.w, off, nowMs) } : asked;
+    const there = saved.length ? thereIs(ix, places, given, folk) : null, made = saved.map(v => ({ no: v.id, tag: v.tag, name: v.name, mine: v.mine, share: v.space || undefined, ...viewsOf.read(v.lines, there) })).filter(v => v.mine || !v.gone), one = asked.view ? made.find(v => v.no === N(asked.view) || isTag(v, asked.view)) : null, w = one ? { ...one.w, ...daysOf(one.w, off, nowMs), words: [one.w.words, asked.words].filter(Boolean).join(' ') } : asked;
     if (asked.view && !one && !/^\d+$/.test(asked.view)) return { ok: false, error: Sx('SayThatViewIsNotThereAnyMore', "That view is not there any more") };      // (asked for by its hashtag, by an AI model that was given it. A page asks by its number, and shows what is pending where there is none)
-    const spaceOf = async h => (h && own() ? own().viewOf(me, h) : null), view = await spaceOf(w.space), group = w.group || '', through = (w, view) => sieve(ix, w, view, givenTo, off, folk.folk);
+    const spaceOf = async h => (h && own() ? own().viewOf(me, h) : null), view = await spaceOf(w.space), group = w.group || '', holds$ = new Map(); for (const v of [w, ...(ids ? [] : made.filter(v => !v.gone).map(v => v.w))]) if (v.words && !holds$.has(v.words)) holds$.set(v.words, await holding(me, ix, mine, v.words));
+    const through = (w, view) => sieve(ix, w, view, givenTo, off, folk.folk, holds$.get(w.words) || null);
     const all = [...ix.rows, ...mine], byId = new Map(ix.sources.map(s => [s.id, s]));
     const every = through({ state: 'all' }, null), tabs = { pending: 0, done: 0, snoozed: 0 }, views = [];
     if (!ids) {
@@ -340,7 +355,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     if (g) {
       const at = new Map();
       for (const r of rows) { const k = keyOf(r), x = at.get(k); if (x) { x.count++; if (r.last > x.newest) x.newest = r.last; } else at.set(k, { key: k, count: 1, newest: r.last }); }
-      groups = [...at.values()].sort((a, b) => b.newest - a.newest || String(a.key).localeCompare(String(b.key)));
+      groups = [...at.values()].sort((a, b) => (b.key === first) - (a.key === first) || b.newest - a.newest || String(a.key).localeCompare(String(b.key)));
       const rank = new Map(groups.map((x, i) => [x.key, i]));
       rows = rows.map(r => [rank.get(keyOf(r)), r]).sort((a, b) => a[0] - b[0] || b[1].last - a[1].last || b[1].no - a[1].no).map(x => x[1]);
       const name = k => k[0] === '~' ? '' : g === 'source' ? (ix.sources.find(s => s.handle === k) || {}).name || k : g === 'listing' ? (k === 'none' ? '' : (listings.find(x => x.handle === k) || {}).name || '') : g === 'kind' ? kindNames.get(k) || k : '';      // (the member's own kinds are named by the page: the menu MessagesWith)
@@ -355,7 +370,8 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     if (g && at) start = Math.min(rows.length, N(at[1]));
     else if (!g && m) { const l = N(m[1]), p = N(m[2]); rows = rows.filter(r => r.last < l || (r.last === l && r.no < p)); }
     const page = rows.slice(start, start + ROWS.inbox), members = page.filter(r => r.own), [told, dressed] = await Promise.all([dress(me, ix, page.filter(r => !r.own), givenTo), members.length ? own().dress(me, members) : []]);
-    const cards = new Map([...told, ...members.map((r, i) => [r.key, dressed[i]])]), threads = page.map(r => [r, cards.get(r.own ? r.key : r.intent)]).filter(x => x[1]).map(([r, card]) => ({ ...card, group: g ? keyOf(r) : undefined }));
+    const hold = holds$.get(w.words), hitOf = r => (hold && hold.get(r.own ? r.key : r.intent)) || 0, hits = hold ? await finds.shown(page.map(hitOf).filter(Boolean), findsOf.wordsOf(w.words), ROWS.shown) : new Map();
+    const cards = new Map([...told, ...members.map((r, i) => [r.key, dressed[i]])]), threads = page.map(r => [r, cards.get(r.own ? r.key : r.intent)]).filter(x => x[1]).map(([r, card]) => ({ ...card, group: g ? keyOf(r) : undefined, hit: hits.get(hitOf(r)) }));
     const end = order === 'oldest' ? null : page[page.length - 1], more = g ? (start + ROWS.inbox < rows.length ? '@' + (start + ROWS.inbox) : '') : rows.length > ROWS.inbox && end ? end.last + '.' + end.no : '';
     const assignees = [...ac.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
     if (wantWho && !assignees.some(a => a.handle.toLowerCase() === wantWho)) { const t = (given || []).find(x => String(x.handle).toLowerCase() === wantWho); if (t) assignees.push({ handle: t.handle, name: t.name, count: 0 }); }
@@ -367,13 +383,13 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     if (!rows.length) return new Map(); const conns = new Set(ix.sources.flatMap(s => [s.id, ...(s.kin || [])])), byId = new Map(ix.sources.map(s => [s.id, s])), at = await engine.ids();
     const intents = new Map((await mench.intents(q, { id: [...new Set(rows.flatMap(r => [r.intent, r.tail]))], body: mench.SOME }, 'id, hashtag, entity_creator AS creator, body')).map(p => [N(p.id), p])), wrote = rows.map(r => N((intents.get(r.tail) || {}).creator)).filter(id => id && !conns.has(id));
     const who = [...new Set([...rows.map(r => r.guest), ...wrote].filter(Boolean))], [titles, names] = await Promise.all([named(at, who, [...conns]), wrote.length ? mench.entities(q, { id: [...new Set(wrote)] }, `id, coalesce(nullif(name, ''), handle) AS name`) : []]), plain = new Map(names.map(u => [N(u.id), u.name])), out = new Map();
-    const tells = await tellsOf(me); for (const r of rows) {
+    const tells = await tellsOf(me), newest = r => (r.fixed || []).filter(x => x.at >= r.last).slice(-1), did = await fixed.told(rows.flatMap(newest)); for (const r of rows) {
       const head = intents.get(r.intent), tail = intents.get(r.tail) || head; if (!head) continue;
-      const src = byId.get(r.source), told = tells(src), h = quiet(read(await open(head)), told), t = tail === head ? h : quiet(read(await open(tail)), told), by = N(tail.creator), l = r.listing ? ix.listings.get(r.listing) : null, fresh = (r.reviews || []).filter(v => v.last >= r.last), w = givenTo(r);
-      const line = fresh.length ? 'review' : t.way === 'note' && conns.has(by) ? happened(t.words) || 'log' : '', short = words => words.replace(/\s+/g, ' ').slice(0, ROWS.shown), called = (titles.get(r.guest) || {}).text || '';      // (line: the newest thing is a line of the log, or a review: shown as the action it is)
+      const src = byId.get(r.source), told = tells(src), h = quiet(read(await open(head)), told), t = tail === head ? h : quiet(read(await open(tail)), told), by = N(tail.creator), l = r.listing ? ix.listings.get(r.listing) : null, fresh = (r.reviews || []).filter(v => v.last >= r.last), w = givenTo(r), task = newest(r).map(x => did.get(x.id)).find(Boolean);
+      const line = fresh.length ? 'review' : task ? 'fixed' : t.way === 'note' && conns.has(by) ? happened(t.words) || 'log' : '', short = words => words.replace(/\s+/g, ' ').slice(0, ROWS.shown), called = (titles.get(r.guest) || {}).text || '';      // (line: the newest thing is a line of the log, a review, or a task of it that is done: shown as the action it is)
       out.set(r.intent, { tag: head.hashtag, source: src.handle, kind: r.kind, title: h.title, called: called || undefined, way: wayOf(ix, r, t.via), time: r.last ? new Date(r.last * 1000).toISOString() : null, done: !waits(r), gone: r.gone,
         read: !!r.read, begun: r.begun ? short(r.begun) : undefined, priority: !!r.priority, starred: !!r.starred, snoozed: r.snoozed ? new Date(r.snoozeUntil).toISOString() : undefined, assigned: w ? { handle: w.handle, name: w.name } : undefined, listing: l ? { handle: l.handle, name: l.name } : undefined,
-        last: line ? { act: { kind: line, said: line === 'review' ? '' : short(t.words) } } : { way: t.way, mine: by === me.id || undefined, who: called && (t.way === 'in' || conns.has(by)) ? '' : called ? (titles.get(by) || {}).text || plain.get(by) || t.who : t.who, via: t.via, text: short(t.words) } });
+        last: line === 'fixed' ? { act: { kind: line, ...task, said: Sx('SayTheTaskIsDone7uuk', "The {task} is done: {}", short(task.intent.title)) } } : line ? { act: { kind: line, said: line === 'review' ? '' : short(t.words) } } : { way: t.way, mine: by === me.id || undefined, who: called && (t.way === 'in' || conns.has(by)) ? '' : called ? (titles.get(by) || {}).text || plain.get(by) || t.who : t.who, via: t.via, text: short(t.words) } });
     }
     return out;
   }
@@ -414,7 +430,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
   const found = async (me, tag) => (await foundAll(me, [tag]))[0] || null;
   // What the entities a first intent names are called: their own title fields, opened with the key of the connection that holds each.
   async function named(at, ids, trusted) {
-    const out = new Map(), fields = ['Nickname', 'Title', 'FullName', 'ConfirmationCode', 'GuestName'].map(k => at.field.get(k)).filter(Boolean);
+    const out = new Map(), fields = TITLES.map(k => at.field.get(k)).filter(Boolean);
     if (!ids.length) return out;
     for (const l of await mench.links(q, { entity_out: ids, entity_in: fields, entity_creator: trusted, entity_type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out, l.entity_creator AS creator, l.value', 'l.id DESC')) {
       const rank = fields.indexOf(N(l.entity_in)), had = out.get(N(l.entity_out));
@@ -468,6 +484,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const spoken$ = items.filter(m => m.type === 'msg');
     if (only !== 'msgs') {
       for (const r of reviews) { const p = intents.get(r.intent), x = p && read(await open(p)); if (x) items.push({ type: 'act', kind: 'review', tag: p.hashtag, at: iso(r.last), sec: r.last, title: x.title, said: x.words }); }
+      const tasks = (f.row.fixed || []).filter(x => x.at >= first && x.at < next), did = await fixed.told(tasks); for (const x of tasks) { const t = did.get(x.id); if (t) items.push({ type: 'act', kind: 'fixed', tag: t.intent.hashtag, at: iso(x.at), sec: x.at, ...t, mine: !!t.by && t.by.handle === me.handle || undefined }); }
       for (const [kind, t] of stay && stay.sure ? [['arrive', stay.in], ['depart', stay.out]] : []) { const sec = Math.floor(Date.parse(t) / 1000); if (sec * 1000 <= now() && sec >= first && sec < next) items.push({ type: 'act', kind, at: t, sec }); }
     }
     items.sort((a, b) => a.sec - b.sec); for (const x of items) { const one = new Map(); for (const r of reads) if (r.upto >= x.sec && !one.has(r.who) && !(x.by && x.by.handle === r.handle)) one.set(r.who, { handle: r.handle, name: r.name, you: r.you, at: r.at }); x.seen = [...one.values()]; }
@@ -695,7 +712,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       const n = await together(pool, async run => {
         if (!on) return !r.done && r.waits ? 0 : N(await undone(run, site, me, r)) + await say(run, site, me, r, { snoozed: past() });
         let n = 0; for (const x of [r, ...(r.reviews || [])]) if (!x.done) n += await engine.retag(run, site.id, me.id, x.intent, true);
-        return n + await say(run, site, me, r, { ...(r.snoozeUntil ? { snoozed: null } : {}), ...(r.unreadBy ? { read: second() } : {}) });      // (done, said by a person, ends a snooze, and an unread by hand)
+        return n + await say(run, site, me, r, { ...(r.snoozeUntil ? { snoozed: null } : {}), ...(r.unreadBy ? { read: second() } : {}), ...((r.asks || []).length ? { done: second() } : {}) });      // (done, said by a person, ends a snooze, an unread by hand, and what asks in one that was done before)
       });
       if (n) { out.changed++; out.interactions += n; }
     }

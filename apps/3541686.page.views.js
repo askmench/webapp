@@ -12,7 +12,7 @@
   // The tab the address names is the open one from here on. The filters go along between the first three; a view has its own, and leaving it leaves them. Gives whether it is another
   function tabTo() {
     const to = tabAsked(); if (to.view === chatState.view && (to.view || to.state === chatState.state)) return false;
-    Object.assign(chatState, to.view || chatState.view ? narrow() : {}, to); return true;
+    Object.assign(chatState, to.view || chatState.view ? { ...narrow(), q: '' } : {}, to); return true;
   }
   // What came with the list says the number of each tab, and what each view is. One that was asked for by its number alone is narrowed as it says from here on. One that is none of theirs is no tab: what is pending stands there
   const viewNums = box => { for (const [k, count] of Object.entries(box.tabs || {})) partNums[k] = count; for (const v of box.views || []) partNums['view' + v.no] = v.gone ? NaN : v.count; };
@@ -35,9 +35,9 @@
      nothing chosen. `now`: the button under the filters, which keeps them as they are, under a name that says them until another is written */
   const viewAsk = (no, now) => windowOnce(viewWin)(no, now);
   async function viewWin(no, now) {
-    const v = no ? viewsHad().find(x => x.no === no) : null, says = now ? [...document.querySelectorAll('#main .inchips [data-inoff]')].map(b => b.textContent.trim()).join(', ') : '';
+    const v = no ? viewsHad().find(x => x.no === no) : null, says = now ? [seeks(), ...[...document.querySelectorAll('#main .inchips [data-inoff]')].map(b => b.textContent.trim())].filter(Boolean).join(', ').replace(/^./u, c => c.toUpperCase()) : '';
     const has = await ask('/api/inbox/choices'); if (!has || !has.ok) return toast((has && has.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    const kin = menuChoices('MessagesWith').filter(e => e.key !== 'requests').map(e => ({ handle: '~' + e.key })), chosen = v || now || !chatState.view ? chatState : { ...narrow(), state: 'pending' }, to = v && v.share ? v.share.handle : '', shares = has.shares || [];
+    const kin = menuChoices('MessagesWith').filter(e => e.key !== 'requests').map(e => ({ handle: '~' + e.key })), chosen = now && seeks() ? { ...chatState, words: wordsNow(), state: 'all' } : v || now || !chatState.view ? chatState : { ...narrow(), state: 'pending' }, to = v && v.share ? v.share.handle : '', shares = has.shares || [];
     // (whoever runs a space can make it a tab of everybody in it. One that stays theirs alone is not asked about where there is no such space)
     const whose = !shares.length ? '' : fl('viewshare', Tx('SayWhoseTabItIs', "Whose tab it is"), '<select class="field" id="viewshare" name="share"><option value="">' + Hx('SayMineAlone', "Mine alone") + '</option>' + shares.map(t => '<option value="' + esc(t.handle) + '"' + (t.handle === to ? ' selected' : '') + '>' + Hx('SayEverybodyIn9xzu', "Everybody in {}", esc(t.name)) + '</option>').join('') + '</select>', Hx('SayEachSeesTheirOwnConversationsInItNarrowedAsY2mdi', "Each sees their own {conversations} in it, narrowed as you say here."));
     return dialog(v ? Tx('SayChangeThisView', "Change this view") : Tx('SayNewView', "New view"), icon('filter'), fl('viewname', Tx('SayName', "Name"), '<input class="field" id="viewname" name="name" value="' + esc(v ? v.name : says.slice(0, has.most)) + '" maxlength="' + has.most + '" autocomplete="off" required>', v ? '' : Hx('SayWhatItShowsInAWordOrTwoItStandsBesideYourTab6o6p', "What it shows, in a word or two. It stands beside your tabs."))
@@ -47,7 +47,7 @@
   saves.msgview = async (form, d) => {
     const w = Object.fromEntries(d), no = Number(form.dataset.view) || 0; if (!String(w.name || '').trim()) return Tx('SayGiveTheViewAName', "Give the view a name");
     const r = await post('/api/inbox/view', { ...w, by: byLists(w), view: no }); if (!r.ok) return r.error || '';
-    $('dlg').close(); chatState.panel = false; if (msgSide.box) msgSide.box.views = viewsHad().filter(x => x.no !== r.view);      // (what it said before holds no more: the list is asked for by its number, and says it anew)
+    $('dlg').close(); Object.assign(chatState, { panel: false, q: '' }); if (msgSide.box) msgSide.box.views = viewsHad().filter(x => x.no !== r.view);      // (what it said before holds no more: the list is asked for by its number, and says it anew)
     if (no) msgRedraw(); else go(viewUrl(r.view));
   };
   document.addEventListener('change', e => { const t = e.target; if (t.matches && t.matches('#dlg [data-infilter="date"]')) t.closest('form').querySelector('.inbetween').hidden = t.value !== 'between'; });

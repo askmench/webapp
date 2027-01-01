@@ -5,7 +5,7 @@
 
      when        as soon as it is written. Where it leads to tasks that are not done yet, once the last of them is: what has to be done first is a step of it, as everywhere in Tasks. And not before the day it may start after
      what of it  it says itself whether all of it is done with its answer ("finished", apps/7694826.js). Then the task is set to Finished, by the agent, and the task above it goes on. Where what it proposed waits for a yes of
-                 its member it is Working until the last of it was carried out. Where somebody has to do something first it stays as it was: a reply beneath its answer goes on with it, and can finish it
+                 its member it is Working until the last of it was carried out, or its time passed with nobody's word (`over`). Where somebody has to do something first it stays as it was: a reply beneath its answer goes on with it, and can finish it
 
    Nothing is kept for this: who has a task, how it stands and what it waits for are links of it, and that it was begun is seen from the answer beneath it. So a server that stopped begins what was left (`due`).
 
@@ -31,8 +31,8 @@ const stepText = (s, x) => [s.title, ...(s.details ? ['', s.details] : []), '', 
    after(what, x)      what a change sets off (apps/7931624.js)
    publish(site, me, body)   an intent of theirs, as the window New writes one
    loopText(x)         the words of a loop (apps/5699954.doing.js)
-   waiting(me, answer) how many of the changes an answer proposed still wait for this member, and how many were carried out: { waits, done } */
-module.exports = ({ q, tasks, among, every = async () => [], ask, as, after, publish, loopText, names, waiting = async () => ({ waits: 0, done: 0 }), log = () => {}, now = Date.now }) => {
+   waiting(me, answers) how many of the changes these answers proposed still wait for this member, how many were carried out, and how many nobody decided in their time: { waits, done, over } */
+module.exports = ({ q, tasks, among, every = async () => [], ask, as, after, publish, loopText, names, waiting = async () => ({ waits: 0, done: 0, over: 0 }), log = () => {}, now = Date.now }) => {
   const begun = new Map();      // what was begun by this server a moment ago: two steps that are finished together begin what comes after them once
   /** The agents these intents are given to: Map(its number → [agents]) @param {number[]} ids */
   async function holders(ids) {
@@ -93,6 +93,16 @@ module.exports = ({ q, tasks, among, every = async () => [], ask, as, after, pub
     const rows = await mench.links(q, { entity_in: all, intent_in: mench.SOME, ...LINK, if: `${given.WORKS('l')} AND ${open} AND ${unanswered}`, given: { listed: LISTED, reply: REPLY, past: [...k.stateOf].filter(([, s]) => s !== 'Pending').map(([id]) => N(id)) } }, 'l.intent_in, l.entity_in', 'l.id DESC', 400);
     let n = 0; for (const r of rows) { if (n >= MOST.once) break; if ((await waits(N(r.intent_in), N(r.entity_in))) === '' && await begin(N(r.intent_in), N(r.entity_in))) n++; } return n;
   }
+  /** The tasks an agent waits in for a yes that does not come any more, since the time of all it proposed there has passed (apps/5699954.kept.js): each is open again, or done where part of it was carried out. Gives how many */
+  async function over() {
+    const k = await tasks.known(), all = k ? await every() : [], working = k ? [...k.stateOf].filter(([, s]) => s === 'Working').map(([id]) => N(id)) : []; let n = 0; if (!all.length || !working.length) return n;
+    const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: all, intent_in: mench.SOME, ...LINK, given: { listed: LISTED, working }, if: `${given.WORKS('l')} AND EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_out = l.intent_in AND s.intent_in = l.intent_in AND s.entity_type = :listed AND s.entity_out = ANY(:working::bigint[]))` }, 'l.intent_in AS id, l.entity_in AS agent, p.entity_creator AS creator', 'l.id', 200);
+    for (const t of rows) {
+      const said = []; for (let at = [N(t.id)], d = 0; at.length && d < MOST.up; d++) { at = (await mench.links(q, { entity_type: REPLY, intent_out: at, intent_in: mench.SOME, ...LEAD }, 'DISTINCT l.intent_in AS id')).map(r => N(r.id)).filter(x => !said.includes(x)); said.push(...at); }
+      if (said.length && await as(N(t.creator), await site$(N(t.id)), async (site, me) => { const w = await waiting(me, said), [u] = w.over && !w.waits ? await mench.entities(q, { id: N(t.agent) }, 'id, handle') : []; return !!u && set(site, me, N(t.id), { id: N(u.id), handle: u.handle }, w.done ? 'Finished' : 'Pending'); })) n++;
+    }
+    return n;
+  }
   /** How each of these intents stands that is a task, in a line, and the last answer beneath it: Map(its number → { line, last }) @param {number[]} ids @returns {Promise<Map<number, { line: string, last: number }>>} */
   async function told(ids) {
     const are = ids.length ? await tasks.states(ids) : new Map(), list = [...are.keys()], out = new Map(); if (!list.length) return out; const k = await tasks.known();
@@ -111,6 +121,6 @@ module.exports = ({ q, tasks, among, every = async () => [], ask, as, after, pub
     if (w.follow && await holds(me, 'MayStartLoops')) await publish(site, me, { text: loopText({ name: Sx('SayFollowUpUntilItIsDone8njm', "Follow up until it is done: {}", w.title), does: w.asks || '', when: w.follow, loops: said.loops || 'Loops', skill: said.skill || 'Skills', agent: w.agent, me: me.handle }) + '\n#' + whole.hashtag });
     log('member ' + me.id + ' began work of ' + w.steps.length + ' tasks: ' + whole.id); return whole;
   }
-  return { waits, of, goOn, answered, decided, due, told, start, holders };
+  return { waits, of, goOn, answered, decided, due, over, told, start, holders };
 };
 Object.assign(module.exports, { orderOf, stepText });

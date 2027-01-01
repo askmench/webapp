@@ -52,23 +52,23 @@ module.exports = ({ q, doors, tasks, names, agents = { named: async () => [] }, 
   const readsOf = async (me, asked, of) => (given(asked) ? (low(asked) === 'me' ? me.handle : (await projectOf(me, asked)).handle) : of.reads);
 
   return require('../skills').actions([
-    { key: 'write_task', is: 'WriteATaskOnceApproved', soon: true, takes: ['title', 'details?', 'due?', 'for?', 'space?'],
+    { key: 'write_task', is: 'WriteATaskOnceApproved', soon: true, stays: true, takes: ['title', 'details?', 'due?', 'for?', 'space?'],
       plan: async (client, g, { me }) => {
         const title = one(inert(g.title), MOST.title), details = many(g.details, 4000), due = given(g.due) ? dayOf(g.due) : ''; if (title.length < 3) refuse(Sx('SayGiveTheTaskATitle', "Give the {task} a title")); if (given(g.due) && !due) refuse(Sx('SaySayTheDayAs202612260paq', "Say the day as 2026-12-26"));
         const p = given(g.space) ? await projectOf(me, g.space) : null, who = await givenTo(me, g.for), said = await names('DueDate');
         const text = [title, ...(details ? [details] : []), '', ...(p ? ['@' + p.handle] : []), ...who.map(u => '+@' + u.handle), ...(due ? ['@' + (said.duedate || 'DueDate') + ' ' + due] : [])].join('\n');
-        return { on: p ? p.name : '', with: { text, ...(p ? { space: p.handle } : { private: true, mine: !who.length }) }, says: Sx('SayWriteTheTask8vgk', "Write the {task} {}", title),
+        return { on: p ? p.name : '', until: due, with: { text, ...(p ? { space: p.handle } : { private: true, mine: !who.length }) }, says: Sx('SayWriteTheTask8vgk', "Write the {task} {}", title),
           shows: [{ path: p ? p.name : '', what: 'change', lines: plus([title, ...details.split('\n').filter(l => l.trim()), who.length ? Sx('SayGivenTo7td7', "Given to {}", who.map(u => u.name).join(', ')) : '', due ? Sx('SayDue7p0u', "Due {}", due) : '']) }] };
       },
       run: async (client, w, { me, site }) => at((await as(() => doors.task(site, me, w))).hashtag) },
 
-    { key: 'change_task', is: 'ChangeATaskOnceApproved', soon: true, takes: ['task', 'state?', 'for?', 'due?', 'comment?'],
+    { key: 'change_task', is: 'ChangeATaskOnceApproved', soon: true, stays: true, takes: ['task', 'state?', 'for?', 'due?', 'comment?'],
       plan: async (client, g, { me, site }) => {
         const t = await taskOf(me, site, g.task), state = given(g.state) ? STATES[low(g.state)] : '', due = given(g.due) ? dayOf(g.due) : '', who = given(g.for) ? await givenTo(me, g.for) : null, comment = many(g.comment, 4000);
         if (given(g.state) && !state) refuse(Sx('SayChoosePendingWorkingFinishedOrCancelled2lfc', "Choose {Pending}, {Working}, {Finished} or {Cancelled}")); if (given(g.due) && !due) refuse(Sx('SaySayTheDayAs202612260paq', "Say the day as 2026-12-26"));
         if (!state && !due && !who && !comment) refuse(Sx('SaySayWhatToChangeOfTheTask', "Say what to change of the {task}")); const was = dayOf((t.due && t.due.date) || t.due), lines = [];
         if (state) lines.push('-' + t.state, '+' + state); if (due) lines.push(...(was ? ['-' + Sx('SayDue7p0u', "Due {}", was)] : []), '+' + Sx('SayDue7p0u', "Due {}", due)); if (who) lines.push(...((t.people || []).length ? ['-' + t.people.map(p => p.name || p.handle).join(', ')] : []), '+' + who.map(u => u.name).join(', ')); lines.push(...plus(comment.split('\n').filter(l => l.trim())));
-        return { on: t.title, with: { task: t.hashtag, state, due, people: who ? who.map(u => u.handle) : undefined, comment }, says: Sx('SayChangeTheTask1zec', "Change the {task} {}", one(t.title, 140)), shows: [{ path: t.title, what: 'change', lines }] };
+        return { on: t.title, until: due, with: { task: t.hashtag, state, due, people: who ? who.map(u => u.handle) : undefined, comment }, says: Sx('SayChangeTheTask1zec', "Change the {task} {}", one(t.title, 140)), shows: [{ path: t.title, what: 'change', lines }] };
       },
       run: async (client, w, { me, site }) => as(async () => {
         if (w.people) await doors.assign(site, me, { task: w.task, people: w.people }); if (w.due) await doors.edit(site, me, { task: w.task, due: w.due }); if (w.comment) await doors.comment(site, me, { task: w.task, text: w.comment });

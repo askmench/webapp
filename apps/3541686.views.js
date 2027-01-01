@@ -16,6 +16,7 @@
      @MessagesShow @MessagesShowUnread                    only what is unread
      @MessagesDates @MessagesBetweenDates 2026-12-01..    from that day on (@MessagesDates 7: the last seven days)
      @MessagesByProperty                                  a filter with nothing after it: about no property
+     @MessagesByWords refund                              words that somebody wrote there, or that it is called by
      ;@Shervin                                            who it is for
 
    So it is opened, changed, found and named as any intent is: the page of a project it shows the conversations of leads to it, and an AI model that is asked about #it reads what it is. The window in Messages
@@ -28,6 +29,7 @@
    than it was made to show. */
 const mench = require('../interactions'), named = require('../named'), spaces = require('../spaces'), { births } = require('./7748583'), { MENTION, INCLUDES_ANY } = require('../ids');
 const Sx = require('../say');
+const { cleaned } = /** @type {any} */ (require('./3541686.find'));
 const MAY = require('../numbers')({ views: 'ViewsOfMessages', name: 'CharactersInTheNameOfAView' });
 const N = Number, low = (/** @type {any} */ h) => String(h ?? '').replace(/^@/, '').toLowerCase(), HELD = '\u2060';      // (HELD: after a sign that is only that sign, and names nobody)
 // each filter by the entity it is called by in Messages, and the choices of those that have choices of their own (3541686.menus.js): what says one, and which one a value says
@@ -36,7 +38,7 @@ const FILTER = named(Object.fromEntries(Object.entries(births('MessagesFilters')
 const CHOICE = /** @type {Record<string, any>} */ ({ state: some('MessagesStatus'), source: some('MessagesWith', 'requests'), mark: some('MessagesShow'), date: some('MessagesDates'), group: some('MessagesGroupBy') });
 const DAY = '(?:\\d{4}-\\d\\d-\\d\\d)?', BETWEEN = new RegExp('^(' + DAY + ')\\.\\.(' + DAY + ')$');
 
-/** @typedef {Record<string, string>} Chosen what the list is narrowed to, as it is asked for it: { state, space, source, who, listing, kind, mark, assignee, date, from, to, group }, and `by` for the lists of entities among the filters */
+/** @typedef {Record<string, string>} Chosen what the list is narrowed to, as it is asked for it: { state, space, source, who, listing, kind, mark, assignee, date, from, to, group, words }, and `by` for the lists of entities among the filters */
 /** @typedef {Record<string, [number, string][] | null>} There what there is to choose from: { space: [[its number, its handle], …], source, who, listing, kind, assignee, and each list of entities by its number }. null: not known just now */
 
 /** The lines that say these choices, or { lost: the filter whose choice is not there } @param {Chosen} w a list of entities by its number @param {There} has @returns {string[] | { lost: string }} */
@@ -44,7 +46,8 @@ function written(w, has) {
   const lines = [], at = (/** @type {string} */ k, /** @type {string} */ h) => (has[k] || []).find(([, x]) => low(x) === low(h));
   for (const k of [...FILTER.keys(), ...Object.keys(w).filter(x => /^\d+$/.test(x))]) {
     const v = String(w[k] || '').replace(/^@/, ''), own = CHOICE[k], bare = k === 'source' && v[0] === '~' ? v.slice(1) : v, says = (/** @type {any[]} */ ...x) => lines.push([/^\d+$/.test(k) ? '@' + k : FILTER[k], ...x].join(' ')); if (!v) continue;
-    if (own && own.has(bare) && (k !== 'source' || v[0] === '~')) says(own.say(bare), ...(k === 'date' && bare === 'between' ? [(w.from || '') + '..' + (w.to || '')] : []));
+    if (k === 'words') { const t = cleaned(v); if (t) says(t.replace(/[@#]/g, '$&' + HELD)); }
+    else if (own && own.has(bare) && (k !== 'source' || v[0] === '~')) says(own.say(bare), ...(k === 'date' && bare === 'between' ? [(w.from || '') + '..' + (w.to || '')] : []));
     else if (k === 'date' && /^\d{1,4}$/.test(v)) says(v);                                         // the last so many days
     else if (k === 'listing' && v === 'none') says();                                              // about no property: the filter, and nothing chosen there
     else { const all = (k === 'who' ? v.split('+') : [v]).map(h => at(k, h)); if (!all.every(Boolean)) return { lost: k }; says(...all.map(x => '@' + /** @type {any} */ (x)[0])); }
@@ -55,7 +58,7 @@ function written(w, has) {
 function read(lines, has) {
   const w = /** @type {Chosen} */ ({}), by = []; let gone = false;
   for (const [id, value] of lines) {
-    const k = FILTER.of('@' + id) || (has[id] ? String(id) : ''), [said = '', more = ''] = value.split(' '), own = CHOICE[k], key = own ? own.of(said) : ''; if (!k) continue;
+    const k = FILTER.of('@' + id) || (has[id] ? String(id) : ''), [said = '', more = ''] = value.split(' '), own = CHOICE[k], key = own ? own.of(said) : ''; if (!k) continue; if (k === 'words') { const t = cleaned(value); if (t) w.words = t; continue; }
     if (key) { w[k] = (k === 'source' ? '~' : '') + key; const m = key === 'between' && k === 'date' && BETWEEN.exec(more); if (m) Object.assign(w, { from: m[1], to: m[2] }); continue; }
     if (k === 'date' && /^\d{1,4}$/.test(said)) { w.date = said; continue; } if (k === 'listing' && !said) { w.listing = 'none'; continue; }
     const all = value.split(' ').filter(Boolean).map(x => (has[k] || []).find(([n]) => '@' + n === x)), is = !all.length ? '' : all.every(Boolean) ? all.map(x => (k === 'who' ? '@' : '') + /** @type {any} */ (x)[1]).join('+') : '-'; if (!is) continue;

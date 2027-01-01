@@ -5,7 +5,8 @@
    once it was read, and when what it says was taken back since, which it then says. Who may read the intent it is about is asked each time it is shown.
 
    What it is called here, and which interaction says it. Which of them make a conversation new, and which are only shown in it, two lists on Mench say
-   (@ActionsThatCount, @ActionsOnlyShown): moving one from the one to the other is all it takes, and one that stands in neither is not shown
+   (@ActionsThatCount, @ActionsOnlyShown): moving one from the one to the other is all it takes, and one that stands in neither is not shown. A third (@ActionsThatAsk) says which
+   of those that count do so whoever did it: any other does only where a person did, and not an AI model, an agent, a loop or the site by itself
      task      gave them a task                      +@, or an older _@ (given.js), at an intent that references @todo
      sign      asks them to sign                     any other reference to them, where the intent asks for a signature
      mention   named them                            any other reference to them. Not a message of a chat, nor a view of Messages, nor what a connection brought in, nor what an AI model read for them, nor what an AI feature kept
@@ -52,8 +53,8 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, men
     return { todo: N(at.todo) || 0, due: N(at.duedate) || 0, states, done: done.length ? done : states.slice(2), sign: N(at.agreementsign) || 0, brought: [at.pmsmessageat, at.pmsrecordprint, at.pmsactions, at.messagesviews].map(N).filter(Boolean), kept: await under(at.aifeatures),
       since: N(at.actionsthatcount) || 0, sinceAt: first ? N(first.s) : 0, missed: N(at.failedanswer) || 0, erased: N(at.tobeerased) || 0, asksErased: N(at.askstobeerased) || 0, lost: N(at.lostbyerasing) || 0, changes: N(at.pmschanges) || 0, told: N(at.toldnobodyhasit) || 0, loops: N(at.loops) || 0, archive: N(at.archivedtasks) || 0, heard: N(at.actionintentchanged) || 0 };
   });
-  /** Which kinds count as new, and which are only shown, as Mench lists them today */
-  const levels = async () => { const of = async h => new Set((((await menu(h)) || {}).kids || []).map(x => x.key).filter(Boolean)); return { counts: await of('ActionsThatCount'), shows: await of('ActionsOnlyShown') }; };
+  /** Which kinds count as new, which of those whoever did it, and which are only shown, as Mench lists them today */
+  const levels = async () => { const of = async h => new Set((((await menu(h)) || {}).kids || []).map(x => x.key).filter(Boolean)); return { counts: await of('ActionsThatCount'), asks: await of('ActionsThatAsk'), shows: await of('ActionsOnlyShown') }; };
 
   /* What was done after an interaction, one question for each way it is said. `$1` the member, `$2` that interaction, `$3` who else: by them toward the member, or `mine`, by the
      member toward them. With nobody named it is anybody else. Gives { id, kind, line: who wrote that interaction, by, whom, intent, about, said, how: its type } */

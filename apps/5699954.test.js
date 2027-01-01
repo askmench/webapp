@@ -4,8 +4,9 @@
 const assert = require('assert');
 const acts = require('./5699954');
 require('../skills').stub();                                   // what a model is told is on Mench: here each skill stands in as the bare list of what it holds
+require('../zones').stub({ site: 'America/Vancouver' });
 const { PmsError } = require('./43017'), { fits, writes } = require('../tools/standin'), { STANDS, PART } = require('./5699954.kept');
-const BORN = { pmsactions: 4000, actiontool: 4001, actionabout: 4002, actionwith: 4003, actionchanges: 4004, actionstands: 4005 };      // the lists a proposal is said on
+const BORN = { pmsactions: 4000, actiontool: 4001, actionabout: 4002, actionwith: 4003, actionchanges: 4004, actionstands: 4005, actionholdsuntil: 4006 };      // the lists a proposal is said on
 
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + e.message); process.exitCode = 1; } };
@@ -18,7 +19,7 @@ const refused = async (work, like) => { try { await work(); } catch (e) { assert
 // MCP server's tools are (apps/5707023.js): intent 902 names it, and intent 903 names thing 71, a tool it keeps. Intent 917 names
 // intent 72, a tool it wrote as an intent, and intent 918 names intent 73, something else it wrote.
 function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, down = false, overview = null, beside, clock } = {}) {      // overview(conns): what the connections module says of a member's connections (the connections line)
-  const ran = [], links = [], logs = [], asked = [];
+  const ran = [], links = [], logs = [], asked = [], time = { now: 1765000000000 };      // (Friday evening, 5 December 2025, in Vancouver)
   const TOOLS = [{ key: 'peek', name: 'peek', kind: 'PMSTools', takes: { 'at?': 'what to look at' }, tells: 'Look, and change nothing.', run: async (client, given) => { ran.push(['peek', given]); return { answered: 'saw ' + (given.at || 'it') }; } },
     { key: 'poke', name: 'poke', kind: 'PMSTools', changes: true, takes: { at: 'what to poke' }, tells: 'Poke something.', plan: async (client, given) => ({ on: 'Poke', with: { args: given }, says: 'Call Poke with ' + JSON.stringify(given), shows: [{ path: 'poke', what: 'given', lines: ['{}'] }] }), run: async (client, w) => { ran.push(['poke', w]); return { said: 'Poked' }; } }];
   const tools = { who: 'The MCP server', whoIn: 'an MCP server', born: 'MCPServer', actKinds: ['PMSTools'], holds: async (client, { only = [] } = {}) => ['ToolBox, with 2 tools' + (only.length ? ': the intent names ' + only.join(', ') : '')],
@@ -39,6 +40,7 @@ function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, do
     // a thing is under the connection that brought it in, by a link that connection wrote itself (apps/3900164.pmsimport.js); or under one its member placed it under
     if (/l\.entity_out = \$1 AND l\.entity_type = \d+ AND \(l\.entity_creator = l\.entity_in OR l\.entity_creator = \$2\)/.test(sql)) return args[0] === 70 ? [{ id: 12 }, { id: 50 }] : args[0] === 71 ? [{ id: 52 }] : [];
     if (/FROM mench\.active_entities u WHERE u\.id = \$1/.test(sql)) return [{ id: args[0], handle: args[0] === 4000 ? 'AIActions' : args[0] === 3000 ? 'ModelX' : 'U' + args[0], name: 'Name ' + args[0] }];
+    if (/FROM mench\.active_intents p WHERE p\.id = ANY/.test(sql)) return [{ id: 77, hashtag: 'NeverBlue' }].filter(r => args.flat().map(Number).includes(r.id));
     throw new Error('not asked for here: ' + sql.slice(0, 80));
   };
   const pms = {
@@ -48,10 +50,10 @@ function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, do
     engine: { pmsIdOf: async (connId, kind, objId) => (connId === 52 && kind === 'PMSTools' && [71, 72].includes(objId) ? 'peek' : '') }
   };
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: /^(BEGIN|COMMIT|ROLLBACK|SELECT pg_advisory)/.test(sql) ? [] : await q(sql, args) }), release() {} }) };
-  const pub = { Say }, A = acts({ clock, q, pool, pms, pub, beside, log: l => logs.push(l), now: () => 1765000000000 }); A.pub = pub;
+  const pub = { Say }, A = acts({ clock, q, pool, pms, pub, beside, log: l => logs.push(l), now: () => time.now }); A.pub = pub;
   // what stands of the proposals: who wrote it, on which list, and what it says
   const told = () => links.map(l => [l.creator, Object.keys(BORN).find(k => BORN[k] === l.entity_out), l.value]);
-  return { A, ran, links, told, logs, conns, asked };
+  return { A, ran, links, told, logs, conns, asked, time };
 }
 // what the next question says of all that was found, as one text
 const saidOf = t => t.turns().map(x => x.text).join('\n\n');
@@ -168,7 +170,7 @@ const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, 
     await t.round([{ do: 'change', on: 'host', with: { to: 'blue' } }]); await t.keep(by, { id: 950 });
     const mine = await A.asked(me, [950, 951]);
     assert.deepStrictEqual([...mine.keys()], [950]);
-    assert.deepStrictEqual(mine.get(950), [{ n: 1, state: 'waiting', stands: '', connection: 'Host', says: 'Change the thing to blue', shows: [{ path: 'a.js', what: 'changed', is: PART.name('changed'), lines: ['- old', '+ blue'] }], by: { handle: 'ModelX', name: 'Name 3000' }, can: true, said: '', at: 1765000000000 }]);
+    assert.deepStrictEqual(mine.get(950), [{ n: 1, state: 'waiting', stands: '', connection: 'Host', says: 'Change the thing to blue', shows: [{ path: 'a.js', what: 'changed', is: PART.name('changed'), lines: ['- old', '+ blue'] }], by: { handle: 'ModelX', name: 'Name 3000' }, can: true, said: '', at: 1765000000000, rule: undefined }]);
     assert.ok(!JSON.stringify(mine.get(950)).includes('signs'), 'what it would be run with stays on the server');
     assert.strictEqual((await A.asked({ id: 2, handle: 'Other' }, [950])).size, 0); assert.strictEqual((await A.asked(null, [950])).size, 0);
   });
@@ -186,6 +188,23 @@ const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, 
     await refused(() => A.decide(me, { intent: 950, n: 1, approve: true }), /dealt with already/);
     assert.strictEqual(ran.filter(r => r[0] === 'run').length, 1);
     assert.deepStrictEqual((await A.asked(me, [950])).get(950).map(a => [a.state, a.stands, a.can, a.said]), [['done', STANDS.name('done'), false, 'It is blue now https://example.test/1']]);
+  });
+  await test('it waits until the last day it is of use on is over, and one with no such day so long as Mench says; then it asks for nobody, and is done by whoever says so once more', async () => {
+    const { A, ran, links, time } = world(), t = await A.acting(me, intent), states = async () => (await A.asked(me, [950])).get(950).map(a => [a.state, a.can].join()), day = (d, h = '12:00') => { time.now = Date.parse(d + 'T' + h + ':00-08:00'); }, MOST = acts.MOST.days;
+    assert.strictEqual(MOST, 3); assert.deepStrictEqual(acts.wantsOf('{"actions": [{"do": "change", "with": {}, "until": "2025-12-20"}, {"do": "change", "until": "tonight"}]}'), [{ do: 'change', on: '', with: {}, until: '2025-12-20' }, { do: 'change', on: '', with: {} }]);
+    await t.round([{ do: 'change', on: 'host', with: { to: 'blue' } }, { do: 'change', on: 'host', with: { to: 'red' }, until: '2025-12-20' }, { do: 'change', on: 'host', with: { to: '2025-12-10' } }]); await t.keep(by, { id: 950 });
+    assert.deepStrictEqual(links.filter(l => l.entity_out === BORN.actionholdsuntil).map(l => [l.num, l.value]), [[2, '2025-12-20'], [3, '2025-12-10']], 'the day it says, and a day it would be done with');
+    day('2025-12-08', '21:45'); assert.deepStrictEqual(await states(), ['waiting,true', 'waiting,true', 'waiting,true']); day('2025-12-08', '21:47'); assert.deepStrictEqual(await states(), ['over,false', 'waiting,true', 'waiting,true']);
+    day('2025-12-10', '23:59'); assert.strictEqual((await states())[2], 'waiting,true'); day('2025-12-11', '00:00'); assert.strictEqual((await states())[2], 'over,false'); day('2025-12-20', '23:59'); assert.strictEqual((await states())[1], 'waiting,true'); day('2025-12-21', '00:00'); assert.strictEqual((await states())[1], 'over,false');
+    const no = await A.decide(me, { intent: 950, n: 1, approve: true }); assert.deepStrictEqual([no.ok, no.state, ran.some(r => r[0] === 'run')], [false, 'over', false]); assert.ok(/time has passed/.test(no.error) && /time has passed/.test(no.stands));
+    assert.strictEqual((await A.decide(me, { intent: 950, n: 1, approve: true, late: true })).state, 'done'); assert.strictEqual((await A.decide(me, { intent: 950, n: 2, approve: false })).state, 'declined'); assert.deepStrictEqual(await states(), ['done,false', 'declined,false', 'over,false']);
+    assert.deepStrictEqual(acts.became((await A.asked(me, [950])).get(950)).map(x => [x.done, x.declined, x.waits, x.passed]), [[true, false, false, false], [false, true, false, false], [false, false, false, true]], 'and whoever goes on with that is told');
+  });
+  await test('why it was declined stands with the word of whoever declined it, and with the rule that was made of it', async () => {
+    const { A, links } = world(), t = await A.acting(me, intent); await t.round([{ do: 'change', on: 'host', with: { to: 'blue' } }]); await t.keep(by, { id: 950 });
+    await refused(() => A.no(me, { intent: 950, n: 1 }), /you declined/); await A.decide(me, { intent: 950, n: 1, approve: false }); await refused(() => A.no({ id: 2 }, { intent: 950, n: 1 }), /not there/); await refused(() => A.no(null, { intent: 950, n: 1 }), /Sign in first/);
+    const p = await A.no(me, { intent: 950, n: 1 }); assert.deepStrictEqual([p.answer, p.by, p.says, p.with, p.said, p.rule], [950, 3000, 'Change the thing to blue', { to: 'blue', signs: '' }, '', 0]); await p.because('Never blue', 77);
+    assert.deepStrictEqual(links.slice(-1).map(l => [l.creator, l.entity_out, l.entity_in, l.intent_in, l.intent_out, l.value]), [[1, BORN.actionstands, 50, 950, 77, STANDS.say('declined', 'Never blue')]]); const [row] = (await A.asked(me, [950])).get(950); assert.deepStrictEqual([row.state, row.said, row.rule], ['declined', 'Never blue', 'NeverBlue']);
   });
   await test('one that was approved and never said what came of it was cut off: nobody knows whether it was done, and it is not done again', async () => {
     const { A, ran, links, conns } = world(), t = await A.acting(me, intent); await t.round([{ do: 'change', on: 'host', with: { to: 'blue' } }, { do: 'change', on: 'host', with: { to: 'slow' } }]); await t.keep(by, { id: 950 });

@@ -2,7 +2,7 @@
 // What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path'), ID = require('../ids'), born = require('../born'), mench = require('../interactions'), N = Number;
-require('./5699954'); require('../skills').stub();      // what a model is told is on Mench; here each skill is the bare list of what it holds
+require('./5699954'); require('../zones').stub({ site: 'America/Vancouver' }); require('../skills').stub();      // what a model is told is on Mench; here each skill is the bare list of what it holds
 let passed = 0;
 async function whole(url) {
   const { Pool } = require('pg'), pool = new Pool({ connectionString: url, max: 2, options: '-c mench.bulk=on' }), q = async (sql, args) => (await pool.query(sql, args)).rows, U = {}; class Say extends Error {}

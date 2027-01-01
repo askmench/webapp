@@ -35,10 +35,11 @@ const cell = c => (!c ? '' : c.t !== undefined ? c.t + (c.d ? ' ' + c.d : '') : 
    entity(me, site, handle)     what Mench holds of an entity, as this member may read it: { text, open }, or null
    intent(me, site, hashtag)    an intent with everything it leads to: { text, open: everybody may read it }, or null
    about(me, ids)               what links say is about these entities: Map(id → [{ tag, title }])
+   before(me, hashtag)          the conversation that intent goes on from, from its first intent to the one it answers, as one text. '' where it answers none
    ways(me, ids)                which of these intents give way to another, and to which: Map(id → { tag, title })
    skills(me, site, { words, app })   some skills: [{ tag, name, about, app }]
    agents(me)                   the agents this member may ask: { groups: [{ handle, name }], list: [{ handle, name, about, group }] } */
-module.exports = ({ page, entity, intent, about = async () => new Map(), ways = async () => new Map(), skills, agents = async () => ({ groups: [], list: [] }), sleep = ms => new Promise(r => setTimeout(r, ms)) }) => {
+module.exports = ({ page, entity, intent, about = async () => new Map(), before = async () => '', ways = async () => new Map(), skills, agents = async () => ({ groups: [], list: [] }), sleep = ms => new Promise(r => setTimeout(r, ms)) }) => {
   // what a page says, waited for where what the connections brought in is being read for the first time
   async function read(me, site, path, args = {}, { none = false } = {}) {      // none: a page that says there is nothing there for them is answered as it is
     for (let i = 0; ; i++) {
@@ -50,9 +51,9 @@ module.exports = ({ page, entity, intent, about = async () => new Map(), ways = 
       return d;
     }
   }
-  // one look at a page: `ask` says what its address is given, `head` what is said over the lines, `rows` the lines, and `row` one of them, in words. What is typed as `words` is looked for in what a line says
-  const look = ({ path, ask = () => ({}), head = () => ({}), rows = d => d.rows, row = r => r, sort = null, ...spec }) => ({ ...spec, run: async ({ me, site }, g) => {
-    const d = await read(me, site, path, ask(g)); let list = (rows(d, g) || []).map(r => bare(row(r, d, g))); if (sort) list.sort(sort); if (g.words && spec.takes.includes('words?')) list = list.filter(r => fits(g.words, Object.values(r).map(v => (v && typeof v === 'object' ? JSON.stringify(v) : v))));
+  // one look at a page: `ask` says what its address is given, `head` what is said over the lines, `rows` the lines, and `row` one of them, in words. What is typed as `words` is looked for in what a line says, but where the page looks for it itself (`finds`)
+  const look = ({ path, finds = false, ask = () => ({}), head = () => ({}), rows = d => d.rows, row = r => r, sort = null, ...spec }) => ({ ...spec, run: async ({ me, site }, g) => {
+    const d = await read(me, site, path, ask(g)); let list = (rows(d, g) || []).map(r => bare(row(r, d, g))); if (sort) list.sort(sort); if (g.words && !finds && spec.takes.includes('words?')) list = list.filter(r => fits(g.words, Object.values(r).map(v => (v && typeof v === 'object' ? JSON.stringify(v) : v))));
     return { ...bare(head(d, g)), ...some(list) };
   } });
 
@@ -68,9 +69,9 @@ module.exports = ({ page, entity, intent, about = async () => new Map(), ways = 
     look({ key: 'ratings', is: 'SeeWhatGuestsRatedAndWrote', takes: ['words?', 'highest?', 'channel?', 'page?'], path: 'channels', ask: g => ({ tab: 'ratings', max: g.highest, channel: g.channel, skip: g.page ? Math.max(0, Math.round(N(g.page) || 1) - 1) * 40 : '' }),
       head: d => ({ out_of: 10, ratings: d.total, average_of_the_last: d.rolling && { how_many: d.rolling.of, rating: d.rolling.rating }, share_that_is_perfect: d.mix && d.mix.perfect + '%', more_pages: d.more > 0 || undefined }),
       row: r => ({ rating: r.rating, day: day(r.at), channel: r.channel, home: home(r.listing), guest: r.guest, code: r.reservation && r.reservation.code, wrote: short(r.words, 700), about: (r.reasons || []).map(x => x.name || x.title || x), tasks_made: r.made || undefined, tasks_open: r.open || undefined }) }),
-    look({ key: 'conversations', is: 'SeeWhichConversationsWait', takes: ['state?', 'with?', 'words?', 'view?'], path: 'inbox', ask: g => { const who = String(g.with || '').toLowerCase(), view = String(g.view || '').trim(); return view ? { view } : { state: ['done', 'all', 'snoozed'].includes(String(g.state)) ? g.state : 'pending', source: { teammates: '~people', people: '~people', projects: '~spaces', ai: '~ai' }[who] || '', kind: who === 'guests' ? 'Conversations' : '' }; },
-      head: d => ({ waiting: d.pending, done: d.done, snoozed: d.snoozed || undefined }), rows: d => d.threads,
-      row: t => ({ with: t.called || t.title, by: t.way && t.way.name, open_as: t.tag, home: t.listing && t.listing.name, waits: t.done ? undefined : true, unread: t.read === false || undefined, at: t.time && String(t.time).slice(0, 16).replace('T', ' '), last: t.last && (t.last.act ? short(t.last.act.said || t.last.act.kind) : (t.last.way === 'out' ? 'you: ' : '') + told(short(t.last.text))) }) }),
+    look({ key: 'conversations', is: 'SeeWhichConversationsWait', takes: ['state?', 'with?', 'words?', 'view?'], path: 'inbox', finds: true, ask: g => { const who = String(g.with || '').toLowerCase(), view = String(g.view || '').trim(), words = String(g.words || '').trim(); return view ? { view, words } : { words, state: { waiting: 'pending', pending: 'pending', done: 'done', snoozed: 'snoozed', all: 'all' }[String(g.state || '').toLowerCase()] || (words ? 'all' : 'pending'), source: { teammates: '~people', people: '~people', projects: '~spaces', ai: '~ai' }[who] || '', kind: who === 'guests' ? 'Conversations' : '' }; },
+      head: d => ({ waiting: d.pending, done: d.done, snoozed: d.snoozed || undefined, in_all: d.matching > d.threads.length ? d.matching : undefined }), rows: d => d.threads,
+      row: t => ({ with: t.called || t.title, by: t.way && t.way.name, open_as: t.tag, home: t.listing && t.listing.name, waits: t.done ? undefined : true, unread: t.read === false || undefined, at: t.time && String(t.time).slice(0, 16).replace('T', ' '), found: t.hit && told(t.hit.text), last: t.last && (t.last.act ? short(t.last.act.said || t.last.act.kind) : (t.last.way === 'out' ? 'you: ' : '') + told(short(t.last.text))) }) }),
     { key: 'conversation', is: 'ReadWhatWasSaidInAConversation', takes: ['open_as'], run: async ({ me, site }, g) => {
       const want = String(g.open_as || '').trim().replace(/^#/, ''); if (!want) refuse(Sx('SaySayWhichConversationAsTheListOfThemSaysIt934i', "Say which {conversation}, as the list of them says it")); const d = await read(me, site, 'messages/' + encodeURIComponent(want.startsWith('@') || want.startsWith('in:') ? want : 'in:' + want));
       const said = (d.items || []).map(x => bare({ at: String(x.time || x.at || '').slice(0, 16).replace('T', ' '), who: x.type === 'act' ? Sx('SayWhatHappened0k2w', "what happened") : x.way === 'out' || x.mine ? Sx('SayYouOrATeammate2q5u', "you or a teammate") : x.who || (x.by && x.by.name), said: x.type === 'act' ? short(x.said || x.kind) : told(clean(x.text || x.title)) })).filter(x => x.said); let left = MOST.shown - 1200; const last = []; for (const x of said.reverse()) { left -= JSON.stringify(x).length; if (left < 0) break; last.unshift(x); }      // (the newest that fit)
@@ -146,7 +147,8 @@ module.exports = ({ page, entity, intent, about = async () => new Map(), ways = 
     } },
     { key: 'read', is: 'ReadAnIntentOrAnEntityWhole', takes: ['what'], run: async ({ me, site }, g) => {
       const want = String(g.what || '').trim(), got = /^@/.test(want) ? await entity(me, site, want.slice(1)) : await intent(me, site, want.replace(/^#/, '')); if (!got || !got.text) refuse(Sx('SayNothingOnMenchIsCalledOrItIsNotOpenToWhoever666i', "Nothing on {Mench} is called {}, or it is not open to whoever asks you", want.slice(0, 80) || '?'));
-      const said = got.open ? clean(got.text) : got.text.split('\n').map(told).join('\n'), room = MOST.shown - 400; return { what: want, says: said.slice(0, room), ...(said.length > room ? { cut_short_after: room + ' characters of ' + said.length } : {}) };
+      const safe = t => t.split('\n').map(told).join('\n'), said = got.open ? clean(got.text) : safe(got.text), room = MOST.shown - 400, left = room - said.length, was = /^@/.test(want) || left < 400 ? '' : safe(await before(me, want.replace(/^#/, ''))).trim();      // (of a long conversation the newest is told)
+      return { what: want, says: said.slice(0, room), ...(said.length > room ? { cut_short_after: room + ' characters of ' + said.length } : {}), ...(was ? { said_before_it: was.length > left ? '… ' + was.slice(2 - left) : was } : {}) };
     } },
     // the agent that does a piece of work: of those whose name, group or line hold a word of it, the ones that fit best. A word that few of them hold says more than one that many do
     { key: 'agents', is: 'FindTheAgentThatDoesIt', takes: ['words?', 'group?'], run: async ({ me }, g) => {

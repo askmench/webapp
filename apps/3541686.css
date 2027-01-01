@@ -156,7 +156,8 @@ li.msg.flash .bubble { outline: 2px solid var(--ink); outline-offset: 2px; }
 .apptabs .tabact:hover { color: var(--ink); background: linear-gradient(var(--hover) 0 0) var(--bg); }
 .apptabs .tabact :is(.ic, i) { width: 13px; height: 13px; font-size: 13px; margin: 0; }
 .intools { display: flex; align-items: center; gap: 6px; padding: 8px 10px; }
-.intools > .btn { flex: none; }
+.intools > .btn { flex: none; } .intools > .tfind { flex: 1 1 0; min-width: 0; margin: 0; } .intools .tfind .field { padding-block: 5px; font-size: 14px; text-overflow: ellipsis; }
+@media (min-width: 691px) { .mcols:not(.f2) .intools { padding-right: 46px; } }      /* beside the button that folds the list */
 .intools .btn { gap: 5px; }
 .intools .btn svg.ic { width: 13px; height: 13px; }
 .intools .btn[aria-pressed="true"], .intools .btn[aria-expanded="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
@@ -168,7 +169,8 @@ li.msg.flash .bubble { outline: 2px solid var(--ink); outline-offset: 2px; }
 .inchips .pfchip { padding: 3px 10px; font-size: 13px; max-width: 100%; }
 .inchips .pfchip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .inchips .pfchip :is(.ic, i) { width: 10px; height: 10px; font-size: 11px; }
-.inchips .hint { margin: 0 0 0 2px; padding: 0; }
+.inchips .hint { margin: 0 0 0 2px; padding: 0; } .inchips > .btn { gap: 5px; margin-left: auto; } .inchips > .btn svg.ic { width: 11px; height: 11px; }
+.inhit mark { background: none; color: var(--ink); font-weight: 700; }
 /* in the window of a view the same filters stand two beside each other, and what else can be done with it under them */
 .viewmore { display: flex; flex-wrap: wrap; gap: 8px; }
 .dlg .inpanel { gap: 12px 16px; padding: 0; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-items: start; }
@@ -230,6 +232,13 @@ li.msg.flash .bubble { outline: 2px solid var(--ink); outline-offset: 2px; }
 .chatwho { display: flex; align-items: flex-start; gap: 7px; margin: 0 0 7px; font-size: 13px; color: var(--muted); }
 .chatwho > .ic { flex: none; width: 12px; height: 12px; margin-top: 4px; }
 .chatwho b { font-weight: 600; color: var(--ink); }
+.chatfrom .linkish { padding: 0; border: 0; background: none; cursor: pointer; } .chatfrom b { display: inline-block; max-width: min(100%, 360px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.chatre:not([hidden]) ~ .chatfrom { display: none; }      /* (one message is answered: that is what it goes on from) */
+.sug.chatsug { top: auto; bottom: 100%; left: 12px; right: 12px; margin: 0 0 4px; max-height: min(330px, 45vh); }      /* the names offered while somebody writes: over the box, which stands at the end of the page */
+.dlg .sug.chatsug.under { position: static; margin: -6px 0 10px; max-height: 200px; }
+.keepof { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; } .keepof legend { margin-bottom: 7px; padding: 0; font-weight: 600; } .keepof + .hint { margin: 9px 0 14px; }
+.keepon { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 5px 12px 5px 9px; border: 1px solid var(--line); border-radius: 20px; font-size: 14.5px; cursor: pointer; } .keepon:hover { background: var(--hover); }
+.keepon:has(input:checked) { border-color: var(--ink); background: var(--soft); } .keepon input { flex: none; margin: 0; } .keepon span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* who of the agents in a conversation of several answers what is being written (apps/3541686.page.rooms.js) */
 .rmone { display: inline-flex; align-items: center; margin-right: 8px; }
 .rmone .tdots { width: 24px; height: 24px; margin-left: 2px; }

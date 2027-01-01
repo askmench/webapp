@@ -136,7 +136,7 @@
     const tr = inTr.key === key && inTr.to ? inTr.map : {}, lock = r.lock;
     // (a message here is not reported as seen, as one of a chat is: whoever opened the conversation read it, and that is what its eye says)
     const msg = m => '<li class="msg' + (m.way === 'out' ? ' own' : m.way === 'note' ? ' note' : '') + '" data-inmid="' + esc(m.tag) + '"><div class="bubble"><b class="msgby">' + (m.by ? '<a href="/@' + esc(m.by.handle) + '" data-glance="@' + esc(m.by.handle) + '">' + esc(m.by.name || m.who) + '</a>' : esc((m.way === 'in' && r.called) || m.who || r.source.name)) + '</b>'
-      + '<p class="intext">' + esc(m.text) + '</p>' + (tr[m.tag] && tr[m.tag] !== m.text ? '<p class="intrans" lang="' + esc(inTr.to.code || '') + '">' + icon('comment') + '<span>' + esc(tr[m.tag]) + '</span></p>' : '') + itemEnd({ ...m, lock }, m.time, m.soon ? '' : '/' + m.tag, m.via ? m.via + ' · ' : '') + '</div>' + (m.soon ? '' : '<span class="msgacts">' + workBtn(m, r.tag) + '</span>') + '</li>';
+      + '<p class="intext">' + esc(m.text) + '</p>' + (tr[m.tag] && tr[m.tag] !== m.text ? '<p class="intrans" lang="' + esc(inTr.to.code || '') + '">' + icon('comment') + '<span>' + esc(tr[m.tag]) + '</span></p>' : '') + itemEnd({ ...m, lock }, m.time, m.soon ? '' : '/' + m.tag, m.via ? m.via + ' · ' : '') + '</div>' + (m.soon ? '' : '<span class="msgacts">' + workBtn(m, r.tag) + mkBtn(m, r.tag) + '</span>') + '</li>';
     const stay = staySays(r.stay);
     return '<div class="chathead inhead">' + backBtn() + '<a class="chatav insign" href="/@' + esc(r.source.handle) + '" data-glance="@' + esc(r.source.handle) + '">' + srcFace(r, r.source, 'comment') + '</a><div><b>' + esc(r.called || r.title) + '</b><small class="dim">' + [stay, srcSays(r, r.source)].filter(Boolean).map(esc).join(' · ') + '</small></div>'
       + inMenu(r) + '</div>' + inAside(r)
@@ -235,6 +235,10 @@
     if (fresh && side && !had) side.scrollTop = 0;
     sideDraw(true, !had);
   }
+  // what somebody looks for: found a moment after they stop typing, or as they press Enter
+  let findSoon = 0; const findNow = () => { clearTimeout(findSoon); if (msgSide.sig !== inSig()) msgRedraw(); };
+  document.addEventListener('input', e => { if (e.target.id !== 'infind') return; chatState.q = e.target.value; clearTimeout(findSoon); findSoon = setTimeout(findNow, 300); });
+  document.addEventListener('keydown', e => { if (e.target.id !== 'infind' || e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); findNow(); } else if (e.key === 'Escape' && chatState.q) { e.preventDefault(); e.target.value = chatState.q = ''; findNow(); } });
   const toolsDraw = () => { const top = document.querySelector('#main .mside .intop'); if (top) toolsInto(top); };
   // a filter is chosen over the list
   document.addEventListener('change', e => {
@@ -281,13 +285,14 @@
     const t = e.target; if (!t.closest || !t.closest('#main .mside')) return;
     const done = t.closest('[data-indone]'), more = t.closest('[data-inmore]'), box = t.closest('[data-inpick]'), gbox = t.closest('[data-ingpick]'), off = t.closest('[data-inoff]');
     if (t.closest('[data-inpanel]')) { chatState.panel = !chatState.panel; return toolsDraw(); }
-    if (off) { const plain = plainList(), k = off.dataset.inoff; for (const x of k === 'date' ? [k, 'from', 'to'] : [k]) chatState[x] = plain[x]; return msgRedraw(); }
-    if (t.closest('[data-inclear]')) { Object.assign(chatState, plainList()); return msgRedraw(); }
+    if (off) { const plain = { ...plainList(), q: '' }, k = off.dataset.inoff; for (const x of k === 'date' ? [k, 'from', 'to'] : [k]) chatState[x] = plain[x]; return msgRedraw(); }
+    if (t.closest('[data-inclear]')) { Object.assign(chatState, plainList(), { q: '' }); return msgRedraw(); }
+    const row = t.closest('li.inrow > a'), hit = row && msgSide.rows.get(row.parentElement.dataset.intag); if (hit) chatState.found = hit.hit ? hit.hit.tag : '';      // (the conversation opens on what was found in it)
     const many = t.closest('[data-inmany]'); if (many) return inMany(many.dataset.inmany);
     if (t.closest('[data-inpickmode]')) { chatState.pick = !chatState.pick; if (!chatState.pick) chatState.picked.clear(); return sideDraw(true, true); }
     if (t.closest('[data-inunpick]')) { chatState.picked.clear(); return sideDraw(true, true); }
     if (box) { e.stopPropagation(); return pickRow(box.dataset.inpick, box.checked, e.shiftKey); }
-    if (gbox) { const g = gbox.dataset.ingpick, by = chatState.group, [from, to] = by === 'date' ? groupDays(g) : inRange();
+    if (gbox) { const g = gbox.dataset.ingpick, by = groupNow(), [from, to] = by === 'date' ? groupDays(g) : inRange();
       return pickMany({ from, to, ...(by === 'listing' ? { listing: g } : by === 'source' ? { source: g } : by === 'kind' ? { kind: g } : by === 'state' ? { state: g } : {}) }, gbox.checked, null); }
     const all = t.closest('[data-inpickall]'); if (all) return pickMany({}, true, all);
     const mark = t.closest('[data-inmark]');
@@ -341,7 +346,8 @@
         + (m.runs ? '<p class="mruns">' + pic('Loops', 'arrows-rotate') + '<span>' + esc(loopOften(m.runs)) + '</span></p>' : '')      // (a loop says when it runs in words, as its own page does)
         + (m.asked && m.asked.length ? askedOf({ id: m.id, asked: m.asked }) : '') + foundOf(m) + (m.half ? '<p class="mword">' + Hx('SayItBrokeOffBeforeItsEndOnlyYouReadWhatCameOfI3gk4', "It broke off before its end. Only you read what came of it.") + '</p><p class="mwordb">' + halfBtns(m.hashtag) + '</p>' : '') + (m.price ? '<p class="mword">' + aiMany(m.price.models, m.price.cost) + '</p><p class="mwordb">' + sureBtns(m.hashtag) + '</p>' : '')
         + itemEnd(m, m.time, m.soon ? '' : '/' + m.hashtag) + reactsOf(m.reactions) + '</div>'
-        + (m.closed || beside || m.soon ? '' : '<span class="msgacts">' + (ai ? '' : (m.task ? '' : workBtn(m)) + '<button type="button" data-mreply aria-label="' + Hx('SayAnswerThisMessage', "Answer this {message}") + '" title="' + Hx('SayAnswerThisMessage', "Answer this {message}") + '">' + icon('comment') + '</button><button type="button" data-mreact aria-haspopup="menu" aria-label="' + Hx('SayReactWithAnEmoji', "React with an emoji") + '" title="' + Hx('SayReactWithAnEmoji', "React with an emoji") + '">' + icon('face-smile') + '</button>') + dd('message', { intent: m.hashtag }) + '</span>')
+        // (to an AI model or an agent an answer to one message goes on from there, of whichever talk it is)
+        + (m.closed || beside || m.soon ? '' : '<span class="msgacts">' + (ai ? (r.connected && !m.runs ? mkBtn(m) + '<button type="button" data-mreply aria-label="' + Hx('SayGoOnFromHere', "Go on from here") + '" title="' + Hx('SayGoOnFromHere', "Go on from here") + '">' + icon('comment') + '</button>' : '') : (m.task ? '' : workBtn(m)) + mkBtn(m) + '<button type="button" data-mreply aria-label="' + Hx('SayAnswerThisMessage', "Answer this {message}") + '" title="' + Hx('SayAnswerThisMessage', "Answer this {message}") + '">' + icon('comment') + '</button><button type="button" data-mreact aria-haspopup="menu" aria-label="' + Hx('SayReactWithAnEmoji', "React with an emoji") + '" title="' + Hx('SayReactWithAnEmoji', "React with an emoji") + '">' + icon('face-smile') + '</button>') + dd('message', { intent: m.hashtag }) + '</span>')
         + '</li>';
     };
     // a request: said above the chat, with the two answers to it
@@ -357,8 +363,8 @@
       : r.agent && r.stops ? '<p class="note dim chatfirst">' + icon('clock') + '<span>' + esc(r.stops) + (given('MayConnectAIModels') ? ' <a class="at" href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>' : '') + '</span></p>'
       : r.agent && !r.connected ? '<p class="note dim chatfirst">' + icon('lock') + '<span>' + Hx('SayAnswersYouHereOnceThereIsAnAIModelForItOneOf48gr', "{} answers you here once there is {an AI model} for it: one of your own, connected in {}, or one that whoever runs your {space} shares with it.", esc(one.name), '<a class="at" href="' + urlOf('pms') + '#aimodels">' + esc(W(APP_VIEWS.pms)) + '</a>') + '</span>' + '</p>'
       : ai && !r.connected ? '<p class="note dim chatfirst">' + icon('lock') + ' ' + Hx('SayFollowAndConnectYourOwnKeyToAskItHere0u96', "Follow @{} and connect your own key to ask it here.", handle) + ' <a class="at" href="/@' + handle + '">@' + handle + '</a></p>'
-      : '<form class="chatsend" data-chatsend="' + esc(key || ME.handle) + '"><div id="chatre" class="chatre"' + (chatState.reply ? '' : ' hidden') + '>' + chatReHtml() + '</div>' + whoReads(r, key) + rmBox(r) + (ai ? goesBox() : '') + '<div id="chatfiles" class="chatfiles" data-own></div><div class="chatrow"><label class="btn line small chatadd" title="' + Hx('SayAPhotoOrAVideo', "A photo or a video") + '" aria-label="' + Hx('SayAddAPhotoOrAVideo', "Add a photo or a video") + '">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>'
-        + '<textarea id="chatbox" rows="1" data-own placeholder="' + (ai ? Hx('SayAskPrivately2bo6', "Ask @{}, privately", handle) : r.shares || r.space ? Hx('SayWriteTo5yvr', "Write to {}", esc(r.title)) : Hx('SayWriteToPrivately1080', "Write to {}, privately", esc(self ? Tx('SayYourself60d3', "yourself") : r.title))) + '" aria-label="' + Hx('SayAMessageTo8mcq', "{A message} to {}", esc(self ? Tx('SayYourself60d3', "yourself") : r.title)) + '"></textarea>' + (ai ? voiceBtn() : '') + '<button class="btn small">' + Hx('SaySend', "Send") + '</button></div>' + (r.lent ? '<p class="chatwho">' + icon('lock') + '<span>' + Hx('SayAnsweredWithWhichPaysForWhoeverPaysCanReadIt14dh', "Answered with {}, which {} pays for. Whoever pays can read it too.", esc(r.lent.name), '<b>' + esc(r.lent.by) + '</b>') + '</span></p>' : '') + '<p class="dim" data-msg data-own aria-live="polite"></p></form>';
+      : '<form class="chatsend" data-chatsend="' + esc(key || ME.handle) + '"><div id="chatre" class="chatre"' + (chatState.reply ? '' : ' hidden') + '>' + chatReHtml() + '</div>' + whoReads(r, key) + rmBox(r) + goesOnHtml(r, key) + (ai ? goesBox() : '') + '<ul class="sug chatsug" role="listbox" data-namelist data-own hidden></ul><div id="chatfiles" class="chatfiles" data-own></div><div class="chatrow"><label class="btn line small chatadd" title="' + Hx('SayAPhotoOrAVideo', "A photo or a video") + '" aria-label="' + Hx('SayAddAPhotoOrAVideo', "Add a photo or a video") + '">' + icon('image') + '<input type="file" id="chatfile" accept="image/*,video/*" multiple hidden></label>'
+        + '<textarea id="chatbox" rows="1" data-own data-names placeholder="' + (ai ? Hx('SayAskPrivately2bo6', "Ask @{}, privately", handle) : r.shares || r.space ? Hx('SayWriteTo5yvr', "Write to {}", esc(r.title)) : Hx('SayWriteToPrivately1080', "Write to {}, privately", esc(self ? Tx('SayYourself60d3', "yourself") : r.title))) + '" aria-label="' + Hx('SayAMessageTo8mcq', "{A message} to {}", esc(self ? Tx('SayYourself60d3', "yourself") : r.title)) + '"></textarea>' + (ai ? voiceBtn() : '') + '<button class="btn small">' + Hx('SaySend', "Send") + '</button></div>' + (r.lent ? '<p class="chatwho">' + icon('lock') + '<span>' + Hx('SayAnsweredWithWhichPaysForWhoeverPaysCanReadIt14dh', "Answered with {}, which {} pays for. Whoever pays can read it too.", esc(r.lent.name), '<b>' + esc(r.lent.by) + '</b>') + '</span></p>' : '') + '<p class="dim" data-msg data-own aria-live="polite"></p></form>';
     // what somebody could begin with, one press each, until they have written something here
     const begin = r.agent && r.agent.asks.length && r.connected && !only && !before && !r.items.some(x => x.mine) ? Hx('SayYouCouldAsk0ahd', "You could ask:") + '<span class="chatbegin">' + r.agent.asks.map(t => '<button type="button" class="btn small line" data-chatsay="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</span>' : '';
     return '<div class="chathead inhead">' + backBtn() + faces + '<div><b>' + (self ? Hx('SayIntentsToYourself', "{Intents} to yourself") : esc(r.title)) + (r.agent ? ' <i class="aitag">' + Hx('SayAgent', "{Agent}") + '</i>' : ai ? ' <i class="aitag">' + Hx('SayAI7ibg', "AI") + '</i>' : '') + '</b><small class="dim">' + (r.agent && r.agent.about ? esc(r.agent.about) : says) + '</small></div>' + crew + (self || beside ? '' : inMenu(r)) + '</div>' + (crew ? '<ul class="nlist ncrew"' + (chatState.crew ? '' : ' hidden') + '>' + r.space.people.map(u => nearRow(u, [u.in, u.runs ? Tx('SayRunsIt8f7a', "runs it") : ''].filter(Boolean).join(' · '))).join('') + '</ul>' : '') + (self || beside ? '' : inAside(r)) + asking + older(r, key, before)
@@ -367,6 +373,14 @@
   }
   /* Who reads what is written to one person, said over the box before it is sent. Two people who have a space in common write there: whoever runs it reads it too. Where they have several, one
      is chosen, and stays chosen for that conversation while the page is open */
+  /* What a message to an AI model or an agent goes on from, over the box: the talk of the last hours, with a press that begins another. Of each talk before it that one is told a line, and opens what it needs (3541686.chats.js).
+     One message may be answered instead, of whichever talk: that goes on from there, and is said in its place */
+  function goesOnHtml(r, key) {
+    const g = r.goes && (goesAlone(key) ? { ...r.goes, earlier: 0 } : r.goes), anew = !!g && (!g.from || chatState.anew === key); if (!g || (anew && !g.from && !g.earlier)) return '';
+    return '<p class="chatwho chatfrom" id="chatfrom">' + icon('clock-rotate-left') + '<span>' + (anew ? (!g.earlier ? Hx('SayANewTalk0avt', "A new talk.") : g.earlier === 1 ? Hx('SayANewTalkItIsToldALineOfTheOneBeforeAndOpensI58rz', "A new talk. It is told a line of the one before, and opens it where it needs to.") : Hx('SayANewTalkItIsToldALineOfEachOfTheBeforeAndOpe8uzi', "A new talk. It is told a line of each of the {} before, and opens what it needs.", g.earlier)) : Hx('SayGoesOnFrom646c', "Goes on from: {}", '<b>' + esc(g.from) + '</b>'))
+      + (g.from ? ' <button type="button" class="linkish" data-chatanew="' + (anew ? '' : esc(key)) + '">' + (anew ? Hx('SayGoOnFromTheLastOne', "Go on from the last one") : Hx('SayBeginANewTalk', "Begin a new talk")) + '</button>' : '') + '</span></p>';
+  }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-chatanew]'); if (!b) return; chatState.anew = b.dataset.chatanew; goesAfresh(chatState.key, !!chatState.anew); talkDraw(); const box = $('chatbox'); if (box) box.focus(); });
   const chatWhere = new Map(), whereOf = (r, key) => (r.shares || []).find(t => t.handle === chatWhere.get(key)) || (r.shares || []).find(t => t.handle === chatState.space) || (r.shares || [])[0];
   function whoReads(r, key) {
     if (r.kind !== 'people') return ''; const at = whereOf(r, key), who = '<b>' + esc(r.title) + '</b>';
@@ -411,7 +425,7 @@
   document.addEventListener('scroll', e => { reClose(); if (route()[0] === 'messages' && e.target === (talkBox() || document)) chatState.bottom = chatAtEnd(); }, { capture: true, passive: true });
   for (const came of ['load', 'loadedmetadata']) document.addEventListener(came, e => { if (chatState.bottom && e.target.closest && e.target.closest('#main .mmain .msgs')) chatToEnd(); }, true);
   document.addEventListener('input', e => { if (e.target.id === 'chatbox') { begunSay(chatState.key, e.target.value); chatGrow(e.target); } });
-  document.addEventListener('keydown', e => { if (e.target.id === 'chatbox' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); } });
+  document.addEventListener('keydown', e => { if (e.target.id === 'chatbox' && !namesKey(e) && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); } });      // (an Enter that takes a name offered while typing sends nothing)
   document.addEventListener('click', e => {
     const nw = e.target.closest('[data-chatnew]'); if (nw) { const f = document.querySelector('[data-chatto]'); if (f) { f.hidden = !f.hidden; if (!f.hidden) { $('chatto').focus(); nearRead(); } } return; }
     const un = e.target.closest('[data-chatunf]'); if (un) { chatState.files.splice(Number(un.dataset.chatunf), 1); drawChatFiles(); return; }

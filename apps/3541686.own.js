@@ -6,7 +6,8 @@
 
      what waits   what there is of theirs that came after the member's last message and after they last said it is done: a message, one that names the member in a group, an action that counts
                   (@ActionsThatCount) and still stands (a task that is not done, somebody who still asks to join, a task nobody took), and a question of an AI model. What was there before actions were
-                  shown here is dealt with
+                  shown here is dealt with. What nobody did, but an AI model, an agent, a loop or the site by itself, waits only where it asks the member for something (@ActionsThatAsk): whatever else
+                  they report stands in its conversation, and what a loop did with Loops, a line for each run
      pending      whether that makes the conversation pending is said by rules on Mench (`pending`, 7949897.js): a message until it is answered, what an AI model or a group said until it was looked at
      unread       what makes it pending was not looked at yet
      its marks    read, done, starred, a priority, snoozed: each a link of its own, written by the member and by nobody else (3541686.marks.js)
@@ -84,7 +85,7 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
       if (!c) talks.set(key, c = { own: true, key, who: ids, kind: ids.length > 1 ? 'groups' : appOf.has(ids[0]) ? 'ai' : byId.has(ids[0]) ? 'spaces' : apps.has(ids[0]) ? 'apps' : 'people', mine: 0, theirs: 0, first: 0, count: 0, starter: 0, acts: [], asks: [] }); return c; };
     const say = (c, x) => { c.mine = Math.max(c.mine, N(x.mine) || 0); c.theirs = Math.max(c.theirs, N(x.theirs) || 0); c.first = c.first ? Math.min(c.first, N(x.first)) : N(x.first); c.count += N(x.n) || 0; };
     for (const r of chats) { const others = r.who.map(N).filter(id => id !== me.id); if (!others.length || (others.length === 1 && (appOf.has(others[0]) || byId.has(others[0])))) continue; const c = talk(others); say(c, r); c.starter = N(r.starter); }
-    for (const [app, got] of pairs.byApp) { const c = talk([app]); say(c, { mine: got.mine, theirs: got.theirs, first: got.first, n: got.ids.size }); c.ids = got.ids; }
+    for (const [app, got] of pairs.byApp) { const c = talk([app]); say(c, { mine: got.mine, theirs: got.theirs, first: got.first, n: got.ids.size }); c.ids = got.ids; c.ran = got.ran; c.newest = got.last; }      // (newest: of an agent, what a loop of its brought may be newer than what it answered)
     for (const r of room) { const c = talk([r.space]); say(c, { [r.by === me.id ? 'mine' : 'theirs']: r.id, first: r.id, n: 1 }); (c.ids || (c.ids = new Set())).add(r.id); if (r.names && r.by !== me.id) c.names = Math.max(c.names || 0, r.id); }
     // what others did: with whoever did it, and a task nobody has with its space (one that is in none, with whoever had it last). What was done to the member in a space shows in the space's conversation too, and counts once
     const shown = x => lv.counts.has(x.kind) || lv.shows.has(x.kind);
@@ -97,10 +98,10 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
     for (const x of others$) { const ids = [...x.who, x.space].sort((a, b) => a - b), key = ids.join('+'); if (!talks.has(key)) talks.set(key, { own: true, key, who: x.who, kind: 'between', space: x.space, mine: 0, theirs: x.last, first: x.first, count: x.n, starter: 0, acts: [], asks: [] }); }
     const rows = [...talks.values()]; await marks.anew(me, rows); const said = await marks.of(me, rows);
     // of what they did, what counts and still stands
-    const loud = new Map(rows.map(c => { const s = said.get(c.key) || bare(), from = Math.max(floor, s.done, c.mine); return [c.key, c.acts.filter(x => !x.also && lv.counts.has(x.kind) && x.id > from)]; })), still = await standing(me, [...loud.values()].flat());
+    const itself = id => appOf.has(id) || byId.has(id) || id === N(loops), loud = new Map(rows.map(c => { const s = said.get(c.key) || bare(), from = Math.max(floor, s.done, c.mine); return [c.key, c.acts.filter(x => !x.also && lv.counts.has(x.kind) && (lv.asks.has(x.kind) || !itself(x.by)) && x.id > from)]; })), still = await standing(me, [...loud.values()].flat());
     for (const c of rows) {
       const theirTask = x => x.kind === 'task' && x.by !== me.id && stranger(x.by); if (c.kind === 'people' && !c.starter && !c.mine && c.acts.length && c.acts.every(theirTask)) c.starter = c.acts[0].by;
-      const top = c.acts[c.acts.length - 1], msg = Math.max(c.mine, c.theirs), asked = c.starter && !c.mine && c.starter !== me.id && c.kind !== 'spaces' && stranger(c.starter);
+      const top = c.acts[c.acts.length - 1], msg = Math.max(c.mine, c.theirs, c.newest || 0), asked = c.starter && !c.mine && c.starter !== me.id && c.kind !== 'spaces' && stranger(c.starter);
       Object.assign(c, { open: loud.get(c.key).filter(x => still.has(x.id) && !theirTask(x)).map(x => ({ id: x.id, of: x.intent || (x.kind === 'like' ? x.about : 0) })), asked: asked || undefined, hears: c.kind !== 'between' && c.theirs > c.mine && !asked && !(c.who.length === 1 && away.has(c.who[0])),
         item: top && top.id > msg ? top : null, top: Math.max(msg, top ? top.id : 0), theirsTop: Math.max(c.theirs, top ? top.id : 0) });
     }
@@ -197,7 +198,7 @@ module.exports = ({ q, pool, pub, api, actions, spacesOf = spaces, social, prese
     const bots = c.kind === 'groups' ? who.filter(u => sets.some(s => s.agent && N(s.app.id) === N(u.id))).map(u => u.handle) : [], end = items[items.length - 1], at = bots.length && end && end.type === 'msg' && end.mine ? await api.askedThere(end.id) : [];
     return { ok: true, tag: tagOf(beside ? [...who, names.get(beside.space)].filter(Boolean) : who), kind: c.kind, own: true, title: who.map(u => u.name || u.handle).join(', ') || me.name || me.handle, with: who.map(face), agents: bots.length ? bots : undefined, asked: at.length ? at : undefined, me: me.id, count: all.length, only: only || undefined, items, older: left.length > most ? String(page[0].id) : '',
       begun: c.begun || undefined, keeps: !beside && (c.kind !== 'groups' || !!c.first) && !!k && !!(await marks.lists()).begun || undefined, done: !c.waits, read: c.read, look: !beside && !!c.top && c.top > c.mark.read || undefined, fresh: before || c.read ? undefined : fresh && fresh.id, priority: !!c.mark.priority, starred: !!c.mark.starred, snoozed: c.snoozed ? new Date(c.snoozeUntil).toISOString() : undefined, request: starter ? { from: starter.handle } : undefined,
-      connected: set ? !!by : undefined, lent: by && by.by ? { name: by.name, by: by.by } : undefined, stops: set && set.agent && !by ? await api.whyNot(me, set.app.id) : undefined, agent: set && set.agent ? await api.agentSays(site, me, set.app.id) : undefined, app: c.kind === 'apps' || undefined, space: space ? { handle: space.handle, name: space.name, reads: group.length, writes: group.length > 0, people: crew } : undefined, between: beside ? place(beside.space) : undefined,
+      connected: set ? !!by : undefined, lent: by && by.by ? { name: by.name, by: by.by } : undefined, goes: by && c.ids && !before ? await api.goesOn(me, set.app.id, c) : undefined, stops: set && set.agent && !by ? await api.whyNot(me, set.app.id) : undefined, agent: set && set.agent ? await api.agentSays(site, me, set.app.id) : undefined, app: c.kind === 'apps' || undefined, space: space ? { handle: space.handle, name: space.name, reads: group.length, writes: group.length > 0, people: crew } : undefined, between: beside ? place(beside.space) : undefined,
       shares: shares.length ? [...shares].sort((a, b) => (b.id === last$) - (a.id === last$)).map(t => ({ handle: t.handle, name: t.name, runs: [...spacesOf.runners(p, t.id, false)].filter(id => id !== me.id && !to.who.includes(id)).map(id => (runs.get(id) || {}).name).filter(Boolean) })) : undefined };
   }
   // in which space the last message between two people was written, where they have several in common

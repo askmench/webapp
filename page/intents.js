@@ -265,17 +265,19 @@
       + P.options.map(o => '<button type="button" class="pch" data-pick="' + esc(o.hashtag) + '" data-votes="' + (o.votes || 0) + '" aria-pressed="false"><span class="pbar"></span><span class="pt">' + esc(o.title) + '</span><b class="pp"></b></button>').join('')
       + '<div class="pfoot"><span class="pvoters"></span>' + (P.multi ? '<button type="button" class="btn small" data-pvote hidden>' + Hx('SayVote', "Vote") + '</button>' : '') + '</div></div>'; };
   // What an AI app proposed through one of the reader's connections, on the answer that carries it (apps/5699954.js): what would be done, the lines that would go and come (of a file as its lines, of anything else as words), who proposed it through what, and where it stands.
-  // Nothing of it has been done: the member who asked approves or declines it here, and an approved one is carried out at once.
+  // Nothing of it has been done: the member who asked approves or declines it here, and an approved one is carried out at once. One whose time has passed (over) is done by whoever says so once more. Whoever declined one can say
+  // why, which becomes a rule (apps/5699954.page.js).
   // what came of it: what was said, and the way to what was made
   const askedSaid = said => { const m = /^([^]*?)\s*((?:https:\/\/|\/)[^\s]+)$/.exec(String(said || '')); return !m ? esc(said || '') : (m[1] ? esc(m[1]) + ' ' : '') + '<a href="' + esc(m[2]) + '">' + Hx('SayOpenIt', "Open it") + '</a>'; };
+  const askedWhy = () => '<p class="am"><button type="button" class="linkbtn" data-askwhy>' + Hx('SaySayWhy', "Say why") + '</button></p>';
   const askedRow = a => '<div class="ask ' + esc(a.state) + '" data-n="' + Number(a.n) + '">'
     + '<p class="aq">' + pic('PMSActions', 'list-check') + '<b>' + esc(a.says) + '</b></p>'
     + '<p class="am">' + (a.by ? Hx('SayProposedThisThrough81ib', "{} proposed this through {}", '<a href="/@' + esc(a.by.handle) + '">@' + esc(a.by.handle) + '</a>', '<a href="/@' + esc(a.connection) + '">@' + esc(a.connection) + '</a>') : Hx('SayProposedThrough0j0t', "Proposed through {}", '<a href="/@' + esc(a.connection) + '">@' + esc(a.connection) + '</a>'))
       + ' · <span class="ast">' + (a.stands ? esc(a.stands) : Hx('SayWaitsForYou', "Waits for you")) + '</span></p>'
     + (a.shows && a.shows.length ? '<details class="adiff"' + (a.state === 'waiting' ? ' open' : '') + '><summary>' + (a.shows.every(f => f.what === 'given') ? Hx('SayWhatItIsGiven', "What it is given") : a.shows.every(f => f.what === 'change') ? (a.state === 'done' ? Hx('SayWhatChanged', "What changed") : Hx('SayWhatWouldChange', "What would change")) : a.shows.length === 1 ? Hx('Say1File2zy8', "1 file") : Hx('SayFiles6jo0', "{} files", a.shows.length)) + '</summary>'
       + a.shows.map(f => '<div class="af"><p><b>' + esc(f.path) + '</b> <span class="dim">' + esc(f.is || '') + '</span></p>' + (f.lines && f.lines.length ? (f.what === 'change' ? '<ul class="awl">' + f.lines.map(l => '<li' + (l[0] === '-' ? ' class="del"' : '') + '>' + esc(l.replace(/^[+-]/, '')) + '</li>').join('') + '</ul>' : '<pre>' + f.lines.map(l => '<span class="' + (l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : '') + '">' + esc(l) + '</span>').join('\n') + '</pre>') : '') + '</div>').join('') + '</details>' : '')
-    + '<p class="as"' + (a.said ? '' : ' hidden') + '>' + askedSaid(a.said) + '</p>'
-    + (a.can ? '<div class="abtn"><button type="button" class="btn small" data-askdo="1">' + icon('check') + ' ' + Hx('SayApproveAndRun', "Approve and run") + '</button><button type="button" class="btn small line" data-askdo="0">' + Hx('SayDecline', "Decline") + '</button></div>' : '')
+    + '<p class="as"' + (a.said ? '' : ' hidden') + '>' + askedSaid(a.said) + '</p>' + (a.rule ? '<p class="am"><a class="u" href="/' + esc(a.rule) + '">' + Hx('SayItIsARuleNow', "It is {a rule} now") + '</a></p>' : a.state === 'declined' && !a.said ? askedWhy() : '')
+    + (a.can || a.state === 'over' ? '<div class="abtn"><button type="button" class="btn small" data-askdo="1">' + icon('check') + ' ' + Hx('SayApproveAndRun', "Approve and run") + '</button><button type="button" class="btn small line" data-askdo="0">' + Hx('SayDecline', "Decline") + '</button></div>' : '')
     + '</div>';
   /* What stands at an intent its writer asked an AI with (apps/3467924.js, standingAt): the answers on their way, and the AIs that did not
      answer, each with why and a press that asks it once more. Its writer alone is shown it, on the intent's own page. */
@@ -377,16 +379,18 @@
     e.preventDefault(); e.stopPropagation();
     const row = b.closest('.ask'), box = b.closest('.asked'), approve = b.dataset.askdo === '1';
     if (!row || !box || row.classList.contains('busy')) return;
+    const intent = Number(box.dataset.asked), n = Number(row.dataset.n), late$ = approve && row.classList.contains('over');
+    if (late$ && !(await sure(Tx('SayItsTimeHasPassedDoItAllTheSame3hil', "Its time has passed. Do it all the same?"), Tx('SayApproveAndRun', "Approve and run"), '', true))) return;
     row.classList.add('busy');
-    const r = await post('/api/pms/act', { intent: Number(box.dataset.asked), n: Number(row.dataset.n), approve }).catch(() => null);
+    const r = await post('/api/pms/act', { intent, n, approve, ...(late$ ? { late: true } : {}) }).catch(() => null);
     row.classList.remove('busy');
-    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    row.className = 'ask ' + (approve ? r.state : 'declined');
     const st = row.querySelector('.ast'), said = row.querySelector('.as'), btns = row.querySelector('.abtn'), diff = row.querySelector('.adiff');
-    if (st) st.textContent = r.stands;
+    if (r && r.state) { row.className = 'ask ' + r.state; if (st) st.textContent = r.stands; }      // (over, where its time passed on a page that was open meanwhile)
+    if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     if (said && r.said) { said.innerHTML = askedSaid(r.said); said.hidden = false; }
     if (btns) btns.remove();
     if (diff) diff.open = false;
+    if (!approve) { if (said) said.insertAdjacentHTML('afterend', askedWhy()); toast(Tx('SayDeclined', "Declined"), () => late('whyOpen', intent, n), Tx('SaySayWhy', "Say why")); }
   });
   function pollPaint(el) {
     const opts = [...el.querySelectorAll('[data-pick]')], voters = Number(el.dataset.voters) || 0, total = opts.reduce((a, b) => a + (Number(b.dataset.votes) || 0), 0), shown = el.classList.contains('shown');

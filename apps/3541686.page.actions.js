@@ -39,12 +39,13 @@
       trouble: () => [x.why === 'gone' ? Hx('SayNoLongerOffersChooseAnotherModelForYourConne5t3z', "{} no longer offers {}. Choose another {model} for your {connection}", by, '<b>' + esc(x.model) + '</b>')
         : Hx('SayDidNotAnswerYouTheLastTimes3bvy', "{} did not answer you the last {} times: {}. {}", x.model ? '<b>' + esc(x.model) + '</b>' : by, n(x.times), esc(menuSay('AIAnswerTroubles', x.why)), esc(aiTodo(x.why))), ''],
       loop: () => [Hx('SayALoopRan', "{A loop} ran"), of], loopfail: () => [Hx('SayALoopCouldNotDoItsWork', "{A loop} could not do its work"), of],
+      fixed: () => [mine ? Hx('SayYouFinishedTheTask', "You finished the {task}") : x.by ? Hx('SayFinishedTheTask7f08', "{} finished the {task}", by) : Hx('SayTheTaskIsFinished', "The {task} is finished"), of],
       review: () => [x.title ? esc(x.title) : esc(actEntry('review').name || ''), ''], arrive: () => [esc(actEntry('arrive').name || ''), ''], depart: () => [esc(actEntry('depart').name || ''), '']
     }[x.kind];
     return said ? said() : [esc(x.said || actEntry(x.kind).name || ''), ''];      // (a line of a PMS's log, in its own words)
   }
   // where an action leads: the task it is about, the intent, the space, the person
-  const actHref = x => ['task', 'free', 'closed', 'state', 'handed', 'moved', 'sides'].includes(x.kind) && x.intent ? appOn('tasks', x.intent.hashtag) : x.kind === 'paid' ? urlOf('invoices') + '?tab=paid' : ['placed', 'left', 'asks'].includes(x.kind) && x.ws ? appOn('spaces', '@' + x.ws.handle)
+  const actHref = x => (x.kind === 'fixed' || ['task', 'free', 'closed', 'state', 'handed', 'moved', 'sides'].includes(x.kind)) && x.intent ? appOn('tasks', x.intent.hashtag) : x.kind === 'paid' ? urlOf('invoices') + '?tab=paid' : ['placed', 'left', 'asks'].includes(x.kind) && x.ws ? appOn('spaces', '@' + x.ws.handle)
     : ['follow', 'trouble', 'erase', 'erasing'].includes(x.kind) ? '/@' + (x.mine && x.to ? x.to : x.by).handle : ['loop', 'loopfail'].includes(x.kind) && x.intent ? appOn('loops', x.intent.hashtag) : x.kind === 'like' && x.yours ? '/' + x.yours.hashtag : x.intent ? '/' + x.intent.hashtag : x.tag ? '/' + x.tag : '';
   // the same in one line of a list, which is a link itself
   const actShort = x => { const [says, of] = actSays(x); return '<span class="acti">' + actIcon(x.kind) + '</span> ' + says + (of ? ': ' + of : ''); };

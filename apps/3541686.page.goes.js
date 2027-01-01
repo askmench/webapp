@@ -14,13 +14,17 @@
     const gone = x => '<button type="button" class="goesone goesaway" data-goeson="' + esc(x.handle) + '" title="' + (x.asks ? Hx('SayItIsToldNothingAboutYouAndLooksNothingUpPres0ykl', "It is told nothing about you, and looks nothing up. Press to be told about again") : Hx('SayItIsToldNothingOfPressToPutItBack2jjd', "It is told nothing of {}. Press to put it back", esc(x.name))) + '">' + (x.asks ? pic('OffTheRecord', 'eye-slash') + '<span>' + esc(W('OffTheRecord')) + '</span>' : icon('eye-slash') + '<s>' + esc(x.name) + '</s>') + '</button>';
     const html = '<span class="goessay">' + Hx('SayGoesBy', "Goes by") + '</span>' + list.map(one).join('') + off.map(gone).join('') + (s.adding ? '<input class="field" id="goesadd" list="goesaddlist" autocomplete="off" maxlength="' + longest('CharactersInANameLookedUp') + '" placeholder="' + Hx('SayTypeAName', "Type a name") + '" aria-label="' + Hx('SayAddWhatItGoesBy', "Add what it goes by") + '"><datalist id="goesaddlist"></datalist>'
       : '<button type="button" class="goesmore" data-goesadd aria-label="' + Hx('SayAddWhatItGoesBy', "Add what it goes by") + '" title="' + Hx('SayAddWhatItGoesBy', "Add what it goes by") + '">' + icon('plus') + '</button>');
-    if (at.said === html) return; at.innerHTML = at.said = html; const box = $('goesadd'); if (box) box.focus();
+    if (at.said === html) return; at.innerHTML = at.said = html; if (chatState.bottom) chatToEnd(); const box = $('goesadd'); if (box) box.focus();      // (the line takes room from the conversation: whoever is at its end stays there)
   }
   async function goesRead() {
     const box = $('chatbox'), f = box && box.closest('[data-chatsend]'), key = chatState.key; if (!f || !$('chatgoes')) return; const s = goesOf(key), turn = ++goesTurn.n, asked = JSON.stringify([s.off, s.adds]); goesTurn.names = goesNames(box.value);
-    const r = await post('/api/sendpreview', { to: f.dataset.chatsend.split('+'), text: box.value, reply: chatState.reply ? chatState.reply.tag : undefined, goes: goesSaid(key) }).catch(() => null); if (turn !== goesTurn.n || !r || !r.ok || JSON.stringify([s.off, s.adds]) !== asked) return;
+    const r = await post('/api/sendpreview', { to: f.dataset.chatsend.split('+'), text: box.value, reply: chatState.reply ? chatState.reply.tag : undefined, anew: chatState.anew === key || undefined, goes: goesSaid(key) }).catch(() => null); if (turn !== goesTurn.n || !r || !r.ok || JSON.stringify([s.off, s.adds]) !== asked) return;
     s.r = r; if (r.goes) Object.assign(s, { off: r.goes.off.map(x => x.handle), adds: r.goes.adds }); if (chatState.key === key) goesDraw();
   }
+  // Another talk begins: what was added went with the last one. And where the last one is gone on with after all, it goes by what stands there
+  const goesAfresh = (key, anew) => { Object.assign(goesOf(key), { adds: [], ...(anew ? {} : { off: null }) }); goesSoon(0); };
+  // is what is asked in this conversation off the record (they pressed themselves away)?
+  const goesAlone = key => !!ME && ((goesAll.get(key) || {}).off || []).some(h => h.toLowerCase() === ME.handle.toLowerCase());
   const goesSoon = (wait = 500) => { clearTimeout(goesTurn.wait); goesTurn.wait = setTimeout(goesRead, wait); };
   // pressed away, put back or added: it shows at once, and is read again behind it
   function goesSet(handle, how, face) {
@@ -28,7 +32,7 @@
     const was = [...r.context, ...r.goes.off].find(x => x.handle.toLowerCase() === low) || face || { handle, name: handle, asks: !!ME && ME.handle.toLowerCase() === low || undefined };
     Object.assign(s, { off: how === 'off' ? [...not(s.off), handle] : not(s.off), adds: how === 'add' ? [...not(s.adds), handle] : how === 'off' ? not(s.adds) : s.adds, adding: false });
     s.r = { ...r, none: false, context: how === 'off' ? r.context.filter(x => x !== was) : r.context.includes(was) ? r.context : [...(was.asks ? [was] : []), ...r.context, ...(was.asks ? [] : [was])], goes: { ...r.goes, off: how === 'off' ? [...r.goes.off.filter(x => x !== was), was] : r.goes.off.filter(x => x !== was) } };
-    goesDraw(); goesSoon(0); const box = $('chatbox'); if (box && matchMedia('(pointer: fine)').matches) box.focus();
+    goesDraw(); if ($('chatfrom')) talkDraw(); goesSoon(0); const box = $('chatbox'); if (box && matchMedia('(pointer: fine)').matches) box.focus();
   }
   document.addEventListener('click', e => {
     const t = e.target.closest && e.target.closest('#chatgoes [data-goesoff], #chatgoes [data-goeson], #chatgoes [data-goesadd], [data-mreply], [data-mreoff]'); if (!t) return; const d = t.dataset;

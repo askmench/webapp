@@ -432,9 +432,9 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
   }
 }
 // An intent, written in one transaction.
-// `first`: what is written before it, in the same change, and gives back its words (the pages of the web an answer cites, apps/3467924.js)
-async function publish(pool, q, { site, me, text, hashtag, edit, language, options, multi, trusted, form, first, only }) {
-  const out = await together(pool, async run => writeOne(run, { site, me, text: clean(String((first ? await first(run) : text) || '')), hashtag, edit, language, options, multi, trusted: trusted === true, form: form === true, only: edit ? only : undefined }))
+// `first`: what is written before it, in the same change, and gives back its words (the pages of the web an answer cites, apps/3467924.js). `closed`: it is for a few alone, and is not written where its words limit it to nobody (writeOne)
+async function publish(pool, q, { site, me, text, hashtag, edit, language, options, multi, trusted, form, first, only, closed }) {
+  const out = await together(pool, async run => writeOne(run, { site, me, text: clean(String((first ? await first(run) : text) || '')), hashtag, edit, language, options, multi, trusted: trusted === true, form: form === true, only: edit ? only : undefined, closed: closed === true }))
     .catch(e => { throw e.code === '23505' ? taken(Sx('SayThatHashtagIsTakenChooseAnother7yzm', "That {hashtag} is taken. Choose another")) : e; });
   if (edit && editRules.changed) editRules.changed(Number(edit));
   return out;

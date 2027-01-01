@@ -1,10 +1,11 @@
 // App 3541686 on mench.com: Messages (@Messages).
 // The chats members have with each other and with an AI: intents limited to the same few people, read as conversations.
 'use strict';
-const mench = require('../interactions'), spaces = require('../spaces');
+const mench = require('../interactions'), spaces = require('../spaces'), zones = require('../zones');
 const born = require('../born'), mail = require('./7817864'), pub = require('../publish'), skills = require('../skills'), { CHOICE, ANSWERS } = require('../readers'), { SAID } = require('./3895805.tally'), kept = require('./7704290'), cron = require('./3904406.cron'), { unsaid } = require('./5699954');
 const Sx = require('../say');
-const MAY = require('../numbers')({ text: 'CharactersInAMessage', people: 'MembersInAChat', files: 'FilesInAMessage', goesOn: ['HoursATalkGoesOn', 3600000] }), N = Number;
+const { LISTED_INTENT } = require('../ids');
+const MAY = require('../numbers')({ text: 'CharactersInAMessage', people: 'MembersInAChat', files: 'FilesInAMessage', goesOn: ['HoursATalkGoesOn', 3600000], earlier: 'EarlierTalksTold', shown: 'CharactersOfAMessageInTheList' }), N = Number;
 
 module.exports = ({ after, CARD, GRANTED, goes = null, greet = null, rooms = null, LIMITS, NAMED, OPEN, T, ai, api, made, pathOf, pool, present, q,
   quiet, reach, social, writeTo }) => {
@@ -67,11 +68,12 @@ module.exports = ({ after, CARD, GRANTED, goes = null, greet = null, rooms = nul
     // an agent (apps/7694826.js) is talked with as a model is: what it is asked, and what any model answers as it, stays with it
     return [...models, ...(ai.agents ? await ai.agents.faces() : []).filter(a => !has.has(a.id)).map(a => ({ app: a, ids: [a.id], via: ids, agent: true }))];
   });
-  // An intent that references an AI model or an agent and asks it nothing: a skill, which references what it is about, those of the engine and those that say what an agent is, and a guide to connecting an agent (apps/3467947.js),
-  // which references @PartialAccess or @FullAccess. Both are written in their writer's name. As a condition on `p`, the intent's number
+  // An intent that references an AI model or an agent and asks it nothing: a skill, which references what it is about, those of the engine and those that say what an agent is, a guide to connecting an agent (apps/3467947.js),
+  // which references @PartialAccess or @FullAccess, and a rule, which has @Rules on a line of its own (apps/10430366.js). All are written in their writer's name. As a condition on `p`, the intent's number
   async function asksNothing(p) {
-    const skill = N(await born.idOf(q, 'Skill').catch(() => 0)) || 0, guides = Object.values(await born.idsOf(q, ['PartialAccess', 'FullAccess']).catch(() => ({}))).map(Number).filter(Boolean);
-    return `(${p} = ANY('{${skills.all().join(',')}}'::bigint[]) OR EXISTS (SELECT 1 FROM mench.active_links g WHERE g.intent_in = ${p} AND (g.entity_in = ANY('{${guides.join(',')}}'::bigint[]) OR (g.entity_in = ${skill} AND coalesce(g.value, '') = '')) AND g.entity_out IS NULL AND g.intent_out IS NULL))`;
+    const skill = N(await born.idOf(q, 'Skill').catch(() => 0)) || 0, guides = Object.values(await born.idsOf(q, ['PartialAccess', 'FullAccess']).catch(() => ({}))).map(Number).filter(Boolean), rule = N(await born.idOf(q, 'RulesThatAreSkills').catch(() => 0)) || 0;
+    return `(${p} = ANY('{${skills.all().join(',')}}'::bigint[]) OR EXISTS (SELECT 1 FROM mench.active_links g WHERE g.intent_in = ${p} AND (g.entity_in = ANY('{${guides.join(',')}}'::bigint[]) OR (g.entity_in = ${skill} AND coalesce(g.value, '') = '')) AND g.entity_out IS NULL AND g.intent_out IS NULL)
+      OR EXISTS (SELECT 1 FROM mench.active_links g JOIN mench.active_intents r ON r.id = g.intent_in WHERE g.intent_in = ${p} AND g.entity_in = ${rule} AND g.entity_out IS NULL AND g.intent_out IS NULL AND r.body ~ '(^|\n)[ \t]*@${rule}[ \t\r]*(\n|$)'))`;
   }
   // Two intents of which one answers the other: `one`, each with what it answers ('in') or what answers it ('out'), called `other`. Looked up intent by intent (OFFSET 0): left to itself the database takes the replies on Mench for
   // a tenth of what they are, and reads them all
@@ -91,19 +93,24 @@ module.exports = ({ after, CARD, GRANTED, goes = null, greet = null, rooms = nul
           UNION SELECT p.id, p.entity_creator, NULL, false FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in AND p.entity_creator = ANY($6::bigint[]) WHERE l.entity_type = $4 AND l.entity_in = $1 AND l.entity_out IS NULL AND l.intent_out IS NULL)
     SELECT x.id, x.who, x.to_id AS to, x.mine FROM pairs x WHERE NOT EXISTS (SELECT 1 FROM mench.active_links n WHERE n.intent_in = x.id AND n.entity_type = $4 AND n.entity_in <> $1 AND n.entity_out IS NULL AND n.intent_out IS NULL AND NOT (n.entity_in = ANY($2::bigint[])) OFFSET 0)
       AND (SELECT count(DISTINCT n.entity_in) FROM mench.active_links n WHERE n.intent_in = x.id AND n.entity_type = $4 AND n.entity_in <> $1 AND n.entity_out IS NULL AND n.intent_out IS NULL) < 2`;      // (what is kept to several agents is a conversation of several)
-  /** { sets, byApp: Map(app → { ids: every intent of that talk, mine: the last they asked, theirs: the last it answered, first }) } */
+  /** Which of these intents are loops (apps/3904406.js): what Loops asks by itself, and nobody at that moment @param {number[]} ids */
+  async function loopsAmong(ids) { const of = ids.length ? N(await born.idOf(q, 'loops')) || 0 : 0; return new Set((of ? await mench.links(q, { intent_in: ids, entity_in: of, entity_out: mench.NONE, intent_out: mench.NONE, if: `coalesce(l.value, '') <> ''` }, 'DISTINCT l.intent_in') : []).map(r => N(r.intent_in))); }
+  /** { sets, byApp: Map(app → { ids: every intent of that talk, mine: the last they asked, theirs: the last it answered them, first, last: the newest of all }) }.
+      What a loop asked an AI model, and what came of it, is no talk with that model: it stands with Loops, a line for each run (3541686.actions.js). An agent's own loops bring their work to the talk with it, where
+      the member goes on from it: that is there (`ran`), and is nothing it answered them */
   async function aiPairs(me) {
     const sets = await api.aiSets(), all = sets.flatMap(x => x.ids), appOf = new Map();
     for (const x of sets) for (const id of x.ids) appOf.set(Number(id), x);
     if (!all.length) return { sets, byApp: new Map() };
     const [n] = await q(`SELECT (SELECT count(*) FROM (SELECT 1 FROM mench.active_intents WHERE entity_creator = $1 LIMIT 5000) m)::int AS mine, (SELECT count(*) FROM (SELECT 1 FROM mench.active_intents WHERE entity_creator = ANY($2::bigint[]) LIMIT 5000) t)::int AS theirs`, [me.id, all]);
     const rows = await q(api.aiPairsSql(!!n && n.mine <= n.theirs) + ` AND NOT (x.mine AND ${await api.asksNothing('x.id')})`, [me.id, all, ANSWERS, NAMED, (await born.idOf(q, 'Translation')) || 0, sets.filter(s => s.agent).map(s => N(s.app.id))]);
+    const loops = await loopsAmong([...new Set(rows.flatMap(r => [r.mine ? N(r.id) : 0, N(r.to)]).filter(Boolean))]);
     // in the order they were written, each stands with the maker it is to or from. What was asked through a route (`via`) stays with it: the answer a maker's model gave there, and what is said to that answer
     const byApp = new Map(), at = new Map();
     for (const r of rows.map(r => ({ ...r, id: Number(r.id), who: Number(r.who) })).sort((a, b) => a.id - b.id)) {
-      const own = appOf.get(r.who), on = r.to ? [...at.get(Number(r.to)) || []] : [], set = on.length && !on.includes(own) && on.find(s => s.via.includes(r.who)) || own;
-      if (!at.has(r.id)) at.set(r.id, new Set()); at.get(r.id).add(set);
-      let x = byApp.get(set.app.id); if (!x) byApp.set(set.app.id, x = { ids: new Set(), mine: 0, theirs: 0, first: r.id }); x.ids.add(r.id); x[r.mine ? 'mine' : 'theirs'] = r.id;
+      const own = appOf.get(r.who), on = r.to ? [...at.get(Number(r.to)) || []] : [], set = on.length && !on.includes(own) && on.find(s => s.via.includes(r.who)) || own, ran = loops.has(r.mine ? r.id : N(r.to));
+      if (!at.has(r.id)) at.set(r.id, new Set()); at.get(r.id).add(set); if (ran && !set.agent) continue;
+      let x = byApp.get(set.app.id); if (!x) byApp.set(set.app.id, x = { ids: new Set(), mine: 0, theirs: 0, first: r.id, last: 0, ran: new Set() }); x.ids.add(r.id); x.last = r.id; if (ran) x.ran.add(r.id); else x[r.mine ? 'mine' : 'theirs'] = r.id;
     }
     return { sets, byApp };
   }
@@ -148,14 +155,42 @@ module.exports = ({ after, CARD, GRANTED, goes = null, greet = null, rooms = nul
   const connectedTo = async (me, app) => ((await api.aiSets()).some(s => s.agent && N(s.app.id) === N(app)) ? ai.agents.ready(me, app).catch(() => null) : !!(await ai.mine(me).catch(() => [])).find(a => Number(a.id) === Number(app)));
   // What an agent is for, and what somebody could begin with, for a conversation with it: { about, asks }. On a site whose agent it is, what somebody like them could ask it first
   const agentSays = async (site, me, id) => { const [says, first] = await Promise.all([ai.agents.says(me, id).catch(() => null), greet ? greet().asks(site, me, id).catch(() => []) : []]); return says && first.length ? { ...says, asks: first } : says; };
-  // What is written to an agent within some hours of the last word there goes on from it: the hashtags of what the new one answers, so that it is told what was said (apps/7723776.conversation.js). The last word of
-  // what the two said to each other comes first, and after it what loops brought since, each a talk of its own. None where it begins anew
-  async function lastSaid(me, agent) {
-    const x = (await api.aiPairs(me)).byApp.get(N(agent)); if (!x) return [];
+  // What is written to an AI model or an agent within some hours of the last word there goes on from it: the hashtags of what the new one answers, so that it is told what was said (apps/7723776.conversation.js). The last
+  // word of what the two said to each other comes first, and after it what loops of an agent brought since, each a talk of its own. None where it begins anew
+  async function lastSaid(me, agent, had = null) {      // had: that talk, where whoever asks has read it ({ ids, ran }, aiPairs)
+    const x = had || (await api.aiPairs(me)).byApp.get(N(agent)); if (!x) return [];
     const ran = a => `EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = ${a} AND w.entity_in = :loops AND w.entity_out IS NULL AND w.intent_out IS NULL AND coalesce(w.value, '') <> '')`;
     const rows = (await mench.intents(q, { with: { c: 'id' }, id: [...x.ids].sort((a, b) => b - a).slice(0, 40), if: 'c.time > now() - make_interval(secs => :secs)', given: { secs: Math.round(MAY.goesOn / 1000), loops: N(await born.idOf(q, 'loops')) || 0, answers: ANSWERS, me: me.id } },
       `p.id, p.hashtag, p.entity_creator = :me AS mine, (${ran('p.id')} OR EXISTS (SELECT 1 FROM mench.active_links a WHERE a.intent_in = p.id AND a.entity_type = ANY(:answers) AND a.intent_out IS NOT NULL AND ${ran('a.intent_out')})) AS loop`)).sort((a, b) => N(b.id) - N(a.id));
     const talk = rows.find(r => !r.loop), since = rows.filter(r => r.loop && !r.mine && (!talk || N(r.id) > N(talk.id))).slice(0, 3).reverse(); return [...(talk ? [talk] : []), ...since].map(r => r.hashtag);
+  }
+  /* The talks of a member with an AI model or an agent, the newest first: each from a message that answers nothing of theirs to the last word said on it: [{ first, last, ids }]. What a loop brought begins none */
+  async function talksOf(me, app, had = null) {
+    const x = had || (await api.aiPairs(me)).byApp.get(N(app)), ids = x ? [...x.ids].filter(id => !x.ran.has(id)).sort((a, b) => a - b) : []; if (!ids.length) return [];
+    const over = new Map((await mench.links(q, { intent_in: ids, intent_out: ids, entity_type: ANSWERS, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_in, l.intent_out', 'l.id')).map(l => [N(l.intent_in), N(l.intent_out)])), root = new Map(), out = new Map();
+    for (const id of ids) { const up = over.get(id), at = up && up < id && root.get(up) || id; root.set(id, at); (out.get(at) || out.set(at, []).get(at)).push(id); }      // (what is answered was written before its answer)
+    return [...out].map(([first, all]) => ({ first, last: all[all.length - 1], ids: all })).sort((a, b) => b.last - a.last);
+  }
+  /* Of these intents, those that were asked off the record, and those that name one of `away`, which whoever asks pressed away: no other talk is told of them (apps/7723776.goesby.js) */
+  async function unheard(me, app, ids, away = []) {
+    const off = N(await born.idOf(q, 'OffTheRecord')) || 0, shut = [off, ...away.map(N).filter(id => id !== N(me.id) && id !== N(app))].filter(Boolean); if (!ids.length || !shut.length) return new Set();
+    return new Set((await mench.links(q, { intent_in: ids, intent_out: mench.NONE, if: '(l.entity_in = ANY(:shut::bigint[]) AND l.entity_out IS NULL) OR (l.entity_type = :listed AND l.entity_out = :off AND l.entity_in = :me)', given: { shut, listed: LISTED_INTENT, off, me: me.id } }, 'DISTINCT l.intent_in AS id')).map(r => N(r.id)));
+  }
+  const brief = c => messageText(c).replace(/^\s*[-+!?:;.,|=_~^*]?[@#][A-Za-z0-9_]+\s*$/gm, '').replace(/\s+/g, ' ').trim().slice(0, MAY.shown);
+  /** What an AI model or an agent is told of the talks a member had with it before: [{ day, words, answer, last: the hashtag of its last word, ids: what of it is told }], the newest first. `at`: the message that asks, which has to be written to it in Messages;
+      `over`: what it is told whole already; `away`: what whoever asks wants it told nothing of @param {any} me @param {number} app @param {{ at: number, over: number[], away?: number[] }} now */
+  async function earlierTalks(me, app, { at, over, away = [] }) {
+    if (!(await mench.links(q, { intent_in: N(at), entity_in: N(app), entity_type: NAMED, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length) return [];
+    const told = new Set([N(at), ...over.map(N)]), had = (await talksOf(me, app)).filter(t => t.first < N(at) && !t.ids.some(id => told.has(id))), not = await unheard(me, app, had.flatMap(t => t.ids), away), all = had.filter(t => !t.ids.some(id => not.has(id))).slice(0, MAY.earlier); if (!all.length) return [];
+    const cards = new Map((await present(await mench.intents(q, { id: [...new Set(all.flatMap(t => [t.first, t.ids[1] || 0, t.last]).filter(Boolean))] }, CARD))).map(c => [N(c.id), c]));
+    const days = new Map(await Promise.all([...cards].map(async ([id, c]) => /** @type {[number, string]} */ ([id, await zones.today(q, 0, new Date(c.time).getTime())]))));
+    return all.map(t => { const [a, b, z] = [t.first, t.ids[1], t.last].map(id => cards.get(N(id))); return a && z && !a.closed && !z.closed ? { day: days.get(N(t.last)), words: brief(a), answer: b && !b.closed && b.author.id !== me.id ? brief({ ...b, text: '' }) : '', last: z.hashtag, ids: [...new Set([t.first, t.ids[1] || t.first, t.last])] } : null; }).filter(x => x && x.words);
+  }
+  /** What a message to an AI model or an agent goes on from, for the line over the box: { from: the first words of that talk, none where it begins anew, earlier: of how many talks before it a line is told }. Nothing where
+      they never talked @param {any} me @param {number} app @param {any} had */
+  async function goesOn(me, app, had) {
+    const all = await talksOf(me, app, had), [tag] = all.length ? await lastSaid(me, app, had) : [], [p] = tag ? await mench.intents(q, { named: tag }, 'p.id') : [], on = p && all.find(t => t.ids.includes(N(p.id))); if (!all.length) return undefined;
+    const not = await unheard(me, app, all.flatMap(t => t.ids)), [a] = on ? await present(await mench.intents(q, { id: on.first }, CARD)) : []; return { from: a && !a.closed ? brief(a) : undefined, earlier: Math.min(MAY.earlier, all.filter(t => t !== on && !t.ids.some(id => not.has(id))).length) };
   }
   const handlesOf = to => [...new Set((Array.isArray(to) ? to : String(to || '').split('+')).map(h => String(h).replace(/^@/, '').trim()).filter(Boolean).map(h => h.toLowerCase()))];
   /** Which agent wrote each of these answers, where a model answered as one: Map(its number → the agent) @param {number[]} ids @param {any[] | null} [sets] */
@@ -192,8 +227,8 @@ module.exports = ({ after, CARD, GRANTED, goes = null, greet = null, rooms = nul
     // an answer to one message of this chat: a +# line naming it, which the chat shows as a quote above the answer
     let answer = '', said = null;
     const re = String(body.reply || '').replace(/^#/, '');
-    if (/^[A-Za-z0-9]{1,55}$/.test(re)) { [said = null] = await mench.intents(q, { named: re, if: `(p.entity_creator = :me OR ${GRANTED('p', me.id)})`, given: { me: me.id } }, 'p.id, p.hashtag'); if (said) answer = '+#' + said.hashtag; }
-    else if (model && model.agent) answer = (await lastSaid(me, others[0].id)).map(t => '+#' + t).join('\n');
+    if (/^[A-Za-z0-9]{1,55}$/.test(re)) { [said = null] = await mench.intents(q, { named: re, if: `(p.entity_creator = :me OR ${GRANTED('p', me.id)}${model ? ' OR ' + OPEN.replace('$L', ':limits') : ''})`, given: { me: me.id, ...(model ? { limits: LIMITS } : {}) } }, 'p.id, p.hashtag'); if (said) answer = '+#' + said.hashtag; }      // (what an AI model answered may be open to everybody)
+    else if (model && body.anew !== true) answer = (await lastSaid(me, others[0].id)).map(t => '+#' + t).join('\n');      // (anew: its writer begins another talk, and nothing of the last one goes along)
     // in a conversation with agents and with others, whoever of the agents is to answer is named by the message, on a line of its own (apps/3541686.rooms.js). `quiet`: those its writer said no to
     const room = rooms && !group && others.length > 1 ? await rooms.speaks(me, others, words, said) : null, quiet = new Set((Array.isArray(body.quiet) ? body.quiet : []).map(h => String(h).replace(/^@/, '').toLowerCase())); if (room && room.after) answer = '+#' + room.after.hashtag;
     const asked = room ? room.agents.filter(a => a.why !== 'named' && !quiet.has(a.handle.toLowerCase())).map(a => '@' + a.handle) : [];
@@ -208,7 +243,7 @@ module.exports = ({ after, CARD, GRANTED, goes = null, greet = null, rooms = nul
      what its writer pressed away holds until they put it back, and what they added for as long as a talk goes on */
   async function drafted(me, body) {
     const to = handlesOf(body.to), sets = to.length === 1 ? await api.aiSets() : [], face = sets.find(s => String(s.app.handle).toLowerCase() === to[0]); if (!face || !me) return null;
-    const re = String(body.reply || '').replace(/^#/, ''), after = /^[A-Za-z0-9]{1,55}$/.test(re) ? [re] : face.agent ? await lastSaid(me, face.app.id) : [], text = [pub.clean(String(body.text || '')).slice(0, MAY.text).replace(/\s+$/, ''), ...after.map(t => '+#' + t), ';@' + me.handle, ';@' + face.app.handle].filter(Boolean).join('\n');
+    const re = String(body.reply || '').replace(/^#/, ''), after = /^[A-Za-z0-9]{1,55}$/.test(re) ? [re] : body.anew === true ? [] : await lastSaid(me, face.app.id), text = [pub.clean(String(body.text || '')).slice(0, MAY.text).replace(/\s+$/, ''), ...after.map(t => '+#' + t), ';@' + me.handle, ';@' + face.app.handle].filter(Boolean).join('\n');
     if (body.goes || after.length || !goes) return { text };
     const x = (await api.aiPairs(me)).byApp.get(N(face.app.id)), [last] = x ? await mench.intents(q, { with: { c: 'id' }, id: [...x.ids], 'p.entity_creator': me.id }, 'p.id, c.time', 'p.id DESC', 1) : []; if (!last) return { text };
     const ids = [N(last.id), ...(await goes.above(last.id))], off = [...(await goes.away(me, ids)).keys()], adds = Date.now() - new Date(last.time).getTime() < MAY.goesOn ? await goes.added(me, ids) : [], at = new Map((off.length || adds.length ? await mench.entities(q, { id: [...off, ...adds] }, 'id, handle') : []).map(u => [N(u.id), u.handle])), names = l => l.map(id => at.get(id)).filter(Boolean);
@@ -231,5 +266,5 @@ module.exports = ({ after, CARD, GRANTED, goes = null, greet = null, rooms = nul
   const aiVersionIds = async () => (await api.aiSets()).flatMap(s => s.ids.slice(1));
   // what keeps an agent that answers with an AI model it was given from answering this member now, or ''
   const whyNot = (me, id) => ai.agents.whyNot(me, id).catch(() => '');
-  return { conversations, speaks, askedThere, spokenBy, drafted, sendMessage, emailMessage, messageSql, besideSql, sharedOf, messageEntities, messageText, messagesIn, ofItself, apart, connectedTo, whyNot, agentSays, aiThreads, aiPairs, aiPairsSql, aiSets, asksNothing };
+  return { conversations, speaks, askedThere, spokenBy, drafted, sendMessage, emailMessage, messageSql, besideSql, sharedOf, messageEntities, messageText, messagesIn, ofItself, apart, connectedTo, whyNot, agentSays, aiThreads, earlierTalks, goesOn, aiPairs, aiPairsSql, aiSets, asksNothing };
 };

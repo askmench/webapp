@@ -82,6 +82,6 @@ module.exports = ({ q, pub, born, ours = async () => [], tells = async () => new
     const its = await mench.intents(q, { id: to, body: mench.SOME }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator'), may = await tells(them, to), names = its.length ? await pub.lookup(q, its.map(r => r.body), []) : null, at = new Map(its.filter(r => may.has(N(r.id)) || (me && N(r.creator) === N(me.id))).map(r => [N(r.id), { id: N(r.id), tag: r.hashtag, says: saysOf(parse(pub.named(r.body, names))) }]));
     return rows.map(r => { const x = at.get(less.get(r.id)); return !x ? r : rows.some(o => o.id === x.id) ? null : { ...r, ...x }; }).filter(Boolean);
   }
-  return { of, all, tiles, id: async () => (await at$()).rules };
+  return { of, all, tiles, id: async () => (await at$()).rules, any: async id => (await all()).some(r => r.about.includes(N(id))) };      // any: whether a rule is for this entity
 };
 Object.assign(module.exports, { BORN, holds, told, aloneIn });

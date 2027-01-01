@@ -2,28 +2,31 @@
   // The list of conversations, and how it is shown: it stays where it is while a conversation opens beside it, grows as it
   // is scrolled, and can be picked from many at a time. Its tabs are what is pending, done and snoozed, and after them the views the member made (apps/3541686.page.views.js);
   // whatever else narrows it stands under Filters. Arriving at Messages from anywhere else starts it afresh: pending, every conversation, newest first.
-  const NARROW = { space: '', source: '', who: '', date: '', from: '', to: '', kind: '', listing: '', group: '', mark: '', assignee: '' };      // every filter this page knows, while it narrows nothing
+  const NARROW = { space: '', source: '', who: '', date: '', from: '', to: '', kind: '', listing: '', group: '', mark: '', assignee: '', words: '' };      // every filter this page knows, while it narrows nothing
   // What it is narrowed by is a list on Mench, in the order it is offered. One this page does not know is a list of entities somebody placed there, such as the channels guests write by: it goes by its number
   const filters = () => menuChoices('MessagesFilters'), listsIn = () => filters().map(e => e.key).filter(k => /^\d+$/.test(k)), narrow = () => ({ ...NARROW, ...Object.fromEntries(listsIn().map(k => [k, ''])) });
   const byLists = w => listsIn().filter(k => w[k]).map(k => k + ':' + w[k]).join();                 // what is chosen of those, as the server is asked it
-  const chatState = { key: '', bottom: true, files: [], reply: null, only: '', hold: '',
-    state: 'pending', view: 0, ...NARROW, panel: false, pick: false, picked: new Set(), lastPick: '' };      // (only: messages, or actions, alone; hold: the conversation marked unread by hand while it is open, which stays so; view: the number of the view that is open)
-  const chatAfresh = () => { Object.assign(chatState, narrow(), tabAsked(), { panel: false, pick: false, lastPick: '' }); narrowTake('messages', true); chatState.picked.clear(); };      // (but for what its address says)
+  const chatState = { key: '', bottom: true, files: [], reply: null, only: '', hold: '', q: '', found: '',
+    state: 'pending', view: 0, ...NARROW, panel: false, pick: false, picked: new Set(), lastPick: '' };      // (only: messages, or actions, alone; hold: the conversation marked unread by hand while it is open, which stays so; view: the number of the view that is open; q: what somebody looks for; found: the message a conversation was found by, until it was shown there)
+  const chatAfresh = () => { Object.assign(chatState, narrow(), tabAsked(), { q: '', found: '', panel: false, pick: false, lastPick: '' }); narrowTake('messages', true); chatState.picked.clear(); };      // (but for what its address says)
   const ymdOf = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   // the days the date filter covers, in this reader's clock: [from, to], either one '' for no end
   function inRange() {
     const d = new Date(), back = k => ymdOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() - k)), c = chatState.date;
     return c === 'today' ? [back(0), back(0)] : c === 'yesterday' ? [back(1), back(1)] : /^\d+$/.test(c) ? [back(Number(c) - 1), ''] : c === 'between' ? [chatState.from, chatState.to] : ['', ''];
   }
+  /* What somebody looks for is found in every conversation the open tab could hold, whether it is pending, done or snoozed: the list stands in those three parts then, the one of the open tab first. In a view it is looked for in what the
+     view shows. Words that are a filter of the view itself (`words`) are no search */
+  const seeks = () => { const t = chatState.q.trim(); return t.length > 1 || /[^ -~]/.test(t) ? t : ''; }, groupNow = () => chatState.group || (seeks() ? 'state' : ''), wordsNow = () => [chatState.words, seeks()].filter(Boolean).join(' ');
   // what the server is asked for: the filters as they stand, or a view by its number where this page does not know yet what it says, or where it is of something that is gone
   function inboxUrl(before, extra) {
     const [from, to] = inRange(), v = openView(), { space, source, who, state, kind, listing, group, mark, assignee } = chatState;
-    return '/api/inbox?' + new URLSearchParams({ ...(chatState.view && (!v || v.gone) ? { view: chatState.view } : { space, source, who, state, from, to, kind, listing, group, mark, assignee, by: byLists(chatState) }), tz: String(new Date().getTimezoneOffset()), ...(before ? { before } : {}), ...(extra || {}) });
+    return '/api/inbox?' + new URLSearchParams({ ...(chatState.view && (!v || v.gone) ? { view: chatState.view } : { space, source, who, state, from, to, kind, listing, group, mark, assignee, by: byLists(chatState), ...(wordsNow() ? { words: wordsNow() } : {}), ...(seeks() ? { state: 'all', group: groupNow(), first: state } : {}) }), tz: String(new Date().getTimezoneOffset()), ...(before ? { before } : {}), ...(extra || {}) });
   }
   // the filters in use, beyond what the open tab says by itself: a view of the member's own is narrowed as it was made, and any other tab by nothing
-  const inUse = () => { const plain = plainList(); return ['state', ...filters().map(e => e.key).filter(k => k !== 'state')].filter(k => (chatState[k] || '') !== (plain[k] || '') || (k === 'date' && chatState.date === 'between' && (chatState.from !== plain.from || chatState.to !== plain.to))); };
+  const inUse = () => { const plain = plainList(); return ['state', ...filters().map(e => e.key).filter(k => k !== 'state' && k !== 'words')].filter(k => (chatState[k] || '') !== (plain[k] || '') || (k === 'date' && chatState.date === 'between' && (chatState.from !== plain.from || chatState.to !== plain.to))); };
   const inFilters = () => inUse().filter(k => k !== 'group').length;      // (how the list is put in groups leaves nothing out of it)
-  const inSig = () => JSON.stringify([chatState.view, inRange(), byLists(chatState), ...['state', 'space', 'source', 'who', 'kind', 'listing', 'group', 'mark', 'assignee'].map(k => chatState[k])]);
+  const inSig = () => JSON.stringify([chatState.view, inRange(), byLists(chatState), wordsNow(), !!seeks(), ...['state', 'space', 'source', 'who', 'kind', 'listing', 'group', 'mark', 'assignee'].map(k => chatState[k])]);
   // What the list holds, kept while Messages is open so that it can grow, be read again in place, and be drawn again with
   // boxes to pick from: every conversation, page by page (`rows`, by its tag, in the order they came). `base`: the same as the server gave it, before what
   // was changed here since is laid over it (3541686.page.atonce.js).
@@ -52,7 +55,7 @@
       + (t.assigned && t.assigned.name ? '<i class="inm who" title="' + esc(Tx('SayAssignedTo0ikz', "Assigned to {}", t.assigned.name)) + '">' + icon('user') + '<small>' + esc(t.assigned.name.split(' ')[0]) + '</small></i>' : '');
     const face = t.own ? '<span class="chatav' + (who.length > 1 ? ' many' : '') + '">' + who.slice(0, 2).map(u => avatar(u)).join('') + '</span>' : '<span class="chatav insign" title="' + esc(srcSays(t, src)) + '">' + srcFace(t, src, t.kind === 'GuestReviews' ? 'heart' : 'comment') + '</span>';
     const by = (t.own ? last.way === 'out' : last.mine) ? Hx('SayYou0yqt', "You:") + ' ' : (!t.own && last.way === 'out' ? icon('arrow-right') + ' ' : '') + (last.who ? esc(last.who) + ': ' : '') + (t.kind === 'GuestReviews' ? esc(t.title) + ' · ' : '');
-    const newest = t.begun ? '<i class="inbegun">' + Hx('SayNotSentYet0e92', "Not sent yet:") + '</i> ' + esc(t.begun) : t.bare ? Hx('SayNothingWrittenYet', "Nothing written yet") : last.act ? actShort(last.act) : by + esc(last.text || (last.files ? Tx('SayAPhotoOrAVideo', "A photo or a video") : ''));
+    const newest = t.hit ? '<span class="inhit">' + hitSays(t.hit.text) + '</span>' : t.begun ? '<i class="inbegun">' + Hx('SayNotSentYet0e92', "Not sent yet:") + '</i> ' + esc(t.begun) : t.bare ? Hx('SayNothingWrittenYet', "Nothing written yet") : last.act ? actShort(last.act) : by + esc(last.text || (last.files ? Tx('SayAPhotoOrAVideo', "A photo or a video") : ''));
     return '<li class="inrow' + (pick ? ' picking' : '') + (on ? ' picked' : '') + (t.read === false ? ' unread' : '') + '" data-intag="' + esc(t.tag) + '">' + (pick && !t.space ? '<label class="inpick"><input type="checkbox" data-inpick="' + esc(t.tag) + '"' + (on ? ' checked' : '') + ' aria-label="' + Hx('SayPick4m0c', "Pick {}", esc(t.called || t.title)) + '"></label>' : '')
       + '<a href="' + esc(href) + '">' + face + '<span class="chatmid"><b>' + esc(t.called || t.title) + (t.agent ? ' <i class="aitag">' + Hx('SayAgent', "{Agent}") + '</i>' : t.kind === 'ai' ? ' <i class="aitag">' + Hx('SayAI7ibg', "AI") + '</i>' : '') + '</b><small>' + newest + '</small>'
       + (t.listing && chatState.group !== 'listing' ? '<i class="inprop">' + esc(t.listing.name) + '</i>' : '') + (t.space ? '<i class="inprop">' + icon('eye') + ' ' + esc(t.space.name) + '</i>' : '') + (marks ? '<span class="inms">' + marks + '</span>' : '') + '</span><span class="dim chatwhen">' + (t.read === false ? '<i class="indot" aria-label="' + esc(Tx('SayUnread', "Unread")) + '"></i>' : '') + (t.time ? ago(t.time) : '') + '</span></a>'
@@ -61,6 +64,12 @@
   // the button over a thread that says it is done, or pending again
   const inDoneBtn = (tag, isDone) => isDone ? '<button type="button" class="btn small line indoneb" data-indone="' + esc(tag) + '" data-on="0">' + icon('check') + '<span>' + Hx('SayDone', "Done") + '</span><small>' + Hx('SayMarkAsPending', "Mark as pending") + '</small></button>'
     : '<button type="button" class="btn small indoneb" data-indone="' + esc(tag) + '" data-on="1">' + icon('check') + '<span>' + Hx('SayMarkAsDone', "Mark as done") + '</span></button>';
+  // what was found, with the words that were looked for marked where one begins with them
+  function hitSays(text) {
+    const words = wordsNow().toLowerCase().match(/[\p{L}\p{N}]+/gu) || []; let out = '', at = 0;
+    for (const m of text.matchAll(/[\p{L}\p{N}]+/gu)) { const w = m[0].toLowerCase(), k = Math.max(0, ...words.filter(x => (x.length < 3 && /^[ -~]+$/.test(x) ? w === x : w.startsWith(x))).map(x => x.length)); if (k) { out += esc(text.slice(at, m.index)) + '<mark>' + esc(text.slice(m.index, m.index + k)) + '</mark>'; at = m.index + k; } }
+    return out + esc(text.slice(at));
+  }
   // what a group of the list is called
   function inGroupName(g, x) {
     if (g === 'date' && x.key === 'none') return Tx('SayNothingWrittenYet', "Nothing written yet");
@@ -78,7 +87,7 @@
     const sig = inSig(), same = msgSide.sig === sig, was = same && msgSide.base, page = (box && box.threads ? box.threads : []).map(t => Object.assign(asBefore(t, was && was.rows.get(t.tag)), { asked })), now = { sig, asked, box: box && { ...box, asked }, rows: new Map(page.map(t => [t.tag, t])), more: (box && box.more) || '', groups: (box && box.groups) || [] };
     if (was && now.more && was.rows.size) {
       // grouped lists are paged by place, so the pages below are only kept while nothing above them moved
-      const floor = page.length ? Date.parse(page[page.length - 1].time) || 0 : 0, tags = [...was.rows.keys()], keep = chatState.group ? (tags.slice(0, page.length).join() === page.map(t => t.tag).join() ? tags.slice(page.length) : []) : tags.filter(tag => !now.rows.has(tag) && (Date.parse(was.rows.get(tag).time) || 0) < floor);
+      const floor = page.length ? Date.parse(page[page.length - 1].time) || 0 : 0, tags = [...was.rows.keys()], keep = groupNow() ? (tags.slice(0, page.length).join() === page.map(t => t.tag).join() ? tags.slice(page.length) : []) : tags.filter(tag => !now.rows.has(tag) && (Date.parse(was.rows.get(tag).time) || 0) < floor);
       for (const tag of keep) now.rows.set(tag, was.rows.get(tag)); if (keep.length) now.more = was.more;
     }
     if (box && box.spaces && chatState.space && !box.space) chatState.space = '';                      // (a space they are not in any more)
@@ -87,10 +96,10 @@
   }
   // the rows of the list as it stands, in order, [key, html] of each, and each group of a grouped list after its heading. A row that reads the same is made once (madeOnce, 3541686.page.atonce.js): how long ago it was is said by the minute
   function sideRows() {
-    const srcOf = new Map(((msgSide.box && msgSide.box.sources) || []).map(x => [x.handle, x])), out = [], how = [chatState.pick, chatState.group, Math.floor(Date.now() / 60000)].join(); let was = null;
+    const srcOf = new Map(((msgSide.box && msgSide.box.sources) || []).map(x => [x.handle, x])), out = [], how = [chatState.pick, groupNow(), wordsNow(), Math.floor(Date.now() / 60000)].join(); let was = null;
     for (const t of msgSide.rows.values()) {
-      if (chatState.group && t.group !== was) { was = t.group; const g = msgSide.groups.find(y => y.key === was) || { key: was, count: 0 };
-        out.push(['group ' + was, '<li class="ingroup" data-ing="' + esc(was) + '">' + (chatState.pick ? '<label class="inpick"><input type="checkbox" data-ingpick="' + esc(was) + '" aria-label="' + Hx('SayPickEveryConversationIn5oht', "Pick every {conversation} in {}", esc(inGroupName(chatState.group, g))) + '"></label>' : '') + '<span>' + esc(inGroupName(chatState.group, g)) + '</span><b>' + n(g.count) + '</b></li>']); }
+      if (groupNow() && t.group !== was) { was = t.group; const g = msgSide.groups.find(y => y.key === was) || { key: was, count: 0 };
+        out.push(['group ' + was, '<li class="ingroup" data-ing="' + esc(was) + '">' + (chatState.pick ? '<label class="inpick"><input type="checkbox" data-ingpick="' + esc(was) + '" aria-label="' + Hx('SayPickEveryConversationIn5oht', "Pick every {conversation} in {}", esc(inGroupName(groupNow(), g))) + '"></label>' : '') + '<span>' + esc(inGroupName(groupNow(), g)) + '</span><b>' + n(g.count) + '</b></li>']); }
       out.push([t.tag, madeOnce(t, how + chatState.picked.has(t.tag), () => inRow(t, srcOf.get(t.source)))]);
     }
     return out;
@@ -102,7 +111,7 @@
     const v = openView(); if (msgSide.rows.size || msgSide.more) return '<ul class="chats">' + (msgSide.drawn = sideRows()).map(x => x[1]).join('') + '</ul>' + sideEnd();
     return v && v.gone ? empty(Tx('SayWhatThisViewShowsIsNotThereAnyMore', "What this view shows is not there any more"), Tx('SayChangeTheViewOrRemoveIt1257', "Change the view, or remove it."))
       : chatState.source === '~requests' ? fitBox({ on: [[W('MessageRequests'), 'data-chatasks']], all: 'data-chatasks' })
-      : inFilters() ? fitBox({ on: inUse().filter(k => k !== 'group').map(k => [inSaid(k), 'data-inoff="' + k + '"']), all: 'data-inclear' })
+      : seeks() || inFilters() ? fitBox({ words: seeks(), off: 'data-inoff="q"', on: inUse().filter(k => k !== 'group').map(k => [inSaid(k), 'data-inoff="' + k + '"']), all: 'data-inclear' })
       : v ? empty(chatState.state === 'pending' ? Tx('SayNothingIsPendingIn8tii', "Nothing is pending in {}", v.name) : Tx('SayNoConversationMatches', "No {conversation} matches"), Tx('SayWhatBelongsToThisViewComesHereByItself63tb', "What belongs to this view comes here by itself."))
       : chatState.state === 'done' ? empty(Tx('SayNothingDoneYet', "Nothing done yet"), Tx('SayAConversationYouMarkAsDoneIsKeptHere5fzq', "{A conversation} you mark as done is kept here."))
       : chatState.state === 'snoozed' ? empty(Tx('SayNothingIsSnoozed', "Nothing is snoozed"), Tx('SayAConversationYouSnoozeWaitsHereUntilItsTimeC0ioe', "{A conversation} you snooze waits here until its time comes, or until something new happens in it."))
@@ -116,11 +125,11 @@
       who: () => some('who', has.whom, u => [u.handle, u.name, u.count]), mark: () => menu('MessagesShow').map(([v, name]) => [v, name, v ? (has.marks || {})[v] : undefined]), listing: () => some('listing', has.listings, l => [l.handle, l.handle === 'none' ? Tx('SayAboutNoListing', "About no {listing}") : l.name, l.count]),
       kind: () => some('kind', has.kinds, k => [k.kind, k.name, k.count]), assignee: () => some('assignee', has.assignees, a => [a.handle, a.name, a.count]), date: () => menu('MessagesDates'), group: () => menu('MessagesGroupBy') };
     const listOf = k => { const x = (has.lists || []).find(l => l.key === k); return x ? [['', Tx('SayAny', "Any")], ...x.choices.map(c => [c.handle, c.name, c.count])] : null; };
-    return filters().map(e => ({ key: e.key, name: e.name, list: of[e.key] ? of[e.key]() : listOf(e.key) }));
+    return filters().map(e => (e.key === 'words' ? { key: 'words', name: e.name, typed: true } : { key: e.key, name: e.name, list: of[e.key] ? of[e.key]() : listOf(e.key) }));
   }
   // the filters as they are chosen from, over the list and in the window of a view. `now`: what is chosen
   const inDay = (d, says, now) => '<input class="field" type="date" name="' + d + '" data-infilter="' + d + '" value="' + esc(now[d]) + '" aria-label="' + says + '">';
-  const inFields = (choices, now) => choices.filter(x => x.list).map(({ key: k, name, list }) => '<label><span>' + esc(name) + '</span><select class="field" name="' + k + '" data-infilter="' + k + '">'
+  const inFields = (choices, now) => choices.filter(x => x.list || x.typed).map(({ key: k, name, list }) => !list ? '<label><span>' + esc(name) + '</span><input class="field" type="search" name="words" maxlength="' + longest('CharactersInASearchOfMessages') + '" placeholder="' + Hx('SayWhateverSomebodyWrote', "Whatever somebody wrote") + '" value="' + esc(now.words) + '" autocomplete="off"></label>' : '<label><span>' + esc(name) + '</span><select class="field" name="' + k + '" data-infilter="' + k + '">'
       + list.map(([v, says, count]) => '<option value="' + esc(v) + '"' + (v === (now[k] || '') ? ' selected' : '') + '>' + esc(says) + (count === undefined ? '' : ' (' + n(count) + ')') + '</option>').join('') + '</select></label>'
       + (k !== 'date' ? '' : '<span class="inbetween"' + (now.date === 'between' ? '' : ' hidden') + '>' + inDay('from', Hx('SayFrom', "From"), now) + inDay('to', Hx('SayTo', "To"), now) + '</span>')).join('');
   // What the list can be narrowed by as it is open: whom they are with, the kinds of the member's own, then each connection, with how many there are of what is open; the one chosen stays. (How they stand is what the open tab says; a view may be opened on another)
@@ -136,12 +145,12 @@
   // Above the list: the filters, picking many at once, and what is chosen, each a chip that is pressed to let it go
   function sideTools() {
     const box = msgSide.box || {}, asks = chatState.source === '~requests';
-    const asksBar = (!box.requests || chatState.view || inFilters()) && !asks ? '' : '<button type="button" class="chatasks" data-chatasks aria-pressed="' + asks + '">' + pic('MessageRequests', 'comment') + '<span>' + (asks ? Hx('SayBackToYourMessages', "Back to your {messages}") : esc(W('MessageRequests'))) + '</span>' + (asks ? '' : '<b>' + box.requests + '</b>') + '</button>';
+    const asksBar = (!box.requests || chatState.view || inFilters() || seeks()) && !asks ? '' : '<button type="button" class="chatasks" data-chatasks aria-pressed="' + asks + '">' + pic('MessageRequests', 'comment') + '<span>' + (asks ? Hx('SayBackToYourMessages', "Back to your {messages}") : esc(W('MessageRequests'))) + '</span>' + (asks ? '' : '<b>' + box.requests + '</b>') + '</button>';
     if (asks) return asksBar;
-    const choices = inOffers(), used = inUse(), f = used.length, said = k => inSaid(k, choices);
-    const chips = !f ? '' : '<div class="inchips">' + used.map(k => '<button type="button" class="pfchip on" data-inoff="' + k + '" aria-label="' + esc(Tx('SayLetGoOf7tta', "Let go of {}", said(k))) + '"><span>' + esc(said(k)) + '</span>' + icon('times') + '</button>').join('') + (f > 1 ? '<button type="button" class="pfchip clear" data-inclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '')
-      + '<span class="hint">' + (box.matching === 1 ? Hx('Say1Conversation755y', "1 {conversation}") : Hx('SayConversations5hwy', "{} {conversations}", n(box.matching || 0))) + '</span></div>';
-    const panel = !chatState.panel ? '' : '<div class="inpanel">' + inFields(choices, chatState) + (f ? '<button type="button" class="btn line small" data-viewnew="now">' + icon('plus') + '<span>' + Hx('SayKeepAsAView', "Keep as a view") + '</span></button>' : '') + '</div>';
+    const choices = inOffers(), used = inUse(), f = used.length, said = k => inSaid(k, choices), looks = seeks(), keeps = '<button type="button" class="btn line small" data-viewnew="now">' + icon('plus') + '<span>' + Hx('SayKeepAsAView', "Keep as a view") + '</span></button>';
+    const chips = !f && !looks ? '' : '<div class="inchips">' + used.map(k => '<button type="button" class="pfchip on" data-inoff="' + k + '" aria-label="' + esc(Tx('SayLetGoOf7tta', "Let go of {}", said(k))) + '"><span>' + esc(said(k)) + '</span>' + icon('times') + '</button>').join('') + (f > 1 ? '<button type="button" class="pfchip clear" data-inclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '')
+      + '<span class="hint">' + (box.matching === 1 ? Hx('Say1Conversation755y', "1 {conversation}") : Hx('SayConversations5hwy', "{} {conversations}", n(box.matching || 0))) + '</span>' + (looks && box.matching ? keeps : '') + '</div>';
+    const panel = !chatState.panel ? '' : '<div class="inpanel">' + inFields(choices.filter(x => x.list), chatState) + (f && !looks ? keeps : '') + '</div>';
     const picked = chatState.picked.size, pickBar = !chatState.pick ? '' : '<div class="inpickbar" role="toolbar" aria-label="' + esc(W('MessagesPicked')) + '"><b>' + (picked === 1 ? Hx('Say1Picked4kns', "1 picked") : Hx('SayPicked1c8t', "{} picked", n(picked))) + '</b>'
       + (box.matching > picked ? '<button type="button" class="btn line small" data-inpickall>' + Hx('SayPickAll55ma', "Pick all {}", n(box.matching)) + '</button>' : '')
       + (picked ? menuChoices('MessagesPicked').filter(e => (e.key !== 'done' || chatState.state !== 'done') && (e.key !== 'pending' || chatState.state !== 'pending')).map(e => e.key === 'snooze'
@@ -149,7 +158,8 @@
           : '<button type="button" class="btn small' + (e.key === 'done' ? '' : ' line') + '" ' + (e.key === 'done' ? 'data-inmark="1"' : e.key === 'pending' ? 'data-inmark="0"' : 'data-inmany="' + e.key + '"') + '>' + coverIcon(e.cover, 'check') + '<span>' + esc(e.name) + '</span></button>').join('')
         + '<button type="button" class="btn line small" data-inunpick>' + Hx('SayClear', "Clear") + '</button>' : '') + '</div>';
     return '<div class="intools"><button type="button" class="btn line small" data-inpanel aria-expanded="' + !!chatState.panel + '">' + icon('filter') + '<span>' + Hx('SayFilters', "Filters") + '</span>' + (f ? '<b class="inbadge">' + f + '</b>' : '') + '</button>'
-      + '<button type="button" class="btn line small" data-inpickmode aria-pressed="' + !!chatState.pick + '" title="' + Hx('SaySelect', "Select") + '" aria-label="' + Hx('SaySelect', "Select") + '">' + icon('square-check') + '</button></div>'
+      + '<button type="button" class="btn line small" data-inpickmode aria-pressed="' + !!chatState.pick + '" title="' + Hx('SaySelect', "Select") + '" aria-label="' + Hx('SaySelect', "Select") + '">' + icon('square-check') + '</button>'
+      + (!filters().some(e => e.key === 'words') ? '' : '<div class="tfind">' + icon('search') + '<input type="search" id="infind" class="field" maxlength="' + longest('CharactersInASearchOfMessages') + '" placeholder="' + esc(W('Search')) + '" aria-label="' + Hx('SaySearchYourMessages', "Search your {messages}") + '" value="' + esc(chatState.q) + '" autocomplete="off"></div>') + '</div>'
       + (box.waiting ? '<p class="hint inwait">' + icon('clock-rotate-left') + ' ' + Hx('SayReadingWhichListingsGenieIsOnForTheirConvers05uu', "Reading which {listings} {Genie} is on for: their {conversations} show here once it is read.") + '</p>' : '')
       + panel + chips + pickBar + asksBar;
   }
@@ -177,11 +187,11 @@
   // the row of the open conversation is marked: said beside the rows and not in them, so that opening another draws neither of the two again
   const rowMark = () => { for (const a of document.querySelectorAll('#main .mside .inlist li > a[href]')) if (a.getAttribute('href') === msgSide.at) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); };
   // the tools above it, and the tabs over them both, where they say something else now
-  function toolsInto(top) { const html = sideTools(); if (top.said !== html) top.innerHTML = top.said = html; tabsInto(); }
+  function toolsInto(top) { const html = sideTools(); if (top.said !== html) { top.said = html; drawIn(top, html); } tabsInto(); }      // (drawn where it differs: whoever types what they look for goes on typing)
   // The list drawn again where it stands, from what it holds. Scrolled down, the row at the top of the column stays there, whatever came or went above it
   function sideDraw(tools, force) {      // force: the tools too, even where a box among them is being used (a choice was just made in it)
     const side = document.querySelector('#main .mside'), into = side && side.querySelector('.inlist'); if (!into) return;
-    if (tools) { const top = side.querySelector('.intop'); if (top && (force || !top.contains(document.activeElement))) toolsInto(top); else tabsInto(); }
+    if (tools) { const top = side.querySelector('.intop'); if (top && (force || !top.contains(document.activeElement) || document.activeElement.id === 'infind')) toolsInto(top); else tabsInto(); }
     let key = '', at = 0; const box = side.getBoundingClientRect();
     if (side.scrollTop > 8) for (const li of into.querySelectorAll('li[data-intag]')) { const r = li.getBoundingClientRect(); if (r.bottom > box.top + 4) { key = li.dataset.intag; at = r.top; break; } }
     if ((msgSide.rows.size || msgSide.more) && into.querySelector('ul.chats')) rowsInto(into, sideRows()); else { const html = sideList(); if (into.said !== html || msgSide.rows.size) { into.innerHTML = into.said = html; rowsSaid(into.querySelectorAll('ul.chats > li'), msgSide.drawn || []); } } rowMark();
@@ -210,7 +220,7 @@
   // what stands beside the list while no conversation is open
   const msgNone = () => '<div class="mnone">' + icon('comment') + '<b>' + Hx('SayYourConversations', "Your {conversations}") + '</b><span class="dim">' + Hx('SayOpenOneToSeeAllThatPassedBetweenYouWhatWasSa7kg3', "Open one to see all that passed between you: what was said, and what was done. A lock beside {a message} or an action says who can read it, and an eye who looked at it and when.") + '</span></div>';
   // The filters stand in its address (page/narrow.js), beside the tab or the view it says: each beyond what the open tab says by itself. One that is a list of entities goes by its number
-  const inNarrows = () => NARROWS.has('messages') || narrows('messages', { in: chatState, redraw: msgRedraw, keys: Object.fromEntries(['state', ...Object.keys(NARROW), ...listsIn()].map(k => [k, { typed: false, base: () => (chatState.view && !openView() ? undefined : plainList()[k] || ''), ...(k === 'state' ? { when: () => !!chatState.view } : {}) }])) });
+  const inNarrows = () => NARROWS.has('messages') || narrows('messages', { in: chatState, redraw: msgRedraw, keys: { q: {}, ...Object.fromEntries(['state', ...Object.keys(NARROW), ...listsIn()].map(k => [k, { typed: false, base: () => (chatState.view && !openView() ? undefined : plainList()[k] || ''), ...(k === 'state' ? { when: () => !!chatState.view } : {}) }])) } });
   // Messages: every conversation in one list, the open one beside it. /messages lists what is pending, ?tab= what is done or snoozed and ?view= a view the member made; /messages/@Ana+@Bo is the
   // conversation with @Ana and @Bo, and /messages/Hashtag one a connection brought in.
   views.messages = async arg => {
