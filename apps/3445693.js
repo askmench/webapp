@@ -60,7 +60,7 @@ module.exports = ({ INTERACTION_FIELD, LEGEND, LIMITS, SECRET_FIELDS, api, beat,
     const args = [], put = v => '$' + args.push(v), where = [], on = {}, missing = [];
     const SLOTS = `num_nonnulls(c.entity_in, c.entity_out, c.intent_in, c.intent_out)`, privates = [...SECRET_FIELDS, ...await privateFields()];
     // values no list shows (see hiddenValue), and the words of a limited intent and of its links: never matched, never shown here
-    const HIDDEN = (of = put(privates)) => `((c.entity_type = ${Number(social.TYPE.follow)} AND coalesce(c.value, '') !~ '^@[0-9]+$') OR c.entity_type = ANY(${of}::bigint[]) OR (c.entity_in = ANY(${of}::bigint[]) AND c.entity_out IS NOT NULL) OR ${MARK('c.value')} OR (c.entity_type = ${LISTED} AND c.entity_out = ANY(${put(privates)}::bigint[])) OR EXISTS (SELECT 1 FROM mench.active_links lim WHERE lim.intent_in = coalesce(c.intent_in, c.intent_out) AND lim.entity_type = ANY(${put(LIMITS)}::bigint[])))`;
+    const HIDDEN = (of = put(privates)) => `((c.entity_type = ${Number(social.TYPE.follow)} AND coalesce(c.value, '') !~ '^@[0-9]+$') OR c.entity_type = ANY(${of}::bigint[]) OR (c.entity_in = ANY(${of}::bigint[]) AND c.entity_out IS NOT NULL) OR ${MARK('c.value')} OR (c.entity_type = ${LISTED} AND c.entity_out = ANY(${put(privates)}::bigint[])) OR EXISTS (SELECT 1 FROM mench.active_links lim WHERE lim.intent_in IN (c.intent_in, c.intent_out) AND lim.entity_type = ANY(${put(LIMITS)}::bigint[])))`;
 
     // 1. what was asked for
     const kinds = new Map(typeTree.kinds.map(k => [k.key, k])), kind = asked('kind');

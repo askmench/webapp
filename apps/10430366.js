@@ -10,6 +10,8 @@
      the asker's    their own: for whatever they ask, or for what is asked of whatever it names
    What anybody else wrote is what they say, and holds for nobody but them, and for whoever took it on (apps/7704290.taken.js): then it holds for them as their own, and for a project as the project's. So no stranger leads somebody else's AI model by a rule.
 
+   One that gives way to another intent, as whoever may decide that said (apps/3904406.tied.js, gone), is told by the words of that one, for whom and what it holds itself.
+
    An answer is told them above everything else it is told, those from above first (apps/7723776.context.js), and only what everybody who reads the answer may read, but for the asker's own. One that is long, or many, is cut at what Mench says (MOST). */
 'use strict';
 const mench = require('../interactions'), { made } = require('../memory'), spaces = require('../spaces'), limits = require('../limits'), oneByOne = require('../onebyone');
@@ -38,7 +40,7 @@ const told = rules => (rules.length ? skill('KeepTheRulesThatAlwaysHold', { rule
 // a rule in one piece: its first line, and under it what more it says
 const saysOf = x => { const more = [x.when, x.how].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(), t = x.name + (more ? (/[.!?:]$/.test(x.name) ? ' ' : ': ') + more : ''); return t.length > MOST.each ? t.slice(0, MOST.each).replace(/\s+\S*$/, '') + ' …' : t; };
 
-module.exports = ({ q, pub, born, ours = async () => [], tells = async () => new Set(), taken = async () => [] }) => {      // ours: whoever runs Mench, and the site itself; tells(them, ids): which of these everybody who reads the answer may read (readers.js); taken(who): what these people and projects took on (apps/7704290.taken.js)
+module.exports = ({ q, pub, born, ours = async () => [], tells = async () => new Set(), taken = async () => [], gone = async () => new Map() }) => {      // gone(): which intents give way, and to which; ours: whoever runs Mench, and the site itself; tells(them, ids): which of these everybody who reads the answer may read (readers.js); taken(who): what these people and projects took on (apps/7704290.taken.js)
   const at$ = () => made('the entity of the rules', async () => { const ids = await born.idsOf(q, [BORN, HOME]); return { rules: N(ids[BORN.toLowerCase()]) || 0, home: N(ids[HOME.toLowerCase()]) || 0 }; });
   // the intents that reference one of these by itself, on a line of its own, in the order they were written: [{ id, version, tag, creator, says, name, more, about, kept, kind }]
   async function of$(kinds) {
@@ -72,7 +74,13 @@ module.exports = ({ q, pub, born, ours = async () => [], tells = async () => new
     const rows = every.map(r => (took.has(r.id) ? { ...r, took: took.get(r.id) } : r)).filter(r => !only || r.about.includes(N(only)) || r.kept.includes(N(only)) || (r.took || []).includes(N(only))); if (!rows.length) return [];
     const at = { me: me ? N(me.id) : 0, home, agents: new Set(agent ? [agent.id, ...(agent.from || [])].map(N) : []), by: new Set(((agent && agent.by) || []).map(N)), wrote: agent && agent.wrote, of: new Set(names.map(N)), asked, opens: new Map([...new Set([...stand.opens, ...stand.runs])].map(id => [id, new Set(spaces.runners(p, id))])), ours: new Set((await ours()).map(N)), isSpace };
     const held = rows.map(r => ({ id: r.id, tag: r.tag, says: r.says, level: holds(r, at), mine: !!me && r.creator === N(me.id) })).filter(r => r.level >= 0), may = held.some(r => !r.mine) ? await tells(them, held.filter(r => !r.mine).map(r => r.id)) : new Set();
-    return held.filter(r => r.mine || may.has(r.id)).sort((a, b) => a.level - b.level || a.id - b.id).slice(0, MOST.rules).map(({ mine, ...r }) => r);
+    return instead(held.filter(r => r.mine || may.has(r.id)).sort((a, b) => a.level - b.level || a.id - b.id).slice(0, MOST.rules).map(({ mine, ...r }) => r), me, them);
+  }
+  // those that give way, each by the words of the one that holds in its place: once, where that is a rule that holds here as well, and as before for whoever may not read it
+  async function instead(rows, me, them) {
+    const less = await gone(), to = [...new Set(rows.filter(r => less.has(r.id)).map(r => less.get(r.id)))]; if (!to.length) return rows;
+    const its = await mench.intents(q, { id: to, body: mench.SOME }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator'), may = await tells(them, to), names = its.length ? await pub.lookup(q, its.map(r => r.body), []) : null, at = new Map(its.filter(r => may.has(N(r.id)) || (me && N(r.creator) === N(me.id))).map(r => [N(r.id), { id: N(r.id), tag: r.hashtag, says: saysOf(parse(pub.named(r.body, names))) }]));
+    return rows.map(r => { const x = at.get(less.get(r.id)); return !x ? r : rows.some(o => o.id === x.id) ? null : { ...r, ...x }; }).filter(Boolean);
   }
   return { of, all, tiles, id: async () => (await at$()).rules };
 };

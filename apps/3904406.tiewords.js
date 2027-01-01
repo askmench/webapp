@@ -65,4 +65,10 @@ const pick = (v, most) => { const n = N((/\d+/.exec(String(v || '')) || [])[0]);
 /** a list in questions no longer than so many characters, and no more than so many at once @template T @param {T[]} list @param {(x: T) => number} long @param {{ chars: number, most: number }} how @returns {T[][]} */
 function parts(list, long, { chars, most }) { const out = /** @type {any[][]} */ ([]); let now = /** @type {any[]} */ ([]), n = 0; for (const x of list) { const l = long(x); if (now.length && (n + l > chars || now.length >= most)) { out.push(now); now = []; n = 0; } now.push(x); n += l; } return now.length ? [...out, now] : out; }
 
-module.exports = { GAP, letters, open, wordsOf, common, start, gather, gathered, naming, words, doing, thing, asked, pairs, pick, parts };
+/** words in one line, and no more than so many characters of them @param {any} v @param {number} most */
+const line = (v, most) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, most);
+/** the first line of an intent that says something, and does not only reference @param {any} body */
+const titleOf = body => line(String(body || '').split('\n').find(l => l.trim() && !/^[^\w]{0,2}[@#]\w+/.test(l.trim())) || '', 200);
+/** the words of an intent, without the lines that only reference something @param {any} body @param {number} most */
+const plain = (body, most) => line(String(body || '').split('\n').filter(l => !/^\s*[^\w\s]{0,2}[@#]\w+(\s+(\S+|"[^"]*"))?\s*$/.test(l)).join(' '), most);
+module.exports = { GAP, line, titleOf, plain, letters, open, wordsOf, common, start, gather, gathered, naming, words, doing, thing, asked, pairs, pick, parts };

@@ -21,6 +21,9 @@ test('what an answer left to them waits in one line with all of it, and goes wit
   const its = [{ hashtag: 'PayIt', title: 'Pay it', left: { kind: 'step' } }], r = await make({ lefts: async () => [{ kind: 'left', answer: 2, name: 'Luna', at: now, its }, { kind: 'left', answer: 98, name: 'Luna', at: now, its }] }).of({}, { id: 1 });
   assert.deepStrictEqual(r.waits.filter(x => x.kind === 'left'), [{ kind: 'left', answer: { id: 2, hashtag: 'T2', title: 'Two hours' }, name: 'Luna', at: now, its }]);
 });
+test('two that cannot both hold wait for the one that does', async () => {
+  const line = { kind: 'holds', link: 7, why: 'Four o\'clock, or three', at: now, two: [{ hashtag: 'Four' }, { hashtag: 'Three' }] }; assert.deepStrictEqual((await make({ clashes: async () => [line] }).of({}, { id: 1 })).waits.filter(x => x.kind === 'holds'), [line]);
+});
 test('one that cannot be read leaves the others standing, and nobody else is told', async () => {
   logged = []; const r = await make({ acts: { waiting: async () => { throw new Error('the connection is gone'); } } }).of({}, { id: 1 });
   assert.ok(r.waits.length === 4 && r.now.length === 2 && /could not be read: the connection is gone/.test(logged[0]));
