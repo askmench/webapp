@@ -1,0 +1,21 @@
+# https://mench.com/@5700030 Render
+# After every push to main, what main holds goes live with what others push within a quarter of an hour: the site runs the branch `live`, and that is moved up to main (tools/live.js).
+# What cannot wait is put live by hand: git push origin origin/main:live. What Mench is, in full: https://mench.com/about
+name: live
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+concurrency:
+  group: live          # (one waits for its time and takes whatever main holds then; of those that come meanwhile GitHub keeps the newest)
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - run: node tools/live.js
+        env:
+          GH_TOKEN: ${{ github.token }}

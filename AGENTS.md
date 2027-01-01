@@ -74,7 +74,7 @@ files leads its text, `https://mench.com/@Handle.md`. `layout.test.js` takes no 
 | `web/` | What is sent as it is: `index.html`, `styles.css` (the styles every page shares; an app's own are `apps/<id>.css`), the fallback icons, pictures. |
 | `engine/mench.js` | The grammar of `#` and `@` references, with no dependencies: which words of a text are references, and the form it is stored in. |
 | `db/` | The schema (`schema.sql`), the interactions a test's Mench begins with (`first.sql`), what keeps a database to it at each start (`keep.js`), and what Mench weighs and whether its caches are right (`measure.js`). |
-| `tools/` | `words.js` wraps the texts the site writes (`#GiveATextOfTheSiteItsEntity`). `guide.js` prints the rules and the ways of working from mench.com. `test.js` runs every check there is before a push, and `pushed.js` waits for GitHub's after it. `trial.js` finds which of the changes a loop proposed to the code pass every test (`.github/workflows/trial.yml`). `names.js` reads which names a program declares and which it says, for the tests that hold one to the other (`names.test.js`, `page/bring.test.js`). `appid.js` renames an app's files when its entity was merged into another (`node tools/appid.js <old id> <new id>`). `suffixes.js` brings the extension's list of shared endings (co.uk, myshopify.com) up to date: run it before a new version of the extension. `interactions.js` finds a question or a write still said in SQL that the root's `interactions.js` can say, and says it (`node tools/interactions.js --write`). `standin.js` reads, for a test that stands in for the database, what it is asked and what is written. `begin.js` fills an empty database from the file of the app Fork, before a host starts the server (`render.yaml`). `proof.js` changes ten things on a new Mench and waits for the site to follow, and `newcustomer.js` has somebody new join one, connect a made-up Guesty (`guesty.js`) and open every page (both after every push whose tests pass, `.github/workflows/proof.yml`). `restore.js` opens the locked copy of a night, checks it, and writes it into an empty database. `connector.js` says whether a text that describes a connector can work, and how it is understood. |
+| `tools/` | `words.js` wraps the texts the site writes (`#GiveATextOfTheSiteItsEntity`). `guide.js` prints the rules and the ways of working from mench.com. `test.js` runs every check there is before a push, and `pushed.js` waits for GitHub's after it. `live.js` puts what was pushed live, together (`.github/workflows/live.yml`). `trial.js` finds which of the changes a loop proposed to the code pass every test (`.github/workflows/trial.yml`). `names.js` reads which names a program declares and which it says, for the tests that hold one to the other (`names.test.js`, `page/bring.test.js`). `appid.js` renames an app's files when its entity was merged into another (`node tools/appid.js <old id> <new id>`). `suffixes.js` brings the extension's list of shared endings (co.uk, myshopify.com) up to date: run it before a new version of the extension. `interactions.js` finds a question or a write still said in SQL that the root's `interactions.js` can say, and says it (`node tools/interactions.js --write`). `standin.js` reads, for a test that stands in for the database, what it is asked and what is written. `begin.js` fills an empty database from the file of the app Fork, before a host starts the server (`render.yaml`). `proof.js` changes ten things on a new Mench and waits for the site to follow, and `newcustomer.js` has somebody new join one, connect a made-up Guesty (`guesty.js`) and open every page (both after every push whose tests pass, `.github/workflows/proof.yml`). `restore.js` opens the locked copy of a night, checks it, and writes it into an empty database. `connector.js` says whether a text that describes a connector can work, and how it is understood. |
 | `docs/` | What no app owns: `files.md` (what each shared file is), `interactions.md` (how entities, intents and links are written, read and changed), `ai.md` (what an AI model is asked, told and allowed), `site.md` (what every page of a site shares), `connector.md` (a connector described from its first line to its last, for an app that does not exist). |
 | `types.d.ts`, `jsconfig.json` | The shapes of Mench for type notes, and what `npm run types` checks. |
 | `*.test.js` | A test lies beside the file it tests. `npm test` runs every one. |
@@ -138,7 +138,7 @@ follows is only which rules there are, so that you know what to look for:
 ```bash
 npm install
 npm test                 # all that is checked: every *.test.js, that no text is written bare (tools/words.js), and the type notes (npm run types)
-npm run pushed           # right after a push to main: waits about five minutes for what GitHub's checks say of it, and says what failed and why
+npm run pushed           # right after a push to main: waits for what GitHub's checks say of it, and says what failed and why (the tests take five minutes, the second check until it is live)
 ```
 
 Name a scratch database in `MENCH_TEST_PG` for `npm test`: about seventy tests write on one, and without it they are only tried in part. Two of them, with a space between, take less time.
@@ -153,7 +153,9 @@ live database.
 
 ## Pushing
 
-- **`main` is production.** A push to `main` is built and deployed at once, and the site restarts.
+- **What is on `main` is live within a quarter of an hour.** The host builds the branch `live`, and GitHub moves that up to `main` after a push, fifteen minutes after it last did at the earliest (`tools/live.js`): so what many push
+  goes live together and the site restarts once for all of it, and in a quiet hour a push goes live at once. What cannot wait, a repair of what is broken, is put live by hand: `git push origin origin/main:live`. Nothing but a
+  commit of `main` is ever pushed to `live`. (Which branch is built is said on Render, under Settings, Build & Deploy. While `main` stands there, each push goes live by itself.)
 - **Several people and agents push to `main` every day.** Fetch and rebase on `origin/main` right before pushing, and
   run the tests again after the rebase.
 - Say in the commit what changed for someone who uses the site, and who asked for it and when. A commit an AI wrote
@@ -161,7 +163,7 @@ live database.
   (one of those under https://mench.com/@ClaudeChats) and `Mench-Step: 11257699`. That is the number of the step and never its hashtag: everybody reads the code, and not the list.
   A comment says what the code does and why, and never who asked or on which day (`layout.test.js`).
 - A loop on Mench reads the code every night, and puts what it changed live by itself once every test passes (`apps/3904406.md`, The code check). Its merges name it.
-- After the push, wait for GitHub's checks (`npm run pushed`). After the deploy, read the start of the server's log for errors, and open what you changed.
+- After the push, wait for GitHub's checks (`npm run pushed`). Once it is live, read the start of the server's log for errors, and open what you changed. Which build the site runs says `x-build`, a header of https://mench.com/healthz.
 
 ## What you do on mench.com for somebody
 

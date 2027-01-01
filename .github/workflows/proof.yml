@@ -20,7 +20,7 @@ jobs:
   proof:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     services:
       postgres:
         image: postgres:18          # as the live site's
@@ -41,14 +41,15 @@ jobs:
           node-version: 26          # the version the live site runs on
           cache: npm
       - run: npm ci
-      - name: load what mench.com gives out, once it runs this code      # (the first lines of the file say of which build it is; after three minutes the one that is there is taken)
+      - name: load what mench.com gives out, once it runs this code      # (what is pushed goes live together, live.yml: twenty minutes are waited for it, and then the one that is there is taken)
         run: |
-          for i in $(seq 1 18); do curl -fsS https://mench.com/fork.sql 2>/dev/null | head -c 2000 | grep -q "from build ${COMMIT:0:7}" && break; sleep 10; done
+          holds() { [ -n "$1" ] && git fetch -q --depth=200 origin main && git merge-base --is-ancestor "$COMMIT" "$1"; }          # (whether that build has this push in it)
+          for i in $(seq 1 80); do holds "$(curl -fsSI https://mench.com/healthz 2>/dev/null | tr -d '\r' | sed -n 's/^x-build: //p')" && break; sleep 15; done
           curl -fsS --retry 5 --retry-all-errors --retry-delay 10 -o /tmp/genie.sql "https://mench.com/fork.sql?site=TalkToGenieAI" -o /tmp/mench.sql https://mench.com/fork.sql
           sed -n '1,5p' /tmp/mench.sql
           # Where somebody pushed again meanwhile, mench.com runs that code, and what it gives out is in words this one may not know yet. So what is tried then is the code it runs
           BUILD=$(head -c 2000 /tmp/mench.sql | grep -o 'from build [0-9a-f]*' | cut -d' ' -f3 || true)
-          if [ -n "$BUILD" ] && [ "$BUILD" != "${COMMIT:0:7}" ] && git fetch -q --depth=100 origin main && git merge-base --is-ancestor "$COMMIT" "$BUILD"; then
+          if [ "$BUILD" != "${COMMIT:0:7}" ] && holds "$BUILD"; then
             git checkout -q "$BUILD"; npm ci --silent; echo "mench.com runs $BUILD by now, which holds this push too: that one is tried"
           fi
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f /tmp/mench.sql > /dev/null

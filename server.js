@@ -3808,7 +3808,7 @@ const serve = async (req, res) => {
     // page it answered meanwhile took seconds, up to seventeen. With Render's health check on this address, the server
     // before it answers until then. Five minutes at the most, so a start that stumbles never keeps a deploy waiting, nor
     // a server down.
-    if (url === '/healthz') { const up = !pool || !!state.warm || Date.now() - STARTED > 300000; res.writeHead(up ? 200 : 503, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); return res.end(up ? 'ok' : 'starting'); }
+    if (url === '/healthz') { const up = !pool || !!state.warm || Date.now() - STARTED > 300000; res.writeHead(up ? 200 : 503, { 'content-type': 'text/plain', 'cache-control': 'no-store', 'x-build': BUILD, 'x-branch': encodeURI(process.env.RENDER_GIT_BRANCH || '') }); return res.end(up ? 'ok' : 'starting'); }
     const asset = /\.(js|css|png|svg|jpe?g|webp|gif|ico|mp4|webm|woff2?)$/i.test(url);
     if (!asset || url === '/words.js') await fresh();                              // a page or an answer, or the words of one: first see whether Mench has moved
     // what an open page asks every few seconds: the pulse, the mark of what the server remembers of Mench's names
