@@ -6,7 +6,7 @@
 
      asked for     a connection to an app with no connector stands, with what was typed locked on it (3900164.js, keep). The app that was asked for first is next, some at a time (@ConnectorsBuiltAtOnce), so many a day
                    (@ConnectorsBuiltADay)
-     being built   @ConnectorBuilding leads to the app: since when, who writes, for the how-manieth time it was begun, and the text as far as it stands, so that a server that restarts goes on with it. In rounds, so many
+     being built   @ConnectorBuilding leads to the app: since when, who writes, for the how-manieth time it was begun, and the text as far as it stands, so that a server that restarts goes on with it. One server at a time has an app (6172865.claims.js): while one takes over from the other, two are alive. In rounds, so many
                    at the most (@RoundsOfAConnector), for so many dollars at the most (@DollarsAConnectorMayCost):
                      it is written     by Claude Code where somebody who may approve connectors has it connected (7964246.js), which leaves it on a branch of its own; else by an AI model of whoever asked, on their own key,
                                        that looks up what the maker of the app wrote for programs; or, where they have none, by one of whoever lets theirs do that for others (@BuildAppsForOthers, in AI Settings). They are told by the skills #WriteDownHowAnAppIsAsked and #PutAConnectorRight
@@ -23,7 +23,7 @@ const mench = require('../interactions'), Mench = require('../engine/mench.js'),
 const listOrder = require('../listorder'), M = require('./3900164.pmsmodel'), Said = require('./3900164.said'), Proof = require('./3900164.proof'), { without } = require('./3900164.trial');
 const { INCLUDE, REMOVAL, NEXT, CHOOSE } = require('../ids'), given = require('../given');
 const Sx = require('../say');
-const N = Number, FILE = 'connector.md', LONGEST = 9000, SHOWN = 2, REST = 3600000, SETTLES = 60000;      // the file a run writes, how many letters of it are read, how many descriptions it is shown, how long Claude Code is left alone after it took nothing, and how long a new server lets the one before it finish
+const N = Number, FILE = 'connector.md', LONGEST = 9000, SHOWN = 2, REST = 3600000;      // the file a run writes, how many letters of it are read, how many descriptions it is shown, and how long Claude Code is left alone after it took nothing
 const MOST = require('../numbers')({ day: 'ConnectorsBuiltADay', once: 'ConnectorsBuiltAtOnce', minutes: 'MinutesAConnectorIsBuilt', rounds: 'RoundsOfAConnector', dollars: 'DollarsAConnectorMayCost', again: 'TimesAConnectorIsBegunAgain' });
 const skill = require('../skills').reads({ WriteDownHowAnAppIsAsked: { needs: 'app, handle, letters', may: 'about, need, branch, file, minutes', both: true,
   lists: { parts: 'part, says', kinds: 'kind, holds, takes', fields: 'field, holds', keys: 'key, holds, typed?', examples: 'example' } },
@@ -67,8 +67,8 @@ const told = (d, app, not, nameOf) => [Proof.asks(app, not), Sx('SayWithAYesTheK
      brief(w), nameOf(d)               what whoever writes is told of Mench; what an entity is called today
      ask({ title, says, options }), picked(me, tag)      a task for whoever approves connectors: its hashtag; and what somebody chose in it: true for the first, false for the second, null for neither
      tell(x)                           whoever asked is told: { app, how: 'built' | 'failed' | 'key', why, conns, lists: how many it brings in } */
-module.exports = ({ standing, wanted, today, put, drop, take, say, proven, tryOut, publish, counts = async () => true, finish, code, model, brief, nameOf = async () => b => b, ask, picked, tell = async () => {}, changed = () => {}, pause = ms => new Promise(r => setTimeout(r, ms)), log = () => {}, now = Date.now }) => {
-  const jobs = new Map(), born$ = now(); let rests = 0;      // jobs: the apps that are being built right now, by this server: { stage, round, since }. rests: until when Claude Code is not asked: it did not take the last one
+module.exports = ({ standing, wanted, today, put, drop, take, say, proven, tryOut, publish, counts = async () => true, finish, code, model, brief, nameOf = async () => b => b, ask, picked, tell = async () => {}, changed = () => {}, claim = { take: async () => true, free: async () => true }, pause = ms => new Promise(r => setTimeout(r, ms)), log = () => {}, now = Date.now }) => {
+  const jobs = new Map(); let rests = 0;      // jobs: the apps that are being built right now, by this server: { stage, round, since }. rests: until when Claude Code is not asked: it did not take the last one
   const at = (job, stage) => { if (job.stage !== stage) { job.stage = stage; job.at = now(); changed(); } };
   // how one stands, of what its link says: who writes and for the how-manieth time, or what it waits for, then the text
   const kept = b => { const [first = '', second = '', third = '', ...rest] = b ? b.lines : []; return b && b.state === 'building' ? { by: first, times: N(second) || 1, watch: third, text: rest.join('\n') } : b && b.state === 'look' ? { waits: first, why: second, tag: third, text: rest.join('\n') } : { why: first }; };
@@ -135,10 +135,12 @@ module.exports = ({ standing, wanted, today, put, drop, take, say, proven, tryOu
     if (held) { const task = await ask({ title: Sx('SaySendKeysForTo050b', "Send keys for {} to {}?", w.app.name, held.not.join(', ')), says: told(held.d, w.app.name, held.not, await nameOf(held.d)), options: [Sx('SayYesSendThemThere2v84', "Yes, send them there"), Sx('SayNo', "No")] }); if (task) return waits(w, b, '#' + task, held.not.join(', '), held.text); lost = Proof.asks(w.app.name, held.not); }
     return over(lost || Sx('SayNothingCameBack7c8g', "Nothing came back."));
   }
-  function start(w, was, conn = null) {
+  /* A build begins, and goes on by itself: false where another server has that app. fresh(): how the app stands once it is this one's, or null where the other finished it meanwhile */
+  async function start(w, fresh, conn = null) {
+    const key = 'connector ' + w.app.id; if (!(await claim.take(key))) return false; let was = null; try { was = await fresh(); } finally { if (was === null) await claim.free(key); } if (was === null) return false;
     const job = { stage: conn || kept(was).text ? 'try' : 'read', round: 1, since: now(), at: now() }; jobs.set(w.app.id, job); log('[pms] the connector for @' + w.app.handle + ' is being built' + (was ? ', from where it stood' : '')); changed();
     const work = build(w, job, was, conn).catch(async e => { log('[pms] the connector for @' + w.app.handle + ' stopped on an error: ' + line(e && e.message, 200)); const b = (await standing().catch(() => new Map())).get(w.app.id); return failed(w, b, Sx('SaySomethingWentWrongHereWhileItWasBeingConnect58lx', "Something went wrong here while it was being connected.")).catch(() => 'failed'); })
-      .finally(() => { if (jobs.get(w.app.id) === job) jobs.delete(w.app.id); changed(); setTimeout(() => { turn().catch(() => {}); }, 1000).unref?.(); }); job.work = work; return work;
+      .finally(async () => { jobs.delete(w.app.id); await claim.free(key); changed(); setTimeout(() => { turn().catch(() => {}); }, 1000).unref?.(); }); job.work = work; return true;
   }
   /** One look at what was asked for: what can be begun is begun, and goes on by itself. Gives what it began, in a few words */
   let looking = null; const turn = () => (looking = looking || look().finally(() => { looking = null; }));
@@ -147,10 +149,10 @@ module.exports = ({ standing, wanted, today, put, drop, take, say, proven, tryOu
     for (const w of want) {
       const b = all.get(w.app.id), h = kept(b), newer = b && w.conns.some(c => c.typed > b.since + 999);
       if (jobs.has(w.app.id) || (b && b.state === 'look' && (h.waits === 'signin' || h.waits[0] === '#' || !newer)) || (b && b.state === 'failed' && !newer)) continue;
-      if (b && b.state === 'building' && now() - born$ < SETTLES) continue;      // (the server before this one may still be at it)
       if (jobs.size >= MOST.once) break; if (!b) { if (begun === null) begun = await today(); if (begun >= MOST.day) break; }
       if (!h.text && !/^code /.test(h.by || '') && !(await model.who(w)) && !(now() >= rests && (await code.ready()))) continue;      // nobody can write it yet: it is begun once somebody can
-      if (!b) begun++; start(w, b); said.push(Sx('SayBeingBuilt66oc', "{}: being built", w.app.name));
+      const same = async () => { const x = (await standing()).get(w.app.id); return (x || {}).link === (b || {}).link && (await wanted()).some(o => o.app.id === w.app.id) ? x : null; };
+      if (!(await start(w, same))) continue; if (!b) begun++; said.push(Sx('SayBeingBuilt66oc', "{}: being built", w.app.name));
     }
     return said.join('; ');
   }
@@ -173,13 +175,13 @@ module.exports = ({ standing, wanted, today, put, drop, take, say, proven, tryOu
   /** somebody who asked for an app that could not be built has it tried again */
   async function again(id) { const b = (await standing()).get(N(id)); if (b && b.state === 'failed') { await drop(b); changed(); } turn().catch(() => {}); return !!b; }
   /** Somebody signed in to an app whose connector was never tried: it is now, with their sign-in. false where there is nothing to try, and what it holds is brought in at once */
-  async function signedIn(app, conn) { const b = (await standing()).get(app.id); if (!b || b.state !== 'look' || kept(b).waits !== 'signin' || jobs.has(app.id)) return false; start({ app, conns: [conn] }, b, conn); return true; }
+  async function signedIn(app, conn) { const b = (await standing()).get(app.id); if (!b || b.state !== 'look' || kept(b).waits !== 'signin' || jobs.has(app.id)) return false; return start({ app, conns: [conn] }, async () => b, conn); }
   /** What somebody who may approve connectors chose in the task about an address: what came of it, for the page. null for any other intent */
   async function decide(me, tag) {
     const is = '#' + String(tag).replace(/^#/, '').toLowerCase(), b = [...(await standing()).values()].find(x => x.state === 'look' && x.lines[0].toLowerCase() === is), yes = b ? await picked(me, tag) : null; if (yes === null) return null;
     log('[pms] member ' + me.id + ' said ' + (yes ? 'yes' : 'no') + ' to ' + is + ', about where the keys to @' + b.app.handle + ' go'); const w = (await wanted()).find(x => x.app.id === b.app.id) || { app: b.app, conns: [] };
     if (!yes) { await failed(w, b, Sx('SaySomebodySaidNoToTheAddressItsKeysWouldGoTo9xj9', "Somebody said no to the address its keys would go to.")); return { app: b.app, decision: 'left' }; }
-    await proven.yes(b.app, kept(b).why, me); start(w, await put(b.app, 'look', ['key', '', '', kept(b).text], b)); return { app: b.app, decision: 'used' };
+    await proven.yes(b.app, kept(b).why, me); await start(w, () => put(b.app, 'look', ['key', '', '', kept(b).text], b)); return { app: b.app, decision: 'used' };
   }
   return { turn, again, signedIn, decide, stands, whoWould, jobs, kept, idle: async () => { while (jobs.size || looking) { await looking; for (const j of [...jobs.values()]) await j.work; await new Promise(r => setImmediate(r)); } } };
 };
