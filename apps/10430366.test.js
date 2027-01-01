@@ -66,5 +66,15 @@ const rule = (creator, about = [], kept = []) => ({ creator, about, kept });
     const of = t => all.find(r => r.tag === t); assert.deepStrictEqual(of('PaidMonthly').of, [{ handle: 'PayoutMonitor', name: 'PayoutMonitor' }]); assert.ok(of('Sneaky').shared && !of('NoMoney').shared && of('Farsi').mine); assert.deepStrictEqual([of('NoPets').in, of('NoPets').home], [['Club'], { handle: 'Club', name: 'The Club' }]);
     assert.ok(!(await rules.tiles({ id: STRANGER })).some(r => ['NoPets', 'Farsi'].includes(r.tag)), 'what is kept to others is not listed'); assert.deepStrictEqual(await rules.tiles(null), []);
   });
+  await test('one that is kept from them is not listed, though whoever wrote it runs Mench, or a project of theirs that it names', async () => {
+    intents.push({ id: 9, hashtag: 'Whispered', body: body('Never let Cy order', '@' + RULES, '@' + CLUB, ';@' + STRANGER), creator: BO }, { id: 10, hashtag: 'NotForCy', body: body('Ask Cy first', '@' + RULES, '@' + MENCH, ',@' + CY), creator: ME });
+    links.push({ id: 108, type: MENTION, entity_in: RULES, intent_in: 9 }, { id: 109, type: MENTION, entity_in: RULES, intent_in: 10 }, { id: 203, type: ONLY, entity_in: STRANGER, intent_in: 9 }, { id: 204, type: 43514, entity_in: CY, intent_in: 10 });
+    const asked = [], mine = Rules({ q, ours: async () => [ME], tells: async (them, ids) => { asked.push([them, ids]); return new Set(ids.filter(id => (id === 9 ? them.who.includes(STRANGER) : id === 10 ? !them.who.includes(CY) : true))); }, born: { idsOf: async () => ({ rulesthatareskills: RULES, mench: MENCH }) }, pub: { lookup: async () => new Map(), named: x => x } });
+    const see = async who => (await mine.tiles({ id: who })).map(r => r.tag);
+    try {
+      assert.deepStrictEqual(await see(CY), ['PaidMonthly', 'Sneaky', 'Farsi', 'NoPets', 'NoMoney', 'PlainWords'], 'the others are'); assert.deepStrictEqual(asked, [[{ who: [CY] }, [10, 9, 7, 5, 3, 2, 1]]], 'asked once, and of what others wrote');
+      assert.ok((await see(BO)).includes('Whispered'), 'whoever wrote it has it'); assert.ok((await see(BO)).includes('NotForCy'), 'and who is not left out has the other');
+    } finally { intents.splice(-2); links.splice(-4); }
+  });
   console.log('rules: ' + passed + ' passed');
 })();
