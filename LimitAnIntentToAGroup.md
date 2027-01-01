@@ -9,5 +9,6 @@ Put one of these marks in front of a name, and your intent opens only to some. T
 - @ViewedAll only people who read all of them
 - @UnviewedAny nobody who read any of them
 - @UnviewedAll nobody who read all of them
+The first four say who, the last four say when. Where you use both, both have to fit. An intent that says only who must not read it, or only when, opens to every other member, and to nobody who is not signed in, who may be the very person you leave out.
 
 #LimitAnIntentToAGroup

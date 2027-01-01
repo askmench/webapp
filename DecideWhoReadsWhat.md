@@ -24,12 +24,13 @@ Put one of these marks in front of a name, and your intent opens only to some. T
 - @ViewedAll only people who read all of them
 - @UnviewedAny nobody who read any of them
 - @UnviewedAll nobody who read all of them
+The first four say who, the last four say when. Where you use both, both have to fit. An intent that says only who must not read it, or only when, opens to every other member, and to nobody who is not signed in, who may be the very person you leave out.
 
 #LimitAnIntentToAGroup
 
 ## Know who can open a limited intent
 
-Its writer, the people it names, and the members of a group it names. Nobody else reads its words, except an administrator of the site and whoever they gave that action, who can open any intent. Its hashtag is made at random, so its name tells nothing. Two marks let one more person in:
+Its writer, the people it names, and the members of a group it names. Where it says only who must not read it, that is every other member. Nobody else reads its words, except an administrator of the site and whoever they gave that action, who can open any intent. Its hashtag is made at random, so its name tells nothing. Two marks let one more person in:
 - @AdminEntity whoever runs the intent: they manage it, and read it whatever its limits say, even in a group that it leaves out
 - @EntityInclude whoever does its work
 

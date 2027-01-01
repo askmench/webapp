@@ -477,8 +477,8 @@ A plain # leads on to an intent, and a plain @ names an entity. One character in
 - **Report Entity** (@ReportEntity): A member reported an entity to the moderators, written with ?@. Hidden.
 - **Includes All** (@IncludesAll): Limit: only members under every entity named with :@ can read the intent.
 - **Includes Any** (@IncludesAny): Limit: only members under at least one of the entities named with ;@ can read the intent. Naming yourself makes it private.
-- **Excludes All** (@ExcludesAll): Limit: nobody who is under all the entities named with .@ can read the intent. Its writer still can, and so can whoever it names with _@.
-- **Excludes Any** (@ExcludesAny): Limit: nobody under any of the entities named with ,@ can read the intent. Its writer still can, and so can whoever it names with _@.
+- **Excludes All** (@ExcludesAll): Limit: nobody who is under all the entities named with .@ can read the intent. Its writer still can, and so can whoever it names with _@. Alone, it opens an intent to every other member.
+- **Excludes Any** (@ExcludesAny): Limit: nobody under any of the entities named with ,@ can read the intent. Its writer still can, and so can whoever it names with _@. Alone, it opens an intent to every other member.
 - **Entity Include** (@EntityInclude): An intent names an entity with +@ to add them to it, as a task adds the people it is given to: they set its status, check its steps and track time on it, and read it whatever its limits, unless one of them leaves them out. They do not rewrite it. On a step of a form it says what the answer is added to: the number given there is written as said of that entity.
 - **Entity Exclude** (@EntityExclude)
 - **Entity Notify** (@EntityNotify): An intent names an entity with *@ so that they are notified about it.
@@ -520,12 +520,13 @@ Put one of these marks in front of a name, and your intent opens only to some. T
 - @ViewedAll only people who read all of them
 - @UnviewedAny nobody who read any of them
 - @UnviewedAll nobody who read all of them
+The first four say who, the last four say when. Where you use both, both have to fit. An intent that says only who must not read it, or only when, opens to every other member, and to nobody who is not signed in, who may be the very person you leave out.
 
 #LimitAnIntentToAGroup
 
 ##### Know who can open a limited intent
 
-Its writer, the people it names, and the members of a group it names. Nobody else reads its words, except an administrator of the site and whoever they gave that action, who can open any intent. Its hashtag is made at random, so its name tells nothing. Two marks let one more person in:
+Its writer, the people it names, and the members of a group it names. Where it says only who must not read it, that is every other member. Nobody else reads its words, except an administrator of the site and whoever they gave that action, who can open any intent. Its hashtag is made at random, so its name tells nothing. Two marks let one more person in:
 - @AdminEntity whoever runs the intent: they manage it, and read it whatever its limits say, even in a group that it leaves out
 - @EntityInclude whoever does its work
 

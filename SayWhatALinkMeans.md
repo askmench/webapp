@@ -24,8 +24,8 @@ A plain # leads on to an intent, and a plain @ names an entity. One character in
 - **Report Entity** (@ReportEntity): A member reported an entity to the moderators, written with ?@. Hidden.
 - **Includes All** (@IncludesAll): Limit: only members under every entity named with :@ can read the intent.
 - **Includes Any** (@IncludesAny): Limit: only members under at least one of the entities named with ;@ can read the intent. Naming yourself makes it private.
-- **Excludes All** (@ExcludesAll): Limit: nobody who is under all the entities named with .@ can read the intent. Its writer still can, and so can whoever it names with _@.
-- **Excludes Any** (@ExcludesAny): Limit: nobody under any of the entities named with ,@ can read the intent. Its writer still can, and so can whoever it names with _@.
+- **Excludes All** (@ExcludesAll): Limit: nobody who is under all the entities named with .@ can read the intent. Its writer still can, and so can whoever it names with _@. Alone, it opens an intent to every other member.
+- **Excludes Any** (@ExcludesAny): Limit: nobody under any of the entities named with ,@ can read the intent. Its writer still can, and so can whoever it names with _@. Alone, it opens an intent to every other member.
 - **Entity Include** (@EntityInclude): An intent names an entity with +@ to add them to it, as a task adds the people it is given to: they set its status, check its steps and track time on it, and read it whatever its limits, unless one of them leaves them out. They do not rewrite it. On a step of a form it says what the answer is added to: the number given there is written as said of that entity.
 - **Entity Exclude** (@EntityExclude)
 - **Entity Notify** (@EntityNotify): An intent names an entity with *@ so that they are notified about it.
