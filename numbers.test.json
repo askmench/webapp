@@ -603,7 +603,7 @@
  "CharactersOfAStepToldToTheNext": 6000,
  "LargestPictureToAnAIModelInMB": 15,
  "LargestQuestionToAnAIModelInMB": 24,
- "AIFeatures": {"PostHashtagSuggestion": 60, "PostReferenceSuggestion": 85, "GenieGuestReplies": 85},
+ "AIFeatures": {"PostHashtagSuggestion": 60, "PostReferenceSuggestion": 85, "GenieGuestReplies": 85, "BuildAppsForOthers": 90},
  "IdeasFoundOnAPage": 12,
  "NamesFoundOnAPage": 16,
  "CharactersReadOfAPage": 30000,

@@ -11,6 +11,8 @@
 //                             (apps/44403.ai.js, readDraft)
 //   @GenieGuestReplies        a feature: a guest's message about a property Genie is on for is read, matched to a skill of
 //                             the space and answered in a draft (apps/7704294.js)
+//   @BuildAppsForOthers       a feature: an app somebody connects first, who has connected no AI model of their own, is looked up by a model of this member, on their key
+//                             (apps/3900164.builds.js)
 //   @DefaultAI                the member's default AI (below)
 //
 // Default AI: "Auto is something that automatically routes to certain models based on logic. Default is something that, when it's
@@ -49,12 +51,13 @@ const { INCLUDE, BLOCK } = require('../ids');
 const skill = require('../skills').reads({ SuggestAHashtagThatSaysWhatANoteIsFor: { needs: 'words', holds: ['"intent"', '"hashtag"'], both: true } });      // what a model is told, as Mench has it
 const N = Number;
 
-// `writes`: asked by the New window, as its writer writes
-const FEATURES = [{ handle: 'PostHashtagSuggestion', writes: 'hashtag' }, { handle: 'PostReferenceSuggestion', writes: 'refs' }, { handle: 'GenieGuestReplies' }];
+// `writes`: asked by the New window, as its writer writes. `looks`: done by a model that looks things up on the web, and what it may cost at the most each time is one of these numbers
+const COSTS = require('../numbers')({ app: 'DollarsAConnectorMayCost' });
+const FEATURES = [{ handle: 'PostHashtagSuggestion', writes: 'hashtag' }, { handle: 'PostReferenceSuggestion', writes: 'refs' }, { handle: 'GenieGuestReplies' }, { handle: 'BuildAppsForOthers', looks: 'app' }];
 // How good a model each needs, in percent of the best its member connected: the value of the link that places it in @AIFeatures. With none there, what a usual intent needs
 const GOOD = require('../numbers').choices('AIFeatures'), USUAL = require('../numbers')({ share: 'PercentOfTheBestForAUsualIntent' });
 // each, by the handle it was born with: what the code looks them up by
-const BORN = { list: 'aifeatures', auto: 'auto', dflt: 'defaultai', hashtag: 'posthashtagsuggestion', refs: 'postreferencesuggestion', genie: 'genieguestreplies' };
+const BORN = { list: 'aifeatures', auto: 'auto', dflt: 'defaultai', hashtag: 'posthashtagsuggestion', refs: 'postreferencesuggestion', genie: 'genieguestreplies', builds: 'buildappsforothers' };
 
 /* Who does a feature for a member. Fixed rules, no AI:
      chosen     the entity the feature last named for them (an id), or 0 where it is off
@@ -115,9 +118,10 @@ const askTag = words => skill.both('SuggestAHashtagThatSaysWhatANoteIsFor', { wo
      connections(me)         the member's connections: [{ id, app, ... }]
      versions(app)           an app's versions as Mench lists them: [{ id, handle, name, model }]
      auto(me, share)         who @Auto's rules would choose for work that needs a model this good, as a share of the best: { app, h, name, cost } or null (apps/3467924.js)
+     looks(me)               who of their models looks things up for them: { name, cost } or null (apps/3467924.js, lookerOf)
      did(me, ids)            what each of these features did for the member in the last 30 days: Map(id → { times, cost, last }) (apps/3467924.js)
      REMOVAL, Say, Refuse       the type that takes an interaction back, and the two refusals */
-const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = async () => null, did = async () => new Map(), REMOVAL, Say, Refuse }) => {
+const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = async () => null, looks = async () => null, did = async () => new Map(), REMOVAL, Say, Refuse }) => {
   const ids = () => idsOf(q, Object.values(BORN));
   const shareOf = born => (GOOD.of(String(born || '')) || USUAL.share) / 100;
   // what the member chose for each feature: feature id → the entity it last named for them
@@ -158,6 +162,8 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
   }
   // whether a member turned a feature off by hand: then not even a question of their own is answered through it (apps/3467924.js, feature)
   async function isOff(me, born) { const feature = (await ids())[born]; return !!me && !!feature && (await mench.links(q, { entity_type: BLOCK, entity_in: feature, entity_out: me.id, alone: true }, '1', '', 1)).length > 0; }
+  // who turned a feature on, whoever did first first: by their own hand alone, for it is their key that pays
+  async function onFor(born) { const feature = (await ids())[born]; return feature ? (await mench.links(q, { entity_type: INCLUDE, entity_in: feature, entity_out: mench.SOME, num: mench.SOME, alone: true, if: 'l.entity_creator = l.entity_out' }, 'l.entity_out AS id', 'l.id')).map(r => N(r.id)) : []; }
   // what AI Settings shows: the list, its features with what the member chose for each, and who can do them
   async function shown(me) {
     const at = await ids(); if (!me || !at[BORN.list]) return null;
@@ -166,16 +172,16 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
     const mine = new Map(Object.entries(BORN).map(([k, b]) => [at[b], k])), feats = listed.filter(u => FEATURES.some(f => at[f.handle.toLowerCase()] === N(u.id)));      // only what the code can do is offered: an entity placed under the list by hand does nothing yet
     const conns = await connectedOf(me), vmap = versionMap(conns), chosen = await chosenBy(me, feats.map(u => N(u.id)));
     const dflt = await defaultOf(me, conns), dfltId = dflt && dflt.how === 'chosen' ? (dflt.version || dflt.app.id) : 0, du = await named(at[BORN.dflt]), of = u => FEATURES.find(x => at[x.handle.toLowerCase()] === N(u.id));
-    const shares = [...new Set(feats.map(u => shareOf(of(u).handle)))], [done, ...picks] = await Promise.all([did(me, feats.map(u => N(u.id))).catch(() => new Map()), ...shares.map(w => conns.length ? auto(me, w).catch(() => null) : null)]), autos = new Map(shares.map((w, i) => [w, picks[i]]));
+    const shares = [...new Set(feats.filter(u => !of(u).looks).map(u => shareOf(of(u).handle)))], [done, seer, ...picks] = await Promise.all([did(me, feats.map(u => N(u.id))).catch(() => new Map()), conns.length && feats.some(u => of(u).looks) ? looks(me).catch(() => null) : null, ...shares.map(w => conns.length ? auto(me, w).catch(() => null) : null)]), autos = new Map(shares.map((w, i) => [w, picks[i]]));
     return { list: await named(at[BORN.list]), connected: conns.length,
       // Default AI: its own name and description, what the member chose ('' where it is the app they connected first), and who it is now
       default: du ? { handle: du.handle, name: du.name || du.handle, cover: du.cover, about: du.about, to: dflt && dflt.how === 'chosen' ? dflt.handle : '', now: dflt ? { handle: dflt.handle, name: dflt.name, app: dflt.app.handle, first: dflt.how === 'first' } : null } : null,
       features: feats.map(u => {
-        const pick = chosen.get(N(u.id)) || 0, a = autos.get(shareOf(of(u).handle));
+        const pick = chosen.get(N(u.id)) || 0, a = of(u).looks ? seer : autos.get(shareOf(of(u).handle));
         const d = doer({ chosen: pick, dfltId: at[BORN.dflt] || 0, dflt: dfltId, connected: conns.map(c => ({ app: c.app.id, conn: c.conn })), versions: vmap });
         // `to`: '' is @Auto, which a feature is turned on with; else the handle of who they chose
         const to = !d || d.how === 'auto' ? '' : d.how === 'default' ? du.handle : d.version ? vmap.get(d.version).handle : conns.find(c => c.app.id === d.app).app.handle;
-        return { handle: u.handle, name: u.name || u.handle, cover: u.cover, about: u.about, key: mine.get(N(u.id)) || '', on: !!d, to, good: Math.round(shareOf(of(u).handle) * 100), auto: a ? { name: a.name, cost: a.cost } : null, did: done.get(N(u.id)) || null };
+        return { handle: u.handle, name: u.name || u.handle, cover: u.cover, about: u.about, key: mine.get(N(u.id)) || '', on: !!d, to, good: Math.round(shareOf(of(u).handle) * 100), auto: a ? { name: a.name, cost: a.cost } : null, most: of(u).looks ? COSTS[of(u).looks] : undefined, did: done.get(N(u.id)) || null };
       }),
       // who can be chosen: each connected app and its versions, the app connected first (their default) first
       choices: [...conns].sort((a, b) => (dflt && b.app.id === dflt.app.id ? 1 : 0) - (dflt && a.app.id === dflt.app.id ? 1 : 0) || a.conn - b.conn).map(c => ({ app: { handle: c.app.handle, name: c.app.name, cover: c.app.cover || '' }, versions: c.versions.map(v => ({ handle: v.handle, name: v.name })) })) };
@@ -235,7 +241,7 @@ const featuresOf = ({ q, idsOf, write, add, apps, connections, versions, auto = 
   }
   // who can be chosen: each connected app and its versions, as AI Settings lists them
   const choices = async me => { const s = await shown(me).catch(() => null); return s ? s.choices : []; };
-  return { doerOf, writing, defaultOf, isOff, shown, set, offered, resolve, choiceId, choices };
+  return { doerOf, writing, defaultOf, isOff, onFor, shown, set, offered, resolve, choiceId, choices };
 };
 
 module.exports = Object.assign(featuresOf, { BORN, FEATURES, askTag, doer, defaultPick, tagOf, suggestionOf });

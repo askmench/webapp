@@ -70,5 +70,11 @@ waiting.push(['off until turned on; turned on with nobody chosen it is given to 
   await part.set({ id: 7 }, me, { feature: 'NoteHashtagSuggestion', to: '' }); assert.deepStrictEqual([links.map(l => [l.type, l.num]), await part.isOff(me, F.BORN.hashtag)], [[[4230, 77]], false], 'turned on again, the Block is gone');
   assert.deepStrictEqual((await part.offered()).map(f => f.name), ['Hashtag', 'Entities', 'Genie Guest Replies'], 'what is said to whoever connects their first AI app');
 }]);
+waiting.push(['who builds apps for others is whoever turned that on by their own hand, the first of them first', async () => {
+  const at = { aifeatures: 1, auto: 77, buildappsforothers: 6 }, it = F({ q: async sql => (/l\.entity_in = \$1 AND l\.entity_type = 4230/.test(sql) ? [{ id: 6, handle: 'BuildAppsForOthers', name: 'Build New Apps for Others' }] : []), idsOf: async () => at, apps: async () => [{ id: 10, handle: 'Claude', name: 'Claude', service: {} }], connections: async () => [{ id: 50, app: 10 }], versions: async () => [], auto: async () => ({ name: 'Small', cost: 0.0002 }), looks: async () => ({ name: 'Claude Opus', cost: 0.4 }) });
+  const [f] = (await it.shown({ id: 1 })).features; assert.deepStrictEqual([f.on, f.auto.name, f.most], [false, 'Claude Opus', 3], 'who would look it up, and the most it may cost');
+  const asked = [], part = F({ q: async (sql, a) => { asked.push([sql, a]); return [{ id: '9' }, { id: '12' }]; }, idsOf: async (q, of) => Object.fromEntries(of.filter(h => h === 'buildappsforothers').map(h => [h, 6])) });
+  assert.deepStrictEqual(await part.onFor(F.BORN.builds), [9, 12]); assert.ok(asked.length === 1 && /l\.entity_creator = l\.entity_out/.test(asked[0][0]) && /ORDER BY l\.id/.test(asked[0][0]), 'nobody offers the key of somebody else: ' + asked[0][0]); assert.deepStrictEqual(await part.onFor('nothing'), []);
+}]);
 (async () => { for (const [name, fn] of waiting) { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } }
 if (!process.exitCode) console.log('aifeatures: ' + passed + ' tests passed'); })();

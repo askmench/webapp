@@ -9,7 +9,7 @@
      being built   @ConnectorBuilding leads to the app: since when, who writes, for the how-manieth time it was begun, and the text as far as it stands, so that a server that restarts goes on with it. In rounds, so many
                    at the most (@RoundsOfAConnector), for so many dollars at the most (@DollarsAConnectorMayCost):
                      it is written     by Claude Code where somebody who may approve connectors has it connected (7964246.js), which leaves it on a branch of its own; else by an AI model of whoever asked, on their own key,
-                                       that looks up what the maker of the app wrote for programs. They are told by the skills #WriteDownHowAnAppIsAsked and #PutAConnectorRight
+                                       that looks up what the maker of the app wrote for programs; or, where they have none, by one of whoever lets theirs do that for others (@BuildAppsForOthers, in AI Settings). They are told by the skills #WriteDownHowAnAppIsAsked and #PutAConnectorRight
                      it is understood  every name in it has to be one a description is made of (`take`). What is published is what was understood of it, said again, and no other word of whoever wrote it
                      it is proven      whose address a key would go to (3900164.proof.js)
                      it is tried       with the key of whoever asked, by the server (3900164.trial.js). What does not work goes back to be put right; what never works is left out
@@ -63,7 +63,7 @@ const told = (d, app, not, nameOf) => [Proof.asks(app, not), Sx('SayWithAYesTheK
      publish(app, d, was)              its hashtag; counts(app, tag): whether it is what this app is asked by from then on
      finish(app)                       everybody who waits is connected with what they typed: [{ conn, how }], how: 'connected', 'signin', 'key' or 'lacks'
      code { ready, fire, read }        Claude Code: whether somebody connected it; a run is started: { watch }; what the file on that branch says, '' while there is none
-     model { who, write }              who(w): the AI model of somebody who asked that looks things up, or null; write(who, x): { text, cost } or { error }
+     model { who, write }              who(w): the AI model of somebody who asked that looks things up, or of whoever lets theirs (`by`), or null; write(who, x): { text, cost } or { error }
      brief(w), nameOf(d)               what whoever writes is told of Mench; what an entity is called today
      ask({ title, says, options }), picked(me, tag)      a task for whoever approves connectors: its hashtag; and what somebody chose in it: true for the first, false for the second, null for neither
      tell(x)                           whoever asked is told: { app, how: 'built' | 'failed' | 'key', why, conns, lists: how many it brings in } */
@@ -84,10 +84,10 @@ module.exports = ({ standing, wanted, today, put, drop, take, say, proven, tryOu
   }
   // What whoever writes hands over: { text, cost }, or { error }. `right`: what has to be put right, and the text it is about
   async function written(w, job, b, right) {
-    const who = await model.who(w), byCode = (!who || !right) && now() >= rests && (await code.ready()), words = { app: w.app.name, letters: LONGEST };
+    const who = await model.who(w), briefed = async more => ({ ...(await brief(w)), ...(who && who.by && !more.branch ? { need: '' } : {}) }), byCode = (!who || !right) && now() >= rests && (await code.ready()), words = { app: w.app.name, letters: LONGEST };
     if (!byCode && !who) return { error: Sx('SayNoAIModelThatLooksThingsUpIsConnected15ml', "No {AI model} that looks things up is connected.") };
     // (what may stand in a text is told again only where something in it may not)
-    const told$ = async more => skill.both('PutAConnectorRight', { ...words, ...(right.wrong ? await brief(w) : {}), text: right.text, fared: (right.says || []).join('\n'), names: (right.wrong || []).join('\n'), hosts: (right.hosts || []).join(', '), web: !!right.web, ...more }), first = async more => skill.both('WriteDownHowAnAppIsAsked', { ...words, handle: w.app.born, about: line(w.app.about, 600), ...(await brief(w)), ...more });
+    const told$ = async more => skill.both('PutAConnectorRight', { ...words, ...(right.wrong ? await briefed(more) : {}), text: right.text, fared: (right.says || []).join('\n'), names: (right.wrong || []).join('\n'), hosts: (right.hosts || []).join(', '), web: !!right.web, ...more }), first = async more => skill.both('WriteDownHowAnAppIsAsked', { ...words, handle: w.app.born, about: line(w.app.about, 600), ...(await briefed(more)), ...more });      // (what somebody typed of what they need goes to no AI model of another member)
     if (byCode) {
       const branch = branchOf(w.app.handle, now()), more = { branch, file: FILE, minutes: MOST.minutes }, x = right ? await told$({ ...more, web: true }) : await first(more); let run;
       try { run = await code.fire(x.system + '\n\n' + x.text); } catch (e) { if (await code.ready()) rests = now() + REST; log('[pms] Claude Code did not take the connector for @' + w.app.handle + ': ' + line(e && e.message, 160)); return who ? written(w, job, b, right) : { error: line(e && e.message, 200) }; }
@@ -156,10 +156,10 @@ module.exports = ({ standing, wanted, today, put, drop, take, say, proven, tryOu
   }
   // whether anybody can write it: Claude Code, or an AI model of somebody who asked
   const someone = async conns => (now() >= rests && (await code.ready())) || !!(await model.who({ conns }));
-  /** Who would build an app for somebody, before they ask: { code: true }, { name: that of their AI model, most: what it may cost them, in dollars }, or null where nobody could @param {any} me */
-  const whoWould = async me => ((await code.ready()) ? { code: true } : (x => (x ? { name: x.name, most: MOST.dollars } : null))(await model.who({ conns: [{ creator: me.id }] })));
+  /** Who would build an app for somebody, before they ask: { code: true }, { name: that of the AI model, most: what it may cost, in dollars, by: whose it is, where it is not their own }, or null where nobody could @param {any} me */
+  const whoWould = async me => ((await code.ready()) ? { code: true } : (x => (x ? { name: x.name, most: MOST.dollars, ...(x.by ? { by: x.by } : {}) } : null))(await model.who({ conns: [{ creator: me.id }] })));
   /** How the connector of each of these apps stands that has none, or was never tried: Map(its number → { state, stage, round, since, why, task }), for whoever waits for it. list: { id, conns: their connections to it that wait }; may: they
-      may approve connectors. state: 'queued' (`full`: as many as one day takes were begun today), 'ai' (nobody who asked has an AI model that could write it), 'building', 'key' (another key is waited for), 'look' (a yes about its address is) or 'failed' */
+      may approve connectors. state: 'queued' (`full`: as many as one day takes were begun today), 'ai' (nobody who asked has an AI model that could write it, and nobody lets theirs), 'building', 'key' (another key is waited for), 'look' (a yes about its address is) or 'failed' */
   async function stands(list, may) {
     const all = list.length ? await standing() : new Map(), out = new Map(); let can = null, full = null;
     for (const { id, conns } of list) {
@@ -191,7 +191,7 @@ const KINDS = () => ['Listings', 'Reservations', 'Guests', 'HomeOwners', 'TeamUs
 /* q, write and add as 3900164.js has them; home(): the site itself; ids(): the lists by birth; said: the connectors described (3900164.said.js); conns(which): the connections to the apps `which` says yes to; typed(connection): what was typed
    for one, by the field it was typed in; signed(connection): what one that is signed in is asked with, { token, renew, creds }; holding(connection): what the listings here hold; keeper(any): the connection to Claude Code that is
    asked, of somebody who may approve connectors, or `any`, one that needs a new key too; client(connection), fared(connection, error): it is asked, and how that went; who(action): who may; create(text, options): a task of the
-   site's own; publish(text, edit): an intent of the site's own, or a new version of it; reads: the AI models of a member's own that look things up (apps/3467924.js): { who(me, brief), write(me, x) }; repo: the repository a run works in */
+   site's own; publish(text, edit): an intent of the site's own, or a new version of it; reads: the AI models of a member's own that look things up (apps/3467924.js): { who(me, how), write(me, x), others(feature): who turned a feature on (apps/3895805.js) }; repo: the repository a run works in */
 module.exports.onMench = ({ q, write, add, home, ids, said, conns, typed, signed, holding, need, keeper, client, fared, who, create, publish, reads, repo, now = Date.now }) => {
   const WORD = 'u.id, u.handle, u.name, split_part(coalesce(u.bio, \'\'), E\'\\n\', 1) AS about';
   const app = r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, about: r.about || '' });
@@ -267,9 +267,12 @@ module.exports.onMench = ({ q, write, add, home, ids, said, conns, typed, signed
   const code = { ready: async () => !!(await keeper()), fire: async text => { const c = await keeper(); try { const run = await (await client(c)).fire(text); fared(c, null); return run; } catch (e) { fared(c, e); throw e; } },
     // (the repository is open to everyone: no key goes with the question. 404: nothing is there yet)
     read: async branch => { const r = await said.call('https://raw.githubusercontent.com/' + repo + '/refs/heads/' + branch + '/' + FILE, { raw: true, whole: true, most: 400000 }); if (r.status !== 200 && r.status !== 404) throw new Error('GitHub answered ' + (r.status || 'nothing')); return r.status === 200 ? String(r.text || '') : ''; } };
-  // whose AI model writes: of those who asked, the first who has one that looks things up. What it wrote and took is kept for them alone
-  const model = { who: async w => { for (const c of w.conns) { const r = await reads.who({ id: c.creator }).catch(() => null); if (r) return { me: { id: c.creator }, conn: c, name: r.name, cost: r.cost }; } return null; },
-    write: (x, { system, text, web, app: to }) => reads.write(x.me, { title: Sx('SayHowIsAskedWrittenDown4t8a', "How {} is asked, written down", to.name), system, text, web }) };
+  // whose AI model writes: of those who asked, the first who has one that looks things up. Where none has, of whoever lets theirs do it for others, on their own key (@BuildAppsForOthers, which they turn on in AI Settings):
+  // `by`, who that is. What it wrote and took is kept for whoever's model it is alone
+  const FOR = 'buildappsforothers', model = { who: async w => {
+    for (const c of w.conns) { const r = await reads.who({ id: c.creator }).catch(() => null); if (r) return { me: { id: c.creator }, conn: c, name: r.name, cost: r.cost }; }
+    for (const id of reads.others ? await reads.others(FOR).catch(() => []) : []) { const r = await reads.who({ id }, { as: FOR }).catch(() => null), [u] = r ? await mench.entities(q, { id }, 'handle') : []; if (u) return { me: { id }, name: r.name, cost: r.cost, as: FOR, by: u.handle }; } return null; },
+    write: (x, { system, text, web, app: to }) => reads.write(x.me, { title: Sx('SayHowIsAskedWrittenDown4t8a', "How {} is asked, written down", to.name), system, text, web, as: x.as }) };
   /** What a brief is made of: what whoever asked needs, the lines of a description, what a list may hold, our fields, what a key is typed in, and which of it they typed, and descriptions there are, each name by its birth */
   async function brief(w) {
     await M.look(q); const out = await never(), kinds$ = KINDS(), takes = k => M.keysOf(k).map(fieldBorn).filter(b => !out.has(low(b))), keys = [...new Set(kinds$.flatMap(takes))], at = await born.idsOf(q, [...kinds$, ...keys]), of = await known(Object.values(at)), one = b => of.get(N(at[low(b)]));

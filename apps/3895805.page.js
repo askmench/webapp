@@ -137,7 +137,7 @@
         + (F.connected ? featBy(x) : '') + (x.about ? '<p class="aifsay dim">' + esc(x.about) + '</p>' : '')
         + (x.did ? '<p class="aifsay"><a href="/@' + esc(x.handle) + '">' + (x.did.times === 1 ? Hx('SayOnceInTheLast30Days0sov', "Once in the last 30 days") : Hx('SayTimesInTheLast30Days7d0j', "{} times in the last 30 days", n(x.did.times)))
             + (!x.did.cost ? '' : ', ' + (x.did.cost < 0.01 ? Hx('SayForLessThanACent9qrn', "for less than a cent") : Hx('SayFor6xk3', "for {}", cash(x.did.cost)))) + '</a></p>'
-          : x.auto && x.auto.cost ? '<p class="aifsay dim">' + Hx('SayAboutEachTimeWith6d5j', "About {} each time with {}", cash(x.auto.cost), esc(x.auto.name)) + '</p>' : '') + '</div>';
+          : x.most ? '<p class="aifsay dim">' + Hx('SayAtTheMostEachTimeOnYourKey33ob', "{} at the most each time, on your key", cash(x.most)) + '</p>' : x.auto && x.auto.cost ? '<p class="aifsay dim">' + Hx('SayAboutEachTimeWith6d5j', "About {} each time with {}", cash(x.auto.cost), esc(x.auto.name)) + '</p>' : '') + '</div>';
     // Default AI (apps/3895805.js): who answers an intent that references it and does the features given to nobody else. The AI app
     // connected first until another is chosen here, or in Connectors: the same setting
     const D = F && F.default && F.connected ? F.default : null;
