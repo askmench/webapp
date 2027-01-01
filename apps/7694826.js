@@ -206,14 +206,14 @@ const agentsOf = ({ q, pool = null, idsOf, write, add, freeHandle, features, con
     return Promise.all((await mine(me)).map(async a => { const [m, [u]] = await Promise.all([modelOf(me, a).catch(() => null), context.readEntities([a.id])]);
       return { id: a.id, handle: a.handle, name: a.name, cover: a.cover, about: a.about, model: m ? m.name : '', skills: u ? await count(u, {}) : 0, told: u ? await count(u, { spaces: [N(space)].filter(Boolean) }) : 0 }; }));
   }
-  // The intent that holds what was written down. One written before notebooks were tied to theirs says it by its number alone (tie, below)
-  const heldBy = l => N((l && (l.intent || l.num)) || 0), bookOf = (me, agent, at) => ({ entity_type: LISTED, entity_in: agent.id, entity_out: at[BORN.notebooks], entity_creator: me.id, intent_out: mench.SOME, intent_in: mench.NONE });
+  // the intent that holds what was written down
+  const heldBy = l => N((l && l.intent) || 0), bookOf = (me, agent, at) => ({ entity_type: LISTED, entity_in: agent.id, entity_out: at[BORN.notebooks], entity_creator: me.id, intent_out: mench.SOME, intent_in: mench.NONE });
   // an agent's notebook: { on, id, hashtag, text, mine, link, from } (on: it keeps one; id 0: nothing written in it yet; from: the closed intents something in it came from)
   async function notebookOf(me, agent) {
     const at = await ids(), off = { on: false, id: 0, hashtag: '', text: '', mine: false, link: 0, from: [] }; if (!at[BORN.notebooks]) return off;
-    const [l] = await mench.links(q, { entity_type: INCLUDE, entity_in: at[BORN.notebooks], alone: true, entity_out: agent.id, entity_creator: me.id }, 'l.id, l.num', 'l.id + 0 DESC', 1);
+    const [l] = await mench.links(q, { entity_type: INCLUDE, entity_in: at[BORN.notebooks], alone: true, entity_out: agent.id, entity_creator: me.id }, 'l.id', 'l.id + 0 DESC', 1);
     if (!l) return agent.store && !(await mench.interactions(q, { entity_type: INCLUDE, entity_in: at[BORN.notebooks], entity_out: agent.id, entity_creator: me.id }, 'c.id', '', 1)).length ? { ...off, on: true } : off;      // (one everybody may ask keeps one until they take it back)
-    const [h] = await mench.links(q, bookOf(me, agent, at), 'l.intent_out AS intent', 'l.id + 0 DESC', 1), held = heldBy(h || l);
+    const [h] = await mench.links(q, bookOf(me, agent, at), 'l.intent_out AS intent', 'l.id + 0 DESC', 1), held = heldBy(h);
     const [row] = held ? await mench.intents(q, { id: held }, 'id, hashtag, body, entity_creator AS creator') : [], text = row ? await readAs(row, me) : null;
     return text === null ? { ...off, on: true, link: N(l.id) } : { from: await madeFrom(row.id, at[BORN.notebooks]), on: true, id: N(row.id), hashtag: row.hashtag, text: wordsOf(text), mine: N(row.creator) === me.id, link: N(l.id) };
   }
@@ -221,30 +221,13 @@ const agentsOf = ({ q, pool = null, idsOf, write, add, freeHandle, features, con
   async function notebookSet(site, me, agent, intentId) {
     const at = await ids();
     return write(async run => {
-      const had = await mench.links(run, { entity_type: INCLUDE, entity_in: at[BORN.notebooks], alone: true, entity_out: agent.id, entity_creator: me.id }, 'l.id, l.num', 'l.id');
+      const had = await mench.links(run, { entity_type: INCLUDE, entity_in: at[BORN.notebooks], alone: true, entity_out: agent.id, entity_creator: me.id }, 'l.id', 'l.id');
       if (intentId === null && !had.length && agent.store && (await notebookOf(me, agent)).on) had.push({ id: await add(run, site, me.id, INCLUDE, { entity_in: at[BORN.notebooks], entity_out: agent.id }) });      // (taken back before anything was written in it)
-      const held = await mench.links(run, bookOf(me, agent, at), 'l.id, l.intent_out AS intent', 'l.id'), want = N(intentId || 0), keeps = intentId === null ? null : had.find(l => !N(l.num)), right = want ? held.find(l => heldBy(l) === want) : null; let n = 0;
+      const held = await mench.links(run, bookOf(me, agent, at), 'l.id, l.intent_out AS intent', 'l.id'), want = N(intentId || 0), keeps = intentId === null ? null : had[0], right = want ? held.find(l => heldBy(l) === want) : null; let n = 0;
       for (const l of [...had.filter(l => l !== keeps), ...held.filter(l => l !== right)]) { await add(run, site, me.id, REMOVAL, { replaces: N(l.id) }); n++; }
       if (intentId !== null && !keeps) { await add(run, site, me.id, INCLUDE, { entity_in: at[BORN.notebooks], entity_out: agent.id }); n++; }
       if (want && !right) { await mench.write(run, site.id, me.id, LISTED, { entity_in: agent.id, entity_out: at[BORN.notebooks], intent_out: want }); n++; }
       return n;
-    });
-  }
-  // Once, at a start (server.js): a notebook whose link still says its intent by number is tied to that intent, by whoever wrote it, on its site and in their order. Where no intent has the number, the notebook is on and empty, as it was read
-  async function tie() {
-    const at = await ids(), list = at[BORN.notebooks]; if (!list) return 0;
-    return write(async run => {
-      const ends = 'l.id, l.num, l.value, l.entity_in, l.entity_out, l.intent_out, l.entity_creator AS creator, c.entity_domain AS domain', byNumber = { with: { c: 'id' }, num: mench.SOME };
-      const agents = await mench.links(run, { ...byNumber, entity_type: INCLUDE, entity_in: list, entity_out: mench.SOME, alone: true }, ends, 'l.id');
-      const loops = await mench.links(run, { ...byNumber, entity_type: LISTED, entity_out: list, entity_in: mench.SOME, intent_out: mench.SOME, intent_in: mench.NONE }, ends, 'l.id');
-      const old = [...agents, ...loops].sort((a, b) => N(a.id) - N(b.id)); if (!old.length) return 0;
-      const there = new Set((await mench.intents(run, { id: old.map(l => N(l.num)) }, 'id')).map(p => N(p.id)));
-      for (const l of old) {
-        const held = there.has(N(l.num)) ? N(l.num) : null, agent = agents.includes(l), again = (type, c) => mench.write(run, N(l.domain), N(l.creator), type, c);
-        if (agent) { await again(INCLUDE, { entity_in: list, entity_out: N(l.entity_out), replaces: N(l.id) }); if (held) await again(LISTED, { entity_in: N(l.entity_out), entity_out: list, intent_out: held }); }
-        else await again(LISTED, { entity_in: N(l.entity_in), entity_out: list, intent_out: N(l.intent_out), intent_in: held, value: l.value, replaces: N(l.id) });
-      }
-      return old.length;
     });
   }
   // After an answer written as an agent: the notebook it handed back is kept, by the version that wrote it (apps/3467924.js)
@@ -260,7 +243,7 @@ const agentsOf = ({ q, pool = null, idsOf, write, add, freeHandle, features, con
   /* The notebooks loops keep, for their writer: Map(the loop's intent → { on, books: [{ app, id, hashtag, text, mine }] }), the loops that keep one alone */
   async function loopBooks(me, intents) {
     const at = await ids(), out = new Map(); if (!me || !at[BORN.notebooks] || !intents.length) return out;
-    const rows = await mench.links(q, { entity_type: LISTED, entity_out: at[BORN.notebooks], entity_in: me.id, entity_creator: me.id, intent_out: intents.map(N) }, 'l.id, l.intent_out, l.intent_in AS intent, l.num, l.value', 'l.id');
+    const rows = await mench.links(q, { entity_type: LISTED, entity_out: at[BORN.notebooks], entity_in: me.id, entity_creator: me.id, intent_out: intents.map(N) }, 'l.id, l.intent_out, l.intent_in AS intent, l.value', 'l.id');
     const held = new Map((rows.some(heldBy) ? await mench.intents(q, { id: rows.map(heldBy).filter(Boolean) }, 'id, hashtag, body, entity_creator AS creator') : []).map(p => [N(p.id), p]));
     for (const r of rows) { const book = out.get(N(r.intent_out)) || { on: false, books: [] }, app = N(r.value); if (!app) book.on = true; else { const row = held.get(heldBy(r)), text = row ? await readAs(row, me) : null; book.books = [...book.books.filter(b => b.app !== app), ...(text === null ? [] : [{ app, id: N(row.id), hashtag: row.hashtag, text: wordsOf(text), mine: N(row.creator) === me.id }])]; } out.set(N(r.intent_out), book); }
     for (const [intent, b] of out) if (!b.on) out.delete(intent);
@@ -279,7 +262,7 @@ const agentsOf = ({ q, pool = null, idsOf, write, add, freeHandle, features, con
   async function loopSet(site, me, intent, app, to, alone = false) {
     const at = await ids(); if (!at[BORN.notebooks]) throw new Say(Sx('SayCustomAgentsIsNotReadyOnThisMenchYet6g81', "{Custom Agents} is not ready on this {Mench} yet"));
     return write(async run => {
-      const had = (await mench.links(run, { entity_type: LISTED, entity_out: at[BORN.notebooks], entity_in: me.id, entity_creator: me.id, intent_out: N(intent) }, 'l.id, l.intent_in AS intent, l.num, l.value', 'l.id')), of = had.filter(l => (app ? N(l.value) === N(app) || (alone && N(l.value)) : to ? !N(l.value) : true));
+      const had = (await mench.links(run, { entity_type: LISTED, entity_out: at[BORN.notebooks], entity_in: me.id, entity_creator: me.id, intent_out: N(intent) }, 'l.id, l.intent_in AS intent, l.value', 'l.id')), of = had.filter(l => (app ? N(l.value) === N(app) || (alone && N(l.value)) : to ? !N(l.value) : true));
       if (app ? of.length === (to ? 1 : 0) && (!to || heldBy(of[0]) === N(to)) : to ? of.length === 1 : !of.length) return 0;
       for (const l of of) await add(run, site, me.id, REMOVAL, { replaces: N(l.id) });
       if (to) await mench.write(run, site.id, me.id, LISTED, { entity_in: me.id, entity_out: at[BORN.notebooks], intent_out: N(intent), intent_in: app ? N(to) : null, value: app ? String(N(app)) : null });
@@ -518,7 +501,7 @@ const agentsOf = ({ q, pool = null, idsOf, write, add, freeHandle, features, con
   /* The agents that answer whoever asks them with an AI model they were given, for the menu of the New window (server.js, aiList): those whoever runs Mench made, in the order they stand in. One a member made is found in Marketplace and by
      its handle, since a model its maker gives it is no reason to stand in everybody's window. [{ id, handle, name, cover, about }] */
   const answering = async (most = 6) => { const all = models ? [...(await store.held()).of.values()].filter(a => !a.since) : [], given = all.length ? await models.given(await Promise.all(all.map(asGiven))) : new Map(); return all.filter(a => given.has(a.id)).slice(0, most).map(a => ({ id: a.id, handle: a.handle, name: a.name, cover: a.cover, about: store.short(a) })); };
-  return { shelf, one, shelved, lately, faces, ready, whyNot, says, asGiven, givesMost, makerPays, answering, store, reach, armed, onWeb, roleOf, told, near, toldOutside, offered, mine, usable, named, close, among, every, asked, chosen, modelOf, usesOf, limitOf, over, notebookOf, intentKeep, loopBooks, loopBook, loopKeep, loopAct, tie, page, act, count, partOf };
+  return { shelf, one, shelved, lately, faces, ready, whyNot, says, asGiven, givesMost, makerPays, answering, store, reach, armed, onWeb, roleOf, told, near, toldOutside, offered, mine, usable, named, close, among, every, asked, chosen, modelOf, usesOf, limitOf, over, notebookOf, intentKeep, loopBooks, loopBook, loopKeep, loopAct, page, act, count, partOf };
 };
 
 module.exports = Object.assign(agentsOf, { BORN, MOST, roleText, loopText, intentOf, nameOf });
