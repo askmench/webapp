@@ -19,4 +19,9 @@ The cleaning tasks of the next 14 days on one calendar: a line for each listing,
 - Whoever did it is shown the review of the guest who comes in next, in Reviews, without that guest's name.
 - What no rule can decide is left for you, under Needs a look.
 
+- @Guesty when a stay is booked, moved or cancelled
+- @Reservations who leaves, and when
+- @CustomFields the template, the project and the cleaner each home names
+- @tasks the cleanings it makes
+
 #GiveEveryCheckoutItsCleaning @TaskMapper

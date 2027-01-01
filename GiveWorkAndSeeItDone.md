@@ -20,6 +20,9 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - See them as a list, or on a calendar by the month, the week or the day. Both are in Tasks.
 - A task about a home, such as its cleaning, names its listing right after its status, and has a button for each report that can be made of it: something to fix, supplies to order, an expense, and what is in stock where that is kept track of. Each opens its form over the task, with that home already chosen.
 
+- @calendar the same work, by its day
+- @Projects who may see it and do it
+
 #GiveWorkAndSeeItDone @tasks
 
 ## Say what is late, what ends soon, what is pending and what to look at, by these rules

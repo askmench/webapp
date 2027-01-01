@@ -9,4 +9,6 @@ What each company Genie works for owes, its cards, its invoices, and what was pa
 - From the first of a month on, an invoice says what the month before came to, listing by listing.
 - All of them stand in one list with what was paid, on which day and with which card. Each can be kept as a PDF, with your address and tax number on it.
 
+- @Reservations what your homes took in, which the price is a share of
+
 #SeeWhatGenieCosts @Billing

@@ -9,4 +9,7 @@ A grid of every listing Genie is on for and every booking site: Airbnb, Booking.
 - Each number of what needs attention opens the listings behind it, with why. One press makes a task of each.
 - A loop can open every live page and read the rating guests see there. Where one falls under 75 percent, a task asks to reset that listing.
 
+- @Guesty on which booking sites each home stands, and how it stands there
+- @BookingChannels the booking sites themselves
+
 #SeeWhereEachListingIsLive @Channels

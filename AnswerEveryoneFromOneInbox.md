@@ -24,4 +24,11 @@ Messages holds one conversation for each person, group, AI model, agent, project
 - Once one of you writes in a conversation, the assistant is silent there until you give it back or say it is done. What is for a person it passes on: money, a complaint, danger. Your phone tells you, if you let it.
 - Where Genie AI has an answer for a guest, it stands ready for you to change, send or set aside.
 
+- @Guesty what guests write on the booking sites, and the way your answer goes back
+- @GoogleWorkspace emails, read and answered here
+- @twilio texts and calls, on a number of your own
+- @WhatsApp what is written to you there
+- @GenieAI the answer that stands ready for a guest
+- @tasks what a message asks to be done
+
 #AnswerEveryoneFromOneInbox @Messages

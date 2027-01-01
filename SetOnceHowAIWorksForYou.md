@@ -11,4 +11,6 @@ Everything about how your AI models work for you, in one place. One intent can s
 - AI Features are small things a model does by itself, such as proposing a hashtag. Each is off until you turn it on, and says what it costs.
 - Under all this stands what your answers took and what they cost at list price, model by model, for the days you choose.
 
+- @AIConnectors the AI models you connected
+
 #SetOnceHowAIWorksForYou @AISettings

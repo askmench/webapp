@@ -11,4 +11,11 @@ One page to read every morning, for whoever looks after homes: Today says what t
 
 Each home has the day it is where it stands. No AI model is asked anything for this page.
 
+- @Reservations who arrives and who leaves
+- @Messages the guests who wait for an answer
+- @tasks what is due today
+- @TaskMapper the cleanings that are missing
+- @RequestFix what is to be fixed
+- @PayoutMonitor the payouts that are overdue
+
 #BeginTheDayWithWhatNeedsYou @Today

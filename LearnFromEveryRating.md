@@ -2,7 +2,7 @@
 
 Every rating your guests left, on every channel, out of 10. The number in the menu is the average of the latest 100, as a share of a perfect 10.
 
-- Reviews opens on how your guests feel about their stays: the average, what they rate best and lowest and how each of it moves, what they write about, how their ratings spread, the worst reviews, and the listings they rate lowest. Press any of it to see the reviews behind it.
+- Reviews opens on how your guests feel about their stays: the average, what they rate best and lowest and how each of it moves, what they ticked beside their scores on Airbnb, what they write about, how their ratings spread, the worst reviews, and the listings they rate lowest. Press any of it to see the reviews behind it.
 - Count over the latest 10, 100 or 1,000, or over the days you choose. The numbers stand beside what they were just before.
 - Filters narrows every tab at once: to listings with the tags you tick, to some listings, channels or connections, or to whoever cleaned.
 - Ratings holds every review in a table: when it was published and when it was written, its listing, its confirmation code, its rating and what the guest wrote. Choose the columns, press a heading to put it in another order, and download it for a spreadsheet.
@@ -13,5 +13,7 @@ Every rating your guests left, on every channel, out of 10. The number in the me
 - Each rating leads to its listing, its reservation and its guest.
 - A home is found as it was cleaned last. So each cleaning that is done is tied to the guest who came in next, and what that guest writes to whoever cleaned. The tab Cleaners shows how each of them does.
 - Whoever cleans and reads none of your connections sees the reviews of the stays they cleaned for, and no others: the rating, the home and what was written for everyone, without the name of the guest.
+
+- @Guesty every review, and the answer that goes back
 
 #LearnFromEveryRating @Reviews

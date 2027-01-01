@@ -10,4 +10,7 @@ Every date on your intents and your tasks, in one calendar. Nothing is written t
 - In Tasks the same calendar holds your own open tasks alone, the ones overdue in red. Choose a day and press the plus, and you write one that is due then.
 - Choose the day your week starts on, 12 or 24 hours, the hour a day starts at, and whether weekends, week numbers and past events are shown.
 
+- @GoogleCalendar the calendars you keep there
+- @tasks what is due
+
 #SeeEveryDateThatConcernsYou @calendar

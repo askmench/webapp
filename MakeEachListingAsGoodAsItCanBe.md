@@ -8,6 +8,10 @@ Listing Studio, a tab of Listings, gives every listing a score on each channel i
 - The rules are intents anybody can read. An administrator changes a number in one, or writes one more.
 - It is for whoever connected the listings, and whoever runs a project they are shared with.
 
+- @Listings its words, its photos and its amenities
+- @Reviews what guests say of it
+- @Channels where it is live
+
 #MakeEachListingAsGoodAsItCanBe @ListingStudio
 
 ## Score a listing by these rules

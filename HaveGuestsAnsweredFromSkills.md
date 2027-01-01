@@ -13,6 +13,11 @@ Genie AI reads a guest's message and writes the answer, from the skills of your 
 - Try it in the chat: pick a home and a stay, and write as a guest would.
 - It never marks a conversation as done. Only a person does.
 
+- @Messages what guests write, and where the answer waits
+- @Reservations the stay of whoever writes
+- @Listings what is known of the home
+- @AIConnectors the AI model that reads and writes
+
 #HaveGuestsAnsweredFromSkills @GenieAI
 
 ## Know what a guest wants before you answer

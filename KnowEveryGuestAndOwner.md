@@ -16,4 +16,6 @@ Everyone your booking system knows, with a tab for each kind: the people who wor
 - New user, over Users, gives somebody an account and adds them to a project you run, in one window.
 - Payroll, the last tab, says what the people who work for you are paid. It is the same as in Reports and in Financials.
 
+- @Guesty guests, owners and team members, as the booking system has them
+
 #KnowEveryGuestAndOwner @People

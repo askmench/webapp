@@ -11,4 +11,7 @@ Every listing your connections brought in, with its size, its price, where it is
 - Tags lists every tag your listings have there, with how many have each.
 - Channels, Licenses and Arbitrage are tabs of the same app.
 
+- @Guesty every home, with its texts, its photos and its custom fields
+- @PriceLabs which homes take their prices from another
+
 #KeepEveryListingInOnePlace @Listings

@@ -17,6 +17,8 @@ Everything about how your AI models work for you, in one place. One intent can s
 - AI Features are small things a model does by itself, such as proposing a hashtag. Each is off until you turn it on, and says what it costs.
 - Under all this stands what your answers took and what they cost at list price, model by model, for the days you choose.
 
+- @AIConnectors the AI models you connected
+
 #SetOnceHowAIWorksForYou @AISettings
 
 ## Compare every AI model
@@ -48,6 +50,8 @@ A chat starts with an intent of yours that names an AI model, and goes on with e
 - The plus begins a new one with all the models you have connected.
 - Open a chat, and you read the whole conversation, whichever model answered.
 
+- @AIConnectors the AI model you talk to
+
 #GoOnWithAnAIChat @AIChats
 
 ## Ask an agent, or make one of your own
@@ -75,6 +79,8 @@ One of your own is an entity you make: a name, a picture, and what it is for.
 - Offer it to everybody. Once an administrator says yes it stands in Marketplace, as it was that day: what you change afterwards is yours alone, until you offer it again.
 - An agent can answer a WhatsApp number of yours. It is told only what a stranger may know.
 
+- @AIConnectors the AI model an agent answers with
+
 #AskAnAgentOrMakeOneOfYourOwn @Agents
 
 ## See which AI model answered best
@@ -86,6 +92,8 @@ Model Arena puts the answers several models gave to one intent side by side: the
 - Reference @AIConsensus, and a model says where all the answers agree, where they differ, and what is best supported.
 - Check This Answer, under an answer you asked for, has a model of another maker look for mistakes and look things up.
 - The arena itself asks no model and costs nothing. A review, a consensus and a check are answers like any other, on your own key.
+
+- @AIConnectors the AI models that are asked
 
 #SeeWhichModelAnsweredBest @ModelArena
 
@@ -100,6 +108,8 @@ Context shows what an AI model is told when an intent references something, in t
 - That's Not Right writes a correction. From then on models are told the correction in place of what it corrects.
 - Optimize Context has a model of yours shorten, sum up or mend what you wrote. You see every change before it is kept.
 - A model is told only what everybody who will read its answer may read.
+
+- @Knowledge the documents you added
 
 #SeeWhatAnAIModelIsTold @Context
 
@@ -127,6 +137,9 @@ Add a PDF, a file of Word, Excel or PowerPoint, a text file or a web page, and i
 - A web page is read again when you ask for it.
 - Removing a document asks first, and takes its parts with it.
 - A scan cannot be read: it holds pictures of pages, and no words.
+
+- @GoogleDrive the documents of a folder
+- @CodingConnectors the documents of a repository, such as one on GitHub
 
 #TurnFilesIntoContext @Knowledge
 

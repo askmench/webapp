@@ -13,4 +13,7 @@ Payroll turns finished tasks into pay, for each project and each period. It is a
 - What is approved or changed after a payroll was paid counts on the next one.
 - A day begins and ends by the clock of the project.
 
+- @tasks the work that is finished, and what it pays
+- @LogExpense what somebody paid for a home themselves
+
 #PayPeopleForFinishedWork @Payroll

@@ -10,4 +10,7 @@ Add a PDF, a file of Word, Excel or PowerPoint, a text file or a web page, and i
 - Removing a document asks first, and takes its parts with it.
 - A scan cannot be read: it holds pictures of pages, and no words.
 
+- @GoogleDrive the documents of a folder
+- @CodingConnectors the documents of a repository, such as one on GitHub
+
 #TurnFilesIntoContext @Knowledge

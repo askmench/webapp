@@ -8,6 +8,8 @@ Financials holds the money of your homes, a tab for each part of it.
 - Log Expense is the same as in Reports, Payroll the same as in Reports and in People, and Arbitrage the same as in Listings: what is changed in one is changed in the others.
 - Billing says what Genie costs, with your cards, your invoices and what you paid.
 
+- @Guesty what each stay paid, with its fees and taxes
+
 #KeepTheMoneyOfYourHomesInOnePlace @Financials
 
 ## See what your coming reservations bring in

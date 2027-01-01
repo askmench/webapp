@@ -7,4 +7,6 @@ Drive gathers what is yours: the entities you made, the intents you wrote, the f
 - An agreement you signed is kept there from the moment it is complete.
 - Taking something out of Drive removes your shortcut and never the intent.
 
+- @AWS where the files are kept
+
 #FindEverythingYouMade @Drive

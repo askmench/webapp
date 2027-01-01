@@ -7,4 +7,7 @@ For the homes you rent from a landlord: the rent, the hydro, the deposit, how to
 - The income of a month is the owner's payout of every confirmed reservation that checks in that month.
 - Only whoever made the connection, and whoever runs a project it is shared with, sees any of this and changes it.
 
+- @Reservations what each home took in
+- @Listings the homes, and which of them are rented from a landlord
+
 #SeeWhatARentedHomeLeaves @Arbitrage

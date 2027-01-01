@@ -6,4 +6,6 @@ A chat starts with an intent of yours that names an AI model, and goes on with e
 - The plus begins a new one with all the models you have connected.
 - Open a chat, and you read the whole conversation, whichever model answered.
 
+- @AIConnectors the AI model you talk to
+
 #GoOnWithAnAIChat @AIChats

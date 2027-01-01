@@ -14,6 +14,9 @@ Pace Report says how much of the last 30, the next 30 and the next 90 nights of 
 
 It is a tab of Financials, for whoever connected the listings and whoever runs a project they are shared with.
 
+- @Reservations how many nights are booked, beside the same day last year
+- @PriceLabs what homes nearby do, and the price of each night
+
 #SeeHowFastYourNightsSell @PaceReport
 
 ## Suggest prices by these rules

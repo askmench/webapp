@@ -9,4 +9,6 @@ Report what is broken in a home, or what could be better there, and see it throu
 - The ones that are pending stand in a list: what it is, where, for when, its photos, who reported it, who has it now, and how it stands. Open one to see what was said about it, and to answer.
 - Once it is finished or cancelled it counts no longer, and is found among those that are done.
 
+- @tasks the repair, for whoever does it
+
 #HaveWhatIsBrokenInAHomeFixed @RequestFix

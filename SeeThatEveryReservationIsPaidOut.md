@@ -18,6 +18,13 @@ Payout Monitor shows what your reservations are still to bring in, the past ones
 - The number beside it is how many payouts are overdue, and Today says the same.
 - Your transactions are shown to you and to whoever runs a project the connection is shared with, and to nobody else.
 
+- @Reservations what each stay is to bring
+- @Plaid what came into the bank
+- @GoogleDrive a spreadsheet of bank transactions, kept in step
+- @tasks one for each channel whose payouts are overdue
+- @Guesty what it has on file as paid
+- @Stripe what guests pay you directly
+
 #SeeThatEveryReservationIsPaidOut @PayoutMonitor
 
 ## Know when each channel pays, by these rules

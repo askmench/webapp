@@ -8,4 +8,6 @@ Model Arena puts the answers several models gave to one intent side by side: the
 - Check This Answer, under an answer you asked for, has a model of another maker look for mistakes and look things up.
 - The arena itself asks no model and costs nothing. A review, a consensus and a check are answers like any other, on your own key.
 
+- @AIConnectors the AI models that are asked
+
 #SeeWhichModelAnsweredBest @ModelArena

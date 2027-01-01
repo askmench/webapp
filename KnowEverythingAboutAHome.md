@@ -9,4 +9,7 @@ Home File, a tab of Listings, holds a file for every home Genie is on for: what 
 - A unit says what its multi-unit says, where it says nothing itself.
 - It is for whoever connected the listings, and whoever runs a project they are shared with.
 
+- @Listings what the Editor has a column for
+- @CustomFields the fields somebody added at the booking system
+
 #KnowEverythingAboutAHome @HomeFile

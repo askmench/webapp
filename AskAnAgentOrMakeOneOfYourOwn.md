@@ -23,4 +23,6 @@ One of your own is an entity you make: a name, a picture, and what it is for.
 - Offer it to everybody. Once an administrator says yes it stands in Marketplace, as it was that day: what you change afterwards is yours alone, until you offer it again.
 - An agent can answer a WhatsApp number of yours. It is told only what a stranger may know.
 
+- @AIConnectors the AI model an agent answers with
+
 #AskAnAgentOrMakeOneOfYourOwn @Agents

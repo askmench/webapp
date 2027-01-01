@@ -7,4 +7,7 @@ Some reservations name a building with several units and none of its units. Othe
 - Once the reservation has a home, or is cancelled, it leaves the list.
 - Which listings are no home is said under @WaitingListings: place one there, or a tag of your booking system, and every listing that wears the tag counts.
 
+- @Guesty where a reservation is moved to a home
+- @Reservations those that have no home yet
+
 #GiveEveryBookingAUnit @Unassign

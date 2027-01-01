@@ -7,4 +7,6 @@ One table of every listing Genie is on for and every field you added in your boo
 - Fields no listing fills are left out until you ask for them.
 - You read the fields of your own connections, signed in on the site. No key and no AI model reads this page, since door codes stand in it.
 
+- @Guesty the fields each home has there
+
 #CompareEveryCustomField @CustomFields

@@ -9,4 +9,7 @@ Upsells, a tab of Reservations, finds the stays that could have more, and lets t
 - A guest who booked with you and pays you themselves pays by card on the page of Stripe, once you chose the account. The card is only held. It is charged when you say yes, and let go when you say no. Most cards are held for a week, so answer before that.
 - A guest of a channel is never asked for a card here. Send them the change where they booked: that is where their channel wants it changed and paid.
 
+- @Reservations the free nights around a stay
+- @Stripe the card, held until you say yes
+
 #OfferGuestsMoreOfTheirStay @Upsells

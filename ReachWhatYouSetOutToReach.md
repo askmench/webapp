@@ -10,4 +10,6 @@ Goals holds what a project wants to reach and by when. Each goal has key results
 - Share one with everybody, and it stands in Marketplace for anybody to begin with. What they make of it is their own.
 - An AI model that is asked about a project is told its goals, so what it advises fits what you want to reach. It is told them only where everybody who reads the answer is in that project.
 
+- @tasks each key result, as a step somebody does
+
 #ReachWhatYouSetOutToReach @Goals

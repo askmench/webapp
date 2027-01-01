@@ -9,4 +9,7 @@ Order what a home needs: find the home by its nickname or its address, say when 
 - The ones that are pending stand in a list: which home, when it comes, how many things, who ordered it and when, who has it now, and how it stands. Once an order is finished or cancelled it counts no longer, and is found among those that are done.
 - What the page shows is said in an intent as well: its form, and the columns of its list. Change that, and the page follows.
 
+- @tasks the order, for whoever brings it
+- @Inventory what runs low
+
 #OrderSuppliesForAHome @OrderSupply

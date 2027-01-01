@@ -10,4 +10,9 @@ Guest Stay, a tab of Reservations, gives every stay a page of its own, at a link
 - The card for the deposit is left on the page of Stripe, by guests who pay you themselves and by nobody else. Nothing is charged then. Until a week after they leave, whoever runs the project can charge it for what is broken or missing, up to the deposit, and the guest reads what for. Then it is taken off. The account is chosen in Upsells.
 - Whoever runs the project turns the pages on and says what is asked.
 
+- @Reservations the stay, and from when they may see how to get in
+- @Stripe the card for the deposit
+- @Upsells what they can add to their stay
+- @GenieAI the answers to what they ask
+
 #GiveEachGuestAPageOfTheirStay @GuestStay

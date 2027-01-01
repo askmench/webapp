@@ -10,4 +10,7 @@ Every reservation your connections brought in, with its guest, dates, listing, c
 - Your booking system decides. When it says no, you are told in its own words.
 - What is made here is a real reservation: it closes those nights on every channel.
 
+- @Guesty the reservations and their guests, and where one is made or changed
+- @Listings the homes they are for
+
 #SeeEveryBookingAndMakeOne @Reservations

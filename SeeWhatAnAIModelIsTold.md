@@ -10,4 +10,6 @@ Context shows what an AI model is told when an intent references something, in t
 - Optimize Context has a model of yours shorten, sum up or mend what you wrote. You see every change before it is kept.
 - A model is told only what everybody who will read its answer may read.
 
+- @Knowledge the documents you added
+
 #SeeWhatAnAIModelIsTold @Context

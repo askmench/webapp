@@ -9,4 +9,6 @@ Keep track of what every listing has, such as bath towels or light bulbs, and se
 - Each check is an intent that names the home, and what was counted in it, by whom and when. Where something is short it is a task of whoever takes care of that home, and pending until they have seen to it.
 - Whoever reads a listing sees what it has. Whoever made its connection, or runs a project it is shared with, sets what should be there.
 
+- @OrderSupply what was ordered and brought
+
 #KnowWhatEveryHomeHasInStock @Inventory

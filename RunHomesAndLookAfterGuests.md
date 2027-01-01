@@ -17,6 +17,9 @@ Every listing your connections brought in, with its size, its price, where it is
 - Tags lists every tag your listings have there, with how many have each.
 - Channels, Licenses and Arbitrage are tabs of the same app.
 
+- @Guesty every home, with its texts, its photos and its custom fields
+- @PriceLabs which homes take their prices from another
+
 #KeepEveryListingInOnePlace @Listings
 
 ## See where each listing is live
@@ -30,6 +33,9 @@ A grid of every listing Genie is on for and every booking site: Airbnb, Booking.
 - Each number of what needs attention opens the listings behind it, with why. One press makes a task of each.
 - A loop can open every live page and read the rating guests see there. Where one falls under 75 percent, a task asks to reset that listing.
 
+- @Guesty on which booking sites each home stands, and how it stands there
+- @BookingChannels the booking sites themselves
+
 #SeeWhereEachListingIsLive @Channels
 
 ## Keep every license right
@@ -41,6 +47,9 @@ Each listing with its license, as your booking system holds it: who holds it, th
 - For a home in Vancouver, the city itself says whether its license stands, its last day and who holds it. Connect City of Vancouver Licenses in Connectors: there is nothing to paste.
 - Change a number here, and it is sent to your booking system, where your connection may write. No number is kept here alone.
 
+- @Guesty the license each home says
+- @VancouverLicenses what the city says of each license
+
 #KeepEveryLicenseRight @Licenses
 
 ## See what a rented home leaves each month
@@ -51,6 +60,9 @@ For the homes you rent from a landlord: the rent, the hydro, the deposit, how to
 - Each is one line: what it costs on the left, and on the right the last six months, with what a month left on average at the end. The last line adds them all up. Rest on a month to see how it was worked out: income, less the rent, less the hydro.
 - The income of a month is the owner's payout of every confirmed reservation that checks in that month.
 - Only whoever made the connection, and whoever runs a project it is shared with, sees any of this and changes it.
+
+- @Reservations what each home took in
+- @Listings the homes, and which of them are rented from a landlord
 
 #SeeWhatARentedHomeLeaves @Arbitrage
 
@@ -72,6 +84,8 @@ Everyone your booking system knows, with a tab for each kind: the people who wor
 - New user, over Users, gives somebody an account and adds them to a project you run, in one window.
 - Payroll, the last tab, says what the people who work for you are paid. It is the same as in Reports and in Financials.
 
+- @Guesty guests, owners and team members, as the booking system has them
+
 #KnowEveryGuestAndOwner @People
 
 ## See every reservation, and make one
@@ -86,6 +100,9 @@ Every reservation your connections brought in, with its guest, dates, listing, c
 - Your booking system decides. When it says no, you are told in its own words.
 - What is made here is a real reservation: it closes those nights on every channel.
 
+- @Guesty the reservations and their guests, and where one is made or changed
+- @Listings the homes they are for
+
 #SeeEveryBookingAndMakeOne @Reservations
 
 ## See the nights of every home side by side
@@ -99,13 +116,16 @@ Every listing Genie is on for has a row, every day a column, and every confirmed
 - Show 14, 30 or 60 days, and narrow the rows by status or by tags.
 - Press a bar, and the reservation opens, with the way to its guest, to their chat and to the listing.
 
+- @Guesty which nights are booked, blocked or free
+- @Reservations each stay on its days
+
 #SeeEveryHomeSideBySide @MultiCalendar
 
 ## Learn from every rating
 
 Every rating your guests left, on every channel, out of 10. The number in the menu is the average of the latest 100, as a share of a perfect 10.
 
-- Reviews opens on how your guests feel about their stays: the average, what they rate best and lowest and how each of it moves, what they write about, how their ratings spread, the worst reviews, and the listings they rate lowest. Press any of it to see the reviews behind it.
+- Reviews opens on how your guests feel about their stays: the average, what they rate best and lowest and how each of it moves, what they ticked beside their scores on Airbnb, what they write about, how their ratings spread, the worst reviews, and the listings they rate lowest. Press any of it to see the reviews behind it.
 - Count over the latest 10, 100 or 1,000, or over the days you choose. The numbers stand beside what they were just before.
 - Filters narrows every tab at once: to listings with the tags you tick, to some listings, channels or connections, or to whoever cleaned.
 - Ratings holds every review in a table: when it was published and when it was written, its listing, its confirmation code, its rating and what the guest wrote. Choose the columns, press a heading to put it in another order, and download it for a spreadsheet.
@@ -116,6 +136,8 @@ Every rating your guests left, on every channel, out of 10. The number in the me
 - Each rating leads to its listing, its reservation and its guest.
 - A home is found as it was cleaned last. So each cleaning that is done is tied to the guest who came in next, and what that guest writes to whoever cleaned. The tab Cleaners shows how each of them does.
 - Whoever cleans and reads none of your connections sees the reviews of the stays they cleaned for, and no others: the rating, the home and what was written for everyone, without the name of the guest.
+
+- @Guesty every review, and the answer that goes back
 
 #LearnFromEveryRating @Reviews
 
@@ -140,6 +162,11 @@ The cleaning tasks of the next 14 days on one calendar: a line for each listing,
 - Whoever did it is shown the review of the guest who comes in next, in Reviews, without that guest's name.
 - What no rule can decide is left for you, under Needs a look.
 
+- @Guesty when a stay is booked, moved or cancelled
+- @Reservations who leaves, and when
+- @CustomFields the template, the project and the cleaner each home names
+- @tasks the cleanings it makes
+
 #GiveEveryCheckoutItsCleaning @TaskMapper
 
 ## Give every reservation a unit
@@ -150,6 +177,9 @@ Some reservations name a building with several units and none of its units. Othe
 - For each one there is a task for whoever runs the project of that building, due the day the guest arrives.
 - Once the reservation has a home, or is cancelled, it leaves the list.
 - Which listings are no home is said under @WaitingListings: place one there, or a tag of your booking system, and every listing that wears the tag counts.
+
+- @Guesty where a reservation is moved to a home
+- @Reservations those that have no home yet
 
 #GiveEveryBookingAUnit @Unassign
 
@@ -164,6 +194,9 @@ Order what a home needs: find the home by its nickname or its address, say when 
 - The ones that are pending stand in a list: which home, when it comes, how many things, who ordered it and when, who has it now, and how it stands. Once an order is finished or cancelled it counts no longer, and is found among those that are done.
 - What the page shows is said in an intent as well: its form, and the columns of its list. Change that, and the page follows.
 
+- @tasks the order, for whoever brings it
+- @Inventory what runs low
+
 #OrderSuppliesForAHome @OrderSupply
 
 ## Compare the custom fields of every listing
@@ -174,6 +207,8 @@ One table of every listing Genie is on for and every field you added in your boo
 - A link on each line opens the fields of that listing in your booking system, where they are changed.
 - Fields no listing fills are left out until you ask for them.
 - You read the fields of your own connections, signed in on the site. No key and no AI model reads this page, since door codes stand in it.
+
+- @Guesty the fields each home has there
 
 #CompareEveryCustomField @CustomFields
 
@@ -191,6 +226,11 @@ Genie AI reads a guest's message and writes the answer, from the skills of your 
 - Whoever runs the project can let Genie AI send by itself, above how sure it has to be. Where anything is left for a person, it waits.
 - Try it in the chat: pick a home and a stay, and write as a guest would.
 - It never marks a conversation as done. Only a person does.
+
+- @Messages what guests write, and where the answer waits
+- @Reservations the stay of whoever writes
+- @Listings what is known of the home
+- @AIConnectors the AI model that reads and writes
 
 #HaveGuestsAnsweredFromSkills @GenieAI
 
@@ -542,6 +582,8 @@ What each company Genie works for owes, its cards, its invoices, and what was pa
 - From the first of a month on, an invoice says what the month before came to, listing by listing.
 - All of them stand in one list with what was paid, on which day and with which card. Each can be kept as a PDF, with your address and tax number on it.
 
+- @Reservations what your homes took in, which the price is a share of
+
 #SeeWhatGenieCosts @Billing
 
 ## Pay people for the work they finished
@@ -559,6 +601,9 @@ Payroll turns finished tasks into pay, for each project and each period. It is a
 - What is approved or changed after a payroll was paid counts on the next one.
 - A day begins and ends by the clock of the project.
 
+- @tasks the work that is finished, and what it pays
+- @LogExpense what somebody paid for a home themselves
+
 #PayPeopleForFinishedWork @Payroll
 
 ## Know what every home has in stock
@@ -571,6 +616,8 @@ Keep track of what every listing has, such as bath towels or light bulbs, and se
 - Or ask somebody to check, and by when. They get a task for each listing.
 - Each check is an intent that names the home, and what was counted in it, by whom and when. Where something is short it is a task of whoever takes care of that home, and pending until they have seen to it.
 - Whoever reads a listing sees what it has. Whoever made its connection, or runs a project it is shared with, sets what should be there.
+
+- @OrderSupply what was ordered and brought
 
 #KnowWhatEveryHomeHasInStock @Inventory
 
@@ -585,6 +632,8 @@ Log what you paid for a home, with the receipt, and once it is approved a payrol
 - You log what is yours. Whoever was given the right to log for others chooses whom it is for, and can leave the listing out.
 - Whoever runs the project sees everybody's, and approves or declines each right there.
 
+- @Payroll where it is paid back
+
 #BePaidBackWhatYouPaidForAHome @LogExpense
 
 ## Keep the money of your homes in one place
@@ -596,6 +645,8 @@ Financials holds the money of your homes, a tab for each part of it.
 - Monthly Report says what your homes earned in a month, how full they were beside their goals, and how that was a year before.
 - Log Expense is the same as in Reports, Payroll the same as in Reports and in People, and Arbitrage the same as in Listings: what is changed in one is changed in the others.
 - Billing says what Genie costs, with your cards, your invoices and what you paid.
+
+- @Guesty what each stay paid, with its fees and taxes
 
 #KeepTheMoneyOfYourHomesInOnePlace @Financials
 
@@ -642,6 +693,9 @@ Pace Report says how much of the last 30, the next 30 and the next 90 nights of 
 - Set a suggestion aside, and it stays away for a month.
 
 It is a tab of Financials, for whoever connected the listings and whoever runs a project they are shared with.
+
+- @Reservations how many nights are booked, beside the same day last year
+- @PriceLabs what homes nearby do, and the price of each night
 
 #SeeHowFastYourNightsSell @PaceReport
 
@@ -822,6 +876,13 @@ Payout Monitor shows what your reservations are still to bring in, the past ones
 - The number beside it is how many payouts are overdue, and Today says the same.
 - Your transactions are shown to you and to whoever runs a project the connection is shared with, and to nobody else.
 
+- @Reservations what each stay is to bring
+- @Plaid what came into the bank
+- @GoogleDrive a spreadsheet of bank transactions, kept in step
+- @tasks one for each channel whose payouts are overdue
+- @Guesty what it has on file as paid
+- @Stripe what guests pay you directly
+
 #SeeThatEveryReservationIsPaidOut @PayoutMonitor
 
 ### Know when each channel pays, by these rules
@@ -936,6 +997,8 @@ Report what is broken in a home, or what could be better there, and see it throu
 - The ones that are pending stand in a list: what it is, where, for when, its photos, who reported it, who has it now, and how it stands. Open one to see what was said about it, and to answer.
 - Once it is finished or cancelled it counts no longer, and is found among those that are done.
 
+- @tasks the repair, for whoever does it
+
 #HaveWhatIsBrokenInAHomeFixed @RequestFix
 
 ## Begin the day with what needs you
@@ -951,6 +1014,13 @@ One page to read every morning, for whoever looks after homes: Today says what t
 
 Each home has the day it is where it stands. No AI model is asked anything for this page.
 
+- @Reservations who arrives and who leaves
+- @Messages the guests who wait for an answer
+- @tasks what is due today
+- @TaskMapper the cleanings that are missing
+- @RequestFix what is to be fixed
+- @PayoutMonitor the payouts that are overdue
+
 #BeginTheDayWithWhatNeedsYou @Today
 
 ## Know everything about a home, and what is missing
@@ -964,6 +1034,9 @@ Home File, a tab of Listings, holds a file for every home Genie is on for: what 
 - A unit says what its multi-unit says, where it says nothing itself.
 - It is for whoever connected the listings, and whoever runs a project they are shared with.
 
+- @Listings what the Editor has a column for
+- @CustomFields the fields somebody added at the booking system
+
 #KnowEverythingAboutAHome @HomeFile
 
 ## Make each listing as good as it can be on every channel
@@ -975,6 +1048,10 @@ Listing Studio, a tab of Listings, gives every listing a score on each channel i
 - What nobody knows yet is not counted, so a new listing is not marked down for having no rating.
 - The rules are intents anybody can read. An administrator changes a number in one, or writes one more.
 - It is for whoever connected the listings, and whoever runs a project they are shared with.
+
+- @Listings its words, its photos and its amenities
+- @Reviews what guests say of it
+- @Channels where it is live
 
 #MakeEachListingAsGoodAsItCanBe @ListingStudio
 
@@ -1088,6 +1165,11 @@ Guest Stay, a tab of Reservations, gives every stay a page of its own, at a link
 - The card for the deposit is left on the page of Stripe, by guests who pay you themselves and by nobody else. Nothing is charged then. Until a week after they leave, whoever runs the project can charge it for what is broken or missing, up to the deposit, and the guest reads what for. Then it is taken off. The account is chosen in Upsells.
 - Whoever runs the project turns the pages on and says what is asked.
 
+- @Reservations the stay, and from when they may see how to get in
+- @Stripe the card for the deposit
+- @Upsells what they can add to their stay
+- @GenieAI the answers to what they ask
+
 #GiveEachGuestAPageOfTheirStay @GuestStay
 
 ## Offer guests more of their stay
@@ -1100,5 +1182,8 @@ Upsells, a tab of Reservations, finds the stays that could have more, and lets t
 - What they ask waits for you. Say yes, and change the reservation. Say no, and they see that on their page.
 - A guest who booked with you and pays you themselves pays by card on the page of Stripe, once you chose the account. The card is only held. It is charged when you say yes, and let go when you say no. Most cards are held for a week, so answer before that.
 - A guest of a channel is never asked for a card here. Send them the change where they booked: that is where their channel wants it changed and paid.
+
+- @Reservations the free nights around a stay
+- @Stripe the card, held until you say yes
 
 #OfferGuestsMoreOfTheirStay @Upsells

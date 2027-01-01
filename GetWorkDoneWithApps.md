@@ -26,6 +26,9 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - See them as a list, or on a calendar by the month, the week or the day. Both are in Tasks.
 - A task about a home, such as its cleaning, names its listing right after its status, and has a button for each report that can be made of it: something to fix, supplies to order, an expense, and what is in stock where that is kept track of. Each opens its form over the task, with that home already chosen.
 
+- @calendar the same work, by its day
+- @Projects who may see it and do it
+
 #GiveWorkAndSeeItDone @tasks
 
 ### Say what is late, what ends soon, what is pending and what to look at, by these rules
@@ -197,6 +200,9 @@ Every date on your intents and your tasks, in one calendar. Nothing is written t
 - In Tasks the same calendar holds your own open tasks alone, the ones overdue in red. Choose a day and press the plus, and you write one that is due then.
 - Choose the day your week starts on, 12 or 24 hours, the hour a day starts at, and whether weekends, week numbers and past events are shown.
 
+- @GoogleCalendar the calendars you keep there
+- @tasks what is due
+
 #SeeEveryDateThatConcernsYou @calendar
 
 ## Have work done again and again, by itself
@@ -224,6 +230,8 @@ Drive gathers what is yours: the entities you made, the intents you wrote, the f
 - Open an intent in one of those apps, and Drive keeps it for you. The intent itself then shows a button that opens it the same way.
 - An agreement you signed is kept there from the moment it is complete.
 - Taking something out of Drive removes your shortcut and never the intent.
+
+- @AWS where the files are kept
 
 #FindEverythingYouMade @Drive
 
@@ -323,6 +331,8 @@ Goals holds what a project wants to reach and by when. Each goal has key results
 - A goal is a task as well: it stands in Tasks, has people and a day, and opens in the same window. Whoever has it, wrote it or runs its project says where it stands.
 - Share one with everybody, and it stands in Marketplace for anybody to begin with. What they make of it is their own.
 - An AI model that is asked about a project is told its goals, so what it advises fits what you want to reach. It is told them only where everybody who reads the answer is in that project.
+
+- @tasks each key result, as a step somebody does
 
 #ReachWhatYouSetOutToReach @Goals
 

@@ -9,4 +9,7 @@ Every listing Genie is on for has a row, every day a column, and every confirmed
 - Show 14, 30 or 60 days, and narrow the rows by status or by tags.
 - Press a bar, and the reservation opens, with the way to its guest, to their chat and to the listing.
 
+- @Guesty which nights are booked, blocked or free
+- @Reservations each stay on its days
+
 #SeeEveryHomeSideBySide @MultiCalendar
