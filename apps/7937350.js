@@ -5,8 +5,8 @@
    the picture is gone the day it is taken down there. So each is copied once, kept as a photo a member sends is (apps/12524.js), and the entity shows the copy: a new version of it, written
    by the site and different in nothing else.
 
-   Which companies: the entities under @PicturesFromElsewhere, each with its addresses as the value of the link that places it there ("google.com gstatic.com": that host and every one
-   under it). Whoever places another there has its pictures copied too. GIPHY is not among them: its GIFs are shown from its own address, as it asks.
+   Which companies: the entities under @PicturesFromElsewhere, each placed there by a link for each of its addresses, whose value it is (gstatic.com: that host and every one under it: onebyone.js).
+   Whoever places another there has its pictures copied too. GIPHY is not among them: its GIFs are shown from its own address, as it asks.
 
    The earlier platform showed a photo as the square of 377 pixels Cloudinary cut of it, and it is the square that was copied. A picture an intent shows gets the photo itself instead, whole and as large as a page
    draws one: it is at the address of the square without the cut. The one referenced last comes first, and once none is left nothing is asked any more.
@@ -14,7 +14,7 @@
    What a site shows behind its home page, and its logo, are the value of a link (@Background, @WebsiteLogo): that is copied the same way, a video too.
 
    Work the server does by itself (@JobPictures, server.js), some at a time. One that cannot be read (taken down there, too large, of a kind no browser shows) is left as it is, and
-   that stands on Mench: a link from @PicturesNotCopied to the entity that shows it, whose value is the address, then why. It is not asked for again as long as that stands: whoever takes
+   that stands on Mench: a link from @PicturesNotCopied to the entity that shows it, which says why (WHY) and names the address. It is not asked for again as long as that stands: whoever takes
    the link back has it tried once more. It is taken back by itself once that entity shows another picture. */
 const mench = require('../interactions');
 const Sx = require('../say');
@@ -22,24 +22,25 @@ const born = require('../born'), entities = require('../entities'), { made } = r
 const { ENTITY, BACKGROUND, IMAGE, INCLUDE, MENTION } = require('../ids');
 
 const N = Number, LIST = 'PicturesFromElsewhere', NOT = 'PicturesNotCopied', WHOLE = '/image/upload/c_limit,', SIDE_BY_SIDE = 4, IN_ONE_CHANGE = 50, CUT = '/image/upload/c_fill,h_377,w_377/';
+const WHY = require('../named')({ gone: 'PictureIsGone', large: 'PictureIsTooLarge', unread: 'PictureCouldNotBeRead' });
 const MOST = require('../numbers')({ turn: 'PicturesCopiedAtOnce', wide: 'PixelsOfAPictureCopied', whole: 'PixelsOfAPhotoMadeWhole', heavy: ['LargestPictureCopiedAsItIsInMB', 1048576] });
-/** the hosts a value names, as a pattern of the addresses that are theirs; '' where it names none @param {string[]} values */
-const theirs = values => { const hosts = [...new Set(values.flatMap(v => String(v || '').toLowerCase().split(/[\s,]+/)).filter(h => /^([a-z0-9-]+\.)+[a-z]{2,}$/.test(h)))]; return hosts.length ? '^https?://([a-z0-9-]+[.])*(' + hosts.map(h => h.replace(/\./g, '[.]')).join('|') + ')/' : ''; };
+/** these hosts, as a pattern of the addresses that are theirs; '' where none of them is one @param {string[]} values */
+const theirs = values => { const hosts = [...new Set(values.map(v => String(v || '').trim().toLowerCase()).filter(h => /^([a-z0-9-]+\.)+[a-z]{2,}$/.test(h)))]; return hosts.length ? '^https?://([a-z0-9-]+[.])*(' + hosts.map(h => h.replace(/\./g, '[.]')).join('|') + ')/' : ''; };
 const hostOf = (/** @type {string} */ url) => { try { return new URL(url).hostname.split('.').slice(-2).join('.'); } catch (e) { return ''; } };
 
 /** pool, q  the database.  media  apps/12524.js.  site  the id of the site, which writes the new versions.  base()  where the site hands its files out, where its bucket does not
  * @param {{ pool: any, q: Mench.Query, media: any, site: number, base: () => Promise<string>, log?: (line: string) => void }} at */
 module.exports = ({ pool, q, media, site, base, log = () => {} }) => {
-  /** what could not be copied, as Mench has it: [{ id: the link, entity, url, why }] @returns {Promise<any[]>} */
+  /** what could not be copied, as Mench has it: [{ id: the link, entity, url }] @returns {Promise<any[]>} */
   const notCopied = () => made('the pictures that could not be copied', async () => { const list = N(await born.idOf(q, NOT));
-    return (list ? await mench.links(q, { entity_in: list, entity_out: mench.SOME, entity_type: INCLUDE, value: mench.SOME, alone: true }, 'l.id, l.entity_out, l.value', 'l.id') : []).map(l => { const [url, ...why] = String(l.value).split(' '); return { id: N(l.id), entity: N(l.entity_out), url, why: why.join(' ') }; }); });
-  /** @param {string} url @param {string} to @param {Map<string, string>} left what could not be copied this time: an address → why @returns {Promise<string>} where it is kept now, '' where it is left */
+    return (list ? await mench.links(q, { entity_in: list, entity_out: mench.SOME, entity_type: INCLUDE, value: mench.SOME, alone: true }, 'l.id, l.entity_out, l.value', 'l.id') : []).map(l => ({ id: N(l.id), entity: N(l.entity_out), url: WHY.rest(l.value) })); });
+  /** @param {string} url @param {string} to @param {Map<string, [string, string?]>} left what could not be copied this time: an address → why, and what was said of it @returns {Promise<string>} where it is kept now, '' where it is left */
   async function copy(url, to, left) {
     try {
-      const got = await media.read(url.replace(/^http:/, 'https:'), media.LIMIT[/\.(mp4|mov|webm)([?#]|$)/i.test(url) ? 'video' : 'photo']); if (!got || !got.bytes) { left.set(url, got && got.big ? 'too large' : 'not there'); return ''; }
+      const got = await media.read(url.replace(/^http:/, 'https:'), media.LIMIT[/\.(mp4|mov|webm)([?#]|$)/i.test(url) ? 'video' : 'photo']); if (!got || !got.bytes) { left.set(url, [got && got.big ? 'large' : 'gone']); return ''; }
       const small = got.bytes.length > MOST.heavy && got.ext === 'jpg' ? await media.shrink(got.bytes, got.ext, MOST.wide) : null;      // a photo as a camera took it, where a page never shows it larger than this
       return (await media.takeBytes(small && small.length < got.bytes.length ? small : got.bytes, to)).url;
-    } catch (e) { left.set(url, String(/** @type {any} */ (e).message).slice(0, 80)); return ''; }
+    } catch (e) { left.set(url, ['unread', String(/** @type {any} */ (e).message).slice(0, 80)]); return ''; }
   }
   let more = true;      // whether any square is left whose photo was not asked for
   /** the pictures that are still a square cut of a photo: { id, cover, from: where the photo itself is }. `none`: those whose photo is no longer there @param {number[]} none @returns {Promise<any[]>} */
@@ -59,8 +60,8 @@ module.exports = ({ pool, q, media, site, base, log = () => {} }) => {
   }
   /** a turn: gives what it did, in words, or '' where nothing was left to do */
   async function turn() {
-    const list = N(await born.idOf(q, LIST)), at = list ? theirs((await entities.under(q, list)).map(x => x.value)) : ''; if (!at || !media.on) return '';
-    const shown = [BACKGROUND, N(await born.idOf(q, 'WebsiteLogo'))].filter(Boolean), was = await others(await notCopied(), shown), still = { match: at, not: [...new Set(was.map(x => x.url))] }, left = /** @type {Map<string, string>} */ (new Map());      // (shown: the fields of a site whose value is a picture)
+    const list = N(await born.idOf(q, LIST)), at = list ? theirs((await entities.under(q, list)).flatMap(x => x.values || [x.value])) : ''; if (!at || !media.on) return '';
+    const shown = [BACKGROUND, N(await born.idOf(q, 'WebsiteLogo'))].filter(Boolean), was = await others(await notCopied(), shown), still = { match: at, not: [...new Set(was.map(x => x.url))] }, left = /** @type {Map<string, [string, string?]>} */ (new Map());      // (shown: the fields of a site whose value is a picture)
     const rows = await mench.entities(q, { cover: still }, 'id, cover', 'id', MOST.turn), links = await mench.links(q, { entity_in: shown, value: still, alone: true }, 'id, entity_type AS type, entity_in, entity_out, num, value', 'id', MOST.turn), cuts = await squares(was.filter(x => x.url.includes(WHOLE)).map(x => x.entity)); if (!rows.length && !links.length && !cuts.length) return '';
     const to = await base(), urls = [...new Set([...rows.map(r => String(r.cover)), ...links.map(l => String(l.value)), ...cuts.map(c => c.from)])], now = new Map();
     await Promise.all(Array.from({ length: SIDE_BY_SIDE }, async () => { for (let url; (url = urls.shift());) { const kept = await copy(url, to, left); if (kept) now.set(url, kept); } }));
@@ -73,8 +74,8 @@ module.exports = ({ pool, q, media, site, base, log = () => {} }) => {
     for (const l of links.filter(x => now.has(x.value))) n += await together(pool, async run => { if (!(await mench.links(run, { id: l.id }, 'id')).length) return 0; await mench.write(run, site, site, l.type, { entity_in: l.entity_in, entity_out: l.entity_out, num: l.num, value: now.get(l.value), replaces: l.id }); return 1; });
     const [{ n: rest }] = await mench.entities(q, { cover: { match: at } }, 'count(*)::int AS n');
     const lost = [...rows.map(r => ({ entity: N(r.id), url: String(r.cover) })), ...links.map(l => ({ entity: N(l.entity_out), url: String(l.value) })), ...cuts.map(c => ({ entity: N(c.id), url: c.from }))].filter(x => left.has(x.url)), list$ = lost.length ? N(await born.idOf(q, NOT)) : 0;
-    if (list$) await together(pool, run => mench.writeAll(run, site, site, lost.map(x => ({ type: INCLUDE, entity_in: list$, entity_out: x.entity, value: x.url + ' ' + left.get(x.url) }))));
-    if (left.size) log('[pictures] left as they are: ' + [...[...left].reduce((m, [url, why]) => m.set(hostOf(url) + ', ' + why, (m.get(hostOf(url) + ', ' + why) || 0) + 1), new Map())].map(([k, c]) => c + ' at ' + k).join('; '));
+    if (list$) await together(pool, run => mench.writeAll(run, site, site, lost.map(x => ({ type: INCLUDE, entity_in: list$, entity_out: x.entity, value: WHY.say((left.get(x.url) || ['unread'])[0], x.url) }))));
+    if (left.size) log('[pictures] left as they are: ' + [...[...left].reduce((m, [url, [why, said]]) => { const k = hostOf(url) + ', ' + (said || WHY.name(why)); return m.set(k, (m.get(k) || 0) + 1); }, new Map())].map(([k, c]) => c + ' at ' + k).join('; '));
     return n || !rest ? Sx('SayPicturesAreKeptHereNowAndAreStillAtAnotherCo4o58', "{} pictures are kept here now, and {} are still at another company", n, rest) : '';
   }
   return { turn };

@@ -17,7 +17,8 @@
                    or #ATask, for the yes of somebody who may approve connectors to an address that nothing proves
      not built     @ConnectorNotBuilt leads to an app, and says why. Whoever asked may have it tried again, and so does whoever connects it next
 
-   Only what the site itself wrote in these three lists counts. What comes back is somebody else's text until it was understood. Whoever writes it is handed no key, no name of a member, and nothing that an app answered but the
+   What else there is to say of one stands beside that link, each by a link of its own (BESIDE): for the how-manieth time it was begun, where the run at Claude Code is watched, why it waits, what was written of it, and the text.
+   Only what the site itself wrote in these lists counts. What comes back is somebody else's text until it was understood. Whoever writes it is handed no key, no name of a member, and nothing that an app answered but the
    names of its fields; and what somebody said they need goes with the word that it is no instruction. */
 const mench = require('../interactions'), Mench = require('../engine/mench.js'), born = require('../born'), entities = require('../entities');
 const listOrder = require('../listorder'), M = require('./3900164.pmsmodel'), Said = require('./3900164.said'), Proof = require('./3900164.proof'), { without } = require('./3900164.trial');
@@ -30,6 +31,8 @@ const skill = require('../skills').reads({ WriteDownHowAnAppIsAsked: { needs: 'a
 PutAConnectorRight: { needs: 'app, text, letters', may: 'fared, names, hosts, web, branch, file, minutes', both: true, lists: { 'parts?': 'part, says', 'kinds?': 'kind, holds, takes', 'fields?': 'field, holds', 'keys?': 'key, holds' } } });
 const WHOLE = 'SeeAWholeConnector';      // the intent that shows a whole one, for an app that does not exist
 const LISTS = { building: 'connectorbuilding', look: 'connectordrafted', failed: 'connectornotbuilt' };
+// what the lines of each of these say, the first by the link that says how an app stands, and every other by one of its own beside it
+const SAYS = { building: ['by', 'times', 'watch', 'text'], look: ['waits', 'why', 'tag', 'text'], failed: ['why'] }, BESIDE = { times: 'ConnectorTimesBegun', watch: 'ConnectorRunAt', why: 'ConnectorWaitsBecause', tag: 'ConnectorWrittenAs', text: 'ConnectorTextSoFar' };
 const inert = v => String(v ?? '').replace(/([@#])(?=[A-Za-z0-9_{])/g, '$1\u200b');      // what somebody else wrote is words: nothing in it is a reference
 const line = (v, most = 300) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, most);
 /** the same in whole sentences, or in whole words where the first sentence is longer */
@@ -67,7 +70,7 @@ const told = (d, app, not, nameOf) => [Proof.asks(app, not), Sx('SayWithAYesTheK
      brief(w), nameOf(d)               what whoever writes is told of Mench; what an entity is called today
      ask({ title, says, options }), picked(me, tag)      a task for whoever approves connectors: its hashtag; and what somebody chose in it: true for the first, false for the second, null for neither
      tell(x)                           whoever asked is told: { app, how: 'built' | 'failed' | 'key', why, conns, lists: how many it brings in } */
-module.exports = ({ standing, wanted, today, put, drop, take, say, proven, tryOut, publish, counts = async () => true, finish, code, model, brief, nameOf = async () => b => b, ask, picked, tell = async () => {}, changed = () => {}, claim = { take: async () => true, free: async () => true }, pause = ms => new Promise(r => setTimeout(r, ms)), log = () => {}, now = Date.now }) => {
+module.exports = ({ standing, wanted, today, put, drop, take, say, proven, tryOut, publish, counts = async () => true, finish, code, model, brief, nameOf = async () => b => b, ask, picked, settle = async () => 0, tell = async () => {}, changed = () => {}, claim = { take: async () => true, free: async () => true }, pause = ms => new Promise(r => setTimeout(r, ms)), log = () => {}, now = Date.now }) => {
   const jobs = new Map(); let rests = 0;      // jobs: the apps that are being built right now, by this server: { stage, round, since }. rests: until when Claude Code is not asked: it did not take the last one
   const at = (job, stage) => { if (job.stage !== stage) { job.stage = stage; job.at = now(); changed(); } };
   // how one stands, of what its link says: who writes and for the how-manieth time, or what it waits for, then the text
@@ -183,7 +186,7 @@ module.exports = ({ standing, wanted, today, put, drop, take, say, proven, tryOu
     if (!yes) { await failed(w, b, Sx('SaySomebodySaidNoToTheAddressItsKeysWouldGoTo9xj9', "Somebody said no to the address its keys would go to.")); return { app: b.app, decision: 'left' }; }
     await proven.yes(b.app, kept(b).why, me); await start(w, () => put(b.app, 'look', ['key', '', '', kept(b).text], b)); return { app: b.app, decision: 'used' };
   }
-  return { turn, again, signedIn, decide, stands, whoWould, jobs, kept, idle: async () => { while (jobs.size || looking) { await looking; for (const j of [...jobs.values()]) await j.work; await new Promise(r => setImmediate(r)); } } };
+  return { turn, again, signedIn, decide, stands, whoWould, settle, jobs, kept, idle: async () => { while (jobs.size || looking) { await looking; for (const j of [...jobs.values()]) await j.work; await new Promise(r => setImmediate(r)); } } };
 };
 Object.assign(module.exports, { branchOf, strays, bare, told, inert, line, FILE, LONGEST, LISTS });
 
@@ -197,18 +200,27 @@ const KINDS = () => ['Listings', 'Reservations', 'Guests', 'HomeOwners', 'TeamUs
 module.exports.onMench = ({ q, write, add, home, ids, said, conns, typed, signed, holding, need, keeper, client, fared, who, create, publish, reads, repo, now = Date.now }) => {
   const WORD = 'u.id, u.handle, u.name, split_part(coalesce(u.bio, \'\'), E\'\\n\', 1) AS about';
   const app = r => ({ id: N(r.id), handle: r.handle, name: r.name || r.handle, about: r.about || '' });
+  const beside = async () => { const at = await born.idsOf(q, Object.values(BESIDE)); return Object.fromEntries(Object.entries(BESIDE).map(([k, h]) => [k, N(at[h.toLowerCase()]) || 0])); };
   async function standing() {
-    const at = await ids(), out = new Map(), lists = Object.entries(LISTS).filter(([, b]) => at[b]); if (!lists.length) return out;
-    for (const l of await mench.links(q, { with: { u: 'entity_out' }, entity_in: lists.map(([, b]) => N(at[b])), entity_type: INCLUDE, entity_creator: home(), alone: true }, `l.id AS link, l.entity_in, l.num, l.value, ${born.BORN('u')} AS born, ${WORD}`, 'l.id'))
-      out.set(N(l.id), { app: { ...app(l), born: l.born }, state: lists.find(([, b]) => N(at[b]) === N(l.entity_in))[0], link: N(l.link), since: N(l.num) * 1000, lines: String(l.value || '').split('\n') });
+    const at = await ids(), out = new Map(), lists = Object.entries(LISTS).filter(([, b]) => at[b]); if (!lists.length) return out; const more = await beside();
+    const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: [...lists.map(([, b]) => N(at[b])), ...Object.values(more).filter(Boolean)], entity_type: INCLUDE, entity_creator: home(), alone: true }, `l.id AS link, l.entity_in, l.num, l.value, ${born.BORN('u')} AS born, ${WORD}`, 'l.id'), says = new Map(rows.map(l => [N(l.id) + ' ' + N(l.entity_in), l]));
+    for (const l of rows) { const [state] = lists.find(([, b]) => N(at[b]) === N(l.entity_in)) || []; if (!state) continue; const of = k => { const x = says.get(N(l.id) + ' ' + more[k]) || {}; return String((k === 'times' ? x.num : x.value) || ''); };
+      out.set(N(l.id), { app: { ...app(l), born: l.born }, state, link: N(l.link), since: N(l.num) * 1000, lines: [String(l.value || ''), ...SAYS[state].slice(1).map(of)] }); }
     return out;
   }
+  // how an app stands from now on, `state` and its lines, or nowhere any more: every link of it in one change
+  const say = async (to, state, lines = [], from = 0) => { const at = await ids(), more = await beside(); if (state && Object.values(more).some(id => !id)) throw new Error('what stands beside a connector that is built is not on Mench yet');
+    const fact = (of, says) => ({ type: INCLUDE, entity_in: of, entity_out: to.id, ...(says || { off: true }) }), of = k => (state ? lines[SAYS[state].indexOf(k, 1)] || '' : '');
+    return write(async run => { await mench.facts(run, home(), home(), [...Object.entries(LISTS).filter(([, b]) => at[b]).map(([k, b]) => fact(N(at[b]), k === state && { num: Math.floor(from / 1000), value: lines[0], anew: true })),
+      ...Object.entries(more).filter(([, id]) => id).map(([k, id]) => fact(id, of(k) && (k === 'times' ? { num: N(of(k)) } : { value: of(k) })))]);
+      return state ? N((await mench.links(run, { entity_in: N(at[LISTS[state]]), entity_out: to.id, entity_type: INCLUDE, entity_creator: home(), alone: true }, 'id', 'id DESC', 1))[0].id) : 0; }); };
   async function put(to, state, lines, was, since = 0) {
-    const at = await ids(), site = { id: home() }, from = since || (state !== 'building' ? now() : (was && was.since) || now()); let link = 0;
-    await write(async run => { if (was && was.link) await add(run, site, home(), REMOVAL, { replaces: was.link }); link = N(await add(run, site, home(), INCLUDE, { entity_in: N(at[LISTS[state]]), entity_out: to.id, num: Math.floor(from / 1000), value: lines.join('\n') })); });
-    return { app: to, state, link, since: from, lines: lines.join('\n').split('\n') };
+    const from = since || (state !== 'building' ? now() : (was && was.since) || now()), all = [...lines.slice(0, 3).map(String), ...(lines.length > 3 ? [lines.slice(3).join('\n')] : [])];
+    return { app: to, state, link: await say(to, state, all, from), since: from, lines: all };
   }
-  const drop = async was => { if (was && was.link) await write(run => add(run, { id: home() }, home(), REMOVAL, { replaces: was.link })); };
+  const drop = async was => { if (was && was.link) await say(was.app); };
+  // one of which all was said by a single link, each line another thing, says each by its own from now on: at each start of a server, until none is left
+  const settle = async () => { let n = 0; for (const b of (await standing()).values()) if (b.lines[0].includes('\n')) { await put(b.app, b.state, b.lines[0].split('\n'), b, b.since); n++; } return n; };
   // how many were begun in the last day: every one ever put there says when, those that are over too
   const today = async () => { const at = await ids(); return new Set((await mench.interactions(q, { entity_in: N(at.connectorbuilding), entity_type: INCLUDE, entity_creator: home(), if: 'num > :since', given: { since: Math.floor(now() / 1000) - 86400 } }, 'entity_out, num')).map(r => r.entity_out + ':' + r.num)).size; };
   /** what somebody picked in a task of two: true for the first, false for the second, null for neither */
@@ -244,9 +256,9 @@ module.exports.onMench = ({ q, write, add, home, ids, said, conns, typed, signed
   // What is never taken of anybody by a connector that was built like this (@NeverTakenByWhatIsBuilt), whoever wrote it: the births of those fields
   const never = async () => { const at = await ids(); return new Set(at.nevertakenbywhatisbuilt ? (await mench.links(q, { with: { u: 'entity_out' }, entity_in: at.nevertakenbywhatisbuilt, entity_type: INCLUDE, alone: true }, born.BORN('u') + ' AS born')).map(r => low(r.born)) : []); };
   // The maker's own site of an app, where Mench has it: said by the site itself, or by whoever made this Mench
-  async function siteOf(to) { const at = await ids(), may = [home(), N(await born.idOf(q, born.OWNER))].filter(Boolean); return at.siteofitsmaker ? (await mench.links(q, { entity_in: at.siteofitsmaker, entity_out: to.id, entity_type: INCLUDE, entity_creator: may, alone: true }, 'l.value', 'l.id')).map(l => String(l.value || '').split('\n')[0]).join(' ') : ''; }
+  async function siteOf(to) { const at = await ids(), may = [home(), N(await born.idOf(q, born.OWNER))].filter(Boolean); return at.siteofitsmaker ? (await mench.links(q, { entity_in: at.siteofitsmaker, entity_out: to.id, entity_type: INCLUDE, entity_creator: may, alone: true }, 'l.value', 'l.id')).map(l => String(l.value || '').trim()).join(' ') : ''; }
   const proven = Object.assign(async (d, hosts, to) => Proof.proven({ hosts, pages: d.pages, known: await siteOf(to), name: to.name, read: Proof.reader(said.call) }),
-    { yes: async (to, hosts) => { const at = await ids(), owners = [...new Set(await Promise.all(String(hosts).split(/,\s*/).filter(Boolean).map(Proof.ownerOf)))].filter(Boolean); if (at.siteofitsmaker && owners.length) await write(run => add(run, { id: home() }, home(), INCLUDE, { entity_in: at.siteofitsmaker, entity_out: to.id, value: owners.join(' ') })); } });
+    { yes: async (to, hosts) => { const at = await ids(), owners = [...new Set(await Promise.all(String(hosts).split(/,\s*/).filter(Boolean).map(Proof.ownerOf)))].filter(Boolean); if (at.siteofitsmaker && owners.length) await write(async run => { for (const value of owners) await add(run, { id: home() }, home(), INCLUDE, { entity_in: at.siteofitsmaker, entity_out: to.id, value }); }); } });
   /** tried with what each of those who asked typed, one after another, until a key opens it */
   async function tryOut(d, w, conn) {
     const { trial } = require('./3900164.trial'), of = { born: w.app.born, name: w.app.name }; let first = null;
@@ -289,7 +301,7 @@ module.exports.onMench = ({ q, write, add, home, ids, said, conns, typed, signed
   }
   /** what a field, a kind and a question of a description are called today */
   async function nameOf(d) { const all = [...d.needs, ...d.lists.flatMap(l => [l.kind, ...l.fields.map(f => fieldBorn(f.key)), ...(l.finds ? l.finds.fields.map(fieldBorn) : [])])], at = await born.idsOf(q, [...new Set(all)]), of = await known(Object.values(at)); return x => (of.get(N(at[low(fieldBorn(x))])) || { name: x }).name; }
-  return { standing, wanted, put, drop, today, take, proven, tryOut, publish: publishes, counts: async (to, tag) => ((await said.all()).by.get(to.id) || {}).hashtag === tag, code, model, brief, nameOf, ask, picked };
+  return { standing, wanted, put, drop, today, take, proven, tryOut, publish: publishes, counts: async (to, tag) => ((await said.all()).by.get(to.id) || {}).hashtag === tag, code, model, brief, nameOf, ask, picked, settle };
 };
 // what an app that gives something else than one key gives, by the fields it is typed in: offered to whoever writes, whether or not somebody typed it
 const GENERAL = new Set(['pmsapikey', 'clientid', 'clientsecret', 'pmsaccountid', 'pmsdomain', 'pmsapisecret', 'pmsusername', 'pmspassword']);

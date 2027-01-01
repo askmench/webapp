@@ -4,13 +4,13 @@
 const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
 const { read, said, sweep } = require('./3900164.named'), M = require('./3900164.pmsmodel'), born = require('../born'), ID = require('../ids'), mench = require('../interactions'), N = Number;
 
-const LISTS = { 50: [[1, 'EnglishTongue', 'English', 'en'], [2, 'French', 'French', 'fr'], [3, 'Icelandic', 'Icelandic', 'is'], [4, 'Chinese', 'Chinese', 'zh, zho'], [5, 'Is', 'Is', 'xis']], 60: [[7, 'CanadianDollars', 'Canadian Dollars', 'CAD'], [8, 'USDollars', 'US Dollars', 'USD']] };
+const LISTS = { 50: [[1, 'EnglishTongue', 'English', 'en'], [2, 'French', 'French', 'fr'], [3, 'Icelandic', 'Icelandic', 'is'], [4, 'Chinese', 'Chinese', 'zh'], [4, 'Chinese', 'Chinese', 'zho'], [5, 'Is', 'Is', 'xis']], 60: [[7, 'CanadianDollars', 'Canadian Dollars', 'CAD'], [8, 'USDollars', 'US Dollars', 'USD']] };
 const asked = async (sql, args) => Object.entries(LISTS).filter(([id]) => args.flat().map(N).includes(N(id))).flatMap(([id, all]) => all.map(([e, handle, name, value]) => ({ list: id, id: e, handle, name, value, born: handle, cover: '', bio: '' })));
 const FIELDS = [{ id: 30, key: 'Language', many: true, list: 50 }, { id: 31, key: 'Currency', many: false, list: 60 }];
 
 test('a word names what stands on the list of its field: by its letters, by its name, or by the letters before a dash', async () => {
   const l = await read(asked, FIELDS), of = (field, ...words) => words.map(w => l.at(field, w));
-  assert.deepStrictEqual(of(30, 'en', 'EN', 'english', 'en-CA', 'zh_CN', 'is', 'en, fr', 'fr;en;fr', 'en, xx', 'xx', '', null, 'English (Canada)'), [[1], [1], [1], [1], [4], [3], [1, 2], [2, 1], null, null, null, null, null]);
+  assert.deepStrictEqual(of(30, 'en', 'EN', 'english', 'en-CA', 'zh_CN', 'zho', 'is', 'en, fr', 'fr;en;fr', 'en, xx', 'xx', '', null, 'English (Canada)'), [[1], [1], [1], [1], [4], [4], [3], [1, 2], [2, 1], null, null, null, null, null]);
   assert.deepStrictEqual(of(31, 'CAD', 'usd', 'Canadian dollars', 'CAD, USD', 'en'), [[7], [8], [7], null, null], 'one alone where one is chosen, and nothing of another list'); assert.strictEqual(l.at(32, 'CAD'), null, 'a field that chooses from no list');
   assert.deepStrictEqual([l.fieldOf(7), l.fieldOf('1'), l.fieldOf(99), l.word(7), l.word(4), l.name(4), l.word(99)], [31, 30, 0, 'CAD', 'zh', 'Chinese', '']); assert.deepStrictEqual(l.asks([31, 5]), [31, 5, 7, 8]);
   const none = await read(async () => { throw new Error('nothing is asked'); }, []); assert.deepStrictEqual([none.at(31, 'CAD'), none.fieldOf(7), none.asks([31])], [null, 0, [31]], 'where no field chooses from a list');

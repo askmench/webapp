@@ -28,8 +28,8 @@ async function read(q, fields) {
   /** @type {Map<number, any>} */ const at = new Map(), of = new Map();
   for (const f of own) {
     const its = lists.get(N(f.list)) || [], words = new Map(), know = (/** @type {any} */ word, /** @type {number} */ id) => { const w = flat(word); if (w && !words.has(w)) words.set(w, id); };
-    for (const e of its) String(e.value || '').split(',').forEach(w => know(w, e.id)); for (const e of its) { know(e.name, e.id); know(e.handle, e.id); }      // (the letters of all come before any name: "is" is Icelandic)
-    for (const e of its) if (!of.has(e.id)) of.set(e.id, { field: N(f.id), word: String(e.value || '').split(',')[0].trim() || e.name, name: e.name });
+    for (const e of its) (e.values || [e.value]).forEach((/** @type {any} */ w) => know(w, e.id)); for (const e of its) { know(e.name, e.id); know(e.handle, e.id); }      // (the letters of all come before any name: "is" is Icelandic)
+    for (const e of its) if (!of.has(e.id)) of.set(e.id, { field: N(f.id), word: String(e.value || '').trim() || e.name, name: e.name });
     at.set(N(f.id), { ...f, id: N(f.id), words, all: its.map((/** @type {any} */ e) => e.id) });
   }
   const one = (/** @type {any} */ f, /** @type {string} */ word) => f.words.get(flat(word)) || (/^[a-z]{2,3}[-_]/i.test(word) && f.words.get(flat(word).split(' ')[0])) || 0;

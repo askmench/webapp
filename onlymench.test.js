@@ -93,10 +93,32 @@ test('no list of words is typed in the code, but the ones the code is made of', 
   only(found, Object.values(MAY).flat(), 'a list typed in the code: place its entities under one and read them there (https://mench.com/MakeAMenuAListOfEntities), or make it a line of a skill (theirwords.js)');
 });
 
+/* A link says one thing: what else there is to say has a list, a field or a place of its own (`num`, a second entity), and where a list says several things of one entity each is a link (onebyone.js). So nothing is written of several parts
+   joined into one value, and no value is read in pieces. What stands here is one thing to everybody, or is read as somebody typed it in a text */
 test('a link says one thing: no two facts are packed into its value', () => {
   // what is locked or signed is one thing to everybody but whoever opens it
-  const MAY = { 'apps/27238.link.js': 'signed as a whole: an account that a link opens', 'apps/5840354.keep.js': 'locked: how a vault is opened', 'apps/7663199.erase.js': 'locked: a key of a vault', 'apps/5707369.a2a.js': 'what another agent sent, as it is answered about it later' };
+  const MAY = { 'apps/27238.link.js': 'signed as a whole: an account that a link opens', 'apps/5840354.keep.js': 'locked: how a vault is opened', 'apps/7663199.erase.js': 'locked: a key of a vault' };
   only(one(all(SERVER, /\bvalue: *(?:JSON\.stringify\(|\[[^\]]*,[^\]]*\](?:\.filter\([^)]*\))?\.join\()/g).map(x => x.f)), Object.keys(MAY), 'several facts in one link: write a link for each (https://mench.com/SayWhatALinkIsAboutByAnEntity)');
+});
+test('and no value is read in pieces', () => {
+  const MAY = {
+    'the words of an intent or an entity, line by line, as every version holds them': ['server.js', 'skills.js', 'apps/3467924.js', 'apps/3897375.log.js', 'apps/3900164.aimodels.js', 'apps/3900164.said.js', 'apps/5705313.js', 'apps/7694826.store.js', 'apps/7722704.snap.js', 'apps/7775451.js', 'apps/7930787.js', 'apps/3904406.js'],
+    'a line of a text, as somebody typed it: a view of Messages, when a loop runs, whom a listing says it is cleaned by, words that are masked, the days somebody is paid on, how the numbers of a country begin': ['apps/3541686.views.js', 'apps/3904406.run.js', 'apps/7691979.checkout.js', 'apps/5706500.js', 'apps/7687070.skill.js', 'apps/4269.js'],
+    'an amount of money with its currency, or a stretch of time from one moment to another': ['apps/43758.kept.js', 'apps/5733853.js', 'apps/7970737.js', 'apps/3898243.js'],
+    'the letters ISO has for a province, CA-BC, of which the province is the last': ['apps/3900164.places.js', 'apps/9347229.js'],
+    'an app as Google knows it, with the prints of its certificates behind its name': ['apps/3901682.phone.js'],
+    'how a color looks, on a light page and on a dark one': ['apps/7888518.js'],
+    'which record of its service a thing is, and the print it had as it was last read: a mark, by which only what changed is read again': ['apps/3900164.js', 'apps/3900164.pmsimport.js', 'apps/3900176.js'],
+    'one part of a change an AI model proposed: what it is of, and its lines': ['apps/5699954.kept.js'],
+    'gone within a minute: a call that waits for the server after this one (facts.js)': ['apps/3900164.waits.js'],
+    'what Twilio says became of a text, with its own number for why': ['apps/7817864.reach.js'],
+    'which update of the site it is: when it was made, and its number in the code': ['apps/6287.updates.js'],
+    'typed at once, and said one by one': ['onebyone.js', 'apps/7723776.context.js'],
+    'the lines of an email, which no link says': ['apps/3904529.js']
+  };
+  const found = []; for (const f of SERVER) { const src = read(f), how = { ecmaVersion: 'latest', allowReturnOutsideFunction: true, allowAwaitOutsideFunction: true }; if (!/\.split\(/.test(src)) continue; let tree; try { tree = acorn.parse(src, how); } catch (e) { tree = acorn.parse('async () => {' + src + '\n}', how); }
+    (function walk(n) { if (!n || typeof n !== 'object') return; if (Array.isArray(n)) return n.forEach(walk); if (typeof n.type !== 'string') return; const o = n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && n.callee.property.name === 'split' ? n.callee.object : null; if (o && o.end - o.start < 90 && /\bvalue\b/.test(src.slice(o.start, o.end))) found.push(f); Object.values(n).forEach(walk); })(tree); }
+  only(found, Object.values(MAY).flat(), 'the value of a link is read in pieces: say each of them by a link of its own (https://mench.com/SayWhatALinkIsAboutByAnEntity), or in its number');
 });
 
 console.log(process.exitCode ? 'only mench: some tests failed' : 'only mench: ' + passed + ' tests passed');

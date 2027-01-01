@@ -18,7 +18,7 @@ module.exports = ({ q, home }) => {
   }
   /** what was told and holds still, or null @returns {Promise<Open | null>} */
   async function read() {
-    const t = await stands(), l = t && t.rows.filter(x => x.under === t.says && x.of === N(home())).pop(), since = l ? Date.parse(l.value.split(' ')[0]) : 0;
+    const t = await stands(), l = t && t.rows.filter(x => x.under === t.says && x.of === N(home())).pop(), since = l ? Date.parse(l.value.slice(0, 24)) : 0;      // (a moment: 24 letters)
     return t && l && since ? { since, count: l.num || 1, grew: t.rows.some(x => x.under === t.again) } : null;
   }
   /** `open`: what is told from now on, null once all is well; `cases`: the handles of those that fail @param {Open | null} open @param {string[]} cases */

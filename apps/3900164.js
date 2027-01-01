@@ -216,7 +216,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     // what an app is asked that has no connector yet and lists nothing it needs: what any app gives, each question worded with its name
     const any = rows.length && at.whatanyappgives ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: at.whatanyappgives, entity_type: INCLUDE, alone: true }, `l.value AS says, ${WORD('u')}`, listOrder.UNDER('l')) : [];
     // where each app has a site of its maker's own: where whoever connects it looks for a key
-    const homes = new Map(rows.length && at.siteofitsmaker ? (await mench.links(q, { entity_in: at.siteofitsmaker, entity_out: rows.map(r => r.id), entity_type: INCLUDE, entity_creator: [N(home), N(await idOf(q, OWNER))].filter(Boolean), alone: true }, 'l.entity_out AS id, l.value', 'l.id')).map(x => [N(x.id), String(x.value || '').trim().split(/\s+/)[0]]) : []);
+    const homes = new Map(rows.length && at.siteofitsmaker ? (await mench.links(q, { entity_in: at.siteofitsmaker, entity_out: rows.map(r => r.id), entity_type: INCLUDE, entity_creator: [N(home), N(await idOf(q, OWNER))].filter(Boolean), alone: true }, 'l.entity_out AS id, l.value', 'l.id DESC')).map(x => [N(x.id), String(x.value || '').trim()]) : []);      // (of several the one that was said first)
     // where each app makes its keys: the page the window opens (written by the site itself, or by whoever made this Mench: a member types what they find there)
     const pages = new Map(rows.length && at.whereakeyismade ? (await mench.links(q, { entity_in: at.whereakeyismade, entity_out: rows.map(r => r.id), entity_type: INCLUDE, entity_creator: [N(home), N(await idOf(q, OWNER))].filter(Boolean), value: { like: 'https://%' }, alone: true }, 'l.entity_out AS id, l.value', 'l.id')).map(x => [N(x.id), String(x.value).trim()]) : []);
     // an app nothing here is written for, with a server of its own for AI models, is spoken to as one: what it asks for is worded as @MCPServer words it (apps/5707023.servers.js)
@@ -958,11 +958,12 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     return conn.pms.adapter.open({ lane: conn.pms.id + ':' + (acct ? acct.text.split('\n')[0] : conn.id), token, renew: () => tokenOf(site, me, at, conn, true), ...(conn.pms.adapter.creds ? { creds: await credsOf(conn) } : {}) });
   }
 
-  // Where a described connector sends a key: to the hosts whoever connected it was shown as they typed it, and to no other. Said of the connection by whoever gave the key; a host its description names
+  // Where a described connector sends a key: to the hosts whoever connected it was shown as they typed it, and to no other. Said of the connection by whoever gave the key, a link for each; a host its description names
   // since is one they have to give the key for again. (`before`: where an app's keys went before that was said at all)
-  const hostsSaid = async (run, at, conn) => { const [l] = await mench.links(run, { entity_in: at.connectoraddress, entity_out: conn.id, entity_type: INCLUDE, alone: true }, 'id, value', 'id DESC', 1); return l || null; };
-  const sameHosts = async (at, conn) => { const l = await hostsSaid(q, at, conn), had = new Set(l ? String(l.value).split(' ') : conn.pms.adapter.before || []); return conn.pms.adapter.hosts.every(h => had.has(h)); };
-  const sayHosts = async (run, site, me, at, id, pms) => { if (!pms.adapter.hosts || !at.connectoraddress) return; const l = await hostsSaid(run, at, { id }), value = pms.adapter.hosts.join(' '); if (l && l.value === value) return; if (l) await add(run, site, me.id, REMOVAL, { replaces: N(l.id) }); await add(run, site, me.id, INCLUDE, { entity_in: at.connectoraddress, entity_out: id, value }); };
+  const hostsSaid = (run, at, conn) => mench.links(run, { entity_in: at.connectoraddress, entity_out: conn.id, entity_type: INCLUDE, alone: true }, 'id, value', 'id');
+  const sameHosts = async (at, conn) => { const said = (await hostsSaid(q, at, conn)).map(l => l.value), had = new Set(said.length ? said : conn.pms.adapter.before || []); return conn.pms.adapter.hosts.every(h => had.has(h)); };
+  const sayHosts = async (run, site, me, at, id, pms) => { const hosts = pms.adapter.hosts; if (!hosts || !at.connectoraddress) return; const had = await hostsSaid(run, at, { id });
+    for (const l of had) if (!hosts.includes(l.value)) await add(run, site, me.id, REMOVAL, { replaces: N(l.id) }); for (const value of hosts) if (!had.some(l => l.value === value)) await add(run, site, me.id, INCLUDE, { entity_in: at.connectoraddress, entity_out: id, value }); };
 
   // Remove a connection: off the lists, its credentials and token taken back. What it imported stays, and so does the entity
   // that wrote it. Asked once more before it is done, as every removal is.

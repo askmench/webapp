@@ -3,10 +3,10 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert'), { writes, fits } = require('../tools/standin');
 const HANDLES = { PicturesFromElsewhere: 50, WebsiteLogo: 51, PicturesNotCopied: 52 }, idOf = async (q, h) => HANDLES[h] || 0;
-const pictures = require('./7937350'), born = require('../born'), entities = require('../entities');
+const pictures = require('./7937350'), born = require('../born'), entities = require('../entities'), WHY = require('../named')({ gone: 'PictureIsGone', large: 'PictureIsTooLarge' });
 
 test('which addresses are another company\'s: the hosts said of it and those under them, and no other', () => {
-  const at = new RegExp(pictures.theirs(['res.cloudinary.com', 'google.com, gstatic.com', '', null, 'no host here', 'https://x.org/']));
+  const at = new RegExp(pictures.theirs(['res.cloudinary.com', 'Google.com', ' gstatic.com', '', null, 'no host here', 'https://x.org/']));
   assert.deepStrictEqual(['https://res.cloudinary.com/a/b.jpg', 'https://www.google.com/s2/favicons?domain=x.org', 'http://t2.gstatic.com/x', 'https://google.com/x'].map(u => at.test(u)), [true, true, true, true]);
   assert.deepStrictEqual(['https://cloudinary.com/x', 'https://notgoogle.com/x', 'https://google.com.evil.org/x', 'https://x.org/?u=https://google.com/', 'far fa-user', '/logo.svg'].map(u => at.test(u)), [false, false, false, false, false, false]);
   assert.strictEqual(pictures.theirs(['', 'nothing']), '', 'none is named: nothing is anybody\'s');
@@ -24,12 +24,12 @@ test('each picture is asked for once and shown from here, and what cannot be rea
   const p = pictures({ pool: { connect: async () => ({ query: run, release() {} }) }, q: ask, media, site: 2, base: async () => 'https://here', log: l => said.push(l) });
   assert.match(await p.turn(), /^4 pictures .* 2 are/); assert.strictEqual(asked.filter(u => u.endsWith('/a')).length, 1, 'one address of two entities is asked for once');
   assert.deepStrictEqual(wrote, [[2, 1, 11, '@Ann\nhttps://here/kept-a.png\nAnn\nTwo\nlines'], [2, 2, 12, '@Bo\nhttps://here/kept-a.png\nBo'], [2, 5, 15, '@Ed\nhttps://here/kept-b.png\nEd'], [2, 28621, 71, 'https://here/kept-4.png', 9, 5]]);
-  assert.match(said[0], /1 at google\.com, not there; 1 at google\.com, too large/); const n = asked.length;
-  const not = () => links.filter(l => l.entity_in === 52).map(l => [l.entity_out, l.value]); assert.deepStrictEqual(not(), [[3, 'https://www.google.com/gone not there'], [4, 'https://www.google.com/huge too large']], 'and stands on Mench, with why');
+  assert.match(said[0], /1 at google\.com, PictureIsGone; 1 at google\.com, PictureIsTooLarge/); const n = asked.length;
+  const not = () => links.filter(l => l.entity_in === 52).map(l => [l.entity_out, l.value]); assert.deepStrictEqual(not(), [[3, WHY.say('gone', 'https://www.google.com/gone')], [4, WHY.say('large', 'https://www.google.com/huge')]], 'and stands on Mench, with why');
   assert.strictEqual(await p.turn(), '', 'what could not be read is not asked for again'); assert.strictEqual(asked.length, n);
   const next = pictures({ pool: { connect: async () => ({ query: run, release() {} }) }, q: ask, media, site: 2, base: async () => 'https://here' }); assert.strictEqual(await next.turn(), '', 'nor by the server after this one'); assert.strictEqual(asked.length, n);
-  rows[3].cover = 'https://here/other.png'; await next.turn(); assert.deepStrictEqual(not(), [[3, 'https://www.google.com/gone not there']], 'one that shows another picture now is said no more');
-  links = links.filter(l => l.entity_in !== 52); await next.turn(); assert.deepStrictEqual([asked.length, asked[n], not()], [n + 1, 'https://www.google.com/gone', [[3, 'https://www.google.com/gone not there']]], 'whoever takes that back has it tried once more');
+  rows[3].cover = 'https://here/other.png'; await next.turn(); assert.deepStrictEqual(not(), [[3, WHY.say('gone', 'https://www.google.com/gone')]], 'one that shows another picture now is said no more');
+  links = links.filter(l => l.entity_in !== 52); await next.turn(); assert.deepStrictEqual([asked.length, asked[n], not()], [n + 1, 'https://www.google.com/gone', [[3, WHY.say('gone', 'https://www.google.com/gone')]]], 'whoever takes that back has it tried once more');
   media.on = false; rows[4].cover = 'https://www.google.com/c'; assert.strictEqual(await p.turn(), '', 'and nothing is, where the site has nowhere to keep it');
   Object.assign(born, { idOf: at.born }); Object.assign(entities, { under: at.under });
 });

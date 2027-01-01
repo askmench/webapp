@@ -3,7 +3,7 @@
 const { SAID } = require('./3895805.tally');      // what stands beside whoever asked
 const { LISTED_INTENT: LISTED } = require('../ids');
 const assert = require('assert');
-const a2a = require('./5707369.a2a'), { fits, writes } = require('../tools/standin');
+const a2a = require('./5707369.a2a'), { fits, writes } = require('../tools/standin'), HOW = require('../named')({ flow: 'AIWorkflow' });
 const { card, stateOf, wordsOf, configOf, versionOf, errorOf, names, spoken, Fail, CODE, STATE, MOST } = a2a;
 let passed = 0; const waits = [];
 const test = (name, fn) => waits.push((async () => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n', e); process.exitCode = 1; } })());
@@ -14,16 +14,18 @@ const M = (text, more = {}) => ({ messageId: 'm-' + Math.random().toString(36).s
 function world({ apps = [{ id: 1, handle: 'Claude', name: 'Claude', about: 'Answers as Claude.' }, { id: 2, handle: 'Auto', name: 'Auto', about: 'One model answers, chosen by fixed rules.', auto: true }, { id: 3, handle: 'AIWorkflow', name: 'AI Workflow', about: 'Steps in order.', flow: true }, { id: 4, handle: 'AllModels', name: 'All Models', about: 'Every model.', every: true }], asks = text => (/@claude\b/i.test(text) ? ['Claude'] : /@auto\b/i.test(text) ? ['Claude'] : /@allmodels\b/i.test(text) ? ['Claude', 'ChatGPT'] : /@aiworkflow\b|\+#Flow/i.test(text) ? ['AIWorkflow'] : []) } = {}) {
   let clock = 1765400000000, nextId = 5000;
   const intents = new Map(), links = [], published = [], logs = [];
-  const T = { task: 900, failed: 901, done: 903 };
-  const idsOf = async () => ({ a2atask: T.task, failedanswer: T.failed, atworkstatesdone: T.done, cancelled: 904 });
+  const T = { task: 900, of: 905, failed: 901, done: 903 };
+  const idsOf = async () => ({ a2atask: T.task, a2aaskedof: T.of, failedanswer: T.failed, atworkstatesdone: T.done, cancelled: 904 });
   const pub = { lookup: async () => ({}), named: body => body };
   const q = async (sql, args) => {
     const wrote = writes(sql, args, c => { links.push({ id: ++nextId, creator: c.by, time: new Date(clock), ...c }); return nextId; }), about = () => links.filter(fits(sql, args)); if (wrote) return wrote;
     if (/^SELECT l\.id, l\.intent_out/.test(sql)) {
-      const id = (/split_part\(l\.value, E'\\n', 1\) = \$(\d+)/.exec(sql) || [])[1], rows = about().filter(l => !id || l.value.split('\n')[0] === args[id - 1]).sort((a, b) => (/ORDER BY l\.id DESC/.test(sql) ? b.id - a.id : a.id - b.id));
+      const rows = about().sort((a, b) => (/ORDER BY l\.id DESC/.test(sql) ? b.id - a.id : a.id - b.id));
       return rows.slice(0, Number((/ LIMIT (\d+)$/.exec(sql) || [])[1] || 1000));
     }
     if (/SELECT count\(\*\)::int AS n FROM mench\.active_links/.test(sql)) return [{ n: about().length }];
+    if (/SELECT id, handle FROM mench\.active_entities/.test(sql)) return apps.filter(a => args[0].includes(a.handle.toLowerCase()));
+    if (/^SELECT l\.entity_in, l\.value, u\.handle/.test(sql)) return about().map(l => ({ entity_in: l.entity_in, value: l.value ?? null, handle: (apps.find(a => a.id === l.entity_in && !l.value) || {}).handle }));
     if (/SELECT p\.id, p\.hashtag, p\.body FROM mench\.active_intents p WHERE p\.id = \$1 AND p\.entity_creator = \$2/.test(sql)) { const p = intents.get(args[0]); return p && p.creator === args[1] && !p.gone ? [{ id: p.id, hashtag: p.hashtag, body: p.body }] : []; }
     if (/SELECT hashtag FROM mench\.active_intents p WHERE p\.id = \$1 AND p\.entity_creator = \$2/.test(sql)) { const p = intents.get(args[0]); return p && p.creator === args[1] ? [{ hashtag: p.hashtag }] : []; }
     if (/SELECT p\.id, p\.hashtag, p\.body, u\.handle, u\.name, c\.time FROM mench\.active_links l JOIN mench\.active_intents p/.test(sql)) return [...intents.values()].filter(p => p.answers === args[0] && p.askedBy === args[1]).sort((a, b) => a.id - b.id).map(p => ({ id: p.id, hashtag: p.hashtag, body: p.body, handle: p.by, name: p.byName, time: p.time }));
@@ -144,7 +146,7 @@ test('a message that names an AI app is an intent as the key\'s member; its task
   assert.deepStrictEqual(t.metadata, { hashtag: p.hashtag, url: 'https://mench.com/' + p.hashtag, asked: ['@Claude'] });
   // the record is the intent on one list, put there as the member: the member at the intent, its number the context
   const rec = w.links.filter(l => l.type === LISTED && l.entity_out === w.T.task);
-  assert.deepStrictEqual(rec.map(l => [l.creator, l.entity_in, l.intent_out, l.num, l.value]), [[1, 1, p.id, p.id, m.messageId + '\nClaude\n']]);
+  assert.deepStrictEqual(rec.map(l => [l.creator, l.entity_in, l.intent_out, l.num, l.value]), [[1, 1, p.id, p.id, m.messageId]]); assert.deepStrictEqual(w.links.filter(l => l.entity_out === w.T.of).map(l => [l.creator, l.entity_in, l.intent_out, l.value]), [[1, 1, p.id, undefined]], 'and whom it was asked of beside it, by their entity');
   assert.ok(w.logs.some(l => /\[a2a\] member 1 sent a message: intent \d+, context \d+, asked Claude$/.test(l)) && !w.logs.some(l => /host check/.test(l)), 'the log says who was asked, never what was said');
 });
 test('a message that names no AI app is answered by @Auto; one that answers an intent with a line of its own is published as it is', async () => {
@@ -154,7 +156,7 @@ test('a message that names no AI app is answered by @Auto; one that answers an i
   assert.deepStrictEqual([r.body.result.task.status.state, r.body.result.task.status.message.parts[0].text, r.body.result.task.artifacts], ['TASK_STATE_WORKING', 'Asked of @Claude. No answer yet.', undefined]);
   r = await w.call(me, 'SendMessage', { message: M('Hi, can we check in at noon?\n+#FlowOfMine'), configuration: { returnImmediately: true } });
   assert.strictEqual(w.published[1].body, 'Hi, can we check in at noon?\n+#FlowOfMine', 'a reply to a workflow is not given @Auto');
-  assert.strictEqual(w.links.filter(l => l.type === LISTED && l.entity_out === w.T.task)[1].value.split('\n')[2], 'w', 'and its record says it runs a workflow');
+  assert.ok(w.links.some(l => l.entity_out === w.T.of && l.value === HOW.flow && l.entity_in === me.id), 'and its record says it runs a workflow');
   const none = world({ apps: [{ id: 1, handle: 'Claude', name: 'Claude', about: '' }] });
   r = await none.call(me, 'SendMessage', { message: M('Just an intent.') });
   assert.strictEqual(none.published[0].body, 'Just an intent.', 'on a Mench with no @Auto nothing is added');

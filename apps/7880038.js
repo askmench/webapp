@@ -14,7 +14,7 @@
      Its own chips decide a race for computing power.    why, in a few words, and what was asked to be written
      @Decision                                           its kind, which begins the list of what it names
      @Google its own chips                               an entity, and what is said of it. In the order of the answer: the best first, where
-     @OpenAI ships what the others answer                its kind is one whose entities are ranked (the value `ranked` on the link that lists it)
+     @OpenAI ships what the others answer                its kind is one whose entities are ranked (the link that lists it says @BestFirst)
      - Ana Diaz: has led it for ten years                a name that is no entity: somebody, or what an intent only some may read asks about
      +#WhichOneWouldYouBetOn                             the intent it answers
      #TheMarketPaysForOneDay                             the intents it leads to, each written the same way:
@@ -32,7 +32,7 @@
 const { made } = require('../memory'), entities = require('../entities');
 const { plain, key } = require('./5710276'), { MENTION, NEXT, REPLY, WARNING } = require('../ids');
 
-const N = Number, LIST = 'IntentKinds', RANKED = 'ranked';
+const N = Number, LIST = 'IntentKinds', ORDER = require('../named')({ ranked: 'BestFirst' });
 // how many intents and entities one answer is made of, how deep one stands under another, and characters
 const MOST = require('../numbers')({ ideas: 'IdeasInAnAnswer', entities: 'EntitiesInAnAnswer', deep: 'LevelsOfIdeasInAnAnswer', pictures: 'PicturesInAnAnswer', videos: 'VideosInAnAnswer',
   title: 'CharactersInTheTitleOfAnAnswer', summary: 'CharactersInTheSummaryOfAnAnswer', writing: 'CharactersInAPieceOfWriting',
@@ -43,7 +43,7 @@ const MOST = require('../numbers')({ ideas: 'IdeasInAnAnswer', entities: 'Entiti
 /** @param {Mench.Query} q @returns {Promise<{ id: number, handle: string, name: string, cover: string, about: string, ranked: boolean }[]>} */
 const kindsOf = q => made('the kinds of intent', async () => {
   const top = (await entities.named(q, [LIST]))[LIST.toLowerCase()];
-  return top ? (await entities.under(q, top.id)).map(k => ({ id: k.id, handle: k.handle, name: k.name, cover: k.cover, about: k.about, ranked: String(k.value || '').split(/\s+/).includes(RANKED) })) : [];
+  return top ? (await entities.under(q, top.id)).map(k => ({ id: k.id, handle: k.handle, name: k.name, cover: k.cover, about: k.about, ranked: ORDER.of(k.value) === 'ranked' })) : [];
 });
 // a line for each, as a model is told them
 const kindsSay = kinds => kinds.map(k => '- ' + k.name.toLowerCase() + ': ' + k.about).join('\n');

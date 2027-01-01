@@ -65,11 +65,11 @@
 "loops"
 ],
 "AppAddresses": {
-"messages": "inbox msg phone",
+"messages": ["inbox", "msg", "phone"],
 "paypalinvoice": "invoices",
 "atwork": "work",
 "backgroundview": "background",
-"aiusage": "ai/usage ai/limit ai/feature",
+"aiusage": ["ai/usage", "ai/limit", "ai/feature"],
 "people": "leadpage",
 "yourstay": "gueststay",
 "skill": "skills",

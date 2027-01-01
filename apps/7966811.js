@@ -24,7 +24,7 @@ const mench = require('../interactions'), { made } = require('../memory');
 const crypto = require('crypto');
 const often = require('../often'), together = require('../together'), born = require('../born'), named = require('../named'), entities = require('../entities');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const { inert, REF_LINE } = require('./7704290'), { WHERE, MOST, sends } = require('./7704294'), agreements = require('./7660434'), Deposit = require('./7966811.deposit'), { cardOf } = Deposit, MENU = require('./7966811.menus'), { siteOf } = require('./3900264.bookings');
+const { inert, REF_LINE } = require('./7704290'), { WHERE, MOST, sends } = require('./7704294'), agreements = require('./7660434'), Deposit = require('./7966811.deposit'), MENU = require('./7966811.menus'), { siteOf } = require('./3900264.bookings');
 const { INCLUDE, MENTION, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids');
 const N = Number, low = s => String(s || '').toLowerCase(), STAY = /^S[0-9a-f]{14}$/, WORD = /^[A-Za-z0-9_-]{43}$/, HOUR = /^([01]\d|2[0-3]):[03]0$/, FEATURE = 'GenieGuestReplies';
 const STEP = named(Object.fromEntries(Object.entries(MENU.GuestStaySteps).filter(([k]) => k !== '_'))), FIRST = named({ first: 'GuestStayStepsFirst' });
@@ -110,14 +110,14 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   // what the guests of these stays did: Map(stay → Map(a step → { value, num, time })). `who`: Map(stay → whom it is written as)
   async function didOf(who) {
     const out = new Map([...who.keys()].map(id => [id, new Map()])), at = new Map(STEP.keys().map(k => [STEP.id(k), k])); at.delete(0); if (!who.size || !at.size) return out;
-    for (const l of await mench.links(q, { with: { c: 'id' }, entity_type: INCLUDE, entity_in: [...at.keys()], entity_out: [...who.keys()], alone: true, entity_creator: [...new Set(who.values())] }, 'l.entity_in, l.entity_out, l.entity_creator AS creator, l.value, l.num, c.time', 'l.id')) if (N(l.creator) === who.get(N(l.entity_out)) && (at.get(N(l.entity_in)) !== 'deposit' || (cardOf(l.value) || {}).pm)) out.get(N(l.entity_out)).set(at.get(N(l.entity_in)), { value: String(l.value || ''), num: N(l.num) || 0, time: l.time });
+    for (const l of await mench.links(q, { with: { c: 'id' }, entity_type: INCLUDE, entity_in: [...at.keys()], entity_out: [...who.keys()], alone: true, entity_creator: [...new Set(who.values())] }, 'l.entity_in, l.entity_out, l.entity_creator AS creator, l.value, l.num, c.time', 'l.id')) if (N(l.creator) === who.get(N(l.entity_out)) && (at.get(N(l.entity_in)) !== 'deposit' || l.value)) out.get(N(l.entity_out)).set(at.get(N(l.entity_in)), { value: String(l.value || ''), num: N(l.num) || 0, time: l.time });
     return out;
   }
   const did = async (s, x) => (await didOf(new Map([[s.id, x.who]]))).get(s.id);
   // written as the guest, in place of what they said before
   const put = (site, s, x, key, value, num) => together(pool, async run => { const at = { entity_type: INCLUDE, entity_in: STEP.id(key), entity_out: s.id }, had = (await mench.links(run, { ...at, alone: true, entity_creator: x.who }, 'l.id', 'l.id')).map(r => N(r.id)), last = had.pop(); await mench.takeBack(run, site.id, x.who, had); await mench.write(run, site.id, x.who, INCLUDE, { entity_in: at.entity_in, entity_out: s.id, value, num, replaces: last }); });
   // the deposit: a card they leave (7966811.deposit.js)
-  const deposit = Deposit({ q, pub, step: () => STEP.id('deposit'), account: p => (extras ? extras.accountOf(p) : null), askAt: id => extras.askAt(id), put: (site, s, x, value, num) => put(site, s, x, 'deposit', value, num), log, now });
+  const deposit = Deposit({ q, pool, pub, step: () => STEP.id('deposit'), account: p => (extras ? extras.accountOf(p) : null), askAt: id => extras.askAt(id), log, now });
   // the agreement as it reads now: { id, tag, title, words: with everything it leads to, version: its newest change }, or null
   async function agreementOf(me, id) {
     if (!id) return null; const d = await context.down([id], { who: [N(me.id)] }), ids = [id], words = await context.wordsOf(d, me, true), lines = [], walk = at => (d.kids.get(at) || []).filter(k => words.has(k) && !ids.includes(k)).forEach(k => { ids.push(k); lines.push(words.get(k)); walk(k); }); walk(id);
@@ -126,7 +126,6 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   }
 
   /* ---------- the guest ---------- */
-  const cardSays = value => { const k = cardOf(value); return k && k.pm ? k.brand.replace(/^./, c => c.toUpperCase()) + ' ' + k.last4 : ''; };
   // a reservation as a list shows it, with its currency, its guest's name and its code. null while the reservations are being read
   const lineOf = async (me, id) => { const all = await portfolio.room(me, [id], { most: 1 }); return (all && all.get(id)) || null; };
   // whether whoever booked on this channel pays the host themselves
@@ -141,7 +140,7 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
     // what they reported that is still open, in their own words: without the name the team calls the home by, which its title begins with
     const open = !fixes || preview ? [] : (await fixes.open(s.me)).filter(f => f.who === x.who).slice(0, 20), words = new Map((open.length ? await mench.intents(q, { named: open.map(f => low(f.hashtag)), entity_creator: x.who, body: mench.SOME }, 'hashtag, body') : []).map(r => [low(r.hashtag), String(r.body).split('\n')[0].replace(/[\u200b\u2060]/g, '')])), name = listing.t + ': ';
     return { ok: true, space: { name: s.p.name, cover: s.p.cover || '' }, home: listing.title || listing.t, photo: listing.photo || '', guest: firstName(stay.guest), in: stay.in, out: stay.out, from: said('CheckInTime'), till: said('CheckOutTime'), cur: steps.some(t => t.key === 'deposit') ? ((await lineOf(s.me, s.id)) || {}).cur || said('Currency') : said('Currency'), here, nights: nights(stay.in, stay.out), phase: stay.phase, opens: stay.phase === 'before' ? plus(stay.in, -MAY.near) : '',
-      steps: steps.map(({ key, done: is, value, time }) => ({ key, done: is, ...(key === 'arrival' ? { value } : {}), ...(key === 'agreement' ? { title: agreement ? agreement.title : '', words: agreement ? agreement.words : '', version: agreement ? agreement.version : 0, name: is ? agreements.parse(value).name : '' } : {}), ...(key === 'deposit' ? { cents: is ? cardOf(value).most : asks.deposit, value: is ? cardSays(value) : '' } : {}), ...(is ? { time } : {}) })).filter(t => t.key !== 'agreement' || t.title),
+      steps: steps.map(({ key, done: is, value, num, time }) => ({ key, done: is, ...(key === 'arrival' ? { value } : {}), ...(key === 'agreement' ? { title: agreement ? agreement.title : '', words: agreement ? agreement.words : '', version: agreement ? agreement.version : 0, name: is ? agreements.parse(value).name : '' } : {}), ...(key === 'deposit' ? { cents: is ? num : asks.deposit, value: is ? value : '' } : {}), ...(is ? { time } : {}) })).filter(t => t.key !== 'agreement' || t.title),
       held, keeps: MAY.keeps, until: x.until, policy: await born.tagOf(q, 'PrivacyPolicy').catch(() => ''), charged: preview ? [] : (await deposit.charges([s.id], [...s.p.runners])).get(s.id), ...all, stay: all.stay.filter(f => (pays ? f[2] !== 'booked' : f[2] !== 'money')), near: held ? [] : all.near, asks: !!reads, extras: adds || undefined, fixes: !!fixes && stay.phase === 'during', reported: open.map(f => ({ title: words.get(low(f.hashtag)) || '', time: f.time })).filter(f => f.title).map(f => ({ ...f, title: f.title.startsWith(name) ? f.title.slice(name.length) : f.title })), talk: preview ? [] : await talk(s) };
   }
   /* POST /api/gueststay { stay, word }: the page; with `text`, a question asked on it; with `do`, what else a guest does there: 'arrival' { at }, 'agreement' { value: the name, agree, version }, 'fix' { words, files }, 'extra', what Upsells takes
@@ -198,9 +197,9 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   // GET /api/gueststay?stay=: the link of a stay the member reads, for the window of its reservation: { none }, { loading }, or { on, runs, space, link, until, steps }
   async function link(me, h) {
     person(me); const mine = STAY.test(h) ? await portfolio.genieFacts(me, { reservation: h }) : { stay: null }; if (!mine) return { ok: true, loading: true }; if (!mine.stay) return { ok: true, none: true };
-    const s = await stayAt(h), x = s && await known(s); if (s && !x) return { ok: true, loading: true }; if (!s || x.shut) return { ok: true, none: true }; const asks = forOne(await asksOf(s.p), await paysHost(s, await channelOf(x))), done = await did(s, x), runsIt = await runs(me, s.p.id), k = done.has('deposit') && cardOf(done.get('deposit').value), charged = (await deposit.charges([s.id], [...s.p.runners])).get(s.id), b = k || charged.length ? await lineOf(me, s.id) : null;
+    const s = await stayAt(h), x = s && await known(s); if (s && !x) return { ok: true, loading: true }; if (!s || x.shut) return { ok: true, none: true }; const asks = forOne(await asksOf(s.p), await paysHost(s, await channelOf(x))), done = await did(s, x), runsIt = await runs(me, s.p.id), k = done.get('deposit'), charged = (await deposit.charges([s.id], [...s.p.runners])).get(s.id), b = k || charged.length ? await lineOf(me, s.id) : null;
     return { ok: true, on: s.on, runs: runsIt, space: s.p.name, link: await linkOf(s), until: x.until, steps: stepsOf(asks, done, x.facts.today > x.facts.stay.in).map(toTeam),
-      ...(b ? { deposit: { card: k ? cardSays(done.get('deposit').value) : '', most: k ? k.most : 0, cur: b.cur, from: x.facts.stay.in, may: !!k && runsIt && x.facts.today >= x.facts.stay.in, charged } } : {}) };
+      ...(b ? { deposit: { card: k ? k.value : '', most: k ? k.num : 0, cur: b.cur, from: x.facts.stay.in, may: !!k && runsIt && x.facts.today >= x.facts.stay.in, charged } } : {}) };
   }
   // GET /api/gueststay?preview=: the page of a stay the member reads, as its guest would see it
   async function preview(me, h) {
@@ -208,7 +207,7 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
     const s = mine.stay ? await stayAt(h) : null, x = s && await known(s); if (s && !x) return { ok: true, loading: true }; if (!s || x.shut) throw new Say(Sx('SayThatReservationHasNoPage', "That {reservation} has no page")); return { ...(await shown(s, x, true)), preview: true };
   }
   // a step as whoever looks after the stay is shown it: what the guest said, and never the photo itself
-  const toTeam = t => ({ key: t.key, done: t.done, ...(t.done ? { time: t.time, value: t.key === 'arrival' ? t.value : t.key === 'agreement' ? agreements.parse(t.value).name : t.key === 'deposit' ? cardSays(t.value) : '' } : {}) });
+  const toTeam = t => ({ key: t.key, done: t.done, ...(t.done ? { time: t.time, value: t.key === 'arrival' ? t.value : t.key === 'agreement' ? agreements.parse(t.value).name : t.key === 'deposit' ? t.value : '' } : {}) });
   /* GET /api/gueststay?space=: the stays to come and under way of a space, the soonest first, each with its link and how far its guest is; and what the space asks. For whoever may change the settings of its listings */
   async function page(me, { space = '' } = {}) {
     person(me); const spaces = await minds(me), want = String(space).replace(/^@/, '').toLowerCase(), p = spaces.find(x => x.handle.toLowerCase() === want) || spaces[0]; if (!p) return { ok: true, ready: true, none: true };
@@ -264,12 +263,12 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   /* @JobErasePhotoIDs: some days after a guest left, and once the stay was called off, the photo of their ID is deleted, the file and that it stands with the stay, and the card they left is taken off at Stripe. What it did, in words, or '' */
   async function tidy(site) {
     let n = 0, cards = 0; for (const l of files ? await stands('photo', { value: mench.SOME }) : []) if (await past(l.handle, MAY.keeps)) { await forget(l.value, l.id); await mench.takeBack(q, site.id, N(l.creator), [N(l.id)]); n++; }
-    for (const l of await stands('deposit', { value: { match: '^cus_' } })) if (await past(l.handle, MAY.days) && await deposit.drop(site, l).catch(e => { if (!e || !e.kind) throw e; log('[gueststay] a card could not be taken off yet: ' + String(e.message).slice(0, 160)); return false; })) cards++;
+    for (const l of new Map((await stands('deposit')).map(x => [x.handle + x.creator, x])).values()) if (await past(l.handle, MAY.days) && await deposit.drop(site, { id: N(l.entity_out) }, N(l.creator)).catch(e => { if (!e || !e.kind) throw e; log('[gueststay] a card could not be taken off yet: ' + String(e.message).slice(0, 160)); return false; })) cards++;
     return [!n ? '' : n === 1 ? Sx('Say1PhotoIDWasDeleted1zfm', "1 photo ID was deleted") : Sx('SayPhotoIDsWereDeleted1dcs', "{} photo IDs were deleted", n), !cards ? '' : cards === 1 ? Sx('Say1CardWasTakenOff7sk7', "1 card was taken off") : Sx('SayCardsWereTakenOff5wva', "{} cards were taken off", cards)].filter(Boolean).join('. ');
   }
   // the cards guests went to leave at Stripe in the last day, and did not come back from (beside what Upsells looks for, @JobUpsellHolds). How many were left, in words, or ''
   async function look(site) {
-    let n = 0; for (const l of await stands('deposit', { value: { match: '^cus_' }, 'c.time': { over: new Date(now() - DAY - 36e5) } })) { const s = await stayAt(l.handle); if (s && await deposit.look(site, s, { who: N(l.creator) }).catch(e => { if (!e || !e.kind) throw e; return false; })) n++; }
+    let n = 0; for (const l of await stands('deposit', { value: mench.NONE, 'c.time': { over: new Date(now() - DAY - 36e5) } })) { const s = await stayAt(l.handle); if (s && await deposit.look(site, s, { who: N(l.creator) }).catch(e => { if (!e || !e.kind) throw e; return false; })) n++; }
     return !n ? '' : n === 1 ? Sx('Say1GuestLeftACardForTheDeposit4pqt', "1 {guest} left a card for the deposit") : Sx('SayGuestsLeftACardForTheDeposit2x4f', "{} {guests} left a card for the deposit", n);
   }
 

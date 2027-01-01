@@ -99,14 +99,14 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   const GROUPS = new Map(Object.entries(MENUS.AppStoreGroups).filter(([k]) => k !== '_').map(([k, b]) => [b.toLowerCase(), k]));
   // what else Mench says of an app by listing it: the tabs that are apps by themselves too, those that are there only while they have something (or for whoever has the key action their link names), the apps an intent that names them begins (its button Start
   // opens the app, where it leads nowhere further), those that open on an intent or on an entity, and those that are in another app now, which their link names. How the page of an app is (FULL, WIDE, SHEETS, STAYS and CURRENT in page/start.js).
-  // And which addresses of the API are its own (`calls`: "inbox msg phone", beside the one called as the app was born), and what its page reads first where that is not the one called so (`reads`)
+  // And which addresses of the API are its own (`calls`: a link for each, beside the one called as the app was born), and what its page reads first where that is not the one called so (`reads`)
   const LISTS = { alone: 'TabsThatStandAlone', any: 'TabsWhileThereAreAny', begins: 'AppsAnIntentBegins', intent: 'AppsThatOpenOnAnIntent', entity: 'AppsThatOpenOnAnEntity', became: 'AppsThatBecameAnother', full: 'AppsAsWideAsTheWindow', wide: 'AppsWithAWiderPage', sheets: 'AppsThatAreASheet', stays: 'AppsThatStayOnTheirPage', current: 'AppsThatKeepThemselvesCurrent', calls: 'AppAddresses', reads: 'AppPageReads' };
   const typed = app => Object.keys(KEYS[ROWS[app].toLowerCase()] || {});
   // how the page of each app is, and which addresses are whose: nothing before Mench is read, and in a test, which has no database, what Mench said on the day this was written. `under`: what stands on a list, [{ born, value }]
-  const HELD = /\.test\.js$/.test(process.argv[1] || '') ? require('./6287.test.json') : {}, onDay = h => (Array.isArray(HELD[h]) ? HELD[h].map(b => ({ born: b })) : Object.entries(HELD[h] || {}).map(([b, value]) => ({ born: b, value })));
+  const HELD = /\.test\.js$/.test(process.argv[1] || '') ? require('./6287.test.json') : {}, onDay = h => (Array.isArray(HELD[h]) ? HELD[h].map(b => ({ born: b })) : Object.entries(HELD[h] || {}).flatMap(([b, says]) => [says].flat().map(value => ({ born: b, value }))));
   function opening(under = onDay) {
     const all = h => new Set(under(h).map(r => r.born)); return { full: all(LISTS.full), wide: all(LISTS.wide), sheets: all(LISTS.sheets), stays: all(LISTS.stays), current: all(LISTS.current),
-      reads: new Map(under(LISTS.reads).filter(r => r.value).map(r => [r.born, String(r.value).trim()])), calls: new Map(under(LISTS.calls).flatMap(r => String(r.value || '').split(/[\s,]+/).filter(Boolean).map(path => [path, r.born]))) };
+      reads: new Map(under(LISTS.reads).filter(r => r.value).map(r => [r.born, String(r.value).trim()])), calls: new Map(under(LISTS.calls).filter(r => r.value).map(r => [String(r.value).trim(), r.born])) };
   }
   let stand = { group: new Map(), gated: new Set(), tabs: tabsOf(Object.keys(ROWS).map(app => [app, typed(app)])), were: new Map(), alone: new Set(), any: new Map(), begins: new Set(), became: new Map(), on: { intent: new Map(), entity: new Map() }, ...opening() };
   const lookApps = async () => { stand = await made('where each app stands', async () => {

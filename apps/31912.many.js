@@ -12,6 +12,7 @@
        links     [[whom it stands under, the type of the link (Include where it is empty), what the link says, its place there, whose place it takes]]
                  a link that is there and says something else is changed, one that says the same is left. `whose place it takes`: the entity it stood under by a link of that type until now
                  what it says may be an entity, `=@Capital` or `@` and its number: a fact that ties the two (apps/5736774.facts.js). Two facts that name one and the same are two links. With no place of its own, one has that of whom it is said of: how well known it is
+                 in a list that says several things of one entity, each by itself (onebyone.js), each is a link: what is typed there stands beside what does already
        anew      its name, its picture and its description are to be these, whatever it has. Without it, one that is there is given only what it lacks
        look      nothing is written: which of them are on Mench, and who has the handle each would like
 
@@ -25,7 +26,7 @@
        after     the last link gone through: some hundreds are changed at a time, and the answer says where to go on, 0 once there are none left
        look      nothing is written: what the field says, and of how many */
 const mench = require('../interactions'), together = require('../together'), pub = require('../publish'), { refused, mayAll } = require('../rights'), { told } = require('./3900164.catalogue');
-const { idsOf } = require('../born'), { INCLUDE, ENTITY } = require('../ids'), facts = require('./5736774.facts');
+const { idsOf } = require('../born'), { INCLUDE, ENTITY } = require('../ids'), facts = require('./5736774.facts'), oneByOne = require('../onebyone');
 const Sx = require('../say');
 const N = Number, low = v => String(v ?? '').toLowerCase(), line = (v, most) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, most).trim();
 const AT_ONCE = 600, NUMBERS = /^@\d+(\s+@\d+)*$/, LETTERS = { name: 160, about: 1500, value: 500, handle: 55 };
@@ -65,7 +66,8 @@ module.exports = ({ q, pool, log = () => {}, changed = () => {} }) => {
         x.now = to.handle; if (to.handle !== u.handle || to.cover !== u.cover || to.name !== u.name || to.bio !== u.bio) { taken.add(low(to.handle)); words.push({ type: ENTITY, entity_in: x.is, value: mench.entityOf(to), replaces: u.version }); } }
       await mench.writeAll(run, site.id, me.id, words);
       // where each stands, and what is said of it: what is there already is read once for all of them
-      const NAMED = /^@\d+$/, there = new Map(), any = new Map(), known$ = new Map(), lists = new Set(await facts.kinds(q)), key = (one, type, of, value) => [one, type, of, ...(NAMED.test(value || '') ? [value] : [])].join(':');
+      const NAMED = /^@\d+$/, there = new Map(), any = new Map(), known$ = new Map(), lists = new Set(await facts.kinds(q)), each = await oneByOne.lists(q), key = (one, type, of, value) => [one, type, of, ...(NAMED.test(value || '') || (value && each.has(N(of))) ? [value] : [])].join(':');
+      for (const x of all) x.links = x.links.flatMap(l => (l.value && each.has(idOf(l.of)) && !l.value.startsWith('=@') ? oneByOne.parts(l.value) : [l.value]).map((value, i) => ({ ...l, value, instead: i ? undefined : l.instead })));
       const knows = (one, of, num) => { if (lists.has(of) && num > 0) known$.set(one, Math.min(num, known$.get(one) || num)); };
       for (const l of old.size ? await mench.links(run, { entity_out: [...old.keys()], entity_in: mench.SOME, alone: true }, 'l.id, l.entity_in, l.entity_out, l.entity_type AS type, l.value, l.num', 'l.id') : []) { there.set(key(l.entity_out, l.type, l.entity_in, l.value), l); any.set(key(l.entity_out, l.type, l.entity_in), l); knows(N(l.entity_out), N(l.entity_in), N(l.num)); }
       for (const x of all) if (!x.not) for (const l of x.links) knows(x.is, idOf(l.of), l.num);

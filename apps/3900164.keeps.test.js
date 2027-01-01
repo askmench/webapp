@@ -50,7 +50,7 @@ const people = (inOps = { 51: 'admin', 55: 'member' }) => spaces.stub([{ id: 1, 
     const w = stand(), t = watch(w), c = conn(7);
     t.wrong(c, no('pair', 'Guesty did not accept this client ID and secret')); assert.deepStrictEqual(t.says(c), { since: '2026-12-28T09:00:00.000Z', how: 'key', says: 'Guesty did not accept this client ID and secret' });
     w.t += 9 * MINUTE; assert.strictEqual(await t.look(at, [c]), 0, 'what is over by then is asked of nobody'); w.t += 2 * MINUTE; t.wrong(c, no('network', 'Guesty did not answer')); assert.strictEqual(t.says(c).how, 'key', 'a key that was refused stays the reason');
-    assert.strictEqual(await t.look(at, [c]), 1); assert.strictEqual(await t.look(at, [c]), 0); assert.deepStrictEqual(w.asked, [[7, 'key']]); assert.match(w.links[0].value, /^@\d+ 2026-12-28T09:00:00\.000Z Guesty did not accept/);
+    assert.strictEqual(await t.look(at, [c]), 1); assert.strictEqual(await t.look(at, [c]), 0); assert.deepStrictEqual(w.asked, [[7, 'key']]); assert.match(w.links[0].value, /^@\d+ Guesty did not accept/); assert.strictEqual(w.links[0].num * 1000, Date.parse('2026-12-28T09:00:00Z'), 'its number is since when');
     const after = watch(w); assert.strictEqual(await after.look(at, [c]), 0, 'a server that starts knows of it'); assert.deepStrictEqual([after.says(c).how, after.says(c).since], ['key', '2026-12-28T09:00:00.000Z']);
     after.right(c); assert.strictEqual(after.says(c), undefined); assert.strictEqual(await after.look(at, [c]), 1); assert.deepStrictEqual([w.links, w.ended], [[], [7]]);
   });

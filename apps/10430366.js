@@ -12,7 +12,7 @@
 
    An answer is told them above everything else it is told, those from above first (apps/7723776.context.js), and only what everybody who reads the answer may read, but for the asker's own. One that is long, or many, is cut at what Mench says (MOST). */
 'use strict';
-const mench = require('../interactions'), { made } = require('../memory'), spaces = require('../spaces'), limits = require('../limits');
+const mench = require('../interactions'), { made } = require('../memory'), spaces = require('../spaces'), limits = require('../limits'), oneByOne = require('../onebyone');
 const { MENTION, INCLUDE } = require('../ids'), { parse } = require('./7704290'), { UNDER } = require('../listorder');
 const skill = require('../skills').reads({ KeepTheRulesThatAlwaysHold: { lists: { rules: 'number, says' } } });      // what a model is told, as Mench has it
 const MOST = require('../numbers')({ rules: 'RulesToldOfAnAnswer', each: 'CharactersToldOfARule' });
@@ -51,7 +51,7 @@ module.exports = ({ q, pub, born, ours = async () => [], tells = async () => new
   /* What the tab Rules of Marketplace lists for a member: their own, those of the spaces they open, those of whoever runs Mench, for an AI model and for an app (of a kind under @Rules), and what other members wrote for everybody, which holds for those
      alone who wrote it until somebody takes it on: [{ tag, version, name, about, in, home, of: what each is for, mine, shared, by, limited, took: who of theirs took it on, again: it was changed since, and waits for a yes once more }], the newest first */
   async function tiles(me) {
-    const { rules, home } = await at$(); if (!rules || !me) return []; const kinds = await mench.links(q, { entity_in: rules, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out, value', UNDER('l')), apps = new Map(kinds.map(k => [N(k.entity_out), (String(k.value || '').match(/@\d+/g) || []).map(h => N(h.slice(1)))]));
+    const { rules, home } = await at$(); if (!rules || !me) return []; const kinds = await mench.links(q, { entity_in: rules, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out, value', UNDER('l')), apps = oneByOne.names(kinds);
     const p = await spaces.now(), opens = spaces.stand(p, N(me.id)).opens, by = new Set((await ours()).map(N)), runs = (id, who) => spaces.runners(p, id).has(who), rows = [], took = new Map(); for (const x of await taken([N(me.id), ...opens])) took.set(x.id, [...(took.get(x.id) || []), x]);
     for (const r of [...await all(), ...(kinds.length ? await of$([...apps.keys()]) : [])].sort((a, b) => b.id - a.id)) {
       const at = [...new Set([...r.kept, ...r.about])].filter(id => p.byId.has(id) && id !== home), mine = r.creator === N(me.id), theirs = at.find(id => opens.has(id) && runs(id, r.creator)); if (!mine && !theirs && r.kept.length) continue;      // (kept to somebody else)

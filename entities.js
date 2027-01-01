@@ -7,7 +7,8 @@
    was born with, which never changes, and reads the rest here. `q` asks the database, or the memory (memory.js).
 
      named(q, handles)     { "taskstatus": entity } by the handle each was born with, in lower case
-     under(q, id)          the entities under one, in the order of its followers, each with `value`, what the link that places it says
+     under(q, id)          the entities under one, in the order of its followers, each once, with `value`, what the link that places it says. One that several links place there has what each
+                           of them says in `values` (onebyone.js)
      tree(q, handle, deep) an entity with `kids`, what stands under it, and under those, `deep` levels down
      blocked(q, ids)       what each of these lists leaves out, by number: Map(list → Set). What is in a list is placed under it, and what is left out of it is
                            blocked from it (listed.js, leftOut)
@@ -31,7 +32,7 @@ async function named(q, handles) {
 /** @param {Mench.Query} q @param {number[]} ids @returns {Promise<Map<number, any[]>>} */
 async function lists(q, ids) {
   const out = new Map(ids.map(id => [N(id), []]));
-  if (ids.length) for (const r of await mench.links(q, { with: { u: 'entity_out' }, entity_in: ids, entity_type: INCLUDE, alone: true }, `l.entity_in AS list, u.id, u.handle, u.name, u.cover, u.bio, l.value, ${born.BORN('u')} AS born`, `l.entity_in, ${UNDER('l')}`)) { const at = out.get(N(r.list)); if (!at.some(x => x.id === N(r.id))) at.push(shaped({ ...r, value: r.value || '' })); }
+  if (ids.length) for (const r of await mench.links(q, { with: { u: 'entity_out' }, entity_in: ids, entity_type: INCLUDE, alone: true }, `l.entity_in AS list, u.id, u.handle, u.name, u.cover, u.bio, l.value, ${born.BORN('u')} AS born`, `l.entity_in, ${UNDER('l')}`)) { const at = out.get(N(r.list)), had = at.find(x => x.id === N(r.id)); if (!had) at.push(shaped({ ...r, value: r.value || '' })); else (had.values = had.values || [had.value]).push(r.value || ''); }
   return out;
 }
 const under = async (q, id) => N(id) ? (await lists(q, [N(id)])).get(N(id)) : [];

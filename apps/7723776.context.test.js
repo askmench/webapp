@@ -42,7 +42,8 @@ Its other intents by their titles, {{titles count}} of them:
     assert.deepStrictEqual(C.rank('Weather?', docs, 'Where do guests find the key by the lane?').map(x => x.doc.id)[0], 4, 'what bears on its own words stands first, however much more bears on what was said before');
   });
   await test('no text a model is told is typed here, and nothing is written but what an answer was told', () => {
-    const own = fs.readFileSync(path.join(__dirname, '7723776.context.js'), 'utf8'); assert.strictEqual((own.match(/mench\.(?:write|writeAll|takeBack|append)\(/g) || []).length, 1); assert.ok(!/UPDATE |DELETE /.test(own));
+    const own = fs.readFileSync(path.join(__dirname, '7723776.context.js'), 'utf8'); assert.strictEqual((own.match(/mench\.(?:write|writeAll|takeBack|append)\(/g) || []).length, 2);      // (as an answer is told, and once more for what was noted before: settleTold)
+    assert.ok(!/UPDATE |DELETE /.test(own));
   });
   if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG).catch(e => { console.error('FAILED: on a real database\n', e); process.exitCode = 1; });
   if (!process.exitCode) console.log('context: ' + passed + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to ask a Mench)'));
@@ -196,6 +197,9 @@ async function whole(url) {
     await test('what an answer was told is noted at each entity and intent, and read back by who asked', async () => {
       const got = await c.of({ me, p: { id: P.AskHeron }, text: 'What of the well?', them: alone }), n = await c.toldAt({ id: U.MENCH }, me, { id: 777 }, got.told, 4); assert.strictEqual(n, got.told.length);
       const back = await c.toldTo(me, 777); assert.deepStrictEqual(back.map(x => [x.entity, x.intent, x.chars]), got.told.map(x => [x.entity || 0, x.intent || 0, Math.round(x.chars)])); assert.ok(back.every(x => x.cost !== null)); assert.strictEqual((await c.usedOf([P.Roof])).get(P.Roof), 1); assert.deepStrictEqual(await c.toldTo({ id: U.Bo }, 777), []);
+      // what was noted before how much it was had the number of its link: said so by the site, in the name of the same member
+      for (const value of ['1200 0.004800', '40']) await require('../interactions').write(q, U.MENCH, me.id, require('../ids').LISTED_INTENT, { entity_in: me.id, entity_out: U.AITold, intent_in: 778, intent_out: P.Roof, value }); assert.strictEqual(await c.settleTold(pool, U.MENCH), 2); assert.strictEqual(await c.settleTold(pool, U.MENCH), 0);
+      assert.deepStrictEqual((await c.toldTo(me, 778)).map(x => [x.intent, x.chars, x.cost]), [[P.Roof, 1200, 0.0048], [P.Roof, 40, null]]);
     });
     await test('a part of the site is told as what it is and what stands under it, without the questions that name it', async () => {
       await entity('Oracle', 'The Oracle', 'Answers anything'); await entity('OracleSmall', 'Small Oracle', 'The cheap one'); await q(`SELECT mench.append(1, 1, 4230, p_entity_in => $1, p_entity_out => $2)`, [U.Oracle, U.OracleSmall]); await intent('AskOracle', 'Oracle, will it rain?', { at: ['Oracle'] });

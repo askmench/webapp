@@ -16,7 +16,7 @@
 //   an invoice         an intent written by Billing at the start of a month for the month before, one a currency,
 //                      limited to its company: what it owes and why, property by property. A month begins and ends by the
 //                      clock of the company (zones.js). It references @GenieInvoice
-//                      with "2026-11 CAD 19.50". A fee below the least Stripe charges is not invoiced. Its PDF (file) is
+//                      with "CAD 19.50" and @GenieInvoiceMonth with "2026-11". A fee below the least Stripe charges is not invoiced. Its PDF (file) is
 //                      that intent drawn as a page, with what the company and Genie wrote to stand beside their names
 //                      (@BillingDetails), and what was paid
 //   a charge           tries the default card, then each backup, until one is taken; each try is sent once (Stripe keeps
@@ -43,7 +43,7 @@ const zones = require('../zones'), CAME = require('../named')({ paid: 'BillingPa
 
 module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log = () => {}, moved = () => {}, now = Date.now }) => {
   const { Say } = pub, N = Number;
-  const HANDLES = ['GenieBilling', 'BillingAccount', 'GenieAutoCharge', 'AutomaticBilling', 'BillingDetails', 'GenieInvoice', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'BillingPaymentCard', 'BillingPaymentAtStripe', 'BillingPaymentSaid', 'GenieCommissionRate'], FACTS = { BillingPaymentCard: 'card', BillingPaymentAtStripe: 'pi', BillingPaymentSaid: 'said' };
+  const HANDLES = ['GenieBilling', 'BillingAccount', 'GenieAutoCharge', 'AutomaticBilling', 'BillingDetails', 'GenieInvoice', 'GenieInvoiceMonth', 'StripeCustomer', 'BillingCards', 'BillingPayment', 'BillingPaymentCard', 'BillingPaymentAtStripe', 'BillingPaymentSaid', 'GenieCommissionRate'], FACTS = { BillingPaymentCard: 'card', BillingPaymentAtStripe: 'pi', BillingPaymentSaid: 'said' };
   const ids = async () => { const got = await born.idsOf(q, HANDLES); const K = {}; for (const h of HANDLES) K[h] = N(got[h.toLowerCase()]) || 0; return K; };
   const add = async (run, site, by, type, slots) => await mench.write(run, site, by, type, { entity_in: slots.entity_in || null, entity_out: slots.entity_out || null, intent_in: slots.intent_in || null, num: slots.num, value: slots.value, replaces: slots.replaces || null });
   const write = async work => { const out = await together(pool, work);
@@ -69,8 +69,8 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
   const lastOf = async (sql, args) => (await q(sql, args)).pop() || null;
   const saidOf = (what, company, sc) => mench.links(lastOf, { entity_type: INCLUDE, entity_in: what, alone: true, entity_out: company, num: sc }, 'l.id, l.value', 'l.id');
   const customerOf = async (K, company, sc) => { const r = await saidOf(K.StripeCustomer, company, sc); return r ? { link: N(r.id), id: String(r.value || '') } : null; };
-  // the cards in the order they are charged: a link for each, the first written first, its value the id Stripe gave the card (one from before that holds several, a line each)
-  const orderOf = async (K, company, sc) => { const rows = await mench.links(q, { entity_type: INCLUDE, entity_in: K.BillingCards, alone: true, entity_out: company, num: sc }, 'l.id, l.value', 'l.id'); return { links: rows.map(r => N(r.id)), list: rows.flatMap(r => String(r.value || '').split('\n')).filter(Boolean) }; };
+  // the cards in the order they are charged: a link for each, the first written first, its value the id Stripe gave the card
+  const orderOf = async (K, company, sc) => { const rows = await mench.links(q, { entity_type: INCLUDE, entity_in: K.BillingCards, alone: true, entity_out: company, num: sc }, 'l.id, l.value', 'l.id'); return { links: rows.map(r => N(r.id)), list: rows.map(r => String(r.value || '')).filter(Boolean) }; };
   const setOrder = (site, me, K, company, sc, had, list) => write(async run => { await mench.takeBack(run, site, me.id, had.links); await mench.writeAll(run, site, me.id, list.map(value => ({ type: INCLUDE, entity_in: K.BillingCards, entity_out: company, num: sc, value }))); });
 
   const COMPANY = `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`, cleanOf = h => String(h || '').replace(/^[@#]/, '');
@@ -84,15 +84,15 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
   // The invoices of a company, newest first, each with what was paid: [{ intent, tag, month, currency, amount, state, paid, card, said, tries, last }]
   async function invoicesOf(K, company) {
     if (!K.GenieInvoice) return [];
-    const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: K.GenieInvoice, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = l.intent_in AND k.entity_in = :company AND k.entity_out IS NULL AND k.intent_out IS NULL)', given: { company } }, 'l.intent_in AS intent, l.value, p.hashtag, (SELECT c.time FROM mench.interactions c WHERE c.id = l.intent_in) AS made', 'l.intent_in DESC');
+    const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_in: K.GenieInvoice, intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = l.intent_in AND k.entity_in = :company AND k.entity_out IS NULL AND k.intent_out IS NULL)', given: { company, month: K.GenieInvoiceMonth } }, 'l.intent_in AS intent, l.value, p.hashtag, (SELECT c.time FROM mench.interactions c WHERE c.id = l.intent_in) AS made, (SELECT m.value FROM mench.active_links m WHERE m.intent_in = l.intent_in AND m.entity_in = :month AND m.entity_out IS NULL AND m.intent_out IS NULL ORDER BY m.id LIMIT 1) AS month', 'l.intent_in DESC');
     // every try, in its order, with what stands right after it
     const tries = new Map(), of = new Map([[K.BillingPayment, 'state'], ...Object.entries(FACTS).map(([h, k]) => [K[h], k])]);
     for (const l of rows.length ? await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: [...of.keys()].filter(Boolean), intent_in: rows.map(r => r.intent) }, 'l.intent_in, l.entity_out, l.value, c.time', 'l.id') : []) {
       const list = tries.get(N(l.intent_in)) || [], what = of.get(N(l.entity_out)); if (what === 'state') { list.push({ state: CAME.of(l.value), at: l.time }); tries.set(N(l.intent_in), list); } else if (list.length) list[list.length - 1][what] = String(l.value || ''); }
     return rows.map(r => {
-      const [month, currency, amount] = String(r.value || '').trim().split(/\s+/), mine = tries.get(N(r.intent)) || [];
+      const [currency, amount] = String(r.value || '').trim().split(/\s+/), mine = tries.get(N(r.intent)) || [];
       const paid = mine.find(x => x.state === 'paid'), last = mine[mine.length - 1];
-      return { intent: N(r.intent), tag: r.hashtag, month: month || '', currency: currency || '', amount: N(amount) || 0, made: r.made, state: paid ? 'paid' : last ? 'failed' : 'unpaid', paid: paid ? paid.at : null, card: (paid || last || {}).card || '', said: !paid && last ? last.said || '' : '', tries: mine.length, last: last ? last.at : null };
+      return { intent: N(r.intent), tag: r.hashtag, month: r.month || '', currency: currency || '', amount: N(amount) || 0, made: r.made, state: paid ? 'paid' : last ? 'failed' : 'unpaid', paid: paid ? paid.at : null, card: (paid || last || {}).card || '', said: !paid && last ? last.said || '' : '', tries: mine.length, last: last ? last.at : null };
     });
   }
 
@@ -234,7 +234,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
   // A month's invoices, for every company whose properties earned: one a currency, written once. by: the member whose view is read
   async function makeFor(site, by, ym) {
     const data = await portfolio.billingOf(by, 180000, true); if (!data) return { made: 0, waiting: true };
-    const K = await ids(), set = await settings(K), writer = N(await born.idOf(q, 'GenieBilling')); if (!K.GenieInvoice || !writer) return { made: 0 };
+    const K = await ids(), set = await settings(K), writer = N(await born.idOf(q, 'GenieBilling')); if (!K.GenieInvoice || !K.GenieInvoiceMonth || !writer) return { made: 0 };
     let made = 0, waiting = false; const z = await zones.now(q);
     for (const company of data.companies) {
       const props = data.props.filter(p => p.company === company), zone = z.of(company); if (!props.length) continue;
@@ -243,7 +243,7 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
       const [u] = await mench.entities(q, { id: company }, `handle, coalesce(nullif(name, ''), handle) AS name`); if (!u) continue;
       for (const [currency, total] of Object.entries(m.totals)) {
         if (total.fee < B.LEAST || had.some(i => i.month === ym && i.currency === currency)) continue;
-        const text = B.invoiceText({ company: u.name, ym, currency, total, zone }, m.props) + '\n\n@' + K.GenieInvoice + ' ' + ym + ' ' + currency + ' ' + total.fee.toFixed(2) + '\n;@' + company;
+        const text = B.invoiceText({ company: u.name, ym, currency, total, zone }, m.props) + '\n\n@' + K.GenieInvoice + ' ' + currency + ' ' + total.fee.toFixed(2) + '\n@' + K.GenieInvoiceMonth + ' ' + ym + '\n;@' + company;
         if (!pub.isLimited(await pub.parse(q, text))) throw new Error('an invoice would not have been limited to its company');      // never written in the open
         await pub.publish(pool, q, { site, me: { id: writer, admin: false }, text, trusted: true }); made++;
         log('[billing] the ' + ym + ' invoice in ' + currency + ' was made for company ' + company);

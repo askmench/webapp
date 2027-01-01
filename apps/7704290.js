@@ -41,8 +41,8 @@
    The app shows them with the loops, and those that are pending on a tab of their own (apps/7704290.page.js, drawn as Apps is: apps/6287.page.js).
 
    In play. A skill is in play in every app it references by itself, and over what an app shows stands how many there are, its loops among them (inPlay, apps/6287.js; page/inview.js). What the site itself decides by is
-   said by rules (apps/7949897.rules.js), and a rule is a skill as well: an intent that references one of the kinds of rules under @RulesThatAreSkills. The link of a kind names the apps its rules work in, and a kind
-   that names none has rules that name their app themselves. A rule is in force by what its kind says of who writes them.
+   said by rules (apps/7949897.rules.js), and a rule is a skill as well: an intent that references one of the kinds of rules under @RulesThatAreSkills. A kind stands there once for each app its rules work in, which
+   the link names, and a kind whose link names none has rules that name their app themselves. A rule is in force by what its kind says of who writes them.
 
    The core engine works by skills as well (skills.js): what Mench tells an AI, and the rules it is built by, are skills of the
    space @MENCH, the platform itself. Every member reads them, after their own; an administrator changes them, as any
@@ -65,7 +65,7 @@
 const mench = require('../interactions');
 const { may } = require('../rights');
 const { made } = require('../memory');
-const together = require('../together');
+const together = require('../together'), oneByOne = require('../onebyone');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const spaces = require('../spaces');                    // who ran a space when a skill was written
 const cron = require('./3904406.cron');                        // when a loop runs
@@ -170,7 +170,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
     return { ids, loops: N(at.loops) || 0, loopsAs: loops ? loops.handle : 'Loops', payroll: N(at.payroll) || 0, own: own ? { id: N(own.id), handle: own.handle, name: own.name, cover: own.cover, about: own.about } : null };
   });
   /** The kinds of rules that are skills too: Map(the entity its rules reference → the apps they work in, none where each names its own) */
-  const ruleKinds = () => made('the kinds of rules that are skills', async () => { const list = N((await born.idsOf(q, [RULES]))[RULES.toLowerCase()]) || 0; return new Map((list ? await mench.links(q, { entity_in: list, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out, value') : []).map(r => [N(r.entity_out), (String(r.value || '').match(/@\d+/g) || []).map(h => N(h.slice(1)))])); });
+  const ruleKinds = () => made('the kinds of rules that are skills', async () => { const list = N((await born.idsOf(q, [RULES]))[RULES.toLowerCase()]) || 0; return oneByOne.names(list ? await mench.links(q, { entity_in: list, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'entity_out, value', 'id') : []); });
   // The spaces a member belongs to whose connections bring in a property Genie is on for, each with who runs it and its connections:
   // [{ id, handle, name, cover, runs (this member does), runners: Set, conns: Set, list: [its connections] }]. What is not whole, while the listings are read, is not kept
   const spacesOf = (me, patience = 0) => made('the spaces Genie is on for, of ' + me.id + (patience ? ', as far as they are known' : ''), async () => {

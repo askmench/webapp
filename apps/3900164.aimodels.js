@@ -340,22 +340,18 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
      that unique data in the link message value (so that you can later use that as needed)."
      So a service that is a route to other makers' models follows each maker's model it answers with:
        Follow   entity_in = the model's entity, entity_out = the route (@OpenRouter), value = the id the route knows the model by
-     ("meta/muse-ember-1.1:free"; where it knows it by more than one, each on a line of its own). Written by the route,
-     once, the first time the model answers through it. The model's maker is the app whose list of versions holds it. */
+     ("meta/muse-ember-1.1:free"; where it knows it by more than one, a link for each). Written by the route, the first
+     time the model answers through it under that id. The model's maker is the app whose list of versions holds it. */
   async function routeFollows(site, app, entityId, model) {
     const id = String(model || '').trim().slice(0, TYPED.name);
     if (!app || !app.service || !app.service.open || !entityId || !id) return 0;
-    const idsOn = l => String(l.value || '').split('\n').map(x => x.trim()).filter(Boolean);
-    const live = run => mench.links(run, { entity_type: FOLLOW, entity_in: entityId, entity_out: app.id, alone: true }, 'id, value', 'id DESC');
-    if ((await live(q)).some(l => idsOn(l).includes(id))) return 0;                       // it follows the model under this id already
+    const does = async run => (await mench.links(run, { entity_type: FOLLOW, entity_in: entityId, entity_out: app.id, alone: true, value: id }, '1', '', 1)).length > 0;
+    if (await does(q)) return 0;                             // it follows the model under this id already
     return write(async run => {
-      const had = await live(run);
-      if (had.some(l => idsOn(l).includes(id))) return 0;
-      const ids = [...new Set([...had.flatMap(idsOn), id])].slice(0, 12);
-      for (const l of had.slice(1)) await mench.takeBack(run, site.id, app.id, l.id);      // one follow between the two, never several
-      const [{ n }] = had.length ? [{ n: null }] : await mench.links(run, { entity_in: entityId, entity_type: [FOLLOW, INCLUDE], entity_out: mench.SOME, alone: true }, 'coalesce(max(num), 0) + 1 AS n');
-      await mench.write(run, site.id, app.id, FOLLOW, { entity_in: entityId, entity_out: app.id, num: n, value: ids.join('\n'), replaces: had.length ? had[0].id : null });
-      log('[ai] @' + app.handle + ' follows entity ' + entityId + ' as ' + ids.join(', '));
+      if (await does(run)) return 0;
+      const [{ n }] = await mench.links(run, { entity_in: entityId, entity_type: [FOLLOW, INCLUDE], entity_out: mench.SOME, alone: true }, 'coalesce(max(num), 0) + 1 AS n');
+      await mench.write(run, site.id, app.id, FOLLOW, { entity_in: entityId, entity_out: app.id, num: n, value: id });
+      log('[ai] @' + app.handle + ' follows entity ' + entityId + ' as ' + id);
       return 1;
     });
   }
@@ -364,8 +360,8 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
     const routes = (await apps()).filter(a => a.service && a.service.open), out = new Map();
     if (!routes.length || !entityIds.length) return out;
     for (const l of await mench.links(q, { entity_type: FOLLOW, entity_in: entityIds, entity_out: routes.map(a => a.id), alone: true }, 'entity_in, entity_out, value', 'id')) {
-      const a = routes.find(x => x.id === N(l.entity_out)), list = out.get(N(l.entity_in)) || [];
-      if (!list.some(x => x.handle === a.handle)) list.push({ handle: a.handle, name: a.name, who: a.service.who || a.name, ids: String(l.value || '').split('\n').map(x => x.trim()).filter(Boolean) });
+      const a = routes.find(x => x.id === N(l.entity_out)), list = out.get(N(l.entity_in)) || [], had = list.find(x => x.handle === a.handle) || { handle: a.handle, name: a.name, who: a.service.who || a.name, ids: [] };
+      if (!list.includes(had)) list.push(had); if (l.value) had.ids.push(String(l.value).trim());
       out.set(N(l.entity_in), list);
     }
     return out;

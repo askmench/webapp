@@ -128,7 +128,7 @@ function world({ loop = false, core = false, said = [], offers = false, old = fa
     if (/FROM mench\.active_entities u WHERE u\.id = \$1/.test(sql)) { const u = entities.get(Number(args[0])); return u ? [{ id: args[0], ...u, about: u.bio || '' }] : []; }
     if (/FROM mench\.active_intents p WHERE p\.id = ANY\(\$1::bigint\[\]\) AND p\.body IS NOT NULL AND EXISTS/.test(sql)) return [...intents.values()].filter(p => args[0].includes(p.id) && links.some(l => l.intent_in === p.id && args[1].includes(l.entity_in) && l.type === args[2] && (l.value === null || l.value === ''))).sort((a, b) => b.id - a.id);
     if (/SELECT l\.intent_in, p\.entity_creator AS creator FROM mench\.active_links l JOIN mench\.active_intents p ON p\.id = l\.intent_out/.test(sql)) return args[0].filter(id => askers[id]).map(id => ({ intent_in: id, creator: askers[id] }));
-    if (/^SELECT entity_out, value /.test(sql)) return args[0] === RULES ? [{ entity_out: KIND, value: '@' + MONITOR + ' @953' }] : [];
+    if (/^SELECT entity_out, value /.test(sql)) return args[0] === RULES ? [MONITOR, 953].map(app => ({ entity_out: KIND, value: '@' + app })) : [];
     if (/^SELECT DISTINCT l\.intent_in AS id /.test(sql)) return [...new Set(links.filter(fits(sql, args)).filter(l => !l.value).map(l => l.intent_in))].map(id => ({ id }));
     if (/FROM mench\.active_intents p WHERE p\.id = ANY\(\$1::bigint\[\]\) AND p\.body IS NOT NULL ORDER/.test(sql)) return [...intents.values()].filter(p => args[0].includes(p.id)).sort((a, b) => b.id - a.id);
     if (/SELECT l\.intent_in, l\.entity_type AS type, l\.entity_in, l\.value FROM mench\.active_links l/.test(sql)) return links.filter(l => args[0].includes(l.intent_in));

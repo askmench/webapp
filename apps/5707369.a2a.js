@@ -10,8 +10,9 @@
 //                  they answer any intent. A message that names no AI app is answered by @Auto: an agent that is sent
 //                  a message is asked a question, and @Auto is the one model the member's own rules choose
 //   a task         is that intent. Its id is the intent's id. Its record is the intent on the list @A2ATask (listed.js), put there for
-//                  the member: its number the context, its value the id the sender gave its message, who was asked,
-//                  and how. A message with the same id from the same member is the same task: nothing is posted twice
+//                  the member: its number the context, its value the id the sender gave its message. Who was asked stands
+//                  beside it on the list @A2AAskedOf, each by their entity, and so does how it was asked, for the member (HOW).
+//                  A message with the same id from the same member is the same task: nothing is posted twice
 //   a context      is a thread. Its id is the id of the intent that began it. A message sent with a contextId is a
 //                  reply to the newest answer of that thread, so the AI that answers reads what came before
 //   its state      is read from Mench when it is asked for: the answers to the intent that this member asked for
@@ -42,9 +43,11 @@
 const mench = require('../interactions');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { onList } = require('../listed');
+// how a message was asked, by which the state of its task is read later: as a workflow, of every model there is, so that more may answer than were counted, in a batch, or of nobody, held back by a rule of its member
+const HOW = require('../named')({ flow: 'AIWorkflow', more: 'MoreMayAnswer', batch: 'Batch', held: 'AIGuardrails' });
 
 const VERSION = '1.0', DOMAIN = 'a2a-protocol.org', PATH = '/a2a', CARD = '/.well-known/agent-card.json';
-const BORN = { task: 'a2atask', failed: 'failedanswer', done: 'atworkstatesdone', ended: 'cancelled' };
+const BORN = { task: 'a2atask', of: 'a2aaskedof', failed: 'failedanswer', done: 'atworkstatesdone', ended: 'cancelled' };
 const CODE = { parse: -32700, request: -32600, method: -32601, params: -32602, internal: -32603, taskNotFound: -32001, notCancelable: -32002, noPush: -32003, unsupported: -32004, contentType: -32005, version: -32009 };
 const REASON = { [-32001]: 'TASK_NOT_FOUND', [-32002]: 'TASK_NOT_CANCELABLE', [-32003]: 'PUSH_NOTIFICATION_NOT_SUPPORTED', [-32004]: 'UNSUPPORTED_OPERATION', [-32005]: 'CONTENT_TYPE_NOT_SUPPORTED', [-32009]: 'VERSION_NOT_SUPPORTED' };
 const STATE = { working: 'TASK_STATE_WORKING', completed: 'TASK_STATE_COMPLETED', failed: 'TASK_STATE_FAILED', canceled: 'TASK_STATE_CANCELED', rejected: 'TASK_STATE_REJECTED' };
@@ -139,32 +142,33 @@ function card({ name, where, page, version, apps = [] }) {
 }
 
 module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms)) }) => {
-  const lists = async () => { const at = await idsOf(q, Object.values(BORN)); return { task: at[BORN.task] || 0, failed: at[BORN.failed] || 0, over: [at[BORN.done], at[BORN.ended]].filter(Boolean) }; };
-  // The record of one task, as its link keeps it: { link, intent, context, at, messageId, asked: [handles], flags }.
-  const recordOf = r => { const [messageId = '', asked = '', flags = ''] = String(r.value || '').split('\n'); return { link: N(r.id), intent: N(r.intent_out), context: N(r.num) || N(r.intent_out), at: new Date(r.time).getTime(), messageId, asked: asked ? asked.split(',') : [], flags }; };
+  const lists = async () => { const at = await idsOf(q, Object.values(BORN)); return { task: at[BORN.of] ? at[BORN.task] || 0 : 0, of: at[BORN.of] || 0, failed: at[BORN.failed] || 0, over: [at[BORN.done], at[BORN.ended]].filter(Boolean) }; };
+  // The record of one task, as its link keeps it: { link, intent, context, at, messageId }; and whom it was asked of, and how: { asked: [handles], how: a Set }.
+  const recordOf = r => ({ link: N(r.id), intent: N(r.intent_out), context: N(r.num) || N(r.intent_out), at: new Date(r.time).getTime(), messageId: String(r.value || '') });
+  const askedOf = async (me, rec, t) => { const rows = await mench.links(q, { with: { u: 'entity_in' }, entity_type: LISTED, entity_out: t.of, intent_out: rec.intent, entity_creator: me.id }, 'l.entity_in, l.value, u.handle', 'l.id'); return { asked: rows.filter(r => !r.value).map(r => r.handle), how: new Set(rows.map(r => HOW.of(r.value)).filter(Boolean)) }; };
   const ROWS = `SELECT l.id, l.intent_out, l.num, l.value, c.time FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id WHERE ${onList('l', '$1')} AND l.entity_in = $2 AND l.intent_in IS NULL`;
   async function recordBy(me, intentId) { const t = await lists(); if (!t.task || !/^\d{1,18}$/.test(String(intentId))) return null; const [r] = await q(ROWS + ` AND l.intent_out = $3 ORDER BY l.id LIMIT 1`, [t.task, me.id, N(intentId)]); return r ? recordOf(r) : null; }
-  async function recordSent(me, messageId) { const t = await lists(); if (!t.task) return null; const [r] = await q(ROWS + ` AND split_part(l.value, E'\\n', 1) = $3 ORDER BY l.id LIMIT 1`, [t.task, me.id, messageId]); return r ? recordOf(r) : null; }
+  async function recordSent(me, messageId) { const t = await lists(); if (!t.task) return null; const [r] = await q(ROWS + ` AND l.value = $3 ORDER BY l.id LIMIT 1`, [t.task, me.id, messageId]); return r ? recordOf(r) : null; }
   // An intent's words as a reader reads them: the entities and intents it names by what they are called now.
   const said = async body => pub.named(String(body || ''), await pub.lookup(q, [body], []));
 
   // One task, read whole from Mench. `history`: how many of its messages to give (a task has one); `artifacts`: whether to give its answers.
   async function taskOf(me, rec, where, { history, artifacts = true } = {}) {
-    const t = await lists(), [intent] = await mench.intents(q, { id: rec.intent, entity_creator: me.id }, 'p.id, p.hashtag, p.body');
+    const t = await lists(), { asked, how } = await askedOf(me, rec, t), [intent] = await mench.intents(q, { id: rec.intent, entity_creator: me.id }, 'p.id, p.hashtag, p.body');
     // the answers this member asked for, oldest first; and the answers that failed
     const answers = intent ? await mench.links(q, { with: { p: 'intent_in', u: 'p.entity_creator', c: 'p.id' }, intent_out: rec.intent, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = p.id AND k.entity_in = :me AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY(:asks))`, given: { me: me.id, asks: ASKS() } }, 'p.id, p.hashtag, p.body, u.handle, u.name, c.time', 'p.id', 40) : [];
     const failures = intent && t.failed ? await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: t.failed, intent_out: rec.intent, entity_in: me.id }, 'l.value, c.time', 'l.id', 40) : [];
-    const flow = rec.flags.includes('w');
+    const flow = how.has('flow');
     // the run this intent set off, where it is done or ended (apps/5706747.js)
     const ran = flow && intent ? (await mench.links(q, { entity_type: LISTED, entity_out: t.over, entity_in: me.id, intent_in: rec.intent }, '1', '', 1)).length > 0 : false;
     const last = Math.max(rec.at, ...answers.map(a => new Date(a.time).getTime()), ...failures.map(f => new Date(f.time).getTime()));
-    const state = stateOf({ asked: rec.asked.length, answers: answers.length, failures: failures.length, flow, ran, every: rec.flags.includes('e'), batch: rec.flags.includes('b'), removed: !intent, age: now() - rec.at, quiet: now() - last });
+    const state = stateOf({ asked: asked.length, answers: answers.length, failures: failures.length, flow, ran, every: how.has('more'), batch: how.has('batch'), removed: !intent, age: now() - rec.at, quiet: now() - last });
     const by = [...new Set(answers.map(a => a.name || a.handle))].slice(0, 6).join(', ');
     const says = state === STATE.canceled ? Sx('SayTheIntentThisTaskWasIsNoLongerThere6svu', "The {intent} this task was is no longer there.")
-      : state === STATE.rejected ? (rec.flags.includes('s') ? Sx('SayTheMessageWasPublishedAndSentToNoAIModelARul2ent', "The message was published, and sent to no {AI model}: a rule its {member} set held it back.") : Sx('SayTheMessageWasPublishedAndNobodyCouldBeAskedI4r0k', "The message was published, and nobody could be asked: its {member} has no {AI model} connected with a key that could answer it."))
+      : state === STATE.rejected ? (how.has('held') ? Sx('SayTheMessageWasPublishedAndSentToNoAIModelARul2ent', "The message was published, and sent to no {AI model}: a rule its {member} set held it back.") : Sx('SayTheMessageWasPublishedAndNobodyCouldBeAskedI4r0k', "The message was published, and nobody could be asked: its {member} has no {AI model} connected with a key that could answer it."))
       : state === STATE.failed ? (failures.length ? Sx('SayNobodyAnsweredDidNot1wpf', "Nobody answered: {} did not.", failures.length === 1 ? Sx('SayTheOneThatWasAsked6yrf', "the one that was asked") : Sx('SayTheThatWereAsked4kjj', "the {} that were asked", failures.length)) : Sx('SayNoAnswerCame0ags', "No answer came."))
       : state === STATE.completed ? (answers.length === 1 ? Sx('SayAnsweredBy1ex2', "Answered by {}.", by) : Sx('SayAnswersBy70sr', "{} answers, by {}.", answers.length, by))
-      : answers.length ? Sx('SaySoFarByMoreAreOnTheirWay6xdm', "{} so far, by {}. More are on their way.", answers.length === 1 ? Sx('Say1Answer4hl9', "1 answer") : Sx('SayAnswers0bff', "{} answers", answers.length), by) : Sx('SayAskedOfNoAnswerYet7l32', "Asked of {}. No answer yet.", rec.asked.map(h => '@' + h).join(', '));
+      : answers.length ? Sx('SaySoFarByMoreAreOnTheirWay6xdm', "{} so far, by {}. More are on their way.", answers.length === 1 ? Sx('Say1Answer4hl9', "1 answer") : Sx('SayAnswers0bff', "{} answers", answers.length), by) : Sx('SayAskedOfNoAnswerYet7l32', "Asked of {}. No answer yet.", asked.map(h => '@' + h).join(', '));
     const id = String(rec.intent), contextId = String(rec.context);
     const out = { id, contextId, status: { state, message: { messageId: 'status-' + id + '-' + answers.length + '-' + failures.length, role: 'ROLE_AGENT', parts: [{ text: says }], contextId, taskId: id }, timestamp: iso(last) } };
     if (artifacts && answers.length) {
@@ -179,7 +183,7 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
       }
     }
     if (history !== 0 && intent) out.history = [{ messageId: rec.messageId, role: 'ROLE_USER', parts: [{ text: spoken(await said(intent.body)) || '#' + intent.hashtag }], contextId, taskId: id }];
-    if (intent) out.metadata = { hashtag: intent.hashtag, url: where + '/' + intent.hashtag, asked: rec.asked.map(h => '@' + h) };
+    if (intent) out.metadata = { hashtag: intent.hashtag, url: where + '/' + intent.hashtag, asked: asked.map(h => '@' + h) };
     return out;
   }
 
@@ -221,11 +225,11 @@ module.exports = ({ q, pub, idsOf, log = () => {}, now = Date.now, sleep = ms =>
     const r = await ctx.publish(body), d = (r && r.data) || {};
     if (!r || r.status >= 400 || d.ok === false || !d.id) throw Object.assign(new Fail(r && r.status >= 500 ? CODE.internal : CODE.params, String(d.error || Sx('SayTheMessageCouldNotBePublished', "The message could not be published")).slice(0, 300)), r && r.status === 429 ? { status: 429 } : {});
     const asked = (Array.isArray(d.asks) ? d.asks : []).map(String).filter(h => /^[A-Za-z0-9_]{1,60}$/.test(h)), of = h => apps.find(a => String(a.handle).toLowerCase() === h.toLowerCase()) || {};
-    // how it was asked, for reading its state later: a workflow, every model, a batch, or held back by a rule of its member
     const flow = apps.find(a => a.flow), ranFlow = (flow && names(body, [flow.handle])) || asked.some(h => of(h).flow);
-    const flags = (ranFlow ? 'w' : '') + (apps.some(a => (a.all || a.every) && names(body, [a.handle])) ? 'e' : '') + (Array.isArray(d.batched) && d.batched.length ? 'b' : '') + (d.stopped ? 's' : '');
+    const how = [ranFlow && 'flow', apps.some(a => (a.all || a.every) && names(body, [a.handle])) && 'more', Array.isArray(d.batched) && d.batched.length && 'batch', d.stopped && 'held'].filter(Boolean);
     const context = m.contextId !== undefined ? N(m.contextId) : N(d.id);
-    await mench.write(q, ctx.site.id, me.id, LISTED, { entity_in: me.id, entity_out: t.task, intent_out: N(d.id), num: context, value: [m.messageId, asked.join(','), flags].join('\n') });
+    const whom = new Map((asked.length ? await mench.entities(q, { named: asked }, 'id, handle') : []).map(u => [String(u.handle).toLowerCase(), N(u.id)])), at = { type: LISTED, intent_out: N(d.id) };
+    await mench.writeAll(q, ctx.site.id, me.id, [{ ...at, entity_in: me.id, entity_out: t.task, num: context, value: m.messageId }, ...asked.map(h => whom.get(h.toLowerCase())).filter(Boolean).map(id => ({ ...at, entity_in: id, entity_out: t.of })), ...how.map(k => ({ ...at, entity_in: me.id, entity_out: t.of, value: HOW[k] }))]);
     log('[a2a] member ' + me.id + ' sent a message: intent ' + N(d.id) + ', context ' + context + ', asked ' + (asked.join(', ') || 'nobody'));      // who was asked, never what was said
     return { task: await settled(me, await recordBy(me, d.id), ctx.where, conf) };
   }

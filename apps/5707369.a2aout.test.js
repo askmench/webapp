@@ -33,7 +33,7 @@ test('an agent\'s words become an intent: a short first line is its title, witho
 // A pretend Mench and a pretend agent. `agent.next` is what the agent answers a send with; `agent.later` what each look at a task finds.
 function world({ perm = 'write', never = [], mask = false, neverAnswer = [], keep = [], body = 'Which flights go to Lisbon?\n@TripDesk', replies = [], level = 0, named = '' } = {}) {
   let nextId = 9000, clock = 1765400000000;
-  const TYPE = 700, CONN = { id: 52, handle: 'TripDesk', name: 'Trip Desk', creator: 1 };
+  const TYPE = 700, CONTEXT = 701, MASKED = 702, CONN = { id: 52, handle: 'TripDesk', name: 'Trip Desk', creator: 1 };
   const intents = new Map([[100, { id: 100, hashtag: 'WhichFlights', body, creator: 1 }]]), links = [], published = [], failed = [], logs = [], sent = [], looked = [];
   for (const r of replies) intents.set(r.id, { id: r.id, hashtag: 'A' + r.id, body: 'An answer', creator: r.creator });
   const agent = { next: null, later: [], fail: null };
@@ -41,7 +41,7 @@ function world({ perm = 'write', never = [], mask = false, neverAnswer = [], kee
   const adapter = { born: 'A2AAgent', asked: 'PMSAgentSkills' };
   const toldFor = [], told = async (who, p, how) => { toldFor.push(how); if (named instanceof Error) throw named; return named; };
   const pms = { reach: async id => (id === CONN.id ? { conn: CONN, own: { id: 2738 } } : null), adapterOf: () => adapter, permOf: async () => perm, toldOf: async () => level, clientFor: async () => client };
-  const idsOf = async (q, borns) => Object.fromEntries(borns.map(b => [b, b === 'a2aasked' ? TYPE : b === 'a2aagent' ? 60 : 0]));
+  const idsOf = async (q, borns) => Object.fromEntries(borns.map(b => [b, b === 'a2aasked' ? TYPE : b === 'a2acontext' ? CONTEXT : b === 'a2amasked' ? MASKED : b === 'a2aagent' ? 60 : 0]));
   const pub = { Say: class Say extends Error {}, types: async () => ({ kinds: [{ key: 'mentions', types: [{ id: 31835 }] }] }), lookup: async () => ({}), named: b => b, intentTag: head => ({ base: String(head).split('\n')[0].replace(/[^A-Za-z0-9]/g, '') }), freeTag: async (q, base) => base,
     publish: async (pool, q, { me, text, hashtag }) => { const id = ++nextId; intents.set(id, { id, hashtag: hashtag || 'R' + id, body: text, creator: me.id }); published.push({ id, hashtag: hashtag || 'R' + id, by: me.id, text }); links.push({ id: ++nextId, kind: 'reply', intent_in: id, intent_out: 100, time: new Date(clock) }); return { id, hashtag: hashtag || 'R' + id }; } };
   const q = async (sql, args) => {
@@ -49,9 +49,9 @@ function world({ perm = 'write', never = [], mask = false, neverAnswer = [], kee
     if (/SELECT DISTINCT p\.id, p\.entity_creator AS creator FROM mench\.active_links l JOIN mench\.active_intents p/.test(sql)) return replies.filter(r => r.from === args[0]).map(r => ({ id: r.id, creator: r.creator }));
     if (/SELECT DISTINCT l\.entity_out AS id FROM mench\.active_links l JOIN mench\.active_entities u/.test(sql)) return args[1].includes(CONN.id) && args[3] === CONN.creator ? [{ id: CONN.id }] : [];
     if (/SELECT p\.id, p\.hashtag, p\.body, p\.entity_creator AS creator FROM mench\.active_intents p WHERE p\.id = \$1/.test(sql)) { const p = intents.get(args[0]); return p ? [{ ...p }] : []; }
-    const wrote = writes(sql, args, c => { links.push({ id: ++nextId, creator: c.by, time: new Date(clock), ...c }); return nextId; }), standing = () => links.filter(l => !l.gone && fits(sql, args)(l)); if (wrote) return wrote;
-    if (/^SELECT id FROM mench\.active_links l WHERE l\.id = \$1/.test(sql)) return standing();
-    if (/^SELECT l\.id, l\.entity_in AS conn/.test(sql)) { const got = standing().map(l => ({ id: l.id, conn: l.entity_in, intent: l.intent_out, member: l.creator, num: l.num, value: l.value, domain: 2738, time: l.time })); return / LIMIT 1$/.test(sql) ? got.sort((a, b) => b.id - a.id).slice(0, 1) : got; }
+    const wrote = writes(sql, args, c => { if (c.replaces) { const l = links.find(x => x.id === Number(c.replaces)); if (l) l.gone = true; return ++nextId; } links.push({ id: ++nextId, creator: c.by, time: new Date(clock), ...c }); return nextId; }), standing = () => links.filter(l => !l.gone && fits(sql, args)(l)); if (wrote) return wrote;
+    if (/^SELECT id FROM mench\.active_links l WHERE /.test(sql)) return standing();
+    if (/^SELECT l\.id, l\.entity_in AS conn/.test(sql)) { const got = links.filter(l => !l.gone && fits(sql, args, 'l')(l)).map(l => ({ id: l.id, conn: l.entity_in, intent: l.intent_out, member: l.creator, num: l.num, value: l.value, ...Object.fromEntries([['context', CONTEXT], ['masked', MASKED]].map(([k, at]) => [k, (links.find(b => !b.gone && b.entity_out === at && b.entity_in === l.entity_in && b.intent_out === l.intent_out && b.creator === l.creator) || {}).value])), domain: 2738, time: l.time })); return / LIMIT 1$/.test(sql) ? got.sort((a, b) => b.id - a.id).slice(0, 1) : got; }
     if (/SELECT p\.id, p\.hashtag FROM mench\.active_links l JOIN mench\.active_intents p ON p\.id = l\.intent_in/.test(sql)) return published.filter(a => a.by === args[1]).slice(0, 1).map(a => ({ id: a.id, hashtag: a.hashtag }));
     throw new Error('not asked for here: ' + sql.slice(0, 110));
   };
@@ -63,7 +63,9 @@ function world({ perm = 'write', never = [], mask = false, neverAnswer = [], kee
     protocol: async text => String(text).replace(/(^|[^A-Za-z0-9_])([-+!?:;.,|=_~^*]?[@#])(?=[A-Za-z0-9])/gm, '$1$2​'), keepOf: async () => keep, standsNow: async p => (intents.has(p.id) ? { hashtag: intents.get(p.id).hashtag, keep } : { hashtag: '', keep: [';@Shervin'] }), marks: async () => ({ mark: id => ({ 31834: '+#', 31835: '@', 3453361: '_@' })[id] || '' }),
     guardOf: async () => ({ set: { never, neverAnswer }, mask: masker(), field: k => ({ never: 'Never Send', neverAnswer: 'Never In An Answer' })[k], born: k => ({ never: 'aineversend' })[k] }), spacesFor: async () => [],
     failedAt: async (site, me, intentId, appId, model, kind) => { failed.push([intentId, appId, model, kind]); }, mayAsk: () => allowed-- > 0, openBody: async p => p.body, told });
-  return { out, agent, CONN, TYPE, intents, links, published, failed, logs, sent, looked, toldFor, tick: ms => { clock += ms; }, limit: k => { allowed = k; } };
+  // a record of a task, as its links say it: put there, and read back
+  const put = (id, intent, num, task, context, time = new Date()) => [[TYPE, task, num], [CONTEXT, context]].forEach(([entity_out, value, num], i) => links.push({ id: id + i / 10, type: 3112531, entity_out, creator: 1, entity_in: 52, intent_out: intent, num, value, time })), record = (intent, gone = false) => links.filter(l => (gone || !l.gone) && l.intent_out === intent && [TYPE, CONTEXT, MASKED].includes(l.entity_out)).map(l => l.value);
+  return { put, record, out, agent, CONN, TYPE, intents, links, published, failed, logs, sent, looked, toldFor, tick: ms => { clock += ms; }, limit: k => { allowed = k; } };
 }
 const site = { id: 2738 }, me = { id: 1, handle: 'Shervin' }, intent = { id: 100, hashtag: 'WhichFlights' };
 const done = (text, more = {}) => ({ kind: 'task', id: 'task-1', context: 'ctx-1', state: 'completed', text, says: '', over: true, ...more });
@@ -79,7 +81,7 @@ test('an intent that names an agent its writer connected is sent to it, and the 
   assert.deepStrictEqual([a.by, a.hashtag], [52, 'FlightstoLisbon'], 'written by the connection\'s entity, named from its title');
   assert.strictEqual(a.text, 'Flights to Lisbon\nThree leave in March. Ask @​Maria or see #​Notes.\n+#WhichFlights\n@Shervin ' + ASKED, 'the agent\'s words made words; the reply and the asker written by this code');
   const rec = w.links.filter(l => l.entity_out === w.TYPE);
-  assert.deepStrictEqual(rec.map(l => [l.creator, l.entity_in, l.intent_out, l.num, l.value]), [[1, 52, a.id, STATE.answered, 'task-1\nctx-1\n']], 'one record, at the answer, written as the member');
+  assert.deepStrictEqual(rec.map(l => [l.creator, l.entity_in, l.intent_out, l.num, l.value]), [[1, 52, a.id, STATE.answered, 'task-1']], 'one record, at the answer, written as the member'); assert.deepStrictEqual(w.record(a.id), ['task-1', 'ctx-1'], 'and beside it, by a link of its own, the context the agent gave');
   assert.ok(w.logs.some(l => /^\[a2a\] @TripDesk answered #WhichFlights for member 1 \(completed\), as #FlightstoLisbon$/.test(l)) && !w.logs.some(l => /Lisbon\?|Three leave/.test(l)), 'the log says who answered what, never the words');
   assert.deepStrictEqual(w.failed, []);
 });
@@ -160,23 +162,23 @@ test('a task that is not over is noted before anything is waited for, asked abou
   await w.out.wake(site, me, intent);
   assert.ok(await until(() => w.links.some(l => l.entity_out === w.TYPE && l.num === STATE.waiting)), 'the waiting record is written first');
   const waiting = w.links.find(l => l.entity_out === w.TYPE && l.num === STATE.waiting);
-  assert.deepStrictEqual([waiting.creator, waiting.entity_in, waiting.intent_out, waiting.value], [1, 52, 100, 'task-1\nctx-1\n'], 'at the intent that asked');
+  assert.deepStrictEqual([waiting.creator, waiting.entity_in, waiting.intent_out, w.record(100, true)], [1, 52, 100, ['task-1', 'ctx-1']], 'at the intent that asked');
   assert.ok(await until(() => w.published.length === 1));
   assert.deepStrictEqual(w.looked, ['task-1', 'task-1']);
   assert.ok(await until(() => w.links.some(l => l.entity_out === w.TYPE && l.num === STATE.answered)));
-  assert.deepStrictEqual([waiting.gone, w.links.filter(l => l.entity_out === w.TYPE && !l.gone).map(l => [l.intent_out, l.num])], [true, [[w.published[0].id, STATE.answered]]], 'the record moved from the intent that asked to the answer');
+  assert.deepStrictEqual([waiting.gone, w.links.filter(l => l.entity_out === w.TYPE && !l.gone).map(l => [l.intent_out, l.num])], [true, [[w.published[0].id, STATE.answered]]], 'the record moved from the intent that asked to the answer'); assert.deepStrictEqual([w.record(100), w.record(w.published[0].id)], [[], ['task-1', 'ctx-1']], 'with all that stands beside it');
   assert.deepStrictEqual(await w.out.waiting(), []);
 });
 test('a reply to an agent\'s answer goes on in the context that answer was given, and to the same task when that task waits', async () => {
   const w = world({ body: 'And in April?\n+#A300', replies: [{ id: 300, creator: 52, from: 100 }] });
-  w.links.push({ id: 1, type: 3112531, entity_out: w.TYPE, creator: 1, entity_in: 52, intent_out: 300, num: STATE.answered, value: 'task-0\nctx-0\n', time: new Date() });
+  w.put(1, 300, STATE.answered, 'task-0', 'ctx-0', new Date());
   w.agent.next = done('April\nTwo flights.');
   const r = await w.out.wake(site, me, intent);
   assert.deepStrictEqual([...r], ['TripDesk'], 'the agent is not named again: the answer it replies to is its own');
   assert.ok(await until(() => w.published.length === 1));
   assert.deepStrictEqual(w.sent[0], { words: 'And in April?', at: { messageId: 'mench-100-52', contextId: 'ctx-0', taskId: '' } });
   const asks = world({ body: 'March\n+#A300', replies: [{ id: 300, creator: 52, from: 100 }] });
-  asks.links.push({ id: 1, type: 3112531, entity_out: asks.TYPE, creator: 1, entity_in: 52, intent_out: 300, num: STATE.asks, value: 'task-0\nctx-0\n', time: new Date() });
+  asks.put(1, 300, STATE.asks, 'task-0', 'ctx-0', new Date());
   asks.agent.next = done('Booked\nFor March.');
   await asks.out.wake(site, me, intent);
   assert.ok(await until(() => asks.published.length === 1));
@@ -217,28 +219,28 @@ test('an agent that did not answer is noted like an AI app that did not, with wh
 });
 test('a task left waiting is looked at again from Mench alone: answered when it has ended, let go after a day', async () => {
   const w = world();
-  w.links.push({ id: 5, type: 3112531, entity_out: w.TYPE, creator: 1, entity_in: 52, intent_out: 100, num: STATE.waiting, value: 'task-9\nctx-9\n', time: new Date(1765400000000) });
+  w.put(5, 100, STATE.waiting, 'task-9', 'ctx-9', new Date(1765400000000));
   let [run] = await w.out.waiting();
   assert.deepStrictEqual([run.link, run.conn, run.intent, run.member, run.task, run.context, run.site], [5, 52, 100, 1, 'task-9', 'ctx-9', 2738]);
   assert.strictEqual(await w.out.lookAt(site, me, run), '', 'still working: left where it is');
   assert.deepStrictEqual([w.looked, w.published.length], [['task-9'], 0]);
   w.agent.later = [done('Flights\nThree.', { id: 'task-9', context: 'ctx-9' })];
   assert.strictEqual(await w.out.lookAt(site, me, run), 'answered');
-  assert.deepStrictEqual([w.published.length, w.links.find(l => l.id === 5).gone, w.links.filter(l => l.entity_out === w.TYPE && !l.gone).map(l => [l.intent_out, l.num, l.value])], [1, true, [[w.published[0].id, STATE.answered, 'task-9\nctx-9\n']]]);
+  assert.deepStrictEqual([w.published.length, w.links.find(l => l.id === 5).gone, w.links.filter(l => l.entity_out === w.TYPE && !l.gone).map(l => [l.intent_out, l.num, l.value]), w.record(w.published[0].id)], [1, true, [[w.published[0].id, STATE.answered, 'task-9']], ['task-9', 'ctx-9']]);
   // an answer that was written a moment before its record was (a restart in between): the record follows it, and nothing is written twice
   const twice = world();
-  twice.links.push({ id: 5, type: 3112531, entity_out: twice.TYPE, creator: 1, entity_in: 52, intent_out: 100, num: STATE.waiting, value: 'task-9\nctx-9\n', time: new Date(1765400000000) });
+  twice.put(5, 100, STATE.waiting, 'task-9', 'ctx-9', new Date(1765400000000));
   twice.published.push({ id: 8000, hashtag: 'AlreadyThere', by: 52, text: 'Flights\nThree.' });
   [run] = await twice.out.waiting(); twice.agent.later = [done('Flights\nThree.', { id: 'task-9', context: 'ctx-9' })];
   assert.strictEqual(await twice.out.lookAt(site, me, run), 'answered');
   assert.deepStrictEqual([twice.published.length, twice.links.filter(l => l.entity_out === twice.TYPE && !l.gone).map(l => [l.intent_out, l.num])], [1, [[8000, STATE.answered]]]);
   const late = world();
-  late.links.push({ id: 5, type: 3112531, entity_out: late.TYPE, creator: 1, entity_in: 52, intent_out: 100, num: STATE.waiting, value: 'task-9\nctx-9\n', time: new Date(1765400000000) });
+  late.put(5, 100, STATE.waiting, 'task-9', 'ctx-9', new Date(1765400000000));
   [run] = await late.out.waiting(); late.tick(MOST.day + 1000);
   assert.strictEqual(await late.out.lookAt(site, me, run), 'dropped');
   assert.deepStrictEqual([late.failed, late.links.find(l => l.id === 5).gone, late.published.length], [[[100, 52, 'TripDesk', 'error']], true, 0]);
   const gone = world();
-  gone.links.push({ id: 5, type: 3112531, entity_out: gone.TYPE, creator: 1, entity_in: 52, intent_out: 100, num: STATE.waiting, value: 'task-9\nctx-9\n', time: new Date(1765400000000) });
+  gone.put(5, 100, STATE.waiting, 'task-9', 'ctx-9', new Date(1765400000000));
   [run] = await gone.out.waiting(); gone.agent.later = [new PmsError('The agent no longer knows that task', { kind: 'missing' })];
   assert.strictEqual(await gone.out.lookAt(site, me, run), 'dropped', 'a task its agent no longer knows is let go at once');
   assert.strictEqual(await gone.out.lookAt(site, { id: 2, handle: 'Cora' }, { ...run, link: 6 }), 'dropped', 'and one whose intent is not this member\'s');

@@ -36,12 +36,12 @@ module.exports = ({ pool, q, pub, ai, present, CARD, OPEN, LIMITS, mention, byWh
     const of = h => { const r = rows.find(x => N(x.id) === ids[h]); return r ? { id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about.trim() } : null; };
     // an address is taken from Mench only where the site, or whoever may change any intent, wrote the link
     const returns = ids.agentreturns ? (await mench.links(q, { entity_in: ids.agentreturns, entity_type: pub.INCLUDE, alone: true, entity_creator: await byWhom(), if: `coalesce(l.value, '') <> ''` }, 'l.entity_out AS agent, l.value', listOrder.UNDER('l')))
-      .map(r => ({ agent: N(r.agent), at: String(r.value).split(/\s+/).filter(x => /^https:\/\/[^\s]+$/.test(x)) })) : [];
+      .map(r => ({ agent: N(r.agent), at: String(r.value).trim() })).filter(r => /^https:\/\/\S+$/.test(r.at)) : [];
     return { app: of('allaiagents'), partial: of('partialaccess'), full: of('fullaccess'), returns };
   });
   // which agent sends a member back to this address: its id, or 0
   const agentAt = (returns, back) => { const b = oauth.parseBack(back); if (!b || b.loop) return 0;
-    const hit = returns.find(r => r.at.some(a => a.endsWith('/') ? b.shown.startsWith(a) : b.shown === a)); return hit ? hit.agent : 0; };
+    const hit = returns.find(r => r.at.endsWith('/') ? b.shown.startsWith(r.at) : b.shown === r.at); return hit ? hit.agent : 0; };
   async function agentOf(back) { const g = await ground(), id = agentAt(g.returns, back), app = id ? (await ai.apps()).find(a => a.id === id) : null; return app ? { handle: app.handle, name: app.name, cover: app.cover } : null; }
 
   // The intents that say how to connect these, each way: Map('agent:kind' → the intent, as a page shows it): the newest the site, or whoever may change any intent, wrote

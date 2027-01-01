@@ -36,7 +36,8 @@ function due(homes, links, by) {
 function finder(q) {
   /** @type {Map<string, any>} */ const held = new Map(), once = (/** @type {string} */ key, /** @type {() => Promise<any>} */ work) => { if (!held.has(key)) held.set(key, work()); return held.get(key); };
   const coded = async (/** @type {any[]} */ rows) => {
-    const at = N((await idsOf(q, ['ISOCode'])).isocode), ids = rows.map(r => N(r.id)), codes = new Map(at && ids.length ? (await mench.links(q, { entity_in: at, entity_out: ids, entity_type: INCLUDE, alone: true, value: mench.SOME }, 'l.entity_out, l.value')).map(l => [N(l.entity_out), String(l.value).split(',').map(c => (c.trim().split('-').pop() || '').toUpperCase())]) : []);
+    const at = N((await idsOf(q, ['ISOCode'])).isocode), ids = rows.map(r => N(r.id)), codes = new Map(ids.map((/** @type {number} */ id) => [id, /** @type {string[]} */ ([])]));
+    for (const l of at && ids.length ? await mench.links(q, { entity_in: at, entity_out: ids, entity_type: INCLUDE, alone: true, value: mench.SOME }, 'l.entity_out, l.value', 'l.id') : []) codes.get(N(l.entity_out)).push((String(l.value).trim().split('-').pop() || '').toUpperCase());      // (a country has several, a link for each: onebyone.js)
     return rows.map(r => ({ id: N(r.id), name: r.name, codes: codes.get(N(r.id)) || [] }));
   };
   const under = (/** @type {number} */ id, /** @type {number} */ type) => once(type + ':' + id, async () => (id ? coded(await mench.links(q, { with: { u: 'entity_out' }, entity_in: id, entity_type: type, alone: true, 'u.handle': { unmatch: BROUGHT } }, `u.id, coalesce(nullif(u.name, ''), u.handle) AS name`, 'l.id')) : []));      // (what a connection brought in lies there too, and is no place)
