@@ -26,6 +26,13 @@ test('an edge with entries past it is marked; a page arrived at brings its entry
   assert.strictEqual(run('/anote', null, false).rail.scrollTop, 0, 'a page with no entry moved the menu');
 });
 
+test('a member\'s own line in the menu wears their own picture, and leads to their profile', () => {
+  const from = shell.indexOf('  const ownPic = '), to = shell.indexOf('\n', from); assert.ok(from > 0);
+  const pic = cover => vm.runInNewContext(shell.slice(from, to) + ';ownPic()', { ME: { handle: 'Ann', name: 'Ann', cover }, ICON_CLASS: /^fa[rs] fa-/, isEmoji: c => c === '\u{1F98A}', coverIcon: c => 'plain ' + c, avatar: u => 'round ' + (u.cover || u.name[0]), String });
+  assert.deepStrictEqual(['https://x.example/a.jpg', 'far fa-fox', '\u{1F98A}', ''].map(pic), ['round https://x.example/a.jpg', 'plain far fa-fox', 'plain \u{1F98A}', 'round A'], 'a photo and a letter round, an icon and an emoji plain');
+  assert.ok(/mine = ME \? \['\/@' \+ ME\.handle, '', '', ME\.name \|\| ME\.handle, ownPic\(\)/.test(shell), 'the line is theirs'); assert.ok(read('apps/7661209.page.js').includes('<span>\' + ownPic() + \'</span>'), 'and so it is where the menu of a phone is shown');
+});
+
 test('the second menu starts as wide as Mench says, which the styles hold and the page asks them for, and gives way in Messages down to 240px', () => {
   assert.ok(css.includes('--side: min(var(--side-w, var(--in-tasks)), 100% - 360px)') && css.includes('--side: min(var(--side-w, max(min(240px, var(--in-messages)), min(var(--in-messages), 100% - 480px))), 100% - 360px)'));
   assert.ok(shell.includes("getPropertyValue('--in-' + kind)"), 'the page has a width of its own for it');

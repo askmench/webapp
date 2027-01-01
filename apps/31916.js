@@ -4,7 +4,7 @@
    description, and the page knows what to list for it (apps/5736774.js, apps/5736771.js):
 
      an entity    @Followings and @Followers, the links between two entities from both of their ends; @Views, @Mentions, @Ideas; and beside the
-                  kinds of link the @Intents it wrote, the @Entities it made, what it made others follow (@Follows), and its @Context
+                  kinds of link the @Intents it wrote, the @Entities it made, and what it made others follow (@Follows)
      an intent    @PreviousIntents and @NextIntents, the links between two intents from both of their ends; @Views, @Mentions, @Follows; and its @Context
 
    What a menu can hold stands under @EntityMenuChoices and @IntentMenuChoices. The code knows those above. Any other entity placed there is a list that is said on Mench alone (`parts`), a part of
@@ -34,7 +34,7 @@
 
    It says what a page shows, and closes nothing: a list that is left out still opens at its address, for whoever may read it, and a program reads it as before. One with
    nothing in it is not shown. A page opens on the first that holds something; until the default was saved here once, what says which comes first are the two older lists
-   @EntityLoadingOrder and @IntentLoadingOrder.
+   @EntityLoadingOrder and @IntentLoadingOrder. Where the default holds, an entity under which something stands opens on what it holds, and not on @Followings (apps/5736774.js).
 
      offers(kind)                what a menu of this kind ('entity', 'intent' or 'phone') can hold
      of(kind, id)                what the page of this one holds: { entries, own }
@@ -60,7 +60,7 @@ const PART_OF = { entity: { _: ID.FOLLOWERS, mentions: ID.MENTIONS, views: ID.VI
 const HOLDS = {
   entity: { [ID.FOLLOWINGS]: Sx.late(() => Sx('SayWhatItStandsUnderAndWhomItFollows8ez7', "What it stands under, and whom it follows")), [ID.FOLLOWERS]: Sx.late(() => Sx('SayWhatStandsUnderItAndWhoFollowsIt9sin', "What stands under it, and who follows it")), [ID.VIEWS]: Sx.late(() => Sx('SayWhatItDidOnIntentsOpenedLikedSavedAnsweredAS87ns', "What it did on {intents}: opened, liked, saved, answered {a step} of {a form}")),
     [ID.MENTIONS]: Sx.late(() => Sx('SayTheIntentsThatReferenceIt', "The {intents} that reference it")), [ID.IDEAS]: Sx.late(() => Sx('SayTheLinksItMadeBetweenTwoIntents', "The {links} it made between two {intents}")), [ID.INTENT]: Sx.late(() => Sx('SayTheIntentsItWrote', "The {intents} it wrote")), [ID.ENTITY]: Sx.late(() => Sx('SayTheEntitiesItMade', "The {entities} it made")),
-    [ID.FOLLOWS]: Sx.late(() => Sx('SayTheLinksItMadeBetweenTwoOtherEntities', "The {links} it made between two other {entities}")), context: Sx.late(() => Sx('SayWhatAnAIModelIsToldOfIt6yb4', "What {an AI model} is told of it")) },
+    [ID.FOLLOWS]: Sx.late(() => Sx('SayTheLinksItMadeBetweenTwoOtherEntities', "The {links} it made between two other {entities}")) },
   intent: { previousintents: Sx.late(() => Sx('SayWhatComesBeforeItTheOneItAnswersAndTheIntent32cs', "What comes before it: the one it answers, and the {intents} that lead to it")), nextintents: Sx.late(() => Sx('SayWhatComesAfterItTheIntentsThatAnswerItAndTho43lc', "What comes after it: the {intents} that answer it, and those it leads to")),
     [ID.VIEWS]: Sx.late(() => Sx('SayWhatMembersDidOnItOpenedLikedSavedAnsweredAS46c3', "What {members} did on it: opened, liked, saved, answered {a step} of {a form}")), [ID.MENTIONS]: Sx.late(() => Sx('SayTheEntitiesItReferences', "The {entities} it references")), [ID.FOLLOWS]: Sx.late(() => Sx('SayWhoFollowsItsHashtag', "Who follows its {hashtag}")), context: Sx.late(() => Sx('SayWhatAnAIModelIsToldOfIt6yb4', "What {an AI model} is told of it")) }
 };
@@ -119,7 +119,7 @@ module.exports = ({ q, pool, under, pages, owns, types, Say, Refuse, moved = () 
     if (!name && !KINDS[kind].menu) return null;
     if (!name) { needs(me, DEFAULTS); return { ok: true, kind, name: '', own: false, entries: await rows(kind, all, (await base(kind)).map(e => e.id), null) }; }
     const r = await page(site, me, kind, name); if (!r) return null;
-    const can = new Set((r.tabs || all).map(t => t.id)), now = await of(kind, r.id);      // (what the page cannot list for whoever looks, such as the context of one that brings none, is not offered)
+    const can = new Set((r.tabs || all).map(t => t.id)), now = await of(kind, r.id);      // (what the page cannot list for whoever looks is not offered)
     return { ok: true, kind, name: r.name, own: now.own, entries: await rows(kind, all.filter(e => can.has(e.id)), now.entries.map(e => e.id), r.tabs ? new Map(r.tabs.map(t => [t.id, t.count])) : null) };
   }
 

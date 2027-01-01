@@ -12,7 +12,7 @@ let passed = 0; const test = async (name, f) => { try { await f(); passed++; } c
     const laid = h => tray.links.filter(l => l[0] === h).map(l => l[1]), entity = h => tray.entities.find(e => e.handle === h);
     if (!entity('EntityMenuChoices')) return;                 // mench.com holds them: they are changed there
     const page = f => fs.readFileSync(path.join(__dirname, '..', 'apps', f), 'utf8'), known = (s, names) => names.filter(k => s.includes('[' + k + ']: {'));
-    assert.strictEqual(laid('EntityMenuChoices').length, known(page('5736774.js'), ['LEGEND.intents', 'K.ideas', 'K.mentions', 'K.views', 'LEGEND.entities', 'LEGEND.followings', 'LEGEND.followers', 'K.follows']).length + 1, 'and its context');
+    assert.strictEqual(laid('EntityMenuChoices').length, known(page('5736774.js'), ['LEGEND.intents', 'K.ideas', 'K.mentions', 'K.views', 'LEGEND.entities', 'LEGEND.followings', 'LEGEND.followers', 'K.follows']).length);
     assert.strictEqual(laid('IntentMenuChoices').length, known(page('5736771.js'), ['at.nextintents', 'at.previousintents', 'K.mentions', 'K.views', 'K.follows']).length + 1);
     assert.deepStrictEqual(entity('CustomizeMenu').under.map(u => u[0]), [ID.ENTITY_DROPDOWN, ID.INTENT_DROPDOWN]);
   });

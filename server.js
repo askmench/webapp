@@ -2661,7 +2661,7 @@ const agree = require('./apps/7880240')({ q, pub, bodies: (rows, me) => bodiesFo
 Object.assign(api, require('./apps/5736771')({ context: contextApp, listBar, pageMenu, EVERY_LIST, agree, story: { mark: () => browserExt.story.mark(), of: (...a) => browserExt.story.of(...a) }, hadAddress, CARD, COUNTS_ONLY, GRANTED, INSIDE_ALL, INSIDE_LINES, INVOICE: invoices.INVOICE, LEGEND, LIMITS,
   NOISE, OPEN, REACH, T, TITLE, agreements, ai, countOf, counted, drive, formerly, hiddenTypes, legend, lookup, named,
   opens: () => !!(reader.getStore() || {}).all, READABLE, present, q, quiet, readers, social, typesNow, under, viaOf }));      // Intent: the page of an intent
-Object.assign(api, require('./apps/5736774')({ context: contextApp, listBar, pageMenu, opensAll: () => !!(reader.getStore() || {}).all, HIDDEN_VALUE, READABLE, EVERY_LIST, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, BROUGHT_IN, IMPORTED, LEGEND, LIMITS, NOISE,
+Object.assign(api, require('./apps/5736774')({ listBar, pageMenu, opensAll: () => !!(reader.getStore() || {}).all, HIDDEN_VALUE, READABLE, EVERY_LIST, CARD, COUNTS_ONLY, EMAIL, FILE_SEEN, GRANTED, BROUGHT_IN, IMPORTED, LEGEND, LIMITS, NOISE,
   OPEN, PHONE, T, TITLE, ai, countOf, counted, countsOf, fileShut, mayBeShut, filesAmong, formerly, hiddenTypes, hiddenValue,
   importedNames, legend, linkValues, listedPrivate, lookup, merging, named, ownContact, pms, portfolio, present, privateFields,
   privateValues, q, realPeople, sideTypes, social, spacesApp, typesNow, under, viaOf, viewless, websiteOf, erasable: id => erasing.isPerson(id) }));      // Profile: the page of an entity

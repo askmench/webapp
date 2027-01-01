@@ -243,8 +243,8 @@ module.exports = ({ pool, q, pub, ai, context, guides = null, manage, under, rea
     if (body.do === 'dropread') return dropRead(site, me, body);
     throw new Say(Sx('SayThatWasNotReadable', "That was not readable"));
   }
-  // Context as an entry of an entity's own menu, or of an intent's (id 0): its id, or 0 where Mench lists none or the entity is a part of the site itself
-  const tabOf = async id => { const k = await known(); return k.app && !(id && (await context.parts([id])).has(id)) ? k.app : 0; };
+  // Context as a list on the page of an intent: its id, or 0 where Mench has none
+  const tabOf = async () => (await known()).app || 0;
   return { page, act, answered, asText, find, tabOf, abouts, aboutId, split, MOST };
 };
 Object.assign(module.exports, { BORN, MOST, REF_LINE, split, refsOf, versionOf, askFor, tokensOf });

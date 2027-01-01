@@ -70,7 +70,7 @@ module.exports = ({ context, listBar, agree, story, pageMenu, hadAddress, CARD, 
       [K.follows]: { shape: 'views', what: ['@', 'u.id'], holds: w => entityHolds('u', w), closed: true, types: async () => [social.TYPE.follow], from: `(SELECT f.id, f.entity_creator, f.entity_out AS entity_type, f.entity_in, NULL::bigint AS entity_out, NULL::bigint AS intent_in, f.intent_out, f.num, f.value FROM mench.active_links f WHERE f.intent_out = $1 AND ${social.FOLLOWS_IT('f')}) l JOIN mench.active_entities u ON u.id = l.entity_in WHERE l.entity_type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${every}`, at: 'l.id' } };
     narrowed(KNOWN, await pageMenu.parts('intent'));
     // its Context, which the page asks for when it is opened (apps/7723776.js)
-    const ctx = tab === COUNTS_ONLY || shut ? 0 : await context.tabOf(0); if (ctx) KNOWN[ctx] = { open: true, shape: 'context', types: () => [] };
+    const ctx = tab === COUNTS_ONLY || shut ? 0 : await context.tabOf(); if (ctx) KNOWN[ctx] = { open: true, shape: 'context', types: () => [] };
     // Every entry is open to whoever can open the intent, with the types Mench hides (@HiddenLinks) left out; its
     // author and whoever may read private values read all of it.
     // an entry is asked for by the handle it has on Mench today, or by its name; the names older addresses used still lead to the entry they became

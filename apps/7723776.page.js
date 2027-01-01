@@ -1,5 +1,5 @@
   /* Context (apps/7723776.js): what an AI model is told when an intent references an entity, or leads to an intent, in the very words it is told, and
-     what that is made of. Drawn at its own address (/context/@Handle, /context/Hashtag) and as a tab of every entity and every intent.
+     what that is made of. Drawn at its own address (/context/@Handle, /context/Hashtag) and as a tab of every intent.
 
        an entity   the intents that reference it, those told first, each with every entity it references; which of them a question would bring; a line to
                    add to it; and what else can be added

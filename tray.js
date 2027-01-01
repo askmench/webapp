@@ -207,13 +207,18 @@ module.exports = {
     ['NewNoteToNote', 3464734], ['NewNoteToNote', 44162], ['NewNoteToNote', 32304], ['NewNoteToNote', 32247]
   ],
   /** @type {any[][]} */ apart: [
-    [ID.SETTINGS, ID.NAME_MAX]
+    [ID.SETTINGS, ID.NAME_MAX],
+    // Context is a list of an intent's page alone (apps/5736774.js)
+    [ID.ENTITY_MENU, 'Context'], ['EntityMenuChoices', 'Context']
   ],
   /** @type {any[][]} */ moved: [
     // as what whoever sends one of these pages comes in (apps/5699101.pages.js, would)
     ['LeadPages', 'Join', 1, 1, '@@TeamUsers'], ['LeadPages', 'Earn', 2, 2, '@@HomeOwners'], ['LeadPages', 'GuestList', 3, 3, '@@Guests'],
     // which of them holds where nothing was chosen is a link of its own (entities.js, usual), and no word behind these four any more
-    ['TimeRange', 'RangeLast30Days', 4, 4, 'last 30'], ['CalendarDayStartsAt', 'CalendarDayFrom7', 3, 3, '7'], ['CalendarOpensOn', 'CalendarOpensWeek', 2, 2, ''], ['ContextDepth', 'ContextNotes', 2, 2, '24000']
+    ['TimeRange', 'RangeLast30Days', 4, 4, 'last 30'], ['CalendarDayStartsAt', 'CalendarDayFrom7', 3, 3, '7'], ['CalendarOpensOn', 'CalendarOpensWeek', 2, 2, ''], ['ContextDepth', 'ContextNotes', 2, 2, '24000'],
+    // the page of an entity: what it stands under before the intents that name it, and what it did after them, in the row and in which opens first (apps/5736774.js)
+    [ID.ENTITY_MENU, ID.FOLLOWINGS, 7, 4], [ID.ENTITY_MENU, ID.FOLLOWERS, 8, 5], [ID.ENTITY_MENU, ID.MENTIONS, 4, 6], [ID.ENTITY_MENU, ID.VIEWS, 5, 7], [ID.ENTITY_MENU, ID.ENTITY, 6, 8],
+    [ID.ENTITY_ORDER, ID.FOLLOWINGS, 5, 3], [ID.ENTITY_ORDER, ID.MENTIONS, 3, 4], [ID.ENTITY_ORDER, ID.FOLLOWERS, 4, 5]
   ],
   /** @type {any[][]} */ merged: [
   ],
@@ -371,7 +376,9 @@ module.exports = {
     { intent: 'PrivacyYourChoices', was: 'It is done within 30 days of your asking.', now: 'It is done within 30 days of your asking. If nobody confirms it within 30 days, it happens by itself.' },
     // what a phone app keeps (apps/3901682.phone.js)
     { intent: 'PrivacyPolicy', was: 'This covers mench.com, the other sites that run on Mench, and Mench for Chrome, our browser extension.', now: 'This covers mench.com, the other sites that run on {Mench}, our phone apps, and {Mench} for {Chrome}, our browser extension.' },
-    { intent: 'PrivacyWhatWeKeep', was: 'We use cookies only to keep you signed in.', now: 'We use cookies only to keep you signed in.\nOur phone apps keep a copy of your {tasks}, your {messages} and what they need for them on your phone, so that they work without signal. The copy is deleted when you sign out, and after 3 days without contact the app stops showing it. A photo you take in the app says when it was taken, and never where.' }
+    { intent: 'PrivacyWhatWeKeep', was: 'We use cookies only to keep you signed in.', now: 'We use cookies only to keep you signed in.\nOur phone apps keep a copy of your {tasks}, your {messages} and what they need for them on your phone, so that they work without signal. The copy is deleted when you sign out, and after 3 days without contact the app stops showing it. A photo you take in the app says when it was taken, and never where.' },
+    // what an AI model is told of an entity opens in the app Context, and is no list of its page (apps/5736774.js)
+    { intent: 'SeeWhatAnAIModelIsTold', was: 'Every entity and every intent has this tab. For an entity it shows the intents that reference it, and about how many tokens they come to. For an intent, its own words and all it leads to.', now: 'Every {intent} has this tab: its own words and all it leads to. For {an entity}, open @Context and look it up there: it shows the {intents} that reference it, and about how many tokens they come to.' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

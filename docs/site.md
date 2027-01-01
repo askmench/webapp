@@ -414,13 +414,13 @@ The two menus are Mench's as well (`apps/31916.js`). A profile's is `@EntityMenu
 | Intent | `@Mentions` Mentions | The entities it references, with what each reference says |
 | Intent | `@Views` Views | What people did on it |
 | Intent | `@Follows` Follows | Who follows its hashtag, for its author and whoever may read private values |
-| Both | `@Context` Context | What an AI model is told of it (`apps/7723776.md`) |
+| Intent | `@Context` Context | What an AI model is told of it (`apps/7723776.md`). Of an entity the app says it at `/context/@Handle`, and its page does not |
 
 **The App Menu of a site** is a third menu of the same kind (`KINDS.phone` in `apps/31916.js`): which apps the phone app of that site holds, in which order. Each is an Include from `@AppMenu` to the site, whose value is the app and whose `num` its place, and `@PhoneApps` lists what can be chosen. It is changed in the window of Website Settings, by whoever may change the left menu of that site. A site with none has no phone app, and what a phone keeps follows it (`apps/3901682.md`).
 
 **Two of a kind are linked in two directions**, and each has a list of its own. For entities the link says which stands above the other. For intents it depends on what the link says: one that leads to another comes before it, and one that answers another, notes something on it, copies it or waits for it comes after it.
 
-An entry is asked for by its handle (`/@handle?tab=Followers`, `/hashtag?links=NextIntents`), or by its name, and the types inside it are offered as filters. The entry that opens first is the first that holds something. Until the default was saved in its own window once, `@EntityLoadingOrder` and `@IntentLoadingOrder` say which comes first; saving it takes back what stands there.
+An entry is asked for by its handle (`/@handle?tab=Followers`, `/hashtag?links=NextIntents`), or by its name, and the types inside it are offered as filters. The entry that opens first is the first that holds something. Until the default was saved in its own window once, `@EntityLoadingOrder` and `@IntentLoadingOrder` say which comes first; saving it takes back what stands there. Followings comes before Mentions, and Views after both. It opens the page only of an entity under which nothing stands: a list, a place or a project opens on what it holds, and who merely follows it is not counted among that. Where one page has a menu of its own, that menu's order alone decides.
 
 **Who says what a menu holds.** What a page knows how to list stands under `@EntityMenuChoices` and `@IntentMenuChoices`. An entry placed under a menu that is not among them is passed over.
 
@@ -436,7 +436,7 @@ One page's own is the whole of its menu, so what is added to the default later d
 
 `GET /api/manage/menu/<entity|intent>/<name>` gives what the window offers, with how much each list holds; `POST` there takes `{ entries: [ids, in order] }` or `{ reset: true }`. Without a name both are about the default.
 
-**One line over each list searches it and adds to it** (`apps/3898679.listbar.js`, `apps/3898679.page.js`), the same on the page of an entity and of an intent, over every list but Context.
+**One line over each list searches it and adds to it** (`apps/3898679.listbar.js`, `apps/3898679.page.js`), the same on the page of an entity and of an intent, over every list but the Context of an intent.
 
 - *Searching.* Plain words are looked for in the whole list, on the server: in what each entry is called, in an intent's words, writer and references, and in the value on the link that puts it there. Every word has to be there; `"two words"` stand together, `-word` leaves out, and a sign before a name is no part of it. The chips and the count follow. What a reader is not shown finds nothing: a limited intent they may not open is found by its hashtag alone, and a value kept from them not at all (`HIDDEN_VALUE` in `server.js` and `valuesOpen` in `apps/5736774.js` say in SQL what `hiddenValue` and `valueOpener` say of a row, so a change of one is a change of both). The words stand in the page's address after a `#`, which no server's log keeps.
 - *Adding.* The sign a line begins with says the type of link: chosen in the menu at its start, or typed. Behind it the names there are, by `GET /api/manage/add`, and behind a whole name the value of its link. A name nobody has is a new entity, or a new intent under its own title. `POST /api/manage/add` writes it. What may be added to which list, and in whose words the line then stands, is `LISTS` in `apps/3898679.listbar.js`:

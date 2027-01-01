@@ -223,6 +223,8 @@
     a.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); $('main').tabIndex = -1; $('main').focus({ preventScroll: true }); });
   }
   const keySaid = born => { const k = (LEGEND.keys || []).filter(x => x.born === born).flatMap(x => x.keys).find(x => x.length === 1); return k ? ' (' + k.toUpperCase() + ')' : ''; };      // the key that opens an app, behind its name
+  // The member's own picture in their menu: a photo round, as it is everywhere, or their letter where they have none. An icon or an emoji stands plain, as the icons around it
+  const ownPic = () => { const c = String(ME.cover || '').trim(); return ICON_CLASS.test(c) || isEmoji(c) ? coverIcon(c) : avatar(ME); };
   function menuDraw(name) {
     skipLink();
     /* The left menu is Mench's: every entry of it, and every button around it, is an entity placed in a list there (apps/3904759.js), so its entries, their order,
@@ -240,7 +242,7 @@
     const hrefOf = e => e[0], label = e => e[3], draw = e => e[4] || icon(e[2]);
     // an entry as it is drawn: where it leads, nothing, an icon to fall back on, its name, its picture, what the open page is matched by, the entry itself
     const entry = e => [e.href, '', 'grid', e.name, coverIcon(e.cover, 'grid'), e.key || e.born, e];
-    const profile = role('profile')[0], mine = ME ? ['/@' + ME.handle, '', 'user', ME.name || ME.handle, profile ? coverIcon(profile.cover, 'user') : '', '', profile || null] : null;
+    const mine = ME ? ['/@' + ME.handle, '', '', ME.name || ME.handle, ownPic(), '', role('profile')[0] || null] : null;      // the member themselves, by their own name and picture
     // a pinned entity is its picture and name, a pinned intent its hashtag, or its title where that says nothing (under the picture of the AI app it references, where it does), and one an app opens is under the picture of that app
     const pinned = o => [o.href, '', o.pin === 'entity' ? 'user' : 'hashtag', o.pin === 'intent' && !o.app ? o.name.replace(/^#/, '') : o.name, o.app ? coverIcon(o.cover, 'grid') : o.pin === 'entity' ? avatar(o) : o.cover ? coverIcon(o.cover, 'hashtag') : icon('hashtag'), '', { ...o, says: {} }];
     /* Which menu it is: the closest, with what the member pinned and sorted themselves over it. The server says it (apps/3904759.js): theirs

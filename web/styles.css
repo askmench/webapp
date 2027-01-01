@@ -222,6 +222,7 @@ button.fv:hover > .ic, button.fv:hover > i { opacity: .9; }
   .tabstrip::-webkit-scrollbar { display: none; }
   .tabstrip > a, .tabstrip > .tabcog { flex: 1 0 calc(100% / var(--shown)); scroll-snap-align: start; }
   .tabbar .av { width: 26px; height: 26px; font-size: 12px; }
+  .tabbar a[aria-current="page"] .av { outline: 2px solid var(--ink); outline-offset: 1.5px; }      /* a picture has no color of its own to say that its page is open */
   .tabbar .cvi { width: 24px; height: 24px; }
   #tabbar .mnum:not(.new) { display: none; }      /* in the bar only what is new is counted: a pin's own number stays in the wide menu */
   .now .text { font-size: 20px; }
@@ -1551,7 +1552,8 @@ li.msg { position: relative; }
    (messages, failing test cases) is an alert. Folded to its icons, the number stands just right of the
    icon (below). In a phone's bar only what is new is shown. */
 #nav a { width: 100%; }
-#nav .av { width: 20px; height: 20px; font-size: 10px; }      /* a pinned entity's picture is the size of the icons around it, so its row is as tall as the others */
+#nav .av { width: 20px; height: 20px; font-size: 10px; }      /* the picture of a pinned entity, and of the member themselves, is the size of the icons around it, so its row is as tall as the others */
+#nav .cve { width: 21px; font-size: 17px; line-height: 1; text-align: center; }
 .mnum { order: 2; margin-left: auto; padding-left: 8px; color: var(--muted); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Every number in the menu is the same quiet gray, a count of what is new included */
 /* Minimized, the number stands just right of the icon, on the icon's own line, in the open menu's gray. Until then it

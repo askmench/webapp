@@ -29,10 +29,10 @@
     if (u.handle !== handle && u.handle.toLowerCase() === handle.toLowerCase()) history.replaceState(null, '', '/@' + u.handle + location.search + location.hash);      // the address is spelled as Mench spells the handle
     document.title = (u.name || u.handle) + ' (@' + u.handle + ') | ' + SITE.name;
     const at = '/@' + esc(u.handle), who = '@' + esc(u.handle), cur = u.tabs.find(t => t.key === u.tab);
-    // what other apps show of it comes before it is drawn, where it has any: its Context, the member's connections to it where it is a PMS, and that its maker shut it down, of an AI model (page/bring.js)
-    const context = u.shape === 'context', [tab, connected, shut] = await Promise.all([context ? late('ctxTab', '@' + u.handle) : '', ME && u.pms ? late('pmsOf', u.handle) : '', u.shut ? late('shutLine', u.shut) : '']);
+    // what other apps show of it comes before it is drawn, where it has any: the member's connections to it where it is a PMS, and that its maker shut it down, of an AI model (page/bring.js)
+    const [connected, shut] = await Promise.all([ME && u.pms ? late('pmsOf', u.handle) : '', u.shut ? late('shutLine', u.shut) : '']);
     const lists = v => menuOf(v.tabs, u.tab, v.first, key => at + (key ? '?tab=' + encodeURIComponent(key) : ''), false, lbEmpties('entity', u.handle, v.empty));
-    ready = () => { stripHold(); pointsFill(); lbReady(); if (context) late('ctxFill'); if (u.late) numbersFill(path, u, lists); };
+    ready = () => { stripHold(); pointsFill(); lbReady(); if (u.late) numbersFill(path, u, lists); };
     views.backHref = '/';
     const so = u.social || { followers: 0, following: 0 }, rel = so.rel || null;
     const follow = !ME ? (u.own ? '' : '<a class="btn small" href="' + urlOf('login') + '">' + esc(W('Follow')) + '</a>') : u.own || !rel || rel.blockedBy ? ''
@@ -50,5 +50,5 @@
       + (u.website ? '<a class="vsite" href="https://' + esc(u.website) + '" target="_blank" rel="noopener nofollow" title="' + Hx('SayProvedThatIsTheirs17j7', "{}: @{} proved that {} is theirs", (esc((word('VerifiedWebsite') || {}).name || Tx('SayVerifiedWebsite', "Verified website"))), esc(u.handle), esc(u.website)) + '">' + pic('VerifiedWebsite', 'circle-check') + '<span>' + esc(u.website) + '</span></a>' : '') + '<span hidden></span><div class="text" style="margin-top:8px">' + rich(u.bio).html + '</div>' + placeLine(u.where) + factsOf(u.facts, u.others, at) + shut + (u.person ? '<p class="vpts" id="vpts" data-of="' + esc(u.handle) + '" hidden></p>' : '') + (u.file && u.file.kind === 'document' ? '<p>' + paperLink(u.file) + '</p>' : u.file ? '<div class="media filebig">' + (u.file.kind === 'video' ? '<video src="' + esc(u.file.url) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(u.file.url) + '" alt="">') + '</div>' : '') + aiLine + '</div>'
       + lists(u)
       + noteOf(cur, u.own ? '' : '@' + u.handle)
-      + (context ? tab : !cur ? '' : listBar({ kind: 'entity', name: u.handle, id: u.id, tab: u.tab, list: cur.id, called: cur.name, count: cur.count, takes: u.takes, find: u.find, found: u.found, types: u.types, only: u.only, views: u.shape === 'views', rows: listOf(u), more: u.more }) + restOf(u));
+      + (!cur ? '' : listBar({ kind: 'entity', name: u.handle, id: u.id, tab: u.tab, list: cur.id, called: cur.name, count: cur.count, takes: u.takes, find: u.find, found: u.found, types: u.types, only: u.only, views: u.shape === 'views', rows: listOf(u), more: u.more }) + restOf(u));
   };
