@@ -103,14 +103,16 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
     if (meant.length !== 1) throw new pub.Say(Sx('SayNameOneRepositoryInThisLoopReaches04sk', "name one {repository} in this {loop}: @{} reaches {}", c.conn.handle, meant.length));
     return { client, repo: meant[0], does: key => c.acts.find(a => a.key === key) };
   }
-  // the AI model the loop names, else the one that answers for its writer; null where they connected none
-  async function modelOf(me, loop) {
-    for (const r of await mench.links(q, { with: { u: 'entity_in' }, intent_in: loop.intent, entity_out: mench.NONE, intent_out: mench.NONE }, 'u.handle', 'l.id')) {
+  // the AI models the loop names, in the order it does, else the one that answers for its writer; none where they connected none
+  async function modelsOf(me, loop) {
+    const out = [];
+    for (const r of await mench.links(q, { with: { u: 'entity_in' }, intent_in: loop.intent, entity_out: mench.NONE, intent_out: mench.NONE }, 'u.id, u.handle', 'l.id')) {
       const d = await ai.resolveModel(me, r.handle);
-      if (d && d.how === 'chosen') return d;
+      if (d && d.how === 'chosen') out.push({ ...d, id: N(r.id) });
     }
-    return ai.resolveModel(me, '');
+    return out.length ? out : [await ai.resolveModel(me, '')].filter(Boolean);
   }
+  const modelOf = async (me, loop) => (await modelsOf(me, loop))[0];
   // what GitHub says of a commit: { state: success, failure, error, or pending; out: how many changes were left out of it }. The word of the trial counts (.github/workflows/trial.yml), whatever else looks at it
   const wordOn = async (client, full, sha) => { const said = await client.call('GET', client.rp(full) + '/commits/' + encodeURIComponent(sha) + '/status'), s = (said.statuses || []).find(x => x.context === 'trial') || said, n = /^(\d+) of (\d+)/.exec(String(s.description || '')); return { state: String(s.state), out: n ? n[2] - n[1] : 0 }; };
   // whether it failed. Where GitHub cannot be asked, that is not known and nothing has failed
@@ -265,6 +267,6 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
     return { found: [], trouble: [moved.length ? Sx('SayFailsSincePullRequestWentLiveAndSomebodyChan1jdm', "{} fails since pull request #{} went live, and somebody changed {} since, so it was not taken back: it has to be mended by hand", since.join(', '), w.pull, moved.slice(0, 5).join(', '))
       : Sx('SayTakenBackFailedSincePullRequestWentLive30l0', "taken back: {} failed since pull request #{} went live", since.join(', '), w.pull)] };
   }
-  return { loopRun, settle, waiting, modelOf };
+  return { loopRun, settle, waiting, modelOf, modelsOf };
 };
 Object.assign(module.exports, { codeOf, cut, sum, answerOf, wrongIn, apply, mayChange, guards, BRANCH });
