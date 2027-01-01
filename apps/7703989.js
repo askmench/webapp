@@ -11,6 +11,8 @@
    On Mench:
      @Unassigned      the list: each booking parked on a multi-unit is placed under it (an include link, written as whoever
                       runs the check), and taken off (the link taken back) once it is given a unit, cancelled, or over
+     @WaitingListings the listings that are no home, but where bookings wait for one: each that stands there, and each that wears a
+                      tag which does. A booking on one of them is parked as one on a multi-unit is (waitsAt, apps/3900176.js)
      a loop that references @Unassigned runs the check every time it runs (server.js, loopRun); its writer's
                       reservations are the ones looked through
      a task           one for each booking parked, given to the administrators of the space whose connection brought it
@@ -20,7 +22,7 @@
 
    The check, every run:
      1. the writer's bookings, as Mench holds them (Guesty tells Mench of a change within seconds, and every booking is
-        read whole every two hours): those still to come or under way that name a multi-unit and none of its units
+        read whole every two hours): those still to come or under way that name a multi-unit and none of its units, or a listing where they wait
      2. each of those, and each already on the list, is read again from Guesty now (pms.reread), so what the list says is
         what Guesty says at this moment, not what was last heard
      3. the list is set to what that shows, and the tasks follow */
@@ -40,7 +42,7 @@ const inert = v => String(v || '').replace(/\s+/g, ' ').trim().replace(/([@#])(?
 function closing(x) {
   if (x.state === 'assigned') return ['Finished', Sx('SayAssignedItIsOnNowTheHourlyCheckTookItOffUnas1cti', "Assigned: it is on {} now. The hourly check took it off {Unassigned}.", x.unit ? inert(x.unit.t) : Sx('SayAUnit6ley', "a unit"))];
   if (x.state === 'cancelled') return ['Cancelled', Sx('SayTheReservationIsNowSoThereIsNothingToAssign144c', "The {reservation} is {} now, so there is nothing to assign.", x.status || Sx('SayCancelled6u8f', "cancelled"))];
-  if (x.state === 'ended') return ['Cancelled', Sx('SayItsStayEndedOnWhileItWasStillOnTheMultiUnit6lfn', "Its stay ended on {} while it was still on the {multi-unit}.", x.out || '')];
+  if (x.state === 'ended') return ['Cancelled', x.multi && x.multi.waits ? Sx('SayItsStayEndedOnAndItWasNeverMovedToAHome84cn', "Its stay ended on {} and it was never moved to a home.", x.out || '') : Sx('SayItsStayEndedOnWhileItWasStillOnTheMultiUnit6lfn', "Its stay ended on {} while it was still on the {multi-unit}.", x.out || '')];
   return ['Cancelled', Sx('SayTheReservationIsNoLongerBroughtInFromItsPMS4h7f', "The {reservation} is no longer brought in from its {PMS}.")];
 }
 const became = x => x.state === 'assigned' ? Sx('SayAssigned1gna', "assigned") : x.state === 'cancelled' ? Sx('SayCancelled6u8f', "cancelled") : x.state === 'ended' ? Sx('SayEnded9shx', "ended") : Sx('SayGone8lmf', "gone");
@@ -131,9 +133,11 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, bosses
       if (tag && state && !['Finished', 'Cancelled'].includes(state)) continue;      // asked for already, and not done
       const who = whoFor(byConn, x), guest = inert(x.guest) || x.code || Sx('SayAGuest', "{A guest}"), multi = inert(x.multi ? x.multi.t : '');
       const page = pages.get(x.id);
-      const text = [Sx('SayAssignToAUnitOf9w8x', "Assign {} to a unit of {}", guest, multi),
-        Sx('SayIsBookedAtToButTheReservationIsHeldOnTheMult56sx', "{} ({}) is booked at {}, {} to {}, but the {reservation} is held on the {multi-unit} itself rather than on one of its {} units. Give it a unit in {}: the hourly check then finishes this {task}.",
-          guest, x.code || Sx('SayNoCode582z', "no code"), multi, x.in || '?', x.out || '?', x.multi ? x.multi.units : '', page ? page.pms : Sx('SayItsPMS1vmy', "its {PMS}")),
+      const inPms = page ? page.pms : Sx('SayItsPMS1vmy', "its {PMS}"), waits = !!(x.multi && x.multi.waits);      // (parked on a multi-unit, or on a listing that is no home)
+      const text = [waits ? Sx('SayFindAHomeFor3ts7', "Find a home for {}", guest) : Sx('SayAssignToAUnitOf9w8x', "Assign {} to a unit of {}", guest, multi),
+        waits ? Sx('SayIsBookedFromToButTheReservationStandsOnWhere2f9b', "{} ({}) is booked from {} to {}, but the {reservation} stands on {}, where {reservations} wait for a home. Move it to a home in {}: the hourly check then finishes this {task}.", guest, x.code || Sx('SayNoCode582z', "no code"), x.in || '?', x.out || '?', multi, inPms)
+          : Sx('SayIsBookedAtToButTheReservationIsHeldOnTheMult56sx', "{} ({}) is booked at {}, {} to {}, but the {reservation} is held on the {multi-unit} itself rather than on one of its {} units. Give it a unit in {}: the hourly check then finishes this {task}.",
+          guest, x.code || Sx('SayNoCode582z', "no code"), multi, x.in || '?', x.out || '?', x.multi ? x.multi.units : '', inPms),
         ...(page ? [page.url] : []), '',
         '@' + x.h, ...(x.multi ? ['@' + x.multi.h] : []), '@' + listH, '@' + dueH + ' ' + (x.in && x.in > x.day ? x.in : x.day),      // (its day of today is the one at that home)
         ...who.admins.map(a => given.now.mark + a.handle), ...(loop ? ['+#' + String(loop).replace(/^#/, '')] : [])].join('\n');
@@ -152,7 +156,7 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, tasks, born, bosses
       const r = await check(site, me, { loop: loop.hashtag });
       if (r.trouble) return { found: [], trouble: r.trouble };
       const found = [];
-      if (r.placed.length) found.push(Sx('SayReservationsParkedOnAMultiUnitAndPlacedUnder8x0k', "{Reservations} parked on {a multi-unit} and placed under {@Unassigned}: {}", r.placed.map(x => x.code || x.h).join(', ')));
+      if (r.placed.length) found.push(Sx('SayReservationsWithNoHomeYetPlacedUnderUnassign4f6k', "{Reservations} with no home yet, placed under {@Unassigned}: {}", r.placed.map(x => x.code || x.h).join(', ')));
       if (r.taken.length) found.push(Sx('SayTakenOffUnassigned2wy9', "Taken off {@Unassigned}: {}", r.taken.map(x => (x.code || x.h || x.id) + ' (' + became(x) + ')').join(', ')));
       if (r.tasks.length) found.push(Sx('SayTasksMade231h', "{Tasks} made: {}", r.tasks.map(t => '#' + t.hashtag).join(', ')));
       if (r.closed.length) found.push(Sx('SayTasksClosed155c', "{Tasks} closed: {}", r.closed.map(t => t.state === 'Finished' ? Sx('SayFinished7g44', "#{} ({Finished})", t.hashtag) : Sx('SayCancelled2bgh', "#{} ({Cancelled})", t.hashtag)).join(', ')));

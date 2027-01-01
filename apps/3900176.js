@@ -643,23 +643,31 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   }
   /* Unassign: every booking of the member's connections, still to come or under way (checking out today or later) and
      booked, that names a multi-unit and none of its units. A booking given a unit names the unit too (the import ties a
-     unit's booking to its multi-unit as well), so naming the multi-unit alone is what parked means. `also`: bookings asked
+     unit's booking to its multi-unit as well), so naming the multi-unit alone is what parked means. A booking on a listing
+     where bookings wait for a home (waitsAt) is parked there the same way (`multi.waits`). `also`: bookings asked
      about by id, each said as it stands now: parked, assigned (with its unit), cancelled, ended, or gone (no longer read).
      null while the bookings are being read. */
+  /** Which listings are no home, but where bookings wait for one: each that stands under @WaitingListings, and each that wears a tag which does. f(a listing of the store) */
+  async function waitsAt() {
+    const list = N(await born.idOf(q, 'WaitingListings').catch(() => 0)); if (!list) return () => false;
+    const ids = new Set((await made('where bookings wait for a home', () => mench.links(q, { entity_in: list, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.entity_out'))).map(r => N(r.entity_out)));
+    const opts = ids.size ? await optionsOf(await engine.ids()) : new Map(), tags = new Set([...ids].map(id => opts.get(id)).filter(x => x && x.choice === 'ListingTags').map(x => low(x.name)));
+    return o => ids.has(o.id) || (o.o.ListingTags || []).some(t => tags.has(low(t)));
+  }
   async function parked(me, { wait = 8000, also = [] } = {}) {
     const { r, st } = await begin(me);
     if (!st) return { rows: [], also: new Map() };
     if (!(await ensure(st, ['listings', 'bookings'], wait))) return null;
-    const days = await daysOf(r, st), parents = new Map();
+    const days = await daysOf(r, st), parents = new Map(), waits = await waitsAt();
     for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (p) parents.set(p.id, (parents.get(p.id) || 0) + 1); }
     const guestOf = o => { const g = (o.rel || []).map(id => st.objs.get(id)).find(x => x && x.kind === 'Guests'); return o.f.GuestName || (g && g.f.FullName) || ''; };
     const stand = o => {
       const status = String((o.o.ReservationStatus || [])[0] || ''), out = day(o.f.CheckOutDate), ls = (o.rel || []).map(id => st.objs.get(id)).filter(x => x && x.kind === 'Listings');
-      const units = ls.filter(x => !parents.has(x.id)), multi = ls.find(x => parents.has(x.id)) || null, today = days.at(multi || units[0]);
+      const units = ls.filter(x => !parents.has(x.id) && !waits(x)), multi = ls.find(x => parents.has(x.id)) || ls.find(waits) || null, today = days.at(multi || units[0]);
       const state = !standing.taken(status) ? 'cancelled' : out && out < today ? 'ended' : multi && !units.length ? 'parked' : units.length ? 'assigned' : 'none';
       return { id: o.id, h: o.handle, guest: guestOf(o), code: o.f.ConfirmationCode || '', in: day(o.f.CheckInDate), out, status: low(status), channel: String((o.o.Channels || [])[0] || ''),
         guests: N(o.f.GuestsCount) || undefined, state, day: today, keepers: [...(o.keepers || [])].map(N),
-        multi: multi ? { id: multi.id, h: multi.handle, t: titleOf(multi) || multi.handle, units: parents.get(multi.id) } : null,
+        multi: multi ? { id: multi.id, h: multi.handle, t: titleOf(multi) || multi.handle, units: parents.get(multi.id), waits: !parents.has(multi.id) || undefined } : null,
         unit: units[0] ? { id: units[0].id, h: units[0].handle, t: titleOf(units[0]) || units[0].handle } : null };
     };
     const rows = [];

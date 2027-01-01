@@ -47,6 +47,12 @@ t('a booking parked on a multi-unit is placed under @Unassigned, and its space\'
   assert.strictEqual(w.made[0].private, true);
   assert.deepStrictEqual(r.tasks.map(x => x.to), [['Shervin']]);
 });
+t('one that stands on a listing where bookings wait is to find a home, and is no unit of anything', async () => {
+  const room = { id: 60, h: 'Wait1', t: 'WAIT-01', waits: true }, w = world({ parked: [B(101, 'parked', { multi: room })], also: [B(102, 'ended', { multi: room })], listed: [[102, 7002]], tasksHad: { 102: 'Task2' } });
+  await w.a.check(SITE, ME); const said = w.made[0].text;
+  assert.strictEqual(said.split('\n')[0], 'Find a home for Guest 101'); assert.match(said, /stands on WAIT-01, where reservations wait for a home\. Move it to a home in Guesty/); assert.ok(!/undefined|unit/.test(said), said);
+  assert.ok(said.split('\n').includes('@Wait1')); assert.match(w.said[0].text, /never moved to a home/);
+});
 t('one still parked, with its task open, is asked for once', async () => {
   const w = world({ parked: [B(101, 'parked')], listed: [[101, 7001]], tasksHad: { 101: 'Task9' } });
   await w.a.check(SITE, ME);
@@ -110,7 +116,7 @@ t('a loop\'s run says what was placed, taken off, made and closed', async () => 
   const w = world({ parked: [B(101, 'parked')], also: [B(102, 'assigned')], listed: [[102, 7002]], tasksHad: { 102: 'Task2' } });
   const r = await w.a.loopRun(SITE, ME, { hashtag: 'FindUnassignedReservations' });
   assert.strictEqual(r.found.length, 4);
-  assert.match(r.found[0], /Reservations parked on a multi-unit and placed under @Unassigned: HM101/);
+  assert.match(r.found[0], /Reservations with no home yet, placed under @Unassigned: HM101/);
   assert.match(r.found[1], /HM102 \(assigned\)/);
 });
 

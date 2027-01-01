@@ -21,7 +21,7 @@ function make() {
 (async () => {
   let n = 0;
   const test = async (name, fn) => { await fn(); n++; };
-  const ME = { id: 1 };
+  const ME = { id: 1 }, WAITS = 603;      // (WAITS: the list Listings Where Reservations Wait)
   await test('listings asked for last are read before the bookings that were waiting', async () => {
     const { p, read } = make();
     // the left menu's numbers and the page, at the same moment: People, Reservations, then Listings
@@ -66,7 +66,7 @@ function make() {
     const put = (kind, id, pms, fields, under = [], by = 11) => { link(KIND[kind], id, { num: id, value: pms + '\nprint', creator: by }); for (const [k, v] of Object.entries(fields)) if (v === 'CAD') link(451, id, { creator: by }); else link(F[k], id, { value: String(v), creator: by }); for (const u of under) link(u, id, { creator: by }); };
     const q = async (sql, args) => {
       const inc = (list, x) => [].concat(list).map(Number).includes(x);
-      if (/AS born, c\.id/.test(sql)) return [['genieactivated', GENIE], ['genieuseractivated', 501], ['samerentalunit', SAME], ['mirrorpricing', PRICE], ['calendarsync', CALENDAR], ['customfieldcleaningtaskgroup', 340], ['reviewcategories', 336]].filter(([b]) => args[0].includes('@' + b)).map(([b, id]) => ({ born: b, id, live: true }));
+      if (/AS born, c\.id/.test(sql)) return [['genieactivated', GENIE], ['genieuseractivated', 501], ['samerentalunit', SAME], ['mirrorpricing', PRICE], ['calendarsync', CALENDAR], ['customfieldcleaningtaskgroup', 340], ['reviewcategories', 336], ['waitinglistings', WAITS]].filter(([b]) => args[0].includes('@' + b)).map(([b, id]) => ({ born: b, id, live: true }));
       if (/date_trunc\('day', now\(\)/.test(sql)) return [{ cfrom: new Date(args[2] + 'T00:00:00Z'), cto: new Date(Date.parse(args[3] + 'T00:00:00Z') + 86400000) }];
       if (/max\(id\)/.test(sql)) return [{ id: 100 }]; if (/SELECT DISTINCT ON \(r\.intent_in\)/.test(sql)) return reviews;
       if (/SELECT DISTINCT l\.entity_out AS id/.test(sql)) return [...new Set(links.filter(l => l.num !== null && inc(args[0], l.entity_in) && inc(args[1], l.creator)).map(l => l.entity_out))].map(id => ({ id }));
@@ -77,7 +77,7 @@ function make() {
       if (/^SELECT split_part/.test(sql)) return links.filter(l => l.num !== null && l.entity_in === args[0] && inc(args[1], l.creator) && args[2].includes(l.value.split('\n')[0])).map(l => ({ id: l.value.split('\n')[0], entity_out: l.entity_out }));
       if (/SELECT id, handle FROM mench\.active_entities/.test(sql)) return args[0].map(id => ({ id, handle: names[id] || handle(id) }));
       if (/^SELECT l\.id, l\.entity_out, l\.entity_creator AS creator FROM mench\.active_links/.test(sql)) return links.filter(fits(sql, args));
-      if (/^SELECT l\.entity_out FROM mench\.active_links/.test(sql)) return links.filter(l => inc(args.flat(), l.entity_in) && l.entity_in === 342);      // the custom fields there are
+      if (/^SELECT l\.entity_out FROM mench\.active_links/.test(sql)) return links.filter(l => inc(args.flat(), l.entity_in) && [342, WAITS].includes(l.entity_in));      // the custom fields there are, and the listings that are no home
       if (/^SELECT l\.entity_in, l\.entity_out, CASE WHEN l\.value ~/.test(sql)) return links.filter(l => [340, 341, 343].includes(l.entity_in) && String(l.value).trim()).map(l => ({ ...l, value: /[#@]/.test(l.value) ? l.value : '' })).reverse();
       if (/^SELECT l\.entity_in, l\.entity_out, l\.value, l\.entity_creator AS creator FROM mench\.active_links/.test(sql) && args.some(a => inc(a, 3288))) return team.flatMap(m => (m.by || []).map(([field, value, creator = 77]) => ({ entity_in: field, entity_out: m.id, value, creator })));
       if (/^SELECT l\.entity_in, l\.entity_out, l\.value FROM mench\.active_links/.test(sql) && args.some(a => inc(a, 340))) return links.filter(l => l.entity_in === 340 && args.some(a => inc(a, l.creator))).reverse();
@@ -214,6 +214,14 @@ function make() {
       assert.deepStrictEqual(await p.zonesNear(ME), ['America/Vancouver', 'America/Los_Angeles'], 'offered where the time zone of a space is chosen'); assert.deepStrictEqual(await store().zonesNear(ME), [], 'and none while nothing is read');
       const plain = Object.fromEntries((await store().genieChoices(ME)).rows.map(r => [r.t, r.day])); assert.strictEqual(plain.House, undefined, 'said only where the days are asked for');
     } finally { Date.now = real; zones.stub(); }
+  });
+  await test('a booking on a listing that is no home waits for one: a listing that stands under Listings Where Reservations Wait, or that wears a tag which does', async () => {
+    const real = Date.now, on = async more => (await store(more).parked(ME)).rows.map(x => [x.multi.t, !!x.multi.waits]); Date.now = () => Date.parse('2026-12-08T07:30:00Z');
+    try {
+      const before = await on(() => {}); assert.ok(before.length && before.every(x => !x[1]), 'none while nothing stands there');
+      const one = await on(({ link }) => { link(WAITS, 101, { creator: 1 }); }); assert.deepStrictEqual(one.filter(x => x[1]).map(x => x[0]).filter((t, i, all) => all.indexOf(t) === i), ['Home, family']); assert.strictEqual(one.filter(x => !x[1]).length, before.length, 'and those on a multi-unit still do');
+      const tagged = async tag => [...new Set((await on(({ link }) => { link(WAITS, tag, { creator: 1 }); })).filter(x => x[1]).map(x => x[0]))]; assert.deepStrictEqual([await tagged(411), await tagged(412)], [['Home, family'], []], 'whatever wears the tag, and nothing that does not');
+    } finally { Date.now = real; }
   });
   await test('what the custom fields of a listing name, whatever a field is called: each intent and each entity once, the newest value alone, a unit with what its house says in a field it leaves empty, and neither a number nor an address', async () => {
     const book = await store(({ link }) => { for (const f of [340, 341, 343]) link(342, f, { value: 'cf\nname' }); link(340, 103, { value: '@CleanEast @Finn' }); link(341, 103, { value: '#CleanTheHouse' });

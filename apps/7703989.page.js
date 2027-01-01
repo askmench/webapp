@@ -1,6 +1,6 @@
-  /* Unassign (apps/7703989.js): the reservations parked on a multi-unit, waiting for one of its units, as @Unassigned lists
-     them. Each with its guest (the reservation opens in its window), its dates, the multi-unit it is parked on (which opens
-     in its window), the task that asks for it to be assigned, and its page at its PMS. Above them, the loop that keeps the
+  /* Unassign (apps/7703989.js): the reservations with no home yet, as @Unassigned lists them: parked on a multi-unit, waiting for
+     one of its units, or on a listing where bookings wait. Each with its guest (the reservation opens in its window), its dates, what it
+     is parked on (which opens in its window), the task that asks for it to be assigned, and its page at its PMS. Above them, the loop that keeps the
      list and when it last ran; for a holder of Ideation, Check now. */
   const una = { busy: false };
   views.unassign = async () => {
@@ -11,7 +11,7 @@
     if (!r.ready) return appHead('Unassign') + empty(Tx('SayUnassignIsNotReadyOnThisSiteYet', "Unassign is not ready on this {site} yet"), '');
     if (r.loading) setTimeout(() => { if (route()[0] === 'unassign') render(); }, 5000);
     const all = r.rows.length + (r.waiting || []).length;
-    const head = '<div class="unahead"><p>' + (r.loading ? Hx('SayReadingTheReservations59l6', "Reading the {reservations}…") : all ? Hx('SayReservationsParkedOnAMultiUnitWaitingForAUni0tnz', "{} {reservations} parked on {a multi-unit}, waiting for a unit", '<b>' + n(all) + '</b>') : Hx('SayNoReservationIsParkedOnAMultiUnit5g14', "No {reservation} is parked on {a multi-unit}."))
+    const head = '<div class="unahead"><p>' + (r.loading ? Hx('SayReadingTheReservations59l6', "Reading the {reservations}…") : all === 1 ? Hx('SayReservationHasNoHomeYet39iw', "{} {reservation} has no home yet", '<b>1</b>') : all ? Hx('SayReservationsHaveNoHomeYet60rk', "{} {reservations} have no home yet", '<b>' + n(all) + '</b>') : Hx('SayEveryReservationHasAHome0yz5', "Every {reservation} has a home."))
       + '</p>' + unaLoops(r) + (r.may ? '<button type="button" class="btn small line" data-unacheck>' + icon('redo') + ' ' + Hx('SayCheckNow', "Check now") + '</button>' : '') + '</div><p class="exsay" id="unasay" role="status" hidden></p>';
     const list = r.rows.length ? '<ul class="unalist">' + r.rows.map(unaRow).join('') + '</ul>' : '';
     const waiting = (r.waiting || []).length ? '<h3 class="exh">' + Hx('SayParkedNowPlacedUnderUnassignedAtTheNextCheck58ys', "Parked now, placed under {Unassigned} at the next check") + ' <small>' + n(r.waiting.length) + '</small></h3><ul class="unalist">' + r.waiting.map(unaRow).join('') + '</ul>' : '';
@@ -29,7 +29,7 @@
     return '<li class="unarow' + (soon ? ' soon' : '') + '">'
       + '<button type="button" class="unaguest" data-pfbook="' + esc(x.h) + '" title="' + esc(Tx('SayOpenTheReservation', "Open the {reservation}")) + '"><b>' + esc(x.guest || x.code || x.h) + '</b><small>' + esc([x.code, x.channel, x.guests ? Tx('SayGuests4wwl', "{} {guests}", x.guests) : ''].filter(Boolean).join(' · ')) + '</small></button>'
       + '<span class="unadates"><b>' + esc(pfDay(x.in)) + ' → ' + esc(pfDay(x.out)) + '</b><small>' + esc([nights ? Tx('SayNights2p49', "{} nights", nights) : '', unaWhen(x)].filter(Boolean).join(' · ')) + '</small></span>'
-      + (x.multi ? '<button type="button" class="unamulti" data-pfone="' + esc(x.multi.h) + '" title="' + esc(Tx('SayOpenTheMultiUnit81um', "Open the {multi-unit}")) + '"><b>' + esc(x.multi.t) + '</b><small>' + esc(Tx('SayMultiUnitUnits7ohd', "{Multi-unit} · {} units", x.multi.units || '?')) + '</small></button>' : '<span></span>')
+      + (x.multi ? '<button type="button" class="unamulti" data-pfone="' + esc(x.multi.h) + '" title="' + esc(x.multi.waits ? Tx('SayOpenTheListing', "Open the {listing}") : Tx('SayOpenTheMultiUnit81um', "Open the {multi-unit}")) + '"><b>' + esc(x.multi.t) + '</b><small>' + esc(x.multi.waits ? Tx('SayWaitsHereForAHome', "Waits here for a home") : Tx('SayMultiUnitUnits7ohd', "{Multi-unit} · {} units", x.multi.units || '?')) + '</small></button>' : '<span></span>')
       + '<span class="unaend">' + task + (x.pms ? '<a class="unapms" href="' + esc(x.pms.url) + '" target="_blank" rel="noopener" title="' + esc(Tx('SayOpenItIn92ed', "Open it in {}", x.pms.name)) + '">' + esc(x.pms.name) + ' ↗</a>' : '')
       + (x.since ? '<small class="dim">' + esc(Tx('SayParkedSince87y3', "Parked since {}", tmStamp(x.since))) + '</small>' : '') + '</span></li>';
   }
