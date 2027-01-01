@@ -75,7 +75,7 @@ const valueHolds = (v, w) => `CASE WHEN ${v} ~ '^@[0-9]{1,18}$' THEN ${called(`s
 module.exports = ({ q, pub, idsOf, parts = async () => [], runs, led, makes, once, sites = async () => [], manage, social, fields, write, importedBy, reads, suggest, as }) => {
   const { Say, Refuse } = pub, onSite = me => !!me && !me.viaKey && !me.viaLoop;
   const known = async (kind, id) => { const L = LISTS[kind][id]; if (L || kind === 'entity') return L || null; const at = await idsOf(q, ['NextIntents', 'PreviousIntents']); return LISTS.intent[Object.keys(at).find(h => N(at[h]) === N(id))] || null; };
-  const listOf = async (kind, id) => { const L = await known(kind, id); if (L) return L; const p = (await parts(kind)).find(x => x.id === N(id)), of = p && !p.among.length && !p.says.length ? await known(kind, p.of) : null; return of && of.kind ? { ...of, types: p.types } : null; };
+  const listOf = async (kind, id) => { const L = await known(kind, id); if (L) return L; const p = (await parts(kind)).find(x => x.id === N(id)), of = p && !p.among.length && !p.says.length && !(p.lists || []).length ? await known(kind, p.of) : null; return of && of.kind ? { ...of, types: p.types } : null; };
 
   /** The words of a search as SQL for one list (`clause`), or null where nothing is looked for. `size`: how many entries that list has, counted up to the number it is given */
   async function finds(text, holds, me, at, size) {

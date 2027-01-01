@@ -1,10 +1,12 @@
 'use strict';
 // App 3904406 on mench.com: Loops. What belongs together tied by links: by hand, and on a Mench of its own (MENCH_TEST_PG).  What Mench is, in full: https://mench.com/about
-require('../skills').stub();                                   // what a model is told is on Mench: here each skill stands in as the bare list of what it holds
 const assert = require('assert'), fs = require('fs'), path = require('path'), ID = require('../ids'), make = require('./3904406.ties'), W = require('./3904406.tiewords');
+require('../skills').stub();                                   // what a model is told is on Mench: here each skill stands in as the bare list of what it holds
 let n = 0; const is = (a, b, why) => { assert.deepStrictEqual(a, b, why); n++; };
 
 // a message without what differs from one guest to the next
+is(W.open('You may come, we’d love it\nFrom May 3 or Sunday on, Jul 5', new Set()), ['You may come, we’d love it', 'From … or … on, …'], 'a word that is also the name of a month is one only beside a number');
+is([W.common([['conversation', 'with', 'ana'], ['conversation', 'with', 'bo'], ['conversation', 'with', 'cy'], ['conversation', 'ana']].map(x => new Set(x))), W.start('Thank you for choosing us, and welcome', 30), W.start('Thank you', 30)], [['conversation', 'with'], 'Thank you for choosing us…', 'Thank you']);
 is(W.open('Hi Ana,\n\nYour stay from Jul 3 to Jul 5, 2026 is confirmed 🎉\nOpen https://a.example/x now\nAsk bo@b.example, or Bo', W.wordsOf(['Ana Lee', 'Bo'])), ['Hi …', 'Your stay from … to … is confirmed 🎉', 'Open … now', 'Ask …, or …']);
 const SAYS = [who => 'Hi ' + who + ',\nHere is your check-in instructions including unit access codes:\nUnit ' + who.length + '\nWe look forward to hosting you', who => 'Dear ' + who + ' your registration is required\nPlease send us a copy of your identification\nWe look forward to hosting you'], WHO = ['Ana', 'Ben', 'Cleo', 'Dora', 'Emil', 'Fay'], lines = (words, who) => W.open(words, W.wordsOf([who])).filter(l => W.letters(l) >= 12);
 { const items = WHO.flatMap((who, i) => SAYS.map((s, j) => ({ id: i * 10 + j, talk: i, lines: lines(s(who), who) }))), odd = { id: 99, talk: 9, lines: ['See you at the lake house tomorrow morning'] }, got = W.gathered([...items, odd], { least: 5, alike: 0.6 });
@@ -41,14 +43,14 @@ async function whole(url) {
     const engine = { ids: async () => ({ kind: new Map([['Conversations', H.Conversations]]) }), lined: async (run, s, by, id, line) => { lined.push([tags[id], line, names[by]]); return 1; } };
     const portfolio = { reviewsOf: async () => told.map(r => ({ ...r })), keepersOf: async () => [H.Conn], checkouts: async () => ({ listings: [{ id: H.Loft, nickname: 'LOFT 12' }, { id: H.Flat, nickname: 'FLAT 7' }] }), stays: async () => ({ home: id => id, stays: [{ id: H.Stay, home: H.Loft, in: '2026-07-02', out: '2026-07-07' }] }) };
     const todo = []; const tasks = { list: async () => ({ tasks: todo.map(t => ({ ...t, author: { id: H.Ann }, hashtag: tags[t.id] })) }) }, things = { pick: async l => l.map(x => (x.name === 'Vancouver' ? { id: H.Vancouver } : null)) };
-    const ai = { modelsAmong: async ids => ids.filter(id => id === H.Model).map(id => ({ id })), converse: async (s, me, { app, model, system, text }) => { assert.deepStrictEqual([me.id, app, model], [H.Ann, 'Claude', 'small']); asked.push(text); const said = says(text, system); return said === null ? { error: 'It rests', rest: true } : { text: said, by: { id: H.Model, handle: 'Model' }, lines: [], cost: 0.01 }; } };
+    const ai = { modelsAmong: async ids => ids.filter(id => id === H.Model).map(id => ({ id })), converse: async (s, me, { app, model, work, system, text }) => { assert.deepStrictEqual([me.id, app, model, tags[work]], [H.Ann, 'Claude', 'small', 'TieIt']); asked.push(text); const said = says(text, system); return said === null ? { error: 'It rests', rest: true } : { text: said, by: { id: H.Model, handle: 'Model' }, lines: [], cost: 0.01 }; } };
     const open = id => `(NOT EXISTS (SELECT 1 FROM mench.active_links g WHERE g.intent_in = p.id AND g.entity_type = ${ID.INCLUDES_ANY})${id ? ` OR p.entity_creator = ${id}` : ''}${id === H.Ann ? ' OR true' : ''})`, lines$ = [];
     pub.limitWith({ limits: [ID.INCLUDES_ANY], reads: (me, a) => open(me && me.id) });
     const ties = make({ q, pool, born, ai, things, engine, portfolio, tasks, home: () => site, readable: open, limits: [ID.INCLUDES_ANY], now: () => Date.UTC(2026, 6, 20), log: l => lines$.push(l) }), loop = { intent: await intent('Ann', 'TieIt', 'Tie it', [names$('WhatBelongsTogether'), for$('Ann')]), hashtag: 'TieIt' }, run = () => ties.run(site, ann, loop, { app: { handle: 'Claude' }, model: 'small' });
 
     // a review with one stay it can be of; a complaint and the message that said it first
     says = t => (/c1/.test(t) ? 'c1:2' : ''); let r = await run(); is([lined, r.trouble], [[['Plain', '@' + H.Later, 'Conn']], []], 'the review is given its stay by the connection that brought it in');
-    is([asked.length, /2: \[2026-07-03 10:00\] The bathroom was not cleaned/.test(asked[0]), /so dirty|From 3 pm/.test(asked[0])], [1, true, false], 'the model is shown what the guest wrote before the review, and not what the host did'); is(await list('first'), ['Bad Dirty Bathroom Model', 'Plain Dirty Loops'], 'and a complaint whose guest wrote nothing is asked of nobody'); is(r.found.length, 2);
+    is([asked.length, /2: \[2026-07-03 10:00\] The bathroom was not cleaned/.test(asked[0]), /so dirty|From 3 pm/.test(asked[0])], [1, true, false], 'the model is shown what the guest wrote before the review, and not what the host did'); is(await list('first'), ['Bad Dirty Bathroom Model', 'Plain Dirty Loops'], 'and a complaint whose guest wrote nothing is asked of nobody'); is(r.found, ['1 review names its stay now', '1 complaint leads to the message that said it first'], 'only what leads somewhere is counted');
     asked.length = 0; told[1] = review('Plain', H.Later, dirty); await run(); is([asked.length, (await list('first')).length], [0, 2], 'what was looked at is not asked again');
 
     // messages that went out by themselves

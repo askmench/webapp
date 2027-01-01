@@ -2,7 +2,7 @@
 // Everything the page of an entity shows: who or what it is, and each kind of link it has.
 'use strict';
 const mench = require('../interactions'), { createHash } = require('crypto'), { made } = require('../memory');
-const answersOf = require('./6016312.answers'), known = require('./5736774.facts'), born = require('../born'), { intentHolds, entityHolds, valueHolds } = require('./3898679.listbar'), leftmenu = require('./3904759'), { narrowed } = require('./31916'), listOrder = require('../listorder'), pub = require('../publish'), spaces = require('../spaces'), { may } = require('../rights');
+const answersOf = require('./6016312.answers'), known = require('./5736774.facts'), born = require('../born'), { intentHolds, entityHolds, valueHolds } = require('./3898679.listbar'), leftmenu = require('./3904759'), { narrowed } = require('./31916'), { onLists } = require('../listed'), listOrder = require('../listorder'), pub = require('../publish'), spaces = require('../spaces'), { may } = require('../rights');
 
 const SHOWS = require('../numbers')({ order: 'EntitiesSortedByHand' });
 const WAIT = 250;                                            // how long a page waits for the numbers that take long to count, all of them together, in milliseconds
@@ -73,7 +73,8 @@ module.exports = ({ listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu, CARD, C
       [LEGEND.followings]: { shape: 'up', what: ['@', 'o.id'], says: true, holds: w => `(${entityHolds('o', w)} OR ${value(w)})`, some: [social.TYPE.follow], types: () => sideTypes(LEGEND.followings), from: `mench.active_links l JOIN mench.active_entities o ON o.id = l.entity_in WHERE l.entity_out = $1 AND l.entity_type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${SAID}${TOLD('o')}${IN_ONE}`, byNum: true },
       [LEGEND.followers]: { shape: 'down', what: ['@', 'o.id'], says: true, holds: w => `(${entityHolds('o', w)} OR ${value(w)})`, some: [social.TYPE.follow], types: () => sideTypes(LEGEND.followers), from: `mench.active_links l JOIN mench.active_entities o ON o.id = l.entity_out WHERE ${UNDER_IT} AND l.entity_type = ANY($2) AND $3::bigint[] IS NOT NULL AND ${FILES('o')}${NOBODY}${TOLD('o')}${IN_ONE}`, byNum: true },
       [K.follows]: { shape: 'between', what: ['@', 'o.id'], says: true, holds: w => `(${entityHolds('o', w)} OR ${entityHolds('i', w)} OR ${value(w)})`, types: () => kindTypes('follows'), from: `mench.active_links l JOIN mench.active_entities o ON o.id = l.entity_out JOIN mench.active_entities i ON i.id = l.entity_in WHERE l.entity_creator = $1 AND l.entity_type = ANY($2) AND l.entity_in <> $1 AND l.entity_out <> $1${menus ? ' AND l.entity_in <> ' + menus : ''} AND $3::bigint[] IS NOT NULL AND ${FILES('o')}${every ? '' : ' AND ' + SAID}${TOLD('o', 'i')}${IN_ONE}`, at: 'l.id' } };
-    narrowed(KNOWN, await pageMenu.parts('entity'), { shut, reads: every ? 'true' : mine ? `l.entity_creator = ${Number(mine)}` : 'false' });
+    narrowed(KNOWN, await pageMenu.parts('entity'), { shut, reads: every ? 'true' : mine ? `l.entity_creator = ${Number(mine)}` : 'false',
+      stands: lists => ({ from: `mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in WHERE l.entity_in = $1 AND $2::bigint[] IS NOT NULL AND ${onLists('l', `'{${lists.map(Number).join(',')}}'::bigint[]`)} AND ${own ? '$3::bigint[] IS NOT NULL' : SEEN}${QUIET}` }) });      // (what is tied to it: apps/3904406.ties.js)
     // Every entry is open to everyone, with the types Mench hides (@HiddenLinks) left out: the member, and
     // whoever may read private values, read those too. A value on a link stays theirs, since it may be personal.
     // (the entities a list is made of are joined before a page is cut from it, so a link whose entity is gone neither shortens a page

@@ -112,7 +112,7 @@ test('and no value is read in pieces', () => {
     'one part of a change an AI model proposed: what it is of, and its lines': ['apps/5699954.kept.js'],
     'gone within a minute: a call that waits for the server after this one (facts.js)': ['apps/3900164.waits.js'],
     'which update of the site it is: when it was made, and its number in the code': ['apps/6287.updates.js'],
-    'typed at once, and said one by one': ['onebyone.js', 'apps/7880240.js'],
+    'typed at once, and said one by one': ['onebyone.js'],
     'the lines of an email, which no link says': ['apps/3904529.js']
   };
   const found = []; for (const f of SERVER) { const src = read(f), how = { ecmaVersion: 'latest', allowReturnOutsideFunction: true, allowAwaitOutsideFunction: true }; if (!/\.split\(/.test(src)) continue; let tree; try { tree = acorn.parse(src, how); } catch (e) { tree = acorn.parse('async () => {' + src + '\n}', how); }

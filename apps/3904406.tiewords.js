@@ -10,10 +10,16 @@ const DATES = (() => { const out = new Set(), say = (/** @type {Date} */ d, /** 
 const bare = w => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 /** how many letters a line has @param {string} l */
 const letters = l => l.replace(/[^\p{L}]/gu, '').length;
-/** The lines of a message with what differs from one reader to the next left open: addresses, numbers, days, and the names of who is in the conversation @param {any} text @param {Set<string>} names @returns {string[]} */
-const open = (text, names) => String(text || '').split('\n').map(l => l.replace(/https?:\/\/\S+|\S+@\S+\.\w+/gi, GAP).split(/\s+/).map(w => { const b = bare(w); return b && (/\d/.test(b) || names.has(b) || DATES.has(b)) ? GAP : w; }).join(' ').replace(/…(?:[^\p{L}\p{N}]*…)+/gu, GAP).trim()).filter(Boolean);
+/** The lines of a message with what differs from one reader to the next left open: addresses, numbers, days, and the names of who is in the conversation. A short name of a day or a month is a word as well ("may", "sun"): it is a day only beside a number or another one
+    @param {any} text @param {Set<string>} names @returns {string[]} */
+const open = (text, names) => String(text || '').split('\n').map(l => { const ws = l.replace(/https?:\/\/\S+|\S+@\S+\.\w+/gi, GAP).split(/\s+/), bs = ws.map(bare), day = (/** @type {number} */ i) => /\d/.test(bs[i] || '') || DATES.has(bs[i]);
+  return ws.map((w, i) => (bs[i] && (/\d/.test(bs[i]) || names.has(bs[i]) || (DATES.has(bs[i]) && (bs[i].length > 5 || day(i - 1) || day(i + 1)))) ? GAP : w)).join(' ').replace(/…(?:[^\p{L}\p{N}]*…)+/gu, GAP).trim(); }).filter(Boolean);
 /** the words of names, each by itself @param {any[]} all */
 const wordsOf = all => new Set(all.flatMap(n => String(n || '').split(/[\s,]+/)).map(bare).filter(w => w.length > 1));
+/** the words that stand in more than half of these @param {Set<string>[]} sets @returns {string[]} */
+const common = sets => { const n = new Map(); for (const s of sets) for (const w of s) n.set(w, (n.get(w) || 0) + 1); return sets.length > 3 ? [...n].filter(([, k]) => k > sets.length / 2).map(([w]) => w) : []; };
+/** the beginning of a line, no longer than so many characters and never cut within a word @param {string} l @param {number} most */
+const start = (l, most) => (l.length <= most ? l : l.slice(0, most).replace(/\s+\S*$/, '').replace(/[\s,;:–-]+$/, '') + GAP);
 
 /** Messages gathered by the template they were written from. Two are of one where the lines they share, by length, are most of what either says. A line counts once it stands in as many conversations as a template takes: so each message is seen first, and
     then each is placed. The server is asked for other things meanwhile, which is why whoever gathers goes through them in pieces
@@ -43,4 +49,4 @@ const pick = (v, most) => { const n = N((/\d+/.exec(String(v || '')) || [])[0]);
 /** a list in questions no longer than so many characters, and no more than so many at once @template T @param {T[]} list @param {(x: T) => number} long @param {{ chars: number, most: number }} how @returns {T[][]} */
 function parts(list, long, { chars, most }) { const out = /** @type {any[][]} */ ([]); let now = /** @type {any[]} */ ([]), n = 0; for (const x of list) { const l = long(x); if (now.length && (n + l > chars || now.length >= most)) { out.push(now); now = []; n = 0; } now.push(x); n += l; } return now.length ? [...out, now] : out; }
 
-module.exports = { GAP, letters, open, wordsOf, gather, gathered, asked, pairs, pick, parts };
+module.exports = { GAP, letters, open, wordsOf, common, start, gather, gathered, asked, pairs, pick, parts };

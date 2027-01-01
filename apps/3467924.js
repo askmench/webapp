@@ -1838,9 +1838,10 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // Nothing is published here: the answer is handed back with the model's own entity and the lines that say as which agent, who asked and
   // what it took, and whoever sends it writes it as an intent of the thread it answers. Asked with no agent, for a member's own work (the reasons behind their ratings,
   // apps/3900252.ratingsread.js), the AI model `app` names answers, in the version `model`, or the first they connected; for Genie AI, whoever does that feature for the member (`feature`: its handle).
+  // `work`: the intent this is the work of, such as a loop. What it says itself of how hard the model thinks holds, and what it asks is counted apart, so that guests are answered meanwhile.
   //   { text, by: { id, handle, name }, model, app: { handle, name }, lines, cost: in US dollars } or { error }
   const talked = often();                                    // answers an hour for one member's assistant: a loop, or a flood, does not run a key dry
-  async function converse(site, me, { agent = null, feature: born = '', app: name = '', model: named = '', system, text }) {
+  async function converse(site, me, { agent = null, feature: born = '', app: name = '', model: named = '', work = 0, system, text }) {
     if (!me || !me.id) return { error: Sx('SayNoMemberToAskFor', "No {member} to ask for") };
     const key = agent ? '' : String(born || '').toLowerCase(), does = key ? await featureDoer(me, key, { chars: String(system || '').length + String(text || '').length }).catch(() => null) : null, want = String(name).replace(/^@/, '').toLowerCase();
     if (key && !does && await features.isOff(me, key).catch(() => true)) return { error: Sx('SayGenieGuestRepliesIsOffInAISettingsSoNobodyAn0lib', "{Genie Guest Replies} is off in {AI Settings}, so nobody answers"), gone: true };
@@ -1848,16 +1849,16 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     if (!app) return { error: Sx('SayTheAIModelTheAssistantAnswersWithIsNotConnec3yh0', "The {AI model} the assistant answers with is not connected with its {member}'s own key any more"), gone: true };
     const h = await held(q, me, app.id);
     if (!h) return { error: Sx('SayTheAIModelTheAssistantAnswersWithIsNotConnec3yh0', "The {AI model} the assistant answers with is not connected with its {member}'s own key any more"), gone: true };
-    if (!talked(me.id, HOUR.talks)) return { error: Sx('SayTheAssistantHasAnsweredTimesInTheLastHourItR8czo', "The assistant has answered {} times in the last hour: it rests until the hour is over", HOUR.talks), rest: true };
+    if (!talked(work ? me.id + ' ' + work : me.id, HOUR.talks)) return { error: Sx('SayTheAssistantHasAnsweredTimesInTheLastHourItR8czo', "The assistant has answered {} times in the last hour: it rests until the hour is over", HOUR.talks), rest: true };
     if (agent) { const past = await agentPast(agent, me); if (past) return { error: past, rest: true }; }      // what its maker lets it cost is reached
-    { const set = await harnessOf(me), b = await budgetOf(me, await fields(), set); if (b.state === 'spent' && set.over === 'stop') return { error: await spentSays(b), rest: true }; }      // a budget that is spent rests the assistant too
+    const set = await harnessOf(me, work); { const b = await budgetOf(me, await fields(), set); if (b.state === 'spent' && set.over === 'stop') return { error: await spentSays(b), rest: true }; }      // a budget that is spent rests the assistant too
     const model = chosen.model || await latest(me, app, h);
     // Guardrails (apps/5706500.js): the conversation is sent to a model, and its answer goes out to someone. A message that holds
     // a word its member never sends is not sent to the AI; what they mask is masked both ways; and an answer that holds
     // a word they never want in one is not sent on, though what it took is counted (`held`: the lines say so).
     const g = await guardOf(me), barred = g.set.never.length ? guardRules.holds(String(text || ''), g.set.never) : '';
     if (barred) return { error: harness.neverSays(app.service.who, barred, g.field('never')), guard: true };
-    let got = null; try { got = await askWhole(app.service, h.key, model, g.mask.out(String(system || '')), [{ text: g.mask.out(String(text || '')) }]); } catch (e) { got = { error: Sx('SayCouldNotBeReachedTryAgainInAMoment1vax', "{} could not be reached. Try again in a moment", app.service.who) }; }
+    let got = null; try { got = await askWhole(app.service, h.key, model, g.mask.out(String(system || '')), [{ text: g.mask.out(String(text || '')) }], work ? harness.asking(set) : {}); } catch (e) { got = { error: Sx('SayCouldNotBeReachedTryAgainInAMoment1vax', "{} could not be reached. Try again in a moment", app.service.who) }; }
     if (!got || got.error || !String(got.text || '').trim()) return { error: (got && got.error) || Sx('SaySentBackNothing9ia0', "{} sent back nothing", app.service.who) };
     got.text = g.mask.back(String(got.text));
     const kept = g.set.neverAnswer.length ? guardRules.holds(got.text, g.set.neverAnswer) : '';      // (not `held`: that is the function that reads the member's key, asked above)

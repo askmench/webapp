@@ -81,14 +81,6 @@ module.exports = ({ q, pool, pub, bodies, ai, log = () => {} }) => {
   }
   // What lines them up (`line`) is tied to the intent that was answered and to the ideas of each thought, in the name of the model that said it
   const tie = (site, type, line, id, groups, by) => together(pool, run => mench.writeAll(run, site.id, by, [{ type: LISTED, entity_out: type, intent_in: id, intent_out: line }, ...groups.flatMap((g, n) => g.map(x => ({ type: LISTED, entity_out: type, intent_in: x, intent_out: line, num: n + 1 })))]));
-  /* What was said by numbers in the words of such an intent ("@LinedUp 7875953 7875957") is said by links too: once, as the site starts. Its words stay as they are. Gives how many */
-  async function renew(site) {
-    const type = (await born.idsOf(q, [BORN]))[BORN.toLowerCase()], of = new Map(); if (!type) return 0;
-    for (const l of await mench.links(q, { entity_type: MENTION, entity_in: type, intent_in: mench.SOME, value: mench.SOME, if: `NOT EXISTS (SELECT 1 FROM mench.active_links t WHERE t.entity_type = ${LISTED} AND t.entity_out = l.entity_in AND t.intent_out = l.intent_in)` }, 'l.intent_in, l.value', 'l.id')) { const ids = String(l.value).trim().split(/\s+/).map(N); if (ids.every(x => x > 0)) of.set(N(l.intent_in), [...(of.get(N(l.intent_in)) || []), ids]); }
-    const there = new Set((of.size ? await mench.intents(q, { id: [...new Set([...of.values()].flat(2))] }, 'id') : []).map(r => N(r.id))), by = new Map((of.size ? await mench.intents(q, { id: [...of.keys()] }, 'id, entity_creator AS creator') : []).map(r => [N(r.id), N(r.creator)]));
-    for (const [line, all] of of) { const asked = all.find(g => g.length === 1); if (asked && there.has(asked[0]) && by.has(line)) await tie(site, type, line, asked[0], all.filter(g => g.length > 1).map(g => g.filter(x => there.has(x))).filter(g => g.length > 1), by.get(line)); }
-    return of.size;
-  }
   const face = (names, x) => { const u = x.id ? names.un.get(x.id) : null; return { handle: u ? u.handle : '', name: u ? u.name || u.handle : x.name, cover: (u && u.cover) || '' }; };
   /* As the page of the intent shows it, or null where there are not two answers to lay side by side. `ranking`: its table, where the intent asked for one, which
      stands in place of this one's; `mine`: may this reader press? */
@@ -125,6 +117,6 @@ module.exports = ({ q, pool, pub, bodies, ai, log = () => {} }) => {
     }
     return { ok: true, agree: await of(me, N(p.id), { ranking: table, mine: true }) || undefined };
   }
-  return { of, lineUp, renew };
+  return { of, lineUp };
 };
 Object.assign(module.exports, { BORN, tableOf, groupsOf });

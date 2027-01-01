@@ -41,15 +41,15 @@ module.exports = ({ q, pool, born, ai, things, engine, portfolio, tasks, home, r
   /** One question to the AI model of the run, answered a line each: Map, or null where it gave none. Three that gave none end the run */
   async function ask(c, key, text, says = {}) {
     if (!c.model) { c.why = Sx('SayConnectAnAIModelWithYourOwnKeyFirstSomeLinks15qe', "connect {an AI model} with your own key first: some links are found with it"); return null; }
-    const r = await ai.converse(c.site, c.me, { app: c.model.app.handle, model: c.model.model || '', system: skill(key, says), text });
+    const r = await ai.converse(c.site, c.me, { app: c.model.app.handle, model: c.model.model || '', work: c.loop, system: skill(key, says), text });
     if (r.error) { if (r.rest || r.gone || r.guard || ++c.missed >= 3) c.why = r.error; return null; }
     c.by = r.by; c.cost += N(r.cost) || 0; c.took.push(r.lines || []); c.asked++; const got = W.pairs(r.text); if (!got.size && ++c.missed >= 3) c.why = Sx('SayTheAIModelsAnswersCouldNotBeReadThreeTimesOv9x9j', "The {AI model}'s answers could not be read three times over"); return got.size ? got : null;
   }
-  /** These links written, by whoever found them, each once: how many */
-  async function put(c, by, rows) {
+  /** These links written, by whoever found them, each once: how many of them say something, and not only that it was looked at */
+  async function put(c, by, rows, says = r => r.entity_in || r.intent_out) {
     let n = 0; for (let i = 0; i < rows.length; i += AT_ONCE) await together(pool, async run => {
       const some = rows.slice(i, i + AT_ONCE), key = l => [l.entity_out, l.intent_in, l.entity_in || '', l.intent_out || ''].join(), had = new Set((await mench.links(run, { entity_type: LISTED, entity_out: [...new Set(some.map(r => r.entity_out))], intent_in: some.map(r => r.intent_in) }, 'entity_out, intent_in, entity_in, intent_out')).map(key));
-      const fresh = some.filter(r => !had.has(key(r)) && had.add(key(r))); await mench.writeAll(run, c.site.id, by, fresh.map(r => ({ type: LISTED, ...r }))); n += fresh.filter(r => r.entity_in || r.intent_out).length; });
+      const fresh = some.filter(r => !had.has(key(r)) && had.add(key(r))); await mench.writeAll(run, c.site.id, by, fresh.map(r => ({ type: LISTED, ...r }))); n += fresh.filter(says).length; });
     return n;
   }
 
@@ -75,7 +75,7 @@ module.exports = ({ q, pool, born, ai, things, engine, portfolio, tasks, home, r
     await each(c, W.parts(told, text, { chars: TIES.chars, most: 6 }), async some => {
       const z$ = [], m$ = [], shown = some.map((r, i) => [Sx('SayStayFrom8r2i', "Stay {}, from {}", i + 1, r.from || day(new Date(r.at).toISOString())), ...r.complaints.map(z => 'c' + z$.push({ r, z }) + ': ' + z.name + ': ' + line(z.why, 300)), ...had(r).map(m => m$.push(m) + ': [' + new Date(m.at).toISOString().slice(0, 16).replace('T', ' ') + '] ' + line(m.words, 300))].join('\n')).join('\n\n');
       const got = await ask(c, 'FindWhereAGuestFirstSaidIt', shown); if (!got) return;
-      n += await put(c, c.by.id, z$.map(({ r, z }, i) => { const v = got.get('c' + (i + 1)), m = m$[W.pick(v, m$.length) - 1]; return v === undefined ? null : { entity_out: list, entity_in: z.p, intent_in: r.intent, intent_out: m && had(r).includes(m) ? m.id : undefined }; }).filter(Boolean));
+      n += await put(c, c.by.id, z$.map(({ r, z }, i) => { const v = got.get('c' + (i + 1)), m = m$[W.pick(v, m$.length) - 1]; return v === undefined ? null : { entity_out: list, entity_in: z.p, intent_in: r.intent, intent_out: m && had(r).includes(m) ? m.id : undefined }; }).filter(Boolean), r => r.intent_out);
     });
     return n;
   }
@@ -85,7 +85,8 @@ module.exports = ({ q, pool, born, ai, things, engine, portfolio, tasks, home, r
   async function sentIn(c, conn, heads, held) {
     const rows = await q(`SELECT t.head, t.id, p.entity_creator AS by, p.body, ${lacks('p', '$2')} AS bare FROM (SELECT l.intent_out AS head, l.intent_in AS id FROM mench.active_links l WHERE l.intent_out = ANY($1::bigint[]) AND l.entity_type = ${REPLY} AND l.num > 1000000000 UNION ALL SELECT h, h FROM unnest($1::bigint[]) AS h) t JOIN mench.active_intents p ON p.id = t.id`, [heads, c.k.template]), by = new Map(), items = [];
     for (const r of rows) { const x = talk.read(r.body), h = N(r.head), l = by.get(h) || by.set(h, { who: [], out: [] }).get(h); l.who.push(x.who, x.title); if (N(r.by) === conn && x.way === 'out' && r.bare && x.words.length > 20) l.out.push({ id: N(r.id), words: x.words }); }
-    for (const [h, l] of by) { const names = W.wordsOf(l.who); for (const m of l.out) items.push({ id: m.id, talk: h, lines: W.open(m.words, names).map(t => { const had = held.get(t); if (had) return had; held.set(t, t); return t; }) }); await breathe(); }      // (the same words are kept once)
+    if (!held.common) held.common = W.common([...by.values()].map(l => W.wordsOf(l.who)));      // (what most conversations say there, such as "Guest" and "Conversation with", is nobody's name)
+    for (const [h, l] of by) { const names = W.wordsOf(l.who); for (const w of held.common) names.delete(w); for (const m of l.out) items.push({ id: m.id, talk: h, lines: W.open(m.words, names).map(t => { const had = held.get(t); if (had) return had; held.set(t, t); return t; }) }); await breathe(); }      // (the same words are kept once)
     return items;
   }
   async function templates(c) {
@@ -102,7 +103,7 @@ module.exports = ({ q, pool, born, ai, things, engine, portfolio, tasks, home, r
       for (const s of set.sets()) {
         if (over(c)) break; let id = s.id;
         if (!id) { const lines = text.get(s.first.id).map(l => (s.keep.has(l) || W.letters(l) < 12 ? l : W.GAP)).filter((l, i, all) => l !== W.GAP || all[i - 1] !== W.GAP), [u] = await mench.entities(q, { id: conn }, 'handle');
-          const made = await together(pool, run => pub.writeOne(run, { site: home(), me: { id: conn, admin: true }, text: inert(line([...s.keep][0], 90)) + '\n;@' + u.handle + '\n\n' + inert(lines.join('\n')).slice(0, 4000), language: 'en' })); if (!made.limited) throw new Error('a template would have been open to everybody'); id = N(made.id); c.made++; }
+          const made = await together(pool, run => pub.writeOne(run, { site: home(), me: { id: conn, admin: true }, text: inert(W.start([...s.keep][0], 90)) + '\n;@' + u.handle + '\n\n' + inert(lines.join('\n')).slice(0, 4000), language: 'en' })); if (!made.limited) throw new Error('a template would have been open to everybody'); id = N(made.id); c.made++; }
         n += await put(c, c.k.app, s.of.map(m => ({ entity_out: list, intent_in: m, intent_out: id })));
       }
       if (!over(c) && c.most === Infinity) await mench.write(q, c.site.id, c.k.app, LISTED, { entity_out: c.k.its, entity_in: conn, intent_in: c.loop, num: began, replaces: was ? N(was.id) : undefined });

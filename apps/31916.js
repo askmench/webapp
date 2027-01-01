@@ -12,6 +12,7 @@
 
      a type of link       only what is linked by it (@LocateEntity: what lies in a place), or by one of several
      what a link says     only what is linked by a link whose value names it, or one of several: a field of @Facts, or an entity of @WhatLinksSay (of these a reader is shown the links whose value is theirs to read)
+     a list of intents    of an entity, the intents that stand on it for that entity: those on one of the lists of @WhatBelongsTogether, such as what is about it (apps/3904406.ties.js)
      anything else        only what stands under that (@Listings), or under one of several; and of intents only those that reference it (@todo)
 
    Its value there names the list it is a part of, where that is not plain: @Followings is what an entity stands under, by those types, and @Followers, what stands under it, is meant where nothing
@@ -39,8 +40,8 @@
      offers(kind)                what a menu of this kind ('entity', 'intent' or 'phone') can hold
      of(kind, id)                what the page of this one holds: { entries, own }
      holds(kind, id)             what one of them lists on such a page, in a few words; '' where that is said on Mench alone
-     parts(kind)                 those: [{ id, of: the list it is a part of, types, says, open, among }], by their numbers. Where it names no type it shows every one of that list. `says`: what its links have to say,
-                                 `open` those of these anybody may read, and `among` what else stands under it
+     parts(kind)                 those: [{ id, of: the list it is a part of, types, says, open, among, lists }], by their numbers. Where it names no type it shows every one of that list. `says`: what its links have to say,
+                                 `open` those of these anybody may read, `lists` the lists its intents stand on, and `among` what else stands under it
      mayOf(kind, me, row)        may this member say what the page of this one holds? `row` is { id, creator }
      state(site, me, kind, name) what the window opens with (apps/31916.page.js): one page's, by its handle or its hashtag, or the default where no name is given
      save(site, me, kind, name, { entries: [ids in their order] } or { reset: true })
@@ -90,12 +91,12 @@ module.exports = ({ q, pool, under, pages, owns, types, Say, Refuse, moved = () 
 
   async function parts(kind) {
     const all = await offers(kind), known = await Promise.all(all.map(e => holds(kind, e.id))), news = all.filter((e, i) => !known[i]); if (!news.length) return [];
-    const { byId } = await types(q), at = await born.idsOf(q, ['NextIntents', 'Facts', 'WhatLinksSay']), [facts, said] = await Promise.all([at.facts, at.whatlinkssay].map(async id => new Set(id ? (await under(N(id))).map(x => x.id) : []))), its = new Set(all.filter((e, i) => known[i]).map(e => e.id)), out = [];
+    const { byId } = await types(q), at = await born.idsOf(q, ['NextIntents', 'Facts', 'WhatLinksSay', 'WhatBelongsTogether']), [facts, said, tied] = await Promise.all([at.facts, at.whatlinkssay, at.whatbelongstogether].map(async id => new Set(id ? (await under(N(id))).map(x => x.id) : []))), its = new Set(all.filter((e, i) => known[i]).map(e => e.id)), out = [];
     for (const e of news) {
       const says = await under(e.id), named = N((/^@(\d+)$/.exec(e.value || '') || [])[1]), linked = says.filter(x => byId.has(x.id)).map(x => byId.get(x.id)); if (!says.length && !its.has(named)) continue;      // (one that says nothing is no list)
-      const of = its.has(named) ? named : PART_OF[kind][linked.length ? linked[0].kind : '_'] || PART_OF[kind]._;
-      const rest = says.map(x => x.id).filter(id => !byId.has(id)), spoken = rest.filter(id => facts.has(id) || said.has(id));
-      out.push({ id: e.id, of: N(of === 'nextintents' ? at.nextintents : of), types: linked.map(t => t.id), says: spoken, open: spoken.filter(id => facts.has(id)), among: rest.filter(id => !spoken.includes(id)) });
+      const rest = says.map(x => x.id).filter(id => !byId.has(id)), lists = rest.filter(id => tied.has(id)), spoken = rest.filter(id => facts.has(id) || said.has(id));
+      const of = its.has(named) ? named : lists.length ? PART_OF[kind].mentions : PART_OF[kind][linked.length ? linked[0].kind : '_'] || PART_OF[kind]._;
+      out.push({ id: e.id, of: N(of === 'nextintents' ? at.nextintents : of), types: linked.map(t => t.id), says: spoken, open: spoken.filter(id => facts.has(id)), lists, among: rest.filter(id => !spoken.includes(id) && !lists.includes(id)) });
     }
     return out;
   }
@@ -170,9 +171,10 @@ module.exports.among = ([sign, id], ids) => { const list = `'{${ids.map(N).join(
 module.exports.saying = (says, open, reads) => { const names = ids => `coalesce(l.value ~ '(^|\\s)@(${ids.map(N).join('|')})(?![0-9])', false)`, kept = says.filter(id => !open.includes(id));
   return '(' + [...(open.length ? [names(open)] : []), ...(kept.length ? [`(${names(kept)} AND ${reads})`] : [])].join(' OR ') + ')'; };
 /** The lists of a page that are said on Mench, added to the ones it knows (`known`, by their numbers): each is one of those, narrowed. `shut`: the entities whose links say what is private, and which narrow no
-    list; `reads`: as `saying` has it, for the lists whose links say something (`says`) */
-module.exports.narrowed = (known, parts, { shut = new Set(), reads = 'false' } = {}) => {
+    list; `reads`: as `saying` has it, for the lists whose links say something (`says`); `stands`: (lists) → what is known of the intents that stand on them for this one, where a page lists such */
+module.exports.narrowed = (known, parts, { shut = new Set(), reads = 'false', stands = null } = {}) => {
   for (const p of parts) {
+    if ((p.lists || []).length) { if (stands && known[p.of] && !known[p.id]) known[p.id] = { ...known[p.of], types: undefined, ...stands(p.lists), of: p.of }; continue; }
     const k = known[p.of], among = p.among.filter(id => !shut.has(id)), says = p.says.filter(id => !shut.has(id)); if (!k || known[p.id] || k.shape === 'context' || (p.among.length && !(among.length && k.what)) || (p.says.length && !(says.length && k.says))) continue;
     known[p.id] = { ...k, of: p.of, types: k.types && (async () => (await k.types()).filter(t => !p.types.length || p.types.includes(t))), from: k.from + (says.length ? ' AND ' + module.exports.saying(says, p.open, reads) : '') + (among.length ? ' AND ' + module.exports.among(k.what, among) : '') };
   }

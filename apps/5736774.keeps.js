@@ -115,15 +115,6 @@ module.exports = ({ q, pool, idsOf, tidy, own, emoji, Say, Refuse }) => {
       return { ok: true, interactions: back.length + add.length };
     }).catch(e => { throw e instanceof RangeError ? new Say(e.message) : e; });
   }
-
-  /* What was kept as one text ("tasks=260 messages=320") is said by a link for each thing instead: once, as the site starts, in the name of whoever chose it. Nothing of a choice changes. Gives how many were said anew */
-  const pairs = (/** @type {string} */ v) => Object.fromEntries(v.split(' ').map(x => x.split('='))), WAS = { widths: v => pairs(v), folds: v => Object.fromEntries(Object.entries(pairs(v)).map(([k, x]) => [k, x === '1'])), shut: v => v.split(' '), emoji: v => v.split(' '), sheet: v => pairs(v), columns: v => v.split(' '), canvas: v => v, payoutDays: v => v, field: v => v,
-    calendar: v => { const m = pairs(v); return { pms: m.pms ?? 'active', listed: m.listed, tags: String(m.tags || '').split(',') }; } };
-  async function renew(site) {
-    const at = await fields(), ids = [...at].filter(([what, id]) => id && WAS[what]).map(x => x[1]); if (!ids.length) return 0; let n = 0;
-    for (const r of await mench.links(q, { entity_in: ids, entity_out: mench.SOME, entity_type: INCLUDE, alone: true, value: mench.SOME, if: `l.value !~ '^@[0-9]'` }, 'l.entity_in, l.entity_out, l.value', 'l.id')) { const what = [...at].find(([, id]) => id === N(r.entity_in))[0]; await keep(site, { id: N(r.entity_out) }, what, WAS[what](String(r.value).trim())); n++; }
-    return n;
-  }
-  return { of, phone, value, keep, renew };
+  return { of, phone, value, keep };
 };
 Object.assign(module.exports, { changes });

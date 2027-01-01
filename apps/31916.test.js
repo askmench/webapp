@@ -47,6 +47,14 @@ async function whole(url) {
       entity: async (site, me, name) => (name === 'OldInn' ? { moved: 'Inn' } : name !== 'Inn' ? null : { id: inn, name: '@Inn', tabs: can.entity.slice(0, 3).concat(ID.MENTIONS).map((id, i) => ({ id, count: i })), customizes: await menus.mayOf('entity', me, { id: inn, creator: E.Ann }) }),
       phone: async (site, me, name) => (name !== 'Shop' ? null : { id: shop, name: 'The Shop', customizes: !!me && me.id === E.Ann }),
       intent: async (site, me, name) => (name !== 'Idea' ? null : { id: idea, name: '#Idea', tabs: can.intent.map(id => ({ id, count: 1 })), customizes: await menus.mayOf('intent', me, { id: idea, creator: E.Bo }) }) } });
+    await test('a list can be said on Mench alone: by what stands under it, a list of what belongs together among them', async () => {
+      for (const h of ['WhatBelongsTogether', 'IsAbout', 'WhatIsAboutIt', 'Homes', 'HomesHere']) await entity(h); await under$(E.WhatBelongsTogether, E.IsAbout, 1); born.forget();
+      const made = [[E.EntityMenuChoices, E.WhatIsAboutIt], [E.WhatIsAboutIt, E.IsAbout], [E.EntityMenuChoices, E.HomesHere], [E.HomesHere, E.Homes]], links = []; for (const [i, [a, b]] of made.entries()) links.push(await under$(a, b, 20 + i));
+      assert.deepStrictEqual(await menus.parts('entity'), [{ id: E.WhatIsAboutIt, of: ID.MENTIONS, types: [], says: [], open: [], lists: [E.IsAbout], among: [] }, { id: E.HomesHere, of: ID.FOLLOWERS, types: [], says: [], open: [], lists: [], among: [E.Homes] }]);
+      const parts = await menus.parts('entity'), known = { [ID.MENTIONS]: { shape: 'mentions', types: async () => [1], from: 'all' } }, { narrowed } = require('./31916'); assert.deepStrictEqual(Object.keys(narrowed({ ...known }, parts)), [String(ID.MENTIONS)], 'where a page lists no such thing, it is passed over');
+      const got = narrowed({ ...known }, parts, { stands: lists => ({ from: 'on ' + lists }) })[E.WhatIsAboutIt]; assert.deepStrictEqual([got.shape, got.types, got.from, got.of], ['mentions', undefined, 'on ' + E.IsAbout, ID.MENTIONS]);
+      for (const id of links) await mench.takeBack(q, ENTITY, ENTITY, id);
+    });
     const site = { id: ENTITY }, me = (h, ...powers) => ({ id: E[h], handle: h, powers }), ids = async (kind, id) => { const m = await menus.of(kind, id); return [m.own, m.entries.map(e => e.id)]; }, live = async where => (await mench.links(q, where, 'num, value, entity_in, entity_out', listOrder.UNDER('l'))).map(r => [N(r.num), r.value || N(r.entity_in)]);
     const interactions = async () => N((await q('SELECT count(*) AS n FROM mench.interactions'))[0].n), wrote = async work => { const was = await interactions(); await work(); return await interactions() - was; };
 

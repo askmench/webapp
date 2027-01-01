@@ -63,11 +63,6 @@ const SITE = { id: 9 }, ME = { id: 5 }, OTHER = { id: 6 };
     const w = world(); await w.at.keep(SITE, ME, 'columns', ['rating', 'words', 'nothing', 'came']); await w.at.keep(SITE, ME, 'canvas', 'columns'); const { columns, canvas } = await w.at.of(ME);
     assert.deepStrictEqual([columns, canvas, w.says().slice(0, 3)], [['rating', 'words', 'came'], 'columns', [COLUMN.rating + ' 1', COLUMN.words + ' 2', COLUMN.came + ' 3']]); await w.at.keep(SITE, ME, 'canvas', 'canvas'); await w.at.keep(SITE, ME, 'columns', []); assert.deepStrictEqual(await w.at.of(ME), {});
   });
-  await test('what was kept as one text is said by a link for each thing, once, and says the same', async () => {
-    const old = (field, value, k) => ({ id: k, entity_type: 4230, entity_in: field, entity_out: 5, intent_in: null, intent_out: null, num: null, value }), links = [old(1, 'tasks=260 messages=320', 1), old(2, '🎉 😀', 2), old(3, null, 3), old(4, '+16045550199', 4), old(5, 'pms=inactive listed=unlisted tags=411,412', 5), old(6, 'menu=1 tasks.wide=0', 6), old(7, '12 34', 7), old(8, '712=90 711=300', 8), old(9, 'rating words', 9), old(10, 'columns', 10), old(12, '180', 11), old(15, '420', 12)];
-    const w = world(FIELD, links); assert.strictEqual(await w.at.renew(SITE), 10); assert.deepStrictEqual(await w.at.of(ME), { widths: { tasks: 260, messages: 320 }, folds: { menu: true, 'tasks.wide': false }, shut: [12, 34], emoji: ['🎉', '😀'], blind: true, calendar: { pms: 'inactive', listed: 'unlisted', tags: [411, 412] }, sheet: { 711: 300, 712: 90 }, columns: ['rating', 'words'], payoutDays: '180', canvas: 'columns', field: 420 });
-    assert.strictEqual((await w.at.phone(ME)).phone, '+16045550199'); assert.ok(w.says().every(v => !v || /^([@+]| \d)/.test(v)), w.says().join(', ')); const n = w.links.length; assert.deepStrictEqual([await w.at.renew(SITE), w.links.length], [0, n]);
-  });
   await test('the same again writes nothing, and what is given up leaves no link', async () => {
     const w = world(); assert.strictEqual((await w.at.keep(SITE, ME, 'blind', true)).interactions, 1); assert.strictEqual((await w.at.keep(SITE, ME, 'blind', true)).interactions, 0);
     assert.strictEqual((await w.at.of(ME)).blind, true); assert.strictEqual((await w.at.of(OTHER)).blind, undefined, 'each for themselves');
