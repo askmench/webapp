@@ -916,7 +916,7 @@ var BLOCK = /<\/?(?:p|div|h[1-6]|li|[uod]l|dt|dd|table|tr|t[dh]|section|article|
 var lines = t => t.replace(/(?<=\w)[\u2010-\u2015](?=\w)/g, '-').replace(/(?:\. ?){5,}/g, ' ').replace(/[^\S\n]+/g, ' ').replace(/ ?\n\s*/g, '\n').trim();
 var plain = html => lines(String(html || '').replace(/<(script|style|head|svg)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/\s+/g, ' ').replace(BLOCK, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&#(x?)([0-9a-f]+);/gi, (m, x, c) => String.fromCodePoint(Math.min(parseInt(c, x ? 16 : 10) || 32, 1114111))).replace(/&quot;|&[lr]dquo;/g, '"').replace(/&[lr]squo;/g, "'").replace(/&sect;/g, '§').replace(/&[nm]dash;/g, '–').replace(/&amp;/g, '&'));
 function wordsOf(bytes, type) {
-  let text = ''; try { text = new TextDecoder((/charset="?([\w-]+)/i.exec(type) || [])[1] || 'utf-8').decode(bytes); } catch { text = new TextDecoder().decode(bytes); } if (!/json/.test(type)) return plain(text);
+  const as = ( v) => { try { return new TextDecoder(v).decode(bytes); } catch { return ''; } }; let text = as((/charset="?([\w-]+)/i.exec(type) || [])[1] || 'utf-8') || as('utf-8'); if (text.includes('\ufffd')) text = as('windows-1252'); if (!/json/.test(type)) return plain(text);
   try { return /geo\+json/.test(type) ? ROWS + [...text.matchAll(/"properties"\s*:\s*(\{[^{}]*\})/g)].map(m => textsIn(JSON.parse(m[1])).join(' ')).join('\n') : textsIn(JSON.parse(text)).join('\n'); } catch { return ''; }
 }
 var textsIn = v => (typeof v === 'string' ? [plain(v)].filter(Boolean) : v && typeof v === 'object' ? Object.values(v).flatMap(textsIn) : []);
