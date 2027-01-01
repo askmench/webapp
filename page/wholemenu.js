@@ -1,19 +1,20 @@
   // https://mench.com/@3904759 Left Menu
   /* ---------- on a phone, the whole menu pulls up from the bar ----------
-     The bar at the foot stays as it is: the entries in their strip, the profile, the plus. On its middle stands a
-     small handle, to pull or to press; a swipe up on the bar does the same. It brings the whole menu over the page, within a
-     thumb's reach: every entry with its name and what waits there, two side by side in the menu's order, the page that is
-     open marked, then New Entity; and at its foot a field that goes anywhere. Typing narrows the entries, and finds the other
-     apps, people, listings and intents; Enter goes to the first, or to Search where there is none. Pulled down, a press beside
-     it, Escape, or going somewhere puts it away. The bar stays in reach all the while. A visitor's bar is the button that
-     signs in, and has no handle. */
+     The bar at the foot stays as it is: the entries in their strip, the profile, the plus. Where not all of the entries are in
+     sight there at once, a small handle stands on its middle, to pull or to press; a swipe up on the bar does the same. It
+     brings the whole menu over the page, within a thumb's reach: every entry with its name and what waits there, two side by
+     side in the menu's order, the page that is open marked, then New Entity; and at its foot a field that goes anywhere.
+     Typing narrows the entries, and finds the other apps, people, listings and intents; Enter goes to the first, or to Search
+     where there is none. Pulled down, a press beside it, Escape, or going somewhere puts it away. The bar stays in reach all
+     the while. Where the bar shows every entry there is nothing more to bring up: no handle, and a swipe up does nothing. */
   const whole = { open: false, hits: [], turn: 0, late: 0, id: null, on: false, y: 0, x: 0, from: 0, at: 0, went: 0, seen: 0, moved: 0, bar: false, back: () => {} };
-  const wholeCan = () => !!ME && onPhone() && !!$('nav').children.length;
+  // Whether there is more to the menu than the bar shows: the last entry ends past the strip, wherever that was moved to. (The cog behind them is no entry. A visitor's bar has no strip, and in a wider window none of it has a width)
+  const wholeCan = () => { const s = $('tabstrip'), all = s ? s.querySelectorAll('a') : [], last = all[all.length - 1]; return !!last && last.offsetLeft + last.offsetWidth - all[0].offsetLeft > s.clientWidth + 4; };
   // An Android phone's own Back closes what was opened over the page before it leaves the page
   const backCloses = shut => { if (!window.CloseWatcher) return () => {}; const w = new CloseWatcher(); w.onclose = shut; return () => { w.onclose = null; w.destroy(); }; };
-  function wholeHandle() {                                   // the handle, there while the bar holds a member's menu; the menu drawn again while it is up
+  function wholeHandle() {                                   // the handle, there while the bar cannot show every entry; the menu drawn again while it is up
     let h = $('tabpull');
-    if (!ME || !$('nav').children.length) { if (h) h.remove(); if (whole.open) wholeSet(false); return; }
+    if (!wholeCan()) { if (h) h.remove(); if (whole.open) wholeSet(false); return; }
     if (!h) { h = document.createElement('button'); h.type = 'button'; h.id = 'tabpull'; h.className = 'tabpull'; h.innerHTML = '<i></i>'; h.setAttribute('aria-controls', 'msheet'); h.setAttribute('aria-label', Tx('SayWholeMenu', "Whole menu")); $('tabbar').before(h); }
     h.setAttribute('aria-expanded', String(whole.open)); if (whole.open) wholeDraw();
   }
@@ -77,7 +78,7 @@
   // down. Under the bar there is little screen left, so there a short pull down is enough. at: how far down it is; h: how tall
   const wholeEnds = ({ open, bar, at, went }, h) => Math.abs(went) > .35 ? went < 0 : at < (open && bar ? 12 : h * (open ? .35 : .7));
   document.addEventListener('pointerdown', e => {
-    if (e.button || whole.id !== null || !e.target.closest || !(whole.open ? e.target.closest('.msgrab, #tabbar') : wholeCan() && e.target.closest('#tabpull, #tabbar'))) return;
+    if (e.button || whole.id !== null || !e.target.closest || !(whole.open ? e.target.closest('.msgrab, #tabbar') : e.target.closest('#tabpull, #tabbar') && wholeCan())) return;
     Object.assign(whole, { id: e.pointerId, on: false, y: e.clientY, x: e.clientX, went: 0, seen: e.timeStamp, bar: !!e.target.closest('#tabbar') });
   });
   document.addEventListener('pointermove', e => {
@@ -102,4 +103,4 @@
     if (on('#tabpull')) wholeSet(!whole.open, e.detail === 0); else if (on('.msgrab, .msshade')) wholeSet(false, e.detail === 0);
     else if (whole.open && on('#msheet a, #msheet [data-newentity], #msheet [data-mymenu], #tabbar a, #tabbar button')) setTimeout(() => wholeSet(false));      // it goes somewhere: the menu has done its work
   }, true);
-  addEventListener('popstate', () => { if (whole.open) wholeSet(false); }); addEventListener('resize', () => { if (whole.open && !onPhone()) wholeSet(false); });
+  addEventListener('popstate', () => { if (whole.open) wholeSet(false); }); addEventListener('resize', () => { if (!whole.open || !wholeCan()) wholeHandle(); });      // a wider window may show them all, and a narrower one no more

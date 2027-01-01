@@ -2459,7 +2459,7 @@ body.folded #memberbtn { width: 50px; }
 #main:focus { outline: 0; }
 
 /* ---------- on a phone, the whole menu pulls up from the bar (page/wholemenu.js) ----------
-   The bar stays as it was. On its middle stands a small handle; what it brings up stands on the bar, over the page, which is
+   The bar stays as it was. Where it cannot show every entry, a small handle stands on its middle; what it brings up stands on the bar, over the page, which is
    dimmed: every entry two side by side, each a finger high (a little less on a low screen, so that twenty-four fit without
    scrolling), and at the foot the field that goes anywhere. */
 .tabpull, .mswrap { display: none; }

@@ -24,9 +24,22 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.deepStrictEqual([down(174), down(176), down(20, .5), down(300, -.5), down(20, 0, true), down(8, 0, true)], [true, false, false, true, false, true], 'pulled down');
   });
 
-  await test('a member has it on a phone and nowhere else; a visitor\'s bar stays the button that signs in', () => {
-    const can = (ME, phone, n = 5) => vm.runInNewContext(line('wholeCan') + ';wholeCan()', { ME, onPhone: () => phone, $: () => ({ children: { length: n } }) });
-    assert.deepStrictEqual([can({ id: 1 }, true), can({ id: 1 }, false), can(null, true), can({ id: 1 }, true, 0)], [true, false, false, false]);
+  // the strip of a phone's bar: `n` entries of `wide` pixels with room for `room`, moved by `at`; the cog behind them is no link
+  const strip = (n, wide, room, at = 0) => ({ clientWidth: room, querySelectorAll: q => (q === 'a' ? Array.from({ length: n }, (_, i) => ({ offsetLeft: i * wide - at, offsetWidth: wide })) : []) });
+  await test('it is there where the bar cannot show every entry at once, and only there', () => {
+    const can = s => vm.runInNewContext(line('wholeCan') + ';wholeCan()', { $: id => (id === 'tabstrip' ? s : null) });
+    assert.deepStrictEqual([strip(4, 56, 279), strip(6, 46, 298), strip(7, 46, 298), strip(15, 46, 298)].map(can), [false, false, true, true], 'four and six fit, where the cog behind six is cut; of seven the last is cut');
+    assert.deepStrictEqual([strip(7, 54, 376), strip(15, 46, 298, 200), strip(7, 46, 298, 24)].map(can), [false, true, true], 'the same seven fit on a wider phone; and a strip that was moved holds as many as before');
+    assert.deepStrictEqual([null, strip(0, 0, 0), strip(15, 0, 0)].map(can), [false, false, false], 'a visitor, whose bar is the button that signs in; a menu with nothing in it; a window in which the bar is not drawn');
+  });
+
+  await test('the handle comes and goes with it, as the menu is drawn and as the window changes; and what was up goes with it', () => {
+    const heard = {}, els = { tabstrip: strip(4, 56, 279), tabbar: { before: h => { els[h.id] = h; } } }, made = () => ({ setAttribute() {}, remove() { delete els[this.id]; } });
+    const box = vm.createContext({ $: id => els[id] || null, Tx: (k, t) => t, window: {}, document: { addEventListener() {}, createElement: made }, addEventListener: (k, f) => { heard[k] = f; } });
+    vm.runInContext(page + '\n;let drawn = 0; wholeDraw = () => { drawn++; }; wholeSet = on => { whole.open = on; wholeHandle(); }; this.is = () => [!!$(\'tabpull\'), whole.open, drawn];', box); const is = () => [...box.is()];
+    box.wholeHandle(); assert.deepStrictEqual(is(), [false, false, 0], 'four entries'); els.tabstrip = strip(7, 46, 298); box.wholeHandle(); assert.deepStrictEqual(is(), [true, false, 0], 'a menu drawn with seven');
+    box.wholeSet(true); assert.deepStrictEqual(is(), [true, true, 1]); heard.resize(); assert.deepStrictEqual(is(), [true, true, 1], 'the keys of a phone make the window lower: it stays as it is');
+    els.tabstrip = strip(7, 54, 376); heard.resize(); assert.deepStrictEqual(is(), [false, false, 1], 'the phone is turned, and all seven fit'); els.tabstrip = strip(7, 46, 298); heard.resize(); assert.deepStrictEqual(is(), [true, false, 1], 'and turned back');
   });
 
   await test('the field finds places: apps, people, spaces and listings, then intents, and none of the site\'s own words', async () => {

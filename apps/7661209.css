@@ -92,10 +92,10 @@ dialog.lm { width: min(1200px, calc(100vw - 32px)); max-width: none; height: min
 .lmm[data-view="slim"] .lmbrand > span:last-child, .lmm[data-view="slim"] .lmn, .lmm[data-view="slim"] .lmk, .lmm[data-view="slim"] .winfo, .lmm[data-view="slim"] .lmx, .lmm[data-view="slim"] .lmwl { display: none; }
 .lmm[data-view="slim"] .lmi { justify-content: center; padding: 0; }
 .lmm[data-view="slim"] .lmegrip { left: 0; width: 14px; }
-/* on a phone: the bar, and the whole menu pulled up from it */
+/* on a phone: the bar, each as wide as the next, and where it holds more entries than are in sight, the whole menu pulled up from it (page/wholemenu.js) */
 .lmm[data-view="phone"] { display: grid; place-items: start center; padding: 14px 10px; border-radius: 16px; margin-bottom: 14px; }
 .lmphone { width: 100%; max-width: 262px; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 26px; overflow: hidden; }
-.lmpage { height: 62px; opacity: .5; background: var(--soft); }
+.lmpage { height: 62px; opacity: .5; background: var(--soft); } .lmpage:has(+ .lmbar) { height: 130px; }
 .lmsheet { position: relative; margin-top: -14px; padding: 16px 8px 8px; border-radius: 16px 16px 0 0; background: var(--bg); box-shadow: 0 -2px 14px rgba(0, 0, 0, .12); }
 .lmsheet > i { position: absolute; top: 6px; left: 50%; width: 34px; height: 4px; margin-left: -17px; border-radius: 4px; background: var(--line); }
 .lmsheet ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 4px; margin: 0; padding: 0; list-style: none; }
@@ -103,12 +103,12 @@ dialog.lm { width: min(1200px, calc(100vw - 32px)); max-width: none; height: min
 .lmsheet .lmp { width: 15px; }
 .lmsheet .lmp .ic, .lmsheet .lmp i { width: 14px; height: 14px; font-size: 14px; }
 .lmsheet .lmp .av { width: 16px; height: 16px; font-size: 8px; }
-.lmbar { display: flex; align-items: center; gap: 16px; height: 46px; padding: 0 9px 0 12px; border-top: 1px solid var(--line); }
-.lmbar b { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: var(--bg); }
-.lmbar > span { flex: none; }
-.lmbar div { flex: 1; display: flex; align-items: center; gap: 16px; overflow: hidden; mask-image: linear-gradient(to left, transparent, #000 16px); } .lmbar span { display: grid; place-items: center; }
-.lmbar .ic, .lmbar i { width: 16px; height: 16px; font-size: 16px; }
-.lmbar > span .av { width: 20px; height: 20px; font-size: 10px; }
+.lmbar { display: flex; align-items: center; height: 46px; padding: 0 6px; border-top: 1px solid var(--line); }
+.lmbar b { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: var(--ink); color: var(--bg); }
+.lmbar > * { flex: 1 1 0; min-width: 0; } .lmbar span { display: grid; place-items: center; }
+.lmbar div { flex-grow: min(var(--k), var(--icons)); display: flex; overflow: hidden; } .lmbar div > span { flex: 1 0 calc(100% / var(--icons)); } .lmsheet + .lmbar div { mask-image: linear-gradient(to left, transparent, #000 16px); }
+.lmbar .ic, .lmbar i { width: 15px; height: 15px; font-size: 15px; } .lmbar b :is(.ic, i) { width: 12px; height: 12px; font-size: 12px; }
+.lmbar :is(.av, .cvi) { width: 18px; height: 18px; font-size: 9px; }
 /* the library */
 .lmr { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; padding: 14px 0 0 22px; }
 .lmfind { flex: none; display: flex; align-items: center; gap: 10px; height: 42px; margin-right: 20px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; }
