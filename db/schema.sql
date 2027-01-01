@@ -352,6 +352,8 @@ CREATE FUNCTION mench.typed(c mench.interactions) RETURNS boolean LANGUAGE sql S
     WHEN 0 THEN c.entity_type = 44395
     WHEN 1 THEN c.entity_type = CASE WHEN c.entity_in IS NULL THEN 12273 ELSE 12274 END
     ELSE coalesce(c.entity_type = 4230 AND c.entity_in = 32292 AND c.entity_out = 4230, false)
+      -- (an email or a text that went out joins two entities, whom it went to and which one it was, though both types stand under Views)
+      OR (mench.rests(c.entity_type) AND num_nonnulls(c.entity_in, c.entity_out) = 2 AND num_nonnulls(c.intent_in, c.intent_out) = 0)
       OR EXISTS (SELECT 1 FROM mench.active_links k WHERE k.entity_out = c.entity_type AND k.entity_in IN (32292, 31777, 13550, 4486) AND k.entity_type = 4230 AND k.intent_in IS NULL AND k.intent_out IS NULL
         AND mench.joins(k.entity_in, c.entity_in IS NOT NULL, c.entity_out IS NOT NULL, c.intent_in IS NOT NULL, c.intent_out IS NOT NULL)) END
 $$;

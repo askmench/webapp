@@ -54,6 +54,11 @@ async function whole(url) {
     for (const o of [{ ui: ada, uo: ben }, { pi: root, ui: ben }, { pi: root, po: a, ui: ben }]) await no('MT004', ben, next, o); for (const o of [{ ui: field, po: root }, { pi: root, po: a }, { ui: field, uo: ben, pi: root }]) await no('MT004', ada, IN, o);
     for (const o of [{ ui: field, uo: ben }, { pi: root, po: a }, { ui: field, pi: root, po: a }]) await no('MT004', ada, mention, o); for (const o of [{ ui: ben, uo: ada }, { pi: root, po: a }]) await no('MT004', ben, start, o);
     for (const o of [{ uo: ben, pi: root, po: a }, { ui: ben, uo: field, pi: root, po: a }]) await add(ben, REMOVAL, { replaces: await add(ben, start, o) });
+    // but an email or a text that went out says whom it went to and which one it was: two entities, in the interactions alone. The same of an intent goes on as every view does
+    for (const id of [29399, 27676]) {
+      await q('SELECT mench.append($1, $1, $1, p_id => $2, p_value => $3)', [S, id, '@Sent' + String.fromCharCode(id % 26 + 65) + '\n\nSent']); await place(K.views, id); const went = await add(S, id, { ui: ada, uo: field });
+      assert.deepStrictEqual([(await one('SELECT entity_in::int AS whom, entity_out::int AS which FROM mench.interactions WHERE id = $1', went)), await q('SELECT 1 FROM mench.active_links WHERE entity_type = $1', [id])], [{ whom: ada, which: field }, []], 'what went out is kept'); await no('MT004', S, id, { pi: root, po: a }); await add(S, id, { ui: ada, pi: root });
+    }
     // a new type goes under its kind by the hand of whoever made the kind, and of nobody else; any entity goes under any other
     await no('MT003', ada, IN, { ui: K.views, uo: field }); await add(ada, IN, { ui: field, uo: ben });
     // a type stays where it is for as long as a link of it stands, and goes under no kind that does not join what its links do
