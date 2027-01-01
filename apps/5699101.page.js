@@ -14,7 +14,7 @@
   };
   // what every tab stands in: the search, the line of filters under it, and the list
   function pfPeopleFrame(line, list) {
-    ready = () => { const i = $('pfpq'); if (i) i.value = pf.p.q; };
+    ready = () => { const i = $('pfpq'); if (i) i.value = pf.p.q; plFills(); };
     return appHead('People') + '<div class="pf"><div class="pfbarq"><div class="tfind pffind">' + icon('search') + '<input type="search" id="pfpq" class="field" placeholder="' + Hx('SaySearchByNameEmailOrPhone2ivn', "Search by name, email or phone") + '" aria-label="' + Hx('SaySearchThePeople', "Search the people") + '" autocomplete="off"></div>'
       + '<div id="pfpline">' + line + '</div></div><div id="pfplist">' + list + '</div></div>';
   }
@@ -22,7 +22,7 @@
   const pfpLeads = () => partAt('people') === 'Leads';
   narrows('people', { in: pf.p, redraw: () => pfPeopleLoad(false), keys: { q: {},
     genie: { get: () => pf.p.views[partAt('people')] || '', set: v => { pf.p.views[partAt('people')] = v; }, base: () => pf.p.first[partAt('people')], wide: 'all', when: () => PFP_SWITCHED.includes(partAt('people')), is: v => ['all', 'on', 'off'].includes(v), says: v => menuSay('PeopleFilters', 'genie') + ': ' + menuSay('PeopleGenieStatus', v) },
-    source: { when: () => !pfpLeads(), says: v => menuSay('PeopleFilters', 'source') + ': ' + ((pf.p.sources.find(c => c.handle === v) || {}).name || v) },
+    source: { when: () => PFP_BROUGHT.includes(partAt('people')) || (!!pf.p.source && !pfpLeads()), says: v => menuSay('PeopleFilters', 'source') + ': ' + ((pf.p.sources.find(c => c.handle === v) || {}).name || v) },
     kind: { get: () => pl.kind, set: v => { pl.kind = v; }, when: pfpLeads, is: v => !!menuEntry('LeadKinds', v), says: v => plKind(v) },
     stage: { get: () => pl.stage, set: v => { pl.stage = v; }, base: 'open', wide: 'all', when: pfpLeads, is: v => !!(menuEntry('LeadsShown', v) || menuEntry('LeadStages', v)), says: v => Tx('SayStage', "Stage") + ': ' + (menuSay('LeadsShown', v) || menuSay('LeadStages', v)) } } });
   const pfPeopleUrl = (skip, upto = 0) => '/api/people?q=' + encodeURIComponent(pf.p.q) + '&kind=' + encodeURIComponent(pf.p.kind) + '&views=' + encodeURIComponent(pfPeopleViews()) + '&source=' + encodeURIComponent(pf.p.source) + '&skip=' + skip + (upto > 60 ? '&upto=' + upto : '');
@@ -39,13 +39,13 @@
      everyone the search and filters show at once; a guest follows the listing they booked. Under the search, which of them are
      shown (those Genie is on for, to begin with, where there are several: apps/3900176.js peopleFit) and a filter by the connection that brought each person in. Each row says what the person is tied to: their bookings, the listings
      they own or stayed at, and those listings' tags. */
-  const PFP_SWITCHED = ['TeamUsers', 'HomeOwners'];
+  const PFP_SWITCHED = ['TeamUsers', 'HomeOwners'], PFP_BROUGHT = [...PFP_SWITCHED, 'Guests'];      // (PFP_BROUGHT: whom connections bring in. Anybody else a member adds)
   const PFP_GENIE = () => (Object.fromEntries(['auto', 'on', 'off'].map(k => [k, menuSay('PeopleGenieStates', k)])));
   function pfPeopleFilters() {
     const s = pf.p;
     return '<div class="fline" role="group" aria-label="' + Hx('SayFilters', "Filters") + '">'
       + (PFP_SWITCHED.includes(s.kind) ? '<span class="pfview" role="group" aria-label="' + esc(menuSay('PeopleFilters', 'genie')) + '">' + menuPairs('PeopleGenieStatus', { '': s.gn.on + s.gn.off, on: s.gn.on, off: s.gn.off }).map(([k, name, many]) => '<button type="button" class="pfchip" data-pfpview="' + (k || 'all') + '" aria-pressed="' + (s.view === k) + '">' + name + ' <i>' + n(many) + '</i></button>').join('') + '</span>' : '')
-      + (s.sources.length > 1 || s.source ? pfPill('data-pfpsel="source"', esc(menuSay('PeopleFilters', 'source')), [['', Hx('SayEveryConnection', "Every {connection}")], ...s.sources.map(c => [c.handle, esc(c.name), c.n])], s.source) : '')
+      + ((PFP_BROUGHT.includes(s.kind) && s.sources.length > 1) || s.source ? pfPill('data-pfpsel="source"', esc(menuSay('PeopleFilters', 'source')), [['', Hx('SayEveryConnection', "Every {connection}")], ...s.sources.map(c => [c.handle, esc(c.name), c.n])], s.source) : '')
       + (s.source ? '<button type="button" class="pfchip clear" data-pfpclear>' + icon('times') + Hx('SayClearFilters', "Clear filters") + '</button>' : '') + '</div>';
   }
   // somebody's photo, the emoji or the icon they stand with, or the first letter of their name
@@ -62,7 +62,7 @@
       + (a.places.length ? line(Hx('SaySpaces', "{Spaces}"), a.places.map(x => '<span class="pfplace">' + esc(x.name) + ' <small class="dim">' + esc(menuSay('TeamRoles', x.role)) + '</small></span>').join('')) : '') + '</dl>';
   }
   // somebody who works with them and has no account yet is given one from Users, in the window of Projects (apps/5734145.page.teammate.js)
-  const pfMate = () => pf.p.kind === 'TeamUsers' && given('MayAddTeammates') ? '<button type="button" class="btn small" data-pfmate>' + icon('user-plus') + '<span>' + Hx('SayNewTeammate', "New {teammate}") + '</span></button>' : '';
+  const pfMate = () => pf.p.kind === 'TeamUsers' && given('MayAddTeammates') ? '<button type="button" class="btn small" data-pfmate>' + icon('user-plus') + '<span>' + Hx('SayNewTeammate', "New {teammate}") + '</span></button>' : plTabBtns(pf.p.kind);      // (anybody else is added as who they are already: apps/5699101.page.leads.js)
   function pfPeopleList() {
     const s = pf.p;
     if (!s.rows.length) { const there = s.q || s.source ? menuChoices(TABS.people).filter(e => partNums[e.key] > 0) : [];      // the tabs where somebody fits it
@@ -80,7 +80,7 @@
         + (x.n ? '<span class="pfnum" title="' + Hx('SayReservations', "{Reservations}") + '">' + icon('calendar') + n(x.n) + '</span>' : '') + '</div>'
         + (x.g === 'on' || x.g === 'off' ? (s.can ? '<button type="button" class="pfsw" role="switch" aria-checked="' + (x.g === 'on') + '" data-pfpgenie="' + esc(x.h) + '" title="' + esc(says[x.g]) + '" aria-label="' + esc(Tx('SayGenieFor2pwj', "{Genie} for {}", x.name || x.h) + ': ' + says[x.g]) + '"><i></i><span>' + Hx('SayGenie', "{Genie}") + '</span></button>' : '<span class="pfgen">' + esc(says[x.g]) + '</span>')
           : x.g === 'auto' ? '<span class="pfgen on" title="' + esc(says.auto) + '">' + icon('check') + Hx('SayGuest', "{Guest}") + '</span>' : '<span class="pfgen"></span>') + '</li>'; };
-    return '<div class="pfbulk"><span>' + Hx('SayPeople4zq0', "{} people", '<b>' + n(s.total) + '</b>') + '</span>' + bulk + pfMate() + '</div><ul class="pfps">' + s.rows.map(row).join('') + '</ul>'
+    return '<div class="pfbulk"><span>' + (s.total === 1 ? Hx('Say1Person17jk', "1 person") : Hx('SayPeople4zq0', "{} people", '<b>' + n(s.total) + '</b>')) + '</span>' + bulk + pfMate() + '</div><ul class="pfps">' + s.rows.map(row).join('') + '</ul>'
       + (s.more ? '<p class="pfmore"><button type="button" class="btn small line" data-pfpmore>' + Hx('SayShowMore', "Show more") + '</button></p>' : '');
   }
   async function pfPeopleGenie(body, count, on, busy) {
@@ -101,14 +101,14 @@
     if (r.loading) { setTimeout(() => { if (seq === s.seq) pfPeopleLoad(more); }, 1200); return; }
     pfPeopleTake(r, more, skip);
     const at = $('pfpline'), left = at.firstChild.scrollLeft;
-    at.innerHTML = pfPeopleFilters(); at.firstChild.scrollLeft = left; $('pfplist').innerHTML = pfPeopleList(); menuPaint();
+    at.innerHTML = pfPeopleFilters(); at.firstChild.scrollLeft = left; $('pfplist').innerHTML = pfPeopleList(); menuPaint(); plFills();
   }
   // one person in a window: what they are, then their bookings, the tasks given to them and the listings they own
   pfPersonOpen = windowOnce(pfPersonOpen);                  // read before its window opens (page/onewindow.js)
   async function pfPersonOpen(h) {
     const r = await ask('/api/people/one?person=' + encodeURIComponent(h));
     if (!r || !r.ok || !r.person) return dialog(Tx('SayNotFound', "Not found"), '', '<p class="hint">' + esc((r && r.error) || Tx('SayThatPersonCouldNotBeOpened9ztd', "That person could not be opened.")) + '</p>');
-    if (r.person.lead) return void plOpen(r.person.lead);      // whom a member won: all that is known of them stands in their lead
+    if (r.person.lead) return void setTimeout(() => plOpen(r.person.lead));      // whom a member won: all that is known of them stands in their lead. Its window is read by itself, once this one is done (page/onewindow.js)
     const p = r.person, at = r.account ? r.account.h : p.h, sec = (title, body) => '<section class="pfsec"><h3>' + title + '</h3>' + body + '</section>';
     const open = t => !t.done, tasks = r.tasks.slice().sort((a, b) => (open(b) - open(a)) || (open(a) ? String(a.due || '9').localeCompare(String(b.due || '9')) : String(b.due).localeCompare(String(a.due))));
     dialog(p.name || Tx('SayNoName', "No name"), '', pfX() + '<div class="pfwho">' + pfFace(p.name, p.cover) + '<div><span class="pfkind">' + pic(p.k, PF_KIND[p.k] || 'user') + esc(pfKindName(p.k)) + '</span><small class="dim">' + esc(p.src.join(', ')) + '</small></div></div>'

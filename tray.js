@@ -112,6 +112,10 @@ module.exports = {
     // a lead's next step, in Today (apps/7970729.js)
     { handle: 'TodayPartsLeads', name: '{Leads} to reach', cover: 'far fa-user-plus', under: [['TodayParts', 7]], bio: 'People you would like to win whose next step is due, the oldest first.' },
     { handle: 'TodayNeedsLeads', name: '{Leads} to reach', cover: 'far fa-user-plus', under: [['TodayNeeds', 7]], bio: 'Their next step in {Leads} is due.' },
+    // who else a home has: whoever rents it out, and whoever holds its license (apps/5699101.leads.js, tie)
+    { handle: 'Landlords', name: 'Landlords', cover: '🏘️', under: [['PeopleTabs', 6], ['LeadKinds', 5], ['Terminology', 78]], bio: 'Whoever rents {a space} the homes it looks after, with the homes that are theirs. They are added by hand, from a list, or as {Arbitrage} names them.' },
+    { handle: 'LicenseHolders', name: 'License Holders', cover: '🪪', under: [['PeopleTabs', 7], ['LeadKinds', 6], ['Terminology', 79]], bio: 'Whoever the {license} of a home is issued to, with the homes it is for. They are added by hand, from a list, or as {Licenses} names them.' },
+    { handle: 'LeadHomes', name: 'Homes', cover: 'far fa-house', under: [['LeadFields', 8]], bio: 'The homes somebody belongs to: as their owner, as their {landlord}, or as whoever holds their {license}.' },
     // what a space offers its guests of its own (apps/7970737.own.js)
     { handle: 'UpsellOwn', name: 'Something of Your Own', cover: 'far fa-gift', under: [['UpsellOffers', 5]], bio: 'Whatever else you offer your {guests}, in your own words: a crib, a place to park, a ride from the airport. Each is {an intent} of yours, with what it costs and the {listings} it is for.' },
     { handle: 'UpsellPer', name: 'What the Price of an Upsell Is For', cover: 'far fa-tag', under: [['ReservationsMenus']], bio: 'What {a space} offers of its own costs its price once, or for each night of the stay.' },
@@ -231,6 +235,15 @@ module.exports = {
     { intent: 'TheNameOfYourSite', was: '@' + ID.TEXT, now: '@' + ID.TEXT + '\n+@SiteNameAsked' },
     { intent: 'YourSiteInOneLine', was: '@' + ID.TEXT, now: '@' + ID.TEXT + '\n+@SiteLineAsked' },
     { intent: 'TheFirstIntentOfYourSite', was: '@' + ID.TEXT, now: '@' + ID.TEXT + '\n+@SiteFirstIntentAsked' },
+    // landlords and license holders in People (apps/5699101.leads.js)
+    { handle: 'People', was: 'homeowners and guests, and your projects', now: 'homeowners, {guests}, {landlords} and {license holders}, and your {spaces}' },
+    { intent: 'KnowEveryGuestAndOwner', was: 'the people who work in it, homeowners and guests.', now: 'the people who work in it, homeowners and {guests}. {Landlords} and {license holders}, whom no booking system names, have a tab each too.' },
+    { intent: 'KnowEveryGuestAndOwner', was: 'One search goes through all three kinds of people, and says', now: 'One search goes through every kind of people, and says' },
+    { intent: 'KnowEveryGuestAndOwner', was: 'whoever you would like as a teammate, a homeowner or a guest next.', now: 'whoever you would like as {a teammate}, a homeowner, {a guest} or {a landlord} next.' },
+    { intent: 'KnowEveryGuestAndOwner', was: '- Let them come to you, with three pages', now: '- Whoever is {a landlord}, {a license holder}, a homeowner or {a guest} of yours already is added in that tab: one by one, from a list, or with one press the ones your {listings} name. Tick the homes that are theirs, and each of those homes names them too.\n- Let them come to you, with three pages' },
+    { intent: 'KeepEveryLicenseRight', was: '- Change a number here,', now: '- Where your booking system does not say who holds one, it is whoever you tied to the home among {License Holders}, in {People}.\n- Change a number here,' },
+    { intent: 'SeeWhatARentedHomeLeaves', was: '- The income of a month is', now: '- {A landlord} you tied to a home in {People} stands on its line, and a press on their name says how to reach them. Whoever you wrote there yourself comes into {Landlords} with one press.\n- The income of a month is' },
+    { intent: 'KeepEveryListingInOnePlace', was: 'its window shows everything that is kept about it.', now: 'its window shows everything that is kept about it, and who belongs to it: its owner, its {landlord}, and whoever holds its {license}.' },
     // an open sheet follows Mench (apps/13790.live.js)
     { intent: 'ReadEveryAnswerInOneSheet', was: 'and the history of the question still has what was answered first.', now: 'and the history of the question still has what was answered first.\n- It stays up to date by itself. What somebody answers or changes while you have it open shows about a second later and shines for a moment, and a cell you are typing in is left alone.' },
     { intent: 'KeepEveryListingInOnePlace', was: 'which says how many changes it sends to your booking system.', now: 'which says how many changes it sends to your booking system. It stays up to date by itself: what somebody else changes, here or in your booking system, shows about a second after it is on {Mench}.' },

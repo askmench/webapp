@@ -10,7 +10,11 @@
     p: { q: '', kind: '', views: {}, first: {}, source: '', rows: [], total: 0, more: false, skip: 0, seq: 0, sources: [], gn: { on: 0, off: 0 }, bulk: { on: 0, off: 0 }, can: false },
     r: { q: '', f: {}, sort: '', rows: [], skip: 0, seq: 0 }
   };
-  const PF_KIND = { Guests: 'user', TeamUsers: 'id-badge', HomeOwners: 'house-user' };
+  const PF_KIND = { Guests: 'user', TeamUsers: 'id-badge', HomeOwners: 'house-user', Landlords: 'key', LicenseHolders: 'id-card' };
+  // somebody a member ties to a home, wherever a home names them: a press opens all that is known of them (apps/5699101.page.leads.js)
+  const pfWhoIs = k => k === 'HomeOwners' ? Tx('SayHomeOwner', "{Home owner}") : k === 'Landlords' ? Tx('SayLandlord', "{Landlord}") : k === 'LicenseHolders' ? Tx('SayLicenseHolder', "{License holder}") : menuSay('LeadKinds', k);
+  const pfWho = p => '<button type="button" class="pflink" data-pfwho="' + esc(p.lead) + '">' + esc(p.name) + '</button>';
+  document.addEventListener('click', e => { const one = e.target.closest && e.target.closest('[data-pfwho]'); if (!one) return; e.preventDefault(); late('plOpen', one.dataset.pfwho); });
   const pfMoney = (v, cur) => { if (v === null || v === undefined || v === '') return ''; const x = Number(v); try { return cur ? new Intl.NumberFormat(undefined, { style: 'currency', currency: cur, maximumFractionDigits: Math.abs(x) >= 1000 || Number.isInteger(x) ? 0 : 2 }).format(x) : n(Math.round(x * 100) / 100); } catch (e) { return n(Math.round(x * 100) / 100) + ' ' + cur; } };
   const pfDay = (d, year) => { if (!d) return ''; const t = new Date(d + 'T12:00:00'); return isNaN(t) ? d : t.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(year || t.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }); };
   const pfToday = () => { const t = new Date(); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };

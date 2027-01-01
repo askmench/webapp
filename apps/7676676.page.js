@@ -7,12 +7,12 @@
   const lcExp = d => d ? pfDay(d, true) : '';
   const lcSoon = r => new Date(Date.parse(r.today + 'T00:00:00Z') + r.soonDays * 86400000).toISOString().slice(0, 10);
   const lcStateSaid = s => s === 'none' ? Tx('SayNoLicense', "No {license}") : s === 'soon' ? Tx('SayExpiresSoon', "Expires soon") : s === 'expired' ? Tx('SayExpired', "Expired") : s === 'cityno' ? Tx('SayNotValidAtTheCity', "Not valid at the city") : s === 'exempt' ? Tx('SayLicenseExempt', "{License} exempt") : s === 'unread' ? Tx('SayNotRead', "Not read") : Tx('SayLicensed', "Licensed");
-  const lcKind = k => k === 'HomeOwners' ? Tx('SayHomeOwner', "{Home owner}") : k === 'TeamUsers' ? Tx('SayStaffMember', "Staff {member}") : '';
+  const lcKind = k => k === 'HomeOwners' ? Tx('SayHomeOwner', "{Home owner}") : k === 'TeamUsers' ? Tx('SayStaffMember', "Staff {member}") : k === 'LicenseHolders' ? Tx('SayLicenseHolder', "{License holder}") : '';
   const lcChanSaid = c => c.state === 'off' ? Tx('SayNotLive', "Not live") : c.state === 'attention' ? Tx('SayNeedsAttention', "Needs attention") : Tx('SayLive', "Live");
   const lcPms = x => (x.from && x.from.pms) || Tx('SayThePMS0ymo', "the {PMS}");
   // a license's fields a PMS may take a change of: what each is called, and where its value is in what the PMS holds (x.pms)
   const LC_KEYS = { LicenseNumber: [() => Tx('SayLicenseNumber', "{License} number"), 'number'], BookingLicenseNumber: [() => Tx('SayBookingComLicenseNumber3eq3', "{Booking.com} {license} number"), 'booking'], BookingRegistration: [() => Tx('SayProvincialOrFederalNumber', "Provincial or federal number"), 'reg'],
-    BookingLicenseExpires: [() => Tx('SayExpires', "Expires"), 'expires'], BookingLicenseHolder: [() => Tx('SayLicenseHolder', "{License} holder"), 'holder'], BookingLicenseExempt: [() => Tx('SayExemption', "Exemption"), 'exempt'] };
+    BookingLicenseExpires: [() => Tx('SayExpires', "Expires"), 'expires'], BookingLicenseHolder: [() => Tx('SayLicenseHolder', "{License holder}"), 'holder'], BookingLicenseExempt: [() => Tx('SayExemption', "Exemption"), 'exempt'] };
   function lcCell(x, c) {
     if (!c.on) return '<td class="lc-c off" title="' + esc(Tx('SayNotOn5aqg', "Not on {}", c.name)) + '"><span>–</span></td>';
     const L = x.license; let cls, mark, said;
@@ -131,7 +131,7 @@
     const L = x.license, g = x.pms || {}, src = x.from, pms = lcPms(x);
     const line = (label, v) => v ? '<div class="lcline"><span>' + esc(label) + '</span><b>' + v + '</b></div>' : '';
     const said = [
-      line(Tx('SayLicenseHolder', "{License} holder"), L && L.holder ? esc(L.holder.name) + (L.holder.h ? ' <small>' + esc(lcKind(L.holder.kind)) + '</small>' : ' <small>' + esc(Tx('SayNotAmongYourStaffAndHomeOwners', "Not among your staff and {home owners}")) + '</small>') : ''),
+      line(Tx('SayLicenseHolder', "{License holder}"), L && L.holder ? esc(L.holder.name) + (L.holder.h ? ' <small>' + esc(lcKind(L.holder.kind)) + '</small>' : ' <small>' + esc(Tx('SayNotAmongYourStaffAndHomeOwners', "Not among your staff and {home owners}")) + '</small>') : ''),
       line(Tx('SayLicenseeEmail', "Licensee email"), L && L.holder && L.holder.email ? esc(L.holder.email) : ''), line(Tx('SayLicenseePhone', "Licensee phone"), L && L.holder && L.holder.phone ? esc(L.holder.phone) : ''),
       line(Tx('SayLocalLicenseNumber', "Local {license} number"), L && L.local ? esc(L.local) + (L.also ? ' <small>' + esc(Tx('SaySOwn3msd', "{}'s own: {}", pms, L.also)) + '</small>' : '') : ''),
       line(Tx('SayTheCitySays', "The city says"), L && L.city ? esc(L.city.state) + (L.city.holder ? ' <small>' + esc(L.city.holder) + '</small>' : '') : ''), line(Tx('SayExpires', "Expires"), L && L.localExp ? esc(lcExp(L.localExp)) : ''), line(Tx('SayProvincialOrFederalNumber', "Provincial or federal number"), L && L.fed ? esc(L.fed) : ''),

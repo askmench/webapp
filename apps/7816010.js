@@ -44,7 +44,14 @@ function earned(months, stays, { rent = 0, hydro = 0, cur = '', from = '0' } = {
 // An amount as somebody types it ("$3,200.50"): its number, null where nothing is said, undefined where it is no amount
 const amountOf = v => { const t = String(v ?? '').replace(/[\s,$]/g, ''); return !t ? null : /^\d{1,9}(\.\d{1,2})?$/.test(t) && N(t) <= MOST.amount ? N(t) : undefined; };
 
-module.exports = ({ q, pool, pub, portfolio, born }) => {
+/** What somebody wrote about a landlord, as who they are: the first line without the address and the number in it is the name, and what else it says is kept as it was @param {string} text */
+function whoIn(text) {
+  const all = String(text || '').trim(), email = (/[^\s,;<>()]+@[^\s,;<>()]+\.[^\s,;<>()]+/.exec(all) || [''])[0], rest = all.replace(email, ' '), phone = (/\+?\d[\d\s().-]{6,}\d/.exec(rest) || [''])[0], lines = rest.replace(phone, ' ').split(/\n|,|;/).map(l => l.replace(/\s+/g, ' ').replace(/^[\s:.-]+|[\s:.-]+$/g, '')).filter(Boolean);
+  return { name: lines[0] || '', email, phone: phone.replace(/\s+/g, ' ').trim(), details: lines.slice(1).join('\n') };
+}
+
+/* `people`: who belongs to each listing of a member, as Map(a listing → [{ lead, name, kind }]) (apps/5699101.leads.js, tied) */
+module.exports = ({ q, pool, pub, portfolio, born, people = async () => new Map() }) => {
   // the entities of this app: { mark, rent, hydro, deposit, landlord }, or null before Mench holds them
   async function ids() { const at = await born.idsOf(q, [MARK, ...Object.values(FIELDS)]), out = { mark: N(at[low(MARK)]) || 0 }; for (const [k, h] of Object.entries(FIELDS)) out[k] = N(at[low(h)]) || 0; return Object.values(out).every(Boolean) ? out : null; }
   const signedIn = me => { if (!me || me.viaKey) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
@@ -64,17 +71,22 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
     const at = await ids(); if (!at) return { ok: true, ready: false };
     const today = /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : new Date().toISOString().slice(0, 10), months = monthsTo(today);
     const all = await read(me, at, { from: months[0] + '-01', to: months[SHOWS.months - 1] + '-31' }); if (!all) return { ok: true, ready: true, loading: true };
-    const { got, homes } = all, by = new Map(got.listings.map(l => [l.id, l])), first = new Map(homes.map(x => [x.top[0].id, x])), held = new Set(homes.flatMap(x => x.of.map(l => l.id)));
+    const whose = await people(me), { got, homes } = all, by = new Map(got.listings.map(l => [l.id, l])), first = new Map(homes.map(x => [x.top[0].id, x])), held = new Set(homes.flatMap(x => x.of.map(l => l.id)));
     if (got.none || !got.any) return { ok: true, ready: true, none: !!got.none, may: false, months, rows: [], choices: [] };
     const rows = homes.filter(x => x.on).map(x => { const [l] = x.top, of = new Set(x.of.map(o => o.id)), stays = got.stays.filter(s => of.has(s.listing)), v = k => amountOf(x.said[k]) ?? null, terms = { rent: v('rent') || 0, hydro: v('hydro') || 0, cur: l.cur, from: x.of.map(o => got.first.get(o.id)).filter(Boolean).sort()[0]?.slice(0, 7) || '' };
       const parts = x.top.length > 1 ? x.top : x.of.filter(o => o !== l), its = o => stays.filter(s => s.listing === o.id || by.get(s.listing).up === o.id);
-      return { h: l.h, t: l.t, up: l.up ? by.get(l.up).t : '', at: l.street || '', cur: l.cur || (stays.find(s => s.cur) || {}).cur || '', rent: v('rent'), hydro: v('hydro'), deposit: v('deposit'), landlord: x.said.landlord || '', off: x.of.every(o => o.off) || undefined, months: earned(months, stays, terms),
+      return { h: l.h, t: l.t, up: l.up ? by.get(l.up).t : '', at: l.street || '', cur: l.cur || (stays.find(s => s.cur) || {}).cur || '', rent: v('rent'), hydro: v('hydro'), deposit: v('deposit'), landlord: x.said.landlord || '', people: [...new Map(x.of.flatMap(o => whose.get(o.id) || []).filter(p => p.kind === 'Landlords').map(p => [p.lead, { lead: p.lead, name: p.name }])).values()], off: x.of.every(o => o.off) || undefined, months: earned(months, stays, terms),
         each: parts.length ? parts.map(o => ({ h: o.h, t: o.t, months: earned(months, its(o), { cur: l.cur }).map(m => [m.income, m.stays]) })) : undefined }; });      // each: what every listing it is known by earned (or every unit of the one multi-unit it is), and on how many stays
     // what can be chosen: a home, by the first of the listings it is known by, and the multi-units that head the units among them
     const choices = got.listings.filter(l => l.multi ? first.has(l.id) || !held.has(l.id) : first.has(l.id)).map(l => { const x = first.get(l.id);
       return { h: l.h, t: l.t, up: l.up ? by.get(l.up).h : '', multi: l.multi && !x || undefined, ...(x ? { on: !!x.on || undefined, n: x.of.filter(o => !o.multi).length, off: x.of.every(o => o.off) || undefined, inactive: x.of.every(o => o.inactive) || undefined, with: x.of.length > 1 ? (x.top.length > 1 ? x.top : x.of).filter(o => o !== l).map(o => o.t) : undefined } : {}) }; });
     const on = rented(homes);
     return { ok: true, ready: true, may: true, months, rows, choices, on, all: on + homes.filter(x => !x.on).flatMap(x => x.of).filter(l => !l.multi && !l.off).length };      // how many listings are rented, of those and the ones Genie is on for
+  }
+  /** Whom the text beside a rented home names as its landlord, each once, with those homes: [{ values: { name, email, phone, details }, homes }] */
+  async function named(me) {
+    const at = await ids(), all = at ? await read(me, { mark: at.mark, landlord: at.landlord }, { wait: 3000 }) : null, by = new Map(); if (!all) return [];
+    for (const x of all.homes) if (x.on && x.said.landlord) { const had = by.get(low(x.said.landlord)); if (had) had.homes.push(x.top[0].h); else by.set(low(x.said.landlord), { values: whoIn(x.said.landlord), homes: [x.top[0].h] }); } return [...by.values()];
   }
   // The number beside the tab: the listings this member looks after that are rented from a landlord. null while their listings are still being read
   async function count(me) { const at = me.viaKey ? null : await ids(); if (!at) return 0; const all = await read(me, { mark: at.mark }, { wait: 3000 }); return all ? rented(all.homes) : null; }
@@ -110,6 +122,6 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
     if (on.length || gone.length) await together(pool, async run => { for (const id of gone) await interaction(run, site, me, { replaces: id }); for (const x of on) for (const l of toMark(x)) await interaction(run, site, me, { a: at.mark, b: l.id }); });
     return { ok: true, interactions: on.reduce((k, x) => k + toMark(x).length, 0) + gone.length, on: on.length, off: off.length };
   }
-  return { page, count, act };
+  return { page, count, act, named };
 };
-Object.assign(module.exports, { monthsTo, earned, amountOf, FIELDS, MARK });
+Object.assign(module.exports, { monthsTo, earned, amountOf, whoIn, FIELDS, MARK });
