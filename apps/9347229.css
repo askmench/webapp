@@ -51,6 +51,9 @@
 .lawday .lawrow { border: 0; }
 .lawday .lawrow > summary { padding-bottom: 4px; }
 .lawday p { margin: 0 0 11px 18px; }
+.lawagain { border-bottom: 1px solid var(--line); }
+.lawagain .lawrow { border: 0; }
+.lawagain p { margin: 0 0 11px 18px; }
 .lawturn { margin: 10px 0 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; }
 .lawturn p { margin: 0 0 8px; }
 .lawsides { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 0 0 10px; }

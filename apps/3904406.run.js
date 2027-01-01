@@ -15,7 +15,7 @@ const UPDATE = require('../named')({ changed: 'ChangedByAnUpdate' });      // (6
 const LOOPS = require('../numbers')({ fresh: 'DaysAnAccountIsNew', most: 'LoopsOfAMember', wait: ['HoursALoopWaitsForAnAnswer', 3600000], emails: 'EmailsOfOneRun', page: 'RunsOnAPage' });
 module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat, bodiesFor, bodyFor, checkout, follows,
   acts, can, claims, core, documents, emoji, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords,
-  payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, tell = async () => 0, pace, unassign, payouts, disputes, writeTo, ours = () => null, lawCheck = null, steps = async () => new Map(), goals = async () => [] }) => {
+  payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, tell = async () => 0, pace, unassign, payouts, disputes, writeTo, ours = () => null, lawCheck = null, lawSecond = null, steps = async () => new Map(), goals = async () => [] }) => {
   const codeCheck = require('./3904406.codecheck')({ q, ai, acts, pms, documents });
   // when one ends by itself (apps/3904406.ends.js)
   const ends = require('./3904406.ends')({ q, born, under: steps, goals, Say: pub.Say, spent: intent => ai.paidFor(intent),
@@ -168,9 +168,9 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
       catch (e) { console.error('[checkout] #' + loop.hashtag + ' did not sync the checkout cleanings: ' + quiet(e)); run.more = [...(run.more || []), { found: [], trouble: [Sx('SayTheCheckoutCleaningTasksWereNotSynced19ho', "the checkout cleaning {tasks} were not synced: {}", e instanceof pub.Say ? e.message : Sx('SayItDidNotWorkThisTime8w9g', "it did not work this time"))] }]; }
       // (loopOnce: this run told its agent what it did itself, the checkout cleaning sync above. That cannot be told a second
       // time, so an answer of this run that a restart cuts off is not asked again: apps/3467924.js, cutShort)
-      // a loop that references @CodeCheck asks an AI itself, about one part of the code at a time: none is asked to answer the loop besides
-      const checks = Number(await born.idOf(q, 'CodeCheck').catch(() => 0)), ofCode = checks > 0 && (await loopRefs(loop.intent)).includes(checks);
-      run.asked = ofCode ? [] : await ai.wake(site, { ...me, viaLoop: true, loopTold: brief.told, loopTag: loop.hashtag, loopOnce: brief.told !== briefed }, { id: loop.intent, hashtag: loop.hashtag });      // loopTag: whatever its agents write answers the loop (apps/3467924.js, loopBack)
+      // a loop that references one of these asks an AI itself, about one part of the code or a few rules of the law at a time: none is asked to answer the loop besides
+      const asks = Object.values(await born.idsOf(q, ['CodeCheck', 'LawSecondLook']).catch(() => ({}))).map(Number).filter(Boolean), byItself = asks.length > 0 && (await loopRefs(loop.intent)).some(id => asks.includes(id));
+      run.asked = byItself ? [] : await ai.wake(site, { ...me, viaLoop: true, loopTold: brief.told, loopTag: loop.hashtag, loopOnce: brief.told !== briefed }, { id: loop.intent, hashtag: loop.hashtag });      // loopTag: whatever its agents write answers the loop (apps/3467924.js, loopBack)
       run.stopped = !!run.asked.stopped;
       // a loop that asks for an email sends what its agent answered to the members its intent is limited to, where its writer has authority over each of them
       if (brief.email && run.asked.length) { const sent = await loopEmail(site, me, loop, Number(tip.id), { ...brief, wait: byHand ? 60000 : 180000 }).catch(e => { console.error('[loops] the email of #' + loop.hashtag + ' was not sent: ' + quiet(e)); return { undone: [Sx('SayTheEmailWasNotSentItDidNotWorkThisTime7wte', "the email was not sent: it did not work this time")] }; });
@@ -222,6 +222,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     ['PaceReading', (site, me) => pace.loopRun(site, me), () => Sx('SayTheMarketWasNotReadItDidNotWorkThisTime11fu', "the market was not read: it did not work this time")],      // how booked the market of each home is, asked of its pricing tool (apps/7930787.js)
     ['NewEmojis', (site, me) => newEmojiRun(site, me), () => Sx('SayNewEmojisWereNotLookedForItDidNotWorkThisTim4evr', "new emojis were not looked for: it did not work this time")],
     ['LawCheck', async (site, me) => (lawCheck ? lawCheck.run(site, me) : { found: [], trouble: [] }), () => Sx('SayTheOfficialTextsOfTheLawWereNotLookedAtItDid5u5a', "the official texts of the law were not looked at: it did not work this time")],      // the pages the rules of Genie Law stand on (apps/9347229.check.js)
+    ['LawSecondLook', async (site, me, loop) => (lawSecond ? lawSecond.run(site, me, loop, await codeCheck.modelOf(me, loop)) : { found: [], trouble: [] }), () => Sx('SayTheRulesOfTheLawWereNotReadItDidNotWorkThisT4bga', "the rules of the law were not read: it did not work this time")],      // the same rules beside those pages, read by an AI model (apps/9347229.second.js)
     ['CodeCheck', (site, me, loop, refs, minute) => codeCheck.loopRun(site, me, loop, minute * 60000), () => Sx('SayTheCodeWasNotCheckedItDidNotWorkThisTime5xw0', "the code was not checked: it did not work this time")]      // parts of the code read by an AI model, its changes in a pull request that waits, or goes live by itself (apps/3904406.codecheck.js, codeDue)
   ];
   // What the check of the code put on its way: merged once every test passes, and taken back where the live code fails since (apps/3904406.codecheck.js, settle). As the writer of its loop. Nothing more of a

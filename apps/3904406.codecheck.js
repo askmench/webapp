@@ -103,15 +103,13 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
     if (meant.length !== 1) throw new pub.Say(Sx('SayNameOneRepositoryInThisLoopReaches04sk', "name one {repository} in this {loop}: @{} reaches {}", c.conn.handle, meant.length));
     return { client, repo: meant[0], does: key => c.acts.find(a => a.key === key) };
   }
-  // the AI model the loop names, else the one that answers for its writer
+  // the AI model the loop names, else the one that answers for its writer; null where they connected none
   async function modelOf(me, loop) {
     for (const r of await mench.links(q, { with: { u: 'entity_in' }, intent_in: loop.intent, entity_out: mench.NONE, intent_out: mench.NONE }, 'u.handle', 'l.id')) {
       const d = await ai.resolveModel(me, r.handle);
       if (d && d.how === 'chosen') return d;
     }
-    const d = await ai.resolveModel(me, '');
-    if (!d) throw new pub.Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstTheCodeIs24ig', "connect {an AI model} with your own key first: the code is read with it"));
-    return d;
+    return ai.resolveModel(me, '');
   }
   // what GitHub says of a commit: { state: success, failure, error, or pending; out: how many changes were left out of it }. The word of the trial counts (.github/workflows/trial.yml), whatever else looks at it
   const wordOn = async (client, full, sha) => { const said = await client.call('GET', client.rp(full) + '/commits/' + encodeURIComponent(sha) + '/status'), s = (said.statuses || []).find(x => x.context === 'trial') || said, n = /^(\d+) of (\d+)/.exec(String(s.description || '')); return { state: String(s.state), out: n ? n[2] - n[1] : 0 }; };
@@ -156,7 +154,7 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
       await client.call('PATCH', rp + '/pulls/' + N(open.number), { state: 'closed' });
       found.push(Sx('SayClosedPullRequestWhichFailedItsTests1mxj', "closed pull request #{}, which failed its tests: {}", N(open.number), String(open.html_url || '')));
     }
-    const model = await modelOf(me, loop), rules = await rulesOf(site, me);
+    const model = await modelOf(me, loop); if (!model) throw new pub.Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstTheCodeIs24ig', "connect {an AI model} with your own key first: the code is read with it")); const rules = await rulesOf(site, me);
     const [says] = await mench.links(q, { intent_in: loop.intent, entity_in: check, entity_out: mench.NONE, intent_out: mench.NONE }, 'value', 'id', 1);
     const tree = await client.tree(full, await client.head(full, base)), { parts, words } = await unread(client, full, tree.files, loop, check, Math.min(READS.most, parseInt(says && says.value, 10) || READS.usual), since);
     let files = words; if (parts.length && tree.files.has('tray.js')) files.set('tray.js', await client.blob(full, tree.files.get('tray.js').sha));      // path → its words, as they stand after the changes made so far
@@ -267,6 +265,6 @@ module.exports = ({ q, ai, acts, pms, documents, born = defaultBorn, now = Date.
     return { found: [], trouble: [moved.length ? Sx('SayFailsSincePullRequestWentLiveAndSomebodyChan1jdm', "{} fails since pull request #{} went live, and somebody changed {} since, so it was not taken back: it has to be mended by hand", since.join(', '), w.pull, moved.slice(0, 5).join(', '))
       : Sx('SayTakenBackFailedSincePullRequestWentLive30l0', "taken back: {} failed since pull request #{} went live", since.join(', '), w.pull)] };
   }
-  return { loopRun, settle, waiting };
+  return { loopRun, settle, waiting, modelOf };
 };
 Object.assign(module.exports, { codeOf, cut, sum, answerOf, wrongIn, apply, mayChange, guards, BRANCH });

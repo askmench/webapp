@@ -9,7 +9,8 @@
      seen         a mark made of that text stands on the list @LawPageSeen at the rule. The first look writes it
      changed      a later look that makes another mark looks twice, since a page may say something else each time it is asked: only where both say the same is the text another one. Then the rule stands on @LawPageChanged, and
                   the run says so. Who writes the rule anew takes it off: what counts is a change that is newer than the rule
-     not read     many sites turn programs away, build their pages in the browser, or say all of a code on a page of files. The page of Genie Law says how many are looked at (updates, apps/9347229.found.js)
+     not read     many sites turn programs away, build their pages in the browser, or say all of a code on a page of files. A rule whose page could not be opened, is a file or does not hold its section stands on
+                  the list @LawPageNotOpened until a program can read it: an AI model looks at those (apps/9347229.second.js). The page of Genie Law says how many they are (updates, apps/9347229.found.js)
      its day      a rule that says when something in it changes (@LawChanges) stands on @LawPageChanged from that day on, and the run says so. Written anew after that day, it is off it again
 
    No AI model is asked, and nothing is written about a page that stayed as it was: a run in which nothing changed says nothing. */
@@ -50,13 +51,16 @@ module.exports = ({ q, born, law, fetcher = fetch, wait = (/** @type {number} */
   }
   /** One run, for whoever wrote the loop: { found, trouble } @param {any} site @param {any} me @param {{ day?: number }} [how] */
   async function run(site, me, { day = Math.floor(Date.now() / DAY) } = {}) {
-    const h = await law.now(), at = await born.idsOf(q, ['LawPageSeen', 'LawPageChanged']), seen = N(at.lawpageseen), changed = N(at.lawpagechanged); if (!seen || !changed) return { found: [], trouble: [] };
+    const h = await law.now(), at = await born.idsOf(q, ['LawPageSeen', 'LawPageChanged', 'LawPageNotOpened']), seen = N(at.lawpageseen), changed = N(at.lawpagechanged), away = N(at.lawpagenotopened) || 0; if (!seen || !changed) return { found: [], trouble: [] };
     const pages = new Map(); for (const r of h.rules) if (/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}\//i.test(r.url || '')) pages.set(r.url, [...(pages.get(r.url) || []), r]);
     const today = [...pages].filter(([u]) => due(u, day, MOST.days)).slice(0, MOST.pages), ids = today.flatMap(([, rules]) => rules.map(r => r.id)), was = new Map((ids.length ? await mench.links(q, { if: onList('l', seen) + ' AND l.intent_in = ANY(:ids::bigint[])', given: { ids } }, 'l.id, l.intent_in, l.value', 'l.id') : []).map(l => [N(l.intent_in), { id: N(l.id), mark: l.value }]));
+    const shut = new Map(away && ids.length ? (await mench.links(q, { if: onList('l', away) + ' AND l.intent_in = ANY(:ids::bigint[])', given: { ids } }, 'l.id, l.intent_in', 'l.id')).map(l => [N(l.intent_in), N(l.id)]) : []), stamp = new Date(day * DAY).toISOString().slice(0, 10);
+    // what of a page a program cannot read: one that did not open, is a file, or does not hold the section of a rule
+    const opened = async (r, is) => { if (is && shut.has(r.id)) await mench.takeBack(q, site.id, me.id, [shut.get(r.id)]); else if (!is && away && !shut.has(r.id)) await mench.write(q, site.id, me.id, LISTED, { intent_in: r.id, entity_out: away, value: stamp }); };
     const other = [], none = []; let looked = 0; const queue = [...today];
     await Promise.all(Array.from({ length: 6 }, async () => {
       for (let next = queue.shift(); next; next = queue.shift()) {
-        const [url, rules] = next, text = await open(url); if (!text || !rules.some(r => partOf(text, r))) { none.push(url); continue; } looked++; let again = null;
+        const [url, rules] = next, text = await open(url); for (const r of rules) await opened(r, !!text && !text.startsWith('pdf ') && !!partOf(text, r)); if (!text || !rules.some(r => partOf(text, r))) { none.push(url); continue; } looked++; let again = null;
         for (const r of rules) {
           const of = t => partOf(t, r), its = of(text), mark = markOf(its), had = was.get(r.id); if (!its || (had && had.mark === mark)) continue;
           if (had) { if (again === null) { await wait(1500); again = await open(url); } if (!again || markOf(of(again)) !== mark) continue; other.push(r); }
@@ -64,7 +68,7 @@ module.exports = ({ q, born, law, fetcher = fetch, wait = (/** @type {number} */
         }
       }
     }));
-    const come = await law.dueFor(new Date(day * DAY).toISOString().slice(0, 10)), told = new Map((come.length ? await mench.links(q, { if: onList('l', changed) + ' AND l.intent_in = ANY(:ids::bigint[])', given: { ids: come.map(r => r.id) } }, 'l.id, l.intent_in', 'l.id') : []).map(l => [N(l.intent_in), N(l.id)])), turned = come.filter(r => !((told.get(r.id) || 0) > r.version));
+    const come = await law.dueFor(stamp), told = new Map((come.length ? await mench.links(q, { if: onList('l', changed) + ' AND l.intent_in = ANY(:ids::bigint[])', given: { ids: come.map(r => r.id) } }, 'l.id, l.intent_in', 'l.id') : []).map(l => [N(l.intent_in), N(l.id)])), turned = come.filter(r => !((told.get(r.id) || 0) > r.version));
     for (const r of turned) await mench.write(q, site.id, me.id, LISTED, { intent_in: r.id, entity_out: changed, value: r.changes.slice(0, 10) });
     log('[law] ' + looked + ' official pages looked at, ' + other.length + ' rules on a text that changed, ' + turned.length + ' whose day has come, ' + none.length + ' pages not read');
     const found = []; if (other.length) found.push(Sx('SayTheTextChangedUnderTheseRulesWhichAreToBeRea2c9x', "the text changed under these rules, which are to be read again: {}", other.slice(0, 30).map(r => '#' + r.hashtag).join(' ')));
