@@ -21,8 +21,9 @@
 /* Whose version of an agent is shown, and whether it was adopted; and the original of a part beside what stands in its place */
 .agmade { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 14px; padding: 0 16px; font-size: 14px; }
 .agmade .field { width: auto; max-width: 260px; }
-.agboth { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.agboth { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 4px 16px 16px; }
 .agboth h3 { margin: 0 0 6px; font-size: 14px; }
+.agcmp em { font-style: normal; text-decoration: underline; text-decoration-color: var(--blue); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .agcmp { margin: 0 0 10px; padding: 10px 12px; max-height: 46vh; overflow: auto; border-radius: 12px; background: var(--soft); font: inherit; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 620px) { .agboth { grid-template-columns: minmax(0, 1fr); } .agcmp { max-height: 28vh; } }
 /* how far an agent may go, a choice for each app it can change something in */

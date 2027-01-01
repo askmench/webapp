@@ -54,6 +54,7 @@ test('what was chosen for a task stands for the next one, and so does what its w
   const b = box(); b.addKeep('Order soap\n+@ana\n+@Shervin\n+@Nobody\n@DueDate 2026-12-30 16:30\n@Garden');
   assert.deepStrictEqual([b.tk.add.who.map(u => u.name), b.tk.add.due, b.tk.add.space, b.tk.add.me], [['Ana Lopez'], '2026-12-30 16:30', 'Garden', true], 'whoever is not there is not kept');
   const d = box(); d.addKeep('Order soap\n_@ana'); assert.deepStrictEqual(d.tk.add.who, [], 'its administrator is not who has it');
+  const e = box(); e.tk.data.agents = [{ handle: 'TurnoverHelper', name: 'Turnover Helper', agent: true }]; e.addKeep('Order soap\n+@TurnoverHelper'); assert.deepStrictEqual(e.tk.add.who.map(u => u.name), ['Turnover Helper'], 'an agent of theirs is given work as a person is');
   const c = box(); c.addKeep('Plain'); assert.strictEqual(c.addChose(), false, 'with nothing chosen the next one begins as bare as this one');
 });
 test('a task of a space is kept to that space until its lock is opened, and one in no space is open until its lock is shut', () => {
