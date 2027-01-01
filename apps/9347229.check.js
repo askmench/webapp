@@ -10,6 +10,7 @@
      a file       the words are taken out of a PDF as Knowledge does it (apps/7694820.read.js). One that gives none, a scan, counts as a whole
      a section    a page is read with a line for each of its blocks: a section stands where a line begins with its number, and ends where one begins with the next. A list of contents, a menu and a sentence that names it are
                   none. Where a rule stands on two acts, each is looked for on the page of its own
+     an archive   a state that hands its whole code to programs as one file is read there, a section at a time (apps/9347229.archive.js)
      a map        what one is drawn from (GeoJSON) is read as a row for each place on it, and those that name the place of the rule count
      seen         a mark made of that text stands on the list @LawPageSeen at the rule. The first look writes it
      changed      a later look that makes another mark looks twice, since a page may say something else each time it is asked: only where both say the same is the text another one. Then the rule stands on @LawPageChanged, and
@@ -22,7 +23,7 @@
    No AI model is asked, and nothing is written about a page that stayed as it was: a run in which nothing changed says nothing. */
 const { createHash } = require('crypto');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const mench = require('../interactions'), { LISTED_INTENT: LISTED } = require('../ids'), { onList } = require('../listed'), takeWords = require('./7694820.read'), withTheCertificateItLeavesOut = require('./9347229.certificate');
+const mench = require('../interactions'), { LISTED_INTENT: LISTED } = require('../ids'), { onList } = require('../listed'), takeWords = require('./7694820.read'), withTheCertificateItLeavesOut = require('./9347229.certificate'), Archive = require('./9347229.archive');
 const N = Number, DAY = 86400000, UA = 'Mozilla/5.0 (compatible; Mench/1.0; +https://mench.com/about)', MOST = require('../numbers')({ pages: 'LawPagesLookedAtInARun', days: 'DaysBetweenLooksAtALawPage', pause: ['SecondsBetweenPagesOfAWebsite', 1000] });
 
 /* ---------- pure ---------- */
@@ -115,12 +116,14 @@ function partOf(texts, r, cut = (text, r) => part(text, r.cite, r.title + ' ' + 
 
 /** @param {any} at */
 module.exports = ({ q, born, law, fetcher = fetch, certified = withTheCertificateItLeavesOut, words = takeWords, wait = (/** @type {number} */ ms) => new Promise(r => setTimeout(r, ms)), log = () => {} }) => {
+  const archive = Archive({ fetcher, plain, lines, headers: { 'user-agent': UA } });      // a code of laws that is handed out to programs as one archive
   const turns = new Map(), away = new Map(), siteOf = (/** @type {string} */ url) => new URL(url).host.replace(/^www\./, '');      // when a site may be asked again, and why a page gave nothing the last time
   /** Which sites of some rules gave nothing, and why @param {any[]} rules */
   const why = rules => { const all = [...new Set(rules.flatMap(pagesOf).filter(u => away.has(u)).map(u => siteOf(u) + ' ' + away.get(u)))]; return all.length ? ': ' + all.slice(0, 80).join(', ') : ''; };
   /** What a page says, '' where it says nothing to a program. One that is drawn in the browser and names the file its text stands in, as each section of Utah does, is read there. A site that finds itself asked too often is asked once more, after the
       time it names, and so is one whose connection broke @param {string} url @param {string} [at] @param {boolean} [slower] @returns {Promise<string>} */
   async function look(url, at = url, slower = false) {
+    if (Archive.holds(url)) { const said = await archive(url).catch(e => { away.set(url, String((e && e.message) || 'failed').slice(0, 60)); return null; }); if (said !== null) away.delete(url); if (said === '') away.set(url, 'holds no such section'); return said || ''; }
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 45000);
     try {
       const how = { redirect: 'follow', signal: ctl.signal, headers: { 'user-agent': UA, accept: 'text/html,application/xhtml+xml,application/pdf,application/json', 'accept-language': 'en' } }, r = await fetcher(at, how).catch(e => { if (e && e.cause && e.cause.code === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE') return certified(at, how); throw e; }); if (r.status === 429 && !slower) { await wait(Math.min(60, N(r.headers.get('retry-after')) || 30) * 1000); return await look(url, at, true); } if (!r.ok) { away.set(url, r.status); return ''; } const type = r.headers.get('content-type') || '';
@@ -144,7 +147,7 @@ module.exports = ({ q, born, law, fetcher = fetch, certified = withTheCertificat
   async function run(site, me, { day = Math.floor(Date.now() / DAY) } = {}) {
     const h = await law.now(), at = await born.idsOf(q, ['LawPageSeen', 'LawPageChanged', 'LawPageNotOpened']), seen = N(at.lawpageseen), changed = N(at.lawpagechanged), shutAt = N(at.lawpagenotopened) || 0; if (!seen || !changed) return { found: [], trouble: [] };
     const of = new Map(); for (const r of h.rules) { const [u] = pagesOf(r); if (u) of.set(u, [...(of.get(u) || []), r]); }
-    const first = [...of].filter(([u]) => due(u, day, MOST.days)).slice(0, MOST.pages), today = first.flatMap(([, rules]) => rules), ids = today.map(r => r.id), was = new Map((ids.length ? await mench.links(q, { if: onList('l', seen) + ' AND l.intent_in = ANY(:ids::bigint[])', given: { ids } }, 'l.id, l.intent_in, l.value', 'l.id') : []).map(l => [N(l.intent_in), { id: N(l.id), mark: l.value }]));
+    const first = [...of].filter(([u]) => due(Archive.turnOf(u), day, MOST.days)).slice(0, MOST.pages), today = first.flatMap(([, rules]) => rules), ids = today.map(r => r.id), was = new Map((ids.length ? await mench.links(q, { if: onList('l', seen) + ' AND l.intent_in = ANY(:ids::bigint[])', given: { ids } }, 'l.id, l.intent_in, l.value', 'l.id') : []).map(l => [N(l.intent_in), { id: N(l.id), mark: l.value }]));
     const shut = new Map(shutAt && ids.length ? (await mench.links(q, { if: onList('l', shutAt) + ' AND l.intent_in = ANY(:ids::bigint[])', given: { ids } }, 'l.id, l.intent_in, l.value', 'l.id')).map(l => [N(l.intent_in), { id: N(l.id), why: String(l.value || '').slice(11) }]) : []), stamp = new Date(day * DAY).toISOString().slice(0, 10);
     // (one an AI model put there, since what a program reads of its page does not bear on it, stays there until the rule is written anew: read again, it would say the same and cost the same)
     const opened = async (r, is) => { const s = shut.get(r.id); if (is && s && !(s.why && s.id > r.version)) await mench.takeBack(q, site.id, me.id, [s.id]); else if (!is && shutAt && !s) await mench.write(q, site.id, me.id, LISTED, { intent_in: r.id, entity_out: shutAt, value: stamp }); };
