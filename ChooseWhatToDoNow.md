@@ -330,7 +330,7 @@ A name is only a label. Mench keeps every reference by number, so when an entity
 
 ### Decide who reads what, and who may do what
 
-An intent is open to everyone until its writer says otherwise. What comes from an intent, a reply, an answer or a new version of it, is read by whoever may read the intent, until its writer says otherwise. An entity is always open: its name, its picture and what it is. Only a photo or a video goes with the intents that show it.
+An intent is open to everyone until its writer says otherwise. What comes from an intent, a reply, an answer or a new version of it, is read by whoever may read the intent, until its writer says otherwise. Limit an intent later, and what AI models answered to it is limited with it. An entity is always open: its name, its picture and what it is. Only a photo or a video goes with the intents that show it.
 
 [@WhoMayReadIt](https://s3foundation.s3.us-west-2.amazonaws.com/m/2ac6eed1770f3f12d21c7a37f4c56fda4185e266714e8b069d792b67360107c7.mp4)
 
@@ -379,7 +379,7 @@ Your email and your phone number are shown to you and to the site's administrato
 
 #### Know who may change what
 
-You change what you wrote, and an entity you made. Administrators are named on Mench, not in a setting: they hold the Superpower of Ideation, and lose its rights the moment it is taken back. A loop, an AI agent and a key may do no more than the member they act for. What only some members may do, such as merging two entities, is a key action: an administrator can give one of them to a member by itself, and Superpowers shows them all with who may take each. Removing asks twice.
+You change what you wrote, and an entity you made. Where somebody else may change an intent of yours, Messages tells you that they changed, archived or removed it. Administrators are named on Mench, not in a setting: they hold the Superpower of Ideation, and lose its rights the moment it is taken back. A loop, an AI agent and a key may do no more than the member they act for. What only some members may do, such as merging two entities, is a key action: an administrator can give one of them to a member by itself, and Superpowers shows them all with who may take each. Removing asks twice.
 
 #KnowWhoMayChangeWhat @SuperpowerOfIdeation @Superpowers
 
@@ -673,7 +673,7 @@ Most AI lives in private chats: one person, one model, one window. On Mench an A
 
 #### Name who answers
 
-Reference a model on a line of its own, and its newest version answers. Reference one version, and that one does, or, once its maker has shut it down, the one that took its place. The answer is a reply, written by the exact version, with an intent for each of its ideas. Some of these are models, and some choose for you or ask many at once. An intent that asks many says first what that should cost, and waits for your yes.
+Reference a model on a line of its own, and its newest version answers. Reference one version, and that one does, or, once its maker has shut it down, the one that took its place. The answer is a reply, written by the exact version, with an intent for each of its ideas. Change your intent, and only the AI models you add are asked: one that answered these very words before is not asked, or paid, a second time. Whoever may change your intent can name one there too, with a key of their own. Some of these are models, and some choose for you or ask many at once. An intent that asks many says first what that should cost, and waits for your yes.
 
 @AIModels:
 

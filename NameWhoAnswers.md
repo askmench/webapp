@@ -1,6 +1,6 @@
 # Name who answers
 
-Reference a model on a line of its own, and its newest version answers. Reference one version, and that one does, or, once its maker has shut it down, the one that took its place. The answer is a reply, written by the exact version, with an intent for each of its ideas. Some of these are models, and some choose for you or ask many at once. An intent that asks many says first what that should cost, and waits for your yes.
+Reference a model on a line of its own, and its newest version answers. Reference one version, and that one does, or, once its maker has shut it down, the one that took its place. The answer is a reply, written by the exact version, with an intent for each of its ideas. Change your intent, and only the AI models you add are asked: one that answered these very words before is not asked, or paid, a second time. Whoever may change your intent can name one there too, with a key of their own. Some of these are models, and some choose for you or ask many at once. An intent that asks many says first what that should cost, and waits for your yes.
 
 @AIModels:
 

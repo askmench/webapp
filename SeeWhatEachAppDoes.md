@@ -53,7 +53,7 @@ Search finds people, places, apps and intents while you type.
 
 Messages holds one conversation for each person, group, AI model, agent, project and guest you have to do with: what was said and what was done, in the order it happened.
 
-- What somebody did stands where you talk with them: a task they gave you, a reply, a mention, a payment, a wish to join a project you run. Once you read it, it stays. What was taken back since says so.
+- What somebody did stands where you talk with them: a task they gave you, a reply, a mention, a payment, a wish to join a project you run, a change to an intent of yours. Once you read it, it stays. What was taken back since says so.
 - A lock beside a message or an action says who can read it. An eye says who looked at it, and when.
 - What you write in a conversation is read by whoever is in it. What you write to one person you share a project with is read by whoever runs that project too: the line over the box says who. What everyone can read is answered on its own page.
 - Every project of yours is a group. What you write there is read by whoever is in it and in the projects under it, and it waits for each of them until they have seen it, or, if it names them, until they answer.
