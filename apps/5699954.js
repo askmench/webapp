@@ -348,7 +348,7 @@ module.exports = ({ q, pool, pms, pub, ours = null, beside = {}, clock = async (
         }
         if (n) log('[acts] ' + n + (n === 1 ? ' proposal is' : ' proposals are') + ' kept for member ' + me.id + ' on intent ' + answer.id + ', by entity ' + by.id);
         for (const i of soon) await decide(me, { intent: answer.id, n: i, approve: true, site, itself: N(agent ? agent.id : by.id) }).catch(e => log('[acts] what was to be done at once on intent ' + answer.id + ' was not: ' + kindOf(e)));
-        return n;
+        return n - soon.length;      // how many of them wait for a yes
       }
     };
   }

@@ -1285,6 +1285,9 @@ button.pmschip { cursor: pointer; }
 .ask .af pre { margin: 4px 0 0; padding: 8px 10px; max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-family: var(--mono); font-size: 12px; line-height: 1.5; white-space: pre; }
 .ask .af pre .add { color: var(--green); }
 .ask .af pre .del { color: var(--red); }
+.ask .awl { list-style: none; margin: 4px 0 0; padding: 10px 12px; max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.5; }
+.ask .awl li { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ask .awl .del { color: var(--muted); text-decoration: line-through; }
 .ask .abtn { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
 @media (prefers-reduced-motion: reduce) { .poll .pch .pbar { transition: none; } }

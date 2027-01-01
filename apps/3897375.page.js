@@ -177,9 +177,9 @@
     const wsAway = new Set(r.spaces.filter(w => w.archived).map(w => w.handle.toLowerCase())), away = t => !!t.archived || (!!t.space && wsAway.has(t.space.handle.toLowerCase()));
     // My Tasks, which the app opens on, DONE and Archived hold the tasks given to the reader; a space holds all of its own. Archived also holds what
     // the reader archived, whoever it is given to, so that it can be brought back from there
-    const mineOnly = t => ws ? true : !!t.forMe, putAway = t => ws ? true : !!(t.forMe || t.archivedMine);
+    const mineOnly = t => ws ? true : !!(t.forMe || t.aided), putAway = t => ws ? true : !!(t.forMe || t.aided || t.archivedMine);      // (aided: one an agent does for the reader)
     const live = r.tasks.filter(t => !away(t) && mineOnly(t)), stored = r.tasks.filter(t => away(t) && putAway(t));
-    const liveAll = r.tasks.filter(t => !away(t)), storedAll = r.tasks.filter(away), myLive = liveAll.filter(t => t.forMe), myStored = storedAll.filter(t => t.forMe || t.archivedMine);
+    const liveAll = r.tasks.filter(t => !away(t)), storedAll = r.tasks.filter(away), myLive = liveAll.filter(t => t.forMe || t.aided), myStored = storedAll.filter(t => t.forMe || t.aided || t.archivedMine);
     // Unassigned: the open tasks nobody has taken, that the reader could take or give to someone
     const waiting = liveAll.filter(t => t.unassigned && (t.pick || t.give) && !taskClosed(t)), freeName = W('UnassignedTasks') || Tx('SayUnassigned', "Unassigned");
     // and under what the reader has to do stands what they could take. Whoever may give it to anybody has the list Unassigned for that

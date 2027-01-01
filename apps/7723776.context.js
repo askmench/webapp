@@ -71,7 +71,7 @@ const MOST = require('../numbers')({ tree: 'IntentsToldOfATree', treeChars: 'Cha
   scan: 'IntentsLookedThroughOfAnEntity', entities: 'EntitiesToldOfAnIntent', beside: 'EntitiesToldBesideThem', card: 'CharactersAboutAnEntity',
   value: 'CharactersInAField', matched: 'CharactersInAFieldThatFits', fields: 'FieldsToldOfAnEntity', under: 'EntitiesToldUnderAnEntity',
   line: 'CharactersAboutEachOfThem', kin: 'EntitiesToldAboveAnEntity', each: 'CharactersToldOfAnIntentOfAnEntity',
-  short: 'CharactersToldOfAnIntentInShort', answers: 'EarlierAnswersTold', small: 'CharactersOfAnAgentToldWhole', titles: 'TitlesToldOfAnAgent' });
+  short: 'CharactersToldOfAnIntentInShort', answers: 'EarlierAnswersTold', small: 'CharactersOfAnAgentToldWhole', titles: 'TitlesToldOfAnAgent', came: 'CharactersToldOfWhatCameOfATask' });
 
 const oneLine = (t, n) => { const s = String(t ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + ' …' : s; };
 const cut = (t, n) => (t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + ' …' : t);
@@ -108,7 +108,7 @@ const near = (want, name, value) => { const met = t => [...naming.keysOf(t)].fil
      aside()                    the values of the other lines that bring nothing: that an update of the site changed an entity (apps/6287.updates.js)
      quiet(), says              what an answer says of itself: those entities, and the values of the line that names who asked (apps/7723776.conversation.js, own) */
 module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async () => new Map(), isFile = async () => new Set(), values = async () => [], imported = () => false, broughtIn = async () => () => 'false', titles = async () => {}, chosen = async () => [], seen: MAY_SEE = () => 'TRUE',
-  hidden = async () => new Set(), quiet = async () => new Set(), privates = async () => new Set(), plans = async () => [], rules = null, taken = async () => [], says = new Set(), aside = () => [], log = () => {} }) => {      // privates: the fields that hold private values. What one says of an entity is no place that entity stands under
+  hidden = async () => new Set(), quiet = async () => new Set(), privates = async () => new Set(), plans = async () => [], rules = null, taken = async () => [], works = async () => new Map(), says = new Set(), aside = () => [], log = () => {} }) => {      // privates: the fields that hold private values. What one says of an entity is no place that entity stands under
   // What Mench says of context, read from memory: { about, kept: the types of link, ends: [[a list, its steps, does a value count]], rooms, depths: how far, as Mench names the choices }
   const known = () => made('what Mench says of context', async () => {
     const at = await idsOf(q, [...Object.values(BORN), ...DEPTHS]), id = h => N(at[h.toLowerCase()]) || 0;
@@ -174,12 +174,18 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
     const names = await pub.lookup(q, [...out.values()], []); for (const [id, b] of out) out.set(id, pub.named(b, names).trim());
     return out;
   }
+  // How each of these stands that is a task, and what was last said beneath it where whoever reads the answer may read that: Map(id → lines) (apps/3897375.agents.js)
+  async function standing(ids, me, them) {
+    const stands = await works(ids).catch(e => { log('how the tasks of a tree stand was not read: ' + e.message); return new Map(); }), last = [...stands.values()].map(x => N(x.last)).filter(Boolean); if (!stands.size) return stands;
+    const rows = new Map((last.length ? await mench.intents(q, { with: { u: 'entity_creator' }, id: last, body: mench.SOME }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator, p.version, u.handle') : []).map(r => [N(r.id), r])), said = rows.size ? await wordsOf({ rows, may: new Set((await readers.tells(them, last)).values()) }, me, true) : new Map();
+    return new Map([...stands].map(([id, x]) => [id, [x.line, ...(said.get(N(x.last)) ? [Sx('SayLastSaidBeneathItBy3x3n', "Last said beneath it, by @{}: {}", rows.get(N(x.last)).handle, oneLine(said.get(N(x.last)).replace(/([^\s.!?:])[ \t]*\n+/g, '$1. '), MOST.came))] : [])]]));
+  }
   /* The tree an intent starts, as its reader sees it: { text, files, ids, intents, levels }. Every intent it leads on to and every one those lead on to,
      numbered by its place, with its words as written (its references are part of what they say). `leads`: a draft has no links yet, so what its words lead to is handed in */
   async function tree(me, p, them) {
     const top = Array.isArray(p.leads) ? p.leads.map(N) : (await mench.links(q, { intent_in: N(p.id), entity_type: NEXT, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_out AS id', listOrder.LEADS('l'))).map(r => N(r.id));
     const d = await down(top, them, { not: [N(p.id)] }); if (!d.rows.size) return { text: '', files: [], ids: [], intents: 0, levels: 0 };
-    const words = await wordsOf(d, me), shows = await files([...words.keys()]), lines = [], all = [], ids = [], placed = new Map(); let left = MOST.treeChars, short = 0, levels = 0;
+    const words = await wordsOf(d, me), shows = await files([...words.keys()]), stands = await standing([...words.keys()], me, them), lines = [], all = [], ids = [], placed = new Map(); let left = MOST.treeChars, short = 0, levels = 0;
     const walk = (id, place, depth) => {
       const r = d.rows.get(id), pad = '  '.repeat(depth); if (!r) return; levels = Math.max(levels, depth + 1);
       if (placed.has(id)) return lines.push(pad + place + ' #' + r.hashtag + ': ' + skill.line('SayWhatAnAICannotSee', 'intent met again', { place: placed.get(id) }));
@@ -189,7 +195,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
         ids.push(id);
         const w = words.get(id), take = left > 0 ? w.slice(0, Math.min(MOST.treeEach, left)) : titleOf(w).slice(0, 160), pics = shows.get(id) || []; if (take.length < w.length) short++; left -= take.length;
         for (const f of pics) if (all.length < MOST.treeFiles && !all.some(x => x.handle === f.handle)) all.push(f);
-        lines.push(pad + place + ' ' + Sx('SayBy532v', "#{} by @{}", r.hashtag, r.handle) + ':', ...take.split('\n').map(l => pad + '  ' + l), ...(pics.length ? [pad + '  ' + skill.line('SayWhatAnAICannotSee', 'intent shows', { files: pics.map(f => '@' + f.handle).join(', ') })] : []));
+        lines.push(pad + place + ' ' + Sx('SayBy532v', "#{} by @{}", r.hashtag, r.handle) + ':', ...take.split('\n').map(l => pad + '  ' + l), ...(stands.get(id) || []).map(l => pad + '  ' + l), ...(pics.length ? [pad + '  ' + skill.line('SayWhatAnAICannotSee', 'intent shows', { files: pics.map(f => '@' + f.handle).join(', ') })] : []));
       }
       (d.kids.get(id) || []).forEach((k, i) => walk(k, place + '.' + (i + 1), depth + 1));
     };

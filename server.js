@@ -536,6 +536,8 @@ async function memberAs(id) {
   const [u] = await mench.entities(q, { id }, 'id, handle, name, cover');
   return u && await byLink.stands(u.id) ? { id: Number(u.id), handle: u.handle, name: u.name, cover: u.cover || '', admin: ADMINS.has(Number(u.id)) } : null;
 }
+// The handles these entities go by today, by the ones they were born with: { born in small letters: handle }
+const namesNow = async (...borns) => { const at = await born.idsOf(q, borns), rows = await mench.entities(q, { id: Object.values(at).map(Number).filter(Boolean) }, 'id, handle'); return Object.fromEntries(Object.entries(at).map(([b, id]) => [b.toLowerCase(), (rows.find(u => Number(u.id) === Number(id)) || {}).handle])); };
 /* What the server does by itself in a member's name: `work` is handed the site it is done on and the member as a request of theirs
    would have them, and whatever it reads meanwhile it reads as them (readFor). Else an intent kept to a space would read as closed to
    the loop of the very member who wrote it. Gives what `work` gives, or null for no such member. */
@@ -1951,8 +1953,8 @@ const acts = require('./apps/5699954')({ q, pool, pms, pub, claim: claims, clock
       skills: async (me, site, { words, app }) => { const at = app ? Number((await mench.entities(q, { named: app }, 'id'))[0]?.id) || 0 : 0, r = await skills.some({ words, of: app ? [at] : null }); return r.rows.map(s => ({ tag: s.tag, name: s.name, about: [s.when, s.how].filter(Boolean).join(' '), app: s.apps[0] })); },
       agents: me => ai.agents.shelf(me) }),
     ...require('./apps/5699954.doing')({ q, Say: pub.Say, Refuse: pub.Refuse, tasks: { list: (...a) => tasks.list(...a) },
-      names: async (...borns) => { const at = await born.idsOf(q, borns), rows = await mench.entities(q, { id: Object.values(at).map(Number).filter(Boolean) }, 'id, handle'); return Object.fromEntries(Object.entries(at).map(([b, id]) => [b.toLowerCase(), (rows.find(u => Number(u.id) === Number(id)) || {}).handle])); },
-      doors: { task: (...a) => tasks.create(...a), state: (...a) => tasks.setState(...a), assign: (...a) => tasks.assign(...a), edit: (...a) => tasks.edit(...a), comment: (...a) => tasks.comment(...a), message: (...a) => sendMessage(...a), lead: (...a) => leads.act(...a), report: (site, me, w) => saidApps.report(site, me, w.what, { home: w.home, words: w.words, later: w.later }), publish: (...a) => writeIntent(...a) }, homes: { of: me => homes.of(me) } })] }) });      // what an AI model may look up on Mench itself, as its member, and what it may propose there
+      names: (...a) => namesNow(...a), agents: { named: (me, words) => ai.agents.named(me, words) },
+      doors: { task: (...a) => tasks.create(...a), state: (...a) => tasks.setState(...a), assign: (...a) => tasks.assign(...a), edit: (...a) => tasks.edit(...a), comment: (...a) => tasks.comment(...a), message: (...a) => sendMessage(...a), lead: (...a) => leads.act(...a), report: (site, me, w) => saidApps.report(site, me, w.what, { home: w.home, words: w.words, later: w.later }), publish: (...a) => writeIntent(...a), work: (...a) => agentTasks.start(...a), goal: (...a) => goals.act(...a), adopt: (...a) => ai.agents.act(...a), take: (...a) => skills.take(...a) }, homes: { of: me => homes.of(me) } })] }) });      // what an AI model may look up on Mench itself, as its member, and what it may propose there
 // This site as an agent other agents call, by the A2A protocol: a message is an intent written as the member whose key came with it,
 // and its task is that intent (apps/5707369.a2a.js).
 const a2a = a2aOf({ q, pub, idsOf: born.idsOf, log: m => console.log(m) });
@@ -2109,7 +2111,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
 // what a person or a project took on of what others share (apps/7704290.taken.js)
 const taken = require('./apps/7704290.taken')({ q, born, ours: () => byWhom() });
 const rules = require('./apps/10430366')({ q, pub, born, taken: who => taken.of(who), ours: () => byWhom(), tells: (them, ids) => readers.tells(them, ids) });
-const context = require('./apps/7723776.context')({ q, pub, taken: who => taken.of(who), idsOf: born.idsOf, readers, LIMITS, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids), isFile: async ids => new Set((await filesAmong(ids)).keys()), values: valuesFor, imported: h => IMPORTED.test(h), broughtIn: async () => { await privateFields(); return BROUGHT_IN; }, titles: (rows, me) => importedNames(rows, me), chosen: id => pms.engine.chosen(id),
+const context = require('./apps/7723776.context')({ q, pub, taken: who => taken.of(who), works: ids => agentTasks.told(ids), idsOf: born.idsOf, readers, LIMITS, bodies: (rows, me) => bodiesFor(rows, me), files: ids => filesOn(ids), isFile: async ids => new Set((await filesAmong(ids)).keys()), values: valuesFor, imported: h => IMPORTED.test(h), broughtIn: async () => { await privateFields(); return BROUGHT_IN; }, titles: (rows, me) => importedNames(rows, me), chosen: id => pms.engine.chosen(id),
   plans: async (id, at) => [...(spaces.held().byId.has(Number(id)) ? await canvas.told(id, at.tells) : []), ...await goals.told(id, at)], rules,
   seen: FILE_SEEN, hidden: me => social.hidden(me), privates: () => listedPrivate(), quiet: () => ai.quietOfAnswers(), says: require('./apps/3895805.tally').SAYS, aside: () => updates.LINE.all(), log: line => console.log('[context] ' + line) });
 // What guides an AI model where an entity is concerned: its goals, rules, skills and loops, for its page and for that of an agent (apps/7723776.guides.js)
@@ -2153,6 +2155,7 @@ const sets = require('./apps/7931624')({ q, made, works: {
   BringThePayrollUpToDate: { needs: ['site', 'me', 'done'], does: x => payroll.follows(x.site, x.me, Number(x.done.id)) },      // (waited for: what a payroll paid is finished by the time it says that it was paid)
   EmailWhoMayErase: { needs: ['waits'], does: x => erasing.emailWhoMay(x.waits) },
   MakeTheNextTask: { needs: ['site', 'done', 'closed'], does: x => tasks.again(x) },      // (waited for: whoever finished it is told when it comes again)
+  HaveItsAgentGoOn: { needs: ['done', 'closed'], does: x => { agentTasks.goOn(x.done.id).catch(e => console.error('[tasks] what comes after task ' + x.done.id + ' was not begun: ' + quiet(e))); } },      // (never waited for)
   WelcomeWhoComesIn: { needs: ['site', 'me'], does: x => greet.come(x.site, x.me) },
   TellWhoHasIt: { needs: ['site', 'me', 'task', 'head', 'words'], does: x => { freeTasks.changed(x).catch(e => console.error('[tasks] nobody was told that task ' + x.task.id + ' changed: ' + quiet(e))); } },      // (never waited for)
   TellWhoCouldTakeIt: { needs: ['me', 'task'], does: x => { freeTasks.stepped(x.me, x.task).catch(e => console.error('[tasks] nobody was told that task ' + x.task + ' is free: ' + quiet(e))); } }      // (never waited for)
@@ -2168,6 +2171,7 @@ const ai = require('./apps/3467924')({ pool, q, keys, made, claims, pub, things,
   // a picture an AI made: kept like a member's, and written as a file entity by the AI version that made it
   keepFile: async (site, by, bytes, sealed) => { if (sealed) await keys(); const kept = await media.takeBytes(bytes, 'https://' + site.host + await pathOf('Media'), sealed ? { name: sha => siteKey.fileName(keyring, sha), key: name => siteKey.fileKey(keyring, name) } : null), as = await fileEntity(site, { id: by.id }, kept); beat.at = 0; return { ...as, url: kept.url, kind: kept.kind }; },
   leadsFound: { told: (...a) => leads.found.told(...a), keep: (...a) => leads.found.keep(...a) },      // whom an answer found, for whoever asked (apps/5699101.found.js)
+  handed: { waits: (...a) => agentTasks.waits(...a), of: (...a) => agentTasks.of(...a), answered: (...a) => agentTasks.answered(...a) },      // the tasks given to agents (apps/3897375.agents.js)
   lawFound: { told: (...a) => lawFound.told(...a), keep: (...a) => lawFound.keep(...a) },      // what an answer found that changed in the law (apps/9347229.found.js)
   filesAmong: ids => filesAmong(ids),                         // which of these entities are files, for an intent still being written
   filesOf: async id => (await filesOn([id])).get(Number(id)) || [],      // the photos and videos an intent shows, in the order it references them
@@ -2319,8 +2323,12 @@ const tasksWith = other => require('./apps/3897375')({ pool, q, pub, LIMITS, OPE
   comes: (me, refs, day) => homes.comes(me, refs, day),      // who comes next to that home
   called: (me, rows) => calledFor(me, rows),      // what that home is called to them
   as: (...a) => inNameOf(...a),               // the next of a task that repeats is written as whoever wrote the task
+  agents: { among: (...a) => ai.agents.among(...a), named: async (me, handles) => { const want = new Set(handles.map(h => String(h).replace(/^@/, '').toLowerCase())); return (await ai.agents.usable(me)).filter(a => want.has(a.handle.toLowerCase())); }, near: me => ai.agents.close(me) },      // whom a task can be given to besides people
   ...other });      // (other: what a trial of it is handed instead)
 const tasks = tasksWith({});
+// A task given to an agent is begun by it in its time, and finished once it says so (apps/3897375.agents.js)
+const agentTasks = require('./apps/3897375.agents')({ q, tasks, among: (...a) => ai.agents.among(...a), every: () => ai.agents.every(), ask: (...a) => ai.wake(...a), as: (...a) => inNameOf(...a), after: (...a) => sets.after(...a), publish: (...a) => writeIntent(...a), loopText: require('./apps/5699954.doing').loopText, names: (...a) => namesNow(...a),
+  waiting: async (me, answer) => { const all = (await acts.asked(me, [answer])).get(answer) || []; return { waits: all.filter(a => a.state === 'waiting').length, done: all.filter(a => a.state === 'done').length }; }, log: line => console.log('[tasks] ' + line) });
 // A task nobody has: everybody in its space is told by the agent of their site, as somebody leaves it and when it starts soon. One that changed by itself: whoever has it is told (apps/3897375.free.js)
 const freeTasks = require('./apps/3897375.free')({ q, pool, idsOf: born.idsOf, tasks, agentOn: site => greet.on(site), siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s && hostsOf(s)[0] ? siteFor({ headers: { host: hostsOf(s)[0] } }) : null; },
   email: (id, m) => writeTo(id, m), tell: (id, what) => phone.tell(id, what), called: (me, rows) => calledFor(me, rows), as: (id, work) => reader.run({ me: { id, admin: false } }, work), at: async tag => await pathOf('tasks') + (tag ? '/' + tag : ''), log: line => console.log('[tasks] ' + line) });
@@ -2825,6 +2833,7 @@ const jobs = jobsOf({ log: line => console.log(line), claims, as: (app, work) =>
 jobs.add({ key: 'JobLoops', app: 'Loops', run: () => loopsDue() });                                  // loops run when their minute comes; each run is claimed on its own
 jobs.add({ key: 'JobAIBatches', app: 'AllAIAgents', single: true, run: () => batchesDue() });                   // a batch is answered when it comes back, by one server
 jobs.add({ key: 'JobAgentTasks', app: 'AllAIAgents', single: true, run: () => agentsDue() });                   // an agent's task is answered when it ends, by one server
+jobs.add({ key: 'JobTasksOfAgents', app: 'tasks', single: true, run: () => agentTasks.due() });                      // a task given to an agent whose day has come, or that a server left as it stopped, is begun (apps/3897375.agents.js)
 jobs.add({ key: 'JobAnswersAgain', app: 'AllAIAgents', single: true, run: () => answersDue() });                      // an answer a restart cut off is asked once more, by one server
 jobs.add({ key: 'JobConnections', kept: 'Connectors', paced: ms => pms.pace(ms), reads: async () => { const h = await pms.health();                             // Connectors keeps its own clock: how it stands is read from it
   return { every: h.every || 0, turned: h.looked || 0, busy: h.running > 0, said: (h.connections === 1 ? Sx('Say1Connection6h2b', "1 {connection}") : Sx('SayConnections8lre', "{} {connections}", h.connections)) + (h.running ? Sx('SayImportsUnderWay4bzf', ", {} imports under way", h.running) : ''),
@@ -3319,7 +3328,7 @@ const DOORS = new Map(Object.entries({
     payroll: (site, me, body) => payroll.act(site, me, body),
     // an administrator's own
     superpowers: (site, me, body) => openTo.set(site, me, body),          // whom something is open to, changed (apps/10957.js)
-    'pms/act': (site, me, body) => acts.decide(me, { intent: Number(body.intent), n: Number(body.n), approve: body.approve === true, site }),
+    'pms/act': async (site, me, body) => { const did = await acts.decide(me, { intent: Number(body.intent), n: Number(body.n), approve: body.approve === true, site }); await agentTasks.decided(site, me, Number(body.intent)).catch(e => console.error('[tasks] what a yes means for a task was not written: ' + quiet(e))); return did; },
     'pms/try': (site, me, body) => pms.tryKeys(site, me, body), 'pms/take': (site, me, body, x) => pms.takeOver(site, me, { ...body, origin: cameAt(x.req) }),      // keys tried as they are pasted; and a connection nobody keeps, taken over
     'pms/serve': async (site, me, body) => { const done = await uses.set(body.every ? HOME : site, me, { connection: body.connection, on: body.on !== false, from: body.from }); textsFrom.clear(); await readFileStore('as an administrator said').catch(() => {}); return done; },      // the site uses a connection for its own texts, email and files: held from now, not a minute from now
     'allmodels/key': async (site, me, body) => { const done = await models.connect(site, me, body); if (done.ok && !body.remove) models.collect(site, me).catch(e => console.error('[models] ' + quiet(e))); return done; }, 'allmodels/read': modelsAgain,
