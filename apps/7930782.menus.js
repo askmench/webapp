@@ -8,7 +8,7 @@ module.exports = {
   PayoutCards: { _: 'names tips', most: 'PayoutCardsMostUnpaid', highest: 'PayoutCardsHighestBalance', days: 'PayoutCardsDaysSinceCheckIn', soon: 'PayoutCardsDaysAhead', course: 'PayoutCardsOverTime', ahead: 'PayoutCardsReservationsAhead' },
   PayoutDaysBack: { _: 'names values' },
   // the views of the app
-  ReconcileViews: { payouts: 'ReconcileViewPayouts', open: 'ReconcileViewOpen', done: 'ReconcileViewDone', transactions: 'ReconcileViewTransactions', accounts: 'ReconcileViewAccounts' },
+  ReconcileViews: { _: 'names', payouts: 'ReconcileViewPayouts', open: 'ReconcileViewOpen', done: 'ReconcileViewDone', transactions: 'ReconcileViewTransactions', accounts: 'ReconcileViewAccounts' },
   // what ties a transaction to a reservation: the value of the link between the two names one of these
   ReconciledBy: { _: 'names', code: 'ReconciledByCode', amount: 'ReconciledByAmount', together: 'ReconciledTogether', parts: 'ReconciledInParts', hand: 'ReconciledByHand', short: 'ReconciledShort', apart: 'ReconciledApart' },
   TransactionStates: { _: 'names', open: 'TransactionStateOpen', part: 'TransactionStatePart', done: 'TransactionStateDone', aside: 'TransactionStateAside' },

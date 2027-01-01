@@ -210,3 +210,7 @@
     late('rnBox', 'stay', b.h);      // what is still to come of it (apps/7930782.page.owed.js)
     dlgApp('Reservations');      // its app's window, wherever it was opened from (a search result, another window)
   }
+  // as a spreadsheet: every reservation that fits what the list is narrowed to (page/astable.js)
+  asTable.reservations = () => { const of = k => menuSay('ReservationsFilters', k), price = k => [menuSay('ReservationsPriceOf', k), b => ({ v: b[k], cur: b.cur })];
+    return !pf.r.rows.length ? [] : [{ name: W('Reservations'), rows: say => late('everyLine', skip => '/api/reservations?' + pfResQuery() + '&skip=' + skip, say), cols: [[menuSay('NewReservationReview', 'guest'), b => b.guest], [Tx('SayCode', "Code"), b => b.code], [of('in'), b => ({ day: b.in })], [of('out'), b => ({ day: b.out })], [of('nights'), b => b.nights], [of('guests'), b => b.guests],
+      [of('listing'), b => b.listing && b.listing.t], [Tx('SayMultiUnit5nk1', "{Multi-unit}"), b => b.listing && b.listing.parent], [of('channel'), b => b.ch], [of('status'), b => b.status], [of('booked'), b => ({ at: b.booked })], price('total'), price('night'), price('payout')] }]; };

@@ -259,3 +259,7 @@
   }
 
   views.tasks = tasksView; holds.push(() => !!(tk.menu || tk.pop || $('tadd')));      // (with a menu of a task open, or the window of a new one, the page is not drawn again under it)
+  // as a spreadsheet: every task the page lists, in its order (page/astable.js)
+  asTable.tasks = () => { const tags = [...new Set([...document.querySelectorAll('#main [data-task]')].map(x => x.dataset.task))], list = tk.data ? tags.map(h => tk.data.tasks.find(t => t.hashtag === h)).filter(Boolean) : [], of = k => menuSay('TasksSelected', k);
+    return !list.length ? [] : [{ name: W('tasks'), rows: async () => list, cols: [[Tx('SayTask', "{Task}"), t => t.title || '#' + t.hashtag], [of('state'), t => menuSay('TaskStatus', t.state)], [Tx('SayStart', "Start"), t => t.start ? (t.start.length > 10 ? { at: t.start.replace(' ', 'T') } : { day: t.start }) : ''], [of('due'), t => t.due ? (t.due.length > 10 ? { at: t.due.replace(' ', 'T') } : { day: t.due }) : ''], [of('people'), t => (t.people || []).map(p => p.name || p.handle)], [of('space'), t => t.space && t.space.name],
+      [Tx('SayStepsDone', "{Steps} done"), t => t.steps ? t.steps[0] + '/' + t.steps[1] : ''], [Tx('SayAStepOf', "{A step} of"), t => t.under && (t.under.title || '#' + t.under.hashtag)]] }]; };

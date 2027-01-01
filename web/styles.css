@@ -335,6 +335,8 @@ body.lit .tabstrip { border-left-color: rgba(255, 255, 255, .16); }
 .head h1 > .btn, .head h1 > .btns { margin-left: auto; }
 .head h1 > .btn ~ .btn { margin-left: -8px; }      /* the second one beside the first */
 .head .btns { display: inline-flex; gap: 8px; }
+.head h1 > .astable { display: inline-flex; align-items: center; gap: 7px; flex: none; min-height: 30px; margin-block: -3px; }      /* its table as a spreadsheet (page/astable.js): on a phone its picture alone */
+@media (max-width: 690px) { .head h1 > .astable { width: 32px; padding: 0; justify-content: center; } .head h1 > .astable > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 .btn.small { min-height: 32px; padding: 0 14px; font-size: 14px; }
 .ta { position: relative; }
 .sug { position: absolute; left: 0; right: 0; top: 100%; z-index: 8; margin: 2px 0 0; padding: 4px; list-style: none; max-height: 330px; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .16); }

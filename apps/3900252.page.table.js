@@ -15,8 +15,7 @@
   };
   const rvHands = x => [...new Map((x.cleaned || []).flatMap(c => c.by).map(u => [u.h, u])).values()];
   const rvCell = (k, x) => rvSay[k] ? rvSay[k](x) : x.sub && x.sub[k] !== undefined ? rtScore(x.sub[k]) : rvNone;
-  const rvStamp = t => { if (!t) return ''; const d = new Date(t); return dayOf(d) + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
-  const rvPlain = { came: x => rvStamp(x.came), wrote: x => rvStamp(x.wrote), listing: x => (x.listing || {}).t, code: x => (x.reservation || {}).code, rating: x => x.rating, words: x => x.words, channel: x => x.channel, guest: x => x.guest, why: x => x.reasons.map(z => z.feel > 0 ? Tx('SayPraised3alh', "Praised: {}", z.name) : Tx('SayLacking88w3', "Lacking: {}", z.name)).join('; '), ticked: x => (x.ticked || []).map(t => t.feel > 0 ? Tx('SayLiked2vb3', "Liked: {}", t.name) : Tx('SayDisliked0tm9', "Disliked: {}", t.name)).join('; '), cleaned: x => rtNames(rvHands(x)), task: x => x.tasks.map(t => t.title).join('; ') };
+  const rvPlain = { came: x => ({ at: x.came }), wrote: x => ({ at: x.wrote }), listing: x => (x.listing || {}).t, code: x => (x.reservation || {}).code, rating: x => x.rating, words: x => x.words, channel: x => x.channel, guest: x => x.guest, why: x => x.reasons.map(z => z.feel > 0 ? Tx('SayPraised3alh', "Praised: {}", z.name) : Tx('SayLacking88w3', "Lacking: {}", z.name)).join('; '), ticked: x => (x.ticked || []).map(t => t.feel > 0 ? Tx('SayLiked2vb3', "Liked: {}", t.name) : Tx('SayDisliked0tm9', "Disliked: {}", t.name)).join('; '), cleaned: x => rtNames(rvHands(x)), task: x => x.tasks.map(t => t.title).join('; ') };
   function rvRow(x) {
     const cols = rvCols(), line = !x.counts && !rt.lined ? '<tr class="rtline"><td colspan="' + (cols.length + 1) + '">' + Hx('SayUpToHereTheLatestRatingsTheyMakeUpYourRating4h2z', "Up to here, the latest {} {ratings}: they make up your {rating}. From here down, {a rating} no longer counts toward it.", n(rt.size)) + '</td></tr>' : ''; if (!x.counts) rt.lined = true;
     const what = x.counts ? Tx('SayNumberByWhenItWasReceivedItCountsTowardYourR44x4', "Number {} by when it was received. It counts toward your {rating}", n(x.rank)) : Tx('SayNumberByWhenItWasReceivedItNoLongerCountsTow2rnp', "Number {} by when it was received. It no longer counts toward your {rating}", n(x.rank));
@@ -55,14 +54,10 @@
     const list = f.getAll('col'); if (!list.length) return Tx('SayLeaveAtLeastOneColumn4o86', "Leave at least one column.");
     $('dlg').close(); keepSoon('columns', list.join() === RV_FIRST.join() ? [] : list, 0, true); if (rt.data && rt.data.tab === 'ratings') { const y = window.scrollY; await render(); window.scrollTo(0, y); }
   };
-  // one cell of the file: what begins like a formula is kept from being one, and a number stays a number
-  const rvInFile = v => { const s = String(v ?? ''); return '"' + (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s) ? "'" : '') + s.replace(/"/g, '""') + '"'; };
-  // The reviews that fit, all of them and not only the ones read so far, as a file any spreadsheet opens
+  // The reviews that fit, all of them and not only the ones read so far, with the columns that are shown, as a spreadsheet (apps/13790.page.file.js)
   async function rvFile(b) {
-    b.disabled = true; const r = await ask(rtAsk({ all: '1', skip: '' })); b.disabled = false; if (!r || !r.rows) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    const cols = rvCols(), line = list => list.map(rvInFile).join(',');
-    const text = '\ufeff' + [line(['#', ...cols.map(e => e.name)]), ...r.rows.map(x => line([x.rank, ...cols.map(e => rvPlain[e.key] ? rvPlain[e.key](x) : (x.sub || {})[e.key])]))].join('\r\n'), a = document.createElement('a'), u = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
-    a.href = u; a.download = W('Channels').replace(/[\\/:*?"<>|]/g, '') + ' ' + dayOf(new Date()) + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+    b.disabled = true; const r = await ask(rtAsk({ all: '1', skip: '' })), cols = rvCols(); b.disabled = false; if (!r || !r.rows) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
+    await late('sfSave', W('Channels'), [{ name: W('Channels'), cols: ['#', ...cols.map(e => e.name)], rows: r.rows.map(x => [x.rank, ...cols.map(e => rvPlain[e.key] ? rvPlain[e.key](x) : (x.sub || {})[e.key])]) }]);
   }
   // a filter of the table chosen: the page at that address
   document.addEventListener('change', e => { const f = e.target.closest && e.target.closest('#rtf'); if (!f) return; const d = new FormData(f), score = d.get('score') || '', pat = String(d.get('pattern') || '').split(':');

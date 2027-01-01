@@ -139,3 +139,8 @@
     if (more) { more.disabled = true; return pfPeopleLoad(true); }
     if (one) return pfPersonOpen(one.dataset.pfperson);
   });
+  // as a spreadsheet: everybody of the tab that is open who fits what it is narrowed to (page/astable.js)
+  asTable.people = () => { const of = k => menuSay('LeadFields', k), part = (x, is) => String(x.sub || '').split(' · ').find(is) || '', mail = s => /^\S+@\S+\.\S+$/.test(s), phone = s => /^\+?[\d\s().-]{7,}$/.test(s), is = partAt('people');
+    if (is === 'Leads') return !pl.rows.length ? [] : [{ name: W('Leads'), rows: say => late('everyLine', plUrl, say), cols: [...menuPairs('LeadFields').map(([k]) => [of(k), x => k === 'next' ? { day: x.next } : x[k]]), [W('LeadKinds'), x => plKind(x.kind)], [W('LeadStages'), x => menuSay('LeadStages', x.stage)]] }];
+    return !pf.p.rows.length || pf.p.kind !== is ? [] : [{ name: pfKindName(is), rows: say => late('everyLine', pfPeopleUrl, say), cols: [[of('name'), x => x.name], [of('email'), x => part(x, mail)], [of('phone'), x => part(x, phone)], [Tx('SayAboutThem', "About them"), x => String(x.sub || '').split(' · ').filter(s => !mail(s) && !phone(s)).join(' · ')], [of('place'), x => x.where],
+      [W('Reservations'), x => x.n], [W('Listings'), x => x.ls], [menuSay('ListingsFilters', 'tag'), x => x.tags], [menuSay('PeopleFilters', 'source'), x => x.src]] }]; };

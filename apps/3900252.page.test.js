@@ -9,7 +9,7 @@ const lists = { ReviewCategories: ['Cleanliness', 'Accuracy', 'CheckIn', 'Commun
 const has = { say, esc: x => String(x ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;'), n: String, low: x => String(x).toLowerCase(), W: x => x, Tx: say, Hx: say, urlOf: v => '/' + v, icon: x => '<' + x + '>', pfPill: () => '', ME: { kept: {} }, views: {}, saves: {}, windowOnce: f => f, dayOf: d => d.toISOString().slice(0, 10),
   menuChoices: l => (lists[l] || []).map(key => ({ key, name: key, about: '', cover: '' })), menuPairs: l => (lists[l] || []).map(k => [k, k]), menuSay: (l, k) => k, document: { addEventListener() {} } };
 const env = new Proxy(has, { has: (t, k) => typeof k === 'string' && (k in t || !(k in globalThis)), get: (t, k) => (k === Symbol.unscopables ? undefined : k in t ? t[k] : () => '') });
-const page = new Function('env', 'with (env) {' + ['3900252.page.js', '3900252.page.cleaned.js', '3900252.page.sentiment.js', '3900252.page.table.js'].map(read).join('\n') + '\nreturn { rt, rtTo, rtShow, rtHigh, rvTrend, rvHead, rvCols, rvInFile, rvClose, rvGap, rvRated, rvTicks, rtTicks, rvSay }; }')(env);
+const page = new Function('env', 'with (env) {' + ['3900252.page.js', '3900252.page.cleaned.js', '3900252.page.sentiment.js', '3900252.page.table.js'].map(read).join('\n') + '\nreturn { rt, rtTo, rtShow, rtHigh, rvTrend, rvHead, rvCols, rvClose, rvGap, rvRated, rvTicks, rtTicks, rvSay }; }')(env);
 const at = o => { page.rt.q = { tab: 'sentiment', ...o }; }, asked = href => Object.fromEntries(new URL(href.replace(/&amp;/g, '&'), 'https://mench.com').searchParams);
 
 test('what narrows every tab goes along from one to the next, and what narrows the table alone does not', () => {
@@ -44,5 +44,5 @@ test('a heading puts the table in its order, and the one it is in turns it round
   at({ tab: 'ratings', sort: 'Cleanliness' }); h = heads(); assert.deepStrictEqual(h.Cleanliness, [{ tab: 'ratings', sort: 'Cleanliness', turn: '1' }, 'ascending'], 'what it is in the order of is a column of it, chosen or not'); assert.deepStrictEqual(h.came[0], { tab: 'ratings' });
   at({ tab: 'ratings', by: 'written' }); assert.strictEqual(heads().wrote[1], 'descending', 'by the day they were written, that is its order');
 });
-test('no cell of the file is a formula, and a number stays one', () => { assert.deepStrictEqual(['=1+1', '+ 1', '@me', '-4.5', 'He said "no"', null].map(page.rvInFile), ['"\'=1+1"', '"\'+ 1"', '"\'@me"', '"-4.5"', '"He said ""no"""', '""']); assert.strictEqual(page.rvClose('A\n\nB\n \nC\nD'), 'A\nB\nC\nD'); });
+test('a review is said without the empty lines in it', () => assert.strictEqual(page.rvClose('A\n\nB\n \nC\nD'), 'A\nB\nC\nD'));
 console.log(process.exitCode ? 'the page of Reviews: some tests failed' : 'the page of Reviews: ' + passed + ' tests passed');

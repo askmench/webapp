@@ -132,3 +132,7 @@
     if (!one || e.metaKey || e.ctrlKey || (one.matches('li') && e.target.closest('button, a:not([data-pfone]), input, select'))) return;
     e.preventDefault(); e.stopPropagation(); pfListingOpen(one.dataset.pfone);
   }, true);
+  // as a spreadsheet: every listing shown, each thing its window says of it a column (page/astable.js)
+  asTable.listings = () => { const of = k => menuSay('ListingFacts', k), yn = v => v === true ? Tx('SayYes', "Yes") : v === false ? Tx('SayNo', "No") : '', shown = pf.l.data ? pf.l.data.listings.filter(x => pfListFit(x)) : [];
+    return !shown.length || !$('pflist') ? [] : [{ name: W('Listings'), rows: async () => shown, cols: [[Tx('SayListing', "{Listing}"), x => x.t], [Tx('SayTitle', "Title"), x => x.full], [Tx('SayMultiUnit5nk1', "{Multi-unit}"), x => x.parent && x.parent.t], [of('where'), x => x.where], [of('kind'), x => x.type === 'multi' ? Tx('SayMultiUnit5nk1', "{Multi-unit}") : x.ptype], [Tx('SayBedrooms', "Bedrooms"), x => x.beds], [Tx('SayBathrooms', "Bathrooms"), x => x.baths],
+      [Tx('SayGuests', "{Guests}"), x => x.guests], [of('price'), x => ({ v: x.price, cur: x.cur })], [of('active'), x => x.gone ? pfGone(x.gone) : yn(x.active)], [of('listed'), x => yn(x.listed)], [of('genie'), x => yn(!!x.genie)], [of('channels'), x => x.ch], [of('tags'), x => x.tags], [of('source'), x => x.src]] }]; };

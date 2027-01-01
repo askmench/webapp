@@ -111,3 +111,6 @@
 .shpicks label { display: flex; align-items: flex-start; gap: 10px; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
 .shpicks label:hover { background: var(--hover); }
 @media (max-width: 690px) { .shg { grid-template: "top save" auto "find find" auto "bar bar" auto "box box" minmax(0, 1fr) / minmax(0, 1fr) auto; } .shg > .tfind { margin: 0 10px 6px; } .shtop { padding: 8px 10px; } }
+/* the window a table is saved as a spreadsheet from (13790.page.file.js): its columns, by table where there are several */
+.sfone { margin: 0 0 14px; } .sfone h3 { margin: 4px 0 6px; font-size: 15px; display: flex; align-items: center; gap: 8px; } .sfone h3 label { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; } .sfone h3 input { width: 17px; height: 17px; margin: 0; } .sfone h3 small { color: var(--muted); font-weight: 400; }
+.sfone .sapticks { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } .sfone .saptick { align-items: center; padding: 7px 2px; } .sfone .saptick input { margin: 0; }

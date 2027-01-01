@@ -19,7 +19,7 @@ module.exports = {
     after: 'ReservationsDateModesAfterADate' },
   ReservationsNumberModes: { is: 'ReservationsNumberModesExactly', min: 'ReservationsNumberModesAtLeast', max: 'ReservationsNumberModesAtMost',
     between: 'ReservationsNumberModesBetween' },
-  ReservationsPriceOf: { total: 'ReservationsPriceOfTheWholeStay', night: 'ReservationsPriceOfANight', payout: 'ReservationsPriceOfThePayout' },
+  ReservationsPriceOf: { _: 'names', total: 'ReservationsPriceOfTheWholeStay', night: 'ReservationsPriceOfANight', payout: 'ReservationsPriceOfThePayout' },
   ReservationsStatuses: { _: 'names', booked: 'ReservationsStatusesBooked', all: 'ReservationsStatusesEveryStatus' },
   NewReservationKinds: { guest: 'NewReservationKindsAGuestsBooking', owner: 'NewReservationKindsAnOwnersStay', family: 'NewReservationKindsAnOwnersFriendsAndFamily', block: 'NewReservationKindsNightsOffSale' },
   // a reservation of one's own, changed (3900264.change.js): what, at which price, who ends it, and what is shown of it before it is done; and why nights are blocked
@@ -36,7 +36,7 @@ module.exports = {
     find: 'NewReservationGuestAGuestYouAlreadyHave', new: 'NewReservationGuestANewGuest' },
   NewReservationGuests: { adults: 'NewReservationGuestsAdults', children: 'NewReservationGuestsChildren', infants: 'NewReservationGuestsInfants',
     pets: 'NewReservationGuestsPets' },
-  NewReservationReview: { what: 'NewReservationReviewWhat', listing: 'NewReservationReviewListing', nights: 'NewReservationReviewNights', who: 'NewReservationReviewWhoStays',
+  NewReservationReview: { _: 'names', what: 'NewReservationReviewWhat', listing: 'NewReservationReviewListing', nights: 'NewReservationReviewNights', who: 'NewReservationReviewWhoStays',
     owner: 'NewReservationReviewOwner', guest: 'NewReservationReviewGuest', state: 'NewReservationReviewState', price: 'NewReservationReviewPrice',
     skip: 'NewReservationReviewPassedOver', note: 'NewReservationReviewNote', through: 'NewReservationReviewThrough' },
 };
