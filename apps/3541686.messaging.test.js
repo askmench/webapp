@@ -35,7 +35,7 @@ function world(opts = {}) {
   const threads = new Map(), w = { kept, took, logs, asked, tw, wa, threads, messages: [], intents: [], rows: [] };
   const pms = {
     engine: { ids: async () => ({ ready: true, kind: new Map([['PhoneNumbers', 500], ['PMSTexts', 501], ['PMSWhatsApp', 502]]), field: new Map([['Phone', 601], ['ViaNumber', 602], ['WhatsAppUser', 603]]) }), lastReport: async () => opts.fresh ? null : { data: { kinds: [{ born: 'PhoneNumbers' }] } }, threadRows: async () => w.rows },
-    keptOf: async (id, list) => list === 'pmsaccount' ? { text: 'ACCT\nName' } : kept.has(id) ? { text: kept.get(id) } : null,
+    accountOf: async () => 'ACCT', keptOf: async id => (kept.has(id) ? { text: kept.get(id) } : null),
     keep: async (site, by, id, list, text, num) => { kept.set(id, text); byWord.set(String(num), id); w.keptBy = by; },
     holding: async list => (list === 'pmslines' ? [...kept.keys()] : []), foundBy: async (list, num) => byWord.get(String(num)) || 0,
     reach: async id => conns.has(id) ? { at: {}, conn: conns.get(id), own: { id: 5 }, me: { id: 1 } } : null,

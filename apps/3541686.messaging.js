@@ -88,9 +88,9 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   /* ---------- finding a thread again ---------- */
   // The first intent of the thread a connection keeps a record as: { id, tag }, or null. By the same blind index the import finds it by.
   async function headOf(r, born, recordId) {
-    const at = await engine.ids(), kindId = at.kind.get(born), acct = await pms.keptOf(r.conn.id, 'pmsaccount');
-    if (!kindId || !acct) return null;
-    const blind = sitekey.blind(await keys(), kindId, r.conn.pms.id + ':' + acct.text.split('\n')[0] + ':' + recordId);
+    const at = await engine.ids(), kindId = at.kind.get(born), account = await pms.accountOf(r.conn.id);
+    if (!kindId || !account) return null;
+    const blind = sitekey.blind(await keys(), kindId, r.conn.pms.id + ':' + account + ':' + recordId);
     const [p] = await mench.links(q, { with: { p: 'intent_in' }, entity_in: kindId, entity_type: MENTION, value: blind, entity_creator: r.conn.id, entity_out: mench.NONE, intent_out: mench.NONE, 'p.body': mench.SOME }, 'p.id, p.hashtag', 'l.id DESC', 1);
     return p ? { id: N(p.id), tag: p.hashtag } : null;
   }

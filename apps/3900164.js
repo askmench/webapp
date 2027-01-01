@@ -15,8 +15,9 @@
 //                     (@PrivateValues). Never sent to a browser, never logged
 //   its token         what the PMS gives for the credentials, kept the same way under @PMSAccessToken and used until it
 //                     ends, so a server that restarts does not ask for another
-//   its account       which account of the PMS it signs in to, kept under @PMSAccount, with a fingerprint so the same
-//                     account is not connected twice by one member. A PMS with no adapter cannot say which account its
+//   its account       which account of the PMS it signs in to, by its number there, kept under @PMSAccount, with a fingerprint so the
+//                     same account is not connected twice by one member. What it is called there is a link of its own, on the field of
+//                     an account's name, said by the connection as its import says it. A PMS with no adapter cannot say which account its
 //                     credentials open, so there the blind index is of the credentials themselves, on the first of them
 //   removing one      takes back its place on the lists, its credentials and its token. The entity stays, and so does everything
 //                     it imported: an import is written as the connection, which is how each data point says where it came from
@@ -84,7 +85,7 @@ const crypto = require('crypto');
 const N = Number;
 const ID = require('../ids'), { INCLUDE, REMOVAL, ENTITY, FOLLOW, NEXT, CHOOSE, MENTION } = ID;
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
-const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSChangedFrom', 'PMSHoldsInstead', 'PMSSaidOfAChange', 'PMSWhyChanged', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'Workspaces', 'PMSCallsWaiting', ...require('./3900164.doing').LISTS, 'LeftToDelete', 'AppServers', 'WhereAKeyIsMade', 'PMSKeeper', 'KeptByNobody', 'LeavesWithAllOfIt', 'PMSTrouble', 'ConnectorAddress', 'ConnectorBuilding', 'ConnectorDrafted', 'ConnectorNotBuilt', 'WhatAnyAppGives', 'SiteOfItsMaker', 'NeverTakenByWhatIsBuilt'];
+const LISTS = ['PMSImporter', 'PMSApps', 'PMSConnections', 'PMSCredentials', 'PMSObjects', 'PMSAccessToken', 'PMSAccount', 'PMSAccountName', 'PMSCompanyOf', 'ConnectorGroups', 'PMSPriceChanges', 'PMSChanges', 'PMSChangedFrom', 'PMSHoldsInstead', 'PMSSaidOfAChange', 'PMSWhyChanged', 'PMSWebhook', 'PMSHowFarBack', 'ConnectorPermissions', 'ConnectorNone', 'ConnectorRead', 'ConnectorReadWrite', 'PMSLines', 'PMSActions', 'Workspaces', 'PMSCallsWaiting', ...require('./3900164.doing').LISTS, 'LeftToDelete', 'AppServers', 'WhereAKeyIsMade', 'PMSKeeper', 'KeptByNobody', 'LeavesWithAllOfIt', 'PMSTrouble', 'ConnectorAddress', 'ConnectorBuilding', 'ConnectorDrafted', 'ConnectorNotBuilt', 'WhatAnyAppGives', 'SiteOfItsMaker', 'NeverTakenByWhatIsBuilt'];
 const plain = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '');      // a name a PMS goes by, brought to its letters: how a pricing tool's word for a PMS meets Mench's
 const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const PLAIN = /(id|username|domain|scope)$/;                 // a field born with such a handle is typed in the open (an account's number, a sign-in name, an address); every other one as a password. All are kept alike, as private values
@@ -313,7 +314,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const rows = await q(`SELECT x.* FROM (${CONNS(at)}) x WHERE x.company = $4 AND x.id <> $6 ORDER BY x.id`, [at.pmsconnections, INCLUDE, all.map(p => p.id), conn.company, at.pmscompanyof, conn.id]), out = [];
     for (const c of rows.map(r => connOf(r, all))) {
       if (!c.pms || !c.pms.adapter || c.pms.adapter.adopts) continue;
-      const acct = await openOf(q, c, at.pmsaccount), account = acct ? acct.text.split('\n')[0] : '';
+      const account = await accountOf(c);
       if (account) out.push({ id: c.id, handle: c.handle, name: c.name, pmsId: c.pms.id, account, names: [...new Set([c.pms.adapter.born, c.pms.handle, c.pms.name].map(plain).filter(Boolean))] });
     }
     return out;
@@ -338,6 +339,10 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const [l] = await mench.links(run, { entity_in: field, entity_out: conn.id, entity_type: INCLUDE, alone: true, value: mench.SOME }, 'id, value', 'id + 0 DESC', 1), text = l ? await opened(conn.id, l.value) : null;
     return text === null ? null : { link: N(l.id), text };
   };
+  // which account of its app a connection signs in to, by its number there; '' where none is kept, or none opens. (Until each was said by itself, the name of the account stood on the line after it: `sayAccounts`)
+  const numberIn = text => String(text || '').split('\n')[0], accountOf = async conn => { const { pmsaccount } = await ids(), a = pmsaccount ? await openOf(q, conn, pmsaccount) : null; return a ? numberIn(a.text) : ''; };
+  // what it is called there: said by the connection itself, where no import has said it yet
+  const calledThere = async (run, site, at, id, name) => { const text = oneLine(name, 120); if (at.pmsaccountname && text && !(await mench.links(run, { entity_in: at.pmsaccountname, entity_out: id, entity_type: INCLUDE, alone: true }, '1', '', 1)).length) await add(run, site, id, INCLUDE, { entity_in: at.pmsaccountname, entity_out: id, value: text }); };
   // the same of several connections, each under a field of its own, in one question: [[connection, field]] → Map(connection → text)
   const openOfEach = async list => { const field = new Map(list.filter(([, f]) => f)), out = new Map(); for (const l of field.size ? await mench.links(q, { entity_in: [...new Set(field.values())], entity_out: [...field.keys()], entity_type: INCLUDE, alone: true, value: mench.SOME }, 'l.entity_in, l.entity_out, l.value', 'l.id') : []) if (N(l.entity_in) === field.get(N(l.entity_out))) out.set(N(l.entity_out), l.value);
     for (const [id, value] of out) { const text = await opened(id, value); if (text === null) out.delete(id); else out.set(id, text); } return out; };
@@ -390,16 +395,17 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     // Everything below is asked of all of them at once, or kept for as long as Mench says the same: asked of one connection after another, it took seconds to open the page.
     // (`texts`: what tells each apart, the account's name as its app gave it, or, where the app cannot be asked yet, the first answer that was typed in the open)
     const live$ = c => !!(c.pms && c.pms.adapter), tells = c => (live$(c) ? at.pmsaccount : ((c.pms ? c.pms.asks : []).find(x => !x.secret && x.born !== 'connectorrequestscope') || {}).id), each = [...mine, ...theirs], own = mine.map(c => c.id), of$ = (list, work, none) => (list.length ? work().catch(() => none) : none);
-    const [texts, stood, totals, named, going, permsEach, counted, plan, set, hooked, open$, depths] = await Promise.all([openOfEach(each.map(c => [c.id, N(tells(c))])), of$(each, () => doing.all(at), new Map()), Promise.all(each.map(async c => [c.id, await totalsOf(c.id).catch(() => null)])).then(list => new Map(list)), offered,
+    const [texts, names, stood, totals, named, going, permsEach, counted, plan, set, hooked, open$, depths] = await Promise.all([openOfEach(each.map(c => [c.id, N(tells(c))])), openOfEach(each.filter(live$).map(c => [c.id, at.pmsaccountname])), of$(each, () => doing.all(at), new Map()), Promise.all(each.map(async c => [c.id, await totalsOf(c.id).catch(() => null)])).then(list => new Map(list)), offered,
       of$(own, () => dropping.under(), new Map()), of$(own, () => permsOfEach(at, mine.filter(live$)), new Map()), of$(own, () => engine.customCounts(own), new Map()), of$(own, () => engine.schedules(), { options: [] }), of$(own, () => engine.scheduled(own), []),
       of$(at.pmswebhook ? own : [], async () => new Set((await mench.links(q, { entity_in: at.pmswebhook, entity_out: own, entity_type: INCLUDE, alone: true }, 'DISTINCT l.entity_out AS id')).map(r => N(r.id))), new Set()), of$(at.pmschanges ? mine.filter(c => live$(c) && c.pms.adapter.writes) : [], () => changes.open(q, at), []),
       Promise.all(mine.filter(c => live$(c) && c.pms.adapter.asked).map(async c => [c.id, await toldOf(c).catch(() => 0)])).then(list => new Map(list))]);
+    const called$ = id => names.get(id) || String(texts.get(id) || '').split('\n')[1] || '';      // (what its account is called there; on the line after its number until that was said by itself)
     const sum$ = t => (t ? { properties: t.properties, people: t.people, reservations: t.reservations, intents: t.intents || 0, kinds: named$(t, named) } : null), last$ = id => { const { last } = stood.get(id) || {}; return last ? { at: last.at, state: last.state } : null; };
-    const shared = theirs.map(c => ({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: ((live$(c) && texts.get(c.id)) || '').split('\n')[1] || '', pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, site: sited.get(c.site),
+    const shared = theirs.map(c => ({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: (live$(c) && called$(c.id)) || '', pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, site: sited.get(c.site),
       spaces: spacesOf(c).filter(id => opens.has(N(id))).map(id => called.get(id)).filter(Boolean), by: called.get(c.creator) || null, totals: sum$(totals.get(c.id)), last: last$(c.id) }));
     const accounts = new Map(), brought = new Map(), readsOf = new Map(), unfinished = new Set();
     for (const c of mine) {
-      const live = live$(c), a = texts.get(c.id), t = totals.get(c.id), { under, whole } = stood.get(c.id) || {}, ad = live ? c.pms.adapter : null; accounts.set(c.id, !a ? '' : live ? a.split('\n')[1] || '' : oneLine(a, 120)); if (live && !a && !(ad.signin && !ad.signin.some)) unfinished.add(c.id);      // (asked for before its app could be connected)
+      const live = live$(c), a = texts.get(c.id), t = totals.get(c.id), { under, whole } = stood.get(c.id) || {}, ad = live ? c.pms.adapter : null; accounts.set(c.id, !a ? '' : live ? called$(c.id) : oneLine(a, 120)); if (live && !a && !(ad.signin && !ad.signin.some)) unfinished.add(c.id);      // (asked for before its app could be connected)
       // what it does with each kind its app holds: none, read, or read and write; how many of it Mench holds; how often it is read whole, and whether its app calls about it
       const perms = permsEach.get(c.id) || new Map();
       const elements = live ? offers(ad).map(k => { const u = named.find(x => x.born === k.born.toLowerCase()); return u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || '', perm: (perms.get(k.born) || {}).perm || 'none', sends: mayChange(ad, k.born), answers: (mayChange(ad, k.born) && !!M.KINDS[k.born].thread) || undefined, n: t ? N(t.kinds[k.born]) || 0 : 0, goes: (going.get(c.id) || new Set()).has(k.born) || undefined, drops: Drop.drops(k.born) || undefined, opens: ['object', 'intent'].includes(M.KINDS[k.born].as), every: instep.looksAt(c.id, ad, k.born) ? instep.every() : paceOf(ad, k.born), looked: instep.looksAt(c.id, ad, k.born) || undefined, calls: !!(ad.one && ad.one[k.born] && (ad.hooks || ad.poll)), arrives: M.KINDS[k.born].arrives || undefined } : null; }).filter(Boolean) : undefined;
@@ -708,8 +714,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     try { ({ token, account } = await opened$(me, pms, creds)); }
     catch (e) { if (e instanceof PmsError && e.door !== undefined && pms.adapter.signin) return signinStart(site, me, at, pms, typed || await nameFor(me, at, all, pms), creds, company, body, given, on, e.door, lent);      // it takes nothing without a sign-in: begun there now
       throw refusedBy(e); }
-    if (again) { const acct = await openOf(q, on, at.pmsaccount), was = acct ? acct.text.split('\n') : [''], one = id => (pms.adapter.keyed ? String(id).split('#')[0] : String(id));
-      if (was[0] && one(was[0]) !== one(account.id)) throw new Say(Sx('SayTheseOpenAnotherAccountAndThisConnectionIsTo5g2u', "These open another {} account, {}, and this {connection} is to {}. Connect the other one as {a connection} of its own", pms.name, oneLine(account.name, 120), was[1] || was[0])); }
+    if (again) { const was = await accountOf(on), one = id => (pms.adapter.keyed ? String(id).split('#')[0] : String(id));
+      if (was && one(was) !== one(account.id)) throw new Say(Sx('SayTheseOpenAnotherAccountAndThisConnectionIsTo5g2u', "These open another {} account, {}, and this {connection} is to {}. Connect the other one as {a connection} of its own", pms.name, oneLine(account.name, 120), ((await openOf(q, on, at.pmsaccountname)) || { text: was }).text)); }
     if (pms.adapter.keyless) account = { ...account, id: account.id + ' ' + company.id };      // what is open to everyone is one account for each space it is read for
     const name = typed || await nameFor(me, at, all, pms, account);
     const made = await write(async run => {
@@ -720,7 +726,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       for (const a of pms.asks) if (creds[a.key] !== undefined) await add(run, site, me.id, INCLUDE, { entity_in: a.id, entity_out: id, value: await shut(id, creds[a.key]) });      // an answer that may be left empty is kept only where it was given
       // a service that takes the key itself on every request gives no token: its key is not kept a second time
       if (!pms.adapter.keyed) await add(run, site, me.id, INCLUDE, { entity_in: at.pmsaccesstoken, entity_out: id, value: await shut(id, JSON.stringify({ t: token.token, u: token.until })) });
-      await add(run, site, me.id, INCLUDE, { entity_in: at.pmsaccount, entity_out: id, num: blind, value: (account.id + '\n' + oneLine(account.name, 120)) });
+      await add(run, site, me.id, INCLUDE, { entity_in: at.pmsaccount, entity_out: id, num: blind, value: String(account.id) }); await calledThere(run, site, at, id, account.name);
       await sayHosts(run, site, me, at, id, pms);
       if (!again) await setPerms(run, site, me.id, at, id, on ? await permsOf(at, on, run) : new Map(), given);
       if (!again && goesBack(pms.adapter, creds)) await add(run, site, me.id, INCLUDE, { entity_in: at.pmshowfarback, entity_out: id, num: days });
@@ -861,8 +867,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const lent = await lentFor(conn.pms, conn.site, conn.id); for (const a of conn.pms.asks) if (!a.optional && !(lent && lent[a.key]) && !(await openOf(q, conn, a.id))) return { ok: true, connection: conn.handle, needs: conn.pms.handle, name: conn.name };      // asked for before its connector was built: what its app asks for is still to be typed
     const held = (conn.pms.adapter.signin.begin && (await heldOf(at, conn))) || {}, since = await backOf(at, conn), begun = await beginAt(conn.pms, await credsOf(conn), { had: held, days: since ? Math.ceil((now() - since) / 86400000) : undefined, member: me.id });
     if (begun) return { ok: true, connection: conn.handle, signin: await sentTo({ id: conn.site }, me, at, conn.id, begun, await stateFor(at, conn.id, me, body.origin), held) };
-    const was = await openOf(q, conn, at.pmsaccount);      // signed in before: its maker is told which account, so that one is offered
-    return { ok: true, connection: conn.handle, signin: conn.pms.adapter.signin.url(await credsOf(conn), returnTo(body.origin), await stateFor(at, conn.id, me, body.origin), was ? was.text.split('\n')[0] : '') };
+    const was = await accountOf(conn);      // signed in before: its maker is told which account, so that one is offered
+    return { ok: true, connection: conn.handle, signin: conn.pms.adapter.signin.url(await credsOf(conn), returnTo(body.origin), await stateFor(at, conn.id, me, body.origin), was) };
   }
   // The member is back from the maker. Gives which connection to show them, and the app it is to; what came of it is kept for half a minute
   // and said with the list of their connections (state), never carried in an address anyone could write. The page says it once.
@@ -890,7 +896,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     try { got = await adapter.signin.exchange(creds, String(query.code).slice(0, 2000), returnTo(st.o), { waits: kept && kept.w, iss: String(query.iss || '').slice(0, 400) }); account = await adapter.account(adapter.open({ lane: 'connect:' + me.id + ':' + now(), token: got.token, creds })); }
     catch (e) { if (e instanceof PmsError || e instanceof Say) return back(false, e.message, conn); throw e; }
     // signed in again: it has to be the account this connection was made for, or two mailboxes would be written as one
-    const was = await openOf(q, conn, at.pmsaccount), wasId = was ? was.text.split('\n')[0] : '';
+    const wasId = await accountOf(conn);
     if (wasId && wasId !== account.id) return back(false, Sx('SayThisConnectionReadsAndTheSignInWasToSignInAs1nve', "This {connection} reads {}, and the sign-in was to {}. Sign in as {}, or connect the other one as {a connection} of its own", wasId, oneLine(account.name, 120), wasId), conn);
     const refresh = got.refresh || (kept && kept.r) || '';
     // (an app whose token does not run out gives none to renew it with: `lasts` says its sign-in is kept as it is, for as long as its maker takes it)
@@ -904,7 +910,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
         if (dup) throw new Say(Sx('SayThisAccountIsAlreadyConnectedAs31k8', "This {} account is already connected, as @{}", conn.pms.name, dup.handle));
         for (const l of await mench.links(run, { entity_in: [at.pmsaccesstoken, at.pmsaccount], entity_out: conn.id, entity_type: INCLUDE, alone: true }, 'id', 'id')) await add(run, own, me.id, REMOVAL, { replaces: N(l.id) });
         await add(run, own, me.id, INCLUDE, { entity_in: at.pmsaccesstoken, entity_out: conn.id, value: await shut(conn.id, JSON.stringify({ t: got.token, u: got.until, r: refresh, ...(got.keep ? { s: got.keep } : {}) })) });
-        await add(run, own, me.id, INCLUDE, { entity_in: at.pmsaccount, entity_out: conn.id, num: blind, value: (account.id + '\n' + oneLine(account.name, 120)) });
+        await add(run, own, me.id, INCLUDE, { entity_in: at.pmsaccount, entity_out: conn.id, num: blind, value: String(account.id) }); await calledThere(run, own, at, conn.id, account.name);
         // new mail comes by itself from now on: asked for once a minute. Switched off and on again from the connection's line
         if (adapter.poll && at.pmswebhook && !(await mench.links(run, { entity_in: at.pmswebhook, entity_out: conn.id, entity_type: INCLUDE, alone: true }, '1', '', 1)).length)
           await add(run, own, me.id, INCLUDE, { entity_in: at.pmswebhook, entity_out: conn.id, value: await shut(conn.id, JSON.stringify({ poll: true })) });
@@ -962,8 +968,8 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   async function clientOf(site, me, at, conn) {
     if (!conn.pms || !conn.pms.adapter) throw new Say(Sx('SayCannotBeAskedYet13k0', "@{} cannot be asked yet", (conn.pms ? conn.pms.handle : conn.handle)));
     if (conn.pms.adapter.hosts && !conn.pms.adapter.keyless && !(await sameHosts(at, conn))) { const e = new PmsError(Sx('SayIsAskedAtAnotherAddressNowGiveItsKeyAgainIfI6c40', "{} is asked at another address now: {}. Give its key again if it is to go there", conn.pms.name, conn.pms.adapter.hosts.join(', ')), { kind: 'pair' }); trouble.wrong(conn, e); throw e; }
-    const token = await tokenOf(site, me, at, conn), acct = await openOf(q, conn, at.pmsaccount);
-    return conn.pms.adapter.open({ lane: conn.pms.id + ':' + (acct ? acct.text.split('\n')[0] : conn.id), token, renew: () => tokenOf(site, me, at, conn, true), ...(conn.pms.adapter.creds ? { creds: await credsOf(conn) } : {}) });
+    const token = await tokenOf(site, me, at, conn), account = await accountOf(conn);
+    return conn.pms.adapter.open({ lane: conn.pms.id + ':' + (account || conn.id), token, renew: () => tokenOf(site, me, at, conn, true), ...(conn.pms.adapter.creds ? { creds: await credsOf(conn) } : {}) });
   }
 
   // Where a described connector sends a key: to the hosts whoever connected it was shown as they typed it, and to no other. Said of the connection by whoever gave the key, a link for each; a host its description names
@@ -1641,7 +1647,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       try {
         // (one the clock started and a restart cut short is simply started again when it is next due)
         if (!quiet) await doing.begins(at, conn, me.id, { how, began, tries: tries || 0, births: cut ? cut.births : run.kinds.map(k => k.born) });
-        const all = await pmss(at), client = await clientOf(site, me, at, conn), spent = client.spent(), account = await conn.pms.adapter.account(client), acct = await openOf(q, conn, at.pmsaccount);
+        const all = await pmss(at), client = await clientOf(site, me, at, conn), spent = client.spent(), account = await conn.pms.adapter.account(client), its = await accountOf(conn);
         // What a record holds follows what the connection reads, not which of its kinds this run happens to read. A run of some
         // kinds (the clock's, or a kind given to read later) has to write a record exactly as a run of all of them does: a choice
         // among the other kinds (a booking's channel, a listing's tags) is otherwise taken for left out by its member, and every
@@ -1649,7 +1655,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
         // clock, for nothing).
         const wanted = new Set([...run.kinds.map(k => k.born), ...(await lastKinds(at, conn).then(l => l.kinds.map(k => k.born)).catch(() => []))]);
         { const hs = holdersOf(conn), who = await entitiesSaid(hs); run.holders = hs.map(h => ({ ...(who.get(h) || { handle: '', name: '', cover: '' }), as: 'connection' })); }
-        c = await engine.open({ site, me, conn, company: conn.company, pmsId: conn.pms.id, account: acct ? acct.text.split('\n')[0] : account.id, others: (await connectionsOf(me, at, all)).map(x => x.id), kin: await kinOf(me, at, conn), state: run, wanted,
+        c = await engine.open({ site, me, conn, company: conn.company, pmsId: conn.pms.id, account: its || account.id, others: (await connectionsOf(me, at, all)).map(x => x.id), kin: await kinOf(me, at, conn), state: run, wanted,
           turn: fn => inTurn(conn.id, fn), leave: (born, id) => instep.later(conn.id, born, id, reading$),
           adopt: conn.pms.adapter.adopts ? await sourcesOf(at, all, conn) : null });      // a pricing tool writes on the listings its company's PMS connections brought in, and makes none
         if (c && from && from.hashtag) c.loop = { id: N(from.id) || 0, hashtag: String(from.hashtag) };      // what a loop's run brings in answers the loop
@@ -1953,7 +1959,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       const wrote = await write(run => changes.put(run, own, me.id, at, [...of(took, 'taken'), ...of(kept, 'refused', after ? { both: was(kept, 'holds') } : {})]));
       let interactions = 0;
       if (after) {
-        const all = await pmss(at), acct = await openOf(q, conn, at.pmsaccount), account = acct ? acct.text.split('\n')[0] : (await conn.pms.adapter.account(client)).id;
+        const all = await pmss(at), account = (await accountOf(conn)) || (await conn.pms.adapter.account(client)).id;
         const c = await engine.open({ site: own, me, conn, company: conn.company, pmsId: conn.pms.id, account, others: (await connectionsOf(me, at, all)).map(x => x.id), kin: await kinOf(me, at, conn), state: null, wanted: new Set(['Listings']),
           adopt: conn.pms.adapter.adopts ? await sourcesOf(at, all, conn) : null });
         await engine.kind(c, 'Listings', { read: 0, made: 0, matched: 0, changed: 0, same: 0, failed: 0, gone: 0, placed: 0, interactions: 0 }, (async function* () { yield [after]; })());
@@ -2185,9 +2191,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     return inTurn(conn.id, () => writeNow(at, conn, me, born, recs, kinds, gone));
   }
   async function writeNow(at, conn, me, born, recs, kinds, gone = '') {
-    const own = { id: conn.site }, all = await pmss(at), acct = await openOf(q, conn, at.pmsaccount);
-    if (!acct) throw new Say(Sx('SayThisConnectionsAccountCanNoLongerBeOpened6ota', "This {connection}'s account can no longer be opened"));
-    const c = await engine.open({ site: own, me, conn, company: conn.company, pmsId: conn.pms.id, account: acct.text.split('\n')[0], others: (await connectionsOf(me, at, all)).map(x => x.id), kin: await kinOf(me, at, conn), state: null, wanted: new Set([...kinds.map(k => k.born), born]), few: true });
+    const own = { id: conn.site }, all = await pmss(at), account = await accountOf(conn);
+    if (!account) throw new Say(Sx('SayThisConnectionsAccountCanNoLongerBeOpened6ota', "This {connection}'s account can no longer be opened"));
+    const c = await engine.open({ site: own, me, conn, company: conn.company, pmsId: conn.pms.id, account, others: (await connectionsOf(me, at, all)).map(x => x.id), kin: await kinOf(me, at, conn), state: null, wanted: new Set([...kinds.map(k => k.born), born]), few: true });
     if (gone) { const got = await engine.markGone(c, born, gone, new Date(now()).toISOString()); if (got.interactions) { moved(); } return got; }
     const row = { read: 0, made: 0, matched: 0, changed: 0, same: 0, failed: 0, gone: 0, placed: 0, intents: 0, interactions: 0 };
     await engine.kind(c, born, row, (async function* () { yield recs; })());
@@ -2275,6 +2281,15 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   const permOf = async (connId, born) => { const r = await reach(connId); if (!r) return 'none'; const p = (await permsOf(r.at, r.conn)).get(born), ad = r.conn.pms && r.conn.pms.adapter; return p ? p.perm : ad ? unasked(ad.kinds, born, offers(ad).length > 0, mayChange(ad, born)) : 'none'; };
   // The value a connection keeps under one of this file's lists, and a way to replace it: what apps/3541686.messaging.js keeps
   // of the numbers answered on Mench. `by` writes it (the member who switched something); `num` is a blind index to find it by.
+  /* Which account a connection signs in to, and what it is called there, stood in one value: each is said by itself. At each start of the server, for what the one before it wrote; gives how many those were */
+  async function sayAccounts() {
+    const at = await ids(); let n = 0; if (!at.pmsaccount || !at.pmsaccountname) return n;
+    for (const { id, conn } of await mench.links(q, { entity_in: at.pmsaccount, entity_out: mench.SOME, entity_type: INCLUDE, alone: true, value: mench.SOME }, 'l.id, l.entity_out AS conn', 'l.id')) n += await inTurn(N(conn), () => together(pool, async run => {
+      const [l] = await mench.links(run, { 'l.id': N(id), with: { c: 'id' } }, 'l.entity_creator AS creator, l.num, l.value, c.entity_domain AS site'), text = l ? await opened(N(conn), l.value) : null; if (!text || !text.includes('\n')) return 0;
+      const site = { id: N(l.site) }; await add(run, site, N(l.creator), INCLUDE, { entity_in: at.pmsaccount, entity_out: N(conn), num: l.num, value: numberIn(text), replaces: N(id) }); await calledThere(run, site, at, N(conn), text.slice(text.indexOf('\n') + 1)); return 1;
+    }));
+    if (n) moved(); return n;
+  }
   const keptOf = async (connId, list) => { const at = await ids(); return at[list] ? openOf(q, { id: N(connId) }, at[list]) : null; };
   async function keep$(site, by, connId, list, text, num = null) {
     const at = await ids();
@@ -2959,7 +2974,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   const clientDocument = async () => { const c = await clientOfSite(); return { client_id: c.id, ...c.about }; };
   return { isPms, around, linked, clientDocument, keysGo: Said.KEYS, refusal: said.refusal, bringing: what => adapters.filter(a => a.kinds.some(k => k.born === what)).map(a => a.born),
     customFields, tryKeys, takeOver, pace, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, settled: settled$, licensing, listingPages, editing, waitsOf, letGo, recordAll, reread, shareWith, catalog, shelf, state, decide, connect, remove, permit, drop, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, pricesOf, pricesChanged, marketOf, nightly, nights, health, profileOf, loop, record, sendWaiting, whichStands, changedTo, changed: changed$, live, hook, readSoon, builds: () => builds.turn(), again: async (site, me, body) => { const { conn } = await mine(me, body.connection); if (!conn.pms || conn.pms.adapter) return { ok: true }; await builds.again(conn.pms.id); return { ok: true }; }, building: builds, readable, overview, engine, signin, oauthBack, startedAt,
-    mine, reach, clientFor, ofApp, does, stand, onHome, take, permOf, toldOf, keptOf, keep: keep$, bare, shut, holding, foundBy, busy, hookBase, underWayOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
+    mine, reach, clientFor, ofApp, does, stand, onHome, take, permOf, toldOf, keptOf, accountOf: id => accountOf({ id: N(id) }), sayAccounts, keep: keep$, bare, shut, holding, foundBy, busy, hookBase, underWayOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;
 Object.assign(module.exports, { merged, marksIn, reported, unasked });
