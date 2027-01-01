@@ -545,7 +545,7 @@ Your email and your phone number are shown to you and to the site's administrato
 
 ##### Know who may change what
 
-You change what you wrote, and an entity you made. Where somebody else may change an intent of yours, Messages tells you that they changed, archived or removed it. Administrators are named on Mench, not in a setting: they hold the Superpower of Ideation, and lose its rights the moment it is taken back. A loop, an AI agent and a key may do no more than the member they act for. What only some members may do, such as merging two entities, is a key action: an administrator can give one of them to a member by itself, and Superpowers shows them all with who may take each. Removing asks twice.
+You change what you wrote, and an entity you made. Where somebody else may change an intent of yours, Messages tells you that they changed, archived or removed it. Administrators are named on Mench, not in a setting: they hold the Superpower of Ideation, and lose its rights the moment it is taken back. A loop, an AI agent and a key may do no more than the member they act for. What only some members may do, such as merging two entities, is a key action. An administrator gives a member a superpower, which is for one thing and holds the actions that belong to it, or one action by itself, and Superpowers shows them all with who has each. Removing asks twice.
 
 #KnowWhoMayChangeWhat @SuperpowerOfIdeation @Superpowers
 
@@ -731,7 +731,7 @@ Enter your email or your phone number and type the six-digit code you are sent. 
 
 ##### Write your first intent
 
-Press New and write plain text. The first line is the title. Type @ to name an entity, and # to lead on to another intent. Before you publish, the list under your words shows what your intent references.
+Press N on your keyboard and write plain text. On a phone, write in the line over the intents of your own page. Whoever was given it, as Superpowers says, has New under their left menu as well. The first line is the title. Type @ to name an entity, and # to lead on to another intent. Before you publish, the list under your words shows what your intent references.
 
 #WriteYourFirstIntent @New
 
@@ -1286,7 +1286,7 @@ These apps are open to you here, and #SeeWhatEachAppDoes says in full what each 
 
 ##### Choose what is in your menu
 
-What you open often belongs in your left menu. Press the three dots beside any intent or any entity, an app among them, and pin it there. Then put it in its place among your apps: carry it up or down with the mouse, or press the cog at the foot of the menu, on a phone too. What the site puts in its menu later still reaches you. While yours differs from the site's, the window of the cog has Reset to default. Only what has a page to open can be in a menu: a connector, a skill or a loop alone has none. An app can stand there with the intent or the entity it opens on: Documents with one intent, Tasks with one project.
+Your left menu is the one your site or your project made for you. Members who were given it, as Superpowers says, make it their own. What you open often belongs in it: press the three dots beside any intent or any entity, an app among them, and pin it there. Then put it in its place among your apps: carry it up or down with the mouse, or press the cog at the foot of the menu, on a phone too. What the site puts in its menu later still reaches you. While yours differs from the site's, the window of the cog has Reset to default. Only what has a page to open can be in a menu: a connector, a skill or a loop alone has none. An app can stand there with the intent or the entity it opens on: Documents with one intent, Tasks with one project.
 Under its entries stand widgets, a few lines each: what you made last, your tasks that are due, what others read most. An administrator adds one without code: a project shows its open tasks there, and a person, a list or an intent the latest it holds.
 
 #ChooseYourMenu @LeftMenu
