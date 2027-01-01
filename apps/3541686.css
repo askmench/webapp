@@ -233,6 +233,7 @@ li.msg.flash .bubble { outline: 2px solid var(--ink); outline-offset: 2px; }
 @media (max-width: 690px) { #goesadd { font-size: 16px; } }
 .chatwho { display: flex; align-items: flex-start; gap: 7px; margin: 0 0 7px; font-size: 13px; color: var(--muted); }
 .chatwho > .ic { flex: none; width: 12px; height: 12px; margin-top: 4px; }
+.chatwho > span { min-width: 0; }      /* (a long name in it is cut short, and the page stays as wide as the phone) */
 .chatwho b { font-weight: 600; color: var(--ink); }
 .chatfrom .linkish { padding: 0; border: 0; background: none; cursor: pointer; } .chatfrom b { display: inline-block; max-width: min(100%, 360px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .chatre:not([hidden]) ~ .chatfrom { display: none; }      /* (one message is answered: that is what it goes on from) */

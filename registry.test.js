@@ -141,6 +141,11 @@ test('what waits to be written is whole: every entity has a handle, a name and a
 test('what stands in braces is a word with "a" or "an" at the most: "the" stands before them, or nothing on Mench is found by it', () => {
   assert.deepStrictEqual(require('./apps/7780728').keysIn(JSON.stringify(tray)).filter(k => /^the /i.test(k)), []);
 });
+test('a change names an entity or an intent with one sign: with two it is no reference, and a reader sees both', () => {
+  const twice = c => /(^|[^@#\w])(@@|##)[A-Za-z]/.test(String(c.now || ''));
+  assert.deepStrictEqual(tray.changes.filter(twice).map(c => c.handle || '#' + c.intent), [], 'write @Handle or #Hashtag in a change (tray.js)');
+  assert.deepStrictEqual(['for the days @@DaysAProposalWaits says', 'for the days @DaysAProposalWaits says', 'its own (##Title)', '## Title'].map(now => twice({ now })), [true, false, true, false]);
+});
 test('no new type of link is laid from the code: only whoever made the four kinds adds one, by hand', async () => {
   assert.deepStrictEqual(registry.newTypes(tray), [], 'say it with a type there is, and with the entity the link names (#KeepTheTypesOfLinkFew)');
   assert.deepStrictEqual(registry.newTypes({ entities: [{ handle: 'Waved', under: [['apps'], ['Views', 3]] }, { handle: 'Field', under: [['links']] }], links: [['4486', 'Echoed']] }), ['Waved', 'Echoed']);
