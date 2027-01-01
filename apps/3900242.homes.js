@@ -11,7 +11,7 @@
      shown     its nickname, that of its multi-unit, its city, and what else the same home is listed as
 
    What is typed need not be whole or exact: "35 ave" finds 2131 35th Avenue, and a word of five letters or more may have one wrong. */
-const entities = require('../entities'), spaces = require('../spaces'), { made } = require('../memory'), { homesOf, headsOf } = /** @type {any} */ (require('./3900242'));
+const entities = require('../entities'), spaces = require('../spaces'), zones = require('../zones'), { made } = require('../memory'), { homesOf, headsOf } = /** @type {any} */ (require('./3900242'));
 const N = Number, LIST = 'ListingsAreFoundBy';
 /** @typedef {{ id: number, h: string, t: string, parent: string, city: string, cur: string, at: number[], day?: string, next?: string, words: { w: string, n: number }[], also: string[], all: { id: number, h: string, t: string }[] }} Home */
 
@@ -60,9 +60,10 @@ function asOne(rows, ties) {
   });
 }
 
-/* `around`: the connections shared with a project the member is in or with one above it (apps/3900164.js); `choices`: the listings Genie is on for of some of a member's connections (apps/3900176.js) */
-/** @param {{ q: Mench.Query, around: (me: any) => Promise<any[]>, choices: (me: any, conns: number[], how: any) => Promise<any> }} x */
-module.exports = ({ q, around, choices }) => {
+/* `around`: the connections shared with a project the member is in or with one above it (apps/3900164.js); `choices`: the listings Genie is on for of some of a member's connections, and `stays`: every stay at the homes of theirs (both
+   apps/3900176.js) */
+/** @param {{ q: Mench.Query, around: (me: any) => Promise<any[]>, choices: (me: any, conns: number[], how: any) => Promise<any>, stays?: (me: any) => Promise<any> }} x */
+module.exports = ({ q, around, choices, stays = async () => null }) => {
   const fields = () => made('what a listing is found by', async () => (((await entities.tree(q, LIST)) || {}).kids || []).map((/** @type {any} */ x) => N(x.id)));
   /** Every home of a member: { rows, checkouts: whether the reservations are read }, null while the listings are. `next`: each with the day its next guest checks out
       @param {any} me @param {{ next?: boolean }} [how] @returns {Promise<{ rows: Home[], checkouts?: boolean } | null>} */
@@ -87,6 +88,19 @@ module.exports = ({ q, around, choices }) => {
   async function among(me, ids) { const got = me && ids.length ? await of(me) : null, some = new Set(ids.map(N)); return (got && got.rows.find(x => x.all.some(y => some.has(y.id)))) || null; }
   /** what those of these entities that are such homes are called: entity → nickname @param {any} me @param {number[]} ids @returns {Promise<Map<number, string>>} */
   async function called(me, ids) { const got = me && ids.length ? await of(me) : null, some = new Set(ids.map(N)); return new Map(((got && got.rows) || []).flatMap(x => x.all.filter(y => some.has(y.id)).map(y => /** @type {[number, string]} */ ([y.id, y.t])))); }
+  /** Who comes next to the home some entities are about, such as the listing and the stay a cleaning names: { in, out, guests }, how many guests and from which day to which, and nothing of who they are. Without one that is booked: { sleeps }, how
+      many the home takes. It is the first stay that begins once the one they name is over, or else on `day`, which is never before today there. Nothing where they name no home the member looks after, or while the stays are still being read
+      @param {any} me @param {number[]} ids @param {string} [day] @returns {Promise<{ in?: string, out?: string, guests?: number, sleeps?: number } | undefined>} */
+  async function comes(me, ids, day = '') {
+    const home = await among(me, ids); if (!home) return undefined; const some = new Set(ids.map(N)), by = new Map(); for (const c of await around(me)) by.set(c.creator, [...(by.get(c.creator) || []), c.id, ...(c.kin || [])]);
+    for (const [keeper, conns] of by) {
+      const book = await made('every stay at the homes ' + keeper + ' keeps', () => stays({ id: keeper }), { of: conns, lasts: got => (got ? Infinity : 0) }); if (!book) continue;
+      const at = home.all.map(x => book.home(x.id)).find(Boolean); if (!at) continue; const own = book.stays.find((/** @type {any} */ s) => some.has(s.id)), today = zones.dayIn(book.zone(home.id) || undefined), from = own ? own.out : day > today ? day.slice(0, 10) : today;
+      const [next] = book.stays.filter((/** @type {any} */ s) => s.home === at && s.taken && s !== own && s.in >= from).sort((/** @type {any} */ a, /** @type {any} */ b) => a.in.localeCompare(b.in));
+      return next ? { in: next.in, out: next.out, guests: next.guests } : { sleeps: book.sleeps(at) };
+    }
+    return undefined;
+  }
   /** GET /api/homes?find=&next=&is=&of=: those that fit what is typed, as a page shows them; `is`: the one a link names; `only`: the numbers of the ones a form is for, such as those whose inventory was set (?of=inventory)
       @param {any} me @param {{ find?: string, next?: any, is?: string, only?: Set<number> }} [query] */
   async function page(me, query = {}) {
@@ -102,6 +116,6 @@ module.exports = ({ q, around, choices }) => {
     if (!some.length) return spaces.nearest(p, at, among); if (some.length === 1) return some[0];
     for (const m of mine) if (own.includes(m)) { const got = spaces.nearest(p, m, new Set(some)); if (got) return got; } return some[0];
   }
-  return { of, one, among, called, page, goesTo, shown };
+  return { of, one, among, called, comes, page, goesTo, shown };
 };
 Object.assign(module.exports, { split, addressIn, near, fits, find, wordsOf, asOne });

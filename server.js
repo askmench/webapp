@@ -2300,6 +2300,7 @@ const tasksWith = other => require('./apps/3897375')({ pool, q, pub, LIMITS, OPE
   asked: () => saidApps.asked(),              // the steps of the forms that write tasks: none of them is a step to check off (apps/7938657.js)
   spaceOrder: me => spacesApp.order(me),      // the spaces at the top of a member's list, in the order they gave them in Spaces
   reports: (me, refs) => reportsOf(me, refs),      // what can be reported of the home it names
+  comes: (me, refs, day) => homes.comes(me, refs, day),      // who comes next to that home
   called: (me, rows) => calledFor(me, rows),      // what that home is called to them
   as: (...a) => inNameOf(...a),               // the next of a task that repeats is written as whoever wrote the task
   ...other });      // (other: what a trial of it is handed instead)
@@ -2469,7 +2470,7 @@ const goals = require('./apps/9884069')({ q, pool, pub, tasks, reads: me => READ
 const canvas = require('./apps/9884071')({ q, pool, pub, reads: me => READABLE(me), LIMITS, source: (...a) => api.sourceRead(...a), archive: (site, me, id, tag) => manage.removeIntent(site, me, id, { confirm: '#' + tag }), changed: () => { beat.at = 0; }, log: line => console.log('[business model] ' + line) });
 const leads = require('./apps/5699101.leads')({ q, pool, pub, born, mine: me => spacesApp.brief(me), homes: async me => ((await homes.of(me)) || {}).rows || [], crew: { held: () => ai.agents.store.held(), linked: (...a) => ai.agents.store.linked(...a), short: a => ai.agents.store.short(a) }, answers: async (me, a) => { const m = await ai.agents.modelOf(me, a); return m ? { h: m.handle, name: m.name } : null; }, reads: me => ({ sql: `(p.entity_creator = :me OR ${GRANTED('p', ':me', me.id)})`, given: { me: me.id } }),
   remove: (...a) => manage.removeIntent(...a), log: m => console.log(m) });
-const homes = require('./apps/3900242.homes')({ q, around: me => pms.around(me), choices: (...a) => portfolio.genieChoices(...a) });      // the homes a report may be of
+const homes = require('./apps/3900242.homes')({ q, around: me => pms.around(me), choices: (...a) => portfolio.genieChoices(...a), stays: me => portfolio.stays(me, { wait: 2500 }) });      // the homes a report may be of
 // A message that becomes a task, in one press (apps/3897375.said.js), and the task each message of a conversation became
 const saidTasks = require('./apps/3897375.said')({ q, Say: pub.Say, Refuse: pub.Refuse, tasks, thread: (...a) => inbox.thread(...a), homes, todo: () => born.idOf(q, 'todo'), bookings: () => born.idOf(q, 'Reservations'), loops: () => born.idOf(q, 'loops'), conns: me => pms.readable(me), opens: me => READABLE(me),
   card: async (me, tag) => { const rows = await mench.intents(q, { named: tag, if: READABLE(me), given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open, ${GRANTED('p', me.id)} AS granted`); return rows.length ? (await present(rows))[0] : null; } });

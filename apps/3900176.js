@@ -456,15 +456,15 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     const said = await fieldsOf(st, stays.map(b => b.id), ['PlannedDeparture']); if (said.size) for (const b of stays) b.leaves = (said.get(b.id).PlannedDeparture || '').trim();
     return { listings, bookings: stays, home: await homesOf(r, st), title: id => { const o = st.objs.get(N(id)); return o ? titleOf(o) || o.handle : ''; }, zone: id => days.zone(st.objs.get(N(id))) };
   }
-  /* Every stay at the home it is at, for what follows one from another (apps/3900252.cleaned.js): { stays: [{ id, home, in, out, taken }], home: a listing → the one that stands for the home it is, or 0 for one that is none
-     (a building with units), zone: a listing → its time zone, listings: the homes by their number, teams: the Cleaning Task Groups the listings name }. A stay that is held on a building is at no home yet. null while they are being read */
+  /* Every stay at the home it is at, for what follows one from another (apps/3900252.cleaned.js) and for whoever gets a home ready (apps/3900242.homes.js, comes): { stays: [{ id, home, in, out, taken, guests }], home: a listing → the one that stands for the home it is, or 0 for one that is none
+     (a building with units), sleeps: a home → how many it takes, 0 where that is not said, zone: a listing → its time zone, listings: the homes by their number, teams: the Cleaning Task Groups the listings name }. A stay that is held on a building is at no home yet. null while they are being read */
   async function stays(me, { wait = 90000 } = {}) {
-    const { r, st } = await begin(me); if (!st) return { stays: [], home: () => 0, zone: () => '', listings: [], teams: [] };
+    const { r, st } = await begin(me); if (!st) return { stays: [], home: () => 0, sleeps: () => 0, zone: () => '', listings: [], teams: [] };
     if (!(await ensure(st, ['listings', 'bookings'], wait))) return null;
     const one = await homesOf(r, st), days = await daysOf(r, st), values = await cleanValues(st), all = [...st.objs.values()], lists = all.filter(o => o.kind === 'Listings'), over = new Set(lists.map(o => parentOf(st, o)).filter(Boolean).map(o => o.id));
     const homes = new Map(lists.filter(o => !over.has(o.id)).map(o => [o.id, one(o.id)])), at = o => o.rel.find(id => homes.has(id)) || 0;
-    return { home: id => homes.get(N(id)) || 0, zone: id => days.zone(st.objs.get(N(id))), listings: [...homes.keys()], teams: [...new Set(lists.map(o => cleanOf(st, values, o).group).filter(Boolean))],
-      stays: all.filter(o => o.kind === 'Reservations' && at(o)).map(o => ({ id: o.id, home: homes.get(at(o)), in: day(o.f.CheckInDate), out: day(o.f.CheckOutDate), taken: standing.taken((o.o.ReservationStatus || [])[0]) })) };
+    return { home: id => homes.get(N(id)) || 0, sleeps: id => Math.max(0, ...lists.filter(o => homes.get(o.id) === N(id)).map(o => num(o.f.Accommodates) || 0)), zone: id => days.zone(st.objs.get(N(id))), listings: [...homes.keys()], teams: [...new Set(lists.map(o => cleanOf(st, values, o).group).filter(Boolean))],
+      stays: all.filter(o => o.kind === 'Reservations' && at(o)).map(o => ({ id: o.id, home: homes.get(at(o)), in: day(o.f.CheckInDate), out: day(o.f.CheckOutDate), taken: standing.taken((o.o.ReservationStatus || [])[0]), guests: num(o.f.GuestsCount) || 0 })) };
   }
   /* Custom Fields. The columns: every entity the member's connections mark as one of their fields under @ListingCustomFields,
      each with what each connection's PMS calls it. The rows: every listing Genie is on for, a multi-unit before its rooms. A

@@ -80,6 +80,12 @@
     const of = taskHomes(t), home = t.reports && t.reports.home, also = home ? [home.t, ...(home.also || [])].filter(name => !of.some(u => u.name === name)) : [], where = home ? hpWhere({ ...home, also: also.length ? also : undefined }) : '';
     return of.map(taskNames).join('') + (where ? '<small class="dim">' + esc(where) + '</small>' : '');
   }
+  // Who comes next to the home a task is for, so that whoever gets it ready sets beds, towels and the rest for as many: how many guests and from when to when, and nothing of who they are (apps/3900242.homes.js, comes)
+  function taskAhead(x) {
+    const day = d => esc(whenSays(whenOf(d)));
+    return x.in ? '<span><b>' + (x.guests === 1 ? Hx('Say1Guest8u8q', "1 {guest}") : x.guests ? Hx('SayGuests4wwl', "{} {guests}", n(x.guests)) : Hx('SayGuests', "{Guests}")) + '</b>, ' + Hx('SayFromTo4q98', "from {} to {}", day(x.in), day(x.out)) + '</span>'
+      : '<span class="dim">' + Hx('SayNobodyIsBookedAfterThisYet2i83', "Nobody is booked after this yet.") + (x.sleeps ? ' ' + Hx('SayItSleeps8xvj', "It sleeps {}.", n(x.sleeps)) : '') + '</span>';
+  }
   function taskTop(t) {
     const none = '<span class="dim">' + Hx('SayNone', "None") + '</span>', late = !taskClosed(t) && taskGroup(t) === 'past', when = v => whenBoth(v) || none, real = refsOf(t.known);
     // what it pays and how long it should take: changed by whoever may edit the task, as in the words of any intent (page/fieldvalues.js)
@@ -89,6 +95,7 @@
       [W('TaskStatus'), stateBtn(t) + (t.stateBy ? '<small class="dim">' + Hx('SayBy9p9o', "by @{} · {}", esc(t.stateBy.handle), ago(t.stateAt)) + '</small>' : '')
         + (t.on || t.unassigned ? '' : '<small class="dim tlock">' + icon('lock') + ' ' + (t.space ? Hx('SayOnlyThePeopleItIsGivenToAndWhoeverRunsItsSpa1nti', "Only the people it is given to, and whoever runs its {space}, change its status.") : Hx('SayOnlyThePeopleItIsGivenToChangeItsStatus4hr0', "Only the people it is given to change its status.")) + '</small>')],
       ...(taskHomes(t).length ? [[Tx('SayListing', "{Listing}"), '<span class="thome">' + taskHome(t) + '</span>']] : []),
+      ...(t.ahead ? [[Tx('SayNextGuests', "Next {guests}"), taskAhead(t.ahead)]] : []),
       [W('workspace'), t.set ? fieldCell(t, 'space', false, true) : t.space ? '<a href="' + esc(listHref(t.space.handle, '')) + '">' + wsIcon(t.space) + esc(t.space.name) + '</a>' : none],
       [Tx('SayGivenTo', "Given to"), (t.give ? fieldCell(t, 'people', false, true) : folk) + (t.pick ? '<button type="button" class="btn small" data-ttake="' + esc(t.hashtag) + '">' + Hx('SayTakeIt', "Take it") + '</button>' : t.forMe ? '<button type="button" class="u tleave" data-tleave="' + esc(t.hashtag) + '">' + Hx('SayStepOff', "Step off") + '</button>' : '')],
       ...(t.admins ? [[Tx('SayAdministrators', "{Administrators}"), faces(t.admins)]] : []),      // whom it names with _@, who may change it and say who has it as its writer may
