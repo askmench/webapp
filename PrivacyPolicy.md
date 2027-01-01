@@ -5,7 +5,7 @@ This covers mench.com, the other sites that run on Mench, our phone apps, and Me
 In short:
 - You choose what goes on Mench and who can read it.
 - Your passwords are locked with a key that only you have. We can't open them.
-- The extension tells us of a page only when you snap it or save it.
+- The extension tells us of a page only when you snap it, save it or ask it to read the whole website.
 - We don't sell what you share or use it for ads.
 We say so on Mench before a change that matters takes effect.
 
@@ -16,9 +16,9 @@ We say so on Mench before a change that matters takes effect.
 - Your account: your name, handle, picture, and email address or phone number. We use them to sign you in and to send the messages you ask for.
 - What you publish: your intents, entities and files, the links between them, and when each was made.
 - What you do on Mench: the entities and intents you open while signed in, and what you like, save and follow. Whom you follow is public. The writer of an intent sees who opened, liked or saved it. People who follow you may see that you liked or saved an intent, as the reason it is shown to them.
-- What a service you connect brings in: for a booking system, its listings, reservations, guests and messages. Whoever connected it decides who sees them.
+- What a service you connect brings in, such as the listings, reservations, guests and messages of a booking system, the emails of a mailbox, the events of a calendar, the documents of a folder or the payments of an account. Whoever connected it decides who sees them.
 - What you send a company through one of its pages here (Join our team, What would my home earn?, Direct guest list): your name, how to reach you and what you wrote. The people of that company read it, to answer you. They can remove it, and so can we if you ask.
-- Keys to services you connect: shown to nobody.
+- Keys to services you connect: locked, and shown to nobody.
 - Emails and texts we send you: which one it was and when it went. Not what it said.
 - Keys you make for other apps: the day each was last used.
 - What you began to write and have not sent or published yet, so that it waits for you on every device. Nobody you write to sees it.
@@ -46,10 +46,24 @@ Our phone apps keep a copy of your tasks, your messages and what they need for t
 - To see whether everyone can open a page, your browser asks for it once more without saying who you are.
 - When you press Put on Mench, it sends the ideas and names you ticked, with the page's title and address. The whole text of the page is not sent.
 - When you ask your own AI model to find the ideas, the page's text goes through Mench to the maker of that model, on your account with them.
-- It reads a whole website only when you ask for that. What it read waits in your browser until you put it on Mench or leave it out.
+- It reads a whole website only when you ask for that. What it read waits in your browser until you put it on Mench or leave it out. Which websites you read this way, and how far you came, is kept on Mench, where only you see it.
 - Save sends the words you selected, so that Mench can write the intent you then read. Nothing is published until you publish it.
+- Save to my leads opens the window of a new lead, filled in with the page's title and address and what you selected, or the page's own description. Nothing of it reaches us until you press Add.
 
 #PrivacyOfSnapAndSave
+
+## What comes from your Google account
+
+Only if you connect one in Connectors.
+- Gmail: we bring in the emails of that mailbox, from as far back as you choose, without their attachments. We send one only when you approve it.
+- Google Calendar: we bring in the calendars you have ticked there, and their events. We add, change or remove an event only when you do it on Mench or approve it.
+- Google Drive: we read the spreadsheet or the folder you name, and change nothing. For a folder, Google asks you to open your whole Drive to us. We read only that folder.
+- We use it to show it to you and to do what you ask with it. Whoever connected the account decides who else sees it. An AI model gets some of it only when one of you asks it to, or turns that on.
+- We don't sell it, use it for ads or train AI models with it. Nobody who runs Mench reads it unless you agree, it is needed to keep Mench safe, or the law requires it.
+- We never see your Google password, and our way in is locked with AES-256. Once you remove the connection, we stop reading. What came in stays until you ask us to delete it, at support@mench.com.
+- For what it gets from Google, Mench keeps to the Google API Services User Data Policy, including its Limited Use requirements.
+
+#PrivacyOfGoogleAccounts
 
 ## Who else sees it
 
@@ -72,7 +86,7 @@ Mench for Chrome follows the Chrome Web Store User Data Policy, including its Li
 
 ## Keeping it safe
 
-Everything travels over https. Passwords are locked with AES-256. Administrators look at limited intents only to keep Mench safe, to fix a problem you reported, or when the law requires it.
+Everything travels over https. Passwords, and the keys to services you connect, are locked with AES-256. Administrators look at limited intents only to keep Mench safe, to fix a problem you reported, or when the law requires it.
 
 #PrivacyKeepingItSafe
 

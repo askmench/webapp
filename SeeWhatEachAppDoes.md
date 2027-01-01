@@ -2197,7 +2197,7 @@ Your own software can ask Genie AI what a guest wants, and get back an answer to
 An extension for Chrome, Edge, Brave and the other browsers made on Chrome.
 
 - Snap shows what Mench knows of the page in front of you, and what is new in it. One press puts the ideas you keep on Mench, each with who says it and the page it is from. A page that only you can open is never made public.
-- It reads a whole website too, page by page. You see first what that costs on your own key, and nothing is on Mench until you say so.
+- It reads a whole website too, page by page. You see first what that costs on your own key, and nothing it finds is on Mench until you say so. Any computer of yours goes on where you stopped. Ask for it, and the website is looked at for new pages every week, while Chrome is closed too.
 - When two articles tell of the same thing, it offers to put them side by side: each idea once, with who says it and who leaves it out.
 - Save to my context on Mench turns what you selected into an intent, which you read before it is published.
 - Your credentials are offered where you sign in, and filled in when you pick one.
@@ -2636,6 +2636,14 @@ What guests write and answers that wait are looked at every two minutes, payment
 - @Loops 120
 
 #TellWhoeverAnAlertNames @JobAlerts
+
+#### Look for new pages of a website, so its reader knows what came meanwhile
+
+Whoever reads a website page by page with Mench for Chrome can ask for it to be looked at again. @DaysBeforeAWebsiteIsLookedAtAgain says after how many days. The website is asked for its own list of pages, by the rules the browser goes by, and one that asks programs to leave it alone is left alone. What is noted is how many pages are new or have changed, in the sections they picked. No page is read for it and no AI model is asked: that waits for a press of theirs.
+
+- @Loops 3600
+
+#LookForNewPagesOfAWebsite @JobWebsitesAgain
 
 ### Look at what was reported
 

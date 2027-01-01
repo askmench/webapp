@@ -3,9 +3,9 @@
 - Your account: your name, handle, picture, and email address or phone number. We use them to sign you in and to send the messages you ask for.
 - What you publish: your intents, entities and files, the links between them, and when each was made.
 - What you do on Mench: the entities and intents you open while signed in, and what you like, save and follow. Whom you follow is public. The writer of an intent sees who opened, liked or saved it. People who follow you may see that you liked or saved an intent, as the reason it is shown to them.
-- What a service you connect brings in: for a booking system, its listings, reservations, guests and messages. Whoever connected it decides who sees them.
+- What a service you connect brings in, such as the listings, reservations, guests and messages of a booking system, the emails of a mailbox, the events of a calendar, the documents of a folder or the payments of an account. Whoever connected it decides who sees them.
 - What you send a company through one of its pages here (Join our team, What would my home earn?, Direct guest list): your name, how to reach you and what you wrote. The people of that company read it, to answer you. They can remove it, and so can we if you ask.
-- Keys to services you connect: shown to nobody.
+- Keys to services you connect: locked, and shown to nobody.
 - Emails and texts we send you: which one it was and when it went. Not what it said.
 - Keys you make for other apps: the day each was last used.
 - What you began to write and have not sent or published yet, so that it waits for you on every device. Nobody you write to sees it.
