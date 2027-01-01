@@ -45,14 +45,14 @@
     return '<div class="mktable" tabindex="0"><table><thead>' + row(rows[0], 'th') + '</thead><tbody>' + rows.slice(2).map(r => row(r, 'td')).join('') + '</tbody></table></div>';
   }
   /* A chart: what each line is of, and its numbers, each with a bar. Every column has a scale of its own, since two kinds of numbers share none, and a bar under nothing grows the other way from where nothing is. '' where it is no table with a number in it.
-     It is a table to whoever does not see the bars, and the button under it saves it as a spreadsheet (apps/13790.page.file.js) */
+     It is a table to whoever does not see the bars */
   const markNumber = s => { const t = s.replace(/[−–]/g, '-'); return /^-?\s?[^\d\s-]{0,3}\s?-?\d[\d.,' ]*\s?[^\d\s-]{0,3}$/.test(t) ? Number(t.replace(/[^\d.-]/g, '')) : NaN; };
   function markChart(rows, words) {
     if (rows.length < 3 || !/^[\s|:-]+$/.test(rows[1]) || !rows[0].includes('|')) return ''; const head = markCells(rows[0]), body = rows.slice(2).map(markCells);
     const bars = head.map((_, i) => { const v = i ? body.map(r => r[i] || '').filter(Boolean).map(markNumber) : []; if (!v.length || v.some(isNaN)) return null; const lo = Math.min(0, ...v), hi = Math.max(0, ...v); return hi > lo ? { lo, all: hi - lo } : null; }); if (!bars.some(Boolean)) return '';
     const cell = (said, i) => { const b = bars[i]; if (!b || !said) return i ? '<td' + (b ? ' class="n"' : '') + '>' + words(said) + '</td>' : '<th scope="row">' + words(said) + '</th>'; const v = markNumber(said), at = x => (x / b.all * 100).toFixed(1) + '%';
       return '<td class="n"><span><i' + (v < 0 ? ' class="under"' : '') + ' style="left:' + at(Math.min(0, v) - b.lo) + ';width:' + at(Math.abs(v)) + '"></i></span><b>' + (/^-?\d+(\.\d+)?$/.test(said) ? esc(v.toLocaleString(undefined, { maximumFractionDigits: 2 })) : words(said)) + '</b></td>'; };
-    return '<figure class="mkchart"><div class="mktable" tabindex="0"><table><thead><tr>' + head.map((h, i) => '<th scope="col"' + (bars[i] ? ' class="n"' : '') + '>' + words(h) + '</th>').join('') + '</tr></thead><tbody>' + body.map(r => '<tr>' + head.map((_, i) => cell(r[i] || '', i)).join('') + '</tr>').join('') + '</tbody></table></div><button type="button" class="linkish" data-mkfile>' + icon('download') + ' ' + Hx('SaySpreadsheet', "Spreadsheet") + '</button></figure>';
+    return '<figure class="mkchart"><div class="mktable" tabindex="0"><table><thead><tr>' + head.map((h, i) => '<th scope="col"' + (bars[i] ? ' class="n"' : '') + '>' + words(h) + '</th>').join('') + '</tr></thead><tbody>' + body.map(r => '<tr>' + head.map((_, i) => cell(r[i] || '', i)).join('') + '</tr>').join('') + '</tbody></table></div></figure>';
   }
   // The entries of a list, one under another as far in as they were typed: [{ at, n, box, html }]
   function markList(items) {

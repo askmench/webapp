@@ -1,4 +1,4 @@
-// Reviews, its part of the page (apps/3900252.page*.js): its addresses, the chart of the tab Sentiment, the headings of the table and the file. Run: node apps/3900252.page.test.js
+// Reviews, its part of the page (apps/3900252.page*.js): its addresses, the chart of the tab Sentiment and the headings of the table. Run: node apps/3900252.page.test.js
 // What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');

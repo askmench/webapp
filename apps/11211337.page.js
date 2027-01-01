@@ -92,8 +92,3 @@
     const done = await post('/api/guestcare', asks ? { do: 'remind', stay: h, text: words } : { do: 'note', stay: h, kind, outcome, words, fix }).catch(() => null);
     if (!done || !done.ok) { Object.assign(r, had); gcDraw(); return toast((done && done.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); } toast(asks ? Tx('SaySent', "Sent") : fix ? Tx('SaySavedAndATaskWasMade7sr2', "Saved, and {a task} was made") : Tx('SaySaved', "Saved"));
   });
-  // as a spreadsheet: the part that is open (page/astable.js)
-  asTable.guestcare = () => {
-    const r = gc.data, view = gc.view, of = k => menuSay('ReservationsFilters', k); if (!r || view === 'month') return []; const rows = (view === 'calls' ? r.calls : view === 'reviews' ? r.missing : r.care).filter(gcFits); if (!rows.length) return [];
-    return [{ name: menuSay('GuestCareViews', view), n: rows.length, rows: async () => rows, cols: [[Tx('SayGuest', "{Guest}"), x => x.guest], [Tx('SayPhone', "Phone"), x => x.phone], [W('Listings'), x => x.listing && x.listing.t], [of('channel'), x => x.ch], [of('in'), x => ({ day: x.in })], [of('out'), x => ({ day: x.out })], [W('GuestCareViews'), x => (view === 'calls' ? menuSay('GuestCallKinds', x.call) : view === 'reviews' ? Tx('SayDaysLeft959k', "{} days left", n(x.left)) : x.why.map(w => menuSay('GuestCareReasons', w.key)))], [Tx('SayWhatToKnow', "What to know"), x => gcKnow(x)], [Tx('SayLastWrote', "Last wrote"), x => x.wrote && x.wrote.says]] }];
-  };

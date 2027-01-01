@@ -19,5 +19,5 @@ module.exports = {
   // what can be reported from a task about a home, such as its cleaning: an app each, whose window opens over the task with that home already chosen
   TaskReports: { supplyorders: 'SupplyOrders', expenses: 'Expenses', fix: 'Fix', inventory: 'Inventory' },
   tasks: { open: 'MyTasks', free: 'UnassignedTasks', done: 'CompletedTasks', archived: 'ArchivedTasks' },      // the lists of Tasks, which stand under the app itself. What is to be done in a space is @PendingTasks
-  TasksSelected: { _: 'names', state: 'TaskStatus', due: 'DueDate', people: 'TasksSelectedGivenTo', space: 'workspace', unarchive: 'TasksSelectedBringBack', archive: 'TasksSelectedArchive' },
+  TasksSelected: { state: 'TaskStatus', due: 'DueDate', people: 'TasksSelectedGivenTo', space: 'workspace', unarchive: 'TasksSelectedBringBack', archive: 'TasksSelectedArchive' },
 };

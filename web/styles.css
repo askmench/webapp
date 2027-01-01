@@ -144,7 +144,6 @@ button.fv:hover > .ic, button.fv:hover > i { opacity: .9; }
 .mkchart { margin: 8px 0 10px; } .mkchart .mktable { margin: 0; } .mkchart table { width: 100%; } .mkchart :is(th, td) { border: 0; padding: 4px 12px 4px 0; background: none; text-align: start; vertical-align: middle; font-weight: 400; }
 .mkchart thead th { padding-bottom: 6px; color: var(--muted); font-size: 12.5px; } .mkchart td.n { min-width: 150px; white-space: nowrap; } .mkchart td.n > span { position: relative; display: inline-block; width: calc(100% - 88px); min-width: 62px; height: 12px; vertical-align: middle; }
 .mkchart td.n i { position: absolute; inset-block: 0; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--chart1); } .mkchart td.n i.under { border-radius: 4px 0 0 4px; background: var(--red); } .mkchart td.n b { display: inline-block; width: 80px; margin-left: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.mkchart .linkish { margin-top: 4px; font-size: 12.5px; }
 .media { margin-top: 10px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--soft); }
 .media img, .media video, .media svg { display: block; width: 100%; max-height: 520px; object-fit: cover; }
 .media.tall img, .media.tall video { width: auto; max-width: 100%; margin: 0 auto; }
@@ -341,8 +340,6 @@ body.lit .tabstrip { border-right-color: rgba(255, 255, 255, .16); }
 .head h1 > .btn, .head h1 > .btns { margin-left: auto; }
 .head h1 > .btn ~ .btn { margin-left: -8px; }      /* the second one beside the first */
 .head .btns { display: inline-flex; gap: 8px; }
-.head h1 > .astable { display: inline-flex; align-items: center; gap: 7px; flex: none; min-height: 30px; margin-block: -3px; }      /* its table as a spreadsheet (page/astable.js): on a phone its picture alone */
-@media (max-width: 690px) { .head h1 > .astable { width: 32px; padding: 0; justify-content: center; } .head h1 > .astable > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 .btn.small { min-height: 32px; padding: 0 14px; font-size: 14px; }
 .ta { position: relative; }
 .sug { position: absolute; left: 0; right: 0; top: 100%; z-index: 8; margin: 2px 0 0; padding: 4px; list-style: none; max-height: 330px; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .16); }

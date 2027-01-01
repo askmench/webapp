@@ -5,7 +5,7 @@
   const rvKept = () => { const kept = ((ME && ME.kept) || {}).columns || []; return kept.length ? kept : RV_FIRST; };
   const rvCols = () => { const has = new Set([...rvKept(), ...(rt.q.sort ? [rt.q.sort] : [])]); return menuChoices('ReviewColumns').filter(e => has.has(e.key)); };      // (what they are in the order of is said, chosen or not)
   const rvNone = '<span class="dim">–</span>', rvTime = t => t ? '<span title="' + esc(new Date(t).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })) + '">' + esc(rtDay(t)) + '</span>' : rvNone;
-  // what a column says of a review, as HTML; and what it says in a file
+  // what a column says of a review, as HTML
   const rvSay = {
     came: x => rvTime(x.came), wrote: x => rvTime(x.wrote), listing: x => x.listing ? rtAt(x.listing.h, x.listing.t) : rvNone, code: x => x.reservation && x.reservation.code ? '<button type="button" class="linkish" data-pfbook="' + esc(x.reservation.h) + '">' + esc(x.reservation.code) + '</button>' : rvNone,
     rating: x => rtScore(x.rating), words: x => x.words ? '<div class="rvwords">' + esc(rvClose(x.words)) + '</div>' : rvNone, channel: x => esc(x.channel) || rvNone, guest: x => x.person ? rtAt(x.person.h, x.person.name) : esc(x.guest) || rvNone,
@@ -15,7 +15,6 @@
   };
   const rvHands = x => [...new Map((x.cleaned || []).flatMap(c => c.by).map(u => [u.h, u])).values()];
   const rvCell = (k, x) => rvSay[k] ? rvSay[k](x) : x.sub && x.sub[k] !== undefined ? rtScore(x.sub[k]) : rvNone;
-  const rvPlain = { came: x => ({ at: x.came }), wrote: x => ({ at: x.wrote }), listing: x => (x.listing || {}).t, code: x => (x.reservation || {}).code, rating: x => x.rating, words: x => x.words, channel: x => x.channel, guest: x => x.guest, why: x => x.reasons.map(z => z.feel > 0 ? Tx('SayPraised3alh', "Praised: {}", z.name) : Tx('SayLacking88w3', "Lacking: {}", z.name)).join('; '), ticked: x => (x.ticked || []).map(t => t.feel > 0 ? Tx('SayLiked2vb3', "Liked: {}", t.name) : Tx('SayDisliked0tm9', "Disliked: {}", t.name)).join('; '), cleaned: x => rtNames(rvHands(x)), task: x => x.tasks.map(t => t.title).join('; ') };
   function rvRow(x) {
     const cols = rvCols(), line = !x.counts && !rt.lined ? '<tr class="rtline"><td colspan="' + (cols.length + 1) + '">' + Hx('SayUpToHereTheLatestRatingsTheyMakeUpYourRating4h2z', "Up to here, the latest {} {ratings}: they make up your {rating}. From here down, {a rating} no longer counts toward it.", n(rt.size)) + '</td></tr>' : ''; if (!x.counts) rt.lined = true;
     const what = x.counts ? Tx('SayNumberByWhenItWasReceivedItCountsTowardYourR44x4', "Number {} by when it was received. It counts toward your {rating}", n(x.rank)) : Tx('SayNumberByWhenItWasReceivedItNoLongerCountsTow2rnp', "Number {} by when it was received. It no longer counts toward your {rating}", n(x.rank));
@@ -27,7 +26,7 @@
     return '<thead><tr><th scope="col" class="num rvnum"><span aria-hidden="true">#</span><span class="vh">' + Hx('SayNumber', "Number") + '</span></th>' + cols.map(e => { const k = e.key, can = sorts.includes(k), on = can && now === k, turn = on && !q.turn ? '1' : '', up = !!q.turn === time(k);
       return '<th scope="col"' + (rvSay[k] && k !== 'rating' ? '' : ' class="num"') + (on ? ' aria-sort="' + (up ? 'ascending' : 'descending') + '"' : '') + '>' + (can ? '<a data-keep href="' + rtHref({ ...q, sort: k === first && !turn ? '' : k, turn, skip: '' }) + '">' + esc(e.name) + (on ? (up ? ' ↑' : ' ↓') : '') + '</a>' : esc(e.name)) + '</th>'; }).join('') + '</tr></thead>';
   }
-  // the table's own line: a rating, what lies behind it, those with a suggested task; and the way out of it, as a file, and which columns there are
+  // the table's own line: a rating, what lies behind it, those with a suggested task; and which columns there are
   function rvLine(r) {
     const q = rt.q, now = rtScoreNow(q), opt = (v, label, on) => '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + label + '</option>', kidsOf = e => (e.kids || []).filter(k => k.key !== undefined), pill = (name, on, inside) => '<label class="fpill' + (on ? ' on' : '') + '"><span>' + name + '</span>' + inside + '</label>';
     // the scores offered are Mench's (@RatingsScore, apps/7748583.js), in groups: an entry with entries under it is a group
@@ -37,7 +36,7 @@
     const only = q.inwindow && !q.sort && !(r.over || {}).range ? '<a data-keep class="pfchip on" href="' + rtHref({ ...q, inwindow: '', skip: '' }) + '">' + Hx('SayOnlyThoseThatCount', "Only those that count") + icon('times') + '</a>' : '', set = now || q.pattern || q.todo || q.ticked, tick = r.ticked && r.ticked.name ? '<a data-keep class="pfchip on" href="' + rtHref({ ...q, ticked: '', skip: '' }) + '" aria-label="' + esc(Tx('SayLetGoOf7tta', "Let go of {}", r.ticked.name)) + '">' + (r.ticked.feel > 0 ? Hx('SayLiked2vb3', "Liked: {}", esc(r.ticked.name)) : Hx('SayDisliked0tm9', "Disliked: {}", esc(r.ticked.name))) + icon('times') + '</a>' : '';
     return '<div class="rvtools"><form class="fline rtf" id="rtf" autocomplete="off" role="group" aria-label="' + esc(W('ReviewColumns')) + '">' + pill(esc(menuSay('ReviewColumns', 'rating')), now, score) + two + pat + (pats.length ? '<label class="pfchip rttodo"><input type="checkbox" name="todo" value="1"' + (q.todo ? ' checked' : '') + '><span>' + Hx('SayWithASuggestedTask', "With a suggested {task}") + '</span></label>' : '') + tick + only
       + (set ? '<a data-keep class="pfchip clear" href="' + rtHref({ tab: 'ratings', sort: q.sort, turn: q.turn }) + '">' + icon('times') + Hx('SayEveryReview', "Every {review}") + '</a>' : '') + '</form>'
-      + '<span class="rvout"><button type="button" class="btn line small" data-rvfile title="' + Hx('SayDownloadThemWithTheseColumns3vtv', "Download them, with these columns") + '">' + icon('download') + '<span>' + Hx('SayDownload', "Download") + '</span></button><button type="button" class="btn line small" data-rvcols aria-haspopup="dialog">' + icon('table-columns') + '<span>' + Hx('SayColumns', "Columns") + '</span></button></span></div>';
+      + '<span class="rvout"><button type="button" class="btn line small" data-rvcols aria-haspopup="dialog">' + icon('table-columns') + '<span>' + Hx('SayColumns', "Columns") + '</span></button></span></div>';
   }
   function rvTable(r) {
     const q = rt.q, shown = q.min || q.max || q.below || q.pattern || q.todo || q.ticked, cols = rvCols(); rt.lined = false; rt.size = r.window;
@@ -54,14 +53,9 @@
     const list = f.getAll('col'); if (!list.length) return Tx('SayLeaveAtLeastOneColumn4o86', "Leave at least one column.");
     $('dlg').close(); keepSoon('columns', list.join() === RV_FIRST.join() ? [] : list, 0, true); if (rt.data && rt.data.tab === 'ratings') { const y = window.scrollY; await render(); window.scrollTo(0, y); }
   };
-  // The reviews that fit, all of them and not only the ones read so far, with the columns that are shown, as a spreadsheet (apps/13790.page.file.js)
-  async function rvFile(b) {
-    b.disabled = true; const r = await ask(rtAsk({ all: '1', skip: '' })), cols = rvCols(); b.disabled = false; if (!r || !r.rows) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-    await late('sfSave', W('Channels'), [{ name: W('Channels'), cols: ['#', ...cols.map(e => e.name)], rows: r.rows.map(x => [x.rank, ...cols.map(e => rvPlain[e.key] ? rvPlain[e.key](x) : (x.sub || {})[e.key])]) }]);
-  }
   // a filter of the table chosen: the page at that address
   document.addEventListener('change', e => { const f = e.target.closest && e.target.closest('#rtf'); if (!f) return; const d = new FormData(f), score = d.get('score') || '', pat = String(d.get('pattern') || '').split(':');
     const range = score === 'range' && rtScoreNow(rt.q) === 'range' && d.get('min') !== null ? { min: String(d.get('min') || '1'), max: String(d.get('max') || '10'), below: '' } : rtScoreSet(score);
     go(rtTo({ ...rt.q, ...range, pattern: pat[0] || '', feel: pat[0] ? pat[1] || 'lacking' : '', todo: d.get('todo') ? '1' : '', skip: '' }), true); });
-  document.addEventListener('click', e => { if (!e.target.closest) return; const file = e.target.closest('[data-rvfile]'); if (file) return rvFile(file); if (e.target.closest('[data-rvcols]')) return rvColumnsOpen();
+  document.addEventListener('click', e => { if (!e.target.closest) return; if (e.target.closest('[data-rvcols]')) return rvColumnsOpen();
     if (e.target.closest('[data-rvfirst]')) for (const x of e.target.closest('form').querySelectorAll('[name=col]')) x.checked = RV_FIRST.includes(x.value); });

@@ -242,7 +242,7 @@ i.rvat { width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; box-shadow: 0 0 0 1
 /* ---------- every review, in a table ---------- */
 .rvtools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
 .rvtools .fline { flex: 1 1 380px; flex-wrap: wrap; min-width: 0; overflow: visible; }
-.rvout { flex: none; display: inline-flex; gap: 8px; }
+.rvout { flex: none; }
 .rvout .btn { display: inline-flex; align-items: center; gap: 7px; }
 .rvtab { padding-top: 0; }
 .rvtab th.num, .rvtab td.num { text-align: right; }

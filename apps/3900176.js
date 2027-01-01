@@ -1351,11 +1351,11 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       // and where days were chosen, only the ones that count are shown
       const score = RT.scoreOf(query), pat = K.byKey.get(low(query.pattern)) || null, feel = query.feel === 'praised' ? 1 : query.feel === 'lacking' ? -1 : 0, todo = query.todo === '1', tick = N(query.ticked) || 0, sort = SE.SORTS.includes(query.sort) || K.rated.has(N(query.sort)) ? query.sort : '', place = new Map(scope.map((x, i) => [x, i + 1]));
       const held = (query.inwindow === '1' || sort || asked ? now : scope).filter(x => RT.scoreFits(x.value, score) && (!pat || x.reasons.some(z => z.p === pat.id && (!feel || z.feel === feel))) && (!todo || x.tasks.some(t => t.state === 'suggested')) && (!tick || x.ticked.some(t => t.id === tick))), fit = sort ? SE.sorted(held, sort, query.turn === '1') : held;
-      const skip = Math.max(0, Math.floor(N(query.skip))), page = query.all === '1' ? fit : fit.slice(skip, skip + ROWS.reviews);
+      const skip = Math.max(0, Math.floor(N(query.skip))), page = fit.slice(skip, skip + ROWS.reviews);
       const untied = tied ? { reservation: scope.filter(x => !tiesOf(st, x).b).length, guest: scope.filter(x => !tiesOf(st, x).g).length } : undefined;
       const one = tick && every.flatMap(x => x.ticked).find(t => t.id === tick);
       return { ...head, ...(tick ? { ticked: one ? { h: String(tick), name: one.name, feel: one.feel } : { h: String(tick), name: '', feel: 0 } } : {}), shown: fit.length !== scope.length || undefined, tied, sort: sort || undefined, patterns: K.patterns.map(p => ({ key: p.key, name: p.name, n: scope.filter(x => x.reasons.some(z => z.p === p.id)).length })).filter(p => p.n),
-        total: fit.length, of: scope.length, inWindow: fit.filter(x => counted.has(x)).length, average: SE.average(fit), untied, skip, more: query.all !== '1' && skip + page.length < fit.length ? skip + page.length : undefined,
+        total: fit.length, of: scope.length, inWindow: fit.filter(x => counted.has(x)).length, average: SE.average(fit), untied, skip, more: skip + page.length < fit.length ? skip + page.length : undefined,
         rows: page.map(x => ratingOut(st, x, K, { rank: place.get(x), counts: counted.has(x), conns, propOf, by: byOf(x), cols: true })) };
     }
     // Patterns: what lies behind the ratings, added up. For each pattern, how many ratings found it lacking (and how many

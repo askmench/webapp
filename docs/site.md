@@ -164,8 +164,6 @@ The code knows each app by its id and reads the handle when it builds a link, so
 
 The words somebody looks for, the filters they chose, the tab and the order are in the address of the page. Loaded again it opens on the same, and so does a link that is sent. `page/narrow.js` does it for every page: an app says once what narrows it, `narrows('listings', { in: …, redraw: …, keys: { q: {}, tag: { says: … } } })`, and no page reads or writes its address for that by itself.
 
-What an app shows in columns is saved as a spreadsheet from a button beside its name (`page/astable.js`). A table that is drawn needs nothing for it; a list that is none says its columns, `asTable.reservations = () => …` (`apps/13790.md`).
-
 - **What is typed stands after the `#`**, `/listings#q=loft`, and never after the `?`: the host writes down every address it is asked for, with all that follows the `?` (`apps/7256.md`). What is chosen from a list stands after the `?`: `/listings?pms=inactive&tag=…`.
 - **What a page begins with is left out** (`base`). A filter that is on from the start and was taken off is said empty: `?genie=`.
 - **A link that says none of it leaves the page as it was left.** One that says some of it is taken whole, so it shows the same to everybody. By the way back the page is as that address says. What is typed or chosen takes the place of what the address said, and the way back stays one step for each page.
