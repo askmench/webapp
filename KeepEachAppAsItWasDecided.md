@@ -4,7 +4,7 @@ Before the page of an app is changed.
 
 What was decided about one app is an intent here, which references that app. So the page of the app leads to it, and so does the line over the app that says what is in play there.
 
-Read the one of an app before you change its page. What is decided next is written there the same day. What holds for every page stands under #MakeEveryScreenBehaveTheSame.
+Read the one of an app before you change its page. What is decided next is written there the same day. What holds for every page is said elsewhere (https://mench.com/MakeEveryScreenBehaveTheSame).
 
 #KeepEachAppAsItWasDecided @Skills @MENCH @Marketplace
 
@@ -28,6 +28,7 @@ Decided by Shervin, 31 December 2026.
 Before the list of Messages or a conversation is changed.
 
 - It opens on what is pending, whichever page somebody comes from. A conversation is pending, done or snoozed, and there is no tab for all of them.
+- On the line of its name stand the plus that begins a message, right beside the name, and pending, done and snoozed at the far end, as Tasks has its own. On a phone too.
 - What narrows the list stands under Filters. The page itself has no menu of projects, people or agents. What somebody looks for again and again is a view of their own, behind the plus.
 - Genie, or any other agent, stands in the list as a person does, once it wrote to somebody or was written to. Nothing is put at the top by hand.
 - What somebody did stands between the messages as what it was: a task given, a mention, a payment. It is never written anew as a message. Once read, it stays.
