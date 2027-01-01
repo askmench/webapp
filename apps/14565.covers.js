@@ -35,6 +35,9 @@ function shapeOf(intents, root) {
   return out;
 }
 
+/** Only intents everybody may read can appear on a cover or in the choices for one. @param {any} c */
+const visible = c => c && !c.limited && !c.closed;
+
 /** what an intent shows of its own, a photo or a film: the first @param {any} c */
 const picOf = c => { const f = (c.files || []).find((/** @type {any} */ x) => x.kind === 'photo' || x.kind === 'video'); return f && { url: f.url, kind: f.kind }; };
 
@@ -45,7 +48,7 @@ module.exports = ({ q, pool, cards, walk, look, reads, limits, Say = Error, log 
   /** the covers of a site, in their order @param {{ id: number }} site @returns {Promise<Cover[]>} */
   const of = async site => (await made('the covers of ' + N(site.id), async () => {
     const ids = (await pins(q, N(site.id))).map(r => N(r.intent)).slice(0, MOST.covers); if (!ids.length) return { ids, list: [] };
-    const all = new Map((await cards(ids)).map(c => [N(c.id), c])), list = ids.map(id => all.get(id)).filter(c => c && !c.limited && !c.closed);
+    const all = new Map((await cards(ids)).map(c => [N(c.id), c])), list = ids.map(id => all.get(id)).filter(visible);
     const began = new Map((list.length ? await mench.links(q, { entity_type: START, entity_in: mench.SOME, if: '(l.intent_in = ANY(:ids::bigint[]) OR l.intent_out = ANY(:ids::bigint[]))', given: { ids: list.map(c => N(c.id)) }, by: '1' }, 'coalesce(l.intent_out, l.intent_in) AS intent, count(DISTINCT l.entity_in) AS n') : []).map(r => [N(r.intent), N(r.n)]));
     return { ids, list: await Promise.all(list.map(async c => {
       const pic = picOf(c), tree = pic ? null : await walk(site, c.hashtag).catch((/** @type {any} */ e) => { log('how #' + c.hashtag + ' branches was not read: ' + String(e && e.message).slice(0, 120)); return null; });
@@ -56,8 +59,12 @@ module.exports = ({ q, pool, cards, walk, look, reads, limits, Say = Error, log 
   /** GET /api/covers/find?q=house: what could stand there, by what is typed of its title or its hashtag. Only what everybody may read
       @param {{ id: number }} site @param {any} me @param {any} typed */
   async function find(site, me, typed) {
-    needs(me, 'MayPlaceEntities'); const at = low(typed).slice(0, 60), rows = at.length < 2 ? [] : (await look(site, me, at)).items || [], had = await open(rows.map((/** @type {any} */ x) => low(x.name))), all = new Map((await cards([...had.values()])).map(c => [N(c.id), c]));
-    return { ok: true, found: rows.map((/** @type {any} */ x) => all.get(had.get(low(x.name)))).filter((/** @type {any} */ c) => c && !c.limited && !c.closed).map((/** @type {any} */ c) => ({ hashtag: c.hashtag, title: c.title || '#' + c.hashtag, pic: picOf(c) })) };
+    needs(me, 'MayPlaceEntities'); const at = low(typed).slice(0, 60), rows = at.length < 2 ? [] : (await look(site, me, at)).items || [];
+    if (!rows.length) return { ok: true, found: [] };
+    const had = await open(rows.map((/** @type {any} */ x) => low(x.name)));
+    if (!had.size) return { ok: true, found: [] };
+    const all = new Map((await cards([...had.values()])).map(c => [N(c.id), c]));
+    return { ok: true, found: rows.map((/** @type {any} */ x) => all.get(had.get(low(x.name)))).filter(visible).map((/** @type {any} */ c) => ({ hashtag: c.hashtag, title: c.title || '#' + c.hashtag, pic: picOf(c) })) };
   }
   /** POST /api/covers { order: ['about', 'AGuidetoBurningMan'], off: ['Reimagine'] }: what the home page of this site opens on from now on, in this order, and what it opens on no more. What the site pins beside these stays, behind them
       @param {{ id: number }} site @param {any} me @param {{ order?: any, off?: any }} body */
