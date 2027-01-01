@@ -45,6 +45,8 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // the apps whose tabs stand on the line of their name, as those of an app with two tabs do by themselves (BESIDE, page/start.js; appHead, page/renderers.js)
+    { handle: 'AppsWithTabsBesideTheirName', name: '{Apps} With Tabs Beside Their Name', cover: 'far fa-window-maximize', named: 'AppViews', under: [['AppsMenus', 36]], bio: 'The tabs of {an app} listed here stand on the line of its name, and what begins something new right beside the name. So do those of any {app} with two tabs at the most. Where they do not fit there, they have a line of their own under it.' },
     // the left menu is pressed through every night in Safari on an iPhone (tools/iphone.js)
     { handle: 'DaysWithoutAnIPhone', name: 'Days Without an iPhone', cover: 'far fa-calendar-xmark', under: [['ServerLimits', 40, '7']], bio: 'How many days the {left menu} may go untried on an iPhone before {Test Cases} calls it a failure.' },
     // at which widths of a window the left menu changes its form, and how far any size may go (apps/3898679.sizes.js)
@@ -199,6 +201,7 @@ module.exports = {
     { handle: 'IconBan', name: 'Take out of use', cover: 'far fa-ban', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' }
   ],
   /** @type {any[][]} */ links: [
+    ['AppsWithTabsBesideTheirName', 'Messages', 1],
     // which apps have a list for a widget, and the ones everybody finds among the widgets of the Left Menu Editor, each off until it is turned on
     ['AppWidgetReads', 'Reservations', 1, 'reservations/next'], ['AppWidgetReads', 'Channels', 2, 'channels/newest'], ['AppWidgetReads', 'Messages', 3, 'inbox/waiting'], ['AppWidgetReads', 'Workspaces', 4, 'spaces'], ['AppWidgetReads', 'Goals', 5, 'goals'],
     ['AppWidgetReads', 'Loops', 6, 'loops'], ['AppWidgetReads', 'Drive', 7, 'drive'], ['AppWidgetReads', 'feed', 8, 'timeline'], ['AppWidgetReads', 'Expenses', 9, 'expenses'], ['AppWidgetReads', 'CustomAgents', 10, 'customagents'], ['AppWidgetReads', 'Domains', 11, 'domains'],
@@ -235,6 +238,8 @@ module.exports = {
   /** @type {any[][]} */ his: [[5704195, 'GenieAgent']],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    // New message is the plus beside the name of Messages (apps/3541686.page.js)
+    { intent: 'AnswerEveryoneFromOneInbox', was: 'Press New message and your teammates are offered, one press from a chat.', now: 'Press New {message}, the plus beside the name, and your teammates are offered, one press from a chat.' },
     // (an app with a page of its own has a list for it where Mench says one: apps/7661211.js)
     { handle: 'LeftMenuWidgets', was: 'its open tasks. An intent', now: 'its open {tasks}, of {an app} what @AppWidgetReads says. {An intent}' },
     { intent: 'ChooseYourMenu', was: 'what others read most. An administrator adds one without code:', now: 'what others read most. {An app} can be one too: {Reservations} says who arrives next, {Reviews} shows the newest, and {Messages} what waits for you. Each is turned on or off where you change your menu. {An administrator} adds one without code:' },

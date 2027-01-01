@@ -153,10 +153,12 @@
       + (box.waiting ? '<p class="hint inwait">' + icon('clock-rotate-left') + ' ' + Hx('SayReadingWhichListingsGenieIsOnForTheirConvers05uu', "Reading which {listings} {Genie} is on for: their {conversations} show here once it is read.") + '</p>' : '')
       + panel + chips + pickBar + asksBar;
   }
+  // a text to a number nobody wrote from yet, for whoever has one of their own here: beside New message, and on a phone under the field that one opens (apps/3541686.css)
+  const textNew = box => (((box && box.sources) || []).some(x => x.lines === 'twilio') ? '<button type="button" class="btn small line" title="' + esc(W('PMSNewThread')) + '" data-innewtext>' + pic('PMSNewThread', 'comment') + '<span>' + esc(W('PMSNewThread')) + '</span></button>' : '');
   // the whole left column's content: the form to start a chat, the tools, and the list
   function chatList(box) {
     const start = '<form class="chatnew" data-chatto hidden><label for="chatto">' + Hx('SayTo', "To") + '</label><input id="chatto" name="to" list="chattolist" autocomplete="off" placeholder="' + Hx('SayHandleAnotherForAGroup9rpu', "@{handle}, @another for a group") + '" aria-describedby="chattosay"><datalist id="chattolist"></datalist>'
-      + '<button class="btn small">' + Hx('SayOpenTheChat', "Open the chat") + '</button><p class="dim" id="chattosay" aria-live="polite"></p><ul class="nlist" id="chatnear"></ul></form>';
+      + '<button class="btn small">' + Hx('SayOpenTheChat', "Open the chat") + '</button>' + textNew(box) + '<p class="dim" id="chattosay" aria-live="polite"></p><ul class="nlist" id="chatnear"></ul></form>';
     if (!box || !box.threads) return start + empty(Tx('SayYourMessagesCouldNotBeRead', "Your {messages} could not be read"), Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."));
     return start + '<div class="intop">' + sideTools() + '</div><div class="inlist">' + sideList() + '</div>';
   }
@@ -223,7 +225,7 @@
     const had = came && !msgSide.before && (!key || talkKept(key)) && listKept(), [box, t] = had ? [msgSide.base.box, key && talkKept(key)] : await Promise.all([get(inboxUrl()).catch(() => null), key ? talkRead(key, msgSide.before) : null]); if (msgSide.at !== at) return '';
     if (!had) sideTake(box, asked); const list = chatList(box); msgSide.main = t ? talkOpens(t) : msgNone();
     ready = (was => () => { rowsSaid(document.querySelectorAll('#main .mside ul.chats > li'), msgSide.drawn || []); rowMark(); Object.assign(talk, { on: talk.t ? talk.t.key : '', drawn: '' }); if (was) was(); msgSide.shown = msgSide.main; sideWatch(); menuPaint(); if (had) { msgRedraw(); if (key) talkAgain(key, turn); } })(ready);
-    return appHead('Messages', '', (box && (box.sources || []).some(x => x.lines === 'twilio') ? '<button type="button" class="btn small line" data-innewtext>' + pic('PMSNewThread', 'comment') + '<span>' + esc(W('PMSNewThread')) + '</span></button>' : '') + '<button type="button" class="btn small" data-chatnew>' + icon('plus') + '<span>' + Hx('SayNewMessage', "New {message}") + '</span></button>')
+    return appHead('Messages', '', '<button type="button" class="btn small" data-chatnew>' + icon('plus') + '<span>' + Hx('SayNewMessage', "New {message}") + '</span></button>' + textNew(box))
       + '<div class="mcols' + (key ? ' open' : '') + (fold2('messages') ? ' f2' : '') + '"' + sideStyle('messages') + '>' + sideGrip('messages') + '<nav class="mside" aria-label="' + Hx('SayYourConversations', "Your {conversations}") + '">' + fold2Btn('messages') + list + '</nav><section class="mmain">'
       + msgSide.main + '</section></div>';
   };

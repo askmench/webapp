@@ -18,11 +18,16 @@ test('every page that has more room is a page there is, and is of one kind', () 
   const views = new Set([...read('page/start.js').matchAll(/const (?:APP_VIEWS|PART_VIEWS) = \{([^}]*)\}/g)].flatMap(m => [...m[1].matchAll(/\w+: '(\w+)'/g)].map(x => x[1].toLowerCase())).concat('home')), wider = [...said.wide, ...said.full, ...said.sheets];
   assert.deepStrictEqual(wider.filter(v => !views.has(v)), []); assert.strictEqual(new Set(wider).size, wider.length);
 });
-test('two tabs stand on the line of the name, and what begins something new right beside the name', () => {
+test('two tabs stand on the line of the name, and those of an app Mench lists for it, and what begins something new right beside the name', () => {
   const src = read('page/renderers.js'), from = src.indexOf('  const appHead = '), code = src.slice(from, src.indexOf('};', src.indexOf("return '<div class=\"head'", from)) + 2);
-  const head = (n, sheet) => new Function('APP_VIEWS', 'overOf', 'tabRow', 'SHEETS', 'tabsOf', 'pic', 'esc', 'W', code + ' return appHead("Tasks", "<i>more</i>", "<b>new</b>");')({ tasks: 'Tasks' }, () => '', () => n ? '<nav>tabs</nav>' : '', new Set(sheet ? ['tasks'] : []), () => Array(n), () => '', String, String);
+  const head = (n, sheet, beside) => new Function('APP_VIEWS', 'overOf', 'tabRow', 'SHEETS', 'BESIDE', 'tabsOf', 'pic', 'esc', 'W', code + ' return appHead("Tasks", "<i>more</i>", "<b>new</b>");')({ tasks: 'Tasks' }, () => '', () => n ? '<nav>tabs</nav>' : '', new Set(sheet ? ['tasks'] : []), new Set(beside ? ['tasks'] : []), () => Array(n), () => '', String, String);
   assert.strictEqual(head(2), '<div class="head few"><h1><span class="apn">Tasks</span><b>new</b></h1><nav>tabs</nav></div><div class="tabbar2"><i>more</i></div>'); assert.match(head(3), /^<div class="head"><h1>.*<\/h1><\/div><nav>tabs<\/nav>/); assert.match(head(2, true), /^<div class="head one">/); assert.strictEqual(head(0), '<div class="head"><h1><span class="apn">Tasks</span><i>more</i><b>new</b></h1></div>');
+  assert.strictEqual(head(3, false, true), head(2)); assert.match(head(3, true, true), /^<div class="head one">/, 'over a sheet they stand as over any sheet'); assert.deepStrictEqual(said.beside, ['messages']);
   for (const v of ['tasks', 'calendar']) assert.ok(said.full.includes(v), v + ' has columns, so it has all the width there is');
+});
+test('tabs that do not fit beside the name have a line of their own; three of them on a phone stand closer, and the first alone says its number', () => {
+  const of = sel => rules.filter(r => r.of.split(/,(?![^(]*\))/).some(s => s.trim() === sel)).map(r => r.says).join(';'), three = '.head.few:has(.apptabs > a:nth-of-type(3):last-of-type)';
+  assert.match(of('.head.few'), /flex-wrap: wrap/); assert.match(of('.head.few .apptabs'), /flex: 0 1 auto; max-width: 100%/, 'a row wider than the page moves sideways in itself, and not the page'); assert.match(of(three), /flex-wrap: nowrap/); assert.match(of(three + ' .apptabs a:not(:first-of-type) i'), /display: none/);
 });
 test('one thing to a line: only small squares and the short fields of a form stand as many to a line as fit', () => {
   // the answers of several models are compared, each in a column of its own. Genie Home is a page of its own making (apps/7970506.page.js)

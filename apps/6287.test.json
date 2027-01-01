@@ -11,6 +11,9 @@
 "AppsWithAWiderPage": [
 "messages"
 ],
+"AppsWithTabsBesideTheirName": [
+"messages"
+],
 "AppsThatAreASheet": [
 "sheet",
 "listingeditor"

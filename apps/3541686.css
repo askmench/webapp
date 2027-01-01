@@ -147,6 +147,12 @@ li.msg.flash .bubble { outline: 2px solid var(--ink); outline-offset: 2px; }
 .apptabs .tabact { flex: none; display: inline-grid; place-items: center; width: 34px; color: var(--muted); }
 .apptabs .tabact[data-viewpen] { width: 26px; margin-left: -9px; }
 .apptabs .tabact[data-viewnew] { position: sticky; right: 0; background: var(--bg); box-shadow: 24px 0 var(--bg); }      /* in sight, however many tabs there are (the shadow: the end of the row beside it) */
+.apptabs:not(:has(> a:nth-of-type(4))) .tabact[data-viewnew] { background: none; box-shadow: none; }      /* (the three alone fit, and nothing goes under it) */
+@media (max-width: 560px) { .apptabs:not(:has(> a:nth-of-type(4))) .tabact { width: 24px; } }
+.head.few .tabact { place-items: end center; padding-bottom: 21px; }      /* on the line of the words beside it, whichever height the row has */
+/* A new text stands beside New message. On a phone that line is the tabs' too, and it stands under the field New message opens */
+.chatnew [data-innewtext] { display: none; }
+@media (max-width: 690px) { .chatnew [data-innewtext] { display: inline-flex; align-items: center; gap: 7px; } .head.few h1 > .btn[data-innewtext] { display: none; } }
 .apptabs .tabact:hover { color: var(--ink); background: linear-gradient(var(--hover) 0 0) var(--bg); }
 .apptabs .tabact :is(.ic, i) { width: 13px; height: 13px; font-size: 13px; margin: 0; }
 .intools { display: flex; align-items: center; gap: 6px; padding: 8px 10px; }

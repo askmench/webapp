@@ -33,6 +33,13 @@ test('a list drawn again keeps every row that reads the same, and draws only the
   l.rowsInto(on, ['bo=yes, read', 'dee=new', 'ana=hi']); assert.strictEqual(on.end, null, 'the list was read to its end, and still offers more');
 });
 
+test('New message stands right beside the name, and a new text after it, for whoever has a number of their own; on a phone that one stands under the field New message opens', () => {
+  const textNew = vm.runInNewContext(cut('  const textNew = ', '  // the whole left column') + ';textNew', { pic: () => '', W: h => h, esc: String });
+  assert.strictEqual(textNew(null), ''); assert.strictEqual(textNew({ sources: [{ lines: '' }] }), ''); assert.match(textNew({ sources: [{}, { lines: 'twilio' }] }), /^<button type="button"[^>]* data-innewtext>/);
+  assert.match(page, /appHead\('Messages', '', '<button type="button" class="btn small" data-chatnew>' \+ [^\n]* \+ textNew\(box\)\)/); assert.match(cut('const start = \'<form class="chatnew"', 'if (!box'), /textNew\(box\)/);
+  const phone = [...css.matchAll(/^@media \(max-width: 690px\) \{.*\}$/gm)].map(m => m[0]).join('\n'); assert.match(css, /^\.chatnew \[data-innewtext\] \{ display: none; \}/m); assert.match(phone, /\.chatnew \[data-innewtext\] \{ display: inline-flex;/); assert.match(phone, /\.head\.few h1 > \.btn\[data-innewtext\] \{ display: none; \}/);
+});
+
 test('a question an agent\'s page brought is put in the box once, and until it is answered the conversation says who is at it', () => {
   const talk = read('apps/3541686.page.conversation.js'), from = talk.indexOf('  // What the address brought to be asked'), to = talk.indexOf('  /* A conversation of the member\'s own', from); assert.ok(from > 0 && to > from);
   const shown = [], at = { pathname: '/messages/@Genie', search: '?say=What%20needs%20me%3F&space=Homes' }, history = { state: { y: 4 }, replaceState: (state, t, url) => { shown.push([state, url]); at.search = url.includes('?') ? url.slice(url.indexOf('?')) : ''; } };
