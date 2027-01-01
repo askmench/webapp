@@ -46,7 +46,10 @@ function reasonsOf(s, { told = [], waits = 0, broken = [] }, { long, every }) {
   for (const t of told) if (!settled(t.at)) out.push({ key: 'told', at: t.at, says: t.says, want: t.want });
   if (waits) out.push({ key: 'waits', at: waits });
   if (s.day <= s.out) for (const f of broken) if (!settled(f.at)) out.push({ key: 'fix', at: f.at, says: f.says, tag: f.tag });
-  if (every && there(s) && s.nights >= long && unasked(s) >= every) out.push({ key: 'long', at: Date.parse(plus(s.day, -unasked(s)) + 'T12:00:00Z'), days: unasked(s) });
+  if (every && there(s) && s.nights >= long) {
+    const n = unasked(s);
+    if (n >= every) out.push({ key: 'long', at: Date.parse(plus(s.day, -n) + 'T12:00:00Z'), days: n });
+  }
   return out;
 }
 const PRESSING = { told: 8, waits: 4, fix: 2, long: 1 }, pressing = list => [...new Set(list.map(x => x.key))].reduce((n, k) => n + PRESSING[k], 0), since = list => Math.min(...list.map(x => x.at));
@@ -54,7 +57,7 @@ const PRESSING = { told: 8, waits: 4, fix: 2, long: 1 }, pressing = list => [...
 function reviewLeft(s, lasts, ask) { const gone = days(s.out, s.day), most = lasts.get(siteOf(s.ch)); return s.rated || !most || gone < 1 || gone > ask || gone > most ? null : most - gone; }
 const mean = list => (list.length ? Math.round(list.reduce((a, x) => a + x.rated.of, 0) / list.length * 100) / 100 : null);
 /** What calls change: { called: { n, rating }, others, enough, tells: there are enough of both } */
-function compare(list, enough) { const of = list.filter(s => s.rated), a = of.filter(s => s.notes.some(x => isCall(x) && heard(x))), b = of.filter(s => !a.includes(s)); return { called: { n: a.length, rating: mean(a) }, others: { n: b.length, rating: mean(b) }, enough, tells: a.length >= enough && b.length >= enough || undefined }; }
+function compare(list, enough) { const a = [], b = []; for (const s of list) if (s.rated) (s.notes.some(x => isCall(x) && heard(x)) ? a : b).push(s); return { called: { n: a.length, rating: mean(a) }, others: { n: b.length, rating: mean(b) }, enough, tells: a.length >= enough && b.length >= enough || undefined }; }
 /** the months around one: the days it has, and the ones beside it. `now`: the day it is */
 function monthAt(month, now) {
   const [y, m] = now.split('-').map(N), iso = (a, b, c) => new Date(Date.UTC(a, b, c)).toISOString().slice(0, 10), asked = MONTH.test(month) && month <= now.slice(0, 7) ? month : iso(y, m - 2, 1).slice(0, 7), [a, b] = asked.split('-').map(N), to = iso(a, b, 0);
@@ -90,7 +93,7 @@ module.exports = ({ q, pool, pub, portfolio, inbox, genie, fixes, stays, send, s
     for (const r of rows) for (const b of r.bookings) { const s = of.get(b); if (s && !s.talk) s.talk = r; }      // (the newest stands first)
     const at = new Map(rows.map(r => [N(r.intent), r])); for (const x of readings || []) if (x.want && wrong.has(low(x.want.tag))) for (const b of (at.get(N(x.head)) || { bookings: [] }).bookings) { const s = of.get(b); if (s && !s.told.some(t => t.want === x.want.name)) s.told.push({ at: new Date(x.time).getTime(), says: x.intent || x.want.name, want: x.want.name }); }      // (the newest first: what they wrote twice about the same is said once)
     const broken = s => (open || []).filter(f => (f.about || []).some(id => book.home(id) === s.home)).map(f => ({ at: new Date(f.time).getTime(), says: f.title, tag: f.hashtag })), every = (kinds.find(k => k.key === 'long') || { n: 0 }).n, near = s => s.day >= plus(s.in, -ahead) && s.day <= plus(s.out, MAY.fresh);
-    for (const s of book.stays) { s.broken = near(s) ? broken(s) : []; s.why = near(s) ? reasonsOf(s, { told: s.told, waits: s.talk && s.talk.waits ? s.talk.last * 1000 : 0, broken: s.broken }, { long: MAY.long, every }) : []; }
+    for (const s of book.stays) { const close = near(s); s.broken = close ? broken(s) : []; s.why = close ? reasonsOf(s, { told: s.told, waits: s.talk && s.talk.waits ? s.talk.last * 1000 : 0, broken: s.broken }, { long: MAY.long, every }) : []; }
     return { ...book, kinds, every, spaces: list, late: !ix || !!ix.waiting || open === null || readings === null || undefined };
   }
   // the last thing each of these guests wrote, where it is the newest in their conversation; and the hashtag that opens it
@@ -107,13 +110,13 @@ module.exports = ({ q, pool, pub, portfolio, inbox, genie, fixes, stays, send, s
   async function page(site, me, { view = '', month = '' } = {}) {
     person(me); if (view === 'month') return monthly(me, month);
     const r = await read(me); if (!r) return { ok: true, loading: true }; if (r.none) return { ok: true, none: true };
-    const lasts = await lasting(), care = caring(r), calls = r.stays.map(s => ({ s, call: callDue(s, r.kinds, MAY.long) })).filter(x => x.call).sort((a, b) => a.s.in.localeCompare(b.s.in) || a.s.listing.t.localeCompare(b.s.listing.t)), missing = r.stays.map(s => ({ s, left: reviewLeft(s, lasts, MAY.ask) })).filter(x => x.left !== null).sort((a, b) => a.left - b.left || a.s.out.localeCompare(b.s.out));
+    const lasts = await lasting(), care = caring(r), calls = r.stays.map(s => ({ s, call: callDue(s, r.kinds, MAY.long) })).filter(x => x.call).sort((a, b) => a.s.in.localeCompare(b.s.in) || (a.s.listing?.t || '').localeCompare(b.s.listing?.t || '')), missing = r.stays.map(s => ({ s, left: reviewLeft(s, lasts, MAY.ask) })).filter(x => x.left !== null).sort((a, b) => a.left - b.left || a.s.out.localeCompare(b.s.out));
     const words = await wordsOf([...care, ...calls.map(x => x.s), ...missing.map(x => x.s)]), made = r.stays.flatMap(s => s.notes.filter(x => isCall(x) && x.day === s.day));
     return { ok: true, kinds: r.kinds, long: MAY.long, ask: MAY.ask, late: r.late, spaces: r.spaces.length, care: care.map(s => line(s, words, { why: s.why.map(x => ({ ...x, at: iso(x.at) })) })), calls: calls.map(({ s, call }) => line(s, words, { call })), missing: missing.map(({ s, left }) => line(s, words, { left, writes: within(me, 'MayAnswerGuests', s.space) || undefined, hard: s.told.length > 0 || s.notes.some(x => x.kind === 'care') || undefined })),
       today: { calls: made.length, reached: made.filter(heard).length }, changed: { ...compare(r.stays.filter(s => s.out <= s.day), MAY.enough), days: MAY.over } };
   }
   // the number beside it: how many guests need somebody now
-  async function count(me) { if (!me || me.viaKey) return null; const r = await soon(read(me), 9000); return r && !r.none ? caring(r).length : null; }
+  async function count(me) { if (!me || me.viaKey) return null; const r = await soon(read(me), 9000); return r && !r.none ? r.stays.filter(s => s.why.length).length : null; }
 
   /* A month of what guests felt: what Reviews adds up over its days, what was mended, the calls, and what guests wrote about most */
   async function monthly(me, asked) {
