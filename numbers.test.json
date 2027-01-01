@@ -436,6 +436,8 @@
   "PartsOfASkillBroughtIn": 12,
   "SkillsBroughtInAnHour": 30,
   "DaysOfAGoalForEveryone": 90,
+  "DaysOfStaysInAKeyResult": 30,
+  "DaysOfRatingsInAKeyResult": 90,
   "SkillsNamedOfAGoal": 3,
   "PlacesOnALinkMap": 24,
   "PlacesOfOneList": 28,

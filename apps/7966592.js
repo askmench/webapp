@@ -24,7 +24,7 @@ const VIEWS = Object.keys(MENU.ReportViews).filter(k => k !== '_'), isMonth = v 
 const put = (o, c, v) => { if (v) o[c] = (o[c] || 0) + v; }, cents = o => Object.fromEntries(Object.entries(o).map(([c, v]) => [c, Math.round(v * 100) / 100]).filter(x => x[1]));
 const blank = () => ({ stays: 0, nights: 0, open: 0, aim: 0, left: 0, slept: 0, income: {}, clean: {}, tax: {}, fare: {}, priced: {} });
 
-/* The homes of a reading: [{ key, l: the listing it goes by, ids: its listings, and the multi-units they are in, stays, unit, since, till, owners, city }]. The listings members say are one rental are one home. What stands on a multi-unit
+/* The homes of a reading: [{ key, l: the listing it goes by, ids: its listings, and the multi-units they are in, keepers: the connections that keep them, stays, unit, since, till, owners, city }]. The listings members say are one rental are one home. What stands on a multi-unit
    with no unit free for it is kept under the multi-unit, which has no nights of its own */
 function homesOf(got, today) {
   const unit = P.unitsOf(got, today), on = got.listings.filter(l => !l.off), first = new Map(), rep = id => first.has(id) ? first.get(id) : id, groups = new Map();
@@ -34,6 +34,7 @@ function homesOf(got, today) {
   return [...groups.values()].map(of => {
     const l = of.find(x => !x.inactive) || of[0], units = of.map(x => unit(x.id)), stays = units.flatMap(u => u.stays).filter(s => !l.multi || !given.has(s)), firsts = units.map(u => u.since).filter(Boolean), made = got.made.get(l.id);
     return { key: String(l.id), l, ids: [...new Set(of.flatMap(x => [x.id, x.up]).filter(Boolean))], stays, unit: unit(l.id), owners: of.map(x => got.owners.get(x.id) || []).find(o => o.length) || [], city: of.map(x => x.where).find(Boolean) || '', goal: 0,
+      keepers: [...new Set(of.flatMap(x => (got.keepers && got.keepers.get(x.id)) || []))],
       since: l.multi ? Infinity : firsts.length ? Math.min(...firsts) : made ? P.dayNo(made) : today, till: of.every(x => x.inactive) ? Math.max(0, ...stays.filter(s => !s.c).map(s => s.z)) : Infinity };
   });
 }
@@ -72,12 +73,12 @@ module.exports = ({ q, pool, born, pub, portfolio, goals, rates, payouts, log })
     const r = await Promise.race([payouts.stood(me, { from, to, fits: id => !ids || ids.has(id) }).catch(() => null), new Promise(done => { const t = setTimeout(() => done(null), 5000); if (t.unref) t.unref(); })]);
     return r ? { n: r.n, cur: r.cur, from, to, mixed: r.mixed, lacks: r.lacks, sums: { late: r.when.late.sum, now: r.when.now.sum, later: r.when.later.sum, paid: r.there } } : undefined;
   }
-  /** The homes a member looks after, and what day it is there: { today, homes, worth, and what they cost (places, at, tops, conns) }, or what the page says where there are none to show @param {any} me @param {number} [wait] */
+  /** The homes a member looks after, and what day it is there: { today, homes, worth, channels: each there is, and what they cost (places, at, tops, conns) }, or what the page says where there are none to show @param {any} me @param {number} [wait] */
   async function read(me, wait) {
     if (!me || me.viaKey) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first"));
     const at = await left.ids(), got = await portfolio.paces(me, [...await goals.linked(), ...Object.values(at)], { wait, money: true }); if (!got) return { not: { ok: true, ready: true, loading: true } }; if (got.none || !got.any) return { not: { ok: true, ready: true, none: !!got.none, may: false } };
     const today = P.dayNo([...got.day.values()].sort()[0] || new Date().toISOString()), goalOf = await goals.goalsIn(got), homes = homesOf(got, today).map(h => ({ ...h, goal: goalOf(h.ids) }));
-    return { today, homes, at, places: await left.places(got, at, homes), tops: new Map(got.listings.filter(l => l.multi).map(l => [l.id, l])), conns: [...new Set([...(got.keepers || new Map()).values()].flat())], worth: await rates.of([...new Set(got.stays.map(s => s.cur).filter(Boolean))]) };
+    return { today, homes, at, places: await left.places(got, at, homes), tops: new Map(got.listings.filter(l => l.multi).map(l => [l.id, l])), conns: [...new Set([...(got.keepers || new Map()).values()].flat())], worth: await rates.of([...new Set(got.stays.map(s => s.cur).filter(Boolean))]), channels: got.channels };
   }
   const monthAt = (ym, today) => isMonth(ym) ? ym : P.dayOf(today).slice(0, 7);
 

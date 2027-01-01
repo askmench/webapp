@@ -2554,7 +2554,9 @@ const payroll = require('./apps/7687070')({ q, pool, pub, spacesApp, portfolio, 
 // Leads, a tab of People: whom a member wants to win (apps/5699101.leads.js)
 const earns = require('./apps/5699101.earns')({ q, born, paces: (...a) => portfolio.paces(...a) });      // what homes of a kind earned: what an estimate rests on
 // What a space wants to reach, each goal a task with its key results (apps/9884069.js); and how it makes its living, on the nine blocks of a canvas (apps/9884071.js)
-const goals = require('./apps/9884069')({ q, pool, pub, tasks, reads: me => READABLE(me), source: (...a) => api.sourceRead(...a), guard: (me, text) => social.guard(me, text), changed: () => { beat.at = 0; }, log: line => console.log('[goals] ' + line),
+const goals = require('./apps/9884069')({ q, pool, pub, tasks, reads: me => READABLE(me), source: (...a) => api.sourceRead(...a), guard: (me, text) => social.guard(me, text), changed: () => { beat.at = 0; }, log: line => console.log('[goals] ' + line), as: id => memberAs(id),
+  // what a key result takes by itself: the homes and stays of Monthly Report, and the ratings of Reviews (apps/9884069.numbers.js)
+  numbers: require('./apps/9884069.numbers')({ q, read: (me, wait) => reports.read(me, wait), ratings: (me, how) => portfolio.ratings(me, how), conns: me => pms.readable(me), direct: channels => reconcile.direct(channels), key: ch => require('./apps/3900264.bookings').siteOf(ch) }),
   // the skills, open to everybody, that people and spaces go by: what they wrote and what they took on; and each of them as one member reads it, and whether they took it on
   goes: async who => { const out = new Map(); for (const id of who) { const g = await guides.of({ id }, null); out.set(id, [...g.skill, ...g.rule].filter(x => !x.limited).map(x => x.id)); } return out; },
   skills: async (ids, me) => { const on = await guides.skillsAmong(ids), rows = on.size ? await mench.intents(q, { id: [...on], if: READABLE(me) }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator') : [], words = rows.length ? await bodiesFor(rows, me) : new Map(), took = new Set(me ? (await taken.of([me.id])).map(x => x.id) : []);
@@ -2964,6 +2966,7 @@ jobs.add({ key: 'JobUpsellHolds', app: 'Upsells', single: true, run: async () =>
 jobs.add({ key: 'JobErasePhotoIDs', app: 'YourStay', single: true, run: () => guestStay.tidy({ id: HOME.id }) });      // the photo IDs of guests who left are deleted, and their cards taken off (apps/7966811.js)
 jobs.add({ key: 'JobNextCheckouts', app: 'Operations', single: true, run: () => saidApps.schedule({ id: HOME.id }) });      // what was ordered for a home's next checkout gets its day once there is one (apps/7938657.js)
 jobs.add({ key: 'JobExchangeRates', app: 'Financials', single: true, run: () => rates.read() });      // what each currency money is in is worth in US dollars (apps/7970176.js)
+jobs.add({ key: 'JobGoalNumbers', app: 'Goals', single: true, run: () => goals.turn({ id: HOME.id }) });      // the key results that take their number from the bookings, the ratings and the homes, once a day each (apps/9884069.js)
 jobs.add({ key: 'JobFreeTasks', app: 'tasks', single: true, run: () => freeTasks.look() });      // the tasks that start soon and that nobody took (apps/3897375.free.js)
 jobs.add({ key: 'JobCodeOnItsWay', app: 'Loops', single: true, run: () => codeDue() });      // what the daily check of the code changed goes live once every test passes (apps/3904406.codecheck.js)
 jobs.add({ key: 'JobSiteUpdates', app: 'apps', single: true, run: () => updates.look(process.env.RENDER_GIT_COMMIT || '') });      // what this update of the code changed, written on Mench (apps/6287.updates.js)
@@ -3639,7 +3642,7 @@ const READS = new Map(Object.entries({
   here: {
     'treemap/build': (site, me, arg) => told(treeBuild.page(site, me, arg('intent') || '')),      // a tree as its builder has it (apps/44335.js)
     mydata: (site, me) => told(myData.state(site, me)), 'mydata/chats': (site, me, arg) => told(myData.chats(me, some(arg, 'before', 'n'))), 'mydata/memory': (site, me) => told(myData.memory(site, me)), 'mydata/erase': (site, me, arg) => told(erasing.preview(me, arg('entity'))), 'mydata/chat': (site, me, arg) => told(myData.conversation(site, me, arg('intent'))),
-    goals: (site, me, arg) => told(goals.page(me, some(arg, 'space', 'who', 'add', 'like', 'join'))), businessmodel: (site, me, arg) => told(canvas.page(me, some(arg, 'space', 'from'))),
+    goals: (site, me, arg) => told(goals.page(me, some(arg, 'space', 'who', 'add', 'like', 'join', 'numbers', 'of'))), businessmodel: (site, me, arg) => told(canvas.page(me, some(arg, 'space', 'from'))),
     shareresults: (site, me) => shareApp.page(site, me),
     modelarena: (site, me, arg) => told(arenaApp.page(site, me, arg('intent'))), offers: (site, me, arg) => told(proposals.begin(onSite(me), arg('intent') || '')), distill: (site, me, arg) => told(distillApp.page(site, me, arg('intent') || '', arg('of') || '')), knowledgesources: (site, me, arg) => told(knowledge.page(site, me, some(arg, 'of'))), customagents: (site, me, arg) => (arg('part') ? told(ai.agents.partOf(me, some(arg, 'agent', 'part', 'whose', 'own'))) : ai.agents.page(site, me)),
     domains: async (site, me, arg) => arg('look') !== null ? domainLook(me, arg('look')) : { ...(await domains.page(me)), kinds: await domainKinds() }, inventory: (site, me, arg) => arg('report') ? inventory.asked(me, arg('report')) : arg('home') ? inventory.ofHome(me, arg('home')) : inventory.page(me),
