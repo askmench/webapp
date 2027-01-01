@@ -57,7 +57,7 @@ const num = v => { const n = parseFloat(String(v ?? '').replace(/[^0-9.-]/g, '')
 const day = v => /^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10) : '';
 const yes = v => v === undefined || v === '' ? null : /^(yes|true|1)$/i.test(String(v));
 const digits = s => String(s || '').replace(/\D/g, '');
-const words = s => low(s).normalize('NFKD').replace(/[̀-ͯ]/g, '').split(/\s+/).filter(Boolean);
+const words = s => low(s).normalize('NFKD').replace(/[\u0300-\u036f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '').split(/\s+/).filter(Boolean);      // (accents, and the marks nobody sees that come with a name copied from elsewhere, are no part of a word)
 
 const PEOPLE = ['Guests', 'TeamUsers', 'HomeOwners'];
 // what a guest ticks beside the scores of a review: what pleased them, and what did not
@@ -870,8 +870,8 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     const on = await peopleOn(st), team = await teamOf(me, r, st), fit = await peopleFit(r, st, query, on, kinds, team), skip = Math.max(0, N(query.skip)), many = Math.max(ROWS.people, Math.min(ROWS.people * 10, N(query.upto) || 0)), page = fit.list.slice(skip, skip + many);
     const bookings = bookedBy(st), ties = personTies(st), homes = page.some(x => x.mate || team.same.has(x.o.id)) ? await homesTheyClean(st) : () => [], worn = await peopleById(page.map(x => x.o && x.o.id));
     const rows = page.map(({ o, name, mate, says }) => { if (mate) return { h: mate.handle, at: mate.lead ? undefined : mate.handle, k: mate.kind || 'TeamUsers', name, sub: [mate.lead ? '' : '@' + mate.handle, mate.email, mate.phone].filter(Boolean).join(' · '), cover: mate.cover, where: mate.where || '', src: [], g: says, own: true, ls: homes(mate).length, tags: mate.spaces.slice(0, 4) };
-      const own = team.same.get(o.id), ls = [...new Set([...(ties.get(o.id) || new Map()).keys(), ...(own ? homes(own).map(l => l.id) : [])])];
-      return { h: o.handle, at: own && own.handle, k: o.kind, name, aka: own && o.f.FullName && o.f.FullName !== name ? o.f.FullName : undefined, sub: [own && '@' + own.handle, own && o.f.FullName, o.f.JobTitle || o.f.Company, o.f.Email, o.f.Phone].filter(Boolean).filter(x => x !== name).join(' · ').slice(0, 200),
+      const own = team.same.get(o.id), aka = own && o.f.FullName && words(o.f.FullName).sort().join(' ') !== words(name).sort().join(' ') ? o.f.FullName : undefined, ls = [...new Set([...(ties.get(o.id) || new Map()).keys(), ...(own ? homes(own).map(l => l.id) : [])])];
+      return { h: o.handle, at: own && own.handle, k: o.kind, name, aka, sub: [own && '@' + own.handle, aka, o.f.JobTitle || o.f.Company, o.f.Email, o.f.Phone].filter(Boolean).filter(x => x !== name).join(' · ').slice(0, 200),
         cover: faceOf(o, own, worn.get(o.id)), where: [o.f.City, o.f.Country].filter(Boolean).join(', '), n: bookings ? (bookings.get(o.id) || 0) : undefined, src: sources(r, o),
         g: genieSays(o, on, fit.tied), ls: ls.length, tags: tagsOf(st, ls).slice(0, 4) }; });
     return { ok: true, rows, total: fit.list.length, more: fit.list.length > skip + many, skip, kinds, genie: fit.genie, view: fit.view, sources: fit.sources, bulk: fit.bulk, enrolled: ENROLLED, can: !!(await entityGenieId()) && (await sets(me, r)).any };
