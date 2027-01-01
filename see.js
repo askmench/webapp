@@ -21,7 +21,7 @@ const numberOf = cite => (/(?:§§?|\b(?:ss?|arts?)\.)\s*(\w*\d[\w.:-]*\w|\d)/.e
     @returns {[number, number][]} */
 function places(text, cite, how) {
   const num = numberOf(cite), act = /^\d{1,3}$/.test(num), head = '[.\\]]?\\s*(?:\\([1aA]\\)\\s*(?:\\([1aAi]\\)\\s*)?)?[A-Z“"]', out = /** @type {[number, number][]} */ ([]); if (!num || (act && !how)) return out;
-  const next = new RegExp(act ? '\\s' + (N(num) + 1) + head : '[^\\w.]' + rx(num.replace(/\d+[A-Za-z]*$/, '')) + '\\d[\\w.:-]*\\.?\\s+[A-Z“"]');
+  const kin = rx(num.replace(/\d+[A-Za-z]*$/, '')), next = new RegExp(act ? '\\s' + (N(num) + 1) + head : (kin ? '[^\\w.]' + kin : '§\\s*') + '\\d[\\w.:-]*\\.?\\s+[A-Z“"]');
   for (const m of text.matchAll(new RegExp((how > 1 ? '(?:^|(?<![a-z,]|ORS)[^\\w.])' : '(?:^|[^\\w.])') + rx(num) + (how ? head : '(?!\\w)'), 'g'))) { const from = m.index + num.length + 2, end = text.slice(from, from + LONG).search(next); out.push([m.index, end < 0 ? Math.min(text.length, from + LONG) : from + end]); if (out.length === 100) break; }
   return out;
 }
