@@ -21,7 +21,7 @@
   const coverBegan = c => (c.began === 1 ? Hx('Say1PersonStarted8gwo', "1 person started") : Hx('SayPeopleStarted1i20', "{} people started", num(c.began)));
   const coverCard = (c, i) => '<a class="cover' + (c.pic ? '' : ' grown') + '" href="' + esc(appOn('slide', c.hashtag)) + '" data-cover="' + esc(c.hashtag) + '">' + coverPic(c, i < 4) + '<span class="cvt"><b>' + esc(c.title) + '</b>' + (c.line ? '<span class="cvs">' + esc(c.line) + '</span>' : '')
     + '<span class="cvb"><span class="cvby"><span>' + avatar(c.by) + '<span>' + esc(c.by.name) + '</span></span>' + (c.began ? '<small>' + coverBegan(c) + '</small>' : '') + '</span><span class="cvgo">' + icon('play') + Hx('SayStart', "Start") + '</span></span></span></a>';
-  const coverList = list => '<div class="cvall"><div class="covers">' + list.map(coverCard).join('') + '</div></div>';
+  const coverList = list => '<div class="cvall"><div class="covers" style="--of: ' + Math.min(4, list.length) + '">' + list.map(coverCard).join('') + '</div></div>';
   // a tree opens over the page its cover stands on, so that closing it leads back to the covers. With a key held it opens in a tab of its own, as any link does
   document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a.cover'); if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || busy()) return; e.preventDefault(); e.stopPropagation(); late('focusOpen', a.dataset.cover); }, true);
   // it is asked for as the pointer comes to its cover, so that it is there as the button is pressed

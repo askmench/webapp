@@ -19,7 +19,7 @@ test('a cover is one link that begins its tree, and says no more than it knows',
 });
 test('one with a picture shows it: a photo below the first line as it comes near, a film without its sound and not before it is in view', () => {
   const pic = (kind, i) => coverCard({ ...tree, shape: undefined, pic: { url: 'https://x.test/a"b.jpg', kind } }, i); assert.ok(/^<a class="cover" [^>]*><img class="cvpic" src="https:\/\/x\.test\/a&quot;b\.jpg" alt="" decoding="async">/.test(pic('photo', 0))); assert.ok(pic('photo', 4).includes(' loading="lazy">'));
-  assert.ok(/<video class="cvpic" [^>]*muted loop playsinline preload="none"/.test(pic('video', 0))); assert.ok(coverList([tree, tree]).split('class="cover ').length === 3); assert.ok(/SEL = '[^']*, a\.cover'/.test(read('page/inview.js')), 'it plays as it comes into view');
+  assert.ok(/<video class="cvpic" [^>]*muted loop playsinline preload="none"/.test(pic('video', 0))); assert.ok(coverList([tree, tree]).split('class="cover ').length === 3); assert.ok(coverList([tree, tree]).includes('--of: 2"') && coverList(Array(8).fill(tree)).includes('--of: 4"'), 'fewer than four share the line'); assert.ok(/SEL = '[^']*, a\.cover'/.test(read('page/inview.js')), 'it plays as it comes into view');
 });
 test('a press opens the tree over the page, and with a key held the link leads to it in a tab of its own', () => {
   const press = (more = {}, a = { dataset: { cover: 'Guide' } }) => { let held = false; on.click({ target: { closest: () => a }, button: 0, preventDefault: () => { held = true; }, stopPropagation() {}, ...more }); return held; };
