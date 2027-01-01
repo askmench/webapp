@@ -56,8 +56,6 @@ module.exports = {
     { handle: 'TimesOffOfAPerson', name: 'Times Off of a Person', cover: 'far fa-umbrella-beach', under: [['MemberLimits', 95, '60']], bio: 'How many times off somebody may have standing at once.' },
     { handle: 'MaySeeWorkload', name: 'See who has how much to do', cover: 'far fa-bars-progress', under: [['OpenToMembers', 90]], named: 'Workload', bio: 'Their own line, and that of everybody in the {spaces} they run.' },
     { handle: 'MayDoWorkload', name: 'Say when somebody is off', cover: 'far fa-umbrella-beach', under: [['OpenToMembers', 91]], named: 'Workload', bio: 'Themselves, or somebody in {a space} they run.' },
-    // how the left menu did on an iPhone last night is a case of its own (tools/iphone.js)
-    { handle: 'TestMenuOnAnIPhone', name: 'The {left menu} works on an iPhone', cover: 'far fa-mobile-screen', under: [['TestOutside', 20]], bio: 'Every night the {left menu} is pressed through in Safari on an iPhone, as Apple draws it on a computer: the bar at the foot, the whole menu pulled up from it, and the window that changes it. What did not work stands here. A night on which that iPhone does not start says nothing, and fails once there were as many of them as @DaysWithoutAnIPhone says.' },
     // what a guest broke is claimed from them (apps/7691979.follows.js)
     // what a guest wrote in an app of somebody else's, answered by Genie AI through the API (apps/7704294.js, guest)
     // an AI model of whoever allows it builds new apps for members who have connected none (apps/3895805.js, apps/3900164.builds.js)

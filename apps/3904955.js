@@ -285,7 +285,7 @@ const RUN = {
     const { last } = n, day = t => new Date(t).toISOString().slice(0, 10), from = last ? last.at : n.since; if (!from) return pass(Sx('SayNoNightHasTriedItYet', "No night has tried it yet"));
     if (last && !last.ok) return fail(Sx('SayOnItDidNotDoAsItShouldWhatTheIPhoneShowed8jej', "On {} it did not do as it should: {}. What the iPhone showed: {}", day(from), last.says, last.page));
     if (x.now() - new Date(from).getTime() > LASTS.tried) return fail(Sx('SayItWasNotTriedSinceAsTheIPhoneDidNotAnswer6d0y', "It was not tried since {}, as the iPhone did not answer: {}", day(from), n.page));
-    return pass(last ? Sx('SayOnEverythingAFingerDoesWithItWorked5dkr', "On {} everything a finger does with it worked", day(from)) : Sx('SayNoNightHasTriedItYet', "No night has tried it yet"));
+    return pass(last ? Sx('SayTriedOn01w3', "Tried on {}: {}", day(from), last.says) : Sx('SayNoNightHasTriedItYet', "No night has tried it yet"));
   },
   async TestEmailGoes(x) {
     const e = await x.email();

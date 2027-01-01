@@ -79,7 +79,7 @@ module.exports = ({ q, pool, pub, home, bosses, client, models, fetch: ask$ = gl
     const ask = await asker(), runs = ((await ask('/actions/workflows/' + file + '/runs?branch=main&event=schedule&status=completed&per_page=' + back)) || {}).workflow_runs || [];
     for (const r of runs) for (const job of ((await ask('/actions/runs/' + r.id + '/jobs')) || {}).jobs || []) {
       const lines = ((await ask('/check-runs/' + job.id + '/annotations')) || []).filter((/** @type {any} */ a) => a.path === tool), wrong = lines.filter((/** @type {any} */ a) => a.annotation_level === 'failure'); if (!lines.length) continue;
-      return { last: { at: r.created_at, ok: !wrong.length, page: r.html_url, says: wrong.map((/** @type {any} */ a) => (a.title + ': ' + a.message).replace(/\s+/g, ' ').slice(0, 200)).slice(0, 3).join('; ') }, since: runs[runs.length - 1].created_at, page: runs[0].html_url };
+      return { last: { at: r.created_at, ok: !wrong.length, page: r.html_url, says: (wrong.length ? wrong : lines).map((/** @type {any} */ a) => ((wrong.length ? a.title + ': ' : '') + a.message).replace(/\s+/g, ' ').slice(0, 200)).slice(0, 3).join('; ') }, since: runs[runs.length - 1].created_at, page: runs[0].html_url };
     }
     return { last: null, since: runs.length ? runs[runs.length - 1].created_at : '', page: runs.length ? runs[0].html_url : '' };
   }
