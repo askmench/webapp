@@ -68,6 +68,11 @@ module.exports = {
     // a task that repeats (apps/3897375.repeats.js)
     { handle: 'PictureOfSomebodyErased', name: 'Somebody Erased', cover: 'far fa-user-slash', under: [['PicturesForNewThings', 21]], bio: 'What stands where somebody was erased.' },
 
+    // what an agent costs a month, where it is paid into, who pays for it, and until when (apps/7694826.price.js)
+    { handle: 'AgentPrice', name: 'Monthly Price of {an Agent}', cover: 'far fa-tag', under: [[ID.DATA_TEXT]], bio: 'What {an agent} costs a month, such as USD 20.00. Whoever made it says so on its page. It is paid on a page of {Stripe}, into the account of whoever made it.' },
+    { handle: 'AgentPaidInto', name: '{Agent} Paid Into', cover: 'far fa-building-columns', under: [['PrivateValues'], ['SaysOfTwo']], bio: 'The {Stripe} account {an agent} is paid into, and what {Stripe} calls its price.' },
+    { handle: 'AgentPayments', name: '{Agents} Paid by the Month', cover: 'far fa-credit-card', under: [['PrivateValues'], ['SaysOfTwo']], bio: 'Somebody pays for {an agent} by the month: for themselves or for {a space}, and what {Stripe} calls the payment.' },
+    { handle: 'AgentPaidUntil', name: '{Agent} Paid Until', cover: 'far fa-calendar-check', under: [['PrivateValues'], ['SaysOfTwo']], bio: 'The day {an agent} is paid until, for whoever pays for it, as {Stripe} said last.' },
   ],
   /** @type {any[][]} */ links: [
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
@@ -89,7 +94,7 @@ module.exports = {
   /** @type {any[][]} */ merged: [
   ],
   /** @type {any[][]} */ his: [],
-  /** @type {Record<string, string>} */ waits: { ...Object.fromEntries(['AgentPrice', 'AgentPaidInto', 'AgentPayments', 'AgentPaidUntil'].map(h => [h, 'the owner reads what whoever pays for an agent and whoever is paid agree to first (apps/7694826.md)'])) },
+  /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
     // what the privacy policy says of a question asked by the code of a home, in the words the owner read, and what the app says of it (apps/11542291.js)
     { intent: 'PrivacyWhatWeKeep', was: 'with the home and the stay it is about. The people of that company read it, to see to it. They can remove it, and so can we if you ask.', now: 'with the home and the stay it is about. The people of that company read it, to see to it. They can remove it, and so can we if you ask.\n- What you ask {Genie} through the code on the wall of a home: your question and the answer, with the home it is about. Your question goes to the maker of the {AI model} that company uses. The people of that company read both. They can remove them, and so can we if you ask.' },
@@ -169,6 +174,11 @@ module.exports = {
     // what a phone app keeps (apps/3901682.phone.js)
     { intent: 'PrivacyPolicy', was: 'This covers mench.com, the other sites that run on Mench, and Mench for Chrome, our browser extension.', now: 'This covers mench.com, the other sites that run on {Mench}, our phone apps, and {Mench} for {Chrome}, our browser extension.' },
     { intent: 'PrivacyWhatWeKeep', was: 'We use cookies only to keep you signed in.', now: 'We use cookies only to keep you signed in.\nOur phone apps keep a copy of your {tasks}, your {messages} and what they need for them on your phone, so that they work without signal. The copy is deleted when you sign out, and after 3 days without contact the app stops showing it. A photo you take in the app says when it was taken, and never where.' },
+    // what the privacy policy says of whoever pays for an agent, and what About says of a price (apps/7694826.price.js)
+    { intent: 'PrivacyWhatWeKeep', was: '- Keys to services you connect: locked, and shown to nobody.', now: '- When you pay for {an agent} by the month: which {agent}, for whom, what {Stripe} calls the payment, and the day it is paid until.\n- Keys to services you connect: locked, and shown to nobody.' },
+    { intent: 'PrivacyWhoElseSeesIt', was: '- The makers of the {AI models} and other services you connect, when you use them.', now: '- Whoever made {an agent} you pay for: {Stripe} shows them your name, your email address and the last digits of your card, as it does for anything that is paid to them.\n- The makers of the {AI models} and other services you connect, when you use them.' },
+    { intent: 'AskAnAgentOrMakeOneOfYourOwn', was: '- Each part says who wrote it and who improved it,', now: '- Some cost a price a month, which their page says. You read it, and what you agree to, before you pay, and stop with one press.\n- Each part says who wrote it and who improved it,' },
+    { intent: 'AskAnAgentOrMakeOneOfYourOwn', was: '- With the {superpower}', now: '- Ask for a price a month, if you like. It is paid into your own {Stripe} account, and {Mench} takes no share of it.\n- With the {superpower}' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
@@ -180,5 +190,7 @@ module.exports = {
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
     { key: 'BeginTheTasksOfAgents', by: '', after: 'WatchWhatMenchDoesByItself', title: 'Begin the {tasks} that {agents} were given', words: '{A task} that was given to {an agent} is begun by it once its day has come and everything under it is done. Most are begun the moment that happens. This looks for those that were not: one that was not to be started before today, and one the site was updated in the middle of.\n\n@@Loops 600\n@@JobTasksOfAgents\n@@tasks' },
+    // what whoever pays for an agent, whoever made it and Mench agree to (apps/7694826.price.js, TERMS)
+    { key: 'PayForAnAgentByTheMonth', after: 'SellSomethingAndSeeItPaid', title: 'Pay for {an agent} by the month, and charge for one', words: 'This is what whoever pays for {an agent}, whoever made it and {Mench} agree to.\n\nIf you pay:\n\n- You pay whoever made the {agent}, into their own {Stripe} account. {Mench} holds none of the money and takes no share of it.\n- The first month is paid at once, and each month after it on the same day, until you stop.\n- Stop with one press on the page of the {agent}. It answers you until the end of the month you paid, and nothing is charged after that.\n- Your price stays what it was when you adopted the {agent}, also where others pay more later.\n- What {AI models} cost is not in it, unless the page of the {agent} says that its maker pays for them.\n- {An agent} can be wrong. Check what it tells you before you act on it.\n- Ask whoever made the {agent} if you want money back. Only they can give it back, at {Stripe}. Where the law gives you a right to it, that right stays.\n\nIf you are paid:\n\n- The {agent} is yours to offer: you wrote what guides it, or you may use it.\n- Its page says truly what it does.\n- You pay the taxes on what you earn, give a receipt where the law asks for one, and answer whoever pays you.\n- Ask for nothing any more, or remove the {agent}, and nobody is charged once the month they paid is over.\n\n{Mench}:\n\n- may take away {an agent} that harms people, breaks the law or misleads whoever pays. Nobody is charged for it once the month they paid is over.\n- is no part of the sale, and cannot give back money it never held. Write to support@mench.com where something goes wrong, and we help you reach whoever made the {agent}.' },
   ]
 };
