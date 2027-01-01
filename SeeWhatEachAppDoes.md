@@ -68,6 +68,8 @@ Messages holds one conversation for each person, group, AI model, agent, project
 - A chat with members is made of intents nobody else can open. Name an AI model there, and it answers in the chat.
 - A conversation of a connection shows once you let Mench read it. Let Mench write too, and your answer goes out through the service itself, the way the other side last wrote. Writing to a guest or calling one is for whoever made the connection, whoever runs a project it is shared with, and members who were given it, as Superpowers says. Everybody else in the project reads it, without the phone and the email of the guest.
 - A guest's conversation shows the booking too: made, moved or called off, the check-in, the check-out and the review.
+- Press the list beside a message to make a task of it. A green one says that it became one, and opens it.
+- What somebody needs your yes for stands there with Yes and No: a superpower they ask for, or something they may do only with a yes. Your yes does it, as them.
 - Press the list beside a message to make a task of it. A green one says that it became one, and opens it. Once the task is done, the conversation of the guest who wrote that message is pending again, so that somebody tells them.
 - The three dots beside a message or an answer keep it as what a project decided, or as what is still open there.
 - Over the box where you ask an AI model stands what it goes by: you, a project, a home. Press one away and it is told nothing of it from then on, add another, or ask off the record.
@@ -99,7 +101,7 @@ What others did stands in Messages, in your conversation with each of them. What
 
 - At Work says what is being done for you, and what waits for your word: a change an AI model proposes, a plan or a step of a workflow to say yes to, an answer that broke off, a step or a question an AI model left to you, somebody who asks to join a project you run, an agreement to sign, a change somebody proposes to what you wrote or to an agent you make. You answer most of them right there.
 - A step in an answer becomes a task with one press, or you say that it is not needed. A question in it has a box for what you know, and the AI model goes on from there. Both stand under the answer as well.
-- Where something you wrote cannot hold together with something older, both stand there side by side. Press the one that holds, and AI models go by it from then on. The other says on its page what it gives way to, and holds again once you take that off. Or press Both hold, and you are not asked again.
+- Where something you wrote cannot hold together with something older, both stand there side by side. Press the one that holds, and AI models go by it from then on. The other says on its page what it gives way to, and holds again once you take that off. Where only a line of one is wrong, press Change it and put that line right. Or press Both hold, and you are not asked again.
 - What you wrote and wanted to look at again stands there on its day. Say that it still holds, that it holds no more, or when to ask you next.
 - What an AI model proposes waits for as long as it is of use: until the day it is for, or, where it names none, for the days @DaysAProposalWaits says. Then it leaves by itself.
 - After you decline something, press Say why: who proposed it goes by that from then on. It is a rule like any other, for that AI model or agent alone, or for a project you run.
@@ -257,7 +259,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - A lead with a next step is a task as well, and stands here until that step is done.
 - Press a title, and the task opens: what it is, its checklist, its updates, the time on it, and everything that happened to it. A pen beside the title changes it, for whoever may.
 - In the list, the status is changed with one press, and so are its people and its project where you may change them. The day it is due is changed in the task or from its three dots: administrators change it right in the list, and so does whoever they let. What you change shows at once, and is saved behind it. Tick several tasks, and you change them together.
-- A task is Cancelled (red), Pending (gray), Working (orange) or Finished (green). Working starts your clock, on one task at a time, and the time adds up for each person.
+- A task is Cancelled (red), Pending (gray), Working (orange) or Finished (green). Working starts your clock, on one task at a time, and so does the first line you check on its checklist. Setting it to Finished stops it, and the time adds up for each person. A clock that was left running counts up to the last thing you did there.
 - Its checklist is the intents it leads to, as deep as you like. Each line is checked with a press, and says when it was checked, and by whom. Once nothing on it is open, you are asked to set the task to Finished. An administrator can do so before that, and what is left on it stays open.
 - Give a task to an agent as you would to a person: choose it where you choose who does it. It begins at once, or once the steps under it are done, and answers beneath the task. When all of it is done it finishes the task itself. Where it needs something first, it says what and from whom: reply, and it goes on.
 - Work that takes days needs one yes. Tell an agent what you want to reach, and it proposes the whole of it: every task, who or which agent does it, by when, and what comes after what. Each agent begins when its turn comes, people are reminded as often as you choose, and you are told when it is done.
@@ -265,6 +267,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - Whoever has a task does the work of it: they go through its checklist, set its status, say when it is due, and can leave it. What it says, what it pays, how long it should take, who reads it and who has it are changed by whoever wrote it, by whoever it names as its administrator with _@ before their name, and by whoever runs its project or a project above that one. Members who were given it, as Superpowers says, give the tasks of the projects they are in to others, put them away, or correct the time on them, each of these by itself. Nobody else takes a task from somebody who has it.
 - When the last one who had a task leaves it, everyone in its project is told in Messages, and one press takes it. On a site with an agent that welcomes you, that agent tells them by email and on their phone too, and again when a task nobody took starts soon.
 - A task you write in a project is kept to that project, unless you open its lock for everyone. One in no project is kept to you and the people it names, and administrators can read it too. Open its lock, and everyone can.
+- Whoever runs a project says what its tasks go by: Task Rules, among the three dots of that project, has a switch for each rule, such as whether the steps come first and whether the first one starts the clock.
 - Ask Until It Is Done, among the three dots of a task, begins a loop that asks whoever has it how far it is, as often as you choose. It stops by itself once the task is done.
 - Archive what you no longer want to see, and bring it back when you need it.
 - Connect Claude, ChatGPT or another agent to Mench, and it reads your tasks there and sets where each stands, as you.
@@ -419,6 +422,64 @@ A payout has as many days to arrive as the rule of its channel gives it. On the 
 
 #CallAPayoutOverdueOnceItsTimeIsUp @IsLate @AttentionRules @PayoutMonitor
 
+#### Do tasks by these rules
+
+Each is an intent that references @TaskRules. They hold for every task, and whoever runs a project can say them otherwise there.
+
+- Open the three dots of a project in Tasks and choose Task Rules. Each has a switch there, and its number beside it. What you change holds for that project and the ones under it, and is an intent of its own.
+- A line that names one of the entities under @TaskMeasures with a number says when a rule holds. It holds where all of these lines do.
+- A line that names one of the entities under @TaskRulesSay says what follows. With a 0 behind it, that it does not.
+- Change one of these here, and it changes for every project that did not say it itself.
+
+#DoTasksByTheseRules
+
+##### Finish a task only once its steps are done
+
+Whoever presses Finished sooner is told how many are still open. A step that is Cancelled is out of the way, and whoever may finish tasks early does.
+
+- @StepsStillOpen >= 1
+
+#FinishATaskAfterItsSteps @CannotBeFinished @TaskRules @tasks
+
+##### Start the clock with the first step somebody checks
+
+Whoever has the task need not press Working first. Where their clock runs on another task it goes on there, and where nothing is left to do after that step it does not start.
+
+- @StepsCheckedOff >= 1
+- @StepsStillOpen >= 1
+
+#StartAClockWithTheFirstStep @StartsItsClock @TaskRules @tasks
+
+##### Count a clock that was left running only up to the last thing done
+
+Somebody goes home and forgets to press Finished. Once their clock stops, or they come back to the task, their time ends with the last step they checked or the last thing they wrote there.
+
+- @HoursWithNothingDone > 10
+
+#StopAClockThatWasLeftRunning @StopsItsClock @TaskRules @tasks
+
+##### Keep a new task to the people it is for
+
+To its project, or where it is in none to whoever wrote it and whoever it names. The lock in its window opens it for everyone.
+
+#KeepANewTaskToItsPeople @KeptToItsPeople @TaskRules @tasks
+
+##### Tell a project a day before that nobody took a task
+
+Everybody in it is told by the agent of their site, with a button to take the task. What falls into the night waits for the morning.
+
+- @HoursUntilItStarts <= 24
+
+#TellADayBeforeThatNobodyTookIt @TellsItsPeople @TaskRules @tasks
+
+##### Tell them again three hours before
+
+Where still nobody took the task.
+
+- @HoursUntilItStarts <= 3
+
+#TellItAgainThreeHoursBefore @TellsItsPeople @TaskRules @tasks
+
 ### Put people and their work together in one project
 
 A project is a company, a crew, a client or a site: people, their tasks, and the connections they share.
@@ -432,8 +493,9 @@ A project is a company, a crew, a client or a site: people, their tasks, and the
 - Somebody who has no account yet is added with New user: their name, their email address or phone number or both, the project and their role. They have an account from then on and log in with either one, by a code. It is for whoever runs the project and was given the right to add users.
 - Who is in a project is read by whoever can open it, and by everybody where whoever runs it says so in its settings.
 - Whoever runs a project changes every skill of it and takes one out of use, makes reservations through the connections it shares, and sees its bill. The others in it see no bill.
+- Whoever runs a project gives its people superpowers that hold there and nowhere else, such as answering guests, each by themselves or with a yes first.
 - Anybody can leave by themselves. A project always has somebody who runs it.
-- A project has a currency, a language and a time zone of its own. Its payroll, its bills and its days go by them.
+- A project has a currency, a language and a time zone of its own. Its payroll, its bills and its days go by them. They are the fields of a profile that every project has, so an administrator adds a setting by placing one more field there.
 
 #PutPeopleAndWorkTogether @Projects
 
@@ -830,7 +892,7 @@ Every listing your connections brought in, with its size, its price, where it is
 - Open a listing from wherever it is named, and its window shows everything that is kept about it, and who belongs to it: its owner, its landlord, and whoever holds its license.
 - Mappings says which listings belong together: one that takes its prices from another, two listings of one home, homes under one lease, and calendars that close each other's nights. Some of it is read from the services you connected, and the rest you say yourself.
 - Editor changes many listings at once, as a spreadsheet does, over the whole screen: what each is called and says of itself, a checklist of its amenities and tags, and its custom fields. Press a cell to see all it holds and to change it, in the cell or in the field over the sheet, which you make as large as you want. Paste it into as many others as you like, or change a whole column. What you changed waits for you until you press Save, which says how many changes it sends to your booking system. It stays up to date by itself: what somebody else changes, here or in your booking system, shows about a second after it is on Mench.
-- Whoever made the connection changes its listings in Editor. An administrator can let others do it too, in Superpowers: they change the listings of the projects they are in, all of it, or only what a listing says, or only its custom fields.
+- Whoever made the connection changes its listings in Editor, and so does whoever runs a project it is shared with. Others can be given it, in Superpowers: they change the listings of the projects they are in, all of it, or only what a listing says, or only its custom fields.
 - Tags lists every tag your listings have there, with how many have each.
 - Channels, Licenses and Arbitrage are tabs of the same app.
 
@@ -1411,6 +1473,7 @@ A skill is an intent that references @Skills. Its first line says what it is for
 - It belongs to the project it names. One that names a listing applies to that listing alone, one that names none to all of them.
 - Genie AI goes by what whoever runs the project wrote, and by the saved replies of your booking system.
 - Say which of what guests want it answers, and it is the one Genie AI answers that by. For one want there is one skill in one listing: the nearest, and of two the newer.
+- One that names a superpower on a line of its own, such as the one for answering guests, comes with it: the AI models of whoever holds that superpower go by it, and Genie AI does as it answers a guest for them, until it is taken back.
 - A skill can lead to others, and stands above them.
 - One that somebody shares with everybody has a button, Use it. Press it and say for whom, you or a project you run. What its writer changes later waits until you have read it.
 - A skill is in place from the moment whoever runs the project writes it. Edit it, and Genie AI goes by what it says then.
@@ -1477,7 +1540,7 @@ Keep track of what every listing has, such as bath towels or light bulbs, and se
 - Once that is set, whoever looks after the home checks it: they choose it by its nickname or its address, or open the form from its cleaning task, and say of each item whether it is there or not, or how many there are. What they count is what stands there from then on.
 - Or ask somebody to check, and by when. They get a task for each listing.
 - Each check is an intent that names the home, and what was counted in it, by whom and when. Where something is short it is a task of whoever takes care of that home, and pending until they have seen to it.
-- Whoever reads a listing sees what it has. Whoever made its connection, or runs a project it is shared with, sets what should be there.
+- Whoever reads a listing sees what it has. Whoever made its connection, or runs a project it is shared with, sets what should be there, and so does whoever was given Stock Setting, in the projects they are in.
 
 - @OrderSupply what was ordered and brought
 
@@ -1723,7 +1786,8 @@ Nights came back late, and the ones who would have booked them have booked elsew
 
 Payout Monitor shows what your reservations are still to bring in, the past ones and the ones ahead, and which payouts are matched to money that arrived.
 
-- All that is still to come stands first, in one bar: how much of it is overdue, how much is due now, and how much is not due yet. It looks at the last 90 days, by check-in, and at every reservation ahead. Choose other days, a tag or a channel over it: it opens on the same the next time, on every device.
+- All that is still to come stands first, in one bar: how much of it is overdue, how much is due now, and how much is not due yet. It looks at the last 90 days, by check-in, and at every reservation ahead. Choose other days, a tag, a channel or a status over it: it opens on the same the next time, on every device.
+- What is still owed for a reservation that was canceled late counts too, of the channels a skill names. Press Confirmed or Canceled to see how much of it all is of which.
 - When a payout is due is said by skills, one for each channel. Your project can have a payment policy of its own, such as that whoever books directly pays at once: a skill that is kept to the project, which comes before the others.
 - A reservation whose stay ended before it got a home is no longer counted. Under the numbers it says how many those are, by which skill, and shows them.
 - Say from which day on reservations are counted where you choose the days. What began before it is counted nowhere any more.
@@ -1755,7 +1819,7 @@ Payout Monitor shows what your reservations are still to bring in, the past ones
 
 When the money of a reservation is due, and where Payout Monitor looks for it, is said by these skills, which Monthly Report goes by too, each an intent that references @PayoutRules.
 
-- A line names each channel the rule is for. One that names @WaitingListings is for the reservations that still wait there for a home.
+- A line names each channel the rule is for. One that names @WaitingListings is for the reservations that still wait there for a home. One that names a status, such as @PMSReservationCanceled, is for the reservations of that status: nothing is to come of one that was canceled, unless a rule like that counts it.
 - A line with a number to compare, such as fewer than 28 nights, says for which reservations it holds. So does a line that names a field you added to your reservations, with = or != and what it says, such as Yes. Where a reservation says nothing there, its listing is asked.
 - The other lines name the entities under @PayoutTerms: whether the money comes into the bank or through Stripe, how many days after the booking, after check-in or after check-out it is due, how long it may take, and how much may come off; or that no payout comes.
 - Change a number in one and the page follows. If your channel pays you once a month, let it take more days. Write one more, and it holds beside the others, once an administrator wrote it.
@@ -1845,6 +1909,14 @@ A reservation on a listing that is no home waits there for one. If its stay is o
 
 #ExpectNothingForAStayWithoutAHome @WaitingListings @NoPayoutComes @PayoutRules
 
+##### Count what a canceled reservation still owes
+
+When somebody cancels late, Airbnb, Booking.com and Vrbo still pay you a part, or leave it to you to charge the guest. What your PMS says you still get for it counts as money to come: on the day any other reservation of that channel is due, and never before the day it was canceled.
+
+A line names each channel this holds for. A reservation you took yourself is none of them: your PMS keeps its whole price after it is canceled, and nobody owes that.
+
+#CountWhatACanceledReservationStillOwes @Airbnb @Bookingcom @VRBO @PMSReservationCanceled @PayoutRules
+
 #### How payouts work
 
 What is still to come of a reservation is what you are to be paid for it, less what is paid already.
@@ -1854,7 +1926,7 @@ What is still to come of a reservation is what you are to be paid for it, less w
 - Overdue: those days are over, and it is not here.
 - Paid is what your PMS has on file as paid, or what came into an account you connected, whichever is more. What a channel kept for itself is not missing, as long as it is no more than the skill lets come off.
 - A stay the channel pays for in parts has a part due after each of them.
-- A reservation that was canceled has nothing to come, and neither has one you said was settled another way, nor one whose stay ended before it got a home.
+- A reservation that was canceled has to come what your PMS says you still get for it, where a skill counts that for its channel. Any other that was canceled has nothing to come, and neither has one you said was settled another way, nor one whose stay ended before it got a home.
 - A channel no skill speaks of is due from check-in on, and never overdue, since nobody knows by when it pays.
 - Sums in several currencies are added up at the average market rate of the day, and say that they are estimated.
 
@@ -2465,10 +2537,15 @@ Type your email or your mobile number, and a code of six digits comes to you. Th
 
 ### Decide who may do what
 
-Most of what can be done on Mench, every member can do. What not everybody may do is a key action. A superpower gives one of them, or a few that belong together, such as changing your own left menu. This page lists each superpower with what it gives, and each key action, with who has it. Under them stands everything else, by who may: everyone, members, or members on the site itself.
+Most of what can be done on Mench, every member can do. What not everybody may do is a key action. A superpower gives one of them, or a few that belong together, such as changing your own left menu. This page lists each superpower, in groups and by a search, with what it gives, and each key action, with who has it. Under them stands everything else, by who may: everyone, members, or members on the site itself.
 
 - Merging two entities, reading the history and changing what somebody else made are key actions. Each says what it covers and what it leaves out.
 - An administrator gives a superpower, or a key action by itself, to somebody with the plus, and takes it back after being asked once more. Whoever was given that gives the superpowers they hold themselves.
+- One can be given for less than everything. For one project: it holds there and in the projects under it, and whoever runs that project gives it to their own people. Or with a yes first: what they want to do waits in Messages, a yes carries it out, and a no ends it. Later you let them do it by themselves.
+- Whoever may not do a thing asks for it where they meet it. Whoever may say yes reads in Messages who asks and what for, and their yes gives it.
+- Write once how something is done here: a skill that names the superpower on a line of its own. The AI models of whoever holds it go by that, until it is taken back.
+- Whoever signs up with a company of their own where Genie is offered may connect a booking system and an AI model to it, for as long as they run it.
+- Every night each superpower is tried on a new Mench, with it and without. A door that stands open and should be shut is told by email.
 - An administrator also chooses who may do each of the other things, such as create an account or open Tasks. It holds within seconds.
 - Whoever has the superpower of Ideation may take them all. Reading private values, running every project and going past the limits are actions like the others: only what would let somebody take more than they were given stays an administrator's, such as who is given one.
 - An app that only some may open is opened by the superpower or the action it stands under.
@@ -2485,7 +2562,7 @@ Whoever was given this right can sign in as another member, to help them or to s
 
 - You are asked first, then signed out of your own account and signed in as them. To come back, press Back to me at the top of their profile. No other page has it.
 - Nobody signs in as an administrator. Only an administrator signs in as somebody who was given a right of their own.
-- Each time it is done is noted in the log of the server.
+- Each time is kept on Mench: who signed in as whom and when, and when they came back. Whoever may read the history finds it there.
 - Somebody who has to try Mench and cannot be sent a code, such as the reviewer of an app store, gets an account that is nobody's: name it, choose the last day, and send them the link that signs in as it.
 - Close that link whenever you like. Whoever came in by it is signed out, on every device and in every browser.
 
@@ -2551,6 +2628,7 @@ Mench Tests checks everything that has to hold for Mench to work, every 15 minut
 - Then the interactions, the database, who may see what, every page, every site at its own address, the connections and the jobs that run by themselves.
 - What fails is looked at again five minutes later. If it fails twice, it becomes a task of whoever may run the tests, finished by itself once it works again. The administrators are told by email too, then and once all is well.
 - An error that comes back again and again is one of them, wherever it comes from.
+- Every night GitHub tries two things on a new Mench: the left menu, on an iPhone, and each superpower, with it and without.
 - The head of the page says in one line whether Mench is well, with a square for each of the last 14 days.
 - Everyone sees how many tests pass. What failed, and why, is for whoever may run them.
 
@@ -2803,7 +2881,7 @@ A guest finds a home as it was cleaned last. So the server looks for every clean
 
 #### Tell a project of the tasks nobody took
 
-A task that is given to a project and to nobody in it waits for whoever takes it. When one starts soon and nobody has, the agent of the site tells everybody in that project: by email, by text where they keep a phone number, on the phone or computer they chose, and in Messages, with a button to take it. @HoursBeforeAFreeTaskIsTold says how long before, and nobody is told at night. It is the same agent that welcomes them on that site. Where the site chose none, nobody is told.
+A task that is given to a project and to nobody in it waits for whoever takes it. When one starts soon and nobody has, the agent of the site tells everybody in that project: by email, by text where they keep a phone number, on the phone or computer they chose, and in Messages, with a button to take it. How long before, the rules of Tasks say, which a project can change for itself (https://mench.com/DoTasksByTheseRules), and nobody is told at night. It is the same agent that welcomes them on that site. Where the site chose none, nobody is told.
 
 - @Loops 300
 
@@ -2970,7 +3048,7 @@ Every home has a code of its own. Print it, cut it out and hang it on the wall.
 - They also read what the home says of itself: when to leave, what to do before, the rules of the house. Which fields those are is a list on Mench, @HomeCodeShows.
 - They can ask Genie about the home there as well, once whoever runs the project has turned that on, in Listings under QR Codes.
 - The code never tells how somebody gets in, nor who stays there.
-- Where a code was lost or copied, make a new one: the one before opens nothing from then on.
+- Where a code was lost or copied, whoever runs the project makes a new one, or whoever was given QR Code Renewing there: the one before opens nothing from then on.
 
 #HangACodeInEveryHome @HomeCodes @Listings
 

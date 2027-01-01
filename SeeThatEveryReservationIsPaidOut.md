@@ -2,7 +2,8 @@
 
 Payout Monitor shows what your reservations are still to bring in, the past ones and the ones ahead, and which payouts are matched to money that arrived.
 
-- All that is still to come stands first, in one bar: how much of it is overdue, how much is due now, and how much is not due yet. It looks at the last 90 days, by check-in, and at every reservation ahead. Choose other days, a tag or a channel over it: it opens on the same the next time, on every device.
+- All that is still to come stands first, in one bar: how much of it is overdue, how much is due now, and how much is not due yet. It looks at the last 90 days, by check-in, and at every reservation ahead. Choose other days, a tag, a channel or a status over it: it opens on the same the next time, on every device.
+- What is still owed for a reservation that was canceled late counts too, of the channels a skill names. Press Confirmed or Canceled to see how much of it all is of which.
 - When a payout is due is said by skills, one for each channel. Your project can have a payment policy of its own, such as that whoever books directly pays at once: a skill that is kept to the project, which comes before the others.
 - A reservation whose stay ended before it got a home is no longer counted. Under the numbers it says how many those are, by which skill, and shows them.
 - Say from which day on reservations are counted where you choose the days. What began before it is counted nowhere any more.
@@ -34,7 +35,7 @@ Payout Monitor shows what your reservations are still to bring in, the past ones
 
 When the money of a reservation is due, and where Payout Monitor looks for it, is said by these skills, which Monthly Report goes by too, each an intent that references @PayoutRules.
 
-- A line names each channel the rule is for. One that names @WaitingListings is for the reservations that still wait there for a home.
+- A line names each channel the rule is for. One that names @WaitingListings is for the reservations that still wait there for a home. One that names a status, such as @PMSReservationCanceled, is for the reservations of that status: nothing is to come of one that was canceled, unless a rule like that counts it.
 - A line with a number to compare, such as fewer than 28 nights, says for which reservations it holds. So does a line that names a field you added to your reservations, with = or != and what it says, such as Yes. Where a reservation says nothing there, its listing is asked.
 - The other lines name the entities under @PayoutTerms: whether the money comes into the bank or through Stripe, how many days after the booking, after check-in or after check-out it is due, how long it may take, and how much may come off; or that no payout comes.
 - Change a number in one and the page follows. If your channel pays you once a month, let it take more days. Write one more, and it holds beside the others, once an administrator wrote it.
@@ -124,6 +125,14 @@ A reservation on a listing that is no home waits there for one. If its stay is o
 
 #ExpectNothingForAStayWithoutAHome @WaitingListings @NoPayoutComes @PayoutRules
 
+### Count what a canceled reservation still owes
+
+When somebody cancels late, Airbnb, Booking.com and Vrbo still pay you a part, or leave it to you to charge the guest. What your PMS says you still get for it counts as money to come: on the day any other reservation of that channel is due, and never before the day it was canceled.
+
+A line names each channel this holds for. A reservation you took yourself is none of them: your PMS keeps its whole price after it is canceled, and nobody owes that.
+
+#CountWhatACanceledReservationStillOwes @Airbnb @Bookingcom @VRBO @PMSReservationCanceled @PayoutRules
+
 ## How payouts work
 
 What is still to come of a reservation is what you are to be paid for it, less what is paid already.
@@ -133,7 +142,7 @@ What is still to come of a reservation is what you are to be paid for it, less w
 - Overdue: those days are over, and it is not here.
 - Paid is what your PMS has on file as paid, or what came into an account you connected, whichever is more. What a channel kept for itself is not missing, as long as it is no more than the skill lets come off.
 - A stay the channel pays for in parts has a part due after each of them.
-- A reservation that was canceled has nothing to come, and neither has one you said was settled another way, nor one whose stay ended before it got a home.
+- A reservation that was canceled has to come what your PMS says you still get for it, where a skill counts that for its channel. Any other that was canceled has nothing to come, and neither has one you said was settled another way, nor one whose stay ended before it got a home.
 - A channel no skill speaks of is due from check-in on, and never overdue, since nobody knows by when it pays.
 - Sums in several currencies are added up at the average market rate of the day, and say that they are estimated.
 

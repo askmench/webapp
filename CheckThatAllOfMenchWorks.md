@@ -6,6 +6,7 @@ Mench Tests checks everything that has to hold for Mench to work, every 15 minut
 - Then the interactions, the database, who may see what, every page, every site at its own address, the connections and the jobs that run by themselves.
 - What fails is looked at again five minutes later. If it fails twice, it becomes a task of whoever may run the tests, finished by itself once it works again. The administrators are told by email too, then and once all is well.
 - An error that comes back again and again is one of them, wherever it comes from.
+- Every night GitHub tries two things on a new Mench: the left menu, on an iPhone, and each superpower, with it and without.
 - The head of the page says in one line whether Mench is well, with a square for each of the last 14 days.
 - Everyone sees how many tests pass. What failed, and why, is for whoever may run them.
 

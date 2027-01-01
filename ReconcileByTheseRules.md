@@ -2,7 +2,7 @@
 
 When the money of a reservation is due, and where Payout Monitor looks for it, is said by these skills, which Monthly Report goes by too, each an intent that references @PayoutRules.
 
-- A line names each channel the rule is for. One that names @WaitingListings is for the reservations that still wait there for a home.
+- A line names each channel the rule is for. One that names @WaitingListings is for the reservations that still wait there for a home. One that names a status, such as @PMSReservationCanceled, is for the reservations of that status: nothing is to come of one that was canceled, unless a rule like that counts it.
 - A line with a number to compare, such as fewer than 28 nights, says for which reservations it holds. So does a line that names a field you added to your reservations, with = or != and what it says, such as Yes. Where a reservation says nothing there, its listing is asked.
 - The other lines name the entities under @PayoutTerms: whether the money comes into the bank or through Stripe, how many days after the booking, after check-in or after check-out it is due, how long it may take, and how much may come off; or that no payout comes.
 - Change a number in one and the page follows. If your channel pays you once a month, let it take more days. Write one more, and it holds beside the others, once an administrator wrote it.
@@ -91,3 +91,11 @@ A reservation on a listing that is no home waits there for one. If its stay is o
 - @PayoutDaysAfterCheckOut 1
 
 #ExpectNothingForAStayWithoutAHome @WaitingListings @NoPayoutComes @PayoutRules
+
+## Count what a canceled reservation still owes
+
+When somebody cancels late, Airbnb, Booking.com and Vrbo still pay you a part, or leave it to you to charge the guest. What your PMS says you still get for it counts as money to come: on the day any other reservation of that channel is due, and never before the day it was canceled.
+
+A line names each channel this holds for. A reservation you took yourself is none of them: your PMS keeps its whole price after it is canceled, and nobody owes that.
+
+#CountWhatACanceledReservationStillOwes @Airbnb @Bookingcom @VRBO @PMSReservationCanceled @PayoutRules

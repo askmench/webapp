@@ -7,6 +7,6 @@ Every home has a code of its own. Print it, cut it out and hang it on the wall.
 - They also read what the home says of itself: when to leave, what to do before, the rules of the house. Which fields those are is a list on Mench, @HomeCodeShows.
 - They can ask Genie about the home there as well, once whoever runs the project has turned that on, in Listings under QR Codes.
 - The code never tells how somebody gets in, nor who stays there.
-- Where a code was lost or copied, make a new one: the one before opens nothing from then on.
+- Where a code was lost or copied, whoever runs the project makes a new one, or whoever was given QR Code Renewing there: the one before opens nothing from then on.
 
 #HangACodeInEveryHome @HomeCodes @Listings

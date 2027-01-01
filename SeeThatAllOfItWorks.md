@@ -35,6 +35,7 @@ Mench Tests checks everything that has to hold for Mench to work, every 15 minut
 - Then the interactions, the database, who may see what, every page, every site at its own address, the connections and the jobs that run by themselves.
 - What fails is looked at again five minutes later. If it fails twice, it becomes a task of whoever may run the tests, finished by itself once it works again. The administrators are told by email too, then and once all is well.
 - An error that comes back again and again is one of them, wherever it comes from.
+- Every night GitHub tries two things on a new Mench: the left menu, on an iPhone, and each superpower, with it and without.
 - The head of the page says in one line whether Mench is well, with a square for each of the last 14 days.
 - Everyone sees how many tests pass. What failed, and why, is for whoever may run them.
 
@@ -287,7 +288,7 @@ A guest finds a home as it was cleaned last. So the server looks for every clean
 
 ### Tell a project of the tasks nobody took
 
-A task that is given to a project and to nobody in it waits for whoever takes it. When one starts soon and nobody has, the agent of the site tells everybody in that project: by email, by text where they keep a phone number, on the phone or computer they chose, and in Messages, with a button to take it. @HoursBeforeAFreeTaskIsTold says how long before, and nobody is told at night. It is the same agent that welcomes them on that site. Where the site chose none, nobody is told.
+A task that is given to a project and to nobody in it waits for whoever takes it. When one starts soon and nobody has, the agent of the site tells everybody in that project: by email, by text where they keep a phone number, on the phone or computer they chose, and in Messages, with a button to take it. How long before, the rules of Tasks say, which a project can change for itself (https://mench.com/DoTasksByTheseRules), and nobody is told at night. It is the same agent that welcomes them on that site. Where the site chose none, nobody is told.
 
 - @Loops 300
 

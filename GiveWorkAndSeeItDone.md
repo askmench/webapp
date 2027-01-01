@@ -12,7 +12,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - A lead with a next step is a task as well, and stands here until that step is done.
 - Press a title, and the task opens: what it is, its checklist, its updates, the time on it, and everything that happened to it. A pen beside the title changes it, for whoever may.
 - In the list, the status is changed with one press, and so are its people and its project where you may change them. The day it is due is changed in the task or from its three dots: administrators change it right in the list, and so does whoever they let. What you change shows at once, and is saved behind it. Tick several tasks, and you change them together.
-- A task is Cancelled (red), Pending (gray), Working (orange) or Finished (green). Working starts your clock, on one task at a time, and the time adds up for each person.
+- A task is Cancelled (red), Pending (gray), Working (orange) or Finished (green). Working starts your clock, on one task at a time, and so does the first line you check on its checklist. Setting it to Finished stops it, and the time adds up for each person. A clock that was left running counts up to the last thing you did there.
 - Its checklist is the intents it leads to, as deep as you like. Each line is checked with a press, and says when it was checked, and by whom. Once nothing on it is open, you are asked to set the task to Finished. An administrator can do so before that, and what is left on it stays open.
 - Give a task to an agent as you would to a person: choose it where you choose who does it. It begins at once, or once the steps under it are done, and answers beneath the task. When all of it is done it finishes the task itself. Where it needs something first, it says what and from whom: reply, and it goes on.
 - Work that takes days needs one yes. Tell an agent what you want to reach, and it proposes the whole of it: every task, who or which agent does it, by when, and what comes after what. Each agent begins when its turn comes, people are reminded as often as you choose, and you are told when it is done.
@@ -20,6 +20,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - Whoever has a task does the work of it: they go through its checklist, set its status, say when it is due, and can leave it. What it says, what it pays, how long it should take, who reads it and who has it are changed by whoever wrote it, by whoever it names as its administrator with _@ before their name, and by whoever runs its project or a project above that one. Members who were given it, as Superpowers says, give the tasks of the projects they are in to others, put them away, or correct the time on them, each of these by itself. Nobody else takes a task from somebody who has it.
 - When the last one who had a task leaves it, everyone in its project is told in Messages, and one press takes it. On a site with an agent that welcomes you, that agent tells them by email and on their phone too, and again when a task nobody took starts soon.
 - A task you write in a project is kept to that project, unless you open its lock for everyone. One in no project is kept to you and the people it names, and administrators can read it too. Open its lock, and everyone can.
+- Whoever runs a project says what its tasks go by: Task Rules, among the three dots of that project, has a switch for each rule, such as whether the steps come first and whether the first one starts the clock.
 - Ask Until It Is Done, among the three dots of a task, begins a loop that asks whoever has it how far it is, as often as you choose. It stops by itself once the task is done.
 - Archive what you no longer want to see, and bring it back when you need it.
 - Connect Claude, ChatGPT or another agent to Mench, and it reads your tasks there and sets where each stands, as you.
@@ -173,3 +174,61 @@ A payout has as many days to arrive as the rule of its channel gives it. On the 
 - @DaysPastDue >= 1
 
 #CallAPayoutOverdueOnceItsTimeIsUp @IsLate @AttentionRules @PayoutMonitor
+
+## Do tasks by these rules
+
+Each is an intent that references @TaskRules. They hold for every task, and whoever runs a project can say them otherwise there.
+
+- Open the three dots of a project in Tasks and choose Task Rules. Each has a switch there, and its number beside it. What you change holds for that project and the ones under it, and is an intent of its own.
+- A line that names one of the entities under @TaskMeasures with a number says when a rule holds. It holds where all of these lines do.
+- A line that names one of the entities under @TaskRulesSay says what follows. With a 0 behind it, that it does not.
+- Change one of these here, and it changes for every project that did not say it itself.
+
+#DoTasksByTheseRules
+
+### Finish a task only once its steps are done
+
+Whoever presses Finished sooner is told how many are still open. A step that is Cancelled is out of the way, and whoever may finish tasks early does.
+
+- @StepsStillOpen >= 1
+
+#FinishATaskAfterItsSteps @CannotBeFinished @TaskRules @tasks
+
+### Start the clock with the first step somebody checks
+
+Whoever has the task need not press Working first. Where their clock runs on another task it goes on there, and where nothing is left to do after that step it does not start.
+
+- @StepsCheckedOff >= 1
+- @StepsStillOpen >= 1
+
+#StartAClockWithTheFirstStep @StartsItsClock @TaskRules @tasks
+
+### Count a clock that was left running only up to the last thing done
+
+Somebody goes home and forgets to press Finished. Once their clock stops, or they come back to the task, their time ends with the last step they checked or the last thing they wrote there.
+
+- @HoursWithNothingDone > 10
+
+#StopAClockThatWasLeftRunning @StopsItsClock @TaskRules @tasks
+
+### Keep a new task to the people it is for
+
+To its project, or where it is in none to whoever wrote it and whoever it names. The lock in its window opens it for everyone.
+
+#KeepANewTaskToItsPeople @KeptToItsPeople @TaskRules @tasks
+
+### Tell a project a day before that nobody took a task
+
+Everybody in it is told by the agent of their site, with a button to take the task. What falls into the night waits for the morning.
+
+- @HoursUntilItStarts <= 24
+
+#TellADayBeforeThatNobodyTookIt @TellsItsPeople @TaskRules @tasks
+
+### Tell them again three hours before
+
+Where still nobody took the task.
+
+- @HoursUntilItStarts <= 3
+
+#TellItAgainThreeHoursBefore @TellsItsPeople @TaskRules @tasks

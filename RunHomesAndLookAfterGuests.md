@@ -13,7 +13,7 @@ Every listing your connections brought in, with its size, its price, where it is
 - Open a listing from wherever it is named, and its window shows everything that is kept about it, and who belongs to it: its owner, its landlord, and whoever holds its license.
 - Mappings says which listings belong together: one that takes its prices from another, two listings of one home, homes under one lease, and calendars that close each other's nights. Some of it is read from the services you connected, and the rest you say yourself.
 - Editor changes many listings at once, as a spreadsheet does, over the whole screen: what each is called and says of itself, a checklist of its amenities and tags, and its custom fields. Press a cell to see all it holds and to change it, in the cell or in the field over the sheet, which you make as large as you want. Paste it into as many others as you like, or change a whole column. What you changed waits for you until you press Save, which says how many changes it sends to your booking system. It stays up to date by itself: what somebody else changes, here or in your booking system, shows about a second after it is on Mench.
-- Whoever made the connection changes its listings in Editor. An administrator can let others do it too, in Superpowers: they change the listings of the projects they are in, all of it, or only what a listing says, or only its custom fields.
+- Whoever made the connection changes its listings in Editor, and so does whoever runs a project it is shared with. Others can be given it, in Superpowers: they change the listings of the projects they are in, all of it, or only what a listing says, or only its custom fields.
 - Tags lists every tag your listings have there, with how many have each.
 - Channels, Licenses and Arbitrage are tabs of the same app.
 
@@ -594,6 +594,7 @@ A skill is an intent that references @Skills. Its first line says what it is for
 - It belongs to the project it names. One that names a listing applies to that listing alone, one that names none to all of them.
 - Genie AI goes by what whoever runs the project wrote, and by the saved replies of your booking system.
 - Say which of what guests want it answers, and it is the one Genie AI answers that by. For one want there is one skill in one listing: the nearest, and of two the newer.
+- One that names a superpower on a line of its own, such as the one for answering guests, comes with it: the AI models of whoever holds that superpower go by it, and Genie AI does as it answers a guest for them, until it is taken back.
 - A skill can lead to others, and stands above them.
 - One that somebody shares with everybody has a button, Use it. Press it and say for whom, you or a project you run. What its writer changes later waits until you have read it.
 - A skill is in place from the moment whoever runs the project writes it. Edit it, and Genie AI goes by what it says then.
@@ -660,7 +661,7 @@ Keep track of what every listing has, such as bath towels or light bulbs, and se
 - Once that is set, whoever looks after the home checks it: they choose it by its nickname or its address, or open the form from its cleaning task, and say of each item whether it is there or not, or how many there are. What they count is what stands there from then on.
 - Or ask somebody to check, and by when. They get a task for each listing.
 - Each check is an intent that names the home, and what was counted in it, by whom and when. Where something is short it is a task of whoever takes care of that home, and pending until they have seen to it.
-- Whoever reads a listing sees what it has. Whoever made its connection, or runs a project it is shared with, sets what should be there.
+- Whoever reads a listing sees what it has. Whoever made its connection, or runs a project it is shared with, sets what should be there, and so does whoever was given Stock Setting, in the projects they are in.
 
 - @OrderSupply what was ordered and brought
 
@@ -906,7 +907,8 @@ Nights came back late, and the ones who would have booked them have booked elsew
 
 Payout Monitor shows what your reservations are still to bring in, the past ones and the ones ahead, and which payouts are matched to money that arrived.
 
-- All that is still to come stands first, in one bar: how much of it is overdue, how much is due now, and how much is not due yet. It looks at the last 90 days, by check-in, and at every reservation ahead. Choose other days, a tag or a channel over it: it opens on the same the next time, on every device.
+- All that is still to come stands first, in one bar: how much of it is overdue, how much is due now, and how much is not due yet. It looks at the last 90 days, by check-in, and at every reservation ahead. Choose other days, a tag, a channel or a status over it: it opens on the same the next time, on every device.
+- What is still owed for a reservation that was canceled late counts too, of the channels a skill names. Press Confirmed or Canceled to see how much of it all is of which.
 - When a payout is due is said by skills, one for each channel. Your project can have a payment policy of its own, such as that whoever books directly pays at once: a skill that is kept to the project, which comes before the others.
 - A reservation whose stay ended before it got a home is no longer counted. Under the numbers it says how many those are, by which skill, and shows them.
 - Say from which day on reservations are counted where you choose the days. What began before it is counted nowhere any more.
@@ -938,7 +940,7 @@ Payout Monitor shows what your reservations are still to bring in, the past ones
 
 When the money of a reservation is due, and where Payout Monitor looks for it, is said by these skills, which Monthly Report goes by too, each an intent that references @PayoutRules.
 
-- A line names each channel the rule is for. One that names @WaitingListings is for the reservations that still wait there for a home.
+- A line names each channel the rule is for. One that names @WaitingListings is for the reservations that still wait there for a home. One that names a status, such as @PMSReservationCanceled, is for the reservations of that status: nothing is to come of one that was canceled, unless a rule like that counts it.
 - A line with a number to compare, such as fewer than 28 nights, says for which reservations it holds. So does a line that names a field you added to your reservations, with = or != and what it says, such as Yes. Where a reservation says nothing there, its listing is asked.
 - The other lines name the entities under @PayoutTerms: whether the money comes into the bank or through Stripe, how many days after the booking, after check-in or after check-out it is due, how long it may take, and how much may come off; or that no payout comes.
 - Change a number in one and the page follows. If your channel pays you once a month, let it take more days. Write one more, and it holds beside the others, once an administrator wrote it.
@@ -1028,6 +1030,14 @@ A reservation on a listing that is no home waits there for one. If its stay is o
 
 #ExpectNothingForAStayWithoutAHome @WaitingListings @NoPayoutComes @PayoutRules
 
+#### Count what a canceled reservation still owes
+
+When somebody cancels late, Airbnb, Booking.com and Vrbo still pay you a part, or leave it to you to charge the guest. What your PMS says you still get for it counts as money to come: on the day any other reservation of that channel is due, and never before the day it was canceled.
+
+A line names each channel this holds for. A reservation you took yourself is none of them: your PMS keeps its whole price after it is canceled, and nobody owes that.
+
+#CountWhatACanceledReservationStillOwes @Airbnb @Bookingcom @VRBO @PMSReservationCanceled @PayoutRules
+
 ### How payouts work
 
 What is still to come of a reservation is what you are to be paid for it, less what is paid already.
@@ -1037,7 +1047,7 @@ What is still to come of a reservation is what you are to be paid for it, less w
 - Overdue: those days are over, and it is not here.
 - Paid is what your PMS has on file as paid, or what came into an account you connected, whichever is more. What a channel kept for itself is not missing, as long as it is no more than the skill lets come off.
 - A stay the channel pays for in parts has a part due after each of them.
-- A reservation that was canceled has nothing to come, and neither has one you said was settled another way, nor one whose stay ended before it got a home.
+- A reservation that was canceled has to come what your PMS says you still get for it, where a skill counts that for its channel. Any other that was canceled has nothing to come, and neither has one you said was settled another way, nor one whose stay ended before it got a home.
 - A channel no skill speaks of is due from check-in on, and never overdue, since nobody knows by when it pays.
 - Sums in several currencies are added up at the average market rate of the day, and say that they are estimated.
 
