@@ -45,6 +45,11 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // what somebody did to an intent of another (apps/3541686.actions.js), and that the answers to an intent follow who may read it (apps/3467924.edits.js)
+    { handle: 'ActionIntentChanged', name: 'Your {Intent} Was Changed', cover: 'far fa-pen', under: [['ActionsThatCount', 19]], bio: 'Somebody else who may change {an intent} of yours changed its words. Several changes of theirs within an hour are told once.' },
+    { handle: 'ActionIntentArchived', name: 'Your {Intent} Was Archived', cover: 'far fa-box-archive', under: [['ActionsThatCount', 20]], bio: 'Somebody else archived {an intent} of yours.' },
+    { handle: 'ActionIntentRemoved', name: 'Your {Intent} Was Removed', cover: 'far fa-trash-can', under: [['ActionsThatCount', 21]], bio: 'Somebody else took {an intent} of yours off {Mench}. It is told by its first words.' },
+    { handle: 'LimitItsAnswersToo', name: 'Limit What {AI Models} Answered Too', cover: 'far fa-lock', under: [['WhenAnIntentIsChanged', 2], ['WhenATaskIsChanged', 2]], bio: '{An intent} that is kept to some from now on keeps what {AI models} answered to them too. What a person wrote under it stays as they wrote it.' },
     // which choice holds until somebody chooses another (entities.js, usual), and which app a site's own texts, email, files and payments go through (apps/3900164.siteuses.js)
     // a task that repeats (apps/3897375.repeats.js)
     // an answer of Genie AI's that no skill gave, and what it never does (apps/7704294.js, apps/7704294.rules.js)
@@ -106,8 +111,12 @@ module.exports = {
     // an open sheet follows Mench (apps/13790.live.js)
     { intent: 'ReadEveryAnswerInOneSheet', was: 'and the history of the question still has what was answered first.', now: 'and the history of the question still has what was answered first.\n- It stays up to date by itself. What somebody answers or changes while you have it open shows about a second later and shines for a moment, and a cell you are typing in is left alone.' },
     { intent: 'KeepEveryListingInOnePlace', was: 'which says how many changes it sends to your booking system.', now: 'which says how many changes it sends to your booking system. It stays up to date by itself: what somebody else changes, here or in your booking system, shows about a second after it is on {Mench}.' },
-    // what the tests refuse beside what stands outside Mench (onlymench.test.js)
-    { intent: 'KeepEverythingInTheMenchTables', by: '', was: 'which fails where the code keeps anything more.', now: 'which fails where the code keeps anything more. It fails too where a list of words is typed in the code, and where two facts are packed into one {link}.' },
+    // what an edit asks of an AI model, and what is told of it (apps/3467924.edits.js, apps/3541686.actions.js)
+    { handle: 'AskTheAIItNames', was: 'each with the key of whoever wrote it.', now: 'each with the key of whoever wrote it, or added them to it. One that answered these very words before is not asked again.' },
+    { intent: 'NameWhoAnswers', was: 'with an intent for each of its ideas.', now: 'with {an intent} for each of its ideas. Change your {intent}, and only the {AI models} you add are asked: one that answered these very words before is not asked, or paid, a second time. Whoever may change your {intent} can name one there too, with a key of their own.' },
+    { intent: 'DecideWhoReadsWhat', was: 'is read by whoever may read the intent, until its writer says otherwise.', now: 'is read by whoever may read the {intent}, until its writer says otherwise. Limit {an intent} later, and what {AI models} answered to it is limited with it.' },
+    { intent: 'KnowWhoMayChangeWhat', was: 'You change what you wrote, and an entity you made.', now: 'You change what you wrote, and {an entity} you made. Where somebody else may change {an intent} of yours, {Messages} tells you that they changed, archived or removed it.' },
+    { intent: 'AnswerEveryoneFromOneInbox', was: 'a wish to join a project you run.', now: 'a wish to join {a space} you run, a change to {an intent} of yours.' },
     // Tasks opens on My Tasks, a new task has a window, and a site chooses what opens as somebody signs in
     { intent: 'GiveWorkAndSeeItDone', was: '- To add one, write its title, name who does it, say when it is due and choose its project.', now: '- {Tasks} opens on yours, with what is done and your {spaces} beside it. On a phone one button opens those.\n- To add one, press New {task}. A window opens for its title, its {space}, who does it and when it is due.' },
     { intent: 'StayInControlOfYourSignIns', was: '- Sign Out ends every session of yours on that site', now: '- {A site} can choose the {app} that opens as you sign in, in its Website Settings. If you were on your way to a page, you go on there.\n- Sign Out ends every session of yours on that site' },

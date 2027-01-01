@@ -342,6 +342,7 @@ function markdown(d) {
     '- ' + say('APISayTwice', Sx('SayAndTheNameItself5ekg', "{} and the name itself", '`?confirm=`')),
     '- ' + say('APISayPages', '`next`'),
     ('- ' + Sx('Say400MeansTheRequestWasNotUnderstood401ThatAKe5s55', "{} 400 means the request was not understood, 401 that a key is missing or unknown, 403 that this key may not do it, 404 that there is no such thing, 409 that it needs confirming, 429 that the limit was reached (wait as long as `Retry-After` says).", say('APISayErrors', '`error`'))),
+    ('- ' + Sx('SayWhereNoAnswerComesToSomethingYouWroteSendItA2det', "Where no answer comes to something you wrote, send it again without fear of writing it twice: give each request a name of its own in the header {}, and send the same one again as {}. It is done once, and you get the answer the first one had.", '`X-Mench-Once: a-name-of-yours.1`', '`a-name-of-yours.2`')),
     ('- ' + Sx('SayRequestsMayComeFromABrowserOnAnySiteTheAPIAn3tzz', "Requests may come from a browser on any site: the API answers with `Access-Control-Allow-Origin: *` and never reads cookies.")), '');
   for (const [group, title] of [[('read'), ('APISayReading')], [('write'), ('APISayWriting')]]) {
     L.push('### ' + named(title).name, '');

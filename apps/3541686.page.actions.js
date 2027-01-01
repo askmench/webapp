@@ -31,6 +31,9 @@
       erase: () => [Hx('SayAskedToBeErasedOnWhatTheyWroteForIsErasedToo45ui', "{} asked to be erased. On {} what they wrote for {} is erased too. Keep what you still need", by, day, '<b>' + esc(listed(x.spaces)) + '</b>'), ''],
       erasing: () => [x.said === 'yes' ? Hx('SayAskedToBeErasedAndWasToldYes5cr6', "{} asked to be erased, and was told yes", by) : x.said === 'no' ? Hx('SayAskedToBeErasedAndWasToldNo3xa1', "{} asked to be erased, and was told no", by) : x.open ? Hx('SayAsksToBeErasedAndWaitsForAYes9dyu', "{} asks to be erased, and waits for a yes", by) : Hx('SayAskedToBeErased3cmw', "{} asked to be erased", by), ''],
       sides: () => [x.open ? Hx('SayChangedHereAndIn78mq', "Changed here and in {}", by) : Hx('SayChangedHereAndInAndYouSaidWhichOneStands6mpe', "Changed here and in {}, and you said which one stands", by), of],
+      changed: () => [mine ? Hx('SayYouChangedAnIntentOf8aj4', "You changed {an intent} of {}", to) : Hx('SayChangedYourIntent8k19', "{} changed your {intent}", by), of],
+      shelved: () => [mine ? Hx('SayYouArchivedAnIntentOf6a2a', "You archived {an intent} of {}", to) : Hx('SayArchivedYourIntent4iwt', "{} archived your {intent}", by), of],
+      removed: () => [mine ? Hx('SayYouRemovedAnIntentOf88v4', "You removed {an intent} of {}", to) : Hx('SayRemovedYourIntent8zdt', "{} removed your {intent}", by), esc(x.said || '')],
       follow: () => [mine ? Hx('SayYouFollowed6mif', "You followed {}", to) : Hx('SayFollowedYou044k', "{} followed you", by), ''],
       like: () => [mine ? Hx('SayYouLikedThis', "You liked this") : Hx('SayLikedThis89je', "{} liked this", by), x.yours ? actTitle(x.yours) : ''],
       trouble: () => [x.why === 'gone' ? Hx('SayNoLongerOffersChooseAnotherModelForYourConne5t3z', "{} no longer offers {}. Choose another {model} for your {connection}", by, '<b>' + esc(x.model) + '</b>')

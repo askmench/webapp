@@ -5,7 +5,7 @@
 // "+#" is a public reply, and so on) is not written here: it is read from Mench's own type tree.
 'use strict';
 const mench = require('./interactions');
-const together = require('./together');
+const together = require('./together'), once = require('./once');
 const { INCLUDE, INTENT, ENTITY, REMOVAL, LINKS, APPS, LANGUAGES, FOLLOWS, VIEWS, MENTIONS, IDEAS, MULTI, SINGLE } = require('./ids');
 const { made } = require('./memory'), { may, mayAll } = require('./rights');
 const Sx = require('./say');                                  // what the server says in its own words: each text an entity on Mench
@@ -298,10 +298,19 @@ const editWith = r => { editRules = { ...editRules, ...r }; };
 // `as` (given by an import alone, never by a request): the entity a new intent is written in the name of, when that is not its
 // writer: a message a guest sent, brought in by a connection. The intent is theirs: it reads as their intent. Every link of it
 // is the writer's own interaction, which is how Mench still says who brought it in. An edit never changes whose an intent is.
+// What is sent again because whoever took it the first time is gone (once.js) may stand on Mench already: these words of this writer, from the last minutes, with nothing after them but what was added as they
+// were written (its language, the answers typed under it). That one is given back, and nothing is written. (again: what follows an intent has followed it, apps/7931624.js)
+const LATELY = 900000;
+async function wroteBefore(run, by, text) {
+  const parsed = await parse(run, text); if (parsed.refs.some(r => r.creates || !r.node)) return null;
+  const words = Mench.canonical(parsed, s => s.node.id), [p] = await mench.intents(run, { with: { c: 'id' }, entity_creator: by, 'c.time': { over: new Date(Date.now() - LATELY) }, if: `(p.body = :words OR starts_with(p.body, :words || E'\n'))`, given: { words } }, 'p.id, p.hashtag', 'p.id DESC', 1);
+  return p ? { id: Number(p.id), hashtag: p.hashtag, interactions: 0, limited: isLimited(parsed) || undefined, created: [], again: true } : null;
+}
 async function writeOne(run, { site, me, text, hashtag, edit, language, options, multi, as, only, trusted = false, form = false, closed = false }) {      // closed: it is for a few alone (a message), and is not written where its words limit it to nobody
   text = clean(text); const line = only ? { makes: {}, adds: false, ...only, entities: Array.isArray(only) ? only : only.entities || [], intents: [...(only.intents || [])] } : null;
   if (!text.trim()) throw new Say(Sx('SayWriteSomethingFirst', "Write something first"));
   if (text.length > MOST.text) throw new Say(Sx('SayThatIsTooLongCharactersAtMost2jtm', "That is too long: {} characters at most", many(MOST.text)));
+  const there = !edit && once.before() ? await wroteBefore(run, Number(as) || me.id, text) : null; if (there) return there;
   const t = await types(run);
   const add = async (c, by) => await mench.write(run, site.id, by || me.id, c.type, { entity_in: c.entity_in, intent_in: c.intent_in, intent_out: c.intent_out, num: c.num, value: c.value, replaces: c.replaces });
   // A poll: each option becomes an intent of its own, and the question references @Poll, Mench's own @SingleChoice or

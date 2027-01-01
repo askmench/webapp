@@ -47,6 +47,7 @@ are its own. (`layout.test.js` fails where a file says nobody's number, and wher
   it: only what everybody who reads the answer may read (`everyone`, `tells`). Every part of what an AI is told asks here.
 - `sitekey.js` the site key (`MENCH_SITE_KEY`): sessions, sign-in codes, fingerprints, and the lock of what a connection holds of its service (`lock`, `unlock`).
 - `numbers.js` every number the site decides by (how often, how many, how long, how large), read from Mench: `const MOST = require('./numbers')({ title: 'CharactersInTheTitleOfAnAnswer' })`. How: `#GiveANumberThatDecidesItsEntity`.
+- `once.js` what is sent is done once, however often it arrives: `await once(who, name, work)`. A page names what it sends (`x-mench-once`), and sends it again under that name where no answer came; whoever calls the API may too.
 - `often.js` how often somebody may do a thing: so many times in an hour. `const intents = often(() => MAY.intents); if (!intents(me.id)) throw …` What somebody did before this server was there is known from what they wrote on Mench (`{ of: … }`).
 
 ## The words of the site

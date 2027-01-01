@@ -3,7 +3,7 @@
 // One server answers for many domains. Each domain is an entity on Mench (mench.com is @MENCH),
 // and the request's host name decides whose home page loads.
 const mench = require('./interactions');
-const often = require('./often');
+const often = require('./often'), once = require('./once');
 const ID = require('./ids'), { GRANT, INCLUDES_ANY: NAMED, FORM_SETTINGS, DATA_TYPES, APPS: APPS_HOME, CHOOSE, EMAIL, PHONE, GUEST, ACTIVE, ANIMALS, ENTITY: ENTITY_KIND, HUMANS, NOTIFY, UNTIL_BACK, LISTED_INTENT: LISTED } = ID;
 const together = require('./together');
 const http = require('http');
@@ -2127,6 +2127,8 @@ const aiMails = {
 const sets = require('./apps/7931624')({ q, made, works: {
   // an AI model or agent it names, or replies to, answers it; an edit asks only what it added (done.added). `sure`: its writer has seen what it costs to ask so many
   AskTheAIItNames: { needs: ['site', 'me', 'done'], does: async ({ site, me, done, sure }) => (done.added && !done.added.entities.length && !done.added.intents.length ? undefined : ai.wake(site, me, done, sure ? { sure: true } : {})) },
+  // an intent that is kept to some from now on keeps what AI models answered to them too (apps/3467924.edits.js)
+  LimitItsAnswersToo: { needs: ['site', 'me', 'done'], does: ({ site, me, done }) => (done.limited && done.added ? ai.follow(site, me, done.id) : undefined) },      // (waited for: nobody else reads them once it says that it is saved)
   EmailWhoItIsFor: { needs: ['site', 'me', 'to', 'words'], does: x => { api.emailMessage(x.site, x.me, x.to, x.words, x.files || 0).catch(e => console.error('[message] the email was not sent: ' + quiet(e))); } },      // (never waited for)
   ReconcileWhatArrived: { needs: ['site', 'me'], does: x => { asApp('Reconciliation', () => reconcile.matchAll(x.site, x.me)).catch(e => console.error('[reconcile] what arrived was not matched for member ' + x.me.id + ': ' + quiet(e))); } },      // (never waited for)
   ReadItWithGenie: { needs: ['heard'], does: x => genie.heard(x.heard) },
@@ -3375,7 +3377,8 @@ async function through(door, req, res, site, me) {
   if (why || json415) { req.resume(); return json(res, why ? why[0] : 415, { ok: false, error: why ? why[1] : Sx('SaySendJSON175d', "Send JSON") }); }
   const no = appShut(me, appAt([door.name, ...door.rest].join('/'))); if (no) { req.resume(); return json(res, 403, { ok: false, error: no }); }
   if (STILL.has(door.name)) res.setHeader('x-mench-still', '1');      // (its page need not ask for the numbers of the left menu again: post, page/start.js)
-  const body = await readJson(req, BODY[door.name] ? BODY[door.name]() : undefined), done = await door.run(site, me, body && typeof body === 'object' ? body : {}, { req, res, rest: door.rest, from: callerOf(req) });
+  const body = await readJson(req, BODY[door.name] ? BODY[door.name]() : undefined), run = () => Promise.resolve(door.run(site, me, body && typeof body === 'object' ? body : {}, { req, res, rest: door.rest, from: callerOf(req) }));
+  const done = await (STILL.has(door.name) ? run() : once(me ? me.id : callerOf(req), req.headers['x-mench-once'], run, () => !res.hasHeader('set-cookie')));      // (sent again because no answer came: done once, once.js. An answer that came with a cookie, as whoever signs in gets one, is given to nobody a second time)
   if (done === undefined) return json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") });
   beat.at = 0;                                               // the server's own write: the pulse is read again for the very next answer
   if (me && door.name === 'seen') { if (done.shut) menuCount.saw(me); } else if (me && !STILL.has(door.name) && !(done && done.interactions === 0)) countAnew(me);

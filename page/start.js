@@ -161,7 +161,14 @@
   const appNow = () => { const open = document.querySelectorAll('dialog[open][data-app]'); for (let i = open.length - 1; i >= 0; i--) if (open[i].dataset.app) return open[i].dataset.app; return appPage; };
   const asked = extra => { const h = { ...extra }, app = appNow(); if (app) h['x-mench-app'] = app; return h; };
   // Whatever is written on a page may change a number of the left menu: they are asked for at once (page/menucount.js), but where the answer says that it changed none (STILL, server.js)
-  const post = async (path, body, how) => { const got = await fetch(path, { method: 'POST', headers: asked({ 'content-type': 'application/json' }), body: JSON.stringify(body || {}), ...how }), r = await got.json(); if (!got.headers.get('x-mench-still')) menuNums(); return r; };
+  // What is sent has a name of its own. Where no answer came, by a broken connection or an update of the site, the same thing sent again goes by the same name: the server does it once and gives the answer it had (once.js)
+  const unheard = new Map();
+  const post = async (path, body, how) => {
+    const words = JSON.stringify(body || {}), what = path + ' ' + words, sent = unheard.get(what) || { name: [...crypto.getRandomValues(new Uint8Array(9))].map(b => b.toString(36).padStart(2, '0')).join(''), n: 0 };
+    sent.n++; unheard.delete(what); unheard.set(what, sent); if (unheard.size > 40) unheard.delete(unheard.keys().next().value);
+    const got = await fetch(path, { method: 'POST', headers: asked({ 'content-type': 'application/json', 'x-mench-once': sent.name + '.' + sent.n }), body: words, ...how }), r = await got.json();
+    unheard.delete(what); if (!got.headers.get('x-mench-still')) menuNums(); return r;
+  };
   /* What a member keeps for themselves (apps/5736774.keeps.js) is with them on every device. The page has it at once; the server is told a moment after the last
      change, or as the page is left. `say`: a choice that did not get there is told */
   const keeping = new Map();

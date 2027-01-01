@@ -14,6 +14,8 @@
 
      const did = await after('WhenAnIntentIsWritten', { site, me, done });      did.AskTheAIItNames: what the work gave back
 
+   What was written before, and is only given back to whoever sent it a second time (once.js), sets nothing off again: `done` says so (`again`).
+
    A work never undoes what was written: one that fails says so in the log, and the next is done. Whoever writes and sets nothing off (an import, an
    AI model's own answer, what a loop keeps) is named with the reason in apps/7931624.test.js, and no other place may write an intent without a word here.
 
@@ -31,7 +33,7 @@ module.exports = ({ q, made, works, error = line => console.error(line) }) => {
   });
   /** @param {string} what @param {Record<string, any>} x @returns {Promise<Record<string, any>>} */
   async function after(what, x) {
-    /** @type {Record<string, any>} */ const out = {}; let list;
+    /** @type {Record<string, any>} */ const out = {}; let list; if (x.done && x.done.again) return out;
     try { list = (await listed()).get(what.toLowerCase()) || []; } catch (e) { error('[sets off] ' + what + ': ' + String((e && /** @type {any} */ (e).message) || e).slice(0, 200)); return out; }
     for (const b of list) {
       const w = /** @type {any} */ (byBirth.get(b)); if (w.needs.some(k => x[k] === undefined || x[k] === null)) continue;

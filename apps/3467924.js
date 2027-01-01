@@ -387,6 +387,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     broughtBy, titleOf, twinOf, modelEntity } = require('./3900164.aimodels')({ q, log, home, pool, keys, freeHandle, readers, filesAmong, pub, versions, apps, writersOf, features, last, fields: (...a) => fields(...a), costNow, failedAt,
     tries, defaultSays, listedOn, retired, treeOf: (...a) => treeOf(...a), talk: { read: (...a) => talk.read(...a) } });
   // the models a maker lists, and the new ones among them (All Models)
+  const edits = require('./3467924.edits')({ q, pub, LIMITS, readers, apps: () => apps(), writersOf: (...a) => writersOf(...a), marks: () => marks(), keepOf: (...a) => keepOf(...a), half: async () => N((await bornAs('halfanswer') || {}).id) || 0, write: work => write(work) });
   const { arrange, newOnes, nameOf, listOf, settle, discover, marks } = require('./3895802.find')({ q, log, pub, retired, listedOn, apps, fields: (...a) => fields(...a), write, iconOf, twinAmong, PLAIN, tryIt, held, last });
 
   // What the intent shows, made into what this AI can take: photos as bytes (made smaller where they are too large, and
@@ -471,10 +472,12 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // Returns at once the handles that will answer.
   // The limits an answer must keep: every restriction on the intent that asked, written as the intent writes it. Null when one
   // of them cannot be written again, and then nothing is answered.
-  async function keepOf(intentId, m) {
+  // `me`: whoever asks, where that may be somebody else than its writer, who reads the answer too: named where the limits leave them out
+  async function keepOf(intentId, m, me) {
     const limits = await mench.links(q, { with: { 'u?': 'entity_in', 'p?': 'intent_out' }, intent_in: intentId, entity_type: LIMITS }, 'l.entity_type AS type, l.value, u.handle, p.hashtag', 'l.id');
     const keep = limits.map(l => { const mark = m.mark(N(l.type)), name = l.handle || l.hashtag; return mark && name && mark.endsWith(l.handle ? '@' : '#') ? mark + name + (l.value ? ' ' + String(l.value).replace(/\s+/g, ' ').slice(0, 400) : '') : null; });
     if (keep.includes(null) || (keep.length && !m.mark(GRANT))) return null;
+    const [p] = keep.length && me ? await mench.intents(q, { id: intentId }, 'entity_creator AS creator') : [], by = p && N(p.creator) !== N(me.id) ? (await readers.of({ id: N(intentId), creator: N(p.creator) }, me)).find(x => x.id === N(p.creator)) : null; if (by && !keep.includes(by.line)) keep.push(by.line);
     const stop = keep.length ? await spaces.stops(q, intentId) : ''; if (stop) keep.push(stop);      // a task of a space answered: the answer goes no further than the task
     return keep;
   }
@@ -484,7 +487,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // back as one. An intent that is gone is answered to whoever asked alone: they paid for it, and it is counted. So is one that was
   // given other readers meanwhile, where the model was told an intent one of them may not read (`told`; `past`: a batch says so itself).
   async function standsNow(p, me, m, { told = {}, past = false } = {}) {
-    const [row] = await mench.intents(q, { id: p.id }, 'hashtag'), alone = [m.mark(ID.INCLUDES_ANY) + me.handle], keep = row ? await keepOf(p.id, m) : alone;
+    const [row] = await mench.intents(q, { id: p.id }, 'hashtag'), alone = [m.mark(ID.INCLUDES_ANY) + me.handle], keep = row ? await keepOf(p.id, m, me) : alone;
     return { hashtag: row ? row.hashtag : '', keep: keep === null || past || (row && !(await allMay(p, told))) ? alone : keep };
   }
   /* May everybody who reads the answer to this intent read each of these: `asked`, what its writer put into the question themselves (the
@@ -534,8 +537,8 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     // a workflow made sets off none: two that answer each other would never end
     const flowApp = me.viaFlow ? null : all.find(a => a.flow), above0 = flowApp && (!only || only.intents.length) ? await flow.above(me, intent.id) : null, above = above0 && (!only || only.intents.includes(N(above0.id))) ? above0 : null;
     if (!refs.length && !above) return Object.assign([], toJob ? { toJob } : {});
-    const [p] = await mench.intents(q, { id: intent.id }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator');
-    if (!p || N(p.creator) !== me.id) return [];
+    const [p] = await mench.intents(q, { with: { c: 'version' }, id: intent.id }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator, c.entity_creator AS hand');
+    if (!p || (N(p.creator) !== me.id && !(only && N(p.hand) === me.id) && !opts.again && !opts.sure)) return [];      // whoever wrote it asks, and whoever may change it and added the AI model to it, each with their own key (asked again, it is the question it was: askAgain, askOnceMore)
     p.body = await openBody(p, me);                                                  // a limited intent (a message, say) is read only by those it is for
     if (p.body === null) return [];
     // which models: an app referenced by its own entity answers with the model the member chose; a model referenced by the
@@ -648,10 +651,17 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     // or picture beside it, is the same: one model that can run code, chosen as @Auto chooses.
     const auto = all.find(a => a.auto && refs.includes(a.id)) || (teamApp && !parts.length && !ready.length ? teamApp : undefined)
       || (boxApp && !ready.length && !makers.length && !teamApp && !(flowApp && (refs.includes(flowApp.id) || above)) ? boxApp : undefined);
+    // what an edit puts back and answered these very words before is not asked, and not paid, again (apps/3467924.edits.js)
+    const done = (only || opts.sure) && !opts.again && (ready.length || makers.length || auto || teamApp) ? await edits.answered(p, all) : [], said = (app, h) => done.some(d => d.app === app.id && (d.model === h.model || d.was === h.model || (want.get(app.id) || new Set()).has(LATEST)));
+    if (done.length) {
+      const again$ = [...ready.filter(r => !r.given && said(r.app, r.h)), ...makers.filter(k => done.some(d => d.app === k.app.id && d.kind === k.kind))], whole = auto && !ready.length && done.some(d => d.whole) ? auto : null;
+      for (const r of again$) { const list = r.kind ? makers : ready; list.splice(list.indexOf(r), 1); } for (const a of new Set([...again$.map(r => r.agent || r.app), ...(whole ? [whole] : [])])) unasked.push({ handle: a.handle, why: Sx('SayItAnsweredTheseVeryWordsAlreadyChangeThemAnd3s8m', "it answered these very words already. Change them, and it is asked again") });
+      if (whole) return out0([]);
+    }
     if (ready.length > 1 || (auto && ready.length)) for (const r of ready) r.direct = false;      // apps asked together are each asked for their own answer: none of them is stood in for
     if (!ready.length && !makers.length && !auto && !(teamApp && parts.length) && !(flowApp && (refs.includes(flowApp.id) || above))) return out0([]);
     // the limits the answer must keep: every restriction on the intent that asked, written as the intent writes it
-    const m = await marks(), keep = await keepOf(p.id, m);
+    const m = await marks(), keep = await keepOf(p.id, m, me);
     if (keep === null) {     // a limit this code cannot write again is not dropped: nothing is answered rather than more than the intent allows
       for (const r of [...ready, ...makers, ...(auto ? [{ app: auto }] : [])]) last.set(me.id + ':' + r.app.id, { ok: false, at: Date.now(), error: Sx('SayThisIntentCarriesALimitAnAnswerCouldNotKeepS4i4m', "This {intent} carries a limit an answer could not keep, so nothing was asked") });
       return [];
@@ -716,7 +726,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const may = opts.again && !opts.hand ? () => true : turnOf(me);        // this intent's turn among its writer's questions of the hour: one, whatever it sets off (asked again after a restart, it is the question it was)
     let tree = null;
     const shape = async () => {
-      const them = await readers.everyone({ id: p.id }); tree = await treeOf(me, p, them);
+      const them = await readers.everyone({ id: p.id, also: [me.id] }); tree = await treeOf(me, p, them);
       const names = await pub.lookup(q, [p.body], []), files = [...(await filesOf(p.id)).slice(0, 12), ...tree.files];
       const over = await talkOver(me, p, them), heard = talks.fit(over.intents);
       const through = acts && !me.viaKey && !me.viaLoop ? (await acts.named(me, p.id).catch(() => [])).length > 0 : false;
@@ -1137,7 +1147,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const all = [p];      // with every idea written with it: what it leads to, by the same model, written after the question and before the answer
     for (const x of all) for (const k of await mench.links(q, { with: { p: 'intent_out' }, intent_in: x.id, entity_type: NEXT, entity_in: mench.NONE, entity_out: mench.NONE, 'p.body': mench.SOME, 'p.entity_creator': p.creator, 'p.id': { under: p.id }, if: 'p.id > :asked', given: { asked } }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator, p.version')) if (!all.some(y => N(y.id) === N(k.id))) all.push(k);
     if (keep) {
-      const now = asked ? await keepOf(asked, m) : null, grant = m.mark(GRANT), alone = m.mark(ID.INCLUDES_ANY) + me.handle; if (!now) throw none();
+      const now = asked ? await keepOf(asked, m, me) : null, grant = m.mark(GRANT), alone = m.mark(ID.INCLUDES_ANY) + me.handle; if (!now) throw none();
       const said = l => (l.trim() === alone ? now : !now.length && l.startsWith(grant) && ['asked', 'shared', 'paid'].includes(SAID.of(l.trim().split(/ +/).slice(1).join(' '))) ? [m.mark(AI_LINKS[0]) + l.slice(grant.length)] : l.startsWith('@' + half.handle + ' ') ? ['@' + cut.handle + ' ' + Sx('SayItBrokeOffBeforeItsEndThisIsAsFarAsItGoes8hls', "it broke off before its end: this is as far as it goes")] : [l]);
       const words = []; for (const x of all) { const body = await openBody(x, me); if (body === null || body === undefined) throw none(); words.push(pub.named(String(body), await pub.lookup(q, [String(body)], [])).split('\n').flatMap(said).join('\n')); }
       await write(async run => { for (const [i, x] of all.entries()) await pub.writeOne(run, { site, me: { id: me.id, admin: true }, text: words[i], edit: x.id, trusted: true }); });
@@ -1185,9 +1195,10 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   async function askOnceMore(site, me, tag, sure) {      // sure: yes or no to what waits for one
     if (!me || !me.id || me.viaKey || me.viaLoop) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     const [p] = await mench.intents(q, { named: String(tag || '').replace(/^#/, '') }, 'id, hashtag, entity_creator AS creator');
-    if (!p || N(p.creator) !== me.id) throw new Say(Sx('SayOnlyWhoWroteAnIntentAsksItsAIModelsAgain3yt0', "Only who wrote {an intent} asks its {AI models} again"));
+    const list = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed], asked = p && N(p.creator) !== me.id && list ? (await mench.links(q, { entity_type: LISTED, entity_out: list, entity_in: me.id, intent_out: p.id }, '1', '', 1)).length : 0;      // (or asked them on somebody else's, which they may change)
+    if (!p || (N(p.creator) !== me.id && !asked)) throw new Say(Sx('SayOnlyWhoWroteAnIntentAsksItsAIModelsAgain3yt0', "Only who wrote {an intent} asks its {AI models} again"));
     if (sure !== undefined) {
-      const list = (await idsOf(q, [harness.BORN.failed]))[harness.BORN.failed], rows = list ? await mench.links(q, { entity_type: LISTED, entity_out: list, entity_in: me.id, intent_out: p.id, if: harness.WHY.at('l.value', WAITS) }, 'id') : [];
+      const rows = list ? await mench.links(q, { entity_type: LISTED, entity_out: list, entity_in: me.id, intent_out: p.id, if: harness.WHY.at('l.value', WAITS) }, 'id') : [];
       for (const r of rows) await mench.takeBack(q, site.id, me.id, r.id);
       const out = sure === true && rows.length ? await wake(site, me, { id: N(p.id), hashtag: p.hashtag }, { sure: true }) : []; return { ok: true, asks: [...out], held: out.held || [], stopped: out.stopped || undefined };
     }
@@ -1228,9 +1239,9 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     UNION SELECT x::bigint FROM mench.active_links l CROSS JOIN LATERAL regexp_split_to_table(btrim(l.value), ' +') AS x WHERE l.intent_in = $1 AND l.entity_in = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL AND l.value ~ '^[0-9 ]*[0-9][0-9 ]*$'`, [id, N(of)])).map(r => N(r.id));
   const numbersOf = ids => [...new Set(ids.map(N))].filter(Boolean).slice(-40).map(id => ' ' + id).join('');
   async function answerNow(site, me, p, app, h, { m, keep, tree: read = null, via = {} }, air) {
-    let limited = keep.length > 0; const them = await readers.everyone({ id: p.id }), kinds = await kindsNow();      // everybody who reads the answer: what it is told, each of them may read
+    let limited = keep.length > 0; const them = await readers.everyone({ id: p.id, also: [me.id] }), kinds = await kindsNow();      // everybody who reads the answer: what it is told, each of them may read
     // whoever's key pays reads it as well: that counts for what is told beside the question. `spoken`: what of either kind was told, asked about once more as the answer is written (allMay)
-    const payer = payerOf(me, h), besides = payer === me.id ? them : await readers.everyone({ id: p.id, also: [payer] }), spoken = { asked: [], beside: [], pays: payer };
+    const payer = payerOf(me, h), besides = payer === me.id ? them : await readers.everyone({ id: p.id, also: [me.id, payer] }), spoken = { asked: [], beside: [], pays: payer };
     // the question: the intent as its reader sees it, the intents it answers (oldest first), what it shows, and what on Mench bears on it
     const names = await pub.lookup(q, [p.body], []), say = body => pub.named(String(body || ''), names).trim();
     const talk = await talkOver(me, p, them), heard = await talkTold(app, talk), threadIds = new Set([N(p.id), ...talk.ids]);      // the conversation the intent is a reply in, from its first intent on (apps/7723776.conversation.js)
@@ -1870,9 +1881,9 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     if (got.pending) return Date.now() - run.since > 26 * 3600000 ? drop('late') : '';
     if (got.error) return drop('failed');
     const [p] = await mench.intents(q, { id: run.intent }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator, p.version');
-    if (!p || N(p.creator) !== me.id) return drop('failed');                            // the intent is gone: nothing to answer
+    if (!p) return drop('failed');                            // the intent is gone: nothing to answer
     p.body = await openBody(p, me);
-    const m = await marks(), keep = p.body === null ? null : await keepOf(p.id, m);
+    const m = await marks(), keep = p.body === null ? null : await keepOf(p.id, m, me);
     if (keep === null) return drop('failed');
     if (!(await take())) return '';                                                    // another server took it up a moment ago
     const share = (await batchOf()).get(app.id) || 1;
@@ -1881,7 +1892,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   }
   // which of these intents are answers an AI wrote for this member (apps/7723776.js, apps/7694844.js)
   async function answeredFor(me, ids) { return new Set(ids.length ? (await mench.links(q, { intent_in: ids, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, value: ASKS() }, 'DISTINCT l.intent_in')).map(r => N(r.intent_in)) : []); }
-  return { notebooks: agents, lately, tagDraft, previewDraft, agents, agentDoer, quietOfAnswers, defaultOf: me => features.defaultOf(me), readAs, pathUp,
+  return { notebooks: agents, follow: edits.follow, lately, tagDraft, previewDraft, agents, agentDoer, quietOfAnswers, defaultOf: me => features.defaultOf(me), readAs, pathUp,
     // a member's guardrails, for what an app outside Mench is given (apps/7694841.js): what is never told, and what is masked
     guardFor: async me => { const g = await guardOf(me, []); return { never: g.set.never.length ? t => !!guardRules.holds(t, g.set.never) : null, mask: t => g.mask.out(String(t || '')) }; },
     depthOf: async me => (await harnessOf(me)).depth,        // how far what an intent of theirs references is followed (@ContextDepth; apps/7723776.context.js)

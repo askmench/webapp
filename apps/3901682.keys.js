@@ -7,7 +7,7 @@ const crypto = require('crypto'), http = require('http');
 const { REPLY, NEXT } = require('../ids');
 const applayer = require('./6287.layer'), born = require('../born'), listOrder = require('../listorder'),
   mcp = require('./7694841.mcp'), oauth = require('./7694841.oauth'), pub = require('../publish'), theKey = require('./3901691'), zones = require('../zones'),
-  agentsOf = require('./3467947'), apiv1 = require('./3901682');
+  agentsOf = require('./3467947'), apiv1 = require('./3901682'), once = require('../once');
 const Sx = require('../say');
 
 const MAY = require('../numbers')({ name: 'CharactersInAName', keys: 'KeysAMemberHolds', open: 'QuestionsAMinuteWithoutAKey', key: 'QuestionsAMinuteWithAKey' });
@@ -144,7 +144,7 @@ module.exports = ({ ADMINS, byWhom, HOME, LEGEND, LIMITS, OPEN, PLATFORM, ai, ca
     replyMark: async () => { const mark = String((((await legend()).words.publicreply) || {}).cover || '').trim(); return /^[+\-!?:;.,|=_~^*]#$/.test(mark) ? mark : '+#'; },
     inner: (method, path, data) => inner(req, me, method, path, data) });
   async function gateway(req, res, u, site) {
-    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS', 'access-control-max-age': '86400' };
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, x-mench-once', 'access-control-allow-methods': 'GET, POST, PATCH, PUT, DELETE, OPTIONS', 'access-control-max-age': '86400' };
     const send = (code, body, more) => { const buf = Buffer.from(JSON.stringify(body, null, 2) + '\n'); res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-powered-by': PLATFORM, 'content-length': buf.length, ...cors, ...(more || {}) }); res.end(buf); };
     if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
     if (!pool || !state.mench) { req.resume(); return send(503, { error: Sx('SayMenchIsNotReadyYetTryAgainInAMoment7frg', "{Mench} is not ready yet. Try again in a moment") }); }
@@ -173,7 +173,7 @@ module.exports = ({ ADMINS, byWhom, HOME, LEGEND, LIMITS, OPEN, PLATFORM, ai, ca
       if (!body || typeof body !== 'object' || Array.isArray(body)) return send(400, { error: Sx('SaySendAJSONObject358b', "Send a JSON object") });
     } else req.resume();
     try {
-      const out = await apiRun(req, site, me, e, { method: req.method, params: found.params, query: u.searchParams, body });
+      const run = () => apiRun(req, site, me, e, { method: req.method, params: found.params, query: u.searchParams, body }), out = await (req.method === 'GET' || !me ? run() : once(me.id, req.headers['x-mench-once'], run));      // (sent again because no answer came: done once, once.js)
       if (req.method !== 'GET') console.log('[api] member ' + me.id + ' ' + req.method + ' ' + apiv1.BASE + e.path);
       return send(e.status && req.method !== 'DELETE' ? e.status : 200, out);
     } catch (err) {
