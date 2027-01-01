@@ -6,7 +6,8 @@
 
      asked       by themselves, signed in on the site: a link from @AsksToBeErased to them whose value is the day they asked. Nothing is done before whoever may take
                  the key action @MayEraseEntities confirmed it. They are told by email (@EmailWhoMayErase, apps/7931624.js), again each week it waits, and in Messages. They
-                 confirm it in the window that shows what goes and what stays. Nobody can say no to it
+                 confirm it in the window that shows what goes and what stays. Nobody can say no to it, and where nobody confirms it, it is given a day by itself, so late that it is
+                 done DaysErasingMayTake after the asking
      given a day by that yes, or as whoever may do it erases somebody who wrote to us. It is one link, from @ToBeErased to them, whose value is the day, DaysUntilErased
                  ahead, and the spaces that lose something by it. Where it waited long for its yes the day is sooner: it is done DaysErasingMayTake after it was asked for,
                  at the latest. Until the day, asked for or given, it is taken back with one press: what they asked for themselves by them alone, since anybody else would refuse it by that. Their email address is told at once, of both, so whoever sits down at
@@ -157,8 +158,8 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, mayEr
   async function emailWhoMay({ site, id, handle, day }) {
     const last = new Date(Date.parse(day) + MAY.most * DAY).toISOString().slice(0, 10);
     await Promise.all((await mayErase()).filter(w => N(w) !== N(id)).map(w => say(N(w), { site, subject: Sx('SayAsksToBeErasedFrom1jh0', "@{} asks to be erased from {}", handle, site.name), text: [
-      Sx('SayTheyAskedOnNothingIsErasedBeforeYouOrSomebod2w6x', "They asked on {}. Nothing is erased before you, or somebody else who may, confirms it. Nobody can refuse it.", day), Sx('SayPressEraseInTheMenuOfTheirPageToSeeWhatGoesA1b4o', "Press {Erase} in the menu of their page to see what goes and what stays, and to confirm it: {}", 'https://' + site.host + '/@' + handle),
-      Sx('SayOnceYouConfirmItItIsDoneWithinDaysOfTheirAsk9uev', "Once you confirm it, it is done within {} days of their asking, so by {} at the latest.", MAY.most, last)].join('\n\n') })));
+      Sx('SayTheyAskedOnYouConfirmItOrSomebodyElseWhoMayN0rzc', "They asked on {}. You confirm it, or somebody else who may. Nobody can refuse it, and if nobody confirms it, it goes ahead by itself.", day), Sx('SayPressEraseInTheMenuOfTheirPageToSeeWhatGoesA1b4o', "Press {Erase} in the menu of their page to see what goes and what stays, and to confirm it: {}", 'https://' + site.host + '/@' + handle),
+      Sx('SayItIsDoneWithinDaysOfTheirAskingSoByAtTheLate8f2h', "It is done within {} days of their asking, so by {} at the latest.", MAY.most, last)].join('\n\n') })));
   }
   const dayOf = async (ahead = 0) => zones.dayIn((await zones.now(q)).site, now() + ahead * DAY), shell = id => 'Erased' + id;
 
@@ -186,19 +187,24 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, mayEr
       const day = await dayOf();
       await write(async run => { await twice(run, [at.tobeerased, at.askstobeerased]); await often(run, at.askstobeerased, id); await mench.write(run, site.id, me.id, INCLUDE, { entity_in: at.askstobeerased, entity_out: id, value: day }); });
       moved(); log('[erase] member ' + me.id + ' asked to be erased, and waits for a yes');
-      await say(id, { site, subject: Sx('SayYouAskedToBeErasedFrom03f8', "You asked to be erased from {}", site.name), text: [Sx('SayAnAdministratorHasToConfirmItFirstAndCannotR1lep', "{An administrator} has to confirm it first, and cannot refuse it. Then you are told the day it is done, which is {} days after you asked at the latest: who you are here, what you wrote and the files you sent are blanked then, and cannot be brought back.", MAY.most), TAKE_BACK(site, u), NOT_YOU()].join('\n\n') });
+      await say(id, { site, subject: Sx('SayYouAskedToBeErasedFrom03f8', "You asked to be erased from {}", site.name), text: [Sx('SayAnAdministratorConfirmsItFirstAndCannotRefus1ah0', "{An administrator} confirms it first, and cannot refuse it. If nobody does, it goes ahead by itself. You are told the day it is done, which is {} days after you asked at the latest: who you are here, what you wrote and the files you sent are blanked then, and cannot be brought back.", MAY.most), TAKE_BACK(site, u), NOT_YOU()].join('\n\n') });
       await after('WhenErasingWaitsForAYes', { waits: { site, id, handle: u.handle, day } });
       return { ok: true, waits: true };
     }
-    const day = await dayOf(await ahead(await waiting(id))), list = await losses(x);
-    await write(async run => {
-      await twice(run, [at.tobeerased]); await often(run, at.tobeerased, id); const w = await waiting(id, run);
-      await mench.write(run, site.id, me.id, INCLUDE, { entity_in: at.tobeerased, entity_out: id, value: [day, ...list.map(s => '@' + s.id)].join(' '), replaces: w && w.link }); await over(run, site, me, id);      // (a yes takes the place of what was asked for)
-    });
-    moved(); log('[erase] member ' + me.id + ' said that ' + (own ? 'they' : 'entity ' + id) + ' be erased on ' + day);
-    await say(id, { site, subject: Sx('SayYouWillBeErasedFromOn8pef', "You will be erased from {} on {}", site.name, day), text: [Sx('SayMenchWasAskedToEraseYouItWillBeDoneOnWhoYouA3cxa', "{Mench} was asked to erase you. It will be done on {}: who you are here, what you wrote and the files you sent are blanked, and cannot be brought back.", day), TAKE_BACK(site, u), NOT_YOU()].join('\n\n') });
-    await after('WhenSomebodyAsksToBeErased', { erasing: { site, u, day, list, but: [...x.ids, N(me.id)] } });
+    const day = await give(site, me, u, x, async run => { await twice(run, [at.tobeerased]); await often(run, at.tobeerased, id); });
     return { ok: true, day };
+  }
+  // A day is set, and everybody whom it touches is told. `by`: whoever confirmed it, or they themselves, who asked, where nobody did. `first`: what has to hold still as it is written
+  async function give(site, by, u, x, first) {
+    const id = N(u.id), at = await born.idsOf(q, NAMES), day = await dayOf(await ahead(await waiting(id))), list = await losses(x);
+    await write(async run => {
+      await first(run); const w = await waiting(id, run);
+      await mench.write(run, site.id, by.id, INCLUDE, { entity_in: at.tobeerased, entity_out: id, value: [day, ...list.map(s => '@' + s.id)].join(' '), replaces: w && w.link }); await over(run, site, by, id);      // (it takes the place of what was asked for)
+    });
+    moved(); log('[erase] member ' + by.id + ' said that ' + (N(by.id) === id ? 'they' : 'entity ' + id) + ' be erased on ' + day);
+    await say(id, { site, subject: Sx('SayYouWillBeErasedFromOn8pef', "You will be erased from {} on {}", site.name, day), text: [Sx('SayMenchWasAskedToEraseYouItWillBeDoneOnWhoYouA3cxa', "{Mench} was asked to erase you. It will be done on {}: who you are here, what you wrote and the files you sent are blanked, and cannot be brought back.", day), TAKE_BACK(site, u), NOT_YOU()].join('\n\n') });
+    await after('WhenSomebodyAsksToBeErased', { erasing: { site, u, day, list, but: [...x.ids, N(by.id)] } });
+    return day;
   }
   /** Taken back, before a yes or before its day: what they asked for themselves by them alone. body: { entity } */
   async function back(site, me, body) {
@@ -278,17 +284,24 @@ module.exports = ({ pool, q, home, sites, session, admins, powered, holds, mayEr
     if (!list) return false; const [had] = await mench.links(run, { entity_in: list, entity_out: who, entity_type: INCLUDE, alone: true }, 'l.id, l.value', 'l.id + 0 DESC', 1); if (had && String(had.value) === today) return false;
     await mench.write(run, home, home, INCLUDE, { entity_in: list, entity_out: who, value: today, replaces: had ? N(had.id) : undefined }); return true;
   }
-  // Whoever asked and waits for a yes: those who may say it are written to again each week, so that nobody is forgotten
-  async function remind(at, today) {
+  // Nobody confirmed it in time: it is given its day by itself. (A Say: another server gave it one in the same moment, or they took it back)
+  async function byItself(site, { who, handle }) {
+    const id = N(who), u = { id, handle }, x = await plan(id), why = inTheWay(u, x); if (why.length) throw new Error('entity ' + id + ' cannot be given a day yet. ' + why.join(' '));
+    await give(site, u, u, x, async run => { if (!await waiting(id, run)) throw new Say('given'); });
+  }
+  // Whoever asked and waits for it to be confirmed: those who may are written to again each week, so that nobody is forgotten. Where nobody did until DaysUntilErased are left, it is given its day by itself
+  async function remind(at, today, failed) {
     const [site] = await sites();
     for (const r of at.askstobeerased ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: at.askstobeerased, entity_type: INCLUDE, alone: true }, 'l.id, l.value, u.id AS who, u.handle', 'l.id') : []) {
-      const day = String(r.value).slice(0, 10), n = await since(day); if (!n || n % 7 || !(await write(run => firstToday(run, at.erasingremindedon, N(r.who), today)))) continue;
+      const day = String(r.value).slice(0, 10), n = await since(day);
+      if (n >= Math.max(1, MAY.most - MAY.wait)) try { await byItself(site, r); continue; } catch (e) { if (e instanceof Say) continue; failed.push(String((e && e.message) || e)); }
+      if (!n || n % 7 || !(await write(run => firstToday(run, at.erasingremindedon, N(r.who), today)))) continue;
       await after('WhenErasingWaitsForAYes', { waits: { site, id: N(r.who), handle: r.handle, day } });
     }
   }
   /** The job's turn: whoever's day has come */
   async function due() {
-    const at = await born.idsOf(q, NAMES), today = await dayOf(), failed = []; let done = 0; if (!at.tobeerased) return ''; await remind(at, today);
+    const at = await born.idsOf(q, NAMES), today = await dayOf(), failed = []; let done = 0; if (!at.tobeerased) return ''; await remind(at, today, failed);
     const rows = await mench.links(q, { entity_in: at.tobeerased, entity_out: mench.SOME, entity_type: INCLUDE, alone: true }, 'l.id, l.entity_out, l.value, l.entity_creator AS creator', 'l.id');
     for (const r of rows.filter(r => /^\d{4}-\d{2}-\d{2}/.test(r.value || '') && String(r.value).slice(0, 10) <= today)) try { await erase(r); done++; } catch (e) { failed.push(String((e && e.message) || e)); }
     if (failed.length) throw new Error(failed.join(' '));
