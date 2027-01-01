@@ -9,7 +9,7 @@
      complained of
      a message that    @SentFromTemplate: at the template                                           by its lines (apps/3904406.tiewords.js). A template is an intent of its own, for whoever reads the messages, made once as many
      went out by itself                                                                             conversations as @ConversationsOfATemplate hold the same words
-     a skill of an app @WorksOn: for the kind of thing it works on, one of @PMSObjects              an AI model, by what the app calls it
+     a skill of an app @WorksOn: for the kind of thing it works on, of @PMSObjects or @KindsOfThings by the name of that kind, where it stands in what the app calls it, else an AI model
      a task            @IsAbout: for the home its words name. @CauseOfATask: at the message or the  by what the home is called, and by an AI model
                        review behind it, or for the stay it is of
      an AI's answer    @IsAbout: for what it is about. @DoneByATask: a step one leaves, at the task an AI model names it, and Mench holds an entity of that name (apps/7880057.js)
@@ -32,8 +32,8 @@ const sentAt = body => { const m = /\[[←→•]?\s*(\d{4}-\d\d-\d\d) (\d\d:\d\
 
 /* ai: asks an AI model; things: the entity a name is of; engine: what a connection brought in; portfolio, tasks: a member's homes and tasks; home(): the site itself; readable(id): SQL, whether that member may read the intent p; limits: the types of link that limit one */
 module.exports = ({ q, pool, born, ai, things, engine, portfolio, tasks, home, readable, limits, stopping = () => false, now = Date.now, log = () => {} }) => {
-  const idsOf = async () => { const at = await born.idsOf(q, ['WhatBelongsTogether', 'Loops', 'PMSObjects', 'Listings', 'Reads', 'Changes', 'Deletes', 'Decision', 'StepToTake', 'OpenQuestion', 'todo', 'MENCH', ...Object.values(LISTS)]), id = h => N(at[h.toLowerCase()]) || 0;
-    return { its: id('WhatBelongsTogether'), app: id('Loops'), kinds: id('PMSObjects'), homes: id('Listings'), does$: ['Reads', 'Changes', 'Deletes'].map(id).filter(Boolean), steps: ['Decision', 'StepToTake', 'OpenQuestion'].map(id).filter(Boolean), todo: id('todo'), site: id('MENCH'), ...Object.fromEntries(Object.entries(LISTS).map(([k, h]) => [k, id(h)])) }; };
+  const idsOf = async () => { const at = await born.idsOf(q, ['WhatBelongsTogether', 'Loops', 'PMSObjects', 'KindsOfThings', 'AppThings', 'Listings', 'Reads', 'Changes', 'Deletes', 'Decision', 'StepToTake', 'OpenQuestion', 'todo', 'MENCH', ...Object.values(LISTS)]), id = h => N(at[h.toLowerCase()]) || 0;
+    return { its: id('WhatBelongsTogether'), app: id('Loops'), kinds: id('PMSObjects'), things: id('KindsOfThings'), other: id('AppThings'), homes: id('Listings'), does$: ['Reads', 'Changes', 'Deletes'].map(id).filter(Boolean), steps: ['Decision', 'StepToTake', 'OpenQuestion'].map(id).filter(Boolean), todo: id('todo'), site: id('MENCH'), ...Object.fromEntries(Object.entries(LISTS).map(([k, h]) => [k, id(h)])) }; };
   const over = c => !!c.why || stopping() || now() > c.until, lacks = (p, list) => `NOT EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = ${p}.id AND ${onList('w', list)})`, bare = l => `${l}.entity_out IS NULL AND ${l}.intent_out IS NULL`;
   /** Each of a list, so many at a time, until the run is over */
   const each = async (c, list, work) => { const left = [...list]; await Promise.all(Array.from({ length: TIES.once }, async () => { while (left.length && !over(c)) await work(left.shift()); })); };
@@ -49,7 +49,7 @@ module.exports = ({ q, pool, born, ai, things, engine, portfolio, tasks, home, r
   async function put(c, by, rows, says = r => r.entity_in || r.intent_out) {
     let n = 0; for (let i = 0; i < rows.length; i += AT_ONCE) await together(pool, async run => {
       const some = rows.slice(i, i + AT_ONCE), key = l => [l.entity_out, l.intent_in, l.entity_in || '', l.intent_out || ''].join(), had = new Set((await mench.links(run, { entity_type: LISTED, entity_out: [...new Set(some.map(r => r.entity_out))], intent_in: some.map(r => r.intent_in) }, 'entity_out, intent_in, entity_in, intent_out')).map(key));
-      const fresh = some.filter(r => !had.has(key(r)) && had.add(key(r))); await mench.writeAll(run, c.site.id, by, fresh.map(r => ({ type: LISTED, ...r }))); n += fresh.filter(says).length; });
+      const fresh = some.filter(r => r.replaces || (!had.has(key(r)) && had.add(key(r)))); await mench.writeAll(run, c.site.id, by, fresh.map(r => ({ type: LISTED, ...r }))); n += fresh.filter(says).length; });
     return n;
   }
 
@@ -112,15 +112,20 @@ module.exports = ({ q, pool, born, ai, things, engine, portfolio, tasks, home, r
   }
 
   /* ---------- what each skill of an app works on ---------- */
+  /** The kinds of things it can be: what connections bring in, but for the one that holds whatever is none of the others, and what else apps have (@KindsOfThings). Each with what its description says it covers */
+  const kindsOf = async c => (await Promise.all([c.k.kinds, c.k.things].map(id => entities.under(q, id)))).flat().filter(k => k.id !== c.k.other).map(k => ({ id: k.id, name: k.name, about: line(String(k.about || '').split(/(?<=\.)\s/)[0], 140) }));
   async function skills(c) {
-    const list = c.k.works, kinds = (await entities.under(q, c.k.kinds)).map(k => ({ id: k.id, name: k.name })), known = new Map(); let n = 0, after = 0, seen = 0; if (!kinds.length || !c.k.does$.length) return 0;
-    const says = { kinds: kinds.map((k, i) => (i + 1) + ': ' + k.name).join('\n') };
+    const list = c.k.works, kinds = await kindsOf(c), known = new Map(); let n = 0, after = 0, seen = 0; if (!kinds.length || !c.k.does$.length) return 0;
+    // what was of no kind is looked at once more where a kind is newer than that: it may be of this one
+    const newest = Math.max(...kinds.map(k => k.id)), stands = (l, at) => `${onList(l, '$1')} AND (${l}.entity_in IS NOT NULL OR ${l}.id > ${at})`, named = W.naming(kinds.map(k => k.name)), says = { kinds: kinds.map((k, i) => (i + 1) + ': ' + k.name + (k.about ? ': ' + k.about : '')).join('\n') };
     while (!over(c) && seen < c.most) {
-      const rows = (await q(`SELECT p.id, p.body FROM mench.active_intents p WHERE p.id > $1 AND p.entity_creator = $2 AND EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_in = p.id AND r.entity_in = ANY($3::bigint[]) AND r.entity_type = ${MENTION} AND ${bare('r')}) AND ${lacks('p', '$4')} ORDER BY p.id LIMIT $5`, [after, c.k.site, c.k.does$, list, Math.min(4000, c.most - seen)])).map(r => ({ id: N(r.id), title: line(titleOf(r.body), 90) })); if (!rows.length) break; after = rows[rows.length - 1].id; seen += rows.length;
+      const rows = (await q(`SELECT p.id, p.body, (SELECT w.id FROM mench.active_links w WHERE w.intent_in = p.id AND ${onList('w', '$1')} LIMIT 1) AS was FROM mench.active_intents p WHERE p.id > $2 AND p.entity_creator = $3 AND EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_in = p.id AND r.entity_in = ANY($4::bigint[]) AND r.entity_type = ${MENTION} AND ${bare('r')})
+        AND NOT EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = p.id AND ${stands('w', '$5')}) ORDER BY p.id LIMIT $6`, [list, after, c.k.site, c.k.does$, newest, Math.min(4000, c.most - seen)])).map(r => ({ id: N(r.id), title: line(titleOf(r.body), 90), was: N(r.was) || undefined })); if (!rows.length) break; after = rows[rows.length - 1].id; seen += rows.length;
       const by = new Map(); for (const r of rows) { const l = by.get(r.title.toLowerCase()); if (l) l.push(r); else by.set(r.title.toLowerCase(), [r]); }
-      const write = async (who, pairs) => { n += await put(c, who, pairs.flatMap(([t, k]) => by.get(t).map(r => ({ entity_out: list, intent_in: r.id, entity_in: k ? kinds[k - 1].id : undefined })))); };
-      // one that goes by the name of another works on the same: what stands there already is asked of nobody
-      for (const r of await q(`SELECT DISTINCT ON (t.title) t.title, t.kind FROM (SELECT lower(left(btrim(split_part(p.body, E'\\n', 1)), 90)) AS title, l.entity_in AS kind FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in WHERE ${onList('l', '$1')} AND p.entity_creator = $2) t WHERE t.title = ANY($3::text[])`, [list, c.k.site, [...by.keys()].filter(t => !known.has(t))])) known.set(r.title, r.kind ? kinds.findIndex(k => k.id === N(r.kind)) + 1 : 0);
+      const write = async (who, pairs) => { n += await put(c, who, pairs.flatMap(([t, k]) => by.get(t).map(r => ({ entity_out: list, intent_in: r.id, entity_in: k ? kinds[k - 1].id : undefined, replaces: r.was })))); };
+      // one whose name holds the name of one kind alone is of that kind: "List contacts". And one that goes by the name of another works on the same: what stands there already is asked of nobody
+      for (const [t, all] of by) if (!known.has(t)) { const k = named(all[0].title); if (k) known.set(t, k); }
+      for (const r of await q(`SELECT DISTINCT ON (t.title) t.title, t.kind FROM (SELECT lower(left(btrim(split_part(p.body, E'\\n', 1)), 90)) AS title, l.entity_in AS kind FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in WHERE ${stands('l', '$2')} AND p.entity_creator = $3) t WHERE t.title = ANY($4::text[])`, [list, newest, c.k.site, [...by.keys()].filter(t => !known.has(t))])) known.set(r.title, r.kind ? kinds.findIndex(k => k.id === N(r.kind)) + 1 : 0);
       const met = [...by.keys()].filter(t => known.has(t)); if (met.length) await write(c.k.app, met.map(t => [t, known.get(t)]));
       await each(c, W.parts([...by.keys()].filter(t => !known.has(t)), t => t.length + 6, { chars: TIES.chars, most: TIES.names }), async some => {
         const got = await ask(c, 'SayWhatEachSkillWorksOn', some.map((t, i) => (i + 1) + ': ' + t).join('\n'), says); if (!got) return;

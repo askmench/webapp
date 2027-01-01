@@ -1,6 +1,6 @@
 'use strict';
 // App 3904406 on mench.com: Loops. What belongs together tied by links: by hand, and on a Mench of its own (MENCH_TEST_PG).  What Mench is, in full: https://mench.com/about
-const assert = require('assert'), fs = require('fs'), path = require('path'), ID = require('../ids'), make = require('./3904406.ties'), W = require('./3904406.tiewords');
+const assert = require('assert'), { forget } = require('../memory'), fs = require('fs'), path = require('path'), ID = require('../ids'), make = require('./3904406.ties'), W = require('./3904406.tiewords');
 require('../skills').stub();                                   // what a model is told is on Mench: here each skill stands in as the bare list of what it holds
 let n = 0; const is = (a, b, why) => { assert.deepStrictEqual(a, b, why); n++; };
 
@@ -9,6 +9,7 @@ is(W.open('You may come, we’d love it\nFrom May 3 or Sunday on, Jul 5', new Se
 is([W.common([['conversation', 'with', 'ana'], ['conversation', 'with', 'bo'], ['conversation', 'with', 'cy'], ['conversation', 'ana']].map(x => new Set(x))), W.start('Thank you for choosing us, and welcome', 30), W.start('Thank you', 30)], [['conversation', 'with'], 'Thank you for choosing us…', 'Thank you']);
 is(W.open('Hi Ana,\n\nYour stay from Jul 3 to Jul 5, 2026 is confirmed 🎉\nOpen https://a.example/x now\nAsk bo@b.example, or Bo', W.wordsOf(['Ana Lee', 'Bo'])), ['Hi …', 'Your stay from … to … is confirmed 🎉', 'Open … now', 'Ask …, or …']);
 const SAYS = [who => 'Hi ' + who + ',\nHere is your check-in instructions including unit access codes:\nUnit ' + who.length + '\nWe look forward to hosting you', who => 'Dear ' + who + ' your registration is required\nPlease send us a copy of your identification\nWe look forward to hosting you'], WHO = ['Ana', 'Ben', 'Cleo', 'Dora', 'Emil', 'Fay'], lines = (words, who) => W.open(words, W.wordsOf([who])).filter(l => W.letters(l) >= 12);
+is(['List contacts', 'Create a customer', 'getInvoiceById', 'Update a phone number', 'Send an invoice to a contact', 'Ping', 'Get stories'].map(W.naming(['Contacts and Customers', 'Invoices', 'Phone Numbers', 'Numbers', 'Articles & Stories'])), [1, 1, 2, 3, 0, 0, 5], 'the name of one kind alone says it');
 { const items = WHO.flatMap((who, i) => SAYS.map((s, j) => ({ id: i * 10 + j, talk: i, lines: lines(s(who), who) }))), odd = { id: 99, talk: 9, lines: ['See you at the lake house tomorrow morning'] }, got = W.gathered([...items, odd], { least: 5, alike: 0.6 });
   is(got.map(g => [g.id, g.of]), [[0, [0, 10, 20, 30, 40, 50]], [0, [1, 11, 21, 31, 41, 51]]], 'two templates, though both end alike; what was said once is none');
   is(W.gathered(items.slice(0, 4), { least: 5, alike: 0.6 }).length, 0, 'and none before enough conversations hold it'); is(W.gathered(items.slice(0, 2), { least: 5, alike: 0.6 }, [{ id: 7, lines: lines(SAYS[0]('Ana'), 'Ana') }]).map(g => [g.id, g.of]), [[7, [0]]], 'but one that is known is known at once'); }
@@ -30,7 +31,7 @@ async function whole(url) {
     await E('TextAnswer', ID.TEXT); await q(`SELECT setval(pg_get_serial_sequence('mench.interactions', 'id'), (SELECT max(id) FROM mench.interactions))`);
     for (const h of ['MENCH', 'WhatBelongsTogether', 'Loops', 'PMSObjects', 'Listings', 'Reads', 'Changes', 'Deletes', 'Decision', 'StepToTake', 'OpenQuestion', 'todo', ...Object.values(make.LISTS), 'MessagesSentFromIt', 'AskedAgainAs', 'Invoices', 'Contacts', 'Conversations', 'Dirty', 'Conn', 'Model', 'Ann', 'Bo', 'Guest', 'Stay', 'Later', 'Loft', 'Flat', 'Vancouver']) await E(h);
     for (const h of ['Encyclopedia', 'Cities', 'Tax']) await E(h); await under('Encyclopedia', 'Cities'); await under('Cities', 'Vancouver'); if (!(await q('SELECT 1 FROM mench.active_entities WHERE id = $1', [ID.DATA_TEXT])).length) await q('SELECT mench.append(12274, 12274, 12274, p_id => $2, p_value => $1)', ['@DataText\n\nText', ID.DATA_TEXT]); await under(ID.DATA_TEXT, 'Tax');
-    await under('PMSObjects', 'Invoices', 1); await under('PMSObjects', 'Contacts', 2); await under('SentFromTemplate', 'MessagesSentFromIt'); await under('SameQuestion', 'AskedAgainAs');
+    await under('PMSObjects', 'Invoices', 1); await under('PMSObjects', 'Contacts', 2); for (const h of ['KindsOfThings', 'AppThings', 'Projects']) await E(h); await under('PMSObjects', 'AppThings', 3); await under('KindsOfThings', 'Projects', 1); await under('SentFromTemplate', 'MessagesSentFromIt'); await under('SameQuestion', 'AskedAgainAs');
     const site = { id: 12274, handle: 'Site' }, ann = { id: H.Ann, handle: 'Ann' }, bo = { id: H.Bo, handle: 'Bo' }, names = Object.fromEntries(Object.entries(H).map(([h, id]) => [id, h])), P = {}, tags = {};
     const intent = async (by, tag, body, links = []) => { const id = P[tag] = await add(H[by], ID.INTENT, { v: '#' + tag + '\n' + body }); tags[id] = tag; for (const [type, c] of links) await add(H[by], type, { ...c, pi: id }); return id; }, names$ = e => [ID.MENTION, { ei: H[e] }], for$ = e => [ID.INCLUDES_ANY, { ei: H[e] }];
     // what one list holds: "intent for whom at intent by whom"
@@ -63,9 +64,10 @@ async function whole(url) {
 
     // what the skills of apps work on: the same name is asked about once
     for (const [tag, title, does] of [['AddBill', 'Add a bill', 'Changes'], ['ListPeople', 'List contacts', 'Reads'], ['AddBill2', 'Add a bill', 'Changes'], ['Ping', 'Ping', 'Reads']]) await intent('MENCH', tag, title + '\n\nDoes it.\n\n@' + H[does], [names$(does)]);
-    asked.length = 0; says = t => t.split('\n').map(l => l.replace(/: .*/, '') + ':' + (/bill/.test(l) ? 1 : /contacts/.test(l) ? 2 : 0)).join('\n'); await run(); is([asked, await list('works')], [['1: add a bill\n2: list contacts\n3: ping'], ['AddBill Invoices Model', 'ListPeople Contacts Model', 'AddBill2 Invoices Model', 'Ping Model']]);
+    asked.length = 0; says = t => t.split('\n').map(l => l.replace(/: .*/, '') + ':' + (/bill/.test(l) ? 1 : /contacts/.test(l) ? 2 : 0)).join('\n'); await run(); is([asked, await list('works')], [['1: add a bill\n2: ping'], ['AddBill Invoices Model', 'ListPeople Contacts Loops', 'AddBill2 Invoices Model', 'Ping Model']], 'and the name of one kind alone in it is enough');
 
     await intent('MENCH', 'AddBill3', 'Add a bill\n\nOf another app.\n\n@' + H.Changes, [names$('Changes')]); asked.length = 0; await run(); is([asked.length, (await list('works')).pop()], [0, 'AddBill3 Invoices Loops'], 'another of the same name is asked of nobody');
+    await E('Pings'); names[H.Pings] = 'Pings'; await under('KindsOfThings', 'Pings', 2); forget(); await run(); is([asked.length, (await list('works')).filter(l => /^Ping /.test(l))], [0, ['Ping Pings Loops']], 'what was of no kind is looked at once more when there is a new one, and says it in place of what stood there');
 
     // tasks: the home their words name, and what is behind them
     for (const [tag, title, links$] of [['FixTap', 'Fix the tap at Loft', []], ['CleanBath', 'Clean the bathroom', [names$('Loft')]], ['BuyTV', 'Buy a TV', []]]) { await intent('Ann', tag, title + '\n\n@' + H.todo, [names$('todo'), ...links$]); todo.push({ id: P[tag], title, time: '2026-07-04T10:00:00Z' }); }
