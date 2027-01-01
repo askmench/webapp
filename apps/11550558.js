@@ -152,10 +152,12 @@ async function opens(g, m, people, born) {
   await some(people, async p => { for (const a of paths) { const got = a.data ? await g.as(m, p.id, a.data) : null, page = await g.get(a.path, { host: m.host }); if (!shell(page, a.path).ok) off.push(a.path + ' ' + (page.status || page.error)); else if (got && (got.status !== 200 || !got.data || got.data.error)) off.push('@' + p.handle + ' ' + a.path + ' ' + (got.status || got.error) + (got.data && got.data.error ? ' (' + clip(got.data.error, 90) + ')' : '')); } });
   return off.length ? fail(Sx('SayDidNotOpenForThem4e7l', "Did not open for them: {}", list([...new Set(off)]))) : pass(Sx('SayOpenedForEachOf59fu', "{} opened for each of {}", list(paths.map(a => a.path)), list(people.map(p => '@' + p.handle))));
 }
-// what is money, asked for as somebody it is nothing to. An answer with nothing in it is a refusal too
+// what is money, asked for as somebody it is nothing to: each address, and the list in its answer that holds it. Where that is empty it was refused too, whatever else the answer says to everybody (the
+// months Arbitrage shows). An address that is not there any more was not looked at
+const MONEY = { '/api/geniebilling': 'companies', '/api/directrentals': 'rows', '/api/reconciliation': 'rows', '/api/reservations': 'rows' };
 async function shuts(g, m, people) {
-  if (!people.length) return pass(Sx('SayThereIsNobodyToAskFor', "There is nobody to ask for")); const off = [], asks = ['/api/geniebilling', '/api/directrentals', '/api/payoutmonitor', '/api/reservations'], told = d => !!d && typeof d === 'object' && [d.rows, d.listings, d.props, d.months, d.companies].some(rows => rows && rows.length > 0);
-  await some(people, async p => { for (const path of asks) { const got = heard(await g.as(m, p.id, path), '@' + p.handle + ' ' + path); if (got.status === 200 && told(got.data)) off.push('@' + p.handle + ' ' + path); } });
+  if (!people.length) return pass(Sx('SayThereIsNobodyToAskFor', "There is nobody to ask for")); const off = [];
+  await some(people, async p => { for (const [path, holds] of Object.entries(MONEY)) { const got = heard(await g.as(m, p.id, path), '@' + p.handle + ' ' + path); if (got.status === 404) throw new Error(path + ': 404'); if (got.status === 200 && ((got.data || {})[holds] || []).length) off.push('@' + p.handle + ' ' + path); } });
   return off.length ? fail(Sx('SayShownWhatTheHomesEarnAndShouldNotBe75zb', "Shown what the homes earn, and should not be: {}", list(off))) : pass(Sx('SayWhatTheHomesEarnWasAskedForAsAndNothingWasSh8qoq', "What the homes earn was asked for as {}, and nothing was shown", list(people.map(p => '@' + p.handle))));
 }
-module.exports = { RUN, turn, at };
+module.exports = { RUN, turn, at, MONEY };
