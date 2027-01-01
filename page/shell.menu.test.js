@@ -58,13 +58,15 @@ test('on a tablet one press opens the whole menu over the page, which waits; a p
   open(); on.click({ target: { closest: q => q.includes('.rail a') } }); shut('going somewhere'); open(); on.click({ target: { closest: () => null } }); assert.strictEqual(is(), true, 'a press on the menu itself closed it'); on.popstate(); shut('a page back'); assert.deepStrictEqual(focus.slice(0, 2), ['entry', 'arrow']);
 });
 
-test('in the bar of a phone the menu begins at the left edge; past a line stand the member\'s own profile and, at the far right, the plus. A visitor has the button that signs in alone', () => {
+test('in the bar of a phone the menu begins at the left edge; behind it stand the member\'s own profile and, at the far right, the plus, each as wide as an entry and with no line between them. A visitor has the button that signs in alone', () => {
   const begin = "$('tabbar').innerHTML = ", from = shell.indexOf(begin), code = shell.slice(from + begin.length, shell.indexOf(';\n    const strip = ', from)); assert.ok(from > 0 && code.length < 2000, 'the bar is not made where it was');
-  const bar = (ME, may, big = ME && {}) => vm.runInNewContext(code, { ME, menuMay: () => may, all: ['tasks', 'messages', 'me'], mine: 'me', barRow: (e, cls) => '<a ' + (cls || e) + '></a>', icon: k => '<i ' + k + '></i>', esc: x => x, Hx: (k, x) => x, bigName: 'New', big, urlOf: k => '/' + k, name: 'tasks' });
+  const bar = (ME, may, big = ME && {}) => vm.runInNewContext(code, { ME, menuMay: () => may, menu: ['tasks', 'messages'], mine: 'me', barRow: (e, cls) => '<a ' + (cls || e) + '></a>', icon: k => '<i ' + k + '></i>', esc: x => x, Hx: (k, x) => x, bigName: 'New', big, urlOf: k => '/' + k, name: 'tasks' });
   const order = h => [...h.matchAll(/<(a tasks|a messages|a tabme|button|\/div|a class="tabnew")|id="(tabstrip)"/g)].map(m => m[2] || m[1].split(' ').pop().replace(/^class="(.*)"$/, '$1'));
   assert.deepStrictEqual(order(bar({}, true)), ['tabstrip', 'tasks', 'messages', 'button', '/div', 'tabme', 'tabnew']); assert.deepStrictEqual(order(bar({}, false)), ['tabstrip', 'tasks', 'messages', '/div', 'tabme', 'tabnew']); assert.deepStrictEqual(order(bar({}, false, null)), ['tabstrip', 'tasks', 'messages', '/div', 'tabme'], 'whoever was not given the plus');
   const visitor = bar(null, false); assert.strictEqual((visitor.match(/<a /g) || []).length, 1); assert.ok(/class="tabsignin"/.test(visitor) && !/tabstrip|tabnew/.test(visitor));
-  const strip = (/\.tabstrip \{([^}]*)\}/.exec(css) || [])[1] || ''; assert.ok(/border-right: 1px solid/.test(strip) && !/border-left/.test(strip), 'the line is not after the menu');
+  // the strip takes a part of the bar for each it holds, as far as they fit, and the profile and the plus one each
+  assert.deepStrictEqual([bar({}, true), bar({}, false)].map(h => /--k:(\d+)/.exec(h)[1]), ['3', '2']); const strip = (/\.tabstrip \{([^}]*)\}/.exec(css) || [])[1] || '';
+  assert.ok(strip.includes('flex: min(var(--k), var(--shown)) 1 0;') && css.includes('.tabstrip > a, .tabstrip > .tabcog { flex: 1 0 calc(100% / var(--shown));') && css.includes('.tabbar > :is(.tabme, .tabnew) { flex: 1 1 0;')); assert.ok(!/border/.test(strip), 'a line parts them');
 });
 
 console.log(passed + ' tests of the menu on a small window passed.');

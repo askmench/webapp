@@ -225,6 +225,9 @@
   const keySaid = born => { const k = (LEGEND.keys || []).filter(x => x.born === born).flatMap(x => x.keys).find(x => x.length === 1); return k ? ' (' + k.toUpperCase() + ')' : ''; };      // the key that opens an app, behind its name
   // The member's own picture in their menu: a photo round, as it is everywhere, or their letter where they have none. An icon or an emoji stands plain, as the icons around it
   const ownPic = () => { const c = String(ME.cover || '').trim(); return ICON_CLASS.test(c) || isEmoji(c) ? coverIcon(c) : avatar(ME); };
+  // Where the strip of a phone's bar has more past its end, that end fades, as the whole menu does above it
+  const stripEdge = () => { const s = $('tabstrip'); if (s) s.classList.toggle('under', s.scrollLeft + s.clientWidth < s.scrollWidth - 4); };
+  document.addEventListener('scroll', e => { if (e.target.id === 'tabstrip') stripEdge(); }, { capture: true, passive: true }); addEventListener('resize', stripEdge);
   function menuDraw(name) {
     skipLink();
     /* The left menu is Mench's: every entry of it, and every button around it, is an entity placed in a list there (apps/3904759.js), so its entries, their order,
@@ -269,25 +272,23 @@
     $('nav').innerHTML = all.map(e => '<a href="' + esc(hrefOf(e)) + '"' + tip(e) + cur(e) + keyed(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '<span>' + esc(label(e)) + '</span></a>').join('');
     // the one big button: write when signed in, for whoever was given it (@MayUseNewButton), and sign in when not. It is what stands in its place around the menu, and is not drawn where nothing does
     const big = ME && !given('MayUseNewButton') ? null : button(ME ? 'member' : 'visitor'), bigName = big ? big.name : '';
-    /* The bar at the foot of a phone is the left menu. Every entry of it, in its order, stands in a strip that begins at the
-       left edge and moves sideways: as many as fit, the last of them cut in half by the line the strip ends at, which says
-       that there are more. Past that line, always there, the member's own profile and, at the far right, for whoever has it in the
-       menu, the button that writes an intent: a filled circle with a plus, so that nobody takes it for an entry. Last in the
-       strip, for whoever may change a menu, is the cog that opens the Left Menu window, which a wide screen keeps at the foot
-       of its open menu. The strip stays where the reader left it from page to page; arriving on a page whose entry is past
-       its end, it opens on that entry. */
+    /* The bar at the foot of a phone is the left menu: every entry of it in its order, in a strip that moves sideways where there are more than fit, the last one in sight by half, which says so. At its end
+       stands the member's own profile, always there, and after that, for whoever has it in the menu, the button that writes an intent, a filled circle so that it is taken for no entry. Each is as wide as the next,
+       with nothing between them: the strip says how many it holds (--k), and takes as many parts of the bar. A visitor has the button that signs in. Last in the strip is the cog that opens the Left Menu Editor,
+       which a wide screen keeps at the foot of its open menu. The strip stays where the reader left it from page to page; arriving on a page whose entry is past the edge, it opens on that entry. */
     const barRow = (e, cls) => '<a' + (cls ? ' class="' + cls + '"' : '') + ' href="' + esc(hrefOf(e)) + '" aria-label="' + esc(label(e)) + '"' + cur(e) + keyed(e) + ' data-mkey="' + esc(numKey(e)) + '">' + drawn(e) + num(e) + '</a>';
     const stripWas = $('tabstrip'), stripAt = stripWas ? stripWas.scrollLeft : -1;
     /* A visitor's bar is the one button that signs in, and nothing else. It leads where the site's own sign-in button leads,
        its login page, on every domain alike. */
     $('tabbar').innerHTML = !ME ? '<a class="tabsignin" href="' + esc(big && big.href ? big.href : urlOf('login')) + '"' + (name === 'login' ? ' aria-current="page"' : '') + '>' + icon('user') + '<span>' + Hx('SayLogInOrSignUp', "Log in or sign up") + '</span></a>'
-      : '<div class="tabstrip" id="tabstrip">' + all.filter(e => e !== mine).map(e => barRow(e)).join('')
+      : '<div class="tabstrip" id="tabstrip" style="--k:' + (menu.length + (menuMay('any') ? 1 : 0)) + '">' + menu.map(e => barRow(e)).join('')
       + (menuMay('any') ? '<button type="button" class="tabcog" data-mymenu aria-label="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '" title="' + Hx('SayCustomizeThisMenu', "Customize this menu") + '">' + icon('gear') + '</button>' : '') + '</div>'
-      + barRow(mine, 'tabme') + (big ? '<a class="tabnew" href="#" data-compose aria-label="' + esc(bigName) + '" title="' + esc(bigName) + '">' + icon('plus') + '</a>' : '');
+      + barRow(mine, 'tabme') + (big ? '<a class="tabnew" href="#" data-compose aria-label="' + esc(bigName) + '" title="' + esc(bigName) + '"><span>' + icon('plus') + '</span></a>' : '');
     const strip = $('tabstrip'), here = strip ? strip.querySelector('[aria-current="page"]') : null;
     if (!strip) { /* a visitor's bar has no strip */ }
     else if (stripAt >= 0) strip.scrollLeft = stripAt;
     else if (here && strip.clientWidth) { const at = here.getBoundingClientRect().left - strip.getBoundingClientRect().left; if (at + here.offsetWidth > strip.clientWidth) strip.scrollLeft = at - (strip.clientWidth - here.offsetWidth) / 2; }
+    stripEdge();
     if (!sug.all && chromeMenu.foot && wdgOn('whotofollow')) sugLoaded(); else sugDraw();
     recentDraw(); aiChatsShow(); widgetsDraw();
     if (ME) ahead();

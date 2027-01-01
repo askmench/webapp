@@ -1,6 +1,6 @@
   // https://mench.com/@3904759 Left Menu
   /* ---------- on a phone, the whole menu pulls up from the bar ----------
-     The bar at the foot stays as it is: the entries in their strip, then the profile and the plus. On its middle stands a
+     The bar at the foot stays as it is: the entries in their strip, the profile, the plus. On its middle stands a
      small handle, to pull or to press; a swipe up on the bar does the same. It brings the whole menu over the page, within a
      thumb's reach: every entry with its name and what waits there, two side by side in the menu's order, the page that is
      open marked, then New Entity; and at its foot a field that goes anywhere. Typing narrows the entries, and finds the other

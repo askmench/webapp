@@ -103,10 +103,10 @@ dialog.lm { width: min(1200px, calc(100vw - 32px)); max-width: none; height: min
 .lmsheet .lmp { width: 15px; }
 .lmsheet .lmp .ic, .lmsheet .lmp i { width: 14px; height: 14px; font-size: 14px; }
 .lmsheet .lmp .av { width: 16px; height: 16px; font-size: 8px; }
-.lmbar { display: flex; align-items: center; gap: 8px; height: 46px; padding-inline: 14px 8px; border-top: 1px solid var(--line); }
+.lmbar { display: flex; align-items: center; gap: 16px; height: 46px; padding: 0 9px 0 12px; border-top: 1px solid var(--line); }
 .lmbar b { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: var(--bg); }
-.lmbar > span { flex: none; padding-left: 9px; border-left: 1px solid var(--line); }
-.lmbar div { flex: 1; display: flex; align-items: center; gap: 16px; overflow: hidden; } .lmbar span { display: grid; place-items: center; }
+.lmbar > span { flex: none; }
+.lmbar div { flex: 1; display: flex; align-items: center; gap: 16px; overflow: hidden; mask-image: linear-gradient(to left, transparent, #000 16px); } .lmbar span { display: grid; place-items: center; }
 .lmbar .ic, .lmbar i { width: 16px; height: 16px; font-size: 16px; }
 .lmbar > span .av { width: 20px; height: 20px; font-size: 10px; }
 /* the library */
