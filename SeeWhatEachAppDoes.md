@@ -902,6 +902,8 @@ Order what a home needs: find the home by its nickname or its address, say when 
 - What is not on the list, you write in.
 - Each thing on the list is a step of the form, which says with +@ which entity its number is added to, one under @SupplyItems. Add a step, and the form asks for it.
 - Each order is a task. It goes to whoever runs the project that orders supplies for that home, due on the day it comes.
+- Order it at a shop with one press, from the task of the order: Amazon opens with everything in the cart, in Canada or in the United States, as the home is. You see the prices there and buy, or you do not. Nothing is bought from here.
+- Say once where a thing is bought: find it at the shop, and paste the address of its page. Everybody in the project that orders goes by it from then on. Instacart takes no filled cart, so you copy the list there.
 - The ones that are pending stand in a list: which home, when it comes, how many things, who ordered it and when, who has it now, and how it stands. Once an order is finished or cancelled it counts no longer, and is found among those that are done.
 - What the page shows is said in an intent as well: its form, and the columns of its list. Change that, and the page follows.
 
@@ -1324,6 +1326,7 @@ Keep track of what every listing has, such as bath towels or light bulbs, and se
 
 - Name an item, and choose the listings that have it. Each item is an entity, with a name and a picture of its own.
 - Say how many there are, and how many there should be. What is short stands in red.
+- Press Order what is short in the window of a home, and the form of Order Supply opens with the numbers filled in.
 - Once that is set, whoever looks after the home checks it: they choose it by its nickname or its address, or open the form from its cleaning task, and say of each item whether it is there or not, or how many there are. What they count is what stands there from then on.
 - Or ask somebody to check, and by when. They get a task for each listing.
 - Each check is an intent that names the home, and what was counted in it, by whom and when. Where something is short it is a task of whoever takes care of that home, and pending until they have seen to it.
