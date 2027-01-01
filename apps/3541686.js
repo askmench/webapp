@@ -198,6 +198,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const keep = r => !genie || !aboutListing.has(r.kind) || (!!on && !!r.listing && on.has(r.listing)), counted = new Set(who), rows = [];
     for (const t of all.values()) { const kind = kindOf.get(t.kind) || '', r = { ...t, kind, ways: t.ways.slice() }; if (!keep(r)) continue; if (WAYS_BY[kind] && k[WAYS_BY[kind]]) r.ways.push(k[WAYS_BY[kind]]); rows.push(marked(me, counted, k, r)); }
     const begun = await marks.begun(me); for (const r of rows) { const d = begun.get(r.intent); if (d) r.begun = d.text; }
+    const shared = new Map(sources.map(s => [s.id, (s.spaces || []).map(N)])); for (const r of rows) { r.no = r.intent; r.shared = shared.get(r.source); }      // (their place in a list, as the member's own have one, and the spaces that read them)
     const wake = await settle(sources, rows), out = { at: now(), wake: genie && !on ? now() + 1500 : wake, sources, trusted, rows: rows.sort((a, b) => b.last - a.last || b.intent - a.intent), byId: new Map(rows.map(r => [r.intent, r])), listings: new Map(), kinds: new Map(), kindOf, lists, channels, ready, ...(genie && !on ? { waiting: true } : {}) };
     // the property each thread is about, by its title as the connection that holds it wrote it, and what each kind of thread is called
     const homes = [...new Set(out.rows.map(r => r.listing).filter(Boolean))];
@@ -272,8 +273,10 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
       state: r => asks || st === 'all' || sort$(r) === st,
       mark: r => !mk || (mk === 'unread' ? !r.read : mk === 'priority' ? r.priority : mk === 'starred' ? r.starred : !!r.assigned),
       assignee: r => !whom || (!!given(r) && String(given(r).handle).toLowerCase() === whom),
-    }, all = Object.entries(f);
-    return { kind, home, whom, listOf, pass: (r, ...but) => all.every(([k, is]) => but.includes(k) || is(r)) };
+    }, idle = { source: asks || (!kin && !one), who: !who.length, by: !by.length, date: lo === null && hi === null, kind: !kind, fold: kind === 'GuestReviews', listing: !home, state: asks || st === 'all', mark: !mk, assignee: !whom };
+    // thousands of conversations are asked by these, ten times over for one list: what narrows nothing is not asked, and which are is worked out once. `but('state')`: all the others
+    const but = (...left) => { const on = Object.keys(f).filter(k => !idle[k] && !left.includes(k)).map(k => f[k]); return r => { for (const is of on) if (!is(r)) return false; return true; }; };
+    return { kind, home, whom, listOf, pass: but(), but };
   }
   // Whom a member's own conversations are with, one by one, and each chat of a few: { names: Map(number → entity), folk: Map(handle → number), all: [[tag, name, the numbers]] }
   async function folkOf(mine) {
@@ -295,28 +298,28 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const there = saved.length ? thereIs(ix, places, given, folk) : null, made = saved.map(v => ({ no: v.id, tag: v.tag, name: v.name, mine: v.mine, share: v.space || undefined, ...viewsOf.read(v.lines, there) })).filter(v => v.mine || !v.gone), one = asked.view ? made.find(v => v.no === N(asked.view) || isTag(v, asked.view)) : null, w = one ? { ...one.w, ...daysOf(one.w, off, nowMs) } : asked;
     if (asked.view && !one && !/^\d+$/.test(asked.view)) return { ok: false, error: Sx('SayThatViewIsNotThereAnyMore', "That view is not there any more") };      // (asked for by its hashtag, by an AI model that was given it. A page asks by its number, and shows what is pending where there is none)
     const spaceOf = async h => (h && own() ? own().viewOf(me, h) : null), view = await spaceOf(w.space), group = w.group || '', through = (w, view) => sieve(ix, w, view, givenTo, off, folk.folk);
-    const shared = new Map(ix.sources.map(s => [s.id, (s.spaces || []).map(N)])), all = [...ix.rows.map(r => ({ ...r, no: r.intent, shared: shared.get(r.source) })), ...mine], byId = new Map(ix.sources.map(s => [s.id, s]));
+    const all = [...ix.rows, ...mine], byId = new Map(ix.sources.map(s => [s.id, s]));
     const every = through({ state: 'all' }, null), tabs = { pending: 0, done: 0, snoozed: 0 }, views = [];
     if (!ids) {
       for (const r of all) if (every.pass(r) && sort$(r) !== 'bare') tabs[sort$(r)]++;
-      for (const v of made) { const at = v.gone ? null : through({ ...v.w, ...daysOf(v.w, off, nowMs) }, await spaceOf(v.w.space)); views.push({ ...v.w, no: v.no, tag: v.tag, name: v.name, mine: v.mine || undefined, share: v.share, gone: !at || undefined, count: at ? all.filter(r => at.pass(r)).length : 0 }); }
+      for (const v of made) { const at = v.gone ? null : through({ ...v.w, ...daysOf(v.w, off, nowMs) }, await spaceOf(v.w.space)); views.push({ ...v.w, no: v.no, tag: v.tag, name: v.name, mine: v.mine || undefined, share: v.share, gone: !at || undefined, count: at ? all.filter(at.pass).length : 0 }); }
     }
     const counts = new Map([...ix.sources.map(s => s.id), ...KINDS.map(k => '~' + k)].map(id => [id, { pending: 0, done: 0, snoozed: 0, bare: 0 }]));
     for (const r of all) if (!r.folded && !r.request && holds(r, view)) counts.get(r.source)[sort$(r)]++;
     const sources = [...KINDS.map(k => ({ handle: '~' + k, own: true, kin: true, ...counts.get('~' + k) })).filter(x => x.pending + x.done + x.snoozed + x.bare), ...ix.sources.map(s => ({ ...sourceSaid(s), ...counts.get(s.id) }))], requests = mine.filter(r => r.request).length || undefined;
     const homes = ix.listings, kindNames = ix.kinds, at$ = one && one.gone ? null : through(w, view);
     if (!at$) return { ok: true, sources, threads: [], more: '', pending: 0, done: 0, snoozed: 0, matching: 0, groups: [], listings: [], kinds: [], requests, tabs, views };
-    const { kind, home: wantList, whom: wantWho, listOf, pass } = at$, total = { pending: 0, done: 0, bare: 0, snoozed: 0 }, own$ = [], from$ = new Map(), lc = new Map(), kc = new Map(), marks$ = { unread: 0, priority: 0, starred: 0, assigned: 0 }, ac = new Map(), wc = new Map(), bc = new Map(), more1 = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+    const { kind, home: wantList, whom: wantWho, listOf, pass, but } = at$, less = { state: but('state'), space: but('space'), mark: but('mark'), assignee: but('assignee'), who: but('who', 'space'), listing: but('listing'), kind: but('kind'), review: but('kind', 'fold') }, total = { pending: 0, done: 0, bare: 0, snoozed: 0 }, own$ = [], from$ = new Map(), lc = new Map(), kc = new Map(), marks$ = { unread: 0, priority: 0, starred: 0, assigned: 0 }, ac = new Map(), wc = new Map(), bc = new Map(), more1 = (m, k) => m.set(k, (m.get(k) || 0) + 1);
     const chosen = pairsOf(w.by), others = new Map(ix.lists.map(l => [l.key, through({ ...w, by: [...chosen].filter(([k]) => k !== l.key).map(x => x.join(':')).join() }, view)]));      // (each list of entities with the others as they are)
     for (const r of all) {
-      if (pass(r, 'state')) total[sort$(r)]++;
-      if (pass(r, 'space')) { if (r.own) own$.push(r); else more1(from$, r.source); }
-      if (pass(r, 'mark')) { if (!r.read) marks$.unread++; if (r.priority) marks$.priority++; if (r.starred) marks$.starred++; if (r.assigned) marks$.assigned++; }
-      if (pass(r, 'assignee') && givenTo(r)) { const t = givenTo(r); ac.set(t.handle, { handle: t.handle, name: t.name, count: ((ac.get(t.handle) || {}).count || 0) + 1 }); }
+      if (less.state(r)) total[sort$(r)]++;
+      if (less.space(r)) { if (r.own) own$.push(r); else more1(from$, r.source); }
+      if (less.mark(r)) { if (!r.read) marks$.unread++; if (r.priority) marks$.priority++; if (r.starred) marks$.starred++; if (r.assigned) marks$.assigned++; }
+      if (less.assignee(r) && givenTo(r)) { const t = givenTo(r); ac.set(t.handle, { handle: t.handle, name: t.name, count: ((ac.get(t.handle) || {}).count || 0) + 1 }); }
       for (const [key, at] of others) if (at && at.pass(r)) for (const id of new Set(r.own ? [...r.who, r.space] : r.ways)) more1(bc, key + ':' + id);
-      if (r.own) { if (pass(r, 'who', 'space') && holds(r, view)) { for (const id of r.who) more1(wc, String(id)); if (r.who.length > 1) more1(wc, r.who.join('+')); } continue; }
-      if (pass(r, 'listing')) { const l = listOf(r); more1(lc, l ? l.handle : ''); }
-      if (pass(r, 'kind', r.kind === 'GuestReviews' ? 'fold' : 'kind')) more1(kc, r.kind);
+      if (r.own) { if (less.who(r) && holds(r, view)) { for (const id of r.who) more1(wc, String(id)); if (r.who.length > 1) more1(wc, r.who.join('+')); } continue; }
+      if (less.listing(r)) { const l = listOf(r); more1(lc, l ? l.handle : ''); }
+      if ((r.kind === 'GuestReviews' ? less.review : less.kind)(r)) more1(kc, r.kind);
     }
     // the property and the kind chosen stay among the choices, with none, where the other filters leave nothing of them
     if (wantList && ![...lc.keys()].some(h => (h || 'none').toLowerCase() === wantList)) { const l = wantList === 'none' ? null : [...homes.values()].find(x => x.handle.toLowerCase() === wantList); if (l || wantList === 'none') lc.set(l ? l.handle : '', 0); }
@@ -325,7 +328,7 @@ module.exports = ({ q, pool, pub, engine, pms, genie = null, idsOf = null, staff
     const lists = ix.lists.map(l => ({ key: l.key, choices: l.kids.map(x => ({ handle: x.handle, name: x.name, count: bc.get(l.key + ':' + x.id) || 0 })).filter(x => x.count || isHe(chosen.get(l.key), x.handle)) })).filter(l => l.choices.length);
     // the spaces to choose from, each with what it would show
     const spaces$ = []; for (const { t, depth } of places) { if (t.archived && !(view && view.space.id === t.id)) continue; const v = view && view.space.id === t.id ? view : await own().viewOf(me, t.id); if (v) spaces$.push({ handle: t.handle, name: t.name, depth, count: own$.filter(v.holds).length + ix.sources.reduce((n, s) => n + (inView(s, v) ? from$.get(s.id) || 0 : 0), 0) }); }
-    let rows = all.filter(r => pass(r)).sort((a, b) => b.last - a.last || b.no - a.no); if (order === 'oldest') rows.reverse();
+    let rows = all.filter(pass).sort((a, b) => b.last - a.last || b.no - a.no); if (order === 'oldest') rows.reverse();
     const matching = rows.length;
     const listings = [...lc].map(([h, n]) => { const l = h ? [...homes.values()].find(x => x.handle === h) : null; return { handle: h || 'none', name: l ? l.name : '', count: n }; })
       .sort((a, b) => (a.handle === 'none') - (b.handle === 'none') || a.name.localeCompare(b.name));

@@ -49,7 +49,7 @@ const world = rows => { const ids = new Map([['numbersthatdecide', 1], ['memberl
   });
   await test('no number that decides is typed in the code', () => {
     // how the program goes about its own work, or what a standard fixes: no decision of anybody's
-    const WORK = new Set(['memory.js: MOST = 8000', 'once.js: MOST = 5000', 'apps/4341.pulse.js: MOST = 4000', 'server.js: COUNT_MOST = 4000', 'apps/7694841.oauth.js: NAME_MOST = 60', 'apps/7694841.oauth.js: URI_MOST = 400', 'apps/7694841.oauth.js: STATE_MOST = 2000']);
+    const WORK = new Set(['memory.js: MOST = 8000', 'once.js: MOST = 5000', 'apps/4341.pulse.js: MOST = 4000', 'apps/6172865.asked.js: MOST = 400', 'server.js: COUNT_MOST = 4000', 'apps/7694841.oauth.js: NAME_MOST = 60', 'apps/7694841.oauth.js: URI_MOST = 400', 'apps/7694841.oauth.js: STATE_MOST = 2000']);
     const typed = []; for (const f of files) { const s = fs.readFileSync(f, 'utf8'), at = path.relative(__dirname, f); if (at === 'often.js' || at === 'numbers.js') continue;
       for (const m of s.matchAll(/\b(MOST|LIMIT|LIMITS|\w+_MOST) = (?:\{[^}]*?: *\d|\d{2,})|\boften\(\d/g)) if (!WORK.has(at + ': ' + m[0])) typed.push(at + ': ' + m[0].slice(0, 60)); }
     assert.deepStrictEqual(typed, [], 'lay it in tray.js, in a list under @NumbersThatDecide, and read it with numbers.js (https://mench.com/GiveANumberThatDecidesItsEntity)');

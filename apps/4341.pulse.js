@@ -13,8 +13,11 @@
    description names it (`naming`): what those say changed with it, and no interaction says so (apps/31912.refnames.js).
 
    And it says what they name (`touched`): the entities and intents each ties, and the same of what it takes the place of; and, by itself, who wrote each and
-   who wrote those intents, one that was just taken off Mench too: its first interaction says it. What is made of intents goes by that (memory.js, kept.touched), and so do the numbers of a member's left menu (apps/7950527.js). Who only looked at something is told by itself (`saw`): a list of messages says which its member has seen. */
-const FAR = 20000, MOST = 4000, EVERY = 1000, SOON = 200;     // how many new interactions are looked at, how many of them are told one by one, how often the database is asked, and how soon again where this server wrote something
+   who wrote those intents, one that was just taken off Mench too: its first interaction says it. What is made of intents goes by that (memory.js, kept.touched), and so do the numbers of a member's left menu (apps/7950527.js). Who only looked at something is told by itself (`saw`): a list of messages says which its member has seen.
+
+   An import is told by what it names alone (LOT). One member who says hundreds of things of entities between two readings goes through a list: their messages, their tasks and their numbers are not made anew
+   each second for it, as they are where they wrote an intent, or a few things by hand. */
+const FAR = 20000, MOST = 4000, LOT = 100, EVERY = 1000, SOON = 200;     // how many new interactions are looked at, how many of them are told one by one, more than how many by one member, with no intent in them, are an import, how often the database is asked, and how soon again where this server wrote something
 const { SEEN_INTENT, SEEN_ENTITY, LISTED_ENTITY, SEEN_APP, ENTITY, INTENT } = require('../ids');
 const SEEN_ONLY = [SEEN_ENTITY, LISTED_ENTITY, SEEN_APP];      // View Entity, an entity listed, View App (the ids apps/3453406.js writes them with), and View Intent
 
@@ -31,9 +34,10 @@ const ASK = `SELECT tip.last,
     (SELECT json_agg(DISTINCT w.id) FROM mench.interactions c LEFT JOIN mench.interactions v ON v.id = c.replaces
         CROSS JOIN LATERAL (VALUES (c.entity_in), (c.entity_out), (c.intent_in), (c.intent_out), (v.entity_in), (v.entity_out), (v.intent_in), (v.intent_out)) w(id)
       WHERE c.id > $1::bigint AND w.id IS NOT NULL AND c.entity_type <> ALL($2::bigint[]) AND c.entity_type <> ${SEEN_INTENT}) AS names,
-    (SELECT json_agg(DISTINCT w.id) FROM mench.interactions c LEFT JOIN mench.interactions v ON v.id = c.replaces CROSS JOIN LATERAL (VALUES (c.entity_creator), (v.entity_creator),
+    (SELECT json_agg(DISTINCT w.id) FROM (SELECT n.*, count(*) FILTER (WHERE num_nonnulls(n.intent_in, n.intent_out) = 0) OVER (PARTITION BY n.entity_creator) AS lot FROM mench.interactions n
+          WHERE n.id > $1::bigint AND n.entity_type <> ALL($2::bigint[]) AND n.entity_type <> ${SEEN_INTENT}) c LEFT JOIN mench.interactions v ON v.id = c.replaces CROSS JOIN LATERAL (VALUES (c.entity_creator), (v.entity_creator),
         ((SELECT p.entity_creator FROM mench.interactions p WHERE p.id = coalesce(c.intent_in, v.intent_in))), ((SELECT p.entity_creator FROM mench.interactions p WHERE p.id = coalesce(c.intent_out, v.intent_out)))) w(id)
-      WHERE c.id > $1::bigint AND w.id IS NOT NULL AND c.entity_type <> ALL($2::bigint[]) AND c.entity_type <> ${SEEN_INTENT}) AS wrote,
+      WHERE w.id IS NOT NULL AND (c.lot <= ${LOT} OR num_nonnulls(c.intent_in, c.intent_out, v.intent_in, v.intent_out) > 0)) AS wrote,
     (SELECT json_agg(DISTINCT c.entity_creator) FROM mench.interactions c WHERE c.id > $1::bigint AND (c.entity_type = ANY($2::bigint[]) OR c.entity_type = ${SEEN_INTENT})) AS saw
   FROM (SELECT id AS last FROM mench.interactions ORDER BY id DESC LIMIT 1) tip`;
 

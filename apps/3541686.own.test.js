@@ -198,6 +198,10 @@ async function whole(url) {
       const after = async write => { await index(me('Ann')); read.length = 0; await write(); await index(me('Ann')); return read.splice(0).sort().join(); };
       is([await after(() => say('Cy', 'Who mows the lawn?', { task: true, names: ['Crew'] })), await after(() => append(E.Ann, SEEN_INTENT, { ui: E.Ann, pi: hello })), await after(() => say('Bo', 'And Robo, what do you say?', { names: ['Robo'] })), await after(() => say('Bo', 'One word more', { to: ['Ann'] }))],
         ['', '', '', 'aiPairs,messageSql']); Object.assign(api, long); }
+    // what others did since a moment ago is asked as one question: it gives what each of them gives by itself
+    { const k = await did.known(), how = { mine: false, named: false, run: [E.Crew], erases: true }, says$ = rows => rows.map(r => Object.values(r).join('|')).sort(); let lines = 0;
+      for (const who of [E.Ann, E.Bo, E.Cy, E.Di]) { const all = says$((await Promise.all(did.questions(k, how).map(sql => q(sql, [who, 1, null])))).flat()); lines += all.length; is(says$(await q(did.lately(did.questions(k, { ...how, table: 'news' }), [E.Crew, k.erased, k.asksErased]), [who, 1, null])), all, 'in one question'); }
+      is(lines > 20, true, lines + ' things others did'); }
     is(held > 70, true, held + ' lists that were kept, each held to one made anew');
   } finally { memory.use(null); await pool.end(); }
 }

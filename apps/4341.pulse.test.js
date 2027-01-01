@@ -79,7 +79,11 @@ async function whole(url) {
     r = await after(() => by(cy, SAVE, { ui: cy, pi: hers })); assert.deepStrictEqual([r[1], [...all].sort((a, b) => a - b), [...by$].sort((a, b) => a - b)], ['ann', [cy, hers].sort((a, b) => a - b), [ann, cy].sort((a, b) => a - b)], 'an intent of hers was saved'); r = await after(() => by(cy, REMOVAL, { replaces: r[0] })); assert.strictEqual(r[1], 'ann', 'and is no more');
     r = await after(() => by(cy, FOLLOW, { ui: bob, uo: cy })); assert.strictEqual(r[1], 'bob', 'somebody follows him'); r = await after(() => by(cy, SEEN_INTENT, { ui: cy, pi: hers })); assert.strictEqual(r[1], '', 'a view is nobody\'s doing'); assert.deepStrictEqual(looked, [cy], 'and is told by itself');
     r = await after(async () => { const reply = await by(bob, INTENT, { v: '#Bobs\nA reply' }); return by(bob, REPLY, { pi: reply, po: hers }); }); assert.strictEqual(r[1], 'ann bob', 'he answers her');
-    r = await after(async () => { const named = await by(cy, INTENT, { v: '#Names\nAsk her' }); return by(cy, MENTION, { ui: ann, pi: named }); }); assert.strictEqual(r[1], 'ann', 'she is named'); passed++;
+    r = await after(async () => { const named = await by(cy, INTENT, { v: '#Names\nAsk her' }); return by(cy, MENTION, { ui: ann, pi: named }); }); assert.strictEqual(r[1], 'ann', 'she is named');
+    // an import: what one member says of entities, more than a hundred things in a row, is told by what it names, and is nothing of theirs. An intent among it is, and so is what somebody else wrote meanwhile
+    const places = async (from, n) => { const ids = []; for (let i = from; i < from + n; i++) ids.push(await by(ann, ENTITY, { v: '@P' + i + '\nx\nP' })); return ids; };
+    r = await after(() => places(0, 100)); assert.deepStrictEqual(by$, [ann], 'a hundred are still hers'); r = await after(() => places(100, 101)); assert.deepStrictEqual([[...all].sort((a, b) => a - b), by$], [r[0], []], 'an import');
+    r = await after(async () => { await places(300, 101); return by(bob, FOLLOW, { ui: cy, uo: bob }); }); assert.deepStrictEqual(by$, [bob], 'somebody else, meanwhile'); r = await after(async () => { await places(500, 101); return by(ann, INTENT, { v: '#Too\nHers too' }); }); assert.deepStrictEqual(by$, [ann], 'an intent of hers among it'); passed++;
   } finally { await pool.end(); }
 }
 (async () => { for (const [name, fn] of waiting) { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e && e.stack || e)); process.exitCode = 1; } }

@@ -2906,8 +2906,9 @@ const vitals = (() => {
   // Every answer is counted once it has gone out. An address is kept without what was asked of it (no words searched for,
   // no key). An error answered before sign-in opened is counted apart (early): a server that is still reading Mench
   // says "not ready yet" to whoever asks, and that is its start, not a fault of the page asked for.
+  const asked = require('./apps/6172865.asked')();          // which kinds of addresses are asked most, and by what
   function count(req, res) {
-    res.on('finish', () => {
+    asked.count(req); res.on('finish', () => {
       const m = Math.floor(Date.now() / 60000); let b = minutes.get(m);
       if (!b) { b = { n: 0, bad: 0, early: 0 }; minutes.set(m, b); for (const k of minutes.keys()) if (k < m - 60) minutes.delete(k); }
       b.n++;
@@ -2922,7 +2923,7 @@ const vitals = (() => {
   const lag = () => ({ mean: lags.length ? Math.round(lags.reduce((t, l) => t + l.mean, 0) / lags.length) : 0, max: Math.round(Math.max(0, ...lags.map(l => l.max))), samples: lags.length });
   // what the log says of the while since it last said it → { max, mean }, and the count begins again
   const since = () => { const out = { max: Math.round(peak.max), mean: peak.n ? Math.round(peak.sum / peak.n) : 0 }; peak.max = 0; peak.sum = 0; peak.n = 0; return out; };
-  return { count, answers, memory, lag, since };
+  return { count, answers, memory, lag, since, asked: asked.says };
 })();
 // the name of this server among the servers of the service: the last part of what Render calls it (a server started again
 // where it stood keeps its name; one made for a deploy has a new one)
@@ -2931,9 +2932,9 @@ const SERVER = String(process.env.RENDER_INSTANCE_ID || '').split('-').pop().rep
 // its answers and how many were errors, its connections to the database. What Mench Tests reads at the moment it is opened
 // is in the log for the whole day.
 setInterval(() => { try {
-  const m = vitals.memory(), l = vitals.since(), a = vitals.answers(10), mb = n => Math.round(n / 1048576);
+  const m = vitals.memory(), l = vitals.since(), a = vitals.answers(10), often = vitals.asked(), mb = n => Math.round(n / 1048576);
   console.log('[server] ' + SERVER + ' on code ' + BUILD.slice(0, 7) + ', in the last 10 min: memory ' + mb(m.used) + ' of ' + mb(m.most) + ' MB (' + mb(m.heap) + ' MB held by the code), held up at most ' + l.max + ' ms (' + l.mean + ' ms on average), '
-    + a.total + ' answers of which ' + a.bad + ' errors' + (a.bad ? ' (' + a.last.map(e => e.status + ' at ' + e.path).join(', ') + ')' : '') + (a.early ? ' and ' + a.early + ' "not ready yet" while it started' : '') + (pool ? ', ' + [[pagePool, 'pages'], [pool, 'everything else']].map(([p, whose]) => (p.totalCount - p.idleCount) + ' of ' + p.options.max + ' connections for ' + whose + ' in use' + (p.waitingCount ? ' and ' + p.waitingCount + ' waited for' : '')).join(', ') : '') + ', ' + claims.mine().length + ' claims held' + aiTurnsSay());
+    + a.total + ' answers of which ' + a.bad + ' errors' + (a.bad ? ' (' + a.last.map(e => e.status + ' at ' + e.path).join(', ') + ')' : '') + (a.early ? ' and ' + a.early + ' "not ready yet" while it started' : '') + (pool ? ', ' + [[pagePool, 'pages'], [pool, 'everything else']].map(([p, whose]) => (p.totalCount - p.idleCount) + ' of ' + p.options.max + ' connections for ' + whose + ' in use' + (p.waitingCount ? ' and ' + p.waitingCount + ' waited for' : '')).join(', ') : '') + ', ' + claims.mine().length + ' claims held' + aiTurnsSay() + (often ? '; asked more than once a second: ' + often : ''));
 } catch (e) { console.error('[server] ' + quiet(e)); } }, 600000).unref();
 // what the ten-minute line says of AI answers taking turns (apps/3467924.js): only when one waited a second or more for its turn, or some are in line now
 function aiTurnsSay() {
@@ -3574,6 +3575,7 @@ const MORE = new Set(['manage', 'keys', 'app']);                    // the doors
 const BODY = { knowledgesources: () => knowledge.MOST.body, 'mydata/bring': () => myData.MOST.body, 'listings/editor': () => listingEditor.MOST.body, 'entities/many': () => 3000000, 'entities/tie': () => 3000000, 'law/many': () => 3000000, 'pms/apps': () => 6000000, 'pms/skills': () => 3000000, 'phone/read': () => 2000000, 'phone/write': () => 2000000 };      // the ones that take more than most
 const UNSAID = new Set(['seen', 'shown', 'drafts', 'inbox/begun']);         // written all day long: the log does not say each
 const STILL = new Set([...UNSAID, 'phone/read', 'preview', 'sendpreview', 'naming', 'names', 'keep', 'invoices', 'ai/read', 'ai/things', 'ai/hashtag']);      // ...and what is only asked for while writing: these change no number of the left menu
+const MANY = new Set(['entities/many', 'entities/tie', 'law/many', 'pms/apps', 'pms/skills']);      // an import, sent in parts: a thousand things in a row, heard with the pulse (apps/4341.pulse.js) as a program's are
 // A member wrote something here: the numbers of their left menu are counted anew the next time they are asked for (apps/7950527.js), and so is what they
 // are read from. (What a program writes with a key of theirs, or a loop, is heard with the pulse: it may be a thousand things in a row)
 function countAnew(me) { if (me.viaKey || me.viaLoop) return; menuCount.wrote(me); }
@@ -3602,7 +3604,7 @@ async function through(door, req, res, site, me) {
   const done = await (STILL.has(door.name) ? run() : once(me ? me.id : callerOf(req), req.headers['x-mench-once'], run, () => !res.hasHeader('set-cookie')));      // (sent again because no answer came: done once, once.js. An answer that came with a cookie, as whoever signs in gets one, is given to nobody a second time)
   if (done === undefined) return json(res, 404, { error: Sx('SayNoSuchAddress', "No such address") });
   beat.at = 0;                                               // the server's own write: the pulse is read again for the very next answer
-  if (me && door.name === 'seen') { if (done.shut) menuCount.saw(me); } else if (me && !STILL.has(door.name) && !(done && done.interactions === 0)) countAnew(me);
+  if (me && door.name === 'seen') { if (done.shut) menuCount.saw(me); } else if (me && !STILL.has(door.name) && !MANY.has(door.name) && !(done && done.interactions === 0)) countAnew(me);
   if (done && done.interactions && !UNSAID.has(door.name)) console.log('[' + door.name + '] member ' + me.id + (door.rest.length ? ' ' + door.rest.join(' ') : '') + (done.hashtag ? ' #' + done.hashtag : done.handle ? ' @' + done.handle : '') + ' in ' + done.interactions + ' interactions');
   return json(res, 200, done);
 }
