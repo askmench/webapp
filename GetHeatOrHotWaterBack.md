@@ -2,4 +2,4 @@
 
 There is no heat, or no hot water.
 
-#GetHeatOrHotWaterBack @GuestWants
+#GetHeatOrHotWaterBack @GuestWants @NeedsCare

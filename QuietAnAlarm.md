@@ -2,4 +2,4 @@
 
 A smoke detector or an alarm chirps or sounds.
 
-#QuietAnAlarm @GuestWants
+#QuietAnAlarm @GuestWants @NeedsCare

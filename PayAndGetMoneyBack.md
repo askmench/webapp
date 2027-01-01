@@ -20,4 +20,4 @@ They ask for a receipt or an invoice, or for a company name or tax number on one
 
 They complain about the stay, or ask for a refund or a discount because of it.
 
-#BeMadeGoodForABadStay @GuestWants
+#BeMadeGoodForABadStay @GuestWants @NeedsCare

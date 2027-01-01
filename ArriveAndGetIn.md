@@ -44,4 +44,4 @@ They ask to leave bags or luggage before or after their stay, or to have somethi
 
 They are at the home and cannot get in: code, lock, key, fob, gate or buzzer, or they locked themselves out.
 
-#GetInWhenTheDoorDoesNotOpen @GuestWants
+#GetInWhenTheDoorDoesNotOpen @GuestWants @NeedsCare

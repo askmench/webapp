@@ -1011,7 +1011,7 @@ They ask to leave bags or luggage before or after their stay, or to have somethi
 
 They are at the home and cannot get in: code, lock, key, fob, gate or buzzer, or they locked themselves out.
 
-#GetInWhenTheDoorDoesNotOpen @GuestWants
+#GetInWhenTheDoorDoesNotOpen @GuestWants @NeedsCare
 
 ##### Feel at home
 
@@ -1023,37 +1023,37 @@ The guest writes about the home they are in.
 
 They report something broken.
 
-#HaveSomethingRepaired @GuestWants
+#HaveSomethingRepaired @GuestWants @NeedsCare
 
 ###### Get the heat or the hot water back
 
 There is no heat, or no hot water.
 
-#GetHeatOrHotWaterBack @GuestWants
+#GetHeatOrHotWaterBack @GuestWants @NeedsCare
 
 ###### Stop a leak, or get the water running
 
 Water leaks, does not drain, or does not come.
 
-#StopALeak @GuestWants
+#StopALeak @GuestWants @NeedsCare
 
 ###### Get the power back
 
 Lights or sockets are dead.
 
-#GetThePowerBack @GuestWants
+#GetThePowerBack @GuestWants @NeedsCare
 
 ###### Get the TV to work
 
 The TV shows nothing, or a service on it does not open.
 
-#GetTheTVToWork @GuestWants
+#GetTheTVToWork @GuestWants @NeedsCare
 
 ###### Quiet an alarm or a detector
 
 A smoke detector or an alarm chirps or sounds.
 
-#QuietAnAlarm @GuestWants
+#QuietAnAlarm @GuestWants @NeedsCare
 
 ###### Find a place to park
 
@@ -1101,13 +1101,13 @@ They ask for towels, linen, blankets, soap, a crib or something for the kitchen.
 
 They say the home is dirty, find something left by an earlier guest, or report insects or mice.
 
-#HaveTheHomeCleaned @GuestWants
+#HaveTheHomeCleaned @GuestWants @NeedsCare
 
 ###### Have it quiet, and the air clean
 
 They write about noise, a party, smoke or a neighbour.
 
-#HaveItQuiet @GuestWants
+#HaveItQuiet @GuestWants @NeedsCare
 
 ###### Receive a package
 
@@ -1173,7 +1173,7 @@ They ask for a receipt or an invoice, or for a company name or tax number on one
 
 They complain about the stay, or ask for a refund or a discount because of it.
 
-#BeMadeGoodForABadStay @GuestWants
+#BeMadeGoodForABadStay @GuestWants @NeedsCare
 
 ##### Leave at the end of a stay
 
@@ -1209,7 +1209,7 @@ The guest writes to be answered, or only to say something.
 
 They ask again, ask if anybody is there, or say nobody answered.
 
-#GetAnAnswerAtLast @GuestWants
+#GetAnAnswerAtLast @GuestWants @NeedsCare
 
 ###### Say thanks, and ask for nothing
 
@@ -2591,6 +2591,14 @@ Each update of the site says of itself what it changed. The minute the site runs
 
 #WriteDownWhatEachUpdateChanged @JobSiteUpdates @GitHub
 
+#### Send the guest report of each month
+
+Once a month is over, the report of it in @GuestCare goes to the group of each project whose runner asked for that: how guests rated their stays, what they praised and missed, which homes were rated lowest, and what was mended. Each month is sent once. Turn it on or off under Month in @GuestCare.
+
+- @Loops 3600
+
+#SendTheGuestReportOfEachMonth @JobGuestReports
+
 ### Look at what was reported
 
 Any member can report an intent or an entity from its menu and say why. Each report is an intent that only the moderators can read. Moderation lists them, the newest first.
@@ -2626,5 +2634,19 @@ A rule is one sentence that always holds, whatever else an AI model is told: nev
 - Every answer shows which rules it was told, under what it was told.
 
 #SayWhatMustAlwaysOrNeverHappen
+
+## Take care of every guest, before, during and after their stay
+
+Guest Care, a tab of Reservations, says who of your guests needs somebody, and keeps what you did about it.
+
+- **Needs care** lists guests who wrote that something is wrong, who wait for an answer, whose home has something broken, or who stay long and were not asked how it is. Write it down once it is settled.
+- **To call** lists whom to call today: before they arrive, after the first night, every week of a long stay, and after they left. Beside each stands what to know first: when they come, whether they stayed with you before, what they wrote last, what is broken, and what earlier guests missed in that home.
+- After a call, say how it went. What has to be mended becomes a task with one tick.
+- Once enough guests were called, it says what the calls changed: what they gave their stay, beside everybody else.
+- **Reviews missing** lists stays that can still be reviewed, with the days that are left. Write a friendly reminder, read it, and send it.
+- **Month** is a report for everybody you work with: how guests rated you, what they praised and missed, the homes rated lowest, what was mended and what they wrote about most. Send it to a project, or have it sent every month.
+- What you write down is kept to the project that looks after the home.
+
+#TakeCareOfEveryGuest @GuestCare @Reservations
 
 Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.

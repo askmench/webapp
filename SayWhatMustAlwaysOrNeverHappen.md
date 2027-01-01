@@ -12,5 +12,3 @@ A rule is one sentence that always holds, whatever else an AI model is told: nev
 - Every answer shows which rules it was told, under what it was told.
 
 #SayWhatMustAlwaysOrNeverHappen
-
-Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.

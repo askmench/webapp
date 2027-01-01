@@ -2,4 +2,4 @@
 
 They complain about the stay, or ask for a refund or a discount because of it.
 
-#BeMadeGoodForABadStay @GuestWants
+#BeMadeGoodForABadStay @GuestWants @NeedsCare

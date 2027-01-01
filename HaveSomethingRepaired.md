@@ -2,4 +2,4 @@
 
 They report something broken.
 
-#HaveSomethingRepaired @GuestWants
+#HaveSomethingRepaired @GuestWants @NeedsCare

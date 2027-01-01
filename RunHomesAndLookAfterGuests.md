@@ -333,7 +333,7 @@ They ask to leave bags or luggage before or after their stay, or to have somethi
 
 They are at the home and cannot get in: code, lock, key, fob, gate or buzzer, or they locked themselves out.
 
-#GetInWhenTheDoorDoesNotOpen @GuestWants
+#GetInWhenTheDoorDoesNotOpen @GuestWants @NeedsCare
 
 #### Feel at home
 
@@ -345,37 +345,37 @@ The guest writes about the home they are in.
 
 They report something broken.
 
-#HaveSomethingRepaired @GuestWants
+#HaveSomethingRepaired @GuestWants @NeedsCare
 
 ##### Get the heat or the hot water back
 
 There is no heat, or no hot water.
 
-#GetHeatOrHotWaterBack @GuestWants
+#GetHeatOrHotWaterBack @GuestWants @NeedsCare
 
 ##### Stop a leak, or get the water running
 
 Water leaks, does not drain, or does not come.
 
-#StopALeak @GuestWants
+#StopALeak @GuestWants @NeedsCare
 
 ##### Get the power back
 
 Lights or sockets are dead.
 
-#GetThePowerBack @GuestWants
+#GetThePowerBack @GuestWants @NeedsCare
 
 ##### Get the TV to work
 
 The TV shows nothing, or a service on it does not open.
 
-#GetTheTVToWork @GuestWants
+#GetTheTVToWork @GuestWants @NeedsCare
 
 ##### Quiet an alarm or a detector
 
 A smoke detector or an alarm chirps or sounds.
 
-#QuietAnAlarm @GuestWants
+#QuietAnAlarm @GuestWants @NeedsCare
 
 ##### Find a place to park
 
@@ -423,13 +423,13 @@ They ask for towels, linen, blankets, soap, a crib or something for the kitchen.
 
 They say the home is dirty, find something left by an earlier guest, or report insects or mice.
 
-#HaveTheHomeCleaned @GuestWants
+#HaveTheHomeCleaned @GuestWants @NeedsCare
 
 ##### Have it quiet, and the air clean
 
 They write about noise, a party, smoke or a neighbour.
 
-#HaveItQuiet @GuestWants
+#HaveItQuiet @GuestWants @NeedsCare
 
 ##### Receive a package
 
@@ -495,7 +495,7 @@ They ask for a receipt or an invoice, or for a company name or tax number on one
 
 They complain about the stay, or ask for a refund or a discount because of it.
 
-#BeMadeGoodForABadStay @GuestWants
+#BeMadeGoodForABadStay @GuestWants @NeedsCare
 
 #### Leave at the end of a stay
 
@@ -531,7 +531,7 @@ The guest writes to be answered, or only to say something.
 
 They ask again, ask if anybody is there, or say nobody answered.
 
-#GetAnAnswerAtLast @GuestWants
+#GetAnAnswerAtLast @GuestWants @NeedsCare
 
 ##### Say thanks, and ask for nothing
 

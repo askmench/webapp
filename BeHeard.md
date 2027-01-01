@@ -8,7 +8,7 @@ The guest writes to be answered, or only to say something.
 
 They ask again, ask if anybody is there, or say nobody answered.
 
-#GetAnAnswerAtLast @GuestWants
+#GetAnAnswerAtLast @GuestWants @NeedsCare
 
 ## Say thanks, and ask for nothing
 
