@@ -42,15 +42,25 @@ const gathered = (items, how, known) => { const g = gather(how, known); items.fo
 
 /** a word as a dictionary has it, in the singular @param {string} w */
 const single = w => w.toLowerCase().replace(/[^a-z]/g, '').replace(/ies$/, 'y').replace(/(ch|sh|x|ss)es$/, '$1').replace(/([^s])s$/, '$1');
-/** Of which kind a thing is by its name: the number of the only kind whose name stands in it, from 1 on, and 0 where none does, or several. A kind may have two names: "Contacts and Customers"
+/** the words of a name, each in the singular @param {string} s */
+const words = s => s.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[^A-Za-z]+/).map(single).filter(Boolean);
+/** the names of a kind that has several, "Contacts and Customers", each by itself @param {string} k */
+const each = k => k.split(/\s*(?:,|&|\band\b)\s*/).filter(Boolean);
+/** Of which kind a thing is by its name: the number of the only kind whose name stands in it, from 1 on, and 0 where none does, or several
     @param {string[]} kinds @returns {(title: string) => number} */
 function naming(kinds) {
-  const words = (/** @type {string} */ s) => s.replace(/([a-z])([A-Z])/g, '$1 $2').split(/[^A-Za-z]+/).map(single).filter(Boolean), names = kinds.flatMap((k, i) => k.split(/\s*(?:,|&|\band\b)\s*/).map(n => ({ i, w: words(n) })).filter(n => n.w.length));
+  const names = kinds.flatMap((k, i) => each(k).map(n => ({ i, w: words(n) })).filter(n => n.w.length));
   return title => { const ws = words(String(title || '')), hits = []; for (const n of names) for (let a = 0; a + n.w.length <= ws.length; a++) if (n.w.every((w, j) => ws[a + j] === w)) hits.push({ i: n.i, a, end: a + n.w.length });
     const of = new Set(hits.filter(h => !hits.some(o => o !== h && o.end - o.a > h.end - h.a && o.a <= h.a && o.end >= h.end)).map(h => h.i)); return of.size === 1 ? [...of][0] + 1 : 0; };      // (a longer name counts before the one within it: a phone number is no number)
 }
 /** what a question asks, so that the same one is known again in another form: its words, without signs and numbers @param {any} title */
 const asked = title => String(title || '').toLowerCase().replace(/[^\p{L}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+/** What each kind is called in a question and in its answer: the first of its names, or all of them where another begins with the same @param {string[]} kinds */
+const called = kinds => { const first = kinds.map(k => each(k)[0] || k); return first.map((f, i) => (first.indexOf(f) === first.lastIndexOf(f) ? f : kinds[i])); };
+/** Which of these an answer names, after what it says of the thing ("van = Vehicles"): its number from 1 on, and 0 where it is none of them. A name says what it is, where a number is soon mistaken for another
+    @param {any} v @param {string[]} names */
+const which = (v, names) => { const said = words(String(v || '').split('=').pop() || '').join(' '), all = names.map(n => words(n).join(' ')), at = all.indexOf(said); if (at >= 0 || !said) return at + 1;
+  const begun = all.filter(n => n.startsWith(said + ' ')), within = all.filter(n => n && said.startsWith(n + ' ')).sort((a, b) => b.length - a.length); return all.indexOf(begun.length === 1 ? begun[0] : begun.length ? '' : within[0]) + 1; };      // (the beginning of one name alone, or a name with more behind it)
 /** What a model answers a line each, "12: 7": Map('12' → '7') @param {any} said @returns {Map<string, string>} */
 const pairs = said => new Map(String(said || '').split('\n').map(l => /^\W*([a-z]?\d+)\s*[:=)-]\s*(.+?)\s*$/i.exec(l)).filter(m => !!m).map(m => [m[1].toLowerCase(), m[2]]));
 /** the number in such an answer, of as many as there are; 0 where it names none of them @param {any} v @param {number} most */
@@ -58,4 +68,4 @@ const pick = (v, most) => { const n = N((/\d+/.exec(String(v || '')) || [])[0]);
 /** a list in questions no longer than so many characters, and no more than so many at once @template T @param {T[]} list @param {(x: T) => number} long @param {{ chars: number, most: number }} how @returns {T[][]} */
 function parts(list, long, { chars, most }) { const out = /** @type {any[][]} */ ([]); let now = /** @type {any[]} */ ([]), n = 0; for (const x of list) { const l = long(x); if (now.length && (n + l > chars || now.length >= most)) { out.push(now); now = []; n = 0; } now.push(x); n += l; } return now.length ? [...out, now] : out; }
 
-module.exports = { GAP, letters, open, wordsOf, common, start, gather, gathered, naming, asked, pairs, pick, parts };
+module.exports = { GAP, letters, open, wordsOf, common, start, gather, gathered, naming, called, which, asked, pairs, pick, parts };

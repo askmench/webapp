@@ -13,6 +13,8 @@ is(['List contacts', 'Create a customer', 'getInvoiceById', 'Update a phone numb
 { const items = WHO.flatMap((who, i) => SAYS.map((s, j) => ({ id: i * 10 + j, talk: i, lines: lines(s(who), who) }))), odd = { id: 99, talk: 9, lines: ['See you at the lake house tomorrow morning'] }, got = W.gathered([...items, odd], { least: 5, alike: 0.6 });
   is(got.map(g => [g.id, g.of]), [[0, [0, 10, 20, 30, 40, 50]], [0, [1, 11, 21, 31, 41, 51]]], 'two templates, though both end alike; what was said once is none');
   is(W.gathered(items.slice(0, 4), { least: 5, alike: 0.6 }).length, 0, 'and none before enough conversations hold it'); is(W.gathered(items.slice(0, 2), { least: 5, alike: 0.6 }, [{ id: 7, lines: lines(SAYS[0]('Ana'), 'Ana') }]).map(g => [g.id, g.of]), [[7, [0]]], 'but one that is known is known at once'); }
+{ const kinds = ['Contacts and Customers', 'PMS Tasks', 'Tasks and Checklists', 'Listings', 'Listing Custom Fields', 'Texts & Calls', 'Phone Book', 'Phone Numbers'], called = W.called(kinds); is(called, ['Contacts', 'PMS Tasks', 'Tasks', 'Listings', 'Listing Custom Fields', 'Texts', 'Phone Book', 'Phone Numbers'], 'a kind is called by the first of its names'); is(W.called(['Tasks and Checklists', 'Tasks & Goals']), ['Tasks and Checklists', 'Tasks & Goals'], 'or by all of them where that is not enough');
+  is(['person = Contacts', 'step = task', 'field = Listing Custom', 'text = Texts & Calls', 'number = phone', 'Listings', 'wall = none', 'wall = Walls', ''].map(a => W.which(a, called)), [1, 3, 5, 6, 0, 4, 0, 0, 0], 'and known by it in an answer, one or many, and by the beginning of it where that is of one alone'); }
 is([[...W.pairs('12: 7\n- c3: 0\n4) Tent; Diet\nnothing')], W.pick('7', 9), W.pick('12', 9), W.pick('none', 9), W.asked('📞 Your Cell Number? 2025') === W.asked('Your cell number')], [[['12', '7'], ['c3', '0'], ['4', 'Tent; Diet']], 7, 0, 0, true]); is(W.parts([1, 2, 3, 4, 5], x => x, { chars: 6, most: 3 }), [[1, 2, 3], [4], [5]]);
 
 (async () => {
@@ -64,7 +66,7 @@ async function whole(url) {
 
     // what the skills of apps work on: the same name is asked about once
     for (const [tag, title, does] of [['AddBill', 'Add a bill', 'Changes'], ['ListPeople', 'List contacts', 'Reads'], ['AddBill2', 'Add a bill', 'Changes'], ['Ping', 'Ping', 'Reads']]) await intent('MENCH', tag, title + '\n\nDoes it.\n\n@' + H[does], [names$(does)]);
-    asked.length = 0; says = t => t.split('\n').map(l => l.replace(/: .*/, '') + ':' + (/bill/.test(l) ? 1 : /contacts/.test(l) ? 2 : 0)).join('\n'); await run(); is([asked, await list('works')], [['1: add a bill\n2: ping'], ['AddBill Invoices Model', 'ListPeople Contacts Loops', 'AddBill2 Invoices Model', 'Ping Model']], 'and the name of one kind alone in it is enough');
+    asked.length = 0; says = t => t.split('\n').map(l => l.replace(/: .*/, '') + ':' + ' ' + (/bill/.test(l) ? 'bill = Invoices' : /contacts/.test(l) ? 'contact = contacts' : 'ping = none')).join('\n'); await run(); is([asked, await list('works')], [['1: add a bill\n2: ping'], ['AddBill Invoices Model', 'ListPeople Contacts Loops', 'AddBill2 Invoices Model', 'Ping Model']], 'and the name of one kind alone in it is enough');
 
     await intent('MENCH', 'AddBill3', 'Add a bill\n\nOf another app.\n\n@' + H.Changes, [names$('Changes')]); asked.length = 0; await run(); is([asked.length, (await list('works')).pop()], [0, 'AddBill3 Invoices Loops'], 'another of the same name is asked of nobody');
     await E('Pings'); names[H.Pings] = 'Pings'; await under('KindsOfThings', 'Pings', 2); forget(); await run(); is([asked.length, (await list('works')).filter(l => /^Ping /.test(l))], [0, ['Ping Pings Loops']], 'what was of no kind is looked at once more when there is a new one, and says it in place of what stood there');
@@ -88,7 +90,7 @@ async function whole(url) {
     is(await ties.of(null, P.AddBill), [{ h: 'WorksOn', name: 'WorksOn', cover: '', n: 1, of: [{ h: 'Invoices', name: 'Invoices', cover: '' }] }]);
 
     // a model that rests ends the run, and what it was not asked is asked in the next one; a run of so many does no more of each
-    await intent('MENCH', 'NewOne', 'Send a bill\n\n@' + H.Reads, [names$('Reads')]); says = () => null; r = await run(); is([r.trouble, (await list('works')).length], [['It rests'], 5]); says = () => '1:1'; await run(); is((await list('works')).length, 6); r = await ties.run(site, ann, loop, null); is([r.found, r.trouble], [[], []], 'with nothing left, nobody is asked');
+    await intent('MENCH', 'NewOne', 'Send a bill\n\n@' + H.Reads, [names$('Reads')]); says = () => null; r = await run(); is([r.trouble, (await list('works')).length], [['It rests'], 5]); says = () => '1: bill = Invoice'; await run(); is([(await list('works')).length, (await list('works')).pop()], [6, 'NewOne Invoices Model']); r = await ties.run(site, ann, loop, null); is([r.found, r.trouble], [[], []], 'with nothing left, nobody is asked');
     is((await q('SELECT * FROM mench.compare()')).filter(x => N(x.held) !== N(x.same)), [], 'and the caches say what the interactions say');
   } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }

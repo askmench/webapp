@@ -83,13 +83,17 @@ module.exports = {
   ],
   /** @type {any[][]} */ moved: [
     // which of them holds where nothing was chosen is a link of its own (entities.js, usual), and no word behind these four any more
-    ['TimeRange', 'RangeLast30Days', 4, 4, 'last 30'], ['CalendarDayStartsAt', 'CalendarDayFrom7', 3, 3, '7'], ['CalendarOpensOn', 'CalendarOpensWeek', 2, 2, ''], ['ContextDepth', 'ContextNotes', 2, 2, '24000']
+    ['TimeRange', 'RangeLast30Days', 4, 4, 'last 30'], ['CalendarDayStartsAt', 'CalendarDayFrom7', 3, 3, '7'], ['CalendarOpensOn', 'CalendarOpensWeek', 2, 2, ''], ['ContextDepth', 'ContextNotes', 2, 2, '24000'],
+    // as many names as a model sorts well in one question, without thinking first (apps/3904406.ties.js)
+    ['LoopLimits', 'NamesInAQuestionOnLinks', 48, 48, '200']
   ],
   /** @type {any[][]} */ merged: [
   ],
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { HomeCodeAsksGenie: 'the owner reads what the privacy policy is to say of a question asked by the code of a home first (apps/11542291.md)', ...Object.fromEntries(['AgentPrice', 'AgentPaidInto', 'AgentPayments', 'AgentPaidUntil'].map(h => [h, 'the owner reads what whoever pays for an agent and whoever is paid agree to first (apps/7694826.md)'])) },
   /** @type {any[]} */ changes: [
+    // a kind is named in the answer, and what the skill is done to before it (apps/3904406.ties.js)
+    { intent: 'SayWhatEachSkillWorksOn', by: '', was: 'the answer is 0.\n\nAnswer with one line for each, in their order, and nothing else: its number, a colon, and the number of the kind. Such as 12:4', now: 'it is none.\n\nAnswer with one line for each, in their order, and nothing else: its number, a colon, what it is done to in one word, an equals sign, and the kind by its name above, or none. Such as 12: van = Vehicles' },
     { intent: 'WriteAnIntentInOneWindow', was: '- The plus adds a photo, a video, a GIF or an emoji,', now: '- You can leave the @ out. A name that is on {Mench}, such as {Airbnb} or Vancouver, becomes a link, and your words stay as you wrote them. Where it could be more than one thing, or somebody would be told of it, you are asked once.\n- The plus adds a photo, a video, a GIF or an emoji,' },
     { intent: 'GiveWorkAndSeeItDone', was: '- A message becomes a', now: '- Write what a home is called, such as LOFT-5, in {a task} of {a space} that has it, and the {task} is about that home: it shows who comes next there.\n- A message becomes a' },
     // what About says of Link Map, of a question with every view on it and of an article that many write (apps/11716750.js, apps/11716751.js, apps/44348.articles.js)

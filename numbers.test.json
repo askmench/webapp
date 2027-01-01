@@ -559,7 +559,7 @@
  "TimesALoopIsStartedInAnHour": 25,
  "ConversationsOfATemplate": 5,
  "QuestionsOnLinksAtOnce": 4,
- "NamesInAQuestionOnLinks": 400,
+ "NamesInAQuestionOnLinks": 200,
  "CharactersInAQuestionOnLinks": 16000,
  "MinutesOfARunOfLinks": 50,
  "DaysBeforeATask": 14,

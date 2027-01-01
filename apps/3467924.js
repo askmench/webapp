@@ -1841,7 +1841,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // Nothing is published here: the answer is handed back with the model's own entity and the lines that say as which agent, who asked and
   // what it took, and whoever sends it writes it as an intent of the thread it answers. Asked with no agent, for a member's own work (the reasons behind their ratings,
   // apps/3900252.ratingsread.js), the AI model `app` names answers, in the version `model`, or the first they connected; for Genie AI, whoever does that feature for the member (`feature`: its handle).
-  // `work`: the intent this is the work of, such as a loop. What it says itself of how hard the model thinks holds, and what it asks is counted apart, so that guests are answered meanwhile. `quick`: it is answered without thinking first, where the model can: names are sorted that way for a third of what it costs else.
+  // `work`: the intent this is the work of, such as a loop. What it says itself of how hard the model thinks holds, and what it asks is counted apart, so that guests are answered meanwhile. `quick`: it is answered without thinking first, where the model can: names are sorted that way for a third of what it costs else, and what it is told each time is read from its maker's cache.
   //   { text, by: { id, handle, name }, model, app: { handle, name }, lines, cost: in US dollars } or { error }
   const talked = often();                                    // answers an hour for one member's assistant: a loop, or a flood, does not run a key dry
   async function converse(site, me, { agent = null, feature: born = '', app: name = '', model: named = '', work = 0, quick = false, system, text }) {
@@ -1861,7 +1861,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     // a word they never want in one is not sent on, though what it took is counted (`held`: the lines say so).
     const g = await guardOf(me), barred = g.set.never.length ? guardRules.holds(String(text || ''), g.set.never) : '';
     if (barred) return { error: harness.neverSays(app.service.who, barred, g.field('never')), guard: true };
-    let got = null; try { got = await askWhole(app.service, h.key, model, g.mask.out(String(system || '')), [{ text: g.mask.out(String(text || '')) }], work ? { ...harness.asking(set), quick } : {}); } catch (e) { got = { error: Sx('SayCouldNotBeReachedTryAgainInAMoment1vax', "{} could not be reached. Try again in a moment", app.service.who) }; }
+    let got = null; try { got = await askWhole(app.service, h.key, model, g.mask.out(String(system || '')), [{ text: g.mask.out(String(text || '')) }], work ? { ...harness.asking(set), quick, cache: quick } : {}); } catch (e) { got = { error: Sx('SayCouldNotBeReachedTryAgainInAMoment1vax', "{} could not be reached. Try again in a moment", app.service.who) }; }
     if (!got || got.error || !String(got.text || '').trim()) return { error: (got && got.error) || Sx('SaySentBackNothing9ia0', "{} sent back nothing", app.service.who) };
     got.text = g.mask.back(String(got.text));
     const kept = g.set.neverAnswer.length ? guardRules.holds(got.text, g.set.neverAnswer) : '';      // (not `held`: that is the function that reads the member's key, asked above)
