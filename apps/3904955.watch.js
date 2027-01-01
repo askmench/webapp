@@ -1,4 +1,4 @@
-// App 3904955 on mench.com: Test Cases (@TestCases). Who is told when one starts failing.
+// App 3904955 on mench.com: Mench Tests (@TestCases). Who is told when one starts failing.
 //
 // A failure that stands in the log, on Mench and in the menu's number alone is a failure nobody is told of. What is told, and when:
 //
@@ -34,21 +34,21 @@ function judge(s, { at, failing }) {
 }
 
 const span = ms => { const m = Math.max(1, Math.round(ms / MIN)); return m < 90 ? (m === 1 ? Sx('Say1Minute2x0t', "1 minute") : Sx('SayMinutes2lp1', "{} minutes", m)) : m < 2880 ? Sx('SayHours4y4x', "{} hours", Math.round(m / 6) / 10) : Sx('SayDays8xns', "{} days", Math.round(m / 144) / 10); };
-// The email, in the words of the cases themselves. link: the address of Test Cases
+// The email, in the words of the cases themselves. link: the address of Mench Tests
 function letter(what, { site, total = 0, cases = [], since, until, at, link }) {
   const n = cases.length, shown = cases.slice(0, TELLS.many), names = [...shown.map(c => '- ' + c.name + ': ' + c.says), ...(n > shown.length ? [Sx('SayAndMore9k2r', "and {} more", n - shown.length)] : [])];
-  const foot = ['', Sx('SayEveryTestCaseAndWhatEachFound2cyd', "Every {test case}, and what each found: {}", link), '', Sx('SayYouGetThisBecauseYouAdministerMuteTestCasesT0otq', "You get this because you administer {}. Mute {Test Cases} there to stop these emails.", site)];
+  const foot = ['', Sx('SayEveryTestAndWhatEachFound0094', "Every test, and what each found: {}", link), '', Sx('SayYouGetThisBecauseYouAdministerMuteMenchTests12xb', "You get this because you administer {}. Mute {Mench Tests} there to stop these emails.", site)];
   if (what === 'silent') return { subject: Sx('SayHasNotBeenAbleToCheckItselfFor5cyr', "{} has not been able to check itself for {}", site, span(at - since)), lines: [Sx('SayThatHappensWhenTheDatabaseOrTheServerIsTooBu8y2u', "That happens when the database or the server is too busy to answer anybody, so its pages are likely slow or not answered at all."), '', Sx('SayOneMoreEmailComesWhenItCanCheckItselfAgain3tpd', "One more email comes when it can check itself again."), ...foot] };
-  if (what === 'back') return { subject: Sx('SayCanCheckItselfAgain4f6r', "{} can check itself again", site), lines: [Sx('SayAllTestCasesPassItCouldNotCheckItselfFor3nf7', "All {} {test cases} pass. It could not check itself for {}.", total, span(at - since)), ...foot] };
-  if (what === 'well') return { subject: Sx('SayIsWellAgain167m', "{} is well again", site), lines: [Sx('SayAllTestCasesPassAndNothingHasFailedForAnHour4t6h', "All {} {test cases} pass, and nothing has failed for an hour. The trouble lasted {}.", total, span(until - since)), ...foot] };
-  return { subject: n === 1 ? Sx('Say1TestCaseIsFailing2q1y', "{}: 1 {test case} is failing", site) : Sx('SayTestCasesAreFailing2kuu', "{}: {} {test cases} are failing", site, n),
-    lines: [what === 'grew' ? Sx('SayItHasGrownOfTheTestCasesFailNowAfterTheFirst1jkf', "It has grown: {} of the {} {test cases} fail now, {} after the first.", n, total, span(at - since)) : n === 1 ? Sx('Say1OfTheTestCasesFailedTwiceSomeMinutesApartIt2dsx', "1 of the {} {test cases} failed twice, some minutes apart. It began {} ago.", total, span(at - since)) : Sx('SayOfTheTestCasesFailedTwiceSomeMinutesApartItB91cy', "{} of the {} {test cases} failed twice, some minutes apart. It began {} ago.", n, total, span(at - since)),
+  if (what === 'back') return { subject: Sx('SayCanCheckItselfAgain4f6r', "{} can check itself again", site), lines: [Sx('SayAllTestsPassItCouldNotCheckItselfFor3fsh', "All {} tests pass. It could not check itself for {}.", total, span(at - since)), ...foot] };
+  if (what === 'well') return { subject: Sx('SayIsWellAgain167m', "{} is well again", site), lines: [Sx('SayAllTestsPassAndNothingHasFailedForAnHourTheT6z96', "All {} tests pass, and nothing has failed for an hour. The trouble lasted {}.", total, span(until - since)), ...foot] };
+  return { subject: n === 1 ? Sx('Say1TestIsFailing4iqt', "{}: 1 test is failing", site) : Sx('SayTestsAreFailing2y5j', "{}: {} tests are failing", site, n),
+    lines: [what === 'grew' ? Sx('SayItHasGrownOfTheTestsFailNowAfterTheFirst3qoh', "It has grown: {} of the {} tests fail now, {} after the first.", n, total, span(at - since)) : n === 1 ? Sx('Say1OfTheTestsFailedTwiceSomeMinutesApartItBega0ofu', "1 of the {} tests failed twice, some minutes apart. It began {} ago.", total, span(at - since)) : Sx('SayOfTheTestsFailedTwiceSomeMinutesApartItBegan5xr3', "{} of the {} tests failed twice, some minutes apart. It began {} ago.", n, total, span(at - since)),
       '', ...names, '', Sx('SayOneMoreEmailComesWhenNothingHasFailedForAnHo5sgt', "One more email comes when nothing has failed for an hour."), ...foot] };
 }
 
 /* read(): what stands told on Mench → { since, count, grew } or null. keep(open or null): writes it, or takes it back.
    ready(): the sender with everything it needs in memory → { to: how many are told, send(subject, text) }, asked for after every look.
-   soon(ms): has the cases looked at again. site, link: whose test cases these are, and where they stand. */
+   soon(ms): has the cases looked at again. site, link: whose tests these are, and where they stand. */
 module.exports = ({ now = Date.now, read, keep, ready, soon = () => {}, site = 'Mench', link = '', log = () => {} }) => {
   const s = { found: new Map(), well: 0, open: null }; let known = false, sender = null, looked = now(), silent = 0, seen = '';
   async function send(what, about) {
@@ -56,7 +56,7 @@ module.exports = ({ now = Date.now, read, keep, ready, soon = () => {}, site = '
     const { subject, lines } = letter(what, { site, link, at: now(), ...about });
     try { await sender.send(subject, lines.join('\n')); log('[testcases] told by email (' + what + '): ' + subject); return true; } catch (e) { log('[testcases] the email was not sent (' + what + '): ' + String((e && e.message) || e).replace(/\S+@\S+/g, '[address]').slice(0, 200)); return false; }
   }
-  // after a look. run: what the test cases came to ({ total, groups }), as apps/3904955.js gives it
+  // after a look. run: what the tests came to ({ total, groups }), as apps/3904955.js gives it
   async function after(run) {
     looked = now();
     if (run.at && run.at === seen) return null;                // the look before this one, shown again: nobody looked twice

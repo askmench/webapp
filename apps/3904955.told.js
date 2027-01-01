@@ -1,7 +1,7 @@
 // @ts-check
-// App 3904955 on mench.com: Test Cases (@TestCases). What was told of the ones that fail. What Mench is, in full: https://mench.com/about
+// App 3904955 on mench.com: Mench Tests (@TestCases). What was told of the ones that fail. What Mench is, in full: https://mench.com/about
 'use strict';
-/* Whoever is told by email that test cases fail is told once (3904955.watch.js), whichever server looks next. So what was told stands on Mench until it is told that all is well, each part of it a link of its own:
+/* Whoever is told by email that tests fail is told once (3904955.watch.js), whichever server looks next. So what was told stands on Mench until it is told that all is well, each part of it a link of its own:
 
      @TestCasesTold        the site, since when (the value) and how many failed then (`num`), and each case that failed, by its own entity
      @TestCasesToldAgain   the site, once it was told that it grew */

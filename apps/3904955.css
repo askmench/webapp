@@ -1,4 +1,4 @@
-/* Test Cases: how much of the site is whole, then each group with its cases */
+/* Mench Tests, and Genie Tests drawn as it is: how much of the site is whole, then each group with its cases */
 .tcs { padding: 4px 16px 40px; }
 .tcsum { padding: 16px 18px; margin: 8px 0 12px; border: 1px solid var(--line); border-radius: 14px; }
 .tcs1 { display: flex; gap: 14px; align-items: flex-start; }
@@ -47,4 +47,8 @@ details.tcg[open] { margin-bottom: 18px; }
 .tcc.bad .tcn a { font-weight: 600; }
 .tcw { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .tcc.bad .tcw { color: var(--red); }
+.tcc.waits .tck svg.ic, .tcc.waits .tck i { color: var(--amber); }
+.tcg h2 b.waits, .tcg summary b.waits { color: var(--amber); }
+.tcf .waits { box-shadow: inset 0 0 0 1px var(--amber); }
+.tcw a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 @media (max-width: 640px) { .tcc { grid-template-columns: 20px minmax(0, 1fr); } .tcw { grid-column: 2; } .tcs1 b { font-size: 21px; } .tcf { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tcd ol { gap: 3px; } }

@@ -1,6 +1,6 @@
 # https://mench.com/@3904759 Left Menu
 # Every night the left menu is pressed through in Safari on an iPhone, as Apple's simulator draws it: on a new Mench, started from the file mench.com gives out, by its first person (tools/iphone.js).
-# What did not work is a line each of this run, which Test Cases reads (@TestMenuOnAnIPhone), and so tells whoever runs the site. What Mench is, in full: https://mench.com/about
+# What did not work is a line each of this run, which Mench Tests reads (@TestMenuOnAnIPhone), and so tells whoever runs the site. What Mench is, in full: https://mench.com/about
 name: iphone
 on:
   schedule:
@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: 26          # the version the live site runs on
           cache: npm
-      - name: an iPhone that answers, and a new Mench for it      # (where one of them does not start, nothing is said of the menu: that is no fault of it, and nobody is written to. Test Cases counts the nights)
+      - name: an iPhone that answers, and a new Mench for it      # (where one of them does not start, nothing is said of the menu: that is no fault of it, and nobody is written to. Mench Tests counts the nights)
         id: ready
         continue-on-error: true
         timeout-minutes: 35

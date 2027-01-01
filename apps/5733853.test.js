@@ -1,6 +1,7 @@
 // What Genie would have cost over past months (apps/5733853.js would), on stand-in listings and stays
 const assert = require('assert');
 const B = require('./5733853.billing');
+require('../skills').stub();                                  // how the fee is worked out, as it was written first
 const props = [{ id: 1, h: 'A', title: 'Loft', via: ['GuestyCanada'], kind: 'pms', on: true, intervals: [[Date.parse('2026-12-10'), null]] },
   { id: 2, h: 'B', title: 'Studio', via: ['GuestyUSA'], kind: 'direct', on: true, intervals: [] }, { id: 3, h: 'C', title: 'Off now', via: [], kind: 'pms', on: false, intervals: [[0, 1]] }];
 const stays = [{ prop: 1, in: '2026-02-01', out: '2026-02-11', gross: 1000, currency: 'CAD' }, { prop: 1, in: '2026-11-28', out: '2026-12-03', gross: 500, currency: 'CAD' },

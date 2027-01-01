@@ -1,4 +1,4 @@
-/* What was told of the test cases that fail stands on Mench, each part of it a link of its own (apps/3904955.told.js). */
+/* What was told of the tests that fail stands on Mench, each part of it a link of its own (apps/3904955.told.js). */
 'use strict';
 const assert = require('assert'), { fits, writes } = require('../tools/standin'), { INCLUDE, REMOVAL } = require('../ids'), born = require('../born');
 let n = 0; const test = async (name, fn) => { try { await fn(); n++; } catch (e) { process.exitCode = 1; console.error('FAILED: ' + name + '\n' + (e && e.stack || e)); } };
@@ -20,5 +20,5 @@ const world = (ids = { testcases: APP, testcasestold: TOLD, testcasestoldagain: 
     const w = world(); w.links.push({ id: 5, type: INCLUDE, entity_in: TOLD, entity_out: HOME, intent_in: null, intent_out: null, num: null, value: '2026-12-31T10:00:00.000Z 4 1\n@TestJoin' }); assert.strictEqual((await w.read()).since, since); await w.keep(null, []); assert.deepStrictEqual(w.links, []);
     const none = world({ testcases: APP }); assert.deepStrictEqual([await none.read(), await none.keep({ since, count: 1, grew: false }, [])], [null, 0]);
   });
-  console.log('what was told of the test cases: ' + n + ' tests passed');
+  console.log('what was told of the tests: ' + n + ' tests passed');
 })();

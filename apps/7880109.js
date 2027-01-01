@@ -12,7 +12,7 @@
 //   locked    each file is compressed and locked (AES-256-GCM) before it leaves the server, with a key made from the site key, and opens only
 //             under its own name. The folder is named by the site key too, so nobody else can tell where the files lie
 //   proved    the night's list and one of its blocks are read back from the bucket, opened, and held against what Mench says. Then the three
-//             caches are held against Mench (db/measure.js). What came of both stands in the night's list: Test Cases reads it there
+//             caches are held against Mench (db/measure.js). What came of both stands in the night's list: Mench Tests reads it there
 //   kept      for DaysACopyIsKept. An older night is deleted, with every file that no night since names: what somebody had on Mench before they were
 //             erased (apps/7663199.erase.js) lies here until then, and no longer
 //   back      node tools/restore.js opens a night, checks every file of it, and writes it into an empty database

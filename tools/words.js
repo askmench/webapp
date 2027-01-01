@@ -57,7 +57,7 @@ const SHOWTO = /^(textContent|innerText|title|placeholder|alt|ariaLabel)$/;
 const PICTURE = /^\(*\s*(icon|pic|coverIcon|avatar|wsIcon|chkIcon|appHead|head|empty|mediaOf|logo|mark|tick|x|plus|spin)\b\s*\(|^\(*\s*(x|plus|tick|ic|ico|av|img|svg)\s*\)*$/;
 // the server: what a text is handed to when it answers a person
 // (which of its arguments are words: new Fail(404, "…"), new Refuse("a_code", "…"), fail(400, id, code, "…"), and what a
-// test case found: pass("…"), fail("…"))
+// test found: pass("…"), fail("…"))
 const SAYAT = { push: [0], Say: [0], Refuse: [0, 1], Fail: [1], PmsError: [0], say: [0], taken: [0], fail: [0, 3], pass: [0], wrong: [1], skip: [1], wall: [1], no: [1], refuse: [1] };
 const SAYTO = /^(error|say|said|says|asks|mind|label|words|who|name|title|text|about|summary|description|email|error_description|note|why|message|bad|cols|rows|placeholder)$/;
 const ONEWORD = /^(error|cols|rows|placeholder)$/;       // ...and where one word alone is words too

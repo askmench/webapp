@@ -19,7 +19,7 @@
                                                                           DELAYS.of(born) the number of the one born with that handle
 
    A new one is laid in tray.js, with its number, and stands from the first start. One that is taken off its list, or no longer written as a number, goes on as
-   the last Mench had for it: a slip of the hand opens no door. Test Cases says which (@TestNumbersThatDecide), and which stand on a list and decide
+   the last Mench had for it: a slip of the hand opens no door. Mench Tests says which (@TestNumbersThatDecide), and which stand on a list and decide
    nothing any more: whoever takes one out of the code takes it off its list in the tray (`apart`). A test, which has no database, reads
    numbers.test.json: what they were on the day each was written. So does a copy to develop on (MENCH_DEV) that is older than a number. */
 const mench = require('./interactions');

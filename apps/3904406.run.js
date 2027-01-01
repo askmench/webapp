@@ -627,7 +627,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     if (!starts && !loopSpec(line[1])) throw new pub.Say(Sx('SayIsFollowedByWhenToRunAsFiveCronFieldsInUTCMi3f2w', "@{} is followed by when to run, as five cron fields in UTC: minute, hour, day of month, month, day of week. \"@{} 0 9 * * *\" runs every day at 9:00, \"@{} */15 * * * *\" every 15 minutes. Or it stands alone, and what starts it stands on the next line, such as @{}", u.handle, u.handle, u.handle, ((await canHappen().catch(() => new Map())).get('whenaguestwrites') || {}).handle || 'WhenAGuestWrites'));
     if (!edit && (await loopLinks(me.id)).length >= LOOPS.most) throw new pub.Say(Sx('SayYouHaveLoopsRemoveOneFirst74tb', "You have {} {loops}. Remove one first", LOOPS.most));
   }
-  // how the loops stand, for Background View and Test Cases: how many there are, are paused, are under way now, and which were
+  // how the loops stand, for Background View and Mench Tests: how many there are, are paused, are under way now, and which were
   // cut off and are still waiting to be taken up (under way for two minutes and more with nobody holding their claim)
   /** The loops Mench keeps for itself whose intent names nothing besides @Loops and its job, so that nobody sees what it works on: { n: how many there are, bare: [hashtags] } */
   async function loopsUntied() {

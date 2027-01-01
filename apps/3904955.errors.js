@@ -1,9 +1,9 @@
 // @ts-check
-// App 3904955 on mench.com: Test Cases (@TestCases). What goes wrong again and again. What Mench is, in full: https://mench.com/about
+// App 3904955 on mench.com: Mench Tests (@TestCases). What goes wrong again and again. What Mench is, in full: https://mench.com/about
 'use strict';
 /* An error that is only a line of the server's log is one nobody reads: one stood there every half hour for two days. So every line that says one is heard here, by its
    kind: its words without what differs from one time to the next (a number, a name, an address, what stands in quotes), so nothing private is kept either. A kind that
-   comes as often within a day as @ErrorsOfAKind says fails a test case, and so becomes a task (3904955.tasks.js).
+   comes as often within a day as @ErrorsOfAKind says fails a test, and so becomes a task (3904955.tasks.js).
 
    A new server comes with every change of the code, and was as deaf as the first. So each time one comes stands on Mench, until it came as often as that: a link from @ErrorsThatCame to @TestCases,
    written by the site, whose value is the kind. Every server reads those of the last day as it starts. One that stands there longer is taken back when its kind comes again, or at a start, and the history
@@ -11,7 +11,7 @@
 
      const errors = require('./3904955.errors')();      heard from the first line of the log on
      errors.heard(…)                                    a line that says an error
-     await errors.keep({ q, pool, site, list, app, as })      from now on they stand on Mench, those heard before it with them. as(work): the work as the app Test Cases, which writes them
+     await errors.keep({ q, pool, site, list, app, as })      from now on they stand on Mench, those heard before it with them. as(work): the work as the app Mench Tests, which writes them
      errors.again()                                     the kinds that came again and again within a day */
 const mench = require('../interactions'), often = require('../often'), together = require('../together'), { INCLUDE } = require('../ids');
 const ERRORS = require('../numbers')({ again: 'ErrorsOfAKind', hour: 'ErrorsWrittenAnHour' }), DAY = 86400000, N = Number;

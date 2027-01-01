@@ -36,7 +36,7 @@ const STEP = /** @type {Record<string, Record<string, string>>} */ ({
 const ALWAYS = new Set(['maydologin', 'maydologout', 'mayseeme', 'mayseeintent', 'mayseeentity']);
 /** the handle, in lower case, that the entity of a thing is born with @param {string} kind @param {string} of */
 const named = (kind, of) => ('may' + kind + of).toLowerCase().replace(/[^a-z0-9]/g, '');
-/** whether a name is one of those: Test Cases does not miss it (server.js, lacking) @param {string} born */
+/** whether a name is one of those: Mench Tests does not miss it (server.js, lacking) @param {string} born */
 const optional = born => /^may(do|see)[a-z0-9]/.test(born);
 
 /** @typedef {{ kind: string, at: string, most: string }} Thing what the code does at an address, and to whom it can be open at the most */

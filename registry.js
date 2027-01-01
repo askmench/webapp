@@ -33,8 +33,9 @@ const EVER = (says = '') => `SELECT c.entity_in || ':' || c.entity_out${says} AS
    a placement it ever held, even one taken back since, is not made again, so what is changed on Mench stands. Everything
    is looked up before Mench's one writer is locked, and nothing is locked where nothing is missing. */
 /** @typedef {{ domain: number, creator?: number, by?: string, entities?: any[], links?: any[], changes?: { handle: string, was?: string, now?: string, to?: string, from?: string }[], named?: any[][], blocked?: any[][], apart?: any[][], moved?: any[][], again?: boolean, log?: (line: string) => void }} Wanted */
+// (words that are added to, the new ones with the old ones in them, are added to where they stand first: one sentence of the privacy policy stood in two of its lines, and what was to follow it once followed it twice)
 /** @param {string} text @param {{ was: string, now: string }} c */
-const saidOver = (text, c) => { if (!c.was.endsWith('…')) return text.split(c.was).join(c.now); const at = text.indexOf(c.was.slice(0, -1)); return at < 0 ? text : text.slice(0, at) + c.now; };
+const saidOver = (text, c) => { if (!c.was.endsWith('…')) return c.now.includes(c.was) ? text.replace(c.was, () => c.now) : text.split(c.was).join(c.now); const at = text.indexOf(c.was.slice(0, -1)); return at < 0 ? text : text.slice(0, at) + c.now; };
 // whether words that were added stand already: as they were added, or as a later change of the same words (`after`) has made them since
 /** @param {string} text @param {{ was: string, now: string }} c @param {{ was: string, now: string }[]} after */
 const stands = (text, c, after) => c.now.includes(c.was) && after.reduce((all, x) => [...all, saidOver(all[all.length - 1], x)], [c.now]).some(now => text.includes(now));

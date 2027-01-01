@@ -1,4 +1,4 @@
-// https://mench.com/@3904955 Test Cases
+// https://mench.com/@3904955 Mench Tests
 // What holds for every source of the site, whoever wrote it. Run: node sources.test.js
 //
 // Several hands write these files at once. A name given to two functions in one scope is no error to JavaScript: the later one

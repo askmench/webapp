@@ -1,4 +1,4 @@
-// https://mench.com/@3904955 Test Cases
+// https://mench.com/@3904955 Mench Tests
 // Tests for how typed words reach the server (page/start.js: question, typedTo, typedAt): never in an address, which the host's
 // log keeps. Run: node page/typedwords.test.js
 'use strict';

@@ -1,4 +1,4 @@
-// https://mench.com/@3904955 Test Cases
+// https://mench.com/@3904955 Mench Tests
 // No type of link is added beside the few there are (listed.js). Run: node linktypes.test.js      What Mench is, in full: https://mench.com/about
 //
 // A type says how two things are connected; what a link is about is said by the entity it names. The database takes a link only of a type

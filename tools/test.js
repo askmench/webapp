@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // @ts-check
-// https://mench.com/@3904955 Test Cases
+// https://mench.com/@3904955 Mench Tests
 // All that is checked before a push, in one go: `npm test`. Every test of the repository, several at a time, and beside them that no text is written bare (tools/words.js) and that the type notes
 // are right (`npm run types`). GitHub does the same after the push, and mails what fails to the owner: so what fails there and not here is a hole in this. What Mench is: https://mench.com/about
 //

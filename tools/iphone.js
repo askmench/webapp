@@ -5,7 +5,7 @@
 //   node tools/iphone.js press <the address of a site> <a file its log is written to>      a new Mench (the app Fork) that nobody joined yet: its first person signs up, and so becomes its administrator
 //
 // What a person does with the menu on a phone is done here with a finger, on the screen of an iPhone as Apple's simulator draws it: the bar at the foot, its strip moved sideways, a page opened from it, the whole menu
-// pulled up, and the window that changes it. GitHub does this every night (.github/workflows/iphone.yml), and Test Cases says what did not work (@TestMenuOnAnIPhone). Safari is spoken to as every browser can be, by
+// pulled up, and the window that changes it. GitHub does this every night (.github/workflows/iphone.yml), and Mench Tests says what did not work (@TestMenuOnAnIPhone). Safari is spoken to as every browser can be, by
 // the WebDriver of the W3C, so the same runs in Chrome: node tools/iphone.js begin http://127.0.0.1:9515 chrome
 'use strict';
 const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf', WAIT = 20000, sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -80,7 +80,7 @@ async function press(b, base, { log = () => {}, all = steps(b, base), failed = a
   }
   return out;
 }
-/** What is said of the menu, as GitHub keeps it with the run: one line for each step that failed, or one that all of them work. Test Cases finds them by the file they name (nights in apps/6287.updates.js), so a run that
+/** What is said of the menu, as GitHub keeps it with the run: one line for each step that failed, or one that all of them work. Mench Tests finds them by the file they name (nights in apps/6287.updates.js), so a run that
     says neither tried nothing @param {{ what: string, ok: boolean, says: string }[]} done */
 const told = done => { const safe = t => String(t).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A'), line = (how, title, says) => '::' + how + ' file=tools/iphone.js,title=' + safe(title).replace(/:/g, '%3A').replace(/,/g, '%2C') + '::' + safe(says), wrong = done.filter(r => !r.ok);
   return wrong.length ? wrong.map(r => line('error', r.what, r.says)) : [line('notice', 'The left menu on an iPhone', 'All ' + done.length + ' work')]; };

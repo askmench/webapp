@@ -1,5 +1,5 @@
 // @ts-check
-// https://mench.com/@3904955 Test Cases
+// https://mench.com/@3904955 Mench Tests
 // A test stands in for the database: it is asked in the forms interactions.js asks and writes in, and answers from rows of its own. Both forms are read here.
 // What Mench is, in full: https://mench.com/about
 //

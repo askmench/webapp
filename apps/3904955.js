@@ -1,5 +1,5 @@
-// App 3904955 on mench.com: Test Cases (@TestCases). Test Cases (@TestCases): an index of everything that has to hold for
-// Mench and its interaction to work, and a check of all of it each time the app is opened. When every case passes the site is
+// App 3904955 on mench.com: Mench Tests (@TestCases): everything that has to hold for Mench to work, each thing a test of its own,
+// and a check of all of it each time the app is opened. When every test passes the site is
 // whole; when one does not, the page says which, and what it found, in words that can be handed to whoever (a person or an
 // AI) will put it right.
 //
@@ -28,6 +28,11 @@
 //                the imports a restart cut short are taken up, and the run a deploy cut off is made again, as its
 //                start ends. Until then the cases that wait for that say so and pass; a start that does not end within
 //                ten minutes fails each of them
+//   waits        what is found is nobody's fault and somebody's to do, a stay that has no home yet say: the case passes, says it, and is
+//                marked as waiting for whoever runs the homes. Nobody is told of it by email, and it makes no task
+//   last         a case that looks at what the others found, such as how long each page took, is asked once they are done
+//   the root     what is checked is what stands under one entity: @TestCases for Mench itself, and @GenieTests for the homes, whose
+//                cases are in a file of their own. Both are run by this file
 //   the interaction    is kept by the database itself: a guard refuses to change or delete an interaction once it is written, and
 //                one function writes, one interaction at a time. A run looks that both are in place
 //   who          Mench says: the app sits under the Administration superpower, so administrators read the cases
@@ -45,10 +50,7 @@ const { SLOWLY } = require('../db/measure');
 const LISTED = { testpages: 'apps', testapi: 'endpoints', testsites: 'sites' };
 
 const N = Number;
-const ago = (t, now) => { const s = Math.max(0, Math.round((now - new Date(t).getTime()) / 1000)); return s < 90 ? Sx('SaySecondsAgo1zxu', "{} seconds ago", s) : s < 5400 ? Sx('SayMinutesAgo3j8p', "{} minutes ago", Math.round(s / 60)) : s < 129600 ? Sx('SayHoursAgo1d5r', "{} hours ago", Math.round(s / 3600)) : Sx('SayDaysAgo3c6z', "{} days ago", Math.round(s / 86400)); };
-const clip = (s, most = 300) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1) + '…' : t; };
-const list = (items, most = 8) => items.length > most ? Sx('SayAndMore1e7y', "{} and {} more", items.slice(0, most).join(', '), items.length - most) : items.join(', ');
-const pass = says => ({ ok: true, says: clip(says) }), fail = says => ({ ok: false, says: clip(says, 600) });
+const { clip, pass, fail, waits, ago, list, shell } = require('./3904955.says');
 const pause = (x, ms) => (x.wait ? x.wait(ms) : new Promise(done => setTimeout(done, ms)));      // (a test hands in a wait of its own)
 const size = n => (n >= 1073741824 ? Sx('SayGB4jsp', "{} GB", (n / 1073741824).toFixed(1)) : Sx('SayMB2heh', "{} MB", Math.round(n / 1048576)));
 const LASTS = require('../numbers')({ start: ['MinutesAStartMayTake', 60000], tried: ['DaysWithoutAnIPhone', 86400000] });                                        // how long a server may take to start before what waits for its start is a failure
@@ -89,7 +91,7 @@ const RUN = {
     if (last && N(last.id) < N(a.id)) { await pause(x, 1500); [got, last] = await read(); }      // the count it has is given at once, while a new one is made (apps/33292.js): what comes a moment later is the new one
     if (got.status !== 200 || !last) return fail(Sx('SayMenchInNumbersWasNotAnswered6wb6', "{Mench} in numbers was not answered: {}", (got.status || got.error)));
     // an interaction written in the last few seconds may not be in the numbers yet: they are read again at most once a second
-    return N(last.id) >= N(a.id) || x.now() - new Date(a.time).getTime() < 5000 ? pass(Sx('SayInteractionsTheNewestWritten8tsd', "{} {interactions}, the newest written {}", got.data.interactions, (ago(last.time, x.now()))))
+    return N(last.id) >= N(a.id) || x.now() - new Date(a.time).getTime() < 5000 ? pass(Sx('SayInteractionsTheNewestWritten8tsd', "{} {interactions}, the newest written {}", N((got.data.total || {}).count).toLocaleString('en-US'), (ago(last.time, x.now()))))
       : fail(Sx('SayEveryoneIsToldTheNewestInteractionIsAndMench439s', "Everyone is told the newest {interaction} is {}, and {Mench} holds {}, written {}: the pages are not being told when something is written", last.id, a.id, (ago(a.time, x.now()))));
   },
   // Every number the site decides by is an entity on Mench with a number on it (numbers.js). One that is not goes on as it last was, and is said here; and so is one that nothing goes by any more
@@ -409,20 +411,10 @@ const RUN = {
     return pass(Sx('SayLastStartedOnCodeStartsInTheLastHourOfThemOn08ht', "Last started {}, on code {}. Starts in the last hour: {}, {} of them on the code running now", ago(starts[0].at, now), starts[0].code || '?', hour.length, same.length));
   }
 };
-// A page asked for as a visitor: answered as a page, by the shell every page is drawn in.
-function shell(got, path) {
-  if (got.error) return fail(Sx('SayWasNotAnswered2a0y', "{} was not answered: {}", path, got.error));
-  if ([301, 302, 303, 307, 308].includes(got.status)) return pass(Sx('SayLeadsOnToInMs5qhw', "Leads on to {}, in {} ms", (clip(got.location || Sx('SayAnotherAddress40gk', "another address"), 80)), got.ms));
-  if (got.status !== 200) return fail(Sx('SayAnswered2639', "{} answered {}", path, got.status));
-  if (!/text\/html/.test(got.type || '')) return fail(Sx('SayWasAnsweredAsNotAsAPage4hdh', "{} was answered as {}, not as a page", path, (got.type || Sx('SayNothing4bon', "nothing"))));
-  if (!/<script[^>]+src="\/app\.js/.test(got.text || '')) return fail(Sx('SayWasAnsweredWithoutThePagesOwnScriptThePageWo5odv', "{} was answered without the page's own script: the page would stay empty", path));
-  return pass(Sx('SayAnsweredInMs3zux', "Answered in {} ms", got.ms));
-}
-
 /* ---------- the groups whose cases are entities Mench already holds ---------- */
 const ROWS = {
   // every app that is a page of its own: its address must answer
-  // (most pages are for members, so what one reads is asked for as the administrator who opened Test Cases; a page that
+  // (most pages are for members, so what one reads is asked for as the administrator who opened Mench Tests; a page that
   // reads nothing until its reader does something is checked by its address alone)
   async apps(x, m) {
     return (await x.apps()).map(a => ({ entity: a, run: async () => {
@@ -456,36 +448,29 @@ const ROWS = {
       if (e.needs === 'none') return got.status === 200 && got.data ? pass(Sx('SayAnsweredInMs7t5h', "{} {} answered in {} ms", e.method, path, got.ms)) : fail(Sx('SayAnswered8t6j', "{} {} answered {}", e.method, path, got.status) + (got.data && got.data.error ? ': ' + got.data.error : ''));
       return got.status === 401 ? pass(e.method + ' ' + Sx('SayRefusesACallerWithNoKey47t3', "{} refuses a caller with no key", e.path)) : fail(e.method + ' ' + Sx('SayAnsweredToACallerWithNoKeyWhereItShouldRefus03ra', "{} answered {} to a caller with no key, where it should refuse", e.path, got.status));
     } }));
-  },
-  // every site: its home page answers under its own address, and says its own name
-  async sites(x) {
-    return (await x.sites()).map(s => ({ entity: s, run: async () => {
-      if (!s.host) return fail(Sx('SayMenchGivesNoAddressToAnswerAt5h7y', "{Mench} gives @{} no address to answer at", s.handle));
-      const got = await x.get('/', { host: s.host }), ok = shell(got, 'https://' + s.host + '/');
-      if (!ok.ok || got.status !== 200) return ok;
-      const named = String(got.text || '').toLowerCase().includes(String(s.name || s.handle).toLowerCase().replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
-      return named ? pass(Sx('SayAnsweredAsInMs1grt', "{} answered as {} in {} ms", s.host, s.name, got.ms)) : fail(Sx('SayAnsweredButNotUnderItsOwnNameAVisitorThereIs1vzv', "{} answered, but not under its own name, {}: a visitor there is shown another {site}", s.host, s.name));
-    } }));
   }
 };
 
 /* ---------- a run ---------- */
 const journeys = require('./3904955.journeys');               // what people come here to do, gone through from end to end
-Object.assign(RUN, journeys.RUN);
-const CHECK = new Map(Object.entries(RUN).map(([born, check]) => [born.toLowerCase(), check]));
+Object.assign(RUN, journeys.RUN, require('./3904955.protocol').RUN, require('./3904955.access').RUN, require('./3904955.domains').RUN);
+Object.assign(ROWS, require('./3904955.domains').ROWS);
 // again: how many cases that did not pass are asked a second time (more than that failing is no moment's hold-up, and none
-// is asked again). within: how long the second asking of all of them may take.
-module.exports = (x, { keep = 20000, each = 6000, atOnce = 5, again = 10, within: second = 25000 } = {}) => {
+// is asked again). within: how long the second asking of all of them may take. under: the entity whose groups and cases are
+// checked, by the handle it was born with; cases: how each of them is checked.
+module.exports = (x, { keep = 20000, each = 6000, atOnce = 5, again = 10, within: second = 25000, under: top = 'TestCases', cases = RUN } = {}) => {
+  const CHECK = new Map(Object.entries(cases).map(([born, check]) => [born.toLowerCase(), check]));
   const kept = { run: null, tail: null };                    // the last run, and how far the interaction has been checked since the start
   let under = null;                                          // a run that is going on: a second reader waits for it
   // What is checked is what stands under @TestCases on Mench: its groups, and under each its cases, in the order and
   // under the names they have there. The code holds how each is checked (RUN), by the handle the case was born with.
   async function once(me) {
-    const began = x.now(), m = { me, room: x.room() }, root = await x.tree('TestCases', 2), kids = (root && root.kids) || [], of = h => kids.find(k => k.born === h) || null, jobs = [], groups = [];
+    const began = x.now(), m = { me, room: x.room() }, root = await x.tree(top, 2), kids = (root && root.kids) || [], of = h => kids.find(k => k.born === h) || null, jobs = [], after = [], groups = []; const goesBy = new Set(['me', 'seen']);
+    if (x.prepare) { const had = new Set(Object.keys(m)); await within(() => x.prepare(m), each, true); for (const k of Object.keys(m)) if (!had.has(k)) goesBy.add(k); }      // (what every case of this run goes by)
     for (const g of kids) {
       const rows = LISTED[g.born], mine = (g.kids || []).filter(c => CHECK.has(c.born)); if (!rows && !mine.length) continue;
       const group = { handle: g.handle, name: g.name, cover: g.cover, about: g.about, cases: [] };
-      for (const c of mine) { const one = { handle: c.handle, name: c.name, cover: c.cover, about: c.about, ok: false, says: '', ms: 0 }; group.cases.push(one); jobs.push({ one, what: c.name, run: () => CHECK.get(c.born)(x, m, kept) }); }
+      for (const c of mine) { const one = { handle: c.handle, name: c.name, cover: c.cover, about: c.about, ok: false, says: '', ms: 0 }; group.cases.push(one); const check = CHECK.get(c.born); (check.last ? after : jobs).push({ one, what: c.name, run: () => check(x, m, kept) }); }
       if (rows) {
         let list$ = [];
         try { list$ = await within(() => ROWS[rows](x, m), each, true); }
@@ -496,11 +481,14 @@ module.exports = (x, { keep = 20000, each = 6000, atOnce = 5, again = 10, within
     }
     // a few at a time: each case is a question to the database or to this same server, and the pages of readers come first
     let next = 0;
-    const worker = async () => { for (;;) { const job = jobs[next++]; if (!job) return; const t = x.now();
-      try { const r = await within(job.run, each, false); job.one.ok = !!(r && r.ok); job.one.says = (r && r.says) || ''; if (r && r.figure) job.one.figure = r.figure; }
+    const found = (one, r) => { one.ok = !!(r && r.ok); one.says = (r && r.says) || ''; one.waits = !!(r && r.ok && r.waits) || undefined; if (r && r.figure) one.figure = r.figure; };
+    const look = async job => { const t = x.now();
+      try { found(job.one, await within(job.run, each, false)); }
       catch (e) { job.one.ok = false; job.one.says = clip(Sx('SayTheCheckItselfFailed8atd', "The check itself failed: {}", (e && e.message)), 400); }
-      job.one.ms = x.now() - t; } };
+      job.one.ms = x.now() - t; };
+    const worker = async () => { for (;;) { const job = jobs[next++]; if (!job) return; await look(job); } };
     await Promise.all(Array.from({ length: Math.max(1, atOnce) }, worker));
+    m.seen = jobs.map(j => j.one); for (const job of after) await look(job); jobs.push(...after);      // and the ones that look at what the others found
     // A case that did not pass is asked once more, by itself, when the others are done. A run asks several things at once
     // of a server that is answering its readers too, so a page can take longer than it is given, and a connection can be
     // waited for: a case that passes when it is asked alone was held up, and is not broken. What it found the first time
@@ -508,19 +496,19 @@ module.exports = (x, { keep = 20000, each = 6000, atOnce = 5, again = 10, within
     const missed = jobs.filter(j => !j.one.ok);
     let twice = 0;
     if (missed.length && missed.length <= again) {
-      for (const k of Object.keys(m)) if (k !== 'me') delete m[k];
+      for (const k of Object.keys(m)) if (!goesBy.has(k)) delete m[k];
       const until = x.now() + second;
       for (const job of missed) {
         if (x.now() >= until) break;
         const t = x.now(), first = job.one.says;
-        try { const r = await within(job.run, each, false); if (r && r.figure) job.one.figure = r.figure; if (r && r.ok) { job.one.ok = true; job.one.again = true; job.one.first = first; twice++; job.one.says = clip((r.says || '') + Sx('SayAskedTwiceTheFirstTime7ybn', ". Asked twice: the first time, {}", first), 600); } else if (r && r.says) job.one.says = r.says; }
+        try { const r = await within(job.run, each, false); if (r && r.figure) job.one.figure = r.figure; if (r && r.ok) { job.one.ok = true; job.one.waits = !!r.waits || undefined; job.one.again = true; job.one.first = first; twice++; job.one.says = clip((r.says || '') + Sx('SayAskedTwiceTheFirstTime7ybn', ". Asked twice: the first time, {}", first), 600); } else if (r && r.says) job.one.says = r.says; }
         catch (e) { /* it stands as it was found the first time */ }
         job.one.ms += x.now() - t;
       }
     }
-    for (const g of groups) { g.passed = g.cases.filter(c => c.ok).length; g.failed = g.cases.length - g.passed; }
-    const total = groups.reduce((n, g) => n + g.cases.length, 0), passed = groups.reduce((n, g) => n + g.passed, 0);
-    return { ok: true, at: new Date(began).toISOString(), took: x.now() - began, total, passed, failed: total - passed, twice, healthy: total ? Math.floor(passed * 1000 / total) / 10 : 0,
+    for (const g of groups) { g.passed = g.cases.filter(c => c.ok).length; g.failed = g.cases.length - g.passed; g.waits = g.cases.filter(c => c.waits).length || undefined; }
+    const total = groups.reduce((n, g) => n + g.cases.length, 0), passed = groups.reduce((n, g) => n + g.passed, 0), waits = groups.reduce((n, g) => n + (g.waits || 0), 0);
+    return { ok: true, at: new Date(began).toISOString(), took: x.now() - began, total, passed, failed: total - passed, waits: waits || undefined, twice, healthy: total ? Math.floor(passed * 1000 / total) / 10 : 0,
       app: root, again: of('testrunagain'), copy: of('testcopyfailures'), groups };
   }
   // The latest run: the one kept while it is fresh, otherwise a new one. `fresh` asks for a new one, at most every three
@@ -539,4 +527,4 @@ module.exports = (x, { keep = 20000, each = 6000, atOnce = 5, again = 10, within
 };
 // the nightly run of GitHub that presses through the left menu (.github/workflows/iphone.yml), and the tool that says how it went
 const IPHONE = { file: 'iphone.yml', tool: 'tools/iphone.js' };
-Object.assign(module.exports, { RUN, ROWS, IPHONE, shell, within, trial: journeys.trial });
+Object.assign(module.exports, { RUN, ROWS, IPHONE, shell, within, pass, fail, waits, list, ago, trial: journeys.trial });

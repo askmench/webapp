@@ -184,7 +184,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     return out;
   }
   const RULES = new Set([...Object.values(harness.BORN), ...Object.values(guardRules.BORN), CUT.again, CUT.loop, STOPPED, WAITS, 'trial', 'lent']);      // what held an answer back that is no trouble: its member's own limit or rule, a restart after which it is asked again, a loop that leaves out what has stopped answering; and what is no answer: a trial, what another's key paid
-  /* What came of the answers asked for in the last hours, by everybody (Test Cases, apps/3904955.journeys.js): `came`, how many seconds
+  /* What came of the answers asked for in the last hours, by everybody (Mench Tests, apps/3904955.journeys.js): `came`, how many seconds
      after its intent each arrived (null where the intent is older than that: a loop's, or a reply further down), and `missed`, each with what stopped it as Mench has it (credit, busy, key, error ...). What a
      member's own limit or rule held back is neither: it did what they asked of it. */
   async function lately(hours = 24) {

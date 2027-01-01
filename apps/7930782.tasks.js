@@ -15,7 +15,7 @@
      +#<the loop>
      ;@<the project the loop is kept to, or its writer>
 
-   A channel has one such task, however often its payouts are late, as a test case has (apps/3904955.tasks.js). Its words are what is overdue today, and are written anew where that is something else (rewrite); the lines under
+   A channel has one such task, however often its payouts are late, as a test has (apps/3904955.tasks.js). Its words are what is overdue today, and are written anew where that is something else (rewrite); the lines under
    them, of its people, its day and its project, stay as anybody changed them. It is finished once nothing of its channel is overdue any more, with a reply that says so. One that somebody finished is opened again when
    a payout became overdue since, and one that somebody cancelled is left alone. It says what a host is paid, so it is read by whoever runs the project and whoever has it, and by nobody else (@OnlyWhoRunsTheSpace). */
 const mench = require('../interactions'), given = require('../given');

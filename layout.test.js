@@ -1,4 +1,4 @@
-// https://mench.com/@3904955 Test Cases
+// https://mench.com/@3904955 Mench Tests
 // The layout of the repository holds: every file belongs to one entity on Mench, and says which by its number (apps/6287.code.js). Run: node layout.test.js
 //
 //   apps/     a file that is one entity's own, an app's, a list's, a command's: its name begins with the number (apps/README.md)

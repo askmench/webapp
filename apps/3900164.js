@@ -2835,7 +2835,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
         : r.kinds.map(k => ({ handle: k.handle, name: k.name, cover: k.cover, about: k.about, state: k.state, total: k.total, exact: k.exact, sampled: k.sampled, note: k.note, fields: k.fields, can: k.can, have: k.have, est: k.est, required: k.required, matched: k.matched, left: k.left || undefined, missing: k.missing || undefined })) };
   }
 
-  // For Test Cases (apps/3904955.js): is the model whole, when was the schedule last looked at, and does any connection's last
+  // For Mench Tests (apps/3904955.js): is the model whole, when was the schedule last looked at, and does any connection's last
   // import stand stopped on an error or cut short. Handles and states only: nothing a connection holds.
   async function health() {
     const at = await ids(), E = await engine.ids(), out = { ready: !!E.ready, lacks: E.lacks || [], connections: 0, running: 0, troubled: [], looked, every };

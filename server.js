@@ -19,7 +19,7 @@ const FILES = { '/engine/mench.js': path.join(__dirname, 'engine', 'mench.js') }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon' };
 
-// Whatever is said as an error in the log is heard by Test Cases as well: what comes again and again is known without anyone reading the log (apps/3904955.errors.js)
+// Whatever is said as an error in the log is heard by Mench Tests as well: what comes again and again is known without anyone reading the log (apps/3904955.errors.js)
 const errors = require('./apps/3904955.errors')(), sayError = console.error;
 console.error = (...said) => { sayError.apply(console, said); errors.heard(...said); };
 
@@ -57,7 +57,7 @@ if (process.env.DATABASE_URL) {
   // In the minute after an update of the site every open page asks for all it shows at once. Who was reading stood in line behind that, and a page stayed black for twenty seconds.
   firstPool = heard(new Pool({ connectionString: url, max: 3, ssl, options, ...open, statement_timeout: 30000, connectionTimeoutMillis: 30000 }));
   applayer.track(firstPool);
-  // And what this server asks itself, once it is started, has four: Test Cases opens two hundred pages in half a minute, right after every update, and nobody is to wait behind that.
+  // And what this server asks itself, once it is started, has four: Mench Tests opens two hundred pages in half a minute, right after every update, and nobody is to wait behind that.
   ownPool = heard(new Pool({ connectionString: url, max: 4, ssl, options, ...open, statement_timeout: 30000, connectionTimeoutMillis: 30000 }));
   applayer.track(ownPool);
   // What is read by whoever writes, and by what works by itself, has six more. All who write wait for Mench's one writer lock and hold a connection meanwhile. Where
@@ -241,7 +241,7 @@ const LEGEND = { stats: ID.STATS, nodes: ID.NODES, links: ID.LINKS, removal: ID.
 // The entities whose names the interface borrows. Each is kept by its id on Mench, so that a renamed handle is followed like a
 // renamed name; the key is only what this code calls it. An id of 0 is an entity this code writes itself (registry.js), found by its handle.
 const WORDS = { ...ID.WORDS, WentLiveWith: 0, PictureOfASpace: 0, YouCouldAsk: 0, Leads: 0, Join: 0, Earn: 0, GuestList: 0, NewNotePublic: 0, NewNoteJustMe: 0, ArchivedInteractions: 0, KeyActions: 0, LinedUp: 0, PayPalInvoice: 0, SendToList: 0, ChromeExtension: 0, Context: 0, Goals: 0, RulesThatAreSkills: 0, BusinessModel: 0, Domains: 0, presentation: 0, slide: 0, tree: 0, AISources: 0, CheckAnswer: 0, PhonesToTell: 0, AtWork: 0, YourDay: 0, AIJob: 0, WorkflowRun: 0, MakeATask: 0, SendAMessage: 0, ChangeAValue: 0, WaitForAYes: 0, MassEditLinks: 0, NextIntents: 0, DefaultMenu: 0, AppMenu: 0, CustomizeMenu: 0, MergeUsers: 0, GenieUserActivated: 0, BackgroundJobs: 0, Batch: 0, SecondMenuWidth: 0, AIAskedBy: 0, AIQuietHours: 0, OnlyThisTeam: 0, Points: 0, SendPreview: 0, AIConnectionsLine: 0, CalendarShow: 0, CalendarKinds: 0, LoopViewKinds: 0, DisputeTasks: 0, Stripe: 0, UpsellOwn: 0, FoundLeadsComeIn: 0, Landlords: 0, LicenseHolders: 0, TaskDueGroups: 0, AIBudgetWeekly: 0, AIAppBudget: 0, AIModelBudget: 0, BackgroundView: 0, AIRanking: 0, AIWorkflow: 0, AIBilledTo: 0, AITeam: 0, AINeverSend: 0, AIBudgetAnswer: 0, AILoopEvery: 0, BestAnswer: 0, FailedAnswer: 0, CachedInputTokens: 0, Auto: 0, AIRouting: 0, RouteBalanced: 0, RouteLowestCost: 0, RouteBestQuality: 0, RouteMyPicks: 0, AIFallback: 0, FallbackOn: 0, FallbackOff: 0, AIBudgetDaily: 0, AIBudgetMonthly: 0, AIBudgetSpent: 0, BudgetStop: 0, BudgetCheapest: 0,
-  ConnectorRequestScope: 0, SupplyOrders: 0, SupplyShops: 0, LeftMenu: 0, AIChats: 0, MyData: 0, MultiCalendar: 0, Licenses: 0, TaskMapper: 0, Today: 0, HomeFile: 0, HomeCodes: 0, ListingStudio: 0, GenieScorecard: 0, GenieLaw: 0, YourStay: 0, Upsells: 0, GuestCare: 0, Alerts: 0, Slack: 0, CustomFields: 0, DirectRentals: 0, Mapping: 0, ListingEditor: 0, ListingsByTag: 0, ExchangeRates: 0, GuestWants: 0, SkillFacts: 0, GenieRules: 0, GenieAnsweredFromFacts: 0, GenieWaitsForAPerson: 0, Expenses: 0, CustomAgents: 0, KnowledgeSources: 0, Distill: 0, ModelArena: 0, ShareResults: 0, ContextServer: 0, AIReview: 0, AIConsensus: 0, AgentNotebooks: 0, DefaultAI: 0, Operations: 0, Financials: 0, GenieHome: 0, HostReports: 0, PaceReport: 0, OccupancyGoal: 0, Reconciliation: 0, AutomaticBilling: 0, BillingDetails: 0, Inventory: 0, InventoryReport: 0, Unassign: 0, Unassigned: 0, MessagesSnoozed: 0, MessagesConversationMenu: 0, MessagesSnooze: 0, MessagesPriority: 0, MessagesStar: 0, MessagesSummarize: 0, MessagesTranslate: 0, MessagesAssignTo: 0, MessagesShow: 0, ConversationSummary: 0, CalendarViews: 0, CalendarSettings: 0, Payroll: 0, GenieCommissionRate: 0, LoginAs: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, fork: 0, PMSActions: 0, ArtificialAnalysis: 0, ReleasedOn: 0, RetiredOn: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, TestCases: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, PMSImporter: 0, ConnectorPermissions: 0, PMSConnections: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSProofs: 0, CallsOfConnections: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, TaskCalendar: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, MyTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenLinks: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessagesStatus: 0, MessagesPending: 0, MessagesDone: 0, MessagesDates: 0, MessagesToday: 0, MessagesYesterday: 0, MessagesLast7Days: 0, MessagesLast30Days: 0, MessagesGroupBy: 0, DownloadMyData: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Skill: 0, GenieAI: 0, Workspaces: 0, Post: 0, Profile: 0, RecentlyCreated: 0, Credentials: 0, saved: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, SourceDuplicates: 0, HomeTree: 0, LearnMore: 0 };
+  ConnectorRequestScope: 0, SupplyOrders: 0, SupplyShops: 0, LeftMenu: 0, AIChats: 0, MyData: 0, MultiCalendar: 0, Licenses: 0, TaskMapper: 0, Today: 0, HomeFile: 0, HomeCodes: 0, ListingStudio: 0, GenieScorecard: 0, GenieLaw: 0, YourStay: 0, Upsells: 0, GuestCare: 0, Alerts: 0, Slack: 0, CustomFields: 0, DirectRentals: 0, Mapping: 0, ListingEditor: 0, ListingsByTag: 0, ExchangeRates: 0, GuestWants: 0, SkillFacts: 0, GenieRules: 0, GenieAnsweredFromFacts: 0, GenieWaitsForAPerson: 0, Expenses: 0, CustomAgents: 0, KnowledgeSources: 0, Distill: 0, ModelArena: 0, ShareResults: 0, ContextServer: 0, AIReview: 0, AIConsensus: 0, AgentNotebooks: 0, DefaultAI: 0, Operations: 0, Financials: 0, GenieHome: 0, HostReports: 0, PaceReport: 0, OccupancyGoal: 0, Reconciliation: 0, AutomaticBilling: 0, BillingDetails: 0, Inventory: 0, InventoryReport: 0, Unassign: 0, Unassigned: 0, MessagesSnoozed: 0, MessagesConversationMenu: 0, MessagesSnooze: 0, MessagesPriority: 0, MessagesStar: 0, MessagesSummarize: 0, MessagesTranslate: 0, MessagesAssignTo: 0, MessagesShow: 0, ConversationSummary: 0, CalendarViews: 0, CalendarSettings: 0, Payroll: 0, GenieCommissionRate: 0, LoginAs: 0, Forms: 0, Drive: 0, Agreements: 0, AgreementSign: 0, InSync: 0, LastSyncedOrUsed: 0, fork: 0, PMSActions: 0, ArtificialAnalysis: 0, ReleasedOn: 0, RetiredOn: 0, InputPrice: 0, OutputPrice: 0, Listings: 0, People: 0, Reservations: 0, Channels: 0, ListingChannels: 0, Guests: 0, TeamUsers: 0, HomeOwners: 0, TestCases: 0, GenieTests: 0, TestRunAgain: 0, TestCopyFailures: 0, API: 0, PMSImporter: 0, ConnectorPermissions: 0, PMSConnections: 0, PMSConnect: 0, PMSPreview: 0, PMSRemove: 0, PMSImport: 0, PMSStop: 0, PMSUpdate: 0, PMSUpdateSchedule: 0, PMSCompanyOf: 0, PMSChangePrices: 0, PMSPriceChanges: 0, PMSOccupancy: 0, PMSChanges: 0, PMSProofs: 0, CallsOfConnections: 0, PMSLines: 0, PMSAssistant: 0, PMSSendMessage: 0, PMSCall: 0, PMSNewThread: 0, PhoneNumbers: 0, PMSTexts: 0, ArchivedTasks: 0, UnassignedTasks: 0, TaskCalendar: 0, Notifications: 0, calendar: 0, tasks: 0, StartAfter: 0, TimeTracking: 0, PendingTasks: 0, MyTasks: 0, CompletedTasks: 0, todo: 0, workspace: 0, DueDate: 0, TaskStatus: 0, Pending: 0, Working: 0, Finished: 0, Cancelled: 0, HiddenLinks: 0, feed: 0, ForYou: 0, Following: 0, Trending: 0, ShowFewer: 0, WhyThisPost: 0, CopyHandle: 0, CopyHashtag: 0, Invited: 0, InviteLink: 0, FirstSteps: 0, VerifiedWebsite: 0, VerifyWebsite: 0, MessageRequests: 0, MessagesStatus: 0, MessagesPending: 0, MessagesDone: 0, MessagesDates: 0, MessagesToday: 0, MessagesYesterday: 0, MessagesLast7Days: 0, MessagesLast30Days: 0, MessagesGroupBy: 0, DownloadMyData: 0, Reposted: 0, QuotePost: 0, Poll: 0, Draft: 0, Drafts: 0, Loops: 0, LoopRun: 0, NewLoop: 0, RunLoopNow: 0, PauseLoop: 0, ResumeLoop: 0, GenieBilling: 0, Skill: 0, GenieAI: 0, Workspaces: 0, Post: 0, Profile: 0, RecentlyCreated: 0, Credentials: 0, saved: 0, WhoToFollow: 0, AIUsage: 0, AllModels: 0, InputTokens: 0, OutputTokens: 0, ImagesMade: 0, VideoSeconds: 0, SourceDuplicates: 0, HomeTree: 0, LearnMore: 0 };
 // The fields of an interaction. Mench lists them under @Interactions, each an entity with its own name and icon; this says which
 // column of an interaction each of those entities stands for. History shows the fields Mench lists, in Mench's order.
 const INTERACTION_FIELD = new Map([[ID.INTERACTION_ID, 'id'], [ID.REMOVAL, 'replaces'], [ID.INTERACTION_TIME, 'time'], [ID.INTERACTION_TYPE, 'type'], [ID.INTERACTION_DOMAIN, 'site'], [ID.INTERACTION_CREATOR, 'by'], [ID.INTERACTION_UP, 'ui'], [ID.INTERACTION_DOWN, 'uo'], [ID.INTERACTION_LEFT, 'pi'], [ID.INTERACTION_RIGHT, 'po'], [ID.INTERACTION_NUMBER, 'num'], [ID.INTERACTION_VALUE, 'value']]);
@@ -446,7 +446,7 @@ async function genieCommission() {
 const menuNumbers = require('./apps/7950527'), { share, dollars, seen: withSeen } = menuNumbers;      // `share`: a share of a hundred, shown in percent; `dollars`: a sum in US dollars; `seen`: one that a message seen changes
 const menuCount = menuNumbers({
   CountConversationsWaiting: withSeen(async (site, me) => inbox.pending(me)), CountWhatWaitsForYou: async (site, me, { day }) => atWork.waiting(site, me, day),
-  CountTestCasesFailed: async (site, me) => { const r = health.last(); return rights.may(me, 'MayRunTestCases') && r ? r.failed : null; },
+  CountTestCasesFailed: async (site, me) => { const r = health.last(); return rights.may(me, 'MayRunTestCases') && r ? r.failed : null; }, CountGenieTestsFailed: async (site, me) => { const r = genieHealth.last(); return rights.may(me, 'MayRunTestCases') && r ? r.failed : null; },
   CountEntitiesAndIntents: async () => { const l = await api.numbers(); return Number(l.entities || 0) + Number(l.intents || 0); }, CountInteractions: async () => { const l = await api.numbers(); return l.entities + l.intents + l.links; },
   CountIntentsSaved: async (site, me) => Number((await q(`SELECT count(*)::int AS n FROM mench.active_links l JOIN mench.active_intents p ON p.id = l.intent_in
       WHERE l.entity_type = $3 AND l.entity_in = $1 AND l.entity_out IS NULL AND (${OPEN.replace('$L', '$2')} OR p.entity_creator = $1 OR $4 OR ${GRANTED('p', '$1', me.id)})`, [me.id, LIMITS, T.save, opensAny(me)]))[0].n),
@@ -477,7 +477,7 @@ const menuCount = menuNumbers({
   CountGenieAnswers: async (site, me) => Promise.race([genie.count(me), new Promise(r => setTimeout(() => r(null), 3000))]),      // no number rather than a menu that waits, while the properties are still being read after a start
   CountSkillsInForce: async (site, me) => appStore.knows(site, me), CountLoops: async (site, me) => (await loopLinks(rights.may(me, 'MayManageLoops') ? null : me.id)).length,
   CountAIModels: async (site, me) => { const r = await models.index(me); return r && Array.isArray(r.models) ? r.models.length : null; },
-  CountBackgroundJobs: async (site, me) => (rights.may(me, 'MayRunBackgroundJobs') ? jobs.keys().length : null),      // (one that is late, stuck or failing fails a test case)
+  CountBackgroundJobs: async (site, me) => (rights.may(me, 'MayRunBackgroundJobs') ? jobs.keys().length : null),      // (one that is late, stuck or failing fails a test)
   said: { keys: () => [...saidApps.now().keys()], count: (me, key) => saidApps.count(me, key) },      // an app whose page is said on Mench: how many it lists
   pin: async (site, me, { of }) => { const kind = of[0] === '@' ? 'entity' : 'intent', x = await findFor(kind, of.replace('@', ''), me); return x && pinCount(kind, x.id); },      // a pin of the member's menu, where they may read it
 }, { pulse: () => beat.v });
@@ -624,7 +624,7 @@ async function agentsDue() {
 const MAY = require('./numbers')({ intents: 'IntentsAnHour', messages: 'MessagesAnHour', files: 'FilesAnHour', changes: 'ChangesByHandAnHour', fields: 'FieldChangesAnHour', freshDays: 'DaysAnAccountIsNew',
   freshIntents: 'IntentsAnHourOfANewAccount', freshMessages: 'MessagesAnHourOfANewAccount', freshEntities: 'EntitiesAnHourOfANewAccount',
   freshNamed: 'EntitiesANewAccountNames', keys: 'KeysAMemberHolds', looks: 'SearchesAMinuteFromOneAddress' });
-// The numbers a page goes by, how long what somebody types may be above all, so that a field takes no more than is kept: each by the handle a part of the page writes it with (longest, page/start.js). One Mench lacks is told to no page: Test Cases names it
+// The numbers a page goes by, how long what somebody types may be above all, so that a field takes no more than is kept: each by the handle a part of the page writes it with (longest, page/start.js). One Mench lacks is told to no page: Mench Tests names it
 const PAGED = require('./numbers')(Object.fromEntries(pageparts.measures().map(h => [h.toLowerCase(), h]))), paged = () => Object.fromEntries(Object.keys(PAGED).flatMap(k => { try { return [[k, PAGED[k]]]; } catch (e) { return []; } }));
 // New accounts: for its first three days an account intents, messages and names people less in an hour than it may
 // later, so a new account cannot be used to flood the site. Whoever may go past the limits is not held to it.
@@ -1489,7 +1489,7 @@ function sesFor(via) {
   if (!sesHeld.has(key)) { if (sesHeld.size > 20) sesHeld.clear(); sesHeld.set(key, new SESv2Client({ region: via.region, credentials: via.credentials })); }
   return sesHeld.get(key);
 }
-// Whoever sends is found first and handed back, so that an email can also be sent when nothing can be read any more (Test Cases, watch below)
+// Whoever sends is found first and handed back, so that an email can also be sent when nothing can be read any more (Mench Tests, watch below)
 async function sendEmail(to, subject, text, site, html, headers) { return (await emailFor(site))(to, subject, text, html, headers); }
 async function emailFor(site) {
   const { SendEmailCommand } = require('@aws-sdk/client-sesv2');
@@ -1986,14 +1986,14 @@ const inbox = require('./apps/3541686')({ q, pool, pub, engine: pms.engine, pms,
 // a conversation is done when a person says so, and where a key is sent is said by a person too: no intent gains a reference to one of these through an API key
 pub.editWith({ words: (run, x) => pms.refusal(run, x) });
 pub.guardWith(async entity => Object.values(await born.idsOf(q, ['PMSConversationDone', ...pms.keysGo]).catch(() => ({}))).map(Number).includes(Number(entity)));
-// Test Cases (apps/3904955.js): everything that has to hold for the site and Mench to work, checked each time the app is
+// Mench Tests (apps/3904955.js): everything that has to hold for the site and Mench to work, checked each time the app is
 // opened. apps/3904955.js holds the cases; here is what each needs to know of this server. A case that asks for a page asks this
 // same server, as a visitor would, with a word of its own so that it is not counted against any address's limit.
 const STARTED = Date.now(), PORT = process.env.PORT || 3000, healthPass = new Set(), askedOutside = new Map();
 // What each page asks the server for once it is open: what Mench says of its app (@AppPageReads), else the address that is called as the app was born, where there is one. It is asked for as the
-// administrator who opened Test Cases, since most pages are for members. null: the page reads nothing until its reader does something (the sign-in form; a report, which is worked out only when it is
-// asked for), or reading it would write (Who to Follow notes what it showed), and Test Cases does not ask itself. A page of none of these fails apps/3904955.test.js: a new app says what it reads.
-const pageReads = b => { const said = appStore.readsOf(b); return said ? '/api/' + said : b === 'testcases' ? null : READS.has(b) ? '/api/' + b : saidApps.now().has(b) ? '/api/app/' + b : null; };
+// administrator who opened Mench Tests, since most pages are for members. null: the page reads nothing until its reader does something (the sign-in form; a report, which is worked out only when it is
+// asked for), or reading it would write (Who to Follow notes what it showed), and Mench Tests does not ask itself. A page of none of these fails apps/3904955.test.js: a new app says what it reads.
+const pageReads = b => { const said = appStore.readsOf(b); return said ? '/api/' + said : b === 'testcases' || b === 'genietests' ? null : READS.has(b) ? '/api/' + b : saidApps.now().has(b) ? '/api/app/' + b : null; };
 function healthGet(path, { host, method = 'GET', body, api, me = null, port = PORT, take = '', cookie = '' } = {}) {
   return new Promise(resolve => {
     const t = Date.now(), word = crypto.randomBytes(18).toString('base64url'), data = body === undefined ? null : Buffer.from(JSON.stringify(body));
@@ -2001,7 +2001,7 @@ function healthGet(path, { host, method = 'GET', body, api, me = null, port = PO
     // what a page reads is asked for as the administrator who is looking: by a ticket, as the API asks the site's own addresses for a key's member
     const pass = me && path.startsWith('/api/') ? crypto.randomBytes(24).toString('base64url') : '';
     if (pass) tickets.set(pass, { me, until: Date.now() + 20000 });
-    const headers = { ...(pass ? { 'x-mench-ticket': pass } : {}), host: host || HOME.host, accept: api || /^\/(api\/|mcp|\.well-known\/|[a-z]+\.json)/.test(path) ? 'application/json' : 'text/html', 'x-mench-health': word, 'user-agent': 'Mench Test Cases', ...(take ? { 'accept-encoding': take } : {}), ...(cookie ? { cookie } : {}) };
+    const headers = { ...(pass ? { 'x-mench-ticket': pass } : {}), host: host || HOME.host, accept: api || /^\/(api\/|mcp|\.well-known\/|[a-z]+\.json)/.test(path) ? 'application/json' : 'text/html', 'x-mench-health': word, 'user-agent': 'Mench Tests', ...(take ? { 'accept-encoding': take } : {}), ...(cookie ? { cookie } : {}) };
     if (data) { headers['content-type'] = 'application/json'; headers['content-length'] = data.length; }
     const r = http.request({ host: '127.0.0.1', port, method, path, headers }, res => {
       const parts = []; let size = 0;
@@ -2020,35 +2020,40 @@ function healthGet(path, { host, method = 'GET', body, api, me = null, port = PO
 }
 // Who reads the cases: administrators, and every member once Mench no longer keeps the app under a superpower. Everyone
 // else is told how many pass, from a run that may be a few minutes old, so a stranger cannot make the server run it over and over.
-let testCasesLogged = '';
+const testsLogged = {};
 // each run once in the log, with what failed and what it found (a case says what it found, never a private value), so a
 // failure can be read from the logs too: whoever started the run, a reader or the clock (@JobTestCases)
-function testCasesSay(r) {
-  if (!r || !r.at || r.at === testCasesLogged) return;
-  testCasesLogged = r.at;
+function testCasesSay(r, of = 'testcases') {
+  if (!r || !r.at || r.at === testsLogged[of]) return;
+  testsLogged[of] = r.at;
   const bad = [], twice = [], all = []; for (const g of r.groups || []) for (const c of g.cases || []) { all.push(c); if (!c.ok) bad.push('@' + c.handle + ': ' + String(c.says || '').slice(0, 300)); else if (c.again) twice.push('@' + c.handle + ' (' + String(c.first || '').slice(0, 160) + ')'); }
   // the three cases that took longest, each with its time (both askings, for one asked twice): a page that is slow is seen here before it fails
   const slow = all.filter(c => c.ms >= 1000).sort((a, b) => b.ms - a.ms).slice(0, 3).map(c => '@' + c.handle + ' ' + c.ms + ' ms');
-  console.log('[testcases] ' + r.passed + ' of ' + r.total + ' pass, in ' + r.took + ' ms' + (twice.length ? '; passed at the second asking, and the first time: ' + [...new Set(twice)].join(' | ') : '') + (bad.length ? '; failing: ' + [...new Set(bad)].join(' | ') : '') + (slow.length ? '; slowest: ' + slow.join(', ') : ''));
+  console.log('[' + of + '] ' + r.passed + ' of ' + r.total + ' pass, in ' + r.took + ' ms' + (twice.length ? '; passed at the second asking, and the first time: ' + [...new Set(twice)].join(' | ') : '') + (bad.length ? '; failing: ' + [...new Set(bad)].join(' | ') : '') + (slow.length ? '; slowest: ' + slow.join(', ') : ''));
 }
 // The last two weeks, as the turns kept on Mench tell them (a turn is kept when which cases fail has changed): [[when, how many failed, of how many]], oldest first
-async function testTurns(days = 15) {
-  return (await ownLoops.runs('JobTestCases', 5000, days)).reverse().map(r => { const m = /^(\d+)\D+(\d+)/.exec(r.said); return m ? [new Date(r.at).getTime(), Number(m[2]) - Number(m[1]), Number(m[2])] : null; }).filter(Boolean);
+async function testTurns(job = 'JobTestCases', days = 15) {
+  return (await ownLoops.runs(job, 5000, days)).reverse().map(r => { const m = /^(\d+)\D+(\d+)/.exec(r.said); return m ? [new Date(r.at).getTime(), Number(m[2]) - Number(m[1]), Number(m[2])] : null; }).filter(Boolean);
 }
-async function testCases(me, fresh) {
-  const app = Number(await born.idOf(q, 'TestCases').catch(() => 0)) || 0, admin = rights.may(me, 'MayRunTestCases');
+const shutTests = async me => { const app = Number(await born.idOf(q, 'TestCases').catch(() => 0)) || 0, admin = rights.may(me, 'MayRunTestCases');
   const gated = !app || (await mench.links(q, { with: { u: 'entity_in' }, entity_out: app, entity_type: pub.INCLUDE, alone: true, if: `${born.BORN('u')} LIKE 'superpowerof%'` }, '1', '', 1)).length > 0;
-  if (admin || (me && !me.viaKey && !gated)) {
-    const r = await health.run({ fresh: fresh && admin, me });
-    testCasesSay(r);
-    return { ...r, full: true, told: watch.open(), turns: await testTurns().catch(() => []) };
-  }
-  const last = health.last();                              // nobody else starts a run: they are told what the last one found, in numbers
-  return last ? { ...health.brief(last), locked: true } : { ok: true, locked: true, never: true };
+  return { admin, reads: admin || !!(me && !me.viaKey && !gated) }; };
+const toldOfTests = (run, r) => (r ? { ...run.brief(r), locked: true } : { ok: true, locked: true, never: true });      // nobody else starts a run: they are told what the last one found, in numbers
+async function testCases(me, fresh) {
+  const { admin, reads } = await shutTests(me); if (!reads) return toldOfTests(health, health.last());
+  const r = await health.run({ fresh: fresh && admin, me });
+  testCasesSay(r);
+  return { ...r, full: true, told: watch.open(), turns: await testTurns().catch(() => []) };
+}
+// Genie Tests (apps/11550558.js): those of the homes Genie looks after, and below them all of Mench Tests, as its last run found them. Both are run anew where somebody asks for it
+async function genieTests(me, fresh) {
+  const { admin, reads } = await shutTests(me); if (!reads) return { ok: true, locked: true, never: !genieHealth.last() || undefined, at: (genieHealth.last() || {}).at, genie: toldOfTests(genieHealth, genieHealth.last()), mench: toldOfTests(health, health.last()) };
+  const [genie, whole] = await Promise.all([genieHealth.run({ fresh: fresh && admin, me }), health.run({ fresh: fresh && admin, old: 1200000, me })]); testCasesSay(whole); testCasesSay(genie, 'genietests');
+  return { ok: true, full: true, at: genie.at, genie: { ...genie, turns: await testTurns('JobGenieTests').catch(() => []) }, mench: whole };
 }
 // a service outside is asked at most once in five minutes, however often the app is opened
 const outside = async (what, ask) => { const had = askedOutside.get(what); if (had && Date.now() - had.at < 300000) return had.said; const said = await ask(); askedOutside.set(what, { at: Date.now(), said }); return said; };
-const healthOf = require('./apps/3904955'), health = healthOf({
+const healthOf = require('./apps/3904955'), testWorld = {
   now: Date.now, started: STARTED, q, get state() { return state; }, keys: () => keys().catch(() => null), get: healthGet,
   // where the site key is read from: the setting, or made for this run alone
   keyKept: () => process.env.MENCH_SITE_KEY ? 'setting' : 'run', limits: LIMITS,
@@ -2091,7 +2096,10 @@ const healthOf = require('./apps/3904955'), health = healthOf({
   },
   endpoints: async () => { const named = await apiNames(); return apiv1.ENDPOINTS.map(e => { const u = named(e.key); return { handle: u.handle || e.key, name: u.name, cover: u.cover || e.cover, about: u.about || '', method: e.methods ? e.methods[0] : e.method,
     path: apiv1.BASE + (e.path === '/' ? '' : e.path) + (e.key === 'APISearch' ? '?q=mench' : ''), needs: e.needs }; }); },
-  sites: async () => (await loadSites()).map(s => ({ handle: s.handle, name: s.name || s.handle, cover: s.cover || '', about: '', host: hostsOf(s)[0] })),
+  sites: async () => (await loadSites()).map(s => ({ handle: s.handle, name: s.name || s.handle, cover: s.cover || '', about: '', id: Number(s.id), host: hostsOf(s)[0], hosts: hostsOf(s) })),
+  // every address there is, and for whom at the most: what a stranger is turned away from (apps/3904955.access.js); and what is asked of the world outside (apps/3904955.asks.js)
+  doors: () => ({ reads: [...READS].map(([at, r]) => ({ at, who: r.who })), doors: [...DOORS].map(([at, d]) => ({ at, who: d.who })) }),
+  ...require('./apps/3904955.asks')({ q, ids: list => born.idsOf(q, list), members: () => members(), ways: id => ownContact(id), spaces: me => spaces.of(me), as: id => memberAs(id), repo: whoseCode.REPO.replace('https://github.com/', '') }),
   // the services outside: each is asked whether it is there, and nothing is sent through it
   iphone: () => (process.env.RENDER_GIT_REPO_SLUG === updates.REPO ? outside('how the left menu did on an iPhone', () => updates.nights(healthOf.IPHONE.file, healthOf.IPHONE.tool)) : null),
   email: () => outside('email', async () => {
@@ -2128,7 +2136,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
   starts: () => serverStarts(12), code: () => BUILD.slice(0, 7),
   // the cases and groups as Mench names them today, by the handles they were born with
   tree: (handle, deep) => entities.tree(kept, handle, deep)
-});
+}, health = healthOf(testWorld);
 // The context of an intent (apps/7723776.context.js): what an AI model is told of the entities and the intents it references. The one rule: every answer, what is shown
 // of it before, the Context of every entity and intent and what an app outside Mench is given are read through it
 // The rules an answer keeps to whatever else it is told (apps/10430366.js)
@@ -2779,7 +2787,7 @@ const { loopLinks, loopsWork, loopsDid, loopsEnd, loopPaused, loopBrief, loopTil
 const jobsOf = require('./apps/6172865');
 const ownLoops = require('./apps/6172865.kept')({ q, home: () => HOME.id, made, jobs: () => jobs, loops: () => ({ loopPaused, loopRead, runStates, viewOf }) });
 
-// What this server can say of itself (Test Cases, Background View): the memory it uses against what it may, how long it
+// What this server can say of itself (Mench Tests, Background View): the memory it uses against what it may, how long it
 // was held up, and how many of its answers were errors. Kept in memory, a minute at a time; nothing of it is written.
 const vitals = (() => {
   const os = require('os'), { monitorEventLoopDelay } = require('perf_hooks'), STEP = 20;
@@ -2820,7 +2828,7 @@ const vitals = (() => {
 // where it stood keeps its name; one made for a deploy has a new one)
 const SERVER = String(process.env.RENDER_INSTANCE_ID || '').split('-').pop().replace(/[^A-Za-z0-9]/g, '').slice(0, 12) || 'local';
 // Once in ten minutes the log says how this server stands: the memory it uses, how long it was held up by its own work,
-// its answers and how many were errors, its connections to the database. What Test Cases reads at the moment it is opened
+// its answers and how many were errors, its connections to the database. What Mench Tests reads at the moment it is opened
 // is in the log for the whole day.
 setInterval(() => { try {
   const m = vitals.memory(), l = vitals.since(), a = vitals.answers(10), mb = n => Math.round(n / 1048576);
@@ -2834,9 +2842,9 @@ function aiTurnsSay() {
       ? '; AI answers took turns: the longest wait to read ' + secs(t.reading.longest) + ', to be written ' + secs(t.writing.longest) + (t.reading.waiting || t.writing.waiting ? ' (' + t.reading.waiting + ' wait to read and ' + t.writing.waiting + ' to be written now)' : '') : '';
   } catch (e) { return ''; }
 }
-// an administrator for work that reads as one and has no member behind it (the test cases checked by the clock)
+// an administrator for work that reads as one and has no member behind it (the tests checked by the clock)
 async function anAdministrator() { const id = Math.min(...ADMINS); return Number.isFinite(id) ? memberAs(id) : null; }
-// Test Cases by the clock (@JobTestCases, every fifteen minutes): a case that fails is known, and said in the log, without
+// Mench Tests by the clock (@JobTestCases, every fifteen minutes): a case that fails is known, and said in the log, without
 // anyone opening the page. A run a reader started in the last four minutes will do. Kept on Mench only when which cases
 // fail has changed since the last turn that was kept, so a site that is whole writes nothing.
 async function testCasesByClock() {
@@ -2849,12 +2857,23 @@ async function testCasesByClock() {
   const [was] = await ownLoops.runs('JobTestCases', 1), before = ((was && was.said.match(/@[A-Za-z0-9]+/g)) || []).join(' ');      // (the cases that failed then: the entities it names)
   return { said, keep: before !== which };
 }
+// Genie Tests (apps/11550558.js): what has to hold for the homes Genie looks after. A case of it asks the booking systems and the site as a dozen people, so it is given longer, and a run is kept for an hour: the server looks
+// every hour (@JobGenieTests), and whoever opens the page reads what that came to, or has it looked at anew
+const genieHealth = healthOf(require('./apps/11550558.asks')({ q, ids: list => born.idsOf(q, list), ...testWorld, portfolio, cleanings: taskMapper, tasks, inbox, stay: guestStay, pms, spaces, agents: ai.agents.store, as: id => memberAs(id), ways: id => ownContact(id) }),
+  { under: 'GenieTests', cases: require('./apps/11550558').RUN, keep: 3600000, each: 25000, atOnce: 3, again: 6, within: 60000 });
+async function genieTestsByClock() {
+  if (!state.ready) return ''; const me = await anAdministrator(); if (!me) return '';
+  const r = await genieHealth.run({ old: 1500000, me }); testCasesSay(r, 'genietests'); const which = r.groups.flatMap(g => g.cases).filter(c => !c.ok).map(c => '@' + c.handle).sort().join(' ');
+  const [was] = await ownLoops.runs('JobGenieTests', 1), before = ((was && was.said.match(/@[A-Za-z0-9]+/g)) || []).join(' ');
+  return { said: which ? Sx('SayOfPassFailing1nxk', "{} of {} pass. Failing: {}", r.passed, r.total, which) : Sx('SayOfPass55n3', "{} of {} pass", r.passed, r.total), keep: before !== which };
+}
 // Who is told when one fails for sure, and when all is well again (apps/3904955.watch.js), and what was told, on Mench (apps/3904955.told.js)
 const toldOf = require('./apps/3904955.told')({ q, home: () => HOME.id });
-const watch = require('./apps/3904955.watch')({ site: Sx.late(() => HOME.name), link: Sx.late(() => 'https://' + HOME.host + '/testcases'), log: line => console.log(line), soon: ms => { const t = setTimeout(() => { if (!stopping.at) jobs.turn('JobTestCases').catch(() => {}); }, ms); if (t.unref) t.unref(); },
+let testsAt = '/testcases';                                     // the address they have today, known also while the database cannot be asked
+const watch = require('./apps/3904955.watch')({ site: Sx.late(() => HOME.name), link: Sx.late(() => 'https://' + HOME.host + testsAt), log: line => console.log(line), soon: ms => { const t = setTimeout(() => { if (!stopping.at) jobs.turn('JobTestCases').catch(() => {}); }, ms); if (t.unref) t.unref(); },
   read: () => toldOf.read(), keep: open => toldOf.keep(open, [...watch.state.found.keys()]),
   // whoever may run them, keeps an email address and has not muted @TestCases, with the sender ready in memory
-  ready: async () => { const app = await born.idOf(q, 'TestCases'), runners = await rights.who('MayRunTestCases'), muted = new Set((await mench.links(q, { entity_type: social.TYPE.mute, entity_in: app, entity_out: runners, alone: true }, 'entity_out')).map(r => Number(r.entity_out))), to = [];
+  ready: async () => { testsAt = await pathOf('TestCases').catch(() => testsAt); const app = await born.idOf(q, 'TestCases'), runners = await rights.who('MayRunTestCases'), muted = new Set((await mench.links(q, { entity_type: social.TYPE.mute, entity_in: app, entity_out: runners, alone: true }, 'entity_out')).map(r => Number(r.entity_out))), to = [];
     for (const id of runners) if (!muted.has(Number(id)) && !(await reach.held(Number(id), 'checks', 'e' + app))) { const address = await contactOf(Number(id), EMAIL).catch(() => null);
       if (address && !(await reach.never(address))) to.push({ id, address, stop: hostOf(HOME) + '/api/stop/' + await reach.token(Number(id), 'checks', 'e' + app) }); }      // (one of them can stop it from the email itself: apps/7817864.reach.js)
     const email = DEV ? async (to$, subject, text) => console.log('[dev] an email to an administrator: ' + subject + '\n' + text) : to.length ? await emailFor(HOME) : null;
@@ -2915,6 +2934,7 @@ jobs.add({ key: 'JobCodeOnItsWay', app: 'Loops', single: true, run: () => codeDu
 jobs.add({ key: 'JobSiteUpdates', app: 'apps', single: true, run: () => updates.look(process.env.RENDER_GIT_COMMIT || '') });      // what this update of the code changed, written on Mench (apps/6287.updates.js)
 jobs.add({ key: 'JobWebsitesAgain', app: 'ChromeExtension', single: true, run: () => browserExt.websites.look({ id: HOME.id }) });      // the websites a member reads page by page, looked at for new pages (apps/7722704.sites.js)
 jobs.add({ key: 'JobTestCases', app: 'TestCases', single: true, run: () => testCasesByClock() });
+jobs.add({ key: 'JobGenieTests', app: 'GenieTests', single: true, run: () => genieTestsByClock() });
 jobs.add({ key: 'JobNewRatings', app: 'Channels', single: true, run: () => readNewRatings() });
 jobs.add({ key: 'JobReviewsToCleaners', app: 'Channels', single: true, run: async () => { const did = await cleaned.look({ id: HOME.id }, memberAs); if (did) beat.at = 0; return did; } });      // each cleaning that is done is tied to whoever did it and to the guest who came next (apps/3900252.cleaned.js)
 jobs.add({ key: 'JobAdministrators', fixed: true, run: async () => { await readAdmins('a minute on', true); if (state.whole) await standSpaces(); return ''; } });      // who is an administrator, and which sites are spaces: Mench says, and each server reads it
@@ -3002,7 +3022,7 @@ async function start() {
       .then(() => asApp('PMSImporter', () => pms.settled())).catch(failed('pms', 'what the connections brought in was not given its place: '));      // and what they brought in stands under what it names, now that Mench holds it
     // What the server does by itself from here on is its background jobs (apps/6172865.js, and the list above start()): loops when
     // their minute comes, AI batches and agents' tasks as they come back, a month's Genie invoices once it is over, the
-    // test cases by the clock. Each is set going here, counted, said in the log, and shown in Background View.
+    // tests by the clock. Each is set going here, counted, said in the log, and shown in Background View.
     // what went wrong on the servers of the last day, and from here on every time something does (apps/3904955.errors.js)
     born.idsOf(q, ['ErrorsThatCame', 'TestCases']).then(at => errors.keep({ q, pool, site: HOME.id, list: Number(at.errorsthatcame) || 0, app: Number(at.testcases) || 0, as: work => asApp('TestCases', work) })).then(n => { if (n) console.log('[errors] ' + n + ' of the last day are known here'); }).catch(failed('errors', 'what went wrong before was not read: '));
     jobs.start();
@@ -3505,7 +3525,7 @@ const READS = new Map(Object.entries({
     leadpage: (site, me, arg) => leadPages.page(site, some(arg, 'of', 'space')),      // a page of a space for whoever has no account (apps/5699101.pages.js)
     numbers: () => api.numbers(), stats: () => api.stats(), interactions: (site, me, arg) => api.interactions(site, me, arg), apps: (site, me, arg, rest, req) => rest.length ? appStore.one(site, me, decodeURIComponent(rest[0]), req) : appStore.store(site, me), forest: site => api.forest(site), geniehome: site => { homeRead.set(site.id, { site, at: Date.now() }); return genieHome.page(site); },
     menucounts: async (site, me, arg) => onSite(me) ? menuCount.read(site, me, arg('for'), arg('day'), { said: arg('said') || '' }) : { counts: {} },      // the left menu's numbers, for the entries the page drew
-    widgets: (site, me) => widgets.of(site, me), fonts: () => fonts.offered(), testcases: (site, me, arg) => testCases(me, arg('fresh') === '1'), background: (site, me) => backgroundOf(me),
+    widgets: (site, me) => widgets.of(site, me), fonts: () => fonts.offered(), testcases: (site, me, arg) => testCases(me, arg('fresh') === '1'), genietests: (site, me, arg) => genieTests(me, arg('fresh') === '1'), background: (site, me) => backgroundOf(me),
     fork: async (site, me) => {                                           // what the basic Mench holds, and where the code is. Whoever may make a fork inside this database is also told the forks it holds and the domains one can launch on
       try { const inside = rights.may(me, 'MayMakeForks') && !me.viaKey ? { forks: await forkOf().forks(), domains: await forkOf().domains() } : {};
         return { ok: true, ...(await forkOf().about()), ...inside, repo: whoseCode.REPO, download: '/fork.sql', home: HOME.id }; }
@@ -3813,7 +3833,7 @@ async function makeFork(site, me, body) {
 }
 
 const serve = async (req, res) => {
-  vitals.count(req, res);                                    // how many answers, and how many of them errors: for Test Cases and Background View
+  vitals.count(req, res);                                    // how many answers, and how many of them errors: for Mench Tests and Background View
   try {
     // Typed words come in a header and not in the address, which the host's log keeps (page/start.js, question): put back here,
     // where they are read as ever. Whatever this server logs of an address leaves out all that follows its ?

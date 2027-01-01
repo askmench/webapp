@@ -9,7 +9,7 @@
      paused      the intent stands on the list @LoopPaused, as any loop does
      a run kept  the intent stands on @LoopRun, or on the list of what came of it, as for any loop: a failure, the first turn that works again, a run by hand, and what the work asks to be kept
 
-   A work whose intent says no number is not done, and Test Cases says so. */
+   A work whose intent says no number is not done, and Mench Tests says so. */
 const mench = require('../interactions'), born = require('../born'), entities = require('../entities'), { MENTION, LISTED_INTENT: LISTED } = require('../ids'), { SECONDS } = require('./3904406');
 const N = Number;
 

@@ -2,7 +2,8 @@
   "NumbersThatWait": {
     "CountConversationsWaiting": { "name": "Conversations that wait for you", "apps": "Messages" },
     "CountWhatWaitsForYou": { "name": "What waits for your word", "apps": "AtWork" },
-    "CountTestCasesFailed": { "name": "Test cases that failed at the last run", "apps": "TestCases" },
+    "CountTestCasesFailed": { "name": "Tests that failed at the last run", "apps": "TestCases" },
+    "CountGenieTestsFailed": { "name": "Tests of the homes that failed at the last run", "apps": "GenieTests" },
     "CountListingChanges": { "name": "Changes of listings on their way to the PMS, or not taken by it", "apps": "ListingEditor" },
     "CountGoalsBehind": { "name": "Goals that are behind, or past their day", "apps": "Goals" },
     "CountPayoutsReconciled": { "name": "Payouts that are overdue", "apps": "Reconciliation" },

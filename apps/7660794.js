@@ -11,7 +11,7 @@
 // that follows it later is unique from then on, and one that stops following it is not.
 //
 // A value is compared in one form: a phone number as sitekey.js writes it (604 555 0123, 1 604 555 0123 and
-// +1 (604) 555-0123 are one number), everything else by its letters with capitals and outer spaces aside. Values that overlap already are found (overlaps) by a case of Test Cases, @TestNobodyStandsTwice, which
+// +1 (604) 555-0123 are one number), everything else by its letters with capitals and outer spaces aside. Values that overlap already are found (overlaps) by a test of Mench Tests, @TestNobodyStandsTwice, which
 // says whose they are. An administrator merges the two (apps/7688806.js), or says that they are different people.
 //
 // An entity set apart: one who shares an email or a phone number with somebody else and is a different person, such as two guests booked through one office line. On Mench it is a Block of @UniquePerEntity by

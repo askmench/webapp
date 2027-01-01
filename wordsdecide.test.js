@@ -1,4 +1,4 @@
-// https://mench.com/@3904955 Test Cases
+// https://mench.com/@3904955 Mench Tests
 // No word decides anything: what the site does hangs on an entity or an intent, and never on the words something is called by.
 // Run: node wordsdecide.test.js. What Mench is: https://mench.com/about
 //

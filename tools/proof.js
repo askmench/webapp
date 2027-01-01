@@ -1,4 +1,4 @@
-// https://mench.com/@3904955 Test Cases
+// https://mench.com/@3904955 Mench Tests
 // The proof that a site follows Mench with no new code. What Mench is, in full: https://mench.com/about
 //
 //   node tools/proof.js <the address of a site> <a file its log is written to>      a new Mench (the app Fork) that nobody joined yet:

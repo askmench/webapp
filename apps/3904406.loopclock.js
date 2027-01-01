@@ -58,7 +58,7 @@ module.exports = ({ now = Date.now, log = () => {}, error = null, quiet = e => S
   // Every loop as this minute finds it → what the runs that ended since the last look came to, in words ('' when none did)
   async function due() {
     if (!ready()) return '';
-    state.looked = now();                                    // said by Test Cases: a loop runs when its minute comes, so this has to keep being asked
+    state.looked = now();                                    // said by Mench Tests: a loop runs when its minute comes, so this has to keep being asked
     const minute = Math.floor(now() / 60000);
     if (stopping() || minute === state.minute) return said();
     state.minute = minute;

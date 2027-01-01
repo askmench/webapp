@@ -1,4 +1,4 @@
-// https://mench.com/@3904955 Test Cases
+// https://mench.com/@3904955 Mench Tests
 // One column (web/styles.css, "What a page does with its width" in docs/site.md): a wide window widens a page up to a point, and never splits it. How it looks was tried in a browser, from 360 to 2560 pixels.
 // Run: node page/onecolumn.test.js What Mench is, in full: https://mench.com/about
 'use strict';

@@ -11,7 +11,7 @@ const ID = require('../ids');
 /** @typedef {(sql: string, args?: any[]) => Promise<any[]>} Run */
 const N = Number, numbers = (/** @type {any} */ r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v) ? N(v) : v]));
 
-// A connection for a reading that takes its time: with no limit, and under a name by which Test Cases knows that nothing hangs (TestDatabaseQuick)
+// A connection for a reading that takes its time: with no limit, and under a name by which Mench Tests knows that nothing hangs (TestDatabaseQuick)
 const SLOWLY = 'a reading of all of Mench';
 /** @template T @param {any} pool @param {(run: Run) => Promise<T>} work @returns {Promise<T>} */
 async function slowly(pool, work) {

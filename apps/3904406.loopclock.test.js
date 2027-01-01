@@ -202,7 +202,7 @@ const test = async (name, f) => { try { await f(); passed++; } catch (e) { conso
     assert.deepStrictEqual(a.clock.runs().map(r => r.intent), [1]);
     w.at(M0 + 32); await a.look(); await until(() => a.began.length === 2);
     assert.deepStrictEqual(a.began, ['Morning 2', 'Hourly 32'], 'half an hour on, the other loop runs though the first has not ended');
-    assert.strictEqual(a.clock.looked(), w.now, 'and Test Cases is told the loops were looked at');
+    assert.strictEqual(a.clock.looked(), w.now, 'and Mench Tests is told the loops were looked at');
     w.at(M0 + 33); await a.look(); await tick(); await tick();
     assert.deepStrictEqual(a.began.length, 2, 'the loop still running is passed over');
     a.gates.shift()(); a.gates.shift()();

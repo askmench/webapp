@@ -1,4 +1,4 @@
-// Tests for apps/3904955.watch.js: who is told when a test case starts failing. Run: node apps/3904955.watch.test.js
+// Tests for apps/3904955.watch.js: who is told when a test starts failing. Run: node apps/3904955.watch.test.js
 'use strict';
 const assert = require('assert');
 const watch = require('./3904955.watch');
@@ -23,15 +23,15 @@ const many = n => Array.from({ length: n }, (_, i) => 'Case' + i);
   });
   await test('one that fails both times is told once, with what it found, and no more while it lasts', async () => {
     const s = site(); await s.look(['Supplies', 'Feed']); s.wait(5); await s.look(['Supplies', 'Feed', 'About']);
-    assert.strictEqual(s.mail.length, 1); assert.strictEqual(s.mail[0].subject, 'Mench: 2 test cases are failing', 'the third one failed for the first time: it is not sure yet');
-    assert.ok(/2 of the 144 test cases failed twice/.test(s.mail[0].text) && /It began 5 minutes ago/.test(s.mail[0].text) && s.mail[0].text.includes('- what Supplies says: it broke') && s.mail[0].text.includes('https://mench.com/testcases') && /Mute Test Cases/.test(s.mail[0].text), s.mail[0].text);
+    assert.strictEqual(s.mail.length, 1); assert.strictEqual(s.mail[0].subject, 'Mench: 2 tests are failing', 'the third one failed for the first time: it is not sure yet');
+    assert.ok(/2 of the 144 tests failed twice/.test(s.mail[0].text) && /It began 5 minutes ago/.test(s.mail[0].text) && s.mail[0].text.includes('- what Supplies says: it broke') && s.mail[0].text.includes('https://mench.com/testcases') && /Mute Mench Tests/.test(s.mail[0].text), s.mail[0].text);
     for (let i = 0; i < 8; i++) { s.wait(15); await s.look(['Supplies', 'Feed', 'About']); }
     assert.strictEqual(s.mail.length, 1); assert.deepStrictEqual(s.told$.open, { since: T0, count: 2, grew: false });
   });
   await test('when it grows to ten and to three times what was told, that is told, once', async () => {
     const s = site(); await s.look(['A']); s.wait(5); await s.look(['A']); s.wait(15); await s.look(many(12)); s.wait(5); await s.look(many(12)); s.wait(15); await s.look(many(60)); s.wait(5); await s.look(many(60));
-    assert.deepStrictEqual(s.mail.map(m => m.subject), ['Mench: 1 test case is failing', 'Mench: 12 test cases are failing']);
-    assert.ok(/It has grown: 12 of the 144 test cases fail now, 25 minutes after the first/.test(s.mail[1].text) && /and 2 more/.test(s.mail[1].text), s.mail[1].text);
+    assert.deepStrictEqual(s.mail.map(m => m.subject), ['Mench: 1 test is failing', 'Mench: 12 tests are failing']);
+    assert.ok(/It has grown: 12 of the 144 tests fail now, 25 minutes after the first/.test(s.mail[1].text) && /and 2 more/.test(s.mail[1].text), s.mail[1].text);
   });
   await test('well again is told once nothing has failed for an hour; what comes and goes meanwhile is one trouble', async () => {
     const s = site(); await s.look(['A']); s.wait(5); await s.look(['A']); s.wait(15); await s.look([]); s.wait(45); await s.look(['B']); s.wait(5); await s.look(['B']);

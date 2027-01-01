@@ -1,4 +1,4 @@
-// App 3904955 on mench.com: Test Cases (@TestCases). What people come here to do, gone through from end to end.
+// App 3904955 on mench.com: Mench Tests (@TestCases). What people come here to do, gone through from end to end.
 // Of the 138 cases there were, 97 ask whether an address answers, and none did what a person does.
 //
 //   tried        signing in, joining, publishing, and a task given and finished are done for real, by the code that does them for
@@ -7,7 +7,7 @@
 //   measured     asking an AI costs its member money, and a guest's message is written by a guest. Neither is made up: what really
 //                came of the last day is counted, and how long it took
 //
-// Each says one figure beside its words (`figure`): what the head of Test Cases shows of it.
+// Each says one figure beside its words (`figure`): what the head of Mench Tests shows of it.
 'use strict';
 const mench = require('../interactions');
 const crypto = require('crypto');

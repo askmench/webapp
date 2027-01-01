@@ -1,4 +1,4 @@
-// Tests for apps/3904955.js (Test Cases). Run: node apps/3904955.test.js
+// Tests for apps/3904955.js (Mench Tests, born @TestCases). Run: node apps/3904955.test.js
 // The server is stood in for by a few functions that answer as it would, so each case can be shown both passing and failing.
 'use strict';
 const assert = require('assert');
@@ -28,6 +28,12 @@ function world(over = {}) {
     q: async (sql, args) => {
       asked.q.push({ sql, args });
       if (/pg_trigger/.test(sql)) return [{ on: 'O' }];
+      // what came last keeps to the protocol (3904955.protocol.js), what is for some alone is there, and no key stands anywhere (3904955.access.js)
+      if (/SELECT id, entity_in, entity_out, intent_in, intent_out FROM mench\.active_links|c\.replaces AS id|p\.body ~ \$2|l\.value ~ \$2/.test(sql)) return [];
+      if (/lag\(time\)/.test(sql)) return [{ ahead: 0, back: 0, n: 20000 }];
+      if (/FILTER \(WHERE c\.entity_app = 0\)/.test(sql)) return [{ n: 640, none: 0, last: null }];
+      if (/pg_stat_user_tables/.test(sql)) return [{ name: 'active_links', live: 5000000, dead: 90000 }];
+      if (/DISTINCT ON \(p\.entity_creator\)/.test(sql)) return [{ id: 77, hashtag: 'OnlyUs', body: 'What only the two of us are to read here' }];
       if (/FROM \(SELECT id FROM mench\.active_links ORDER BY id DESC LIMIT 3000\)/.test(sql)) return [{ links: 0, entities: 0, intents: 0 }];
       if (/pg_proc/.test(sql)) return [{ there: 3, held: 0 }];
       if (/SELECT id, time FROM mench\.interactions c ORDER BY id DESC LIMIT 1/.test(sql)) return [{ id: 507, time: new Date(T0 - 60000).toISOString() }];
@@ -41,9 +47,14 @@ function world(over = {}) {
     },
     get: async (p, opts = {}) => {
       asked.get.push({ path: p, ...opts });
-      if (p === '/api/stats') return json({ interactions: 1007, last: { id: 507, time: new Date(T0 - 60000).toISOString() } });
+      if (p === '/api/stats') return json({ total: { count: 1007 }, last: { id: 507, time: new Date(T0 - 60000).toISOString() } });
       if (p === '/mcp') return json({ error: 'sign in' }, { status: 401 });
       if (p === '/api/me') return json({ entity: opts.cookie ? { id: 1, handle: 'Shervin' } : null });
+      if (p === '/site.json') return json({ menu: { list: [{ href: '/feed' }, { href: 'https://elsewhere.test' }] } });
+      if (p === '/api/tasks' && !opts.me) return json({ signin: true });
+      if (p === '/api/intents') return json({ ok: false, error: 'Sign in first' }, { status: 401 });
+      if (/OnlyUs/.test(p)) return p.startsWith('/api/') ? json({ closed: true }) : page({ status: 404 });
+      if (/^\/api\/search/.test(p)) return json({ entities: [{ handle: 'MENCH' }], intents: [{ hashtag: 'HelloWorld' }] });
       if (/^\/(api\.md|about\.md)$/.test(p)) return { status: 200, type: 'text/markdown; charset=utf-8', bytes: 900, ms: 5 };
       if (/^\/(llms\.txt|robots\.txt|healthz)$/.test(p)) return { status: 200, type: 'text/plain', bytes: 40, ms: 2 };
       if (p === '/api/v1/feed') return json({ intents: [{ hashtag: 'HelloWorld' }] });
@@ -61,7 +72,7 @@ function world(over = {}) {
     menuNumbers: async () => ({ counts: 53, unknown: [], silent: [] }), menu: async () => [{ says: {} }, { says: { profile: true } }, { says: { button: true } }, { says: { button: true, visitor: true } }],
     importer: async () => ({ ready: true, lacks: [], connections: 2, running: 0, troubled: [], looked: t - 60000, every: 300000 }),
     skills: () => ({ at: Date.now(), of: 47, held: 47, missing: [], troubles: [] }), whose: async () => ({ files: 900, entities: 170, strange: [], bare: [] }), lacking: () => [], pagesHeld: async () => ({ want: 32, missing: [] }), site: async () => ({ id: 1, handle: 'MENCH', name: 'Mench', host: 'mench.com' }),
-    apps: async () => [{ handle: 'apps', name: 'Apps', cover: '🧩', about: 'The apps', path: '/apps', data: '/api/apps' }, { handle: 'Loops', name: 'Loops', cover: '', about: '', path: '/loops', data: '/api/loops' }, { handle: 'login', name: 'Login', cover: '', about: '', path: '/login', data: null }],
+    apps: async () => [{ handle: 'apps', name: 'Apps', cover: '🧩', about: 'The apps', path: '/apps', data: '/api/apps' }, { handle: 'Loops', name: 'Loops', cover: '', about: 'What runs by itself', path: '/loops', data: '/api/loops' }, { handle: 'login', name: 'Login', cover: '', about: 'The way in', path: '/login', data: null }],
     endpoints: async () => [{ handle: 'APINumbers', name: 'Mench in numbers', cover: '', about: '', method: 'GET', path: '/api/v1/numbers', needs: 'none' }, { handle: 'APIMe', name: 'Who a key acts as', cover: '', about: '', method: 'GET', path: '/api/v1/me', needs: 'read' },
       { handle: 'APIWritePost', name: 'Publish an intent', cover: '', about: '', method: 'POST', path: '/api/v1/intents', needs: 'write' }, { handle: 'APIPostList', name: 'Read a list of an intent', cover: '', about: '', method: 'GET', path: '/api/v1/intents/{hashtag}/{list}', needs: 'none' },
       { handle: 'APIUserList', name: 'Read a list of an entity', cover: '', about: '', method: 'GET', path: '/api/v1/entities/{handle}/{list}', needs: 'none' }, { handle: 'APIReply', name: 'Reply', cover: '', about: '', method: 'POST', path: '/api/v1/intents/{hashtag}/replies', needs: 'write' }],
@@ -83,6 +94,8 @@ function world(over = {}) {
     pub: { publish: async () => ({ id: 12, hashtag: 'ATrial' }) }, desk: () => { let done = false; return { create: async () => ({ ok: true, hashtag: 'ATask' }), setState: async () => { done = true; return { ok: true, state: 'Finished' }; }, list: async () => ({ tasks: [{ hashtag: 'ATask', done }] }) }; },
     copy: async () => ({ on: true, night: NIGHT(T0) }), numbers: async () => ({ asked: 466, held: 466, lost: [], missing: [] }), linksSay: async () => ({ asked: 95, held: 95, missing: [] }), untied: async () => ({ loops: { n: 31, bare: [] }, agents: { n: 406, bare: [] } }),
     answered: async () => ({ came: [4, 9, 31], missed: [{ kind: 'credit' }] }), guests: async () => ({ at: 0, list: 0 }),
+    doors: () => ({ reads: [{ at: 'tasks', who: 'member' }, { at: 'feed', who: 'anyone' }], doors: [{ at: 'intents', who: 'member' }, { at: 'login', who: 'anyone' }] }), outsider: async () => ({ id: 8, handle: 'Newcomer' }), reachable: async () => [{ handle: 'Ada', ways: ['ada@example.com', '+17785550123'] }], keyForms: async () => ['sk- 32'],
+    outside: async () => ({ ok: true, status: 200, why: '', days: 61 }), newest: async () => ({ sha: 'abc1234def', at: T0 - 3600000 }),
     tree: async () => TREE,
     ...over
   };
@@ -98,8 +111,9 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     assert.deepStrictEqual(failing, []);
     assert.strictEqual(r.total, Object.keys(health.RUN).length + 3 + 6 + 2); assert.strictEqual(r.twice, 0); assert.strictEqual(r.passed, r.total); assert.strictEqual(r.failed, 0); assert.strictEqual(r.healthy, 100);
     assert.deepStrictEqual(r.groups.map(g => g.handle), ['TestInteractions', 'TestPages', 'TestAPI', 'TestSites']);
+    assert.match(caseOf(r, 'TestNewestInteraction').says, /^1,007 /); assert.deepStrictEqual(r.groups.flatMap(g => g.cases).filter(c => /undefined|NaN|\[object/.test(c.says)).map(c => c.handle + ': ' + c.says), [], 'no test says a word of the machine');
     assert.strictEqual(caseOf(r, 'TestInteractionsKept').name, 'Mench\'s name for TestInteractionsKept');
-    assert.ok(asked.get.every(g => !g.method || g.method === 'GET' || /^\/(mcp|api\/v1\/)/.test(g.path)), 'only the API and the connector are asked with anything but GET');
+    assert.ok(asked.get.every(g => !g.method || g.method === 'GET' || /^\/(mcp|api\/v1\/)/.test(g.path) || (!g.me && !g.cookie && g.path === '/api/intents')), 'only the API and the connector are asked with anything but GET, and what turns a stranger away');
     assert.ok(asked.q.every(c => !/\b(INSERT|UPDATE|DELETE|mench\.append)\b/i.test(c.sql)), 'nothing is written');
   });
 
@@ -267,7 +281,7 @@ const caseOf = (r, handle) => r.groups.flatMap(g => g.cases).find(c => c.handle 
     const { x } = world({ sites: async () => { throw new Error('no sites'); } }), r = await health(x).run();
     const g = r.groups.find(x$ => x$.handle === 'TestSites');
     assert.strictEqual(g.failed, 1); assert.ok(/could not be read from Mench: no sites/.test(g.cases[0].says));
-    assert.strictEqual(r.failed, 1);
+    assert.deepStrictEqual(r.groups.flatMap(g => g.cases).filter(c => !c.ok).map(c => c.handle), ['TestSitesMenus', 'TestSites'], 'and so does the case that opens the left menu of each');
   });
 
   await test('a case that fails is asked once more by itself: one held up by the run passes, and says what it found the first time', async () => {

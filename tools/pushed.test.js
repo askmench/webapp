@@ -1,4 +1,4 @@
-// https://mench.com/@3904955 Test Cases
+// https://mench.com/@3904955 Mench Tests
 // What GitHub's checks say of a push (pushed.js): both are waited for, and of one that failed the lines are read that say why. Run: node tools/pushed.test.js. What Mench is, in full: https://mench.com/about
 'use strict';
 const assert = require('assert'), { pushed, why, LATER } = require('./pushed');

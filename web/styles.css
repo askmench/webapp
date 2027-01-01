@@ -1574,7 +1574,7 @@ li.msg { position: relative; }
 
 /* ---------- the number beside each entry of the left menu ----------
    Open, each entry takes the menu's whole width and its number stands at the right edge, plain and gray; what is new
-   (messages, failing test cases) is an alert. Folded to its icons, the number stands just right of the
+   (messages, failing tests) is an alert. Folded to its icons, the number stands just right of the
    icon (below). In a phone's bar only what is new is shown. */
 #nav a { width: 100%; }
 #nav .av { width: 20px; height: 20px; font-size: 10px; }      /* the picture of a pinned entity, and of the member themselves, is the size of the icons around it, so its row is as tall as the others */

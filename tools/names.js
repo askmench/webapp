@@ -1,4 +1,4 @@
-// https://mench.com/@3904955 Test Cases
+// https://mench.com/@3904955 Mench Tests
 // The names of a program: what it declares, and what it says that is declared nowhere it can be seen from. For names.test.js and page/bring.test.js. What Mench is, in full: https://mench.com/about
 'use strict';
 const acorn = require('./words.js').findAcorn();

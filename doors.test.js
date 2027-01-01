@@ -1,4 +1,4 @@
-// https://mench.com/@3904955 Test Cases
+// https://mench.com/@3904955 Mench Tests
 // The doors and the reads: what may be written through each address and what each gives, and to whom (server.js, DOORS and
 // READS). Run: node doors.test.js
 // What Mench is: https://mench.com/about
@@ -67,7 +67,7 @@ for (const list of ['AppAddresses', 'AppPageReads']) for (const app of Object.ke
 const NONE = 'app logout login signup new order preview intents seen drafts naming shown act report react step discover website keep leftmenu manage ai pms connect pins spaces sendpreview context aiedit versions tolist me legend numbers interactions apps forest menucounts widgets fonts timeline intent entity source tree search searchguide names glance peek mine points suggest handle handles formsettings writemenu readers agents apidocs homes law entities loginas/back tasks/checkoutsync tasks/checkoutsetup phone/site phone/read phone/write'.split(' ');
 for (const p of ['phone/site', 'phone/read', 'phone/write']) assert.ok(all.has(p) || reads.has(p), p); for (const p of ['phone/site', 'phone/read', 'phone/write', 'login/start', 'logout', 'pms/act', 'tasks/checkoutsync']) assert.strictEqual(appAt(p), '', p + ' is no app\'s, whatever Mench says: closed with one, nobody could sign in, or what goes on by itself would stop'); assert.deepStrictEqual(['inbox', 'phone', 'ai/usage', 'gueststay/photo', 'nothing'].map(appAt), ['messages', 'messages', 'aiusage', 'yourstay', '']);
 assert.deepStrictEqual([...all.keys(), ...reads.keys()].filter(p => !appAt(p) && !NONE.includes(p) && !NONE.includes(p.split('/')[0])).sort(), [], 'say on Mench which app this is an address of (@AppAddresses, and apps/6287.test.json), or here that it is no single app\'s');
-// What the page of each app asks first: what Mench says of it (@AppPageReads), else the address called as the app was born (pageReads, server.js). The rest ask nothing until their reader does something, and Test Cases does not ask itself
+// What the page of each app asks first: what Mench says of it (@AppPageReads), else the address called as the app was born (pageReads, server.js). The rest ask nothing until their reader does something, and Mench Tests does not ask itself
 const asksNothing = store.drawn().filter(b => store.howOf(b) !== 'inside' && b !== 'recentlycreated' && !store.readsOf(b) && !reads.has(b)); assert.deepStrictEqual(asksNothing.sort(), ['earn', 'guestlist', 'join', 'login', 'logout', 'sourceduplicates', 'whotofollow'], 'say on Mench what its page reads (@AppPageReads, and apps/6287.test.json), or here that it reads nothing');
 for (const [app, path] of Object.entries(said$.AppPageReads)) assert.ok(reads.has(path.split('?')[0]) || /^(app|ext)\//.test(path), app + ' is said to read ' + path + ', which is no address');
 // Whom each is open to is said by an entity Mench holds (apps/10957.js): one laid for Mench is asked for by an address

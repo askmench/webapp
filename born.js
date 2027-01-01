@@ -93,7 +93,7 @@ const tagOf = async (q, tag) => { const id = (await intentsOf(q, [tag])).get(Str
 const heard = handle => { if (handle) absent.delete(String(handle).replace(/^@/, '').toLowerCase()); else absent.clear(); };
 /** what new interactions are about, as apps/4341.pulse.js tells it: [an entity, null, the handle it now has], or [an entity, an entity]. null: it may be any @param {[number, number | null, (string | null)?][] | null} about */
 const told = about => { if (!about) heard(); else for (const [, , handle] of about) if (handle) heard(handle); };
-/** the handles this server looked for since it started and Mench holds no entity by (Test Cases says them) */
+/** the handles this server looked for since it started and Mench holds no entity by (Mench Tests says them) */
 const lacking = () => [...absent.keys()];
 /** a handle only an administrator gives an entity: every @SuperpowerOf…, since the code reads what stands under one as a
  *  permission, and any the code looks for and Mench does not hold yet: whoever was born with it first would be it */
@@ -102,7 +102,7 @@ const kept = handle => { const h = String(handle).replace(/^@/, '').toLowerCase(
 const idOf = async (q, handle) => (await idsOf(q, [handle]))[String(handle).replace(/^@/, '').toLowerCase()] || null;
 /**
  * The entity born with a handle somebody typed. Asked of the index alone, so a handle nobody was born with costs nothing, and it is not
- * remembered as one the code looks for: it stays free for whoever wants it, and Test Cases does not miss it.
+ * remembered as one the code looks for: it stays free for whoever wants it, and Mench Tests does not miss it.
  * @type {(q: Mench.Query, handle: string) => Promise<number | null>}
  */
 async function typedOf(q, handle) {

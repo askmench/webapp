@@ -7,7 +7,7 @@
      beside another       ids.test.js is of whoever ids.js is
 
    So the code is read from Mench and back: from a file to its entity by the number, and from an entity to its files by what is said here. The page of an app (apps/6287.js) and the text of an
-   entity (/@Handle.md, apps/7723776.js) list them, a test case asks each day that both sides hold (apps/3904955.js), and layout.test.js takes no file that says nobody's number.
+   entity (/@Handle.md, apps/7723776.js) list them, a test asks each day that both sides hold (apps/3904955.js), and layout.test.js takes no file that says nobody's number.
    What Mench is, in full: https://mench.com/about */
 'use strict';
 const fs = require('fs'), path = require('path'), mench = require('../interactions'), born = require('../born');

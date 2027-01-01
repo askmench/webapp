@@ -1,7 +1,7 @@
 // @ts-check
-// App 3904955 on mench.com: Test Cases (@TestCases). What fails is a task. What Mench is, in full: https://mench.com/about
+// App 3904955 on mench.com: Mench Tests (@TestCases). What fails is a task. What Mench is, in full: https://mench.com/about
 'use strict';
-/* A case that fails for sure (3904955.watch.js) becomes a task: written by the site itself, for whoever may run the test cases and for them alone, with what the case found.
+/* A case that fails for sure (3904955.watch.js) becomes a task: written by the site itself, for whoever may run the tests and for them alone, with what the case found.
    Each case has one task, however often it fails: a line of it references @TestCases, and says which case by the handle it goes by. The task is finished by itself once
    the case has passed for as long as all has to be well (@MinutesBeforeAllIsWell), and set to Pending again when the case fails anew. One that somebody cancelled is left
    as it is. When more fail at once than are told one by one (@FailuresThatAreToldAgain) that is one trouble, and one task. */
@@ -21,11 +21,11 @@ module.exports = ({ q, app, who, tasks, log = () => {}, now = Date.now }) => {
     const had = new Map(), bad = new Set(failing.map(c => c.handle));
     for (const r of await mench.links(q, { with: { p: 'intent_in' }, entity_in: at.id, entity_type: MENTION, value: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, 'p.entity_creator': me.id }, 'l.value, p.id, p.hashtag', 'l.id')) had.set(r.value, { id: N(r.id), tag: r.hashtag });
     const states = had.size ? await tasks.states([...had.values()].map(t => t.id)) : new Map(), stand = (/** @type {any} */ t) => states.get(t.id) || { state: 'Cancelled', at: 0 };      // (one that is no task any more is left alone)
-    if (sure.length > TELLS.many) { bad.add(at.handle); sure = [{ handle: at.handle, name: '', title: Sx('SayTestCasesFailAtOnce2611', "{} {test cases} fail at once", sure.length), says: sure.map(c => c.name).join('; '), since: Math.min(...sure.map(c => c.since)) }]; }
+    if (sure.length > TELLS.many) { bad.add(at.handle); sure = [{ handle: at.handle, name: '', title: Sx('SayTestsFailAtOnce2336', "{} tests fail at once", sure.length), says: sure.map(c => c.name).join('; '), since: Math.min(...sure.map(c => c.since)) }]; }
     for (const c of sure) {
       const t = had.get(c.handle), s = t && stand(t);
       if (!t) {
-        const made = await tasks.create(site, me, { private: true, text: [c.title || Sx('SayGetThisTestCaseToPassAgain3s6n', "Get this {test case} to pass again: {}", inert(c.name)), '', inert(c.says), '', Sx('SayThisTaskIsFinishedByItselfOnceTheTestCasePas5d3e', "This {task} is finished by itself once the {test case} passes again and has not failed for a while."), '', '@' + at.handle + ' ' + c.handle, ...(await who()).flatMap(h => [given.now.mark + h, ';@' + h])].join('\n') });      // (given to each of them, and kept to them)
+        const made = await tasks.create(site, me, { private: true, text: [c.title || Sx('SayGetThisTestToPassAgain3y7s', "Get this test to pass again: {}", inert(c.name)), '', inert(c.says), '', Sx('SayThisTaskIsFinishedByItselfOnceTheTestPassesA3hqb', "This {task} is finished by itself once the test passes again and has not failed for a while."), '', '@' + at.handle + ' ' + c.handle, ...(await who()).flatMap(h => [given.now.mark + h, ';@' + h])].join('\n') });      // (given to each of them, and kept to them)
         log('[testcases] @' + c.handle + ' fails: #' + made.hashtag + ' was written');
       } else if (s.state === 'Finished' && c.since > new Date(s.at).getTime()) await say(site, me, t, 'Pending', Sx('SayItFailsAgain5dg3', "It fails again: {}", inert(c.says)));
     }

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // @ts-check
-// https://mench.com/@3904955 Test Cases
+// https://mench.com/@3904955 Mench Tests
 // What GitHub's checks say of a push, waited for: `npm run pushed`, right after every push. What Mench is, in full: https://mench.com/about
 //
 // Every push to main is checked there twice (.github/workflows): by all the tests, on a database of their own, in about five minutes, and then by the proof, on a new Mench (tools/proof.js).

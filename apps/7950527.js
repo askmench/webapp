@@ -13,7 +13,7 @@
 // One may give { n, made } in place of a number: `made` says in words what it is made of, after the number where the pointer rests.
 // Every number is drawn the same quiet gray, and none is a number shown as 0: an entry with nothing new reads 0, as an empty list does. Only an entry whose
 // number could not be read shows nothing. An app whose page is said on Mench (apps/7938657.js) and that stands under none of them counts what it lists. An app
-// with a page that stands nowhere is named by Test Cases (@TestMenuNumbers): an app added to the menu has its main count worked out.
+// with a page that stands nowhere is named by Mench Tests (@TestMenuNumbers): an app added to the menu has its main count worked out.
 //
 // The page asks for the entries it drew in one request, at once after whatever it writes and as soon as Mench moves (page/menucount.js). A number
 // is counted for one member, and stands until something may have changed it (due, below).
@@ -52,7 +52,7 @@ const READY = 120, SETTLES = 6000, MINUTE = 60000, LANES = 3, OWN = 4, TOLD = 60
 /* readers: { [the handle a count was born with]: async (site, me, { day }) => number | { n, made } | null }, given by the server, which knows where each number lives; one with
    `share` gives a share of a hundred, one with `dollars` a sum in US dollars, and one with `seen` changes when a message is seen. `pin` reads the one of the pin ctx.of names ("@handle", "hashtag"), and
    `said` { keys, count } the apps whose page is said on Mench (apps/7938657.js): how many each lists. pulse: what Mench's pulse is now (apps/4341.pulse.js).
-   Gives { read, lacks, mark, wrote, saw, touched, watched }: what a member's page asks (read), what Test Cases asks (lacks), when they last did something or
+   Gives { read, lacks, mark, wrote, saw, touched, watched }: what a member's page asks (read), what Mench Tests asks (lacks), when they last did something or
    something was done about them (mark, which an open page hears with the pulse), and what the server tells: that they wrote something here (wrote), that they saw
    something not everyone may read (saw: a message), and whom new interactions are by or about (touched), of those it has numbers of (watched). */
 module.exports = (readers, { pulse = () => '', now = () => Date.now(), ready = READY } = {}) => {

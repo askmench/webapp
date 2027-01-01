@@ -159,7 +159,7 @@ module.exports = ({ ADMINS, byWhom, HOME, LEGEND, LIMITS, OPEN, PLATFORM, ai, ca
       if (k.aud) { req.resume(); return send(401, { error: Sx('SayThatKeyIsAConnectionAnAgentSignedInForItOpen4hil', "That key is {a connection} {an agent} signed in for: it opens {} and nothing else. Keys for this API are made at {}", k.aud, '' + where + (await pathOf('API'))) }); }
       me = keyMember(usr, k);
     }
-    const wait = !me && healthPassed(req) ? 0 : me ? apiMay('key ' + me.keyLink, MAY.key) : apiMay('open ' + from, MAY.open);      // a question this server asks itself for Test Cases is nobody's
+    const wait = !me && healthPassed(req) ? 0 : me ? apiMay('key ' + me.keyLink, MAY.key) : apiMay('open ' + from, MAY.open);      // a question this server asks itself for Mench Tests is nobody's
     if (wait) { req.resume(); return send(429, { error: me ? Sx('SayThatIsRequestsInAMinuteTheMostAKeyMakesTryAg69qk', "That is {} requests in a minute, the most a key makes. Try again in {} seconds", MAY.key, wait) : Sx('SayThatIsRequestsInAMinuteTheMostAnAddressWitho9wzf', "That is {} requests in a minute, the most an address without a key makes. Try again in {} seconds", MAY.open, wait) }, { 'retry-after': String(wait) }); }
     const found = apiv1.find(req.method, u.pathname.slice(apiv1.BASE.length));
     if (!found) { req.resume(); return send(404, { error: Sx('SayThereIsNoSuchAddressEveryEndpointIsListedAtA3jwn', "There is no such address. Every endpoint is listed at {} and explained at {}/api.md", '' + where + apiv1.BASE, where) }); }

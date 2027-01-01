@@ -25,7 +25,7 @@
    What the code says of a skill is only what it has to hold for the code to work (`reads`, beside the code that reads it):
    the values it fills in, and the names it looks for in the reply. A change that loses one of them is refused where it is
    made (refusal, handed to publish.js), and should one reach Mench some other way the newest version that does hold
-   them is read in its place, and said in the log and in Test Cases.
+   them is read in its place, and said in the log and in Mench Tests.
 
    Kept in memory (`held`), all of them read in one question at a start, and again as soon as one of them, or an entity or an intent one names,
    is written about, whoever wrote it (`touched`, which the pulse tells: apps/4341.pulse.js). Whoever changed one on this site waits for that reading
@@ -373,16 +373,18 @@ async function sayAnew({ pool, q, pub, site, by = tray.by, changes, log = () => 
   let said = 0; if (!changes.length) return 0; const lines = (/** @type {string} */ t) => t.split('\n').map(l => l.trim()).filter(Boolean);
   // what is added to words keeps them: said once, and not at every start. It stands as it was added, or as a later change of the same words made it since (`then`). Whole lines are there wherever they stand in it: another change may have put one of its own between
   const there = (/** @type {string} */ body, /** @type {{ was: string, now: string }} */ c, /** @type {string[]} */ then) => { if (!c.now.includes(c.was)) return false; const has = new Set(lines(body)); return then.some(now => { const added = lines(now.split(c.was).join('\n')), its = new Set(lines(now)); return body.includes(now) || (added.length > 0 && added.every(l => its.has(l) && has.has(l))); }); };
+  // (and it is added where they stand first: the same sentence may stand in two lines)
+  const over = (/** @type {string} */ body, /** @type {string} */ was, /** @type {string} */ now) => (now.includes(was) ? body.replace(was, () => now) : body.split(was).join(now));
   const theirs = await born.idsOf(q, [...new Set([by, ...changes.map(c => c.by)])].filter(h => typeof h === 'string' && h)), who = h => theirs[String(h || '').toLowerCase()] || site.id, writer = who(by);
   for (const [i, { intent, by: own = by, to, was = '', now = '' }] of changes.entries()) {
-    const then = changes.slice(i + 1).filter(x => x.was && x.intent.toLowerCase() === intent.toLowerCase()).reduce((all, x) => [...all, all[all.length - 1].split(String(x.was)).join(x.now || '')], [now]);
+    const then = changes.slice(i + 1).filter(x => x.was && x.intent.toLowerCase() === intent.toLowerCase()).reduce((all, x) => [...all, over(all[all.length - 1], String(x.was), x.now || '')], [now]);
     // (an intent keeps an entity or an intent it names by its number, so that is how one is looked for, and written: here each by the name it was born with. Which
     // words name one is the grammar's to say: the address of a mailbox does not, though the site in it is an entity)
     const parts = [was, ...then].flatMap(t => Mench.tokenize(t).flatMap(l => l.segs.filter(s => s.ref))), named = (/** @type {string} */ sign) => [...new Set(parts.filter(s => s.sign === sign).map(s => s.name))], at = await born.idsOf(q, named('@')), tags = await born.intentsOf(q, named('#'));
     const byNumber = (/** @type {string} */ t) => Mench.tokenize(t).map(l => l.segs.map(s => s.ref ? s.prefix + s.sign + ((s.sign === '@' ? at[s.name.toLowerCase()] : tags.get(s.name.toLowerCase())) || s.name) : s.text).join('')).join('\n'), c = { intent, was: byNumber(was), now: byNumber(now) };
     const id = (await born.intentsOf(q, [c.intent])).get(c.intent.toLowerCase()), [p] = id ? await mench.intents(q, { id }, 'id, body, entity_creator AS creator, hashtag') : [], alone = !!to && !was;
     if (!p || ![N(site.id), N(writer), N(who(own))].includes(N(p.creator)) || (alone ? String(p.hashtag).toLowerCase() !== intent.toLowerCase() : !String(p.body).includes(c.was) || there(String(p.body), c, then.map(byNumber)))) continue;
-    await pub.publish(pool, q, { site, me: { id: who(own), admin: true }, text: alone ? String(p.body) : String(p.body).split(c.was).join(c.now), edit: N(p.id), ...(to ? { hashtag: to } : {}), language: 'en', trusted: true }).then(() => { said++; }, e => log('#' + c.intent + ' was not said anew: ' + String(e && e.message).slice(0, 160)));
+    await pub.publish(pool, q, { site, me: { id: who(own), admin: true }, text: alone ? String(p.body) : over(String(p.body), c.was, c.now), edit: N(p.id), ...(to ? { hashtag: to } : {}), language: 'en', trusted: true }).then(() => { said++; }, e => log('#' + c.intent + ' was not said anew: ' + String(e && e.message).slice(0, 160)));
   }
   return said;
 }

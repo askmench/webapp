@@ -1,4 +1,4 @@
-// https://mench.com/@3904955 Test Cases
+// https://mench.com/@3904955 Mench Tests
 // server.js, callerOf: the address a visitor is counted by is the one Cloudflare says, never one the visitor typed; and every
 // place that counts by address asks callerOf. What Mench is, in full: https://mench.com/about
 'use strict';

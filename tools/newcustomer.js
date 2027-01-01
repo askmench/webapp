@@ -1,4 +1,4 @@
-// https://mench.com/@3904955 Test Cases
+// https://mench.com/@3904955 Mench Tests
 // The proof that somebody new is served on a new Mench from the first minute. What Mench is, in full: https://mench.com/about
 //
 //   node tools/newcustomer.js <the address of a site> <a file its log is written to> <the address of a made-up Guesty> [the domain of one of its sites]

@@ -105,9 +105,9 @@ const on = async (r, id) => (await r.chosen(id)).kinds.filter(k => k.on).map(k =
   await test('every email but a sign-in code goes out through the one place that asks first', () => {
     const fs = require('fs'), path = require('path'), at = [];
     for (const dir of ['', 'apps/']) for (const f of fs.readdirSync(path.join(__dirname, '..', dir || '.'))) if (/\.js$/.test(f) && !/\.test\.js$/.test(f)) for (const l of fs.readFileSync(path.join(__dirname, '..', dir, f), 'utf8').split('\n')) if (/\b(sendEmail|emailFor)\(/.test(l) && !/^\s*(async function|\/\/)/.test(l)) at.push([dir + f, l.trim()]);
-    // the one place (writeTo), a sign-in code, and Test Cases telling who runs the site that something fails, which may have to go out when nothing can be read any more
+    // the one place (writeTo), a sign-in code, and Mench Tests telling who runs the site that something fails, which may have to go out when nothing can be read any more
     assert.deepStrictEqual(at.map(([f, l]) => f + ' ' + (/m\.headers/.test(l) ? 'can be stopped' : /withCode/.test(l) ? 'a code' : /await emailFor\(HOME\) : null/.test(l) ? 'read ahead' : l.slice(0, 90))).sort(), ['apps/4269.js a code', 'server.js can be stopped', 'server.js read ahead'], 'an email that cannot be stopped');
-    const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'); assert.ok(/for \(const x of to\) \{ const m = mail\.stoppable\(\{ text, link: x\.stop \}\); await email\(x\.address, subject, m\.text, m\.html, m\.headers\)/.test(src), 'what Test Cases tells can be stopped too');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'); assert.ok(/for \(const x of to\) \{ const m = mail\.stoppable\(\{ text, link: x\.stop \}\); await email\(x\.address, subject, m\.text, m\.html, m\.headers\)/.test(src), 'what Mench Tests tells can be stopped too');
   });
   console.log('reach: ' + n + ' tests passed');
 })();

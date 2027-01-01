@@ -99,7 +99,7 @@ function sources(root) {
 // app, and the part of the app it is when it is not the app's own module.
 const SERVER_ABOUT = { '7722704': 'Mench for Chrome', publish: 'writing an intent', '31912': 'managing', '3897375': 'tasks', '3453406': 'likes, saves and follows', '3467924': 'AI apps', '44328': 'focus', '12524': 'photos and videos', '42145': 'profiles',
   '3900164': 'connectors', '3900164.pmsimport': 'connectors', '43017': 'connectors', '3904545': 'connectors', '3900164.pmsmodel': 'connectors', '3900164.connectors': 'connectors', '3901682': 'the API', '7694841.mcp': 'AI agents', '7694841.oauth': 'AI agents', '3467947': 'AI agents',
-  '44349': 'the calendar', '3904955': 'test cases', '3904406.cron': 'loops', '42582.fonts': 'fonts and sizes', '3904641': 'ranges of time', '7817864': 'email', '3904759': 'the left menu' };
+  '44349': 'the calendar', '3904955': 'test cases', '3904955.says': 'test cases', '3904955.protocol': 'test cases', '3904955.access': 'test cases', '3904955.domains': 'test cases', '3904955.asks': 'test cases', '11550558': 'test cases', '11550558.asks': 'test cases', '3904406.cron': 'loops', '42582.fonts': 'fonts and sizes', '3904641': 'ranges of time', '7817864': 'email', '3904759': 'the left menu' };
 const serverPart = file => { const about = SERVER_ABOUT[String(file).replace(/^.*\//, '').replace(/\.js$/, '')]; return 'what the server answers' + (about ? ' about ' + about : ''); };
 function want(sources) {
   const lists = new Map(), words = new Map(), split = [];

@@ -430,7 +430,7 @@ module.exports = ({ env = process.env, log = () => {}, store: given = null } = {
 
   // At start: can this server write to the bucket, and does the bucket hand files out? Said once in the log, so whoever
   // runs the site knows before a member finds out. The file it writes is a one-pixel picture, kept like any other.
-  // What that try came to, for whoever asks afterwards (Test Cases): { ok: true | false | null (not tried yet), at, where, why, off, keeps: why nothing can be deleted }.
+  // What that try came to, for whoever asks afterwards (Mench Tests): { ok: true | false | null (not tried yet), at, where, why, off, keeps: why nothing can be deleted }.
   const tried = { ok: null, at: null, where: '', why: '', off: '', keeps: '' };
   async function check() {
     hasFfmpeg().then(yes => log('[media] ffmpeg ' + (yes ? 'is here: an AI that cannot watch a video is shown frames of it' : 'is not on this server: an AI that cannot watch a video is told it is there')));
