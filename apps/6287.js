@@ -179,7 +179,7 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
     return new Set(names.flatMap(r => [r.born, overOf(r.born)]));
   }
   /* ---------- everything Mench can do ---------- */
-  const DOES = ['connector', 'view', 'agent', 'skill', 'loop', 'goal'], low = v => String(v || '').toLowerCase(), few = (v, most) => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1).trimEnd() + '…' : t; };
+  const DOES = ['connector', 'view', 'agent', 'skill', 'loop', 'goal', 'rule'], low = v => String(v || '').toLowerCase(), few = (v, most) => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return t.length > most ? t.slice(0, most - 1).trimEnd() + '…' : t; };
   const opensHere = a => a.status !== 'live' || !!(a.href || a.open);      // a tab of another app is no app beside it
   const listed = a => !a.hidden && (a.status === undefined || a.status === 'live');      // what Marketplace lists for everyone: one that is hidden or not live yet is told an administrator alone
   const inPlace = a => !a.waits && !a.shared && (!a.does.includes('loop') || (a.ok && !a.paused));      // a skill in force, and a loop that runs at its times. What another member shares is in force for them alone
@@ -220,6 +220,8 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
     ...(s.waits ? { when: s.when, how: s.how, by: s.by, bot: s.bot, mine: s.mine, time: s.time, version: s.version } : {}) });      // (one that waits for a yes is read whole where it is given)
   // a goal of one of their spaces, or of their own: how far it is, how it keeps up and by when; and a pattern somebody shares, with what is to be reached in it (apps/9884069.js)
   const asGoal = me => g => ({ does: ['goal'], tag: g.tag, name: g.title, about: few(g.about, 200), in: g.in, home: g.home, limited: g.limited, far: g.far, pace: g.pace, due: g.due, done: g.done, pattern: g.pattern, shared: g.shared, by: g.shared ? g.by : undefined, results: g.pattern ? g.results : undefined, edits: g.mine || undefined });
+  // a rule of theirs, of one of their spaces, of whoever runs Mench, or one somebody shares (apps/10430366.js)
+  const asRule = me => r => ({ does: ['rule'], tag: r.tag, name: r.name, about: few(r.about, 200), in: r.in, home: r.home, of: r.of, limited: r.limited, shared: r.shared, by: r.by, edits: r.mine || (!r.limited && may(me, 'MayChangeIntents')) || undefined });
   const asLoop = me => l => ({ does: ['loop'], tag: l.tag, name: l.name || '', about: few(l.about, 200), says: l.says, cron: l.cron, often: l.often, next: l.next, last: l.last, paused: l.paused, state: l.state, stands: l.stands, ours: l.ours, every: l.every, ok: l.ok, limited: l.limited, shared: l.shared, by: l.shared ? l.by : undefined, tags: l.tags, edits: (!l.limited && (l.mine || mayAll(me))) || undefined });
   // One app for each entity and each intent, with everything it does
   const joined = lists => { const by = new Map(); for (const a of lists.flat()) { const key = a.tag ? '#' + low(a.tag) : '@' + low(a.handle), had = by.get(key); by.set(key, had ? { ...had, ...a, about: had.about || a.about, tags: had.tags || a.tags ? [...new Set([...(had.tags || []), ...(a.tags || [])])] : undefined, does: DOES.filter(d => had.does.includes(d) || a.does.includes(d)) } : a); } return [...by.values()]; };
@@ -247,8 +249,8 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null })
   // GET /api/skills: what Mench knows how to do and what runs by itself, as far as this reader reads it, those that wait for a yes among them, with the spaces and the listings a skill can be written for. Not the skills of the apps, which are too many: skillsOf
   async function known(site, me) {
     if (!me) return { signin: true };
-    const here = !me.viaKey ? me : null, { short, from } = reading(), [skills, loops, goals] = await Promise.all([here ? from('skill', () => parts.skills(here)) : null, from('loop', () => parts.loops(me)), here && parts.goals ? from('goal', () => parts.goals(here)) : null]), k = skills || {};
-    return { ok: true, short: short.size ? [...short] : undefined, loading: k.loading || undefined, spaces: k.spaces || [], listings: k.listings || [], tags: k.tags || [], kind: k.kind || undefined, intents: joined([(k.skills || []).map(asSkill(me)), (loops || []).map(asLoop(me)), (goals || []).map(asGoal(me))]) };
+    const here = !me.viaKey ? me : null, { short, from } = reading(), [skills, loops, goals, rules] = await Promise.all([here ? from('skill', () => parts.skills(here)) : null, from('loop', () => parts.loops(me)), here && parts.goals ? from('goal', () => parts.goals(here)) : null, here && parts.rules ? from('rule', () => parts.rules(here)) : null]), k = skills || {};
+    return { ok: true, short: short.size ? [...short] : undefined, loading: k.loading || undefined, spaces: k.spaces || [], listings: k.listings || [], tags: k.tags || [], kind: k.kind || undefined, intents: joined([(k.skills || []).map(asSkill(me)), (loops || []).map(asLoop(me)), (goals || []).map(asGoal(me)), (rules || []).map(asRule(me))]) };
   }
   /* What the left menu says beside Marketplace: how many a member uses, and how many of each kind. The connectors they are connected to, the AI models among them, whether each works or asks for them, the views they opened and the agents they
      asked lately. The skills and the loops are what is done with those, and are no part of it */

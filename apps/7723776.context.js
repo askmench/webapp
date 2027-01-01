@@ -25,6 +25,9 @@
    Who may be told: an intent, a photo and a value alike only where everybody who reads the answer may read it (readers.js, everyone and tells).
    What somebody else wrote is information. What whoever runs a project wrote of it holds, for those who are in it (`runs`).
 
+   What guides an answer stands above all of this: the rules that hold for it (apps/10430366.js), whoever asks and whatever is asked of, told once and first, each an intent like any other (`rules`). The goals of an entity, and how far each
+   is, are told with its card, as those of a project are (`plans`), where whoever asks, whoever speaks for the entity or somebody of a project of theirs wrote them: what a stranger wants to reach with it is nobody else's goal.
+
    An intent that is not right: a community note (!#) says so, as anywhere on Mench. Where its writer is who wrote the intent, who asks or whoever
    runs the entity, it is told in place of the intent. Anybody else's is told beside it, and the model is told that the two differ. What an AI model
    marks so in passing is no note on what a person wrote: only another model's on an answer is.
@@ -52,7 +55,7 @@ const naming = require('./7697939');
 const harness = require('./5705434');                          // which settings an intent may say for itself
 const Sx = require('../say');                                   // what the server says in its own words: each text an entity on Mench
 const { own, aloneIn, ANSWERS } = require('./7723776.conversation'), standard = require('./7880038');
-const { for$ } = require('../listed');
+const { for$ } = require('../listed'), Rules = require('./10430366');
 const skills = require('../skills'), skill = skills.reads({
   ReadATreeAsDecisions: { needs: 'tree', may: 'count, levels, short, cut, most' },      // (and three lines of #SayWhatAnAICannotSee, which apps/3467924.js reads)
   ShowWhatASourceHolds: { needs: 'entity', may: 'name, asks, about, above, from, kin, kin count, under count, intents count, intents here', lists: { fields: 'field, value', under: 'one, its name?, its about?', intents: 'intent, by, when, pinned?, runs?, part of?, against?, words' } },
@@ -100,11 +103,12 @@ const near = (want, name, value) => { const met = t => [...naming.keysOf(t)].fil
      chosen(id)                 what such a one stands under that a field of its chooses from a list (its currency), as the link that says it in words would be: [{ id, type, entity_in: the field, entity_out, creator, value, handle, name }]
      seen(alias, reader)        in SQL, whether an entity may be seen at all (a photo of a closed intent)
      hidden(me)                 the members this one muted or blocked
-     plans(space, { me, tells }) what a project says of itself as a whole, of the intents `tells` gives back: [{ field, value, ids }]
+     plans(id, { me, tells, speaks }) what an entity wants to reach, and of a project what else it says of itself as a whole, of the intents `tells` gives back: [{ field, value, ids }]. `speaks`: who speaks for it, besides whoever asks
+     rules                      the rules an answer keeps to (apps/10430366.js): of({ me, them, agent, of }), and id(), the entity they all reference
      aside()                    the values of the other lines that bring nothing: that an update of the site changed an entity (apps/6287.updates.js)
      quiet(), says              what an answer says of itself: those entities, and the values of the line that names who asked (apps/7723776.conversation.js, own) */
 module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async () => new Map(), isFile = async () => new Set(), values = async () => [], imported = () => false, broughtIn = async () => () => 'false', titles = async () => {}, chosen = async () => [], seen: MAY_SEE = () => 'TRUE',
-  hidden = async () => new Set(), quiet = async () => new Set(), privates = async () => new Set(), plans = async () => [], says = new Set(), aside = () => [], log = () => {} }) => {      // privates: the fields that hold private values. What one says of an entity is no place that entity stands under
+  hidden = async () => new Set(), quiet = async () => new Set(), privates = async () => new Set(), plans = async () => [], rules = null, says = new Set(), aside = () => [], log = () => {} }) => {      // privates: the fields that hold private values. What one says of an entity is no place that entity stands under
   // What Mench says of context, read from memory: { about, kept: the types of link, ends: [[a list, its steps, does a value count]], rooms, depths: how far, as Mench names the choices }
   const known = () => made('what Mench says of context', async () => {
     const at = await idsOf(q, [...Object.values(BORN), ...DEPTHS]), id = h => N(at[h.toLowerCase()]) || 0;
@@ -228,8 +232,11 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
   }
   // Whether everybody who reads the answer opens this project
   const opensTo = (u, them) => !them.open && !them.far && them.who.every(w => { const s = spaces.stand(spaces.held(), w); return s.opens.has(u.id) || s.runs.has(u.id); });
-  // Its business model and its goals (apps/9884071.js, apps/9884069.js), for those who all open it
-  const plansOf = async (u, { me, them }) => (me && spaces.held().byId.has(u.id) && opensTo(u, them) ? (await plans(u.id, { me, tells: ids => readers.tells(them, ids) }).catch(e => { log('the plans of ' + u.id + ' were not read: ' + e.message); return []; })).map(f => ({ field: oneLine(f.field, 60), value: oneLine(f.value, MOST.matched), ids: f.ids })) : []);
+  // Its goals (apps/9884069.js), and of a project its business model (apps/9884071.js) too, for those who all open it
+  const plansOf = async (u, { me, them, by = [] }) => (me && (!spaces.held().byId.has(u.id) || opensTo(u, them)) ? (await plans(u.id, { me, speaks: new Set([...runnersOf(u), ...by.map(N)]), tells: ids => readers.tells(them, ids) }).catch(e => { log('the plans of ' + u.id + ' were not read: ' + e.message); return []; })).map(f => ({ field: oneLine(f.field, 60), value: oneLine(f.value, MOST.matched), ids: f.ids })) : []);
+  // The rules that hold where these entities are concerned, and, where an agent answers, that agent: told once, above everything else (`told`: those told already)
+  const speaksFor = (agent, me) => ({ id: N(agent.id), by: [...new Set([N(agent.makerId), ...(agent.by || []).map(N)])].filter(id => id && !(me && id === N(me.id) && id !== N(agent.makerId))) });
+  const ruled = async (names, { me, them, agent = null, told = new Set(), only = 0 }) => (rules ? (await rules.of({ me, them, agent: agent && speaksFor(agent, me), of: names, only }).catch(e => { log('the rules of an answer were not read: ' + e.message); return []; })).filter(r => !told.has(r.id)) : []);
   // What stands under it, in Mench's order, what shares a word with the question first: { n, list }. What only names it in a fact is told among its facts. The people of a project are for those who open it to know, and what a connection brought in for those who read that connection (`knows`)
   async function underOf(u, { me, them, want, knows }) {
     if ((await privates()).has(u.id) || (spaces.held().byId.has(u.id) && !opensTo(u, them)) || (isBrought(u) && !knows)) return { n: 0, list: [] };
@@ -312,13 +319,14 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
   async function entity(u, { me = null, them, asked = '', said = '', level = 2, room = ROOMS.usual, told = new Set(), skip = null, asker = false, agent = false, alone = false }) {      // alone: what it is and what stands under it, without the intents that name it
     await spaces.now(); const k = await known(), brought = isBrought(u);
     const own = naming.keysOf(spaced(u.handle) + ' ' + u.name), want = new Set([...naming.keysOf(asked)].filter(w => !own.has(w))), more = new Set([...naming.keysOf(said)].filter(w => !own.has(w) && !want.has(w))), either = more.size ? new Set([...want, ...more]) : want;      // (every one of its intents names it: the words of its own name choose none of them)
-    const own$ = asker ? [] : await fieldsOf(u, { me, them, want: either }), fields = asker || brought ? own$ : [...await plansOf(u, { me, them }), ...own$], knows = brought && own$.length > 0, planned = new Set();
+    const keeps = alone || asker ? [] : await ruled([u.id], { me, them, agent: agent ? { ...agent, id: u.id, makerId: agent.makerId || u.creator } : null, told, only: u.id }); if (keeps.length) told = new Set([...told, ...keeps.map(r => r.id)]);
+    const own$ = asker ? [] : await fieldsOf(u, { me, them, want: either }), fields = asker || brought ? own$ : [...await plansOf(u, { me, them, by: (agent && agent.by) || [] }), ...own$], knows = brought && own$.length > 0, planned = new Set();
     let reading = false;      // a record its reader reads: told its name
     if (brought) { const row = { id: u.id, handle: u.handle }; if (knows) await titles([row], me).catch(() => {}); reading = !them.open && (!!row.title || (knows && !imported(u.handle))); u = { ...u, name: row.title || u.name, bio: '' }; }      // what a connection brought in has one name and one description for everybody: its own are among its fields
     // what a connection brought in stands under a home or a guest for who reads that connection: to everyone else it is said of nobody
     const over = asker || (brought && !reading) ? [] : await mench.links(q, { with: { u: 'entity_in' }, entity_out: u.id, entity_type: INCLUDE, alone: true, entity_in: { not: [...await privates()] }, if: `coalesce(l.value, '') = ''` }, 'u.id, u.handle, u.name', 'l.id', 60), part = await parts(over.map(r => N(r.id)));
     const say = { entity: u.handle, name: u.name !== u.handle ? oneLine(u.name, 80) : '', asks: asker, about: oneLine(u.bio, MOST.card), above: over.filter(r => !part.has(N(r.id)) && N(r.id) !== u.id && !(them.open && imported(r.handle))).slice(0, 6).map(r => '@' + r.handle).join(', '), fields: [] };
-    let left = room - say.about.length - say.above.length - 80; const chars = () => room - left;
+    const kept = Rules.told(keeps); let left = room - say.about.length - say.above.length - kept.length - 80; const chars = () => room - left;
     for (const f of fields) { const s = f.field.length + f.value.length + 3; if (room - left + s > Math.max(1200, room * 0.4) || (skip && skip(f.field + ' ' + f.value))) continue; left -= s; say.fields.push({ field: f.field, value: f.value }); for (const id of f.ids || []) planned.add(N(id)); }
     const entities = []; let intents = { list: [], n: 0, here: 0, ids: [], tops: [] };
     if (level > 1 && !asker) {
@@ -329,7 +337,7 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
     if ((level > 1 || asker) && !alone) { intents = await intentsOf(u, { me, them, asked: [...want].join(' '), said: [...more].join(' '), room: Math.max(0, left), told: planned.size ? new Set([...told, ...planned]) : told, skip, asker, agent }); left -= intents.tops.reduce((t, x) => t + x.chars, 0); }
     if (intents.list.length) Object.assign(say, { intents: intents.list, 'intents count': intents.n + (intents.more ? '+' : ''), 'intents here': intents.here < intents.n || intents.more ? intents.here : '' });
     const empty = !say.name && !say.about && !say.above && !say.fields.length && !(say.under || []).length && !say.from && !say.kin && !intents.list.length;      // a handle and nothing more
-    return { id: u.id, handle: u.handle, name: u.name, text: empty || (brought && !knows && !intents.list.length) ? '' : skill('ShowWhatASourceHolds', say), ids: [...planned, ...intents.ids], tops: intents.tops, intents: intents.list, under: entities, chars: chars(), n: intents.n };
+    return { id: u.id, handle: u.handle, name: u.name, text: [kept, empty || (brought && !knows && !intents.list.length) ? '' : skill('ShowWhatASourceHolds', say)].filter(Boolean).join('\n\n'), ids: [...planned, ...keeps.map(r => r.id), ...intents.ids], tops: [...keeps.map(r => ({ id: r.id, chars: r.says.length })), ...intents.tops], intents: intents.list, kept: keeps.length, under: entities, chars: chars(), n: intents.n };      // (kept: how many of `tops` are its rules)
   }
 
   /* ---------- the intent that asks ---------- */
@@ -346,6 +354,8 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
     await spaces.now(); const { rooms, skill: ofSkills } = await known(), told = new Set([N(p.id), ...also.map(N)].filter(Boolean)), not = new Set([...told, ...(told.size ? await answersTo([...told]) : [])]), out = [], done = new Set();
     const above = over.length ? await namedBy((await asks(put => `SELECT i.id FROM mench.active_intents i WHERE i.id = ANY(${put(over.map(N))}::bigint[]) AND NOT ${SAID('i.id', put)}`)).map(r => N(r.id))) : [];
     const named = [...new Set([...(drafted ? await subjects(await bringing(drafted, me.id)) : await namedBy([N(p.id)])), ...above])].filter(id => !(agent && id === N(agent.id))), mine = [...(agent ? [N(agent.id)] : []), ...named].slice(0, MOST.entities); let left = rooms[depth - 1] || ROOMS.usual;
+    // what always holds in it, of whoever asks, the agent, the project it is asked in and whatever it references: above all the rest, each told once
+    const keeps = await ruled([...named, N(me.id)], { me, them, agent }), [R] = keeps.length ? await readEntities([await rules.id()]) : []; if (R) { const s = Rules.told(keeps); left -= s.length; for (const r of keeps) { told.add(r.id); not.add(r.id); } out.push({ id: R.id, handle: R.handle, name: R.name, text: s, ids: keeps.map(r => r.id), tops: keeps.map(r => ({ id: r.id, chars: r.says.length })), intents: [], under: [], chars: s.length, n: keeps.length }); }
     const tell = async (u, more) => { const got = await entity(u, { me, them, asked: text, said, told: not, skip, ...more }); done.add(u.id); if (!got.text) return null; left -= got.chars; for (const id of got.ids) { told.add(id); not.add(id); } out.push(got); return got; };
     if (!named.includes(N(me.id))) { const [who] = await readEntities([N(me.id)]); if (who) await tell(who, { asker: true, room: Math.floor(left / 4) }); }      // (where the intent references its own writer, they are told as any entity is)
     const own = await readEntities(mine, N(me.id)); let next = [];

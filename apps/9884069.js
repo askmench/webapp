@@ -9,13 +9,14 @@
      where it stands   the key result stands on the list @WhereAResultStands (listed.js) within its goal: a link by whoever says it, its value the number. A number said anew takes the place of the one before, so every one
                        that was ever said is on Mench, with who said it and when
      a pattern         an intent that references @Goals and leads to key results, and is no task: what somebody shares in Marketplace for others to begin with. It is nobody's to do, and has no day
+     what it is of     besides its space a goal can be of anything: an agent, a home, a city, each named on a line of its own (`of`). Whoever answers as that agent, or a question about that home, is told it with how far it is (told)
 
    How far a key result is: what part of the way from the one number to the other it has made, never less than none and never more than all of it. One that reached its number is Finished in its goal, as any step is, and open again
    where it falls short later; one somebody set to Finished is reached, and one that is Cancelled counts for nothing. A goal is as far as its key results are on average.
    Behind is a goal that is further back than the part of its time that is gone, by more points than @PointsBehindAGoalMayBe says; late is one whose day is over. Its time begins on the day it says it starts, or the day it was written. */
 const mench = require('../interactions'), listOrder = require('../listorder'), spaces = require('../spaces'), zones = require('../zones'), together = require('../together'), often = require('../often'), { made } = require('../memory');
 const { idsOf } = require('../born'), { NEXT, MENTION, INTENT, LISTED_INTENT: LISTED } = require('../ids');
-const { inert, oneLine, whole } = require('./7663199');
+const { inert, oneLine, whole } = require('./7663199'), { aloneIn } = require('./10430366');
 const Sx = require('../say');
 const MOST = require('../numbers')({ name: 'CharactersInAName', about: 'CharactersInADescription', unit: 'CharactersInAUnit', results: 'KeyResultsOfAGoal', behind: 'PointsBehindAGoalMayBe', hour: 'GoalChangesAnHour' });
 const N = Number, DAY = 86400000, READ = 200, low = v => String(v ?? '').trim().replace(/^[@#]/, '').toLowerCase();
@@ -56,7 +57,7 @@ module.exports = ({ q, pool, pub, tasks, reads, source, guard = async () => {}, 
   const known = () => made('the entities of Goals', async () => { const ids = await idsOf(q, ['Goals', 'KeyResults', 'WhereAResultStands', 'todo']), k = { goals: N(ids.goals), results: N(ids.keyresults), stands: N(ids.wherearesultstands), todo: N(ids.todo) }; return Object.values(k).every(Boolean) ? k : null; });
   const ready = async () => { const k = await known(); if (!k) throw new Say(Sx('SayGoalsAreBeingPreparedTryAgainInAMinute29di', "{Goals} are being prepared. Try again in a minute")); return k; };
   const handles = async (...ids) => new Map((await mench.entities(q, { id: ids.filter(Boolean) }, 'id, handle')).map(u => [N(u.id), u.handle]));
-  const wordsOf = async ids => { const rows = ids.length ? await mench.intents(q, { id: ids }, 'id, hashtag, body, entity_creator AS creator') : [], names = await pub.lookup(q, rows.map(r => r.body)); return new Map(rows.map(r => [N(r.id), { tag: r.hashtag, by: N(r.creator), ...partsOf(pub.named(r.body, names)) }])); };
+  const wordsOf = async ids => { const rows = ids.length ? await mench.intents(q, { id: ids }, 'id, hashtag, body, entity_creator AS creator') : [], names = await pub.lookup(q, rows.map(r => r.body)); return new Map(rows.map(r => [N(r.id), { tag: r.hashtag, by: N(r.creator), alone: aloneIn(r.body), ...partsOf(pub.named(r.body, names)) }])); };
   const targets = async (ids, k) => { const out = new Map(); if (ids.length) for (const l of await mench.links(q, { entity_type: MENTION, intent_in: ids, entity_in: k.results, entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, value', 'id')) if (!out.has(N(l.intent_in))) { const t = targetOf(l.value); if (t) out.set(N(l.intent_in), t); } return out; };
 
   /* ---------- the goals a member reads ---------- */
@@ -73,11 +74,15 @@ module.exports = ({ q, pool, pub, tasks, reads, source, guard = async () => {}, 
     const whole$ = new Map(all.map(t => [t.id, results(t)])), farAt = (id, seen = new Set()) => { if (far.has(id)) return far.get(id); const t = tops.get(id); seen.add(id);
       const of = whole$.get(id).filter(r => !r.out), each = of.map(r => (r.done ? 1 : r.goal && !seen.has(r.id) ? farAt(r.id, seen) : r.aim ? farOf(r.aim, r.now) : 0)); of.forEach((r, i) => { r.far = each[i]; }); const v = t.done && t.state !== 'Cancelled' ? 1 : each.length ? each.reduce((a, b) => a + b, 0) / each.length : 0; far.set(id, v); return v; };
     return all.map(t => { const s = t.space ? names.get(low(t.space.handle)) : null, w = words.get(t.id) || {}, today = zones.dayIn(s ? z.of(s.id) : z.site), begins = (t.start || new Date(t.time || Date.now()).toISOString()).slice(0, 10), v = farAt(t.id), its = whole$.get(t.id), keeps = (far, done) => paceOf({ far, done, begins, due: t.due }, today, MOST.behind);
-      return { id: t.id, steps: its.map(r => r.id), tag: t.hashtag, title: t.title, about: w.about || '', space: t.space, home: s ? s.id : 0, people: t.people, due: t.due, begins, state: t.state, done: t.done, out: t.state === 'Cancelled' || undefined, private: t.private, mine: t.mine || undefined, forMe: t.forMe, far: v, none: !its.length || undefined, ...keeps(v, t.done), results: its.map(({ id, ...r }) => ({ ...r, pace: r.out || !(r.aim || r.goal) ? undefined : keeps(r.far, r.done).pace })), may: { say: t.on || undefined, set: t.set || undefined } }; });
+      return { id: t.id, by: w.by || 0, of: (w.alone || []).filter(id => id !== k.goals && id !== k.todo), steps: its.map(r => r.id), tag: t.hashtag, title: t.title, about: w.about || '', space: t.space, home: s ? s.id : 0, people: t.people, due: t.due, begins, state: t.state, done: t.done, out: t.state === 'Cancelled' || undefined, private: t.private, mine: t.mine || undefined, forMe: t.forMe, far: v, none: !its.length || undefined, ...keeps(v, t.done), results: its.map(({ id, ...r }) => ({ ...r, pace: r.out || !(r.aim || r.goal) ? undefined : keeps(r.far, r.done).pace })), may: { say: t.on || undefined, set: t.set || undefined } }; });
   }
   // the goals that are this member's to see on a dashboard: those of the spaces they open or run, and their own, wherever they stand. (One a stranger left open to everyone is found in Marketplace)
   const theirs = async (me, all) => { const how = await spaces.of(me); return all.filter(g => (g.home ? how.opens.has(g.home) || how.runs.has(g.home) : false) || g.mine || g.forMe); };
-  const bare = ({ id, home, steps, ...g }) => g;
+  const bare = ({ id, by, of, home, steps, ...g }) => g;
+  // ...and what each goal is of, besides its space: an agent, a home, a city
+  const named = async goals => { const at = new Map((goals.some(g => g.of.length) ? await mench.entities(q, { id: [...new Set(goals.flatMap(g => g.of))] }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), { handle: u.handle, name: u.name, cover: u.cover }])); return goals.map(g => ({ ...bare(g), of: g.of.length ? g.of.map(id => at.get(id)).filter(Boolean) : undefined })); };
+  // what goals are of at all, whoever reads them: most entities have none, and nothing more is asked for those
+  const aimed = () => made('what goals are of', async () => { const k = await known(); return new Set(!k ? [] : (await q(`SELECT DISTINCT a.entity_in AS id FROM mench.active_links g JOIN mench.active_links a ON a.intent_in = g.intent_in AND a.entity_in IS NOT NULL AND a.entity_out IS NULL AND a.intent_out IS NULL WHERE g.entity_in = $1 AND g.entity_type = ${MENTION} AND g.intent_in IS NOT NULL AND g.entity_out IS NULL AND g.intent_out IS NULL AND coalesce(g.value, '') = ''`, [k.goals])).map(r => N(r.id))); }, { of: [] });
 
   /** GET /api/goals: the dashboard. `space`: of that one and of those under it, else of all. `who`: the people of a space, whom a goal of it can be given to. `add`: what the window of a new one needs alone, with the pattern it is begun with (`like`)
    *  @param {any} me @param {{ space?: string, who?: string, add?: any, like?: string }} [at] */
@@ -85,12 +90,12 @@ module.exports = ({ q, pool, pub, tasks, reads, source, guard = async () => {}, 
     if (!me) return { signin: true }; const k = await known(); if (!k) return { ok: true, ready: false, spaces: [], goals: [] };
     const p = await spaces.now(), how = await spaces.of(me), open = id => how.opens.has(id) || how.runs.has(id);
     if (who) { const s = spaces.find(p, who); if (!s || !open(s.id)) throw new Refuse(Sx('SayIsNotASpaceOfYours6fn0', "@{} is not {a space} of yours", low(who))); return { ok: true, people: await folk(p, s.id) }; }
-    if (fresh) return { ok: true, most: MOST.results, today: zones.dayIn((await zones.now(q)).site), spaces: spaces.order(p).map(id => p.byId.get(id)).filter(s => !s.archived && open(s.id)).map(s => ({ handle: s.handle, name: s.name, cover: s.cover, level: spaces.level(p, s.id) })), like: like ? (await patterns(me)).find(g => low(g.tag) === low(like)) || null : null };
+    if (fresh) return { ok: true, most: MOST.results, today: zones.dayIn((await zones.now(q)).site), spaces: spaces.order(p).map(id => p.byId.get(id)).filter(s => !s.archived && open(s.id)).map(s => ({ handle: s.handle, name: s.name, cover: s.cover, level: spaces.level(p, s.id) })), like: like ? (await patterns(me)).filter(g => low(g.tag) === low(like)).map(({ id, writer, of, ...g }) => g)[0] || null : null };
     const one = space ? spaces.find(p, space) : null; if (space && (!one || !open(one.id))) throw new Refuse(Sx('SayIsNotASpaceOfYours6fn0', "@{} is not {a space} of yours", low(space)));
     const all = await theirs(me, await read(me)), at = one ? new Set([one.id, ...spaces.under(p, one.id)]) : null, count = id => { const its = new Set([id, ...spaces.under(p, id)]); return all.filter(g => its.has(g.home)).length; };
     const list = spaces.order(p).map(id => p.byId.get(id)).filter(s => !s.archived && how.opens.has(s.id)); if (one && !list.includes(one)) list.unshift(one);
     return { ok: true, space: one ? one.handle : '', spaces: list.map(s => ({ handle: s.handle, name: s.name, cover: s.cover, level: spaces.level(p, s.id), n: count(s.id) })), all: all.length, today: zones.dayIn((await zones.now(q)).site), most: MOST.results,
-      goals: all.filter(g => !at || at.has(g.home)).map(bare) };
+      goals: await named(all.filter(g => !at || at.has(g.home))) };
   }
   async function folk(p, id) { const ids = [...spaces.everyone(p, id).keys()], by = new Map((ids.length ? await mench.entities(q, { id: ids }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), { handle: u.handle, name: u.name, cover: u.cover }])); return ids.map(x => by.get(x)).filter(Boolean); }
 
@@ -103,10 +108,10 @@ module.exports = ({ q, pool, pub, tasks, reads, source, guard = async () => {}, 
     const leads = await mench.links(q, { entity_type: NEXT, intent_in: ids, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'l.intent_in, l.intent_out', listOrder.LEADS('l')), steps = [...new Set(leads.map(l => N(l.intent_out)))];
     const open = new Set((steps.length ? await mench.intents(q, { id: steps, if: reads(me) }, 'p.id') : []).map(r => N(r.id))), [words, aims] = await Promise.all([wordsOf([...ids, ...open]), targets([...open], k)]);
     const by = new Map((await mench.entities(q, { id: [...new Set(ids.map(id => (words.get(id) || {}).by).filter(Boolean))] }, `id, handle, coalesce(nullif(name, ''), handle) AS name`)).map(u => [N(u.id), { handle: u.handle, name: u.name }]));
-    return ids.map(id => { const w = words.get(id); return { tag: w.tag, title: w.title, about: w.about, pattern: true, shared: !me || w.by !== N(me.id) || undefined, mine: (me && w.by === N(me.id)) || undefined, by: by.get(w.by), results: leads.filter(l => N(l.intent_in) === id && open.has(N(l.intent_out))).map(l => ({ title: words.get(N(l.intent_out)).title, aim: aims.get(N(l.intent_out)) || null })) }; });
+    return ids.map(id => { const w = words.get(id); return { id, writer: w.by, of: w.alone.filter(x => x !== k.goals), tag: w.tag, title: w.title, about: w.about, pattern: true, shared: !me || w.by !== N(me.id) || undefined, mine: (me && w.by === N(me.id)) || undefined, by: by.get(w.by), results: leads.filter(l => N(l.intent_in) === id && open.has(N(l.intent_out))).map(l => ({ title: words.get(N(l.intent_out)).title, aim: aims.get(N(l.intent_out)) || null })) }; });
   }
   /** What the tab Goals of Marketplace lists: the member's, by the space each is of, then the patterns @param {any} me */
-  const tiles = async me => { const [own, shared] = await Promise.all([me ? read(me).then(all => theirs(me, all)) : [], patterns(me)]); return [...own.map(tile), ...shared]; };
+  const tiles = async me => { const [own, shared] = await Promise.all([me ? read(me).then(all => theirs(me, all)) : [], patterns(me)]); return [...own.map(tile), ...shared.map(({ id, writer, of, ...g }) => g)]; };
   const tile = g => ({ tag: g.tag, title: g.title, about: g.about, in: g.space ? [g.space.handle] : [], home: g.space ? { handle: g.space.handle, name: g.space.name } : undefined, limited: g.private, mine: g.mine, far: g.far, pace: g.pace, due: g.due, done: g.done, results: g.results.length });
   /** The member's goals that are not over and name one of these entities, by themselves or in a key result, as `tiles` gives them: what stands over an app that one of them is about. Goals itself is named by each, and lists them
    *  @param {any} me @param {number[]} of */
@@ -118,13 +123,16 @@ module.exports = ({ q, pool, pub, tasks, reads, source, guard = async () => {}, 
   /** How many of a member's goals are behind, or past their day: what the left menu says beside Goals @param {any} me */
   const count = async me => (me ? (await theirs(me, await read(me))).filter(g => ['behind', 'late'].includes(g.pace) && !g.done).length : 0);
 
-  /** The goals of a space that are not over, in words, for whoever answers a question about it (plans, apps/7723776.context.js): those that ask for somebody first, of the intents every reader of the answer may read (`tells`)
-   *  @param {number} space @param {{ me: any, tells: (ids: number[]) => Promise<Set<number>> }} at @returns {Promise<{ field: string, value: string, ids: number[] }[]>} */
-  async function told(space, { me, tells }) {
-    const all = (await read(me)).filter(g => g.home === N(space) && !g.done && !g.out), may = all.length ? await tells(all.flatMap(g => [g.id, ...g.steps])) : new Set(), ORDER = ['late', 'behind'], place = g => (ORDER.indexOf(g.pace) + 1 || 9), pct = v => Math.round(v * 100) + '%', num = (v, aim) => (aim.sign || '') + short(v) + (aim.unit === '%' ? '%' : aim.unit ? ' ' + aim.unit : '');
+  /** The goals of a space, or of anything a goal names on a line of its own (an agent, a home, a city), that are not over, in words, for whoever answers a question about it (plans, apps/7723776.context.js): those that ask for somebody first, of the
+   *  intents every reader of the answer may read (`tells`). Of anything but a space those alone that whoever asks wrote, or has, or whoever speaks for it (`speaks`), or somebody for a space that whoever asks opens: what a stranger wants to reach with an agent is no goal of it
+   *  @param {number} id @param {{ me: any, tells: (ids: number[]) => Promise<Set<number>>, speaks?: Set<number> }} at @returns {Promise<{ field: string, value: string, ids: number[] }[]>} */
+  async function told(id, { me, tells, speaks = new Set() }) {
+    const of = N(id), p = await spaces.now(); if (!p.byId.has(of) && !(await aimed()).has(of)) return []; const how = await spaces.of(me), its = g => g.home === of || (g.of.includes(of) && !p.byId.has(of) && (!!g.mine || !!g.forMe || speaks.has(g.by) || (!!g.home && how.opens.has(g.home))));
+    const mine = await read(me), all = mine.filter(g => its(g) && !g.done && !g.out), open = p.byId.has(of) ? [] : (await patterns(me)).filter(g => g.of.includes(of) && speaks.has(g.writer) && !mine.some(x => low(x.title) === low(g.title))), may = all.length || open.length ? await tells([...all.flatMap(g => [g.id, ...g.steps]), ...open.map(g => g.id)]) : new Set(), ORDER = ['late', 'behind'], place = g => (ORDER.indexOf(g.pace) + 1 || 9), pct = v => Math.round(v * 100) + '%', num = (v, aim) => (aim.sign || '') + short(v) + (aim.unit === '%' ? '%' : aim.unit ? ' ' + aim.unit : '');
     return all.filter(g => may.has(g.id)).sort((a, b) => place(a) - place(b) || String(a.due || '9').localeCompare(String(b.due || '9'))).map(g => { const its = g.results.filter((r, i) => !r.out && may.has(g.steps[i]));
       return { ids: [g.id, ...g.steps.filter(id => may.has(id))], field: g.pace === 'late' ? Sx('SayGoalPastItsDay', "{Goal} past its day") : g.pace === 'behind' ? Sx('SayGoalBehindItsTime', "{Goal} behind its time") : Sx('SayGoal', "{Goal}"),
-        value: (g.due ? Sx('SayOfTheWayOfItsTimeOverDue17vq', "{} ({} of the way, {} of its time over, due {})", g.title, pct(g.far), pct(g.gone || 0), String(g.due).slice(0, 10)) : Sx('SayOfTheWay9bnq', "{} ({} of the way)", g.title, pct(g.far))) + (its.length ? ': ' + its.map(r => (r.aim ? Sx('SayIsToReach521c', "{} is {}, to reach {}", r.title, num(r.now ?? r.aim.from, r.aim), num(r.aim.to, r.aim)) : r.goal ? Sx('SayIsOfTheWay4tkn', "{} is {} of the way", r.title, pct(r.far)) : r.done ? Sx('SayIsDone1wkq', "{} is done", r.title) : Sx('SayIsNotDoneYet89we', "{} is not done yet", r.title))).join('; ') : '') }; });
+        value: (g.due ? Sx('SayOfTheWayOfItsTimeOverDue17vq', "{} ({} of the way, {} of its time over, due {})", g.title, pct(g.far), pct(g.gone || 0), String(g.due).slice(0, 10)) : Sx('SayOfTheWay9bnq', "{} ({} of the way)", g.title, pct(g.far))) + (its.length ? ': ' + its.map(r => (r.aim ? Sx('SayIsToReach521c', "{} is {}, to reach {}", r.title, num(r.now ?? r.aim.from, r.aim), num(r.aim.to, r.aim)) : r.goal ? Sx('SayIsOfTheWay4tkn', "{} is {} of the way", r.title, pct(r.far)) : r.done ? Sx('SayIsDone1wkq', "{} is done", r.title) : Sx('SayIsNotDoneYet89we', "{} is not done yet", r.title))).join('; ') : '') }; })
+      .concat(open.filter(g => may.has(g.id)).map(g => ({ ids: [g.id], field: Sx('SayGoal', "{Goal}"), value: g.title + (g.results.length ? ': ' + g.results.map(r => r.title + (r.aim ? ' ' + sayTarget(r.aim) : '')).join('; ') : '') })));      // (one whoever speaks for it set for everybody, and whoever asks has not taken on)
   }
 
   /* ---------- what a member writes ---------- */
@@ -139,9 +147,12 @@ module.exports = ({ q, pool, pub, tasks, reads, source, guard = async () => {}, 
   // what keeps a step to whoever reads its goal: a line that gives the goal to somebody lets them read the step, and gives them nothing
   const keeping = keeps => [...new Set(keeps.map(l => l.replace(/^[_+]@/, ';@')))];
 
-  /** A new goal, with its key results, all of it or none. `everybody`: a pattern for whoever wants to begin with it @param {any} site @param {any} me @param {any} b */
+  // what a goal is of besides its space, as a page names it
+  async function ofWhat(handle) { const h = low(handle); if (!h) return null; const [u] = /^[a-z0-9_.]{1,120}$/.test(h) ? await mench.entities(q, { named: h }, 'id, handle', '', 1) : []; if (!u) throw new Say(Sx('SayThereIsNoSuchEntity', "There is no such {entity}")); return (await spaces.now()).byId.has(N(u.id)) ? null : u; }
+
+  /** A new goal, with its key results, all of it or none. `of`: what it is a goal of besides its space, an agent or a home. `everybody`: a pattern for whoever wants to begin with it @param {any} site @param {any} me @param {any} b */
   async function add(site, me, b) {
-    const k = await ready(), title = line(b.title), about = lines(b.about), results = resultsIn(b), at = await handles(k.goals, k.results), text = [title, ...(about ? ['', about] : []), '', '@' + at.get(k.goals)].join('\n'); if (!title) throw new Say(Sx('SaySayWhatTheGoalIs', "Say what the {goal} is"));
+    const k = await ready(), title = line(b.title), about = lines(b.about), results = resultsIn(b), at = await handles(k.goals, k.results), of = await ofWhat(b.of), text = [title, ...(about ? ['', about] : []), '', '@' + at.get(k.goals), ...(of ? ['@' + of.handle] : [])].join('\n'); if (!title) throw new Say(Sx('SaySayWhatTheGoalIs', "Say what the {goal} is"));
     if (b.everybody) {
       if (!results.some(r => r.aim)) throw new Say(Sx('SaySayAtLeastOneThingThatIsToBeReachedWithItsNu0j0j', "Say at least one thing that is to be reached, with its number")); await guard(me, text);
       const done = await together(pool, async run => { const its = []; for (const r of results) its.push('#' + (await pub.writeOne(run, { site, me: { id: me.id }, text: textOf(r, at.get(k.results)) })).hashtag); return pub.writeOne(run, { site, me: { id: me.id }, text: [text, ...its].join('\n') }); });
@@ -152,7 +163,7 @@ module.exports = ({ q, pool, pub, tasks, reads, source, guard = async () => {}, 
     changed(); return { ok: true, tag: done.hashtag };
   }
   const goalFor = async (me, tag) => { const [g] = low(tag) ? await read(me, low(tag)) : []; if (!g) throw new Say(Sx('SayThatGoalIsNoLongerThereOrIsNotOpenToYou5d5m', "That {goal} is no longer there, or is not open to you")); return g; };
-  const again = async (me, g) => { changed(); const [now] = await read(me, g.tag); return { ok: true, goal: now ? bare(now) : null }; };
+  const again = async (me, g) => { changed(); const [now] = await read(me, g.tag); return { ok: true, goal: now ? (await named([now]))[0] : null }; };
 
   /** One more key result @param {any} site @param {any} me @param {any} b */
   async function result(site, me, b) {

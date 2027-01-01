@@ -63,7 +63,7 @@ function versionOf(raw, had) {
 // In SQL, whether an intent is what a model read through a connection: it references @PMSActions so (apps/5699954.js). `at`: which argument is that entity
 const READ = (id, at) => `EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = ${id} AND x.entity_in = $${at} AND ${ACTS.at('x.value', 'read')} AND x.entity_out IS NULL AND x.intent_out IS NULL)`;
 
-module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpaces = async _me => [], log = () => {} }) => {
+module.exports = ({ pool, q, pub, ai, context, guides = null, manage, under, readers, theirSpaces = async _me => [], log = () => {} }) => {
   const { Say } = pub;
   const known = () => made('the entities of Context', async () => { const at = await idsOf(q, Object.values(BORN)); return Object.fromEntries(Object.entries(BORN).map(([k, h]) => [k, N(at[h.toLowerCase()]) || 0])); });
   const ready = async () => { const k = await known(); if (!k.app) throw new Say(Sx('SayContextIsNotSetUpOnThisMenchYet0h96', "{Context} is not set up on this {Mench} yet")); return k; };
@@ -111,8 +111,9 @@ module.exports = ({ pool, q, pub, ai, context, manage, under, readers, theirSpac
     out.entity = { ...face(u), space: !!space, runs: !!(space && space.runs), you };
     const [open, own, every, can] = machine ? [] : await Promise.all([context.entity(u, { them: EVERYONE, asked, room }), member ? context.entity(u, { me: member, them: ALONE(member), asked, room }) : null, you ? context.entity(u, { me: member, them: ALONE(member), asked, room: Math.floor(rooms[how - 1] / 4), asker: true }) : null, member && k.optimize ? choices(k, member) : null]);
     const read = own || open || { intents: [], n: 0, tops: [] };
+    if (guides && !machine) out.guides = await guides.of(u, member);      // its goals, rules, skills and loops (apps/7723776.guides.js)
     out.told = { machine, ...toldTo(open, own), room: tokensOf(room) }; out.at = open && open.text ? '/@' + u.handle + '.md' : '';
-    out.intents = await rowsOf(read, member); out.count = read.n; out.here = read.tops.length;
+    out.intents = await rowsOf(read, member); out.count = read.n; out.here = read.tops.length - (read.kept || 0);
     if (every) out.every = { ...sized(every), intents: await rowsOf(every, member), count: every.n };      // what goes with every question of theirs
     if (can) out.can = can;
     return out;

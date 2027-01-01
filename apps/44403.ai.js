@@ -10,7 +10,7 @@ const skill = require('../skills').reads({
   FindWhatADraftNames: { needs: 'words, files', may: 'most things, name length, facts length', holds: ['"things"', '"name"', '"about"', '"facts"'], both: true }
 });
 module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers, context, mine, features, featuresOf, guardOf, harnessOf, fields, budgetOf, featureDoer,
-  seeable, modelEntity, noNames, forAlone, kept, apps, titleOf, twinOf, aside, thingsMade, sharedFor, previewRules, tellsAI, asNow, agents, wholesOf, agentDoer, nobodySays,
+  seeable, modelEntity, noNames, forAlone, kept, apps, titleOf, twinOf, aside, thingsMade, sharedFor, previewRules, tellsAI, guideIn, asNow, agents, wholesOf, agentDoer, nobodySays,
   writersOf, agentsOut, spacesAmong, held, offered, latest, versions, candidates, titles, spentSays, broughtBy, talkTold, agentRules, lineFor, askedSays,
   askedRule, shapeOf, picksOf, listPrice, agentPast, overLimit }) => {
   const { Say, Refuse } = pub;
@@ -184,6 +184,9 @@ module.exports = ({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers
     for (const r of d.asking.length ? await mench.intents(q, { id: d.asking }, 'DISTINCT entity_creator AS creator') : []) if (!refs.includes(N(r.creator))) { refs.push(N(r.creator)); replied.push(N(r.creator)); }
     const inDraft = ((parsed && parsed.refs) || []).filter(r => r && r.sign === '@' && !r.creates && r.node).map(r => ({ entity_in: N(r.node.id), value: r.value || '' })), set = await harnessOf(me, { rows: inDraft }), f = await fields();      // the entities it references, in its order: what it says of a setting itself holds over its writer's own
     if (await tellsAI(refs)) return { ...blank, none: true };       // a skill asks nobody
+    // nor does a rule, and what a goal names on a line of its own is what it is a goal of
+    const lines = new Set(words.split('\n').map(l => l.trim().toLowerCase())), guide = await guideIn(refs, async () => ((parsed && parsed.refs) || []).filter(r => r && r.sign === '@' && !r.prefix && r.node && lines.has('@' + String(r.name || '').toLowerCase())).map(r => N(r.node.id)));
+    if (guide && guide.rule) return { ...blank, none: true }; if (guide) for (const id of guide.of) { const i = refs.indexOf(id); if (i >= 0) refs.splice(i, 1); }
     let followUps = true;
     if (replied.length && !set.followUps) { followUps = false; for (const id of replied) { const i = refs.indexOf(id); if (i >= 0) refs.splice(i, 1); } replied.length = 0; }
     // what the AI commands it references ask of the model that answers (askedBy, read from the words)

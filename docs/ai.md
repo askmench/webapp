@@ -206,10 +206,11 @@ What an AI model is told follows the references of the intent that asks. Nothing
 
 | What the intent has | Brings |
 | --- | --- |
+| whoever asks, an agent that answers, a project, anything it references | first of all the rules that hold for it, once and above everything else, whoever wrote what else it is told (`ruled`; `apps/10430366.md`) |
 | an intent it leads to | that intent with every intent it leads to, to the last (`down`, `tree`), its photos and videos with it |
 | an intent it is a reply to | the conversation from its first intent on (`apps/7723776.conversation.js`), each intent with what it leads to. The entities people referenced there bring what they hold too, after the reply's own: a follow-up knows what the question before it knew. What only a model named in its answer is said in a line |
 | an entity it references | the entity's card (name, description, what it stands under, its fields), then the intents that reference it, each with every intent it leads to, and what stands under it; then, where it is to go further, the entities those intents name and those under it, as far each |
-| a project it references, or is kept to | the same: a project is an entity, and an intent kept to it is an intent about it. Where everybody who reads the answer opens that project, its business model and its goals that are not over stand among its fields (`plansOf`; `apps/9884071.md`, `apps/9884069.md`), and the intents of those are not told once more on their own |
+| a project it references, or is kept to | the same: a project is an entity, and an intent kept to it is an intent about it. Where everybody who reads the answer opens that project, its business model and its goals that are not over stand among its fields (`plansOf`; `apps/9884071.md`, `apps/9884069.md`), and the intents of those are not told once more on their own. The goals of an agent, a home or anything else stand among its fields too, where whoever asks, whoever speaks for it or somebody of a project of theirs wrote them |
 | its writer | their card, and the intents of theirs that reference them on a line of its own, with every question of theirs. A sentence that names them in passing is not about them. Intents others wrote about them only where the intent references them |
 | an agent that answers | its own intents, which reference `@Skill` and the agent, each with every intent it leads to: those its maker wrote, or, of one everybody may ask, whoever runs Mench and the site itself, and for whoever asks what they wrote of it themselves (`apps/7694826.md`) |
 

@@ -2,7 +2,7 @@
      whoever asks: each is an entity, and stands here as a square, with its own picture and name and how many skills it has. Resting on one, or holding it, says what it is (page/glance.js). What can be done with them is a skill, and a
      loop is a skill that Mench does again and again by itself: each is an intent, shown as intents are, by its title and what it says (apps/7704290.page.js). So is a goal, which says what is to be reached.
 
-     The tabs are what there is (@AppsTabs): the apps, the connectors, the agents, the skills, the loops and the goals (apps/9884069.page.js). It opens on the first. Under them stands one line: what narrows any of them, the search, and the button that adds one more of
+     The tabs are what there is (@AppsTabs): the apps, the connectors, the agents, the skills, the loops, the goals (apps/9884069.page.js) and the rules (apps/10430366.js). It opens on the first. Under them stands one line: what narrows any of them, the search, and the button that adds one more of
      what the tab holds. What narrows it holds from tab to tab, as long as it means something there:
        how it stands    every one; those in use; those that ask for their member; and, while there are any, those somebody or an AI model suggests, which wait for a yes (@AppStatuses)
        its category     of a connector or an agent the group it is in, of an app its kind; of a skill or a loop that of the connector or the app it is for, or the space it belongs to. First stand the industries (@AppIndustries), such as
@@ -13,7 +13,7 @@
      A list begins with what its reader uses, and goes on by itself as it is scrolled. There are thousands of connectors: they are read at once, in few words, and drawn some at a time. Of the skills there may be a hundred thousand: of
      those of the connectors only what is looked at is asked for. A square opens the app it is, or the page of its connector or its agent here (/marketplace/@Handle), which the small i of an app leads to: the same facts of each
      (@AppFacts), what there is to do with it, its loops and its skills. In this code an app is a `view`, and all three of them are the apps of `stApps`. */
-  const ST = { connector: 'pms', view: 'views', agent: 'customagents', skill: 'skills', loop: 'loops', goal: 'goals' }, stIntents = part => ['skills', 'loops', 'goals'].includes(part);      // each thing something can do, by the tab of those that do it; and the tabs that list intents
+  const ST = { connector: 'pms', view: 'views', agent: 'customagents', skill: 'skills', loop: 'loops', goal: 'goals', rule: 'rules' }, stIntents = part => ['skills', 'loops', 'goals', 'rules'].includes(part);      // each thing something can do, by the tab of those that do it; and the tabs that list intents
   const stLinks = x => x.does.includes('connector'), stKey = x => x.tag ? '#' + x.tag : '@' + x.handle, stOn = x => appOn('apps', '@' + x.handle), stName = x => x.name || stKey(x);
   const stOne = d => (d === 'connector' ? Tx('SayConnector', "{Connector}") : d === 'view' ? Tx('SayApp', "{App}") : d === 'agent' ? Tx('SayAgent', "{Agent}") : d === 'skill' ? Tx('SaySkill', "{Skill}") : d === 'goal' ? Tx('SayGoal', "{Goal}") : Tx('SayLoop', "{Loop}"));      // what something that does this is called: what its tab is, said of one
   const stApps = { data: null, at: 0, who: 0 };              // the apps, as they were read last, when, and for whom
@@ -64,10 +64,10 @@
     const stands = menuChoices('AppStatuses').filter(e => e.key !== 'all').map(e => [e.key, e.name, stCount(part, { ...stBy(), status: e.key })]).filter(([key, , k]) => key !== 'suggested' || k || st.status === key);
     return (!ME ? '' : stPick('status', Hx('SayHowItStands', "How it stands"), esc(menuSay('AppStatuses', 'all')), [{ of: stands }])) + stPick('group', Hx('SayCategory', "Category"), Hx('SayAllCategories', "All categories"), stGroups(part));
   }
-  const stSay = part => (part === 'views' ? Hx('SaySearchApps', "Search {apps}") : part === 'customagents' ? Hx('SaySearchAgents', "Search {agents}") : part === 'skills' ? Hx('SaySearchSkills', "Search {skills}") : part === 'loops' ? Hx('SaySearchLoops', "Search {loops}") : part === 'goals' ? Hx('SaySearchGoals', "Search {goals}") : Hx('SaySearchConnectors', "Search {connectors}"));
+  const stSay = part => (part === 'views' ? Hx('SaySearchApps', "Search {apps}") : part === 'customagents' ? Hx('SaySearchAgents', "Search {agents}") : part === 'skills' ? Hx('SaySearchSkills', "Search {skills}") : part === 'loops' ? Hx('SaySearchLoops', "Search {loops}") : part === 'goals' ? Hx('SaySearchGoals', "Search {goals}") : part === 'rules' ? Hx('SaySearchRules', "Search {rules}") : Hx('SaySearchConnectors', "Search {connectors}"));
   const stBar = part => '<div class="cnbar"><div class="cnpicks" id="stpicks">' + stPicks(part) + '</div><label class="appqin">' + pic('Search', 'search') + '<input id="appq" type="search" placeholder="' + stSay(part) + '" aria-label="' + stSay(part) + '" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"></label>' + stAdd(part) + '</div>';
   // The button that adds one more of what the tab holds: a window for each kind of it
-  const stAdds = { views: () => given('MayMakeApps') && [Hx('SayAddAnApp', "Add {an app}"), () => late('naOpen')], pms: () => [Hx('SayAddAConnector', "Add {a connector}"), () => adConnector()], customagents: () => [Hx('SayAddAnAgent', "Add {an agent}"), () => late('agMake')], skills: () => [Hx('SayAddASkill', "Add {a skill}"), () => skAdd()], loops: () => [Hx('SayAddALoop', "Add {a loop}"), () => late('loopAdd')], goals: () => [Hx('SayAddAGoal', "Add {a goal}"), () => late('goalAdd')] };
+  const stAdds = { views: () => given('MayMakeApps') && [Hx('SayAddAnApp', "Add {an app}"), () => late('naOpen')], pms: () => [Hx('SayAddAConnector', "Add {a connector}"), () => adConnector()], customagents: () => [Hx('SayAddAnAgent', "Add {an agent}"), () => late('agMake')], skills: () => [Hx('SayAddASkill', "Add {a skill}"), () => skAdd()], loops: () => [Hx('SayAddALoop', "Add {a loop}"), () => late('loopAdd')], goals: () => [Hx('SayAddAGoal', "Add {a goal}"), () => late('goalAdd')], rules: () => [Hx('SayAddARule', "Add {a rule}"), () => skRule()] };
   const stAdd = part => { const its = ME && stAdds[part] && stAdds[part](); return !its ? '' : '<button type="button" class="btn stadd" data-stadd="' + part + '" title="' + its[0] + '" aria-label="' + its[0] + '">' + icon('plus') + '<span>' + Hx('SayAdd', "Add") + '</span></button>'; };
 
   // How many of them the reader uses, under the line while nothing narrows it: the number leads to those it counts
@@ -206,9 +206,10 @@
     if (r.says) sec(Hx('SayWhatItDoes', "What it does"), '<div class="text apxt">' + rich(r.says.text.split('\n').filter(l => !named.has(low((/^@(\w+) ./.exec(l) || [])[1] || ''))).join('\n'), r.says.known, r.says.files, 'home').html + '</div>');
     if (r.works) sec(Hx('SayWhatItWorksWith', "What it works with"), await late('agWith', r.works), r.works.length);
     if (r.serves) sec(Hx('SayAppsThatWorkWithIt', "{Apps} that work with it"), await late('agWith', r.serves), r.serves.length);
-    if (loops.length) sec(esc(menuSay('AppsTabs', 'loops')), skLines(skSortLoops(loops)), loops.length);
-    if (goals.length) sec(esc(menuSay('AppsTabs', 'goals')), skLines(goals, true), goals.length);
-    sec(esc(menuSay('AppsTabs', 'skills')), skOfApp(r, start), many - loops.length); if (after) after();
+    const whole = !!(r.agent && r.agent.guides);      // (of an agent, its goals, its rules, its skills and its loops stand in one tree: agApp)
+    if (loops.length && !whole) sec(esc(menuSay('AppsTabs', 'loops')), skLines(skSortLoops(loops)), loops.length);
+    if (goals.length && !whole) sec(esc(menuSay('AppsTabs', 'goals')), skLines(goals, true), goals.length);
+    if (!whole) sec(esc(menuSay('AppsTabs', 'skills')), skOfApp(r, start), many - loops.length); if (after) after();
     if (r.agents && r.agents.length && !does('agent')) sec(Hx('SayAgentsThatWorkWithIt', "{Agents} that work with it"), stAgents(r.agents.map((a, i) => ({ ...a, about: a.says, does: ['agent'], more: i >= 8 }))) + showAll(r.agents.length, 8), r.agents.length);
     if (r.updates) sec(Hx('SayWhatChangedInIt', "What changed in it"), '<ul class="apxu">' + r.updates.map((u, i) => '<li' + (i < 5 ? '' : ' hidden') + '><a href="/' + esc(u.hashtag) + '">' + esc(u.title) + '</a><time class="dim" datetime="' + esc(u.at) + '" title="' + esc(new Date(u.at).toLocaleString()) + '">' + esc(new Date(u.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + '</time></li>').join('') + '</ul>'
       + showAll(r.updates.length, 5));

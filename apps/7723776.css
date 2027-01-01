@@ -49,3 +49,32 @@
   .ctxadd { grid-template-columns: minmax(0, 1fr) auto; } .ctxadd input { grid-column: 1 / -1; }
   .ctxhd .ctxtry { flex: 1 1 100%; } .ctxsum .ctxdo, .ctxgo .btn:last-child { margin-left: 0; }
 }
+/* What guides an AI model (apps/7723776.page.guides.js): the four, each with its lines, and under a skill what it leads to */
+.guall { display: grid; gap: 14px; }
+.guh { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 600; }
+.guh > svg, .guh > i, .guh > img { flex: none; width: 16px; height: 16px; font-size: 15px; color: var(--muted); }
+.guh b { color: var(--muted); font-weight: 500; font-size: 14px; }
+.guh .tdots { margin-left: auto; }
+.guls, .guls ul { margin: 0; padding: 0; list-style: none; }
+.guls { border-top: 1px solid var(--line); }
+.guls ul { margin-left: 16px; border-left: 2px solid var(--line); }
+.guls.flat .guo { display: none; }
+.guall.wide .guh { padding: 0 10px 0 16px; } .guall.wide .guls.flat .gul { padding-left: 16px; } .guall.wide .gul { padding-right: 10px; }
+.gul { position: relative; display: flex; align-items: flex-start; gap: 4px; padding-right: 4px; border-bottom: 1px solid var(--line); }
+.gul:hover { background: var(--soft); }
+.gul > .btn { flex: none; margin: 8px 0 0 8px; }
+.guo { flex: none; display: grid; place-items: center; width: 28px; height: 32px; margin-top: 4px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted); cursor: pointer; }
+i.guo { cursor: default; }
+button.guo:hover { background: var(--hover); color: var(--ink); }
+.guo svg, .guo i { width: 12px; height: 12px; font-size: 12px; transition: transform .15s; }
+.guo[aria-expanded="true"] svg, .guo[aria-expanded="true"] i { transform: rotate(90deg); }
+.gua { flex: 1; min-width: 0; display: grid; gap: 1px; padding: 9px 0; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+.gua b { font-weight: 500; }
+.gua span { color: var(--muted); font-size: 14px; }
+.gua small { display: flex; flex-wrap: wrap; gap: 0 10px; color: var(--muted); font-size: 13px; }
+.gua small b { font-weight: 600; }
+.gua small .bad { color: var(--red); }
+.gun { flex: none; margin: 10px 6px 0; color: var(--muted); font-size: 13px; }
+.gul.off .gua { opacity: .55; }
+@media (prefers-reduced-motion: reduce) { .guo svg, .guo i { transition: none; } }
+@media (max-width: 520px) { .guls ul { margin-left: 8px; } }

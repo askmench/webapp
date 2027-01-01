@@ -50,6 +50,7 @@ const skill = require('../skills').reads({
   AnswerTheWayANoteAsks: { may: 'member', lists: { asks: 'name, says' } },
   MakeWhatANoteDescribes: { needs: 'words', may: 'before, video, tree' }
 });
+const { aloneIn } = require('./10430366');      // the entities that stand alone on a line of an intent
 const route = require('./5705432'), harness = require('./5705434'), outbound = require('../outbound'), guardRules = require('./5706500'), ranking = require('./5710276'), replying = require('./3467924.replies'), { ASKING } = replying, { RANK_RULE } = require('./5706584'), commands = require('./7661794'), talks = require('./7723776.conversation');      // the harness: @Auto's rules, and the entities a member's choices are kept under
 
 const MAKES = { allphotoagents: 'image', allvideoagents: 'video' };      // the two agents that make instead of answering, by the handles they were born with
@@ -100,7 +101,7 @@ const cutGroups = (rows, now = Date.now()) => {
 };
 const HOUR = require('../numbers')({ answers: 'AIAnswersAnHour', talks: 'AssistantAnswersAnHour' }), { numberOf } = require('../numbers');
 const typeOf = ext => ext ? 'image/' + String(ext).toLowerCase().replace(/^jpg$/, 'jpeg') : '';      // a kind of picture by the end of its file's name
-module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS, OPEN, GRANTED = () => 'false', readers = OPEN_TO_ALL, media, filesOf, filesAmong = async () => new Map(), context, settings, keepFile, bodies = async rows => new Map(rows.map(r => [String(r.id), r.body])), files: filesIn = async () => new Map(), openBody = async row => row.body, acts = null, works = {}, pms = null, freeHandle, webPages = null, scores = null, admins = () => [], apart = async () => ({ met: new Set() }), log = () => {}, alert = null, answered = null, writePool = null, home = () => ({ id: 1 }), tell = null, claims = null, suggested = async () => '', byWhom = async () => [], leadsFound = null, lawFound = null }) => {      // context: what an intent brings with it, and what an answer is told (apps/7723776.context.js); bodies, files: the words of many intents as one member reads them, and what each of them shows; webPages: the pages of the web as entities (apps/7722709.js); alert(site, me, rows): a spend alert, emailed (server.js); writePool: the connections answers are written through (below, wpool)
+module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS, OPEN, GRANTED = () => 'false', readers = OPEN_TO_ALL, media, filesOf, filesAmong = async () => new Map(), context, guides = null, settings, keepFile, bodies = async rows => new Map(rows.map(r => [String(r.id), r.body])), files: filesIn = async () => new Map(), openBody = async row => row.body, acts = null, works = {}, pms = null, freeHandle, webPages = null, scores = null, admins = () => [], apart = async () => ({ met: new Set() }), log = () => {}, alert = null, answered = null, writePool = null, home = () => ({ id: 1 }), tell = null, claims = null, suggested = async () => '', byWhom = async () => [], leadsFound = null, lawFound = null }) => {      // context: what an intent brings with it, and what an answer is told (apps/7723776.context.js); bodies, files: the words of many intents as one member reads them, and what each of them shows; webPages: the pages of the web as entities (apps/7722709.js); alert(site, me, rows): a spend alert, emailed (server.js); writePool: the connections answers are written through (below, wpool)
   const { Say, Refuse } = pub;
   // AI Features (apps/3895805.js): what a member's connected AI does for them by itself, each an entity under @AIFeatures that says
   // of the member who does it for them
@@ -109,7 +110,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   const agentRules = require('./7694826'), consulting = require('./7694826.consult'), proposing = require('./5699954');
   const agents = agentRules({ q, idsOf, madeFrom: (id, of) => madeFrom(id, of), numbersOf: ids => numbersOf(ids), write: work => write(work), add: (...a) => add(...a), freeHandle, features: { resolve: (...a) => features.resolve(...a), choiceId: (...a) => features.choiceId(...a), choices: (...a) => features.choices(...a) },
     readAs: (row, me) => readAs(row, me), keep: (site, me, o) => kept(site, me, o), forAlone: me => forAlone(me), kindIds: () => contextKinds(), publish: (site, me, text) => pub.publish(pool, q, { site, me, text }), ENTITY, REMOVAL, Say, Refuse,
-    paidAs: (id, me) => paidAs(id, me), doer: (me, ag) => agentDoer(me, ag, false), stops: (me, ag) => givenStop(me, ag), context, makers: byWhom, LIMITS, log: line => log('[agents] ' + line),
+    paidAs: (id, me) => paidAs(id, me), doer: (me, ag) => agentDoer(me, ag, false), stops: (me, ag) => givenStop(me, ag), context, guides, makers: byWhom, LIMITS, log: line => log('[agents] ' + line),
     models: { mine: async me => { const all = await apps(); return (await connections(q, me)).map(c => ({ app: all.find(a => a.id === c.app), conn: c.id })).filter(x => x.app); }, given: list => givenTo(list), asked: a => askedOf(a.id), billed: async a => (await budgetOf(a, await fields(), { month: 0 }, true, SAID.all('billed'))).spent.month },
     connections: async me => (acts && typeof pms.overview === 'function' ? (await pms.overview(me)).filter(c => c.own && c.ready).map(c => ({ id: c.id, handle: c.handle, name: c.name, service: c.service, app: c.app })) : []) });
   // Who an answer is billed to: what its intent names of a space, a listing or an owner, and the space whose shared key answers, so that its budget counts whatever its people ask with that key
@@ -514,6 +515,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
     const only = intent && intent.added ? { entities: (intent.added.entities || []).map(N), intents: (intent.added.intents || []).map(N) } : null;
     const every = (await mench.links(q, { intent_in: intent.id, entity_in: mench.SOME, entity_type: kinds, entity_out: mench.NONE }, 'DISTINCT entity_in')).map(r => N(r.entity_in)), refs = every.filter(id => !only || only.entities.includes(id));
     if (refs.length && !ownTurn(me, intent) && await tellsAI(every)) return [];      // a skill names an agent, a command or a model because it is about it: it asks nobody, unless it is a loop and this is its turn
+    const guide = refs.length ? await guideIn(every, async () => aloneIn(((await mench.intents(q, { id: intent.id }, 'body'))[0] || {}).body)) : null; if (guide && guide.rule) return []; if (guide) for (const id of guide.of) { const i = refs.indexOf(id); if (i >= 0) refs.splice(i, 1); }
     // A reply to an intent an AI wrote is asked of that AI as if it were referenced: the version that wrote it, or the app. As
     // with any reference, only when the member who replies has that AI connected with their own key. `replied`: the writers
     // the intent does not reference itself, so that every one of them that is an AI's entity is asked (apps/3467924.replies.js).
@@ -929,6 +931,9 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   // an entity by the handle it was born with, as it is called today
   const bornAs = async h => { const id = (await idsOf(q, [h]))[h], [u] = id ? await mench.entities(q, { id }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []; return u ? { ...u, id: N(u.id) } : null; };
   const tellsAI = async refs => { const kinds = await contextKinds(); return (refs || []).some(id => kinds.includes(N(id))); };
+  // ...and whether it is a rule or a goal, said on a line of its own: a rule asks nobody, and what a goal names so is what it is a goal of (an agent, a home), and is asked nothing. { rule, of: [ids] }, or null. `alone`: gives the entities that stand alone on a line of it
+  const guideIn = async (refs, alone) => { const at = await idsOf(q, ['goals', 'rulesthatareskills']), goal = N(at.goals), rule = N(at.rulesthatareskills), has = id => !!id && refs.some(x => N(x) === id); if (!has(goal) && !has(rule)) return null;
+    const own = await alone(); return rule && own.includes(rule) ? { rule: true, of: [] } : goal && own.includes(goal) ? { rule: false, of: own } : null; };
   // What an intent brings of the entities it references (apps/7723776.context.js), and its member's connections in a line each: read once for the choosing
   // and for every model one intent asks. What holds a word its member never sends is left out (apps/5706500.js)
   const NOTHING = { text: '', ids: [], told: [], entities: [], intents: 0, chars: 0, line: null };
@@ -1836,7 +1841,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   }
   // what an AI reads of a draft, and what an answer to it would be made of (New)
   const { readDraft, tagDraft, draftThings, connectionsLine, previewDraft } = require('./44403.ai')({ pub, q, filesAmong, log, things, OPEN, LIMITS, acts, readers, context, mine, features, featuresOf, guardOf, harnessOf, fields, budgetOf, featureDoer,
-    seeable, modelEntity, noNames, forAlone, kept, apps, titleOf, twinOf, aside, thingsMade, sharedFor, previewRules, tellsAI, asNow, agents, wholesOf, agentDoer, nobodySays,
+    seeable, modelEntity, noNames, forAlone, kept, apps, titleOf, twinOf, aside, thingsMade, sharedFor, previewRules, tellsAI, guideIn, asNow, agents, wholesOf, agentDoer, nobodySays,
     writersOf, agentsOut, spacesAmong, held, offered, latest, versions, candidates, titles, spentSays, broughtBy, talkTold, agentRules, lineFor, askedSays,
     askedRule, shapeOf, picksOf, listPrice, agentPast, overLimit });
 
