@@ -131,12 +131,12 @@ function tableOf(v) {
 }
 const tableSays = t => (t ? ['```chart', ...[t.columns, t.columns.map(() => '---'), ...t.rows].map(r => '| ' + r.join(' | ') + ' |'), '```'].join('\n') : '');
 /* The answer a model was asked for, read from what it wrote:
-     { kind, title, summary, writing, table: { columns, rows }, entities: [{ name, kind, maker, is, says }], ideas: [{ title, text, kind, about, under }], pictures, videos, language, notebook, finished, leads, laws, shaped }
+     { kind, title, summary, writing, table: { columns, rows }, entities: [{ name, kind, maker, is, says }], ideas: [{ title, text, kind, about, under }], pictures, videos, language, notebook, finished, leads, laws, remember, shaped }
    `kind` is one of `kinds` or null (of an entity: what the model called it); `about` the name of the entity an idea speaks of; `under` the place in
-   `ideas` of the one it belongs to, or -1. `leads`: whom it found, as it wrote them, where it was asked for that (apps/5699101.found.js, which reads them), and `laws` what changed in the law (apps/9347229.found.js): never a word of the answer. `table`: numbers beside its words, or null: what each line is of comes first. `finished`: an agent says that all of the task it was given is done (apps/3897375.agents.js).
+   `ideas` of the one it belongs to, or -1. `leads`: whom it found, as it wrote them, where it was asked for that (apps/5699101.found.js, which reads them), `laws` what changed in the law (apps/9347229.found.js), and `remember` what its member said that is worth remembering (apps/7723776.learned.js): never a word of the answer. `table`: numbers beside its words, or null: what each line is of comes first. `finished`: an agent says that all of the task it was given is done (apps/3897375.agents.js).
    An answer that is no such object is taken as it is: its first line the title, the rest the summary. */
 function planOf(raw, kinds = [], { pictures = MOST.pictures, videos = MOST.videos, seconds = v => v } = {}) {
-  const words = String(raw || '').replace(/\r/g, '').trim(), j = read(words), none = { kind: null, writing: '', table: null, entities: [], ideas: [], pictures: [], videos: [], language: '', notebook: '', finished: false, leads: [], laws: [] };
+  const words = String(raw || '').replace(/\r/g, '').trim(), j = read(words), none = { kind: null, writing: '', table: null, entities: [], ideas: [], pictures: [], videos: [], language: '', notebook: '', finished: false, leads: [], laws: [], remember: [] };
   if (!j || !(j.title || j.summary || j.writing)) { const [first, ...rest] = words.split('\n'); return { ...none, title: line(first, MOST.title), summary: body(rest.join('\n'), MOST.plain), shaped: false }; }
   const list = v => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []), told = list(j.ideas).length ? list(j.ideas) : list(j.intents);
   const at = new Map(), said = [];      // at: the place a model gave an idea, and the one it has here
@@ -155,7 +155,7 @@ function planOf(raw, kinds = [], { pictures = MOST.pictures, videos = MOST.video
   const code = String(j.language || '').trim().toLowerCase(), writing = body(j.writing, MOST.writing), summary = body(j.summary, MOST.summary);
   return { kind: kindOf(j.kind, kinds), title: line(j.title, MOST.title) || line(summary || writing, MOST.title), summary, writing, table: tableOf(j.table), entities: things, ideas,
     pictures: list(j.pictures).map(piece).filter(x => x.prompt).slice(0, pictures), videos: list(j.videos).map(x => ({ ...piece(x), seconds: seconds(x.seconds) })).filter(x => x.prompt).slice(0, videos),
-    language: /^[a-z]{2}$/.test(code) ? code : '', notebook: typeof j.notebook === 'string' ? body(j.notebook, MOST.notebook) : '', finished: j.finished === true, leads: rows(j.leads), laws: rows(j.laws), shaped: true };
+    language: /^[a-z]{2}$/.test(code) ? code : '', notebook: typeof j.notebook === 'string' ? body(j.notebook, MOST.notebook) : '', finished: j.finished === true, leads: rows(j.leads), laws: rows(j.laws), remember: rows(j.remember), shaped: true };
 }
 /* What a reply has said so far while it is written, in whole sentences: { title, text, ideas: [{ title, text }] }, or null where there is nothing of it yet. A title waits until it
    is whole, and a sentence until it has ended: whoever reads along reads no half thought, and nothing of a word that may have to be held back. The addresses a model writes
@@ -170,7 +170,7 @@ function soFar(raw) {
   return out.title || out.text || ideas.length ? out : null;
 }
 // everything an answer says, as one text: what a word its member never wants is looked for in
-const wordsOf = plan => [plan.title, plan.summary, plan.writing, ...(plan.table ? [plan.table.columns, ...plan.table.rows].flat() : []), ...plan.entities.flatMap(x => [x.name, x.is, x.says]), ...plan.ideas.flatMap(x => [x.title, x.text, x.about]), ...plan.pictures.map(x => x.caption), ...plan.videos.map(x => x.caption), ...[...(plan.leads || []), ...(plan.laws || [])].flatMap(x => Object.values(x))].filter(Boolean).join('\n');
+const wordsOf = plan => [plan.title, plan.summary, plan.writing, ...(plan.table ? [plan.table.columns, ...plan.table.rows].flat() : []), ...plan.entities.flatMap(x => [x.name, x.is, x.says]), ...plan.ideas.flatMap(x => [x.title, x.text, x.about]), ...plan.pictures.map(x => x.caption), ...plan.videos.map(x => x.caption), ...[...(plan.leads || []), ...(plan.laws || []), ...(plan.remember || [])].flatMap(x => Object.values(x))].filter(Boolean).join('\n');
 // the ideas that stand on their own, and those under each: { top: [place], under: Map(place → [place]) }
 function treeOf(ideas) { const under = new Map(), top = []; ideas.forEach((x, i) => { if (x.under < 0) top.push(i); else under.set(x.under, [...(under.get(x.under) || []), i]); }); return { top, under }; }
 

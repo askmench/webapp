@@ -21,7 +21,7 @@
    it is read, so it stands at its answer as before, asks for nobody, and can still be approved by whoever says that they want it all the same.
 
    What an action is done with is whatever its app takes, one thing inside the other: facts.js says each thing at its end by itself, and puts them together again as they were. */
-const mench = require('../interactions'), born = require('../born'), named = require('../named'), together = require('../together'), { facts } = require('../facts');
+const mench = require('../interactions'), born = require('../born'), named = require('../named'), together = require('../together'), { facts } = require('../facts'), { made } = require('../memory');
 const { LISTED_INTENT: LISTED } = require('../ids');
 const N = Number, DAY = 86400000, STANDS = named({ approved: 'ActionApproved', declined: 'ActionDeclined', done: 'ActionCarriedOut', refused: 'ActionNotTaken' }), PART = named({ new: 'PartIsNew', deleted: 'PartIsDeleted', changed: 'PartIsChanged', given: 'PartIsGiven' });
 const LISTS = { says: 'PMSActions', tool: 'ActionTool', about: 'ActionAbout', with: 'ActionWith', changes: 'ActionChanges', until: 'ActionHoldsUntil', stands: 'ActionStands' };
@@ -77,6 +77,15 @@ module.exports = ({ q, pool }) => {
       if: `EXISTS (SELECT 1 FROM mench.active_entities u WHERE u.id = l.entity_in AND (u.id = :me OR u.entity_creator = :me)) AND NOT EXISTS (${its('stands')}) AND (c.time > :since OR EXISTS (${its('until')} AND s.value >= :today))` }, 'l.intent_in', 'max(l.id) DESC', most);
     return rows.map(r => N(r.intent_in));
   }
+  /** What this member declined, whichever AI model proposed it and wherever it did: the newest first, each once @param {number} member @param {number} [most] @returns {Promise<Kept[]>} */
+  async function declined(member, most = 300) {
+    const at = await lists(); if (!at) return [];
+    return made('what member ' + N(member) + ' declined of what AI models proposed', async () => {
+      const said = await mench.links(q, { entity_type: LISTED, entity_out: at.stands, entity_creator: N(member), intent_in: mench.SOME, num: mench.SOME, if: STANDS.at('l.value', 'declined') }, 'l.intent_in, l.entity_in, l.num', 'l.id DESC', most), key = (/** @type {any[]} */ ...x) => x.map(N).join(':');
+      const all = new Map((said.length ? await read({ intent_in: [...new Set(said.map(r => N(r.intent_in)))] }) : []).map(p => [key(p.answer, p.conn, p.n), p]));
+      return [...new Set(said.map(r => key(r.intent_in, r.entity_in, r.num)))].map(k => all.get(k)).filter((/** @type {any} */ p) => p && p.state === 'declined');
+    }, { names: () => [at.stands] });
+  }
   /** Keeps what a model proposed, as that model @param {number} site @param {number} by @param {Proposal} p */
   async function keep(site, by, p) { const at = await lists(); if (!at) throw new Error('@' + LISTS.stands + ' is not on Mench yet'); return together(pool, run => mench.writeAll(run, site, by, linksOf(at, p))); }
   /** Adds how it stands from now on: said by its member, or by the connection @param {number} site @param {number} by @param {{ answer: number, conn: number, n: number }} p @param {string} state @param {string} [said]
@@ -86,6 +95,6 @@ module.exports = ({ q, pool }) => {
     const write = (/** @type {Mench.Query} */ put) => mench.write(put, site, by, LISTED, { entity_out: at.stands, entity_in: p.conn, intent_in: p.answer, num: p.n, value: STANDS.say(state, said), ...(rule ? { intent_out: rule } : {}) }); return run ? write(run) : together(pool, write);
   }
 
-  return { of, waiting, keep, stand };
+  return { of, waiting, declined, keep, stand };
 };
-Object.assign(module.exports, { LISTS, STANDS, PART, linksOf, keptIn, lastDay, endsAt, isDay });
+Object.assign(module.exports, { LISTS, STANDS, PART, linksOf, keptIn, lastDay, endsAt, isDay, dayAfter });

@@ -18,7 +18,7 @@ const refused = async (work, like) => { try { await work(); } catch (e) { assert
 // Connection 52 (@Tools, member 1's) is to an app that reads its actions from its service for each connection, as an
 // MCP server's tools are (apps/5707023.js): intent 902 names it, and intent 903 names thing 71, a tool it keeps. Intent 917 names
 // intent 72, a tool it wrote as an intent, and intent 918 names intent 73, something else it wrote.
-function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, down = false, overview = null, beside, clock } = {}) {      // overview(conns): what the connections module says of a member's connections (the connections line)
+function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, down = false, overview = null, beside, clock, ours, declined } = {}) {      // overview(conns): what the connections module says of a member's connections (the connections line)
   const ran = [], links = [], logs = [], asked = [], time = { now: 1765000000000 };      // (Friday evening, 5 December 2025, in Vancouver)
   const TOOLS = [{ key: 'peek', name: 'peek', kind: 'PMSTools', takes: { 'at?': 'what to look at' }, tells: 'Look, and change nothing.', run: async (client, given) => { ran.push(['peek', given]); return { answered: 'saw ' + (given.at || 'it') }; } },
     { key: 'poke', name: 'poke', kind: 'PMSTools', changes: true, takes: { at: 'what to poke' }, tells: 'Poke something.', plan: async (client, given) => ({ on: 'Poke', with: { args: given }, says: 'Call Poke with ' + JSON.stringify(given), shows: [{ path: 'poke', what: 'given', lines: ['{}'] }] }), run: async (client, w) => { ran.push(['poke', w]); return { said: 'Poked' }; } }];
@@ -33,7 +33,7 @@ function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, do
     52: { id: 52, handle: 'Tools', creator: 1, site: 2738, adapter: tools } };
   const q = async (sql, args) => {
     const made = writes(sql, args, c => links.push({ ...c, id: 1001 + links.length, creator: c.by, time: new Date(1765000000000) })); if (made) return made;
-    if (/ AS born, c\.id/.test(sql)) return Object.entries(BORN).map(([born, id]) => ({ born, id }));
+    if (/ AS born, c\.id/.test(sql)) return Object.entries({ ...BORN, ...(ours ? { mench: 2738 } : {}) }).map(([born, id]) => ({ born, id })); if (/^SELECT min\(u\.id\)/.test(sql)) return [];
     if (/FROM mench\.active_links l JOIN mench\.interactions c/.test(sql)) return links.filter(fits(sql, args));
     if (/FROM mench\.active_links l WHERE l\.intent_in = \$1/.test(sql)) return args[0] === 900 ? [{ id: 50 }, { id: 51 }, { id: 60 }, { id: 70 }, { id: 999 }] : args[0] === 901 ? [{ id: 70 }] : args[0] === 902 ? [{ id: 52 }] : args[0] === 903 ? [{ id: 71 }] : args[0] === 904 ? [{ id: 71 }, { id: 52 }] : [];
     if (/SELECT DISTINCT p\.id, p\.entity_creator AS creator FROM mench\.active_links l JOIN/.test(sql)) return args[0] === 917 ? [{ id: 72, creator: 52 }] : args[0] === 918 ? [{ id: 73, creator: 52 }, { id: 74, creator: 1 }, { id: 75, creator: 2 }] : [];
@@ -50,7 +50,7 @@ function world({ may = { 50: 'write', 51: 'read', 52: 'write', 60: 'write' }, do
     engine: { pmsIdOf: async (connId, kind, objId) => (connId === 52 && kind === 'PMSTools' && [71, 72].includes(objId) ? 'peek' : '') }
   };
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: /^(BEGIN|COMMIT|ROLLBACK|SELECT pg_advisory)/.test(sql) ? [] : await q(sql, args) }), release() {} }) };
-  const pub = { Say }, A = acts({ clock, q, pool, pms, pub, beside, log: l => logs.push(l), now: () => time.now }); A.pub = pub;
+  const pub = { Say }, A = acts({ clock, q, pool, pms, pub, beside, ours, declined, log: l => logs.push(l), now: () => time.now }); A.pub = pub;
   // what stands of the proposals: who wrote it, on which list, and what it says
   const told = () => links.map(l => [l.creator, Object.keys(BORN).find(k => BORN[k] === l.entity_out), l.value]);
   return { A, ran, links, told, logs, conns, asked, time };
@@ -216,6 +216,22 @@ const me = { id: 1, handle: 'Shervin' }, intent = { id: 900 }, by = { id: 3000, 
     const [row] = (await w.A.asked(me, [951])).get(951); assert.strictEqual(row.state, 'refused'); assert.ok(/not known whether this was done/.test(row.said) && !/secret/.test(row.said)); assert.ok(ran.length && conns[50]);
   });
 
+  await test('what its member declined before is no proposal any more, whichever model makes it, unless one that was told so proposes it once more', async () => {
+    const seen = [], declined = { before: async (who, p) => { seen.push([who.id, p.tool, p.with]); return p.with.to === 'blue' ? { key: 'blue', says: 'They declined this on Monday' } : null; } }, { A, links } = world({ declined }), t = await A.acting(me, intent, { model: 'ModelX' }), blue = { do: 'change', on: 'host', with: { to: 'blue' } };
+    await t.round([blue, { do: 'change', on: 'host', with: { to: 'red' } }]); assert.strictEqual(t.proposed(), 1); assert.ok(/They declined this on Monday/.test(saidOf(t))); assert.deepStrictEqual(seen[0], [1, 'change', { to: 'blue', signs: '' }]);
+    await t.round([blue]); assert.strictEqual(t.proposed(), 2, 'told so, it says that the question asks for just that'); await t.keep(by, { id: 950 }); assert.ok(links.length > 0);
+  });
+  await test('what an answer hands over waits at it beside what it proposes, by a number of its own, for as long as its member says, and reminds nobody', async () => {
+    const { put } = require('../skills'), did = []; require('../born').forget(); put('TestKeep', 'Keep it.\nabout: what\ntitle: what', undefined, true, { tasks: 71001, changes: 71008 });
+    const keep = { key: 'keep_it', is: 'TestKeep', keeps: true, takes: ['about', 'title'], plan: async (c, g) => { if (!g.title) throw new PmsError('Say it'); return { on: g.about, with: { text: g.title + '\n\nFrom May on\n\n@' + g.about + '\n;@' + (g.about === 'Shervin' ? 'Shervin' : 'Hosts') }, says: 'Keep ' + g.title, shows: [] }; }, run: async (c, w, ctx) => { did.push([w.text.split('\n')[0], ctx.until, ctx.answer]); return { said: 'Remembered', address: '/Made' }; } };
+    const ours = { born: 'MENCH', who: 'Mench', has: async () => true, acts: [], more: [keep] }, no = { before: async (who, p) => (/tea/.test(p.with.text) ? { key: 'tea', says: 'no' } : null) }, { A, time } = world({ ours, declined: no }), site = { id: 2738 };
+    const t = await A.acting(me, intent, { model: 'ModelX' }); await t.round([{ do: 'change', on: 'host', with: { to: 'blue' } }]); await t.keep(by, { id: 950 });
+    assert.strictEqual(await A.handOver(me, site, { by: 3000, answer: 950, key: 'keep_it', rows: [{ about: 'Harbour', title: 'The heater is loud' }, { about: 'Shervin', title: 'I like tea' }, { about: 'Shervin' }, { about: 'Shervin', title: 'I am in Toronto', until: '2025-12-20' }] }), 2);
+    const rows = (await A.asked(me, [950])).get(950); assert.deepStrictEqual(rows.map(r => [r.n, r.keep]), [[1, undefined], [2, { title: 'The heater is loud', more: 'From May on', of: 'Harbour', reads: 'Hosts', until: undefined }], [3, { title: 'I am in Toronto', more: 'From May on', of: '', reads: '', until: '2025-12-20' }]]);
+    assert.deepStrictEqual(rows.map(r => r.can), [true, true, true]); const waits = await A.waiting(me); assert.deepStrictEqual([...waits.values()].flat().map(r => r.n), [1], 'it counts in nothing that waits'); assert.strictEqual(await A.handOver(me, site, { by: 3000, answer: 950, key: 'nothing', rows: [{}] }), 0);
+    const press = (n, holds) => A.decide(me, { intent: 950, n, approve: true, late: true, holds, site }); assert.strictEqual((await press(2, 'week')).state, 'done'); await press(3, 'day'); assert.deepStrictEqual(did, [['The heater is loud', '2025-12-12', 950], ['I am in Toronto', '2025-12-20', 950]]); time.now += 1;
+    assert.strictEqual((await A.decide(me, { intent: 950, n: 1, approve: true, holds: 'week' })).state, 'done', 'of anything else for how long says nothing'); require('../born').forget();
+  });
   await test('declined, it is never carried out; and two approvals at once carry it out once', async () => {
     const a = world(), t = await a.A.acting(me, intent);
     await t.round([{ do: 'change', on: 'host', with: { to: 'blue' } }, { do: 'change', on: 'host', with: { to: 'slow' } }]); await t.keep(by, { id: 950 });

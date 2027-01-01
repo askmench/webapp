@@ -1359,6 +1359,14 @@ button.pmschip { cursor: pointer; }
 .ask .awl li { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ask .awl .del { color: var(--muted); text-decoration: line-through; }
 .ask .abtn { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.asked .askh { margin: 6px 0 -2px; font-size: 14px; font-weight: 600; }
+.asked .askh .dim { font-weight: 400; }
+.ask.keep { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 9px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; opacity: 1; }
+.ask.keep .aq { display: block; flex: 1 1 240px; }
+.ask.keep .aq small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+.ask.keep .aq small a { color: inherit; }
+.ask.keep .as, .ask.keep .am { margin: 0; font-size: 13px; color: var(--muted); }
+.ask.keep .abtn { margin: 0; gap: 6px; }
 
 @media (prefers-reduced-motion: reduce) { .poll .pch .pbar { transition: none; } }
 

@@ -36,7 +36,7 @@ const agentText = x => [one(inert(x.title), 120), '', x.says, ...(x.uses.length 
 const aboutText = x => [x.title, ...(x.says ? ['', x.says] : []), '', ...x.refs.map(h => '@' + h), ';@' + x.reads].join('\n');
 
 /* q                    asks the database
-   doors                what a member's own press calls: { task, state, assign, edit, comment, message, lead, report, publish, work, goal, adopt, take }, each (site, me, body)
+   doors                what a member's own press calls: { task, state, assign, edit, comment, message, lead, report, publish, known, work, goal, adopt, take }, each (site, me, body)
    agents               the agents a member may ask whom a name means: named(me, words) → [{ id, handle, name }]
    tasks                the tasks of a member, as their page lists them: list(site, me)
    names(...borns)      the handles these go by today, by the ones they were born with: { born in small letters: handle }
@@ -128,12 +128,13 @@ module.exports = ({ q, doors, tasks, names, agents = { named: async () => [] }, 
       },
       run: async (client, w, { me, site }) => at((await as(() => doors.work(site, me, w))).hashtag) },
 
-    { key: 'keep_known', is: 'KeepWhatIsLearnedOnceApproved', takes: ['about', 'title', 'says?', 'space?'],
+    // (`keeps`: it is only worth remembering. Nobody is reminded of it, and its member says for how long it holds: `until`, its last day, '' for good. It is tied to what it came from, `answer`: apps/7723776.learned.js)
+    { key: 'keep_known', is: 'KeepWhatIsLearnedOnceApproved', keeps: true, takes: ['about', 'title', 'says?', 'space?'],
       plan: async (client, g, { me }) => {
         const title = one(inert(g.title), 160), says = many(g.says, 3000); if (title.length < 3) refuse(Sx('SaySayInOneLineWhatWasLearned', "Say in one line what was learned")); if (!given(g.about)) refuse(Sx('SaySayWhatItIsAbout', "Say what it is about")); const of = await subjectOf(me, g.about), reads = await readsOf(me, g.space, of);
         return { on: of.name, with: { text: aboutText({ title, says, refs: [of.handle], reads }) }, says: Sx('SayKeepThisAt1jt2', "Keep this at {}: {}", of.name, title), shows: [{ path: of.name, what: 'change', lines: plus([title, ...says.split('\n').filter(l => l.trim()), Sx('SayReadBy8z9h', "Read by @{}", reads)]) }] };
       },
-      run: async (client, w, { me, site }) => at((await as(() => doors.publish(site, me, w))).hashtag) },
+      run: async (client, w, { me, site, until = '', answer = 0 }) => { const r = await as(() => doors.known(site, me, { ...w, until, answer })); return { said: until ? Sx('SayRememberedUntil33tr', "Remembered until {}", new Date(until + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' })) : Sx('SayRemembered', "Remembered"), address: '/' + r.hashtag }; } },
 
     { key: 'write_goal', is: 'WriteAGoalOnceApproved', takes: ['title', 'results', 'about?', 'due?', 'for?', 'space?'],
       plan: async (client, g, { me }) => {

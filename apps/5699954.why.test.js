@@ -5,6 +5,7 @@ const assert = require('assert'), fs = require('fs'), path = require('path'), W 
 let n = 0; const is = (a, b, why) => { assert.deepStrictEqual(a, b, why); n++; };
 
 is(W.ruleText({ words: ' Never on a Sunday\nNobody is there. ', said: 'Said when this was declined: Order towels', rules: 'Rules', of: 'Robo', who: 'Ann' }), 'Never on a Sunday\nNobody is there.\n\nSaid when this was declined: Order towels\n\n@Rules\n@Robo\n;@Ann');
+is(W.ruleText({ words: 'Never on a Sunday', said: 'Said when this was declined: Order towels', rules: 'Rules', who: 'Ann' }), 'Never on a Sunday\n\nSaid when this was declined: Order towels\n\n@Rules\n;@Ann', 'for every AI model it names none');
 
 (async () => {
   if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG);
@@ -31,8 +32,8 @@ async function whole(url) {
     const acts = { no: async (who, { intent }) => { const [p] = await K.of([intent]); if (!p || who.handle !== 'Ann') throw new pub.Say('not there'); return { ...p, with: require('../facts').given(p.with), because: (words, rule, run) => K.stand(12274, who.id, p, 'declined', words, { rule, run }) }; } }, powers = { Ann: true };
     const w = W({ q, pool, pub, Say: pub.Say, acts, sets: async () => [{ app: { id: H.Robo, handle: 'Robo', name: 'Robo' }, ids: [H.Robo, H.Robo9] }, { app: { id: H.Scout, handle: 'Scout', name: 'The Scout' }, ids: [H.Scout], agent: true }], spokenBy: async ids => new Map(ids.includes(b) ? [[b, { id: H.Scout, handle: 'Scout', name: 'The Scout' }]] : []), may: who => !!powers[who.handle], opens: READABLE });
 
-    // whom it may hold for: who proposed it, by its name and not by its version's, then the projects Ann runs, those it is about first
-    const f = await w.form(me('Ann'), { intent: a, n: 1 }); is([f.says, f.words, f.for.map(x => x.handle).sort(), f.for[0], f.most], ['Order 12 towels from @Bo', '', ['Boats', 'Homes', 'Robo'], { handle: 'Robo', name: 'Robo' }, 600]); is((await w.form(me('Ann'), { intent: b, n: 1 })).for[0], { handle: 'Scout', name: 'The Scout' });
+    // whom it may hold for: every AI model she asks, who proposed it, by its name and not by its version's, then the projects Ann runs, those it is about first
+    const f = await w.form(me('Ann'), { intent: a, n: 1 }); is([f.says, f.words, f.for.map(x => x.handle).sort(), f.for[0].every, f.for[1], f.most], ['Order 12 towels from @Bo', '', ['*', 'Boats', 'Homes', 'Robo'], true, { handle: 'Robo', name: 'Robo' }, 600]); is((await w.form(me('Ann'), { intent: b, n: 1 })).for[1], { handle: 'Scout', name: 'The Scout' });
     is([await no(w.form(me('Bo'), { intent: a, n: 1 })), await no(w.keep(site, me('Ann'), { intent: a, n: 1, words: ' ' })), await no(w.keep(site, me('Ann'), { intent: a, n: 1, words: 'x'.repeat(601) })), await no(w.keep(site, me('Ann'), { intent: a, n: 1, words: 'x', for: 'Scout' })), await no(w.keep(site, me('Ann'), { intent: a, n: 1, words: 'x', for: 'Bo' }))], Array(5).fill('refused'));
     // for the AI model: a rule Ann alone reads, tied to what she declined. A second reason changes it, and makes no other
     const one = await w.keep(site, me('Ann'), { intent: a, n: 1, words: 'Ask @Bo first, never #4B', for: 'robo' }), rule = async id => (await K.of([id]))[0]; is([one.for, (await rule(a)).said, one.said], ['Robo', 'Ask @Bo first, never #4B', 'Ask @Bo first, never #4B']);
@@ -46,6 +47,9 @@ async function whole(url) {
     // and it holds: Ann's own for what she asks Robo, whatever it is about, and for nobody else and no other model. Homes' for whoever asks there
     const rules = require('./10430366')({ q, pub, born, tells: async (them, ids) => new Set(ids) }), told = async (who, of) => (await rules.of({ me: me(who), of })).map(r => r.says); is([await rules.any(H.Robo), await rules.any(H.Scout)], [true, false]);
     is([await told('Ann', [H.Ann, H.Robo]), await told('Ann', [H.Ann, H.Scout]), await told('Bo', [H.Bo, H.Robo]), await told('Bo', [H.Bo, H.Homes])], [['Ask Bo first: Said when this was declined: Order 12 towels from @Bo'], [], [], ['Never on a Sunday: Said when this was declined: Order 12 towels from @Bo']]);
+    // for every AI model she asks: the same rule, which names none any more, goes with whatever Ann asks of any, and with nobody else's question
+    const every = await w.keep(site, me('Ann'), { intent: a, n: 1, words: 'Ask Bo first', for: '*' }); is([every.for, (await rule(a)).rule, (await bodyOf(first)).split('\n').slice(-2)], ['Every AI model you ask', first, ['@' + H.RulesThatAreSkills, ';@' + H.Ann]]);
+    is([(await told('Ann', [H.Ann, H.Robo])).length, (await told('Ann', [H.Ann, H.Scout])).length, (await told('Bo', [H.Bo, H.Robo])).length], [1, 1, 0]);
     is((await q('SELECT * FROM mench.compare()')).filter(x => N(x.held) !== N(x.same)), []);
   } finally { pub.limitWith(null); await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }

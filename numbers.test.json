@@ -282,6 +282,8 @@
  "CharactersToldOfAnIntentOfAnEntity": 4000,
  "CharactersToldOfAnIntentInShort": 400,
  "RulesToldOfAnAnswer": 40,
+ "DeclinesToldOfAnAnswer": 10,
+ "WorthRememberingInAnAnswer": 3,
  "CharactersToldOfARule": 600,
  "SuperpowersSkillsToldOfAnAnswer": 8,
  "CharactersToldOfASuperpowersSkill": 2400,
