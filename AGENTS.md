@@ -157,8 +157,9 @@ live database.
 - **Several people and agents push to `main` every day.** Fetch and rebase on `origin/main` right before pushing, and
   run the tests again after the rebase.
 - Say in the commit what changed for someone who uses the site, and who asked for it and when. A commit an AI wrote
-  names the model in a `Co-Authored-By` line. A comment says what the code does and why, and never who asked or on which day
-  (`layout.test.js`).
+  names the model in a `Co-Authored-By` line, and in two more which chat made it and which step of the one list it is for: `Mench-Chat: HandleOfYourChat`
+  (one of those under https://mench.com/@ClaudeChats) and `Mench-Step: 11257699`. That is the number of the step and never its hashtag: everybody reads the code, and not the list.
+  A comment says what the code does and why, and never who asked or on which day (`layout.test.js`).
 - A loop on Mench reads the code every night, and puts what it changed live by itself once every test passes (`apps/3904406.md`, The code check). Its merges name it.
 - After the push, wait for GitHub's checks (`npm run pushed`). After the deploy, read the start of the server's log for errors, and open what you changed.
 

@@ -172,6 +172,8 @@ button:hover > .tfree { color: var(--ink); }
 .tterm { display: inline-flex; align-items: center; gap: 5px; }
 .tterm .ic, .tterm i, .tterm .cve { width: 13px; height: 13px; font-size: 13px; line-height: 1; }
 dd .tterm b { font-weight: 600; }
+.tlive { flex: 1 1 100%; min-width: 0; align-items: baseline; }
+.tlive a { min-width: 0; overflow-wrap: anywhere; }
 .tstep small.late { color: var(--red); }
 .tbar { height: 6px; margin: -2px 0 10px; border-radius: 999px; background: var(--soft); overflow: hidden; }
 .tbar i { display: block; height: 100%; border-radius: inherit; background: var(--green); transition: width .25s; }

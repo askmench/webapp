@@ -184,7 +184,8 @@
         + (s.state === 'Cancelled' ? '<small class="dim">' + esc(W('Cancelled')) + '</small>' : '')
         + (s.terms || []).map(x => '<small class="dim tterm" title="' + esc(x.name) + '">' + coverIcon(x.cover, 'tag') + esc(termSays(x)) + '</small>').join('')
         + (s.task && s.due ? '<small class="' + (!on && s.state !== 'Cancelled' && taskGroup(s) === 'past' ? 'late' : 'dim') + '">' + esc(dueLabel(s.due)) + '</small>' : '')
-        + words(s) + (s.ask ? askForm(s, on) : '') + sayOf(s, i) + '</div><span class="tckat">' + (on && s.at ? stepTime(s) : '') + '</span></li>'; };
+        + words(s) + (s.live || []).map(u => '<small class="dim tterm tlive">' + pic('WentLiveWith', 'rocket') + '<a href="/' + esc(u.hashtag) + '" target="_blank" rel="noopener" title="' + esc(new Date(u.at).toLocaleString()) + '">' + Hx('SayLiveSince9ibk', "Live since {}: {}", esc(stepAt(u.at)), esc(u.title)) + '</a></small>').join('')
+        + (s.ask ? askForm(s, on) : '') + sayOf(s, i) + '</div><span class="tckat">' + (on && s.at ? stepTime(s) : '') + '</span></li>'; };
     return (prog ? '<div class="tbar" role="progressbar" aria-valuemin="0" aria-valuemax="' + prog[1] + '" aria-valuenow="' + prog[0] + '" aria-label="' + Hx('SayStepsDone', "{Steps} done") + '"><i style="width:' + Math.round(100 * prog[0] / prog[1]) + '%"></i></div>' : '')
       + (t.yn ? '<p class="tynbar"><span>' + (left === 1 ? Hx('Say1StepWaitsForYourYesOrNo1nl8', "1 {step} waits for your yes or no") : left ? Hx('SayStepsWaitForYourYesOrNo8yva', "{} {steps} wait for your yes or no", left) : Hx('SayNothingWaitsForYourYesOrNo', "Nothing waits for your yes or no")) + '</span>'
         + (left || only ? '<button type="button" class="u" data-tonly="' + (only ? '' : '1') + '">' + (only ? Hx('SayShowAllSteps', "Show all {steps}") : Hx('SayShowOnlyThese', "Show only these")) + '</button>' : '') + '</p>' : '')

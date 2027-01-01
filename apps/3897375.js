@@ -106,7 +106,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   // the entities this app reads, found by the handles they were born with (registry.js writes them), so renaming one moves nothing
   const ids = () => made('the entities of Tasks', async () => {
-    const want = ['todo', 'DueDate', ...STATES, 'StartAfter', 'TimeTracked', 'ArchivedTasks', 'ViewPerStart', 'CompletedTasks', 'MinFileCount', 'Listings', 'TaskAdministrators', 'YesOrNo', 'YesOrNoYes', 'YesOrNoNo', 'Leads'], got = await idsOf(q, want);
+    const want = ['todo', 'DueDate', ...STATES, 'StartAfter', 'TimeTracked', 'ArchivedTasks', 'ViewPerStart', 'CompletedTasks', 'MinFileCount', 'Listings', 'TaskAdministrators', 'YesOrNo', 'YesOrNoYes', 'YesOrNoNo', 'Leads', 'WentLiveWith'], got = await idsOf(q, want);
     const missing = want.map(h => h.toLowerCase()).filter(h => !got[h]);
     if (missing.length) for (const r of await mench.entities(q, { named: missing, by: '1' }, 'lower(handle) AS h, min(id) AS id')) got[r.h] = Number(r.id);      // an entity written by hand is found by the handle it has today
     const k = { todo: got.todo, due: got.duedate, state: {} };
@@ -124,6 +124,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     k.minFiles = got.minfilecount || 0;                             // how many files a step that asks for them needs at least (asksOf)
     k.yn = got.yesorno && got.yesornoyes && got.yesornono ? { is: got.yesorno, yes: got.yesornoyes, no: got.yesornono } : null;      // a task that names the first asks a yes or a no of each of its steps
     k.time = got.timetracked || 0;
+    k.live = got.wentlivewith || 0;                                 // the updates of the site that brought what a step asks for (apps/6287.updates.js)
     k.stateIds = STATES.map(s => k.state[s]);
     k.stateOf = new Map(STATES.map(s => [k.state[s], s]));
     // done: the statuses placed under @CompletedTasks (DONE) on Mench, Finished and Cancelled. Until Mench lists
@@ -138,16 +139,17 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // The terms of a task (what it pays, how long it should take): the entities placed under @TaskTerms, in its order. A task or
   // a step names one on a line of its own, with its value after it ("@EstimatedMinutes 30"); the value is read from the
   // words as the reader is shown them, so a private task reads too. `unit`: what the number counts (apps/4592.js), 'min' for
-  // minutes, else a currency's three letters.
+  // minutes, else a currency's three letters. One that is a single choice as well (it stands under Mench's own list of those,
+  // as @ClaudeChats does) is said by naming one of the entities under it (`of`), on a line of its own ("@TasksChat").
   const termsList = () => made('the terms of a task', async () => {
-    const list = ((await entities.tree(q, 'TaskTerms')) || {}).kids || [], counts = list.length ? await units(q) : new Map();
-    return list.map(u => ({ id: u.id, handle: u.handle, name: u.name, cover: u.cover, unit: counts.get(u.id) }));
+    const list = ((await entities.tree(q, 'TaskTerms')) || {}).kids || [], counts = list.length ? await units(q) : new Map(), picks = list.length ? (await mench.links(q, { entity_in: ID.DATA_SINGLE, entity_out: list.map(u => u.id), entity_type: INCLUDE, alone: true }, 'entity_out')).map(l => N(l.entity_out)) : [], of = await entities.lists(q, picks);
+    return list.map(u => ({ id: u.id, handle: u.handle, name: u.name, cover: u.cover, unit: counts.get(u.id), of: of.get(u.id) }));
   });
   const termsIn = (list, text) => {
     if (!list.length || !text) return undefined;
-    const said = new Map();
-    for (const l of String(text).split('\n')) { const r = refOf(l); if (r && !r.mark && r.rest && !said.has(r.handle)) said.set(r.handle, r.rest.slice(0, 60)); }
-    const out = list.filter(t => said.has(t.handle.toLowerCase())).map(t => ({ ...t, value: said.get(t.handle.toLowerCase()) }));
+    const said = new Map(), alone = new Set(), low = h => String(h).toLowerCase();
+    for (const l of String(text).split('\n')) { const r = refOf(l); if (!r || r.mark) continue; if (!r.rest) alone.add(r.handle); else if (!said.has(r.handle)) said.set(r.handle, r.rest.slice(0, 60)); }
+    const out = list.flatMap(({ of, ...t }) => (of ? of.filter(x => alone.has(low(x.handle))).map(x => ({ ...t, handle: x.handle, cover: x.cover || t.cover, value: x.name })) : said.has(low(t.handle)) ? [{ ...t, value: said.get(low(t.handle)) }] : []));
     return out.length ? out : undefined;
   };
 
@@ -586,13 +588,14 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const who = new Map((await mench.entities(q, { id: [...new Set([...states.values(), ...saids.values()].map(x => x.by))] }, `id, handle, name, coalesce(cover, '') AS cover`))
       .map(u => [N(u.id), { handle: u.handle, name: u.name || u.handle, cover: u.cover }]));
     const tagOf = id => id === String(row.id) ? row.hashtag : (stepCards.get(id) || {}).hashtag || '', onOf = id => id === String(row.id) ? t.on : !!(subs.get(id) || {}).on;
-    const terms = await termsList().catch(() => []);
+    const terms = await termsList().catch(() => []), live = new Map();
+    for (const r of k.live && stepIds.length ? await mench.links(q, { with: { p: 'intent_out' }, intent_in: stepIds, entity_out: k.live, entity_type: LISTED, 'p.body': mench.SOME }, `l.intent_in, p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title, (SELECT c.time FROM mench.interactions c WHERE c.id = p.id) AS at`, 'l.id DESC') : []) live.set(String(r.intent_in), [...(live.get(String(r.intent_in)) || []), { hashtag: r.hashtag, title: r.title, at: r.at }]);
     const stepsList = nest.map(x => {
       const c = stepCards.get(x.id), d = x.task ? subs.get(x.id) : null, at = (x.task ? x.id : x.in) + ':' + x.id, l = states.get(at), a = saids.get(at);
       return !c ? null : { hashtag: c.hashtag, title: c.title, depth: x.depth, in: tagOf(x.in), task: x.task || undefined, may: (x.task ? !!(d && d.on) : onOf(x.in)) || undefined,
         state: l ? l.state : 'Pending', by: l ? who.get(l.by) : undefined, at: l ? l.at : undefined, ...(a ? { said: a.said, saidBy: who.get(a.by), saidAt: a.at } : {}),
         due: d && d.due ? d.due : undefined, steps: d ? d.steps : undefined, clock: d && d.tracked && d.tracked.live.length ? { mine: !!d.tracked.mine } : undefined,
-        terms: termsIn(terms, c.text),
+        terms: termsIn(terms, c.text), live: live.get(String(x.id)),
         // its own words, photos and videos, shown in the checklist itself
         text: c.text || '', known: c.known, files: c.files && c.files.length ? c.files : undefined };
     }).filter(Boolean);

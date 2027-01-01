@@ -6,21 +6,24 @@
 
      its words                                  what the commit says of itself, for whoever uses the site, without the lines Git keeps for itself. No sign in them references anything
      @SiteUpdates 2026-12-31 21:43 b4e6e081     that it is an update, when it was made (UTC), and which commit it is
+     @TasksChat @MadeInThisChat                 the chat of Claude that made it, where its last lines name one that stands under @ClaudeChats ("Mench-Chat: TasksChat"). So the page of a chat lists what it made
      @Tasks @ChangedByAnUpdate                  a line for each entity whose files it changed (6287.code.js), the one it changed most first. It brings no context to an AI model that is told of that entity
 
+   What it was made for is a link from there to the update, on the list @WentLiveWith: a step of a task, say, named in its last lines by its number alone ("Mench-Step: 11257699"), since the code is open and a step may not be.
    It is an intent of the AI model its last lines name, as whatever an AI wrote is, or else of the site. Its lines are written by the site, which nobody else can be: so `of`, what the page of an app lists, takes no other
    for an update. GitHub is asked through the connection of whoever runs Mench that reaches the code, and without one as anybody may ask it: the code is open. Once the newest is written, nothing is asked until a server runs another. */
-const mench = require('../interactions'), born = require('../born'), together = require('../together'), code = require('./6287.code'), { TITLE_PLAIN } = require('../publish'), { inert } = /** @type {any} */ (require('./7663199')), { MENTION, INCLUDE } = require('../ids');
-const LINE = require('../named')({ changed: 'ChangedByAnUpdate' }, { marks: true }), MOST = require('../numbers')({ once: 'UpdatesWrittenAtOnce', names: 'AppsAnUpdateNames', shown: 'UpdatesShownOfAnApp' });
-const N = Number, REPO = code.REPO.replace('https://github.com/', ''), APP = 'SiteUpdates';
+const mench = require('../interactions'), born = require('../born'), together = require('../together'), code = require('./6287.code'), { TITLE_PLAIN } = require('../publish'), { inert } = /** @type {any} */ (require('./7663199')), { MENTION, INCLUDE, LISTED_INTENT: LISTED } = require('../ids');
+const LINE = require('../named')({ changed: 'ChangedByAnUpdate', chat: 'MadeInThisChat' }, { marks: true }), MOST = require('../numbers')({ once: 'UpdatesWrittenAtOnce', names: 'AppsAnUpdateNames', shown: 'UpdatesShownOfAnApp' });
+const N = Number, REPO = code.REPO.replace('https://github.com/', ''), APP = 'SiteUpdates', CHATS = 'ClaudeChats', LIVE = 'WentLiveWith';
 
-/** What a commit says of itself: its title, its words, each paragraph on one line, and who its last lines say wrote it. Pure @param {any} message */
+/** What a commit says of itself: its title, its words, each paragraph on one line, and what its last lines say: who wrote it, in which chat, and for what, by number. Pure @param {any} message */
 function read(message) {
-  const lines = String(message || '').replace(/\r/g, '').split('\n').map(l => l.replace(/\s+$/, '')), by = (/^Co-Authored-By:\s*([^<\n]+?)\s*</im.exec(lines.join('\n')) || [])[1] || '';
+  const lines = String(message || '').replace(/\r/g, '').split('\n').map(l => l.replace(/\s+$/, '')), last = (/** @type {RegExp} */ re) => (re.exec(lines.join('\n')) || [])[1] || '';
+  const by = last(/^Co-Authored-By:\s*([^<\n]+?)\s*</im), chat = last(/^Mench-Chat:\s*@?(\w{2,60})\s*$/im), steps = (last(/^Mench-Step:\s*([\d, ]+)$/im).match(/\d{1,15}/g) || []).map(Number);
   while (lines.length && (!lines[lines.length - 1] || /^[A-Z][A-Za-z]*(-[A-Za-z]+)+: \S/.test(lines[lines.length - 1]))) lines.pop();
   const [title = '', ...rest] = lines, out = /** @type {string[]} */ ([]);
-  for (const l of rest) { const last = out[out.length - 1]; if (l && last && !/^\s*([-*•]|\d+[.)])\s/.test(l)) out[out.length - 1] = last + ' ' + l.trim(); else out.push(l); }
-  return { title: title.trim(), words: out.join('\n').trim(), by };
+  for (const l of rest) { const before = out[out.length - 1]; if (l && before && !/^\s*([-*•]|\d+[.)])\s/.test(l)) out[out.length - 1] = before + ' ' + l.trim(); else out.push(l); }
+  return { title: title.trim(), words: out.join('\n').trim(), by, chat, steps };
 }
 /** The entities whose files a commit changed, the one it changed most first. A test, a guide and the tray say nothing of what changed for whoever uses the site. Pure
     @param {{ filename: string, changes?: number }[]} files @param {Map<string, string>} held whose each file of today is */
@@ -52,9 +55,11 @@ module.exports = ({ q, pool, pub, home, bosses, client, models, fetch: ask$ = gl
     return had;
   }
   async function write(/** @type {number} */ app, /** @type {any} */ c) {
-    const { title, words, by } = read(c.commit.message), ids = whose(c.files, held), there = new Set((ids.length ? await mench.entities(q, { id: ids }, 'id') : []).map(r => N(r.id))), hand = await maker(by);
-    const text = [inert(title) || '-', ...(words ? ['', inert(words)] : []), '', '@' + app + ' ' + String(new Date(c.commit.committer.date).toISOString()).slice(0, 16).replace('T', ' ') + ' ' + c.sha.slice(0, 8), ...ids.filter(id => there.has(id)).slice(0, MOST.names).map(id => '@' + id + ' ' + LINE.changed)].join('\n');
-    await together(pool, (/** @type {any} */ run) => pub.writeOne(run, { site: { id: home() }, me: { id: home() }, as: hand || undefined, text }));
+    const { title, words, by, chat, steps } = read(c.commit.message), ids = whose(c.files, held), there = new Set((ids.length ? await mench.entities(q, { id: ids }, 'id') : []).map(r => N(r.id))), hand = await maker(by), at = await born.idsOf(q, [CHATS, LIVE]), live = N(at[LIVE.toLowerCase()]);
+    const [its] = chat && N(at[CHATS.toLowerCase()]) && LINE.id('chat') ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: at[CHATS.toLowerCase()], entity_type: INCLUDE, alone: true, 'u.named': chat }, 'u.id') : [];
+    const text = [inert(title) || '-', ...(words ? ['', inert(words)] : []), '', '@' + app + ' ' + String(new Date(c.commit.committer.date).toISOString()).slice(0, 16).replace('T', ' ') + ' ' + c.sha.slice(0, 8), ...(its ? ['@' + its.id + ' ' + LINE.chat] : []), ...ids.filter(id => there.has(id)).slice(0, MOST.names).map(id => '@' + id + ' ' + LINE.changed)].join('\n');
+    await together(pool, async (/** @type {any} */ run) => { const made = await pub.writeOne(run, { site: { id: home() }, me: { id: home() }, as: hand || undefined, text });
+      if (live && steps.length) await mench.writeAll(run, home(), hand || home(), (await mench.intents(run, { id: steps }, 'id', 'id')).map(p => ({ type: LISTED, entity_out: live, intent_in: N(p.id), intent_out: N(made.id) }))); });
   }
   /** The updates up to `sha`, the commit this server runs, that Mench does not hold yet, each written in its turn, the oldest first. Says how many @param {string} sha */
   async function look(sha) {
