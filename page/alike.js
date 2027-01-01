@@ -30,6 +30,10 @@
   // what a press in it means: 'month' where an arrow moved the one on show, the day that was pressed, or ''
   function calPress(e, p) { const nav = e.target.closest('[data-tcal]'), day = e.target.closest('[data-tday]');
     if (nav) { const d = new Date(p.y, p.m + Number(nav.dataset.tcal), 1); p.y = d.getFullYear(); p.m = d.getMonth(); return 'month'; } return day ? day.dataset.tday : ''; }
+  /* For how long what somebody writes holds (apps/7723776.until.js): until it is changed, up to a day, or until they are asked on a day whether it still does. A choice and, where it takes one, its day; `holdsLine` is the line of it for the words of an intent, out of what a form holds */
+  const holdsPick = id => '<span class="holdsfor"><select class="field" id="' + id + '" name="holds" aria-label="' + Hx('SayHowLongItHolds', "How long it holds") + '"><option value="">' + Hx('SayHoldsUntilItIsChanged', "Holds until it is changed") + '</option>' + ['HoldsUntil', 'CheckAgainOn'].map(h => '<option value="' + h + '">' + esc(W(h)) + '</option>').join('') + '</select><input class="field" type="date" name="holdsday" min="' + dayOf(new Date()) + '" aria-label="' + Hx('SayDay', "Day") + '" hidden></span>';
+  const holdsLine = d => (d.get('holds') && d.get('holdsday') ? '@' + H(d.get('holds')) + ' ' + d.get('holdsday') : '');
+  document.addEventListener('change', e => { const s = e.target.closest('.holdsfor select'); if (!s) return; const day = s.parentElement.querySelector('input'); day.hidden = !s.value; day.required = !!s.value; if (s.value) day.focus(); });
   // a moment, with its time; a day; and a span of days
   const tmStamp = iso => { if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return ''; return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }) + ', ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
   const anyOf = names => new Intl.ListFormat(document.documentElement.lang || undefined, { type: 'disjunction' }).format(names);      // one of these: Ana, Bob or Cara

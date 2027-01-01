@@ -18,6 +18,7 @@ t('those of the site hold everywhere but where they say they do not, one kept to
 });
 t('which of these intents are rules, for a reading that leads to one', async () => { assert.deepStrictEqual([...await rules.among([1, 9])], [[1, { tag: 'NoMoney', says: 'Never promise money.' }]]); assert.strictEqual((await rules.among([])).size, 0); });
 t('a model is told them numbered, and nothing where there are none', () => { assert.strictEqual(Rules.told([{ says: 'Never promise money.' }, { says: 'Never say yes to a pet.' }]), 'Never break one:\n1. Never promise money.\n2. Never say yes to a pet.'); assert.strictEqual(Rules.told([]), ''); });
+t('one whose day is over beats no skill any more', async () => { const all = await rules.of(SPACE), some = Rules({ q, byWhom: async () => [1], born: { idsOf: async () => ({ genierules: RULES }) }, pub: { lookup: async () => new Map(), named: x => x }, past: async () => new Map([[all[0].id, { day: '2026-12-31', asked: false }]]) }); assert.deepStrictEqual(await some.of(SPACE), all.slice(1)); });
 t('a site that does not hold the list yet has none', async () => { const none = Rules({ q, byWhom: async () => [1], born: { idsOf: async () => ({}) }, pub: { lookup: async () => new Map(), named: x => x } }); assert.deepStrictEqual(await none.of(SPACE), []); });
 
 Promise.all(waiting).then(() => console.log('the rules of genie: ' + passed + ' passed'));

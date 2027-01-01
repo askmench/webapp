@@ -15,6 +15,9 @@
 .work .wkphone svg, .work .wkphone > span > i { width: 16px; height: 16px; font-size: 16px; }
 .work[data-phone]:not(:empty) { padding-bottom: 20px; }
 .hint.nmail { padding: 16px 16px 20px; }      /* the foot of the page: which emails they get */
+.work .wkuntil, .work .wkagain { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }      /* does it still hold */
+.work .wkuntil label { color: var(--muted); }
+.work .wkuntil input { width: auto; padding: 5px 10px; }
 .work .wktwo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; margin: 10px 0; }      /* two that cannot both hold, side by side */
 .work .wktwo > div { min-width: 0; border-left: 2px solid var(--line); padding-left: 12px; overflow-wrap: anywhere; }
 .work .wktwo p { margin: 4px 0 8px; color: var(--muted); }

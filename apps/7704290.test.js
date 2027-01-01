@@ -147,7 +147,7 @@ function world({ loop = false, core = false, said = [], offers = false, old = fa
   };
   return { q, intents, made, answers };
 }
-function app({ loop = false, core = false, old = false, said = [], offers = false, crew = false, rules = false, gone = new Map(), runs = true, makers = null, me = ME, choices = { rows: LISTINGS.map(l => ({ ...l, t: 'Listing ' + l.id, parent: l.pid ? 'Listing 9' : '', multi: l.id === 9 || undefined })) } } = {}) {
+function app({ loop = false, core = false, old = false, said = [], offers = false, crew = false, rules = false, gone = new Map(), past = new Map(), runs = true, makers = null, me = ME, choices = { rows: LISTINGS.map(l => ({ ...l, t: 'Listing ' + l.id, parent: l.pid ? 'Listing 9' : '', multi: l.id === 9 || undefined })) } } = {}) {
   const { q, made, answers, intents } = world({ loop, core, said, offers, old, crew, rules }), wrote = [], told = [], pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await q(sql, args) }), release: () => {} }) };
   const pub = { Say, lookup: async () => new Map(), named: body => body, publish: async (pool, q2, o) => { wrote.push(o); return { hashtag: 'NewSkill', id: 900 }; } };
   require('../spaces').stub([{ id: SPACE, handle: 'Superhost', people: { 1: 'admin', 99: 'member' } }]);
@@ -158,7 +158,7 @@ function app({ loop = false, core = false, old = false, said = [], offers = fals
   // what a limited intent opens to: the people placed under the space (the stand-in's members), as the site's own rule would say
   const mayOpen = async (rows, m) => new Set(rows.filter(r => [1, 99].includes(m.id) && r.hashtag !== 'NoteToAnn').map(r => String(r.id)));
   const many = { look: async () => ({ own: new Set(intents.keys()), counts: new Map([[GUESTY, 12]]), n: 12 }), apps: async () => [{ id: GUESTY, handle: 'Guesty', name: 'Guesty' }], part: async x => ({ n: 12, more: true, rows: [{ id: 900, hashtag: 'MakeAList', body: 'Make a list\n\nIt makes one in Guesty.\n@Skill\n@Guesty\n@Changes', apps: [GUESTY], effect: 'changes' }], asked: x }) };
-  const a = make({ q, pool, pub, pms, many, gone: async () => gone, models: async ids => ids.filter(id => id === BOT).map(id => ({ id })), askable: async ids => (ids.includes(BOT) ? ['Claude'] : []), agents: async ids => new Set(ids.filter(id => id === RECRUITER)), bareOf: async body => body.split('\n+#')[0], tell: (id, what) => told.push([id, what.title, what.body, what.to]), page: async () => '/apps?tab=skills&status=suggested', decided: async id => told.push(['the engine', id]), spacesApp, portfolio: { genieChoices: async (m, conns) => conns.includes(CONN) ? choices : { rows: [] } }, born, mayOpen, LIMITS: [ONLY], byWhom: async () => makers || (core || rules ? [1] : []) });
+  const a = make({ q, pool, pub, pms, many, gone: async () => gone, past: async () => past, models: async ids => ids.filter(id => id === BOT).map(id => ({ id })), askable: async ids => (ids.includes(BOT) ? ['Claude'] : []), agents: async ids => new Set(ids.filter(id => id === RECRUITER)), bareOf: async body => body.split('\n+#')[0], tell: (id, what) => told.push([id, what.title, what.body, what.to]), page: async () => '/apps?tab=skills&status=suggested', decided: async id => told.push(['the engine', id]), spacesApp, portfolio: { genieChoices: async (m, conns) => conns.includes(CONN) ? choices : { rows: [] } }, born, mayOpen, LIMITS: [ONLY], byWhom: async () => makers || (core || rules ? [1] : []) });
   return { a, q, wrote, made, told, answers, intents };
 }
 const refused = async (p, re) => { try { await p; } catch (e) { assert.ok(e instanceof Say, 'a Say, not ' + e.message); assert.match(e.message, re); return; } assert.fail('it went through'); };
@@ -207,6 +207,9 @@ t('what Genie answers by for a space: the skills in force, each read, with the p
   assert.deepStrictEqual(list.map(s => s.hashtag), ['S3d19ce333b2a7e', 'LateCheckoutRoom', 'LateCheckout']);
   assert.deepStrictEqual(list.map(s => appliesTo(s.scope, 2)), [true, false, true]);
   assert.strictEqual(list[1].how, 'Never: a guest arrives every day.');
+});
+t('one whose day is over is answered by no more', async () => {
+  const says = async past => { const { a } = app({ past: new Map(past.map(id => [id, { day: '2026-12-31', asked: true }])) }), [p] = await a.spacesOf(ME); return (await a.forSpace(p, LISTINGS)).map(s => s.id); }, all = await says([]); assert.deepStrictEqual([all.includes(101), await says([101])], [true, all.filter(id => id !== 101)]);
 });
 t('one that gives way to another is answered by the words of that one, and once', async () => {
   const says = async gone => { const { a } = app({ gone: new Map(gone) }), [p] = await a.spacesOf(ME); return (await a.forSpace(p, LISTINGS)).map(s => s.name + ': ' + s.how); };

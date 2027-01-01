@@ -318,6 +318,8 @@ Which entity is a field, and what it holds, is said on Mench by where it stands:
 
 `POST /api/intents/field { intent, field, nth, was, and one of value, gone: true, to, on }` changes one line (`change` in `apps/4592.js` says what each is). `GET /api/intents/choices?of=Currency` is what a choice can be.
 
+**Two fields say for how long an intent holds**, `@HoldsUntil` and `@CheckAgainOn`: once their day is over no AI model goes by it (`apps/7723776.until.js`). Any intent takes them.
+
 **A field that is not there yet** is added on the page of the intent: Add a field, under its words, for whoever may change it. It offers the settings of the forms the intent references, and after them what stands under `@FieldsToAdd`, each once, in the order of Mench, and none the intent has. The one that is picked opens in its place as a value that is changed does, and is written on a line of its own behind the last one that gives a field or names a form. `GET /api/intents/lacks?of=Hashtag` is what it can have, and `POST /api/intents/field { intent, field, adds: true, value }` adds one (of a choice, `field` is the one that is chosen).
 
 ## Many at once

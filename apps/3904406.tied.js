@@ -20,7 +20,7 @@ const { LISTED_INTENT: LISTED } = require('../ids'), { made } = require('../memo
 const N = Number, LISTS = { template: 'SentFromTemplate', works: 'WorksOn', first: 'FirstSaidIn', about: 'IsAbout', same: 'SameQuestion', cause: 'CauseOfATask', does: 'DoneByATask', gone: 'GivesWayTo', clash: 'Contradicts' }, BACK = ['first', 'cause', 'does'];      // BACK: what the intent at the other end is told too. That a template has thousands of messages says nothing of it
 
 /* readable(id): SQL, whether that member may read the intent p */
-module.exports = ({ q, born, readable }) => {
+module.exports = ({ q, born, readable, past = async () => new Map() }) => {      // past(): which intents hold no more today (apps/7723776.until.js)
   const lists$ = async () => { const at = await born.idsOf(q, Object.values(LISTS)); return Object.fromEntries(Object.entries(LISTS).map(([k, h]) => [k, N(at[h.toLowerCase()]) || 0])); }, all = k => Object.values(k).filter(Boolean);
   // does `l` tie anything? What was only looked at stands on the list alone, and a complaint nobody had written of before, for that complaint, as what was looked at for somebody does for them
   const ties = k => `(l.intent_out IS NOT NULL OR (l.entity_in IS NOT NULL AND l.entity_out NOT IN (${k.first}, ${k.clash})))`;
@@ -82,13 +82,12 @@ module.exports = ({ q, born, readable }) => {
     const goes = stays === l.intent ? l.at : l.intent; if (!any && (goes === l.intent ? l.by : l.other) !== N(me.id)) throw new pub.Refuse(rights.refused());
     await mench.write(q, site.id, me.id, LISTED, { entity_out: k.gone, intent_in: goes, intent_out: stays, replaces: l.id }); return { ok: true };
   }
-  /** Which intents give way to another: Map(each → the one that holds), to the end where that one gave way itself. Of every reader: who may not read the one that holds is told the other as before */
+  /** Which intents give way to another: Map(each → the one that holds), to the end where that one gave way itself. What gave way to one whose day is over since gives way to it no more (apps/7723776.until.js). Of every reader: who may not read the one that holds is told the other as before */
   async function gone() {
     const k = await lists$(); if (!k.gone) return new Map();
-    return made('which intents give way to another', async () => {
-      const next = new Map((await mench.links(q, { entity_type: LISTED, entity_out: k.gone, intent_in: mench.SOME, intent_out: mench.SOME }, 'l.intent_in, l.intent_out', 'l.id')).map(l => [N(l.intent_in), N(l.intent_out)])), end = id => { const met = new Set(); while (next.has(id) && !met.has(id)) { met.add(id); id = next.get(id); } return id; };
-      return new Map([...next.keys()].map(id => [id, end(id)]).filter(([from, to]) => from !== to));
-    }, { names: m => [k.gone, ...m.keys(), ...m.values()] });
+    const next = await made('which intents give way to another', async () => new Map((await mench.links(q, { entity_type: LISTED, entity_out: k.gone, intent_in: mench.SOME, intent_out: mench.SOME }, 'l.intent_in, l.intent_out', 'l.id')).map(l => [N(l.intent_in), N(l.intent_out)])), { names: m => [k.gone, ...m.keys(), ...m.values()] }); if (!next.size) return next;
+    const over = await past(), end = from => { const met = new Set([from]); let id = from, last = from; while (next.has(id)) { id = next.get(id); if (met.has(id)) return over.has(id) ? from : id; met.add(id); if (!over.has(id)) last = id; } return last; };      // (two that give way to one another both hold)
+    return new Map([...next.keys()].map(id => [id, end(id)]).filter(([from, to]) => from !== to));
   }
   /** Which of these intents give way, and to which, as this member may read it: Map(each → { tag, title }) @param {any} me @param {number[]} ids */
   async function ways(me, ids) {

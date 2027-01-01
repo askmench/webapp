@@ -31,8 +31,8 @@ async function near(all, some, most, not = () => false) {
   return out;
 }
 
-/* ai: asks an AI model, and says which entities are AI models (modelsAmong); can(id, action): whether that member was given an action; gone(): what gives way already (apps/3904406.tied.js); home(): the site itself; readable(id): SQL, whether that member may read the intent p */
-module.exports = ({ q, pool, born, ai, can, gone, home, readable, stopping = () => false, now = Date.now, log = () => {} }) => {
+/* ai: asks an AI model, and says which entities are AI models (modelsAmong); can(id, action): whether that member was given an action; gone(): what gives way already (apps/3904406.tied.js); past(): what holds no more, by what it says itself (apps/7723776.until.js); home(): the site itself; readable(id): SQL, whether that member may read the intent p */
+module.exports = ({ q, pool, born, ai, can, gone, past = async () => new Map(), home, readable, stopping = () => false, now = Date.now, log = () => {} }) => {
   const { begin, over, each, ask, note } = asking({ q, pool, ai, stopping, now, log }); let busy = false;      // (one run at a time)
   const idsOf = async () => { const at = await born.idsOf(q, ['WhichOneHolds', 'Contradicts', 'Loops', 'todo', 'Decision', 'Reads', 'Changes', 'Deletes']), id = h => N(at[h.toLowerCase()]) || 0; return { its: id('WhichOneHolds'), list: id('Contradicts'), app: id('Loops'), decided: id('Decision'), away: [id('todo'), id('Loops')].filter(Boolean), does: ['Reads', 'Changes', 'Deletes'].map(id).filter(Boolean) }; };
   const plain = l => `${l}.entity_type = ${MENTION} AND ${l}.entity_out IS NULL AND ${l}.intent_out IS NULL`, leads = l => `${l}.entity_in IS NULL AND ${l}.entity_out IS NULL`, says = (id, on) => `EXISTS (SELECT 1 FROM mench.active_links d WHERE d.intent_in = ${id} AND d.entity_in = ${on} AND ${plain('d')})`;
@@ -46,7 +46,7 @@ module.exports = ({ q, pool, born, ai, can, gone, home, readable, stopping = () 
       FROM mench.active_intents p JOIN mench.interactions v ON v.id = p.version WHERE p.entity_creator = ANY($1::bigint[]) AND p.version >= $2 AND p.body IS NOT NULL AND ${readable(me.id)} AND NOT EXISTS (SELECT 1 FROM t WHERE t.id = p.id)
         AND NOT ${says('p.id', 'ANY($5::bigint[])')}
         AND CASE WHEN ${says('p.id', '$6')} THEN NOT EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_out = p.id AND r.intent_in > p.id AND r.entity_type = ANY($4::bigint[] || ${NEXT}::bigint) AND ${leads('r')} AND ${says('r.intent_in', '$6')}) ELSE NOT EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_in = p.id AND r.intent_out IS NOT NULL AND r.entity_type = ANY($4::bigint[]) AND ${leads('r')}) END ORDER BY p.version`, [by, N(from.id), k.away, ANSWERS, k.does, k.decided]);
-    const models = new Set((await ai.modelsAmong([...new Set(rows.flatMap(r => (r.answered || []).map(N)))])).map(m => N(m.id))), less = await gone(), some = rows.filter(r => !(r.answered || []).some(id => models.has(N(id))) && !less.has(N(r.id)) && !needed(N(r.id))), names = some.length ? await pub.lookup(q, some.map(r => r.body), []) : null;
+    const models = new Set((await ai.modelsAmong([...new Set(rows.flatMap(r => (r.answered || []).map(N)))])).map(m => N(m.id))), less = new Map([...await gone(), ...await past()]), some = rows.filter(r => !(r.answered || []).some(id => models.has(N(id))) && !less.has(N(r.id)) && !needed(N(r.id))), names = some.length ? await pub.lookup(q, some.map(r => r.body), []) : null;
     return some.map(r => { const body = pub.named(r.body, names), text = W.plain(body, HOW.whole); return { id: N(r.id), tag: r.hashtag, at: N(r.version), time: r.time, title: W.titleOf(body), text, keys: new Set([...keysOf(text), ...[...String(r.body).matchAll(/@(\d+)(?!\d)/g)].map(m => '@' + m[1])]) }; }).filter(x => W.letters(x.text) >= LETTERS);
   }
   /** What the list says for this member: { seen: Map(intent → { id, at }), open: [{ id, intent, at }], both: [{ id, intent, at }] } */

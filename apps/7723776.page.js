@@ -81,7 +81,7 @@
     const u = d.entity; if (!d.signedIn || d.told.machine) return '';
     const space = u.space ? '<option value=";@' + esc(u.handle) + '">' + esc(u.name) + '</option>' : '';
     return '<form class="ctxadd" data-ctxremember novalidate><label for="ctxrem">' + Hx('SayRememberThat', "Remember that") + '</label><input class="field" id="ctxrem" name="text" maxlength="' + longest('CharactersInALineAnAppAdds') + '" autocomplete="off" placeholder="' + (u.you ? Hx('SayIWantShortAnswersInPlainWords3xkv', "I want short answers, in plain words") : Hx('SayWhatAnAIModelShouldKnowOf86em', "What {an AI model} should know of {}", esc(u.name))) + '">'
-      + '<select class="field" name="who" aria-label="' + esc(W('WhoCanReadIt')) + '">' + space + '<option value=";@' + esc(ME.handle) + '">' + esc(menuSay('WhoCanReadIt', '1')) + '</option><option value="">' + esc(menuSay('WhoCanReadIt', '0')) + '</option></select>'
+      + '<select class="field" name="who" aria-label="' + esc(W('WhoCanReadIt')) + '">' + space + '<option value=";@' + esc(ME.handle) + '">' + esc(menuSay('WhoCanReadIt', '1')) + '</option><option value="">' + esc(menuSay('WhoCanReadIt', '0')) + '</option></select>' + holdsPick('ctxholds')
       + '<button class="btn">' + Hx('SayRemember', "Remember") + '</button></form>';
   }
   const ctxMore = d => { const u = d.entity; if (!d.signedIn || d.told.machine) return '';
@@ -97,13 +97,16 @@
       + (rows.length ? '<ul class="ctxl">' + rows.map(r => ctxRow(r, ctx.opting)).join('') + '</ul>' : '<p class="hint">' + Hx('SayNoneOfItsIntentsWouldBeTold6m93', "None of its {intents} would be told.") + '</p>')
       + (d.here < d.count && !ctx.all ? '<p class="hint">' + Hx('SayWhereThereIsNotRoomForAllOfThemThoseThatShar7j9u', "Where there is not room for all of them, those that share words with the question are told first, then the newest.") + ' <button type="button" class="linkish" data-ctxall2>' + Hx('SayShowAll3ddl', "Show all {}", n(d.count)) + '</button></p>' : '') + '</section>';
   }
+  // those of it that say themselves that they hold no more (apps/7723776.until.js): told to no AI model, and named here so that nobody wonders where they are
+  const ctxPast = d => !(d.past || []).length ? '' : '<details class="ctxpast"><summary>' + (d.past.length === 1 ? Hx('Say1HoldsNoMoreAndNoAIModelIsToldIt90n2', "1 holds no more, and no {AI model} is told it") : Hx('SayHoldNoMoreAndNoAIModelIsToldThem49mb', "{} hold no more, and no {AI model} is told them", n(d.past.length))) + '</summary><ul class="ctxl">' + d.past.map(r => '<li class="ctxr"><span class="ctxt"><a href="/' + encodeURIComponent(r.intent) + '">' + esc(r.title) + '</a><small class="dim">'
+    + (r.asked ? Hx('SayToBeCheckedSince0itz', "to be checked since {}", esc(prDay(r.day))) : Hx('SayHeldUntil4xu1', "held until {}", esc(prDay(r.day)))) + '</small></span></li>').join('') + '</ul></details>';
   // what goes with every question of the member's own
   const ctxEvery = d => !d.every ? '' : '<section class="ctxevery"><h2 class="sec"><span>' + Hx('SayGoesWithEveryQuestionOfYours', "Goes with every question of yours") + '</span><b>' + Hx('SayAboutTokens8r9c', "about {} tokens", ctxTokens(d.every.tokens || 0)) + '</b></h2>'
     + (d.every.intents.length ? '<ul class="ctxl">' + d.every.intents.map(r => ctxRow(r, ctx.opting)).join('') + '</ul>' : '<p class="hint">' + Hx('SayYourNameAndWhatYourProfileSaysOfYouAnIntentO0pcm', "Your name and what your {profile} says of you. {An intent} of yours with your {handle} on a line of its own goes with it: add the first above.") + '</p>') + '</section>';
   function ctxEntity(d) {
     const u = d.entity, seen = new Set(((d.every || {}).intents || []).map(r => r.intent)), rest = d.every ? { ...d, intents: d.intents.filter(r => !seen.has(r.intent)), count: Math.max(0, d.count - seen.size), here: Math.max(0, d.here - d.intents.filter(r => seen.has(r.intent)).length) } : d;
     const guides = !d.guides ? '' : '<section class="ctxgu"><h2 class="sec"><span>' + Hx('SayWhatGuidesAIHere0ke6', "What guides AI here") + '</span></h2><p class="hint">' + Hx('SayEveryAIModelAndEveryAgentGoesByTheseWhereIsC0x92', "Every {AI model} and every {agent} goes by these where {} is concerned.", '<b>' + esc(u.name) + '</b>') + '</p>' + guTree(d.guides, { of: { handle: u.handle, name: u.name, space: u.space || undefined }, names: d.suggest.filter(x => x.space).map(x => [x.handle, x.name]) }) + '</section>';
-    return ctxAdd(d) + guides + ctxEvery(d) + ctxTold(d, u.you ? Hx('SayToldWhenAnIntentReferencesYou', "Told when {an intent} references you") : Hx('SayToldWhenAnIntentReferences3jpj', "Told when {an intent} references {}", esc(u.name))) + ctxIntents(rest) + ctxMore(d) + ctxOptimize(d);
+    return ctxAdd(d) + guides + ctxEvery(d) + ctxTold(d, u.you ? Hx('SayToldWhenAnIntentReferencesYou', "Told when {an intent} references you") : Hx('SayToldWhenAnIntentReferences3jpj', "Told when {an intent} references {}", esc(u.name))) + ctxIntents(rest) + ctxPast(d) + ctxMore(d) + ctxOptimize(d);
   }
   // of an answer: what its model read through the connections of whoever asked, each kept as an intent only they read
   const ctxRead = (w, tag) => !(w.read || []).length ? '' : '<h3 class="ctxsh">' + icon('plug') + ' ' + Hx('SayReadInYourAppsAndKeptToYou008o', "Read in your apps, and kept to you") + '</h3><ul class="ctxl">' + w.read.map(r => '<li class="ctxr"><span class="ctxt"><a href="/' + encodeURIComponent(r.intent) + '">' + esc(r.title) + '</a><small class="dim">'
@@ -159,7 +162,8 @@
     // remembered: one intent, as if it were typed in the writing window, so that its readers and its references are what they are anywhere
     const words = String(f.elements.text.value || '').trim(), who = f.elements.who.value, u = (ctx.data || {}).entity, b = f.querySelector('button'); if (!u || !words || b.disabled) return f.elements.text.focus();
     b.disabled = true;
-    const r = await post('/api/intents', { text: words + '\n' + [who === ';@' + u.handle && u.space ? '' : '@' + u.handle, who].filter(Boolean).join('\n') }).catch(e2 => ({ ok: false, error: e2.message })); b.disabled = false;
+    const ends = holdsLine(new FormData(f)); if (f.elements.holds.value && !ends) { b.disabled = false; return f.elements.holdsday.focus(); }
+    const r = await post('/api/intents', { text: words + '\n' + [who === ';@' + u.handle && u.space ? '' : '@' + u.handle, ends, who].filter(Boolean).join('\n') }).catch(e2 => ({ ok: false, error: e2.message })); b.disabled = false;
     if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     ctx.rem = ''; f.elements.text.value = ''; toast(Tx('SayRemembered', "Remembered"), '/' + r.hashtag, '#' + r.hashtag); return ctxAgain();
   });

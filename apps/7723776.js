@@ -63,7 +63,7 @@ function versionOf(raw, had) {
 // In SQL, whether an intent is what a model read through a connection: it references @PMSActions so (apps/5699954.js). `at`: which argument is that entity
 const READ = (id, at) => `EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = ${id} AND x.entity_in = $${at} AND ${ACTS.at('x.value', 'read')} AND x.entity_out IS NULL AND x.intent_out IS NULL)`;
 
-module.exports = ({ pool, q, pub, ai, context, guides = null, manage, under, readers, theirSpaces = async _me => [], app = null, log = () => {} }) => {
+module.exports = ({ pool, q, pub, ai, context, past = async () => new Map(), guides = null, manage, under, readers, theirSpaces = async _me => [], app = null, log = () => {} }) => {
   const { Say } = pub, limited = async (/** @type {number[]} */ ids) => new Set([...await readers.limitsOf(ids)].filter(([, l]) => l).map(([id]) => String(id)));
   // the words of intents as a reader is told them. `only`: of what is kept to a few, no more than what is kept to these (what a member lets an AI app be told, apps/7694841.js)
   const readAs = async (/** @type {any[]} */ rows, /** @type {any} */ me, /** @type {number[] | null} */ only = null) => { const told = await app.reads(rows, me); if (!only) return told; for (const [id, l] of await readers.limitsOf(rows.map(r => N(r.id)))) if (l && !l.split(' ').map((/** @type {string} */ x) => N(x.split(':')[1])).filter(Boolean).every((/** @type {number} */ x) => only.includes(x))) told.delete(String(id)); return told; };
@@ -119,7 +119,13 @@ module.exports = ({ pool, q, pub, ai, context, guides = null, manage, under, rea
     out.intents = await rowsOf(read, member); out.count = read.n; out.within = read.within || undefined; out.here = read.tops.length - (read.kept || 0);
     if (every) out.every = { ...sized(every), intents: await rowsOf(every, member), count: every.n };      // what goes with every question of theirs
     if (can) out.can = can;
+    if (!machine) out.past = await overOf(u.id, member);
     return out;
+  }
+  /* The intents that reference an entity and say themselves that they hold no more (apps/7723776.until.js), as far as this member, or a visitor, may read them: [{ intent, title, day: the last it held, asked: its writer has not said yet whether it still does }], the newest first */
+  async function overOf(id, me) {
+    const ended = await past(), ids = ended.size ? (await mench.links(q, { entity_in: id, intent_in: [...ended.keys()], entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT l.intent_in AS id')).map(r => N(r.id)) : []; if (!ids.length) return undefined;
+    const may = [...await readers.tells(me ? ALONE(me) : EVERYONE, ids)].map(N), rows = may.length ? await pub.titled(q, await mench.intents(q, { id: may }, `p.id, p.hashtag, ${pub.TITLE_PLAIN('p.body')} AS title`, 'p.id DESC')) : []; return rows.length ? rows.map(r => ({ intent: r.hashtag, title: r.title || '#' + r.hashtag, ...ended.get(N(r.id)) })) : undefined;
   }
   // what a member may do with Optimize Context: what can be asked, and who would write
   async function choices(k, me) { const [options, list, d] = await Promise.all([optionsOf(k), ai.modelChoices(me).catch(() => []), ai.resolveModel(me, '').catch(() => null)]); return { options, choices: list, connected: !!d, dflt: d ? { handle: d.handle, name: d.name } : null }; }

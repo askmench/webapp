@@ -12,9 +12,11 @@
 .ctxhead { display: flex; gap: 12px; align-items: flex-start; margin: 12px 0 16px; }
 .ctxhead > svg, .ctxhead > i, .ctxhead > img { flex: none; width: 40px; height: 40px; font-size: 32px; border-radius: 50%; }
 .ctxhead p { margin: 4px 0 0; overflow-wrap: anywhere; }
-.ctxadd { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 210px) auto; align-items: center; gap: 6px 8px; }
+.ctxadd { display: grid; grid-template-columns: minmax(0, 210px) minmax(0, 1fr) auto; align-items: center; gap: 6px 8px; }
 .ctxadd label { grid-column: 1 / -1; font-weight: 600; font-size: 14px; }
 .ctxadd .field { width: 100%; }
+.ctxadd > input { grid-column: 1 / -1; }      /* what is remembered; under it who reads it, and for how long it holds */
+.ctxpast summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 .ctxsum { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; }
 .ctxdo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: 14px; }
 .ctxsum .ctxdo { margin-left: auto; }
@@ -46,7 +48,7 @@
 @media (max-width: 690px) {
   .ctxab { grid-template-columns: minmax(0, 1fr); }      /* on a phone the new version goes under the old */
   .ctxfind .field, .ctxtry .field, .ctxadd .field { font-size: 16px; }
-  .ctxadd { grid-template-columns: minmax(0, 1fr) auto; } .ctxadd input { grid-column: 1 / -1; }
+  .ctxadd { grid-template-columns: minmax(0, 1fr); } .ctxadd .btn { justify-self: end; }
   .ctxhd .ctxtry { flex: 1 1 100%; } .ctxsum .ctxdo, .ctxgo .btn:last-child { margin-left: 0; }
 }
 /* What guides an AI model (apps/7723776.page.guides.js): the four, each with its lines, and under a skill what it leads to */

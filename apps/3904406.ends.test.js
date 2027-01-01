@@ -11,6 +11,9 @@ let passed = 0; const test = async (name, fn) => { try { await fn(); passed++; }
   await test('it ends at the amount its writer set, and never for one they did not', () => {
     assert.strictEqual(Ends.why({ most: 5, spent: 4.99 }), ''); assert.strictEqual(Ends.why({ most: 5, spent: 5.004 }), 'it ended: it has cost 5.00 US dollars, the most its writer set'); assert.strictEqual(Ends.why({ most: 0, spent: 900 }), '');
   });
+  await test('the last day it holds is its last, whatever else stands there; and so is the day it was to be checked, until its writer says', () => {
+    assert.strictEqual(Ends.why({ over: { day: '2027-03-01', asked: false }, most: 5, spent: 9 }), 'it ended: 2027-03-01 was the last day it held'); assert.strictEqual(Ends.why({ over: { day: '2027-03-01', asked: true } }), 'it ended: it was to be checked on 2027-03-01, and its writer has not said whether it still holds');
+  });
   if (process.env.MENCH_TEST_PG) {
     const { Pool } = require('pg'), pool = new Pool({ connectionString: process.env.MENCH_TEST_PG, max: 2, options: '-c mench.bulk=on' }), q = async (sql, args) => (await pool.query(sql, args)).rows, born = require('../born'), mench = require('../interactions'), ID = require('../ids'); class Say extends Error {}
     try {

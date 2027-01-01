@@ -161,7 +161,7 @@ const appliesTo = (scope, listingId) => !!scope && (scope.every || scope.ids.inc
 
 /* ---------- Mench ---------- */
 // (`tell`: somebody's phone is told. `decided`: what the engine itself works by changed. `models`: which of these entities are AI models. `askable`: which of them are asked by an intent that names them, their handles. `agents`: which of them are agents, a Set. `bareOf`: the words of an answer of one, without what the site says of it, such as who asked and what it took. `over`: which app each that is a tab of another is a tab of)
-module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMITS = [], byWhom, wants = async () => [], facts = async () => new Set(), tell = () => {}, decided = async () => {}, page = async () => '', models = async () => [], askable = async () => [], agents = async () => new Set(), bareOf = async body => body, over = async () => new Map(), worksOn = async () => null, gone = async () => new Map(), many = null, log = () => {}, now = () => Date.now() }) => {
+module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMITS = [], byWhom, wants = async () => [], facts = async () => new Set(), tell = () => {}, decided = async () => {}, page = async () => '', models = async () => [], askable = async () => [], agents = async () => new Set(), bareOf = async body => body, over = async () => new Map(), worksOn = async () => null, gone = async () => new Map(), past = async () => new Map(), many = null, log = () => {}, now = () => Date.now() }) => {
   const Say = pub.Say;
   many = many || require('./7704290.many')({ q, pub, kinds: async () => (await kinds()).ids, spaces: async () => [...(await spaces.now()).byId.keys()], makers: async () => (await byWhom()).map(N), over, worksOn, LIMITS, now, log });      // the skills of the apps
   // the entities a skill references: { ids: [@Skill, @Skills], own: { id, handle, name, cover } (the app's: what a new skill references) }
@@ -270,8 +270,8 @@ module.exports = ({ q, pool, pub, pms, spacesApp, portfolio, born, mayOpen, LIMI
      counts. */
   async function forSpace(p, listings, every = null) {
     const K = await kinds();
-    // one that gives way to another (apps/3904406.tied.js, gone) is answered by the words of that one: once, where that is a skill in force here as well
-    const less = await gone(), held = (every || await all()).filter(s => !inForce(s, p) && !inHouse(s, K)), rows = held.filter(s => !held.some(o => o.id === less.get(s.id))), words = await wordsOf(rows), others = [...new Set(rows.map(s => less.get(s.id)).filter(Boolean))];
+    // one that gives way to another (apps/3904406.tied.js, gone) is answered by the words of that one: once, where that is a skill in force here as well. One whose day is over is answered by no more (apps/7723776.until.js, past)
+    const less = await gone(), over = await past(), held = (every || await all()).filter(s => !inForce(s, p) && !inHouse(s, K) && !over.has(s.id)), rows = held.filter(s => !held.some(o => o.id === less.get(s.id))), words = await wordsOf(rows), others = [...new Set(rows.map(s => less.get(s.id)).filter(Boolean))];
     if (others.length) { const its = await wordsOf((await mench.intents(q, { id: others, body: mench.SOME }, 'p.id, p.body', 'p.id DESC')).map(r => ({ id: N(r.id), body: String(r.body) }))); for (const s of rows) if (its.has(less.get(s.id))) words.set(s.id, its.get(less.get(s.id))); }
     return rows.map(s => ({ ...s, ...parse(words.get(s.id)), scope: scopeOf(s.listings, listings) }));
   }

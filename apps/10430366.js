@@ -10,7 +10,7 @@
      the asker's    their own: for whatever they ask, or for what is asked of whatever it names
    What anybody else wrote is what they say, and holds for nobody but them, and for whoever took it on (apps/7704290.taken.js): then it holds for them as their own, and for a project as the project's. So no stranger leads somebody else's AI model by a rule.
 
-   One that gives way to another intent, as whoever may decide that said (apps/3904406.tied.js, gone), is told by the words of that one, for whom and what it holds itself.
+   One that gives way to another intent, as whoever may decide that said (apps/3904406.tied.js, gone), is told by the words of that one, for whom and what it holds itself. One that says until when it holds is told no more once that day is over (apps/7723776.until.js).
 
    An answer is told them above everything else it is told, those from above first (apps/7723776.context.js), and only what everybody who reads the answer may read, but for the asker's own. One that is long, or many, is cut at what Mench says (MOST). */
 'use strict';
@@ -40,7 +40,7 @@ const told = rules => (rules.length ? skill('KeepTheRulesThatAlwaysHold', { rule
 // a rule in one piece: its first line, and under it what more it says
 const saysOf = x => { const more = [x.when, x.how].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(), t = x.name + (more ? (/[.!?:]$/.test(x.name) ? ' ' : ': ') + more : ''); return t.length > MOST.each ? t.slice(0, MOST.each).replace(/\s+\S*$/, '') + ' …' : t; };
 
-module.exports = ({ q, pub, born, ours = async () => [], tells = async () => new Set(), taken = async () => [], gone = async () => new Map() }) => {      // gone(): which intents give way, and to which; ours: whoever runs Mench, and the site itself; tells(them, ids): which of these everybody who reads the answer may read (readers.js); taken(who): what these people and projects took on (apps/7704290.taken.js)
+module.exports = ({ q, pub, born, ours = async () => [], tells = async () => new Set(), taken = async () => [], gone = async () => new Map(), past = async () => new Map() }) => {      // gone(): which intents give way, and to which; past(): which hold no more today (apps/7723776.until.js); ours: whoever runs Mench, and the site itself; tells(them, ids): which of these everybody who reads the answer may read (readers.js); taken(who): what these people and projects took on (apps/7704290.taken.js)
   const at$ = () => made('the entity of the rules', async () => { const ids = await born.idsOf(q, [BORN, HOME]); return { rules: N(ids[BORN.toLowerCase()]) || 0, home: N(ids[HOME.toLowerCase()]) || 0 }; });
   // the intents that reference one of these by itself, on a line of its own, in the order they were written: [{ id, version, tag, creator, says, name, more, about, kept, kind }]
   async function of$(kinds) {
@@ -68,7 +68,7 @@ module.exports = ({ q, pub, born, ours = async () => [], tells = async () => new
        of          the entities the question is of: [ids], the projects it is asked in among them
        only        those alone that are for this entity, for what is told of it by itself */
   async function of({ me = null, them = { open: true }, agent = null, of: names = [], only = 0 }) {
-    const every = await all(); if (!every.length) return [];
+    const over = await past(), every = (await all()).filter(r => !over.has(r.id)); if (!every.length) return [];
     const { home } = await at$(), p = await spaces.now(), stand = me ? spaces.stand(p, N(me.id)) : { opens: new Set(), runs: new Set() }, isSpace = id => p.byId.has(id), asked = new Set(names.map(N).filter(isSpace).flatMap(id => [id, ...spaces.above(p, id)])), theirs = [...new Set([me ? N(me.id) : 0, ...[...asked].filter(id => stand.opens.has(id))])].filter(Boolean);
     const took = new Map(); for (const x of theirs.length ? await taken(theirs) : []) if (x.stands) took.set(x.id, [...(took.get(x.id) || []), x.who]);
     const rows = every.map(r => (took.has(r.id) ? { ...r, took: took.get(r.id) } : r)).filter(r => !only || r.about.includes(N(only)) || r.kept.includes(N(only)) || (r.took || []).includes(N(only))); if (!rows.length) return [];

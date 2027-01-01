@@ -198,7 +198,7 @@ module.exports = ({ q, pub, made, idsOf, source, write, again, runs, leads, limi
   /** One line of an intent changed. body: { intent, field, nth, was } name the line: the intent's hashtag, the handle its line opens with, which of the lines of that field it is, and what it said. And one of
         value: '2027-01-05'     what it says from now on
         gone: true              the line is taken out; what comes back says where it stood (`at`)
-        to: 'USDollars'         another choice of the same setting in its place
+        to: 'USDollars'         another choice of the same setting in its place; with a `value`, another field that holds the same kind of it
         on: 12                  a line that was taken out, back where it stood
       Or { intent, field, adds: true, value }: a field the intent does not have yet, with its value; of a choice, `field` is the one that is chosen
       @param {any} site @param {any} me @param {any} body */
@@ -226,7 +226,10 @@ module.exports = ({ q, pub, made, idsOf, source, write, again, runs, leads, limi
       if (line.names) throw new Say(Sx('SayItsLineNamesMoreThanChangeItInTheEditor5t32', "Its line names more than @{}. Change it in the {Editor}", u.handle));
       at = line.line;
       if (body.gone === true) text = without(rows, at);
-      else if (body.to !== undefined) {
+      else if (body.to !== undefined && body.value !== undefined) {
+        const to = await entity(body.to), g = to && to.f, bare = ['one', 'on'], got = to && g && g.kind === f.kind && !bare.includes(f.kind) ? fits(g, body.value, to.name) : { no: Sx('SayNothingWasChanged', "Nothing was changed"), value: '' }; if (!to || got.no || !got.value) throw new Say(got.no || Sx('SayNothingWasChanged', "Nothing was changed"));
+        only.push(to.id); rows[at] = '@' + to.handle + ' ' + got.value; text = rows.join('\n');
+      } else if (body.to !== undefined) {
         const to = await entity(body.to), g = to && to.f; if (!to || !g || f.kind !== 'one' || g.kind !== 'one' || g.of !== f.of) throw new Say(Sx('SayNothingWasChanged', "Nothing was changed"));
         if (to.id === u.id) return { ok: true, interactions: 0, ...(await again(s.id)) };
         only.push(to.id); rows[at] = '@' + to.handle; text = rows.join('\n');

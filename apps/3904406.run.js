@@ -16,10 +16,10 @@ const toldOf = engine.reads({ SayWhatHappenedToALoop: { needs: 'what, at', may: 
 const LOOPS = require('../numbers')({ fresh: 'DaysAnAccountIsNew', most: 'LoopsOfAMember', wait: ['HoursALoopWaitsForAnAnswer', 3600000], emails: 'EmailsOfOneRun', page: 'RunsOnAPage', told: 'CharactersFoundByAnAction' });
 module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat, bodiesFor, bodyFor, checkout, follows,
   acts, can, claims, core, documents, emoji, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords,
-  payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, tell = async () => 0, pace, unassign, payouts, disputes, writeTo, ours = () => null, lawCheck = null, lawSecond = null, ties = null, clashes = null, photoLines = null, steps = async () => new Map(), goals = async () => [], readers = null, who = async () => [], spent = () => '', day = null }) => {
+  payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, tell = async () => 0, pace, unassign, payouts, disputes, writeTo, ours = () => null, lawCheck = null, lawSecond = null, ties = null, clashes = null, photoLines = null, steps = async () => new Map(), goals = async () => [], readers = null, who = async () => [], spent = () => '', past = async () => new Map(), day = null }) => {
   const codeCheck = require('./3904406.codecheck')({ q, ai, acts, pms, documents });
   // when one ends by itself (apps/3904406.ends.js)
-  const ends = require('./3904406.ends')({ q, born, under: steps, goals, Say: pub.Say, spent: intent => ai.paidFor(intent),
+  const ends = require('./3904406.ends')({ q, born, under: steps, goals, past, Say: pub.Say, spent: intent => ai.paidFor(intent),
     titles: async ids => { const rows = await mench.intents(q, { id: ids }, 'id, hashtag, body'), names = await lookup(rows.map(r => String(r.body || '').split('\n')[0])); return new Map(rows.map(r => [Number(r.id), { tag: r.hashtag, title: parse(named(String(r.body || '').split('\n')[0], names)).name }])); } });
   const theDay = day && require('./3904406.day')({ ...day, writeTo, log: line => console.log(line) });      // the email of somebody's day
   const loopSpec = value => cron.parse(String(value || '').trim().split(/\s+/).slice(0, 5).join(' '));

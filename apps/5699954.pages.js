@@ -37,9 +37,10 @@ const cell = c => (!c ? '' : c.t !== undefined ? c.t + (c.d ? ' ' + c.d : '') : 
    about(me, ids)               what links say is about these entities: Map(id → [{ tag, title }])
    before(me, hashtag)          the conversation that intent goes on from, from its first intent to the one it answers, as one text. '' where it answers none
    ways(me, ids)                which of these intents give way to another, and to which: Map(id → { tag, title })
+   past()                       which intents hold no more, by what they say themselves: Map(id → { day: the last they held })
    skills(me, site, { words, app })   some skills: [{ tag, name, about, app }]
    agents(me)                   the agents this member may ask: { groups: [{ handle, name }], list: [{ handle, name, about, group }] } */
-module.exports = ({ page, entity, intent, about = async () => new Map(), before = async () => '', ways = async () => new Map(), skills, agents = async () => ({ groups: [], list: [] }), sleep = ms => new Promise(r => setTimeout(r, ms)) }) => {
+module.exports = ({ page, entity, intent, about = async () => new Map(), before = async () => '', ways = async () => new Map(), past = async () => new Map(), skills, agents = async () => ({ groups: [], list: [] }), sleep = ms => new Promise(r => setTimeout(r, ms)) }) => {
   // what a page says, waited for where what the connections brought in is being read for the first time
   async function read(me, site, path, args = {}, { none = false } = {}) {      // none: a page that says there is nothing there for them is answered as it is
     for (let i = 0; ; i++) {
@@ -142,8 +143,8 @@ module.exports = ({ page, entity, intent, about = async () => new Map(), before 
     // of no app: any answer may use them
     { key: 'search', is: 'FindSomethingOnMench', takes: ['words'], run: async ({ me, site }, g) => {
       if (!words(g.words).length) refuse(Sx('SaySayWhatToLookFor', "Say what to look for")); const d = await read(me, site, 'search', { q: String(g.words).slice(0, 200), full: '1' });
-      const near = (d.entities || []).slice(0, 15), held = await about(me, near.slice(0, 5).map(u => N(u.id)).filter(Boolean)), some$ = (d.intents || []).slice(0, 20), less = await ways(me, some$.map(p => N(p.id)).filter(Boolean)), way = p => { const x = less.get(N(p.id)); return x && '#' + x.tag + ' ' + told(clean(short(x.title, 120))); };      // (what says nothing of an entity and is about it all the same: apps/3904406.tied.js)
-      return bare({ entities: near.map(u => bare({ entity: '@' + u.handle, name: u.name, about: short(u.bio, 160), intents_about_it: (held.get(N(u.id)) || []).map(p => '#' + p.tag + ' ' + told(clean(short(p.title, 120)))) })), intents: some$.map(p => bare({ intent: '#' + p.hashtag, holds_no_more_go_by: way(p), title: (p.limited ? told : clean)(short(p.title, 160)), says: (p.limited ? told : clean)(short(p.text, 200)), by: p.author && p.author.name })) });
+      const near = (d.entities || []).slice(0, 15), held = await about(me, near.slice(0, 5).map(u => N(u.id)).filter(Boolean)), some$ = (d.intents || []).slice(0, 20), over = await past(), less = await ways(me, some$.map(p => N(p.id)).filter(Boolean)), way = p => { const x = less.get(N(p.id)); return x && '#' + x.tag + ' ' + told(clean(short(x.title, 120))); };      // (what says nothing of an entity and is about it all the same: apps/3904406.tied.js)
+      return bare({ entities: near.map(u => bare({ entity: '@' + u.handle, name: u.name, about: short(u.bio, 160), intents_about_it: (held.get(N(u.id)) || []).map(p => '#' + p.tag + ' ' + told(clean(short(p.title, 120)))) })), intents: some$.map(p => bare({ intent: '#' + p.hashtag, holds_no_more_go_by: way(p), held_until_and_holds_no_more: (over.get(N(p.id)) || {}).day, title: (p.limited ? told : clean)(short(p.title, 160)), says: (p.limited ? told : clean)(short(p.text, 200)), by: p.author && p.author.name })) });
     } },
     { key: 'read', is: 'ReadAnIntentOrAnEntityWhole', takes: ['what'], run: async ({ me, site }, g) => {
       const want = String(g.what || '').trim(), got = /^@/.test(want) ? await entity(me, site, want.slice(1)) : await intent(me, site, want.replace(/^#/, '')); if (!got || !got.text) refuse(Sx('SayNothingOnMenchIsCalledOrItIsNotOpenToWhoever666i', "Nothing on {Mench} is called {}, or it is not open to whoever asks you", want.slice(0, 80) || '?'));

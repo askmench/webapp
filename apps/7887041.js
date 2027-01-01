@@ -3,7 +3,7 @@
 // What Mench is, in full: https://mench.com/about
 'use strict';
 /* Nothing is written for it. Each line is read from where it is kept, by whoever keeps it:
-     waits    what nobody but the member can decide: a change an AI model proposed through a connection (apps/5699954.js), the steps and questions an answer left to them (apps/7880038.left.js), which of two holds that cannot both (apps/3904406.holds.js), what somebody proposes for an intent or an agent of theirs (apps/7775451.offers.js), an answer that broke off, a question whose
+     waits    what nobody but the member can decide: a change an AI model proposed through a connection (apps/5699954.js), the steps and questions an answer left to them (apps/7880038.left.js), which of two holds that cannot both (apps/3904406.holds.js), what they wrote and were to be asked about by now (apps/7723776.until.js), what somebody proposes for an intent or an agent of theirs (apps/7775451.offers.js), an answer that broke off, a question whose
               price waits for a yes (apps/3467924.js, workOf), somebody who asks to join a space they run (spaces.js), an agreement that names them and that they have
               not signed (apps/7660434.js), and how many things wait in an app of their own (apps/7950527.js)
      now      answers on their way or at a maker's batch service, loops that run, connections being brought in
@@ -14,17 +14,17 @@ const mench = require('../interactions');
 const SHOWS = require('../numbers')({ failed: ['DaysWhatFailedIsShown', 86400000], done: ['HoursWhatIsDoneIsShown', 3600000], most: 'LinesOfWorkAtOnce' });
 
 /** @param {any} at */
-module.exports = ({ q, CARD, present, names, ai, acts, spaces, agreements, offers = async () => [], lefts = async () => [], clashes = async () => [], loops, underWay, counts, log = () => {} }) => {
+module.exports = ({ q, CARD, present, names, ai, acts, spaces, agreements, offers = async () => [], lefts = async () => [], clashes = async () => [], checks = async () => [], loops, underWay, counts, log = () => {} }) => {
   /** Everything at work for a member: { waits, now, failed, done }, each a list of lines, what is newest first @param {any} site @param {any} me @param {string} [day] */
   async function of(site, me, day = '') {
     if (!me || !me.id || me.viaKey) return null;
     /** @template T @param {string} what @param {() => Promise<T>} read @returns {Promise<T | null>} */
     const read = (what, read) => read().catch(e => { log('[work] ' + what + ' could not be read: ' + String((e && e.message) || e).slice(0, 160)); return null; });
-    const [work, asked, map, signs, runs, inApps, asks$, lefts$, clashes$] = await Promise.all([read('what AI models do', () => ai.workOf(me, { failed: SHOWS.failed, done: SHOWS.done })), read('what waits at a connection', () => acts.waiting(me)), read('who asks to join', () => spaces.now()),
-      read('the agreements', () => agreements.waiting(me)), read('the loops', () => loops(me)), read('what waits in other apps', () => counts(site, me, WAITS_IN.join(','), day)), read('what others propose', () => offers(me)), read('what answers left to them', () => lefts(me)), read('what cannot both hold', () => clashes(me))]);
+    const [work, asked, map, signs, runs, inApps, asks$, lefts$, clashes$, checks$] = await Promise.all([read('what AI models do', () => ai.workOf(me, { failed: SHOWS.failed, done: SHOWS.done })), read('what waits at a connection', () => acts.waiting(me)), read('who asks to join', () => spaces.now()),
+      read('the agreements', () => agreements.waiting(me)), read('the loops', () => loops(me)), read('what waits in other apps', () => counts(site, me, WAITS_IN.join(','), day)), read('what others propose', () => offers(me)), read('what answers left to them', () => lefts(me)), read('what cannot both hold', () => clashes(me)), read('what is to be checked', () => checks(me))]);
     /** @type {Record<string, any[]>} */ const out = { waits: [...((work || {}).waits || [])], now: [...((work || {}).now || [])], failed: [...((work || {}).failed || [])], done: [...((work || {}).done || [])] };
     for (const [answer, asks] of asked || []) out.waits.push({ kind: 'act', answer, asks, at: Math.max(...asks.map((/** @type {any} */ a) => N(a.at) || 0)) });
-    out.waits.push(...(lefts$ || []), ...(clashes$ || []));
+    out.waits.push(...(lefts$ || []), ...(clashes$ || []), ...(checks$ || []));
     for (const x of asks$ || []) out.waits.push({ kind: 'offer', offer: x, at: Date.parse(x.time) || 0 });
     if (map) for (const id of spaces.stand(map, me.id).runs) { const t = map.byId.get(id); for (const who of t.asking) out.waits.push({ kind: 'join', space: { handle: t.handle, name: t.name }, who }); }
     for (const s of signs || []) out.waits.push({ kind: 'sign', intent: s.intent, at: s.at });

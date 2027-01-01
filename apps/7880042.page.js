@@ -13,12 +13,13 @@
     dialog(entry.name, coverIcon(entry.cover, 'check'), (r.of ? '<p class="say dim">' + esc(r.of) + '</p>' : '')
       + fl('dcwords', what === 'open' ? Tx('SayWhatIsStillOpen8bt3', "What is still open?") : Tx('SayWhatWasDecided36gm', "What was decided?"), '<textarea class="field" id="dcwords" name="words" rows="3" maxlength="' + longest('CharactersInADescription') + '" autofocus required>' + esc(r.words) + '</textarea>')
       + fl('dcspace', Tx('SaySpace', "{Space}"), pick, (r.wider ? Hx('SayWhatYouPressedIsReadByFewerPeopleWriteOnlyWh65be', "What you pressed is read by fewer people. Write only what everybody in the {space} may read.") + ' ' : '') + (r.anew ? Hx('SayItTakesThePlaceOfWhatWasDecidedBefore7mrk', "It takes the place of what was decided before.") + ' ' : '') + Hx('SayEverybodyInItReadsThisAndEveryAIModelThatIsA3fci', "Everybody in it reads this, and every {AI model} that is asked about it is told it first."))
+      + fl('dcholds', Tx('SayHowLongItHolds', "How long it holds"), holdsPick('dcholds'))
       + dlgEnd(Tx('SayKeepIt', "Keep it")), { save: 'decided', what, tag });
   };
   dcKeep = windowOnce(dcKeep);
   const keepDecided = tag => dcKeep('decided', String(tag).replace(/^#/, ''));
   const keepOpen = tag => dcKeep('open', String(tag).replace(/^#/, ''));
   saves.decided = async (form, d) => {
-    const r = await dcTell({ what: form.dataset.what, message: form.dataset.tag, space: d.get('space'), words: d.get('words') }); if (!r || !r.ok) return dcLost(r);
+    const r = await dcTell({ what: form.dataset.what, message: form.dataset.tag, space: d.get('space'), words: d.get('words'), holds: d.get('holds') || undefined, day: d.get('holdsday') || undefined }); if (!r || !r.ok) return dcLost(r);
     $('dlg').close(); dcKept(r);
   };
