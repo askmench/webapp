@@ -167,9 +167,6 @@ module.exports = {
     // what a phone app keeps (apps/3901682.phone.js)
     { intent: 'PrivacyPolicy', was: 'This covers mench.com, the other sites that run on Mench, and Mench for Chrome, our browser extension.', now: 'This covers mench.com, the other sites that run on {Mench}, our phone apps, and {Mench} for {Chrome}, our browser extension.' },
     { intent: 'PrivacyWhatWeKeep', was: 'We use cookies only to keep you signed in.', now: 'We use cookies only to keep you signed in.\nOur phone apps keep a copy of your {tasks}, your {messages} and what they need for them on your phone, so that they work without signal. The copy is deleted when you sign out, and after 3 days without contact the app stops showing it. A photo you take in the app says when it was taken, and never where.' },
-    // what a key of Stripe needs so that an agent can be paid by the month, and what that account is for (apps/7694826.price.js)
-    { intent: 'ReadThePaymentsOfStripe', was: 'and read on Charges and Refunds and on Disputes, and copy it: it is shown once.', now: 'and read on Charges and Refunds and on Disputes. To be paid for {an agent} by the month, add write on Products, Prices and Subscriptions. Copy it: it is shown once.' },
-    { handle: 'Stripe', was: 'its cards kept at Stripe and never on Mench.', now: 'its cards kept at {Stripe} and never on {Mench}. Whoever asks a price a month for {an agent} is paid into theirs.' },
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [

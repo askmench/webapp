@@ -20,7 +20,7 @@
 //   @AIAgentBudget     says of an agent, by its maker, the most the answers written as it may cost in any 30 days, in US dollars,
 //                      whoever asked and whoever paid: that is its value. Past it, it answers nobody. Of an agent everybody may ask each member says it for themselves
 //   a connection       to an AI model, which its maker placed the agent under as a space is placed there to share one (of one everybody may ask, whoever runs Mench may too): the agent then answers
-//                      whoever asks it with that, and nobody needs an AI model of their own. @AIBudgetMonthly (AI Budget for 30 Days) says of the agent, by whoever gave it one, how much that may cost them
+//                      with that whoever asks it and was given the key action @MayAskGenie, and they need no AI model of their own. @AIBudgetMonthly (AI Budget for 30 Days) says of the agent, by whoever gave it one, how much that may cost them
 //   a space            placed under the agent by its maker, as a space is under a connection that is shared with it. Whoever opens
 //                      that space, or one under it, may ask the agent: answered by an AI model they connected themselves, or by one
 //                      shared with the space, and told of its context what everybody who reads the answer may read. Each has a
