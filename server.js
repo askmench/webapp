@@ -32,7 +32,9 @@ if (process.env.DATABASE_URL) {
   const url = process.env.DATABASE_URL, ssl = /render\.com/.test(url) ? { rejectUnauthorized: false } : false;
   // PostgreSQL compiles a question it takes for a costly one before it runs it (jit). The site's questions are long and their
   // answers short: gathering a member's notifications took 0.3 seconds and compiling the question 3.9.
-  const options = '-c jit=off';
+  // And where a server stops with its whole machine, as one does at each update, the database is not told: what it was asked went on, and the answer waited a quarter of an hour for
+  // somebody to take it. So PostgreSQL looks every ten seconds whether whoever asked is there, and lets go of a connection nobody has answered on for a minute or two.
+  const options = '-c jit=off -c client_connection_check_interval=10000 -c tcp_user_timeout=60000 -c tcp_keepalives_idle=60 -c tcp_keepalives_interval=20 -c tcp_keepalives_count=3';
   // No question runs without a limit. What is written, and what works by itself, has five minutes: the longest there was took ten
   // seconds. And a change that was begun and is left open for two lets go of what it holds, Mench's one writer first. What
   // needs longer says so itself (making an index, db/keep.js; reading all of Mench, apps/3445693.js; a fork,
@@ -2966,11 +2968,9 @@ async function start() {
     for (const ms of [0, 120000]) setTimeout(() => often.look(q, born.idsOf).then(n => { if (n) console.log('[often] what ' + n + ' did within the hour is known from Mench'); }).catch(failed('often', 'what was done within the hour was not read: ')), ms);
     // whom a lead is about is an entity of their own (apps/5699101.who.js): written now for the ones that have none yet, and once more for what the server before this one wrote meanwhile
     for (const ms of [0, 120000]) setTimeout(() => asApp('People', () => leads.settle(HOME)).then(r => { if (r && (r.written || r.gone)) { beat.at = 0; console.log('[leads] ' + r.written + ' of them are about somebody now, and ' + r.gone + ' whom no lead is about are gone'); } }).catch(failed('leads', 'whom they are about was not written: ')), ms);
-    // what one link said several of, in a list that says each by itself (onebyone.js); what answers were told before its characters were the number of its link; and how an app stands that is set up for the first time. Once more for what the server before this one wrote meanwhile
+    // what one link said several of, in a list that says each by itself (onebyone.js). Once more for what the server before this one wrote meanwhile
     for (const ms of [0, 120000]) setTimeout(() => asApp('BackgroundView', () => oneByOne.sweep({ q, pool, site: HOME.id })).then(n => { if (n) { beat.at = 0; kept.forget(); console.log('[links] ' + n + ' that said several things say each by itself now'); } }).catch(failed('links', 'what said several things was left as it was: ')), ms);
     for (const ms of [0, 120000]) setTimeout(() => failures.settle({ q, pool }).then(n => { if (n) console.log('[ai] of ' + n + ' answers that did not come, or are still on their way, each thing is said by a link of its own now'); }).catch(failed('ai', 'what did not come was left as it was: ')), ms);
-    for (const ms of [0, 120000]) setTimeout(() => asApp('Context', () => context.settleTold(pool, HOME.id)).then(n => { if (n) console.log('[context] of ' + n + ' things an answer was told, how much is the number of its link now'); }).catch(failed('context', 'what answers were told was left as it was: ')), ms);
-    for (const ms of [0, 120000]) setTimeout(() => asApp('Connectors', () => pms.building.settle()).then(n => { if (n) console.log('[pms] of ' + n + ' apps on their way each thing is said by a link of its own now'); }).catch(failed('pms', 'how the apps on their way stand was left as it was: ')), ms);
     await seedWords().catch(failed('words', 'nothing was written: '));
     await registry.write(pool, { domain: HOME.id, creator: HOME.id, links: laid.his, log: line => console.log('[registry] ' + line) }).then(made => { if (made.links) { console.log('[registry] ' + made.links + ' links written as the owner'); beat.at = 0; } }).catch(failed('registry', 'what he said yes to was not written: '));
     await engine.write({ pool, q, pub, site: HOME, by: '', all: laid.skills, log: line => console.log('[skills] ' + line) }).then(async done => { if (done.written.length) { beat.at = 0; console.log('[skills] ' + done.written.length + ' skills written'); await engine.again(); } }).catch(failed('skills', 'not written: '));

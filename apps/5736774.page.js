@@ -8,7 +8,7 @@
   /* Where it is, and what anybody may read of it (apps/5736774.facts.js): each fact under the name of its field, a number with what it counts, and another entity by its name */
   const placeLine = list => (!list ? '' : '<p class="vwhere">' + list.map(x => '<a href="/@' + esc(x.handle) + '">' + coverIcon(x.cover, 'location-dot') + '<span>' + esc(x.name) + '</span></a>').join(icon('chevron-right')) + '</p>');
   const factSays = f => { if (f.to) return f.to.map(x => '<a href="/@' + esc(x.handle) + '">' + esc(x.name) + '</a>').join(', ');
-    const [kind, ...unit] = f.holds.split(' '), got = valueSays([kind], f.value); return (got ? valueHtml(got) : esc(f.value)) + (unit.length ? ' ' + esc(unit.join(' ')) : ''); };
+    const [kind, ...unit] = f.holds.split(' '); return [f.value, ...(f.more || [])].map(v => { const got = valueSays([kind], v); return (got ? valueHtml(got) : esc(v)) + (unit.length ? ' ' + esc(unit.join(' ')) : ''); }).join(', '); };
   // one fact: under its name, whom it names. `all`: the list that holds them all, where they are more than stand here
   const factRow = (name, href, f, all) => '<div' + (all ? ' class="all"' : '') + '><dt><a href="' + href + '">' + esc(name) + '</a></dt><dd>' + factSays(f) + (all && f.n > f.to.length ? ' <a href="' + all + '">' + Hx('SayAndMore9k2r', "and {} more", n(f.n - f.to.length)) + '</a>' : '') + '</dd></div>';
   // `others`: what is said of others and names it, by the best known of them: whose capital it is, what it makes, who was born there. The rest are in the list of what stands under it, and those of a fact of its own in the list `own`

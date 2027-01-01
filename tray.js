@@ -154,17 +154,6 @@ module.exports = {
     { handle: 'QuestionsOnTheLawAtOnce', name: 'Questions on the Law at Once', cover: 'far fa-hashtag', under: [['LoopLimits', 44, '4']], bio: 'How many of these questions are asked at the same time.' },
     { handle: 'DaysBetweenReadingsOfALaw', name: 'Days Until an {AI Model} Opens an Official Page Again', cover: 'far fa-hashtag', under: [['LoopLimits', 45, '60']], bio: 'After how many days {an AI model} looks again at an official page of the law that no program can read.' },
     { handle: 'TasksOfAPieceOfWork', name: '{Tasks} of a Piece of Work', cover: 'far fa-diagram-project', under: [['ActionLimits', 29, '20']], bio: 'How many {tasks} {an agent} splits one piece of work into at the most.' },
-    // one link for each thing that is said (onebyone.js): a list that says several things of one entity says each by itself, and what was a word behind a link, or stood packed with another thing in its value, has its entity or its own place
-    { handle: 'SaidOneByOne', name: 'Said One by One', cover: 'far fa-list-ul', under: [['links']], bio: 'Lists in which what is said of one {entity} may be several things, each true by itself, such as the addresses {an app} is asked at. Each is {a link} of its own: add a second one beside the first. Several typed at once are taken one by one.' },
-    { handle: 'BestFirst', name: 'Best First', cover: 'far fa-ranking-star', under: [['WhatLinksSay', 90]], bio: 'Said of a kind of {intent}: the {entities} one of it names stand in an order, the best first.' },
-    { handle: 'PictureIsGone', name: 'It Is Not There Any More', cover: 'far fa-image-slash', under: [['WhatLinksSay', 91]], bio: 'Why a picture could not be copied here: nothing answers at its address.' },
-    { handle: 'PictureIsTooLarge', name: 'It Is Too Large', cover: 'far fa-up-right-and-down-left-from-center', under: [['WhatLinksSay', 92]], bio: 'Why a picture could not be copied here: it weighs more than a file that is uploaded may.' },
-    { handle: 'PictureCouldNotBeRead', name: 'It Could Not Be Read', cover: 'far fa-eye-slash', under: [['WhatLinksSay', 93]], bio: 'Why a picture could not be copied here: what came from its address is no picture a browser shows, or did not come whole.' },
-    { handle: 'GenieInvoiceMonth', name: 'Month of {an Invoice}', cover: 'far fa-calendar', under: [['GenieBilling']], bio: 'Which month {an invoice} of {Billing} is for, as in 2026-11.' },
-    { handle: 'A2AAskedOf', name: 'Asked for Another Agent', cover: 'far fa-people-arrows', under: [['WhatLinksSay', 94]], bio: 'What another agent sent, by the Agent2Agent (A2A) protocol, stands here for each {AI model} it was asked of, and for the {member} it came for with how it was asked.' },
-    { handle: 'MoreMayAnswer', name: 'More May Answer', cover: 'far fa-plus', under: [['WhatLinksSay', 95]], bio: 'Said of what was asked of every {AI model} there is: more may answer than were counted as it was asked.' },
-    { handle: 'A2AContext', name: 'Context at an Agent', cover: 'far fa-comments', under: [['WhatLinksSay', 96]], bio: 'What an agent a {member} connected calls the {conversation} that what it was sent belongs to. The next one of it is sent with the same.' },
-    { handle: 'A2AMasked', name: 'Masked for an Agent', cover: 'far fa-mask', under: [['WhatLinksSay', 97]], bio: 'With which masks an {intent} was sent to an agent, as a mark nobody can read them from. What it answers gets back what was masked only while the same ones hold.' },
     // what is said of an answer that did not come, or that is still at a batch service, each by a link of its own (apps/5706136.js)
     { handle: 'ModelAsked', name: 'Model That Was Asked', cover: 'far fa-robot', under: [['WhatLinksSay', 98], ['PrivateValues']], bio: 'Which model was asked, by the name its maker gives it: for an answer that did not come (@FailedAnswer), or one that is still on its way (@BatchRun). Its number is the link it is said of.' },
     { handle: 'ModelsThatWait', name: '{AI Models} That Wait', cover: 'far fa-hourglass-half', under: [['WhatLinksSay', 99], ['PrivateValues']], bio: 'How many {AI models} {an intent} asks that waits until whoever wrote it says yes to what it costs.' },
@@ -177,12 +166,6 @@ module.exports = {
     { handle: 'MadeInThisChat', name: 'Made in This Chat', cover: 'far fa-comment-code', under: [['WhatLinksSay', 104]], bio: 'Said in an update of {Mench} of the chat of Claude that made it.' },
     { handle: 'WentLiveWith', name: 'Went Live With', cover: 'far fa-rocket', under: [['WhatLinksSay', 105]], bio: 'From what was asked for, such as {a step} of {a task}, to the update of {Mench} that brought it.' },
     { handle: 'ClaudeChatAddress', name: 'Address of a Chat', cover: 'far fa-arrow-up-right-from-square', under: [['PrivateValues'], [ID.DATA_URL]], bio: 'Where a chat of Claude opens. It opens for whoever began it, and for nobody else.' },
-    // what there is to say of an app nobody had connected before while it is set up, beside how it stands (apps/3900164.builds.js)
-    { handle: 'ConnectorTimesBegun', name: 'Times It Was Begun', cover: 'far fa-rotate-right', under: [['PMSImporter', 53]], bio: 'For the how-manieth time the {connector} of {an app} is being built. The number of the {link} says it.' },
-    { handle: 'ConnectorRunAt', name: 'Where It Is Being Written', cover: 'far fa-terminal', under: [['PMSImporter', 54]], bio: 'The address at which the run of Claude Code that writes the {connector} of {an app} can be watched.' },
-    { handle: 'ConnectorWaitsBecause', name: 'Why It Waits', cover: 'far fa-circle-question', under: [['PMSImporter', 55]], bio: 'Why the {connector} of {an app} waits for somebody: what the {app} said of the key, or the addresses nothing shows to be those of its maker.' },
-    { handle: 'ConnectorWrittenAs', name: 'The Intent It Was Written As', cover: 'far fa-hashtag', under: [['PMSImporter', 56]], bio: 'The {intent} that says how {an app} is asked that waits for the first of its {members} to sign in there.' },
-    { handle: 'ConnectorTextSoFar', name: 'What Was Written So Far', cover: 'far fa-file-lines', under: [['PMSImporter', 57]], bio: 'How {an app} is asked, as far as that was written. Whoever goes on with it goes on from here.' },
     { handle: 'NamesOfItsOwnFact', name: 'Names Shown of a Fact of Its Own', cover: 'far fa-hashtag', under: [['PageLimits', 16, '12']], bio: 'How many names the page of {an entity} shows of a fact that is said of itself, such as the languages of a country or the sister cities of a city. Where there are more, the rest are a press away.' },
     // what is said of an intent somebody is still writing, each thing by a link of its own (apps/44403.drafts.js)
     { handle: 'DraftOfAReply', name: 'Draft of {a Reply}', cover: 'far fa-reply', under: [['Drafts', 2], ['PrivateValues']], bio: 'What {a member} is still answering to {an intent}. The {intent} stands here for them, with their words so far as the value, which only they read. The number says which of their {drafts} it is.' },
@@ -216,8 +199,6 @@ module.exports = {
     ['SaidOneByOne', 'PMSPictures', 8, '↵'], ['SaidOneByOne', 'PMSChannelStatus', 9, '↵'], ['SaidOneByOne', 'PMSAirbnbRegistration', 10, '↵'], ['SaidOneByOne', 'PMSCalendarBlocks', 11, '↵'], ['SaidOneByOne', 'PMSOtherEmails', 17, ','], ['SaidOneByOne', 'PMSOtherPhones', 18, ','], ['SaidOneByOne', 'PMSTags', 19, ','], ['SaidOneByOne', 'PMSPricingTags', 20, ','], ['SaidOneByOne', 'PMSTransactionTags', 21, ','], ['SaidOneByOne', 'PMSNumberCan', 22, ','],
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
     ['AppsThatKeepThemselvesCurrent', 'sheet'],
-    // the lists that say each thing by itself
-    ['SaidOneByOne', 'AppAddresses', 1], ['SaidOneByOne', 'AgentReturns', 2], ['SaidOneByOne', 'SiteOfItsMaker', 3], ['SaidOneByOne', 'PicturesFromElsewhere', 4], ['SaidOneByOne', 'RulesThatAreSkills', 5], ['SaidOneByOne', 'ConnectorAddress', 6], ['SaidOneByOne', 'ISOCode', 7],
     ['FieldsToAdd', 'DueDate', 1], ['FieldsToAdd', 'StartAfter', 2], ['FieldsToAdd', 'EstimatedMinutes', 3], ['FieldsToAdd', 'PaymentAmount', 4], ['FieldsToAdd', 'PaymentCurrency', 5],
     ...['CustomFieldInstructionsCleaner', 'CustomFieldInstructionsCheckin', 'CustomFieldInstructionsCleaningStorage', 'CustomFieldUnitCode', 'CustomFieldUnitLockboxCode', 'CustomFieldComplexCode', 'CustomFieldComplexLockboxCode', 'PMSAddress', 'CustomFieldAdditionalAddressInfo'].map((h, i) => ['WayInForACleaner', h, i + 1]),
     ...['Reservations', 'Listings', 'MultiCalendar', 'people', 'tasks', 'calendar'].map((h, i) => ['LookedIntoFirst', h, i + 1]),
@@ -235,9 +216,7 @@ module.exports = {
     // as what whoever sends one of these pages comes in (apps/5699101.pages.js, would)
     ['LeadPages', 'Join', 1, 1, '@@TeamUsers'], ['LeadPages', 'Earn', 2, 2, '@@HomeOwners'], ['LeadPages', 'GuestList', 3, 3, '@@Guests'],
     // which of them holds where nothing was chosen is a link of its own (entities.js, usual), and no word behind these four any more
-    ['TimeRange', 'RangeLast30Days', 4, 4, 'last 30'], ['CalendarDayStartsAt', 'CalendarDayFrom7', 3, 3, '7'], ['CalendarOpensOn', 'CalendarOpensWeek', 2, 2, ''], ['ContextDepth', 'ContextNotes', 2, 2, '24000'],
-    // a kind of intent whose entities stand in an order says so by an entity (apps/7880038.js)
-    ['IntentKinds', 'Decision', 1, 1, '@@BestFirst']
+    ['TimeRange', 'RangeLast30Days', 4, 4, 'last 30'], ['CalendarDayStartsAt', 'CalendarDayFrom7', 3, 3, '7'], ['CalendarOpensOn', 'CalendarOpensWeek', 2, 2, ''], ['ContextDepth', 'ContextNotes', 2, 2, '24000']
   ],
   /** @type {any[][]} */ merged: [
   ],
@@ -406,22 +385,6 @@ module.exports = {
     // what a phone app keeps (apps/3901682.phone.js)
     { intent: 'PrivacyPolicy', was: 'This covers mench.com, the other sites that run on Mench, and Mench for Chrome, our browser extension.', now: 'This covers mench.com, the other sites that run on {Mench}, our phone apps, and {Mench} for {Chrome}, our browser extension.' },
     { intent: 'PrivacyWhatWeKeep', was: 'We use cookies only to keep you signed in.', now: 'We use cookies only to keep you signed in.\nOur phone apps keep a copy of your {tasks}, your {messages} and what they need for them on your phone, so that they work without signal. The copy is deleted when you sign out, and after 3 days without contact the app stops showing it. A photo you take in the app says when it was taken, and never where.' },
-    // one link for each thing that is said (onebyone.js)
-    { handle: 'AppAddresses', was: 'Behind it: the addresses, with a space between two, as in inbox msg phone.', now: 'Behind it: one of them, such as inbox. {An app} stands here once for each.' },
-    { handle: 'AgentReturns', was: 'An agent is placed here with its addresses as the value of the link, a space between them; an address that ends in / stands', now: '{An agent} is placed here once for each of its addresses, which is what the {link} says; one that ends in / stands' },
-    { handle: 'SiteOfItsMaker', was: 'by its domain, or several with a blank between them.', now: 'by its {domain}. One whose maker has several stands here once for each.' },
-    { handle: 'PicturesFromElsewhere', was: 'Each stands here with its addresses.', now: 'Each stands here once for each of its addresses.' },
-    { handle: 'PicturesNotCopied', was: 'Behind it: its address, then why.', now: 'Behind it: why, then its address.' },
-    { handle: 'RulesThatAreSkills', was: 'The link of each says the app, or the apps, its rules work in.', now: 'The {link} of each says the {app} its {rules} work in, and one that works in several stands here once for each.' },
-    { handle: 'AITold', was: "The value is the characters told and what they are taken to have cost at the answering model's input price.", now: 'The number is how many characters that was, and the value what they are taken to have cost at the input price of the {model} that answered.' },
-    { handle: 'GenieInvoice', was: 'with its month, currency and amount ("2026-11 CAD 19.50"), limited', now: 'with its currency and amount ("CAD 19.50") and says its month beside it (@GenieInvoiceMonth), limited' },
-    { handle: 'A2ATask', was: 'the value the id its sender gave it and who was asked.', now: 'the value the id its sender gave it. Who was asked stands beside it, on @A2AAskedOf.' },
-    { handle: 'A2AAsked', was: 'The value is the task and the context the agent gave.', now: 'The value is the task as the agent calls it. Beside it stands the context the agent gave (@A2AContext).' },
-    { handle: 'StripeCustomer', was: 'A company as a customer of a Stripe account: said of the company, the Stripe connection as the number', now: 'Who is a customer of a {Stripe} account: said of a company, or of the stay of {a guest} who leaves a deposit, the {Stripe} {connection} as the number' },
-    { handle: 'BillingCards', was: 'Each has a line of its own, the default first.', now: 'Each has {a link} of its own, the default first. Of the stay of {a guest} who leaves a deposit it says what {Stripe} calls that card.' },
-    { handle: 'ConnectorBuilding', was: 'since when, by whom, and what was written of it so far.', now: 'since when, and by whom. What was written of it so far stands under @ConnectorTextSoFar.' },
-    { handle: 'ConnectorDrafted', was: 'Behind each stands which of them, then what was written.', now: 'Behind each stands which of them. What was written stands under @ConnectorTextSoFar.' },
-    { intent: 'SayWhatALinkIsAboutByAnEntity', was: 'A number, a time or another entity has a place of its own in the link', now: 'Where one {entity} has several of the same, such as the addresses of {an app}, the list that says them stands under @SaidOneByOne, and each is {a link} (`onebyone.js`): nobody reads a value in pieces (`onlymench.test.js`). A number, a time or another {entity} has a place of its own in the {link}' },
     // an agent that was given an AI model answers whoever asks it, and whoever made one may pay for it (apps/7694826.js)
     { intent: 'AskAnAgentOrMakeOneOfYourOwn', was: 'Whoever shares it pays for it, and can read what you asked and what it said.', now: 'Whoever shares it pays for it, and can read what you asked and what it said.\n- Some {agents} need no {AI model} of yours at all, since somebody else pays for what they answer. Their page says who, who can then read what you asked and what it said, and how many answers you get a day. Choose {a model} of your own for one, and nobody else pays or reads.' },
     { intent: 'AskAnAgentOrMakeOneOfYourOwn', was: 'until you offer it again.', now: 'until you offer it again.\n- With the {superpower} @SuperpowerOfAgentFunding you can give it {an AI model} of yours on its page, and whoever asks it needs none of their own. You pay, up to the amount you set for 30 days. You can read what they ask, and see how much it answered.' },
@@ -458,6 +421,8 @@ module.exports = {
     // the email of somebody's day (apps/3904406.day.js)
     { intent: 'ChooseWhatMenchEmailsYou', was: 'Only a sign-in code always comes, because you asked for it.', now: 'Only a sign-in code always comes, because you asked for it.\n\nThere you can also ask for one email a day with what matters to you: what waits for your yes, who waits for an answer, your {tasks} of the day, your homes, and what those you follow wrote. It comes at the time you choose, uses no {AI model}, and stays away on a day with nothing to say.' },
     { intent: 'WriteALoopFromPlainWords', by: '', was: '"times": ""}', now: '"times": "", "starts": ""}' },
+    // a loop names the app it works for (TestWhatWorksIsTied)
+    { intent: 'BeginTheTasksOfAgents', by: '', was: '@JobTasksOfAgents', now: '@JobTasksOfAgents\n@tasks' }
   ],
   /** @type {Record<string, string>} */ texts: {},
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
@@ -514,7 +479,7 @@ home: only the home whose name holds these words` },
     { key: 'TryWhatHasToWork', by: '', title: 'Heat, lights, TV and Wi-Fi', words: 'Switch each of them on once.' },
     { key: 'TryTheWayIn', by: '', title: 'The way in', words: 'Use the code or the key a {guest} is given, and leave it as they will find it.' },
     // (apps/3897375.agents.js)
-    { key: 'BeginTheTasksOfAgents', by: '', after: 'WatchWhatMenchDoesByItself', title: 'Begin the {tasks} that {agents} were given', words: '{A task} that was given to {an agent} is begun by it once its day has come and everything under it is done. Most are begun the moment that happens. This looks for those that were not: one that was not to be started before today, and one the site was updated in the middle of.\n\n@@Loops 600\n@@JobTasksOfAgents' },
+    { key: 'BeginTheTasksOfAgents', by: '', after: 'WatchWhatMenchDoesByItself', title: 'Begin the {tasks} that {agents} were given', words: '{A task} that was given to {an agent} is begun by it once its day has come and everything under it is done. Most are begun the moment that happens. This looks for those that were not: one that was not to be started before today, and one the site was updated in the middle of.\n\n@@Loops 600\n@@JobTasksOfAgents\n@@tasks' },
     // what the three pages ask whoever has no account, a question each (apps/5699101.forms.js): a question several of them ask is one intent
     { key: 'AskWhoWantsToWorkWithYou', by: '', after: 'WalkMembersThroughAJob', title: 'Join our team', words: 'What @@Join asks whoever would like to work with {a space}.\n\n@@4235\n@@Join', leads: ['WhatIsYourName', 'WhatIsYourPhoneNumber', 'WhatIsYourEmailAddress', 'WhereAreYou', 'WhichDaysCanYouWork', 'WhatHaveYouDoneBefore'] },
     { key: 'AskWhoseHomeCouldEarn', by: '', after: 'WalkMembersThroughAJob', title: 'What would my home earn?', words: 'What @@Earn asks whoever has a home. The city and the bedrooms are asked first: they say which homes are like it.\n\n@@4235\n@@Earn', leads: ['WhichCityIsYourHomeIn', 'HowManyBedroomsHasYourHome', 'WhatIsYourName', 'WhatIsYourPhoneNumber', 'WhatIsYourEmailAddress', 'WhereIsYourHome', 'WhatShouldWeKnowOfYourHome'] },

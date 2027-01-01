@@ -47,7 +47,7 @@
    (apps/7704294.js), an agent a person on WhatsApp (apps/3541686.messaging.js). They are told of an entity what everyone may read, and of that
    only what those wrote who speak for it (`by`). How a model is told of an entity is a skill,
    #ShowWhatAnEntityHolds. */
-const mench = require('../interactions'), together = require('../together');
+const mench = require('../interactions');
 const { made } = require('../memory');
 const listOrder = require('../listorder'), facts = require('./5736774.facts');
 const spaces = require('../spaces');
@@ -405,10 +405,6 @@ module.exports = ({ q, pub, idsOf, readers, LIMITS = [], bodies, files = async (
   /* What one answer was told, for who asked for it: [{ entity | intent, chars, cost }] */
   async function toldTo(me, answer) { const said = await toldList(); if (!said || !me) return [];
     return (await mench.links(q, { entity_type: LISTED, entity_out: said, entity_creator: me.id, intent_in: N(answer) }, 'l.entity_in, l.intent_out, l.num, l.value', 'l.id')).map(r => ({ entity: r.intent_out ? 0 : N(r.entity_in) || 0, intent: N(r.intent_out) || 0, chars: N(r.num) || 0, cost: r.value ? N(r.value) || 0 : null })); }
-  /* What was noted before its characters were the number of its link says them so from now on. Gives how many that were: at each start of a server, until none is left */
-  async function settleTold(pool, site) { const said = await toldList(), was = said ? await mench.links(q, { entity_type: LISTED, entity_out: said, num: mench.NONE, value: { match: '^[0-9]+( [0-9.]+)?$' } }, 'id', 'id') : []; let n = 0;
-    for (let i = 0; i < was.length; i += 50) n += await together(pool, async run => { const rows = await mench.links(run, { id: was.slice(i, i + 50).map(r => N(r.id)) }, 'id, entity_creator AS creator, entity_in, intent_in, intent_out, value', 'id');
-      for (const r of rows) { const [c, usd] = r.value.split(' '); await mench.write(run, site, N(r.creator), LISTED, { entity_in: r.entity_in, entity_out: said, intent_in: r.intent_in, intent_out: r.intent_out, num: N(c), value: usd, replaces: N(r.id) }); } return rows.length; }); return n; }
-  return { of, entity, intentsOf, tree, down, wordsOf, namedBy, namedIn, parts, readEntities, runnersOf, known, toldAt, usedOf, toldTo, settleTold };
+  return { of, entity, intentsOf, tree, down, wordsOf, namedBy, namedIn, parts, readEntities, runnersOf, known, toldAt, usedOf, toldTo };
 };
 require('../numbers').live(module.exports, { BORN, DEPTHS, MOST, get ROOM() { return ROOMS.usual; }, rank, near });

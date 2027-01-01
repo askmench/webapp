@@ -70,7 +70,7 @@ const told = (d, app, not, nameOf) => [Proof.asks(app, not), Sx('SayWithAYesTheK
      brief(w), nameOf(d)               what whoever writes is told of Mench; what an entity is called today
      ask({ title, says, options }), picked(me, tag)      a task for whoever approves connectors: its hashtag; and what somebody chose in it: true for the first, false for the second, null for neither
      tell(x)                           whoever asked is told: { app, how: 'built' | 'failed' | 'key', why, conns, lists: how many it brings in } */
-module.exports = ({ standing, wanted, today, put, drop, take, say, proven, tryOut, publish, counts = async () => true, finish, code, model, brief, nameOf = async () => b => b, ask, picked, settle = async () => 0, tell = async () => {}, changed = () => {}, claim = { take: async () => true, free: async () => true }, pause = ms => new Promise(r => setTimeout(r, ms)), log = () => {}, now = Date.now }) => {
+module.exports = ({ standing, wanted, today, put, drop, take, say, proven, tryOut, publish, counts = async () => true, finish, code, model, brief, nameOf = async () => b => b, ask, picked, tell = async () => {}, changed = () => {}, claim = { take: async () => true, free: async () => true }, pause = ms => new Promise(r => setTimeout(r, ms)), log = () => {}, now = Date.now }) => {
   const jobs = new Map(); let rests = 0;      // jobs: the apps that are being built right now, by this server: { stage, round, since }. rests: until when Claude Code is not asked: it did not take the last one
   const at = (job, stage) => { if (job.stage !== stage) { job.stage = stage; job.at = now(); changed(); } };
   // how one stands, of what its link says: who writes and for the how-manieth time, or what it waits for, then the text
@@ -186,7 +186,7 @@ module.exports = ({ standing, wanted, today, put, drop, take, say, proven, tryOu
     if (!yes) { await failed(w, b, Sx('SaySomebodySaidNoToTheAddressItsKeysWouldGoTo9xj9', "Somebody said no to the address its keys would go to.")); return { app: b.app, decision: 'left' }; }
     await proven.yes(b.app, kept(b).why, me); await start(w, () => put(b.app, 'look', ['key', '', '', kept(b).text], b)); return { app: b.app, decision: 'used' };
   }
-  return { turn, again, signedIn, decide, stands, whoWould, settle, jobs, kept, idle: async () => { while (jobs.size || looking) { await looking; for (const j of [...jobs.values()]) await j.work; await new Promise(r => setImmediate(r)); } } };
+  return { turn, again, signedIn, decide, stands, whoWould, jobs, kept, idle: async () => { while (jobs.size || looking) { await looking; for (const j of [...jobs.values()]) await j.work; await new Promise(r => setImmediate(r)); } } };
 };
 Object.assign(module.exports, { branchOf, strays, bare, told, inert, line, FILE, LONGEST, LISTS });
 
@@ -219,8 +219,6 @@ module.exports.onMench = ({ q, write, add, home, ids, said, conns, typed, signed
     return { app: to, state, link: await say(to, state, all, from), since: from, lines: all };
   }
   const drop = async was => { if (was && was.link) await say(was.app); };
-  // one of which all was said by a single link, each line another thing, says each by its own from now on: at each start of a server, until none is left
-  const settle = async () => { let n = 0; for (const b of (await standing()).values()) if (b.lines[0].includes('\n')) { await put(b.app, b.state, b.lines[0].split('\n'), b, b.since); n++; } return n; };
   // how many were begun in the last day: every one ever put there says when, those that are over too
   const today = async () => { const at = await ids(); return new Set((await mench.interactions(q, { entity_in: N(at.connectorbuilding), entity_type: INCLUDE, entity_creator: home(), if: 'num > :since', given: { since: Math.floor(now() / 1000) - 86400 } }, 'entity_out, num')).map(r => r.entity_out + ':' + r.num)).size; };
   /** what somebody picked in a task of two: true for the first, false for the second, null for neither */
@@ -301,7 +299,7 @@ module.exports.onMench = ({ q, write, add, home, ids, said, conns, typed, signed
   }
   /** what a field, a kind and a question of a description are called today */
   async function nameOf(d) { const all = [...d.needs, ...d.lists.flatMap(l => [l.kind, ...l.fields.map(f => fieldBorn(f.key)), ...(l.finds ? l.finds.fields.map(fieldBorn) : [])])], at = await born.idsOf(q, [...new Set(all)]), of = await known(Object.values(at)); return x => (of.get(N(at[low(fieldBorn(x))])) || { name: x }).name; }
-  return { standing, wanted, put, drop, today, take, proven, tryOut, publish: publishes, counts: async (to, tag) => ((await said.all()).by.get(to.id) || {}).hashtag === tag, code, model, brief, nameOf, ask, picked, settle };
+  return { standing, wanted, put, drop, today, take, proven, tryOut, publish: publishes, counts: async (to, tag) => ((await said.all()).by.get(to.id) || {}).hashtag === tag, code, model, brief, nameOf, ask, picked };
 };
 // what an app that gives something else than one key gives, by the fields it is typed in: offered to whoever writes, whether or not somebody typed it
 const GENERAL = new Set(['pmsapikey', 'clientid', 'clientsecret', 'pmsaccountid', 'pmsdomain', 'pmsapisecret', 'pmsusername', 'pmspassword']);

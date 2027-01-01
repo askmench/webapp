@@ -17,7 +17,7 @@
      fields(q)      the fields of the list, in its order: [{ id, handle, name, holds: the type of its data, and what its numbers count, other: what it is called from the other end }]
      ties(q)        those that a link between two entities can say, by what it says: { by: Map('@8453202' → its field), is(l): SQL, that the link `l` is such a fact }
      above(q, id)   the numbers of what it lies in, the nearest first
-     of(q, id)      { where: [{ handle, name, cover }], facts: [{ handle, name, holds, value, to: [{ handle, name, cover }] }], others: [{ id, name, n, to }] }. others: what is said of others and names it, by its field:
+     of(q, id)      { where: [{ handle, name, cover }], facts: [{ handle, name, holds, value, more: what else is said there, each by a link of its own, to: [{ handle, name, cover }] }], others: [{ id, name, n, to }] }. others: what is said of others and names it, by its field:
                     how many there are, and the best known of them. A fact of its own that names more than a page shows says how many too, with its number (n, id), and the first of them
      told(q, id)    the same as an AI model is told it: [{ field, value }]
      typed(q, …)    a fact as somebody types it on a link, in either way: Canada under @Capital, which says "@Ottawa", or under @Ottawa, which says "@Capital". Each it names, as it is kept: [whom it stands under, what it says,
@@ -60,14 +60,14 @@ async function of(q, id) {
   const others = (await Promise.all(named.map(l => ({ f: by.get(l.value), n: N(l.n) })).filter(x => x.f.other).sort((a, b) => list.indexOf(a.f) - list.indexOf(b.f))
     .map(async x => ({ id: x.f.id, name: x.f.other, n: x.n, to: (await mench.links(q, { ...alone, with: { u: 'entity_out' }, entity_in: id, value: '@' + x.f.id, if: NAMES }, CARD, UNDER('l'), MOST.named)).map(card) })))).filter(x => x.to.length);
   const facts = list.flatMap(f => { const is = { handle: f.handle, name: f.name, holds: f.holds }, to = tied.filter(l => l.value === '@' + f.id).map(card), cut = to.length > MOST.own ? { id: f.id, n: to.length } : {};
-    return [...said.filter(l => N(l.entity_in) === f.id).map(l => ({ ...is, value: String(l.value) })), ...(to.length ? [{ ...is, value: '', ...cut, to: to.slice(0, MOST.own) }] : [])]; });
+    const [value, ...more] = said.filter(l => N(l.entity_in) === f.id).map(l => String(l.value)); return [...(value ? [{ ...is, value, ...(more.length ? { more } : {}) }] : []), ...(to.length ? [{ ...is, value: '', ...cut, to: to.slice(0, MOST.own) }] : [])]; });
   return { where: up.slice(-SHOWN).map(card), facts, others };
 }
 
 /** @param {Mench.Query} q @param {number} id */
 async function told(q, id) {
   const { where, facts, others } = await of(q, id), [l] = where.length ? await mench.entities(q, { id: LOCATE_ENTITY }, `coalesce(nullif(name, ''), handle) AS name`) : [], names = (/** @type {any[]} */ to) => to.map(u => '@' + u.handle).join(', '), some = (/** @type {any} */ x) => (x.n > x.to.length ? Sx('SayAndMore1e7y', "{} and {} more", names(x.to), x.n - x.to.length) : names(x.to));
-  return [...(l ? [{ field: String(l.name), value: names(where) }] : []), ...facts.map(f => ({ field: f.name, value: f.to ? some(f) : f.value + (f.holds.includes(' ') ? ' ' + f.holds.slice(f.holds.indexOf(' ') + 1) : '') })),
+  return [...(l ? [{ field: String(l.name), value: names(where) }] : []), ...facts.map(f => ({ field: f.name, value: f.to ? some(f) : [f.value, ...(f.more || [])].map(v => v + (f.holds.includes(' ') ? ' ' + f.holds.slice(f.holds.indexOf(' ') + 1) : '')).join(', ') })),
     ...others.map(o => ({ field: o.name, value: some(o) }))];
 }
 

@@ -11,6 +11,10 @@ test('no question to the database runs without a limit (18 to 22 December 2026: 
   // whoever needs longer says so where it is needed, and nobody else
   const freed = files.filter(f => /statement_timeout = 0/.test(fs.readFileSync(path.join(__dirname, f), 'utf8'))).map(f => f.replace(/\\/g, '/')).sort(); assert.deepStrictEqual(freed, ['apps/5705313.js', 'db/keep.js', 'db/measure.js'], 'reading all of Mench, a fork, an index');
 });
+test('the database lets go of a server that is gone, with what it was asked', () => {
+  const [, options] = /const options = '([^']*)'/.exec(server) || []; for (const [name, most] of [['client_connection_check_interval', 30000], ['tcp_user_timeout', 120000], ['tcp_keepalives_idle', 120]]) { const at = Number((new RegExp(name + '=(\\d+)').exec(options) || [])[1]); assert.ok(at > 0 && at <= most, name); }
+  for (const m of server.matchAll(/new Pool\(\{([^}]*)\}\)/g)) assert.ok(/\boptions\b/.test(m[1]), 'this pool does not say so: ' + m[1].trim());
+});
 test('what reads never waits behind who writes, each of whom holds a connection until the writer lock is theirs, and every connection that ends is heard', () => {
   const said = [], via = name => ({ idleCount: 1, options: {}, query: async () => { said.push(name); return { rows: [] }; } }), made = /const ask = (async \(sql, args = \[\]\) => \{[^\n]*\n[^\n]*\n[^\n]*\} \});/.exec(server); assert.ok(made, 'ask, as server.js has it'); let page = false;
   const ask = new Function('pool', 'pagePool', 'workPool', 'reading', 'applayer', 'asking', 'asOne', 'slow', 'return ' + made[1])(via('who writes'), via('a page'), via('work'), { getStore: () => page }, require('./apps/6287.layer'), () => () => {}, a => a, () => {});
