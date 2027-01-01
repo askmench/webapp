@@ -767,11 +767,12 @@ The cleaning tasks of the next 14 days on one calendar: a line for each listing,
 
 ### Give every reservation a unit
 
-Some reservations name a building with several units, and none of its units. Reservations lists them under Unassigned, the soonest arrival first, until each one has its unit. With none, Unassigned is not there.
+Some reservations name a building with several units and none of its units. Others stand on a listing that is no home, but where they wait for one. Reservations lists them under Unassigned, the soonest arrival first, until each one has its unit. With none, Unassigned is not there.
 
 - A loop looks every hour, and asks your booking system again before it says anything.
 - For each one there is a task for whoever runs the project of that building, due the day the guest arrives.
-- Once the reservation has a unit, or is cancelled, it leaves the list.
+- Once the reservation has a home, or is cancelled, it leaves the list.
+- Which listings are no home is said under @WaitingListings: place one there, or a tag of your booking system, and every listing that wears the tag counts.
 
 #GiveEveryBookingAUnit @Unassign
 
@@ -1441,9 +1442,6 @@ Payout Monitor shows what your reservations are still to bring in, the past ones
 - Of the past payouts it says which share is reconciled. A reservation is counted there once its money should have come, so the share says what is missing and not what is still on its way.
 - The window of a reservation and that of a listing say what is still to come of it, wherever you open them.
 - A loop that references @PayoutTasks keeps one task for each channel whose payouts are overdue: it names them, is brought up to date each time the loop runs, and is finished once nothing is overdue any more. Payout Monitor links to those tasks, and begins such a loop for you.
-- The window of a reservation and that of a listing say what is still to come of it, wherever you open them.
-- A loop that references @PayoutTasks keeps one task for each channel whose payouts are overdue: it names them, is brought up to date each time the loop runs, and is finished once nothing is overdue any more. Payout Monitor links to those tasks, and begins such a loop for you.
-- The window of a reservation and that of a listing say what is still to come of it, wherever you open them.
 - The number beside it is how many payouts are overdue, and Today says the same.
 - Your transactions are shown to you and to whoever runs a project the connection is shared with, and to nobody else.
 
