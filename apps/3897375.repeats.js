@@ -82,11 +82,13 @@ module.exports = ({ q, pool, idsOf, pub, made, ids, read, steps, today, as }) =>
     }
     return fresh;
   }
+  // of two tasks of which one answers the other, the first repeats: a claim answers the report it is about, and is no next one of it (3897375.said.js, kin)
+  const COMES = `EXISTS (SELECT 1 FROM mench.active_links w WHERE w.intent_in = l.intent_out AND w.entity_in = ANY(:ways::bigint[]) AND w.entity_type = ${MENTION})`, all = async () => Object.values(await ways()).map(u => u.id);
   /** the tasks this one was the next of: its line that answers one of them is not carried on @param {any} id @param {any} k */
-  const before = async (id, k) => (await mench.links(q, { with: { p: 'intent_out' }, intent_in: id, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = p.id AND t.entity_in = :todo AND t.entity_type = ${MENTION})`, given: { todo: k.todo } }, 'p.hashtag')).map(r => String(r.hashtag));
+  const before = async (id, k) => (await mench.links(q, { with: { p: 'intent_out' }, intent_in: id, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = p.id AND t.entity_in = :todo AND t.entity_type = ${MENTION}) AND ${COMES}`, given: { todo: k.todo, ways: await all() } }, 'p.hashtag')).map(r => String(r.hashtag));
   /** The task before this one and the one after it, of one that repeats, as far as the reader may open them: { before, next }, each a hashtag @param {any} id @param {any} k @param {string} opens in SQL, of `p` @param {any} given what that is asked with */
   async function around(id, k, opens, given) {
-    const task = `EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = p.id AND t.entity_in = :todo AND t.entity_type = ${MENTION}) AND ${opens}`, of = async (/** @type {any} */ at, /** @type {string} */ to) => (await mench.links(q, { with: { p: to }, ...at, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: task, given: { todo: k.todo, ...given } }, 'p.hashtag', 'p.id', 1)).map(r => String(r.hashtag))[0];
+    const task = `EXISTS (SELECT 1 FROM mench.active_links t WHERE t.intent_in = p.id AND t.entity_in = :todo AND t.entity_type = ${MENTION}) AND ${COMES} AND ${opens}`, by = await all(), of = async (/** @type {any} */ at, /** @type {string} */ to) => (await mench.links(q, { with: { p: to }, ...at, entity_type: REPLY, entity_in: mench.NONE, entity_out: mench.NONE, if: task, given: { todo: k.todo, ways: by, ...given } }, 'p.hashtag', 'p.id', 1)).map(r => String(r.hashtag))[0];
     return { before: await of({ intent_in: id }, 'intent_out'), next: await of({ intent_out: id }, 'intent_in') };
   }
   return { ways, told, put, next, around };

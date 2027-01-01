@@ -61,15 +61,17 @@
   }
   function tmWorkSays(w) {
     const days = tm.data.syncDays, at = w.homes === 1 ? Hx('SayAt1Home6l66', "at 1 home") : Hx('SayAtHomes4i66', "at {} homes", n(w.homes || 0)), there = w.stands || 0, more = w.makes || 0;
-    if (w.why) return esc(w.why); if (w.loop && !w.yours) return Hx('SayOn', "On"); if (w.makes === undefined) return ''; if (!there && !more) return Hx('SayNoneIsNeededInTheNextDays609f', "None is needed in the next {} days, {}", days, at);
+    if (w.why) return esc(w.why); if (w.loop && w.yours === undefined) return Hx('SayOn', "On"); if (w.makes === undefined) return ''; if (!there && !more) return w.key === 'damageclaims' ? Hx('SayNothingToClaimNow', "Nothing to claim now") : Hx('SayNoneIsNeededInTheNextDays609f', "None is needed in the next {} days, {}", days, at);
+    if (w.key === 'damageclaims') return there + more === 1 ? Hx('Say1ToClaimNow3dad', "1 to claim now") : Hx('SayToClaimNow2s9e', "{} to claim now", n(there + more));
     if (!w.loop) return more === 1 ? Hx('SayItWouldMake1TaskInTheNextDays1mhe', "It would make 1 {task} in the next {} days, {}", days, at) : Hx('SayItWouldMakeTasksInTheNextDays76j8', "It would make {} {tasks} in the next {} days, {}", n(more), days, at);
     return [there === 1 ? Hx('Say1TaskInTheNextDays765u', "1 {task} in the next {} days", days) : there ? Hx('SayTasksInTheNextDays56cy', "{} {tasks} in the next {} days", n(there), days) : '', more ? Hx('SayToMakeAtItsNextRun99fq', "{} to make at its next run", n(more)) : '', at].filter(Boolean).join(', ');
   }
   // the calendar read again in its place: when its page is looked at again, and as soon as one of these loops was run
   beats.set('taskmapper', async () => { const r = $('tmout') && await ask(tmAsk()); if (!r || !r.ok || !$('tmout')) return; tm.data = r; $('tmhead').innerHTML = tmSums(r); tmDraw(); tmWorks(); });
-  const TM_BEGINS = { inspectiontasks: w => [Tx('SayInspectEachHomeOnceItIsCleanBeforeTheNextGue0rcu', "Inspect each home once it is clean, before the next {guest} is in"), '@' + w.h + ' #' + w.template], longstaycleanings: w => [Tx('SayCleanAHomeEveryDaysWhileItsGuestStaysOn8j7l', "Clean a home every {} days while its {guest} stays on", w.every), '@' + w.h + ' ' + w.every] };
+  const TM_BEGINS = { inspectiontasks: w => [Tx('SayInspectEachHomeOnceItIsCleanBeforeTheNextGue0rcu', "Inspect each home once it is clean, before the next {guest} is in"), '@' + w.h + ' #' + w.template], damageclaims: w => [Tx('SayClaimWhatAGuestBrokeWhileTheSiteTheyBookedOn6hns', "Claim what {a guest} broke, while the site they booked on still takes it"), '@' + w.h + ' #' + w.template],
+    longstaycleanings: w => [Tx('SayCleanAHomeEveryDaysWhileItsGuestStaysOn8j7l', "Clean a home every {} days while its {guest} stays on", w.every), '@' + w.h + ' ' + w.every] };
   document.addEventListener('click', e => { const on = e.target.closest && e.target.closest('[data-tmbegin]'), w = on && (tm.more || []).find(x => x.key === on.dataset.tmbegin); if (!w || !TM_BEGINS[w.key]) return; const [says, line] = TM_BEGINS[w.key](w);
-    late('loopAdd', { says, lines: [line, '@' + H('TaskMapper'), ...(w.key === 'inspectiontasks' ? ['+@' + ME.handle] : []), ...(w.space ? [';@' + w.space] : [])] }); });
+    late('loopAdd', { says, lines: [line, '@' + H('TaskMapper'), ...(w.template ? ['+@' + ME.handle] : []), ...(w.space ? [';@' + w.space] : [])] }); });
   narrows('taskmapper', { in: tm, redraw: tmDraw, keys: { q: {}, show: { is: v => !!TM_SHOWS[v], says: v => menuSay('ChannelsFilters', 'state') + ': ' + menuSay('CheckoutsShow', v) }, pms: { base: 'active', says: v => menuSay('ListingsFilters', 'pms') + ': ' + menuSay('ListingsPMSStatus', v) },
     days: { is: v => /^\d{1,3}$/.test(v), base: () => (tm.data ? tm.data.syncDays : undefined), wide: null } } });
   const tmPills = r => { const of = (but, fit) => r.lines.filter(l => tmFits(l, but) && fit(l)).length, any = () => true;

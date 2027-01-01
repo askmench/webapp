@@ -216,6 +216,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     ['Unassigned', (site, me, loop) => unassign.loopRun(site, me, loop), () => Sx('SayTheUnassignedReservationsWereNotCheckedItDid6py7', "the unassigned {reservations} were not checked: it did not work this time")],      // the reservations parked on a multi-unit, read again from their PMS, with a task for each (apps/7703989.js)
     ['InspectionTasks', (site, me, loop) => followed(site, me, loop, 'inspectiontasks'), () => Sx('SayTheInspectionsWereNotKeptInStepItDidNotWorkT5qb0', "the inspections were not kept in step: it did not work this time")],      // somebody looks at each home once it was cleaned
     ['LongStayCleanings', (site, me, loop) => followed(site, me, loop, 'longstaycleanings'), () => Sx('SayTheCleaningsOfLongStaysWereNotKeptInStepItDi9o2u', "the cleanings of long stays were not kept in step: it did not work this time")],      // a home is cleaned while its guest stays on
+    ['DamageClaims', (site, me, loop) => followed(site, me, loop, 'damageclaims'), () => Sx('SayWhatGuestsBrokeWasNotClaimedFromThemItDidNot99ax', "what {guests} broke was not claimed from them: it did not work this time")],      // what a guest broke is claimed from them
     ['PayoutTasks', (site, me, loop, refs) => payouts.loopRun(site, me, loop, refs), () => Sx('SayThePayoutsThatAreOverdueWereNotAskedForItDid0vjd', "the payouts that are overdue were not asked for: it did not work this time")],      // a task for each channel whose payouts are overdue (apps/7930782.tasks.js)
     ['DisputeTasks', (site, me, loop, refs) => disputes.loopRun(site, me, loop, refs), () => Sx('SayTheDisputesAtStripeWereNotLookedAtItDidNotWo3uzk', "the disputes at {Stripe} were not looked at: it did not work this time")],      // a task for each payment somebody disputes at their bank (apps/20326.disputes.js)
     ['LiveRatings', (site, me) => liveRatingsRun(site, me), () => Sx('SayTheLivePagesWereNotReadItDidNotWorkThisTime3qa4', "the live pages were not read: it did not work this time")],
@@ -349,7 +350,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
   const AT_ONCE = {
     checkoutcleaningsync: async (site, me, loop, ids) => { if (!(await can(me.id, 'MaySyncCleanings').catch(() => false))) return null;
       const r = await checkout.sync(site, me, { loop: loop.hashtag, only: ids && new Set(ids) }), did = checkout.did(r); return did ? { found: [did], trouble: r.notes.slice(0, 3) } : null; },
-    inspectiontasks: (site, me, loop, ids) => soon(site, me, loop, 'inspectiontasks', ids), longstaycleanings: (site, me, loop, ids) => soon(site, me, loop, 'longstaycleanings', ids)
+    ...Object.fromEntries(require('./7691979.follows').WORKS.map(work => [work, (site, me, loop, ids) => soon(site, me, loop, work, ids)]))      // what else follows a stay
   };
   const soon = async (site, me, loop, work, ids) => { if (!(await can(me.id, 'MaySyncCleanings').catch(() => false))) return null; const r = await followed(site, me, loop, work, ids); return r.found.length ? r : null; };
   const happens = () => made('what starts a loop besides its times', async () => ((await entities.tree(q, 'Loops', 2)) || { kids: [] }).kids.filter(e => HAPPENS[e.born]).map(e => ({ ...e, works: (e.kids || []).filter(w => AT_ONCE[w.born]) })));

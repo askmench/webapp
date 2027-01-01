@@ -31,7 +31,7 @@
      elsewhere   its open task is for another home than the one its guest is at          needs a look
      dropped     its only task was cancelled, though the checkout still needs a cleaning  needs a look
      extendedopen the guest stays on, but a task is still open                           needs a look
-   What else follows a stay (@WorkThatFollowsAStay, 7691979.follows.js), such as an inspection, stands in the calendar too, on the day it begins, with the picture of its kind: it is no cleaning, and is counted among none.
+   What else follows a stay (@WorkThatFollowsAStay, 7691979.follows.js), such as an inspection, stands in the calendar too, on the day it begins, or the one it is due once that has passed, with the picture of its kind: it is no cleaning, and is counted among none.
    In the calendar a task may stand in three ways more: cancelled, open (though its reservation was cancelled, or its guest stays on), and
    moved, on a day it was due before. */
 'use strict';
@@ -122,7 +122,7 @@ module.exports = ({ q, portfolio, tasks, now = Date.now }) => {
       const mark = t && (lines.get(home).days[r.b.out] || []).find(c => c.to && c.task.hashtag === t.hashtag); if (mark) Object.assign(mark, { is: r.state, look: r.look });
       else put(home, r.b.out, { is: r.state, look: r.look, b: bookingOut(r.b), ...(t ? { task: out(t), to: dayOf(t.due) } : {}) });
     }
-    for (const t of works) { const b = t.refs.map(id => byId.get(id)).find(Boolean), home = t.refs.filter(id => listings.has(id)).map(homeOf)[0] || (b && homeOf(b.listing)); if (b && home && t.start && t.state !== 'Cancelled') put(home, dayOf(t.start), { task: out(t), b: bookingOut(b), is: t.closed ? 'done' : 'linked', kind: kindOf(t.refs).handle }); }
+    for (const t of works) { const b = t.refs.map(id => byId.get(id)).find(Boolean), home = t.refs.filter(id => listings.has(id)).map(homeOf)[0] || (b && homeOf(b.listing)); if (b && home && t.start && t.state !== 'Cancelled') put(home, t.closed || dayOf(t.start) >= today ? dayOf(t.start) : dayOf(t.due), { task: out(t), b: bookingOut(b), is: t.closed ? 'done' : 'linked', kind: kindOf(t.refs).handle }); }
     const calendar = [...lines.values()].filter(x => Object.keys(x.days).length || x.of.some(l => !l.multi)).map(({ of, days }) => { of.sort((a, b) => listOrder.titles(a.title, b.title)); const [l, ...also] = of, names = [...new Map(of.flatMap(y => y.names || []).map(x => [low(x), x])).entries()].map(([k, x]) => (held.has(k) ? { name: held.get(k).name } : { name: x, lost: true }));
       return { h: l.handle, t: l.title, also: also.map(y => y.title), parent: l.parent, names, bare: !of.some(y => y.template) || undefined, off: of.every(y => y.off) || undefined, days }; }).sort((a, b) => listOrder.titles(a.t, b.t));
 

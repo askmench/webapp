@@ -11,6 +11,7 @@
   "DaysAnInspectionMayWait": 1,
   "NightsBetweenCleaningsOfAStay": 14,
   "NightsWithNoCleaningBeforeCheckout": 7,
+  "DaysToClaimDamage": 10,
   "DaysToAWeeklyPayday": 7,
   "DaysToABiweeklyPayday": 7,
   "PaydaysTwiceAMonth": [22, 7],

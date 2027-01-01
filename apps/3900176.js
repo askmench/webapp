@@ -426,7 +426,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     }
     return { listings: out.sort((a, b) => (a.parent || a.title).localeCompare(b.parent || b.title) || (a.multi ? -1 : b.multi ? 1 : 0) || a.title.localeCompare(b.title)) };
   }
-  // For the tasks that follow a stay (apps/7691979.checkout.js, 7691979.follows.js): the listings that name a Cleaning Task Template, each with what it says to a cleaner and to an inspector, and their stays. `spaces(id)`: those a listing is shared with.
+  // For the tasks that follow a stay (apps/7691979.checkout.js, 7691979.follows.js): the listings that name a Cleaning Task Template, each with what it says to a cleaner and to an inspector, and their stays. `spaces(id)`: those a listing is shared with. `all`: the listings that name none too
   // `also`: reservations told of wherever they stand, with the listing they are at now (0: none with a template). One its PMS has deleted is `gone`,
   // and one these connections do not hold is left out. `now`: what the connections wrote until this moment is read first
   // The newest value of some fields the store does not keep, of these objects alone: Map(id → { field: value })
@@ -435,14 +435,14 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     for (const l of await fromList.said(q, E.lists, [...at.keys()], { entity_out: ids, entity_creator: st.keepers })) { const f = out.get(l.obj), k = at.get(l.field); if (!(k in f)) f[k] = String(l.value || ''); }
     return out;
   }
-  async function checkouts(me, { from, to, wait = 60000, also = [], now = false } = {}) {
+  async function checkouts(me, { from, to, wait = 60000, all = false, also = [], now = false } = {}) {
     const { r, st } = await begin(me);
     if (!st) return { listings: [], bookings: [], title: () => '', home: id => id, zone: () => '', spaces: () => [] };
     if (!(await ensure(st, ['listings', 'people', 'bookings'], wait))) return null;
     const E = await engine.ids(), values = await cleanValues(st, Object.keys(EVERY_FIELD)), days = await daysOf(r, st);
     const listings = [];
     const parents = new Set(); for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (p) parents.add(p.id); }
-    for (const o of st.objs.values()) { if (o.kind !== 'Listings') continue; const v = cleanOf(st, values, o); if (!v.template) continue;
+    for (const o of st.objs.values()) { if (o.kind !== 'Listings') continue; const v = cleanOf(st, values, o); if (!v.template && !all) continue;
       listings.push({ id: o.id, handle: o.handle, title: titleOf(o) || o.handle, nickname: o.f.Nickname || '', template: v.template, group: v.group, checkin: v.checkin, cleaner: v.cleaner, look: v.look, lookers: v.lookers, looker: v.looker, looks: v.looks, minutes: v.minutes, from: v.from, multi: parents.has(o.id) }); }
     const on = new Set(listings.map(l => l.id)), first = (() => { const d = new Date(from + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
     const stays = [], asked = new Set(also.map(N));
@@ -453,7 +453,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       const a = day(o.f.CheckInDate), z = day(o.f.CheckOutDate);
       if (!told && (!z || z < first || (a && a > to))) continue;
       const guest = guestIn(st, o), gu = guest ? st.objs.get(guest) : null;
-      stays.push({ id: o.id, handle: o.handle, listing, guest: N(guest), guestName: o.f.GuestName || (gu && gu.f.FullName) || '', in: a, out: z, taken: standing.taken((o.o.ReservationStatus || [])[0]), code: o.f.ConfirmationCode || '' });
+      stays.push({ id: o.id, handle: o.handle, listing, guest: N(guest), guestName: o.f.GuestName || (gu && gu.f.FullName) || '', in: a, out: z, taken: standing.taken((o.o.ReservationStatus || [])[0]), code: o.f.ConfirmationCode || '', ch: String((o.o.Channels || [])[0] || '') });
     }
     // the time each guest said they will leave
     const said = await fieldsOf(st, stays.map(b => b.id), ['PlannedDeparture']); if (said.size) for (const b of stays) b.leaves = (said.get(b.id).PlannedDeparture || '').trim();

@@ -30,8 +30,8 @@ const written = ({ words, home = null, stay = '', message }, most) => {
 };
 
 /* thread(site, me, tag, before)  a conversation a connection brought in, as its reader is told it (3541686.js)   card(me, tag)  an intent this member may open, as a card, or null   homes  3900242.homes.js
-   todo()  the entity that makes an intent a task   opens(me)  in SQL, whether the member may open the intent `p`   bookings()  what every booking a connection brought in is placed under   loops()  what makes an intent a loop, which a task may answer as well, as it may the task before it (3897375.repeats.js)   conns(me)  the connections the member reads */
-module.exports = ({ q, Say, Refuse, tasks, thread, card, homes, todo, opens, bookings, loops, conns }) => {
+   todo()  the entity that makes an intent a task   again()  the ways a task repeats (3897375.repeats.js)   titled(rows)  the names in their titles   opens(me)  in SQL, whether the member may open the intent `p`   bookings()  what every booking a connection brought in is placed under   loops()  what makes an intent a loop, which a task may answer as well, as it may the task before it (3897375.repeats.js)   conns(me)  the connections the member reads */
+module.exports = ({ q, Say, Refuse, tasks, thread, card, homes, todo, again = async () => [], titled = async () => {}, TITLE = 'p.body', opens, bookings, loops, conns }) => {
   /** The task each of these messages became, as far as this member may open it: { message's hashtag, small: task's hashtag } @param {any} me @param {string[]} tags */
   async function of(me, tags) {
     const K = await todo(); if (!me || !tags.length || !K) return {};
@@ -59,6 +59,13 @@ module.exports = ({ q, Say, Refuse, tasks, thread, card, homes, todo, opens, boo
     const r = await tasks.create(site, me, { text: written({ words: m.words, home, stay: stay ? (rows.find(x => N(x.id) === N(stay.id)) || {}).handle : '', message: m.tag }, MOST.title), space: space || '', private: true });
     return { ok: true, hashtag: r.hashtag };
   }
+  /** A task, as its window is told it, with `kin`: the tasks that were made of it, and the one it was made of, such as a claim and the report it is about. Each answers the other, and none is the next one of a task that repeats: [{ h, title }] @param {any} me @param {any} t */
+  async function kin(me, t) {
+    if (!me || !t || !t.id) return t; const to = `l.entity_type = ${REPLY} AND l.entity_in IS NULL AND l.entity_out IS NULL`, has = (id, n) => `EXISTS (SELECT 1 FROM mench.active_links h WHERE h.intent_in = ${id} AND h.entity_in = ANY($${n}::bigint[]) AND h.entity_type = ${MENTION} AND h.entity_out IS NULL AND h.intent_out IS NULL)`;
+    const rows = await q(`SELECT p.hashtag AS h, ${TITLE} AS title FROM (SELECT l.intent_out AS at, l.intent_out AS of FROM mench.active_links l WHERE l.intent_in = $1 AND ${to} UNION SELECT l.intent_in, l.intent_out FROM mench.active_links l WHERE l.intent_out = $1 AND ${to}) x
+      JOIN mench.active_intents p ON p.id = x.at WHERE p.body IS NOT NULL AND ${has('p.id', 2)} AND NOT ${has('x.of', 3)} AND ${opens(me)} ORDER BY p.id LIMIT 8`, [t.id, [await todo()], await again()]);
+    await titled(rows); return rows.length ? { ...t, kin: rows.map(r => ({ h: r.h, title: r.title || '#' + r.h })) } : t;
+  }
   /** Where the message a task was made of stands: the conversation of the connection that brought it in, the one with whoever wrote it, or its own page. A task, as its window is told it, with `from`: the key of that conversation (chat), or the intent's hashtag (at) @param {any} me @param {any} t */
   async function from(me, t) {
     if (!me || !t || !t.id || !/(^|\s)\+#/.test(String(t.text || ''))) return t;
@@ -68,6 +75,6 @@ module.exports = ({ q, Say, Refuse, tasks, thread, card, homes, todo, opens, boo
   }
   /** The messages of a conversation, each that became a task with it @param {any} me @param {any} r @param {string} key what holds the hashtag of one */
   const told = async (me, r, key) => { const msgs = r && r.ok ? (r.items || []).filter(x => x[key] && (x.type === undefined || x.type === 'msg')) : []; if (!msgs.length) return r; const at = await of(me, msgs.map(x => x[key])); for (const x of msgs) if (at[x[key].toLowerCase()]) x.became = at[x[key].toLowerCase()]; return r; };
-  return { make, of, told, from };
+  return { make, of, told, from, kin };
 };
 Object.assign(module.exports, { begins, written });
