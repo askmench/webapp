@@ -13,6 +13,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - Tasks opens on yours, with what is done and your projects beside it. On a phone one button opens those.
 - To add one, press New task. A window opens for its title, its project, who does it and when it is due. What you chose stays for the next task.
 - A message becomes a task with one press on the list beside it, whether a guest wrote it or a member. Its words, the home and the booking are in the task already, and so is the project that looks after that home. The task leads back to the message, and the message opens its task.
+- Workload, beside List and calendar, has a line for each person: what is late, what is open, how much is due on each of the next seven days, and the days they are off.
 - A lead with a next step is a task as well, and stands here until that step is done.
 - Press a title, and the task opens: what it is, its checklist, its updates, the time on it, and everything that happened to it. A pen beside the title changes it, for whoever may.
 - In the list, the status is changed with one press, and so are its people and its project where you may change them. The day it is due is changed in the task or from its three dots: administrators change it right in the list, and so does whoever they let. What you change shows at once, and is saved behind it. Tick several tasks, and you change them together.

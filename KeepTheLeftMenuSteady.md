@@ -6,6 +6,7 @@ Whenever the left menu or the bar at the foot of a phone is changed, and wheneve
 - It is as high folded as it is open, so no entry moves.
 - Beside each entry stands one number: how many wait for the reader, or how many there are. Which of the two, and of what, is said by where the app stands under @MenuNumbers. The number follows what it counts within seconds.
 - On a phone it is the bar at the foot: the entries first, in the order of the menu, then the reader's own picture, then the plus at the far right for whoever has it. Each has the same room, and no line stands between them.
+- Where the bar of a phone cannot show every entry at once, the whole menu comes up from it, with a search. Where every entry is in sight there is no handle, and nothing comes up.
 - What stands in it, and in which order, is said on Mench for each site, and never in the code.
 
 Decided by Shervin between 9 and 31 December 2026.

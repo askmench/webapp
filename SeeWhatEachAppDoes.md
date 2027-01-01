@@ -162,6 +162,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - Tasks opens on yours, with what is done and your projects beside it. On a phone one button opens those.
 - To add one, press New task. A window opens for its title, its project, who does it and when it is due. What you chose stays for the next task.
 - A message becomes a task with one press on the list beside it, whether a guest wrote it or a member. Its words, the home and the booking are in the task already, and so is the project that looks after that home. The task leads back to the message, and the message opens its task.
+- Workload, beside List and calendar, has a line for each person: what is late, what is open, how much is due on each of the next seven days, and the days they are off.
 - A lead with a next step is a task as well, and stands here until that step is done.
 - Press a title, and the task opens: what it is, its checklist, its updates, the time on it, and everything that happened to it. A pen beside the title changes it, for whoever may.
 - In the list, the status is changed with one press, and so are its people and its project where you may change them. The day it is due is changed in the task or from its three dots: administrators change it right in the list, and so does whoever they let. What you change shows at once, and is saved behind it. Tick several tasks, and you change them together.
@@ -898,6 +899,7 @@ The cleaning tasks of the next 14 days on one calendar: a line for each listing,
 - It says how many guests come next to that home, and when, so beds and towels are set for as many. That is read anew each time it is opened.
 - What the listing tells its cleaner comes with it. Lines that lead to forms you no longer use are left out once the loop names their site after @CheckoutTaskLeavesOut.
 - Each stands in the project its listing names, and is given to whoever that listing names beside it. Where it names the project alone, the cleaning is nobody's yet, and whoever in the project wants it takes it.
+- Whoever is off that day does not get it. It goes to the next person: somebody else of the same project, or whoever cleans another home in that city, and of those the one with the least to do that day. The task says in whose place they have it, and they are told. Once the day off is taken back, it goes back.
 - Whoever has a cleaning can ask an agent for the door code of that home, on its day and until it is done. Nobody else is told it, and @WayInForACleaner says what is told.
 - What a person changed stays: a title somebody gave, the day it is due, who has it, a task somebody cancelled.
 - What is broken, what runs short and what was paid for the home is reported from the cleaning itself, with the home already chosen.
@@ -2839,5 +2841,18 @@ A cleaning company has a project of its own on Mench, and one plan for every man
 No manager sees what you do for another. What a manager is paid and what guests write to them, you do not see.
 
 #CleanForSeveralManagersInOnePlan @DayPlan @Projects
+
+## See who has too much to do, and say who is off
+
+One line for each person in the projects you run, so you see at once who has too much and who has room.
+
+- A line says how many tasks are late, how many are open, and how many hours are due in the next seven days.
+- Each day says how many tasks are due and how long they take. A bar shows how full the day is, and it turns red past the hours of a day, @HoursOfWorkADay.
+- Press a person for what stands behind their line, or a day for what is due then. Press a task to open it, and give it to somebody else there.
+- Say when somebody is off: from one day to another, or every week on the same day. Everybody says it for themselves, and whoever runs a project for its people. Only they and the people of that project read it.
+- A cleaning that is due on a day off goes to the next person by itself: somebody else of the same project, or whoever cleans another home in that city, whoever has the least to do that day. Take the day off back, and it returns.
+- Whoever runs no project sees their own line.
+
+#SeeWhoHasTooMuchToDo @Workload @tasks
 
 Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.

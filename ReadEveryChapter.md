@@ -676,6 +676,7 @@ These apps are open to you here, and #SeeWhatEachAppDoes says in full what each 
 - **West Virginia Short-Term Rental Law** (@WestVirginiaRentalLaw): The law of short-term rentals in West Virginia: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **What Would My Home Earn?** (@Earn): Whoever has a home sees what homes like it earned with you in the last year, and leaves a way to reach them. They need no account, and stand in your leads at once.
 - **Wisconsin Short-Term Rental Law** (@WisconsinRentalLaw): The law of short-term rentals in Wisconsin: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
+- **Workload** (@Workload): Who has how much to do. One line for each person says what is late, what is open and what is planned on each day of the week, and which days they are off. A cleaning that is due on a day off goes to the next person.
 - **Wyoming Short-Term Rental Law** (@WyomingRentalLaw): The law of short-term rentals in Wyoming: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 - **Yukon Short-Term Rental Law** (@YukonRentalLaw): The law of short-term rentals in Yukon: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
 
@@ -847,7 +848,7 @@ My Data brings your conversations, memory and documents in from other AI service
 
 ### Open the whole menu on a phone or a tablet
 
-The bar at the foot of a phone holds your left menu, its first entries in view. Pull it up by the small handle on its middle, or press the handle: every entry shows with its name and its number. The field under them goes to an app, a listing, a person or an intent by its name.
+The bar at the foot of a phone holds your left menu. Where the menu has more entries than are in view at once, a small handle stands on its middle. Pull the menu up by it, or press it: every entry shows with its name and its number. The field under them goes to an app, a listing, a person or an intent by its name.
 On a tablet, press the arrow under the icons of the menu.
 
 #OpenTheWholeMenu

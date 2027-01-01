@@ -17,6 +17,7 @@ The cleaning tasks of the next 14 days on one calendar: a line for each listing,
 - It says how many guests come next to that home, and when, so beds and towels are set for as many. That is read anew each time it is opened.
 - What the listing tells its cleaner comes with it. Lines that lead to forms you no longer use are left out once the loop names their site after @CheckoutTaskLeavesOut.
 - Each stands in the project its listing names, and is given to whoever that listing names beside it. Where it names the project alone, the cleaning is nobody's yet, and whoever in the project wants it takes it.
+- Whoever is off that day does not get it. It goes to the next person: somebody else of the same project, or whoever cleans another home in that city, and of those the one with the least to do that day. The task says in whose place they have it, and they are told. Once the day off is taken back, it goes back.
 - Whoever has a cleaning can ask an agent for the door code of that home, on its day and until it is done. Nobody else is told it, and @WayInForACleaner says what is told.
 - What a person changed stays: a title somebody gave, the day it is due, who has it, a task somebody cancelled.
 - What is broken, what runs short and what was paid for the home is reported from the cleaning itself, with the home already chosen.

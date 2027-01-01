@@ -11,5 +11,3 @@ A cleaning company has a project of its own on Mench, and one plan for every man
 No manager sees what you do for another. What a manager is paid and what guests write to them, you do not see.
 
 #CleanForSeveralManagersInOnePlan @DayPlan @Projects
-
-Each entity named here has a text of its own at https://mench.com/@Handle.md, and each intent at https://mench.com/Hashtag.md.
