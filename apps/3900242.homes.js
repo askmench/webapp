@@ -91,15 +91,22 @@ module.exports = ({ q, around, choices, stays = async () => null }) => {
   /** Who comes next to the home some entities are about, such as the listing and the stay a cleaning names: { in, out, guests }, how many guests and from which day to which, and nothing of who they are. Without one that is booked: { sleeps }, how
       many the home takes. It is the first stay that begins once the one they name is over, or else on `day`, which is never before today there. Nothing where they name no home the member looks after, or while the stays are still being read
       @param {any} me @param {number[]} ids @param {string} [day] @returns {Promise<{ in?: string, out?: string, guests?: number, sleeps?: number } | undefined>} */
-  async function comes(me, ids, day = '') {
-    const home = await among(me, ids); if (!home) return undefined; const some = new Set(ids.map(N)), by = new Map(); for (const c of await around(me)) by.set(c.creator, [...(by.get(c.creator) || []), c.id, ...(c.kin || [])]);
-    for (const [keeper, conns] of by) {
-      const book = await made('every stay at the homes ' + keeper + ' keeps', () => stays({ id: keeper }), { of: conns, lasts: got => (got ? Infinity : 0) }); if (!book) continue;
-      const at = home.all.map(x => book.home(x.id)).find(Boolean); if (!at) continue; const own = book.stays.find((/** @type {any} */ s) => some.has(s.id)), today = zones.dayIn(book.zone(home.id) || undefined), from = own ? own.out : day > today ? day.slice(0, 10) : today;
-      const [next] = book.stays.filter((/** @type {any} */ s) => s.home === at && s.taken && s !== own && s.in >= from).sort((/** @type {any} */ a, /** @type {any} */ b) => a.in.localeCompare(b.in));
-      return next ? { in: next.in, out: next.out, guests: next.guests } : { sleeps: book.sleeps(at) };
-    }
-    return undefined;
+  const comes = async (me, ids, day = '') => (await ahead(me, [{ ids, day }]))[0];
+  /** the same of several at once, such as every task a phone takes along (apps/3901682.phone.js): what the stays are read for once @param {any} me @param {{ ids: number[], day?: string }[]} asks
+      @returns {Promise<({ in?: string, out?: string, guests?: number, sleeps?: number } | undefined)[]>} */
+  async function ahead(me, asks) {
+    const got = me && asks.some(x => x.ids.length) ? await of(me) : null, by = new Map(), books = [], homeOf = asks.map(x => { const some = new Set(x.ids.map(N)); return (got && got.rows.find(r => r.all.some(y => some.has(y.id)))) || null; }); if (!homeOf.some(Boolean)) return asks.map(() => undefined);
+    for (const c of await around(me)) by.set(c.creator, [...(by.get(c.creator) || []), c.id, ...(c.kin || [])]);
+    for (const [keeper, conns] of by) { const book = await made('every stay at the homes ' + keeper + ' keeps', () => stays({ id: keeper }), { of: conns, lasts: got => (got ? Infinity : 0) }); if (book) books.push(book); }
+    return asks.map(({ ids, day = '' }, n) => {
+      const home = homeOf[n], some = new Set(ids.map(N)); if (!home) return undefined;
+      for (const book of books) {
+        const at = home.all.map(x => book.home(x.id)).find(Boolean); if (!at) continue; const own = book.stays.find((/** @type {any} */ s) => some.has(s.id)), today = zones.dayIn(book.zone(home.id) || undefined), from = own ? own.out : day > today ? day.slice(0, 10) : today;
+        const [next] = book.stays.filter((/** @type {any} */ s) => s.home === at && s.taken && s !== own && s.in >= from).sort((/** @type {any} */ a, /** @type {any} */ b) => a.in.localeCompare(b.in));
+        return next ? { in: next.in, out: next.out, guests: next.guests } : { sleeps: book.sleeps(at) };
+      }
+      return undefined;
+    });
   }
   /** GET /api/homes?find=&next=&is=&of=: those that fit what is typed, as a page shows them; `is`: the one a link names; `only`: the numbers of the ones a form is for, such as those whose inventory was set (?of=inventory)
       @param {any} me @param {{ find?: string, next?: any, is?: string, only?: Set<number> }} [query] */
@@ -116,6 +123,6 @@ module.exports = ({ q, around, choices, stays = async () => null }) => {
     if (!some.length) return spaces.nearest(p, at, among); if (some.length === 1) return some[0];
     for (const m of mine) if (own.includes(m)) { const got = spaces.nearest(p, m, new Set(some)); if (got) return got; } return some[0];
   }
-  return { of, one, among, called, comes, page, goesTo, shown };
+  return { of, one, among, called, comes, ahead, page, goesTo, shown };
 };
 Object.assign(module.exports, { split, addressIn, near, fits, find, wordsOf, asOne });
