@@ -65,6 +65,8 @@
      calendar chooses the day of the task being written. */
   const taskOf = tag => { const it = isTask(tagNow(tag)); return !tag ? null : tk.cur && it(tk.cur) ? tk.cur : (tk.data ? tk.data.tasks : []).find(it) || null; };
   const wsMine = () => (tk.data ? tk.data.spaces : []).filter(w => w.member || w.follows);
+  // what is said where a list of theirs would stand, to whoever is in none
+  const wsNone = () => (given('MayStartSpaces') ? Hx('SayYouHaveNoSpaceYetMakeOneWithTheButtonOnTheLe58uj', "You have no {space} yet. Make one with the button on the left.") : Hx('SayYouAreInNoSpaceYet2n56', "You are in no {space} yet."));
   const wsBy = handle => (tk.data ? tk.data.spaces : []).find(w => w.handle.toLowerCase() === String(handle || '').toLowerCase()) || null;
   /* The spaces stand under each other here as they do in Spaces, and come in that order. wsAbove: the ones above one, nearest
      first; wsWithin: one and every space under it, since its list and its number hold their tasks too; wsDeep: how far in one is
@@ -147,7 +149,7 @@
       p.el.innerHTML = '<p class="tpoph">' + esc(W('workspace')) + '</p>' + list.map(w => row(w, w.handle.toLowerCase() === cur)).join('')
         + (cur && !list.some(w => w.handle.toLowerCase() === cur) ? row(t.space, true, true) : '')
         + '<button type="button" role="menuitemradio" aria-checked="' + !cur + '" data-tpws=""' + (cur ? '' : ' data-tfocus') + '><span class="wsi ic">' + x + '</span><span>' + Hx('SayNone', "None") + '</span>' + (cur ? '' : tick) + '</button>'
-        + (list.length ? '' : '<p class="hint">' + Hx('SayYouHaveNoSpaceYetMakeOneWithTheButtonOnTheLe58uj', "You have no {space} yet. Make one with the button on the left.") + '</p>');
+        + (list.length ? '' : '<p class="hint">' + wsNone() + '</p>');
       return;
     }
     if (p.what === 'people') {

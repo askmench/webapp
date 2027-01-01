@@ -66,7 +66,7 @@
       el.setAttribute('aria-label', W('workspace'));
       el.innerHTML = '<p class="tpoph">' + esc(W('workspace')) + '</p><div class="tmws ddmenu">' + mine.map(w => row(w.handle, wsIcon(w) + '<span>' + esc(w.name) + '</span>', only === w.handle.toLowerCase(), wsDeep(w, mine))).join('')
         + row('', '<span class="wsi ic">' + x + '</span><span>' + Hx('SayNone', "None") + '</span>', only === '') + '</div>'
-        + (mine.length ? '' : '<p class="hint">' + Hx('SayYouHaveNoSpaceYetMakeOneWithTheButtonOnTheLe58uj', "You have no {space} yet. Make one with the button on the left.") + '</p>');
+        + (mine.length ? '' : '<p class="hint">' + wsNone() + '</p>');
       return;
     }
     if (m.panel === 'people') {

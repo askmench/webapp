@@ -26,14 +26,14 @@
      who(action)        the numbers of everybody who may take it
      held(run, id)      is this entity a superpower or a key action, or one that says whom a thing of the site is open to?
      kept(run, id)      or the list of either, or @PrivateValues, the list of what is shown to nobody else, or a list that says whom a thing of the site is open to
-                        (apps/10957.js): who stands there is an administrator's to say
+                        (apps/10957.js), or @WhatAllMayDoOnANewMench (apps/5705313.first.js): who stands there is an administrator's to say
      actions()          the key actions, in their order, each with what stands under it, and powers(), the superpowers
      list()             the superpowers and the key actions, each with who has it: the app Superpowers (apps/10957.js) */
 const mench = require('./interactions');
 const Sx = require('./say');
 const born = require('./born'), { made } = require('./memory'), { UNDER } = require('./listorder');
 const { INCLUDE, FOLLOW, HUMANS, MENCH } = require('./ids');
-const N = Number, LENT = 'maykeeppasswords', IDEATION = 'superpowerofideation', OPEN = ['opentoeveryone', 'opentomembers', 'opentomembershere', 'opentopeople'], LISTS = ['superpowers', 'keyactions', 'privatevalues', ...OPEN];
+const N = Number, LENT = 'maykeeppasswords', IDEATION = 'superpowerofideation', OPEN = ['opentoeveryone', 'opentomembers', 'opentomembershere', 'opentopeople'], LISTS = ['superpowers', 'keyactions', 'privatevalues', 'whatallmaydoonanewmench', ...OPEN];
 const low = (/** @type {string} */ h) => String(h || '').toLowerCase(), BETWEEN = 'l.intent_in IS NULL AND l.intent_out IS NULL';
 
 /** @typedef {{ id: number, admin?: boolean, viaKey?: any, viaLoop?: any, powers?: string[], opens?: string[] } | null | undefined} Me */

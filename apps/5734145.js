@@ -10,6 +10,8 @@
                          sorts them, sets its currency and language, puts it away. The same in every space under it
      moving a space       takes who runs the space it leaves (at the top, the space itself) and the space it joins
      closing a space      takes an administrator of the space itself
+     starting one         takes the key action @MayStartSpaces: a new one, an entity made one, a copy. But whoever signs up on a site
+                         that takes companies on begins with one, their company (`begins`)
      whoever made it     is its first administrator, and steps down or leaves like any other. Somebody always runs a space
      adding somebody     who is placed in spaces under it asks whether those places go, since they open all of these from here
      a new teammate      somebody with no account yet: whoever runs the space and was given the key action (@MayAddTeammates) makes one for them, with a name and what they log in
@@ -53,8 +55,9 @@ const bare = h => String(h || '').replace(/^@/, '').trim();
    paying      which of these spaces have a payroll set (apps/7687070.js): a Set
    login       how an account is made for somebody else: { newcomer, account } (apps/4269.js)          siteOf   a site by its entity's id, with the address it answers at
    lead        whom a lead is about: { whom(me, lead), joined(run, site, me, entity) } (apps/5699101.leads.js)
+   begins      whether whoever signs up on a site begins there with a space of their own (the home page of one that says what Genie does: apps/7970506.page.js)
    home        the home site's own space, which stands for the whole platform */
-module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandle, bosses, openers = bosses, isMember = async () => true, connections = async () => [], staff = async () => null, paying = async () => new Set(), login = () => ({}), lead = { whom: async () => 0, joined: async () => {} }, siteOf = async () => null, moved = () => {}, home = 0, log = () => {}, now = Date.now }) => {
+module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandle, bosses, openers = bosses, isMember = async () => true, connections = async () => [], staff = async () => null, paying = async () => new Set(), login = () => ({}), lead = { whom: async () => 0, joined: async () => {} }, siteOf = async () => null, begins = () => false, moved = () => {}, home = 0, log = () => {}, now = Date.now }) => {
   const { Say } = pub;
   const made = often(Infinity, { now });                                      // changes an hour by one member
   const ids = () => idsOf(q, BORN);
@@ -243,6 +246,8 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     const p = await spaces.now(), how = await spaces.of(me), runs = t => how.runs.has(t.id), done = (line, out = {}) => { log('[spaces] member ' + me.id + ' ' + line); return { ok: true, ...out }; };
     const space = h => { const t = find(p, h); if (!t) throw new Say(Sx('SayThatIsNotASpace', "That is not {a space}")); return t; };
     const mustRun = t => { if (!runs(t)) only(Sx('SayOnlyAnAdministratorOfDoesThat0lpt', "Only {an administrator} of {} does that", t.name)); return t; };
+    const first = what === 'new' && !body.under && begins(site) && ![...p.byId.values()].some(t => t.creator === me.id);      // (the company somebody signs up with: one, and at the top)
+    if (['new', 'adopt', 'duplicate'].includes(what) && !first) needs(me, 'MayStartSpaces');
     const above = body.under && (what === 'new' || what === 'adopt') ? mustRun(space(body.under)) : null; if (above && spaces.level(p, above.id) >= spaces.DEEPEST) throw new Say(Sx('SaySpacesGoLevelsDeepAtMost3eta', "{Spaces} go {} levels deep at most", spaces.DEEPEST));
     // a space that has just been made or found, in its place: the last under the space it goes under, or the first of this member's own
     const settle = async (run, id, mine) => { const t = { id, name: '', up: 0, hung: null, kids: [], people: new Map([[me.id, 'admin']]) }, s = { byId: new Map(p.byId).set(id, t) }, tops = above ? [] : top(p, how, mine), first = tops[0];

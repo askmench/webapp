@@ -8,7 +8,7 @@
     if (!ME) return go(loginFor());
     const r = await get('/api/spaces').catch(() => null); if (!wsSeen || !ws.busy) spacesTake(r, ws.n);
     const list = spacesList().filter(w => w.runs && !w.shut && !spacesAway(w)), at = String(space || mateNow.space).toLowerCase(), title = Tx('SayNewTeammate', "New {teammate}"); mateNow.lead = lead; if (!again) mateNow.done = done;
-    if (!list.length) return dialog(title, icon('user-plus'), '<p class="say">' + Hx('SayYouRunNoSpaceYetMakeOneFirstThenAddPeopleToI7qzc', "You run no {space} yet. Make one first, then add people to it.") + '</p>' + dlgEnd(''), {});
+    if (!list.length) return dialog(title, icon('user-plus'), '<p class="say">' + (given('MayStartSpaces') ? Hx('SayYouRunNoSpaceYetMakeOneFirstThenAddPeopleToI7qzc', "You run no {space} yet. Make one first, then add people to it.") : Hx('SayYouRunNoSpaceYetWhoeverRunsOneCanMakeYouAnAd3qov', "You run no {space} yet. Whoever runs one can make you {an administrator} of it.")) + '</p>' + dlgEnd(''), {});
     const say = String(typed).trim(), mail = /\S@\S+\.\S/.test(say), known = typed && typeof typed === 'object' ? typed : { [mail ? 'email' : /^[+(\d][\d\s().-]{6,}$/.test(say) ? 'phone' : 'name']: say }, roles = menuPairs('TeamRoles').filter(([k]) => k === 'member' || k === 'admin').sort((a, b) => (a[0] === 'admin') - (b[0] === 'admin'));
     dialog(title, icon('user-plus'),
       fl('mt_name', Tx('SayName', "Name"), '<input class="field" id="mt_name" name="name" maxlength="' + longest('CharactersInAName') + '" autocomplete="off" autocapitalize="words" value="' + esc(known.name || '') + '">')

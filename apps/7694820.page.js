@@ -62,7 +62,7 @@
         + '<p class="hint">' + Hx('SayAPDFAFileOfWordExcelOrPowerPointATextFileOrA2rgq', "A PDF, a file of Word, Excel or PowerPoint, a text file or a web page. A file is read here, in your browser: only its words are sent. You see what was read before anything is kept. No {AI model} is asked, so adding one costs nothing.") + '</p></div>')
       + '<h2 class="sec"><span>' + Hx('SayYourDocuments', "Your documents") + '</span></h2>'
       + (d.docs.length ? d.docs.map(ksRow).join('') : empty(Tx('SayYouAddedNoDocumentYet', "You added no document yet"), Tx('SayAddAFileOrAWebPageAndSayWhatItIsAbout04v6', "Add a file or a web page, and say what it is about.")))
-      + '<p class="hint">' + (d.repositories.length ? '' : Hx('SayConnectGitHubOrGoogleDriveInAndARepositoryOr3yor', "Connect {GitHub} or {Google Drive} in {}, and {a repository} or a folder can be kept here, in step by itself.", '<a class="u" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>') + ' ') + Hx('SayAScanIsNotReadItHoldsPicturesOfPagesAndNoWor2k9t', "A scan is not read: it holds pictures of pages, and no words.") + '</p></div>';
+      + '<p class="hint">' + (d.repositories.length || !given('MayConnectApps') ? '' : Hx('SayConnectGitHubOrGoogleDriveInAndARepositoryOr3yor', "Connect {GitHub} or {Google Drive} in {}, and {a repository} or a folder can be kept here, in step by itself.", '<a class="u" href="' + urlOf('pms') + '">' + esc(W('PMSImporter')) + '</a>') + ' ') + Hx('SayAScanIsNotReadItHoldsPicturesOfPagesAndNoWor2k9t', "A scan is not read: it holds pictures of pages, and no words.") + '</p></div>';
   }
   views.knowledgesources = async () => {
     if (!ME) return signInFirst();

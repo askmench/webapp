@@ -115,7 +115,8 @@
   }
 
   /* ---------- the ⋯ of a space (@TaskSpaceMenu on Mench, the same one Tasks shows) ---------- */
-  const spacesCan = w => { const here = !!w.runs && !w.archived; return { edit: !!w.runs, add: here && w.level < (wsSeen.deepest || 5), move: spacesMoves(w) && !w.archived, duplicate: here, copyHandle: true, archive: here, unarchive: !!w.runs && !!w.archived, delete: !!w.runs }; };
+  const spacesStarts = () => given('MayStartSpaces');          // whether its reader makes new ones: whoever may not finds one, asks to join it, and moves the ones they run
+  const spacesCan = w => { const here = !!w.runs && !w.archived; return { edit: !!w.runs, add: here && spacesStarts() && w.level < (wsSeen.deepest || 5), move: spacesMoves(w) && !w.archived, duplicate: here && spacesStarts(), copyHandle: true, archive: here, unarchive: !!w.runs && !!w.archived, delete: !!w.runs }; };
   function spacesDo(what, w) {
     w = spacesBy(w.id); if (!w) return;
     if (what === 'edit') { mySpaces.at = 0; return act('editEntity', { k: 'entity', entity: w.handle }); }      // its own window, as for any entity; what is saved there shows on its line (page/act.js)
@@ -136,9 +137,9 @@
     const b = li.querySelector('[data-wsopen]'); if (b) b.focus({ preventScroll: true });
   }
 
-  /* ---------- the box: it finds a space, adds one, makes an entity one, and asks to join ---------- */
+  /* ---------- the box: it finds a space and asks to join it, and for whoever may start one it adds one, or makes an entity one ---------- */
   const wsBox = { items: [], at: 0, found: [], for: '', timer: 0, adding: false };      // adding: one was added since the caret came to it, so a list of names goes in one after the other
-  const spacesBox = to => { const say = to ? Tx('SayNewSpaceUnder7iie', "New {space} under {}", to.name) : Tx('SayFindASpaceOrAddOne13o8', "Find {a space}, or add one");
+  const spacesBox = to => { const say = to ? Tx('SayNewSpaceUnder7iie', "New {space} under {}", to.name) : spacesStarts() ? Tx('SayFindASpaceOrAddOne13o8', "Find {a space}, or add one") : Tx('SayFindASpace', "Find {a space}");
     return '<div class="wsbox"><span class="wsic">' + icon(to ? 'plus' : 'search') + '</span><input type="text" data-wsq maxlength="' + longest('CharactersInANameLookedUp') + '" role="combobox" aria-expanded="false" aria-autocomplete="list" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="' + esc(say) + '" aria-label="' + esc(say) + '">'
       + (to ? '<button type="button" class="pmsib" data-wsaddx aria-label="' + Hx('SayClose', "Close") + '">' + icon('times') + '</button>' : '') + '<ul class="sug" role="listbox" hidden></ul></div>'; };
   const spacesBoxOf = el => el.closest('.wsaddr') ? spacesBy(ws.add) : null;      // the space its box adds to; none for the one over the list
@@ -150,15 +151,15 @@
     const near = spacesList().filter(w => !w.saving && !w.archived && words(w).some(x => x.includes(low)) && (!to || spacesFits(w, to))).sort((a, b) => begins(b) - begins(a)).slice(0, 6)
       .map(w => ({ k: to ? 'put' : 'go', w, name: w.name, cover: w.cover, about: to ? (way(w) ? Tx('SayMoveItHereFrom58qq', "Move it here from {}", way(w)) : Tx('SayMoveItHere', "Move it here")) : way(w) || '@' + w.handle }));
     const found = wsBox.for === say ? wsBox.found : [], mine = h => spacesList().some(w => w.handle.toLowerCase() === h.toLowerCase());
-    if (ref) { const h = say.slice(1), known = found.some(u => u.handle.toLowerCase() === h.toLowerCase());
+    if (ref) { if (!spacesStarts()) return near; const h = say.slice(1), known = found.some(u => u.handle.toLowerCase() === h.toLowerCase());
       return [...near, ...found.filter(u => !mine(u.handle)).map(u => ({ k: 'adopt', ...u, about: '@' + u.handle + ' · ' + Tx('SayMakeItASpace', "Make it {a space}") })), ...(/^[A-Za-z0-9]{1,55}$/.test(h) && !known && !mine(h) ? [{ k: 'adopt', handle: h, name: '@' + h, cover: '', about: Tx('SayMakeItASpace', "Make it {a space}") }] : [])]; }
-    const fresh = say.length > 1 ? [{ k: 'new', name: say, about: to ? '' : Tx('SayANewSpace', "A new {space}") }] : [], ask = to ? [] : found.filter(t => !mine(t.handle)).map(t => ({ k: t.asked ? 'asked' : 'join', ...t, about: t.asked ? Tx('SayAskedToJoin', "Asked to join") : '@' + t.handle + ' · ' + Tx('SayAskToJoin', "Ask to join") }));
+    const fresh = say.length > 1 && spacesStarts() ? [{ k: 'new', name: say, about: to ? '' : Tx('SayANewSpace', "A new {space}") }] : [], ask = to ? [] : found.filter(t => !mine(t.handle)).map(t => ({ k: t.asked ? 'asked' : 'join', ...t, about: t.asked ? Tx('SayAskedToJoin', "Asked to join") : '@' + t.handle + ' · ' + Tx('SayAskToJoin', "Ask to join") }));
     return to || wsBox.adding ? [...fresh, ...near, ...ask] : [...near.filter(o => begins(o.w)), ...fresh, ...near.filter(o => !begins(o.w)), ...ask];
   }
   function spacesSug(input) {
     const box = input.closest('.wsbox'), ul = box.querySelector('.sug'), typed = input.value.trim(), to = spacesBoxOf(input), who = spaceOfBox(input), items = wsBox.items = who ? spaceOffers(typed, who) : spacesOffers(typed, to); if (wsBox.at >= items.length) wsBox.at = 0;
     ul.innerHTML = items.length ? items.map((o, i) => '<li role="option" data-wsopt="' + i + '" aria-selected="' + (i === wsBox.at) + '"' + (o.k === 'asked' ? ' aria-disabled="true"' : '') + '><span class="wsic">' + (o.k === 'new' ? icon('plus') : o.k === 'mate' ? icon('user-plus') : coverIcon(o.cover, who ? 'user' : 'building')) + '</span><div><b>' + esc(o.k === 'new' || o.k === 'mate' ? Tx('SayAdd8fz4', "Add {}", o.name) : o.name) + '</b>' + (o.about ? '<span>' + esc(o.about) + '</span>' : '') + '</div></li>').join('')
-      : typed || who ? '' : '<li class="tip">' + (to ? Hx('SayTypeANameOrToTurnAnEntityIntoASpace9nnm', "Type a name, or @ to turn {an entity} into {a space}.") : Hx('SayTypeANameToFindASpaceOrAddOneOrToTurnAnEntit2op2', "Type a name to find {a space} or add one, or @ to turn {an entity} into {a space}.")) + '</li>';
+      : typed || who ? '' : '<li class="tip">' + (to ? Hx('SayTypeANameOrToTurnAnEntityIntoASpace9nnm', "Type a name, or @ to turn {an entity} into {a space}.") : spacesStarts() ? Hx('SayTypeANameToFindASpaceOrAddOneOrToTurnAnEntit2op2', "Type a name to find {a space} or add one, or @ to turn {an entity} into {a space}.") : Hx('SayTypeTheNameOfASpaceToFindItOrToAskToJoinIt9f30', "Type the name of {a space} to find it, or to ask to join it.")) + '</li>';
     ul.hidden = !ul.innerHTML; input.setAttribute('aria-expanded', String(!ul.hidden)); const on = ul.querySelector('[aria-selected="true"]'); if (on) on.scrollIntoView({ block: 'nearest' });
   }
   const spacesSugShut = box => { const ul = box && box.querySelector('.sug'); if (ul) { ul.hidden = true; ul.innerHTML = ''; box.querySelector('input').setAttribute('aria-expanded', 'false'); } };
@@ -262,7 +263,7 @@
     ready = () => { spacesDraw(); if (want) spacesShow(want); };
     const runs = spacesList().some(w => w.runs);
     return appHead('Workspaces') + '<div class="ws">' + spacesBox(null) + '<div class="wshead" data-wshead></div><ul class="wsl wstree"></ul><div class="wsawayh" data-wsawayh></div><ul class="wsl wsaways" data-wsaway></ul><div data-wsfoot></div>'
-      + '<p class="hint pad">' + (runs ? Hx('SayDragASpaceOntoAnotherToPutItUnderItOrBetween61qj', "Drag {a space} onto another to put it under it, or between two to sort them, up to {} levels deep. Press its picture to choose several. Whoever is in {a space} opens every {space} under it.", n(wsSeen.deepest || 5)) : !spacesList().length ? Hx('SayYouAreInNoSpaceYetTypeANameAboveToStartOneOf185u', "You are in no {space} yet. Type a name above to start one of your own: you run it, and choose who is in it. Or type the name of one there is, and ask to be let in.") : Hx('SayWhoRunsASpaceMovesItRenamesItAndAddsSpacesUn0ru6', "Who runs {a space} moves it, renames it and adds {spaces} under it.")) + '</p><div class="tmass wsmass" data-wsmass hidden></div></div>';
+      + '<p class="hint pad">' + (runs ? Hx('SayDragASpaceOntoAnotherToPutItUnderItOrBetween61qj', "Drag {a space} onto another to put it under it, or between two to sort them, up to {} levels deep. Press its picture to choose several. Whoever is in {a space} opens every {space} under it.", n(wsSeen.deepest || 5)) : !spacesList().length ? (spacesStarts() ? Hx('SayYouAreInNoSpaceYetTypeANameAboveToStartOneOf185u', "You are in no {space} yet. Type a name above to start one of your own: you run it, and choose who is in it. Or type the name of one there is, and ask to be let in.") : Hx('SayYouAreInNoSpaceYetTypeTheNameOfOneAboveAndAs6baf', "You are in no {space} yet. Type the name of one above, and ask to be let in.")) : Hx('SayWhoRunsASpaceMovesItRenamesItAndChoosesWhoIs24ql', "Who runs {a space} moves it, renames it and chooses who is in it.")) + '</p><div class="tmass wsmass" data-wsmass hidden></div></div>';
   };
   views.spaces.patch = spacesDraw;      // (read again, it draws what changed in place: page/current.js)
   document.addEventListener('click', e => {

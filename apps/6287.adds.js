@@ -1,7 +1,7 @@
 // App 6287 on mench.com: Marketplace (@Marketplace, born @apps). What members add to it, written from their own words, and what waits for a yes.
 // What Mench is, in full: https://mench.com/about
 'use strict';
-/* Whoever is signed in adds an app, a connector, an agent, a skill, a loop or a goal, by the button beside the search (apps/6287.page.adds.js). Each is made where it always was: an app by apps/7938657.js, an agent by apps/7694826.js, a skill
+/* Whoever is signed in adds an agent, a skill, a loop or a goal, by the button beside the search (apps/6287.page.adds.js); an app, whoever may make apps (@MayMakeApps), and a connector, whoever may connect them (@MayConnectApps). Each is made where it always was: an app by apps/7938657.js, an agent by apps/7694826.js, a skill
    and a loop as the intents they are, a goal by apps/9884069.js. Here is what those have in common:
 
      draft      { kind, words, clock }: somebody says in their own words what they want, and their own AI model writes it out as what it is to be. It is put before them, to change and to add; nothing is added by this. What the
@@ -127,7 +127,8 @@ module.exports = ({ q, pool, pub, asks, once = async () => true, ai, catalogue, 
     return '';
   }
   async function connector(site, me, b = {}) {
-    signed(me); const web = siteOf(b.site), typed = one(b.name, MOST.name); if (!typed && !web) throw new Say(Sx('SayWriteWhatTheServiceIsCalledOrItsWebAddress0owt', "Write what the service is called, or its web address"));
+    signed(me); if (!(await asks(me, 'MayConnectApps'))) throw new Refuse(refused());
+    const web = siteOf(b.site), typed = one(b.name, MOST.name); if (!typed && !web) throw new Say(Sx('SayWriteWhatTheServiceIsCalledOrItsWebAddress0owt', "Write what the service is called, or its web address"));
     if (String(b.site || '').trim() && !web) throw new Say(Sx('SayThatIsNoWebAddressItLooksLikeExampleCom04um', "That is no web address. It looks like example.com"));
     const boss = await mayAnswer(me, 'connector'), all = await groupsOf('connector'), group = all.find(g => low(g.handle) === low(b.group)); if (!group) throw new Say(Sx('SayChooseACategory', "Choose a category"));
     const there = await held(typed, web); if (there) return { ok: true, there: true, app: there.handle, name: there.name };

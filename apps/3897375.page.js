@@ -214,7 +214,7 @@
         archived: myStored.length || wsAway.size || shelf ? '<a href="' + esc(listHref('', 'archived')) + '"' + (!ws && shelf ? ' aria-current="page"' : '') + ' title="' + esc(W('ArchivedTasks')) + '">' + pic('ArchivedTasks', 'box-archive') + '<span>' + esc(W('ArchivedTasks') || Tx('SayArchived', "Archived")) + '</span><b>' + myStored.length + '</b></a>' : ''
       }) + '</div>'
       + '<div class="twshd"><h2><a href="' + esc(urlOf('spaces')) + '">' + esc(W('Workspaces')) + '</a></h2>'
-      + '<button type="button" class="twsplus" data-twsnew title="' + Hx('SayNewSpace', "New {space}") + '" aria-label="' + Hx('SayNewSpace', "New {space}") + '">' + icon('plus') + Hx('SayNew', "New") + '</button></div>'
+      + (given('MayStartSpaces') ? '<button type="button" class="twsplus" data-twsnew title="' + Hx('SayNewSpace', "New {space}") + '" aria-label="' + Hx('SayNewSpace', "New {space}") + '">' + icon('plus') + Hx('SayNew', "New") + '</button>' : '') + '</div>'
       + '<ul class="wstree tstree" data-own aria-label="' + esc(W('Workspaces')) + '"></ul>'
       + others.map(w => '<div class="tsrow">' + tasksGo(w) + '</div>').join('')
       + '</nav>';

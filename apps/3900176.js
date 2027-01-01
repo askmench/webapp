@@ -2018,6 +2018,8 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     const [who] = await mench.entities(q, { id: me.id }, 'handle');
     if (!who) throw new Say(Sx('SaySignInFirst', "Sign in first"));
     let ws = mine ? mine.handle : '';
+    // (whoever may start no space has them in the one their listings are in: the space most of these connections belong to, of those they open)
+    if (!ws && !may(me, 'MayStartSpaces')) { const { opens } = await spaces.of(me), near = plan.spaces.map(w => every.get(w)).find(t => t && opens.has(t.id)); if (near) ws = near.handle; }
     if (!ws) {
       const taken = async h => (await q(`SELECT 1 FROM mench.active_entities WHERE lower(handle) = lower($1) UNION ALL SELECT 1 FROM mench.active_intents WHERE lower(hashtag) = lower($1) LIMIT 1`, [h])).length > 0;
       let want = 'ChannelTasks';

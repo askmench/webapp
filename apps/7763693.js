@@ -6,7 +6,8 @@
 //   asked       the domain, and nothing else that has no default: the site's name (made from the domain), its line, its
 //               picture, what it is for, and its first intent, which its owner reads before it is published as theirs
 //   made        an entity of the member's own, that is also a space of theirs, with the left menu its kind starts with and the
-//               first intent pinned on its home. Whoever runs every space gets a task with the answers, the same day
+//               first intent pinned on its home. Whoever runs every space gets a task with the answers, the same day. Since it
+//               is a space it takes the key action that starts one, @MayStartSpaces; another domain for a site of theirs does not
 //   waiting     the site under @ConnectingDomains, with the domain as the value of that link, until it is live
 //   proved      by its DNS: only whoever controls a domain can point it here. A subdomain by its CNAME, a root domain by the
 //               CNAME of its www. Where that proves nothing (the domain led here already when it was typed, or two members
@@ -21,7 +22,7 @@
 // Nothing is kept but on Mench. What the DNS says is read again each time, from the domain's own name servers, so a
 // record is seen when it is saved and not when it has spread.
 const mench = require('../interactions');
-const { may } = require('../rights');
+const rights = require('../rights'), { may } = rights;
 const together = require('../together'), given = require('../given');
 const { domainToASCII, domainToUnicode } = require('node:url'), net = require('node:net');
 const { publicAddress } = require('./7694841.oauth');
@@ -252,6 +253,7 @@ module.exports = ({ q, pool, pub, born, uses, pms, tasks, sites, forget = () => 
     if (taken && !theirs(me, taken)) throw new Say(Sx('SayIsASiteOnMenchAlready7t6e', "{} is {a site} on {Mench} already: @{}", t.host, taken.handle));
     if (wanted && (!there || !theirs(me, there))) throw new Refuse(Sx('SayThatIsNotASiteOfYours', "That is not {a site} of yours"));
     if (taken && taken.site === HOME.id) throw new Say(Sx('SayIsMenchItself9yx9', "{} is {Mench} itself", t.host));
+    if (!there || there.space === false) rights.needs(me, 'MayStartSpaces');      // a new site, or an entity of theirs that becomes one
     if (on.some(c => c.host === t.host && theirs(me, c) && (!runsAll(me) || c.creator === me.id))) throw new Say(Sx('SayIsOnItsWayAlready7qgj', "{} is on its way already", t.host));
     if (!may(me, 'MayGoPastLimits')) {
       const mine = new Set([...on.filter(c => c.creator === me.id).map(c => c.host), ...all.filter(s => s.owner === me.id).flatMap(s => s.hosts)]), per = await setting(k.per, 3), most = await setting(k.most, 25);

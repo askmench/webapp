@@ -1874,7 +1874,7 @@ const pms = require('./apps/3900164')({ errands: { create: (site, me, body, form
 const appServers = require('./apps/5707023.servers')({ q, adapter: mcpServer, write: fn => together(pool, fn), home: () => HOME.id, listOf: () => born.idOf(q, 'AppServers'), moved: () => { beat.at = 0; }, log: m => console.log(m) });
 // Spaces (apps/5734145.js): the spaces a member opens, and everything that is changed about one
 const spacesApp = require('./apps/5734145')({ tell: (id, what) => phone.tell(id, what), pool, q, pub, Refuse: pub.Refuse, idsOf: born.idsOf, freeHandle, bosses, openers: () => rights.who('MayOpenLimitedIntents'), isMember, connections: me => pms.readable(me), staff: (me, ids) => payroll.staffIn(me, ids), paying: ids => payroll.paying(ids), login: () => ({ newcomer, account }), lead: { whom: (...a) => leads.whom(...a), joined: (...a) => leads.joined(...a) }, siteOf,
-  moved: () => { beat.at = 0; }, home: HOME.id, log: m => console.log(m) });
+  begins: site => site.homeKind === 'genie', moved: () => { beat.at = 0; }, home: HOME.id, log: m => console.log(m) });
 // The connection a site uses (apps/3900164.siteuses.js): a site's own texts, email and files go through a connection an
 // administrator made in Connectors, which the site follows on Mench. See the senders (sendEmail, sendText) and the file
 // store (readFileStore).
