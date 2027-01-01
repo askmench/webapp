@@ -1,23 +1,66 @@
-/* What a program sees of the official pages of Genie Law on the site it stands on: each rule of that site whose section is in the page as it is sent, and each whose section is not. The reading is the one of apps/9347229.check.js.
-   https://mench.com/about */
-(async (most = 60, also = '', pause = 1500) => {
-  const plain = html => String(html || '').replace(/<(script|style|head|svg)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&#(\d+);/g, (m, c) => String.fromCharCode(+c)).replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
-  const rx = v => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), N = Number;
-  const wordsIn = says => [...new Set(String(says || '').toLowerCase().match(/\p{L}{5,}|\d[\d,.]*\d|\d/gu) || [])], near = (text, words) => { const t = text.toLowerCase(); return words.reduce((n, w) => n + (t.includes(w) ? 1 : 0), 0); };
-  function places(text, cite) {
-    const first = String(cite || '').split(';')[0].trim(), num = (/(?:§§?|\b(?:ss?|arts?)\.)\s*(\w*\d[\w.:-]*\w|\d)/.exec(first) || /(\d*[A-Za-z]?[\w.:-]*\d[\w-]*)[^\w]*$/.exec(first) || [])[1] || '', act = /^\d{1,3}$/.test(num), head = '\\.?\\s*(?:\\(1\\)|[A-Z“"])', out = []; if (!num) return out;
-    for (const m of text.matchAll(new RegExp('(?:^|[^\\w.])' + rx(num) + (act ? head : '(?!\\w)'), 'g'))) { const end = act ? text.slice(m.index + num.length + 2).search(new RegExp('\\s' + (N(num) + 1) + head)) : -1; out.push([m.index, end < 0 ? text.length : m.index + end + num.length + 2]); if (out.length === 400) break; }
-    return out;
-  }
-  function part(text, cite, says = '') {
-    const words = wordsIn(says); let best = '', top = -1; for (const [from, to] of places(text, cite)) { const t = text.slice(from, Math.min(to, from + 4000)), n = near(t, words); if (n > top || (n === top && t.length > best.length)) { best = t; top = n; } }
-    if (best.length > 200) return best.trim(); const long = words.filter(w => /^\p{L}/u.test(w)); if (long.length < 3) return '';
-    best = text.split(/(?<=[.!?])\s+/).filter(s => s.length < 600 && near(s, long) > 2).join(' '); return best.length > 200 ? best : '';
-  }
-  const law = await fetch('https://raw.githubusercontent.com/askmench/webapp/genie-law-rows/out/law.json').then(r => r.json()), host = location.host.replace(/^www\./, '');
-  const rules = law.intents.map(x => ({ h: x.h, url: (x.text.match(/@LawPage (\S+)/) || [])[1] || '', cite: (x.text.match(/@LawCitation (.+)/) || [])[1] || '', says: x.text.split('\n').filter(l => l && !/^[@+#;]/.test(l)).join(' ') })).filter(r => { try { const u = new URL(r.url); return u.host.replace(/^www\./, '') === host; } catch { return false; } }).filter(r => !also || r.h.includes(also) || r.url.includes(also));
-  const pages = new Map(); for (const r of rules) pages.set(r.url, [...(pages.get(r.url) || []), r]);
-  const queue = [...pages].slice(0, most), out = [], t0 = Date.now();
-  await Promise.all(Array.from({ length: pause ? 1 : 4 }, async () => { for (let x = queue.shift(); x; x = queue.shift()) { const [u, rs] = x; if (pause) await new Promise(r => setTimeout(r, pause)); if (Date.now() - t0 > 40000) { out.push('LATE ' + u); continue; } try { const r = await fetch(u.replace(/^https:\/\/[^/]+/, location.origin), { credentials: 'omit' }), ct = r.headers.get('content-type') || ''; if (!r.ok || /pdf/.test(ct)) { out.push(r.status + ' ' + ct.split(';')[0] + ' ' + u); continue; } const t = plain(await r.text()); for (const q of rs) { const p = part(t, q.cite, q.says); out.push((p ? 'ok ' + p.length : 'NONE of ' + t.length) + ' ' + q.h + ' | ' + q.cite.slice(0, 60)); } } catch (e) { out.push('ERR ' + String(e.message).slice(0, 60) + ' ' + u); } } }));
-  return host + ': ' + rules.length + ' rules on ' + pages.size + ' pages; ok ' + out.filter(x => /^ok /.test(x)).length + '\n' + out.filter(x => !/^ok /.test(x)).join('\n');
+/* What a program sees of the official pages of Genie Law on the site it stands on, read as apps/9347229.check.js reads them. https://mench.com/about */
+(async (how = {}) => {
+const { most = 40, only = '', pause = 1200, show = 0, skip = 0 } = how, N = Number;
+/* ---------- pure ---------- */
+/** Where a program reads a rule: an address for each of its sections, else its official page @param {any} r @returns {string[]} */
+const pagesOf = r => (r.texts && r.texts.length ? r.texts : [r.url || '']).filter(u => /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}\//i.test(u));
+/** The words of a page @param {any} html */
+const plain = html => String(html || '').replace(/<(script|style|head|svg)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&#(\d+);/g, (m, c) => String.fromCharCode(N(c))).replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+/** Every text in what a service hands over as JSON @param {any} v @returns {string} */
+const textsIn = v => (typeof v === 'string' ? v : v && typeof v === 'object' ? Object.values(v).map(textsIn).join(' ') : '');
+const rx = v => String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// the words of a rule a page that speaks of it holds too: the long ones, and its numbers
+const wordsIn = says => [...new Set(String(says || '').toLowerCase().match(/\p{L}{5,}|\d[\d,.]*\d|\d/gu) || [])], near = (/** @type {string} */ text, /** @type {string[]} */ words) => { const t = text.toLowerCase(); return words.reduce((n, w) => n + (t.includes(w) ? 1 : 0), 0); };
+const LONG = 40000;      // what is read of one section at the most
+/** Every section a rule stands on, as it is cited: what a semicolon parts, and the numbers of a list, as in "ss. 151 and 8" @param {any} cite @returns {string[]} */
+const sectionsOf = cite => String(cite || '').split(';').flatMap(c => { const m = /^(.*?(?:§§|\b(?:ss|arts)\.)\s*)(\S.*)$/.exec(c.trim()); return m ? m[2].split(/,\s*|\s+(?:and|to)\s+/).filter(x => /\d/.test(x)).map(x => m[1] + x) : c.trim() || []; });
+/** The number of a section @param {string} cite */
+const numberOf = cite => (/(?:§§?|\b(?:ss?|arts?)\.)\s*(\w*\d[\w.:-]*\w|\d)/.exec(cite) || /(\d*[A-Za-z]?[\w.:-]*\d[\w-]*)[^\w]*$/.exec(cite) || [])[1] || '', plainNumber = num => /^\d{1,3}$/.test(num);
+/** Where on a page a section stands: [from, to] of each place its number stands at, or with `begins` of each its own text begins at, up to where the next section does. Of a whole act, whose sections are 1, 2 and 3, a number
+    counts only where a text begins @param {string} text @param {string} cite one section @param {boolean} [begins] @returns {[number, number][]} */
+function places(text, cite, begins = false) {
+  const num = numberOf(cite), act = plainNumber(num), head = '[.\\]]?\\s*(?:\\([1aA]\\)|[A-Z“"])', out = /** @type {[number, number][]} */ ([]); if (!num) return out;
+  const next = new RegExp(act ? '\\s' + (N(num) + 1) + head : '[^\\w.]' + rx(num.replace(/\d+[A-Za-z]*$/, '')) + '\\d[\\w.:-]*\\.?\\s+[A-Z“"]');
+  for (const m of text.matchAll(new RegExp('(?:^|[^\\w.])' + rx(num) + (act || begins ? head : '(?!\\w)'), 'g'))) { const from = m.index + (act ? num.length + 2 : 200), end = text.slice(from, from + LONG).search(next); out.push([m.index, end < 0 ? Math.min(text.length, from + LONG) : from + end]); if (out.length === 400) break; }
+  return out;
+}
+/** Where each section of a rule stands on a page, [from, to]: of all the places of its number the one with the most words of the rule behind it, so that the list of sections a chapter begins with is not taken for the
+    section, and of an act, whose list says the same words, the last. One that is named beside the first counts only where its own text begins, and not where another speaks of it @param {string} text @param {any} cite @param {string[]} words @returns {[number, number][]} */
+function stands(text, cite, words) {
+  const out = /** @type {[number, number][]} */ ([]);
+  sectionsOf(cite).forEach((c, i) => { let best = /** @type {[number, number] | null} */ (null), most = -1, long = 0; for (const [from, to] of places(text, c, i > 0)) { const t = text.slice(from, Math.min(to, from + 4000)), n = near(t, words); if (t.length > 200 && (n > most || (n === most && (plainNumber(numberOf(c)) || t.length > long)))) { best = [from, to]; most = n; long = t.length; } } if (best && !out.some(x => x[0] === best[0])) out.push(best); });
+  return out.map(([from, to]) => [from, Math.min(to, ...out.map(x => x[0]).filter(x => x > from + 200))]);
+}
+/** What counts of a page for a rule: its sections, 4,000 characters of each at the most. A page that names no section, as a city's own does not: the sentences that speak of what the rule speaks of. '' where there is neither
+    @param {string} text @param {any} cite @param {any} [says] the words of the rule */
+function part(text, cite, says = '') {
+  const words = wordsIn(says), its = stands(text, cite, words); if (its.length) return its.map(([from, to]) => text.slice(from, Math.min(to, from + 4000)).trim()).join('\n');
+  const long = words.filter(w => /^\p{L}/u.test(w)); if (long.length < 3) return '';
+  const best = text.split(/(?<=[.!?])\s+/).filter(s => s.length < 600 && near(s, long) > 2).join(' '); return best.length > 200 ? best : '';
+}
+/** Of a text that is longer than it may be, the pieces that hold the most of some words, in their order, and its beginning where that says what it is; […] stands where something was left out
+    @param {string} text @param {string[]} words @param {number} most @param {boolean} begins */
+function pieces(text, words, most, begins) {
+  if (text.length <= most) return text.trim(); const all = ['']; for (const s of text.split(/(?<=[.;:])\s+/).flatMap(x => x.match(/[^]{1,1200}/g) || [])) { if (all[all.length - 1].length > 500) all.push(''); all[all.length - 1] += s + ' '; }
+  const kept = new Set(begins ? [0] : []); let left = most - (begins ? all[0].length : 0); for (const [i] of all.map((p, i) => /** @type {[number, number]} */ ([i, near(p, words)])).sort((a, b) => b[1] - a[1] || a[0] - b[0])) if (!kept.has(i) && all[i].length <= left) { kept.add(i); left -= all[i].length; }
+  return [...kept].sort((a, b) => a - b).map((i, n, list) => (n && list[n - 1] !== i - 1 ? '[…] ' : '') + all[i]).join('').trim();
+}
+/** What of a page a model is shown beside a rule, `most` characters at the most: its sections, or the whole page where it names none @param {string} text @param {any} r @param {number} most */
+function passages(text, r, most) {
+  const says = [r.title, r.says, r.value].join(' '), words = wordsIn(says), its = stands(text, r.cite, words); if (!its.length) return part(text, r.cite, says) && pieces(text, words, most, false);
+  return its.map(([from, to]) => pieces(text.slice(from, to), words, Math.floor(most / its.length), true)).join('\n\n');
+}
+/** The mark of a text. It begins with how the text was cut out of its page (CUT): one that was cut otherwise says nothing of whether the law changed @param {string} t */
+// a file no word could be taken out of is known by its mark alone
+const isFile = t => t.startsWith('pdf ');
+/** What counts of its pages for a rule, '' where one of them could not be read @param {string[]} texts @param {any} r */
+const partOf = (texts, r) => { if (!texts.length || texts.some(t => !t)) return ''; const files = texts.filter(isFile), its = part(texts.filter(t => !isFile(t)).join(' '), r.cite, r.title + ' ' + r.says); return its || files.length === texts.length ? [...files, its].join(' ').trim() : ''; };
+
+
+const law = how.law || await fetch('https://raw.githubusercontent.com/askmench/webapp/genie-law-rows/out/law.json').then(r => r.json()), host = location.host.replace(/^www\./, ''), HU = u => { try { return new URL(u).host.replace(/^www\./, '') } catch { return '' } };
+const all = law.intents.map(x => ({ id: x.h, hashtag: x.h, title: x.text.split('\n')[0], url: (x.text.match(/@LawPage (\S+)/) || [])[1] || '', texts: [...x.text.matchAll(/@LawPageForPrograms (\S+)/g)].map(m => m[1]), cite: (x.text.match(/@LawCitation (.+)/) || [])[1] || '', value: (x.text.match(/@LawValue (.+)/) || [])[1] || '', says: x.text.split('\n').slice(3).filter(l => l && !/^[@+#;]/.test(l)).join(' ') }));
+const rules = all.filter(r => pagesOf(r).some(u => HU(u) === host)).filter(r => !only || r.id.includes(only) || pagesOf(r).some(u => u.includes(only))).slice(skip), got = new Map(), out = [], t0 = Date.now(); let n = 0;
+const open = async u => { if (got.has(u)) return got.get(u); if (HU(u) !== host) return 'ELSEWHERE'; if (n++) await new Promise(r => setTimeout(r, pause)); let t = ''; try { const r = await fetch(u.replace(/^https:\/\/[^/]+/, location.origin), { credentials: 'omit' }), ct = r.headers.get('content-type') || ''; if (!r.ok) t = ''; else if (/pdf/.test(ct)) { if (!window.MenchKnowledge) (0, eval)(await fetch('https://raw.githubusercontent.com/askmench/webapp/main/apps/7694820.browser.js').then(r => r.text())); const b = new Uint8Array(await r.arrayBuffer()), s = await window.MenchKnowledge.pdfText(b); t = String(s.text || '').replace(/\s+/g, ' ').trim(); if (!t) out.push('PDF ' + (s.why || '') + ' ' + b.length + ' ' + u); } else t = /json/.test(ct) ? plain(textsIn(await r.json())) : plain(await r.text()); if (!t) out.push(r.status + ' ' + ct.split(';')[0] + ' ' + u); } catch (e) { out.push('ERR ' + String(e.message).slice(0, 60) + ' ' + u); } got.set(u, t); return t; };
+let ok = 0; for (const r of rules.slice(0, most)) { if (Date.now() - t0 > 38000) { out.push('LATE ' + r.id); continue; } const texts = []; for (const u of pagesOf(r)) texts.push(await open(u)); const text = texts.filter(t => t !== 'ELSEWHERE').join(' '), says = r.title + ' ' + r.says, its = stands(text, r.cite, wordsIn(says)), p = part(text, r.cite, says), want = sectionsOf(r.cite).length; if (p && (its.length === want || !its.length)) ok++; if (show || !p || (its.length && its.length !== want)) out.push((p ? its.length + '/' + want : 'NONE of ' + text.length) + ' ' + r.id + ' | ' + r.cite.slice(0, 90) + (show ? ' | ' + (its.length ? its.map(([a, b]) => '[' + (b - a) + '] ' + text.slice(a, a + show)).join(' || ') : p.slice(0, show)) : '')); }
+return host + ': ' + rules.length + ' rules; ok ' + ok + '\n' + out.join('\n');
 })
