@@ -66,6 +66,8 @@ const PROGRAM = {
   TX: s => { const [c, n] = s.split(' '); return `https://tcss.legis.texas.gov/resources/${c}/htm/${c}.${n.split('.')[0]}.htm` },
   SD: s => `https://sdlegislature.gov/api/Statutes/${s}.html`,
   ON: (s, page) => page.replace('https://www.ontario.ca/laws/', 'https://www.ontario.ca/laws/api/v2/legislation/en/doc-search/'),
+  /* the acts of the Northwest Territories, each a PDF on the territory's own site */
+  NT: (s, page) => { const f = { TA: 'tourism/tourism', CTV: 'cities-towns-and-villages/cities-towns-and-villages', HRA: 'human-rights/human-rights', HKA: 'hotel-keepers/hotel-keepers' }[s.split(' ')[0]]; return f ? 'https://www.justice.gov.nt.ca/en/files/legislation/' + f + '.a.pdf' : page },
   BC: (s, page) => { const [k, n] = s.split(' '), of = PARTS[k]; return of ? 'https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/' + of[0] + '_' + pad(of[1].filter(x => x <= parseFloat(n)).length, 2) : page }
 };
 module.exports = { URL, PROGRAM };
