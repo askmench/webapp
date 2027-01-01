@@ -1442,6 +1442,8 @@ Payout Monitor shows what your reservations are still to bring in, the past ones
 - The window of a reservation and that of a listing say what is still to come of it, wherever you open them.
 - A loop that references @PayoutTasks keeps one task for each channel whose payouts are overdue: it names them, is brought up to date each time the loop runs, and is finished once nothing is overdue any more. Payout Monitor links to those tasks, and begins such a loop for you.
 - The window of a reservation and that of a listing say what is still to come of it, wherever you open them.
+- A loop that references @PayoutTasks keeps one task for each channel whose payouts are overdue: it names them, is brought up to date each time the loop runs, and is finished once nothing is overdue any more. Payout Monitor links to those tasks, and begins such a loop for you.
+- The window of a reservation and that of a listing say what is still to come of it, wherever you open them.
 - The number beside it is how many payouts are overdue, and Today says the same.
 - Your transactions are shown to you and to whoever runs a project the connection is shared with, and to nobody else.
 
