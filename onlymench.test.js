@@ -70,4 +70,33 @@ test('Mench for Chrome keeps on a computer its keys, copies, and what is on its 
   only(all(EXTENSION, /\b(?:local|session)Storage\.setItem\('([^']+)'/g).map(x => x.m[1]), ['menchUser'], 'kept in the page of a website');
 });
 
+/* A list of words typed in the code is one nobody can add to without changing the code. Eight words or more are found, in an array, a text that is split, or a pattern, but where each (all but one, for some were born in small letters) is the handle
+   an entity was born with: that list is read from Mench. What may be typed is no list of anything but the code itself, and stands here by its file and its first two words */
+test('no list of words is typed in the code, but the ones the code is made of', () => {
+  const MAY = {
+    'words of a language it is written in, or of a program it runs': ['pageparts.js: return typeof', 'page/start.js: b i', 'apps/7694820.browser.js: script style', 'apps/42582.fonts.js: serif sans-serif', 'apps/42145.js: text number', 'apps/3904406.cron.js: jan feb', 'apps/3467924.makers.js: -v error', 'apps/5705313.js: INSERT INTO'],
+    'the columns of the tables of Mench': ['apps/5705313.js: id time', 'apps/7880109.js: id time'],
+    'how a file ends, or what its first bytes say it is': ['server.js: jpg png', 'apps/12524.js: jpg png', 'apps/12524.js: heic heix', 'apps/3303.js: md mdx'],
+    'the headers of HTTP': ['apps/3900164.said.js: authorization cookie', 'apps/5707369.js: host content-length'],
+    'what goes wrong with a connection, as the database and the network say it': ['registry.js: 57P01 57P02', 'registry.js: shutting down'],
+    'names that lead nowhere on the internet': ['outbound.js: local localhost', 'apps/7763693.js: local localhost'],
+    'the fields of what a program is asked for or sends, as it names them': ['apps/3467924.js: "language" "kind"', 'apps/3467924.makers.js: code type', 'apps/3900252.ratings.js: "ratings" "n"', 'apps/6287.adds.js: "name" "about"', 'apps/7694817.js: "about" "n"', 'apps/7722704.snap.js: "ideas" "t"', 'apps/3900164.said.js: access_token accesstoken', 'apps/5699954.doing.js: would_be name?', 'apps/5699954.hosts.js: listing arrives', 'apps/7994493.js: name street', 'apps/5707369.a2a.js: TASK_STATE_UNSPECIFIED TASK_STATE_SUBMITTED'],
+    'what the code itself tells apart, by a key nobody reads': ['apps/3445693.page.js: kind type', 'apps/3541686.messaging.js: sms fate', 'apps/3541686.page.js: state space', 'apps/3895805.page.js: credit busy', 'page/intents.js: credit busy', 'apps/3900264.page.change.js: in out', 'apps/3900264.page.reserve.js: listing in', 'apps/3901966.js: popup snap', 'apps/44328.page.js: single multi', 'apps/5705434.js: lowest best', 'apps/6287.adds.js: text number', 'apps/6287.js: forms presentation', 'apps/6287.js: login logout', 'apps/7938657.js: pick picks', 'page/inview.js: home entity', 'apps/3900176.js: sentiment ratings'],
+    'what entities were born as, whom Mench is asked for': ['apps/3900164.builds.js: pmsapikey clientid'],
+    'files of this repository': ['apps/3904406.codecheck.js: sitekey.js 3901691.js', 'apps/6172865.timed.js: interactions.js: memory.js:', 'apps/6287.code.js:  apps'],
+    'for the tool that lays the texts of the site, before they are on Mench': ['apps/7780728.js: Mench Genie', 'apps/7780728.js: link goal', 'apps/7780728.js: voice note']
+  };
+  const found = [], text = n => !!n && n.type === 'Literal' && typeof n.value === 'string', lists = n => n.type === 'ArrayExpression' && n.elements.every(text) ? n.elements.map(e => e.value) : n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && n.callee.property.name === 'split' && text(n.callee.object) ? n.callee.object.value.split(/[ ,|\n]+/)
+    : n.regex ? (/(?:^|[(:])((?:[\w -]+\|){7,}[\w -]+)(?:\)|$)/.exec(n.regex.pattern) || ['', ''])[1].split('|') : [];
+  for (const f of CODE.filter(x => /\.js$/.test(x) && x !== 'tray.js')) { const src = read(f), how = { ecmaVersion: 'latest', allowReturnOutsideFunction: true, allowAwaitOutsideFunction: true }; let tree; try { tree = acorn.parse(src, how); } catch (e) { tree = acorn.parse('async () => {' + src + '\n}', how); }
+    (function walk(n) { if (!n || typeof n !== 'object') return; if (Array.isArray(n)) return n.forEach(walk); if (typeof n.type !== 'string') return; const words = lists(n); if (words.length >= 8 && words.filter(w => !/^[A-Z][A-Za-z0-9]+$/.test(w)).length > 1) found.push(f + ': ' + words.slice(0, 2).join(' ').split(' ').slice(0, 2).join(' ')); Object.values(n).forEach(walk); })(tree); }
+  only(found, Object.values(MAY).flat(), 'a list typed in the code: place its entities under one and read them there (https://mench.com/MakeAMenuAListOfEntities), or make it a line of a skill (theirwords.js)');
+});
+
+test('a link says one thing: no two facts are packed into its value', () => {
+  // what is locked or signed is one thing to everybody but whoever opens it
+  const MAY = { 'apps/27238.link.js': 'signed as a whole: an account that a link opens', 'apps/5840354.keep.js': 'locked: how a vault is opened', 'apps/7663199.erase.js': 'locked: a key of a vault; and the day somebody asks to be erased, with the spaces that are asked', 'apps/5707369.a2a.js': 'what another agent sent, as it is answered about it later' };
+  only(one(all(SERVER, /\bvalue: *(?:JSON\.stringify\(|\[[^\]]*,[^\]]*\](?:\.filter\([^)]*\))?\.join\()/g).map(x => x.f)), Object.keys(MAY), 'several facts in one link: write a link for each (https://mench.com/SayWhatALinkIsAboutByAnEntity)');
+});
+
 console.log(process.exitCode ? 'only mench: some tests failed' : 'only mench: ' + passed + ' tests passed');

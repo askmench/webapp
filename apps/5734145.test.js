@@ -21,13 +21,14 @@ const company = () => spaces.stub([
   { id: 5, handle: 'USA', people: { 54: 'admin' }, place: { id: 5, num: 0 } }], { admins: [99] });
 /* The app over a Mench that says who somebody is, keeps what is written, and knows nothing else */
 function app(more = {}) {
-  company(); const wrote = [], ids = { workspaces: 900, workspace: 901, subteam: 902, teamorder: 903, closedteams: 904, archivedtasks: 905, projectcurrency: 906, projectlanguage: 907, genieuseractivated: 950 };
+  company(); const wrote = [], ids = { workspaces: 900, workspace: 901, subteam: 902, teamorder: 903, closedteams: 904, archivedtasks: 905, projectcurrency: 906, projectlanguage: 907, genieuseractivated: 950, timezones: 951 };
   let last = 5000;
   const run = async (sql, args = []) => {
     const wrote1 = writes(sql, args, c => { wrote.push({ by: c.by, type: c.type, from: c.entity_in ?? null, to: c.entity_out ?? null, num: c.num ?? null, value: c.value ?? null, replaces: c.replaces ?? null }); return ++last; }); if (wrote1) return wrote1;
     if (/FROM mench\.active_entities u WHERE lower\(u\.handle\) = \$1/.test(sql)) { const at = Object.entries({ ...P, ...T }).find(([h]) => h.toLowerCase() === String(args[0]).toLowerCase()); return at ? [{ id: at[1], handle: at[0], name: at[0], creator: 99 }] : []; }
     if (/^SELECT id, handle, .* FROM mench\.active_entities u WHERE u\.id = ANY/.test(sql)) return Object.entries(P).filter(([, id]) => args[0].includes(id)).map(([handle, id]) => ({ id, handle, name: handle, cover: '' }));
     if (/SELECT name, cover, bio FROM mench\.active_entities/.test(sql)) return [{ name: 'Space', cover: '', bio: '' }];
+    if (/l\.entity_in AS list/.test(sql) && args[0].includes(ids.timezones)) return [['Vancouver Time', 'America/Vancouver'], ['Ho Chi Minh City Time', 'Asia/Ho_Chi_Minh'], ['Nowhere Time', 'Nowhere/Land'], ['No Time', null]].map(([name, value], i) => ({ list: ids.timezones, id: 960 + i, handle: 'Z' + i, name, cover: '', value, born: 'z' + i }));
     if (/l\.entity_in AS list/.test(sql)) return args[0].includes(CURRENCIES) ? [{ list: CURRENCIES, id: 77, handle: 'CAD', name: 'Canadian dollar', cover: '', value: 'cad ', born: 'cad' }, { list: CURRENCIES, id: 78, handle: 'PayPalPay', name: 'PayPal Pay', cover: '', value: null, born: 'paypalpay' }] : [];
     if (/^SELECT id, entity_out FROM mench\.active_links l WHERE l\.entity_type = 4230 /.test(sql) && args.includes(spaces.asSpace())) return args.find(Array.isArray).filter(id => (spaces.held().byId.get(id) || {}).up).map(id => ({ id: 4100 + id, entity_out: id }));
     if (/^SELECT id FROM mench\.active_links l WHERE l\.entity_in = \$1 AND l\.entity_out = \$2/.test(sql) && args[0] === ids.closedteams) return [{ id: 4200 }];
@@ -141,6 +142,10 @@ test('what the page is sent: a tree in its order, a closed space with nothing bu
   assert.deepStrictEqual((await of('dee')).map(w => [w.handle, w.depth, w.level, w.under]), [['Cleaning', 0, 3, 0]], 'who is only in a subspace sees that space, at the top of their list');
   assert.deepStrictEqual((await of('fay')).map(w => [w.handle, w.runs || false, w.asking]), [['Ops', true, undefined], ['Canada', true, undefined], ['Cleaning', true, 1], ['HR', false, undefined]]);
   await assert.rejects(a.one({ id: P.cal, handle: 'cal' }, 'HR'), /do not belong/); await assert.rejects(a.one({ id: P.dee, handle: 'dee' }, 'Canada'), /do not belong/);
+  // the time zones to choose among are those Mench lists, for whoever runs the space; the page calls each as Mench does, by the part of the world, and one Mench does not list by its own name
+  const known = [['Asia/Ho_Chi_Minh', 'Ho Chi Minh City Time'], ['America/Vancouver', 'Vancouver Time']]; assert.deepStrictEqual([(await a.one({ id: P.fay, handle: 'fay' }, 'Ops')).zones, (await a.one({ id: P.cal, handle: 'cal' }, 'Ops')).zones], [known, undefined]);
+  const src = fs.readFileSync(path.join(__dirname, '5734145.page.space.js'), 'utf8'), i = src.indexOf('    const called = new Map(p.zones'), pick = new Function('p', 'esc', 'n', 'Hx', 'Tx', src.slice(i, src.indexOf('    const closes = ', i)) + 'return zonePick;')({ zones: known }, String, String, (h, t, ...v) => t.replace(/\{\}/g, () => v.shift()), (h, t) => t)({ own: 'America/Vancouver', above: 'Mars/Olympus_Mons', from: null }, 'Time zone');
+  assert.ok(pick.includes('<option value="America/Vancouver" selected>Vancouver Time</option>') && pick.includes('<optgroup label="Asia"><option value="Asia/Ho_Chi_Minh">Ho Chi Minh City Time</option></optgroup>') && pick.includes('Olympus Mons, until you choose one') && !pick.includes('Europe'), pick);
 });
 test('a space says who an intent kept to it reaches: everyone who can read the intent, whoever administers the site too, each once and by where they stand', async () => {
   const a = app(), got = (await a.list({ id: P.eve, handle: 'eve' }, { reads: true })).list.map(w => [w.handle, w.reach, w.used]);

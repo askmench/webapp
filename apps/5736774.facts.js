@@ -20,6 +20,8 @@
      of(q, id)      { where: [{ handle, name, cover }], facts: [{ handle, name, holds, value, to: [{ handle, name, cover }] }], others: [{ id, name, n, to }] }. others: what is said of others and names it, by its field:
                     how many there are, and the best known of them
      told(q, id)    the same as an AI model is told it: [{ field, value }]
+     typed(q, …)    a fact as somebody types it on a link, in either way: Canada under @Capital, which says "@Ottawa", or under @Ottawa, which says "@Capital". Each it names, as it is kept: [whom it stands under, what it says,
+                    its place there]. null where it names no entity
      kinds(q)       the lists of what everybody knows, those of @Encyclopedia: their numbers
      rank(q, u)     as SQL, how well known the entity `u` is, the smaller the better: its number on one of those lists, a million divided by how many Wikipedias write of it. Nothing for one that stands on none */
 const mench = require('../interactions'), entities = require('../entities'), { idsOf } = require('../born'), { made } = require('../memory');
@@ -57,10 +59,8 @@ async function of(q, id) {
     q(`${ABOVE} SELECT u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM up JOIN mench.active_entities u ON u.id = up.id WHERE up.far > 0 AND up.id <> $1 ORDER BY up.far DESC`, [id])]);
   const others = (await Promise.all(named.map(l => ({ f: by.get(l.value), n: N(l.n) })).filter(x => x.f.other).sort((a, b) => list.indexOf(a.f) - list.indexOf(b.f))
     .map(async x => ({ id: x.f.id, name: x.f.other, n: x.n, to: (await mench.links(q, { ...alone, with: { u: 'entity_out' }, entity_in: id, value: '@' + x.f.id, if: NAMES }, CARD, UNDER('l'), MOST.named)).map(card) })))).filter(x => x.to.length);
-  // what a field says in the older form, where it names whom it is of, "@7 @12"
-  const older = said.filter(l => /^@\d+(\s+@\d+)*$/.test(l.value)).map(l => ({ f: N(l.entity_in), ids: String(l.value).match(/\d+/g) || [] })), whom = new Map((older.length ? await mench.entities(q, { id: [...new Set(older.flatMap(o => o.ids.map(N)))] }, CARD) : []).map(u => [String(u.id), card(u)]));
-  const facts = list.flatMap(f => { const is = { handle: f.handle, name: f.name, holds: f.holds }, to = [...tied.filter(l => l.value === '@' + f.id).map(card), ...older.filter(o => o.f === f.id).flatMap(o => o.ids.map(i => whom.get(i)).filter(Boolean))];
-    return [...said.filter(l => N(l.entity_in) === f.id && !/^@\d/.test(l.value)).map(l => ({ ...is, value: String(l.value) })), ...(to.length ? [{ ...is, value: '', to }] : [])]; });
+  const facts = list.flatMap(f => { const is = { handle: f.handle, name: f.name, holds: f.holds }, to = tied.filter(l => l.value === '@' + f.id).map(card);
+    return [...said.filter(l => N(l.entity_in) === f.id).map(l => ({ ...is, value: String(l.value) })), ...(to.length ? [{ ...is, value: '', to }] : [])]; });
   return { where: up.slice(-SHOWN).map(card), facts, others };
 }
 
@@ -78,4 +78,11 @@ async function rank(q, u) {
   const lists = await kinds(q);
   return lists.length ? `(SELECT min(r.num) FROM mench.active_links r WHERE r.entity_out = ${u}.id AND r.entity_in = ANY('{${lists.join(',')}}'::bigint[]) AND r.entity_type = ${INCLUDE} AND r.num > 0 AND r.intent_in IS NULL AND r.intent_out IS NULL)` : 'NULL::bigint';
 }
-module.exports = { fields, ties, above, of, told, kinds, rank, NAMES };
+/** @param {Mench.Query} q @param {number} upper whom the link places it under @param {any} value what the link says @param {number} lower whom it is said of @returns {Promise<[number, string, number | null][] | null>} */
+async function typed(q, upper, value, lower) {
+  const names = /^@\w+(\s+@\w+)*$/.test(String(value || '').trim()) ? [...new Set(String(value).toLowerCase().match(/\w+/g))] : [], { by } = names.length ? await ties(q) : { by: new Map() }; if (!by.size) return null;
+  const found = await mench.entities(q, { if: '(u.id = ANY(:ids::bigint[]) OR lower(u.handle) = ANY(:names::text[]))', given: { ids: names.filter(n => /^\d{1,18}$/.test(n)), names } }, 'id, handle'), ids = names.map(n => N((found.find(u => String(u.id) === n || u.handle.toLowerCase() === n) || { id: 0 }).id)), field = '@' + upper;
+  const all = /** @type {[number, string][]} */ (by.has(field) ? ids.map(id => [id, field]) : ids.length === 1 && by.has('@' + ids[0]) ? [[upper, '@' + ids[0]]] : []); if (!all.length || all.some(([id]) => !id || id === lower)) return null;
+  const [known] = await mench.entities(q, { id: lower }, `${await rank(q, 'u')} AS num`); return all.map(([id, says]) => [id, says, known && N(known.num) || null]);
+}
+module.exports = { fields, ties, above, of, told, typed, kinds, rank, NAMES };

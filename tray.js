@@ -45,8 +45,6 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    // what our host last said is wrong with a domain that is on its way (apps/7763693.js)
-    { handle: 'DomainHeldUpBy', name: 'What Holds {a Domain} Up', cover: 'far fa-triangle-exclamation', under: [['Domains'], ['PrivateValues']], bio: 'A {site} whose {domain} is proved and waits for the host of {Mench}. The value is the {domain} and what the host said is wrong. Whoever runs every {space} is told of it once, and it is taken back as soon as nothing is wrong any more.' },
     // which choice holds until somebody chooses another (entities.js, usual), and which app a site's own texts, email, files and payments go through (apps/3900164.siteuses.js)
     // a loop or an intent of an agent that names nothing of what it works with (apps/3904955.js)
     { handle: 'TestWhatWorksIsTied', name: 'What Works Names What It Needs', cover: 'far fa-diagram-project', under: [['TestInteractions', 14]], bio: 'Every {loop} {Mench} keeps and every {intent} of {an agent} names the {apps}, the {connectors} and the {agents} it works with, each with what for. So whoever reads one sees what it needs, and every {app} shows which {skills}, {loops}, {goals} and {agents} work on it.' },
@@ -80,6 +78,8 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { MessageBegun: 'the owner reads what the privacy policy is to say of it first (apps/3541686.md)', GuestPages: 'the owner reads what the privacy policy is to say of the page of a stay first (apps/7966811.md)' },
   /** @type {any[]} */ changes: [
+    // what the tests refuse beside what stands outside Mench (onlymench.test.js)
+    { intent: 'KeepEverythingInTheMenchTables', by: '', was: 'which fails where the code keeps anything more.', now: 'which fails where the code keeps anything more. It fails too where a list of words is typed in the code, and where two facts are packed into one {link}.' },
     // the filters of every page are in its address now (page/narrow.js)
     { intent: 'WriteAnAddressByItsApp', by: '', was: 'Never put one together by hand, type one, or write `%40`', now: 'What is looked for and chosen on the page stands in the address too: https://mench.com/KeepASearchInTheAddress.\nNever put one together by hand, type one, or write `%40`' },
     // two lines of it were written again at every start while both stood here, each before the same third one: each stands once
@@ -89,10 +89,6 @@ module.exports = {
     // how a list that takes long to count is kept (memory.js), and that a list of a page needs no code (apps/31916.js)
     { intent: 'KeepInMemoryWhatEveryPageAsksFor', by: '', was: '`behind: true` hands out what takes long as it was while it is made anew, and `lasts` says how old', now: '`behind: true` hands out what takes long as it was while it is made anew. `long: true` does that only where it did take long, and whatever was made quickly is made again after anything is written: how many a list holds, which is a thousandth of a second here and seconds there. And `lasts` says how old' },
     { intent: 'MakeAMenuAListOfEntities', by: '', was: 'with who may in `mayDo` (`page/managing.js`).', now: 'with who may in `mayDo` (`page/managing.js`).\n7. A list on the page of {an entity} or {an intent} (what stands under it by one type of {link}, what one of its {links} says, or what is of one kind) needs no code: https://mench.com/MakeAListOfAPageWithoutCode.' },
-    // two lists the code had typed: what stands before the letters of a country in a domain, and the currencies without cents (apps/7763693.js, apps/20326.js)
-    { intent: 'TellWhoKeepsTheDNSOfADomain', by: '', was: 'The words of a line are all that is said, with a comma between', now: "The line that begins with \"before the letters of a country\" has what anybody's {domain} is registered under there, such as the co in mybrand.co.uk: such a {domain} ends in two parts, and its name stands before them.\n\nThe words of a line are all that is said, with a comma between" },
-    { intent: 'TellWhoKeepsTheDNSOfADomain', by: '', was: 'DNS is kept by @DomainProvidersCloudflare: ... ns cloudflare com', now: 'before the letters of a country stands: co, com, net, org, gov, edu, ac, or, ne, go, gob, nic, mil, ltd, plc, sch, nom, gen, biz, info, id, web\nDNS is kept by @DomainProvidersCloudflare: ... ns cloudflare com' },
-    { intent: 'KnowWhatOtherServicesMean', by: '', was: 'asked too often: ', now: 'a currency has no cents: BIF, CLP, DJF, GNF, JPY, KMF, KRW, MGA, PYG, RWF, UGX, VND, VUV, XAF, XOF, XPF\nasked too often: ' },
     // what guests tick beside their scores on Airbnb (apps/3900252.sentiment.js)
     { intent: 'LearnFromEveryRating', was: 'what they rate best and lowest and how each of it moves, what they write about,', now: 'what they rate best and lowest and how each of it moves, what they ticked beside their scores on {Airbnb}, what they write about,' },
     // how an app opens is said on Mench, and no more in three lists of the code (apps/6287.js)

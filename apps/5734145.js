@@ -32,7 +32,7 @@ const { needs } = require('../rights'), { spaced } = require('../sitekey');
 const { REMOVAL, ENTITY, BLOCK, INCLUDES_ANY: KEPT, CURRENCIES } = require('../ids'), entities = require('../entities');
 const MAY = require('../numbers')({ about: 'CharactersInADescription', changes: 'ChangesOfSpacesAnHour', name: 'CharactersInTheNameOfASpace' });
 const N = Number, IN = spaces.IN;      // (KEPT: Includes Any, `;@`, what keeps an intent to a space)
-const BORN = ['Workspaces', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage', 'GenieUserActivated', zones.FIELD];
+const BORN = ['Workspaces', 'TeamOrder', 'ClosedTeams', 'ArchivedTasks', 'ProjectCurrency', 'ProjectLanguage', 'GenieUserActivated', 'TimeZones', zones.FIELD];
 /* The number that puts one at a place in a list its numbers order: the numbers of the others, in order (0 is none, and those
    come after the ones that have one), and the place. A thousand past the last, or before the first; between two, halfway. Only
    where there is no room, or one before it has no number, are they numbered again, a thousand apart. Answers its number and
@@ -160,7 +160,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     const above = !w.runs ? [] : [...over].filter(([id]) => !t.people.has(id) && who.has(id)).map(([id, from]) => ({ ...who.get(id), role: p.byId.get(from).people.get(id), via: at(from) }));
     return { ok: true, space: { ...shown(t), creator: t.creator, site: t.site, closed: t.closed, archived: t.archived, up: t.up ? shown(p.byId.get(t.up)) : null, canClose: t.people.get(me.id) === 'admin' || how.boss }, runs: w.runs, role: w.role,
       members: w.members.map(m => ({ ...m, places: places(m.id), ...(w.runs && over.has(m.id) ? { also: at(over.get(m.id)) } : {}) })), above, below, subspaces: under, entities: t.others.map(id => who.get(id)).filter(Boolean), asking: w.runs ? t.asking.map(id => who.get(id)).filter(Boolean) : [],
-      currency: w.currency, language: w.language, zone: w.zone, currencies: lists.currencies, languages: lists.languages, connections: w.connections };
+      currency: w.currency, language: w.language, zone: w.zone, currencies: lists.currencies, languages: lists.languages, zones: lists.zones, connections: w.connections };
   }
   // (entities: what is placed in it that has no account, and so is in no space: `others` is Payroll's, the staff it could take)
   // Which of these entities are spaces; whether a member runs one; how many a member has: the number beside Spaces in a left menu and on its tab in People, and the one its page says over the list. One
@@ -420,8 +420,9 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
   }
   // the choices a space's settings take, by name: the entities under @PaymentCurrency whose place there says their letters (CAD), and those under @Languages
   const choices = () => memory.made('the choices of a space', async () => {
+    const at = await ids(), times = at.timezones ? (await entities.under(q, at.timezones)).filter(z => zones.ok(z.value)).map(z => [z.value, z.name]).sort((a, b) => a[1].localeCompare(b[1])) : [];      // (the time zones Mench knows, each by what the time zone database calls it)
     const [currencies, languages] = (await Promise.all([CURRENCIES, pub.LANGUAGES].map(id => entities.under(q, id)))).map(list => list.map(({ id, handle, name, cover, value }) => ({ id, handle, name, cover, code: value.trim().toUpperCase() })).sort((a, b) => a.name.localeCompare(b.name)));
-    return { currencies: currencies.filter(c => c.code), languages: languages.map(({ code, ...l }) => l) };
+    return { currencies: currencies.filter(c => c.code), languages: languages.map(({ code, ...l }) => l), zones: times };
   });
   return { Refuse, list, order, brief, mine, one, money, act, among, runsSpace, count, reach, choices, mates, coverOf };
 };
