@@ -27,7 +27,7 @@
       }
       if (what === 'until' && t) return late('loopFor', { tag: t.hashtag, title: t.title, who: (t.people || []).filter(u => !ME || u.handle !== ME.handle).map(u => u.handle), space: t.space ? (t.space.handle || t.space) : '' });
       if (what === 'duplicate') { const r = await post('/api/tasks/duplicate', { task: tag }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); toast(Tx('SayDuplicated', "Duplicated"), taskHref(r.hashtag), '#' + r.hashtag); return taskAfter(); }
-      if (what === 'archive' || what === 'unarchive') { const r = await post('/api/tasks/archive', { task: tag, on: what === 'archive' }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); toast(what === 'archive' ? Tx('SayArchived', "Archived") : Tx('SayBackInItsList', "Back in its list")); return taskAfter(); }
+      if (what === 'archive' || what === 'unarchive') { const on = what === 'archive', r = await soonDo([[tag, soonSet(t, { on })]], () => post('/api/tasks/archive', { task: tag, on }, KEEP)); return toast(!r || !r.ok ? (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again") : on ? Tx('SayArchived', "Archived") : Tx('SayBackInItsList', "Back in its list")); }
       if (what === 'delete') return act('removeIntent', { k: 'intent', intent: tag, mine: !!(t && t.mine) });
     }
     if (m.space) return spacesDo(what, m.space);
@@ -89,7 +89,7 @@
   async function repSet(p, r) {
     const due = !p.saved && p.sel ? taskPopValue(p) : '', was = p.rep; p.rep = r; if (due) p.saved = due;
     if (!p.tag) { tk.add.repeats = r; if (due) taskAddDue(due); else taskAddSync(true); taskPopDraw(); return taskPopPlace(); }
-    taskPopDraw(); taskPopPlace(); if (!await taskEdit({ task: p.tag, repeats: r || '', ...(due ? { due } : {}) }, true) && tk.pop === p) { p.rep = was; if (due) p.saved = ''; taskPopDraw(); }
+    taskPopDraw(); taskPopPlace(); if (!await taskEdit({ task: p.tag, repeats: r || '', ...(due ? { due } : {}) }) && tk.pop === p) { p.rep = was; if (due) p.saved = ''; taskPopDraw(); }
   }
   const repNext = r => whenSays(whenOf(r.next.due || r.next.start));      // when the next one is due, after one was done
   const repIcon = t => t.repeats ? '<i class="trep" title="' + esc(repSays(t.repeats)) + '">' + pic('TaskRepeats', 'arrows-rotate') + '</i>' : '';
@@ -106,6 +106,12 @@
     const r = p.btn.getBoundingClientRect(), w = p.el.offsetWidth, h = p.el.offsetHeight;
     p.el.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
     p.el.style.top = Math.max(8, r.bottom + h + 8 > innerHeight && r.top - h - 6 > 0 ? r.top - h - 6 : Math.min(r.bottom + 6, innerHeight - h - 8)) + 'px';
+  }
+  // what is chosen in it shows at once, so the field it belongs to is drawn anew under it, or stands elsewhere: it is tied to it again, and says what it is now
+  function taskPopTie() {
+    const p = tk.pop; if (!p || !p.tag) return;
+    p.btn = (p.btn.isConnected && p.btn) || [...(p.host === document.body ? $('main') : p.host).querySelectorAll('[data-tfield="' + p.what + '"]')].find(x => (x.dataset.task || '') === p.tag) || p.btn;
+    p.btn.setAttribute('aria-expanded', 'true'); taskPopDraw(); taskPopPlace();
   }
   function taskPop(btn) {
     const what = btn.dataset.tfield, tag = btn.dataset.task || '', host = btn.closest('dialog') || document.body;
@@ -181,7 +187,7 @@
     if (value === was) return close ? taskPopClose(true) : taskPopDraw();
     p.saved = value; taskPopDraw();
     if (close) taskPopClose(true);
-    const ok = await taskEdit({ task: p.tag, [p.what]: value }, !close);
+    const ok = await taskEdit({ task: p.tag, [p.what]: value });
     if (!ok && tk.pop === p) { p.saved = was; taskPopDraw(); }
   }
   async function taskPopClick(e) {
@@ -190,11 +196,10 @@
     const t = p.tag ? taskOf(p.tag) : null, ws = e.target.closest('[data-tpws]');
     if (ws) { const tag = p.tag, to = ws.dataset.tpws; taskPopClose(true); if ((t.space ? t.space.handle : '').toLowerCase() !== to.toLowerCase()) await taskEdit({ task: tag, space: to }); return; }
     const rm = e.target.closest('[data-tprm]'), add = e.target.closest('[data-tpadd]');
-    if ((rm || add) && t && !p.busy) {
-      const now = t.people.map(u => u.handle), q = p.el.querySelector('[data-tpq]');
-      const ok = await taskEdit({ task: p.tag, people: rm ? now.filter(h => h.toLowerCase() !== rm.dataset.tprm.toLowerCase()) : [...now, add.dataset.tpadd] }, true);
-      if (ok && add && tk.pop === p) { if (q) q.value = ''; p.found = null; taskPopDraw(); if (q) q.focus(); }
-      return;
+    if ((rm || add) && t) {
+      const now = t.people.map(u => u.handle), q = p.el.querySelector('[data-tpq]'), does = taskEdit({ task: p.tag, people: rm ? now.filter(h => h.toLowerCase() !== rm.dataset.tprm.toLowerCase()) : [...now, add.dataset.tpadd] });
+      if (add && tk.pop === p) { if (q) q.value = ''; p.found = null; taskPopDraw(); if (q) q.focus(); }
+      return void await does;
     }
     const wd = e.target.closest('[data-trepday]'); if (wd) { const d = Number(wd.dataset.trepday), of = p.rep.of.includes(d) ? p.rep.of.filter(x => x !== d) : [...p.rep.of, d].sort((a, b) => a - b); if (of.length) await repSet(p, { way: 'week', of }); return; }      // (one day of the week always stays)
     const day = calPress(e, p);
@@ -225,18 +230,10 @@
     if (p.sel) p.timer = setTimeout(() => { if (tk.pop === p) taskPopDate(); }, 900);      // an hour is written once it has stopped changing; on its own it waits for its day
     taskPopDraw();
   }
-  // a field written from its popover (keep: the popover stays, and is tied again to the field as it is now drawn)
-  async function taskEdit(body, keep) {
-    const p = keep ? tk.pop : null;
-    if (p) p.busy = true;
-    const r = await post('/api/tasks/edit', body).catch(() => null);
-    if (!r || !r.ok) { if (p) p.busy = false; toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return false; }
-    await taskAfter();
-    if (p) {
-      p.busy = false;
-      if (tk.pop === p) { const b = [...p.host.querySelectorAll('[data-tfield="' + p.what + '"]')].find(x => (x.dataset.task || '') === p.tag); if (b) { p.btn = b; b.setAttribute('aria-expanded', 'true'); } taskPopDraw(); taskPopPlace(); }
-    }
-    return true;
+  // a field of a task as it was chosen: shown at once, and written behind it (3897375.page.soon.js). The popover it was chosen in stays
+  async function taskEdit(body) {
+    const t = taskOf(body.task), write = () => post('/api/tasks/edit', body, KEEP), r = t ? await soonDo([[t.hashtag, soonSet(t, body)]], write) : await write().catch(() => null), ok = !!r && r.ok;
+    toast(ok ? Tx('SaySaved', "Saved") : (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); if (!t) await taskAfter(); return ok;
   }
   document.addEventListener('scroll', () => { if (tk.pop) taskPopPlace(); }, { capture: true, passive: true });
 

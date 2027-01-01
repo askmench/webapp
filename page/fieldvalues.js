@@ -12,7 +12,8 @@
     const at = m[6] ? new Date(m[0].replace(' ', 'T')) : new Date(+m[1], m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0));
     return isNaN(at) || (!m[6] && at.getDate() !== +m[3]) ? null : { at, hour: !!m[4], zone: m[7] || '', exact: !!m[6] };
   }
-  const whenSays = w => w.at.toLocaleString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', ...(w.hour ? { hour: 'numeric', minute: '2-digit' } : {}) }) + (w.zone ? ' ' + w.zone : '');
+  const WHEN_SAYS = [{}, { hour: 'numeric', minute: '2-digit' }].map(hour => new Intl.DateTimeFormat(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', ...hour }));      // (made once: to make one takes longer than to say a hundred days with it)
+  const whenSays = w => WHEN_SAYS[w.hour ? 1 : 0].format(w.at) + (w.zone ? ' ' + w.zone : '');
   // how far away that is: tomorrow, in 3 days, 2 weeks ago. Of what is more than a year away it is not said
   const whenFar = w => { const day = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5, days = day(w.at) - day(new Date()), far = Math.abs(days);
     return far > 365 ? '' : new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(...(far < 14 ? [days, 'day'] : far < 60 ? [Math.round(days / 7), 'week'] : [Math.round(days / 30.4), 'month'])); };

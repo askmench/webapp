@@ -33,7 +33,7 @@
   const taskNewOpen = windowOnce(async (day = '') => {
     if (!ME) return go(loginFor());
     if (route()[0] !== 'tasks') Object.assign(tk, { ws: '', view: '' });
-    if (!tk.data) { const r = await get('/api/tasks').catch(() => null); if (r && r.spaces && !tk.data) tk.data = r; }
+    if (!tk.data) { const r = await tasksRead().catch(() => null); if (r && r.spaces && !tk.data) tk.data = r; }
     addHere(); const was = addNow(); if (day) tk.add.due = day; Object.assign(tk.add, { text: '', row: '', done: false });
     const d = dialog(Tx('SayNewTask', "New {task}"), pic('tasks', 'square-check'), taskNewBody(), { save: 'newtask', tadd: '' }); dlgApp('tasks');
     d.addEventListener('close', () => { taskSugClose(); taskPopClose(); if (!tk.add.done) Object.assign(tk.add, was); else if (day && tk.add.due === day) tk.add.due = was.due; }, { once: true });
@@ -244,14 +244,12 @@
     }
     if (f.matches('[data-tcomment]')) {
       e.preventDefault();
-      const msg = f.querySelector('[data-msg]'), btn = f.querySelector('.btn'), text = f.text.value.trim(), tag = f.dataset.tcomment;
+      const msg = f.querySelector('[data-msg]'), text = f.text.value.trim(), tag = f.dataset.tcomment, t = tk.cur;
       if (!text) { msg.textContent = Tx('SayWriteAnUpdateFirst', "Write an update first"); return; }
-      btn.disabled = true; msg.textContent = '';
-      const r = await post('/api/tasks/comment', { task: tag, text }).catch(() => null);
-      btn.disabled = false;
-      if (!r || !r.ok) { msg.textContent = (r && r.error) || Tx('SayThatDidNotReachTheServerYourUpdateIsStillHer6uwy', "That did not reach the server. Your update is still here: try again"); return; }
-      tk.draft.delete(tag.toLowerCase()); f.text.value = '';
-      return taskOpen(tag);
+      // it stands under the task at once, and is written behind it. Where it is not, it is in the box again
+      const c = { hashtag: tag, title: '', text, known: [], author: soonMe(), time: new Date().toISOString() }, draw = () => { if (tk.cur === t) heldIn($('tdlg'), taskTurn); }; t.comments.push(c); tk.draft.delete(low(tag)); draw();
+      const r = await post('/api/tasks/comment', { task: tag, text }, KEEP).catch(() => null); if (r && r.ok) { toast(Tx('SaySaved', "Saved")); if (tk.cur === t) await taskOpen(tag); return; }
+      t.comments = t.comments.filter(x => x !== c); tk.draft.set(low(tag), [text, tk.draft.get(low(tag))].filter(Boolean).join('\n')); draw(); toast((r && r.error) || Tx('SayThatDidNotReachTheServerYourUpdateIsStillHer6uwy', "That did not reach the server. Your update is still here: try again")); return;
     }
   });
   document.addEventListener('keydown', e => { if (e.target.matches('[data-tcomment] textarea') && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.target.form.requestSubmit(); } });

@@ -31,8 +31,9 @@
       d.innerHTML = taskHead(icon('list-check'), '#' + tag) + '<p class="dim tload">' + Hx('SayOpeningTheTask9v8z', "Opening the {task}…") + '</p>';
       if (!d.open) d.showModal();
     }
-    const t = await ask('/api/tasks/' + encodeURIComponent(tag));
+    const read = Date.now(), t = await ask('/api/tasks/' + encodeURIComponent(tag));
     if (tk.open !== tag || !d.open) return;
+    if (t && t.hashtag && !t.locked) { t.read = read; soonOver(t); }      // (what was changed here meanwhile: 3897375.page.soon.js)
     // a line checked while this was being read: the check stands, though the answer was made before it (two lines pressed one
     // after the other lost the second check for a moment, and a press to put it back took it off)
     for (const s of (t && t.steps) || []) { const p = TICKS.get(tansKey(s)); if (p) { s.state = p.on ? 'Finished' : 'Pending'; s.at = p.on ? s.at || p.at : undefined; } }
@@ -40,23 +41,23 @@
     taskDraw(t, tag, again); if (tk.tab === 'history') taskPast();
   }
   // The window as the task now stands. What is typed in it, where it was scrolled to and a field being changed over it stay
-  // Drawn anew, the window keeps the focus on what it was on, which is found again by what that element is for (its data, or its step's)
+  // Drawn anew, the window keeps the focus on what it was on, which is found again by what that element is for (its data, but for how it stands now, or its step's)
   function heldIn(d, draw) {
     const el = document.activeElement, on = el && d.contains(el) && [el, el.closest('[data-tck]')].find(x => x && Object.keys(x.dataset).length);
-    const at = on && [...on.attributes].filter(a => a.name.startsWith('data-')).map(a => '[' + CSS.escape(a.name) + '="' + CSS.escape(a.value) + '"]').join('') + (on === el ? '' : ' .tckbox'); draw();
+    const at = on && [...on.attributes].filter(a => a.name.startsWith('data-') && !['data-now', 'data-mine'].includes(a.name)).map(a => '[' + CSS.escape(a.name) + '="' + CSS.escape(a.value) + '"]').join('') + (on === el ? '' : ' .tckbox'); draw();
     const now = at && document.activeElement !== el && d.querySelector(at); if (now) now.focus({ preventScroll: true });
   }
   function taskDraw(t, tag, again) {
     const d = $('tdlg'), box = d.querySelector('[data-tcomment] textarea'), typing = box && document.activeElement === box, at = d.scrollTop, pop = tk.pop && tk.pop.host === d ? tk.pop.el : null;
     const draw = () => { d.innerHTML = taskPanel(t, tag); }; if (again) heldIn(d, draw); else draw(); if (pop) d.appendChild(pop); d.style.setProperty('--headh', d.querySelector('.wrhead').offsetHeight + 'px');      // (the tabs stay in sight right under the title, however many lines that takes)
     if (typing) { const ta = d.querySelector('[data-tcomment] textarea'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }
-    d.scrollTop = again ? at : 0; if (!again && t && t.forMe && t.state === 'Working') toNext(d);
+    taskPopTie(); d.scrollTop = again ? at : 0; if (!again && t && t.forMe && t.state === 'Working') toNext(d);
   }
   // Whoever works on a task is led to what is next on its checklist. Its words stand above that, and its title and its tabs stay in sight
   const toNext = (d, behavior = 'auto') => { const nx = d.querySelector('[data-tnext]'); if (nx) nx.scrollIntoView({ block: 'center', behavior }); };
   // A task opened over a page that is no list of tasks (a day of the Calendar, a report of Inventory): in its window, and the page behind it stays, at its address
   function taskOver(tag) {
-    if (!tk.data) get('/api/tasks').then(r => { if (r && r.spaces && !tk.data) tk.data = r; }).catch(() => {});      // the spaces and the people its fields offer
+    if (!tk.data) tasksRead().then(r => { if (r && r.spaces && !tk.data) tk.data = r; }).catch(() => {});      // the spaces and the people its fields offer
     return taskOpen(tag);
   }
   // what others do shows in an open window as it happens, but not under somebody who presses, writes or selects there
@@ -157,7 +158,7 @@
     const done = !!t.progress && t.progress[0] === t.progress[1], go = (state, says) => '<div class="tfoot"><p>' + says + '</p><button type="button" class="btn s-' + state.toLowerCase() + '" data-tgo="' + state + '">' + stateIcon(state) + ' ' + esc(W(state)) + '</button></div>';
     return !t.on || taskClosed(t) || !t.isTask ? '' : done ? go('Finished', '<b>' + Hx('SayEverythingOnTheChecklistIsDone88wy', "Everything on the checklist is done.") + '</b> ' + Hx('SaySetTheTaskToToCompleteIt1u1z', "Set the {task} to {} to complete it.", esc(W('Finished')))) : t.forMe && t.state === 'Pending' && t.may.time ? go('Working', Hx('SayYourClockStartsAsYouSetItTo84l4', "Your clock starts as you set it to {}.", esc(W('Working')))) : '';
   }
-  document.addEventListener('click', async e => { const b = e.target.closest('#tdlg [data-tgo]'); if (!b || !tk.cur || b.disabled) return; b.disabled = true; if (await taskSet({ task: tk.cur.hashtag, state: b.dataset.tgo }) && b.dataset.tgo === 'Working') toNext($('tdlg'), 'smooth'); b.disabled = false; });
+  document.addEventListener('click', async e => { const b = e.target.closest('#tdlg [data-tgo]'); if (!b || !tk.cur || b.disabled) return; b.disabled = true; const does = taskSet({ task: tk.cur.hashtag, state: b.dataset.tgo }); if (b.dataset.tgo === 'Working' && tk.cur.state === 'Working') toNext($('tdlg'), 'smooth'); await does; b.disabled = false; });
 
   /* The checklist: the tree the task leads to, every level of it, each under the one it belongs to. A line is a box that is checked (Finished) or not (Pending), its title, then everything it says, its photos and its
      videos, right there. A press anywhere on it checks it or takes the check off: nothing on it leads away, but a web address written in it, which opens in a new tab. When it was checked stands behind it, as Mench
@@ -333,25 +334,23 @@
     toast(Tx('SaySentAndTheStepIsChecked2rn7', "Sent, and the {step} is checked"));
     await taskAfter();
   });
-  // The status of a task set, from the list or its window: written, then read back
+  // The status of a task set, from the list or its window: shown at once, and written behind it (3897375.page.soon.js). What is known to come first does: its steps, and the clock of another task
   async function taskSet(body) {
-    let r = await post('/api/tasks/state', body).catch(() => null);
-    if (r && r.busy) {                                        // their clock runs on another task: one at a time, so they choose
-      if (!(await taskBusy(r.busy))) { await taskAfter(); return false; }
-      r = await post('/api/tasks/state', { ...body, switch: true }).catch(() => null);
-    }
-    if (r && r.open) {                                        // its steps come first: say so, and show them
-      toast(r.error || leftSay(r.open)); await taskAfter();
-      if (r.hashtag && !tk.open && route()[0] === 'tasks') { history.pushState(null, '', taskHref(r.hashtag)); taskOpen(r.hashtag); }
-      return false;
-    }
-    if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); await taskAfter(); return false; }
+    const t = taskOf(body.task), first = (left, says, tag) => { toast(says || leftSay(left)); if (tag && !tk.open && route()[0] === 'tasks') { history.pushState(null, '', taskHref(tag)); taskOpen(tag); } return false; };
+    if (t && body.state === 'Finished' && soonLeft(t)) return first(soonLeft(t), '', t.hashtag);
+    const other = t && body.state === 'Working' ? soonBusy(t) : null; if (other) { if (!(await taskBusy({ hashtag: other.hashtag, since: other.tracked.mine }))) return false; body = { ...body, switch: true }; }
+    const write = async () => { const r = await post('/api/tasks/state', body, KEEP); return !r || !r.busy ? r : await taskBusy(r.busy) ? post('/api/tasks/state', { ...body, switch: true }, KEEP) : { stays: true }; };      // (their clock runs on another task: one at a time, so they choose)
+    const r = t ? await soonDo([[t.hashtag, soonSet(t, body)], ...(other ? [[other.hashtag, soonStops(other)]] : [])], write) : await write().catch(() => null);
+    if (r && r.stays) return false;
+    if (r && r.open) return first(r.open, r.error, r.hashtag);
+    if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); return false; }
     if (r.left) toast(r.left === 1 ? Tx('SayItIsOneOfItsStepsIsStillOpen89zi', "It is {}. One of its {steps} is still open", W('Finished')) : Tx('SayItIsOfItsStepsAreStillOpen6cpe', "It is {}. {} of its {steps} are still open", W('Finished'), r.left));      // finished early, by whoever may
     else if (body.state === 'Finished') { ribbons(); if (r.next) toast(Tx('SayWellDoneItComesAgain6ktd', "Well done! It comes again: {}", repNext(r)), taskHref(r.next.hashtag), Tx('SayOpenTheNextOne', "Open the next one")); else toast(Tx('SayWellDoneItIs9i1b', "Well done! It is {}", W('Finished'))); }
     // a check that was taken off opens what is above it again (apps/3897375.js)
     else if (r.next) toast(Tx('SayItComesAgain5c7h', "It comes again: {}", repNext(r)), taskHref(r.next.hashtag), Tx('SayOpenTheNextOne', "Open the next one"));
     else if (r.opened) toast(r.opened.length === 1 ? Tx('SayIsOpenAgain78cv', "{} is open again", stepCalled(r.opened[0])) : Tx('SayOpenAgain92x3', "Open again: {}", r.opened.map(stepCalled).join(', ')));
-    await taskAfter();
+    else toast(Tx('SaySaved', "Saved"));
+    if (!t) await taskAfter();
     return true;
   }
   const stepCalled = h => { const c = tk.cur, s = c && (low(c.hashtag) === low(h) ? c : (c.steps || []).find(x => low(x.hashtag) === low(h))); return s && s.title ? s.title : '#' + h; };
@@ -411,12 +410,12 @@
     if (!(await sure(Tx('SayStepOffThisTask4cpm', "Step off this {task}?"), Tx('SayStepOff', "Step off"), !last ? '' : t.space ? Tx('SayNobodyElseHasItEveryoneInIsToldInMessagesSoT35iv', "Nobody else has it. Everyone in {} is told in {Messages}, so that somebody can take it.", t.space.name) : Tx('SayNobodyElseHasItWhoeverWroteItIsToldInMessage4q9j', "Nobody else has it. Whoever wrote it is told in {Messages}.")))) return false;
     return taskGive(tag, 'leave');
   }
-  // A task nobody has taken, taken by the reader; or one given to them, stepped off: written, then read back
+  // A task nobody has taken, taken by the reader; or one given to them, left: shown at once, and written behind it
   async function taskGive(tag, what) {
-    const r = await post('/api/tasks/assign', { task: tag, [what]: true }).catch(() => null);
-    if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); await taskAfter(); return false; }
+    const t = taskOf(tag), write = () => post('/api/tasks/assign', { task: tag, [what]: true }, KEEP), r = t ? await soonDo([[t.hashtag, soonSet(t, { people: what === 'take' ? [ME.handle] : t.people.map(u => u.handle).filter(h => low(h) !== low(ME.handle)) })]], write) : await write().catch(() => null);
+    if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); if (!t) await taskAfter(); return false; }
     toast(what === 'take' ? Tx('SayItIsYoursNow', "It is yours now") : Tx('SayYouSteppedOffThisTask', "You stepped off this {task}"));
-    await taskAfter();
+    if (!t) await taskAfter();
     return true;
   }
   // One clock at a time. A member whose clock runs on another task chooses: move over to this one (the other goes back

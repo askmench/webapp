@@ -27,7 +27,7 @@
     for (const tag of [...tk.sel]) if (!here.has(tag)) tk.sel.delete(tag);
     const list = massTasks(), count = list.length;
     massGroups();
-    if (!count) { m.panel = ''; m.found = null; bar.hidden = true; bar.innerHTML = ''; return; }
+    if (!count && !m.busy) { m.panel = ''; m.found = null; bar.hidden = true; bar.innerHTML = ''; return; }
     const shelf = tk.view === 'archived', off = m.busy ? ' disabled' : '', may = { state: t => t.on, due: t => t.dates, people: t => t.give || t.pick, space: t => t.set, archive: t => t.shelve, unarchive: t => t.shelve };      // (what at least one of them lets its reader change)
     const btn = (key, ic, label) => '<button type="button" class="tmb" data-tmass="' + key + '"' + (['state', 'due', 'people', 'space'].includes(key) ? ' aria-haspopup="dialog" aria-expanded="' + (m.panel === key) + '"' : '') + ' aria-label="' + esc(label) + '" title="' + esc(label) + '"' + off + '>' + ic + '<span>' + esc(label) + '</span></button>';
     bar.hidden = false;
@@ -91,25 +91,23 @@
     }
   }
   /* One change, on every chosen task. `plan(t)` says what is asked for that task: null when it already is as wanted, or
-     the body of the request. They are sent one after the other (each is a write under the one lock), the bar says
-     how far it is, and at the end how many changed and, for the rest, why not, in the server's own words: it alone knows
-     (a task a connection brought in keeps its dates and its space, whoever asks). */
+     the body of the request. All of them show at once (3897375.page.soon.js), and are sent one after the other (each is a write under the one lock): the bar says
+     how far it is, and at the end how many changed and, for the rest, which are as they were again, why not, in the server's own words: it alone knows
+     (a task a connection brought in keeps its dates and its space, whoever asks). Whoever goes on to another page meanwhile leaves none of them behind. */
   async function massRun(plan, url) {
     const m = tk.mass, list = massTasks(); if (m.busy || !list.length) return;
     const jobs = [], not = new Map(), no = why => not.set(why, (not.get(why) || 0) + 1);
     for (const t of list) { const body = plan(t); if (body) jobs.push(body); }
     if (!jobs.length) return toast(Tx('SayTheyAreThatWayAlready', "They are that way already"));
-    let ok = 0;
+    let ok = 0; m.busy = Tx('SayChangingOf1wih', "Changing {} of {}…", 1, jobs.length); const of = soonShow(jobs.map(b => [b.task, b.state === 'Finished' && soonLeft(taskOf(b.task)) ? {} : soonSet(taskOf(b.task), b)]));
     for (const [i, body] of jobs.entries()) {
       m.busy = Tx('SayChangingOf1wih', "Changing {} of {}…", i + 1, jobs.length); massSync();
-      const r = await post(url || '/api/tasks/edit', body).catch(() => null);
-      if (r && r.ok) ok++; else no((r && (r.error || (r.open && leftSay(r.open)))) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
-      if (route()[0] !== 'tasks') break;      // they left Tasks: what was changed stays changed, the rest is left
+      const r = await post(url || '/api/tasks/edit', body, KEEP).catch(() => null), did = !!r && r.ok; soonSaid([of[i]], did);
+      if (did) ok++; else no((r && (r.error || (r.open && leftSay(r.open)))) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"));
     }
     m.busy = '';
     const bad = [...not.values()].reduce((a, b) => a + b, 0), why = [...not.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0])[0];
-    await taskAfter();
-    massSync();
+    massSync(); soonRead();
     toast(!bad ? (ok === 1 ? Tx('Say1TaskChanged3gyn', "1 {task} changed") : Tx('SayTasksChanged19k5', "{} {tasks} changed", n(ok))) : !ok ? (bad === 1 ? Tx('SayNotChanged6wvn', "Not changed: {}", why) : Tx('SayNoneOfTheChanged1wht', "None of the {} changed: {}", n(bad), why)) : Tx('SayChangedNot68cg', "{} changed, {} not: {}", n(ok), n(bad), why));
   }
   const massHas = (t, h) => t.people.some(u => u.handle.toLowerCase() === String(h).toLowerCase());

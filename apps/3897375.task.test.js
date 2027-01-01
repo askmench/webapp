@@ -54,7 +54,7 @@ test('at the foot whoever has it is asked to begin, and to finish once nothing o
 });
 test('whoever works on a task finds its window at what is next on the checklist, and everybody else at its top', () => {
   const at = (t, again) => { const went = [], d = { scrollTop: 40, style: { setProperty() {} }, set innerHTML(v) {}, querySelector: s => s === '[data-tnext]' ? { scrollIntoView: o => went.push(o.block) } : s === '.wrhead' ? { offsetHeight: 60 } : null };
-    new Function('$', 'document', 'tk', 'heldIn', 'taskPanel', cut('  function taskDraw(t, ', '  // A task opened over a page') + ' return taskDraw;')(() => d, { activeElement: null }, {}, (x, draw) => draw(), () => '')(t, 'Clean', again); return [d.scrollTop, went.length]; };
+    new Function('$', 'document', 'tk', 'heldIn', 'taskPanel', 'taskPopTie', cut('  function taskDraw(t, ', '  // A task opened over a page') + ' return taskDraw;')(() => d, { activeElement: null }, {}, (x, draw) => draw(), () => '', () => {})(t, 'Clean', again); return [d.scrollTop, went.length]; };
   assert.deepStrictEqual([at(T({ ...BO, state: 'Working' })), at(T(BO)), at(T({ ...ANN, state: 'Working' })), at(null), at(T({ ...BO, state: 'Working' }), true)], [[0, 1], [0, 0], [0, 0], [0, 0], [40, 0]], 'read again, it stays where it was');
 });
 test('a check says on the page what it did, as Mench recorded it, with nothing read again', () => {
@@ -85,11 +85,15 @@ test('ribbons fly for a finished task alone, and for nobody who asks for less mo
   assert.strictEqual((page.match(/\bribbons\(\)/g) || []).length, 2); assert.ok(cut('  async function taskSet(body) {', '  const stepCalled = ').includes("if (body.state === 'Finished') { ribbons();")); let made = 0;
   new Function('matchMedia', 'document', cut('  function ribbons() {', '  // Stepping off a task') + ' ribbons();')(() => ({ matches: true }), { createElement: () => { made++; } }); assert.strictEqual(made, 0);
 });
-// a status set on the page: what is said of it, and whether ribbons fly
+// a status set on the page: what is said of it, and whether ribbons fly; and what comes first, before anything is shown or asked
 (async () => {
-  const set = async (answer, state = 'Finished') => { const says = [], names = ['post', 'taskBusy', 'taskAfter', 'toast', 'leftSay', 'tk', 'route', 'history', 'taskHref', 'taskOpen', 'ribbons', 'Tx', 'W', 'stepCalled'], none = async () => {};
-    const done = await new Function(...names, cut('  async function taskSet(body) {', '  const stepCalled = ') + ' return taskSet;')(async () => answer, none, none, x => says.push(x), k => k + ' open', { open: 'Clean' }, () => ['tasks'], {}, same, none, () => says.push('ribbons'), said, same, same)({ task: 'Clean', state }); return [done, ...says]; };
-  assert.deepStrictEqual([await set({ ok: true }), await set({ ok: true, left: 1 }), await set({ ok: true, left: 3 }), await set({ ok: true }, 'Working'), await set({ ok: false, open: 2 })],
-    [[true, 'ribbons', 'Well done! It is Finished'], [true, 'It is Finished. One of its steps is still open'], [true, 'It is Finished. 3 of its steps are still open'], [true], [false, '2 open']]); passed++;
+  const set = async (answer, state = 'Finished', { left = 0, other = null, yes = true } = {}) => { const says = [], names = ['post', 'taskBusy', 'taskAfter', 'toast', 'leftSay', 'tk', 'route', 'history', 'taskHref', 'taskOpen', 'ribbons', 'Tx', 'W', 'stepCalled', 'taskOf', 'soonLeft', 'soonBusy', 'soonSet', 'soonStops', 'soonDo', 'KEEP'], none = async () => {};
+    const done = await new Function(...names, cut('  async function taskSet(body) {', '  const stepCalled = ') + ' return taskSet;')(async (path, b) => { if (other) says.push(b.switch ? 'moves over' : 'asks'); return answer; }, async () => yes, none, x => says.push(x), k => k + ' open', { open: '' }, () => ['tasks'], { pushState: (s, t, at) => says.push('opens ' + at) }, same, none, () => says.push('ribbons'), said, same, same,
+      () => ({ hashtag: 'Clean', state: 'Pending' }), () => left, () => other, (t, b) => b.state, () => 'Pending', async (all, write) => { says.push('shows ' + all.map(x => x.join(' ')).join(', ')); return write(); }, {})({ task: 'Clean', state }); return [done, ...says]; };
+  assert.deepStrictEqual([await set({ ok: true }), await set({ ok: true, left: 1 }), await set({ ok: true, left: 3 }), await set({ ok: true }, 'Working'), await set({ ok: false, open: 2, hashtag: 'Clean' })],
+    [[true, 'shows Clean Finished', 'ribbons', 'Well done! It is Finished'], [true, 'shows Clean Finished', 'It is Finished. One of its steps is still open'], [true, 'shows Clean Finished', 'It is Finished. 3 of its steps are still open'], [true, 'shows Clean Working', 'Saved'], [false, 'shows Clean Finished', '2 open', 'opens Clean']]); passed++;
+  const dust = { hashtag: 'Dust', tracked: { mine: '2027-01-04T10:00:00Z' } };
+  assert.deepStrictEqual([await set({ ok: true }, 'Finished', { left: 3 }), await set({ ok: true }, 'Working', { other: dust }), await set({ ok: true }, 'Working', { other: dust, yes: false })],
+    [[false, '3 open', 'opens Clean'], [true, 'shows Clean Working, Dust Pending', 'moves over', 'Saved'], [false]], 'its steps that are open, and the clock of another task'); passed++;
   console.log('a task in its window: ' + passed + ' tests passed');
 })().catch(e => { console.error('FAILED: a status set on the page\n', e); process.exit(1); });
