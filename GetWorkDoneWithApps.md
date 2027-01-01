@@ -189,6 +189,7 @@ A project is a company, a crew, a client or a site: people, their tasks, and the
 - Somebody added to a project can open every project under it.
 - Somebody who has no account yet is added with New user: their name, their email address or phone number or both, the project and their role. They have an account from then on and log in with either one, by a code. It is for whoever runs the project and was given the right to add users.
 - Who is in a project is read by whoever can open it, and by everybody where whoever runs it says so in its settings.
+- Whoever runs a project changes every skill of it and takes one out of use, makes reservations through the connections it shares, and sees its bill. The others in it see no bill.
 - Anybody can leave by themselves. A project always has somebody who runs it.
 - A project has a currency, a language and a time zone of its own. Its payroll, its bills and its days go by them.
 

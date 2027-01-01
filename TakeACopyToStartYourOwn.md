@@ -2,8 +2,9 @@
 
 Fork hands you a new Mench as one file: its apps, its menus, its words and its types of link.
 
-- Nobody's data is in it: no member, no intent, no project, no key, and no private value.
-- Load it into an empty database and run the code, which is open. The first person to join is its administrator.
+- Nobody's data is in it: no member, no project, no key, no private value, and nothing a member wrote for themself.
+- Let Render do it: one press there makes the database, fills it and starts the code, in an account of your own. Or load the file into an empty database yourself and run the code, which is open.
+- The first person to join is its administrator. As long as no email goes out from it, the code they join with stands in the log of its server.
 - From then on it is yours, and goes its own way.
 
 #TakeACopyToStartYourOwn @fork

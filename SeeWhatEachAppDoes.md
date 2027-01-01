@@ -133,6 +133,20 @@ Slide fills the screen with one intent at a time. Its photo or its video lies be
 
 #GoThroughATreeInPhotosAndVideos @slide
 
+### See a whole tree of intents at once, and build it there
+
+Tree Map shows a whole tree in one window: the intent you began from and everything it leads to, in the order their writer put them. It opens by the count under an intent that leads on.
+
+- It says how many intents there are, how deep they go and how many a reader goes through. A press on one opens it.
+- Build is there for whoever wrote the first intent of the tree, and for whoever may change any intent. It shows one under another, with only the branch you are in open.
+- Add parts a line each, or paste a list. A line that is a #hashtag leads on to an intent that is there already.
+- Move a part up or down, take it out of its list, write the words of a new one, and choose what each one asks its reader. The words of one that is there are changed by Edit its words.
+- Nothing is written until you press Publish. Until then it is a draft, yours alone, kept only while the page is open. Check says what would trip a reader, such as a choice with nothing to pick, or two parts that say the same.
+- Publish writes it all at once, in your name, or none of it. What is taken out of a list stays on Mench.
+- A new part is read by whoever reads the one it stands under. You change only what you may change, and each intent written counts toward how many you may write in an hour.
+
+#SeeAWholeTreeAndBuildIt @TreeMap
+
 ## Get work done, alone or together
 
 An intent can be a piece of work. These apps give it, follow it, repeat it, have it signed and have it paid.
@@ -324,6 +338,7 @@ A project is a company, a crew, a client or a site: people, their tasks, and the
 - Somebody added to a project can open every project under it.
 - Somebody who has no account yet is added with New user: their name, their email address or phone number or both, the project and their role. They have an account from then on and log in with either one, by a code. It is for whoever runs the project and was given the right to add users.
 - Who is in a project is read by whoever can open it, and by everybody where whoever runs it says so in its settings.
+- Whoever runs a project changes every skill of it and takes one out of use, makes reservations through the connections it shares, and sees its bill. The others in it see no bill.
 - Anybody can leave by themselves. A project always has somebody who runs it.
 - A project has a currency, a language and a time zone of its own. Its payroll, its bills and its days go by them.
 
@@ -796,6 +811,7 @@ Every reservation your connections brought in, with its guest, dates, listing, c
 - Unassigned holds the ones with no home yet: they name a building and none of its units, or stand on a listing that is no home. It is there only while there are any.
 - With a connection that may write, make a reservation at your booking system from here, make another like it, or hold a home for its owner. Before anything is sent you see what would be made, and what is booked on those nights already.
 - One of your own, made by hand or on your own website, you change from here too: give it other nights or another home, charge for a late check-out, or cancel it. Block nights, and open them again. You see how it stands beside how it would, the price included, before anything is changed, and each change is kept with who made it and why. One of a booking site is changed there.
+- Whoever made a connection makes and changes reservations through it, and so does whoever runs a project it is shared with.
 - Your booking system decides. When it says no, you are told in its own words.
 - What is made here is a real reservation: it closes those nights on every channel.
 
@@ -1277,7 +1293,7 @@ The first line over an app, and over each of its tabs, says how many skills, loo
 
 ### See what Genie costs, and pay it
 
-What each company Genie works for owes, its cards, its invoices, and what was paid. It is a tab of Financials.
+What each company Genie works for owes, its cards, its invoices, and what was paid. Whoever runs the company sees it, and nobody else who works there. It is a tab of Financials.
 
 - The fee is a share of what the stays of a listing earned, for the part of the month Genie was on. How it is worked out is a skill that stands over the page, a line for each step: whoever may change it there changes every month that is not over yet.
 - Three months stand side by side: the last one, which is final, this one, and the next as far as it is booked.
@@ -1928,6 +1944,7 @@ Connectors, in Marketplace, holds every service Mench can be connected to, by ki
 - Share a connection with projects, and their people read what it brings in. Only you manage it.
 - Name a connection and an AI model in one intent, and the model answers from it. What it wants to change there waits for your yes.
 - To connect an AI model, the window leads you to the page where its maker gives you a key. Once saved, a key or a password is shown to nobody.
+- For Gmail, a calendar or a folder at Google, whoever runs the site can lend everybody one application: then you type nothing, and only sign in at Google.
 - Set a kind such as tasks or saved replies to None, and what the connection brought in of it can be deleted there, for good and with every word in it. Nothing changes at the service.
 - Removing a connection takes its keys away. What it brought in stays.
 
@@ -2320,8 +2337,9 @@ Whoever was given this right can sign in as another member, to help them or to s
 
 Fork hands you a new Mench as one file: its apps, its menus, its words and its types of link.
 
-- Nobody's data is in it: no member, no intent, no project, no key, and no private value.
-- Load it into an empty database and run the code, which is open. The first person to join is its administrator.
+- Nobody's data is in it: no member, no project, no key, no private value, and nothing a member wrote for themself.
+- Let Render do it: one press there makes the database, fills it and starts the code, in an account of your own. Or load the file into an empty database yourself and run the code, which is open.
+- The first person to join is its administrator. As long as no email goes out from it, the code they join with stands in the log of its server.
 - From then on it is yours, and goes its own way.
 
 #TakeACopyToStartYourOwn @fork

@@ -342,7 +342,7 @@ Whoever is in a project opens its intents, tasks and connections, and those of e
 
 #### Turn an intent into a task
 
-Reference @ToDo and the intent is a task. Give it to somebody with +@ and their name, say when it is due with @DueDate and a date, and lead on to the intents that are its steps. A task is always in one of these states.
+Reference @ToDo and the intent is a task. Give it to somebody with +@ and their name, say when it is due with @DueDate and a date, and lead on to the intents that are its steps. One from somebody you are in no project with, and do not follow, is yours only once you accept it. A task is always in one of these states.
 
 @TaskStatus:
 
@@ -1199,7 +1199,7 @@ These apps are open to you here, and #SeeWhatEachAppDoes says in full what each 
 - **Feed** (@feed): Intents from across Mench, one after another: For You, chosen for each reader, and Following, the entities they follow.
 - **Financials** (@Financials): The money of your homes in one place, a tab for each part of it: what your reservations are still to bring in and when it is due, beside the money that arrived, the pace of your reservations, the expenses and the payroll of your projects, the homes you rent from a landlord, and what Genie costs.
 - **Florida Short-Term Rental Law** (@FloridaRentalLaw): The law of short-term rentals in Florida: its own rules, the rules of its largest cities and the federal ones, each with the section it stands on and who enforces it. Ask it a question, or look a rule up. Information, not legal advice.
-- **Fork** (@fork): Start a Mench of your own, on your own database and your own copy of the code: the open code on GitHub, and one file with the basic entities every Mench needs, with their ids and names as they are here. No member, no intent and no private value comes with it. Open to everyone.
+- **Fork** (@fork): Start a Mench of your own, on your own database and your own copy of the code: the open code on GitHub, and one file with the basic entities every Mench needs, with their ids and names as they are here. No member, no private value and nothing a member wrote for themself comes with it. Open to everyone.
 - **Forms** (@Forms): An intent that references @Start is a form: the tree it leads to, one intent a step, filled in from its first step to its last. Which step comes next follows what you pick, so the form changes with the tree. Open one at this address followed by its hashtag.
 - **Genie AI** (@GenieAI): The hospitality assistant of the properties Genie is on for. Chat with it about a property or a stay, as a guest would: it answers from your project's skills and from what your connections hold about the property and the reservation. It reads each new guest message about those properties, matches it to a skill and drafts the answer; a message it cannot match with confidence stays pending for a person. It answers with your own AI model and key.
 - **Genie Home** (@GenieHome): The home page of Talk To Genie: what a guest can ask and every step until it is finished, everything Genie runs, what it connects to, what it costs, and where a company starts. All it says is one tree of intents, and a site placed under this wears it as its home page.

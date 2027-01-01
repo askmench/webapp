@@ -15,7 +15,7 @@ Whoever is in a project opens its intents, tasks and connections, and those of e
 
 ## Turn an intent into a task
 
-Reference @ToDo and the intent is a task. Give it to somebody with +@ and their name, say when it is due with @DueDate and a date, and lead on to the intents that are its steps. A task is always in one of these states.
+Reference @ToDo and the intent is a task. Give it to somebody with +@ and their name, say when it is due with @DueDate and a date, and lead on to the intents that are its steps. One from somebody you are in no project with, and do not follow, is yours only once you accept it. A task is always in one of these states.
 
 @TaskStatus:
 

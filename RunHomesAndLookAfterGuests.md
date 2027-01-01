@@ -102,6 +102,7 @@ Every reservation your connections brought in, with its guest, dates, listing, c
 - Unassigned holds the ones with no home yet: they name a building and none of its units, or stand on a listing that is no home. It is there only while there are any.
 - With a connection that may write, make a reservation at your booking system from here, make another like it, or hold a home for its owner. Before anything is sent you see what would be made, and what is booked on those nights already.
 - One of your own, made by hand or on your own website, you change from here too: give it other nights or another home, charge for a late check-out, or cancel it. Block nights, and open them again. You see how it stands beside how it would, the price included, before anything is changed, and each change is kept with who made it and why. One of a booking site is changed there.
+- Whoever made a connection makes and changes reservations through it, and so does whoever runs a project it is shared with.
 - Your booking system decides. When it says no, you are told in its own words.
 - What is made here is a real reservation: it closes those nights on every channel.
 
@@ -583,7 +584,7 @@ The first line over an app, and over each of its tabs, says how many skills, loo
 
 ## See what Genie costs, and pay it
 
-What each company Genie works for owes, its cards, its invoices, and what was paid. It is a tab of Financials.
+What each company Genie works for owes, its cards, its invoices, and what was paid. Whoever runs the company sees it, and nobody else who works there. It is a tab of Financials.
 
 - The fee is a share of what the stays of a listing earned, for the part of the month Genie was on. How it is worked out is a skill that stands over the page, a line for each step: whoever may change it there changes every month that is not over yet.
 - Three months stand side by side: the last one, which is final, this one, and the next as far as it is booked.
