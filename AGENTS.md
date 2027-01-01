@@ -7,6 +7,8 @@ short orientation: what Mench is, where things are, how to test and push, and wh
 - **How each thing is done here**: an intent for each, listed below by when it is needed. Read the one for what you are about to do.
 - **What an app does**, in full: an intent for each, under https://mench.com/documents/SeeWhatEachAppDoes. How it does it, and how it sits on Mench, is in `apps/<id>.md`,
   beside its code; what several apps share is in `docs/`.
+- **All of one app, at one address**: `https://mench.com/@Handle.md`, such as https://mench.com/@tasks.md. What it does, its rules, what was decided about it, the skills AI models use it by, what changed last, where the server is asked for it, and its files.
+  Read it before you change the app. In a browser where somebody is signed in it says what is kept to them as well: what is open on it, and what the other chats said of it.
 
 Where mench.com cannot be reached (a sandbox that allows few hosts), all of them are printed after every push, and once an hour, into the branch `guide` of this repository (`tools/guide.js`):
 `git fetch origin guide`, then `git show FETCH_HEAD:BuildMenchByTheseRules.md`, or any other by its hashtag. (Not `origin/guide`: in a clone of `main` alone no fetch brings that up to date.)

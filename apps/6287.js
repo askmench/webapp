@@ -266,6 +266,8 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null, s
     const rows = await q(`WITH of AS (SELECT a.intent_out AS id FROM mench.active_links a WHERE a.entity_type = $2 AND a.intent_out IS NOT NULL AND (a.intent_in = $1 OR a.intent_in IN (SELECT b.intent_out FROM mench.active_links b WHERE b.intent_in = $1 AND b.entity_type = $2 AND b.intent_out IS NOT NULL)))
       SELECT m.intent_in AS id, m.entity_in AS of, coalesce(m.value, '') AS says FROM mench.active_links m WHERE m.entity_type = $3 AND m.entity_in IS NOT NULL AND m.intent_out IS NULL AND m.entity_out IS NULL AND m.intent_in IN (SELECT id FROM of) ORDER BY m.intent_in, m.num NULLS LAST, m.id`, [root, NEXT, MENTION]), out = new Map();
     for (const r of rows) { const id = Number(r.id), x = out.get(id) || out.set(id, { id, at: 0, works: [] }).get(id), says = String(r.says).trim(); if (says) x.works.push({ id: Number(r.of), says }); else x.at = Number(r.of); } return [...out.values()].map(x => ({ ...x, works: x.works.filter(w => w.id !== x.at) })); };
+  /** The intent that says what an app does, by its number, or 0 @param {number} id the app's */
+  const saidOf = async id => ((await saidOfAll()).find(x => x.at === Number(id)) || { id: 0 }).id;
   /* GET /api/apps/@Handle: one entity's app. `app` is what `store` lists of it, whole; then the same of every one: who made it (`by`), since when, who may open it (`open`), and the skills, the loops and the goals
      whose intents reference it (`with`). And what it does: `says` of a view, `connections` or `model` of a connector, with `acts`, what an AI model can do through it; `code`, the files that are its own; and `agents`, those that work with
      it, each with what for; `works`, what a view works with, as the intent about it says; and `serves`, the views that say so of a connector, each with what for. Of an agent, `agent` is what it is linked to and how it stands for this reader (apps/7694826.js, one): `works`, whatever its intents name, each with what for, as what it is here */
@@ -306,5 +308,5 @@ module.exports = ({ APPS_HOME, EMAIL, PHONE, ai, q, parts = null, said = null, s
   }
   // the apps the page draws something of: not one that is a row of tabs, or nothing but the address of a tab of an entity's page (Community, Up), and not the two the server answers itself
   const screens = () => [...SCREENS.keys()].filter(b => !ROWS[b] && !/\?tab=/.test(APP_OPEN[b] || '') && !['logout', 'json'].includes(b));
-  return { appsOnIntent, opensOn, drawn, screens, howOf, hasPage, windowOf, overOf, placeOf, hadAddress, shutTo, callOf, readsOf, listsOf, lookApps, tabsNow, views, apps, store, known, skillsOf, inPlay, one, count, knows };
+  return { appsOnIntent, opensOn, drawn, screens, howOf, hasPage, windowOf, overOf, placeOf, hadAddress, shutTo, callOf, readsOf, listsOf, lookApps, tabsNow, views, apps, store, known, skillsOf, inPlay, saidOf, one, count, knows };
 };

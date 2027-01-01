@@ -2355,13 +2355,15 @@ async function valuesFor(rows, them, me) {
 }
 // Context (apps/7723776.js): the context of any entity and any intent, as an AI is told it, and Optimize Context
 const contextApp = require('./apps/7723776')({ pool, q, pub, context, guides, manage, readers, under: id => under(id), theirSpaces: async me => (await spaces.told(me)).filter(t => t.opens),
+  app: { makers: () => byRules(), reads: (rows, me) => bodiesFor(rows, me), names: async texts => { const at = await lookup(texts); return t => named(t, at); }, saidOf: id => appStore.saidOf(id), undone: (ids, me) => tasks.undone(ids, me), updates: id => updates.of(id),
+    addresses: b => { const its = m => [...m.keys()].filter(p => String(appAt(p)).toLowerCase() === b.toLowerCase()).sort(); return { reads: its(READS), doors: its(DOORS) }; } },
   ai: { aside: (...a) => ai.aside(...a), readAs: (...a) => ai.readAs(...a), depthOf: (...a) => ai.depthOf(...a), toldOf: (...a) => ai.toldOf(...a), answeredFor: (...a) => ai.answeredFor(...a), resolveModel: (...a) => ai.resolveModel(...a), modelChoices: (...a) => ai.modelChoices(...a) }, log: line => console.log('[context] ' + line) });
 // Model Arena (apps/7694832.js): the intents several models answered for a member, side by side. It reads what Mench holds and asks no model
 const arenaApp = require('./apps/7694832')({ q, pub, ai: { traces: (...a) => ai.traces(...a), readAs: (...a) => ai.readAs(...a) }, log: line => console.log('[arena] ' + line) });
 // Share Results (apps/7694844.js): a copy of a chat, an answer or a run, limited to whom its member chooses. `ai` and `pms` are made further down, so they are read when they are used
 const shareApp = require('./apps/7694844')({ pool, q, pub, manage, ai: { readAs: (...a) => ai.readAs(...a), pathUp: (...a) => ai.pathUp(...a), answeredFor: (...a) => ai.answeredFor(...a) }, spaces: async me => (await spaces.told(me)).filter(t => t.opens), LIMITS, sign, files: { among: ids => filesAmong(ids), read: (url, most) => readKept(url, most), shrink: (...a) => media.shrink(...a), send: (...a) => sendSealed(...a) }, log: line => console.log('[share] ' + line) });
 // Context Server (apps/7694841.js): what an AI app a member connected from outside Mench is given, and the lines it sends, which wait for them
-const ctxServer = require('./apps/7694841')({ q, pool, pub, brings: me => agents.brings(me), limitsOf: ids => readers.limitsOf(ids), context, depth: me => ai.depthOf(me), connections: me => ai.connectionsFor(me), guard: me => ai.guardFor(me), spaces: me => spaces.told(me), keys: async me => (await keyList(me)).keys,
+const ctxServer = require('./apps/7694841')({ q, pool, pub, brings: me => agents.brings(me), limitsOf: ids => readers.limitsOf(ids), context, depth: me => ai.depthOf(me), connections: me => ai.connectionsFor(me), guard: me => ai.guardFor(me), spaces: me => spaces.told(me), keys: async me => (await keyList(me)).keys, partsOf: id => contextApp.partsOf(id, null, 'https://' + HOME.host),
   remove: (site, me, w) => manage.removeIntent(site, { id: me.id, admin: false }, String(w.id), { confirm: '#' + w.intent }), log: line => console.log('[contextserver] ' + line) });
 const dataKept = new Map(), DATA = require('./numbers')({ kept: 'ImportedFilesKeptADay' });      // the files of imports a member sent to be kept, and how many of them in a day
 function mayKeepData(id, kept = false, now = Date.now()) {      // kept: one was kept just now, and is counted
@@ -3976,10 +3978,10 @@ const serve = async (req, res) => {
     // /relaunch.md was once the briefing handed to an AI joining the work. About's plain text says all of it now, so whoever
     // still holds the old address is sent on to it.
     if (url === '/relaunch.md') { res.writeHead(301, { location: '/about.md', 'cache-control': 'public, max-age=86400', 'x-powered-by': PLATFORM }); return res.end(); }
-    // The context of an entity, as an AI is told it, at the address of its page with .md after it (apps/7723776.js): what everyone may read of it
-    const ofOne = req.method === 'GET' && pool && state.mench ? /^\/@([A-Za-z0-9_.]{1,120}?)\.md$/.exec(url) : null, context = ofOne ? await contextApp.asText(ofOne[1], whereOf(req)).catch(e => { console.error('[context] an entity was not read as text: ' + quiet(e)); return null; }) : null;
+    // The context of an entity, as an AI is told it, at the address of its page with .md after it (apps/7723776.js): what everyone may read of it, and of an app all there is to know, as far as whoever asks may read it
+    const ofOne = req.method === 'GET' && pool && state.mench ? /^\/@([A-Za-z0-9_.]{1,120}?)\.md$/.exec(url) : null, asks = ofOne && /mench_session=/.test(req.headers.cookie || '') ? await session.who(req, site) : null, context = ofOne ? await contextApp.asText(ofOne[1], whereOf(req), asks).catch(e => { console.error('[context] an entity was not read as text: ' + quiet(e)); return null; }) : null;
     if (context) {
-      res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*', 'x-powered-by': PLATFORM });
+      res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8', ...(asks ? { 'cache-control': 'private, no-store' } : { 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*' }), vary: 'Cookie', 'x-powered-by': PLATFORM });
       return res.end(context.text);
     }
     // A copy a member shared by its link (Share Results, apps/7694844.outside.js): for whoever has the address, with no account, as a page or, with .docx after it, as a Word file

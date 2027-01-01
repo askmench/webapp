@@ -318,6 +318,18 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     return new Map(are.map(id => { const s = at.get(id + ':' + id); return [id, { state: s ? s.state : STATES[0], at: s ? s.at : 0 }]; }));
   }
 
+  /** Of these intents, those that are a task or a step of one, that this member may open and that are not done: Map(its number → { state, said: 'yes' where the task asked and they said so }). One that was said no to is over.
+      The tasks they stand under are looked for above them */
+  async function undone(ids, me) {
+    const of = new Set(ids.map(String)), out = new Map(); if (!of.size || !me) return out; const k = await ready(), all = new Set(of);
+    for (let front = [...of], level = 0; front.length && level < MAY.deep; level++) {
+      front = (await mench.links(q, { entity_type: NEXT, intent_out: front, intent_in: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, 'DISTINCT intent_in')).map(r => String(r.intent_in)).filter(x => !all.has(x)); front.forEach(x => all.add(x)); }
+    const on = (await mench.links(q, { intent_in: [...all], entity_in: k.todo, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(r => String(r.intent_in)); if (!on.length) return out;
+    const [own, states, said] = await Promise.all([stepsOf(q, on, me, k), statesOf(q, on, k), k.yn ? saidOf(q, on, k) : new Map()]), put = (id, state, s) => { if (!isClosed(state) && !(s && s.said === 'no')) out.set(N(id), { state, said: s ? s.said : undefined }); };
+    for (const t of on) { if (of.has(t)) put(t, stepState(states, t, t, true)); const o = own.get(t); for (const s of o ? o.list : []) if (of.has(s)) put(s, stepState(states, t, s, o.tasks.has(s)), said.get(t + ':' + s)); }
+    return out;
+  }
+
   /** How many of the steps under each of these tasks are not done yet, whoever may open them: Map(its number → n) @param {any[]} of */
   async function open(of) {
     const k = await ready(), steps = of.length ? await stepsOf(q, of, { id: 0 }, k, true) : new Map(), all = await statesOf(q, [...new Set([...of.map(String), ...[...steps.values()].flatMap(o => [...o.tasks])])], k);
@@ -1382,7 +1394,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     });
   }
 
-  return { STATES, again: (...a) => repeats.next(...a), known: ids, states, under, open, carries, list, free, mineOpen, naming, mapped, one, history, setState, answer, create, comment, edit, assign, settle, changeTime, adminOf: (me, intent) => adminOf(q, me, intent), runs: (me, intent) => adminOf(q, me, intent, true), runsOf: (me, intents) => adminsOf(q, me, intents, true), addTime, removeTime, archive, duplicate };
+  return { STATES, again: (...a) => repeats.next(...a), known: ids, states, undone, under, open, carries, list, free, mineOpen, naming, mapped, one, history, setState, answer, create, comment, edit, assign, settle, changeTime, adminOf: (me, intent) => adminOf(q, me, intent), runs: (me, intent) => adminOf(q, me, intent, true), runsOf: (me, intents) => adminsOf(q, me, intents, true), addTime, removeTime, archive, duplicate };
 };
 /* What somebody may do with a task, from how they stand with it (the table is where `standing` is). `s`: who (it is given to), forMe (they are one
    of those), aided (one of those is an agent, which works for whoever wrote it), mine (they wrote it), admin (it names them an administrator of it), circle (they have it in front of them), leads (they run its space, or one above it), there (they open its space), priv (it has a
