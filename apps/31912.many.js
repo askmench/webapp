@@ -69,13 +69,16 @@ module.exports = ({ q, pool, log = () => {}, changed = () => {} }) => {
       const knows = (one, of, num) => { if (lists.has(of) && num > 0) known$.set(one, Math.min(num, known$.get(one) || num)); };
       for (const l of old.size ? await mench.links(run, { entity_out: [...old.keys()], entity_in: mench.SOME, alone: true }, 'l.id, l.entity_in, l.entity_out, l.entity_type AS type, l.value, l.num', 'l.id') : []) { there.set(key(l.entity_out, l.type, l.entity_in, l.value), l); any.set(key(l.entity_out, l.type, l.entity_in), l); knows(N(l.entity_out), N(l.entity_in), N(l.num)); }
       for (const x of all) if (!x.not) for (const l of x.links) knows(x.is, idOf(l.of), l.num);
-      const links = []; for (const x of all) { if (x.not) continue; const put = new Set(); for (const l of [...x.same, ...x.links]) {
+      const links = [], whose = new Map(); for (const x of all) { if (x.not) continue; const put = new Set(); for (const l of [...x.same, ...x.links]) {
         const of = idOf(l.of), type = l.type ? idOf(l.type) : INCLUDE, what = l.value.startsWith('=@') ? idOf(l.value.slice(1)) : 1; if (!of || !type || !what || of === x.is) { left.push([x.key, 'link ' + (what ? l.of : l.value)]); continue; }
         const value = l.value.startsWith('=@') ? '@' + what : l.value, num = l.num || (NAMED.test(value) ? known$.get(x.is) || 0 : 0), one = key(x.is, type, of, value); if (put.has(one)) continue; put.add(one);
         const is = there.get(one), was = is || (l.instead ? any.get(key(x.is, type, idOf(l.instead))) : null); if (is && String(is.value ?? '') === value && N(is.num) === num) continue;
-        links.push({ type, entity_in: of, entity_out: x.is, value: value || undefined, num: num || undefined, replaces: was ? N(was.id) : undefined }); } }
-      await mench.writeAll(run, site.id, me.id, links);
-      return { ok: true, made: fresh.length, changed: words.length, links: links.length, left, entities: all.filter(x => !x.not).map(x => [x.key, x.is, x.now]) };
+        const link = { type, entity_in: of, entity_out: x.is, value: value || undefined, num: num || undefined, replaces: was ? N(was.id) : undefined }; links.push(link); whose.set(link, [x.key, l.of]); } }
+      // whoever is named by a number nobody has any more, merged or archived since the list was made, is told, and holds nothing else back
+      const ofs = [...new Set(links.map(l => l.entity_in))], live = new Set((ofs.length ? await mench.entities(run, { id: ofs }, 'id') : []).map(u => N(u.id))), fit = links.filter(l => live.has(l.entity_in));
+      for (const l of links) if (!live.has(l.entity_in)) { const [k, of] = whose.get(l); left.push([k, 'link ' + of]); }
+      await mench.writeAll(run, site.id, me.id, fit);
+      return { ok: true, made: fresh.length, changed: words.length, links: fit.length, left, entities: all.filter(x => !x.not).map(x => [x.key, x.is, x.now]) };
     };
     const done = body.look ? await work(q) : await together(pool, work);
     if (!body.look && done.made + done.changed + done.links) { changed(); log('[entities] member ' + me.id + ' brought ' + done.made + ' new ones, changed ' + done.changed + ' and wrote ' + done.links + ' links of ' + asked.length); }

@@ -324,7 +324,7 @@ const health = () => ({ at: state.at, of: declared.size, held: held.size, missin
  */
 async function write({ pool, q, pub, site, by = tray.by, admin = true, all = tray.skills, of = OF, log = () => {} }) {
   if (!all.length) return { written: [], led: 0 };
-  const handles = [...new Set([...of, ...all.flatMap(n => n.refs || []), ...all.flatMap(n => [...String(n.words).matchAll(/@@([A-Za-z0-9_]+)/g)].map(m => m[1]))])], at = { ...await born.idsOf(q, [by, ...all.map(n => n.by), ...handles].filter(Boolean)), ...Object.fromEntries(handles.filter(h => /^\d+$/.test(h)).map(h => [h, N(h)])) }, me = { id: (by && at[by.toLowerCase()]) || site.id, admin };
+  const handles = [...new Set([...of, ...all.flatMap(n => n.refs || []), ...all.flatMap(n => [...String(n.words).matchAll(/@@([A-Za-z0-9_]+)/g)].map(m => m[1]))])], at = { ...await born.idsOf(q, [by, ...all.map(n => n.by), ...handles].filter(h => h && !/^\d+$/.test(h))), ...Object.fromEntries(handles.filter(h => /^\d+$/.test(h)).map(h => [h, N(h)])) }, me = { id: (by && at[by.toLowerCase()]) || site.id, admin };
   if (!me.id || (of.length && !at[of[0].toLowerCase()])) return { written: [], led: 0 };
   // written once, so none is written before an entity that this tray lays itself, and that it references, is there, nor before
   // one it leads to or names that waits so. The rest are written: one that waits holds nothing else back
