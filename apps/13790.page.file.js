@@ -17,9 +17,9 @@
   }
   // the words of a cell, as they are read: what was chosen of a menu and not its choices, a tick where one is set, and nothing that only decorates
   function sfWords(el) {
-    const c = el.cloneNode(true), live = [...el.querySelectorAll('select, input, textarea')];
+    const c = el.cloneNode(true), live = [...el.querySelectorAll('select, input, textarea')], out = [...c.querySelectorAll('*')].filter(((its, k) => () => getComputedStyle(its[k++]).display === 'none')(el.querySelectorAll('*'), 0));      // (what is said twice, in full and in short, is read as it shows)
     c.querySelectorAll('select, input, textarea').forEach((x, i) => { const l = live[i]; x.replaceWith(l.tagName === 'SELECT' ? (l.selectedOptions[0] || {}).textContent || '' : ['checkbox', 'radio'].includes(l.type) ? (l.checked ? '✓' : '') : l.value || ''); });
-    for (const x of c.querySelectorAll('svg, script, style, .vh, [aria-hidden="true"]')) x.remove(); for (const x of c.querySelectorAll('button')) if (!/[\p{L}\d]/u.test(x.textContent)) x.remove();
+    for (const x of [...out, ...c.querySelectorAll('svg, script, style, .vh, [aria-hidden="true"]')]) x.remove(); for (const x of c.querySelectorAll('button')) if (!/[\p{L}\d]/u.test(x.textContent)) x.remove();
     for (const x of c.querySelectorAll('*')) x.before(['BR', 'P', 'DIV', 'LI', 'TR', 'H3', 'H4'].includes(x.tagName) ? '\n' : ' ');
     return c.textContent.replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n+/g, '\n').trim();
   }
@@ -58,9 +58,12 @@
   document.addEventListener('change', e => { const all = e.target.closest && e.target.closest('[data-sfall]'); if (all) for (const x of all.closest('form').querySelectorAll('[name="c' + all.dataset.sfall + '"]')) x.checked = all.checked; });
 
   /* ---------- the file ---------- */
-  // Everything a server sends a page at a time: asked for until there is no more. null where it did not answer
+  // Everything a server sends a page at a time, several pages at once: the first says how many lines there are (`total`). null where one of them did not come
   async function everyLine(url, say, of = r => r.rows) {
-    const all = []; for (let i = 0; i < 1000; i++) { const r = await ask(url(all.length)); if (r && r.loading) { await new Promise(done => setTimeout(done, 1200)); continue; } if (!r || !r.ok || !of(r)) return null; all.push(...of(r)); if (say) say(all.length); if (!r.more || !of(r).length) return all; } return all;
+    const read = async skip => { for (let i = 0; i < 60; i++) { const r = await ask(url(skip)); if (!r || !r.loading) return r && r.ok && of(r) ? r : null; await new Promise(done => setTimeout(done, 1200)); } return null; };
+    const first = await read(0); if (!first) return null; const each = of(first).length, got = new Map([[0, of(first)]]), left = []; if (first.more && each) for (let at = each; at < first.total; at += each) left.push(at);
+    await Promise.all(Array.from({ length: 6 }, async () => { while (left.length) { const at = left.shift(), r = await read(at); if (!r) { got.set(at, null); left.length = 0; } else got.set(at, of(r)); if (say) say(); } }));
+    return [...got.values()].includes(null) ? null : [...got].sort((a, b) => a[0] - b[0]).flatMap(x => x[1]);
   }
   async function sfSave(name, sheets) {
     const a = document.createElement('a'), u = URL.createObjectURL(await sfBook(sheets)); a.href = u; a.download = name.replace(/[\\/:*?"<>|]/g, '') + ' ' + dayOf(new Date()) + '.xlsx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);

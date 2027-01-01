@@ -168,9 +168,6 @@ module.exports = {
   /** @type {{ key: string, title: string, when: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ skills: [
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
-    // any table as a spreadsheet, for About (apps/13790.page.file.js)
-    { key: 'SaveAnyTableAsASpreadsheet', after: 'ReadEveryAnswerInOneSheet', refs: ['sheet'], title: 'Save any table as a spreadsheet',
-      words: 'Press Spreadsheet beside the name of an {app} that shows a table or a list: {reservations}, {listings}, people, payouts, {tasks}, a report. Tick the columns you want, and you have a file that Excel, Numbers and Google Sheets open.\n\n- It holds all of the list as you filtered it, and not only what you scrolled to.\n- Amounts, shares and days stay what they are, so you add up and sort right away.\n- The file is made in your browser. Nothing is sent anywhere.' },
     // what the three pages ask whoever has no account, a question each (apps/5699101.forms.js): a question several of them ask is one intent
     { key: 'AskWhoWantsToWorkWithYou', by: '', after: 'WalkMembersThroughAJob', title: 'Join our team', words: 'What @@Join asks whoever would like to work with {a space}.\n\n@@4235\n@@Join', leads: ['WhatIsYourName', 'WhatIsYourPhoneNumber', 'WhatIsYourEmailAddress', 'WhereAreYou', 'WhichDaysCanYouWork', 'WhatHaveYouDoneBefore'] },
     { key: 'AskWhoseHomeCouldEarn', by: '', after: 'WalkMembersThroughAJob', title: 'What would my home earn?', words: 'What @@Earn asks whoever has a home. The city and the bedrooms are asked first: they say which homes are like it.\n\n@@4235\n@@Earn', leads: ['WhichCityIsYourHomeIn', 'HowManyBedroomsHasYourHome', 'WhatIsYourName', 'WhatIsYourPhoneNumber', 'WhatIsYourEmailAddress', 'WhereIsYourHome', 'WhatShouldWeKnowOfYourHome'] },
