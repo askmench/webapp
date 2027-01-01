@@ -49,11 +49,16 @@ test('a run that could not do its work says why, and is never read as nothing ne
   assert.deepStrictEqual([lost.state, lost.value], ['trouble', '@GuestyCanada did not say how its update ended']);
 });
 
-test('a run that added something and also met trouble says both, and counts as found', () => {
+test('a run that added something and also met trouble says both, and counts as done in part', () => {
   const o = loops.outcome({ asked: ['Claude'], synced: [{ handle: 'GuestyCanada', started: true, told: told({ made: 2, failed: 1, bad: ['Reservations'] }) }] });
-  assert.strictEqual(o.state, 'found');
+  assert.strictEqual(o.state, 'part');
   assert.strictEqual(o.value, 'asked @Claude; @GuestyCanada: 2 new. Not done: @GuestyCanada was updated in part, 1 not written, not finished: Reservations');
   assert.strictEqual(loops.read(o.value).state, 'found');
+});
+
+test('how the runs of a loop went is counted by how each stands, and one that was cut off counts by the run that was made again', () => {
+  const rows = [[1, 'asked @Claude', 'found', 3], [1, 'asked @Claude. Not done: no email was sent', 'part', 2], [1, '', '', 9], [1, 'nobody was asked', 'trouble', 1], [1, 'the server stopped', 'cut', 4], [1, 'updating @GuestyCanada', 'open', 1], [2, 'Not done: no key', '', 1], [7, 'asked @Claude', 'found', 1]].map(([intent, value, state, n]) => ({ intent, value, state, n }));
+  assert.deepStrictEqual([...loops.counted([1, 2, 3], rows)], [[1, { runs: 15, did: 3, part: 2, not: 1, none: 9 }], [2, { runs: 1, did: 0, part: 0, not: 1, none: 0 }], [3, { runs: 0, did: 0, part: 0, not: 0, none: 0 }]]);
 });
 
 test('a run that takes time is under way until every connection has said how it ended', () => {
@@ -111,13 +116,13 @@ test('a run cut off after its first view is closed with what it had done, and wh
   const two = { state: 'open', value: 'asked @Claude; updating @GuestyCanada @GuestyUSA' };
   assert.deepStrictEqual([loops.restOf(two), loops.restOf({ value: 'Under way: updating @GuestyCanada' })], [{ did: 'asked @Claude', names: ['GuestyCanada', 'GuestyUSA'] }, { did: '', names: ['GuestyCanada'] }], 'what it was updating is updated once more, and nobody is asked again');
   assert.deepStrictEqual([loops.goesOn(loops.restOf(two)), loops.cutOn(loops.restOf(two)).state], [two, 'cut'], 'the view of what goes on reads as the one that was cut off did, so it is known again where that is cut off too');
-  assert.deepStrictEqual(loops.cutLate(two), { state: 'found', value: 'asked @Claude. Not done: the update of @GuestyCanada @GuestyUSA did not come to its end: the server stopped each time. The next run updates it again' });
+  assert.deepStrictEqual(loops.cutLate(two), { state: 'part', value: 'asked @Claude. Not done: the update of @GuestyCanada @GuestyUSA did not come to its end: the server stopped each time. The next run updates it again' });
   assert.strictEqual(loops.cutLate({ value: 'Under way: updating @GuestyCanada' }).state, 'trouble', 'one that did nothing else did not do its work');
   // an email that had gone out: said by the run at once, and never sent a second time
   const sent = loops.soFar({ asked: ['Claude'], did: ['emailed 7 members of @SuperpowerOfIdeation: We are updating our rules'] });
   assert.deepStrictEqual(sent, { state: 'open', value: 'asked @Claude; emailed 7 members of @SuperpowerOfIdeation: We are updating our rules' });
   assert.strictEqual(loops.restOf(sent), null);
-  assert.deepStrictEqual(loops.cutLate(sent), { state: 'found', value: 'asked @Claude; emailed 7 members of @SuperpowerOfIdeation: We are updating our rules. Not done: the server stopped before this run had ended (a deploy or a restart). What it had done is not done a second time' });
+  assert.deepStrictEqual(loops.cutLate(sent), { state: 'part', value: 'asked @Claude; emailed 7 members of @SuperpowerOfIdeation: We are updating our rules. Not done: the server stopped before this run had ended (a deploy or a restart). What it had done is not done a second time' });
   for (const v of [loops.cutLate(sent), loops.cutLate({ state: 'open', value: 'updating @X' })]) assert.ok(!loops.isCut(v) && !loops.isStarted(v) && v.state !== 'open', 'it is how that minute ended');
   assert.deepStrictEqual([loops.isStarted(loops.STARTED), loops.isStarted(sent), loops.isStarted({ value: null })], [true, false, false]);
 });

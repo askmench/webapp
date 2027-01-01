@@ -30,7 +30,7 @@ module.exports = ({ q, CARD, present, names, ai, acts, spaces, agreements, offer
     for (const s of signs || []) out.waits.push({ kind: 'sign', intent: s.intent, at: s.at });
     for (const k of WAITS_IN) { const n = N(((inApps || {}).counts || {})[k]); if (n > 0) out.waits.push({ kind: 'app', app: k, n, says: ((inApps || {}).means || {})[k] || '' }); }
     for (const c of underWay(me)) out.now.push({ kind: 'sync', connection: c.handle, at: c.at });
-    for (const r of runs || []) { const to = r.state === 'open' ? out.now : r.state === 'trouble' ? out.failed : r.state === 'found' && Date.now() - r.at < SHOWS.done ? out.done : null; if (to) to.push({ kind: 'loop', intent: r.intent, at: r.at, said: String(r.said || '').slice(0, 400) }); }
+    for (const r of runs || []) { const to = r.state === 'open' ? out.now : r.state === 'trouble' ? out.failed : ['found', 'part'].includes(r.state) && Date.now() - r.at < SHOWS.done ? out.done : null; if (to) to.push({ kind: 'loop', part: r.state === 'part' || undefined, intent: r.intent, at: r.at, said: String(r.said || '').slice(0, 400) }); }
     // the intents they are about, as this member reads them, and who asks to join
     const all = Object.values(out).flat(), ids = [...new Set(all.flatMap(x => [x.intent, x.answer]).filter(Boolean))];
     const cards = new Map((ids.length ? await present(await mench.intents(q, { id: ids }, CARD)) : []).map((/** @type {any} */ c) => [N(c.id), { id: N(c.id), hashtag: c.hashtag, title: c.closed ? '' : c.title || '' }]));

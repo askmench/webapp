@@ -23,3 +23,5 @@
 .lends p { margin: 0 0 8px; }
 .lends form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .lends .field { width: 110px; flex: none; }
+.loop .llate { display: flex; align-items: center; gap: 7px; margin: 8px 0 0; font-size: 14px; }
+.loop .llate > :is(i, svg, img) { flex: none; width: 14px; height: 14px; font-size: 14px; color: var(--muted); }

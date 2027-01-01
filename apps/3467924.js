@@ -858,7 +858,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   }
   // what answers took and cost, and the budgets and limits their member set (AI Settings)
   const { measured, fields, priceOf, spent, traces, firstToStand, hiddenCounts, split, standing, picksAll, pickBest, harnessOf, refsIn, flying, paidBy,
-    titles, POLICY, spentSays, budgetOf, limitsOf, paidEach, paidAs, paidFor, askedOf, agentPast, overLimit, setLimit, budget, ratings, sameModel, picksOf, perToken } = require('./3895805.costs')({ q, log, scores, pub, apps, agentRules, listedOn, picking, write, add, agents, guard, connections, features, versions, plainId });
+    titles, POLICY, spentSays, budgetOf, limitsOf, paidEach, paidAs, paidFor, paidForEach, askedOf, agentPast, overLimit, setLimit, budget, ratings, sameModel, picksOf, perToken } = require('./3895805.costs')({ q, log, scores, pub, apps, agentRules, listedOn, picking, write, add, agents, guard, connections, features, versions, plainId });
   // What each model's answers took, by its last ones on Mench, whoever asked (apps/5705432.js, took)
   const tookLately = async f => (!f.input || !f.output ? new Map() : made('what the last answers of each model took', async () => { const rows = await q(`SELECT i.entity_creator AS model, max(l.value) FILTER (WHERE l.entity_in = $1) AS input, max(l.value) FILTER (WHERE l.entity_in = $2) AS output
         FROM (SELECT intent_in, entity_in, value FROM mench.active_links WHERE entity_in = ANY(ARRAY[$1, $2]::bigint[]) AND intent_in IS NOT NULL AND value ~ '^[0-9]+$' ORDER BY id DESC LIMIT 6000) l JOIN mench.active_intents i ON i.id = l.intent_in GROUP BY i.entity_creator, l.intent_in ORDER BY l.intent_in DESC`, [N(f.input.id), N(f.output.id)]);
@@ -1928,7 +1928,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   }
   // which of these intents are answers an AI wrote for this member (apps/7723776.js, apps/7694844.js)
   async function answeredFor(me, ids) { return new Set(ids.length ? (await mench.links(q, { intent_in: ids, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, value: ASKS() }, 'DISTINCT l.intent_in')).map(r => N(r.intent_in)) : []); }
-  return { notebooks: agents, paidFor, follow: edits.follow, lately, tagDraft, previewDraft, agents, agentDoer, quietOfAnswers, defaultOf: me => features.defaultOf(me), readAs, pathUp,
+  return { notebooks: agents, paidFor, paidForEach, follow: edits.follow, lately, tagDraft, previewDraft, agents, agentDoer, quietOfAnswers, defaultOf: me => features.defaultOf(me), readAs, pathUp,
     // a member's guardrails, for what an app outside Mench is given (apps/7694841.js): what is never told, and what is masked
     guardFor: async me => { const g = await guardOf(me, []); return { never: g.set.never.length ? t => !!guardRules.holds(t, g.set.never) : null, mask: t => g.mask.out(String(t || '')) }; },
     depthOf: async me => (await harnessOf(me)).depth,        // how far what an intent of theirs references is followed (@ContextDepth; apps/7723776.context.js)

@@ -28,7 +28,7 @@
     const d = f.closest('dialog'); if (d && d.open) d.close(); toast(r.interactions ? W('Updated') : Tx('SayNothingWasChanged', "Nothing was changed")); loopFill();
   });
   // how a run stands, by the name of the entity its view names (@LoopViewKinds); what was found is said by its own words
-  const loopStands = v => v.state === 'open' ? menuSay('LoopViewKinds', 'open') : v.cut ? menuSay('LoopViewKinds', 'cut') : v.state === 'trouble' ? menuSay('LoopViewKinds', 'trouble') : '';
+  const loopStands = v => v.state === 'open' ? menuSay('LoopViewKinds', 'open') : v.cut ? menuSay('LoopViewKinds', 'cut') : v.state === 'trouble' || v.state === 'part' ? menuSay('LoopViewKinds', v.state) : '';
   const loopSays = v => v.state === 'none' ? (v.said ? esc(v.said) : Hx('SayNothingToAddOrChange', "Nothing to add or change")) : loopStands(v) ? '<b class="lvlab">' + esc(loopStands(v)) + '</b> ' + esc(v.said) : esc(v.said);
   const loopView = v => '<li class="lv ' + esc(v.state) + '" data-lv="' + esc(v.id) + '"><span class="lvdot" title="' + esc(loopStands(v) || menuSay('LoopViewKinds', v.state) || menuSay('LoopViewKinds', '')) + '"></span>'
     + '<time datetime="' + esc(v.at) + '">' + esc(loopWhen(v.at)) + '</time>'
@@ -37,7 +37,7 @@
       : '<span class="lvby" title="' + esc(Tx('SayRunWhenItsTimeCame', "Run when its time came")) + '">' + pic('Loops', 'redo') + '<span>' + esc(loopsNow.app ? loopsNow.app.name : W('Loops')) + '</span></span>')
     + '<span class="lvsaid">' + loopSays(v) + '</span></li>';
   const loopViewsHTML = (l, only, list, more, count) => {
-    const num = { '': count.all, said: count.all - count.none, found: count.found, trouble: count.trouble, none: count.none };
+    const num = { '': count.all, said: count.all - count.none, found: count.found, ...(count.part ? { part: count.part } : {}), trouble: count.trouble, none: count.none };
     return '<h3 class="lvh">' + pic('Loops', 'redo') + '<span>' + (l.ours ? Hx('SayKeptOnMench3lnf', "Kept on {Mench}") : Hx('SayRuns', "Runs")) + '</span><b>' + n(count.all) + '</b>'
         + (l.ours ? '<small class="dim">' + (l.every > 0 ? Hx('SayAFailureTheTurnThatWorksAgainARunByHand7xwx', "A failure, the turn that works again, a run by hand") : Hx('SayEachStartOfAServer', "Each start of a server")) + '</small>' : count.lastFound ? '<small class="dim">' + Hx('SayLastAddedOrChangedSomething2ian', "Last added or changed something {}", esc(loopWhen(count.lastFound))) + '</small>' : '') + '</h3>'
       + (count.all ? '<p class="lvf" role="group" aria-label="' + esc(W('LoopViewKinds')) + '">' + menuPairs('LoopViewKinds').filter(([k]) => k in num).map(([k, name]) => '<button type="button" data-lvonly="' + k + '" aria-pressed="' + (k === only) + '"' + (k && !num[k] ? ' disabled' : '') + '>' + name + '<i>' + n(num[k]) + '</i></button>').join('') + '</p>' : '')
@@ -144,5 +144,5 @@
     const asks = '<p class="lasks">' + (l.asks.length ? l.asks.map(a => '<a class="lask" href="/@' + esc(a.handle) + '" data-glance="@' + esc(a.handle) + '">' + avatar(a, 's') + '<span>' + esc(a.name) + '</span></a>').join('') : '<span class="dim">' + Hx('SayItReferencesNoAIModelSoARunAsksNobody5qki', "It references no {AI model}, so a run asks nobody.") + '</span>') + '</p>';
     const book = !l.notebook || !l.asks.length ? '' : '<p class="lbook"><button type="button" class="lmesw" role="switch" aria-checked="' + !!l.notebook.on + '" data-loopbookon="' + tag + '" aria-label="' + Hx('SayKeepsANotebookBetweenItsRuns7qey', "{} keeps {a notebook} between its runs", esc(l.title || '#' + l.hashtag)) + '"><i></i></button><span>' + icon('book') + ' ' + (l.notebook.on ? Hx('SayItKeepsANotebookEachRunGoesOnFromTheLastOne65uj', "It keeps {a notebook}: each run goes on from the last one.") : Hx('SayNoNotebookEachRunStartsAfreshWithOneItIsTold5ekg', "No {notebook}: each run starts afresh. With one, it is told what it wrote down on the last run, for a few more tokens.")) + '</span>'
       + l.notebook.books.map((b, i) => '<button type="button" class="btn small line" data-loopbook="' + tag + '" data-i="' + i + '">' + esc(b.app.name) + (b.mine ? ' <small class="dim">' + Hx('SayYourWords3c38', "your words") + '</small>' : '') + '</button>').join('') + '</p>';
-    return when + does + asks + loopUntil$(l, tag) + book + views;
+    return when + (l.lately ? '<p class="llate">' + pic('Stats', 'chart-simple') + '<span>' + loopLately(l.lately, true) + '</span></p>' : '') + does + asks + loopUntil$(l, tag) + book + views;
   }

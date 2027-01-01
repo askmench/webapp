@@ -333,13 +333,15 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
         AND EXISTS (SELECT 1 FROM mench.active_links k WHERE k.intent_in = g.intent_in AND k.entity_in IS NOT NULL AND k.entity_out IS NULL AND k.intent_out IS NULL AND k.value = ANY($3) AND ($4 = 0 OR k.entity_in = $4))`, [N(agentId), usd, PAYS(), N(memberId)]);
     return (r ? N(r.v) || 0 : 0) + (flying.get(memberId ? N(agentId) + ':' + N(memberId) : N(agentId)) || 0);
   }
-  /** What the answers to one intent cost so far, in US dollars at list price, whoever asked: of a loop, what all its runs took @param {number} intent */
-  async function paidFor(intent) {
-    const f = await fields(), field = f.usd ? f.costs.find(c => c.currency.id === N(f.usd.id)) : null; if (!field) return 0;
-    const [r] = await q(`SELECT coalesce(sum(CASE WHEN l.value ~ '^[0-9]+([.][0-9]+)?$' THEN l.value::numeric ELSE 0 END), 0)::float8 AS v FROM (SELECT DISTINCT a.intent_in AS id FROM mench.active_links a WHERE a.intent_out = $1 AND a.entity_type = ANY($3::bigint[]) AND a.intent_in IS NOT NULL AND a.entity_in IS NULL AND a.entity_out IS NULL) x
-      JOIN mench.active_links l ON l.intent_in = x.id AND l.entity_in = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL`, [N(intent), N(field.id), ANSWERS]);
-    return r ? N(r.v) || 0 : 0;
+  /** What the answers to each of these intents cost, in US dollars at list price, whoever asked: of a loop, what its runs took. In the last so many days, or since there are any @param {number[]} intents @param {number} [days] @returns {Promise<Map<number, number>>} */
+  async function paidForEach(intents, days = 0) {
+    const f = await fields(), field = f.usd ? f.costs.find(c => c.currency.id === N(f.usd.id)) : null, out = new Map(); if (!field || !intents.length) return out;
+    for (const r of await q(`SELECT x.intent, coalesce(sum(CASE WHEN l.value ~ '^[0-9]+([.][0-9]+)?$' THEN l.value::numeric ELSE 0 END), 0)::float8 AS v FROM (SELECT DISTINCT a.intent_out AS intent, a.intent_in AS id FROM mench.active_links a${days ? ' JOIN mench.interactions c ON c.id = a.intent_in AND c.time > now() - make_interval(days => $4)' : ''}
+        WHERE a.intent_out = ANY($1::bigint[]) AND a.entity_type = ANY($3::bigint[]) AND a.intent_in IS NOT NULL AND a.entity_in IS NULL AND a.entity_out IS NULL) x
+      JOIN mench.active_links l ON l.intent_in = x.id AND l.entity_in = $2 AND l.entity_out IS NULL AND l.intent_out IS NULL GROUP BY 1`, [intents.map(N), N(field.id), ANSWERS, ...(days ? [days] : [])])) out.set(N(r.intent), N(r.v) || 0);
+    return out;
   }
+  const paidFor = async (/** @type {number} */ intent) => (await paidForEach([intent])).get(N(intent)) || 0;
   /* How often an agent answered with an AI model it was given, one somebody else pays for: { answers, people }. In the last 30 days, or, of one person, in the last 24 hours. Only the intent an answer begins with says who it is billed to */
   async function askedOf(agentId, memberId = 0) {
     const [r] = await q(`SELECT count(DISTINCT b.intent_in)::int AS answers, count(DISTINCT a.entity_in)::int AS people FROM mench.active_links b JOIN mench.interactions c ON c.id = b.intent_in JOIN mench.active_links a ON a.intent_in = b.intent_in AND a.entity_in IS NOT NULL AND a.entity_out IS NULL AND a.intent_out IS NULL AND a.value = ANY($3)
@@ -442,6 +444,6 @@ module.exports = ({ q, log, scores, pub, apps, agentRules, listedOn, picking, wr
     return v >= 1 && v <= 8 ? v : null;
   }
   return { measured, fields, priceOf, spent, traces, firstToStand, hiddenCounts, split, standing, picksAll, pickBest, harnessOf, refsIn, flying,
-    paidBy, titles, POLICY, spentSays, budgetOf, limitsOf, paidEach, paidAs, paidFor, askedOf, agentPast, overLimit, setLimit, budget, ratings, sameModel, picksOf,
+    paidBy, titles, POLICY, spentSays, budgetOf, limitsOf, paidEach, paidAs, paidFor, paidForEach, askedOf, agentPast, overLimit, setLimit, budget, ratings, sameModel, picksOf,
     perToken };
 };

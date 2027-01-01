@@ -12,6 +12,7 @@
 // came to in words, and how it stands is the list itself, where it is one of those under @LoopViewKinds:
 //
 //   @LoopViewsFound     it added or changed what the words say
+//   @LoopViewsPart      it did that, and could not do a part of its work, which the words say too: it asks for a look as one that was not done does
 //   @LoopViewsTrouble   it could not do its work, and the words say why: a run that failed is never read as "nothing new"
 //   @LoopViewsUnderWay  a run while it goes: no words from the moment it begins, then what it has done so far while a
 //                       connection is being updated. When it ends, the view is replaced by one of the others (a new link
@@ -28,7 +29,7 @@
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 
 // how a run stands, each by the handle its entity was born with; and, for a Mench that does not hold one of them, for the turns of a job and for older runs, the words that said so
-const { found, trouble, open, cut } = require('./3904406.menus').LoopViewKinds, STATES = { found, trouble, open, cut };
+const { found, part, trouble, open, cut } = require('./3904406.menus').LoopViewKinds, STATES = { found, part, trouble, open, cut };
 const NOT_DONE = 'Not done: ', UNDER_WAY = 'Under way: ', BY_HAND = 'run by hand: ', CUT = NOT_DONE + 'cut off';
 // when a loop runs is five cron fields (3904406.cron.js); of one that Mench keeps for itself it is a number, how many seconds lie between two of its runs (6172865.kept.js)
 const SECONDS = /^\d{1,7}$/;
@@ -51,7 +52,7 @@ const underWay = (did, names = []) => [...did, ...(names.length ? [updating(at$(
 // What one run came to. run: { asked: [handles of the AI apps that were asked],
 //   synced: [{ handle, started, said, sent, told: { state, made, changed, intents, interactions, failed, bad: [kinds], error }, lost }],
 //   scouted: { found: [words], trouble: [words] }, why: what kept the whole run from happening, stopped: a rule of its writer's kept it from every AI }
-// → { value: null or the words, state: 'none' | 'found' | 'trouble' | 'open', found: [...], trouble: [...] }
+// → { value: null or the words, state: 'none' | 'found' | 'part' | 'trouble' | 'open', found: [...], trouble: [...] }
 function outcome(run) {
   const asked = run.asked || [], synced = run.synced || [], scouted = run.scouted || null, found = [], trouble = [], open = [];
   if (asked.length) found.push(askedSaid(asked));
@@ -85,10 +86,10 @@ function outcome(run) {
   if (open.length) return { state: 'open', found, trouble, value: cut(underWay(found, open)) };
   if (!found.length && !trouble.length) return { state: 'none', found, trouble, value: null };
   if (!found.length) return { state: 'trouble', found, trouble, value: cut(trouble.join('; ')) };
-  return { state: 'found', found, trouble, value: cut(trouble.length ? Sx('SayNotDone0hfn', "{}. Not done: {}", found.join('; '), trouble.join('; ')) : found.join('; ')) };
+  return { state: trouble.length ? 'part' : 'found', found, trouble, value: cut(trouble.length ? Sx('SayNotDone0hfn', "{}. Not done: {}", found.join('; '), trouble.join('; ')) : found.join('; ')) };
 }
 
-// A view as it is read back: what it says and which of the four it is, by the state it names (`state`: one of STATES, or '').
+// A view as it is read back: what it says and which of these it is, by the state it names (`state`: one of STATES, or '').
 // One that names none is an older run, or a job's turn: it is read by its words. The oldest said everything in words, whatever came of it ("no new model at …", "@X updated: 0 new, 0 changed, …").
 function read(value, state = '') {
   const all = String(value == null ? '' : value).trim(), hand = all.startsWith(BY_HAND), said = hand ? all.slice(BY_HAND.length).trim() : all;
@@ -105,6 +106,14 @@ function read(value, state = '') {
   if (m) return as(m[1] !== 'done' && m[1] !== 'updated' ? 'trouble' : N(m[2]) + N(m[3]) + N(m[4]) ? 'found' : 'none', { old: true });
   if (/^no new model/.test(said)) return as(/taken off its list|index: [1-9]\d* facts written/.test(said) ? 'found' : 'none', { old: true });
   return as('found');
+}
+
+// How the runs of several loops went, counted: rows of { intent, value, state, n: how many say just that }. One that was cut off and made again counts by the run that was made again → Map(intent → { runs, did, part, not, none })
+const COUNTS = { found: 'did', part: 'part', trouble: 'not', none: 'none' };
+function counted(intents, rows) {
+  const out = new Map(intents.map(i => [Number(i), { runs: 0, did: 0, part: 0, not: 0, none: 0 }]));
+  for (const r of rows) { const v = read(r.value, r.state), k = v.cut ? '' : COUNTS[v.state], t = out.get(Number(r.intent)); if (k && t) { t.runs += Number(r.n); t[k] += Number(r.n); } }
+  return out;
 }
 
 // A run cut off after its first view. It had said what it had done so far: "asked @Claude; updating @GuestyCanada"
@@ -126,7 +135,7 @@ function cutLate(v) {
   const lost = !rest ? Sx('SayTheServerStoppedBeforeThisRunHadEndedADeploy48hs', "the server stopped before this run had ended (a deploy or a restart). What it had done is not done a second time")
     : Sx('SayTheUpdateOfDidNotComeToItsEndTheServerStoppe3c5k', "the update of {} did not come to its end: the server stopped each time. The next run updates it again", at$(rest.names));
   const out = did ? Sx('SayNotDone0hfn', "{}. Not done: {}", did, lost) : lost;
-  return { state: did ? 'found' : 'trouble', value: out.length > 1500 ? out.slice(0, 1499) + '…' : out };
+  return { state: did ? 'part' : 'trouble', value: out.length > 1500 ? out.slice(0, 1499) + '…' : out };
 }
 // what a run that goes on says it has done so far: its view until its end replaces it (see cutLate)
 const soFar = run => ({ state: 'open', value: underWay([...((run.asked || []).length ? [askedSaid(run.asked)] : []), ...(run.did || [])]) });
@@ -142,4 +151,4 @@ const about = app => [String(app), ...(WORKS_FOR[String(app).toLowerCase()] || [
 /** the same the other way: the apps whose work these entities do, by the handles all of them were born with @type {(births: string[]) => string[]} */
 const worksFor = births => { const of = new Set(births.map(b => b.toLowerCase())); return Object.keys(WORKS_FOR).filter(app => WORKS_FOR[app].some(b => of.has(b.toLowerCase()))); };
 
-module.exports = { STATES, SECONDS, BY_HAND, CUT, STARTED, asWords, cutOff, leftCut, cutLate, restOf, cutOn, goesOn, soFar, isCut, isStarted, outcome, read, about, worksFor };
+module.exports = { STATES, SECONDS, CUT, STARTED, asWords, cutOff, leftCut, cutLate, restOf, cutOn, goesOn, soFar, isCut, isStarted, outcome, read, counted, about, worksFor };

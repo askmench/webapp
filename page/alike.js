@@ -69,6 +69,12 @@
     return l.cron;
   };
   const bgOften = ms => ms < 60000 ? Tx('SayEveryS9np8', "Every {} s", Math.round(ms / 1000)) : ms < 3600000 ? Tx('SayEveryMin6vab', "Every {} min", Math.round(ms / 60000)) : Tx('SayEveryH6qbt', "Every {} h", Math.round(ms / 360000) / 10);
+  /* How a loop did in the last days: how many of its runs did something, what the others came to, and what it cost. In its line of the list (apps/7704290.page.js) and on its own page */
+  const loopLately = (x, whole) => {
+    if (!x) return ''; const did = x.did + x.part, cost = x.cost ? cxCost(x.cost) : ''; if (!x.runs) return Hx('SayNoRunInTheLastDays8brm', "No run in the last {} days", n(x.days));
+    const rest = [x.part && Hx('SayDidAPartOfTheirWork0ejz', "{} did a part of their work", n(x.part)), x.not && Hx('SayWereNotDone77q9', "{} were not done", n(x.not)), whole && x.none && Hx('SayFoundNothingNew0fzd', "{} found nothing new", n(x.none))].filter(Boolean);
+    return [!did ? Hx('SayNoneOfRunsDidSomething7k08', "None of {} runs did something", n(x.runs)) : Hx('SayOfRunsDidSomething30dh', "{} of {} runs did something", n(did), n(x.runs)), ...(whole ? rest : []), cost && esc(cost)].filter(Boolean).join(', ') + (whole ? ' <span class="dim">(' + Hx('SayTheLastDays3xmo', "the last {} days", n(x.days)) + ')</span>' : '');
+  };
   const loopWhen = t => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   // how something Mench does by itself stands
   const bgState = st => st === 'ok' ? Tx('SayOnTime', "On time") : st === 'running' ? Tx('SayRunningNow', "Running now") : st === 'late' ? Tx('SayLate', "Late") : st === 'stuck' ? Tx('SayStuck', "Stuck") : st === 'failing' ? Tx('SayFailing', "Failing") : st === 'waiting' ? Tx('SayWaitingForTheServerToStart', "Waiting for the server to start") : st === 'paused' ? Tx('SayPaused', "Paused") : st;

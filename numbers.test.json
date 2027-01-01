@@ -564,6 +564,7 @@
  "DaysReadAheadInACalendar": 365,
  "DaysReadAheadOfWhatRepeats": 120,
  "LoopsOfAMember": 30,
+ "DaysALoopIsJudgedBy": 30,
  "HoursALoopWaitsForAnAnswer": 3,
   "HoursATalkGoesOn": 12,
   "EarlierTalksTold": 20,

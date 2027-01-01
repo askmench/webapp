@@ -170,7 +170,7 @@ const test = async (name, f) => { try { await f(); passed++; } catch (e) { conso
     // one that every restart cuts short is closed, with what it had done
     const often = world({ list: [LOOPS()[0]] }), begins = async minute => { const s = often.server('s' + minute, { slow: true }); often.at(M0 + minute); await s.look(); await until(() => s.began.length === 1); s.die(); };
     often.L.write(1, M0 + 2, two); await begins(3); await begins(4); const last = often.server('last'); often.at(M0 + 5); await last.look();
-    assert.strictEqual(await last.settle(), 'closed #Morning, cut off after it had done its part'); assert.deepStrictEqual(last.began, []); assert.strictEqual(often.L.of(1).length, 3); assert.match(often.L.of(1)[2], /\(found\) asked @Claude\. Not done: the update of @GuestyCanada @GuestyUSA did not come to its end/);
+    assert.strictEqual(await last.settle(), 'closed #Morning, cut off after it had done its part'); assert.deepStrictEqual(last.began, []); assert.strictEqual(often.L.of(1).length, 3); assert.match(often.L.of(1)[2], /\(part\) asked @Claude\. Not done: the update of @GuestyCanada @GuestyUSA did not come to its end/);
     // a run whose email had gone out says so at once (loopRun): cut off after that, nobody is written to twice
     // (loops.soFar, and what is written in its place: 3904406.test.js)
     const c = world({ list: [LOOPS()[0]] }), d = c.server('d'); c.L.write(1, M0 + 2, loops.soFar({ asked: ['Claude'], did: ['emailed 7 members'] })); c.at(M0 + 3); await d.look();

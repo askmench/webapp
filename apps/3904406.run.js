@@ -13,7 +13,7 @@ const { onLists, wasPut, firstId } = require('../listed');      // an intent on 
 const UPDATE = require('../named')({ changed: 'ChangedByAnUpdate' });      // (6287.updates.js)
 
 const toldOf = engine.reads({ SayWhatHappenedToALoop: { needs: 'what, at', may: 'who, stands, says, names, answers, address' } });
-const LOOPS = require('../numbers')({ fresh: 'DaysAnAccountIsNew', most: 'LoopsOfAMember', wait: ['HoursALoopWaitsForAnAnswer', 3600000], emails: 'EmailsOfOneRun', page: 'RunsOnAPage', told: 'CharactersFoundByAnAction' });
+const LOOPS = require('../numbers')({ fresh: 'DaysAnAccountIsNew', most: 'LoopsOfAMember', wait: ['HoursALoopWaitsForAnAnswer', 3600000], emails: 'EmailsOfOneRun', page: 'RunsOnAPage', days: 'DaysALoopIsJudgedBy', told: 'CharactersFoundByAnAction' });
 module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat, bodiesFor, bodyFor, checkout, follows,
   acts, can, claims, core, documents, emoji, holds, inNameOf, isFresh, lookup, made, mayIntent, named, newModelsRun, ownWords,
   payroll, pms, pool, portfolio, q, quiet, reach, realPeople, social, state, stopping, tell = async () => 0, pace, unassign, payouts, disputes, writeTo, ours = () => null, lawCheck = null, lawSecond = null, ties = null, clashes = null, photoLines = null, steps = async () => new Map(), goals = async () => [], readers = null, who = async () => [], spent = () => '', past = async () => new Map(), day = null }) => {
@@ -257,7 +257,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
       await inNameOf(loop.creator, dom ? dom.domain : 0, async (site, me) => {
         const o = await codeCheck.settle(site, me, loop, w); if (!o) return;
         const all = [...o.found, ...o.trouble].join('; '), value = all.length > 1500 ? all.slice(0, 1499) + '…' : all; did.push('#' + loop.hashtag + ': ' + value);
-        await viewOf(site, by || me.id, me, loop, Math.floor(Date.now() / 60000), { state: o.trouble.length ? 'trouble' : 'found', value });
+        await viewOf(site, by || me.id, me, loop, Math.floor(Date.now() / 60000), { state: !o.trouble.length ? 'found' : o.found.length ? 'part' : 'trouble', value });
       });
     }
     return did.join('; ');
@@ -458,13 +458,13 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     return out;
   }
   // The views of a loop, newest first: each says when, who started that run, and what it came to (apps/3904406.js).
-  // only: 'found' (it added or changed something), 'trouble' (it could not do its work), 'none' (it found nothing), or all of them
+  // only: 'found' (it added or changed something), 'part' (that, and not all of its work), 'trouble' (it could not do its work), 'none' (it found nothing), or all of them
   // a view read back. One still "under way" long after a run could last was cut short (the server restarted under it): it is read as not done
   const loopRead = (r, states) => { const v = loops.read(r.value, states.at.get(Number(r.entity_out)));
     return v.state === 'open' && Date.now() - new Date(r.time).getTime() > LOOPS.wait + 600000 ? { ...v, state: 'trouble', said: Sx('SayItWasCutShortAndNeverSaidHowItEnded0odf', "{}: it was cut short and never said how it ended", v.said) } : v; };
   async function loopViews(intent, { limit = LOOPS.page, before = 0, only = '' } = {}) {
     const states = await runStates(), app = Number(await born.idOf(q, 'Loops').catch(() => 0)); if (!states.lists.length) return { views: [], more: false };
-    const says = only === 'found' || only === 'trouble' || only === 'said', deep = only ? 1500 : limit + 1, args = [intent, states.lists, deep];      // a view that found something or met trouble says so: a blank one is neither
+    const says = ['found', 'part', 'trouble', 'said'].includes(only), deep = only ? 1500 : limit + 1, args = [intent, states.lists, deep];      // a view that found something or met trouble says so: a blank one is neither
     if (before) args.push(before);
     const rows = await q(`SELECT l.id, l.value, l.entity_out, l.entity_creator AS creator, c.time, u.handle, u.name, coalesce(u.cover, '') AS cover FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id JOIN mench.active_entities u ON u.id = l.entity_creator
       WHERE l.intent_out = $1 AND ${onLists('l', '$2::bigint[]')}${before ? ' AND l.id < $4' : ''}${says ? ` AND (coalesce(l.value, '') <> '' OR l.entity_out <> ${states.run})` : ''} ORDER BY l.id DESC LIMIT $3`, args);
@@ -478,12 +478,19 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
   }
   // how many views a loop has, and how many of each kind
   async function loopCount(intent) {
-    const states = await runStates(); if (!states.lists.length) return { all: 0, found: 0, trouble: 0, open: 0, none: 0 };
+    const states = await runStates(); if (!states.lists.length) return { all: 0, found: 0, part: 0, trouble: 0, open: 0, none: 0 };
     const [n] = await mench.links(q, { intent_out: intent, entity_type: LISTED, entity_out: states.lists }, 'count(*) AS n');
     const said = await mench.links(q, { with: { c: 'id' }, intent_out: intent, entity_type: LISTED, entity_out: states.lists, if: `(coalesce(l.value, '') <> '' OR l.entity_out <> :run)`, given: { run: states.run } }, 'l.value, l.entity_out, c.time', 'l.id DESC', 5000);
-    const t = { found: 0, trouble: 0, open: 0, none: 0 }; for (const r of said) t[loopRead(r, states).state]++;
-    const last = said.find(r => loopRead(r, states).state === 'found');
-    return { all: Number(n.n), found: t.found, trouble: t.trouble, open: t.open, none: Number(n.n) - t.found - t.trouble - t.open, lastFound: last ? last.time : null };
+    const t = { found: 0, part: 0, trouble: 0, open: 0, none: 0 }; for (const r of said) t[loopRead(r, states).state]++;
+    const last = said.find(r => ['found', 'part'].includes(loopRead(r, states).state));
+    return { all: Number(n.n), found: t.found, part: t.part, trouble: t.trouble, open: t.open, none: Number(n.n) - t.found - t.part - t.trouble - t.open, lastFound: last ? last.time : null };
+  }
+  /** How each of these loops did in the last days (@DaysALoopIsJudgedBy), for its line in the list and its page: Map(intent → { days, runs, did, part, not, none, cost: US dollars }) @param {number[]} intents */
+  async function loopsLately(intents) {
+    const states = await runStates(); if (!states.lists.length || !intents.length) return new Map();
+    const [rows, costs] = await Promise.all([q(`SELECT l.intent_out AS intent, l.entity_out AS stood, CASE WHEN l.entity_out = $3 THEN coalesce(l.value, '') END AS value, count(*)::int AS n FROM mench.active_links l JOIN mench.interactions c ON c.id = l.id
+      WHERE l.intent_out = ANY($2::bigint[]) AND ${onLists('l', '$1::bigint[]')} AND c.time > now() - make_interval(days => $4) GROUP BY 1, 2, 3`, [states.lists, intents, states.run, LOOPS.days]), ai.paidForEach(intents, LOOPS.days).catch(() => new Map())]);
+    return new Map([...loops.counted(intents, rows.map(r => ({ ...r, state: states.at.get(Number(r.stood)) })))].map(([i, t]) => [i, { days: LOOPS.days, ...t, cost: costs.get(i) || 0 }]));
   }
   // The entities these loops work on, by the handles they go by today: what each references, and the apps whose work is done by one of those (loops.worksFor, by the handles they were born with): Map(intent → Set('@Handle'))
   async function worksOn(intents) {
@@ -499,9 +506,9 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     const [ours$, mine$] = await Promise.all([oursOf(me).then(l => l.filter(x => x.hashtag)), loopLinks(may(me, 'MayManageLoops') ? null : me.id).then(l => l.slice(0, 200))]), on = await worksOn([...ours$, ...mine$].map(l => Number(l.intent)).filter(Boolean)), tags = l => [...(on.get(Number(l.intent)) || [])], fits = l => !only.size || tags(l).some(h => only.has(h.toLowerCase()));
     const own = ours$.filter(fits).map(l => ({ tag: l.hashtag, name: l.name, about: l.about, limited: l.limited, tags: tags(l), ours: true, ok: true, every: l.every, next: l.every >= 60000 && l.next ? Date.parse(l.next) : null, last: l.last ? Date.parse(l.last.at) : null, paused: !!l.paused || undefined, stands: l.state, state: ['late', 'stuck', 'failing'].includes(l.state) ? 'trouble' : '' }));
     const list = mine$.filter(fits), ids = list.map(l => l.intent), theirs = only.size ? [] : await loopsShared(me); if (!ids.length) return [...own, ...theirs];
-    const [paused, last, said] = await Promise.all([loopPaused(ids), loopLast(ids), wordsOf(ids, me)]);
+    const [paused, last, said, late] = await Promise.all([loopPaused(ids), loopLast(ids), wordsOf(ids, me), loopsLately(ids)]);
     return [...list.map(l => { const stop = paused.has(l.intent), r = last.get(l.intent), v = r ? loops.read(r.value, r.state) : null, next = l.spec && !stop ? cron.next(l.spec, new Date()) : null;
-      return { tag: l.hashtag, ...said.get(l.intent), tags: tags(l), mine: l.creator === me.id || undefined, says: l.spec ? cron.say(l.spec) : '', cron: l.spec ? l.spec.text : String(l.value || '').slice(0, 60), often: l.spec ? cron.often(l.spec) : null, ok: isSet(l), starts: startsBy([], [], l.starts), next: next ? next.getTime() : null, paused: stop || undefined, last: r ? r.num * 60000 : null,
+      return { tag: l.hashtag, ...said.get(l.intent), tags: tags(l), mine: l.creator === me.id || undefined, says: l.spec ? cron.say(l.spec) : '', cron: l.spec ? l.spec.text : String(l.value || '').slice(0, 60), often: l.spec ? cron.often(l.spec) : null, ok: isSet(l), starts: startsBy([], [], l.starts), next: next ? next.getTime() : null, paused: stop || undefined, last: r ? r.num * 60000 : null, lately: late.get(l.intent),
         state: !v ? '' : v.state === 'open' && Date.now() - r.num * 60000 > LOOPS.wait + 600000 ? 'trouble' : v.state }; }), ...own, ...theirs];
   }
   // The loops other members wrote for everybody to read: what each does, how often, and whose it is. How their runs go is their writers' to know. (Whoever manages the loops of others has them all among their own)
@@ -535,14 +542,14 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
       const [p] = await mench.intents(q, { with: { u: 'entity_creator' }, id: loop.intent }, 'p.id, p.body, p.entity_creator AS creator, u.handle, u.name, u.cover'); if (!p) return null;
       const mine = loop.creator === me.id, body = await bodyFor({ id: p.id, body: p.body, creator: p.creator }, me);      // a limited loop this reader may not open is listed by its hashtag alone
       const refs = await loopRefs(loop.intent), conns = await connsOf(refs);
-      const [seen, count, models, end] = await Promise.all([loopViews(loop.intent, { limit: 6 }), loopCount(loop.intent), ai.modelsAmong(refs).catch(() => []), mine && only ? ends.of(me, loop.intent).catch(() => null) : null]), stop = paused.get(loop.intent);
+      const [seen, count, models, end, lately] = await Promise.all([loopViews(loop.intent, { limit: 6 }), loopCount(loop.intent), ai.modelsAmong(refs).catch(() => []), mine && only ? ends.of(me, loop.intent).catch(() => null) : null, only ? loopsLately([loop.intent]) : new Map()]), stop = paused.get(loop.intent);
       const next = loop.spec && !stop ? cron.next(loop.spec, new Date()) : null;
       const head = body === null ? '' : String(body || '').split('\n')[0].slice(0, 600);      // its whole first line: the page shows the title in full
       return { hashtag: loop.hashtag, title: head ? named(head, await lookup([head])) : '', limited: body === null || undefined, mine, author: { handle: p.handle, name: p.name, cover: p.cover || '' },
         cron: loop.spec ? loop.spec.text : loop.value.slice(0, 60), ok: isSet(loop), says: loop.spec ? cron.say(loop.spec) : '', often: loop.spec ? cron.often(loop.spec) : null, next: next ? next.getTime() : null, paused: stop ? { by: stop.by, at: stop.at } : undefined, starts: startsBy(events, refs, loop.starts), ends: end ? { towards: end.towards.map(({ id, ...t }) => t), most: end.most, spent: end.spent } : undefined,
         // who it asks: the models it names first (a loop that references @ClaudeOpus55 is answered as that model), then the agents
         // (apps/7694826.js), the AI apps, the connections, and New Models
-        asks: [...models, ...agents.filter(a => refs.includes(a.id)), ...bots.filter(b => !b.beside && refs.includes(b.id)), ...conns, ...(scout && refs.includes(Number(scout.id)) ? [scout] : [])].map(b => ({ handle: b.handle, name: b.name, cover: b.cover })), views: seen.views, more: seen.more, count,
+        asks: [...models, ...agents.filter(a => refs.includes(a.id)), ...bots.filter(b => !b.beside && refs.includes(b.id)), ...conns, ...(scout && refs.includes(Number(scout.id)) ? [scout] : [])].map(b => ({ handle: b.handle, name: b.name, cover: b.cover })), views: seen.views, more: seen.more, count, lately: lately.get(loop.intent),
         notebook: mine ? { on: books.has(loop.intent), books: ((books.get(loop.intent) || {}).books || []).map(b => ({ app: said(b.app), text: b.text, mine: b.mine })).filter(b => b.app) } : undefined };
     };
     // and what references @Loops without being a loop, so that the app shows every reference its entity counts
@@ -554,7 +561,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     const [out, others] = (await Promise.all([Promise.all(list.slice(0, 200).map(loopRow)), Promise.all(every.filter(x => x.why && !['ours', 'update'].includes(x.why)).slice(0, 200).map(otherRow))])).map(rows => rows.filter(Boolean));
     return { ...page, loops: out, others };
   }
-  // How the newest run of each loop a member wrote stands, for At Work (apps/7887041.js): [{ intent, at, state: 'open' | 'trouble' | 'found' | 'none', said }]
+  // How the newest run of each loop a member wrote stands, for At Work (apps/7887041.js): [{ intent, at, state: 'open' | 'trouble' | 'part' | 'found' | 'none', said }]
   async function loopsWork(me) {
     const own = (await loopLinks(me.id)).slice(0, 200), last = await loopLast(own.map(l => l.intent));
     return own.filter(l => last.has(l.intent)).map(l => { const r = last.get(l.intent), v = loops.read(r.value, r.state); return { intent: l.intent, at: r.num * 60000, state: v.state, said: v.said }; });
@@ -565,9 +572,9 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
     const by = Number(await born.idOf(q, 'Loops').catch(() => 0)), states = await runStates(); if (!states.run || !by) return [];
     const rows = await q(`SELECT x.* FROM (SELECT ${firstId('c')} AS id, l.intent_out, l.value, l.entity_out, c.time, lag(l.value) OVER w AS was, lag(l.entity_out) OVER w AS stood FROM mench.active_intents p JOIN mench.active_links l ON l.intent_out = p.id AND ${onLists('l', '$2::bigint[]')} JOIN mench.interactions c ON c.id = l.id
       WHERE p.entity_creator = $1 WINDOW w AS (PARTITION BY l.intent_out ORDER BY l.id)) x WHERE x.id > $3 AND (coalesce(x.value, '') <> '' OR x.entity_out <> $4) ORDER BY x.id`, [me.id, states.lists, since, states.run]);
-    return rows.flatMap(r => { const v = loopRead(r, states), kind = v.state === 'found' ? 'loop' : v.state === 'trouble' && loops.read(r.was, states.at.get(Number(r.stood))).state !== 'trouble' ? 'loopfail' : ''; return kind ? [{ id: Number(r.id), kind, by, intent: Number(r.intent_out), said: String(v.said || '').slice(0, 600) }] : []; });
+    return rows.flatMap(r => { const v = loopRead(r, states), kind = ['found', 'part'].includes(v.state) ? 'loop' : v.state === 'trouble' && loops.read(r.was, states.at.get(Number(r.stood))).state !== 'trouble' ? 'loopfail' : ''; return kind ? [{ id: Number(r.id), kind, by, intent: Number(r.intent_out), said: String(v.said || '').slice(0, 600) }] : []; });
   }
-  /** How the last run of each of these loops ended: { intent → 'found' | 'none' | 'trouble' | 'open' } */
+  /** How the last run of each of these loops ended: { intent → 'found' | 'part' | 'none' | 'trouble' | 'open' } */
   const loopsEnd = async intents => new Map([...await loopLast(intents)].map(([intent, r]) => [intent, loops.read(r.value, r.state).state]));
   // its writer turns a loop's notebook on or off, or rewrites what an app wrote down on its last run: { hashtag, on } | { hashtag, app, text }
   async function loopNotebook(site, me, body) {
@@ -578,7 +585,7 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
   // more of one loop's views: all of them, or only those that found or changed something, met trouble, or found nothing
   async function loopViewsOf(me, hashtag, only, before) {
     const loop = await oursAt(me, hashtag) || await loopMine(me, hashtag); if (!loop) return { error: Sx('SayThatLoopWasNotFoundAmongYours', "That {loop} was not found among yours") };
-    const kind = ['found', 'trouble', 'none', 'said'].includes(String(only)) ? String(only) : '', from = /^\d{1,18}$/.test(String(before || '')) ? Number(before) : 0;
+    const kind = ['found', 'part', 'trouble', 'none', 'said'].includes(String(only)) ? String(only) : '', from = /^\d{1,18}$/.test(String(before || '')) ? Number(before) : 0;
     return { ok: true, hashtag: loop.hashtag, only: kind, ...(await loopViews(loop.intent, { only: kind, before: from })), count: await loopCount(loop.intent) };
   }
   async function loopNow(me, body) {

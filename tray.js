@@ -47,6 +47,9 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // how well each loop works (apps/3904406.js, apps/3904406.run.js)
+    { handle: 'LoopViewsPart', name: 'Done in part', cover: 'far fa-circle-half-stroke', under: [['LoopViewKinds', 4]], bio: 'The runs that added or changed something and could not do a part of their work, with why.' },
+    { handle: 'DaysALoopIsJudgedBy', name: 'Days {a Loop} Is Judged By', cover: 'far fa-hashtag', under: [['LoopLimits', 60, '30']], bio: 'Over how many of the last days {Loops} counts what the runs of {a loop} came to, and what they cost.' },
     // a page as it was on a day (apps/12759919.js)
     { handle: 'AsItWas', name: 'As It Was', cover: 'far fa-calendar-clock', bio: 'Any page as it was on a day you choose: what it said then, where it stood, and what is different today.' },
     { handle: 'LinksShownAsTheyWere', name: 'Links Shown as They Were', cover: 'far fa-calendar-clock', under: [['ServerLimits', 93, '1500']], bio: 'How many links of {an entity} {As It Was} reads at most, those of that day and those of today each.' },
@@ -174,6 +177,8 @@ module.exports = {
     [ID.SETTINGS, ID.NAME_MAX]
   ],
   /** @type {any[][]} */ moved: [
+    // a run that did a part of its work stands between one that did all of it and one that did none
+    ['LoopViewKinds', 'LoopViewsTrouble', 4, 5], ['LoopViewKinds', 'LoopViewsNone', 5, 6], ['LoopViewKinds', 'LoopViewsUnderWay', 6, 7], ['LoopViewKinds', 'LoopViewsCutOff', 7, 8],
     // which of them holds where nothing was chosen is a link of its own (entities.js, usual), and no word behind these four any more
     ['TimeRange', 'RangeLast30Days', 4, 4, 'last 30'], ['CalendarDayStartsAt', 'CalendarDayFrom7', 3, 3, '7'], ['CalendarOpensOn', 'CalendarOpensWeek', 2, 2, ''], ['ContextDepth', 'ContextNotes', 2, 2, '24000'],
   ],
