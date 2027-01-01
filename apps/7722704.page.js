@@ -18,7 +18,7 @@
   });
   const mfcWhen = t => { const a = ago(t); return a === 'now' ? Tx('SayJustNow7at0', "just now") : Tx('SayAgo072k', "{} ago", a); };
   const mfcRow = b => '<li class="mfcrow"><span class="mfcb">' + icon('browser') + '</span><span class="mfcw"><b>' + esc(b.name) + '</b><small class="dim">'
-    + Hx('SayConnected2qy5', "Connected {}", esc(mfcWhen(b.time))) + (b.used ? ' · ' + Hx('SayUsed443k', "used {}", esc(mfcWhen(b.used))) : '') + '</small></span>'
+    + Hx('SayConnected2qy5', "Connected {}", esc(mfcWhen(b.time))) + (b.used ? ' · ' + (/^\d{4}-\d{2}-\d{2}$/.test(b.used) ? Hx('SayLastUsed06j6', "last used: {}", esc(usedWhen(b.used))) : Hx('SayUsed443k', "used {}", esc(mfcWhen(b.used)))) : '') + '</small></span>'
     + '<button type="button" class="btn small line" data-mfcdrop="' + esc(b.id) + '" data-name="' + esc(b.name) + '">' + Hx('SayDisconnect', "Disconnect") + '</button></li>';
   const mfcBrowsers = r => !r || !r.rows ? '' : '<section class="mfcsec"><h2>' + Hx('SayYourBrowsers', "Your browsers") + ' <span class="hnum">' + n(r.total) + '</span></h2>'
     + (r.rows.length ? '<ul class="mfclist">' + r.rows.map(mfcRow).join('') + '</ul>' : '<p class="dim">' + Hx('SayNoBrowserIsConnectedYetInstallMenchForChrome4rlf', "No browser is connected yet. Install {Mench for Chrome}, then press {[Connect]} in it.") + '</p>') + '</section>';

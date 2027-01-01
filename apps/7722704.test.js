@@ -74,7 +74,7 @@ function unzip(buf) {
   const links = [], entities = [{ id: 1, handle: 'ada', name: 'Ada', cover: '' }, { id: 2, handle: 'ben', name: 'Ben', cover: '' }];
   let next = 100;
   const q = async (sql, args) => {
-    const wrote = writes(sql, args, c => { if (c.replaces) links.splice(links.findIndex(l => String(l.id) === String(c.replaces)), 1); else links.push({ id: ++next, ...c, time: new Date().toISOString() }); return next; }); if (wrote) return wrote;
+    const wrote = writes(sql, args, c => { if (c.replaces) links.splice(links.findIndex(l => String(l.id) === String(c.replaces)), 1); if (c.type !== 44395) links.push({ id: ++next, ...c, time: new Date().toISOString() }); return next; }); if (wrote) return wrote;      // (44395: taken back, and nothing in its place)
     if (/FROM mench\.active_links l/.test(sql)) return links.filter(fits(sql, args)).map(l => ({ ...l, member: l.entity_out }));
     if (/FROM mench\.active_entities u WHERE u\.id = \$1/.test(sql)) return entities.filter(u => u.id === Number(args[0]));
     if (/SELECT hashtag FROM mench\.active_intents p WHERE p\.id = \$1/.test(sql)) return [{ hashtag: 'HowMenchKeepsYourData' }];
@@ -86,9 +86,9 @@ function unzip(buf) {
   const SAYS = { keylastused: 62, keyname: 63, keymay: 64, keyends: 65, keyaddress: 66, keyreturnsto: 67, keysigns: 68, apiscoperead: 71, apiscopewrite: 72, apiscopeadmin: 73 }; require('../born').idsOf = async (_, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), SAYS[h.toLowerCase()]]));
   const pool = { connect: async () => ({ query: async (sql, a) => ({ rows: /mench\./.test(sql) ? await q(sql, a) : [] }), release() {} }) };
   let said = {}; const told = [];
-  const b = ext({ q, said: async () => said, pool, pub: { Say, Refuse: class extends Say {}, INCLUDE: 4230, REMOVAL: 44395 }, born, keys: async () => ({ index: Buffer.alloc(32, 7) }), reader: { enterWith() {} },
+  const how = { q, said: async () => said, pool, pub: { Say, Refuse: class extends Say {}, INCLUDE: 4230, REMOVAL: 44395 }, born, keys: async () => ({ index: Buffer.alloc(32, 7) }), reader: { enterWith() {} },
     api: { search: async (site, t) => ({ entities: [{ id: 9, handle: 'Found', name: 'Found ' + t, cover: '', bio: 'x\ny', intents: 2 }], intents: [] }) }, freeHandle: async () => 'X', apiMay: () => 0,
-    vault: { list: async me => { if (me.id !== 1) throw new Say('The vault is for members who hold the superpower of Ideation'); return { ok: true, owner: 1, ways: [], rows: [] }; }, act: async (site, me, body) => ({ ok: true, ids: (body.put || []).map(() => '1') }) }, told: (site, me, what, name) => told.push(what + ' ' + name) });
+    vault: { list: async me => { if (me.id !== 1) throw new Say('The vault is for members who hold the superpower of Ideation'); return { ok: true, owner: 1, ways: [], rows: [] }; }, act: async (site, me, body) => ({ ok: true, ids: (body.put || []).map(() => '1') }) }, told: (site, me, what, name) => told.push(what + ' ' + name) }; let b = ext(how);
   const call = (method, url, { body, cookie, bearer, fetchSite, signed } = {}) => new Promise(resolve => {
     const { Readable } = require('stream'), req = Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []);
     req.method = method; req.headers = { ...(body ? { 'content-type': 'application/json' } : {}), ...(bearer ? { authorization: 'Bearer ' + bearer } : {}), ...(fetchSite ? { 'sec-fetch-site': fetchSite } : {}), ...(signed ? { 'x-mench-signed': signed } : {}) }; req.url = url;
@@ -187,6 +187,11 @@ function unzip(buf) {
     assert.strictEqual((await call('GET', '/api/ext/me', { bearer: 'mench_' + 'A'.repeat(43) })).code, 401, 'an API key is not a browser\'s key');
     const me = await call('GET', '/api/ext/me', { bearer: token }); assert.strictEqual(me.code, 200); assert.strictEqual(me.data.member.handle, 'ada'); assert.strictEqual(me.data.vault, true);
     const s = await call('GET', '/api/ext/search?q=rental%20rules', { bearer: token }); assert.strictEqual(s.code, 200, JSON.stringify(s.data)); assert.strictEqual(s.data.entities[0].handle, 'Found'); assert.strictEqual(s.data.entities[0].bio, 'x\ny');
+  });
+  await test('the day a browser was last used stands on Mench, written once a day as its member, and is what is said after an update of the site', async () => {
+    const zones = require('../zones'), was = zones.today, days = () => links.filter(l => l.entity_in === SAYS.keylastused).map(l => [l.by, l.entity_out, String(l.num), l.value]), used = async () => { await call('GET', '/api/ext/me', { bearer: token }); await new Promise(r => setTimeout(r, 5)); }, rows = async () => (await call('GET', '/api/ext/browsers', { cookie: ada })).data.rows;
+    zones.today = async () => '2026-12-31'; await used(); await used(); assert.deepStrictEqual(days(), [[1, 1, String(links[0].id), '2026-12-31']]); assert.match((await rows())[0].used, /^\d{4}-\d\d-\d\dT/, 'the server that saw it knows the minute');
+    zones.today = async () => '2027-01-01'; await used(); assert.deepStrictEqual(days().map(d => d[3]), ['2027-01-01'], 'the last day alone'); b = ext(how); assert.strictEqual((await rows())[0].used, '2027-01-01'); zones.today = was;
   });
   await test('a browser signs what it asks, so a copy of its key opens nothing, and only one that signs is given the vault', async () => {
     assert.strictEqual((await call('GET', '/api/ext/vault?lock=2', { bearer: token })).code, 400, 'one connected before browsers signed: the vault stays shut');

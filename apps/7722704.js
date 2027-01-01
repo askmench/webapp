@@ -26,7 +26,7 @@ const mench = require('../interactions');
 const together = require('../together');
 const crypto = require('crypto'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 const Sx = require('../say');
-const often = require('../often'), theKey = require('./3901691'), { ENTITY } = require('../ids');
+const often = require('../often'), theKey = require('./3901691'), zones = require('../zones'), { ENTITY } = require('../ids');
 const words = require('./3901966'), terms = require('./7780728');
 const { canonical } = require('./7722709'), goes = require('./7722704.set'), colors = require('./7888518');      // goes: the numbers, words and colors the extension goes by
 
@@ -99,7 +99,14 @@ module.exports = function browserExt(d) {
   const snap = d.snap ? require('./7722704.snap')({ q, pool, pub, webPages, ...d.snap, bodies: (rows, me) => d.snap.bodies(rows, me && asReader(me)), page: (at, me) => (at ? pageOf(at, asReader(me)) : null), ids: async (...births) => { const at = await born.idsOf(q, births).catch(() => ({})); return births.map(h => Number(at[h.toLowerCase()]) || 0); }, sign: async text => crypto.createHmac('sha256', (await keys()).session).update('snap:' + text).digest('base64url'), goes: () => goes.of(q, 0), moved, log: line => log('[snap] ' + line) }) : null;      // a page as what Mench keeps of it
   const asks = require('./7722704.asks')({ Say, can, log: line => log('[browser] ' + line) });      // an AI model that asks to sign in
   const field = async () => Number(await born.idOf(q, 'BrowserConnections').catch(() => 0)) || 0;
-  const memo = new Map(), used = new Map(), begun = Date.now();      // used: when each browser last asked this server for something. It is written nowhere, since the privacy policy says it of keys alone
+  const memo = new Map(), begun = Date.now();
+  // when each browser last asked this server for something, to the minute. The day of it stands on Mench as it does for any key (3901691.js), written once a day as its member: it is what is said after an update of the site, until the browser asks again
+  const used = new Map(), daySaid = new Map();
+  async function usedNow(site, { link, member }) {
+    if (used.size > 20000) used.clear(); used.set(link, Date.now());
+    const day = await zones.today(q); if (daySaid.get(link) === day) return; if (daySaid.size > 20000) daySaid.clear(); daySaid.set(link, day);      // (said first: a hundred questions at once write one)
+    await theKey.say(q, site.id, member.id, link, { day });
+  }
   const mayAdd = often(() => MAY.pages, { of: { type: ENTITY, app: 'ChromeExtension', anew: false } });      // pages of the web a member adds in an hour
 
   // ---- a question signed by the browser it comes from ----
@@ -119,7 +126,7 @@ module.exports = function browserExt(d) {
   const onSite = me => !!me && !me.viaKey && !me.viaLoop && !me.viaExtension;
   async function list(me) {
     const f = await field(); if (!f || !me) return { ok: true, total: 0, rows: [], ready: !!f };
-    const out = (await theKey.held(q, f, me.id)).map(({ id, time, says }) => ({ id, name: says.name || Sx('SayChrome', "{Chrome}"), ends: says.ends || '', time, used: used.has(id) ? new Date(used.get(id)).toISOString() : undefined }));
+    const out = (await theKey.held(q, f, me.id)).map(({ id, time, says }) => ({ id, name: says.name || Sx('SayChrome', "{Chrome}"), ends: says.ends || '', time, used: used.has(id) ? new Date(used.get(id)).toISOString() : says.day || undefined }));
     return { ok: true, total: out.length, most: MAY.browsers, rows: out, ready: true, version: version() };
   }
   async function make(site, me, body = {}) {
@@ -211,7 +218,7 @@ module.exports = function browserExt(d) {
       if (!who || !(await letIn(who.member.id, { link: who.link }))) return json(res, 401, { ok: false, error: Sx('SayThisBrowserIsNotConnectedConnectItAgainFromM397y', "This browser is not connected. Connect it again from {Mench}"), connect: true });
       const x = who.member, off = who.signer ? signs(who, req) : '';
       if (off) return json(res, 401, { ok: false, error: Sx('SayThisDidNotComeFromTheBrowserThatWasConnected', "This did not come from the browser that was connected"), ...(off === 'clock' ? { clock: Date.now() } : { connect: !req.headers['x-mench-signed'] }) });
-      used.set(who.link, Date.now()); if (used.size > 20000) used.clear();
+      usedNow(site, who).catch(e => log('[browser] the day a browser was used was not kept: ' + String(e && e.message).slice(0, 160)));
       const wait = apiMay('ext:' + who.link, MAY.searches);
       if (wait) { res.setHeader('retry-after', String(wait)); return json(res, 429, { ok: false, wait, error: Sx('SayTooManyRequestsTryAgainInSeconds3qwd', "Too many requests. Try again in {} seconds", wait) }); }
       reader.enterWith({ me: asReader(x) });                                          // a limited intent opens for its member alone, as on the site
