@@ -157,7 +157,7 @@ The cleaning tasks of the next 14 days on one calendar: a line for each listing,
 - A loop keeps one cleaning for each checkout, from the template its listing names. It does so for the next 14 days, and within a minute when a reservation changes.
 - When a guest extends their stay or leaves earlier, the same cleaning moves with them: it starts and is due on the new day. That holds too where they go on with another reservation, known by the guest it names or by the same first and last name.
 - When a reservation is cancelled, its cleaning is cancelled too.
-- Each time the task says what happened and why. Whoever has it reads that in Messages, and is told by email and on their phone. If the new time does not suit them they step off it, and somebody else of the project can take it.
+- Each time the task says what happened and why. Whoever has it reads that in Messages, and is told by email and on their phone. If the new time does not suit them they leave it, and somebody else of the project can take it.
 - A home gets one cleaning a day, also where it is listed more than once.
 - Its title says how long it should take, which home it is and which guest leaves, as in 1.75h CLEAN LOFT-5 Ada Lovelace. A loop that references @CheckoutTaskTitle can say another.
 - It says how many guests come next to that home, and when, so beds and towels are set for as many. That is read anew each time it is opened.
