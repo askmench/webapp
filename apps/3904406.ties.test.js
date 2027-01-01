@@ -65,6 +65,8 @@ async function whole(url) {
     for (const [tag, title, does] of [['AddBill', 'Add a bill', 'Changes'], ['ListPeople', 'List contacts', 'Reads'], ['AddBill2', 'Add a bill', 'Changes'], ['Ping', 'Ping', 'Reads']]) await intent('MENCH', tag, title + '\n\nDoes it.\n\n@' + H[does], [names$(does)]);
     asked.length = 0; says = t => t.split('\n').map(l => l.replace(/: .*/, '') + ':' + (/bill/.test(l) ? 1 : /contacts/.test(l) ? 2 : 0)).join('\n'); await run(); is([asked, await list('works')], [['1: add a bill\n2: list contacts\n3: ping'], ['AddBill Invoices Model', 'ListPeople Contacts Model', 'AddBill2 Invoices Model', 'Ping Model']]);
 
+    await intent('MENCH', 'AddBill3', 'Add a bill\n\nOf another app.\n\n@' + H.Changes, [names$('Changes')]); asked.length = 0; await run(); is([asked.length, (await list('works')).pop()], [0, 'AddBill3 Invoices Loops'], 'another of the same name is asked of nobody');
+
     // tasks: the home their words name, and what is behind them
     for (const [tag, title, links$] of [['FixTap', 'Fix the tap at Loft', []], ['CleanBath', 'Clean the bathroom', [names$('Loft')]], ['BuyTV', 'Buy a TV', []]]) { await intent('Ann', tag, title + '\n\n@' + H.todo, [names$('todo'), ...links$]); todo.push({ id: P[tag], title, time: '2026-07-04T10:00:00Z' }); }
     asked.length = 0; says = t => (/FixTap|Fix the tap at Loft \| /.test(t) && !/stay from/.test(t) ? 't1:1\nt2:0' : [...t.matchAll(/^(t\d+): Clean/gm)].map(m => m[1]).join() + ':' + ([...t.matchAll(/^(\d+): .*not cleaned/gm)].pop() || [])[1] + '\n' + ((/^(t\d+): Fix/m.exec(t) || [])[1] || 't9') + ':0');
@@ -84,7 +86,7 @@ async function whole(url) {
     is(await ties.of(null, P.AddBill), [{ h: 'WorksOn', name: 'WorksOn', cover: '', n: 1, of: [{ h: 'Invoices', name: 'Invoices', cover: '' }] }]);
 
     // a model that rests ends the run, and what it was not asked is asked in the next one; a run of so many does no more of each
-    await intent('MENCH', 'NewOne', 'Send a bill\n\n@' + H.Reads, [names$('Reads')]); says = () => null; r = await run(); is([r.trouble, (await list('works')).length], [['It rests'], 4]); says = () => '1:1'; await run(); is((await list('works')).length, 5); r = await ties.run(site, ann, loop, null); is([r.found, r.trouble], [[], []], 'with nothing left, nobody is asked');
+    await intent('MENCH', 'NewOne', 'Send a bill\n\n@' + H.Reads, [names$('Reads')]); says = () => null; r = await run(); is([r.trouble, (await list('works')).length], [['It rests'], 5]); says = () => '1:1'; await run(); is((await list('works')).length, 6); r = await ties.run(site, ann, loop, null); is([r.found, r.trouble], [[], []], 'with nothing left, nobody is asked');
     is((await q('SELECT * FROM mench.compare()')).filter(x => N(x.held) !== N(x.same)), [], 'and the caches say what the interactions say');
   } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }
