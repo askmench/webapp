@@ -2,13 +2,13 @@
   /* The trees a site chose for whoever comes to it, each as a cover (apps/14565.covers.js): on its home page, and first in the Feed of whoever is not signed in. The whole of a cover is one press, which begins the tree in the app trees
      open in. It shows the picture the intent has of its own. A film plays there without its sound while it is in view (page/inview.js), and where less motion is asked for it stands still, on a moment of it that shows something.
      One with no picture wears the shape of its tree, as the films of About draw one: squares that grow out of the first, on the night. */
-  const COVER = { wide: 300, high: 400, root: 178, top: 26, side: 24, sizes: [34, 21, 15, 10, 7, 5] };
-  // how a tree branches → where each of its intents stands: [{ x, y, r: its size, up: the one it hangs from, level }]. The leaves share the width, and what leads to several stands in the middle of them
+  const COVER = { wide: 300, high: 400, root: 178, top: 26, side: 24, apart: 84, sizes: [34, 21, 15, 10, 7, 5] };
+  // how a tree branches → where each of its intents stands: [{ x, y, r: its size, up: the one it hangs from, level }]. The leaves share the width, where there are few of them they stand together in the middle, and what leads to several stands in the middle of these
   function coverTree(shape) {
     const levels = [[{ up: null, kids: [] }], ...shape.map(at => at.map(up => ({ up, kids: [] })))], all = []; levels.forEach((l, i) => { if (i) l.forEach(x => { x.up = levels[i - 1][x.up]; x.up.kids.push(x); }); });
-    let leaf = 0; const count = x => (x.kids.length ? x.kids.reduce((n, k) => n + count(k), 0) : 1), many = count(levels[0][0]), room = COVER.wide - 2 * COVER.side, deep = levels.length - 1;
-    const place = (x, level) => { x.kids.forEach(k => place(k, level + 1)); x.x = x.kids.length ? (x.kids[0].x + x.kids[x.kids.length - 1].x) / 2 : many === 1 ? COVER.wide / 2 : COVER.side + room * leaf++ / (many - 1);
-      const i = levels[level].indexOf(x); x.level = level; x.r = Math.min(COVER.sizes[level] || 5, .7 * room / Math.max(1, levels[level].length - 1)); x.y = COVER.root - (deep ? (COVER.root - COVER.top) * level / deep : 0) + (level ? (i * 37 + level * 23) % 19 - 9 : 0); all.push(x); };      // (a little up or down, as something grows)
+    let leaf = 0; const count = x => (x.kids.length ? x.kids.reduce((n, k) => n + count(k), 0) : 1), many = count(levels[0][0]), gap = Math.min(COVER.apart, (COVER.wide - 2 * COVER.side) / Math.max(1, many - 1)), from = (COVER.wide - gap * (many - 1)) / 2, deep = levels.length - 1;
+    const place = (x, level) => { x.kids.forEach(k => place(k, level + 1)); x.x = x.kids.length ? (x.kids[0].x + x.kids[x.kids.length - 1].x) / 2 : from + gap * leaf++;
+      const i = levels[level].indexOf(x); x.level = level; x.r = Math.min(COVER.sizes[level] || 5, .7 * (COVER.wide - 2 * COVER.side) / Math.max(1, levels[level].length - 1)); x.y = COVER.root - (deep ? (COVER.root - COVER.top) * level / deep : 0) + (level ? (i * 37 + level * 23) % 19 - 9 : 0); all.push(x); };      // (a little up or down, as something grows)
     place(levels[0][0], 0); const first = levels[0][0], off = COVER.wide / 2 - first.x; first.x += off / 2; return all.sort((a, b) => a.level - b.level);
   }
   function coverArt(c) {
