@@ -1,6 +1,6 @@
 /* What the corrections of tools/fixes.js change, rule by rule: out/corrections.json, and a count. Run: node tools/list.js */
 const { execFileSync } = require('child_process'), fs = require('fs'), path = require('path'), D = path.join(__dirname, '..'), make = env => { execFileSync('node', [path.join(__dirname, 'make.js')], { env: { ...process.env, ...env } }); return JSON.parse(fs.readFileSync(path.join(D, 'out/law.json'), 'utf8')); };
-const fixed = make({ FIXES: '1' }), now = make({});
+const now = make({ FIXES: '0' }), fixed = make({});
 const read = t => { const l = t.split('\n'), at = k => (new RegExp('^@' + k + ' (.*)$', 'm').exec(t) || [])[1] || ''; return { title: l[0], says: l.slice(3).join('\n').split('\n@')[0].trim(), cite: at('LawCitation'), value: at('LawValue'), changes: at('LawChanges'), page: at('LawPage'), up: l[l.length - 1] }; };
 const A = new Map(now.intents.map(i => [i.h, i])), B = new Map(fixed.intents.map(i => [i.h, i])), out = [], ANEW = require('./fixes.js').anew || {}, OLD = new Set(Object.values(ANEW)); for (const [h, was] of Object.entries(ANEW)) if (!B.has(h) || !A.has(was)) throw new Error('no such rule: ' + h + ' or ' + was);
 const place = i => { const m = /@(?:CITY:([A-Z-]+\/[A-Za-z]+)|([A-Za-z]+)RentalLaw)/g; let c = '', p = ''; for (const x of i.text.matchAll(m)) { if (x[1]) c = x[1]; else p = x[2]; } return { city: c, place: p }; };

@@ -1,8 +1,8 @@
 /* From the rows to the intents of Genie Law, in the order they have to be written: what is referenced comes before what references it. node tools/make.js > out/law.json */
 const fs = require('fs'), path = require('path'), D = path.join(__dirname, '..')
 const { TOPICS, QUESTIONS, PURPOSES } = require('./questions.js'), { PLACES, CANADA } = require('./places.js'), { URL, PROGRAM } = require('./urls.js'), { ACTS } = require('./acts.js')
-/* FIXES=1: with the corrections of tools/fixes.js, which wait for a yes until then */
-const FIXES = process.env.FIXES ? require('./fixes.js') : [], unused = new Set(FIXES)
+/* with the corrections of tools/fixes.js, which Shervin said yes to on 1 January 2027; FIXES=0: as it was before them */
+const FIXES = process.env.FIXES !== '0' ? require('./fixes.js') : [], unused = new Set(FIXES)
 const fixed = (f, l) => { const x = FIXES.find(([at, begins]) => at + (at === 'cities' ? '.csv' : '.tsv') === f && l.startsWith(begins)); if (!x) return l; unused.delete(x); const r = x[2].split('|'); if (/\{unread\}/.test(r[4] || '')) { r[4] = r[4].replace(/ ?\{unread\}/, ''); return r.join('|') } if (f !== 'city.tsv' && !/\{read=/.test(r[4] || '')) { while (r.length < 5) r.push(''); r[4] = (r[4] + ' {read=2026-12-31}').trim() } return r.join('|') }
 const rowsOf = f => fs.readFileSync(path.join(D, 'rows', f), 'utf8').split('\n').filter(l => l && l[0] !== '#').flatMap(l => { const x = FIXES.find(([at, begins]) => at + (at === 'cities' ? '.csv' : '.tsv') === f && l.startsWith(begins)); if (x && !x[2]) { unused.delete(x); return [] } return [fixed(f, l), ...((x && x[3]) || [])] }).map(l => l.split('|'))
 /* what more cities are: where|its handle|its name|its page|what else it is called|who runs it|what it is */
