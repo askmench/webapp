@@ -196,7 +196,7 @@ module.exports = {
     // how many hours before it starts a task nobody took is told of: no number of the site any more, and what a rule of Tasks asks (apps/3897375.rules.js)
     ['TaskMeasures', 'HoursBeforeAFreeTaskIsTold', 4],
     // what is near each home (apps/11256405.js): of what Mench holds itself, the nearest by where it stands
-    ['LookedForNearHomes', 'Airports', 5, '1 within 120 km'], ['LookedForNearHomes', 'Landmarks', 6, '3 within 10 km'], ['LookedForNearHomes', 'Universities', 7, '1 within 10 km'],
+    ['LookedForNearHomes', 'InternationalAirports', 5, '3 within 120 km'], ['LookedForNearHomes', 'Landmarks', 6, '3 within 10 km'], ['LookedForNearHomes', 'Universities', 7, '1 within 10 km'],
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
     ['AppsThatKeepThemselvesCurrent', 'sheet'],
     // Fact Check: what it keeps, where it stands, and the entry of an entity that proposes what it should say (apps/12518957.js)
