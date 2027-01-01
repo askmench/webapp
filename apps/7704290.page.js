@@ -161,7 +161,7 @@
     const x = skAll().find(y => y.tag === btn.dataset.skof), space = yes ? btn.dataset.skyes : btn.dataset.skno, w = x && x.waits && x.waits.find(y => y.space === space), loop = !!x && skIsLoop(x); if (!w) return;
     if (!yes && !(await sure(loop ? Tx('SayDeclineThisLoop89cw', "Decline this {loop}?") : Tx('SayDeclineThisSkill1dmn', "Decline this {skill}?"), Tx('SayDecline', "Decline"), loop ? Tx('SayItDoesNotRunYouFindItHereAmongWhatWasDecline7ey0', "It does not run. You find it here, among what was declined.") : Tx('SayItIsNotUsedWhoeverWroteItSeesThatAndCanChang50jg', "It is not used. Whoever wrote it sees that, and can change it to ask again.")))) return;
     const were = x.waits, now = yes ? were.filter(y => y !== w) : were.map(y => (y === w ? { ...w, no: true } : y));
-    atOnce({ on: 'skill/' + x.tag, show: is => { x.waits = is ? now : were; if ($('stbody')) stDraw(); }, to: '/api/skills/decide', body: { skill: x.tag, space, version: x.version, yes }, yes: stAnew, no: () => { stAnew(); return false; } });
+    atOnce({ on: 'skill/' + x.tag, show: is => { (skAll().find(y => y.tag === x.tag) || x).waits = is ? now : were; if ($('stbody')) stDraw(); }, to: '/api/skills/decide', body: { skill: x.tag, space, version: x.version, yes }, yes: stAnew, no: () => { stAnew(); return false; } });
     return toast(!yes ? Tx('SayDeclined', "Declined") : loop ? Tx('SayApprovedItRunsFromNowOn06ga', "Approved. It runs from now on") : Tx('SayApprovedItIsInPlaceFromNowOn8j3q', "Approved. It is in place from now on"));
   }
   // one in place, taken out of use by whoever runs its space: it stands among the declined until it is changed, or given a yes again

@@ -84,6 +84,9 @@
        chooseTell(el, all, c)  `el` is the one of `all` that is on, such as the two answers to one question, or the best of several. back: pressed once more, none of them is
        goneTell(el, c)         `el`, a row or a card, is gone. Refused, it is back
 
+     What is told to one address goes there in the order it was pressed, each once the one before it was answered: what an offer costs is told after the offer itself was turned on, whichever of the two stands where.
+     An app that reads a list of its own again draws it, and then calls shownOver(began), with when it asked: what was pressed meanwhile shows on it too.
+
      c: { to, body, yes, no, counts, again }, as atOnce has them, `says`: what was done, for the foot of the page at once (and then it is not said at the top as well), `beside(is)`: what else shows with it, such as the other half of a choice, and `stays`: nothing else follows from it, and the page need not be read again. The thing is known by where it stands (wayTo) and
      not by the element it was: a page that is drawn again meanwhile shows it too. */
   function wayTo(el) {      // the way to it from the page, by what it and what it stands in are said to be (data-…); '' where more than one thing is found that way, and then it is known by itself alone
@@ -101,13 +104,14 @@
   const nextPage = { soon: 0, things: 0 }, writing = () => { const on = document.activeElement; return !!on && /^(INPUT|TEXTAREA|SELECT)$/.test(on.nodeName) && !ticks(on) && !!$('main') && $('main').contains(on); };
   function pageAgain() { clearTimeout(nextPage.soon); nextPage.soon = setTimeout(() => { if (untold() || pressed || writing()) return pageAgain(); if (CURRENT.has(route()[0])) render(); else syncNow(); }, 300); }
   const thingOf = el => { const at = wayTo(el), key = at || (el.dataset.thing = el.dataset.thing || 'n' + ++nextPage.things); return { on: 'at/' + key, each: does => { for (const x of at ? document.querySelectorAll(at) : [el]) does(x); } }; };
-  const tellAt = c => { if (c.says) toast(c.says); return atOnce({ quiet: !!c.says, ...c, yes: r => { if (c.yes) c.yes(r); if (!c.stays) pageAgain(); }, no: r => { if (!r && !c.stays) pageAgain(); return !!c.no && c.no(r); } }); };      // (one that got no answer may have arrived all the same: the page is read again after it too)
+  const lastOf = on => undone.filter(x => things(x)[0] === on && !x.told).pop();      // what was last made of it, and is not told yet
+  const tellAt = c => { if (c.says) toast(c.says); return atOnce({ quiet: !!c.says, ...c, on: [c.on, 'at ' + c.to], yes: r => { if (c.yes) c.yes(r); if (!c.stays) pageAgain(); }, no: r => { if (!r && !c.stays) pageAgain(); return !!c.no && c.no(r); } }); };      // (one that got no answer may have arrived all the same: the page is read again after it too)
   function flipTell(el, c) {
-    const { on, each } = thingOf(el), now = isField(el) ? standsAs(el) : !standsAs(el), had = undone.filter(x => x.on === on && !x.told).pop(), was = had ? had.now : isField(el) ? stoodAs(el) : !now;
+    const { on, each } = thingOf(el), now = isField(el) ? standsAs(el) : !standsAs(el), had = lastOf(on), was = had ? had.now : isField(el) ? stoodAs(el) : !now;
     return tellAt({ on, part: 'is', ...c, now, show: is => { each(x => standTo(x, is ? now : was)); if (c.beside) c.beside(is); }, yes: r => { each(x => standKept(x, now)); if (c.yes) c.yes(r); } });
   }
   function chooseTell(el, all, c) {
-    const list = [...all], its = list.map(thingOf), at = list.indexOf(el), { on } = its[0], had = undone.filter(x => x.on === on && !x.told).pop(), was = had ? had.now : list.findIndex(standsAs), now = c.back && at === was ? -1 : at; if (now === was) return Promise.resolve(true);
+    const list = [...all], its = list.map(thingOf), at = list.indexOf(el), { on } = its[0], had = lastOf(on), was = had ? had.now : list.findIndex(standsAs), now = c.back && at === was ? -1 : at; if (now === was) return Promise.resolve(true);
     return tellAt({ on, part: 'is', ...c, now, show: is => its.forEach((t, i) => t.each(x => standTo(x, i === (is ? now : was)))) });
   }
   function goneTell(el, c) { const { on, each } = thingOf(el); return tellAt({ on, ...c, show: is => { each(x => { x.hidden = is; }); if (c.beside) c.beside(is); } }); }

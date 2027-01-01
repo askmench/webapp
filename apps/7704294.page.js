@@ -67,10 +67,10 @@
   const gaWant = w => (w ? '<a class="skchip" href="/' + esc(w.tag) + '">' + pic('GuestWants') + ' ' + esc(w.name) + '</a>' : '');
   /* What guests want: the tree, each with the skill that answers it in the space chosen, and the facts its skills work with. Read when the tab is opened, and again after a change */
   async function gaWants() {
-    const space = ga.data && ga.data.space, r = space ? await ask('/api/genieai/wants?space=' + encodeURIComponent(space)) : null, at = $('gawants');
+    const began = Date.now(), space = ga.data && ga.data.space, r = space ? await ask('/api/genieai/wants?space=' + encodeURIComponent(space)) : null, at = $('gawants');
     if (!at || !ga.data || ga.data.space !== space) return;
     if (!r || !r.ok) { at.innerHTML = '<p class="dim">' + esc((r && r.error) || Tx('SayThatCouldNotBeReadTryAgainInAMoment8e6z', "That could not be read. Try again in a moment")) + '</p>'; return; }
-    ga.wants = r; at.innerHTML = gaTree(r);
+    ga.wants = r; at.innerHTML = gaTree(r); shownOver(began);
   }
   function gaTree(r) {
     if (!r.wants.length) return '<div class="empty"><b>' + Hx('SayNothingHereYet', "Nothing here yet") + '</b><span>' + Hx('SayAnIntentThatReferencesGuestWantsIsSomethingA66hy', "{An intent} that references @{@GuestWants} is something {a guest} may want.") + '</span></div>';

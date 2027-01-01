@@ -145,9 +145,9 @@
   };
   // the data again after a change, drawn where the reader was: the grid, its filters and its scroll stay
   async function chReload() {
-    const r = await get('/api/listingchannels?day=' + pfToday()).catch(() => null);
+    const began = Date.now(), r = await get('/api/listingchannels?day=' + pfToday()).catch(() => null);
     if (!r || r.loading || r.none || !r.rows) return render();
-    chx.data = r; const h = document.querySelector('.chhead'); if (h) h.innerHTML = chHead(r); chDraw();
+    chx.data = r; const h = document.querySelector('.chhead'); if (h) h.innerHTML = chHead(r); chDraw(); shownOver(began);
   }
   views.listingchannels = async () => {
     document.title = W('ListingChannels') + ' | ' + SITE.name;

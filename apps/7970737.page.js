@@ -81,7 +81,7 @@
   document.addEventListener('input', e => { if (e.target.matches && e.target.matches('[data-upsfind]')) { ups$.q = e.target.value; upsDraw(); } });
   document.addEventListener('change', e => {
     const t = e.target; if (!t.matches) return; if (t.matches('[data-upsspace]')) return go(appOn('upsells', '', { space: t.value })); if (t.matches('[data-upsacc]')) { return void flipTell(t, upsSet({ do: 'account', account: t.value }, t.value ? Tx('SayGuestsWhoPayYouThemselvesPayByCardNow', "{Guests} who pay you themselves pay by card now") : Tx('SayNobodyPaysByCardNow', "Nobody pays by card now"))); }
-    if (t.matches('[data-upsf]')) { const li = t.closest('[data-upsset]'); if (ups$.r.offers[li.dataset.upsset]) flipTell(t, upsSet(upsGive(li), Tx('SaySaved', "Saved"))); }      // (one that is off is said as it is turned on)
+    if (t.matches('[data-upsf]')) { const li = t.closest('[data-upsset]'); if (standsAs(li.querySelector('[data-upson]'))) flipTell(t, upsSet(upsGive(li), Tx('SaySaved', "Saved"))); }      // (one that is off is said as it is turned on)
   });
   document.addEventListener('click', async e => {
     if (!e.target.closest) return; const copy = e.target.closest('[data-upscopy]'), on = e.target.closest('[data-upson]'), say = e.target.closest('[data-upssay]'), own = e.target.closest('[data-upsown]'), turn = e.target.closest('[data-upsturn]');

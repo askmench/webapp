@@ -89,6 +89,11 @@ function thing(p, base) { const t = { base, began: 0, view: null, drawn: 0, show
     tell(a); tell(a); tell(a); assert.deepStrictEqual([on(a), at(p)], ['false false', '{"k":"a","on":true}'], 'pressed back and forth, the last is told once the first was answered'); await p.asked[0].ok(); assert.strictEqual(at(p), '{"k":"a","on":true} {"k":"a","on":false}'); await p.asked[1].no('Not you'); assert.strictEqual(on(a), 'true true'); assert.strictEqual(p.said.pop(), 'Not you');
     tell(b); await p.asked[2].ok(); assert.strictEqual(on(b), 'false false'); p.soon(); assert.strictEqual(p.read, 1, 'and the page is read again once all of it is written');
   });
+  await test('what goes to one address is told there in the order it was pressed, whichever it is of; what goes elsewhere is not kept waiting', async () => {
+    const offer = sw('offer', false), price = new El('input', { type: 'text', 'data-price': 'offer', value: '40' }), other = sw('other', false), p = drawn(offer, price, other), tell = (x, body, to = '/api/set') => p.flipTell(x, { to, body });
+    tell(offer, { on: true }); price.value = '55'; tell(price, { on: true, price: 55 }); tell(other, { on: 1 }, '/api/else'); assert.deepStrictEqual([at(p), on(offer), price.value], ['{"on":true} {"on":1}', 'true true', '55']); await p.asked[0].ok(); assert.strictEqual(at(p), '{"on":true} {"on":1} {"on":true,"price":55}');
+    await p.asked[2].no('Say what it costs'); assert.deepStrictEqual([price.value, on(offer)], ['40', 'true true'], 'each is taken back by itself');
+  });
   await test('a choice, a box and a field keep what they were set to, and are again what was last written where the server says no', async () => {
     const pick = new El('select', { 'data-who': 'a', list: ['off', 'guest', 'all'], value: 'off' }), box = new El('input', { type: 'checkbox', 'data-box': 'a' }), rate = new El('input', { type: 'text', 'data-was': '20', value: '20' }), p = drawn(pick, box, rate), set = (x, v) => { if (x === box) x.checked = v; else x.value = v; p.flipTell(x, { ...says, stays: true, body: { v } }); };
     set(pick, 'guest'); set(pick, 'all'); await p.asked[0].ok(); await p.asked[1].no('Not that'); assert.strictEqual(pick.value, 'guest', 'what was written before it'); assert.deepStrictEqual(pick.options.filter(o => o.defaultSelected).map(o => o.value), ['guest']);

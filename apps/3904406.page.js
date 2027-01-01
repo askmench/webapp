@@ -18,7 +18,7 @@
   // What is changed of the loop on the page shows at once (atOnce, page/atonce.js). Its history is drawn by its own code (loopViewsLoad) and stays as it is
   function loopTell(l, now, c) {
     const [part] = Object.keys(now), was = { [part]: l[part], woken: l.woken };
-    return atOnce({ on: 'loop/' + l.hashtag, part, show: is => { Object.assign(l, is ? now : was); const box = $('loopat'); if (box && (loopsNow.loops || []).includes(l)) drawIn(box, loopsNow.html = loopPanel(l)); }, ...c });
+    return atOnce({ on: 'loop/' + l.hashtag, part, show: is => { const at = (loopsNow.loops || []).find(x => x.hashtag === l.hashtag), box = $('loopat'); for (const x of new Set([l, at || l])) Object.assign(x, is ? now : was); if (box && at) drawIn(box, loopsNow.html = loopPanel(at)); }, ...c });
   }
   document.addEventListener('submit', async e => {
     const f = e.target.matches && e.target.matches('form[data-loopnsave]') ? e.target : null; if (!f) return;

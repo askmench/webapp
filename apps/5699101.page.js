@@ -94,12 +94,12 @@
   }
   async function pfPeopleLoad(more) {
     if (pf.p.kind === 'Leads') { if (!more) plOthers(); return plLoad(more); }
-    const s = pf.p, seq = ++s.seq, skip = more ? s.skip + 60 : 0, r = await ask(pfPeopleUrl(skip));
+    const began = Date.now(), s = pf.p, seq = ++s.seq, skip = more ? s.skip + 60 : 0, r = await ask(pfPeopleUrl(skip));
     if (seq !== s.seq || !r || !$('pfplist')) return;
     if (r.loading) { setTimeout(() => { if (seq === s.seq) pfPeopleLoad(more); }, 1200); return; }
     pfPeopleTake(r, more, skip);
     const at = $('pfpline'), left = at.firstChild.scrollLeft;
-    at.innerHTML = pfPeopleFilters(); at.firstChild.scrollLeft = left; $('pfplist').innerHTML = pfPeopleList(); menuPaint(); plFills();
+    at.innerHTML = pfPeopleFilters(); at.firstChild.scrollLeft = left; $('pfplist').innerHTML = pfPeopleList(); menuPaint(); plFills(); shownOver(began);
   }
   // one person in a window: what they are, then their bookings, the tasks given to them and the listings they own
   pfPersonOpen = windowOnce(pfPersonOpen);                  // read before its window opens (page/onewindow.js)

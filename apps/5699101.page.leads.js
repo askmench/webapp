@@ -14,8 +14,8 @@
   // (an answer that found somebody leads here with `found`, its hashtag, and what tells of a new lead with `lead`: the window of either opens over the tab)
   async function plPage() { const by = new URLSearchParams(location.search), at = by.get('found'), one = by.get('lead'); plTake(await get(plUrl(0))); plOthers(); if (at || one) { history.replaceState(null, '', location.pathname + '?tab=' + encodeURIComponent(low(H('Leads')))); setTimeout(() => (at ? plLook(at) : plOpen(one))); } return pfPeopleFrame(plFilters(), plList()); }
   async function plLoad(more) {
-    const s = pf.p, seq = ++s.seq, r = await ask(plUrl(more ? pl.rows.length : 0)); if (seq !== s.seq || !r || !$('pfplist')) return;
-    plTake(r, more); const at = $('pfpline'), left = at.firstChild ? at.firstChild.scrollLeft : 0; at.innerHTML = plFilters(); if (at.firstChild) at.firstChild.scrollLeft = left; $('pfplist').innerHTML = plList(); menuPaint();
+    const began = Date.now(), s = pf.p, seq = ++s.seq, r = await ask(plUrl(more ? pl.rows.length : 0)); if (seq !== s.seq || !r || !$('pfplist')) return;
+    plTake(r, more); const at = $('pfpline'), left = at.firstChild ? at.firstChild.scrollLeft : 0; at.innerHTML = plFilters(); if (at.firstChild) at.firstChild.scrollLeft = left; $('pfplist').innerHTML = plList(); menuPaint(); shownOver(began);
   }
   function plFilters() {
     if (!pl.any) return ''; const kinds = { '': Object.values(pl.kinds).reduce((a, b) => a + b, 0), ...pl.kinds };

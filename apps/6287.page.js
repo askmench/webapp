@@ -148,7 +148,7 @@
   }
   // Behind another page of Marketplace: what its tabs count, all there is of each, read where it is not here yet. Whoever goes on to them finds it here
   const stBehind = () => { const say = () => { if (stFresh(stApps)) { stNums({}); menuPaint(); } }; say(); if (!stFresh(stApps)) stRead().then(say, () => {}); if (ME && !stFresh(skKnown)) skRead().then(say, () => {}); };
-  const stAnew = async () => { const who = ME ? ME.id : 0; await Promise.all([stRead().catch(() => null), ME ? skRead().catch(() => null) : null]); if ((ME ? ME.id : 0) !== who || !$('stbody')) return; skGot.clear(); await skLook(); stDraw(); };      // read again, and drawn once all of it is here
+  const stAnew = async () => { const who = ME ? ME.id : 0, began = Date.now(); await Promise.all([stRead().catch(() => null), ME ? skRead().catch(() => null) : null]); if ((ME ? ME.id : 0) !== who || !$('stbody')) return; skGot.clear(); await skLook(); stDraw(); shownOver(began); };      // read again, and drawn once all of it is here
 
   /* ---------- its address, and what is kept ---------- */
   const stHandle = (what, v) => (!v ? '' : what === 'group' ? v : (menuEntry(what === 'status' ? 'AppStatuses' : 'AgentsOrder', v) || {}).handle || v);

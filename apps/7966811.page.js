@@ -105,7 +105,7 @@
   document.addEventListener('input', e => { if (e.target.matches && e.target.matches('[data-gyfind]')) { gy.q = e.target.value; gyListDraw(); } });
   document.addEventListener('change', async e => {
     const t = e.target; if (!t.matches) return; if (t.matches('[data-gyspace]')) return go(appOn('gueststay', '', { space: t.value })); if (t.matches('[data-gyphoto]')) return gySend(t);
-    if (t.matches('[data-gyprice]')) return gy.r.asks.steps.includes('deposit') ? gySet(t, { do: 'step', step: 'deposit', on: true, price: gyPrice(t.value) }, { says: Tx('SaySaved', "Saved") }) : undefined;      // (one that is off is said as it is turned on)
+    if (t.matches('[data-gyprice]')) return standsAs(document.querySelector('[data-gystepon=deposit]')) ? gySet(t, { do: 'step', step: 'deposit', on: true, price: gyPrice(t.value) }, { says: Tx('SaySaved', "Saved") }) : undefined;      // (one that is off is said as it is turned on)
     if (t.matches('[data-gyarrive]') && t.value) { const r = await gyDo({ do: 'arrival', at: t.value }, 'gystepsaid', Tx('SaySaving9f5e', "Saving…")); if (r) gyNote('gystepsaid', Tx('SaySavedKnowsWhenYouArrive841p', "Saved. {} knows when you arrive.", r.space.name)); }
   });
   document.addEventListener('click', async e => {
