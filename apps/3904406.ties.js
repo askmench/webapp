@@ -20,7 +20,7 @@
    of     what is tied to one intent, at either end, for whoever reads its page, and of that what they may read: each list by its name, and from the other end by that of the entity which stands under it */
 const mench = require('../interactions'), together = require('../together'), { onList, onLists } = require('../listed'), entities = require('../entities'), { ANSWERS } = require('../readers'), pub = require('../publish');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const W = require('./3904406.tiewords'), RT = require('./3900252.ratings'), talk = require('./3541686'), { inert } = require('./7663199');      // (inert: no sign in what somebody wrote references anything)
+const W = require('./3904406.tiewords'), facts = require('./5736774.facts'), { KIND } = require('./4592'), RT = require('./3900252.ratings'), talk = require('./3541686'), { inert } = require('./7663199');      // (inert: no sign in what somebody wrote references anything)
 const { INCLUDE, MENTION, NEXT, REPLY, LISTED_INTENT: LISTED, SINGLE, MULTI, TEXT, DATE, NUMBER, URL: ADDRESS, FILE, FILE_AND_TEXT } = require('../ids');
 const skill = require('../skills').reads({ SayWhatEachSkillWorksOn: { needs: 'kinds' }, FindWhereAGuestFirstSaidIt: {}, FindTheHomeATaskNames: { needs: 'homes' }, FindWhatIsBehindATask: {}, NameWhatEachIsAbout: {}, FindTheTaskThatDoesAStep: { needs: 'tasks' } });
 const TIES = require('../numbers')({ least: 'ConversationsOfATemplate', once: 'QuestionsOnLinksAtOnce', names: 'NamesInAQuestionOnLinks', chars: 'CharactersInAQuestionOnLinks', run: ['MinutesOfARunOfLinks', 60000], back: 'DaysBeforeATask', again: 'DaysOfMessagesReadAgain' });
@@ -149,10 +149,13 @@ module.exports = ({ q, pool, born, ai, things, engine, portfolio, tasks, home, r
   }
 
   /* ---------- what an answer or a question is about ---------- */
+  /** Of what goes by a name: what everybody knows is meant, also where the site has a use for it (LinkedIn, Washington), and a field of a form or of an app never is */
+  const wellKnown = async ids => { const lists = ids.length ? await facts.kinds(q) : []; return new Set((lists.length ? await mench.links(q, { entity_in: lists, entity_out: ids, entity_type: INCLUDE, alone: true }, 'DISTINCT l.entity_out AS id') : []).map(r => N(r.id))); };
+  const fields = async () => new Set((await mench.links(q, { entity_in: Object.keys(KIND).map(N), entity_out: SOME, entity_type: INCLUDE, alone: true }, 'DISTINCT l.entity_out AS id')).map(r => N(r.id)));
   /** What each of these is about, as an AI model names it and Mench has an entity of that name. rows: [{ ids, text }] */
   async function about(c, rows, how) {
-    let n = 0; await each(c, W.parts(rows, r => r.text.length + 8, how), async some => { const got = await ask(c, 'NameWhatEachIsAbout', some.map((r, i) => (i + 1) + ': ' + r.text).join('\n')); if (!got) return;
-      const names = some.map((r, i) => String(got.get(String(i + 1)) || '').split(/\s*[;|]\s*/).map(x => line(x.replace(/^["“]|["”.]$/g, ''), 80)).filter(x => x && !/^[\d\W]+$/.test(x)).slice(0, 3)), flat = [...new Set(names.flat())], at = new Map(); for (let i = 0; i < flat.length; i += 40) { const lot = flat.slice(i, i + 40), hits = await things.pick(lot.map(name => ({ name })), { me: c.me }); lot.forEach((x, j) => at.set(x, hits[j] ? N(hits[j].id) : 0)); }
+    let n = 0; if (!rows.length) return n; const never = await fields(); await each(c, W.parts(rows, r => r.text.length + 8, how), async some => { const got = await ask(c, 'NameWhatEachIsAbout', some.map((r, i) => (i + 1) + ': ' + r.text).join('\n')); if (!got) return;
+      const names = some.map((r, i) => String(got.get(String(i + 1)) || '').split(/\s*[;|]\s*/).map(x => line(x.replace(/^["“]|["”.]$/g, ''), 80)).filter(x => x && !/^[\d\W]+$/.test(x)).slice(0, 3)), flat = [...new Set(names.flat())], at = new Map(); for (let i = 0; i < flat.length; i += 40) { const lot = flat.slice(i, i + 40), hits = await things.pick(lot.map(name => ({ name })), { me: c.me, never, fine: wellKnown }); lot.forEach((x, j) => at.set(x, hits[j] ? N(hits[j].id) : 0)); }
       n += await put(c, c.by.id, some.flatMap((r, i) => (!got.has(String(i + 1)) ? [] : r.ids.flatMap(id => { const of = [...new Set(names[i].map(x => at.get(x)).filter(Boolean))]; return of.length ? of.map(e => ({ entity_out: c.k.about, intent_in: id, entity_in: e })) : [{ entity_out: c.k.about, intent_in: id }]; })))); });
     return n;
   }

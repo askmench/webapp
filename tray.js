@@ -69,10 +69,6 @@ module.exports = {
     // where a program reads a rule of the law (apps/9347229.check.js)
     { handle: 'LawPageForPrograms', name: 'Official Text for Programs', cover: 'far fa-file-lines', under: [['LawFields', 15]], bio: 'An address at which a program reads the official text {a rule} stands on: one for each of its sections where each has a page of its own, or the text behind a page that builds itself in the browser. People open the official text itself.' },
     { handle: 'LinesOfAPartOfYourDay', name: 'Lines of a Part of Your Day', cover: 'far fa-list', under: [['LoopLimits', 43, '5']], bio: 'How many lines each part of the email of your day shows, before it leads to all of them.' },
-    // what is tied to an entity, each a list of its page (apps/31916.js, apps/3904406.ties.js)
-    { handle: 'SkillsThatWorkOnIt', name: '{Skills} That Work on It', cover: 'far fa-cube', under: [['EntityMenuChoices', 11], [ID.ENTITY_MENU, 10]], bio: 'The {skills} of apps that work on this kind of thing.' },
-    { handle: 'WhatIsAboutIt', name: 'What Is About It', cover: 'far fa-tag', under: [['EntityMenuChoices', 12], [ID.ENTITY_MENU, 11]], bio: 'The answers of {AI models}, the questions of forms and the {tasks} that are about this, where a link says so.' },
-    { handle: 'TasksItIsBehind', name: '{Tasks} It Is Behind', cover: 'far fa-list-check', under: [['EntityMenuChoices', 13], [ID.ENTITY_MENU, 12]], bio: 'The {tasks} that came of this, such as of a stay.' },
     { handle: 'DaysOfMessagesReadAgain', name: 'Days of {Messages} Read Again', cover: 'far fa-hashtag', under: [['LoopLimits', 52, '45']], bio: 'How many days of {messages} {a loop} that looks for templates reads again, once it went through all there are: what stood alone then may have become one of many.' },
     // what others propose, for an intent or for an agent (apps/7775451.offers.js), and who makes an agent together (apps/7694826.makers.js)
     { handle: 'ProposedChange', name: 'Proposed Change', cover: 'far fa-feather', under: [[ID.DATA_TEXT], ['ContextEnds', 35, '1 any']], bio: 'What {an intent} references that proposes something, with why behind it: other words for the {intent} it answers, or one thing more that is to guide {an agent}. Whoever may change that says yes or no to it.' },
@@ -111,7 +107,6 @@ module.exports = {
     // Workload, a tab of Tasks beside its name, over the whole width; and the loops that give cleanings start when days off change
     ['apps', 'Workload'], ['TasksTabs', 'Workload', 3], ['AppsWithTabsBesideTheirName', 'tasks'], ['AppsAsWideAsTheWindow', 'Workload', 5], ['TabsThatStandAlone', 'Workload'], ['AppsWithoutANumber', 'Workload'], ['AppsEveryDay', 'Workload', 6],
     ['WhenDaysOffChange', 'CheckoutCleaningSync', 1], ['WhenDaysOffChange', 'InspectionTasks', 2], ['WhenDaysOffChange', 'LongStayCleanings', 3],
-    ['SkillsThatWorkOnIt', 'WorksOn', 1], ['WhatIsAboutIt', 'IsAbout', 1], ['TasksItIsBehind', 'CauseOfATask', 1],
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
     ['AppsThatKeepThemselvesCurrent', 'sheet'],
   ],
@@ -139,8 +134,6 @@ module.exports = {
     { intent: 'GiveWorkAndSeeItDone', was: '- A lead with a next step is {a task} as well, and stands here', now: '- {Workload}, beside List and {calendar}, has a line for each person: what is late, what is open, how much is due on each of the next seven days, and the days they are off.\n- A lead with a next step is {a task} as well, and stands here' },
     // a program reads a PDF as well (apps/9347229.check.js)
     { handle: 'LawPageNotOpened', was: 'turns programs away, is a file, or does not show them the section.', now: 'turns programs away, is a scan, or does not show them the section.' },
-    // what a thing is about, as an encyclopedia calls it (apps/3904406.ties.js)
-    { intent: 'NameWhatEachIsAbout', by: '', was: 'Name what each is about: one to three things, places, people, companies, products or subjects, the most important first, each by the name an encyclopedia has it under, in English and in the singular. Name what it is about, and not what kind of text it is, and nothing so wide that it fits everything.', now: 'Name what each is mainly about: two or three things, places, people, companies, products or subjects, the narrowest first and last the one it all belongs to, each by the name an encyclopedia has it under, in English and in the singular. For adding friends on LinkedIn that is LinkedIn; Job Search. Leave out what it only mentions, what kind of text it is, and anything so wide that it fits everything.' },
     // what is kept of a text that was sent (apps/7817864.reach.js). Read by the owner before it went up: #KeepThePrivacyPolicyTrue
     { intent: 'PrivacyWhatWeKeep', was: '- Emails and texts we send you: which one it was and when it went. Not what it said.', now: '- Emails and texts we send you: which one it was, when it went and, for a text, whether it arrived. Not what it said.' },
     // what is switched on for a phone number is said of the number itself (apps/3541686.lines.js)
