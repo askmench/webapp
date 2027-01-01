@@ -2660,7 +2660,7 @@ A task that was given to an agent is begun by it once its day has come and every
 
 - @Loops 600
 
-#BeginTheTasksOfAgents @JobTasksOfAgents
+#BeginTheTasksOfAgents @JobTasksOfAgents @tasks
 
 #### Tell whoever an alert names what happened
 
