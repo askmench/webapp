@@ -540,7 +540,7 @@ The apps you open, the services Mench connects to, the agents you ask, what it k
 
 Marketplace holds every app you can open, every service Mench can connect to, every agent, every skill, every loop, every goal and every rule. Each kind has a tab of its own. What you search for is looked for in all of them, and each tab says how many it holds.
 
-- An app shows or changes something on Mench. Open it to use it.
+- An app shows or changes something on Mench. Open it to use it. Without an account you see the apps that open to everyone, and how many more open once you sign in.
 - A connector connects a service outside Mench. Open it to add a connection. The AI models, such as ChatGPT or Claude, do the most: with a key of your own they answer, write and act for you.
 - An agent does one kind of work for you, with the apps, the connectors and the skills its page names. Write to it in Messages, or make one of your own.
 - A skill is something that can be done when it is asked for: with a connector, in one of your projects, or by Mench itself.
