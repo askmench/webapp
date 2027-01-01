@@ -188,6 +188,18 @@ An article is about a city, a law, a company or anything else, and everybody who
 
 #WriteAnArticleTogether @WrittenTogether
 
+### Keep what is known true, and let it grow
+
+Fact Check holds what people and AI models propose that Mench should say of anything: the capital of a country, who makes an app, the website of a company. Nothing of it holds before somebody said yes.
+
+- On the page of an entity, its three dots offer to propose a fact, a list it belongs in, or a picture. Whoever may change it finds that on its page, with a yes and a no, and with the page on the web that says so.
+- An AI model that learns something in an answer proposes it the same way: you press yes, and everybody who asks later is told it, people and models.
+- Lists says how much of each list is known: how many companies say their website, how many apps say who makes them. Press a fact, and an AI model of yours looks it up for the best known that lack it, with your key.
+- Once a week every fact that came from Wikidata is held against what stands there now. A number that moved a little is brought up to date. The rest, such as a new chief executive, waits for a yes.
+- A whole page of proposals is taken with one press, without those you untick. What got a no is not proposed again, and History says who said yes to what, and when.
+
+#KeepWhatIsKnownTrue @FactCheck
+
 ## Get work done, alone or together
 
 An intent can be a piece of work. These apps give it, follow it, repeat it, have it signed and have it paid.
@@ -2807,6 +2819,14 @@ A key result can take its number by itself: how many bookings are cancelled, how
 - @Loops 3600
 
 #TakeTheNumbersOfGoals @JobGoalNumbers
+
+#### Keep the facts of the world true
+
+What Mench says of countries, cities, companies and clubs came from Wikidata, where it goes on changing. Once a week the server goes round all of them and looks at those that were changed there since. A number that moved a little, such as a population, is brought up to date. Anything else, such as a new chief executive, waits for a yes in @FactCheck. What is held against what stands in #KnowWhatWikidataMeans. It asks no AI model, and tells Wikidata nothing but which entries it looks at.
+
+- @Loops 1800
+
+#KeepTheFactsOfTheWorldTrue @JobCheckFacts
 
 ### Look at what was reported
 

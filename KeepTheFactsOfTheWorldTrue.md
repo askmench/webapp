@@ -1,0 +1,7 @@
+# Keep the facts of the world true
+
+What Mench says of countries, cities, companies and clubs came from Wikidata, where it goes on changing. Once a week the server goes round all of them and looks at those that were changed there since. A number that moved a little, such as a population, is brought up to date. Anything else, such as a new chief executive, waits for a yes in @FactCheck. What is held against what stands in #KnowWhatWikidataMeans. It asks no AI model, and tells Wikidata nothing but which entries it looks at.
+
+- @Loops 1800
+
+#KeepTheFactsOfTheWorldTrue @JobCheckFacts
