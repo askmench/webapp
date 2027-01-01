@@ -367,24 +367,32 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // Whoever may run every space (@MayRunEverySpace, rights.js) changes who any task they read is given to, a private one included,
   // choosing among the people of its space. Where running its space, or every one, is the only reason somebody may (group),
   // whoever they add must be one of the space's people.
-  // How one member stands with one task, read inside whatever is being written
-  async function standing(run, me, intent, k) {
-    const refs = await mench.links(run, { intent_in: intent.id, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, entity_type: [...new Set([...ASSIGN(), ...LIMITS])] }, 'l.id, l.entity_type AS type, l.entity_in');
-    const named = refs.filter(r => ASSIGN().includes(N(r.type))), ids = [...new Set(named.map(r => N(r.entity_in)))];
-    const folk = new Set((await mench.links(run, { entity_type: INCLUDE, entity_in: await members(), entity_out: [...ids, N(intent.creator)], alone: true }, 'entity_out')).map(r => N(r.entity_out)));
+  // How one member stands with these tasks, read inside whatever is being written: Map(a task → how). All of them at once, in four questions however many there are
+  async function standings(run, me, tasks) {
+    const out = new Map(); if (!tasks.length) return out;
+    const all = await mench.links(run, { intent_in: tasks.map(t => t.id), entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, entity_type: [...new Set([...ASSIGN(), ...LIMITS])] }, 'l.id, l.intent_in, l.entity_type AS type, l.entity_in', 'l.id');
+    const refsOf = new Map(); for (const r of all) refsOf.set(N(r.intent_in), [...(refsOf.get(N(r.intent_in)) || []), r]);
+    const every = [...new Set(all.filter(r => ASSIGN().includes(N(r.type))).map(r => N(r.entity_in)))];
+    const folk = new Set((await mench.links(run, { entity_type: INCLUDE, entity_in: await members(), entity_out: [...new Set([...every, ...tasks.map(t => N(t.creator))])], alone: true }, 'entity_out')).map(r => N(r.entity_out)));
     // a space it is in, that this member opens or follows (read as it was held before Mench was locked: spaces.js)
-    const p = spaces.held(), theirs = ids.filter(id => p.byId.has(id)), { opens, runs } = spaces.stand(p, me.id), lets = letsIn.lets(), priv = refs.some(r => lets.includes(N(r.type)));      // (private: it says whom it is for. One that only leaves somebody out is as open as any)
-    const [near] = theirs.some(id => opens.has(id)) ? [1] : theirs.length ? await mench.links(run, { entity_type: FOLLOW, entity_out: me.id, entity_in: theirs, alone: true }, '1', '', 1) : [];
-    const aides = await agents.among(ids.filter(id => !folk.has(id)), run), who = givenTo(named, new Set([...folk, ...aides])), mine = N(intent.creator) === me.id;
-    const s = { who, forMe: who.includes(me.id), aided: who.some(id => aides.has(id)), mine, admins: named.filter(given.runs).map(r => N(r.entity_in)), admin: named.some(r => given.runs(r) && N(r.entity_in) === me.id), circle: mine || ids.includes(me.id) || !!near, priv, kept: !folk.has(N(intent.creator)),
-      space: theirs.length > 0, leads: refs.some(r => runs.has(N(r.entity_in)) && (!priv ? ASSIGN().includes(N(r.type)) : lets.includes(N(r.type)))) };
-    return { ...s, may: rightsOf(s, me) };
+    const p = spaces.held(), { opens, runs } = spaces.stand(p, me.id), lets = letsIn.lets(), shut = every.filter(id => p.byId.has(id) && !opens.has(id));
+    const follows = new Set(shut.length ? (await mench.links(run, { entity_type: FOLLOW, entity_out: me.id, entity_in: shut, alone: true }, 'entity_in')).map(r => N(r.entity_in)) : []);
+    const aides = await agents.among(every.filter(id => !folk.has(id)), run), works = new Set([...folk, ...aides]);
+    for (const t of tasks) {
+      const refs = refsOf.get(N(t.id)) || [], named = refs.filter(r => ASSIGN().includes(N(r.type))), ids = [...new Set(named.map(r => N(r.entity_in)))], theirs = ids.filter(id => p.byId.has(id)), priv = refs.some(r => lets.includes(N(r.type)));      // (private: it says whom it is for. One that only leaves somebody out is as open as any)
+      const who = givenTo(named, works), mine = N(t.creator) === me.id;
+      const s = { who, forMe: who.includes(me.id), aided: who.some(id => aides.has(id)), mine, admins: named.filter(given.runs).map(r => N(r.entity_in)), admin: named.some(r => given.runs(r) && N(r.entity_in) === me.id), circle: mine || ids.includes(me.id) || theirs.some(id => opens.has(id) || follows.has(id)), priv, kept: !folk.has(N(t.creator)),
+        space: theirs.length > 0, leads: refs.some(r => runs.has(N(r.entity_in)) && (!priv ? ASSIGN().includes(N(r.type)) : lets.includes(N(r.type)))) };
+      out.set(N(t.id), { ...s, may: rightsOf(s, me) });
+    }
+    return out;
   }
+  const standing = async (run, me, intent) => (await standings(run, me, [intent])).get(N(intent.id));
 
   // What a list of tasks shows: each as a card, with its due date, space, people, state and steps done
   async function describe(rows, me, k, known) {
     if (!rows.length) return [];
-    const ids = rows.map(r => r.id), cards = new Map((await present(rows)).map(c => [String(c.id), c]));
+    const ids = rows.map(r => r.id), cards = new Map((await present(rows, { lean: true })).map(c => [String(c.id), c]));      // (its title, who wrote it and when)
     const refs = await mench.links(q, { intent_in: ids, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.id, l.intent_in, l.entity_type AS type, l.entity_in, l.value', listOrder.LEADS('l'));
     const spent = await time.of(q, k.time, { task: ids });
     const entityIds = [...new Set([...refs.map(r => N(r.entity_in)), ...rows.map(r => N(r.creator)), ...spent.map(x => x.who)])];
@@ -516,7 +524,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const refsOf = new Map(); for (const l of refsAll) { const key = String(l.intent_in); if (!refsOf.has(key)) refsOf.set(key, []); refsOf.get(key).push(l); }
     const shown = rows.filter(r => may(r, me)), hidden = rows.filter(r => !may(r, me)).map(r => ({ refs: [...new Set((refsOf.get(String(r.id)) || []).map(l => N(l.entity_in)))] }));
     if (!shown.length) return { tasks: [], hidden };
-    const sIds = shown.map(r => r.id), cards = new Map((await present(shown)).map(c => [String(c.id), c]));
+    const sIds = shown.map(r => r.id), cards = new Map((await present(shown, { lean: true })).map(c => [String(c.id), c]));      // (its words and when it was written: there can be thousands)
     const states = await statesOf(q, sIds.map(String), k);
     const entityIds = [...new Set([...refsAll.map(l => N(l.entity_in)), ...shown.map(r => N(r.creator)), ...[...states.values()].map(s => N(s.by))])].filter(Boolean);
     const entities = new Map((await mench.entities(q, { id: entityIds }, `id, handle, coalesce(nullif(name, ''), handle) AS name`)).map(u => [N(u.id), { handle: u.handle, name: u.name }]));
@@ -784,7 +792,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       if (node !== task && want === 'Finished' && (await asksOf(run, [String(node.id)], k)).size && !(await answersOf(run, [String(task.id)], [String(node.id)])).size) {
         return { ok: false, ask: node.hashtag, error: Sx('SayThisStepAsksForAnAnswerAnswerItHereAndItIsCh7o3q', "This {step} asks for an answer: answer it here, and it is checked once it is sent") };
       }
-      const stand = await standing(run, me, task, k);
+      const stand = await standing(run, me, task);
       if (!stand.may.state) throw await notYours(run, stand, Sx('SayChangeItsStatus7oi6', "change its status"));
       // finished after its steps: each of them Finished, or Cancelled and so out of the way. Early only for whoever was given that
       let early = 0; if (node === task && want === 'Finished') {
@@ -826,7 +834,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       }
       const changed = await write(node, want); if (changed && node === task) done = { id: N(task.id), hashtag: task.hashtag };
       const moved = { closed: [], opened: [] };
-      if (changed) await follow({ run, me, k, write, standing: p => standing(run, me, p, k), moved }, task, node, isClosed(want));
+      if (changed) await follow({ run, me, k, write, standing: p => standing(run, me, p), moved }, task, node, isClosed(want));
       const task_state = await stateNow(task);
       let since;
       if (k.time) {
@@ -905,7 +913,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const known = await theirSpaces(q, me), byHandle = new Map([...known.values()].map(w => [w.handle.toLowerCase(), w])), usable = theirsOf;
     if (body.under) {
       const [up] = await mench.intents(q, { named: tag(body.under), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.entity_creator AS creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`);
-      const at = up && may(up, me) ? await standing(q, me, up, k) : null; parent = at && at.may.set ? await read(site, up.hashtag, me) : null;
+      const at = up && may(up, me) ? await standing(q, me, up) : null; parent = at && at.may.set ? await read(site, up.hashtag, me) : null;
       if (!parent) throw new Refuse(Sx('SayOnlyTheCreatorOfATaskAndWhoeverRunsItsSpaceA4hbi', "Only the creator of {a task}, and whoever runs its {space}, add {steps} to it"));
       if (!(await mench.links(q, { intent_in: parent.id, entity_in: k.todo, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length) throw new Say(Sx('SayIsNotATaskItDoesNotReferenceTodo55wl', "#{} is not {a task}: it does not reference {@todo}", parent.hashtag));
       // what it takes from the task above it: its limits, the people it is given to (both lines of their own), and its space
@@ -975,7 +983,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const task = await find(body.task);
     if (!task) throw new Say(Sx('SayThatTaskNoLongerExists', "That {task} no longer exists"));
     if (!may(task, me)) throw new Refuse(Sx('SayThatTaskIsNotOpenToYou', "That {task} is not open to you"));
-    const stand = await standing(q, me, task, k);
+    const stand = await standing(q, me, task);
     if (!stand.may.state) throw await notYours(q, stand, Sx('SayAnswerItsSteps6so0', "answer its {steps}"));
     const node = await find(body.step), own = (await stepsOf(q, [task.id], me, k)).get(String(task.id));
     if (!node || !own.list.includes(String(node.id)) || own.tasks.has(String(node.id))) throw new Say(Sx('SayThatIsNotAStepOfThisTask', "That is not {a step} of this {task}"));
@@ -1066,7 +1074,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const k = await ready(), intent = await taskFor(me, k, body.task);
     let interactions = 0;
     if (['start', 'due', 'repeats', 'space', 'addStep', 'title'].some(f => body[f] !== undefined)) {
-      const stand = await standing(q, me, intent, k);
+      const stand = await standing(q, me, intent);
       const only = () => (stand.space ? Sx('SayOnlyWhoeverWroteThisTaskItsAdministratorsAnd3isv', "Only whoever wrote this {task}, its {administrators} and whoever runs its {space} change that") : Sx('SayOnlyWhoeverWroteThisTaskChangesThat', "Only whoever wrote this {task} changes that")), more = ['start', 'repeats', 'space', 'addStep'].some(f => body[f] !== undefined);
       if (stand.kept) throw new Say(Sx('SayThisTaskIsKeptByTheConnectionThatBroughtItIn16u8', "This {task} is kept by the {connection} that brought it in: its dates, its {space} and its {steps} are changed where it came from"));
       if ((body.title !== undefined && !stand.may.edit) || (more && !stand.may.set)) throw new Refuse(only());
@@ -1136,7 +1144,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     // Read and written under the writer lock, so two members who reach for one task at the same moment are
     // answered one after the other: the second is told who has it.
     let off = false, begins = null; const out = await together(pool, async run => {
-      const stand = await standing(run, me, intent, k);
+      const stand = await standing(run, me, intent);
       const now = stand.who.length ? await mench.entities(run, { id: stand.who }, 'id, handle') : [], nowH = now.map(u => u.handle.toLowerCase()), mine = me.handle.toLowerCase();
       // an assigned task is taken by nobody else: whoever has it hands it on, or leaves it, first
       if (body.take && stand.who.length && !stand.forMe && !stand.leads) throw await notYours(run, stand, Sx('SayLeaveIt10z2', "leave it"));
@@ -1187,13 +1195,16 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // who else may change the intent, and what a change of it may not do.
   //   A task's intent is changed by its creator and by whoever runs its space, and by nobody it is only given to, however it names them (rightsOf). `named`: any other is changed by whoever it names as its admin
   //   (_@) too, its words as well as what its fields say (apps/4592.js). But no loop: it does what it says with the rights of whoever wrote it.
-  async function adminOf(run, me, intent, named = false) {
-    if (!me || !intent) return false;
-    const k = await ids();
-    if (!k) return false;
-    const { loops } = await idsOf(q, ['loops']), is = (await mench.links(run, { intent_in: intent.id, entity_in: [k.todo, loops].filter(Boolean), entity_out: mench.NONE, intent_out: mench.NONE }, 'entity_in')).map(l => N(l.entity_in));
-    if (is.includes(k.todo)) return (await standing(run, me, intent, k)).may.edit;
-    return named && !is.length && (await mench.links(run, { intent_in: intent.id, entity_type: GRANT, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE, if: 'EXISTS (SELECT 1 FROM mench.active_links g WHERE g.entity_type = :include AND g.entity_in = ANY(:x::bigint[]) AND g.entity_out = :creator AND g.intent_in IS NULL AND g.intent_out IS NULL)', given: { include: INCLUDE, x: await members(), creator: intent.creator } }, '1', '', 1)).length > 0;
+  async function adminOf(run, me, intent, named = false) { return !!me && !!intent && (await adminsOf(run, me, [intent], named)).has(N(intent.id)); }
+  // ...and of many, all at once: the numbers of those
+  async function adminsOf(run, me, intents, named = false) {
+    const out = new Set(), k = me && intents.length ? await ids() : null; if (!k) return out;
+    const { loops } = await idsOf(q, ['loops']), is = new Map(); for (const l of await mench.links(run, { intent_in: intents.map(p => p.id), entity_in: [k.todo, loops].filter(Boolean), entity_out: mench.NONE, intent_out: mench.NONE }, 'intent_in, entity_in')) is.set(N(l.intent_in), is.get(N(l.intent_in)) || N(l.entity_in) === k.todo);
+    for (const [id, s] of await standings(run, me, intents.filter(p => is.get(N(p.id))))) if (s.may.edit) out.add(id);
+    const rest = named ? intents.filter(p => !is.has(N(p.id))) : [], names = new Set(rest.length ? (await mench.links(run, { intent_in: rest.map(p => p.id), entity_type: GRANT, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT intent_in')).map(l => N(l.intent_in)) : []);
+    const by = [...new Set(rest.filter(p => names.has(N(p.id))).map(p => N(p.creator)))], folk = new Set(by.length ? (await mench.links(run, { entity_type: INCLUDE, entity_in: await members(), entity_out: by, alone: true }, 'DISTINCT entity_out')).map(l => N(l.entity_out)) : []);
+    for (const p of rest) if (names.has(N(p.id)) && folk.has(N(p.creator))) out.add(N(p.id));
+    return out;
   }
   //   And whoever changes it, who the task is given to stays as it is unless its creator makes the change, or whoever runs its space (or it was given to nobody). And nobody but its writer makes it act in the
   //   writer's name: what makes an intent do that stands under @OnlyItsWriterAdds (a loop runs with the rights of whoever wrote it, a skill is in force by them).
@@ -1248,7 +1259,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!k.archive) throw new Say(Sx('SayArchivingIsBeingPreparedTryAgainInAMinute117y', "Archiving is being prepared. Try again in a minute"));
     const [intent] = await mench.intents(q, { named: tag(body.task), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.entity_creator AS creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`);
     if (!intent || !may(intent, me)) throw new Say(Sx('SayThatTaskNoLongerExists', "That {task} no longer exists"));
-    if (!(await standing(q, me, intent, k)).may.shelve) throw new Refuse(Sx('SayOnlyWhoeverWroteThisTaskItsAdministratorsAnd0ies', "Only whoever wrote this {task}, its {administrators} and whoever runs its {space} put it away"));
+    if (!(await standing(q, me, intent)).may.shelve) throw new Refuse(Sx('SayOnlyWhoeverWroteThisTaskItsAdministratorsAnd0ies', "Only whoever wrote this {task}, its {administrators} and whoever runs its {space} put it away"));
     const on = body.on !== false;
     return together(pool, async run => {
       const live = await mench.links(run, { entity_type: LISTED, entity_out: k.archive, intent_in: intent.id, intent_out: intent.id }, 'l.id');
@@ -1294,7 +1305,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   async function addTime(site, me, body) {
     const k = await timed(me), [start, end] = spanIn(body);
     return together(pool, async run => {
-      const task = await taskFor(me, k, body.task, run), stand = await standing(run, me, task, k);
+      const task = await taskFor(me, k, body.task, run), stand = await standing(run, me, task);
       if (!stand.may.time) throw await notYours(run, stand, Sx('SayAddTimeToIt9zrp', "add time to it"), true);
       return { ok: true, entry: String(await time.put(run, site.id, me.id, k.time, { who: me.id, task: task.id, start, end })), hashtag: task.hashtag, interactions: 1 };
     });
@@ -1304,7 +1315,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     let id = /^\d{1,15}$/.test(String(entry)) ? N(entry) : 0; for (let [r] = [{ id }]; r && N(r.id);) { id = N(r.id); [r] = await mench.interactions(run, { replaces: id }, 'id'); }
     const [x] = await time.of(run, k.time, { id });
     if (!x) throw new Say(Sx('SayThatEntryIsAlreadyGone', "That entry is already gone"));
-    if (x.who !== me.id && !may$(me, 'MayRemoveIntents')) { const [task] = await mench.intents(run, { id: x.task }, 'id, hashtag, entity_creator AS creator'); if (!task || !(await standing(run, me, task, k)).leads) throw new Refuse(Sx('SayOnlyWhoeverTrackedThisTimeAndWhoeverRunsTheS75kj', "Only whoever tracked this time, and whoever runs the {space} of its {task}, change it")); }
+    if (x.who !== me.id && !may$(me, 'MayRemoveIntents')) { const [task] = await mench.intents(run, { id: x.task }, 'id, hashtag, entity_creator AS creator'); if (!task || !(await standing(run, me, task)).leads) throw new Refuse(Sx('SayOnlyWhoeverTrackedThisTimeAndWhoeverRunsTheS75kj', "Only whoever tracked this time, and whoever runs the {space} of its {task}, change it")); }
     return x;
   }
   async function changeTime(site, me, body) {
@@ -1325,7 +1336,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     });
   }
 
-  return { STATES, again: (...a) => repeats.next(...a), known: ids, states, under, open, carries, list, free, mineOpen, naming, mapped, one, history, setState, answer, create, comment, edit, assign, settle, changeTime, adminOf: (me, intent) => adminOf(q, me, intent), runs: (me, intent) => adminOf(q, me, intent, true), addTime, removeTime, archive, duplicate };
+  return { STATES, again: (...a) => repeats.next(...a), known: ids, states, under, open, carries, list, free, mineOpen, naming, mapped, one, history, setState, answer, create, comment, edit, assign, settle, changeTime, adminOf: (me, intent) => adminOf(q, me, intent), runs: (me, intent) => adminOf(q, me, intent, true), runsOf: (me, intents) => adminsOf(q, me, intents, true), addTime, removeTime, archive, duplicate };
 };
 /* What somebody may do with a task, from how they stand with it (the table is where `standing` is). `s`: who (it is given to), forMe (they are one
    of those), aided (one of those is an agent, which works for whoever wrote it), mine (they wrote it), admin (it names them an administrator of it), circle (they have it in front of them), leads (they run its space, or one above it), priv (it has a

@@ -9,7 +9,7 @@ const files = []; (function walk(d) { for (const f of fs.readdirSync(d)) { if (/
 
 // a Mench of a few entities: their births, and the links that place them. `rows` are [the list, the entity, the value], the newest last
 const world = rows => { const ids = new Map([['numbersthatdecide', 1], ['memberlimits', 2], ['otherlist', 3], ['intentsanhour', 11], ['messagesanhour', 12]]), idOf = h => ids.get(h);
-  return async (sql, args) => /split_part\(c\.value/.test(sql) ? args[0].map(h => ({ born: h.slice(1), id: idOf(h.slice(1)), live: true })).filter(r => r.id)
+  return async (sql, args) => /AS born, c\.id/.test(sql) ? args[0].map(h => ({ born: h.slice(1), id: idOf(h.slice(1)), live: true })).filter(r => r.id)
     : /mench\.active_links/.test(sql) ? rows.now.filter(([l]) => l === 'memberlimits').map(([, h, value]) => ({ id: idOf(h), born: h, value }))
       : /mench\.interactions/.test(sql) ? rows.ever.filter(([, h]) => args[0].includes(idOf(h))).map(([, h, value]) => ({ id: idOf(h), value })) : []; };
 

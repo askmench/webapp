@@ -6,13 +6,13 @@
 'use strict';
 const mench = require('./interactions');
 const together = require('./together');
-const { idsOf, heard, OWNER } = require('./born');
+const { idsOf, heard, OWNER, WRITTEN } = require('./born');
 const { FOLLOW, BLOCK, ENTITY, INCLUDE, REMOVAL, INTENT, FOLLOWS, VIEWS, MENTIONS, IDEAS } = require('./ids');
 const N = Number, low = h => String(h).toLowerCase();
 const line = text => String(text || '').replace(/\s*\n\s*/g, ' ').trim();        // an entity is read line by line, so no part of it may hold a line break
 // The handles of these that were ever written on Mench, whatever became of who held them: none is written again. With
 // `again`, one whose entity has left Mench is: a text of the site that is said again
-const HELD = again => `SELECT DISTINCT lower(substr(split_part(c.value, E'\\n', 1), 2)) AS handle FROM mench.interactions c${again ? ' JOIN mench.active_entities u ON u.id = c.entity_in' : ''} WHERE c.entity_type IN (${INTENT}, ${ENTITY}) AND lower(left(split_part(c.value, E'\\n', 1), 130)) = ANY($1) AND c.entity_type = ${ENTITY} AND c.entity_in IS NOT NULL`;
+const HELD = again => `SELECT DISTINCT substr(n.line, 2) AS handle FROM ${WRITTEN('$1')}${again ? ' JOIN mench.active_entities u ON u.id = c.entity_in' : ''} WHERE c.entity_type = ${ENTITY} AND c.entity_in IS NOT NULL`;
 // The placements of these that were ever made: the last time each was, and whether it stands now
 const EVER = `SELECT c.entity_in || ':' || c.entity_out AS k, max(c.id) AS last, bool_or(l.id IS NOT NULL) AS live FROM mench.interactions c LEFT JOIN mench.active_links l ON l.id = c.id WHERE c.entity_type = $1 AND c.entity_in = ANY($2::bigint[]) AND c.entity_out = ANY($3::bigint[]) AND c.intent_in IS NULL AND c.intent_out IS NULL GROUP BY 1`;
 

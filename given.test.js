@@ -41,7 +41,7 @@ test('_@ names an administrator of a task, and gives its work where the link is 
 });
 test('Tasks asks who runs an intent (_@ alone) in one place only, of what is no task; everywhere else it asks who has the task', () => {
   const lines = fs.readFileSync(path.join(__dirname, 'apps', '3897375.js'), 'utf8').split('\n').filter(l => /\bGRANT\b/.test(l.replace(/\/\/.*$/, '')));
-  assert.deepStrictEqual(lines.map(l => /^const .*\} = ID;/.test(l) ? 'its number' : /return named && .*intent_in: intent\.id, entity_type: GRANT, entity_in: me\.id/.test(l) ? 'may this member change what is no task' : l.trim().slice(0, 120)),
+  assert.deepStrictEqual(lines.map(l => /^const .*\} = ID;/.test(l) ? 'its number' : /const rest = named \? .*entity_type: GRANT, entity_in: me\.id/.test(l) ? 'may this member change what is no task' : l.trim().slice(0, 120)),
     ['its number', 'may this member change what is no task'], 'a new line that reads _@ alone leaves out the tasks given with +@: ask given.TYPES()');
 });
 console.log(passed + ' who an intent is given to tests passed');

@@ -485,9 +485,12 @@ async function namesByNumber() {
   if (!pool) return;
   const r = await refs.sweep({ domain: HOME.id, by: HOME.id });
   if (r.written) beat.at = 0;
-  // an intent whose words name who may read it, while no link does, is read by everybody: each is said here by its number, to be put right by an edit
+}
+// An intent whose words name who may read it, while no link does, is read by everybody: each is said in the log by its number, to be put right by an edit. The words of every intent are read for it, so it is asked
+// once a night, with what else is held against all of Mench (copies, below)
+async function openByTheirWords(run) {
   const marks = [...(await pub.types(q)).byId.values()].filter(x => LIMITS.includes(x.id) && x.sign === '@' && x.prefix).map(x => '\\' + x.prefix).join('');
-  const open = marks ? await mench.intents(q, { body: { match: '(^|\n)[ \t]*[' + marks + ']@[A-Za-z]' }, if: 'NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_type = ANY(:limits::bigint[]))', given: { limits: LIMITS } }, 'p.id', 'p.id', 100) : [];
+  const open = marks ? await mench.intents(run, { body: { match: '(^|\n)[ \t]*[' + marks + ']@[A-Za-z]' }, if: 'NOT EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_type = ANY(:limits::bigint[]))', given: { limits: LIMITS } }, 'p.id', 'p.id', 100) : [];
   if (open.length) console.log('[refs] read by everybody, though their words name who may read them: intents ' + open.map(x => x.id).join(', '));
 }
 // A model wears the icon of its AI app (apps/3900164.aimodels.js, icons): set right at each start and when an administrator saves an AI
@@ -2224,7 +2227,7 @@ function mayLook(ip, now = Date.now()) {
 // Intents an hour for one member. Messages have a limit of their own: a conversation goes faster than writing intents. So have the fields of an intent, each of which is changed with a press or two
 const ELSEWHERE = ['Messages', 'tasks', 'People', 'Goals', 'BusinessModel', 'Loops', 'BackgroundView', 'ClaudeCode'], mayIntent = often(() => MAY.intents, { of: { type: ID.INTENT, not: ELSEWHERE, anew: false } }), mayMessage = often(() => MAY.messages, { of: { type: ID.INTENT, app: 'Messages', anew: false } }), mayField = often(() => MAY.fields, { of: { type: ID.INTENT, not: ELSEWHERE, anew: true } });      // (ELSEWHERE: the apps whose intents have a count of their own, or are nobody's own hand)
 const media = require('./apps/12524.js')({ log: line => console.log(line), store: () => fileStore });      // photos and videos: checked, cleaned, named by their hash, kept in S3
-const copies = require('./apps/7880109')({ pool, store: media.apart, keys, compare: async run => ({ ...await require('./db/measure').compare(run), open: await readers.opened(run).catch(e => { console.error('[copies] what a deletion opened was not looked for: ' + quiet(e)); }) }), log: line => console.log(line), code: () => BUILD });      // a locked copy of all of Mench, every night, in that bucket
+const copies = require('./apps/7880109')({ pool, store: media.apart, keys, compare: async run => { await openByTheirWords(run).catch(e => console.error('[refs] who may read what was not looked through: ' + quiet(e))); return { ...await require('./db/measure').compare(run), open: await readers.opened(run).catch(e => { console.error('[copies] what a deletion opened was not looked for: ' + quiet(e)); }) }; }, log: line => console.log(line), code: () => BUILD });      // a locked copy of all of Mench, every night, in that bucket
 const mayUpload = often(() => MAY.files);                               // files a member sends in an hour
 // Every photo and video is an entity on Mench. The entity is listed under @Image or @Video, its cover is the file's
 // address, and its description says what the file is, down to the SHA-256 of its bytes. An intent shows a file by
@@ -2350,7 +2353,7 @@ Object.assign(api, require('./apps/13790')({ LIMITS, T, TITLE, agreements, hidde
 const linkValues = require('./apps/7686812')({ pool, q, pub, Refuse: pub.Refuse, GRANT, TITLE_PLAIN: pub.TITLE_PLAIN, named, lookup, read: (rows, me) => readFor(rows, me),
   source: (...a) => api.source(...a), owns: changesEntity, adminOf: (me, p) => tasks.adminOf(me, p), log: line => console.log('[mass edit links] ' + line) });
 // The fields of an intent (apps/4592.js): what each of its lines holds, and the change of one where it stands, as an edit of the intent
-const fields = fieldLines({ q, pub, made, idsOf: born.idsOf, source: (...a) => api.source(...a), runs: (me, p) => tasks.runs(me, p), leads: (me, ids) => { const { runs } = spaces.stand(spaces.held(), me.id); return ids.some(id => runs.has(id)); }, limited: async id => (await limitedOf([id])).has(String(id)), opened: (rows, me) => mayOpen(rows, me), models: async () => new Set((await api.aiSets()).flatMap(x => x.ids.map(Number))),
+const fields = fieldLines({ q, pub, made, idsOf: born.idsOf, source: (...a) => api.source(...a), runs: (me, rows) => tasks.runsOf(me, rows), leads: (me, ids) => { const { runs } = spaces.stand(spaces.held(), me.id); return ids.some(id => runs.has(id)); }, limited: async id => (await limitedOf([id])).has(String(id)), opened: (rows, me) => mayOpen(rows, me), models: async () => new Set((await api.aiSets()).flatMap(x => x.ids.map(Number))),
   write: async (site, me, body, how) => { if (!mayField(me.id)) throw manyChanges(); return writeIntent(site, me, body, how); },
   again: async id => { const [c] = await present(await mench.intents(q, { id, given: { limits: LIMITS } }, `${CARD}, (${OPEN.replace('$L', ':limits')}) AS open`)); return c ? { now: { title: c.title, text: c.text, known: c.known, edits: c.edits } } : {}; } });
 const merging = require('./apps/7688806')({ pool, q, pub, Refuse: pub.Refuse, born, ENTITY: ID.ENTITY, REMOVAL: pub.REMOVAL,

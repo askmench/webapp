@@ -84,9 +84,9 @@ const without = (rows, at) => [...rows.slice(0, at), ...rows.slice(at + 1)].join
 
 /** @param {{ q: Mench.Query, pub: any, made: (what: string, make: () => Promise<any>) => Promise<any>, idsOf: (q: Mench.Query, handles: string[]) => Promise<Record<string, number>>, source: (site: any, tag: string, me: any) => Promise<{ id: number, hashtag: string, text: string } | null>,
       write: (site: any, me: any, body: { text: string, edit: string }, how: { only: any, first?: (run: Mench.Query) => Promise<string> }) => Promise<any>, again: (id: number) => Promise<any>,
-      runs: (me: any, intent: any) => Promise<boolean>, leads: (me: any, ids: number[]) => boolean, limited?: (id: number) => Promise<boolean>, opened: (rows: any[], me: any) => Promise<Set<string>>, models: () => Promise<Set<number>> }} x
+      runs: (me: any, intents: any[]) => Promise<Set<number>>, leads: (me: any, ids: number[]) => boolean, limited?: (id: number) => Promise<boolean>, opened: (rows: any[], me: any) => Promise<Set<string>>, models: () => Promise<Set<number>> }} x
       source: the words of an intent, for whoever may edit it; write: an edit, `only` the entities its line speaks of; again: how the intent stands now, for its reader;
-      runs: whether somebody runs an intent: one that names them as its admin, or a task of a space they run; leads: whether they run one of these entities; limited: whether an intent is open to some alone; opened: which of these limited intents a member reads by their own right; models: the AI models, by their numbers */
+      runs: which of these intents somebody runs, by their numbers: what names them as its admin, and a task of a space they run; leads: whether they run one of these entities; limited: whether an intent is open to some alone; opened: which of these limited intents a member reads by their own right; models: the AI models, by their numbers */
 module.exports = ({ q, pub, made, idsOf, source, write, again, runs, leads, limited = async () => false, opened, models }) => {
   const { Say, Refuse } = pub, PLACED = [INCLUDE, PIN];
   /** @returns {Promise<Fields>} */
@@ -110,8 +110,8 @@ module.exports = ({ q, pub, made, idsOf, source, write, again, runs, leads, limi
       @param {any} me @param {{ id: any, creator: any }[]} rows @param {(row: any) => any} words the words of one, as this reader is given them @returns {Promise<Set<string>>} */
   async function run(me, rows, words) {
     const out = new Set(); if (!me || me.viaKey || !rows.length) return out; const { todo } = await known();
-    await Promise.all(rows.filter(r => N(r.creator) !== me.id && (names(words(r), '_', me.id) || !!todo && names(words(r), '', todo) && leads(me, [...String(words(r)).matchAll(/@(\d+)/g)].map(m => N(m[1])))))
-      .map(async r => { if (await runs(me, r).catch(() => false)) out.add(String(r.id)); }));
+    const some = rows.filter(r => N(r.creator) !== me.id && (names(words(r), '_', me.id) || !!todo && names(words(r), '', todo) && leads(me, [...String(words(r)).matchAll(/@(\d+)/g)].map(m => N(m[1])))));
+    for (const id of some.length ? await runs(me, some).catch(() => new Set()) : []) out.add(String(id));
     return out;
   }
   /** Which of these intents their reader may change the fields of: what the Editor lets them change, but for what a connection keeps and what an AI model answered
@@ -144,7 +144,7 @@ module.exports = ({ q, pub, made, idsOf, source, write, again, runs, leads, limi
     if (!me || me.viaKey || (await models()).has(N(row.creator))) return false;
     const F = await known(); if (await kept(row.id, F)) return false; if (N(row.creator) === me.id) return true;
     if (F.loops && (await mench.links(q, { intent_in: row.id, entity_in: F.loops }, '1', '', 1)).length) return mayAll(me);      // (a loop does what it says with the rights of whoever wrote it)
-    return may(me, 'MayChangeIntents') && (!(await limited(N(row.id))) || (await opened([row], me)).has(String(row.id))) || runs(me, row).catch(() => false);
+    return may(me, 'MayChangeIntents') && (!(await limited(N(row.id))) || (await opened([row], me)).has(String(row.id))) || (await runs(me, [row]).catch(() => new Set())).has(N(row.id));
   }
 
   /** A line more in an intent, under everything it says: `;@NightCrew`, `#TheNextOne`, `@DueDate 2027-01-05`. It adds its link, and no other link of the intent moves.

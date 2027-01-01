@@ -3,7 +3,7 @@
 'use strict';
 const mench = require('../interactions');
 const born = require('../born'), entities = require('../entities'), listOrder = require('../listorder'), pub = require('../publish'), { ANSWERS } = require('../readers');
-const { PIN_ENTITY } = require('../ids');
+const { PIN_ENTITY } = require('../ids'), limits = require('../limits');
 const TREND = require('../numbers')({ hours: 'HoursThatMakeATrend', moving: 'WorthOfAnIntentOnTheMove' }), TWO_MINUTES = 120000;
 const Sx = require('../say');
 const { made } = require('../memory');
@@ -135,9 +135,8 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     const asked = String(arg('tab') || '').toLowerCase(), tab = (tabs.find(t => t.key === asked || t.handle.toLowerCase() === asked) || tabs[0] || { key: 'foryou' }).key;
     const REPLIES = ANSWERS;
     // an open intent that is not an answer, and not a step of its author's own sequence ($1 the limits, $2 the answer types)
-    const ALONE = `p.body IS NOT NULL AND ${OPEN.replace('$L', '$1')}
-      AND NOT EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_in = p.id AND r.intent_out IS NOT NULL AND r.entity_type = ANY($2))
-      AND NOT EXISTS (SELECT 1 FROM mench.active_links n JOIN mench.active_intents o ON o.id = n.intent_in WHERE n.intent_out = p.id AND n.entity_type = ${T.next} AND o.entity_creator = p.entity_creator AND o.id <> p.id)`;
+    const STANDS = `NOT EXISTS (SELECT 1 FROM mench.active_links r WHERE r.intent_in = p.id AND r.intent_out IS NOT NULL AND r.entity_type = ANY($2))
+      AND NOT EXISTS (SELECT 1 FROM mench.active_links n JOIN mench.active_intents o ON o.id = n.intent_in WHERE n.intent_out = p.id AND n.entity_type = ${T.next} AND o.entity_creator = p.entity_creator AND o.id <> p.id)`, ALONE = `p.body IS NOT NULL AND ${OPEN.replace('$L', '$1')} AND ${STANDS}`;
     const out = extra => ({ shape: 'intents', rows: [], tab, tabs, signed: !!me, ...extra });
     const hiddenFrom = await social.hidden(me);
     const follows = me ? (await mench.links(q, { entity_type: social.TYPE.follow, entity_out: me.id, alone: true }, 'entity_in')).map(r => N(r.entity_in)).filter(id => !hiddenFrom.has(id)) : [];
@@ -177,12 +176,15 @@ module.exports = ({ CARD, HOME, LIMITS, OPEN, T, TITLE, legend, present, q, soci
     }
 
     // every intent that may be shown, with what its score is made of. Reading them all takes a moment, so it is done
-    // apart from any reader: the first one waits for it, after that readers are given the list there is while it is read again
+    // apart from any reader: the first one waits for it, after that readers are given the list there is while it is read again.
+    // It is asked of all of them at once. Whom an intent is for is counted with it (`stats`: a link from an entity at it), and what it answers, follows or waits for is laid beside all of them. Asked of one after
+    // the other, from the newest back, it takes seconds, since most of the newest are guests' messages and what apps brought in, which are none of them for here
     const pool = await made('what the feed chooses from', async () => (await q(`SELECT p.id, p.entity_creator AS creator, p.stats, length(p.body) AS len,
         extract(epoch FROM (SELECT c.time FROM mench.interactions c WHERE c.id = p.id)) AS at,
         EXISTS (SELECT 1 FROM mench.active_links m JOIN mench.active_entities f ON f.id = m.entity_in WHERE m.intent_in = p.id AND m.entity_type = ${T.mention} AND m.entity_out IS NULL AND m.intent_out IS NULL AND f.cover ~ '^https://') AS media,
         EXISTS (SELECT 1 FROM mench.active_links m WHERE m.intent_in = p.id AND m.entity_type = ${T.mention} AND m.entity_in = ${T.startEntity} AND m.entity_out IS NULL AND m.intent_out IS NULL) AS starts
-      FROM mench.active_intents p WHERE ${ALONE} AND ${TELLS('p', '$3')} ORDER BY p.id DESC LIMIT 30000`, [LIMITS, REPLIES, await leftOut()])).map(r => {
+      FROM (SELECT p.id FROM mench.active_intents p WHERE p.body IS NOT NULL AND NOT (p.stats ?| $4::text[]) AND NOT EXISTS (SELECT 1 FROM mench.active_links x WHERE x.intent_in = p.id AND x.entity_type = ANY($1)) AND ${STANDS} AND ${TELLS('p', '$3')} OFFSET 0) s
+      JOIN mench.active_intents p ON p.id = s.id ORDER BY p.id DESC LIMIT 30000`, [limits.of({ by: 'intent' }), REPLIES, await leftOut(), limits.of({ by: 'entity' }).map(String)])).map(r => {
         const s = r.stats || {}, n = k => N(s[k] || 0), acts = 3 * n(T.agree) + 4 * n(T.save) + 2 * n(T.reply), views = n(T.seen) + n(T.start) + n(T.cont);
         // how much, and how often among those who saw it (steadied, so one like on one view does not win)
         let worth = Math.log1p(acts) + Math.log1p(views) / 5 + 2 * (acts + 1) / (views + 20);

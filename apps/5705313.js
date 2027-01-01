@@ -161,7 +161,9 @@ module.exports = ({ q, pool = null, born, HOME, INCLUDE, FOLLOW, ACTIVE, NOTIFY,
       else if (u && S$(u.version) !== id && r.value !== null) { const was = String(r.value).split('\n')[0].slice(1); r.value = ['@' + (called.get(id) || (code.numbers.has(id) && !code.words.has(was.toLowerCase()) ? u.handle : was)), u.cover || '', u.name || ''].join('\n'); }
       interactions.push(r);
     }
-    for (const r of intents.length ? await mench.interactions(q, { if: '(id = ANY(:intents::bigint[]) OR id IN (SELECT version FROM mench.active_intents WHERE id = ANY(:intents::bigint[])))', given: { intents } }, COLUMNS.join(', '), 'id') : []) {
+    // (which version each reads as is asked first: "this one or its version" in one question has every interaction there is read)
+    const asNow = intents.length ? (await mench.intents(q, { id: intents }, 'version')).map(r => S$(r.version)) : [];
+    for (const r of intents.length ? await mench.interactions(q, { id: [...new Set([...intents, ...asNow])] }, COLUMNS.join(', '), 'id') : []) {
       if (S$(r.id) !== S$(r.intent_in)) r.replaces = r.intent_in;
       interactions.push(r);
     }

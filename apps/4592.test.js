@@ -53,7 +53,7 @@ if (process.env.MENCH_TEST_PG) test('on a Mench: one line changes, by whoever wr
     const fields = make({ q, pub, made: (name, m) => m(), idsOf: born.idsOf, source: async (s, tag, me) => { const p = await read(s, tag); return p && (p.by === me.id || me.admin || await runs(me, p)) ? { id: p.id, hashtag: p.hashtag, text: p.text } : null; }, opened: async () => new Set(), models: async () => new Set([H.Model]),
       write: async (s, me, body, how) => { asked.push(me.id); return pub.writeOne(q, { site: s, me, text: body.text, edit: body.edit, only: how.only }); }, again: async id => ({ now: { text: (await words(id)).split('\n').slice(1).join('\n') } }),
       leads: (me, ids) => me.id === H.Model && ids.includes(H.Cy),      // (@Cy stands here for a space, and @Model for whoever runs it)
-      runs });
+      runs: async (me, some) => new Set((await Promise.all(some.map(async p => (await runs(me, p)) && N(p.id)))).filter(Boolean)) });
     const known = await fields.known(), says = h => { const f = known.of.get(H[h]); return f && [f.kind, f.unit || f.code || !!f.hour]; };
     assert.deepStrictEqual(['DueDate', 'Minutes', 'Price', 'Site', 'CanadianDollars', 'Required', 'Currency', 'ToDo', 'Ann'].map(says), [['date', true], ['decimal', 'min'], ['decimal', 'money'], ['url', false], ['one', 'CAD'], ['on', false], undefined, undefined, undefined]);
     assert.deepStrictEqual((await fields.options('currency')).options.map(o => [o.handle, o.says]), [['USDollars', 'USD'], ['CanadianDollars', 'CAD']]); assert.strictEqual(await fields.options('Required'), null);

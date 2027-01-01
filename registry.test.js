@@ -13,7 +13,7 @@ function world(held = {}, linked = [], fail = 0) {
   const w = { held: { ...held }, linked: linked.map(x => x.join(':')), left: [], wrote: [], locks: 0, undone: 0, next: 1000, fail };
   const answer = (sql, args = []) => {
     if (w.fail > 0) { w.fail--; throw Object.assign(new Error('Connection terminated unexpectedly'), { code: '57P01' }); }
-    if (/^SELECT DISTINCT lower/.test(sql)) return args[0].map(h => h.slice(1)).filter(h => w.held[h]).map(handle => ({ handle }));
+    if (/^SELECT DISTINCT substr\(n\.line, 2\) AS handle/.test(sql)) return args[0].map(h => h.slice(1)).filter(h => w.held[h]).map(handle => ({ handle }));
     if (/^SELECT c\.entity_in \|\| ':'/.test(sql)) return [...w.linked.map(k => ({ k, last: 900, live: true })), ...w.left].filter(r => args[1].map(String).includes(r.k.split(':')[0]) && args[2].map(String).includes(r.k.split(':')[1]));
     if (/advisory/.test(sql)) { w.locks++; return []; }
     if (/^SELECT entity_creator AS creator FROM mench\.active_entities/.test(sql)) return args[0] === MENCH ? [{ creator: OWNER }] : [];      // (the owner: who wrote the entity of the home site)
@@ -46,7 +46,7 @@ test('a handle Mench ever held, and a placement it ever held, are not written ag
   assert.deepStrictEqual(n, { entities: 1, links: 1, changes: 0 }); assert.strictEqual(w.wrote[1][3], 60);
 });
 test('a handle that another entity goes by is not written, and that is said', async () => {
-  const w = world({ menus: 50, oldentry: 51 }), was = w.pool.query, said = [], query = async (sql, args) => /^SELECT DISTINCT lower/.test(sql) ? { rows: [...(await was(sql, args)).rows, { handle: 'newlist' }] } : was(sql, args); w.pool.query = query; w.pool.connect = async () => ({ query, release() {} });
+  const w = world({ menus: 50, oldentry: 51 }), was = w.pool.query, said = [], query = async (sql, args) => /^SELECT DISTINCT substr\(n\.line, 2\) AS handle/.test(sql) ? { rows: [...(await was(sql, args)).rows, { handle: 'newlist' }] } : was(sql, args); w.pool.query = query; w.pool.connect = async () => ({ query, release() {} });
   await registry.write(w.pool, { domain: 7, entities: [want.entities[0]], log: m => said.push(m) }); assert.deepStrictEqual([w.wrote.length, said.length], [0, 1]); assert.match(said[0], /@NewList was not written: another entity goes by that handle/);
 });
 test('a parent Mench does not hold is said, and the rest is written', async () => {
@@ -119,7 +119,7 @@ test('a database that is away is waited for; any other trouble takes everything 
 });
 test('a text said again is asked for among the entities that are there, and what is said no more leaves a hundred at a time, all of it or none', async () => {
   const w = world({ menus: 50, oldentry: 51 }), asked = []; const query = w.pool.query; w.pool.query = async (sql, args) => { asked.push(sql); return query(sql, args); };
-  await registry.write(w.pool, { domain: 7, ...want, again: true }); assert.ok(asked.some(x => /^SELECT DISTINCT lower/.test(x) && /JOIN mench\.active_entities u ON u\.id = c\.entity_in/.test(x)), 'a handle whose entity is gone counts as held');
+  await registry.write(w.pool, { domain: 7, ...want, again: true }); assert.ok(asked.some(x => /^SELECT DISTINCT substr\(n\.line, 2\) AS handle/.test(x) && /JOIN mench\.active_entities u ON u\.id = c\.entity_in/.test(x)), 'a handle whose entity is gone counts as held');
   const turns = [[{ version: 9, links: [7, 8] }, { version: 12, links: [11] }], []], wrote = [], which = { domain: 7, creator: 7, named: '^Say', root: 50, keep: [3] };
   const go = refuse => { let turn = 0; const run = async (sql, args) => { if (/^WITH lists/.test(sql)) return { rows: turns[turn] || [] }; const gone = [], rows = writes(sql, args, c => { if (refuse) throw new Error('refused'); return gone.push(c.replaces); }); if (rows) { wrote.push(gone); turn++; } if (sql === 'ROLLBACK') wrote.push('back'); return { rows: rows || [] }; };
     return registry.leave({ query: run, connect: async () => ({ query: run, release() {} }) }, which); };
