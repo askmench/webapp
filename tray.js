@@ -45,13 +45,8 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    // QR Codes (apps/11542291.js): what the page of a home shows, a new code for one, and whom its addresses are open to
-    { handle: 'HomeCodeShows', name: 'What the Page of a Home Shows', cover: 'far fa-list-ul', under: [['ListingsMenus']], named: 'HomeCodes', bio: 'The fields of a {listing} that whoever scanned the code on its wall reads, in this order. What stands beside one on its link is what it is called there; of several that are called the same, the first that says something is read. The code hangs there for everybody who was ever in, so a sentence that says how somebody gets in is left out, and so is a field that only some {guests} may be told.' },
-    { handle: 'HomeCodeMadeAnew', name: 'New QR Code of a Home', cover: 'far fa-qrcode', under: [['WhatLinksSay', 71]], named: 'HomeCodes', bio: 'Said of a home by whoever runs its {space}: a new code was made for its wall, and the one before opens nothing any more. The value is the mark of the new one. The address it leads to is kept nowhere.' },
-    { handle: 'DaysATaskStandsOnTheWall', name: 'Days a Late {Task} Is Shown by a QR Code', cover: 'far fa-qrcode', under: [['HospitalityLimits', 87, '7']], bio: 'Whoever works in a home and scans its code sees what is to be done there today, and what was due up to this many days before.' },
-    { handle: 'MaySeeHomeCodes', name: 'See the codes of the homes', cover: 'far fa-qrcode', under: [['OpenToPeople', 91]], named: 'HomeCodes', bio: 'The code of every home they look after, to be printed.' },
-    { handle: 'MayDoHomeCodes', name: 'Scan the code of a home', cover: 'far fa-qrcode', under: [['OpenToEveryone', 28]], named: 'HomeCodes', bio: 'It opens the page of that home by the address in its code, with no account.' },
-    { handle: 'MayDoHomeCodesSet', name: 'Make a new code for a home', cover: 'far fa-qrcode', under: [['OpenToPeople', 92]], named: 'HomeCodes', bio: 'The code that hangs there stops working. Only for whoever runs the {space} of that home.' },
+    // who has how much to do: an app that is being built (its files are named by the number it gets here)
+    { handle: 'Workload', name: 'Workload', cover: 'far fa-bars-progress', bio: 'Who has how much to do. One line for each person says what is late, what is open and what is planned on each day of the week, and which days they are off. A cleaning that is due on a day off goes to the next person.' },
     // the left menu is pressed through every night in Safari on an iPhone (tools/iphone.js)
     { handle: 'DaysWithoutAnIPhone', name: 'Days Without an iPhone', cover: 'far fa-calendar-xmark', under: [['ServerLimits', 40, '7']], bio: 'How many days the {left menu} may go untried on an iPhone before {Test Cases} calls it a failure.' },
     // at which widths of a window the left menu changes its form, and how far any size may go (apps/3898679.sizes.js)
@@ -166,9 +161,6 @@ module.exports = {
     { handle: 'IconBan', name: 'Take out of use', cover: 'far fa-ban', under: [['Interface']], bio: 'An icon of the site: its cover is the picture drawn.' }
   ],
   /** @type {any[][]} */ links: [
-    // QR Codes, a tab of Listings; and what the page of a home shows, each as a guest reads it
-    ['apps', 'HomeCodes'], ['ListingsTabs', 'HomeCodes', 12], ['TabsThatStandAlone', 'HomeCodes'], ['AppsThatKeepThemselvesCurrent', 'HomeCodes'], ['AppsWithoutANumber', 'HomeCodes'], ['AppsProperties', 'HomeCodes', 22],
-    ['HomeCodeShows', 'PMSCheckOutTime', 1, 'Check-out'], ['HomeCodeShows', 'CustomFieldInstructionsCheckout', 2, 'Before you leave'], ['HomeCodeShows', 'CustomFieldWifiAdditionalInformation', 3, 'Wi-Fi'], ['HomeCodeShows', 'CustomFieldLaundryInformation', 4, 'Laundry'], ['HomeCodeShows', 'CustomFieldPoolInformation', 5, 'Pool'], ['HomeCodeShows', 'CustomFieldGymInformation', 6, 'Gym'], ['HomeCodeShows', 'PMSGettingAround', 7], ['HomeCodeShows', 'CustomFieldInstructionsHouseRules', 8, 'House rules'], ['HomeCodeShows', 'PMSHouseRules', 9, 'House rules'],
     // which apps have a list for a widget, and the ones everybody finds among the widgets of the Left Menu Editor, each off until it is turned on
     ['AppWidgetReads', 'Reservations', 1, 'reservations/next'], ['AppWidgetReads', 'Channels', 2, 'channels/newest'], ['AppWidgetReads', 'Messages', 3, 'inbox/waiting'], ['AppWidgetReads', 'Workspaces', 4, 'spaces'], ['AppWidgetReads', 'Goals', 5, 'goals'],
     ['AppWidgetReads', 'Loops', 6, 'loops'], ['AppWidgetReads', 'Drive', 7, 'drive'], ['AppWidgetReads', 'feed', 8, 'timeline'], ['AppWidgetReads', 'Expenses', 9, 'expenses'], ['AppWidgetReads', 'CustomAgents', 10, 'customagents'], ['AppWidgetReads', 'Domains', 11, 'domains'],
@@ -465,9 +457,6 @@ home: only the home whose name holds these words` },
         'Whoever made or runs the {entity} can put its lists in another order, with Customize Menu among the three dots.', '', 'Decided by Shervin, 28 and 31 December 2026.'].join('\n') }
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
-    // QR Codes (apps/11542291.js): what it does, for About
-    { key: 'HangACodeInEveryHome', after: 'SeeWhatEachAppDoes', refs: ['HomeCodes', 'Listings'], title: 'Hang a QR code in every home, for whoever works there and whoever stays',
-      words: "Every home has a code of its own. Print it, cut it out and hang it on the wall.\n\n- Whoever works there scans it and sees the {tasks} of the day in that home. A press opens one, or says what is broken, what runs short or what was paid for.\n- {A guest} scans it with no account. They send a photo of what is not right, and it is {a task} for whoever takes care of the home.\n- They also read what the home says of itself: when to leave, what to do before, the rules of the house. Which fields those are is a list on {Mench}, @HomeCodeShows.\n- The code never tells how somebody gets in, nor who stays there.\n- Where a code was lost or copied, make a new one: the one before opens nothing from then on." },
     // what a city says of an address, each as it is asked (docs/connector.md)
     { key: 'SeeWhatVancouverSaysOfABuilding', by: '', title: 'See what Vancouver says of a building before you rent a home in it', refs: ['PMSImporter'],
       words: `The city keeps these lists for everyone. They say what a building is, who rents homes out in it, and what its owner was told to put right. Whoever offers short stays is listed by neighborhood alone, so this says nothing of who else does so in a building.
