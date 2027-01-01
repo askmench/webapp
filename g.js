@@ -1,0 +1,2 @@
+// What a city's own site says of short-term rentals, from the page a browser stands on: look.js, and no longer than thirteen seconds
+(async (cap = 1200, mode = 'g') => { const L = eval(await (await fetch('https://raw.githubusercontent.com/askmench/webapp/genie-law-rows/look.js')).text()); return Promise.race([L(cap, mode), new Promise(r => setTimeout(() => r('SLOW ' + location.host), 13000))]); })

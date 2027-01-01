@@ -351,3 +351,108 @@ ME/BarHarbor|lic-local|Bar Harbor Code, ch. 174||Every year, after an inspection
 UT/ParkCity|lic-local|Municipal Code of Park City, ch. 4-5||For stays of less than 30 days, and only where the zoning map allows them. Cars of guests may not stand in the way on the street.|2026-12-31
 WI/Milwaukee|lic-local|Wis. Admin. Code ch. ATCP 72||It is the state’s licence for a tourist rooming house, which the city gives out for stays of less than a month, after it inspected the home.|2026-12-31
 AB/Edmonton|lic-local|Business Licence Bylaw||One for each home, whether the host lives there or not. Four or more rooms let apart in one building need a development permit and a building permit too.|2026-12-31
+BC/Saanich|city-ban|Zoning Bylaw 8200, s. 2||Neither a whole home nor a suite or a room in it may be let for less than 30 days in a row. A bed and breakfast in the home its host lives in is allowed, as section 5.5 says. The council has asked for a by-law that would allow 120 nights a year.|2026-12-31
+BC/Saanich|ctax-cap|PST Act, s. 123|2%||2026-12-31|https://municipal-regional-district-tax-map.apps.gov.bc.ca/
+BC/Revelstoke|lic-local|Business Licensing Bylaw||For stays of less than 30 days, renewed every year. The zoning of the home has to name short-term rental. With the application go a floor plan, a parking plan, a plan of the ways out in a fire and a good neighbour agreement.|2026-12-31
+BC/Revelstoke|home-no|Short-Term Rental Accommodations Act, S.B.C. 2023, c. 32, s. 14||!Look at the zoning in Revelstoke: the province does not ask that you live in the home~The rule of the province that it be the home the host lives in does not hold here. The city’s own zoning says where a home may be let, and asks for proof of a principal residence in some zones.|2026-12-31|https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement
+BC/Revelstoke|ctax-cap|PST Act, s. 123|3%||2026-12-31|https://municipal-regional-district-tax-map.apps.gov.bc.ca/
+BC/Fernie|lic-local|Business Licencing and Regulation Bylaw No. 2028, s. 12||For stays of less than 30 days.|2026-12-31
+BC/Fernie|home-some|Zoning Bylaw No. 1750||A house, a flat or rooms the host lives in, or any home in the condominium hotels of the zones C-1, C-HWY, CD-2 and R3R. Secondary suites, garage and garden suites and second homes may not be let.|2026-12-31
+BC/Fernie|ctax-cap|PST Act, s. 123|3%||2026-12-31|https://municipal-regional-district-tax-map.apps.gov.bc.ca/
+BC/Nelson|lic-local|Business Licence Bylaw||For stays of up to 31 days. In residential zones there are three short-term rentals to a block at the most, and a licence does not pass on when the home is sold. Without one, or in the wrong zone, it may cost $500 a day.|2026-12-31
+BC/Nelson|home-yes|Short-Term Rental Accommodations Act, S.B.C. 2023, c. 32, s. 14||The home the host lives in, and one suite or small house on the same land. That is the rule of the province, which holds here.|2026-12-31|https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement
+BC/Nelson|ctax-cap|PST Act, s. 123|2%||2026-12-31|https://municipal-regional-district-tax-map.apps.gov.bc.ca/
+BC/Rossland|lic-local|Business Licensing Bylaw||Whether the rental is residential or commercial. Without one it may cost up to $500 a day.|2026-12-31
+BC/Rossland|home-some|Zoning Bylaw||In a residential zone somebody lives in the house on the lot, and there is no secondary suite beside the rental. In the zones of Red Mountain and in commercial zones any home may be let, as a commercial rental.|2026-12-31
+BC/Rossland|num-host|Business Licensing Bylaw||In every advertisement.|2026-12-31
+BC/Rossland|ctax-cap|PST Act, s. 123|3%||2026-12-31|https://municipal-regional-district-tax-map.apps.gov.bc.ca/
+BC/Osoyoos|lic-local|Business Licence Bylaw||Before the home is let or advertised. The application costs $750, and one short-term rental or bed and breakfast is allowed to a property, in the zones RS1, AG and the resort buildings of CT4.|2026-12-31
+BC/Osoyoos|home-yes|Short-Term Rental Accommodations Act, S.B.C. 2023, c. 32, s. 14||The home the host lives in, and one suite or small house on the same land. The town chose to have this rule of the province hold here.|2026-12-31
+BC/Osoyoos|num-host|Business Licence Bylaw||The number of the town’s licence, beside that of the province’s registry.|2026-12-31
+BC/Osoyoos|ctax-cap|PST Act, s. 123|3%||2026-12-31|https://municipal-regional-district-tax-map.apps.gov.bc.ca/
+BC/Golden|lic-local|Business Licence Bylaw||There is one for a bed and breakfast, one for a rental in a residential zone and one for a rental in a commercial zone.|2026-12-31
+BC/Golden|home-some|Zoning Bylaw||In a residential zone somebody has to live for good in another home in the same building, or in the home itself for a bed and breakfast. The zones are R1, R1S, R1D, R2, R2A, R5 and C5.|2026-12-31
+BC/Golden|ctax-cap|PST Act, s. 123|3%||2026-12-31|https://municipal-regional-district-tax-map.apps.gov.bc.ca/
+BC/Courtenay|lic-local|Business Licence Bylaw||For stays of less than 90 days in a row. One more parking space is asked for where rooms in the home itself are let.|2026-12-31
+BC/Courtenay|home-yes|Zoning Bylaw||The owner lives on the property. The home itself, its suite or a small house beside it may be let, and only the owner may do it.|2026-12-31
+BC/Courtenay|ctax-cap|PST Act, s. 123|3%||2026-12-31|https://municipal-regional-district-tax-map.apps.gov.bc.ca/
+BC/Summerland|lic-local|Business Licence Bylaw||For stays of less than 90 days in a row, and before the home is advertised.|2026-12-31
+BC/Summerland|home-yes|Zoning Bylaw, s. 7.2||Whoever lets the home lives on the property. The zones are RU1, RU2, RU3, RMD, CR1, A1 and A2.|2026-12-31
+BC/Summerland|ctax-cap|PST Act, s. 123|3%||2026-12-31|https://municipal-regional-district-tax-map.apps.gov.bc.ca/
+BC/Kimberley|lic-local|Short-Term Rental Bylaw||It costs $300 a year for each home, and only its owner can have it. Whoever manages one for an owner needs a manager’s licence, at $75 a year.|2026-12-31
+BC/Kimberley|home-no|Short-Term Rental Accommodations Act, S.B.C. 2023, c. 32, s. 14||!Look at the zoning in Kimberley: the province does not ask that you live in the home~The rule of the province that it be the home the host lives in does not hold here. The city lists the zones in which a home may be let.|2026-12-31|https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement
+BC/Kimberley|ctax-cap|PST Act, s. 123|2%||2026-12-31|https://municipal-regional-district-tax-map.apps.gov.bc.ca/
+BC/SunPeaks|lic-local|Business Licensing and Regulation Bylaw No. 0203||For every stay of less than 90 days, and before the home is advertised. No listing may offer more guests than were approved, or a stay after a temporary use permit ends.|2026-12-31
+BC/SunPeaks|home-no|Short-Term Rental Accommodations Act, S.B.C. 2023, c. 32, s. 14||!Let any home in Sun Peaks whose zoning allows it: the province does not ask that you live in it~The rule of the province that it be the home the host lives in does not hold in this resort.|2026-12-31|https://www2.gov.bc.ca/gov/content/housing-tenancy/short-term-rentals/principal-residence-requirement
+BC/SunPeaks|ctax-cap|PST Act, s. 123|3%||2026-12-31|https://municipal-regional-district-tax-map.apps.gov.bc.ca/
+BC/SunPeaks|other-rule|Short Term Rental Policy 0039||Name somebody on the mountain who answers day and night for a rental in Sun Peaks~The municipality approves that contact. Whoever does it as a business needs a property manager’s licence.|2026-12-31
+BC/Sechelt|lic-local|Business Licence Bylaw No. 520||It costs $500 a year for the home the host lives in. A strata home needs the word of its council.|2026-12-31
+BC/Sechelt|home-yes|Zoning Bylaw||The home the host lives in, or a suite on the same property. A second home with nobody in it may not be let.|2026-12-31
+BC/Gibsons|lic-local|Business Licence Bylaw||It costs $200 a year for the home the host lives in, and $2,000 for any other.|2026-12-31
+BC/Gibsons|home-some|Zoning Bylaw||Of homes their hosts do not live in the town licenses 35 at the most, outside the zone CM-1 in Lower Gibsons. In that zone any home may be let, and none of them is counted.|2026-12-31
+BC/NewWestminster|city-ban|Business Licence Bylaw||!Do not rent for short stays in New Westminster without the city’s bed and breakfast licence~The city allows no other short-term rental. A bed and breakfast is in the home its host lives in, and is registered with the province as well.|2026-12-31
+BC/NewWestminster|ctax-cap|PST Act, s. 123|3%||2026-12-31|https://municipal-regional-district-tax-map.apps.gov.bc.ca/
+BC/WestKelowna|lic-local|Business Licence Bylaw||For stays of less than 30 days. It costs $250 to apply and $500 a year. With the application go a parking plan, a fire safety plan and a good neighbour agreement.|2026-12-31
+BC/WestKelowna|home-yes|Zoning Bylaw||A part of the home the host lives in: its suite or carriage house where there are two homes on the lot, or rooms in it as a bed and breakfast where there is one.|2026-12-31
+BC/Abbotsford|home-yes|Short-Term Rental Accommodations Act, S.B.C. 2023, c. 32, s. 14||The home the host lives in, and one suite or small house on the same land. That is the rule of the province, which holds here. The city’s own zoning may allow less.|2026-12-31
+BC/Abbotsford|ctax-cap|PST Act, s. 123|3%||2026-12-31|https://municipal-regional-district-tax-map.apps.gov.bc.ca/
+BC/Chilliwack|home-yes|Short-Term Rental Accommodations Act, S.B.C. 2023, c. 32, s. 14||The home the host lives in, and one suite or small house on the same land. That is the rule of the province, which holds here. The city’s own zoning may allow less.|2026-12-31
+BC/Chilliwack|ctax-cap|PST Act, s. 123|3%||2026-12-31|https://municipal-regional-district-tax-map.apps.gov.bc.ca/
+BC/CampbellRiver|home-yes|Short-Term Rental Accommodations Act, S.B.C. 2023, c. 32, s. 14||The home the host lives in, and one suite or small house on the same land. That is the rule of the province, which holds here. The city’s own zoning may allow less.|2026-12-31
+BC/CampbellRiver|ctax-cap|PST Act, s. 123|3%||2026-12-31|https://municipal-regional-district-tax-map.apps.gov.bc.ca/
+BC/Langford|home-yes|Short-Term Rental Accommodations Act, S.B.C. 2023, c. 32, s. 14||The home the host lives in, and one suite or small house on the same land. That is the rule of the province, which holds here. The city’s own zoning may allow less.|2026-12-31
+BC/Langford|ctax-cap|PST Act, s. 123|2%||2026-12-31|https://municipal-regional-district-tax-map.apps.gov.bc.ca/
+BC/PrinceGeorge|home-yes|Short-Term Rental Accommodations Act, S.B.C. 2023, c. 32, s. 14||The home the host lives in, and one suite or small house on the same land. That is the rule of the province, which holds here. The city’s own zoning may allow less.|2026-12-31
+BC/PrinceGeorge|ctax-cap|PST Act, s. 123|3%||2026-12-31|https://municipal-regional-district-tax-map.apps.gov.bc.ca/
+BC/Parksville|home-yes|Short-Term Rental Accommodations Act, S.B.C. 2023, c. 32, s. 14||The home the host lives in, and one suite or small house on the same land. That is the rule of the province, which holds here. The city’s own zoning may allow less.|2026-12-31
+BC/Parksville|ctax-cap|PST Act, s. 123|2%||2026-12-31|https://municipal-regional-district-tax-map.apps.gov.bc.ca/
+BC/QualicumBeach|home-yes|Short-Term Rental Accommodations Act, S.B.C. 2023, c. 32, s. 14||The home the host lives in, and one suite or small house on the same land. That is the rule of the province, which holds here. The city’s own zoning may allow less.|2026-12-31
+BC/QualicumBeach|ctax-cap|PST Act, s. 123|2%||2026-12-31|https://municipal-regional-district-tax-map.apps.gov.bc.ca/
+BC/SalmonArm|home-yes|Short-Term Rental Accommodations Act, S.B.C. 2023, c. 32, s. 14||The home the host lives in, and one suite or small house on the same land. That is the rule of the province, which holds here. The city’s own zoning may allow less.|2026-12-31
+BC/SalmonArm|ctax-cap|PST Act, s. 123|2%||2026-12-31|https://municipal-regional-district-tax-map.apps.gov.bc.ca/
+BC/Ucluelet|home-no|Short-Term Rental Accommodations Act, S.B.C. 2023, c. 32, s. 14||!Look at the zoning in Ucluelet: the province does not ask that you live in the home~The rule of the province that it be the home the host lives in does not hold here. What the district’s own zoning and licences ask still has to be kept.|2026-12-31
+BC/Ucluelet|ctax-cap|PST Act, s. 123|3%||2026-12-31|https://municipal-regional-district-tax-map.apps.gov.bc.ca/
+BC/Invermere|home-no|Short-Term Rental Accommodations Act, S.B.C. 2023, c. 32, s. 14||!Look at the zoning in Invermere: the province does not ask that you live in the home~The rule of the province that it be the home the host lives in does not hold here. What the district’s own zoning and licences ask still has to be kept.|2026-12-31
+BC/Invermere|ctax-cap|PST Act, s. 123|3%||2026-12-31|https://municipal-regional-district-tax-map.apps.gov.bc.ca/
+CA/Carlsbad|lic-local|CMC c. 5.60||For stays of less than 30 days in a row. It costs $231 a year. Three citations within 24 months end it.|2026-12-31
+CA/Carlsbad|ctax-cap|CMC c. 3.12|10%|A charge of 2% for the tourism district comes on top.|2026-12-31
+CA/Carlsbad|other-rule|CMC § 5.60.080||Have somebody answer complaints about a rental in Carlsbad within 45 minutes, day and night~It is the owner or a person the owner names, and the number is given to the city.|2026-12-31
+CA/Encinitas|lic-local|EMC c. 9.38||Rentals in which the host does not live are limited to 2.5% of the homes in the city and 4% west of Interstate 5, and stand 200 feet apart.|2026-12-31
+CA/Encinitas|num-host|EMC c. 9.38||Beside it stand the bedrooms, the most guests and the cars the permit allows.|2026-12-31
+CA/Encinitas|ctax-yes|EMC c. 3.12|||2026-12-31
+CA/Encinitas|other-rule|EMC c. 30.50||Let a home you do not live in for at least two nights in Encinitas~A complaint about a stay is settled within one hour. The permit, with a number that is answered day and night, hangs where it can be seen.|2026-12-31|https://www.encinitasca.gov/i-want-to/inquire-about/short-term-rental
+CA/DanaPoint|lic-local|Short-Term Rental Ordinance||There are 115 permits at the most in the coastal zone and 115 outside it, of which 60 at the most are for homes the host does not live in. The application shows that no owners’ association forbids the rental.|2026-12-31
+CA/Truckee|lic-local|Town Code c. 5.02||For stays of up to 30 nights, before the home is let or advertised. The number of certificates is limited and there is a waiting list. Without one the first fine is $500. Manufactured and mobile homes may not be let.|2026-12-31
+CA/Truckee|ctax-yes|Town Code c. 3.24||It is paid every quarter, at least $500 a year, with a charge for the tourism district.|2026-12-31
+CA/PalmDesert|lic-local|PDMC c. 5.10||For stays of less than 27 days in a row, before the home is let or advertised. It costs $29. Without one every day it is let or advertised costs $5,000.|2026-12-31
+CA/PalmDesert|ctax-yes|PDMC § 5.10.090||The host sends in a return every month, also for one without a guest. Airbnb pays the tax on what is booked there. On any other booking the host does.|2026-12-31
+CA/CathedralCity|lic-local|CCMC c. 5.96||For stays of up to 30 days, renewed every year. New permits go only to homes that belong to an owners’ association in the Resort Residential zone.|2026-12-31
+CA/CathedralCity|ctax-cap|CCMC § 3.24.030|12%|For stays of up to 29 nights. A return is filed every month.|2026-12-31|https://www.cathedralcity.gov/departments/financial-services-department/transient-occupancy-tax
+CA/Napa|lic-local|NMC § 17.52.515||For stays of less than 31 days. The city gives out 41 permits for whole homes and 60 for homes their hosts live in. All 41 are taken, and applications are open only at the times the city announces.|2026-12-31
+CA/Napa|ctax-yes|NMC c. 3.20|||2026-12-31|https://www.cityofnapa.org/156/Transient-Occupancy-Tax
+CA/SantaCruz|lic-local|Short-Term Rental Ordinance||With a certificate for the lodging tax. There are 250 for homes their owners live in.|2026-12-31
+CA/SantaCruz|home-yes|Short-Term Rental Ordinance||No new permit is given for a home its owner does not live in, or for a small home beside the main one. Those that had one may go on.|2026-12-31
+CA/PismoBeach|lic-local|Ordinance O-2023-006||Since 7 November 2023 no new licence is given for a short-term rental in a residential zone. A vacation rental in the zones C-1, RR and R-4 downtown can still have a permit, at $820.30. Each needs a business licence too.|2026-12-31
+CA/PismoBeach|ctax-yes|PBMC|||2026-12-31
+CA/MammothLakes|lic-local|Zoning and Transient Occupancy Tax Ordinances||A business tax certificate and a certificate for the lodging tax, both before the first guest. Home by home the town’s own map says where a rental is allowed.|2026-12-31
+CA/MammothLakes|city-ban|Measure Z||!Do not let a single-family home for short stays in Mammoth Lakes~Voters closed the zones RSF, RR and RMF-1 to them. Rentals are allowed in the commercial, resort and specific plan zones and in Residential Multi-Family 2.|2026-12-31|https://www.townofmammothlakes.ca.gov/503/Single-Family-Residential-Transient-Rent
+CA/MammothLakes|ctax-yes|Transient Occupancy Tax Ordinance|||2026-12-31
+CA/LagunaBeach|lic-local|LBMC c. 5.84 and 25.23||Beside it a business licence, a use permit and a registration for the lodging tax. It lasts up to three years. Everybody within 200 feet is told 30 days before the first one is given.|2026-12-31
+CA/LagunaBeach|num-both|LBMC c. 5.84||Airbnb, Vrbo, Booking.com and the like show the number of the city’s licence on each listing.|2026-12-31
+CA/LagunaBeach|ctax-cap|LBMC c. 5.05|12%||2026-12-31
+CA/LagunaBeach|other-rule|LBMC c. 25.23||Turn no more than a fifth of a building into short-term rentals in Laguna Beach~That holds for a property with more than five homes on it.|2026-12-31
+CA/Monterey|city-ban|MCC § 22-19.5||A home may not be let for less than 30 days, and not be advertised for it either. Each advertisement may bring a citation.|2026-12-31
+CA/PacificGrove|lic-local|PGMC c. 7.40 and 23.64||For stays of up to 30 days: a short-term rental licence, or a home sharing licence for a room in the home the host lives in. Hosting without one costs at least 60% of what it brought in.|2026-12-31
+CA/PacificGrove|ctax-cap|PGMC|12%||2026-12-31
+CA/SantaRosa|lic-local|Zoning Code § 20-48.040||With a registration for the lodging tax and for the tourism district.|2026-12-31
+CA/SantaRosa|home-yes|Zoning Code § 20-48.040||No new permit is given for a home in which the host does not sleep during the stay. Those that had one go on, and there are fewer of them each time one is sold or taken away.|2026-12-31
+CA/SantaRosa|ctax-cap|SRCC c. 3-28|11%|A charge for the tourism district comes on top.|2026-12-31|https://www.srcity.org/211/Transient-Occupancy-Tax
+CA/SonomaCounty|lic-local|Sonoma County Code c. 26 and 4||A permit under the zoning and a vacation rental licence, for a whole home let for up to 30 days, outside the cities. A room in the home the host lives in is a hosted rental, with a permit of its own.|2026-12-31
+CA/SonomaCounty|ctax-yes|Sonoma County Code c. 12||The county gives each host a number for it.|2026-12-31
+CA/Ventura|lic-local|SBMC c. 6.455||For stays of less than 30 days, a homestay in part of the home the host lives in included. It is renewed only where at least $1,000 of lodging tax was paid in the year.|2026-12-31
+CA/Ventura|ctax-cap|SBMC c. 4.115|10%||2026-12-31
+CA/PlacerCounty|lic-local|Placer County Code § 9.42||For stays of up to 30 days, with a certificate for the lodging tax. It is renewed every year, and a permit is needed before the home is advertised.|2026-12-31
+CA/PlacerCounty|ctax-yes|Placer County Code c. 4|||2026-12-31
+CA/MountainView|lic-local|MVCC c. 44||The host registers with the city and pays a fee.|2026-12-31
+CA/MountainView|ctax-cap|MVCC c. 33|10%|Paid every quarter.|2026-12-31
+CA/MountainView|other-rule|MVCC c. 44||Let a home you are away from for 60 days a year at the most in Mountain View, to ten people at a time~The 60 days count for stays during which the host is not on the property.|2026-12-31
