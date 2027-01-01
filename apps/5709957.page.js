@@ -255,12 +255,14 @@
     const items = rows.flatMap(z => z.items.map(it => ({ x: z.x, it }))), total = items.length, fresh = items.filter(z => !z.it.task).length, x1 = h && rows[0] ? rows[0].x : null;
     const title = h ? Tx('SayNeedAttention5vfd', "{}: {} need attention", x1 ? x1.t : '', n(total)) : name ? (rows.length === 1 ? Tx('Say1ListingNeedsAttention9qvq', "{}: 1 {listing} needs attention", chName(name)) : Tx('SayListingsNeedAttention6vx2', "{}: {} {listings} need attention", chName(name), n(rows.length)))
       : Tx('SayListingsNeedAttentionOnChannelsInAll3566', "{} {listings} need attention, on {} {channels} in all", n(rows.length), n(total));
+    // how a home gets there, where Mench says it of that channel (5709957.how.js): once at the top where the window is about one channel, and else beside each
+    const how = (c, cls) => { const tag = (r.how || {})[chOf(c).id]; return tag ? '<a class="at' + (cls || '') + '" href="/' + esc(tag) + '">' + Hx('SayHowAHomeGetsOn713r', "How a home gets on {}", esc(chName(c))) + '</a>' : ''; };
     const dot = k => '<span class="chg-c ' + (k === 'missing' ? 'none miss' : k) + '">' + (k === 'missing' ? '<span>–</span>' : '<i class="chdot"></i>') + '</span>';
     const d = document.createElement('dialog'); d.className = 'sheet chneeddlg'; d.setAttribute('aria-label', title);
-    d.innerHTML = '<p class="q">' + esc(title) + '</p>'
+    d.innerHTML = '<p class="q">' + esc(title) + '</p>' + (name && how(name) ? '<p>' + how(name) + '</p>' : '')
       + (total - fresh ? '<p class="dim">' + (total - fresh === 1 ? Hx('Say1OfThemHasATaskOpenAlready3m5d', "1 of them has {a task} open already.") : Hx('SayOfThemHaveATaskOpenAlready4mxu', "{} of them have {a task} open already.", n(total - fresh))) + '</p>' : '')
       + '<ul class="chneedl">' + rows.map(({ x, items }) => '<li><a class="chneedt" href="/@' + esc(x.h) + '" data-pfone="' + esc(x.h) + '">' + esc(x.t) + '</a>' + (x.where || x.room ? '<small class="dim">' + esc([x.where, x.room].filter(Boolean).join(' · ')) + '</small>' : '')
-        + '<ul>' + items.map(it => '<li>' + dot(it.kind) + '<span><b>' + esc(chName(it.name)) + '</b> ' + esc(it.said) + (it.page ? ' · <a class="at" href="' + esc(it.page) + '" target="_blank" rel="noopener">' + Hx('SayItsPage6rk1', "its page") + '</a>' : '')
+        + '<ul>' + items.map(it => '<li>' + dot(it.kind) + '<span><b>' + esc(chName(it.name)) + '</b> ' + esc(it.said) + (it.page ? ' · <a class="at" href="' + esc(it.page) + '" target="_blank" rel="noopener">' + Hx('SayItsPage6rk1', "its page") + '</a>' : '') + (!name && it.kind !== 'attention' && how(it.name) ? ' · ' + how(it.name) : '')
           + (it.task ? ' · <a class="at chtaskl" href="/' + esc(it.task) + '">' + icon('check') + ' #' + esc(it.task) + '</a>' : '')
           // its page address, given here where the PMS gives none
           + (it.nopage && r.can ? '<form class="chpage" data-chpage="' + esc(x.h) + '" data-chname="' + esc(it.name) + '"><input class="field" type="url" name="url" aria-label="' + esc(Tx('SayItsPageAddressOn1j13', "Its page address on {}", chName(it.name))) + '" required><button type="submit" class="btn small">' + Hx('SaySave', "Save") + '</button></form>' : '')

@@ -47,6 +47,8 @@ module.exports = {
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
     // how the left menu did on an iPhone last night is a case of its own (tools/iphone.js)
     { handle: 'TestMenuOnAnIPhone', name: 'The {left menu} works on an iPhone', cover: 'far fa-mobile-screen', under: [['TestOutside', 20]], bio: 'Every night the {left menu} is pressed through in Safari on an iPhone, as Apple draws it on a computer: the bar at the foot, the whole menu pulled up from it, and the window that changes it. What did not work stands here. A night on which that iPhone does not start says nothing, and fails once there were as many of them as @DaysWithoutAnIPhone says.' },
+    // what a channel asks of a home, and what to press for it (apps/5709957.how.js)
+    { handle: 'HowAHomeGetsThere', name: 'How a Home Gets There', cover: 'far fa-signs-post', bio: '{An intent} that references this and {a channel} says how a home gets on that {channel}: what it asks for, and what to press. {Channels} leads to it from what is missing there, or not live.' },
     // Day Plan (apps/11663436.js): the hour somebody begins, and what a day is worked out by
     { handle: 'PlannedTasks', name: 'Planned', cover: 'far fa-route', under: [['WhatLinksSay', 110]], named: 'DayPlan', bio: 'When somebody is to begin {a task}, as Day Plan has it. The link is from whoever has it to this list, with the {task}, and says the day and the hour. It counts while they have it and while it is still on that day.' },
     { handle: 'MinutesOfACleaning', name: 'Minutes of a Cleaning', cover: 'far fa-broom', under: [['HospitalityLimits', 180, '90']], bio: 'How long a cleaning is taken to last in Day Plan, where neither it nor its template says so (@@EstimatedMinutes).' },
@@ -188,6 +190,8 @@ module.exports = {
   /** @type {any[]} */ changes: [
     // what a thing is about, as an encyclopedia calls it (apps/3904406.ties.js)
     { intent: 'NameWhatEachIsAbout', by: '', was: 'Name what each is about: one to three things, places, people, companies, products or subjects, the most important first, each by the name an encyclopedia has it under, in English and in the singular. Name what it is about, and not what kind of text it is, and nothing so wide that it fits everything.', now: 'Name what each is mainly about: two or three things, places, people, companies, products or subjects, the narrowest first and last the one it all belongs to, each by the name an encyclopedia has it under, in English and in the singular. For adding friends on LinkedIn that is LinkedIn; Job Search. Leave out what it only mentions, what kind of text it is, and anything so wide that it fits everything.' },
+    // the window of what is missing on a channel leads to how a home gets there (apps/5709957.how.js)
+    { intent: 'SeeWhereEachListingIsLive', was: '- A loop can open every live page', now: '- Where something says how a home gets on a channel, as it does for {Vrbo}, that window leads to it: what the site asks for, and what to press.\n- {A loop} can open every live page' },
     // what is kept of a text that was sent (apps/7817864.reach.js). Read by the owner before it went up: #KeepThePrivacyPolicyTrue
     { intent: 'PrivacyWhatWeKeep', was: '- Emails and texts we send you: which one it was and when it went. Not what it said.', now: '- Emails and texts we send you: which one it was, when it went and, for a text, whether it arrived. Not what it said.' },
     // what is switched on for a phone number is said of the number itself (apps/3541686.lines.js)
@@ -309,6 +313,33 @@ module.exports = {
       words: 'What somebody changes stands on the screen the moment they press: on its line, in its window, and in every number that counts it. The server is told behind that, and nobody waits for its answer.\n\n- What the server refuses is put back as it was, with the reason. Words go back into the box they were written in.\n- Where the server was not reached, it is told again by itself. The server does each thing once, however often it arrives. Only what leaves for another service, such as an answer to a guest or a payment, is told once.\n- What is read from the server never takes back what was changed after the reading began.\n- A page waits only for what nobody can know before the server answers: whether a code is right, what a payment comes to, what {an AI model} says, what another service took. It says that it is waiting.\n\nOne shared part does it, `page/atonce.js`. `docs/site.md` says which of its ways is for what, under What is changed shows at once.\nShervin, 31 December 2026: "The UI should be instantly changed, and then it should try to sync the database in the background to that in a way that makes the interaction a lot more responsive and instantaneous."' },
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    // how a home gets on Vrbo, for the window of what is missing there
+    { key: 'PublishAHomeOnVrbo', after: 'SeeWhereEachListingIsLive', title: 'Publish a home on Vrbo from Guesty',
+      words: `Whenever Channels says that a home is missing on Vrbo, or that it is not live there.
+
+What Vrbo takes, and what it asks for:
+- A whole home. It takes no room in one. Where Guesty has several homes as one multi-unit, each of its units is published by itself.
+- A title of 20 to 80 characters, and a description of 400 to 10,000.
+- At least six photos, none of them twice, and one of them of the building from outside.
+- What kind of home it is, how many it sleeps, its beds and its baths.
+- Its address, its prices, and what somebody gets back who cancels.
+- The number of its license, where its city asks for one.
+
+What to press:
+1. In Guesty, open the home, and see that it is active and listed.
+2. Open Distribution, and Vrbo in it.
+3. Press Publish listing. Where it failed before, the reason stands there. Mend that, and press Retry.
+
+Where many homes fail at once with the same reason, it is the account at Vrbo and none of the homes.
+
+Guesty publishes from its own pages alone, so nobody can press it from here. Once a home is there, Channels says so after the next reading.
+
+Guesty says more: https://help.guesty.com/hc/en-gb/articles/26412571726109-Publishing-a-listing-to-an-existing-Vrbo-account
+
+@@HowAHomeGetsThere
+@@VRBO
+@@Guesty
+@@ListingChannels` },
     // Day Plan (apps/11663436.js): what it does, and how a cleaning company begins
     { key: 'PlanWhoGoesWhereOnADay', after: 'SeeWhatEachAppDoes', title: 'Plan who cleans where on a day, and in which order',
       words: `Every cleaning of a day on one page, in the order each person does them.
