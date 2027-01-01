@@ -5,7 +5,7 @@
 //                   not on it unless it says so. A task that names none is unassigned: anyone who has it in front of them (the
 //                   people of its space, a member it names) takes it, which adds their line to the intent and nothing else.
 //                   The people it is given to do the work of it: they set its state, go through its steps, track their time on
-//                   it, say when it is due, and step off it.
+//                   it, say when it is due, and leave it.
 //                   What the work is is said by its creator, and by whoever runs its space, or a space above it (spaces.js): its
 //                   words, what it pays, the minutes it should take, who reads it, its steps, its space, when it may start, and who it
 //                   is given to. Whoever they give it to is one of the people of its space, but where it is the creator who gives it.
@@ -350,7 +350,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   //   edit    change the intent itself, its words, what it pays, the minutes it should take and who reads it: the same
   //   give    change who it is given to: the same
   //   pick    take it themselves: anyone who has it in front of them, while it is given to nobody
-  //   leave   step off it: the people it is given to
+  //   leave   have it no more: the people it is given to
   //   shelve  put it away: the same as change it
   // Its administrators are whom it names with _@ (given.js): they do with it what its creator does, and do not have it by that.
   // So whoever has a task does the work of it, and what the work is and what it pays is said by whoever gave it.
@@ -1117,7 +1117,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
 
   // Who a task is given to, changed. body: task, and one of
   //   take: true     assign it to me: for a task given to nobody, by anyone who has it in front of them
-  //   leave: true    step off it: by someone it is given to. Given to nobody again, anyone can pick it up
+  //   leave: true    have it no more: by someone it is given to. Given to nobody again, anyone can pick it up
   //   people: […]    every member it is to be given to, by handle: by its creator, and by whoever runs its space
   // Being given a task is being named in it with +@ (given.js): the work is theirs, and the intent is not. So this is a change of
   // the intent, the one a member who is not on a task may make: their own line is added, and nothing else is touched.
@@ -1131,8 +1131,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     let off = false; const out = await together(pool, async run => {
       const stand = await standing(run, me, intent, k);
       const now = stand.who.length ? await mench.entities(run, { id: stand.who }, 'id, handle') : [], nowH = now.map(u => u.handle.toLowerCase()), mine = me.handle.toLowerCase();
-      // an assigned task is taken by nobody else: whoever has it hands it on, or steps off, first
-      if (body.take && stand.who.length && !stand.forMe && !stand.leads) throw await notYours(run, stand, Sx('SayStepOffIt3u10', "step off it"));
+      // an assigned task is taken by nobody else: whoever has it hands it on, or leaves it, first
+      if (body.take && stand.who.length && !stand.forMe && !stand.leads) throw await notYours(run, stand, Sx('SayLeaveIt10z2', "leave it"));
       if (body.leave && !stand.forMe) throw new Say(Sx('SayThisTaskIsNotGivenToYou', "This {task} is not given to you"));
       const asked = body.take ? [...new Set([...nowH, mine])] : body.leave ? nowH.filter(h => h !== mine) : asHandles(body.people);
       if (asked.length === nowH.length && asked.every(h => nowH.includes(h))) return { ok: true, hashtag: intent.hashtag, interactions: 0, people: now.map(u => u.handle) };

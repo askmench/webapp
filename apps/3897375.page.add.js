@@ -175,9 +175,9 @@
     }
     if (st) { e.preventDefault(); return tk.menu && tk.menu.btn === st ? taskMenuClose() : taskMenu(st); }
     if (tk.menu && !e.target.closest('.tsmenu')) taskMenuClose();
-    const op = e.target.closest('[data-topen]');
-    // a task opens in its window, over the list. The press ends here: the page's own handling of links would otherwise follow it as well, and add a second step to the way back.
-    if (op && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); if (tk.open.toLowerCase() !== op.dataset.topen.toLowerCase()) history.pushState(null, '', taskHref(op.dataset.topen)); return taskOpen(op.dataset.topen); }
+    const op = e.target.closest('[data-topen]'), row = !op && e.target.closest('.tmain .trow[data-task]'), opens = op ? op.dataset.topen : row && !e.target.closest('a, button, input, label') && !String(window.getSelection()) ? row.dataset.task : '';
+    // a task opens in its window, over the list: by its title, and by a press on its row that is on nothing else. The press ends here: the page's own handling of links would otherwise follow it as well, and add a second step to the way back.
+    if (opens && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); if (low(tk.open) !== low(opens)) history.pushState(null, '', taskHref(opens)); return taskOpen(opens); }
     const ms = e.target.closest('[data-tmsg]');      // a message becomes a task, or the task it became opens (3897375.said.js), over the conversation
     if (ms) {
       e.preventDefault(); if (ms.dataset.busy) return; ms.dataset.busy = '1';

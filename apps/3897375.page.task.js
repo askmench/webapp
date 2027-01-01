@@ -4,7 +4,7 @@
      At its top stands what is said of it: its status, its space, whom it is given to, its dates, what it pays, the minutes it should take, who reads it. Under that its words, without the lines that say one of
      these again. Then four tabs (@TaskWindowTabs): its checklist, where it has one; what was written about it since; the time on it; and everything that happened to it.
 
-     Whoever has the task goes through its checklist, sets its status, which starts and stops their clock, says when it is due and steps off it. What the task is is changed by its writer and by whoever runs its
+     Whoever has the task goes through its checklist, sets its status, which starts and stops their clock, says when it is due and leaves it. What the task is is changed by its writer and by whoever runs its
      space (rightsOf, apps/3897375.js): to everybody else it is said, and not offered. */
   function taskWin() {
     let d = $('tdlg');
@@ -99,7 +99,7 @@
       ...(t.ahead ? [[Tx('SayNextGuests', "Next {guests}"), taskAhead(t.ahead)]] : []),
       ...(t.lead ? [[Tx('SayLead', "{Lead}"), '<a class="u" href="' + esc(appOn('people', '', { tab: low(H('Leads')), lead: t.hashtag })) + '">' + Hx('SayHowToReachThemAndHowTheyStand6dus', "How to reach them, and how they stand") + '</a>']] : []),
       [W('workspace'), t.set ? fieldCell(t, 'space', false, true) : t.space ? '<a href="' + esc(listHref(t.space.handle, '')) + '">' + wsIcon(t.space) + esc(t.space.name) + '</a>' : none],
-      [Tx('SayGivenTo', "Given to"), (t.give ? fieldCell(t, 'people', false, true) : folk) + (t.pick ? '<button type="button" class="btn small" data-ttake="' + esc(t.hashtag) + '">' + Hx('SayTakeIt', "Take it") + '</button>' : t.forMe ? '<button type="button" class="u tleave" data-tleave="' + esc(t.hashtag) + '">' + Hx('SayStepOff', "Step off") + '</button>' : '')],
+      [Tx('SayGivenTo', "Given to"), (t.give ? fieldCell(t, 'people', false, true) : folk) + (t.pick ? '<button type="button" class="btn small" data-ttake="' + esc(t.hashtag) + '">' + Hx('SayTakeIt', "Take it") + '</button>' : t.forMe ? '<button type="button" class="u tleave" data-tleave="' + esc(t.hashtag) + '">' + Hx('SayLeave', "Leave") + '</button>' : '')],
       ...(t.admins ? [[Tx('SayAdministrators', "{Administrators}"), faces(t.admins)]] : []),      // whom it names with _@, who may change it and say who has it as its writer may
       ...(t.set || t.start ? [[W('StartAfter'), t.set ? fieldCell(t, 'start', false, true) : when(t.start)]] : []),
       [W('DueDate'), t.dates ? fieldCell(t, 'due', late, true) : t.due ? '<span class="twhen' + (late ? ' late' : '') + '">' + when(t.due) + '</span>' : none],
@@ -238,7 +238,7 @@
     if (h.what === 'shelf') return h.on ? Hx('SayPutItInTheArchive57uz', "put it in the archive") : Hx('SayBroughtItBackFromTheArchive36ru', "brought it back from the archive");
     if (h.what === 'time') { const of = h.whose ? ' ' + Hx('SayOf8utm', "of {}", u(h.whose)) : '', long = b(spanOf((Date.parse(h.end) - Date.parse(h.start)) / 1000));
       return h.how === 'added' ? Hx('SayAddedByHand78a5', "added {} by hand", long) + ': ' + span(h.start, h.end) : h.how === 'stopped' ? Hx('SayStoppedTheClockAfter9vlj', "stopped the clock after {}", b(spanOf(h.spent))) : h.how === 'removed' ? Hx('SayRemoved5u96', "removed {}", long) + of + ': ' + span(h.start, h.end) : Hx('SayChangedTheTime9s20', "changed the time") + of + ': ' + Hx('SayIsNow9bao', "{} is now {}", span(h.was.start, h.was.end), span(h.start, h.end)); }
-    const says = [...(given.length ? [given.every(self) ? Hx('SayTookIt9ajv', "took it") : Hx('SayGaveItTo080p', "gave it to {}", all(given.map(u)))] : []), ...(off.length ? [off.every(self) ? Hx('SaySteppedOffIt83on', "stepped off it") : Hx('SayTookOffIt45aw', "took {} off it", all(off.map(u)))] : []),
+    const says = [...(given.length ? [given.every(self) ? Hx('SayTookIt9ajv', "took it") : Hx('SayGaveItTo080p', "gave it to {}", all(given.map(u)))] : []), ...(off.length ? [off.every(self) ? Hx('SayLeftIt9702', "left it") : Hx('SayTookOffIt45aw', "took {} off it", all(off.map(u)))] : []),
       ...(did.field || []).map(x => x.now && x.was ? Hx('SayChangedFromTo4kmt', "changed {} from {} to {}", u(x), value(x, x.was), value(x, x.now)) : x.now ? Hx('SaySetTo0a41', "set {} to {}", u(x), value(x, x.now)) : x.was ? Hx('SayTookAwayWhichWas4wm6', "took away {}, which was {}", u(x), value(x, x.was)) : Hx('SayChanged558q', "changed {}", u(x))),
       ...pick('space', 'on').map(x => Hx('SayPutItIn27sc', "put it in {}", u(x))), ...(pick('space', 'on').length ? [] : pick('space', 'off').map(x => Hx('SayTookItOutOf21m5', "took it out of {}", u(x)))),
       ...pick('runs', 'on').map(x => Hx('SayMadeAnAdministratorOfIt22bt', "made {} {an administrator} of it", u(x))), ...pick('runs', 'off').map(x => Hx('SayTookOffItsAdministrators7cur', "took {} off its {administrators}", u(x))),
@@ -404,17 +404,17 @@
       if (age < 3200) requestAnimationFrame(draw); else c.remove();
     }; requestAnimationFrame(draw);
   }
-  // Stepping off a task is asked once more: where nobody else has it, its space is told that it waits for somebody (apps/3541686.actions.js)
+  // Leaving a task is asked once more: where nobody else has it, its space is told that it waits for somebody (apps/3541686.actions.js)
   async function taskLeave(tag) {
     const t = taskOf(tag), last = !!t && t.people.length === 1;
-    if (!(await sure(Tx('SayStepOffThisTask4cpm', "Step off this {task}?"), Tx('SayStepOff', "Step off"), !last ? '' : t.space ? Tx('SayNobodyElseHasItEveryoneInIsToldInMessagesSoT35iv', "Nobody else has it. Everyone in {} is told in {Messages}, so that somebody can take it.", t.space.name) : Tx('SayNobodyElseHasItWhoeverWroteItIsToldInMessage4q9j', "Nobody else has it. Whoever wrote it is told in {Messages}.")))) return false;
+    if (!(await sure(Tx('SayLeaveThisTask8s3t', "Leave this {task}?"), Tx('SayLeave', "Leave"), !last ? '' : t.space ? Tx('SayNobodyElseHasItEveryoneInIsToldInMessagesSoT35iv', "Nobody else has it. Everyone in {} is told in {Messages}, so that somebody can take it.", t.space.name) : Tx('SayNobodyElseHasItWhoeverWroteItIsToldInMessage4q9j', "Nobody else has it. Whoever wrote it is told in {Messages}.")))) return false;
     return taskGive(tag, 'leave');
   }
   // A task nobody has taken, taken by the reader; or one given to them, left: shown at once, and written behind it
   async function taskGive(tag, what) {
     const t = taskOf(tag), write = () => post('/api/tasks/assign', { task: tag, [what]: true }, KEEP), r = t ? await soonDo([[t.hashtag, soonSet(t, { people: what === 'take' ? [ME.handle] : t.people.map(u => u.handle).filter(h => low(h) !== low(ME.handle)) })]], write) : await write().catch(() => null);
     if (!r || !r.ok) { toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); if (!t) await taskAfter(); return false; }
-    toast(what === 'take' ? Tx('SayItIsYoursNow', "It is yours now") : Tx('SayYouSteppedOffThisTask', "You stepped off this {task}"));
+    toast(what === 'take' ? Tx('SayItIsYoursNow', "It is yours now") : Tx('SayYouLeftThisTask', "You left this {task}"));
     if (!t) await taskAfter();
     return true;
   }

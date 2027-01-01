@@ -8,7 +8,7 @@
      who wrote it   nothing is written for that: the intent's first interaction says it, and its writer may always do everything with it
      who runs it    _@Name  (Admin Entity): reads it whatever it says of who may, and may change it as its writer may. Of a task that is
                      all of it but its work: they say who has it, and do not have it by that. Its writer is never named so
-     who does it    +@Name  (Entity Include): sets its status, goes through its steps, tracks time on it, steps off it, and
+     who does it    +@Name  (Entity Include): sets its status, goes through its steps, tracks time on it, leaves it, and
                      reads it whatever its limits, unless it leaves them out by name or by a group. Does not rewrite it.
 
    What the work of a task is and what it pays is said by its writer, by whom it names with _@ and by whoever runs its space

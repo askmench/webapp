@@ -15,7 +15,7 @@
      moved     put another due date on such a task
      placed    placed them in a space                left: took them out; asks: asked to join one they run
      free      put a task in a space they are in     that nobody has. It belongs to that space's conversation
-               or was the last who had a task there  and stepped off it, or was taken off (`said`: off; let: a loop did it, so that whoever wants it takes it). Of a task that is in no space, its writer is told
+               or was the last who had a task there and left it, or was taken off (`said`: off; let: a loop did it, so that whoever wants it takes it). Of a task that is in no space, its writer is told
                or says that it is still free         as the agent of a site does when it starts soon (`said`: still; apps/3897375.free.js)
      changed   changed the words of an intent      of several changes of theirs within an hour the first. What another of these lines says (a date, whose task it is) is no change of its words
      shelved   archived one                        removed: took one off Mench, which is told by its title. A site, a connection and an AI model do none of the three for anybody to hear of
@@ -88,7 +88,7 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, men
     if (k.todo && k.due) out.push(ask('moved', { whom: 'p.entity_creator', intent: 'c.intent_in', val: 'c.value' }, 'mench.interactions c JOIN mench.active_intents p ON p.id = c.intent_in JOIN mench.interactions o ON o.id = c.replaces AND o.entity_in = c.entity_in AND o.value IS DISTINCT FROM c.value', `c.entity_in = ${k.due} AND ${AT('c')} AND c.value ~ '^\\d{4}-\\d\\d-\\d\\d'`, did('c.entity_creator'), `(${to('p.entity_creator')} OR ${theirs('c.intent_in')})`, task('c.intent_in')));
     return out;
   }
-  /* The tasks in these spaces that nobody has: those somebody else put there and gave to nobody as they wrote them, one line each; and those whose last member stepped off or was taken off, a
+  /* The tasks in these spaces that nobody has: those somebody else put there and gave to nobody as they wrote them, one line each; and those whose last member left it or was taken off, a
      line each time that happens; and those the agent of their site says are still free, a line each time it does. Every interaction has a moment of its own, so what one change wrote is what the same writer wrote within a few seconds of it (`same`) */
   const same = (a, b) => `${a}.entity_creator = ${b}.entity_creator AND ${a}.time < ${b}.time + interval '5 seconds'`;
   const freeOnes = (k, me, since, places) => { const task = `t.entity_in = ${k.todo} AND ${AT('t')}`, holds = (a, by) => `${a}.intent_in = p.id AND ${GIVES(a, 'entity_type')} AND ${a}.entity_in IS NOT NULL AND ${AT(a)}${by ? ' AND ' + by : ''}`;
@@ -103,7 +103,7 @@ module.exports = ({ q, LIMITS, OPEN, GRANTED, CARD, present, people, social, men
           AND NOT EXISTS (SELECT 1 FROM mench.interactions g JOIN mench.interactions z ON z.replaces = g.id AND z.entity_type = ${REMOVAL} AND z.id > v.id AND ${same('z', 'v')} WHERE ${holds('g')})      -- (of several who were taken off at once, the last)`, [me.id, since, places]),
       k.told && places.length ? q(`SELECT c.id, 'free' AS kind, c.entity_creator AS line, c.entity_creator AS by, NULL::bigint AS whom, c.intent_in AS intent, s.entity_in AS about, 'still' AS said, c.entity_type AS how
         FROM mench.active_links c JOIN LATERAL (SELECT l.entity_in FROM mench.active_links l WHERE l.intent_in = c.intent_in AND l.entity_in = ANY($2::bigint[]) AND ${AT('l')} ORDER BY l.id LIMIT 1) s ON true
-        WHERE c.entity_type = ${LISTED} AND c.entity_out = ${k.told} AND c.id > $1 AND c.value IS NULL`, [since, places]) : []]).then(x => x.flat()); };      // (one with a value was said as somebody stepped off, which is a line already)
+        WHERE c.entity_type = ${LISTED} AND c.entity_out = ${k.told} AND c.id > $1 AND c.value IS NULL`, [since, places]) : []]).then(x => x.flat()); };      // (one with a value was said as somebody left it, which is a line already)
 
   /* What decides how a line reads, of each of these intents: { by, refs: which of the entities that matter here it references, to: whom it is limited to with ;@, more: limited otherwise too,
      told: a message of a thread, choice: a part of a question, may: this member may read it } */

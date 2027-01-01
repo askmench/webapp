@@ -37,6 +37,9 @@
   // and its hour, where one was set: "Dec 15, 11a", "Dec 15, 4:30p"; a day alone stays "Dec 15"
   const rowTime = v => { const m = /[ T](\d{1,2}):(\d{2})/.exec(String(v || '')); if (!m) return ''; const h = Number(m[1]); return (h % 12 || 12) + (m[2] !== '00' ? ':' + m[2] : '') + (h < 12 ? 'a' : 'p'); };
   const rowWhen = v => { const d = rowDate(v), t = rowTime(v); return d && t ? d + ', ' + t : d; };
+  // one that may begin and is due on the same day says that day once, with the hours from the one to the other: "Dec 15, 11a–4p"
+  const oneDay = t => !!t.start && !!t.due && t.start.slice(0, 10) === t.due.slice(0, 10) && (t.start.length < 11 || t.due.length < 11 || t.start < t.due);
+  const rowSpan = t => { const from = rowTime(t.start), to = rowTime(t.due); return !from ? rowWhen(t.due) : to ? rowDate(t.due) + ', ' + from + '–' + to : Tx('SayFrom7kl4', "{}, from {}", rowDate(t.due), from); };
   const byDue = (a, b) => (a.due || '9999').localeCompare(b.due || '9999') || String(b.time || '').localeCompare(String(a.time || ''));
   const stateIcon = s => pic(s, { Pending: 'circle', Working: 'circle-half-stroke', Finished: 'circle-check', Cancelled: 'circle-xmark' }[s] || 'circle');
   // time: a span as "1h 05m", a running clock as "1:05:09"
@@ -72,12 +75,12 @@
   const privBtn = (attr, on, why) => '<button type="button" class="ins priv" ' + attr + ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + esc(why || lockSay(on)) + '" title="' + esc(why || lockSay(on)) + '">' + icon(on ? 'lock' : 'unlock') + '</button>';
   // One field of a task, in the list and in its window alike: a press on it opens what changes it (a list of
   // spaces, the people on it, a calendar). Whoever may not change the task sees the same thing, without the press.
-  // When it may start is changed in the window alone: the list says it, and the date to set there is the day it is due.
+  // When it may start is changed in the window alone. The day it is due is changed with a press in the list by whoever was given that: to everybody else the list is there to open a task, and they change the day in it, or from its ⋯.
   const T_FIELD = { space: () => W('workspace'), people: () => Tx('SayPeople', "People"), start: () => W('StartAfter'), due: () => W('DueDate') };
   function fieldCell(t, what, late, wide) {
     const inner = what === 'space' ? (t.space ? wsIcon(t.space) + '<span>' + esc(t.space.name) + '</span>' : '')
       : what === 'people' ? (!t.people.length ? nobody() : wide ? '<span class="tfolk">' + t.people.map(u => '<span>' + avatar(u, 's') + '<span>' + esc(u.name || u.handle) + '</span></span>').join('') + '</span>' : peopleOf(t.people))
-      : !t[what] ? '' : wide ? whenBoth(t[what]) : '<time datetime="' + esc(t[what]) + '" title="' + esc(whenSays(whenOf(t[what]))) + '">' + esc(rowWhen(t[what])) + '</time>';
+      : !t[what] ? '' : wide ? whenBoth(t[what]) : what === 'due' && oneDay(t) ? '<time datetime="' + esc(t.due) + '" title="' + esc(whenSays(whenOf(t.start)) + ' – ' + whenSays(whenOf(t.due))) + '">' + esc(rowSpan(t)) + '</time>' : '<time datetime="' + esc(t[what]) + '" title="' + esc(whenSays(whenOf(t[what]))) + '">' + esc(rowWhen(t[what])) + '</time>';
     const cls = 'tcell f-' + what + (late ? ' late' : '') + (inner ? '' : ' none') + (wide ? ' wide' : '');
     // a task with no due date shows a calendar with a star in its place, in the list and in its window: a press opens the
     // calendar that sets one
@@ -85,7 +88,7 @@
       : (icon('plus') || '+') + (wide ? '<span>' + (what === 'space' ? Hx('SayChooseOne', "Choose one") : what === 'people' ? Hx('SayAddPeople', "Add people") : Hx('SaySetADate', "Set a date")) + '</span>' : '<span class="tlab">' + esc(T_FIELD[what]()) + '</span>');
     // when it is due is said by whoever has it too; the rest by its writer and whoever runs its space (rightsOf, apps/3897375.js). One that nobody has is taken with a press
     if (what === 'people' && !t.give && t.pick && !wide) return '<button type="button" class="' + cls + '" data-ttake="' + esc(t.hashtag) + '" title="' + Hx('SayTakeIt', "Take it") + '" aria-label="' + Hx('SayTakeIt', "Take it") + '">' + inner + '</button>';
-    return (what === 'people' ? t.give : what === 'due' ? t.dates : t.set && (what !== 'start' || wide)) ? '<button type="button" class="' + cls + '" data-tfield="' + what + '" data-task="' + esc(t.hashtag) + '" aria-haspopup="dialog" aria-expanded="false" aria-label="' + esc(Tx('SayChange1r2d', "{}: change", (T_FIELD[what]()))) + '" title="' + esc(T_FIELD[what]()) + '">' + (inner || blank) + '</button>'
+    return (what === 'people' ? t.give : what === 'due' ? t.dates && (wide || given('MayChangeDatesInTheList')) : t.set && (what !== 'start' || wide)) ? '<button type="button" class="' + cls + '" data-tfield="' + what + '" data-task="' + esc(t.hashtag) + '" aria-haspopup="dialog" aria-expanded="false" aria-label="' + esc(Tx('SayChange1r2d', "{}: change", (T_FIELD[what]()))) + '" title="' + esc(T_FIELD[what]()) + '">' + (inner || blank) + '</button>'
       : '<span class="' + cls + '">' + inner + '</span>';
   }
   // The box at the top keeps the tasks whose row holds every word typed. Every task of the list is on the page, and what does not hold them is only out of sight: so whatever was drawn meanwhile, all of
@@ -112,8 +115,8 @@
   function taskRow(t) {
     const done = taskClosed(t), late = !done && taskGroup(t) === 'past';      // done: its status is one DONE lists
     // two lines: its check, the title, a pen for whoever may change it, how far its checklist is at the far right, and its ⋯ on the first; who it is given to, the status (a task is done by its status
-    // alone), then the dates, the time and the space on the second, in one line and all but the faces gray. The check stands
-    // beside the title and the people under it chosen with its check, the whole line is marked (apps/3897375.page.mass.js)
+    // alone), then the dates, the time and the space on the second, under the title, in one line and all but the faces gray. At the left stands its check alone: a press beside the title chooses it, and the whole
+    // line is marked (apps/3897375.page.mass.js). A press anywhere else on it opens it
     const sel = tk.sel.has(t.hashtag);
     return '<li class="trow' + (t.state === 'Finished' ? ' fin' : t.state === 'Cancelled' ? ' off' : '') + (sel ? ' sel' : '') + '" data-task="' + esc(t.hashtag) + '">'
       + '<label class="tselw"><input type="checkbox" data-tsel="' + esc(t.hashtag) + '"' + (sel ? ' checked' : '') + ' aria-label="' + Hx('SaySelect5hj3', "Select {}", esc(t.title || '#' + t.hashtag)) + '"></label>'
@@ -129,8 +132,8 @@
       // the two dates read in the order they come, and only the day it is due is changed here
       + '<div class="tinfo">'
       + '<span class="ts">' + (canTake(t) ? takeBtn(t) : stateBtn(t)) + '</span>'
-      + (t.start ? '<span class="tsa" title="' + esc(T_FIELD.start()) + '"><span class="tkey">' + pic('StartAfter', 'clock') + '</span>' + fieldCell(t, 'start') + '</span>' : '')
-      + '<span class="td" title="' + esc(T_FIELD.due()) + '">' + (t.due || t.dates ? (t.due ? '<span class="tkey">' + pic('DueDate', 'calendar') + '</span>' : '') + fieldCell(t, 'due', late) + repIcon(t) : '') + '</span>'
+      + (t.start && !oneDay(t) ? '<span class="tsa" title="' + esc(T_FIELD.start()) + '"><span class="tkey">' + pic('StartAfter', 'clock') + '</span>' + fieldCell(t, 'start') + '</span>' : '')
+      + '<span class="td' + (oneDay(t) ? ' tspan' : '') + '" title="' + esc(T_FIELD.due()) + '">' + (t.due || t.dates ? (t.due ? '<span class="tkey">' + pic('DueDate', 'calendar') + '</span>' : '') + fieldCell(t, 'due', late) + repIcon(t) : '') + '</span>'
       + (t.tracked ? '<span class="tti">' + timeChip(t) + '</span>' : '')
       + (t.space || t.set ? '<span class="tw">' + fieldCell(t, 'space') + '</span>' : '')
       + '</div></li>';
@@ -222,9 +225,9 @@
       const rows = list.map(row); if (!rows.length) return '';
       const shut = taskShut.has(key);
       return '<section class="tgroup g-' + key + (shut ? ' shut' : '') + '" aria-labelledby="tg-' + key + '"><h2 id="tg-' + key + '">'
-        // the check of a group chooses every task in it, in every view (apps/3897375.page.mass.js)
-        + '<label class="tselw tgsel"><input type="checkbox" data-tgsel="' + key + '" aria-label="' + Hx('SaySelectAllIn9doj', "Select all in {}", esc(label)) + '" title="' + Hx('SaySelectAllIn9doj', "Select all in {}", esc(label)) + '"></label>'
-        + '<button type="button" data-tgroup="' + key + '" aria-expanded="' + !shut + '">' + icon('chevron-down') + '<b>' + esc(label) + '</b> <span>' + rows.length + '</span></button></h2><ul class="tlist"' + (shut ? ' hidden' : '') + '>' + rows.join('') + '</ul></section>';
+        + '<button type="button" data-tgroup="' + key + '" aria-expanded="' + !shut + '">' + icon('chevron-down') + '<b>' + esc(label) + '</b> <span>' + rows.length + '</span></button>'
+        // the check of a group chooses every task in it, in every view (apps/3897375.page.mass.js). It stands behind the name of the group, and not over the checks of its tasks
+        + '<label class="tselw tgsel"><input type="checkbox" data-tgsel="' + key + '" aria-label="' + Hx('SaySelectAllIn9doj', "Select all in {}", esc(label)) + '" title="' + Hx('SaySelectAllIn9doj', "Select all in {}", esc(label)) + '"></label></h2><ul class="tlist"' + (shut ? ' hidden' : '') + '>' + rows.join('') + '</ul></section>';
     };
     const at$ = free ? 'UnassignedTasks' : closed ? 'CompletedTasks' : shelf ? 'ArchivedTasks' : 'MyTasks', finder = '<div class="tfind">' + icon('search') + '<input type="search" id="tfind" class="field" placeholder="' + Hx('SaySearchTheseTasks', "Search these {tasks}") + '" aria-label="' + Hx('SaySearchTheseTasks', "Search these {tasks}") + '" value="' + esc(taskFind) + '" autocomplete="off"></div>';
     // over the list stands its search and nothing else; on a phone, before it, the button that opens the lists and the spaces (sideOpen)

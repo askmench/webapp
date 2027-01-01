@@ -21,9 +21,8 @@
       if (what === 'pin' || what === 'unpin') return pinDo(what, { intent: tag });
       if (what === 'leave') return taskLeave(tag);
       if (['space', 'people', 'due'].includes(what)) {            // a field with nothing in it is not shown on the row: it shows while it is being set
-        const cell = document.querySelector('.trow[data-task="' + CSS.escape(tag) + '"] [data-tfield="' + what + '"]');
-        if (!cell) return toast(Tx('SayOnlyThePeopleThisTaskIsGivenToItsCreatorAndW45wb', "Only the people this {task} is given to, its creator and whoever runs its {space} change it"));
-        cell.parentElement.classList.add('show'); return taskPop(cell);
+        const cell = taskCell(what, tag); if (cell.matches('[data-tfield]')) cell.parentElement.classList.add('show');
+        return taskPop(cell, what, tag);
       }
       if (what === 'until' && t) return late('loopFor', { tag: t.hashtag, title: t.title, who: (t.people || []).filter(u => !ME || u.handle !== ME.handle).map(u => u.handle), space: t.space ? (t.space.handle || t.space) : '' });
       if (what === 'duplicate') { const r = await post('/api/tasks/duplicate', { task: tag }).catch(() => null); if (!r || !r.ok) return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); toast(Tx('SayDuplicated', "Duplicated"), taskHref(r.hashtag), '#' + r.hashtag); return taskAfter(); }
@@ -38,7 +37,7 @@
     if (rb) { e.preventDefault(); e.stopPropagation(); if (tk.menu && tk.menu.btn === rb) return taskMenuClose();
       const t = taskOf(rb.dataset.trowmenu); if (!t) return;
       // the entries are Mench's (@TaskMenu, apps/7748583.js), in the order of its followers; which of them this task offers is said here
-      const pin = pinCan({ intent: t.hashtag }), can = { edit: t.edit, duplicate: true, pin: pin === 'pin', unpin: pin === 'unpin', copyHashtag: true, leave: t.forMe, space: t.set, people: t.give, due: t.dates, until: !t.done, unarchive: t.shelve && t.archived, archive: t.shelve && !t.archived, delete: t.mine || given('MayRemoveIntents') }, had = { space: t.space, due: t.due };
+      const more = given('MayPinTasks'), pin = more && pinCan({ intent: t.hashtag }), can = { edit: t.edit, duplicate: true, pin: pin === 'pin', unpin: pin === 'unpin', copyHashtag: more, leave: t.forMe, space: t.set, people: t.give, due: t.dates, until: !t.done, unarchive: t.shelve && t.archived, archive: t.shelve && !t.archived, delete: t.mine || given('MayRemoveIntents') }, had = { space: t.space, due: t.due };
       return dotsMenu(rb, menuChoices('TaskMenu').filter(x => can[x.key]).map(x => [x.key, coverIcon(x.cover, 'circle-info'), x.key in had ? (had[x.key] ? Tx('SayChange963h', "Change {}", x.name.toLowerCase()) : Tx('SaySet3cs3', "Set {}", x.name.toLowerCase())) : x.name, x.key === 'delete'])); }
   }, true);
   function taskMenuClose(back) { if (!tk.menu) return; tk.menu.menu.remove(); tk.menu.btn.setAttribute('aria-expanded', 'false'); if (back && tk.menu.btn.isConnected) tk.menu.btn.focus(); tk.menu = null; }
@@ -110,11 +109,13 @@
   // what is chosen in it shows at once, so the field it belongs to is drawn anew under it, or stands elsewhere: it is tied to it again, and says what it is now
   function taskPopTie() {
     const p = tk.pop; if (!p || !p.tag) return;
-    p.btn = (p.btn.isConnected && p.btn) || [...(p.host === document.body ? $('main') : p.host).querySelectorAll('[data-tfield="' + p.what + '"]')].find(x => (x.dataset.task || '') === p.tag) || p.btn;
+    p.btn = (p.btn.isConnected && p.btn) || (p.host === document.body ? taskCell(p.what, p.tag) : p.host.querySelector('[data-tfield="' + p.what + '"][data-task="' + CSS.escape(p.tag) + '"]')) || p.btn;
     p.btn.setAttribute('aria-expanded', 'true'); taskPopDraw(); taskPopPlace();
   }
-  function taskPop(btn) {
-    const what = btn.dataset.tfield, tag = btn.dataset.task || '', host = btn.closest('dialog') || document.body;
+  // where a field of a task stands in the list: the field, or the ⋯ of the task where no press on its row changes it
+  const taskCell = (what, tag) => { const row = document.querySelector('.tmain .trow[data-task="' + CSS.escape(tag) + '"]'); return row && (row.querySelector('[data-tfield="' + what + '"]') || row.querySelector('[data-trowmenu]')); };
+  function taskPop(btn, what = btn.dataset.tfield, tag = btn.dataset.task || '') {
+    const host = btn.closest('dialog') || document.body;
     const same = tk.pop && tk.pop.what === what && tk.pop.tag === tag && tk.pop.host === host;
     taskMenuClose(); taskPopClose(); taskSugClose();
     if (same) return;                                         // a second press on the field closes it

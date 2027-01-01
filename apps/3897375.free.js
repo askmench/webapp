@@ -4,17 +4,17 @@
 /* A task of a space that is given to nobody waits for whoever of the space takes it (3897375.js). Everybody placed in that space is told of it, in the name of the agent that welcomes on their site: the nearest site,
    from the space upwards, that chose one (7694826.greet.js). Where none did, nobody is written to, and Messages alone says what happened. No AI model writes any of it, so it costs nothing.
 
-     stepped    somebody stepped off a task and nobody has it any more: at once. The agent says so under the task, and tells everybody in the space but the one who stepped off
+     stepped    somebody left a task and nobody has it any more: at once. The agent says so under the task, and tells everybody in the space but the one who left it
      look       a task that nobody took starts soon: everybody in the space is told, of all such tasks of the space together. The hours before it starts at which that is said are a number on Mench
                 (@HoursBeforeAFreeTaskIsTold, "24, 3": a day before, and again three hours before), and it is said only between two hours of the day there (@HourMembersAreToldFrom, @HourMembersAreToldUntil):
                 what falls into the night waits for the morning. One that has begun is counted from the hour it is due; one that is past that is told of no more
 
      changed    a task somebody has was cancelled, or is to be done at another time, because what it is about changed: a cleaning follows its reservation (7691979.checkout.js). The agent said under it what happened and why.
-                Whoever has it is told the same outside Mench: an email of a kind of its own (@EmailsYouGetYourTasks) and a notification, with how to step off it where it is still to be done
+                Whoever has it is told the same outside Mench: an email of a kind of its own (@EmailsYouGetYourTasks) and a notification, with how to leave it where it is still to be done
 
    Told is, of a task nobody has: an email of a kind of its own (@EmailsYouGetFreeTasks), which anybody can stop, a notification on the phone or computer they chose, and a line in the group of the space in Messages, with a button to take it.
    That it was told stands on Mench: the task on the list @ToldNobodyHasIt, by the agent, once for each time. So every server knows it, Messages reads its line from it (3541686.actions.js), and what was said to
-   everybody at once when somebody stepped off, which its value says, is not said again until the next of those hours comes.
+   everybody at once when somebody left it, which its value says, is not said again until the next of those hours comes.
 
    An email and a notification are read outside Mench, so they name no guest: the title of a cleaning ends with whoever leaves, and is said up to the home (`calls`) */
 const mench = require('../interactions'), spaces = require('../spaces'), zones = require('../zones'), together = require('../together');
@@ -66,31 +66,31 @@ module.exports = ({ q, pool, idsOf, tasks, agentOn, siteOf, email, tell, called 
     for (const who of homes.length ? people : []) { for (const [id, name] of await called({ id: who }, homes)) if (name) known.set(id, name); if (homes.every(h => known.has(h.id))) break; }
     return new Map(all.map(t => { const own = refs.filter(r => N(r.task) === t.id), home = own.find(r => r.home); return [t.id, calls(t.title, { stay: own.some(r => !r.home), home: home ? known.get(N(home.id)) || '' : '' }) || Sx('SayATask', "{A task}")]; }));
   }
-  /** Everybody placed in a space is told of tasks of it that nobody has. `off`: who stepped off one just now, who is not told @returns {Promise<{ people: number, emails: number }>} */
+  /** Everybody placed in a space is told of tasks of it that nobody has. `off`: who left one just now, who is not told @returns {Promise<{ people: number, emails: number }>} */
   async function telling(p, space, v, all, off = null) {
     const people = [...p.byId.get(space).people.keys()].filter(id => !off || id !== N(off.id)), name = p.byId.get(space).name; if (!people.length) return { people: 0, emails: 0 };
     const said = await names(all, people), first = said.get(all[0].id), lines = []; for (const t of all) lines.push(said.get(t.id), ...[when(t)].filter(Boolean), 'https://' + v.site.host + await at(t.hashtag), '');
-    const subject = off ? Sx('SaySteppedOff5x98', "{} stepped off {}", off.name, first) : all.length > 1 ? Sx('SayTasksInThatNobodyHasTakenYet5hft', "{} {tasks} in {} that nobody has taken yet", all.length, name) : Sx('SayNobodyHasTakenYet5va8', "Nobody has taken {} yet", first);
-    const opens = off ? Sx('SaySteppedOffThisTaskAndNobodyInHasItNow42hh', "{} stepped off this {task}, and nobody in {} has it now:", off.name, name) : all.length > 1 ? Sx('SayNobodyInHasTakenTheseTasksYet9w6p', "Nobody in {} has taken these {tasks} yet:", name) : Sx('SayNobodyInHasTakenThisTaskYet1827', "Nobody in {} has taken this {task} yet:", name);
+    const subject = off ? Sx('SayLeft05at', "{} left {}", off.name, first) : all.length > 1 ? Sx('SayTasksInThatNobodyHasTakenYet5hft', "{} {tasks} in {} that nobody has taken yet", all.length, name) : Sx('SayNobodyHasTakenYet5va8', "Nobody has taken {} yet", first);
+    const opens = off ? Sx('SayLeftThisTaskAndNobodyInHasItNow9ijr', "{} left this {task}, and nobody in {} has it now:", off.name, name) : all.length > 1 ? Sx('SayNobodyInHasTakenTheseTasksYet9w6p', "Nobody in {} has taken these {tasks} yet:", name) : Sx('SayNobodyInHasTakenThisTaskYet1827', "Nobody in {} has taken this {task} yet:", name);
     const text = [opens, '', ...lines, all.length > 1 ? Sx('SayIfYouCanDoOneOpenItAndPressTakeItWhoeverIsFi6b5w', "If you can do one, open it and press {[Take it]}. Whoever is first has it.") : Sx('SayIfYouCanDoItOpenItAndPressTakeItWhoeverIsFir1812', "If you can do it, open it and press {[Take it]}. Whoever is first has it."), '', v.agent.name].join('\n');
     const body = off || all.length < 2 ? [first, when(all[0])].filter(Boolean).join('\n') : all.map(t => said.get(t.id)).join('\n').slice(0, 300), to = await at(all.length < 2 ? all[0].hashtag : ''); let emails = 0;
     for (const id of people) {
       try { if (!(await email(id, { kind: 'free', subject, text, site: v.site }))) emails++; } catch (e) { log('member ' + id + ' was not emailed that a task is free: ' + String((e && e.message) || e).replace(/\S+@\S+\.\S+/g, '…').slice(0, 160)); }
-      await Promise.resolve(tell(id, { title: off ? Sx('SaySteppedOffATask5gqy', "{} stepped off {a task}", off.name) : all.length > 1 ? Sx('SayTasksNobodyHasTakenYet3wa6', "{} {tasks} nobody has taken yet", all.length) : Sx('SayNobodyHasTakenThisTaskYet', "Nobody has taken this {task} yet"), body, to, tag: 'free' + (all.length < 2 ? all[0].id : 's' + space) })).catch(() => {});
+      await Promise.resolve(tell(id, { title: off ? Sx('SayLeftATask88kt', "{} left {a task}", off.name) : all.length > 1 ? Sx('SayTasksNobodyHasTakenYet3wa6', "{} {tasks} nobody has taken yet", all.length) : Sx('SayNobodyHasTakenThisTaskYet', "Nobody has taken this {task} yet"), body, to, tag: 'free' + (all.length < 2 ? all[0].id : 's' + space) })).catch(() => {});
     }
     return { people: people.length, emails };
   }
 
   // the tasks of a space that nobody has, as one of its people reads them
   const read = async (p, space, o) => { const [who] = p.byId.get(space).people.keys(); return who ? as(who, () => tasks.free([space], o)) : []; };
-  /** Somebody stepped off a task. Nothing is said where somebody else has it still, or it is done, or in no space @param {{ id: number, name?: string, handle: string }} me @param {number} task */
+  /** Somebody left a task. Nothing is said where somebody else has it still, or it is done, or in no space @param {{ id: number, name?: string, handle: string }} me @param {number} task */
   async function stepped(me, task) {
     const p = await spaces.now(), [found] = await tasks.free([...p.byId.keys()], { only: task }), space = found && spaces.find(p, found.space.handle), v = space && await voice(p, space.id); if (!v) return '';
     const [t] = await read(p, space.id, { only: task }); if (!t) return '';
     const off = { id: N(me.id), name: one(me.name) || '@' + me.handle }, k = await list();
     await wrote(v, [t.id], k.stepped ? '@' + k.stepped : null);
-    await tasks.comment(v.site, asMember(v.agent), { task: t.hashtag, text: Sx('SaySteppedOffSoNobodyHasThisNowWhoeverInTakesIt3aus', "{} stepped off, so nobody has this now. Whoever in {} takes it first has it.", off.name, space.name) }, true).catch(e => log('it was not said under task ' + t.id + ' that somebody stepped off: ' + ((e && e.message) || e)));
-    const did = await telling(p, space.id, v, [t], off); log('somebody stepped off task ' + t.id + ': ' + did.emails + ' of ' + did.people + ' people of space ' + space.id + ' were emailed'); return space.name;
+    await tasks.comment(v.site, asMember(v.agent), { task: t.hashtag, text: Sx('SayLeftSoNobodyHasThisNowWhoeverInTakesItFirstH8o9b', "{} left, so nobody has this now. Whoever in {} takes it first has it.", off.name, space.name) }, true).catch(e => log('it was not said under task ' + t.id + ' that somebody left it: ' + ((e && e.message) || e)));
+    const did = await telling(p, space.id, v, [t], off); log('somebody left task ' + t.id + ': ' + did.emails + ' of ' + did.people + ' people of space ' + space.id + ' were emailed'); return space.name;
   }
   /** The tasks that start soon and that nobody took: what every few minutes is looked for. Gives what it did, in words, '' where there was nothing to say */
   async function look() {
@@ -112,7 +112,7 @@ module.exports = ({ q, pool, idsOf, tasks, agentOn, siteOf, email, tell, called 
   async function changed({ site, me, task, head, words, stays = true }) {
     const had = (task.people || []).map(u => u.handle), people = had.length ? (await mench.entities(q, { named: had }, 'id')).map(u => N(u.id)) : []; if (!people.length) return { people: 0, emails: 0 };
     const v = await speaks(task.space ? task.space.handle : '').catch(() => null), from = v ? v.site : site, name = (await names([{ ...task, id: N(task.id) }], [...people, N(me.id)])).get(N(task.id)), to = await at(task.hashtag); let emails = 0;
-    const text = [words, '', name, ...[when(task)].filter(Boolean), 'https://' + from.host + to, ...(stays ? ['', Sx('SayIfThatDoesNotSuitYouOpenItAndPressStepOffSom9wqj', "If that does not suit you, open it and press {[Step off]}. Somebody else can take it then.")] : []), ...(v ? ['', v.who.name] : [])].join('\n');
+    const text = [words, '', name, ...[when(task)].filter(Boolean), 'https://' + from.host + to, ...(stays ? ['', Sx('SayIfThatDoesNotSuitYouOpenItAndPressLeaveSomeb7rdy', "If that does not suit you, open it and press {[Leave]}. Somebody else can take it then.")] : []), ...(v ? ['', v.who.name] : [])].join('\n');
     for (const id of people) {
       try { if (!(await email(id, { kind: 'yours', subject: head + ': ' + name, text, site: from }))) emails++; } catch (e) { log('member ' + id + ' was not emailed that a task of theirs changed: ' + String((e && e.message) || e).replace(/\S+@\S+\.\S+/g, '…').slice(0, 160)); }
       await Promise.resolve(tell(id, { title: head, body: [name, ...(stays ? [when(task)] : [])].filter(Boolean).join('\n'), to, tag: 'task' + N(task.id) })).catch(() => {});

@@ -4,7 +4,7 @@ const assert = require('assert'), { rightsOf } = require('./3897375');
 let n = 0; const test = (name, f) => { f(); n++; };
 const at = (over = {}) => ({ who: [5], forMe: false, mine: false, circle: true, priv: false, kept: false, leads: false, ...over }), me = { id: 9 }, can = (s, who = me) => { const r = rightsOf(s, who); return Object.keys(r).filter(k => r[k]).sort().join(' '); };
 
-test('the people it is given to do the work of it, track their time on it, say when it is due and step off it: what the work is and what it pays is not theirs to change', () => {
+test('the people it is given to do the work of it, track their time on it, say when it is due and leave it: what the work is and what it pays is not theirs to change', () => {
   assert.strictEqual(can(at({ who: [9], forMe: true })), 'due leave state time');
   assert.strictEqual(can(at({ who: [9], forMe: true, kept: true })), 'leave state time', 'the dates of one a connection brought in are changed where it came from');
 });

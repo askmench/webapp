@@ -17,7 +17,7 @@
      nobody named   where the field names the space alone the cleaning is the space's and nobody's yet: whoever of it wants it
                     takes it (Tasks)
      whose it is    a cleaning not begun, whose time has not passed, follows the field on every run: its space, and who has
-                    it. One that somebody took, stepped off or was given on any screen stays as they left it
+                    it. One that somebody took, left or was given on any screen stays as they left it
      no cleaning    a reservation cancelled (or declined, expired, an inquiry), deleted by its PMS, or moved to another listing. Its task,
                     while still open, is Cancelled. Where its guest could be in by then it says so, since the room may have been slept in
                     (when that was, Mench says: the link its PMS wrote)
@@ -35,7 +35,7 @@
                     on a screen stays while the checkout stays on its day
      said           what became of a task is said under it, with the reason, by the agent that welcomes on the site of its space (Genie), or where there is none
                     by whoever the sync runs for. Where it was cancelled, or is to be done at another time, whoever has it is told outside Mench as well, and how to
-                    step off it: what @WhenACleaningFollowsItsStay sets off (apps/3897375.free.js, changed)
+                    leave it: what @WhenACleaningFollowsItsStay sets off (apps/3897375.free.js, changed)
      after all      a reservation booked again, after this sync had cancelled its task: the task is set going again. One that a
                     person cancelled stays so
      one home       listed more than once is one room to clean: a reservation that moves from one of its listings to the other (Mappings, Same
@@ -297,7 +297,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     const format = String((lp && lp.title) || '').trim() || standing(), sites = String((lp && lp.sites) || '').toLowerCase().split(/[\s,]+/).map(s => s.replace(/^(https?:\/\/)?(www\.)?/, '').replace(/\/.*$/, '')).filter(Boolean);
     report.title = format;
     const titleOf = (x, l, minutes) => plain(fillTitle(format, { ...namesOf(x, l), hours: hoursOf(minutes) }));
-    // what became of a task, said under it by the agent of its space's site. `head`: the same in a few words, where whoever has it is told as well; `stays`: it is still to be done, so they read how to step off it
+    // what became of a task, said under it by the agent of its space's site. `head`: the same in a few words, where whoever has it is told as well; `stays`: it is still to be done, so they read how to leave it
     const tell = async (task, words, head = '', stays = true) => {
       if (dry) return; const v = await speaks(task.space ? task.space.handle : '').catch(() => null), has = !!head && (task.people || []).length > 0;
       try { await tasks.comment(v ? v.site : site, v ? v.who : me, { task: task.hashtag, text: [words, has && stays ? stepsOff() : ''].filter(Boolean).join(' ') }, !!v); } catch (e) { report.notes.push(Sx('SayItsPeopleWereNotTold3da0', "#{}: its people were not told ({})", task.hashtag, String(e.message || e).slice(0, 80))); }
@@ -437,7 +437,7 @@ module.exports = ({ q, pool, pub, portfolio, tasks, present, CARD, idsOf, read =
     return { hashtag: tag, listing: l.title, day: x.b.out, was, title, steps: steps.length, start: x.start.slice(11) };
   }
   // how somebody who has a task lets go of it, said wherever it is to be done at another time
-  const stepsOff = () => Sx('SayIfThatDoesNotSuitYouStepOffThisTaskAndSomebo9tnn', "If that does not suit you, step off this {task}, and somebody else can take it.");
+  const stepsOff = () => Sx('SayIfThatDoesNotSuitYouLeaveThisTaskAndSomebody92jg', "If that does not suit you, leave this {task}, and somebody else can take it.");
   // a task Cancelled as the member the sync runs for (its creator), as Tasks writes a state: the one before taken back
   const cancel = (site, me, task) => tasks.settle({ ...me, site: site.id }, { task: task.hashtag, state: 'Cancelled' });
   // what a run says, in a line for the loop's view

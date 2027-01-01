@@ -2313,7 +2313,7 @@ const tasksWith = other => require('./apps/3897375')({ pool, q, pub, LIMITS, OPE
   as: (...a) => inNameOf(...a),               // the next of a task that repeats is written as whoever wrote the task
   ...other });      // (other: what a trial of it is handed instead)
 const tasks = tasksWith({});
-// A task nobody has: everybody in its space is told by the agent of their site, as somebody steps off it and when it starts soon. One that changed by itself: whoever has it is told (apps/3897375.free.js)
+// A task nobody has: everybody in its space is told by the agent of their site, as somebody leaves it and when it starts soon. One that changed by itself: whoever has it is told (apps/3897375.free.js)
 const freeTasks = require('./apps/3897375.free')({ q, pool, idsOf: born.idsOf, tasks, agentOn: site => greet.on(site), siteOf: async id => { const s = (await loadSites()).find(x => Number(x.id) === Number(id)); return s && hostsOf(s)[0] ? siteFor({ headers: { host: hostsOf(s)[0] } }) : null; },
   email: (id, m) => writeTo(id, m), tell: (id, what) => phone.tell(id, what), called: (me, rows) => calledFor(me, rows), as: (id, work) => reader.run({ me: { id, admin: false } }, work), at: async tag => await pathOf('tasks') + (tag ? '/' + tag : ''), log: line => console.log('[tasks] ' + line) });
 const openSheets = require('./apps/13790.live')({ stopping: () => !!stopping.at }), left = req => () => !!(req.socket && req.socket.destroyed);      // a sheet that is open follows Mench: that of an intent, and the Editor of Listings. left: whether whoever asked is gone

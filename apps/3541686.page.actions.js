@@ -5,10 +5,10 @@
   const actEntry = kind => menuChoices('ActionsThatCount').find(e => e.key === kind) || menuChoices('ActionsOnlyShown').find(e => e.key === kind) || {};
   const actIcon = kind => coverIcon(actEntry(kind).cover, 'circle');
   const actWho = u => '<b>' + esc(u ? u.name || u.handle : Tx('SaySomeone', "Someone")) + '</b>', actTitle = c => !c ? '' : c.closed || !c.title ? '#' + esc(c.hashtag) : esc(shortOf(c.title, longest('CharactersInTheTitleOfAnAction')).text);      // (its first words: the whole of it is a press away)
-  // a task whose last member stepped off it, or was taken off; and one that is said to be free: by a loop that gives it to nobody, or by the agent of the site when it starts soon. Then who has it since
+  // a task whose last member left it, or was taken off; and one that is said to be free: by a loop that gives it to nobody, or by the agent of the site when it starts soon. Then who has it since
   const offSays = (x, by, to) => { const since = x.taken ? x.taken.handle === ME.handle ? Hx('SayYouHaveItNow', "You have it now") : Hx('SayHasItNow4ih5', "{} has it now", actWho(x.taken)) : x.now ? Hx('SayItIsNow6zav', "It is {} now", '<b>' + esc(x.now) + '</b>') : '';
     return (x.still ? since ? Hx('SayNobodyHadTakenThisTaskYet', "Nobody had taken this {task} yet") : Hx('SayNobodyHasTakenThisTaskYet', "Nobody has taken this {task} yet") : x.let ? since ? Hx('SayThisTaskWasFreeToTake', "This {task} was free to take") : Hx('SayThisTaskIsFreeToTake', "This {task} is free to take")
-      : x.off === 'self' ? Hx('SaySteppedOffATask5gqy', "{} stepped off {a task}", by) : x.off === 'you' ? Hx('SayTookYouOffATask0ebf', "{} took you off {a task}", by) : Hx('SayTookOffATask7gdi', "{} took {} off {a task}", by, to))
+      : x.off === 'self' ? Hx('SayLeftATask88kt', "{} left {a task}", by) : x.off === 'you' ? Hx('SayTookYouOffATask0ebf', "{} took you off {a task}", by) : Hx('SayTookOffATask7gdi', "{} took {} off {a task}", by, to))
       + (since ? '. ' + since : x.off ? '. ' + Hx('SayNobodyHasItNow', "Nobody has it now") : ''); };
   // what an action says, as HTML with no link in it: the sentence, and of what
   function actSays(x) {

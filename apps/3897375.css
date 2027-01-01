@@ -299,8 +299,8 @@ dd .tterm b { font-weight: 600; }
 .tmain .trow.sel, .tmain .trow.sel:hover { --row: color-mix(in srgb, var(--blue) 13%, var(--bg)); background: var(--row); box-shadow: inset 3px 0 0 var(--blue); }
 .tselw input { width: 16px; height: 16px; margin: 0; accent-color: var(--blue); cursor: pointer; }
 .tmain .tgroup h2 { display: flex; align-items: flex-start; }
-.tmain .tgroup h2 > button { flex: 1; min-width: 0; width: auto; padding-left: 6px; }
-.tmain .tgroup h2 > .tgsel { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; margin: 11px 0 0 10px; border-radius: 7px; cursor: pointer; }      /* from the top, in line with the heading's words: a folded heading is taller below, and the check does not move */
+.tmain .tgroup h2 > button { flex: 0 1 auto; min-width: 0; width: auto; padding-right: 8px; }
+.tmain .tgroup h2 > .tgsel { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; margin-top: 7px; border-radius: 9px; cursor: pointer; }      /* behind the name of the group, in line with its words: a folded heading is taller below, and the check does not move */
 .tmain .tgroup h2 > .tgsel:hover { background: var(--hover); }
 .tmb .wsi { flex: none; width: 15px; height: 15px; font-size: 15px; color: inherit; }
 .tmb.tmall { margin-left: 6px; border-left: 1px solid color-mix(in srgb, var(--bg) 25%, transparent); border-radius: 0 11px 11px 0; padding-left: 14px; }
@@ -319,20 +319,21 @@ dd .tterm b { font-weight: 600; }
 }
 
 /* ---------- a task's two lines ----------
-   Two columns: its check and, under it, who it is given to (room for a whole face and two halves); the title with its ⋯ and,
-   under the title, the status, the dates, the time and the space, in one line that never wraps. The status has its color, and
+   At the left its check and nothing else, in a column that is as high as the task, so a press anywhere in it chooses the task. Beside it the title with its ⋯ and,
+   under the title, who it is given to, the status, the dates, the time and the space, in one line that never wraps. The status has its color, and
    all that follows it is gray: an overdue date, a running clock, and a space's own picture drawn in gray tones. */
-.tmain .tlist .trow { grid-template-columns: 36px minmax(0, 1fr) 30px; grid-template-areas: "c t m" "p i i"; }
-.tmain .trow > .tselw { grid-area: c; align-self: start; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: 1px 0 0 -6px; border-radius: 7px; cursor: pointer; }
-.tmain .trow > .tselw:hover { background: var(--hover); }
+.tmain .tlist .trow { grid-template-columns: 36px auto minmax(0, 1fr) 30px; grid-template-areas: "c t t m" "c p i i"; cursor: pointer; }
+.tmain .trow > .tselw { grid-area: c; align-self: stretch; display: flex; align-items: flex-start; justify-content: center; margin: -10px -10px -10px -16px; padding: 18px 14px 0 0; cursor: pointer; }
+.tmain .trow > .tselw:hover > input { border-radius: 3px; box-shadow: 0 0 0 6px var(--hover); }
 .tmain .tlist .trow > .tt { align-self: start; padding: 3px 0; }      /* the first line of a long title stays beside its check */
 .tmain .tlist .trow > .trdots { align-self: start; }
-.tmain .tlist .trow > .tp { grid-area: p; display: flex; min-width: 0; margin-left: -3px; }
+.tmain .tlist .trow > .tp { grid-area: p; display: flex; min-width: 0; }
 .tmain .tlist .trow > .tp > .tcell { max-width: none; min-height: 0; margin: 0; padding: 0; border-radius: 11px; }
 .tmain .tlist .trow > .tp .tfree { width: 22px; height: 22px; }
 .tmain .tlist .trow > .tinfo { grid-area: i; }
 .tmain .tlist .trow > .tinfo, .tmain .tlist .trow > .tinfo > :not(.ts), .tmain .tlist .trow > .tinfo > :not(.ts) * { color: var(--muted); }
 .tmain .tlist .trow > .tinfo .late { font-weight: inherit; }
+.tmain .tlist .trow > .tinfo > span.td.tspan { width: auto; min-width: var(--tcol-d, 104px); }      /* (one day with its hours, from the one to the other) */
 .tmain .tlist .trow > .tinfo .ttime .tdot { background: var(--muted); }
 .tmain .tlist .trow > .tinfo :is(img, .cve, .wse) { filter: grayscale(1); }
 /* 11:52 pm: "for the second line where the status, the due date, and the project exist, you're maximizing and using 100% of
@@ -427,10 +428,9 @@ dd .tterm b { font-weight: 600; }
 /* a task in one line, where the list is wide enough for all of it: whose it is, what it is, then in columns how it stands, when it may begin, when it is due, its project and its time */
 @container (min-width: 880px) {
   .tmain .tlist .trow { grid-template-columns: 36px 44px minmax(0, 1fr) min(46%, 620px) 30px; grid-template-areas: "c p t i m"; padding-block: 5px; contain-intrinsic-block-size: auto 46px; }
-  .tmain .tlist .trow > :is(.tselw, .tt, .trdots) { align-self: center; margin-top: 0; }
-  .tmain .tlist .trow > .tp { margin-left: 0; }
-  .tmain .tlist .trow > .tinfo { display: grid; grid-template-columns: 88px 100px 104px minmax(0, 1fr) auto; grid-auto-flow: dense; }
-  .tmain .tlist .trow > .tinfo > .tsa { grid-column: 2; } .tmain .tlist .trow > .tinfo > .td { grid-column: 3; } .tmain .tlist .trow > .tinfo > .tw { grid-column: 4; } .tmain .tlist .trow > .tinfo > .tti { grid-column: 5; }
+  .tmain .tlist .trow > :is(.tt, .trdots) { align-self: center; margin-top: 0; } .tmain .tlist .trow > .tselw { align-items: center; margin-block: -5px; padding-top: 0; }
+  .tmain .tlist .trow > .tinfo { display: grid; grid-template-columns: 88px 104px 104px minmax(0, 1fr) auto; grid-auto-flow: dense; }
+  .tmain .tlist .trow > .tinfo > .tsa { grid-column: 2; } .tmain .tlist .trow > .tinfo > .td { grid-column: 3; } .tmain .tlist .trow > .tinfo > .td.tspan { grid-column: 2 / span 2; } .tmain .tlist .trow > .tinfo > .tw { grid-column: 4; } .tmain .tlist .trow > .tinfo > .tti { grid-column: 5; }
 }
 /* a task that repeats: a small sign beside its due date, and in its window a press on how often, with the ones before and after it */
 .trep { display: inline-grid; place-items: center; margin-left: 2px; color: var(--muted); } .trep :is(svg, i) { width: 11px; height: 11px; font-size: 11px; }
