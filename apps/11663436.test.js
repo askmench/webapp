@@ -1,0 +1,58 @@
+// Day Plan: how a day is shared out and put in order, and what it reads and writes of it (apps/11663436.js, apps/11663436.page.js). Run: node apps/11663436.test.js
+// With a scratch PostgreSQL database named in MENCH_TEST_PG the hours are said on a real Mench, and read back. What Mench is, in full: https://mench.com/about
+'use strict';
+const assert = require('assert'), fs = require('fs'), path = require('path'), ID = require('../ids'), plan$ = require('./11663436');
+let n = 0; const is = (a, b, why) => { assert.deepStrictEqual(a, b, why); n++; };
+const page = fs.readFileSync(path.join(__dirname, '11663436.page.js'), 'utf8'), { way, times, order, share, min, clock } = new Function(page.slice(page.indexOf('  /* ---- the arithmetic'), page.indexOf('  /* ---- end of the arithmetic')) + '\nreturn { way: dpWay, times: dpTimes, order: dpOrder, share: dpShare, min: dpMin, clock: dpClock };')();
+const by = { between: 10, pace: 20 }, stop = (id, x = {}) => ({ id, from: 660, to: 960, long: 90, place: id, at: [49.28, -123.12], ...x }), says = list => list.map(x => [x.id, clock(x.begin), clock(x.end), x.late]), ids = days => Object.fromEntries([...days].map(([h, list]) => [h, list.map(x => x.id)]));
+
+is([min('13:15'), min(''), clock(795), clock(1440)], [795, null, '13:15', '00:00']);
+// the way: none within one home, what it takes to leave and get in to one next door, more the further it is, and twice that where the map lacks one
+is([way(null, stop('a'), by), way(stop('a'), stop('a'), by), way(stop('a'), stop('b'), by), way(stop('a'), stop('b', { at: [49.325, -123.12] }), by), way(stop('a'), stop('b', { at: undefined }), by)], [0, 0, 10, 25, 20]);
+// one after another, on the five minutes; what is done too late is said, and an hour they cannot be there at
+is(says(times([stop('a', { long: 105 }), stop('b'), stop('c', { from: 900 })], by)), [['a', '11:00', '12:45', 0], ['b', '12:55', '14:25', 0], ['c', '15:00', '16:30', 30]]);
+is(times([stop('a', { set: 700 }), stop('b', { set: 720 })], by).map(x => [x.begin, x.early]), [[700, false], [720, true]], 'the hour somebody was told stays');
+// what has to be done first comes first, and what is near follows
+is(order([stop('late', { to: 1200 }), stop('soon', { to: 780 }), stop('mid')], by).map(x => x.id), ['soon', 'mid', 'late']); is(order([stop('b'), stop('guests', { soon: true }), stop('c', { to: 700 }), stop('was', { done: true })], by).map(x => x.id)[0], 'was', 'nothing comes before what is done'); is(order([stop('a', { long: 200 }), stop('guests', { soon: true, long: 120 })], by).map(x => x.id), ['guests', 'a'], 'where guests come first');
+const west = { at: [49.28, -123.20] }, east = { at: [49.28, -123.00] }; is(ids(share(new Map(), [stop('w1', west), stop('e1', east), stop('w2', west), stop('e2', east)], ['ann', 'bo'], by)), { ann: ['w1', 'w2'], bo: ['e1', 'e2'], '': [] }, 'each stays on their side of the city');
+// it is shared out evenly, what somebody has stays with them, and nobody gets what they may not have
+{ const d = share(new Map([['ann', [stop('a1'), stop('a2')]]]), [stop('x'), stop('y')], ['ann', 'bo'], by); is([d.get('ann').map(x => x.id).sort(), d.get('bo').map(x => x.id).sort()], [['a1', 'a2'], ['x', 'y']]); }
+is(ids(share(new Map(), [stop('x', { can: new Set(['bo']) }), stop('y', { can: new Set(['cy']) })], ['ann', 'bo'], by)), { ann: [], bo: ['x'], '': ['y'] }); is(ids(share(new Map(), [stop('x')], [], by)), { '': ['x'] });
+{ const many = Array.from({ length: 120 }, (_, i) => stop('s' + i, { at: [49.2 + i % 11 / 100, -123.2 + i % 17 / 100], to: 900 + i % 5 * 60 })), at = Date.now(), d = share(new Map(), many, Array.from({ length: 30 }, (_, i) => 'p' + i), by), counts = [...d].filter(([h]) => h).map(([, l]) => l.length); is([counts.reduce((a, b) => a + b, 0), Math.max(...counts) <= 5, d.get('').length], [120, true, 0]); assert.ok(Date.now() - at < 4000, 'a large day takes too long'); }
+is([{ due: '2027-01-02 16:00', start: '2027-01-01 11:00' }, { start: '2027-01-01' }, {}].map(plan$.dayFor), ['2027-01-02', '2027-01-01', '']);
+
+(async () => {
+  if (process.env.MENCH_TEST_PG) await whole(process.env.MENCH_TEST_PG);
+  console.log('day plan: ' + n + ' tests passed' + (process.env.MENCH_TEST_PG ? '' : ' (set MENCH_TEST_PG to a scratch database to say the hours on a Mench)'));
+})().catch(e => { console.error(e); process.exit(1); });
+
+// Max, a manager, wrote the cleanings of his homes for the company of Ann, who gives them to Bo and Cy. Max is not in her company, and she reads nothing of his booking system
+async function whole(url) {
+  const { Pool } = require('pg'), app = require('./6287.layer'), pool = app.track(new Pool({ connectionString: url, max: 4 })), q = async (sql, args) => (await pool.query(sql, args)).rows, N = Number, born = require('../born'), pub = require('../publish'), { forget } = require('../memory');
+  try {
+    await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8')); born.forget(); if (forget) forget();
+    const H = {}, E = async (h, id = null, mark = '', by = 12274) => (H[h] = N((await q('SELECT mench.append(12274, $3, 12274, p_id => $2, p_value => $1) AS id', ['@' + h + '\n' + mark + '\n' + h, id, by]))[0].id)), under = (up, one) => q('SELECT mench.append(12274, 12274, 4230, p_entity_in => $1, p_entity_out => $2)', [H[up] || up, H[one] || one]);
+    for (const [h, id, kind, mark] of [['Mention', ID.MENTION, ID.MENTIONS, '@'], ['IncludesAny', ID.INCLUDES_ANY, ID.MENTIONS, ';@'], ['LeadsTo', ID.NEXT, ID.IDEAS, '#']]) { await E(h, id, mark); await under(kind, id); }
+    await q(`SELECT setval(pg_get_serial_sequence('mench.interactions', 'id'), (SELECT max(id) FROM mench.interactions))`); for (const h of ['EstimatedMinutes', 'PlannedTasks', 'PMSLatitude', 'PMSLongitude', 'PMSCity', 'Loft', 'Suite', 'Cabin', 'Max', 'Ann', 'Bo', 'Cy', 'Company']) await E(h);
+    const site = { id: 12274 }, me = h => ({ id: H[h], handle: h, name: h }), face = h => ({ handle: h, name: h, cover: '' }), day = '2027-01-02', tasks$ = [], write = async (title, by, home, x = {}) => { const r = await pub.publish(pool, q, { site, me: me(by), text: title + '\n\n@' + home + (x.minutes ? '\n@EstimatedMinutes ' + x.minutes : ''), language: 'en' }); tasks$.push({ id: N(r.id), hashtag: r.hashtag, title, author: face(by), state: 'Pending', start: day + ' 11:00', due: day + ' 16:00', space: { handle: 'Company' }, people: [], ...x }); return r.hashtag.toLowerCase(); };
+    const loft = await write('CLEAN LOFT', 'Max', 'Loft', { minutes: 105 }), suite = await write('CLEAN SUITE', 'Max', 'Suite', { people: [face('Cy')] }), cabin = await write('CLEAN CABIN', 'Ann', 'Cabin'); await write('Yesterday', 'Max', 'Loft', { start: '2027-01-01 11:00', due: '2027-01-01 16:00' }); await write('Called off', 'Max', 'Loft', { state: 'Cancelled' }); await write('Emails', 'Ann', 'Company'); await write('From a stranger', 'Max', 'Loft', { asks: true });
+    const told = [], tasks = { list: async (s, m) => (m ? { tasks: tasks$.map(t => ({ ...t, give: m.handle === 'Ann' || undefined, forMe: t.people.some(u => u.handle === m.handle) || undefined })), spaces: [{ handle: 'Company', name: 'Company', cover: '', runs: m.handle === 'Ann' || undefined, members: ['Ann', 'Bo', 'Cy'].map(face) }, { handle: 'Else', name: 'Else', members: [] }] } : { signin: true }),
+      assign: async (s, m, b) => { if (m.handle !== 'Ann') throw new pub.Refuse('not yours'); tasks$.find(t => t.hashtag === b.task).people = b.people.map(h => face(['Ann', 'Bo', 'Cy'].find(x => x.toLowerCase() === h))); told.push(b.people.join()); } };
+    const homes$ = { [H.Loft]: { t: 'Loft 5', lat: '49.28213', lng: '-123.11987', city: 'Vancouver' }, [H.Suite]: { t: 'Suite', city: 'Vancouver' } };      // (the homes of Max)
+    const portfolio = { stays: async w => (w.handle === 'Max' ? { home: id => (homes$[id] ? N(id) : 0), stays: [{ home: H.Loft, taken: true, in: day, guests: 3 }, { home: H.Suite, taken: false, in: day, guests: 2 }] } : { home: () => 0, stays: [] }), fieldsSay: async (w, id, fields) => ({ title: homes$[id].t, says: fields.map(f => ({ name: f.name, says: homes$[id][f.name] })).filter(x => x.says) }) };
+    const P = plan$({ q, pool, tasks, portfolio, homes: { among: async (m, list) => (list.includes(H.Cabin) ? { t: 'Cabin', city: 'Whistler' } : null) }, memberAs: async id => Object.keys(H).filter(h => H[h] === id).map(me)[0] || null }), see = async h => (await P.page(site, me(h), day)).stops.map(s => [s.home, s.city, s.people.map(u => u.handle).join(), s.minutes, s.next, s.at, s.planned]);
+
+    is(await see('Ann'), [['Loft 5', 'Vancouver', '', 105, 3, [49.2821, -123.1199], {}], ['Suite', 'Vancouver', 'Cy', undefined, undefined, undefined, {}], ['Cabin', 'Whistler', '', undefined, undefined, undefined, {}]], 'the homes of Max as he has them, one of her own, and nothing of another day, one that is off, of no home, or of a stranger');
+    is([(await see('Bo'))[0][5], (await P.page(site, me('Ann'), day)).spaces.map(w => [w.handle, w.runs, w.members.length]), (await P.page(site, me('Ann'), '2027-03-01')).stops, await P.page(site, null, day)], [undefined, [['Company', true, 3]], [], { signin: true }], 'where a home stands is told to whoever has it or gives it');
+    // the plan is used: who has each, and when they begin
+    const r = await P.plan(site, me('Ann'), { day, stops: [{ task: '#' + loft, who: '@Bo', at: '11:00' }, { task: suite, who: 'cy', at: '12:30' }, { task: cabin, who: '', at: '' }, { task: 'nosuch', who: 'bo', at: '' }] });
+    is([r.gave, r.timed, r.left.length, told, r.stops.map(s => [s.people.map(u => u.handle).join(), s.planned])], [1, 2, 1, ['bo'], [['Bo', { Bo: '11:00' }], ['Cy', { Cy: '12:30' }], ['', {}]]]);
+    // another hour takes the place of the one before, none takes it back, and an hour goes with the person and the day
+    is([(await P.plan(site, me('Ann'), { day, stops: [{ task: loft, who: 'bo', at: '11:30' }, { task: suite, who: 'cy', at: '' }] })).stops.map(s => s.planned), (await q('SELECT count(*) AS n FROM mench.active_links WHERE entity_out = $1', [H.PlannedTasks]))[0].n], [[{ Bo: '11:30' }, {}, {}], '1']);
+    await P.plan(site, me('Ann'), { day, stops: [{ task: loft, who: 'cy', at: '' }] }); is((await see('Ann'))[0][6], {}, 'the hour of Bo is none of Cy'); await P.plan(site, me('Ann'), { day, stops: [{ task: loft, who: 'bo', at: '11:30' }] }); const t = tasks$.find(x => x.hashtag.toLowerCase() === loft); t.start = '2027-01-04 11:00'; t.due = '2027-01-04 16:00'; is((await P.page(site, me('Ann'), '2027-01-04')).stops.map(s => s.planned), [{}], 'moved with its guest, it has none again'); t.start = day + ' 11:00'; t.due = day + ' 16:00';
+    // whoever has it says when they begin, and gives it to nobody; somebody else changes nothing
+    is([(await P.plan(site, me('Cy'), { day, stops: [{ task: suite, who: 'cy', at: '13:00' }] })).stops[1].planned, await P.plan(site, me('Cy'), { day, stops: [{ task: loft, who: 'cy', at: '13:00' }, { task: suite, who: 'bo', at: '13:00' }] }).then(x => [x.gave, x.timed, x.left.map(l => l.why)])], [{ Cy: '13:00' }, [0, 0, ['not yours', 'not yours']]]);
+    for (const body of [{}, { day: 'soon', stops: [{ task: loft, who: 'bo', at: '11:00' }] }, { day, stops: [{ task: loft, who: 'bo', at: '25:00' }] }]) await assert.rejects(P.plan(site, me('Ann'), body), e => e instanceof pub.Say);
+    is((await q('SELECT * FROM mench.compare()')).filter(x => N(x.held) !== N(x.same)), []);
+  } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
+}

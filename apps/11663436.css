@@ -1,0 +1,20 @@
+/* Day Plan: a part for each person, a line for each home they have that day, and how far it is between two */
+.dphead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.dpday { display: inline-flex; align-items: center; gap: 8px; margin-right: 6px; } .dpday b { min-width: 11em; font-size: 16px; font-weight: 650; text-align: center; }
+.dphead .field { width: auto; max-width: 220px; padding: 7px 10px; } .dpgo { margin-left: auto; }
+.dpsums { margin: 12px 16px 4px; color: var(--muted); font-size: 14px; }
+.dpone { margin: 14px 16px 22px; } .dpone > header { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); } .dpone > header > div { flex: 1; min-width: 0; }
+.dpone h3 { margin: 0; font-size: 16px; font-weight: 650; } .dpone small { color: var(--muted); font-size: 13px; } .dpone ul { margin: 0; padding: 0; list-style: none; }
+.dpfree > header h3 { color: var(--warn); }
+.dprow { display: flex; align-items: center; gap: 14px; padding: 9px 0; border-bottom: 1px solid var(--line); } .dprow > div { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.dpwhen { flex: none; width: 148px; font-variant-numeric: tabular-nums; font-size: 14px; } .dpguess { color: var(--muted); }
+.dphome { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .dphome b { font-weight: 600; overflow-wrap: anywhere; } .dphome:hover b { text-decoration: underline; }
+.dprow .field { flex: none; width: 170px; padding: 7px 10px; } .dpstate { flex: none; color: var(--st, var(--muted)); font-size: 13px; }
+.dprow.s-Finished .dphome b { color: var(--muted); font-weight: 500; }
+.dpway { padding: 5px 0 5px 162px; color: var(--muted); font-size: 12.5px; }
+.dpone .dplate { color: var(--red); } .dplate .ic { width: 12px; height: 12px; fill: currentColor; }
+.dpmake { margin: 14px 16px 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; } .dpmake h3 { margin: 0 0 10px; font-size: 15px; font-weight: 650; }
+.dpwho { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; } .dpwho label { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px 5px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; cursor: pointer; } .dpwho label:has(:checked) { border-color: var(--ink); }
+.dpbar { position: sticky; bottom: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); background: var(--bg); } .dpbar p { flex: 1; min-width: 200px; margin: 0; font-size: 14px; }
+@media (max-width: 690px) { .dpbar { bottom: calc(56px + env(safe-area-inset-bottom)); } body:has(#tabpull) .dpbar { bottom: calc(76px + env(safe-area-inset-bottom)); } }      /* above the bar at the foot */
+@media (max-width: 620px) { .dpday { width: 100%; justify-content: space-between; } .dpgo { margin-left: 0; } .dprow { flex-wrap: wrap; gap: 2px 10px; } .dpwhen, .dprow > div { width: 100%; flex: none; } .dpwhen { color: var(--muted); font-size: 13px; } .dprow .field { width: 100%; margin-top: 6px; } .dpway { padding-left: 0; } }

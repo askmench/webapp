@@ -45,8 +45,12 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    // who goes where on a day: an app that is being built (its files are named by the number it gets here)
-    { handle: 'DayPlan', name: 'Day Plan', cover: 'far fa-route', bio: 'Who goes where on a day, and in which order. One line for each person says how many homes they have, how long that takes and when they are done; under it stands each home, and how far it is to the next. It holds the cleanings of every {space} somebody works in, so a cleaning company has one plan for all the managers it cleans for.' },
+    // Day Plan (apps/11663436.js): the hour somebody begins, and what a day is worked out by
+    { handle: 'PlannedTasks', name: 'Planned', cover: 'far fa-route', under: [['WhatLinksSay', 110]], named: 'DayPlan', bio: 'When somebody is to begin {a task}, as Day Plan has it. The link is from whoever has it to this list, with the {task}, and says the day and the hour. It counts while they have it and while it is still on that day.' },
+    { handle: 'MinutesOfACleaning', name: 'Minutes of a Cleaning', cover: 'far fa-broom', under: [['HospitalityLimits', 180, '90']], bio: 'How long a cleaning is taken to last in Day Plan, where neither it nor its template says so (@@EstimatedMinutes).' },
+    { handle: 'MinutesBetweenTwoHomes', name: 'Minutes Between Two Homes', cover: 'far fa-stopwatch', under: [['HospitalityLimits', 181, '10']], bio: 'What it takes to leave one home and to begin in the next, without the way between them.' },
+    { handle: 'KilometersAnHourBetweenHomes', name: 'Kilometers an Hour Between Homes', cover: 'far fa-route', under: [['HospitalityLimits', 182, '20']], bio: 'How fast somebody gets from one home to the next, in a straight line, by which Day Plan works out how long the way is.' },
+    { handle: 'TasksInOneDayPlan', name: '{Tasks} in One Day Plan', cover: 'far fa-list-check', under: [['HospitalityLimits', 183, '300']], bio: 'How many {tasks} of one day are planned at once, at most.' },
     // who has how much to do: an app that is being built (its files are named by the number it gets here)
     { handle: 'Workload', name: 'Workload', cover: 'far fa-bars-progress', bio: 'Who has how much to do. One line for each person says what is late, what is open and what is planned on each day of the week, and which days they are off. A cleaning that is due on a day off goes to the next person.' },
     // at which widths of a window the left menu changes its form, and how far any size may go (apps/3898679.sizes.js)
@@ -195,6 +199,8 @@ module.exports = {
     { handle: 'DaysOfMessagesReadAgain', name: 'Days of {Messages} Read Again', cover: 'far fa-hashtag', under: [['LoopLimits', 52, '45']], bio: 'How many days of {messages} {a loop} that looks for templates reads again, once it went through all there are: what stood alone then may have become one of many.' }
   ],
   /** @type {any[][]} */ links: [
+    // Day Plan, an app by itself
+    ['apps', 'DayPlan'], ['AppsProperties', 'DayPlan', 23], ['AppsThatKeepThemselvesCurrent', 'DayPlan'], ['AppsWithoutANumber', 'DayPlan'],
     // which apps have a list for a widget, and the ones everybody finds among the widgets of the Left Menu Editor, each off until it is turned on
     ['AppWidgetReads', 'Reservations', 1, 'reservations/next'], ['AppWidgetReads', 'Channels', 2, 'channels/newest'], ['AppWidgetReads', 'Messages', 3, 'inbox/waiting'], ['AppWidgetReads', 'Workspaces', 4, 'spaces'], ['AppWidgetReads', 'Goals', 5, 'goals'],
     ['AppWidgetReads', 'Loops', 6, 'loops'], ['AppWidgetReads', 'Drive', 7, 'drive'], ['AppWidgetReads', 'feed', 8, 'timeline'], ['AppWidgetReads', 'Expenses', 9, 'expenses'], ['AppWidgetReads', 'CustomAgents', 10, 'customagents'], ['AppWidgetReads', 'Domains', 11, 'domains'],
@@ -422,6 +428,33 @@ home: only the home whose name holds these words` },
       words: 'These are {tasks}, each with its number:\n\n{{tasks}}\n\nBelow are decisions, open questions and next steps, each with a letter and a number such as s3. Say of each which {task} does it. It has to be the same work, and not only the same subject. Where none does, or you are not sure, the answer is 0.\n\nAnswer with one line for each and nothing else: s3:17' }
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    // Day Plan (apps/11663436.js): what it does, and how a cleaning company begins
+    { key: 'PlanWhoGoesWhereOnADay', after: 'SeeWhatEachAppDoes', title: 'Plan who cleans where on a day, and in which order',
+      words: `Every cleaning of a day on one page, in the order each person does them.
+
+- Choose a day. What nobody has yet stands first, and then everybody with their homes: when they begin and end at each, how long it takes, and how many minutes it is to the next.
+- An hour that was planned stands in black, and one that is only worked out in gray. What would be done after it has to be is in red.
+- Press Plan this day, and say who works. What nobody has is shared out among them, by who is near and who has the least to do. Everybody's homes are put in order, those that guests come to that day before the rest. Where you know better, give a home to somebody else. Nothing changes until you press Use this plan.
+- From then on each {task} says who has it, and when they begin stands here. Whoever gets a new one is told, as with any {task}.
+- Directions opens a map with the homes of one person in their order.
+- No AI model is asked, so it costs nothing.
+- It holds every {space} you work in. That makes it the plan of a cleaning company as well, for all the managers it cleans for.
+
+@@DayPlan
+@@tasks where each cleaning is` },
+    { key: 'CleanForSeveralManagersInOnePlan', after: 'PlanWhoGoesWhereOnADay', title: 'Clean for several managers, and see all of it as one plan',
+      words: `A cleaning company has {a space} of its own on {Mench}, and one plan for every manager it cleans for.
+
+1. Start {a space} for your company, and add your cleaners to it in {Spaces}.
+2. Tell each manager what it is called, such as @SparkleClean. They write that in the Cleaning Task Group of the homes you clean.
+3. From then on each checkout of those homes is {a task} of yours, with its checklist and the hours it can be done in. Where {a guest} stays longer or cancels, it follows.
+4. Open Day Plan the evening before, and press Plan this day.
+5. Each of your cleaners opens their day on the phone, checks off what is done, and says what is broken or runs short.
+
+No manager sees what you do for another. What a manager is paid and what guests write to them, you do not see.
+
+@@DayPlan
+@@Workspaces` },
     // what a guest broke: what the form of a report asks, and what a claim is made of where its loop names nothing else (apps/7691979.follows.js)
     { key: 'DidAGuestBreakIt', by: '', after: 'FixRequestForm', title: 'Did {a guest} break it?', words: 'Then it can be claimed from them.', refs: ['SingleChoice'], leads: ['AGuestBrokeIt', 'NobodyKnowsWhoBrokeIt'] },
     { key: 'AGuestBrokeIt', by: '', title: 'Yes, {a guest} broke it', words: '', refs: ['DamageClaims'] },
