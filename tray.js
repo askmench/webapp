@@ -54,8 +54,6 @@ module.exports = {
     { handle: 'AsItWas', name: 'As It Was', cover: 'far fa-calendar-clock', bio: 'Any page as it was on a day you choose: what it said then, where it stood, and what is different today.' },
     { handle: 'LinksShownAsTheyWere', name: 'Links Shown as They Were', cover: 'far fa-calendar-clock', under: [['ServerLimits', 93, '1500']], bio: 'How many links of {an entity} {As It Was} reads at most, those of that day and those of today each.' },
     { handle: 'DaysOfChangeShown', name: 'Days of Change Shown', cover: 'far fa-calendar-clock', under: [['IntentLimits', 93, '14']], bio: 'How many of the last days on which a page was changed {As It Was} offers.' },
-    // what is never compared with what somebody wrote before (apps/3904406.holds.js)
-    { handle: 'NotCompared', name: 'Not Compared', cover: 'far fa-not-equal', under: [['WhichOneHolds', 1]], bio: 'What says what happened, what was asked, or what somebody else decides. {A loop} that looks for what contradicts leaves out {an intent} that references one of these, and so it does {a task} and {a loop}. Place another here, and it is left out too.' },
     // what photos and videos show, in words (apps/3904406.shows.js)
     { handle: 'PhotosInOneQuestion', name: 'Photos in One Question', cover: 'far fa-hashtag', under: [['LoopLimits', 58, '6']], bio: 'How many photos and videos {an AI model} is shown at a time by {a loop} that has it say what each shows.' },
     { handle: 'DollarsToSayWhatPhotosShow', name: 'Dollars of One Run That Looks at Photos', cover: 'far fa-hashtag', under: [['LoopLimits', 59, '0.5']], bio: 'How many US dollars one run of {a loop} that has {an AI model} say what photos show takes of the key of its {member}. What is left then has its turn in the next run.' },
@@ -153,8 +151,6 @@ module.exports = {
   ],
   /** @type {any[][]} */ links: [
     ['apps', 'AsItWas'], ['AppsOfMench', 'AsItWas', 12], ['RequireMemberApps', 'AsItWas'], ['AppsWithoutANumber', 'AsItWas', 41], ['AppsThatOpenOnAnEntity', 'AsItWas', 21], ['AppsThatOpenOnAnIntent', 'AsItWas', 21], [ID.ENTITY_DROPDOWN, 'AsItWas', 32], [ID.INTENT_DROPDOWN, 'AsItWas', 14],
-    // what is never compared with what somebody wrote before (apps/3904406.holds.js): the updates of the site, what its chats were asked, know and tell one another, the law, and what says the page of an app
-    ['NotCompared', 'SiteUpdates', 1], ['NotCompared', 'WhatYouAsked', 2], ['NotCompared', 'WhatAChatKnows', 3], ['NotCompared', 'BetweenChats', 4], ['NotCompared', 'GenieLaw', 5], ['NotCompared', 'AppPage', 6],
     // what is near each home (apps/11256405.js): of what Mench holds itself, the nearest by where it stands
     ['LookedForNearHomes', 'Airports', 5, '1 within 120 km'], ['LookedForNearHomes', 'Landmarks', 6, '3 within 10 km'], ['LookedForNearHomes', 'Universities', 7, '1 within 10 km'],
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
@@ -187,6 +183,10 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhatItShows: 'the line of the privacy policy that says it, which the owner reads first (apps/3904406.shows.js)' },
   /** @type {any[]} */ changes: [
+    // which of two holds: two agents, two commands and two orders each go their own way (apps/3904406.holds.js)
+    { intent: 'FindWhatCannotBothHold', by: '', was: 'where they are about other homes, people, apps or times, and where one is the rule', now: 'where they are about other homes, people, apps or times, where each is the way of another agent, skill, step or command, and where one is the rule' },
+    { intent: 'FindWhatCannotBothHold', by: '', was: '- A wish, a question, the news of one day and what was done on it contradict nothing.', now: '- A wish, a question, what was ordered once, such as a video or a text, the news of one day and what was done on it contradict nothing.' },
+    { intent: 'FindWhatCannotBothHold', by: '', was: 'and where you are not sure, leave it out.', now: 'and where you are not sure, or would have to write that they can conflict, or only if something else were so, leave it out.' },
     // a name written with two signs is no reference: each of these is one again (registry.test.js)
     { intent: 'HaveWorkRepeatItself', was: 'Give it a last day with @@HoldsUntil,', now: 'Give it a last day with @HoldsUntil,' },
     { intent: 'SeeWhatWaitsForYou', was: 'for the days @@DaysAProposalWaits says.', now: 'for the days @DaysAProposalWaits says.' },

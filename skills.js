@@ -302,6 +302,8 @@ const touched = ids => {
 const changed = async id => { if (state.ask && state.all.has(N(id))) await anew(); };
 /** the hashtag a skill goes by today, by the one it was born with @param {string} key @returns {string} */
 const at = key => (held.get(String(key).toLowerCase()) || {}).hashtag || key;
+/** the number of the words it is read by today: what was asked by others before is older than that @param {string} key */
+const version = key => N((held.get(String(key).toLowerCase()) || {}).version) || 0;
 /** is this intent a skill of the core engine? @param {number} id */
 const isCore = id => state.all.has(N(id));
 /** every skill of the core engine, by id */
@@ -410,4 +412,4 @@ function stub() {
 /** For a test: these words as this skill, or as the skill about an entity where a number is given. `refs`: the entities its lines stand for, { the handle in the line: [id, name] }. `stay`: stub() leaves them. `names`: what it references by itself, { the handle each was born with: its id } @param {string | number} key @param {string} words @param {Record<string, any[]>} [refs] @param {boolean} [stay] @param {Record<string, number>} [names] */
 const put = (key, words, refs, stay, names) => { if (stay) stays.add(String(key).toLowerCase()); if (typeof key === 'number') abouts.set(key, made(words)); else keep(String(key).toLowerCase(), words, refs ? { refs: new Map(Object.entries(refs).map(([h, [id, name]]) => [h.toLowerCase(), { id, name, born: h.toLowerCase() }])) } : names ? { names: Object.entries(names).map(([h, id]) => ({ id, born: h.toLowerCase() })) } : {}); };
 
-module.exports = { OF, EVERY, reads, actions, say, start, read, again, touched, changed, isCore, at, all, tables, needed, refusal, health, write, sayAnew, stub, put, compile, render, sayings, wrong, told, saysOf, entitiesOf, declared, Missing };
+module.exports = { OF, EVERY, reads, actions, say, start, read, again, touched, changed, isCore, at, version, all, tables, needed, refusal, health, write, sayAnew, stub, put, compile, render, sayings, wrong, told, saysOf, entitiesOf, declared, Missing };

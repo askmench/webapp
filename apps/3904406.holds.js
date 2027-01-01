@@ -11,8 +11,9 @@
      who tells          an AI model that is shown how each begins (#FindWhatCannotBothHold), and the same one once more, shown the two alone with all their words
      what is kept       on the list @Contradicts, for its writer: each that was looked at, by the number its words had, so that it is looked at again once they change and never before; and from the newer to the older each two that cannot both hold, with why
 
-   What they said both hold is asked of again only once one of the two changes. A question is taken back where one of the two changed since: it asked about other words. */
-const mench = require('../interactions'), together = require('../together'), { onList } = require('../listed'), { ANSWERS } = require('../readers'), pub = require('../publish'), { keysOf } = require('./7697939'), { needed } = require('../skills');
+   What they said both hold is asked of again only once one of the two changes. A question is taken back where one of the two changed since: it asked about other words. And where the instruction the model goes by says something else since (#FindWhatCannotBothHold),
+   the model is asked once more of each question that still waits, and takes back what it no longer finds. */
+const mench = require('../interactions'), together = require('../together'), { onList } = require('../listed'), { ANSWERS } = require('../readers'), pub = require('../publish'), { keysOf } = require('./7697939'), { needed, version } = require('../skills');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const W = require('./3904406.tiewords'), asking = require('./3904406.asks'), { SAID } = require('./3904406.tied'), { inert } = require('./7663199');      // (inert: no sign in what a model wrote references anything)
 const { MENTION, NEXT, INCLUDE, LISTED_INTENT: LISTED } = require('../ids');
@@ -34,8 +35,8 @@ async function near(all, some, most, not = () => false) {
   return out;
 }
 
-/* ai: asks an AI model, and says which entities are AI models (modelsAmong); can(id, action): whether that member was given an action; gone(): what gives way already (apps/3904406.tied.js); past(): what holds no more, by what it says itself (apps/7723776.until.js); home(): the site itself; readable(id): SQL, whether that member may read the intent p */
-module.exports = ({ q, pool, born, ai, can, gone, past = async () => new Map(), home, readable, stopping = () => false, now = Date.now, log = () => {} }) => {
+/* ai: asks an AI model, and says which entities are AI models (modelsAmong); can(id, action): whether that member was given an action; gone(): what gives way already (apps/3904406.tied.js); past(): what holds no more, by what it says itself (apps/7723776.until.js); home(): the site itself; asOf(): the number of the words the model is asked by; readable(id): SQL, whether that member may read the intent p */
+module.exports = ({ q, pool, born, ai, can, gone, past = async () => new Map(), asOf = () => version('FindWhatCannotBothHold'), home, readable, stopping = () => false, now = Date.now, log = () => {} }) => {
   const { begin, over, each, ask, note } = asking({ q, pool, ai, stopping, now, log }); let busy = false;      // (one run at a time)
   const over$ = async () => new Map([...await gone(), ...await past()]);      // what holds no more, by another's word or by its own
   const idsOf = async () => { const at = await born.idsOf(q, ['WhichOneHolds', 'Contradicts', 'NotCompared', 'Loops', 'todo', 'Decision', 'Reads', 'Changes', 'Deletes']), id = h => N(at[h.toLowerCase()]) || 0, out = id('NotCompared') ? await mench.links(q, { entity_type: INCLUDE, entity_in: id('NotCompared'), entity_out: mench.SOME, alone: true }, 'l.entity_out AS id') : [];
@@ -70,13 +71,17 @@ module.exports = ({ q, pool, born, ai, can, gone, past = async () => new Map(), 
       const keep = (some, hits = []) => together(pool, async run => { await mench.writeAll(run, site.id, k.app, some.map(x => ({ type: LISTED, entity_out: k.list, entity_in: me.id, intent_in: x.id, num: x.at, replaces: (seen.get(x.id) || {}).id })));
         if (hits.length) await mench.writeAll(run, site.id, c.by.id, hits.map(h => ({ type: LISTED, entity_out: k.list, entity_in: me.id, intent_in: h.x.id, intent_out: h.y.id, value: inert(h.why) }))); looked += some.length; n += hits.length; });
       const says = (no, x, most) => no + ' (' + day(x.time) + '): ' + W.start(x.text, most), why = (got, no) => { const v = got.get(no) || ''; return W.letters(v) >= SENTENCE ? W.line(v, 400) : ''; };
+      const alone$ = (x, y) => ask(c, skill('FindWhatCannotBothHold'), says(1, x, HOW.whole) + '\n' + says('c1', y, HOW.whole));      // the two alone, with all their words
+      // the model goes by other words than when it found these: of each that still waits it is asked once more
+      let freed = 0; await each(c, open.filter(l => !since(l) && l.id < asOf()), async l => { const got = await alone$(by.get(l.intent), by.get(l.at)), is = got && why(got, 'c1'); if (!got) return; if (!is) freed++;
+        await (is ? mench.writeAll(q, site.id, c.by.id, [{ type: LISTED, entity_out: k.list, entity_in: me.id, intent_in: l.intent, intent_out: l.at, value: inert(is), replaces: l.id }]) : mench.takeBack(q, site.id, c.by.id, [l.id])); });
       const alone = heads.filter(x => !beside.get(x).length); for (let i = 0; i < alone.length; i += 250) await keep(alone.slice(i, i + 250));
       await each(c, W.parts(heads.filter(x => beside.get(x).length), x => [x, ...beside.get(x)].reduce((t, y) => t + Math.min(HOW.each, y.text.length) + 20, 0), { chars: HOW.chars, most: 12 }), async some => {
         const c$ = [], got = await ask(c, skill('FindWhatCannotBothHold'), some.map((x, i) => [says(i + 1, x, HOW.each), ...beside.get(x).map(y => says('c' + c$.push({ x, y }), y, HOW.each))].join('\n')).join('\n\n')); if (!got) return;
-        const hits = [], open = new Set(); for (const [i, p] of c$.entries()) if (why(got, 'c' + (i + 1))) { const sure = await ask(c, skill('FindWhatCannotBothHold'), says(1, p.x, HOW.whole) + '\n' + says('c1', p.y, HOW.whole)); if (!sure) open.add(p.x); else if (why(sure, 'c1')) hits.push({ ...p, why: why(sure, 'c1') }); }
+        const hits = [], open = new Set(); for (const [i, p] of c$.entries()) if (why(got, 'c' + (i + 1))) { const sure = await alone$(p.x, p.y); if (!sure) open.add(p.x); else if (why(sure, 'c1')) hits.push({ ...p, why: why(sure, 'c1') }); }
         const done = some.filter((x, i) => !open.has(x) && (got.has(String(i + 1)) || c$.some((p, j) => p.x === x && got.has('c' + (j + 1))))); await keep(done, hits.filter(h => done.includes(h.x)));
       });
-      log('[holds] member ' + me.id + ': ' + looked + ' of ' + heads.length + ' new or changed looked at, among ' + all.length + '; ' + n + ' contradict an older one, ' + old.length + ' questions taken back; asked ' + c.asked + ' times, $' + c.cost.toFixed(4));
+      log('[holds] member ' + me.id + ': ' + looked + ' of ' + heads.length + ' new or changed looked at, among ' + all.length + '; ' + n + ' contradict an older one, ' + (old.length + freed) + ' questions taken back; asked ' + c.asked + ' times, $' + c.cost.toFixed(4));
       const found = n ? [n === 1 ? Sx('Say1ThingYouWroteContradictsAnOlderOneAtWorkAsk2hcd', "1 thing you wrote contradicts an older one: {At Work} asks which one holds") : Sx('SayThingsYouWroteContradictAnOlderOneAtWorkAsks33ym', "{} things you wrote contradict an older one: {At Work} asks which one holds", n)] : [];
       await note(c, loop, k.its, found[0] || Sx('SayNothingNewContradictsAnythingOlder4x96', "Nothing new contradicts anything older.")); return { found, trouble: c.why ? [c.why] : [] };
     } finally { busy = false; }
