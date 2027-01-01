@@ -1,0 +1,34 @@
+# https://mench.com/@5700030 Render
+# What is pushed to main goes live together: the site runs the branch `live`, and this moves `live` up to main, a quarter of an hour after it last moved at the earliest. So what many push within
+# that time restarts the site once, and in a quiet hour a push goes live at once. What cannot wait is put live by hand, and nothing here minds: git push origin origin/main:live
+# The host is told to build that branch (on Render: Settings, Build & Deploy, Branch). As long as it builds main, every push goes live by itself. What Mench is, in full: https://mench.com/about
+name: try-live
+on:
+  workflow_dispatch:
+  push:
+    branches: [try-live-run]
+permissions:
+  contents: write
+concurrency:
+  group: try-live          # (one waits for its time and takes whatever main holds then; of those that come meanwhile GitHub keeps the newest)
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: move it once its time has come
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVERY: 75          # seconds
+        run: |
+          at() { gh api "repos/$GITHUB_REPOSITORY/$1" --jq "$2"; }
+          for i in $(seq 1 10); do          # (somebody may move it by hand meanwhile, and GitHub may not answer)
+            left=30
+            if main=$(at git/ref/heads/main .object.sha) && live=$(at git/ref/heads/try-live .object.sha) && moved=$(at 'activity?ref=try-live&per_page=1' '.[0].timestamp'); then
+              [ "$live" != "$main" ] || { echo "live holds all of main: ${main:0:8}"; exit 0; }
+              left=$(( $(date -d "$moved" +%s) + EVERY - $(date +%s) )); echo "main is at ${main:0:8}, live at ${live:0:8} since $moved: $left seconds to go"
+              [ $left -gt 0 ] || { gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/try-live" -f sha="$main" --silent && echo "live is at ${main:0:8} now" && exit 0; left=30; }
+            fi
+            sleep $left
+          done
+          exit 1
