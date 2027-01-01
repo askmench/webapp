@@ -74,8 +74,8 @@ module.exports = ({ pool, q, pub, pms, portfolio, can = async () => false, log =
   const setOrder = (site, me, K, company, sc, had, list) => write(async run => { await mench.takeBack(run, site, me.id, had.links); await mench.writeAll(run, site, me.id, list.map(value => ({ type: INCLUDE, entity_in: K.BillingCards, entity_out: company, num: sc, value }))); });
 
   const COMPANY = `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`, cleanOf = h => String(h || '').replace(/^[@#]/, '');
-  // The companies whose bill a member sees, by their numbers: those they run, and those a connection of theirs imports for (apps/3900176.js, billed; billingOf goes by the same)
-  const billed = async me => require('./3900176').billed(await pms.readable(me).catch(() => []), await spaces.of(me));
+  // The companies whose bill a member sees, by their numbers: those they run, those they are in, where they were given the key action @MayPayGenieBill (rights.js), and those a connection of theirs imports for (apps/3900176.js, billed; billingOf goes by the same)
+  const billed = async me => require('./3900176').billed(await pms.readable(me).catch(() => []), await spaces.of(me), me);
   // ...each by its entity, of what was read for them
   async function companiesOf(me, data) {
     const list = data.companies.length ? await mench.entities(q, { id: data.companies }, COMPANY, 'id') : [];

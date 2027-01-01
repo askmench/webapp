@@ -4,7 +4,7 @@
 const mench = require('../interactions'), { picture, plain } = require('./3898679.pictures'), sitekey = require('../sitekey');
 const { saysFor, firstId } = require('../listed');
 const Sx = require('../say');
-const { made } = require('../memory');
+const { made } = require('../memory'), { needs } = require('../rights');
 const { BORN, idsOf } = require('../born'), harness = require('./5705434'), failures = require('./5706136'), spaces = require('../spaces'), misses = require('./3467924.misses'), together = require('../together'), outbound = require('../outbound');
 const { amount, SAID, ASKS } = require('./3895805.tally'), { has, GENERIC, ALLOWS } = require('./3467924.makers'), { AI_LINKS } = require('./7880038'), { INCLUDE, PIN_ENTITY, FOLLOW, ENTITY, REMOVAL, GRANT, LISTED_INTENT: LISTED } = require('../ids');
 const HOUR = require('../numbers')({ keys: 'AIKeysTriedAnHour' }), PLACED = [INCLUDE, PIN_ENTITY], N = Number;
@@ -260,6 +260,7 @@ module.exports = ({ q, log, home, pool, keys, freeHandle, readers, filesAmong, p
     const had = (await connections(q, me)).find(x => x.app === app.id), conn = String(body.conn || '').replace(/^@/, '').toLowerCase();
     if (had && conn !== had.handle.toLowerCase()) throw new Say(Sx('SayYouHaveAConnectionToAlreadyGiveItANewKeyTher4to7', "You have {a connection} to @{} already, @{}: give it a new key there, or remove it first", app.handle, had.handle));
     if (!had && conn) throw new Say(Sx('SayThatConnectionIsNotThereAnyMore', "That {connection} is not there any more"));
+    if (!had) needs(me, 'MayConnectAIModels');               // one more AI model: for whoever was given it (rights.js). One they have gets a new key from whoever made it
     const name = nameOk(body.name);
     if (!had && name.length < 2) throw new Say(Sx('SayGiveTheConnectionANameSuchAsWork3fsb', "Give the {connection} a name, such as \"{} Work\"", app.name));
     if (!tries(me.id, HOUR.keys)) throw new Say(Sx('SayThatIsALotOfKeysInOneHourTryAgainALittleLate4lsj', "That is a lot of keys in one hour. Try again a little later"));

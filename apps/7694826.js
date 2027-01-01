@@ -439,7 +439,7 @@ const agentsOf = ({ q, pool = null, idsOf, write, add, freeHandle, features, con
       if (to) await add(run, site, me.id, INCLUDE, { entity_in: at[BORN.model], entity_out: agentId, num: to });
       return had.length + (to ? 1 : 0); };
     if (does === 'new') {
-      const name = nameOf(body.name), about = String(body.about ?? '').replace(/\r/g, '').trim().slice(0, MOST.about), to = await toId(body.to);
+      needs(me, 'MayMakeAgents'); const name = nameOf(body.name), about = String(body.about ?? '').replace(/\r/g, '').trim().slice(0, MOST.about), to = await toId(body.to);
       if (name.length < 2) throw new Say(Sx('SayGiveTheAgentAName', "Give the {agent} a name"));
       const origin = body.from ? found(await usable(me), body.from) : null; if (body.from && !origin) throw new Say(Sx('SayThereIsNoSuchAgent', "There is no such {agent}"));
       if ((await mine(me)).length >= MOST.agents) throw new Say(Sx('SayYouHaveAgentsTheMostOneMemberKeepsRemoveOneF0ts3', "You have {} {agents}, the most one {member} keeps: remove one first", MOST.agents));

@@ -18,7 +18,7 @@
   async function agApp(r, go, sec) {
     const x = r.app, a = r.agent; if (!a) return () => {}; ag.data = ME ? a : null; const works = a.works || [], apps = works.filter(w => w.does !== 'agent' && !w.agents), asks = works.filter(w => w.does === 'agent' || w.agents), own = !!ME && !a.store && !a.maker; if (own && !stApps.data) await stRead().catch(() => null);      // (the groups it can be offered for)
     go.push(ME ? '<a class="btn" href="' + esc(appOn('messages', '@' + x.handle)) + '">' + icon('comment') + ' ' + Hx('SayMessage', "{Message}") + '</a>' : '<a class="btn" href="' + esc(loginFor()) + '">' + esc(W('login')) + '</a>');
-    if (ME && a.made) go.push('<button type="button" class="btn line" data-agfrom="' + esc(x.handle) + '">' + icon('code-fork') + ' ' + Hx('SayBeginOneFromIt', "Begin one from it") + '</button>');
+    if (given('MayMakeAgents') && a.made) go.push('<button type="button" class="btn line" data-agfrom="' + esc(x.handle) + '">' + icon('code-fork') + ' ' + Hx('SayBeginOneFromIt', "Begin one from it") + '</button>');
     if (own || a.makes) go.push('<button type="button" class="btn line" data-agedit="' + esc(x.handle) + '">' + icon('pen') + ' ' + Hx('SayEdit', "Edit") + '</button>');
     if (ME && a.guides && !a.speaks) go.push('<button type="button" class="btn line" data-prfor="' + esc(x.handle) + '" data-name="' + esc(stName(x)) + '">' + icon('feather') + ' ' + Hx('SayProposeSomething', "Propose something") + '</button>');
     if (own) go.push('<button type="button" class="btn line" data-agremove="' + esc(x.handle) + '">' + icon('times') + ' ' + Hx('SayRemove', "Remove") + '</button>');

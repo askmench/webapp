@@ -9,12 +9,12 @@
                      @GuestStayDeposit    the most they agreed to, its number in hundredths, and what the card is known by (Visa 4242). While they are on the way to leave one, what they agree to with it stands there
                                           without a card, beside the one that is left already
                      @BillingCards        what Stripe calls the card, the connection its number
-     a charge      is made by whoever runs the space, confirmed, with what it is for: from the day the guest arrives until their page closes, and all of them together no more than the guest agreed to. Each is said of the stay
+     a charge      is made by whoever runs the space, or was given @MayChargeDeposits and is in it, confirmed, with what it is for: from the day the guest arrives until their page closes, and all of them together no more than the guest agreed to. Each is said of the stay
                    (@GuestStayCharge: `num` how much, the value what it was for), and the guest reads it on their page. What Stripe calls the payment stands beside it (@BillingPaymentAtStripe, `num` the link that says the charge). Where an answer of Stripe was lost, Stripe is asked first whether the charge was taken
      the end       as their page closes, and once the stay is called off, the card is taken off that customer, and what Mench says of it is taken back (drop) */
 const mench = require('../interactions'), born = require('../born'), together = require('../together'), { unitsOf, centsOf } = require('./20326');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const { INCLUDE } = require('../ids'), N = Number;
+const { INCLUDE } = require('../ids'), { wrote } = require('../rights'), N = Number;
 const TYPED = require('../numbers')({ why: 'CharactersInAValue' });      // how long what is typed may be: its window says the same
 const nameOf = card => (String(card.brand || 'card').replace(/^./, c => c.toUpperCase()) + ' ' + (card.last4 || '0000')).trim();      // what a card is known by
 const money = (cents, cur) => { try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, minimumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100); } catch (e) { return (cents / 100).toFixed(2) + ' ' + cur; } };
@@ -51,13 +51,13 @@ module.exports = ({ q, pool, pub, step, account, askAt, log = () => {}, now = Da
     const k = await kept(s, x.who), c = k && k.cus && await askAt(k.acc); if (!c) return false; const [card] = await c.cards(k.cus); if (!card || card.id === k.pm) return false;
     await say(site, s, x.who, k, { card: [k.next || k.most, nameOf(card)], pm: [k.acc, card.id], way: null }); await clear(c, k.cus, card.id).catch(e => log('[gueststay] a card that was replaced is still kept: ' + String(e && e.message).slice(0, 120))); log('[gueststay] the guest of entity ' + s.id + ' left a card'); return true;
   }
-  // what was charged of the deposits of these stays, by whoever runs the space: Map(a stay → [{ cents, why, time }]), the oldest first
+  // what was charged of the deposits of these stays, by whoever runs the space, or could charge one as they did: Map(a stay → [{ cents, why, time }]), the oldest first
   async function charges(ids, runners) {
     const at = N(await born.idOf(q, 'GuestStayCharge').catch(() => 0)), out = new Map(ids.map(id => [id, []])); if (!at || !ids.length) return out;
-    for (const l of await mench.links(q, { with: { c: 'id' }, entity_type: INCLUDE, entity_in: at, entity_out: ids, alone: true, entity_creator: runners }, 'l.entity_out, l.num, l.value, c.time', 'l.id')) out.get(N(l.entity_out)).push({ cents: N(l.num) || 0, why: String(l.value || '').replace(/^pi_\w+\s*/, ''), time: l.time });
+    for (const l of await mench.links(q, { with: { c: 'id' }, entity_type: INCLUDE, entity_in: at, entity_out: ids, alone: true, if: await wrote('l', 'MayChargeDeposits', runners) }, 'l.entity_out, l.num, l.value, c.time', 'l.id')) out.get(N(l.entity_out)).push({ cents: N(l.num) || 0, why: String(l.value || '').replace(/^pi_\w+\s*/, ''), time: l.time });
     return out;
   }
-  // A charge, by somebody who runs the space and confirmed it: `cents` in `cur`, and `why`, what it is for. `home`: what the guest knows the home by
+  // A charge, by somebody who runs the space, or was given that, and confirmed it: `cents` in `cur`, and `why`, what it is for. `home`: what the guest knows the home by
   async function charge(site, me, s, x, { cur, cents, why, home }) {
     const at = N(await born.idOf(q, 'GuestStayCharge').catch(() => 0)), k = await kept(s, x.who); if (!at || !k || !k.pm) throw new Say(Sx('SayThatGuestLeftNoCard', "That {guest} left no card"));
     const words = String(why || '').replace(/\s+/g, ' ').trim().slice(0, TYPED.why); if (words.length < 3) throw new Say(Sx('SaySayWhatItIsForTheGuestReadsIt1wqb', "Say what it is for: the {guest} reads it")); if (!Number.isInteger(cents) || cents < 100) throw new Say(Sx('SaySayHowMuch1OrMore8n1u', "Say how much, 1 or more"));

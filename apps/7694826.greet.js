@@ -16,8 +16,10 @@
      others         there is somebody they share a project with
      answers        an AI model answers them as this agent: one of their own, or one that somebody shared with their project (agentDoer, apps/3467924.js)
 
-   A line of it that references @YouCouldAsk is nothing the agent says: it is what somebody could ask it first, and stands under the message as a button until they have written something. */
-const mench = require('../interactions'), born = require('../born'), skills = require('../skills'), spaces = require('../spaces'), { made } = require('../memory');
+   A line of it that references @YouCouldAsk is nothing the agent says: it is what somebody could ask it first, and stands under the message as a button until they have written something.
+
+   Whom it could answer nothing, since no AI model answers them as this agent and they may connect none of their own (@MayConnectAIModels, rights.js), it says nothing to. It does once one of these is so. */
+const mench = require('../interactions'), born = require('../born'), skills = require('../skills'), spaces = require('../spaces'), { holds } = require('../rights'), { made } = require('../memory');
 const { INCLUDE, MENTION, INCLUDES_ANY, PIN_ENTITY: PIN } = require('../ids');
 const N = Number, FIELD = 'AgentThatWelcomes', WORDS = 'FirstWordsOfAnAgent', ASK = 'YouCouldAsk', ARE = ['runs', 'cleans', 'works', 'owns', 'stays', 'new'], MARK = '\u0004', LAST = 60, PLACED = [INCLUDE, PIN];      // (LAST: how many days a task that is done still says what somebody does here)
 const one = v => String(v ?? '').replace(/\s+/g, ' ').trim();
@@ -65,6 +67,7 @@ module.exports = ({ q, pool, pub, agents, makers = async () => [], tasks = async
   }
   const said = async (site, me, agent) => { const words = await wordsOf(agent), got = words ? filled(words, await who(site, me, agent)) : null; if (words && !got) log('what agent ' + agent.id + ' says first cannot be read: its braces do not close'); return got; };
 
+  const talks = async (me, agent) => (await holds(me, 'MayConnectAIModels')) || !!(await agents.doer(me, agent).catch(() => null));      // whether it can answer them, or could
   // whether this agent spoke to them already: a message of its own that is kept to them. (`run`: asked again with nobody else writing, so that it is said once)
   const heard = async (ask, me, agent) => (await mench.links(ask, { with: { p: 'intent_in' }, entity_in: me.id, entity_type: INCLUDES_ANY, 'p.entity_creator': agent.id, if: 'l.entity_out IS NULL AND l.intent_out IS NULL' }, '1', '', 1)).length > 0;
   /* Somebody is signed in on this site. Answers the agent where it speaks to them for the first time now, and null where there is nothing to say: { agent, hashtag }. Asked at every page they open, so what was found once is kept */
@@ -73,7 +76,7 @@ module.exports = ({ q, pool, pub, agents, makers = async () => [], tasks = async
     const agent = me && !me.viaKey && !me.viaLoop ? await on(site) : null; if (!agent || N(me.id) === agent.id) return null;
     const key = agent.id + ':' + me.id; if (known.has(key)) return null; if (busy.has(key)) return busy.get(key);
     const work = (async () => {
-      if (await heard(q, me, agent)) { known.set(key, true); return null; }
+      if (await heard(q, me, agent)) { known.set(key, true); return null; } if (!(await talks(me, agent))) return null;
       const got = await said(site, me, agent); if (!got || !got.says) return null;
       class Heard extends Error {}
       try {
@@ -86,7 +89,7 @@ module.exports = ({ q, pool, pub, agents, makers = async () => [], tasks = async
   /** whether they may still have to be spoken to here: answered from memory, for the question every page asks */
   const due = async (site, me) => { const agent = me && !me.viaKey && !me.viaLoop ? await on(site) : null; return !!agent && N(me.id) !== agent.id && !known.has(agent.id + ':' + me.id); };
   // What somebody could ask it first, by who they are: for the conversation, while they have written nothing in it. [] where this is not the agent of the site
-  const asks = async (site, me, id) => { const agent = await on(site); if (!agent || agent.id !== N(id)) return []; const got = await said(site, me, agent); return got ? got.asks : []; };
+  const asks = async (site, me, id) => { const agent = await on(site); if (!agent || agent.id !== N(id) || !(await talks(me, agent))) return []; const got = await said(site, me, agent); return got ? got.asks : []; };
   return { on, due, come, asks, who, said };
 };
 Object.assign(module.exports, { filled, called, FIELD, WORDS, MARK });

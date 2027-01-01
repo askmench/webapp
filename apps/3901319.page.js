@@ -1,7 +1,7 @@
   // First steps: what a new member can do first, each ticked once it is done, read from Mench First steps: the
   // words of each step, and its ticks redrawn in place after a press so the lists under them never jump
   function firstSay(d) {
-    const done = { people: d.people >= 3, tags: d.tags >= 1, ai: d.ai >= 1, photo: !!d.photo, intents: d.intents >= 1 }, list = menuChoices('FirstStepsList').filter(e => e.key in done);
+    const done = { people: d.people >= 3, tags: d.tags >= 1, ai: d.ai >= 1, photo: !!d.photo, intents: d.intents >= 1 }, list = menuChoices('FirstStepsList').filter(e => e.key in done && (e.key !== 'ai' || d.ai || given('MayConnectAIModels')));      // (an AI model is connected by whoever was given that)
     const all = list.map(e => done[e.key]), left = all.filter(x => !x).length;      // the steps are Mench's (@FirstStepsList, apps/7748583.js), in the order of its followers
     return { all, left, keys: list.map(e => e.key), say: left ? (left === 1 ? Tx('SayWelcome1StepToGo3tzm', "Welcome, {}. 1 {step} to go.", ME.name || ME.handle) : Tx('SayWelcomeStepsToGoInAnyOrder8nt4', "Welcome, {}. {} {steps} to go, in any order.", ME.name || ME.handle, left)) : Tx('SayAllDoneYourFeedIsReady88la', "All done. Your {feed} is ready."),
       steps: list.map(e => [e.name, e.key === 'ai' && d.ai ? Tx('SayConnectedItAnswersTheIntentsWhereYouReferenc37ob', "Connected. It answers the {intents} where you reference it, in public, on your key.") : menuFill(e.about || '', [d.people])]) };
@@ -17,7 +17,7 @@
   /* A host's steps, where the home page shows what Genie does (@FirstStepsOfAHost): each leads to the page where it is done, and the last is done here. Which one is next stands on those pages too (hostNext), until none is left */
   const hostKeys = r => menuChoices('FirstStepsOfAHost').filter(e => e.key in r.done), hostTo = (key, r) => ({ company: '/', connect: r.systems ? urlOf('pms') + (urlOf('pms').includes('?') ? '&' : '?') + 'group=' + plainly(r.systems) : urlOf('pms'), genie: urlOf('listings'), ai: urlOf('pms') + '#aimodels' })[key];
   // a booking system is connected by whoever was given that, and no home is here before. Whoever was not is told whom to ask, and goes on with what they can do
-  const hostMay = (e, r) => given('MayConnectApps') || !(e.key === 'connect' || (e.key === 'genie' && !r.done.connect));
+  const hostMay = (e, r) => (e.key === 'ai' ? given('MayConnectAIModels') : given('MayConnectApps') || !(e.key === 'connect' || (e.key === 'genie' && !r.done.connect)));
   const hostDo = (e, r) => (!hostMay(e, r) ? (e.key === 'genie' ? '' : '<span class="dim">' + Hx('SayOnlyMembersWhoWereGivenThatMayDoItSuperpower59rw', "Only {members} who were given that may do it. {Superpowers} says who they are") + '</span>' + (r.ask ? ' <a class="btn small line" href="/' + esc(r.ask) + '">' + Hx('SayAskForIt', "Ask for it") + '</a>' : ''))
     : e.key === 'answers' ? '<button type="button" class="btn small" data-hostanswers>' + Hx('SayTurnItOn', "Turn it on") + '</button>' : '<a class="btn small" href="' + esc(hostTo(e.key, r)) + '">' + (e.key === 'genie' ? esc(W('Listings')) : e.key === 'company' ? Hx('SayStart', "Start") : Hx('SayConnect', "Connect")) + '</a>');
   let hostAll = false;                                       // nothing is left: not asked again while this page is open

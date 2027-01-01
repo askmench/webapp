@@ -25,7 +25,8 @@ const crypto = require('crypto');
 const often = require('../often'), together = require('../together'), born = require('../born'), named = require('../named'), entities = require('../entities');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { inert, REF_LINE } = require('./7704290'), { WHERE, MOST, sends } = require('./7704294'), agreements = require('./7660434'), Deposit = require('./7966811.deposit'), MENU = require('./7966811.menus'), { siteOf } = require('./3900264.bookings');
-const { INCLUDE, MENTION, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids');
+const { INCLUDE, MENTION, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids'), { within, wrote, no } = require('../rights');
+const SETS = 'MaySetUpGuestPages', CHARGES = 'MayChargeDeposits', SEES = 'MayOpenGuestIDs';      // what somebody who runs no space can be given here, in the spaces they are in: each by itself (rights.js)
 const N = Number, low = s => String(s || '').toLowerCase(), STAY = /^S[0-9a-f]{14}$/, WORD = /^[A-Za-z0-9_-]{43}$/, HOUR = /^([01]\d|2[0-3]):[03]0$/, FEATURE = 'GenieGuestReplies';
 const STEP = named(Object.fromEntries(Object.entries(MENU.GuestStaySteps).filter(([k]) => k !== '_'))), FIRST = named({ first: 'GuestStayStepsFirst' });
 const MAY = require('../numbers')({ days: 'DaysAGuestPageLasts', asks: 'QuestionsOfAGuestAnHour', near: 'DaysBeforeAStayItsKeyIsTold', keeps: 'DaysAPhotoIDIsKept' }), TRIES = 20, SHOWN = 60, ACTS = 40, DAY = 864e5;      // TRIES: links that open nothing, an hour, from one address. SHOWN: the questions a page shows. ACTS: what a guest does besides asking, an hour
@@ -60,7 +61,7 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   const Say = pub.Say, wrong = often(TRIES, { now }), asked = often(Infinity, { now }), acted = often(ACTS, { now }), busy = new Set();
   const field = async () => N(await born.idOf(q, 'GuestPages').catch(() => 0)) || 0;
   const over = () => ({ ok: false, over: true, error: Sx('SayThisPageIsNotOpenAskWhoeverYouBookedWithForI6yzm', "This page is not open. Ask whoever you booked with for its link.") });
-  // whose word counts in a space: who runs it, and who made the connection
+  // whose word counts in a space: who runs it, and who made the connection. And whoever was given a part of it, for that part (rights.js)
   const whose = s => [...new Set([s.me.id, ...s.p.runners])];
 
   /* ---------- a stay, its link and what stands on its page ---------- */
@@ -79,7 +80,7 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
     let r = null; for (const c of new Set([N(u.creator), ...(await mench.links(q, { entity_out: u.id, entity_type: INCLUDE, alone: true }, 'DISTINCT l.entity_creator AS creator')).map(l => N(l.creator))])) { r = await pms.reach(c).catch(() => null); if (r) break; }      // (what a connection brought in may be written by the one it took the place of)
     if (!r) return null;
     const [who] = await mench.entities(q, { id: N(r.conn.creator) }, `id, handle, coalesce(nullif(name, ''), handle) AS name`), p = who ? await keeperOf(r) : null; if (!p) return null;
-    const s = { id: N(u.id), h: u.handle, me: { id: N(who.id), handle: who.handle, name: who.name }, p, conn: N(r.conn.id) }, said = at ? await mench.links(q, { entity_type: INCLUDE, entity_in: at, entity_out: [p.id, s.id], alone: true, entity_creator: whose(s) }, 'l.entity_out, l.value', 'l.id + 0 DESC') : [], of = id => said.find(l => N(l.entity_out) === id);
+    const s = { id: N(u.id), h: u.handle, me: { id: N(who.id), handle: who.handle, name: who.name }, p, conn: N(r.conn.id) }, said = at ? await mench.links(q, { entity_type: INCLUDE, entity_in: at, entity_out: [p.id, s.id], alone: true, if: await wrote('l', SETS, whose(s)) }, 'l.entity_out, l.value', 'l.id + 0 DESC') : [], of = id => said.find(l => N(l.entity_out) === id);
     return { ...s, on: !!of(p.id), mark: String((of(s.id) || {}).value || '') };
   }
   const wordOf = s => sign(['guest page', s.id, s.mark].join('.'));
@@ -103,8 +104,8 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   /* ---------- the steps ---------- */
   // what a space asks of its guests: { steps: [their keys, in the order of the code], first: how to get in waits for them, agreement: the intent, 0 for none, deposit: how much, account: whether a card can be charged }
   async function asksOf(p) {
-    const by = [...p.runners], rows = await mench.links(q, { entity_type: INCLUDE, entity_in: [...STEP.keys().map(k => STEP.id(k)), FIRST.id('first')].filter(Boolean), entity_out: p.id, alone: true, entity_creator: by }, 'l.entity_in, l.num', 'l.id'), on = new Set(rows.map(r => N(r.entity_in))), deposit = N((rows.filter(r => N(r.entity_in) === STEP.id('deposit')).pop() || {}).num) || 0;
-    const [a] = STEP.id('agreement') ? await mench.links(q, { entity_type: LISTED, entity_out: STEP.id('agreement'), entity_in: p.id, intent_in: mench.SOME, intent_out: mench.NONE, entity_creator: by }, 'l.intent_in', 'l.id DESC', 1) : [];
+    const by = { if: await wrote('l', SETS, p.runners) }, rows = await mench.links(q, { entity_type: INCLUDE, entity_in: [...STEP.keys().map(k => STEP.id(k)), FIRST.id('first')].filter(Boolean), entity_out: p.id, alone: true, ...by }, 'l.entity_in, l.num', 'l.id'), on = new Set(rows.map(r => N(r.entity_in))), deposit = N((rows.filter(r => N(r.entity_in) === STEP.id('deposit')).pop() || {}).num) || 0;
+    const [a] = STEP.id('agreement') ? await mench.links(q, { entity_type: LISTED, entity_out: STEP.id('agreement'), entity_in: p.id, intent_in: mench.SOME, intent_out: mench.NONE, ...by }, 'l.intent_in', 'l.id DESC', 1) : [];
     return { steps: STEP.keys().filter(k => on.has(STEP.id(k)) && (k !== 'agreement' || a) && (k !== 'deposit' || deposit)), first: on.has(FIRST.id('first')), agreement: a ? N(a.intent_in) : 0, deposit, account: !!(deposit && extras && await extras.accountOf(p)) };
   }
   // what the guests of these stays did: Map(stay → Map(a step → { value, num, time })). `who`: Map(stay → whom it is written as)
@@ -191,57 +192,58 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
 
   /* ---------- whoever looks after the stay ---------- */
   const person = me => { if (!me || me.viaKey || me.viaLoop) throw new Say(Sx('SayOnlyAPersonSignedInOnTheSiteDoesThat', "Only a person signed in on the {site} does that")); };
-  // whether this member runs the space, of the ones they belong to
-  const runs = async (me, id) => (await skills.spacesOf(me)).some(x => x.id === id && x.runs);
+  // whether this member may do this in the space, of the ones they belong to: whoever runs it, and whoever was given that
+  const does = async (me, id, action) => (await skills.spacesOf(me)).some(x => x.id === id && within(me, action, x));
   const linkOf = async s => (s.on ? '#' + s.h + '.' + await wordOf(s) : '');
   // GET /api/gueststay?stay=: the link of a stay the member reads, for the window of its reservation: { none }, { loading }, or { on, runs, space, link, until, steps }
   async function link(me, h) {
     person(me); const mine = STAY.test(h) ? await portfolio.genieFacts(me, { reservation: h }) : { stay: null }; if (!mine) return { ok: true, loading: true }; if (!mine.stay) return { ok: true, none: true };
-    const s = await stayAt(h), x = s && await known(s); if (s && !x) return { ok: true, loading: true }; if (!s || x.shut) return { ok: true, none: true }; const asks = forOne(await asksOf(s.p), await paysHost(s, await channelOf(x))), done = await did(s, x), runsIt = await runs(me, s.p.id), k = done.get('deposit'), charged = (await deposit.charges([s.id], [...s.p.runners])).get(s.id), b = k || charged.length ? await lineOf(me, s.id) : null;
-    return { ok: true, on: s.on, runs: runsIt, space: s.p.name, link: await linkOf(s), until: x.until, steps: stepsOf(asks, done, x.facts.today > x.facts.stay.in).map(toTeam),
-      ...(b ? { deposit: { card: k ? k.value : '', most: k ? k.num : 0, cur: b.cur, from: x.facts.stay.in, may: !!k && runsIt && x.facts.today >= x.facts.stay.in, charged } } : {}) };
+    const s = await stayAt(h), x = s && await known(s); if (s && !x) return { ok: true, loading: true }; if (!s || x.shut) return { ok: true, none: true }; const asks = forOne(await asksOf(s.p), await paysHost(s, await channelOf(x))), done = await did(s, x), [sets, charges] = [await does(me, s.p.id, SETS), await does(me, s.p.id, CHARGES)], k = done.get('deposit'), charged = (await deposit.charges([s.id], [...s.p.runners])).get(s.id), b = k || charged.length ? await lineOf(me, s.id) : null;
+    const sends = sets || await does(me, s.p.id, 'MayAnswerGuests');      // (their link opens the page as they do: it is for whoever sends it to them)
+    return { ok: true, on: s.on, runs: sets, space: s.p.name, link: sends ? await linkOf(s) : '', until: x.until, steps: stepsOf(asks, done, x.facts.today > x.facts.stay.in).map(toTeam),
+      ...(b ? { deposit: { card: k ? k.value : '', most: k ? k.num : 0, cur: b.cur, from: x.facts.stay.in, may: !!k && charges && x.facts.today >= x.facts.stay.in, charged } } : {}) };
   }
   // GET /api/gueststay?preview=: the page of a stay the member reads, as its guest would see it
   async function preview(me, h) {
     person(me); const mine = STAY.test(h) ? await portfolio.genieFacts(me, { reservation: h }) : { stay: null }; if (!mine) return { ok: true, loading: true };
-    const s = mine.stay ? await stayAt(h) : null, x = s && await known(s); if (s && !x) return { ok: true, loading: true }; if (!s || x.shut) throw new Say(Sx('SayThatReservationHasNoPage', "That {reservation} has no page")); return { ...(await shown(s, x, true)), preview: true };
+    const s = mine.stay ? await stayAt(h) : null, x = s && await known(s); if (s && !x) return { ok: true, loading: true }; if (!s || x.shut) throw new Say(Sx('SayThatReservationHasNoPage', "That {reservation} has no page")); const page = await shown(s, x, true); return { ...page, ...(mine.stay.paid === false ? { stay: page.stay.filter(f => f[2] !== 'money') } : {}), preview: true };
   }
   // a step as whoever looks after the stay is shown it: what the guest said, and never the photo itself
   const toTeam = t => ({ key: t.key, done: t.done, ...(t.done ? { time: t.time, value: t.key === 'arrival' ? t.value : t.key === 'agreement' ? agreements.parse(t.value).name : t.key === 'deposit' ? t.value : '' } : {}) });
   /* GET /api/gueststay?space=: the stays to come and under way of a space, the soonest first, each with its link and how far its guest is; and what the space asks. For whoever may change the settings of its listings */
   async function page(me, { space = '' } = {}) {
     person(me); const spaces = await minds(me), want = String(space).replace(/^@/, '').toLowerCase(), p = spaces.find(x => x.handle.toLowerCase() === want) || spaces[0]; if (!p) return { ok: true, ready: true, none: true };
-    const got = await portfolio.ahead(me, {}); if (!got) return { ok: true, ready: true, loading: true }; const at = await field(), asks = await asksOf(p), on = at ? await isOn(p) : false, homes = new Set((p.listings || []).map(l => l.h)), its = got.stays.filter(b => b.listing && homes.has(b.listing.h)).sort((a, b) => a.in.localeCompare(b.in) || a.id - b.id), some = its.slice(0, 200);
-    const who = new Map(some.map(b => [b.id, N(b.who)])), done = await didOf(who), marks = new Map((at && some.length ? await mench.links(q, { entity_type: INCLUDE, entity_in: at, entity_out: some.map(b => b.id), alone: true, entity_creator: [...p.runners] }, 'l.entity_out, l.value', 'l.id') : []).map(l => [N(l.entity_out), String(l.value || '')])), agreement = await agreementOf(me, asks.agreement), pays = asks.deposit ? await payers(me) : new Set();
-    const rows = []; for (const b of some) rows.push({ h: b.h, guest: b.guest, code: b.code, listing: b.listing, in: b.in, out: b.out, ch: b.ch, link: on ? await linkOf({ on: true, id: b.id, h: b.h, mark: marks.get(b.id) || '' }) : '', steps: stepsOf(forOne(asks, pays.has(siteOf(b.ch))), done.get(b.id), got.today > b.in).map(toTeam) });
-    return { ok: true, ready: true, may: true, spaces: spaces.map(x => ({ handle: x.handle, name: x.name })), space: p.handle, runs: !!p.runs, can: !!at, on: !!on, today: got.today, rows, more: its.length - some.length, near: MAY.near, lasts: MAY.days, keeps: MAY.keeps,
+    const got = await portfolio.ahead(me, { action: [SETS, CHARGES, SEES] }); if (!got) return { ok: true, ready: true, loading: true }; const at = await field(), asks = await asksOf(p), on = at ? await isOn(p) : false, homes = new Set((p.listings || []).map(l => l.h)), its = got.stays.filter(b => b.listing && homes.has(b.listing.h)).sort((a, b) => a.in.localeCompare(b.in) || a.id - b.id), some = its.slice(0, 200);
+    const who = new Map(some.map(b => [b.id, N(b.who)])), done = await didOf(who), marks = new Map((at && some.length ? await mench.links(q, { entity_type: INCLUDE, entity_in: at, entity_out: some.map(b => b.id), alone: true, if: await wrote('l', SETS, p.runners) }, 'l.entity_out, l.value', 'l.id') : []).map(l => [N(l.entity_out), String(l.value || '')])), agreement = await agreementOf(me, asks.agreement), pays = asks.deposit ? await payers(me) : new Set();
+    const rows = []; for (const b of some) rows.push({ h: b.h, guest: b.guest, code: b.code, listing: b.listing, in: b.in, out: b.out, ch: b.ch, link: on && (within(me, SETS, p) || within(me, 'MayAnswerGuests', p)) ? await linkOf({ on: true, id: b.id, h: b.h, mark: marks.get(b.id) || '' }) : '', steps: stepsOf(forOne(asks, pays.has(siteOf(b.ch))), done.get(b.id), got.today > b.in).map(toTeam) });
+    return { ok: true, ready: true, may: true, spaces: spaces.map(x => ({ handle: x.handle, name: x.name })), space: p.handle, runs: within(me, SETS, p), ids: within(me, SEES, p), can: !!at, on: !!on, today: got.today, rows, more: its.length - some.length, near: MAY.near, lasts: MAY.days, keeps: MAY.keeps,
       asks: { steps: asks.steps, first: asks.first, deposit: asks.deposit, account: !!(extras && await extras.accountOf(p)), agreement: agreement ? { tag: agreement.tag, title: agreement.title } : null } };
   }
   // the number beside its tab: the guests who arrive in the next days and still have something to do. null while the reservations are being read
   async function count(me) {
-    if (!me || me.viaKey) return null; let n = 0; const got = await portfolio.ahead(me, {}); if (!got) return null; if (!got.stays.length || !(await field())) return 0;
+    if (!me || me.viaKey) return null; let n = 0; const got = await portfolio.ahead(me, { action: SETS }); if (!got) return null; if (!got.stays.length || !(await field())) return 0;
     for (const p of await minds(me)) { if (!(await isOn(p))) continue; const asks = await asksOf(p), pays = asks.deposit ? await payers(me) : new Set(); if (!asks.steps.length) continue; const homes = new Set((p.listings || []).map(l => l.h)), soon = got.stays.filter(b => b.listing && homes.has(b.listing.h) && b.in >= got.today && b.in <= plus(got.today, MAY.near)), done = await didOf(new Map(soon.map(b => [b.id, N(b.who)]))); n += soon.filter(b => stepsOf(forOne(asks, pays.has(siteOf(b.ch))), done.get(b.id)).some(t => !t.done)).length; }
     return n;
   }
   // when guests said they arrive, of these stays, for Today: Map(stay → '15:30'). `who`: Map(stay → its guest)
   async function arrivals(who) { const out = new Map(); for (const [id, d] of await didOf(who)) if (d.has('arrival')) out.set(id, d.get('arrival').value); return out; }
-  // the name of the file with the photo ID of a stay, for whoever runs its space: '' where there is none
-  async function idOf(me, h) { person(me); const s = await stayAt(h), x = s && await known(s); if (!s || !(await runs(me, s.p.id))) throw new pub.Refuse(Sx('SayOnlyWhoeverRunsTheSpaceSeesThat', "Only whoever runs the {space} sees that")); return x && !x.shut ? ((await did(s, x)).get('photo') || {}).value || '' : ''; }
+  // the name of the file with the photo ID of a stay, for whoever runs its space or was given that: '' where there is none
+  async function idOf(me, h) { person(me); const s = await stayAt(h), x = s && await known(s); if (!s) throw new pub.Refuse(Sx('SayThatReservationHasNoPage', "That {reservation} has no page")); if (!(await does(me, s.p.id, SEES))) throw new pub.Refuse(no(s.p.name)); return x && !x.shut ? ((await did(s, x)).get('photo') || {}).value || '' : ''; }
   // whether the guests of a space have pages
-  async function isOn(p) { const at = await field(); return at ? !!(await mench.links(q, { entity_type: INCLUDE, entity_in: at, entity_out: p.id, alone: true, entity_creator: [...p.runners] }, '1', '', 1)).length : undefined; }
+  async function isOn(p) { const at = await field(); return at ? !!(await mench.links(q, { entity_type: INCLUDE, entity_in: at, entity_out: p.id, alone: true, if: await wrote('l', SETS, p.runners) }, '1', '', 1)).length : undefined; }
   /* POST /api/gueststay/set { do: 'pages', space, on, confirmed } the pages of a space; { do: 'step', space, step, on } what it asks, the agreement with `intent`, a hashtag, the deposit with `price`, how much; { do: 'first', space, on } how to get in waits for the steps;
      { do: 'link', stay, confirmed } a new link in place of the one there is; { do: 'charge', stay, price, why, confirmed } a charge of the deposit of a stay */
   async function set(site, me, body = {}) {
     person(me); const at = await field(), said = (what, id, value, off = false, num = undefined) => together(pool, async run => { const had = (await mench.links(run, { entity_type: INCLUDE, entity_in: what, entity_out: id, alone: true }, 'l.id', 'l.id')).map(r => N(r.id)), last = off ? undefined : had.pop(); await mench.takeBack(run, site.id, me.id, had); if (!off) await mench.write(run, site.id, me.id, INCLUDE, { entity_in: what, entity_out: id, value, num, replaces: last }); }), cents = Math.round(N(body.price) * 100);
     if (body.do === 'link' || body.do === 'charge') {
-      const s = await stayAt(String(body.stay || '')); if (!at || !s || !(await portfolio.genieFacts(me, { reservation: s.h }) || {}).stay) throw new Say(Sx('SayThatReservationHasNoPage', "That {reservation} has no page")); if (!(await runs(me, s.p.id))) throw new Say(body.do === 'link' ? Sx('SayOnlyWhoeverRunsMakesANewLink9ela', "Only whoever runs {} makes a new link", s.p.name) : Sx('SayOnlyWhoeverRunsChargesADeposit9ynw', "Only whoever runs {} charges a deposit", s.p.name));
+      const s = await stayAt(String(body.stay || '')); if (!at || !s || !(await portfolio.genieFacts(me, { reservation: s.h }) || {}).stay) throw new Say(Sx('SayThatReservationHasNoPage', "That {reservation} has no page")); if (!(await does(me, s.p.id, body.do === 'link' ? SETS : CHARGES))) throw new Say(no(s.p.name));
       if (body.do === 'charge') {
         const x = await known(s), b = x && !x.shut ? await lineOf(me, s.id) : null; if (!x || (!x.shut && !b)) throw new Say(Sx('SayThatStayIsStillBeingReadTryAgainInAMoment50zq', "That stay is still being read. Try again in a moment")); if (x.shut) throw new Say(Sx('SayThatReservationHasNoPage', "That {reservation} has no page")); if (x.facts.today < x.facts.stay.in) throw new Say(Sx('SayTheirStayHasNotBegunYet', "Their stay has not begun yet"));
         if (body.confirmed !== true) throw new Say(Sx('SayThisChargesTheirCardConfirmThatFirst9fhr', "This charges their card: confirm that first")); await deposit.charge(site, me, s, x, { cur: b.cur, cents, why: body.why, home: x.facts.listing.title || x.facts.listing.t }); moved(); return link(me, s.h);
       }
       if (body.confirmed !== true) throw new Say(Sx('SayTheLinkThatWasGivenOutStopsWorkingConfirmTha2y86', "The link that was given out stops working: confirm that first")); await said(at, s.id, mark()); log('[gueststay] member ' + me.id + ' made a new link for the page of entity ' + s.id); return link(me, s.h);
     }
-    const want = String(body.space || '').replace(/^@/, '').toLowerCase(), p = (await minds(me)).find(x => x.handle.toLowerCase() === want), on = body.on === true; if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours")); if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsDecidesWhatItsGuestsSeeAndAre7bpb', "Only whoever runs {} decides what its {guests} see and are asked", p.name));
+    const want = String(body.space || '').replace(/^@/, '').toLowerCase(), p = (await minds(me)).find(x => x.handle.toLowerCase() === want), on = body.on === true; if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours")); if (!within(me, SETS, p)) throw new Say(no(p.name));
     if (body.do === 'pages') { if (!at) throw new Say(Sx('SayGuestStayIsNotReadyOnThisSiteYet8ynv', "{Guest Stay} is not ready on this {site} yet")); if (!on && body.confirmed !== true) throw new Say(Sx('SayEveryPageThatIsOpenClosesConfirmThatFirst4ssq', "Every page that is open closes: confirm that first")); await said(at, p.id, undefined, !on); }
     else if (body.do === 'first') await said(FIRST.id('first'), p.id, undefined, !on);
     else if (body.do === 'step' && STEP.keys().includes(body.step)) {
@@ -297,8 +299,8 @@ module.exports = ({ q, pool, pub, sign, pms, portfolio, genie, skills, ai, conte
   // A person's word on one: sent as it is or in their own words, or set aside. null where the reading is no question of a page: it is a conversation's then. `k`, `id`: the reading (readingsOf)
   async function act(site, me, what, k, id, text = '') {
     if (WHERE.of(k.where) !== 'page') return null;
-    const [u] = await mench.entities(q, { id: N(WHERE.rest(k.where)) || 0 }, 'handle'), s = u ? await stayAt(u.handle, true) : null, st = s && (await genie.standing([id], whose(s).concat([...s.p.people]))).get(id), no = () => new Say(Sx('SayThatIsNotAnAnswerOfGenieAIsThatWaitsForYou69rn', "That is not an answer of {Genie AI}'s that waits for you"));
-    if (!st || !(await skills.spacesOf(me)).some(x => x.id === s.p.id)) throw no(); if (st.state !== 'read') throw new Say(st.state === 'dismissed' ? Sx('SayThatAnswerWasSetAsideAlready', "That answer was set aside already") : Sx('SayThatAnswerWasSentAlready', "That answer was sent already"));
+    const [u] = await mench.entities(q, { id: N(WHERE.rest(k.where)) || 0 }, 'handle'), s = u ? await stayAt(u.handle, true) : null, st = s && (await genie.standing([id], whose(s).concat([...s.p.people]))).get(id), none = () => new Say(Sx('SayThatIsNotAnAnswerOfGenieAIsThatWaitsForYou69rn', "That is not an answer of {Genie AI}'s that waits for you"));
+    if (!st || !(await skills.spacesOf(me)).some(x => x.id === s.p.id)) throw none(); if (!(await does(me, s.p.id, 'MayAnswerGuests'))) throw new (pub.Refuse || Say)(no(s.p.name)); if (st.state !== 'read') throw new Say(st.state === 'dismissed' ? Sx('SayThatAnswerWasSetAsideAlready', "That answer was set aside already") : Sx('SayThatAnswerWasSentAlready', "That answer was sent already"));
     if (what === 'dismiss') { await genie.stand(site, me.id, id, id, 'dismissed', id); moved(); return { ok: true, state: 'dismissed' }; }
     const reply = k.reply || '', words = String(text || reply).trim(); if (!words) throw new Say(Sx('SayGenieAIHasNoAnswerToThisWriteItYourself6cik', "{Genie AI} has no answer to this: write it yourself"));
     let said = id; if (words !== reply) said = N((await pub.publish(pool, q, { site, me, text: [inert(words), '+#' + k.tag, ';@' + s.p.handle].join('\n') })).id);      // in words of their own: a reply to the reading, as open as the reading is

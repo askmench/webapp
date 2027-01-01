@@ -19,6 +19,7 @@
    without a press, where its member said so (apps/7694826.goes.js): what is easily taken back, and no other */
 const mench = require('../interactions'), spaces = require('../spaces'), cron = require('./3904406.cron');
 const Sx = require('../say');
+const { holds, refused } = require('../rights');
 const { PmsError } = require('./43017');
 const { inert } = require('./7663199');
 const MOST = require('../numbers')({ named: 'NamesOfferedToAModel', title: 'CharactersInTheTitleOfAnAnswer', words: 'CharactersInAMessage', steps: 'TasksOfAPieceOfWork' });
@@ -46,6 +47,8 @@ const aboutText = x => [x.title, ...(x.says ? ['', x.says] : []), '', ...x.refs.
    homes                the homes a member may report something of: of(me), and which of those they are offered: offered(me, got) (apps/3900242.homes.js)
    Say, Refuse          what those functions throw where they do not do it: said to the model, and on the proposal once it was approved */
 module.exports = ({ q, doors, tasks, names, agents = { named: async () => [] }, homes = { of: async () => ({ rows: [] }), offered: async () => [] }, Say, Refuse }) => {
+  // what becomes a loop, a skill or a rule of theirs is proposed to whoever was given to make one (10957.made.js): anybody else would say yes to what is then refused
+  const lets = async (me, action) => { if (!(await holds(me, action))) refuse(refused()); };
   const as = async work => { try { return await work(); } catch (e) { if (e instanceof Say || e instanceof Refuse || (e && e.status && e.status < 500)) refuse(e.message); throw e; } };
   // the one of these a name means: the one called just so, else the only one whose name holds the words
   function meant(all, asked, none) {
@@ -137,14 +140,14 @@ module.exports = ({ q, doors, tasks, names, agents = { named: async () => [] }, 
 
     { key: 'start_loop', is: 'StartALoopOfAnAgentOnceApproved', takes: ['name', 'when', 'does'],
       plan: async (client, g, { me, agent }) => {
-        const name = one(inert(g.name), 120), does = many(g.does, 4000), when = one(g.when, 60), spec = cron.parse(when); if (name.length < 3 || does.length < 3) refuse(Sx('SaySayWhatTheLoopIsCalledAndWhatItDoes', "Say what the {loop} is called and what it does")); if (!spec) refuse(Sx('SaySayWhenItRunsAsFiveFieldsOfCronInUTCSuchAs013f7m', "Say when it runs as five fields of cron, in UTC, such as 0 15 * * *"));
+        await lets(me, 'MayStartLoops'); const name = one(inert(g.name), 120), does = many(g.does, 4000), when = one(g.when, 60), spec = cron.parse(when); if (name.length < 3 || does.length < 3) refuse(Sx('SaySayWhatTheLoopIsCalledAndWhatItDoes', "Say what the {loop} is called and what it does")); if (!spec) refuse(Sx('SaySayWhenItRunsAsFiveFieldsOfCronInUTCSuchAs013f7m', "Say when it runs as five fields of cron, in UTC, such as 0 15 * * *"));
         const said = await names('Loops'); return { on: agent.name, with: { text: loopText({ name, does, when, loops: said.loops || 'Loops', agent: agent.handle, me: me.handle }) }, says: Sx('SayStartTheLoop4v6x', "Start the {loop} {}", name), shows: [{ path: name, what: 'change', lines: plus([...does.split('\n').filter(l => l.trim()), when + ' UTC']) }] };
       },
       run: async (client, w, { me, site }) => at((await as(() => doors.publish(site, me, w))).hashtag) },
 
     { key: 'change_agent', is: 'ChangeAnAgentOnceApproved', takes: ['title', 'says', 'uses?', 'skills?'],
       plan: async (client, g, { me, agent }) => {
-        const title = one(inert(g.title), 120), says = many(g.says, 6000); if (title.length < 3 || says.length < 3) refuse(Sx('SayGiveItATitleAndSayWhatTheAgentShouldDo6b20', "Give it a title, and say what the {agent} should do"));
+        await lets(me, 'MayWriteSkills'); const title = one(inert(g.title), 120), says = many(g.says, 6000); if (title.length < 3 || says.length < 3) refuse(Sx('SayGiveItATitleAndSayWhatTheAgentShouldDo6b20', "Give it a title, and say what the {agent} should do"));
         const asked = list(g.uses).map(u => { const [h, ...rest] = u.replace(/^@/, '').split(/[\s:]+/); return { handle: h, says: rest.join(' ') }; }), tags = list(g.skills).map(t => t.replace(/^#/, '').split(/[\s:]+/)[0]);
         const uses = asked.length ? await mench.entities(q, { named: asked.map(u => u.handle) }, 'handle') : [], skills = tags.length ? await mench.intents(q, { named: tags }, 'hashtag') : [], gone = [...asked.filter(u => !uses.some(x => low(x.handle) === low(u.handle))).map(u => '@' + u.handle), ...tags.filter(t => !skills.some(x => low(x.hashtag) === low(t))).map(t => '#' + t)]; if (gone.length) refuse(Sx('SayIsNotOnMench040a', "{} is not on {Mench}", gone[0]));
         const said = await names('Skill'), its = uses.map(u => ({ handle: u.handle, says: (asked.find(x => low(x.handle) === low(u.handle)) || {}).says || '' }));
@@ -154,7 +157,7 @@ module.exports = ({ q, doors, tasks, names, agents = { named: async () => [] }, 
 
     { key: 'begin_work', is: 'BeginWorkThatTakesDaysOnceApproved', takes: ['title', 'details?', 'steps', 'follow_up?', 'space?'],
       plan: async (client, g, { me, agent }) => {
-        const title = one(inert(g.title), MOST.title), details = many(g.details, 4000), p = given(g.space) ? await projectOf(me, g.space) : null, rows = (Array.isArray(g.steps) ? g.steps : []).filter(x => x && typeof x === 'object' && one(x.title)), follow = one(g.follow_up, 60), all = await peopleOf(me), steps = [];
+        const title = one(inert(g.title), MOST.title), details = many(g.details, 4000), p = given(g.space) ? await projectOf(me, g.space) : null, rows = (Array.isArray(g.steps) ? g.steps : []).filter(x => x && typeof x === 'object' && one(x.title)), follow = (await holds(me, 'MayStartLoops')) ? one(g.follow_up, 60) : '', all = await peopleOf(me), steps = [];      // (what looks how it stands is a loop)
         if (title.length < 3) refuse(Sx('SayGiveTheTaskATitle', "Give the {task} a title")); if (rows.length < 2 || rows.length > MOST.steps) refuse(Sx('SaySplitItInto2ToTasks7pjb', "Split it into 2 to {} {tasks}", MOST.steps)); if (follow && !cron.parse(follow)) refuse(Sx('SaySayWhenItRunsAsFiveFieldsOfCronInUTCSuchAs013f7m', "Say when it runs as five fields of cron, in UTC, such as 0 15 * * *"));
         for (const [i, s] of rows.entries()) { const due = given(s.due) ? dayOf(s.due) : '', who = given(s.for) ? await whoever(me, all, s.for) : null; if (given(s.due) && !due) refuse(Sx('SaySayTheDayAs202612260paq', "Say the day as 2026-12-26"));
           steps.push({ title: one(inert(s.title), MOST.title), details: many(s.details, 4000), who: who ? who.handle : '', due, after: [...new Set((Array.isArray(s.after) ? s.after : given(s.after) ? [s.after] : []).map(n => N(n) - 1).filter(k => Number.isInteger(k) && k >= 0 && k < rows.length && k !== i))], called: who ? who.name : '' }); }
@@ -184,7 +187,7 @@ module.exports = ({ q, doors, tasks, names, agents = { named: async () => [] }, 
     { key: 'write_guide', is: 'WriteARuleOrASkillOnceApproved', takes: ['what', 'title', 'says', 'for?', 'space?'],
       plan: async (client, g, { me }) => {
         const what = Object.hasOwn(GUIDES, low(g.what)) ? low(g.what) : '', title = one(inert(g.title), 160), says = many(g.says, 6000); if (!what) refuse(Sx('SaySayWhatItIsARuleOrASkill9om1', "Say what it is: {a rule} or {a skill}")); if (title.length < 3) refuse(Sx('SayGiveItATitle', "Give it a title")); const of = await subjectOf(me, g.for), reads = await readsOf(me, g.space, of), kind = GUIDES[what], said = await names(kind);
-        if (of.space && !of.runs) refuse(Sx('SayOnlyWhoeverRunsSaysWhatHoldsThere1s6l', "Only whoever runs {} says what holds there", of.name));
+        if (of.space && !of.runs) refuse(Sx('SayOnlyWhoeverRunsSaysWhatHoldsThere1s6l', "Only whoever runs {} says what holds there", of.name)); if (!of.space) await lets(me, 'MayWriteSkills');
         return { on: of.name, with: { text: aboutText({ title, says, refs: [said[low(kind)] || kind, of.handle], reads }) }, says: what === 'rule' ? Sx('SaySetARuleFor55ok', "Set {a rule} for {}: {}", of.name, title) : Sx('SayWriteASkillFor11si', "Write {a skill} for {}: {}", of.name, title), shows: [{ path: of.name, what: 'change', lines: plus([title, ...says.split('\n').filter(l => l.trim())]) }] };
       },
       run: async (client, w, { me, site }) => at((await as(() => doors.publish(site, me, w))).hashtag) },

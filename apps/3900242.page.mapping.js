@@ -11,7 +11,7 @@
   views.mapping = async () => {
     document.title = W('Mapping') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
-    const r = mp.stay && mp.data ? mp.data : await get('/api/listings/mapping'), not = pfNot('Mapping', 'mapping', r, Tx('SayListingsAreMappedByWhoeverMadeTheConnectionT0n6t', "{Listings} are mapped by whoever made the {connection} that brings them in, and by whoever runs {a space} it is shared with.")); mp.stay = false;
+    const r = mp.stay && mp.data ? mp.data : await get('/api/listings/mapping'), not = pfNot('Mapping', 'mapping', r, Tx('SayListingsAreMappedByWhoeverMadeTheConnectionT7bcz', "{Listings} are mapped by whoever made the {connection} that brings them in, by whoever runs {a space} it is shared with, and by {members} who were given that.")); mp.stay = false;
     if (not) return not;
     if (!r.listings.length) return pfNone('Mapping');
     mp.data = r;

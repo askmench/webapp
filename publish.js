@@ -281,7 +281,8 @@ const guardWith = g => { guarded = g; };
 //   guard(run, { me, intent, before, want })  throws a Say when this change may not be made: `before` the references the
 //                                           intent has, `want` the ones it would have
 //   check(intent, parsed)                     why the new words of this intent are not taken, or '' (a skill the site works by: skills.js)
-//   words(run, { me, text, parsed })         why an intent that says this is not kept, a new one too, or '' (a connector described on Mench that cannot work: apps/3900164.said.js)
+//   words(run, { me, text, parsed, edit })   why an intent that says this is not kept, a new one too, or '' (a connector described on Mench that cannot work: apps/3900164.said.js; a skill, a loop or a form from
+//                                           somebody who may not make one: apps/10957.made.js). `edit`: the number of the one that is changed, null for a new one
 //   changed(intent)                           said once a change of an intent is kept
 // `trusted` (given by the server's own code alone, never by a request) says the caller has settled both already.
 // `only` (the same) says that an edit changes one line, which speaks of these entities (apps/4592.js): it touches the links to them, and every other link stands as it did. A name that
@@ -398,7 +399,7 @@ async function writeOne(run, { site, me, text, hashtag, edit, language, options,
     // links: keep the ones that still stand, add the new ones, take back the ones that left: a link whose words have not changed is kept as it is.
     const kept = new Set(held.map(l => l.id));
     if (current && editRules.check) { const why = editRules.check(intent, parsed); if (why) throw new Say(why); }
-    if (!trusted && editRules.words) { const why = await editRules.words(run, { me, text, parsed }); if (why) throw new Say(why); }
+    if (!trusted && editRules.words) { const why = await editRules.words(run, { me, text, parsed, edit: current ? Number(current.id) : null }); if (why) throw new Say(why); }
     if (current && (!trusted || (line && line.adds)) && editRules.guard) await editRules.guard(run, { me, intent: current, before, want: [...parsed.refs.map(r => wantOf(r, intent, parsed)).filter(w => theirs(w) && !(line && line.adds && before.some(l => keyOf(l) === keyOf(w)))), ...(line ? before.filter(l => line.adds || !theirs(l)) : held)] });
     let n = 0, written = 1 + made.size;
     // a line whose value changed is one interaction: its new link says which it takes the place of. (stays: the links some line still says word for word)

@@ -5,6 +5,7 @@ const assert = require('assert'), { fits, writes } = require('../tools/standin')
 const make = require('./7704294');
 const { catalogue, factsText, askFor, readAnswer, settled, replyOf, sends, STANDS, WHERE, TELLS, OF, MOST, SURE, FRESH, stoodOn } = make, { treeOf, answering } = require('./7704294.wants');
 // what a model is told is on Mench: here each skill stands in as the bare list of what it holds, and the one a catalogue is made of as a form of its size
+require('../spaces').stub([{ id: 500, handle: 'Superhost', people: { 1: 'admin', 2: 'member' } }]);
 const S = require('../skills'); S.stub(); S.put('ShowGenieASkill', '{{name}}{{if for this property}} (for this property){{end}}\n{{if when}}\nWhen: {{when}}\n{{end}}\n{{how}}');
 let passed = 0; const waiting = [];
 const t = (name, fn) => waiting.push(Promise.resolve().then(fn).then(() => passed++, e => { console.error('FAILED: ' + name + '\n  ' + (e.stack || e.message)); process.exitCode = 1; }));
@@ -135,7 +136,7 @@ function world({ answer = { intent: 'Wants to leave later', skill: 1, confidence
   let next = 20000;
   const thread = { ok: true, kind: 'Conversations', done: false, tag: 'Thread1', about: [{ handle: 'S00000000000001', kind: 'Listing' }, { handle: 'S00000000000002', kind: 'Reservation' }],
     items: [{ type: 'msg', tag: 'Msg1', way: 'out', who: 'Space', text: 'Welcome!', time: '2026-12-16T08:00:00Z' }, { type: 'act', kind: 'log', said: 'A line of the log' }, { type: 'msg', tag: 'Msg2', way: 'in', who: 'Ana', text: 'Can we leave at 1 pm?', time: '2026-12-16T09:00:00Z' }] };
-  const index = { sources: [{ id: CONN, creator: 1 }], listings: new Map([[5, { handle: 'S00000000000001', name: 'Suite 201' }]]), rows: [{ intent: HEAD, source: CONN, kind: 'Conversations', done: false, snoozed: false, tail: 9002, last: 1797412800, listing: 5 }] };
+  const index = { sources: [{ id: CONN, creator: 1, spaces: [SPACE] }], listings: new Map([[5, { handle: 'S00000000000001', name: 'Suite 201' }]]), rows: [{ intent: HEAD, source: CONN, kind: 'Conversations', done: false, snoozed: false, tail: 9002, last: 1797412800, listing: 5 }] };
   const q = async (sql, args) => {
     const wrote = writes(sql, args, c => { const old = links.findIndex(l => l.id === c.replaces); if (old >= 0) links.splice(old, 1); if (c.type !== REMOVAL) links.push({ id: ++next, creator: c.by, ...c }); return ++next; }), about = () => links.filter(fits(sql, args)), last = by => { const out = new Map(); for (const l of about().sort((a, b) => a.id - b.id)) out.set(l[by], l); return [...out.values()]; }; if (wrote) return wrote;
     if (/FROM mench\.active_entities u WHERE u\.id = ANY/.test(sql)) return args[0].filter(id => entities.has(id)).map(id => ({ id, ...entities.get(id) }));
@@ -340,6 +341,7 @@ t('a person sends it as it is or changed, as their own, or sets it aside; once, 
   const w = world(); await w.a.consider(EVENT);
   const [wait] = await w.a.waitingFor(ME, w.p);
   await refused(w.a.act({ id: 3 }, { id: 1, viaKey: true }, { do: 'send', reading: wait.reading }), /Only a person signed in/);
+  for (const what of ['send', 'dismiss']) await refused(w.a.act({ id: 3 }, { id: 2 }, { do: what, reading: wait.reading }), /Only whoever made the connection or runs a space it is shared with does that/);      // (who reads the conversation, and was not given who writes to guests)
   assert.deepStrictEqual(await w.a.act({ id: 3 }, ME, { do: 'send', reading: wait.reading }), { ok: true, state: 'sent', via: 'Airbnb' });
   assert.deepStrictEqual(w.sent, [{ by: 1, thread: 'Thread1', text: 'Until 1 pm it is free.' }]); assert.deepStrictEqual(w.stands(), ['read 9002', 'sent 9002']);
   await refused(w.a.act({ id: 3 }, ME, { do: 'send', reading: wait.reading }), /was sent already/);
@@ -419,7 +421,7 @@ t('whoever runs the space says who is told each custom field of its connections;
   assert.deepStrictEqual((await w.a.tellsFor(w.p)).map(x => x.name), ['Purpose of your visit']);
   // someone who does not run it sees what is told, and changes nothing
   const other = world({ runs: false });
-  await refused(other.a.setTell(SITE, ME, { space: 'Superhost', field: 'CustomFieldInstructionsCheckin', tier: 'near' }), /Only whoever runs Superhost Management decides what Genie AI tells a guest/);
+  await refused(other.a.setTell(SITE, ME, { space: 'Superhost', field: 'CustomFieldInstructionsCheckin', tier: 'near' }), /Only whoever runs Superhost Management does that, and members who were given it/);
   const { always, ...rest } = await other.a.tells(SITE, ME, { space: 'Superhost' }); assert.deepStrictEqual(rest, { ok: true, can: false, ready: true, near: 3, sets: false, fields: [], rules: [] });
   assert.deepStrictEqual(always.map(x => [x.tier, x.fields]), [['anyone', ['Title', 'Check-out time']], ['confirmed', []], ['near', ['Key Code']]], 'and what is told in every space, as Mench lists it');
   const none = world(); none.noFields = true; assert.deepStrictEqual((await none.a.tells(SITE, ME, { space: 'Superhost' })).fields, [], 'a member the list is not open to');

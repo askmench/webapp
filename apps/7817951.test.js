@@ -27,14 +27,14 @@ function world({ people = 5, keeps = true, way = '', email = async () => '', ...
     audience: async (me, id) => id === 7 ? Array.from({ length: people }, (x, i) => i + 1) : null, intentOf: async () => ({ hashtag: 'News', title: 'The camp opens', words: 'Bring water.', photos: [], on: [] }), quiet: () => ({ [OFF]: 0 }),
     email: async (id, m) => { const no = await email(id, W, m); if (!no) W.mails.push(id); return no; }, text: async (to, words, site, of) => { W.texts.push([to, words, of]); }, way: async at => ({ text: way, conn: 3, of: W.way = at.name, keeps: W.keeps === undefined ? keeps : W.keeps }), letter: mail.letter,
     tidy: (f, v) => v, me: async id => ({ id, handle: 'maya' }), site: async () => ({ id: 9, name: 'Camp', host: 'camp.org' }), now: () => W.time, rest: async () => {}, stopping: () => !!W.stop, ...more });
-  const me = { id: 1, handle: 'maya' }, site = { id: 9, name: 'Camp', host: 'camp.org' };
+  const me = { id: 1, handle: 'maya', powers: ['maysendtolists'] }, site = { id: 9, name: 'Camp', host: 'camp.org' };
   W.do = body => W.list.act(site, me, { intent: 'News', list: 7, by: 'email', address: '1 Test Street', ...body }); W.last = async () => (await W.do({ do: 'open' })).before[0]; W.me = me; W.site = site; W.add = add;
   return W;
 }
 const settle = async () => { for (let i = 0; i < 50; i++) await new Promise(r => setImmediate(r)); };
 
 test('an intent is sent by whoever wrote it, to a list of theirs, once to each', async () => {
-  const w = world(); await assert.rejects(w.list.act(w.site, { id: 2, handle: 'ben' }, { do: 'open', intent: 'News' }), /Only whoever wrote/); await assert.rejects(w.do({ do: 'look', list: 8 }), /a space you run, or to a list you made/);
+  const w = world(); await assert.rejects(w.list.act(w.site, { id: 2, handle: 'ben', powers: ['maysendtolists'] }, { do: 'open', intent: 'News' }), /Only whoever wrote/); for (const what of ['open', 'look', 'first', 'send', 'on']) await assert.rejects(w.list.act(w.site, { ...w.me, powers: [] }, { do: what, intent: 'News', list: 7, by: 'email' }), /Only members who were given that may do it/); assert.ok((await w.list.act(w.site, { ...w.me, powers: [] }, { do: 'stop', intent: 'News', id: 1 })).ok, 'one on its way is stopped by whoever sent it, given that or not'); await assert.rejects(w.do({ do: 'look', list: 8 }), /a space you run, or to a list you made/);
   const l = await w.do({ do: 'look' }); assert.deepStrictEqual([l.people, l.get, l.not], [5, 5, {}]); assert.match(l.words, /@maya sent you this because you are on “Friends”, on Camp\.\n1 Test Street$/);
   assert.strictEqual((await w.do({ do: 'send', get: 4 })).again, true, 'the list changed since it was looked at'); await assert.rejects(w.do({ do: 'send', get: 5, address: '' }), /postal address/);
   await w.do({ do: 'send', get: 5 }); await w.list.go(); assert.deepStrictEqual(w.mails, [1, 2, 3, 4, 5]); assert.deepStrictEqual([(await w.last()).state, (await w.last()).sent], ['done', 5]);

@@ -2,7 +2,7 @@
 // A member's API keys, and the gateway that answers /api/v1 with what the site itself reads and writes.
 'use strict';
 const mench = require('../interactions');
-const { mayAll } = require('../rights');
+const { mayAll, needs } = require('../rights');
 const crypto = require('crypto'), http = require('http');
 const { REPLY, NEXT } = require('../ids');
 const applayer = require('./6287.layer'), born = require('../born'), listOrder = require('../listorder'),
@@ -46,8 +46,9 @@ module.exports = ({ ADMINS, byWhom, HOME, LEGEND, LIMITS, OPEN, PLATFORM, ai, ca
       return { id, name: says.name || '', may: says.may || 'read', ends: says.ends || '', time, used: keyUsed.has(id) ? new Date(keyUsed.get(id)).toISOString() : says.day || undefined, ...(says.address ? { via: 'agent', back: back ? (back.loop ? '' : back.host) : '', returns: back ? back.shown : '' } : {}) }; });
     return { ok: true, keys: out, most: MAY.keys, admin: mayAll(me), ready: !!field };
   }
-  // via: for a connection an agent signed in for, { aud: the address it is for, back: where the agent sent the member back to }
+  // via: for a connection an agent signed in for, { aud: the address it is for, back: where the agent sent the member back to }. One made by hand is for whoever was given the key action @MayMakeAPIKeys (rights.js)
   async function keyMake(site, me, body, via) {
+    if (!via) needs(me, 'MayMakeAPIKeys');
     const name = String(body.name ?? '').replace(/\s+/g, ' ').trim().slice(0, MAY.name), scope = String(body.may || 'read');
     if (!name) throw new pub.Say(Sx('SayGiveTheKeyANameSoYouCanTellYourKeysApart1ipt', "Give the key a name, so you can tell your keys apart"));
     if (!['read', 'write', 'admin'].includes(scope) || (scope === 'admin' && (!mayAll(me) || via))) throw new pub.Say(Sx('SayAKeyMayReadOrReadAndWrite3xd6', "A key may read, or read and write"));

@@ -9,10 +9,10 @@
     document.title = W('DirectRentals') + ' | ' + SITE.name;
     if (!ME) return signInFirst();
     const r = await get('/api/directrentals?day=' + pfToday());
-    const not = pfNot('DirectRentals', 'directrentals', r, Tx('SayWhatARentalCostsAndEarnsIsShownToWhoeverMade7ezo', "What a rental costs and earns is shown to whoever made the {connection} that brings its {listings} in, and to whoever runs {a space} it is shared with."));
+    const not = pfNot('DirectRentals', 'directrentals', r, Tx('SayWhatARentalCostsAndEarnsIsShownToWhoeverMade6o1h', "What a rental costs and earns is shown to whoever made the {connection} that brings its {listings} in, to whoever runs {a space} it is shared with, and to {members} who were given that."));
     if (not) return not;
     dr.data = r;
-    const pick = r.choices.length ? '<button type="button" class="btn small" data-drpick>' + icon('list-check') + ' ' + Hx('SayChooseTheListings', "Choose the {listings}") + '</button>' : '';
+    const pick = r.choices.length && r.sets !== false ? '<button type="button" class="btn small" data-drpick>' + icon('list-check') + ' ' + Hx('SayChooseTheListings', "Choose the {listings}") + '</button>' : '';
     if (!r.choices.length) return pfNone('DirectRentals');
     const head = appHead('DirectRentals', '<span class="pfsum">' + Hx('SayOfListingsAreOnArbitrage7ywr', "{} of {} {listings} are on {Arbitrage}", '<b>' + n(r.on) + '</b>', n(r.all)) + '</span>' + pick);
     if (!r.rows.length) return head + '<div class="empty"><b>' + Hx('SayNoListingIsOnArbitrageYet8r2p', "No {listing} is on {Arbitrage} yet") + '</b>' + Hx('SayChooseWhichOfYourListingsYouRentFromALandlor3mde', "Choose which of your {listings} you rent from {a landlord}.") + '</div>';
@@ -50,8 +50,9 @@
   const drTerms = put => '<div class="drf">' + drCols().map(e => '<label class="drv dr-' + e.key + '" title="' + esc(e.about) + '"><span>' + esc(e.name) + '</span>' + put(e.key, e.name) + '</label>').join('') + '</div>';
   // the headings, once over all the lines: whoever hears the page is told the name with each field and each month
   const drHead = r => '<li class="drr drhead" aria-hidden="true"><div class="drt">' + esc(menuSay('DirectRentalsColumns', 'listing')) + '</div><div class="drf">' + drCols().map(e => '<span>' + esc(e.name) + '</span>').join('') + '</div><div class="drms" style="--months:' + r.months.length + '">' + r.months.map(m => '<span>' + esc(drMonth(m, { month: 'short' })) + '</span>').join('') + '<span class="avg">' + Hx('SayAverage', "Average") + '</span></div></li>';
+  const drReads = () => !!dr.data && dr.data.sets === false;      // (they were given what the homes earn to see, and change nothing)
   function drRow(x) {
-    const field = (k, name) => { const at = ' class="field" data-drset="' + esc(x.h) + ':' + k + '" aria-label="' + esc(Tx('SayOf0d97', "{} of {}", name, x.t)) + '"';
+    const field = (k, name) => { if (drReads()) return '<b>' + (k === 'landlord' ? x.people.length && !x.landlord ? x.people.map(pfWho).join(', ') : esc(x.landlord) : esc(drTyped(x[k]))) + '</b>'; const at = ' class="field" data-drset="' + esc(x.h) + ':' + k + '" aria-label="' + esc(Tx('SayOf0d97', "{} of {}", name, x.t)) + '"';
       if (k === 'landlord' && x.people.length && !x.landlord) return '<b class="drwho" title="' + esc(x.people.map(p => p.name).join(', ')) + '">' + x.people.map(pfWho).join(', ') + '</b>';      // (somebody among Landlords, in People, and no words about them here)
       return k === 'landlord' ? '<textarea rows="1" maxlength="' + longest('CharactersAboutALandlord') + '"' + at + '>' + esc(x.landlord) + '</textarea>' : '<input type="text" inputmode="decimal" autocomplete="off" placeholder="0" maxlength="14"' + at + ' value="' + esc(drTyped(x[k])) + '">'; };
     const map = Hx('SayMapListings', "Map {listings}"), others = (x.each || []).filter(e => e.h !== x.h), off = x.off ? '<small>' + Hx('SayGenieIsOff', "{Genie} is off") + '</small>' : '';

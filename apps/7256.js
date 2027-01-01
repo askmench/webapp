@@ -268,7 +268,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     const onSite = !!me && !me.viaKey && !me.viaLoop, all = onSite && may(me, 'MayReadPrivateValues'), mine = onSite ? Number(me.id) : 0;
     const hidden = [...SECRET_FIELDS, ...privateValues.fields], imported = [...privateValues.imported], contacts = [EMAIL, PHONE];
     const never = [...new Set([...SECRET_FIELDS, ...privateValues.listed, ...(await facts.fields(q)).map(f => f.id)])].filter(f => f !== EMAIL && f !== PHONE);      // (nor the facts: a number that a hundred thousand of them hold somewhere finds nothing)
-    const keepers = me && imported.length && !all ? await portfolio.keepersOf(me).catch(() => []) : [];
+    const reads = me && imported.length && !all ? await portfolio.valuesOf(me).catch(() => null) : null, keepers = reads ? reads.keepers : [];      // (what of it they are not told is not found either)
     // a phone number is found by its digits, however it was typed or kept (604-555-0123 finds +1 604 555 0123): looked for
     // among the phone fields alone, since a run of digits is in a great many other values
     const digits = /^[+\d\s().-]+$/.test(String(raw).trim()) ? String(raw).replace(/\D/g, '') : '';
@@ -278,7 +278,7 @@ module.exports = ({ APPS_HOME, CARD, EMAIL, GRANTED, LIMITS, OPEN, PHONE, SECRET
     // $5 what nobody searches, $6 the contact fields, $7 who may read private values, $8 the reader
     const MAY = `l.entity_type <> $1 AND NOT ${MARK('l.value')} AND NOT (coalesce(l.entity_in, 0) = ANY($5::bigint[])) AND NOT (l.entity_type = ${LISTED} AND coalesce(l.entity_out, 0) = ANY($5::bigint[])) AND (l.entity_out IS NOT NULL OR l.intent_in IS NOT NULL OR l.intent_out IS NOT NULL)
           AND (NOT (coalesce(l.entity_in, 0) = ANY($2::bigint[]))
-            OR (l.entity_in = ANY($3::bigint[]) AND ($7::boolean OR l.entity_creator = ANY($4::bigint[]) OR ($8::bigint > 0 AND l.entity_creator = $8)))
+            OR (l.entity_in = ANY($3::bigint[]) AND ($7::boolean OR (l.entity_creator = ANY($4::bigint[])${reads ? reads.sql('l') : ''}) OR ($8::bigint > 0 AND l.entity_creator = $8)))
             OR (l.entity_in = ANY($6::bigint[]) AND ($7::boolean OR ($8::bigint > 0 AND (l.entity_out = $8 OR EXISTS (SELECT 1 FROM mench.active_entities o WHERE o.id = l.entity_out AND o.entity_creator = $8))))))`;
     const args = [Number(social.TYPE.follow), hidden, imported, keepers, never, contacts, all, mine];
     const SHOWN = `l.entity_in, l.entity_out, l.intent_in, l.intent_out, coalesce(l.entity_in = ANY($3::bigint[]), false) AS imported, coalesce(l.entity_in = ANY($6::bigint[]), false) AS contact`;

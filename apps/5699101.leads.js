@@ -25,7 +25,7 @@
    of the file is kept. The site itself writes to no lead. */
 const mench = require('../interactions'), spaces = require('../spaces'), sitekey = require('../sitekey'), often = require('../often'), together = require('../together'), zones = require('../zones');
 const Sx = require('../say');
-const { dayOf } = require('./20144'), given = require('../given');
+const { dayOf } = require('./20144'), given = require('../given'), { inside } = require('../rights');
 const { MENTION, INCLUDE, INTENT, LISTED_INTENT: LISTED, INCLUDES_ANY } = require('../ids'), who = require('./5699101.who'), { made } = require('../memory'), { UNDER } = require('../listorder'), entities = require('../entities');
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^[@#]/, '').trim(), one = s => String(s ?? '').replace(/\u0000/g, '').replace(/\s+/g, ' ').trim();
 
@@ -177,8 +177,8 @@ module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], cal
     const by = TIED.includes(x.kind) && x.homes ? await homesBy(me) : new Map(), may = reads(me), talk = x.who ? await said({ id: x.id, who: { id: x.who } }) : [], open = new Set(talk.length ? (await mench.intents(q, { id: talk.map(m => m.id), if: may.sql, given: may.given })).map(r => N(r.id)) : []);      // (what was said with them on a page, as far as this member may read it)
     return { ok: true, lead: { ...shown(x), homes: x.homes ? [...new Map(x.homes.map(h => by.get(h.id)).filter(Boolean).map(h => [h.h, { h: h.h, t: h.t }])).values()] : undefined, place: x.place, details: x.details, since: x.since, by: known.get(x.by), became: known.get(x.became) || (is && !who.CODE.test(is.h) ? is : undefined), spaces: in$.map(s => ({ h: s.handle, name: s.name })), alone: !in$.length, mine: await changes(me, x), talk: open.size ? talk.filter(m => open.has(m.id)).map(m => ({ them: m.them || undefined, note: m.note || undefined, says: m.says || undefined, words: m.words, time: m.time })) : undefined } };
   }
-  // whoever brought it in, and whoever runs the space it is kept to, may change it
-  async function changes(me, x) { if (me.viaKey || me.viaLoop) return false; if (x.by === N(me.id)) return true; const p = await spaces.now(); return x.spaces.some(id => p.byId.has(id) && spaces.runners(p, id).has(N(me.id))); }
+  // whoever brought it in, whoever runs the space it is kept to, and whoever is in that space and was given the key action @MayHandleLeads (rights.js), may change it
+  async function changes(me, x) { if (me.viaKey || me.viaLoop) return false; if (x.by === N(me.id)) return true; const how = await spaces.of(me); return x.spaces.some(id => inside(me, 'MayHandleLeads', how, id)); }
 
   /* The agents this tab shows, in the order of @LeadAgents: whoever stands there and may be asked by everybody. `looks`: the kind of lead it looks for, as its link there says; 0 for one that looks after the leads there are */
   const listed = () => made('the agents on the tab Leads', async () => { const list = N(await born.idOf(q, 'LeadAgents')) || 0; return list ? (await mench.links(q, { entity_in: list, entity_type: INCLUDE, entity_out: mench.SOME, alone: true }, 'l.entity_out AS id, l.value', UNDER('l'))).map(r => ({ id: N(r.id), looks: N((/^@(\d+)/.exec(r.value || '') || [])[1]) || 0 })) : []; });
@@ -278,7 +278,7 @@ module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], cal
     if (does === 'take') { needsKind(); return found.take(site, me, t, { ...body, kind }); } if (does === 'leave') return found.leave(site, me, t, body);
     const all = await load(me, t, true), of = h => all.find(l => low(l.h) === low(h)), gone = () => new pub.Say(Sx('SayThatLeadIsNotHereAnyMore', "That {lead} is not here any more"));
     if (does === 'change') {
-      needsKind(); const x = of(body.lead); if (!x) throw gone(); if (!(await changes(me, x))) throw new pub.Refuse(Sx('SayOnlyWhoeverBroughtALeadInAndWhoeverRunsItsSp9egd', "Only whoever brought {a lead} in, and whoever runs its {space}, changes it"));
+      needsKind(); const x = of(body.lead); if (!x) throw gone(); if (!(await changes(me, x))) throw new pub.Refuse(Sx('SayOnlyWhoeverBroughtALeadInWhoeverRunsItsSpace8dis', "Only whoever brought {a lead} in, whoever runs its {space} and {members} who were given that change it"));
       const { f, bad, none } = read(body.values); if (bad.length) throw new pub.Say(bad[0][1]); if (none) throw new pub.Say(Sx('SayWriteTheirNameOrAWayToReachThem8se3', "Write their name, or a way to reach them"));
       const p = await spaces.now(), in$ = x.spaces.map(id => p.byId.get(id)).filter(Boolean), alone = in$.length ? [] : (await mench.entities(q, { id: x.spaces.length ? x.spaces : [x.by] }, 'handle')).map(u => ';@' + u.handle), keeps = [...in$.map(s => ';@' + s.handle), ...alone];
       const [row] = await mench.intents(q, { id: x.id, body: mench.SOME }, 'body'), said = row ? pub.named(row.body, await pub.lookup(q, [row.body])) : '', ours = new Set([...Object.values(t.at), ...keeps].map(low)), more = said.split('\n').slice(1).filter(l => LINE.test(l) && !/^\s*[;:.,]/.test(l) && !ours.has(low(LINE.exec(l)[1])));
@@ -301,7 +301,7 @@ module.exports = ({ q, pool, pub, born, reads, mine, homes = async () => [], cal
       changed(); log('[leads] member ' + me.id + ' put ' + turn.length + ' on ' + body.stage); return { ok: true, changed: turn.length, stage: body.stage };
     }
     if (does === 'remove') {
-      const may = [], gone = []; for (const x of some) if (await changes(me, x)) may.push(x); if (!may.length) throw new pub.Refuse(Sx('SayOnlyWhoeverBroughtALeadInAndWhoeverRunsItsSp9egd', "Only whoever brought {a lead} in, and whoever runs its {space}, changes it"));
+      const may = [], gone = []; for (const x of some) if (await changes(me, x)) may.push(x); if (!may.length) throw new pub.Refuse(Sx('SayOnlyWhoeverBroughtALeadInWhoeverRunsItsSpace8dis', "Only whoever brought {a lead} in, whoever runs its {space} and {members} who were given that change it"));
       if (body.confirmed !== true) throw new pub.Say(Sx('SayConfirmThatTheyAreToBeRemoved', "Confirm that they are to be removed")); let out = 0;
       for (const x of may) { try { const talk = x.who ? await said({ id: x.id, who: { id: x.who } }) : [], again = [...new Set(talk.map(m => m.on))].filter(id => id !== x.id), names = again.length ? await mench.intents(q, { id: again }, 'id, hashtag AS h') : [];      // (what was said with them goes first, then what they had sent again)
         for (const m of [...talk, ...names]) await remove(site, { ...me, admin: true }, String(m.id), { confirm: '#' + m.h }).catch(e => { log('[leads] what was said with lead ' + x.id + ' was not removed: ' + e.message); });

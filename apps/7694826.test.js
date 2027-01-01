@@ -38,7 +38,7 @@ async function whole(url) {
   try {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(fs.readFileSync(path.join(__dirname, '..', 'db', f), 'utf8'));
     for (const h of ['Shervin', 'Bob', 'Cy', 'MENCH', 'CustomAgents', 'AgentModel', 'AgentNotebooks', 'AgentConnections', 'AIAgentBudget', 'PMSConnections', 'Workspaces', 'SubTeam', 'Active', 'Crew', 'Night', 'Mail', 'Books', 'ChatGPT', 'Claude']) U[h] = N((await q(`SELECT mench.append(12274, $2, 12274, p_value => $1) AS id`, ['@' + h + '\n\n' + h, U.Shervin || 12274]))[0].id);      // each made by Shervin, the teams among them too
-    const site = { id: U.MENCH }, who = h => ({ id: U[h], handle: h, name: h }), [sh, bob, cy] = ['Shervin', 'Bob', 'Cy'].map(who), IN = 4230;
+    const site = { id: U.MENCH }, who = h => ({ id: U[h], handle: h, name: h, powers: ['maymakeagents'] }), [sh, bob, cy] = ['Shervin', 'Bob', 'Cy'].map(who), IN = 4230;
     for (const p of [sh, bob, cy]) await add(q, site, p.id, IN, { entity_in: U.Active, entity_out: p.id }); for (const t of ['Crew', 'Night']) await add(q, site, sh.id, IN, { entity_in: U.Workspaces, entity_out: U[t] });
     await add(q, site, sh.id, IN, { entity_in: U.Crew, entity_out: U.Night, value: '@' + U.SubTeam }); await add(q, site, sh.id, IN, { entity_in: U.Crew, entity_out: sh.id, value: 'admin' }); await add(q, site, sh.id, IN, { entity_in: U.Night, entity_out: bob.id });
     born.forget(); let beat = 0; const idsOf = born.idsOf; spaces.use({ q, idsOf, admins: new Set(), members: async () => [U.Active], pulse: async () => String(beat) });
@@ -49,7 +49,7 @@ async function whole(url) {
       readAs: async (row, me) => N(row.creator) === me.id || [U.ChatGPT, U.Claude].includes(N(row.creator)) ? intents.get(N(row.id)) : null, connections: async me => me.id === sh.id ? [{ id: U.Mail, handle: 'Mail', name: 'Mail' }, { id: U.Books, handle: 'Books', name: 'Books' }] : [],
       keep: async (st, me, o) => keep(U[o.app.handle], o.title + '\n' + o.body), publish: async (st, me, text) => keep(me.id, text) });
     const does = (me, body) => m.act(site, me, { agent: 'Reviewer', ...body }), refused = f => assert.rejects(f, e => e instanceof Say || e instanceof Refuse), agent = async me => (await m.usable(me)).find(a => a.handle === 'Reviewer');
-    assert.strictEqual((await does(sh, { do: 'new', name: 'Reviewer', about: 'Reads contracts.' })).agent, 'Reviewer');
+    await assert.rejects(does({ ...sh, powers: [] }, { do: 'new', name: 'Reviewer' }), /Only members who were given that may do it/); assert.strictEqual((await does(sh, { do: 'new', name: 'Reviewer', about: 'Reads contracts.' })).agent, 'Reviewer');
     // the connections it may use
     assert.strictEqual(await m.usesOf(await agent(sh)), null, 'whichever its member may, until its maker chooses');
     assert.strictEqual((await does(sh, { do: 'uses', only: true, connections: ['Mail', 'Nobodys'] })).interactions, 2); assert.deepStrictEqual([...await m.usesOf(await agent(sh))], [U.Mail], 'the one chosen, and none its maker does not have');

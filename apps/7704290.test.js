@@ -134,6 +134,8 @@ function world({ loop = false, core = false, said = [], offers = false, old = fa
     if (/FROM mench\.active_intents p WHERE p\.id = ANY\(\$1::bigint\[\]\) AND p\.body IS NOT NULL AND EXISTS/.test(sql)) return [...intents.values()].filter(p => args[0].includes(p.id) && links.some(l => l.intent_in === p.id && args[1].includes(l.entity_in) && l.type === args[2] && (l.value === null || l.value === ''))).sort((a, b) => b.id - a.id);
     if (/SELECT l\.intent_in, p\.entity_creator AS creator FROM mench\.active_links l JOIN mench\.active_intents p ON p\.id = l\.intent_out/.test(sql)) return args[0].filter(id => askers[id]).map(id => ({ intent_in: id, creator: askers[id] }));
     if (/^SELECT entity_out, value /.test(sql)) return args[0] === RULES ? [MONITOR, 953].map(app => ({ entity_out: KIND, value: '@' + app })) : [];
+    if (/^SELECT intent_in, entity_in, entity_type AS type /.test(sql)) return links.filter(fits(sql, args));      // (who an intent is kept to: limits.js)
+    if (/^SELECT DISTINCT l\.entity_in AS id /.test(sql)) return [...new Set(links.filter(fits(sql, args)).filter(l => !l.value && l.entity_in).map(l => l.entity_in))].map(id => ({ id }));
     if (/^SELECT DISTINCT l\.intent_in AS id /.test(sql)) return [...new Set(links.filter(fits(sql, args)).filter(l => !l.value).map(l => l.intent_in))].map(id => ({ id }));
     if (/FROM mench\.active_intents p WHERE p\.id = ANY\(\$1::bigint\[\]\) AND p\.body IS NOT NULL ORDER/.test(sql)) return [...intents.values()].filter(p => args[0].includes(p.id)).sort((a, b) => b.id - a.id);
     if (/SELECT l\.intent_in, l\.entity_type AS type, l\.entity_in, l\.value FROM mench\.active_links l/.test(sql)) return links.filter(l => args[0].includes(l.intent_in));
@@ -145,7 +147,7 @@ function world({ loop = false, core = false, said = [], offers = false, old = fa
   };
   return { q, intents, made, answers };
 }
-function app({ loop = false, core = false, old = false, said = [], offers = false, crew = false, rules = false, runs = true, me = ME, choices = { rows: LISTINGS.map(l => ({ ...l, t: 'Listing ' + l.id, parent: l.pid ? 'Listing 9' : '', multi: l.id === 9 || undefined })) } } = {}) {
+function app({ loop = false, core = false, old = false, said = [], offers = false, crew = false, rules = false, runs = true, makers = null, me = ME, choices = { rows: LISTINGS.map(l => ({ ...l, t: 'Listing ' + l.id, parent: l.pid ? 'Listing 9' : '', multi: l.id === 9 || undefined })) } } = {}) {
   const { q, made, answers, intents } = world({ loop, core, said, offers, old, crew, rules }), wrote = [], told = [], pool = { connect: async () => ({ query: async (sql, args) => ({ rows: await q(sql, args) }), release: () => {} }) };
   const pub = { Say, lookup: async () => new Map(), named: body => body, publish: async (pool, q2, o) => { wrote.push(o); return { hashtag: 'NewSkill', id: 900 }; } };
   require('../spaces').stub([{ id: SPACE, handle: 'Superhost', people: { 1: 'admin', 99: 'member' } }]);
@@ -156,8 +158,8 @@ function app({ loop = false, core = false, old = false, said = [], offers = fals
   // what a limited intent opens to: the people placed under the space (the stand-in's members), as the site's own rule would say
   const mayOpen = async (rows, m) => new Set(rows.filter(r => [1, 99].includes(m.id) && r.hashtag !== 'NoteToAnn').map(r => String(r.id)));
   const many = { look: async () => ({ own: new Set(intents.keys()), counts: new Map([[GUESTY, 12]]), n: 12 }), apps: async () => [{ id: GUESTY, handle: 'Guesty', name: 'Guesty' }], part: async x => ({ n: 12, more: true, rows: [{ id: 900, hashtag: 'MakeAList', body: 'Make a list\n\nIt makes one in Guesty.\n@Skill\n@Guesty\n@Changes', apps: [GUESTY], effect: 'changes' }], asked: x }) };
-  const a = make({ q, pool, pub, pms, many, models: async ids => ids.filter(id => id === BOT).map(id => ({ id })), askable: async ids => (ids.includes(BOT) ? ['Claude'] : []), agents: async ids => new Set(ids.filter(id => id === RECRUITER)), bareOf: async body => body.split('\n+#')[0], tell: (id, what) => told.push([id, what.title, what.body, what.to]), page: async () => '/apps?tab=skills&status=suggested', decided: async id => told.push(['the engine', id]), spacesApp, portfolio: { genieChoices: async (m, conns) => conns.includes(CONN) ? choices : { rows: [] } }, born, mayOpen, LIMITS: [ONLY], byWhom: async () => (core || rules ? [1] : []) });
-  return { a, wrote, made, told, answers, intents };
+  const a = make({ q, pool, pub, pms, many, models: async ids => ids.filter(id => id === BOT).map(id => ({ id })), askable: async ids => (ids.includes(BOT) ? ['Claude'] : []), agents: async ids => new Set(ids.filter(id => id === RECRUITER)), bareOf: async body => body.split('\n+#')[0], tell: (id, what) => told.push([id, what.title, what.body, what.to]), page: async () => '/apps?tab=skills&status=suggested', decided: async id => told.push(['the engine', id]), spacesApp, portfolio: { genieChoices: async (m, conns) => conns.includes(CONN) ? choices : { rows: [] } }, born, mayOpen, LIMITS: [ONLY], byWhom: async () => makers || (core || rules ? [1] : []) });
+  return { a, q, wrote, made, told, answers, intents };
 }
 const refused = async (p, re) => { try { await p; } catch (e) { assert.ok(e instanceof Say, 'a Say, not ' + e.message); assert.match(e.message, re); return; } assert.fail('it went through'); };
 
@@ -181,6 +183,10 @@ t('what the site works by is listed whole: what an administrator wrote, and what
   assert.deepStrictEqual(await core(HELPER), [['FindASkill', 'MENCH', false], ['GoOnWithATalk', 'MENCH', false], ['AnswerInIdeas', 'Shervin', false]], 'nobody else is told what was offered');
   assert.deepStrictEqual((await core(RUNS)).map(x => [x[0], x[2]]), [['FindASkill', false], ['MyOwnRule', true], ['GoOnWithATalk', false], ['AnswerInIdeas', false]]); assert.deepStrictEqual((await core({ id: 555 })).map(x => [x[0], x[2]]), [['FindASkill', false], ['MyOwnRule', true], ['GoOnWithATalk', false], ['AnswerInIdeas', false]]);
   const r = await a.list(ME); assert.deepStrictEqual(r.spaces.map(p => [p.handle, !!p.core]), [['Superhost', false], ['MENCH', true]]); assert.ok(r.skills.some(s => !s.core), 'beside those of the member\'s own spaces');
+});
+t('a rule or a skill the site works by is changed by whoever was given that too: about Mench, about an app or of a kind an app decides by, open to everybody, and of somebody whose rules it works by', async () => {
+  const { a, q, intents } = app({ core: true, rules: true, loop: true, offers: true, makers: [1, MENCH] }), of = async tag => { const p = [...intents.values()].find(x => x.hashtag === tag); return a.ofTheSite(q, { id: p.id, creator: p.creator }); }, all = {}; for (const tag of ['AnswerInIdeas', 'GoOnWithATalk', 'WhenChannelsPay', 'MyOwnRule', 'PayMeFirst', 'PayAtOnce', 'LateCheckout', 'NextPayroll', 'FindASkill']) all[tag] = await of(tag);
+  assert.deepStrictEqual(all, { AnswerInIdeas: true, GoOnWithATalk: true, WhenChannelsPay: true, MyOwnRule: false, PayMeFirst: false, PayAtOnce: false, LateCheckout: false, NextPayroll: false, FindASkill: false }, 'not what somebody else offers, nor what is kept to a space, a loop, or a skill of anybody\'s own');
 });
 t('the skills a member reads: those in force in their spaces, what the spaces\' own people wrote, and what other members wrote for everybody, which is in force for none but its writer; never another space\'s', async () => {
   const { a } = app({ old: true }), r = await a.list(ME); assert.ok((await a.all()).some(s => s.hashtag === 'Juggling'), 'and what somebody can do, as their profile says, is listed for nobody else');
@@ -223,7 +229,7 @@ t('a member who does not run the space reads its skills, and one they write wait
   assert.deepStrictEqual(r.skills[1].waits, [{ space: 'Superhost', name: 'Superhost Management', yours: undefined, no: undefined, self: undefined }], 'it is not theirs to approve');
   assert.deepStrictEqual(await a.add('site', HELPER, { space: 'Superhost', name: 'Parking', how: 'Park anywhere.' }), { ok: true, hashtag: 'NewSkill', waits: 'Superhost Management' });
   assert.strictEqual(wrote.length, 1); assert.deepStrictEqual(told.map(x => [x[0], x[2], x[3]]), [[1, 'Parking · Superhost Management', '/apps?tab=skills&status=suggested']]);
-  await refused(a.decide({ id: 6 }, HELPER, { skill: 'HelperIdea', space: 'Superhost', version: 105, yes: true }), /Only whoever runs Superhost Management approves its skills/);
+  await refused(a.decide({ id: 6 }, HELPER, { skill: 'HelperIdea', space: 'Superhost', version: 105, yes: true }), /Only whoever runs Superhost Management does that, and members who were given it/);
 });
 t('whoever runs a space approves a pending skill, and it is in force; declined, it is kept apart; the last word stands alone', async () => {
   const { a, made, told, answers } = app(), site = { id: 6 }, say = yes => a.decide(site, ME, { skill: '#HelperIdea', space: '@superhost', version: 105, yes }), at = async () => (await a.list(ME)).skills.find(s => s.tag === 'HelperIdea').waits, genie = async () => { const [p] = await a.spacesOf(ME); return (await a.forSpace(p, LISTINGS)).some(s => s.hashtag === 'HelperIdea'); };
@@ -309,7 +315,8 @@ t('what an AI model writes as a skill is a suggestion: it waits for whoever runs
 });
 t('a skill an AI model suggests to somebody who runs no space waits for them all the same, and with their yes it is among their own', async () => {
   const { a, made, intents } = app({ offers: true, runs: false }); assert.strictEqual(intents.get(303).hashtag, 'BotIdea'); const at = async () => (await a.list(ME)).skills.find(s => s.tag === 'BotIdea'), s = await at();
-  assert.deepStrictEqual([s.waits, s.in], [[{ space: '', name: '', yours: true, no: undefined, self: true }], ['']]); await refused(a.decide({ id: 6 }, HELPER, { skill: 'BotIdea', space: '', version: 303, yes: true }), /Choose a space of yours|no skill/); await a.decide({ id: 6 }, ME, { skill: 'BotIdea', space: '', version: 303, yes: true });
+  assert.deepStrictEqual([s.waits, s.in], [[{ space: '', name: '', yours: true, no: undefined, self: true }], ['']]); await refused(a.decide({ id: 6 }, HELPER, { skill: 'BotIdea', space: '', version: 303, yes: true }), /Choose a space of yours|no skill/); await refused(a.decide({ id: 6 }, ME, { skill: 'BotIdea', space: '', version: 303, yes: true }), /Only members who were given that may do it/); assert.ok((await at()).waits, 'it is a skill of theirs once they say yes, which takes @MayWriteSkills');
+  await a.decide({ id: 6 }, { ...ME, powers: ['maywriteskills'] }, { skill: 'BotIdea', space: '', version: 303, yes: true });
   assert.deepStrictEqual(made.map(c => [c.entity_in, c.entity_out, c.intent_in]), [[1, YES, 303]]); assert.deepStrictEqual([(await at()).waits, (await at()).bot], [undefined, true]);
 });
 t('a loop an AI model suggests waits for whoever asked it alone, says when it would run, and with their yes it is written as a loop of theirs', async () => {

@@ -15,17 +15,22 @@ test('whom it names its administrator changes it as its writer does, and does no
   assert.strictEqual(can(at({ admin: true })), 'due edit give set shelve'); assert.strictEqual(can(at({ admin: true, who: [] })), 'due edit give pick set shelve'); assert.strictEqual(can(at({ admin: true, forMe: true, who: [9] })), 'due edit give leave set shelve state time');
   assert.strictEqual(can(at({ admin: true, kept: true })), 'give shelve', 'one a connection brought in is changed where it came from');
 });
-test('whoever runs its space, or a space above it, does all of that and sets its status, and gives it to somebody of the space; its clock is not theirs', () => {
-  assert.strictEqual(can(at({ leads: true })), 'due edit give group set shelve state');
-  assert.strictEqual(can(at({ leads: true, who: [], circle: true })), 'due edit give group pick set shelve state');
-  assert.strictEqual(can(at({ leads: true, kept: true })), 'give group shelve state');
+test('whoever runs its space, or a space above it, does all of that and sets its status, gives it to somebody of the space and corrects the time others tracked on it; its clock is not theirs', () => {
+  assert.strictEqual(can(at({ leads: true })), 'due edit give group hours set shelve state');
+  assert.strictEqual(can(at({ leads: true, who: [], circle: true })), 'due edit give group hours pick set shelve state');
+  assert.strictEqual(can(at({ leads: true, kept: true })), 'give group hours shelve state');
+});
+test('whoever is in its space does the one thing of these they were given, and nothing of a task of another space', () => {
+  const given = (...powers) => ({ id: 9, powers }), here = at({ there: true }); assert.strictEqual(can(here), '');
+  assert.deepStrictEqual(['mayassigntasks', 'mayarchivetasks', 'maycorrecttime'].map(p => [can(here, given(p)), can(at(), given(p)), can(here, { ...given(p), viaLoop: true })]), [['give group', '', ''], ['shelve', '', ''], ['hours', '', '']]);
+  assert.strictEqual(can(at({ there: true, mine: true }), given('mayassigntasks')), 'due edit give set shelve', 'their own they give to anybody');
 });
 test('while nobody has it, anyone who has it in front of them takes it, for themselves; after that they only read it', () => {
   assert.strictEqual(can(at({ who: [] })), 'pick'); assert.strictEqual(can(at()), ''); assert.strictEqual(can(at({ who: [], circle: false })), '');
 });
 test('whoever may change any intent changes one that is not private as any; whoever may run every space gives any they read to the people of its space; an administrator may both', () => {
   const words = { id: 9, powers: ['maychangeintents'] }, runs = { id: 9, powers: ['mayruneveryspace'] }, boss = { id: 9, admin: true };
-  for (const who of [words, boss]) assert.strictEqual(can(at({ circle: false }), who), 'due edit give set shelve'); assert.strictEqual(can(at({ priv: true }), words), '');
-  for (const who of [runs, boss]) assert.strictEqual(can(at({ priv: true }), who), 'give group'); assert.strictEqual(can(at({ circle: false }), runs), 'give group'); assert.strictEqual(can(at({ priv: true }), { ...boss, viaKey: true }), '', 'never through a key');
+  assert.deepStrictEqual([words, boss].map(who => can(at({ circle: false }), who)), ['due edit give set shelve', 'due edit give hours set shelve']); assert.strictEqual(can(at({ priv: true }), words), '');
+  assert.deepStrictEqual([runs, boss].map(who => can(at({ priv: true }), who)), ['give group', 'give group hours']); assert.strictEqual(can(at({ circle: false }), runs), 'give group'); assert.strictEqual(can(at({ priv: true }), { ...boss, viaKey: true }), 'hours', 'through a key nobody gives them');
 });
 console.log('rights of a task: ' + n + ' tests passed');

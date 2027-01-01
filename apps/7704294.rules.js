@@ -7,7 +7,7 @@
    nothing goes by itself (apps/7704294.js, sends). */
 'use strict';
 const mench = require('../interactions'), { made } = require('../memory'), limits = require('../limits');
-const { MENTION } = require('../ids'), { parse } = require('./7704290');
+const { MENTION } = require('../ids'), { parse } = require('./7704290'), { byThen } = require('../rights');
 const skill = require('../skills').reads({ KeepTheRulesThatBeatEverySkill: { lists: { rules: 'number, says' } } });      // what a model is told, as Mench has it
 const N = Number, BORN = 'GenieRules';
 
@@ -16,13 +16,13 @@ const told = rules => (rules.length ? skill('KeepTheRulesThatBeatEverySkill', { 
 
 module.exports = ({ q, pub, born, byWhom }) => {
   const at = () => made('the entity of the rules of Genie', async () => N((await born.idsOf(q, [BORN]))[BORN.toLowerCase()]) || 0);
-  const refs = async more => { const K = await at(); return K ? mench.links(q, { with: { p: 'intent_in' }, entity_in: K, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, if: `coalesce(l.value, '') = ''`, ...more }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator', 'p.id') : []; };
+  const refs = async more => { const K = await at(); return K ? mench.links(q, { with: { p: 'intent_in' }, entity_in: K, entity_type: MENTION, entity_out: mench.NONE, intent_out: mench.NONE, if: `coalesce(l.value, '') = ''`, ...more }, 'p.id, p.version, p.hashtag, p.body, p.entity_creator AS creator', 'p.id') : []; };
   const words = async rows => { const names = await pub.lookup(q, rows.map(r => r.body), []); return rows.map(r => ({ id: N(r.id), tag: r.hashtag, says: parse(pub.named(r.body, names)).name })).filter(r => r.says); };
   // the rules that hold in a space (null: those of every space alone), in the order they were written: [{ id, tag, says, own: it is this space's }]
   async function of(p = null) {
     const rows = [...new Map((await refs()).map(r => [N(r.id), r])).values()]; if (!rows.length) return [];
-    const { kept, not } = await limits.whom(q, rows.map(r => N(r.id))), all = new Set((await byWhom()).map(N));
-    const own = r => !!p && kept.has(N(r.id)) && kept.get(N(r.id)).every(id => id === N(p.id)) && p.runners.has(N(r.creator)), holds = r => (kept.has(N(r.id)) ? own(r) : all.has(N(r.creator))) && !(p && (not.get(N(r.id)) || []).includes(N(p.id)));
+    const { kept, not } = await limits.whom(q, rows.map(r => N(r.id))), all = new Set((await byWhom()).map(N)), then = p ? await byThen('MayTeachGenie') : () => false;
+    const own = r => !!p && kept.has(N(r.id)) && kept.get(N(r.id)).every(id => id === N(p.id)) && (p.runners.has(N(r.creator)) || then(r.creator, r.version)), holds = r => (kept.has(N(r.id)) ? own(r) : all.has(N(r.creator))) && !(p && (not.get(N(r.id)) || []).includes(N(p.id)));
     const mine = rows.filter(holds), its = new Set(mine.filter(own).map(r => N(r.id)));
     return (await words(mine)).map(r => (its.has(r.id) ? { ...r, own: true } : r));
   }

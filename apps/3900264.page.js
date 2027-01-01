@@ -8,7 +8,8 @@
      Beside the list, as tabs of the app, stand the calendar (apps/7664904.page.js) and the reservations without a unit (apps/7703989.page.js). */
   const PFR_KIND = { in: 'date', out: 'date', stay: 'stay', booked: 'date', status: 'pick', channel: 'pick', listing: 'pick', nights: 'count', guests: 'count', price: 'price' };
   const PFR_DATES = ['in', 'out', 'stay'];
-  const pfrNames = () => Object.fromEntries(menuPairs('ReservationsFilters').map(p => [p[0], p[1]]));      // Mench's (@ReservationsFilters, apps/7748583.js), in the order of its followers
+  const pfrPaid = () => (pf.r.last || {}).money !== false;      // whether they are told what a stay came to (MayReadMoney, rights.js): else it is neither added up, nor narrowed or ordered by
+  const pfrNames = () => Object.fromEntries(menuPairs('ReservationsFilters').filter(p => p[0] !== 'price' || pfrPaid() || (pf.r.f || {}).price).map(p => [p[0], p[1]]));      // Mench's (@ReservationsFilters, apps/7748583.js), in the order of its followers
   // The quick views are Mench's (@ReservationsQuick, apps/7748583.js): its entries in the order of its followers, under their
   // own names. What a press on each narrows the bookings to is this code's, found by the entry's key.
   const pfrQuick = () => { const t = pfToday(), does = { 'in-today': { in: { mode: 'on', a: t } }, 'in-tomorrow': { in: { mode: 'on', a: pfShift(t, 1) } }, 'out-today': { out: { mode: 'on', a: t } }, staying: { stay: { mode: 'on', a: t } }, all: {} };
@@ -140,14 +141,14 @@
     d.addEventListener('close', () => d.remove());
   }
   function pfResSums(r) {
-    const parts = Object.entries(r.sums || {}).map(([cur, x]) => Hx('SayReservationsNightsPayout29yd', "{}: {} {reservations}, {} nights, {} (payout {})", esc(cur || '–'), n(x.n), n(x.nights), esc(pfMoney(x.total, cur)), esc(pfMoney(x.payout, cur))));
+    const parts = r.money === false ? [Hx('SayNights2p49', "{} nights", n(Object.values(r.sums || {}).reduce((t, x) => t + x.nights, 0)))] : Object.entries(r.sums || {}).map(([cur, x]) => Hx('SayReservationsNightsPayout29yd', "{}: {} {reservations}, {} nights, {} (payout {})", esc(cur || '–'), n(x.n), n(x.nights), esc(pfMoney(x.total, cur)), esc(pfMoney(x.payout, cur))));
     return '<p class="pfrsum">' + Hx('SayReservations8a6i', "{} {reservations}", '<b>' + n(r.total) + '</b>') + (parts.length > 1 ? '<span class="pfcur">' + parts.join('</span><span class="pfcur">') + '</span>' : parts.length ? ' · ' + parts[0] : '') + ' <span class="dim">· ' + Hx('SayGenieOnListings11d4', "{Genie} on {} {listings}", n(r.activated)) + '</span></p>';
   }
   function pfResOut(r) {
     if (!r.activated) return '<div class="empty"><b>' + Hx('SayGenieIsOnForNoListingYet', "{Genie} is on for no {listing} yet") + '</b>' + Hx('SayTurnItOnInAndTheirReservationsShowHere0mc6', "Turn it on in {} and their {reservations} show here.", '<a class="at" href="' + urlOf('listings') + '">' + esc(W('Listings')) + '</a>') + '</div>';
     const s = pf.r, opt = (v, label) => '<option value="' + v + '"' + (s.sort === v ? ' selected' : '') + '>' + label + '</option>';
     // the orders are Mench's (@ReservationsOrder, apps/7748583.js): each choice under its own name, in the order of the menu's followers
-    const order = '<select class="field" data-pfrsort aria-label="' + esc(W('ReservationsOrder')) + '">' + menuChoices('ReservationsOrder').map(e => opt(e.key, esc(e.name))).join('') + '</select>';
+    const order = '<select class="field" data-pfrsort aria-label="' + esc(W('ReservationsOrder')) + '">' + menuChoices('ReservationsOrder').filter(e => e.key !== 'price' || pfrPaid()).map(e => opt(e.key, esc(e.name))).join('') + '</select>';
     return '<div class="pfrhead">' + pfResSums(r) + order + '</div>' + (pf.r.rows.length ? '<ul class="pfrs">' + pf.r.rows.map(b => pfResRow(b)).join('') + '</ul>' + (r.more ? '<p class="pfmore"><button type="button" class="btn small line" data-pfrmore>' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
       : nothingFits('reservations') || '<div class="empty"><b>' + Hx('SayNoReservationsYet', "No {reservations} yet") + '</b></div>');
   }

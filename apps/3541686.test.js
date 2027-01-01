@@ -22,7 +22,7 @@ const mench$ = ({ threads, homes = {}, guests = {}, views = [] }) => async (sql,
   if (/l\.entity_in, l\.entity_out, l\.entity_creator AS creator, l\.value/.test(sql)) return args[0].map(Number).flatMap(id => (homes[id] ? [{ entity_in: 70, entity_out: id, creator: 7, value: homes[id] }] : guests[id] ? [{ entity_in: 71, entity_out: id, creator: 7, value: guests[id] }] : []));
   if (/SELECT id, handle FROM mench\.active_entities/.test(sql)) return Object.keys(homes).map(id => ({ id, handle: 'S' + id }));
   if (/coalesce\(nullif\(name/.test(sql)) return [{ id: 50, name: 'Conversations' }, { id: 51, name: 'Guest Reviews' }];
-  if (/ FROM mench\.active_intents /.test(sql)) return threads.filter(t => args.some(x => Array.isArray(x) && (x.map(Number).includes(t.id) || x.map(h => String(h).toLowerCase()).includes('t' + t.id)))).map(t => ({ id: t.id, hashtag: 'T' + t.id, creator: t.by || 7, body: 'Thread ' + t.id + '\n;@7\n\n[' + (t.way || '←') + ' 2026-12-01 10:00 UTC · Guest, Ann · ' + (t.via || 'Airbnb') + ']\n' + (t.said || 'Hello') }));
+  if (/ FROM mench\.active_intents /.test(sql)) return threads.filter(t => args.some(x => Array.isArray(x) && (x.map(Number).includes(t.id) || x.map(h => String(h).toLowerCase()).includes('t' + t.id)))).map(t => ({ id: t.id, hashtag: 'T' + t.id, creator: t.by || 7, body: (t.title || 'Thread ' + t.id) + '\n;@7\n\n[' + (t.way || '←') + ' 2026-12-01 10:00 UTC · ' + (t.from || 'Guest, Ann') + ' · ' + (t.via || 'Airbnb') + ']\n' + (t.said || 'Hello') }));
   return [];
 };
 const channel = (id, name) => ({ id, handle: name, name, cover: '' }), CHANNELS = [channel(801, 'Airbnb'), channel(802, 'BookingCom'), channel(803, 'Email'), channel(804, 'SMS')];
@@ -136,6 +136,16 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     assert.deepStrictEqual([r.lists, r.whom], [[{ key: '9901', choices: [{ handle: 'Airbnb', name: 'Airbnb', count: 1 }, { handle: 'BookingCom', name: 'BookingCom', count: 1 }, { handle: 'Email', name: 'Email', count: 1 }, { handle: 'SMS', name: 'SMS', count: 1 }] }], [{ handle: '@Ana', name: 'Ana A', count: 2 }, { handle: '@Bo', name: 'Bo B', count: 2 }, { handle: '@Ana+@Bo', name: 'Ana A, Bo B', count: 1 }]], 'each with how many it would show');
     assert.deepStrictEqual([tags(await list({ by: '9901:SMS' })), tags(await list({ by: '9901:BookingCom' })), tags(await list({ by: '9901:Nowhere' })), tags(await list({ who: '@Ana' })), tags(await list({ who: '@Bo+@Ana' }))], [['T101'], ['T101'], [], ['@5', '@5+6'], ['@5+6']], 'a booking on one channel that goes on by text is found by both; one person: the chat with them and every group they are in');
     r = await list({ by: '9901:SMS' }); assert.deepStrictEqual(r.lists[0].choices.map(c => [c.handle, c.count]), [['Airbnb', 1], ['BookingCom', 1], ['Email', 1], ['SMS', 1]], 'what is chosen hides none of the others');
+  });
+
+  await test('the number of whoever texted is told to whoever made the connection or runs its space, and to whoever is in it and was given that; anybody else who reads the conversation reads its last four digits', async () => {
+    const { hush, hushed } = inboxOf, NOW = 1.8e9, N1 = '+16045550123', site = { id: 1 }; require('../spaces').stub([{ id: 20, handle: 'Pier', people: { 1: 'admin', 2: 'member' } }]);
+    assert.deepStrictEqual([hush(N1), hush('Ann <ann.b@mail.test>'), hush('2026-12-01 10:00 UTC · +442071838750'), hush('Room 1204, code 4821'), hush('@601 ' + N1), hush(';@11')], ['•••• 0123', 'Ann <••••>', '2026-12-01 10:00 UTC · •••• 8750', 'Room 1204, code 4821', '@601 •••• 0123', ';@11']);
+    assert.strictEqual(hushed(N1 + '\n;@7\n@601 ' + N1 + '\n\n[← 2026-12-01 10:00 UTC · ' + N1 + ' · Text]\nCall me on +16045550199'), '•••• 0123\n;@7\n@601 •••• 0123\n\n[← 2026-12-01 10:00 UTC · •••• 0123 · Text]\nCall me on +16045550199', 'what they wrote themselves stays as they wrote it');
+    const inbox = inboxOn({ threads: [{ id: 100, last: NOW - 60, title: N1, from: N1, said: 'Call me on +16045550199' }] }, { now: () => NOW * 1000, actions: () => told([], 0), pms: { readable: async () => [{ id: 7, creator: 1, kin: [], handle: 'G', name: 'G', spaces: [20] }] } });
+    const says = async me => { const [t] = (await inbox.list(site, me, { state: 'all' })).threads, f = await inbox.found(me, 'T100'); return [t.title, t.last.who, t.last.text, f.told]; };
+    for (const me of [{ id: 1 }, { id: 2, powers: ['mayreadcontacts'] }, { id: 2, powers: ['mayreadprivatevalues'] }]) assert.deepStrictEqual(await says(me), [N1, N1, 'Call me on +16045550199', true]);
+    for (const me of [{ id: 2 }, { id: 2, powers: ['mayreadcontacts'], viaKey: 'k' }, { id: 3, powers: ['mayreadcontacts'] }]) assert.deepStrictEqual(await says(me), ['•••• 0123', '•••• 0123', 'Call me on +16045550199', false]);
   });
 
   // Who waits: whoever spoke last, whatever the PMS wrote in its log after it

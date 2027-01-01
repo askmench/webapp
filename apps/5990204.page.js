@@ -46,7 +46,7 @@
       + '<span class="drvup"><input type="file" id="drvfile" accept="image/*,video/*,audio/*" multiple hidden><button type="button" class="btn small" data-drvup>' + icon('upload') + ' ' + Hx('SayUploadFiles', "Upload files") + '</button></span></form><p class="dim drvsay" id="drvsay" role="status"></p>'
       + (here || !r.rows.length ? '' : '<h2 class="sec"><span>' + Hx('SayNewest', "Newest") + '</span></h2>')
       + (r.tab === 'credentials' ? (vault && vault.rows ? await late('vaultBody', vault) : empty(Tx('SayTheVaultIsClosed', "The {vault} is closed"), (vault && vault.error) || Tx('SayTryAgainInAMoment4vj6', "Try again in a moment."))) : r.rows.length ? '<ul class="drvlist" id="drvlist">' + r.rows.map(drvRow).join('') + '</ul>' + (r.more ? '<p class="lvmore"><button type="button" class="btn small line" data-drvmore="' + esc(r.more) + '">' + Hx('SayShowMore', "Show more") + '</button></p>' : '')
-        : empty(Tx('SayNothingHereYet', "Nothing here yet"), r.tab === 'files' ? Tx('SayAPhotoAVideoOrAVoiceNoteYouSendShowsHereAndT093z', "A photo, a video or a voice note you send shows here, and the file of what you bring in from another AI service with {My Data}.") : r.tab === 'forms' ? Tx('SayAnIntentThatReferencesStartIsAFormWriteOneOr0lvb', "{An intent} that references {@Start} is {a form}. Write one, or open one, and it is kept here.") : r.tab === 'entities' ? Tx('SayAnEntityYouMakeShowsHere0vdt', "{An entity} you make shows here.") : r.tab === 'intents' ? Tx('SayAnIntentYouWriteShowsHere83t7', "{An intent} you write shows here.") : Tx('SayOpenAnIntentAsASheetADocumentOrAPresentation2i69', "Open {an intent} as {a sheet}, {a document} or {a presentation} and it is kept here. So is every file you send.")));
+        : empty(Tx('SayNothingHereYet', "Nothing here yet"), r.tab === 'files' ? Tx('SayAPhotoAVideoOrAVoiceNoteYouSendShowsHereAndT093z', "A photo, a video or a voice note you send shows here, and the file of what you bring in from another AI service with {My Data}.") : r.tab === 'forms' && !given('MayMakeForms') ? '' : r.tab === 'forms' ? Tx('SayAnIntentThatReferencesStartIsAFormWriteOneOr0lvb', "{An intent} that references {@Start} is {a form}. Write one, or open one, and it is kept here.") : r.tab === 'entities' ? Tx('SayAnEntityYouMakeShowsHere0vdt', "{An entity} you make shows here.") : r.tab === 'intents' ? Tx('SayAnIntentYouWriteShowsHere83t7', "{An intent} you write shows here.") : Tx('SayOpenAnIntentAsASheetADocumentOrAPresentation2i69', "Open {an intent} as {a sheet}, {a document} or {a presentation} and it is kept here. So is every file you send.")));
   };
   // an intent opened as a kind of file: its hashtag typed, then the kind chosen (or chosen first, then Enter in the hashtag)
   const drvOpen = () => { const tag = ($('drvtag').value || '').trim().replace(/^#/, ''), as = $('drvas'), by = as && as.value, say = $('drvsay');
@@ -65,6 +65,7 @@
        a sheet, a document, a presentation    New Intent
      and a form, an agreement, a sheet, a document or a presentation opens as that kind as soon as it is published, which is
      what keeps it in that folder. A folder Mench adds later starts New Intent. Nothing is written until Publish (or Save). */
+  const drvMay = t => (t.key === 'entities' ? given('MayMakeEntities') : t.key === 'forms' ? given('MayMakeForms') : true);      // (each of these two for whoever was given it: Superpowers)
   const drvMake = t => {
     const at = '/' + String(t.handle || '').toLowerCase() + '/';
     if (t.key === 'entities') return late('newEntity', null);
@@ -86,7 +87,7 @@
     drvClose();
     const menu = document.createElement('div');
     menu.className = 'ddmenu drvmenu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', Tx('SayAddToDrive1tr6', "Add to {Drive}"));
-    menu.innerHTML = drv.tabs.map(t => '<button type="button" role="menuitem" data-drvmk="' + esc(t.key) + '">' + coverIcon(t.cover, 'file') + '<span>' + esc(t.name || t.key) + '</span></button>').join('');
+    menu.innerHTML = drv.tabs.filter(drvMay).map(t => '<button type="button" role="menuitem" data-drvmk="' + esc(t.key) + '">' + coverIcon(t.cover, 'file') + '<span>' + esc(t.name || t.key) + '</span></button>').join('');
     document.body.appendChild(menu);
     const r = b.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
     menu.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';

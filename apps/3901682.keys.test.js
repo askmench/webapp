@@ -3,7 +3,7 @@
 'use strict';
 const assert = require('assert'), { fits, writes } = require('../tools/standin');
 const born = require('../born'), zones = require('../zones'), { INCLUDE, REMOVAL } = require('../ids');
-const T = { apikeys: 11, keylastused: 12, keyname: 13, keymay: 14, keyends: 15, keyaddress: 16, keyreturnsto: 17, keysigns: 18, apiscoperead: 21, apiscopewrite: 22, apiscopeadmin: 23 }, HOME = 2, ME = { id: 5 }; let day = '2026-12-31';
+const T = { apikeys: 11, keylastused: 12, keyname: 13, keymay: 14, keyends: 15, keyaddress: 16, keyreturnsto: 17, keysigns: 18, apiscoperead: 21, apiscopewrite: 22, apiscopeadmin: 23 }, HOME = 2, ME = { id: 5, powers: ['maymakeapikeys'] }; let day = '2026-12-31';
 born.idsOf = async (q, hs) => Object.fromEntries(hs.map(h => [h.toLowerCase(), T[h.toLowerCase()]])); born.idOf = async (q, h) => T[h.toLowerCase()] || null; zones.today = async () => day;
 // a Mench of links alone; each server that starts on it has nothing in its memory
 const L = { links: [], n: 100, written: 0 };
@@ -17,6 +17,9 @@ console.log = (was => (...a) => /^\[(api|agents)\]/.test(String(a[0])) ? undefin
 
 (async () => {
   let one = server(), key, other;
+  await test('a key is made by whoever was given that, and by no key of theirs', async () => {
+    for (const who of [{ ...ME, powers: [] }, { ...ME, viaKey: true }, { id: ME.id, admin: false }]) await assert.rejects(one.keyMake({ id: HOME }, who, { name: 'My script', may: 'read' }), /Only members who were given that may do it/); assert.deepStrictEqual((await one.keyList(ME)).keys, []);
+  });
   await test('a key nobody used says no day', async () => {
     key = await one.keyMake({ id: HOME }, ME, { name: 'My script', may: 'read' }); other = await one.keyMake({ id: HOME }, ME, { name: 'Another', may: 'read' });
     assert.deepStrictEqual(days(), []); assert.deepStrictEqual((await one.keyList(ME)).keys.map(k => k.used), [undefined, undefined]);
@@ -40,7 +43,7 @@ console.log = (was => (...a) => /^\[(api|agents)\]/.test(String(a[0])) ? undefin
     await assert.rejects(one.keyMake({ id: HOME }, ME, { name: 'A third', may: 'read' }), /not set up/); T.keylastused = was;
   });
   await test('what a key may do, and the one address an agent signed in for, are what the server goes by', async () => {
-    one = server(); const agent = await one.keyMake({ id: HOME }, ME, { name: 'Claude', may: 'write' }, { aud: 'https://mench.example/mcp', back: 'https://claude.ai/api/back' }), k = await one.keyOwner(agent.key), mine = await one.keyOwner(other.key);
+    one = server(); const agent = await one.keyMake({ id: HOME }, { id: ME.id, admin: false }, { name: 'Claude', may: 'write' }, { aud: 'https://mench.example/mcp', back: 'https://claude.ai/api/back' }), k = await one.keyOwner(agent.key), mine = await one.keyOwner(other.key);
     assert.deepStrictEqual([k.scope, k.aud, k.name, mine.scope, mine.aud], ['write', 'https://mench.example/mcp', 'Claude', 'read', '']); assert.deepStrictEqual((await one.keyList(ME)).keys.filter(x => x.via).map(x => [x.name, x.may, x.via, x.ends]), [['Claude', 'write', 'agent', agent.key.slice(-4)]]);
   });
   process.stdout.write('keys: ' + passed + ' tests passed\n');

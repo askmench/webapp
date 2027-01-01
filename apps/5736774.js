@@ -247,23 +247,25 @@ module.exports = ({ articleOf = async () => null, listBar, opensAll, HIDDEN_VALU
   //     of an app: nobody at all. A secret is never shown again once it is sent.
   // Only for a member signed in on the site: an API key, a loop and an AI app read lists as before. Rows need entity_in, type,
   // creator (who wrote the link), entity_out and made (who made the entity it is about). Call privateFields() first.
+  // (of what the connections they read brought in, how a guest is reached and what a stay came to only where they are told that: apps/3900176.js, valuesOf)
+  const brought = me => portfolio.valuesOf(me).catch(() => ({ keepers: [], told: () => false, sql: () => '' }));
   async function valueOpener(me) {
     const onSite = !!me && !me.viaKey && !me.viaLoop, all = onSite && may(me, 'MayReadPrivateValues'), mine = onSite ? Number(me.id) : 0;
     if (!onSite) return () => false;
-    const keepers = all ? null : new Set((await portfolio.keepersOf(me).catch(() => [])).map(Number));
+    const reads = all ? null : await brought(me), keepers = reads && new Set(reads.keepers.map(Number));
     return r => {
       if (!r || Number(r.type) === social.TYPE.follow) return false;
       const f = Number(r.entity_in);
       if (f === EMAIL || f === PHONE) return all || Number(r.entity_out) === mine || Number(r.made) === mine;
-      if (privateValues.imported.has(f)) return all || keepers.has(Number(r.creator)) || Number(r.creator) === mine;
+      if (privateValues.imported.has(f)) return all || Number(r.creator) === mine || (keepers.has(Number(r.creator)) && reads.told(f, r.creator, r.entity_out));
       return false;
     };
   }
   // The same rule as SQL, of the link `l`: which of the private values a search through a list may find for this reader. Call privateFields() first.
   async function valuesOpen(me) {
     if (!me || me.viaKey || me.viaLoop) return 'false';
-    const all = may(me, 'MayReadPrivateValues'), mine = Number(me.id), keepers = all ? [] : [mine, ...(await portfolio.keepersOf(me).catch(() => [])).map(Number)], among = list => `'{${[...list].map(Number).join(',')}}'::bigint[]`;
-    return `(l.entity_type <> ${Number(social.TYPE.follow)} AND ((l.entity_in IN (${Number(EMAIL)}, ${Number(PHONE)})${all ? '' : ` AND (l.entity_out = ${mine} OR EXISTS (SELECT 1 FROM mench.active_entities own WHERE own.id = l.entity_out AND own.entity_creator = ${mine}))`}) OR (l.entity_in = ANY(${among(privateValues.imported)})${all ? '' : ` AND l.entity_creator = ANY(${among(keepers)})`})))`;
+    const all = may(me, 'MayReadPrivateValues'), mine = Number(me.id), reads = all ? null : await brought(me), keepers = reads ? [mine, ...reads.keepers.map(Number)] : [], among = list => `'{${[...list].map(Number).join(',')}}'::bigint[]`;
+    return `(l.entity_type <> ${Number(social.TYPE.follow)} AND ((l.entity_in IN (${Number(EMAIL)}, ${Number(PHONE)})${all ? '' : ` AND (l.entity_out = ${mine} OR EXISTS (SELECT 1 FROM mench.active_entities own WHERE own.id = l.entity_out AND own.entity_creator = ${mine}))`}) OR (l.entity_in = ANY(${among(privateValues.imported)})${all ? '' : ` AND l.entity_creator = ANY(${among(keepers)})${reads.sql('l')}`})))`;
   }
   // Which of these entities are tied to one another, as [the one over it, the one under it], by the links their pages list to this reader and by no other: the rule above, for several at once. Link Map asks it
   async function tied(ids, me) {

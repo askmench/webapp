@@ -22,7 +22,7 @@
 const mench = require('../interactions');
 const together = require('../together'), { homesOf, headsOf } = require('./3900242');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
-const { INCLUDE, REMOVAL } = require('../ids');
+const { INCLUDE, REMOVAL } = require('../ids'), { may } = require('../rights'), READS = 'MayReadEarnings', LEASES = 'MayEditLeases';      // (who was given one of these, and is in the space: to see what each leaves, or to say what it costs)
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^@/, '');
 const MARK = 'DirectRental', FIELDS = { rent: 'DirectRentalRent', hydro: 'DirectRentalHydro', deposit: 'DirectRentalDeposit', landlord: 'DirectRentalLandlord' };
 const SHOWS = require('../numbers')({ months: 'MonthsOfRentShown' });
@@ -71,7 +71,7 @@ module.exports = ({ q, pool, pub, portfolio, born, people = async () => new Map(
     signedIn(me);
     const at = await ids(); if (!at) return { ok: true, ready: false };
     const today = /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : new Date().toISOString().slice(0, 10), months = monthsTo(today);
-    const all = await read(me, at, { from: months[0] + '-01', to: months[SHOWS.months - 1] + '-31' }); if (!all) return { ok: true, ready: true, loading: true };
+    const all = await read(me, at, { from: months[0] + '-01', to: months[SHOWS.months - 1] + '-31', action: [READS, LEASES] }); if (!all) return { ok: true, ready: true, loading: true };
     const whose = await people(me), { got, homes } = all, by = new Map(got.listings.map(l => [l.id, l])), first = new Map(homes.map(x => [x.top[0].id, x])), held = new Set(homes.flatMap(x => x.of.map(l => l.id)));
     if (got.none || !got.any) return { ok: true, ready: true, none: !!got.none, may: false, months, rows: [], choices: [] };
     const rows = homes.filter(x => x.on).map(x => { const [l] = x.top, of = new Set(x.of.map(o => o.id)), stays = got.stays.filter(s => of.has(s.listing)), v = k => amountOf(x.said[k]) ?? null, terms = { rent: v('rent') || 0, hydro: v('hydro') || 0, cur: l.cur, from: x.of.map(o => got.first.get(o.id)).filter(Boolean).sort()[0]?.slice(0, 7) || '' };
@@ -82,7 +82,7 @@ module.exports = ({ q, pool, pub, portfolio, born, people = async () => new Map(
     const choices = got.listings.filter(l => l.multi ? first.has(l.id) || !held.has(l.id) : first.has(l.id)).map(l => { const x = first.get(l.id);
       return { h: l.h, t: l.t, up: l.up ? by.get(l.up).h : '', multi: l.multi && !x || undefined, ...(x ? { on: !!x.on || undefined, n: x.of.filter(o => !o.multi).length, off: x.of.every(o => o.off) || undefined, inactive: x.of.every(o => o.inactive) || undefined, with: x.of.length > 1 ? (x.top.length > 1 ? x.top : x.of).filter(o => o !== l).map(o => o.t) : undefined } : {}) }; });
     const on = rented(homes);
-    return { ok: true, ready: true, may: true, months, rows, choices, how: { says: sums.formula(HOW, LEFT), at: skills.at(HOW), parts: sums.parts(HOW, LEFT, { OwnerPayoutsOfAMonth: 1, DirectRentalRent: 1, DirectRentalHydro: 1, CheckInsOfAMonth: 1 }).map(p => ({ says: p.says, of: p.of, by: p.of && p.value })) }, on, all: on + homes.filter(x => !x.on).flatMap(x => x.of).filter(l => !l.multi && !l.off).length };      // how many listings are rented, of those and the ones Genie is on for
+    return { ok: true, ready: true, may: true, sets: !!got.own || may(me, LEASES), months, rows, choices, how: { says: sums.formula(HOW, LEFT), at: skills.at(HOW), parts: sums.parts(HOW, LEFT, { OwnerPayoutsOfAMonth: 1, DirectRentalRent: 1, DirectRentalHydro: 1, CheckInsOfAMonth: 1 }).map(p => ({ says: p.says, of: p.of, by: p.of && p.value })) }, on, all: on + homes.filter(x => !x.on).flatMap(x => x.of).filter(l => !l.multi && !l.off).length };      // how many listings are rented, of those and the ones Genie is on for
   }
   /** Whom the text beside a rented home names as its landlord, each once, with those homes: [{ values: { name, email, phone, details }, homes }] */
   async function named(me) {
@@ -90,7 +90,7 @@ module.exports = ({ q, pool, pub, portfolio, born, people = async () => new Map(
     for (const x of all.homes) if (x.on && x.said.landlord) { const had = by.get(low(x.said.landlord)); if (had) had.homes.push(x.top[0].h); else by.set(low(x.said.landlord), { values: whoIn(x.said.landlord), homes: [x.top[0].h] }); } return [...by.values()];
   }
   // The number beside the tab: the listings this member looks after that are rented from a landlord. null while their listings are still being read
-  async function count(me) { const at = me.viaKey ? null : await ids(); if (!at) return 0; const all = await read(me, { mark: at.mark }, { wait: 3000 }); return all ? rented(all.homes) : null; }
+  async function count(me) { const at = me.viaKey ? null : await ids(); if (!at) return 0; const all = await read(me, { mark: at.mark }, { wait: 3000, action: [READS, LEASES] }); return all ? rented(all.homes) : null; }
 
   const interaction = (run, site, me, c) => mench.write(run, site.id, me.id, c.replaces ? REMOVAL : INCLUDE, { entity_in: c.a, entity_out: c.b, value: c.v, replaces: c.replaces });
   // { do: 'choose', on: [handles], off: [handles], confirmed }: which homes are rented from a landlord, each by any of its listings. One taken off keeps its terms on Mench: chosen again, they are there again
@@ -102,7 +102,7 @@ module.exports = ({ q, pool, pub, portfolio, born, people = async () => new Map(
   }
   async function act(site, me, body = {}) {
     signedIn(me); if (body.do === 'terms') return terms(site, me, body);
-    const at = await ids(), all = at && await read(me, at, { wait: 60000 });
+    const at = await ids(), all = at && await read(me, at, { wait: 60000, action: LEASES });
     if (!all) throw new pub.Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const find = h => { const l = all.got.listings.find(x => low(x.h) === low(h)); if (!l) throw new pub.Refuse(Sx('SayThatIsNotAListingWhoseSettingsYouMayChange', "That is not {a listing} whose settings you may change"));
       const x = all.homes.find(y => y.of.includes(l)); if (!x) throw new pub.Say(Sx('SayIsAMultiUnitWhichIsNotRentedItselfChooseItsU9qmx', "{} is {a multi-unit}, which is not rented itself. Choose its units", l.t)); return x; };

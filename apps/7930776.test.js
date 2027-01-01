@@ -39,7 +39,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
   await test('it is for whoever may change the listings, signed in on the site; while they are read nothing is said yet', async () => {
     const none = world([], WORTH, { any: false }), busy = app({ pub: { Refuse }, rates: { of: async () => WORTH }, portfolio: { ahead: async () => null } });
     assert.deepStrictEqual([(await none.at.page(ME)).may, await none.at.value(ME), (await busy.page(ME)).loading, await busy.value(ME), await world().at.value({ id: 7, viaKey: 1 })], [false, 0, true, null, 0]); await assert.rejects(world().at.page({ id: 7, viaKey: 1 }), Refuse); await assert.rejects(world().at.page(null), Refuse);
-    const w = world(); await w.at.page(ME, { day: '2026-12-28' }); assert.deepStrictEqual(w.asked, [{ day: '2026-12-28', wait: undefined }, ['CAD', 'USD']], 'the day is the one of whoever asks, and only the currencies there are are asked for');
+    const w = world(); await w.at.page(ME, { day: '2026-12-28' }); assert.deepStrictEqual(w.asked, [{ day: '2026-12-28', wait: undefined, action: 'MayReadEarnings' }, ['CAD', 'USD']], 'the day is the one of whoever asks, and only the currencies there are are asked for');
   });
   console.log(process.exitCode ? 'upcoming: some tests failed' : 'upcoming: ' + passed + ' tests passed');
 })();

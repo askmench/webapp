@@ -1,10 +1,10 @@
   /* Superpowers (rights.js): who holds each superpower and which key actions it gives them, and for every key action of the site who may take it: whoever was
      given it by itself, whoever holds a superpower that gives it, and whoever holds Ideation, which gives them all (the picture of the one they have it through
-     is beside their name). An administrator gives either here with +, and takes it back from the dropdown beside a name. Ideation is given on its own page: it
+     is beside their name). An administrator gives either here with +, and takes it back from the dropdown beside a name; whoever was given Superpower Giving does so with the superpowers they hold, and takes back what they gave. Ideation is given on its own page: it
      makes somebody an administrator of everything.
      Under them everything else the site gives and does (apps/10957.js), by whom it is open to: an administrator opens one to others from the list beside it. */
   const supOne = (p, over) => '<span class="supone"><a href="/@' + esc(p.handle) + '" data-glance="@' + esc(p.handle) + '"' + (over ? ' title="' + esc(Tx('SayThrough6ifc', "Through {}", over.name)) + '"' : '') + '>' + avatar(p) + '<b>' + esc(p.name) + '</b>' + (over ? '<i>' + coverIcon(over.cover, 'star') + '</i>' : '') + '</a>'
-    + (p.link && !over && mayAll() ? dd('entityLink', { entity: p.handle, link: p.link, between: true }) : '') + '</span>';
+    + (p.link && !over && (mayAll() || p.mine) ? dd('entityLink', { entity: p.handle, link: p.link, between: true, ours: !mayAll() }) : '') + '</span>';      // (taken back by an administrator, and by whoever gave it)
   const supNames = list => list.map(x => '<a href="/@' + esc(x.handle) + '" data-glance="@' + esc(x.handle) + '">' + esc(x.name) + '</a>').join(', ');
   // one of them: `says`, what it gives or comes with; `by`, the superpowers that give it, the closest first; `give`, whether it is given here
   function supRow(e, { says = '', by = [], give = true } = {}) {
@@ -12,7 +12,7 @@
     return '<li class="supr">' + avatar(e) + '<div class="supt"><a href="/@' + esc(e.handle) + '" data-glance="@' + esc(e.handle) + '"><b>' + esc(e.name) + '</b></a><p>' + esc(e.about) + '</p>' + (says ? '<p class="dim">' + says + '</p>' : '')
       + (e.apps && e.apps.length ? '<p class="dim">' + Hx('SayOpens6drm', "Opens {}", e.apps.map(a => '<a href="/' + esc(a.handle.toLowerCase()) + '">' + esc(a.name) + '</a>').join(', ')) + '</p>' : '') + '</div>'
       + '<div class="supp"><small>' + (every ? Hx('SayEveryoneWithAnAccount', "Everyone with an account") : has.size === 1 ? Hx('Say1Person17jk', "1 person") : Hx('SayPeople4zq0', "{} people", n(has.size))) + '</small>' + e.people.map(p => supOne(p)).join('') + over.map(([p, s]) => supOne(p, s)).join('')
-      + (give && mayAll() && !ME.viaKey ? '<button type="button" class="supadd" data-supadd="' + e.id + '" title="' + Hx('SayGiveItToAMember', "Give it to {a member}") + '" aria-label="' + Hx('SayGiveItToAMember', "Give it to {a member}") + '">' + icon('plus') + '</button>' : '') + '</div></li>';
+      + (give && (mayAll() || e.give) && !ME.viaKey ? '<button type="button" class="supadd" data-supadd="' + e.id + '" title="' + Hx('SayGiveItToAMember', "Give it to {a member}") + '" aria-label="' + Hx('SayGiveItToAMember', "Give it to {a member}") + '">' + icon('plus') + '</button>' : '') + '</div></li>';
   }
   const supSeen = new Set();                                 // the lists that were opened, so that a change in one leaves it open
   const supOpen = open => { const mine = mayAll() && !ME.viaKey, name = Object.fromEntries(menuChoices('OpenTo').map(c => [c.key, c.name]));

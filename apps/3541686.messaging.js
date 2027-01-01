@@ -32,7 +32,7 @@
 //                     calls, or its chats, what lets anything be sent, by a person or by the assistant. A kind at none
 //                     is not written however it arrives. Giving a number back is always allowed
 'use strict';
-const mench = require('../interactions');
+const mench = require('../interactions'), spaces = require('../spaces'), { through, noKey } = require('../rights'), WRITES = 'MayAnswerGuests';
 const often = require('../often');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const crypto = require('crypto');
@@ -40,7 +40,7 @@ const T = require('./42935');
 const W = require('./20382');
 const { PmsError } = require('./43017');
 const Assistant = require('./3541686.assistant');              // what answers a number by itself
-const Lines = require('./3541686.lines'), together = require('../together');      // what is kept of each number
+const { hush } = require('./3541686'), Lines = require('./3541686.lines'), together = require('../together');      // what is kept of each number
 const N = Number;
 const { MENTION, INTENT, PHONE: MEMBER_PHONE } = require('../ids');                 // (MEMBER_PHONE: the field a member's own number is kept under: what they sign in with)
 const LIST = 'pmslines';
@@ -149,6 +149,8 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   }
 
   /* ---------- a member sends ---------- */
+  // Who writes to, or calls, whoever is at the other end of a connection: whoever made it or runs a space it is shared with, and whoever is in one and was given the key action @MayAnswerGuests (rights.js). Anybody else who reads the conversation reads it
+  const writes = async (me, conn) => through(me, WRITES, conn, await spaces.of(me)), mustWrite = async (me, conn) => { if (!(await writes(me, conn))) throw new (pub.Refuse || Say)(noKey()); };
   // body: { thread, text } to answer a thread; or { connection, from, to, text } for a new text through a Twilio number.
   async function send(site, me, body) {
     person(me);
@@ -165,7 +167,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       our = T.addr(body.from); their = sitekey.phone(String(body.to || ''));
       if (!realPhone(their)) throw new Say(Sx('SayEnterTheNumberToWriteToWithItsCountryCodeSuc1w09', "Enter the number to write to with its country code, such as +1 604 555 0123"));
     }
-    await maySend(r.conn.id, threadKind(driver, r.conn));
+    await mustWrite(me, r.conn); await maySend(r.conn.id, threadKind(driver, r.conn));
     const who = (await mench.entities(q, { id: me.id }, 'name, handle'))[0] || {}, client = await ask(() => pms.clientFor(r.conn.id));
     // A conversation a PMS brought in: sent through that PMS, the way the guest last wrote unless another is chosen, and
     // written here at once as the member's own intent. The PMS's own word of it, when it comes, finds the message written.
@@ -243,7 +245,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     const { our, their } = t.wires, to = T.phoneOf(their);
     if (!to) throw new Say(Sx('SayThisConversationHasNoNumberToCall', "This {conversation} has no number to call"));
     if (!realPhone(my) || my === to || my === our) throw new Say(Sx('SayEnterYourOwnPhoneNumberWithItsCountryCodeItR42sr', "Enter your own phone number with its country code: it rings first, then theirs"));
-    await maySend(t.r.conn.id, 'PMSTexts');
+    await mustWrite(me, t.r.conn); await maySend(t.r.conn.id, 'PMSTexts');
     if (!rung(me.id, HOUR.rung)) throw new Say(Sx('SayThatIsALotOfCallsInOneHourTryAgainALittleLat783x', "That is a lot of calls in one hour. Try again a little later"));
     const client = await ask(() => pms.clientFor(t.r.conn.id)), mine = (await ask(() => client.numbers())).find(n => T.addr(n.phone_number) === our);
     if (!mine) throw new Say(Sx('SayThatNumberIsNotOneOfThisAccounts1ic3', "That number ({}) is not one of this account's", our || '–'));
@@ -262,33 +264,33 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   async function about(site, me, tag) {
     if (!me) return null;
     let t; try { t = await threadFor(me, tag); } catch (e) { if (e instanceof Say) return { ok: true, can: {} }; throw e; }
-    const at = await engine.ids(), phone = T.phoneOf(t.wires.their);
+    const at = await engine.ids(), phone = T.phoneOf(t.wires.their), own = await writes(me, t.r.conn);
     if (t.driver === 'pms') {                                // a PMS's conversation: answered through the PMS, by one of the ways it offers
       const A = answersOf(t.r.conn), kind = A.born, gone = !!t.f.row.gone, sends = !!at.ready && !gone && (await pms.permOf(t.r.conn.id, kind)) === 'write', held = !!t.wires.conv;
-      return { ok: true, app: 'pms', can: { text: sends && held }, through: t.r.conn.pms.name || '', with: '', member: null, most: A.most,
-        ways: sends && held ? A.ways((await saidIn(t)).said).map(w => ({ key: w.key, name: w.name })) : undefined,
-        why: gone ? Sx('SayNoLongerHasThisConversationSoItCantBeAnswere2mvi', "{} no longer has this {conversation}, so it can't be answered from here", t.r.conn.pms.name || Sx('SayItsApp', "Its {app}")) : !sends ? Sx('SayToAnswerFromHereItsConnectionNeedsReadAndWri1fse', "To answer from here, its {connection} needs {Read and write} for {} in {Connectors}", await called(kind))
+      return { ok: true, app: 'pms', can: { text: own && sends && held }, through: t.r.conn.pms.name || '', with: '', member: null, most: A.most,
+        ways: own && sends && held ? A.ways((await saidIn(t)).said).map(w => ({ key: w.key, name: w.name })) : undefined,
+        why: !own ? noKey() : gone ? Sx('SayNoLongerHasThisConversationSoItCantBeAnswere2mvi', "{} no longer has this {conversation}, so it can't be answered from here", t.r.conn.pms.name || Sx('SayItsApp', "Its {app}")) : !sends ? Sx('SayToAnswerFromHereItsConnectionNeedsReadAndWri1fse', "To answer from here, its {connection} needs {Read and write} for {} in {Connectors}", await called(kind))
           : !held ? Sx('SayItCanBeAnsweredFromHereOnceItsConnectionHasR0xbe', "It can be answered from here once its {connection} has read it again") : undefined };
     }
     // "wrote in themselves": a message of the thread that came from the other side
     const opened = await inbox.thread(site, me, t.f.intent.hashtag), items = (opened && opened.items) || [], cameIn = !!phone && items.some(m => m.type === 'msg' && m.way === 'in');
     const kind = threadKind(t.driver, t.r.conn), sends = !!at.ready && (await pms.permOf(t.r.conn.id, kind)) === 'write';
-    return { ok: true, app: t.driver, can: { text: sends, call: sends && t.driver === 'twilio' && !!phone }, through: t.wires.our, with: t.wires.their || '', member: cameIn ? (m => m && { handle: m.handle, name: m.name, cover: m.cover })(await memberBy(phone)) : null,
-      why: sends ? undefined : Sx('SayToAnswerFromHereItsConnectionNeedsReadAndWri1fse', "To answer from here, its {connection} needs {Read and write} for {} in {Connectors}", await called(kind)),
+    return { ok: true, app: t.driver, can: { text: own && sends, call: own && sends && t.driver === 'twilio' && !!phone }, through: t.wires.our, with: (t.f.told === false ? hush(t.wires.their) : t.wires.their) || '', member: cameIn ? (m => m && { handle: m.handle, name: m.name, cover: m.cover })(await memberBy(phone)) : null,
+      why: !own ? noKey() : sends ? undefined : Sx('SayToAnswerFromHereItsConnectionNeedsReadAndWri1fse', "To answer from here, its {connection} needs {Read and write} for {} in {Connectors}", await called(kind)),
       assistant: (await assistant.stands(t.f, t.r, t.wires, t.driver, items)) || undefined, known: (await assistant.known(me, t.r, t.wires, items)) || undefined, most: t.driver === 'twilio' ? 1600 : 4000 };
   }
   // Conversations a member gave back to the assistant of their number (3541686.js, act): what waits in one is answered
   async function givenBack(site, me, tags) {
     for (const tag of tags) { let t; try { t = await threadFor(me, tag); } catch (e) { if (e instanceof Say) continue; throw e; } const opened = await inbox.thread(site, me, t.f.intent.hashtag); await assistant.givenBack(t.r, t.f, (opened && opened.items) || []); }
   }
-  // The numbers a member can start a new text from: every Twilio connection they read, with its numbers that can send one.
+  // The numbers a member can start a new text from: every Twilio connection they may write through, with its numbers that can send one.
   const listed = new Map();
   async function froms(site, me) {
     if (!me) return null;
     const out = [];
     for (const s of await pms.readable(me)) {
       const r = await pms.reach(s.id);
-      if (!r || driverOf(r.conn) !== 'twilio' || (await pms.permOf(s.id, 'PMSTexts')) !== 'write') continue;
+      if (!r || driverOf(r.conn) !== 'twilio' || !(await writes(me, r.conn)) || (await pms.permOf(s.id, 'PMSTexts')) !== 'write') continue;
       let had = listed.get(s.id);
       if (!had || now() - had.at > 120000) { try { const client = await pms.clientFor(s.id); had = { at: now(), numbers: (await client.numbers()).map(T.number).filter(n => n && /texts/.test(n.fields.NumberCan || '')).map(n => ({ number: n.id, name: n.name })) }; if (listed.size > 500) listed.clear(); listed.set(s.id, had); } catch (e) { had = { at: 0, numbers: [] }; } }
       if (had.numbers.length) out.push({ connection: s.handle, name: s.name, cover: s.cover || '', numbers: had.numbers });
@@ -299,14 +301,14 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   /* ---------- the numbers of a connection, and which are answered on Mench ---------- */
   // What its member sees: each number as its service holds it now, where what it receives goes, and what is switched on here.
   async function lines(site, me, handle) {
-    const { conn } = await pms.mine(me, handle), driver = wiredOf(conn);
+    const { conn, as, lent } = await pms.phonesOf(me, handle), driver = wiredOf(conn);
     if (!driver) throw new Say(Sx('SayThisConnectionHasNoPhoneNumbers', "This {connection} has no phone numbers"));
     const st = await keptOf(conn.id), client = await ask(() => pms.clientFor(conn.id)), kind = threadKind(driver), said = await pms.permOf(conn.id, kind);
     // what its member gave it: to switch a number over (its numbers, read and write), to write what arrives (its texts or chats, read), to send (read and write)
-    const out = { ok: true, connection: conn.handle, app: driver, may: { switch: (await pms.permOf(conn.id, 'PhoneNumbers')) === 'write', read: reads(said), send: said === 'write' }, kind: await called(kind), numbers: [] };
+    const out = { ok: true, connection: conn.handle, app: driver, lent: lent || undefined, may: { switch: (await pms.permOf(conn.id, 'PhoneNumbers')) === 'write', read: reads(said), send: said === 'write' }, kind: await called(kind), numbers: [] };
     // the spaces the connection serves, each with who can answer for it; a number answers for one of them
     const all = assistant.serves(conn), said$ = new Map((all.length ? await mench.entities(q, { id: all }, `id, handle, name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), u])), who = new Map();
-    for (const id of all.filter(x => said$.has(x))) who.set(id, await assistant.offered(me, id));
+    for (const id of all.filter(x => said$.has(x))) who.set(id, await assistant.offered(as, id));
     out.spaces = [...who].map(([id, list]) => ({ handle: said$.get(id).handle, name: said$.get(id).name || said$.get(id).handle, cover: said$.get(id).cover, assistants: list.map(({ id: _, ...a }) => a) }));
     const answers = async (l, here) => { const space = await assistant.answersFor(conn, l), a = (who.get(space) || []).find(x => x.id === N(l.agent)); return { on: !!l.ai && here && !!a, agent: a ? a.handle : '', name: a ? a.name : '', space: said$.has(space) ? said$.get(space).handle : '' }; };
     if (driver === 'twilio') {
@@ -337,8 +339,9 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   // Switch something of one number. body: { connection, number, what: 'texts' | 'calls' | 'chats' | 'assistant', on, confirmed, to, agent, space (which of the spaces its connection serves the number answers for) }
   async function line(site, me, body) {
     person(me);
-    const { conn, own } = await pms.mine(me, body.connection), driver = wiredOf(conn), number = String(body.number || '').replace(/\s+/g, ''), what = String(body.what || ''), on = body.on !== false;
+    const { conn, own, as, lent } = await pms.phonesOf(me, body.connection), driver = wiredOf(conn), number = String(body.number || '').replace(/\s+/g, ''), what = String(body.what || ''), on = body.on !== false;
     if (!driver) throw new Say(Sx('SayThisConnectionHasNoPhoneNumbers', "This {connection} has no phone numbers"));
+    if (lent && !['assistant', 'calls'].includes(what)) throw new Say(Sx('SayThatIsNotOneOfYourConnections', "That is not one of your {connections}"));      // (who was given who answers says nothing of where its messages go)
     if (!conn.company) throw new Say(Sx('SayChooseTheSpaceThisConnectionImportsForFirst', "Choose the {space} this {connection} imports for first"));
     if (!switched(me.id, HOUR.switched)) throw new Say(Sx('SayThatIsALotOfChangesInOneHourTryAgainALittleL74kj', "That is a lot of changes in one hour. Try again a little later"));
     if (on) {
@@ -356,8 +359,9 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       if (!(driver === 'whatsapp' ? l.wa : l.sms || l.voice)) throw new Say(Sx('SaySwitchTheNumberOverToMenchFirstTheAssistantA5p52', "Switch the number over to {Mench} first: the assistant answers what arrives here"));
       const plain = v => String(v || '').replace(/^@/, '').toLowerCase(), all = assistant.serves(conn), [at] = body.space ? await mench.entities(q, { id: all, named: plain(body.space) }, 'id') : [], space = body.space ? N((at || {}).id) : await assistant.answersFor(conn, l);
       if (!space) throw new Say(Sx('SayThisConnectionDoesNotServeThatSpace', "This {connection} does not serve that {space}"));
-      const want = plain(body.agent), who = (await assistant.offered(me, space)).find(a => a.handle.toLowerCase() === want);
+      const want = plain(body.agent), who = (await assistant.offered(as, space)).find(a => a.handle.toLowerCase() === want);
       if (!who) throw new Say(Sx('SayChooseWhichOfYourAgentsAnswers', "Choose which of your {agents} answers"));
+      if (!who.model && lent) throw new Say(Sx('SayNoAIModelOfWhoeverMadeThisConnectionAnswersF8f5d', "No {AI model} of whoever made this {connection} answers for it yet"));
       if (!who.model) throw new Say(Sx('SayConnectAnAIModelWithYourOwnKeyFirstUnderAIMo093c', "Connect {an AI model} with your own key first, under {AI Models}: the assistant answers with it"));
       if (!who.genie && !who.about.trim() && !who.told) throw new Say(Sx('SaySayFirstWhatThisAgentIsForOrGiveItASkillThat6v21', "Say first what this {agent} is for, or give it {a skill} that everyone may read or that is kept to the {space} of this number"));
       const { app: _app, about: _about, ...rest } = st.n[number];

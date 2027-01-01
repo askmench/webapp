@@ -168,7 +168,7 @@
     const details = shared ? pmsAlone(c) + (c.alone ? '' : pmsLives(c, true))
       // what a company this member belongs to brought in through another member's connection: read here, nothing else
       + meta + '<p class="pmsm">' + icon('eye') + ' ' + Hx('SayConnectedByYouReadWhatItBroughtInBecauseItBe76f9', "Connected by {}. You read what it brought in because it belongs to {}.", (c.by ? pmsAt(c.by) : Hx('SayAnotherMember2mdq', "another {member}")) + (c.site ? Hx('SayOn83xo', ", on {}", esc(c.site.name)) : ''), c.spaces && c.spaces.length ? whoList(c.spaces.map(pmsAt)) : Hx('SayASpace2d58', "{a space}")) + '</p>'
-        + (pmsBrought(c) || '<p class="hint">' + Hx('SayNothingHasBeenBroughtInThroughItYet8f6f', "Nothing has been brought in through it yet.") + '</p>')
+        + (pmsBrought(c) || '<p class="hint">' + Hx('SayNothingHasBeenBroughtInThroughItYet8f6f', "Nothing has been brought in through it yet.") + '</p>') + (c.lines ? pmsLines(c) : '')
       : pmsWrong(c) + (c.run && c.run.state === 'running' && c.run.how !== 'sync' ? '' : pmsLives(c)) + (first ? goes : '') + meta
       // made before a company was asked for: it is chosen here, and nothing is previewed or brought in before it is
       + (c.company ? '' : '<p class="pmsrun bad">' + icon('circle-xmark') + ' <span>' + Hx('SayThisConnectionHasNoSpaceYetAConnectionIsPlac9nh8', "This {connection} has no {space} yet. {A connection} is placed under its {site}, its {space} and you before it brings anything in, so the {space} comes first.") + ' <button type="button" class="btn small" data-pmscompany="' + h + '" data-name="' + esc(c.name) + '">' + Hx('SayChooseIts0c5b', "Choose its {}", (esc(W('PMSCompanyOf')).toLowerCase())) + '</button></span></p>')
@@ -204,10 +204,11 @@
     if (!ME) { go.push('<a class="btn" href="' + esc(loginFor()) + '">' + esc(W('login')) + '</a>'); }
     if (r.model) {                                           // an AI model: connected by a key of the member's own, and by its own app, which brings Mench in
       const d = r.model, a = (d.agents || [])[0]; if (!a) return;
-      if (ME && a.key.can) go.push('<button type="button" class="btn" data-aiopen="' + h + '">' + (a.key.conn ? Hx('SayManage', "Manage") : pic('PMSConnect', 'plus') + ' ' + esc(W('PMSConnect'))) + '</button>');
-      const rows = ME ? agentRows(d) : [], steps = [!a.key.conn && a.steps.partial, !a.connections.length && a.steps.full].filter(Boolean);
+      const keys = a.key.conn || given('MayConnectAIModels'), brings = given('MayUseOutsideAgents');      // (who connects one more, and who has an agent outside Mench read and write for them)
+      if (ME && a.key.can && keys) go.push('<button type="button" class="btn" data-aiopen="' + h + '">' + (a.key.conn ? Hx('SayManage', "Manage") : pic('PMSConnect', 'plus') + ' ' + esc(W('PMSConnect'))) + '</button>');
+      const rows = ME ? agentRows(d) : [], steps = [!a.key.conn && (!ME || keys) && a.steps.partial, !a.connections.length && (!ME || brings) && a.steps.full].filter(Boolean);
       if (rows.length) sec(title, '<div class="pmscs cnx">' + rows.map(c => c.html).join('') + '</div>', rows.length);
-      if (steps.length || (a.steps.full && ME)) sec(Hx('SayHowToConnectIt', "How to connect it"), steps.map(agentSteps).join('') + (a.steps.full ? agentAddress(d) : ''));
+      if (steps.length || (a.steps.full && ME && brings)) sec(Hx('SayHowToConnectIt', "How to connect it"), steps.map(agentSteps).join('') + (a.steps.full && (!ME || brings) ? agentAddress(d) : ''));
       return;
     }
     const c = r.connections; if (!c || !c.ready || !ME) return; start.push(cnLive(c, plainly(x.handle))); if (cnNext()) { sec('', cnNext()); start.push(cnNextSay); }
@@ -236,7 +237,7 @@
       // the title, its number and the clock over the times are one line: the list has no line of column titles
       + '<h2 class="sec cnxh" id="connections"><span>' + pic('PMSConnections', 'link') + esc(menuSay('ConnectionStages', 'live')) + '<b>' + n(live.length) + '</b></span>' + pmsCfAllBtn((r && r.connections) || []) + (live.length ? cnxClock() : '') + '</h2>'
       + (live.length ? groups.map(g => part(g, live.filter(x => x.group === g.handle))).join('') + part(null, live.filter(x => !groups.some(g => g.handle === x.group))) : rows.length ? '' : empty(Tx('SayNoConnectionsYet', "No {connections} yet"), Tx('SayChooseAConnectorInConnectorsToAddYourFirstCo4jn4', "Choose {a connector} in {Connectors} to add your first {connection}.")))
-      + cnShared(r) + '<div class="cnfoot">' + (ag && ag.address ? agentAddress(ag) : '') + here + '</div>'
+      + cnShared(r) + '<div class="cnfoot">' + (ag && ag.address && given('MayUseOutsideAgents') ? agentAddress(ag) : '') + here + '</div>'
       + '<p class="hint pad">' + icon('lock') + ' ' + Hx('SayWhatYouEnterIsTriedWithTheAppWhereMenchCanAs180y', "What you enter is tried with the app, where {Mench} can ask it, and kept locked: it is never shown again, here or anywhere. {A connection} reads and changes only what you gave it, and removing it keeps what it brought in, unless you say that this goes too.") + '</p></div>';
   }
   // The connectors, in Marketplace. An agent sends a member here to be let in (?connect=): the page asks that and nothing else

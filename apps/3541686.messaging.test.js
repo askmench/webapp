@@ -6,7 +6,7 @@ const assert = require('assert');
 const crypto = require('crypto');
 const messaging = require('./3541686.messaging');
 require('../skills').stub();                                   // what a model is told is on Mench; here each skill is the bare list of what it holds
-require('../spaces').stub([{ id: 77, handle: 'AtlasStays', people: { 1: 'admin' } }]); require('../zones').stub({ site: 'America/Vancouver' });
+require('../spaces').stub([{ id: 77, handle: 'AtlasStays', people: { 1: 'admin', 2: 'member', 3: 'member' } }]); require('../zones').stub({ site: 'America/Vancouver' });
 const T = require('./42935'), W = require('./20382');
 const { PmsError } = require('./43017');
 
@@ -22,7 +22,7 @@ const form = o => new URLSearchParams(o).toString();
 
 function world(opts = {}) {
   const kept = new Map(), byWord = new Map(), took = [], logs = [], asked = [], timers = [], members = new Map(opts.members || []);
-  let clock = NOW; const conns = new Map([[11, { id: 11, handle: 'TwilioTest', creator: 1, site: 5, company: 77, ...(opts.spaces ? { company: opts.spaces[0], spaces: opts.spaces } : {}), pms: { id: 900, adapter: { lines: 'twilio' } } }], [12, { id: 12, handle: 'WaTest', creator: 1, site: 5, company: 77, pms: { id: 901, adapter: { lines: 'whatsapp' } } }], [13, { id: 13, handle: 'GuestyTest', creator: 1, site: 5, company: 77, pms: { id: 902, adapter: {} } }]]);
+  let clock = NOW; const conns = new Map([[11, { id: 11, handle: 'TwilioTest', creator: 1, site: 5, company: 77, spaces: [77], ...(opts.spaces ? { company: opts.spaces[0], spaces: opts.spaces } : {}), pms: { id: 900, adapter: { lines: 'twilio' } } }], [12, { id: 12, handle: 'WaTest', creator: 1, site: 5, company: 77, spaces: [77], pms: { id: 901, adapter: { lines: 'whatsapp' } } }], [13, { id: 13, handle: 'GuestyTest', creator: 1, site: 5, company: 77, spaces: [77], pms: { id: 902, adapter: {} } }]]);
   const tw = { numbers: [{ sid: 'PN1', phone_number: OUR, friendly_name: 'Front desk', capabilities: { sms: true, voice: true }, sms_url: opts.smsUrl === undefined ? 'https://old.example.com/sms?key=SECRETKEY' : opts.smsUrl, sms_method: 'GET', sms_application_sid: '', voice_url: '', voice_method: 'POST', voice_application_sid: '', trunk_sid: opts.trunk || null }], sent: [], routed: [], rung: [], legs: [], status: 'queued' };
   const wa = { hook: { own: '', account: '', app: 'https://old.example.org/meta?k=1' }, set: [], sent: [], subscribed: opts.subscribed !== false, refuse: null };
   const clients = {
@@ -41,6 +41,8 @@ function world(opts = {}) {
     reach: async id => conns.has(id) ? { at: {}, conn: conns.get(id), own: { id: 5 }, me: { id: 1 } } : null,
     clientFor: async id => clients[id],
     mine: async (me, handle) => { const c = [...conns.values()].find(x => x.handle.toLowerCase() === String(handle).toLowerCase()); if (!me || !c || c.creator !== me.id) throw new Say('That is not one of your connections'); return { at: {}, conn: c, own: { id: 5 } }; },
+    // (a connection for its numbers: its maker's, and for whoever was given who answers them, as somebody else's)
+    phonesOf: async (me, handle) => { const c = [...conns.values()].find(x => x.handle.toLowerCase() === String(handle).toLowerCase()); return me && me.answers && c && c.creator !== me.id ? { conn: c, own: { id: 5 }, as: { id: c.creator }, lent: true } : { ...await pms.mine(me, handle), as: me, lent: false }; },
     readable: async () => [...conns.values()].map(c => ({ id: c.id, handle: c.handle, name: c.handle, cover: '', kin: [] })),
     take: async (id, born, recs) => { took.push([id, born, recs]); return opts.seen ? { intents: 0, interactions: 0 } : { intents: recs[0].msgs.length, interactions: 5 }; },
     permOf: async (id, born) => opts.perms ? opts.perms[born] || 'none' : 'write',
@@ -50,7 +52,7 @@ function world(opts = {}) {
     found: async (me, tag) => { const t = threads.get(tag); return t ? { row: { kind: t.kind, intent: 1 }, intent: { id: 1, body: t.head }, source: { id: t.conn, kin: [] } } : null; } };
   // one agent of the member's (apps/7694826.js), and what it is told outside Mench
   const agent = { id: 900, handle: 'FrontDesk', name: 'Front Desk', cover: '', about: opts.about === undefined ? 'Answers about check-in. Prices are for a person.' : opts.about };
-  const ai = { modelsAmong: async ids => ids.filter(id => id === 4242).map(id => ({ id })), agents: { mine: async () => opts.noAgent ? [] : [agent], offered: async (me, space) => { w.offered = space; return opts.noAgent ? [] : [{ ...agent, model: opts.noAi ? '' : 'Claude', skills: 3, told: opts.told === undefined ? 2 : opts.told }]; },
+  const ai = { modelsAmong: async ids => ids.filter(id => id === 4242).map(id => ({ id })), agents: { mine: async () => opts.noAgent ? [] : [agent], offered: async (me, space) => { w.offered = space; w.as = me.id; return opts.noAgent ? [] : [{ ...agent, model: opts.noAi ? '' : 'Claude', skills: 3, told: opts.told === undefined ? 2 : opts.told }]; },
       toldOutside: async (me, a, space, asked) => { w.toldFor = [a.id, space, asked]; return { skills: [{ when: '2026-12-01', words: 'Dogs are welcome.' }], space: [{ when: '2026-11-01', words: 'Homes by the sea.' }] }; } },
     converse: async (site, me, x) => { asked.push({ me: me.id, ...x }); return opts.aiError ? { error: 'no key' } : { text: 'From 1 pm, usually.', by: { id: 4242, handle: 'ClaudeX' }, model: 'claude-x', app: { handle: 'Claude', name: 'Claude' }, lines: ['@Shervin @AskedWithOwnKey', '@InputTokens 10'] }; } };
   const sitekey = { phone: require('../sitekey').phone, blind: (k, f, t) => 'b:' + f + ':' + t };
@@ -70,7 +72,7 @@ function world(opts = {}) {
   threads.set('Smail', { conn: 13, kind: 'PMSEmails', head: 'Subject\n\n[← x]\nHi' });
   return w;
 }
-const ME = { id: 1, handle: 'Shervin' }, MATE = { id: 2, handle: 'Mate' };
+const ME = { id: 1, handle: 'Shervin' }, MATE = { id: 2, handle: 'Mate', powers: ['mayanswerguests'] }, READER = { id: 3, handle: 'Reader' };      // (MATE was given who writes to guests; READER reads what is shared with their space)
 
 // what became of a text, and STOP (apps/7817864.reach.js)
 const heard = () => { const h = { said: [], fates: [], stopped: new Set() }; return { h, textSaid: async (c, tel, words) => { h.said.push([c, tel, words]); }, textFate: async (c, x) => { h.fates.push([c, x]); return T.means('arrived', x.status) ? 'arrived' : T.means('lost', x.status) ? 'lost' : ''; }, textStop: async (c, tel, on = true) => { if (on) h.stopped.add(tel); else h.stopped.delete(tel); }, textHeld: async (c, tel) => h.stopped.has(tel) }; };
@@ -229,12 +231,14 @@ const heard = () => { const h = { said: [], fates: [], stopped: new Set() }; ret
     await assert.rejects(() => w.m.send({}, ME, { thread: 'Stext', text: '  ' }), /Write something first/);
     await assert.rejects(() => w.m.send({}, ME, { thread: 'Smail', text: 'Hello' }), /cannot be answered from Mench/);
     await assert.rejects(() => w.m.send({}, ME, { thread: 'Snone', text: 'Hello' }), /not one you read here/);
+    for (const who of [READER, { ...MATE, id: 4 }]) { await assert.rejects(() => w.m.send({}, who, { thread: 'Stext', text: 'Hello' }), /Only whoever made the connection or runs a space it is shared with does that/); await assert.rejects(() => w.m.call({}, who, { thread: 'Stext', my: '+16045550142' }), /Only whoever made the connection/); assert.deepStrictEqual((await w.m.froms({}, who)).sources, []); }
+    assert.deepStrictEqual([(await w.m.about({}, READER, 'Stext')).can, (await w.m.about({}, MATE, 'Stext')).can], [{ text: false, call: false }, { text: true, call: true }], 'who reads it alone is offered nothing to write with'); assert.match((await w.m.about({}, READER, 'Stext')).why, /Only whoever made the connection/);
     const out = await w.m.send({}, MATE, { thread: 'Stext', text: '482913 is your door code' });
     assert.deepStrictEqual(out, { ok: true, thread: 'Shead', state: 'queued' });
     assert.deepStrictEqual(w.tw.sent.map(({ callback, ...x }) => x), [{ from: OUR, to: THEM, body: '482913 is your door code' }]); assert.match(w.tw.sent[0].callback, /\/fate#rc=3&rp=all$/, 'Twilio says there what becomes of it');
     const [conn, born, [rec]] = w.took[0];
     assert.strictEqual(conn, 11); assert.strictEqual(born, 'PMSTexts'); assert.strictEqual(rec.id, OUR + '|' + THEM);
-    assert.deepStrictEqual(rec.msgs.map(m => [m.id, m.side, m.from, m.to]), [['SMnew', 'out', { entity: 2 }, [{ phone: THEM }]]], 'whoever reads the thread answers it, in their own name; what a person sends is kept whatever it opens with');
+    assert.deepStrictEqual(rec.msgs.map(m => [m.id, m.side, m.from, m.to]), [['SMnew', 'out', { entity: 2 }, [{ phone: THEM }]]], 'whoever was given it answers, in their own name; what a person sends is kept whatever it opens with');
     // a new text: through a number of the account, to a number with its country's code
     const fresh = world();
     await assert.rejects(() => fresh.m.send({}, ME, { connection: 'TwilioTest', from: OUR, to: '555', text: 'Hi' }), /with its country code/);
@@ -322,6 +326,12 @@ const heard = () => { const h = { said: [], fates: [], stopped: new Set() }; ret
     assert.ok(/screen\?for=77"/.test((await at('voice', '', form({ AccountSid: SID, CallSid: 'CA1', From: THEM, To: OUR }))).body)); assert.ok(/A call for Atlas Stays\./.test((await at('screen', '?for=77', form({ AccountSid: SID, CallSid: 'CA2' }))).body)); assert.ok(/A call for The Site\./.test((await at('screen', '?for=99', form({ AccountSid: SID, CallSid: 'CA2' }))).body), 'and by no other than one it serves');
     // changed with nothing said of whom it is for: it stays with the one it answers for
     await set({}); assert.strictEqual(w.state(11).n[OUR].space, 77);
+  });
+  await test('who was given who answers the phone says so of a number somebody else connected: a person, or one of the agents of whoever made the connection. Where its texts go is not theirs', async () => {
+    const PAY = { id: 9, handle: 'Payman', answers: true }, w = world({ smsUrl: '' }), on = more => w.m.line({}, PAY, { connection: 'TwilioTest', number: OUR, ...more }); w.answer(11, WORD, { [OUR]: { sms: 1, voice: 1, voiceTo: '+16045550142' } }); w.tw.numbers[0].voice_url = twilioHook('voice');
+    const r = await w.m.lines({}, PAY, 'TwilioTest'); assert.deepStrictEqual([r.lent, r.numbers.map(x => x.number), (await w.m.lines({}, ME, 'TwilioTest')).lent], [true, [OUR], undefined]); await on({ what: 'assistant', on: true, agent: 'FrontDesk' }); assert.deepStrictEqual([w.as, !!w.state(11).n[OUR].ai, w.keptBy], [ME.id, true, 9], 'an agent of whoever made it, said by whoever chose it');
+    await on({ what: 'calls', on: true, to: '604 555 0177', confirmed: true }); assert.strictEqual(w.state(11).n[OUR].voiceTo, '+16045550177'); await on({ what: 'assistant', on: false }); assert.ok(!w.state(11).n[OUR].ai);
+    await assert.rejects(() => on({ what: 'texts', on: false }), /not one of your connections/); await assert.rejects(() => w.m.lines({}, { id: 9 }, 'TwilioTest'), /not one of your connections/); await assert.rejects(() => w.m.line({}, { id: 9 }, { connection: 'TwilioTest', number: OUR, what: 'assistant', on: false }), /not one of your connections/);
   });
   await test('a WhatsApp number is given an address of its own, never the account\'s; its assistant is one of its member\'s agents, with something to go by', async () => {
     const w = world();

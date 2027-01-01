@@ -11,6 +11,7 @@
     let u = null; try { u = await get('/api/entity/' + encodeURIComponent(handle)); } catch (e) { /* said below */ }
     if (!u || !u.ai) return toast(Tx('SayIsNotAnAIModel42y9', "@{} is not {an AI model}", handle));
     const ai = u.ai, mine = ai.connected ? ai.connection || { handle: '', name: u.name } : null, adding = !mine;
+    if (adding && ai.connectable && !given('MayConnectAIModels')) return toast(fresh ? Tx('SayYouNowFollow33up', "You now follow @{}.", u.handle) : Tx('SayOnlyMembersWhoWereGivenThatMayDoItSuperpower59rw', "Only {members} who were given that may do it. {Superpowers} says who they are"));      // (a follow connects nothing)
     let d = $('aid'); if (!d) { d = document.createElement('dialog'); d.id = 'aid'; d.className = 'dlg aid'; document.body.appendChild(d); d.addEventListener('close', () => { d.innerHTML = ''; render(); sugAgain(); }); d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-close]')) d.close(); }); }
     const top = '<h2>' + avatar(u) + '<span>' + (mine ? esc(mine.name) + ' · @' + esc(u.handle) : fresh ? Hx('SayYouNowFollow33up', "You now follow @{}.", esc(u.handle)) : Hx('SayANewConnectionTo3mx2', "A new {connection} to @{}", esc(u.handle))) + '</span></h2>';
     // every key the member has connected, and the agents that bring Mench in, are on the page of their connections, in Marketplace

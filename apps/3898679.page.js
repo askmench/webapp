@@ -137,7 +137,7 @@
       if (shown && shown.btn === b) return closeDd(); if (form) lbShut(form);
       if (b.hasAttribute('data-lbmore')) return lbMenu(b, JSON.parse(b.dataset.lbmore).map(l => '<button type="button" role="menuitem" data-lbgo="' + esc(l.href) + '">' + coverIcon(l.cover, 'circle') + '<span>' + esc(l.name) + '</span></button>').join(''), b.title);
       // the signs of this list; and for whoever may place any entity the whole window of a new one, with its picture and its handle. One sign alone is put in at once
-      const x = lbOf(form), whole = x.id && ['above', 'under'].includes(x.takes.by) && given('MayPlaceEntities');
+      const x = lbOf(form), whole = x.id && ['above', 'under'].includes(x.takes.by) && given('MayPlaceEntities') && given('MayMakeEntities');
       if (x.takes.types.length === 1 && !whole) return lbKeyed(form, x.takes.types[0].key);
       return lbMenu(b, x.takes.types.map(t => '<button type="button" role="menuitem" data-lbkey="' + esc(t.key) + '">' + lbSign(t) + '<span><b>' + esc(t.name) + '</b>' + (t.about ? '<small>' + esc(t.about) + '</small>' : '') + '</span></button>').join('')
         + (whole ? '<button type="button" role="menuitem" data-newentity data-of="' + x.id + '" data-side="' + x.takes.by + '">' + pic('NewEntity', 'user') + '<span><b>' + esc(W('NewEntity')) + '</b><small>' + Hx('SayInAWindowWithItsPictureAndItsHandle48e1', "In a window, with its picture and its handle") + '</small></span></button>' : ''), b.title);

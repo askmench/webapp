@@ -50,7 +50,7 @@ const skill = require('../skills').reads({
   AnswerTheWayANoteAsks: { may: 'member', lists: { asks: 'name, says' } },
   MakeWhatANoteDescribes: { needs: 'words', may: 'before, video, tree' }
 });
-const { aloneIn } = require('./10430366');      // the entities that stand alone on a line of an intent
+const { aloneIn } = require('./10430366'), { holds } = require('../rights');      // the entities that stand alone on a line of an intent; and what somebody was given
 const route = require('./5705432'), harness = require('./5705434'), failures = require('./5706136'), outbound = require('../outbound'), guardRules = require('./5706500'), ranking = require('./5710276'), replying = require('./3467924.replies'), { ASKING } = replying, { RANK_RULE } = require('./5706584'), commands = require('./7661794'), talks = require('./7723776.conversation');      // the harness: @Auto's rules, and the entities a member's choices are kept under
 
 const MAKES = { allphotoagents: 'image', allvideoagents: 'video' };      // the two agents that make instead of answering, by the handles they were born with
@@ -117,7 +117,7 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
   const billedTo = async (id, h) => { const to = await billedOf(id).catch(() => []), of = h && h.shared && h.shared.space; return of && !to.some(b => b.id === of.id) ? [...to, of] : to; };
   /* Who answers as an agent for this member, the first of these that can:
        chosen   an AI model they connected, and chose for this agent
-       given    one the agent was given by whoever made it (asGiven, apps/7694826.js), which answers whoever asks: nobody needs one of their own for it, or spends any of it. While what it may cost in 30 days is not used up, nor how
+       given    one the agent was given by whoever made it (asGiven, apps/7694826.js), which answers whoever asks and was given the key action @MayAskGenie (rights.js): nobody needs one of their own for it, or spends any of it. While what it may cost in 30 days is not used up, nor how
                 often one person may ask it in a day (givenStop), and where neither of the two blocked the other. Whoever gives it one asks with their own, as ever
        default  their Default AI
        shared   where they connected none, one that somebody shared with a space (sharedFor): for an agent somebody else made, a space that one is shared with; for one everybody may ask, a space the member is in, or one above it, the
@@ -126,15 +126,16 @@ module.exports = ({ pool, q, keys = async () => null, pub, things = null, LIMITS
      { app, model, how, handle, name, spaces, h, by }: `h` is the connection an agent was given, `by` who pays for others, as a reader is told, `spaces` whose shared key it is; or null where nobody does */
   async function agentDoer(me, ag, ask = true) {      // ask: which models the key offers is asked of its maker where that is not known yet. Not for a page that only says who would answer
     const own = await agents.modelOf(me, ag); if (!me || me.viaKey || me.viaLoop || (own && own.how === 'chosen' && await agents.chosen(me, ag, true))) return own;
-    const all = await apps(), given = await givenNow(me, ag); if (given.size && !(await givenStop(me, ag, given))) { const d = await among(me, given, await agents.chosen({ id: ag.makerId }, ag, true), all, ask); if (d) return { ...d, how: 'given', h: given.get(d.app.id), by: given.get(d.app.id).shared.owner.name }; }
-    if (own) return own;
+    const all = await apps(), theirs = await givenTo$(me, ag), asks = !theirs.size || await asksAtTheirs(me), given = asks ? theirs : new Map(); if (given.size && !(await givenStop(me, ag, given))) { const d = await among(me, given, await agents.chosen({ id: ag.makerId }, ag, true), all, ask); if (d) return { ...d, how: 'given', h: given.get(d.app.id), by: given.get(d.app.id).shared.owner.name }; }
+    if (own) return own; if (!asks) return null;             // (nor through a space somebody shares theirs with)
     const near = ag.store ? await spaces.told(me) : ag.spaces || [], at = near.map(t => ({ id: N(t.id), handle: t.handle, name: t.name })), shared = at.length ? await sharedFor(me, at) : new Map(); if (!shared.size) return null;
     const d = await among(me, shared, await agents.chosen(me, ag), all, ask); return d && { ...d, how: 'shared', spaces: [shared.get(d.app.id).shared.space], by: shared.get(d.app.id).shared.space.name };
   }
-  // what an agent was given, by whoever does not ask it themselves and is on speaking terms with this member: as sharedFor hands it over
-  async function givenNow(me, ag) { const got = await sharedFor(me, [await agents.asGiven(ag)]); if (!got.size) return got; const { met } = await apart(me); return new Map([...got].filter(([, c]) => c.shared.owner.id !== N(me.id) && !met.has(c.shared.owner.id))); }
+  // what an agent was given, by whoever does not ask it themselves and is on speaking terms with this member: as sharedFor hands it over. Whoever was not given the key action @MayAskGenie (rights.js) spends nobody else's: they ask with an AI model of their own
+  const asksAtTheirs = me => holds(me, 'MayAskGenie'), givenNow = async (me, ag) => { const got = await givenTo$(me, ag); return got.size && await asksAtTheirs(me) ? got : new Map(); };
+  async function givenTo$(me, ag) { const got = await sharedFor(me, [await agents.asGiven(ag)]); if (!got.size) return got; const { met } = await apart(me); return new Map([...got].filter(([, c]) => c.shared.owner.id !== N(me.id) && !met.has(c.shared.owner.id))); }
   // why what it was given does not answer them now, or ''
-  const givenStop = async (me, ag, given = null) => { const f = await fields(); let no = ''; for (const h of (given || await givenNow(me, ag)).values()) { no = await sharedStop(h, f, me); if (!no) return ''; } return no; };
+  const givenStop = async (me, ag, given = null) => { if (!given && !(await asksAtTheirs(me)) && (await givenTo$(me, ag)).size) return Sx('SayOnlyMembersWhoWereGivenThatMayAskSuperpowers033s', "Only {members} who were given that may ask @{}. {Superpowers} says who they are", ag.handle); const f = await fields(); let no = ''; for (const h of (given || await givenNow(me, ag)).values()) { no = await sharedStop(h, f, me); if (!no) return ''; } return no; };
   // which of these connections of others answers, and with which of its models: the AI app or the version that was chosen (`to`), where it is among them, else what the rules choose
   async function among(me, shared, to, all, ask) {
     // (what was chosen is an AI app, or one version of it: the app that lists it, and the name its maker gives the model)

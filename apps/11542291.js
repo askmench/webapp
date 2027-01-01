@@ -15,7 +15,7 @@
 const mench = require('../interactions'), crypto = require('crypto');
 const born = require('../born'), entities = require('../entities'), named = require('../named'), often = require('../often'), spaces = require('../spaces'), together = require('../together'), { packed } = require('./11542291.qr'), { letsIn } = require('./3541686.assistant');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const { INCLUDE } = require('../ids');
+const { INCLUDE } = require('../ids'), { within, wrote, no } = require('../rights'), SETS = 'MaySetUpGuestPages';
 const N = Number, LETTERS = 16, TRIES = 20, KEPT = 10, DAY = 864e5, FEATURE = 'GenieGuestReplies';      // LETTERS: of a signed word, 96 bits. TRIES: links that open nothing, an hour, from one address. KEPT: questions a page is shown again
 const SAYS = named({ anew: 'HomeCodeMadeAnew' }), MAY = require('../numbers')({ late: 'DaysATaskStandsOnTheWall', asks: 'QuestionsOfAGuestAnHour' });
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
@@ -55,7 +55,7 @@ module.exports = ({ q, pool, pub, sign, visits, homes, portfolio, genie, ai, sta
   }
   // whether Genie is asked by the codes of a space. Nobody can say so until Mench holds what says it
   const asking = async () => N(await born.idOf(q, 'HomeCodeAsksGenie').catch(() => 0)) || 0;
-  const asksOn = async (p, at) => !!at && (await mench.links(q, { entity_type: INCLUDE, entity_in: at, entity_out: p.id, alone: true, entity_creator: [...p.runners] }, '1', '', 1)).length > 0;
+  const asksOn = async (p, at) => !!at && (await mench.links(q, { entity_type: INCLUDE, entity_in: at, entity_out: p.id, alone: true, if: await wrote('l', SETS, p.runners) }, '1', '', 1)).length > 0;
   /* What is known of a home and may be said to whoever scanned its code: { facts: as portfolio.genieFacts gives them, for Genie, says: [[name, value]] for the page }. A field under @HomeCodeShows is shown unless only some guests may be told it. null where the
      home opens no page now, undefined while it is still being read */
   async function known(s) {
@@ -97,7 +97,7 @@ module.exports = ({ q, pool, pub, sign, visits, homes, portfolio, genie, ai, sta
   async function page(me, one = '') {
     person(me); const got = await homes.of(me); if (!got) return { ok: true, loading: true };
     if (one) { const home = await homes.one(me, one); return { ok: true, at: home ? '#' + home.id + '.' + await wordOf(home.id, (await marksOf([{ id: home.id, home }])).get(home.id) || '') : undefined }; }
-    const list = await homes.offered(me, got), p = await spaces.now(), marks = await marksOf(list.map(home => ({ id: home.id, home }))), minds = await stays.minds(me), mine = minds.filter(x => x.runs), at = await asking(), rows = [];
+    const list = await homes.offered(me, got), p = await spaces.now(), marks = await marksOf(list.map(home => ({ id: home.id, home }))), minds = await stays.minds(me), mine = minds.filter(x => within(me, SETS, x)), at = await asking(), rows = [];
     for (const home of list) rows.push(await rowOf(p, me, home, marks.get(home.id) || '', minds)); return { ok: true, rows, can: !!at || undefined, spaces: await Promise.all(mine.map(async x => ({ handle: x.handle, name: x.name, asks: await asksOn(x, at), reads: !!(await ai.featureBy(me, FEATURE)) }))) };
   }
   /** POST /api/homecodes/set { do: 'anew', home, confirmed } a new code for a home, in place of the one that hangs there; { do: 'asks', space, on } whether Genie is asked by the codes of a space @param {any} site @param {any} me @param {any} body */
@@ -108,7 +108,7 @@ module.exports = ({ q, pool, pub, sign, visits, homes, portfolio, genie, ai, sta
       if (body.confirmed !== true) throw new Say(Sx('SayTheCodeThatHangsThereStopsWorkingConfirmThat8ivt', "The code that hangs there stops working: confirm that first")); const is = mark(); await put(SAYS.id('anew'), home.id, is); log('[homecodes] member ' + me.id + ' made a new code for entity ' + home.id); moved(); return { ok: true, row: await rowOf(p, me, home, is, await stays.minds(me)) };
     }
     const at = body.do === 'asks' ? await asking() : 0; if (at) {
-      const want = String(body.space || '').replace(/^@/, '').toLowerCase(), p = (await stays.minds(me)).find(x => x.handle.toLowerCase() === want); if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours")); if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsDecidesWhatItsGuestsSeeAndAre7bpb', "Only whoever runs {} decides what its {guests} see and are asked", p.name));
+      const want = String(body.space || '').replace(/^@/, '').toLowerCase(), p = (await stays.minds(me)).find(x => x.handle.toLowerCase() === want); if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours")); if (!within(me, SETS, p)) throw new Say(no(p.name));
       await put(at, p.id, undefined, body.on !== true); log('[homecodes] member ' + me.id + ' let ' + (body.on === true ? '' : 'nobody ') + 'ask Genie by the codes of space ' + p.id); moved(); return { ok: true, asks: body.on === true };
     }
     throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this {app} does"));

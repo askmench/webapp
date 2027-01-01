@@ -17,7 +17,7 @@
 const mench = require('../interactions');
 const together = require('../together'), { titles } = require('../listorder');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
-const { INCLUDE, REMOVAL } = require('../ids');
+const { INCLUDE, REMOVAL } = require('../ids'), MATCHES = 'MayMatchListings';      // (whoever was given it says so of the homes of the spaces they are in, as who runs one does: rights.js)
 const TIES = require('../numbers')({ most: 'ListingsTiedAtOnce' });
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^@/, '');
 const READ = { price: 'MirrorPricing', calendar: 'CalendarSync' }, MINE = { unit: 'SameRentalUnit' };      // what a connection says, and what a member does: by what the page calls each, as its menu does (apps/3900242.menus.js)
@@ -85,7 +85,7 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
   async function page(me) {
     signedIn(me);
     if (!(await kindId('unit'))) return { ok: true, ready: false };
-    const got = await portfolio.linked(me); if (!got) return { ok: true, ready: true, loading: true };
+    const got = await portfolio.linked(me, { action: MATCHES }); if (!got) return { ok: true, ready: true, loading: true };
     if (got.none || !got.any) return { ok: true, ready: true, none: !!got.none, may: false, listings: [], pairs: [], groups: { unit: [] }, alike: [], by: [] };
     const price = pricesOf(got.priced, got.over), lines = linesOf(got, price), at = isOf(got), can = new Set(got.listings.map(l => l.id)), who = [...got.by.keys()], hs = list => list.map(l => l.h), names = ids => ids.map(id => who.indexOf(id)).filter(i => i >= 0);
     const says = l => ({ h: l.h, t: l.t, up: (at.get(l.up) || {}).t || '', of: (at.get(l.up) || {}).h, units: l.multi ? got.listings.filter(x => x.up === l.id).length : undefined, pic: l.pic, street: l.street, where: l.where, beds: l.beds, baths: l.baths, guests: l.guests, inactive: l.inactive, multi: l.multi, off: l.off, can: can.has(l.id) || undefined });
@@ -94,13 +94,13 @@ module.exports = ({ q, pool, pub, portfolio, born }) => {
       alike: alike(homesOf(got.listings.filter(l => !l.off), tiesOf(got, 'unit')), got.links, price).map(x => ({ of: hs(x.homes.flatMap(headsOf)), sure: x.sure })), by: who.map(id => { const { handle, name, cover, app } = got.by.get(id); return { h: handle, name, cover, app }; }) };
   }
   // The number beside the tab: its lines, and the groups none of them shows. null while the listings are still being read
-  async function count(me) { if (me.viaKey) return 0; const got = await portfolio.linked(me, { wait: 3000 }), lines = got && linesOf(got); return got ? lines.length + Object.keys(MINE).flatMap(k => groupsOf(got, k, lines)).filter(g => !g.seen).length : null; }
+  async function count(me) { if (me.viaKey) return 0; const got = await portfolio.linked(me, { wait: 3000, action: MATCHES }), lines = got && linesOf(got); return got ? lines.length + Object.keys(MINE).flatMap(k => groupsOf(got, k, lines)).filter(g => !g.seen).length : null; }
 
   // { do: 'map', kind: 'unit', homes: [[handles], …], out: [handles], confirmed }: each of `out` is taken out of what this kind ties it to, whose other listings stay
   // together; then the listings of each home are tied, with whatever they were tied to already. A multi-unit alone is a home of its units
   async function act(site, me, body = {}) {
     signedIn(me);
-    const kind = Object.hasOwn(MINE, String(body.kind)) ? String(body.kind) : '', says = kind && await kindId(kind), got = says && await portfolio.payouts(me, [], { wait: 60000 });
+    const kind = Object.hasOwn(MINE, String(body.kind)) ? String(body.kind) : '', says = kind && await kindId(kind), got = says && await portfolio.payouts(me, [], { wait: 60000, action: MATCHES });
     if (body.do !== 'map' || !says) throw new pub.Say(Sx('SayUnknownAction', "Unknown action"));
     if (!got) throw new pub.Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const find = h => { const l = got.listings.find(x => low(x.h) === low(h)); if (!l) throw new pub.Refuse(Sx('SayThatIsNotAListingWhoseSettingsYouMayChange', "That is not {a listing} whose settings you may change")); return l; };

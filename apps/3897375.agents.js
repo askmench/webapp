@@ -16,6 +16,7 @@
 const mench = require('../interactions'), given = require('../given'), zones = require('../zones'), spaces = require('../spaces'), { NEXT, REPLY, LISTED_INTENT: LISTED } = require('../ids');
 const MOST = require('../numbers')({ up: 'LevelsOfSteps', again: 'MinutesUntilAnAgentIsAskedAgain', once: 'AgentsTasksBegunAtOnce' });
 const Sx = require('../say');
+const { holds } = require('../rights');
 const N = Number, LINK = { entity_out: mench.NONE, intent_out: mench.NONE }, LEAD = { entity_in: mench.NONE, entity_out: mench.NONE };
 
 /** The places of these steps in an order in which each comes after those it waits for. One that waits for itself, straight or around a corner, is taken where it stands. Pure @param {{ after?: number[] }[]} steps @returns {number[]} */
@@ -107,7 +108,7 @@ module.exports = ({ q, tasks, among, every = async () => [], ask, as, after, pub
     const said = await names('DueDate', 'Loops', 'Skill'), tags = [], led = new Set(w.steps.flatMap(s => s.after || [])), to = s => (w.space ? { space: w.space } : { private: true, mine: !s.who }), at = { space: w.space || '', due: said.duedate || 'DueDate' };
     for (const i of orderOf(w.steps)) { const s = w.steps[i]; tags[i] = (await tasks.create(site, me, { text: stepText(s, { ...at, first: (s.after || []).map(a => tags[a]).filter(Boolean) }), ...to(s) })).hashtag; }
     const whole = await tasks.create(site, me, { text: stepText({ title: w.title, details: w.details, who: w.agent }, { ...at, first: tags.filter((t, i) => !led.has(i)) }), ...to({ who: w.agent }) });
-    if (w.follow) await publish(site, me, { text: loopText({ name: Sx('SayFollowUpUntilItIsDone8njm', "Follow up until it is done: {}", w.title), does: w.asks || '', when: w.follow, loops: said.loops || 'Loops', skill: said.skill || 'Skills', agent: w.agent, me: me.handle }) + '\n#' + whole.hashtag });
+    if (w.follow && await holds(me, 'MayStartLoops')) await publish(site, me, { text: loopText({ name: Sx('SayFollowUpUntilItIsDone8njm', "Follow up until it is done: {}", w.title), does: w.asks || '', when: w.follow, loops: said.loops || 'Loops', skill: said.skill || 'Skills', agent: w.agent, me: me.handle }) + '\n#' + whole.hashtag });
     log('member ' + me.id + ' began work of ' + w.steps.length + ' tasks: ' + whole.id); return whole;
   }
   return { waits, of, goOn, answered, decided, due, told, start, holders };

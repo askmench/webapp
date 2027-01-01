@@ -13,6 +13,7 @@
      starting one         takes the key action @MayStartSpaces: a new one, an entity made one, a copy. But whoever signs up on a site
                          that takes companies on begins with one, their company (`begins`)
      whoever made it     is its first administrator, and steps down or leaves like any other. Somebody always runs a space
+     who is one          is said by whoever runs it, and by whoever is in it and was given the key action @MayMakeAdministrators (rights.js), of anybody else in it
      adding somebody     who is placed in spaces under it asks whether those places go, since they open all of these from here
      a new teammate      somebody with no account yet: whoever runs the space and was given the key action (@MayAddTeammates) makes one for them, with a name and what they log in
                          with, and they are in the space from then on. Somebody who has an account already is never given another, nor another way to log in
@@ -29,7 +30,7 @@ const listOrder = require('../listorder');
 const zones = require('../zones');
 const memory = require('../memory');
 const { saysOf, saysAnyOf } = require('../listed');      // what is said of a member and of a space, by the entities that say it
-const { needs } = require('../rights'), { spaced } = require('../sitekey');
+const { needs, within, no } = require('../rights'), MAKES = 'MayMakeAdministrators', { spaced } = require('../sitekey');
 
 const { REMOVAL, ENTITY, BLOCK, INCLUDES_ANY: KEPT, CURRENCIES } = require('../ids'), entities = require('../entities');
 const MAY = require('../numbers')({ about: 'CharactersInADescription', changes: 'ChangesOfSpacesAnHour', name: 'CharactersInTheNameOfASpace' });
@@ -137,7 +138,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     const set = new Map(); for (const l of await q(`SELECT l.entity_in AS says, l.entity_out AS space, u.id, u.handle, coalesce(nullif(u.name, ''), u.handle) AS name, coalesce(u.cover, '') AS cover FROM mench.active_links l JOIN mench.active_entities u ON u.id = l.num WHERE l.entity_out = ANY($1::bigint[]) AND ${saysAnyOf('l', '$2::bigint[]')} ORDER BY l.id`,
       [want.map(t => t.id), [at.projectcurrency, at.projectlanguage].map(N).filter(Boolean)])) set.set(N(l.says) + ':' + N(l.space), { id: N(l.id), handle: l.handle, name: l.name, cover: l.cover });
     const letters = new Map((await choices()).currencies.map(c => [c.id, c.code])), inIts = c => c ? { ...c, code: letters.get(c.id) || '' } : null;      // a currency with its letters
-    return want.map(t => ({ ...shown(t), creator: t.creator, site: t.site, closed: t.closed, archived: t.archived, up: t.up, runs: how.runs.has(t.id), role: how.in.get(t.id) || '', runners: [...spaces.runners(p, t.id)],
+    return want.map(t => ({ ...shown(t), creator: t.creator, site: t.site, closed: t.closed, archived: t.archived, up: t.up, runs: how.runs.has(t.id), opens: how.opens.has(t.id), role: how.in.get(t.id) || '', runners: [...spaces.runners(p, t.id)],
       members: [...t.people].map(([id, role]) => ({ ...who.get(id), role })).filter(m => m.id), currency: inIts(set.get(N(at.projectcurrency) + ':' + t.id)), language: set.get(N(at.projectlanguage) + ':' + t.id) || null,
       zone: { own: z.own(t.id), above: z.of(t.up), from: z.from(t.up) ? shown(p.byId.get(z.from(t.up))) : null },      // the one it says itself, and the one it goes by where it says none, with the space above it that says so (none: the site's)
       connections: conns.filter(c => (c.spaces || []).map(N).includes(t.id)).map(c => ({ id: N(c.id), kin: (c.kin || []).map(N), handle: c.handle, name: c.name, app: c.app ? c.app.name : '' })) }));
@@ -161,7 +162,7 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
     const under = t.kids.map(id => p.byId.get(id)).map(k => ({ ...shown(k), members: spaces.everyone(p, k.id).size, closed: k.closed || undefined }));
     const below = [...all].filter(([id]) => !t.people.has(id) && !over.has(id) && who.has(id)).map(([id, from]) => ({ ...who.get(id), via: at(from), places: places(id) }));
     const above = !w.runs ? [] : [...over].filter(([id]) => !t.people.has(id) && who.has(id)).map(([id, from]) => ({ ...who.get(id), role: p.byId.get(from).people.get(id), via: at(from) }));
-    return { ok: true, space: { ...shown(t), creator: t.creator, site: t.site, closed: t.closed, archived: t.archived, shows: t.shows, up: t.up ? shown(p.byId.get(t.up)) : null, canClose: t.people.get(me.id) === 'admin' || how.boss }, runs: w.runs, role: w.role,
+    return { ok: true, space: { ...shown(t), creator: t.creator, site: t.site, closed: t.closed, archived: t.archived, shows: t.shows, up: t.up ? shown(p.byId.get(t.up)) : null, canClose: t.people.get(me.id) === 'admin' || how.boss }, runs: w.runs, roles: within(me, MAKES, w) || undefined, role: w.role,
       members: w.members.map(m => ({ ...m, places: places(m.id), ...(w.runs && over.has(m.id) ? { also: at(over.get(m.id)) } : {}) })), above, below, subspaces: under, entities: t.others.map(id => who.get(id)).filter(Boolean), asking: w.runs ? t.asking.map(id => who.get(id)).filter(Boolean) : [],
       currency: w.currency, language: w.language, zone: w.zone, currencies: lists.currencies, languages: lists.languages, zones: lists.zones, connections: w.connections };
   }
@@ -391,7 +392,8 @@ module.exports = ({ tell = async () => 0, pool, q, pub, Refuse, idsOf, freeHandl
       const h = what === 'leave' ? me.handle : bare(body.member), [u] = h ? await mench.entities(q, { named: h }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : [];
       if (!u) throw new Say(Sx('SayNoMemberHasThatHandle', "No {member} has that {handle}"));
       const id = N(u.id), self = id === me.id, has = t.people.get(id), out = what === 'remove' || what === 'leave', role = body.role === 'admin' ? 'admin' : 'member';
-      if (!(self && out)) mustRun(t);
+      // who is an administrator is for whoever runs the space to say, and for whoever is in it and was given that: of anybody else in it, never of themselves
+      if (what === 'role') { if (!within(me, MAKES, { runs: runs(t), opens: !self && how.opens.has(t.id) })) only(no(t.name)); } else if (!(self && out)) mustRun(t);
       if ((what === 'letin' || what === 'decline') && !t.asking.includes(id)) throw new Say(Sx('SayThatMemberHasNotAskedToJoin', "That {member} has not asked to join"));
       if ((what === 'role' || out) && !has && !t.others.includes(id)) throw new Say(Sx('SayThatMemberIsNotInThisSpace', "That {member} is not in this {space}"));
       if ((what === 'decline' || out) && body.confirmed !== true) throw new Say(Sx('SayConfirmFirst', "Confirm first"));

@@ -12,8 +12,8 @@
 //                      it cost are filled in, and the nights are chosen anew
 //   an owner's stay    the owner of the listing, or their friends and family, confirmed at once and without a price
 //
-// Who may: the member who made the connection, and whoever runs a space it is shared with, signed in on the site (never a
-// key, an agent or a schedule), and only while the connection is given Read and write for Reservations in Connectors. That
+// Who may: the member who made the connection, whoever runs a space it is shared with, and whoever is in one and was given it (@MayMakeReservations, and
+// @MayBlockNights for the nights its window takes off sale; rights.js), signed in on the site (never a key, an agent or a schedule), and only while the connection is given Read and write for Reservations in Connectors. That
 // is said per connection, as for every kind, by whoever made it, and an existing one stays at Read until they say otherwise.
 //
 // Nothing is sent before it was read back to the member: the first call answers with what would be made (the listing, the
@@ -25,7 +25,7 @@
 'use strict';
 const often = require('../often');
 const Sx = require('../say');
-const { PmsError } = require('./43017');
+const { PmsError } = require('./43017'), { noKey } = require('../rights');
 
 const N = Number, DAY = /^\d{4}-\d{2}-\d{2}$/, KINDS = ['guest', 'owner', 'family'], BORN = 'Reservations';
 const whole = v => { const n = N(v); return Number.isInteger(n) && n >= 0 && n < 100 ? n : null; };
@@ -44,17 +44,17 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
   async function wayOf(me, connId, memo, P) {
     if (memo.has(connId)) return memo.get(connId);
     const r = await pms.reach(connId).catch(() => null), A = r ? pms.adapterOf(r.conn) : null;
-    const way = r && A && A.books ? { id: N(r.conn.id), handle: r.conn.handle, name: r.conn.name || r.conn.handle, app: r.conn.pms.name, books: A.books, adapter: A, mine: P.manages(r.conn.id), own: N(r.conn.creator) === N(me.id), perm: await pms.permOf(r.conn.id, BORN) } : null;
+    const way = r && A && A.books ? { id: N(r.conn.id), handle: r.conn.handle, name: r.conn.name || r.conn.handle, app: r.conn.pms.name, books: A.books, adapter: A, mine: P.manages(r.conn.id, 'MayMakeReservations'), blocks: P.manages(r.conn.id, 'MayBlockNights'), own: N(r.conn.creator) === N(me.id), perm: await pms.permOf(r.conn.id, BORN) } : null;
     memo.set(connId, way);
     return way;
   }
-  const usable = w => !!(w && w.mine && w.perm === 'write');
+  const usable = w => !!(w && w.mine && w.perm === 'write'), shuts = w => !!(w && w.blocks && w.perm === 'write' && w.books.changes);
   const waysOf = async (me, l, memo, P) => (await Promise.all(l.keepers.map(k => wayOf(me, k, memo, P)))).filter(Boolean);
   // why none of a listing's connections can be used, in the member's words
   const whyNot = ways => !ways.length ? Sx('SayTheAppThisListingCameFromCannotMakeAReservat0fxp', "The app this {listing} came from cannot make {a reservation} from {Mench} yet")
     : ways.some(w => w.mine) && !ways.some(w => w.own) ? Sx('SayReadsReservationsAndDoesNotMakeThemWhoeverMa7nhg', "{} reads {reservations} and does not make them. Whoever made that {connection} can give it {Read and write} for {Reservations} in {Connectors}", ways.find(w => w.mine).name)
     : ways.some(w => w.mine) ? Sx('SayReadsReservationsAndDoesNotMakeThemInConnect1x6s', "{} reads {reservations} and does not make them. In {Connectors}, give it {Read and write} for {Reservations}", ways.find(w => w.mine).name)
-    : Sx('SayOnlyTheMemberWhoMadeAndWhoeverRunsASpaceItIs1x1k', "Only the {member} who made {}, and whoever runs {a space} it is shared with, makes {a reservation} through it", ways[0].name);
+    : noKey();
 
   // What the window offers. query: { from: a booking to make another like, listing: one to start on }
   async function form(me, query = {}) {
@@ -64,16 +64,16 @@ module.exports = ({ pms, engine, portfolio, Say, Refuse, log = () => {}, now = D
     if (P.loading) return { ok: true, loading: true, progress: P.progress };
     const memo = new Map(), listings = [], blocked = new Map();
     for (const l of P.listings()) {
-      const ways = await waysOf(me, l, memo, P), w = ways.find(usable);
-      if (w) listings.push({ h: l.h, t: l.t, parent: l.parent, type: l.type, active: l.active, genie: l.genie, max: l.max, cur: l.cur, conn: w.handle, owners: l.owners.map(o => ({ h: o.h, name: o.name || '@' + o.h })) });
+      const ways = await waysOf(me, l, memo, P), w = ways.find(usable) || ways.find(shuts);
+      if (w) listings.push({ makes: ways.some(usable), blocks: ways.some(shuts), h: l.h, t: l.t, parent: l.parent, type: l.type, active: l.active, genie: l.genie, max: l.max, cur: l.cur, conn: w.handle, owners: l.owners.map(o => ({ h: o.h, name: o.name || '@' + o.h })) });
       else for (const x of ways) blocked.set(x.id, x);
     }
-    const conns = [...memo.values()].filter(Boolean).map(w => ({ handle: w.handle, name: w.name, app: w.app, perm: w.perm, mine: w.own, can: usable(w) }));
+    const conns = [...memo.values()].filter(Boolean).map(w => ({ handle: w.handle, name: w.name, app: w.app, perm: w.perm, mine: w.own, can: usable(w) || shuts(w) }));
     listings.sort((x, y) => (y.genie - x.genie) || (y.active - x.active));      // the ones Reservations shows come first, in the order of their names
     const out = { ok: true, can: listings.length > 0, listings: listings.slice(0, 1500), connections: conns, statuses: [...new Set([...memo.values()].filter(Boolean).flatMap(w => w.books.statuses))],
       why: listings.length ? '' : whyNot([...blocked.values()]) };
     const src = query.from ? P.booking(query.from) : null;
-    if (src) out.from = { h: src.h, code: src.code, guest: src.guest, listing: src.listing ? src.listing.h : '', in: src.in, out: src.out, nights: src.nights, guests: src.guests, cur: src.cur, fare: src.fare, cleaning: src.cleaning,
+    if (src) out.from = { h: src.h, code: src.code, guest: src.guest, listing: src.listing ? src.listing.h : '', in: src.in, out: src.out, nights: src.nights, guests: src.guests, cur: src.cur, ...(out.can ? { fare: src.fare, cleaning: src.cleaning } : {}),
       guestOf: src.guestOf ? { h: src.guestOf.h, name: src.guestOf.name || src.guest } : null };
     if (query.listing) { const l = P.listing(query.listing); if (l) out.start = l.h; }
     return out;

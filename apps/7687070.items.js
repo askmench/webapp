@@ -20,6 +20,7 @@
    approved before it closed is on that one; approved later, it is on the payroll of the day it was approved (7687070.past.js). Expenses (apps/7703504.js) writes and lists them too. */
 const Sx = require('../say');
 const mench = require('../interactions'), spaces = require('../spaces'), past = require('./7687070.past');
+const { byThen, inside, no } = require('../rights'), APPROVES = 'MayApproveExpenses', MAKES = 'MayRunPayrolls';      // the key actions that let somebody who does not run the project approve what was spent in it, and make its payrolls and mark them as paid
 const { INCLUDES_ANY: FOR } = require('../ids'), given = require('../given'), { amountOf } = require('./7687070.work'), { isDay } = require('./7687070.skill');
 const N = Number, ms = t => (t instanceof Date ? t.getTime() : Date.parse(t));
 const PAYS = require('../numbers')({ most: 'LargestExpense', read: 'ItemsOfAPayrollRead' });
@@ -28,10 +29,11 @@ const inert = v => String(v || '').replace(/\s+/g, ' ').trim().replace(/([@#])(?
 
 const make = ({ q, pool, pub, tasks, present, currencies, log = () => {}, now = Date.now }) => {
   const Say = pub.Say;
-  /** Whose word counts in a project, and who approves what is somebody's: { ran(who, interaction), alone(who), may(who, whose) } */
+  /** Whose word counts in a project, and who approves what is somebody's: { ran(who, interaction): they ran it, yes(…, spent): or, of what somebody spent, were given the key action to approve it by then (rights.js), paid(…): or the one to run its payroll, alone(who): nobody stands above them there,
+      counts(who, interaction, whose, spent) } */
   async function hands(pid) {
-    const p = await spaces.now(), ran = await spaces.ran(pid), alone = who => !spaces.heads(p, pid, who).length;
-    return { ran, alone, counts: (by, interaction, whose) => ran(by, interaction) && (by !== whose || alone(by)) };
+    const p = await spaces.now(), ran = await spaces.ran(pid), [approved, made] = await Promise.all([byThen(APPROVES), byThen(MAKES)]), alone = who => !spaces.heads(p, pid, who).length, yes = (who, at, spent = false) => ran(who, at) || (spent && approved(who, at));
+    return { ran, yes, paid: (who, at) => ran(who, at) || made(who, at), alone, counts: (by, interaction, whose, spent = false) => yes(by, interaction, spent) && (by !== whose || alone(by)) };
   }
   /** The items of a project as Mench holds them, the newest first. `of`: those a member wrote or that are for them, and no others; `one`: the one of this hashtag */
   async function read(k, pid, { of = 0, one = '' } = {}) {
@@ -42,12 +44,14 @@ const make = ({ q, pool, pub, tasks, present, currencies, log = () => {}, now = 
     const [said, stood, held] = await Promise.all([past.says(q, ids), past.spells(q, ids, [k.Pending, k.Working, k.Finished, k.Cancelled].filter(Boolean)), spaces.now()]);
     return rows.map(r => { const id = N(r.id), by = N(r.creator), refs = said.get(id), whom = refs.find(c => c.type === FOR && !held.byId.has(c.u) && !(c.gone && c.gone.at <= c.at)); return { id, hashtag: r.hashtag, by, who: whom ? whom.u : by, time: ms(r.time), row: { id: r.id, hashtag: r.hashtag, body: r.body, creator: r.creator }, refs, spells: stood.get(id) }; });
   }
+  // is it what somebody spent, and was it never anything else that is paid or taken off?
+  const spent = (x, k) => !x.refs.some(c => c.u === k.PayrollAdjustment);
   // The spells in which it stood approved, by whoever may: Working from the yes on, and Finished from the day it was paid, by whoever marked the payroll as paid, on which their own may stand too
-  const yeses = (x, k, h) => past.joined(x.spells, [k.Working, k.Finished], s => h.counts(s.by, s.id, x.who), s => h.ran(s.by, s.id));
+  const yeses = (x, k, h) => past.joined(x.spells, [k.Working, k.Finished], s => h.counts(s.by, s.id, x.who, spent(x, k)), s => h.paid(s.by, s.id));
   /** What one of them said at a moment (`at`; left out: now): { amount, cur (the entity of its currency), every, first, last, state: 'approved' | 'waiting' | 'declined' | 'stopped', since, by }, or null where it says no amount
       @param {any} x @param {Record<string, number>} k @param {any} h whose word counts (hands) */
   function said(x, k, h, at = Infinity) {
-    const counts = s => h.counts(s.by, s.id, x.who), all = yeses(x, k, h), last = past.standing(x.spells, at), yes = past.standing(all, at), no = !yes && last && last.state === k.Cancelled && h.ran(last.by, last.id) ? last : null;
+    const counts = s => h.counts(s.by, s.id, x.who, spent(x, k)), all = yeses(x, k, h), last = past.standing(x.spells, at), yes = past.standing(all, at), no = !yes && last && last.state === k.Cancelled && h.yes(last.by, last.id, spent(x, k)) ? last : null;
     const refs = yes ? past.stood(x.refs, { at, before: yes.id, hand: (by, interaction) => counts({ by, id: interaction }) }) : past.stood(x.refs, { at }), of = u => refs.filter(c => c.u === u).pop(), paid = of(k.PayrollExpense), other = of(k.PayrollAdjustment);
     const v = paid ? amountOf(paid.v) : other ? amountOf(other.v) : null, day = u => { const c = of(u), d = c ? c.v.slice(0, 10) : ''; return isDay(d) ? d : ''; }, every = !!k.EveryPayroll && !!of(k.EveryPayroll); if (v === null || !v) return null;
     return { amount: paid ? Math.abs(v) : v, back: !!paid, refs: refs.map(c => c.u), every, first: every ? day(k.PayrollStart) : '', last: every ? day(k.PayrollEnd) : '', state: yes ? 'approved' : no ? (every && all.length ? 'stopped' : 'declined') : 'waiting', since: (yes || no || { from: x.time }).from, by: (yes || no || { by: 0 }).by };
@@ -84,7 +88,7 @@ const make = ({ q, pool, pub, tasks, present, currencies, log = () => {}, now = 
   /** One is approved, declined or stopped, by whoever may: `to` is 'approve', 'decline' or 'stop'. `says`: what stands in its replies then, given the item */
   async function decide(site, me, k, pid, { item, to }, says = async () => '') {
     const [x] = await read(k, pid, { one: String(item || '').replace(/^#/, '') }), h = await hands(pid), state = { approve: 'Working', decline: 'Cancelled', stop: 'Cancelled' }[to]; if (!x || !state) throw new Say(Sx('SayThatIsNoLongerThere', "That is no longer there"));
-    if (!spaces.runners(await spaces.now(), pid).has(me.id)) throw new pub.Refuse(Sx('SayOnlyWhoRunsTheSpaceApproves', "Only who runs the {space} approves"));
+    const p = await spaces.now(), how = spaces.stand(p, me.id); if (!how.runs.has(N(pid)) && !(inside(me, APPROVES, how, pid) && spent(x, k))) throw new pub.Refuse(no(p.byId.get(N(pid)).name));      // (who was given what was spent decides nothing else that is paid)
     if (x.who === me.id && !h.alone(me.id)) throw new pub.Refuse(Sx('SayWhatIsYourOwnIsApprovedByWhoeverRunsASpaceAb4vq3', "What is your own is approved by whoever runs {a space} above yours"));
     const by = { id: me.id, handle: me.handle, site: site.id }; if (!(await tasks.settle(by, { task: x.hashtag, state }))) throw new Say(Sx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));
     const text = await says(x); if (text) await tasks.settle(by, { task: x.hashtag, text });
@@ -92,6 +96,6 @@ const make = ({ q, pool, pub, tasks, present, currencies, log = () => {}, now = 
   }
   /** Those, as they are shown: titles as they read, and names: Map(item id → { title }) */
   const titles = async list => new Map((list.length ? await present(list.map(x => x.row)) : []).map(c => [N(c.id), c.title || '#' + c.hashtag]));
-  return { hands, read, said, lines, on, add, decide, titles, codes: async () => new Map((await currencies()).map(c => [N(c.id), c.code])) };
+  return { hands, read, spent, said, lines, on, add, decide, titles, codes: async () => new Map((await currencies()).map(c => [N(c.id), c.code])) };
 };
 module.exports = Object.assign(make, { inert });

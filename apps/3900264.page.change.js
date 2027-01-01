@@ -4,6 +4,7 @@
   const pfcStay = s => '<b>' + esc(pfDay(s.in, true)) + ' → ' + esc(pfDay(s.out, true)) + '</b>', pfcCount = s => s.nights + ' ' + (s.nights === 1 ? Hx('SayNight3xk3', "night") : Hx('SayNights22n6', "nights"));
   const pfcPlace = l => (l ? esc(l.t + (l.parent ? ' · ' + l.parent : '')) : ''), pfcNights = s => pfcStay(s) + ' · ' + pfcCount(s), pfcNights2 = s => pfcStay(s) + '<br><small class="dim">' + pfcCount(s) + '</small>';
   const pfcCoin = (v, cur) => (v === null || v === undefined ? '' : esc((cur ? cur + ' ' : '') + Number(v).toFixed(2)));
+  const pfcMay = (r, k) => !r.does || (k === 'end' ? r.does.end : r.does.change);      // (to end one is a right of its own)
   const pfcTitle = () => Tx('SayChangeTheReservation', "Change the {reservation}");
   // who has a night that is wanted: a guest, or why it is closed
   const pfcTaken = list => (list.length ? '<div class="pfnclash"><b>' + Hx('SayNotFree', "Not free") + '</b>' + list.map(x => '<span>' + [esc(pfDay(x.from, true)) + ' → ' + esc(pfDay(x.to, true)), x.h ? '<button type="button" class="u" data-pfbook="' + esc(x.h) + '">' + esc(x.guest || x.code) + '</button>' : esc(x.why === 'booked' ? Tx('SayBooked', "Booked") : menuSay('MultiCalendarBlocks', x.why) || Tx('SayBlocked', "Blocked")), esc(x.note || '')].filter(Boolean).join(' · ') + '</span>').join('') + '</div>' : '');
@@ -13,14 +14,14 @@
   async function pfcOpen(h) {
     const r = await ask('/api/reservations/change?booking=' + encodeURIComponent(h));
     if (!r || !r.ok) return dialog(pfcTitle(), icon('calendar'), '<p class="hint">' + esc((r && r.error) || Tx('SayThatCouldNotBeReadJustNowTryAgain8lfy', "That could not be read just now. Try again.")) + '</p>' + dlgEnd());
-    pfc.form = r; pfc.seen = null; pfc.d = { do: 'dates', in: r.now.in, out: r.now.out, listing: '', price: 'app', amount: '', time: '', by: 'us', terms: false, why: '' };
+    pfc.form = r; pfc.seen = null; pfc.d = { do: pfcMay(r, 'dates') ? 'dates' : 'end', in: r.now.in, out: r.now.out, listing: '', price: 'app', amount: '', time: '', by: 'us', terms: false, why: '' };
     pfcDraw();
   }
   function pfcDraw(err) {
     const r = pfc.form, d = pfc.d, wants = d.do === 'dates' || d.do === 'home', cur = (r.now.money && r.now.money.cur) || '', opt = (v, t, on) => '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>';
     const field = (name, label, type, extra) => '<label class="fl"><span>' + label + '</span><input class="field" type="' + type + '" name="' + name + '" value="' + esc(d[name]) + '" autocomplete="off"' + (extra || '') + '></label>';
     const body = '<p class="pfrsum pfcwho">' + esc([r.booking.guest, r.booking.code].filter(Boolean).join(' · ')) + '<br>' + pfcNights(r.now) + ' · ' + pfcPlace(r.now.listing) + (r.now.money ? ' · ' + pfcCoin(r.now.money.total, cur) : '') + '</p>'
-      + '<div class="pfchips pfnkind" role="group" aria-label="' + esc(W('ReservationChanges')) + '">' + menuPairs('ReservationChanges').filter(([k]) => !(r.asked && k === 'late')).map(([k, name]) => '<button type="button" class="pfchip" data-pfckind="' + k + '" aria-pressed="' + (d.do === k) + '">' + name + '</button>').join('') + '</div>'
+      + '<div class="pfchips pfnkind" role="group" aria-label="' + esc(W('ReservationChanges')) + '">' + menuPairs('ReservationChanges').filter(([k]) => !(r.asked && k === 'late') && pfcMay(r, k)).map(([k, name]) => '<button type="button" class="pfchip" data-pfckind="' + k + '" aria-pressed="' + (d.do === k) + '">' + name + '</button>').join('') + '</div>'
       + (d.do === 'dates' ? '<div class="pfnrow">' + field('in', Hx('SayArrival', "Arrival"), 'date', ' required') + field('out', Hx('SayDeparture', "Departure"), 'date', ' required') + '</div>' : '')
       + (d.do === 'home' ? (r.homes.length ? fl('pfcl', Tx('SayListing', "{Listing}"), '<select class="field" id="pfcl" name="listing">' + opt('', Tx('SayChooseTheListing', "Choose the {listing}"), !d.listing) + r.homes.map(x => opt(x.h, x.t + (x.parent ? ' · ' + x.parent : '') + (x.max ? ' · ' + Tx('SaySleeps5eqb', "Sleeps {}.", x.max).replace(/\.$/, '') : ''), x.h === d.listing)).join('') + '</select>') : '<p class="hint">' + Hx('SayThereIsNoOtherHomeOnThisConnection8zfn', "There is no other home on this {connection}.") + '</p>') : '')
       + (d.do === 'late' ? '<div class="pfnrow">' + field('time', Hx('SayLeavesAt', "Leaves at"), 'time', ' required') + field('amount', Hx('SayCharge', "Charge") + (cur ? ' (' + esc(cur) + ')' : ''), 'text', ' inputmode="decimal"') + '</div><p class="hint">' + (r.leaves ? Hx('SayTheyLeaveAtNowTheChargeIsPutOnTheReservation96vd', "They leave at {} now. The charge is put on the {reservation}; left empty, nothing is charged.", esc(r.leaves)) : Hx('SayTheChargeIsPutOnTheReservationLeftEmptyNothi9dr5', "The charge is put on the {reservation}; left empty, nothing is charged.")) + '</p>' : '')
@@ -49,7 +50,7 @@
   // what was changed from here before, on the reservation's own window: when, by whom, what and why
   const pfcPast = list => (!list || !list.length ? '' : '<div class="pfnclash"><b>' + Hx('SayChangedFromMench67mq', "Changed from {Mench}") + '</b>' + list.map(x => '<span><small class="dim">' + esc(new Date(x.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + ' · ' + esc(x.by.name) + '</small><br>' + x.lines.map(esc).join('<br>') + '</span>').join('') + '</div>');
   // on that window: the way to change it where it is one's own, and else where it is changed
-  const pfcBtn = (h, c) => (c && c.can ? '<button type="button" class="btn small line" data-pfcopen="' + esc(h) + '">' + icon('calendar') + '<span>' + Hx('SayChangeIt', "Change it") + '</span></button>' : '');
+  const pfcBtn = (h, c) => (c && c.can ? '<button type="button" class="btn small line" data-pfcopen="' + esc(h) + '">' + icon('calendar') + '<span>' + (c.does && !c.does.change ? Hx('SayEndIt', "End it") : Hx('SayChangeIt', "Change it")) + '</span></button>' : '');
   const pfcSaid = c => (!c ? '' : (c.site ? '<p class="hint">' + Hx('SayBookedAtItsNightsItsPriceAndItsEndAreChanged23fh', "Booked at {}: its nights, its price and its end are changed there.", esc(c.site)) + '</p>' : c.why ? '<p class="hint">' + esc(c.why) + '</p>' : '') + pfcPast(c.past));
 
   /* Nights of a listing closed by hand, or opened again: asked for in the window of a new reservation, or at a block in the calendar */

@@ -11,7 +11,7 @@
    The calendar has no say in it: every guest whose stay is confirmed and not over can ask for it, and a person says yes or no to each. */
 const mench = require('../interactions'), together = require('../together');
 const Sx = require('../say');
-const { MENTION, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids'), { scopeOf, inert } = require('./7704290');
+const { MENTION, INCLUDES_ANY: ONLY, LISTED_INTENT: LISTED } = require('../ids'), { scopeOf, inert } = require('./7704290'), { wrote } = require('../rights'), DECIDES = 'MayDecideUpsells';
 const N = Number, low = s => String(s || '').toLowerCase(), line = (s, most) => inert(String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, most)), LINE = /^\s*[;:_+.,]?[@#][A-Za-z0-9_.]+/, MANY = 100;      // LINE: one that opens with a reference, which wires the intent and is none of its words
 const MOST = require('../numbers')({ title: 'CharactersInAName', about: 'CharactersInAnImportedField' });
 const centsOf = v => { const s = String(v ?? '').trim().replace(',', '.').split(' ')[0]; return s === '' ? 0 : Math.round(N(s) * 100); };      // in hundredths: NaN where what stands there is no number
@@ -22,10 +22,10 @@ module.exports = ({ q, pool, pub, OFFER, SAYS, remove = async () => {}, log = ()
   async function all(p) {
     const own = OFFER.id('own'); if (!own) return [];
     const kept = `EXISTS (SELECT 1 FROM mench.active_links o WHERE o.intent_in = l.intent_in AND o.entity_type = ${ONLY} AND o.entity_in = :space AND o.entity_out IS NULL AND o.intent_out IS NULL)`;
-    const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_type: MENTION, entity_in: own, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.NONE, 'p.entity_creator': [...p.runners], if: kept, given: { space: p.id } }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator', 'l.id', MANY); if (!rows.length) return [];
+    const rows = await mench.links(q, { with: { p: 'intent_in' }, entity_type: MENTION, entity_in: own, entity_out: mench.NONE, intent_out: mench.NONE, value: mench.NONE, if: kept + ' AND ' + await wrote('p', DECIDES, p.runners, 'p.version'), given: { space: p.id } }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator', 'l.id', MANY); if (!rows.length) return [];
     const ids = rows.map(r => N(r.id)), said = new Map(ids.map(id => [id, []])), on = new Set(), names = await pub.lookup(q, rows.map(r => r.body), []);
     for (const l of await mench.links(q, { entity_type: MENTION, intent_in: ids, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_in, l.value', 'l.id')) said.get(N(l.intent_in)).push(l);
-    for (const l of await mench.links(q, { entity_type: LISTED, entity_out: own, entity_in: p.id, intent_in: ids, intent_out: mench.NONE, entity_creator: [...p.runners] }, 'l.intent_in', 'l.id')) on.add(N(l.intent_in));
+    for (const l of await mench.links(q, { entity_type: LISTED, entity_out: own, entity_in: p.id, intent_in: ids, intent_out: mench.NONE, if: await wrote('l', DECIDES, p.runners) }, 'l.intent_in', 'l.id')) on.add(N(l.intent_in));
     const homes = new Set((p.listings || []).flatMap(l => [N(l.id), N(l.pid)]).filter(Boolean));
     return rows.map(r => { const ls = said.get(N(r.id)), of = k => ls.find(l => N(l.entity_in) === SAYS.id(k)), [title, ...rest] = pub.named(String(r.body || ''), names).split('\n');
       return { id: N(r.id), tag: r.hashtag, title: title.trim(), about: rest.filter(l => !LINE.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim(), cents: centsOf((of('price') || {}).value), each: !!of('each'), homes: ls.map(l => N(l.entity_in)).filter(id => homes.has(id)), on: on.has(N(r.id)), by: N(r.creator) }; });

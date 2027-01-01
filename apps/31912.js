@@ -44,15 +44,18 @@ const line = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice
 const N = Number;
 
 const born = require('../born'), { may, mayAll, needs, refused, theirs } = require('../rights'), spaces = require('../spaces'), linksSay = require('../named'), facts = require('./5736774.facts'), oneByOne = require('../onebyone');
-module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, limits = [], hidden = async () => false, limited = async () => false, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null, unique = async () => '', after = async () => ({}), leftMenus = null }) => {
+module.exports = ({ powered = async () => false, gives = async () => false, idsOf = null, pool, q, pub, limits = [], hidden = async () => false, limited = async () => false, under, legend, freeHandle, holds = () => false, sourceOf = null, owns = async () => false, profiles = null, unique = async () => '', after = async () => ({}), leftMenus = null }) => {
   const { Say, Refuse } = pub;
   const PLACE = 'MayPlaceEntities', CHANGE = 'MayChangeEntities', personal = async (me, u) => me.id === N(u.id) || may(me, 'MayReadPrivateValues') || await owns(me, u),      // (personal: may they read its profile, whose values are private to it)
      BULK = { removeEntity: 'MayRemoveEntities', under: PLACE, notUnder: PLACE, removeIntent: 'MayRemoveIntents' };
-  // Placed under a superpower or a key action, or taken out from under one: an administrator's alone, since it says who may do what
+  // Placed under a superpower or a key action, or taken out from under one: an administrator's alone, since it says who may do what. But for a member under a superpower that `gives` says somebody may give (rights.js, mayGive), and take back where
+  // they gave it themselves (`by`: who placed it there)
   // (nor is a person put into a space here, or taken out of one: that is for whoever runs the space, in Spaces)
   // Without that key action, a member places under one another what is theirs: an entity they made or are, under an entity they made or are (`both`)
   const both = async (run, me, ends) => { const of = me && !ends.includes(undefined) ? await mench.entities(run, { id: ends }, 'id, entity_creator AS creator') : []; for (const u of of) if (N(u.id) !== me.id && !(await owns(me, u))) return false; return of.length === 2; };
-  const placing = async (run, me, upper, lower) => { if (!may(me, PLACE) && !(await both(run, me, [upper, lower]))) needs(me, PLACE); if (mayAll(me)) return;
+  const placing = async (run, me, upper, lower, by = 0) => {
+    if (!mayAll(me) && lower !== undefined && await powered(run, N(upper)) && await gives(run, me, N(upper), N(lower), by)) return;
+    if (!may(me, PLACE) && !(await both(run, me, [upper, lower]))) needs(me, PLACE); if (mayAll(me)) return;
     if (await powered(run, N(upper))) throw new Refuse(theirs());
     if ((await spaces.now()).byId.has(N(upper))) throw new Refuse(Sx('SayWhoAndWhatIsInASpaceIsForWhoeverRunsItToSayI4yal', "Who and what is in {a space} is for whoever runs it to say, in {Spaces}")); };
 
@@ -148,9 +151,8 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
 
   // A new entity, written by the member who makes it: a name, and a handle, cover and description if they are given. With no
   // handle one is made from the name. `under` places it at once above or under another entity, as the box on a profile does.
-  // Who may: every signed-in member, while Mench keeps New Entity (@NewEntity) under no superpower (`makes`, asked by the
-  // server), as an upload already makes an entity of its file. Placed back under the superpower, it is its holders'
-  // again.
+  // Who may (`makes`, asked by the server): whoever was given the key action @MayMakeEntities (rights.js), while Mench keeps
+  // New Entity (@NewEntity) under no superpower. An upload makes an entity of its file for whoever sends it.
   async function createEntity(site, me, body) {
     if (!me || !me.makes) throw new Refuse(refused());
     const copyOf = String(body.copyOf ?? '').trim().replace(/^@/, '');
@@ -360,10 +362,10 @@ module.exports = ({ powered = async () => false, idsOf = null, pool, q, pub, lim
     if (!/^\d{1,18}$/.test(String(id))) throw new Say(Sx('SayNoSuchLink', "No such {link}"));
     const views = await viewTypes();
     return write(async run => {
-      const [l] = await mench.links(run, { id: String(id) }, 'id, entity_type AS type, entity_in, entity_out, intent_in, intent_out');
+      const [l] = await mench.links(run, { id: String(id) }, 'id, entity_type AS type, entity_in, entity_out, intent_in, intent_out, entity_creator AS creator');
       if (!l) throw new Say(Sx('SayThatLinkIsAlreadyGone', "That {link} is already gone"));
       const between = l.entity_in !== null && l.entity_out !== null && l.intent_in === null && l.intent_out === null;
-      if (between) await placing(run, me, l.entity_in, N(l.type) === INCLUDE ? l.entity_out : undefined); else needs(me, 'MayRemoveIntents');      // (what somebody did with an intent, a view)
+      if (between) await placing(run, me, l.entity_in, N(l.type) === INCLUDE ? l.entity_out : undefined, N(l.creator)); else needs(me, 'MayRemoveIntents');      // (what somebody did with an intent, a view)
       if (!between && !views.includes(N(l.type))) throw new Say(Sx('SayAnIntentsReferencesAreWrittenInItsTextChange6ajw', "{An intent}'s references are written in its text. Change them in the {Editor}"));
       await removeAll(run, site, me, [l.id]);
       return { ok: true, interactions: 1 };

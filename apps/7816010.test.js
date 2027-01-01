@@ -38,7 +38,7 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
     const r = await w.at.page(ME, { day: '2026-12-24' }); assert.strictEqual(r.rows.length, 1);
     const x = r.rows[0]; assert.deepStrictEqual([x.t, x.up, x.cur, x.rent, x.hydro, x.deposit, x.landlord], ['Room B', 'House', 'CAD', 1000, null, null, 'Ann\nann@example.com']);
     assert.deepStrictEqual(x.months.map(m => m.net), [0, 0, 0, 0, 0, -499.5], 'not what the other room earned'); assert.deepStrictEqual(x.months.map(m => !!m.none), [true, true, true, true, true, false], 'a month before its first check-in says nothing'); assert.deepStrictEqual(r.choices.map(c => [c.h, c.up, c.multi, c.on]), [['House', '', true, undefined], ['RoomA', 'House', undefined, undefined], ['RoomB', 'House', undefined, true], ['Loft', '', undefined, undefined], ['LoftB', '', undefined, undefined]]);
-    assert.deepStrictEqual(w.asked.pop(), { from: '2026-07-01', to: '2026-12-31' }); assert.strictEqual(await w.at.count(ME), 1);
+    assert.deepStrictEqual(w.asked.pop(), { from: '2026-07-01', to: '2026-12-31', action: ['MayReadEarnings', 'MayEditLeases'] }); assert.strictEqual(await w.at.count(ME), 1);
     assert.ok(w.live().every(l => l.by === ME.id), 'written as the member');
   });
   await test('what its form says of a home is all of its terms at once: it is rented from then on, what was left empty is not set, and nothing is written where an amount is none', async () => {

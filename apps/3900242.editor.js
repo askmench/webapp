@@ -2,7 +2,7 @@
 // What Mench is, in full: https://mench.com/about
 'use strict';
 /* A line is a listing, a column something its PMS keeps of it. Which listings: the ones whose settings the member may change (settable in apps/3900176.js), kept by a connection whose PMS takes such a
-   change (`writes` of its adapter). Whoever was given the key action @MayChangeListings changes those of a connection somebody else made as well, where it is shared with a space they are in. What is changed goes the way every change to a PMS goes (record in apps/3900164.js): written on Mench as its member's, sent, and read back from the PMS. Here it is
+   change (`writes` of its adapter). Whoever was given the key action @MayChangeListings changes those of a connection somebody else made as well, where it is shared with a space they are in; with @MayChangeListingContent what its page says alone, with @MayChangeListingFields its custom fields. What is changed goes the way every change to a PMS goes (record in apps/3900164.js): written on Mench as its member's, sent, and read back from the PMS. Here it is
    only looked at, unless the member saves it (`confirmed`).
 
    The sheets are the choices of the menu @EditorParts, one shown at a time:
@@ -15,7 +15,7 @@
 const mench = require('../interactions');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
 const { INCLUDE } = require('../ids'), { UNDER, names } = require('../listorder');
-const M = require('./3900164.pmsmodel'), { marksIn } = require('./3900164'), { may } = require('../rights');
+const M = require('./3900164.pmsmodel'), { marksIn } = require('./3900164');
 const MOST = require('../numbers')({ title: 'CharactersInTheTitleOfAListing', changes: 'ListingChangesAtOnce', body: ['LargestListingChangesInMB', 1048576] });
 const N = Number, low = s => String(s || '').toLowerCase().replace(/^@/, '');
 const OWN = 'Listings', PARTS = { content: [OWN], checklist: ['Amenities', 'ListingTags'], custom: ['ListingCustomFields'] }, KINDS = Object.values(PARTS).flat();      // the kinds each sheet is of, by what the page calls it (apps/3900242.menus.js)
@@ -23,9 +23,10 @@ const LIST = new Set(PARTS.checklist);                        // those a listing
 
 module.exports = ({ q, pub, pms, portfolio, born, live = null }) => {
   const E = pms.engine, signedIn = me => { if (!me || me.viaKey) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
+  const lent = me => KINDS.filter(k => pms.lent(me, k));      // what of a listing somebody else's connection keeps they were given to change
   // Of the listings a member may change, those one of these connections keeps, each with the one it is changed through: their own, before one that is shared with them
   async function mine(me) {
-    const got = await portfolio.edited(me, { all: may(me, 'MayChangeListings') }); if (!got || got.none || !got.any) return { got, conns: [], rows: [] };
+    const got = await portfolio.edited(me, { all: lent(me).length > 0 }); if (!got || got.none || !got.any) return { got, conns: [], rows: [] };
     const conns = await pms.editing(me), rows = got.listings.map(l => ({ ...l, c: conns.findIndex(c => l.keepers.includes(c.id)) })).filter(l => l.c >= 0);
     return { got, conns, rows };
   }
@@ -64,7 +65,7 @@ module.exports = ({ q, pub, pms, portfolio, born, live = null }) => {
     const ids = [...cols.keys()], said = new Map((ids.length ? await mench.entities(q, { id: ids }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(bio, '') AS about`) : []).map(u => [N(u.id), u])), of = id => cols.get(id), first = new Map(ids.map((id, i) => [id, i]));
     const list = ids.filter(id => said.has(id)).sort((a, b) => kinds.indexOf(of(a).p) - kinds.indexOf(of(b).p) || (at === 'content' ? first.get(a) - first.get(b) : of(b).n - of(a).n || names(said.get(a).name, said.get(b).name))), col = new Map(list.map((id, i) => [id, i]));
     const waits = new Map(), key = at === 'content' ? (await E.ids()).field : new Map(); for (const c of conns) for (const w of (await pms.waitsOf(c.id)).filter(w => kinds.includes(w.part || OWN))) waits.set(w.obj, [...(waits.get(w.obj) || []), ...said$(w, id => col.get(id), key)]);
-    return { ok: true, ready: true, may: true, part: at, connections: conns.map(c => ({ h: c.handle, name: c.name, pms: c.pms, own: c.own, may: c.may, running: c.running, perm: Object.fromEntries(kinds.map(k => [k, c.perm[k] || 'none'])), can: kinds.filter(k => (c.can.get(k) || {}).size) })),
+    return { ok: true, ready: true, may: true, part: at, connections: conns.map(c => ({ h: c.handle, name: c.name, pms: c.pms, own: c.own, may: c.may, running: c.running, perm: Object.fromEntries(kinds.map(k => [k, c.perm[k] || 'none'])), can: kinds.filter(k => (c.can.get(k) || {}).size), lent: c.own ? undefined : kinds.filter(k => lent(me).includes(k)) })),
       kinds: await calledOf(kinds.filter(k => k !== OWN)),
       cols: list.map(id => { const { key, p, is, must, ro, n, by } = of(id), u = said.get(id); return { k: key, p, e: id, h: u.handle, name: u.name, about: p === OWN ? u.about : '', is, must: must || undefined, ro, most: key === 'Title' ? MOST.title : undefined, n, by }; }),
       rows: rows.map(l => ({ h: l.h, t: l.t, up: l.up ? (rows.find(x => x.id === l.up) || {}).h : undefined, multi: l.multi, c: l.c, off: l.off, inactive: l.inactive, where: l.where,
@@ -73,7 +74,7 @@ module.exports = ({ q, pub, pms, portfolio, born, live = null }) => {
   /* The same, as whoever has it open asks for it (apps/13790.live.js): whole, or what is new since the mark they have. A line is known by its listing. Where there is nothing to change yet it is asked afresh each time */
   const open = (me, { part = '', genie = '', active = '', since, wait, gone } = {}) => {
     signedIn(me); const what = { part: Object.hasOwn(PARTS, part) ? part : 'content', genie: ['on', 'off'].includes(genie) ? genie : '', active: ['active', 'inactive'].includes(active) ? active : '' };
-    return !live ? page(me, what) : live.open(['editor', me.id, ...Object.values(what), may(me, 'MayChangeListings') ? 1 : 0].join(' '), () => page(me, what), { id: r => r.h, keeps: s => s.rows.length > 0, since, wait, gone });
+    return !live ? page(me, what) : live.open(['editor', me.id, ...Object.values(what), lent(me).join('+')].join(' '), () => page(me, what), { id: r => r.h, keeps: s => s.rows.length > 0, since, wait, gone });
   };
   // what these kinds are called: a kind → its name
   const calledOf = async kinds => { const at = (await E.ids()).kind, said = new Map((await mench.entities(q, { id: kinds.map(k => N(at.get(k))).filter(Boolean) }, `id, coalesce(nullif(name, ''), handle) AS name`)).map(u => [N(u.id), u.name])); return Object.fromEntries(kinds.map(k => [k, said.get(N(at.get(k))) || k])); };

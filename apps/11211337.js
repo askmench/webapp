@@ -20,7 +20,7 @@
 const mench = require('../interactions'), together = require('../together'), named = require('../named'), spaces = require('../spaces'), zones = require('../zones');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const { inert } = require('./7704290'), { siteOf } = require('./3900264.bookings'), MENU = require('./11211337.menus');
-const { INCLUDE, MENTION, INCLUDES_ANY: ONLY } = require('../ids');
+const { INCLUDE, MENTION, INCLUDES_ANY: ONLY } = require('../ids'), { within } = require('../rights');
 const N = Number, DAY = 864e5, low = s => String(s || '').toLowerCase(), own = of => Object.fromEntries(Object.entries(of).filter(([k]) => k !== '_'));
 const KIND = named({ ...own(MENU.GuestCallKinds), ...own(MENU.GuestCareNotes) }), BECAME = named(own(MENU.GuestCallOutcomes)), SAYS = named({ app: 'GuestCare', wrong: 'NeedsCare', lasts: 'DaysToLeaveAReview', report: 'GuestReport' });
 const MAY = require('../numbers')({ long: 'NightsOfALongStay', fresh: 'DaysAComplaintIsShown', ask: 'DaysToAskForAReview', over: 'DaysCallsAreComparedOver', enough: 'ReviewsToCompareCallsBy', words: 'CharactersInAMessage' }), CALLS = require('../numbers').choices('GuestCallKinds');
@@ -109,7 +109,7 @@ module.exports = ({ q, pool, pub, portfolio, inbox, genie, fixes, stays, send, s
     const r = await read(me); if (!r) return { ok: true, loading: true }; if (r.none) return { ok: true, none: true };
     const lasts = await lasting(), care = caring(r), calls = r.stays.map(s => ({ s, call: callDue(s, r.kinds, MAY.long) })).filter(x => x.call).sort((a, b) => a.s.in.localeCompare(b.s.in) || a.s.listing.t.localeCompare(b.s.listing.t)), missing = r.stays.map(s => ({ s, left: reviewLeft(s, lasts, MAY.ask) })).filter(x => x.left !== null).sort((a, b) => a.left - b.left || a.s.out.localeCompare(b.s.out));
     const words = await wordsOf([...care, ...calls.map(x => x.s), ...missing.map(x => x.s)]), made = r.stays.flatMap(s => s.notes.filter(x => isCall(x) && x.day === s.day));
-    return { ok: true, kinds: r.kinds, long: MAY.long, ask: MAY.ask, late: r.late, spaces: r.spaces.length, care: care.map(s => line(s, words, { why: s.why.map(x => ({ ...x, at: iso(x.at) })) })), calls: calls.map(({ s, call }) => line(s, words, { call })), missing: missing.map(({ s, left }) => line(s, words, { left, hard: s.told.length > 0 || s.notes.some(x => x.kind === 'care') || undefined })),
+    return { ok: true, kinds: r.kinds, long: MAY.long, ask: MAY.ask, late: r.late, spaces: r.spaces.length, care: care.map(s => line(s, words, { why: s.why.map(x => ({ ...x, at: iso(x.at) })) })), calls: calls.map(({ s, call }) => line(s, words, { call })), missing: missing.map(({ s, left }) => line(s, words, { left, writes: within(me, 'MayAnswerGuests', s.space) || undefined, hard: s.told.length > 0 || s.notes.some(x => x.kind === 'care') || undefined })),
       today: { calls: made.length, reached: made.filter(heard).length }, changed: { ...compare(r.stays.filter(s => s.out <= s.day), MAY.enough), days: MAY.over } };
   }
   // the number beside it: how many guests need somebody now

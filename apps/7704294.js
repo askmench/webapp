@@ -41,7 +41,8 @@
        done             never set here. Only a person says a conversation is done (apps/3541686.js) */
 'use strict';
 const mench = require('../interactions');
-const { may } = require('../rights');
+const { may, within, through, wrote, no, noKey } = require('../rights'), WRITES = 'MayAnswerGuests', inSpaces = require('../spaces');      // (who writes to guests sends what Genie AI wrote, and sets it aside)
+const TEACHES = 'MayTeachGenie', SENDS = 'MayLetGenieSend';      // the two key actions of Genie AI that can be given to somebody who runs no space: in the spaces they are in (rights.js)
 const often = require('../often'), together = require('../together');
 const listOrder = require('../listorder');
 const { made } = require('../memory');
@@ -288,7 +289,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   async function autoOf(p) {
     const U = await entities();
     if (!U.auto || !p) return { on: false, sure: SURE.usual, topics: [] };
-    const by = { entity_creator: [...p.runners] }, sureOf = l => { const v = String((l && l.value) || ''); return /^\d{2,3}$/.test(v) ? Math.max(SURE.least, Math.min(100, N(v))) : 0; };
+    const by = { if: await wrote('l', SENDS, p.runners) }, sureOf = l => { const v = String((l && l.value) || ''); return /^\d{2,3}$/.test(v) ? Math.max(SURE.least, Math.min(100, N(v))) : 0; };
     const [l] = await mench.links(q, { entity_type: INCLUDE, entity_in: U.auto, alone: true, entity_out: p.id, ...by }, 'l.value', 'l.id + 0 DESC', 1), sure = sureOf(l);
     const topics = (await mench.links(q, { entity_type: LISTED, entity_out: U.auto, entity_in: p.id, intent_in: mench.SOME, intent_out: mench.NONE, ...by }, 'DISTINCT ON (l.intent_in) l.intent_in, l.value', 'l.intent_in, l.id DESC')).map(x => ({ id: N(x.intent_in), sure: sureOf(x) })).filter(x => x.sure);
     return { on: !!sure, sure: sure || SURE.usual, topics };
@@ -298,7 +299,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const U = await entities(), spaces = await skills.spacesOf(me), want = String(body.space || '').replace(/^@/, '').toLowerCase(), p = spaces.find(x => x.handle.toLowerCase() === want);
     if (!U.auto) throw new Say(Sx('SayGenieAIIsNotReadyOnThisSiteYet5p52', "{Genie AI} is not ready on this {site} yet"));
     if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
-    if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsDecidesWhetherGenieAIAnswersB458h', "Only whoever runs {} decides whether {Genie AI} answers by itself", p.name));
+    if (!within(me, SENDS, p)) throw new Say(no(p.name));
     const on = body.on === true, sure = Math.round(N(body.sure)) || SURE.usual, topic = String(body.topic || '').replace(/^#/, '').toLowerCase(), w = topic ? (await wants.tree(p)).find(x => x.tag.toLowerCase() === topic) : null;
     if (topic && !w) throw new Say(Sx('SayChooseWhatTheGuestWantsFromTheList', "Choose what the {guest} wants from the list"));
     if (on && (sure < SURE.least || sure > 100)) throw new Say(Sx('SayHowSureGenieAIMustBeIsANumberFromTo1006x7p', "How sure {Genie AI} must be is a number from {} to 100", SURE.least));
@@ -319,7 +320,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   async function tellsOf(p) {
     const U = await entities(), out = new Map();
     if (!U.tells || !p || !p.runners.size) return out;
-    for (const l of await mench.links(q, { entity_type: INCLUDE, entity_in: U.tells, alone: true, entity_out: p.id, entity_creator: [...p.runners], num: mench.SOME }, 'DISTINCT ON (l.num) l.num AS field, l.value', 'l.num, l.id DESC')) {
+    for (const l of await mench.links(q, { entity_type: INCLUDE, entity_in: U.tells, alone: true, entity_out: p.id, num: mench.SOME, if: await wrote('l', TEACHES, p.runners) }, 'DISTINCT ON (l.num) l.num AS field, l.value', 'l.num, l.id DESC')) {
       const tier = TELLS.of(l.value), of = OF.of(TELLS.rest(l.value));
       if (tier && of) out.set(N(l.field), { tier, of });
     }
@@ -347,13 +348,13 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (!me) return { signin: true };
     const p = await spaceOf(me, query.space);
     if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
-    const chosen = await tellsOf(p), fields = p.runs ? await customOf(site, me, p) : [];
-    const rows = p.runs ? fields.map(f => ({ handle: f.handle, name: f.name, of: f.of, values: f.values, tier: (chosen.get(f.id) || {}).tier || 'off' }))
+    const sets = within(me, TEACHES, p), chosen = await tellsOf(p), fields = sets ? await customOf(site, me, p) : [];
+    const rows = sets ? fields.map(f => ({ handle: f.handle, name: f.name, of: f.of, values: f.values, tier: (chosen.get(f.id) || {}).tier || 'off' }))
       : (await tellsFor(p)).map(f => ({ name: f.name, of: f.of, tier: f.tier }));
     // what it tells of itself, in every space: the fields Mench lists, under the entity that says who is told
     const list = await portfolio.genieTells(), at = await born.idsOf(q, Object.values(told.AT)), names = new Map((await mench.entities(q, { id: Object.values(at) }, 'id, handle')).map(r => [N(r.id), r.handle]));
     const always = told.TIERS.map(tier => ({ tier, handle: names.get(N(at[told.AT[tier].toLowerCase()])) || '', fields: list.filter(x => x.tier === tier).map(x => x.name) }));
-    return { ok: true, can: !!p.runs, rules: (await rules.of(p)).map(({ tag, says, own }) => ({ tag, says, own })), ready: !!(await entities()).tells, always, near: told.near, sets: may(me, 'MayPlaceEntities'), fields: rows.sort((a, b) => (a.of === 'Listings' ? 0 : 1) - (b.of === 'Listings' ? 0 : 1) || listOrder.names(a.name, b.name)) };
+    return { ok: true, can: sets, rules: (await rules.of(p)).map(({ tag, says, own }) => ({ tag, says, own })), ready: !!(await entities()).tells, always, near: told.near, sets: may(me, 'MayPlaceEntities'), fields: rows.sort((a, b) => (a.of === 'Listings' ? 0 : 1) - (b.of === 'Listings' ? 0 : 1) || listOrder.names(a.name, b.name)) };
   }
   // POST { do: 'tell', space, field: its entity's handle, tier: anyone | confirmed | near | off, confirmed }
   async function setTell(site, me, body = {}) {
@@ -361,7 +362,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const U = await entities(), p = await spaceOf(me, body.space), tier = String(body.tier || ''), want = String(body.field || '').replace(/^@/, '').toLowerCase();
     if (!U.tells) throw new Say(Sx('SayGenieAIIsNotReadyOnThisSiteYet5p52', "{Genie AI} is not ready on this {site} yet"));
     if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
-    if (!p.runs) throw new Say(Sx('SayOnlyWhoeverRunsDecidesWhatGenieAITellsAGuest5i01', "Only whoever runs {} decides what {Genie AI} tells {a guest}", p.name));
+    if (!within(me, TEACHES, p)) throw new Say(no(p.name));
     if (tier !== 'off' && !TIERS.includes(tier)) throw new Say(Sx('SayChooseWhoIsTold', "Choose who is told"));
     const f = (await customOf(site, me, p)).find(x => x.handle.toLowerCase() === want);
     if (!f) throw new Say(Sx('SayChooseACustomFieldOfThisSpacesConnections6jmh', "Choose {a custom field} of this {space}'s {connections}"));
@@ -401,7 +402,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     const open = keyOf(WHERE.say('chat', String(query.chat || ''))), turnIds = open ? rows.filter(r => keyOf(r.value) === open).map(r => N(r.id)).sort((a, b) => a - b) : [];
     const turns = turnIds.length ? await readingsOf(turnIds) : new Map(), ctx = turnIds.length ? await contextOf(turnIds[0]) : null;
     return { ...out, loading: p.listings === null || undefined, listings: (p.listings || []).map(l => ({ h: l.h, t: l.t, parent: l.parent || undefined, multi: l.multi || undefined, address: l.address || undefined })),
-      auto: await autoOf(p), can: { set: p.runs }, skills: (await skills.forSpace(p, p.listings || [])).length,
+      auto: await autoOf(p), can: { set: within(me, SENDS, p), answer: within(me, WRITES, p), teach: within(me, TEACHES, p) || may(me, 'MayWriteSkills') }, skills: (await skills.forSpace(p, p.listings || [])).length,
       chats: chats.map(c => { const f = firsts.get(c.first); return { key: c.key, title: f ? one(f.asked, 90) : '', time: f ? f.time : null, turns: c.turns }; }).filter(c => c.title),
       chat: open && turnIds.length ? { key: open, ...ctx, turns: turnIds.map(id => turns.get(id)).filter(Boolean).map(({ where, ...t }) => t) } : undefined,
       waiting: await waitingFor(me, p) };
@@ -586,7 +587,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     if (what === 'good' || what === 'bad') return judge(site, me, body, what);
     if (what !== 'send' && what !== 'dismiss') throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this {app} does"));
     if (pages) { const [i] = await mench.intents(q, { named: String(body.reading || '').replace(/^#/, '').slice(0, 60), body: mench.SOME }, 'id'), k = i ? (await readingsOf([N(i.id)])).get(N(i.id)) : null, done = k && await pages.act(site, me, what, k, N(i.id), body.text); if (done) return done; }      // asked on the page of a stay
-    const x = await mine(me, body.reading);
+    const x = await mine(me, body.reading); if (!through(me, WRITES, x.f.source, await inSpaces.of(me))) throw new (pub.Refuse || Say)(noKey());
     if (x.st.state !== 'read') throw new Say(x.st.state === 'dismissed' ? Sx('SayThatAnswerWasSetAsideAlready', "That answer was set aside already") : Sx('SayThatAnswerWasSentAlready', "That answer was sent already"));
     if (what === 'dismiss') { await stand(site, me.id, x.id, x.head, 'dismissed', x.st.message); moved(); return { ok: true, state: 'dismissed' }; }
     if (x.f.row.tail !== x.st.message) throw new Say(Sx('SayTheConversationHasMovedOnSinceGenieAIReadItO0rne', "The {conversation} has moved on since {Genie AI} read it. Open it to answer"));

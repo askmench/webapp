@@ -38,6 +38,10 @@ async function whole(url) {
       assert.strictEqual(await says(boss), 'Hi Boss, I am Jin of Superhost.\n\nAll of it.\n\nWrite to me.'); assert.strictEqual(await says(eve), 'Hi Eve, I am Jin of Superhost.\n\nYour work in The Crew.\n\nOthers are here.\nWrite to me.'); assert.match(await says(olga), /\n\nYour home\.\n\nWrite to me\.$/); assert.match(await says(newt), /\n\nWhat do you run\?\n\nWrite to me\.$/);
       answers = false; assert.match(await says(newt), /I need a model\.$/, 'where no model answers them as it, it says so'); answers = true;
     });
+    await test('whom it could answer nothing it says nothing to, until an AI model answers them as it or they may connect one of their own', async () => {
+      answers = false; assert.deepStrictEqual([await at.come(hosts, olga), await at.asks(hosts, olga, U.Jin), await at.due(hosts, olga), (await written(olga)).length], [null, [], true, 0]); const may = { ...olga, powers: ['mayconnectaimodels'] };
+      assert.deepStrictEqual([await at.asks(hosts, may, U.Jin), (await at.come(hosts, may)).agent.handle, (await written(olga)).length], [['What can you do?'], 'Jin', 1]); answers = true;
+    });
     await test('it is written once, as the agent, for them alone, however often and at once they come in; and never to the agent itself, or to a key or a loop of theirs', async () => {
       const all = await Promise.all([at.come(hosts, dan), at.come(hosts, dan), make().come(hosts, dan)]), got = all.filter(Boolean); assert.ok(got.length >= 1 && got.every(x => x.agent.handle === 'Jin' && x.hashtag && !/Dan|Jin/.test(x.hashtag)), 'its address says nothing of what it says'); const w = await written(dan); assert.strictEqual(w.length, 1); assert.ok(w[0].startsWith('Hi Dan, I am Jin of Superhost.') && w[0].trim().endsWith(';@' + U.Dan) && !w[0].includes('YouCouldAsk') && !w[0].includes('What is next?'), w[0]);
       assert.deepStrictEqual([await at.come(hosts, dan), await at.due(hosts, dan), await make().come(hosts, dan), (await written(dan)).length], [null, false, null, 1]); assert.strictEqual(await at.come(camp, newt), null);

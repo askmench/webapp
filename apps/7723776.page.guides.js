@@ -20,10 +20,11 @@
   }
   /* The tree. guides: { goal: [row], rule, skill, loop } as the server gives them; how: { of: what it is of, { handle, name, space: it is a project of the reader's, agent: 'own' | 'all' for an agent, theirs or everybody's }, side(x, kind): what stands
      beside a line, names: [[handle, name]] of the reader's projects, wide: its lines reach to the edges of the page } */
+  const guMay = { goal: () => true, rule: () => given('MayWriteSkills'), skill: () => given('MayWriteSkills'), loop: () => given('MayStartLoops') };      // who adds one more of each (Superpowers)
   function guTree(guides, how) {
     for (const [h, name] of how.names || []) guNames.set(low(h), name); const may = !!ME && !!how.of;
-    return '<div class="guall' + (how.wide ? ' wide' : '') + '"' + (may ? ' data-guof="' + esc(JSON.stringify(how.of)) + '"' : '') + '>' + menuChoices('WhatGuidesAI').map(e => { const list = guides[e.key] || []; if (!list.length && !may) return '';
-      return '<section class="gug"><h3 class="guh" title="' + esc(String(e.about || '').split('\n')[0]) + '">' + coverIcon(e.cover, 'circle-dot') + '<span>' + esc(e.name) + '</span>' + (list.length ? '<b>' + n(list.length) + '</b>' : '') + (may ? '<button type="button" class="tdots" data-guadd="' + esc(e.key) + '" title="' + Hx('SayAdd', "Add") + '" aria-label="' + Hx('SayAdd', "Add") + ': ' + esc(e.name) + '">' + icon('plus') + '</button>' : '') + '</h3>'
+    return '<div class="guall' + (how.wide ? ' wide' : '') + '"' + (may ? ' data-guof="' + esc(JSON.stringify(how.of)) + '"' : '') + '>' + menuChoices('WhatGuidesAI').map(e => { const list = guides[e.key] || [], adds = may && guMay[e.key](); if (!list.length && !adds) return '';
+      return '<section class="gug"><h3 class="guh" title="' + esc(String(e.about || '').split('\n')[0]) + '">' + coverIcon(e.cover, 'circle-dot') + '<span>' + esc(e.name) + '</span>' + (list.length ? '<b>' + n(list.length) + '</b>' : '') + (adds ? '<button type="button" class="tdots" data-guadd="' + esc(e.key) + '" title="' + Hx('SayAdd', "Add") + '" aria-label="' + Hx('SayAdd', "Add") + ': ' + esc(e.name) + '">' + icon('plus') + '</button>' : '') + '</h3>'
         + (list.length ? '<ul class="guls' + (list.some(x => (x.kids || []).length) ? '' : ' flat') + '">' + list.map(x => guLine(x, e.key, how)).join('') + '</ul>' : '') + '</section>'; }).join('') + '</div>';
   }
   // Whom a new one is kept to: a project's to its people, and one for a project's own version of an agent (`whose`) too; one of an agent of the reader's own to nobody, so that whoever may ask it is answered by it; any other to the reader alone, who can choose in the window

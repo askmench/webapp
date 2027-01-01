@@ -2,7 +2,7 @@
 // With a scratch PostgreSQL database named in MENCH_TEST_PG, who has one is asked of a real database.
 'use strict';
 const assert = require('assert'), fs = require('fs'), path = require('path');
-const make = require('./rights'), { may, needs, opens } = make;
+const make = require('./rights'), { may, needs, opens, within, inside, wrote, byThen, among } = make;
 let n = 0;
 const t = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAILED: ' + name); throw e; } };
 
@@ -13,6 +13,12 @@ t('an administrator may do them all, and anybody else what they were given, sign
   assert.deepStrictEqual([opens(ana, 'superpowers'), opens(ana, 'history'), opens(boss, 'history'), opens(null, 'history')], [true, false, true, false]);
   assert.throws(() => needs({ id: 8 }, 'MayMergeEntities'), require('./publish').Refuse);
   needs(ana, 'MayMergeEntities');
+});
+
+t('in a space, whoever runs it may, and whoever was given it among those who open it; never through a key or a loop', () => {
+  const ana = { id: 7, powers: ['mayruntests'] }, bo = { id: 8 }, here = { runs: false, opens: true }, A = 'MayRunTests'.replace('Tests', 'tests');
+  assert.deepStrictEqual([[bo, { runs: true }], [bo, here], [ana, here], [ana, { runs: false, opens: false }], [ana, null], [{ ...ana, viaLoop: true }, here], [{ id: 9, admin: true }, here]].map(([me, p]) => within(me, A, p)), [true, false, true, false, false, false, true]);
+  const how = { runs: new Set([1]), opens: new Set([1, 2]) }; assert.deepStrictEqual([inside(bo, A, how, '1'), inside(bo, A, how, 2), inside(ana, A, how, '2'), inside(ana, A, how, 3)], [true, false, true, false]);
 });
 
 t('every action the code asks for is said in apps/10957.md, and it says no other', () => {
@@ -87,6 +93,19 @@ async function onADatabase(url) {
     await under(ENTITY, powers, audit); admins.clear(); admins.add(ana); assert.deepStrictEqual(await rights.given(cy), {}); await under(ana, audit, cy); assert.deepStrictEqual(await rights.given(cy), { powers: [], opens: ['drive'] }, 'boss, who is no administrator now, said what it gives');
     await q(`SELECT mench.append(12274, ${boss}, 12274, p_id => 2738, p_value => E'@MENCH\\n\\nMENCH')`); require('./born').forget(); assert.deepStrictEqual((await rights.given(cy)).powers, ['mayreadhistory'], 'whoever made this Mench says it for good'); admins.clear(); admins.add(boss);
     await add(boss, 44395, { replaces: holds }); assert.deepStrictEqual(await rights.given(cy), {}, 'taken back');
-    n += 4;
+    /* whoever was given that gives others the superpowers they hold themselves, while both is so: not the one that makes an administrator, nor the one that lets them give, no key action, and nothing to everybody */
+    const gives = await entity('MayGiveSuperpowers'), giving = await entity('SuperpowerOfSuperpowerGiving'), me = async id => ({ id, ...(await rights.given(id)) }), has = async id => (await rights.given(id)).powers || [], back = id => add(boss, 44395, { replaces: id }); await under(ENTITY, list, gives); await under(ENTITY, powers, giving); await under(boss, gives, giving);
+    const held = await under(boss, audit, ana), gift = await under(ana, audit, cy); assert.deepStrictEqual([await has(ana), await has(cy), await rights.mayGive(await me(ana), audit)], [['mayreadhistory'], [], false], 'to hold one is not to give it');
+    const lets = await under(boss, giving, ana); await under(ana, giving, bo); await under(ana, ideation, bo); await under(ana, merge, bo); await under(ana, audit, HUMANS); const ANA = await me(ana);
+    assert.deepStrictEqual([await has(cy), await has(bo), await rights.everyone('MayReadHistory'), await rights.canOpen(cy, 'drive'), (await rights.who('MayReadHistory')).sort()], [['mayreadhistory'], [], false, true, [boss, ana, cy].sort()]);
+    assert.deepStrictEqual([await Promise.all([audit, giving, ideation, merge].map(id => rights.mayGive(ANA, id))), await rights.mayGive({ ...ANA, viaLoop: true }, audit), await rights.mayGive(await me(cy), audit), await rights.mayGive({ id: boss, admin: true }, giving)], [[true, false, false, false], false, false, true]);
+    const told = (await rights.list(ANA)).powers, sorted = list => list.map(x => x.join()).sort(); assert.deepStrictEqual([sorted(told.map(p => [p.handle, !!p.give])), sorted(told.find(p => p.id === audit).people.map(p => [p.handle, !!p.mine]))], [['SuperpowerOfAudit,true', 'SuperpowerOfIdeation,false', 'SuperpowerOfSuperpowerGiving,false'], ['ana,false', 'cy,true']]); assert.deepStrictEqual((await rights.list()).powers.map(p => !!p.give), [false, false, false]);
+    // two who gave it one another hold nothing by that alone
+    const alike = await under(boss, giving, cy), round = await under(cy, audit, ana); assert.deepStrictEqual([await has(ana), await has(cy)], [['mayreadhistory', 'maygivesuperpowers'], ['mayreadhistory', 'maygivesuperpowers']]); await back(held); assert.deepStrictEqual([await has(ana), await has(cy)], [['maygivesuperpowers'], ['maygivesuperpowers']]);
+    // what somebody wrote counts where they held it then, whoever gave it, and after it was taken back; before it, after it, and once whoever gave it had it no more it does not
+    const then = await byThen('MayReadHistory'), at = [gift - 1, lets - 1, lets + 1, held + 1, round, await entity('now')]; assert.deepStrictEqual([ana, cy, bo].map(id => at.map(x => then(id, x))), [[false, true, true, true, true, false], [false, false, true, false, true, false], at.map(() => false)]);
+    assert.deepStrictEqual([await among('MayReadHistory', [ana, cy, bo]), await among('MayGiveSuperpowers', [ana, cy, bo])], [[], [ana, cy]]); const sql = await wrote('l', 'MayReadHistory', [bo]), one = async (by, id) => (await q(`SELECT ${sql} AS yes FROM (SELECT $1::bigint AS entity_creator, $2::bigint AS id) l`, [by, id]))[0].yes; assert.deepStrictEqual([await one(bo, 1), await one(ana, held + 1), await one(ana, at[5]), await one(cy, lets + 1), await one(cy, gift)], [true, true, false, true, false]);
+    await back(alike); make.stub(); assert.deepStrictEqual([await among('MayGiveSuperpowers', [ana]), (await byThen('MayGiveSuperpowers'))(ana, lets + 1)], [[], false], 'where nobody was given anything, as in the test of an app');
+    n += 6;
   } finally { await pool.end(); }
 }

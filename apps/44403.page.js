@@ -366,7 +366,7 @@
       // the PayPal forms are offered on a domain that has a PayPal connection of its own; until then it says how
       + (!SITE.paypal && L.forms.items.some(pay) ? '<p class="wnote wpp">' + Hx('SayThePayPalFormsAreOfferedOnceAPayPalConnectio2ym6', "The {PayPal} {forms} are offered once {a PayPal} {connection} is assigned to {} on the {} page.", esc(SITE.host || SITE.name || ''), '<a href="' + urlOf('spaces') + '">' + Hx('SaySpaces', "{Spaces}") + '</a>') + '</p>' : '')) : '';
     // the AI, headed by the entry that holds their list
-    const ai = e => L.ai && L.ai.items.length ? wcol({ ...L.ai, handle: e.handle, name: e.name, cover: e.cover || L.ai.cover }, 'wgrpa', L.ai.items.filter(u => u.role !== 'default' || (ME && ME.aiApps)).map((u, i) => {      // Default AI is listed once the member has one: an AI app connected
+    const ai = e => L.ai && L.ai.items.length ? wcol({ ...L.ai, handle: e.handle, name: e.name, cover: e.cover || L.ai.cover }, 'wgrpa', L.ai.items.filter(u => (u.role !== 'default' || (ME && ME.aiApps)) && (u.role !== 'given' || given('MayAskGenie'))).map((u, i) => {      // Default AI is listed once the member has one: an AI app connected
       const vs = u.versions || [], id = 'wsub' + i;
       return '<div class="wai">' + wrow('data-insline="@' + esc(u.handle) + '"', wic(u.cover) + '<span>' + esc(u.name) + '</span>' + wsel(), u.handle)
         + (vs.length ? '<button type="button" class="gcount" data-gopen="' + id + '" aria-expanded="false" aria-controls="' + id + '" aria-label="' + Hx('SayTheVersionsOf6i7y', "The {versions} of {}", esc(u.name)) + '">' + n(vs.length) + icon('chevron-down') + '</button>' : '') + '</div>'

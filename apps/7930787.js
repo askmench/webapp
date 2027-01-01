@@ -16,9 +16,9 @@
    What it suggests is said by rules, each an intent that references @PaceRules (apps/7949897.rules.js): the measures it asks about are the entities of @PaceMeasures, what it may propose those of @PaceChanges.
    Nothing here changes a price: a change is reviewed and sent through the connection (settings and nights, apps/3900164.js), by an administrator.
 
-   Who: whoever may change the settings of a listing, as in Arbitrage (settable, apps/3900176.js). The market is read by whoever made the connection to the pricing tool, for everybody who reads the listing. */
+   Who: whoever may change the settings of a listing, as in Arbitrage (settable, apps/3900176.js), whoever was given @MayReadEarnings, who changes nothing, and whoever was given @MayChangePrices, in the spaces they are in (rights.js). The market is read by whoever made the connection to the pricing tool, for everybody who reads the listing. */
 const mench = require('../interactions');
-const { may } = require('../rights');
+const { may } = require('../rights'), READS = 'MayReadEarnings', PRICES = 'MayChangePrices';
 const together = require('../together'), rules = require('./7949897.rules'), often = require('../often'), P = require('./7930787.pace'), MENU = require('./7930787.menus');
 const Sx = require('../say');                                 // what the server says in its own words: each text an entity on Mench
 const { INCLUDE, REMOVAL } = require('../ids');
@@ -41,8 +41,8 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
 
   /* What this member looks after, measured: { today, lines, rules, goal, curves }, null while their listings and bookings are still being read.
      A line: { on, t, units, price, goal, is, now, was, ... } (P.measured), `on` the listing it is known and priced by, `leads` the listing whose price it follows, if any */
-  async function read(me, at, { day = '', wait } = {}) {
-    const [got, prices] = await Promise.all([portfolio.paces(me, [at.goal, at.aside, ...Object.values(at.read)].filter(Boolean), { wait }), pms.pricesOf(me)]);
+  async function read(me, at, { day = '', wait, action } = {}) {
+    const [got, prices] = await Promise.all([portfolio.paces(me, [at.goal, at.aside, ...Object.values(at.read)].filter(Boolean), { wait, action }), pms.pricesOf(me)]);
     if (!got || got.none || !got.any) return got && { none: !!got.none, any: false, lines: [], rules: [] };
     const today = P.dayNo(/^\d{4}-\d{2}-\d{2}$/.test(day) ? day : [...got.day.values()].sort()[0] || new Date().toISOString()), by = new Map(got.listings.map(l => [l.id, l])), unit = P.unitsOf(got, today);
     // which are priced together: the units of a multi-unit the tool prices, unless a unit has prices of its own that go out
@@ -66,7 +66,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
         changed: last ? { day: dayOf(last), says: last.lines.slice(0, 3) } : null, set: dayOf(any.flatMap(id => changed.get(id) || []).filter(c => !c.nights).sort((a, b) => b.id - a.id)[0]), off: of.every(l => l.off), inactive: of.every(l => l.inactive), tags: [...new Set(any.flatMap(id => got.tags.get(id) || []))] });
     }
     for (const l of lines) l.does = l.leads ? [] : P.suggested(said, rules.holds, l);
-    return { any: true, today, lines, rules: said, goal: usual, every: [...every.values()][0] ?? null, curves: { '': whole, ...Object.fromEntries(curves) }, conns };
+    return { any: true, own: got.own, today, lines, rules: said, goal: usual, every: [...every.values()][0] ?? null, curves: { '': whole, ...Object.fromEntries(curves) }, conns };
   }
   /* The goal of the listings that are one line, by their ids: the newest said of any of them, else what is said of all that the connection brought in, else the usual one. `own`: it is said of them */
   function goalIn(got, goal, every) {
@@ -86,27 +86,27 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
   async function page(me, { only = '', day = '' } = {}) {
     signedIn(me); if (only === 'reading') return { ok: true, reading: readings.has(me.id) };
     const at = await ids(); if (!at) return { ok: true, ready: false };
-    const all = await read(me, at, { day }); if (!all) return { ok: true, ready: true, loading: true };
+    const all = await read(me, at, { day, action: [READS, PRICES] }); if (!all) return { ok: true, ready: true, loading: true };
     if (!all.any) return { ok: true, ready: true, none: all.none, may: false, lines: [], rules: [] };
     const { today } = all, from = today - BACK + 1, win = w => w && { n: w.nights, s: w.sold, b: w.booked, r: w.rate, e: w.earned }, wins = x => Object.fromEntries(Object.entries(x).map(([k, w]) => [k, win(w)])), days = u => P.pickupOf(u, today - P.YEAR, BACK).days.map(d => d.booked);
     const lines = all.lines.map(l => ({ h: l.on.h, t: l.on.t, n: l.units.length, up: l.on.up ? undefined : l.of.length > 1 ? l.of.map(o => o.t) : undefined, where: l.on.where, cur: (l.price && l.price.cur) || l.on.cur || '', off: l.off || undefined, inactive: l.inactive || undefined, tags: l.tags, goal: l.goal, own: l.own || undefined, curve: l.curve,
       is: l.is, now: wins(l.now), was: wins(l.was), need30: l.need30, need90: l.need90, heading: l.heading, market: l.market, readOn: l.readOn || undefined, follows: l.leads ? l.leads.t : undefined, stake: P.stakeOf(l, (l.price && l.price.base) || l.now.last30.rate || 0),
-      price: l.price && { conn: l.price.conn, app: l.price.app, mine: l.price.mine, base: l.price.base, min: l.price.min, max: l.price.max, rec: l.price.recommended, sync: l.price.sync, sent: l.price.sent ? P.dayOf(l.price.sent) : '' },
+      price: l.price && { conn: l.price.conn, app: l.price.app, mine: l.price.mine || l.price.lent, base: l.price.base, min: l.price.min, max: l.price.max, rec: l.price.recommended, sync: l.price.sync, sent: l.price.sent ? P.dayOf(l.price.sent) : '' },
       does: open(l, today).map(d => ({ rule: d.rule.h, why: d.why, does: d.does })), aside: l.does.filter(d => l.aside.includes(d.rule.id)).map(d => d.rule.h), changed: l.changed || undefined, waits: waits(l, today) || undefined,
       cal: { o: l.ahead.open, s: l.ahead.sold, p: l.ahead.paid.map(v => Math.round(v)), r: l.ahead.priced, yo: l.then ? l.then.open : null, ys: l.then ? l.then.sold : null }, py: l.old.length ? days(l.old) : null,
       picks: l.units.flatMap(u => u.stays.filter(s => !s.own && ((s.b >= from && s.b <= today) || (s.c >= from && s.c <= today))).map(s => ({ h: s.h, a: P.dayOf(s.a), z: P.dayOf(s.z), b: P.dayOf(s.b), c: s.c ? P.dayOf(s.c) : undefined, ch: s.ch, r: s.night === null ? null : Math.round(s.night) }))) }));
-    return { ok: true, ready: true, may: true, admin: may(me, 'MayConnectApps'), today: P.dayOf(today), goal: all.every ?? all.goal, usual: all.goal, lines, rules: all.rules.map(r => ({ h: r.h, title: r.title, about: r.about, when: r.when, does: r.does, odd: r.odd.length || undefined })),
+    return { ok: true, ready: true, may: true, sets: !!all.own, prices: !!all.own || may(me, PRICES), admin: may(me, 'MayConnectApps') || may(me, PRICES), today: P.dayOf(today), goal: all.every ?? all.goal, usual: all.goal, lines, rules: all.rules.map(r => ({ h: r.h, title: r.title, about: r.about, when: r.when, does: r.does, odd: r.odd.length || undefined })),
       curves: Object.fromEntries(Object.entries(all.curves).map(([k, c]) => [k, c && c.map(v => P.round(v, 3))])), shown: SAYS.shown, reading: readings.has(me.id) || undefined, stale: stale(me, all) || undefined };
   }
   // The number beside the tab: what is suggested for the homes Genie is on for. null while they are still being read
-  async function count(me) { const at = me.viaKey ? null : await ids(); if (!at) return 0; const all = await read(me, at, { wait: 3000 }); return all ? all.lines.filter(l => !l.off && !l.inactive).reduce((k, l) => k + open(l, all.today).length, 0) : null; }
+  async function count(me) { const at = me.viaKey ? null : await ids(); if (!at) return 0; const all = await read(me, at, { wait: 3000, action: [READS, PRICES] }); return all ? all.lines.filter(l => !l.off && !l.inactive).reduce((k, l) => k + open(l, all.today).length, 0) : null; }
 
   // GET /api/pacereport/nights?listing=: what each of its coming nights costs, as its pricing tool says now, for whoever made the connection to it
   async function nights(me, { listing = '' } = {}) {
     signedIn(me);
-    const at = await ids(), all = at && await read(me, at); if (!all) return { ok: true, loading: true };
+    const at = await ids(), all = at && await read(me, at, { action: PRICES }); if (!all) return { ok: true, loading: true };
     const l = all.lines.find(x => low(x.on.h) === low(listing)); if (!l) throw new pub.Refuse(Sx('SayThatIsNotAListingWhoseSettingsYouMayChange', "That is not {a listing} whose settings you may change"));
-    if (!l.price || !l.price.mine) return { ok: true, nights: [], currency: '', why: '' };
+    if (!l.price || !(l.price.mine || l.price.lent)) return { ok: true, nights: [], currency: '', why: '' };
     const got = await pms.nightly(me, l.price.conn, l.on.h, P.dayOf(all.today), P.dayOf(all.today + AHEAD - 1)); return { ok: true, ...got };
   }
 
@@ -144,7 +144,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
   async function act(site, me, body = {}) {
     signedIn(me);
     if (body.do === 'read') { if (!readings.has(me.id)) { if (!asks(me.id)) throw new pub.Say(Sx('SayTheMarketWasReadAMomentAgoTryAgainLater2jwi', "The market was read a moment ago. Try again later")); readMarket(site, me).catch(e => log('[pace] the market was not read for member ' + me.id + ': ' + String(e && e.message || e).slice(0, 160))); } return { ok: true, reading: true }; }
-    const at = await ids(), all = at && await read(me, at, { wait: 60000 }); if (!all) throw new pub.Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
+    const at = await ids(), all = at && await read(me, at, { wait: 60000, action: body.do === 'goal' ? '' : PRICES }); if (!all) throw new pub.Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment"));
     const find = h => { const l = all.lines.find(x => low(x.on.h) === low(h)); if (!l) throw new pub.Refuse(Sx('SayThatIsNotAListingWhoseSettingsYouMayChange', "That is not {a listing} whose settings you may change")); return l; };
     const placed = (of, on) => mench.links(q, { entity_in: of, entity_out: on, entity_type: INCLUDE, alone: true }, 'id, entity_out, value', 'id');
     // this rule suggests nothing for this home for so many days, or, with none, does again
@@ -162,7 +162,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
       const on = body.do === 'aside'; await rest(l, r, on ? SAYS.aside : 0); return { ok: true, until: on ? P.dayOf(all.today + SAYS.aside) : undefined };
     }
     if (body.do === 'nights') {
-      const l = find(body.listing); if (!l.price || !l.price.mine || l.leads) throw new pub.Say(Sx('SayThePricesOfThisListingAreNotChangedFromHere', "The prices of this {listing} are not changed from here"));
+      const l = find(body.listing); if (!l.price || !(l.price.mine || l.price.lent) || l.leads) throw new pub.Say(Sx('SayThePricesOfThisListingAreNotChangedFromHere', "The prices of this {listing} are not changed from here"));
       const list = P.nightsFor(String(body.what), l, all.today, SAYS.gap).map(x => ({ day: P.dayOf(x.day), pct: N(body.pct) || 0, stay: x.stay || 0 }));
       const done = await pms.nights(site, me, { connection: l.price.conn, listing: l.on.h, nights: list, reason: 'Mench', confirmed: body.confirmed === true }), r = done.sent && all.rules.find(x => low(x.h) === low(body.rule));
       if (r) await rest(l, r, SAYS.given); return done;

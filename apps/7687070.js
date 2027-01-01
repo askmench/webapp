@@ -9,7 +9,8 @@
                      expenses, and what is paid or taken off besides, once or every time (7687070.items.js)
      what stands     nothing of a payroll is kept apart: it is worked out each time it is opened, from what stood when it closed (7687070.past.js)
 
-   Who sees what: whoever runs the project sees its payroll from its first day, as it grows. Everyone else sees what it pays them once its last day is over: on the 16th that of the 1st to the 15th.
+   Who sees what: whoever runs the project sees its payroll from its first day, as it grows, and so does whoever is in it and was given the key action @MayRunPayrolls (rights.js): they make a payroll and mark it as paid, and change nothing
+   of what somebody is paid. Whoever was given @MayApproveExpenses says yes or no to what people logged as spent there, and sees no payroll. Everyone else sees what it pays them once its last day is over: on the 16th that of the 1st to the 15th.
 
    On Mench, each written by whoever runs the project, and read only where it was (spaces.js, ran: what an administrator wrote stands after they have left):
      a rate          the person under @PayrollHourlyRate, the project as the number of that link and the amount as its value
@@ -21,6 +22,7 @@
 'use strict';
 const Sx = require('../say');
 const mench = require('../interactions'), together = require('../together'), spaces = require('../spaces'), zones = require('../zones'), { saysOf } = require('../listed');
+const { may, inside, byThen, no } = require('../rights'), MAKES = 'MayRunPayrolls', APPROVES = 'MayApproveExpenses';
 const { INCLUDE } = require('../ids'), days = require('./7687070.skill'), past = require('./7687070.past'), jobs = require('./7687070.work'), things = require('./7687070.items'), papers = require('./7687070.sheet');
 const { FREQS, periodOf, nextOf, beforeOf, allOf, payDaysOf, isDay, addDays, parts } = days, { amountOf, addTo } = jobs, { breakdown, totalOf } = papers;
 const N = Number, PAGES = require('../numbers')({ periods: 'PayPeriodsOnAPage', person: 'PayrollsShownOfAPerson' });
@@ -48,20 +50,20 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     return line.map(id => { const t = p.byId.get(id), tree = new Set(all.filter(x => of(x) === id)), cur = money.get(id) || null;
       return { id, handle: t.handle, name: t.name, cover: t.cover, first: held.get(id), currency: cur, code: cur ? cur.code : '', tree, people: new Set([...tree].flatMap(x => [...p.byId.get(x).people.keys()])), rates: rates.get(id) }; });
   }
-  // The intents that stand for payrolls of a project, each by its days: Map(first day + last day → { id, hashtag, paid: when it was marked as paid, 0, off: it was cancelled }), by who ran it then, or changed since by who did
+  // The intents that stand for payrolls of a project, each by its days: Map(first day + last day → { id, hashtag, by: who wrote it, paid: when it was marked as paid, 0, off: it was cancelled }), by who ran it then or could make them, or changed since by who did
   async function marked(k, pid) {
-    const by = await spaces.ran(pid), rows = await mench.intents(q, { with: { c: 'version' }, body: mench.SOME, if: `p.id IN (SELECT a.intent_in FROM mench.active_links a WHERE a.entity_in = :payroll AND a.intent_in IS NOT NULL AND a.entity_out IS NULL AND a.intent_out IS NULL) AND EXISTS (SELECT 1 FROM mench.active_links b WHERE b.intent_in = p.id AND b.entity_in = :pid AND b.entity_out IS NULL AND b.intent_out IS NULL)
+    const ran = await spaces.ran(pid), made = await byThen(MAKES), by = (who, at) => ran(who, at) || made(who, at), rows = await mench.intents(q, { with: { c: 'version' }, body: mench.SOME, if: `p.id IN (SELECT a.intent_in FROM mench.active_links a WHERE a.entity_in = :payroll AND a.intent_in IS NOT NULL AND a.entity_out IS NULL AND a.intent_out IS NULL) AND EXISTS (SELECT 1 FROM mench.active_links b WHERE b.intent_in = p.id AND b.entity_in = :pid AND b.entity_out IS NULL AND b.intent_out IS NULL)
       AND EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_in = p.id AND s.entity_in = :start AND s.entity_out IS NULL AND s.intent_out IS NULL)`, given: { payroll: k.Payroll, pid: N(pid), start: k.PayrollStart } }, 'p.id, p.version, p.entity_creator AS creator, c.entity_creator AS hand, p.hashtag', 'p.id', 1000), list = rows.map(r => N(r.id)), out = new Map(); if (!list.length) return out;
     const day = new Map(); for (const l of await mench.links(q, { intent_in: list, entity_in: [k.PayrollStart, k.PayrollEnd], entity_out: mench.NONE, intent_out: mench.NONE }, 'l.intent_in, l.entity_in, l.value', 'l.id')) day.set(N(l.intent_in) + ':' + N(l.entity_in), String(l.value || '').trim().slice(0, 10));
     const stood = await past.spells(q, list, [k.Pending, k.Working, k.Finished, k.Cancelled].filter(Boolean));
     for (const r of rows) { const id = N(r.id), start = day.get(id + ':' + k.PayrollStart), end = day.get(id + ':' + k.PayrollEnd); if (!isDay(start) || !isDay(end) || !(by(r.creator, r.version) || by(r.hand, r.version)) || out.has(start + end)) continue;
-      const s = past.standing(stood.get(id), now(), x => x.state === k.Finished && by(x.by, x.id)), last = past.standing(stood.get(id), now()); out.set(start + end, { id, hashtag: r.hashtag, paid: s ? s.from : 0, off: !s && !!last && last.state === k.Cancelled }); }
+      const s = past.standing(stood.get(id), now(), x => x.state === k.Finished && by(x.by, x.id)), last = past.standing(stood.get(id), now()); out.set(start + end, { id, hashtag: r.hashtag, by: N(r.creator), paid: s ? s.from : 0, off: !s && !!last && last.state === k.Cancelled }); }
     return out;
   }
   /** The days of a project's payrolls: { set: what its skill says, zone, first, today, dayOf(moment), of(moment): the period it falls in, on(day), shut(period): when it closes, begins(day): its first moment, all(from, to): every period between, the newest first }.
-      A period: { start, end, pay: the day it is paid by, id, hashtag: its intent, paid: when it was marked as paid, off: whether it was cancelled, shuts: when it closes } */
+      A period: { start, end, pay: the day it is paid by, id, hashtag: its intent, by: who wrote it, paid: when it was marked as paid, off: whether it was cancelled, shuts: when it closes } */
   async function bookOf(k, x) {
-    const [set, z, marks] = await Promise.all([skill.of(x.id), zones.now(q), marked(k, x.id)]), zone = z.of(x.id), dayOf = at => zones.dayIn(zone, at), mark = p => { const m = marks.get(p.start + p.end), is = m ? { ...p, id: m.id, hashtag: m.hashtag, paid: m.paid || undefined, off: m.off || undefined } : p; return { ...is, shuts: past.closes(is, zone) }; }, on = day => mark(periodOf(set, day));
+    const [set, z, marks] = await Promise.all([skill.of(x.id), zones.now(q), marked(k, x.id)]), zone = z.of(x.id), dayOf = at => zones.dayIn(zone, at), mark = p => { const m = marks.get(p.start + p.end), is = m ? { ...p, id: m.id, hashtag: m.hashtag, by: m.by, paid: m.paid || undefined, off: m.off || undefined } : p; return { ...is, shuts: past.closes(is, zone) }; }, on = day => mark(periodOf(set, day));
     return { set, zone, first: x.first, today: dayOf(now()), dayOf, on, of: at => on(dayOf(at)), shut: p => past.closes(p, zone), begins: day => zones.startOf(day, zone), all: (from, to) => allOf(set, from, to).map(mark) };
   }
   // What these payrolls of one project hold: Map(first day → Map(person → { tasks, items })), with what stands beside them. `who`: for one person alone
@@ -77,16 +79,18 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
   const facesOf = async list => new Map((list.length ? await mench.entities(q, { id: [...new Set(list.map(N))] }, `id, handle, coalesce(nullif(name, ''), handle) AS name, coalesce(cover, '') AS cover`) : []).map(u => [N(u.id), { handle: u.handle, name: u.name, cover: u.cover }]));
 
   /* ---------- whose they are ---------- */
-  /** The payrolls a member sees something of: the ones they run, the ones that pay them, and the ones they logged something for: [{ …, runs, paid }], in the order of their projects */
+  /** The payrolls a member sees something of: the ones they run, the ones they were given to make or to approve expenses for, the ones that pay them, and the ones they logged something for: [{ …, runs, makes, approves, paid }], in the order of their projects */
   async function theirs(me, k) {
     const held = await started(k), p = await spaces.now(), how = await spaces.of(me), out = [], seen = new Set(), kinds = [k.PayrollExpense, k.PayrollAdjustment].filter(Boolean);
     const logged = new Set((held.size && kinds.length ? await mench.links(q, { with: { p: 'intent_in' }, entity_in: [...held.keys()], entity_out: mench.NONE, intent_out: mench.NONE, 'p.entity_creator': me.id, 'p.body': mench.SOME, if: 'EXISTS (SELECT 1 FROM mench.active_links e WHERE e.intent_in = p.id AND e.entity_in = ANY(:kinds::bigint[]) AND e.entity_out IS NULL AND e.intent_out IS NULL)', given: { kinds } }, 'DISTINCT l.entity_in AS id') : []).map(r => N(r.id)));
     for (const pid of held.keys()) { if (seen.has(pid) || !p.byId.has(pid)) continue; const co = await company(k, pid);
-      for (const x of co) { seen.add(x.id); const runs = how.opens.has(x.id) && how.runs.has(x.id), paid = x.people.has(me.id) || logged.has(x.id); if (runs || paid) out.push({ ...x, runs, paid, co }); } }
+      for (const x of co) { seen.add(x.id); const opens = how.opens.has(x.id), runs = opens && how.runs.has(x.id), makes = runs || (opens && may(me, MAKES)), approves = runs || (opens && may(me, APPROVES)), paid = x.people.has(me.id) || logged.has(x.id); if (makes || approves || paid) out.push({ ...x, runs, makes, approves, paid, co }); } }
     return out;
   }
+  // may they say yes or no to this item, which stands as `s` says?
+  const approvable = (me, k, x, h, i, s) => ((x.runs || (x.approves && items.spent(i, k))) && s.state === 'waiting' && (i.who !== me.id || h.alone(me.id))) || undefined;
   // The one that is asked for among those, else the first
-  const pickOf = (all, want) => all.find(x => low(x.handle) === low(want)) || all[0] || null, shown = ({ handle, name, cover, runs, code }) => ({ handle, name, cover, runs, code });
+  const pickOf = (all, want) => all.find(x => low(x.handle) === low(want)) || all[0] || null, shown = ({ handle, name, cover, makes, runs, code }) => ({ handle, name, cover, runs: makes, sets: runs || undefined, code });      // (sets: what somebody is paid there is theirs to say)
   // the projects a member runs that have no payroll yet, and could: whose currency is set
   async function without(me, k) { const held = await started(k), mine = (await spacesApp.brief(me)).filter(t => t.runs && !t.archived && !held.has(t.id)), money = await spacesApp.money(mine.map(t => t.id)); return mine.map(t => ({ handle: t.handle, name: t.name, code: (money.get(t.id) || {}).code || '' })); }
   const setOf = async (me, b) => { const s = b.set.skill; return { freq: b.set.freq, pay: b.set.pay, anchor: b.set.anchor || undefined, skill: !s ? undefined : (await spaces.of(me)).opens.has(s.at) ? { hashtag: s.hashtag, title: s.title } : {} }; };      // (a skill of a project they do not open is only said to be there)
@@ -96,13 +100,13 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
   async function page(me, query = {}) {
     if (!me) return { signin: true };
     const k = await ids(); if (!ready(k)) return { ok: true, preparing: true };
-    const all = (await theirs(me, k)).filter(x => x.runs), x = pickOf(all, query.space); if (!x) return { ok: true, none: true, others: await without(me, k) };
+    const all = (await theirs(me, k)).filter(x => x.makes), x = pickOf(all, query.space); if (!x) return { ok: true, none: true, others: await without(me, k) };
     const b = await bookOf(k, x), want = isDay(query.start) && query.start >= b.on(b.first).start && query.start <= b.today ? query.start : b.today, period = b.on(want), current = period.start <= b.today && b.today <= period.end;
     const c = await compute(me, k, x.co, x, b, [period]), sheet = c.sheets.get(period.start), live = c.list.map(i => [i, items.said(i, k, c.h)]).filter(([, s]) => s), waits = live.filter(([, s]) => s.state === 'waiting'), every = live.filter(([, s]) => s.every && s.state === 'approved' && !(s.last && s.last < b.today));
     const titles = await items.titles([...waits, ...every].map(([i]) => i)), left = await work.left(me, k, { id: x.id, all: x.co, period }), before = beforeOf(b.set, period), after = nextOf(b.set, period);
     const people = [...new Set([...x.people, ...sheet.keys(), ...waits.map(([i]) => i.who), ...every.map(([i]) => i.who)])], faces = await facesOf([...people, ...left.flatMap(t => t.who), ...c.unsure.flatMap(t => t.who)]), h = id => (faces.get(id) || {}).handle, name = id => (faces.get(id) || {}).name || '', totals = {};
     const rows = [...sheet].map(([id, s]) => ({ handle: h(id), ...s, breakdown: breakdown(s, period.shuts) })).filter(r => r.handle); for (const r of rows) for (const [cur, v] of Object.entries(r.breakdown.net)) addTo(totals, cur, v);
-    const said = ([i, s]) => ({ ...itemOf(i, s, titles, c.codes, x.code), who: h(i.who), by: i.by !== i.who ? name(i.by) : undefined, can: s.state === 'waiting' && (i.who !== me.id || c.h.alone(me.id)) || undefined });
+    const said = ([i, s]) => ({ ...itemOf(i, s, titles, c.codes, x.code), who: h(i.who), by: i.by !== i.who ? name(i.by) : undefined, can: approvable(me, k, x, c.h, i, s) });
     return { ok: true, spaces: all.map(shown), space: shown(x), currency: x.currency && { handle: x.currency.handle, name: x.currency.name, code: x.code }, set: await setOf(me, b), today: b.today, first: b.on(b.first).start, period: { ...spanOf(period), current, shut: b.shut(period) <= now(), before: before.end >= b.first ? before.start : '', after: after.start <= b.today ? after.start : '' },
       people: people.map(id => faces.get(id) && { ...faces.get(id), in: x.people.has(id) || undefined, rate: x.rates.has(id) ? x.rates.get(id) : null }).filter(Boolean).sort((a, z) => a.name.localeCompare(z.name)), sheet: rows, totals, waiting: waits.map(said), every: every.map(said),
       left: left.map(t => ({ ...t, who: t.who.map(name).filter(Boolean) })), unsure: c.unsure.map(t => ({ ...t, who: t.who.map(name).filter(Boolean) })), others: await without(me, k) };
@@ -115,7 +119,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
   async function overview(me, query = {}) {
     if (!me) return { signin: true };
     const k = await ids(); if (!ready(k)) return { ok: true, preparing: true };
-    const all = await theirs(me, k), mine = all.filter(x => x.runs), at = Math.max(0, Math.floor(N(query.page) || 0)), out = { rows: [], spaces: [], pending: 0, settled: 0, page: at, pages: 1 }; if (!mine.length) return { ok: true, none: true, others: await without(me, k) };
+    const all = await theirs(me, k), mine = all.filter(x => x.makes), at = Math.max(0, Math.floor(N(query.page) || 0)), out = { rows: [], spaces: [], pending: 0, settled: 0, page: at, pages: 1 }; if (!mine.length) return { ok: true, none: true, others: await without(me, k) };
     for (const x of mine) {
       const b = await bookOf(k, x), days$ = b.all(b.first, b.today), some = days$.filter(p => settled(p) === !!query.done), list = some.slice(at * PAGES.periods, (at + 1) * PAGES.periods), c = list.length ? await compute(me, k, x.co, x, b, list) : { sheets: new Map(), list: [] }, waits = c.list.map(i => [i, items.said(i, k, c.h)]).filter(([, y]) => y && !y.every && y.state === 'waiting').map(([i]) => b.of(i.time).start);
       out.pending += days$.filter(p => pending(p, b)).length; out.settled += days$.filter(settled).length; out.pages = Math.max(out.pages, Math.ceil(some.length / PAGES.periods));
@@ -128,11 +132,11 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
   async function history(me, query = {}) {
     if (!me) return { signin: true };
     const k = await ids(); if (!ready(k)) return { ok: true, preparing: true };
-    const all = await theirs(me, k), mine = all.filter(x => x.paid), x = pickOf(mine.length ? mine : all, query.space); if (!x) return { ok: true, none: true };
-    const b = await bookOf(k, x), days$ = b.all(b.first, b.today).filter(p => x.runs || p.end < b.today), c = days$.length ? await compute(me, k, x.co, x, b, days$, me.id) : { sheets: new Map() }, of = p => (c.sheets.get(p.start) || new Map()).get(me.id), some = days$.filter(of), list = some.filter(p => settled(p) === !!query.done), next = b.on(b.today);
+    const all = await theirs(me, k), own = all.filter(x => x.paid), mine = own.length ? own : all.filter(x => x.makes), x = pickOf(mine, query.space); if (!x) return { ok: true, none: true };
+    const b = await bookOf(k, x), days$ = b.all(b.first, b.today).filter(p => x.makes || p.end < b.today), c = days$.length ? await compute(me, k, x.co, x, b, days$, me.id) : { sheets: new Map() }, of = p => (c.sheets.get(p.start) || new Map()).get(me.id), some = days$.filter(of), list = some.filter(p => settled(p) === !!query.done), next = b.on(b.today);
     const pages = Math.max(1, Math.ceil(list.length / PAGES.periods)), at = Math.min(Math.max(0, Math.floor(N(query.page) || 0)), pages - 1), part = list.slice(at * PAGES.periods, (at + 1) * PAGES.periods);
-    return { ok: true, spaces: (mine.length ? mine : all).map(shown), space: shown(x), person: x.paid, currency: x.currency && { handle: x.currency.handle, name: x.currency.name, code: x.code }, set: await setOf(me, b), today: b.today, rate: x.rates.has(me.id) ? x.rates.get(me.id) : null, pending: some.filter(p => pending(p, b)).length, settled: some.filter(settled).length,
-      history: part.map(p => { const s = of(p); return { ...spanOf(p), hashtag: x.runs ? p.hashtag : undefined, current: p.end >= b.today, shut: b.shut(p) <= now(), ...s, breakdown: breakdown(s, p.shuts) }; }), page: at, pages, total: list.length, next: x.runs ? undefined : { start: next.start, end: next.end, seen: addDays(next.end, 1) } };
+    return { ok: true, spaces: mine.map(shown), space: shown(x), person: x.paid, currency: x.currency && { handle: x.currency.handle, name: x.currency.name, code: x.code }, set: await setOf(me, b), today: b.today, rate: x.rates.has(me.id) ? x.rates.get(me.id) : null, pending: some.filter(p => pending(p, b)).length, settled: some.filter(settled).length,
+      history: part.map(p => { const s = of(p); return { ...spanOf(p), hashtag: x.makes ? p.hashtag : undefined, current: p.end >= b.today, shut: b.shut(p) <= now(), ...s, breakdown: breakdown(s, p.shuts) }; }), page: at, pages, total: list.length, next: x.makes ? undefined : { start: next.start, end: next.end, seen: addDays(next.end, 1) } };
   }
 
   /** GET /api/payroll?view=person&person=: what the payrolls this member runs pay one person, for the window of that person in People: { pays: [{ space, rate, due: what their pending ones come to, history: their latest ones, each as in `history`, `more`: whether there are others }] }.
@@ -140,7 +144,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
   async function ofPerson(me, query = {}) {
     if (!me || me.viaKey) return { signin: true };
     const k = await ids(), [u] = ready(k) && low(query.person) ? await mench.entities(q, { named: low(query.person) }, 'id') : [], pays = []; if (!u) return { ok: true, none: true };
-    for (const x of (await theirs(me, k)).filter(y => y.runs)) {
+    for (const x of (await theirs(me, k)).filter(y => y.makes)) {
       const who = N(u.id), b = await bookOf(k, x), days$ = b.all(b.first, b.today).slice(0, PAGES.periods), sheets = days$.length ? (await compute(me, k, x.co, x, b, days$, who)).sheets : new Map(), due = {};
       const list = days$.filter(p => (sheets.get(p.start) || new Map()).has(who)).map(p => { const s = sheets.get(p.start).get(who); return { ...spanOf(p), current: p.end >= b.today, ...s, breakdown: breakdown(s, p.shuts) }; }); if (!list.length && !x.people.has(who)) continue;
       for (const p of list) if (!settled(p) && !p.current) for (const [cur, v] of Object.entries(p.breakdown.net)) addTo(due, cur, v);
@@ -155,21 +159,23 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     const all = []; for (const pid of at) for (const x of await company(k, pid)) if (x.code && !all.some(y => y.id === x.id)) all.push(x);
     const some = all.filter(x => x.code === cur), list = some.length ? some : all; return list.find(x => x.people.has(me.id)) || list[0] || null;
   }
-  /** What was logged for a payroll, by its member alone, or by everyone for whoever runs it, the newest first, each with how it stands, who may approve it, and the payroll it is on */
+  // which of what was logged for a payroll this member sees: everybody's where they run or make it, what anybody spent where they approve that, and their own
+  const sees = (me, k, x, i) => x.makes || i.who === me.id || i.by === me.id || (x.approves && items.spent(i, k)), whose = (me, x) => ({ of: x.makes || x.approves ? 0 : me.id });
+  /** What was logged for a payroll, as far as this member sees it, the newest first, each with how it stands, who may approve it, and the payroll it is on */
   async function logged(me, k, x) {
-    const b = await bookOf(k, x), p$ = await spaces.now(), list = await items.read(k, x.id, { of: x.runs ? 0 : me.id }), h = await items.hands(x.id), heads = new Map([...new Set(list.map(i => i.who))].map(who => [who, spaces.heads(p$, x.id, who)])), codes = await items.codes(), titles = await items.titles(list), faces = await facesOf([...list.flatMap(i => [i.who, i.by]), ...[...heads.values()].flat()]);
-    return list.map(i => { const s = items.said(i, k, h); if (!s) return null; const p = s.every ? null : items.on(i, k, h, b), was = p ? items.said(i, k, h, b.shut(p)) || s : s;
-      return { ...itemOf(i, { ...was, state: s.state }, titles, codes, x.code), refs: s.refs, who: i.who === me.id ? null : faces.get(i.who) || null, by: i.by === i.who ? null : faces.get(i.by) || null, with: heads.get(i.who).filter(id => id !== i.who).map(id => faces.get(id)).filter(Boolean), on: p ? { ...spanOf(p), hashtag: undefined, shut: b.shut(p) <= now() } : null, can: x.runs && s.state === 'waiting' && (i.who !== me.id || h.alone(me.id)) || undefined }; }).filter(Boolean);
+    const b = await bookOf(k, x), p$ = await spaces.now(), list = await items.read(k, x.id, whose(me, x)), h = await items.hands(x.id), heads = new Map([...new Set(list.map(i => i.who))].map(who => [who, spaces.heads(p$, x.id, who)])), codes = await items.codes(), titles = await items.titles(list), faces = await facesOf([...list.flatMap(i => [i.who, i.by]), ...[...heads.values()].flat()]);
+    return list.map(i => { const s = items.said(i, k, h); if (!s || !sees(me, k, x, i)) return null; const p = s.every ? null : items.on(i, k, h, b), was = p ? items.said(i, k, h, b.shut(p)) || s : s;
+      return { ...itemOf(i, { ...was, state: s.state }, titles, codes, x.code), refs: s.refs, who: i.who === me.id ? null : faces.get(i.who) || null, by: i.by === i.who ? null : faces.get(i.by) || null, with: heads.get(i.who).filter(id => id !== i.who).map(id => faces.get(id)).filter(Boolean), on: p ? { ...spanOf(p), hashtag: undefined, shut: b.shut(p) <= now() } : null, can: approvable(me, k, x, h, i, s) }; }).filter(Boolean);
   }
 
-  /** How many of what was logged for a payroll still wait: for a yes, or for the payroll that has them to be paid. Of one member (`who`), or of everybody */
-  async function waiting(k, x, who = 0) {
-    const [b, h, list] = await Promise.all([bookOf(k, x), items.hands(x.id), items.read(k, x.id, { of: who })]);
-    return list.filter(i => { const s = items.said(i, k, h), p = s && !s.every && s.state === 'approved' ? items.on(i, k, h, b) : null; return !!s && !s.every && (s.state === 'waiting' || (s.state === 'approved' && !(p && p.paid))); }).length;
+  /** How many of what was logged for a payroll, as far as this member sees it, still wait: for a yes, or for the payroll that has them to be paid */
+  async function waiting(me, k, x) {
+    const [b, h, list] = await Promise.all([bookOf(k, x), items.hands(x.id), items.read(k, x.id, whose(me, x))]);
+    return list.filter(i => { const s = items.said(i, k, h), p = s && !s.every && s.state === 'approved' ? items.on(i, k, h, b) : null; return !!s && !s.every && sees(me, k, x, i) && (s.state === 'waiting' || (s.state === 'approved' && !(p && p.paid))); }).length;
   }
 
   /* ---------- what is changed ---------- */
-  /** POST /api/payroll, by whoever runs the project:
+  /** POST /api/payroll, by whoever runs the project (`decide` of what was spent by whoever was given that as well, `make` and `paid` by whoever was given those):
         start   { space }                                       a payroll for it, from the period that is running
         end     { space, confirmed }                            no payroll any more
         skill   { space, freq, pay: '22, 7', anchor }           how often and by when, where no skill says it yet
@@ -182,7 +188,8 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
   async function act(site, me, body = {}) {
     if (!me) throw new Say(Sx('SaySignInFirst', "Sign in first"));
     const k = await ids(), what = String(body.do || ''); if (!ready(k)) throw notReady();
-    const p = await spaces.now(), t = spaces.find(p, body.space), how = await spaces.of(me); if (!t || !how.runs.has(t.id)) throw new Refuse(Sx('SayOnlyWhoRunsThisSpaceSeesItsPayroll', "Only who runs this {space} sees its {payroll}"));
+    const p = await spaces.now(), t = spaces.find(p, body.space), how = await spaces.of(me), lent = { decide: APPROVES, make: MAKES, paid: MAKES }[what];
+    if (!t || !(how.runs.has(t.id) || (lent && inside(me, lent, how, t.id)))) throw new Refuse(!t || !how.opens.has(t.id) ? Sx('SayOnlyWhoeverRunsThisSpaceAndMembersWhoWereGiv0kmd', "Only whoever runs this {space}, and {members} who were given it, see its {payroll}") : lent ? no(t.name) : Sx('SayOnlyWhoeverRunsTheSpaceDoesThis', "Only whoever runs the {space} does this"));
     // what a field says of a person for this project
     const removeAll = async (run, field, who) => { for (const l of await run(`SELECT l.id FROM mench.active_links l WHERE ${saysOf('l', '$1')} AND l.entity_out = $2 AND l.num = $3 ORDER BY l.id`, [field, who, t.id])) await mench.takeBack(run, site.id, me.id, N(l.id)); };
     const link = async (run, field, value, who) => mench.write(run, site.id, me.id, INCLUDE, { entity_in: field, entity_out: who, num: t.id, value });
@@ -227,7 +234,7 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
     if (what === 'make' || what === 'paid') {
       const period = b.on(isDay(body.start) ? body.start : b.today); if (period.start < b.on(b.first).start || period.start > b.today) throw new Say(Sx('SayChooseADayOfThePeriod', "Choose a day of the period"));
       const { hashtag } = await inLine(x.id, async () => sheets.write(site, me, k, x, period, (await compute(me, k, co, x, b, [period])).sheets.get(period.start))); if (what === 'make') return { ok: true, hashtag, already: !!period.hashtag };
-      const r = await tasks.setState(site, me, { task: hashtag, state: body.on === false ? 'Pending' : 'Finished' }); if (!r || !r.ok) throw new Say((r && r.error) || Sx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));      // (what it paid is finished by what follows: follows)
+      const r = await tasks.setState(site, me, { task: hashtag, state: body.on === false ? 'Pending' : 'Finished' }, true); if (!r || !r.ok) throw new Say((r && r.error) || Sx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again"));      // (what it paid is finished by what follows: follows)
       log('[payroll] member ' + me.id + ' marked the payroll of project ' + x.id + ' from ' + period.start + ' as ' + (body.on === false ? 'not paid' : 'paid')); return { ok: true, hashtag };
     }
     throw new Say(Sx('SayThatIsNotSomethingThisAppDoes', "That is not something this {app} does"));
@@ -289,10 +296,10 @@ module.exports = ({ q, pool, pub, spacesApp, portfolio, idsOf, OPEN, LIMITS, GRA
   async function staffIn(me, pids) { const list = pids.map(N); if (!list.length) return new Map(); const staff = await portfolio.teamUsers(me, 1500).catch(() => null); if (!staff) return null; const hand = await byHand(await ids(), list); return new Map(list.map(pid => [pid, staff.filter(t => onStaff(t, pid, hand)).map(t => t.id)])); }
   // Which of these spaces are paid by a payroll, their own or that of one above them: whoever is taken out of one may no longer be paid (apps/5734145.js says so first)
   const paying = async list => { const k = await ids(), held = await started(k), p = await spaces.now(); return new Set(list.map(N).filter(id => [id, ...spaces.above(p, id)].some(x => held.has(x)))); };
-  /** The number beside Payroll: the payrolls whose days are over and that are still to be paid. Of the projects a member runs, all of them; for anybody else, those that pay them something, as their intents say */
+  /** The number beside Payroll: the payrolls whose days are over and that are still to be paid. Of the projects whose payrolls a member makes, all of them; for anybody else, those that pay them something, as their intents say */
   async function open(me) {
     const k = me ? await ids() : null; if (!k || !ready(k)) return null; let n = 0; const theirs$ = [];
-    for (const x of await theirs(me, k)) { const b = await bookOf(k, x), left = b.all(b.first, b.today).filter(p => pending(p, b)); if (x.runs) n += left.length; else theirs$.push(...left.map(p => p.id).filter(Boolean)); }
+    for (const x of await theirs(me, k)) { const b = await bookOf(k, x), left = b.all(b.first, b.today).filter(p => pending(p, b)); if (x.makes) n += left.length; else theirs$.push(...left.map(p => p.id).filter(Boolean)); }
     return n + (theirs$.length ? (await mench.links(q, { intent_in: theirs$, entity_in: me.id, entity_out: mench.NONE, intent_out: mench.NONE }, 'DISTINCT l.intent_in')).length : 0);
   }
   const quiet = () => Promise.all([...line.values()].map(p => p.catch(() => {})));      // (for a test: all of it is written)

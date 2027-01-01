@@ -1,6 +1,7 @@
 'use strict';
 /* Send to a List: an intent goes out as an email, or as a text, to a space its writer runs or a list they made. From the
-   dropdown of an intent, for whoever wrote it. The rule of who may write to whom is the one a loop's email goes by (apps/7817864.reach.js, mayWrite).
+   dropdown of an intent, for whoever wrote it and was given the key action @MaySendToLists (rights.js); one on its way is
+   stopped by whoever sent it, given that or not. The rule of who may write to whom is the one a loop's email goes by (apps/7817864.reach.js, mayWrite).
 
    What goes to a space goes out from its own site, or from that of the nearest space above it that has one: its people hear from where they
    work, and its links lead there (siteFor). It ends with a link to the intent, except where the words give the address of the site itself and nothing
@@ -31,7 +32,7 @@
 const mench = require('../interactions');
 const Sx = require('../say');
 const together = require('../together');
-const { onList } = require('../listed');
+const { onList } = require('../listed'), { needs } = require('../rights');
 const { EMAIL, PHONE, INCLUDE: IN, REMOVAL, LISTED_INTENT: LISTED } = require('../ids');
 const N = Number, FIRST = Symbol('the first link of a change');
 // What its links say, each an entity: the way an intent goes, how a sending stands, and why somebody was not sent it
@@ -216,7 +217,7 @@ module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet
   let busy = null;
   const go = (most = 50000) => busy || (busy = (async () => { let n = 0; const until = now() + most; try { const on = (await mench.links(q, { entity_type: LISTED, entity_out: STAND.id('going') }, 'l.num')).map(r => N(r.num)); for (const o of on.length ? (await sendings({ id: on })).reverse() : []) { if (now() > until) break; await as('SendToList', () => stretch(o, until)); n++; } } finally { busy = null; } return n; })());
 
-  const act = async (site, me, body) => { const d = body.do; if (d === 'send') { const r = await send(site, me, body); if (r.ok) go().catch(e => log('[list] ' + String(e && e.message).slice(0, 160))); return r; }
+  const act = async (site, me, body) => { const d = body.do; if (d !== 'stop') needs(me, 'MaySendToLists'); if (d === 'send') { const r = await send(site, me, body); if (r.ok) go().catch(e => log('[list] ' + String(e && e.message).slice(0, 160))); return r; }
     return d === 'look' ? look(site, me, body) : d === 'first' ? first(site, me, body) : d === 'stop' || d === 'on' ? turn(me, body, d === 'on') : open(site, me, body.intent); };
   return { act, go, became, partsOf };
 };

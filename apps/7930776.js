@@ -28,7 +28,7 @@ function tally(stays, worth) {
 module.exports = ({ pub, portfolio, rates }) => {
   // every reservation ahead that this member may see the money of, and what each currency is worth: null while the reservations are still being read
   async function read(me, day, wait) {
-    const got = await portfolio.ahead(me, { day, wait }); if (!got || !got.any) return got && { any: false, none: got.none };
+    const got = await portfolio.ahead(me, { day, wait, action: 'MayReadEarnings' }); if (!got || !got.any) return got && { any: false, none: got.none };
     const stays = got.stays.map(({ total, owner, cleaning, taxes, ...s }) => ({ ...s, now: s.in <= got.today, total: cents(total), owner: cents(owner), cleaning: cents(cleaning), taxes: cents(taxes) }));
     return { any: true, today: got.today, stays, worth: await rates.of([...new Set(stays.map(s => s.cur))]) };
   }

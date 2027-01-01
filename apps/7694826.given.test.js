@@ -22,7 +22,7 @@ async function whole(url) {
     await connect('Shervin', 'ChatGPT'); await connect('Cy', 'Grok'); spaces.use({ q, idsOf: born.idsOf, admins: new Set(), members: async () => [U.Active], pulse: async () => '1' });
     const memory = require('../memory'), again = () => { if (memory.forget) memory.forget(); born.forget(); }, away = new Set();
     const ai = require('./3467924')({ pool, q, keys: async () => ring, pub: { Say, Refuse, types: async () => ({ kinds: [] }) }, LIMITS: [], OPEN: 'true', byWhom: async () => [U.MENCH, U.Shervin], apart: async me => ({ met: new Set(away.has(me.id) ? [U.Shervin] : []) }) });
-    const who = (h, more = {}) => ({ id: U[h], handle: h, name: h, ...more }), sh = who('Shervin', { admin: true }), [bo, cy, di] = ['Bo', 'Cy', 'Di'].map(h => who(h)), site = { id: U.MENCH };
+    const who = (h, more = {}) => ({ id: U[h], handle: h, name: h, ...more }), sh = who('Shervin', { admin: true }), [bo, cy, di] = ['Bo', 'Cy', 'Di'].map(h => who(h, { powers: ['mayaskgenie'] })), site = { id: U.MENCH };
     const agent = async (me, h) => (await ai.agents.usable(me)).find(a => a.handle === h), doer = async (me, h = 'Genie') => { const d = await ai.agentDoer(me, await agent(me, h), false); return d && [d.how, d.handle, d.by, d.h && d.h.key]; }, does = (me, body) => ai.agents.act(site, me, { agent: 'Genie', ...body }), refused = f => assert.rejects(f, e => !(e instanceof TypeError) && !!e.message);
 
     await test('until it is given one, an agent answers with an AI model of whoever asks, and nobody else\'s', async () => { assert.deepStrictEqual([await doer(sh), await doer(cy), await doer(bo)], [['default', 'ChatGPT', undefined, undefined], ['default', 'Grok', undefined, undefined], null]); });
@@ -35,6 +35,11 @@ async function whole(url) {
       const its = ['given', 'ChatGPT', 'Shervin', 'key-of-Shervin']; assert.deepStrictEqual([await doer(bo), await doer(cy)], [its, its]); assert.deepStrictEqual(await doer(sh), ['default', 'ChatGPT', undefined, undefined], 'whoever gave it asks with their own');
       for (const by of [{ viaKey: true }, { viaLoop: true }]) assert.strictEqual(await doer({ ...bo, ...by }), null, 'a key and a loop have none of it');
       assert.deepStrictEqual((await ai.agents.answering()).map(a => a.handle), ['Genie']); const page = await ai.agents.one(bo, U.Genie); assert.deepStrictEqual([page.lent, page.gives], [{ name: 'ChatGPT', by: 'Shervin', own: true, aday: 30 }, undefined]);
+    });
+    await test('whoever was not given that asks it at the cost of nobody else, a space they are in included, and is told so; with an AI model of their own it answers them', async () => {
+      const plain = p => ({ ...p, powers: [] }); assert.deepStrictEqual([await doer(plain(bo)), await doer(plain(cy))], [null, ['default', 'Grok', undefined, undefined]]); assert.match(await ai.agents.whyNot(plain(bo), U.Genie), /^Only members who were given that may ask @Genie\./); assert.strictEqual(await ai.agents.whyNot(bo, U.Genie), '');
+      for (const h of ['Workspaces', 'Crew']) await entity(h); await under('Workspaces', 'Crew'); await under('Crew', 'Bo'); await under('ChatGPTOfShervin', 'Crew'); spaces.use({ q, idsOf: born.idsOf, admins: new Set(), members: async () => [U.Active], pulse: async () => '2' }); again();
+      assert.deepStrictEqual([await doer(plain(bo)), (await doer(bo))[0]], [null, 'given'], 'an AI model that is shared with a space of theirs answers what names that space, and not as this agent'); await q('DELETE FROM mench.active_links WHERE entity_in = $1 AND entity_out = $2', [U.ChatGPTOfShervin, U.Crew]); again();
     });
     await test('an AI model somebody chose for it themselves goes first', async () => { await does(cy, { do: 'model', to: 'Grok' }); assert.deepStrictEqual((await doer(cy)).slice(0, 2), ['chosen', 'Grok']); await does(cy, { do: 'model', to: '' }); assert.strictEqual((await doer(cy))[0], 'given'); });
     await test('nobody is answered with the key of somebody they blocked, or who blocked them', async () => { assert.strictEqual((await doer(di))[0], 'given'); away.add(di.id); assert.strictEqual(await doer(di), null); away.clear(); });
