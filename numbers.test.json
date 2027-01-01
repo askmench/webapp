@@ -438,6 +438,8 @@
  "FoundByTheirLinks": 100,
  "LinesOfAQuestion": 8,
  "StaysAQuestionGoesThrough": 1500,
+ "LinksShownAsTheyWere": 1500,
+ "DaysOfChangeShown": 14,
  "FactsOnAPage": 50,
  "FactsLookedUpAtOnce": 25,
  "FieldsOfAListShown": 12,

@@ -63,7 +63,7 @@
     }
     if (does === 'massEditor') { sel.on = true; sel.kind = ''; sel.items.clear(); selBar(); return toast(Tx('SayPickRowsThenChooseWhatToDoWithThem3xz4', "Pick rows, then choose what to do with them")); }
     if (does === 'history') return go(appOn('history', c.link || c.intent || '@' + c.entity));
-    if (does === 'linkMap') return go(appOn('linkmap', c.intent || '@' + c.entity));
+    if (does === 'linkMap' || does === 'asItWas') return go(appOn(does.toLowerCase(), c.intent || '@' + c.entity));
     const entry = entryOf(c.k, does);
     try {
       if (does === 'propose' && c.entity) return await late('factProposeOpen', String(c.entity).replace(/^@/, ''), entry);      // (of an entity: a fact, a list or a picture it should have; apps/12518957.page.js)

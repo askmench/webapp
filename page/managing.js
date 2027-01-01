@@ -32,6 +32,7 @@
     : does === 'checkAnswer' ? !!c.intent && !!c.told && !!ME.aiApps && !ME.viaKey      // Check This Answer: on an answer an AI model wrote for this reader (the server asks again)
     : does === 'versions' ? !!c.intent && !!c.mine && !!c.edited && !ME.viaKey           // Versions: whoever wrote it, on an intent that was changed since
     : does === 'articleBegin' ? !!c.entity && !c.own && !c.human      // Its Article: about anything but a person (apps/44348.articles.js)
+    : does === 'asItWas' ? !ME.viaKey && (c.intent ? !!c.mine || given('MayReadHistory') : !!c.entity && (!!c.past || !!c.own || !!c.made || !!c.runs || given('MayReadHistory')))      // As It Was: whoever may change it, and of what everybody knows any member (the server says so on its page, and decides again; apps/12759919.js)
     : does === 'linkMap' ? !!(c.intent || c.entity)      // Link Map: whoever may open it sees around it what its page lists to them (apps/11716750.js)
     : does === 'askPage' ? (!!c.intent || (!!c.entity && !c.own)) && !ME.viaKey      // Ask This Page: of whatever somebody can open, answered by an AI model of theirs (apps/7723776.page.ask.js)
     : does === 'propose' ? !ME.viaKey && (c.intent ? !c.mine && !c.runs && !given('MayChangeIntents') : !!c.entity && !!c.page && !c.own && !c.runs && !c.made && !given('MayChangeEntities'))      // Propose a Change: whoever reads an intent or an entity and may not change it (the server asks again)
