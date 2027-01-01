@@ -95,10 +95,12 @@ const P = { hashtag: { name: 'hashtag', in: 'path', required: true, about: () =>
      reply    a reply by an administrator to one of the intents it leads to: { ...the intent, to: the hashtag it answers }
      entity   this app's own. links: how many it has; named: how many intents everyone may read name it
      scopes   the handle of the entity that lists what a key may do
+     want     what the guest wants whose message is answered in an example (WANTED)
      gone     a link that was taken back long ago, so that the request that takes one back changes nothing when it is copied
    No words of a member's are among them but an administrator's: an AI model reads these pages too, and nobody else puts words before it here.
    A new Mench may lack some of them: the example that needs one is then left out (shown). */
 const SHOWN = 'BuildOnMench';
+const WANTED = 'GetHeatOrHotWaterBack';      // what the guest of the example wants, found by the hashtag it was born with
 // what only the key's member could open is shown by a name made at random, as every intent kept to some has: none that is real could be opened
 const PRIVATE = 'S4f1c2a9b7e3d10', aTask = x => ({ hashtag: PRIVATE, url: x.where + '/' + PRIVATE, title: x.intent.title, status: 'Pending', given_to: [x.intent.author.handle], progress: { done: 0, of: x.intent.leads_to.length }, private: true });
 const ONE_TASK = { name: 'hashtag', in: 'path', required: true, about: () => Sx('SayTheHashtagOfATaskWithoutThe7bg6', "The {hashtag} of {a task}, without the #"), eg: PRIVATE };
@@ -214,6 +216,15 @@ const ENDPOINTS = [
       if (r.busy) throw new Fail(409, Sx('SayYourClockRunsOnAlreadySetThatOneToPendingFir3e2y', "Your clock runs on #{} already. Set that one to {Pending} first", r.busy.hashtag));
       if (!r.ok) throw new Fail(409, r.error);
       return { hashtag: r.hashtag, status: r.state, step: r.step ? { hashtag: tagOf(c.body.step), status: r.step } : undefined, done_with_it: r.closed, open_again: r.opened, interactions: num(r.interactions) }; } },
+  // what a guest wrote in an app of the member's own, read and answered by Genie AI with the skills of one of their spaces (apps/7704294.js, guest)
+  { key: 'APIGuestMessage', group: 'write', needs: 'write', method: 'POST', path: '/guests/messages',
+    params: [{ name: 'text', in: 'body', required: true, about: () => Sx('SayWhatTheGuestWrote', "What the {guest} wrote"), eg: () => Sx('SayHiTheShowerIsColdCouldSomebodyHaveALookToday067a', "Hi, the shower is cold. Could somebody have a look today?") },
+      { name: 'listing', in: 'body', about: () => Sx('SayTheHomeItIsAboutWhereMenchHoldsItItsHandleOr17n9', "The home it is about, where {Mench} holds it: its {handle}, or what the {listing} is called") }, { name: 'reservation', in: 'body', about: () => Sx('SayTheirReservationWhereMenchHoldsItItsHandleOr3vpn', "Their {reservation}, where {Mench} holds it: its {handle}, or its confirmation code") },
+      { name: 'home', in: 'body', about: () => Sx('SayWhatYourAppKnowsOfTheHomeAndItsGuestMayBeTol5117', "What your {app} knows of the home and its {guest} may be told, in plain text: its {rules}, its times, how things work there"), eg: () => Sx('SayCheckInFrom4PmTheBoilerIsInTheHallClosetARed75wj', "Check-in from 4 pm. The boiler is in the hall closet: a red light means it has to be reset.") }, { name: 'stay', in: 'body', about: () => Sx('SayWhatYourAppKnowsOfTheirStayAndTheyMayBeToldI3s3w', "What your {app} knows of their stay and they may be told, in plain text"), eg: () => Sx('SayAna4GuestsJanuary3To6Confirmed7pa8', "Ana, 4 {guests}, January 3 to 6, confirmed") },
+      { name: 'before', in: 'body', about: () => Sx('SayWhatWasSaidBeforeTheOldestFirstALineForEachM7vwz', "What was said before, the oldest first: a line for each {message}. A line of the {guest}'s begins with >"), eg: () => Sx('SayHiWeJustGotInLovelyPlace0ohe', "> Hi, we just got in. Lovely place!") }, { name: 'chat', in: 'body', about: () => Sx('SayTheChatOfAnEarlierAnswerToGoOnWithThatConver8svv', "The \"chat\" of an earlier answer, to go on with that {conversation}") }, { name: 'space', in: 'body', about: () => Sx('SayTheHandleOfTheSpaceWhoseSkillsAnswerLeftOutI8qn9', "The {handle} of the {space} whose {skills} answer. Left out, it is the first of yours") }],
+    answer: x => ({ asks: Sx('SayTheGuestHasNoHotWaterAndAsksForSomebodyToCom5eg5', "The {guest} has no hot water and asks for somebody to come today."), wants: { hashtag: x.want.hashtag, url: x.where + '/' + x.want.hashtag, title: x.want.title }, reply: Sx('SayImSorryAboutTheColdShowerPleaseLookAtTheBoil1bls', "I'm sorry about the cold shower. Please look at the boiler in the hall closet: if its light is red, press the button under it once. I am asking somebody to come by today as well, and will write to you with a time."), confidence: 86, tasks: [{ title: Sx('SayTheGuestHasNoHotWaterAndAsksForSomebodyToCom5eg5', "The {guest} has no hot water and asks for somebody to come today."), because: x.want.title }], chat: '4f1c2a9b7e3d', reading: x.where + '/' + PRIVATE }),
+    run: async c => { const r = got(await c.inner('POST', '/api/genieai/guest', c.body));
+      return { asks: r.asks, wants: r.want ? { hashtag: r.want.tag, url: c.where + '/' + r.want.tag, title: r.want.name } : null, reply: r.reply || null, confidence: num(r.confidence), by: r.skill ? { skill: r.skill.tag, url: c.where + '/' + r.skill.tag, title: r.skill.name } : undefined, facts: r.facts, note: r.note, tasks: r.tasks || [], chat: r.chat, reading: c.where + '/' + r.reading }; } },
   { key: 'APIFollow', group: 'write', needs: 'write', methods: ['PUT', 'DELETE'], path: '/entities/{handle}/follow',
     params: [P.handle], answer: x => ({ on: true, followers: x.entity.counts.followers + 1 }),
     run: c => press(c, 'follow', { entity: handleOf(c.params.handle) }, c.method === 'PUT', 'followers') },
@@ -397,4 +408,4 @@ function openapi(d) {
     components: { securitySchemes: { key: { type: 'http', scheme: 'bearer', description: Sx('SayAKeyAMemberMadeAt8ckw', "A key {a member} made at {}", where + d.page) } }, schemas: { Refusal: { type: 'object', properties: { error: { type: 'string' } }, required: ['error'] } } } };
 }
 
-module.exports = { BASE, ENDPOINTS, SCOPES, CASES, WORDS, NAMES, NEEDS, SHOWN, Fail, find, ordered, listing, curl, sourceOf, markdown, openapi };
+module.exports = { BASE, ENDPOINTS, SCOPES, CASES, WORDS, NAMES, NEEDS, SHOWN, WANTED, Fail, find, ordered, listing, curl, sourceOf, markdown, openapi };

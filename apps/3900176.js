@@ -739,7 +739,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     }
     for (const x of await ratingRows(st)) {      // (the latest stands first)
       const { b } = tiesOf(st, x), p = x.listing && propertyOf(st, x.listing); if (b && !rated.has(b.id)) rated.set(b.id, { of: x.value, tag: x.tag }); if (!p) continue;
-      const had = lacks.get(p.id) || { n: 0, of: new Map() }; lacks.set(p.id, had); if (had.n++ < COUNTS.told) for (const z of x.reasons) if (z.feel < 0 && K.byId.get(z.p)) had.of.set(z.p, (had.of.get(z.p) || 0) + 1);
+      const had = lacks.get(p.id) || { n: 0, of: new Map() }; lacks.set(p.id, had); if (had.n++ < COUNTS.told) for (const z of x.reasons) if (z.feel < 0 && (K.byId.get(z.p) || { key: RT.NO_REASON }).key !== RT.NO_REASON) had.of.set(z.p, (had.of.get(z.p) || 0) + 1);
     }
     const said = await fieldsOf(st, its.map(x => x.o.id), ['PlannedArrival', 'BalanceDue', 'FullyPaid']), pays = await direct(await channelKeys(st)), clock = v => { const m = /(\d{1,2}):(\d{2})/.exec(String(v || '')); return m ? m[1].padStart(2, '0') + ':' + m[2] : ''; };
     return { home, stays: its.map(({ o, a, z, now, l }) => { const b = bookingRow(st, o, on, under), f = said.get(o.id), who = guestIn(st, o), g = st.objs.get(who), p = propertyOf(st, l.id), miss = (p && lacks.get(p.id)) || { of: new Map() };

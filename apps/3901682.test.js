@@ -45,7 +45,7 @@ const refused = async (run, status) => { try { await run(); } catch (e) { assert
 const filled = e => e.path.replace(/\{hashtag\}/, 'Tag').replace(/\{handle\}/, 'Cora').replace(/\{list\}/, e.path.startsWith('/intents') ? 'Quoted' : 'Followers').replace(/\{id\}/, '77');
 const bodyOf = e => JSON.parse(JSON.stringify(Object.fromEntries(e.params.filter(p => p.in === 'body').map(p => [p.name, (typeof p.eg === 'function' ? p.eg(X) : p.eg) || 'x']))));
 // what the examples are made of (3901682.keys.js, apiExamples), from the stand-in for the site: `said` is filled by asking it
-const X = { where: 'https://mench.com', scopes: 'APIScopes', gone: '55', said: {} };
+const X = { where: 'https://mench.com', scopes: 'APIScopes', gone: '55', want: { hashtag: 'Tag', title: 'Get the heat back' }, said: {} };
 const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['APINumbers', '/numbers'], ['APITypes', '/types'], ['APIReadPost', '/intents/Tag'], ['APIPostTree', '/intents/Tag/tree'], ['APIPostList', '/intents/Tag/Quoted'], ['APIReadUser', '/entities/Cora'], ['APIUserList', '/entities/Cora/Followers']]) X.said[key] = await request('GET', path, { me: null }).run();
   Object.assign(X, { intent: { ...X.said.APIReadPost, links: 3, interactions: 2 }, reply: { ...X.said.APIReadPost, hashtag: 'Reply', title: 'A reply', url: 'https://mench.com/Reply', to: 'Next' }, entity: { ...X.said.APIReadUser, links: 5, named: 4 } }); };
 
@@ -93,7 +93,7 @@ const examples = async () => { for (const [key, path] of [['APIIndex', ''], ['AP
   });
 
   await test('writing asks the site at its own addresses, and nowhere else', async () => {
-    const MAY = [/^\/api\/intents$/, /^\/api\/act$/, /^\/api\/manage\/entity$/, /^\/api\/manage\/entity\/7$/, /^\/api\/manage\/link$/, /^\/api\/manage\/link\/77\/remove$/, /^\/api\/manage\/(intent|entity)\/9\/remove$/, /^\/api\/contextserver\/remember$/, /^\/api\/signin$/, /^\/api\/tasks\/state$/];
+    const MAY = [/^\/api\/intents$/, /^\/api\/act$/, /^\/api\/manage\/entity$/, /^\/api\/manage\/entity\/7$/, /^\/api\/manage\/link$/, /^\/api\/manage\/link\/77\/remove$/, /^\/api\/manage\/(intent|entity)\/9\/remove$/, /^\/api\/contextserver\/remember$/, /^\/api\/signin$/, /^\/api\/genieai\/guest$/, /^\/api\/tasks\/state$/];
     for (const e of api.ENDPOINTS.filter(x => x.needs === 'write' || x.needs === 'admin')) for (const m of e.methods || [e.method]) {
       const r = request(m, filled(e), { body: bodyOf(e), query: 'confirm=' + (e.key === 'APIRemoveUser' ? 'Cora' : 'Tag') });
       const out = await r.run(), wrote = r.calls.filter(c => c.method !== 'GET');

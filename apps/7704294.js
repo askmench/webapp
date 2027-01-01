@@ -59,7 +59,7 @@ const Wants = require('./7704294.wants');                      // what guests wa
 const Rules = require('./7704294.rules');                      // the rules that beat every skill
 
 const N = Number;
-const BORN = { app: 'GenieAI', asked: 'GenieAsked', intent: 'GenieIntent', skill: 'GenieSkillUsed', sure: 'GenieConfidence', auto: 'GenieAutoReply', aside: 'ConversationAside', feature: 'GenieGuestReplies', tells: 'GenieTells', good: 'GenieDraftWasGood', bad: 'GenieDraftWasNotGood', cost: 'AICostUSD', known: 'GenieAnsweredFromFacts', person: 'GenieWaitsForAPerson' }, LATER = ['tells', 'good', 'bad', 'cost', 'known', 'person'];      // (LATER: the app works on a Mench that does not hold these yet)
+const BORN = { app: 'GenieAI', asked: 'GenieAsked', intent: 'GenieIntent', skill: 'GenieSkillUsed', sure: 'GenieConfidence', auto: 'GenieAutoReply', aside: 'ConversationAside', feature: 'GenieGuestReplies', tells: 'GenieTells', good: 'GenieDraftWasGood', bad: 'GenieDraftWasNotGood', cost: 'AICostUSD', known: 'GenieAnsweredFromFacts', person: 'GenieWaitsForAPerson', wrong: 'NeedsCare' }, LATER = ['tells', 'good', 'bad', 'cost', 'known', 'person', 'wrong'];      // (LATER: the app works on a Mench that does not hold these yet)
 const { MENTION, INCLUDES_ANY: ONLY } = require('../ids');
 // what a link of Genie AI's says, each an entity (named.js): how a reading stands, where one belongs, and who is told a custom field and of what it is one
 const named = require('../named'), STANDS = named({ read: 'GenieWaitsForAPerson', sent: 'GenieAnswerSent', edited: 'GenieAnswerChanged', auto: 'GenieAnsweredItself', dismissed: 'GenieAnswerSetAside' }), WHERE = named({ chat: 'GenieChatTurn', thread: 'GenieGuestConversation', page: 'GenieGuestPage' });
@@ -446,6 +446,28 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
     return { ok: true, chat: key, turn: { tag: r.reading.tag, time: new Date(now()).toISOString(), by: r.reading.by, asked: text, intent: r.intent, want: r.want || undefined, skill: r.skill, known: r.known, confidence: r.confidence, reply: r.reply, note: r.note, person: r.reply ? r.person : '', law: r.law, facts: r.facts, rule: r.rule }, skills: r.skills };
   }
 
+  /* POST /api/genieai/guest: what a guest wrote in an app of somebody else's, asked through the API (apps/3901682.js) as whoever its key belongs to, with the AI model of theirs: { text, space, listing, reservation, home, stay, before, chat }. A home and a stay
+     Mench holds are found by their handle, by what the listing is called and by the confirmation code, and told as any guest's are; `home` and `stay` are what the app itself knows of them, in its own words, for those Mench does not hold. `before`: what
+     was said until now, a line each, and > before a line of the guest's. It gives what the guest wants, the answer, how sure it is, and the work it makes. Nothing is sent to anybody, and what was asked is kept as any reading is, for its member alone */
+  async function guest(site, me0, body = {}) {
+    if (!me0 || me0.viaLoop) throw new Say(Sx('SaySignInFirst', "Sign in first")); const me = await withHandle(me0), words = (v, most) => String(v ?? '').replace(/\r\n?/g, '\n').trim().slice(0, most), text = words(body.text, MOST.ask + 1), bare = v => String(v ?? '').replace(/^@/, '').trim().toLowerCase();
+    if (text.length < 2) throw new Say(Sx('SayWriteWhatTheGuestAsks', "Write what the {guest} asks")); if (text.length > MOST.ask) throw new Say(Sx('SayAMessageIsCharactersAtMost94g8', "{A message} is {} characters at most", MOST.ask.toLocaleString('en-US')));
+    const spaces = await skills.spacesOf(me), p = body.space ? spaces.find(x => x.handle.toLowerCase() === bare(body.space)) : spaces[0]; if (!p) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
+    if (!(await ai.featureBy(me, BORN.feature, true))) throw new Say(Sx('SayGenieAIAnswersWithYourOwnAIModelConnectOneFi1n1m', "{Genie AI} answers with your own {AI model}: connect one first. If you turned {Genie Guest Replies} off in {AI Settings}, turn it back on"));
+    const l = body.listing ? (p.listings || []).find(x => [x.h, x.t].some(v => bare(v) === bare(body.listing))) : null; if (body.listing && !l) throw new Say(Sx('SayChooseAListingGenieIsOnForIn0s24', "Choose {a listing} {Genie} is on for in {}", p.name));
+    const code = bare(body.reservation), found$ = code ? (/^s[0-9a-f]{14}$/.test(code) ? [{ h: 'S' + code.slice(1) }] : await portfolio.staysBy(me, { codes: [code], conns: p.conns })) : [], s = (found$ || [])[0]; if (code && found$ && !s) throw new Say(Sx('SayNoReservationThatIsNotOverHasTheCode42ea', "No {reservation} that is not over has the code {}", String(body.reservation).slice(0, 40)));
+    let facts = found$ === null ? null : l || s ? await portfolio.genieFacts(me, { listing: l ? l.h : '', reservation: s ? s.h : '', tells: await tellsFor(p) }) : { listing: null, stay: null }; if (facts === null) throw new Say(Sx('SayYourListingsAreStillBeingReadTryAgainInAMome5uq7', "Your {listings} are still being read. Try again in a moment")); if (s && !facts.stay) throw new Say(Sx('SayThatStayIsNotOneOfThisListings7hxg', "That stay is not one of this {listing}'s"));
+    // what the app says of them stands beside what Mench holds, and is told whatever the day: it decided what its guest may know
+    const said = (v, was) => { const own = words(v, MOST.facts); return !own ? was : { ...(was || { t: '', booked: true, phase: 'near' }), facts: [...((was || {}).facts || []), [Sx('SayAsTheAppThatAsksHasIt', "As the {app} that asks has it"), own]] }; }; facts = { ...facts, listing: said(body.home, facts.listing), stay: said(body.stay, facts.stay) };
+    const earlier = words(body.before, MOST.talk).split('\n').map(line => ({ way: /^\s*>/.test(line) ? 'in' : 'out', text: line.replace(/^\s*>\s*/, '').trim() })).filter(x => x.text).slice(-60);
+    const key = KEY.test(String(body.chat || '')) ? String(body.chat) : crypto.randomBytes(6).toString('hex'), kept = body.chat === key && !earlier.length ? [...(await readingsOf((await chatRows(me, key)).map(r => N(r.id)))).entries()].sort((a, b) => a[0] - b[0]).map(x => x[1]) : [];
+    const r = await reading(site, me, { p, facts, turns: [...earlier, ...kept.flatMap(k => [{ way: 'in', text: k.asked }, ...(k.reply ? [{ way: 'out', text: k.reply }] : [])])], asked: text, where: WHERE.say('chat', key), limits: [';@' + me.handle], own: true }); if (r.none) throw new Say(Sx('SayGenieAIDidNotAnswerLookAtTheAIModelItUsesInA4740', "{Genie AI} did not answer. Look at the {AI model} it uses in {AI Settings}"));
+    // the work it makes: what is wrong in their stay, and what only a person can settle
+    const U = await entities(), wrong = !!(r.want && U.wrong && (await mench.links(q, { entity_type: MENTION, entity_in: U.wrong, intent_in: r.want.id, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length), home = (facts.listing || {}).t || undefined;
+    return { ok: true, chat: key, reading: r.reading.tag, asks: r.intent || '', want: r.want ? { tag: r.want.tag, name: r.want.name } : null, reply: r.reply, confidence: r.confidence, skill: r.skill, facts: r.facts ? r.facts.map(f => f.name) : undefined, note: r.reply ? undefined : r.note || undefined,
+      tasks: [...(wrong ? [{ title: r.intent || r.want.name, because: r.want.name, home }] : []), ...(r.person ? [{ title: r.person, because: Sx('SayOnlyAPersonCanSettleIt', "Only a person can settle it"), home }] : [])] };
+  }
+
   /* ---------- a guest's message, as a connection writes it ---------- */
   // who may say where a reading stands: who reads the conversation's connection (apps/3541686.js writersOf)
   const writersOf = (me, p, source) => [...new Set([me.id, ...(source ? [N(source.creator)] : []), ...(p ? [...p.people, ...p.runners] : [])].filter(Boolean))];
@@ -623,6 +645,6 @@ module.exports = ({ q, pool, pub, pms, portfolio, skills, inbox, messaging, ai, 
   }
 
   const readBy = me => ai.featureBy(me, BORN.feature, true);      // whose AI model reads for a member, and whether they turned that on
-  return { page, stays, known, tells, act, ask, setAuto, setTell, tellsFor, autoOf, readBy, count, heard, consider, ofThread, lookBack, STANDS, waitingFor, withPages, withAdds, standing, stand, reading, readingsOf, entities, wants, place, factsFor, skillsFor };
+  return { page, stays, known, tells, act, ask, guest, setAuto, setTell, tellsFor, autoOf, readBy, count, heard, consider, ofThread, lookBack, STANDS, waitingFor, withPages, withAdds, standing, stand, reading, readingsOf, entities, wants, place, factsFor, skillsFor };
 };
 require('../numbers').live(module.exports, { BORN, STANDS, WHERE, TELLS, OF, MOST, SURE, get FRESH() { return WAITS.fresh; }, catalogue, factsText, askFor, readAnswer, settled, stoodOn, replyOf, sends });

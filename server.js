@@ -3290,6 +3290,7 @@ const DOORS = new Map(Object.entries({
     // (what an AI makes of a draft is a help while writing: where it could not be read, the draft goes on without it)
     'ai/read': (site, me, body) => ai.readDraft(site, me, body).catch(draftUnread), 'ai/things': (site, me, body) => ai.draftThings(site, me, body).catch(draftUnread),
     'ai/hashtag': (site, me, body) => ai.tagDraft(site, me, body).catch(e => { console.error('[ai] a hashtag for a draft: ' + quiet(e)); return { ok: true, none: 'answer' }; }),
+    'genieai/guest': (site, me, body) => genie.guest(site, me, body),      // what a guest wrote in an app of somebody else's, asked with a key (APIGuestMessage)
     'contextserver/remember': (site, me, body) => ctxServer.remember(site, me, body), signin: (site, me, body) => browserExt.asks.ask(me, body),      // (an AI model that works in its member's browser asks to sign in: apps/7722704.asks.js)
     // connections, and what comes in through them
     'pms/connect': (site, me, body, x) => pms.connect(site, me, { ...body, origin: cameAt(x.req) }), 'pms/signin': (site, me, body, x) => pms.signin(site, me, { ...body, origin: cameAt(x.req) }),      // (the address an app's maker sends the member back to is this site's own, never one the page names)
