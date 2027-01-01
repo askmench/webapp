@@ -143,7 +143,8 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 
 - One list holds what is open, grouped by when it is due, and one what is done. Every project has both of its own, and Unassigned shows what nobody has taken yet.
 - What nobody has taken in a project you are in stands in your own list too, under what you have to do. One press takes it, and from then on it is yours.
-- To add one, write its title, name who does it, say when it is due and choose its project. What you chose stays for the next task.
+- Tasks opens on yours, with what is done and your projects beside it. On a phone one button opens those.
+- To add one, press New task. A window opens for its title, its project, who does it and when it is due. What you chose stays for the next task.
 - A message becomes a task with one press on the list beside it, whether a guest wrote it or a member. Its words, the home and the booking are in the task already, and so is the project that looks after that home. The task leads back to the message, and the message opens its task.
 - Press a title, and the task opens: what it is, its checklist, its updates, the time on it, and everything that happened to it. A pen beside the title changes it, for whoever may.
 - In the list, the status and the day it is due are changed with one press, and so are its people and its project where you may change them. Tick several tasks, and you change them together.
@@ -1217,7 +1218,7 @@ A skill is an intent that references @Skills. Its first line says what it is for
 
 #### See and change the skills in play, on every page
 
-The first line over an app, and over each of its tabs, says how many skills, loops and goals are in play there, which are the ones that reference it, and how many agents work with it. The rules it decides by are skills too. Press the line to see them all.
+The first line over an app, and over each of its tabs, says how many skills, loops and goals are in play there, which are the ones that reference it, and how many agents work with it. The rules it decides by are skills too. Press the line to see them all. It shows to administrators, and to whoever they let see it in Superpowers. Everybody else sees the app alone.
 
 - Each says whose it is, a project of yours or everybody's, and which apps and connectors it names. Press one of those to see what else works with it.
 - Open one to read it, or press the pen to change it. What it says holds from then on.
@@ -2208,6 +2209,7 @@ Type your email or your mobile number, and a code of six digits comes to you. Th
 - Somebody new begins the same way, and then says their name. Their entity is made from that.
 - A code lasts ten minutes and opens once.
 - An email address and a phone number belong to one entity alone.
+- A site can choose the app that opens as you sign in, in its Website Settings. If you were on your way to a page, you go on there.
 - Sign Out ends every session of yours on that site, on every phone and computer, if you lost one.
 
 #StayInControlOfYourSignIns @login

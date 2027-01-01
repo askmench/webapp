@@ -16,7 +16,7 @@ A skill is an intent that references @Skills. Its first line says what it is for
 
 ## See and change the skills in play, on every page
 
-The first line over an app, and over each of its tabs, says how many skills, loops and goals are in play there, which are the ones that reference it, and how many agents work with it. The rules it decides by are skills too. Press the line to see them all.
+The first line over an app, and over each of its tabs, says how many skills, loops and goals are in play there, which are the ones that reference it, and how many agents work with it. The rules it decides by are skills too. Press the line to see them all. It shows to administrators, and to whoever they let see it in Superpowers. Everybody else sees the app alone.
 
 - Each says whose it is, a project of yours or everybody's, and which apps and connectors it names. Press one of those to see what else works with it.
 - Open one to read it, or press the pen to change it. What it says holds from then on.
