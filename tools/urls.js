@@ -65,6 +65,8 @@ const PARTS = { PST: ['12035', [1, 28, 34, 104, 115, 137, 146, 168, 194, 211, 21
 const PROGRAM = {
   TX: s => { const [c, n] = s.split(' '); return `https://tcss.legis.texas.gov/resources/${c}/htm/${c}.${n.split('.')[0]}.htm` },
   SD: s => `https://sdlegislature.gov/api/Statutes/${s}.html`,
+  /* Pennsylvania shows a section in a frame of its page: the frame is what a program reads */
+  PA: (s, page) => { const [t, n] = s.split(' § '); if (/P\.S\./.test(t)) return page; const [x, b = '0'] = n.split('.'); return `https://www.palegis.us/statutes/consolidated/view-statute?iFrame=true&txtType=HTM&ttl=${t}&div=00.&chpt=${pad(x.slice(0, -2), 3)}.&sctn=${pad(x.slice(-2), 3)}.&subsctn=${pad(b, 3)}.`; },
   /* the laws of New York as the Senate's Open Legislation hands them out, a PDF for each section */
   NY: s => 'https://legislation.nysenate.gov/pdf/laws/' + s.replace(' ', '').toUpperCase(),
   ON: (s, page) => page.replace('https://www.ontario.ca/laws/', 'https://www.ontario.ca/laws/api/v2/legislation/en/doc-search/'),
