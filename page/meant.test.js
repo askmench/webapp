@@ -15,7 +15,7 @@ function page(answer = () => ({ ok: true, names: [] })) {
   const press = d => on.click({ target: { closest: () => ({ dataset: d, closest: () => form, getAttribute: () => d.pressed || null }) }, preventDefault() {}, stopPropagation() {} });
   return { ...M, ta, box, asked, planned, press, tick: async () => { for (const f of timers.splice(0)) if (f) await f(); }, chips: () => [...box.html.matchAll(/data-mn="([^"]*)" data-h="([^"]*)"[^>]*aria-pressed="(true|false)"/g)].map(m => m[1] + ' ' + m[2] + (m[3] === 'true' ? ' on' : '')), says: () => box.html.replace(/<[^>]*>/g, '') };
 }
-const NAMES = [{ says: 'Airbnb', on: true, of: [{ h: 'Airbnb', t: 'Airbnb', c: 'x' }] }, { says: 'Paris', of: [{ h: 'Paris', t: 'Paris', a: 'Capital of France' }, { h: 'ParisTX', t: 'Paris', a: 'City in Texas' }] }, { says: 'Nadine', of: [{ h: 'Nadine', t: 'Nadine', tells: true }] }];
+const NAMES = [{ says: 'Airbnb', on: true, of: [{ h: 'Airbnb', t: 'Airbnb', cover: 'x' }] }, { says: 'Paris', of: [{ h: 'Paris', t: 'Paris', a: 'Capital of France' }, { h: 'ParisTX', t: 'Paris', a: 'City in Texas' }] }, { says: 'Nadine', of: [{ h: 'Nadine', t: 'Nadine', tells: true }] }];
 
 (async () => {
   await test('what is sure is ticked and written, and a question is written once it is answered', () => {

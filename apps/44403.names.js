@@ -102,9 +102,9 @@ module.exports = ({ q, pool, pub = {}, things, parts, people, languages, connect
   // the homes of a member where a text is kept to a project that has them: the one a home came in for, one under it or one above it
   async function homesOf(me, kept, p) {
     const near = (a, b) => a === b || spaces.above(p, a).includes(b) || spaces.above(p, b).includes(a), rows = kept.length ? await homes(me).catch(() => []) || [] : [];
-    return [...new Map(rows.filter(x => kept.every(k => (x.at || []).some(at => near(N(at), k)))).flatMap(x => x.all).map(y => [N(y.id), { id: N(y.id), h: y.h, t: y.t, c: '', used: true }])).values()];
+    return [...new Map(rows.filter(x => kept.every(k => (x.at || []).some(at => near(N(at), k)))).flatMap(x => x.all).map(y => [N(y.id), { id: N(y.id), h: y.h, t: y.t, cover: '', used: true }])).values()];
   }
-  /** The names in `text` for whoever writes it: [{ says, of: [{ h, t, c, a: its first line, tells }], on }]. `had`: the numbers of what the text references already; `kept`: those of the projects it is kept to */
+  /** The names in `text` for whoever writes it: [{ says, of: [{ h, t, cover, a: its first line, tells }], on }]. `had`: the numbers of what the text references already; `kept`: those of the projects it is kept to */
   async function found(me, text, had = [], kept = []) {
     if (!me || !me.id || me.viaKey || me.viaLoop) return []; const k = await at(); if (!k.list) return [];
     const how = usage(), share = w => how.get(w); if (!held.at) return []; const p = await spaces.now(), plain = stretches(text, share), names = [...new Map(plain.map(s => [same(s.name), s.name])).values()].slice(0, MAY.asked);
@@ -115,7 +115,7 @@ module.exports = ({ q, pool, pub = {}, things, parts, people, languages, connect
     const rank = await facts.rank(q, 'u'), more = new Map((await mench.entities(q, { id: ids, given: { me: N(me.id) } }, `u.id, ${rank} AS known, EXISTS (SELECT 1 FROM (SELECT x.entity_creator FROM mench.active_links x WHERE x.entity_in = u.id AND x.entity_type = ${MENTION} AND x.intent_in IS NOT NULL ORDER BY x.id DESC LIMIT 500) y WHERE y.entity_creator = :me) AS used`)).map(r => [N(r.id), { known: N(r.known) || 0, used: !!r.used }]));
     const mates = new Set([...p.byId.values()].filter(t => t.people.has(N(me.id))).flatMap(t => [...t.people.keys()]));
     const fits = u => { const m = more.get(u.id); if (!m || inner(u) || p.byId.has(u.id) || linked.has(u.id) || u.id === N(me.id)) return null;
-      const tells = human.has(u.id); if (tells ? !(mates.has(u.id) || m.used) : !(m.used || (lists.get(u.id) || []).some(l => under.has(l)))) return null; return { id: u.id, h: u.handle, t: u.name, c: u.cover, a: u.says, ...m, tells: tells || undefined }; };
+      const tells = human.has(u.id); if (tells ? !(mates.has(u.id) || m.used) : !(m.used || (lists.get(u.id) || []).some(l => under.has(l)))) return null; return { id: u.id, h: u.handle, t: u.name, cover: u.cover, a: u.says, ...m, tells: tells || undefined }; };
     // what it may be of the entities by that name, as the top of this file says: what goes by it today, as it is typed or by its handle; nothing else where the one with that very handle is left out; one word only of a kind that one word says; and a word like any other only where one has that very handle, and then the others by that name with it, since whoever writes may mean those
     const inner = u => tongues.has(u.id) || (part.has(u.id) && !(lists.get(u.id) || []).some(l => under.has(l))), long = u => { const l = (lists.get(u.id) || []).filter(x => under.has(x)); return l.length > 0 && l.every(x => two.has(x)); };
     const of = s => {
@@ -126,7 +126,7 @@ module.exports = ({ q, pool, pub = {}, things, parts, people, languages, connect
     const live = list.filter(s => of(s).length); if (!live.length) return []; const single = [...new Set(live.filter(s => s.n === 1 && s.how !== 2 && !of(s)[0].used).map(s => s.says.toLowerCase()))];
     const [first, meant, no] = await Promise.all([firstNames(single, k), before(me, live.map(s => s.says), ids), stay(me, k)]);
     return decide(live, { of, first: w => first.has(w.toLowerCase()), meant: w => { const id = meant.get(w.toLowerCase()); return (id && of({ name: w }).find(e => e.id === id)) || null; }, no: w => no.has(w.toLowerCase()) })
-      .slice(0, Math.max(0, Math.min(MAY.names, await room(me) - had.length))).map(x => ({ says: x.says, on: x.on || undefined, of: x.of.map(e => ({ h: e.h, t: e.t, c: e.c, a: e.a || undefined, tells: e.tells })) }));
+      .slice(0, Math.max(0, Math.min(MAY.names, await room(me) - had.length))).map(x => ({ says: x.says, on: x.on || undefined, of: x.of.map(e => ({ h: e.h, t: e.t, cover: e.cover, a: e.a || undefined, tells: e.tells })) }));
   }
   // which of these words somebody has for a first name: one of a few people or guests whose name begins with it
   async function firstNames(words, k) {

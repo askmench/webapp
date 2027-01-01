@@ -184,6 +184,8 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { WhatItShows: 'the line of the privacy policy that says it, which the owner reads first (apps/3904406.shows.js)' },
   /** @type {any[]} */ changes: [
+    // a new task in no space is kept to its writer and whoever it names (apps/3897375.js)
+    { intent: 'GiveWorkAndSeeItDone', was: 'One in no project is open until you shut the lock: then only you, administrators and the people it names can read it.', now: 'One in no {space} is kept to you and the people it names, and {administrators} can read it too. Open its lock, and everyone can.' },
     // a part that is said only where there is something to say is written with if and end (skills.js)
     { intent: 'LookUpWhatIsMissing', by: '', was: '[[about: What it says: {{about}}\n]]', now: '{{if about}}\nWhat it says: {{about}}\n{{end}}' },
     // Search finds things by their other names, and by what their links say (apps/7256.links.js, 5736774.facts.js)

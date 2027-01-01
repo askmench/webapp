@@ -57,15 +57,14 @@ test('what was chosen for a task stands for the next one, and so does what its w
   const e = box(); e.tk.data.agents = [{ handle: 'TurnoverHelper', name: 'Turnover Helper', agent: true }]; e.addKeep('Order soap\n+@TurnoverHelper'); assert.deepStrictEqual(e.tk.add.who.map(u => u.name), ['Turnover Helper'], 'an agent of theirs is given work as a person is');
   const c = box(); c.addKeep('Plain'); assert.strictEqual(c.addChose(), false, 'with nothing chosen the next one begins as bare as this one');
 });
-test('a task of a space is kept to that space until its lock is opened, and one in no space is open until its lock is shut', () => {
-  const a = box(), reads = (text = '') => a.taskAddPriv(text) ? 'kept' : 'open';
-  assert.deepStrictEqual([reads('Buy milk'), reads('Order soap\n@Garden'), reads('Ask @Garden for soap')], ['open', 'kept', 'kept']);
-  a.tk.add.space = 'Cleaners'; assert.strictEqual(reads('Buy milk'), 'kept', 'chosen under the box'); a.tk.add.space = null; a.tk.ws = 'Cleaners'; assert.strictEqual(reads('Buy milk'), 'kept', 'written in the list of the space');
-  a.tk.add.priv = false; assert.deepStrictEqual([reads('Buy milk'), a.addChose()], ['open', true]); a.tk.ws = ''; a.tk.add.priv = true; assert.strictEqual(reads('Buy milk'), 'kept');
-  assert.ok(/private: taskAddPriv\(text\) \}/.test(add));
+test('a new task is kept until its lock is opened: to its space, or to its writer and whoever it names', () => {
+  const a = box(), reads = () => a.taskAddPriv() ? 'kept' : 'open';
+  assert.strictEqual(reads(), 'kept', 'in no space'); a.tk.add.space = 'Cleaners'; assert.strictEqual(reads(), 'kept', 'chosen under the box'); a.tk.add.space = null; a.tk.ws = 'Cleaners'; assert.strictEqual(reads(), 'kept', 'written in the list of the space');
+  a.tk.add.priv = false; assert.deepStrictEqual([reads(), a.addChose()], ['open', true]); a.tk.ws = ''; a.tk.add.priv = true; assert.strictEqual(reads(), 'kept');
+  assert.ok(/private: taskAddPriv\(\) \}/.test(add));
 });
 test('the server keeps to the same rule for whoever adds a task without saying who may read it', () => {
-  const space = { handle: 'Garden' }; assert.deepStrictEqual([closes(undefined, space), closes(null, space), closes(false, space), closes(true, null), closes(undefined, null)], [true, true, false, true, false]);
+  assert.deepStrictEqual([closes(undefined, true), closes(null, true), closes(false, true), closes(true, false), closes(undefined, false)], [true, true, false, true, false], 'kept where nothing is said, but for a step and for what is brought in');
   const names = h => ['ana', 'garden'].includes(h), lines = ['Order soap', '', '@todo', '@Ana', '_@Bob', '@DueDate 2026-12-31', '@Garden'];
   assert.deepStrictEqual(closed(lines, names), ['Order soap', '', '@todo', ';@Ana', '_@Bob', '@DueDate 2026-12-31', ';@Garden'], 'a day is no reader, and who it is given to reads it by that');
   assert.deepStrictEqual([sealed(lines), sealed(closed(lines, names)), sealed(['Ask @Garden for soap', '@todo', '+@Ana'])], [false, true, false]);

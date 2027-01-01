@@ -68,9 +68,9 @@ function retitle(lines, title, { dates = [], todo = '' } = {}) {
   const first = lines[0] || '', r = refOf(first), stays = bareRef(first) || (!!r && dates.some(h => h && h.toLowerCase() === r.handle)), now = [title, ...(stays ? lines : lines.slice(1))];
   return !todo || handlesIn(now.join('\n')).has(todo.toLowerCase()) ? now : [...now, '@' + todo];
 }
-// Who reads a task that is written: what its writer chose, true to close it and false to leave it open to everyone; and where nothing was said, what is
-// to be done in a space (`home`) is for that space. Closed, each member and space it names on a line of its own (`names`) is one it is open to
-const SEALS = [';', ':'], closes = (chosen, home) => chosen === undefined || chosen === null ? !!home : !!chosen;
+// Who reads a task that is written: what its writer chose, true to close it and false to leave it open to everyone; and where nothing was said, it is closed,
+// where it is a task of its own (`own`) and neither a step of another one nor brought in. Closed, each member and space it names on a line of its own (`names`) is one it is open to
+const SEALS = [';', ':'], closes = (chosen, own) => chosen === undefined || chosen === null ? !!own : !!chosen;
 const sealed = lines => lines.some(l => { const r = refOf(l); return !!r && SEALS.includes(r.mark) && !r.rest; });
 const closed = (lines, names) => lines.map(l => { const r = refOf(l); return r && !r.mark && !r.rest && names(r.handle) ? ';' + l.trim() : l; });
 // What the title of an intent names, as it is kept: [['@', an entity's number], ['#', an intent's]]. The title is its first line that says anything
@@ -934,7 +934,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   //                   open to the same people, so a task written with its steps is a tree of tasks from the start
   //   private         true: every member and space on a line of its own is written ;@, which limits the task to them, and it is
   //                   kept to its space; one that is in no space and names nobody that way is its author's alone. false: everyone
-  //                   can read it. Left out: a task of a space is kept to that space, and one in none is open, as any intent is
+  //                   can read it. Left out: as true, but for a step, which is read by whoever reads the task it is under, and for what is brought in
   //   mine            true: given to its writer (the Me chip of the page), as a +@ line of its own
   //   under           the hashtag of a task this one is a step of: this task takes its space, its limits and the
   //                   people it is given to, and is added to it as a step. Its creator adds a step to it, and whoever
@@ -1002,7 +1002,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     }
     // who reads it (a step reads as the task it is under). One that names nobody it is open to is kept to its space, or is its author's
     // alone. (Their own ;@ line gives the task to nobody: it is given to the members it names with +@.)
-    if (closes(body.private, !parent && !body.importing && home)) {
+    if (closes(body.private, !parent && !body.importing)) {
       const asked = [...new Set(lines.map(refOf).filter(r => r && !r.mark && !r.rest).map(r => r.handle))];
       const members = new Set(asked.length ? (await mench.entities(q, { named: asked, if: MEMBER }, 'lower(u.handle) AS h')).map(r => r.h) : []);
       lines = closed(lines, h => members.has(h) || byHandle.has(h));

@@ -5,8 +5,8 @@
      grows with them), @ for the people on it and # for its steps. Under it stands what can be chosen instead of written:
      the space it goes in, the people it is given to, when it is due and who reads it.
 
-     Who reads it is the lock's to say: a task of a space is kept to that space until the lock is opened, and one in no space is open until it
-     is shut, as any intent is (priv: null until it was pressed).
+     Who reads it is the lock's to say: a task of a space is kept to that space until the lock is opened, and one in no space to its writer and whoever it
+     names (priv: null until it was pressed).
 
      What is chosen stands beside the words and not in them (tk.add), so it is as it was once the task is added, and the next one
      needs its title and nothing else. It belongs to the list it was chosen in: another list has choices of its own. Closed with no task
@@ -24,7 +24,7 @@
   // the space its list is of, and in the member's own list the one they are in, where they are in one alone
   const wsHere = () => { const w = tk.ws ? wsBy(tk.ws) : null, all = w ? [w] : tk.ws ? [] : wsMine(); return all.length === 1 && (all[0].member || all[0].follows) ? all[0] : null; };
   const addIn = text => addWs(text) || (tk.add.space === null ? wsHere() : wsBy(tk.add.space));           // the space the task being written will be in
-  const taskAddPriv = text => tk.add.priv === null ? !!addIn(text) : tk.add.priv;
+  const taskAddPriv = () => tk.add.priv !== false;
   // the shortest name of somebody that nobody beside them goes by too: the first, all of it, or their handle
   const shortName = (u, all) => [x => (x.name || x.handle).split(' ')[0], x => x.name || x.handle].map(f => [f(u), all.filter(x => f(x) === f(u)).length]).filter(([, k]) => k < 2).map(([s]) => s)[0] || '@' + u.handle;
   const taskNewBody = () => '<div class="ta"><textarea class="field tin" id="tadd" name="text" rows="2" maxlength="' + longest('CharactersInAMessage') + '" placeholder="' + Hx('SayWhatIsToBeDone', "What is to be done") + '" aria-label="' + Hx('SayANewTaskItsTitleOnTheFirstLineThenAnythingEl0lgn', "A new {task}: its title on the first line, then anything else about it. +@ gives it to someone, _@ makes them {an administrator} of it, # names {a step}") + '" aria-autocomplete="list" aria-controls="tsug" autocomplete="off"></textarea>'
@@ -46,7 +46,7 @@
     if (!row) return;
     tk.add.text = ta.value;
     ta.style.height = 'auto'; ta.style.height = Math.min(320, ta.scrollHeight + 2) + 'px';
-    const text = ta.value, named = addWs(text), ws = addIn(text), priv = taskAddPriv(text), list = wsMine(), due = addField(text, H('DueDate')) || tk.add.due;
+    const text = ta.value, named = addWs(text), ws = addIn(text), priv = taskAddPriv(), list = wsMine(), due = addField(text, H('DueDate')) || tk.add.due;
     // the people of its space, twelve of them, after whoever was chosen and is not among those; and the agents of its writer, who do what they are given (apps/3897375.agents.js)
     const same = u => x => x.handle.toLowerCase() === u.handle.toLowerCase(), near = [...(ws ? ws.members || [] : []).filter(u => u.handle !== ME.handle && !saysHandle(text, u.handle)).slice(0, 12), ...((tk.data && tk.data.agents) || []).filter(u => !saysHandle(text, u.handle))];
     const folk = [...tk.add.who.filter(u => !near.some(same(u)) && !saysHandle(text, u.handle)), ...near];
@@ -122,7 +122,7 @@
     taskSugClose(); ta.focus(); taskAddSync();
   }
   // (and the names in its words that have no @, page/meant.js: a home too, where the task is kept to a space that has it)
-  const taskMeant = ta => meantSoon(ta, () => { const w = addIn(ta.value); return { space: w && taskAddPriv(ta.value) ? w.handle : '' }; });
+  const taskMeant = ta => meantSoon(ta, () => { const w = addIn(ta.value); return { space: w && taskAddPriv() ? w.handle : '' }; });
   document.addEventListener('input', e => { if (e.target.id === 'tadd') { taskAddSync(); taskSugSoon(e.target); taskMeant(e.target); } });
   document.addEventListener('keyup', e => { if (e.target.id === 'tadd' && /^(Arrow(Left|Right)|Home|End)$/.test(e.key)) taskSugSoon(e.target); });
   document.addEventListener('mousedown', e => { const li = e.target.closest('#tsug [role=option]'); if (li) { e.preventDefault(); taskSugPick(Number(li.dataset.k)); } });
@@ -200,7 +200,7 @@
     if (tkb) { e.preventDefault(); return taskGive(tkb.dataset.ttake, 'take'); }
     if (lvb) { e.preventDefault(); return taskLeave(lvb.dataset.tleave); }
     const pv = e.target.closest('[data-tpriv]');
-    if (pv) { e.preventDefault(); return taskAddSet({ priv: !taskAddPriv(tk.add.text) }, '[data-tpriv]'); }
+    if (pv) { e.preventDefault(); return taskAddSet({ priv: !taskAddPriv() }, '[data-tpriv]'); }
     const nw = e.target.closest('[data-twsnew]');
     if (nw) return newSpace();
     const ed = e.target.closest('[data-tedit]');
@@ -222,7 +222,7 @@
     if (!text.trim()) { form.elements.text.focus(); return Tx('SayWriteWhatIsToBeDone', "Write what is to be done"); }
     taskSugClose(); taskPopClose();
     const mine = taskAddMine(text), ws = addIn(text), title = (text.split('\n').find(l => l.trim()) || '').trim(), body = { text: [text, ...meantLines(form.elements.text), ...chose.who.filter(u => !saysHandle(text, u.handle)).map(u => '+@' + u.handle)].join('\n'), mine: (mine && !givesMe(text)) || undefined,
-      due: chose.due || undefined, repeats: chose.repeats || undefined, space: at ? at.handle : '', private: taskAddPriv(text) };
+      due: chose.due || undefined, repeats: chose.repeats || undefined, space: at ? at.handle : '', private: taskAddPriv() };
     const said = [...text.matchAll(/(?:^|[^A-Za-z0-9_.])[+|_]@([A-Za-z0-9_]+)/g)].map(m => addPerson(m[1])).filter(Boolean), folk = [...new Map([...(mine ? [meNow()] : []), ...said, ...chose.who].map(u => [low(u.handle), u])).values()], none = !folk.length || undefined, leads = (ws && ws.runs) || undefined;
     addKeep(text); Object.assign(tk.add, { repeats: null, done: true }); $('dlg').close();
     taskWrite({ title, due: addField(text, H('DueDate')) || chose.due, start: addField(text, H('StartAfter')), repeats: body.repeats, space: ws ? { handle: ws.handle, name: ws.name, cover: ws.cover } : null, private: body.private || undefined, people: folk, forMe: mine || undefined, leads, on: mine || !!leads, unassigned: none, pick: none }, { to: '/api/tasks', body,

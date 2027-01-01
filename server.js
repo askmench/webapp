@@ -2728,6 +2728,11 @@ const unassign = require('./apps/7703989')({ q, pool, pub, pms, spacesApp, portf
    that first, through a door of its own that nobody else can reach, and opens its port after (openDoors): until then the server
    before it answers everybody. */
 const WARM = 25000, DOORS_BY = 45000;                          // the longest this may take, and when the port opens whatever happened
+// who had an app open since this time yesterday: each load of one is a link (View App, apps/3453406.js)
+async function openLately(app) {
+  const at = Number(await born.idOf(q, app)) || 0, [cut] = await mench.interactions(q, { if: `time > now() - interval '1 day'` }, 'id', 'time, id', 1);
+  return at && cut ? (await mench.links(q, { entity_type: ID.SEEN_APP, entity_in: at, entity_out: mench.SOME, if: 'l.id >= :cut', given: { cut: Number(cut.id) } }, 'DISTINCT l.entity_out AS id')).map(r => Number(r.id)) : [];
+}
 async function warmUp() {
   const lent = Promise.all([fontFiles.begin(), iconFiles.begin()]).then(([f, i]) => console.log('[fonts] the fonts are ' + (f ? 'here' : 'not here') + ', and the icons are ' + (i ? 'here' : 'not here'))); await Promise.race([lent, new Promise(r => setTimeout(r, 4000))]);      // (the first page has its fonts and its icons from here, where Google and Font Awesome answer by then)
   const inner = http.createServer(answer); await new Promise((done, fail) => { inner.once('error', fail); inner.listen(0, '127.0.0.1', done); });
@@ -2735,6 +2740,8 @@ async function warmUp() {
   const work = [
     ...admins.map(me => portfolio.warm(me, WARM).catch(e => console.error('[portfolio] not read ahead for member ' + me.id + ': ' + quiet(e)))),
     forms.look().catch(e => console.error('[forms] not read ahead: ' + quiet(e))),      // which intents the forms of the apps are: found among everything ever written, once
+    // the tasks of everybody who works with them: put together here, their list is there in a few thousandths of a second from then on (apps/3897375.js)
+    (async () => { for (const id of await openLately('tasks')) { const me = await wholeMember({ id }); if (me) await healthGet('/api/tasks', { me, port }); } })().catch(e => console.error('[tasks] not read ahead: ' + quiet(e))),
     (async () => {                                             // what every page asks for, one after the other: the page of each site, its code in both ways of compressing it, what it reads first, and at the end each app's code and styles, as nearly every browser takes them
       for (const s of await loadSites().catch(() => [])) await healthGet('/', { host: hostsOf(s)[0], port });
       for (const take of ['br', 'gzip']) for (const file of ['/app.js?v=' + pageparts.shared(), '/words.js?v=' + (await toldNow()).every.v, '/styles.css?v=' + sheet().v, '/icons.js?v=' + iconsV(), '/icons.css']) await healthGet(file, { port, take });

@@ -50,6 +50,7 @@ test('what the server does by itself in a member\'s name it reads as them: a loo
 test('the port opens once what everybody asks for is in memory, and in the end whatever happened', () => {
   assert.strictEqual((server.match(/\.listen\(/g) || []).length, 2, 'the door of its own, and the port'); assert.ok(/inner\.listen\(0, '127\.0\.0\.1'/.test(server), 'nobody else reaches the first one');
   assert.ok(/setTimeout\(openDoors, DOORS_BY\); start\(\)\.finally\(openDoors\);/.test(server)); assert.ok(server.indexOf('await warmUp()') > server.indexOf('state.whole = Date.now()'));
+  assert.ok(/for \(const id of await openLately\('tasks'\)\) \{ const me = await wholeMember\(\{ id \}\);/.test(server), 'whoever works with Tasks has their list read ahead, with the rights they have, by which it is kept');
 });
 test('no other name hides a function where that function is called (31 December 2026: for three minutes nothing could be written on the site)', () => {
   const acorn = require('acorn'), isFn = n => !!n && /^(Function|Arrow|Class)/.test(n.type), names = p => (!p ? [] : p.type === 'Identifier' ? [p.name] : p.type === 'ObjectPattern' ? p.properties.flatMap(x => names(x.value || x.argument)) : p.type === 'ArrayPattern' ? p.elements.flatMap(names) : names(p.left || p.argument));
