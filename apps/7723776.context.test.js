@@ -140,6 +140,26 @@ async function whole(url) {
       const out = await src$('Hosts', { me: { id: U.Stranger, handle: 'Stranger' }, them: all }); assert.ok(!tags(out).includes('Kept') && out.intents.every(x => !x.runs), 'nobody outside it is told that somebody runs it: it is information');
       assert.ok(!(await src$('Cy')).intents.length, 'an intent kept to a person only says who reads it');
     });
+    await test('of a project, what the projects under it hold is told too, to readers who open them: after its own, and before them where it shares words with the question', async () => {
+      await entity('Nightly', 'Night Crew'); await link(IN, { ui: U.Workspaces, uo: U.Nightly }); await link(IN, { ui: U.Cleaning, uo: U.Nightly, v: '@' + U.SubTeam }); await link(IN, { ui: U.Cleaning, uo: U.Cy, v: 'member' });
+      await intent('Sheets', 'Two sets of sheets for each bed', { to: ['Cleaning'] }); await intent('Lanterns', 'The lanterns stay lit until six\n@' + U.Nightly, { at: ['Nightly'], to: ['Nightly'] });
+      const got = await src$('Hosts'), own = tags(got).slice(0, -2); assert.deepStrictEqual(tags(got).slice(-2), ['Lanterns', 'Sheets'], tags(got).join()); assert.ok(own.includes('Kept') && own.includes('BoSays') && got.n === own.length + 2 && got.within === 2);
+      assert.strictEqual(got.intents.find(x => x.intent === 'Sheets').words, 'Two sets of sheets for each bed\n@Cleaning', 'it says of which project it is');
+      const few = await src$('Hosts', { asked: 'Until when do the lanterns of the night crew burn?', room: 420 }); assert.strictEqual(tags(few)[0], 'Lanterns', few.text); assert.strictEqual(tags(await src$('Hosts', { asked: 'What does Nightly do?', room: 420 }))[0], 'Lanterns', 'the name of its project counts as a word of it');
+      // who is only in a project below is told of that one and those under it; who opens none of them, and an answer everyone reads, of nothing in them
+      const cy = { me: { id: U.Cy, handle: 'Cy' }, them: { who: [U.Cy], limits: '', stop: 0, far: false } }; assert.deepStrictEqual([tags(await src$('Cleaning', cy)), (await src$('Hosts', cy)).within], [['Sheets', 'Lanterns'], 2], 'of the project above, what they open under it');
+      for (const o of [{ me: null, them: all }, { me: { id: U.Stranger, handle: 'Stranger' }, them: { who: [U.Stranger], limits: '', stop: 0, far: false } }, { them: { ...alone, who: [U.Shervin, U.Stranger] } }]) { const x = await src$('Hosts', o); assert.ok(x.within === 0 && !/sheets|lanterns/i.test(x.text), x.text); }
+      for (const t of ['Sheets', 'Lanterns']) { await q('DELETE FROM mench.active_links WHERE intent_in = $1', [P[t]]); await q('DELETE FROM mench.active_intents WHERE id = $1', [P[t]]); }
+    });
+    await test('a key to an AI model is a part of the site, and the project it serves is none', async () => {
+      await entity('PMSConnections', 'Connections'); await entity('TheKey', 'Our key'); await link(IN, { ui: U.PMSConnections, uo: U.TheKey }); await link(IN, { ui: U.Claude, uo: U.TheKey, v: 'sonnet' }); await link(IN, { ui: U.TheKey, uo: U.Hosts }); await entity('Sonnet'); await link(IN, { ui: U.Claude, uo: U.Sonnet }); await entity('SonnetMini'); await link(IN, { ui: U.Sonnet, uo: U.SonnetMini, v: 'x' });
+      born.forget(); require('../memory').forget(); assert.deepStrictEqual([...await c.parts([U.Claude, U.Sonnet, U.SonnetMini, U.TheKey, U.Hosts, U.Heron])].sort((a, b) => a - b), [U.Claude, U.Sonnet, U.SonnetMini, U.TheKey].sort((a, b) => a - b));
+      assert.ok((await c.of({ me, p: { id: 0 }, text: 'x', them: alone, drafted: [[AT, U.Hosts], [AT, U.TheKey]] })).entities.some(x => x.handle === 'Hosts' && x.intents > 1));
+    });
+    await test('a field that stands in one of the lists of what no model is told is left out of what an entity says', async () => {
+      await entity('SiteLook', 'How a site looks'); await entity('SiteIcon', 'Icon of the site'); await link(IN, { ui: U.SiteLook, uo: U.SiteIcon }); await link(IN, { ui: U.SiteIcon, uo: U.Hosts, v: 'house.png' }); assert.ok(/^Icon of the site: house\.png$/m.test((await src$('Hosts')).text));
+      await entity('FieldsNoAIIsTold'); await link(IN, { ui: U.FieldsNoAIIsTold, uo: U.SiteLook }); born.forget(); require('../memory').forget(); assert.ok(!/house\.png/.test((await src$('Hosts')).text)); assert.ok(/^Check-in: 4 pm$/m.test((await src$('Heron')).text));
+    });
     await test('an intent that is said not to be right: in its place where its writer says so, beside it where somebody else does', async () => {
       const h = await src$('Hosts'); assert.ok(tags(h).includes('NoRepairs') && !tags(h).includes('Repairs'), tags(h).join()); const g = await src$('Heron'), n = g.intents.find(x => x.intent === 'NotMended'); assert.ok(tags(g).includes('Roof') && n && n.against === 'Roof'); assert.ok(/#NotMended by @Stranger.*which says that #Roof is not right/.test(g.text), g.text);
     });

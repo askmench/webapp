@@ -66,10 +66,14 @@ module.exports = {
     { handle: 'BuildAppsForOthers', name: 'Build New {Apps} for Others', cover: 'far fa-hand-holding-heart', under: [['AIFeatures', 4, '90']], bio: 'Somebody who has connected no {AI model} connects {an app} nobody had connected before. Yours finds out how it is asked, on your key, for a few dollars at the most. What they typed is never shown to it.' },
     // which choice holds until somebody chooses another (entities.js, usual), and which app a site's own texts, email, files and payments go through (apps/3900164.siteuses.js)
     // a task that repeats (apps/3897375.repeats.js)
+    // what no AI model is told of an entity (apps/7723776.context.js)
+    { handle: 'FieldsNoAIIsTold', name: 'Fields No {AI Model} Is Told', cover: 'far fa-eye-slash', under: [['MENCHPlatform']], named: 'AIApps', bio: 'The lists whose fields {an AI model} is not told when {an intent} references {an entity}: how the website of {a space} looks, and what it is connected to. Place a list here, and its fields are left out of every answer. Take it away, and they are told again.' },
     { handle: 'PictureOfSomebodyErased', name: 'Somebody Erased', cover: 'far fa-user-slash', under: [['PicturesForNewThings', 21]], bio: 'What stands where somebody was erased.' },
 
   ],
   /** @type {any[][]} */ links: [
+    // the settings of a website are told to no AI model (apps/7723776.context.js)
+    ['FieldsNoAIIsTold', 'WebsiteSettings'], ['FieldsNoAIIsTold', 'WebsiteIntegrations'],
     // an open sheet asks what is new by itself, and is not read whole again with every pulse (apps/13790.live.js)
     ['AppsThatKeepThemselvesCurrent', 'sheet'],
   ],
@@ -91,6 +95,11 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: {},
   /** @type {any[]} */ changes: [
+    // what an AI model is told of a project: what the projects under it hold as well, and of one that holds a key what any other is told (apps/7723776.context.js)
+    { handle: 'ContextEnds', was: 'With the word any, a link with a value counts too.', now: 'With the word any, a link with a value counts too. {A connection} is the last step there is: what stands under a key is whom it serves, and no part of {Mench}.' },
+    { handle: 'ProjectContext', was: 'is told to the {AI models} of every {member} who asks about it, by the same limits that say who reads it.', now: 'is told to the {AI models} of every {member} who asks about it, by the same limits that say who reads it. What the {spaces} under it hold is told with it, as far as there is room.' },
+    { intent: 'ChooseWhatEachAIModelIsTold', was: 'Of {an entity} it is told the {intents} that reference it, not the ones that {entity} wrote.', now: 'Of {an entity} it is told the {intents} that reference it, not the ones that {entity} wrote. Of {a space} it is told those of the {spaces} under it too, as far as there is room.' },
+    { intent: 'SeeWhatAnAIModelIsTold', was: '- For an answer you asked for, it shows what that model was told', now: '- The context of {a space} holds what the {spaces} under it hold as well, for whoever opens them. Where there is not room for all of it, its own comes first, but for what shares words with the question.\n- For an answer you asked for, it shows what that model was told' },
     // what the privacy policy says of a question asked by the code of a home, in the words the owner read, and what the app says of it (apps/11542291.js)
     { intent: 'PrivacyWhatWeKeep', was: 'with the home and the stay it is about. The people of that company read it, to see to it. They can remove it, and so can we if you ask.', now: 'with the home and the stay it is about. The people of that company read it, to see to it. They can remove it, and so can we if you ask.\n- What you ask {Genie} through the code on the wall of a home: your question and the answer, with the home it is about. Your question goes to the maker of the {AI model} that company uses. The people of that company read both. They can remove them, and so can we if you ask.' },
     { intent: 'PrivacyPolicy', was: 'Last changed on December 31, 2026.', now: 'Last changed on January 1, 2027.' },

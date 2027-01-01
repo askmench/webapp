@@ -113,7 +113,7 @@ module.exports = ({ pool, q, pub, ai, context, guides = null, manage, under, rea
     const read = own || open || { intents: [], n: 0, tops: [] };
     if (guides && !machine) out.guides = await guides.of(u, member);      // its goals, rules, skills and loops (apps/7723776.guides.js)
     out.told = { machine, ...toldTo(open, own), room: tokensOf(room) }; out.at = open && open.text ? '/@' + u.handle + '.md' : '';
-    out.intents = await rowsOf(read, member); out.count = read.n; out.here = read.tops.length - (read.kept || 0);
+    out.intents = await rowsOf(read, member); out.count = read.n; out.within = read.within || undefined; out.here = read.tops.length - (read.kept || 0);
     if (every) out.every = { ...sized(every), intents: await rowsOf(every, member), count: every.n };      // what goes with every question of theirs
     if (can) out.can = can;
     return out;
