@@ -6,13 +6,15 @@
 "calendar",
 "multicalendar",
 "customfields",
-"businessmodel"
+"businessmodel",
+"workload"
 ],
 "AppsWithAWiderPage": [
 "messages"
 ],
 "AppsWithTabsBesideTheirName": [
-"messages"
+"messages",
+"tasks"
 ],
 "AppsThatAreASheet": [
 "sheet",

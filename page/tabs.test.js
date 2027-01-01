@@ -47,7 +47,7 @@ test('each tab is a choice of the menu of its app, by the handle of the app it w
 });
 test('Tasks has its list and its calendar in one row of tabs; Calendar stands alone at its own address, and a link to it keeps its reader where they are', () => {
   const row = address => { const p = at(address); return [...p.tabRow(p.view[0]).matchAll(/<a data-keep href="([^"]+)"( aria-current="page")? data-mkey="(\w+)"/g)].map(m => m[1] + (m[2] ? '*' : '') + ' ' + m[3]); }, to = (address, menu) => at(address, null, menu).urlOf('calendar');
-  assert.deepStrictEqual([row('/tasks/@Crew'), row('/tasks?tab=calendar'), row('/calendar')], [['/tasks* tasks', '/tasks?tab=calendar taskcalendar'], ['/tasks tasks', '/tasks?tab=calendar* taskcalendar'], []], 'the number of each is that of the member\'s tasks');
+  assert.deepStrictEqual([row('/tasks/@Crew'), row('/tasks?tab=calendar'), row('/calendar')], [['/tasks* tasks', '/tasks?tab=calendar taskcalendar', '/tasks?tab=workload workload'], ['/tasks tasks', '/tasks?tab=calendar* taskcalendar', '/tasks?tab=workload workload'], []], 'the number of each is that of the member\'s tasks');
   assert.deepStrictEqual([to('/tasks', ['calendar']), to('/calendar', ['tasks']), to('/people', []), to('/people', ['tasks']), to('/people', ['tasks', 'calendar'])], ['/tasks?tab=calendar', '/calendar', '/calendar', '/tasks?tab=calendar', '/calendar'], 'from another page, to the one the left menu has');
   assert.deepStrictEqual([at('/').TAB_OF.calendar, at('/').TAB_OF.tasks, row('/reports').length], [['tasks'], undefined, 5]);
 });

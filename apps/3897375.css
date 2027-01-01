@@ -440,3 +440,5 @@ dd .tterm b { font-weight: 600; }
 .trep { display: inline-grid; place-items: center; margin-left: 2px; color: var(--muted); } .trep :is(svg, i) { width: 11px; height: 11px; font-size: 11px; }
 .trepb { max-width: 100%; } .tmeta .u[data-topen] { margin-left: 8px; font-size: 13.5px; color: var(--muted); text-decoration: underline; }
 @keyframes tbeat { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
+.toff { color: var(--red); font-size: 12.5px; }
+td .toff, dd .toff { display: block; margin-top: 2px; }

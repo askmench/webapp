@@ -22,7 +22,7 @@ test('two tabs stand on the line of the name, and those of an app Mench lists fo
   const src = read('page/renderers.js'), from = src.indexOf('  const appHead = '), code = src.slice(from, src.indexOf('};', src.indexOf("return '<div class=\"head'", from)) + 2);
   const head = (n, sheet, beside) => new Function('APP_VIEWS', 'overOf', 'tabRow', 'SHEETS', 'BESIDE', 'tabsOf', 'pic', 'esc', 'W', code + ' return appHead("Tasks", "<i>more</i>", "<b>new</b>");')({ tasks: 'Tasks' }, () => '', () => n ? '<nav>tabs</nav>' : '', new Set(sheet ? ['tasks'] : []), new Set(beside ? ['tasks'] : []), () => Array(n), () => '', String, String);
   assert.strictEqual(head(2), '<div class="head few"><h1><span class="apn">Tasks</span><b>new</b></h1><nav>tabs</nav></div><div class="tabbar2"><i>more</i></div>'); assert.match(head(3), /^<div class="head"><h1>.*<\/h1><\/div><nav>tabs<\/nav>/); assert.match(head(2, true), /^<div class="head one">/); assert.strictEqual(head(0), '<div class="head"><h1><span class="apn">Tasks</span><i>more</i><b>new</b></h1></div>');
-  assert.strictEqual(head(3, false, true), head(2)); assert.match(head(3, true, true), /^<div class="head one">/, 'over a sheet they stand as over any sheet'); assert.deepStrictEqual(said.beside, ['messages']);
+  assert.strictEqual(head(3, false, true), head(2)); assert.match(head(3, true, true), /^<div class="head one">/, 'over a sheet they stand as over any sheet'); assert.deepStrictEqual(said.beside, ['messages', 'tasks']);
   for (const v of ['tasks', 'calendar']) assert.ok(said.full.includes(v), v + ' has columns, so it has all the width there is');
 });
 test('tabs that do not fit beside the name have a line of their own; three of them on a phone stand closer, and the first alone says its number', () => {

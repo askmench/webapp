@@ -83,6 +83,8 @@
     return x.in ? '<span><b>' + (x.guests === 1 ? Hx('Say1Guest8u8q', "1 {guest}") : x.guests ? Hx('SayGuests4wwl', "{} {guests}", n(x.guests)) : Hx('SayGuests', "{Guests}")) + '</b>, ' + Hx('SayFromTo4q98', "from {} to {}", day(x.in), day(x.out)) + '</span>'
       : '<span class="dim">' + Hx('SayNobodyIsBookedAfterThisYet2i83', "Nobody is booked after this yet.") + (x.sleeps ? ' ' + Hx('SayItSleeps8xvj', "It sleeps {}.", n(x.sleeps)) : '') + '</span>';
   }
+  // which of these people are off on the day it is due (apps/11662710.js)
+  const tAway = (t, people) => { const off = people.filter(u => (t.away || []).some(h => low(h) === low(u.handle))); return off.length ? '<small class="toff">' + Hx('SayOffThatDay5okf', "{}: off that day", esc(off.map(u => u.name || u.handle).join(', '))) + '</small>' : ''; };
   function taskTop(t) {
     const none = '<span class="dim">' + Hx('SayNone', "None") + '</span>', late = !taskClosed(t) && taskGroup(t) === 'past', when = v => whenBoth(v) || none, real = refsOf(t.known);
     // what it pays and how long it should take: changed by whoever may edit the task, as in the words of any intent (page/fieldvalues.js)
@@ -96,7 +98,8 @@
       ...(t.ahead ? [[Tx('SayNextGuests', "Next {guests}"), taskAhead(t.ahead)]] : []),
       ...(t.lead ? [[Tx('SayLead', "{Lead}"), '<a class="u" href="' + esc(appOn('people', '', { tab: low(H('Leads')), lead: t.hashtag })) + '">' + Hx('SayHowToReachThemAndHowTheyStand6dus', "How to reach them, and how they stand") + '</a>']] : []),
       [W('workspace'), t.set ? fieldCell(t, 'space', false, true) : t.space ? '<a href="' + esc(listHref(t.space.handle, '')) + '">' + wsIcon(t.space) + esc(t.space.name) + '</a>' : none],
-      [Tx('SayGivenTo', "Given to"), (t.give ? fieldCell(t, 'people', false, true) : folk) + (t.pick ? '<button type="button" class="btn small" data-ttake="' + esc(t.hashtag) + '">' + Hx('SayTakeIt', "Take it") + '</button>' : t.forMe ? '<button type="button" class="u tleave" data-tleave="' + esc(t.hashtag) + '">' + Hx('SayLeave', "Leave") + '</button>' : '')],
+      [Tx('SayGivenTo', "Given to"), (t.give ? fieldCell(t, 'people', false, true) : folk) + (t.pick ? '<button type="button" class="btn small" data-ttake="' + esc(t.hashtag) + '">' + Hx('SayTakeIt', "Take it") + '</button>' : t.forMe ? '<button type="button" class="u tleave" data-tleave="' + esc(t.hashtag) + '">' + Hx('SayLeave', "Leave") + '</button>' : '') + tAway(t, t.people)],
+      ...((t.instead || []).length ? [[W('InPlaceOf'), faces(t.instead)]] : []),      // (somebody is off that day, and whoever has it does it for them: apps/11662710.js)
       ...(t.admins ? [[Tx('SayAdministrators', "{Administrators}"), faces(t.admins)]] : []),      // whom it names with _@, who may change it and say who has it as its writer may
       ...(t.set || t.start ? [[W('StartAfter'), t.set ? fieldCell(t, 'start', false, true) : when(t.start)]] : []),
       [W('DueDate'), t.dates ? fieldCell(t, 'due', late, true) : t.due ? '<span class="twhen' + (late ? ' late' : '') + '">' + when(t.due) + '</span>' : none],
@@ -126,7 +129,7 @@
     return { text: kept.join('\n').replace(/\n{3,}/g, '\n\n').trim(), alone };
   }
   function taskWords(t) {
-    const said = new Set([H('todo'), H('DueDate'), H('StartAfter'), ...menuChoices('TaskRepeats').map(e => e.handle), H('YesOrNo'), t.space ? t.space.handle : '', ...(t.terms || []).map(x => x.handle), ...t.people.map(u => u.handle)].map(low)), w = plainWords(t.text, { said, steps: new Set((t.steps || []).map(s => low(s.hashtag))) });
+    const said = new Set([H('todo'), H('DueDate'), H('StartAfter'), ...menuChoices('TaskRepeats').map(e => e.handle), H('YesOrNo'), ...((t.instead || []).length ? [H('InPlaceOf'), ...t.instead.map(u => u.handle)] : []), t.space ? t.space.handle : '', ...(t.terms || []).map(x => x.handle), ...t.people.map(u => u.handle)].map(low)), w = plainWords(t.text, { said, steps: new Set((t.steps || []).map(s => low(s.hashtag))) });
     const body = rich(w.text, t.known, t.files, undefined, undefined, undefined, '', undefined, editsOf(t)), about = (t.about || []).filter(u => !u.listing && w.alone.has(low(u.handle))), html = w.text || body.media.length ? '<div class="text tdesc">' + body.html + mediaOf({ files: body.media }, body.media) + '</div>' : '';
     const from = t.from ? '<a class="pmschip" href="' + esc(t.from.chat ? chatHref(t.from.chat) : '/' + t.from.at) + '">' + pic('Messages', 'comment') + Hx('SayOpenTheMessage', "Open the {message}") + '</a>' : '', kin = (t.kin || []).map(x => '<a class="pmschip" href="' + esc(taskHref(x.h)) + '" data-topen="' + esc(x.h) + '">' + icon('list-check') + '<span>' + esc(x.title) + '</span></a>').join('');      // (the message it was made of, and the tasks it was made of or that were made of it, as a claim of a report: 3897375.said.js)
     return !html && !about.length && !from && !kin ? '' : '<section class="tsec tdescsec"><h3>' + Hx('SayDescription', "Description") + '</h3>' + html

@@ -40,4 +40,7 @@ test('a loop that fails is said once and left to its times; a look that fails is
 test('an import brings many at once: the work is done whole. And what was done is said by the look after', async () => {
   const { w, turn } = world(); await turn(); await turn(); for (let i = 0; i <= make.MOST; i++) w.interactions.push([101, 1000 + i]); await turn(101); await turn(); assert.strictEqual(w.runs[0][2], null); assert.match(await turn(), /ran #Cleanings for 301 changed: 1 created/);
 });
+test('what is about every one of them, as the days off of somebody are, has the work done for all there is', async () => {
+  const { w, turn } = world({ events: [{ id: 60, born: 'x', whole: true, works: [{ id: 70, born: 'cleanings' }] }] }); await turn(); await turn(); write(w, 101, 7); await turn(101); await turn(); assert.deepStrictEqual(w.runs, [['Cleanings', ['cleanings'], null]]); await turn(); assert.strictEqual(w.runs.length, 1, 'and once');
+});
 test('with nothing under it, nothing is started', async () => { const { w, turn } = world({ events: [] }); w.interactions = [[50, 2]]; await turn(); await turn(); assert.strictEqual(w.asked, 0); assert.deepStrictEqual(w.runs, []); });

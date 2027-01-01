@@ -12,8 +12,8 @@ module.exports = {
   // how a task comes again: a line of it names one of them, with a number after it (3897375.repeats.js)
   TaskRepeats: { week: 'RepeatsOnDaysOfTheWeek', month: 'RepeatsOnDaysOfTheMonth', after: 'RepeatsDaysAfterItIsDone' },
   TaskDueGroups: { _: 'names', past: 'TasksOverdue', today: 'TasksDueToday', tomorrow: 'TasksDueTomorrow', week: 'TasksDueThisWeek', next: 'TasksDueNextWeek', later: 'TasksDueLater', none: 'TasksNoDueDate' },
-  // the tabs of the app: the list of the tasks, which is the app itself, and the same tasks on their days (TAB_OF, page/start.js)
-  TasksTabs: { tasks: 'TasksTabsList', calendar: 'calendar' },
+  // the tabs of the app: the list of the tasks, which is the app itself, the same tasks on their days, and who has how much of them (TAB_OF, page/start.js)
+  TasksTabs: { tasks: 'TasksTabsList', calendar: 'calendar', workload: 'Workload' },
   // the tabs under the words of a task in its window (3897375.page.task.js)
   TaskWindowTabs: { steps: 'TaskChecklist', updates: 'TaskUpdates', time: 'TaskTime', history: 'TaskHistory' },
   // what can be reported from a task about a home, such as its cleaning: an app each, whose window opens over the task with that home already chosen

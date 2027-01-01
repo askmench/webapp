@@ -365,21 +365,22 @@ module.exports = ({ DEV, HOME, LEGEND, LIMITS, NAMED, READABLE, ai, asApp, beat,
   /* What starts a loop besides its times (apps/3904406.starts.js). HAPPENS: what can happen, by the handle its entity was born with, and the kind of thing it
      happens to, as Connectors brings them in. AT_ONCE: the works that can be done for a few of them at once; one gives back { found, trouble }, or nothing where
      there was nothing to do. Which of these works what happened starts is Mench's to say: those that stand under its entity */
-  const HAPPENS = { whenareservationchanges: 'Reservations' };
+  const HAPPENS = { whenareservationchanges: 'Reservations', whendaysoffchange: 'DaysOff' }, WHOLE = ['whendaysoffchange'];      // (WHOLE: what touches every one of these works, whose days off of somebody they are, and so has them done for all)
   const AT_ONCE = {
     checkoutcleaningsync: async (site, me, loop, ids) => { if (!(await can(me.id, 'MaySyncCleanings').catch(() => false))) return null;
       const r = await checkout.sync(site, me, { loop: loop.hashtag, only: ids && new Set(ids) }), did = checkout.did(r); return did ? { found: [did], trouble: r.notes.slice(0, 3) } : null; },
     ...Object.fromEntries(require('./7691979.follows').WORKS.map(work => [work, (site, me, loop, ids) => soon(site, me, loop, work, ids)]))      // what else follows a stay
   };
   const soon = async (site, me, loop, work, ids) => { if (!(await can(me.id, 'MaySyncCleanings').catch(() => false))) return null; const r = await followed(site, me, loop, work, ids); return r.found.length ? r : null; };
-  const happens = () => made('what starts a loop besides its times', async () => ((await entities.tree(q, 'Loops', 2)) || { kids: [] }).kids.filter(e => HAPPENS[e.born]).map(e => ({ ...e, works: (e.kids || []).filter(w => AT_ONCE[w.born]) })));
+  const happens = () => made('what starts a loop besides its times', async () => ((await entities.tree(q, 'Loops', 2)) || { kids: [] }).kids.filter(e => HAPPENS[e.born]).map(e => ({ ...e, whole: WHOLE.includes(e.born), works: (e.kids || []).filter(w => AT_ONCE[w.born]) })));
   const happenedIds = async () => [...new Set([...(await happens().catch(() => [])), ...(await canHappen().catch(() => new Map())).values()].map(e => Number(e.id)))];
   // what a loop that references these starts by, as a page names it
   const startsBy = (events, refs, named = []) => [...events.filter(e => e.works.some(w => refs.includes(Number(w.id)))), ...named].filter((e, i, all) => all.findIndex(x => Number(x.id) === Number(e.id)) === i).map(e => ({ handle: e.handle, name: e.name || e.handle, cover: e.cover || '' }));
   const starts = require('./3904406.starts')({ log: line => console.log(line), error: line => console.error(line), quiet: e => quiet(e), claims, ready: () => !!state.ready, stopping: () => !!stopping.at,
     eventsOf: () => happens(), loopsOf: () => loopLinks(), refsOf: intent => loopRefs(intent), pausedOf: intents => loopPaused(intents), tip: async () => Number((await mench.interactions(q, {}, 'max(id) AS id'))[0].id) || 0,
     // the things of its kind that an interaction written after one and up to another touched, or took a link from
-    changed: async (e, from, to) => (await q(`WITH n AS (SELECT c.entity_out, c.replaces FROM mench.interactions c WHERE c.id > $1 AND c.id <= $2) SELECT DISTINCT k.entity_out AS id
+    changed: async (e, from, to) => e.whole ? (await mench.interactions(q, { if: 'c.id > :from AND c.id <= :to AND (c.entity_in = :kind OR EXISTS (SELECT 1 FROM mench.interactions b WHERE b.id = c.replaces AND b.entity_in = :kind AND b.intent_in IS NOT NULL))', given: { from, to, kind: Number(await born.idOf(q, HAPPENS[e.born])) || 0 } }, 'DISTINCT coalesce(c.intent_in, (SELECT b.intent_in FROM mench.interactions b WHERE b.id = c.replaces)) AS id')).map(r => Number(r.id)).filter(Boolean)
+      : (await q(`WITH n AS (SELECT c.entity_out, c.replaces FROM mench.interactions c WHERE c.id > $1 AND c.id <= $2) SELECT DISTINCT k.entity_out AS id
       FROM (SELECT entity_out AS id FROM n WHERE entity_out IS NOT NULL UNION SELECT b.entity_out FROM n JOIN mench.interactions b ON b.id = n.replaces WHERE b.entity_out IS NOT NULL) x
         JOIN mench.active_links k ON k.entity_out = x.id AND k.entity_in = $3 AND k.entity_type = ${pub.INCLUDE} AND k.intent_in IS NULL AND k.intent_out IS NULL`, [from, to, await born.idOf(q, HAPPENS[e.born])])).map(r => Number(r.id)),
     // a server that starts looks from the loop's newest view, and a little before it: what was written while that run read is looked at again, and found done

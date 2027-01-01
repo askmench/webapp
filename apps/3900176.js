@@ -447,7 +447,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
     const listings = [];
     const parents = new Set(); for (const o of st.objs.values()) if (o.kind === 'Listings') { const p = parentOf(st, o); if (p) parents.add(p.id); }
     for (const o of st.objs.values()) { if (o.kind !== 'Listings') continue; const v = cleanOf(st, values, o); if (!v.template && !all) continue;
-      listings.push({ id: o.id, handle: o.handle, title: titleOf(o) || o.handle, nickname: o.f.Nickname || '', template: v.template, group: v.group, checkin: v.checkin, cleaner: v.cleaner, look: v.look, lookers: v.lookers, looker: v.looker, looks: v.looks, minutes: v.minutes, from: v.from, multi: parents.has(o.id) }); }
+      listings.push({ id: o.id, handle: o.handle, title: titleOf(o) || o.handle, nickname: o.f.Nickname || '', city: o.f.City || (parentOf(st, o) || { f: {} }).f.City || '', template: v.template, group: v.group, checkin: v.checkin, cleaner: v.cleaner, look: v.look, lookers: v.lookers, looker: v.looker, looks: v.looks, minutes: v.minutes, from: v.from, multi: parents.has(o.id) }); }
     const on = new Set(listings.map(l => l.id)), first = (() => { const d = new Date(from + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
     const stays = [], asked = new Set(also.map(N));
     for (const id of asked) if (st.lost.has(id)) stays.push({ id, handle: st.handles.get(id) || '', listing: 0, guest: 0, guestName: '', in: '', out: '', taken: false, gone: true, code: '' });

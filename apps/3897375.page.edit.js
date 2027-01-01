@@ -164,10 +164,10 @@
       const self = ME && !has.has(ME.handle.toLowerCase()) && !p.found && (!inGroup || near.some(u => u.handle.toLowerCase() === ME.handle.toLowerCase())) ? [{ handle: ME.handle, name: ME.name || ME.handle, cover: ME.cover || '' }] : [];
       const offered = [...self, ...(p.found || near).filter(u => !has.has(u.handle.toLowerCase()) && !self.some(s => s.handle.toLowerCase() === u.handle.toLowerCase()))].slice(0, p.found ? 8 : 200);
       const aids = t.edit && !p.found ? ((tk.data && tk.data.agents) || []).filter(u => !has.has(u.handle.toLowerCase())) : [];      // the agents of theirs: one that is given a task does it
-      p.el.querySelector('[data-tpbody]').innerHTML = (t.people.length ? '<p class="tpoph">' + Hx('SayGivenTo', "Given to") + '</p><ul class="tpl">' + t.people.map(u => '<li><span class="tpw">' + tpPerson(u) + '</span>'
+      p.el.querySelector('[data-tpbody]').innerHTML = (t.people.length ? '<p class="tpoph">' + Hx('SayGivenTo', "Given to") + '</p><ul class="tpl">' + t.people.map(u => '<li><span class="tpw">' + tpPerson(u) + tpOff(t, u) + '</span>'
           + '<button type="button" class="ins" data-tprm="' + esc(u.handle) + '" aria-label="' + Hx('SayTakeOffThisTask4lzv', "Take @{} off this {task}", esc(u.handle)) + '" title="' + Hx('SayTakeOffThisTask', "Take off this {task}") + '">' + x + '</button></li>').join('') + '</ul>'
           : '')
-        + (offered.length ? '<p class="tpoph">' + (p.found || !t.space ? Hx('SayAdd', "Add") : Hx('SayIn6ubu', "In {}", esc(t.space.name))) + '</p><ul class="tpl">' + offered.map(u => '<li><button type="button" class="tpw" data-tpadd="' + esc(u.handle) + '" aria-label="' + Hx('SayPutOnThisTask6r9k', "Put @{} on this {task}", esc(u.handle)) + '">' + tpPerson(u) + plus + '</button></li>').join('') + '</ul>'
+        + (offered.length ? '<p class="tpoph">' + (p.found || !t.space ? Hx('SayAdd', "Add") : Hx('SayIn6ubu', "In {}", esc(t.space.name))) + '</p><ul class="tpl">' + offered.map(u => '<li><button type="button" class="tpw" data-tpadd="' + esc(u.handle) + '" aria-label="' + Hx('SayPutOnThisTask6r9k', "Put @{} on this {task}", esc(u.handle)) + '">' + tpPerson(u) + tpOff(t, u) + plus + '</button></li>').join('') + '</ul>'
           : p.found && typed ? '<p class="hint">' + Hx('SayNobodyNewByThatName7zn1', "Nobody new by that name.") + '</p>' : '')
         + (aids.length ? '<p class="tpoph">' + esc(W('CustomAgents')) + '</p><ul class="tpl">' + aids.map(u => '<li><button type="button" class="tpw" data-tpadd="' + esc(u.handle) + '" aria-label="' + Hx('SayPutOnThisTask6r9k', "Put @{} on this {task}", esc(u.handle)) + '">' + tpPerson(u) + plus + '</button></li>').join('') + '</ul>' : '');
       return;
@@ -186,6 +186,7 @@
     p.dirty = false; clearTimeout(p.timer); p.saved = value; if (!p.tag) taskAddDue(value);
     if (close) taskPopClose(true); else taskPopDraw(); if (p.tag && value !== was) taskEdit({ task: p.tag, [p.what]: value });
   }
+  const tpOff = (t, u) => ((t.away || []).some(h => low(h) === low(u.handle)) ? '<small class="toff">' + Hx('SayOffThatDay7s93', "off that day") + '</small>' : '');      // (apps/11662710.js)
   // somebody who is offered, as they are drawn: whoever was found by name, the people of the space, whoever is on a task here, the reader
   const popWho = (h, found) => [...(found || []), ...(tk.cur && tk.cur.groupPeople || []), meNow()].find(isWho(h)) || addPerson(h) || { handle: h, name: h, cover: '' };
   function taskPopClick(e) {

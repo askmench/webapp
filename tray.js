@@ -45,25 +45,24 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
+    // Workload (apps/11662710.js): who is off and when, in whose place somebody has a task, what starts the loops anew, and what a day is full with
+    { handle: 'DaysOff', name: 'Days Off', cover: 'far fa-umbrella-beach', under: [['OnlyThisTeam', 30]], named: 'Workload', bio: 'On {an intent} about somebody: they do not work on the days it names, from the first to the last, or every week on the same day. They read it, and so do the people of the {space} it is kept to, and nobody else. A cleaning that is due on one of these days goes to the next person.' },
+    { handle: 'FirstDayOff', name: 'First Day Off', cover: 'far fa-umbrella-beach', under: [['DataDate']], named: 'Workload', bio: 'The first of the days somebody is off.' },
+    { handle: 'LastDayOff', name: 'Last Day Off', cover: 'far fa-umbrella-beach', under: [['DataDate']], named: 'Workload', bio: 'The last of the days somebody is off.' },
+    { handle: 'InPlaceOf', name: 'In Place Of', cover: 'far fa-people-arrows', under: [['TasksMenus', 70]], named: 'tasks', bio: 'On {a task}, with somebody beside it: whoever has the {task} does it in their place, since they are off that day. Once they are there after all, the {task} is theirs again.' },
+    { handle: 'WhenDaysOffChange', name: 'When Days Off Change', cover: 'far fa-umbrella-beach', under: [['Loops', 8], ['WhatAChangeSetsOff', 14]], named: 'Workload', bio: 'Somebody is off on other days than before. The works under it are done at once by every {loop} that does them, so that what is due on those days has somebody who is there.' },
+    { handle: 'HoursOfWorkADay', name: 'Hours of Work a Day', cover: 'far fa-business-time', under: [['MemberLimits', 93, '8']], bio: 'With how many hours of {tasks} a day of somebody is full. In {Workload} a day with more than that is red.' },
+    { handle: 'DaysOffAtOnce', name: 'Days Off at Once', cover: 'far fa-umbrella-beach', under: [['MemberLimits', 94, '366']], bio: 'How many days off in a row are said at once, at the most.' },
+    { handle: 'TimesOffOfAPerson', name: 'Times Off of a Person', cover: 'far fa-umbrella-beach', under: [['MemberLimits', 95, '60']], bio: 'How many times off somebody may have standing at once.' },
+    { handle: 'MaySeeWorkload', name: 'See who has how much to do', cover: 'far fa-bars-progress', under: [['OpenToMembers', 90]], named: 'Workload', bio: 'Their own line, and that of everybody in the {spaces} they run.' },
+    { handle: 'MayDoWorkload', name: 'Say when somebody is off', cover: 'far fa-umbrella-beach', under: [['OpenToMembers', 91]], named: 'Workload', bio: 'Themselves, or somebody in {a space} they run.' },
     // how the left menu did on an iPhone last night is a case of its own (tools/iphone.js)
     { handle: 'TestMenuOnAnIPhone', name: 'The {left menu} works on an iPhone', cover: 'far fa-mobile-screen', under: [['TestOutside', 20]], bio: 'Every night the {left menu} is pressed through in Safari on an iPhone, as Apple draws it on a computer: the bar at the foot, the whole menu pulled up from it, and the window that changes it. What did not work stands here. A night on which that iPhone does not start says nothing, and fails once there were as many of them as @DaysWithoutAnIPhone says.' },
     // Day Plan (apps/11663436.page.js): what somebody has already goes to another only where that saves enough
     { handle: 'MinutesSavedBeforeAHomeMoves', name: 'Minutes Saved Before a Home Moves', cover: 'far fa-right-left', under: [['HospitalityLimits', 184, '25']], bio: 'About how many minutes it has to save before Day Plan gives a home that somebody has already to another person, where it is asked to move those as well.' },
     // what a channel asks of a home, and what to press for it (apps/5709957.how.js)
     { handle: 'HowAHomeGetsThere', name: 'How a Home Gets There', cover: 'far fa-signs-post', bio: '{An intent} that references this and {a channel} says how a home gets on that {channel}: what it asks for, and what to press. {Channels} leads to it from what is missing there, or not live.' },
-    // who has how much to do: an app that is being built (its files are named by the number it gets here)
-    { handle: 'Workload', name: 'Workload', cover: 'far fa-bars-progress', bio: 'Who has how much to do. One line for each person says what is late, what is open and what is planned on each day of the week, and which days they are off. A cleaning that is due on a day off goes to the next person.' },
     // what a guest broke is claimed from them (apps/7691979.follows.js)
-    { handle: 'DamageClaims', name: 'Damage Claims', cover: 'far fa-hand-holding-dollar', under: [['WorkThatFollowsAStay', 3], ['WhenAReservationChanges', 4]], bio: 'What {a guest} broke is claimed from them while the site they booked on still takes it. A report says that one did by an answer that references this, and the {task} that claims it says which {guest}, until when, and what to send.' },
-    { handle: 'DaysToClaimDamage', name: 'Days to Claim Damage', cover: 'far fa-hand-holding-dollar', under: [['HospitalityLimits', 86, '10']], bio: 'How many days after {a guest} left a claim of what they broke is due. {Airbnb}, {Booking.com} and {Vrbo} take one for 14 days, and the {guest} is asked first, so it is due sooner.' },
-    // what follows a stay besides the cleaning of its checkout (apps/7691979.follows.js)
-    { handle: 'WorkThatFollowsAStay', name: 'Work That Follows a Stay', cover: 'far fa-list-check', under: [['TaskMapperMenus']], bio: 'What is to be done around a stay besides the cleaning of its checkout. {A loop} that references one of these keeps its {tasks} in step with the {reservations}: it makes them, moves them and cancels them, and asks no {AI model}. Each {task} references it too, which is how it is known.' },
-    { handle: 'InspectionTasks', name: 'Inspections', cover: 'far fa-clipboard-check', under: [['WorkThatFollowsAStay', 1], ['WhenAReservationChanges', 2]], bio: 'Somebody looks at each home once it was cleaned, before the next {guest} is in. Who goes, and with which checklist, a {listing} says in its fields Inspection Task Group and Inspection Task Template, and otherwise the {loop}.' },
-    { handle: 'LongStayCleanings', name: 'Cleanings During Long Stays', cover: 'far fa-broom', under: [['WorkThatFollowsAStay', 2], ['WhenAReservationChanges', 3]], bio: 'A home is cleaned while its {guest} stays on, every two weeks or as often as the {loop} says, and not in the last week. It goes to whoever cleans after the checkout.' },
-    { handle: 'HourAnInspectionStarts', name: 'Hour an Inspection Starts', cover: 'far fa-clipboard-check', under: [['HospitalityLimits', 82, '13']], bio: 'When somebody may look at a home after its cleaning, as an hour of the day: 13 is 13:00. Where the {guest} leaves later than a cleaning starts, it is an hour after they left.' },
-    { handle: 'DaysAnInspectionMayWait', name: 'Days an Inspection May Wait', cover: 'far fa-clipboard-check', under: [['HospitalityLimits', 83, '1']], bio: 'How many days after a checkout its inspection is due, where no {guest} comes before. Where one does, it is due when they check in.' },
-    { handle: 'NightsBetweenCleaningsOfAStay', name: 'Nights Between Cleanings of a Stay', cover: 'far fa-broom', under: [['HospitalityLimits', 84, '14']], bio: 'How often a home is cleaned while its {guest} stays on, where the {loop} does not say another number.' },
-    { handle: 'NightsWithNoCleaningBeforeCheckout', name: 'Nights With No Cleaning Before Checkout', cover: 'far fa-broom', under: [['HospitalityLimits', 85, '7']], bio: 'How long before a {guest} leaves their home is cleaned no more while they stay. The cleaning after they left comes soon enough.' },
     // what a guest wrote in an app of somebody else's, answered by Genie AI through the API (apps/7704294.js, guest)
     // an AI model of whoever allows it builds new apps for members who have connected none (apps/3895805.js, apps/3900164.builds.js)
     { handle: 'BuildAppsForOthers', name: 'Build New {Apps} for Others', cover: 'far fa-hand-holding-heart', under: [['AIFeatures', 4, '90']], bio: 'Somebody who has connected no {AI model} connects {an app} nobody had connected before. Yours finds out how it is asked, on your key, for a few dollars at the most. What they typed is never shown to it.' },
@@ -113,6 +112,9 @@ module.exports = {
     { handle: 'AgentsOrderMostAsked', name: 'Most asked', cover: 'far fa-comments', under: [['AgentsOrder', 5]], bio: 'Those first that answered most in the last months.' },
   ],
   /** @type {any[][]} */ links: [
+    // Workload, a tab of Tasks beside its name, over the whole width; and the loops that give cleanings start when days off change
+    ['apps', 'Workload'], ['TasksTabs', 'Workload', 3], ['AppsWithTabsBesideTheirName', 'tasks'], ['AppsAsWideAsTheWindow', 'Workload', 5], ['TabsThatStandAlone', 'Workload'], ['AppsWithoutANumber', 'Workload'], ['AppsEveryDay', 'Workload', 6],
+    ['WhenDaysOffChange', 'CheckoutCleaningSync', 1], ['WhenDaysOffChange', 'InspectionTasks', 2], ['WhenDaysOffChange', 'LongStayCleanings', 3],
     ['SkillsThatWorkOnIt', 'WorksOn', 1], ['WhatIsAboutIt', 'IsAbout', 1], ['TasksItIsBehind', 'CauseOfATask', 1],
     // how the keys of services look (apps/3904955.access.js)
     ['KeyForms', 'OpenAI', 1, 'sk- 32'], ['KeyForms', 'Stripe', 2, 'sk_live_ 20, rk_live_ 20'], ['KeyForms', 'AWS', 3, 'AKIA 16'], ['KeyForms', 'Google', 4, 'AIza 35'], ['KeyForms', 'GitHub', 5, 'ghp_ 36, gho_ 36, ghs_ 36, github_pat_ 60'], ['KeyForms', 'Slack', 6, 'xoxb- 20, xoxp- 20, xapp- 20'], ['KeyForms', 'PrivateValues', 7, 'PRIVATE KEY----- 0'],
@@ -125,6 +127,7 @@ module.exports = {
   ],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ blocked: [
+    ['feed', 'DaysOff'],
     // the plus menu of New offers the marks there is a use for. What does no more than a plain name, and what a press writes by itself, is read as ever where it is typed, and not offered
     ['NewNoteToSource', 3484644], ['NewNoteToSource', 3464720], ['NewNoteToSource', 41949], ['NewNoteToSource', 26600], ['NewNoteToSource', 10573], ['NewNoteToSource', 26599],
     ['NewNoteToNote', 3464734], ['NewNoteToNote', 44162], ['NewNoteToNote', 32304], ['NewNoteToNote', 32247]
@@ -143,6 +146,9 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { HomeCodeAsksGenie: 'the owner reads what the privacy policy is to say of a question asked by the code of a home first (apps/11542291.md)', },
   /** @type {any[]} */ changes: [
+    // a cleaning on somebody's day off goes to the next person, and Workload shows who has how much to do (apps/11662710.js)
+    { intent: 'GiveEveryCheckoutItsCleaning', was: '- Whoever has a cleaning can ask an agent for the door code', now: '- Whoever is off that day does not get it. It goes to the next person: somebody else of the same {space}, or whoever cleans another home in that city, and of those the one with the least to do that day. The {task} says in whose place they have it, and they are told. Once the day off is taken back, it goes back.\n- Whoever has a cleaning can ask an agent for the door code' },
+    { intent: 'GiveWorkAndSeeItDone', was: '- A lead with a next step is {a task} as well, and stands here', now: '- {Workload}, beside List and {calendar}, has a line for each person: what is late, what is open, how much is due on each of the next seven days, and the days they are off.\n- A lead with a next step is {a task} as well, and stands here' },
     // a program reads a PDF as well (apps/9347229.check.js)
     { handle: 'LawPageNotOpened', was: 'turns programs away, is a file, or does not show them the section.', now: 'turns programs away, is a scan, or does not show them the section.' },
     // what a thing is about, as an encyclopedia calls it (apps/3904406.ties.js)
@@ -166,13 +172,8 @@ module.exports = {
     { intent: 'KeepEachAppAsItWasDecided', by: '', was: 'What holds for every page stands under #MakeEveryScreenBehaveTheSame.', now: 'What holds for every page is said elsewhere (https://mench.com/MakeEveryScreenBehaveTheSame).' },
     { handle: 'PMSLines', was: 'Kept on the connection as a private value, with the address its service calls and what each number answered at before, so that it can be given back.', now: 'What is switched on for a number is said of the number itself, each thing by itself, and so is where it answered before, so that it can be given back. On the {connection} stands the address its service calls, as {a private value}.' },
     // what a guest broke is claimed from them (apps/7691979.follows.js)
-    { intent: 'GiveEveryCheckoutItsCleaning', was: 'from then on they follow the reservations by themselves.', now: 'from then on they follow the {reservations} by themselves.\n- What {a guest} broke is claimed from them: where a report of Request Fix says that one did, Damage Claims makes {a task} that says who stayed there, until when to claim it, and what to send.' },
-    { intent: 'HaveWhatIsBrokenInAHomeFixed', was: 'and gets its day as soon as somebody is.', now: 'and gets its day as soon as somebody is.\n- Say whether {a guest} broke it. Where Damage Claims was begun in {Task Mapper}, {a task} to claim it from them is made too.' },
     // the day a connected browser was last used is kept as a key's is (apps/7722704.js)
     { handle: 'KeyLastUsed', was: 'The day each key a member made for the API, and each connection an agent signed in for, was last used.', now: 'The day each key {a member} made for the API, each connection an agent signed in for, and each browser {a member} connected was last used.' },
-    // Task Mapper also begins and shows what else follows a stay (apps/7691979.follows.js)
-    { intent: 'GiveEveryCheckoutItsCleaning', was: '- When a reservation is cancelled, its cleaning is cancelled too.', now: '- When {a reservation} is cancelled, its cleaning is cancelled too.\n- Inspections and cleanings during long stays work the same way. Each has a line over the calendar that says how many {tasks} it would make. Press Begin, say who goes, and from then on they follow the {reservations} by themselves.' },
-    { handle: ID.INTENT_FILTERS, was: 'These say when, as @' + ID.ENTITY_FILTERS + ' say who, and where', now: 'These say when, as those that name {an entity} say who, and where' },
     // people and agents in one conversation (apps/3541686.rooms.js)
     { intent: 'AnswerAsAnAgent', by: '', was: 'Where goals of @{{agent}} stand among what Mench holds of it,', now: '{{if room}}This is {a conversation} of several: {{room}} are in it beside @{{member}}, and everybody there reads your answer. Answer what is yours to answer, in as few words as do, and leave the rest to whoever it is for. What somebody else there said already you need not say again.{{end}}\n\nWhere {goals} of @{{agent}} stand among what {Mench} holds of it,' },
     // what others propose, who makes an agent together, and what came of it (apps/7775451.offers.js, apps/7694826.makers.js, apps/7694826.results.js)
@@ -254,6 +255,9 @@ module.exports = {
       words: 'What somebody changes stands on the screen the moment they press: on its line, in its window, and in every number that counts it. The server is told behind that, and nobody waits for its answer.\n\n- What the server refuses is put back as it was, with the reason. Words go back into the box they were written in.\n- Where the server was not reached, it is told again by itself. The server does each thing once, however often it arrives. Only what leaves for another service, such as an answer to a guest or a payment, is told once.\n- What is read from the server never takes back what was changed after the reading began.\n- A page waits only for what nobody can know before the server answers: whether a code is right, what a payment comes to, what {an AI model} says, what another service took. It says that it is waiting.\n\nOne shared part does it, `page/atonce.js`. `docs/site.md` says which of its ways is for what, under What is changed shows at once.\nShervin, 31 December 2026: "The UI should be instantly changed, and then it should try to sync the database in the background to that in a way that makes the interaction a lot more responsive and instantaneous."' },
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
+    // Workload (apps/11662710.js): what it does, for About
+    { key: 'SeeWhoHasTooMuchToDo', after: 'SeeWhatEachAppDoes', refs: ['Workload', 'tasks'], title: 'See who has too much to do, and say who is off',
+      words: "One line for each person in the {spaces} you run, so you see at once who has too much and who has room.\n\n- A line says how many {tasks} are late, how many are open, and how many hours are due in the next seven days.\n- Each day says how many {tasks} are due and how long they take. A bar shows how full the day is, and it turns red past the hours of a day, @HoursOfWorkADay.\n- Press a person for what stands behind their line, or a day for what is due then. Press {a task} to open it, and give it to somebody else there.\n- Say when somebody is off: from one day to another, or every week on the same day. Everybody says it for themselves, and whoever runs {a space} for its people. Only they and the people of that {space} read it.\n- A cleaning that is due on a day off goes to the next person by itself: somebody else of the same {space}, or whoever cleans another home in that city, whoever has the least to do that day. Take the day off back, and it returns.\n- Whoever runs no {space} sees their own line." },
     // how a home gets on Vrbo, for the window of what is missing there
     { key: 'PublishAHomeOnVrbo', after: 'SeeWhereEachListingIsLive', title: 'Publish a home on Vrbo from Guesty',
       words: `Whenever Channels says that a home is missing on Vrbo, or that it is not live there.
@@ -307,23 +311,6 @@ Guesty says more: https://help.guesty.com/hc/en-gb/articles/26412571726109-Publi
     { key: 'HomesWithALicenseThatHolds', by: '', title: 'Of 100 homes, how many have a {license} that holds today', words: '\n@@KeyResults 80 → 100 %' },
     { key: 'LicensesRenewedAMonthEarly', by: '', title: 'Of 100 {licenses}, how many are renewed a month before they end', words: '\n@@KeyResults 0 → 100 %' },
     { key: 'KeepALicenseForEveryHome', by: '', title: 'Keep a {license} that holds for every home', words: 'Where the law asks for one, a home without it can be taken off the booking sites, with every stay it has.', refs: ['Goals'], leads: ['HomesWithALicenseThatHolds', 'LicensesRenewedAMonthEarly', 'BeginARenewalInTime'] },
-    // what a guest broke: what the form of a report asks, and what a claim is made of where its loop names nothing else (apps/7691979.follows.js)
-    { key: 'DidAGuestBreakIt', by: '', after: 'FixRequestForm', title: 'Did {a guest} break it?', words: 'Then it can be claimed from them.', refs: ['SingleChoice'], leads: ['AGuestBrokeIt', 'NobodyKnowsWhoBrokeIt'] },
-    { key: 'AGuestBrokeIt', by: '', title: 'Yes, {a guest} broke it', words: '', refs: ['DamageClaims'] },
-    { key: 'NobodyKnowsWhoBrokeIt', by: '', title: 'No, or nobody knows', words: '' },
-    { key: 'ClaimTheDamage', by: '', title: 'Claim what {a guest} broke', words: '{Airbnb}, {Booking.com} and {Vrbo} take a claim for 14 days after the {guest} left. They ask the {guest} first, so send it early.', refs: ['todo'], leads: ['ShowTheDamage', 'SayWhatTheDamageCosts', 'SendTheClaim', 'SayWhatTheClaimBrought'] },
-    { key: 'ShowTheDamage', by: '', title: 'Photos of it, and of how it was before', words: 'The report has those of the damage, the {listing} those of before.' },
-    { key: 'SayWhatTheDamageCosts', by: '', title: 'What it costs', words: 'A receipt, an invoice or a quote for the repair, or the price of a new one.' },
-    { key: 'SendTheClaim', by: '', title: 'The claim, sent where they booked', words: '{Airbnb}: in its Resolution Center. {Booking.com} and {Vrbo}: from the page of the {reservation} there. Anywhere else: ask the {guest}.' },
-    { key: 'SayWhatTheClaimBrought', by: '', title: 'What was paid', words: 'Or that it was turned down, and why.' },
-    // the checklist of an inspection where a listing names none (apps/7691979.follows.js): the site's own, for whoever looks at a home to change
-    { key: 'InspectAHome', by: '', title: 'Inspect a home after its cleaning', words: 'Look at the home as the next {guest} will find it. Take a photo of whatever is not right, and report what is broken.', refs: ['todo'], leads: ['InspectTheBeds', 'InspectTheBathrooms', 'InspectTheKitchen', 'InspectTheFloors', 'TryWhatHasToWork', 'TryTheWayIn'] },
-    { key: 'InspectTheBeds', by: '', title: 'Beds', words: 'Made, with fresh linen, no hair and no stains. Spare linen is where it belongs.' },
-    { key: 'InspectTheBathrooms', by: '', title: 'Bathrooms', words: 'Dry and without hair. Towels, soap and toilet paper are there, and the drains run.' },
-    { key: 'InspectTheKitchen', by: '', title: 'Kitchen', words: 'Dishes clean and put away. Fridge, oven and bins are empty.' },
-    { key: 'InspectTheFloors', by: '', title: 'Floors, windows and corners', words: 'Nothing under the beds and the sofa. No smell, and no fingerprints on the glass.' },
-    { key: 'TryWhatHasToWork', by: '', title: 'Heat, lights, TV and Wi-Fi', words: 'Switch each of them on once.' },
-    { key: 'TryTheWayIn', by: '', title: 'The way in', words: 'Use the code or the key a {guest} is given, and leave it as they will find it.' },
     { key: 'BeginTheTasksOfAgents', by: '', after: 'WatchWhatMenchDoesByItself', title: 'Begin the {tasks} that {agents} were given', words: '{A task} that was given to {an agent} is begun by it once its day has come and everything under it is done. Most are begun the moment that happens. This looks for those that were not: one that was not to be started before today, and one the site was updated in the middle of.\n\n@@Loops 600\n@@JobTasksOfAgents\n@@tasks' },
   ]
 };

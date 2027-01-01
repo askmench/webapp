@@ -9,6 +9,7 @@
 //             kind that an interaction written since the last look touched. What came since the look before this one waits for the next, so that a
 //             booking its PMS tells of in several calls is taken whole.
 //   from      A server that starts looks from the loop's newest view on, so that what changed while no server ran is taken up.
+//   whole     What is not about one thing of its own, as the days off of somebody are about every cleaning of theirs (@WhenDaysOffChange), has these works done for all there is (`whole`).
 //   free      The work alone is done. The AI models of a loop are asked about it only where the loop references what happened itself (@WhenAReservationChanges, 3904406.happens.js); its connections wait for its
 //             times. And its times stay the net under it: what is missed here is found then.
 //   once      As every run: under the loop's own claim (apps/6172865.claims.js). Where it is running at that moment, what changed is looked at again after.
@@ -20,7 +21,7 @@ const Sx = require('../say');
 const { keyOf } = /** @type {any} */ (require('./3904406.loopclock'));
 const STARTS = require('../numbers')({ most: 'ChangesALoopFollowsOneByOne' });                                            // more things than this at once, as an import brings: the works are done whole, as at the loop's times
 
-/** eventsOf(): what can happen, each { id, born, works: [{ id, born }] }. tip(): the newest interaction. changed(event, from, to): the things of its kind touched after one interaction and up to
+/** eventsOf(): what can happen, each { id, born, whole, works: [{ id, born }] }. tip(): the newest interaction. changed(event, from, to): the things of its kind touched after one interaction and up to
     another. loopsOf(), refsOf(intent), pausedOf(intents): the loops, what each references, which are paused. sinceOf(loop): the interaction a server that starts looks from.
     run(loop, event, works, ids): does them for these things, or for all (null) → what it came to, or nothing; it throws { again: true } where what it needs is still being read
     @param {any} x */
@@ -43,7 +44,7 @@ module.exports = ({ log = () => {}, error = null, quiet = e => String((e && e.me
       for (const e of events) {
         const works = e.works.filter(w => refs.includes(w.id)), named = refs.includes(Number(e.id)), ids = works.length || named ? await what(e, since) : []; if (!ids.length) continue;      // named: it asks its AI models about it (3904406.happens.js)
         const key = keyOf(loop.intent); if (!(await claims.take(key))) { waits.set(loop.intent, since); continue; }
-        try { const did = await run(loop, e, works, ids.length > STARTS.most ? null : ids, named); if (did) { state.runs++; state.did.push(Sx('SayRanForChanged43kv', "ran #{} for {} changed: {}", loop.hashtag, ids.length, did)); } }
+        try { const did = await run(loop, e, works, e.whole || ids.length > STARTS.most ? null : ids, named); if (did) { state.runs++; state.did.push(Sx('SayRanForChanged43kv', "ran #{} for {} changed: {}", loop.hashtag, ids.length, did)); } }
         catch (x) { if (x && x.again) waits.set(loop.intent, since); else trouble('[loops] #' + loop.hashtag + ' was not run for what changed: ' + quiet(x)); }
         finally { await claims.free(key).catch(() => {}); }
       }
