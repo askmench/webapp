@@ -14,7 +14,7 @@ Everything about how your AI models work for you, in one place. One intent can s
 - How it answers: how long, how hard it thinks, how long it is waited for, and how far it follows what you reference.
 - Guardrails: words that never leave Mench, words a model is not shown, and what an answer is held back for.
 - Quiet hours, and which of your loops, keys and agents may ask a model at all.
-- AI Features are small things a model does by itself, such as proposing a hashtag. Each is off until you turn it on, and says what it costs.
+- AI Features are small things a model does by itself, such as proposing a hashtag. Each is off until you turn it on, and says what it costs. One of them builds new apps for members who have no AI model of their own, on your key.
 - Under all this stands what your answers took and what they cost at list price, model by model, for the days you choose.
 
 - @AIConnectors the AI models you connected
@@ -63,7 +63,9 @@ An agent does one kind of work for whoever asks it: it answers your guests, plan
 - Adopt it with one press, for yourself or for a project you run. Nothing is copied: what its maker improves is yours the same day. Switch a part off, or put your own in its place. When the original of a part you changed gets better, you see both and keep one.
 - Each part says who wrote it and who improved it, and what an answer was told says whose skills it went by.
 - Its page says what it works with and what for: the apps, the connections, the skills, and the other agents it asks. Each is a link on Mench, so it can be followed from either side.
-- It looks things up at once. What it would change it proposes, and nothing happens before you press yes.
+- It looks things up at once. What it would change it proposes, and nothing happens before you press yes. Or say for each app how far it may go: it only looks, it drafts, it asks first, or it does it at once. What goes out through a connection, a payment, a deletion and a signature always ask you.
+- Press Find what disagrees, and an AI model of yours names the rules and skills of an agent that cannot both be kept, with the case in which they clash.
+- It is told what bears on your question in full, and the titles of the rest, which it opens where it needs them. So an answer costs less.
 - It keeps a notebook for you, so that it goes on where it stood. You can read it and rewrite it.
 - Tell it how you want something done from now on, and it proposes to learn it, for you alone.
 - Some can do their work again and again: start a loop on its page with one press, and what it finds comes in Messages.

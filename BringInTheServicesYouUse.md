@@ -9,7 +9,7 @@ What you connect stays yours: your account, your key, and your say in what Mench
 Connectors, in Marketplace, holds every service Mench can be connected to, by kind: booking systems, pricing, messages, email and calendars, payments, code and more. Open one to add a connection, an entity you give a name, and to see the ones you have.
 
 - For each kind of thing it holds, you say what Mench may do: nothing, read, or read and write. Connecting by itself changes nothing at the service.
-- Each of them can be connected. One that nobody connected before takes 10 to 15 minutes: an AI model of yours finds out how it is asked, on your own key, it is tried with what you pasted, and you are emailed once it is connected.
+- Each of them can be connected. One that nobody connected before takes 10 to 15 minutes: an AI model of yours finds out how it is asked, on your own key, it is tried with what you pasted, and you are emailed once it is connected. Where you have connected none, one of somebody who lets theirs do this for others is asked, at no cost to you.
 - One that is not there yet is added with the button Add: its name and its web address are enough. It can be connected once an administrator says yes.
 - A preview counts what is there, and you tick what is brought in.
 - From then on it stays in step. Some services tell Mench of a change the moment it happens, and the others are asked again and again. Open a connection to see when that was, what its last whole reading came to, and how often the service called today.

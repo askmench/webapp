@@ -155,6 +155,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - Whoever has a task does the work of it: they go through its checklist, set its status, say when it is due, and can step off it. What it says, what it pays, how long it should take, who reads it and who has it are changed by whoever wrote it, by whoever it names as its administrator with _@ before their name, and by whoever runs its project or a project above that one. Nobody else takes a task from somebody who has it.
 - When the last one who had a task steps off it, everyone in its project is told in Messages, and one press takes it. On a site with an agent that welcomes you, that agent tells them by email and on their phone too, and again when a task nobody took starts soon.
 - A task you write in a project is kept to that project, unless you open its lock for everyone. One in no project is open until you shut the lock: then only you, administrators and the people it names can read it.
+- Ask Until It Is Done, among the three dots of a task, begins a loop that asks whoever has it how far it is, as often as you choose. It stops by itself once the task is done.
 - Archive what you no longer want to see, and bring it back when you need it.
 - Connect Claude, ChatGPT or another agent to Mench, and it reads your tasks there and sets where each stands, as you.
 - A task can come again by itself: every Monday, on the first of the month, or 30 days after the last time. Choose it under the calendar of its due date. Once it is Finished, or Cancelled for this once, the next one is there, with the same words, people and steps, on its next day. Choose Never, and no more come.
@@ -348,6 +349,7 @@ A loop is an intent that references @Loops and says when to run: every hour, eve
 - When its time comes, the AI models it names answer it anew, the connections it names are brought up to date, and the other work it names is done.
 - Every run leaves a line: what it found or changed, that there was nothing new, or what went wrong.
 - Some loops do not wait for a time. When a reservation changes, the loop that keeps the cleanings in step does so within a minute.
+- A loop can end by itself. Have it lead to a goal or a task, and it stops once that is done: one that asks about a repair every morning asks until it is fixed. Say on its page what it may cost in all, and it stops there too. You are told when it ends, and why.
 - Turn on its notebook, and each run goes on from what the last one wrote down.
 - A loop can send its answer by email to the people it is limited to.
 - A loop reads what its writer may read and nothing more, with its writer's own keys and connections.
@@ -475,6 +477,7 @@ Goals holds what a project wants to reach and by when. Each goal has key results
 - A key result has a number it begins at and one it is to reach, up or down: from 35 to 60 direct bookings a month, from 12% cancellations to 5%. With no number, it is done or it is not.
 - Type the new number where the key result stands, and the goal moves with it. Every number that was ever said stays, with its day and who said it, and a small line shows how they went. The three dots of a key result change its words and its numbers, or leave it out.
 - A goal is a task as well: it stands in Tasks, has people and a day, and opens in the same window. Whoever has it, wrote it or runs its project says where it stands.
+- Press Have an AI model work on it, and a loop begins that looks after the goal as often as you choose, until it is reached.
 - Share one with everybody, and it stands in Marketplace for anybody to begin with. What they make of it is their own.
 - A goal can be of anything: an agent, a home, a city. Open the page of that, and press + beside Goals under Context. The agent then works toward it, and says how far it is.
 - An AI model that is asked about a project is told its goals, so what it advises fits what you want to reach. It is told them only where everybody who reads the answer is in that project.
@@ -513,7 +516,7 @@ Everything about how your AI models work for you, in one place. One intent can s
 - How it answers: how long, how hard it thinks, how long it is waited for, and how far it follows what you reference.
 - Guardrails: words that never leave Mench, words a model is not shown, and what an answer is held back for.
 - Quiet hours, and which of your loops, keys and agents may ask a model at all.
-- AI Features are small things a model does by itself, such as proposing a hashtag. Each is off until you turn it on, and says what it costs.
+- AI Features are small things a model does by itself, such as proposing a hashtag. Each is off until you turn it on, and says what it costs. One of them builds new apps for members who have no AI model of their own, on your key.
 - Under all this stands what your answers took and what they cost at list price, model by model, for the days you choose.
 
 - @AIConnectors the AI models you connected
@@ -562,7 +565,9 @@ An agent does one kind of work for whoever asks it: it answers your guests, plan
 - Adopt it with one press, for yourself or for a project you run. Nothing is copied: what its maker improves is yours the same day. Switch a part off, or put your own in its place. When the original of a part you changed gets better, you see both and keep one.
 - Each part says who wrote it and who improved it, and what an answer was told says whose skills it went by.
 - Its page says what it works with and what for: the apps, the connections, the skills, and the other agents it asks. Each is a link on Mench, so it can be followed from either side.
-- It looks things up at once. What it would change it proposes, and nothing happens before you press yes.
+- It looks things up at once. What it would change it proposes, and nothing happens before you press yes. Or say for each app how far it may go: it only looks, it drafts, it asks first, or it does it at once. What goes out through a connection, a payment, a deletion and a signature always ask you.
+- Press Find what disagrees, and an AI model of yours names the rules and skills of an agent that cannot both be kept, with the case in which they clash.
+- It is told what bears on your question in full, and the titles of the rest, which it opens where it needs them. So an answer costs less.
 - It keeps a notebook for you, so that it goes on where it stood. You can read it and rewrite it.
 - Tell it how you want something done from now on, and it proposes to learn it, for you alone.
 - Some can do their work again and again: start a loop on its page with one press, and what it finds comes in Messages.
@@ -1881,7 +1886,7 @@ What you connect stays yours: your account, your key, and your say in what Mench
 Connectors, in Marketplace, holds every service Mench can be connected to, by kind: booking systems, pricing, messages, email and calendars, payments, code and more. Open one to add a connection, an entity you give a name, and to see the ones you have.
 
 - For each kind of thing it holds, you say what Mench may do: nothing, read, or read and write. Connecting by itself changes nothing at the service.
-- Each of them can be connected. One that nobody connected before takes 10 to 15 minutes: an AI model of yours finds out how it is asked, on your own key, it is tried with what you pasted, and you are emailed once it is connected.
+- Each of them can be connected. One that nobody connected before takes 10 to 15 minutes: an AI model of yours finds out how it is asked, on your own key, it is tried with what you pasted, and you are emailed once it is connected. Where you have connected none, one of somebody who lets theirs do this for others is asked, at no cost to you.
 - One that is not there yet is added with the button Add: its name and its web address are enough. It can be connected once an administrator says yes.
 - A preview counts what is there, and you tick what is brought in.
 - From then on it stays in step. Some services tell Mench of a change the moment it happens, and the others are asked again and again. Open a connection to see when that was, what its last whole reading came to, and how often the service called today.

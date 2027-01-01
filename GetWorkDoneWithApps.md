@@ -22,6 +22,7 @@ A task is an intent that references @ToDo, so it can be read, answered and chang
 - Whoever has a task does the work of it: they go through its checklist, set its status, say when it is due, and can step off it. What it says, what it pays, how long it should take, who reads it and who has it are changed by whoever wrote it, by whoever it names as its administrator with _@ before their name, and by whoever runs its project or a project above that one. Nobody else takes a task from somebody who has it.
 - When the last one who had a task steps off it, everyone in its project is told in Messages, and one press takes it. On a site with an agent that welcomes you, that agent tells them by email and on their phone too, and again when a task nobody took starts soon.
 - A task you write in a project is kept to that project, unless you open its lock for everyone. One in no project is open until you shut the lock: then only you, administrators and the people it names can read it.
+- Ask Until It Is Done, among the three dots of a task, begins a loop that asks whoever has it how far it is, as often as you choose. It stops by itself once the task is done.
 - Archive what you no longer want to see, and bring it back when you need it.
 - Connect Claude, ChatGPT or another agent to Mench, and it reads your tasks there and sets where each stands, as you.
 - A task can come again by itself: every Monday, on the first of the month, or 30 days after the last time. Choose it under the calendar of its due date. Once it is Finished, or Cancelled for this once, the next one is there, with the same words, people and steps, on its next day. Choose Never, and no more come.
@@ -215,6 +216,7 @@ A loop is an intent that references @Loops and says when to run: every hour, eve
 - When its time comes, the AI models it names answer it anew, the connections it names are brought up to date, and the other work it names is done.
 - Every run leaves a line: what it found or changed, that there was nothing new, or what went wrong.
 - Some loops do not wait for a time. When a reservation changes, the loop that keeps the cleanings in step does so within a minute.
+- A loop can end by itself. Have it lead to a goal or a task, and it stops once that is done: one that asks about a repair every morning asks until it is fixed. Say on its page what it may cost in all, and it stops there too. You are told when it ends, and why.
 - Turn on its notebook, and each run goes on from what the last one wrote down.
 - A loop can send its answer by email to the people it is limited to.
 - A loop reads what its writer may read and nothing more, with its writer's own keys and connections.
@@ -342,6 +344,7 @@ Goals holds what a project wants to reach and by when. Each goal has key results
 - A key result has a number it begins at and one it is to reach, up or down: from 35 to 60 direct bookings a month, from 12% cancellations to 5%. With no number, it is done or it is not.
 - Type the new number where the key result stands, and the goal moves with it. Every number that was ever said stays, with its day and who said it, and a small line shows how they went. The three dots of a key result change its words and its numbers, or leave it out.
 - A goal is a task as well: it stands in Tasks, has people and a day, and opens in the same window. Whoever has it, wrote it or runs its project says where it stands.
+- Press Have an AI model work on it, and a loop begins that looks after the goal as often as you choose, until it is reached.
 - Share one with everybody, and it stands in Marketplace for anybody to begin with. What they make of it is their own.
 - A goal can be of anything: an agent, a home, a city. Open the page of that, and press + beside Goals under Context. The agent then works toward it, and says how far it is.
 - An AI model that is asked about a project is told its goals, so what it advises fits what you want to reach. It is told them only where everybody who reads the answer is in that project.

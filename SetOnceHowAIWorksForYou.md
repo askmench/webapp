@@ -8,7 +8,7 @@ Everything about how your AI models work for you, in one place. One intent can s
 - How it answers: how long, how hard it thinks, how long it is waited for, and how far it follows what you reference.
 - Guardrails: words that never leave Mench, words a model is not shown, and what an answer is held back for.
 - Quiet hours, and which of your loops, keys and agents may ask a model at all.
-- AI Features are small things a model does by itself, such as proposing a hashtag. Each is off until you turn it on, and says what it costs.
+- AI Features are small things a model does by itself, such as proposing a hashtag. Each is off until you turn it on, and says what it costs. One of them builds new apps for members who have no AI model of their own, on your key.
 - Under all this stands what your answers took and what they cost at list price, model by model, for the days you choose.
 
 - @AIConnectors the AI models you connected
