@@ -352,7 +352,7 @@ A loop is an intent that references @Loops and says when to run: every hour, eve
 - A loop can end by itself. Have it lead to a goal or a task, and it stops once that is done: one that asks about a repair every morning asks until it is fixed. Say on its page what it may cost in all, and it stops there too. You are told when it ends, and why.
 - Turn on its notebook, and each run goes on from what the last one wrote down.
 - A loop can send its answer by email to the people it is limited to.
-- A loop reads what its writer may read and nothing more, with its writer's own keys and connections.
+- A loop reads what its writer may read and nothing more, with its writer's own keys and connections. An agent it asks reads through the connections it works with, as when you ask it yourself, and changes nothing there.
 - Loops stand in Marketplace, under a tab of their own, each with how often it runs, when next, and whether its last run was done. What Mench does by itself stands there too, for whoever may run it.
 - An AI model may suggest a loop. With your yes it is yours, and runs on your own keys.
 - A loop opens on its own page. Edit it there, run it now, pause it, or look through its runs. A run cut off by a restart is made again.
@@ -760,7 +760,7 @@ Everyone your booking system knows, with a tab for each kind: the people who wor
 - Whoever is a landlord, a license holder, a homeowner or a guest of yours already is added in that tab: one by one, from a list, or with one press the ones your listings name. Tick the homes that are theirs, and each of those homes names them too.
 - Let them come to you, with three pages that need no account: Join Our Team, What Would My Home Earn? and Direct Guest List. Whoever runs a project turns them on under Pages, in Leads, and gives their address away. Whoever sends one stands first among your leads, and you are told at once. What each page asks is an intent for each question: say it in other words, leave one out, or add your own.
 - The stages of a lead are yours to change: place another under @LeadStages, such as a visit to the home, and put them in the order you work in.
-- Ask an agent in Leads to find them for you: cleaners, homes whose owner may need you, guests who may come. It answers with an AI model of yours, once or every week. Only you see whom it found, and one press brings in the ones you keep.
+- Ask an agent in Leads to find them for you: cleaners, homes whose owner may need you, guests who may come. It answers with an AI model of yours: once, every morning or every week. What it works through, such as your mailbox, it reads each time by itself, and it changes nothing there. Whom it finds comes into Leads by itself where you say so, and you are told how many. Otherwise only you see them, and one press brings in the ones you keep.
 - Save whoever a web page is about with Mench for Chrome: press Lead in its window, or right-click the page. A lead opens with its address, its title and what you selected, for you to read and add.
 - Guests follow the listings they booked: Genie looks after them while it is on for one of those. For homeowners and colleagues you turn it on yourself.
 - Somebody met again with the same email or phone and a name that fits is one person, whichever connection they came through.
