@@ -48,12 +48,12 @@
   const grLines = (y0, y1) => { const { x0, x1 } = gr.seen, high = GR.high(); return gr.rows.slice(y0, y1).map((r, n0) => { const y = y0 + n0; return '<div role="row" aria-rowindex="' + (y + 2) + '" class="edr' + (gr.on.kind(r) || '') + '" data-edy="' + y + '" style="top:' + y * high + 'px"><div role="rowheader" class="edl">' + gr.on.line(r) + '</div>'
     + gr.cols.slice(x0, x1).map((i, n1) => grCell(r, i, x0 + n1)).join('') + '</div>'; }).join(''); };
   function grDraw() {
-    const box = $('edbox'), on = gr.on; if (!box || !on) return; const at = [box.scrollLeft, box.scrollTop], typing = document.activeElement && document.activeElement.id === 'edqc' ? document.activeElement.selectionStart : -1, first = gr.first = GR.first(), high = GR.high(), head = on.head();
+    const box = $('edbox'), on = gr.on; if (!box || !on) return; const at = [box.scrollLeft, box.scrollTop], typing = document.activeElement && document.activeElement.id === 'edqc' ? [document.activeElement.selectionStart, document.activeElement.selectionEnd, document.activeElement.selectionDirection] : null, first = gr.first = GR.first(), high = GR.high(), head = on.head();
     gr.all = on.all(); gr.rows = on.rows(); gr.line = new Map(gr.rows.map((r, y) => [on.id(r), y])); gr.cols = on.cols(); gr.wide = gr.cols.map(grWidth); gr.left = []; const all = gr.wide.reduce((x, w, k) => { gr.left[k] = x; return x + w; }, 0); gr.open = null; gr.seen = null;
     box.innerHTML = !gr.rows.length ? on.none() : '<div class="edcan" role="grid" aria-multiselectable="true" aria-rowcount="' + (gr.rows.length + 1) + '" aria-colcount="' + (gr.cols.length + 1) + '" style="width:' + (first + all) + 'px;height:' + (head + gr.rows.length * high) + 'px;--edw:' + first + 'px;--edh:' + head + 'px;--edr:' + high + 'px">'
       + '<div class="edhd" role="row" aria-rowindex="1"><div class="edl" role="columnheader">' + on.corner() + '</div><div class="edths" role="presentation"></div></div><div class="edrows" role="presentation"></div>'
       + '<div class="edsel" id="edsel" hidden><i data-edfill></i></div><div class="edcur" id="edcur" hidden></div><textarea id="edin" rows="1" spellcheck="true" autocapitalize="off" autocomplete="off"></textarea></div>';
-    [box.scrollLeft, box.scrollTop] = at; if (typing >= 0 && $('edqc')) { $('edqc').focus({ preventScroll: true }); $('edqc').setSelectionRange(typing, typing); } grInput(); grBody(); grSel();
+    [box.scrollLeft, box.scrollTop] = at; if (typing && $('edqc')) { $('edqc').focus({ preventScroll: true }); $('edqc').setSelectionRange(...typing); } grInput(); grBody(); grSel();
   }
   // The lines and the columns in sight. force: what they hold is another, so they are drawn anew where they stand
   function grBody(force) {
@@ -62,7 +62,7 @@
     const x0 = spot(box.scrollLeft), x1 = Math.min(last, spot(box.scrollLeft + box.clientWidth - GR.first()) + 1), wideAs = !!had && had.x0 <= x0 && had.x1 >= x1, near = [Math.max(0, y0 - GR.line), Math.min(rows.length, y1 + GR.line)];
     if (!wideAs || near[0] >= had.y1 || near[1] <= had.y0) {
       gr.seen = { y0: near[0], y1: near[1], x0: wideAs ? had.x0 : Math.max(0, x0 - GR.side), x1: wideAs ? had.x1 : Math.min(last, x1 + GR.side) };
-      if (!wideAs) box.querySelector('.edths').innerHTML = cols.slice(gr.seen.x0, gr.seen.x1).map((i, k) => grHead(gr.seen.x0 + k)).join(''); list.innerHTML = grLines(...near); return;
+      if (!wideAs) grHeads(); list.innerHTML = grLines(...near); return;
     }
     if (force) { list.innerHTML = grLines(had.y0, had.y1); return; }
     if (had.y0 <= y0 && had.y1 >= y1) return;                 // (what is in sight is there already)
@@ -108,7 +108,7 @@
   function grTall(h) {      // h: as high as this from now on; left out, it is drawn as high as it is. Nothing is chosen, or ticks alone: one line that says so
     const box = $('edfield'), big = box && box.querySelector('[data-edbig]'); if (!box) return; if (h !== undefined) gr.tall = Math.max(GR.LOW, Math.min(grMost(), Math.round(h))); const s = grSpan();
     box.classList.toggle('none', !s); box.classList.toggle('ticks', !!s && s.c.is === 'marks'); box.classList.toggle('large', grLarge()); box.style.setProperty('--edb', Math.min(grMost(), Math.max(GR.LOW, gr.tall)) + 'px');
-    const says = grLarge() ? Tx('SayMakeTheFieldSmaller', "Make the field smaller") : Tx('SayMakeTheFieldLarger', "Make the field larger"); if (big.dataset.says !== says) { big.dataset.says = says; big.title = says + ' ' + Tx('SayCtrlShiftU2v1p', "(Ctrl+Shift+U)"); big.setAttribute('aria-label', says); big.setAttribute('aria-expanded', String(grLarge())); big.innerHTML = icon(grLarge() ? 'chevron-up' : 'chevron-down'); }
+    const large = grLarge(), says = large ? Tx('SayMakeTheFieldSmaller', "Make the field smaller") : Tx('SayMakeTheFieldLarger', "Make the field larger"), title = says + ' ' + Tx('SayCtrlShiftU2v1p', "(Ctrl+Shift+U)"); if (big.dataset.says !== says || big.title !== title || big.getAttribute('aria-expanded') !== String(large)) { big.dataset.says = says; big.title = title; big.setAttribute('aria-label', says); big.setAttribute('aria-expanded', String(large)); big.innerHTML = icon(large ? 'chevron-up' : 'chevron-down'); }
   }
   function grBig() { const to = grLarge() ? 0 : Math.round(innerHeight * (onPhone() ? .36 : .5)); grTall(to); keepSoon('field', grLarge() ? gr.tall : 0); grBody(); grSel(); const s = grSpan(); if (s) grSeen(s.y, s.x); if (grLarge() && s && !$('edfx').readOnly && !grTouch()) $('edfx').focus({ preventScroll: true }); }
   /* ---------- changing a cell ---------- */
@@ -158,7 +158,7 @@
   function grFlip() {      // the ticks that are chosen, all to what the first of them is not
     const s = grSpan(); if (!s) return; const to = gr.on.is(s.r, s.i) ? 0 : 1, r = grPut(grEach(s).filter(([, i]) => gr.all[i].is === 'marks').map(([r, i]) => [r, i, to])); if (!r.k && r.not) toast(gr.on.not(s.r, s.c) || grSaid(0, r.not));
   }
-  function grEmpty() { const s = grSpan(); if (!s) return; const all = grEach(s), must = all.filter(([, i]) => gr.all[i].must).length, r = grPut(all.filter(([, i]) => !gr.all[i].must).map(([r, i]) => [r, i, gr.all[i].is === 'marks' ? 0 : ''])); if (must && !r.k) toast(Tx('SayCannotBeLeftEmpty7qsc', "{} cannot be left empty", s.c.name)); }
+  function grEmpty() { const s = grSpan(); if (!s) return; const all = grEach(s), must = all.find(([, i]) => gr.all[i].must), r = grPut(all.filter(([, i]) => !gr.all[i].must).map(([r, i]) => [r, i, gr.all[i].is === 'marks' ? 0 : ''])); if (must && !r.k) toast(Tx('SayCannotBeLeftEmpty7qsc', "{} cannot be left empty", gr.all[must[1]].name)); }
   function grKeys(e) {
     const f = e.target, ctrl = e.ctrlKey || e.metaKey, k = e.key, stop = () => { e.preventDefault(); e.stopPropagation(); }; if (e.isComposing) return;
     if (ctrl && e.shiftKey && k.toLowerCase() === 'u') { stop(); grShut(true); return grBig(); }
