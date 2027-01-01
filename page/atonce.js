@@ -95,6 +95,12 @@
       way = name + (way && ' ' + way); if (document.querySelectorAll(way).length === 1) return way; }
     return '';
   }
+  // A page that is drawn again as a whole: what somebody folded open or shut on it themselves stays so, and is known by where it stands. So whoever sets one thing after another in such a part is not shut out of it by the first
+  const byHand = new WeakSet(); addEventListener('click', e => { const at = e.target.closest && e.target.closest('summary'); if (at) byHand.add(at.parentElement); }, true);
+  function drawPage(html) {
+    const main = $('main'), folds = [...main.querySelectorAll('details')].filter(d => byHand.has(d)).map(d => [wayTo(d), d.open]); main.innerHTML = html;
+    for (const [way, open] of folds) { const d = way && document.querySelector(way); if (d) { d.open = open; byHand.add(d); } }
+  }
   const isField = x => /^(SELECT|INPUT|TEXTAREA)$/.test(x.nodeName), ariaOf = x => (x.hasAttribute('aria-checked') ? 'aria-checked' : 'aria-pressed');
   const standsAs = x => (ticks(x) ? x.checked : isField(x) ? x.value : x.getAttribute(ariaOf(x)) === 'true'), stoodAs = x => (x.dataset.was !== undefined && !ticks(x) ? x.dataset.was : ticks(x) ? x.defaultChecked : fieldSaid(x));
   function standTo(x, v) { if (ticks(x)) x.checked = v; else if (!isField(x)) { x.setAttribute(ariaOf(x), String(v)); x.classList.toggle('on', v); } else if (x.value !== v) x.value = v; }
@@ -106,13 +112,15 @@
   const thingOf = el => { const at = wayTo(el), key = at || (el.dataset.thing = el.dataset.thing || 'n' + ++nextPage.things); return { on: 'at/' + key, each: does => { for (const x of at ? document.querySelectorAll(at) : [el]) does(x); } }; };
   const lastOf = on => undone.filter(x => things(x)[0] === on && !x.told).pop();      // what was last made of it, and is not told yet
   const tellAt = c => { if (c.says) toast(c.says); return atOnce({ quiet: !!c.says, ...c, on: [c.on, 'at ' + c.to], yes: r => { if (c.yes) c.yes(r); if (!c.stays) pageAgain(); }, no: r => { if (!r && !c.stays) pageAgain(); return !!c.no && c.no(r); } }); };      // (one that got no answer may have arrived all the same: the page is read again after it too)
+  const asWritten = new Map();      // what each of these was as it was last written, which it is again where the server says no to all that was made of it since
   function flipTell(el, c) {
-    const { on, each } = thingOf(el), now = isField(el) ? standsAs(el) : !standsAs(el), had = lastOf(on), was = had ? had.now : isField(el) ? stoodAs(el) : !now;
-    return tellAt({ on, part: 'is', ...c, now, show: is => { each(x => standTo(x, is ? now : was)); if (c.beside) c.beside(is); }, yes: r => { each(x => standKept(x, now)); if (c.yes) c.yes(r); } });
+    const { on, each } = thingOf(el), now = isField(el) ? standsAs(el) : !standsAs(el); if (!lastOf(on)) asWritten.set(on, isField(el) ? stoodAs(el) : !now);
+    return tellAt({ on, part: 'is', ...c, now, show: is => { each(x => standTo(x, is ? now : asWritten.get(on))); if (c.beside) c.beside(is); }, yes: r => { asWritten.set(on, now); each(x => standKept(x, now)); if (c.yes) c.yes(r); } });
   }
   function chooseTell(el, all, c) {
-    const list = [...all], its = list.map(thingOf), at = list.indexOf(el), { on } = its[0], had = lastOf(on), was = had ? had.now : list.findIndex(standsAs), now = c.back && at === was ? -1 : at; if (now === was) return Promise.resolve(true);
-    return tellAt({ on, part: 'is', ...c, now, show: is => its.forEach((t, i) => t.each(x => standTo(x, i === (is ? now : was)))) });
+    const list = [...all], its = list.map(thingOf), at = list.indexOf(el), { on } = its[0], had = lastOf(on); if (!had) asWritten.set(on, list.findIndex(x => (ticks(x) ? stoodAs(x) : standsAs(x))));
+    const was = had ? had.now : asWritten.get(on), now = c.back && at === was ? -1 : at, each = f => its.forEach((t, i) => t.each(x => f(x, i))); if (now === was) return Promise.resolve(true);
+    return tellAt({ on, part: 'is', ...c, now, show: is => { const which = is ? now : asWritten.get(on); each((x, i) => standTo(x, i === which)); }, yes: r => { asWritten.set(on, now); each((x, i) => { if (ticks(x)) standKept(x, i === now); }); if (c.yes) c.yes(r); } });
   }
   function goneTell(el, c) { const { on, each } = thingOf(el); return tellAt({ on, ...c, show: is => { each(x => { x.hidden = is; }); if (c.beside) c.beside(is); } }); }
 

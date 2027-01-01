@@ -117,7 +117,7 @@
       narrowTake(name); const began = Date.now(), html = await view(arg);      // (what it is narrowed to, as its address says: page/narrow.js)
       if (heard === said) heard = null;
       if (mine !== turn) return;
-      $('main').innerHTML = html; read = said.join('\n'); grown = false; drawnPage = page;
+      drawPage(html); read = said.join('\n'); grown = false; drawnPage = page;
       skillBar(name, mine); tabsDrawn();
       if (ready) ready(); narrowSay();
       watchMore(); shownOver(began);

@@ -105,10 +105,8 @@
   // what a connection there is may do, chosen anew: every kind its app holds goes where that choice puts it
   document.addEventListener('change', async e => {
     const i = e.target; if (!i.matches || !i.matches('input[data-pmslevel]')) return; const box = i.closest('[data-pmsmay]'), c = pmsSeen && pmsSeen.connections.find(x => x.handle === box.dataset.pmsmay); if (!c) return;
-    const off = c.elements.filter(k => k.perm === 'none').map(k => k.name); if (off.length && !(await sure(pmsLevelSay(c.elements, i.value).name + '?', Tx('SayChooseIt', "Choose it"), Tx('SayThisAlsoReadsWhatIsOffNow2e0y', "This also reads what is off now: {}.", whoList(off))))) return render();
-    for (const x of box.querySelectorAll('input')) x.disabled = true;
-    const r = await post('/api/pms/permit', { connection: c.handle, set: Object.fromEntries(c.elements.map(k => [k.handle, PMSLEVEL[i.value](k)])) }).catch(() => null);
-    if (!r || !r.ok) toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); else toast(pmsLevelSay(c.elements, i.value).name); render();
+    const off = c.elements.filter(k => k.perm === 'none').map(k => k.name); if (off.length && !(await sure(pmsLevelSay(c.elements, i.value).name + '?', Tx('SayChooseIt', "Choose it"), Tx('SayThisAlsoReadsWhatIsOffNow2e0y', "This also reads what is off now: {}.", whoList(off))))) { for (const x of box.querySelectorAll('input[data-pmslevel]')) x.checked = x.defaultChecked; return; }
+    chooseTell(i, box.querySelectorAll('input[data-pmslevel]'), { to: '/api/pms/permit', body: { connection: c.handle, set: Object.fromEntries(c.elements.map(k => [k.handle, PMSLEVEL[i.value](k)])) }, says: pmsLevelSay(c.elements, i.value).name });
   });
   document.addEventListener('submit', async e => {
     const f = e.target; if (!f.matches('form[data-pmsform]')) return;

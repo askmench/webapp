@@ -32,10 +32,11 @@
     return () => { if (!ME) return; sec(Hx('SayHowItAnswersYou', "How it answers you"), agHow(a)); sec(Hx('SayHowItAnswersEverybodyElse', "How it answers everybody else"), agElse(a, own)); };
   }
   /* Whose version of it is shown: its reader's, or that of a project they run, each with whether it was taken on. Taken on, a part can be left out or have another put in its place, for them alone or for everybody in that project */
+  const agTaken = on => on ? icon('check') + ' ' + Hx('SayAdopted', "Adopted") : Hx('SayAdoptIt', "Adopt it");
   function agMade(a, own) {
     const m = a.made, w = m.whom.find(x => low(x.handle) === low(m.for)) || m.whom[0], from = m.from ? '<span class="dim">' + Hx('SayBegunFrom0rkc', "Begun from {}.", m.from.map(f => '<a class="u" href="' + esc(stOn(f)) + '">' + esc(f.name) + '</a>').join(', ')) + '</span>' : '';
     return '<div class="agmade">' + (own && m.whom.length < 2 ? '' : '<label for="agfor">' + Hx('SayAsItAnswers', "As it answers") + '</label><select class="field" id="agfor" data-agfor>' + m.whom.map(x => '<option value="' + esc(x.handle) + '"' + (x === w ? ' selected' : '') + '>' + esc(x.you ? Tx('SayYou', "You") : x.name) + (x.on ? ' ✓' : '') + '</option>').join('') + '</select>'
-      + (own && w.you ? '' : '<button type="button" class="btn small' + (w.on ? ' line' : '') + '" data-agadopt="' + esc(w.handle) + '" aria-pressed="' + !!w.on + '">' + (w.on ? icon('check') + ' ' + Hx('SayAdopted', "Adopted") : Hx('SayAdoptIt', "Adopt it")) + '</button>'))
+      + (own && w.you ? '' : '<button type="button" class="btn small' + (w.on ? ' line' : '') + '" data-agadopt="' + esc(w.handle) + '" aria-pressed="' + !!w.on + '">' + agTaken(w.on) + '</button>'))
       + '<button type="button" class="btn small line" data-agdisagree>' + Hx('SayFindWhatDisagrees', "Find what disagrees") + '</button>'
       + (w.on || own ? '' : '<span class="dim">' + Hx('SayAdoptItAndYouCanSwitchAPartOffOrPutYourOwnIn1r5k', "Adopt it, and you can switch a part off or put your own in its place. Nothing is copied: what its maker improves is yours the same day.") + '</span>') + from + '</div>';
   }
@@ -160,8 +161,8 @@
     const b = e.target.closest('[data-agadopt], [data-agpropose], [data-agmaker], [data-agpart], [data-agchange], [data-agwrite], [data-agback], [data-agkeep], [data-agcompare], [data-agfrom]'), a = ag.data; if (!b || !a || !a.made) return; const d = b.dataset, whose = a.made.for, go$ = async body => { b.disabled = true; const r = await agSend({ agent: a.handle, for: whose, ...body }); return agAgain().then(() => r); };
     if (d.agfrom !== undefined) { const x = appShelf.get(low(a.handle)) || {}; return agMake({ handle: a.handle, name: a.name, about: x.about || a.about || '' }); }
     if (d.agadopt !== undefined) { const on = b.getAttribute('aria-pressed') !== 'true', w = a.made.whom.find(x => low(x.handle) === low(whose)) || {}; if (!on && !(await sure(Tx('SayAdoptNoMore8k14', "Adopt {} no more?", a.name), Tx('SayRemove', "Remove"), Tx('SayWhatYouSwitchedOffOrPutInThePlaceOfAPartStay25fa', "What you switched off or put in the place of a part stays on {Mench}, and counts again once it is adopted again.")))) return;
-      const r = await go$({ do: 'adopt', on }); if (r && on) toast(w.you ? Tx('SayAdoptedForYou40ym', "Adopted, for you") : Tx('SayAdoptedForEverybodyIn9w5c', "Adopted, for everybody in {}", w.name)); return; }
-    if (d.agpart !== undefined) return go$({ do: 'part', part: d.agpart, out: b.getAttribute('aria-checked') === 'true' });
+      return void flipTell(b, { ...agSays({ do: 'adopt', agent: a.handle, for: whose, on }, !on ? W('Updated') : w.you ? Tx('SayAdoptedForYou40ym', "Adopted, for you") : Tx('SayAdoptedForEverybodyIn9w5c', "Adopted, for everybody in {}", w.name)), beside: () => { const is = standsAs(b); b.classList.toggle('line', is); b.innerHTML = agTaken(is); } }); }
+    if (d.agpart !== undefined) return void flipTell(b, agSays({ do: 'part', agent: a.handle, for: whose, part: d.agpart, out: standsAs(b) }));
     if (d.agwrite !== undefined) return composer({ edit: d.agwrite });
     if (d.agpropose !== undefined) return late('proposeOpen', d.agpropose);
     if (d.agmaker !== undefined) { const m = a.makers.find(x => x.handle === d.agmaker) || {}; if (!(await sure(m.you ? Tx('SayLeaveTheMakersOf8bqw', "Leave the makers of {}?", a.name) : Tx('SayDoesMakeNoMore73a4', "Does {} make {} no more?", m.name, a.name), m.you ? Tx('SayLeave', "Leave") : Tx('SayRemove', "Remove"), Tx('SayWhatWasWrittenForItSoFarStaysPartOfIt1pvz', "What was written for it so far stays part of it.")))) return; const r = await go$({ do: 'maker', who: d.agmaker, on: false }); if (r) toast(W('Updated')); return; }

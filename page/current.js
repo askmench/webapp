@@ -14,7 +14,7 @@
     const like = () => focus ? [...main.querySelectorAll('a, button')].filter(x => keyOf(x) === focus) : [], nth = like().indexOf(on);
     let key = '', top = 0;
     if (y > 0) for (const el of main.querySelectorAll('[data-go]')) { const r = el.getBoundingClientRect(); if (r.bottom > 60) { key = el.dataset.go; top = r.top; break; } }
-    main.innerHTML = html; skillBar(route()[0], turn); tabsDrawn();
+    drawPage(html); skillBar(route()[0], turn); tabsDrawn();
     if (key) { const now = [...main.querySelectorAll('[data-go]')].find(el => el.dataset.go === key); if (now) window.scrollBy(0, now.getBoundingClientRect().top - top); }   // the row being read stays where it was
     if (nth >= 0) { const now = like(), a = now[nth] || now[0]; if (a) a.focus({ preventScroll: true }); }
   }

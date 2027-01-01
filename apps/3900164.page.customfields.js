@@ -133,16 +133,10 @@
     const row = sel.closest('.pmselr'), to = sel.value;
     flipTell(sel, { stays: true, to: '/api/pms/permit', body: { connection: handle, set: { [sel.dataset.pmsperm]: to } }, yes: () => { if (pmsHere()) pageAgain(); }, beside: () => { if (row) row.classList.toggle('off', sel.value === 'none'); }, says: to === 'none' ? Tx('SayIsNoLongerSyncedWhatWasBroughtInStays8oes', "{} is no longer synced. What was brought in stays", sel.getAttribute('aria-label')) : to === 'write' ? Tx('SayReadAndWhatYouChangeHereIsSent7dij', "{}: read, and what you change here is sent", sel.getAttribute('aria-label')) : Tx('SayReadAndKeptInStep1dc3', "{}: read, and kept in step", sel.getAttribute('aria-label')) });
   });
-  document.addEventListener('change', async e => {      // how much an agent is told of what an intent names (pmsTold, apps/3900164.page.js)
+  document.addEventListener('change', e => {      // how much an agent is told of what an intent names (pmsTold, apps/3900164.page.js)
     const sel = e.target.closest && e.target.closest('select[data-pmstold]'); if (!sel) return;
     const box = sel.closest('[data-pmsperms]'), handle = box && box.dataset.pmsperms; if (!handle) return;
-    const was = [...sel.options].find(o => o.defaultSelected);
-    sel.disabled = true;
-    const r = await post('/api/pms/permit', { connection: handle, told: Number(sel.value) }).catch(() => null);
-    sel.disabled = false;
-    if (!r || !r.ok) { if (was) sel.value = was.value; return toast((r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again")); }
-    for (const o of sel.options) o.defaultSelected = o.value === sel.value;
-    toast(Tx('SayFromNowOnItIsTold6zz7', "From now on it is told: {}", sel.options[sel.selectedIndex].text));
+    flipTell(sel, { stays: true, to: '/api/pms/permit', body: { connection: handle, told: Number(sel.value) }, says: Tx('SayFromNowOnItIsTold6zz7', "From now on it is told: {}", sel.options[sel.selectedIndex].text) });
   });
   // On the page of a PMS: the member's connections to it, each managed there as in the app, and a way to add one.
   async function pmsOf(handle) {

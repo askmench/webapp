@@ -186,9 +186,9 @@
     if (box) box.innerHTML = pmsHtml(handle, r);
     pmsSay(handle, r.run);
   }
-  // which kinds a reader opened: remembered, so the same ones stand open when the report is drawn again
+  // which kinds a reader opened, and whether all that a connection may do stands open: remembered, so that they stand open when the report is drawn again
   document.addEventListener('toggle', e => {
-    const d = e.target, box = d.closest && d.closest('.pmsr');
+    const d = e.target, box = d.closest && d.closest('.pmsr'), may = d.matches && d.matches('.pmsmay > .pmsall') ? d.parentElement.dataset.pmsmay : ''; if (may) { if (d.open) pmsEach.add(may); else pmsEach.delete(may); }
     if (!box || !d.matches('.pmsks details')) return;
     const key = box.id.replace(/^pmsr-/, ''), set = pmsOpened.get(key) || new Set();
     if (d.open) set.add(d.dataset.k); else set.delete(d.dataset.k);

@@ -235,5 +235,5 @@
     if (!e.target.closest) return; const at = k => e.target.closest('[data-pc' + k + ']'), of = k => at(k).dataset['pc' + k].split(' ');
     if (at('open')) return pcOpen(at('open').dataset.pcopen); if (at('goal')) return pcGoal(at('goal').dataset.pcgoal); if (at('set')) return pcSet(...of('set')); if (at('send')) { const [h, what, pct, rule] = of('send'); return pcSend(h, what, Number(pct), rule); }
     if (at('days')) { pc.days = at('days').dataset.pcdays; return pcDraw(); }
-    if (at('aside') || at('back')) { const back = !at('aside'), b = at(back ? 'back' : 'aside'), [listing, rule] = of(back ? 'back' : 'aside'); b.disabled = true; const r = await pcPost({ do: back ? 'back' : 'aside', listing, rule }); if (!r.ok) { b.disabled = false; return toast(r.error); } if ($('dlg') && $('dlg').open) $('dlg').close(); if (!back) toast(Tx('SaySetAsideUntil1pw4', "Set aside until {}", pfDay(r.until))); return render(); }
+    if (at('aside') || at('back')) { const back = !at('aside'), b = at(back ? 'back' : 'aside'), [listing, rule] = of(back ? 'back' : 'aside'); if ($('dlg') && $('dlg').open) $('dlg').close(); return void goneTell(b.closest('li') || b, { to: '/api/pacereport', body: { do: back ? 'back' : 'aside', listing, rule }, yes: r => { if (!back) toast(Tx('SaySetAsideUntil1pw4', "Set aside until {}", pfDay(r.until))); } }); }
   });
