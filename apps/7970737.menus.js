@@ -3,7 +3,9 @@
 'use strict';
 module.exports = {
   // what a guest can have more of, in the order it is offered. What each is, is its description
-  UpsellOffers: { _: 'names tips', early: 'UpsellEarlyCheckIn', late: 'UpsellLateCheckOut', gap: 'UpsellGapNights', longer: 'UpsellLongerStay' },
+  UpsellOffers: { _: 'names tips', early: 'UpsellEarlyCheckIn', late: 'UpsellLateCheckOut', gap: 'UpsellGapNights', longer: 'UpsellLongerStay', own: 'UpsellOwn' },
+  // what the price of what a space offers of its own is for
+  UpsellPer: { _: 'names', '': 'UpsellWholeStay', night: 'UpsellEachNight' },
   // what became of what a guest asked for. One that stands on none of them waits
   UpsellStates: { _: 'names', yes: 'UpsellAgreed', no: 'UpsellDeclined', off: 'UpsellCalledOff' }
 };

@@ -1,7 +1,7 @@
 // App 3900264 on mench.com: Reservations (@Reservations). A booking of one's own changed at its PMS from Mench, and nights taken off sale. What Mench is, in full: https://mench.com/about
 'use strict';
 /* A booking made by hand, an owner's stay, or one of the listing's own website (the channels under @OwnChannels) can be given other nights or another home, ended, and charged for a late
-   check-out. One of a booking site is changed there: whatever is changed at the PMS alone the site writes over. So here it is only said where.
+   check-out, an early check-in or anything else that was added to the stay (Upsells, apps/7970737.js). One of a booking site is changed there: whatever is changed at the PMS alone the site writes over. So here it is only said where.
 
      in two steps      the first call answers with what would be: the nights and the price as they are and as they would be, who holds a night that is wanted, what to mind. It changes
                        nothing. The same call with `confirm` changes it, if the booking still stands as it was shown (`seen`)
@@ -17,7 +17,7 @@ const often = require('../often'), standing = require('./3900264.bookings'), ent
 const Sx = require('../say');
 const { made } = require('../memory');
 const { PmsError } = require('./43017');
-const N = Number, DAY = /^\d{4}-\d{2}-\d{2}$/, KINDS = ['dates', 'home', 'late', 'end'], BORN = 'Reservations';
+const N = Number, DAY = /^\d{4}-\d{2}-\d{2}$/, KINDS = ['dates', 'home', 'late', 'early', 'add', 'end'], BORN = 'Reservations';
 const HOUR = require('../numbers')({ changes: 'ReservationsChangedAnHour' });
 const TYPED = require('../numbers')({ why: 'CharactersInAValue' });      // how long what is typed may be: its window says the same
 const nightsOf = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000), next = day => new Date(Date.parse(day + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10);
@@ -107,7 +107,7 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
     return { ok: true, booking: { h: b.h, code: b.code, guest: b.guest, status: is.status || b.status, guests: is.guests }, now: show(home, is), asked: standing.stageOf(is.status) === 'asked', leaves: is.leaves || (home && home.leaves) || '', homes: homes.sort((x, y) => (y.genie - x.genie)).slice(0, 1500), app: way.app, connection: way.name, seen: stands(is) };
   }
 
-  // body: { booking, do: 'dates' | 'home' | 'late' | 'end', in, out, listing, price: 'app' | 'same' | 'set', amount, time, terms, by, why, seen, confirm }
+  // body: { booking, do: 'dates' | 'home' | 'late' | 'early' | 'add' | 'end', in, out, listing, price: 'app' | 'same' | 'set', amount, time, title: what is charged for, where it is no hour, terms, by, why, seen, confirm }
   async function change(site, me, body = {}) {
     signed(me); if (body.confirm) byHand(me);
     const what = KINDS.includes(body.do) ? body.do : 'dates', why = line(body.why, TYPED.why); if (why.length < 3) throw new Say(Sx('SaySayInALineWhyItIsKeptWithTheChange8lop', "Say in a line why: it is kept with the change"));
@@ -123,11 +123,14 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
       then.listing = to.keepers.includes(way.id) ? await engine.pmsIdOf(way.id, 'Listings', to.id) : ''; if (!then.listing) throw new Say(Sx('SayNoLongerKeepsThisListing9dna', "{} no longer keeps this {listing}", way.name));
       if (is.in <= today && !asked) warnings.push(Sx('SayTheyAreThereAlreadyThisMovesTheWholeStayTheN4l8n', "They are there already: this moves the whole stay, the nights behind them too"));
       if (to.max && is.guests > to.max) warnings.push(Sx('SayThisListingSleepsAndStay5rvv', "This {listing} sleeps {}, and {} stay", to.max, is.guests));
-    } else if (what === 'late') {
-      const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(body.time || '')); if (!m) throw new Say(Sx('SayWriteTheHourTheyLeaveSuchAs14000xym', "Write the hour they leave, such as 14:00"));
+    } else if (what === 'late' || what === 'early') {
+      const late = what === 'late', m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(body.time || '')); if (!m) throw new Say(late ? Sx('SayWriteTheHourTheyLeaveSuchAs14000xym', "Write the hour they leave, such as 14:00") : Sx('SayWriteTheHourTheyArriveSuchAs13003b31', "Write the hour they arrive, such as 13:00"));
       const amount = String(body.amount ?? '').trim() === '' ? 0 : amountOf(body.amount); if (Number.isNaN(amount)) throw new Say(Sx('SayWriteAnAmountAsANumberLike4507twk', "Write an amount as a number, like 450"));
-      extra = { time: m[1].padStart(2, '0') + ':' + m[2], amount, was: is.leaves || (home && home.leaves) || '' }; if (extra.was && extra.time <= extra.was) throw new Say(Sx('SayTheyLeaveAtAlready71gm', "They leave at {} already", extra.was));
-      for (const c of home ? P.clashes(home.h, is.out, next(is.out)) : []) if (c.in === is.out) warnings.push(Sx('SayArrivesThatDayTheCleaningHasLessTime0ze9', "{} arrives that day: the cleaning has less time", c.guest || c.code));
+      extra = { time: m[1].padStart(2, '0') + ':' + m[2], amount, was: (late ? is.leaves || (home && home.leaves) : is.comes || (home && home.comes)) || '' }; if (extra.was && (late ? extra.time <= extra.was : extra.time >= extra.was)) throw new Say(late ? Sx('SayTheyLeaveAtAlready71gm', "They leave at {} already", extra.was) : Sx('SayTheyArriveAtAlready5faa', "They arrive at {} already", extra.was));
+      if (!late) for (const c of home ? P.clashes(home.h, new Date(Date.parse(is.in + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10), is.in) : []) if (c.out === is.in) warnings.push(Sx('SayLeavesThatDayTheCleaningHasLessTime8r36', "{} leaves that day: the cleaning has less time", c.guest || c.code));
+      if (late) for (const c of home ? P.clashes(home.h, is.out, next(is.out)) : []) if (c.in === is.out) warnings.push(Sx('SayArrivesThatDayTheCleaningHasLessTime0ze9', "{} arrives that day: the cleaning has less time", c.guest || c.code));
+    } else if (what === 'add') {
+      const title = line(body.title, TYPED.why), amount = amountOf(body.amount); if (!title) throw new Say(Sx('SaySayWhatIsChargedFor', "Say what is charged for")); if (!(amount > 0)) throw new Say(Sx('SayWriteAnAmountAsANumberLike4507twk', "Write an amount as a number, like 450")); extra = { title, amount, time: '', was: '' };
     } else if (is.money && is.money.paid > 0) warnings.push(Sx('SayWasPaidEndingItGivesNothingBackThatIsDoneAt2nqs', "{} was paid. Ending it gives nothing back: that is done at {}", (is.money.cur ? is.money.cur + ' ' : '') + is.money.paid.toFixed(2), way.app));
     // the nights, asked of the PMS at this moment: only those it does not hold itself
     const wants = what === 'dates' || what === 'home', nights = async () => { if (!wants || asked) return []; const got = await said(way, () => way.does.taken(client, then.listing, then.in, then.out, id)); if (!got) throw new Say(Sx('SayDoesNotGiveTheCalendarOfThisHomeJustNowNothi7ldw', "{} does not give the {calendar} of this home just now. Nothing was changed", way.app)); return got.filter(n => !(n.why === 'booked' && !n.booking && then.listing === is.listing && n.day >= is.in && n.day < is.out)); };      // (a night of its own that the PMS names no booking for is its own)
@@ -139,7 +142,7 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
       if (wanted !== null) then.money = { ...(then.money || { cur: is.money ? is.money.cur : '', cleaning: null }), fare: wanted, taxes: null, total: null, payout: null };      // (what the PMS adds to a fare of one's own it says once it is changed)
     }
     const kept = stands(is);
-    const preview = { do: what, booking: { h: b.h, code: b.code, guest: b.guest, status: is.status || b.status }, was: show(home, is), then: what === 'end' ? null : show(to, then), late: extra, price, asked, taken: await named(P, way, taken), can: !taken.length, warnings, why, app: way.app, connection: way.name, seen: kept };
+    const preview = { do: what, booking: { h: b.h, code: b.code, guest: b.guest, status: is.status || b.status }, was: show(home, is), then: what === 'end' ? null : show(to, then), late: what === 'late' ? extra : null, adds: what === 'early' || what === 'add' ? extra : undefined, price, asked, taken: await named(P, way, taken), can: !taken.length, warnings, why, app: way.app, connection: way.name, seen: kept };
     if (!body.confirm) return { ok: true, preview };
     if (taken.length) throw new Say(Sx('SayANightWasTakenMeanwhileNothingWasChanged8ag0', "A night was taken meanwhile. Nothing was changed"));
     if (body.seen && body.seen !== kept) throw new Say(Sx('SayTheReservationWasChangedMeanwhileLookAtItAga5z5t', "The {reservation} was changed meanwhile. Look at it again before you change it"));
@@ -152,9 +155,9 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
       if (what === 'dates') after = await tell(() => way.does.dates(client, id, { in: then.in, out: then.out, terms }));
       else if (what === 'home') after = await tell(() => way.does.home(client, id, { listing: then.listing, terms }));
       else if (what === 'end') await tell(() => way.does.end(client, id, { asked, by: String(body.by || '').toLowerCase(), why }));
-      else await tell(() => way.does.leaves(client, id, { time: extra.time }));
+      else if (what !== 'add') await tell(() => way.does[what === 'late' ? 'leaves' : 'comes'](client, id, { time: extra.time }));
       if (silent) {
-        const s = await way.does.now(client, id, { code: b.code }).catch(() => null), is2 = s && (what === 'end' ? s.status !== is.status : what === 'late' ? s.leaves === extra.time : s.in === then.in && s.out === then.out && (what !== 'home' || s.listing === then.listing));
+        const s = await way.does.now(client, id, { code: b.code }).catch(() => null), is2 = s && (what === 'end' ? s.status !== is.status : what === 'late' ? s.leaves === extra.time : what === 'early' ? s.comes === extra.time : s.in === then.in && s.out === then.out && (what !== 'home' || s.listing === then.listing));
         if (!is2) throw new Say(s ? Sx('SayDidNotAnswerAndTheReservationStandsAsItWasTr12f9', "{} did not answer, and the {reservation} stands as it was. Try again", way.app) : Sx('SayDidNotAnswerLookThereHowTheReservationStands13l7', "{} did not answer. Look there how the {reservation} stands before you try again", way.app)); after = s.money;
       }
       // the price: brought to the one that was chosen, or said where the PMS came to another than it had said
@@ -163,13 +166,13 @@ module.exports = ({ q, pms, engine, portfolio, Say, Refuse, log = () => {}, now 
         try { if (by === null) throw new PmsError('', { kind: 'error' }); if (by) await way.does.fare(client, id, { by, why }); after = { cur: is.money ? is.money.cur : '', ...after, fare: wanted, ...(by ? { taxes: null, total: null, payout: null } : {}) }; }
         catch (e) { if (!(e instanceof PmsError)) throw e; notes.push(Sx('SayItWasChangedAndItsPriceIsNotTheOneYouChoseHo3qn1', "It was changed, and its price is not the one you chose: {} holds a fare of {}. Set it there", way.app, fare ?? '?')); }
       } else if (wants && after && then.money && Math.abs(after.total - then.money.total) >= 0.5) notes.push(Sx('SayCameToAndHadSaid18ei', "{} came to {}, and had said {}", way.app, (after.cur ? after.cur + ' ' : '') + after.total.toFixed(2), then.money.total.toFixed(2)));
-      if (what === 'late' && extra.amount > 0) try { await way.does.charge(client, id, { title: Sx('SayLateCheckOutUntil2zbr', "Late check-out until {}", extra.time), amount: extra.amount, why, day: is.out }); }
-        catch (e) { if (!(e instanceof PmsError)) throw e; extra.uncharged = true; notes.push(e.kind === 'network' ? Sx('SayTheHourIsChangedDidNotAnswerWhenItWasAskedFo9n6q', "The hour is changed. {} did not answer when it was asked for the charge: look there whether it is on the {reservation}", way.app) : Sx('SayTheHourIsChangedDidNotTakeTheCharge8mom', "The hour is changed. {} did not take the charge{}", way.app, e.said ? ': ' + e.said : '')); }
+      if (extra && extra.amount > 0) try { await way.does.charge(client, id, { title: what === 'late' ? Sx('SayLateCheckOutUntil2zbr', "Late check-out until {}", extra.time) : what === 'early' ? Sx('SayEarlyCheckInAt1yp1', "Early check-in at {}", extra.time) : extra.title, amount: extra.amount, why, day: what === 'late' ? is.out : is.in, as: what }); }
+        catch (e) { if (!(e instanceof PmsError)) throw e; if (what === 'add') throw new Say(e.kind === 'network' ? Sx('SayDidNotAnswerWhenItWasAskedForTheChargeLookTh4xjb', "{} did not answer when it was asked for the charge: look there whether it is on the {reservation}", way.app) : Sx('SayDidNotTakeTheCharge5zr2', "{} did not take the charge{}", way.app, e.said ? ': ' + e.said : '')); extra.uncharged = true; notes.push(e.kind === 'network' ? Sx('SayTheHourIsChangedDidNotAnswerWhenItWasAskedFo9n6q', "The hour is changed. {} did not answer when it was asked for the charge: look there whether it is on the {reservation}", way.app) : Sx('SayTheHourIsChangedDidNotTakeTheCharge8mom', "The hour is changed. {} did not take the charge{}", way.app, e.said ? ': ' + e.said : '')); }
     } finally { for (const k of keys) busy.delete(k); }
     // who, what and why, as the member; and read back from the PMS, the booking and the calendars it was and is on
     const coin = (m, k) => (m && m[k] !== null && m[k] !== undefined ? (m.cur ? m.cur + ' ' : '') + m[k].toFixed(2) : '?'), facts = [], did = (field, name, from, to) => { if (from !== to) facts.push({ field, name, from, to }); };      // (`field`: the model's word for it, '' where it has none)
     if (what === 'dates') { did('CheckInDate', Sx('SayArrival', "Arrival"), is.in, then.in); did('CheckOutDate', Sx('SayDeparture', "Departure"), is.out, then.out); } if (what === 'home') did('Listings', Sx('SayListing', "{Listing}"), home ? home.t : is.listing, to.t);
-    if (what === 'end') did('ReservationStatus', Sx('SayStatus', "Status"), is.status || b.status, asked ? Sx('SayClosed', "Closed") : Sx('SayCanceled', "Canceled")); if (what === 'late') did('PlannedDeparture', Sx('SayLeavesAt', "Leaves at"), extra.was, extra.time); if (extra && extra.amount > 0 && !extra.uncharged) did('', Sx('SayLateCheckOut8v4a', "Late check-out"), '', (is.money && is.money.cur ? is.money.cur + ' ' : '') + extra.amount.toFixed(2));
+    if (what === 'end') did('ReservationStatus', Sx('SayStatus', "Status"), is.status || b.status, asked ? Sx('SayClosed', "Closed") : Sx('SayCanceled', "Canceled")); if (what === 'late') did('PlannedDeparture', Sx('SayLeavesAt', "Leaves at"), extra.was, extra.time); if (what === 'early') did('PlannedArrival', Sx('SayArrivesAt', "Arrives at"), extra.was, extra.time); if (extra && extra.amount > 0 && !extra.uncharged) did('', what === 'late' ? Sx('SayLateCheckOut8v4a', "Late check-out") : what === 'early' ? Sx('SayEarlyCheckIn2q7v', "Early check-in") : extra.title, '', (is.money && is.money.cur ? is.money.cur + ' ' : '') + extra.amount.toFixed(2));
     if (wants) { if (wanted === null) did('', Sx('SayPrice', "Price"), coin(is.money, 'total'), coin(after, 'total')); else did('AccommodationFare', Sx('SayFare', "Fare"), coin(is.money, 'fare'), coin(after, 'fare')); }
     await pms.changedTo(way, me, b.id, { facts, why, words: body.signs ? [line(body.signs, 200)] : [] });
     log('[reserve] member ' + me.id + ' changed a booking through connection ' + way.id + ' (@' + way.handle + '): ' + what + ', ' + (b.code || id) + (silent ? ', after no answer' : '') + (notes.length ? ', with ' + notes.length + ' to mind' : ''));

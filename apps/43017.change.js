@@ -3,11 +3,11 @@
 'use strict';
 /* What Guesty's API lets a booking become that was made by hand, by an owner or on the listing's own website (open-api-docs.guesty.com):
 
-     PUT  /reservations-v3/{id}/dates                        other nights, and another hour of leaving. With every change of nights Guesty works the price out anew
+     PUT  /reservations-v3/{id}/dates                        other nights, and another hour of arriving or leaving. With every change of nights Guesty works the price out anew
      PUT  /reservations-v3/{id}/relocate                     another home
      PUT  /reservations-v3/{id}/status                       ended: `canceled`, an inquiry `closed`
      POST /price-adjustments/manual-total-amount             so much more or less on one line of its price
-     POST /invoice-items/reservation/{id}                    a charge on it, such as a late check-out
+     POST /invoice-items/reservation/{id}                    a charge on it, such as a late check-out, each of a kind Guesty knows (open-api-docs.guesty.com/docs/predefined-additional-fee-types)
      PUT  /availability-pricing/api/calendar/listings/{id}   nights closed by hand, and opened again
      POST /quotes                                            what a stay would cost: it holds no night and makes nothing
 
@@ -16,6 +16,7 @@
 const { first, pick, list } = { first: (...vs) => vs.find(v => v !== undefined && v !== null && v !== ''), pick: (o, ...path) => path.reduce((v, k) => (v === null || v === undefined ? undefined : v[k]), o), list: v => (Array.isArray(v) ? v : v === undefined || v === null || v === '' ? [] : [v]) };
 const num = v => { const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v; return typeof n === 'number' && Number.isFinite(n) ? n : null; }, cents = n => Math.round(n * 100) / 100;
 const at = id => encodeURIComponent(id), before = day => new Date(Date.parse(day + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10);
+const KIND = { late: 'LATE_CHECKOUT', early: 'EARLY_CHECK_IN', add: 'ADDITIONAL_CHARGE' };      // what Guesty calls a charge, by what it is for
 const AFTER = 15 * 60000;                                     // for how long after a booking was changed Guesty's list may be behind
 
 /** What a booking or a quote costs, in the parts a person compares; null where it says none */
@@ -38,7 +39,7 @@ module.exports = ({ one, status, closed, booked, itself = () => false, enders = 
       const all = (found && Date.now() - Date.parse(found.lastUpdatedAt || '') < AFTER ? [found, r] : [r, found]).filter(Boolean); if (!all.length) return null;
       const of = k => first(...all.flatMap(x => [x[k], ...list(x.stay).slice(-1).map(p => p && p[k])])), party = of('numberOfGuests') || {}, day = (a, b) => String(first(of(a), of(b)) || '').slice(0, 10);
       return { in: day('checkInDateLocalized', 'checkIn'), out: day('checkOutDateLocalized', 'checkOut'), listing: String(first(of('unitId'), of('listingId'), of('unitTypeId'), pick(r, 'listing', '_id')) || ''), status: status(of('status')),
-        guests: num(of('guestsCount')) || 1, party: { adults: num(party.numberOfAdults), children: num(party.numberOfChildren), infants: num(party.numberOfInfants), pets: num(party.numberOfPets) }, leaves: String(of('plannedDeparture') || ''), money: money(r && r.money) };
+        guests: num(of('guestsCount')) || 1, party: { adults: num(party.numberOfAdults), children: num(party.numberOfChildren), infants: num(party.numberOfInfants), pets: num(party.numberOfPets) }, leaves: String(of('plannedDeparture') || ''), comes: String(of('plannedArrival') || ''), money: money(r && r.money) };
     },
     // Which of the nights from `from` to before `to` cannot be had on a listing at this moment: [{ day, why, booking, note }], one for each night. What `own`, a booking's id, takes itself is not counted
     async taken(c, listing, from, to, own = '') {
@@ -66,9 +67,10 @@ module.exports = ({ one, status, closed, booked, itself = () => false, enders = 
     end: async (c, id, w) => { await c.send('PUT', '/reservations-v3/' + at(id) + '/status', { status: w.asked ? 'closed' : 'canceled', ...(w.asked ? {} : { canceledBy: enders()[w.by] || enders().us, cancellationReason: w.why, cancellationNote: w.why }) }, { plain401: true, once: true }); },
     // so much more (or less, below zero) on its fare: what Guesty worked out, brought to what was agreed
     fare: async (c, id, w) => { await c.send('POST', '/price-adjustments/manual-total-amount', { reservationId: String(id), priceAdjustments: [{ amount: cents(w.by), normalType: 'AF', description: w.why }] }, { plain401: true }); },
-    // the hour it is left at, and what that costs: two requests, the one that can be sent again first
+    // the hour somebody leaves, or arrives, and what that costs: two requests, the one that can be sent again first. `as`: what the charge is for (KIND)
     leaves: async (c, id, w) => { await c.send('PUT', '/reservations-v3/' + at(id) + '/dates', { plannedDeparture: w.time, applyRecalculation: false }, { plain401: true, once: true }); },
-    charge: async (c, id, w) => { await c.send('POST', '/invoice-items/reservation/' + at(id), { title: w.title, amount: cents(w.amount), normalType: 'AFE', secondIdentifier: 'LATE_CHECKOUT', isUpsellFee: true, ...(w.why ? { description: w.why } : {}), ...(w.day ? { realizationDates: [{ date: w.day }] } : {}) }, { plain401: true }); },
+    comes: async (c, id, w) => { await c.send('PUT', '/reservations-v3/' + at(id) + '/dates', { plannedArrival: w.time, applyRecalculation: false }, { plain401: true, once: true }); },
+    charge: async (c, id, w) => { await c.send('POST', '/invoice-items/reservation/' + at(id), { title: w.title, amount: cents(w.amount), normalType: 'AFE', secondIdentifier: KIND[w.as] || KIND.late, isUpsellFee: true, ...(w.why ? { description: w.why } : {}), ...(w.day ? { realizationDates: [{ date: w.day }] } : {}) }, { plain401: true }); },
     // nights of a listing closed by hand, for every booking site at once, or opened again. `to`: the first day that is free again
     nights: async (c, listing, w) => { await c.send('PUT', '/availability-pricing/api/calendar/listings/' + at(listing), { startDate: w.from, endDate: before(w.to), status: w.open ? 'available' : 'unavailable', ...(w.open ? {} : { ...(w.reason ? { blockReason: w.reason } : {}), note: w.why }) }, { plain401: true }); }
   };
