@@ -1,7 +1,7 @@
 # Privacy Policy
 
 Mench is run by Shervin Enayati, in Vancouver, Canada. Write to support@mench.com about anything on this page. Last changed on December 31, 2026.
-This covers mench.com, the other sites that run on Mench, and Mench for Chrome, our browser extension.
+This covers mench.com, the other sites that run on Mench, our phone apps, and Mench for Chrome, our browser extension.
 In short:
 - You choose what goes on Mench and who can read it.
 - Your passwords are locked with a key that only you have. We can't open them.
@@ -23,6 +23,7 @@ We say so on Mench before a change that matters takes effect.
 - Keys you make for other apps: the day each was last used.
 All of this is kept as a list of interactions that only grows. You can change or remove what you published, and it stops showing. What it said stays in that history, where our administrators can read it, until you have yourself erased.
 We use cookies only to keep you signed in.
+Our phone apps keep a copy of your tasks, your messages and what they need for them on your phone, so that they work without signal. The copy is deleted when you sign out, and after 3 days without contact the app stops showing it. A photo you take in the app says when it was taken, and never where.
 
 #PrivacyWhatWeKeep
 
@@ -79,7 +80,7 @@ Everything travels over https. Passwords are locked with AES-256. Administrators
 - See what Mench holds about you on your profile, and download all of it in My Data.
 - Change or remove what you published.
 - Disconnect a browser on the page of Mench for Chrome.
-- Ask to be erased: open your profile on Mench and choose Erase in its menu, or write to support@mench.com. An administrator confirms it first, or tells you why not. Two weeks after that we blank your name, your contacts, your passwords, your files and what you wrote, for a project too. Whoever runs that project is told as soon as it is confirmed. Until your day comes you can change your mind. It is done within 30 days of your asking.
+- Ask to be erased: open your profile on Mench and choose Erase in its menu, or write to support@mench.com. An administrator confirms it first, and cannot refuse it. Two weeks after that we blank your name, your contacts, your passwords, your files and what you wrote, for a project too. Whoever runs that project is told as soon as it is confirmed. Until your day comes you can change your mind. It is done within 30 days of your asking.
 When somebody is erased, this stays:
 - What was signed or paid.
 - What others wrote, and that something once stood where theirs was.

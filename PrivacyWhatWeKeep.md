@@ -10,5 +10,6 @@
 - Keys you make for other apps: the day each was last used.
 All of this is kept as a list of interactions that only grows. You can change or remove what you published, and it stops showing. What it said stays in that history, where our administrators can read it, until you have yourself erased.
 We use cookies only to keep you signed in.
+Our phone apps keep a copy of your tasks, your messages and what they need for them on your phone, so that they work without signal. The copy is deleted when you sign out, and after 3 days without contact the app stops showing it. A photo you take in the app says when it was taken, and never where.
 
 #PrivacyWhatWeKeep

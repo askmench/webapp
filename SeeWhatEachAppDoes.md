@@ -2208,7 +2208,7 @@ Bring your conversations from ChatGPT, Claude, Grok or Gemini, and take what you
 - Choose the same files again, and it goes on where it stopped. Nothing is written twice.
 - Go on with an old conversation here, with any AI model you connected.
 - Download everything of yours, for another AI service or as one document.
-- Ask to be erased, from the dropdown of your own profile. An administrator says yes first, and who you are, what you wrote and what you sent are blanked on the day you are told then. Until that day you can take it back. Whoever runs a project you wrote for is told of it as soon as the day is set, so that they can keep what they still need.
+- Ask to be erased, from the dropdown of your own profile. An administrator confirms it first, and cannot refuse it. Who you are, what you wrote and what you sent are blanked on the day you are told then. Until that day you can take it back. Whoever runs a project you wrote for is told of it as soon as the day is set, so that they can keep what they still need.
 - No AI model is asked, so it costs nothing.
 
 #BringYourHistoryFromOtherAI @MyData
