@@ -3691,6 +3691,8 @@ async function signingIn(work, res) {
   return { ok: r.ok, error: r.error, fresh: r.fresh, ticket: r.ticket, suggest: r.suggest, handle: r.handle };
 }
 const editOf = body => (/^\d{1,18}$/.test(String(body.edit || '')) ? String(body.edit) : null);
+// the names in an intent that have no @ before them, found while it is written, by a rule (apps/44403.names.js)
+const namesMeant = require('./apps/44403.names')({ q, things, parts: ids => context.parts(ids), people: async ids => (await realPeople(ids)).human, languages: async () => (await pub.languages(q)).ids, connections: async () => privateValues.connections, idsOf: born.idsOf, log: m => console.log(m) });
 // what a text would publish
 async function previewIntent(site, me, body) {
   const edit = editOf(body), pv = await pub.preview(q, body.text, me, edit), no = await social.shut(me, body.text, edit);
@@ -3698,6 +3700,7 @@ async function previewIntent(site, me, body) {
   const files = await filesAmong(pv.refs.filter(x => x.sign === '@' && x.id).map(x => Number(x.id)));
   for (const x of pv.refs) { const f = x.sign === '@' && x.id ? files.get(Number(x.id)) : null; if (f) x.file = { url: f.url, kind: f.kind }; }      // a reference to a photo or a video: shown as one
   pv.problems = [...(pv.problems || []), ...commandRules.missing(pv.refs, (await formSettings().catch(() => ({ ai: [] }))).ai || [])];      // an AI command that takes a value and has none
+  if (body.names === true) pv.names = await namesMeant.found(me, String(body.text || ''), pv.refs.filter(x => x.sign === '@' && x.id).map(x => Number(x.id))).catch(e => { console.log('[new] the names in an intent were not looked up: ' + quiet(e)); return []; });
   return { ok: true, ...pv };
 }
 // an intent published, or changed (body.edit). `how.formed`: a form of the site put its lines together, and nobody typed whom it names (apps/7938657.js). `how.only`: one line of it alone was changed, which speaks of these entities (apps/4592.js): it names nobody anew, and has a limit of its own. `how.settled`: who may make this change was settled by whoever asks

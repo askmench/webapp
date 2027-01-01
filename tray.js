@@ -45,17 +45,15 @@ const ID = require('./ids');
 module.exports = {
   /* * In whose name they are written, the site's own sentences too (words.js): the owner's. '' for the site itself, or the handle somebody was born with. */ by: require('./born').OWNER,
   /** @type {{ handle: string, name: string, cover: string, bio?: string, under?: any[], named?: string }[]} */ entities: [
-    // Workload (apps/11662710.js): who is off and when, in whose place somebody has a task, what starts the loops anew, and what a day is full with
-    { handle: 'DaysOff', name: 'Days Off', cover: 'far fa-umbrella-beach', under: [['OnlyThisTeam', 30]], named: 'Workload', bio: 'On {an intent} about somebody: they do not work on the days it names, from the first to the last, or every week on the same day. They read it, and so do the people of the {space} it is kept to, and nobody else. A cleaning that is due on one of these days goes to the next person.' },
+    // the names in an intent with no @ before them, found while it is written (apps/44403.names.js): which kinds of entity are found so, what a member said no to, and the numbers of the rule
+    { handle: 'FoundAsItIsTyped', name: 'Found as It Is Typed', cover: 'far fa-at', named: 'Entities', bio: 'The kinds of {entities} whose names are found in {an intent} while it is written, with no @ before them: companies, places, and whatever else has a name of its own. Place a kind here, and its names are offered. Take it away, and each of them has to be typed with an @. A link that says 2 counts the lists under it too.' },
+    { handle: 'WordsThatStayWords', name: 'Words That Stay Words', cover: 'far fa-at', under: [['PrivateValues']], named: 'FoundAsItIsTyped', bio: 'The words you said no to when {Mench} offered {an entity} for them. It does not offer one for them again.' },
+    { handle: 'NamesFoundInAnIntent', name: 'Names Found in {an Intent}', cover: 'far fa-at', under: [['IntentLimits', 70, '12']], bio: 'How many names with no @ are offered at once while {an intent} is written.' },
+    { handle: 'ShareOfCapitalsInAName', name: 'Share of Capitals in a Name', cover: 'far fa-at', under: [['IntentLimits', 71, '60']], bio: 'A word that has a capital in the middle of a sentence so many times out of a hundred is a name, and not a word like any other.' },
+    { handle: 'TimesAWordIsSeen', name: 'Times a Word Is Seen', cover: 'far fa-at', under: [['IntentLimits', 72, '4']], bio: 'How often a word has to stand in the middle of a sentence on {Mench} before how it is written there says anything of it.' },
+    { handle: 'IntentsReadForWords', name: '{Intents} Read for Words', cover: 'far fa-at', under: [['IntentLimits', 73, '20000']], bio: 'How many of the newest {intents} are read, once a day, to know which words are names.' },
     { handle: 'FirstDayOff', name: 'First Day Off', cover: 'far fa-umbrella-beach', under: [[ID.DATA_DATE]], named: 'Workload', bio: 'The first of the days somebody is off.' },
     { handle: 'LastDayOff', name: 'Last Day Off', cover: 'far fa-umbrella-beach', under: [[ID.DATA_DATE]], named: 'Workload', bio: 'The last of the days somebody is off.' },
-    { handle: 'InPlaceOf', name: 'In Place Of', cover: 'far fa-people-arrows', under: [['TasksMenus', 70]], named: 'tasks', bio: 'On {a task}, with somebody beside it: whoever has the {task} does it in their place, since they are off that day. Once they are there after all, the {task} is theirs again.' },
-    { handle: 'WhenDaysOffChange', name: 'When Days Off Change', cover: 'far fa-umbrella-beach', under: [['Loops', 8], ['WhatAChangeSetsOff', 14]], named: 'Workload', bio: 'Somebody is off on other days than before. The works under it are done at once by every {loop} that does them, so that what is due on those days has somebody who is there.' },
-    { handle: 'HoursOfWorkADay', name: 'Hours of Work a Day', cover: 'far fa-business-time', under: [['MemberLimits', 93, '8']], bio: 'With how many hours of {tasks} a day of somebody is full. In {Workload} a day with more than that is red.' },
-    { handle: 'DaysOffAtOnce', name: 'Days Off at Once', cover: 'far fa-umbrella-beach', under: [['MemberLimits', 94, '366']], bio: 'How many days off in a row are said at once, at the most.' },
-    { handle: 'TimesOffOfAPerson', name: 'Times Off of a Person', cover: 'far fa-umbrella-beach', under: [['MemberLimits', 95, '60']], bio: 'How many times off somebody may have standing at once.' },
-    { handle: 'MaySeeWorkload', name: 'See who has how much to do', cover: 'far fa-bars-progress', under: [['OpenToMembers', 90]], named: 'Workload', bio: 'Their own line, and that of everybody in the {spaces} they run.' },
-    { handle: 'MayDoWorkload', name: 'Say when somebody is off', cover: 'far fa-umbrella-beach', under: [['OpenToMembers', 91]], named: 'Workload', bio: 'Themselves, or somebody in {a space} they run.' },
     // what a guest broke is claimed from them (apps/7691979.follows.js)
     // what a guest wrote in an app of somebody else's, answered by Genie AI through the API (apps/7704294.js, guest)
     // an AI model of whoever allows it builds new apps for members who have connected none (apps/3895805.js, apps/3900164.builds.js)
@@ -86,9 +84,11 @@ module.exports = {
     { handle: 'PlacesOfOneList', name: 'Places of One List on {a Link Map}', cover: 'far fa-circle-nodes', under: [['IntentLimits', 88, '28']], bio: 'How many stand around the one in the middle of {Link Map} where one list is shown by itself.' },
   ],
   /** @type {any[][]} */ links: [
-    // Workload, a tab of Tasks beside its name, over the whole width; and the loops that give cleanings start when days off change
-    ['apps', 'Workload'], ['TasksTabs', 'Workload', 3], ['AppsWithTabsBesideTheirName', 'tasks'], ['AppsAsWideAsTheWindow', 'Workload', 5], ['TabsThatStandAlone', 'Workload'], ['AppsWithoutANumber', 'Workload'], ['AppsEveryDay', 'Workload', 6],
-    ['WhenDaysOffChange', 'CheckoutCleaningSync', 1], ['WhenDaysOffChange', 'InspectionTasks', 2], ['WhenDaysOffChange', 'LongStayCleanings', 3],
+    // whose names are found as they are typed (apps/44403.names.js).
+    ['FoundAsItIsTyped', 'Companies', 1], ['FoundAsItIsTyped', 'ForProfitIncorporation', 2], ['FoundAsItIsTyped', 'NonProfitOrganization', 3], ['FoundAsItIsTyped', 'ConnectorGroups', 4, '2'], ['FoundAsItIsTyped', 'Countries', 5], ['FoundAsItIsTyped', 'Provinces', 6],
+    ['FoundAsItIsTyped', 'Cities', 7], ['FoundAsItIsTyped', 'Landmarks', 8], ['FoundAsItIsTyped', 'NaturalPlaces', 9], ['FoundAsItIsTyped', 'Place', 10], ['FoundAsItIsTyped', 'Thing', 11], ['FoundAsItIsTyped', 'RankedThings', 12], ['FoundAsItIsTyped', 'Universities', 13],
+    ['FoundAsItIsTyped', 'Airlines', 14], ['FoundAsItIsTyped', 'Airports', 15], ['FoundAsItIsTyped', 'NewsOutlets', 16], ['FoundAsItIsTyped', 'PublicServices', 17], ['FoundAsItIsTyped', 'SportsTeams', 18], ['FoundAsItIsTyped', 'SportsLeagues', 19], ['FoundAsItIsTyped', 'Musicians', 20],
+    ['FoundAsItIsTyped', 'KnownPeople', 21], ['FoundAsItIsTyped', 'Devices', 22], ['FoundAsItIsTyped', 'Vehicles', 23], ['FoundAsItIsTyped', 'Technologies', 24], ['FoundAsItIsTyped', 'Games', 25], ['FoundAsItIsTyped', 'Holidays', 26],
     // Link Map is an app, opened on an entity or an intent, and an entry of both their menus; Every Side is offered where a new intent is written
     ['apps', 'LinkMap'], ['AppsOfMench', 'LinkMap', 10], ['AppsWithoutANumber', 'LinkMap', 40], ['AppsThatOpenOnAnEntity', 'LinkMap', 20], ['AppsThatOpenOnAnIntent', 'LinkMap', 20], [ID.ENTITY_DROPDOWN, 'LinkMap', 31], [ID.INTENT_DROPDOWN, 'LinkMap', 13], ['PostType', 'EverySide', 40],
     // what stands around the middle of Link Map, in this order (apps/11716750.js)
@@ -100,7 +100,6 @@ module.exports = {
   ],
   /** @type {any[][]} */ named: [],
   /** @type {any[][]} */ blocked: [
-    ['feed', 'DaysOff'],
     // the plus menu of New offers the marks there is a use for. What does no more than a plain name, and what a press writes by itself, is read as ever where it is typed, and not offered
     ['NewNoteToSource', 3484644], ['NewNoteToSource', 3464720], ['NewNoteToSource', 41949], ['NewNoteToSource', 26600], ['NewNoteToSource', 10573], ['NewNoteToSource', 26599],
     ['NewNoteToNote', 3464734], ['NewNoteToNote', 44162], ['NewNoteToNote', 32304], ['NewNoteToNote', 32247]
@@ -117,11 +116,9 @@ module.exports = {
   /** @type {any[][]} */ his: [],
   /** @type {Record<string, string>} */ waits: { HomeCodeAsksGenie: 'the owner reads what the privacy policy is to say of a question asked by the code of a home first (apps/11542291.md)', },
   /** @type {any[]} */ changes: [
+    { handle: 'TasksTabs', was: 'and the same {tasks} on {a calendar}.', now: 'the same {tasks} on {a calendar}, and how much everybody has to do.' },
     // Day Plan leaves out whoever is off that day, as Workload says (apps/11663436.js)
     { intent: 'PlanWhoGoesWhereOnADay', was: '- Press Plan this day, and say who works.', now: '- Press Plan this day, and say who works. Whoever is off, as Workload has it, is not ticked, and what they have goes to somebody else.' },
-    // a cleaning on somebody's day off goes to the next person, and Workload shows who has how much to do (apps/11662710.js)
-    { intent: 'GiveEveryCheckoutItsCleaning', was: '- Whoever has a cleaning can ask an agent for the door code', now: '- Whoever is off that day does not get it. It goes to the next person: somebody else of the same {space}, or whoever cleans another home in that city, and of those the one with the least to do that day. The {task} says in whose place they have it, and they are told. Once the day off is taken back, it goes back.\n- Whoever has a cleaning can ask an agent for the door code' },
-    { intent: 'GiveWorkAndSeeItDone', was: '- A lead with a next step is {a task} as well, and stands here', now: '- {Workload}, beside List and {calendar}, has a line for each person: what is late, what is open, how much is due on each of the next seven days, and the days they are off.\n- A lead with a next step is {a task} as well, and stands here' },
     // a program reads a PDF as well (apps/9347229.check.js)
     { handle: 'LawPageNotOpened', was: 'turns programs away, is a file, or does not show them the section.', now: 'turns programs away, is a scan, or does not show them the section.' },
     // what is kept of a text that was sent (apps/7817864.reach.js). Read by the owner before it went up: #KeepThePrivacyPolicyTrue
@@ -204,9 +201,6 @@ module.exports = {
       words: 'What somebody changes stands on the screen the moment they press: on its line, in its window, and in every number that counts it. The server is told behind that, and nobody waits for its answer.\n\n- What the server refuses is put back as it was, with the reason. Words go back into the box they were written in.\n- Where the server was not reached, it is told again by itself. The server does each thing once, however often it arrives. Only what leaves for another service, such as an answer to a guest or a payment, is told once.\n- What is read from the server never takes back what was changed after the reading began.\n- A page waits only for what nobody can know before the server answers: whether a code is right, what a payment comes to, what {an AI model} says, what another service took. It says that it is waiting.\n\nOne shared part does it, `page/atonce.js`. `docs/site.md` says which of its ways is for what, under What is changed shows at once.\nShervin, 31 December 2026: "The UI should be instantly changed, and then it should try to sync the database in the background to that in a way that makes the interaction a lot more responsive and instantaneous."' },
   ],
   /** @type {{ key: string, title: string, words: string, refs?: string[], leads?: string[], after?: string, by?: string }[]} */ intents: [
-    // Workload (apps/11662710.js): what it does, for About
-    { key: 'SeeWhoHasTooMuchToDo', after: 'SeeWhatEachAppDoes', refs: ['Workload', 'tasks'], title: 'See who has too much to do, and say who is off',
-      words: "One line for each person in the {spaces} you run, so you see at once who has too much and who has room.\n\n- A line says how many {tasks} are late, how many are open, and how many hours are due in the next seven days.\n- Each day says how many {tasks} are due and how long they take. A bar shows how full the day is, and it turns red past the hours of a day, @HoursOfWorkADay.\n- Press a person for what stands behind their line, or a day for what is due then. Press {a task} to open it, and give it to somebody else there.\n- Say when somebody is off: from one day to another, or every week on the same day. Everybody says it for themselves, and whoever runs {a space} for its people. Only they and the people of that {space} read it.\n- A cleaning that is due on a day off goes to the next person by itself: somebody else of the same {space}, or whoever cleans another home in that city, whoever has the least to do that day. Take the day off back, and it returns.\n- Whoever runs no {space} sees their own line." },
     // what these three are for, under the apps (apps/11716750.js, apps/11716751.js, apps/44348.articles.js)
     { key: 'SeeWhatStandsAroundAnything', title: 'See what stands around anything, and why', refs: ['LinkMap'], after: 'WriteReadAndFindWhatMatters',
       words: ['{Link Map} lays one {entity} or {intent} in the middle, and around it who and what is linked to it.',
