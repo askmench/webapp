@@ -3,7 +3,8 @@
 /* An intent that references @AppPage, with an app on the same line, says what the page of that app shows. Each line of it that opens with one of the entities under @AppPage is a part of the page:
 
      @AppPage @OrderSupply            the app: an entity that stands under @apps, which gives the page its name, its picture and its address
-     @AppForm #SupplyOrderForm        a form: a tree of intents, each asking what it references asks. What a member fills in there becomes one intent of theirs
+     @AppForm #SupplyOrderForm        a form: a tree of intents, each asking what it references asks. What a member fills in there becomes one intent of theirs. Several after one another are all forms of it, walked each by its own
+                                      hashtag (apps/6016312.trees.js); the page of the app draws the first
      @AppLists @Repair                what it lists: the intents that reference this. Left out, it lists what was written with its form. A type of link lists what is tied by it: one a member presses (@Save) the intents the
                                       reader did, the last first; one a line begins with (@ReportEntity) the intents that have such a line. @InteractionCreator lists what the reader made, entities and intents
      @AppColumns #AStep Home, @X      what is said of each line: what was given at a step of the form, what the line says of an entity, who wrote it (@InteractionCreator) and when (@InteractionTime).
@@ -80,18 +81,18 @@ function titled(v) {
 }
 // an intent's words without the lines that only reference (what it asks, what that is added to, where it leads, who reads it): those Mench says it references, with a mark before them or without
 const wordsOf = c => { const refs = new Set((c.known || []).map(k => String(k).split(' ')[0].toLowerCase())); return String(c.text || '').split('\n').filter(l => !refs.has(l.trim().split(/\s+/)[0].replace(/^[^@#A-Za-z0-9]{1,2}(?=[@#])/, '').toLowerCase())).join('\n').trim(); };
-/** What an intent says of an app's page, from its words as Mench keeps them (references by number): { app, form, lists, columns, buttons, adds, goes, law, words }, each thing it names { sign, id, mark, words }
+/** What an intent says of an app's page, from its words as Mench keeps them (references by number): { app, forms, form: the first of them, lists, columns, buttons, adds, goes, law, words }, each thing it names { sign, id, mark, words }
     @param {any} body @param {Map<number, string>} parts an entity's number → what its line says */
 function readPage(body, parts) {
-  const out = { app: 0, form: 0, lists: [], columns: [], buttons: [], adds: [], goes: [], law: -1, words: '' }, words = [];
+  const out = { app: 0, form: 0, forms: [], lists: [], columns: [], buttons: [], adds: [], goes: [], law: -1, words: '' }, words = [];
   for (const ln of Mench.tokenize(String(body || ''))) {
     const first = ln.segs.find(s => s.ref || (s.text || '').trim()), part = first && first.ref && first.sign === '@' && !first.prefix ? parts.get(N(first.name)) : '';
     if (!part) { if (ln.segs.some(s => !s.ref && (s.text || '').trim()) || !ln.segs.some(s => s.ref)) words.push(ln.raw); continue; }      // (a line that only references wires the intent)
     const named = []; let at = null; for (const s of ln.segs.slice(ln.segs.indexOf(first) + 1)) { if (s.ref) { at = N(s.name) > 0 ? { sign: s.sign, id: N(s.name), mark: s.prefix || '', words: '' } : null; if (at) named.push(at); } else if (at) at.words += s.text; }      // (a name nobody has is no number: it says nothing, and neither do the words after it)
     for (const x of named) x.words = x.words.trim().replace(/[,;·]+$/, '').trim();
-    if (part === 'app') out.app = (named.find(x => x.sign === '@') || {}).id || out.app; else if (part === 'form') out.form = (named.find(x => x.sign === '#') || {}).id || out.form; else if (part === 'law') out.law = (named.find(x => x.sign === '@') || {}).id || 0; else out[part].push(...named);
+    if (part === 'app') out.app = (named.find(x => x.sign === '@') || {}).id || out.app; else if (part === 'form') out.forms.push(...named.filter(x => x.sign === '#').map(x => x.id)); else if (part === 'law') out.law = (named.find(x => x.sign === '@') || {}).id || 0; else out[part].push(...named);
   }
-  out.words = words.join('\n').trim(); return out;
+  out.words = words.join('\n').trim(); out.form = out.forms[0] || 0; return out;
 }
 /** What a page lists, by the entities after @AppLists: `by`, what an intent references; of the types of link, `lines`, how a line of an intent begins, and `did`, what a reader does with an intent; `made`: what its reader made
     @param {any[]} lists @param {Map<number, any>} types each type of link by its number */
@@ -126,9 +127,9 @@ function shapeOf(root, { kids, cards, asks, picks = new Map(), days = new Set(),
 const ASKED = new Set(['pick', 'picks', 'counts', 'choice', 'several', 'number', 'text', 'date', 'url', 'file']);      // the steps something is filled in at
 
 /** @param {any} at what the server hands over: how it reads an intent for somebody (`reads`), writes one as a member (`write`) and one again (`change`), the words of one as its writer has them (`source`), which entities
-    are files (`IS_FILE`) and where each opens (`files`), where an app is (`placeOf`), how one is offered to everybody (`offer`: apps/6287.adds.js), what a member made (`created`: apps/5736954.js), and how many
-    whole intents stand on a page (`perPage`) */
-module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksOf, CARD, LIMITS, OPEN, GRANTED, seen = () => 'true', reads, write, change, source, files = async () => new Map(), IS_FILE = () => 'false', placeOf, apps, home = () => 0, byWhom, created = async () => ({ total: 0, rows: [] }), perPage = async () => SHOWS.rows, laws = null, offer = { kinds: async () => [], yes: async () => true, put: async () => ({}) }, moved = () => {}, log = () => {} }) => {
+    are files (`IS_FILE`) and where each opens (`files`), where an app is (`placeOf`), how one is offered to everybody (`offer`: apps/6287.adds.js), what a member made (`created`: apps/5736954.js), who keeps the
+    connection that brought an entity in (`keeper`: apps/6016312.visits.js), and how many whole intents stand on a page (`perPage`) */
+module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksOf, CARD, LIMITS, OPEN, GRANTED, seen = () => 'true', reads, write, change, source, files = async () => new Map(), IS_FILE = () => 'false', placeOf, apps, home = () => 0, byWhom, created = async () => ({ total: 0, rows: [] }), keeper = async () => null, perPage = async () => SHOWS.rows, laws = null, offer = { kinds: async () => [], yes: async () => true, put: async () => ({}) }, moved = () => {}, log = () => {} }) => {
   const { Say, Refuse } = pub;
   const at = async () => { const ids = await born.idsOf(q, BORN); return Object.fromEntries(BORN.map(h => [low(h), N(ids[low(h)]) || 0])); };
   /* ---------- the apps that are said on Mench ---------- */
@@ -174,7 +175,7 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
     return { root: d.form, first, ids: new Set(ids.map(N)), steps, homes: steps.some(s => s.kind === 'pick' && s.list === t.genieactivated), any: steps.some(s => s.list === t.genieactivated), genie: t.genieactivated };
   }, { of: [d.form] }));
   // The steps of the forms that write tasks, by their numbers: what was answered at one of them is no step of the task it stands in, to be checked off (apps/3897375.js)
-  async function asked() { const t = await at(), out = new Set(); for (const d of (await look()).values()) if (d.form && givesWork(d, t)) for (const id of (await form(d)).ids) if (id !== d.form) out.add(id); return out; }
+  async function asked() { const t = await at(), out = new Set(); for (const d of (await look()).values()) if (givesWork(d, t)) for (const root of d.forms) for (const id of (await form({ ...d, form: root })).ids) if (id !== root) out.add(id); return out; }
   // The spaces something written with it can be for: those the member is in; where the page is kept to some, those. `open`: or for everyone. Where a home is picked nobody is asked: the home decides it (goesTo)
   async function spacesFor(me, d, f) {
     const kept = d.limits && d.limits.filter(l => l.any).map(l => l.id), out = []; if (!me || (f && f.homes)) return { list: out, open: false };
@@ -292,10 +293,14 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
     return out;
   }
 
-  /** POST /api/app/<the app> { space, given: { a step's hashtag: what was filled in there } }: one intent, written as the member @param {any} site @param {any} me @param {string} handle @param {any} body */
-  async function add(site, me, handle, body = {}, writer = null) {
+  /** The app as the form of it that somebody filled in makes it: of several, the one of this hashtag, else the first @param {any} d @param {any} [tag] */
+  async function formOf(d, tag) { const [p] = tag && d.forms.length > 1 ? await mench.intents(q, { named: low(tag), id: d.forms }, 'id') : []; return p ? { ...d, form: N(p.id) } : d; }
+  /** POST /api/app/<the app> { form: of several, the hashtag of the one it is, space, given: { a step's hashtag: what was filled in there } }: one intent, written as the member. For somebody who is none it is written as `writer`, and `me` is
+      whose rights choose the home. `also`: entities it references besides, by their handles; `says`: what stands under their words @param {any} site @param {any} me @param {string} handle @param {any} body
+      @param {{ id: number, handle: string } | null} [writer] @param {{ also?: string[], says?: string }} [more] */
+  async function add(site, me, handle, body = {}, writer = null, { also = [], says = '' } = {}) {
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
-    const d = await of(handle), f = d && (await opens(d, me)) !== null ? await form(d) : null; if (!(await fills(f, me))) throw new Say(Sx('SayThisAppHasNoFormToFillIn', "This {app} has no {form} to fill in"));
+    const app = await of(handle), d = app && await formOf(app, body.form), f = d && (await opens(d, me)) !== null ? await form(d) : null; if (!(await fills(f, me))) throw new Say(Sx('SayThisAppHasNoFormToFillIn', "This {app} has no {form} to fill in"));
     const { list, open } = await spacesFor(me, d, f), p = list.find(x => low(x.handle) === low(body.space)); if (!p && !(f && f.homes) && !(open && !body.space)) throw new Say(Sx('SayChooseASpaceOfYours', "Choose {a space} of yours"));
     const pick = await choices(me, f), into = (await pub.lookup(q, [], f.steps.flatMap(s => s.adds || []))).un, given = body.given && typeof body.given === 'object' ? body.given : {}, lines = [], heads = [], under = [], filled = new Set(), t = await at(), work = givesWork(d, t), today = zones.dayIn((await zones.now(q)).of(p ? p.id : 0)); let home = null, first = '', on = '', does = '';
     for (const s of f.steps) {
@@ -328,13 +333,14 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
     if (!filled.size) throw new Say(Sx('SayNothingIsFilledInYet', "Nothing is filled in yet"));
     // what it says of every line written with its form: a day as so many days from today
     const names = await pub.lookup(q, d.adds.map(x => x.sign + x.id), []); for (const x of d.adds) lines.push(x.mark + x.sign + (x.sign === '@' ? (names.un.get(x.id) || {}).handle : names.pn.get(x.id)) + (x.words ? ' ' + ([t.duedate, t.startafter].includes(x.id) ? inDays(x.words, today) : x.words) : ''));
+    lines.push(...also.map(h => '@' + h)); if (says) under.push(says);
     const own = d.of.by.filter(id => !d.adds.some(y => y.id === id)).slice(0, 1), listed = own.length ? await pub.lookup(q, [], own) : null; for (const id of own) lines.push('@' + (listed.un.get(id) || {}).handle);      // what it lists, it lists by this
     // what is written for a home goes to the space that takes care of it: as a task, it is given to whoever runs that space, unless the page names somebody, for the day the form chose
     const to = home ? await goesTo(me, d, home) : null; if (home && !to) throw new Say(Sx('SayNobodyTakesCareOfThatListingYetAskWhoeverRun5n5e', "Nobody takes care of that {listing} yet. Ask whoever runs your {space}"));
     if (to && work) { const who = new Map((await mench.entities(q, { id: [...to.heads, t.duedate].filter(Boolean) }, 'id, handle')).map(u => [N(u.id), u.handle])); if (!d.adds.some(x => x.mark)) for (const id of to.heads) if (who.has(id)) lines.push(gives.now.mark + who.get(id)); if (on && who.has(t.duedate) && !d.adds.some(x => x.id === t.duedate)) lines.push('@' + who.get(t.duedate) + ' ' + on); }
     const where = to || p, limits = where ? [spaces.held().marks.kept, ';@' + where.handle].filter(Boolean) : [], head = heads.length ? heads.join(', ') : first.slice(0, 120);
     const done = await write(site, writer || me, [does ? inert([...heads, does].join(': ')) : inert(f.steps[0].title + (head ? ': ' + head : '')), ...(under.length ? ['', ...under] : []), '', ...lines, ...limits].join('\n'), !!writer);
-    log('[apps] member ' + me.id + ' wrote with @' + d.app.handle + ': ' + filled.size + ' filled in' + (where ? ', for space ' + where.id : '')); return { ...done, ok: true, app: d.app.handle, to: to ? { name: to.name } : undefined };
+    log('[apps] ' + (writer ? 'somebody with no account' : 'member ' + me.id) + ' wrote with @' + d.app.handle + ': ' + filled.size + ' filled in' + (where ? ', for space ' + where.id : '')); return { ...done, ok: true, app: d.app.handle, to: to ? { name: to.name } : undefined };
   }
   /** One of these about a home, with nobody at its form: for an agent, once its member said yes (apps/5699954.doing.js); and for the page of a stay (Guest Stay), written as somebody who is no member (`writer`), where `me` is whose rights choose the home.
       It is for now, the first of the answers that is no day to come; `later`: for the one that is
@@ -411,7 +417,7 @@ module.exports = ({ q, pool = null, born, pub, spacesApp, homes, present, marksO
       const rows = await mench.intents(q, { body: mench.SOME, if: `EXISTS (SELECT 1 FROM mench.active_links l WHERE l.intent_in = p.id AND l.entity_type = :next AND l.intent_out = ANY(:outs::bigint[]) AND l.entity_in IS NULL AND l.entity_out IS NULL)` + (work ? ' AND ' + OPENED : ''), given: { next: NEXT, outs: outs.map(o => o.id), over: t.completedtasks } }, 'p.id, p.hashtag, p.body, p.entity_creator AS creator', 'p.id DESC', WAITS), handles = new Map((rows.length ? await mench.entities(q, { id: [...new Set(rows.map(r => N(r.creator)))] }, 'id, handle') : []).map(u => [N(u.id), u.handle]));
       for (const r of rows) {
         const said = givenOf(r.body), o = outs.find(x => said.has(x.id)); if (!o) continue; const was = (/^\d{4}-\d{2}-\d{2}/.exec(said.get(o.id)) || [''])[0], me = { id: N(r.creator), handle: handles.get(N(r.creator)) }; if (was && was < past) continue;
-        if (!people.has(me.id)) people.set(me.id, await homes.of(me, { next: true })); const got = people.get(me.id); if (!got || !got.checkouts) continue;      // (what they may ask something for, read as they would see it; not read yet: at the next turn)
+        if (!people.has(me.id)) { const own = await homes.of(me, { next: true }), by = own && !own.rows.length ? await keeper(me.id).catch(() => null) : null; people.set(me.id, by ? await homes.of(by, { next: true }) : own); } const got = people.get(me.id); if (!got || !got.checkouts) continue;      // (what they may ask something for, read as they would see it, or for a guest, who has no account, as whoever keeps the connection they came by; not read yet: at the next turn)
         const names = new Set([...String(r.body).matchAll(/@(\d+)/g)].map(m => N(m[1]))), home = got.rows.find(h => (h.all || [h]).some(x => names.has(x.id))), day = home ? home.next || '' : was; if (!home || day === was || (was && was <= home.day)) continue;
         try {
           const src = await source(site, r.hashtag, me); if (!src) continue; const lines = String(src.text).split('\n'), at$ = lines.findIndex(l => l.trim().startsWith('#') && first(l) === low(o.hashtag)), by = due ? lines.findIndex(l => l.trim().startsWith('@') && first(l) === low(due)) : -1; if (at$ < 0) continue;

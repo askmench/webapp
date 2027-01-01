@@ -14,7 +14,7 @@ assert.ok(!/req\.method === 'POST' && url === '\/api\/(?!media'|mydata\/file'|gu
 for (const list of ['MORE', 'STILL', 'UNSAID']) for (const m of at('const ' + list + ' = new Set([', ']);').matchAll(/'([^']+)'/g)) assert.ok(all.has(m[1]), list + ' names ' + m[1] + ', which is no door');
 
 // What nobody signed in is asked to be: signing in and out, and two that see for themselves who asks
-assert.deepStrictEqual(groups.anyone.sort(), ['gueststay', 'leadpage', 'login/link', 'login/start', 'login/verify', 'logout', 'new', 'order', 'signup']);
+assert.deepStrictEqual(groups.anyone.sort(), ['forms', 'gueststay', 'leadpage', 'login/link', 'login/start', 'login/verify', 'logout', 'new', 'order', 'signup']);
 // Never through a key: what makes or takes back a key, opens a secret, spends or moves money, lets another person in, or is an administrator's
 for (const name of ['keys', 'connect', 'vault', 'spaces', 'payroll', 'geniebilling/card/start', 'geniebilling/card/done', 'geniebilling/card', 'geniebilling/automatic', 'geniebilling/details', 'geniebilling/pay', 'geniebilling/admin', 'pms/act', 'pms/serve', 'pms/mailback', 'calendar/event', 'invoices/sell', 'allmodels/key', 'allmodels/read', 'domains/make', 'domains/close', 'tasks/checkoutsync', 'chromeextension/keep', 'customagents']) assert.strictEqual(all.get(name), 'here', name);
 // Nor through a loop: an intent sent to a list, whoever signs in as another, a member's own past brought in, a fork, and the windows that ask an AI

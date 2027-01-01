@@ -3,7 +3,7 @@
      stay where they are. A swipe up goes on and a swipe down goes back, and the next slide follows the finger. The walk itself, what is answered and kept and where the way leads, is that of apps/44328.page.js:
      this is only how Slide shows it (`slideLook`, what a look hands over is said there).
 
-     An intent without a photo or a video stands on the last one that was on the way, out of focus, and before there was one, on the picture behind the site's home page.
+     An intent without a photo or a video stands on the last one that was on the way, out of focus, and before there was one, on the picture of the home its form is about, else on the picture behind the site's home page.
      Everything is there before it is asked for: the next slide is drawn already, the photos of the tree are fetched from the nearest on, and the next videos are loaded.
 
      A press on a photo shows it alone and whole, and one more brings the words back; a press on a video holds it, and lets it go on. A video plays while its slide is in front, over and over, and without its sound
@@ -19,6 +19,7 @@
   // what an intent without a photo stands on: the last photo on the way to it, or a frame of the last video (slUnder), else the site's own picture
   function slGround() {
     for (let i = fx.path.length - 1; i >= 0; i--) { const [f] = fxPics(fxIntent(fx.path[i].tag)); if (f) return '<div class="slground">' + (f.kind === 'video' ? '<canvas class="slsoft" width="32" height="18" data-frame="' + esc(f.url) + '" aria-hidden="true"></canvas>' : '<img class="slsoft" src="' + esc(f.url) + '" alt="" aria-hidden="true">') + '</div>'; }
+    const home = fx.data && fx.data.on && fx.data.on.photo; if (home) return '<div class="slground"><img src="' + esc(home) + '" alt="" aria-hidden="true" referrerpolicy="no-referrer"></div>';      // (the home a form is about)
     return '<div class="slground">' + (SITE.background && !isVideo(SITE.background) ? '<img src="' + esc(SITE.background) + '" alt="" aria-hidden="true">' : '') + '</div>';
   }
   function slFrame(html, { p, took = [], cls = '' } = {}) {

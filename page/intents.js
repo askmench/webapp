@@ -201,11 +201,12 @@
   // An intent's text, with every reference shown exactly as it is written: its mark, its @ or #, and its name, as one link
   // (a pointer resting on it shows that entity or intent). A line that references a photo or video is that photo or video,
   // in its place, with its caption; lines of them one after another (blank lines aside) stand together as one group.
-  // minimal (Focus, one intent at a time): only what the reader reads. A line that only wires the intent (a reference with a
-  // mark in front of it, such as +@Name, or a reference standing alone) is left out; its photos and videos still show.
+  // minimal (a walk, one intent at a time): only what the reader reads. A line that only wires the intent (one that begins with a
+  // reference with a mark in front of it, such as +@Name, or one of nothing but references) is left out; its photos and videos still show.
   // A line that gives a field its value says it as a person does (page/fieldvalues.js); edits: the hashtag of the intent, where its reader may change it there.
   function rich(text, known, files, minimal, drop, E, at, shown, edits) {    // known: the references Mench resolved; without it every name is linked. files: the intent's photos and videos. E: the intents inside it (embedsOf); shown: those shown already
     const real = known ? refsOf(known) : null, nths = new Map(), byHandle = new Map((files || []).map(f => [String(f.handle || '').toLowerCase(), f])), placed = new Set(), out = [], embedded = shown || new Set();
+    const ONLY_NAMES = /^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/;      // a line with no words of its own around what it names
     let group = [], firstIn = -1, lastIn = -1, open = null;      // open: the Markdown that goes on from line to line: { is: 'item' | 'quote', its: the entries of a list, the lines of a quote }
     const hides = ME && Array.isArray(ME.hides) && ME.hides.length ? new Set(ME.hides) : null;
     const shut = () => { if (open) { out.push(open.is === 'item' ? markList(open.its) : '<blockquote class="mkq">' + open.its.join('') + '</blockquote>'); open = null; } };
@@ -221,8 +222,8 @@
       if (!t && group.length) continue;                      // a blank line between two of them keeps them together
       if (drop && drop.has(t.toLowerCase())) { if (drop.list && t.toLowerCase() === drop.at) { flush(); out.push(drop.list); drop.list = ''; } continue; }     // shown otherwise: a quoted intent beneath the words, a poll's options as the poll, what it names as a list
       // a home page leaves out every line that is only references, with no words of its own around them
-      if (minimal === 'home') { if (/^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t)) continue; if (!t && (!out.length || /^<p>\s*<\/p>$/.test(out[out.length - 1]))) continue; }
-      else if (minimal === 'chat' ? /^;@[A-Za-z0-9_]+$/.test(t) : minimal && (/^([+\-!?:;.,|=_~^*][@#][A-Za-z0-9]|[@#][A-Za-z0-9._]+$)/.test(t) || (minimal === 'task' && (dueLine().test(t) || /^(?:[+\-!?:;.,|=_~^*]?[@#][A-Za-z0-9._]+[ \t]*)+$/.test(t))))) continue;      // a chat leaves out only the lines that say who it is for; a task, the lines its fields show
+      if (minimal === 'home') { if (ONLY_NAMES.test(t)) continue; if (!t && (!out.length || /^<p>\s*<\/p>$/.test(out[out.length - 1]))) continue; }
+      else if (minimal === 'chat' ? /^;@[A-Za-z0-9_]+$/.test(t) : minimal && (/^[+\-!?:;.,|=_~^*][@#][A-Za-z0-9]/.test(t) || ONLY_NAMES.test(t) || (minimal === 'task' && dueLine().test(t)))) continue;      // a chat leaves out only the lines that say who it is for; a task, the lines its fields show as well
       const k = t ? markOf(line, few) : null, on = open && (k ? k.is === open.is : open.is === 'item' && t && /^[ \t]{2,}/.test(line)); if (!on) flush();      // on: one more entry, one more line of the quote, or a line that stands in under its entry
       if (E && !minimal && E.how === 'steps' && /^#[A-Za-z0-9]/.test(t)) { if (firstIn < 0) { firstIn = out.length; out.push(embSteps(E)); } continue; }      // (a plain # that begins a line leads on to a step)
       if (E && !minimal && E.p.more && embAlone(t, E) && !E.map.has(embName(t))) continue;

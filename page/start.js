@@ -226,10 +226,10 @@
     return JSON.parse(got.text);
   };
   /* The tree a walk goes through (GET /api/discover) is asked early too, and may wait five minutes for its walk: by the head of the page, where the address opens one (earlyOf in server.js), and by a page whose button
-     starts one (walkSoon), with the code that shows it. So the walk is there as the button is pressed. walkTake gives it: null, there is no such tree; undefined, it could not be read */
-  const walkAt = tag => '/api/discover/' + encodeURIComponent(String(tag).toLowerCase()); if (window.MENCH_WALK) early.set(window.MENCH_WALK.path, { at: Date.now(), answer: window.MENCH_WALK.answer });
+     starts one (walkSoon), with the code that shows it. So the walk is there as the button is pressed. walkTake gives it: null, there is no such tree; undefined, it could not be read. `on`: what the link of a form says it is about, ['@Home', '@Reservation'] */
+  const walkAt = (tag, on = []) => '/api/discover/' + encodeURIComponent(String(tag).toLowerCase()) + (on.length ? '?on=' + on.join(',') : ''); if (window.MENCH_WALK) early.set(window.MENCH_WALK.path, { at: Date.now(), answer: window.MENCH_WALK.answer });
   const walkSoon = tag => setTimeout(() => { const path = walkAt(tag), had = early.get(path); if (document.hidden) return; if (had && Date.now() - had.at > 5000) early.delete(path); earlyAsk(path, Tx('SaySlide', "Slide")); bring('slideLook', true).catch(() => { /* it comes as it is asked for */ }); }, 200);
-  const walkTake = async tag => { const path = walkAt(tag), e = early.get(path); early.delete(path); const r = (e && Date.now() - e.at < 300000 && await e.answer) || await earlyGet(path, Tx('SaySlide', "Slide")); return !r || (!r.ok && r.status !== 404) ? undefined : r.ok ? JSON.parse(r.text) : null; };
+  const walkTake = async (tag, on) => { const path = walkAt(tag, on), e = early.get(path); early.delete(path); const r = (e && Date.now() - e.at < 300000 && await e.answer) || await earlyGet(path, Tx('SaySlide', "Slide")); return !r || (!r.ok && r.status !== 404) ? undefined : r.ok ? JSON.parse(r.text) : null; };
   const earlyOf = a => {
     if (!a || a.target === '_blank' || a.hasAttribute('download')) return '';
     let url; try { url = new URL(a.href, location.href); } catch (e) { return ''; }

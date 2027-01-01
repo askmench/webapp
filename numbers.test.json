@@ -728,6 +728,8 @@
  "HourMembersAreToldUntil": 20,
  "SentFromOneAddressAnHour": 6,
  "SentThroughOnePageAnHour": 60,
+ "FormsFromOneAddressAnHour": 20,
+ "FormsForOneHomeAnHour": 30,
  "EstimatesAnHour": 40,
  "CharactersInALetter": 3000,
  "RulesThatFitAQuestion": 12,

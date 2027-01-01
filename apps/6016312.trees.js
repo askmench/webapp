@@ -15,7 +15,7 @@
 
    Several questions can be asked for one part, each on a way of its own. So another tree is a form of that app as soon as its questions say with +@ what they ask for, in whatever words and in whatever order.
 
-   An app that is said on Mench (apps/7938657.js) names its form behind @AppForm. One with code of its own says in apps/<its id>.forms.js what is the code's, by what the first intent references, by the handle that was born with:
+   An app that is said on Mench (apps/7938657.js) names its form behind @AppForm, or several of them: what is sent says which (`form`). One that needs no account is opened by the link of a home (apps/6016312.visits.js). One with code of its own says in apps/<its id>.forms.js what is the code's, by what the first intent references, by the handle that was born with:
 
      Expenses: { to: 'expenses',                 the address of its app that takes it (/api/expenses)
        with: { do: 'log' },                      what is always sent with it
@@ -71,7 +71,7 @@ module.exports = ({ q, born, said, byWhom, from = {}, can = {}, wordOf, placeOf 
   /** Every tree that is a form of an app, by the number of its first intent: { key: what it is a form of, app, coded, parts, kept: the spaces its first intent is kept to } */
   const look = () => made('the trees that are forms of the apps', async () => {
     const id = await idOf(), to = await goes(), of = new Map([...to.keys()].map(h => [id(h), h])), hands = new Set((await byWhom()).map(N)), all = new Map();
-    for (const [key, d] of await said.look()) if (d.form) all.set(d.form, { key, app: key });
+    for (const [key, d] of await said.look()) for (const root of d.forms) all.set(root, { key, app: key, of: d.forms.length });      // (of: how many forms that app has)
     const rows = await mench.links(q, { entity_type: ID.MENTION, entity_in: [...of.keys()].filter(x => x > 0), intent_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE, if: `EXISTS (SELECT 1 FROM mench.active_links s WHERE s.intent_in = l.intent_in AND s.entity_type = ${ID.MENTION} AND s.entity_in = ${ID.START})` }, 'l.intent_in, l.entity_in', 'l.id');
     const tops = new Map((rows.length ? await mench.intents(q, { with: { c: 'version' }, id: [...new Set(rows.map(r => N(r.intent_in)))], body: mench.SOME }, 'p.id, p.entity_creator AS creator, c.entity_creator AS hand') : []).map(p => [N(p.id), p]));
     for (const r of rows) { const p = tops.get(N(r.intent_in)), key = of.get(N(r.entity_in)); if (p && !all.has(N(p.id)) && hands.has(N(p.creator)) && hands.has(N(p.hand))) all.set(N(p.id), { key, app: to.get(key).app, coded: CODED[key], parts: to.get(key).parts }); }
@@ -86,7 +86,7 @@ module.exports = ({ q, born, said, byWhom, from = {}, can = {}, wordOf, placeOf 
   async function walk(me, root) {
     const x = (await look()).get(N(root)); if (!x) return null;
     const { f, shown } = await said.asks(me, await whose(N(root), x)), { form: steps, ...rest } = shown; if (!f || !steps) return null;
-    return { ...rest, ...where(x), to: x.coded ? x.coded.to : 'app/' + x.key, with: x.coded && { ...x.coded.with, ...(x.coded.kept && x.kept && x.kept.length === 1 ? { [x.coded.kept]: x.kept[0].h } : {}) }, then: x.coded && x.coded.then, moments: (x.coded && x.coded.moments) || undefined, made: (x.coded && x.coded.made) || undefined, zero: (x.coded && x.coded.zero) || undefined, ...(x.coded ? { ...bound(f.steps, x.parts), spaces: [], open: false } : {}),
+    return { ...rest, ...where(x), to: x.coded ? x.coded.to : 'app/' + x.key, with: x.coded ? { ...x.coded.with, ...(x.coded.kept && x.kept && x.kept.length === 1 ? { [x.coded.kept]: x.kept[0].h } : {}) } : x.of > 1 ? { form: f.steps[0].hashtag } : undefined, then: x.coded && x.coded.then, moments: (x.coded && x.coded.moments) || undefined, made: (x.coded && x.coded.made) || undefined, zero: (x.coded && x.coded.zero) || undefined, ...(x.coded ? { ...bound(f.steps, x.parts), spaces: [], open: false } : {}),
       steps: Object.fromEntries(f.steps.map(s => [s.hashtag, { kind: s.kind, cover: s.cover, about: s.kind === 'number' ? s.text || undefined : undefined, into: s.into, time: s.time, day: s.day, out: s.day ? s.options.filter(o => o.out).map(o => o.hashtag) : undefined, says: s.options && s.options.some(o => o.text) ? Object.fromEntries(s.options.map(o => [o.hashtag, o.text])) : undefined }])) };
   }
   /** The questions of each tree of a form that this member may read, for the page of its app: [{ form: its hashtag, kept, amount: { t, about, need }, … }], each by the part of what is sent it is answered for. Nothing where there

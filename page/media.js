@@ -15,10 +15,12 @@
       return out && (k < 1 || out.size < file.size || type === 'image/jpeg') ? out : file;
     } catch (e) { return file; }
   }
+  // Where somebody with no account sends a photo, and what says whose it is: { to, as: { a header: what it holds } }, while the form they have the link of is open (apps/44328.page.js)
+  let fileDoor = null;
   function sendFile(blob, onPart, sealed, voice, paper) {      // paper: it may be a PDF, which is kept sealed alone
     return new Promise(resolve => {
       const x = new XMLHttpRequest();
-      x.open('POST', '/api/media' + (sealed || voice ? '?' + [sealed ? 'sealed=1' : '', voice ? 'voice=1' : '', paper ? 'paper=1' : ''].filter(Boolean).join('&') : '')); x.setRequestHeader('x-mench', 'upload'); if (appNow()) x.setRequestHeader('x-mench-app', appNow()); x.setRequestHeader('content-type', blob.type || 'application/octet-stream');
+      x.open('POST', fileDoor ? fileDoor.to : '/api/media' + (sealed || voice ? '?' + [sealed ? 'sealed=1' : '', voice ? 'voice=1' : '', paper ? 'paper=1' : ''].filter(Boolean).join('&') : '')); x.setRequestHeader('x-mench', 'upload'); for (const [k, v] of Object.entries(fileDoor ? fileDoor.as : {})) x.setRequestHeader(k, v); if (appNow()) x.setRequestHeader('x-mench-app', appNow()); x.setRequestHeader('content-type', blob.type || 'application/octet-stream');
       x.upload.onprogress = e => { if (e.lengthComputable) onPart(e.loaded / e.total); };
       x.onload = () => { let r = null; try { r = JSON.parse(x.responseText); } catch (e) { /* not ours */ } menuNums(); resolve(r && typeof r === 'object' ? r : { ok: false, error: Tx('SayThatDidNotWorkTryAgain4st2', "That did not work. Try again") }); };
       x.onerror = x.onabort = () => resolve({ ok: false, error: Tx('SayTheUploadWasInterruptedCheckYourConnectionAn39wp', "The upload was interrupted. Check your connection and try again") });

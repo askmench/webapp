@@ -60,6 +60,11 @@ const LIST = ROWS.map(r => ({ ...r, words: wordsOf(r) })), found = typed => find
       its.wrote(70); kept.set('unread', 1); const none = await homes.comes(dan, [3]); kept.clear(); assert.deepStrictEqual([none, (await homes.comes(dan, [3])).guests], [undefined, 2], 'while the stays are still being read nothing is said, and that is not kept');
     } finally { Date.now = real; }
   });
+  await test('who is in a home now, by the clock there: on a day one guest leaves and another comes, whoever leaves until the cleaning between them is due, and then whoever comes', async () => {
+    const at = async (id, when) => homes.here(dan, await homes.one(dan, 'L' + id), Date.parse(when));      // (Vancouver is seven or eight hours behind: an older list of time zones says eight)
+    assert.deepStrictEqual([await at(3, '2027-01-05T20:00:00Z'), await at(3, '2027-01-08T18:00:00Z'), await at(3, '2027-01-08T22:00:00Z'), await at(3, '2027-01-09T01:00:00Z'), await at(3, '2027-01-12T20:00:00Z'), await at(3, '2027-01-20T20:00:00Z'), await at(3, '2027-02-10T17:00:00Z'), await at(2, '2027-01-05T20:00:00Z')], [21, 21, 21, 22, 22, 0, 24, 0], 'one who was called off is never there');
+    its.wrote(70); kept.set('unread', 1); assert.strictEqual(await at(3, '2027-01-05T20:00:00Z'), undefined, 'not known while the stays are still being read'); kept.clear(); its.wrote(70);
+  });
   await test('while the listings are still being read it says so, and asks again', async () => { its.wrote(5); kept.set('reading', 1); assert.deepStrictEqual(await homes.page(dan), { ok: true, loading: true, rows: [] }); kept.clear(); assert.strictEqual((await homes.page(dan)).total, 3); });
 
   /* Which of them are offered: both connections are shared with Company (10), over USA (11) with a project that cleans in San Francisco (13) and one in Los Angeles (14), Canada (12) with two that clean in Vancouver (17, 18), and Repairs (15) */

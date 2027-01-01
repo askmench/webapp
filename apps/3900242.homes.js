@@ -13,7 +13,7 @@
 
    What is typed need not be whole or exact: "35 ave" finds 2131 35th Avenue, and a word of five letters or more may have one wrong. */
 const entities = require('../entities'), spaces = require('../spaces'), zones = require('../zones'), { made } = require('../memory'), { homesOf, headsOf } = /** @type {any} */ (require('./3900242'));
-const N = Number, LIST = 'ListingsAreFoundBy';
+const N = Number, LIST = 'ListingsAreFoundBy', HOURS = require('../numbers')({ due: 'HourACleaningIsDue' });
 /** @typedef {{ id: number, h: string, t: string, parent: string, city: string, cur: string, at: number[], team: string[][], own?: boolean, waits?: boolean, day?: string, next?: string, words: { w: string, n: number }[], also: string[], all: { id: number, h: string, t: string }[] }} Home */
 
 /* ---------- pure ---------- */
@@ -113,12 +113,27 @@ module.exports = ({ q, around, choices, stays = async () => null }) => {
       many the home takes. It is the first stay that begins once the one they name is over, or else on `day`, which is never before today there. Nothing where they name no home the member looks after, or while the stays are still being read
       @param {any} me @param {number[]} ids @param {string} [day] @returns {Promise<{ in?: string, out?: string, guests?: number, sleeps?: number } | undefined>} */
   const comes = async (me, ids, day = '') => (await ahead(me, [{ ids, day }]))[0];
+  // every stay at the homes around a member, as whoever keeps the connections has them: one book for each of those who keep some, without the ones that are still being read
+  async function booksOf(/** @type {any} */ me) {
+    const by = new Map(), books = []; for (const c of await around(me)) by.set(c.creator, [...(by.get(c.creator) || []), c.id, ...(c.kin || [])]);
+    for (const [keeper, conns] of by) { const book = await made('every stay at the homes ' + keeper + ' keeps', () => stays({ id: keeper }), { of: conns, lasts: got => (got ? Infinity : 0) }); if (book) books.push(book); }
+    return books;
+  }
+  /** Who is in a home now, by the clock there: the number of their stay, 0 where nobody is. On a day one guest leaves and another comes, it is whoever leaves until the cleaning between them is due, and whoever comes from then on. undefined while the
+      stays are still being read @param {any} me @param {Home} home @param {number} [now] @returns {Promise<number | undefined>} */
+  async function here(me, home, now = Date.now()) {
+    const books = await booksOf(me); if (!books.length) return undefined;
+    for (const book of books) {
+      const at = home.all.map(x => book.home(x.id)).find(Boolean), zone = book.zone(home.id) || undefined, today = zones.dayIn(zone, now); if (!at) continue;
+      const theirs = book.stays.filter((/** @type {any} */ s) => s.home === at && s.taken && s.in && s.in <= today && s.out >= today), find = (/** @type {(s: any) => boolean} */ is) => theirs.find(is), goes = find(s => s.in < today && s.out === today), comes = find(s => s.in === today && s.out > today);
+      const one = find(s => s.in < today && s.out > today) || (goes && comes ? (zones.timeIn(zone, now) < zones.oclock(HOURS.due) ? goes : comes) : goes || comes || theirs[0]); return one ? N(one.id) : 0;
+    }
+    return 0;
+  }
   /** the same of several at once, such as every task a phone takes along (apps/3901682.phone.js): what the stays are read for once @param {any} me @param {{ ids: number[], day?: string }[]} asks
       @returns {Promise<({ in?: string, out?: string, guests?: number, sleeps?: number } | undefined)[]>} */
   async function ahead(me, asks) {
-    const got = me && asks.some(x => x.ids.length) ? await of(me) : null, by = new Map(), books = [], homeOf = asks.map(x => { const some = new Set(x.ids.map(N)); return (got && got.rows.find(r => r.all.some(y => some.has(y.id)))) || null; }); if (!homeOf.some(Boolean)) return asks.map(() => undefined);
-    for (const c of await around(me)) by.set(c.creator, [...(by.get(c.creator) || []), c.id, ...(c.kin || [])]);
-    for (const [keeper, conns] of by) { const book = await made('every stay at the homes ' + keeper + ' keeps', () => stays({ id: keeper }), { of: conns, lasts: got => (got ? Infinity : 0) }); if (book) books.push(book); }
+    const got = me && asks.some(x => x.ids.length) ? await of(me) : null, homeOf = asks.map(x => { const some = new Set(x.ids.map(N)); return (got && got.rows.find(r => r.all.some(y => some.has(y.id)))) || null; }); if (!homeOf.some(Boolean)) return asks.map(() => undefined); const books = await booksOf(me);
     return asks.map(({ ids, day = '' }, n) => {
       const home = homeOf[n], some = new Set(ids.map(N)); if (!home) return undefined;
       for (const book of books) {
@@ -144,6 +159,6 @@ module.exports = ({ q, around, choices, stays = async () => null }) => {
     if (!some.length) return spaces.nearest(p, at, among); if (some.length === 1) return some[0];
     for (const m of mine) if (own.includes(m)) { const got = spaces.nearest(p, m, new Set(some)); if (got) return got; } return some[0];
   }
-  return { of, offered, one, among, called, comes, ahead, page, goesTo, shown };
+  return { of, offered, one, among, called, comes, ahead, here, page, goesTo, shown };
 };
 Object.assign(module.exports, { split, addressIn, near, fits, find, wordsOf, asOne });

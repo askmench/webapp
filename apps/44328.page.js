@@ -8,7 +8,8 @@
      More than one app can show a walk, each in its own way: Slide its photos and videos over the whole screen, with everything else on top of them (apps/44172.page.js); Discover, below, a step on the page's
      own ground with its one picture beside it. What is read, answered, saved, signed and bought is this one code. Which of them are open is said on Mench, by the list @DiscoveryApps: with several there, a
      walk goes on in another at the step where it stands, and which one opens is a choice Mench keeps (apps/7989085.js). One that is taken off the list opens nothing: its address leads to the first of the list.
-     Each has an address that opens a tree in it: /slide/Hashtag.
+     Each has an address that opens a tree in it: /slide/Hashtag. Behind that an address can say what a form is about, and what is filled in already: /slide/ReportAnIssue/@TheHome?FixRequestWhen=FixRequestToday (`link`; what
+     the server makes of it: apps/6016312.visits.js). What is named with an @ is settled and passed over; what stands after the question mark, by the hashtag of its step, can be changed as if it had been filled in here.
 
      How an app shows a walk is what it hands over (`fx.look`; Discover's own is fxPlain):
        app     the handle its entity was born with
@@ -19,7 +20,7 @@
        left    () => the walk is closed, or goes on in another app
        hurry   () => a slide that is still on its way is there at once
        turns   true where it hears swipes and the wheel itself; key: (event) => true for a key that it answered; foot: () => after the foot was drawn; sized: () => after a phone's keys came up or went */
-  const fx = { box: null, data: null, look: null, path: [], ans: {}, sent: {}, saving: Promise.resolve(), failed: '', moving: false, done: false, wheelAt: 0, y0: null, bill: null, goes: 0, door: 0 };
+  const fx = { box: null, data: null, look: null, path: [], ans: {}, sent: {}, saving: Promise.resolve(), failed: '', moving: false, done: false, wheelAt: 0, y0: null, bill: null, goes: 0, door: 0, link: null, links: new Map() };
   const fxCur = () => fx.path[fx.path.length - 1];
   const fxIntent = tag => fx.data.intents[tag];
   const fxAns = tag => fx.ans[tag] || (fx.ans[tag] = { picks: [], value: '', vals: {}, file: '', drawn: '', mode: 'type', agree: false });
@@ -35,8 +36,9 @@
   const fxMulti = p => fxKinds(p).length > 1;
   const fxPickKind = p => p.pick || (p.input === 'single' || p.input === 'multi' ? p.input : '');
   const fxSigned = a => !!a.value.trim() && a.agree && (a.mode !== 'draw' || !!a.drawn);
-  // What somebody has to sign in for: a file, a signature, and whatever is written in the form of an app, which is sent to it. Anything else a visitor answers like everybody, and it is kept in their browser (fxKeep)
-  const fxLocked = k => !fx.data.signed && (k === 'file' || k === 'sign' || (!!fx.data.sends && FX_WRITTEN.includes(k)));
+  // What somebody has to sign in for: a file, a signature, and whatever is written in the form of an app, which is sent to it. Anything else a visitor answers like everybody, and it is kept in their browser (fxKeep). A form that needs no
+  // account, opened by the link of a home (`visit`), takes all of it but a signature
+  const fxLocked = k => !fx.data.signed && (k === 'sign' || (!fx.data.visit && (k === 'file' || (!!fx.data.sends && FX_WRITTEN.includes(k)))));
   // each thing an intent of several forms asks, with whether it has been given
   const fxParts = p => { const a = fxAns(p.hashtag); return fxKinds(p).filter(k => !(k === 'single' || k === 'multi') || fxChoice(p)).map(k => ({ kind: k,
     given: k === 'single' || k === 'multi' ? a.picks.length > 0 : k === 'file' ? !!a.file : k === 'sign' ? fxSigned(a) : !!String(a.vals[k] || '').trim() })); };
@@ -91,22 +93,22 @@
   // (in the form of an app what an answer says stands beside it, so its walk stops at none)
   const fxWords = p => rich(p.text, p.known, [], true).html.replace(/<[^>]*>|[\s\u200b]/g, '');      // its own words, without the lines that only say what it asks and where it leads
   const fxQuiet = p => !p.wait && (p.quiet === undefined ? (p.quiet = !p.input && !p.invoice && !p.unsold && !(p.files || []).length && !fxWords(p)) : p.quiet);
-  const fxPicked = tag => fx.path.some(x => fxChoice(fxIntent(x.tag)) && fxAns(x.tag).picks.includes(tag)), fxEcho = tag => { const p = fxIntent(tag); return !!p && fxPicked(tag) && (!!fxApp() || fxQuiet(p)); };
+  const fxPicked = tag => fx.path.some(x => fxChoice(fxIntent(x.tag)) && fxAns(x.tag).picks.includes(tag)), fxEcho = tag => { const p = fxIntent(tag); return !!p && (fxSettled(tag) || (fxPicked(tag) && (!!fxApp() || fxQuiet(p)))); };
   // How many steps are left after this one, as far as it is known: where the answers given lead, and of a choice not made yet the shortest of its ways. So the number grows only where somebody chose more
   function fxToGo() {
     const seen = new Set(fx.path.map(x => x.tag)), sizes = (fx.data.sizes = fx.data.sizes || new Map()), c = fxCur(); let left = 0;
     const size = tag => { if (!sizes.has(tag)) { const met = new Set([tag]); for (const t of met) for (const n of (fxIntent(t) || { next: [] }).next) met.add(n); sizes.set(tag, met.size); } return sizes.get(tag); };      // (all there is under it)
     const ways = p => { if (!fxChoice(p)) return p.next; const picks = p.next.filter(t => fxAns(p.hashtag).picks.includes(t)), most = p.next.filter(fxIntent); return picks.length || !most.length || (fxPickKind(p) === 'multi' && !p.required) ? picks : [most.reduce((a, b) => (size(b) < size(a) ? b : a))]; };
     const line = [...c.pending].reverse().map(t => [t, fxPicked(t)]).concat(ways(fxIntent(c.tag)).map(t => [t, fxChoice(fxIntent(c.tag))]).reverse());
-    while (line.length) { const [t, picked] = line.pop(), p = fxIntent(t); if (!p || seen.has(t)) continue; seen.add(t); if (!picked || !(fxApp() || fxQuiet(p))) left++; line.push(...ways(p).map(x => [x, fxChoice(p)]).reverse()); }
+    while (line.length) { const [t, picked] = line.pop(), p = fxIntent(t); if (!p || seen.has(t)) continue; seen.add(t); if (!fxSettled(t) && (!picked || !(fxApp() || fxQuiet(p)))) left++; line.push(...ways(p).map(x => [x, fxChoice(p)]).reverse()); }
     return left;
   }
   /* A form of an app (apps/6016312.trees.js on the server says so, and how each step is answered). It is walked as any tree, but nothing is written on the way: what is filled in stays here until its end, where all of it is shown once
      more and sent to the app, as the form on the app's own page is. What that page picks and counts with is what is picked and counted with here: a home (page/homepick.js), one of a list, how many of each thing, photos
      (apps/12524.page.js). The things that are counted under one heading stand on its slide together. */
-  const fxApp = () => (fx.data && fx.data.signed && fx.data.app) || null, fxStep = tag => ((fxApp() || {}).steps || {})[tag] || {}, fxPhotos = tag => 'fx:' + tag, fxHome = () => (fxApp() && fxApp().homes ? fxAns(fxApp().homes).home || null : null);
+  const fxApp = () => (fx.data && (fx.data.signed || fx.data.visit) && fx.data.app) || null, fxSettled = tag => !!fx.data.on && tag === (fxApp() || {}).homes, fxStep = tag => ((fxApp() || {}).steps || {})[tag] || {}, fxPhotos = tag => 'fx:' + tag, fxHome = () => (fxApp() && fxApp().homes ? fxAns(fxApp().homes).home || null : null);
   function fxReady(data) {
-    Object.assign(data, { done: {}, started: false }); if (!data.signed) return;
+    Object.assign(data, { done: {}, started: false }); if (!data.signed && !data.visit) return; if (data.on && data.app.homes) Object.assign(fxAns(data.app.homes), { home: data.on, value: data.on.h });
     for (const p of Object.values(data.intents)) { const each = p.input || p.hashtag === data.root ? [] : p.next.filter(t => (data.app.steps[t] || {}).kind === 'number' && !data.intents[t].next.length); if (each.length > 1) { p.counts = each; p.next = p.next.filter(t => !each.includes(t)); } }
   }
   const fxThings = tag => { const p = fxIntent(tag); return p.counts ? p.counts.map(t => ({ key: t, name: fxIntent(t).title, about: fxStep(t).about, cover: fxStep(t).cover })) : fxRows(tag).map(x => ({ key: x.h, name: x.t, about: x.about, cover: x.cover })); };
@@ -138,18 +140,24 @@
       if (p.counts || k === 'counts') for (const x of fxThings(tag)) put(x.name, fxTold(a.vals[x.key]) ? esc(String(a.vals[x.key])) : ''); else if (tag === A.homes) put(name, a.home ? esc(a.home.t) : ''); else if (k === 'pick' || k === 'picks') put(name, fxRows(tag).filter(x => (k === 'pick' ? x.h === a.value : a.picks.includes(x.h))).map(x => esc(x.t)).join(', '));
       else if (k === 'choice' || k === 'several') put(name, a.picks.map(t => esc((fxIntent(t) || {}).title || t) + fxDay(tag, t)).join(', ')); else if (k === 'file') put(name, photos ? n(photos) : ''); else if (k && k !== 'intro' && k !== 'words') put(name, k === 'date' && a.value ? esc(sapDay(a.value) + (a.value.startsWith(new Date().getFullYear()) ? '' : ' ' + a.value.slice(0, 4)) + (a.value.length > 10 ? ', ' + a.value.slice(11) : '')) : esc(a.value.trim()).replace(/\n/g, '<br>')); }
     const where = A.spaces.length + (A.open ? 1 : 0) < 2 || A.homes ? '' : '<label class="fxfield"><span class="fxhow">' + Hx('SayFor', "For") + '</span><select class="field" id="fxspace">' + A.spaces.map(x => '<option value="' + esc(x.handle) + '"' + (x.handle === A.space ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + (A.open ? '<option value=""' + (A.space ? '' : ' selected') + '>' + Hx('SayEveryone', "Everyone") + '</option>' : '') + '</select></label>';
-    fxShow(fx.look.frame('<h2 class="fxt">' + Hx('SayReadItOnceMoreThenSendIt8018', "Read it once more, then send it") + '</h2><ul class="fxlines fxsaid">' + (rows.join('') || '<li class="dim">' + Hx('SayNothingIsFilledInYet', "Nothing is filled in yet") + '</li>') + '</ul>' + where), 1);
+    fxShow(fx.look.frame('<h2 class="fxt">' + Hx('SayReadItOnceMoreThenSendIt8018', "Read it once more, then send it") + '</h2><ul class="fxlines fxsaid">' + (rows.join('') || '<li class="dim">' + Hx('SayNothingIsFilledInYet', "Nothing is filled in yet") + '</li>') + '</ul>' + where
+      + (fx.data.visit && !fx.data.signed && fx.data.policy ? '<p class="fxnote"><a href="/' + esc(fx.data.policy) + '" target="_blank" rel="noopener">' + Hx('SayWhatIsKeptOfWhatYouSend', "What is kept of what you send") + '</a></p>' : '')), 1);
+  }
+  // What the link of a form says it is about, on its first slide, and that it needs no account; or that the link names no home it is for
+  function fxAbout(p) {
+    const { on, visit, lost, signed, root } = fx.data, line = (sign, says) => '<p class="fxnote">' + icon(sign) + '<span>' + says + '</span></p>'; if (p.hashtag !== root || (!on && !lost)) return '';
+    return !on ? line('circle-info', Hx('SayThisLinkNamesNoHomeWeKnowOpenItAgainAsItWasG8mdv', "This link names no home we know. Open it again as it was given to you")) : line('house', '<b>' + esc(on.t || Tx('SayThisHome', "This home")) + '</b>') + (on.stay ? line('calendar-days', Hx('SayReservationFromTo2fx6', "{Reservation} from {} to {}", esc(sapDay(on.stay.in)), esc(sapDay(on.stay.out)))) : '') + (visit && !signed ? line('circle-check', Hx('SayYouNeedNoAccountFirstIfYouLookAfterThisHomeT12j7', "You need no account. {} first if you look after this home: then it is sent in your name.", fxDoor())) : '');
   }
   async function fxSend() {
     const A = fxApp(), data = fx.data, next = fx.box.querySelector('[data-fx=next]'), files = Object.keys(A.steps).filter(t => A.steps[t].kind === 'file'); if (next.disabled) return; next.disabled = true; fx.failed = '';
     for (const t of files) await photosThere(fxPhotos(t)); const given = fxGiven(), key = (t, v) => (A.values[t] ? (Array.isArray(v) ? v.map(o => A.values[t][o]) : A.values[t][v]) : v);
     // each answer as the part it is of what is sent; a part of a part ('guest.email') stands inside it
-    let body = { space: A.space, given }; if (A.fields) { body = { ...A.with }; for (const [t, v] of Object.entries(given)) if (A.fields[t]) { const [part, of] = A.fields[t].split('.'); if (of) body[part] = { ...body[part], [of]: key(t, v) }; else body[part] = key(t, v); } if (A.made) body = await late(A.made, body); }
+    let body = { ...(A.fields ? {} : A.with), space: A.space, given }; if (A.fields) { body = { ...A.with }; for (const [t, v] of Object.entries(given)) if (A.fields[t]) { const [part, of] = A.fields[t].split('.'); if (of) body[part] = { ...body[part], [of]: key(t, v) }; else body[part] = key(t, v); } if (A.made) body = await late(A.made, body); }
     const r = await post('/api/' + A.to, body).catch(() => null); if (fx.data !== data) return;
     if (!r || !r.ok) { fx.failed = (r && r.error) || Tx('SayThatDidNotReachTheServerTryAgain42jj', "That did not reach the server. Try again"); return fxFoot(); }
     for (const t of files) photosGone(fxPhotos(t)); if (A.then) { await fxLeft(); return late(A.then, body, r); }
     Object.assign(fx, { check: false, done: true });
-    fxShow(fx.look.frame('<span class="fxcheck">' + icon('check') + '</span><h2 class="fxt">' + Hx('SaySent', "Sent") + '</h2>' + (r.says ? '<p class="dim">' + esc(r.says) + '</p>' : '') + '<p class="acgo">' + (r.hashtag ? '<a class="btn" href="/' + esc(r.hashtag) + '">' + Hx('SayOpenIt', "Open it") + '</a> ' : '') + (A.href ? '<a class="btn line" href="' + esc(A.href) + '">' + esc(A.name) + '</a>' : '') + '</p>', { cls: ' fxdone' }), 1);
+    fxShow(fx.look.frame('<span class="fxcheck">' + icon('check') + '</span><h2 class="fxt">' + Hx('SaySent', "Sent") + '</h2>' + (r.says ? '<p class="dim">' + esc(r.says) + '</p>' : '') + '<p class="acgo">' + (r.hashtag ? '<a class="btn" href="/' + esc(r.hashtag) + '">' + Hx('SayOpenIt', "Open it") + '</a> ' : '') + (A.href ? '<a class="btn line" href="' + esc(A.href) + '">' + esc(A.name) + '</a> ' : '') + (fx.link ? '<button type="button" class="btn line" data-fx="again">' + Hx('SaySendAnotherOne', "Send another one") + '</button>' : '') + '</p>', { cls: ' fxdone' }), 1);
   }
   document.addEventListener('sapsome', e => { if (!fxApp() || !e.target.closest('.fxsap')) return; const { tag, on } = e.detail, a = fxAns(tag); if (fxStep(tag).kind === 'pick') a.value = on[0] || ''; else a.picks = on; fx.failed = ''; fxFoot(); });
   document.addEventListener('homepicked', e => { if (e.target.dataset.homepick !== 'fx' || !fxApp()) return; const a = fxAns(fxApp().homes); Object.assign(a, { home: e.detail, value: e.detail ? e.detail.h : '' }); fx.failed = ''; fxFoot(); });
@@ -207,7 +215,9 @@
   const fxCosts = m => !m ? '' : [m.price ? esc(m.currency + ' ' + fxCash(m.price, true)) : m.less ? Hx('SayOff4ybo', "{} off", esc(m.currency + ' ' + fxCash(m.less, true))) : m.off ? Hx('SayOff4ybo', "{} off", m.off + '%') : '', ...(m.per || []).map(esc), m.tax ? Hx('SayAnd6w2e', "and {}", esc(m.tax)) : ''].filter(Boolean).join(' · ');
   const fxTerms = t => !t ? '' : [t.tax ? Hx('SayIsAdded7sof', "{} is added.", esc(t.tax)) : '', t.now ? (t.due ? Hx('SayIsDueAtOnceAllOfItBy5fjb', "{} is due at once, all of it by {}.", esc(t.now), esc(pfDay(t.due))) : Hx('SayIsDueAtOnce1cs5', "{} is due at once.", esc(t.now))) : t.due ? Hx('SayItIsDueBy1lzg', "It is due by {}.", esc(pfDay(t.due))) : '', t.final ? Hx('SayFinalSaleNoRefunds0fzp', "Final sale: no refunds.") : ''].filter(Boolean).join(' ');
   // where whoever has to sign in goes to, and comes back from: into this walk again
-  const fxDoor = () => '<a data-fxdoor href="' + urlOf('login') + '?next=' + plainly(appOn(FX_LOOKS[fx.box.dataset.app].view, fx.data.root)) + '">' + esc(W('login')) + '</a>';
+  const fxDoor = () => '<a data-fxdoor href="' + urlOf('login') + '?next=' + plainly(fxAt(fx.data.root)) + '">' + esc(W('login')) + '</a>';
+  // the address of the walk in front, with what its link said the form is about and what was filled in by it
+  const fxAt = (tag, app = fx.box.dataset.app) => appOn(FX_LOOKS[app].view, [tag, ...(fx.link ? fx.link.on : [])], fx.link ? fx.link.more : {});
   // An invoice line by line, where it is said that it went out
   const fxLines = v => { const s = v.sent || v.stands; if (!s || !s.lines) return ''; const row = (name, more, sum, b) => '<li' + (b ? ' class="all"' : '') + '><span>' + name + (more ? ' <small>' + more + '</small>' : '') + '</span><span>' + sum + '</span></li>';
     return '<ul class="fxlines">' + s.lines.map(l => row(esc(l.name), [l.about ? esc(l.about) : '', l.qty > 1 ? l.qty + ' × ' + fxCash(l.unit) : ''].filter(Boolean).join(' · '), fxCash(l.amount))).join('') + (s.discount ? row(Hx('SayDiscount', "Discount"), '', '−' + fxCash(s.discount)) : '')
@@ -269,7 +279,7 @@
     const had = p.invoice && fx.had ? fx.had.find(v => v.intent === p.hashtag) : null;
     const hadLine = p.invoice ? '<p class="fxkept fxbilled" data-fxhad="' + esc(p.hashtag) + '"' + (had ? '' : ' hidden') + '>' + (had ? fxHadSays(had) : '') + '</p>' : '';
     const costs = fxCosts(p.money), terms = p.money && fxTerms(p.money.terms);
-    const says = '<h2 class="fxt">' + esc(p.title || '#' + p.hashtag) + '</h2>' + (costs ? '<p class="fxcosts">' + costs + '</p>' : '') + '<div class="text">' + body.html + '</div>' + mediaOf(p, body.media) + bill + (terms ? '<p class="fxkept">' + terms + '</p>' : '') + hadLine + ask + '<div class="fxsum" data-fxsum>' + fxSum() + '</div>';
+    const says = '<h2 class="fxt">' + esc(p.title || '#' + p.hashtag) + '</h2>' + (costs ? '<p class="fxcosts">' + costs + '</p>' : '') + '<div class="text">' + body.html + '</div>' + fxAbout(p) + mediaOf(p, body.media) + bill + (terms ? '<p class="fxkept">' + terms + '</p>' : '') + hadLine + ask + '<div class="fxsum" data-fxsum>' + fxSum() + '</div>';
     return fx.look.frame(says, { p, took });
   }
   // An invoice this member was sent on an earlier visit, as PayPal says it stands now (POST /api/invoices, asked once when the walk opens)
@@ -353,7 +363,7 @@
   const fxWalks = () => { try { const all = JSON.parse(stored('mench.walk') || '{}'); return all && typeof all === 'object' ? all : {}; } catch (e) { return {}; } };
   const fxWalksKeep = all => store('mench.walk', Object.keys(all).length ? JSON.stringify(all) : null), fxForget = root => { const all = fxWalks(); delete all[root.toLowerCase()]; fxWalksKeep(all); };
   function fxKeep() {
-    const data = fx.data; if (!data || data.signed) return; fxTake(); const v = !fx.done && fxNow() && fxNow().querySelector('#fxv'); if (v) fxAns(fxCur().tag).value = v.value;
+    const data = fx.data; if (!data || data.signed || data.visit) return; fxTake(); const v = !fx.done && fxNow() && fxNow().querySelector('#fxv'); if (v) fxAns(fxCur().tag).value = v.value;
     const said = {}; for (const [t, a] of Object.entries(fx.ans)) { const vals = Object.fromEntries(Object.entries(a.vals).filter(([, x]) => x)), one = { ...(a.picks.length ? { picks: a.picks } : {}), ...(a.value ? { value: a.value } : {}), ...(Object.keys(vals).length ? { vals } : {}) }; if (Object.keys(one).length) said[t] = one; }
     const all = fxWalks(), key = data.root.toLowerCase(); delete all[key]; if (fx.path.length > 1 || Object.keys(said).length) all[key] = { at: fxCur().tag, over: fx.done || undefined, door: fx.door || undefined, said }; for (const k of Object.keys(all).slice(0, -WALKS_KEPT)) delete all[k];
     fxWalksKeep(all);
@@ -364,7 +374,7 @@
   const fxHurry = () => { clearTimeout(fx.goes); if (fx.moving && fx.look.hurry) fx.look.hurry(); };
   function fxNext(pressed) {
     if (!fx.data) return;
-    if (fx.done) return fxLeave();
+    if (fx.done) return fxLeave(fx.data.visit && !fx.data.signed ? '/' : undefined);      // (somebody with no account has nothing to do on the page of the form)
     fxHurry(); if (fx.moving) return;
     if (fx.check) return pressed ? fxSend() : undefined;      // sent by a press on the button, and by no swipe or key
     const c = fxCur(), p = fxIntent(c.tag), v = fxNow().querySelector('#fxv');
@@ -415,7 +425,7 @@
     if (href) { if (history.state && history.state.fx) history.replaceState(null, '', href); else history.pushState(null, '', href); window.scrollTo(0, 0); return render(); }
     if (history.state && history.state.fx) history.back(); else render();
   }
-  const fxShut = () => { clearTimeout(fx.goes); if (fx.look) fx.look.left(); fx.box.close(); fx.box.querySelector('.fxstage').innerHTML = ''; fx.data = null; fxKeys(); };
+  const fxShut = () => { clearTimeout(fx.goes); if (fx.look) fx.look.left(); fx.box.close(); fx.box.querySelector('.fxstage').innerHTML = ''; fx.data = null; fileDoor = null; fxKeys(); };
   // A phone's keys lie over the page, and the window stays as high as it was. While they are up the walk is as high as what is left to see, so its buttons stand on them and what is written stays in sight
   function fxKeys() {
     const d = fx.box, v = window.visualViewport; if (!d || !v) return;
@@ -443,7 +453,7 @@
       if (a && a.matches('[data-fxdoor]')) fx.door = Date.now();
       if (a && !a.closest('.media')) { const href = a.getAttribute('href'); if (href.startsWith('/') && !a.target) { e.preventDefault(); fxLeave(href); } return; }
       const b = e.target.closest('[data-fx]'), pick = e.target.closest('[data-pick]');
-      if (b) { const does = b.dataset.fx; if (does === 'leave') fxLeave(); else if (does === 'first') fxFirst(); else if (does === 'next') fxNext(true); else if (does === 'back') fxBack(); else if (does === 'paid') fxPaid(true); else if (does === 'app') fxTurn(b.dataset.to); else if (does === 'file') fxNow().querySelector('#fxup').click(); else if (does === 'sigtype' || does === 'sigdraw' || does === 'sigclear') fxSigDoes(does); return; }
+      if (b) { const does = b.dataset.fx; if (does === 'leave') fxLeave(); else if (does === 'first') fxFirst(); else if (does === 'again') walkAgain(); else if (does === 'next') fxNext(true); else if (does === 'back') fxBack(); else if (does === 'paid') fxPaid(true); else if (does === 'app') fxTurn(b.dataset.to); else if (does === 'file') fxNow().querySelector('#fxup').click(); else if (does === 'sigtype' || does === 'sigdraw' || does === 'sigclear') fxSigDoes(does); return; }
       if (pick && fx.data && !fx.done && !fx.moving) fxPick(pick.dataset.pick);      // (a second tap that lands on the slide that is just coming answers nothing)
     });
     d.addEventListener('click', e => { const b = e.target.closest('[data-fxmore]'), box = b && b.closest('[data-fxthing]'); if (box) fxMany(box, (Number(box.querySelector('input').value.replace(',', '.')) || 0) + Number(b.dataset.fxmore)); });
@@ -511,13 +521,14 @@
       const look = await FX_LOOKS[app].does(); if (fx.data !== data || fx.done || fx.check) return;
       const v = fxNow().querySelector('#fxv'); if (v) fxAns(fxCur().tag).value = v.value; fxTake();
       fx.look.left(); fx.box.querySelector('.fxstage').innerHTML = ''; fx.look = look; fxWear(app); fxShow(fxSlide(fxIntent(fxCur().tag)), 0);
-      if (history.state && history.state.fx) history.replaceState(history.state, '', appOn(FX_LOOKS[app].view, data.root)); appLoaded(app, { intent: data.root });
+      if (history.state && history.state.fx) history.replaceState(history.state, '', fxAt(data.root)); appLoaded(app, { intent: data.root });
     } catch (e) { /* its code did not come, which was said */ } finally { fx.turning = false; }
   }
   // An address that opens a tree in one of them (/slide/Hashtag): the walk at once, and under it the page of the intent, which is there when the walk is left. The page goes by its own address, and may put it right
   // (another hashtag, by now); the walk's own address comes after that (`under`)
   async function fxPage(app, on) {
-    const tag = onOf(on).intent; let there = () => {}; if (!fx.box || !fx.box.open) { history.replaceState(null, '', '/' + plainly(tag)); focusOpen(tag, '', app, new Promise(ok => { there = ok; })); }
+    const tag = onOf(on).intent, names = String(on || '').split('/').filter(x => x[0] === '@').slice(0, 2), more = Object.fromEntries([...new URLSearchParams(location.search)].filter(([k, v]) => k !== 'tab' && v)), link = names.length || Object.keys(more).length ? { on: names, more } : null;
+    let there = () => {}; if (!fx.box || !fx.box.open) { history.replaceState(null, '', '/' + plainly(tag)); focusOpen(tag, '', app, new Promise(ok => { there = ok; }), link); }
     try { const html = await (await viewAt('intent'))(tag); ready = (was => () => { if (was) was(); there(); })(ready); return html; } catch (e) { there(); throw e; }
   }
   views.discover = on => fxPage('tree', on);
@@ -528,22 +539,31 @@
     for (let i = 0; i < 3000 && on(fxCur()); i++) { const to = fxAfter(fxCur()); if (!to) { fx.path = [{ tag: fx.data.root, pending: [] }]; return false; } fx.path.push(fxEcho(to.tag) ? { ...to, echo: true } : to); }
     while (fx.path.length > 1 && fxCur().echo) fx.path.pop(); return true;
   }
-  async function focusOpen(tag, pick, asked, under) {
-    const d = fxBox(), app = fxWhich(asked), coming = Promise.resolve(FX_LOOKS[app].does()), tree = walkTake(tag); coming.catch(() => {});
+  // What the link of a form filled in by the hashtag of a step, after the question mark of its address: words, a day or a number as they are, of a choice the hashtags of its answers, of a list a handle. Where the reader answered already, that stands
+  function fxGive(more) {
+    for (const [k, v] of Object.entries(more)) {
+      const t = Object.keys(fx.data.intents).find(x => x.toLowerCase() === k.toLowerCase()), p = t && fxIntent(t); if (!p || !p.input || fxAnswered(p)) continue; const a = fxAns(t), want = v.toLowerCase().split(',').map(x => x.trim().replace(/^[@#]/, '')), list = fxApp() && fxApp().picks && fxApp().picks[t];
+      if (fxChoice(p)) a.picks = p.next.filter(o => want.includes(o.toLowerCase())).slice(0, fxPickKind(p) === 'single' ? 1 : undefined); else if (list) { const some = list.filter(x => want.includes(x.h.toLowerCase())).map(x => x.h); if (fxStep(t).kind === 'picks') a.picks = some; else a.value = some[0] || ''; } else if (fxTyped(p)) a.value = v;
+    }
+  }
+  async function focusOpen(tag, pick, asked, under, link = null) {
+    fx.link = link || fx.links.get(tag.toLowerCase()) || null; const on = fx.link ? fx.link.on : [], d = fxBox(), app = fxWhich(asked), coming = Promise.resolve(FX_LOOKS[app].does()), tree = walkTake(tag, on); coming.catch(() => {});
     if (d.open && fx.look) fx.look.left(); clearTimeout(fx.goes);
     Object.assign(fx, { data: null, look: fxPlain, path: [], ans: {}, sent: {}, saving: Promise.resolve(), failed: '', moving: false, done: false, check: false, whole: false, bill: null, had: null, door: 0 });
     fxWear(app); d.querySelector('[data-fx=app]').hidden = true;
     d.querySelector('.fxstage').innerHTML = '<div class="fxslide"><div class="fxin"><p class="dim" role="status">' + Hx('SayReadingTheTree0b5u', "Reading the tree…") + '</p></div></div>';
     d.querySelector('[data-fx=back]').hidden = true; const nx = d.querySelector('[data-fx=next]'); nx.disabled = true; nx.textContent = W('NextStep'); d.querySelector('.fxsay').textContent = ''; d.querySelector('.fxn').textContent = ''; d.querySelector('.fxbar i').style.width = '0';
-    if (!d.open) { const own = at => { if (d.open) history.pushState({ fx: 1 }, '', appOn(FX_LOOKS[app].view, at)); }; d.showModal(); if (under) under.then(() => own(route()[1] || tag)); else own(tag); }
-    let data = await tree.catch(() => undefined); if (data === null && under) { await under; const now = route()[1] || tag; if (now.toLowerCase() !== tag.toLowerCase()) data = await walkTake(now).catch(() => undefined); }      // (an old hashtag leads to the one it has now)
+    if (!d.open) { const own = at => { if (d.open) history.pushState({ fx: 1 }, '', fxAt(at, app)); }; d.showModal(); if (under) under.then(() => own(route()[1] || tag)); else own(tag); }
+    let data = await tree.catch(() => undefined); if (data === null && under) { await under; const now = route()[1] || tag; if (now.toLowerCase() !== tag.toLowerCase()) data = await walkTake(now, on).catch(() => undefined); }      // (an old hashtag leads to the one it has now)
+    for (let i = 0; data && data.wait && i < 30 && d.open; i++) { await new Promise(ok => setTimeout(ok, 2500)); data = await walkTake(data.root, on).catch(() => undefined); }      // (the homes are still being read, as they are after an update of the site)
+    if (data && data.signin && d.open) { if (under) await under; return fxLeave(urlOf('login') + '?next=' + plainly(fxAt(tag, app))); }      // a form that is for members: they sign in, and the same link goes on from there
     const look = data && await coming.catch(() => null); if (!d.open) return; if (data === null) return fxLeave();      // there is no such intent, or it is not open to this reader: the page under it says so
     if (data && !look) fxWear('tree'); fx.look = look || fxPlain;      // (an app whose code did not come leaves the walk to Discover)
     if (!data) { d.querySelector('.fxstage').innerHTML = '<div class="fxslide"><div class="fxin"><p role="alert">' + Hx('SayThatTreeDidNotLoadLeaveAndTryAgain5gzi', "That tree did not load. Leave and try again.") + '</p></div></div>'; return; }
     // one intent that leads nowhere and asks nothing is not a tree: there is nothing to walk and nothing to be done with
     if (Object.keys(data.intents).length < 2 && !['input', 'invoice', 'unsold'].some(k => (data.intents[data.root] || {})[k]) && !(asked && fxSeen(data.intents[data.root] || {}).length)) { fxLeave(); return; }      // (its photos alone are something to see, where an app was asked for)
     if (appPage.toLowerCase() !== fx.look.app) appLoaded(fx.look.app, { intent: data.root });
-    fx.data = data; if (data.app) fxReady(data);
+    fx.data = data; if (data.app) fxReady(data); if (data.visit && !data.signed) { fx.links.set(data.root.toLowerCase(), fx.link); fileDoor = { to: '/api/forms/photo', as: { 'x-form': [data.root, ...on].join('/') } }; }
     // a member who was sent an invoice here before sees how it stands now: PayPal is asked again, so one paid there says so
     if (data.signed && data.started && Object.values(data.intents).some(p => p.invoice)) post('/api/invoices', { root: data.root }).then(r => {
       if (fx.data !== data || fx.bill) return;
@@ -563,12 +583,13 @@
     // Whoever was here before goes on where they left it: a member at the first intent they have not been through, a visitor at the step they stood at. Somebody who has just signed in goes on as the visitor they were,
     // and all they did is written to Mench now
     const kept = fxWalks()[data.root.toLowerCase()], along = kept && data.signed && !data.app && Date.now() - kept.door < HOUR; fx.path = [{ tag: data.root, pending: [] }];
-    if (kept && (along || !data.signed)) {
+    if (kept && (along || (!data.signed && !data.visit))) {
       for (const [t, x] of Object.entries(kept.said || {})) if (data.intents[t]) Object.assign(fxAns(t), { picks: (x.picks || []).filter(o => data.intents[t].next.includes(o)), value: String(x.value || ''), vals: { ...x.vals } });
       const over = fxReach(c => (kept.over || c.tag !== kept.at) && !fxHeld(fxIntent(c.tag))); if (kept.over && !over && along) fxReach(c => !!fxAfter(c));      // (gone through to its end before they signed in: all of it is written, and they stand at the last step again)
       if (along) { for (const x of fx.path.slice(0, -1)) fxSave(x.tag); fx.saving.then(() => { if (!fx.failed) fxForget(data.root); }); }
     } else if (data.started && !pick) { fxReach(c => (!!data.done[c.tag] || c.echo) && !fxHeld(fxIntent(c.tag))); for (const x of fx.path.slice(0, -1)) fx.sent[x.tag] = JSON.stringify(fxBody(x.tag)); }
     if (pick && data.intents[data.root].next.includes(pick) && fxChoice(data.intents[data.root])) { const a = fxAns(data.root); a.picks = fxPickKind(data.intents[data.root]) === 'single' ? [pick] : [...new Set([...a.picks, pick])]; fx.path = [{ tag: data.root, pending: [] }]; }
+    if (fx.link) fxGive(fx.link.more);
     fxShow(fxSlide(fxIntent(fxCur().tag)), 0);
     if (fx.path.length > 1) d.querySelector('.fxsay').innerHTML = Hx('SayPickingUpWhereYouLeftOff', "Picking up where you left off") + ' <button type="button" class="u" data-fx="first">' + Hx('SayStartOver', "Start over") + '</button>';
   }
@@ -578,4 +599,4 @@
   document.addEventListener('click', e => { const b = e.target.closest('[data-focus]'); if (b && !busy()) { e.preventDefault(); e.stopPropagation(); focusOpen(b.dataset.focus, b.dataset.pickFirst || ''); } }, true);
 
   holds.push(() => (fx.box && fx.box.open ? 'over' : '')); backs.push(() => { if (fx.box && fx.box.open) fxShut(); });      // the page under a walk is out of sight, and the way back closes the walk
-  const walkAgain = () => focusOpen(fx.data.root, '', fx.box.dataset.app);
+  const walkAgain = () => focusOpen(fx.data.root, '', fx.box.dataset.app, undefined, fx.link);

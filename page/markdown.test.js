@@ -55,6 +55,8 @@ const inside = rich('Read\n- #InsideA\n- then #InsideB\n#InsideC', undefined, []
 assert.strictEqual(inside.html.replace(/<a class="tag ref" href="[^"]*">(#\w+)<\/a>/g, '$1'), '<p>Read</p><nav>all</nav><ul class="mkl"><li><div class="emb">#InsideA[InsideA]</div></li><li>then #InsideB<div class="emb">[InsideB]</div></li></ul><div class="emb">#InsideC[InsideC]</div>'); passed++;
 // in a chat a line is somebody's own way of writing: words and lists alone
 is('# 5 is broken\n> yes\n---\n- *a*', '<p># 5 is broken</p><p>&gt; yes</p><p>---</p><ul class="mkl"><li><em>a</em></li></ul>', 'chat');
+// a walk leaves out the lines that only wire an intent: one reference or several, and a marked one with what follows it
+is('Hello @Ann\n@Ann\n@Ann @Bob\n+@Ann until noon\n@Ann knows', '<p>Hello ' + ann() + '</p><p>' + ann() + ' knows</p>', true);
 // a title typed as a heading is a title, and a preview is never cut inside a pair of marks, nor inside a block of code
 assert.strictEqual(titleOf({ title: '# Weekly **plan** #', text: '', hashtag: 'X' }), 'Weekly <strong>plan</strong>'); passed++;
 const long = 'word '.repeat(20) + '**these are bold words** and more ' + 'word '.repeat(20); assert.strictEqual(shortOf(long, 110).text, ('word '.repeat(20)).trim() + '…'); passed++;
