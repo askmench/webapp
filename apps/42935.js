@@ -67,8 +67,10 @@ const isCode = body => {
   return CODE.test(body) || (said.includes('\u0001') && own.re.test(body));
 };
 // How a call ended and what became of a text, by Twilio's own words for it: the skill #KnowWhatTwilioMeans, a line for each (theirwords.js)
-const { means } = require('../theirwords').of('KnowWhatTwilioMeans', { which: {}, means: { over: 'a call is over', taken: 'a call was answered', busy: 'the line was busy', silent: 'nobody answered a call', off: 'a call was called off', failed: 'a call failed',
-  arrived: 'a text arrived', lost: 'a text did not arrive', unsent: 'a text was not sent' } });
+const words = require('../theirwords').of('KnowWhatTwilioMeans', { which: { lostFor: 'a text is lost because' }, means: { over: 'a call is over', taken: 'a call was answered', busy: 'the line was busy', silent: 'nobody answered a call', off: 'a call was called off', failed: 'a call failed',
+  arrived: 'a text arrived', lost: 'a text did not arrive', unsent: 'a text was not sent' } }), { means } = words;
+// why a text did not arrive, in words, from the number Twilio gives the reason: '' where the skill has none for it
+const whyLost = code => { const n = String(code || '').replace(/\D/g, '').slice(0, 6); return n ? (words.which('lostFor', n) || { name: '' }).name : ''; };
 
 // Which name of its own fills which field here: the skill #KnowWhichFieldOfAServiceIsWhich, a line for each (apps/3900164.theirfields.js)
 const fieldsOf = require('./3900164.theirfields'), F = fieldsOf(fieldsOf.REST, { number: 'a Twilio number has' });
@@ -339,4 +341,4 @@ module.exports.callOf = callOf;
 module.exports.xml = xml;
 Object.assign(module.exports, { say, hangup, goOn, listen, ring: ringing, key });      // what Twilio is told to do with a call
 module.exports.CODE = CODE;
-module.exports.means = means;      // what Twilio says of a call or a text
+Object.assign(module.exports, { means, whyLost });      // what Twilio says of a call or a text, and why one did not arrive

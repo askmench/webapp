@@ -6,7 +6,10 @@
 .tlreads pre { margin: 8px 0 0; padding: 12px 14px; max-height: 260px; overflow: auto; border-radius: 12px; background: var(--soft); font: inherit; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .tldlg h3 { margin: 6px 0; font-size: 15px; }
 .tlsent { list-style: none; margin: 0; padding: 0; }
-.tlsent li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
-.tlsent li > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.tlsent > li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.tlsent > li > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .tlsent small { display: block; }
+.tlmiss { margin-top: 6px; font-size: 14px; }
+.tlmiss summary { cursor: pointer; width: fit-content; }
+.tlmiss ul { margin: 4px 0 0; padding: 0 0 0 18px; }
 .tln { flex: none; font-variant-numeric: tabular-nums; }

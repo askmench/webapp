@@ -75,10 +75,15 @@ module.exports = ({ q, write, kinds, now = Date.now, log = () => {} }) => {
   /** How a reading ended that is worth keeping: its `state`, and how many `interactions` it wrote. It takes the place of the last */
   const ended = (at, conn, { state, interactions }) => say(conn, conn.id, [fact(at, 'PMSImportReports', conn, { num: interactions, value: ENDED[state] || ENDED.failed, anew: true })]);
   /** The last of them: { at, state, births: the kinds it read, where that is all there is to go by }, or null */
-  async function last(at, connId) {
-    const l = await newest('PMSImportReports', at, connId); if (!l) return null;
-    const j = whole(l.value); return { at: l.at, state: j ? j.state || '' : ENDED.of(l.value), births: j && Array.isArray(j.kinds) ? j.kinds.map(k => k && k.born).filter(Boolean) : [] };
-  }
+  const last = async (at, connId) => { const l = await newest('PMSImportReports', at, connId); return l ? said(l) : null; };
+  const said = l => { const j = whole(l.value); return { at: l.at, state: j ? j.state || '' : ENDED.of(l.value), births: j && Array.isArray(j.kinds) ? j.kinds.map(k => k && k.born).filter(Boolean) : [] }; };
+
+  /** For the page that lists them: of each connection how its last reading ended (`last`), whether one is under way, and when anything was last read whole. Asked of all at once, and kept for as long as Mench says the same */
+  const all = at => made('how each connection is doing', async () => {
+    const out = new Map(), of = id => out.get(id) || out.set(id, { last: null, under: false, whole: 0 }).get(id), runs = list(at, 'PMSRunning');
+    for (const l of await mench.links(q, { with: { c: 'id' }, entity_in: [runs, list(at, 'PMSImportReports')].filter(Boolean), entity_out: mench.SOME, entity_type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out, l.value, c.time AS at', 'l.id')) if (N(l.entity_in) === runs) of(N(l.entity_out)).under = true; else of(N(l.entity_out)).last = said(l);
+    for (const [id, kinds$] of await readings(at)) of(id).whole = Math.max(0, ...[...kinds$.values()].map(x => x.at)); return out;
+  });
 
   /* ---------- how often its app called ---------- */
   const fresh = new Map(); let counted = now();              // by connection and day: the calls that came to this server and are not on Mench yet; and when it last wrote them
@@ -106,6 +111,6 @@ module.exports = ({ q, write, kinds, now = Date.now, log = () => {} }) => {
     for (const x of [...rows.map(l => ({ n: N(l.num) || 0, last: Date.parse(l.value) || 0, day: day(Date.parse(l.value) || 0) })), ...[...fresh.values()].filter(f => N(f.conn.id) === id)]) { if (x.day === days[0]) out.today += x.n; if (x.day === days[1]) out.before += x.n; out.last = Math.max(out.last, x.last); }
     return out;
   }
-  return { readOf, lastRead, read, begins, over, under, underWay, ended, last, called, count, calls };
+  return { readOf, lastRead, read, begins, over, under, underWay, ended, last, all, called, count, calls };
 };
 Object.assign(module.exports, { LISTS, CAME });

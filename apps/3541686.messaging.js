@@ -13,7 +13,8 @@
 //                     calls Mench the moment a text, a call or a chat message arrives, and it is written at once.
 //                     Before that nothing at the service is changed: connecting, previewing and importing only read.
 //                     Switching a number over says where it answered until then and has to be confirmed; for Twilio
-//                     that address is kept, a private value, and put back when the number is switched back
+//                     that address is kept, a private value, and put back when the number is switched back. What is kept of a
+//                     number, each thing by itself: apps/3541686.lines.js
 //   its calls         a call to a Twilio number answered on Mench is passed on to the phone its member gave, which
 //                     sees who is calling; when nobody answers, the number's assistant does, and where it has none the caller is
 //                     told to send a text. With an assistant, whoever picks up presses a key first: a mailbox does not
@@ -39,6 +40,7 @@ const T = require('./42935');
 const W = require('./20382');
 const { PmsError } = require('./43017');
 const Assistant = require('./3541686.assistant');              // what answers a number by itself
+const Lines = require('./3541686.lines'), together = require('../together');      // what is kept of each number
 const N = Number;
 const { MENTION, INTENT, PHONE: MEMBER_PHONE } = require('../ids');                 // (MEMBER_PHONE: the field a member's own number is kept under: what they sign in with)
 const LIST = 'pmslines';
@@ -48,7 +50,7 @@ const realPhone = p => /^\+[1-9]\d{6,14}$/.test(String(p || '')) && !/^\+?(\d)\1
 const tidy = (v, most) => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, most);
 
 const HOUR = require('../numbers')({ genie: 'GenieAnswersAnHour', genieEach: 'GenieAnswersToOneGuestAnHour', sent: 'GuestMessagesAnHour', rung: 'CallsAnHour', switched: 'ChangesOfAnAssistantAnHour' });
-module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, pms, inbox, ai, reach = { textHeld: async () => false, textStop: async () => {}, textSaid: async () => {}, textFate: async () => {} }, admins = new Set(), log = () => {}, now = Date.now, moved = () => {}, hookBase = '', wait = 4000, pace = 1, later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), sleep = ms => new Promise(r => { const t = setTimeout(() => r(null), ms); if (t.unref) t.unref(); }), tell = async () => 0, homes = () => ({}) }) => {
+module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, pms, inbox, ai, reach = { textHeld: async () => false, textStop: async () => {}, textSaid: async () => {}, textFate: async () => '' }, ofList = async () => {}, admins = new Set(), log = () => {}, now = Date.now, moved = () => {}, hookBase = '', wait = 4000, pace = 1, later = (fn, ms) => { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; }, cancel = t => clearTimeout(t), sleep = ms => new Promise(r => { const t = setTimeout(() => r(null), ms); if (t.unref) t.unref(); }), tell = async () => 0, homes = () => ({}), store = Lines({ q, pms, write: work => together(pool, work), log }) }) => {
   const { Say, Refuse } = pub;
   const engine = pms.engine;
   const sent = often(Infinity, { now, of: { type: INTENT, app: 'Messages', anew: false } }), rung = often(Infinity, { now }), switched = often(Infinity, { now });      // what one member sent, rang and switched this hour
@@ -58,15 +60,10 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   const hookAt = (token, part = '') => base() + '/api/msg/hook/' + token + (part ? '/' + part : '');
   const isOurs = url => { try { const u = new URL(String(url || '')); return u.origin === new URL(base()).origin && u.pathname.startsWith('/api/msg/hook/'); } catch (e) { return false; } };
 
-  /* ---------- what a connection keeps of its numbers (@AnsweredOnMench) ---------- */
+  /* ---------- what is kept of the numbers that are answered here (3541686.lines.js) ---------- */
   // { t: the word its address is made of, v: the word Meta is to repeat when it checks the address,
-  //   n: { '+16045551234': { sms, smsWas, voice, voiceTo, voiceWas, wa, waWas, ai, agent (the id of the agent that answers) } } }
-  async function keptOf(connId) {
-    const had = await pms.keptOf(connId, LIST);
-    let j = null; try { j = had ? JSON.parse(had.text) : null; } catch (e) { j = null; }
-    return j && typeof j === 'object' && j.t ? { t: String(j.t), v: String(j.v || ''), n: j.n && typeof j.n === 'object' ? j.n : {} } : null;
-  }
-  const keep = (own, by, connId, st) => pms.keep(own, by, connId, LIST, JSON.stringify(st), 'hook:' + st.t);
+  //   n: { '+16045551234': { sms, smsWas, voice, voiceTo, voiceWas, wa, waWas, ai, agent (the id of the agent that answers), space (the one it answers for) } } }
+  const keptOf = store.of, keep = store.keep;
   async function ensure(own, by, connId) {
     const had = await keptOf(connId);
     if (had) return had;
@@ -141,12 +138,14 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     return pms.take(connId, 'PMSTexts', [rec]);
   }
   const writeChat = (connId, raw) => { const rec = W.chat(raw); return rec ? pms.take(connId, 'PMSWhatsApp', [rec]) : null; };
-  // A text that was sent is looked at again a little later: when it did not arrive, the thread says so.
-  function follow(connId, our, their, sid) {
-    for (const ms of [20000, 150000].map(x => x * pace)) later(async () => {
-      try { const client = await pms.clientFor(connId), m = await client.message(sid); if (m && T.means('lost', m.status)) await writeTwilio(connId, our, their, { texts: [m] }); }
-      catch (e) { /* the next look at the account tells it */ }
-    }, ms);
+  // A text goes out, and its service says at an address of ours what became of it (fateAt)
+  const textOut = async (client, connId, { from, to, body }) => client.send({ from, to, body, callback: await fateAt(connId).catch(() => '') });
+  /* What became of a text, once its service says so. `of`: what it was, as its address says (fateAt): a sign-in code (`code`), or one of a sending to a list (`list`), to this member (`to`). One that did not arrive is said so in its
+     conversation, and nothing is shown there of a code */
+  async function became(connId, { sid, from, to, status, code }, of) {
+    const how = await reach.textFate(connId, { sid, to, status, code, signin: !!of.code }); if (!how || of.code) return;
+    if (of.list) await ofList({ list: N(of.list), to: N(of.to), how, code });
+    if (how === 'lost') { const m = await (await pms.clientFor(connId)).message(sid); if (m) { await writeTwilio(connId, from, to, { texts: [m] }); moved(); } }
   }
 
   /* ---------- a member sends ---------- */
@@ -189,11 +188,10 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
       if (!mine) throw new Say(Sx('SayThatNumberIsNotOneOfThisAccounts1ic3', "That number ({}) is not one of this account's", our || '–'));
       if (!their || their === our) throw new Say(Sx('SayThisConversationHasNoNumberToWriteTo', "This {conversation} has no number to write to"));
       if (await heldBack(r.conn.id, our, their)) throw new Say(Sx('SayAnsweredSTOPSoNoTextMayGoThereTheySendSTARTT4804', "{} answered STOP, so no text may go there. They send START to get texts again", their));
-      const m = await ask(() => client.send({ from: our, to: their, body: text }).catch(e => { if (N(e && e.code) === 21610) reach.textStop(r.conn.id, their).catch(() => {}); throw e; }));
+      const m = await ask(() => textOut(client, r.conn.id, { from: our, to: their, body: text }).catch(e => { if (N(e && e.code) === 21610) reach.textStop(r.conn.id, their).catch(() => {}); throw e; }));
       if (!m || !m.sid) throw new Say(Sx('SayTwilioDidNotSayItTookTheText', "{Twilio} did not say it took the text"));
       await reach.textStop(r.conn.id, their, false).catch(() => {});      // it went: a STOP noted before is over
       await writeTwilio(r.conn.id, our, their, { texts: [{ ...m, direction: 'outbound-api', from: our, to: their, body: text, date_sent: m.date_sent || new Date(now()).toUTCString(), status: T.means('lost', m.status) ? m.status : 'sent' }] }, me.id);
-      follow(r.conn.id, our, their, m.sid);
       log('[msg] member ' + me.id + ' sent a text through connection ' + r.conn.id);
       const head = await headOf(r, 'PMSTexts', our + '|' + their);
       moved();
@@ -392,7 +390,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
         const { [K.on]: _on, [K.was]: _was, ...rest } = lineOf(st, number), left = texts ? rest : (({ voiceTo, ...r }) => r)(rest);
         st.n[number] = left.sms || left.voice ? left : { ...left, ...(left.ai ? { ai: 0 } : {}) };      // (with neither left here, its assistant has nothing to answer)
       }
-      await keep(own, me.id, conn.id, st); listed.delete(conn.id); moved();
+      await keep(own, me.id, conn.id, st, T.number(raw)); listed.delete(conn.id); moved();
       log('[msg] member ' + me.id + ' switched the ' + what + ' of a number of connection ' + conn.id + (on ? ' over to Mench' : ' back'));
       return { ok: true, connection: conn.handle, number, what, on };
     }
@@ -419,7 +417,7 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
         const { wa: _wa, ...rest } = lineOf(st, number);
         st.n[number] = { ...rest, ai: 0 };
       }
-      await keep(own, me.id, conn.id, st); moved();
+      await keep(own, me.id, conn.id, st, num); moved();
       log('[msg] member ' + me.id + ' switched a WhatsApp number of connection ' + conn.id + (on ? ' over to Mench' : ' back'));
       return { ok: true, connection: conn.handle, number, what, on, was: on ? undefined : lineOf(st, number).waWas || undefined };
     }
@@ -465,8 +463,8 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
     if (headers['x-twilio-webhooks-signature-settings'] || !T.signed(client.secret(), hookAt(token, part) + search, params, headers['x-twilio-signature'])) { log('[msg] a call to the address of connection ' + connId + ' was not signed with its Twilio Auth Token: refused'); return NO(401); }
     if (P.AccountSid && P.AccountSid !== client.sid) return NO(401);
     const s = counted(connId), our = T.addr(P.To), their = T.addr(P.From);
-    if (part === 'fate') {      // what became of a sign-in text (fateAt): delivered or not, and Twilio's own number for why
-      later(() => { reach.textFate(connId, { sid: String(P.MessageSid || P.SmsSid || ''), to: T.phoneOf(our), status: String(P.MessageStatus || P.SmsStatus || ''), code: P.ErrorCode }).catch(e => log('[text] what became of a sign-in text was not written: ' + String(e && e.message).slice(0, 160))); }, 0);
+    if (part === 'fate') {      // what became of a text that went out from here (fateAt): whether it arrived, and Twilio's own number for why not. One that did not is said a moment later: it may be refused before it was written down that it went
+      const status = String(P.MessageStatus || P.SmsStatus || ''); later(() => { became(connId, { sid: String(P.MessageSid || P.SmsSid || ''), from: their, to: T.phoneOf(our), status, code: P.ErrorCode }, query || {}).catch(e => log('[text] what became of a text was not written: ' + String(e && e.message).slice(0, 160))); }, T.means('lost', status) ? 3000 * pace : 0);
       return { status: 204, type: 'text/plain; charset=utf-8', body: '' };
     }
     if (part === 'sms') {
@@ -521,10 +519,11 @@ module.exports = ({ q, pool, pub, sitekey, keys, findMember = async () => null, 
   // Is a phone not to be texted from one of our numbers? It answered STOP, and that number is answered here, so a START would
   // have been heard. Where it is not, Twilio knows better than what was noted here: it is asked, and refuses while the STOP stands
   const heldBack = async (connId, our, their) => await reach.textHeld(connId, their) && !!lineOf(await keptOf(connId), our).sms;
-  // The address Twilio tells what became of a text a connection sent, made the first time it is needed
-  async function fateAt(connId) { const r = await pms.reach(connId); return hookAt((await ensure(r.own, r.conn.creator, connId)).t, 'fate'); }
+  // The address Twilio tells what became of a text a connection sent, made the first time it is needed. `of` says what the text was (became), and comes back signed with the rest. What follows the # is for Twilio alone: it asks again, up to
+  // three times, where no server of ours answers
+  async function fateAt(connId, of = {}) { const r = await pms.reach(connId), q$ = new URLSearchParams(of).toString(); return hookAt((await ensure(r.own, r.conn.creator, connId)).t, 'fate') + (q$ ? '?' + q$ : '') + '#rc=3&rp=all'; }
 
-  const assistant = Assistant({ q, pms, inbox, ai, pub, log, now, moved, wait, pace, later, cancel, sleep, tell, homes, keptOf, lineOf, headOf, wiresOf, wiredOf, threadKind, writeTwilio, writeChat, follow, memberBy, heldBack, hookAt, realPhone, holding: () => pms.holding(LIST) });
-  return { send, genieSend, call, about, givenBack, froms, lines, line, leaving, hooked, health, memberBy, hookAt, fateAt, heldBack, missed: assistant.missed };
+  const assistant = Assistant({ q, pms, inbox, ai, pub, log, now, moved, wait, pace, later, cancel, sleep, tell, homes, keptOf, lineOf, headOf, wiresOf, wiredOf, threadKind, writeTwilio, writeChat, textOut, memberBy, heldBack, hookAt, realPhone, holding: () => pms.holding(LIST) });
+  return { send, genieSend, call, about, givenBack, froms, lines, line, leaving, hooked, health, memberBy, hookAt, fateAt, heldBack, missed: assistant.missed, settled: store.settled };
 };
 module.exports.realPhone = realPhone;

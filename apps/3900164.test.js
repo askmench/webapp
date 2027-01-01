@@ -4,6 +4,10 @@
 const assert = require('assert');
 const { coverage } = require('./3900164'), { writes } = require('../tools/standin');
 
+// the list of Connectors asks of every connection at once, and of none by itself: asked of one after another it took seconds to open
+{ const text = require('fs').readFileSync(__dirname + '/3900164.js', 'utf8'), list = text.slice(text.indexOf('  async function state('), text.indexOf('/* ---------- the company a connection imports for')); assert.ok(list.length > 5000 && /openOfEach\(each/.test(list));
+  assert.deepStrictEqual([...list.matchAll(/for \(const c of (?:mine|theirs|each)\) \{[\s\S]*?\n {4}\}/g)].filter(m => /\bawait\b/.test(m[0])), []); }
+
 const rows = [
   { _id: 'a1', title: 'Loft', address: { city: 'Vancouver', full: '1 Example St' }, tags: ['x', 'y'], prices: { cleaningFee: 0, currency: 'CAD' }, wifiName: '', owners: [], integrations: [{ platform: 'airbnb2', externalId: '123' }], secretNote: null },
   { _id: 'a2', title: 'House', address: { city: 'Vancouver' }, tags: [], prices: { currency: 'CAD' }, wifiName: 'net', integrations: [{ platform: 'bookingCom' }, { platform: 'airbnb2', externalId: '9' }], byId: { '64a000000000000000000ca1': { n: 1 }, '64a000000000000000000ca2': { n: 2 } } }

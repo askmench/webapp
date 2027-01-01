@@ -34,7 +34,7 @@ const MENUS = Object.assign({
   // Send to a List (apps/7817951.js): how an intent is sent, how a sending stands, and why somebody is not sent it
   SendToListWays: { _: 'names', email: 'SendToListWaysByEmail', text: 'SendToListWaysByText' },
   SendToListStates: { _: 'names', going: 'SendToListStatesOnItsWay', done: 'SendToListStatesDone', stopped: 'SendToListStatesStopped', unsaid: 'SendToListStatesAmazonDoesNotSay', bounced: 'SendToListStatesTooManyBounced', failing: 'SendToListStatesRefused', noway: 'SendToListStatesNoWayOut', taken: 'SendToListStatesNoLongerYours' },
-  NotReached: { _: 'names', had: 'NotReachedHaveItAlready', noaddress: 'NotReachedKeepNoAddress', nophone: 'NotReachedKeepNoPhone', nomail: 'NotReachedTakeNoMail', silent: 'NotReachedAnsweredStop', stopped: 'NotReachedStoppedThese', off: 'NotReachedTurnedOff', failed: 'NotReachedCouldNotBeSent' },
+  NotReached: { _: 'names', had: 'NotReachedHaveItAlready', noaddress: 'NotReachedKeepNoAddress', nophone: 'NotReachedKeepNoPhone', nomail: 'NotReachedTakeNoMail', silent: 'NotReachedAnsweredStop', stopped: 'NotReachedStoppedThese', off: 'NotReachedTurnedOff', failed: 'NotReachedCouldNotBeSent', lost: 'NotReachedDidNotArrive' },
   MergeKeeps: { name: 'MergeKeepsName', handle: 'MergeKeepsHandle', cover: 'MergeKeepsPicture', bio: 'MergeKeepsDescription' },
   MassEditLinksShow: { _: 'tips', template: 'MassEditLinksShowTemplates', day: 'MassEditLinksShowScheduled', '': 'MassEditLinksShowAll' },
   SortFollowersBy: { recent: 'SortFollowersByMostRecent', name: 'SortFollowersByName', handle: 'SortFollowersByHandle' },

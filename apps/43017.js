@@ -34,7 +34,7 @@ const PAGE_OF = { [AIRBNB]: 'airbnb', [BOOKING]: 'booking', [VRBO]: 'vrbo' };   
 const MENU = require('./3900264.menus');      // what a person chooses from when a booking is made or ended and a night is closed
 /** What Guesty calls each choice of a menu, by the key the code has for it: only those that stand on a line of that kind @param {string} kind @param {Record<string, string>} menu @returns {Record<string, string>} */
 const called = (kind, menu) => Object.fromEntries(Object.entries(menu).filter(([k]) => k !== '_').map(([k, born]) => [k, G.said(kind, born)]).filter(([, word]) => word));
-const CLOSED = Object.fromEntries(Object.entries(require('./7664904.menus').MultiCalendarBlocks).filter(([k]) => k !== '_').map(([k, born]) => [String(born).toLowerCase(), k]));      // why a night is closed, by the entity that says it
+const WHYS = require('./7664904.menus').MultiCalendarBlocks, CLOSED = Object.fromEntries(Object.entries(WHYS).filter(([k]) => k !== '_').map(([k, born]) => [String(born).toLowerCase(), k])), WHY = require('../named')(Object.fromEntries(Object.entries(WHYS).filter(([k]) => k !== '_')));      // why a night is closed, by the entity that says it, and as a link names it
 
 const BASE = 'https://open-api.guesty.com/v1', TOKEN_URL = 'https://open-api.guesty.com/oauth2/token';
 const waitAtMost = ms => typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined;
@@ -578,9 +578,10 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
         if (out.length) yield out;
       }
   }
-  // One listing's blocks, a line each, the earliest first: "2026-12-24 2027-01-02 linked <booking> <listing>", its first and its last
-  // blocked night, why, and the ids Guesty gives the booking and the other listing it comes from (- where there is none); then what
-  // somebody wrote of a block set by hand. An end that lies beyond what was asked for is a *.
+  // One listing's blocks. What is known of each is in a field for each part of it, under one number (3900164.several.js): why (@PMSCalendarBlocks), its first and its last blocked night, the ids Guesty gives the
+  // booking and the other listing it comes from, and what somebody wrote of a block set by hand. An end that lies beyond what was asked for is not said. The number is the day a block begins on, and then which of that day's it
+  // is, 2026122401: it stays the same while the block grows longer or another is added
+  const BLOCK = { CalendarBlocks: b => WHY[b.why], BlockedFrom: b => b.from, BlockedTo: b => b.to, BlockedReservation: b => b.booking, BlockedListing: b => b.listing, BlockedBecause: b => b.note };
   function blocksRec(v) {
     if (!v || !v._id) return null;
     if (!v.calendar) return { id: String(v._id), fields: { CalendarBlocks: undefined } };
@@ -593,16 +594,17 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, tokenUrl = TOKEN
       for (const key of new Set([...own, ...bare])) { const run = runs.get(key); if (run && run.z === i - 1) run.z = i; else { const next = { key, a: i, z: i }; runs.set(key, next); all.push(next); } }
     });
     const day = t => /^\d{4}-\d{2}-\d{2}/.test(String(t || '')) ? String(t).slice(0, 10) : '';
-    const lines = all.map(({ key, a, z }) => {
+    const blocks = all.map(({ key, a, z }) => {
       const b = held[key] || {}, w = b.reservation && typeof b.reservation === 'object' ? b.reservation : {}, why = whyOf(key) || key.slice(1), of = why === 'linked' || why === 'owner';
-      const from = a > 0 ? days[a].date : held[key] && day(b.startDate) && day(b.startDate) <= days[a].date ? day(b.startDate) : '*', to = z < days.length - 1 ? days[z].date : held[key] && day(b.endDate) && day(b.endDate) >= days[z].date ? day(b.endDate) : '*';
+      const from = a > 0 ? days[a].date : held[key] && day(b.startDate) && day(b.startDate) <= days[a].date ? day(b.startDate) : '', to = z < days.length - 1 ? days[z].date : held[key] && day(b.endDate) && day(b.endDate) >= days[z].date ? day(b.endDate) : '';
       const booking = of ? text(first(b.reservationId, w._id, w.id)) : undefined, listing = why === 'linked' ? text(first(w.listingId, pick(w, 'listing', '_id'), w.unitId, pick(b, 'scr', 'sourceListingId'))) : undefined;      // (a rule may carry over a block set by hand: no booking, only the listing it was set on)
-      return [from, to, why, booking || '-', listing && listing !== String(v._id) ? listing : '-', ...(why === 'hand' && text(b.note) ? [b.note.replace(/\s+/g, ' ').trim().slice(0, 200)] : [])].join(' ');
-    });
+      return { from, to, why, booking: booking || '', listing: listing && listing !== String(v._id) ? listing : '', note: why === 'hand' && text(b.note) ? b.note.replace(/\s+/g, ' ').trim().slice(0, 200) : '' };
+    }), one = b => [b.from, b.why, b.booking, b.listing, b.to, b.note].join(' '), its = [...new Map(blocks.map(b => [one(b), b])).entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, b]) => b).slice(0, 400), nth = new Map();
+    for (const b of its) { const d = N(b.from.replace(/-/g, '')) * 100, k = (nth.get(d) || 0) + 1; nth.set(d, k); b.n = d + k; }
     // the smart calendar rules that close this listing: Guesty lists no rule, but each block a rule makes names the listing the rule begins with
     const kinds = Object.values(held).filter(b => b && typeof b === 'object');
     const leads = kinds.filter(b => closedBy(b.type) === 'linked').map(b => text(first(pick(b, 'scr', 'sourceListingId'), pick(b, 'reservation', 'listingId')))).filter(id => id && id !== String(v._id));
-    return { id: String(v._id), ties: { CalendarSync: [...new Set(leads)] }, booked: kinds.some(b => G.means('booked', b.type)), fields: { CalendarBlocks: [...new Set(lines)].sort((a, b) => a.replace(/^\*/, ' ').localeCompare(b.replace(/^\*/, ' '))).slice(0, 400).join('\n') || undefined } };
+    return { id: String(v._id), ties: { CalendarSync: [...new Set(leads)] }, booked: kinds.some(b => G.means('booked', b.type)), fields: Object.fromEntries(Object.entries(BLOCK).map(([key, of]) => [key, { each: its.filter(of).map(b => ({ n: b.n, text: of(b) })) }])) };
   }
   const shaped = (path, query, more) => ({ pull: all(path, query, more) });
   // A look at every listing between syncs (apps/3900164.js, glance): the same list, a few requests, with each listing's own copy of its custom values

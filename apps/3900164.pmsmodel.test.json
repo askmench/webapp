@@ -126,6 +126,11 @@
 "PMSBookingLicenseExempt",
 "PMSAirbnbRegistration",
 "PMSCalendarBlocks",
+"PMSBlockedFrom",
+"PMSBlockedTo",
+"PMSBlockedReservation",
+"PMSBlockedListing",
+"PMSBlockedBecause",
 "PMSDeletedAt",
 "CityLicenseState",
 "CityLicenseUntil",
@@ -423,6 +428,11 @@
 "PMSBookingLicenseExempt": "text",
 "PMSAirbnbRegistration": "text",
 "PMSCalendarBlocks": "text",
+"PMSBlockedFrom": "date",
+"PMSBlockedTo": "date",
+"PMSBlockedReservation": "text",
+"PMSBlockedListing": "text",
+"PMSBlockedBecause": "text",
 "PMSConfirmationCode": "text",
 "PMSSource": "text",
 "PMSGuestName": "text",
@@ -621,5 +631,22 @@
 "AppFeedback",
 "PMSTools",
 "PMSAgentSkills"
-]
+],
+"several": {
+"PMSPictures": "↵",
+"PMSChannelStatus": "↵",
+"PMSAirbnbRegistration": "↵",
+"PMSCalendarBlocks": "↵",
+"PMSBlockedFrom": "↵",
+"PMSBlockedTo": "↵",
+"PMSBlockedReservation": "↵",
+"PMSBlockedListing": "↵",
+"PMSBlockedBecause": "↵",
+"PMSOtherEmails": ",",
+"PMSOtherPhones": ",",
+"PMSTags": ",",
+"PMSPricingTags": ",",
+"PMSTransactionTags": ",",
+"PMSNumberCan": ","
+}
 }

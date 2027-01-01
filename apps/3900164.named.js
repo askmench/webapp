@@ -13,14 +13,14 @@
        .fieldOf(entity)             the field an entity says of whatever stands under it; 0 for one on none of these lists
        .word(entity), .name(entity) its letters on the list (CAD), and what it is called
        .asks(fields)                these fields, and with them every entity that says one of them
-     said(q, lists, fields, where)  what these fields say of things, however it stands: a word for each, the newest first
+     said(q, lists, fields, where)  what these fields say of things, however it stands: a word for each, the newest first. A field that holds several (3900164.several.js) says them together, a line each
      sweep(c)                       places what stands as a word and names something, a few hundred at a time
 
    A word is known by the letters its list gives an entity, by what the entity is called, or by the letters before a dash: en-CA is English. */
-const mench = require('../interactions'), entities = require('../entities'), { INCLUDE, REMOVAL } = require('../ids');
+const mench = require('../interactions'), entities = require('../entities'), { INCLUDE, REMOVAL } = require('../ids'), Several = require('./3900164.several');
 const N = Number, AT_ONCE = 200, flat = (/** @type {any} */ v) => String(v ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** @typedef {{ id: number, key: string, many: boolean, list: number }} Listed */
-/** @typedef {{ fields: Map<number, Listed & { words: Map<string, number>, all: number[] }>, at: (field: any, text: any) => number[] | null, fieldOf: (entity: any) => number, word: (entity: any) => string, name: (entity: any) => string, asks: (fields: any[]) => number[] }} Lists */
+/** @typedef {{ fields: Map<number, Listed & { words: Map<string, number>, all: number[] }>, at: (field: any, text: any) => number[] | null, fieldOf: (entity: any) => number, word: (entity: any) => string, name: (entity: any) => string, asks: (fields: any[]) => number[], several?: Map<number, import('./3900164.several').Way> }} Lists */
 
 /** @param {any} q @param {Listed[]} fields @returns {Promise<Lists>} */
 async function read(q, fields) {
@@ -42,7 +42,7 @@ async function read(q, fields) {
 /** [{ id, field, obj, creator, value: the word, of: the entities, where it stands under those }]: one for each field a connection says of a thing @param {any} q @param {Lists} lists @param {any[]} fields @param {{ entity_out: any, entity_creator: any }} where */
 async function said(q, lists, fields, where) {
   /** @type {any[]} */ const out = [], by = new Map(); if (!fields.length) return out;
-  for (const l of await mench.links(q, { entity_out: where.entity_out, entity_in: lists.asks(fields), entity_creator: where.entity_creator, entity_type: INCLUDE, alone: true }, 'l.id, l.entity_in, l.entity_out, l.entity_creator AS creator, l.value', 'l.id DESC')) {
+  for (const l of await mench.links(q, { entity_out: where.entity_out, entity_in: lists.asks(fields), entity_creator: where.entity_creator, entity_type: INCLUDE, alone: true }, 'l.id, l.entity_in, l.entity_out, l.entity_creator AS creator, l.num, l.value', 'l.id DESC').then(rows => Several.gather(lists.several || new Map(), rows))) {
     const e = N(l.entity_in), field = lists.fieldOf(e), row = /** @type {any} */ ({ id: N(l.id), field: field || e, obj: N(l.entity_out), creator: N(l.creator), value: l.value }); if (!field) { out.push(row); continue; } if (l.value) continue;
     const key = field + ' ' + row.obj + ' ' + row.creator, had = by.get(key); if (had) { had.of.unshift(e); had.value = had.of.map(lists.word).join(', '); } else { by.set(key, Object.assign(row, { value: lists.word(e), of: [e] })); out.push(row); }
   }

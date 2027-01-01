@@ -55,8 +55,8 @@
 //   its settings      the few things such a tool is steered by (a listing's base, minimum and maximum price, and whether
 //                     it sends prices to the PMS) are asked for when they are needed, and changed from here: the change
 //                     is shown old beside new, and sent only when whoever may connect apps confirms it there. Then the tool is
-//                     read again and Mench takes what it holds; and their approval is a link of their
-//                     own, from @PMSPriceChanges to the listing, whose value says what changed
+//                     read again and Mench takes what it holds; and each value they approved is a link of their own, from
+//                     @PMSChanges to the listing, as whatever else is changed at an app from here (apps/3900164.changes.js)
 //
 //   a messaging app   holds phone numbers, and what is said through them (Twilio, apps/42935.js; WhatsApp, apps/20382.js). Its connection is made, previewed, imported and updated like any other: its numbers are
 //                     objects, and what was said is a thread for each person a number talked with. Sending, the calls its
@@ -158,7 +158,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   const looks = often(Infinity, { now });                    // previews an hour by one member: each costs the PMS a few hundred requests
   const runs = new Map();                                    // connection id → its preview or its import as far as it has come. A preview is in memory only: it writes nothing
   const starts = often(Infinity, { now });                   // imports started an hour by one member
-  const engine = require('./3900164.pmsimport')({ pool, q, pub, sitekey, keys, freeHandle, log, moved }), places = require('./3900164.places'), fromList = require('./3900164.named');
+  const engine = require('./3900164.pmsimport')({ pool, q, pub, sitekey, keys, freeHandle, log, moved }), places = require('./3900164.places'), fromList = require('./3900164.named'), Several = require('./3900164.several');
   const doing = require('./3900164.doing')({ q, write: work => write(work), kinds: async () => (await engine.ids()).kind, now, log });      // how each connection is doing, as Mench holds it
   const Drop = require('./3900164.drop'), dropping = Drop({ q, write: work => write(work), at: () => ids(), kinds: async () => (await engine.ids()).kind, now, log, over: id => { forget(broughtIn(id)); moved(); },      // what a connection brought in of one kind, deleted because its member asked
     makers: async id => { const at = await ids(), conn = await connById(at, id); return conn ? { site: N(conn.site), all: [conn.id, ...await kinOf({ id: conn.creator }, at, conn)].map(N) } : null; } });
@@ -338,6 +338,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     const [l] = await mench.links(run, { entity_in: field, entity_out: conn.id, entity_type: INCLUDE, alone: true, value: mench.SOME }, 'id, value', 'id + 0 DESC', 1), text = l ? await opened(conn.id, l.value) : null;
     return text === null ? null : { link: N(l.id), text };
   };
+  // the same of several connections, each under a field of its own, in one question: [[connection, field]] → Map(connection → text)
+  const openOfEach = async list => { const field = new Map(list.filter(([, f]) => f)), out = new Map(); for (const l of field.size ? await mench.links(q, { entity_in: [...new Set(field.values())], entity_out: [...field.keys()], entity_type: INCLUDE, alone: true, value: mench.SOME }, 'l.entity_in, l.entity_out, l.value', 'l.id') : []) if (N(l.entity_in) === field.get(N(l.entity_out))) out.set(N(l.entity_out), l.value);
+    for (const [id, value] of out) { const text = await opened(id, value); if (text === null) out.delete(id); else out.set(id, text); } return out; };
 
   async function write(work) {
     const out = await together(pool, work);
@@ -378,47 +381,40 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   async function state(site, me, only = '') {
     const at = await ids();
     if (!at.pmsimporter || !at.pmsapps) return { ok: true, ready: false, allowed: false, pmss: [], connections: [] };
-    const all = (await pmss(at)).filter(p => !only || only === '*' || p.handle.toLowerCase() === only.toLowerCase()), may = await allowed(me, at), every$ = may ? await connectionsOf(me, at, all) : [], offered = await kindsNamed(at);
-    // every connection the member made, on whichever site this is asked: the ones that belong to this site first. Each says the site it belongs to
-    const mine = [...every$.filter(c => c.site === site.id), ...every$.filter(c => c.site !== site.id)], sited = new Map();
-    // what the companies the member belongs to brought in through other members' connections: read, and nothing more. Not kept behind the app's own gate
-    const theirs = me ? await sharedWith(me, at, all).catch(() => []) : [], { opens } = await spaces.of(me);
-    for (const id of new Set([...mine, ...theirs].map(c => c.site))) sited.set(id, await siteSaid(id, site));
+    const all = (await pmss(at)).filter(p => !only || only === '*' || p.handle.toLowerCase() === only.toLowerCase()), may = await allowed(me, at);
+    // every connection the member made, on whichever site this is asked: the ones that belong to this site first. Each says the site it belongs to. And what the companies the member belongs to brought in through other
+    // members' connections: read, and nothing more. Not kept behind the app's own gate
+    const [every$, theirs, offered, { opens }] = await Promise.all([may ? connectionsOf(me, at, all) : [], me ? sharedWith(me, at, all).catch(() => []) : [], kindsNamed(at), spaces.of(me)]);
+    const mine = [...every$.filter(c => c.site === site.id), ...every$.filter(c => c.site !== site.id)], sited = new Map(await Promise.all([...new Set([...mine, ...theirs].map(c => c.site))].map(async id => [id, await siteSaid(id, site)])));
     const called = await entitiesSaid([...mine, ...theirs].flatMap(c => [c.company, c.creator, ...(c.spaces || [])]));
-    const shared = [];
-    for (const c of theirs) {
-      const t = await totalsOf(c.id).catch(() => null), last = await doing.last(at, c.id).catch(() => null), a = c.pms && c.pms.adapter && at.pmsaccount ? await openOf(q, c, at.pmsaccount) : null;
-      shared.push({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: a ? a.text.split('\n')[1] || '' : '', pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, site: sited.get(c.site), spaces: spacesOf(c).filter(id => opens.has(N(id))).map(id => called.get(id)).filter(Boolean), by: called.get(c.creator) || null,
-        totals: t ? { properties: t.properties, people: t.people, reservations: t.reservations, intents: t.intents || 0, kinds: named$(t, await kindsNamed(at)) } : null, last: last ? { at: last.at, state: last.state } : null });
-    }
-    const accounts = new Map(), brought = new Map(), readsOf = new Map(), unfinished = new Set(), named = mine.length ? await kindsNamed(at) : [], going = mine.length ? await dropping.under().catch(() => new Map()) : new Map();
+    // Everything below is asked of all of them at once, or kept for as long as Mench says the same: asked of one connection after another, it took seconds to open the page.
+    // (`texts`: what tells each apart, the account's name as its app gave it, or, where the app cannot be asked yet, the first answer that was typed in the open)
+    const live$ = c => !!(c.pms && c.pms.adapter), tells = c => (live$(c) ? at.pmsaccount : ((c.pms ? c.pms.asks : []).find(x => !x.secret && x.born !== 'connectorrequestscope') || {}).id), each = [...mine, ...theirs], own = mine.map(c => c.id), of$ = (list, work, none) => (list.length ? work().catch(() => none) : none);
+    const [texts, stood, totals, named, going, permsEach, counted, plan, set, hooked, open$, depths] = await Promise.all([openOfEach(each.map(c => [c.id, N(tells(c))])), of$(each, () => doing.all(at), new Map()), Promise.all(each.map(async c => [c.id, await totalsOf(c.id).catch(() => null)])).then(list => new Map(list)), offered,
+      of$(own, () => dropping.under(), new Map()), of$(own, () => permsOfEach(at, mine.filter(live$)), new Map()), of$(own, () => engine.customCounts(own), new Map()), of$(own, () => engine.schedules(), { options: [] }), of$(own, () => engine.scheduled(own), []),
+      of$(at.pmswebhook ? own : [], async () => new Set((await mench.links(q, { entity_in: at.pmswebhook, entity_out: own, entity_type: INCLUDE, alone: true }, 'DISTINCT l.entity_out AS id')).map(r => N(r.id))), new Set()), of$(at.pmschanges ? mine.filter(c => live$(c) && c.pms.adapter.writes) : [], () => changes.open(q, at), []),
+      Promise.all(mine.filter(c => live$(c) && c.pms.adapter.asked).map(async c => [c.id, await toldOf(c).catch(() => 0)])).then(list => new Map(list))]);
+    const sum$ = t => (t ? { properties: t.properties, people: t.people, reservations: t.reservations, intents: t.intents || 0, kinds: named$(t, named) } : null), last$ = id => { const { last } = stood.get(id) || {}; return last ? { at: last.at, state: last.state } : null; };
+    const shared = theirs.map(c => ({ handle: c.handle, name: c.name, cover: c.cover, since: c.since, account: ((live$(c) && texts.get(c.id)) || '').split('\n')[1] || '', pms: c.pms ? { handle: c.pms.handle, name: c.pms.name, cover: c.pms.cover } : null, site: sited.get(c.site),
+      spaces: spacesOf(c).filter(id => opens.has(N(id))).map(id => called.get(id)).filter(Boolean), by: called.get(c.creator) || null, totals: sum$(totals.get(c.id)), last: last$(c.id) }));
+    const accounts = new Map(), brought = new Map(), readsOf = new Map(), unfinished = new Set();
     for (const c of mine) {
-      // what tells it apart: the account's name as its PMS gave it, or, where the PMS cannot be asked yet, the first answer that was typed in the open
-      const live = !!(c.pms && c.pms.adapter), told = live ? null : (c.pms ? c.pms.asks : []).find(x => !x.secret && x.born !== 'connectorrequestscope');
-      const a = live ? (at.pmsaccount ? await openOf(q, c, at.pmsaccount) : null) : told ? await openOf(q, c, told.id) : null; accounts.set(c.id, a ? (live ? a.text.split('\n')[1] || '' : oneLine(a.text, 120)) : ''); if (live && !a && !(c.pms.adapter.signin && !c.pms.adapter.signin.some)) unfinished.add(c.id);      // (asked for before its app could be connected)
-      const t = await totalsOf(c.id).catch(() => null), last = await doing.last(at, c.id).catch(() => null), cut = runs.has(c.id) ? null : await doing.underWay(at, c.id).catch(() => null), whole = await doing.lastRead(at, c.id).catch(() => 0);      // a mark with no run: an import that was given up on
+      const live = live$(c), a = texts.get(c.id), t = totals.get(c.id), { under, whole } = stood.get(c.id) || {}, ad = live ? c.pms.adapter : null; accounts.set(c.id, !a ? '' : live ? a.split('\n')[1] || '' : oneLine(a, 120)); if (live && !a && !(ad.signin && !ad.signin.some)) unfinished.add(c.id);      // (asked for before its app could be connected)
       // what it does with each kind its app holds: none, read, or read and write; how many of it Mench holds; how often it is read whole, and whether its app calls about it
-      const perms = live ? await permsOf(at, c).catch(() => new Map()) : new Map(), ad = live ? c.pms.adapter : null;
+      const perms = permsEach.get(c.id) || new Map();
       const elements = live ? offers(ad).map(k => { const u = named.find(x => x.born === k.born.toLowerCase()); return u ? { handle: u.handle, name: u.name || u.handle, cover: u.cover || '', about: u.about || '', perm: (perms.get(k.born) || {}).perm || 'none', sends: mayChange(ad, k.born), answers: (mayChange(ad, k.born) && !!M.KINDS[k.born].thread) || undefined, n: t ? N(t.kinds[k.born]) || 0 : 0, goes: (going.get(c.id) || new Set()).has(k.born) || undefined, drops: Drop.drops(k.born) || undefined, opens: ['object', 'intent'].includes(M.KINDS[k.born].as), every: instep.looksAt(c.id, ad, k.born) ? instep.every() : paceOf(ad, k.born), looked: instep.looksAt(c.id, ad, k.born) || undefined, calls: !!(ad.one && ad.one[k.born] && (ad.hooks || ad.poll)), arrives: M.KINDS[k.born].arrives || undefined } : null; }).filter(Boolean) : undefined;
       if (live) readsOf.set(c.id, offers(ad).filter(k => reading((perms.get(k.born) || {}).perm)).map(k => k.born));
-      const fieldKinds = live ? offers(ad).filter(k => (M.KINDS[k.born] || {}).as === 'field') : [], counted = fieldKinds.length ? await engine.customCounts(c.id).catch(() => ({})) : {};
-      brought.set(c.id, { custom: fieldKinds.length ? fieldKinds.map(k => ({ born: k.born, n: N(counted[k.born]) || 0, perm: (perms.get(k.born) || {}).perm || 'none' })) : undefined, totals: t ? { properties: t.properties, people: t.people, reservations: t.reservations, intents: t.intents || 0, kinds: named$(t, named) } : null,
-        last: last ? { at: last.at, state: last.state } : null, cut: !!cut, updates: !!((last || whole) && c.pms && c.pms.adapter), checked: whole ? new Date(whole).toISOString() : null, elements, settled: live ? perms.size > 0 : undefined,
-        told: live && c.pms.adapter.asked ? await toldOf(c).catch(() => 0) : undefined });
+      const fieldKinds = live ? offers(ad).filter(k => (M.KINDS[k.born] || {}).as === 'field') : [], own$ = counted.get(c.id) || {}, last = last$(c.id), on = set.find(x => x.conn === c.id);
+      brought.set(c.id, { custom: fieldKinds.length ? fieldKinds.map(k => ({ born: k.born, n: N(own$[k.born]) || 0, perm: (perms.get(k.born) || {}).perm || 'none' })) : undefined, totals: sum$(t),
+        last, cut: !!under && !runs.has(c.id), updates: !!((last || whole) && live), checked: whole ? new Date(whole).toISOString() : null, elements, settled: live ? perms.size > 0 : undefined, every: on ? on.option.handle : '', told: depths.get(c.id) });      // (cut: a mark with no run, an import that was given up on)
     }
-    const plan = mine.length ? await engine.schedules().catch(() => ({ options: [] })) : { options: [] }, set = mine.length && plan.options.length ? await engine.scheduled(mine.map(c => c.id)).catch(() => []) : [];
-    for (const c of mine) { const on = set.find(x => x.conn === c.id); brought.get(c.id).every = on ? on.option.handle : ''; }
     // both ways: whether the PMS calls when something changes, how many calls came today and on the day before, and what was changed here that the PMS has not taken
-    const both = new Map();
-    for (const c of mine) {
-      const hk = c.pms && c.pms.adapter && (c.pms.adapter.hooks || c.pms.adapter.poll), wr = c.pms && c.pms.adapter && c.pms.adapter.writes, stands$ = readsOf.has(c.id) ? await instep.says(at, c, readsOf.get(c.id)) : {};
-      if (!hk && !wr) { both.set(c.id, stands$); continue; }
-      const asks = !!(c.pms.adapter.poll && !c.pms.adapter.hooks);      // a mailbox is asked for what is new, a PMS calls when something changes
-      const ch = wr && at.pmschanges ? await changesOf(at, c.id).catch(() => []) : [], came = hk && !asks ? await doing.calls(at, c) : { today: 0, before: 0, last: mailAsked.get(c.id) || 0 };
-      both.set(c.id, { calls: hk ? { can: true, ...(asks ? { asks: true, mail: !!c.pms.adapter.poll.mail } : {}), on: !!(at.pmswebhook && (await mench.links(q, { entity_in: at.pmswebhook, entity_out: c.id, entity_type: INCLUDE, alone: true }, '1', '', 1)).length), count: came.today, before: came.before, last: came.last ? new Date(came.last).toISOString() : null } : undefined,
-        changes: wr ? { waiting: ch.filter(x => x.state === 'waiting').length, refused: ch.filter(x => x.state === 'refused').length, asks: ch.filter(x => x.state === 'asks').length || undefined } : undefined,
-        ...stands$ });
-    }
+    const both = new Map(await Promise.all(mine.map(async c => {
+      const ad = live$(c) ? c.pms.adapter : {}, hk = ad.hooks || ad.poll, stands$ = readsOf.has(c.id) ? await instep.says(at, c, readsOf.get(c.id)) : {}; if (!hk && !ad.writes) return [c.id, stands$];
+      const asks = !!(ad.poll && !ad.hooks), ch = state => open$.filter(x => x.c === c.id && x.state === state).length, came = hk && !asks ? await doing.calls(at, c) : { today: 0, before: 0, last: mailAsked.get(c.id) || 0 };      // (asks: a mailbox is asked for what is new, a PMS calls when something changes)
+      return [c.id, { calls: hk ? { can: true, ...(asks ? { asks: true, mail: !!ad.poll.mail } : {}), on: hooked.has(c.id), count: came.today, before: came.before, last: came.last ? new Date(came.last).toISOString() : null } : undefined,
+        changes: ad.writes ? { waiting: ch('waiting'), refused: ch('refused'), asks: ch('asks') || undefined } : undefined, ...stands$ }];
+    })));
     // whom each serves: how many people read it, and who could take it over if whoever keeps it were gone. And what is wrong with one, and whether anybody keeps it
     const stands = new Map(), all$ = await spaces.now(), read$ = c => { const out = new Set([c.creator]); for (const w of spacesOf(c)) { const t = all$.byId.get(w); if (t) for (const id of [...t.people.keys(), ...spaces.over(all$, w).keys()]) out.add(N(id)); } return out.size; };
     for (const c of [...mine, ...theirs]) { const heirs = await keeping.runners(c); stands.set(c.id, { people: read$(c), heirs, wrong: trouble.says(c), alone: keeping.says(c) }); }
@@ -1877,18 +1873,24 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   //         { ..., set, seen, confirmed: true }          sent, by whoever may connect apps, signed in on the site, and only when
   //                                                      the tool still holds what the change was shown against (`seen`).
   //                                                      Then the tool is read again, Mench takes what it holds through
-  //                                                      the path an update takes, and the approval is written as a link of
-  //                                                      the member's own from @PMSPriceChanges to the listing
+  //                                                      the path an update takes, and each value they approved is written as a link of
+  //                                                      the member's own from @PMSChanges to the listing
   const sends = often(Infinity, { now }), asked = often(Infinity, { now });      // changes sent, and listings asked about, an hour by one member: each costs the tool a request
   const changing = new Set();                                 // the connections a change is being sent through right now: no import or update of one starts until it is written
   const shown = v => v === undefined || v === null ? '' : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v);
-  // The changes a member confirmed for a listing through this connection, newest first: who, when, and what changed.
-  async function approvedOf(at, conn, obj) {
-    if (!at.pmspricechanges) return [];
-    const rows = await mench.links(q, { entity_in: at.pmspricechanges, entity_out: obj, entity_type: INCLUDE, alone: true }, 'l.id, l.value, l.entity_creator AS creator, (SELECT bc.time FROM mench.interactions bc WHERE bc.id = l.id) AS at', 'l.id DESC', 40);
-    if (!rows.length) return [];
-    const who = await entitiesSaid(rows.map(r => r.creator)), out = [];
-    for (const r of rows) { const text = String(r.value || ''); if (text && out.length < 12) out.push({ at: r.at, by: who.get(N(r.creator)) || null, lines: text.split('\n').slice(0, 8) }); }
+  // The changes somebody confirmed of these listings at a pricing tool, the newest first: who, when, and what of it changed. Where the tool did not take one, what it holds instead
+  async function priced(list, app) {
+    const names = await entitiesSaid(list.flatMap(x => x.lines.map(l => l.field))), called = id => (names.get(id) || {}).name || '@' + id;
+    return list.map(x => ({ ...x, lines: x.lines.slice(0, 8).map(l => (!l.field ? l.words : l.how !== 'refused' ? goes(called(l.field), l.from, l.words)
+      : l.holds !== undefined ? Sx('SayWasAskedForAndHolds8brw', "{}: {} was asked for, and {} holds {}", called(l.field), l.words, app, l.holds || Sx('SayNothing4bon', "nothing")) : Sx('SayWasAskedForAndCouldNotBeReadAfterwards8pmj', "{}: {} was asked for, and {} could not be read afterwards", called(l.field), l.words, app))) }));
+  }
+  const TOLD$ = ['taken', 'refused'], approvedOf = async (at, conn, obj) => priced(await changes.before(q, at, obj, 12, { conns: [N(conn.id)], how: TOLD$ }), conn.pms.name);
+  // ...of every pricing tool this member reads: Map(the listing's id → [{ id, at, lines, nights: some nights of it, and none of its settings }])
+  async function pricesChanged(me, objs) {
+    const at = await ids(), out = new Map(); if (!me || !at.pmsconnections || !objs.length) return out;
+    const all = await pmss(at), tools = [...await connectionsOf(me, at, all), ...await sharedWith(me, at, all)].filter(isTool); if (!tools.length) return out;
+    const list = await changes.before(q, at, objs, Infinity, { conns: tools.map(c => N(c.id)), how: TOLD$ }), nights = new Set(list.filter(x => x.lines.every(l => !l.field)).map(x => x.id));
+    for (const { obj, id, at: when, lines } of await priced(list, tools[0].pms.name)) out.set(obj, [...(out.get(obj) || []), { id, at: when, lines, nights: nights.has(id) || undefined }]);
     return out;
   }
   async function settings(site, me, body) {
@@ -1896,7 +1898,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     if (!tool) throw new Say(conn.pms ? Sx('SayHasNothingThatIsChangedFromHere57qw', "{} has nothing that is changed from here", conn.pms.name) : Sx('SayThisAppHasNothingThatIsChangedFromHere', "This {app} has nothing that is changed from here"));
     if (!conn.company) throw new Say(NEEDS());
     const E = await engine.ids();
-    if (!E.ready || !at.pmspricechanges) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
+    if (!E.ready || !at.pmschanges) throw new Say(Sx('SayThisAppIsNotReadyOnThisMenchYet8w4l', "This {app} is not ready on this {Mench} yet"));
     const held = await engine.holds(conn.id, 'Listings', String(body.listing || '').replace(/^@/, '').slice(0, 80));
     if (!held) throw new Say(Sx('SayThatIsNotAListingThisConnectionHasBroughtIn', "That is not {a listing} this {connection} has brought in"));
     if (!asked(me.id, HOUR.asked)) throw new Say(Sx('SayThatIsALotOfAskingInOneHourTryAgainALittleLa92y6', "That is a lot of asking in one hour. Try again a little later"));
@@ -1946,9 +1948,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       let after = null; try { after = await tool.read(client, held.id); } catch (e) { if (!(e instanceof PmsError)) throw e; }
       const took = [], kept = [];
       for (const c of review) { const has = after ? shown(after.fields[c.key]) : ''; (after && has === c.to ? took : kept).push({ ...c, holds: has }); }
-      // the approval, on Mench as the member's own link: what changed, and what was asked for and not taken
-      const lines = [...took.map(c => c.name + ': ' + (c.from || Sx('SayNothing4bon', "nothing")) + ' → ' + c.to), ...kept.map(c => after ? Sx('SayWasAskedForAndHolds8brw', "{}: {} was asked for, and {} holds {}", c.name, c.to, conn.pms.name, c.holds || Sx('SayNothing4bon', "nothing")) : Sx('SayWasAskedForAndCouldNotBeReadAfterwards8pmj', "{}: {} was asked for, and {} could not be read afterwards", c.name, c.to, conn.pms.name))];
-      await write(async run => { await add(run, own, me.id, INCLUDE, { entity_in: at.pmspricechanges, entity_out: held.obj, value: (lines.join('\n')) }); });
+      // what was approved, on Mench as the member's own links: each value that changed, and each that was asked for and not taken, with what the tool holds instead
+      const was = (list, k) => Object.fromEntries(list.map(c => [c.key, c[k]])), of = (list, state, more = {}) => (list.length ? [{ now: { c: conn.id, obj: held.obj, state, set: was(list, 'to'), from: was(list, 'from'), ...more } }] : []);
+      const wrote = await write(run => changes.put(run, own, me.id, at, [...of(took, 'taken'), ...of(kept, 'refused', after ? { both: was(kept, 'holds') } : {})]));
       let interactions = 0;
       if (after) {
         const all = await pmss(at), acct = await openOf(q, conn, at.pmsaccount), account = acct ? acct.text.split('\n')[0] : (await conn.pms.adapter.account(client)).id;
@@ -1957,7 +1959,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
         await engine.kind(c, 'Listings', { read: 0, made: 0, matched: 0, changed: 0, same: 0, failed: 0, gone: 0, placed: 0, interactions: 0 }, (async function* () { yield [after]; })());
         interactions = c.interactions;
       }
-      log('[pms] member ' + me.id + ' sent a change of ' + review.length + ' settings of one listing to @' + conn.pms.handle + ' through connection ' + conn.id + ': ' + took.length + ' taken, ' + kept.length + ' not' + (sent.errors.length ? ', ' + sent.errors.length + ' refused in words' : '') + ', ' + (interactions + 1) + ' interactions');
+      log('[pms] member ' + me.id + ' sent a change of ' + review.length + ' settings of one listing to @' + conn.pms.handle + ' through connection ' + conn.id + ': ' + took.length + ' taken, ' + kept.length + ' not' + (sent.errors.length ? ', ' + sent.errors.length + ' refused in words' : '') + ', ' + (interactions + wrote) + ' interactions');
       return { ...base, holds: after ? holding(after) : base.holds, sent: true, took, kept, errors: sent.errors, unread: !after || undefined, changes: await approvedOf(at, conn, held.obj) };
     } finally { changing.delete(conn.id); }
   }
@@ -2031,9 +2033,10 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       log('[pms] member ' + me.id + ' is sending a change of ' + left.length + ' nights of one listing to @' + conn.pms.handle + ' through connection ' + conn.id);
       let took; try { took = await client.override(where, left.map(({ day, pct, stay }) => ({ day, pct, stay })), oneLine(body.reason, 120)); }
       catch (e) { if (e instanceof PmsError) throw e.kind === 'network' ? new Say(Sx('SayDidNotAnswerItMayOrMayNotHaveTakenTheChangeO1bvp', "{} did not answer. It may or may not have taken the change: open this again to see what it holds now", app)) : say(e); throw e; }
-      const n = took.size || left.length, pcts = [...new Set(left.map(x => x.pct).filter(Boolean))], stays = [...new Set(left.map(x => x.stay).filter(Boolean))], span = left[0].day + (left.length > 1 ? ' … ' + left[left.length - 1].day : '');
-      const line = [Sx('SayNightsChanged0gzw', "{} nights changed, {}", n, span), ...pcts.map(p => (p > 0 ? '+' : '−') + Math.abs(p) + '%'), ...stays.map(x => Sx('SayShortestStay4trk', "shortest stay {}", x))].join(' · ');
-      if (at.pmspricechanges) await write(async run => { await add(run, own, me.id, INCLUDE, { entity_in: at.pmspricechanges, entity_out: held.obj, num: n, value: line }); });      // its number, how many nights: a change of the settings has none
+      const n = took.size || left.length, next = d => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
+      // each stretch of nights that changes alike, with what changes of it: its price, or its shortest stay (words, since no field of the listing is changed)
+      const spans = k => { const out = []; for (const x of left.filter(y => y[k])) { const l = out[out.length - 1]; if (l && l.v === x[k] && next(l.z) === x.day) l.z = x.day; else out.push({ a: x.day, z: x.day, v: x[k] }); } return out.map(l => l.a + (l.z === l.a ? '' : ' … ' + l.z) + ': ' + (k === 'pct' ? (l.v > 0 ? '+' : '−') + Math.abs(l.v) + '%' : Sx('SayShortestStay4trk', "shortest stay {}", l.v))); };
+      if (at.pmschanges) await write(run => changes.put(run, own, me.id, at, [{ now: { c: conn.id, obj: held.obj, state: 'taken', set: {}, from: {}, words: [...spans('pct'), ...spans('stay')] } }]));
       log('[pms] member ' + me.id + ' sent a change of ' + left.length + ' nights to @' + conn.pms.handle + ': ' + took.size + ' said to be taken');
       return { ...out, sent: n };
     } finally { changing.delete(conn.id); }
@@ -2474,14 +2477,17 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
     return { ok: true, connection: conn.handle, live: true };
   }
   // What a connection brought in before Mench held what it names has its place from the next start of the server on: a currency or a language that stands as a word (apps/3900164.named.js), and
-  // whoever lives in a city or a country Mench holds by now (apps/3900164.places.js). A few hundred at a time with a rest between, since every app that shows these things reads them again
+  // whoever lives in a city or a country Mench holds by now (apps/3900164.places.js). So is what was written in one text before its field came to hold each thing by itself (apps/3900164.several.js). A few hundred at a time with a
+  // rest between, since every app that shows these things reads them again
   async function settled$() {
     const at = await ids(), E = await engine.ids(); if (!at.pmsconnections || !E.ready) return 0;
     const field = k => N(E.field.get(k)) || 0, how = { write: work => together(pool, work), add: require('./3900164.pmsimport').addMany, rest: () => new Promise(done => { setTimeout(done, 1000 / quick).unref(); }) }, s = await fromList.sweep({ q, lists: E.lists, ...how }); let laid = 0;
     if (s.placed) log('[pms] ' + s.placed + ' currencies and languages that stood as a word were placed under what they name: ' + s.interactions + ' interactions' + (s.left.size ? '. ' + [...s.left.values()].reduce((n, x) => n + x, 0) + ' name nothing Mench holds, in ' + s.left.size + ' words: ' + [...s.left.keys()].slice(0, 12).map(w => w.slice(0, 20)).join(', ') : ''));
+    const numbered = new Set(Object.values(M.KINDS).filter(k => k.numbered).flatMap(k => k.keys.map(field))), p = await Several.part({ q, several: new Map([...E.several].filter(([f]) => !numbered.has(f))), ...how });      // (what its adapter numbers is written anew as it is read)
+    if (p.parted) log('[pms] ' + p.parted + ' texts that said several things say each in a link of its own: ' + p.interactions + ' interactions');
     for (const [id, people] of await places.unlaid(q, Object.keys(M.KINDS).filter(k => M.KINDS[k].people).map(k => N(E.kind.get(k))).filter(Boolean), field('Country'))) { const conn = await connById(at, id); if (conn) laid += await places.lay(q, { site: conn.site, by: id, kin: await kinOf({ id: conn.creator }, at, conn), field, ...how }, people); }
     if (laid) log('[pms] whoever lives in a place Mench holds was laid in it: ' + laid + ' interactions');
-    return s.interactions + laid;
+    return s.interactions + p.interactions + laid;
   }
   // The calls a connection was switched on for, when the site has come to follow more of them since: the subscription it has at
   // its PMS is given the ones asked for now, by itself, once.
@@ -2605,7 +2611,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
       let differs = '', ofList = false;                      // ofList: a value only the list's copy shows, which can lag behind what the listing holds
       if (!h) differs = 'new';
       else {
-        for (const [key, f] of fid) { const text = sayValue((rec.fields || {})[key]), its = mine(f), chosen = E.lists.at(f, text); if (text !== '' ? !its.includes(text) && !(chosen && chosen.length === its.length && chosen.every(id => its.includes('@' + id))) : its.length > 0) { differs = key; break; } }
+        for (const [key, f] of fid) { const v = (rec.fields || {})[key], text = sayValue(v), its = mine(f), chosen = E.lists.at(f, text), way = E.several.get(f);
+          if (way) { if (its.length === 1 && its[0] === text) continue; const all = Several.split(way, text).map(x => x.text); if (all.length === its.length && all.every((t, i) => t === its[i])) continue; differs = key; break; }      // (several things of one, each by itself and in their order)
+          if (text !== '' ? !its.includes(text) && !(chosen && chosen.length === its.length && chosen.every(id => its.includes('@' + id))) : its.length > 0) { differs = key; break; } }
         if (!differs && marks.size) {
           // a room of a multi-unit shows its multi-unit's values among its own: one of those is no change of its own
           const up = ((rec.links || {}).Listings || []).find(Boolean), parent = up ? held.get(String(up)) : null, doc = new Map((rec.custom || []).map(x => [String(x.id), sayValue(x.value)]));
@@ -2749,9 +2757,9 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   // The listings that say they are blocked by the bookings of this one, by the ids their PMS gives them all: two listings of one home, each
   // blocked while the other is booked. A booking of the one has just changed, so the calendars of the others are read again with its own.
   async function besides(connId, id) {
-    const E = await engine.ids(), blocks = N(E.field.get('CalendarBlocks')), kind = N(E.kind.get('Listings'));
+    const E = await engine.ids(), blocks = N(E.field.get('CalendarBlocks')), from = N(E.field.get('BlockedListing')), kind = N(E.kind.get('Listings'));      // (a block that stands as a line of a text still, until its calendar is read again, names it in that line)
     return !blocks || !kind || !id ? [] : (await q(`SELECT DISTINCT split_part(k.value, E'\\n', 1) AS id FROM mench.active_links l JOIN mench.active_links k ON k.entity_out = l.entity_out AND k.entity_in = $2 AND k.entity_creator = l.entity_creator AND k.entity_type = l.entity_type AND k.num IS NOT NULL AND ${LIVE('k')}
-      WHERE l.entity_in = $1 AND l.entity_creator = $3 AND l.entity_type = $4 AND ${LIVE('l')} AND position(' linked ' in l.value) > 0 AND position($5 in l.value) > 0 LIMIT 20`, [blocks, kind, N(connId), INCLUDE, String(id)])).map(r => r.id).filter(x => x && x !== String(id));
+      WHERE ((l.entity_in = $6 AND l.value = $5) OR (l.entity_in = $1 AND position(' linked ' in l.value) > 0 AND position($5 in l.value) > 0)) AND l.entity_creator = $3 AND l.entity_type = $4 AND ${LIVE('l')} LIMIT 20`, [blocks, kind, N(connId), INCLUDE, String(id), from])).map(r => r.id).filter(x => x && x !== String(id));
   }
   // What a record names and Mench does not hold yet is read and written before it, so it is tied to it from the start (a new guest's first question names a booking, and that booking a guest, that no call has told of yet). Two
   // steps deep and a few records at the most: what is left over is tied by the next whole read, as before.
@@ -2950,7 +2958,7 @@ module.exports = ({ pool, q, pub, sitekey, keys, freeHandle, asks = async (me, a
   // What this site says of itself to whoever signs its members in: the document at the address that is its client ID there (apps/5707023.signin.js)
   const clientDocument = async () => { const c = await clientOfSite(); return { client_id: c.id, ...c.about }; };
   return { isPms, around, linked, clientDocument, keysGo: Said.KEYS, refusal: said.refusal, bringing: what => adapters.filter(a => a.kinds.some(k => k.born === what)).map(a => a.born),
-    customFields, tryKeys, takeOver, pace, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, settled: settled$, licensing, listingPages, editing, waitsOf, letGo, recordAll, reread, shareWith, catalog, shelf, state, decide, connect, remove, permit, drop, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, pricesOf, marketOf, nightly, nights, health, profileOf, loop, record, sendWaiting, whichStands, changedTo, changed: changed$, live, hook, readSoon, builds: () => builds.turn(), again: async (site, me, body) => { const { conn } = await mine(me, body.connection); if (!conn.pms || conn.pms.adapter) return { ok: true }; await builds.again(conn.pms.id); return { ok: true }; }, building: builds, readable, overview, engine, signin, oauthBack, startedAt,
+    customFields, tryKeys, takeOver, pace, mapCustom, auditCustom, keepCalls, takeCalls, freshCalls, settled: settled$, licensing, listingPages, editing, waitsOf, letGo, recordAll, reread, shareWith, catalog, shelf, state, decide, connect, remove, permit, drop, sync, preview, report, coverage, importNow, stop, resume, objects, occupancy, update, schedule, tick, watch, companies, setCompany, settings, pricesOf, pricesChanged, marketOf, nightly, nights, health, profileOf, loop, record, sendWaiting, whichStands, changedTo, changed: changed$, live, hook, readSoon, builds: () => builds.turn(), again: async (site, me, body) => { const { conn } = await mine(me, body.connection); if (!conn.pms || conn.pms.adapter) return { ok: true }; await builds.again(conn.pms.id); return { ok: true }; }, building: builds, readable, overview, engine, signin, oauthBack, startedAt,
     mine, reach, clientFor, ofApp, does, stand, onHome, take, permOf, toldOf, keptOf, keep: keep$, bare, shut, holding, foundBy, busy, hookBase, underWayOf, adapterOf: conn => (conn && conn.pms && conn.pms.adapter) || null };
 };
 module.exports.coverage = coverage;

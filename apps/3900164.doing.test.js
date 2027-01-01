@@ -31,6 +31,12 @@ test('how the last reading ended stands in the place of the one before it, howev
   old('PMSRunning', JSON.stringify({ how: '', started: '2026-12-31T19:00:00.000Z', tries: 2, kinds: [{ born: 'Listings' }, { born: 'Guests' }], done: { Listings: { read: 3 } } }), { creator: 51 }); const { link, ...x } = await a.underWay(at, 7); assert.ok(link); assert.deepStrictEqual(x, { by: 51, how: '', began: Date.parse('2026-12-31T19:00:00.000Z'), tries: 2, births: ['Guests'] });
   assert.strictEqual(HOW.of(HOW.say('update', 'x')), 'update');
 });
+test('of all connections at once: how the last reading of each ended, whether one is under way, and when one was read whole', async () => {
+  const w = mench(), a = w.server(), other = { ...conn, id: 8 }; let asked = 0; const q = w.q; w.q = (sql, args) => { if (/^\s*SELECT/i.test(sql)) asked++; return q(sql, args); }; const b = w.server();
+  await a.begins(at, conn, 51, { how: 'update', began: T0, tries: 0, births: ['Listings'] }); await a.ended(at, other, { state: 'failed', interactions: 3 }); w.t += MINUTE; await a.read(at, other, row('Guests', 4), T0);
+  asked = 0; const all = await b.all(at); assert.deepStrictEqual([...all].sort((x, y) => x[0] - y[0]), [[7, { last: null, under: true, whole: 0 }], [8, { last: { at: new Date(T0), state: 'failed', births: [] }, under: false, whole: T0 + MINUTE }]]); assert.ok(asked <= 2, 'however many there are');
+  await a.over(at, conn, 51); assert.strictEqual(((await b.all(at)).get(7) || {}).under, undefined);
+});
 test('calls are counted by the day of the project, once in so many minutes and as a server stops, and two servers add up', async () => {
   zones.stub({ site: 'UTC', own: { 5: 'America/Vancouver' } }); try {
     const w = mench(), a = w.server(), b = w.server(); await a.called(conn); await a.called(conn); assert.strictEqual(await a.count(at), 0, 'not at once'); assert.deepStrictEqual(await a.calls(at, conn), { today: 2, before: 0, last: T0 }); assert.strictEqual(w.wrote, 0);

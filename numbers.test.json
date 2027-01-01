@@ -143,6 +143,7 @@
  "LevelsOfSpaces": 5,
  "FirstSentToAList": 100,
  "PeopleOneSendingReaches": 5000,
+ "PeopleNamedOfASending": 40,
  "MinutesBeforeTheRest": 10,
  "PercentThatMayBounce": 4,
  "CharactersInATextToAList": 900,

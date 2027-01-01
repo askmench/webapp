@@ -23,6 +23,9 @@
      @SendToListStates   how it stands: the intent on one of these, num the sending. The next takes its place
      @SentToMember   for each person, num the sending, value the way it went, or why it did not (@NotReached). How many got it is counted from these. A server that
                      stops in the middle is followed by one that goes on with whoever has none
+   And of a text two more, for that person and with the same num, as Twilio says them (became):
+     @TextArrived    it arrived. One that did not says so in place of the way it went
+     @TwilioReason   why it did not, by the number Twilio gives the reason
 
    What Mench is, in full: https://mench.com/about */
 const mench = require('../interactions');
@@ -33,7 +36,8 @@ const { EMAIL, PHONE, INCLUDE: IN, REMOVAL, LISTED_INTENT: LISTED } = require('.
 const N = Number, FIRST = Symbol('the first link of a change');
 // What its links say, each an entity: the way an intent goes, how a sending stands, and why somebody was not sent it
 const named = require('../named'), { births } = require('./7748583'), WAY = named(births('SendToListWays')), STAND = named(births('SendToListStates')), NOT = named(births('NotReached'));
-const SENDS = require('../numbers')({ first: 'FirstSentToAList', most: 'PeopleOneSendingReaches', wait: ['MinutesBeforeTheRest', 60000], bad: ['PercentThatMayBounce', 0.01],
+const { whyLost } = require('./42935');
+const SENDS = require('../numbers')({ named: 'PeopleNamedOfASending', first: 'FirstSentToAList', most: 'PeopleOneSendingReaches', wait: ['MinutesBeforeTheRest', 60000], bad: ['PercentThatMayBounce', 0.01],
   chars: 'CharactersInATextToAList' });
 const TYPED = require('../numbers')({ address: 'CharactersInAValue' });      // how long what is typed may be: its window says the same
 const BARE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
@@ -50,10 +54,10 @@ const sends = (words, host) => (String(words || '').match(/https?:\/\/[^\s<>"]+/
 /* q, pool   the database.  born, spaces, reach   as they are elsewhere.  sayer  the class of what is said to a person
    audience(me, entity)   the people of a list `me` may write to, or null.  intentOf(me, id)  an intent as its writer reads it
    quiet()   the lists of those whose notifications are off, each with how many days that holds (0: until they are back)
-   email(id, mail, list, site), text(phone, words, site)   one of each, sent.  way(site)  { text: '' or why not, conn, keeps: whether Amazon says who bounced (null: not known yet) }
+   email(id, mail, list, site), text(phone, words, site, of)   one of each, sent (`of`: which sending it is, and to whom, for became).  way(site)  { text: '' or why not, conn, keeps: whether Amazon says who bounced (null: not known yet) }
    letter    mail.letter.  tidy(field, value)   an address or a phone, as it is written to.  whose(field, value)   whom it logs in.  members()   the lists every member is on */
 module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet = () => ({}), email, text, way, letter, tidy, whose = async () => 0, members = async () => [], me: memberOf, site: siteOf, home, as = (app, work) => work(), log = () => {}, now = Date.now, stopping = () => false, rest = ms => new Promise(r => setTimeout(r, ms)), pace = { email: 120, text: 1100 }, wait = null }) => {
-  const ids = async () => { const i = await born.idsOf(q, ['SentToList', 'SentToMember', 'PMSAddress', 'EmailBounced', 'EmailReported']); return { list: N(i.senttolist), one: N(i.senttomember), address: N(i.pmsaddress), bad: [i.emailbounced, i.emailreported].map(N).filter(Boolean) }; };
+  const ids = async () => { const i = await born.idsOf(q, ['SentToList', 'SentToMember', 'PMSAddress', 'EmailBounced', 'EmailReported', 'TextArrived', 'TwilioReason', 'twilio']); return { list: N(i.senttolist), one: N(i.senttomember), came: N(i.textarrived), why: N(i.twilioreason), twilio: N(i.twilio), address: N(i.pmsaddress), bad: [i.emailbounced, i.emailreported].map(N).filter(Boolean) }; };
   async function write(rows) {
     return together(pool, async run => { const out = []; for (const [by, type, o] of rows) out.push(await mench.write(run, o.site || home, by, type, { entity_in: o.from, entity_out: o.to, intent_in: o.intent, num: o.num === FIRST ? out[0] : o.num, value: o.value, replaces: o.replaces })); return out; });
   }
@@ -65,8 +69,20 @@ module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet
     for (const o of all) if (o.state === 'going') o.state = ''; return all;
   };
   const stand = async (o, state) => write([...o.said.map(id => [o.who, REMOVAL, { site: o.site, replaces: id }]), [o.who, LISTED, { site: o.site, from: o.list, to: STAND.id(state), intent: o.intent, num: o.id }]]);
-  // how many a sending reached, and how many it did not
-  const reached = async o => { const t = await ids(), [n] = t.one ? await mench.links(q, { entity_type: LISTED, entity_out: t.one, num: o.id, given: { by: WAY[o.by] } }, 'count(*) FILTER (WHERE value = :by)::int AS sent, count(*) FILTER (WHERE value <> :by)::int AS n') : []; return n || { sent: 0, n: 0 }; };
+  // How a sending came out: how many it went to (`sent`), how many of the texts arrived, and who did not get it: [{ why: a key of @NotReached, n, names: the first of them, each with what Twilio said of it }]
+  async function reached(o) {
+    const t = await ids(), rows = t.one ? await mench.links(q, { entity_type: LISTED, entity_out: [t.one, t.came, t.why].filter(Boolean), num: o.id }, 'l.entity_in, l.entity_out, l.value', 'l.id') : [], of = list => rows.filter(r => list && N(r.entity_out) === list), not = new Map();
+    for (const r of of(t.one)) if (r.value !== WAY[o.by]) { const k = NOT.of(r.value) || 'failed'; not.set(k, [...(not.get(k) || []), N(r.entity_in)]); }
+    const said = new Map(of(t.why).map(r => [N(r.entity_in), whyLost(r.value) || Sx('SayTwilioError39ul', "{Twilio} error {}", r.value)])), some = [...not.values()].flatMap(list => list.slice(0, SENDS.named)), who = new Map((some.length ? await mench.entities(q, { id: some }, `id, handle, coalesce(nullif(name, ''), handle) AS name`) : []).map(u => [N(u.id), u]));
+    return { sent: of(t.one).filter(r => r.value === WAY[o.by]).length, arrived: o.by === 'text' ? of(t.came).length : undefined, not: [...not].map(([why, list]) => ({ why, n: list.length, names: list.slice(0, SENDS.named).filter(id => who.has(id)).map(id => ({ handle: who.get(id).handle, name: who.get(id).name, said: said.get(id) })) })) };
+  }
+  // What became of a text of a sending, once Twilio says so: to whom it went (`to`), whether it arrived, and Twilio's own number for why not (`code`). One that did not arrive has not gone to them: they can be sent it again
+  async function became({ list, to, how, code = '' }) {
+    const t = await ids(), rows = t.one ? await mench.links(q, { with: { c: 'id' }, entity_type: LISTED, entity_out: [t.one, t.came].filter(Boolean), num: list, entity_in: to }, 'l.id, l.entity_out, l.value, l.intent_in, c.entity_domain AS site', 'l.id') : [], went = rows.find(r => N(r.entity_out) === t.one && WAY.of(r.value) === 'text'); if (!went || rows.length > 1) return;      // (said already)
+    const by = t.twilio || home, of = { site: N(went.site), from: to, intent: N(went.intent_in), num: list };
+    if (how === 'arrived') { if (t.came) await write([[by, LISTED, { ...of, to: t.came }]]); return; }
+    await write([[by, LISTED, { ...of, to: t.one, value: NOT.lost, replaces: N(went.id) }], ...(t.why ? [[by, LISTED, { ...of, to: t.why, value: String(code).replace(/\D/g, '').slice(0, 6) || null }]] : [])]);
+  }
 
   /* ---------- to whom ---------- */
   // The spaces this member runs, and the lists they made that hold somebody who can be written to: an entity whose people stand under it
@@ -124,7 +140,7 @@ module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet
   const addressOf = async list => { const t = await ids(); const [r] = t.address ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: t.address, entity_type: IN, value: mench.SOME, alone: true, if: `(l.entity_out = :list OR u.entity_creator = (SELECT entity_creator FROM mench.active_entities WHERE id = :list)) AND EXISTS (SELECT 1 FROM mench.active_links s WHERE ${onList('s', t.list)} AND s.entity_in = l.entity_out)`, given: { list } }, 'l.value', '(l.entity_out = :list) DESC, l.id DESC', 1) : []; return r ? String(r.value) : ''; };
   // The sendings of an intent, as the window lists them
   const before = async p => { const out = []; for (const o of await sendings({ intent_in: p.id })) { const [u, c] = await Promise.all([named(o.list), reached(o)]);
-    out.push({ id: String(o.id), by: o.by, state: o.state || 'going', people: o.people, sent: c.sent, not: c.n, at: new Date(o.at).toISOString(), list: u && { handle: u.handle, name: u.name } }); } return out; };
+    out.push({ id: String(o.id), by: o.by, state: o.state || 'going', people: o.people, ...c, at: new Date(o.at).toISOString(), list: u && { handle: u.handle, name: u.name } }); } return out; };
   async function open(site, me, tag) { const p = await mine(me, tag), n = await intentOf(me, N(p.id)), w = await way(site); return { ok: true, title: n.title, limited: n.limited || undefined, lists: await lists(me), noText: w.text || undefined, keeps: w.keeps !== false, first: SENDS.first, before: await before(p) }; }
   // Who would get it, who would not and why, and what they would read. Nothing goes
   async function plan(site, me, body) {
@@ -142,7 +158,7 @@ module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet
     const x = await plan(site, me, body), m = await (await words(me, x.site, x.p, x.list, x.by, String(body.address || '').trim())).to(me.id);
     if (x.by === 'email') { const no = await email(me.id, m, x.list.id, x.site); if (no) throw new Say(Sx('SayItWasNotSentToYou0ny3', "It was not sent to you: {}", reach.WHY[no] || no)); return { ok: true }; }
     const [r] = await mench.links(q, { entity_in: PHONE, entity_out: me.id, value: mench.SOME, alone: true }, 'l.value', 'l.id DESC', 1), phone = r && tidy(PHONE, r.value); if (!phone) throw new Say(Sx('SayYouKeepNoPhoneNumberToSendItTo', "You keep no phone number to send it to"));
-    await text(phone, m.words, x.site); return { ok: true };
+    await text(phone, m.words, x.site, {}); return { ok: true };
   }
   // It goes: written down as on its way, and followed from there by the job
   async function send(site, me, body) {
@@ -183,7 +199,7 @@ module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet
     for (const [id, to] of at) {
       if (now() > until || stopping() || may-- <= 0) return;
       let no = ''; if ((await mench.links(q, { entity_type: LISTED, entity_out: t.one, num: o.id, entity_in: id }, '1', '', 1)).length) continue;      // another server, asked to stop, wrote to them a moment ago
-      try { const m = await note.to(id); no = o.by === 'email' ? await email(id, m, o.list, site) : (await text(to, m.words, site), ''); bad = 0; }
+      try { const m = await note.to(id); no = o.by === 'email' ? await email(id, m, o.list, site) : (await text(to, m.words, site, { list: o.id, to: id }), ''); bad = 0; }
       catch (e) {
         const say = String(e && e.name) + ' ' + String(e && e.message);
         if (/throttl|too many|rate exceeded|sending rate/i.test(say)) { await rest(2000); return; }      // too fast for them: on again in a minute
@@ -202,5 +218,5 @@ module.exports = ({ q, pool, born, spaces, reach, Say, audience, intentOf, quiet
 
   const act = async (site, me, body) => { const d = body.do; if (d === 'send') { const r = await send(site, me, body); if (r.ok) go().catch(e => log('[list] ' + String(e && e.message).slice(0, 160))); return r; }
     return d === 'look' ? look(site, me, body) : d === 'first' ? first(site, me, body) : d === 'stop' || d === 'on' ? turn(me, body, d === 'on') : open(site, me, body.intent); };
-  return { act, go, partsOf };
+  return { act, go, became, partsOf };
 };

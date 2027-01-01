@@ -102,7 +102,7 @@ test('a link says one thing: no two facts are packed into its value', () => {
 });
 test('and no value is read in pieces', () => {
   const MAY = {
-    'the words of an intent or an entity, line by line, as every version holds them': ['server.js', 'skills.js', 'apps/3467924.js', 'apps/3897375.log.js', 'apps/3900164.aimodels.js', 'apps/3900164.said.js', 'apps/5705313.js', 'apps/7694826.store.js', 'apps/7722704.snap.js', 'apps/7775451.js', 'apps/7930787.js', 'apps/3904406.js'],
+    'the words of an intent or an entity, line by line, as every version holds them': ['server.js', 'skills.js', 'apps/3467924.js', 'apps/3897375.log.js', 'apps/3900164.aimodels.js', 'apps/3900164.said.js', 'apps/5705313.js', 'apps/7694826.store.js', 'apps/7722704.snap.js', 'apps/7775451.js', 'apps/3904406.js'],
     'a line of a text, as somebody typed it: a view of Messages, when a loop runs, whom a listing says it is cleaned by, words that are masked, the days somebody is paid on, how the numbers of a country begin': ['apps/3541686.views.js', 'apps/3904406.run.js', 'apps/7691979.checkout.js', 'apps/5706500.js', 'apps/7687070.skill.js', 'apps/4269.js'],
     'an amount of money with its currency, or a stretch of time from one moment to another': ['apps/43758.kept.js', 'apps/5733853.js', 'apps/7970737.js', 'apps/3898243.js'],
     'the letters ISO has for a province, CA-BC, of which the province is the last': ['apps/3900164.places.js', 'apps/9347229.js'],
@@ -111,7 +111,6 @@ test('and no value is read in pieces', () => {
     'which record of its service a thing is, and the print it had as it was last read: a mark, by which only what changed is read again': ['apps/3900164.js', 'apps/3900164.pmsimport.js', 'apps/3900176.js'],
     'one part of a change an AI model proposed: what it is of, and its lines': ['apps/5699954.kept.js'],
     'gone within a minute: a call that waits for the server after this one (facts.js)': ['apps/3900164.waits.js'],
-    'what Twilio says became of a text, with its own number for why': ['apps/7817864.reach.js'],
     'which update of the site it is: when it was made, and its number in the code': ['apps/6287.updates.js'],
     'typed at once, and said one by one': ['onebyone.js', 'apps/7723776.context.js', 'apps/7880240.js'],
     'the lines of an email, which no link says': ['apps/3904529.js']

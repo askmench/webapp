@@ -57,7 +57,9 @@ function world(opts = {}) {
   const NAMES = { 77: 'Atlas Stays', 78: 'The Site', 501: 'Texts and Calls', 502: 'WhatsApp Chats', 500: 'Phone Numbers' };
   const q = async (sql, args) => /FROM mench\.active_entities u WHERE u\.handle = ANY/.test(sql) ? args[0].map(h => ({ id: h === 'ClaudeX' ? 4242 : 43, handle: h })) : /FROM mench\.active_entities u WHERE u\.id/.test(sql) ? [].concat(args[0]).map(id => ({ id, handle: 'U' + id, name: NAMES[id] || 'Member ' + id, cover: '' })).filter(u => !/lower\(u\.handle\)/.test(sql) || u.handle.toLowerCase() === args[1]) : /JOIN mench\.active_intents p ON p\.id = l\.intent_in/.test(sql) ? [{ id: 1, hashtag: 'Shead' }] : /FROM mench\.active_intents p WHERE p\.id = ANY/.test(sql) ? w.intents : /AS newest/.test(sql) ? (w.lately || []).filter(p => p.conn === args[0] && (!p.at || p.at > args[1])) : [];
   const later = (fn, ms) => { const t = { fn, ms, off: false }; timers.push(t); return t; };
-  w.m = messaging({ q, pool: null, pub: { Say, Refuse }, sitekey, keys: async () => ({}), findMember: async (field, text) => members.get(text) || null, pms, inbox, ai, ...(opts.reach ? { reach: opts.reach } : {}), log: l => logs.push(l), now: () => clock, hookBase: 'https://mench.com', wait: 4000, later, cancel: t => { t.off = true; } });
+  // what is kept of the numbers, in one text here (on Mench each thing by itself: 3541686.lines.test.js)
+  const store = { of: async id => (kept.has(id) ? { v: '', n: {}, ...JSON.parse(kept.get(id)) } : null), keep: async (site, by, id, st) => { kept.set(id, JSON.stringify(st)); byWord.set('hook:' + st.t, id); w.keptBy = by; }, settled: async () => 0 };
+  w.m = messaging({ q, pool: null, pub: { Say, Refuse }, sitekey, keys: async () => ({}), findMember: async (field, text) => members.get(text) || null, pms, inbox, ai, ...(opts.reach ? { reach: opts.reach } : {}), ...(opts.ofList ? { ofList: opts.ofList } : {}), store, log: l => logs.push(l), now: () => clock, hookBase: 'https://mench.com', wait: 4000, later, cancel: t => { t.off = true; } });
   // every timer that was not called off, in the order they were set, and whatever each started given the time to finish
   w.run = async () => { let n = 0; for (let quiet = 0; quiet < 2;) { if (!timers.length) { quiet++; await new Promise(r => setTimeout(r, 5)); continue; } quiet = 0; const t = timers.shift(); if (!t.off) { await t.fn(); n++; await new Promise(r => setTimeout(r, 5)); } } return n; };
   w.timers = timers; w.pass = ms => { clock += ms; };
@@ -71,15 +73,17 @@ function world(opts = {}) {
 const ME = { id: 1, handle: 'Shervin' }, MATE = { id: 2, handle: 'Mate' };
 
 // what became of a text, and STOP (apps/7817864.reach.js)
-const heard = () => { const h = { said: [], fates: [], stopped: new Set() }; return { h, textSaid: async (c, tel, words) => { h.said.push([c, tel, words]); }, textFate: async (c, x) => { h.fates.push([c, x]); }, textStop: async (c, tel, on = true) => { if (on) h.stopped.add(tel); else h.stopped.delete(tel); }, textHeld: async (c, tel) => h.stopped.has(tel) }; };
+const heard = () => { const h = { said: [], fates: [], stopped: new Set() }; return { h, textSaid: async (c, tel, words) => { h.said.push([c, tel, words]); }, textFate: async (c, x) => { h.fates.push([c, x]); return T.means('arrived', x.status) ? 'arrived' : T.means('lost', x.status) ? 'lost' : ''; }, textStop: async (c, tel, on = true) => { if (on) h.stopped.add(tel); else h.stopped.delete(tel); }, textHeld: async (c, tel) => h.stopped.has(tel) }; };
 
 (async () => {
-  await test('Twilio says what became of a sign-in text at an address of its own, signed, and nothing is written of it in Messages', async () => {
-    const reach = heard(), w = world({ reach }), at = await w.m.fateAt(11), word = at.split('/hook/')[1].split('/')[0], p = { MessageSid: 'SM9', AccountSid: SID, From: OUR, To: THEM, MessageStatus: 'undelivered', ErrorCode: '30005' };
-    assert.ok(at.startsWith('https://mench.com/api/msg/hook/') && at.endsWith('/fate')); assert.strictEqual(await w.m.fateAt(11), at, 'the same address each time');
-    assert.strictEqual((await w.m.hooked(word, 'fate', 'POST', { 'x-twilio-signature': 'no' }, form(p), {})).status, 401);
-    assert.strictEqual((await w.m.hooked(word, 'fate', 'POST', { 'x-twilio-signature': T.signature(TOKEN, at, p) }, form(p), {})).status, 204); await w.run();
-    assert.deepStrictEqual(reach.h.fates, [[11, { sid: 'SM9', to: THEM, status: 'undelivered', code: '30005' }]]); assert.strictEqual(w.took.length, 0);
+  await test('Twilio says what became of a text at an address of its own, signed, which says what the text was', async () => {
+    const reach = heard(), told = [], w = world({ reach, ofList: async x => { told.push(x); } }), at = await w.m.fateAt(11, { code: 1 }), word = at.split('/hook/')[1].split('/')[0], p = { MessageSid: 'SMnew', AccountSid: SID, From: OUR, To: THEM, MessageStatus: 'undelivered', ErrorCode: '30005' };
+    const calls = async (address, params, sig = T.signature(TOKEN, address.split('#')[0], params)) => { const u = new URL(address), r = await w.m.hooked(word, 'fate', 'POST', { 'x-twilio-signature': sig }, form(params), Object.fromEntries(u.searchParams), u.search); await w.run(); return r.status; };
+    assert.match(at, /^https:\/\/mench\.com\/api\/msg\/hook\/\w+\/fate\?code=1#rc=3&rp=all$/); assert.strictEqual(await w.m.fateAt(11, { code: 1 }), at, 'the same address each time'); assert.strictEqual(await calls(at, p, 'no'), 401); assert.strictEqual(await calls(at.replace('code=1', 'list=5&to=7'), p, T.signature(TOKEN, at.split('#')[0], p)), 401, 'what it was is signed with the rest');
+    assert.strictEqual(await calls(at, p), 204); assert.deepStrictEqual(reach.h.fates, [[11, { sid: 'SMnew', to: THEM, status: 'undelivered', code: '30005', signin: true }]]); assert.deepStrictEqual([w.took.length, told.length], [0, 0], 'nothing is written in Messages of a sign-in code');
+    // one of a sending is said of whoever it was for, and one that did not arrive is said so in its conversation
+    w.tw.status = 'undelivered'; const list = await w.m.fateAt(11, { list: 60, to: 7 }); assert.strictEqual(await calls(list, { ...p, MessageStatus: 'sent', ErrorCode: '' }), 204); assert.strictEqual(told.length, 0, 'still on its way'); assert.strictEqual(await calls(list, { ...p, MessageStatus: 'delivered', ErrorCode: '' }), 204); assert.strictEqual(await calls(list, p), 204);
+    assert.deepStrictEqual(told, [{ list: 60, to: 7, how: 'arrived', code: '' }, { list: 60, to: 7, how: 'lost', code: '30005' }]); assert.deepStrictEqual(w.took.map(t => t[2][0].msgs.map(m => [m.id, m.side])), [[['SMnew', 'out'], ['SMnew:x', 'note']]]);
   });
   await test('every word that comes in by text is heard for STOP and START, and a phone that said STOP is not texted', async () => {
     const reach = heard(), w = world({ reach }); w.answer(11, WORD, { [OUR]: { sms: 1 } }); const p = { MessageSid: 'SM8', AccountSid: SID, From: THEM, To: OUR, Body: 'STOP', NumMedia: '0' };
@@ -227,20 +231,17 @@ const heard = () => { const h = { said: [], fates: [], stopped: new Set() }; ret
     await assert.rejects(() => w.m.send({}, ME, { thread: 'Snone', text: 'Hello' }), /not one you read here/);
     const out = await w.m.send({}, MATE, { thread: 'Stext', text: '482913 is your door code' });
     assert.deepStrictEqual(out, { ok: true, thread: 'Shead', state: 'queued' });
-    assert.deepStrictEqual(w.tw.sent, [{ from: OUR, to: THEM, body: '482913 is your door code' }]);
+    assert.deepStrictEqual(w.tw.sent.map(({ callback, ...x }) => x), [{ from: OUR, to: THEM, body: '482913 is your door code' }]); assert.match(w.tw.sent[0].callback, /\/fate#rc=3&rp=all$/, 'Twilio says there what becomes of it');
     const [conn, born, [rec]] = w.took[0];
     assert.strictEqual(conn, 11); assert.strictEqual(born, 'PMSTexts'); assert.strictEqual(rec.id, OUR + '|' + THEM);
     assert.deepStrictEqual(rec.msgs.map(m => [m.id, m.side, m.from, m.to]), [['SMnew', 'out', { entity: 2 }, [{ phone: THEM }]]], 'whoever reads the thread answers it, in their own name; what a person sends is kept whatever it opens with');
-    // it is looked at again a little later: when it did not arrive, the thread says so
-    w.tw.status = 'undelivered'; await w.run();
-    assert.deepStrictEqual(w.took[w.took.length - 1][2][0].msgs.map(m => [m.id, m.side]), [['SMnew', 'out'], ['SMnew:x', 'note']]);
     // a new text: through a number of the account, to a number with its country's code
     const fresh = world();
     await assert.rejects(() => fresh.m.send({}, ME, { connection: 'TwilioTest', from: OUR, to: '555', text: 'Hi' }), /with its country code/);
     await assert.rejects(() => fresh.m.send({}, ME, { connection: 'TwilioTest', from: '+19990001111', to: '+1 250 555 0177', text: 'Hi' }), /is not one of this account's/);
     await assert.rejects(() => fresh.m.send({}, ME, { connection: 'WaTest', from: WA, to: '+12505550177', text: 'Hi' }), /Choose one of your phone connections/);
     await fresh.m.send({}, ME, { connection: 'TwilioTest', from: OUR, to: '(250) 555-0177', text: 'Hi' });
-    assert.deepStrictEqual(fresh.tw.sent, [{ from: OUR, to: '+12505550177', body: 'Hi' }]);
+    assert.deepStrictEqual(fresh.tw.sent.map(({ callback, ...x }) => x), [{ from: OUR, to: '+12505550177', body: 'Hi' }]);
     // a connection its member gave texts and calls to read, and no more, reads: nothing is sent through it, and no call placed
     const reader = world({ perms: { PhoneNumbers: 'write', PMSTexts: 'read' } });
     await assert.rejects(() => reader.m.send({}, ME, { thread: 'Stext', text: 'Hello' }), /reads and does not send.*Read and write for Texts and Calls first/);

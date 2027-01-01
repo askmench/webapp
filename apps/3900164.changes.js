@@ -89,14 +89,18 @@ module.exports = ({ engine }) => {
     if (links.length) await mench.writeAll(run, own.id, by, links);
     return gone.length + links.length;
   }
-  // What was changed of a thing so far, the newest first: [{ id, at, by: { handle, name }, lines: [{ field, mark, from, words }] }]. What one member wrote in one go is one of them
-  async function before(q, at, obj, most = 8) {
-    const rows = at.pmschanges ? await mench.links(q, { with: { u: 'entity_creator', c: 'id' }, entity_in: [at.pmschanges, at.pmschangedfrom].map(N).filter(Boolean), entity_out: N(obj), entity_type: INCLUDE, alone: true }, 'l.id, l.entity_in, l.value, l.entity_creator AS creator, u.handle, u.name, c.time AS at', 'l.id') : [], out = [], last = new Map();
-    for (const r of rows) {
-      const when = new Date(r.at).getTime(), now = out[out.length - 1];
-      if (N(r.entity_in) !== N(at.pmschanges)) { const p = parted(r.value), line = p && last.get(N(r.creator) + ':' + p.ids[0]); if (line) line.from = p.words; continue; }
-      const x = said(r.value); if (!x) continue; const line = { field: x.field, mark: x.mark, from: '', words: x.words }; last.set(N(r.creator) + ':@' + x.field, line); if (x.how !== 'taken') continue;
-      if (now && now.whose === N(r.creator) && when - now.when < 2000) { now.lines.push(line); now.when = when; } else out.push({ id: N(r.id), whose: N(r.creator), when, at: r.at, by: { handle: r.handle, name: r.name || r.handle }, lines: [line] });
+  /* What was changed of a thing so far, the newest first: [{ id, at, by: { handle, name }, lines: [{ field, mark, from, words }] }]. What one member wrote of it in one go is one of them. Of several things (`obj` a list), each
+     says which it is of. `conns`: what was changed through these connections alone. `how`: what an app did not take as well, where it is asked for: such a line says so (`how`), with what the app holds instead or what it said */
+  async function before(q, at, obj, most = 8, { conns = null, how = ['taken'] } = {}) {
+    const many = Array.isArray(obj), lists = [at.pmschanges, at.pmschangedfrom, at.pmsholdsinstead, at.pmssaidofachange].map(N), out = [], last = new Map(), newest = new Map();
+    for (const r of at.pmschanges && (!many || obj.length) ? await mench.links(q, { with: { u: 'entity_creator', c: 'id' }, entity_in: lists.filter(Boolean), entity_out: many ? obj.map(N) : N(obj), entity_type: INCLUDE, alone: true }, 'l.id, l.entity_in, l.entity_out, l.value, l.entity_creator AS creator, u.handle, u.name, c.time AS at', 'l.id') : []) {
+      const when = new Date(r.at).getTime(), to = N(r.entity_out), by = N(r.creator), whose = to + ':' + by, list = lists.indexOf(N(r.entity_in)), now = newest.get(to);
+      if (list > 0) {
+        const p = parted(r.value), line = p && last.get(whose + ':' + p.ids[0]); if (!p) continue;
+        if (list === 3) { for (const l of (now && now.whose === by && now.lines) || []) if (l.how && l.said === undefined) l.said = p.words; } else if (line) line[list === 1 ? 'from' : 'holds'] = p.words; continue;
+      }
+      const x = said(r.value); if (!x) continue; const line = { field: x.field, mark: x.mark, from: '', words: x.words, ...(x.how === 'taken' ? {} : { how: x.how }) }; last.set(whose + ':@' + x.field, line); if (!how.includes(x.how) || (conns && !conns.includes(x.c))) continue;
+      if (now && now.whose === by && when - now.when < 2000) { now.lines.push(line); now.when = when; } else { const one = { id: N(r.id), ...(many ? { obj: to } : {}), whose: by, when, at: r.at, by: { handle: r.handle, name: r.name || r.handle }, lines: [line] }; out.push(one); newest.set(to, one); }
     }
     return out.reverse().slice(0, most).map(({ whose, when, ...x }) => x);
   }

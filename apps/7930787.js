@@ -32,8 +32,8 @@ const asDay = no => N(P.dayOf(no).replace(/-/g, ''));         // the day a link 
 
 module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }) => {
   async function ids() {
-    const at = await born.idsOf(q, ['PaceRules', 'PaceGoal', 'PaceSetAside', 'PMSPriceChanges', ...Object.values(READ), ...listed('PaceMeasures').map(x => x[1]), ...listed('PaceChanges').map(x => x[1])]), of = h => N(at[low(h)]) || 0;
-    const out = { rules: of('PaceRules'), goal: of('PaceGoal'), aside: of('PaceSetAside'), changed: of('PMSPriceChanges'), read: Object.fromEntries(Object.entries(READ).map(([k, h]) => [k, of(h)])), when: new Map(listed('PaceMeasures').map(([k, h]) => [of(h), k]).filter(x => x[0])), does: new Map(listed('PaceChanges').map(([k, h]) => [of(h), k]).filter(x => x[0])) };
+    const at = await born.idsOf(q, ['PaceRules', 'PaceGoal', 'PaceSetAside', ...Object.values(READ), ...listed('PaceMeasures').map(x => x[1]), ...listed('PaceChanges').map(x => x[1])]), of = h => N(at[low(h)]) || 0;
+    const out = { rules: of('PaceRules'), goal: of('PaceGoal'), aside: of('PaceSetAside'), read: Object.fromEntries(Object.entries(READ).map(([k, h]) => [k, of(h)])), when: new Map(listed('PaceMeasures').map(([k, h]) => [of(h), k]).filter(x => x[0])), does: new Map(listed('PaceChanges').map(([k, h]) => [of(h), k]).filter(x => x[0])) };
     return out.rules && out.goal && out.aside ? out : null;
   }
   const signedIn = me => { if (!me || me.viaKey) throw new pub.Refuse(Sx('SaySignInOnTheSiteFirst', "Sign in on the {site} first")); };
@@ -42,15 +42,16 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
   /* What this member looks after, measured: { today, lines, rules, goal, curves }, null while their listings and bookings are still being read.
      A line: { on, t, units, price, goal, is, now, was, ... } (P.measured), `on` the listing it is known and priced by, `leads` the listing whose price it follows, if any */
   async function read(me, at, { day = '', wait } = {}) {
-    const [got, prices] = await Promise.all([portfolio.paces(me, [at.goal, at.aside, at.changed, ...Object.values(at.read)].filter(Boolean), { wait }), pms.pricesOf(me)]);
+    const [got, prices] = await Promise.all([portfolio.paces(me, [at.goal, at.aside, ...Object.values(at.read)].filter(Boolean), { wait }), pms.pricesOf(me)]);
     if (!got || got.none || !got.any) return got && { none: !!got.none, any: false, lines: [], rules: [] };
     const today = P.dayNo(/^\d{4}-\d{2}-\d{2}$/.test(day) ? day : [...got.day.values()].sort()[0] || new Date().toISOString()), by = new Map(got.listings.map(l => [l.id, l])), unit = P.unitsOf(got, today);
     // which are priced together: the units of a multi-unit the tool prices, unless a unit has prices of its own that go out
     const alone = l => { const p = prices.get(l.id); return !!p && p.base > 0 && (p.sync !== false || !(prices.get(l.up) || {}).base); }, groups = new Map();
     for (const l of got.listings) if (!l.multi) { const key = l.up && !alone(l) && (prices.get(l.up) || {}).base > 0 ? l.up : l.id; groups.set(key, [...(groups.get(key) || []), l]); }
     const links = kind => { const out = new Map(); for (const l of got.links) if (l.of === kind) out.set(l.listing, [...(out.get(l.listing) || []), l]); return out; }, newest = (map, ids) => ids.flatMap(id => map.get(id) || []).sort((a, b) => b.id - a.id)[0];
-    const set = links(at.aside), changed = links(at.changed), market = Object.fromEntries(Object.entries(at.read).map(([k, id]) => [k, links(id)])), leads = new Map(got.priced.map(l => [l.b, l.a]));
-    const conns = [...new Set([...got.keepers.values()].flat())], every = await goalsOf(at, conns), usual = SAYS.goal, goalOf = goalIn(got, at.goal, every), when = await timesOf([...changed.values()].flat().map(l => l.id));
+    // (`changed`: what was changed of each at its pricing tool from here, the newest first)
+    const set = links(at.aside), changed = await pms.pricesChanged(me, got.listings.map(l => l.id)), dayOf = c => (c ? new Date(c.at).toISOString().slice(0, 10) : ''), market = Object.fromEntries(Object.entries(at.read).map(([k, id]) => [k, links(id)])), leads = new Map(got.priced.map(l => [l.b, l.a]));
+    const conns = [...new Set([...got.keepers.values()].flat())], every = await goalsOf(at, conns), usual = SAYS.goal, goalOf = goalIn(got, at.goal, every);
     // how early nights sell: by the city where enough were sold there, else over all of them
     const live = l => !l.off && !l.inactive, all = got.listings.filter(l => !l.multi && live(l)).map(l => unit(l.id)), whole = P.curveOf(all, today, SAYS.least), cities = new Map();
     for (const l of got.listings) if (!l.multi && live(l)) cities.set(l.where, [...(cities.get(l.where) || []), unit(l.id)]);
@@ -62,7 +63,7 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
       const said$ = {}; let readOn = 0; for (const [k, map] of Object.entries(market)) { const l = newest(map, any); if (l && l.value !== null && l.value !== '') { said$[k] = N(l.value); readOn = Math.max(readOn, N(l.num) || 0); } }
       const price = p && { ...p, sent: p.sent ? P.dayNo(p.sent) : 0 }, curve = curves.get(on.where) || whole, x = P.measured({ units: mine, goal, curve, market: said$, price, gap: SAYS.gap }, today), last = newest(changed, any), lead = leads.get(key) && by.get(leads.get(key));
       lines.push({ on, of, units: mine, price, goal, own: itsOwn, curve: curves.has(on.where) ? on.where : '', market: said$, readOn, ...x, leads: lead && lead.id !== key ? lead : null, aside: any.flatMap(id => set.get(id) || []).filter(l => N(l.num) > asDay(today)).map(l => N(String(l.value).replace('#', ''))),
-        changed: last ? { day: when.get(last.id), says: String(last.value || '').split('\n').slice(0, 3) } : null, set: (l => l && when.get(l.id))(any.flatMap(id => changed.get(id) || []).filter(l => !N(l.num)).sort((a, b) => b.id - a.id)[0]) || '', off: of.every(l => l.off), inactive: of.every(l => l.inactive), tags: [...new Set(any.flatMap(id => got.tags.get(id) || []))] });
+        changed: last ? { day: dayOf(last), says: last.lines.slice(0, 3) } : null, set: dayOf(any.flatMap(id => changed.get(id) || []).filter(c => !c.nights).sort((a, b) => b.id - a.id)[0]), off: of.every(l => l.off), inactive: of.every(l => l.inactive), tags: [...new Set(any.flatMap(id => got.tags.get(id) || []))] });
     }
     for (const l of lines) l.does = l.leads ? [] : P.suggested(said, rules.holds, l);
     return { any: true, today, lines, rules: said, goal: usual, every: [...every.values()][0] ?? null, curves: { '': whole, ...Object.fromEntries(curves) }, conns };
@@ -77,7 +78,6 @@ module.exports = ({ q, pool, pub, pms, portfolio, born, byWhom, log = () => {} }
   async function goalsIn(got) { const at = await ids(), of = goalIn(got, at ? at.goal : 0, at ? await goalsOf(at, [...new Set([...got.keepers.values()].flat())]) : new Map()); return list => of(list).goal; }
   // what is linked to these connections as the goal of all they brought in: Map(connection → percent), the newest of each
   async function goalsOf(at, conns) { const out = new Map(); if (conns.length) for (const r of await mench.links(q, { entity_in: at.goal, entity_out: conns, entity_type: INCLUDE, alone: true }, 'entity_out, value', 'id')) { const v = percentOf(r.value); if (v) out.set(N(r.entity_out), v); } return out; }
-  const timesOf = async list => new Map((list.length ? await mench.interactions(q, { id: list }, 'id, time') : []).map(r => [N(r.id), new Date(r.time).toISOString().slice(0, 10)]));
   // what is suggested of a home now: nothing that was set aside, and no other setting for some days after one was changed, so that it can show (`set`: the day it was)
   const SETS = ['base', 'min', 'max', 'sync'], waits = (l, today) => !!l.set && today - P.dayNo(l.set) < SAYS.given;
   const open = (l, today) => l.does.filter(d => !l.aside.includes(d.rule.id)).map(d => waits(l, today) ? { ...d, does: d.does.filter(x => !SETS.includes(x.key)) } : d).filter(d => d.does.length);

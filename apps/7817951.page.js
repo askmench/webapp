@@ -2,7 +2,11 @@
      they read, all before anything goes. While the window is open it says how far a sending is. */
   const tl = { tag: '', d0: null, list: '', by: 'email', address: null, look: null, said: '', ask: 0, timer: 0 };
   const tlPeople = v => v === 1 ? Hx('Say1Person17jk', "1 person") : Hx('SayPeople4zq0', "{} people", n(v));
-  const tlSent = x => '<li><span><b>' + esc(menuSay('SendToListWays', x.by)) + '</b> ' + (x.list ? '<a class="u" href="/@' + esc(x.list.handle) + '">' + esc(x.list.name) + '</a>' : '') + '<small class="dim">' + esc(new Date(x.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + ' · ' + esc(menuSay('SendToListStates', x.state)) + '</small></span>'
+  // who did not get a sending, by why, each by name; and of a text what Twilio said of it
+  const tlMissed = x => { const all = x.not || []; return !all.length ? '' : '<details class="tlmiss"><summary>' + Hx('SayDidNotGetIt698c', "{} did not get it", tlPeople(all.reduce((a, r) => a + r.n, 0))) + '</summary><ul>' + all.map(r => '<li>' + esc(menuSay('NotReached', r.why, n(r.n))) + ': ' + r.names.map(u => '<a class="u" href="/@' + esc(u.handle) + '">' + esc(u.name) + '</a>' + (u.said ? ' <span class="dim">(' + esc(u.said) + ')</span>' : '')).join(', ') + (r.n > r.names.length ? ' ' + Hx('SayAndMore9k2r', "and {} more", n(r.n - r.names.length)) : '') + '</li>').join('') + '</ul></details>'; };
+  // how many of its texts arrived, and of how many Twilio has not said it yet
+  const tlArrived = x => { const lost = (x.not || []).filter(r => r.why === 'lost').reduce((a, r) => a + r.n, 0); return x.arrived === undefined || !x.sent ? '' : ' · ' + (x.arrived >= x.sent ? (lost ? Hx('SayArrivedDidNot4ews', "{} arrived, {} did not", n(x.arrived), n(lost)) : Hx('SayAllArrived9flq', "all arrived")) : Hx('SayArrivedNotConfirmedYet4gxd', "{} arrived, {} not confirmed yet", n(x.arrived), n(x.sent - x.arrived))); };
+  const tlSent = x => '<li><span><b>' + esc(menuSay('SendToListWays', x.by)) + '</b> ' + (x.list ? '<a class="u" href="/@' + esc(x.list.handle) + '">' + esc(x.list.name) + '</a>' : '') + '<small class="dim">' + esc(new Date(x.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + ' · ' + esc(menuSay('SendToListStates', x.state)) + tlArrived(x) + '</small>' + tlMissed(x) + '</span>'
     + '<span class="tln"><b>' + n(x.sent) + '</b> / ' + n(x.people) + '</span>' + (x.state === 'going' ? '<button type="button" class="btn small line" data-tlturn="stop" data-id="' + esc(x.id) + '">' + Hx('SayStop', "Stop") + '</button>' : ['stopped', 'unsaid', 'failing', 'noway'].includes(x.state) ? '<button type="button" class="btn small line" data-tlturn="on" data-id="' + esc(x.id) + '">' + Hx('SaySendToTheRest', "Send to the rest") + '</button>' : '') + '</li>';
   const tlFound = () => { const r = tl.look; if (!r) return tl.list ? '<p class="dim">' + icon('spinner') + ' ' + Hx('SayLookingWhoGetsIt0yto', "Looking who gets it…") + '</p>' : '';
     const not = Object.entries(r.not || {}).map(([k, v]) => '<li>' + esc(menuSay('NotReached', k, n(v))) + '</li>').join('');
@@ -28,8 +32,8 @@
   function tlShow() { if (!$('tlfound')) return; $('tlfound').innerHTML = tlFound(); $('tlend').innerHTML = tlEnd(); $('tlbefore').innerHTML = tlBefore(); if ($('tllist').value !== tl.list) $('tllist').value = tl.list;
     for (const b of document.querySelectorAll('[data-tlby]')) { const on = b.dataset.tlby === tl.by; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); } }
   const tlBefore = () => (tl.d0.before || []).length ? '<h3>' + Hx('SaySentBefore', "Sent before") + '</h3><ul class="tlsent">' + tl.d0.before.map(tlSent).join('') + '</ul>' : '';
-  // while one is on its way, how far it is is asked every few seconds
-  function tlWatch() { clearTimeout(tl.timer); if (!(tl.d0.before || []).some(x => x.state === 'going')) return;
+  // while one is on its way, or its texts are still to arrive, how far it is is asked every few seconds
+  function tlWatch() { clearTimeout(tl.timer); if (!(tl.d0.before || []).some(x => x.state === 'going' || (x.arrived < x.sent && Date.now() - new Date(x.at) < 600000))) return;
     tl.timer = setTimeout(async () => { if (!$('dlg').open || !$('tlbefore')) return; const r = await post('/api/tolist', { do: 'open', intent: tl.tag }).catch(() => null); if (r && r.ok && $('tlbefore')) { tl.d0.before = r.before; $('tlbefore').innerHTML = tlBefore(); } tlWatch(); }, 4000); }
   async function tlLook() {
     tl.look = null; tl.said = ''; tlShow(); if (!tl.list) return; const mine = ++tl.ask;

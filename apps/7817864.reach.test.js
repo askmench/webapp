@@ -3,14 +3,14 @@
 const assert = require('assert'), { fits, writes } = require('../tools/standin'), crypto = require('crypto');
 const sitekey = require('../sitekey'), mail = require('./7817864');
 require('../skills').stub();
-const T = { EmailStopped: 11, EmailBounced: 12, EmailReported: 13, TextStopped: 14, SignInText: 15, LoginCode: 16, EmailsYouGet: 20, AWS: 30, twilio: 31 }, HOME = 2, REMOVAL = 44395, { INCLUDE, LISTED_INTENT: LISTED } = require('../ids');
+const T = { EmailStopped: 11, EmailBounced: 12, EmailReported: 13, TextStopped: 14, SignInText: 15, LoginCode: 16, TwilioReason: 17, TextArrived: 18, EmailsYouGet: 20, AWS: 30, twilio: 31 }, HOME = 2, REMOVAL = 44395, { INCLUDE, LISTED_INTENT: LISTED } = require('../ids');
 const KINDS = [{ key: 'messages', id: 21, name: 'Messages', about: 'Someone <wrote> to you' }, { key: 'loops', id: 22, name: 'Loops', about: '' }, { key: 'alerts', id: 23, name: 'Alerts', about: '' }];
 // a Mench of links alone, as this file asks it: an interaction with `replaces` takes the link it names away
 function make({ members = {} } = {}) {
   const L = { links: [], n: 100, log: [] };
   const run = async (sql, a = []) => {
     const wrote = writes(sql, a, c => { if (c.type === REMOVAL) L.links = L.links.filter(l => l.id !== c.replaces); else L.links.push({ id: ++L.n, creator: c.by, entity_in: null, entity_out: null, intent_in: null, num: null, value: null, ...c }); return L.n; }); if (wrote) return wrote;
-    if (/GROUP BY 1/.test(sql)) { const m = new Map(); for (const l of L.links.filter(x => x.entity_in === a[0])) m.set(l.value, (m.get(l.value) || 0) + 1); return [...m].map(([value, n]) => ({ value, n })); }
+    if (/GROUP BY 1/.test(sql)) { const m = new Map(); for (const l of L.links.filter(fits(sql, a))) m.set(l.value, (m.get(l.value) || 0) + 1); return [...m].map(([value, n]) => ({ value, n })); }
     if (/interval '1 day'/.test(sql)) return [{ n: L.links.filter(fits(sql.replace(/ AND \(?c\.time > .*$/, ''), a)).length }];
     if (/count\(\*\)/.test(sql)) { const n = L.links.filter(l => l.entity_in === a[0]).length; return [{ n, late: n }]; }
     if (/^(BEGIN|COMMIT|ROLLBACK|SELECT pg_advisory)/.test(sql) || /FROM mench\.active_(entities|intents)/.test(sql)) return [];
@@ -83,15 +83,17 @@ const on = async (r, id) => (await r.chosen(id)).kinds.filter(k => k.on).map(k =
     assert.strictEqual(await reach.textHeld(9, tel), true); assert.strictEqual(await reach.textHeld(10, tel), false, 'another account of ours was not told to stop');
     await reach.textSaid(9, tel, 'unstop'); assert.strictEqual(await reach.textHeld(9, tel), false);
   });
-  await test('what became of a sign-in text: once, when it is settled, with no number in its words', async () => {
-    const { L, reach } = make({ members: { '+16475550111': 5 } });
-    await reach.textFate(9, { sid: 'SM1', to: '+16475550111', status: 'sent' }); assert.strictEqual(L.links.length, 0);
-    await reach.textFate(9, { sid: 'SM1', to: '+16475550111', status: 'delivered' }); await reach.textFate(9, { sid: 'SM1', to: '+16475550111', status: 'delivered' });
-    await reach.textFate(9, { sid: 'SM2', to: '+16475550122', status: 'undelivered', code: '30005' }); await reach.textFate(9, { sid: 'SM3', to: '+16475550133', status: 'failed', code: 21610 });
-    assert.deepStrictEqual(L.links.filter(l => l.entity_in === T.SignInText).map(l => [l.entity_out, l.value]), [[5, 'delivered'], [HOME, 'undelivered 30005'], [HOME, 'failed 21610']]);
+  await test('what became of a text: once, when it is settled, whether it arrived and why not each by itself, with no number in its words', async () => {
+    const { L, reach } = make({ members: { '+16475550111': 5 } }), BECAME = require('../named')({ arrived: 'TextArrived', lost: 'TextDidNotArrive' }), of = list => L.links.filter(l => l.entity_in === list), fate = (sid, to, status, code, signin = true) => reach.textFate(9, { sid, to: '+164755501' + to, status, code, signin });
+    assert.strictEqual(await fate('SM1', 11, 'sent'), ''); assert.strictEqual(L.links.length, 0);
+    assert.deepStrictEqual([await fate('SM1', 11, 'delivered'), await fate('SM1', 11, 'delivered'), await fate('SM2', 22, 'undelivered', '30005'), await fate('SM3', 33, 'failed', 21610)], ['arrived', '', 'lost', 'lost']);
+    assert.deepStrictEqual(of(T.SignInText).map(l => [l.creator, l.entity_out, l.value]), [[T.twilio, 5, BECAME.arrived], [T.twilio, HOME, BECAME.lost], [T.twilio, HOME, BECAME.lost]]); assert.deepStrictEqual(of(T.TwilioReason).map(l => [l.entity_out, l.value, l.num]), [[HOME, '30005', of(T.SignInText)[1].num], [HOME, '21610', of(T.SignInText)[2].num]]);
     assert.strictEqual(await reach.textHeld(9, '+16475550133'), true, 'Twilio says it answered STOP');
     assert.deepStrictEqual([await reach.textFails('+16475550111'), await reach.textFails('+16475550122'), await reach.textFails('+16475550199')], [false, true, false]);
-    assert.deepStrictEqual(await reach.texts(), { arrived: 1, lost: [{ said: 'undelivered 30005', n: 1 }, { said: 'failed 21610', n: 1 }], stopped: 1 });
+    // one that held no code is kept with what it was sent for, and heard for STOP all the same. What was said before in Twilio's own word is still read
+    const before = L.links.length; assert.strictEqual(await fate('SM4', 44, 'undelivered', '30006', false), 'lost'); assert.strictEqual(L.links.length, before); assert.strictEqual(await fate('SM5', 55, 'failed', '21610', false), 'lost'); assert.strictEqual(await reach.textHeld(9, '+16475550155'), true);
+    L.links.push({ id: ++L.n, type: INCLUDE, creator: T.twilio, entity_in: T.SignInText, entity_out: 5, num: 1, value: 'delivered' }, { id: ++L.n, type: LISTED, creator: T.twilio, entity_in: 5, entity_out: T.TextArrived, intent_in: 70, num: 60 }, { id: ++L.n, type: LISTED, creator: T.twilio, entity_in: 6, entity_out: T.TwilioReason, intent_in: 70, num: 60, value: '30005' });
+    assert.deepStrictEqual(await reach.texts(), { arrived: 3, lost: 3, why: 'Nobody has that number, Twilio error 30005', stopped: 2 });
     assert.ok(!L.log.some(l => /\+1647/.test(l)), 'the log holds a phone number');
   });
   await test('an email says how it is stopped, at its foot and to the mail service', () => {

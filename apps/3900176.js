@@ -38,7 +38,8 @@ const spaces = require('../spaces');                      // which entities are 
 const sitekey = require('../sitekey');                    // the plain form of a phone number
 const { joined } = require('./3900242');                 // which of the things that are tied belong together
 const zones = require('../zones');                        // what day it is where a home stands
-const M = require('./3900164.pmsmodel'), fromList = require('./3900164.named');
+const M = require('./3900164.pmsmodel'), fromList = require('./3900164.named'), Several = require('./3900164.several');
+const WHY = require('../named')(require('./7748583').births('MultiCalendarBlocks'));      // why a night is closed, as the link of a block names it
 const RT = require('./3900252.ratings'), SE = require('./3900252.sentiment'), ranges = require('./3904641');
 const { namesIn } = require('./7691979.checkout');        // what a listing's Cleaning Task Group names: its space, then whoever cleans it
 const { tokenize } = require('../engine/mench');         // which words of a text are references
@@ -66,7 +67,7 @@ const TICKED = { ReviewLiked: 1, ReviewDisliked: -1 };
 const SECTIONS = {
   listings: { kinds: ['Listings'], choices: ['ListingTags', 'ListingType', 'Channels', 'PropertyType', 'RoomType'],      // (the room type: whether a channel that takes only some of them takes the listing)
     fields: ['Nickname', 'Title', 'Picture', 'Address', 'Street', 'City', 'State', 'Country', 'Bedrooms', 'Bathrooms', 'Accommodates', 'Active', 'Listed', 'BasePrice', 'Currency', 'AirbnbLink', 'BookingLink', 'VrboLink', 'CreatedAt', 'ChannelStatus',
-      'Timezone', 'LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration', 'CityLicenseState', 'CityLicenseUntil', 'CityLicenseHolder', 'CalendarBlocks', 'DeletedAt'] },      // the clock it goes by; licensing; the nights its calendar is blocked; and when its PMS was found to have deleted it
+      'Timezone', 'LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration', 'CityLicenseState', 'CityLicenseUntil', 'CityLicenseHolder', 'CalendarBlocks', 'BlockedFrom', 'BlockedTo', 'BlockedReservation', 'BlockedListing', 'BlockedBecause', 'DeletedAt'] },      // the clock it goes by; licensing; the nights its calendar is blocked; and when its PMS was found to have deleted it
   people: { kinds: PEOPLE, choices: [], fields: ['FullName', 'Email', 'Phone', 'Picture', 'City', 'Country', 'Company', 'JobTitle', 'BusinessName', 'DeletedAt'] },
   bookings: { kinds: ['Reservations'], choices: ['ReservationStatus', 'Channels'],
     fields: ['ConfirmationCode', 'GuestName', 'CheckInDate', 'CheckOutDate', 'Nights', 'GuestsCount', 'Subtotal', 'TotalTaxes', 'AccommodationFare', 'CleaningFare', 'TotalPaid', 'HostPayout', 'OwnerRevenue', 'Currency', 'BookedAt', 'ConfirmedAt', 'CanceledAt', 'HostServiceFee', 'TotalRefunded', 'Source', 'DeletedAt'] },
@@ -223,7 +224,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       for (const r of await mench.links(q, { entity_out: part, entity_in: [...kindIds.keys()], entity_creator: keep, entity_type: INCLUDE, num: mench.SOME, alone: true }, 'l.entity_in, l.entity_out, l.entity_creator AS creator', 'l.id')) {
         const id = N(r.entity_out);
         let o = recs.get(id);
-        if (!o) { o = { id, handle: '', kind: kindIds.get(N(r.entity_in)), by: N(r.creator), keepers: new Set(), f: {}, o: {}, rel: [] }; recs.set(id, o); }
+        if (!o) { o = { id, handle: '', kind: kindIds.get(N(r.entity_in)), by: N(r.creator), keepers: new Set(), f: {}, m: {}, o: {}, rel: [] }; recs.set(id, o); }
         o.keepers.add(N(r.creator));
       }
       for (const id of part) if (!recs.has(id)) st.objs.delete(id);
@@ -241,13 +242,14 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
         else if (OPAQUE.test(st.handles.get(a) || '') && !o.rel.includes(a)) o.rel.push(a);
       }
       // values: the newest of each field, and what the connection that placed it wrote over another's (a PMS over a pricing tool)
-      if (fieldIds.size) for (const l of await mench.links(q, { entity_out: got, entity_in: [...fieldIds.keys()], entity_creator: keep, entity_type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out, l.entity_creator AS creator, l.value', 'l.id DESC')) {
+      // (`m`: of a field that holds several things, such as the blocks of a calendar, each by itself and its number: 3900164.several.js)
+      if (fieldIds.size) for (const l of Several.gather(E.several || new Map(), await mench.links(q, { entity_out: got, entity_in: [...fieldIds.keys()], entity_creator: keep, entity_type: INCLUDE, alone: true }, 'l.entity_in, l.entity_out, l.entity_creator AS creator, l.num, l.value', 'l.id DESC'))) {
         const o = recs.get(N(l.entity_out)), key = fieldIds.get(N(l.entity_in)), by = N(l.creator);
         if (!o || !key || l.value === null || l.value === '') continue;
         const at = o.id + ':' + key, had = from.get(at);
         if (had !== undefined && (had === o.by || by !== o.by)) continue;
         const text = String(l.value);
-        o.f[key] = text; from.set(at, by);
+        o.f[key] = text; o.m[key] = l.each; from.set(at, by);
         if (++work % 1500 === 0) await breathe();
       }
       // What its PMS has deleted stays on Mench with all it held. A booking is then in no list, calendar or count; a listing
@@ -1005,7 +1007,7 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
   // Everything one object holds that these connections opened, by the fields Mench names: a person, a booking
   async function opened(st, o) {
     const E = await engine.ids(), byId = new Map([...E.field].map(([k, id]) => [N(id), k]));
-    const links = await mench.links(q, { entity_out: o.id, entity_creator: st.keepers, entity_type: INCLUDE, value: mench.SOME, alone: true }, 'l.entity_in, l.entity_creator AS creator, l.value', 'l.id DESC');
+    const links = Several.gather(E.several || new Map(), await mench.links(q, { entity_out: o.id, entity_creator: st.keepers, entity_type: INCLUDE, value: mench.SOME, alone: true }, 'l.entity_in, l.entity_out, l.entity_creator AS creator, l.num, l.value', 'l.id DESC'));
     const vals = new Map();
     for (const l of links) {
       const key = byId.get(N(l.entity_in));
@@ -1013,6 +1015,8 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       vals.set(key, String(l.value));
     }
     for (const l of await fromList.said(q, E.lists, [...E.lists.fields.keys()], { entity_out: o.id, entity_creator: st.keepers })) { const key = byId.get(l.field); if (l.of && key && !vals.has(key)) vals.set(key, l.of.map(E.lists.name).join(', ')); }      // one of a list, by what it is called
+    // a block of its calendar is said in one line: from, to, why, and what somebody wrote
+    if (o.kind === 'Listings') { for (const key of M.KINDS.PMSBlocks.keys) vals.delete(key); const its = blocksIn(o).map(b => [(b.a || '…') + ' → ' + (b.z || '…'), WHY.name(b.why), b.note].filter(Boolean).join(' · ')); if (its.length) vals.set('CalendarBlocks', its.join('\n')); }
     const names = await peopleById([...vals.keys()].map(k => E.field.get(k))), order = M.keysOf(o.kind);
     return [...vals].sort((a, b) => ((order.indexOf(a[0]) + 1) || 999) - ((order.indexOf(b[0]) + 1) || 999))
       .map(([key, value]) => { const u = names.get(N(E.field.get(key))) || {}, spec = M.fieldOf.get(key) || {}; return { key, name: u.name || spec.name || key, type: spec.type || 'text', value }; });
@@ -1031,12 +1035,14 @@ module.exports = ({ q, pool, engine, readable, Say, Refuse, tasks = null, newSpa
       listing: pick ? { ...pick.says } : null };
   };
 
-  // The nights a listing is blocked with no booking of its own on them (its CalendarBlocks, a line a block, as apps/43017.js writes them), those that
+  // The nights a listing is blocked with no booking of its own on them, each block put together from what its fields say under its number (apps/43017.js, blocksRec), those that
   // touch the days from `from` to before `to`: { a, z, why, booking, listing, note }, its first and its last night ('' where it goes on beyond what
-  // was read) and, of another listing's booking, the ids their PMS gives the two
+  // was read) and, of another listing's booking, the ids their PMS gives the two. One that stands as a line of a text still, until its calendar is read again, is read as well
   const BLOCK = /^(\*|\d{4}-\d{2}-\d{2}) (\*|\d{4}-\d{2}-\d{2}) ([a-z]+) (\S+) (\S+)(?: (.*))?$/, plain = v => v === '*' || v === '-' ? '' : v;
-  const blocksOf = (o, from, to) => String(o.f.CalendarBlocks || '').split('\n').map(l => BLOCK.exec(l)).filter(Boolean).map(([, a, z, why, booking, listing, note]) => ({ a: plain(a), z: plain(z), why, booking: plain(booking), listing: plain(listing), note: note || '' }))
-    .filter(b => (!b.a || b.a < to) && (!b.z || b.z >= from));
+  const PARTS = { a: 'BlockedFrom', z: 'BlockedTo', booking: 'BlockedReservation', listing: 'BlockedListing', note: 'BlockedBecause' };
+  const blocksIn = o => { const its = o.m.CalendarBlocks || []; if (its.length && !its[0].n) return String(o.f.CalendarBlocks || '').split('\n').map(l => BLOCK.exec(l)).filter(Boolean).map(([, a, z, why, booking, listing, note]) => ({ a: plain(a), z: plain(z), why, booking: plain(booking), listing: plain(listing), note: note || '' }));
+    const of = Object.entries(PARTS).map(([k, key]) => [k, new Map((o.m[key] || []).map(x => [x.n, x.text]))]); return its.map(x => ({ why: WHY.of(x.text), ...Object.fromEntries(of.map(([k, its]) => [k, its.get(x.n) || ''])) })); };
+  const blocksOf = (o, from, to) => (o.blocks || (o.blocks = blocksIn(o))).filter(b => (!b.a || b.a < to) && (!b.z || b.z >= from));
   // What these connections brought in, found by the id its PMS gives it: a function from an id to the object. An id stands for one object for good, so it is asked once
   async function byPmsId(st, kind, ids) {
     const at = N((await engine.ids()).kind.get(kind)), had = st.pmsIds || (st.pmsIds = new Map()), lacks = [...new Set(ids)].filter(id => id && !had.has(kind + id));

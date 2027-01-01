@@ -1550,15 +1550,15 @@ async function numberOf(via, client) {
 }
 // The connection a site's texts go out through, with the number they come from where it is known already, or null
 const textsVia = async site => { const via = pool ? await uses.through('texts', site ? site.id : HOME.id).catch(() => null) : null; return via && via.conn ? { ...via, from: (textsFrom.get(via.conn.id) || {}).from || '' } : null; };
-// A text of the site itself: a sign-in code, of which it is kept whether it arrived, or an intent sent to a list (`code` false)
-async function sendText(to, body, site, code = true) {
+// A text of the site itself. `of` says what it is to whoever hears from Twilio whether it arrived (apps/3541686.messaging.js, became): a sign-in code, or an intent sent to a list and to whom
+async function sendText(to, body, site, of = { code: 1 }) {
   const via = await textsVia(site);
   if (!via || !via.conn) throw new Error('no Twilio connection serves this site: connect one in Connectors and set the site to use it');
   if ((await pms.permOf(via.conn.id, 'PMSTexts')) !== 'write') throw new Error('the connection @' + via.conn.handle + ' has its Texts & Calls below Read and write, so nothing is sent through it');
   const client = await pms.clientFor(via.conn.id), from = await numberOf(via, client);
   if (!from) throw new Error('the account of the connection @' + via.conn.handle + ' has no number that can text');
   if (await messaging.heldBack(via.conn.id, from, to)) throw Object.assign(new Error('the phone answered STOP'), { silent: true });
-  const callback = code ? await messaging.fateAt(via.conn.id).catch(() => '') : '';      // where Twilio says what became of it (apps/3541686.messaging.js)
+  const callback = await messaging.fateAt(via.conn.id, of).catch(() => '');      // where Twilio says what became of it
   const sent = await client.send({ from, to, body, callback }).catch(e => { if (Number(e && e.code) === 21610) { e.silent = true; reach.textStop(via.conn.id, to).catch(() => {}); } throw e; });      // 21610: it answered STOP, and Twilio lets nothing through
   await reach.textStop(via.conn.id, to, false).catch(() => {});      // it went: a STOP noted before is over
   went('text', 'texts go out through the connection @' + via.conn.handle);
@@ -1585,7 +1585,7 @@ async function textTo(id, { kind, words, site = HOME, most = 0 }) {
   const no = await quietNow(Number(id)).catch(() => false) ? 'off' : await reach.held(Number(id), kind); if (no) return no;
   const to = await contactOf(Number(id), PHONE).catch(() => ''); if (!to) return 'nophone'; if (most && await reach.wentToday(id, 'text', kind) >= most) return 'enough';
   if (DEV) { console.log('[dev] text for member ' + id + ': ' + words); return ''; }
-  try { await sendText(to, words, site, false); } catch (e) { if (e && e.silent) return 'stop'; throw e; }
+  try { await sendText(to, words, site, {}); } catch (e) { if (e && e.silent) return 'stop'; throw e; }
   await reach.wentOut(id, 'text', kind); return '';
 }
 // ...with the way to stop it: `link`, under the words and in the headers. Where that opens a page that asks for the address (`asks`), no mail service is told that it can press it by itself. `who`: for the log of a copy, where nothing is sent
@@ -2217,7 +2217,7 @@ Object.assign(api, require('./apps/3541686.chats')({ CARD, GRANTED, greet: () =>
 const { firstSteps, hostSteps } = require('./apps/3901319')({ ai, api, q, social, trending, readable: me => pms.readable(me) });      // First Steps, a host's too
 // Messaging apps: what is sent through a connected number, the calls its service makes to Mench, which numbers are answered
 // here, and the AI assistant of a WhatsApp number, asked with its member's own key.
-const messaging = require('./apps/3541686.messaging')({ q, pool, pub, sitekey: siteKey, keys, findMember: (field, text) => memberBy(q, field, text), pms, inbox, ai, reach, log: m => console.log(m), moved: () => { beat.at = 0; }, hookBase: pms.hookBase, wait: Number(standIn('MSG_WAIT_MS')) || undefined, pace: Number(standIn('MSG_PACE')) || undefined,
+const messaging = require('./apps/3541686.messaging')({ q, pool, pub, sitekey: siteKey, keys, findMember: (field, text) => memberBy(q, field, text), pms, inbox, ai, reach, ofList: x => toList.became(x), log: m => console.log(m), moved: () => { beat.at = 0; }, hookBase: pms.hookBase, wait: Number(standIn('MSG_WAIT_MS')) || undefined, pace: Number(standIn('MSG_PACE')) || undefined,
   tell: (id, what) => phone.tell(id, what), homes: () => ({ portfolio, genie, skills, page: async tag => await pathOf('Messages') + (tag ? '/' + tag : '') }) });      // (homes: what the assistant of a number knows of the homes and the stays of its space, made further down)
 const looked = new Map();                                  // searches and suggestions, so many a minute from one address
 function mayLook(ip, now = Date.now()) {
@@ -2265,7 +2265,7 @@ const toList = require('./apps/7817951')({ q, pool, born, spaces, reach, Say: pu
   quiet: () => Object.fromEntries([[UNTIL_BACK, 0], ...[...snoozes()].map(([id, months]) => [id, months * 30.44])]), tidy: (field, v) => field === PHONE ? siteKey.phone(v) : siteKey.email(v), whose: (field, v) => memberBy(q, field, v),
   me: memberAs,
   site: async id => { const s = (await loadSites().catch(() => [])).find(x => Number(x.id) === Number(id)); return s ? siteFor({ headers: { host: hostsOf(s)[0] } }) : null; },
-  email: (id, m, list, site) => writeTo(id, { kind: 'newsletters', one: 'e' + list, subject: m.subject, text: m.text, html: m.html, site }), text: (phone, words, site) => sendText(phone, words, site, false),
+  email: (id, m, list, site) => writeTo(id, { kind: 'newsletters', one: 'e' + list, subject: m.subject, text: m.text, html: m.html, site }), text: (phone, words, site, of) => sendText(phone, words, site, of),
   way: async site => { const via = await uses.through('texts', site.id).catch(() => null), conn = via && via.conn, aws = await awsOf(site.id).catch(() => null), back = aws && mailBack.get(aws.conn.id);
     return { conn: conn ? conn.id : 0, keeps: !back ? null : !!back.on && back.on.includes('BOUNCE'), text: !conn ? Sx('SayHasNoTwilioConnectionToTextThroughConnectOne9my5', "{} has no {Twilio} connection to text through. Connect one in {Connectors}, and set this site to use it", site.name) : (await pms.permOf(conn.id, 'PMSTexts')) !== 'write' ? Sx('SayMayNotSendItsTextsCallsAreBelowReadAndWriteI89ju', "@{} may not send: its Texts & Calls are below Read and write in {Connectors}", conn.handle) : '' }; } });
 // The versions of an intent (apps/7775451.js): a new one saved, the ones before read and brought back, by whoever wrote the intent. What the site itself wrote is for whoever may change any intent
@@ -2575,7 +2575,7 @@ const alertsApp = require('./apps/11267321')({ q, pub, minds: me => guestStay.mi
   ratings: async me => { const r = await portfolio.ratings(me, { tab: 'listings' }); return !r || r.loading ? null : (r.rows || []).filter(x => x.active && x.rating !== null).map(x => ({ h: x.h, t: x.t, rating: x.rating, of: x.ratings })); },
   waiting: (me, p) => genie.waitingFor(me, p), reply: (site, me, body) => genie.act(site, me, body), reading: async tag => { const [i] = await mench.intents(q, { named: tag }, 'id'), k = i && (await genie.readingsOf([Number(i.id)])).get(Number(i.id)); return (k && k.reply) || ''; },
   end: { may: async (me, h) => !!(await rebook.may(me, h)).can, now: async (site, me, h, why) => { const seen = (await rebook.change(site, me, { booking: h, do: 'end', why })).preview.seen; return rebook.change(site, me, { booking: h, do: 'end', why, seen, confirm: true }); } },
-  connections: () => pms.ofApp('Slack'), client: id => pms.clientFor(id), mail: (id, m) => writeTo(id, m), tell: (id, what) => phone.tell(id, what), text: (to, words, site) => sendText(to, words, site, false), texts: async site => !!(await textsVia(site)), phoneOf: async id => (await contactsOf(PHONE, id)).map(siteKey.phone).find(Boolean) || '',
+  connections: () => pms.ofApp('Slack'), client: id => pms.clientFor(id), mail: (id, m) => writeTo(id, m), tell: (id, what) => phone.tell(id, what), text: (to, words, site) => sendText(to, words, site, {}), texts: async site => !!(await textsVia(site)), phoneOf: async id => (await contactsOf(PHONE, id)).map(siteKey.phone).find(Boolean) || '',
   memberOf: email => memberBy(q, EMAIL, email), member: async id => { const [u] = await mench.entities(q, { id }, 'id, handle, name'); return u ? { id: Number(u.id), handle: u.handle, name: u.name || u.handle, admin: false } : null; }, as: (me, work) => reader.run({ me: { id: me.id, admin: false } }, work),
   // the site the people of a space are on: that of the space, or of the nearest one above it that is a site
   siteOf: async id => { const all = await loadSites(), map = await spaces.now(); for (let t = map.byId.get(id); t; t = map.byId.get(t.up)) { const s = all.find(x => Number(x.id) === t.id); if (s && s.host) return s; } return HOME; },
@@ -2874,7 +2874,7 @@ jobs.add({ key: 'JobAIBatches', app: 'AllAIAgents', single: true, run: () => bat
 jobs.add({ key: 'JobAgentTasks', app: 'AllAIAgents', single: true, run: () => agentsDue() });                   // an agent's task is answered when it ends, by one server
 jobs.add({ key: 'JobTasksOfAgents', app: 'tasks', single: true, run: () => agentTasks.due() });                      // a task given to an agent whose day has come, or that a server left as it stopped, is begun (apps/3897375.agents.js)
 jobs.add({ key: 'JobAnswersAgain', app: 'AllAIAgents', single: true, run: () => answersDue() });                      // an answer a restart cut off is asked once more, by one server
-jobs.add({ key: 'JobConnections', kept: 'Connectors', paced: ms => pms.pace(ms), reads: async () => { const h = await pms.health();                             // Connectors keeps its own clock: how it stands is read from it
+jobs.add({ key: 'JobConnections', kept: 'Connectors', paced: ms => { asApp('PMSImporter', () => pms.pace(ms)).catch(() => {}); }, reads: async () => { const h = await pms.health();                             // Connectors keeps its own clock: how it stands is read from it, and what it does is the app's wherever the clock was set
   return { every: h.every || 0, turned: h.looked || 0, busy: h.running > 0, said: (h.connections === 1 ? Sx('Say1Connection6h2b', "1 {connection}") : Sx('SayConnections8lre', "{} {connections}", h.connections)) + (h.running ? Sx('SayImportsUnderWay4bzf', ", {} imports under way", h.running) : ''),
     trouble: (h.troubled || []).filter(c => !c.cut || state.resumed).map(c => '@' + c.handle + ': ' + c.why).join('; ') }; } });
 jobs.add({ key: 'JobGenieBilling', app: 'GenieBilling', single: true, run: async () => { await genieBilling.tick({ id: HOME.id }); await genieCommission().catch(e => console.error('[genie] the commission intents were not kept in step: ' + quiet(e))); return ''; } });      // a month's Genie invoices, made once it is over
@@ -2987,7 +2987,8 @@ async function start() {
     // first the calls the server before this one kept (a minute at the most), then the runs a restart cut short: a run under way holds calls back
     asApp('PMSImporter', () => pms.takeCalls()).catch(failed('pms', 'the calls kept by the server before were not taken up: ')).then(() => asApp('PMSImporter', () => pms.resume())).catch(failed('pms', 'imports were not taken up again: ')).finally(() => { state.resumed = Date.now(); })
       .then(() => asApp('PMSImporter', () => pms.freshCalls())).catch(failed('pms', 'the calls of the connections were not looked at: '))      // and each app that calls is asked to call for all the site follows today
-      .then(() => asApp('PMSImporter', () => pms.settled())).catch(failed('pms', 'what the connections brought in was not given its place: '));      // and what they brought in stands under what it names, now that Mench holds it
+      .then(() => asApp('PMSImporter', () => pms.settled())).catch(failed('pms', 'what the connections brought in was not given its place: '))      // and what they brought in stands under what it names, now that Mench holds it
+      .then(() => asApp('Messages', () => messaging.settled())).catch(failed('msg', 'what is kept of the phone numbers was not written anew: '));
     // What the server does by itself from here on is its background jobs (apps/6172865.js, and the list above start()): loops when
     // their minute comes, AI batches and agents' tasks as they come back, a month's Genie invoices once it is over, the
     // test cases by the clock. Each is set going here, counted, said in the log, and shown in Background View.

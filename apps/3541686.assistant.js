@@ -75,7 +75,7 @@ function letsIn(text) {
 
 /* ---------- Mench ---------- */
 module.exports = ({ q, pms, inbox, ai, pub, log = () => {}, now = Date.now, moved = () => {}, wait = 4000, pace = 1, later, cancel, sleep, tell = async () => 0, homes = () => ({}),
-  keptOf, lineOf, headOf, wiresOf, wiredOf, threadKind, writeTwilio, writeChat, follow, memberBy, heldBack, hookAt, realPhone, holding }) => {
+  keptOf, lineOf, headOf, wiresOf, wiredOf, threadKind, writeTwilio, writeChat, textOut, memberBy, heldBack, hookAt, realPhone, holding }) => {
   const { Say } = pub, engine = pms.engine, answered = often(Infinity, { now });
   const whos = Who({ staysBy: async (me, at, ms) => { const { portfolio } = homes(); return portfolio && portfolio.staysBy ? portfolio.staysBy(me, at, ms) : []; }, realPhone });
   const named = async (id, or = '') => { const [u] = id ? await mench.entities(q, { id }, 'name, handle') : []; return (u && (u.name || u.handle)) || or; };
@@ -198,11 +198,10 @@ module.exports = ({ q, pms, inbox, ai, pub, log = () => {}, now = Date.now, move
       // its first message says what it is; after that the conversation has said it
       const known = turns.some(m => m.way === 'out' && !aloud(m) && m.by && c.ais.has(String(m.by.handle).toLowerCase())), words = tidy((known ? '' : Sx('SayThisIsTheAutomatedAssistantOf5toc', "This is the automated assistant of {}.", company) + ' ') + said.reply, driver === 'whatsapp' ? 3900 : 1500);
       let id = '', why = '';
-      try { const client = await pms.clientFor(connId), sent = await client.send(driver === 'whatsapp' ? { from: at.from, to: their, wa: at.chat && at.chat.wa, body: words } : { from: our, to: their, body: words }); id = String((sent && (sent.id || sent.sid)) || ''); if (!id) why = Sx('SayItCouldNotBeSent97s6', "it could not be sent"); }
+      try { const client = await pms.clientFor(connId), sent = driver === 'whatsapp' ? await client.send({ from: at.from, to: their, wa: at.chat && at.chat.wa, body: words }) : await textOut(client, connId, { from: our, to: their, body: words }); id = String((sent && (sent.id || sent.sid)) || ''); if (!id) why = Sx('SayItCouldNotBeSent97s6', "it could not be sent"); }
       catch (e) { why = e instanceof PmsError || e instanceof Say ? e.message : Sx('SayItCouldNotBeSent97s6', "it could not be sent"); }
       // written either way, with what it took: an answer that was not sent is a note of the thread, and says why
       await write(at, id ? { ...msg, id, side: 'out', words, ...(c.turn.why === 'handed' ? { lines: [...msg.lines, ...await steppedBack()] } : {}) } : { ...msg, id: noted(), side: 'note', how: Sx('SayNotSent', "Not sent"), words: Sx('SayTheAssistantWroteThisAndItWasNotSent8e48', "(The assistant wrote this, and it was not sent: {})", why) + '\n' + words });
-      if (id && driver === 'twilio') follow(connId, our, their, id);
       log('[msg] the assistant of connection ' + connId + (id ? ' answered a ' + (driver === 'whatsapp' ? 'chat' : 'text') : ' wrote an answer that was not sent'));
       msg.lines = [];                                         // (what it took is said once)
     }

@@ -2,7 +2,7 @@
 /* Whom a member may write to, who may still be written to, and what became of what was sent. What Mench is, in full: https://mench.com/about
 
    An address that bounces, or whose reader reports an email as spam, is recorded and left alone, and every email but a sign-in
-   code can be stopped with one press. Of a sign-in text it is recorded whether it arrived, and STOP is respected.
+   code can be stopped with one press. Of every text it is recorded whether it arrived, and STOP is respected.
 
    All of it is on Mench, as what five private values say (listed.js):
 
@@ -16,7 +16,9 @@
      @TextStopped     a phone answered STOP to a number of a connection: said of that connection, num the phone's fingerprint,
                       value the phone. Taken back when it sends START
      @SignInText      what became of a sign-in text: said of the member (or the site) by @twilio, num the phone's
-                      fingerprint, value "delivered", or how it failed and the number Twilio gives that
+                      fingerprint, value whether it arrived (@TextArrived, @TextDidNotArrive)
+     @TwilioReason   beside one that did not: the same num, value the number Twilio gives the reason. What became of a
+                      text to a list is kept with its sending (7817951.js)
      @Email, @SMS     one that went out: from whom it went to (the site, where it is nobody's yet) to which it was: a kind of email,
                       a sign-in code (@LoginCode), or the app that sent it. Written by the site. Never what it said, nor the address.
                       The privacy policy says that this much is kept (#PrivacyWhatWeKeep). What goes to a list is kept with its
@@ -30,8 +32,9 @@ const colors = require('./7888518');
 const spaces = require('../spaces'), together = require('../together'), often = require('../often'), { means } = require('../theirwords'), { INCLUDE, LISTED_INTENT: LISTED } = require('../ids'), { onList, saysOf } = require('../listed');
 const { REMOVAL, EMAIL, PHONE, SENT_EMAIL, SENT_SMS } = require('../ids');
 const twilio = require('./42935');      // what became of a text, by Twilio's own words
+const BECAME = require('../named')({ arrived: 'TextArrived', lost: 'TextDidNotArrive' });
 const N = Number;
-const SAYS = ['EmailStopped', 'EmailBounced', 'EmailReported', 'TextStopped', 'SignInText'], LIST = 'EmailsYouGet';
+const SAYS = ['EmailStopped', 'EmailBounced', 'EmailReported', 'TextStopped', 'SignInText', 'TwilioReason', 'TextArrived'], LIST = 'EmailsYouGet';
 const LIVE = 'l.intent_in IS NULL AND l.intent_out IS NULL';
 // why one was not written to, as the log says it
 const WHY = { off: 'their notifications are off', all: 'they stopped every email', kind: 'they stopped this kind of email', one: 'they stopped the emails of this sender', nomail: 'their address takes no mail, or reported an email of ours as spam', noaddress: 'they keep no email address', nophone: 'they keep no phone number', enough: 'they got as many texts today as one gets', stop: 'their phone answered STOP' };
@@ -166,23 +169,26 @@ module.exports = ({ q, pool, keys, sitekey, sign, born, home, menu, memberBy, as
   }
   // A word that came in by text: STOP and START are heard, whatever else is done with it
   const textSaid = async (conn, phone, words) => { if (means('stop', words, true)) await textStop(conn, phone, true); else if (AGAIN.test(words)) await textStop(conn, phone, false); };
-  // What became of a sign-in text, once it is settled. `code`: Twilio's own number for what went wrong
+  // What became of a text, once it is settled. `code`: Twilio's own number for what went wrong. Gives 'arrived', 'lost', or '' while it is still on its way. `signin`: it held a sign-in code, and what became of it is kept here
   const told = new Set();
-  async function textFate(conn, { sid, to, status, code = '' }) {
-    const tel = sitekey.phone(to), t = await at(); if (!tel || (!twilio.means('arrived', status) && !twilio.means('lost', status)) || told.has(sid)) return;
+  async function textFate(conn, { sid, to, status, code = '', signin = false }) {
+    const tel = sitekey.phone(to), how = twilio.means('arrived', status) ? 'arrived' : twilio.means('lost', status) ? 'lost' : '', why = how === 'lost' ? String(code || '').replace(/\D/g, '').slice(0, 6) : ''; if (!tel || !how || told.has(sid)) return '';
     if (told.size > 2000) told.clear(); told.add(sid);
-    if (String(code) === '21610') await textStop(conn, tel, true);
-    if (t.SignInText) await write([[t.twilio || home, INCLUDE, { from: t.SignInText, to: (await memberBy(PHONE, tel)) || home, num: await printOf(PHONE, tel), value: status + (code ? ' ' + String(code).replace(/\D/g, '').slice(0, 6) : '') }]]);
-    if (twilio.means('lost', status)) log('[text] a sign-in text did not arrive: ' + status + (code ? ' (Twilio ' + code + ')' : ''));
+    if (why === '21610') await textStop(conn, tel, true); if (how === 'lost') log('[text] ' + (signin ? 'a sign-in text' : 'a text') + ' did not arrive: ' + status + (why ? ' (Twilio ' + why + ')' : ''));
+    const t = await at(), of = { to: (await memberBy(PHONE, tel)) || home, num: await printOf(PHONE, tel) };
+    if (signin && t.SignInText) await write([[t.twilio || home, INCLUDE, { from: t.SignInText, ...of, value: BECAME[how] }], ...(why && t.TwilioReason ? [[t.twilio || home, INCLUDE, { from: t.TwilioReason, ...of, value: why }]] : [])]);
+    return how;
   }
-  const arrived = value => twilio.means('arrived', String(value || '').split(' ')[0]);      // (as textFate writes it)
+  const arrived = value => BECAME.of(value) === 'arrived' || twilio.means('arrived', value);      // (one from before these had an entity says it in Twilio's own word)
   // Is a phone one that sign-in texts do not reach? Its last one failed, within a month
   const textFails = async phone => { const t = await at(); const [r] = t.SignInText ? await mench.links(q, { with: { c: 'id' }, entity_in: t.SignInText, num: await printOf(PHONE, phone), alone: true, if: LATELY() }, 'l.value', 'l.id DESC', 1) : []; return !!r && !arrived(r.value); };
-  // The sign-in texts of the last thirty days: how many arrived, how many did not, and what Twilio said of those
+  // The texts of the last thirty days, sign-in codes and what went to lists: how many arrived, how many did not and what Twilio said most of those
   async function texts() {
-    const t = await at(), rows = t.SignInText ? await mench.links(q, { with: { c: 'id' }, entity_type: INCLUDE, entity_in: t.SignInText, entity_out: mench.SOME, alone: true, if: LATELY(), by: '1' }, 'l.value, count(*)::int AS n') : [];
+    const t = await at(), late = LATELY(), of = (type, list, from) => (list ? mench.links(q, { with: { c: 'id' }, entity_type: type, [from]: list, if: late, by: '1' }, 'l.value, count(*)::int AS n') : []), sum = (rows, is) => rows.filter(r => is(r.value)).reduce((a, r) => a + r.n, 0);
+    const [codes, came, why, lists] = await Promise.all([of(INCLUDE, t.SignInText, 'entity_in'), of(LISTED, t.TextArrived, 'entity_out'), of(INCLUDE, t.TwilioReason, 'entity_in'), of(LISTED, t.TwilioReason, 'entity_out')]);
+    const most = new Map(); for (const r of [...why, ...lists]) most.set(r.value, (most.get(r.value) || 0) + r.n); const [[code] = ['']] = [...most].sort((a, b) => b[1] - a[1]);
     const [s] = t.TextStopped ? await mench.links(q, { entity_type: INCLUDE, entity_in: t.TextStopped, entity_out: mench.SOME, alone: true }, 'count(*)::int AS n') : [{ n: 0 }];
-    return { arrived: rows.filter(r => arrived(r.value)).reduce((a, r) => a + r.n, 0), lost: rows.filter(r => !arrived(r.value)).map(r => ({ said: r.value, n: r.n })), stopped: s.n };
+    return { arrived: sum(codes, arrived) + sum(came, () => true), lost: sum(codes, v => !arrived(v)) + sum(lists, () => true), why: code && [twilio.whyLost(code), Sx('SayTwilioError39ul', "{Twilio} error {}", code)].filter(Boolean).join(', '), stopped: s.n };
   }
   return { mayWrite, standsFor: spaces.standsFor, chosen, choose, token, read, page, wentOut, wentToday, never, held, heldOf, gone, silent, returned, tally, textHeld, textStop, textSaid, textFate, textFails, texts, SAYS, LIST, WHY };
 };

@@ -48,6 +48,10 @@ async function whole(url) {
     // what was changed of it so far, the newest first, each with who and what it was before
     await put($.Ben, [{ now: { c: $.Guesty, obj: $.Loft, state: 'taken', set: { MinNights: '5' }, from: { MinNights: '3' }, words: ['Asked by the owner'] } }]);
     assert.deepStrictEqual((await changes.before(q, lists, $.Loft)).map(x => [x.by.handle, x.lines]), [['Ben', [{ field: $.MinNights, mark: '', from: '3', words: '5' }, { field: 0, mark: '', from: '', words: 'Asked by the owner' }]], ['Ann', [{ field: $.Title, mark: '', from: 'Old', words: 'Newer' }]]]); assert.strictEqual((await changes.before(q, lists, $.Loft, 1)).length, 1);
+    // ...of several things at once, through one connection alone, and with what an app did not take, where that is asked for: what it holds instead, and what it said
+    await put($.Ann, [{ now: { c: $.Ben, obj: $.Title, state: 'taken', set: { Title: 'Low' }, from: { Title: 'High' } } }, { now: { c: $.Ben, obj: $.Title, state: 'refused', set: { MinNights: '9' }, from: { MinNights: '2' }, both: { MinNights: '4' }, e: 'Too long a stay' } }]);
+    const told = async (objs, how) => (await changes.before(q, lists, objs, 8, how)).map(x => [x.obj, x.by.handle, x.lines]), low = { field: $.Title, mark: '', from: 'High', words: 'Low' }, not = { field: $.MinNights, mark: '', from: '2', words: '9', how: 'refused', holds: '4', said: 'Too long a stay' };
+    assert.deepStrictEqual(await told([$.Loft, $.Title], { conns: [$.Ben] }), [[$.Title, 'Ann', [low]]]); assert.deepStrictEqual(await told([$.Title], { conns: [$.Ben], how: ['taken', 'refused'] }), [[$.Title, 'Ann', [low, not]]]); assert.deepStrictEqual((await told([$.Loft, $.Title])).map(x => x[0]), [$.Title, $.Loft, $.Loft]); assert.deepStrictEqual(await told([]), []);
     assert.deepStrictEqual((await q('SELECT cache FROM mench.compare() WHERE held <> same OR lacks + extra + differ > 0')).map(r => r.cache), []);
   } finally { await q('DROP SCHEMA IF EXISTS mench CASCADE').catch(() => {}); await pool.end(); }
 }

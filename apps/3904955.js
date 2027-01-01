@@ -290,11 +290,11 @@ const RUN = {
     const t = await x.texts();
     if (!t.set) return fail(Sx('SayNoTwilioConnectionServesThisSiteSoNoSignInCo8d15', "No {Twilio} {connection} serves this {site}, so no sign-in code can be sent as a text: connect one in {Connectors} and set the {site} to use it"));
     if (t.error) return fail(t.via ? Sx('SayTheConnectionCannotSendAText1aj0', "The {connection} @{} cannot send a text: {}", t.via, t.error) : Sx('SayTwilioDidNotAnswer7uww', "{Twilio} did not answer: {}", t.error));
-    const f = t.fates, lost = f ? f.lost.reduce((n, x) => n + x.n, 0) : 0;
-    if (f && lost > 4 && lost > f.arrived) return fail(Sx('SayMostSignInTextsDoNotArriveOfTheLastIn30DaysW21cz', "Most sign-in texts do not arrive: {} of the last {} in 30 days. What {Twilio} says most: {}", lost, lost + f.arrived, f.lost.sort((a, b) => b.n - a.n)[0].said));
+    const f = t.fates, lost = f ? f.lost : 0;
+    if (lost > 4 && lost > f.arrived) return fail(Sx('SayMostTextsDoNotArriveOfTheLastIn30DaysWhatTwi77gj', "Most texts do not arrive: {} of the last {} in 30 days. What {Twilio} says most: {}", lost, lost + f.arrived, f.why || '?'));
     return t.status && t.status !== 'active' ? fail(Sx('SayTwilioSaysTheAccountIs9j9x', "{Twilio} says the account is {}", t.status))
       : pass(Sx('SayTwiliosAccountIsActive6crk', "{Twilio}'s account is active") + Sx('SayThroughTheConnectionAndTextsGoOutFrom21ss', ", through the {connection} @{}, and texts go out from {}", t.via, t.from)
-        + (f && f.arrived + lost ? Sx('SayIn30DaysSignInTextsArrivedAndDidNot5dbr', ". In 30 days {} sign-in texts arrived and {} did not", f.arrived, lost) : '') + (f && f.stopped ? Sx('SayPhonesAnsweredSTOPAndGetNoText6k3a', ". {} phones answered STOP and get no text", f.stopped) : ''));
+        + (f && f.arrived + lost ? Sx('SayIn30DaysTextsArrivedAndDidNot8iyf', ". In 30 days {} texts arrived and {} did not", f.arrived, lost) : '') + (f && f.stopped ? Sx('SayPhonesAnsweredSTOPAndGetNoText6k3a', ". {} phones answered STOP and get no text", f.stopped) : ''));
   },
   async TestFilesKept(x) {
     const f = x.files();

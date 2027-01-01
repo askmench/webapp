@@ -181,7 +181,8 @@ module.exports = ({ listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu, CARD, C
     // a page of a list: by id, newest first, going on from the last one shown; a list Mench keeps in its own order goes on by position
     const skip = k.byNum && /^o\d+$/.test(before || '') ? Number(String(before).slice(1)) : 0;
     const cut = looked + (!pick ? '' : tells.by.has('@' + pick) ? ` AND l.entity_type = ${pub.INCLUDE} AND l.value = '@${pick}' AND ${known.NAMES}` : ` AND l.entity_type = ${pick}${pick === pub.INCLUDE ? ` AND NOT ${tells.is('l')}` : ''}`) + (!k.byNum && /^\d+$/.test(before || '') ? ` AND ${k.at} < ${before}` : '');
-    const ORDER = k.byNum ? `ORDER BY ${added ? `(l.id = ${added}) DESC, ` : ''}${listOrder.UNDER('l')} LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY ${k.at} DESC LIMIT ${PER + 1}`;      // sorted by hand (1, 2, 3 ...), else the newest first
+    const LATER = u.brought && k.shape === 'up' && privateValues.imported.size ? `(l.num IS NOT NULL AND l.entity_in = ANY('{${[...privateValues.imported].map(Number).join(',')}}'::bigint[])), ` : '';      // (of what a connection brought in, a field that says several things of it, such as the pictures of a home, comes after the ones that say one: apps/3900164.several.js)
+    const ORDER = k.byNum ? `ORDER BY ${added ? `(l.id = ${added}) DESC, ` : ''}${LATER}${listOrder.UNDER('l')} LIMIT ${PER + 1} OFFSET ${skip}` : `ORDER BY ${k.at} DESC LIMIT ${PER + 1}`;      // sorted by hand (1, 2, 3 ...), else the newest first
     const page = (rows, id) => { out.more = rows.length > PER ? (k.byNum ? 'o' + (skip + PER) : String(rows[PER - 1][id])) : null; return rows.slice(0, PER); };
     await privateFields();
     const TIME = `(SELECT c.time FROM mench.interactions c WHERE c.id = l.id) AS time`, shown = r => hiddenValue(r) || NOISE.test(r.value || '') ? '' : answersOf.plain(r.value).slice(0, 400);
@@ -222,7 +223,7 @@ module.exports = ({ listBar, opensAll, HIDDEN_VALUE, READABLE, pageMenu, CARD, C
       out.rows = page(rows, 'id').map(r => ({ id: String(r.id), uid: Number(r.uid), type: typeOf(r), time: r.time, handle: r.handle, name: r.name || '', cover: r.cover || '', num: Number(r.num) || undefined, ours: (!!mine && ours(r)) || undefined, ...valueOf(r) }));      // (num: its place, as the link holds it; ours: both ends are this reader's own, who takes the link out again as they put it there: apps/31912.js)
     }
     // a value that is one entity, by its number (what ties two listings: @123), is said by the handle that entity has today, as a reference in a text is
-    const tied = ['up', 'down', 'between'].includes(k.shape) ? out.rows.filter(r => /^@\d+$/.test(r.value || '')) : [];
+    const tied = ['up', 'down', 'between'].includes(k.shape) ? out.rows.filter(r => /^@\d+( |$)/.test(r.value || '')) : [];
     if (tied.length) { const names = await lookup(tied.map(r => r.value)); for (const r of tied) r.value = named(r.value, names); }
     if (['entities', 'up', 'down', 'between'].includes(k.shape)) {
       // what a connection brought in is listed by what it is called (a listing's title, a guest's name) for a reader who may read it

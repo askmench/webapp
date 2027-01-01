@@ -13,13 +13,15 @@
 //                the option. Options a PMS brings that Mench does not hold yet are written as they are met
 //   one of a list   a choice of all that stands on a list of Mench (a currency, a language), which its type names. Here it is a field like
 //                the others: an app says it in a word, and the object is placed under what the word names (apps/3900164.named.js)
+//   one that holds several   a field in which an app says several things of one (the pictures of a home): Mench lists them under @SaidOneByOne, and
+//                each is a link of its own, with its place for its number (apps/3900164.several.js)
 //   an object    an entity with a random handle and its kind's name, cover and description: what it is called, who it is
 //                and every detail are private values, so a list of Mench says that a guest exists and nothing about them
 //   an intent    what somebody means to do, ask or say (a task, a conversation, an order), limited to the connection: its first line what
 //                it is called, then a line for each thing it names and each of its fields, then its words
 'use strict';
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const ID = require('../ids'), born = require('../born'), mench = require('../interactions'), { made } = require('../memory'), { UNDER } = require('../listorder');
+const ID = require('../ids'), born = require('../born'), mench = require('../interactions'), { made } = require('../memory'), { UNDER } = require('../listorder'), { LIST: SEVERAL } = require('../onebyone');
 
 const TYPE = { text: ID.DATA_TEXT, url: ID.DATA_URL, decimal: ID.DATA_DECIMAL, time: ID.DATA_TIME, date: ID.DATA_DATE, phone: ID.DATA_PHONE, email: ID.DATA_EMAIL, one: ID.DATA_SINGLE, many: ID.DATA_MULTI };
 // How an option of a choice is written that an account brings and Mench does not hold yet: the word its handle begins with, and what it says of itself
@@ -77,7 +79,8 @@ const KINDS = {
   PMSLicenses: { as: 'part', of: 'Listings', one: () => Sx('SayLicense', "{License}"), keys: ['LicenseNumber', 'BookingLicenseNumber', 'BookingRegistration', 'BookingLicenseExpires', 'BookingLicenseHolder', 'BookingLicenseExempt', 'AirbnbRegistration'],
     about: () => Sx('SayTheLicenseAListingCarriesInThePMSItsOwnLicen55uy', "The {license} {a listing} carries in the {PMS}: its own {license} number, what {Booking.com} was given, and where its registration stands with {Airbnb}.") },
   // the nights a listing is blocked in the PMS's calendar without a booking of its own on it, and why: Multi Calendar draws them
-  PMSBlocks: { as: 'part', of: 'Listings', one: () => Sx('SayCalendarBlock8ee5', "{Calendar} Block"), keys: ['CalendarBlocks'],
+  // (`numbered`: what is said of one block is in a field for each part of it, and the number of the link says which block it is of: apps/43017.js, blocksRec)
+  PMSBlocks: { as: 'part', of: 'Listings', one: () => Sx('SayCalendarBlock8ee5', "{Calendar} Block"), keys: ['CalendarBlocks', 'BlockedFrom', 'BlockedTo', 'BlockedReservation', 'BlockedListing', 'BlockedBecause'], numbered: true,
     about: () => Sx('SayTheNightsAListingIsBlockedInThePMSsCalendarW3qt8', "The nights {a listing} is blocked in the {PMS}'s {calendar} without {a reservation} of its own, and why.") },
   // how booked a listing is and how booked its market is, as its pricing tool counts them (3904545.js). Occupancy shows them (3900164.js)
   PMSOccupancies: { as: 'part', of: 'Listings', one: () => Sx('SayOccupancyNumbers0ul6', "Occupancy Numbers"), keys: ['OccupancyNext30', 'OccupancyMarket30', 'OccupancyNext7', 'OccupancyMarket7', 'OccupancyIndex30', 'OccupancyLastBooked', 'OccupancyPickup7', 'OccupancyPickup30', 'OccupancyAdjusted', 'PricingTags', 'PricingHidden'],
@@ -165,14 +168,16 @@ const OWN = ('PMSImport PMSUpdate PMSStop PMSRunning PMSImportReports PMSCompany
 /* Which fields a profile asks, in which order, and the type of data each takes, are Mench's to say: read here (look), and again when an interaction changes one of them. A field is
    what stands under a profile and under a type of data; one under Single or Multiple Choice is a choice, and where that link says which list it chooses from ("@8453201") a field of that list. Its key is the handle
    it was born with, without PMS. A field taken out of a profile is written no more; it is still known, by every profile it ever stood in, so that what was written of it stays as private as it was (server.js, privateFields) */
+// of the fields that hold several, those that say each of something a choice offers: how a listing stands, on each of its channels. Its line begins with what that is called
+const SAYS_OF = { ChannelStatus: 'Channels' };
 const fieldOf = new Map(), choiceOf = new Map(), profileOf = new Map(), byBirth = new Map(), PROFILES = [...new Set(Object.values(KINDS).flatMap(k => k.profiles || []))];
 const keyOf = handle => handle.replace(/^PMS(?=[A-Z])/, ''), isChoice = type => type === 'one' || type === 'many';
-// { profiles: { a profile: [its fields] }, types: { every field: its type }, lists: { a field that chooses from a list: the list, by its number }, intents: [the kinds that are intents] }, all by the handles they were born with
-function take({ profiles, types, lists = {}, intents = [] }) {
+// { profiles: { a profile: [its fields] }, types: { every field: its type }, lists: { a field that chooses from a list: the list, by its number }, intents: [the kinds that are intents], several: { a field that holds several things of one: the mark that stands between two of them (onebyone.js) } }, all by the handles they were born with
+function take({ profiles, types, lists = {}, intents = [], several = {} }) {
   const lacks = PROFILES.filter(p => !(profiles[p] || []).length); if (lacks.length) throw new Error('Mench lists no fields under @' + lacks.join(', @'));
   fieldOf.clear(); choiceOf.clear(); profileOf.clear(); byBirth.clear();
   for (const [handle, type] of Object.entries(types)) { const key = keyOf(handle), list = isChoice(type) ? Number(lists[handle]) || 0 : 0; if (list) fieldOf.set(key, { key, handle, type: 'text', list, many: type === 'many' }); else if (isChoice(type)) choiceOf.set(key, { key, handle, many: type === 'many', prefix: (NEW[key] || [key])[0], about: (NEW[key] || [])[1] || (() => '') }); else fieldOf.set(key, { key, handle, type }); }
-  for (const h of Object.keys(types)) byBirth.set(h.toLowerCase(), keyOf(h));
+  for (const h of Object.keys(types)) byBirth.set(h.toLowerCase(), keyOf(h)); for (const [h, by] of Object.entries(several)) { const f = fieldOf.get(keyBorn(h)); if (f) Object.assign(f, { several: true, by: String(by || '').trim(), names: SAYS_OF[f.key] || '' }); }
   for (const p of PROFILES) profileOf.set(p, { handle: p, fields: profiles[p].map(keyOf) });
   const means = new Set(intents.map(h => h.toLowerCase())); for (const [k, spec] of Object.entries(KINDS)) if (spec.either) spec.as = means.has(k.toLowerCase()) ? 'intent' : 'object';
 }
@@ -186,8 +191,10 @@ async function ask(q) {
   const args = [[...named.keys()], [...typed.keys()]];
   for (const r of await q(OF('mench.active_links', true) + ` ORDER BY ${UNDER('l')}`, args)) { const p = named.get(Number(r.at)); typeOf(r); (profiles[p] = profiles[p] || []).includes(r.born) || profiles[p].push(r.born); }
   for (const r of await q(OF('mench.interactions', false) + ' ORDER BY l.id', args)) typeOf(r);
-  const kinds = await born.idsOf(q, ['KeptAsIntents', ...Object.keys(KINDS)]), list = Number(kinds.keptasintents) || 0, those = new Set(list ? (await mench.links(q, { entity_in: list, entity_type: ID.INCLUDE, alone: true }, 'l.entity_out')).map(l => Number(l.entity_out)) : []);
-  return { profiles, types, lists, intents: Object.keys(KINDS).filter(k => those.has(Number(kinds[k.toLowerCase()]))) };
+  const kinds = await born.idsOf(q, ['KeptAsIntents', SEVERAL, ...Object.keys(KINDS)]), list = Number(kinds.keptasintents) || 0, holds = Number(kinds[SEVERAL.toLowerCase()]) || 0;
+  const several = Object.fromEntries((holds ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: holds, entity_type: ID.INCLUDE, alone: true }, `${born.BORN('u')} AS born, l.value`, UNDER('l')) : []).map(r => [r.born, r.value || '']));
+  const those = new Set(list ? (await mench.links(q, { entity_in: list, entity_type: ID.INCLUDE, alone: true }, 'l.entity_out')).map(l => Number(l.entity_out)) : []);
+  return { profiles, types, lists, several, intents: Object.keys(KINDS).filter(k => those.has(Number(kinds[k.toLowerCase()]))) };
 }
 /** the key of the field born with this handle, in any case */
 const keyBorn = born => byBirth.get(String(born || '').toLowerCase());
