@@ -4,13 +4,13 @@
 const assert = require('assert'), fs = require('fs'), path = require('path'), code = fs.readFileSync(path.join(__dirname, '3541686.page.voice.js'), 'utf8');
 let passed = 0; const test = async (name, run) => { try { await run(); passed++; } catch (e) { process.exitCode = 1; console.error('FAILED: ' + name + '\n', e); } }, tick = () => new Promise(r => setImmediate(r));
 // a browser with the little of it that is asked here
-function page({ has = ['en-US'], gets = [], agent = 'Chrome/158', language = 'en-CA', voices = [{ lang: 'en-US', localService: true, name: 'Ann' }, { lang: 'en-CA', localService: false, name: 'Cloud' }] } = {}) {
+function page({ has = ['en-US'], gets = [], brands = 3, language = 'en-CA', voices = [{ lang: 'en-US', localService: true, name: 'Ann' }, { lang: 'en-CA', localService: false, name: 'Cloud' }] } = {}) {
   const on = {}, kept = [], sent = [], said = [], recs = [], asked = [], msg = { textContent: '' }, button = { outerHTML: '', closest: s => s === '[data-voice]' }, box = { value: '', isConnected: true, dispatchEvent: e => kept.push(e.type + ' ' + box.value), form: { requestSubmit: () => { sent.push(box.value); box.value = ''; } } };
   class Speech { constructor() { recs.push(this); } start() { this.on = true; } abort() { this.on = false; } } Speech.prototype.processLocally = false;
   Speech.available = async o => { asked.push(o); return has.includes(o.langs[0]) ? 'available' : gets.includes(o.langs[0]) ? 'downloadable' : 'unavailable'; }; Speech.install = async o => { has.push(o.langs[0]); return true; };
   const words = text => ({ cloneNode: () => ({ querySelectorAll: () => [], textContent: text }), querySelector: () => null }), list = [], document = { hidden: false, addEventListener: (k, f) => { on[k] = f; }, querySelectorAll: () => list.map(m => ({ dataset: { mid: m.hashtag } })), querySelector: s => (/data-msg\]/.test(s) ? msg : s === '[data-voice]' ? button : ((m => m && words(m.says))(list.find(m => s.includes('"' + m.hashtag + '"'))) || null)) };
   const synth = { getVoices: () => voices, speak: u => said.push(u), cancel: () => { synth.off = true; } }, window = { SpeechRecognition: Speech, speechSynthesis: synth }, chatState = { key: 'Genie' };
-  const names = { window, document, navigator: { language, userAgent: agent }, speechSynthesis: synth, SpeechSynthesisUtterance: class { constructor(t) { this.text = t; } }, $: () => box, icon: k => k, esc: String, Tx: (h, t) => t, Hx: (h, t) => t, longest: () => 60, chatState, Event: class { constructor(type) { this.type = type; } } };
+  const names = { window, document, navigator: { language, userAgentData: { brands: Array(brands).fill({}) } }, speechSynthesis: synth, SpeechSynthesisUtterance: class { constructor(t) { this.text = t; } }, $: () => box, icon: k => k, esc: String, Tx: (h, t) => t, Hx: (h, t) => t, longest: () => 60, chatState, Event: class { constructor(type) { this.type = type; } } };
   const made = new Function(...Object.keys(names), code + '; return { voiceBtn, voiceDrawn, voiceLangs, voiceWords, voice };')(...Object.values(names));
   return { ...made, kept, sent, said, recs, asked, msg, box, chatState, document, press: () => on.click({ target: button }), hide: () => { document.hidden = true; on.visibilitychange(); }, words, button, draw: (items, key = 'Genie') => { items = items.map(m => ({ type: 'msg', ...m })); list.splice(0, 99, ...items); made.voiceDrawn(key, [...items, { type: 'act' }]); } };
 }
@@ -31,7 +31,7 @@ const hears = (rec, ...parts) => rec.onresult({ results: parts.map(t => [{ trans
     const no = page({ language: 'fa-IR' }); await no.press(); await tick(); assert.deepStrictEqual([no.recs.length, no.voice.on], [0, '']); assert.match(no.msg.textContent, /does not understand your language/);
   });
   await test('the button stands only where the browser can do it by itself, and never where asking closes the page', () => {
-    assert.match(page().voiceBtn(), /data-voice aria-pressed="false"/); assert.strictEqual(page({ agent: 'Chrome/150 Electron/42.1' }).voiceBtn(), '');
+    assert.match(page().voiceBtn(), /data-voice aria-pressed="false"/); assert.strictEqual(page({ brands: 2 }).voiceBtn(), '');
   });
   await test('no voice of this computer reads the answer: it is not sent to one elsewhere, and it listens again', async () => {
     const p = page({ voices: [{ lang: 'en-US', localService: false }] }); await p.press(); await tick(); hears(p.recs[0], 'hi'); p.recs[0].onend(); p.draw([{ hashtag: 'A', says: 'Hello.' }]); assert.deepStrictEqual([p.said.length, p.recs.length], [0, 2]);
