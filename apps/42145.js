@@ -123,10 +123,10 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
           EXISTS (SELECT 1 FROM mench.active_links s JOIN mench.active_links g ON g.entity_in = $3 AND g.entity_out = s.entity_in AND ${LIVE('g')} WHERE s.entity_out = x.id AND s.entity_type = ANY($2) AND ${LIVE('s')}) AS power,
           ARRAY(SELECT a.id FROM mench.active_links a WHERE a.entity_in = x.id AND a.entity_out = $4 AND a.entity_type = ANY($2) AND ${LIVE('a')}) AS links
         FROM (SELECT o.*, row_number() OVER (PARTITION BY o.entity_in ORDER BY ${listOrder.UNDER('o')}) AS place FROM mench.active_links o WHERE o.entity_in = ANY($1::bigint[]) AND o.entity_type = ANY($2) AND ${LIVE('o')}) o
-        JOIN mench.active_entities x ON x.id = o.entity_out WHERE o.place <= ${MAY.options} OR EXISTS (SELECT 1 FROM mench.active_links a WHERE a.entity_in = o.entity_out AND a.entity_out = $4 AND a.entity_type = ANY($2) AND ${LIVE('a')}) ORDER BY o.entity_in, o.place`, [choices, PLACED, SUPERPOWERS, id]);
+        JOIN mench.active_entities x ON x.id = o.entity_out WHERE o.place <= ${MAY.options} OR EXISTS (SELECT 1 FROM mench.active_links a WHERE a.entity_in = o.entity_out AND a.entity_out = $4 AND a.entity_type = ANY($2) AND ${LIVE('a')}) ORDER BY o.entity_in, o.place`, [choices, PLACED, SUPERPOWERS, id]), holds = await entities.usual(q);
       for (const f of ready) if (f.kind === 'choice') { const had = new Set();
         f.options = opts.filter(o => N(o.field) === (f.from || f.id) && (!o.power || mayAll(me)) && !had.has(N(o.id)) && had.add(N(o.id)))
-          .map(o => ({ id: N(o.id), handle: o.handle, name: o.name || o.handle, cover: o.cover, about: first(o.bio), on: o.links.length > 0, links: o.links.map(String) })); }
+          .map(o => ({ id: N(o.id), handle: o.handle, name: o.name || o.handle, cover: o.cover, about: first(o.bio), on: o.links.length > 0, ...(holds.has(N(o.id)) ? { usual: true } : {}), links: o.links.map(String) })); }
     }
     // what the others hold: the value on each link that places this entity under the field
     const held = await mench.links(run, { entity_out: id, entity_in: ready.filter(f => f.kind !== 'choice' && f.kind !== 'menu').map(f => f.id), entity_type: PLACED, alone: true }, 'l.id, l.entity_in AS field, l.value, l.entity_creator AS creator', 'l.id');
@@ -175,7 +175,7 @@ module.exports = ({ q, pub, under, contact = [], kept = [], reveal = async () =>
   // what the page is sent: the profile without the ids of its links to options (those are the server's to find again)
   const shown = p => ({ count: p.count, kept: p.kept || undefined, profiles: p.profiles.map(x => ({ id: x.id, handle: x.handle, name: x.name, cover: x.cover, about: x.about, via: x.via, here: x.here || undefined, universal: x.universal,
     fields: x.fields.map(f => ({ id: f.id, handle: f.handle, name: f.name, cover: f.cover, about: f.about, type: f.type, kind: f.kind, multi: f.multi || undefined, input: f.input, hint: f.hint, required: f.required || undefined,
-      locked: f.locked || undefined, on: f.on || undefined, values: f.values, options: f.options.map(o => ({ id: o.id, handle: o.handle, name: o.name, cover: o.cover, about: o.about, on: o.on || undefined })), holds: f.holds })) })) });
+      locked: f.locked || undefined, on: f.on || undefined, values: f.values, options: f.options.map(o => ({ id: o.id, handle: o.handle, name: o.name, cover: o.cover, about: o.about, on: o.on || undefined, usual: o.usual })), holds: f.holds })) })) });
 
   // Whether a value fits its data type: said in words when it does not.
   function fits(type, value, name) {

@@ -3,7 +3,7 @@
   "airouting": [["routebalanced"], ["routelowestcost"], ["routebestquality"], ["routemypicks"]],
   "aifallback": [["fallbackon"], ["fallbackoff"]],
   "airesponsedelay": [["delayinstant", "0"], ["delay5seconds", "5"], ["delay10seconds", "10"], ["delay30seconds", "30"]],
-  "aianswerlength": [["answerlengthshort"], ["answerlengthstandard"], ["answerlengthlong"]],
+  "aianswerlength": [["answerlengthshort"], ["answerlengthstandard", "", true], ["answerlengthlong"]],
   "aireasoningeffort": [["effortofthemodel"], ["effortlow"], ["effortmedium"], ["efforthigh"]],
   "aianswertimeout": [["timeoutusual"], ["timeout2minutes", "120"], ["timeout1minute", "60"], ["timeout30seconds", "30"]],
   "airetry": [["retryoff"], ["retryonce"]],
@@ -11,10 +11,17 @@
   "aimedia": [["mediaall"], ["mediapictures"], ["medianone"]],
   "aiansweremail": [["answeremailoff"], ["answeremailon"]],
   "aiconnectionsline": [["connectionslineon"], ["connectionslineoff"]],
-  "contextdepth": [["contextsources", "8000"], ["contextnotes", "24000, default"], ["contextall", "100000"]],
+  "contextdepth": [["contextsources", "8000"], ["contextnotes", "24000", true], ["contextall", "100000"]],
   "aifollowups": [["followupson"], ["followupsoff"]],
   "aibudgetanswer": null,
   "aimaxmodels": null
+ },
+ "own": {
+  "aibudgetspent": [["budgetstop", "", true], ["budgetcheapest"]],
+  "aishowcost": [["costshown", "", true], ["costhidden"]],
+  "aikeepswhatitreads": [["keepwhataireads", "", true], ["keepnothingaireads"]],
+  "aiaskedby": [["askedbyall", "", true], ["askedbysiteandloops"], ["askedbysiteonly"]],
+  "aibatchforloops": [["batchwhenreferenced", "", true], ["batchforloops"]]
  },
  "less": ["aiactions", "aimedia", "aifollowups", "contextdepth", "aibudgetanswer", "aimaxmodels"]
 }

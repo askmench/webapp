@@ -9,25 +9,20 @@ const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { con
 
 // A Mench that holds the list as the code asks for it, and a database that knows two time zones
 const born = { idOf: async () => 7 };
-const rows = [['RangeToday', 'Today', 'today'], ['RangeYesterday', 'Yesterday', 'yesterday'], ['RangeLast7Days', 'Last 7 days', 'last 7'], ['RangeLast30Days', 'Last 30 days', 'last 30, default'], ['RangeAllTime', 'All time', 'all'], ['RangeCustom', 'Custom range', 'custom']]
-  .map(([handle, name, value]) => ({ handle, name, cover: 'far fa-calendar', about: '', value }));
+const rows = [['RangeToday', 'Today', 'today'], ['RangeYesterday', 'Yesterday', 'yesterday'], ['RangeLast7Days', 'Last 7 days', 'last 7'], ['RangeLast30Days', 'Last 30 days', 'last 30'], ['RangeAllTime', 'All time', 'all'], ['RangeCustom', 'Custom range', 'custom']]
+  .map(([handle, name, value], i) => ({ id: 20 + i, handle, name, cover: 'far fa-calendar', about: '', value }));
 const asked = [];
 const q = async (sql, params) => { asked.push(sql);
   if (/pg_timezone_names/.test(sql)) return ['UTC', 'America/Vancouver'].includes(params[0]) ? [{}] : [];
-  if (/FROM mench\.active_links/.test(sql)) return rows;
+  if (/AS born, c\.id/.test(sql)) return [{ born: 'wherenothingwaschosen', id: 90, live: true }];
+  if (/FROM mench\.active_links/.test(sql)) return params[0] === 90 ? [{ entity_out: 23 }] : rows;      // (what holds where nothing was chosen: the last 30 days)
   return [{ today: new Date('2026-12-09T08:00:00Z'), yesterday: new Date('2026-12-08T08:00:00Z'), back: new Date('2026-11-10T08:00:00Z'), cfrom: params[2] ? new Date(params[2] + 'T08:00:00Z') : null,
     cto: params[3] ? new Date(new Date(params[3] + 'T08:00:00Z').getTime() + 86400000) : null, d_today: '2026-12-09', d_yesterday: '2026-12-08', d_back: '2026-11-10', days: params[1] }];
 };
 
 (async () => {
-  await test('what a link says: today, yesterday, a number of days, everything, two dates, and where a page opens', async () => {
-    assert.deepStrictEqual(ranges.says('today'), { kind: 'today', days: 0, first: false });
-    assert.deepStrictEqual(ranges.says('yesterday'), { kind: 'yesterday', days: 0, first: false });
-    assert.deepStrictEqual(ranges.says('last 7'), { kind: 'last', days: 7, first: false });
-    assert.deepStrictEqual(ranges.says('last 30, default'), { kind: 'last', days: 30, first: true });
-    assert.deepStrictEqual(ranges.says(' Default ,  LAST 90 '), { kind: 'last', days: 90, first: true });
-    assert.deepStrictEqual(ranges.says('all'), { kind: 'all', days: 0, first: false });
-    assert.deepStrictEqual(ranges.says('custom'), { kind: 'custom', days: 0, first: false });
+  await test('what a link says: today, yesterday, a number of days, everything, two dates', async () => {
+    for (const [v, kind, days] of [['today', 'today', 0], ['yesterday', 'yesterday', 0], ['last 7', 'last', 7], [' LAST 90 ', 'last', 90], ['all', 'all', 0], ['custom', 'custom', 0]]) assert.deepStrictEqual(ranges.says(v), { kind, days });
   });
 
   await test('a link that says none of these is not a choice', async () => {
@@ -36,7 +31,7 @@ const q = async (sql, params) => { asked.push(sql);
 
   await test('asked for nothing, a page opens on the choice Mench marks: the last 30 days, today included', async () => {
     const r = await ranges.resolve(q, born, { tz: 'America/Vancouver' });
-    assert.ok(r.ok && r.options.length === 6);
+    assert.ok(r.ok && r.options.length === 6); assert.deepStrictEqual(r.options.filter(o => o.first).map(o => o.handle), ['RangeLast30Days'], 'which stands on the list of what holds where nothing was chosen');
     assert.deepStrictEqual([r.range.handle, r.range.kind, r.range.since, r.range.until, r.range.to, r.range.tz], ['RangeLast30Days', 'last', '2026-11-10', '2026-12-09', null, 'America/Vancouver']);
     assert.strictEqual(asked.filter(s => /make_interval/.test(s)).length, 1);
   });

@@ -33,8 +33,9 @@ test('every key the page asks a menu of names for is a key of that menu, and a m
 });
 
 // a stand-in for Mench: the entities it holds by the handle each was born with, and what the one read of the trees answers
-const world = ({ ids, rows = [], held = [] }) => { const asked = [], w = {};
-  const q = async (sql, args) => { asked.push(sql); if (/WITH RECURSIVE/.test(sql)) w.args = args; return /WITH RECURSIVE/.test(sql) ? rows : /FROM mench\.active_entities WHERE id = ANY/.test(sql) ? held.filter(r => args[0].includes(r.id)) : []; };
+// `holds`: the choices that hold where nothing was chosen (entities.js, usual)
+const world = ({ ids, rows = [], held = [], holds = [] }) => { const asked = [], w = {};
+  const q = async (sql, args) => { asked.push(sql); if (/WITH RECURSIVE/.test(sql)) w.args = args; return /AS born, c\.id/.test(sql) ? (args[0].includes('@wherenothingwaschosen') ? [{ born: 'wherenothingwaschosen', id: 90, live: true }] : []) : /FROM mench\.active_links/.test(sql) && args && args[0] === 90 ? holds.map(id => ({ entity_out: id })) : /WITH RECURSIVE/.test(sql) ? rows : /FROM mench\.active_entities WHERE id = ANY/.test(sql) ? held.filter(r => args[0].includes(r.id)) : []; };
   return { q, asked, get args() { return w.args; }, opt: { idsOf: async (run, handles) => Object.fromEntries(handles.filter(h => ids[h]).map(h => [h, ids[h]])), include: 4230, order: a => a + '.num' } }; };
 const R = (id, depth, pos, path, above, handle, name) => ({ id, depth, pos, path, above, handle, name, cover: 'far fa-star', about: 'About ' + name });
 
@@ -67,7 +68,7 @@ test('Mench\'s answer says each choice\'s key, whatever it is called today and w
 test('a choice that stands for a number goes by the number of its link, and one more is offered as soon as it stands there', async () => {
   const ids = { messagessnooze: 40, messagessnoozecustom: 41, calendarsettings: 50, calendardaystartsat: 51 }, V = (r, value) => ({ ...r, value });
   const l = world({ ids, rows: [R(40, 0, 0, '40', '', 'MessagesSnooze', 'Snooze'), V(R(61, 1, 1, '40.1', '40', 'OneHour', '1 hour'), '1'), V(R(62, 1, 2, '40.2', '40', 'AWeek', 'A week'), '168'), R(41, 1, 3, '40.3', '40', 'MessagesSnoozeCustom', 'Pick a time'), R(63, 1, 4, '40.4', '40', 'Later', 'Later'),
-    R(50, 0, 0, '50', '', 'CalendarSettings', 'Settings'), R(51, 1, 1, '50.1', '50', 'CalendarDayStartsAt', 'Day starts at'), V(R(71, 2, 1, '50.1.1', '50.1', 'Six', '6 am'), '6'), V(R(72, 2, 2, '50.1.2', '50.1', 'Seven', '7 am'), '7, default')] });
+    R(50, 0, 0, '50', '', 'CalendarSettings', 'Settings'), R(51, 1, 1, '50.1', '50', 'CalendarDayStartsAt', 'Day starts at'), V(R(71, 2, 1, '50.1.1', '50.1', 'Six', '6 am'), '6'), V(R(72, 2, 2, '50.1.2', '50.1', 'Seven', '7 am'), '7')], holds: [72] });
   const t = await menus.tree(l.q, l.opt), sent = menus.wire(t);
   assert.deepStrictEqual(t.messagessnooze.kids.map(e => e.key), ['1', '168', 'at', undefined], 'one with neither a number nor a key of the code means nothing to the page');
   assert.deepStrictEqual(sent.messagessnooze.s.map(e => e[0]), ['1', '168', 'at']);

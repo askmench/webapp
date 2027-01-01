@@ -31,9 +31,9 @@ const world = rows => { const ids = new Map([['numbersthatdecide', 1], ['memberl
   await test('several numbers in one value are a list, and a choice stands for the number of its link', async () => {
     const several = numbers({ sizes: 'RatingsAveragedAtATime', twice: ['RatingsAveragedAtATime', 2] }); assert.deepStrictEqual([several.sizes, several.twice], [[10, 100, 1000], [20, 200, 2000]]);
     const delays = numbers.choices('AIResponseDelay'); assert.deepStrictEqual([delays().map(x => x.n), delays.of('Delay10Seconds'), delays.of('Delay15Seconds')], [[0, 5, 10, 30], 10, undefined]);
-    const made = { id: 9 }, rows = [['Delay15Seconds', '15'], ['Delay5Seconds', '5, default'], ['DelayInstant', ''], ['AMinute', 'a minute']];
+    const made = { id: 9 }, rows = [['Delay15Seconds', '15'], ['Delay5Seconds', '5'], ['DelayInstant', ''], ['AMinute', 'a minute']];
     const q = async sql => /AS born, c\.id/.test(sql) ? [{ born: '@airesponsedelay'.slice(1), id: made.id, live: true }] : /l\.entity_in = ANY\(\$1::bigint\[\]\) AND l\.entity_type/.test(sql) ? rows.map(([born, value], i) => ({ list: 9, id: 20 + i, born: born.toLowerCase(), value })) : [];
-    const r = await numbers.ask(q); assert.deepStrictEqual(r.of.get('airesponsedelay'), [{ id: 20, born: 'delay15seconds', n: 15 }, { id: 21, born: 'delay5seconds', n: 5, first: true }], 'one added there is one more, and one with no number is none');
+    const r = await numbers.ask(q); assert.deepStrictEqual(r.of.get('airesponsedelay'), [{ id: 20, born: 'delay15seconds', n: 15 }, { id: 21, born: 'delay5seconds', n: 5 }], 'one added there is one more, and one with no number is none');
   });
   await test('every number the code asks for is one a test knows, and nothing else is', () => {
     const said = new Set(measures()); for (const f of files) for (const m of fs.readFileSync(f, 'utf8').matchAll(/require\('\.\.?\/numbers'\)\(\{([\s\S]*?)\}\)/g)) for (const h of m[1].matchAll(/'([A-Za-z0-9]+)'/g)) said.add(h[1]);

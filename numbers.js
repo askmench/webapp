@@ -15,7 +15,7 @@
    A choice may stand for a number too: "30 Seconds" under @AIResponseDelay, "Every Day" under @PMSUpdateSchedule. It is the value of the link that places the
    choice in its list, so whoever places another there with its number offers one more:
 
-     const DELAYS = require('./numbers').choices('AIResponseDelay');      DELAYS()        [{ id, born, n, first }], in Mench's order; `first`: it holds where nothing was chosen ("7, default")
+     const DELAYS = require('./numbers').choices('AIResponseDelay');      DELAYS()        [{ id, born, n }], in Mench's order
                                                                           DELAYS.of(born) the number of the one born with that handle
 
    A new one is laid in tray.js, with its number, and stands from the first start. One that is taken off its list, or no longer written as a number, goes on as
@@ -28,7 +28,7 @@ const born = require('./born'), { made } = require('./memory'), { INCLUDE } = re
 const LIST = 'NumbersThatDecide', N = Number, low = (/** @type {string} */ h) => String(h).toLowerCase();
 /** @type {Map<string, string>} */ const asked = new Map();        // every number the code asks for, by the handle it was born with
 /** @type {Map<string, string>} */ const lists = new Map();        // every list of choices it asks for that stand for a number
-/** @typedef {{ id: number, born: string, n: number, first?: boolean }} Choice */
+/** @typedef {{ id: number, born: string, n: number }} Choice */
 /** @typedef {{ now: Map<string, number | number[]>, of: Map<string, Choice[]>, lost: string[], missing: string[] }} Read */
 /** @type {Read} */ let read = { now: new Map(), of: new Map(), lost: [], missing: [] };
 
@@ -36,9 +36,9 @@ const LIST = 'NumbersThatDecide', N = Number, low = (/** @type {string} */ h) =>
 const numberOf = (/** @type {any} */ v) => { let t = String(v ?? '').trim(); if (/^\d{1,3}(,\d{3})+(\.\d{1,9})?$/.test(t)) t = t.replace(/,/g, ''); return /^\d{1,15}(\.\d{1,9})?$/.test(t) ? N(t) : null; };
 // ...or several of them, with a comma and a space between
 const severalOf = (/** @type {any} */ v) => { const all = String(v ?? '').split(/,\s+/).map(numberOf); return all.length > 1 && all.every(n => n !== null) ? /** @type {number[]} */ (all) : null; };
-const readOf = (/** @type {any} */ v) => numberOf(v) ?? severalOf(v), FIRST = /,\s*default$/i;
-/** what the link of a choice says, and whether that choice holds where nothing was chosen: "7, default" @param {any} value */
-const marked = value => { const v = String(value ?? '').trim(); return { said: v.replace(FIRST, ''), first: FIRST.test(v) }; };
+const readOf = (/** @type {any} */ v) => numberOf(v) ?? severalOf(v);
+/** what the link of a choice says, without the word that told once which choice holds where nothing was chosen: that is a link of its own now (entities.js, usual) @param {any} value */
+const bare = value => String(value ?? '').trim().replace(/,\s*default$/i, '');
 // what they were on the day each was written: for a test, and for a copy made to develop on that is older than a number. A list of choices is { a choice: its number }
 const was = () => Object.entries(/** @type {Record<string, any>} */ (require('./numbers.test.json'))), held = () => new Map(was().filter(([, n]) => typeof n !== 'object' || Array.isArray(n)).map(([h, n]) => [low(h), n]));
 const heldOf = /** @returns {Map<string, Choice[]>} */ () => new Map(was().filter(([, n]) => typeof n === 'object' && !Array.isArray(n)).map(([h, of]) => [low(h), Object.entries(of).map(([b, n], i) => ({ id: -1 - i, born: low(b), n: N(n) }))]));
@@ -66,8 +66,8 @@ async function ask(q) {
   const at = await born.idsOf(q, [LIST, ...lists.values()]), list = at[low(LIST)] || 0, now = new Map(), lost = [], missing = [], listAt = new Map([...lists.keys()].filter(h => at[h]).map(h => [N(at[h]), h]));
   /** @type {Map<string, Choice[]>} */ const of = new Map([...lists.keys()].map(h => [h, []]));
   for (const r of listAt.size ? await mench.links(q, { with: { u: 'entity_out' }, entity_in: [...listAt.keys()], entity_type: INCLUDE, alone: true }, `l.entity_in AS list, l.entity_out AS id, ${born.BORN('u')} AS born, l.value`, UNDER('l')) : []) {
-    const { said, first } = marked(r.value), n = numberOf(said), on = of.get(listAt.get(N(r.list)) || '') || [];
-    if (n !== null && !on.some(x => x.id === N(r.id))) on.push({ id: N(r.id), born: low(r.born), n, ...(first ? { first } : {}) });
+    const n = numberOf(r.value), on = of.get(listAt.get(N(r.list)) || '') || [];
+    if (n !== null && !on.some(x => x.id === N(r.id))) on.push({ id: N(r.id), born: low(r.born), n });
   }
   // (a list none of whose choices has a number goes on as it last was; on a copy to develop on that is older than them, as the test has it)
   for (const [h, on] of of) if (!on.length) {
@@ -94,4 +94,4 @@ const state = () => ({ asked: asked.size + lists.size, held: asked.size + lists.
 
 if (/\.test\.js$/.test(process.argv[1] || '')) read = { now: held(), of: heldOf(), lost: [], missing: [] };
 const live = (/** @type {any} */ onto, /** @type {any} */ what) => Object.defineProperties(onto, Object.getOwnPropertyDescriptors(what));
-module.exports = Object.assign(numbers, { LIST, live, choices, marked, of, look, ask, state, numberOf, asked, use: (/** @type {any} */ r) => { const had = read; read = { of: had.of, ...r }; return had; } });
+module.exports = Object.assign(numbers, { LIST, live, choices, bare, of, look, ask, state, numberOf, asked, use: (/** @type {any} */ r) => { const had = read; read = { of: had.of, ...r }; return had; } });

@@ -13,13 +13,13 @@
              Mench leaves the menu, and what is still in that state keeps its name
      tips    the page says what each choice says of itself, so it is sent the page
      values  a choice the code has no key for goes by the value of the link that places it: "3 hours" by 3, "Mondays" by 1. So another one, placed there
-             on Mench with a number, is offered with no change to the code. ", default" after it: the one that holds where nothing was chosen
+             on Mench with a number, is offered with no change to the code
      all     its choices are whichever entities stand there, each by its number: the code knows none of them (the companies that keep a domain's DNS, the emoji offered first), or only some, by the keys it names
              (the columns of Reviews, where what guests rate stands too)
      server  it is no menu of a page but a rule the server keeps (apps/7766231.js): the page is not sent it
    An app's own menus are in apps/<its id>.menus.js; what stands here belongs to several apps, or to none. */
 const mench = require('../interactions');
-const fs = require('fs'), path = require('path'), { UNDER } = require('../listorder'), { marked } = require('../numbers');
+const fs = require('fs'), path = require('path'), { UNDER } = require('../listorder'), { usual } = require('../entities'), { bare } = require('../numbers');
 const low = h => String(h).toLowerCase(), N = Number;
 const MENUS = Object.assign({
   EmojiGroups: { _: 'names', 'Smileys & Emotion': 'EmojiGroupsSmileysEmotion', 'People & Body': 'EmojiGroupsPeopleBody', 'Animals & Nature': 'EmojiGroupsAnimalsNature',
@@ -80,7 +80,7 @@ for (const h of STOPS) NAMED.add(low(h));
 const ROOTS = [...Object.keys(BARS), ...Object.keys(MENUS)], flags = menu => String((MENUS[menu] || {})._ || '').split(' ');
 
 /* The menus as Mench holds them now: { the menu's handle as it was born, in lower case: node }.
-     node = { k, key, id, handle, name, cover, about, kids }, `first` on the choice that holds where nothing was chosen, and `off` where the menu is one of names: its choices that are
+     node = { k, key, id, handle, name, cover, about, kids }, `first` on the choice that holds where nothing was chosen (entities.js, usual), and `off` where the menu is one of names: its choices that are
      not in it now
    `k` is the handle the entity was born with where the code knows it, whatever it is called today, and '' for one somebody
    placed there on Mench. One question for all of them, and one more for the choices taken out.
@@ -90,7 +90,7 @@ const ROOTS = [...Object.keys(BARS), ...Object.keys(MENUS)], flags = menu => Str
      apps      the apps whose page is said on Mench (apps/7938657.js), by the number of their entity: one of them among the tabs of an app has the handle it was born with for a key
      tabs      the apps this code draws, in the same way: one placed in the row of tabs of another app is one of its tabs */
 async function tree(q, { idsOf, include, apps = new Map(), tabs = new Map() }) {
-  const ids = await idsOf(q, [...NAMED]), keyOf = new Map(Object.entries(ids).map(([h, id]) => [N(id), h])), idOf = h => N(ids[low(h)]) || 0, some = list => [...list].map(idOf).filter(Boolean);
+  const ids = await idsOf(q, [...NAMED]), keyOf = new Map(Object.entries(ids).map(([h, id]) => [N(id), h])), idOf = h => N(ids[low(h)]) || 0, some = list => [...list].map(idOf).filter(Boolean), holds = await usual(q);
   const roots = some(ROOTS), stops = [...new Set([...some(STOPS), ...some([...NAMED].filter(h => !OWN.has(h)))])], at = new Map(), out = {};
   // what stands under a menu or an entry of its own is read level by level. An entity Mench held already and a menu holds
   // is a choice, and what stands under it is no part of the menu; what stands under one placed since is read one level further
@@ -103,7 +103,7 @@ async function tree(q, { idsOf, include, apps = new Map(), tabs = new Map() }) {
        WHERE t.depth < ${DEPTH} AND (t.own OR (t.upown AND NOT (t.id = ANY($3::bigint[])))))
     SELECT t.id, t.depth, t.pos, t.path, t.above, t.value, u.handle, u.name, u.cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about
       FROM t JOIN mench.active_entities u ON u.id = t.id ORDER BY t.depth, t.above, t.pos`, [roots, include, stops, some(OWN)]) : [];
-  const node = (r, up) => { const k = keyOf.get(N(r.id)) || '', typed = k && up && KEYS[up.k] ? KEYS[up.k][k] : undefined, { said, first } = marked(r.value), key = typed !== undefined ? typed : said && up && VALUED.has(up.k) ? said : up && ALL.has(up.k) ? String(r.id) : up ? apps.get(N(r.id)) || (TAKES.has(up.k) ? tabs.get(N(r.id)) : undefined) : undefined; return { k, ...(key === undefined ? {} : { key }), ...(first ? { first } : {}), id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover || '', about: r.about || '', kids: [] }; };
+  const node = (r, up) => { const k = keyOf.get(N(r.id)) || '', typed = k && up && KEYS[up.k] ? KEYS[up.k][k] : undefined, said = bare(r.value), first = holds.has(N(r.id)), key = typed !== undefined ? typed : said && up && VALUED.has(up.k) ? said : up && ALL.has(up.k) ? String(r.id) : up ? apps.get(N(r.id)) || (TAKES.has(up.k) ? tabs.get(N(r.id)) : undefined) : undefined; return { k, ...(key === undefined ? {} : { key }), ...(first ? { first } : {}), id: N(r.id), handle: r.handle, name: r.name || r.handle, cover: r.cover || '', about: r.about || '', kids: [] }; };
   for (const r of rows) { const up = at.get(r.above), n = node(r, up); at.set(r.path, n); if (up) up.kids.push(n); else out[n.k] = n; }
   const gone = [];
   for (const m of ROOTS) { const n = out[low(m)]; if (!n || !flags(m).includes('names')) continue; n.off = []; for (const h of Object.keys(KEYS[low(m)])) if (idOf(h) && !n.kids.some(x => x.k === h)) gone.push([n, idOf(h)]); }

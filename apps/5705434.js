@@ -61,7 +61,7 @@
 const mench = require('../interactions');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
 const skill = require('../skills').reads({ KeepTheAnswerShort: {}, GiveTheAnswerRoom: {} });      // what a model is told, as Mench has it
-const numbers = require('../numbers'), { made: kept } = require('../memory'), { tree, lists } = require('../entities'), { INCLUDE, DATA_SINGLE } = require('../ids');
+const numbers = require('../numbers'), { made: kept } = require('../memory'), { tree, lists, usual: usuals } = require('../entities'), { INCLUDE, DATA_SINGLE } = require('../ids');
 
 
 // The limits on one AI app and on one model. A member may set one for any app or model, so neither is a field of the profile:
@@ -225,30 +225,33 @@ const quietWrong = (value, name) => { const zone = (/\s([A-Za-z][A-Za-z0-9_+\-/]
    is a choice, and what stands under it are its choices in their order. Any other is an amount: what stands under it are the members who set one.
      TWINS      two commands older than the setting they are: Deep Thinking is High, Quick Answer is Low */
 const LISTS = { one: 'WhatOneIntentMaySet', less: 'WhatAgentsMayOnlyLower' }, TWINS = { deepthinking: 'efforthigh', quickanswer: 'effortlow' };
-/** @typedef {{ id?: number, born: string, value?: string }} Said */
-/* { of: a choice, by the handle it was born with → { field, born, allows, usual }, amounts, less: the settings an agent may only lower }. `allows`: how much a choice allows beside the others of
+/** @typedef {{ id?: number, born: string, value?: string, usual?: boolean }} Said */
+/* { of: a choice, by the handle it was born with → { field, born, allows, usual }, amounts, less: the settings an agent may only lower, holds: every choice of a setting of one choice, those
+   that only a member may set too (`own`), → { field, usual } }. `allows`: how much a choice allows beside the others of
    its setting: its number where the choices of it have one (how many characters a context may hold), else each less than the one before it. `usual`: the one that holds where
-   nothing was chosen, which its value says ("24000, default"), else the first. `ids`: the settings and their choices, which say how an intent is answered and are no context of it (apps/7723776.context.js) */
-const made = (/** @type {(Said & { kids?: Said[] })[]} */ one, /** @type {Said[]} */ less) => {
-  const of = new Map(), amounts = [], ids = new Set(one.flatMap(f => [f, ...(f.kids || [])]).map(x => Number(x.id)).filter(Boolean));
-  for (const f of one) { if (!f.kids) { amounts.push(f.born); continue; } const kids = f.kids.map(k => ({ born: k.born, ...numbers.marked(k.value) })), usual = (kids.find(k => k.first) || kids[0] || {}).born;
-    kids.forEach((k, at) => of.set(k.born, { field: f.born, born: k.born, allows: numbers.numberOf(k.said) ?? -at, usual: k.born === usual })); }
+   nothing was chosen (entities.js, usual), else the first. `ids`: the settings and their choices, which say how an intent is answered and are no context of it (apps/7723776.context.js) */
+const made = (/** @type {(Said & { kids?: Said[] })[]} */ one, /** @type {Said[]} */ less, /** @type {(Said & { kids?: Said[] })[]} */ own = []) => {
+  const of = new Map(), holds = new Map(), usualOf = f => (f.kids.find(k => k.usual) || f.kids[0] || {}).born, amounts = [], ids = new Set(one.flatMap(f => [f, ...(f.kids || [])]).map(x => Number(x.id)).filter(Boolean));
+  for (const f of one) { if (!f.kids) { amounts.push(f.born); continue; } const usual = usualOf(f);
+    f.kids.forEach((k, at) => of.set(k.born, { field: f.born, born: k.born, allows: numbers.numberOf(numbers.bare(k.value)) ?? -at, usual: k.born === usual })); }
   for (const [twin, h] of Object.entries(TWINS)) if (of.has(h)) of.set(twin, of.get(h));
-  return { of, amounts, less: new Set(less.map(f => f.born)), ids };
+  for (const f of [...own, ...one]) for (const k of f.kids || []) holds.set(k.born, { field: f.born, usual: k.born === usualOf(f) });
+  return { of, amounts, less: new Set(less.map(f => f.born)), ids, holds };
 };
 let MAY = made([], []);
-/** Read both lists, or take them as they are kept: asked of the database again only once an interaction changed one of them. @param {Mench.Query} q */
+/** Read both lists and the settings of a member (@AIHarness), or take them as they are kept: asked of the database again only once an interaction changed one of them. @param {Mench.Query} q */
 const look = async q => { MAY = await kept('what one intent may set', async () => {
-  const [one, less] = (await Promise.all([tree(q, LISTS.one), tree(q, LISTS.less)])).map(l => /** @type {(Said & { id: number })[]} */ (l ? l.kids : []));
-  const single = one.length ? (await mench.links(q, { entity_in: DATA_SINGLE, entity_type: INCLUDE, entity_out: one.map(f => f.id), alone: true }, 'l.entity_out AS id')).map(r => Number(r.id)) : [], choices = await lists(q, single);
-  return made(one.map(f => ({ ...f, kids: choices.get(f.id) })), less); }); return MAY; };
-if (/\.test\.js$/.test(process.argv[1] || '')) { const t = require('./5705434.test.json'), of = (/** @type {any[]} */ l) => l.map(([born, value = '']) => ({ born, value })); MAY = made(Object.entries(t.one).map(([born, l]) => ({ born, kids: l ? of(/** @type {any} */ (l)) : undefined })), of(t.less.map((/** @type {string} */ h) => [h]))); }
+  const [one, less, own] = (await Promise.all([tree(q, LISTS.one), tree(q, LISTS.less), tree(q, BORN.profile)])).map(l => /** @type {(Said & { id: number })[]} */ (l ? l.kids : [])), all = [...new Set([...one, ...own].map(f => f.id))];
+  const single = all.length ? (await mench.links(q, { entity_in: DATA_SINGLE, entity_type: INCLUDE, entity_out: all, alone: true }, 'l.entity_out AS id')).map(r => Number(r.id)) : [], choices = await lists(q, single), holds = await usuals(q);
+  const whole = (/** @type {Said & { id: number }} */ f) => { const kids = choices.get(f.id); return { ...f, kids: kids && kids.map(k => ({ ...k, usual: holds.has(k.id) })) }; };
+  return made(one.map(whole), less, own.map(whole)); }); return MAY; };
+if (/\.test\.js$/.test(process.argv[1] || '')) { const t = require('./5705434.test.json'), of = (/** @type {any[]} */ l) => l.map(([born, value = '', usual = false]) => ({ born, value, usual })); const fields = (/** @type {Record<string, any>} */ x) => Object.entries(x).map(([born, l]) => ({ born, kids: l ? of(l) : undefined })); MAY = made(fields(t.one), of(t.less.map((/** @type {string} */ h) => [h])), fields(t.own)); }
 // (a delay, a wait and an alert each stand for the number of their link: DELAYS, WAITS and SHARES, numbers.js)
 const { choices } = numbers, DELAYS = choices('AIResponseDelay'), WAITS = choices('AIAnswerTimeout'), SHARES = choices('AISpendAlerts');
 // everything read of a member, by the handle it was born with: what the settings below ask for, and whatever an intent may say
 const ASKED = ['lowest', 'best', 'picks', 'fallbackOff', 'day', 'week', 'month', 'cheapest', 'answerCap', 'loopEvery', 'lengthShort', 'lengthLong', 'effortLow', 'effortMedium', 'effortHigh', 'retryOnce', 'followUpsOff', 'askedBySite', 'askedByLoops', 'maxModels', 'quiet',
   'actionsOff', 'actionsRead', 'mediaNone', 'mediaPictures', 'batchLoops', 'answerEmail', 'costHidden', 'lineOff', 'contextAll', 'contextEntities'];
-const chosen = () => [...new Set([...DELAYS(), ...WAITS(), ...SHARES()].map(x => x.born).concat(ASKED.map(k => BORN[k]), [...MAY.of.keys()], MAY.amounts))];
+const chosen = () => [...new Set([...DELAYS(), ...WAITS(), ...SHARES()].map(x => x.born).concat(ASKED.map(k => BORN[k]), [...MAY.of.keys()], [...MAY.holds.keys()], MAY.amounts))];
 const least = (/** @type {number[]} */ of) => of.length ? Math.min(...of) : 0;
 // rows, intent: [{ entity_in, value }], oldest first; `ids`: the id of each of `chosen`
 function settings(ids, rows, intent = [], { lead = null, byKey = false } = {}) {
@@ -258,7 +261,9 @@ function settings(ids, rows, intent = [], { lead = null, byKey = false } = {}) {
     else if (h && MAY.amounts.includes(h)) { const v = amountOf(h, r.value); if (v) amounts.set(h, v); } }
   const mine = h => !!ids[h] && rows.some(r => N(r.entity_in) === N(ids[h]));
   if (byKey) for (const f of MAY.less) if (said.has(f)) { const its = [...MAY.of.values()].filter(x => x.field === f), own = its.filter(x => mine(x.born)), allowed = own.length ? own : its.filter(x => x.usual); if (allowed.some(x => said.get(f).allows > x.allows)) said.delete(f); }
-  const on = h => { const f = MAY.of.get(h); return f && said.has(f.field) ? said.get(f.field).born === f.born : mine(h); };
+  // a choice holds because the intent says it, else because its member chose it, else, where they chose none of that setting's, because it stands under @WhereNothingWasChosen on Mench
+  const chose = new Set([...MAY.holds].filter(([h]) => mine(h)).map(([, x]) => x.field));
+  const on = h => { const f = MAY.of.get(h), x = MAY.holds.get(h); return f && said.has(f.field) ? said.get(f.field).born === f.born : mine(h) || (!!x && x.usual && !chose.has(x.field)); };
   const last = h => rows.filter(x => ids[h] && N(x.entity_in) === N(ids[h])).pop(), own = h => { const r = last(h); return r ? number(r.value) : null; };
   const most = h => { const m = own(h), n = amounts.get(h); return n === undefined ? m : byKey && m && MAY.less.has(h) ? Math.min(m, n) : n; };
   const B = BORN, words = h => { const r = last(h); return r ? String(r.value || '').replace(/\s+/g, ' ').trim().slice(0, 120) : ''; }, models = most(B.maxModels);

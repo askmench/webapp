@@ -319,7 +319,7 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = BASE, gap = 40, sleep 
   const sends = { PhoneNumbers: true, PMSTexts: true };
   // how often a kind is read whole, in minutes: the texts and calls once a day, since the look every minute is what keeps them current
   const pace = { PMSTexts: 1440 };
-  return { born: 'twilio', get who() { return Sx('SayTwilio', "{Twilio}"); }, asks, looksRight, issue, keyed: true, back: [1, 7, 30], lines: 'twilio', sends, pace, open, account, kinds, one, poll,
+  return { born: 'twilio', does: ['texts'], get who() { return Sx('SayTwilio', "{Twilio}"); }, asks, looksRight, issue, keyed: true, back: [1, 7, 30], lines: 'twilio', sends, pace, open, account, kinds, one, poll,
     get steps() { return [Sx('SayStayOnTheAccountsFirstPageAtAccountInfo0kbh', "Stay on the account's first page, at Account Info"), Sx('SayCopyTheAccountSIDAndTheAuthTokenConnectingCh4kjw', "Copy the Account SID and the Auth Token. Connecting changes nothing at {Twilio}.")]; },
     get where() { return Sx('SayInTheTwilioConsoleOnTheAccountsDashboardUnde3jqc', "In the {Twilio} Console, on the account's dashboard under Account Info: copy the Account SID and the Auth Token. Connecting changes nothing at {Twilio}. Give {Texts & Calls} read and write to answer from {Messages}, and {Phone Numbers} read and write to switch a number over to {Mench}, which you then do number by number."); } };      // read when it is shown, so it follows Mench
 };

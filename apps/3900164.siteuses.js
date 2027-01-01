@@ -10,7 +10,10 @@
 //   what the link says (its value)               for Twilio, the number the site's texts go out from; blank, the account's
 //                                                first number that can text. Nothing for the others
 //   taking it back                               takes back the follow, as unfollowing does; the site then uses the home site's,
-//                                                and where there is none, what the server was set up with
+//                                                and where there is none, nothing goes out
+//   which app does what                          stands on Mench too: under @SiteTexts the app whose connections send texts, and so for email,
+//                                                files and payments (@WhatASiteUses). The first of them that can do it (`does`, in its connector) is
+//                                                the one, and where none of them can, the one this code can do it with
 //
 // Only a follow written by whoever may choose what a site uses counts (@MayChooseSiteConnections, rights.js), at a connection one of them made that still
 // stands in Connectors (pms.ofApp): a connection that was removed serves nobody. This file reads and writes those links and nothing else; what
@@ -19,17 +22,28 @@
 const mench = require('../interactions');
 const together = require('../together');
 const Sx = require('../say');
+const born = require('../born'), entities = require('../entities');
 const { made } = require('../memory'), { may, refused } = require('../rights');
 const { FOLLOW, REMOVAL } = require('../ids');
-const N = Number;
+const N = Number, low = h => String(h).toLowerCase();
 const LIVE = a => `${a}.intent_in IS NULL AND ${a}.intent_out IS NULL`;
 const PHONE = /^\+[1-9]\d{6,14}$/;
 
-// What a site's own work goes through: [what it is for, the app as its connector is born]
-const USES = { texts: 'twilio', email: 'AWS', files: 'AWS', payments: 'Paypal' };
+// What a site does through a connection, each by the entity it is on Mench
+const WORK = { texts: 'SiteTexts', email: 'SiteEmail', files: 'SiteFiles', payments: 'SitePayments' };
 
 module.exports = ({ q, pool, pub, pms, asks = async (me, action) => may(me, action), who, home, moved = () => {}, fresh = async () => {}, log = () => {} }) => {
   const { Say, Refuse } = pub;
+  // Which app each is done through: { texts: { born, name }, … }, by the handle its connector was born with. An app that cannot do it is passed over
+  const apps = () => made('which app a site does each thing through', async () => {
+    const at = await born.idsOf(q, Object.values(WORK)), out = {};
+    for (const [what, h] of Object.entries(WORK)) { const can = pms.does(what), on = (await entities.under(q, at[low(h)])).find(e => can.some(c => low(c) === e.born));
+      out[what] = { born: can.find(c => !on || low(c) === on.born) || '', name: on ? on.name : can[0] || '' }; }
+    return out;
+  });
+  const appOf = async what => (await apps())[what].born;
+  // ...and what is done through each: Map(app → ['email', 'files'])
+  const byApp = async () => { const out = new Map(); for (const [what, a] of Object.entries(await apps())) if (a.born) out.set(a.born, [...(out.get(a.born) || []), what]); return out; };
   // Every connection of one app made by whoever may choose what a site uses (`who`: the key action @MayChooseSiteConnections, rights.js), and the
   // follows of sites at them that one of those wrote, newest first
   const read = bornAs => made('what sites use of ' + bornAs, async () => {
@@ -39,6 +53,8 @@ module.exports = ({ q, pool, pub, pms, asks = async (me, action) => may(me, acti
       .filter(r => chose.has(N(r.creator))).map(r => ({ id: N(r.id), conn: N(r.conn), site: N(r.site), value: String(r.value).trim() })) : [];
     return { conns, rows };
   });
+  // The connection a site does this through (`texts`, `email`, `files` or `payments`), as `of` gives it
+  const through = async (what, siteId) => { const app = await appOf(what); return app ? of(app, siteId) : null; };
   // The connection of an app a site uses: { conn, value, own (the site follows it itself), link } or null
   async function of(bornAs, siteId) {
     const { conns, rows } = await read(bornAs), site = N(siteId) || N(home);
@@ -60,11 +76,11 @@ module.exports = ({ q, pool, pub, pms, asks = async (me, action) => may(me, acti
     if (!me) throw new Refuse(Sx('SaySignInFirst', "Sign in first"));
     if (!(await asks(me, 'MayChooseSiteConnections'))) throw new Refuse(refused());
     const want = String(connection || '').replace(/^@/, '').toLowerCase(); await fresh();      // a connection made a moment ago is known: it is assigned to the home space as it is made
-    let found = null, app = '';
-    for (const bornAs of new Set(Object.values(USES))) { const c = (await read(bornAs)).conns.find(x => x.handle.toLowerCase() === want); if (c) { found = c; app = bornAs; break; } }
-    if (!found) throw new Say(Sx('SayASiteUsesAConnectionOfTwilioAmazonWebService0z27', "{A site} uses {a connection} of {Twilio}, {Amazon Web Services} or {PayPal} that belongs to {a space}, made by whoever may choose what {a site} uses"));
-    // the number texts go out from: asked of a Twilio connection alone, and nothing for any other
-    const number = app === 'twilio' ? String(from || '').replace(/[\s().-]/g, '') : '';
+    let found = null, app = ''; const by = await byApp();
+    for (const bornAs of by.keys()) { const c = (await read(bornAs)).conns.find(x => x.handle.toLowerCase() === want); if (c) { found = c; app = bornAs; break; } }
+    if (!found) throw new Say(Sx('SayASiteUsesAConnectionOfOneOfTheseThatBelongsT2u5o', "{A site} uses {a connection} of one of these that belongs to {a space}, made by whoever may choose what {a site} uses: {}", [...new Set(Object.values(await apps()).map(a => a.name))].filter(Boolean).join(', ')));
+    // the number texts go out from: asked of a connection texts go through, and nothing for any other
+    const number = (by.get(app) || []).includes('texts') ? String(from || '').replace(/[\s().-]/g, '') : '';
     if (number && !PHONE.test(number)) throw new Say(Sx('SayWriteTheNumberTextsGoOutFromInFullWithItsCou6f5s', "Write the number texts go out from in full, with its country code: +17785550123"));
     let did = 'same';
     await together(pool, async run => {
@@ -80,6 +96,6 @@ module.exports = ({ q, pool, pub, pms, asks = async (me, action) => may(me, acti
     if (did !== 'same') log('[uses] site ' + site.id + (did === 'on' ? ' uses @' + found.handle + ' now' + (number ? ', texts from ' + number : '') : ' no longer uses @' + found.handle) + ', as member ' + me.id + ' said');
     return { ok: true, connection: found.handle, app, on: !!on };
   }
-  return { of, said, offered, set, USES };
+  return { of, through, appOf, byApp, said, offered, set };
 };
-module.exports.USES = USES;
+module.exports.WORK = WORK;

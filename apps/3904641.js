@@ -11,25 +11,24 @@
 //     last 7           today and the six days before it (any number of days)
 //     all              everything
 //     custom           two dates, chosen by whoever is looking
-//     ..., default     where a page opens when nothing was chosen (on one of them)
 //
+// Where a page opens is the one of them that stands under @WhereNothingWasChosen (entities.js, usual).
 // So another choice ("Last 90 days": last 90) is an entity placed under @TimeRange with that value, and a page offers it
 // with no change to the code. A day is the member's own day: the page works out where it begins and ends by their
 // clock, and asks the server for that stretch of time.
 'use strict';
 const mench = require('../interactions');
 const Sx = require('../say');                                  // what the server says in its own words: each text an entity on Mench
-const { INCLUDE } = require('../ids');
+const { INCLUDE } = require('../ids'), { usual } = require('../entities'), { bare } = require('../numbers');
 const listOrder = require('../listorder');      // the one order of a list on Mench, as its followers are shown
 
 const LIST = 'TimeRange';
 
-// What a link's value says: { kind: 'today' | 'yesterday' | 'last' | 'all' | 'custom', days, first }. Null when it says none of these.
+// What a link's value says: { kind: 'today' | 'yesterday' | 'last' | 'all' | 'custom', days }. Null when it says none of these.
 function says(value) {
-  const parts = String(value || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean), first = parts.includes('default'), what = parts.find(p => p !== 'default') || '';
-  const last = /^last (\d{1,4})$/.exec(what);
-  if (last && Number(last[1]) >= 1 && Number(last[1]) <= 3660) return { kind: 'last', days: Number(last[1]), first };
-  return ['today', 'yesterday', 'all', 'custom'].includes(what) ? { kind: what, days: 0, first } : null;
+  const what = bare(value).toLowerCase(), last = /^last (\d{1,4})$/.exec(what);
+  if (last && Number(last[1]) >= 1 && Number(last[1]) <= 3660) return { kind: 'last', days: Number(last[1]) };
+  return ['today', 'yesterday', 'all', 'custom'].includes(what) ? { kind: what, days: 0 } : null;
 }
 const SPAN = require('../numbers')({ most: 'DaysAddedUpAtOnce' });
 const ZONE = /^[A-Za-z][A-Za-z0-9_+-]{0,31}(\/[A-Za-z0-9_+-]{1,31}){0,2}$/, DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -74,8 +73,8 @@ async function resolve(q, born, asked = {}) {
 async function list(q, born) {
   const id = await born.idOf(q, LIST).catch(() => 0);
   if (!id) return [];
-  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: id, entity_type: INCLUDE, alone: true }, `u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.value`, listOrder.UNDER('l'));
-  return rows.map(r => { const s = says(r.value); return s ? { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about, ...s } : null; }).filter(Boolean);
+  const rows = await mench.links(q, { with: { u: 'entity_out' }, entity_in: id, entity_type: INCLUDE, alone: true }, `u.id, u.handle, u.name, coalesce(u.cover, '') AS cover, split_part(coalesce(u.bio, ''), E'\\n', 1) AS about, l.value`, listOrder.UNDER('l')), holds = await usual(q);
+  return rows.map(r => { const s = says(r.value); return s ? { handle: r.handle, name: r.name || r.handle, cover: r.cover, about: r.about, ...s, first: holds.has(Number(r.id)) } : null; }).filter(Boolean);
 }
 
 module.exports = { says, list, resolve, zoneOf, get MOST_DAYS() { return SPAN.most; } };

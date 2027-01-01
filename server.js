@@ -618,8 +618,9 @@ function mayFresh(id, what, most) {
   return freshDid(id + ':' + what, most);
 }
 const namesIn = text => new Set([...String(text || '').matchAll(/(?:^|[\s(\[{"'])[+\-!?:;.,|=_~^*]?@([A-Za-z0-9]{1,55})/g)].map(m => m[1].toLowerCase()));
+// Light, dark, or as the device is set (''): what a member chose in their profile, else what holds where nothing was chosen (entities.js, usual)
 async function appearanceOf(uid) {
-  const at = await born.idsOf(q, ['AppearanceLight', 'AppearanceDark', 'AppearanceDevice']), [r] = await mench.links(q, { entity_in: Object.values(at), entity_out: uid, entity_type: [pub.INCLUDE, ID.PIN_ENTITY], alone: true }, 'entity_in', 'id DESC', 1), is = born => !!r && Number(r.entity_in) === Number(at[born]);
+  const at = await born.idsOf(q, ['AppearanceLight', 'AppearanceDark', 'AppearanceDevice']), [r] = await mench.links(q, { entity_in: Object.values(at), entity_out: uid, entity_type: [pub.INCLUDE, ID.PIN_ENTITY], alone: true }, 'entity_in', 'id DESC', 1), holds = r ? new Set([Number(r.entity_in)]) : await entities.usual(q), is = born => holds.has(Number(at[born]));
   return is('appearancelight') ? 'light' : is('appearancedark') ? 'dark' : '';
 }
 // Whether Mench keeps an app (by the handle it was born with) under a superpower: then only its holders open it.
@@ -1447,9 +1448,9 @@ const textNow = async url => { const m = /^\/(@?)([A-Za-z0-9]{1,119})\.md$/.exec
 const mail = require('./apps/7817864');
 // The key of the AWS connection a site uses, as Amazon's own SDK takes it: read from Mench, where it is kept, and
 // held here while the connection stands as it does. Never logged. null where no connection serves the site.
-async function awsOf(siteId) {
+async function awsOf(siteId, what = 'email') {
   if (!pool) return null;
-  const via = await uses.of('AWS', siteId || HOME.id).catch(() => null);
+  const via = await uses.through(what, siteId || HOME.id).catch(() => null);
   if (!via || !via.conn) return null;
   try {
     const k = await made('the key of the AWS connection ' + via.conn.id, async () => (await pms.clientFor(via.conn.id)).keys(), { of: [via.conn.id] });
@@ -1534,7 +1535,7 @@ async function numberOf(via, client) {
   return from;
 }
 // The connection a site's texts go out through, with the number they come from where it is known already, or null
-const textsVia = async site => { const via = pool ? await uses.of('twilio', site ? site.id : HOME.id).catch(() => null) : null; return via && via.conn ? { ...via, from: (textsFrom.get(via.conn.id) || {}).from || '' } : null; };
+const textsVia = async site => { const via = pool ? await uses.through('texts', site ? site.id : HOME.id).catch(() => null) : null; return via && via.conn ? { ...via, from: (textsFrom.get(via.conn.id) || {}).from || '' } : null; };
 // A text of the site itself: a sign-in code, of which it is kept whether it arrived, or an intent sent to a list (`code` false)
 async function sendText(to, body, site, code = true) {
   const via = await textsVia(site);
@@ -1861,7 +1862,7 @@ const uses = require('./apps/3900164.siteuses')({ q, pool, pub, pms, asks: right
 // administrator made and assigned to the site's own space ("any project that's assigned to that connection can use" it), the
 // newest of them; failing that, the one the site uses by the rule above, which is the home site's where the site follows none.
 async function paypalFor(site) {
-  const all = await uses.offered('Paypal').catch(() => []);
+  const all = await uses.appOf('payments').then(app => uses.offered(app)).catch(() => []);
   const own = all.filter(c => (c.spaces || []).includes(Number(site.id)) || Number(c.company) === Number(site.id)).sort((a, b) => b.id - a.id)[0];
   // A domain's PayPal is its own: "the PayPal connection must be explicitly set to a website, and it does not work like
   // other connectors that, when applied to Mench, apply globally. Because every domain has its own PayPal connection that
@@ -1870,7 +1871,7 @@ async function paypalFor(site) {
   // are not offered, and an invoice part walked there is held back and says so.
   if (own) return own;
   // (a site that was itself set to use a PayPal connection has that one: set for the site, never the home site's by default)
-  const via = await uses.of('Paypal', site.id).catch(() => null);
+  const via = await uses.through('payments', site.id).catch(() => null);
   return via && via.own && via.conn ? via.conn : null;
 }
 // Whether this domain has a PayPal connection of its own, which is what offers the PayPal forms there
@@ -1888,7 +1889,7 @@ const invoices = require('./apps/43758')({ q, pool, bills: () => rights.who('May
 /* In the home site's space a connection is read by the people of that space, as in any other. That every site uses it too is said by itself, in a step that says what follows (`pms/serve`): here only
    what it could be used for is given, where it is not yet. Taken out of that space, its use ends. A site's payments go through a connection of its own space (paypalFor), so that is never asked */
 pms.onHome(async (me, conn, on) => {
-  const app = conn && conn.pms && conn.pms.adapter ? conn.pms.adapter.born : '', what = USED_FOR[app];
+  const app = conn && conn.pms && conn.pms.adapter ? conn.pms.adapter.born : '', what = (await uses.byApp()).get(app);
   if (!what) return on ? '' : false;
   const now = await uses.of(app, HOME.id).catch(() => null), using = !!(now && now.own && now.conn && now.conn.id === conn.id);
   if (on === false && using) await uses.set(HOME, me, { connection: conn.handle, on });
@@ -1898,15 +1899,13 @@ pms.onHome(async (me, conn, on) => {
 // every minute. apps/12524.js asks for it each time it keeps or reads a file.
 let fileStore = null, fileStoreIs = null;
 async function readFileStore(why) {
-  const via = await awsOf(HOME.id).catch(() => null);
+  const via = await awsOf(HOME.id, 'files').catch(() => null);
   const next = via && via.bucket ? { bucket: via.bucket, region: via.region, credentials: via.credentials, via: via.conn.handle } : null;
   const is = next ? next.via + '\n' + next.bucket + '\n' + next.region + '\n' + next.credentials.accessKeyId : '';
   fileStore = next;
   if (fileStoreIs !== null && is !== fileStoreIs) { console.log('[media] ' + why + ': files are kept ' + (next ? 'through the connection @' + next.via + ' now' : 'nowhere now: no connection with a bucket serves the site, so uploads are off')); media.check().catch(e => console.error('[media] the check did not run: ' + e.message)); }
   fileStoreIs = is;
 }
-// What a site's follow of a connection is for, as the page says it: by the app the connection is of
-const USED_FOR = Object.entries(uses.USES).reduce((of, [what, app]) => ({ ...of, [app]: [...(of[app] || []), what] }), {});
 // the site as a page is told it: with what a connection of its own, or the home site's, lets an intent hold (paypal: this domain has a PayPal connection of its own, so its PayPal forms are offered)
 const siteSaid = async site => ({ ...site, discovers: await discoveryApps.on(site.id, HOME.id).catch(() => ''), paypal: await paypalOn(site).catch(() => false) });
 // What a member connected, as the page of an app and the list of every connection draw it; `only`: to one app alone
@@ -1916,7 +1915,7 @@ async function usesSaid(site, me) {
   if (!may(me, 'MayChooseSiteConnections')) return null;
   const out = {}, named = new Map((await loadSites().catch(() => [])).map(x => [Number(x.id), { handle: x.handle, name: x.name || x.handle }]));
   if (!named.has(HOME.id)) named.set(HOME.id, { handle: HOME.handle, name: HOME.name });
-  for (const [app, what] of Object.entries(USED_FOR)) {
+  for (const [app, what] of await uses.byApp()) {
     const conns = await uses.offered(app).catch(() => []), said = conns.length ? await uses.said(app, [...named.keys()]).catch(() => new Map()) : new Map();
     const mine = conns.length ? await uses.of(app, site.id).catch(() => null) : null;
     // (what is sold on a site is paid into a connection of that site's own space)
@@ -2071,7 +2070,7 @@ const healthOf = require('./apps/3904955'), health = healthOf({
     } catch (e) { return /AccessDenied|not authorized/i.test(String(e && e.name) + ' ' + String(e && e.message)) ? { set: true, via: by, unasked: true } : { set: true, via: by, error: String((e && e.name) || 'Error') }; }
   }),
   texts: () => outside('texts', async () => {
-    const via = pool ? await uses.of('twilio', HOME.id).catch(() => null) : null;
+    const via = pool ? await uses.through('texts', HOME.id).catch(() => null) : null;
     if (via && via.conn) {                                     // the connection the home site uses: its account, its leave to send, and the number texts go out from
       try {
         if ((await pms.permOf(via.conn.id, 'PMSTexts')) !== 'write') return { set: true, via: via.conn.handle, error: Sx('SayItsTextsCallsAreNotSetToReadAndWriteSoNothin7g9b', "its {Texts & Calls} are not set to {Read and write}, so nothing is sent through it") };
@@ -2231,7 +2230,7 @@ const toList = require('./apps/7817951')({ q, pool, born, spaces, reach, Say: pu
   me: memberAs,
   site: async id => { const s = (await loadSites().catch(() => [])).find(x => Number(x.id) === Number(id)); return s ? siteFor({ headers: { host: hostsOf(s)[0] } }) : null; },
   email: (id, m, list, site) => writeTo(id, { kind: 'newsletters', one: 'e' + list, subject: m.subject, text: m.text, html: m.html, site }), text: (phone, words, site) => sendText(phone, words, site, false),
-  way: async site => { const via = await uses.of('twilio', site.id).catch(() => null), conn = via && via.conn, aws = await awsOf(site.id).catch(() => null), back = aws && mailBack.get(aws.conn.id);
+  way: async site => { const via = await uses.through('texts', site.id).catch(() => null), conn = via && via.conn, aws = await awsOf(site.id).catch(() => null), back = aws && mailBack.get(aws.conn.id);
     return { conn: conn ? conn.id : 0, keeps: !back ? null : !!back.on && back.on.includes('BOUNCE'), text: !conn ? Sx('SayHasNoTwilioConnectionToTextThroughConnectOne9my5', "{} has no {Twilio} connection to text through. Connect one in {Connectors}, and set this site to use it", site.name) : (await pms.permOf(conn.id, 'PMSTexts')) !== 'write' ? Sx('SayMayNotSendItsTextsCallsAreBelowReadAndWriteI89ju', "@{} may not send: its Texts & Calls are below Read and write in {Connectors}", conn.handle) : '' }; } });
 // The versions of an intent (apps/7775451.js): a new one saved, the ones before read and brought back, by whoever wrote the intent. What the site itself wrote is for whoever may change any intent
 const versions = require('./apps/7775451')({ q, pub, readAs: (...a) => ai.readAs(...a), owns: async (p, me) => !!me && (Number(p.creator) === me.id || (Number(p.creator) === HOME.id && may(me, 'MayChangeIntents')) || !!(await tasks.adminOf(me, p).catch(() => false))),

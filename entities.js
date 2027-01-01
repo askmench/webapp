@@ -12,9 +12,11 @@
      blocked(q, ids)       what each of these lists leaves out, by number: Map(list → Set). What is in a list is placed under it, and what is left out of it is
                            blocked from it (listed.js, leftOut)
      called(q, ids)        every name each was ever called, today's too: how a word met yesterday still finds it after a rename
+     usual(q)              the choices that hold until somebody chooses another (@WhereNothingWasChosen), by their numbers: what a menu opens on, what a setting is. Where none of a menu's
+                           choices stands there, the first of them holds
    An entity: { id, born, handle, name, cover, about, bio }: `about` is the first line of its description, `bio` all of it. */
 const mench = require('./interactions');
-const born = require('./born'), { UNDER } = require('./listorder');
+const born = require('./born'), { UNDER } = require('./listorder'), { made } = require('./memory');
 const { INCLUDE, ENTITY } = require('./ids'), { leftOut } = require('./listed');
 const N = Number;
 const shaped = r => ({ id: N(r.id), born: String(r.born || ''), handle: r.handle, name: r.name || r.handle, cover: r.cover || '', about: String(r.bio || '').split('\n')[0], bio: r.bio || '', ...(r.value === undefined ? {} : { value: r.value || '' }) });
@@ -52,4 +54,6 @@ async function called(q, ids) {
     const at = out.get(N(r.id)), name = String(r.name || '').replace(/\s+/g, ' ').trim(); if (at && name) at.push(name); }
   return out;
 }
-module.exports = { named, lists, under, tree, blocked, called, shaped };
+/** @param {Mench.Query} q @returns {Promise<Set<number>>} */
+const usual = q => made('the choices that hold where nothing was chosen', async () => { const list = await born.idOf(q, 'WhereNothingWasChosen'); return new Set((list ? await mench.links(q, { entity_in: list, entity_out: mench.SOME, entity_type: INCLUDE, alone: true }, 'l.entity_out') : []).map(r => N(r.entity_out))); });
+module.exports = { named, lists, under, tree, blocked, called, usual, shaped };

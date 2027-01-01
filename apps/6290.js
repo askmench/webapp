@@ -148,6 +148,6 @@ module.exports = ({ fetch: ask = globalThis.fetch, base = LIVE, sandbox = SANDBO
   const accountOf = a => ({ id: a.id || 'account', fields: { AccountName: a.name, AccountEmail: a.email || undefined } });
   // the one kind an account is read for: itself
   const kinds = [{ born: 'PMSAccount', read: async (c, ctx) => ({ total: 1, exact: true, sample: [ctx.account.raw] }), pull: async function* (c, ctx) { yield [ctx.account.raw]; }, shape: accountOf }];
-  return { born: 'Paypal', get who() { return Sx('SayPayPal02lz', "{PayPal}"); }, get steps() { return [Sx('SayChooseLiveThenPressCreateApp3s3p', "Choose Live, then press Create App"), Sx('SayOpenThatAppWithInvoicingOnAndCopyItsClientID55fp', "Open that app, with Invoicing on, and copy its client ID and its secret.")]; }, asks, looksRight, issue, open, account, kinds, hooks, pace: { PMSAccount: 1440 } };      /* its account read once a day */
+  return { born: 'Paypal', does: ['payments'], get who() { return Sx('SayPayPal02lz', "{PayPal}"); }, get steps() { return [Sx('SayChooseLiveThenPressCreateApp3s3p', "Choose Live, then press Create App"), Sx('SayOpenThatAppWithInvoicingOnAndCopyItsClientID55fp', "Open that app, with Invoicing on, and copy its client ID and its secret.")]; }, asks, looksRight, issue, open, account, kinds, hooks, pace: { PMSAccount: 1440 } };      /* its account read once a day */
 };
 module.exports.P = P;

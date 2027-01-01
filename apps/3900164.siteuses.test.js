@@ -2,14 +2,16 @@
 // Run: node apps/3900164.siteuses.test.js   (Mench here is a list of links held in memory, written through the same calls)
 'use strict';
 const assert = require('assert');
-const siteuses = require('./3900164.siteuses'), pub = require('../publish'), { fits, writes } = require('../tools/standin');
+const born = require('../born'), siteuses = require('./3900164.siteuses'), pub = require('../publish'), { fits, writes } = require('../tools/standin');
 
 let passed = 0;
 const test = async (name, fn) => { try { await fn(); passed++; } catch (e) { console.error('FAILED: ' + name + '\n  ' + (e.stack || e.message)); process.exitCode = 1; } };
 const FOLLOW = 3453406, REMOVAL = 44395, HOME = 2738, GENIE = 3585139, SHERVIN = 1, NADINE = 26696, GUEST = 555;
 
-// A Mench of links: { id, type, entity_in, entity_out, creator, value, live }. `conns`: the connections Connectors lists, by app.
-function world({ conns = {}, admins = [SHERVIN] } = {}) {
+// A Mench of links: { id, type, entity_in, entity_out, creator, value, live }. `conns`: the connections Connectors lists, by app; `can`: which apps can do each thing for a site; `says`: the apps Mench
+// places under one of them, by the handles they were born with
+const CAN = { texts: ['twilio'], email: ['AWS'], files: ['AWS'], payments: ['Paypal'] };
+function world({ conns = {}, admins = [SHERVIN], can = CAN, says = {} } = {}) {
   const links = [], interactions = []; let last = 1000, v = 0;
   const live = () => links.filter(l => l.live).sort((a, b) => b.id - a.id);
   const answer = (sql, args = []) => {
@@ -17,12 +19,15 @@ function world({ conns = {}, admins = [SHERVIN] } = {}) {
     const wrote = writes(sql, args, ({ site: domain, by: creator, type, replaces, ...c }) => { v++;
       if (replaces) { assert.strictEqual(type, REMOVAL); const l = links.find(x => x.id === replaces); assert.ok(l && l.live, 'a link is taken back once'); l.live = false; interactions.push({ domain, creator, type, replaces }); return 0; }
       links.push({ id: ++last, type, creator, ...c, live: true }); interactions.push({ domain, creator, type, value: null, ...c }); return last; }); if (wrote) return wrote;
+    if (/FROM mench\.active_entities u/.test(sql)) return [];      // (none of them goes by another handle)
+    if (/AS born, c\.id/.test(sql)) return args[0].map(h => h.slice(1)).filter(h => says[h]).map(h => ({ born: h, id: 500 + Object.keys(says).indexOf(h), live: true }));
+    if (/FROM mench\.active_links l/.test(sql) && Array.isArray(args[0]) && args[0][0] >= 500 && args[0][0] < 600) return says[Object.keys(says)[args[0][0] - 500]].map((born, i) => ({ list: args[0][0], id: 600 + i, handle: 'The' + born, name: 'Name of ' + born, value: null, born: born.toLowerCase() }));
     if (/FROM mench\.active_links l/.test(sql)) return live().filter(fits(sql, args)).map(l => ({ id: l.id, conn: l.entity_in, site: l.entity_out, creator: l.creator, value: l.value || '' }));
     throw new Error('a question this Mench does not know: ' + sql.slice(0, 80));
   };
   const q = async (sql, args) => answer(sql, args);
   const pool = { connect: async () => ({ query: async (sql, args) => ({ rows: answer(sql, args) }), release() {} }) };
-  const pms = { ofApp: async born => conns[born] || [] };
+  const pms = { ofApp: async born => conns[born] || [], does: what => can[what] || [] };
   const uses = siteuses({ q, pool, pub, pms, who: async () => admins, asks: async me => admins.includes(me.id), home: HOME, version: async () => String(v) });
   return { uses, links, interactions, follow: (conn, site, creator, value = '') => { links.push({ id: ++last, type: FOLLOW, entity_in: conn, entity_out: site, creator, value, live: true }); v++; } };
 }
@@ -113,7 +118,7 @@ const fails = async (work, kind, said) => { try { await work(); } catch (e) { as
     // a connection that was removed from Connectors serves nobody, though the follow still stands on Mench
     const gone = world({ conns: { twilio: [TW] } });
     await gone.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'SuperhostTwilio' });
-    const after = siteuses({ q: async () => [], pool: null, pub, pms: { ofApp: async () => [] }, who: async () => [SHERVIN], home: HOME });
+    const after = siteuses({ q: async () => [], pool: null, pub, pms: { ofApp: async () => [], does: what => CAN[what] }, who: async () => [SHERVIN], home: HOME });
     assert.strictEqual(await after.of('twilio', HOME), null);
   });
 
@@ -133,6 +138,20 @@ const fails = async (work, kind, said) => { try { await work(); } catch (e) { as
     await w.uses.set({ id: HOME }, { id: NADINE }, { connection: 'OtherTwilio' });
     assert.deepStrictEqual(w.interactions.map(c => [c.type, c.creator]), [[FOLLOW, SHERVIN], [REMOVAL, NADINE], [FOLLOW, NADINE]]);
     assert.ok((await w.uses.of('twilio', HOME)).conn === TW2);
+  });
+
+  await test('which app a site does each thing through is said on Mench: the first one there that can do it, and with none of these the one the code can do it with', async () => {
+    born.forget();
+    const conns = { twilio: [TW], Vonage: [TW2], AWS: [AWS] }, can = { ...CAN, texts: ['twilio', 'Vonage'] };
+    let w = world({ conns, can }); await w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'SuperhostTwilio' }); await w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'MenchAWS' });
+    assert.deepStrictEqual([await w.uses.appOf('texts'), (await w.uses.through('texts', GENIE)).conn, (await w.uses.through('files', GENIE)).conn, await w.uses.through('payments', HOME)], ['twilio', TW, AWS, null]);
+    assert.deepStrictEqual([...(await w.uses.byApp())], [['twilio', ['texts']], ['AWS', ['email', 'files']], ['Paypal', ['payments']]]);
+    born.forget(); w = world({ conns, can, says: { sitetexts: ['Pigeon', 'Vonage', 'twilio'], siteemail: ['Pigeon'] } });
+    await w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'OtherTwilio', from: '+15416553883' });
+    assert.strictEqual(await w.uses.appOf('texts'), 'Vonage', 'an app that cannot send texts is passed over'); assert.ok((await w.uses.through('texts', HOME)).conn === TW2 && (await w.uses.through('texts', HOME)).value === '+15416553883', 'and the number goes with whichever texts');
+    assert.strictEqual(await w.uses.appOf('email'), 'AWS', 'a slip of the hand on Mench stops no email');
+    await fails(() => w.uses.set({ id: HOME }, { id: SHERVIN }, { connection: 'Nothing' }), pub.Say, /: Name of Vonage, AWS, Paypal$/);
+    born.forget();
   });
 
   console.log('siteuses: ' + passed + ' tests passed' + (process.exitCode ? ', some failed' : ''));

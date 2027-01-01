@@ -20,6 +20,15 @@ test('what an intent says holds over its writer\'s settings, and the last of two
   assert.strictEqual(H.settings(ids, mine, [ref('answerlengthstandard')]).length, 'standard', 'an intent can go back to what holds where nothing is chosen');
   assert.strictEqual(H.settings(ids, mine, [ref('deepthinking')]).effort, 'high', 'Deep Thinking is High, by an older name'); assert.strictEqual(H.settings(ids, [], [ref('deepthinking'), ref('quickanswer')]).effort, 'low');
 });
+test('a setting nobody chose is the choice of it that stands for that on Mench, and one a member chose is theirs', () => {
+  const s = H.settings(ids, []); assert.deepStrictEqual([s.policy, s.fallback, s.over, s.delay, s.length, s.effort, s.timeout, s.retry, s.followUps, s.askedBy, s.actions, s.media, s.batchLoops, s.email, s.showCost, s.keeps, s.line, s.depth, s.alerts],
+    ['balanced', true, 'stop', 0, 'standard', '', 0, false, true, 'all', 'connections', 'all', false, false, true, true, true, 2, []]);
+  const holds = H.MAY.holds, put = (h, usual) => { holds.get(h).usual = usual; };
+  put('retryoff', false); put('retryonce', true); put('costshown', false); put('costhidden', true);
+  try { const now = H.settings(ids, []); assert.deepStrictEqual([now.retry, now.showCost], [true, false], 'another choice holds for whoever chose none');
+    const own = H.settings(ids, [ref('retryoff'), ref('costshown')]); assert.deepStrictEqual([own.retry, own.showCost], [false, true], 'and for nobody who chose');
+    assert.strictEqual(H.settings(ids, [], [ref('retryoff')]).retry, false, 'nor for an intent that says otherwise'); } finally { put('retryoff', true); put('retryonce', false); put('costshown', true); put('costhidden', false); }
+});
 test('a cost and a number of models: the intent\'s own, above or below its writer\'s', () => {
   const mine = [ref('aibudgetanswer', '0.50'), ref('aimaxmodels', '4')];
   const s = H.settings(ids, mine, [ref('aibudgetanswer', '2'), ref('aimaxmodels', '2 models')]); assert.deepStrictEqual([s.answer, s.maxModels, s.inIntent], [2, 2, { answer: 2, maxModels: 2 }]);
@@ -68,12 +77,15 @@ async function onADatabase(url) {
     await q('DROP SCHEMA IF EXISTS mench CASCADE'); for (const f of ['schema.sql', 'first.sql']) await q(src('db/' + f));
     const { INCLUDE, ENTITY, DATA_SINGLE } = require('../ids'), add = async (h, id = null) => Number((await q(`SELECT mench.append($1, $1, $1, p_id => $2, p_value => $3) AS id`, [ENTITY, id, '@' + h + '\n\n' + h]))[0].id);
     const put = (up, one, num = null, value = null) => q(`SELECT mench.append($1, $1, $2, p_entity_in => $3, p_entity_out => $4, p_num => $5, p_value => $6)`, [ENTITY, INCLUDE, up, one, num, value]);
-    const single = await add('DataSingleChoice', DATA_SINGLE), [one, less, depth, cost, near, all, usual, ana] = await Promise.all(['WhatOneIntentMaySet', 'WhatAgentsMayOnlyLower', 'ContextDepth', 'AIBudgetAnswer', 'ContextSources', 'ContextAll', 'ContextNotes', 'ana'].map(h => add(h)));
-    await put(single, depth); await put(one, depth, 1); await put(one, cost, 2); await put(less, cost, 1); await put(depth, near, 1, '8000'); await put(depth, usual, 2, '24000, default'); await put(depth, all, 3, '100000');
+    const single = await add('DataSingleChoice', DATA_SINGLE), [one, less, depth, cost, near, all, usual, ana] = await Promise.all(['WhatOneIntentMaySet', 'WhatAgentsMayOnlyLower', 'ContextDepth', 'AIBudgetAnswer', 'ContextSources', 'ContextAll', 'ContextNotes', 'ana'].map(h => add(h))), holds = await add('WhereNothingWasChosen');
+    await put(single, depth); await put(one, depth, 1); await put(one, cost, 2); await put(less, cost, 1); await put(depth, near, 1, '8000'); await put(depth, usual, 2, '24000'); await put(holds, usual); await put(depth, all, 3, '100000');
     await put(cost, ana, null, '0.50'); await put(all, ana);      // what a member set for herself stands under the same entities
+    const [profile, shows, shown, hidden] = await Promise.all(['AIHarness', 'AIShowCost', 'CostShown', 'CostHidden'].map(h => add(h))); await put(profile, shows, 1); await put(profile, depth, 2); await put(single, shows); await put(shows, shown, 1); await put(shows, hidden, 2); await put(holds, hidden);
     const may = await H.look(q);
     assert.deepStrictEqual([...may.of.values()].map(x => [x.field, x.born, x.allows, x.usual]), [['contextdepth', 'contextsources', 8000, false], ['contextdepth', 'contextnotes', 24000, true], ['contextdepth', 'contextall', 100000, false]]);
     assert.deepStrictEqual([may.amounts, [...may.less]], [['aibudgetanswer'], ['aibudgetanswer']], 'whoever set an amount is no choice of it'); assert.deepStrictEqual([...may.ids].sort((a, b) => a - b), [depth, cost, near, all, usual].sort((a, b) => a - b));
+    assert.deepStrictEqual(['costshown', 'costhidden', 'contextnotes', 'contextall'].map(h => [h, may.holds.get(h).field, may.holds.get(h).usual]), [['costshown', 'aishowcost', false], ['costhidden', 'aishowcost', true], ['contextnotes', 'contextdepth', true], ['contextall', 'contextdepth', false]], 'a setting only a member may set is read with them, and which of its choices holds until one is chosen');
+    const hers = r => H.settings({ costshown: shown, costhidden: hidden }, r); assert.deepStrictEqual([hers([]).showCost, hers([{ entity_in: shown }]).showCost], [false, true]);
     n++;
   } finally { await pool.end(); }
 }
