@@ -43,9 +43,10 @@ test('a calendar shows six weeks from a Monday, the days of the months beside it
 });
 
 const add = read('3897375.page.add.js');
+const RULES = require('./3897375.rules.test.json'), goes = { '': Object.fromEntries(['sealed', 'starts', 'kept'].map(k => [k, RULES.filter(r => r.does[0].key === k).map(r => r.when.map(c => [c.key, c.op, c.n]))])) };      // what a page is told of the rules (apps/3897375.rules.js)
 function box(over = {}) {
-  const tk = { ws: '', view: '', adds: new Map(), add: { text: '', at: '', who: [], due: '', space: null, priv: null, me: null }, data: { spaces: [{ handle: 'Cleaners', member: true, members: [{ handle: 'Ana', name: 'Ana Lopez', cover: '' }, { handle: 'Shervin', name: 'Shervin', cover: '' }] }, { handle: 'Garden', member: true, members: [] }], tasks: [] }, ...over };
-  const code = part(alike, '  const rxSafe = ', '\n') + '\n' + part(add, '  const addNone = ', '  const taskNewBody = ') + part(add, '  const givesMe = ', '  // something chosen under the box') + part(add, '  const addPerson = ', '  // the day chosen in the calendar');
+  const tk = { ws: '', view: '', adds: new Map(), add: { text: '', at: '', who: [], due: '', space: null, priv: null, me: null }, data: { spaces: [{ handle: 'Cleaners', member: true, members: [{ handle: 'Ana', name: 'Ana Lopez', cover: '' }, { handle: 'Shervin', name: 'Shervin', cover: '' }] }, { handle: 'Garden', member: true, members: [] }], tasks: [], goes }, ...over };
+  const code = 'const low = v => String(v || "").toLowerCase();' + part(alike, '  const rxSafe = ', '\n') + '\n' + part(read('3897375.page.atonce.js'), '  const IS_SO = ', '  // A task that is being written') + part(add, '  const addNone = ', '  const taskNewBody = ') + part(add, '  const givesMe = ', '  // something chosen under the box') + part(add, '  const addPerson = ', '  // the day chosen in the calendar');
   return { tk, ...new Function('tk', 'ME', 'H', 'wsMine', 'wsBy', code + ' return { addKeep, addHere, addChose, addNone, addIn, taskAddPriv, taskAddMine, shortName };')(tk, { handle: 'Shervin' }, h => h, () => tk.data.spaces, h => tk.data.spaces.find(w => w.handle.toLowerCase() === String(h).toLowerCase()) || null) };
 }
 test('what was chosen for a task stands for the next one, and so does what its words said', () => {
@@ -58,10 +59,11 @@ test('what was chosen for a task stands for the next one, and so does what its w
   const c = box(); c.addKeep('Plain'); assert.strictEqual(c.addChose(), false, 'with nothing chosen the next one begins as bare as this one');
 });
 test('a new task is kept until its lock is opened: to its space, or to its writer and whoever it names', () => {
-  const a = box(), reads = () => a.taskAddPriv() ? 'kept' : 'open';
+  const a = box(), reads = () => a.taskAddPriv(a.addIn('')) ? 'kept' : 'open';
   assert.strictEqual(reads(), 'kept', 'in no space'); a.tk.add.space = 'Cleaners'; assert.strictEqual(reads(), 'kept', 'chosen under the box'); a.tk.add.space = null; a.tk.ws = 'Cleaners'; assert.strictEqual(reads(), 'kept', 'written in the list of the space');
   a.tk.add.priv = false; assert.deepStrictEqual([reads(), a.addChose()], ['open', true]); a.tk.ws = ''; a.tk.add.priv = true; assert.strictEqual(reads(), 'kept');
-  assert.ok(/private: taskAddPriv\(\) \}/.test(add));
+  const b = box(), open = w => { b.tk.ws = w; return b.taskAddPriv(b.addIn('')); }; b.tk.data.goes = { ...goes, cleaners: { ...goes[''], kept: [] } }; assert.deepStrictEqual([open('Cleaners'), open('Garden'), open('')], [false, true, true], 'a space whose own rule has it open'); b.tk.data.goes = undefined; assert.strictEqual(open('Cleaners'), true, 'kept until the rules were read');
+  assert.ok(/private: taskAddPriv\(ws\) \}/.test(add));
 });
 test('the server keeps to the same rule for whoever adds a task without saying who may read it', () => {
   assert.deepStrictEqual([closes(undefined, true), closes(null, true), closes(false, true), closes(true, false), closes(undefined, false)], [true, true, false, true, false], 'kept where nothing is said, but for a step and for what is brought in');

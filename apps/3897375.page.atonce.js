@@ -4,9 +4,13 @@
      Two readings are kept as the server gave them, each with when it was asked for: the list (tk.base) and the task in the window (tk.own). What the page shows, tk.data and tk.cur, is made of the two with what was
      changed here since laid over them. So nothing has to be remembered of how a task was: what the server refuses is taken back by making both again without it.
 
-     What follows from a change on the server follows from it here by the same rules (setState, follow and assign in apps/3897375.js): a clock stops as another starts, an area is checked once everything under it is,
+     What follows from a change on the server follows from it here by the same rules (setState, follow and assign in apps/3897375.js): a clock stops as another starts, and starts with the first line somebody checks, an area is checked once everything under it is,
      a finished task opens again with one of its steps. Where the two differ after all, the next reading says what is so. */
   const meNow = () => ({ handle: ME.handle, name: ME.name || ME.handle, cover: ME.cover || '' }), isWho = h => u => low(u.handle) === low(h), isTask = tag => t => low(t.hashtag) === low(tag);
+  /* What the rules of Tasks say of a task, where these are the measures (3897375.rules.js): as the server read them for the space it is in, or for a task in none. Until they were read everything holds: a task is kept to its
+     people, and what may not be is shown only once the server said that it is */
+  const IS_SO = { '<': (a, b) => a < b, '>': (a, b) => a > b, '<=': (a, b) => a <= b, '>=': (a, b) => a >= b, '=': (a, b) => a === b };
+  const goesBy = (t, what, is = {}) => { const g = t.goes || (tk.data && tk.data.goes && (tk.data.goes[low(t.space && t.space.handle)] || tk.data.goes[''])); return !g || (g[what] || []).some(r => r.every(([k, op, n]) => is[k] !== undefined && IS_SO[op](is[k], n))); };
   // A task that is being written has no hashtag until the server gave it one: it goes by ~ and a number, and what is changed of it meanwhile is told once it has its own
   const tkNew = new Map(), tagNow = tag => { const c = tkNew.get(low(tag)); return c && c.got ? c.got.hashtag : tag; }, tagSoon = async tag => { const c = tkNew.get(low(tag)); return !c ? tag : await c.done ? c.got.hashtag : ''; };
   // The list, taken as the server gave it. A task of which it says what it said before stays the one it was: its row is made once (taskRow), however often a list of hundreds is read and drawn again
@@ -124,9 +128,9 @@
 
   /* Its status, from the list, its window or a page that shows it. Two answers of the server are known before it gives them, and asked or waited for first: a member is on one clock at a time, so they choose; and a task is
      finished after its steps, so one with steps that are still open changes on the page only once the server has said that it may */
-  const stepsLeft = t => { const p = t.progress || t.steps; return (p ? p[1] - p[0] : 0) || 0; };
+  const stepsIs = t => { const p = t.progress || t.steps || [0, 0]; return { open: p[1] - p[0] || 0, done: p[0] || 0 }; }, stepsLeft = t => stepsIs(t).open;
   async function taskSet({ task: tag, state, over = false }, more = {}) {
-    const t = taskOf(tag), done = state === 'Finished', left = t && done ? stepsLeft(t) : 0, waits = left > 0 && !given('MayFinishTasksEarly'), ran = state === 'Working' && !over && t && t.forMe && route()[0] === 'tasks' && tk.data.tasks.find(x => x.tracked && x.tracked.mine && !isTask(t.hashtag)(x));
+    const t = taskOf(tag), done = state === 'Finished', left = t && done ? stepsLeft(t) : 0, waits = left > 0 && !given('MayFinishTasksEarly') && goesBy(t, 'sealed', stepsIs(t)), ran = state === 'Working' && !over && t && t.forMe && route()[0] === 'tasks' && tk.data.tasks.find(x => x.tracked && x.tracked.mine && !isTask(t.hashtag)(x));
     if (ran) { if (!(await taskBusy({ hashtag: ran.hashtag, since: ran.tracked.mine }))) return false; over = true; }
     const well = k => { if (more.quiet) return; if (!k) ribbons(); toast(!k ? Tx('SayWellDoneItIs9i1b', "Well done! It is {}", W('Finished')) : k === 1 ? Tx('SayItIsOneOfItsStepsIsStillOpen89zi', "It is {}. One of its {steps} is still open", W('Finished')) : Tx('SayItIsOfItsStepsAreStillOpen6cpe', "It is {}. {} of its {steps} are still open", W('Finished'), k)); };
     if (done && !waits) well(left); else if (waits && !more.quiet) stateNot({}, { open: left, hashtag: t.hashtag });
@@ -142,16 +146,25 @@
   }
   const openedSays = list => toast(list.length === 1 ? Tx('SayIsOpenAgain78cv', "{} is open again", stepCalled(list[0])) : Tx('SayOpenAgain92x3', "Open again: {}", list.map(stepCalled).join(', ')));
 
+  /* The first line that whoever has a task checks starts their clock, as if they had set it to Working, where the rules say so and their clock runs on no other task (setState, apps/3897375.js). In the window, which knows how
+     far the checklist is, and then in the list */
+  function clockWith(r, kind, at, c, of) {
+    if (kind === 'tasks') { const t = c.began && rowOf(r, of); if (t) taskAs(t, { state: 'Working' }, at); return; }
+    if (!isTask(of)(r)) return; const got = c.got && typeof c.got.state === 'object' ? c.got.state : c.got; c.began = got ? !!got.tracking : !isDone(r.state) && !!r.forMe && !!r.may.time && !(r.tracked && r.tracked.mine) && !(tk.data ? tk.data.tasks : []).some(x => x.tracked && x.tracked.mine && !isTask(of)(x)) && goesBy(r, 'starts', stepsIs(r));
+    if (c.began) taskAs(r, { state: 'Working' }, at, true);
+  }
+  const clockSays = c => { if (c.began) toast(Tx('SayYourClockRunsNowItStopsOnceYouSetThisTo1ivm', "Your clock runs now. It stops once you set this to {}", W('Finished'))); return c.done; };
   /* A line of the checklist: checked or opened again (state), or said yes or no to (say, where it asks: a no takes it out of the way, and a yes to one that is out of the way opens it again). A line that is a task has the one
      status it has as a task; any other is told of the task it is in (tin) */
   function stepDo({ tag, tin, sub, state, say }) {
     const root = tk.open, of = tin && !sub ? tin : tag, body = { task: of, ...(of === tag ? {} : { step: tag }), ...(say === undefined ? { state } : { say }) };
-    return taskDo(root, 'step/' + low(tin) + '/' + low(tag), {}, { to: '/api/tasks/state', on: ['task/' + low(of)], body, no: r => { if (!r || !r.open) return false; toast(r.error || leftSay(r.open)); return true; }, yes: r => { tk.moved = true; if (r.opened) openedSays(r.opened); }, lay(r, kind, at, c) {
-      if (kind === 'tasks') { const t = sub && state && rowOf(r, tag); if (t) taskAs(t, { state }, at); return; }
+    const begins = state === 'Finished' && !sub && say === undefined;
+    return clockSays(taskDo(root, 'step/' + low(tin) + '/' + low(tag), {}, { to: '/api/tasks/state', on: ['task/' + low(of)], body, no: r => { if (!r || !r.open) return false; toast(r.error || leftSay(r.open)); return true; }, yes: r => { tk.moved = true; if (r.opened) openedSays(r.opened); if (r.tracking && low(of) !== low(root)) taskAfter(); }, lay(r, kind, at, c) {
+      if (kind === 'tasks') { const t = sub && state && rowOf(r, tag); if (t) taskAs(t, { state }, at); if (begins) clockWith(r, kind, at, c, of); return; }
       const all = (r.steps || []).filter(s => isTask(tag)(s) && (s.task || !tin || low(s.in) === low(tin))); let to = state; if (!all.length) return;
       if (say !== undefined) { to = say === 'no' ? 'Cancelled' : all[0].state === 'Cancelled' ? 'Pending' : all[0].state; for (const s of all) Object.assign(s, { said: say || undefined, saidBy: meNow(), saidAt: at }); }
-      c.by = stepAs(r, { tag, tin: sub ? '' : tin, state: to }, at, c.got);
-    } }).done;
+      c.by = stepAs(r, { tag, tin: sub ? '' : tin, state: to }, at, c.got); if (begins) clockWith(r, kind, at, c, of);
+    } }));
   }
 
   // What is written on a task: an update, the answer of a step, time by hand. Refused, it goes back into the box it was written in (back)
@@ -161,9 +174,9 @@
       if (kind === 'task' && isTask(tagNow(tag))(r) && !(c.got && r.comments.some(isTask(c.got.hashtag)))) r.comments.push({ hashtag: c.got ? c.got.hashtag : '', text, author: meNow(), time: at }); } }).done;
   }
   function taskAnswer(tag, step, body, back, whole) {      // whole: with all it asks for, so it counts as answered at once
-    return taskDo(tag, 'step/' + low(tag) + '/' + low(step), {}, { to: '/api/tasks/answer', body: { task: tag, step, ...body }, no: tellBack(back), yes: () => { tk.moved = true; if (!whole) taskAfter(); }, on: ['task/' + low(tk.open)], lay(r, kind, at, c) {
-      if (kind !== 'task' || !whole) return; for (const s of (r.steps || []).filter(s => isTask(step)(s) && low(s.in) === low(tag))) if (s.ask && !s.ask.answer) s.ask.answer = { by: meNow(), comment: c.got ? c.got.comment : '' };
-      c.by = stepAs(r, { tag: step, tin: tag, state: 'Finished' }, at, c.got && c.got.state); } }).done;
+    return clockSays(taskDo(tag, 'step/' + low(tag) + '/' + low(step), {}, { to: '/api/tasks/answer', body: { task: tag, step, ...body }, no: tellBack(back), yes: () => { tk.moved = true; if (!whole) taskAfter(); }, on: ['task/' + low(tk.open)], lay(r, kind, at, c) {
+      if (kind !== 'task' || !whole) { if (kind === 'tasks') clockWith(r, kind, at, c, tag); return; } for (const s of (r.steps || []).filter(s => isTask(step)(s) && low(s.in) === low(tag))) if (s.ask && !s.ask.answer) s.ask.answer = { by: meNow(), comment: c.got ? c.got.comment : '' };
+      c.by = stepAs(r, { tag: step, tin: tag, state: 'Finished' }, at, c.got && c.got.state); clockWith(r, kind, at, c, tag); } }));
   }
   // A stretch of time: written by hand (start, end), put right (entry, start, end) or taken away (entry, remove), with what it was before (was)
   function taskTimed(tag, { entry, start, end, remove }, was, back) {

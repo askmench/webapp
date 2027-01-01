@@ -827,7 +827,6 @@
  "CharactersInTheNameOfAField": 60,
  "WordsLookedForInAList": 8,
  "CharactersLookedForInAList": 120,
- "HoursBeforeAFreeTaskIsTold": [24, 3],
  "HourMembersAreToldFrom": 8,
  "TextsAboutFreeTasksADay": 4,
  "HourMembersAreToldUntil": 20,

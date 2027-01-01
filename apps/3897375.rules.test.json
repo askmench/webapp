@@ -1,0 +1,8 @@
+[
+ { "id": 0, "h": "FinishATaskAfterItsSteps", "title": "Finish a task only after its steps", "about": "", "when": [{ "key": "open", "op": ">=", "n": 1 }], "does": [{ "key": "sealed" }], "odd": [], "spaces": [] },
+ { "id": 0, "h": "StartAClockWithTheFirstStep", "title": "Start the clock with the first step somebody checks", "about": "", "when": [{ "key": "done", "op": ">=", "n": 1 }, { "key": "open", "op": ">=", "n": 1 }], "does": [{ "key": "starts" }], "odd": [], "spaces": [] },
+ { "id": 0, "h": "StopAClockThatWasLeftRunning", "title": "Stop a clock that was left running with the last thing done", "about": "", "when": [{ "key": "idle", "op": ">", "n": 10 }], "does": [{ "key": "stops" }], "odd": [], "spaces": [] },
+ { "id": 0, "h": "KeepANewTaskToItsPeople", "title": "Keep a new task to the people it is for", "about": "", "when": [], "does": [{ "key": "kept" }], "odd": [], "spaces": [] },
+ { "id": 0, "h": "TellAProjectADayBefore", "title": "Tell the people of a project a day before that nobody took a task", "about": "", "when": [{ "key": "ahead", "op": "<=", "n": 24 }], "does": [{ "key": "told" }], "odd": [], "spaces": [] },
+ { "id": 0, "h": "TellAProjectThreeHoursBefore", "title": "Tell them once more three hours before", "about": "", "when": [{ "key": "ahead", "op": "<=", "n": 3 }], "does": [{ "key": "told" }], "odd": [], "spaces": [] }
+]

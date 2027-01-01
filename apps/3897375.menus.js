@@ -4,13 +4,16 @@
 module.exports = {
   TaskMenu: { _: 'names', edit: 'TaskMenuEditTask', duplicate: 'TaskMenuDuplicate', pin: 'PinToLeftMenu', unpin: 'UnpinFromLeftMenu', copyHashtag: 'CopyHashtag', leave: 'TaskMenuStepOffThisTask', space: 'workspace',
     people: 'TaskMenuGivenTo', due: 'DueDate', until: 'TaskMenuAskUntilDone', unarchive: 'TaskMenuBringBack', archive: 'TaskMenuArchive', delete: 'TaskMenuDelete' },
-  // (the menu of a space, here and in Spaces; adding a space under one and moving one are Spaces' alone)
-  TaskTeamMenu: { edit: 'TaskTeamMenuEdit', add: 'TeamMenuAddUnder', move: 'TeamMenuMoveUnder', duplicate: 'TaskTeamMenuDuplicate', pin: 'PinToLeftMenu', unpin: 'UnpinFromLeftMenu', copyHandle: 'CopyHandle', unarchive: 'TaskTeamMenuBringBack', archive: 'TaskTeamMenuArchive',
+  // (the menu of a space, here and in Spaces; adding a space under one and moving one are Spaces' alone. rules: what its tasks go by, 3897375.page.rules.js)
+  TaskTeamMenu: { edit: 'TaskTeamMenuEdit', rules: 'TaskRules', add: 'TeamMenuAddUnder', move: 'TeamMenuMoveUnder', duplicate: 'TaskTeamMenuDuplicate', pin: 'PinToLeftMenu', unpin: 'UnpinFromLeftMenu', copyHandle: 'CopyHandle', unarchive: 'TaskTeamMenuBringBack', archive: 'TaskTeamMenuArchive',
     delete: 'TaskTeamMenuDelete' },
   TaskStatus: { _: 'names', Pending: 'Pending', Working: 'Working', Finished: 'Finished', Cancelled: 'Cancelled' },
   CompletedTasks: { Pending: 'Pending', Working: 'Working', Finished: 'Finished', Cancelled: 'Cancelled' },      // which of them are done: the ones that stand there
   // how a task comes again: a line of it names one of them, with a number after it (3897375.repeats.js)
   TaskRepeats: { week: 'RepeatsOnDaysOfTheWeek', month: 'RepeatsOnDaysOfTheMonth', after: 'RepeatsDaysAfterItIsDone' },
+  // what a rule of Tasks measures, and what it says then (3897375.rules.js)
+  TaskMeasures: { _: 'server', open: 'StepsStillOpen', done: 'StepsCheckedOff', idle: 'HoursWithNothingDone', ahead: 'HoursBeforeAFreeTaskIsTold' },
+  TaskRulesSay: { _: 'server', sealed: 'CannotBeFinished', starts: 'StartsItsClock', stops: 'StopsItsClock', kept: 'KeptToItsPeople', told: 'TellsItsPeople' },
   TaskDueGroups: { _: 'names', past: 'TasksOverdue', today: 'TasksDueToday', tomorrow: 'TasksDueTomorrow', week: 'TasksDueThisWeek', next: 'TasksDueNextWeek', later: 'TasksDueLater', none: 'TasksNoDueDate' },
   // the tabs of the app: the list of the tasks, which is the app itself, the same tasks on their days, and who has how much of them (TAB_OF, page/start.js)
   TasksTabs: { tasks: 'TasksTabsList', calendar: 'calendar', workload: 'Workload' },

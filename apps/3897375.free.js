@@ -5,8 +5,8 @@
    from the space upwards, that chose one (7694826.greet.js). Where none did, nobody is written to, and Messages alone says what happened. No AI model writes any of it, so it costs nothing.
 
      stepped    somebody left a task and nobody has it any more: at once. The agent says so under the task, and tells everybody in the space but the one who left it
-     look       a task that nobody took starts soon: everybody in the space is told, of all such tasks of the space together. The hours before it starts at which that is said are a number on Mench
-                (@HoursBeforeAFreeTaskIsTold, "24, 3": a day before, and again three hours before), and it is said only between two hours of the day there (@HourMembersAreToldFrom, @HourMembersAreToldUntil):
+     look       a task that nobody took starts soon: everybody in the space is told, of all such tasks of the space together. How many hours before it starts that is said, the rules of Tasks say
+                (3897375.rules.js, `told`: a day before, and again three hours before, unless the space says it otherwise), and it is said only between two hours of the day there (@HourMembersAreToldFrom, @HourMembersAreToldUntil):
                 what falls into the night waits for the morning. One that has begun is counted from the hour it is due; one that is past that is told of no more
 
      changed    a task somebody has was cancelled, or is to be done at another time, because what it is about changed: a cleaning follows its reservation (7691979.checkout.js). The agent said under it what happened and why.
@@ -21,7 +21,7 @@
 const mench = require('../interactions'), spaces = require('../spaces'), zones = require('../zones'), together = require('../together');
 const { INCLUDE, LISTED_INTENT: LISTED } = require('../ids');
 const Sx = require('../say');
-const N = Number, MOST = require('../numbers')({ before: 'HoursBeforeAFreeTaskIsTold', from: 'HourMembersAreToldFrom', until: 'HourMembersAreToldUntil', texts: 'TextsAboutFreeTasksADay' }), STEPPED = 'WhenSomebodyStepsOffATask';
+const N = Number, MOST = require('../numbers')({ from: 'HourMembersAreToldFrom', until: 'HourMembersAreToldUntil', texts: 'TextsAboutFreeTasksADay' }), STEPPED = 'WhenSomebodyStepsOffATask';
 const one = v => String(v ?? '').replace(/\s+/g, ' ').trim(), minutes = t => Math.floor(Date.parse(t.slice(0, 10) + 'T' + (t.slice(11, 16) || '00:00') + ':00Z') / 60000);
 const dayName = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
@@ -43,7 +43,7 @@ function when({ start = '', due = '' }) {
 }
 
 /* q, pool, idsOf      ask the database, write, and find an entity by the handle it was born with
-   tasks               free(spaces, { from, to, only }): the open tasks of these spaces that nobody has; comment(): an update under one
+   tasks               free(spaces, { from, to, only }): the open tasks of these spaces that nobody has; comment(): an update under one; goes: the rules (3897375.rules.js)
    agentOn, siteOf     the agent that welcomes on a site, and a site by its number, with the host its links lead to
    email, text, tell   email(member, { kind, subject, text, site }) → '' or why it was not sent; text(member, { words, site, most }) the same, `most` a day; tell(member, { title, body, to, tag }): their phone
    called              called(me, entities): what the homes a connection brought in are called to a member (server.js, calledFor)
@@ -99,12 +99,12 @@ module.exports = ({ q, pool, idsOf, tasks, agentOn, siteOf, email, text: texted 
   }
   /** The tasks that start soon and that nobody took: what every few minutes is looked for. Gives what it did, in words, '' where there was nothing to say */
   async function look() {
-    const p = await spaces.now(), k = await list(); if (!k.told) return '';
-    const z = await zones.now(q), hours = [].concat(MOST.before);
-    const speaks = new Map(); for (const t of p.byId.values()) if (!t.archived && t.people.size && awake(z, t.id)) { const v = await voice(p, t.id); if (v) speaks.set(t.id, v); } if (!speaks.size) return '';
-    const day = n => new Date(now() + n * 86400000).toISOString().slice(0, 10), days = { from: day(-1), to: day(1 + Math.ceil(Math.max(...hours) / 24)) }, all = await tasks.free([...speaks.keys()], days); if (!all.length) return '';
+    const p = await spaces.now(), k = await list(); if (!k.told) return ''; await tasks.goes.look();
+    const z = await zones.now(q), hoursOf = (/** @type {number} */ space) => tasks.goes.at(space).when('told').flatMap(r => r.filter(([of, op]) => of === 'ahead' && op === '<=').map(x => x[2]));      // (how many hours before, as that space has it)
+    const speaks = new Map(); for (const t of p.byId.values()) if (!t.archived && t.people.size && awake(z, t.id)) { const v = hoursOf(t.id).length ? await voice(p, t.id) : null; if (v) speaks.set(t.id, v); } if (!speaks.size) return '';
+    const day = n => new Date(now() + n * 86400000).toISOString().slice(0, 10), days = { from: day(-1), to: day(1 + Math.ceil(Math.max(...[...speaks.keys()].flatMap(hoursOf)) / 24)) }, all = await tasks.free([...speaks.keys()], days); if (!all.length) return '';
     const last = new Map((await mench.links(q, { entity_type: LISTED, entity_out: k.told, intent_out: all.map(t => t.id), by: 'l.intent_out' }, 'l.intent_out AS id, max((SELECT c.time FROM mench.interactions c WHERE c.id = l.id)) AS time')).map(r => [N(r.id), new Date(r.time).getTime()]));
-    const by = new Map(); for (const t of all) { const space = spaces.find(p, t.space.handle).id, w = here(z, space), since = dueSince(t, w.day + ' ' + w.time, hours, MOST.from); if (since === null) continue;
+    const by = new Map(); for (const t of all) { const space = spaces.find(p, t.space.handle).id, w = here(z, space), since = dueSince(t, w.day + ' ' + w.time, hoursOf(space), MOST.from); if (since === null) continue;
       if (last.has(t.id)) { const told = zones.wall(z.of(space), last.get(t.id)); if (minutes(told.day + ' ' + told.time) >= since) continue; }
       by.set(space, [...(by.get(space) || []), t.id]); }
     let n = 0; for (const [space, ids] of by) { const v = speaks.get(space), its = (await read(p, space, days)).filter(t => ids.includes(t.id)).sort((a, b) => String(a.start || a.due).localeCompare(String(b.start || b.due))); if (!its.length) continue;

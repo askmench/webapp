@@ -82,7 +82,7 @@ const grouped = (rows, of) => { const out = new Map(); for (const r of rows) { c
 const asSent = (sent, rows) => { const there = new Map(rows.map(r => [r.handle.toLowerCase(), r.handle])); return sent.map(h => there.get(h.toLowerCase())).filter(Boolean); };
 
 const MAY = require('../numbers')({ made: 'TasksAndCommentsAnHour', set: 'ChangesOfTasksAnHour', listed: 'TasksInAList', steps: 'StepsReadOfATask', deep: 'LevelsOfSteps', text: 'CharactersInAMessage' });
-module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, after, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], besides = async () => false, spaceOrder = async () => [], asked = async () => new Set(), source, read, reports = async () => undefined, buys = async () => false, comes = async () => undefined, called = async () => new Map(), as = async () => undefined, IS_FILE = null, readers = null, asking = () => '', agents = { among: async () => new Set(), named: async () => [], near: async () => [] } }) => {      // (asking: how this member reads, where they are who asks, signed in on the site, and '' for anybody else; reports: what this member can report of the home a task names; comes: who comes next to that home; called: of some entities, what those that a connection brought in are called to this member, '' where they are not told)
+module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, freeHandle, idsOf, social, after, ACTIVE, NOTIFY = 0, members = async () => [ACTIVE], besides = async () => false, spaceOrder = async () => [], asked = async () => new Set(), source, read, reports = async () => undefined, buys = async () => false, comes = async () => undefined, called = async () => new Map(), as = async () => undefined, IS_FILE = null, readers = null, asking = () => '', agents = { among: async () => new Set(), named: async () => [], near: async () => [] }, ruledBy = null, remove }) => {      // (ruledBy: whose rules hold for everybody (3897375.rules.js), and remove: takes an intent away (apps/31912.js); asking: how this member reads, where they are who asks, signed in on the site, and '' for anybody else; reports: what this member can report of the home a task names; comes: who comes next to that home; called: of some entities, what those that a connection brought in are called to this member, '' where they are not told)
   const { Say, Refuse } = pub;
   const N = Number;
   const CHOICE_MARKS = [ID.SINGLE, ID.MULTI];         // @SingleChoice and @MultipleChoice: an intent that asks to pick
@@ -138,7 +138,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     k.done = DONE;
     return k;
   });
-  const ready = async () => { const k = await ids(); if (!k) throw new Say(Sx('SayTasksAreBeingPreparedTryAgainInAMinute8rmy', "{Tasks} are being prepared. Try again in a minute")); return k; };
+  const goes = require('./3897375.rules')({ q, pool, pub, by: ruledBy, remove: (site, me, r) => remove(site, me, r.id, { confirm: '#' + r.h }) });      // when a task can be finished, when its clock starts and stops, and who reads a new one
+  const ready = async () => { const [k] = await Promise.all([ids(), goes.look()]); if (!k) throw new Say(Sx('SayTasksAreBeingPreparedTryAgainInAMinute8rmy', "{Tasks} are being prepared. Try again in a minute")); return k; };
+  // the rules a page goes by itself, as somebody presses (3897375.page.atonce.js), in a space or (0) in none
+  const rulesTold = space => Object.fromEntries(['sealed', 'starts', 'kept'].map(what => [what, goes.at(space).when(what)]));
+  // the space a task is in: the first it names
+  const placeOf = async (run, id) => { const all = [...spaces.held().byId.keys()], [l] = all.length ? await mench.links(run, { intent_in: id, entity_in: all, entity_out: mench.NONE, intent_out: mench.NONE }, 'l.entity_in', 'l.id', 1) : []; return l ? N(l.entity_in) : 0; };
 
   // The terms of a task (what it pays, how long it should take): the entities placed under @TaskTerms, in its order. A task or
   // a step names one on a line of its own, with its value after it ("@EstimatedMinutes 30"); the value is read from the
@@ -360,7 +365,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   /* ---------- time tracked ----------
      The time somebody spent on a task is one link for each stretch of it (apps/3898243.js). Setting a task to Working is what starts one, for the member who set it; the task leaving Working, whoever moves it, ends every
      one running on it. A member has one running at most. One can also be written whole, by hand, put right, and taken away again. */
-  const stop = async (run, site, me, k, x, at) => { await time.put(run, site.id, me.id, k.time, { ...x, end: at }, x.id); return 1; };
+  const stop = async (run, site, me, k, x, at) => { await time.put(run, site.id, me.id, k.time, { ...x, end: await leftAt(run, x, at, await placeOf(run, x.task)) || at }, x.id); return 1; };
+  // One that somebody left running ends with the last thing they did on its task, a line they checked or what they wrote under it, where a rule says that it was left (3897375.rules.js). '' where it was not
+  async function leftAt(run, x, at, space) {
+    const left = since => goes.at(space).says('stops', { idle: (Date.parse(at) - Date.parse(since)) / 3600000 }); if (!left(x.start)) return '';
+    const [r] = await mench.interactions(run, { entity_creator: x.who, intent_out: x.task, time: { from: x.start, under: at }, if: 'c.intent_in IS DISTINCT FROM c.intent_out' }, 'max(c.time) AS time'), last = r && r.time ? new Date(r.time).toISOString() : ''; return last && left(last) ? last : '';
+  }
 
   // Who a task is given to: the members and the agents it names with +@, or with _@ on an older one (given.js), and nobody else.
   //   named: its references that put an entity on it; folk: which of those entities are members, or agents (3897375.agents.js)
@@ -419,7 +429,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     for (const t of tasks) {
       const refs = refsOf.get(N(t.id)) || [], named = refs.filter(r => ASSIGN().includes(N(r.type))), ids = [...new Set(named.map(r => N(r.entity_in)))], theirs = ids.filter(id => p.byId.has(id)), priv = refs.some(r => lets.includes(N(r.type)));      // (private: it says whom it is for. One that only leaves somebody out is as open as any)
       const who = givenTo(named, works), mine = N(t.creator) === me.id;
-      const s = { who, forMe: who.includes(me.id), aided: who.some(id => aides.has(id)), mine, admins: named.filter(given.runs).map(r => N(r.entity_in)), admin: named.some(r => given.runs(r) && N(r.entity_in) === me.id), circle: mine || ids.includes(me.id) || theirs.some(id => opens.has(id) || follows.has(id)), priv, kept: !folk.has(N(t.creator)),
+      const s = { who, forMe: who.includes(me.id), aided: who.some(id => aides.has(id)), mine, admins: named.filter(given.runs).map(r => N(r.entity_in)), admin: named.some(r => given.runs(r) && N(r.entity_in) === me.id), at: theirs[0] || 0, circle: mine || ids.includes(me.id) || theirs.some(id => opens.has(id) || follows.has(id)), priv, kept: !folk.has(N(t.creator)),
         space: theirs.length > 0, ...(at => ({ leads: at(runs).length > 0, there: at(opens) }))(of => [...new Set(refs.filter(r => of.has(N(r.entity_in)) && (!priv ? ASSIGN().includes(N(r.type)) : lets.includes(N(r.type)))).map(r => N(r.entity_in)))]) };
       out.set(N(t.id), { ...s, may: rightsOf(s, me) });
     }
@@ -512,7 +522,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // the same put together, with what it is made of: { list, names, shows, views } (memory.js says what each is)
   async function listed(me, k) {
     const on = { names: new Set([me.id, k.todo, N(k.perStart)]), shows: new Set(), limited: [], forms: await apart(asked) };      // (the steps of the forms that write tasks are read anew far more often than they change)
-    const known = await theirSpaces(q, me), theirs = [...known.values()].filter(theirsOf).map(w => w.id);
+    const known = await theirSpaces(q, me), theirs = [...known.values()].filter(theirsOf).map(w => w.id); await goes.look();
     const all = await q(`SELECT ${CARD}, (${isOpen('$5')}) AS open, ${GRANTED('p', '$2', me.id)} AS granted,
         ${k.perStart ? `(EXISTS (SELECT 1 FROM mench.active_links v WHERE v.intent_in = p.id AND v.entity_in = ${N(k.perStart)} AND v.entity_out IS NULL AND v.intent_out IS NULL)
           AND EXISTS (SELECT 1 FROM mench.active_links n WHERE n.entity_type = ${NEXT} AND n.intent_out = p.id AND n.intent_in IS NOT NULL AND n.entity_in IS NULL AND n.entity_out IS NULL))` : 'false'} AS inside      -- seen in the tasks it is met from, and not alone
@@ -541,7 +551,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     for (const id of [...theirs, ...left.map(w => w.id)]) if (!on.names.has(id)) for (const top of [spaces.above(p, id).pop() || id]) for (const x of [top, ...spaces.under(p, top, true)]) on.names.add(x);
     for (const w of left) for (const id of [w.id, ...spaces.everyone(p, w.id).keys()]) on.shows.add(id);
     const views = on.limited.length && viewed.length && (await mench.links(q, { intent_in: [...new Set(on.limited)], entity_type: viewed, intent_out: mench.SOME, entity_in: mench.NONE, entity_out: mench.NONE }, '1', '', 1)).length ? [me.id] : [];
-    return { names: on.names, shows: on.shows, views, list: { tasks, more: rows.length > MAY.listed || undefined, spaces: left.map(w => ({ id: w.id, handle: w.handle, name: w.name, cover: w.cover, runs: w.runs || undefined, follows: w.follows || undefined, member: w.member || undefined, archived: w.archived || undefined, under: w.under || undefined, members: folk.get(w.id) || [] })) } };
+    const every = rulesTold(0), own = left.map(w => [w.handle.toLowerCase(), rulesTold(w.id)]).filter(([, x]) => JSON.stringify(x) !== JSON.stringify(every));
+    return { names: on.names, shows: on.shows, views, list: { tasks, goes: { '': every, ...Object.fromEntries(own) }, more: rows.length > MAY.listed || undefined, spaces: left.map(w => ({ id: w.id, handle: w.handle, name: w.name, cover: w.cover, runs: w.runs || undefined, follows: w.follows || undefined, member: w.member || undefined, archived: w.archived || undefined, under: w.under || undefined, members: folk.get(w.id) || [] })) } };
   }
 
   // The tasks that name any of these entities, newest first, as the list describes them, and only those the reader may read: the
@@ -610,7 +621,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     if (!row) return null;
     if (!may(row, me)) return { hashtag: row.hashtag, locked: true };
     const isTask = (await mench.links(q, { intent_in: row.id, entity_in: k.todo, entity_out: mench.NONE, intent_out: mench.NONE }, '1', '', 1)).length > 0;
-    const known = await theirSpaces(q, me);
+    const known = await theirSpaces(q, me); await goes.look();
     const [t] = await describe([row], me, k, known), refs = isTask ? await mench.links(q, { intent_in: row.id, entity_type: MENTION, entity_in: mench.SOME, entity_out: mench.NONE, intent_out: mench.NONE }, 'entity_in, value', listOrder.LEADS('')) : [], told = refs.length ? reports(me, refs.map(r => N(r.entity_in))).catch(() => undefined) : undefined,
       ahead = refs.length && !t.done ? comes(me, refs.map(r => N(r.entity_in)), String(t.start || t.due || '').slice(0, 10)).catch(() => undefined) : undefined;      // (what is done needs to know of nobody who comes)
     // what it names that no field of its window says, such as a home and a booking: each by its name and its picture. One that a connection brought in is called nothing but what it is there ("Listing"): it is said by the
@@ -689,13 +700,13 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     }
     // whoever runs its space, or every one, and changes who it is given to only as that: the people of its space, to choose among
     const group = t.giveGroup && t.space ? spaces.find(spaces.held(), t.space.handle) : null, groupPeople = group ? (await folkOf([group.id])).get(group.id) : undefined;
-    return { ...t, groupPeople, isTask, yn: yn || undefined, form, reports: await told, buys: (refs.length > 0 && !t.done && (await buys(refs.map(r => N(r.entity_in))).catch(() => false))) || undefined, ahead: await ahead, about, text: card.text, known: card.known, edits: card.edits, files: card.files, may: { state: t.on, dates: t.dates, set: t.set, edit: t.edit, give: !!t.give, giveGroup: !!t.giveGroup, pick: !!t.pick, time: !!t.forMe && !!k.time }, entries, stepsTime,
+    return { ...t, goes: rulesTold(await placeOf(q, row.id)), groupPeople, isTask, yn: yn || undefined, form, reports: await told, buys: (refs.length > 0 && !t.done && (await buys(refs.map(r => N(r.entity_in))).catch(() => false))) || undefined, ahead: await ahead, about, text: card.text, known: card.known, edits: card.edits, files: card.files, may: { state: t.on, dates: t.dates, set: t.set, edit: t.edit, give: !!t.give, giveGroup: !!t.giveGroup, pick: !!t.pick, time: !!t.forMe && !!k.time }, entries, stepsTime,
       stateBy: own ? who.get(own.by) : undefined, stateAt: own ? own.at : undefined, parents: parents.length ? parents : undefined,
       progress: t.steps, steps: stepsList, terms: termsIn(terms, card.text), comments, ...(t.repeats || /(^|\s)\+#/.test(card.text || '') ? await repeats.around(row.id, k, `(${isOpen(':limits')} OR p.entity_creator = :me OR ${GRANTED('p', ':me', me.id)})`, { limits: LIMITS, me: me.id }) : {}) };
   }
 
   // What happened to a task, the whole of it, for its tab in the window (apps/3897375.log.js)
-  const repeats = require('./3897375.repeats')({ q, pool, idsOf, pub, made, ids, read, as, steps: async (run, id, me) => (await stepsOf(run, [id], me, await ready())).get(String(id)), today: async id => { const p = await spaces.now(), [at] = await mench.links(q, { intent_in: id, entity_in: [...p.byId.keys()], entity_out: mench.NONE, intent_out: mench.NONE }, 'entity_in', 'id', 1); return require('../zones').today(q, at ? N(at.entity_in) : 0); } });      // a task that repeats
+  const repeats = require('./3897375.repeats')({ q, pool, idsOf, pub, made, ids, read, as, steps: async (run, id, me) => (await stepsOf(run, [id], me, await ready())).get(String(id)), today: async id => { await spaces.now(); return require('../zones').today(q, await placeOf(q, id)); } });      // a task that repeats
   const logOf = require('./3897375.log')({ q, pub, members, limits: LIMITS, spaceIds: () => spaces.held().byId });
   async function history(site, me, wanted) {
     if (!me) return { signin: true };
@@ -810,8 +821,8 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   // state; each move is an interaction of its own, written by this member. The answer lists what moved by itself: `closed` and
   // `opened`, by hashtag.
   //
-  // The clock follows the task's own state. A member who sets a task to Working starts a stretch of their time on it,
-  // and nothing else starts one. A task that leaves Working, whoever moved it, ends every stretch running on it. A member
+  // The clock follows the task's own state. A member who sets a task to Working starts a stretch of their time on it, and so does whoever checks
+  // a line of its checklist, where the rules say so and their clock runs on no other task. A task that leaves Working, whoever moved it, ends every stretch running on it. A member
   // is on one clock at a time: setting a second task to Working is answered with `busy` and the task they are on, and
   // nothing is written, until they say `switch`: then that stretch ends, its task goes back to Pending (unless someone
   // else is still on its clock), and this one starts.
@@ -825,7 +836,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     const { say } = body; if (say !== undefined && me.viaKey) throw new Refuse(Sx('SayAYesOrANoIsSaidOnTheSiteByWhoeverIsAsked3b0n', "A yes or a no is said on the {site}, by whoever is asked"));
     let want = say === 'no' ? 'Cancelled' : say === undefined ? STATES.find(s => s.toLowerCase() === String(body.state || '').toLowerCase()) : ['yes', ''].includes(say) && k.yn && 'Pending';
     if (!want) throw new Say(Sx('SayChoosePendingWorkingFinishedOrCancelled2lfc', "Choose {Pending}, {Working}, {Finished} or {Cancelled}"));
-    let done = null; const said = await together(pool, async run => {
+    let done = null, to = want; const said = await together(pool, async run => {
       const find = async h => (await mench.intents(run, { named: tag(h), given: { limits: LIMITS, me: me.id } }, `p.id, p.hashtag, p.entity_creator AS creator, (${isOpen(':limits')}) AS open, ${GRANTED('p', ':me', me.id)} AS granted`))[0];
       let task = await find(body.task);
       if (!task) throw new Say(Sx('SayThatTaskNoLongerExists', "That {task} no longer exists"));
@@ -854,12 +865,11 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       }
       const stand = await standing(run, me, task);
       if (!stand.may.state && sure !== true) throw await notYours(run, stand, Sx('SayChangeItsStatus7oi6', "change its status"));
-      // finished after its steps: each of them Finished, or Cancelled and so out of the way. Early only for whoever was given that
+      // finished after its steps: each of them Finished, or Cancelled and so out of the way. Early for whoever was given that, and where the rules let everybody (3897375.rules.js). far: how many are open and done
+      const far = async () => { const own = (await stepsOf(run, [task.id], me, k, true)).get(String(task.id)), all = own.list.length ? await statesOf(run, [String(task.id), ...own.tasks], k) : null, open = own.list.filter(id => !isClosed(stepState(all, task.id, id, own.tasks.has(id)))); return { unseen: open.filter(id => own.shut.has(id)).length, is: { open: open.length, done: own.list.length - open.length } }; };
       let early = 0; if (node === task && want === 'Finished') {
-        const own = (await stepsOf(run, [task.id], me, k, true)).get(String(task.id));
-        const all = own.list.length ? await statesOf(run, [String(task.id), ...own.tasks], k) : null;
-        const open = own.list.filter(id => !isClosed(stepState(all, task.id, id, own.tasks.has(id)))), left = open.length, unseen = open.filter(id => own.shut.has(id)).length;
-        if (may$(me, 'MayFinishTasksEarly')) early = left;
+        const { unseen, is } = await far(), left = is.open;
+        if (may$(me, 'MayFinishTasksEarly') || !goes.at(stand.at).says('sealed', is)) early = left;
         else if (left) {
           return { ok: false, open: left, hidden: unseen || undefined, hashtag: task.hashtag, error: shut(me, 'MayFinishTasksEarly', 0, (left === 1 ? Sx('SayOneOfItsStepsIsStillOpenATaskIsFinishedAfter6fup', "One of its {steps} is still open. {A task} is finished after its {steps}") : Sx('SayOfItsStepsAreStillOpenATaskIsFinishedAfterIt4wih', "{} of its {steps} are still open. {A task} is finished after its {steps}", left))
             + (unseen ? '. ' + (unseen === 1 ? Sx('SayOneOfThemIsATaskYouCannotOpen', "One of them is {a task} you cannot open") : Sx('SayOfThemAreTasksYouCannotOpen6tue', "{} of them are {tasks} you cannot open", unseen)) : '')) };
@@ -895,9 +905,12 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       const changed = await write(node, want); if (changed && node === task) done = { id: N(task.id), hashtag: task.hashtag };
       const moved = { closed: [], opened: [] };
       if (changed) await follow({ run, me, k, write, standing: p => standing(run, me, p), moved }, task, node, isClosed(want));
-      const task_state = await stateNow(task);
-      let since;
+      let task_state = await stateNow(task), since;
       if (k.time) {
+        // a line that whoever has it checks says that they are at it: their clock starts, as if they had set it to Working. One that runs on another task goes on there, and one they left running here before they came back is another stretch
+        const checks = changed && node !== task && want === 'Finished' && stand.may.time && !me.viaKey && !me.viaLoop && !isClosed(task_state), [on] = checks ? await time.of(run, k.time, { who: me.id, running: true }) : [], back = !!on && String(on.task) === String(task.id) && !!(await leftAt(run, on, nowIso, stand.at));
+        if (back) interactions += await stop(run, site, me, k, on, nowIso);
+        if (checks && (back || (!on && goes.at(stand.at).says('starts', (await far()).is)))) { if (task_state !== 'Working') { await write(task, to = task_state = 'Working'); done = { id: N(task.id), hashtag: task.hashtag }; } await time.put(run, site.id, me.id, k.time, { who: me.id, task: task.id, start: nowIso }); interactions++; since = nowIso; }
         if (task_state !== 'Working') for (const x of await runningOn(task.id)) interactions += await stop(run, site, me, k, x, nowIso);
         else if (clocked) {
           const here = mineRunning.find(x => String(x.task) === String(task.id));
@@ -910,7 +923,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
       return { ok: true, hashtag: task.hashtag, interactions, at: now ? now.time : undefined, state: task_state, step: node !== task ? want : undefined, said: say, left: early || undefined, tracking: since,
         closed: closed.length ? closed : undefined, opened: opened.length ? opened : undefined };
     });
-    const { MakeTheNextTask: next } = (done && await after('WhenTheStatusOfATaskChanges', { site, me, done, state: want, closed: isClosed(want) || undefined })) || {};      // (a step that is checked off sets nothing off)
+    const { MakeTheNextTask: next } = (done && await after('WhenTheStatusOfATaskChanges', { site, me, done, state: to, closed: isClosed(to) || undefined })) || {};      // (a step that is checked off sets nothing off, but for the clock that starts with it)
     return next ? { ...said, next } : said;      // next: the one that comes after it, where it repeats (3897375.repeats.js)
   }
 
@@ -934,7 +947,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
   //                   open to the same people, so a task written with its steps is a tree of tasks from the start
   //   private         true: every member and space on a line of its own is written ;@, which limits the task to them, and it is
   //                   kept to its space; one that is in no space and names nobody that way is its author's alone. false: everyone
-  //                   can read it. Left out: as true, but for a step, which is read by whoever reads the task it is under, and for what is brought in
+  //                   can read it. Left out: as the rules say (3897375.rules.js), but for a step, which is read by whoever reads the task it is under, and for what is brought in
   //   mine            true: given to its writer (the Me chip of the page), as a +@ line of its own
   //   under           the hashtag of a task this one is a step of: this task takes its space, its limits and the
   //                   people it is given to, and is added to it as a step. Its creator adds a step to it, and whoever
@@ -1002,7 +1015,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     }
     // who reads it (a step reads as the task it is under). One that names nobody it is open to is kept to its space, or is its author's
     // alone. (Their own ;@ line gives the task to nobody: it is given to the members it names with +@.)
-    if (closes(body.private, !parent && !body.importing)) {
+    if (closes(body.private, !parent && !body.importing && goes.at(home ? home.id : 0).says('kept'))) {
       const asked = [...new Set(lines.map(refOf).filter(r => r && !r.mark && !r.rest).map(r => r.handle))];
       const members = new Set(asked.length ? (await mench.entities(q, { named: asked, if: MEMBER }, 'lower(u.handle) AS h')).map(r => r.h) : []);
       lines = closed(lines, h => members.has(h) || byHandle.has(h));
@@ -1402,7 +1415,7 @@ module.exports = ({ pool, q, pub, LIMITS, OPEN, GRANTED, CARD, present, tree, fr
     });
   }
 
-  return { STATES, again: (...a) => repeats.next(...a), known: ids, states, standing: standOf, undone, comesTo, under, open, carries, list, free, mineOpen, naming, mapped, one, history, setState, answer, create, comment, edit, assign, settle, changeTime, adminOf: (me, intent) => adminOf(q, me, intent), runs: (me, intent) => adminOf(q, me, intent, true), runsOf: (me, intents) => adminsOf(q, me, intents, true), addTime, removeTime, archive, duplicate };
+  return { STATES, goes, again: (...a) => repeats.next(...a), known: ids, states, standing: standOf, undone, comesTo, under, open, carries, list, free, mineOpen, naming, mapped, one, history, setState, answer, create, comment, edit, assign, settle, changeTime, adminOf: (me, intent) => adminOf(q, me, intent), runs: (me, intent) => adminOf(q, me, intent, true), runsOf: (me, intents) => adminsOf(q, me, intents, true), addTime, removeTime, archive, duplicate };
 };
 /* What somebody may do with a task, from how they stand with it (the table is where `standing` is). `s`: who (it is given to), forMe (they are one
    of those), aided (one of those is an agent, which works for whoever wrote it), mine (they wrote it), admin (it names them an administrator of it), circle (they have it in front of them), leads (they run its space, or one above it), there (the spaces it is in that they open), priv (it has a
